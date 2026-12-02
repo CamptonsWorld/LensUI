@@ -4,19 +4,23 @@ name: portability
 # stand-in so the app can grow onto Linux and macOS. This keeps those stand-ins compiling,
 # so Windows-only code can't quietly break the other platforms.
 
+#
+# CI budget (DESIGN.md §9.6): macOS minutes cost 10× Linux on a private repo, so macOS runs only
+# for release tags and by hand. PRs check Linux only, and only with the `ready` label.
+
 on:
-  push:
-    branches: [main]
   pull_request:
-    paths-ignore:
-      - "docs/site/**"
-      - "docs/media/**"
-      - "docs/brand/**"
-      - "docs/brain/**"
-      - "tools/site/**"
-      - "tools/media/**"
-      - "README.md"
-      - "*.bat"
+    types: [opened, synchronize, reopened, labeled, ready_for_review]
+    paths:
+      - "src-tauri/**"
+      - ".github/workflows/portability.yml"
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ (github.event.action == 'labeled' && github.event.label.name != 'ready') && github.run_id || 'run' }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -24,10 +28,12 @@ permissions:
 jobs:
   check:
     name: cargo check (${{ matrix.os }})
+    if: github.event_name != 'pull_request' || (contains(github.event.pull_request.labels.*.name, 'ready') && !github.event.pull_request.draft && (github.event.action != 'labeled' || github.event.label.name == 'ready'))
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-latest]
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-24.04"]' || '["ubuntu-24.04","macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

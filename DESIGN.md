@@ -340,15 +340,16 @@ A surface or change is ready when every line holds:
 ## 9. Quality assurance: every merge, every update
 
 Lens replaces the taskbar, so a build that does not start is not a small bug: it takes the person's
-desktop away. Installed copies take every push to main within the hour, and source folders rebuild
-from it, so every merge must be safe to land on someone's PC that hour. On 2026-12-01 a source
+desktop away. Installed copies take main's nightly build the next morning, and source folders rebuild
+from it, so every merge must be safe to land on someone's PC the next day. On 2026-12-01 a source
 folder rebuilding itself loaded the PC so heavily that the load guard gave up on the Dock and Top
 Bar, and starting Lens was slow on every start. This section is the rule set that keeps that from
 reaching anyone again.
 
 ### 9.1 Before a merge (required)
 
-- [ ] **CI is green on the PR**, including **End-to-end on Windows**. Its first step is the
+- [ ] **CI is green on the PR with the `ready` label**, including **End-to-end on Windows** (the
+  heavy checks only run once the label is on; §9.6). Its first step is the
   start-up smoke (`tests/e2e/startup.mjs`): Lens starts three times and once with every CPU core
   busy; each time the Dock and Top Bar must report ready within the budget, with no load guard
   retry, no "stopped answering", no give-up and no panic in the log. A red smoke blocks the merge.
@@ -372,8 +373,8 @@ reaching anyone again.
 
 ### 9.2 Before an update reaches anyone (enforced by CI)
 
-- **Main channel** (`main-channel.yml`): the exact release exe that ships is started by the
-  start-up smoke, and publishing then waits for the same commit's **full Windows feature run**
+- **Main channel** (`main-channel.yml`, nightly): the exact release exe that ships is started by the
+  start-up smoke, and it only builds after the same commit's **full Windows feature run** passed
   (End-to-end on Windows: start-up smoke, start-up and update switch, every scenario on the real app, Windows put back after
   quit, Remove all leaves nothing, failsafe chaos, auto-hide with the real cursor, command intents)
   on a clean Windows runner, a fresh virtual machine each run. Unless both pass, nothing is
@@ -432,3 +433,44 @@ once, and keeps retrying in the background, so the Dock returns by itself once t
 busy. It waits out a busy main thread instead of counting it against a page, and gives pages
 longer while Lens is compiling an update. Read `%APPDATA%\LensUI\logs\lens.log` first: the main
 thread watch names what held it, and the load guard says what it decided.
+
+### 9.6 CI budget: test once, at the right moment
+
+CI minutes are a budget, not free. On the old repo every PR push ran about 100 runner minutes
+(Windows build, visual parity, the headless robustness suite, End-to-end on Windows, a macOS
+check) and every merge ran it all again on main plus a signed Windows build: about 850 billed
+minutes per merged PR on a private plan, with 15+ merges a day. The workflows now follow these rules.
+Keep them when you add or change a workflow.
+
+1. **Cheap on every push, heavy once.** A PR push runs only the fast Linux checks (IPC types,
+   frontend unit tests: about a minute). The heavy jobs (Windows build, visual parity, robustness,
+   End-to-end on Windows, the installer smoke, portability) run only when the PR carries the
+   **`ready` label**, in the merge queue, or by hand. Add `ready` when the PR is done, not before;
+   each push while it is on runs the heavy set again, so batch fixes into one push. Draft PRs never
+   run them.
+2. **Nothing runs twice for the same change.** No workflow runs the test suites on pushes to main:
+   the PR already ran them. Main is covered nightly.
+3. **A new push cancels the old run.** Every workflow has `concurrency` with
+   `cancel-in-progress: true`. A label other than `ready` never cancels a run.
+4. **Docs don't build the app.** `docs/**`, `**/*.md`, `tools/site/**`, `tools/media/**` and `*.bat`
+   skip the app workflows. The site builds (Pages) on site changes and weekly.
+5. **Nightly, only when main moved.** robustness runs at 02:17 Phoenix on main and skips if main
+   hasn't changed since the last nightly run. When it passes with its Windows feature run, the
+   main channel builds and publishes that commit (`main-channel.yml`). Run main-channel by hand to
+   ship sooner.
+6. **macOS only for releases.** macOS minutes cost 10× Linux on a private plan: `portability` checks
+   macOS on version tags and by hand only. PRs check Linux.
+7. **Every job has a timeout** close to its real length (warm and cold cache), never the 6-hour
+   default. A job never waits for another workflow on a Windows runner; it reads a finished result
+   or a cheap Linux job decides first.
+8. **Keep the repo public.** Standard runners are free for public repositories; the rules above keep
+   CI fast either way.
+
+| Per merged PR (billed minutes, private-plan rates) | Before | After |
+|---|---|---|
+| PR pushes before it's ready (about 3) | ~630 | ~5 |
+| The `ready` run (1 to 2 per PR) | — | ~130 to 260 |
+| Push to main | ~215 | 0 to 13 (Pages, docs only) |
+| **Total** | **~850** | **~140 to 280** |
+| Nightly, once a day if main changed (not per merge) | ~75 | ~125 (robustness + main-channel) |
+

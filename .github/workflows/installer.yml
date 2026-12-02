@@ -3,11 +3,12 @@
 # install over a running Lens, uninstall with Lens running, and the MSI. Windows' state is
 # snapshotted before and compared after (tools/e2e/probe.ps1). Screenshots and logs are uploaded.
 #
-# Runs on pull requests that touch the installer, on version tags, weekly, and by hand.
+# Runs on pull requests that touch the installer, on version tags, monthly, and by hand. On PRs it needs the `ready` label (DESIGN.md §9.6).
 name: installer
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, labeled, ready_for_review]
     paths:
       - "src-tauri/windows/**"
       - "src-tauri/tauri.conf.json"
@@ -21,11 +22,11 @@ on:
   push:
     tags: ["v*"]
   schedule:
-    - cron: "41 10 * * 1" # Mondays, 03:41 Phoenix
+    - cron: "41 10 1 * *" # monthly (the 1st), 03:41 Phoenix
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ (github.event.action == 'labeled' && github.event.label.name != 'ready') && github.run_id || 'run' }}
   cancel-in-progress: true
 
 permissions:
@@ -37,8 +38,9 @@ env:
 jobs:
   smoke:
     name: Install, launch, upgrade, uninstall (clean Windows)
+    if: github.event_name != 'pull_request' || (contains(github.event.pull_request.labels.*.name, 'ready') && !github.event.pull_request.draft && (github.event.action != 'labeled' || github.event.label.name == 'ready'))
     runs-on: windows-latest
-    timeout-minutes: 75
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 

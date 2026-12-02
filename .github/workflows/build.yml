@@ -4,35 +4,29 @@
 #  * contract — generated IPC types are in sync with the Rust commands; frontend unit tests.
 #  * parity   — renders every surface in a headless browser with mocked Tauri APIs and fails on any
 #               crash, console error or empty surface; screenshots are uploaded as an artifact.
+#
+# CI budget (DESIGN.md §9.6): contract runs on every PR push. windows and parity run only when the
+# PR carries the `ready` label (or in the merge queue, or by hand). Nothing here runs on pushes to
+# main: a PR is tested before it merges, and main is tested nightly by robustness. release.yml builds
+# the installers for tags, so this workflow doesn't.
 name: build
 
 on:
-  # Pushes to main and tags only: branches are tested once, through their pull request.
-  push:
-    branches: ["main"]
-    paths-ignore:
-      - "docs/site/**"
-      - "docs/media/**"
-      - "docs/brand/**"
-      - "docs/brain/**"
-      - "tools/site/**"
-      - "tools/media/**"
-      - "README.md"
-      - "*.bat"
-    tags: ["v*"]
   pull_request:
+    types: [opened, synchronize, reopened, labeled, ready_for_review]
     paths-ignore:
-      - "docs/site/**"
-      - "docs/media/**"
-      - "docs/brand/**"
-      - "docs/brain/**"
+      - "docs/**"
       - "tools/site/**"
       - "tools/media/**"
-      - "README.md"
+      - "**/*.md"
       - "*.bat"
+  merge_group:
+  workflow_dispatch:
 
+# A new push cancels the run it replaces. A label other than `ready` gets its own group, so it
+# can't cancel a real run (its jobs all skip).
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ (github.event.action == 'labeled' && github.event.label.name != 'ready') && github.run_id || 'run' }}
   cancel-in-progress: true
 
 permissions:
@@ -44,8 +38,9 @@ env:
 jobs:
   windows:
     name: Windows build
+    if: github.event_name != 'pull_request' || (contains(github.event.pull_request.labels.*.name, 'ready') && !github.event.pull_request.draft && (github.event.action != 'labeled' || github.event.label.name == 'ready'))
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 40 # ~9 min warm, ~25 cold
     steps:
       - uses: actions/checkout@v4
 
@@ -129,6 +124,7 @@ jobs:
 
   contract:
     name: IPC types + frontend tests
+    if: github.event.action != 'labeled'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -163,8 +159,9 @@ jobs:
 
   parity:
     name: Visual parity (headless render)
+    if: github.event_name != 'pull_request' || (contains(github.event.pull_request.labels.*.name, 'ready') && !github.event.pull_request.draft && (github.event.action != 'labeled' || github.event.label.name == 'ready'))
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 

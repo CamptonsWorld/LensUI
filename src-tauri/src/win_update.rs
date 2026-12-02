@@ -81,7 +81,7 @@ pub fn normalize_channel(channel: &str) -> &'static str {
 
 /// Where each channel's `latest.json` lives. "stable" is the endpoint in tauri.conf.json (the
 /// newest published release); "main" is the rolling `main-build` pre-release that
-/// .github/workflows/main-channel.yml rebuilds and signs on every push to main.
+/// .github/workflows/main-channel.yml rebuilds and signs main once a night (after the nightly e2e run).
 pub const MAIN_ENDPOINT: &str = "https://github.com/CamptonsWorld/LensUI/releases/download/main-build/latest.json";
 
 fn updater(app: &AppHandle) -> Result<tauri_plugin_updater::Updater, String> {

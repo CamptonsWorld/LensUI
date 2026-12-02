@@ -1,41 +1,32 @@
 # Lens robustness and fluidity (docs/TESTING.md)
-#  * robustness   — every PR: perf budgets, reduced-motion check, visual regression, accessibility,
+#  * robustness   — PRs labelled `ready`: perf budgets, reduced-motion check, visual regression, accessibility,
 #                   theme switching (tools/robust/theme-switch.mjs), a short soak + chaos pass.
 #                   Headless Chromium on the real frontend, Tauri mocked.
-#  * windows-e2e  — every PR: builds the real app and drives its WebView2 windows on Windows over
+#  * windows-e2e  — PRs labelled `ready`: builds the real app and drives its WebView2 windows on Windows over
 #                   CDP, then checks Windows was put back the way it was (tools/e2e/probe.ps1), then
 #                   proves "Remove all Lens changes" leaves nothing behind (tests/e2e/remove-all.mjs).
 #  * nightly      — the long versions: full soak, longer Playground runs, a 10× start/quit loop and
 #                   property tests with many more cases.
 # Rust property tests (src-tauri/src/tests/robustness) also run in build.yml's `cargo test --lib`.
+#
+# CI budget (DESIGN.md §9.6): this is the heaviest workflow (~55 runner minutes, 20 of them on
+# Windows). On a PR it runs only when the PR carries the `ready` label, once per push while the label
+# is on. It never runs on pushes to main. Nightly it runs on main only if main changed since the
+# last nightly run, and a green nightly run is what publishes the main channel (main-channel.yml).
 name: robustness
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, labeled, ready_for_review]
     paths-ignore:
-      - "docs/site/**"
-      - "docs/media/**"
-      - "docs/brand/**"
-      - "docs/brain/**"
+      - "docs/**"
       - "tools/site/**"
       - "tools/media/**"
-      - "README.md"
+      - "**/*.md"
       - "*.bat"
-  # Pushes to main only: a branch with a pull request is tested once, through the pull request
-  # (running both doubled the queue on the shared Windows runners).
-  push:
-    branches: ["main"]
-    paths-ignore:
-      - "docs/site/**"
-      - "docs/media/**"
-      - "docs/brand/**"
-      - "docs/brain/**"
-      - "tools/site/**"
-      - "tools/media/**"
-      - "README.md"
-      - "*.bat"
+  merge_group:
   schedule:
-    - cron: "17 9 * * *" # nightly, 02:17 Phoenix
+    - cron: "17 9 * * *" # nightly, 02:17 Phoenix (skipped when main hasn't changed)
   workflow_dispatch:
     inputs:
       update_baselines:
@@ -44,7 +35,7 @@ on:
         default: false
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ (github.event.action == 'labeled' && github.event.label.name != 'ready') && github.run_id || 'run' }}
   cancel-in-progress: true
 
 permissions:
@@ -59,8 +50,35 @@ env:
   PLAYWRIGHT_VERSION: "1.63.0"
 
 jobs:
+  # Decides whether this run does anything (a few seconds on Linux). PR: only with the `ready`
+  # label. Nightly: only when main moved since the last nightly run that passed.
+  gate:
+    name: Should this run?
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      go: ${{ steps.g.outputs.go }}
+    steps:
+      - id: g
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          READY: ${{ contains(github.event.pull_request.labels.*.name, 'ready') && !github.event.pull_request.draft && (github.event.action != 'labeled' || github.event.label.name == 'ready') }}
+        run: |
+          go=true
+          if [ "$EVENT" = pull_request ] && [ "$READY" != true ]; then
+            go=false; echo "::notice::Skipped: add the 'ready' label to run robustness on this PR."
+          fi
+          if [ "$EVENT" = schedule ]; then
+            last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/e2e.yml/runs?event=schedule&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // ""')
+            if [ "$last" = "$GITHUB_SHA" ]; then go=false; echo "::notice::Skipped: main hasn't changed since the last nightly run."; fi
+          fi
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+
   robustness:
     name: Fluidity, visuals, a11y, soak (headless)
+    needs: gate
+    if: needs.gate.outputs.go == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -209,8 +227,10 @@ jobs:
 
   windows-e2e:
     name: End-to-end on Windows (real app over CDP)
+    needs: gate
+    if: needs.gate.outputs.go == 'true'
     runs-on: windows-latest
-    timeout-minutes: 75
+    timeout-minutes: 45 # ~20 min warm, ~35 cold
     steps:
       - uses: actions/checkout@v4
 
@@ -334,9 +354,10 @@ jobs:
 
   nightly-properties:
     name: Property tests, many cases (nightly)
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    needs: gate
+    if: needs.gate.outputs.go == 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 

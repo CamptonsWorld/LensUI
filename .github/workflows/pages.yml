@@ -11,14 +11,13 @@ on:
     branches: [main]
     paths:
       - "docs/**"
-      - "src/**"
-      - "src-tauri/src/ai/**"
       - "tools/site/**"
-      - "tools/parity/mock/**"
+      - "tools/media/**"
       - "README.md"
       - "DESIGN.md"
       - ".github/workflows/pages.yml"
   pull_request:
+    types: [opened, synchronize, reopened, labeled, ready_for_review]
     paths:
       - "docs/site/**"
       - "docs/media/**"
@@ -30,19 +29,21 @@ on:
       - "src/surfaces/DockSurface*"
       - ".github/workflows/pages.yml"
   schedule:
-    - cron: "41 13 * * *" # daily, after the research task updates the tester notes
+    - cron: "41 13 * * 1" # weekly (Mondays): picks up app changes (src/**) that the site renders
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: pages-${{ github.ref }}
+  group: pages-${{ github.ref }}-${{ (github.event.action == 'labeled' && github.event.label.name != 'ready') && github.run_id || 'run' }}
   cancel-in-progress: true
 
 jobs:
   build:
+    if: github.event_name != 'pull_request' || (contains(github.event.pull_request.labels.*.name, 'ready') && !github.event.pull_request.draft && (github.event.action != 'labeled' || github.event.label.name == 'ready'))
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -83,6 +84,7 @@ jobs:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       pages: write
       id-token: write
