@@ -7,6 +7,35 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 ## [Unreleased]
 
+### Added
+- **Windows always comes back.** A small guardian process now watches Lens. If Lens is killed,
+  crashes or freezes, the guardian brings back the Windows taskbar and desktop icons and puts every
+  window Lens changed back to normal (see-through, recoloured, pinned on top, minimised for a
+  workspace), plus the wallpaper and tray icons, within about a second of Lens ending. A frozen
+  Lens gets the taskbar back after about 6 seconds and an offer to close it after about 20. If the
+  PC lost power with the taskbar hidden, it is brought back at the next sign-in. It never gets in
+  the way of updates. Details in docs/FAILSAFE.md §11.
+- **Mini player in Lens Browser.** Switch to another tab while a video is playing and it keeps
+  going in a small floating window over everything. Go back to its tab and it slips back into the
+  page. Muted background loops and autoplay previews stay put. The picture-in-picture button in the
+  address bar now works on pages that used to refuse it. Turn it off in Settings › Browser.
+- **Sleep, Restart and Shut down from the Dock's gear.** Settings' Quick page has the same quiet
+  power row as Quick Settings and Search. Restart and Shut down ask for a second click first.
+
+### Fixed
+- **Settings you click stick.** A slider or picker that saves a moment after you let go no longer
+  undoes a switch you clicked in that moment, and closing Settings on the Dock (or changing page)
+  straight after a change still saves it.
+- **Dock settings reach every display.** Changing the Dock's edge or size now updates the Docks on
+  your other displays too, with nothing left behind on the old edge.
+- **Window buttons match the title bar exactly, on every app.** Lens no longer guesses a title
+  bar's colour from the screen (the cause of the strips and lines around the dots). On Windows 11 it
+  sets standard title bars' colour itself and paints the dots on exactly that colour. On apps that
+  draw their own title bar (Chrome, Edge, Firefox, VS Code, Store apps) it reads the colour from a
+  picture of that app's window, checked against the screen beside the dots. Every set of dots is
+  re-checked several times a second, and the moment anything doesn't match they hide and Windows'
+  own buttons show. The window's own border line now stays visible above the dots.
+
 ## [0.5.1] - 2026-12-02
 
 Lens moved to github.com/CamptonsWorld/LensUI. This update points the app, its updates and its website there.
