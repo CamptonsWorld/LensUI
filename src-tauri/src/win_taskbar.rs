@@ -48,11 +48,6 @@ pub fn release_taskbar_hold() {
     HELD_FOR_UPDATE.store(false, Ordering::SeqCst);
 }
 
-/// True while an update swap holds the taskbar for the new Lens.
-pub fn held_for_update() -> bool {
-    HELD_FOR_UPDATE.load(Ordering::SeqCst)
-}
-
 #[cfg(windows)]
 pub fn set_native_taskbar_hidden(hide: bool) {
     // One change at a time, and the exit check inside the lock: a hide that already passed the
