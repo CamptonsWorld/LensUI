@@ -201,7 +201,7 @@ for (const reducedMotion of [false, true]) {
   await p.locator(".dock-divider").first().click({ button: "right" });
   await p.waitForTimeout(300);
   const unweighted = await p.evaluate(() =>
-    Array.from(document.querySelectorAll(".dock-item, .dock-search-mag-btn, .dock-close-badge, .dock-ctx-item, .dock-ctx-edge-btn, .dock-sys-btn"))
+    Array.from(document.querySelectorAll(".dock-item, .dock-search-mag-btn, .dock-ctx-item, .dock-ctx-edge-btn, .dock-sys-btn"))
       .filter((el) => !el.closest(".lens-pan-panel") && !["light", "medium", "heavy"].includes(el.getAttribute("data-weight") ?? ""))
       .map((el) => el.getAttribute("aria-label") || el.textContent?.trim() || el.className),
   );

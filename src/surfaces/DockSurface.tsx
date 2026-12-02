@@ -963,9 +963,6 @@ export const DockSurface: React.FC = () => {
   const effectiveIconSize = Math.max(22, Math.min(resolveDockIconSize(config.dock, dockStyle), rawFit));
   mag.params.current = { enabled: magnification !== "off" && !dockSearchOpen && !ctxMenu, vertical: isVertical, iconSize: effectiveIconSize, scale: magScale, range: magRange };
 
-  const closeWindows = (wins: RunningWindow[]) =>
-    wins.forEach((w) => void dockDo("window_action_cmd", { hwnd: w.hwnd, action: "close" }, "close the window"));
-
   activateRef.current = (n: number) => {
     const items = [
       ...pinnedRows.map((r) => ({ id: r.app.id, wins: r.wins, primary: r.primaryWin, path: r.app.path })),
@@ -1371,7 +1368,6 @@ export const DockSurface: React.FC = () => {
                 launchPath: app.path,
                 name: app.name,
                 ariaName: app.name,
-                closeName: app.name,
                 wins,
                 primaryWin,
                 icon: iconSrc ? <img src={iconSrc} alt={app.name} /> : <FallbackAppIcon hint={app.iconHint} />,
@@ -1393,7 +1389,6 @@ export const DockSurface: React.FC = () => {
               onPointerDown={(e) => beginItemDrag(e, itemKey, true, app.id)}
               onHover={(el) => openHoverCardForItem(el, itemKey, app.name, isSpotify, wins, iconSrc)}
               onLeave={scheduleHoverClose}
-              onCloseAll={() => closeWindows(wins)}
               onActivate={() => {
                 if (suppressClickRef.current) return;
                 setHoverCard(null);
@@ -1445,7 +1440,6 @@ export const DockSurface: React.FC = () => {
                 launchPath: primaryWin.exePath,
                 name: cleanLabel,
                 ariaName: primaryWin.title || "Window",
-                closeName: primaryWin.processName,
                 wins,
                 primaryWin,
                 icon: primaryWin.iconDataUrl ? <img src={primaryWin.iconDataUrl} alt={primaryWin.processName} /> : <AppWindow size={19} strokeWidth={1.8} />,
@@ -1465,7 +1459,6 @@ export const DockSurface: React.FC = () => {
               onPointerDown={(e) => beginItemDrag(e, itemKey, false)}
               onHover={(el) => openHoverCardForItem(el, itemKey, cleanLabel, isSpotify, wins, primaryWin.iconDataUrl)}
               onLeave={scheduleHoverClose}
-              onCloseAll={() => closeWindows(wins)}
               onActivate={() => {
                 if (suppressClickRef.current) return;
                 setHoverCard(null);
