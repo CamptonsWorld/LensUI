@@ -581,8 +581,8 @@ pub(crate) fn spawn_watcher(
                 // it takes its marker away when Lens recovers, and then this hides it again.
                 if cfg.func.hide_native_taskbar
                     && tick % 8 == 0
-                    && crate::app::loadguard::may_show("dock")
                     && !crate::guardian::hang_restore_active()
+                    && crate::app::loadguard::may_show("dock")
                     && win_taskbar::native_taskbar_visible()
                 {
                     set_native_taskbar_hidden(true);
