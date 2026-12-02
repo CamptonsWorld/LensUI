@@ -1,0 +1,342 @@
+.ov-root {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  padding: 10px;
+}
+
+.ov-shell {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--lens-radius);
+  color: var(--lens-fg);
+}
+
+.ov-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px 10px;
+  flex-shrink: 0;
+}
+
+.ov-search {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: rgb(var(--lens-ink) / 0.05);
+  border: 1px solid rgb(var(--lens-ink) / 0.09);
+  transition: border-color var(--lens-dur-fast) var(--lens-ease-out), background var(--lens-dur-fast) var(--lens-ease-out);
+}
+
+.ov-search:focus-within {
+  background: rgb(var(--lens-ink) / 0.08);
+  border-color: rgb(var(--lens-ink) / 0.22);
+}
+
+.ov-search-input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--lens-fg);
+}
+
+.ov-search-input::placeholder {
+  color: var(--lens-fg-muted);
+}
+
+.ov-count {
+  font-size: 11px;
+  color: var(--lens-fg-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ov-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 2px 16px 12px;
+}
+
+.ov-group {
+  margin-bottom: 12px;
+}
+
+.ov-group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 2px 8px;
+}
+
+.ov-group-icon {
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+  align-items: center;
+  justify-content: center;
+  color: var(--lens-fg-secondary);
+}
+
+.ov-group-name {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--lens-fg-secondary);
+}
+
+.ov-group-count {
+  font-size: 10.5px;
+  color: var(--lens-fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.ov-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 8px;
+}
+
+.ov-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 11px;
+  background: rgb(var(--lens-ink) / 0.03);
+  border: 1px solid rgb(var(--lens-ink) / 0.08);
+  cursor: pointer;
+  transition:
+    background var(--lens-dur-fast) var(--lens-ease-out),
+    border-color var(--lens-dur-fast) var(--lens-ease-out),
+    transform var(--lens-dur-fast) var(--lens-ease-out);
+}
+
+.ov-tile.selected {
+  background: rgb(var(--lens-ink) / 0.09);
+  border-color: var(--lens-fg);
+  transform: translateY(-2px);
+}
+
+.ov-tile.minimized .ov-tile-art img {
+  opacity: 0.55;
+}
+
+.ov-tile-art {
+  position: relative;
+  height: 84px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: rgb(var(--lens-ink) / 0.04);
+  color: var(--lens-fg-secondary);
+}
+
+.ov-tile-art img {
+  display: block;
+  object-fit: contain;
+  transition: opacity var(--lens-dur-fast) var(--lens-ease-out);
+}
+
+.ov-badge {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-size: 9.5px;
+  font-weight: 600;
+  background: var(--lens-fg);
+  color: var(--lens-on-fg);
+}
+
+.ov-badge.muted {
+  background: rgb(var(--lens-ink) / 0.14);
+  color: var(--lens-fg-secondary);
+}
+
+.ov-tile-title {
+  padding: 0 2px 2px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ov-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  /* Neutral at rest; red only when you aim at it (AAA audit #18). */
+  background: rgb(var(--lens-ink) / 0.12);
+  color: var(--lens-fg);
+  box-shadow: var(--lens-elev-1);
+  opacity: 0;
+  transform: scale(var(--lens-enter-scale));
+  cursor: pointer;
+  transition:
+    opacity var(--lens-dur-fast) var(--lens-ease-out),
+    transform var(--lens-dur-fast) var(--lens-ease-out),
+    background var(--lens-dur-instant) var(--lens-ease-out),
+    color var(--lens-dur-instant) var(--lens-ease-out);
+}
+
+.ov-tile:hover .ov-close,
+.ov-tile.selected .ov-close,
+.ov-close:focus-visible {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.ov-close:hover,
+.ov-close:focus-visible {
+  background: var(--lens-danger);
+  color: var(--lens-on-fg);
+}
+
+.ov-empty {
+  padding: 60px 0;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--lens-fg-muted);
+}
+
+.ov-foot {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 9px 16px 10px;
+  border-top: 1px solid rgb(var(--lens-ink) / 0.08);
+  flex-shrink: 0;
+}
+
+.ov-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  color: var(--lens-fg-muted);
+}
+
+/* --- Workspace strip (groups mode): drop targets for dragged windows --- */
+.ov-ws-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 16px 10px;
+  flex-shrink: 0;
+  overflow-x: auto;
+}
+.ov-ws {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lens-fg-secondary);
+  background: rgb(var(--lens-ink) / 0.04);
+  border: 1px solid rgb(var(--lens-ink) / 0.09);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--lens-dur-fast) var(--lens-ease-out),
+    border-color var(--lens-dur-fast) var(--lens-ease-out),
+    color var(--lens-dur-fast) var(--lens-ease-out),
+    transform var(--lens-dur-fast) var(--lens-ease-out);
+}
+.ov-ws:hover {
+  background: rgb(var(--lens-ink) / 0.08);
+  color: var(--lens-fg);
+}
+.ov-ws.active {
+  color: var(--lens-fg);
+  border-color: rgb(var(--lens-ink) / 0.3);
+  background: rgb(var(--lens-ink) / 0.09);
+}
+.ov-ws.current .ov-ws-name {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1.5px;
+}
+.ov-ws.drop {
+  color: var(--lens-fg);
+  border-color: var(--lens-fg);
+  border-style: dashed;
+  background: color-mix(in oklch, var(--lens-accent) 22%, rgb(var(--lens-ink) / 0.08));
+  transform: translateY(-2px);
+}
+.ov-ws-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+.ov-ws-count {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--lens-fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+.ov-ws-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--lens-fg-muted);
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgb(var(--lens-ink) / 0.06);
+}
+.ov-ws-note {
+  margin-left: auto;
+  padding-left: 8px;
+  font-size: 11px;
+  color: var(--lens-fg-muted);
+  white-space: nowrap;
+}
+.ov-tile.dragging {
+  opacity: 0.45;
+  border-style: dashed;
+}
+.ov-ws-badge {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  box-shadow: 0 0 0 2px rgb(var(--lens-ink) / 0.08);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ov-ws,
+  .ov-ws.drop {
+    transition: none;
+    transform: none;
+  }
+}

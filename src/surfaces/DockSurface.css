@@ -1,0 +1,2323 @@
+.dock-stage {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 0;
+  pointer-events: none;
+}
+
+.dock-pill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px 10px 14px;
+  max-width: calc(100vw - 20px);
+  /* Grounded into bottom edge while keeping soft roundedness */
+  border-radius: var(--lens-radius) var(--lens-radius) calc(var(--lens-radius) * 0.55) calc(var(--lens-radius) * 0.55);
+  /* Sleek dark grounded dock — icons always retain full original color */
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--lens-pack-elevated, #141418) var(--lens-glass-opacity-pct), transparent) 0%,
+    color-mix(in srgb, var(--lens-surface-solid) var(--lens-glass-opacity-pct), transparent) 100%
+  );
+  border: 1px solid rgb(var(--lens-ink) / 0.11);
+  border-bottom-color: rgb(var(--lens-ink) / 0.07);
+  box-shadow: var(--lens-shadow-dock);
+  position: relative;
+  overflow: visible;
+  transition:
+    transform var(--lens-dur-slow) var(--lens-ease-out),
+    opacity var(--lens-dur-base) var(--lens-ease-out),
+    background var(--lens-dur-slow) var(--lens-ease-out),
+    border-color var(--lens-dur-slow) var(--lens-ease-out);
+}
+
+.dock-pill.is-hidden {
+  transform: translateY(120%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Auto-hide is a visible slide (docs/DOCK_SMOOTHNESS.md › Slide): the shared ease-out moved ~70 %
+ * of the way in the first quarter of the time, so hiding read as a snap. Hiding uses the on-screen
+ * move curve (ease-in-out) over --lens-dur-close and only fades at the very end; revealing rides the
+ * gentle opening spring over --lens-dur-pop (DESIGN.md §5.0), so it answers fast and lands softly.
+ * A transition reverses from where it is, so an interrupted hide slides straight back. Reduced
+ * motion collapses the tokens to 1 ms (instant). */
+.dock-stage {
+  --dock-hide-dur: var(--lens-dur-close);
+  --dock-reveal-dur: var(--lens-dur-pop);
+}
+.dock-stage .dock-pill.is-hidden,
+.dock-stage .dock-split-pill.is-hidden {
+  transition:
+    transform var(--dock-hide-dur) var(--lens-ease-in-out),
+    opacity var(--lens-dur-instant) linear calc(var(--dock-hide-dur) - var(--lens-dur-instant)),
+    background var(--lens-dur-slow) var(--lens-ease-out),
+    border-color var(--lens-dur-slow) var(--lens-ease-out),
+    box-shadow var(--lens-dur-slow) var(--lens-ease-out);
+}
+.dock-stage .dock-pill:not(.is-hidden),
+.dock-stage .dock-split-pill:not(.is-hidden) {
+  transition:
+    transform var(--dock-reveal-dur) var(--lens-ease-open),
+    opacity var(--lens-dur-instant) linear,
+    background var(--lens-dur-slow) var(--lens-ease-out),
+    border-color var(--lens-dur-slow) var(--lens-ease-out),
+    box-shadow var(--lens-dur-slow) var(--lens-ease-out);
+}
+
+.dock-pill.is-fused-top {
+  border-top-left-radius: 0 !important;
+  border-top-right-radius: 0 !important;
+  border-top: 0 !important;
+  padding-top: 9px;
+  border-left-color: var(--lens-border) !important;
+  border-right-color: var(--lens-border) !important;
+  background: var(--lens-bg-surface) !important;
+  box-shadow: none !important;
+}
+
+.dock-icons-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+}
+
+/* Searching never changes the Dock's own size or padding: the results panel floats above it. */
+.dock-pill.is-expanded-launcher .dock-icons-row {
+  justify-content: flex-start;
+}
+
+/* Original Magnifying Glass Slot that smoothly glides open IN-PLACE inside the Dock row! */
+.dock-search-slot {
+  flex: 0 0 auto;
+  /* Opens by FLIP (DockSurface.tsx): layout changes at once, the motion is a clip + transform. */
+}
+
+.dock-search-slot.is-open {
+  flex: 1 1 auto;
+  min-width: 140px;
+}
+
+.dock-search-inline {
+  height: var(--dock-effective-icon-size, var(--dock-icon-size));
+  width: var(--dock-effective-icon-size, var(--dock-icon-size));
+  border-radius: calc(var(--dock-effective-icon-size, var(--dock-icon-size)) * 0.28);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  overflow: hidden;
+  transition:
+    background var(--lens-dur-fast) var(--lens-ease-out),
+    border-color var(--lens-dur-fast) var(--lens-ease-out),
+    box-shadow var(--lens-dur-fast) var(--lens-ease-out);
+}
+
+.dock-search-inline.is-open {
+  width: 100%;
+  padding: 0 8px 0 2px;
+  background: rgb(0 0 0 / calc(0.52 * var(--lens-well-k)));
+  border-color: rgb(var(--lens-ink) / 0.14);
+  box-shadow: inset 0 2px 5px rgb(0 0 0 / calc(0.78 * var(--lens-shade-k)));
+}
+
+.dock-search-mag-btn {
+  width: var(--dock-effective-icon-size, var(--dock-icon-size));
+  height: var(--dock-effective-icon-size, var(--dock-icon-size));
+  border-radius: calc(var(--dock-effective-icon-size, var(--dock-icon-size)) * 0.28);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--lens-fg);
+  cursor: pointer;
+  transition: transform var(--lens-dur-fast) var(--lens-ease-out), background var(--lens-dur-fast) var(--lens-ease-out);
+}
+
+.dock-search-inline:not(.is-open) .dock-search-mag-btn:hover {
+  background: rgb(var(--lens-ink) / 0.08);
+  transform: translateY(-1.5px) scale(1.06);
+}
+
+/* Search opens inside the Dock at its existing width: the text box spreads out of the search icon,
+   and every other icon slides to the right (shrinking only if the row would otherwise overflow). */
+.dock-pill.is-expanded-launcher .dock-icons-row > :not(.dock-search-slot) {
+  flex-shrink: 0;
+}
+
+.dock-pill.is-expanded-launcher .dock-item {
+  transition:
+    transform var(--lens-dur-base) var(--lens-ease-out),
+    background var(--lens-dur-fast) var(--lens-ease-out);
+}
+
+/* The search field itself always stays full dock height. */
+.dock-search-slot {
+  --dock-effective-icon-size: var(--dock-full-icon-size, var(--dock-icon-size));
+}
+
+@keyframes dock-drawer-grow {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(var(--lens-enter-scale));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Results panel: attached flush to the top of the Dock (shared 1px edge), centred on it, and as
+   wide as it needs to be to read well, even when the Dock itself is short. */
+.dock-launcher-drawer {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  margin-bottom: -1px;
+  translate: -50% 0;
+  width: max(100%, min(760px, calc(100vw - 40px)));
+  padding: 12px 12px 10px;
+  box-sizing: border-box;
+  border-radius: var(--lens-radius);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--lens-pack-elevated, #141418) var(--lens-glass-opacity-pct), transparent) 0%,
+    color-mix(in srgb, var(--lens-surface-solid) var(--lens-glass-opacity-pct), transparent) 100%
+  );
+  border: 1px solid rgb(var(--lens-ink) / 0.11);
+  box-shadow: var(--lens-shadow-panel);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+  max-height: 640px;
+  transform-origin: bottom center;
+  animation: dock-drawer-grow var(--lens-dur-open) var(--lens-ease-open);
+}
+
+.dock-launcher-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 13px;
+  border-radius: 13px;
+  background: rgb(var(--lens-ink) / 0.028);
+  border: 1px solid rgb(var(--lens-ink) / 0.08);
+}
+
+.dock-launcher-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  min-width: 0;
+}
+
+.dock-launcher-card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--lens-fg);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dock-launcher-card-link {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--lens-link);
+  background: rgb(96 165 250 / 0.1);
+  border: 1px solid rgb(96 165 250 / 0.22);
+  border-radius: 999px;
+  padding: 3px 9px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background var(--lens-dur-fast) var(--lens-ease-out), color var(--lens-dur-fast) var(--lens-ease-out), border-color var(--lens-dur-fast) var(--lens-ease-out);
+}
+
+.dock-launcher-card-link:hover {
+  background: rgb(96 165 250 / 0.2);
+  border-color: rgb(96 165 250 / 0.42);
+  color: var(--lens-link-hover);
+}
+
+.dock-launcher-drawer .pal-filter-pill {
+  height: 36px;
+  font-size: 12.5px;
+  padding: 0 12px;
+  gap: 7px;
+}
+
+.dock-launcher-drawer.is-closing {
+  /* The exit itself is a glide from DockSurface.tsx (glideOut); this only stops clicks meanwhile. */
+  pointer-events: none;
+}
+
+.dock-search-glide-bar.is-closing {
+  opacity: 0;
+  transform: scaleX(0.18);
+  transform-origin: left center;
+  transition: transform var(--lens-dur-close) var(--lens-ease-close), opacity var(--lens-dur-close) var(--lens-ease-close);
+}
+
+@keyframes dock-glide-expand {
+  from {
+    opacity: 0.15;
+    transform: scaleX(0.14);
+    transform-origin: left center;
+  }
+  to {
+    opacity: 1;
+    transform: scaleX(1);
+    transform-origin: left center;
+  }
+}
+
+.dock-search-glide-bar {
+  width: 100%;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: rgb(0 0 0 / calc(0.48 * var(--lens-well-k)));
+  border: 1px solid rgb(var(--lens-ink) / 0.1);
+  box-shadow: inset 0 2px 5px rgb(0 0 0 / calc(0.75 * var(--lens-shade-k)));
+  transform-origin: left center;
+  animation: dock-glide-expand var(--lens-dur-open) var(--lens-ease-open);
+}
+
+.dock-search-glide-input {
+  flex: 1 1 0;
+  /* An <input> has a wide built-in minimum; without this it pushed the magnifier out of the box. */
+  min-width: 0;
+  width: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--lens-fg);
+  caret-color: var(--lens-accent, var(--lens-fg));
+  user-select: text;
+}
+
+.dock-search-glide-input::placeholder {
+  color: rgb(var(--lens-ink) / 0.42);
+}
+
+.dock-search-esc {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--lens-fg-secondary);
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgb(var(--lens-ink) / 0.07);
+  border: 1px solid rgb(var(--lens-ink) / 0.12);
+  cursor: pointer;
+}
+
+.dock-search-esc:hover {
+  background: rgb(var(--lens-ink) / 0.14);
+  color: var(--lens-fg);
+}
+
+/* Intuitive Carved Bottom-Left Search Pill (Zero bounce on click!) */
+.dock-search-trigger {
+  height: var(--dock-effective-icon-size, var(--dock-icon-size));
+  padding: 0 13px 0 11px;
+  border-radius: calc(var(--dock-effective-icon-size, var(--dock-icon-size)) * 0.28);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: rgb(0 0 0 / calc(0.46 * var(--lens-well-k)));
+  border: 1px solid rgb(var(--lens-ink) / 0.12);
+  box-shadow:
+    inset 0 2px 5px rgb(0 0 0 / calc(0.78 * var(--lens-shade-k))),
+    0 1px 0 rgb(var(--lens-ink) / 0.1);
+  color: rgb(var(--lens-ink) / 0.85);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: text;
+  transition: background var(--lens-dur-fast) var(--lens-ease-out), border-color var(--lens-dur-fast) var(--lens-ease-out), color var(--lens-dur-fast) var(--lens-ease-out), box-shadow var(--lens-dur-fast) var(--lens-ease-out);
+}
+
+.dock-search-trigger:hover {
+  background: rgb(0 0 0 / calc(0.62 * var(--lens-well-k)));
+  border-color: rgb(var(--lens-ink) / 0.24);
+  color: var(--lens-fg-strong);
+  box-shadow:
+    inset 0 2px 6px rgb(0 0 0 / calc(0.85 * var(--lens-shade-k))),
+    0 0 12px rgb(var(--lens-ink) / 0.08);
+}
+
+/* Subtle, weighted neighbor poise (zero aggressive jumping) */
+.dock-item-wrap:has(+ .dock-item-wrap:hover) .dock-item,
+.dock-item-wrap:hover + .dock-item-wrap .dock-item {
+  transform: translateY(-0.5px) scale(1.015);
+}
+
+.dock-divider {
+  width: 1px;
+  height: calc(var(--dock-icon-size) * 0.58);
+  background: rgb(var(--lens-ink) / 0.12);
+  margin: 0 4px;
+  flex-shrink: 0;
+}
+
+.dock-item.dock-item-outline-folder {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+.dock-item.dock-item-outline-folder:hover {
+  filter: drop-shadow(0 0 8px rgb(var(--lens-ink) / 0.42));
+}
+
+.dock-item-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.dock-tooltip {
+  position: absolute;
+  bottom: calc(100% + 16px);
+  left: 50%;
+  transform: translateX(-50%) translateY(4px);
+  padding: 5px 11px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--lens-pack-base, #0b0d13) 96%, transparent);
+  border: 1px solid var(--lens-border-strong);
+  color: var(--lens-fg);
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+  pointer-events: none;
+  box-shadow: 0 10px 28px rgb(0 0 0 / calc(0.65 * var(--lens-shade-k)));
+  transition: opacity var(--lens-dur-fast) var(--lens-ease-out), transform var(--lens-dur-fast) var(--lens-ease-out);
+  z-index: 50;
+}
+
+/* Hide hover tooltips on the active popout buttons so they never float inside the open popout! */
+.dock-item-wrap:hover .dock-tooltip {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.dock-pill.is-fused-top .dock-item-wrap:hover .dock-tooltip,
+.dock-pill.is-expanded-launcher .dock-item-wrap:hover .dock-tooltip {
+  opacity: 0 !important;
+  pointer-events: none;
+}
+
+.dock-item {
+  width: var(--dock-effective-icon-size, var(--dock-icon-size));
+  height: var(--dock-effective-icon-size, var(--dock-icon-size));
+  border-radius: calc(var(--dock-effective-icon-size, var(--dock-icon-size)) * 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid transparent;
+  transform-origin: center center;
+  transition:
+    transform var(--lens-dur-base) var(--lens-ease-out),
+    background var(--lens-dur-fast) var(--lens-ease-out),
+    border-color var(--lens-dur-fast) var(--lens-ease-out),
+    box-shadow var(--lens-dur-base) var(--lens-ease-out),
+    filter var(--lens-dur-fast) var(--lens-ease-out);
+  position: relative;
+}
+
+.dock-item:hover {
+  transform: translateY(-1px) scale(1.04);
+  background: rgb(var(--lens-ink) / 0.08);
+  border-color: var(--lens-border-strong);
+  box-shadow: 0 5px 14px rgb(0 0 0 / calc(0.48 * var(--lens-shade-k)));
+  z-index: 10;
+}
+
+/* Presses: the shared weighted press (src/ui/press, DESIGN.md §5.2) draws them. Dock icons are
+   medium, on click only; it uses the separate `scale` / `translate` properties, so it composes
+   with the magnification `transform` above. No :active rules in the Dock. */
+
+@keyframes dock-launch-into-window {
+  0% {
+    transform: translateY(0.5px) scale(0.96);
+  }
+  100% {
+    transform: translateY(-1px) scale(1.04);
+  }
+}
+
+.dock-item.is-launching {
+  animation: dock-launch-into-window 180ms cubic-bezier(0.25, 0.8, 0.25, 1);
+  z-index: 20;
+}
+
+.dock-item.is-focused {
+  background: rgb(var(--lens-ink) / 0.07);
+  border-color: rgb(var(--lens-ink) / 0.16);
+}
+
+.dock-item img {
+  width: 74%;
+  height: 74%;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 4px rgb(0 0 0 / calc(0.35 * var(--lens-shade-k))));
+}
+
+/* Running indicator (docs/SMOOTHNESS.md, G-15). The mark is always laid out at its focused
+   length and scaled along that axis to its resting length, so focusing an app animates a
+   transform and never the Dock's layout. --dock-ind-k is resting length / focused length. */
+.dock-indicator {
+  position: absolute;
+  bottom: -6px;
+  left: 50%;
+  --dock-ind-k: 0.3125; /* 5px of 16px */
+  transform: translateX(-50%) scaleX(var(--dock-ind-k));
+  height: 3px;
+  width: 16px;
+  border-radius: 999px;
+  /* Running: a hint of the accent (none on the monochrome look); focused: the accent itself. */
+  background: color-mix(in srgb, var(--lens-accent-ui) var(--lens-accent-edge), rgb(var(--lens-ink) / 0.4));
+  transition: transform var(--lens-dur-base) var(--lens-ease-out), background var(--lens-dur-base) var(--lens-ease-out);
+}
+
+.dock-indicator.focused {
+  --dock-ind-k: 1;
+  background: var(--lens-accent-ui);
+}
+
+.dock-instance-badge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--lens-pack-elevated, #18181b);
+  border: 1px solid rgb(var(--lens-ink) / 0.22);
+  color: var(--lens-fg);
+  font-size: 9.5px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+/* Hover X Close Program Badge on Running Dock Icons */
+.dock-close-badge {
+  position: absolute;
+  top: -5px;
+  left: -4px;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--lens-pack-elevated, #18181b);
+  border: 1px solid rgb(var(--lens-ink) / 0.26);
+  color: var(--lens-fg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0.75);
+  z-index: 35;
+  box-shadow: 0 4px 10px rgb(0 0 0 / calc(0.6 * var(--lens-shade-k)));
+  transition:
+    opacity var(--lens-dur-fast) var(--lens-ease-out),
+    transform var(--lens-dur-fast) var(--lens-ease-out),
+    background var(--lens-dur-fast) var(--lens-ease-out),
+    border-color var(--lens-dur-fast) var(--lens-ease-out);
+}
+
+.dock-item-wrap:hover .dock-close-badge {
+  opacity: 1;
+  pointer-events: auto;
+  transform: scale(1);
+}
+
+.dock-close-badge:hover {
+  background: #e11d48;
+  border-color: #fb7185;
+  color: #ffffff;
+  transform: scale(1.12) !important;
+}
+
+/* Drag-to-Reorder Feedback */
+.dock-item-wrap.is-dragging {
+  opacity: 0.55;
+  transform: scale(0.94);
+}
+
+.dock-item-wrap.is-drag-over .dock-item {
+  border-color: rgb(var(--lens-ink) / 0.38) !important;
+}
+
+/* Sleek Slim Right-Click Dock Context Menu */
+.dock-ctx-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  pointer-events: auto;
+}
+
+.dock-ctx-menu {
+  position: fixed;
+  z-index: 100;
+  width: 212px;
+  max-width: 212px;
+  padding: 5px;
+  border-radius: 12px;
+  background: var(--lens-pack-base, #0b0b0e);
+  border: 1px solid rgb(var(--lens-ink) / 0.14);
+  box-shadow: 0 14px 36px rgb(0 0 0 / calc(0.76 * var(--lens-shade-k)));
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  pointer-events: auto;
+  transform: translate(-50%, -100%);
+}
+
+.dock-ctx-header {
+  padding: 5px 8px 6px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--lens-fg-secondary);
+  border-bottom: 1px solid rgb(var(--lens-ink) / 0.08);
+  margin-bottom: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dock-ctx-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lens-fg);
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background var(--lens-dur-fast) var(--lens-ease-out);
+}
+
+.dock-ctx-item > svg {
+  flex-shrink: 0;
+}
+
+.dock-ctx-item:hover {
+  background: rgb(var(--lens-ink) / 0.09);
+}
+
+.dock-ctx-item.danger {
+  color: var(--lens-danger);
+}
+
+.dock-ctx-item.danger:hover {
+  background: rgb(244 63 94 / 0.16);
+}
+
+.dock-ctx-sep {
+  height: 1px;
+  background: rgb(var(--lens-ink) / 0.08);
+  margin: 3px 4px;
+}
+
+/* Lightweight Hover Popover (Spotify Media Card + Running Windows List for Any Icon / Folder) */
+@keyframes dock-hover-card-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-100% + 6px)) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -100%) scale(1);
+  }
+}
+
+.dock-hover-card {
+  position: fixed;
+  z-index: 95;
+  width: 248px;
+  padding: 8px;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--lens-pack-base, #0b0b0e) 96%, transparent);
+  backdrop-filter: blur(22px) saturate(1.3);
+  border: 1px solid rgb(var(--lens-ink) / 0.14);
+  box-shadow: 0 16px 38px rgb(0 0 0 / calc(0.72 * var(--lens-shade-k)));
+  pointer-events: auto;
+  transform: translate(-50%, -100%);
+  animation: dock-hover-card-in var(--lens-dur-pop) var(--lens-ease-open);
+}
+
+/* An invisible bridge over the gap between the card and its icon (the gap placeHoverCard leaves,
+ * src/dock/placement.ts): the pointer on its way to the card is always over the icon or the card,
+ * never over nothing, so the card can't close under it. Exactly as deep as the gap, so it never
+ * covers a neighbouring icon. */
+.dock-hover-card::before {
+  content: "";
+  position: absolute;
+  pointer-events: auto;
+}
+.dock-hover-card.dock-hover-edge-bottom::before {
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: 13px;
+}
+.dock-hover-card.dock-hover-edge-top::before {
+  bottom: 100%;
+  left: 0;
+  right: 0;
+  height: 19px;
+}
+.dock-hover-card.dock-hover-edge-left::before {
+  right: 100%;
+  top: 0;
+  bottom: 0;
+  width: 13px;
+}
+.dock-hover-card.dock-hover-edge-right::before {
+  left: 100%;
+  top: 0;
+  bottom: 0;
+  width: 13px;
+}
+
+.dock-win-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.dock-win-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 6px 5px 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--lens-fg-secondary);
+  border-bottom: 1px solid rgb(var(--lens-ink) / 0.08);
+  margin-bottom: 2px;
+}
+
+.dock-win-count {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgb(var(--lens-ink) / 0.09);
+  color: var(--lens-fg);
+}
+
+.dock-win-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 8px;
+  padding: 2px 3px 2px 6px;
+  transition: background var(--lens-dur-fast) var(--lens-ease-out);
+}
+
+.dock-win-row:hover {
+  background: rgb(var(--lens-ink) / 0.09);
+}
+
+.dock-win-row.focused {
+  background: rgb(56 189 248 / 0.12);
+}
+
+.dock-win-row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 2px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dock-win-row-title {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--lens-fg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dock-win-row-close {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--lens-fg-muted);
+  opacity: 0.7;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background var(--lens-dur-fast) var(--lens-ease-out), color var(--lens-dur-fast) var(--lens-ease-out), opacity var(--lens-dur-fast) var(--lens-ease-out);
+}
+
+.dock-win-row-close:hover {
+  background: rgb(244 63 94 / 0.24);
+  color: var(--lens-danger);
+  opacity: 1;
+}
+
+/* Folder Stack Themed Icons */
+.folder-badge {
+  width: 74%;
+  height: 74%;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgb(var(--lens-ink) / 0.16);
+  box-shadow: 0 3px 8px rgb(0 0 0 / calc(0.4 * var(--lens-shade-k)));
+}
+.folder-theme-obsidian { background: linear-gradient(145deg, #272e3b, #12161f); color: #cbd5e1; }
+.folder-theme-accent {
+  background: linear-gradient(
+    145deg,
+    color-mix(in oklch, var(--lens-accent) 85%, white 15%),
+    color-mix(in oklch, var(--lens-accent) 65%, black 35%)
+  );
+  color: #ffffff;
+}
+.folder-theme-cobalt { background: linear-gradient(145deg, #3b82f6, #1d4ed8); color: #fff; }
+.folder-theme-emerald { background: linear-gradient(145deg, #34d399, #059669); color: #fff; }
+.folder-theme-amber { background: linear-gradient(145deg, #fbbf24, #d97706); color: #18181b; }
+.folder-theme-rose { background: linear-gradient(145deg, #fb7185, #e11d48); color: #fff; }
+.folder-theme-violet { background: linear-gradient(145deg, #a78bfa, #6d28d9); color: #fff; }
+.folder-theme-frost { background: linear-gradient(145deg, #a5d8e6, #4c8ea3); color: #0f1b22; }
+.folder-theme-ember { background: linear-gradient(145deg, #fb923c, #c2410c); color: #fff; }
+.folder-theme-minimal { background: linear-gradient(145deg, #323742, #1b1e25); color: #d1d5db; }
+.folder-theme-neon {
+  background: linear-gradient(145deg, #0d121d, #090d16);
+  border-color: #38d2ff;
+  color: #38d2ff;
+  box-shadow: 0 0 12px rgb(56 210 255 / 0.35);
+}
+
+/* Unified Matte Glassware Linux-Inspired Icon Style Themes */
+.icon-theme-obsidian-squircle .dock-item {
+  background: linear-gradient(165deg, var(--lens-tile-top) 0%, var(--lens-tile-bot) 100%);
+  border-color: rgb(var(--lens-ink) / 0.13);
+  box-shadow:
+    inset 0 1px 0 rgb(var(--lens-ink) / 0.14),
+    0 5px 12px rgb(0 0 0 / calc(0.45 * var(--lens-shade-k)));
+}
+
+.icon-theme-frosted-glass .dock-item {
+  background: linear-gradient(
+    145deg,
+    rgb(var(--lens-ink) / 0.16) 0%,
+    rgb(var(--lens-ink) / 0.04) 100%
+  );
+  border-color: rgb(var(--lens-ink) / 0.22);
+  box-shadow:
+    inset 0 1px 1px rgb(var(--lens-ink) / 0.22),
+    0 4px 12px rgb(0 0 0 / calc(0.35 * var(--lens-shade-k)));
+}
+
+.icon-theme-monochrome .dock-item {
+  background: var(--lens-tile-flat);
+  border-color: rgb(var(--lens-ink) / 0.1);
+  box-shadow: inset 0 1px 0 rgb(var(--lens-ink) / 0.08);
+}
+/* Never strip color from dock icons */
+.icon-theme-monochrome .dock-item img {
+  filter: drop-shadow(0 2px 4px rgb(0 0 0 / calc(0.35 * var(--lens-shade-k))));
+}
+
+.icon-theme-accent-duotone .dock-item {
+  background: linear-gradient(
+    165deg,
+    color-mix(in oklch, var(--lens-tile-duo-top), var(--lens-accent) 28%) 0%,
+    color-mix(in oklch, var(--lens-tile-duo-bot), var(--lens-accent) 18%) 100%
+  );
+  border-color: color-mix(in oklch, var(--lens-accent) 45%, rgb(var(--lens-ink) / 0.12));
+  box-shadow: inset 0 1px 0 rgb(var(--lens-ink) / 0.16);
+}
+
+.icon-theme-native .dock-item {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+/* Icon Shapes (higher specificity than base .dock-item) */
+.icon-shape-squircle .dock-item { border-radius: calc(var(--dock-effective-icon-size, var(--dock-icon-size)) * 0.28); }
+.icon-shape-rounded .dock-item { border-radius: 8px; }
+.icon-shape-circle .dock-item { border-radius: 999px; }
+.icon-shape-borderless .dock-item {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+/* At rest the search icon is a plain dock icon (same tile, hover and size as the gear),
+   so nothing clips its hover lift. The text box grows out of it when opened. */
+.dock-search-inline:not(.is-open) {
+  overflow: visible;
+}
+
+
+/* =====================================================================================
+   Dock depth: badges, separators, lock, live previews, and Docks on any screen edge.
+   Bottom is the default and every rule below is scoped so the bottom Dock is unchanged.
+   ===================================================================================== */
+
+/* Unread notification count (takes the place of the instance count when present). */
+.dock-notif-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #ef4444;
+  border: 1.5px solid var(--lens-pack-elevated, #18181b);
+  color: #ffffff;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+  z-index: 3;
+}
+
+/* User separators read a touch stronger than the built-in group dividers. */
+.dock-divider.dock-user-sep {
+  background: rgb(var(--lens-ink) / 0.2);
+}
+
+/* Locked: no drag affordance. */
+.dock-pill.is-locked .dock-item-wrap[data-dock-drag-key] {
+  cursor: default;
+}
+
+/* Context menu: section label + dock edge picker */
+.dock-ctx-label {
+  padding: 4px 9px 2px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--lens-fg-muted);
+}
+
+.dock-ctx-edge-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 3px;
+  padding: 2px 0 3px;
+}
+
+.dock-ctx-edge-btn {
+  height: 28px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--lens-fg-secondary);
+  background: rgb(var(--lens-ink) / 0.04);
+  border: 1px solid transparent;
+  transition: background var(--lens-dur-fast) var(--lens-ease-out), color var(--lens-dur-fast) var(--lens-ease-out), border-color var(--lens-dur-fast) var(--lens-ease-out);
+}
+
+.dock-ctx-edge-btn:hover {
+  background: rgb(var(--lens-ink) / 0.1);
+  color: var(--lens-fg);
+}
+
+.dock-ctx-edge-btn.active {
+  background: rgb(var(--lens-ink) / 0.16);
+  border-color: rgb(var(--lens-ink) / 0.22);
+  color: var(--lens-fg);
+}
+
+/* ---------- Live window previews ---------- */
+.dock-hover-card.has-previews {
+  width: auto;
+  max-width: calc(100vw - 24px);
+}
+
+.dock-preview-strip {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.dock-preview-tile {
+  width: 208px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background var(--lens-dur-fast) var(--lens-ease-out), border-color var(--lens-dur-fast) var(--lens-ease-out);
+}
+
+.dock-preview-tile:hover {
+  background: rgb(var(--lens-ink) / 0.07);
+}
+
+.dock-preview-tile.focused {
+  border-color: rgb(var(--lens-ink) / 0.18);
+}
+
+.dock-preview-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.dock-preview-icon {
+  width: 14px;
+  height: 14px;
+  object-fit: contain;
+  flex-shrink: 0;
+  color: var(--lens-fg-secondary);
+}
+
+.dock-preview-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--lens-fg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dock-preview-close {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--lens-fg-secondary);
+  opacity: 0;
+  flex-shrink: 0;
+  transition: opacity var(--lens-dur-fast) var(--lens-ease-out), background var(--lens-dur-fast) var(--lens-ease-out), color var(--lens-dur-fast) var(--lens-ease-out);
+}
+
+.dock-preview-tile:hover .dock-preview-close {
+  opacity: 1;
+}
+
+.dock-preview-close:hover {
+  background: #e11d48;
+  color: #ffffff;
+}
+
+/* The live picture is drawn by the backend exactly over this box. */
+.dock-preview-shot {
+  height: 124px;
+  border-radius: 7px;
+  background: var(--lens-pack-base, #141418);
+  border: 1px solid rgb(var(--lens-ink) / 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--lens-fg-muted);
+}
+
+.dock-preview-fallback-icon {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  opacity: 0.85;
+}
+
+.dock-preview-more {
+  align-self: center;
+  padding: 0 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--lens-fg-muted);
+  white-space: nowrap;
+}
+
+/* ---------- Top edge ---------- */
+.dock-stage.dock-edge-top {
+  align-items: flex-start;
+}
+
+.dock-edge-top .dock-pill {
+  padding: 10px 14px 8px 14px;
+  border-radius: calc(var(--lens-radius) * 0.55) calc(var(--lens-radius) * 0.55) var(--lens-radius) var(--lens-radius);
+  border-bottom-color: rgb(var(--lens-ink) / 0.11);
+  border-top-color: rgb(var(--lens-ink) / 0.07);
+}
+
+.dock-edge-top .dock-pill.is-hidden {
+  transform: translateY(-120%);
+}
+
+.dock-edge-top .dock-launcher-drawer {
+  bottom: auto;
+  top: 100%;
+  margin-bottom: 0;
+  margin-top: -1px;
+}
+
+.dock-edge-top .dock-tooltip {
+  bottom: auto;
+  top: calc(100% + 16px);
+  transform: translateX(-50%) translateY(-4px);
+}
+
+.dock-edge-top .dock-item-wrap:hover .dock-tooltip {
+  transform: translateX(-50%) translateY(0);
+}
+
+.dock-edge-top .dock-indicator {
+  bottom: auto;
+  top: -6px;
+}
+
+.dock-hover-card.dock-hover-edge-top,
+.dock-ctx-menu.dock-ctx-edge-top {
+  transform: translate(-50%, 0);
+  animation: dock-side-pop-in var(--lens-dur-pop) var(--lens-ease-open);
+}
+
+/* ---------- Left / right edges ---------- */
+.dock-stage.dock-edge-left {
+  justify-content: flex-start;
+  align-items: center;
+}
+
+.dock-stage.dock-edge-right {
+  justify-content: flex-end;
+  align-items: center;
+}
+
+.dock-edge-left .dock-pill,
+.dock-edge-right .dock-pill {
+  flex-direction: column;
+  max-width: none;
+  max-height: calc(100vh - 20px);
+  padding: 14px 9px 14px 9px;
+}
+
+.dock-edge-left .dock-pill {
+  border-radius: calc(var(--lens-radius) * 0.55) var(--lens-radius) var(--lens-radius) calc(var(--lens-radius) * 0.55);
+  border-bottom-color: rgb(var(--lens-ink) / 0.11);
+  border-left-color: rgb(var(--lens-ink) / 0.07);
+}
+
+.dock-edge-right .dock-pill {
+  border-radius: var(--lens-radius) calc(var(--lens-radius) * 0.55) calc(var(--lens-radius) * 0.55) var(--lens-radius);
+  border-bottom-color: rgb(var(--lens-ink) / 0.11);
+  border-right-color: rgb(var(--lens-ink) / 0.07);
+}
+
+.dock-edge-left .dock-pill.is-hidden {
+  transform: translateX(-120%);
+}
+
+.dock-edge-right .dock-pill.is-hidden {
+  transform: translateX(120%);
+}
+
+.dock-edge-left .dock-icons-row,
+.dock-edge-right .dock-icons-row {
+  flex-direction: column;
+  width: auto;
+}
+
+.dock-edge-left .dock-divider,
+.dock-edge-right .dock-divider {
+  width: calc(var(--dock-icon-size) * 0.58);
+  height: 1px;
+  margin: 4px 0;
+}
+
+.dock-edge-left .dock-tooltip,
+.dock-edge-right .dock-tooltip {
+  bottom: auto;
+  top: 50%;
+}
+
+.dock-edge-left .dock-tooltip {
+  left: calc(100% + 16px);
+  transform: translate(-4px, -50%);
+}
+
+.dock-edge-right .dock-tooltip {
+  left: auto;
+  right: calc(100% + 16px);
+  transform: translate(4px, -50%);
+}
+
+.dock-edge-left .dock-item-wrap:hover .dock-tooltip,
+.dock-edge-right .dock-item-wrap:hover .dock-tooltip {
+  transform: translate(0, -50%);
+}
+
+.dock-edge-left .dock-indicator,
+.dock-edge-right .dock-indicator {
+  bottom: auto;
+  top: 50%;
+  transform: translateY(-50%) scaleY(var(--dock-ind-k));
+  width: 3px;
+  height: 16px;
+}
+
+.dock-edge-left .dock-indicator {
+  left: -6px;
+}
+
+.dock-edge-right .dock-indicator {
+  left: auto;
+  right: -6px;
+}
+
+.dock-hover-card.dock-hover-edge-left,
+.dock-ctx-menu.dock-ctx-edge-left {
+  transform: translate(0, -50%);
+  animation: dock-side-pop-in var(--lens-dur-pop) var(--lens-ease-open);
+}
+
+.dock-hover-card.dock-hover-edge-right,
+.dock-ctx-menu.dock-ctx-edge-right {
+  transform: translate(-100%, -50%);
+  animation: dock-side-pop-in var(--lens-dur-pop) var(--lens-ease-open);
+}
+
+@keyframes dock-side-pop-in {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+/* Side-dock search: the text box spreads out of the search icon across the top of the
+   results panel, which attaches flush to the Dock's inner side. The Dock never resizes. */
+.dock-edge-left,
+.dock-edge-right {
+  --dock-side-panel-w: min(620px, calc(100vw - var(--dock-full-icon-size, 40px) - 60px));
+}
+
+.dock-edge-left .dock-search-slot.is-open,
+.dock-edge-right .dock-search-slot.is-open {
+  flex: 0 0 auto;
+  min-width: 0;
+  /* Keep the slot's footprint so the other icons don't jump while the field floats out. */
+  width: var(--dock-full-icon-size, 40px);
+  height: var(--dock-full-icon-size, 40px);
+  position: relative;
+  z-index: 5;
+}
+
+.dock-edge-left .dock-search-inline.is-open,
+.dock-edge-right .dock-search-inline.is-open {
+  position: absolute;
+  top: 0;
+  width: calc(var(--dock-side-panel-w) + var(--dock-full-icon-size, 40px) - 4px);
+  height: var(--dock-full-icon-size, 40px);
+}
+
+.dock-edge-left .dock-search-inline.is-open {
+  left: 0;
+}
+
+.dock-edge-right .dock-search-inline.is-open {
+  right: 0;
+  flex-direction: row-reverse;
+  padding: 0 2px 0 8px;
+}
+
+.dock-edge-left .dock-launcher-drawer,
+.dock-edge-right .dock-launcher-drawer {
+  top: 3px;
+  bottom: auto;
+  translate: none;
+  margin-bottom: 0;
+  width: var(--dock-side-panel-w);
+  max-height: min(620px, calc(100vh - 40px));
+  padding-top: calc(var(--dock-full-icon-size, 40px) + 22px);
+}
+
+.dock-edge-left .dock-launcher-drawer {
+  left: 100%;
+  margin-left: -1px;
+}
+
+/* Never wider than the Dock window beside the Dock (the panel's × must stay on screen). */
+.dock-edge-left .dock-launcher-drawer,
+.dock-edge-right .dock-launcher-drawer {
+  max-width: calc(100vw - var(--dock-full-icon-size, 40px) - 40px);
+}
+
+/* On the left/right edges the search field runs across the panel's top: the × sits on the
+ * filter row below it instead of covering the field. */
+.dock-edge-left .dock-launcher-drawer > .lens-flyout-close,
+.dock-edge-right .dock-launcher-drawer > .lens-flyout-close {
+  top: calc(var(--dock-full-icon-size, 40px) + 26px);
+}
+
+.dock-edge-right .dock-launcher-drawer {
+  left: auto;
+  right: 100%;
+  margin-right: -1px;
+}
+
+/* ======================================================================
+   Dock styles (dock.style). "floating" is the default and uses only the
+   rules above; everything below is scoped to another style class.
+   ====================================================================== */
+
+/* ---------- Slim: thinner centred Dock ---------- */
+.dock-style-slim .dock-pill {
+  gap: 4px;
+  padding: 4px 10px 6px 10px;
+}
+
+.dock-style-slim .dock-icons-row {
+  gap: 4px;
+}
+
+.dock-style-slim .dock-divider {
+  margin: 0 2px;
+}
+
+.dock-style-slim .dock-indicator {
+  bottom: -5px;
+}
+
+.dock-stage.dock-style-slim.dock-edge-top .dock-pill {
+  padding: 6px 10px 4px 10px;
+}
+
+.dock-stage.dock-style-slim.dock-edge-top .dock-indicator {
+  top: -5px;
+}
+
+.dock-stage.dock-style-slim.dock-edge-left .dock-pill,
+.dock-stage.dock-style-slim.dock-edge-right .dock-pill {
+  padding: 10px 5px;
+}
+
+.dock-stage.dock-style-slim.dock-edge-left .dock-indicator {
+  left: -5px;
+}
+
+.dock-stage.dock-style-slim.dock-edge-right .dock-indicator {
+  right: -5px;
+}
+
+/* ---------- Minimal: icons only, background appears on hover ---------- */
+.dock-style-minimal .dock-pill:not(:hover):not(.is-expanded-launcher):not(.is-fused-top):not(.is-menu-open) {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.dock-style-minimal .dock-pill {
+  transition:
+    transform var(--lens-dur-slow) var(--lens-ease-out),
+    opacity var(--lens-dur-base) var(--lens-ease-out),
+    background var(--lens-dur-slow) var(--lens-ease-out),
+    border-color var(--lens-dur-slow) var(--lens-ease-out),
+    box-shadow var(--lens-dur-slow) var(--lens-ease-out);
+}
+
+/* Bare icons over a wallpaper need a soft shadow to stay legible; full colour is kept. */
+.dock-style-minimal .dock-pill:not(:hover):not(.is-expanded-launcher) .dock-item {
+  filter: drop-shadow(0 1px 3px rgb(0 0 0 / calc(0.55 * var(--lens-shade-k))));
+}
+
+.dock-style-minimal .dock-pill:not(:hover):not(.is-expanded-launcher) .dock-divider {
+  opacity: 0;
+}
+
+/* ---------- Split: separate system pill on the right ---------- */
+.dock-split-pill {
+  pointer-events: auto;
+  position: absolute;
+  right: 12px;
+  bottom: 0;
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: calc(var(--dock-full-icon-size, 40px) + 20px);
+  padding: 8px 8px 10px 8px;
+  border-radius: var(--lens-radius) var(--lens-radius) calc(var(--lens-radius) * 0.55) calc(var(--lens-radius) * 0.55);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--lens-pack-elevated, #141418) var(--lens-glass-opacity-pct), transparent) 0%,
+    color-mix(in srgb, var(--lens-surface-solid) var(--lens-glass-opacity-pct), transparent) 100%
+  );
+  border: 1px solid rgb(var(--lens-ink) / 0.11);
+  border-bottom-color: rgb(var(--lens-ink) / 0.07);
+  box-shadow: var(--lens-shadow-dock);
+  transition:
+    transform var(--lens-dur-slow) var(--lens-ease-out),
+    opacity var(--lens-dur-base) var(--lens-ease-out);
+}
+
+.dock-split-pill.is-hidden {
+  transform: translateY(120%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.dock-split-pill .dock-sys-btn {
+  height: var(--dock-full-icon-size, 40px);
+}
+
+.dock-split-pill .dock-sys-icon {
+  width: var(--dock-full-icon-size, 40px);
+}
+
+.dock-edge-top .dock-split-pill {
+  bottom: auto;
+  top: 0;
+  padding: 10px 8px 8px 8px;
+  border-radius: calc(var(--lens-radius) * 0.55) calc(var(--lens-radius) * 0.55) var(--lens-radius) var(--lens-radius);
+}
+
+.dock-edge-top .dock-split-pill.is-hidden {
+  transform: translateY(-120%);
+}
+
+.dock-edge-left .dock-split-pill,
+.dock-edge-right .dock-split-pill {
+  right: auto;
+  top: auto;
+  bottom: 12px;
+  height: auto;
+  width: calc(var(--dock-full-icon-size, 40px) + 20px);
+  padding: 8px 9px;
+  justify-content: center;
+}
+
+.dock-edge-left .dock-split-pill {
+  left: 0;
+  border-radius: calc(var(--lens-radius) * 0.55) var(--lens-radius) var(--lens-radius) calc(var(--lens-radius) * 0.55);
+}
+
+.dock-edge-right .dock-split-pill {
+  right: 0;
+  border-radius: var(--lens-radius) calc(var(--lens-radius) * 0.55) calc(var(--lens-radius) * 0.55) var(--lens-radius);
+}
+
+.dock-edge-left .dock-split-pill.is-hidden {
+  transform: translateX(-120%);
+}
+
+.dock-edge-right .dock-split-pill.is-hidden {
+  transform: translateX(120%);
+}
+
+.dock-edge-left .dock-split-pill .dock-sys-btn,
+.dock-edge-right .dock-split-pill .dock-sys-btn {
+  width: var(--dock-full-icon-size, 40px);
+}
+
+/* ---------- Taskbar & Studio: full-width bars ---------- */
+.dock-stage.is-bar .dock-pill {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  width: 100vw;
+  max-width: none;
+  height: calc(var(--dock-full-icon-size, 36px) + 12px);
+  padding: 0 8px;
+  gap: 8px;
+  border-radius: 0;
+  border: 0;
+  border-top: 1px solid rgb(var(--lens-ink) / 0.1);
+  box-shadow: 0 -8px 24px rgb(0 0 0 / calc(0.22 * var(--lens-shade-k)));
+}
+
+.dock-stage.is-bar .dock-icons-row {
+  width: auto;
+  grid-column: 2;
+  gap: 4px;
+}
+
+.dock-stage.is-bar .dock-bar-spacer {
+  grid-column: 1;
+}
+
+.dock-stage.is-bar .dock-sys {
+  grid-column: 3;
+  justify-self: end;
+}
+
+/* Left-aligned bars (Studio, or Taskbar with alignment "left"). */
+.dock-stage.is-bar.dock-align-left .dock-pill {
+  grid-template-columns: auto 1fr;
+}
+
+.dock-stage.is-bar.dock-align-left .dock-bar-spacer {
+  display: none;
+}
+
+.dock-stage.is-bar.dock-align-left .dock-icons-row {
+  grid-column: 1;
+}
+
+.dock-stage.is-bar.dock-align-left .dock-sys {
+  grid-column: 2;
+}
+
+/* While searching, the row's left edge is pinned (inline grid columns) and the field opens to the right. */
+.dock-stage.is-bar:is(.dock-edge-bottom, .dock-edge-top) .dock-pill.is-expanded-launcher .dock-bar-spacer {
+  display: block;
+  grid-column: 1;
+}
+
+.dock-stage.is-bar:is(.dock-edge-bottom, .dock-edge-top) .dock-pill.is-expanded-launcher .dock-icons-row {
+  grid-column: 2;
+}
+
+.dock-stage.is-bar:is(.dock-edge-bottom, .dock-edge-top) .dock-pill.is-expanded-launcher .dock-sys {
+  grid-column: 3;
+}
+
+.dock-stage.is-bar:is(.dock-edge-bottom, .dock-edge-top) .dock-search-slot.is-open {
+  flex: 0 0 auto;
+  width: 280px;
+  min-width: 0;
+}
+
+.dock-stage.is-bar .dock-divider {
+  margin: 0 2px;
+}
+
+/* Results panel: centred above a centred Taskbar, above the icons on a left-aligned bar. */
+/* Horizontal edges only: on the left/right edges the panel sits beside the bar (Studio is always
+ * left-aligned, and this rule used to push its panel off screen on the right edge). */
+.dock-stage.is-bar.dock-align-left:is(.dock-edge-bottom, .dock-edge-top) .dock-launcher-drawer {
+  left: 8px;
+  translate: 0 0;
+}
+
+.dock-stage.is-bar .dock-launcher-drawer {
+  width: min(760px, calc(100vw - 40px));
+}
+
+/* Subtle Windows-style hover: a slight lift and glow, no neighbour wave. */
+.dock-stage.is-bar .dock-item-wrap:has(+ .dock-item-wrap:hover) .dock-item,
+.dock-stage.is-bar .dock-item-wrap:hover + .dock-item-wrap .dock-item {
+  transform: none;
+}
+
+.dock-stage.is-bar .dock-item:hover {
+  transform: translateY(-1px);
+  background: rgb(var(--lens-ink) / 0.08);
+  border-color: rgb(var(--lens-ink) / 0.1);
+  box-shadow: 0 0 14px rgb(var(--lens-ink) / 0.07);
+}
+
+.dock-stage.is-bar .dock-item.is-focused {
+  background: rgb(var(--lens-ink) / 0.07);
+  border-color: rgb(var(--lens-ink) / 0.08);
+}
+
+/* Windows-style underline indicators: a short dash when running, a long accent line when focused. */
+.dock-stage.is-bar .dock-indicator {
+  bottom: -4px;
+  --dock-ind-k: 0.375; /* 6px of 16px */
+  background: color-mix(in srgb, var(--lens-accent-ui) var(--lens-accent-edge), rgb(var(--lens-ink) / 0.5));
+}
+
+.dock-stage.is-bar .dock-indicator.focused {
+  --dock-ind-k: 1;
+  background: var(--lens-accent-ui);
+}
+
+.dock-stage.is-bar .dock-launcher-btn {
+  color: var(--lens-accent, var(--lens-fg));
+}
+
+.dock-stage.is-bar .dock-tooltip {
+  bottom: calc(100% + 12px);
+}
+
+/* Taskbar on a horizontal edge: the Windows 11 taskbar's proportions at 100% scale. A 48 px bar,
+   40 px buttons with 4 px corners and 4 px between them, 24 px icons, and the running / active
+   marks inside the button's bottom edge (6 px running, 16 px accent when active). */
+.dock-stage.dock-style-taskbar.is-bar:is(.dock-edge-bottom, .dock-edge-top) .dock-pill {
+  height: 48px;
+  padding: 0 12px;
+}
+
+.dock-stage.dock-style-taskbar.is-bar:is(.dock-edge-bottom, .dock-edge-top) .dock-item:not(.has-label) {
+  width: 40px;
+  height: 40px;
+  border-radius: 4px;
+}
+
+.dock-stage.dock-style-taskbar.is-bar:is(.dock-edge-bottom, .dock-edge-top) .dock-item:not(.has-label) > img,
+.dock-stage.dock-style-taskbar.is-bar:is(.dock-edge-bottom, .dock-edge-top) .dock-item:not(.has-label) > svg {
+  width: 24px;
+  height: 24px;
+}
+
+.dock-stage.dock-style-taskbar.is-bar:is(.dock-edge-bottom, .dock-edge-top) .dock-icons-row {
+  gap: 4px;
+}
+
+.dock-stage.dock-style-taskbar.is-bar.dock-edge-bottom .dock-indicator {
+  bottom: 1px;
+}
+
+.dock-stage.dock-style-taskbar.is-bar.dock-edge-top .dock-indicator {
+  top: 1px;
+}
+
+.dock-stage.dock-style-taskbar.is-bar:is(.dock-edge-bottom, .dock-edge-top) .dock-sys-btn {
+  height: 40px;
+  border-radius: 4px;
+}
+
+/* Windows does not lift or glow a taskbar button: hover is a flat translucent plate, and the
+   focused app keeps a slightly stronger plate with a hairline edge. Colour only, no layout. */
+.dock-stage.dock-style-taskbar.is-bar .dock-item:hover {
+  transform: none;
+  background: rgb(var(--lens-ink) / 0.06);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.dock-stage.dock-style-taskbar.is-bar .dock-item.is-focused {
+  background: rgb(var(--lens-ink) / 0.09);
+  border-color: rgb(var(--lens-ink) / 0.08);
+}
+
+.dock-stage.dock-style-taskbar.is-bar .dock-item.is-focused:hover {
+  background: rgb(var(--lens-ink) / 0.12);
+}
+
+/* Top edge bar. */
+.dock-stage.is-bar.dock-edge-top .dock-pill {
+  padding: 0 8px;
+  border-top: 0;
+  border-bottom: 1px solid rgb(var(--lens-ink) / 0.1);
+  box-shadow: 0 8px 24px rgb(0 0 0 / calc(0.22 * var(--lens-shade-k)));
+}
+
+.dock-stage.is-bar.dock-edge-top .dock-indicator {
+  bottom: auto;
+  top: -4px;
+}
+
+.dock-stage.is-bar.dock-edge-top .dock-tooltip {
+  bottom: auto;
+  top: calc(100% + 12px);
+}
+
+.dock-stage.is-bar.dock-edge-top.dock-align-left .dock-launcher-drawer,
+.dock-stage.is-bar.dock-edge-top .dock-launcher-drawer {
+  top: 100%;
+  bottom: auto;
+}
+
+/* Left / right edge: full-height vertical bars, apps from the top, system area at the bottom. */
+.dock-stage.is-bar.dock-edge-left .dock-pill,
+.dock-stage.is-bar.dock-edge-right .dock-pill {
+  grid-template-columns: none;
+  grid-template-rows: auto 1fr auto;
+  justify-items: center;
+  width: calc(var(--dock-full-icon-size, 36px) + 16px);
+  height: 100vh;
+  max-height: none;
+  /* Start below the Top Bar when it is on, so the Launcher button is never covered. */
+  padding: calc(var(--dock-topbar-offset, 0px) + 8px) 0 8px 0;
+  border-top: 0;
+}
+
+.dock-stage.is-bar.dock-edge-left .dock-pill {
+  border-right: 1px solid rgb(var(--lens-ink) / 0.1);
+  box-shadow: 8px 0 24px rgb(0 0 0 / calc(0.22 * var(--lens-shade-k)));
+}
+
+.dock-stage.is-bar.dock-edge-right .dock-pill {
+  border-left: 1px solid rgb(var(--lens-ink) / 0.1);
+  box-shadow: -8px 0 24px rgb(0 0 0 / calc(0.22 * var(--lens-shade-k)));
+}
+
+.dock-stage.is-bar.dock-edge-left .dock-bar-spacer,
+.dock-stage.is-bar.dock-edge-right .dock-bar-spacer {
+  display: none;
+}
+
+.dock-stage.is-bar.dock-edge-left .dock-icons-row,
+.dock-stage.is-bar.dock-edge-right .dock-icons-row {
+  grid-column: auto;
+  grid-row: 1;
+}
+
+.dock-stage.is-bar.dock-edge-left .dock-sys,
+.dock-stage.is-bar.dock-edge-right .dock-sys {
+  grid-column: auto;
+  grid-row: 3;
+  justify-self: center;
+}
+
+.dock-stage.is-bar.dock-edge-left .dock-indicator {
+  left: -4px;
+  bottom: auto;
+}
+
+.dock-stage.is-bar.dock-edge-right .dock-indicator {
+  right: -4px;
+  bottom: auto;
+}
+
+.dock-stage.is-bar.dock-edge-left .dock-launcher-drawer,
+.dock-stage.is-bar.dock-edge-right .dock-launcher-drawer {
+  top: calc(var(--dock-topbar-offset, 0px) + var(--dock-full-icon-size, 36px) + 9px);
+}
+
+/* Split with app names: the system pill matches the taller app Dock. */
+.dock-stage.show-labels .dock-split-pill {
+  height: calc(var(--dock-full-icon-size, 40px) + 36px);
+}
+
+.dock-stage.is-bar.dock-edge-left .dock-tooltip {
+  left: calc(100% + 12px);
+}
+
+.dock-stage.is-bar.dock-edge-right .dock-tooltip {
+  right: calc(100% + 12px);
+}
+
+/* Bars hide by sliding fully off their edge. */
+.dock-stage.is-bar.dock-edge-left .dock-pill.is-hidden {
+  transform: translateX(-100%);
+}
+
+.dock-stage.is-bar.dock-edge-right .dock-pill.is-hidden {
+  transform: translateX(100%);
+}
+
+.dock-stage.is-bar.dock-edge-top .dock-pill.is-hidden {
+  transform: translateY(-100%);
+}
+
+.dock-stage.is-bar.dock-edge-bottom .dock-pill.is-hidden {
+  transform: translateY(100%);
+}
+
+/* ======================================================================
+   Dock behaviour options. Each is scoped to a stage class that is only
+   present when the option is on, so the default Dock is unchanged.
+   ====================================================================== */
+
+/* ---------- Magnification (dock.magnification) ---------- */
+.dock-stage.mag-on .dock-icons-row > * {
+  translate: var(--mag-x, 0px) 0;
+  transition: translate var(--lens-dur-fast) var(--lens-ease-out);
+}
+
+.dock-stage.mag-on .dock-icons-row > .dock-item-wrap > .dock-item {
+  scale: var(--mag-s, 1);
+  transform-origin: bottom center;
+  transition:
+    scale var(--lens-dur-fast) var(--lens-ease-out),
+    transform var(--lens-dur-base) var(--lens-ease-out),
+    background var(--lens-dur-fast) var(--lens-ease-out),
+    border-color var(--lens-dur-fast) var(--lens-ease-out),
+    box-shadow var(--lens-dur-base) var(--lens-ease-out);
+}
+
+/* Magnified icons replace the hover lift and the neighbour poise. */
+.dock-stage.mag-on .dock-item:hover,
+.dock-stage.mag-on .dock-item-wrap:has(+ .dock-item-wrap:hover) .dock-item,
+.dock-stage.mag-on .dock-item-wrap:hover + .dock-item-wrap .dock-item {
+  transform: none;
+}
+
+/* Tooltips ride above the grown icon by translate, not by changing bottom/top/left/right (which
+ * re-laid them out on every pointer move). */
+.dock-stage.mag-on .dock-tooltip {
+  translate: 0 calc((1 - var(--mag-s, 1)) * var(--dock-effective-icon-size, 40px));
+}
+
+.dock-stage.mag-on.dock-edge-top .dock-icons-row > .dock-item-wrap > .dock-item {
+  transform-origin: top center;
+}
+
+.dock-stage.mag-on.dock-edge-top .dock-tooltip {
+  translate: 0 calc((var(--mag-s, 1) - 1) * var(--dock-effective-icon-size, 40px));
+}
+
+.dock-stage.mag-on.dock-edge-left .dock-icons-row > *,
+.dock-stage.mag-on.dock-edge-right .dock-icons-row > * {
+  translate: 0 var(--mag-x, 0px);
+}
+
+.dock-stage.mag-on.dock-edge-left .dock-icons-row > .dock-item-wrap > .dock-item {
+  transform-origin: left center;
+}
+
+.dock-stage.mag-on.dock-edge-right .dock-icons-row > .dock-item-wrap > .dock-item {
+  transform-origin: right center;
+}
+
+.dock-stage.mag-on.dock-edge-left .dock-tooltip {
+  translate: calc((var(--mag-s, 1) - 1) * var(--dock-effective-icon-size, 40px)) 0;
+}
+
+.dock-stage.mag-on.dock-edge-right .dock-tooltip {
+  translate: calc((1 - var(--mag-s, 1)) * var(--dock-effective-icon-size, 40px)) 0;
+}
+
+/* ---------- Launch animations (dock.launchAnimation; "lift" = the rule above) ---------- */
+.dock-stage {
+  --dock-bounce-x: 0;
+  --dock-bounce-y: -1;
+}
+
+.dock-stage.dock-edge-top {
+  --dock-bounce-y: 1;
+}
+
+.dock-stage.dock-edge-left {
+  --dock-bounce-x: 1;
+  --dock-bounce-y: 0;
+}
+
+.dock-stage.dock-edge-right {
+  --dock-bounce-x: -1;
+  --dock-bounce-y: 0;
+}
+
+.dock-stage.launch-none .dock-item.is-launching {
+  animation: none;
+}
+
+@keyframes dock-launch-bounce {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  28% {
+    translate: calc(var(--dock-bounce-x) * 14px) calc(var(--dock-bounce-y) * 14px);
+  }
+  52% {
+    translate: 0 0;
+  }
+  72% {
+    translate: calc(var(--dock-bounce-x) * 6px) calc(var(--dock-bounce-y) * 6px);
+  }
+  88% {
+    translate: 0 0;
+  }
+}
+
+.dock-stage.launch-bounce .dock-item.is-launching {
+  animation: dock-launch-bounce 720ms cubic-bezier(0.33, 0.9, 0.4, 1);
+}
+
+@keyframes dock-launch-jelly {
+  0%,
+  100% {
+    scale: 1 1;
+  }
+  22% {
+    scale: 1.16 0.84;
+  }
+  44% {
+    scale: 0.9 1.12;
+  }
+  66% {
+    scale: 1.05 0.96;
+  }
+  84% {
+    scale: 0.99 1.01;
+  }
+}
+
+.dock-stage.launch-jelly .dock-item.is-launching {
+  transform-origin: bottom center;
+  animation: dock-launch-jelly 560ms cubic-bezier(0.3, 0.8, 0.4, 1);
+}
+
+/* ---------- Minimise / restore pulse (dock.minimizeFeedback) ---------- */
+@keyframes dock-window-pulse {
+  0% {
+    scale: 1;
+    box-shadow: 0 0 0 0 rgb(var(--lens-ink) / 0.28);
+  }
+  35% {
+    scale: 0.9;
+  }
+  70% {
+    scale: 1.05;
+    box-shadow: 0 0 0 6px rgb(var(--lens-ink) / 0);
+  }
+  100% {
+    scale: 1;
+    box-shadow: 0 0 0 0 rgb(var(--lens-ink) / 0);
+  }
+}
+
+.dock-item.is-pulse {
+  animation: dock-window-pulse 440ms cubic-bezier(0.3, 0.8, 0.4, 1);
+}
+
+/* ---------- File drop target (dock.fileDropOpen) ---------- */
+.dock-item-wrap.is-file-drop .dock-item {
+  background: color-mix(in srgb, var(--lens-accent) 22%, transparent);
+  border-color: var(--lens-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--lens-accent) 35%, transparent);
+}
+
+/* ---------- App names (dock.showLabels) ---------- */
+/* Centred Docks: a small name under each app icon. */
+.dock-stage.show-labels:not(.is-bar) .dock-item-wrap > .dock-label {
+  display: block;
+  max-width: calc(var(--dock-effective-icon-size, 40px) + 12px);
+  margin-top: 4px;
+  font-size: 10px;
+  line-height: 12px;
+  font-weight: 500;
+  color: var(--lens-fg-muted, var(--lens-fg));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+
+.dock-stage.show-labels:not(.is-bar) .dock-item-wrap .dock-indicator {
+  bottom: -6px;
+}
+
+.dock-stage.show-labels:not(.is-bar) .dock-item-wrap:has(> .dock-label) .dock-tooltip {
+  display: none;
+}
+
+/* Bars: Windows "never combine" — the icon followed by the window or app name. */
+.dock-stage.is-bar .dock-item.has-label {
+  width: auto;
+  min-width: var(--dock-effective-icon-size, 36px);
+  max-width: 184px;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 0 12px 0 calc(var(--dock-effective-icon-size, 36px) * 0.13);
+}
+
+.dock-stage.is-bar .dock-item.has-label > img,
+.dock-stage.is-bar .dock-item.has-label > svg {
+  width: calc(var(--dock-effective-icon-size, 36px) * 0.74);
+  height: calc(var(--dock-effective-icon-size, 36px) * 0.74);
+  flex-shrink: 0;
+}
+
+.dock-stage.is-bar .dock-item.has-label > .dock-label {
+  min-width: 0;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--lens-fg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dock-stage.is-bar.show-labels .dock-item-wrap:has(.dock-item.has-label) > .dock-tooltip {
+  display: none;
+}
+
+.dock-stage.is-bar.dock-edge-left .dock-item.has-label > .dock-label,
+.dock-stage.is-bar.dock-edge-right .dock-item.has-label > .dock-label {
+  display: none;
+}
+
+.dock-stage.is-bar.dock-edge-left .dock-item.has-label,
+.dock-stage.is-bar.dock-edge-right .dock-item.has-label {
+  width: var(--dock-effective-icon-size, 36px);
+  padding: 0;
+  justify-content: center;
+}
+
+/* ---------- Reduced motion: every Dock animation becomes instant. ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .dock-item.is-launching,
+  .dock-stage .dock-item.is-launching,
+  .dock-item.is-pulse {
+    animation: none !important;
+  }
+
+  .dock-stage.mag-on .dock-icons-row > *,
+  .dock-stage.mag-on .dock-icons-row > .dock-item-wrap > .dock-item,
+  .dock-pill,
+  .dock-split-pill,
+  .dock-sys-btn {
+    transition: none !important;
+  }
+}
+
+/* Countdown on a pinned Lens core app (Lens Timer), docs/CORE_APPS.md. */
+.dock-notif-badge.dock-text-badge {
+  background: var(--lens-fg);
+  color: var(--lens-on-fg);
+  font-variant-numeric: tabular-nums;
+  right: -8px;
+}
+
+.dock-ctx-hint {
+  margin-left: auto;
+  padding-left: 12px;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: rgb(var(--lens-ink) / 0.5);
+}
+
+/* ---------- Attention (an app flashes its taskbar button; src/dock/attention.ts) ----------
+ * Like Windows' taskbar: the button glows in the urgent colour (Windows' orange by default; a pack
+ * can set --lens-attention), pulses softly a few times when the request starts, then keeps a quiet
+ * steady glow until the app is activated. The glow is its own layer animated by opacity only (no
+ * layout, no repaint of the icon); reduced motion keeps the steady glow and drops the pulses. An
+ * auto-hidden Dock comes out for a few seconds when a request starts (src-tauri attention.rs). */
+.dock-stage {
+  --dock-attention: var(--lens-attention, #f7630c);
+}
+
+@keyframes dock-attention-pulse {
+  0%,
+  100% {
+    opacity: 0.5;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.dock-item-wrap.is-attention > .dock-item {
+  background: color-mix(in srgb, var(--dock-attention) 12%, var(--lens-bg-elevated, transparent));
+  border-color: color-mix(in srgb, var(--dock-attention) 45%, transparent);
+}
+
+.dock-item-wrap.is-attention > .dock-item::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(120% 90% at 50% 100%, color-mix(in srgb, var(--dock-attention) 42%, transparent), transparent 72%);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--dock-attention) 30%, transparent);
+  opacity: 0.5;
+  animation: dock-attention-pulse 1100ms ease-in-out 4;
+  will-change: opacity;
+}
+
+/* Higher specificity than every style's own indicator rule (Taskbar, Islands…), so urgent looks
+ * the same everywhere. */
+.dock-stage .dock-icons-row .dock-item-wrap .dock-indicator.attention {
+  --dock-ind-k: 1;
+  opacity: 1;
+  background: var(--dock-attention);
+}
+
+.dock-attention-badge {
+  background: var(--dock-attention);
+}
+
+/* Screen readers hear it; nobody sees it. */
+.dock-attention-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dock-item-wrap.is-attention > .dock-item::after {
+    animation: none;
+  }
+}
+
+/* ---------- One shape while searching (docs/DOCK_SMOOTHNESS.md › Seamless join) ----------
+ * The results panel and the Dock read as one window: on the joined edge neither draws a border,
+ * a shadow or its own gradient, and both use the same fill (the same token Settings uses when it
+ * sits on the Dock), so no line or step in colour shows where they meet. Only outer corners stay
+ * round: a Dock narrower than the panel squares its joined corners, a bar wider than the panel
+ * squares the panel's. Checked pixel by pixel in tools/robust/dock-layout.mjs. */
+/* Both use the panel's lighter (elevated) fill, flat: identical across the joint on every edge,
+ * and at least as light as any point of the panel's old gradient, so its muted text keeps its
+ * contrast. */
+.dock-stage:not(.dock-style-islands) .dock-pill.is-expanded-launcher,
+.dock-pill.is-expanded-launcher > .dock-launcher-drawer {
+  background: color-mix(in srgb, var(--lens-pack-elevated, #141418) var(--lens-glass-opacity-pct), transparent);
+}
+/* The Dock's own shadow carries a 1 px inset highlight along its top: that was the bright line
+ * under the panel (and under Settings, see .is-fused-top). While joined, the panel's shadow
+ * outlines the combined shape. */
+.dock-stage:not(.dock-style-islands) .dock-pill.is-expanded-launcher {
+  box-shadow: none;
+}
+
+/* Bottom edge: the panel sits on the Dock's top. */
+.dock-stage:not(.dock-edge-top):not(.dock-edge-left):not(.dock-edge-right) .dock-pill.is-expanded-launcher {
+  border-top-color: transparent;
+}
+.dock-stage:not(.dock-edge-top):not(.dock-edge-left):not(.dock-edge-right) .dock-pill.is-expanded-launcher > .dock-launcher-drawer {
+  /* Sit on the Dock's outer edge, not over its (now transparent) 1 px border: two translucent
+   * fills overlapping made a dark line. */
+  bottom: calc(100% + 1px);
+  margin-bottom: 0;
+  border-bottom-color: transparent;
+  /* Its shadow must not fall across the Dock below it. */
+  clip-path: inset(-48px -48px 0 -48px);
+}
+/* data-join (set by the Dock after it opens): which of the two is wider along the joint. The
+ * narrower one keeps its joined corners square; equal widths square both. */
+.dock-stage:not(.dock-edge-top):not(.dock-edge-left):not(.dock-edge-right) .dock-pill.is-expanded-launcher:is([data-join="drawer-wider"], [data-join="flush"]) {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.dock-stage:not(.dock-edge-top):not(.dock-edge-left):not(.dock-edge-right) .dock-pill.is-expanded-launcher:is([data-join="pill-wider"], [data-join="flush"]) > .dock-launcher-drawer {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+/* Top edge: the panel hangs below the Dock. */
+.dock-stage.dock-edge-top .dock-pill.is-expanded-launcher {
+  border-bottom-color: transparent;
+}
+.dock-stage.dock-edge-top .dock-pill.is-expanded-launcher > .dock-launcher-drawer {
+  /* The panel's shadow token draws a 1 px highlight just inside its (1 px) top border, which is
+   * the joint here: the panel starts 2 px up, under the Dock's last rows, and those two rows are
+   * clipped away, so the first painted row continues straight from the Dock. */
+  top: calc(100% - 1px);
+  margin-top: 0;
+  border-top-color: transparent;
+  clip-path: inset(2px -48px -48px -48px);
+}
+.dock-stage.dock-edge-top .dock-pill.is-expanded-launcher:is([data-join="drawer-wider"], [data-join="flush"]) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.dock-stage.dock-edge-top .dock-pill.is-expanded-launcher:is([data-join="pill-wider"], [data-join="flush"]) > .dock-launcher-drawer {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+/* Left / right edges: the panel sits beside the Dock. */
+.dock-stage.dock-edge-left .dock-pill.is-expanded-launcher {
+  border-right-color: transparent;
+}
+.dock-stage.dock-edge-left .dock-pill.is-expanded-launcher > .dock-launcher-drawer {
+  left: calc(100% + 1px);
+  margin-left: 0;
+  border-left-color: transparent;
+  clip-path: inset(-48px -48px -48px 0);
+}
+.dock-stage.dock-edge-right .dock-pill.is-expanded-launcher {
+  border-left-color: transparent;
+}
+.dock-stage.dock-edge-right .dock-pill.is-expanded-launcher > .dock-launcher-drawer {
+  right: calc(100% + 1px);
+  margin-right: 0;
+  border-right-color: transparent;
+  clip-path: inset(-48px 0 -48px -48px);
+}
+
+/* Text contrast in the search panel (axe, 4.5:1). The panel used to be a gradient, which axe can't
+ * measure, so its muted text (~3:1 on this fill) went unnoticed; on the flat joined fill it's
+ * measured. Inside the panel, muted text uses the secondary text colour. */
+.dock-launcher-drawer {
+  --lens-fg-muted: var(--lens-fg-secondary);
+}
+.dock-launcher-drawer .pal-filter-count {
+  color: var(--lens-fg);
+}
+:root[data-scheme="light"] .dock-launcher-drawer .pal-recent-age {
+  color: #065f46;
+}
+
+/* ======================================================================
+   Unified style (dock.style = "unified"): one floating pill holding the
+   Launcher, apps, a hairline, then tray, notifications and a two-line
+   clock (DockSystemArea clock="stacked"). The pill floats 8 px off its
+   edge; app/flyout_geom.rs (UNIFIED_FLOAT_GAP) knows the same gap.
+   ====================================================================== */
+.dock-stage.dock-style-unified .dock-pill:not(.is-expanded-launcher) {
+  border-radius: calc(var(--dock-full-icon-size, 40px) * 0.5 + 10px);
+  border-bottom-color: rgb(var(--lens-ink) / 0.11);
+  padding: 9px 12px 9px 10px;
+}
+
+.dock-stage.dock-style-unified.dock-edge-bottom .dock-pill {
+  margin-bottom: 8px;
+}
+
+.dock-stage.dock-style-unified.dock-edge-top .dock-pill {
+  margin-top: 8px;
+}
+
+.dock-stage.dock-style-unified.dock-edge-left .dock-pill {
+  margin-left: 8px;
+}
+
+.dock-stage.dock-style-unified.dock-edge-right .dock-pill {
+  margin-right: 8px;
+}
+
+.dock-stage.dock-style-unified.dock-edge-left .dock-pill:not(.is-expanded-launcher),
+.dock-stage.dock-style-unified.dock-edge-right .dock-pill:not(.is-expanded-launcher) {
+  padding: 10px 9px 12px;
+}
+
+/* Side edges: the search field sits one slot lower (under the Launcher), so the panel does too. */
+.dock-stage.dock-style-unified:is(.dock-edge-left, .dock-edge-right) .dock-launcher-drawer {
+  top: calc(3px + var(--dock-full-icon-size, 40px) + 6px);
+}
+
+/* While searching, the tray, bell and clock in the row step aside: the field gets Floating's room
+   and the panel keeps its own width (Unified, and any centred Dock with the system area in it). */
+.dock-stage:not(.is-bar) .dock-pill.is-expanded-launcher .dock-icons-row > .dock-sys-inline,
+.dock-stage:not(.is-bar) .dock-pill.is-expanded-launcher .dock-icons-row > [data-reflow-key="sys-divider"] {
+  display: none;
+}
+
+/* The Launcher button leads the pill, like the other Launcher-first styles. */
+.dock-stage.dock-style-unified .dock-launcher-btn {
+  color: var(--lens-accent, var(--lens-fg));
+}
+
+.dock-stage.dock-style-unified .dock-sys-inline {
+  gap: 2px;
+}
+
+/* ======================================================================
+   Window-count marks (every style, src/dock/marks.ts): one short dash
+   for one window, three small dots for two or more. The dots are the
+   same element masked into three, so focused (accent) and attention
+   colours and every style's position rules still apply. Never scaled:
+   the dots keep their round shape.
+   ====================================================================== */
+.dock-stage.dock-stage .dock-icons-row .dock-item-wrap .dock-indicator.is-multi {
+  --dock-ind-k: 1;
+  width: 15px;
+  height: 3px;
+  border-radius: 0;
+  -webkit-mask: radial-gradient(circle at center, #000 1.5px, transparent 1.6px) center / 5px 3px repeat-x;
+  mask: radial-gradient(circle at center, #000 1.5px, transparent 1.6px) center / 5px 3px repeat-x;
+}
+
+.dock-stage.dock-stage.dock-edge-left .dock-icons-row .dock-item-wrap .dock-indicator.is-multi,
+.dock-stage.dock-stage.dock-edge-right .dock-icons-row .dock-item-wrap .dock-indicator.is-multi {
+  width: 3px;
+  height: 15px;
+  -webkit-mask: radial-gradient(circle at center, #000 1.5px, transparent 1.6px) center / 3px 5px repeat-y;
+  mask: radial-gradient(circle at center, #000 1.5px, transparent 1.6px) center / 3px 5px repeat-y;
+}
+
+/* Dots read lighter than a dash: a touch more ink when not focused. */
+.dock-stage.dock-stage .dock-icons-row .dock-item-wrap .dock-indicator.is-multi:not(.focused):not(.attention) {
+  background: color-mix(in srgb, var(--lens-accent-ui) var(--lens-accent-edge), rgb(var(--lens-ink) / 0.62));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dock-indicator {
+    transition: none;
+  }
+}
+
+:root[data-motion="reduce"] .dock-indicator {
+  transition: none;
+}
+
+/* System and tasks: the one status glyph on the Dock, from the pack's own "fine" colour so it
+ * keeps 3:1 on light packs too (it was a fixed green). */
+.dock-monitor-glyph {
+  color: var(--lens-positive);
+}
+
+/* ======================================================================
+   Icon spacing (dock.iconSpacing) and running-app marks (dock.indicator).
+   The defaults ("normal", "line") add no class, so today's Dock is unchanged.
+   Spacing adds to (or takes from) each style's own gap with a margin, so it
+   works the same on every style and edge.
+   ====================================================================== */
+.dock-stage.space-compact:not(.dock-edge-left):not(.dock-edge-right) .dock-icons-row > .dock-item-wrap {
+  margin-inline: -2px;
+}
+.dock-stage.space-roomy:not(.dock-edge-left):not(.dock-edge-right) .dock-icons-row > .dock-item-wrap {
+  margin-inline: 3px;
+}
+.dock-stage.space-compact:is(.dock-edge-left, .dock-edge-right) .dock-icons-row > .dock-item-wrap {
+  margin-block: -2px;
+}
+.dock-stage.space-roomy:is(.dock-edge-left, .dock-edge-right) .dock-icons-row > .dock-item-wrap {
+  margin-block: 3px;
+}
+
+/* Dot: the same element masked to one round dot (never scaled), so every style's position rules,
+ * the focused accent and the attention colour still apply. Two or more windows keep their dots. */
+.dock-stage.dock-stage.ind-dot .dock-icons-row .dock-item-wrap .dock-indicator:not(.is-multi) {
+  --dock-ind-k: 1;
+  -webkit-mask: radial-gradient(circle at center, #000 1.6px, transparent 1.75px) center / 100% 100% no-repeat;
+  mask: radial-gradient(circle at center, #000 1.6px, transparent 1.75px) center / 100% 100% no-repeat;
+}
+/* None: no running marks; an app asking for attention still shows its mark. */
+.dock-stage.dock-stage.ind-none .dock-icons-row .dock-item-wrap .dock-indicator:not(.attention) {
+  visibility: hidden;
+}

@@ -1,0 +1,189 @@
+# Lens release
+#  Push a tag like v0.2.0 -> builds the NSIS (.exe) and MSI installers on windows-latest, signs the
+#  updater artifacts with the TAURI_SIGNING_PRIVATE_KEY secret, writes latest.json for the in-app
+#  updater, and creates a DRAFT GitHub Release with everything attached. A human publishes it.
+#
+#  Repository settings for in-app updates (see docs/RELEASING.md):
+#    secrets.TAURI_SIGNING_PRIVATE_KEY            contents of the minisign private key file
+#    secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD   its password (may be empty)
+#    vars.TAURI_UPDATER_PUBKEY                    contents of the matching .pub file
+#  The private key is never committed. Without these the installers are still built and attached
+#  to a draft release (not a pre-release: /releases/latest must find it), with no latest.json: people can download and install Lens, and the
+#  in-app updater stays off for that build (it shows "updates aren't available in this build").
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to (re)build, e.g. v0.2.0"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  windows-installers:
+    name: Windows installers
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - name: Check signing configuration
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+        run: |
+          if ($env:TAURI_SIGNING_PRIVATE_KEY -and $env:TAURI_UPDATER_PUBKEY) {
+            "LENS_SIGNED=1" >> $env:GITHUB_ENV
+          } else {
+            Write-Host "::warning::Updater signing key not configured (TAURI_SIGNING_PRIVATE_KEY / TAURI_UPDATER_PUBKEY). Building unsigned installers as a pre-release without in-app updates. See docs/RELEASING.md."
+            "LENS_SIGNED=0" >> $env:GITHUB_ENV
+          }
+          $conf = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
+          $want = $env:TAG.TrimStart('v')
+          if ($conf.version -ne $want) { throw "Tag $env:TAG does not match tauri.conf.json version $($conf.version)." }
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            src-tauri
+            src-tauri/lens-dwm-hook
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Install frontend dependencies
+        run: bun install --frozen-lockfile
+
+      # Never ship the committed binary: rebuild the injected hook DLL from source.
+      - name: Rebuild lens_dwm_hook.dll from source
+        shell: pwsh
+        run: |
+          cargo build --release --manifest-path src-tauri/lens-dwm-hook/Cargo.toml
+          Copy-Item src-tauri/lens-dwm-hook/target/release/lens_dwm_hook.dll src-tauri/lens_dwm_hook.dll -Force
+
+      - name: Bundle the latest tester notes
+        shell: bash
+        run: |
+          git fetch --depth=1 origin research/daily || true
+          git show origin/research/daily:docs/tester/LATEST.json > docs/tester/LATEST.json 2>/dev/null || true
+          node tools/changelog/gen.mjs
+
+      # The public key and createUpdaterArtifacts are injected only here, so local builds without a
+      # key keep working. `tauri build` signs the updater bundles with TAURI_SIGNING_PRIVATE_KEY.
+      # Lens Mission Control (dev-only) must not be in a release: configs before, bundle after.
+      - name: Mission Control stays out (configs)
+        run: node tools/mission/guard.mjs
+
+      - name: Build NSIS + MSI (signed updater artifacts)
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+        run: |
+          if ($env:LENS_SIGNED -ne '1') {
+            bun run tauri build --bundles nsis,msi
+            exit $LASTEXITCODE
+          }
+          $override = @{
+            bundle  = @{ createUpdaterArtifacts = $true }
+            plugins = @{ updater = @{ pubkey = $env:TAURI_UPDATER_PUBKEY } }
+          } | ConvertTo-Json -Depth 5 -Compress
+          Set-Content -Path release-override.json -Value $override -Encoding utf8NoBOM
+          bun run tauri build --bundles nsis,msi --config release-override.json
+
+      # The quality gate (DESIGN.md "Quality assurance"): a release that doesn't start cleanly is
+      # never published.
+      - name: Start-up smoke on the build that ships (gate)
+        shell: pwsh
+        env:
+          LENS_EXE: src-tauri/target/release/lens-ui.exe
+          LENS_SAFE_MODE_CHOICE: normal
+        run: node tests/e2e/startup.mjs
+
+      - name: Mission Control stays out (bundle)
+        run: node tools/mission/guard.mjs dist
+
+      - name: Collect assets and write latest.json
+        shell: pwsh
+        run: |
+          $version = $env:TAG.TrimStart('v')
+          $bundle = "src-tauri/target/release/bundle"
+          New-Item -ItemType Directory -Force -Path release | Out-Null
+          $nsis = Get-ChildItem "$bundle/nsis/*.exe" | Select-Object -First 1
+          $msi  = Get-ChildItem "$bundle/msi/*.msi"  | Select-Object -First 1
+          if (-not $nsis -or -not $msi) { throw "Installer missing (nsis=$nsis msi=$msi)." }
+          # GitHub stores an uploaded "Lens UI_0.5.0_x64-setup.exe" as "Lens.UI_0.5.0_x64-setup.exe"
+          # (spaces become dots), so a URL built from the original name 404s (v0.5.0's latest.json
+          # did). Copy every file under the name GitHub will serve and build the URL from that.
+          $served = { param($n) $n -replace ' ', '.' }
+          foreach ($f in @($nsis, $msi)) {
+            Copy-Item $f.FullName (Join-Path release (& $served $f.Name))
+            if ($env:LENS_SIGNED -ne '1') { continue }
+            if (-not (Test-Path "$($f.FullName).sig")) { throw "No updater signature for $($f.Name)." }
+            Copy-Item "$($f.FullName).sig" (Join-Path release (& $served "$($f.Name).sig"))
+          }
+          if ($env:LENS_SIGNED -ne '1') {
+            Get-FileHash release/* -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } |
+              Set-Content -Path release/SHA256SUMS.txt -Encoding utf8NoBOM
+            Get-ChildItem release
+            exit 0
+          }
+          # The updater installs the NSIS build (passive mode); the MSI is offered for IT deployment.
+          $sig = (Get-Content "$($nsis.FullName).sig" -Raw).Trim()
+          $name = [uri]::EscapeDataString((& $served $nsis.Name))
+          if ($name -match '%') { throw "Installer name '$name' still needs escaping; GitHub may rename it." }
+          $notes = "See CHANGELOG.md for $env:TAG."
+          $latest = [ordered]@{
+            version   = $version
+            notes     = $notes
+            pub_date  = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+            platforms = [ordered]@{
+              "windows-x86_64" = [ordered]@{
+                signature = $sig
+                url       = "https://github.com/${{ github.repository }}/releases/download/$env:TAG/$name"
+              }
+            }
+          }
+          $latest | ConvertTo-Json -Depth 5 | Set-Content -Path release/latest.json -Encoding utf8NoBOM
+          Get-FileHash release/* -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } |
+            Set-Content -Path release/SHA256SUMS.txt -Encoding utf8NoBOM
+          Get-ChildItem release
+
+      # winget manifests for this installer (docs/RELEASING.md "winget"), attached to the release
+      # and submitted to microsoft/winget-pkgs by hand.
+      - name: Write winget manifests
+        shell: pwsh
+        run: node tools/release/gen-winget.mjs $env:TAG.TrimStart('v') release ${{ github.repository }}
+
+      - name: Create draft release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $existing = gh release view $env:TAG 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:TAG (Get-ChildItem release/*).FullName --clobber
+          } elseif ($env:LENS_SIGNED -eq '1') {
+            gh release create $env:TAG (Get-ChildItem release/*).FullName --draft --title "Lens $env:TAG" --notes "Draft. Paste the CHANGELOG section for $env:TAG here, then publish. Installers are not Authenticode-signed yet; Windows SmartScreen will warn."
+          } else {
+            gh release create $env:TAG (Get-ChildItem release/*).FullName --draft --title "Lens $env:TAG" --notes "Draft pre-release. Paste the CHANGELOG section for $env:TAG here, then publish. Installers are not Authenticode-signed yet; Windows SmartScreen will warn (More info > Run anyway). In-app updates are off in this build because the updater signing key is not configured yet; install new versions from this page."
+          }

@@ -1,0 +1,485 @@
+/* src/ui primitives. Token-only: no hex colours, no raw durations (guardrail: polishGuardrails.test.ts). */
+
+/* ── Button ─────────────────────────────────────────────────────────────────────────────────── */
+/* Presses come from src/ui/press (data-weight): medium by default, heavy for primary and danger.
+   Hover only steps the fill; it never scales (DESIGN.md §5.2). */
+.lens-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--lens-hit-sm);
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--lens-border);
+  background: rgb(var(--lens-ink) / 0.04);
+  color: var(--lens-fg);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    transform var(--lens-dur-fast) var(--lens-ease-out),
+    background var(--lens-dur-instant) var(--lens-ease-out),
+    border-color var(--lens-dur-instant) var(--lens-ease-out),
+    color var(--lens-dur-instant) var(--lens-ease-out);
+}
+.lens-btn:hover:not(:disabled) {
+  background: rgb(var(--lens-ink) / 0.08);
+  border-color: rgb(var(--lens-ink) / 0.18);
+}
+.lens-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.lens-btn.is-primary {
+  background: var(--lens-accent-fill);
+  color: var(--lens-on-accent-fill);
+  border-color: transparent;
+}
+/* A step brighter, text and fill together, so the pair keeps its contrast on any accent. */
+.lens-btn.is-primary:hover:not(:disabled) {
+  background: var(--lens-accent-fill);
+  filter: brightness(1.08);
+}
+.lens-btn.is-ghost {
+  background: transparent;
+  border-color: transparent;
+}
+.lens-btn.is-ghost:hover:not(:disabled) {
+  background: rgb(var(--lens-ink) / 0.07);
+}
+/* Destructive but quiet: neutral at rest, danger on hover/focus (AAA audit #24). */
+.lens-btn.is-danger {
+  color: var(--lens-fg-secondary);
+}
+.lens-btn.is-danger:hover:not(:disabled),
+.lens-btn.is-danger:focus-visible {
+  color: var(--lens-danger);
+  border-color: color-mix(in srgb, var(--lens-danger) 40%, transparent);
+  background: color-mix(in srgb, var(--lens-danger) 10%, transparent);
+}
+.lens-btn.is-sm {
+  min-height: var(--lens-hit-min);
+  padding: 0 8px;
+  font-size: 11px;
+}
+.lens-btn.is-lg {
+  min-height: var(--lens-hit);
+  padding: 0 16px;
+  font-size: 13px;
+}
+
+/* ── IconButton: square, always ≥ 24px (WCAG 2.5.8) ─────────────────────────────────────────── */
+.lens-icon-btn {
+  width: var(--lens-hit-sm);
+  height: var(--lens-hit-sm);
+  min-height: 0;
+  padding: 0;
+  flex-shrink: 0;
+}
+.lens-icon-btn.is-sm {
+  width: var(--lens-hit-min);
+  height: var(--lens-hit-min);
+  padding: 0;
+}
+.lens-icon-btn.is-lg {
+  width: var(--lens-hit);
+  height: var(--lens-hit);
+  padding: 0;
+}
+
+/* ── Chip / KeyChip ─────────────────────────────────────────────────────────────────────────── */
+.lens-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: var(--lens-hit-min);
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--lens-border);
+  background: rgb(var(--lens-ink) / 0.04);
+  color: var(--lens-fg-secondary);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  transition: background var(--lens-dur-instant) var(--lens-ease-out), color var(--lens-dur-instant) var(--lens-ease-out);
+}
+button.lens-chip {
+  cursor: pointer;
+}
+button.lens-chip:hover {
+  background: rgb(var(--lens-ink) / 0.08);
+  color: var(--lens-fg);
+}
+.lens-chip.is-selected {
+  background: var(--lens-accent-fill);
+  color: var(--lens-on-accent-fill);
+  border-color: transparent;
+}
+.lens-keychip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 5px;
+  border: 1px solid rgb(var(--lens-ink) / 0.14);
+  border-bottom-width: 2px;
+  background: rgb(var(--lens-ink) / 0.05);
+  color: var(--lens-fg-secondary);
+  font: 600 10.5px/1 var(--font-mono, ui-monospace, monospace);
+  font-variant-numeric: tabular-nums;
+}
+.lens-keys {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+}
+
+/* ── Toggle (38×21, same geometry as .cc-toggle so it drops in) ─────────────────────────────── */
+.lens-toggle {
+  position: relative;
+  width: 38px;
+  height: 21px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  border: 1px solid var(--lens-border);
+  background: rgb(var(--lens-ink) / 0.12);
+  padding: 0;
+  cursor: pointer;
+  transition: background var(--lens-dur-fast) var(--lens-ease-out);
+}
+.lens-toggle::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 15px;
+  height: 15px;
+  border-radius: 999px;
+  background: var(--lens-fg);
+  /* The knob travels with the spring; the track crossfades (press.css squashes it while pressed). */
+  transition:
+    transform var(--lens-press-release) var(--lens-ease-spring),
+    background var(--lens-dur-fast) var(--lens-ease-out);
+}
+.lens-toggle.on {
+  background: var(--lens-accent-ui);
+  border-color: transparent;
+}
+.lens-toggle.on::after {
+  transform: translateX(17px);
+  background: var(--lens-on-accent-ui);
+}
+.lens-toggle.is-pending::after {
+  opacity: 0.7;
+}
+.lens-toggle:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* ── Segmented ──────────────────────────────────────────────────────────────────────────────── */
+.lens-seg {
+  position: relative;
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  border-radius: 9px;
+  background: rgb(var(--lens-ink) / 0.05);
+  border: 1px solid var(--lens-border);
+}
+.lens-seg-btn {
+  min-height: var(--lens-hit-min);
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--lens-fg-secondary);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--lens-dur-instant) var(--lens-ease-out), color var(--lens-dur-instant) var(--lens-ease-out);
+}
+.lens-seg-btn:hover:not(.active) {
+  color: var(--lens-fg);
+  background: rgb(var(--lens-ink) / 0.06);
+}
+.lens-seg-btn.active {
+  background: var(--lens-accent-fill);
+  color: var(--lens-on-accent-fill);
+}
+/* The selected pill is one element that slides between options (useSlidingIndicator). Until it
+   has measured itself the option paints its own background, so nothing ever blinks. */
+.lens-seg-ind {
+  position: absolute;
+  left: var(--lens-ind-x, 0);
+  top: var(--lens-ind-y, 0);
+  width: var(--lens-ind-w, 0);
+  height: var(--lens-ind-h, 0);
+  border-radius: 7px;
+  background: var(--lens-accent-fill);
+  pointer-events: none;
+  opacity: 0;
+}
+.lens-seg-ind[data-on="true"] {
+  opacity: 1;
+}
+.lens-seg.has-ind .lens-seg-btn {
+  position: relative;
+  z-index: 1;
+}
+.lens-seg.has-ind:has(.lens-seg-ind[data-on="true"]) .lens-seg-btn.active {
+  background: transparent;
+}
+
+/* ── Card ───────────────────────────────────────────────────────────────────────────────────── */
+.lens-card {
+  border-radius: calc(var(--lens-radius, 8px) + 4px);
+  border: 1px solid var(--lens-border);
+  background: rgb(var(--lens-ink) / 0.03);
+  box-shadow: var(--lens-elev-1), var(--lens-edge-light);
+  padding: 12px 14px;
+}
+.lens-card.is-flat {
+  box-shadow: none;
+}
+
+/* ── Skeleton ───────────────────────────────────────────────────────────────────────────────── */
+@keyframes lens-skeleton-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+.lens-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: lens-fade-in var(--lens-dur-pop) var(--lens-ease-open) both;
+}
+.lens-skeleton-line {
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(
+    90deg,
+    rgb(var(--lens-ink) / 0.05) 0%,
+    rgb(var(--lens-ink) / 0.1) 50%,
+    rgb(var(--lens-ink) / 0.05) 100%
+  );
+  background-size: 300% 100%;
+  animation: lens-skeleton-shimmer 1.4s linear infinite;
+}
+.lens-skeleton-line.is-title {
+  height: 16px;
+  width: 38%;
+}
+.lens-skeleton-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 10px;
+}
+.lens-skeleton-block {
+  height: 64px;
+  border-radius: 10px;
+  background: rgb(var(--lens-ink) / 0.05);
+}
+.lens-skeleton-row {
+  display: grid;
+  grid-template-columns: 1fr 38px;
+  gap: 16px;
+  align-items: center;
+}
+.lens-skeleton-row .lens-skeleton-pill {
+  height: 21px;
+  border-radius: 999px;
+  background: rgb(var(--lens-ink) / 0.07);
+}
+.lens-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ── Empty / Error states ───────────────────────────────────────────────────────────────────── */
+.lens-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 22px 16px;
+  color: var(--lens-fg-secondary);
+  animation: lens-fade-in var(--lens-dur-pop) var(--lens-ease-open) both;
+}
+.lens-state.is-compact {
+  padding: 12px;
+  flex-direction: row;
+  text-align: left;
+  gap: 10px;
+}
+.lens-state-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: rgb(var(--lens-ink) / 0.06);
+  color: var(--lens-fg-secondary);
+  margin-bottom: 2px;
+  flex-shrink: 0;
+}
+.lens-state.is-compact .lens-state-icon {
+  width: 28px;
+  height: 28px;
+  margin: 0;
+}
+.lens-state-title {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--lens-fg);
+}
+.lens-state-body {
+  font-size: 12px;
+  line-height: 1.45;
+  max-width: 46ch;
+}
+.lens-state-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+.lens-state.is-error .lens-state-icon {
+  color: var(--lens-danger);
+  background: color-mix(in srgb, var(--lens-danger) 12%, transparent);
+}
+
+/* ── Toasts ─────────────────────────────────────────────────────────────────────────────────── */
+.lens-toasts {
+  position: fixed;
+  z-index: 2147483000;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+@keyframes lens-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(var(--lens-enter-scale));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.lens-toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  max-width: min(440px, calc(100vw - 28px));
+  padding: 6px 8px 6px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--lens-border);
+  background: var(--lens-pack-elevated, var(--lens-bg-elevated, rgb(24 24 27)));
+  color: var(--lens-fg);
+  box-shadow: var(--lens-elev-3), var(--lens-edge-light);
+  font-size: 12.5px;
+  animation: lens-toast-in var(--lens-dur-open) var(--lens-ease-open) both;
+}
+.lens-toast.is-leaving {
+  animation: lens-window-out var(--lens-dur-exit) var(--lens-ease-exit) both;
+}
+.lens-toast-icon {
+  display: grid;
+  place-items: center;
+  color: var(--lens-fg-secondary);
+}
+.lens-toast.is-success .lens-toast-icon {
+  color: var(--lens-positive);
+}
+.lens-toast.is-error .lens-toast-icon {
+  color: var(--lens-danger);
+}
+.lens-toast-text {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+/* First-time hints (src/ui/Hint.tsx): one quiet card, shown once, closable for good. */
+.lens-hint {
+  position: relative;
+  display: flex;
+  gap: 10px;
+  padding: 10px 34px 10px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--lens-accent) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lens-accent) 28%, transparent);
+  color: var(--lens-fg);
+  font-size: 12.5px;
+  line-height: 1.4;
+  animation: lens-fade-in var(--lens-dur-pop) var(--lens-ease-open) both;
+}
+.lens-hint-icon { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; background: var(--lens-accent-fill); color: var(--lens-on-accent-fill); }
+.lens-hint-text { flex: 1; min-width: 0; }
+.lens-hint-title { font-weight: 700; }
+.lens-hint-body { color: var(--lens-fg-secondary); }
+.lens-hint-actions { display: flex; gap: 6px; margin-top: 6px; }
+.lens-hint-btn { padding: 3px 9px; border: 0; border-radius: 999px; background: rgb(var(--lens-ink) / 0.07); color: var(--lens-fg); font: inherit; font-size: 11.5px; font-weight: 700; cursor: pointer; }
+.lens-hint-btn:hover { background: rgb(var(--lens-ink) / 0.12); }
+.lens-hint-btn.is-primary { background: var(--lens-accent-fill); color: var(--lens-on-accent-fill); }
+.lens-hint-close { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--lens-fg-secondary); cursor: pointer; }
+.lens-hint-close:hover { background: rgb(var(--lens-ink) / 0.08); color: var(--lens-fg); }
+.lens-hint-btn:focus-visible, .lens-hint-close:focus-visible { outline: 2px solid var(--lens-accent); outline-offset: 1px; }
+
+/* Styled tooltips: add data-tip="…" to any element (never the native title= tooltip, AGENTS.md).
+   They wait a moment, so they help without getting in the way. */
+[data-tip] { position: relative; }
+[data-tip]:hover::after,
+[data-tip]:focus-visible::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  z-index: 50;
+  width: max-content;
+  max-width: 220px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: var(--lens-fg);
+  color: var(--lens-bg-base);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: normal;
+  text-align: center;
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: lens-tip-in var(--lens-dur-pop) var(--lens-ease-open) 450ms both;
+}
+[data-tip-pos="below"]:hover::after,
+[data-tip-pos="below"]:focus-visible::after { bottom: auto; top: calc(100% + 6px); }
+@keyframes lens-tip-in {
+  from { opacity: 0; transform: translate(-50%, 3px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+.lens-state-steps { margin: 6px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; text-align: left; font-size: 12px; }
+.lens-state-steps li { display: flex; gap: 6px; }
+.lens-state-steps li::before { content: "→"; color: var(--lens-accent); font-weight: 700; }

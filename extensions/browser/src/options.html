@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Lens — Settings</title>
+  <link rel="stylesheet" href="panel.css" />
+  <link rel="stylesheet" href="options.css" />
+</head>
+<body>
+  <header>
+    <img src="../icons/icon32.png" alt="" />
+    <h1>Lens for Browsers — Settings</h1>
+  </header>
+  <main class="opts">
+    <section class="card">
+      <h2>Selection button</h2>
+      <p class="hint">A small Lens dot next to text you select, which opens Lens Mini right on the page. It never appears on banking, payment or sign-in pages, on pages with a visible password field, or in password and sensitive fields.</p>
+      <div class="radios" role="radiogroup" aria-label="Selection button">
+        <label><input type="radio" name="mode" value="off" /> Off</label>
+        <label><input type="radio" name="mode" value="sites" /> Only on sites I choose</label>
+        <label><input type="radio" name="mode" value="all" /> On all sites</label>
+      </div>
+      <div id="sitesBox">
+        <h3>Sites with the selection button</h3>
+        <ul class="list" id="sites"></ul>
+        <form class="add" id="addSite"><input id="siteInput" placeholder="example.com" aria-label="Add a site" /><button class="primary">Add</button></form>
+      </div>
+      <p class="hint" id="permHint"></p>
+    </section>
+
+    <section class="card">
+      <h2>Default action</h2>
+      <p class="hint">Highlighted in the in-page panel; press Enter to run it.</p>
+      <select id="defaultAction" aria-label="Default action">
+        <option value="summarize">Summarise</option>
+        <option value="explain">Explain</option>
+        <option value="translate">Translate</option>
+        <option value="rewrite">Rewrite</option>
+        <option value="ask">Ask</option>
+        <option value="shelf_add">Add to Shelf</option>
+      </select>
+    </section>
+
+    <section class="card">
+      <h2>Never on these sites</h2>
+      <p class="hint">Lens never shows the selection button here, even when it's on for all sites.</p>
+      <ul class="list" id="never"></ul>
+      <form class="add" id="addNever"><input id="neverInput" placeholder="example.com" aria-label="Add a site to never use" /><button class="primary">Add</button></form>
+      <details>
+        <summary>Built-in list (always off)</summary>
+        <p class="hint" id="builtin"></p>
+      </details>
+    </section>
+
+    <section class="card">
+      <h2>Clean copy</h2>
+      <p class="hint">Links you copy with Lens lose their tracking parameters (utm_…, fbclid, gclid and similar). This setting also stops sites changing what you copy, such as adding "Read more at…" or blocking copy. It doesn't apply on banking or sign-in sites, or on sites you list under "Never".</p>
+      <label class="switch-row"><input type="checkbox" id="copyGuard" /> Stop sites changing what I copy</label>
+    </section>
+
+    <section class="card">
+      <h2>Double-click a word</h2>
+      <p class="hint">Double-click a word to see a short definition or translation next to it. Answers come only from a local model in Lens (Ollama or LM Studio). Nothing is sent to the cloud; without a local model, the bubble says so. Lens doesn't include an offline dictionary yet.</p>
+      <label class="switch-row"><input type="checkbox" id="define" /> Define or translate on double-click</label>
+      <div class="row-fields">
+        <label>Show first
+          <select id="defineMode" aria-label="Show first"><option value="define">Definition</option><option value="translate">Translation</option></select>
+        </label>
+        <label>Translate into <select id="translateTo" aria-label="Translate into"></select></label>
+      </div>
+    </section>
+
+    <section class="card" id="marksCard">
+      <h2>Lens buttons on pages</h2>
+      <p class="hint">A tiny Lens orb next to things Lens can help with: a tweet's actions, YouTube's player, videos, images, 3D models, code and downloads. Click it for a short list of actions. Off until you choose where it appears.</p>
+      <label class="switch-row"><input type="checkbox" id="marksOn" /> Show Lens buttons on pages</label>
+      <div id="marksBox">
+        <ul class="list checks" id="marksAdapters"></ul>
+        <p class="hint">Press <kbd>Alt</kbd>+<kbd>L</kbd> on a page where they're on for page actions. Saving video or audio is only offered for plain files: never streams, protected media or YouTube (which gets YouTube's own offline option).</p>
+      </div>
+      <p class="hint" id="marksHint"></p>
+    </section>
+    <section class="card">
+      <h2>Privacy</h2>
+      <p class="hint">This extension makes no network requests of its own. It talks only to Lens on this PC through the browser's native messaging. The one exception is "Get transcript", which asks YouTube for the caption track its own player uses. Answers come from a local model unless you let Lens use Claude, and every cloud request waits for your OK in Lens.</p>
+    </section>
+    <p class="hint" id="saved" role="status"></p>
+  </main>
+  <script src="content/selectionLogic.js"></script>
+  <script src="content/marksLogic.js"></script>
+  <script type="module" src="marksOptions.js"></script>
+  <script type="module" src="options.js"></script>
+</body>
+</html>

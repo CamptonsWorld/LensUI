@@ -1,0 +1,527 @@
+/* Theme looks (docs/THEME_LOOKS.md): imported here, once per page, so code-split surfaces don't each
+ * carry a copy. Every rule sits behind a data-look-* attribute on <html>. */
+@import "../themes/looks/pixelFont.css";
+@import "../themes/looks/looks.css";
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  background: transparent !important;
+  color: var(--lens-fg);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  overflow: hidden;
+}
+
+/* No browser press artifacts in Lens surfaces: no tap highlight, no default focus outline on a
+   mouse click (keyboard focus still gets the ring below), no image drag ghosts. */
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+:where(button, [role="button"], a, summary):focus:not(:focus-visible) {
+  outline: none;
+}
+img,
+svg {
+  -webkit-user-drag: none;
+}
+
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  border: none;
+  background: transparent;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgb(var(--lens-ink) / 0.14);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgb(var(--lens-ink) / 0.25);
+}
+
+/* Shared Machined Obsidian Glass Surface (dense, weighted, zero flimsy feel) */
+.lens-glass {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--lens-pack-elevated, #101015) var(--lens-glass-opacity-pct), transparent) 0%,
+    var(--lens-bg-surface) 100%
+  );
+  backdrop-filter: blur(28px) saturate(1.15);
+  -webkit-backdrop-filter: blur(28px) saturate(1.15);
+  border: 1px solid var(--lens-border);
+  box-shadow: var(--lens-shadow-panel);
+}
+
+/* Traffic Lights (Green -> Yellow -> Red default) */
+.traffic-lights {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.traffic-btn {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform var(--lens-dur-fast) var(--lens-ease-out), filter var(--lens-dur-fast) var(--lens-ease-out), opacity var(--lens-dur-fast) var(--lens-ease-out);
+  position: relative;
+}
+
+.traffic-btn:hover {
+  transform: scale(1.14);
+  filter: brightness(1.1);
+}
+
+.traffic-btn .glyph {
+  opacity: 0;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  color: rgb(0 0 0 / 0.72);
+  transition: opacity var(--lens-dur-fast) var(--lens-ease-out);
+}
+
+.traffic-lights:hover .traffic-btn .glyph {
+  opacity: 1;
+}
+
+/* Classic Traffic Lights */
+.traffic-style-traffic-classic .tl-green {
+  background: #28c840;
+  box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.2);
+}
+.traffic-style-traffic-classic .tl-yellow {
+  background: #febc2e;
+  box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.2);
+}
+.traffic-style-traffic-classic .tl-red {
+  background: #ff5f57;
+  box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.2);
+}
+
+/* Muted Obsidian Traffic Lights */
+.traffic-style-traffic-muted .tl-green {
+  background: #2f7d47;
+  border: 1px solid #3ec969;
+}
+.traffic-style-traffic-muted .tl-yellow {
+  background: #8f6c1e;
+  border: 1px solid #f0be4a;
+}
+.traffic-style-traffic-muted .tl-red {
+  background: #8f2d2a;
+  border: 1px solid #f06761;
+}
+
+/* Minimal Dots */
+.traffic-style-minimal-dots .traffic-btn {
+  width: 13px;
+  height: 13px;
+  opacity: 0.9;
+}
+.traffic-style-minimal-dots .tl-green { background: #34d399; }
+.traffic-style-minimal-dots .tl-yellow { background: #fbbf24; }
+.traffic-style-minimal-dots .tl-red { background: #fb7185; }
+
+/* Accent Pills */
+.traffic-style-accent-pills .traffic-btn {
+  width: 18px;
+  height: 10px;
+  border-radius: 5px;
+}
+.traffic-style-accent-pills .tl-green { background: #22c55e; }
+.traffic-style-accent-pills .tl-yellow { background: #eab308; }
+.traffic-style-accent-pills .tl-red { background: #ef4444; }
+
+/* ==================== CALM WEIGHTED HYDRAULIC GLIDE ENGINE ==================== */
+/* Window enter/exit, one motion for every surface (DESIGN.md §5.0): enter grows from the anchor
+   edge (6px + --lens-enter-scale → rest) on the gentle opening spring (--lens-ease-open over
+   --lens-dur-open; opacity is done sooner, over --lens-dur-pop); closing is quicker and soft at both
+   ends (--lens-dur-close, --lens-ease-close). Only the direction differs per anchor. */
+.lens-glide-dock,
+.lens-glide-top,
+.lens-glide-right {
+  will-change: transform, opacity;
+  transition:
+    transform var(--lens-dur-open) var(--lens-ease-open),
+    opacity var(--lens-dur-pop) var(--lens-ease-out);
+}
+.lens-glide-dock {
+  transform-origin: bottom center;
+  --lens-glide-from: translateY(6px) scale(var(--lens-enter-scale));
+}
+.lens-glide-top {
+  transform-origin: top right;
+  --lens-glide-from: translateY(-6px) scale(var(--lens-enter-scale));
+}
+.lens-glide-right {
+  transform-origin: center right;
+  --lens-glide-from: translateX(10px) scale(var(--lens-enter-scale));
+}
+:is(.lens-glide-dock, .lens-glide-top, .lens-glide-right).is-pre-open {
+  opacity: 0;
+  transform: var(--lens-glide-from);
+  transition: none !important;
+}
+:is(.lens-glide-dock, .lens-glide-top, .lens-glide-right).is-open {
+  opacity: 1;
+  transform: none;
+}
+:is(.lens-glide-dock, .lens-glide-top, .lens-glide-right).is-closing {
+  opacity: 0;
+  transform: var(--lens-glide-from);
+  pointer-events: none;
+  transition:
+    transform var(--lens-dur-close) var(--lens-ease-close),
+    opacity var(--lens-dur-close) var(--lens-ease-close);
+}
+
+@keyframes lens-tab-glide-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.lens-tab-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  animation: lens-tab-glide-in var(--lens-dur-pop) var(--lens-ease-open);
+}
+
+/* Content swaps (DESIGN.md §5.3): a page change or a setup step crossfades with a 6px slide in the
+   direction of travel: forward comes from the right, back from the left (src/ui/motion/flow.ts
+   swapPose). Set data-swap on the new content's root; a new key restarts it from the new content. */
+@keyframes lens-swap-forward {
+  from {
+    opacity: 0;
+    transform: translateX(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes lens-swap-back {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.lens-tab-stage[data-swap="forward"],
+.lens-swap[data-swap="forward"] {
+  animation: lens-swap-forward var(--lens-dur-pop) var(--lens-ease-open) both;
+}
+.lens-tab-stage[data-swap="back"],
+.lens-swap[data-swap="back"] {
+  animation: lens-swap-back var(--lens-dur-pop) var(--lens-ease-open) both;
+}
+
+/* Pop-outs that grow from their trigger (src/ui/motion/origin.ts): the start pose and origin come
+   from the trigger's rect, set on the root as --lens-glide-from / transform-origin, and win over
+   the per-edge defaults (shell/dockEdge.css) so opening and closing both use the trigger. */
+:is(.lens-glide-dock, .lens-glide-top, .lens-glide-right)[data-grow-from="trigger"]:is(.is-pre-open, .is-closing) {
+  transform: var(--lens-glide-from) !important;
+}
+
+/* ==================== POISED, WEIGHTED HOVER & TACTILE PRESS (ZERO AGGRESSIVE JUMPING) ==================== */
+.cc-nav-btn,
+.cc-chip,
+.cc-btn,
+.cc-btn-ghost,
+.cc-btn-primary,
+.cc-theme-card,
+.pal-filter-pill,
+.pal-recent-row,
+.pal-folder-card,
+.pal-result-row,
+.qs-tile,
+.qs-win-item,
+.qs-expand-btn,
+.qs-popout-btn,
+.qs-seg-btn,
+.qs-preset-card,
+.dock-ctx-item,
+.topbar-clock,
+.lens-pill-bar,
+.lens-rotary-knob {
+  transition:
+    transform var(--lens-dur-base) var(--lens-ease-out),
+    background var(--lens-dur-fast) var(--lens-ease-out),
+    border-color var(--lens-dur-fast) var(--lens-ease-out),
+    box-shadow var(--lens-dur-base) var(--lens-ease-out),
+    color var(--lens-dur-fast) var(--lens-ease-out),
+    filter var(--lens-dur-fast) var(--lens-ease-out);
+}
+
+/* Small buttons & list rows: crisp border & depth illumination with ZERO vertical jumping */
+.cc-chip:hover,
+.cc-btn:hover,
+.cc-btn-ghost:hover,
+.cc-btn-primary:hover,
+.pal-filter-pill:hover,
+.pal-recent-row:hover,
+.pal-result-row:hover,
+.qs-win-item:hover,
+.qs-expand-btn:hover,
+.qs-popout-btn:hover,
+.qs-seg-btn:hover,
+.topbar-clock:hover {
+  border-color: rgb(var(--lens-ink) / 0.2);
+  box-shadow: 0 3px 10px rgb(0 0 0 / calc(0.38 * var(--lens-shade-k)));
+}
+
+/* Larger physical surfaces (cards, tiles, pill sliders, rotary knobs): border and depth only. Half-pixel
+   lifts made text shimmer and looked jumpy, so nothing moves on hover. */
+.cc-theme-card:hover,
+.pal-folder-card:hover,
+.qs-tile:hover,
+.qs-preset-card:hover,
+.lens-pill-bar:hover {
+  border-color: rgb(var(--lens-ink) / 0.2) !important;
+  box-shadow: 0 6px 16px rgb(0 0 0 / calc(0.48 * var(--lens-shade-k)));
+}
+
+.lens-pill-bar.is-dragging {
+  box-shadow: inset 0 2px 6px rgb(0 0 0 / calc(0.65 * var(--lens-shade-k)));
+  transition-duration: var(--lens-dur-instant);
+}
+
+.lens-rotary-knob:hover {
+  filter: drop-shadow(0 5px 12px rgb(0 0 0 / calc(0.52 * var(--lens-shade-k))));
+}
+
+/* Presses: the weighted press from src/ui/press (DESIGN.md §5.2) replaced the per-class :active
+   scales that used to live here. These classes get their weight from src/ui/press/weights.ts
+   (cc-btn medium, cc-btn-primary heavy, cc-nav-btn / cc-chip / rows light, Quick settings tiles
+   medium …), or from data-weight where a surface declares it. The Dock uses it too (its menu rows
+   declare data-weight). */
+
+/* Text selection: the person's accent, with its readable ink (src/themes/accentTokens.ts; >= 4.5:1
+   by construction), instead of the webview's fixed blue. With a white, black or grey accent the
+   tokens are the monochrome defaults, so selected text is ink-inverted. High contrast keeps the
+   system's own selection colours (unchanged), and so does Windows' contrast themes. */
+:root:not([data-contrast="high"]) ::selection {
+  background: var(--lens-accent-ui);
+  color: var(--lens-on-accent-ui);
+}
+@media (forced-colors: active) {
+  :root:not([data-contrast="high"]) ::selection {
+    background: Highlight;
+    color: HighlightText;
+  }
+}
+
+/* ==================== ACCESSIBILITY ==================== */
+
+/* Keyboard focus ring on every interactive element. :where() keeps specificity at zero so no surface
+   style is overridden, and :focus-visible means mouse clicks never show it — only keyboard focus does.
+   Text inputs are left out on purpose: their wells already change when focused and show a caret. */
+:where(
+    button,
+    a[href],
+    select,
+    summary,
+    [role="button"],
+    [role="tab"],
+    [role="switch"],
+    [role="checkbox"],
+    [role="menuitem"],
+    [role="option"],
+    [role="slider"],
+    [tabindex]:not([tabindex="-1"])
+  ):focus-visible {
+  outline: var(--lens-focus-width) solid var(--lens-focus-ring);
+  outline-offset: 2px;
+}
+
+/* Inside containers that clip (overflow: hidden), draw the ring inside the element instead. */
+:where(.dock-search-inline, .topbar-search-well, .qs-seg-row, .pal-filter-bar) :focus-visible {
+  outline-offset: -2px;
+}
+
+/* Reduced motion: follows Windows "Animation effects" off (prefers-reduced-motion) unless the Lens
+   setting forces full motion (data-motion="full"), and is forced on by the Lens setting
+   (data-motion="reduce"). Durations collapse to 1ms instead of 0 so transitionend / animationend
+   still fire for any code waiting on them. */
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="full"]) *,
+  :root:not([data-motion="full"]) *::before,
+  :root:not([data-motion="full"]) *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+:root[data-motion="reduce"] *,
+:root[data-motion="reduce"] *::before,
+:root[data-motion="reduce"] *::after {
+  animation-duration: 1ms !important;
+  animation-delay: 0ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 1ms !important;
+  transition-delay: 0ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* Lens high-contrast setting: stronger edges on every panel, no blur, no glow text. */
+:root[data-contrast="high"] :where(.lens-glass),
+:root[data-contrast="high"] :where(.dock-pill),
+:root[data-contrast="high"] :where(.dock-launcher-drawer),
+:root[data-contrast="high"] :where(.dock-launcher-card),
+:root[data-contrast="high"] :where(.topbar),
+:root[data-contrast="high"] :where(.cc-card),
+:root[data-contrast="high"] :where(.qs-card),
+:root[data-contrast="high"] :where(.qs-tile),
+:root[data-contrast="high"] :where(.cc-chip),
+:root[data-contrast="high"] :where(.qs-seg-btn),
+:root[data-contrast="high"] :where(.pal-shell) {
+  border-color: var(--lens-border-strong) !important;
+}
+
+:root[data-contrast="high"] * {
+  text-shadow: none !important;
+}
+
+:root[data-contrast="high"] :where(.lens-glass),
+:root[data-contrast="high"] :where(.dock-pill),
+:root[data-contrast="high"] :where(.topbar),
+:root[data-contrast="high"] :where(.pal-shell),
+:root[data-contrast="high"] :where(.dock-launcher-drawer) {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Windows contrast themes. The browser already swaps text/background/border colours for system ones;
+   these rules restore the edges and states that Lens normally draws with shadows and translucent fills. */
+@media (forced-colors: active) {
+  :where(
+      .lens-glass,
+      .dock-pill,
+      .dock-launcher-drawer,
+      .dock-launcher-card,
+      .topbar,
+      .cc-card,
+      .qs-card,
+      .qs-tile,
+      .pal-shell,
+      .dock-item,
+      .cc-chip,
+      .qs-seg-btn,
+      .topbar-search-well,
+      .dock-search-inline.is-open
+    ) {
+    border: 1px solid CanvasText !important;
+    box-shadow: none !important;
+  }
+
+  /* Selected / on / running states must stay distinguishable without colour fills. */
+  :where(
+      .active,
+      .is-active,
+      .on,
+      .is-running,
+      [aria-pressed="true"],
+      [aria-selected="true"],
+      [aria-checked="true"]
+    ) {
+    forced-color-adjust: none;
+    background: Highlight !important;
+    color: HighlightText !important;
+    border-color: Highlight !important;
+  }
+
+  /* Window buttons keep their red / yellow / green meaning, with a system-colour edge. */
+  .traffic-btn {
+    forced-color-adjust: none;
+    border: 1px solid CanvasText;
+  }
+
+  /* App icons are pictures, never recoloured. */
+  img {
+    forced-color-adjust: none;
+  }
+}
+
+/* Meter and progress fills (docs/SMOOTHNESS.md, G-14). A fill is always the full size of its
+   track and is slid into view by transform, so a changing value never re-lays-out the page:
+     <div class="lens-meter"><div class="lens-meter-fill" style="--fill: 0.42"></div></div>
+   `--fill` is 0 to 1. The track clips, so the fill keeps its own rounded leading edge. */
+.lens-meter {
+  overflow: hidden;
+}
+.lens-meter-fill {
+  width: 100%;
+  height: 100%;
+  transform: translateX(calc((var(--fill, 0) - 1) * 100%));
+  transition: transform var(--lens-dur-slow) var(--lens-ease-out);
+  /* No will-change: a history chart has dozens of fills, and a layer each costs more than it saves. */
+}
+/* Upright bars (a history chart): the fill rises from the bottom edge. */
+.lens-meter-fill.is-upright {
+  transform: translateY(calc((1 - var(--fill, 0)) * 100%));
+  transition-duration: var(--lens-dur-base);
+}
+
+/* Real Windows file and folder icons in Lens file lists (src/icons/fileIcons.tsx). */
+.lens-file-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  line-height: 0;
+}
+.lens-file-icon > img {
+  display: block;
+  object-fit: contain;
+  -webkit-user-drag: none;
+}

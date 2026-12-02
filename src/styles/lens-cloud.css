@@ -1,0 +1,51 @@
+/* lens-cloud: the Lens orb's billowing rainbow nebula. Shared by the app (presence orb) and the
+   website (docs/site/css/site.css carries an exact copy between the LENS-CLOUD markers; a test
+   keeps them identical). Markup: <span class="lens-cloud"><i></i><i></i><i></i><i></i><i></i></span>
+   inside any circular element. No rotation: soft blobs in the logo's spectrum drift, breathe and
+   re-form on co-prime loops, so it never visibly repeats. Only transform, opacity and filter move. */
+.lens-cloud { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; background: #050507; isolation: isolate; animation: lc-hue 17s ease-in-out infinite alternate;
+  /* Crisp at any size and display scale: the round edge is a mask whose last ~0.75px fades out,
+     so it's anti-aliased even when the GPU composites the moving blobs (a plain border-radius clip
+     on a composited layer comes out stair-stepped at 16px and 125%/150% scaling). */
+  -webkit-mask-image: radial-gradient(circle closest-side, #000 calc(100% - 0.75px), transparent 100%);
+  mask-image: radial-gradient(circle closest-side, #000 calc(100% - 0.75px), transparent 100%);
+  /* Its own size drives the small-orb pose below, so every 14-24 px orb (Top Bar, browser rows)
+     adapts without each caller having to opt in. */
+  container-type: size; }
+/* Bezel ring and sparkles are soft-edged gradients, never hairline box-shadows or sub-pixel dots,
+   so they stay smooth instead of snapping to uneven device pixels. */
+.lens-cloud::after { content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; --lc-star: max(1.8px, 4.4%);
+  background: radial-gradient(closest-side, rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.5) 45%, rgb(255 255 255 / 0)) 34% 30% / var(--lc-star) var(--lc-star) no-repeat, radial-gradient(closest-side, rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.5) 45%, rgb(255 255 255 / 0)) 66% 38% / var(--lc-star) var(--lc-star) no-repeat, radial-gradient(closest-side, rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.5) 45%, rgb(255 255 255 / 0)) 54% 68% / var(--lc-star) var(--lc-star) no-repeat,
+    radial-gradient(circle closest-side, transparent calc(100% - var(--lc-bezel, 1.5px) - 0.5px), rgb(232 233 238 / 0.85) calc(100% - var(--lc-bezel, 1.5px) * 0.5), rgb(232 233 238 / 0.55) 100%),
+    radial-gradient(circle, rgb(5 5 7 / 0) 52%, rgb(5 5 7 / 0.92) 100%); }
+.lens-cloud i { position: absolute; width: 50%; height: 50%; left: calc(25% + var(--lc-x, 0%)); top: calc(25% + var(--lc-y, 0%)); border-radius: 46% 54% 52% 48% / 50% 44% 56% 50%; mix-blend-mode: screen; opacity: 0.78; filter: blur(var(--lc-blur, 1px)); will-change: transform; animation-timing-function: ease-in-out; animation-iteration-count: infinite; animation-direction: alternate; animation-duration: calc(var(--lc-d) * var(--lc-speed, 1)); }
+.lens-cloud i:nth-child(1) { --lc-d: 7s; --lc-x: 14%; --lc-y: 0%; background: radial-gradient(circle, hsl(0 95% 60%) 0%, transparent 62%); animation-name: lc-a; }
+.lens-cloud i:nth-child(2) { --lc-d: 11s; --lc-x: 8%; --lc-y: 14%; background: radial-gradient(circle, hsl(45 95% 58%) 0%, transparent 62%); animation-name: lc-b; }
+.lens-cloud i:nth-child(3) { --lc-d: 13s; --lc-x: -8%; --lc-y: 14%; background: radial-gradient(circle, hsl(140 90% 52%) 0%, transparent 62%); animation-name: lc-c; }
+.lens-cloud i:nth-child(4) { --lc-d: 9s; --lc-x: -16%; --lc-y: 0%; background: radial-gradient(circle, hsl(195 95% 58%) 0%, transparent 62%); animation-name: lc-d; }
+.lens-cloud i:nth-child(5) { --lc-d: 12s; --lc-x: -8%; --lc-y: -14%; background: radial-gradient(circle, hsl(255 95% 66%) 0%, transparent 62%); animation-name: lc-e; }
+.lens-cloud i:nth-child(6) { --lc-d: 8s; --lc-x: 8%; --lc-y: -14%; background: radial-gradient(circle, hsl(306 95% 62%) 0%, transparent 62%); animation-name: lc-f; }
+@keyframes lc-a { from { transform: translate(-22%, -18%) scale(0.9); border-radius: 46% 54% 52% 48% / 50% 44% 56% 50%; } to { transform: translate(14%, 8%) scale(1.2); border-radius: 58% 42% 40% 60% / 44% 58% 42% 56%; } }
+@keyframes lc-b { from { transform: translate(20%, -16%) scale(1.15); border-radius: 52% 48% 60% 40% / 46% 54% 46% 54%; } to { transform: translate(-10%, 18%) scale(0.88); border-radius: 40% 60% 46% 54% / 58% 42% 58% 42%; } }
+@keyframes lc-c { from { transform: translate(-14%, 22%) scale(0.95); border-radius: 50% 50% 44% 56% / 52% 48% 52% 48%; } to { transform: translate(18%, -12%) scale(1.25); border-radius: 62% 38% 54% 46% / 40% 60% 40% 60%; } }
+@keyframes lc-d { from { transform: translate(22%, 18%) scale(1.05); border-radius: 44% 56% 50% 50% / 56% 44% 56% 44%; } to { transform: translate(-20%, -8%) scale(0.85); border-radius: 56% 44% 62% 38% / 46% 54% 46% 54%; } }
+@keyframes lc-e { from { transform: translate(0%, -24%) scale(1.2); border-radius: 48% 52% 42% 58% / 54% 46% 54% 46%; } to { transform: translate(-4%, 20%) scale(0.9); border-radius: 60% 40% 50% 50% / 42% 58% 42% 58%; } }
+@keyframes lc-f { from { transform: translate(-6%, 6%) scale(0.85); } to { transform: translate(8%, -10%) scale(1.1); } }
+@keyframes lc-hue { from { filter: saturate(1.35) hue-rotate(-12deg); } to { filter: saturate(1.35) hue-rotate(12deg); } }
+/* Acting or hovered: billow a little faster and brighter. */
+.is-billowing > .lens-cloud, :hover > .lens-cloud { --lc-speed: 0.55; }
+.is-billowing > .lens-cloud i, :hover > .lens-cloud i { opacity: 0.9; }
+.is-billowing > .lens-cloud, :hover > .lens-cloud { animation-duration: 9s; }
+/* Small orbs (Top Bar, menus, browser rows; 24 px and under). The big pose is a nebula floating in a
+   dark lens; shrunk to 16 px the dark rim, shading and fine sparkles took most of the disc and left a
+   muddy smudge. Small orbs instead fill the disc with colour: bigger blobs closer to the middle, no
+   blur, no inner shading, one bright glint in place of three sparkles, and a thin rim. */
+@container (max-width: 24px) {
+  .lens-cloud i { width: 66%; height: 66%; left: calc(17% + var(--lc-x) * 1.5); top: calc(17% + var(--lc-y) * 1.5); opacity: 0.8; filter: none; }
+  .lens-cloud::after { --lc-bezel: 1px;
+    background: radial-gradient(closest-side, rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.45) 40%, rgb(255 255 255 / 0)) 30% 28% / 26% 26% no-repeat,
+      radial-gradient(circle closest-side, transparent calc(100% - 1.5px), rgb(240 241 246 / 0.7) calc(100% - 0.5px), rgb(240 241 246 / 0.45) 100%),
+      radial-gradient(circle, rgb(5 5 7 / 0) 70%, rgb(5 5 7 / 0.45) 100%); }
+}
+@media (prefers-reduced-motion: reduce) { .lens-cloud, .lens-cloud i { animation: none !important; } }
+.is-still .lens-cloud, .is-still .lens-cloud i { animation: none !important; }

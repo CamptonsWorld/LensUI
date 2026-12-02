@@ -1,0 +1,98 @@
+/* Lens wallpaper: fills its window, which Rust re-parents behind the desktop icons. */
+.wp-root {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--lens-pack-base, #08080b);
+  pointer-events: none;
+}
+
+.wp-media {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+  /* Blur bleeds transparent edges inward; overscan hides them. */
+  transform: scale(var(--wp-overscan, 1));
+  /* --wp-fade: the Wallpaper Switcher's crossfade length (set by the surface; 420 ms otherwise). */
+  transition: opacity var(--wp-fade, 420ms) cubic-bezier(0.22, 1, 0.36, 1), filter 220ms ease;
+}
+
+.wp-media.is-loading {
+  opacity: 0;
+}
+
+.wp-media.is-paused-html {
+  visibility: hidden;
+}
+
+.wp-dim {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  transition: opacity 220ms ease;
+}
+
+.wp-fallback {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(120% 90% at 20% 10%, color-mix(in srgb, var(--lens-accent, #fafafa) 14%, transparent), transparent 60%),
+    radial-gradient(90% 80% at 85% 90%, color-mix(in srgb, var(--lens-accent, #fafafa) 9%, transparent), transparent 65%),
+    var(--lens-pack-base, #08080b);
+}
+
+/* Playground idle mode: full screen above windows, dismissed on any input. */
+.wp-root.wp-idle {
+  pointer-events: auto;
+  cursor: none;
+}
+.wp-idle-clock {
+  position: absolute;
+  left: 56px;
+  bottom: 52px;
+  color: #fafafa;
+  text-shadow: 0 2px 24px rgb(0 0 0 / 0.45);
+  pointer-events: none;
+  animation: wp-idle-in 1.2s ease both;
+}
+.wp-idle-time {
+  font-size: 72px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+.wp-idle-date {
+  margin-top: 8px;
+  font-size: 18px;
+  font-weight: 600;
+  opacity: 0.8;
+}
+@keyframes wp-idle-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wp-idle-clock { animation: none; }
+}
+:root[data-motion="reduce"] .wp-idle-clock { animation: none; }
+
+/* Scene switch crossfade (the outgoing scene stays underneath while this fades in). */
+.wp-scene-in {
+  animation: wp-scene-in 620ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+@keyframes wp-scene-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wp-scene-in {
+    animation-duration: 1ms;
+  }
+}
