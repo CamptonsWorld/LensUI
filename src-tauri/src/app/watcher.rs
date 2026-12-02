@@ -571,9 +571,12 @@ pub(crate) fn spawn_watcher(
                 // already-hidden taskbar ~2x/s made Explorer relayout the desktop (flicker).
                 // Only while the Dock is up: before Lens takes over the desktop at start-up, and
                 // after the load guard gave the taskbar back, the taskbar stays.
+                // Not while the guardian has brought it back because Lens's UI stopped answering:
+                // it takes its marker away when Lens recovers, and then this hides it again.
                 if cfg.func.hide_native_taskbar
                     && tick % 8 == 0
                     && crate::app::loadguard::may_show("dock")
+                    && !crate::guardian::hang_restore_active()
                     && win_taskbar::native_taskbar_visible()
                 {
                     set_native_taskbar_hidden(true);

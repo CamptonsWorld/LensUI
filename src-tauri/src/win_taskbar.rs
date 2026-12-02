@@ -48,6 +48,11 @@ pub fn release_taskbar_hold() {
     HELD_FOR_UPDATE.store(false, Ordering::SeqCst);
 }
 
+/// True while an update swap holds the taskbar for the new Lens.
+pub fn held_for_update() -> bool {
+    HELD_FOR_UPDATE.load(Ordering::SeqCst)
+}
+
 #[cfg(windows)]
 pub fn set_native_taskbar_hidden(hide: bool) {
     // One change at a time, and the exit check inside the lock: a hide that already passed the
@@ -155,6 +160,9 @@ pub fn set_native_taskbar_hidden(hide: bool) {
         }
     }
     TASKBAR_HIDDEN_BY_LENS.store(hide, Ordering::SeqCst);
+    // The guardian's journal says so at once, so a Lens killed a moment later still gets its
+    // taskbar back (guardian/mod.rs).
+    crate::guardian::poke();
 }
 
 #[cfg(not(windows))]
@@ -236,6 +244,7 @@ pub fn set_desktop_icons_hidden(hide: bool) {
                 }
             }
             DESKTOP_ICONS_HIDDEN_BY_LENS.store(hide, Ordering::SeqCst);
+            crate::guardian::poke();
         }
     }
 }
