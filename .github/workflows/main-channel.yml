@@ -128,7 +128,9 @@ jobs:
         run: |
           $base = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
           $p = $base.Split('-')[0].Split('.')
-          $v = "{0}.{1}.{2}-main.{3}" -f $p[0], $p[1], ([int]$p[2] + 1), $env:GITHUB_RUN_NUMBER
+          # +100: the old repo (orionopenwow/LensUI) got to main.78; builds here must sort above it so
+          # installed copies on the main channel take the bridge build.
+          $v = "{0}.{1}.{2}-main.{3}" -f $p[0], $p[1], ([int]$p[2] + 1), ([int]$env:GITHUB_RUN_NUMBER + 100)
           "version=$v" >> $env:GITHUB_OUTPUT
           Write-Host "Main channel version: $v"
 
