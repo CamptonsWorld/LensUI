@@ -295,6 +295,8 @@ pub fn run() {
             bridge::autostart(commands::bridge::emitter(app.handle()));
             voice::init(app.handle());
             commands::coreapps::init_timers(app.handle());
+            // Search lists apps before files, so have the installed apps ready before the first search.
+            sys_telemetry::prewarm_installed_apps();
             let ready = crate::app::setup::run_setup(
                 app,
                 initial_config,
@@ -754,6 +756,7 @@ pub fn run() {
             commands::search::run_user_script_cmd,
             commands::search::run_shell_command_cmd,
             commands::wallpaper::get_wallpaper_state_cmd,
+            commands::wallpaper::wallpaper_screens_cmd,
             commands::wallpaper::set_wallpaper_settings_cmd,
             commands::wallpaper::list_wallpapers_cmd,
             commands::wallpaper::open_wallpapers_folder_cmd,

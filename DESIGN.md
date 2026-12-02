@@ -77,6 +77,12 @@ Ten rules. When a case isn't covered below, the principle decides it. Each one h
 - Icon chips (26 px, 8 px radius, matte fill and hairline) only where an icon names a control (Quick settings tiles); filled with the accent when that control is on.
 - Lens's own app icons are one set with one look (§3.7). Third-party app icons are never touched.
 
+### 2.4 Lens Magic's mark
+
+- **Lens Magic wears the Lens orb, never a stock AI bubble.** Wherever the UI says "this is Lens Magic" (a panel header, a method tile, an empty state, an intro card) it shows the orb through `LensOrb` (`src/presence/LensOrb.tsx`, the crisp `lens-cloud.css` orb). 24 px and under it takes the small pose by itself; big marks add `is-hero` for the thicker bezel.
+- **No coloured bubble with a white sparkle inside.** No round, gradient-filled disc or tile around a glyph, for Magic or anything else; `magicMark.test.ts` fails on one. A sparkle *glyph* is fine as the icon of a text button ("Suggest folders", "Summarise"), drawn like any other Lucide icon (§2.3).
+- **Done and success states** are a matte disc with the semantic colour on the glyph (emerald check), not a glossy green bubble.
+
 ---
 
 ## 3. Surfaces and geometry
@@ -130,6 +136,26 @@ Ten rules. When a case isn't covered below, the principle decides it. Each one h
 - **Lens Browser is the one exception:** it keeps the Lens logo (a silver lens with the colour inside), drawn flat on the same tile so it stays crisp at icon sizes: solid ring, soft colour, no turbulence, blur, drop shadow, stars or pinstripe rims.
 - **The full rainbow logo is for brand moments only** (site hero and logo, About, installer, tray, the Lens orb): never as an app icon.
 - **Third-party app icons are untouched:** full colour, never filtered (§2.1).
+
+### 3.8 Where Lens Magic and Lens Browser live
+
+- **Lens Magic has three doors, and only three:** the **Lens orb on the Top Bar**, its **keyboard
+  shortcut**, and **inside Lens Browser**. The Dock never carries a Magic button, sparkle or drop
+  target of its own (removed 2026-12-02 at Campton's ask: "It's supposed to just be the orb at the
+  top or through a key command or within the browsers"). Ask in the Dock's search field (Tab) and
+  the per-app Magic row in a Dock icon's right-click menu stay, because they are not icons on the
+  Dock. A new Magic feature joins one of the three doors instead of adding a fourth.
+- **Lens Browser is one click away from the first minute:**
+  - a **Dock pin** (`lens-surface:browser`, `src/dock/browserPin.ts`, `coreapps::BROWSER_PIN`),
+    first in the row on new installs, and added once to existing Docks by the config v6 migration
+    (`win_backup.rs`). It is an ordinary pin: it can be moved or unpinned, and an unpinned one never
+    comes back. Lens's own windows never appear in the running-window list, so the pin lights its
+    running mark from Lens Browser's state event (`open`);
+  - a **Start menu** shortcut ("Lens Browser", every install and update) and a **desktop** shortcut
+    (fresh installs only), both running `lens-ui.exe --open-browser`
+    (`src-tauri/windows/hooks.nsh`). The uninstaller removes them; the installer smoke test checks
+    both ways. The MSI has neither, so the Dock pin is its way in;
+  - the first-run welcome, which still opens Lens Browser once after setup.
 
 ---
 
@@ -324,7 +350,7 @@ Lens runs on desks with two, three or more displays, often at different scaling 
 
 A surface or change is ready when every line holds:
 
-- [ ] **Looks:** monochrome chrome, accent only through the tokens and only on what is on or selected, full-colour app icons, tabular numbers (§2, §4.1).
+- [ ] **Looks:** monochrome chrome, accent only through the tokens and only on what is on or selected, full-colour app icons, tabular numbers, Lens Magic shown as the Lens orb and no gradient icon bubbles (§2, §2.4, §4.1).
 - [ ] **Shape:** pop-outs flush and one shape with their bar or Dock, the same ×, closes on `Escape` and click-outside (§3.1).
 - [ ] **Feel:** every control declares a press weight; opens grow from their trigger; only transform and opacity animate; reduced motion respected (§5).
 - [ ] **Smooth:** every open runs on `--lens-ease-open` (`--lens-dur-open` / `--lens-dur-pop`) and every close on `--lens-ease-close` / `--lens-ease-exit`; nothing snaps open or shut, nothing feels sluggish, and the `motionOpenClose` test passes. Open and close it ten times fast on a real PC: no stutter, no queued animations, no flash on the last frame (§5.0).
@@ -370,6 +396,8 @@ reaching anyone again.
   settings change keeps old `config.json` files loading (defaults for every new field).
 - [ ] **The QA pass for the area** (§8 for looks, the feature's own checklist) is done and the PR
   says what was checked on a real PC and what was not.
+- [ ] **Lens Magic stays behind its three doors** (§3.8): no Magic button, sparkle or drop target
+  appears on the Dock, and Lens Browser's Dock pin and shortcuts still open it.
 
 ### 9.2 Before an update reaches anyone (enforced by CI)
 
