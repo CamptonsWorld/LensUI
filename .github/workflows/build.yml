@@ -161,7 +161,7 @@ jobs:
     name: Visual parity (headless render)
     if: github.event_name != 'pull_request' || (contains(github.event.pull_request.labels.*.name, 'ready') && !github.event.pull_request.draft && (github.event.action != 'labeled' || github.event.label.name == 'ready'))
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30 # ~19 min
     steps:
       - uses: actions/checkout@v4
 

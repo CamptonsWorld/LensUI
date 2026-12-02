@@ -70,6 +70,7 @@
     "sourceforge.net": { "kind": "opens", "feature": "Equalizer APO download page", "when": "When you click" },
     "www.last.fm": { "kind": "opens", "feature": "Last.fm sign-in page", "when": "When you connect Last.fm" },
     "camptonsworld.github.io": { "kind": "opens", "feature": "Lens website", "when": "When you click" },
+    "orionopenwow.github.io": { "kind": "opens", "feature": "ThumbDesk website (Settings › Gaming, Use a controller)", "when": "When you click" },
     "spicetify.app": { "kind": "link", "feature": "Mentioned in a Spicetify help line", "when": "Never contacted" },
     "clausqr.github.io": { "kind": "link", "feature": "Theme credit", "when": "Never contacted" },
     "aerotwist.com": { "kind": "link", "feature": "Link in the in-app guide", "when": "When you click" },

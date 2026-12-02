@@ -55,6 +55,7 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 | `app.element.io` | Messages hub web app | When you open it |
 | `app.slack.com` | Messages hub web app | When you open it |
 | `bsky.app` | Bluesky post links | When you open a post |
+| `camptonsworld.github.io` | Lens website | When you click |
 | `chat.google.com` | Messages hub web app | When you open it |
 | `claude.ai` | Open Claude | When you click |
 | `code.claude.com` | Connect Claude: Claude Code docs and Anthropic's policy on Claude plans | When you click |
@@ -67,7 +68,7 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 | `lens.google.com` | Find similar in Lens Browser's Magic snip (opens Google Lens with the picture's address) | When you choose Find similar on a picture |
 | `mail.google.com` | Messages hub web app | When you open it |
 | `messages.google.com` | Messages hub web app | When you open it |
-| `camptonsworld.github.io` | Lens website | When you click |
+| `orionopenwow.github.io` | ThumbDesk website (Settings › Gaming, Use a controller) | When you click |
 | `outlook.live.com` | Messages hub web app | When you open it |
 | `platform.openai.com` | Get a OpenAI API key | When you click |
 | `search.brave.com` | Search engine choice in Lens Browser | When you search with it chosen |
