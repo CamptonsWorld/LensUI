@@ -125,6 +125,20 @@ export const WindowAppsCard: React.FC<Props> = ({ config, onUpdateConfig }) => {
         />
       </div>
 
+      <div className="cc-row">
+        <div>
+          <div className="cc-label" id="wa-custom-title-bars">Also on apps with their own title bar</div>
+          <div className="cc-desc">
+            Chrome, Edge, VS Code and other apps draw their own title bar. Lens matches its colour, or steps aside if it can't. Off keeps Windows' own buttons there.
+          </div>
+        </div>
+        <Toggle
+          labelledBy="wa-custom-title-bars"
+          checked={wc.customTitleBars !== false}
+          onChange={(on) => onUpdateConfig({ ...config, windowControls: { ...wc, customTitleBars: on } })}
+        />
+      </div>
+
       <div className="cc-desc wa-summary" role="status">
         {summaryLine(rows)}
       </div>

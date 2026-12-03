@@ -2142,7 +2142,7 @@
    "id": "card.system.windowappscard",
    "kind": "card",
    "title": "Apps and window buttons",
-   "text": "Choose which apps get Lens's window buttons. Games with anti-cheat, fullscreen apps and Windows' own shell are always left alone; that can't be switched off. Apps and window buttons · Buttons on the · Hold the green button for sizes · Another app. Window apps. Settings › Windows › Apps and window buttons. One list of the apps Lens has seen: a switch for Lens's window buttons per app (stored in `windowControls.excludedProcesses`), which apps a rule leaves alone, and a locked \"Protected\" badge on the apps Lens never touches (anti-cheat games, Windows shell",
+   "text": "Choose which apps get Lens's window buttons. Games with anti-cheat, fullscreen apps and Windows' own shell are always left alone; that can't be switched off. Apps and window buttons · Buttons on the · Hold the green button for sizes · Also on apps with their own title bar · Another app. Window apps. Settings › Windows › Apps and window buttons. One list of the apps Lens has seen: a switch for Lens's window buttons per app (stored in `windowControls.excludedProcesses`), which apps a rule leaves alone, and a locked \"Protected\" badge on the apps Lens never touches (anti-cheat games, Windows shell",
    "path": [
     "Settings",
     "Windows & Keys",
@@ -2194,6 +2194,26 @@
     "tab": "system",
     "card": "WindowAppsCard",
     "label": "Hold the green button for sizes"
+   },
+   "source": "src/components/WindowAppsCard.tsx"
+  },
+  {
+   "id": "setting.system.windowappscard.also-on-apps-with-their-own-title-bar",
+   "kind": "setting",
+   "title": "Also on apps with their own title bar",
+   "text": "Chrome, Edge, VS Code and other apps draw their own title bar. Lens matches its colour, or steps aside if it can't. Off keeps Windows' own buttons there.",
+   "path": [
+    "Settings",
+    "Windows & Keys",
+    "Window styling",
+    "Apps and window buttons",
+    "Also on apps with their own title bar"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "system",
+    "card": "WindowAppsCard",
+    "label": "Also on apps with their own title bar"
    },
    "source": "src/components/WindowAppsCard.tsx"
   },
@@ -2820,7 +2840,7 @@
    "id": "setting.ai.connectionscard.browser-extension",
    "kind": "setting",
    "title": "Browser extension",
-   "text": "Adds a",
+   "text": "Adds a Lens right-click menu and side panel to your browser.",
    "path": [
     "Settings",
     "Lens Magic",
@@ -18198,6 +18218,40 @@
   },
   {
    "id": "doc.window-styling.9",
+   "kind": "doc",
+   "title": "Window styling 2.0: Lens sets the colour, then paints (the window-button makeover)",
+   "text": "The overlay used to guess each title bar's colour by reading the screen, and every wrong guess (a fade, an open animation, title text, Mica, a repaint) showed as a strip or lines around the dots. On Windows 11 Lens already sets every standard title bar's colour itself ( DWMWA CAPTION COLOR , win dwm engine::style hwnd ), so the guess was never needed there. caption known.rs (pure, unit-tested) now decides per window: Title bar Lens's colour known? What happens --- --- --- Drawn by Windows ( caption known::title bar kind : the client area starts at least 18 px × scale below the frame) Yes (Windows 11, frame styling on) win dwm engine::overlay caption rgb sets DWMWA CAPTION COLOR and the overlay paints exactly that colour. No screen reading for colour. Drawn by the app (Chrome, Edge, Firefox, Electron, VS Code, Terminal, Store/WinUI apps, the new File Explorer) No: apps ignore DWMWA CAPTIO",
+   "path": [
+    "Docs",
+    "Window styling 2.0",
+    "Lens sets the colour, then paints (the window-button makeover)"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/WINDOW_STYLING.md",
+    "heading": "Lens sets the colour, then paints (the window-button makeover)"
+   },
+   "source": "docs/WINDOW_STYLING.md"
+  },
+  {
+   "id": "doc.window-styling.10",
+   "kind": "doc",
+   "title": "Window styling 2.0: Window buttons never trail their window",
+   "text": "The buttons are Lens's own small window over another app's title bar, and Windows never moves two windows of two processes in the same frame. Anything that moved the window and didn't move the buttons in the same moment left a stale frame: dots trailing a drag, a sliver of the native Close button beside them, dots floating where a window used to be, or a background window's dots jumping in front of the window covering it. The rule now ( caption track.rs , pure and unit-tested) is that the buttons are either exactly where the window says they belong (same place, size, scale and maximised state, directly above it in the stack) or not on screen at all: Change What the buttons do --- --- The person drags or sizes the window with the mouse Step aside at Windows' move-size start, before the first move; Windows' own buttons show for the drag. Back at the drop, at once for a pure move (the read ",
+   "path": [
+    "Docs",
+    "Window styling 2.0",
+    "Window buttons never trail their window"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/WINDOW_STYLING.md",
+    "heading": "Window buttons never trail their window"
+   },
+   "source": "docs/WINDOW_STYLING.md"
+  },
+  {
+   "id": "doc.window-styling.11",
    "kind": "doc",
    "title": "Window styling 2.0: Window buttons blend into every title bar",
    "text": "Lens's coloured window buttons on other apps' windows are drawn by win caption engine.rs : a small layered window laid over each window's own minimise/maximise/close buttons. It has to be opaque (the native buttons are underneath), so it only blends if every pixel that is not one of the three dots is exactly the title bar's colour on that row. The pixels come from src-tauri/src/caption paint.rs , which is pure and tested on any machine. Why a strip used to show (the \"new window options don't blend\" report): - One colour for the whole overlay. The old engine read five pixels and painted their median everywhere. A gradient or Mica title bar, a caption shorter than the overlay (maximised windows, apps with a thin caption) or title text near the sample points left a visible box. - Read once, too early. Colours were re-read only at activation and at the end of a move. DWM fades the caption be",
