@@ -9,7 +9,7 @@
 //! Everything lives in memory (the last [`MAX_LOG`] messages): it survives closing the window, not a
 //! restart, and nothing is written to disk.
 //!
-//! Events: `pet://chat` ([`ChatMessage`]) for every new message, to every window; `pet://say` (the
+//! Events: `pet://chat` ([`PetChatMessage`]) for every new message, to every window; `pet://say` (the
 //! bubble line, a string) to the pet windows when a connected app speaks.
 
 use serde::Serialize;
@@ -33,7 +33,7 @@ pub const MAX_WAIT_S: u64 = 20;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
-pub enum Sender {
+pub enum PetChatSender {
     /// The person.
     You,
     /// Lens (the AI picked in Lens Magic).
@@ -44,19 +44,19 @@ pub enum Sender {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
-pub enum To {
+pub enum PetChatTo {
     Lens,
     Apps,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct ChatMessage {
+pub struct PetChatMessage {
     pub id: u64,
-    pub from: Sender,
+    pub from: PetChatSender,
     /// Who the person was talking to (their messages), so the window can show the thread.
-    pub to: Option<To>,
-    /// The app's name for `Sender::App` ("Claude Code"); empty otherwise.
+    pub to: Option<PetChatTo>,
+    /// The app's name for `PetChatSender::App` ("Claude Code"); empty otherwise.
     pub who: String,
     pub text: String,
     /// Unix ms.
@@ -66,19 +66,19 @@ pub struct ChatMessage {
 #[derive(Debug, Default)]
 pub struct ChatLog {
     next: u64,
-    log: Vec<ChatMessage>,
+    log: Vec<PetChatMessage>,
     /// Per app: the id of the last person's message it has read.
     cursors: HashMap<String, u64>,
 }
 
 impl ChatLog {
-    fn push(&mut self, from: Sender, to: Option<To>, who: &str, text: &str, at: u64) -> Option<ChatMessage> {
+    fn push(&mut self, from: PetChatSender, to: Option<PetChatTo>, who: &str, text: &str, at: u64) -> Option<PetChatMessage> {
         let text = clean(text, MAX_TEXT);
         if text.is_empty() {
             return None;
         }
         self.next += 1;
-        let m = ChatMessage { id: self.next, from, to, who: clean(who, 40), text, at };
+        let m = PetChatMessage { id: self.next, from, to, who: clean(who, 40), text, at };
         self.log.push(m.clone());
         if self.log.len() > MAX_LOG {
             let extra = self.log.len() - MAX_LOG;
@@ -88,25 +88,25 @@ impl ChatLog {
     }
 
     /// The person typed something, for Lens or for connected apps.
-    pub fn person(&mut self, to: To, text: &str, at: u64) -> Option<ChatMessage> {
-        self.push(Sender::You, Some(to), "", text, at)
+    pub fn person(&mut self, to: PetChatTo, text: &str, at: u64) -> Option<PetChatMessage> {
+        self.push(PetChatSender::You, Some(to), "", text, at)
     }
 
     /// Lens's finished answer (the chat window streams it, then records it).
-    pub fn lens(&mut self, text: &str, at: u64) -> Option<ChatMessage> {
-        self.push(Sender::Lens, None, "", text, at)
+    pub fn lens(&mut self, text: &str, at: u64) -> Option<PetChatMessage> {
+        self.push(PetChatSender::Lens, None, "", text, at)
     }
 
     /// A connected app speaks through the pet.
-    pub fn app(&mut self, who: &str, text: &str, at: u64) -> Option<ChatMessage> {
-        self.push(Sender::App, None, if who.trim().is_empty() { "An app" } else { who }, text, at)
+    pub fn app(&mut self, who: &str, text: &str, at: u64) -> Option<PetChatMessage> {
+        self.push(PetChatSender::App, None, if who.trim().is_empty() { "An app" } else { who }, text, at)
     }
 
     /// The person's messages for connected apps that `app` hasn't read yet; marks them read. An app
     /// listening for the first time hears every such message still in the log.
-    pub fn take_for(&mut self, app: &str) -> Vec<ChatMessage> {
+    pub fn take_for(&mut self, app: &str) -> Vec<PetChatMessage> {
         let seen = self.cursors.get(app).copied().unwrap_or(0);
-        let out: Vec<ChatMessage> = self.log.iter().filter(|m| m.id > seen && m.from == Sender::You && m.to == Some(To::Apps)).cloned().collect();
+        let out: Vec<PetChatMessage> = self.log.iter().filter(|m| m.id > seen && m.from == PetChatSender::You && m.to == Some(PetChatTo::Apps)).cloned().collect();
         self.cursors.insert(app.to_string(), self.next);
         if self.cursors.len() > 32 {
             // Forget the app that has read least recently (by cursor) rather than grow forever.
@@ -119,10 +119,10 @@ impl ChatLog {
 
     pub fn has_unread_for(&self, app: &str) -> bool {
         let seen = self.cursors.get(app).copied().unwrap_or(0);
-        self.log.iter().any(|m| m.id > seen && m.from == Sender::You && m.to == Some(To::Apps))
+        self.log.iter().any(|m| m.id > seen && m.from == PetChatSender::You && m.to == Some(PetChatTo::Apps))
     }
 
-    pub fn history(&self) -> Vec<ChatMessage> {
+    pub fn history(&self) -> Vec<PetChatMessage> {
         self.log.clone()
     }
 
@@ -231,7 +231,7 @@ pub fn now_ms() -> u64 {
 }
 
 /// The person's messages for connected apps that `app` hasn't read, waiting up to `wait` for one.
-pub fn listen(app: &str, wait: Duration) -> Vec<ChatMessage> {
+pub fn listen(app: &str, wait: Duration) -> Vec<PetChatMessage> {
     let s = shared();
     let mut g = s.log.lock().unwrap_or_else(|e| e.into_inner());
     if !wait.is_zero() && !g.has_unread_for(app) {
@@ -251,16 +251,16 @@ use tauri::{AppHandle, Emitter, Manager};
 
 /// The conversation so far (the chat window loads it when it opens).
 #[tauri::command]
-pub(crate) fn pet_chat_history() -> Vec<ChatMessage> {
+pub(crate) fn pet_chat_history() -> Vec<PetChatMessage> {
     with_log(|l| l.history())
 }
 
 /// The person sent a message. `to` is "lens" or "apps".
 #[tauri::command]
-pub(crate) fn pet_chat_send(app: AppHandle, text: String, to: String) -> Result<ChatMessage, String> {
-    let to = if to == "apps" { To::Apps } else { To::Lens };
+pub(crate) fn pet_chat_send(app: AppHandle, text: String, to: String) -> Result<PetChatMessage, String> {
+    let to = if to == "apps" { PetChatTo::Apps } else { PetChatTo::Lens };
     let m = with_log(|l| l.person(to, &text, now_ms())).ok_or("Nothing to send.")?;
-    if to == To::Apps {
+    if to == PetChatTo::Apps {
         wake_listeners();
     }
     let _ = app.emit(EVT_CHAT, &m);
@@ -269,7 +269,7 @@ pub(crate) fn pet_chat_send(app: AppHandle, text: String, to: String) -> Result<
 
 /// Lens's finished answer, recorded by the chat window after it streamed it.
 #[tauri::command]
-pub(crate) fn pet_chat_lens_reply(app: AppHandle, text: String) -> Option<ChatMessage> {
+pub(crate) fn pet_chat_lens_reply(app: AppHandle, text: String) -> Option<PetChatMessage> {
     let m = with_log(|l| l.lens(&text, now_ms()))?;
     let _ = app.emit(EVT_CHAT, &m);
     Some(m)
@@ -351,8 +351,8 @@ mod tests {
     #[test]
     fn apps_hear_only_messages_for_apps_and_each_reads_once() {
         let mut l = ChatLog::default();
-        l.person(To::Lens, "for lens", 1);
-        l.person(To::Apps, "hello apps", 2);
+        l.person(PetChatTo::Lens, "for lens", 1);
+        l.person(PetChatTo::Apps, "hello apps", 2);
         l.lens("an answer", 3);
         let a = l.take_for("claude-code");
         assert_eq!(a.len(), 1);
@@ -360,7 +360,7 @@ mod tests {
         assert!(l.take_for("claude-code").is_empty());
         // A second app hears it too.
         assert_eq!(l.take_for("codex").len(), 1);
-        l.person(To::Apps, "again", 4);
+        l.person(PetChatTo::Apps, "again", 4);
         assert!(l.has_unread_for("claude-code"));
         assert_eq!(l.take_for("claude-code")[0].text, "again");
     }
@@ -368,7 +368,7 @@ mod tests {
     #[test]
     fn the_log_is_capped_and_empty_text_is_refused() {
         let mut l = ChatLog::default();
-        assert!(l.person(To::Lens, "   \n ", 1).is_none());
+        assert!(l.person(PetChatTo::Lens, "   \n ", 1).is_none());
         for i in 0..(MAX_LOG + 20) {
             l.app("Claude Code", &format!("m{i}"), i as u64);
         }
