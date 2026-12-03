@@ -850,9 +850,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     ...cssVars(geo),
   } as React.CSSProperties;
   // The window frame: Lens's traffic lights at the start of whichever row owns the top-left corner.
-  const host = buttonsHost({ frame: frameOf(appearance), sideOpen, horizontal, sideMode: sidePrefs.mode, side: sidePrefs.side, firstRow: geo.rows[0] });
-  const winButtons = <WindowButtons styleVariant={config?.windowControls?.style} />;
-  const lead = (where: typeof host) => (host === where ? winButtons : null);
+  const host = buttonsHost({ frame: frameOf(appearance), sideOpen, horizontal, sideMode: sidePrefs.mode, side: sidePrefs.side, panel: !!shown, firstRow: geo.rows[0] });
+  const winButtons = <WindowButtons styleVariant={config?.windowControls?.style} order={config?.windowControls?.order} />;
+  const corner = (where: typeof host) => (host === where ? winButtons : null);
   const sleeping = s.tabs.filter((t) => t.life === "sleeping" && !t.archivedMs).length;
   const audible = s.tabs.find((t) => t.audible && t.spaceId === s.activeSpace && t.id !== s.activeTab);
 
@@ -945,7 +945,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
 
   const strip = horizontal ? (
     <TabStrip
-      lead={lead("strip")}
+      corner={corner("strip")}
       state={s}
       style={tabStyle}
       addressSlot={geo.merged ? addressBox : undefined}
@@ -980,7 +980,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     >
       {sideOpen && !horizontal ? (
         <Sidebar
-          lead={lead("side")}
+          corner={corner("side")}
           view={view}
           chats={aiOn ? initial?.chats ?? [] : []}
           activeChat={null}
@@ -1025,7 +1025,6 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       <main className="lb-main">
         {horizontal && geo.rows[0] === "strip" ? strip : null}
         <header className={`lb-top lb-top-${geo.mode}`} data-tauri-drag-region>
-          {lead("top")}
           {sideOpen && !horizontal ? null : (
             <button data-weight="medium" className={`lb-icon-btn${homeChat ? " lb-orb-btn" : ""}`} aria-label={homeChat ? "Show Lens sidebar" : "Show sidebar"} onClick={() => { setSideOpen(true); if (horizontal) saveSettings({ appearance: { ...appearance, tabsLayout: "vertical" } }); }}>
               {homeChat ? <span className="lb-orb"><LensCloud /></span> : <PanelLeft size={16} />}
@@ -1079,6 +1078,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           <button data-weight="medium" className={`lb-icon-btn${panel ? " is-on" : ""}`} aria-label={panel ? "Hide side panel" : "Show side panel"} onClick={() => setPanel(panel ? null : aiOn && !homeChat ? "ask" : "bookmarks")}>
             <PanelRight size={15} />
           </button>
+          {corner("top")}
           {nav.loading ? <span className="lb-loadbar" role="status" aria-label="Loading page" /> : null}
         </header>
 
@@ -1245,13 +1245,14 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
 
       {shown ? (
         <aside className="lb-panel" ref={panelP.ref} aria-label={panelTabs.find((p) => p[0] === shown)?.[1]} aria-hidden={panel ? undefined : true}>
-          <div className={`lb-panel-head${panelTabs.length > 4 ? " is-tight" : ""}`} role="tablist" aria-label="Side panel">
+          <div className={`lb-panel-head${panelTabs.length > 4 ? " is-tight" : ""}`} role="tablist" aria-label="Side panel" data-tauri-drag-region>
             {panelTabs.map(([id, label, Icon]) => (
               <button data-weight="light" key={id} role="tab" aria-selected={shown === id} aria-label={label} className={`lb-ptab${shown === id ? " is-on" : ""}`} onClick={() => setPanel(id)}>
                 <Icon size={13} />
                 <span>{label}</span>
               </button>
             ))}
+            {corner("panel")}
           </div>
           {aiOn && !homeChat ? (
             <div className="lb-panel-body" hidden={shown !== "ask"}>

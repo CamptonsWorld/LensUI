@@ -11,8 +11,8 @@ import { Avatar } from "./Sidebar";
 import { stripKey, type TabStyle } from "./tabModes";
 
 export interface StripProps {
-  /** Drawn first in the strip: the window's traffic lights when the strip is the top row. */
-  lead?: React.ReactNode;
+  /** Drawn last in the strip: the window's traffic lights when the strip is the top row. */
+  corner?: React.ReactNode;
   state: BrowserState;
   style: TabStyle;
   /** Merged: drawn in place of the active tab. */
@@ -67,7 +67,6 @@ export function TabStrip(p: StripProps) {
 
   return (
     <div className={`lb-strip lb-strip-${p.style}`} ref={ref} data-tauri-drag-region={p.style === "curved" || p.style === "joined" ? true : undefined}>
-      {p.lead}
       {s.spaces.length > 1 ? (
         <div className="lb-strip-pop-wrap">
           <button className="lb-strip-chip" data-weight="light" aria-haspopup="menu" aria-expanded={open === "spaces"} aria-label={`Space: ${space?.name ?? ""}. Switch space`} onClick={() => setOpen(open === "spaces" ? null : "spaces")}>
@@ -149,6 +148,7 @@ export function TabStrip(p: StripProps) {
         </div>
       ))}
       <button className="lb-icon-btn sm lb-strip-new" data-weight="medium" aria-label="New tab (Ctrl+T)" onClick={p.onNewTab}><Plus size={13} /></button>
+      {p.corner}
     </div>
   );
 }

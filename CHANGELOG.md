@@ -13,7 +13,7 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **See how tabs will really look.** The tabs step shows a full-size preview of the browser in each style, with the left sidebar marked as recommended (it stays the default).
 - **Themes apply as you pick them** during setup: the whole setup takes the theme's colours and backdrop at once.
 - **Privacy step dressed up:** a shield card for ad and tracker blocking, and each search engine with its initial on its own colour.
-- **Lens Browser has one header and Lens's own window buttons by default.** The Windows title bar is gone; close, minimise and zoom sit top-left in the sidebar, tab strip or toolbar, and that row moves the window (drag, snap, double-click to maximise). Make it yours › Window › "Windows title bar" brings the old frame back.
+- **Lens Browser has one header and Lens's own window buttons by default.** The Windows title bar is gone; Lens's window buttons sit top-right at the end of the toolbar, tab strip or side panel (in your Window Buttons style and order), and that row moves the window (drag, snap, double-click to maximise). Make it yours › Window › "Windows title bar" brings the old frame back.
 
 ### Removed
 

@@ -78,10 +78,10 @@ function Fav({ t }: { t: (typeof SAMPLE_TABS)[number] }) {
 
 /**
  * A real-size drawing of the browser in one tab style, so the choice shows how tabs will actually
- * look (the thumbnails alone didn't). Lens's own window buttons sit top-left, as they will.
+ * look (the thumbnails alone didn't). Lens's own window buttons sit top-right, as they will.
  */
 export function TabPreview({ mode, buttons = true }: { mode: Mode; buttons?: boolean }) {
-  const dots = buttons ? <span className="lb-pv-dots" aria-hidden><i /><i /><i /></span> : null;
+  const dots = buttons ? <span className="lb-pv-dots" aria-hidden><i className="y" /><i className="g" /><i className="r" /></span> : null;
   const nav = (
     <span className="lb-pv-nav" aria-hidden>
       <ArrowLeft size={13} /><ArrowRight size={13} /><RotateCw size={12} />
@@ -114,7 +114,7 @@ export function TabPreview({ mode, buttons = true }: { mode: Mode; buttons?: boo
       {mode === "vertical" ? (
         <>
           <span className="lb-pv-side">
-            <span className="lb-pv-row">{dots}</span>
+            <span className="lb-pv-row" />
             <span className="lb-pv-space"><i /> Personal</span>
             {SAMPLE_TABS.map((t, i) => (
               <span key={t.title} className={`lb-pv-vtab${i === 0 ? " is-on" : ""}`}><Fav t={t} /><span className="lb-pv-title">{t.title}</span></span>
@@ -122,15 +122,14 @@ export function TabPreview({ mode, buttons = true }: { mode: Mode; buttons?: boo
             <span className="lb-pv-vtab is-new"><Plus size={12} /> New tab</span>
           </span>
           <span className="lb-pv-main">
-            <span className="lb-pv-bar">{nav}{addr()}</span>
+            <span className="lb-pv-bar">{nav}{addr()}{dots}</span>
             {page}
           </span>
         </>
       ) : (
         <span className="lb-pv-main">
-          {mode === "curved" || mode === "joined" ? <span className="lb-pv-strip">{dots}{tabs()}</span> : null}
+          {mode === "curved" || mode === "joined" ? <span className="lb-pv-strip">{tabs()}{dots}</span> : null}
           <span className="lb-pv-bar">
-            {mode === "dynamic" || mode === "compact" || mode === "merged" ? dots : null}
             {nav}
             {mode === "merged" ? (
               <>
@@ -142,6 +141,7 @@ export function TabPreview({ mode, buttons = true }: { mode: Mode; buttons?: boo
             ) : (
               addr(true)
             )}
+            {mode === "dynamic" || mode === "compact" || mode === "merged" ? dots : null}
           </span>
           {mode === "dynamic" ? <span className="lb-pv-strip">{tabs()}</span> : null}
           {page}
@@ -265,7 +265,6 @@ export function BrowserSetup({ settings, seed, live, buttons, onPreview, onFinis
       }}
     >
       <header className="lb-setup-top" data-tauri-drag-region>
-        {buttons}
         <span className="lb-push" data-tauri-drag-region />
         {welcome ? null : (
           <ol className="lb-setup-dots" aria-label={tour !== null ? `Tour, ${tour + 1} of ${TOUR.length}` : `Step ${i + 1} of ${STEPS.length}`}>
@@ -276,6 +275,7 @@ export function BrowserSetup({ settings, seed, live, buttons, onPreview, onFinis
         )}
         <span className="lb-push" data-tauri-drag-region />
         <button className="lb-btn lb-btn-ghost lb-setup-skip" data-weight="light" onClick={skip}>Skip</button>
+        {buttons}
       </header>
 
       <div className="lb-setup-stage" ref={body}>

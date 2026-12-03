@@ -1435,7 +1435,7 @@
   color: var(--lens-fg);
   transition: background-color var(--lens-dur-base) var(--lens-ease-out), color var(--lens-dur-base) var(--lens-ease-out);
 }
-.lb-setup-top { display: flex; align-items: center; gap: 12px; padding: 0 16px 0 18px; }
+.lb-setup-top { display: flex; align-items: center; gap: 12px; padding: 0 14px 0 18px; }
 .lb-setup-skip { height: 32px; padding: 0 12px; font-size: 13px; }
 .lb-setup-dots { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .lb-setup-dots li { width: 26px; height: 4px; border-radius: 2px; background: var(--lens-border-strong); transition: background-color var(--lens-dur-base) var(--lens-ease-out); }
@@ -1533,10 +1533,10 @@
 .lb-pv-search { display: flex; align-items: center; gap: 8px; width: min(320px, 70%); height: 32px; padding: 0 12px; border-radius: 10px; background: var(--lens-bg-surface); border: 1px solid var(--lens-border); color: var(--lens-fg-muted); }
 .lb-pv-cards { display: flex; gap: 8px; }
 .lb-pv-cards i { width: 72px; height: 44px; border-radius: 9px; background: var(--lens-bg-surface); border: 1px solid var(--lens-border); }
-.lb-pv-dots { flex: none; display: inline-flex; gap: 7px; margin-right: 4px; }
-.lb-pv-dots i { width: 11px; height: 11px; border-radius: 50%; background: #ff5f57; }
-.lb-pv-dots i:nth-child(2) { background: #febc2e; }
-.lb-pv-dots i:nth-child(3) { background: #28c840; }
+.lb-pv-dots { flex: none; display: inline-flex; gap: 7px; margin-left: auto; padding-left: 8px; }
+.lb-pv-dots i { width: 11px; height: 11px; border-radius: 50%; background: #febc2e; }
+.lb-pv-dots i.g { background: #28c840; }
+.lb-pv-dots i.r { background: #ff5f57; }
 
 /* Theme */
 .lb-setup[data-step="theme"] .lb-themes { width: min(760px, 100%); grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
@@ -1612,17 +1612,17 @@
 .lb-tour-tries svg { color: var(--lens-accent-ui); }
 
 /* ---------- Window buttons (src/browser/windowFrame.ts): Lens's traffic lights in the top row ---------- */
-.lb-winbtns { flex: none; display: flex; align-items: center; margin: 0 10px 0 4px; }
+.lb-winbtns { flex: none; display: flex; align-items: center; margin: 0 6px 0 10px; }
 .lb-winbtns .traffic-lights { gap: 8px; }
 .lb-winbtns .traffic-btn { width: 12px; height: 12px; }
-.lb-side-top .lb-winbtns { margin-left: 4px; margin-right: 6px; }
-.lb-top > .lb-winbtns { margin-left: 6px; }
+.lb-side-top .lb-winbtns { margin-left: 6px; margin-right: 4px; }
+.lb-strip > .lb-winbtns, .lb-panel-head > .lb-winbtns { margin-left: auto; padding-left: 10px; align-self: center; }
 .lb-setup-col > div[data-reveal]:not([class]) { width: 100%; display: grid; justify-items: center; }
 .lb-setup[data-step="privacy"] .lb-setup-col { width: min(780px, 100%); }
-/* With the buttons in the sidebar's top row, the space name gives way first. */
+/* With the buttons in the (right-hand) sidebar's top row, the space name gives way first. */
 .lb-side-top .lb-space-btn { min-width: 0; }
 .lb-side-top .lb-space-btn > span:nth-child(2) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lb-side-top > .lb-icon-btn { flex: none; }
 /* …and the quiet lock floats over its end on hover instead of taking room it doesn't need. */
 .lb-side-top:has(.lb-winbtns) { position: relative; }
-.lb-side-top:has(.lb-winbtns) .lb-side-quiet { position: absolute; right: 64px; top: 2px; background: var(--lens-bg-surface); }
+.lb-side-top:has(.lb-winbtns) .lb-side-quiet { position: absolute; right: 134px; top: 2px; background: var(--lens-bg-surface); }

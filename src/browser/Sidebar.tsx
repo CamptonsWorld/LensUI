@@ -18,8 +18,8 @@ export interface ChatRef {
 }
 
 interface Props {
-  /** Drawn first in the top row: the window's traffic lights when the sidebar owns the corner. */
-  lead?: React.ReactNode;
+  /** Drawn last in the top row: the window's traffic lights when the sidebar owns the corner. */
+  corner?: React.ReactNode;
   view: BrowserView;
   chats: ChatRef[];
   activeChat: string | null;
@@ -265,7 +265,6 @@ export function Sidebar(props: Props) {
   return (
     <nav className={`lb-side${stack ? " is-stack" : ""}`} aria-label="Tabs and spaces">
       <div className="lb-side-top" data-tauri-drag-region>
-        {props.lead}
         {stack ? null : (
           <button data-weight="medium" className="lb-space-btn" aria-label={`Space: ${space?.name ?? "Space"}. Switch space`} onClick={() => {
             const i = s.spaces.findIndex((x) => x.id === s.activeSpace);
@@ -289,6 +288,7 @@ export function Sidebar(props: Props) {
         {stack ? null : home ? (
           <button data-weight="medium" className="lb-icon-btn lb-orb-btn" aria-label="Hide Lens sidebar" onClick={p.onCollapse}><span className="lb-orb"><LensCloud /></span></button>
         ) : <button data-weight="medium" className="lb-icon-btn" aria-label="Hide sidebar" onClick={p.onCollapse}><PanelLeft size={16} /></button>}
+        {props.corner}
       </div>
 
       {home ? (

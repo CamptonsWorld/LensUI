@@ -5,7 +5,7 @@ import React from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { TrafficLights } from "../components/TrafficLights";
 import { quiet } from "./oops";
-import { BUTTON_ORDER } from "./windowFrame";
+import { buttonOrder } from "./windowFrame";
 
 const win = () => {
   try {
@@ -15,12 +15,12 @@ const win = () => {
   }
 };
 
-export function WindowButtons({ styleVariant }: { styleVariant?: string }) {
+export function WindowButtons({ styleVariant, order }: { styleVariant?: string; order?: string }) {
   return (
     <div className="lb-winbtns" role="group" aria-label="Window">
       <TrafficLights
         styleVariant={styleVariant || "traffic-classic"}
-        order={BUTTON_ORDER}
+        order={buttonOrder(order)}
         onClose={() => void win()?.close().catch(quiet)}
         onMinimize={() => void win()?.minimize().catch(quiet)}
         onMaximize={() => void win()?.toggleMaximize().catch(quiet)}
