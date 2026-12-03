@@ -7,6 +7,15 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 ## [Unreleased]
 
+### Fixed
+
+- Clicking the gear on the Dock no longer changes the look. Settings now wears the Dock's finish and rim, and the Dock keeps its own finish and rim while Settings sits on it, so the two read as one piece.
+- Lens Browser's Dock icon no longer shows a notification count for Lens's own notifications.
+
+### Changed
+
+- Lens Browser's icon is now the same silver lens as the website's hero logo, without the dark tile.
+
 ### Removed
 
 - The small round × that appeared on a running app's Dock icon when you hovered it. It was too easy to hit by accident. Close apps from the icon's right-click menu (Close window / Close all windows) or from the hover card.
