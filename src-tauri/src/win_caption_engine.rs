@@ -764,16 +764,20 @@ unsafe fn read_batch(flush: bool, asks: &[ReadJob]) -> ReadDone {
                 last_side.map_or("-".into(), |s| format!("#{:06X} {}%", s.colour, (s.share * 100.0) as u32)),
                 rows.as_ref().map_or("-".into(), |r| format!("#{:06X}", r[yl.min(r.len().saturating_sub(1))]))
             );
-            static LAST: std::sync::Mutex<Option<HashMap<isize, String>>> = std::sync::Mutex::new(None);
+            static LAST: std::sync::Mutex<Option<HashMap<isize, (String, u32)>>> = std::sync::Mutex::new(None);
             let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
             let map = last.get_or_insert_with(HashMap::new);
-            if map.get(&a.key) != Some(&line) {
+            let same = map.get(&a.key).filter(|(l, _)| *l == line).map(|(_, n)| *n);
+            if let Some(n) = same {
+                map.insert(a.key, (line, n + 1));
+            } else {
+                let repeats = map.get(&a.key).map_or(0, |(_, n)| *n);
                 let how = match &big {
                     Some((_, bw)) => format!("box {bw}x{} at {bx0},{by0}, {} reads", by1 - by0, asks.len()),
                     None => "alone".to_string(),
                 };
-                trace(|| format!("read key={} {} at {},{} ({how}): {line}", a.key, if a.visible { "through" } else { "hidden" }, a.x, a.y));
-                map.insert(a.key, line);
+                trace(|| format!("read key={} {} at {},{} ({how}; last line seen {} more times): {line}", a.key, if a.visible { "through" } else { "hidden" }, a.x, a.y, repeats));
+                map.insert(a.key, (line, 0));
             }
         }
         if rows.is_none() {
@@ -1465,6 +1469,13 @@ fn any_pending(now: u64) -> bool {
             waiting || settling || following
         })
     })
+}
+
+/// Whether shown buttons on an app-drawn title bar are still being followed closely (the window
+/// appeared or changed focus a few seconds ago): the frame-rate tick keeps running for them, or
+/// the close follow reads would wait for the next periodic sync.
+fn following_closely(now: u64) -> bool {
+    SLOTS.with(|s| s.borrow().values().any(|sl| sl.sampled && sl.shown && track::follow_gap_ms(now.saturating_sub(sl.follow_from_ms)) < 1_000))
 }
 
 /// When a sync re-reads title-bar colours.
@@ -2219,7 +2230,7 @@ unsafe fn manager_wnd_proc_guarded(
             if n.is_multiple_of(track::READ_EVERY_TICKS) && any_pending(now) && now >= LAST_MOTION.with(|m| m.get()) + MOTION_GAP_MS {
                 timed_sync(Resample::Settling, "tick");
             }
-            if !track::burst_active(LAST_CHANGE.with(|c| c.get()), now_ms()) {
+            if !track::burst_active(LAST_CHANGE.with(|c| c.get()), now_ms()) && !following_closely(now_ms()) {
                 let _ = KillTimer(hwnd, FAST_TIMER_ID);
                 FAST_ON.with(|f| f.set(false));
             }

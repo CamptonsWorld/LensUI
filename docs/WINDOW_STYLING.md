@@ -331,7 +331,9 @@ What the third and fourth runs taught about the reads themselves:
   or its focus changes, every 150 ms until 6 s, then every second (`caption_track::follow_gap_ms`),
   on the reader thread. The focus part is for Firefox's private window and VS Code, which take
   their inactive colour up to a second after focus leaves, after the buttons had already come back
-  in the old one.
+  in the old one. The frame-rate tick keeps running while any window is followed this closely;
+  before, it stopped a second after the last change and the close reads waited for the next
+  periodic sync (Firefox's dark inactive colour showed under white buttons for most of a second).
 - When such a read finds the app's own buttons area changed under shown buttons, the app repainted
   its title bar: the buttons step aside at once and come back when two reads agree on the new
   colour, rather than repainting straight into a colour the title bar may only be passing through.
