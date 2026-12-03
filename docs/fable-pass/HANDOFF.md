@@ -52,6 +52,36 @@ Not done, for the PR's "Not done" list:
 - B-31b (a renderer dying during a start-up window build waits for the build) is unchanged; the reviver from PR 91 narrows it.
 - Snip first open stalled the main thread (561 ms, 2.2 s) in 2 of 5 CI runs on the prep PR; cause unknown.
 
+### A3 (2026-12-03)
+
+PR 33, branch `fable/a3-20261203`: the main Dock calls `extra_docks::wants_hidden` and `dock_step` (one copy of the hide rules, pinned by a test); side-screen Docks apply click-through every pass; `extra_docks::trusted_pill` refuses a stale pill report for every caller; a side Dock is built once at a time; `extra_bar_step` delegates to `dock_step`. Not done: the main Top Bar's auto-hide is still its own code; no check on a real multi-display PC.
+
+A2 (window hooks, window buttons) is held until new-repo PR 16 merges, because it works on the same code.
+
+### B1 (2026-12-03)
+
+PR 36, branch `fable/b1-20261203`: old PR 248's tip-card fix carried (`:` allowed in guide progress ids, `updateProgress()` reads fresh and queues, `tools/robust/hint-close.mjs`); the last three `save_config_cmd` calls from windows became patches, pinned by `src/__tests__/noWholeConfigSaves.test.ts`; `a_file_from_an_older_lens_loads_whatever_field_it_lacks` in `tests/robustness/config_fuzz.rs`. Its first visual run fails on the Settings pictures (new tip card): rebuild them with `node tools/visual/from-log.mjs <job log> tools/parity/golden`, look at one, push. Not done: accent restore on the main thread inside `save_config_cmd`; the "`control` is the only writer" audit.
+
+### Checks that fail now and then (seen 2026-12-03, none caused by the PR they failed on)
+
+- `magic-start`: "after a Win tap: expected Magic Start to be showing (foreground: SearchHost)". The Win key hook reports active, but Windows Search opened anyway. Seen on PRs 2 and 33. A real bug for chunk A2 (input hooks): the tap was not swallowed.
+- `startup.mjs` "start 1" over its 20 s budget (33.6 s on PR 31) while Lens's own log says the Dock was ready in 1.8 s and starts 2 and 3 took under 5 s: the first launch of a fresh build on a busy runner. E3 should measure from Lens's first log line, or warm the runner with one throwaway launch.
+- Snip first open: "FREEZE: the overlay took 275 ms to answer (budget 250)". Seen on PR 2 three times. Cause unknown (chunk C3 or A1 follow-up).
+- Perf "fcp" a few percent over baseline across unrelated pages on a slow runner.
+
+Each gets one re-run (`rerun-failed-jobs` after the whole run finishes).
+
+### Lessons from today
+
+- A Rust unit test that hangs shows up as "Windows build" and "cargo check" cancelled after 40 minutes, with no failure line. Look at the job's start and end times before blaming the runner. (`bool::then_some(value)` builds the value even when the bool is false; with a Drop that takes a lock, use `.then(|| value)` after the lock is released.)
+- Campton approved "merge when green" for PRs 2, 31, 33 and 36 by card. That approval is per PR: post a card for each new one.
+- Campton, 2026-12-03: weekly limits are close. Keep this file accurate after every chunk and keep work on GitHub branches so it reaches their PC with a fetch; prefer few, finished PRs over many check runs.
+
+- Main moves several times an hour while other threads merge. Every move can make an open PR conflict and cost a 35 minute re-run. Post a "merge when green" card as soon as a PR is up, and merge the moment checks pass.
+- CHANGELOG.md is where PRs collide. Put a chunk's line at the top of its section (right under `### Fixed`), not at the end, and keep each chunk's line in a different place from other open PRs.
+- This doc lives in the repo at `docs/fable-pass/HANDOFF.md` (arrives with PR 31). Update the project-files copy freely; update the repo copy in a docs-only PR so it does not restart app checks.
+- Pushing extra branches (`fable/<chunk>-<date>`) works from a cloud thread. Campton wants partial work pushed so it reaches their PC.
+
 ## What's left, in order
 
 See the status table at the end of this file. Run chunks in the order A1, A2, A3, B1, B2, B3, C1, C2, C3, D1, D2, D3, E1, E2, E3.
@@ -61,5 +91,8 @@ See the status table at the end of this file. Run chunks in the order A1, A2, A3
 | Chunk | State | PR |
 |---|---|---|
 | Prep | merged 2026-12-03 (squash 4a0c1315) | 2 |
-| A1 Start-up, main thread, updates, failsafe | PR open from branch `fable/a1-20261203`, waiting on checks and Campton's merge tap | see the PR list |
-| A2 to E3 | not started | — |
+| A1 Start-up, main thread, updates, failsafe | PR 31 open (branch `fable/a1-20261203`), approved to merge when green. Its first run hung on a bug in the new `HeldLabel::take` (fixed in 6defe2dd); needs one green run | 31 |
+| A2 Window hooks, styling and input | not started; unblocked (new-repo PR 16 merged 2026-12-03). Start by reading what PR 16 changed, then the saved PR 270 patch and first-run output | — |
+| A3 Docks on every display and placement | PR 33 open (branch `fable/a3-20261203`), approved to merge when green; one re-run in flight for two known flaky checks | 33 |
+| B1 Settings pipeline | PR 36 open (branch `fable/b1-20261203`), approved to merge when green; Settings goldens need a refresh from the first run's log | 36 |
+| B2 to E3 | not started | — |
