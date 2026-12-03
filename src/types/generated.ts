@@ -5087,7 +5087,10 @@ export interface ThemeConfig {
   motion: string;
   /** "system" | "high" */
   contrast: string;
-  /** "auto" | "en" | "es" | "de" */
+  /**
+   * "auto" or a code from src/i18n/index.ts LOCALES ("en", "es", "fr", "de", "pt-BR", "it", "nl",
+   * "pl", "tr", "ja", "ko", "zh-CN")
+   */
   locale: string;
   /** "classic" | "expressive" | "dotmatrix": shape style layered on the colour pack. */
   shapeStyle: string;
