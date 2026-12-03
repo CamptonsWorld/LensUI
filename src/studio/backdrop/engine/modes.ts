@@ -518,29 +518,57 @@ vec3 look(vec2 p, vec2 uv) {
     params: [P("a", "Sun height", -0.2, 1, 0.25), P("b", "Sun size", 0.2, 2, 1), P("c", "Glitter", 0, 1, 0.7)],
     handles: [H("sun", "Sun and horizon", 0.5, 0.56)],
     glsl: `
+// Lit like a photograph rather than painted flat: a sun (or moon) with a soft limb and two-layer
+// scattering glow, a haze band that melts the horizon, water that reflects the sky more towards
+// the horizon (Fresnel), and a glitter path whose sparkles shrink with distance and sit exactly
+// under the sun. Only whole multiples of the loop phase move anything (seamless loop).
 vec3 look(vec2 p, vec2 uv) {
   vec2 c = hpos(uH0);
   float y = p.y - c.y;
-  vec2 sd = p - vec2(c.x, c.y + uP.x * 0.4);
-  float sunR = 0.06 * uP.y + 0.02;
-  float sun = 1.0 - smoothstep(sunR - 0.004 - uSoft * 0.02, sunR + 0.004, length(sd));
-  float halo = exp(-length(sd) * 6.0);
+  vec2 sunC = vec2(c.x, c.y + uP.x * 0.4);
+  vec2 sd = p - sunC;
+  float sunR = 0.045 * uP.y + 0.015;
+  float r = length(sd);
+  // Disc with limb darkening: bright centre, slightly dimmer rim, crisp but anti-aliased edge.
+  float aa = 0.0025 + uSoft * 0.02;
+  float disc = 1.0 - smoothstep(sunR - aa, sunR + aa, r);
+  float limb = sqrt(max(0.0, 1.0 - (r * r) / (sunR * sunR)));
+  // Scattering: a tight corona and a broad, faint wash, widest along the horizon.
+  vec2 sw = sd * vec2(0.55, 1.0);
+  float corona = exp(-r / (sunR * 1.1)) * 0.24;
+  float wash = exp(-length(sw) * 4.0) * 0.16;
+  float sunAbove = smoothstep(-sunR, sunR * 0.6, sunC.y - c.y);
+  float hazeBand = exp(-abs(y) * 18.0);
   float t;
   float glow;
   if (y > 0.0) {
-    t = max(0.55 - y * 0.55 + halo * 0.35, sun * 0.98);
-    glow = sun * 0.4 + halo * 0.25;
+    float sky = 0.18 + 0.36 * exp(-y * 2.6);
+    t = sky + (corona + wash) * sunAbove + hazeBand * 0.08 * (0.6 + wash);
+    t = mix(t, 0.86 + 0.1 * limb, disc * sunAbove);
+    glow = disc * sunAbove * 0.3 + corona * sunAbove * 0.22;
   } else {
-    float depth = -y + 0.002;
-    vec2 w = vec2(p.x / depth * 0.35, 0.6 / depth);
-    float waves = gnoise(vec2(w.x * 1.4, w.y * 2.0) + orbit(1.0, 0.0) * 3.0) * 0.5
-      + gnoise(vec2(w.x * 3.1, w.y * 4.3) - orbit(2.0, 1.0) * 3.0) * 0.5;
-    float col = exp(-abs(p.x - c.x) * mix(14.0, 3.0, uSoft) / (0.3 + depth * 3.0));
-    float glint = smoothstep(0.15, 0.6, waves) * col;
-    t = clamp(0.2 + 0.14 * exp(y * 3.0) + halo * 0.15 + glint * 0.7 * uP.z, 0.0, 1.0);
-    glow = glint * 0.35 * uP.z;
+    float depth = -y + 0.0015;
+    // Waves in perspective: frequency grows towards the horizon, sparkles shrink with distance.
+    vec2 w = vec2(p.x / depth * 0.32, 0.55 / depth);
+    float n1 = gnoise(vec2(w.x * 1.3, w.y * 2.1) + orbit(1.0, 0.0) * 3.0);
+    float n2 = gnoise(vec2(w.x * 3.4, w.y * 5.2) - orbit(2.0, 1.0) * 3.0);
+    float n3 = gnoise(vec2(w.x * 8.0, w.y * 11.0) + orbit(3.0, 2.0) * 2.0);
+    float waves = n1 * 0.5 + n2 * 0.35 + n3 * 0.15;
+    // Fresnel: grazing water near the horizon mirrors the bright low sky; under you it is deep.
+    float fres = pow(1.0 - clamp(depth * 2.0, 0.0, 1.0), 2.0);
+    float body = mix(0.15, 0.4, fres) + waves * 0.05 * (1.0 - fres);
+    // The glitter path: under the sun, as wide as the sun near the horizon, widening towards you.
+    float width = sunR * 1.2 + depth * mix(0.35, 0.9, uSoft);
+    float column = exp(-pow(abs(p.x - sunC.x) / width, 1.6));
+    float sparkle = smoothstep(mix(0.2, 0.08, fres), 0.45, waves) * column;
+    float fineness = mix(1.0, 0.45, smoothstep(0.05, 0.5, depth));
+    float glint = sparkle * fineness * uP.z * (0.35 + 0.65 * sunAbove);
+    // The sun's broad wash also lies on the water as a soft sheen.
+    float sheen = exp(-length((p - vec2(sunC.x, c.y)) * vec2(0.5, 3.0)) * 4.0) * 0.18 * sunAbove;
+    t = body + sheen + glint * 0.85 + hazeBand * 0.05;
+    glow = glint * 0.35;
   }
-  return vec3(t, glow, 1.0);
+  return vec3(clamp(t, 0.0, 1.0), glow, 1.0);
 }`,
   },
   {

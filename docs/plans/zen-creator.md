@@ -18,6 +18,19 @@ Campton, 3 December 2026 (12/3 notes, first item under LENS DESKTOP):
 Coordinator's brief from the same notes: research the approach (performance as a live wallpaper on Windows, pausing
 when covered or full screen, fit with Backdrop Lab from the 0.6 plan), write this plan, then build a first version.
 
+Campton, 3 December 2026 (follow-up in the project chat):
+
+> The backdrop Creator in the settings of the area is faulty and slow we need to create a robust fix make it more
+> user friendly and deeply upgrade the quality of the themes that we already have And ensuring that we have live
+> wallpapers such as the sun being the proper position for the over the water one and upgrade the quality at least
+> in three polish areas because it kind of looks flat without lighting and make sure we Master rust and 3js for
+> things that we're creating so that they're lightweight and functional and easy to approach
+
+> assesss beauty and polish standards of this too and make a beauty standard dock of live wallpaper things and
+> feature we do
+
+(With a screenshot of Moon Sea on their desktop: blown-out moon, flat sky, smeared glints.)
+
 ## What it's for
 
 Backdrop Lab makes flat, moving colour. Some people want a *place* on their desktop: a few small islands floating in
@@ -97,6 +110,12 @@ keep that promise:
 
 ## Waves
 
+- **Wave 0, Backdrop Lab fix (this PR, Campton's follow-up):** Settings › Creator no longer stalls (thumbnails
+  compile shaders off the page's thread, one blocking compile per tick at most, colour placeholders until drawn;
+  long tasks on opening went from a worst of 324 ms to 160 ms on software GL, near zero where the driver compiles
+  in parallel); "Open Backdrop Lab" always opens (it used to toggle a Studio that was already open shut); errors
+  read as sentences. Sea horizon rebuilt to [docs/BEAUTY_STANDARDS.md](../BEAUTY_STANDARDS.md): sun disc with limb,
+  corona and wash; horizon haze; Fresnel water with the glitter path under the sun. Next: the other sun-bearing looks.
 - **Wave 1 (this PR):** format v1 + normaliser + generator (pure, tested), Three.js renderer, 6 built-in scenes
   (Floating isles, Dusk isles, Night isle, Blossom garden, Snow peaks, Lagoon), the `zen` wallpaper scene, the
   3D scenes tab in Lens Studio with Basic controls, Shuffle, copy/paste, Set as live wallpaper with Undo,
