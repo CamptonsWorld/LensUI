@@ -309,11 +309,23 @@ pub fn run_download(ids: &[String], confirmed: bool) -> Result<Vec<String>, Stri
     if !cfg!(windows) {
         return Err("The managed download is Windows-only; point Lens at your own whisper.cpp.".into());
     }
-    let dest = PathBuf::from(&plan.destination);
+    fetch_pinned(&plan.items, &PathBuf::from(&plan.destination))
+}
+
+/// Downloads pinned files into `dest` with curl.exe, checks each SHA-256 (a mismatch deletes the
+/// file), and unpacks archives into `dest/<id>` with tar.exe. Windows only; blocking.
+pub fn fetch_pinned(items: &[PinnedDownload], dest: &Path) -> Result<Vec<String>, String> {
+    if let Some(d) = items.iter().find(|d| !is_pinned(d)) {
+        return Err(format!("{} has no verified checksum in this Lens build, so it won't be downloaded.", d.label));
+    }
+    if !cfg!(windows) {
+        return Err("The managed download is Windows-only.".into());
+    }
+    let dest = dest.to_path_buf();
     std::fs::create_dir_all(&dest).map_err(|e| e.to_string())?;
     let curl = find_on_path(&["curl"]).ok_or("curl.exe wasn't found (it ships with Windows 10 1803 and later).")?;
     let mut done = Vec::new();
-    for d in &plan.items {
+    for d in items {
         let tmp = dest.join(format!("{}.part", d.file_name));
         let status = quiet_command(&curl)
             .args(curl_args(d.url, &tmp, d.approx_mb * 2))

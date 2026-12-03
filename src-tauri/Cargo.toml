@@ -32,6 +32,7 @@ base64 = "0.22"
 png = "0.17"
 sysinfo = "0.33"
 # Lens Intelligence: HTTPS to Claude and loopback HTTP to local models (blocking client, rustls/ring).
+libloading = "0.7"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls"] }
 # Lens Mobile: ChaCha20-Poly1305 for the sealed phone link and SHA-1 for the WebSocket handshake.
 # Already in the tree through rustls (same version), so nothing new is downloaded or linked.

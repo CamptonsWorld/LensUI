@@ -9,6 +9,7 @@
 //! Pure, unit-tested parts: `grammar`, `numbers`, `fuzzy`, `catalog`, `state`, `audio`,
 //! `safety`, `undo`, `geometry`. Windows glue: `capture`, `winops`, `whisper`.
 
+pub mod answers;
 pub mod audio;
 pub mod capture;
 pub mod catalog;
@@ -19,11 +20,13 @@ pub mod fuzzy;
 pub mod geometry;
 pub mod grammar;
 pub mod hold;
+pub mod lookup;
 pub mod keyhold;
 pub mod numbers;
 pub mod safety;
 pub mod state;
 pub mod undo;
+pub mod wake;
 pub mod whisper;
 pub mod winops;
 

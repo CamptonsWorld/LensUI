@@ -53,6 +53,23 @@ pub struct VoiceConfig {
     /// Command ids switched off in settings.
     pub disabled_commands: Vec<String>,
     pub aliases: Vec<Alias>,
+    /// Instant answers (docs/plans/lens-voice.md §5.5): define, what is, google, weather.
+    pub answers: bool,
+    /// May instant answers ask the web? "yes" | "ask" (each time) | "never" (this PC only).
+    pub answers_web: String,
+    /// The city "what's the weather" means.
+    pub weather_place: String,
+    /// "auto" (by country) | "c" | "f"
+    pub weather_units: String,
+    /// Use the small always-on "Lens" detector for wake mode when it is installed, so the speech
+    /// engine only runs after it hears "Lens" (§5.1). Off: every speech segment is recognised.
+    pub wake_detector: bool,
+    /// "strict" (fewest false wakes) | "balanced" | "far" (hears you across the room).
+    pub wake_sensitivity: String,
+    /// "always" | "present" (pauses after 5 minutes away and while the PC is locked).
+    pub wake_when: String,
+    /// Keep a text-only list of wakes for 24 hours, so false wakes can be seen.
+    pub wake_history: bool,
 }
 
 impl Default for VoiceConfig {
@@ -83,6 +100,14 @@ impl Default for VoiceConfig {
             conversation: "panel".into(),
             disabled_commands: Vec::new(),
             aliases: Vec::new(),
+            answers: true,
+            answers_web: "yes".into(),
+            weather_place: String::new(),
+            weather_units: "auto".into(),
+            wake_detector: true,
+            wake_sensitivity: "balanced".into(),
+            wake_when: "present".into(),
+            wake_history: true,
         }
     }
 }
@@ -107,6 +132,19 @@ impl VoiceConfig {
         if !matches!(self.conversation.as_str(), "off" | "panel" | "fullscreen") {
             self.conversation = d.conversation;
         }
+        if !matches!(self.answers_web.as_str(), "yes" | "ask" | "never") {
+            self.answers_web = d.answers_web.clone();
+        }
+        if !matches!(self.weather_units.as_str(), "auto" | "c" | "f") {
+            self.weather_units = d.weather_units.clone();
+        }
+        if !matches!(self.wake_sensitivity.as_str(), "strict" | "balanced" | "far") {
+            self.wake_sensitivity = d.wake_sensitivity.clone();
+        }
+        if !matches!(self.wake_when.as_str(), "always" | "present") {
+            self.wake_when = d.wake_when.clone();
+        }
+        self.weather_place = cap(&self.weather_place, 80);
         self.ptt_hotkey = cap(&self.ptt_hotkey, 40);
         self.mute_hotkey = cap(&self.mute_hotkey, 40);
         self.wake_phrase = cap(&self.wake_phrase, 32);
