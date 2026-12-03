@@ -14,6 +14,7 @@ export type PageId =
   | "ai"
   | "music"
   | "mobile"
+  | "pets"
   | "store"
   // Windows
   | "display"
@@ -209,6 +210,23 @@ export const PAGES: PageDef[] = [
       { id: "phone", label: "Lens Mobile", keywords: ["pair", "qr code", "phone", "remote"] },
       { id: "gestures", label: "Camera gestures", keywords: ["gesture", "webcam", "camera", "hand", "wave", "swipe", "pinch"] },
       { id: "arcade", label: "Lens Arcade", keywords: ["games", "arcade", "play", "controller"] },
+    ],
+  },
+  {
+    id: "pets",
+    group: "lens",
+    label: "Pets",
+    description: "A small pixel pet on your desktop that shows what Lens Magic is doing.",
+    icon: "paw",
+    color: "#F2A144",
+    controls: ["Desktop pet", "How lively", "Make a pet"],
+    keywords: ["pet", "pets", "desktop pet", "companion", "buddy", "mascot", "shimeji", "codex pet", "lenspet", "pixel pet", "creature", "critter"],
+    sections: [
+      { id: "pet", label: "Your pet", keywords: ["desktop pet", "turn on pet", "adopt", "pet shows magic"] },
+      { id: "level", label: "How lively", keywords: ["resting", "passive", "lively", "showtime", "pet level", "calm pet"] },
+      { id: "make", label: "Make a pet", keywords: ["pet studio", "starter pets", "roll a pet", "describe a pet", "tweak pet", "pet colours", "pet name", "personality"] },
+      { id: "shelf", label: "Your pets", keywords: ["pet shelf", "import pet", "export pet", "lenspet", "codex pet", "rename pet", "remove pet", "pet previews"] },
+      { id: "where", label: "Where it goes", keywords: ["pet walks", "pet size", "pet zoom", "pet on battery", "pet on all displays"] },
     ],
   },
   // "Lens Apps", not "Apps": "Apps & Startup" (installed Windows apps) sits further down.

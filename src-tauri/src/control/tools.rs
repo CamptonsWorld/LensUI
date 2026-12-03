@@ -51,7 +51,16 @@ pub const TOOLS: &[ToolSpec] = &[
         description: "Opens a web address or searches in Lens Browser (optionally in a new tab)." },
     ToolSpec { name: "lens_browser_act", capability: Capability::TypeText, read_only: false,
         description: "Clicks, types into or selects an element from a snapshot, or submits a form. The user sees exactly where it'll click; submitting always asks. Payments, sign-in, card numbers and CAPTCHAs are never done." },
+    ToolSpec { name: "lens_pet_list", capability: Capability::ReadSettings, read_only: true,
+        description: "Lists the user's desktop pets (id, name, body, size), which one is adopted, and the pet settings (on or off, liveliness level)." },
+    ToolSpec { name: "lens_pet_create", capability: Capability::ChangeSettings, read_only: false,
+        description: "Designs a desktop pet from a PetSpec JSON object (read the lens://pet/spec resource for the format and art direction: cosy original pixel creatures, colours as #rrggbb, no links). Lens draws every pose itself. The pet arrives as a preview the user keeps or discards in Lens; it never replaces their current pet." },
+    ToolSpec { name: "lens_pet_set_level", capability: Capability::ChangeSettings, read_only: false,
+        description: "Sets how lively the desktop pet is: off, resting (sits still), passive (small life at home), lively (walks along the Dock, Top Bar and windows) or showtime (roams and plays). Lens still calms it down by itself in games, full screen apps, meetings and Do Not Disturb. One undo." },
 ];
+
+/// Pet liveliness levels, quietest first (docs/plans/pets.md §3).
+pub const PET_LEVELS: [&str; 5] = ["off", "resting", "passive", "lively", "showtime"];
 
 pub fn spec(name: &str) -> Option<&'static ToolSpec> {
     TOOLS.iter().find(|t| t.name == name)
@@ -131,6 +140,9 @@ pub enum Call {
     SnapshotSave(String),
     SnapshotRestore(String),
     Browser(super::browser::BrowserCall),
+    PetList,
+    /// A PetSpec checked by `crate::pets::check_ai_spec`; it is saved as a preview only.
+    PetCreate(Value),
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -169,6 +181,14 @@ pub trait Desktop: Stores {
     }
     fn memory_policy(&self) -> super::grants::MemoryPolicy {
         super::grants::MemoryPolicy::default()
+    }
+    /// The pet shelf in short (never the painted sheets) and the pet settings.
+    fn pets(&self) -> Result<Value, String> {
+        Err("Desktop pets need the Lens app.".into())
+    }
+    /// Saves a checked PetSpec as a preview and tells Lens; gives back its id.
+    fn pet_preview(&self, _spec: &Value) -> Result<String, String> {
+        Err("Desktop pets need the Lens app.".into())
     }
 }
 
@@ -330,6 +350,20 @@ pub fn parse(tool: &str, args: &Value) -> Result<Call, String> {
             Ok(if tool == "lens_snapshot_save" { Call::SnapshotSave(name) } else { Call::SnapshotRestore(name) })
         }
         t if t.starts_with("lens_browser_") => super::browser::parse(t, m).map(Call::Browser),
+        "lens_pet_list" => Ok(Call::PetList),
+        "lens_pet_create" => {
+            let spec = m.get("spec").ok_or("give spec, a PetSpec object (read the lens://pet/spec resource)")?;
+            crate::pets::check_ai_spec(spec).map(Call::PetCreate)
+        }
+        "lens_pet_set_level" => {
+            let level = s(m, "level", 20).unwrap_or_default().to_ascii_lowercase();
+            if !PET_LEVELS.contains(&level.as_str()) {
+                return Err(format!("level must be one of: {}", PET_LEVELS.join(", ")));
+            }
+            let mut changes = Map::new();
+            changes.insert("pet.level".into(), Value::String(level));
+            Ok(Call::Set { changes })
+        }
         _ => Err(format!("Unknown Lens Control tool \"{}\".", crate::win_mcp::clean_text(tool, 40))),
     }
 }
@@ -378,6 +412,11 @@ pub fn schema(tool: &str) -> Value {
             "text": { "type": "string", "maxLength": 5000 },
             "value": { "type": "string", "maxLength": 200 }
         }), &["element", "action"]),
+        "lens_pet_list" => o(json!({}), &[]),
+        "lens_pet_create" => o(json!({
+            "spec": { "type": "object", "description": "A PetSpec: v (1), id, name, body, size (32 or 48), colors {body, accent as #rrggbb}, ears, tail, head, back, marking, eyes, accessory, personality {energy, curiosity, shyness, playfulness, sleepiness: 0-1}, seed. See lens://pet/spec." }
+        }), &["spec"]),
+        "lens_pet_set_level" => o(json!({ "level": { "type": "string", "enum": PET_LEVELS } }), &["level"]),
         _ => o(json!({}), &[]),
     }
 }
@@ -557,6 +596,31 @@ pub fn assess(engine: &Engine, d: &dyn Desktop, client: &str, call: &Call) -> Re
         Call::Get { .. } => Ok(read_only("Read Lens settings", Capability::ReadSettings)),
         Call::Windows => Ok(read_only("List open windows", Capability::ReadSettings)),
         Call::SnapshotSave(n) => Ok(read_only(&format!("Save the current look as \"{}\"", n), Capability::ReadSettings)),
+        Call::PetList => Ok(read_only("List your desktop pets", Capability::ReadSettings)),
+        Call::PetCreate(spec) => {
+            let name = spec.get("name").and_then(Value::as_str).unwrap_or("a pet");
+            let body = spec.get("body").and_then(Value::as_str).unwrap_or("");
+            let what = format!("Make a preview pet \"{}\"", crate::win_mcp::clean_text(name, 40));
+            let caps = [Capability::ChangeSettings];
+            Ok(Assessment {
+                site: None,
+                capabilities: caps.to_vec(),
+                risk: Risk::Low,
+                reversible: true,
+                summary: what.clone(),
+                preview: preview_value(
+                    format!("{}?", what),
+                    format!("{} wants to {}. You keep it or discard it in Lens; your current pet stays.", who, lower_first(&what)),
+                    "Allow",
+                    "none",
+                    json!({}),
+                    vec![json!({ "label": "Pet", "value": crate::win_mcp::clean_text(name, 40) }), json!({ "label": "Body", "value": body })],
+                    true,
+                    Risk::Low,
+                    &caps,
+                ),
+            })
+        }
         Call::Set { changes } => {
             let plan = engine.plan(d.as_stores(), changes)?;
             let q = match plan.changes.as_slice() {
@@ -879,6 +943,18 @@ pub fn execute(engine: &Engine, d: &dyn Desktop, client: &str, call: &Call) -> R
                 Err(why) => ok(no_access_text(&why), Some(no_access(&why)), None),
             }
         }
+        Call::PetList => {
+            let v = d.pets()?;
+            ok(v.to_string(), Some(v), None)
+        }
+        Call::PetCreate(spec) => {
+            let id = d.pet_preview(spec)?;
+            ok(
+                format!("Made a preview pet ({id}). The user keeps or discards it in Lens; their current pet stays."),
+                Some(json!({ "id": id, "status": "preview" })),
+                None,
+            )
+        }
         Call::Shelf(a) => {
             let v = d.shelf(a)?;
             let text = match a {
@@ -920,6 +996,8 @@ pub fn describe(tool: &str, args: &Value) -> String {
         Ok(Call::SnapshotSave(n)) => format!("Save the look as \"{}\"", n),
         Ok(Call::SnapshotRestore(n)) => format!("Restore the look \"{}\"", n),
         Ok(Call::Browser(b)) => super::browser::needs(&b, None).summary,
+        Ok(Call::PetList) => "List the desktop pets".into(),
+        Ok(Call::PetCreate(spec)) => format!("Make a preview pet \"{}\"", crate::win_mcp::clean_text(spec.get("name").and_then(Value::as_str).unwrap_or(""), 40)),
         Err(_) => format!("Run {}", crate::win_mcp::clean_text(tool, 40)),
     }
 }

@@ -78,6 +78,7 @@ mod messages;
 mod clip;
 mod magic;
 mod presence;
+mod pets;
 mod coreapps;
 mod commands;
 mod control;
@@ -1069,6 +1070,14 @@ pub fn run() {
             commands::desktop_widgets::desktop_widgets_hits,
             commands::desktop_widgets::desktop_widgets_status,
             commands::desktop_widgets::desktop_widgets_edit,
+            pets::pet_set_hit_rect,
+            pets::pet_env,
+            pets::pet_world,
+            pets::pet_list,
+            pets::pet_save,
+            pets::pet_remove,
+            pets::pet_previews,
+            pets::pet_preview_discard,
             commands::lens_magic::toggle_lens_magic,
             commands::lens_magic::lens_magic_context,
             commands::lens_magic::lens_magic_hide,
