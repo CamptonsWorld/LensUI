@@ -155,6 +155,9 @@ pub fn set_native_taskbar_hidden(hide: bool) {
         }
     }
     TASKBAR_HIDDEN_BY_LENS.store(hide, Ordering::SeqCst);
+    // The guardian's journal says so at once, so a Lens killed a moment later still gets its
+    // taskbar back (guardian/mod.rs).
+    crate::guardian::poke();
 }
 
 #[cfg(not(windows))]
@@ -236,6 +239,7 @@ pub fn set_desktop_icons_hidden(hide: bool) {
                 }
             }
             DESKTOP_ICONS_HIDDEN_BY_LENS.store(hide, Ordering::SeqCst);
+            crate::guardian::poke();
         }
     }
 }

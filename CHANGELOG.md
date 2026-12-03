@@ -8,13 +8,30 @@ up and migrates `%APPDATA%\LensUI` where it can.
 ## [Unreleased]
 
 ### Added
+- **Windows always comes back.** A small guardian process now watches Lens. If Lens is killed,
+  crashes or freezes, the guardian brings back the Windows taskbar and desktop icons and puts every
+  window Lens changed back to normal (see-through, recoloured, pinned on top, minimised for a
+  workspace), plus the wallpaper and tray icons, within about a second of Lens ending. A frozen
+  Lens gets the taskbar back after about 6 seconds and an offer to close it after about 20. If the
+  PC lost power with the taskbar hidden, it is brought back at the next sign-in. It never gets in
+  the way of updates. Details in docs/FAILSAFE.md §11.
+- **Mini player in Lens Browser.** Switch to another tab while a video is playing and it keeps
+  going in a small floating window over everything. Go back to its tab and it slips back into the
+  page. Muted background loops and autoplay previews stay put. The picture-in-picture button in the
+  address bar now works on pages that used to refuse it. Turn it off in Settings › Browser.
+- **Sleep, Restart and Shut down from the Dock's gear.** Settings' Quick page has the same quiet
+  power row as Quick Settings and Search. Restart and Shut down ask for a second click first.
 
 - **Help & Feedback** (the Settings page that was About & Testing). Report a problem, share an idea or send feedback from one sheet: pick which, write a few words, and see exactly what will be shared before you open it as a GitHub issue, copy it or save it. Lens never sends anything by itself. `/feedback` in Command opens it on Share an idea.
 - **Troubleshoot › Export logs** saves a zip of Lens's logs, versions, latest crash reports and which features are on to your Downloads folder, with your name, e-mail addresses and keys taken out. There is also a button for the logs folder, and the self-test moved here.
 - **About Lens** shows the version and a line from Campton, who makes Lens, with a link to campton.live. The website's home page now ends with the same line and link, and every page's footer has Report a bug and Suggest an idea links.
 
 ### Fixed
-
+- **Settings you click stick.** A slider or picker that saves a moment after you let go no longer
+  undoes a switch you clicked in that moment, and closing Settings on the Dock (or changing page)
+  straight after a change still saves it.
+- **Dock settings reach every display.** Changing the Dock's edge or size now updates the Docks on
+  your other displays too, with nothing left behind on the old edge.
 - Clicking the gear on the Dock no longer changes the look. Settings now wears the Dock's finish and rim, and the Dock keeps its own finish and rim while Settings sits on it, so the two read as one piece.
 - Lens Browser's Dock icon no longer shows a notification count for Lens's own notifications.
 - **Docks on your other displays hide again.** With a Dock on every display, the ones on the side

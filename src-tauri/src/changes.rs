@@ -164,6 +164,15 @@ pub const CHANGES: &[Change] = &[
         undo: undo_icon_room,
     },
     Change {
+        id: "crash-guardian",
+        label: "Taskbar restore at next sign-in",
+        scope: Scope::Persistent,
+        // Kept only while a release build has the taskbar hidden; Windows deletes it when it runs.
+        writes: &["HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\RunOnce::LensUIRestore"],
+        sources: &["guardian/win.rs"],
+        undo: undo_crash_guardian,
+    },
+    Change {
         id: "window-styling",
         label: "Window styling",
         scope: Scope::Session,
@@ -495,6 +504,10 @@ fn undo_icon_room(config: &mut LensConfig) -> Result<String, String> {
     // Off first, so the owner thread puts every icon back on its next look.
     config.func.keep_icons_clear = false;
     Ok("Desktop icons go back where you had them.".to_string())
+}
+
+fn undo_crash_guardian(_: &mut LensConfig) -> Result<String, String> {
+    crate::guardian::remove_signin_entry()
 }
 
 fn undo_window_styling(config: &mut LensConfig) -> Result<String, String> {
