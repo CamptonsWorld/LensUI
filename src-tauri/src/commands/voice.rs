@@ -177,3 +177,49 @@ pub async fn voice_setup_use_found(app: AppHandle) -> Result<VoiceStatus, String
     voice::apply(cfg, true)?;
     Ok(voice::status())
 }
+
+/// Instant answer for a typed question (Command, Search). `None`: not a lookup, ask as before.
+#[tauri::command]
+pub async fn voice_lookup(app: AppHandle, text: String) -> Result<Option<VoiceLookup>, String> {
+    voice::init(&app);
+    let found = blocking(move || voice::lookup_typed(&text)).await??;
+    Ok(found.map(|(route, answer)| VoiceLookup { route, answer }))
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VoiceLookup {
+    pub route: voice::answers::Route,
+    pub answer: voice::lookup::VoiceAnswer,
+}
+
+/// The "Lens" detector: installed, listening, and what installing it downloads.
+#[tauri::command]
+pub fn voice_detector_status(app: AppHandle) -> voice::DetectorStatus {
+    voice::init(&app);
+    voice::detector_status()
+}
+
+/// Downloads the detector (about 50 MB, pinned checksums) after the person confirmed.
+#[tauri::command]
+pub async fn voice_detector_install(app: AppHandle, confirm: bool) -> Result<voice::DetectorStatus, String> {
+    voice::init(&app);
+    blocking(move || voice::install_detector(confirm)).await?
+}
+
+/// Wakes in the last 24 hours: times and what was heard after "Lens", never audio.
+#[tauri::command]
+pub fn voice_wake_history() -> Vec<voice::wake::Wake> {
+    voice::wake_history()
+}
+
+#[tauri::command]
+pub fn voice_wake_history_clear() {
+    voice::clear_wake_history();
+}
+
+/// Shows the answer card again (the Dock's chip was clicked).
+#[tauri::command]
+pub fn voice_show_answer(app: AppHandle) {
+    voice::show_answer_window(&app);
+}

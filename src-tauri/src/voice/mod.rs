@@ -48,6 +48,12 @@ pub const EV_HEARD: &str = "lens://voice/heard";
 pub const EV_RESULT: &str = "lens://voice/result";
 pub const EV_APPLY: &str = "lens://voice/apply";
 pub const EV_SPEECH: &str = "lens://voice/speech";
+/// An instant answer is ready (`{ query, answer }`); the answer card shows it.
+pub const EV_ANSWER: &str = "lens://voice/answer";
+/// The "Lens" detector heard its keyword (`{ keyword }`): setup's calibration ticks on it.
+pub const EV_WAKE_HIT: &str = "lens://voice/wake-hit";
+/// The answer card's window.
+pub const ANSWER_LABEL: &str = "voiceanswer";
 
 /// Longest utterance kept in memory (15 s).
 const MAX_SAMPLES: usize = 16_000 * 15;
@@ -118,6 +124,7 @@ pub struct VoiceStatus {
 }
 
 enum Pending {
+    Answer(answers::Route, String),
     Tool { name: &'static str, args: Value, label: String },
     Command(Box<VoiceCommand>),
     ShelfClear,
@@ -167,12 +174,124 @@ struct Inner {
     mic_restarts: u32,
     apps: (u64, Vec<String>),
     last_phase: Phase,
+    /// Stage one of the two-stage wake: the "Lens" detector's verdict for this speech segment.
+    gate: wake::Gate,
+    /// The detector is loaded and listening (wake mode with `wake_detector` on and installed).
+    detector_on: bool,
+    detector_error: Option<String>,
+    /// The detector opened this utterance: record what stage two made of it.
+    wake_record: bool,
+    history: wake::History,
 }
 
 static START: OnceLock<Instant> = OnceLock::new();
 static VOICE: OnceLock<Mutex<Inner>> = OnceLock::new();
 static ENGINE: OnceLock<Mutex<Option<whisper::Server>>> = OnceLock::new();
 static TICKER: OnceLock<()> = OnceLock::new();
+/// The "Lens" detector, kept apart from `VOICE` so decoding never holds the main lock.
+static SPOTTER: OnceLock<Mutex<Option<(wake::Spotter, String)>>> = OnceLock::new();
+
+fn spotter() -> MutexGuard<'static, Option<(wake::Spotter, String)>> {
+    SPOTTER.get_or_init(|| Mutex::new(None)).lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Loads, reloads (new sensitivity) or drops the detector to match the settings. Blocking (the
+/// model loads in well under a second); call off the UI thread.
+fn sync_detector() {
+    let (want, sensitivity) = {
+        let v = voice();
+        (v.cfg.enabled && v.cfg.wants_wake() && v.cfg.wake_detector, v.cfg.wake_sensitivity.clone())
+    };
+    let found = if want { wake::find() } else { wake::Found::default() };
+    let mut sp = spotter();
+    if !want || !found.ready() {
+        *sp = None;
+        let mut v = voice();
+        v.detector_on = false;
+        v.detector_error = None;
+        return;
+    }
+    if sp.as_ref().map(|(_, s)| s == &sensitivity).unwrap_or(false) {
+        return;
+    }
+    *sp = None;
+    let r = wake::Spotter::load(&found, &sensitivity);
+    let mut v = voice();
+    match r {
+        Ok(s) => {
+            *sp = Some((s, sensitivity));
+            v.detector_on = true;
+            v.detector_error = None;
+        }
+        Err(e) => {
+            v.detector_on = false;
+            v.detector_error = Some(e);
+        }
+    }
+}
+
+/// This utterance came from wake mode (not a key, a conversation or a spoken yes/no) while the
+/// detector is on, so stage two only runs once the detector heard "Lens".
+fn detector_gates(v: &Inner) -> bool {
+    v.detector_on && !v.machine.by_ptt() && !v.machine.in_conversation() && !v.machine.expects_answer() && !v.typed && now() > v.woke_until
+}
+
+/// Notes what stage two made of a detector wake (text only, 24 hours).
+fn record_wake(heard: &str, acted: bool) {
+    let mut v = voice();
+    if !std::mem::take(&mut v.wake_record) || !v.cfg.wake_history {
+        return;
+    }
+    let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
+    v.history.push(wake::Wake { at, heard: heard.to_string(), outcome: if acted { "acted" } else { "ignored" }.into() });
+}
+
+pub fn wake_history() -> Vec<wake::Wake> {
+    let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
+    voice().history.list(at)
+}
+
+pub fn clear_wake_history() {
+    voice().history.clear();
+}
+
+/// The detector's install state for the Voice page.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DetectorStatus {
+    pub installed: bool,
+    pub listening: bool,
+    pub error: Option<String>,
+    pub folder: String,
+    pub downloads: Vec<crate::media::setup::PinnedDownload>,
+    pub total_mb: u32,
+}
+
+pub fn detector_status() -> DetectorStatus {
+    let found = wake::find();
+    let v = voice();
+    DetectorStatus {
+        installed: found.ready(),
+        listening: v.detector_on,
+        error: v.detector_error.clone(),
+        folder: wake::wake_dir().to_string_lossy().into_owned(),
+        downloads: wake::DOWNLOADS.to_vec(),
+        total_mb: wake::DOWNLOADS.iter().map(|d| d.approx_mb).sum(),
+    }
+}
+
+/// Downloads and unpacks the detector (after the person confirmed), then starts it.
+pub fn install_detector(confirmed: bool) -> Result<DetectorStatus, String> {
+    if !confirmed {
+        return Err("Downloads need your confirmation.".into());
+    }
+    crate::media::setup::fetch_pinned(&wake::DOWNLOADS, &wake::wake_dir())?;
+    if !wake::find().ready() {
+        return Err("The download finished but the detector's files weren't where Lens expected. Try again.".into());
+    }
+    sync_detector();
+    Ok(detector_status())
+}
 
 fn now() -> u64 {
     START.get_or_init(Instant::now).elapsed().as_millis() as u64
@@ -234,6 +353,11 @@ fn voice() -> MutexGuard<'static, Inner> {
                 mic_restarts: 0,
                 apps: (0, Vec::new()),
                 last_phase: Phase::Off,
+                gate: wake::Gate::default(),
+                detector_on: false,
+                detector_error: None,
+                wake_record: false,
+                history: wake::History::default(),
             })
         })
         .lock()
@@ -362,6 +486,7 @@ pub fn apply(cfg: VoiceConfig, save: bool) -> Result<(), String> {
     } else {
         *engine() = None;
     }
+    std::thread::spawn(sync_detector);
     sync_capture();
     emit_state();
     Ok(())
@@ -503,8 +628,26 @@ fn perform(fx: Effect) {
             v.early_fired = false;
             v.utt_woke = false;
             v.typed = false;
+            v.wake_record = false;
         }
         Effect::StopAndRecognise => {
+            // Stage one: in wake mode with the detector on, speech that never started with
+            // "Lens" is dropped here, before the speech engine runs at all.
+            let shut = {
+                let mut v = voice();
+                let shut = detector_gates(&v) && !v.gate.open();
+                v.wake_record = detector_gates(&v) && v.gate.open();
+                v.gate.reset();
+                if shut {
+                    v.generation += 1;
+                    v.utterance = None;
+                }
+                shut
+            };
+            if shut {
+                feed(Input::Transcript(String::new()));
+                return;
+            }
             let (samples, generation, ready) = {
                 let mut v = voice();
                 v.generation += 1;
@@ -530,7 +673,9 @@ fn perform(fx: Effect) {
             }
         }
         Effect::StopAndDiscard => {
-            voice().utterance = None;
+            let mut v = voice();
+            v.utterance = None;
+            v.gate.reset();
         }
         Effect::Interpret(text) => {
             let generation = voice().generation;
@@ -617,6 +762,7 @@ fn on_frame(frame: &[i16]) {
     let db = audio::dbfs(frame);
     let mut inputs = Vec::new();
     let mut barge_in = false;
+    let mut detect = false;
     let level = {
         let mut v = voice();
         let t = now();
@@ -645,6 +791,7 @@ fn on_frame(frame: &[i16]) {
         }
         let listening_for_speech = ((v.cfg.wants_wake() && !v.machine.is_paused() || v.machine.in_conversation()) && !v.machine.is_muted())
             || v.machine.expects_answer();
+        detect = listening_for_speech && detector_gates(&v);
         if listening_for_speech {
             // While Lens speaks, its own voice reaches the mic: only clearly louder speech
             // barges in.
@@ -652,6 +799,7 @@ fn on_frame(frame: &[i16]) {
             match v.vad.push(if speaking { db - 8.0 } else { db }) {
                 Some(audio::VadEvent::SpeechStart) => {
                     barge_in = speaking;
+                    v.gate.speech_start(t);
                     inputs.push(Input::SpeechStart)
                 }
                 Some(audio::VadEvent::SpeechEnd) => inputs.push(Input::SpeechEnd),
@@ -667,6 +815,18 @@ fn on_frame(frame: &[i16]) {
     };
     if let Some((app, level)) = level {
         emit(&app, EV_LEVEL, json!({ "level": level }));
+    }
+    if detect {
+        // Stage one: the detector decodes outside the main lock (≈ 1 ms per 20 ms frame).
+        let hit = spotter().as_mut().and_then(|(s, _)| s.feed(frame));
+        if let Some(k) = hit {
+            let app = {
+                let mut v = voice();
+                v.gate.hit(now());
+                v.app.clone()
+            };
+            emit(&app, EV_WAKE_HIT, json!({ "keyword": k }));
+        }
     }
     maybe_fire_early();
     if barge_in {
@@ -787,6 +947,7 @@ fn partial_transcript(samples: Vec<i16>, covered: usize, generation: u64) {
         (v.app.clone(), !was && v.utt_woke, armed && !text.trim().is_empty(), ignore)
     };
     if ignore {
+        record_wake(&text, false);
         feed(Input::Cancel);
         return;
     }
@@ -875,6 +1036,7 @@ fn handle_text(text: &str, generation: u64) {
 
 fn decide(i: Interpretation, generation: u64) {
     let heard = i.heard.clone();
+    record_wake(&heard, i.woke);
     let Some(cmd) = i.command.clone() else {
         if !i.woke {
             feed(Input::Cancel); // not for Lens
@@ -962,6 +1124,105 @@ fn decide(i: Interpretation, generation: u64) {
     execute(cmd, heard, i.confidence);
 }
 
+/// A question for the person's model: the conversation view (when on) or Lens Command.
+fn ask_model(q: &str, heard: String, confidence: f32, cmd: &VoiceCommand) {
+    // With a conversation view, spoken questions open it (and follow-ups need no wake).
+    let view = voice().cfg.conversation.clone();
+    let converse = view != "off";
+    if converse && !voice().machine.in_conversation() {
+        set_conversation(true);
+    }
+    apply_ui("ask", json!({ "text": q, "conversation": converse }));
+    done(heard, cmd, confidence, if converse { "Thinking…".into() } else { "Asking in Lens Command.".into() }, None);
+}
+
+/// Instant answer (docs/plans/lens-voice.md §5.5): look it up, show the card, read the first line.
+fn run_answer(route: answers::Route, query: String, heard: String) {
+    let (units, home, speak, tts_voice) = {
+        let v = voice();
+        (v.cfg.weather_units.clone(), v.cfg.weather_place.clone(), v.cfg.tts_enabled, v.cfg.tts_voice.clone())
+    };
+    let generation = voice().generation;
+    match lookup::answer(&route, &units, &home) {
+        Ok(a) => {
+            if voice().generation != generation {
+                return; // cancelled while it was fetched
+            }
+            let app = app();
+            emit(&app, EV_ANSWER, json!({ "query": query, "route": route, "answer": a }));
+            if let Some(app) = app.as_ref() {
+                show_answer_window(app);
+            }
+            result(ResultEvent {
+                status: "done",
+                heard,
+                command: Some("answer".into()),
+                label: route.label(),
+                message: a.lines.first().cloned().unwrap_or_else(|| a.spoken.clone()),
+                confidence: 1.0,
+                latency_ms: Some(a.ms),
+                ..Default::default()
+            });
+            feed(Input::ActionDone);
+            if speak && !a.spoken.is_empty() {
+                let text = a.spoken.clone();
+                std::thread::spawn(move || {
+                    let _ = winops::speak(&text, &tts_voice);
+                });
+            }
+        }
+        Err(e) => {
+            result(ResultEvent { status: "failed", heard, command: Some("answer".into()), label: route.label(), message: e, ..Default::default() });
+            feed(Input::ActionFailed);
+        }
+    }
+}
+
+/// The answer for a typed question (Command, Search), with the same web rule as speech.
+/// `Ok(None)`: not a lookup (the caller asks the model as before).
+pub fn lookup_typed(text: &str) -> Result<Option<(answers::Route, lookup::VoiceAnswer)>, String> {
+    let (on, web, units, home) = {
+        let v = voice();
+        (v.cfg.answers, v.cfg.answers_web.clone(), v.cfg.weather_units.clone(), v.cfg.weather_place.clone())
+    };
+    let Some(route) = answers::route(text).filter(|_| on) else { return Ok(None) };
+    // Typing the question is the go-ahead, so "ask each time" doesn't ask again; "never" holds.
+    if route.needs_web() && web == "never" {
+        return Ok(None);
+    }
+    lookup::answer(&route, &units, &home).map(|a| Some((route, a)))
+}
+
+/// Shows the answer card above the Dock on the display the pointer is on.
+pub fn show_answer_window(app: &AppHandle) {
+    use tauri::Manager;
+    let Some(win) = app.get_webview_window(ANSWER_LABEL) else { return };
+    let pref = crate::app::watcher::lens_monitor_pref(app);
+    if let Some(mon) = crate::app::invoker::invoking_monitor(app, &pref) {
+        let scale = mon.scale_factor();
+        let work = mon.work_area();
+        let area = geometry::Rect {
+            left: work.position.x,
+            top: work.position.y,
+            right: work.position.x + work.size.width as i32,
+            bottom: work.position.y + work.size.height as i32,
+        };
+        let pill = crate::app::invoker::dock_on(app, &mon)
+            .and_then(|d| crate::app::invoker::pill_on_screen(app, &d.label))
+            .map(|(l, t, r, b)| geometry::Rect { left: l, top: t, right: r, bottom: b });
+        let size = ((ANSWER_W * scale) as i32, (ANSWER_H * scale) as i32);
+        let (x, y) = geometry::answer_spot(pill, area, size, (12.0 * scale) as i32);
+        let _ = win.set_size(tauri::PhysicalSize::new(size.0 as u32, size.1 as u32));
+        let _ = win.set_position(tauri::PhysicalPosition::new(x, y));
+    }
+    let _ = win.show();
+}
+
+/// The answer card window's size in CSS px (the card sits at its bottom edge, or top edge when
+/// the Dock is at the top).
+pub const ANSWER_W: f64 = 440.0;
+pub const ANSWER_H: f64 = 360.0;
+
 fn apply_ui(action: &str, args: Value) {
     emit(&app(), EV_APPLY, json!({ "action": action, "args": args }));
 }
@@ -1043,16 +1304,30 @@ fn execute(cmd: VoiceCommand, heard: String, confidence: f32) {
             apply_ui("summarize", json!({ "target": target }));
             done(heard, &cmd, confidence, "Summarising in Lens Command.".into(), None);
         }
-        VoiceCommand::Ask(q) => {
-            // With a conversation view, spoken questions open it (and follow-ups need no wake).
-            let view = voice().cfg.conversation.clone();
-            let converse = view != "off";
-            if converse && !voice().machine.in_conversation() {
-                set_conversation(true);
+        VoiceCommand::Ask(q) if voice().cfg.answers && answers::route(q).is_some() => {
+            let route = answers::route(q).unwrap_or(answers::Route::Search { query: q.clone() });
+            let web = voice().cfg.answers_web.clone();
+            if route.needs_web() && web == "ask" {
+                let label = format!("Look this up on {}?", route.host());
+                voice().pending = Some(Pending::Answer(route.clone(), q.clone()));
+                result(ResultEvent {
+                    status: "confirm",
+                    heard,
+                    command: Some("answer".into()),
+                    label: route.label(),
+                    message: label,
+                    confidence,
+                    ..Default::default()
+                });
+                feed(Input::NeedsConfirm);
+            } else if route.needs_web() && web == "never" {
+                // This PC only: the person's own model (if any) answers instead.
+                ask_model(q, heard, confidence, &cmd);
+            } else {
+                run_answer(route, q.clone(), heard);
             }
-            apply_ui("ask", json!({ "text": q, "conversation": converse }));
-            done(heard, &cmd, confidence, if converse { "Thinking…".into() } else { "Asking in Lens Command.".into() }, None);
         }
+        VoiceCommand::Ask(q) => ask_model(q, heard, confidence, &cmd),
         VoiceCommand::Converse(on) => {
             set_conversation(*on);
             apply_ui("conversation", json!({ "open": on }));
@@ -1240,6 +1515,7 @@ fn run_pending(p: Pending) {
             feed(Input::ActionDone);
         }
         Pending::Command(cmd) => execute(*cmd, String::new(), 1.0),
+        Pending::Answer(route, query) => run_answer(route, query, String::new()),
         Pending::Chain(calls, label) => match run_chain(&calls) {
             Ok((msg, undo)) => {
                 result(ResultEvent { status: "done", command: Some("chain".into()), label, message: msg, undo, ..Default::default() });
@@ -1514,12 +1790,12 @@ fn tick_loop() {
         // Auto-pause always-listening (locked, fullscreen, games, calls, mic busy).
         if t.saturating_sub(last_env) >= 1_000 {
             last_env = t;
-            let (wants_wake, meetings, fullscreen) = {
+            let (wants_wake, meetings, fullscreen, when) = {
                 let v = voice();
-                (v.cfg.wants_wake(), v.cfg.pause_in_meetings, v.cfg.pause_in_fullscreen)
+                (v.cfg.wants_wake(), v.cfg.pause_in_meetings, v.cfg.pause_in_fullscreen, v.cfg.wake_when.clone())
             };
             let env = winops::env();
-            let reason = if wants_wake { safety::wake_pause_reason(&env, meetings, fullscreen) } else { safety::ptt_allowed(&env).err() };
+            let reason = if wants_wake { safety::wake_pause_reason_when(&env, meetings, fullscreen, &when) } else { safety::ptt_allowed(&env).err() };
             let changed = {
                 let mut v = voice();
                 let changed = v.paused_reason != reason;
@@ -1558,7 +1834,8 @@ fn tick_loop() {
         let partial = {
             let mut v = voice();
             let enough = v.utterance.as_ref().map(|u| u.len() >= 16_000 / 2).unwrap_or(false);
-            if enough && !v.partial_busy && v.machine.phase == Phase::Listening && t.saturating_sub(v.last_partial_ms) >= 350 {
+            let gated = detector_gates(&v) && !v.gate.open();
+            if enough && !gated && !v.partial_busy && v.machine.phase == Phase::Listening && t.saturating_sub(v.last_partial_ms) >= 350 {
                 v.last_partial_ms = t;
                 v.partial_busy = true;
                 v.utterance.clone().map(|u| {

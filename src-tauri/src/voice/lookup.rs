@@ -12,7 +12,7 @@ use crate::magic_search::{self as ms, strip_tags, urlencode};
 
 #[derive(Debug, Clone, Serialize, PartialEq, Default)]
 #[serde(rename_all = "camelCase")]
-pub struct Link {
+pub struct AnswerLink {
     pub title: String,
     pub url: String,
     pub site: String,
@@ -21,7 +21,7 @@ pub struct Link {
 
 #[derive(Debug, Clone, Serialize, PartialEq, Default)]
 #[serde(rename_all = "camelCase")]
-pub struct Answer {
+pub struct VoiceAnswer {
     /// "define" | "spell" | "synonyms" | "summary" | "search" | "weather"
     pub kind: String,
     /// The word, topic, query or place.
@@ -31,7 +31,7 @@ pub struct Answer {
     /// Senses, summary sentences, or forecast lines (at most four).
     pub lines: Vec<String>,
     /// Search results (at most three) with real addresses.
-    pub links: Vec<Link>,
+    pub links: Vec<AnswerLink>,
     /// A thumbnail address (Wikipedia); the card shows it only from that host.
     pub image: String,
     /// "Wiktionary", "Wikipedia", "DuckDuckGo", "Open-Meteo", "This PC".
@@ -101,7 +101,7 @@ fn first_sentences(text: &str, n: usize) -> Vec<String> {
 }
 
 /// Wiktionary's definition JSON → the English senses (part of speech, up to three definitions).
-pub fn parse_wiktionary(word: &str, json: &Value) -> Option<Answer> {
+pub fn parse_wiktionary(word: &str, json: &Value) -> Option<VoiceAnswer> {
     let entries = json.get("en")?.as_array()?;
     let mut lines = Vec::new();
     let mut pos = Vec::<String>::new();
@@ -126,7 +126,7 @@ pub fn parse_wiktionary(word: &str, json: &Value) -> Option<Answer> {
         return None;
     }
     let first = lines[0].split(" · ").last().unwrap_or("").to_string();
-    Some(Answer {
+    Some(VoiceAnswer {
         kind: "define".into(),
         title: word.to_string(),
         subtitle: pos.join(", "),
@@ -140,7 +140,7 @@ pub fn parse_wiktionary(word: &str, json: &Value) -> Option<Answer> {
 
 /// Wikipedia's page summary → three sentences, a description and a thumbnail.
 /// Disambiguation pages and empty extracts return None (the caller searches instead).
-pub fn parse_summary(json: &Value) -> Option<Answer> {
+pub fn parse_summary(json: &Value) -> Option<VoiceAnswer> {
     if json.get("type").and_then(|t| t.as_str()) == Some("disambiguation") {
         return None;
     }
@@ -157,7 +157,7 @@ pub fn parse_summary(json: &Value) -> Option<Answer> {
         .unwrap_or("")
         .to_string();
     let url = json.pointer("/content_urls/desktop/page").and_then(|u| u.as_str()).unwrap_or("").to_string();
-    Some(Answer {
+    Some(VoiceAnswer {
         kind: "summary".into(),
         subtitle: json.get("description").and_then(|d| d.as_str()).unwrap_or("").to_string(),
         spoken: lines.first().cloned().unwrap_or_default(),
@@ -170,7 +170,7 @@ pub fn parse_summary(json: &Value) -> Option<Answer> {
     })
 }
 
-pub fn parse_synonyms(word: &str, json: &Value) -> Option<Answer> {
+pub fn parse_synonyms(word: &str, json: &Value) -> Option<VoiceAnswer> {
     let words: Vec<String> = json
         .as_array()?
         .iter()
@@ -182,7 +182,7 @@ pub fn parse_synonyms(word: &str, json: &Value) -> Option<Answer> {
     if words.is_empty() {
         return None;
     }
-    Some(Answer {
+    Some(VoiceAnswer {
         kind: "synonyms".into(),
         title: word.to_string(),
         subtitle: "Words that mean the same".into(),
@@ -233,7 +233,7 @@ pub fn weather_words(code: i64) -> &'static str {
     }
 }
 
-pub fn parse_forecast(place: &Place, json: &Value, fahrenheit: bool) -> Option<Answer> {
+pub fn parse_forecast(place: &Place, json: &Value, fahrenheit: bool) -> Option<VoiceAnswer> {
     let cur = json.get("current")?;
     let t = cur.get("temperature_2m")?.as_f64()?;
     let feels = cur.get("apparent_temperature").and_then(|v| v.as_f64());
@@ -260,7 +260,7 @@ pub fn parse_forecast(place: &Place, json: &Value, fahrenheit: bool) -> Option<A
         t,
         rain.filter(|r| *r >= 30.0).map(|r| format!(", with a {r:.0}% chance of rain")).unwrap_or_default()
     );
-    Some(Answer {
+    Some(VoiceAnswer {
         kind: "weather".into(),
         title: place.name.clone(),
         subtitle: place.country.clone(),
@@ -272,18 +272,18 @@ pub fn parse_forecast(place: &Place, json: &Value, fahrenheit: bool) -> Option<A
     })
 }
 
-pub fn parse_search(query: &str, html: &str) -> Option<Answer> {
+pub fn parse_search(query: &str, html: &str) -> Option<VoiceAnswer> {
     let results = ms::parse_ddg_html(html);
     if results.is_empty() {
         return None;
     }
-    let links: Vec<Link> = results
+    let links: Vec<AnswerLink> = results
         .into_iter()
         .take(3)
-        .map(|r| Link { title: r.title, url: r.url, site: r.site, snippet: r.snippet })
+        .map(|r| AnswerLink { title: r.title, url: r.url, site: r.site, snippet: r.snippet })
         .collect();
     let spoken = format!("Top result: {}, from {}.", links[0].title, links[0].site);
-    Some(Answer {
+    Some(VoiceAnswer {
         kind: "search".into(),
         title: query.to_string(),
         subtitle: String::new(),
@@ -296,9 +296,9 @@ pub fn parse_search(query: &str, html: &str) -> Option<Answer> {
 }
 
 /// Spelling is answered on this PC.
-pub fn spelling(word: &str) -> Answer {
+pub fn spelling(word: &str) -> VoiceAnswer {
     let s = spell_out(word);
-    Answer {
+    VoiceAnswer {
         kind: "spell".into(),
         title: word.to_string(),
         subtitle: format!("{} letters", word.chars().filter(|c| c.is_alphabetic()).count()),
@@ -334,7 +334,7 @@ fn json(url: &str, host: &str, minutes: u32) -> Result<(Value, bool), String> {
 const WEEK: u32 = 60 * 24 * 7;
 
 /// Answers `route`. `units` is "auto" | "c" | "f"; `home` is the place used for "the weather".
-pub fn answer(route: &Route, units: &str, home: &str) -> Result<Answer, String> {
+pub fn answer(route: &Route, units: &str, home: &str) -> Result<VoiceAnswer, String> {
     let started = std::time::Instant::now();
     #[cfg(debug_assertions)]
     if std::env::var("LENS_VOICE_ANSWER_STUB").ok().as_deref() == Some("1") {
@@ -384,7 +384,7 @@ pub fn answer(route: &Route, units: &str, home: &str) -> Result<Answer, String> 
     Ok(a)
 }
 
-fn summary(topic: &str) -> Result<Answer, String> {
+fn summary(topic: &str) -> Result<VoiceAnswer, String> {
     if let Ok((v, cached)) = json(&summary_url(topic), WIKIPEDIA, WEEK) {
         if let Some(mut a) = parse_summary(&v) {
             a.cached = cached;
@@ -401,10 +401,10 @@ fn summary(topic: &str) -> Result<Answer, String> {
 }
 
 #[cfg(debug_assertions)]
-fn stub(route: &Route) -> Answer {
+fn stub(route: &Route) -> VoiceAnswer {
     match route {
         Route::Define { word, want: Want::Spelling } => spelling(word),
-        Route::Define { word, .. } => Answer {
+        Route::Define { word, .. } => VoiceAnswer {
             kind: "define".into(),
             title: word.clone(),
             subtitle: "adjective".into(),
@@ -413,7 +413,7 @@ fn stub(route: &Route) -> Answer {
             spoken: format!("{word}: lasting for a short time."),
             ..Default::default()
         },
-        Route::Summary { topic } => Answer {
+        Route::Summary { topic } => VoiceAnswer {
             kind: "summary".into(),
             title: topic.clone(),
             subtitle: "A test topic".into(),
@@ -422,15 +422,15 @@ fn stub(route: &Route) -> Answer {
             spoken: format!("{topic} is a topic used in tests."),
             ..Default::default()
         },
-        Route::Search { query } => Answer {
+        Route::Search { query } => VoiceAnswer {
             kind: "search".into(),
             title: query.clone(),
-            links: vec![Link { title: format!("{query} overview"), url: "https://example.com/".into(), site: "example.com".into(), snippet: "For tests.".into() }],
+            links: vec![AnswerLink { title: format!("{query} overview"), url: "https://example.com/".into(), site: "example.com".into(), snippet: "For tests.".into() }],
             source: "DuckDuckGo".into(),
             spoken: format!("Top result: {query} overview."),
             ..Default::default()
         },
-        Route::Weather { place } => Answer {
+        Route::Weather { place } => VoiceAnswer {
             kind: "weather".into(),
             title: if place.is_empty() { "Home".into() } else { place.clone() },
             lines: vec!["Clear 21°C".into(), "High 24°C, low 15°C".into()],

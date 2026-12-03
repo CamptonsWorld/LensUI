@@ -29,6 +29,10 @@ import { ResultIcon, resultBadge } from "../search/ResultIcon";
 import { FileIcon } from "../icons/fileIcons";
 import { useAiPaletteItems } from "../ai/paletteAi";
 import { AskPanel } from "../ai/AskPanel";
+import { AnswerCard } from "../voice/AnswerCard";
+import { looksLikeLookup } from "../voice/answerState";
+import { voiceLookup, type VoiceAnswer } from "../voice/contract";
+import { openExternal } from "../ai/open";
 import { aiRunIntent } from "../ai/client";
 import { parseNaturalLanguageActions } from "../utils/nlActionRouter";
 import "./CommandPaletteSurface.css";
@@ -228,6 +232,26 @@ export const CommandPaletteSurface: React.FC = () => {
     { enabled: aiOn, hasLocalPlan: aiOn && parseNaturalLanguageActions(query).length > 0 },
     aiHandlers
   );
+  // Instant answers for typed questions ("define ephemeral", "who was Ada Lovelace"), the same
+  // ones Lens Voice gives (docs/plans/lens-voice.md §5.5). Only lookup-shaped text, after a pause.
+  const [typedAnswer, setTypedAnswer] = useState<VoiceAnswer | null>(null);
+  useEffect(() => {
+    const q = query.trim();
+    setTypedAnswer(null);
+    if (!looksLikeLookup(q)) return;
+    let live = true;
+    const t = window.setTimeout(() => {
+      voiceLookup(q)
+        .then((r) => {
+          if (live && r) setTypedAnswer(r.answer);
+        })
+        .catch(() => {});
+    }, 450);
+    return () => {
+      live = false;
+      window.clearTimeout(t);
+    };
+  }, [query]);
   const filtered = useMemo(() => {
     const base = filterByTab(search.results, filterTab).slice(0, 30);
     if (!ai.items.length) return base;
@@ -499,6 +523,19 @@ export const CommandPaletteSurface: React.FC = () => {
           </div>
         ) : (
           <div className="pal-results">
+            {typedAnswer && (
+              <div className="pal-answer">
+                <AnswerCard
+                  answer={typedAnswer}
+                  variant="inline"
+                  onOpen={(url) => {
+                    openExternal(url);
+                    hide();
+                  }}
+                  onMore={aiOn ? (ask) => aiHandlers.openAsk(ask) : undefined}
+                />
+              </div>
+            )}
             {filtered.map((item, idx) => {
               const armed = search.armedKey === item.key;
               return (

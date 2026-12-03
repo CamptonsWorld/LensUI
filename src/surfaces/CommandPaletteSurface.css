@@ -330,6 +330,11 @@
 }
 
 /* Filtered Search Results List */
+.pal-answer {
+  flex: 0 0 auto;
+  margin-bottom: 8px;
+}
+
 .pal-results {
   flex: 1;
   min-height: 0;
