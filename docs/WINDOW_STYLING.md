@@ -212,6 +212,180 @@ precedence, fullscreen), `caption_paint::tests` (every style blends on both side
 colours in the configured order, the mirror, the cover, the left-side probe), and
 `tools/parity/caption/run.mjs` now runs every style on both sides over every title bar.
 
+## Lens sets the colour, then paints (the window-button makeover)
+
+The overlay used to *guess* each title bar's colour by reading the screen, and every wrong guess
+(a fade, an open animation, title text, Mica, a repaint) showed as a strip or lines around the
+dots. On Windows 11 Lens already sets every standard title bar's colour itself
+(`DWMWA_CAPTION_COLOR`, `win_dwm_engine::style_hwnd`), so the guess was never needed there.
+`caption_known.rs` (pure, unit-tested) now decides per window:
+
+| Title bar | Lens's colour known? | What happens |
+|---|---|---|
+| Drawn by Windows (`caption_known::title_bar_kind`: the client area starts at least 18 px × scale below the frame) | Yes (Windows 11, frame styling on) | `win_dwm_engine::overlay_caption_rgb` sets `DWMWA_CAPTION_COLOR` and the overlay paints exactly that colour. No screen reading for colour. |
+| Drawn by the app (Chrome, Edge, Firefox, Electron, VS Code, Terminal, Store/WinUI apps, the new File Explorer) | No: apps ignore `DWMWA_CAPTION_COLOR` | Read from the screen under the buttons (below). `windowControls.customTitleBars` (on by default, Settings › Windows & Keys › Apps and window buttons) switches this off. |
+| Windows 10 or frame styling off | No | Same as an app-drawn title bar. |
+
+**Check, don't guess.** The screen is still read, but only to *confirm*: the screen under the
+overlay itself, seen through it (below), must show Lens's colour on the middle rows
+(`caption_track::known_matches`); a read that isn't usable says nothing either way. A new overlay shows once a read
+confirms the colour (or after 0.4 s when nothing could be read). A read that disagrees hides the
+overlay at once (Windows' buttons show), and three disagreeing reads in a row give the window up
+until it is resized or a setting or theme changes (`caption_known::Check`). So the overlay is either
+exactly the title bar's colour or not on screen at all.
+
+**App-drawn title bars: read under the buttons, seen through them.** Chrome, Edge, Firefox, Electron apps, Store
+and WinUI apps, Terminal and the tabbed File Explorer (`caption_known::APP_DRAWN_CLASSES` plus the
+client-area rule) ignore the colour Lens sets, so `windowControls.customTitleBars` (on by default)
+reads it from the one place that is always the truth: the screen exactly under the overlay, where
+the native buttons sit on the title bar's own colour. While the overlay is on screen it is left out
+of that one read (`SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` on the overlay, `DwmFlush` so
+the change has reached the screen, read, then back to normal; the overlay never leaves the monitor).
+All reads of one sync go in one batch on the reader thread (`read_batch`), so that is one frame's wait however many
+windows are read. Each row takes the row's median (the native glyphs are thin lines), and a row that
+isn't mostly one plain colour (an image theme, a hovered native button) makes the read unusable
+(`caption_track::rows_from`): Windows' own buttons show. A read that still shows Lens's own three
+dots (the exclusion didn't apply) is thrown away (`caption_track::read_shows_own_dots`); after three
+of those in a row, see-through reads are off for the run and only reads taken while the overlay is
+hidden are used. No see-through reads while a Lens window, a screen capture tool or any other
+full-screen window is in front, so a screenshot taken then always has Lens's buttons in it. A new or
+returning overlay shows only once two reads in a row agree (or the read agrees with what it showed
+before a drag), so it never appears in a colour the title bar is only passing through.
+`PrintWindow` was tried first and dropped: Chromium and Electron hand back a black or stale picture,
+which is why Chrome, Edge and VS Code got no buttons (or dark ones) in the first CI run.
+
+### Window buttons never trail their window
+
+The buttons are Lens's own small window over another app's title bar, and Windows never moves two
+windows of two processes in the same frame. Anything that moved the window and didn't move the
+buttons in the same moment left a stale frame: dots trailing a drag, a sliver of the native Close
+button beside them, dots floating where a window used to be, or a background window's dots jumping
+in front of the window covering it. The rule now (`caption_track.rs`, pure and unit-tested) is that
+the buttons are either exactly where the window says they belong (same place, size, scale and
+maximised state, directly above it in the stack) or not on screen at all:
+
+| Change | What the buttons do |
+|---|---|
+| The person drags or sizes the window with the mouse | Step aside at Windows' move-size start, before the first move; Windows' own buttons show for the drag. Back at the drop, at once for a pure move (the read under them, now hidden, must still agree), after the window has been still for 260 ms when the drop changed its size (a snap animates after the drop). |
+| Moved by code (an app, Win+Shift+arrow) | Follow on the same event, then the window is read again: if it moved in between, they hide until it is still rather than trail it. |
+| Size, scale (DPI) or maximised state changes (maximise, restore, snap, a move to another display) | Hide on the first event, back once it has been still for 260 ms and re-measured. |
+| Another window raised over it, or it is raised | Put back directly above their own window on the same event (`EVENT_OBJECT_REORDER`, focus), never above a window that covers it. Restacking never moves a background window's buttons to the top of the stack any more (the old sync did that whenever their window's size or colour changed). |
+| Minimised, hidden, closed, cloaked (another virtual desktop) | Hide on the event. |
+| A click on the dots | Acts only if the buttons are on screen exactly over their window; a click that lands where the window has just left does nothing. |
+| A hover repaint | Repaints in place; it can no longer pull the buttons back to the place the window has just left. |
+
+Every event for a tracked window runs one cheap look (`verify_slot`: frame, DPI, maximised, visible,
+the overlay's own rectangle and its place in the stack; no screen read). After any change, the same
+look runs for every window every frame (16 ms) until 0.7 s after the last change, and colours are
+re-read every third frame while a window settles. Then only the 220 ms tick remains. Before an
+overlay is shown or moved after a colour read, the window is read once more: if it moved during the
+read, the overlay waits for the next look.
+
+Keeping the engine free to follow the next move matters as much as reading well. The first runs on
+real Windows showed syncs of 20 to 120 ms running back to back, because every window that couldn't
+show its buttons (one behind another window, a title bar that isn't plain) was read again on every
+third frame for as long as it stayed hidden, and events waited behind those reads. A single read of
+the screen took 20 to 70 ms there, and asking a busy app where its buttons are took up to 90 ms.
+Now:
+
+- Screen reads and questions to other apps run on their own thread (`lens-caption-reader`). The
+  engine's thread only looks at windows and moves, hides and restacks overlays, so it is always
+  free for the next event. A read that comes back counts only if the window and its overlay are
+  still exactly where they were when it was asked for and nothing moved since; otherwise it is
+  dropped and the next one is asked. While a window's own buttons are being measured at a new size,
+  its overlay waits.
+
+- A window whose buttons area is covered by another window isn't read at all (three
+  `WindowFromPoint` checks), and doesn't keep the frame-rate check running.
+- A read that keeps the buttons hidden spaces out the next one: 60 ms, doubling, at most a second
+  (`caption_track::read_backoff_ms`). Focus, a drop, a resize or a setting change starts it afresh.
+- Nothing is read within 90 ms of a window moving (`caption_track::READ_STILL_MS`): the screen shows
+  the new place a frame or two later, and a read sooner sees the old picture and hid the buttons for
+  nothing.
+- Each window's process path is asked once, not on every sync.
+
+What the third and fourth runs taught about the reads themselves:
+
+- The top and bottom row or two under the buttons can catch the window's edge (a border, a rounded
+  corner, the line under the title bar), and that used to fail the whole read. Up to two rows at
+  each end now take the nearest plain row (`caption_track::rows_from`, `EDGE_ROWS`); an uneven row
+  in the middle still fails it.
+- The area under the native buttons can be a shade off the rest of the title bar (a gradient), and
+  while Lens's buttons are hidden the pointer can be over a native one: on the runner, a window
+  opened where the last one's Close was clicked showed the red hover on its own Close, a third of
+  every row, and never got Lens's buttons. The same capture now also reads 40 px of title bar beside
+  the buttons. Where that strip is almost all one colour (85%), that is the colour painted: it is
+  what the overlay's edge must disappear into, and Electron apps (VS Code) and Firefox give the
+  area under their native buttons a shade of its own (7 to 24 apart on the runner). Otherwise a
+  row's colour is its most common colour, used when the strip beside agrees (within 12, and the
+  colour covers at least 30% of the row) or, with nothing beside to agree, when it covers 60% of
+  the row (`caption_track::row_colour`).
+- A title bar the app draws fades between its active and inactive colours on a focus change, and no
+  read keeps up with a fade. Those buttons step aside on the focus change (every window whose
+  active state changed) and come back once the colour has held still for 150 ms; some apps start
+  their fade late. Colours Lens set don't fade, so those buttons stay.
+- Browsers and Electron apps paint a placeholder title bar first (Chrome and Edge #202020, VS Code
+  #1F1F1F on the runner) and their theme's colour a second or more later. Lens's buttons matched
+  the placeholder, then lagged the change until the next once-a-second check. The title bar under
+  shown buttons on an app-drawn title bar is now read every 60 ms for 2 s after the window appears
+  or its focus changes, every 150 ms until 6 s, then every second (`caption_track::follow_gap_ms`),
+  on the reader thread. The focus part is for Firefox's private window and VS Code, which take
+  their inactive colour up to a second after focus leaves, after the buttons had already come back
+  in the old one. The frame-rate tick keeps running while any window is followed this closely;
+  before, it stopped a second after the last change and the close reads waited for the next
+  periodic sync (Firefox's dark inactive colour showed under white buttons for most of a second).
+- When such a read finds the app's own buttons area changed under shown buttons, the app repainted
+  its title bar: the buttons step aside at once and come back when two reads agree on the new
+  colour, rather than repainting straight into a colour the title bar may only be passing through.
+  A read asked while the buttons were hidden never counts once they have shown: it isn't kept out
+  of the capture, so it can catch Lens's own buttons (that read once made every window's buttons
+  flicker off and on after each move, the bottom row looking "repainted").
+  The test counts a colour mismatch only when the look straight after still shows it, and prints a
+  one-look mismatch as a note.
+- While Lens reads the title bar through shown buttons, it hides the overlay from screen captures
+  for a few ms (people still see it). A test capture in that moment shows the native buttons
+  underneath instead (Edge's area there lacks the darker line on the title bar's last row), so the
+  test captures again until the overlay was in the picture (`GetWindowDisplayAffinity`).
+- The test moves the pointer somewhere empty before it compares colours: left resting over the last
+  app's Close (every app opens in the same place), Windows showed its own "Close" tooltip over the
+  title bar strip the test compares with, and the reference itself was wrong (white or dark boxes
+  in the strip while Lens's own reads, traced, saw the plain title bar).
+
+With `LENS_CAPTION_TRACE` set, slow syncs say where the time went (listing windows, using reads,
+applying), slow probes are named, a read that finds the title bar uneven names the row and its
+colour, and every hidden overlay says once why it is still waiting.
+
+Real windows in CI: `tests/e2e/caption.mjs` (Windows E2E job, and on its own in `caption.yml` for
+a PR labelled `caption-e2e`) opens Notepad, Registry Editor, a console, System Information, Chrome
+(light, dark, incognito), Edge (light, InPrivate), Firefox (normal, private) and VS Code with Lens
+running. Visual, active and inactive: every app must get its buttons, and every overlay row must
+match the real title bar beside it within 2 per channel (`tools/e2e/caption.ps1 scan`). Motion: the
+window is moved and resized by code, dragged by its title bar with the real mouse, maximised,
+restored, snapped left and right, and covered and uncovered by another window, while the helper
+samples it every millisecond or so (it finds each overlay by the `LensCaptionTarget` property the
+engine sets on it). A visible overlay out of place for more than 40 ms, or not back in place within
+0.9 s of the window coming to rest, fails. With `LENS_CAPTION_TRACE` set, the engine writes every
+show/hide decision to a file, and the test prints its last lines on failure. Function: the real cursor clicks yellow (minimised), green
+(maximised), green again (restored) and red (closed) on every app. Store apps can't be installed on
+the Windows Server runner, so they are covered by the class rule and unit tests only. Display scaling can't be changed on the runner, so 125-250 % is covered by the unit
+and parity tests only.
+
+Tests: `caption_track::tests` (every verdict: keep, follow a move, hide on size, scale, maximise
+and drag; moved while placing; the corner and border inset; the stack check with and without a
+cover; reads under the buttons ignore glyphs and refuse busy rows; Lens's own dots in a read are
+caught), `caption_known::tests` (title-bar kind at 6 DPIs, maximised captions, the decision table,
+the check on the reported screenshot's colours, give-up and recovery), and a `known` mode for every
+app scene × 3 scales in `tools/parity/caption/run.mjs` (exact paint when confirmed; plain title
+bars must confirm; a wrong colour must be rejected).
+
+Real-PC checks for this change: Notepad (classic), Paint, Task Manager, Control Panel, Registry
+Editor and an MMC console show dots with no strip, active and inactive, maximised and restored, at
+100/125/150 %; Chrome, Edge, VS Code, Terminal, Calculator and File Explorer show dots in their own
+title bar colour, light and dark, and turning the switch off gives them Windows' own buttons back;
+dragging any window shows Windows' buttons for the drag and Lens's straight after the drop, with no
+dots left behind; a window moved to a display with another scale gets correctly sized dots; a
+screenshot (Print Screen, Snipping Tool, Lens Snip) has Lens's dots in it.
+
 ## Window buttons blend into every title bar
 
 Lens's coloured window buttons on other apps' windows are drawn by `win_caption_engine.rs`: a small

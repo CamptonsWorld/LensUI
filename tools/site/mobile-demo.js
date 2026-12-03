@@ -33,6 +33,7 @@
     { id: "w1", app: "Spotify", title: "Harbour Lights - Neon Coast", icon: apps[2].icon, front: false },
     { id: "w2", app: "Lens Browser", title: "Lens, the everything desktop", icon: apps[6].icon, front: true },
     { id: "w3", app: "Files", title: "Downloads", icon: apps[1].icon, front: false },
+    { id: "w4", app: "Notes", title: "Saturday plans", icon: apps[7].icon, front: false },
   ];
   var art = function (a, b, c) {
     return "data:image/svg+xml;base64," + btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + a + '"/><stop offset=".55" stop-color="' + b + '"/><stop offset="1" stop-color="' + c + '"/></linearGradient></defs><rect width="300" height="300" fill="url(#g)"/><circle cx="210" cy="96" r="44" fill="#fde68a" opacity=".9"/><path d="M0 230 L70 170 L130 210 L200 150 L300 220 L300 300 L0 300Z" fill="#0b1020" opacity=".85"/></svg>');
@@ -43,6 +44,16 @@
     { title: "Glasshouse", artist: "Low Orbit", durationMs: 241000, art: art("#1c1917", "#ea580c", "#fde047") },
   ];
   var song = { i: 0, playing: true, pos: 83000, at: Date.now(), volume: 62 };
+
+  // The site's screen beside the phone listens here: every message the phone sends ("out") and
+  // every answer the pretend PC gives ("in"), as plain objects. window.__lensDemoPC.handle() lets
+  // that screen act on the pretend PC too (a click on a window or a dock icon), so both stay in step.
+  var emit = function (dir, m) { try { window.dispatchEvent(new CustomEvent("lensdemo", { detail: { dir: dir, m: m } })); } catch (e) { /* no listener */ } };
+  var live = null;
+  window.__lensDemoPC = {
+    apps: apps, windows: windows, tracks: tracks, song: song, icons: ICONS,
+    handle: function (m) { if (live) live.handle(m); },
+  };
 
   function FakeWS() {
     var self = this;
@@ -59,6 +70,7 @@
     var key = window.LensSeal.fromB64url(KEY);
     var f = window.LensSeal.frame(key, 1, this.ctr++, new TextEncoder().encode(JSON.stringify(obj)), this.aad);
     this.onmessage && this.onmessage({ data: f.buffer });
+    emit("in", obj);
   };
   FakeWS.prototype.now = function () {
     var t = tracks[song.i];
@@ -71,7 +83,12 @@
     var got = window.LensSeal.unframe(key, 0, new Uint8Array(bytes), this.aad);
     if (!got) return;
     var m = JSON.parse(new TextDecoder().decode(got.plain));
+    emit("out", m);
+    this.handle(m);
+  };
+  FakeWS.prototype.handle = function (m) {
     if (m.t === "hello") {
+      live = this;
       this.push({ t: "welcome", pc: "Your PC", level: "full", apps: apps });
       this.now();
       this.push({ t: "art", url: tracks[song.i].art });
@@ -86,7 +103,9 @@
       else if (m.a === "next" || m.a === "prev" || m.a === "previous") {
         song.i = (song.i + (m.a === "next" ? 1 : tracks.length - 1)) % tracks.length;
         song.pos = 0;
+        windows[0].title = tracks[song.i].title + " - " + tracks[song.i].artist;
         this.push({ t: "art", url: tracks[song.i].art });
+        this.push({ t: "windows", list: windows });
       } else if (m.a === "seek" && typeof m.v === "number") song.pos = m.v;
       this.now();
     } else if (m.t === "volume") {
@@ -94,6 +113,14 @@
       this.now();
     } else if (m.t === "focus") {
       windows.forEach(function (w) { w.front = w.id === m.id; });
+      this.push({ t: "windows", list: windows });
+    } else if (m.t === "launch") {
+      // Opening an app that already has a window brings it forward; otherwise it gets one.
+      var a = apps.filter(function (x) { return x.id === m.id; })[0];
+      if (!a) return;
+      var w = windows.filter(function (x) { return x.app === a.name; })[0];
+      if (!w) { w = { id: "w" + (windows.length + 1), app: a.name, title: a.name, icon: a.icon, front: false }; windows.push(w); a.running = true; }
+      windows.forEach(function (x) { x.front = x === w; });
       this.push({ t: "windows", list: windows });
     }
   };

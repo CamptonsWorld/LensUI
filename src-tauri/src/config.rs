@@ -312,6 +312,11 @@ pub struct WindowControlsConfig {
     /// real PC; docs/plans/window-size-flyout.md).
     #[serde(default)]
     pub hold_to_size: bool,
+    /// Also put Lens's buttons on apps that draw their own title bar (browsers, Electron, Store
+    /// apps). Their colour is read from the title bar right under the buttons; any doubt hides the
+    /// buttons (docs/WINDOW_STYLING.md). On by default.
+    #[serde(default = "default_true")]
+    pub custom_title_bars: bool,
 }
 
 fn default_true() -> bool {
@@ -636,6 +641,7 @@ impl Default for LensConfig {
                     "lens-ui.exe".into(),
                 ],
                 hold_to_size: false,
+                custom_title_bars: true,
             },
             icon_style: IconStyleConfig::default(),
             folder_style: FolderStyleConfig::default(),

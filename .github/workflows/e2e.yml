@@ -332,6 +332,14 @@ jobs:
         shell: pwsh
         run: node tests/e2e/autohide.mjs
 
+      # Feature test pass (tests/e2e/settings-apply.mjs, DESIGN.md § Feature test pass): clicks every
+      # Dock & Bar control on the real Settings page and checks the real Dock and Top Bar windows
+      # moved, resized, hid or restyled to match. A control that saves but changes nothing fails.
+      - name: Settings reach the real Dock and Top Bar
+        if: always() && hashFiles('src-tauri/target/debug/lens-ui.exe') != ''
+        shell: pwsh
+        run: node tests/e2e/settings-apply.mjs
+
       # Every display (tests/e2e/multidock.mjs): the Dock on a second display follows every hide
       # setting live (never, always, when windows overlap, a lost or stale pill report, Every
       # display off and on). The runner has one screen, so Lens stands in a second one
@@ -356,6 +364,20 @@ jobs:
         if: always() && hashFiles('src-tauri/target/debug/lens-ui.exe') != ''
         shell: pwsh
         run: node tests/e2e/snip.mjs
+
+      - name: VS Code for the window-button test (an Electron app)
+        if: always() && hashFiles('src-tauri/target/debug/lens-ui.exe') != ''
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          Invoke-WebRequest "https://update.code.visualstudio.com/latest/win32-x64-archive/stable" -OutFile "$env:RUNNER_TEMP\code.zip"
+          Expand-Archive "$env:RUNNER_TEMP\code.zip" "$env:RUNNER_TEMP\vscode" -Force
+          "CODE_EXE=$env:RUNNER_TEMP\vscode\Code.exe" >> $env:GITHUB_ENV
+
+      - name: Window buttons on real apps (look and clicks on classic apps, browsers, VS Code)
+        if: always() && hashFiles('src-tauri/target/debug/lens-ui.exe') != ''
+        shell: pwsh
+        run: node tests/e2e/caption.mjs
 
       - name: Collect Lens logs
         if: always()

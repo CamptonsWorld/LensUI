@@ -153,13 +153,15 @@ function magic(ex) {
 // ---- agentic desktop: a spoken command, then the Lens cursor works a real desk on its own ------------------
 // The desk is the real one (js/desk.js: real dock, top bar and windows); the cursor is the real "Lens at
 // work" presence (src/presence, live/app/presence.html) and the voice card is the real VoiceHud
-// (live/app/voice.html). Each step moves the cursor to a real element and does what it shows: the dock
-// icon really opens Lens Browser, the page really changes. The risky step shows the real approval card.
+// (live/app/voice.html). Four steps, slow enough to follow by eye: you say it; Lens opens Lens Browser from
+// the dock and types the search; it reads the results and picks a place; the booking waits on the real
+// approval card. Each ring is drawn from the real element's measured rect (inside its same-origin frame),
+// once it has laid out, and follows it while it moves (the page scrolling, the card settling).
 function agent(ex) {
   ex.querySelectorAll(".ag-card .xstage").forEach((x) => stage(x));
   const host = ex.querySelector("#agent-desk"), card = ex.querySelector(".ag-card"), cardH = card.querySelector(".xf");
   const plan = [...ex.querySelectorAll(".ag-plan li")];
-  const desk = createDesk(host, { label: "Agentic desktop demo", layout: [], ratio: 0.5625, mobileRatio: 1, hint: false, minDesktop: 600, designW: 1040 });
+  const desk = createDesk(host, { label: "Say it. Lens does it: a live Lens desktop", layout: [], ratio: 0.6, mobileRatio: 1, hint: false, minDesktop: 600, designW: 1040 });
   getPacks().then((ps) => desk.setPack(ps.find((p) => p.id === (isLight() ? "alabaster-daylight" : "obsidian"))));
   // The cursor and the voice card float over the whole desk, in desk px.
   // A layer's messages wait until its real surface has mounted (it says so with {lens:"win", a:"ready"}).
@@ -170,216 +172,515 @@ function agent(ex) {
     f._src = appUrl(src, preset()); desk.canvas.append(f); return f;
   };
   // The layers load with the first step (when the exhibit is on screen), not when it comes near.
-  // Warm the cache for the surfaces later steps open (Lens Browser, the OK card), so they appear at once.
+  // Warm the cache for the surfaces later steps open (Lens Browser, the OK card), so they appear quickly.
   let warmed = false;
   const warm = () => { if (warmed) return; warmed = true; for (const n of ["browser", "approval"]) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: new URL(`live/app/${n}.js`, document.baseURI).href })); };
   const wake = () => { warm(); for (const f of [cursor, voice]) if (!f.src) f.src = f._src; };
   const cursor = layer("presence.html", "The Lens cursor (live)"), voice = layer("voice.html", "Lens voice (live)");
   const post = (f, m) => { if (!f._ready) { if (m.lens === "clear") f._q.length = 0; else f._q.push(m); return; } try { f.contentWindow?.postMessage(m, location.origin); } catch { /* gone */ } };
   const mark = (done, now) => plan.forEach((li, k) => { li.classList.toggle("is-done", done.includes(k)); li.classList.toggle("is-now", now.includes(k)); });
-  let at = [desk.W * 0.5, desk.H * 0.45], gen = 0;
-  const wait = (ms, g) => new Promise((r) => setTimeout(() => r(g === gen), reducedMotion() ? 0 : ms));
-  /** Sends the Lens cursor to a desk rect with a step caption; returns when it has had time to arrive. */
-  const go = (rect, kind, label, text, index) => { post(cursor, { lens: "go", from: at, target: rect, kind, label, text, actor: "Lens", index, total: 5 }); at = [rect.x + rect.w / 2, rect.y + rect.h / 2]; };
-  const inWin = (app, sel) => { const w = desk.byApp(app), el = desk.doc(app)?.querySelector(sel); if (!w || !el) return null; const r = el.getBoundingClientRect(); return { x: w.x + r.left, y: w.y + r.top, w: r.width, h: r.height }; };
-  const ready = (app, g) => new Promise((res) => { const t0 = Date.now(); const chk = () => { if (g !== gen) return res(false); const w = desk.byApp(app); if (w?.ready || Date.now() - t0 > 6000) return res(true); setTimeout(chk, 120); }; chk(); });
-  const clickDock = (name) => { try { [...desk.frame.contentDocument.querySelectorAll(".dock-item[aria-label]")].find((b) => b.getAttribute("aria-label").startsWith(name))?.click(); } catch { /* not ready */ } };
-  // One step at a time, one trail line each, slow enough to follow: the cursor travels, the line lights up,
-  // the action happens, then the step holds so it can be read.
-  const browserAt = (sceneId) => {
-    if (!desk.byApp("browser")) desk.open("browser", [0.12, 0.02]);
-    const w = desk.byApp("browser"); if (w) desk.setRect(w, { x: desk.W * 0.06, y: desk.TOP + 8, w: desk.W * 0.88, h: desk.H - desk.TOP - 96 }, { animate: false });
-    if (sceneId) desk.scene("browser", `browser.html?site=1&scene=${sceneId}`, { keep: true });
-    return w;
+  const still = () => reducedMotion();
+  let at = [desk.W * 0.5, desk.H * 0.42], gen = 0, follow = null;
+  const wait = (ms, g) => new Promise((r) => setTimeout(() => r(g === gen), still() ? 0 : ms));
+  const frameWait = () => new Promise((r) => requestAnimationFrame(() => r()));
+
+  // ---- measuring: an element's rect in desk px, wherever it lives -------------------------------------
+  // Works through the canvas scale, a window's own transform (it may still be settling) and the frame:
+  // page px per frame px is the frame's drawn width over its layout width.
+  const deskRect = (el, frame) => {
+    if (!el?.isConnected) return null;
+    const cv = desk.canvas.getBoundingClientRect(), k = cv.width / desk.W || 1;
+    const r = el.getBoundingClientRect();
+    if (!r.width) return null;
+    if (!frame) return { x: (r.left - cv.left) / k, y: (r.top - cv.top) / k, w: r.width / k, h: r.height / k };
+    const fr = frame.getBoundingClientRect(), s = frame.offsetWidth ? fr.width / frame.offsetWidth : 1;
+    if (!fr.width) return null;
+    return { x: (fr.left - cv.left + (frame.clientLeft + r.left) * s) / k, y: (fr.top - cv.top + (frame.clientTop + r.top) * s) / k, w: (r.width * s) / k, h: (r.height * s) / k };
   };
+  const same = (a, b) => !!(a && b) && Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5 && Math.abs(a.w - b.w) < 0.5 && Math.abs(a.h - b.h) < 0.5;
+  /** A target: finds the element afresh each time (pages re-render) and measures it. */
+  const inApp = (app, sel) => () => { const w = desk.byApp(app); return w ? deskRect(desk.doc(app)?.querySelector(sel), w.frame) : null; };
+  const dockItem = (name) => { try { return [...desk.frame.contentDocument.querySelectorAll(".dock-item[aria-label]")].find((b) => b.getAttribute("aria-label").startsWith(name)) ?? null; } catch { return null; } };
+  const inDock = (name) => () => deskRect(dockItem(name), desk.frame);
+  /** Resolves with the target's rect once it has stopped moving for a few frames (or after `max` ms). */
+  async function settled(target, g, max = 2500) {
+    const t0 = performance.now(); let last = null, calm = 0;
+    while (g === gen) {
+      const r = target();
+      if (r && same(r, last)) { if (++calm >= 4) return r; } else calm = 0;
+      if (r && still()) return r;
+      last = r;
+      if (performance.now() - t0 > max) return r;
+      await frameWait();
+    }
+    return null;
+  }
+  /** Keeps the ring on a target that moves: re-measured every frame, sent only when it changed. */
+  function track(target, g, first) {
+    let last = first;
+    follow = g;
+    const tick = () => {
+      if (follow !== g || g !== gen) return;
+      const r = target();
+      if (r && !same(r, last)) { last = r; at = [r.x + r.w / 2, r.y + r.h / 2]; post(cursor, { lens: "track", target: r }); }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+  /** Glides the Lens cursor to a target (eased, over `ms`) and keeps its ring there. */
+  async function go(target, g, kind, label, { ms = 1100, captions = true } = {}) {
+    const r = await settled(target, g);
+    if (!r || g !== gen) return null;
+    post(cursor, { lens: "go", from: at, target: r, kind, label, actor: "Lens", index: 1, total: null, ms, captions });
+    at = [r.x + r.w / 2, r.y + r.h / 2];
+    track(target, g, r);
+    return r;
+  }
+  const ready = (app, g) => new Promise((res) => { const t0 = Date.now(); const chk = () => { if (g !== gen) return res(false); const w = desk.byApp(app); if (w?.ready || Date.now() - t0 > 8000) return res(true); setTimeout(chk, 100); }; chk(); });
+
+  // ---- the browser window: big, and shown only once the real page inside has painted -----------------
+  const roomy = () => ({ x: Math.round(desk.W * 0.04), y: desk.TOP + 12, w: Math.round(desk.W * 0.92), h: desk.H - desk.TOP - 104 });
+  /** Opens (or re-scenes) Lens Browser. A new window stays invisible until its page is ready, then grows in. */
+  async function browser(sceneId, g) {
+    const src = `browser.html?site=1&scene=${sceneId}`;
+    let w = desk.byApp("browser");
+    const fresh = !w;
+    if (fresh) {
+      w = desk.open("browser", [0.04, 0]);
+      if (!w) return null;
+      w.el.getAnimations().forEach((a) => a.cancel());
+      w.el.style.opacity = "0";
+    }
+    desk.setRect(w, roomy(), { animate: false });
+    if (w.src !== src) desk.scene("browser", src, { keep: !fresh });
+    if (!(await ready("browser", g))) return null;
+    await settled(inApp("browser", sceneId === "home" ? ".lb-newtab-search" : "[data-book]"), g, 1500);
+    if (g !== gen) return null;
+    if (w.el.style.opacity === "0") {
+      w.el.style.opacity = "";
+      if (!still()) await w.el.animate([{ opacity: 0, transform: `translate3d(${w.x}px, ${w.y + 18}px, 0) scale(.97)` }, { opacity: 1, transform: `translate3d(${w.x}px, ${w.y}px, 0)` }], { duration: 460, easing: "cubic-bezier(.22,1,.36,1)" }).finished.catch(() => {});
+    }
+    return g === gen ? w : null;
+  }
+  async function showCard(g) {
+    mount(cardH);
+    card.hidden = false;
+    if (!still()) card.animate([{ opacity: 0, transform: "translateY(14px) scale(.97)" }, { opacity: 1, transform: "none" }], { duration: 420, easing: "cubic-bezier(.22,1,.36,1)" });
+    const t0 = Date.now();
+    while (g === gen && !cardH.classList.contains("is-ready") && Date.now() - t0 < 6000) await wait(100, g);
+    return g === gen;
+  }
+
   async function step(k) {
     const g = ++gen;
+    follow = null;
     wake();
     card.hidden = true;
-    post(voice, { lens: "clear" });
-    const done = [...Array(k).keys()];
-    mark(done, [k]);
+    mark([...Array(k).keys()], [k]);
     if (k === 0) {
-      for (const w of [...desk.wins.values()]) desk.close(w.id);
+      // You say it: music playing on the desk, and the voice card hears the words as you say them.
+      for (const w of [...desk.wins.values()]) if (w.app !== "music") desk.close(w.id);
+      if (!desk.byApp("music")) {
+        const m = desk.open("music", [0.2, 0.06]);
+        if (m) desk.setRect(m, { x: Math.round(desk.W * 0.5 - 340), y: desk.TOP + 36, w: 680, h: 420 }, { animate: false });
+      }
       post(cursor, { lens: "clear" });
-      post(voice, { lens: "say", text: "Lens, book Friday dinner for four near me" });
+      at = [desk.W * 0.5, desk.H * 0.42];
+      post(voice, { lens: "clear" });
+      post(voice, { lens: "say", text: "Lens, book Friday dinner for four" });
+      await wait(2200, g);
     } else if (k === 1) {
-      for (const w of [...desk.wins.values()]) desk.close(w.id);
-      const d = desk.dockIconAt("browser") ?? { x: desk.W / 2, y: desk.H - 40 };
-      go({ x: d.x - 22, y: d.y - 22, w: 44, h: 44 }, "click", "Open Lens Browser", null, 2);
-      if (!(await wait(520, g))) return;
-      clickDock("Lens Browser");
-      if (!(await wait(120, g))) return;
-      browserAt("home");
+      // Lens opens Lens Browser from the dock, then types the search at a person's pace.
+      post(voice, { lens: "clear" });
+      if (desk.byApp("browser")) { desk.close(desk.byApp("browser").id); post(cursor, { lens: "clear" }); }
+      if (!(await wait(400, g))) return;
+      if (!(await go(inDock("Lens Browser"), g, "click", "Open Lens Browser", { ms: 1300, captions: false }))) return;
+      if (!(await wait(1500, g))) return;
+      dockItem("Lens Browser")?.click();
+      if (!(await browser("home", g))) return;
+      if (!(await wait(500, g))) return;
+      if (!(await go(inApp("browser", ".lb-newtab-search"), g, "type", "Type the search", { ms: 1100 }))) return;
+      if (!(await wait(1300, g))) return;
+      const input = desk.doc("browser")?.querySelector(".lb-newtab-search input"), q = "dinner for 4 near me, Friday 8 pm";
+      if (input) {
+        input.focus({ preventScroll: true });
+        for (let c = 1; c <= q.length; c++) { input.value = q.slice(0, c); if (!(await wait(q[c - 1] === " " ? 110 : 62 + ((c * 37) % 40), g))) return; }
+      }
+      await wait(700, g);
     } else if (k === 2) {
-      browserAt("home");
-      if (!(await ready("browser", g))) return;
-      if (!(await wait(150, g))) return;
-      const box = inWin("browser", ".lb-newtab-search") ?? { x: desk.W * 0.4, y: desk.H * 0.3, w: 300, h: 40 };
-      const q = "dinner for 4 near me, Friday 8 pm";
-      go(box, "type", "Type the search", q, 3);
-      // The words really land in the browser's box, a letter at a time.
-      if (!(await wait(420, g))) return;
-      const input = desk.doc("browser")?.querySelector(".lb-newtab-search input");
-      if (input) { input.focus({ preventScroll: true }); for (let c = 1; c <= q.length; c++) { input.value = q.slice(0, c); if (!(await wait(26, g))) return; } }
-    } else if (k === 3) {
-      browserAt("dinner-plan");
-      if (!(await ready("browser", g))) return;
-      if (!(await wait(250, g))) return;
-      const row = inWin("browser", "[data-place]") ?? (() => { const w = desk.byApp("browser"); return w ? { x: w.x + w.w * 0.12, y: w.y + w.h * 0.45, w: w.w * 0.4, h: 40 } : { x: desk.W * 0.3, y: desk.H * 0.45, w: 300, h: 40 }; })();
-      go(row, "click", "Pick Harbor & Vine", null, 4);
+      // It reads the results: the page scrolls to the places and the ring rides along on Harbor & Vine.
+      post(voice, { lens: "clear" });
+      post(cursor, { lens: "clear" });
+      if (!(await browser("frame", g))) return;
+      if (!(await wait(700, g))) return;
+      if (!(await go(inApp("browser", "[data-place]"), g, "click", "Pick Harbor & Vine", { ms: 1200 }))) return;
+      const doc = desk.doc("browser"), page = doc?.querySelector(".tp"), pick = doc?.querySelector("[data-place]");
+      if (page && pick) page.scrollTo({ top: pick.getBoundingClientRect().top - page.getBoundingClientRect().top + page.scrollTop - 56, behavior: still() ? "auto" : "smooth" });
+      await wait(1800, g);
     } else {
-      const w = browserAt("dinner");
-      if (!(await ready("browser", g))) return;
-      const btn = (inWin("browser", "[data-book]") ?? inWin("browser", ".lb-page button")) ?? (w ? { x: w.x + w.w * 0.2, y: w.y + w.h * 0.78, w: 160, h: 36 } : { x: desk.W * 0.3, y: desk.H * 0.7, w: 160, h: 36 });
-      go(btn, "click", "Book: asks first", null, 5);
-      if (!(await wait(650, g))) return;
-      mount(cardH);
-      card.hidden = false;
-      if (!reducedMotion()) card.animate([{ opacity: 0, transform: "translateY(12px) scale(.97)" }, { opacity: 1, transform: "none" }], { duration: 280, easing: "cubic-bezier(.22,1,.36,1)" });
+      // The booking waits: Lens goes to Complete reservation, and the real "Needs your OK" card asks you.
+      post(voice, { lens: "clear" });
+      if (!desk.byApp("browser")?.src.includes("scene=frame")) { post(cursor, { lens: "clear" }); if (!(await browser("frame", g))) return; }
+      if (!(await go(inApp("browser", "[data-book]"), g, "click", "Book", { ms: 1100 }))) return;
+      if (!(await wait(1500, g))) return;
+      if (!(await showCard(g))) return;
+      if (!(await wait(250, g))) return;
+      // The ring goes round the card itself (inside its frame), not the stage that holds it.
+      const okCard = () => { const f = cardH.querySelector("iframe"); try { return deskRect(f?.contentDocument?.querySelector("#root > div > :first-child"), f); } catch { return null; } };
+      await go(okCard, g, "wait", "Waiting for your OK", { ms: 1000 });
+      await wait(1100, g);
     }
   }
   const st3 = data(ex);
-  // Brisk: each step is over in a couple of seconds; the OK card gets the longest look.
-  const AGENT_MS = [2000, 1600, 1600, 2200, 4200];
-  loop(ex, st3.length || 5, (k) => step(k), st3.map((x) => x[2]), st3.map((x) => x[1]), (k) => AGENT_MS[k] ?? 2600, { hover: false });
+  // Each step plays its action, then holds long enough to read; the OK card gets the longest look.
+  const AGENT_MS = [2600, 2800, 3200, 6500];
+  loop(ex, st3.length || 4, (k) => step(k), st3.map((x) => x[2]), st3.map((x) => x[1]), (k) => AGENT_MS[k] ?? 3200, { hover: false });
   window.lensSite = { ...(window.lensSite ?? {}), agentDesk: desk };
+  // For the site check and screenshots: where the ring and the orb are drawn, in page px.
+  window.lensSite.agentRing = () => {
+    const d = cursor.contentDocument, box = (el) => { if (!el) return null; const r = el.getBoundingClientRect(), c = cursor.getBoundingClientRect(), s = c.width / (cursor.offsetWidth || 1); return { x: Math.round(c.left + r.left * s), y: Math.round(c.top + r.top * s), w: Math.round(r.width * s), h: Math.round(r.height * s) }; };
+    return { step: ex._xloop?.index, ring: box(d?.querySelector(".pr-ring")), orb: box(d?.querySelector(".pr-orb")) };
+  };
 }
 
-// ---- Lens Browser: the real browser with Lens home on, and a Magic demo -----------------------------
-// The real BrowserSurface (browser.html?site=1&home=1), Lens home: tiles, tabs, folders and chats in the sidebar, the new
-// tab page in the middle and no right pane. It's the visitor's to click around. "Show me the magic" plays one task: the
-// Lens pointer starts a chat (it opens in the middle), Lens looks over the places, writes the best three
-// into Notes and asks before booking (the card floats over the page). The browser's states come from the frame (__lensDemo in tools/parity/browser/entry.tsx); the
-// pointer and the caption are drawn here. Touching the browser, or Stop, ends it. Reduced motion: no
-// pointer flights, no typing; the states and captions step on their own clock.
+// ---- Lens Browser: the real browser with Lens home on, a guided tour and the real setup ----------------
+// The real BrowserSurface (browser.html?site=1&home=1), Lens home: tiles, tabs, folders and chats in the sidebar,
+// the new tab page in the middle and no right pane. It's the visitor's to click around (the frame's stand-in
+// core keeps tabs, folders and spaces working). "Take the tour" walks six stops, about 6 s each: a ring is
+// drawn around one real part of the browser, measured from that element's own rect inside the frame (same
+// origin) every frame, so it lands on its target at any width; the caption says what the part does. Back,
+// Pause, Next and the dots steer it; touching the browser ends it. "Make it yours" opens the browser's
+// real first-run setup on its tab-style step (the picks apply when you press Done). The browser's states
+// come from the frame (__lensDemo in tools/parity/browser/entry.tsx). Reduced motion: the ring jumps
+// instead of gliding and the ask appears without typing.
 const DEMO_ASK = "Find seafood for Friday and save the best three to Notes";
+const BW_STOPS = [
+  { name: "Spaces", state: "home", ring: [".lb-side-top"], cap: "Switch spaces here. Work and Home each keep their own tabs and folders." },
+  { name: "Your sites", state: "home", ring: [".lb-htiles"], cap: "Your most-used sites sit up top as tiles, with their own icons. One click opens one." },
+  { name: "Tabs and folders", state: "home", ring: [".lb-tabs-zone", ".lb-folders"], cap: "Open tabs run down the side, with room for long titles. Folders keep a trip or a project together." },
+  { name: "Make it yours", state: "customise", ring: [".lb-pagesheet .lb-themes"], cap: "Pick a theme, an accent and where tabs go. It all changes as you click.", act: "theme" },
+  { name: "Lens chat", state: "home", ring: [".lb-hchats"], cap: "Ask in plain words. The chat opens in the middle and Lens works the browser for you.", act: "chat", ms: 9000 },
+  { name: "Needs your OK", state: "ok", ring: [".lb-ok-float"], cap: "Lens wrote the shortlist into Notes. Booking the table waits for you, on top of any page.", ms: 7000 },
+];
+const BW_IDLE = "Everything here works: open a tab, fold a folder, or pick a theme in Settings.";
 function browser(ex) {
-  const xs = ex.querySelector(".xstage"), holder = ex.querySelector(".xf"), frame = ex.querySelector(".bw-frame");
-  const ptr = ex.querySelector(".bw-ptr"), play = ex.querySelector(".bw-play"), playL = ex.querySelector(".bw-play-l"), cap = ex.querySelector(".bw-cap");
-  const idleCap = cap.textContent;
+  const xs = ex.querySelector(".xstage"), holder = ex.querySelector(".xf");
+  const play = ex.querySelector(".bw-play"), playL = ex.querySelector(".bw-play-l"), cap = ex.querySelector(".bw-cap");
+  const ctl = ex.querySelector(".bw-ctl"), dotsEl = ex.querySelector(".bw-dots"), pauseB = ex.querySelector('[data-bw="pause"]');
+  const ring = ex.querySelector(".bw-ring"), setupB = ex.querySelector(".bw-setup");
   stage(xs);
   mount(holder);
   const win = () => { try { return holder.querySelector("iframe")?.contentWindow; } catch { return null; } };
   const doc = () => { try { return holder.querySelector("iframe")?.contentDocument; } catch { return null; } };
-  const k = () => xs._k || xs.clientWidth / 1180;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  let run = 0, at = null;
+  const dots = BW_STOPS.map((s, i) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "bw-dot"; b.setAttribute("aria-label", `Stop ${i + 1} of ${BW_STOPS.length}: ${s.name}`);
+    b.addEventListener("click", () => go(i));
+    dotsEl.append(b);
+    return b;
+  });
+  let run = 0, at = 0, paused = false, state = "home", targets = [];
   const live = (g) => g === run;
-  const say = (t) => { cap.textContent = t; };
-  /** Waits for a selector in the frame (the browser remounts on each step). */
-  const find = async (sel, g, nth = 0) => { for (let i = 0; i < 40 && live(g); i++) { const el = doc()?.querySelectorAll(sel)[nth]; if (el?.getBoundingClientRect().width) return el; await sleep(60); } return null; };
-  /** Moves the pointer to the middle of an element in the frame, in .bw-frame px. */
-  const fly = async (el, g, { dx = 0.5, dy = 0.5 } = {}) => {
-    if (!el || !live(g)) return;
-    const r = el.getBoundingClientRect(), s = k();
-    const x = xs.offsetLeft + (r.left + r.width * dx) * s, y = xs.offsetTop + (r.top + r.height * dy) * s;
-    const to = `translate(${x - 14}px, ${y - 14}px)`;
-    ptr.classList.add("is-on");
-    if (at && !reducedMotion()) {
-      const d = Math.hypot(x - at[0], y - at[1]), lift = Math.min(60, 12 + d * 0.18);
-      await ptr.animate([{ transform: ptr.style.transform }, { transform: `translate(${(x + at[0]) / 2 - 14}px, ${Math.min(y, at[1]) - lift - 14}px) scale(1.12)`, offset: 0.5 }, { transform: to }], { duration: Math.max(420, Math.min(820, 360 + d * 0.6)), easing: "cubic-bezier(.45,0,.2,1)" }).finished.catch(() => {});
+  const playing = () => ex.classList.contains("is-playing");
+
+  /** Waits ms of tour time: the clock stands still while paused. */
+  const hold = async (ms, g) => { let left = ms; while (left > 0 && live(g)) { await sleep(100); if (!paused) left -= 100; } return live(g); };
+  /** Waits for a selector in the frame (each state remounts the browser). */
+  const find = async (sel, g) => { for (let i = 0; i < 50 && live(g); i++) { const el = doc()?.querySelector(sel); if (el?.getBoundingClientRect().width) return el; await sleep(60); } return null; };
+  /** Puts the frame in one of its states, unless it's already there. */
+  const enter = async (name, g) => { if (state === name) return; state = name; win()?.__lensDemo?.step(name); await sleep(160); if (!live(g)) return; };
+
+  // The ring: the union of the targets' rects, in the frame's own 1180 x 660 space (it sits in the scaled
+  // stage next to the frame), re-measured every frame so it follows layout and reflow.
+  let raf = 0;
+  const place = () => {
+    raf = 0;
+    if (!playing()) return;
+    const d = doc(), els = targets.flatMap((s) => [...(d?.querySelectorAll(s) ?? [])]).filter((e) => e.getBoundingClientRect().width);
+    if (!els.length) ring.classList.remove("is-on");
+    else {
+      const rs = els.map((e) => e.getBoundingClientRect()), pad = 6;
+      const l = Math.max(2, Math.min(...rs.map((r) => r.left)) - pad), t = Math.max(2, Math.min(...rs.map((r) => r.top)) - pad);
+      const r = Math.min(1178, Math.max(...rs.map((x) => x.right)) + pad), b = Math.min(658, Math.max(...rs.map((x) => x.bottom)) + pad);
+      ring.style.transform = `translate(${l}px, ${t}px)`; ring.style.width = `${r - l}px`; ring.style.height = `${b - t}px`;
+      ring.classList.add("is-on");
     }
-    ptr.style.transform = to; at = [x, y];
+    raf = requestAnimationFrame(place);
   };
-  const tap = () => { if (!reducedMotion()) ptr.animate([{ scale: 1 }, { scale: 0.82 }, { scale: 1 }], { duration: 260, easing: "cubic-bezier(.3,1.4,.5,1)", composite: "add" }); };
+  const aim = (sels) => { targets = sels; if (!raf) raf = requestAnimationFrame(place); };
+
+  const say = (stop) => {
+    if (!stop) { cap.textContent = BW_IDLE; return; }
+    const b = document.createElement("b"); b.textContent = `${stop.name}. `;
+    cap.replaceChildren(b, stop.cap);
+  };
   /** Types into a real React input in the frame, a few letters at a time. */
   const type = async (el, text, g) => {
     if (!el || !live(g)) return;
     const set = Object.getOwnPropertyDescriptor(win().HTMLInputElement.prototype, "value").set;
     const put = (v) => { set.call(el, v); el.dispatchEvent(new (win().Event)("input", { bubbles: true })); };
     if (reducedMotion()) return put(text);
-    for (let i = 1; i <= text.length && live(g); i += 2) { put(text.slice(0, i)); await sleep(34); }
-    put(text);
+    for (let i = 1; i <= text.length && live(g); i += 2) { while (paused && live(g)) await sleep(100); put(text.slice(0, i)); await sleep(45); }
+    if (live(g)) put(text);
   };
-  // Each step remounts the browser; Lens chat then shows its newest line, as it does while working.
-  const step = async (n, g) => { if (!live(g)) return; win()?.__lensDemo?.step(n); await sleep(140); const t = doc()?.querySelector(".lb-chatview .lb-thread"); if (t) t.scrollTop = t.scrollHeight; };
-  const idle = () => { ex.classList.remove("is-playing"); playL.textContent = "Show me the magic"; ptr.classList.remove("is-on"); };
-  const stop = (msg) => { if (!ex.classList.contains("is-playing")) return; run++; idle(); say(msg ?? "Stopped. The browser is yours to try."); };
+  const acts = {
+    // Picks a theme in the real Customise sheet, so the browser changes colour under the ring.
+    theme: async (g) => {
+      if (!(await hold(2400, g))) return;
+      (await find('.lb-pagesheet .lb-themes [role="radio"]:nth-child(4)', g))?.click();
+    },
+    // Starts a chat from the sidebar's new-chat button, types the ask, then Lens is at work in the middle.
+    chat: async (g) => {
+      aim([".lb-hchats .lb-hlabel"]);
+      if (!(await hold(1600, g))) return;
+      const pen = await find('[aria-label="New chat with Lens"]', g);
+      pen?.click();
+      const box = await find(".lb-chatview .lb-compose input", g);
+      aim([".lb-chatview .lb-chatview-col"]);
+      await type(box, DEMO_ASK, g);
+      if (!(await hold(700, g))) return;
+      state = "chat"; win()?.__lensDemo?.step("chat");
+      await sleep(160);
+      const th = doc()?.querySelector(".lb-chatview .lb-thread"); if (th) th.scrollTop = th.scrollHeight;
+    },
+  };
 
-  const magic = async () => {
-    const g = ++run; at = null;
-    ex.classList.add("is-playing"); playL.textContent = "Stop";
-    await step(0, g);
-    say("Start a chat with Lens from the sidebar.");
-    const pen = await find('[aria-label="New chat with Lens"]', g);
-    await fly(pen, g); tap();
-    pen?.click();
-    await sleep(260);
-    say("Ask in plain words. The chat opens right where the page is.");
-    const box = await find(".lb-chatview .lb-compose input", g);
-    await fly(box, g, { dx: 0.3 }); tap();
-    await type(box, DEMO_ASK, g);
-    await sleep(reducedMotion() ? 1600 : 420);
-    await step(1, g);
-    say("Lens takes it from there and works the browser for you.");
-    await sleep(reducedMotion() ? 1600 : 1300);
-    await step(2, g);
-    say("It reads the places, keeps the ones that fit and picks the best.");
-    for (let i = 0; i < 3 && live(g); i++) { await fly(await find("[data-place]", g, i), g, { dx: 0.3, dy: 0.4 }); await sleep(reducedMotion() ? 900 : 520); }
-    say("Then it opens Notes and writes it up for you.");
-    const notes = await find('.lb-htile[data-tile="lens://notes/"]', g);
-    await fly(notes, g); tap();
-    await sleep(220);
-    await step(3, g);
-    await fly(await find("[data-note-title]", g), g, { dx: 0.02, dy: 2.4 });
-    await sleep(3400);
-    await step(4, g);
+  const mark = () => dots.forEach((d, i) => { d.classList.toggle("on", i === at); d.setAttribute("aria-current", i === at ? "step" : "false"); });
+  async function go(i) {
+    const g = ++run;
+    at = Math.max(0, Math.min(BW_STOPS.length - 1, i));
+    const stop = BW_STOPS[at];
+    ex.classList.add("is-playing"); ctl.hidden = false; playL.textContent = "End tour";
+    mark(); say(stop);
+    await enter(stop.state, g);
     if (!live(g)) return;
-    await fly(await find(".lb-ok-float", g), g, { dx: 0.2, dy: 0.15 });
-    say("Saved to Notes. Booking waits for your OK, right on top of the page. Click around, or play it again.");
-    await sleep(1600);
+    aim(stop.ring);
+    const ms = stop.ms ?? 6000, started = Date.now();
+    if (stop.act) await acts[stop.act](g);
     if (!live(g)) return;
-    idle(); playL.textContent = "Play again";
-  };
-  play.addEventListener("click", () => (ex.classList.contains("is-playing") ? stop() : void magic()));
+    if (!(await hold(Math.max(1500, ms - (Date.now() - started)), g))) return;
+    if (at < BW_STOPS.length - 1) return void go(at + 1);
+    end("That's the tour. Click around, or take it again.", "Take the tour again");
+  }
+  function end(msg, label = "Take the tour") {
+    run++; paused = false;
+    ex.classList.remove("is-playing", "is-paused"); ctl.hidden = true; ring.classList.remove("is-on");
+    playL.textContent = label; pauseB.setAttribute("aria-label", "Pause");
+    if (msg) cap.textContent = msg;
+  }
+  const start = () => { paused = false; ex.classList.remove("is-paused"); state = ""; void go(0); };
+  play.addEventListener("click", () => (playing() ? end("Tour ended. The browser is yours to try.") : start()));
+  ctl.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-bw]");
+    if (!b) return;
+    if (b.dataset.bw === "back") void go(at - 1);
+    if (b.dataset.bw === "next") { if (at < BW_STOPS.length - 1) void go(at + 1); else end("That's the tour. Click around, or take it again.", "Take the tour again"); }
+    if (b.dataset.bw === "pause") { paused = !paused; ex.classList.toggle("is-paused", paused); b.setAttribute("aria-label", paused ? "Resume" : "Pause"); }
+  });
+  // The real first-run setup, on its tab-style step: pick tabs and a theme, then Done applies them.
+  setupB.addEventListener("click", () => {
+    end("This is the browser's own setup. Pick how tabs look and a theme, then press Done.");
+    state = "setup"; win()?.__lensDemo?.step("setup");
+  });
   // Touching the browser hands it back to the visitor.
-  holder.addEventListener("xf-ready", () => { try { doc()?.addEventListener("pointerdown", (e) => { if (e.isTrusted) stop("The browser is yours. Play the magic any time."); }, { capture: true }); } catch { /* cross-origin */ } });
-  ex._magic = { play: () => magic(), stop: () => stop(), get playing() { return ex.classList.contains("is-playing"); } };
-  void idleCap; void frame;
+  holder.addEventListener("xf-ready", () => {
+    try { doc()?.addEventListener("pointerdown", (e) => { if (e.isTrusted && playing()) end("The browser is yours. Take the tour any time."); }, { capture: true }); } catch { /* cross-origin */ }
+  });
+  ex._magic = { play: () => start(), stop: () => end(), go: (i) => go(i), get playing() { return playing(); }, get at() { return at; }, get paused() { return paused; } };
 }
 
 /**
  * Lens Mobile: the real phone page (docs/site/mobile/, built from src-tauri/src/mobile/page) with a
- * pretend PC, inside one phone. It walks through the five tabs on its own until the visitor touches
- * the phone, then it's theirs. Holds while pointed at; still with reduced motion.
+ * pretend PC, and that PC's screen beside it (js/mobilepc.js). Every message the phone page sends
+ * lands on the screen: glide and the pointer moves, tap and it clicks, type and the words appear.
+ * Lens Mobile does not stream the screen to the phone; the screen is the monitor across the room.
+ * On its own it walks through the five tabs, showing what each does on the PC, until the visitor
+ * touches the phone; then it's theirs. Holds between steps while pointed at; still with reduced motion.
  */
 const PHONE_TABS = [
-  ["pad", "Trackpad", "Glide to move, tap to click, two fingers to scroll."],
-  ["keys", "Keys", "Type into whatever is open on your PC."],
-  ["media", "Media", "Play, skip and turn it up from across the room."],
-  ["apps", "Apps", "Open an app or jump to any window."],
-  ["play", "Play", "Lens Arcade: your phone is the controller."],
+  ["pad", "Trackpad", "Glide on your phone and the pointer moves on your PC. Tap to click, two fingers to scroll."],
+  ["keys", "Keys", "Type on your phone and it lands in whatever is open on your PC."],
+  ["media", "Media", "Skip a song or turn it up from across the room."],
+  ["apps", "Apps", "Jump to any window, or open Overview, Search and Lens Command."],
+  ["play", "Play", "Lens Arcade games run on your PC. Your phone is the controller."],
 ];
 function phone(ex) {
-  const screen = ex.querySelector(".mphone-screen"), cap = ex.querySelector(".mphone-cap");
+  const screen = ex.querySelector(".mphone-screen"), cap = ex.querySelector(".mphone-cap"), mon = ex.querySelector(".mpc-screen");
   const f = document.createElement("iframe");
-  f.title = "Lens Mobile, live: the real phone page with a pretend PC. Tap the tabs to try it.";
+  f.title = "Lens Mobile, live: the real phone page with a pretend PC. Glide on the trackpad or tap the tabs to try it.";
   f.src = screen.dataset.src;
   screen.append(f);
-  let i = 0, timer = 0, seen = false, held = false, taken = false;
+  // The phone page lays out at a real phone's width and is scaled to fit, so nothing is squeezed.
+  new ResizeObserver(() => f.style.setProperty("--k", String(screen.clientWidth / 375))).observe(screen);
+  let i = 0, gen = 0, seen = false, held = false, taken = false, running = false, pc = null;
   const api = () => { try { return f.contentWindow.__lensMobile; } catch { return null; } };
+  const remote = () => { try { return f.contentWindow.__lensDemoPC; } catch { return null; } };
   const doc = () => { try { return f.contentDocument; } catch { return null; } };
   const say = (k) => { const t = PHONE_TABS[k]; cap.innerHTML = `<b>${t[1]}</b> <span>${t[2]}</span>`; };
-  const show = (k) => {
-    i = (k + PHONE_TABS.length) % PHONE_TABS.length;
-    api()?.setTab(PHONE_TABS[i][0]);
-    say(i);
-    const d = doc(), box = d?.getElementById("type");
-    if (box && PHONE_TABS[i][0] === "keys") box.value = "See you at 7";
-  };
-  const run = () => { clearTimeout(timer); if (seen && !held && !taken && !reducedMotion()) timer = setTimeout(() => { show(i + 1); run(); }, 3400); };
-  f.addEventListener("load", () => {
+  const calm = () => document.documentElement.classList.contains("is-calm");
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // What the phone would send: the pretend PC acts on it and the screen shows it.
+  const send = (m) => { pc?.apply("out", m); remote()?.handle(m); };
+
+  // A fingertip on the phone (or two, for scrolling), drawn inside the phone page.
+  let tips = [];
+  const tip = (n, show, pts = []) => {
     const d = doc();
     if (!d) return;
-    // Once the visitor touches the phone it stops cycling, and the caption follows their tab.
-    d.addEventListener("pointerdown", () => { taken = true; clearTimeout(timer); }, { capture: true });
+    while (tips.length < 2) { const t = d.createElement("i"); t.style.cssText = "position:fixed;left:0;top:0;width:38px;height:38px;margin:-19px 0 0 -19px;border-radius:50%;background:rgb(255 255 255/.22);box-shadow:0 0 0 1.5px rgb(255 255 255/.55);pointer-events:none;z-index:9999;opacity:0;transition:opacity .18s"; d.body.append(t); tips.push(t); }
+    tips.forEach((t, k) => { t.style.opacity = show && k < n ? "1" : "0"; if (pts[k]) t.style.transform = `translate(${pts[k][0]}px, ${pts[k][1]}px)`; });
+  };
+  const padBox = () => doc()?.getElementById("pad")?.getBoundingClientRect();
+  const press = (el, ms = 220) => { if (!el) return; el.classList.add("down"); setTimeout(() => el.classList.remove("down"), ms); };
+
+  // Glide the pointer to a spot on the screen, with a fingertip tracing it on the phone's trackpad.
+  async function swipe(g, sel, ms = 1100) {
+    const to = pc.spot(sel), b = padBox();
+    if (!to || !b) return;
+    const [x0, y0] = pc.pointer, K = 2.3;
+    const dx = (to[0] - x0) / K, dy = (to[1] - y0) / K;
+    const sx = Math.max(b.left + 30, Math.min(b.right - 30, b.left + b.width / 2 - dx / 2)), sy = Math.max(b.top + 30, Math.min(b.bottom - 30, b.top + b.height * 0.45 - dy / 2));
+    tip(1, true, [[sx, sy]]);
+    await sleep(160);
+    if (g !== gen) return;
+    await pc.glide(to[0], to[1], ms, (_, __, p) => { const e = 1 - Math.pow(1 - p, 3); tip(1, true, [[sx + dx * e, sy + dy * e]]); });
+  }
+  async function tap(g) {
+    if (g !== gen) return;
+    const t = tips[0];
+    t?.animate([{ scale: 1 }, { scale: 0.8 }, { scale: 1 }], { duration: 200 });
+    send({ t: "click", b: "left" });
+    await sleep(260);
+    tip(1, false);
+  }
+  async function scroll(g, rows = 7) {
+    const b = padBox();
+    if (!b) return;
+    let y = b.top + b.height * 0.32;
+    const xs = [b.left + b.width * 0.4, b.left + b.width * 0.6];
+    tip(2, true, [[xs[0], y], [xs[1], y]]);
+    await sleep(200);
+    for (let k = 0; k < rows * 4 && g === gen; k++) { y += 6; tip(2, true, [[xs[0], y], [xs[1], y]]); send({ t: "scroll", dx: 0, dy: -7 }); await sleep(30); }
+    tip(2, false);
+  }
+
+  const STEPS = [
+    async (g) => {
+      await sleep(400);
+      await swipe(g, '.mw[data-app="Lens Browser"] .mw-page h4'); await tap(g);
+      if (g !== gen) return;
+      await sleep(250); await scroll(g);
+      if (g !== gen) return;
+      await sleep(300); await swipe(g, '.mw[data-app="Spotify"] [data-pp]', 1000); await tap(g);
+      await sleep(900);
+      if (g !== gen) return;
+      await swipe(g, '.mw[data-app="Spotify"] [data-pp]', 200); await tap(g);
+      await sleep(300);
+      if (g !== gen) return;
+      await swipe(g, '.mw[data-app="Notes"] .mw-typed', 1000); await tap(g);
+    },
+    async (g) => {
+      const box = doc()?.getElementById("type");
+      if (!box) return;
+      if (box.value) { box.value = ""; box.dispatchEvent(new Event("input")); }
+      await sleep(600);
+      for (const ch of "See you at 7") {
+        if (g !== gen) return;
+        box.value += ch;
+        box.dispatchEvent(new Event("input"));
+        await sleep(120);
+      }
+    },
+    async (g) => {
+      const d = doc();
+      await sleep(1300);
+      if (g !== gen) return;
+      press(d?.querySelector('[data-tab-body="media"] [data-media="next"], #musicview [data-media="next"], [data-media="next"]'));
+      send({ t: "media", a: "next" });
+      await sleep(1300);
+      const vol = d?.getElementById("vol");
+      for (let v = remote()?.song.volume ?? 62; v <= 80 && g === gen; v += 3) { if (vol) vol.value = v; send({ t: "volume", v }); await sleep(70); }
+    },
+    async (g) => {
+      const d = doc();
+      await sleep(1100);
+      if (g !== gen) return;
+      const row = [...(d?.querySelectorAll("#winlist .win") ?? [])].find((b) => /Files/.test(b.textContent));
+      press(row, 300);
+      send({ t: "focus", id: "w3" });
+      await sleep(1500);
+      if (g !== gen) return;
+      press(d?.querySelector('.lensgrid [data-lens="overview"], [data-lens="overview"]:not(.chip)'), 300);
+      send({ t: "lens", a: "overview" });
+      await sleep(2000);
+      if (g !== gen) { pc.reset(); return; }
+      send({ t: "lens", a: "overview" });
+    },
+    async (g) => {
+      const d = doc();
+      await sleep(1000);
+      if (g !== gen) return;
+      press(d?.querySelector('[data-game="stars"]'), 300);
+      api()?.showController("stars");
+      send({ t: "arcade", a: "open", game: "stars" });
+      await sleep(500);
+      const knob = d?.getElementById("knob");
+      const t0 = performance.now();
+      while (g === gen && performance.now() - t0 < 2600) {
+        const s = (performance.now() - t0) / 2600, x = Math.round(Math.sin(s * Math.PI * 2) * 90) / 100, y = Math.round(-Math.sin(s * Math.PI) * 50) / 100;
+        if (knob) knob.style.transform = `translate(${x * 38}px, ${y * 38}px)`;
+        send({ t: "pad", x, y, a: false, b: false });
+        await sleep(60);
+      }
+      if (knob) knob.style.transform = "";
+      send({ t: "pad", x: 0, y: 0, a: true, b: false });
+      send({ t: "pad", x: 0, y: 0, a: false, b: false });
+      await sleep(900);
+      d?.getElementById("quitgame")?.click();
+    },
+  ];
+  const DWELL = [600, 1400, 1600, 900, 600];
+
+  const show = (k) => {
+    i = (k + PHONE_TABS.length) % PHONE_TABS.length;
+    tip(2, false);
+    api()?.setTab(PHONE_TABS[i][0]);
+    say(i);
+  };
+  // Runs one step at a time, then moves on unless the visitor is pointing at the exhibit.
+  async function tour() {
+    if (running) return;
+    running = true;
+    while (seen && !taken && !reducedMotion()) {
+      if (held || calm()) { await sleep(400); continue; }
+      const g = ++gen;
+      show(i);
+      await STEPS[i](g);
+      if (g !== gen || taken) break;
+      await sleep(DWELL[i]);
+      if (g !== gen || taken) break;
+      i = (i + 1) % STEPS.length;
+      if (i === 0) pc.reset();
+    }
+    running = false;
+  }
+  const stop = () => { gen++; pc?.stop(); tip(2, false); };
+
+  f.addEventListener("load", async () => {
+    const d = doc();
+    if (!d) return;
+    const { createPC } = await import("./mobilepc.js");
+    pc = createPC(mon, { remote });
+    f.contentWindow.addEventListener("lensdemo", (e) => pc.apply(e.detail.dir, e.detail.m));
+    // Once the visitor touches the phone it stops the tour, and the caption follows their tab.
+    d.addEventListener("pointerdown", () => { if (!taken) { taken = true; stop(); } }, { capture: true });
     d.getElementById("tabs")?.addEventListener("click", (e) => { const b = e.target.closest("[data-tab]"); const k = PHONE_TABS.findIndex((t) => t[0] === b?.dataset.tab); if (k >= 0) { i = k; say(k); } });
-    setTimeout(() => { ex.classList.add("is-ready"); show(0); run(); }, 120);
+    setTimeout(() => { pc.sync(); ex.classList.add("is-ready"); show(0); tour(); }, 160);
   });
-  ex.addEventListener("pointerenter", () => { held = true; run(); });
-  ex.addEventListener("pointerleave", () => { held = false; run(); });
-  new IntersectionObserver(([e]) => { seen = e.isIntersecting; run(); }, { threshold: 0.35 }).observe(ex);
+  ex.addEventListener("pointerenter", () => { held = true; });
+  ex.addEventListener("pointerleave", () => { held = false; });
+  new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen && pc) tour(); }, { threshold: 0.35 }).observe(ex);
 }
 
 const KINDS = { magic, agent, browser, phone };

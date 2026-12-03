@@ -723,6 +723,11 @@ export interface BrowserSettings {
    * actions that fit what's there. A quick right-click is unchanged. On by default.
    */
   magicHold: boolean;
+  /**
+   * Mini player: a video that's playing keeps going in a small floating window when you
+   * switch to another tab, and goes back into the page when you return. On by default.
+   */
+  autoPip: boolean;
 }
 
 /** Rust: `browserel::BrowserState` */
@@ -757,6 +762,8 @@ export interface BrowserView {
   unlocked: string[];
   /** URL of the Glance preview, when one is open. */
   glance: string | null;
+  /** The tab playing in the mini player, if Lens popped one out. */
+  pip: string | null;
   /** The Lens Browser window is open (its Dock pin shows the running mark; DESIGN.md §3.8). */
   open: boolean;
 }
@@ -5801,6 +5808,12 @@ export interface WindowControlsConfig {
    * real PC; docs/plans/window-size-flyout.md).
    */
   holdToSize: boolean;
+  /**
+   * Also put Lens's buttons on apps that draw their own title bar (browsers, Electron, Store
+   * apps). Their colour is read from the title bar right under the buttons; any doubt hides the
+   * buttons (docs/WINDOW_STYLING.md). On by default.
+   */
+  customTitleBars: boolean;
 }
 
 /** Rust: `snip::service::WindowInfo` */

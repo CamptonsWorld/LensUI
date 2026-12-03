@@ -140,6 +140,8 @@ export interface WindowControlsConfig {
   excludedProcesses: string[];
   /** Hold (or right-click) the green dot for the size flyout (0.6, off by default). */
   holdToSize?: boolean;
+  /** Also on apps that draw their own title bar (read from the app's own window picture; on by default). */
+  customTitleBars?: boolean;
 }
 
 export interface IconStyleConfig {
