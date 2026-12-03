@@ -33,12 +33,6 @@ export function takePendingStudioView(): StudioView | null {
   }
 }
 
-/** Opens Lens Studio on the 3D scenes tab. */
-export function openZenScenes(): void {
-  setPendingStudioView("zen");
-  invoke("open_surface", { label: "studio" }).catch(() => invoke("toggle_surface", { label: "studio" }).catch(() => {}));
-}
-
 export function openWallpaperPicker(): void {
   setPendingStudioView("wallpapers");
   invoke("open_surface", { label: "studio" }).catch(() => invoke("toggle_surface", { label: "studio" }).catch(() => {}));

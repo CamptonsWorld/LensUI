@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ClipboardCopy, ClipboardPaste, Monitor, Pause, Play, Shuffle, Undo2 } from "lucide-react";
 import { Button } from "../../../ui";
+import { oops, quiet } from "../../../ui/oops";
 import { LabSlider, Section, Segmented, Toggle } from "../../backdrop/ui/controls";
 import "../../backdrop/ui/lab.css";
 import "./zen.css";
@@ -39,7 +40,7 @@ function useThumbs(): Record<string, string> {
     import("../engine/renderer")
       .then(({ ZenRenderer }) => {
         const r = new ZenRenderer(c, { quality: "low", preserve: true });
-        r.setSize(240, 135, 1);
+        r.resize(240, 135, 1);
         const out: Record<string, string> = {};
         for (const p of ZEN_PRESETS) {
           if (cancelled) break;
@@ -50,7 +51,8 @@ function useThumbs(): Record<string, string> {
         r.dispose();
         if (!cancelled) setThumbs(out);
       })
-      .catch(() => {});
+      // No WebGL: the tiles keep their sky gradient.
+      .catch(quiet);
     return () => {
       cancelled = true;
     };
@@ -112,7 +114,7 @@ export const ZenLab: React.FC<{ windowControls: React.ReactNode }> = ({ windowCo
     const fit = () => {
       const r = renderer.current;
       if (!r) return;
-      r.setSize(c.clientWidth, c.clientHeight, Math.min(1.5, devicePixelRatio || 1));
+      r.resize(c.clientWidth, c.clientHeight, Math.min(1.5, devicePixelRatio || 1));
       r.render(time.current);
     };
     const ro = new ResizeObserver(fit);
@@ -188,7 +190,7 @@ export const ZenLab: React.FC<{ windowControls: React.ReactNode }> = ({ windowCo
   const live = async () => {
     try {
       const prev = await setLiveZen(s);
-      say("Playing on your desktop", () => restoreZen(prev).catch(() => {}));
+      say("Playing on your desktop", () => restoreZen(prev).catch(oops("put your wallpaper back")));
     } catch (e) {
       say(`Couldn't set the wallpaper: ${e}`);
     }

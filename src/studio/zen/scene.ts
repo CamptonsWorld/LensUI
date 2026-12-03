@@ -72,7 +72,7 @@ export const zenScene: SceneModule = {
     // Until Three.js has loaded (or if WebGL is missing), the canvas shows the sky as a gradient.
     ctx.canvas.style.background = `linear-gradient(${spec.sky.top}, ${spec.sky.horizon} 62%, ${spec.sky.bottom})`;
 
-    const size = () => renderer?.setSize(width, height, Math.max(0.25, dpr * scale));
+    const size = () => renderer?.resize(width, height, Math.max(0.25, dpr * scale));
     const build = (quality: ZenQuality) =>
       import("./engine/renderer")
         .then(({ ZenRenderer }) => {

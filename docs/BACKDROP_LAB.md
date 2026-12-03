@@ -12,6 +12,10 @@ from scratch; no code, shaders, presets or assets were taken from any other prod
 - **Tests:** `src/__tests__/backdrop.test.ts` (bun) and `tools/parity/backdrop/` (headless WebGL: compile,
   NaN, loop seam, blank frames, switch flash, screenshots).
 
+**3D scenes:** Lens Studio also has a **3D scenes** tab (the Gradients / 3D scenes switch in the title bar):
+floating islands drawn with Three.js, played as the `zen` wallpaper scene with the same runner and pause rules.
+Format: [ZEN_SCENE_FORMAT.md](ZEN_SCENE_FORMAT.md). Plan: [plans/zen-creator.md](plans/zen-creator.md).
+
 ## 1. Engine (framework-free)
 
 `engine/` has no React and no Tauri. The Lab, the wallpaper, thumbnails, exports and (later) the website all

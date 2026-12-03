@@ -24,7 +24,7 @@ async function scene() {
   const patch = q.get("patch") ? JSON.parse(q.get("patch")!) : {};
   const { normaliseScene } = await import("../../../src/studio/zen/engine/spec");
   r.setScene(normaliseScene({ ...preset.scene, ...patch }));
-  r.setSize(innerWidth, innerHeight, 1);
+  r.resize(innerWidth, innerHeight, 1);
   const t = Number(q.get("t") ?? 4);
   const t0 = performance.now();
   for (let i = 0; i < 5; i++) r.render(t);

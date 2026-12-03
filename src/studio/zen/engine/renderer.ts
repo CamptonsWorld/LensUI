@@ -269,9 +269,9 @@ export class ZenRenderer {
     return this.plan?.triangles ?? 0;
   }
 
-  setSize(width: number, height: number, pixelRatio: number) {
-    this.gl.setPixelRatio(pixelRatio);
-    this.gl.setSize(Math.max(1, width), Math.max(1, height), false);
+  /** Drawing size in CSS pixels; the canvas's own CSS size is left to the page. */
+  resize(width: number, height: number, pixelRatio: number) {
+    this.gl.setDrawingBufferSize(Math.max(1, width), Math.max(1, height), pixelRatio);
     this.camera.aspect = Math.max(1, width) / Math.max(1, height);
     this.camera.updateProjectionMatrix();
     // Scenes are framed for a 16:9 screen; a narrower one (a portrait monitor) steps back.
