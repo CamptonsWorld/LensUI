@@ -182,6 +182,23 @@ pub fn rows_under(block: &[u32], w: usize, h: usize) -> Option<Vec<u32>> {
 pub const PLAIN_SHARE: f32 = 0.6;
 pub const PLAIN_TOLERANCE: u32 = 4;
 
+/// For the trace: the first row `rows_under` finds uneven, its most common colour and the share
+/// of the row within `PLAIN_TOLERANCE` of it.
+pub fn first_uneven_row(block: &[u32], w: usize, h: usize) -> Option<(usize, u32, f32)> {
+    if w == 0 || block.len() < w * h {
+        return None;
+    }
+    (0..h).find_map(|y| {
+        let row = &block[y * w..(y + 1) * w];
+        let mut sorted: Vec<u32> = row.iter().map(|c| c & 0x00FF_FFFF).collect();
+        sorted.sort_by_key(|c| ((c >> 16) & 255) + ((c >> 8) & 255) + (c & 255));
+        let median = sorted[w / 2];
+        let near = row.iter().filter(|&&p| delta(p, median) <= PLAIN_TOLERANCE).count();
+        let share = near as f32 / w as f32;
+        (share < PLAIN_SHARE).then_some((y, median, share))
+    })
+}
+
 /// Largest per-channel difference between two 0x00RRGGBB colours.
 pub fn delta(a: u32, b: u32) -> u32 {
     let ch = |c: u32, s: u32| ((c >> s) & 0xFF) as i32;
@@ -219,6 +236,20 @@ mod tests {
 
     fn g(l: i32, t: i32, r: i32, b: i32) -> Geo {
         Geo { left: l, top: t, right: r, bottom: b, dpi: 96, zoomed: false }
+    }
+
+    #[test]
+    fn the_first_uneven_row_is_named() {
+        let w = 10;
+        let mut b = vec![0x202020u32; w * 3];
+        assert_eq!(first_uneven_row(&b, w, 3), None);
+        for x in 0..5 {
+            b[w + x] = 0xFFFFFF;
+        }
+        let (y, median, share) = first_uneven_row(&b, w, 3).unwrap();
+        assert_eq!((y, median), (1, 0xFFFFFF));
+        assert!(share < PLAIN_SHARE);
+        assert!(rows_under(&b, w, 3).is_none());
     }
 
     #[test]

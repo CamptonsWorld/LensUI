@@ -285,7 +285,16 @@ read, the overlay waits for the next look.
 Keeping the engine free to follow the next move matters as much as reading well. The first runs on
 real Windows showed syncs of 20 to 120 ms running back to back, because every window that couldn't
 show its buttons (one behind another window, a title bar that isn't plain) was read again on every
-third frame for as long as it stayed hidden, and events waited behind those reads. Now:
+third frame for as long as it stayed hidden, and events waited behind those reads. A single read of
+the screen took 20 to 70 ms there, and asking a busy app where its buttons are took up to 90 ms.
+Now:
+
+- Screen reads and questions to other apps run on their own thread (`lens-caption-reader`). The
+  engine's thread only looks at windows and moves, hides and restacks overlays, so it is always
+  free for the next event. A read that comes back counts only if the window and its overlay are
+  still exactly where they were when it was asked for and nothing moved since; otherwise it is
+  dropped and the next one is asked. While a window's own buttons are being measured at a new size,
+  its overlay waits.
 
 - A window whose buttons area is covered by another window isn't read at all (three
   `WindowFromPoint` checks), and doesn't keep the frame-rate check running.
@@ -296,8 +305,9 @@ third frame for as long as it stayed hidden, and events waited behind those read
   nothing.
 - Each window's process path is asked once, not on every sync.
 
-With `LENS_CAPTION_TRACE` set, slow syncs say where the time went (listing windows, the screen
-read, applying), slow probes are named, and every hidden overlay says once why it is still waiting.
+With `LENS_CAPTION_TRACE` set, slow syncs say where the time went (listing windows, using reads,
+applying), slow probes are named, a read that finds the title bar uneven names the row and its
+colour, and every hidden overlay says once why it is still waiting.
 
 Real windows in CI: `tests/e2e/caption.mjs` (Windows E2E job, and on its own in `caption.yml` for
 a PR labelled `caption-e2e`) opens Notepad, Registry Editor, a console, System Information, Chrome

@@ -97,6 +97,13 @@ const HIDDEN_SETTLE_MS: u64 = 60;
 /// steady stream of events a timer never fired and the overlays fell behind their windows (the
 /// dots flickered as windows were raised over them and native buttons showed through).
 const WM_APP_SYNC_SOON: u32 = WM_USER + 43;
+/// The reader thread finished a batch of screen reads (`lparam`: a boxed `ReadDone`).
+const WM_APP_READ_DONE: u32 = WM_USER + 44;
+/// The reader thread measured a window's own buttons (`lparam`: a boxed `ProbeDone`).
+const WM_APP_PROBE_DONE: u32 = WM_USER + 45;
+/// A batch of reads that hasn't come back by then is given up (and the overlays put back in
+/// screen reads).
+const READ_TIMEOUT_MS: u64 = 1_500;
 const EVENT_OBJECT_CLOAKED: u32 = 0x8017;
 const EVENT_OBJECT_REORDER: u32 = 0x8004;
 const EVENT_OBJECT_UNCLOAKED: u32 = 0x8018;
@@ -224,6 +231,14 @@ thread_local! {
     static WHY: RefCell<HashMap<isize, &'static str>> = RefCell::new(HashMap::new());
     /// The last sync's parts in ms (windows listed, screen read, applied) and counts, for the trace.
     static PHASES: std::cell::Cell<(u32, u32, u32, u32, u32)> = const { std::cell::Cell::new((0, 0, 0, 0, 0)) };
+    /// The batch of reads the reader thread is working on: when it was sent, what each read was
+    /// asked for, and the overlays left out of screen reads for it.
+    static IN_FLIGHT: RefCell<Option<Flight>> = const { RefCell::new(None) };
+    /// Reads that came back, waiting for the next sync to use them (only if the window is still
+    /// exactly where it was when the read was asked for).
+    static READY: RefCell<Vec<(ReadMeta, Under)>> = const { RefCell::new(Vec::new()) };
+    /// Windows whose own buttons the reader thread is measuring now, by window size and scale.
+    static PROBING: RefCell<HashMap<isize, (i32, i32, u32)>> = RefCell::new(HashMap::new());
     /// Per window: the screen check of the colour Lens set (`caption_known::Check`), and the
     /// window size it was made at (a resize starts it afresh).
     static CHECKS: RefCell<HashMap<isize, (known::Check, i32, i32, u32)>> = RefCell::new(HashMap::new());
@@ -421,6 +436,9 @@ unsafe fn covered(target: HWND, slot: &CaptionSlot, x: i32, y: i32, w: i32, h: i
 
 /// Traces why a waiting overlay is still hidden, once per change of reason.
 fn why_hidden(key: isize, why: &'static str) {
+    if why.is_empty() {
+        return;
+    }
     let changed = WHY.with(|w| w.borrow_mut().insert(key, why) != Some(why));
     if changed {
         trace(|| format!("wait key={key}: {why}"));
@@ -494,6 +512,106 @@ struct UnderAsk {
     /// What Lens painted at each dot's centre (overlay-local x, y, 0x00RRGGBB), to catch a read
     /// that shows the dots after all.
     dots: Vec<(i32, i32, u32)>,
+    meta: ReadMeta,
+}
+
+/// What a read was asked for: the window's frame and the overlay's rectangle then, and when.
+#[derive(Clone, Copy)]
+struct ReadMeta {
+    key: isize,
+    geo: Geo,
+    rect: (i32, i32, i32, i32),
+    asked_ms: u64,
+}
+
+/// A batch of reads on the reader thread.
+struct Flight {
+    sent_ms: u64,
+    metas: Vec<ReadMeta>,
+    /// Overlays (and covers) left out of screen reads for this batch, put back when it returns.
+    excluded: Vec<isize>,
+}
+
+/// One read for the reader thread (window handles as numbers: they cross threads).
+struct ReadJob {
+    key: isize,
+    visible: bool,
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+    dots: Vec<(i32, i32, u32)>,
+}
+
+enum Job {
+    Read { flush: bool, jobs: Vec<ReadJob> },
+    Probe { key: isize, right: i32, top: i32, w: i32, h: i32, dpi: u32 },
+}
+
+struct ReadDone {
+    unders: Vec<Under>,
+    leaks: u32,
+    clean: u32,
+}
+
+struct ProbeDone {
+    key: isize,
+    w: i32,
+    h: i32,
+    dpi: u32,
+    r: Option<(i32, i32)>,
+}
+
+static JOBS: std::sync::Mutex<Option<std::sync::mpsc::Sender<Job>>> = std::sync::Mutex::new(None);
+
+/// Hands a job to the reader thread (started on first use). Reads of the screen and questions to
+/// other apps take tens of ms; on this thread they held up following the next move.
+fn send_job(job: Job) -> bool {
+    let mut guard = JOBS.lock().unwrap_or_else(|e| e.into_inner());
+    if guard.is_none() {
+        let (tx, rx) = std::sync::mpsc::channel::<Job>();
+        let started = thread::Builder::new().name("lens-caption-reader".into()).spawn(move || {
+            while let Ok(job) = rx.recv() {
+                crate::failsafe::guard::ffi_guard("caption_engine.reader", (), || unsafe { run_job(job) });
+            }
+        });
+        if started.is_err() {
+            return false;
+        }
+        *guard = Some(tx);
+    }
+    let ok = guard.as_ref().is_some_and(|tx| tx.send(job).is_ok());
+    if !ok {
+        *guard = None;
+    }
+    ok
+}
+
+/// On the reader thread: does the job and posts the answer to the engine.
+unsafe fn run_job(job: Job) {
+    let mgr = HWND(MANAGER_HWND.load(Ordering::Relaxed) as *mut _);
+    match job {
+        Job::Read { flush, jobs } => {
+            let done = Box::new(read_batch(flush, &jobs));
+            let raw = Box::into_raw(done);
+            if mgr.0.is_null() || PostMessageW(mgr, WM_APP_READ_DONE, WPARAM(0), LPARAM(raw as isize)).is_err() {
+                drop(Box::from_raw(raw));
+            }
+        }
+        Job::Probe { key, right, top, w, h, dpi } => {
+            let hwnd = HWND(key as *mut _);
+            let t0 = std::time::Instant::now();
+            let r = paint::probe_caption_buttons(|x, y| nc_hit(hwnd, x, y), right, top, dpi as f32 / 96.0);
+            let ms = t0.elapsed().as_millis();
+            if ms >= 8 {
+                trace(|| format!("probe key={key} {ms} ms (reader)"));
+            }
+            let raw = Box::into_raw(Box::new(ProbeDone { key, w, h, dpi, r }));
+            if mgr.0.is_null() || PostMessageW(mgr, WM_APP_PROBE_DONE, WPARAM(0), LPARAM(raw as isize)).is_err() {
+                drop(Box::from_raw(raw));
+            }
+        }
+    }
 }
 
 /// Whether reading through visible overlays is allowed right now: not after it kept showing
@@ -530,25 +648,66 @@ unsafe fn see_through_allowed() -> bool {
     true
 }
 
-/// Reads under every overlay in `asks` at once. Visible overlays (and their covers) are left out
-/// of screen reads for one composed frame (`SetWindowDisplayAffinity`, then `DwmFlush` so the
-/// change has reached the screen), read, and put back; they never leave the monitor.
-unsafe fn read_under_batch(asks: &[UnderAsk]) -> Vec<Under> {
+/// Sends one batch of reads to the reader thread. Visible overlays (and their covers) are left out
+/// of screen reads first (`SetWindowDisplayAffinity`; they stay on the monitor) and put back when
+/// the batch returns.
+unsafe fn dispatch_reads(asks: Vec<UnderAsk>, now: u64) {
     let through_ok = see_through_allowed();
-    let mut excluded: Vec<HWND> = Vec::new();
-    for a in asks.iter().filter(|a| a.visible && through_ok) {
-        for h in [a.overlay, a.cover] {
-            if !h.0.is_null() && SetWindowDisplayAffinity(h, WINDOW_DISPLAY_AFFINITY(WDA_EXCLUDEFROMCAPTURE)).is_ok() {
-                excluded.push(h);
+    let mut excluded: Vec<isize> = Vec::new();
+    let mut jobs = Vec::with_capacity(asks.len());
+    let mut metas = Vec::with_capacity(asks.len());
+    for a in asks {
+        let mut visible_ok = false;
+        if a.visible && through_ok {
+            visible_ok = SetWindowDisplayAffinity(a.overlay, WINDOW_DISPLAY_AFFINITY(WDA_EXCLUDEFROMCAPTURE)).is_ok();
+            if visible_ok {
+                excluded.push(a.overlay.0 as isize);
+                if !a.cover.0.is_null() && SetWindowDisplayAffinity(a.cover, WINDOW_DISPLAY_AFFINITY(WDA_EXCLUDEFROMCAPTURE)).is_ok() {
+                    excluded.push(a.cover.0 as isize);
+                }
             }
         }
+        metas.push(a.meta);
+        // A visible overlay that couldn't be left out of the read would read itself: say so.
+        jobs.push(ReadJob { key: a.key, visible: a.visible, x: a.x, y: a.y, w: if a.visible && !visible_ok { 0 } else { a.w }, h: a.h, dots: a.dots });
     }
-    if !excluded.is_empty() {
+    let flush = !excluded.is_empty();
+    IN_FLIGHT.with(|f| *f.borrow_mut() = Some(Flight { sent_ms: now, metas, excluded }));
+    if !send_job(Job::Read { flush, jobs }) {
+        finish_flight();
+    }
+}
+
+/// The batch is back (or given up): overlays go back into screen reads.
+unsafe fn finish_flight() -> Option<Flight> {
+    let f = IN_FLIGHT.with(|f| f.borrow_mut().take())?;
+    for &h in &f.excluded {
+        let _ = SetWindowDisplayAffinity(HWND(h as *mut _), WINDOW_DISPLAY_AFFINITY(WDA_NONE));
+    }
+    Some(f)
+}
+
+/// Whether a batch of reads is out; one that never came back is given up.
+unsafe fn reads_in_flight(now: u64) -> bool {
+    let stuck = IN_FLIGHT.with(|f| f.borrow().as_ref().map(|f| now.saturating_sub(f.sent_ms) >= READ_TIMEOUT_MS));
+    match stuck {
+        Some(true) => {
+            finish_flight();
+            trace(|| "reads given up (no answer)".to_string());
+            false
+        }
+        Some(false) => true,
+        None => false,
+    }
+}
+
+/// On the reader thread: reads under every overlay of the batch, one screen read for all where the
+/// area is reasonable (reading the screen back is the slow part, not its size).
+unsafe fn read_batch(flush: bool, asks: &[ReadJob]) -> ReadDone {
+    if flush {
         let _ = DwmFlush();
     }
-    // One screen read for the whole batch where the area is reasonable (reading the screen back is
-    // the slow part, not its size), else one per overlay.
-    let readable = |a: &UnderAsk| !(a.visible && !excluded.contains(&a.overlay)) && a.w > 0 && a.h > 0;
+    let readable = |a: &ReadJob| a.w > 0 && a.h > 0;
     let (mut bx0, mut by0, mut bx1, mut by1) = (i32::MAX, i32::MAX, i32::MIN, i32::MIN);
     for a in asks.iter().filter(|a| readable(a)) {
         bx0 = bx0.min(a.x);
@@ -561,10 +720,11 @@ unsafe fn read_under_batch(asks: &[UnderAsk]) -> Vec<Under> {
     } else {
         None
     };
+    let (mut leaks, mut clean) = (0u32, 0u32);
     let mut out = Vec::with_capacity(asks.len());
     for a in asks {
         if !readable(a) {
-            out.push(Under { key: a.key, rows: None, through: true, leaked: true });
+            out.push(Under { key: a.key, rows: None, through: a.visible, leaked: true });
             continue;
         }
         let block = match &big {
@@ -580,6 +740,13 @@ unsafe fn read_under_batch(asks: &[UnderAsk]) -> Vec<Under> {
             None => capture(a.x, a.y, a.w, a.h),
         };
         let mut rows = block.as_ref().and_then(|b| track::rows_under(b, a.w as usize, a.h as usize));
+        if rows.is_none() {
+            if let Some(b) = &block {
+                if let Some((y, median, share)) = track::first_uneven_row(b, a.w as usize, a.h as usize) {
+                    trace(|| format!("uneven key={} row {y}/{}: #{median:06X} on {}% of it", a.key, a.h, (share * 100.0) as u32));
+                }
+            }
+        }
         let mut leaked = block.is_none();
         if a.visible {
             if let Some(b) = &block {
@@ -590,21 +757,18 @@ unsafe fn read_under_batch(asks: &[UnderAsk]) -> Vec<Under> {
                     .map(|&(x, y, painted)| (b[(y * a.w + x) as usize], painted))
                     .collect();
                 if track::read_shows_own_dots(&dots) {
-                    LEAKS.with(|l| l.set(l.get() + 1));
+                    leaks += 1;
                     trace(|| format!("leak key={} (read showed Lens's dots)", a.key));
                     rows = None;
                     leaked = true;
                 } else {
-                    LEAKS.with(|l| l.set(0));
+                    clean += 1;
                 }
             }
         }
         out.push(Under { key: a.key, rows, through: a.visible, leaked });
     }
-    for h in excluded {
-        let _ = SetWindowDisplayAffinity(h, WINDOW_DISPLAY_AFFINITY(WDA_NONE));
-    }
-    out
+    ReadDone { unders: out, leaks, clean }
 }
 
 /// The colour Lens paints at each dot's centre, from the rendered overlay (overlay-local x, y,
@@ -747,6 +911,9 @@ struct EnumTarget {
     /// See `CaptionSlot::inset`.
     inset: i32,
     geo: Geo,
+    /// The window's own buttons are being measured at this size (the reader thread asks the
+    /// window); its overlay waits.
+    measuring: bool,
 }
 
 unsafe extern "system" fn enum_targets_cb(hwnd: HWND, lparam: LPARAM) -> BOOL {
@@ -851,19 +1018,20 @@ unsafe fn enum_targets_cb_guarded(hwnd: HWND, lparam: LPARAM) -> BOOL {
     // hidden until it is still) or being dragged is busy answering its own move, and the answers
     // would be stale anyway. Ask once it is still.
     let unsettled = SLOTS.with(|s| s.borrow().get(&key).is_some_and(|sl| now_ms() < sl.quiet_until_ms)) || DRAGGING.with(|d| d.borrow().contains(&key));
+    // The window answers on the reader thread (a busy app can take tens of ms), never on this
+    // one: until it has, the overlay keeps the last answer and waits.
+    let mut measuring = false;
     let probed = match cached {
         Some((w, h, d, r)) if w == win_w && h == win_h && d == dpi => r,
         Some((_, _, _, r)) if unsettled => r,
         None if unsettled => None,
-        _ => {
-            let t0 = std::time::Instant::now();
-            let r = paint::probe_caption_buttons(|x, y| nc_hit(hwnd, x, y), rect.right, rect.top, dpi as f32 / 96.0);
-            let ms = t0.elapsed().as_millis();
-            if ms >= 8 {
-                trace(|| format!("probe key={key} {ms} ms"));
+        other => {
+            measuring = true;
+            let asked = PROBING.with(|p| p.borrow().get(&key) == Some(&(win_w, win_h, dpi)));
+            if !asked && send_job(Job::Probe { key, right: rect.right, top: rect.top, w: win_w, h: win_h, dpi }) {
+                PROBING.with(|p| p.borrow_mut().insert(key, (win_w, win_h, dpi)));
             }
-            PROBES.with(|p| p.borrow_mut().insert(key, (win_w, win_h, dpi, r)));
-            r
+            other.and_then(|(_, _, _, r)| r)
         }
     };
     // Caption height: Chromium browsers draw their own 38 px tab strip; otherwise DWM's own
@@ -937,6 +1105,7 @@ unsafe fn enum_targets_cb_guarded(hwnd: HWND, lparam: LPARAM) -> BOOL {
         source,
         inset,
         geo: Geo { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom, dpi, zoomed },
+        measuring,
     });
     BOOL(1)
 }
@@ -1027,6 +1196,9 @@ unsafe fn clear_all_slots() {
             LEFT_FREE.with(|p| p.borrow_mut().clear());
             AGREE.with(|p| p.borrow_mut().clear());
             CHECKS.with(|p| p.borrow_mut().clear());
+            READY.with(|p| p.borrow_mut().clear());
+            PROBING.with(|p| p.borrow_mut().clear());
+            finish_flight();
         });
     });
 }
@@ -1345,6 +1517,7 @@ unsafe fn sync_all_windows(mode: Resample) {
     // 2. Every target's slot, bottom to top, and what to read.
     let mut plans: Vec<Plan> = Vec::with_capacity(targets.len());
     let mut asks: Vec<UnderAsk> = Vec::new();
+    let in_flight = reads_in_flight(now);
     for (ti, target) in targets.iter().enumerate().rev() {
         let key = target.hwnd.0 as isize;
         // Flush with the window's top-right corner (1 px in on a normal window, so its border
@@ -1457,8 +1630,10 @@ unsafe fn sync_all_windows(mode: Resample) {
         // Hidden for long enough that the screen no longer shows it: the area under it is readable,
         // spaced out while reads keep it hidden.
         let hidden_readable = !slot.shown && now >= slot.hidden_ms + HIDDEN_SETTLE_MS && now >= slot.next_read_ms;
-        let forced = FORCE.with(|f| f.borrow_mut().remove(&key));
-        let read = !quiet
+        let forced = FORCE.with(|f| f.borrow().contains(&key));
+        let read = !in_flight
+            && !target.measuring
+            && !quiet
             && !dragging
             && !slot.blocked
             && track::readable_after_move(slot.moved_ms, now)
@@ -1471,6 +1646,7 @@ unsafe fn sync_all_windows(mode: Resample) {
                 || rr_key == Some(key));
         if read {
             slot.last_read_ms = now;
+            FORCE.with(|f| f.borrow_mut().remove(&key));
         }
         if read {
             let rows = rows_of(key, slot.h, slot.bg_rgb);
@@ -1484,14 +1660,31 @@ unsafe fn sync_all_windows(mode: Resample) {
                 w: target.cap_w,
                 h: target.cap_h,
                 dots: if slot.shown { painted_dots(slot.w, slot.pad, slot.h, &rows, slot.order, slot.style, slot.side) } else { Vec::new() },
+                meta: ReadMeta { key, geo: target.geo, rect: (x, y, target.cap_w, target.cap_h), asked_ms: now },
             });
         }
         plans.push(Plan { ti, key, slot, x, y, right_x, size_changed });
     }
 
     // 3. One batch of reads under the overlays.
+    // Reads that came back from the reader thread count only if the window and the overlay are
+    // still exactly where they were when the read was asked for, and nothing moved since.
     let t_read = std::time::Instant::now();
-    let unders: HashMap<isize, Under> = read_under_batch(&asks).into_iter().map(|u| (u.key, u)).collect();
+    let ready = READY.with(|r| std::mem::take(&mut *r.borrow_mut()));
+    let mut unders: HashMap<isize, Under> = HashMap::new();
+    for (meta, u) in ready {
+        let still = plans.iter().any(|p| {
+            p.key == meta.key
+                && targets[p.ti].geo == meta.geo
+                && (p.x, p.y, targets[p.ti].cap_w, targets[p.ti].cap_h) == meta.rect
+                && p.slot.moved_ms <= meta.asked_ms
+        });
+        if still {
+            unders.insert(meta.key, u);
+        } else {
+            trace(|| format!("read dropped key={} (window moved since)", meta.key));
+        }
+    }
     let read_ms = t_read.elapsed().as_millis() as u32;
     let t_apply = std::time::Instant::now();
     let (n_targets, n_reads) = (targets.len() as u32, asks.len() as u32);
@@ -1559,7 +1752,7 @@ unsafe fn sync_all_windows(mode: Resample) {
                 None => (fallback_rows(), may && slot.shown && old_rows.is_some()),
             },
         };
-        let mut show = show;
+        let mut show = show && !target.measuring;
         // Reads take a few ms: before showing or moving, the window must still be exactly where
         // it was measured, or the overlay waits for the next look.
         let mut moved_meanwhile = false;
@@ -1585,6 +1778,8 @@ unsafe fn sync_all_windows(mode: Resample) {
                 "dragged"
             } else if now < slot.quiet_until_ms {
                 "changing"
+            } else if target.measuring {
+                "measuring the window's own buttons"
             } else if slot.blocked {
                 "behind another window"
             } else if moved_meanwhile {
@@ -1603,7 +1798,7 @@ unsafe fn sync_all_windows(mode: Resample) {
                             "known colour: not confirmed yet"
                         }
                     }
-                    (_, None) => "waiting for a read",
+                    (_, None) => "",
                     (_, Some(u)) if u.leaked => "read showed Lens's dots",
                     (_, Some(u)) if u.rows.is_none() => "title bar not plain under the buttons",
                     (_, Some(_)) => "waiting for two reads to agree",
@@ -1683,6 +1878,9 @@ unsafe fn sync_all_windows(mode: Resample) {
     }
     if any_change {
         mark_change();
+    }
+    if !asks.is_empty() {
+        dispatch_reads(asks, now);
     }
     PHASES.with(|p| p.set((enum_ms, read_ms, t_apply.elapsed().as_millis() as u32, n_targets, n_reads)));
 }
@@ -1857,6 +2055,35 @@ unsafe fn manager_wnd_proc_guarded(
             // A setting or theme change: Lens's frame restyle runs on a debounced worker, so the
             // captions change a little after this message; keep re-reading until they settle.
             sync_all_windows(Resample::All { settle_ms: SETTLE_AFTER_CONFIG_MS });
+            LRESULT(0)
+        }
+        WM_APP_READ_DONE => {
+            let done = Box::from_raw(lparam.0 as *mut ReadDone);
+            if let Some(flight) = finish_flight() {
+                if done.leaks > 0 {
+                    LEAKS.with(|l| l.set(l.get() + done.leaks));
+                } else if done.clean > 0 {
+                    LEAKS.with(|l| l.set(0));
+                }
+                let mut ready: Vec<(ReadMeta, Under)> = Vec::with_capacity(done.unders.len());
+                for u in done.unders {
+                    if let Some(m) = flight.metas.iter().find(|m| m.key == u.key) {
+                        ready.push((*m, u));
+                    }
+                }
+                READY.with(|r| *r.borrow_mut() = ready);
+                timed_sync(Resample::Settling, "read");
+            }
+            LRESULT(0)
+        }
+        WM_APP_PROBE_DONE => {
+            let d = Box::from_raw(lparam.0 as *mut ProbeDone);
+            let asked = PROBING.with(|p| p.borrow().get(&d.key).copied());
+            if asked == Some((d.w, d.h, d.dpi)) {
+                PROBING.with(|p| p.borrow_mut().remove(&d.key));
+            }
+            PROBES.with(|p| p.borrow_mut().insert(d.key, (d.w, d.h, d.dpi, d.r)));
+            request_sync();
             LRESULT(0)
         }
         WM_APP_SYNC_SOON => {
