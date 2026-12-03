@@ -11,12 +11,16 @@ Branch: `claude/project-thread-zs9uyt` (CamptonsWorld/LensUI). Plan: [docs/plans
 - [x] 3D scenes tab in Lens Studio (`ui/ZenLab.tsx`, `ui/zen.css`; switch in `src/studio/StudioSurface.tsx`)
 - [x] docs/ZEN_SCENE_FORMAT.md (stable format for agents) + LENS_FOR_AGENTS.md rows
 - [x] Tests (`src/__tests__/zen.test.ts`) + screenshots (`node tools/parity/zen/build.mjs && node tools/parity/zen/shoot.mjs`, `ZEN_UI=1` for the Studio)
-- [x] PR opened (wave 1)
+- [x] PR opened: CamptonsWorld/LensUI PR 34 (main merged in 2026-12-03, `ready` label on, Windows e2e running; merge on green once Campton says so)
 - [x] Wave 0 Backdrop Lab fix: Creator stalls (thumbs.ts `isReady`), Open Backdrop Lab, error text, Sea horizon relit, docs/BEAUTY_STANDARDS.md
 - [x] Layered hills relit (before/after: project files zen-scenes/hills-before-after.png)
 - [x] Light beam relit (zen-scenes/beam-before-after.png)
 - [ ] Next: see on Campton's monitor; Gradient looks light direction option (BEAUTY_STANDARDS §5)
 - [ ] Wave 2+: see the plan (MCP `lens_scene_create`, `/scene`, `.lensscene` files, per-screen pause)
+
+## Saving usage
+
+Campton's weekly limits are close (2026-12-03). Pick the next step on the PC where you can, not in the cloud. Docs and before/after images are copied to `Desktop\LensUI-handoff\zen-scenes`.
 
 ## Gotchas
 
