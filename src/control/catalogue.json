@@ -92,11 +92,11 @@
     "Top bar": 8,
     "Wallpaper & Playground": 21,
     "Widgets": 2,
-    "Window frames": 8,
+    "Window frames": 9,
     "Window styling": 9,
     "Workspaces & tiling": 10
   },
-  "count": 255,
+  "count": 256,
   "entries": [
     {
       "capability": "change_settings",
@@ -3992,6 +3992,21 @@
       "schema": {
         "maxLength": 400,
         "type": "string"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_look",
+      "category": "Window frames",
+      "default": true,
+      "description": "Chrome, Edge, VS Code and other apps draw their own title bar. Lens matches its colour, or steps aside if it can't. Off keeps Windows' own buttons there.",
+      "example": "{\"args\":{\"changes\":{\"windowControls.customTitleBars\":false}},\"tool\":\"lens_set\"}",
+      "label": "Window buttons on apps with their own title bar",
+      "path": "windowControls.customTitleBars",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "type": "boolean"
       },
       "store": "config"
     },

@@ -206,6 +206,7 @@ pub const FIELDS: &[(&str, &str, &str, &str)] = &[
     ("windowControls.order", "Window button order", "Order of the window buttons.", r#"{"enum":["yellow-green-red","green-yellow-red","red-yellow-green"]}"#),
     ("windowControls.position", "Window button side", "Which side window buttons sit on. Left is used where a title bar is free there; apps with tabs or tools in the title bar keep them on the right.", r#"{"enum":["top-right","top-left"]}"#),
     ("windowControls.excludedProcesses", "Apps without window buttons", "Apps Lens never draws its window buttons over, by file name (notepad.exe). Anti-cheat games and fullscreen apps are always left alone.", "{}"),
+    ("windowControls.customTitleBars", "Window buttons on apps with their own title bar", "Chrome, Edge, VS Code and other apps draw their own title bar. Lens matches its colour, or steps aside if it can't. Off keeps Windows' own buttons there.", "{}"),
     ("windowControls.holdToSize", "Hold the green button for sizes", "Press and hold (or right-click) a window's green button for halves, thirds, quarters, exact sizes and other monitors. A plain click still maximises.", "{}"),
     ("windowControls.frameStyle", "Window frame", "The frame style drawn around app windows.", r#"{"enum":["accent-glow","obsidian-hairline","neon","none"]}"#),
     ("iconStyle.theme", "Icon style", "How app icons are styled.", r#"{"enum":["obsidian-squircle","frosted-glass","monochrome","accent-duotone","native"]}"#),
