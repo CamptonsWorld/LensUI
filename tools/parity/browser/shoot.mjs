@@ -14,7 +14,7 @@ const AAA = ["reader", "newtab", "newtab-empty", "suggest", "loading", "error-dn
 const ONLY = process.env.PARITY_SCENES?.split(",");
 const ALL_SCENES = ["sidebar", "sidebar-stack", "sidebar-many", "sidebar-plan", "sidebar-stack-plan", "sidebar-right", "frame", "agent", "approval", "transcript", "address", "customise", "import", "ai", "timeline", "results", "aioff", "horizontal", "locked", "presentation", ...AAA, "split", "split-drop", "shield", "shield-off", "import-arc",
   "tabs-vertical", "tabs-curved", "tabs-joined", "tabs-compact", "tabs-dynamic", "tabs-merged", "tabs-customise",
-  "setup-welcome", "setup-tour", "setup-tour-colour", "newtab-aurora", "newtab-paper", "tabs-tint", "setup-import", "setup-look", "setup-privacy", "setup-ai", "setup-done"];
+  "setup-welcome", "setup-tour", "setup-tour-colour", "newtab-aurora", "newtab-paper", "tabs-tint", "setup-import", "setup-look", "setup-look-sidebar", "setup-theme", "setup-theme-light", "setup-privacy", "setup-ai", "setup-done"];
 const SCENES = ONLY ? ALL_SCENES.filter((s) => ONLY.includes(s)) : ALL_SCENES;
 const SIZES = { presentation: [1440, 1720] };
 const PRESETS = (process.env.PARITY_PRESETS || "obsidian,alabaster-daylight").split(",");

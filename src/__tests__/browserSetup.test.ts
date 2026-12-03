@@ -1,6 +1,8 @@
 // Lens Browser setup: nothing changes until Done; Skip writes only "seen"; the summary is plain.
 import { describe, expect, test } from "bun:test";
-import { applyDraft, initialDraft, SEARCH_ENGINES, SENDS, skipSettings, stepAfter, STEPS, summary } from "../browser/setupFlow";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { applyDraft, initialDraft, previewAppearance, SEARCH_ENGINES, SENDS, skipSettings, stepAfter, STEPS, summary } from "../browser/setupFlow";
 import type { BrowserSettings } from "../browser/api";
 
 const base: BrowserSettings = { sleepAfterMin: 15, maxLiveTabs: 6, searchUrl: "https://duckduckgo.com/?q={q}", blockTrackers: true, lensContextMenu: true, defaultZoom: 1, pageMarks: true, setupSeen: false };
@@ -34,14 +36,30 @@ describe("browser setup", () => {
     expect(SEARCH_ENGINES.every((e) => e.url.includes("{q}") && e.url.startsWith("https://"))).toBe(true);
     expect(SEARCH_ENGINES.some((e) => /recommend/i.test(e.note))).toBe(false);
   });
-  test("steps go forward and back, clamped; five choices and a summary", () => {
-    expect(STEPS.length).toBe(6);
+  test("steps go forward and back, clamped; one choice per screen and a summary", () => {
+    expect(STEPS).toEqual(["welcome", "import", "look", "theme", "privacy", "ai", "done"]);
     expect(stepAfter("welcome", -1)).toBe("welcome");
     expect(stepAfter("ai", 1)).toBe("done");
     expect(stepAfter("done", 1)).toBe("done");
     const lines = summary({ ...initialDraft(base), importFrom: { browser: "arc", profile: "arc", label: "Arc" } }, base);
     expect(lines[0]).toContain("Arc");
     expect(lines.some((l) => /unchanged/.test(l))).toBe(true);
+  });
+  test("a picked theme shows at once, and only the theme's own fields change", () => {
+    const d = { ...initialDraft(base), theme: "aurora", tabsLayout: "horizontal" as const };
+    const a = previewAppearance(base, d);
+    expect(a.theme).toBe("aurora");
+    expect(a.scheme).toBe("dark");
+    expect(a.backdrop).toBe("aurora");
+    expect(a.tabsLayout).toBe("vertical"); // tabs change on Done, not behind the setup
+    expect(previewAppearance(base, initialDraft(base)).theme).toBe("lens");
+  });
+  test("every engine has a monogram mark with its own colour", () => {
+    const css = readFileSync(join(import.meta.dir, "../browser/Browser.css"), "utf8");
+    for (const e of SEARCH_ENGINES) {
+      expect(e.letter.length).toBe(1);
+      expect(css).toContain(`.lb-engine-mark[data-engine="${e.id}"]`);
+    }
   });
   test("what Lens Browser sends is spelled out", () => {
     expect(SENDS.map((s) => s.to)).toEqual(["easylist.to", "the site you visited", "github.com (Lens releases)"]);

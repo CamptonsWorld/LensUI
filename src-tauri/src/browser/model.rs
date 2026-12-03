@@ -143,6 +143,9 @@ pub struct Appearance {
     pub sidebar: SidebarPrefs,
     /// How the reader view sets its text.
     pub reader: ReaderPrefs,
+    /// The window frame: "unified" (Lens's traffic lights in the tab/toolbar row, no Windows
+    /// title bar; the default) or "windows" (the standard Windows title bar).
+    pub frame: String,
 }
 
 impl Default for Appearance {
@@ -161,9 +164,13 @@ impl Default for Appearance {
             tab_tint: false,
             sidebar: SidebarPrefs::default(),
             reader: ReaderPrefs::default(),
+            frame: "unified".into(),
         }
     }
 }
+
+/// Window frames for Lens Browser (src/browser/windowFrame.ts FRAMES).
+pub const FRAMES: [&str; 2] = ["unified", "windows"];
 
 /// New-tab backdrops (src/browser/themes.ts BACKDROPS; a test keeps the two lists equal).
 pub const BACKDROPS: [&str; 9] = ["none", "halo", "aurora", "dusk", "ocean", "forest", "ember", "spectrum", "grid"];
@@ -1223,6 +1230,9 @@ impl BrowserState {
         }
         if !BACKDROPS.contains(&a.backdrop.as_str()) {
             a.backdrop = d.backdrop;
+        }
+        if !FRAMES.contains(&a.frame.as_str()) {
+            a.frame = d.frame.clone();
         }
         if a.theme.as_deref().is_some_and(|t| t.len() > 32 || !t.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')) {
             a.theme = None;

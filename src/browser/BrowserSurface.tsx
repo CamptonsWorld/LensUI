@@ -48,6 +48,8 @@ import { askSummary, gateFor, isMagicEvent, planFor, type MagicEvent, type Magic
 import { safetyCheck } from "../agentsafe/contract";
 import { snipAnalyze, snipExport } from "../snip/api";
 import { ApprovalCard, requestForProposal, type ApprovalRequest } from "../approval";
+import { WindowButtons } from "./WindowButtons";
+import { buttonsHost, frameOf } from "./windowFrame";
 
 type Panel = "ask" | "transcript" | "downloads" | "history" | "bookmarks" | "notes" | "customise" | "import" | "ai" | null;
 
@@ -171,7 +173,7 @@ const TYPEFACES: Record<Appearance["typeface"], string> = {
 };
 
 export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
-  useLensState();
+  const { config } = useLensState();
   const [view, setView] = useState<BrowserView | null>(initial?.view ?? null);
   const [panel, setPanel] = useState<Panel>(initial?.panel === undefined ? "ask" : initial.panel);
   const [sideOpen, setSideOpen] = useState(true);
@@ -211,7 +213,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const s = view?.state;
   const tab = s?.tabs.find((t) => t.id === s.activeTab) ?? null;
   const url = tab?.url ?? "";
-  const appearance: Appearance = { ...DEFAULT_APPEARANCE, ...(s?.settings.appearance ?? {}) };
+  // While setup is open, the theme and tabs being picked show at once (nothing is saved until Done).
+  const [setupLook, setSetupLook] = useState<Appearance | null>(null);
+  const appearance: Appearance = { ...DEFAULT_APPEARANCE, ...(s?.settings.appearance ?? {}), ...(setupLook ?? {}) };
   const accentVars = useScopedAccent(browserAccentLook(appearance));
   const ai: BrowserAi = { ...DEFAULT_BROWSER_AI, ...(s?.settings.ai ?? {}) };
   const aiOn = ai.enabled;
@@ -845,6 +849,10 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     "--lb-side": `${sidePrefs.mode === "stack" ? 56 : sidePrefs.width}px`,
     ...cssVars(geo),
   } as React.CSSProperties;
+  // The window frame: Lens's traffic lights at the start of whichever row owns the top-left corner.
+  const host = buttonsHost({ frame: frameOf(appearance), sideOpen, horizontal, sideMode: sidePrefs.mode, side: sidePrefs.side, firstRow: geo.rows[0] });
+  const winButtons = <WindowButtons styleVariant={config?.windowControls?.style} />;
+  const lead = (where: typeof host) => (host === where ? winButtons : null);
   const sleeping = s.tabs.filter((t) => t.life === "sleeping" && !t.archivedMs).length;
   const audible = s.tabs.find((t) => t.audible && t.spaceId === s.activeSpace && t.id !== s.activeTab);
 
@@ -937,6 +945,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
 
   const strip = horizontal ? (
     <TabStrip
+      lead={lead("strip")}
       state={s}
       style={tabStyle}
       addressSlot={geo.merged ? addressBox : undefined}
@@ -971,6 +980,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     >
       {sideOpen && !horizontal ? (
         <Sidebar
+          lead={lead("side")}
           view={view}
           chats={aiOn ? initial?.chats ?? [] : []}
           activeChat={null}
@@ -1015,6 +1025,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       <main className="lb-main">
         {horizontal && geo.rows[0] === "strip" ? strip : null}
         <header className={`lb-top lb-top-${geo.mode}`} data-tauri-drag-region>
+          {lead("top")}
           {sideOpen && !horizontal ? null : (
             <button data-weight="medium" className={`lb-icon-btn${homeChat ? " lb-orb-btn" : ""}`} aria-label={homeChat ? "Show Lens sidebar" : "Show sidebar"} onClick={() => { setSideOpen(true); if (horizontal) saveSettings({ appearance: { ...appearance, tabsLayout: "vertical" } }); }}>
               {homeChat ? <span className="lb-orb"><LensCloud /></span> : <PanelLeft size={16} />}
@@ -1328,7 +1339,10 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           settings={s.settings}
           seed={initial?.setup}
           live={live}
+          buttons={frameOf(appearance) === "unified" ? winButtons : null}
+          onPreview={setSetupLook}
           onFinish={(next, from) => {
+            setSetupLook(null);
             setSetupDismissed(true);
             setView({ ...view, state: { ...s, settings: next } });
             if (!live) return;

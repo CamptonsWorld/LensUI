@@ -7,6 +7,14 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 ## [Unreleased]
 
+### Changed
+
+- **Lens Browser's first-run setup is full screen and much calmer.** The welcome is now a greeting and one button (plus an optional tour); each step after it shows one choice, and its parts arrive one by one. Tabs and theme are separate steps.
+- **See how tabs will really look.** The tabs step shows a full-size preview of the browser in each style, with the left sidebar marked as recommended (it stays the default).
+- **Themes apply as you pick them** during setup: the whole setup takes the theme's colours and backdrop at once.
+- **Privacy step dressed up:** a shield card for ad and tracker blocking, and each search engine with its initial on its own colour.
+- **Lens Browser has one header and Lens's own window buttons by default.** The Windows title bar is gone; close, minimise and zoom sit top-left in the sidebar, tab strip or toolbar, and that row moves the window (drag, snap, double-click to maximise). Make it yours › Window › "Windows title bar" brings the old frame back.
+
 ### Removed
 
 - The small round × that appeared on a running app's Dock icon when you hovered it. It was too easy to hit by accident. Close apps from the icon's right-click menu (Close window / Close all windows) or from the hover card.

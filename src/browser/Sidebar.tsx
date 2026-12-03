@@ -18,6 +18,8 @@ export interface ChatRef {
 }
 
 interface Props {
+  /** Drawn first in the top row: the window's traffic lights when the sidebar owns the corner. */
+  lead?: React.ReactNode;
   view: BrowserView;
   chats: ChatRef[];
   activeChat: string | null;
@@ -262,7 +264,8 @@ export function Sidebar(props: Props) {
 
   return (
     <nav className={`lb-side${stack ? " is-stack" : ""}`} aria-label="Tabs and spaces">
-      <div className="lb-side-top">
+      <div className="lb-side-top" data-tauri-drag-region>
+        {props.lead}
         {stack ? null : (
           <button data-weight="medium" className="lb-space-btn" aria-label={`Space: ${space?.name ?? "Space"}. Switch space`} onClick={() => {
             const i = s.spaces.findIndex((x) => x.id === s.activeSpace);

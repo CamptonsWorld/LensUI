@@ -117,6 +117,7 @@ src/browser/SitePermissions.tsx
 src/browser/SplitView.tsx
 src/browser/TabStrip.tsx
 src/browser/TranscriptPanel.tsx
+src/browser/WindowButtons.tsx
 src/cleaner/CleanerApp.tsx
 src/cleaner/CleanerSurface.tsx
 src/cleaner/Cleanup.tsx
