@@ -72,3 +72,56 @@ export function applyPatch<T>(base: T, patch: ConfigPatch | null): T {
   }
   return out as T;
 }
+
+// ----- Which copy an edit was made from -----
+//
+// Controls build their change from the settings they were rendered with: `updateConfig({ ...config,
+// x })`. A control whose closure is older than the newest settings (a slider that commits 140 ms
+// after the last drag, a picker that applies once clicks settle, a handler kept in a ref) used to
+// hand over a copy that still held the old values of everything changed since. Diffed against the
+// newest settings, those old values went out as changes too: drag a slider, click a switch, and
+// the slider's late commit switched it back. That is the "I clicked it and it didn't stick" bug.
+//
+// The fix: diff an edit against the copy it was made from. Every copy a window shows gets its own
+// top-level objects (`freshTop`), and an edit keeps the objects it didn't touch (`{ ...config }`),
+// so the copy whose objects the edit still holds is the one it came from (`pickBase`).
+
+const freshValue = (v: unknown): unknown => (Array.isArray(v) ? [...v] : isObject(v) ? { ...v } : v);
+
+/** A copy of `c` whose top-level objects and arrays are new (their contents are shared). */
+export function freshTop<T>(c: T): T {
+  if (!isObject(c)) return c;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(c)) out[k] = freshValue(v);
+  return out as T;
+}
+
+/**
+ * The copy in `shownCopies` (oldest first) that `next` was built from: the newest copy that holds
+ * every top-level object `next` shares with any shown copy. Null when no single copy does (a deep
+ * copy, or an edit that puts back objects from an older copy on purpose, as "go back to the first
+ * theme" does): the caller then falls back to the newest copy.
+ */
+export function pickBase<T>(next: T, shownCopies: readonly T[]): T | null {
+  if (!isObject(next)) return null;
+  const copies = (shownCopies as readonly unknown[]).filter(isObject);
+  const shared = Object.entries(next).filter(
+    ([k, v]) => typeof v === "object" && v !== null && copies.some((c) => c[k] === v),
+  );
+  if (!shared.length) return null;
+  for (let i = copies.length - 1; i >= 0; i--) {
+    const c = copies[i];
+    if (shared.every(([k, v]) => c[k] === v)) return c as unknown as T;
+  }
+  return null;
+}
+
+/**
+ * `incoming` (an edit) as a change to `newest`: what the edit changed relative to the copy it was
+ * made from, laid over the newest settings. With nothing shown yet, `incoming` as it is.
+ */
+export function rebaseEdit<T>(incoming: T, newest: T | null, shownCopies: readonly T[]): T {
+  if (!newest) return incoming;
+  const base = pickBase(incoming, shownCopies) ?? newest;
+  return applyPatch(newest, diffConfig(base, incoming));
+}

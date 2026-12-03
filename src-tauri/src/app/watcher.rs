@@ -80,6 +80,8 @@ pub(crate) fn resize_dock_window(app: &AppHandle, cfg: &LensConfig) {
     };
     let (x, y, w, h) = dock_window_target(cfg, (pos.x, pos.y), (size.width, size.height), bottom_edge, scale);
     crate::app::place::place_window(&dock, x, y, w, h);
+    // The Docks on the other displays share the measured depth: they follow.
+    crate::app::extra_docks::place_existing(app, cfg);
 }
 
 /// Whether the auto-hide watcher currently has the Top Bar shown (the shared one-owner flag).
@@ -149,6 +151,10 @@ pub(crate) fn position_dock_and_bars(app: &AppHandle, cfg: &LensConfig) {
                 pos.x, pos.y, size.width, bar_h + extra_h
             );
         }
+        // "Every display": the other displays' Docks take the same edge, size and style at once
+        // (they used to keep their old strip until a display was plugged in or out).
+        crate::app::extra_docks::place_existing(app, cfg);
+
         // "Top Bar on every monitor": the extra bars make room for the main one wherever it is.
         if cfg.func.per_monitor_bars {
             crate::app::integration::place_extra_topbars(app, cfg, (pos.x, pos.y));
@@ -571,8 +577,11 @@ pub(crate) fn spawn_watcher(
                 // already-hidden taskbar ~2x/s made Explorer relayout the desktop (flicker).
                 // Only while the Dock is up: before Lens takes over the desktop at start-up, and
                 // after the load guard gave the taskbar back, the taskbar stays.
+                // Not while the guardian has brought it back because Lens's UI stopped answering:
+                // it takes its marker away when Lens recovers, and then this hides it again.
                 if cfg.func.hide_native_taskbar
                     && tick % 8 == 0
+                    && !crate::guardian::hang_restore_active()
                     && crate::app::loadguard::may_show("dock")
                     && win_taskbar::native_taskbar_visible()
                 {
@@ -1017,6 +1026,13 @@ pub(crate) fn spawn_watcher(
                         } else {
                             topbar_halo_sent = None;
                             }
+                        } else if topbar_win.is_visible().unwrap_or(false) {
+                            // Top Bar switched off: keep it off. A pass that read the config just
+                            // before the save could show it again after the save hid it, and
+                            // nothing hid it after that (the switch looked broken; caught by
+                            // tests/e2e/settings-apply.mjs, topbar-enable).
+                            crate::app::place::set_click_through(&topbar_win, true);
+                            crate::app::place::hide_window(&topbar_win);
                         }
                     }
 
