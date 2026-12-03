@@ -749,6 +749,16 @@ async function waitDesk(page, sel = "#lab-desk") {
       const retro = await D(() => [...document.querySelectorAll("#theme-gallery .tg-strip button")].filter((b) => !b.hidden).length);
       expect(retro === 4 && (await D(() => document.querySelector(".tg-of").textContent)) === "04", "the gallery's style filters narrow the looks", String(retro));
       await page.click('#theme-gallery [data-fam="all"]');
+      // The look on show is a little desktop: its taskbar opens a window in the look's own chrome.
+      await page.evaluate(() => window.lensSite.gallery.go(4));
+      await page.waitForTimeout(1200);
+      const desk = await D(() => {
+        const h = document.querySelector("#theme-gallery .tg-slide:not(.leave) .tl-hit"); if (!h) return null;
+        const n = () => h.parentElement.querySelectorAll('.tsc [data-tl="win"]').length, before = n();
+        h.querySelector('.tl-dock[aria-label="Open Browser"]')?.click();
+        return { buttons: h.querySelectorAll(".tl-p").length, before, after: n(), artInert: h.parentElement.querySelector(".tsc").inert };
+      });
+      expect(desk && desk.buttons > 10 && desk.after === desk.before + 1 && desk.artInert, "the look on show works as a desktop: its taskbar opens a window in the look's own chrome", JSON.stringify(desk));
       await page.click("#theme-gallery [data-try]");
       expect(await page.waitForFunction(() => window.lensSite.lab.committed?.p?.id === window.lensSite.gallery.current.pack, null, { timeout: 5000 }).then(() => true, () => false), "Try on the demo desk puts the look's real theme on the lab desk");
       // The click scrolls the desk into view under a resting pointer: the theme pick that lands under
