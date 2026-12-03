@@ -1723,3 +1723,19 @@
 .lb-side-top .lb-space-btn > span:nth-child(2) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lb-side-top > .lb-icon-btn { flex: none; }
 .lb-side-top .lb-hspace-wrap { min-width: 0; }
+
+/* Agent Space in a chat (docs/plans/agent-space.md wave 3): the run's extras (answer, result
+   cards, Take over, Retry) sit inside the panel in one column. */
+.lb-agent .as + .as,
+.lb-agent .lb-msg + .as,
+.lb-agent .as + .lb-msg {
+  margin-top: 10px;
+}
+.lb-run-extras {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.lb-run-extras .lb-run-controls {
+  margin: 0;
+}

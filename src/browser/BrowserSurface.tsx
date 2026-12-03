@@ -1052,7 +1052,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   );
 
   // Every chat opened this session stays mounted (hidden when another view is in front), so a task keeps
-  // running and its "Needs your OK" card still floats over the page.
+  // running and its "Needs your OK" card still floats over the page. In front, the card sits inside the
+  // chat's Agent Space instead, so it never covers the run it belongs to.
   const chatPanels = aiOn
     ? mounted.map((id) => {
         const stored = chats.find((c) => c.id === id);
@@ -1066,7 +1067,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               now={initial?.now}
               acting={tab ? { tabId: tab.id, url: tab.url, title: tab.title, kept: Math.max(0, view.live.length - 1) } : null}
               onOpenUrl={(u) => void go(u, true)}
-              floatOk
+              floatOk={!front}
               onItems={(items) => { if (live) setChats((list) => upsertChat(list, id, items)); }}
             />
           </div>
