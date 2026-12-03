@@ -69,6 +69,7 @@ pub const RULES: &[Rule] = &[
     r("appSummon", "Summon keys", C::ChangeSettings, K),
     r("dndSchedule", "Do Not Disturb", C::QuickSettings, L),
     r("command", "Command & Shelf", C::ChangeSettings, L),
+    r("typing", "Typing", C::ChangeSettings, L),
     // Lens Mobile and camera gestures: an AI may tune them, but never switch on remote control or
     // the camera, or widen what a phone may do.
     r("mobile", "Lens Mobile", C::ChangeSettings, K),
@@ -315,7 +316,7 @@ pub fn leaves(v: &Value, prefix: &str, out: &mut Vec<(String, Value)>) {
 fn is_free_map(path: &str) -> bool {
     matches!(
         path,
-        "dock.iconSizes" | "wallpaper.workspaceScenes" | "wallpaper.sceneOptions" | "command" | "desktopGroups" | "selectionBar.hotkeys" | "selectionBar.perApp" | "selectionBar.providers"
+        "dock.iconSizes" | "wallpaper.workspaceScenes" | "wallpaper.sceneOptions" | "command" | "desktopGroups" | "selectionBar.hotkeys" | "selectionBar.perApp" | "selectionBar.providers" | "typing"
     )
 }
 

@@ -3572,6 +3572,19 @@
       "store": "config"
     },
     {
+      "capability": "change_settings",
+      "category": "Typing",
+      "default": null,
+      "description": "Sets the typing option under Typing.",
+      "example": "{\"args\":{\"changes\":{\"typing\":null}},\"tool\":\"lens_set\"}",
+      "label": "Typing",
+      "path": "typing",
+      "reversible": true,
+      "risk": "low",
+      "schema": {},
+      "store": "config"
+    },
+    {
       "capability": "destructive",
       "category": "Internal",
       "default": "",
