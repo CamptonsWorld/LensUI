@@ -66,13 +66,14 @@
     }
   ],
   "categories": {
-    "AI access": 16,
+    "AI access": 17,
     "Alt+drag": 6,
     "Behaviour": 20,
     "Camera gestures": 4,
     "Clipboard": 10,
     "Command & Shelf": 1,
     "Desktop": 1,
+    "Desktop pet": 12,
     "Do Not Disturb": 3,
     "Dock": 28,
     "Hot corners": 8,
@@ -95,7 +96,7 @@
     "Window styling": 9,
     "Workspaces & tiling": 10
   },
-  "count": 242,
+  "count": 255,
   "entries": [
     {
       "capability": "change_settings",
@@ -200,6 +201,21 @@
       "example": "{\"args\":{\"changes\":{\"ai.enabled\":true}},\"tool\":\"lens_set\"}",
       "label": "Enabled",
       "path": "ai.enabled",
+      "reversible": true,
+      "risk": "blocked",
+      "schema": {
+        "type": "boolean"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "destructive",
+      "category": "AI access",
+      "default": false,
+      "description": "Sets the living_context option under AI access.",
+      "example": "{\"args\":{\"changes\":{\"ai.living_context\":true}},\"tool\":\"lens_set\"}",
+      "label": "Living_context",
+      "path": "ai.living_context",
       "reversible": true,
       "risk": "blocked",
       "schema": {
@@ -2287,6 +2303,199 @@
       "store": "config"
     },
     {
+      "capability": "destructive",
+      "category": "Desktop pet",
+      "default": null,
+      "description": "The pet on your desktop, chosen in Settings › Pets.",
+      "example": "{\"args\":{\"changes\":{\"pet.active\":null}},\"tool\":\"lens_set\"}",
+      "label": "Adopted pet",
+      "path": "pet.active",
+      "reversible": true,
+      "risk": "blocked",
+      "schema": {},
+      "store": "config"
+    },
+    {
+      "capability": "change_settings",
+      "category": "Desktop pet",
+      "default": "home",
+      "description": "At Showtime the pet may visit every display, or stay on the main display.",
+      "example": "{\"args\":{\"changes\":{\"pet.displays\":\"all\"}},\"tool\":\"lens_set\"}",
+      "label": "Pet displays",
+      "path": "pet.displays",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "enum": [
+          "home",
+          "all"
+        ],
+        "maxLength": 400,
+        "type": "string"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_settings",
+      "category": "Desktop pet",
+      "default": false,
+      "description": "Shows your adopted pet on the desktop. Off until you adopt one; it hides itself in games, full screen apps and presentations.",
+      "example": "{\"args\":{\"changes\":{\"pet.enabled\":true}},\"tool\":\"lens_set\"}",
+      "label": "Desktop pet",
+      "path": "pet.enabled",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "type": "boolean"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_settings",
+      "category": "Desktop pet",
+      "default": "passive",
+      "description": "How much of the pet you see: Off, Resting (sits still), Passive (small life at home), Lively (walks along the Dock, Top Bar and windows) or Showtime (roams and plays).",
+      "example": "{\"args\":{\"changes\":{\"pet.level\":\"off\"}},\"tool\":\"lens_set\"}",
+      "label": "How lively the pet is",
+      "path": "pet.level",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "enum": [
+          "off",
+          "resting",
+          "passive",
+          "lively",
+          "showtime"
+        ],
+        "maxLength": 400,
+        "type": "string"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_settings",
+      "category": "Desktop pet",
+      "default": true,
+      "description": "The pet acts out what Lens Magic is doing: thinking, working, needs your OK, done.",
+      "example": "{\"args\":{\"changes\":{\"pet.magicBody\":false}},\"tool\":\"lens_set\"}",
+      "label": "Pet shows Lens Magic",
+      "path": "pet.magicBody",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "type": "boolean"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_settings",
+      "category": "Desktop pet",
+      "default": true,
+      "description": "On battery the pet stays at Passive or below.",
+      "example": "{\"args\":{\"changes\":{\"pet.pauseOnBattery\":false}},\"tool\":\"lens_set\"}",
+      "label": "Pause pet on battery",
+      "path": "pet.pauseOnBattery",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "type": "boolean"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_settings",
+      "category": "Desktop pet",
+      "default": false,
+      "description": "Small sounds from the pet. Off by default.",
+      "example": "{\"args\":{\"changes\":{\"pet.sounds\":true}},\"tool\":\"lens_set\"}",
+      "label": "Pet sounds",
+      "path": "pet.sounds",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "type": "boolean"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_settings",
+      "category": "Desktop pet",
+      "default": false,
+      "description": "A one-line bubble over the pet with what Lens Magic is doing, like Needs your OK. Off by default.",
+      "example": "{\"args\":{\"changes\":{\"pet.speech\":true}},\"tool\":\"lens_set\"}",
+      "label": "Pet speech",
+      "path": "pet.speech",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "type": "boolean"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_settings",
+      "category": "Desktop pet",
+      "default": true,
+      "description": "The pet may stand and walk on the Dock.",
+      "example": "{\"args\":{\"changes\":{\"pet.walkOn.dock\":false}},\"tool\":\"lens_set\"}",
+      "label": "Pet walks on the Dock",
+      "path": "pet.walkOn.dock",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "type": "boolean"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_settings",
+      "category": "Desktop pet",
+      "default": true,
+      "description": "The pet may stand and walk on the Top Bar.",
+      "example": "{\"args\":{\"changes\":{\"pet.walkOn.topbar\":false}},\"tool\":\"lens_set\"}",
+      "label": "Pet walks on the Top Bar",
+      "path": "pet.walkOn.topbar",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "type": "boolean"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_settings",
+      "category": "Desktop pet",
+      "default": true,
+      "description": "The pet may stand on the tops of your windows and climb their sides.",
+      "example": "{\"args\":{\"changes\":{\"pet.walkOn.windows\":false}},\"tool\":\"lens_set\"}",
+      "label": "Pet walks on windows",
+      "path": "pet.walkOn.windows",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "type": "boolean"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_settings",
+      "category": "Desktop pet",
+      "default": 0,
+      "description": "Whole-number zoom on top of your display scaling, 1 to 4; 0 picks it for you.",
+      "example": "{\"args\":{\"changes\":{\"pet.zoom\":2}},\"tool\":\"lens_set\"}",
+      "label": "Pet size",
+      "path": "pet.zoom",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "maximum": 4,
+        "minimum": 0,
+        "type": "integer"
+      },
+      "store": "config"
+    },
+    {
       "capability": "change_settings",
       "category": "Selection bar",
       "default": [
@@ -4256,6 +4465,21 @@
       "capability": "type_text",
       "description": "Clicks, types into or selects an element from a snapshot, or submits a form. The user sees exactly where it'll click; submitting always asks. Payments, sign-in, card numbers and CAPTCHAs are never done.",
       "name": "lens_browser_act"
+    },
+    {
+      "capability": "read_settings",
+      "description": "Lists the user's desktop pets (id, name, body, size), which one is adopted, and the pet settings (on or off, liveliness level).",
+      "name": "lens_pet_list"
+    },
+    {
+      "capability": "change_settings",
+      "description": "Designs a desktop pet from a PetSpec JSON object (read the lens://pet/spec resource for the format and art direction: cosy original pixel creatures, colours as #rrggbb, no links). Lens draws every pose itself. The pet arrives as a preview the user keeps or discards in Lens; it never replaces their current pet.",
+      "name": "lens_pet_create"
+    },
+    {
+      "capability": "change_settings",
+      "description": "Sets how lively the desktop pet is: off, resting (sits still), passive (small life at home), lively (walks along the Dock, Top Bar and windows) or showtime (roams and plays). Lens still calms it down by itself in games, full screen apps, meetings and Do Not Disturb. One undo.",
+      "name": "lens_pet_set_level"
     }
   ]
 }

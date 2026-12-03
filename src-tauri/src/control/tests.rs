@@ -618,6 +618,7 @@ fn mcp_tool_list_snapshot() {
             "lens_list_settings", "lens_get", "lens_set", "lens_windows", "lens_window_action", "lens_app", "lens_shelf",
             "lens_apply_preset", "lens_undo", "lens_snapshot_save", "lens_snapshot_restore", "lens_browser_tabs",
             "lens_browser_read", "lens_browser_screenshot", "lens_browser_transcript", "lens_browser_navigate", "lens_browser_act",
+            "lens_pet_list", "lens_pet_create", "lens_pet_set_level",
         ]
     );
     for d in tools::mcp_tool_defs() {
@@ -626,7 +627,7 @@ fn mcp_tool_list_snapshot() {
         assert!(d["description"].as_str().unwrap().len() > 30);
     }
     let r: Vec<String> = super::lens::resources().iter().map(|x| x["uri"].as_str().unwrap().to_string()).collect();
-    assert_eq!(r, vec!["lens://settings/catalogue", "lens://theme/current", "lens://shelf/items"]);
+    assert_eq!(r, vec!["lens://settings/catalogue", "lens://theme/current", "lens://shelf/items", "lens://pet/spec"]);
 }
 
 #[test]
@@ -918,4 +919,24 @@ fn every_mutating_lens_tool_needs_confirmation_in_app() {
     for name in LOW_ON_PURPOSE {
         assert!(tools::spec(name).is_some(), "{name} no longer exists: drop it from the exceptions");
     }
+}
+
+#[test]
+fn pet_tools_parse_and_never_replace_the_adopted_pet() {
+    let spec = json!({ "v": 1, "name": "Dusk", "body": "moth", "size": 32, "colors": { "body": "#c9b8e8", "accent": "#2f8f8a" }, "seed": 1 });
+    assert!(matches!(tools::parse("lens_pet_list", &Value::Null), Ok(Call::PetList)));
+    assert!(matches!(tools::parse("lens_pet_create", &json!({ "spec": spec })), Ok(Call::PetCreate(_))));
+    assert!(tools::parse("lens_pet_create", &json!({ "spec": "a moth" })).is_err());
+    assert!(tools::parse("lens_pet_create", &json!({})).is_err());
+    match tools::parse("lens_pet_set_level", &json!({ "level": "Lively" })) {
+        Ok(Call::Set { changes }) => assert_eq!(changes["pet.level"], "lively"),
+        other => panic!("{other:?}"),
+    }
+    assert!(tools::parse("lens_pet_set_level", &json!({ "level": "extreme" })).is_err());
+    // Setting the level goes through the catalogue (one approval, one undo); the adopted pet can't
+    // be changed by an AI app at all.
+    let e = engine();
+    assert_eq!(e.entry("pet.level").unwrap().risk, Risk::Low);
+    assert_eq!(e.entry("pet.active").unwrap().risk, Risk::Blocked);
+    assert_eq!(tools::spec("lens_pet_list").map(|t| t.read_only), Some(true));
 }

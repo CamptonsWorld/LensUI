@@ -230,6 +230,8 @@ export interface LensConfig {
   mobile?: Gen.MobileConfig;
   /** Camera gestures, preview (docs/GESTURES.md). Off by default. */
   gestures?: Gen.GesturesConfig;
+  /** Lens Pets (docs/plans/pets.md). Off until a pet is adopted; same shape as PetSettings in src/pets/types.ts. */
+  pet?: Gen.PetConfig;
 }
 
 /** OS fields are optional on the frontend: older backends and the initial state omit them. */

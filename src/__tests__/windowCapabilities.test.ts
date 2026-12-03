@@ -10,7 +10,7 @@ const covered = (label: string) =>
   cap.windows.some((p) => (p.endsWith("*") ? label.startsWith(p.slice(0, -1)) : p === label));
 
 // Windows built in code (not from tauri.conf.json), with an example of each dynamic label.
-const BUILT_IN_CODE = ["lyricsline", "presence", "presencebar", "playground-idle", "dock-1", "topbar-1", "snip-pin-1", "snip-rec", "snip-recbar", "coreapp-battery"];
+const BUILT_IN_CODE = ["lyricsline", "presence", "presencebar", "playground-idle", "dock-1", "topbar-1", "snip-pin-1", "snip-rec", "snip-recbar", "coreapp-battery", "pet-main", "pet-2"];
 
 describe("window capabilities", () => {
   test("every window in tauri.conf.json is covered", () => {

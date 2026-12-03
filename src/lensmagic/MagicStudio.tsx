@@ -27,9 +27,10 @@ import {
 } from "./magicApi";
 import { oops } from "../ui/oops";
 import { Toggle } from "../ui/Toggle";
+import { Segmented } from "../ui/Segmented";
 import { invoke } from "@tauri-apps/api/core";
 import { aiSetConfig } from "../ai/client";
-import { DEFAULT_AI_CONFIG, type AiConfig } from "../ai/contract";
+import { DEFAULT_AI_CONFIG, type AiConfig, type AgentSkinId } from "../ai/contract";
 import { MAGIC_LIVING_NOTE } from "./brand";
 import { LIVING_FILE, livingGet, livingReset, livingSet, sizeMeter } from "./livingNotes";
 import "./meetMagic.css";
@@ -301,6 +302,47 @@ export const LivingNotes: React.FC = () => {
           {error}
         </div>
       )}
+    </div>
+  );
+};
+
+/** Settings › Lens Magic › Make it yours: how Magic's work looks in the Agent Space. */
+export const AgentLook: React.FC = () => {
+  const [skin, setSkin] = useState<AgentSkinId>("matte");
+  useEffect(() => {
+    readAi()
+      .then((ai) => setSkin(ai.agent_skin === "workroom" ? "workroom" : "matte"))
+      .catch(oops("load Lens Magic's settings"));
+  }, []);
+  const pick = async (next: AgentSkinId) => {
+    setSkin(next);
+    try {
+      await aiSetConfig({ ...(await readAi()), agent_skin: next });
+    } catch (e) {
+      oops("save the look")(e);
+    }
+  };
+  return (
+    <div className="cc-card ms" data-guide-id="lensmagic.look">
+      <div className="cc-row">
+        <div>
+          <div className="ms-title">How Lens shows its work</div>
+          <div className="cc-desc">
+            {skin === "workroom"
+              ? "A little pixel room where Lens's helper works on each step. If you have a pet, it takes the seat."
+              : "A calm card with the Lens orb, the steps and the answer."}
+          </div>
+        </div>
+        <Segmented<AgentSkinId>
+          label="How Lens shows its work"
+          value={skin}
+          options={[
+            { id: "matte", label: "Matte" },
+            { id: "workroom", label: "Workroom" },
+          ]}
+          onChange={(v) => void pick(v)}
+        />
+      </div>
     </div>
   );
 };

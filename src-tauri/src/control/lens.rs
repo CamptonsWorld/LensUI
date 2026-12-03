@@ -413,6 +413,19 @@ impl Desktop for LensDesktop {
     fn browser_tab(&self, tab: Option<&str>) -> Option<(String, Option<String>)> {
         crate::browser::agent_control::tab_info(tab)
     }
+
+    fn pets(&self) -> Result<Value, String> {
+        let cfg = self.cfg().pet.sanitized();
+        let pets: Vec<Value> = crate::pets::list_in(&crate::pets::pets_dir()).iter().map(crate::pets::summary).collect();
+        Ok(json!({ "pets": pets, "adopted": cfg.active, "enabled": cfg.enabled, "level": cfg.level }))
+    }
+
+    fn pet_preview(&self, spec: &Value) -> Result<String, String> {
+        let (id, spec) = crate::pets::save_preview_in(&crate::pets::pets_dir(), spec)?;
+        // The pet shelf in Lens shows it with Keep and Discard.
+        let _ = self.app.emit(crate::pets::EVT_PREVIEW, &spec);
+        Ok(id)
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -485,7 +498,7 @@ pub fn run(app: &AppHandle, client: &str, tool: &str, args: &Value, outcome_word
                     }
                 }
             }
-            if !matches!(call, Call::List { .. } | Call::Get { .. } | Call::Windows) {
+            if !matches!(call, Call::List { .. } | Call::Get { .. } | Call::Windows | Call::PetList) {
                 log(client, tool, &summary, outcome_word, o.undo_id.clone());
                 let _ = app.emit("lens://control/changed", json!({ "tool": tool, "undoId": o.undo_id }));
             }
@@ -586,11 +599,17 @@ pub fn resources() -> Vec<Value> {
         json!({ "uri": "lens://settings/catalogue", "name": "Lens settings catalogue", "description": "Every Lens setting with its path, label, description, allowed values and an example.", "mimeType": "application/json" }),
         json!({ "uri": "lens://theme/current", "name": "Current look", "description": "The current theme, Dock, window frames, borders, cursor effects and wallpaper values.", "mimeType": "application/json" }),
         json!({ "uri": "lens://shelf/items", "name": "Shelf", "description": "Items on the user's Shelf (needs \"Use Shelf\" allowed for this app).", "mimeType": "application/json" }),
+        json!({ "uri": "lens://pet/spec", "name": "Desktop pet format", "description": "How to design a Lens desktop pet for lens_pet_create: the PetSpec fields, allowed values and art direction.", "mimeType": "text/markdown" }),
     ]
 }
 
 pub fn read_resource(app: &AppHandle, client: &str, uri: &str) -> Result<Value, String> {
     let g = grants().lock().unwrap_or_else(|e| e.into_inner()).clone();
+    if uri == "lens://pet/spec" {
+        // Lens's own words about a file format: nothing of the user's.
+        log(client, "resources/read", uri, "ran", None);
+        return Ok(json!({ "contents": [{ "uri": uri, "mimeType": "text/markdown", "text": crate::pets::SPEC_RESOURCE }] }));
+    }
     let d = LensDesktop::new(app, client);
     let body = match uri {
         "lens://settings/catalogue" => {

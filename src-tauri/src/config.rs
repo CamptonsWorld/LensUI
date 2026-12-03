@@ -502,6 +502,10 @@ pub struct LensConfig {
     /// Camera gestures, preview (docs/GESTURES.md). Off by default; local only.
     #[serde(default)]
     pub gestures: crate::gestures::GesturesConfig,
+    /// Lens Pets: a desktop pet that is also Lens Magic's body (docs/plans/pets.md). Off until a
+    /// pet is adopted; mirrors `PetSettings` in src/pets/types.ts.
+    #[serde(default)]
+    pub pet: PetConfig,
 }
 
 impl Default for LensConfig {
@@ -689,6 +693,7 @@ impl Default for LensConfig {
             selection_bar: SelectionBarConfig::default(),
             mobile: Default::default(),
             gestures: Default::default(),
+            pet: PetConfig::default(),
         }
     }
 }
@@ -988,6 +993,108 @@ impl LensConfig {
 pub struct TesterConfig {
     /// Shows the "TEST BUILD <sha>" badge and enables the Mark-moment hotkey.
     pub enabled: bool,
+}
+
+/// How much of the desktop pet you see (docs/plans/pets.md §3), from quietest. The same ladder as
+/// `PetLevel` in src/pets/types.ts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum PetLevel {
+    Off,
+    Resting,
+    #[default]
+    Passive,
+    Lively,
+    Showtime,
+}
+
+/// Displays the pet may visit at Showtime: only Lens's own ("home"), or every display ("all").
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum PetDisplays {
+    #[default]
+    Home,
+    All,
+}
+
+/// Where the pet may walk.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct PetWalkOn {
+    pub dock: bool,
+    pub topbar: bool,
+    pub windows: bool,
+}
+
+impl Default for PetWalkOn {
+    fn default() -> Self {
+        Self { dock: true, topbar: true, windows: true }
+    }
+}
+
+/// Lens Pets settings (docs/plans/pets.md). Off by default: no pet window exists until a pet is
+/// adopted and the level is above Off. Mirrors `PetSettings` / `DEFAULT_PET_SETTINGS` in
+/// src/pets/types.ts. A value Lens doesn't know (a newer file, a typo) falls back to its default
+/// instead of stopping config.json from loading.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct PetConfig {
+    pub enabled: bool,
+    #[serde(deserialize_with = "lenient")]
+    pub level: PetLevel,
+    /// The adopted pet's id in the pet shelf (%APPDATA%\LensUI\pets).
+    #[serde(deserialize_with = "lenient")]
+    pub active: Option<String>,
+    /// Show Lens Magic's state through the pet.
+    pub magic_body: bool,
+    pub pause_on_battery: bool,
+    #[serde(deserialize_with = "lenient")]
+    pub walk_on: PetWalkOn,
+    /// 1..4 (integer zoom on top of display scale); 0 = automatic.
+    #[serde(deserialize_with = "lenient")]
+    pub zoom: u8,
+    pub sounds: bool,
+    #[serde(deserialize_with = "lenient")]
+    pub displays: PetDisplays,
+    /// A one-line bubble with Lens Magic's state (only Magic's state, never advice). Off by default.
+    #[serde(default)]
+    pub speech: bool,
+}
+
+impl Default for PetConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            level: PetLevel::Passive,
+            active: None,
+            magic_body: true,
+            pause_on_battery: true,
+            walk_on: PetWalkOn::default(),
+            zoom: 0,
+            sounds: false,
+            displays: PetDisplays::Home,
+            speech: false,
+        }
+    }
+}
+
+impl PetConfig {
+    /// Clamp values that came from disk, an import or an AI into their allowed ranges.
+    pub fn sanitized(mut self) -> Self {
+        self.zoom = self.zoom.min(4);
+        self.active = self.active.and_then(|a| crate::pets::sanitize_id(&a));
+        self
+    }
+}
+
+/// Reads a field, or its default when the stored value has the wrong shape.
+fn lenient<'de, D, T>(d: D) -> Result<T, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: serde::de::DeserializeOwned + Default,
+{
+    let v = serde_json::Value::deserialize(d)?;
+    Ok(serde_json::from_value(v).unwrap_or_default())
 }
 
 /// Feature flags and options for the Magic waves (docs/plans/MAGIC_WAVES.md). All flags default
