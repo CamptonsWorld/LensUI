@@ -1262,7 +1262,7 @@ const SCENARIOS = [
       const dock = surfaces(s).dock;
       // Open means open and not already gliding shut: the field stays in the page for the close
       // glide (B-130), and a search the watcher is closing is not one this scenario can use.
-      const isOpen = () => dock.locator(".dock-search-slot.is-open:not(.is-closing) .dock-search-glide-input").count().then((n) => n > 0);
+      const isOpen = () => dock.locator(".dock-launcher-drawer:not(.is-closing) .dock-search-glide-input").count().then((n) => n > 0);
       const openSearch = async () => {
         if (!(await isOpen())) await domClick(dock.locator(".dock-search-mag-btn").first());
         for (let i = 0; i < 20 && !(await isOpen()); i++) await sleep(100);

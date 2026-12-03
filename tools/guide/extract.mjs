@@ -194,8 +194,10 @@ export function extractLabels(root, file, component = null) {
     if (!label || label.length < 3 || label.length > 70) continue;
     if (m[1].includes("{") && !label.includes(" ")) continue; // "{name} corner" → too vague to cite
     const after = src.slice(m.index, m.index + 900);
-    const d = after.match(/className="(?:cc-desc|tux-field-desc|cs-desc|ai-card-desc|cc-hint)"[^>]*>([^<]{1,400})</);
-    out.push({ label, desc: d ? textOf(d[1]) ?? "" : "", at: m.index });
+    // Inline emphasis (<b>Lens</b>) is part of the sentence, not its end.
+    const d = after.match(/className="(?:cc-desc|tux-field-desc|cs-desc|ai-card-desc|cc-hint)"[^>]*>((?:[^<]|<\/?(?:b|i|em|strong|code)>){1,400})</);
+    const desc = d ? d[1].replace(/<\/?(?:b|i|em|strong|code)>/g, "") : "";
+    out.push({ label, desc: desc ? textOf(desc) ?? "" : "", at: m.index });
   }
   // Local row helpers: <Toggle label="…" desc="…" /> and friends.
   const props = /<(?:Toggle|ToggleRow|Row|SettingRow|Field)\b([^>]*?)\/?>/gs;

@@ -1,0 +1,89 @@
+# Window buttons on real apps, on its own (tests/e2e/caption.mjs, docs/WINDOW_STYLING.md).
+#
+# The same check also runs inside End-to-end on Windows (e2e.yml) with the `ready` label. This
+# workflow exists so window-button work can be checked on a real Windows desktop without paying for
+# the whole heavy set each time: one Windows job, only the window-button test.
+#
+# CI budget (DESIGN.md §9.6): runs only on a PR labelled `caption-e2e`, once per push while the
+# label is on, only when window-button files changed. Never on main, never on a schedule. Remove
+# the label when the work is done; `ready` then runs the full set once.
+name: window buttons
+
+on:
+  pull_request:
+    types: [labeled, synchronize]
+    paths:
+      - "src-tauri/src/win_caption_engine.rs"
+      - "src-tauri/src/caption_*.rs"
+      - "src-tauri/src/win_dwm_engine.rs"
+      - "tests/e2e/caption.mjs"
+      - "tests/e2e/lens.mjs"
+      - "tools/e2e/caption.ps1"
+      - ".github/workflows/caption.yml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ (github.event.action == 'labeled' && github.event.label.name != 'caption-e2e') && github.run_id || 'run' }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  LENS_SAFE_MODE_CHOICE: normal
+  PLAYWRIGHT_VERSION: "1.63.0"
+
+jobs:
+  caption:
+    name: Window buttons on real apps (look, motion, clicks)
+    if: contains(github.event.pull_request.labels.*.name, 'caption-e2e') && (github.event.action != 'labeled' || github.event.label.name == 'caption-e2e')
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: e2e
+
+      - uses: oven-sh/setup-bun@v2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install frontend dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build Lens (debug, no installer, DevTools port)
+        run: |
+          node tests/e2e/tauri-config.mjs
+          bun run tauri build --debug --no-bundle --config tests/e2e/out/tauri.e2e.json
+
+      - name: Install Playwright (attaches over CDP; no browser download)
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+        run: npm install --no-save --no-package-lock playwright@${{ env.PLAYWRIGHT_VERSION }}
+
+      - name: VS Code for the window-button test (an Electron app)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          Invoke-WebRequest "https://update.code.visualstudio.com/latest/win32-x64-archive/stable" -OutFile "$env:RUNNER_TEMP\code.zip"
+          Expand-Archive "$env:RUNNER_TEMP\code.zip" "$env:RUNNER_TEMP\vscode" -Force
+          "CODE_EXE=$env:RUNNER_TEMP\vscode\Code.exe" >> $env:GITHUB_ENV
+
+      - name: Window buttons on real apps (look, motion and clicks on classic apps, browsers, VS Code)
+        shell: pwsh
+        run: node tests/e2e/caption.mjs
+
+      - name: Upload report, screenshots and engine trace
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: caption-e2e
+          path: tests/e2e/out/caption*
+          retention-days: 7

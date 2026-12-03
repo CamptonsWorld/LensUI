@@ -272,6 +272,9 @@
   position: absolute; z-index: 30; top: 10px; right: 12px; width: min(380px, calc(100% - 24px)); max-height: calc(100% - 20px); overflow: auto;
   visibility: visible; pointer-events: auto; border-radius: 16px; background: var(--lens-bg-elevated); box-shadow: 0 0 0 1px var(--lens-border-strong);
 }
+/* The Agent Space's entry animation fills its transform, and a transformed box would become the card's
+   containing block (it floated off the top of the window). The space that holds the card skips it. */
+.as:has(> .lb-ok-float) { animation: none; }
 /* ---------- One left pane (no pane on the right) ----------
    Matches the reference pane top to bottom, in Lens style: the space switcher with the Lens logo and
    the hide button, Search anything, app tiles with real icons on plates tinted by the icon, TABS with
@@ -333,6 +336,29 @@
 .lb-foot-btn { width: 30px; height: 30px; border-radius: 8px; color: var(--lens-fg-muted); }
 .lb-foot-btn:hover { color: var(--lens-fg); }
 .lb-foot-btn.is-on { color: var(--lens-fg); background: var(--lens-bg-elevated); box-shadow: inset 0 0 0 1px var(--lens-border); }
+/* The pane on a 4 px grid (2026-12-03, Campton: "the spacing is kind of whack"): 32 px head, 36 px search
+   and tiles, 28 px rows with no gaps between them, 8 px between blocks, and every row's icon or label on
+   one 16 px line from the pane's edge (pane 8 + row 8, or pane 8 + folder 4 + row 4). Line icons wear the
+   app's bold stroke (DESIGN §3: 2 to 2.6 on the 24 grid); lucide's default 2 drew 1.2 px lines at 15 px. */
+.lb-side.is-home .lb-side-top { height: 32px; }
+.lb-side.is-home .lb-hspace { padding: 4px 8px 4px 6px; }
+.lb-side.is-home .lb-hsearch { height: 36px; padding: 0 8px; border-radius: 10px; }
+.lb-side.is-home .lb-htiles { gap: 4px; }
+.lb-side.is-home .lb-htile { height: 36px; border-radius: 10px; }
+.lb-side.is-home .lb-scroll { gap: 0; }
+.lb-side.is-home .lb-hlabel { height: 28px; margin-top: 4px; padding: 0 0 0 8px; }
+.lb-side.is-home .lb-tabs-zone, .lb-side.is-home .lb-section, .lb-side.is-home .lb-hchats { gap: 0; }
+.lb-side.is-home .lb-tabs-zone { padding-bottom: 8px; }
+.lb-side.is-home .lb-tab, .lb-side.is-home .lb-hchat { height: 28px; padding-left: 8px; }
+.lb-side.is-home .lb-folders { padding-top: 0; gap: 8px; margin-bottom: 0; }
+.lb-side.is-home .lb-folder { padding: 4px; gap: 0; border-radius: 12px; }
+.lb-side.is-home .lb-folder-head { height: 28px; padding: 0 8px 0 4px; gap: 8px; }
+.lb-side.is-home .lb-tab.is-nested { padding-left: 4px; }
+.lb-side.is-home .lb-hchats { margin-top: 8px; }
+.lb-side.is-home .lb-hfoot { height: 40px; gap: 4px; padding-top: 4px; }
+.lb-side.is-home .lb-foot-btn { width: 32px; height: 32px; }
+.lb-side .lucide, .lb-top .lucide { stroke-width: 2.4; }
+.lb-side .lb-icon-btn.sm .lucide, .lb-side .lb-dim.lucide { stroke-width: 2.6; }
 /* A list open in the left pane (in place of the tabs), with its tabs and a way back. */
 .lb-side-sheet { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
 .lb-side-sheet .lb-panel-head { display: flex; align-items: center; gap: 2px; padding: 0; height: auto; min-height: 32px; border: 0; flex-wrap: wrap; }

@@ -131,13 +131,16 @@ for (const preset of ["obsidian", "catppuccin-mocha"]) {
         const d = document.querySelector(".dock-launcher-drawer");
         if (!d) return null;
         const r = d.getBoundingClientRect();
-        return { left: Math.round(r.left), width: Math.round(r.width), vw: innerWidth };
+        const pill = document.querySelector(".dock-pill")?.getBoundingClientRect();
+        return { left: Math.round(r.left), width: Math.round(r.width), vw: innerWidth, pillW: pill ? Math.round(pill.width) : 0 };
       });
       const name = `${preset} search panel on ${style}${style === "taskbar" ? ` (${align})` : ""}`;
       const problems = [];
       if (!m) problems.push("search closed when the style changed");
       else {
-        if (m.width > 760 + 1) problems.push(`panel is ${m.width}px wide (more than 760)`);
+        // Its own 760 px, or exactly the Dock's width when the Dock is wider (the shelf is the Dock's
+        // own width then, DESIGN.md §5.0.2: the Dock never shrinks to make room for search).
+        if (m.width > Math.max(760, m.pillW) + 1) problems.push(`panel is ${m.width}px wide (more than 760 and the Dock's ${m.pillW})`);
         if (m.left < 0 || m.left + m.width > m.vw) problems.push(`panel leaves the screen (${m.left}..${m.left + m.width} of ${m.vw})`);
         if (style === "taskbar" && align === "left" && m.left > 40) problems.push(`left-aligned Taskbar: panel starts at ${m.left}px, not at the left`);
         if (style === "taskbar" && align === "center" && Math.abs(m.left + m.width / 2 - m.vw / 2) > 4) problems.push("centred Taskbar: panel is not centred");
