@@ -2,7 +2,7 @@
 
 Generated from `src-tauri/tauri.conf.json` and `src/main.tsx`.
 
-## Declared windows (36)
+## Declared windows (37)
 
 | Label | Visible at start | Size |
 |---|---|---|
@@ -42,8 +42,9 @@ Generated from `src-tauri/tauri.conf.json` and `src/main.tsx`.
 | `snip` | no (on demand) | 1100×760 |
 | `magic` | no (on demand) | 360×440 |
 | `deskwidgets` | no (on demand) | 1280×720 |
+| `pet-main` | no (on demand) | 1280×720 |
 
-## Frontend routes (42) — `index.html?surface=<id>`
+## Frontend routes (43) — `index.html?surface=<id>`
 
 | Route | Module | Window |
 |---|---|---|
@@ -77,6 +78,7 @@ Generated from `src-tauri/tauri.conf.json` and `src/main.tsx`.
 | `approval` | `./approval/ApprovalSurface` | declared |
 | `nowplaying` | `./music/NowPlayingSurface` | declared |
 | `lyricsline` | `./music/LyricsLineSurface` | built at runtime |
+| `pet` | `./surfaces/PetSurface` | built at runtime |
 | `apps` | `./apps/AppsSurface` | declared |
 | `cleaner` | `./cleaner/CleanerSurface` | declared |
 | `coreapp` | `./coreapps/CoreAppSurface` | built at runtime |
