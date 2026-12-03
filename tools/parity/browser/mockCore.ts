@@ -26,6 +26,7 @@ const extra: Record<string, (a: any) => any> = {
   browser_shield: () => ({ on: true, site: "", allowed: false, blocked: 0 }),
   browser_shield_allow: (a) => ({ on: true, site: a.site, allowed: a.allow, blocked: 0 }),
   browser_favicons: () => (globalThis as any).__lensIcons ?? {},
+  browser_favicons_fetch: () => undefined,
   browser_blocking_status: () => ({ on: true, rules: 61_204, skipped: 9_870, updating: false, lists: [] }),
   browser_sent: () => [],
 };

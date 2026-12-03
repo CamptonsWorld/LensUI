@@ -61,7 +61,7 @@ const view: BrowserView = {
     bookmarks: [
       { id: "b1", url: "https://mail.example/", title: "Mail", createdMs: NOW },
       { id: "b2", url: "https://calendar.example/", title: "Calendar", createdMs: NOW },
-      { id: "b3", url: "https://github.com/", title: "GitHub", createdMs: NOW },
+      { id: "b3", url: "https://notes.example/", title: "Notes", createdMs: NOW },
       { id: "b4", url: "https://open.spotify.example/", title: "Spotify", createdMs: NOW },
     ],
     settings: { sleepAfterMin: 15, maxLiveTabs: 6, searchUrl: "https://duckduckgo.com/?q={q}", blockTrackers: true, lensContextMenu: true, defaultZoom: 1 },
@@ -90,22 +90,61 @@ if (p.get("site") === "1") {
 // Lens chat sits in the sidebar, and the window opens on the new tab page with no other tabs.
 const lensHome = p.get("site") === "1" && p.get("home") === "1";
 const HOME_APPS = [["apps", "Lens Apps", "lens-apps"], ["notes", "Notes", "lens-notes"], ["guide", "Docs", "file-doc"], ["music", "Lens Music", "lens-music"], ["messages", "Lens Messages", "lens-messages"], ["feeds", "Lens Feeds", "lens-feeds"]] as const;
+// Laid out like a lived-in Lens home: 8 tiles (Lens's apps and two sites), a few tabs, two boxed folders.
+const HOME_SITES = [["github.com", "GitHub", "github"], ["open.spotify.com", "Spotify", "spotify"]] as const;
 if (lensHome) {
-  view.state.folders = [];
-  view.state.tabs = HOME_APPS.map(([id, name], i) => t(`l-${id}`, `lens://${id}/`, name, { order: i, pinned: true }));
+  view.state.folders = [
+    { id: "hf1", spaceId: "s1", name: "Errands", collapsed: false },
+    { id: "hf2", spaceId: "s1", name: "Daily", collapsed: false },
+  ];
+  view.state.tabs = [
+    ...HOME_APPS.map(([id, name], i) => t(`l-${id}`, `lens://${id}/`, name, { order: i, pinned: true })),
+    ...HOME_SITES.map(([host, name], i) => t(`p-${i}`, `https://${host}/`, name, { order: 6 + i, pinned: true })),
+    t("h1", "https://news.ycombinator.com/", "Hacker News", { order: 10 }),
+    t("h2", "https://weather.example/today", "Weather · Today", { order: 11 }),
+    t("h3", "https://shop.example/returns", "Everlane · Returns", { order: 12, folderId: "hf1" }),
+    t("h4", "https://expenses.example/reports", "Expensify · Reports", { order: 13, folderId: "hf1" }),
+    t("h5", "https://www.google.com/", "Google", { order: 14, folderId: "hf2" }),
+    t("h6", "https://calendar.example/week", "Calendar · This week", { order: 15, folderId: "hf2" }),
+  ];
+  view.state.bookmarks = [];
   view.state.activeTab = null;
-  view.state.settings = { ...view.state.settings, appearance: { ...DEFAULT_APPEARANCE, sidebar: { ...DEFAULT_SIDEBAR, width: 300, showChats: false, home: true } } } as any;
+  view.state.settings = { ...view.state.settings, appearance: { ...DEFAULT_APPEARANCE, sidebar: { ...DEFAULT_SIDEBAR, width: 224 } } } as any;
   view.live = ["l-music"];
   const icon = (f: string) => new URL(`../../media/icons/${f}.svg`, location.href).href;
-  void Promise.all(HOME_APPS.map(([id, , f]) => fetch(icon(f)).then((r) => r.text()).then((svg) => [id, `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svg)))}`] as const).catch(() => null)))
+  const ICONS: [string, string][] = [...HOME_APPS.map(([id, , f]) => [id, f] as [string, string]), ...HOME_SITES.map(([h, , f]) => [h, f] as [string, string])];
+  void Promise.all(ICONS.map(([id, f]) => fetch(icon(f)).then((r) => r.text()).then((svg) => [id, `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svg)))}`] as const).catch(() => null)))
     .then((pairs) => (globalThis as any).__lensEmit?.("lens://browser/icons", Object.fromEntries(pairs.filter(Boolean) as [string, string][])));
 }
+// Site icons for the sample tabs and bookmarks, handed over as data URLs the way the core hands over real
+// favicons (stand-ins: a coloured plate with a letter, so no site's artwork is copied here).
+const mono = (letter: string, bg: string, fg = "#fff", round = 7) =>
+  `data:image/svg+xml;base64,${btoa(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="${round}" fill="${bg}"/><text x="16" y="22.5" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="700" text-anchor="middle" fill="${fg}">${letter}</text></svg>`)}`;
+const SAMPLE_ICONS: Record<string, string> = {
+  "dashboard.stripe.example": mono("S", "#635bff"),
+  "news.ycombinator.com": mono("Y", "#ff6600", "#fff", 3),
+  "tables.example": mono("H", "#e5484d", "#fff", 16),
+  "www.youtube.com": mono("&#9654;", "#ff0033"),
+  "www.hulu.example": mono("h", "#1ce783", "#0b0c0f"),
+  "returns.everlane.example": mono("E", "#f4f4f4", "#111"),
+  "expensify.example": mono("E", "#03d47c", "#002e22"),
+  "www.google.com": mono("G", "#fff", "#4285f4", 16),
+  "open.spotify.example": mono("S", "#1ed760", "#000", 16),
+  "github.com": mono("G", "#f0f6fc", "#0d1117", 16),
+  "www.figma.example": mono("F", "#a259ff"),
+  "mail.example": mono("M", "#fff", "#ea4335"),
+  "calendar.example": mono("31", "#1a73e8", "#fff"),
+  "notes.example": mono("N", "#f5f5f5", "#111"),
+};
+if (p.get("site") !== "1") (globalThis as any).__lensIcons = SAMPLE_ICONS;
 (globalThis as any).__lensBrowserView = view;
 
 const chats = [
   { id: "c1", title: "Dinner Friday", at: NOW - 2 * 60_000 },
-  { id: "c2", title: "Unused subscriptions", at: NOW - 3 * 3600_000 },
+  { id: "c2", title: "Unused subscriptions", at: NOW - 30 * 60_000 },
   { id: "c3", title: "Return the jacket", at: NOW - 2 * 86_400_000 },
+  { id: "c4", title: "Lisbon receipts", at: NOW - 3 * 86_400_000 },
+  { id: "c5", title: "Lisbon itinerary", at: NOW - 40 * 86_400_000 },
 ];
 
 // A stand-in for the real page (the live app shows the WebView2 tab here).
@@ -548,13 +587,21 @@ const demoUser: AgentItem = { kind: "user", key: "mu", text: DEMO_ASK, at: NOW -
 const demoSearch: AgentItem = { kind: "group", key: "mg1", title: "Searched seafood near you", icon: "search", host: "tables.example", verbs: ["search", "open", "open", "read"], why: "Kept places free on Friday with plant mains.", at: NOW - 30_000 };
 const demoPick: AgentItem = { kind: "say", key: "ms1", text: "Four places do seafood and plant mains. Harbor & Vine is the pick: free at 8:00, with nine plant mains.", at: NOW - 20_000 };
 const demoNotes: AgentItem = { kind: "action", key: "ma1", text: "Opened Notes and wrote “Friday dinner”.", ok: true, at: NOW - 8_000 };
-const demoDone: AgentItem = { kind: "say", key: "ms2", text: "Saved to Notes: three places with times. Want me to book Harbor & Vine? That step waits for your OK.", at: NOW };
+const demoDone: AgentItem = { kind: "say", key: "ms2", text: "Saved to Notes: three places with times. Booking Harbor & Vine waits for your OK.", at: NOW };
+const homeChats = [
+  { id: "c1", title: "Dinner Friday", at: NOW - 2 * 60_000 },
+  { id: "c2", title: "Unused subscriptions", at: NOW - 3 * 3600_000 },
+  { id: "c3", title: "Return the jacket", at: NOW - 86_400_000 },
+  { id: "c4", title: "Lisbon receipts", at: NOW - 2 * 86_400_000 },
+  { id: "c5", title: "Lisbon itinerary", at: NOW - 6 * 86_400_000 },
+];
+const withAsk = [{ id: "c0", title: "Seafood for Friday", at: NOW }, ...homeChats];
 const DEMO_STEPS: BrowserInitial[] = [
-  { view: demoTabs(null), panel: null, chats: [], now: NOW, history: [] },
-  { view: demoTabs(null), panel: null, chats: [], now: NOW, history: [], agent: { items: [demoUser], startedAt: NOW - 40_000, actions: 0, running: true } },
-  { view: demoTabs("t3"), panel: null, chats: [], now: NOW, nav: back, mockPage: <SitePage />, agent: { items: [demoUser, demoSearch, demoPick], startedAt: NOW - 40_000, actions: 4, running: true } },
-  { view: demoTabs("l-notes"), panel: null, chats: [], now: NOW, mockPage: <NotesPage writing />, agent: { items: [demoUser, demoSearch, demoPick, demoNotes], startedAt: NOW - 40_000, actions: 6, running: true } },
-  { view: demoTabs("l-notes"), panel: null, chats: [], now: NOW, mockPage: <NotesPage writing={false} />, agent: { items: [demoUser, demoSearch, demoPick, demoNotes, demoDone], startedAt: NOW - 40_000, actions: 6, running: false } },
+  { view: demoTabs(null), panel: null, chats: homeChats, now: NOW, history: [] },
+  { view: demoTabs(null), panel: null, chats: withAsk, chatView: "c0", now: NOW, history: [], agent: { items: [demoUser, demoSearch], startedAt: NOW - 40_000, actions: 4, running: true } },
+  { view: demoTabs("t3"), panel: null, chats: withAsk, now: NOW, nav: back, mockPage: <SitePage />, agent: { items: [demoUser, demoSearch, demoPick], startedAt: NOW - 40_000, actions: 4, running: true } },
+  { view: demoTabs("l-notes"), panel: null, chats: withAsk, now: NOW, mockPage: <NotesPage writing />, agent: { items: [demoUser, demoSearch, demoPick, demoNotes], startedAt: NOW - 40_000, actions: 6, running: true } },
+  { view: demoTabs("l-notes"), panel: null, chats: withAsk, now: NOW, mockPage: <NotesPage writing={false} />, agent: { items: [demoUser, demoSearch, demoPick, demoNotes, demoDone], startedAt: NOW - 40_000, actions: 6, running: false, pending } },
 ];
 function Demo() {
   const [step, setStep] = React.useState(0);

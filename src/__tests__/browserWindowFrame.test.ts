@@ -5,7 +5,7 @@ import { buttonOrder, buttonsHost, DEFAULT_FRAME, frameOf } from "../browser/win
 import { DEFAULT_APPEARANCE } from "../browser/api";
 
 const at = (o: Partial<Parameters<typeof buttonsHost>[0]>) =>
-  buttonsHost({ frame: "unified", sideOpen: true, horizontal: false, sideMode: "full", side: "left", panel: false, firstRow: "toolbar", ...o });
+  buttonsHost({ frame: "unified", sideOpen: true, horizontal: false, sideMode: "full", side: "left", firstRow: "toolbar", ...o });
 
 describe("browser window frame", () => {
   test("unified is the default, also for settings saved before it existed", () => {
@@ -20,11 +20,8 @@ describe("browser window frame", () => {
   });
   test("the buttons go where the top-right corner is", () => {
     expect(at({})).toBe("top");
-    expect(at({ panel: true })).toBe("panel");
     expect(at({ side: "right" })).toBe("side");
-    expect(at({ side: "right", panel: true })).toBe("side");
     expect(at({ side: "right", sideMode: "stack" })).toBe("top");
-    expect(at({ side: "right", sideOpen: false, panel: true })).toBe("panel");
     expect(at({ horizontal: true, firstRow: "strip" })).toBe("strip");
     expect(at({ horizontal: true, firstRow: "toolbar" })).toBe("top");
   });

@@ -164,14 +164,10 @@ export function CustomisePanel({ value, onChange }: { value: Appearance; onChang
         {sb.mode === "full" ? <Slider label="Width" value={sb.width} min={SIDEBAR_WIDTH.min} max={SIDEBAR_WIDTH.max} onChange={(width) => setSb({ width })} /> : null}
         <div className="lb-make-toggles">
           <label className="lb-make-toggle">
-            <span>Lens home</span>
-            <Toggle on={!!sb.home} label="Lens home: app tiles and Lens chat in the sidebar" onChange={(home) => setSb({ home })} />
-          </label>
-          <label className="lb-make-toggle">
             <span>Tab colours by site</span>
             <Toggle on={!!a.tabTint} label="Tint each tab with its site's colour" onChange={(tabTint) => set({ tabTint })} />
           </label>
-          {([["showChats", "Chats"], ["showMedia", "Now playing"], ["showSpaces", "Spaces"]] as [keyof SidebarPrefs, string][]).map(([k, label]) => (
+          {([["showChats", "Chats"], ["showMedia", "Now playing"]] as [keyof SidebarPrefs, string][]).map(([k, label]) => (
             <label key={k} className="lb-make-toggle">
               <span>{label}</span>
               <Toggle on={sb[k] as boolean} label={`Show ${label.toLowerCase()} in the sidebar`} onChange={(v) => setSb({ [k]: v } as Partial<SidebarPrefs>)} />

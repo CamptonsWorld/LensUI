@@ -8,23 +8,9 @@ import { READER_SIZE, clampReader, parseReadable, readerWorthIt, readingLabel, s
 import { Key } from "./ApprovalCard";
 import { hostOf, relTime } from "./model";
 import { errorInfo, topSites } from "./nav";
-import { Avatar } from "./Sidebar";
-import { LensCloud } from "../presence/LensCloud";
+import { Avatar, SiteIcon } from "./Sidebar";
+import { LensLogo } from "./LensLogo";
 import { backdropCss } from "./themes";
-
-export const SHORTCUTS: [string, string][] = [
-  ["Ctrl L", "Address"],
-  ["Ctrl T", "New tab"],
-  ["Ctrl W", "Close"],
-  ["Ctrl Shift T", "Reopen"],
-  ["Ctrl Tab", "Next tab"],
-  ["Ctrl 1–9", "Tab by number"],
-  ["Ctrl F", "Find"],
-  ["Ctrl H", "History"],
-  ["Ctrl + / −", "Zoom"],
-  ["Ctrl Shift A", "Find a tab"],
-  ["Ctrl Shift K", "Tidy"],
-];
 
 interface StartProps {
   history: HistoryEntry[];
@@ -45,9 +31,7 @@ interface StartProps {
 export function LensBrand({ title = "Lens Browser" }: { title?: string }) {
   return (
     <div className="lb-mark">
-      <span className="lb-mark-orb" aria-hidden>
-        <LensCloud />
-      </span>
+      <LensLogo size={104} className="lb-mark-logo" />
       <h1>{title}</h1>
     </div>
   );
@@ -73,14 +57,9 @@ export function StartPage(p: StartProps) {
           }}
         >
           <Search size={15} className="lb-dim" />
-          <input ref={input} name="q" placeholder={p.ask ? "Search, enter an address, or start with ask" : "Search or enter an address"} aria-label="Search or enter an address" autoComplete="off" />
+          <input ref={input} name="q" placeholder="Search or enter an address" aria-label="Search or enter an address" autoComplete="off" />
           <Key k="⏎" />
         </form>
-        {p.ask ? (
-          <button data-weight="light" className="lb-chip lb-newtab-ask" onClick={() => p.onAsk(input.current?.value.trim() || "What can you help me with here?")}>
-            <Sparkles size={12} /> Ask instead <Key k="Ctrl J" />
-          </button>
-        ) : null}
 
         {empty ? (
           <div className="lb-newtab-empty">
@@ -91,11 +70,11 @@ export function StartPage(p: StartProps) {
 
         {sites.length ? (
           <section aria-label="Most visited">
-            <div className="lb-head"><span>Most visited</span><button data-weight="light" className="lb-chip lb-head-right" onClick={p.onHistory}><HistoryIcon size={12} /> History <Key k="Ctrl H" /></button></div>
+            <div className="lb-head"><span>Most visited</span><button data-weight="light" className="lb-chip lb-head-right" onClick={p.onHistory}><HistoryIcon size={12} /> History</button></div>
             <div className="lb-tiles">
               {sites.map((s) => (
                 <button data-weight="heavy" key={s.host} className="lb-tile" onClick={() => p.onGo(s.url)} aria-label={`${s.host}, visited ${s.visits} times`}>
-                  <Avatar url={s.url} title={s.title} size={28} />
+                  <SiteIcon url={s.url} title={s.title} />
                   <span className="lb-tile-name">{s.host}</span>
                 </button>
               ))}
@@ -109,7 +88,7 @@ export function StartPage(p: StartProps) {
             <div className="lb-tiles">
               {marks.map((b) => (
                 <button data-weight="heavy" key={b.id} className="lb-tile" onClick={() => p.onGo(b.url)} aria-label={b.title || hostOf(b.url)}>
-                  <Avatar url={b.url} title={b.title} size={28} />
+                  <SiteIcon url={b.url} title={b.title} />
                   <span className="lb-tile-name">{b.title || hostOf(b.url)}</span>
                 </button>
               ))}
@@ -119,7 +98,7 @@ export function StartPage(p: StartProps) {
 
         {closed.length ? (
           <section aria-label="Recently closed">
-            <div className="lb-head"><span>Recently closed</span><button data-weight="light" className="lb-chip lb-head-right" onClick={p.onReopen}><Undo2 size={12} /> Reopen last <Key k="Ctrl Shift T" /></button></div>
+            <div className="lb-head"><span>Recently closed</span><button data-weight="light" className="lb-chip lb-head-right" onClick={p.onReopen}><Undo2 size={12} /> Reopen last</button></div>
             <div className="lb-newtab-list">
               {closed.map((c, i) => (
                 <button data-weight="light" key={`${c.tab.id}-${i}`} className="lb-row" onClick={() => p.onGo(c.tab.url)}>
@@ -131,12 +110,6 @@ export function StartPage(p: StartProps) {
             </div>
           </section>
         ) : null}
-
-        <dl className="lb-keys" aria-label="Keyboard shortcuts">
-          {SHORTCUTS.map(([k, what]) => (
-            <div key={k}><dt><Key k={k} /></dt><dd>{what}</dd></div>
-          ))}
-        </dl>
       </div>
     </div>
   );
