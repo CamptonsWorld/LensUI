@@ -46,7 +46,7 @@
   box-shadow: inset 0 0 0 1.5px var(--lens-accent) !important;
 }
 .lm-icon-btn.on, .lm-q-toggles .on { color: var(--lens-accent) !important; }
-.lb-space-dot { background: var(--lens-accent) !important; }
+.lb-tab-mark { background: var(--lens-accent) !important; }
 /* The browser's one box, ringed as when it has focus. */
 .lb-newtab-search { box-shadow: 0 0 0 1px color-mix(in srgb, var(--lens-accent) 55%, transparent), 0 0 24px -6px color-mix(in srgb, var(--lens-accent) 45%, transparent) !important; }
 

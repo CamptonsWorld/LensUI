@@ -17,6 +17,8 @@ import { ResultView } from "./ResultCards";
 import { pageStep } from "../presence/browser";
 import { Avatar } from "./Sidebar";
 import { oops, quiet } from "./oops";
+import { AgentSpace } from "../lensmagic/agent/AgentSpace";
+import { fromBrowser } from "../lensmagic/agent/harness";
 
 export interface AgentSeed {
   items: AgentItem[];
@@ -64,13 +66,17 @@ const TIMELINE = new Set(["group", "say", "action", "blocked", "flag"]);
 
 /** Ask / agent panel with the run timeline. A goal runs as an agent (gated page actions); a quick
  * ask from the Lens right-click menu just answers about the selection or page. */
-export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl }: {
+export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, floatOk, onItems }: {
   seed?: AgentSeed;
   quick?: QuickAsk | null;
   onAwaiting?(n: number): void;
   now?: number;
   acting?: Acting | null;
   onOpenUrl?(url: string): void;
+  /** Lens home: the "Needs your OK" card floats over the page instead of sitting in the thread. */
+  floatOk?: boolean;
+  /** The conversation changed (kept as a chat in the sidebar). */
+  onItems?(items: AgentItem[]): void;
 }) {
   const ai = useAiRequest();
   const [items, setItems] = useState<AgentItem[]>(seed?.items ?? []);
@@ -95,6 +101,11 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl }: 
   const [isPaused, setIsPaused] = useState(false);
 
   const push = (it: AgentItem) => setItems((x) => [...x, it]);
+  const itemsCb = useRef(onItems);
+  itemsCb.current = onItems;
+  useEffect(() => {
+    itemsCb.current?.(items);
+  }, [items]);
   useEffect(() => onAwaiting?.(pending ? 1 : 0), [pending, onAwaiting]);
   // Tick the elapsed timer once a second while working.
   useEffect(() => {
@@ -365,72 +376,83 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl }: 
             <p className="lb-dim">I stop and ask before anything that submits, books or sends. Paying is off unless you switch it on for a task, and signing in is always yours.</p>
           </div>
         ) : null}
-        {items.map((it, idx) => {
-          const prevTimeline = idx > 0 && TIMELINE.has(items[idx - 1].kind);
-          const header =
-            startedAt && TIMELINE.has(it.kind) && !prevTimeline ? (
-              <button data-weight="light" className="lb-run-head lb-mono" aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>
-                {running ? <Loader size={13} className="lb-spin" /> : <Sparkles size={13} />}
-                <span>{running ? "Working" : "Worked"} · {elapsed(t - startedAt)}</span>
-                {collapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
-                <span className="lb-push">{actions} actions</span>
-              </button>
-            ) : null;
-          const controls =
-            header && running ? (
-              <div className="lb-run-controls">
-                <button data-weight="light" className="lb-chip" onClick={togglePause}>{isPaused ? <Play size={12} /> : <Pause size={12} />} {isPaused ? "Resume" : "Pause"} <Key k="P" /></button>
-                <button data-weight="light" className="lb-chip" onClick={takeOver}><Hand size={12} /> Take over <Key k="T" /></button>
-              </div>
-            ) : null;
+        {segments(items).map((seg, si, all) => {
+          const last = si === all.length - 1;
+          const live = last && ((running && mode.current === "agent") || !!pending);
+          const isRun = live || seg.rest.some((x) => TIMELINE.has(x.kind));
+          if (!isRun) {
+            return (
+              <React.Fragment key={seg.key}>
+                {seg.user ? renderItem(seg.user) : null}
+                {seg.rest.map((it) => (
+                  <React.Fragment key={it.key}>{renderItem(it)}</React.Fragment>
+                ))}
+              </React.Fragment>
+            );
+          }
+          // A run with steps: one Agent Space (docs/plans/agent-space.md wave 3). Answers, result
+          // cards, injection notes and Retry stay as the run's extras; the approval goes in its slot.
+          const segItems = seg.user ? [seg.user, ...seg.rest] : seg.rest;
+          const run = fromBrowser(segItems, {
+            busy: live && running,
+            paused: live && isPaused,
+            awaiting: live && pendingModel ? `${pendingModel.verb} on ${hostOf(pending?.desc.host ?? "") || "this page"}` : null,
+            startedAt: live && startedAt ? startedAt : seg.user?.at,
+          });
+          if (!live) run.endedAt = segItems[segItems.length - 1]?.at;
+          const extras = seg.rest.filter((x) => x.kind === "answer" || x.kind === "result" || x.kind === "flag" || (x.kind === "action" && !x.ok && x.retry));
           return (
-            <React.Fragment key={it.key}>
-              {header}
-              {controls}
-              {collapsed && TIMELINE.has(it.kind) ? null : renderItem(it)}
-            </React.Fragment>
+            <AgentSpace
+              key={seg.key}
+              compact
+              broadcast={live}
+              run={{ ...run, answer: "" }}
+              now={live ? t : undefined}
+              onPause={live ? togglePause : undefined}
+              onResume={live ? togglePause : undefined}
+              onStop={live ? stop : undefined}
+              approval={
+                live && pending ? (
+                  <FloatOk on={!!floatOk}>
+                    <ApprovalCard
+                      key={`${pending.element}-${pending.capturedAt}`}
+                      request={toApprovalRequest(pending, `browser-${pending.element}-${pending.capturedAt}`, [], t)}
+                      onDeny={() => approveResolve.current?.(false)}
+                      onApprove={() => {
+                        approveResolve.current?.(true);
+                        return true;
+                      }}
+                    />
+                  </FloatOk>
+                ) : undefined
+              }
+              extra={
+                extras.length || (live && running) ? (
+                  <div className="lb-run-extras">
+                    {live && running ? (
+                      <div className="lb-run-controls">
+                        <button data-weight="light" className="lb-chip" onClick={takeOver}><Hand size={12} /> Take over <Key k="T" /></button>
+                      </div>
+                    ) : null}
+                    {extras.map((it) =>
+                      it.kind === "action" ? (
+                        !live && it.retry ? (
+                          <div key={it.key} className="lb-run-controls">
+                            <button data-weight="light" className="lb-chip" onClick={() => retry(it.retry!)}><RotateCw size={12} /> Retry the step that didn't work <Key k="R" /></button>
+                          </div>
+                        ) : null
+                      ) : (
+                        <React.Fragment key={it.key}>{renderItem(it)}</React.Fragment>
+                      ),
+                    )}
+                  </div>
+                ) : null
+              }
+            />
           );
         })}
 
-        {pending && pendingModel ? (
-          <div className="lb-tl-step lb-tl-wait">
-            <span className="lb-tl-icon" aria-hidden><Sparkles size={14} /></span>
-            <span className="lb-tl-text">Waiting for your OK to {pendingModel.verb.toLowerCase()}</span>
-            <span className="lb-mono lb-dim">now</span>
-          </div>
-        ) : null}
-
-        {running && acting ? (
-          <div className="lb-card lb-acting">
-            <div className="lb-acting-head">
-              <Loader size={13} className="lb-spin" />
-              <b>Acting in 1 tab</b>
-              <span className="lb-mono lb-dim lb-push">{startedAt ? `${Math.max(1, Math.round((t - startedAt) / 1000) % 60)}s` : ""}</span>
-            </div>
-            <div className="lb-acting-row">
-              <span className="lb-acting-tab"><Avatar url={acting.url} title={acting.title} size={14} />{acting.title.slice(0, 32) || hostOf(acting.url)}</span>
-              {acting.kept ? <span className="lb-mono lb-dim lb-push">+ {acting.kept} kept, idle</span> : null}
-            </div>
-            <div className="lb-acting-thumb lens-dither" aria-hidden>
-              <span className="lb-skel" style={{ width: "34%" }} />
-              <span className="lb-skel" style={{ width: "50%", marginLeft: "40%" }} />
-              <span className="lb-skel" style={{ width: "22%", marginLeft: "40%" }} />
-            </div>
-          </div>
-        ) : null}
-
         <SafetyFlagBanners sources={["browser"]} />
-        {pending ? (
-          <ApprovalCard
-            key={`${pending.element}-${pending.capturedAt}`}
-            request={toApprovalRequest(pending, `browser-${pending.element}-${pending.capturedAt}`, [], t)}
-            onDeny={() => approveResolve.current?.(false)}
-            onApprove={() => {
-              approveResolve.current?.(true);
-              return true;
-            }}
-          />
-        ) : null}
 
         {running && ai.status === "running" && ai.text && mode.current === "quick" ? <div className="lb-msg lb-msg-answer">{ai.text}</div> : null}
       </div>
@@ -459,4 +481,21 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl }: 
       </form>
     </div>
   );
+}
+
+/** Splits a chat into turns: each person's message and what followed it. */
+function segments(items: AgentItem[]): { key: string; user: AgentItem | null; rest: AgentItem[] }[] {
+  const out: { key: string; user: AgentItem | null; rest: AgentItem[] }[] = [];
+  for (const it of items) {
+    if (it.kind === "user" && !it.text.startsWith("Steer: ")) out.push({ key: it.key, user: it, rest: [] });
+    else if (out.length) out[out.length - 1].rest.push(it);
+    else out.push({ key: it.key, user: null, rest: [it] });
+  }
+  return out;
+}
+
+/** Lens home: the approval floats over the page (top right), where it reads as a question, not a pane. */
+function FloatOk({ on, children }: { on: boolean; children: React.ReactNode }) {
+  if (!on) return <>{children}</>;
+  return <div className="lb-ok-float" role="dialog" aria-label="Needs your OK">{children}</div>;
 }

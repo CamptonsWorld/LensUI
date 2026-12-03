@@ -52,16 +52,16 @@ export const EMPTY_RUN: AgentRun = { source: "desktop", goal: "", phase: "idle",
 
 /** One line on how to do a desktop tool's job by hand. Unknown tools teach nothing. */
 const TEACH: Record<string, string> = {
-  snap_window: "Win + ← or → snaps the front window to a side. Win + ↑ fills the screen.",
-  move_window: "Win + Shift + ← or → moves the front window to the next display.",
+  snap_window: "Win+← or Win+→ snaps the front window to a side. Win+↑ fills the screen.",
+  move_window: "Win+Shift+← or Win+Shift+→ moves the front window to the next display.",
   arrange_windows: "Hover a window's green button for layouts, or drag a window to a screen edge.",
   window_action: "The window's own buttons do this: yellow hides, green fills, red closes.",
   launch_app: "Type the app's name in the Dock's search (Tab) and press Enter.",
-  focus_app: "Alt + Tab switches apps. Click its Dock icon to bring it forward.",
+  focus_app: "Alt+Tab switches apps. Click its Dock icon to bring it forward.",
   close_app: "Right-click the app in the Dock and choose Quit.",
-  show_desktop: "Win + D shows the desktop and brings everything back.",
-  open_overview: "Win + Tab opens Overview.",
-  switch_workspace: "Ctrl + Win + ← or → switches desktops.",
+  show_desktop: "Win+D shows the desktop and brings everything back.",
+  open_overview: "Win+Tab opens Overview.",
+  switch_workspace: "Ctrl+Win+← or Ctrl+Win+→ switches desktops.",
   set_theme_pack: "Settings › Appearance has every theme, with a live preview.",
   set_accent: "Settings › Appearance › Accent has the colour wheel.",
   set_color_mode: "Quick settings on the Top Bar has the light and dark switch.",
@@ -80,7 +80,7 @@ const TEACH: Record<string, string> = {
   search_files: "Type in the Dock's search (Tab); file names show under Files.",
   open_settings_page: "Settings is the gear at the end of the Dock.",
   create_note: "Lens Notes opens from the Dock's search: type \"note\".",
-  lock_screen: "Win + L locks the PC.",
+  lock_screen: "Win+L locks the PC.",
 };
 
 export function teachFor(tool: string): string | undefined {
@@ -162,8 +162,10 @@ export function fromBrowser(
   items: AgentItem[],
   opts: { busy: boolean; paused?: boolean; awaiting?: string | null; startedAt?: number; by?: string },
 ): AgentRun {
-  const users = items.filter((i) => i.kind === "user");
-  const goal = users.length ? (users[users.length - 1] as { text: string }).text : "";
+  // The goal is the person's first message of the run; later "Steer: …" lines are steering.
+  const users = items.filter((i) => i.kind === "user") as { text: string; at: number }[];
+  const goals = users.filter((u) => !u.text.startsWith("Steer: "));
+  const goal = (goals[0] ?? users[0])?.text ?? "";
   const steps: AgentStep[] = [];
   let answer = "";
   let by = opts.by;
@@ -196,7 +198,7 @@ export function fromBrowser(
   if (opts.awaiting) steps.push({ id: "awaiting", label: opts.awaiting, state: "waiting", asks: true });
   else if (opts.busy && !opts.paused) steps.push({ id: "now", label: "Working on the page", state: "running" });
   const phase: RunPhase = opts.awaiting ? "waiting" : opts.paused ? "paused" : opts.busy ? (steps.length ? "running" : "thinking") : goal ? "done" : "idle";
-  const first = users[0] as { at: number } | undefined;
+  const first = goals[0] ?? users[0];
   return { source: "browser", goal, phase, steps, answer, by, startedAt: opts.startedAt ?? first?.at ?? 0 };
 }
 
@@ -242,11 +244,11 @@ export function narrate(r: AgentRun): string {
     case "stopped":
       return done ? `Stopped after ${done} ${done === 1 ? "step" : "steps"}` : "Stopped";
     case "error":
-      return r.error && r.error.length < 90 ? r.error : "Something went wrong";
+      return r.error && r.error.length < 90 ? r.error : "That didn't work. Try again.";
     case "done": {
       const failed = r.steps.filter((s) => s.state === "failed").length;
       if (!total) return "Done";
-      return failed ? `Done, ${failed} of ${total} didn't work` : `Done in ${total} ${total === 1 ? "step" : "steps"}`;
+      return failed ? `Done. ${failed} of ${total} steps didn't work.` : `Done in ${total} ${total === 1 ? "step" : "steps"}`;
     }
   }
 }

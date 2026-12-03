@@ -464,7 +464,8 @@ async function waitDesk(page, sel = "#lab-desk") {
     return D(() => { const o = window.lensSite.lab.overs.magic; return o.el.hidden ? "" : (o.frame.contentDocument?.body?.textContent ?? ""); });
   };
   {
-    const fr = await D(() => { const r = window.lensSite.lab.byApp("browser").frame.getBoundingClientRect(); return { x: r.left + r.width * 0.6, y: r.top + r.height * 0.5 }; });
+    // Low on the new tab page, clear of the search box: a right-click in a text box is the box's own.
+    const fr = await D(() => { const r = window.lensSite.lab.byApp("browser").frame.getBoundingClientRect(); return { x: r.left + r.width * 0.6, y: r.top + r.height * 0.8 }; });
     await page.mouse.click(fr.x, fr.y, { button: "right" });
     const txt = await magicText();
     expect(/window/i.test(txt), "right-click in a real window opens the real magic window", txt.slice(0, 80));
@@ -654,7 +655,7 @@ async function waitDesk(page, sel = "#lab-desk") {
   await page.click("[data-shuffle]"); await page.waitForTimeout(600);
   expect((await D(() => window.lensSite.lab.committed?.p.id)) !== "rose-pine", "Shuffle changes the theme");
   // Accents: each named colour is a radio with its name shown, and picking it repaints the desk: the
-  // dock's running marks, the music window's primary button, the browser's space dot and the active
+  // dock's running marks, the music window's primary button, the browser's open-tab mark and the active
   // window's focus border all compute to that colour once the short transition has run.
   {
     const accents = await D(() => [...document.querySelectorAll(".lab-acc [data-acc]")].map((b) => [b.dataset.acc, b.getAttribute("aria-label")]).filter(([h]) => h));
@@ -663,7 +664,7 @@ async function waitDesk(page, sel = "#lab-desk") {
       const n = parseInt(hex.slice(1), 16), rgb = `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
       const lab = document.getElementById("lab-desk"), hits = new Set();
       const docs = [...lab.querySelectorAll("iframe")].map((f) => { try { return f.contentDocument; } catch { return null; } }).filter(Boolean);
-      for (const d of docs) for (const [sel, prop] of [[".dock-indicator", "backgroundColor"], [".lm-pill-primary", "backgroundColor"], [".lb-space-dot", "backgroundColor"]]) for (const el of d.querySelectorAll(sel)) if (getComputedStyle(el)[prop] === rgb) hits.add(sel);
+      for (const d of docs) for (const [sel, prop] of [[".dock-indicator", "backgroundColor"], [".lm-pill-primary", "backgroundColor"], [".lb-tab-mark", "backgroundColor"]]) for (const el of d.querySelectorAll(sel)) if (getComputedStyle(el)[prop] === rgb) hits.add(sel);
       const lw = lab.querySelector(".lw.is-focused");
       if (lw && getComputedStyle(lw).boxShadow.includes(rgb)) hits.add("focus border");
       return [...hits];
@@ -673,13 +674,13 @@ async function waitDesk(page, sel = "#lab-desk") {
     await D(() => window.lensSite.lab.reset());
     // Ready means every window has said so and holds its real surface, and each element the probe
     // reads is there: the dock's running marks, the music window's primary button, the browser's
-    // space dot. Returns what isn't ready yet, by name.
+    // open-tab mark. Returns what isn't ready yet, by name.
     const labUnready = () => D(() => {
       const L = window.lensSite, d = L.lab, bad = [];
       const doc = (f) => { try { return f?.contentDocument ?? null; } catch { return null; } };
       for (const app of ["browser", "music"]) if (!d.byApp(app)) bad.push(`${app} window (not open)`);
       for (const w of d.wins.values()) { const dc = doc(w.frame); if (!w.ready) bad.push(`${w.app} window (not ready)`); else if (!dc?.querySelector(L.APPS[w.app].marker)) bad.push(`${w.app} window (no ${L.APPS[w.app].marker})`); }
-      for (const [n, f, sel] of [["dock", d.frame, ".dock-indicator"], ["music window", d.byApp("music")?.frame, ".lm-pill-primary"], ["browser window", d.byApp("browser")?.frame, ".lb-space-dot"]]) if (f && !doc(f)?.querySelector(sel)) bad.push(`${n} (no ${sel})`);
+      for (const [n, f, sel] of [["dock", d.frame, ".dock-indicator"], ["music window", d.byApp("music")?.frame, ".lm-pill-primary"], ["browser window", d.byApp("browser")?.frame, ".lb-tab-mark"]]) if (f && !doc(f)?.querySelector(sel)) bad.push(`${n} (no ${sel})`);
       return [...new Set(bad)];
     });
     const waitLab = async (ms) => { const end = Date.now() + ms; let bad = await labUnready(); while (bad.length && Date.now() < end) { await page.waitForTimeout(200); bad = await labUnready(); } return bad; };
@@ -707,8 +708,8 @@ async function waitDesk(page, sel = "#lab-desk") {
       const checked = await D((h) => document.querySelector(`.lab-acc [data-acc="${h}"]`).getAttribute("aria-checked"), hex);
       if (hits.length < 4 || !shown.includes(name) || checked !== "true") missed.push(`${name} ${hex}: ${hits.join("+") || "nothing"} in the accent, label “${shown}”, checked=${checked}`);
     }
-    expect(!unready.length, "the lab's windows are ready for the accent check (each window's real surface, dock marks, primary button, space dot)", unready.join("; "));
-    expect(!missed.length, "each accent visibly repaints the desk (dock marks, primary button, space dot, focus border) and shows its name", missed.join("; "));
+    expect(!unready.length, "the lab's windows are ready for the accent check (each window's real surface, dock marks, primary button, open-tab mark)", unready.join("; "));
+    expect(!missed.length, "each accent visibly repaints the desk (dock marks, primary button, open-tab mark, focus border) and shows its name", missed.join("; "));
     await page.click('.lab-acc [data-acc=""]'); await page.waitForTimeout(300);
     expect((await D(() => window.lensSite.lab.committed?.acc)) == null, "the theme's own accent can be picked back");
   }
@@ -763,18 +764,19 @@ async function waitDesk(page, sel = "#lab-desk") {
     expect((await page.locator("#byo .ag-plan > li").count()) === 5 && (await page.locator("#byo .ag-plan > li.is-ask").count()) >= 1, "the agent exhibit shows an action trail with the risky step waiting for an OK");
     expect(!!(await page.$("#byo #agent-desk .lx-dock")) && (await page.locator("#byo .ag-card .xf").count()) === 1, "the agent exhibit is a real desk and the real approval card");
     expect(!(await D(() => /asks first|AI that asks/i.test([...document.querySelectorAll("main h1, main h2")].map((h) => h.textContent).join(" ")))), "“asks first” is not a headline");
-    // Lens Browser: the real browser with Lens home on (app tiles and Lens chat in the sidebar, no right
-    // panel), opening on the new tab page; "Show me the magic" plays one task through the real states.
+    // Lens Browser: the real browser with Lens home on (tiles, tabs, folders and chats in the sidebar, Lens
+    // chat in the middle, no right pane), opening on the new tab page; "Show me the magic" plays one task through the real states.
     await page.evaluate(() => document.getElementById("f-browser").scrollIntoView({ block: "center" }));
     await page.mouse.move(2, 2);
-    const home = await page.waitForFunction(() => { const d = document.querySelector("#f-browser .xf.is-ready iframe")?.contentDocument; return d && d.querySelectorAll(".lb-htile").length === 6 && d.querySelector(".lb-side-chat input") && d.querySelector(".lb-newtab-search input") && !d.querySelector(".lb-panel:not([aria-hidden])") && d.querySelector(".lb-side-top .lb-orb-btn"); }, null, { timeout: 15000 }).then(() => true, () => false);
-    expect(home, "the browser section opens the real browser on its start page: six app tiles, Lens chat in the sidebar, the orb button, no right panel");
+    const home = await page.waitForFunction(() => { const d = document.querySelector("#f-browser .xf.is-ready iframe")?.contentDocument; return d && d.querySelectorAll(".lb-htile").length === 8 && d.querySelector(".lb-hsearch") && d.querySelectorAll(".lb-hchat").length >= 4 && d.querySelectorAll(".lb-side.is-home .lb-folder").length === 2 && d.querySelector(".lb-newtab-search input") && !d.querySelector(".lb-panel") && !d.querySelector('[aria-label="Show side panel"], [aria-label="Hide side panel"]') && d.querySelector(".lb-side-top .lb-hspace img.lb-logo") && d.querySelector(".lb-mark-logo"); }, null, { timeout: 15000 }).then(() => true, () => false);
+    expect(home, "the browser section opens the real browser on its start page laid out like the reference: search, eight tiles, two boxed folders, Chats, the Lens logo by the space name and the start-page logo, and no right pane or pane toggle");
     expect(!(await page.$("#f-browser .xbar, #f-browser .why, #f-browser [data-tour], #f-browser .bw-pick")) && /little magic/i.test(await page.textContent("#f-browser-h")), "the browser section is “A little magic in your browser”: no tour, picks, slide bar or tiles");
     await page.click("#f-browser .bw-play");
     const wrote = await page.waitForFunction(() => /Friday dinner/.test(document.querySelector("#f-browser .xf iframe")?.contentDocument?.querySelector("[data-note-title]")?.textContent ?? ""), null, { timeout: 30000 }).then(() => true, () => false);
-    expect(wrote, "Show me the magic: Lens asks, searches and writes the note in the real browser");
+    expect(wrote, "Show me the magic: a chat opens in the middle, Lens looks over the places and writes the note in the real browser");
     await page.waitForFunction(() => !document.querySelector("#f-browser [data-exhibit]")._magic.playing, null, { timeout: 15000 }).catch(() => {});
     expect(/Notes/.test(await page.textContent("#f-browser .bw-cap")) && /again/i.test(await page.textContent("#f-browser .bw-play")), "the demo ends saying what Lens did, with Play again");
+    expect(await page.evaluate(() => { const d = document.querySelector("#f-browser .xf iframe")?.contentDocument; const ok = d?.querySelector(".lb-ok-float"); return !!ok && getComputedStyle(ok).visibility === "visible" && !d.querySelector(".lb-panel"); }), "the demo ends on “Needs your OK” floating over the page, not in a side pane");
   }
   // The Guide: the orb opens it, / too; a chip acts on the desk; Esc collapses it.
   await page.click("#guide-orb");
