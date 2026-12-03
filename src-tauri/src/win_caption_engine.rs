@@ -737,11 +737,17 @@ unsafe fn read_batch(flush: bool, asks: &[ReadJob]) -> ReadDone {
             let y = (a.h / 2) as usize;
             let under = track::row_mode(&b[y * a.w as usize..(y + 1) * a.w as usize]);
             let side = beside.get(y).copied().flatten();
+            let yl = (a.h - 1) as usize;
+            let last_under = track::row_mode(&b[yl * a.w as usize..(yl + 1) * a.w as usize]);
+            let last_side = beside.get(yl).copied().flatten();
             let line = format!(
-                "under {} beside {} -> {}",
+                "under {} beside {} -> {}; last row under {} beside {} -> {}",
                 under.map_or("-".into(), |(c, s)| format!("#{c:06X} {}%", (s * 100.0) as u32)),
                 side.map_or("-".into(), |s| format!("#{:06X} {}%", s.colour, (s.share * 100.0) as u32)),
-                rows.as_ref().map_or("-".into(), |r| format!("#{:06X}", r[y.min(r.len().saturating_sub(1))]))
+                rows.as_ref().map_or("-".into(), |r| format!("#{:06X}", r[y.min(r.len().saturating_sub(1))])),
+                last_under.map_or("-".into(), |(c, s)| format!("#{c:06X} {}%", (s * 100.0) as u32)),
+                last_side.map_or("-".into(), |s| format!("#{:06X} {}%", s.colour, (s.share * 100.0) as u32)),
+                rows.as_ref().map_or("-".into(), |r| format!("#{:06X}", r[yl.min(r.len().saturating_sub(1))]))
             );
             static LAST: std::sync::Mutex<Option<HashMap<isize, String>>> = std::sync::Mutex::new(None);
             let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());

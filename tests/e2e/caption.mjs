@@ -140,6 +140,10 @@ try {
     const shot = async (o, tag) => h(`shot ${join(outDir, `caption-${name.replace(/\W+/g, "-")}-${tag}.png`)} ${o.x - 220} ${o.y - 4} ${o.w + 240} ${o.h + 12}`).catch(() => {});
 
     // 1. Visual, active then inactive.
+    // The pointer goes somewhere empty first: left over the last app's Close (same place on
+    // screen), it made Windows show its "Close" tooltip over the title bar this test compares
+    // the buttons with.
+    await h("move 1000 750");
     for (const state of ["active", "inactive"]) {
       await h(`front ${state === "active" ? win : anchor}`);
       const t0 = Date.now();
@@ -169,6 +173,7 @@ try {
 
     // 2. Motion: never a stale frame.
     {
+      await h("move 1000 750");
       await h(`front ${win}`);
       await h(`place ${win} 120 60 900 400`);
       await sleep(900);

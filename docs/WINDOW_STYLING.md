@@ -324,6 +324,10 @@ What the third and fourth runs taught about the reads themselves:
   read keeps up with a fade. Those buttons step aside on the focus change (every window whose
   active state changed) and come back once the colour has held still for 150 ms; some apps start
   their fade late. Colours Lens set don't fade, so those buttons stay.
+- The test moves the pointer somewhere empty before it compares colours: left resting over the last
+  app's Close (every app opens in the same place), Windows showed its own "Close" tooltip over the
+  title bar strip the test compares with, and the reference itself was wrong (white or dark boxes
+  in the strip while Lens's own reads, traced, saw the plain title bar).
 
 With `LENS_CAPTION_TRACE` set, slow syncs say where the time went (listing windows, using reads,
 applying), slow probes are named, a read that finds the title bar uneven names the row and its
