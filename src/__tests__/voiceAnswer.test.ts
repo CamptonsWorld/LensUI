@@ -76,3 +76,20 @@ describe("instant answer card", () => {
     expect(DEFAULT_VOICE_CONFIG.wake_when).toBe("present");
   });
 });
+
+import { calibration, SETUP_STEPS, TRY_COMMANDS } from "../voice/setupFlow";
+
+describe("setup's Hear Lens step", () => {
+  test("three ticks, then done", () => {
+    expect(calibration(0).ticks).toEqual([false, false, false]);
+    expect(calibration(0).line).toContain("Hey Lens");
+    expect(calibration(1).line).toBe("Heard once. Once more, then one more.");
+    expect(calibration(2).ticks).toEqual([true, true, false]);
+    expect(calibration(9).done).toBe(true);
+    expect(calibration(-1).ticks).toEqual([false, false, false]);
+  });
+  test("the step is listed and an instant answer is offered to try", () => {
+    expect(SETUP_STEPS.map((s) => s.id)).toContain("wake");
+    expect(TRY_COMMANDS).toContain("define ephemeral");
+  });
+});

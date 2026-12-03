@@ -6,17 +6,18 @@ import type * as Gen from "../types/generated";
 export type VoiceSetupFound = Gen.VoiceSetupFound;
 export type DownloadPlan = Gen.DownloadPlan;
 
-export type SetupStep = "look" | "offer" | "downloading" | "mic" | "start" | "try" | "done";
+export type SetupStep = "look" | "offer" | "downloading" | "mic" | "start" | "wake" | "try" | "done";
 
 export const SETUP_STEPS: readonly { id: SetupStep; label: string }[] = [
   { id: "offer", label: "Speech engine" },
   { id: "mic", label: "Microphone" },
   { id: "start", label: "How to start" },
+  { id: "wake", label: "Hear “Lens”" },
   { id: "try", label: "Try it" },
 ];
 
 /** Commands worth trying first: each one is in the voice grammar, visible and easy to reverse. */
-export const TRY_COMMANDS: readonly string[] = ["open Notepad", "close Notepad", "show all windows"];
+export const TRY_COMMANDS: readonly string[] = ["open Notepad", "define ephemeral", "show all windows"];
 
 /** After looking: download what's missing, or go straight to the microphone when nothing is. */
 export function stepAfterLook(found: VoiceSetupFound): SetupStep {
@@ -42,6 +43,21 @@ export const HEARD_LEVEL = 0.08;
 
 export function micHeard(peak: number): boolean {
   return Number.isFinite(peak) && peak >= HEARD_LEVEL;
+}
+
+/** Setup's "Hear Lens" check: three wakes from the person, ticked off as the detector hears them. */
+export const CALIBRATION_SAYS = 3;
+export const CALIBRATION_PHRASE = "Hey Lens";
+
+export function calibration(hits: number): { ticks: boolean[]; done: boolean; line: string } {
+  const n = Math.max(0, Math.min(CALIBRATION_SAYS, Math.floor(hits)));
+  const done = n >= CALIBRATION_SAYS;
+  const line = done
+    ? "Lens hears you. You're set."
+    : n === 0
+      ? `Say “${CALIBRATION_PHRASE}” at your normal volume.`
+      : `Heard ${n === 1 ? "once" : "twice"}. Once more${n === 1 ? ", then one more" : ""}.`;
+  return { ticks: Array.from({ length: CALIBRATION_SAYS }, (_, i) => i < n), done, line };
 }
 
 /** The config change the "How to start" choice makes. Voice is turned on here, not before. */

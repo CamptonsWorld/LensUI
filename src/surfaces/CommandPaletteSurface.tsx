@@ -33,6 +33,7 @@ import { AnswerCard } from "../voice/AnswerCard";
 import { looksLikeLookup } from "../voice/answerState";
 import { voiceLookup, type VoiceAnswer } from "../voice/contract";
 import { openExternal } from "../ai/open";
+import { quiet } from "../ui/oops";
 import { aiRunIntent } from "../ai/client";
 import { parseNaturalLanguageActions } from "../utils/nlActionRouter";
 import "./CommandPaletteSurface.css";
@@ -245,7 +246,8 @@ export const CommandPaletteSurface: React.FC = () => {
         .then((r) => {
           if (live && r) setTypedAnswer(r.answer);
         })
-        .catch(() => {});
+        // No card is the right outcome when a lookup fails: the normal results are still there.
+        .catch(quiet);
     }, 450);
     return () => {
       live = false;

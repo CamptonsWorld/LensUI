@@ -265,3 +265,70 @@ form.lvc-inline {
   padding-left: 16px;
   font-size: 12px;
 }
+
+/* Lens Voice: the detector's download list and the wake history. */
+.lvc-downloads {
+  margin: 8px 0;
+  padding-left: 16px;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--lens-fg-secondary);
+}
+
+.lvc-history {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--lens-border);
+  border-radius: 8px;
+}
+
+.lvc-history ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 16px;
+  min-width: 0;
+}
+
+.lvc-history li {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lvc-history li.ignored {
+  color: var(--lens-fg-muted);
+}
+
+.lvc-history code {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  margin-right: 8px;
+  color: var(--lens-fg-muted);
+}
+
+/* Setup's "Hear Lens" check: three ticks. */
+.lvc-ticks {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.lvc-ticks span {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 1px solid var(--lens-border-strong);
+  transition: background var(--lens-dur-fast) var(--lens-ease-out), border-color var(--lens-dur-fast) var(--lens-ease-out);
+}
+
+.lvc-ticks span.on {
+  background: var(--lens-positive);
+  border-color: var(--lens-positive);
+}

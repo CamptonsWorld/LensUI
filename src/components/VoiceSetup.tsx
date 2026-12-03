@@ -3,10 +3,22 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { prettyKeys, voiceRunText, voiceTestMic, type VoiceConfig, type VoiceStatus } from "../voice/contract";
+import { listen } from "@tauri-apps/api/event";
+import {
+  VOICE_EVENTS,
+  prettyKeys,
+  voiceDetectorInstall,
+  voiceDetectorStatus,
+  voiceRunText,
+  voiceTestMic,
+  type VoiceConfig,
+  type VoiceDetectorStatus,
+  type VoiceStatus,
+} from "../voice/contract";
 import {
   SETUP_STEPS,
   TRY_COMMANDS,
+  calibration,
   micHeard,
   offerLine,
   startPatch,
@@ -34,6 +46,9 @@ export function VoiceSetup({ cfg, level, save, onStatus, onClose }: VoiceSetupPr
   const [error, setError] = useState<string | null>(null);
   const [peak, setPeak] = useState(0);
   const [tried, setTried] = useState("");
+  const [det, setDet] = useState<VoiceDetectorStatus | null>(null);
+  const [hits, setHits] = useState(0);
+  const [fetching, setFetching] = useState(false);
   const live = useRef(true);
 
   useEffect(() => {
@@ -73,6 +88,31 @@ export function VoiceSetup({ cfg, level, save, onStatus, onClose }: VoiceSetupPr
     };
   }, [step]);
 
+  // "Hear Lens": the detector's status, and a tick each time it hears the keyword.
+  useEffect(() => {
+    if (step !== "wake") return;
+    voiceDetectorStatus()
+      .then((d) => live.current && setDet(d))
+      .catch(quiet);
+    const un = listen(VOICE_EVENTS.wakeHit, () => setHits((n) => n + 1));
+    return () => {
+      un.then((f) => f()).catch(quiet);
+    };
+  }, [step]);
+
+  const getDetector = async () => {
+    setError(null);
+    setFetching(true);
+    try {
+      const d = await voiceDetectorInstall(true);
+      if (live.current) setDet(d);
+    } catch (e) {
+      if (live.current) setError(String(e));
+    } finally {
+      if (live.current) setFetching(false);
+    }
+  };
+
   async function adoptFound() {
     const s = await invoke<VoiceStatus>("voice_setup_use_found");
     if (live.current) onStatus(s);
@@ -94,7 +134,7 @@ export function VoiceSetup({ cfg, level, save, onStatus, onClose }: VoiceSetupPr
 
   const chooseStart = (choice: "ptt" | "both") => {
     save(startPatch(choice));
-    setStep("try");
+    setStep(choice === "both" ? "wake" : "try");
   };
 
   const runTyped = (command: string) => {
@@ -169,6 +209,54 @@ export function VoiceSetup({ cfg, level, save, onStatus, onClose }: VoiceSetupPr
             </button>
           </div>
           <p className="cc-desc">With the wake phrase the microphone stays on and Windows shows its microphone icon. You can change this any time below.</p>
+        </>
+      )}
+
+      {step === "wake" && (
+        <>
+          {det && !det.installed ? (
+            <>
+              <p className="cc-desc">
+                A small detector (about {det.totalMb} MB) hears “Lens” and nothing else, so the speech engine rests until you call it. Each file is checked against a
+                fingerprint built into Lens.
+              </p>
+              <div className="lvc-actions">
+                <button type="button" className="cc-btn" disabled={fetching} onClick={getDetector}>
+                  {fetching ? "Downloading…" : "Download"}
+                </button>
+                <button type="button" className="cc-btn-ghost" disabled={fetching} onClick={() => setStep("try")}>
+                  Skip
+                </button>
+              </div>
+            </>
+          ) : (
+            (() => {
+              const c = calibration(hits);
+              return (
+                <>
+                  <p className="cc-desc">{c.line}</p>
+                  <div className="lvc-ticks" aria-label={`Heard ${Math.min(hits, 3)} of 3`}>
+                    {c.ticks.map((t, i) => (
+                      <span key={i} className={t ? "on" : ""} aria-hidden="true" />
+                    ))}
+                  </div>
+                  {!c.done && hits === 0 && (
+                    <p className="cc-desc">
+                      Nothing yet? Move closer, or choose{" "}
+                      <button type="button" className="cc-btn-ghost" onClick={() => save({ wake_sensitivity: "far" })}>
+                        Across the room
+                      </button>
+                    </p>
+                  )}
+                  <div className="lvc-actions">
+                    <button type="button" className={c.done ? "cc-btn" : "cc-btn-ghost"} onClick={() => setStep("try")}>
+                      {c.done ? "Next" : "Skip"}
+                    </button>
+                  </div>
+                </>
+              );
+            })()
+          )}
         </>
       )}
 

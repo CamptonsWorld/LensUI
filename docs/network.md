@@ -16,19 +16,22 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 | `accounts.spotify.com` | Connect Spotify | Only when you connect Spotify with your own app ID |
 | `api.anthropic.com` | Claude as your AI provider | Only with your own key and an AI privacy mode that allows it; sends the prompt and the context shown |
 | `api.coingecko.com` | Crypto prices widget | Only for a crypto widget you approved |
+| `api.datamuse.com` | Lens Voice instant answers: synonyms | Only when you ask Lens (by voice or typed in Command) and "Look things up on the web" is on; the question's words are sent |
 | `api.frankfurter.app` | Currency rates in Lens Calculator | Only when you convert a currency |
 | `api.github.com` | Lens Apps release info; GitHub release widget | When Lens Apps checks an app, or a GitHub widget you added refreshes |
 | `api.groq.com` | Groq as your AI provider (Lens Magic, your own key) | Only when you pick it as Lens Magic's AI, add your own key, and the AI privacy mode allows cloud; sends the prompt and the context shown |
 | `api.mistral.ai` | Mistral as your AI provider (Lens Magic, your own key) | Only when you pick it as Lens Magic's AI, add your own key, and the AI privacy mode allows cloud; sends the prompt and the context shown |
-| `api.open-meteo.com` | Weather widget and weather-aware living themes | Only for a weather widget you approved, or a living theme with weather on; sends the location you typed (the living theme rounds it to about 10 km) |
+| `api.open-meteo.com` | Weather widget, weather-aware living themes and Lens Voice weather answers | Only for a weather widget you approved, or a living theme with weather on; sends the location you typed (the living theme rounds it to about 10 km); for Lens Voice, only when you ask about the weather |
 | `api.openai.com` | OpenAI as your AI provider (Lens Magic, your own key) | Only when you pick it as Lens Magic's AI, add your own key, and the AI privacy mode allows cloud; sends the prompt and the context shown |
 | `api.spotify.com` | Spotify playback and info | Only while Spotify is connected |
 | `api.x.com` | X feed (Feeds) | Only while X is connected in Feeds |
 | `bsky.social` | Bluesky feed (Feeds) | Only while Bluesky is connected in Feeds |
 | `easylist.to` | Lens Browser ad and tracker filter lists | Weekly while ad blocking is on (on by default) |
-| `en.wikipedia.org` | Magic Search Wikipedia results | Only when you run a Magic Search; the search text is sent |
+| `en.wikipedia.org` | Magic Search Wikipedia results; Lens Voice instant answers ("what is…" summaries) | Only when you run a Magic Search; the search text is sent |
+| `en.wiktionary.org` | Lens Voice instant answers: definitions | Only when you ask Lens (by voice or typed in Command) and "Look things up on the web" is on; the question's words are sent |
 | `fsn1-speed.hetzner.com` | Network speed test | Only when you run a speed test and pick this server |
 | `generativelanguage.googleapis.com` | Google Gemini as your AI provider (Lens Magic, your own key) | Only when you pick it as Lens Magic's AI, add your own key, and the AI privacy mode allows cloud; sends the prompt and the context shown |
+| `geocoding-api.open-meteo.com` | Lens Voice instant answers: finding the city for the weather | Only when you ask Lens (by voice or typed in Command) and "Look things up on the web" is on; the question's words are sent |
 | `github.com` | Updates, Lens Apps downloads, voice/transcription download (whisper.cpp) | Update check at most once a day once the update key is set; downloads only after you press Download or Install |
 | `html.duckduckgo.com` | Magic Search web results | Only when you run a Magic Search; the search text is sent |
 | `huggingface.co` | Whisper speech models for voice and transcription | Only after you press Download; checked against a pinned SHA-256 |
@@ -42,6 +45,7 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 | `raw.githubusercontent.com` | Lens Apps screenshots and icons | When you open Lens Apps |
 | `speed.cloudflare.com` | Network speed test | Only when you run a speed test and pick this server |
 | `syndication.twitter.com` | X timeline embed (Dashboard X lane) | Only after you OK the X lane (Magic Dashboard, off by default) |
+| `upload.wikimedia.org` | Lens Voice answer card: the summary's thumbnail picture | Only when a Wikipedia summary with a picture is on the card |
 | `ws.audioscrobbler.com` | Last.fm scrobbling | Only while Last.fm is connected (off by default) |
 | `www.googleapis.com` | YouTube subscriptions (Feeds) | Only while YouTube is connected in Feeds |
 | `www.reddit.com` | Reddit sign-in (Feeds) | Only when you connect Reddit in Feeds |
@@ -69,6 +73,7 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 | `lens.google.com` | Find similar in Lens Browser's Magic snip (opens Google Lens with the picture's address) | When you choose Find similar on a picture |
 | `mail.google.com` | Messages hub web app | When you open it |
 | `messages.google.com` | Messages hub web app | When you open it |
+| `open-meteo.com` | Lens Voice answer card: the weather source link | Only when you click Open on the card |
 | `orionopenwow.github.io` | ThumbDesk website (Settings › Gaming, Use a controller) | When you click |
 | `outlook.live.com` | Messages hub web app | When you open it |
 | `platform.openai.com` | Get a OpenAI API key | When you click |
@@ -78,6 +83,7 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 | `web.telegram.org` | Messages hub web app | When you open it |
 | `web.whatsapp.com` | Messages hub web app | When you open it |
 | `www.bing.com` | Search engine choice in Lens Browser | When you search with it chosen |
+| `www.datamuse.com` | Lens Voice answer card: the synonyms source link | Only when you click Open on the card |
 | `www.ecosia.org` | Search engine choice in Lens Browser | When you search with it chosen |
 | `www.google.com` | Search engine choice; the search box's web row | When you search the web |
 | `www.instagram.com` | Messages hub web app | When you open it |

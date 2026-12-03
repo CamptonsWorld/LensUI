@@ -26,6 +26,7 @@ import {
 } from "../voice/contract";
 import { filterCommands } from "../voice/hudState";
 import { VoiceSetup } from "./VoiceSetup";
+import { VoiceAnswerSettings, VoiceWakeSettings } from "./VoiceWakeAnswers";
 import "./VoiceCard.css";
 import { fillStyle } from "../ui/motion";
 
@@ -177,8 +178,9 @@ export function VoiceCard({ initialStatus }: VoiceCardProps) {
           <div className="lvc-explainer" role="alertdialog" aria-label="Always listening">
             <div className="cc-label">Always listening</div>
             <p>
-              With a wake phrase, the microphone stays on and Windows shows its microphone icon. Lens only reacts to speech that starts with “{cfg.wake_phrase}”. Everything is
-              recognised on this PC and nothing is recorded. Listening pauses while the PC is locked, in fullscreen apps and games, and during calls.
+              With a wake phrase, the microphone stays on and Windows shows its microphone icon. Lens only reacts to speech that starts with “{cfg.wake_phrase}” or “Lens”.
+              Everything is recognised on this PC and nothing is recorded. Listening pauses while you're away from the PC, while it's locked, in fullscreen apps and games,
+              and during calls.
             </p>
             <div className="lvc-actions">
               <button
@@ -250,6 +252,7 @@ export function VoiceCard({ initialStatus }: VoiceCardProps) {
                 onChange={(e) => save({ sensitivity: Number(e.target.value) / 100 })}
               />
             </Row>
+            <VoiceWakeSettings cfg={cfg} save={save} />
           </>
         )}
       </div>
@@ -327,6 +330,8 @@ export function VoiceCard({ initialStatus }: VoiceCardProps) {
           />
         </div>
       </div>
+
+      <VoiceAnswerSettings cfg={cfg} save={save} />
 
       <div className="lvc-section">
         <div className="lvc-section-title">Privacy and safety</div>

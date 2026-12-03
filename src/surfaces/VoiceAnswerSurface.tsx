@@ -21,19 +21,16 @@ export function VoiceAnswerSurface() {
   const hover = useRef(false);
   const timer = useRef<number | undefined>(undefined);
 
+  const finish = () => {
+    setEv(null);
+    setClosing(false);
+    getCurrentWindow().hide().catch(quiet);
+  };
+  // The soft close runs in CSS; the window hides when it ends (at once with reduced motion).
   const hide = () => {
     window.clearTimeout(timer.current);
-    if (reduced()) {
-      setEv(null);
-      getCurrentWindow().hide().catch(quiet);
-      return;
-    }
-    setClosing(true);
-    timer.current = window.setTimeout(() => {
-      setEv(null);
-      setClosing(false);
-      getCurrentWindow().hide().catch(quiet);
-    }, 200);
+    if (reduced()) finish();
+    else setClosing(true);
   };
 
   const arm = (e: VoiceAnswerEvent) => {
@@ -64,6 +61,9 @@ export function VoiceAnswerSurface() {
   return (
     <div
       className={closing ? "lva-closing-wrap" : undefined}
+      onAnimationEnd={(e) => {
+        if (closing && e.animationName === "lva-out") finish();
+      }}
       onPointerEnter={() => (hover.current = true)}
       onPointerLeave={() => {
         hover.current = false;

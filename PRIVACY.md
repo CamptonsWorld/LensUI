@@ -64,6 +64,8 @@ adds a host that isn't listed there. In short:
 | Ad and tracker blocking in Lens Browser | `easylist.to` | Weekly while blocking is on (on by default), once you've opened Lens Browser | Nothing beyond the request |
 | Websites you open in Lens Browser | the site, and its icon from the same site | When you open them | What any browser sends |
 | Magic Search | `html.duckduckgo.com`, `en.wikipedia.org` | Only when you run a Magic Search | The search text |
+| Lens Voice instant answers (voice off by default) | `en.wiktionary.org`, `en.wikipedia.org`, `html.duckduckgo.com`, `api.datamuse.com`, `geocoding-api.open-meteo.com`, `api.open-meteo.com`, `upload.wikimedia.org` (the summary's picture) | Only when you ask a question like "define…" or "weather in…", and "Look things up on the web" is on (Settings › Voice) | The words of the question (no audio) |
+| Lens Voice's "Lens" detector download | `github.com` | Only when you press Download in Settings › Voice or setup | Only the file request; the two files are checked against fingerprints built into Lens |
 | Synced lyrics | `lrclib.net` | While synced lyrics are on (off by default) | Song title, artist, album, length |
 | Spotify | `accounts.spotify.com`, `api.spotify.com` | Only while you've connected Spotify | What Spotify needs to control playback |
 | Last.fm | `ws.audioscrobbler.com` | Only while connected (off by default) | What you listen to |
