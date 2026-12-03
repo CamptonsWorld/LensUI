@@ -501,6 +501,11 @@ pub struct LensConfig {
     /// pet is adopted; mirrors `PetSettings` in src/pets/types.ts.
     #[serde(default)]
     pub pet: PetConfig,
+    /// Typing: autocorrect like Word's, in Lens windows and Lens Browser tabs. The frontend owns
+    /// the shape (src/autocorrect/settings.ts); the backend only reads `browser` to decide whether
+    /// tabs get the autocorrect script (docs/plans/qa-languages-autocorrect.md §3).
+    #[serde(default)]
+    pub typing: serde_json::Value,
 }
 
 impl Default for LensConfig {
@@ -688,6 +693,7 @@ impl Default for LensConfig {
             mobile: Default::default(),
             gestures: Default::default(),
             pet: PetConfig::default(),
+            typing: serde_json::Value::Null,
         }
     }
 }

@@ -509,6 +509,9 @@ export async function invoke<T = any>(cmd: string, args?: any): Promise<T> {
   calls.push(cmd);
   callLog.push({ cmd, args: args ?? {} });
   const h = handlers[cmd];
+  // Commands with no mock answer null; the QA crawl (tools/qa/crawl.mjs) lists them so an error
+  // they cause reads as a harness gap, not an app bug.
+  if (!h) ((W as any).__lensUnmocked ??= []).push(cmd);
   return (h ? h(args ?? {}) : null) as T;
 }
 export function convertFileSrc(p: string) { return p; }

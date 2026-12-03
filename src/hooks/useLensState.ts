@@ -7,6 +7,7 @@ import { liftsText, textTokensFor, TEXT_TOKENS } from "../themes/contrastAudit";
 import { applyAccentTokens, normalizeAccentStrength, paintedSurfaces } from "../themes/accentTokens";
 import { ensurePackLoaded, loadCustomPacksFromDisk } from "../themes/customPacks";
 import { setLocale } from "../i18n";
+import { setTypingConfig } from "../autocorrect/live";
 import { applyUiScale } from "../shell/uiScale";
 import { applyDockEdge } from "../shell/dockEdge";
 import { applyFlyoutFinish } from "../shell/flyoutFinish";
@@ -44,6 +45,7 @@ export function applyThemeToDocument(cfg: LensConfig, winTheme: WindowsThemeInfo
   setRootFlag(root, "motion", cfg.theme.motion === "reduce" || cfg.theme.motion === "full" ? cfg.theme.motion : "");
   setRootFlag(root, "contrast", cfg.theme.contrast === "high" ? "high" : "");
   setLocale(cfg.theme.locale);
+  setTypingConfig(cfg.typing);
 
   // Theme pack surface colors (Obsidian and unknown presets fall back to tokens.css defaults)
   const pack = packById(cfg.theme.preset);
