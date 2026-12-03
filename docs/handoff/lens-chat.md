@@ -16,7 +16,7 @@ Updated 2026-12-03 (cloud thread "Build Lens Chat with AI agents"). Plan: [docs/
 
 ## Next
 
-1. Check the Windows CI build compiles the Rust change (not compilable in the cloud container).
+1. PR 39 merged to main 2026-12-03 (cf8013a); Windows build compiled the Rust change.
 2. Run Lens on CAMPTOP, open Lens Chat, make a character, talk to it (needs a key in Settings › Lens Magic for Claude/Gemini/OpenAI, or Ollama).
 3. Wave 2 rest: chats on disk, key entry in the sheet, Sign in with ChatGPT (read OpenAI's UI/UX guidelines page first).
 4. Wave 3: pets (needs PR 32 merged): "Give <name> a pet", pet chat = character chat.
