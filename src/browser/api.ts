@@ -67,6 +67,9 @@ export interface Appearance {
   sidebar?: SidebarPrefs;
   /** The reader view's text (missing in settings saved before it existed). */
   reader?: ReaderPrefs;
+  /** The window frame (src/browser/windowFrame.ts): Lens's traffic lights in one top row, or the
+   * Windows title bar. Missing in settings saved before it existed (= "unified"). */
+  frame?: "unified" | "windows";
 }
 
 export interface ReaderPrefs {
@@ -103,7 +106,7 @@ export interface BrowserAi {
   transcripts: boolean;
 }
 
-export const DEFAULT_APPEARANCE: Appearance = { scheme: "auto", accent: null, dither: 40, grain: 20, tabsLayout: "vertical", tabStyle: "dynamic", density: "comfortable", typeface: "lens", backdrop: "halo", theme: "lens", tabTint: false, sidebar: DEFAULT_SIDEBAR, reader: DEFAULT_READER };
+export const DEFAULT_APPEARANCE: Appearance = { scheme: "auto", accent: null, dither: 40, grain: 20, tabsLayout: "vertical", tabStyle: "dynamic", density: "comfortable", typeface: "lens", backdrop: "halo", theme: "lens", tabTint: false, sidebar: DEFAULT_SIDEBAR, reader: DEFAULT_READER, frame: "unified" };
 export const DEFAULT_BROWSER_AI: BrowserAi = { enabled: true, agentInNewTabs: false, pageSummaries: true, askInAddressBar: true, transcripts: true };
 
 export interface BrowserSettings {

@@ -28,6 +28,11 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 ### Changed
 
+- **Lens Browser's first-run setup is full screen and much calmer.** A short welcome, then one choice per screen. Tabs and theme are now separate steps.
+- **See how tabs will really look.** The tabs step shows a full-size preview of the browser in each style, with the left sidebar marked as recommended (it stays the default).
+- **Themes apply as you pick them** during setup: the whole setup takes the theme's colours and backdrop at once.
+- **The privacy step is clearer.** Blocking ads and trackers is one switch.
+- **Lens Browser has one tidy header.** Lens's window buttons sit top-right, in your Window Buttons style, and that row moves the window. Make it yours › Window › Windows title bar brings the old frame back.
 - Lens Browser's icon is now the same silver lens as the website's hero logo, without the dark tile.
 
 ### Removed

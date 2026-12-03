@@ -20,6 +20,8 @@ export interface ChatRef {
 }
 
 interface Props {
+  /** Drawn last in the top row: the window's traffic lights when the sidebar owns the corner. */
+  corner?: React.ReactNode;
   view: BrowserView;
   chats: ChatRef[];
   activeChat: string | null;
@@ -340,7 +342,7 @@ export function Sidebar(props: Props) {
   // ---- The left pane: everything lives here (no pane on the right) ----
   return (
     <nav className="lb-side is-home" aria-label="Tabs and spaces">
-      <div className="lb-side-top">
+      <div className="lb-side-top" data-tauri-drag-region>
         <div className="lb-hspace-wrap">
           <button data-weight="medium" className="lb-space-btn lb-hspace" aria-label={`Space: ${space?.name ?? "Space"}. Switch space`} aria-haspopup="menu" aria-expanded={spaceMenu} onClick={() => setSpaceMenu((o) => !o)}>
             <LensLogo size={18} />
@@ -367,6 +369,7 @@ export function Sidebar(props: Props) {
           ) : null}
         </div>
         <button data-weight="medium" className="lb-icon-btn lb-push" aria-label="Hide sidebar" onClick={p.onCollapse}><PanelLeft size={16} /></button>
+        {props.corner}
       </div>
 
       {props.sheet ? (

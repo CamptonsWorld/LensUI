@@ -5,22 +5,25 @@
 //   * Nothing changes while you look around: choices live in a draft.
 //   * Done writes the draft once (and runs the import you picked, which leaves an undo receipt).
 //   * Skip, on any step, writes only "seen".
-import type { BrowserSettings } from "./api";
+import type { Appearance, BrowserSettings } from "./api";
 import { DEFAULT_APPEARANCE, DEFAULT_BROWSER_AI } from "./api";
 import { validStyle, type TabStyle } from "./tabModes";
 import { applyTheme, STOCK_THEMES } from "./themes";
 
-export const STEPS = ["welcome", "import", "look", "privacy", "ai", "done"] as const;
+// One decision per screen, full screen (2026-12-03, Campton: "less information at the start"):
+// tabs and theme are separate steps, and the theme shows on the whole setup as it is picked.
+export const STEPS = ["welcome", "import", "look", "theme", "privacy", "ai", "done"] as const;
 export type SetupStep = (typeof STEPS)[number];
 
-/** Search engines, in alphabetical order: Lens doesn't recommend one. */
-export const SEARCH_ENGINES: { url: string; name: string; note: string }[] = [
-  { url: "https://www.bing.com/search?q={q}", name: "Bing", note: "Microsoft" },
-  { url: "https://search.brave.com/search?q={q}", name: "Brave Search", note: "Own index, no profiling" },
-  { url: "https://duckduckgo.com/?q={q}", name: "DuckDuckGo", note: "No search history kept" },
-  { url: "https://www.ecosia.org/search?q={q}", name: "Ecosia", note: "Plants trees with ad income" },
-  { url: "https://www.google.com/search?q={q}", name: "Google", note: "Google account features" },
-  { url: "https://www.startpage.com/do/search?q={q}", name: "Startpage", note: "Google results, private" },
+/** Search engines, in alphabetical order: Lens doesn't recommend one. The setup shows each
+ * engine's real icon once Lens has it (BrowserSetup EngineMark), never a letter tile. */
+export const SEARCH_ENGINES: { id: string; url: string; name: string; note: string }[] = [
+  { id: "bing", url: "https://www.bing.com/search?q={q}", name: "Bing", note: "Microsoft" },
+  { id: "brave", url: "https://search.brave.com/search?q={q}", name: "Brave Search", note: "Own index, no profiling" },
+  { id: "duckduckgo", url: "https://duckduckgo.com/?q={q}", name: "DuckDuckGo", note: "No search history kept" },
+  { id: "ecosia", url: "https://www.ecosia.org/search?q={q}", name: "Ecosia", note: "Plants trees with ad income" },
+  { id: "google", url: "https://www.google.com/search?q={q}", name: "Google", note: "Google account features" },
+  { id: "startpage", url: "https://www.startpage.com/do/search?q={q}", name: "Startpage", note: "Google results, private" },
 ];
 
 export interface SetupDraft {
@@ -56,6 +59,13 @@ export function applyDraft(s: BrowserSettings, d: SetupDraft): BrowserSettings {
   const ai = { ...DEFAULT_BROWSER_AI, ...(s.ai ?? {}), enabled: d.aiEnabled };
   const searchUrl = SEARCH_ENGINES.some((e) => e.url === d.searchUrl) || d.searchUrl === s.searchUrl ? d.searchUrl : s.searchUrl;
   return { ...s, appearance, ai, blockTrackers: d.blockTrackers, searchUrl, setupSeen: true };
+}
+
+/** What setup shows while it is open: the current look with the picked theme, so colours change
+ * the moment a theme is clicked. Tabs stay as they are behind the setup; Done writes both. */
+export function previewAppearance(s: BrowserSettings, d: SetupDraft): Appearance {
+  const a = { ...DEFAULT_APPEARANCE, ...(s.appearance ?? {}) };
+  return d.theme !== (s.appearance?.theme ?? "lens") ? applyTheme(a, d.theme) : a;
 }
 
 /** Skip: only "seen" changes. */

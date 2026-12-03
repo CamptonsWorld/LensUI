@@ -137,6 +137,10 @@ export function CustomisePanel({ value, onChange }: { value: Appearance; onChang
         </div>
         <TabModePicker value={a.tabsLayout === "horizontal" ? validStyle(a.tabStyle) : "vertical"} onChange={(m) => set(m === "vertical" ? { tabsLayout: "vertical" } : { tabsLayout: "horizontal", tabStyle: m })} />
         <div className="lb-make-row">
+          <span className="lb-label">Window</span>
+          <Seg label="Window frame" value={a.frame ?? "unified"} onChange={(frame) => set({ frame })} options={[["unified", "Lens buttons"], ["windows", "Windows title bar"]]} />
+        </div>
+        <div className="lb-make-row">
           <span className="lb-label">Density</span>
           <Seg label="Density" value={a.density} onChange={(density) => set({ density })} options={[["compact", "Compact"], ["comfortable", "Comfortable"]]} />
         </div>

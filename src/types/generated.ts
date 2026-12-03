@@ -345,6 +345,11 @@ export interface Appearance {
   sidebar: SidebarPrefs;
   /** How the reader view sets its text. */
   reader: ReaderPrefs;
+  /**
+   * The window frame: "unified" (Lens's traffic lights in the tab/toolbar row, no Windows
+   * title bar; the default) or "windows" (the standard Windows title bar).
+   */
+  frame: string;
 }
 
 /** Rust: `browser::import::Applied` */

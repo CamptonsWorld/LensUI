@@ -412,6 +412,14 @@ pub async fn browser_settings_set(app: AppHandle, settings: BrowserSettings) -> 
             r.state.repair_link_rules();
             crate::browser::blocklist::publish(r.state.settings.block_trackers, &r.state.settings.blocking_allow);
         }
+        // Make it yours › Window: the title bar comes and goes at once (lock released first).
+        let (window, unified) = {
+            let r = rt();
+            (r.window.clone(), r.state.settings.appearance.frame != "windows")
+        };
+        if let Some(w) = window {
+            host::apply_frame(&w, unified);
+        }
         let op = host::menu_op();
         let views: Vec<_> = rt().views.values().cloned().collect();
         for v in views {

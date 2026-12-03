@@ -121,6 +121,7 @@ Ten rules. When a case isn't covered below, the principle decides it. Each one h
 ### 3.5 Window Controls (Traffic Lights)
 - Default order: **Yellow (Minimize) · Green (Maximize) · Red (Close)**, left-to-right. Options: Green · Yellow · Red, and Red · Yellow · Green (Mac). Buttons sit directly on the title bar, never on a strip of their own (#80).
 - Proportions: `11.5px–12px` diameter (`5.75px` radius) with `20px` center-to-center spacing (`8px` gap), scaled per-monitor by DPI, matching Control Center's own traffic lights.
+- **Lens Browser draws its own** (2026-12-03, Campton: "traffic icons and a unified header window", then "move the traffic icons to the right side"): by default it has no Windows title bar; Lens's buttons sit top-right, in the Window Buttons style and order, at the end of whichever row owns that corner (the toolbar, the tab strip, the side panel's tabs or a right-hand sidebar), and that row is the drag area. Make it yours › Window can bring the Windows title bar back. `src/browser/windowFrame.ts`, `browser::host::apply_frame`.
 - Rendered natively on Lens windows and across **all visible third-party Windows apps** via the Multi-Window Z-Ordered Win32 Caption Pool (`win_caption_engine.rs`) with occlusion-safe titlebar pixel matching and true per-window Z-order (no bleed-through).
 
 ### 3.6 Settings and first-run setup
