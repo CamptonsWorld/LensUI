@@ -320,6 +320,14 @@ jobs:
         shell: pwsh
         run: node tests/e2e/autohide.mjs
 
+      # Feature test pass (tests/e2e/settings-apply.mjs, DESIGN.md § Feature test pass): clicks every
+      # Dock & Bar control on the real Settings page and checks the real Dock and Top Bar windows
+      # moved, resized, hid or restyled to match. A control that saves but changes nothing fails.
+      - name: Settings reach the real Dock and Top Bar
+        if: always() && hashFiles('src-tauri/target/debug/lens-ui.exe') != ''
+        shell: pwsh
+        run: node tests/e2e/settings-apply.mjs
+
       # Every display (tests/e2e/multidock.mjs): the Dock on a second display follows every hide
       # setting live (never, always, when windows overlap, a lost or stale pill report, Every
       # display off and on). The runner has one screen, so Lens stands in a second one
