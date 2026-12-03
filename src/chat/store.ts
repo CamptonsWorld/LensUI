@@ -10,7 +10,7 @@ export function starterChats(now: number): Chat[] {
     {
       id: "lens",
       contact: { id: "lens", kind: "agent", name: "Lens", ai: "lens", avatar: { kind: "icon", icon: "bot", color: "#3f3f46" }, presence: "online" },
-      messages: [{ id: "hello", from: "lens", at: now, text: "Ask me anything, or add ChatGPT, Claude, Gemini or a model on this PC from the ⋮ menu and give it a name and a face." }],
+      messages: [{ id: "hello", from: "lens", at: now, text: "Ask me anything, or add ChatGPT, Claude, Gemini or a model on this PC with the + button, then give it a name and a face." }],
       unread: 0,
       mentions: 0,
       lastAt: now,

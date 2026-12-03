@@ -20,7 +20,7 @@ export const AI_ROUTES: Record<AgentAi, { title: string; how: string; action: st
   claude: { title: "Claude", how: "Paste a key from the Claude Console, or use Claude's own app with Lens connected.", action: "Get a Claude key", url: "https://console.anthropic.com/settings/keys" },
   gemini: { title: "Gemini", how: "Paste a free key from Google AI Studio.", action: "Get a Gemini key", url: "https://aistudio.google.com/apikey" },
   local: { title: "On this PC", how: "Uses Ollama or LM Studio on this PC. Nothing leaves it.", action: "Find models" },
-  lens: { title: "Lens", how: "Built in. Answers quick things with no AI model.", action: "Use Lens" },
+  lens: { title: "Lens", how: "Built in. Answers quick things without any setup.", action: "Use Lens" },
 };
 
 export function newAgent(ai: AgentAi, name?: string, avatar?: Avatar): AgentProfile {
@@ -81,7 +81,15 @@ export function personaText(agent: Contact): string {
     .join("\n\n");
 }
 
-const PROVIDER: Partial<Record<AgentAi, string>> = { claude: "claude", local: "local", lens: "script" };
+/** How each agent's AI maps onto Lens Magic's providers. ChatGPT uses the OpenAI key until
+ *  Sign in with ChatGPT lands (wave 2); Gemini uses the Gemini key. */
+export const PROVIDER: Record<AgentAi, { provider: string; cloud_preset?: string }> = {
+  chatgpt: { provider: "cloud", cloud_preset: "openai" },
+  claude: { provider: "claude" },
+  gemini: { provider: "cloud", cloud_preset: "gemini" },
+  local: { provider: "local" },
+  lens: { provider: "script" },
+};
 
 /** Streams one reply. `onText` gets the text so far; resolves with the whole reply. */
 export async function askAgent(chat: Chat, ask: string, onText: (t: string) => void): Promise<string> {
@@ -110,7 +118,8 @@ export async function askAgent(chat: Chat, ask: string, onText: (t: string) => v
       .then(([d, e]) => {
         offD = d;
         offE = e;
-        return aiAsk({ prompt, context: {}, provider: agent.ai ? PROVIDER[agent.ai] : undefined, allow_tools: false, handoff: false });
+        const route = agent.ai ? PROVIDER[agent.ai] : undefined;
+        return aiAsk({ prompt, context: {}, provider: route?.provider, cloud_preset: route?.cloud_preset, model: agent.model || undefined, allow_tools: false, handoff: false });
       })
       .then((rid) => {
         id = rid;

@@ -1,6 +1,6 @@
 # Lens Chat: what an agent should know
 
-Every agent in Lens Chat reads this page as soon as it is made, so it arrives knowing what it can do.
+Every character in Lens Chat reads this page when it is made, so it knows what it can do.
 People: this is the page your Lens Chat agents start from. The plan behind it is
 [docs/plans/lens-chat.md](plans/lens-chat.md).
 

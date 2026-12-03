@@ -43,6 +43,7 @@ const SCENES: Record<string, S> = {
   thread: { w: 420, h: 640, chats: [tribeChat], layout: "single", initial: { open: "tribe", thread: "t3" } },
   reply: { w: 420, h: 760, chats: [tribeChat], layout: "single", initial: { open: "tribe", replyTo: "t1", draft: "Bring the dark ones too" } },
   list: { w: 380, h: 640, chats: CHATS, layout: "single" },
+  about: { w: 780, h: 640, chats: CHATS, layout: "split", initial: { open: "lumina", pop: "about" } },
 };
 
 const Gallery: React.FC = () => {

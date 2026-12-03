@@ -11,15 +11,16 @@ Updated 2026-12-03 (cloud thread "Build Lens Chat with AI agents"). Plan: [docs/
 ## Done
 
 - Plan written (ask verbatim, audit, sign-in research, waves).
-
-## In progress
-
-- Wave 1: `src/chat/` UI on sample data, parity gallery `tools/parity/chat`.
+- Wave 1: `src/chat/` (model, Avatar, Bubble, Extras pop-outs, LensChat, BridgePane, AboutSheet, store, agents, primer). The Lens Messages core app is now Lens Chat (same id `messages`, window 900×640). Gallery `tools/parity/chat` with overlays; shots in project files `lens-chat/shots/` and on the Desktop copy.
+- Wave 2 part: each character keeps its own AI (`AiRequest.cloud_preset`/`model`, Rust `AiRequest::apply_overrides`), character sheet, self face change + Undo, primer `docs/LENS_CHAT_AGENTS.md`.
 
 ## Next
 
-1. Finish wave 1, overlay screenshots, PR.
-2. Wave 2: persona per request in `src-tauri/src/ai` (`AiRequest.persona`), agent store, New agent flow, Sign in with ChatGPT.
+1. Check the Windows CI build compiles the Rust change (not compilable in the cloud container).
+2. Run Lens on CAMPTOP, open Lens Chat, make a character, talk to it (needs a key in Settings › Lens Magic for Claude/Gemini/OpenAI, or Ollama).
+3. Wave 2 rest: chats on disk, key entry in the sheet, Sign in with ChatGPT (read OpenAI's UI/UX guidelines page first).
+4. Wave 3: pets (needs PR 32 merged): "Give <name> a pet", pet chat = character chat.
+5. Wave 4: theme setter; wave 5: TribeCode tribe as a group chat.
 
 ## Open decisions
 

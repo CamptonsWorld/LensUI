@@ -1,6 +1,6 @@
 # Lens Chat: study plan
 
-Status: **wave 1 in progress** (branch `claude/project-thread-51ncsb`). Kept current until every wave is live. Hand-off: [docs/handoff/lens-chat.md](../handoff/lens-chat.md).
+Status: **wave 1 built, wave 2 started** (branch `claude/project-thread-51ncsb`, PR open; not yet seen on a real PC). Kept current until every wave is live. Hand-off: [docs/handoff/lens-chat.md](../handoff/lens-chat.md).
 
 ## 1. The ask (Campton, 2026-12-03, verbatim)
 
@@ -74,7 +74,7 @@ Obsidian is the default: matte near-black base, luminance steps for depth, 1 px 
 - Lens Messages core app retitled Lens Chat and showing the new UI; Messages inbox rows mapped into the list.
 - Parity gallery `tools/parity/chat` with transparent overlays against the references; screenshots in project files `lens-chat/`.
 
-**Wave 2: agents for real.** Persona per request in `ai_ask` (Rust), agent store on disk, New agent flow, Claude/Gemini/local key routes per agent, Sign in with ChatGPT (SIWC + `codex app-server`), agent self-profile changes with Undo, the primer.
+**Wave 2: agents for real.** Done: per-ask AI and model (`AiRequest.cloud_preset`, `model`), character sheet (name, face, AI, personality) from + and the info button, self-profile changes with Undo, the primer. To do: chats on disk (`%APPDATA%\LensUI\chat\`, now window storage), key entry inside the sheet (now Settings › Lens Magic), Sign in with ChatGPT (SIWC + `codex app-server`), Matrix rows' approval flow tested in the new pane.
 
 **Wave 3: pets.** Agent ↔ pet link on top of PR 32 (pet chat = agent chat), "Give <name> a pet", personality and voice.
 
@@ -90,4 +90,7 @@ Obsidian is the default: matte near-black base, luminance steps for depth, 1 px 
 
 ## 9. Proof
 
-- Wave 1: `bun test src/__tests__/chatModel.test.ts`; `node tools/parity/chat/build.mjs && node tools/parity/chat/shoot.mjs` (page errors, overflow, overlays). Not yet seen on a real PC.
+- Wave 1: `bun test src/__tests__/chatModel.test.ts` (9 tests: list order, previews, times, Lens Messages rows, runs and day chips, reactions, receipts, an agent's own face change refused for web pictures, primer and agent page in step). `node tools/parity/chat/build.mjs && node tools/parity/chat/shoot.mjs` (15 scenes × Obsidian and Alabaster Daylight, page errors, overflow; overlays of the split, conversation and group layouts at 50 % over the references). Copies: project files `lens-chat/shots/`.
+- Overlay findings fixed: pet faces drawn at full size, bubble kinds colliding with layout classes, see-through pop-outs, text scale and spacing brought to the reference proportions (list column 41 %, 64 px header, 15 px text).
+- Wave 2 so far: `AiRequest.cloud_preset` and `model` (Rust `apply_overrides`, test `lens_chat_agent_keeps_its_own_ai`) so a Gemini character and a ChatGPT character can sit side by side. **Not compiled here** (the cloud container lacks the Linux GTK libraries); CI's Windows build is the check.
+- Not checked: Lens Chat in the real Lens window on a PC; microphone recording on WebView2.

@@ -101,7 +101,7 @@ export const CORE_APPS: CoreAppInfo[] = [
     id: "messages",
     title: "Lens Chat",
     short: "Chat",
-    blurb: "Your people, your messengers and your own AI characters in one place.",
+    blurb: "Your people, your messengers and your own characters in one place.",
     keywords: "chat messages inbox unread agents chatgpt claude gemini ollama pet discord slack telegram whatsapp matrix signal teams",
     settingsTab: "notifications#messages",
   },

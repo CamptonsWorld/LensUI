@@ -173,6 +173,13 @@ export interface AiRequest {
    * in Lens leave it false and get a plain error instead of a Claude window opening.
    */
   handoff?: boolean;
+  /**
+   * Lens Chat agents keep their own AI: which cloud preset ("openai", "gemini"…) this ask uses
+   * when the provider is "cloud", instead of the one picked in Settings › Lens Magic.
+   */
+  cloud_preset?: string | null;
+  /** The model for this ask ("" or None = the provider's configured model). */
+  model?: string | null;
 }
 
 /** Rust: `ai::AiStatus` */
