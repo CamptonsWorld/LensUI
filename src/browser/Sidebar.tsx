@@ -545,7 +545,7 @@ function Tile({ url, title, label, active, onClick, onAux }: { url: string; titl
       onClick={onClick}
       onAuxClick={(e) => e.button === 1 && onAux()}
     >
-      <Avatar url={url} title={title} size={18} />
+      <Avatar url={url} title={title} size={20} />
     </button>
   );
 }

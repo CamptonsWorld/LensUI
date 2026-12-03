@@ -261,6 +261,23 @@ previews.dinner = {
   site: "tables.example",
 };
 
+// The home page's "Say it. Lens does it." exhibit: the same booking, asked of Lens by voice. The last of four
+// steps, with the task list folded so the card stays short beside the desk.
+previews["dinner-voice"] = {
+  pv: {
+    ...previews.dinner.pv,
+    reason: "Step 4 of 4. They charge $25 a person if you don't show, so the booking waits for you.",
+    details: [
+      { label: "When", value: "Fri · 8:00 PM" },
+      { label: "Party", value: "4 · Maya eats vegan" },
+      { label: "No-show", value: "$25 a person" },
+    ],
+  },
+  origin: "voice",
+  source: "Lens",
+  site: "tables.example",
+};
+
 const PANELS: [string, string, string][] = [
   ["delete", "Deletions go to the Bin", "Before anything is removed, Lens counts it, sets aside what matters and keeps a 30-day undo."],
   ["payment", "Every payment waits", "Lens stops at the amount and the saved card, and pays only when you hold to confirm."],
@@ -268,7 +285,10 @@ const PANELS: [string, string, string][] = [
   ["click", "Shows you where it'll click", "The form, the button it will press and what it agrees to, captured seconds ago."],
 ];
 
-const desk = (children: React.ReactNode) => (
+// ?bare=1: only the card, on nothing (the website lays it over its own desk).
+const bare = p.get("bare") === "1";
+if (bare) document.documentElement.style.background = document.body.style.background = "transparent";
+const desk = (children: React.ReactNode) => bare ? <div style={{ display: "flex", justifyContent: "center" }}>{children}</div> : (
   <div style={{ minHeight: "100vh", boxSizing: "border-box", padding: 24, display: "flex", justifyContent: "center", alignItems: "flex-start", background: "linear-gradient(150deg, color-mix(in srgb, var(--lens-pack-base, #08080b) 70%, #3b4252), var(--lens-pack-base, #08080b))" }}>
     {children}
   </div>

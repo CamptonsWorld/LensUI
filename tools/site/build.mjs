@@ -18,7 +18,7 @@ import { writePacks } from "./lib/packs.mjs";
 import { loadDockStyles, loadDockFinishes } from "./lib/dockstyles.mjs";
 import { home, download } from "./pages.mjs";
 import { buildBrand } from "./lib/logo.mjs";
-import { writeIcons } from "./lib/icons.mjs";
+import { writeIcons, writeFavicons } from "./lib/icons.mjs";
 import { FEATURES } from "./content/features.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -69,6 +69,7 @@ if (existsSync(join(root, "docs/media/looks"))) { mkdirSync(join(site, "media/lo
 if (existsSync(join(root, "docs/media/apps"))) { mkdirSync(join(site, "media/apps"), { recursive: true }); for (const f of readdirSync(join(root, "docs/media/apps"))) if (f.endsWith(".webp")) copyFileSync(join(root, "docs/media/apps", f), join(site, "media/apps", f)); }
 // App icons for the demo desktops (Lens's own, Simple Icons brand tiles, generic stand-ins).
 writeIcons(root, join(site, "media/icons"));
+writeFavicons(root, join(site, "media/favicons"));
 const appMedia = existsSync(join(site, "data/app-media.json")) ? JSON.parse(readFileSync(join(site, "data/app-media.json"), "utf8")) : {};
 
 // ---- docs ----------------------------------------------------------------------------------

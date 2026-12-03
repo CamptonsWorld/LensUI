@@ -17,6 +17,7 @@ import { DEFAULT_APPEARANCE, DEFAULT_SIDEBAR, type BrowserView, type SidebarPref
 import { propose } from "../../../src/browser/tabAi";
 import type { AgentItem, PendingOk } from "../../../src/browser/agent";
 import { SitePage } from "./sitePage";
+import { SiteIcon } from "../../../src/browser/Sidebar";
 import captionsBody from "../../../src/__tests__/fixtures/yt-captions.json3.json";
 
 const p = new URLSearchParams(location.search);
@@ -86,35 +87,44 @@ if (p.get("site") === "1") {
   void Promise.all(LENS.map(([id]) => fetch(icon(id)).then((r) => r.text()).then((svg) => [id, `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svg)))}`] as const).catch(() => null)))
     .then((pairs) => (globalThis as any).__lensEmit?.("lens://browser/icons", Object.fromEntries(pairs.filter(Boolean) as [string, string][])));
 }
-// The website's Lens Browser section (?site=1&home=1): Lens home is on. Lens's apps are pinned as big tiles,
-// Lens chat sits in the sidebar, and the window opens on the new tab page with no other tabs.
+// The website's Lens Browser section (?site=1&home=1): Lens home is on, laid out like a lived-in browser.
+// The 8 tiles are pinned sites, most-used first, and every tab wears its site's own icon. The icons arrive
+// as data URLs the way the core hands over real favicons (brand marks from Simple Icons, written by
+// tools/site/lib/icons.mjs into media/favicons/).
 const lensHome = p.get("site") === "1" && p.get("home") === "1";
-const HOME_APPS = [["apps", "Lens Apps", "lens-apps"], ["notes", "Notes", "lens-notes"], ["guide", "Docs", "file-doc"], ["music", "Lens Music", "lens-music"], ["messages", "Lens Messages", "lens-messages"], ["feeds", "Lens Feeds", "lens-feeds"]] as const;
-// Laid out like a lived-in Lens home: 8 tiles (Lens's apps and two sites), a few tabs, two boxed folders.
-const HOME_SITES = [["github.com", "GitHub", "github"], ["open.spotify.com", "Spotify", "spotify"]] as const;
+const HOME_TILES = [
+  ["mail.google.com", "Inbox · Gmail"], ["www.youtube.com", "YouTube"], ["docs.google.com", "Weekly plan · Google Docs"], ["calendar.google.com", "Google Calendar"],
+  ["github.com", "GitHub"], ["open.spotify.com", "Spotify"], ["www.notion.so", "Notion"], ["www.figma.com", "Figma"],
+] as const;
 if (lensHome) {
   view.state.folders = [
-    { id: "hf1", spaceId: "s1", name: "Errands", collapsed: false },
+    { id: "hf1", spaceId: "s1", name: "Lisbon trip", collapsed: false },
     { id: "hf2", spaceId: "s1", name: "Daily", collapsed: false },
   ];
   view.state.tabs = [
-    ...HOME_APPS.map(([id, name], i) => t(`l-${id}`, `lens://${id}/`, name, { order: i, pinned: true })),
-    ...HOME_SITES.map(([host, name], i) => t(`p-${i}`, `https://${host}/`, name, { order: 6 + i, pinned: true })),
+    ...HOME_TILES.map(([host, name], i) => t(`p-${i}`, `https://${host}/`, name, { order: i, pinned: true })),
     t("h1", "https://news.ycombinator.com/", "Hacker News", { order: 10 }),
-    t("h2", "https://weather.example/today", "Weather · Today", { order: 11 }),
-    t("h3", "https://shop.example/returns", "Everlane · Returns", { order: 12, folderId: "hf1" }),
-    t("h4", "https://expenses.example/reports", "Expensify · Reports", { order: 13, folderId: "hf1" }),
+    t("h2", "https://en.wikipedia.org/wiki/Lisbon", "Lisbon · Wikipedia", { order: 11 }),
+    t("h3", "https://www.airbnb.com/rooms/alfama", "Flat in Alfama · Airbnb", { order: 12, folderId: "hf1" }),
+    t("h4", "https://www.reddit.com/r/lisbon/", "r/lisbon · Reddit", { order: 13, folderId: "hf1" }),
     t("h5", "https://www.google.com/", "Google", { order: 14, folderId: "hf2" }),
-    t("h6", "https://calendar.example/week", "Calendar · This week", { order: 15, folderId: "hf2" }),
+    t("h6", "https://www.youtube.com/watch?v=fishchips", "Fish & chips · YouTube", { order: 15, folderId: "hf2" }),
   ];
   view.state.bookmarks = [];
   view.state.activeTab = null;
-  view.state.settings = { ...view.state.settings, appearance: { ...DEFAULT_APPEARANCE, sidebar: { ...DEFAULT_SIDEBAR, width: 224 } } } as any;
-  view.live = ["l-music"];
-  const icon = (f: string) => new URL(`../../media/icons/${f}.svg`, location.href).href;
-  const ICONS: [string, string][] = [...HOME_APPS.map(([id, , f]) => [id, f] as [string, string]), ...HOME_SITES.map(([h, , f]) => [h, f] as [string, string])];
-  void Promise.all(ICONS.map(([id, f]) => fetch(icon(f)).then((r) => r.text()).then((svg) => [id, `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svg)))}`] as const).catch(() => null)))
-    .then((pairs) => (globalThis as any).__lensEmit?.("lens://browser/icons", Object.fromEntries(pairs.filter(Boolean) as [string, string][])));
+  view.state.settings = { ...view.state.settings, appearance: { ...DEFAULT_APPEARANCE, sidebar: { ...DEFAULT_SIDEBAR, width: 232 } } } as any;
+  view.live = ["p-5", "h1"];
+  const data = (svg: string) => `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svg)))}`;
+  const hosts = [...new Set(view.state.tabs.map((x) => new URL(x.url).host))];
+  const get = (key: string, url: string) => fetch(url).then((r) => (r.ok ? r.text() : Promise.reject(new Error(url)))).then((svg) => [key, data(svg)] as const).catch(() => null);
+  void Promise.all([
+    ...hosts.map((h) => get(h, new URL(`../../media/favicons/${h}.svg`, location.href).href)),
+    get("notes", new URL("../../media/icons/lens-notes.svg", location.href).href),
+  ]).then((pairs) => (globalThis as any).__lensEmit?.("lens://browser/icons", {
+    ...Object.fromEntries(pairs.filter(Boolean) as [string, string][]),
+    // Tables is the made-up booking site the demo uses; its icon is its own logo (sitePage.tsx).
+    "tables.example": data(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#D4453A"/><circle cx="12" cy="12" r="4.6" fill="none" stroke="#fff" stroke-width="2.4"/></svg>`),
+  }));
 }
 // Site icons for the sample tabs and bookmarks, handed over as data URLs the way the core hands over real
 // favicons (stand-ins: a coloured plate with a letter, so no site's artwork is copied here).
@@ -580,8 +590,10 @@ function NotesPage({ writing }: { writing: boolean }) {
 }
 const demoTabs = (active: string | null) => {
   const tabs = [...view.state.tabs];
-  if (active === "t3") tabs.push(t("t3", "https://tables.example/search?q=seafood", "Seafood near Harbor Rd · Tables", { order: 9 }));
-  return { ...view, live: active ? ["l-music", active] : view.live, state: { ...view.state, tabs, activeTab: active, closed: [] } };
+  if (active === "t3") tabs.push(t("t3", "https://tables.example/search?q=seafood", "Seafood near Harbor Rd · Tables", { order: 16 }));
+  // Lens opens Notes in a tab of its own to write the note.
+  if (active === "l-notes") tabs.push(t("t3", "https://tables.example/search?q=seafood", "Seafood near Harbor Rd · Tables", { order: 16 }), t("l-notes", "lens://notes/", "Notes", { order: 17 }));
+  return { ...view, live: active ? [...view.live, active] : view.live, state: { ...view.state, tabs, activeTab: active, closed: [] } };
 };
 const demoUser: AgentItem = { kind: "user", key: "mu", text: DEMO_ASK, at: NOW - 40_000 };
 const demoSearch: AgentItem = { kind: "group", key: "mg1", title: "Searched seafood near you", icon: "search", host: "tables.example", verbs: ["search", "open", "open", "read"], why: "Kept places free on Friday with plant mains.", at: NOW - 30_000 };
@@ -602,11 +614,60 @@ const DEMO_STEPS: BrowserInitial[] = [
   { view: demoTabs("t3"), panel: null, chats: withAsk, now: NOW, nav: back, mockPage: <SitePage />, agent: { items: [demoUser, demoSearch, demoPick], startedAt: NOW - 40_000, actions: 4, running: true } },
   { view: demoTabs("l-notes"), panel: null, chats: withAsk, now: NOW, mockPage: <NotesPage writing />, agent: { items: [demoUser, demoSearch, demoPick, demoNotes], startedAt: NOW - 40_000, actions: 6, running: true } },
   { view: demoTabs("l-notes"), panel: null, chats: withAsk, now: NOW, mockPage: <NotesPage writing={false} />, agent: { items: [demoUser, demoSearch, demoPick, demoNotes, demoDone], startedAt: NOW - 40_000, actions: 6, running: false, pending } },
+  // 5: Make it yours (the Customise sheet in the middle); 6: the first-run setup, on its tab-style step.
+  { view: demoTabs(null), panel: "customise", chats: homeChats, now: NOW, history: [] },
+  { view: demoTabs(null), panel: null, chats: homeChats, now: NOW, history: [], setup: { step: "look" } },
 ];
+const DEMO_NAMES: Record<string, number> = { home: 0, chat: 1, results: 2, notes: 3, ok: 4, customise: 5, setup: 6 };
+
+// Clicking around: the visitor's clicks reach this small stand-in core, which keeps the tabs, folders and
+// spaces the way the real one does, so a tab opens, a folder folds and a tab closes. The page itself is a
+// quiet placeholder with the site's icon (nothing is fetched from the web).
+let cur: BrowserView = DEMO_STEPS[0].view;
+const curSubs = new Set<() => void>();
+const commit = (next: BrowserView) => { cur = next; curSubs.forEach((f) => f()); return next; };
+const withS = (patch: Partial<BrowserView["state"]>, live = cur.live) => commit({ ...cur, live, state: { ...cur.state, ...patch } });
+if (lensHome) (globalThis as any).__lensMock = {
+  browser_tab_activate: ({ id }: { id: string }) => withS({ activeTab: id }, [...new Set([...cur.live, id])]),
+  browser_tab_close: ({ id }: { id: string }) => withS({ tabs: cur.state.tabs.filter((x) => x.id !== id), activeTab: cur.state.activeTab === id ? null : cur.state.activeTab }, cur.live.filter((x) => x !== id)),
+  browser_tab_pin: ({ id, on }: { id: string; on: boolean }) => withS({ tabs: cur.state.tabs.map((x) => (x.id === id ? { ...x, pinned: on } : x)) }),
+  browser_tab_sleep: ({ id }: { id: string }) => withS({}, cur.live.filter((x) => x !== id)),
+  browser_tab_mute: ({ id, on }: { id: string; on: boolean }) => withS({ tabs: cur.state.tabs.map((x) => (x.id === id ? { ...x, muted: on } : x)) }),
+  browser_folder_toggle: ({ id }: { id: string }) => withS({ folders: cur.state.folders.map((f) => (f.id === id ? { ...f, collapsed: !f.collapsed } : f)) }),
+  browser_space_switch: ({ id }: { id: string }) => withS({ activeSpace: id, activeTab: null }),
+  browser_open: ({ url }: { url: string | null }) => {
+    if (!url) return withS({ activeTab: null });
+    const id = `v${cur.state.nextId}`;
+    let title = url;
+    try { title = new URL(url).host.replace(/^www\./, ""); } catch { /* not a URL */ }
+    return withS({ tabs: [...cur.state.tabs, t(id, url, title, { order: cur.state.tabs.length, spaceId: cur.state.activeSpace })], activeTab: id, nextId: cur.state.nextId + 1 }, [...cur.live, id]);
+  },
+};
+/** The page area while the visitor clicks around: the open tab's icon and name, and where pages go. */
+function DemoPage() {
+  const v = React.useSyncExternalStore((f) => { curSubs.add(f); return () => curSubs.delete(f); }, () => cur);
+  const tab = v.state.tabs.find((x) => x.id === v.state.activeTab);
+  if (!tab) return null;
+  return (
+    <div className="lb-demo-page" style={{ position: "absolute", inset: 0, display: "grid", placeContent: "center", justifyItems: "center", gap: 12, background: "var(--lens-bg-base)", color: "var(--lens-fg-muted)", font: "13px/1.5 var(--lens-font-sans, system-ui)", textAlign: "center" }}>
+      <SiteIcon url={tab.url} title={tab.title} size={28} />
+      <b style={{ color: "var(--lens-fg)", fontSize: 16, fontWeight: 600 }}>{tab.title}</b>
+      <span>In Lens Browser, the page opens here.</span>
+    </div>
+  );
+}
 function Demo() {
   const [step, setStep] = React.useState(0);
-  React.useEffect(() => { (globalThis as any).__lensDemo = { step: (k: number) => setStep(Math.max(0, Math.min(DEMO_STEPS.length - 1, k))), steps: DEMO_STEPS.length }; }, []);
-  return <BrowserSurface key={step} initial={DEMO_STEPS[step]} />;
+  React.useEffect(() => {
+    (globalThis as any).__lensDemo = {
+      step: (k: number | string) => setStep(Math.max(0, Math.min(DEMO_STEPS.length - 1, typeof k === "string" ? DEMO_NAMES[k] ?? 0 : k))),
+      steps: DEMO_STEPS.length,
+    };
+  }, []);
+  // Each step starts from its own state; clicks after that go through the stand-in core above.
+  cur = DEMO_STEPS[step].view;
+  const initial = DEMO_STEPS[step];
+  return <BrowserSurface key={step} initial={initial.mockPage ? initial : { ...initial, mockPage: <DemoPage /> }} />;
 }
 
 ReactDOM.createRoot(document.getElementById("root")!).render(scene === "presentation" ? <Presentation /> : lensHome ? <Demo /> : <BrowserSurface initial={scenes[scene] ?? scenes.frame} />);
