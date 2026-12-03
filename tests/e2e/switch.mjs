@@ -82,6 +82,15 @@ function checkWindowsStayed(list, label) {
     cfg.func = { ...(cfg.func || {}), hideNativeTaskbar: false };
     writeFileSync(cfgPath, JSON.stringify(cfg, null, 2));
   }
+  // Update checks off for this run. A build from a PR branch always finds "Lens main … is
+  // available" a minute after it starts, and that honest notice would land inside the update
+  // switch's 70 s watch and be counted as a window the switch opened. Finding updates is not what
+  // this test checks; the switch itself (restart_lens_cmd) does not depend on the setting.
+  const updPath = join(process.env.APPDATA || "", "LensUI", "updates.json");
+  let upd = {};
+  try { upd = JSON.parse(readFileSync(updPath, "utf8")); } catch {}
+  mkdirSync(join(process.env.APPDATA || "", "LensUI"), { recursive: true });
+  writeFileSync(updPath, JSON.stringify({ ...upd, mode: "off" }, null, 2));
 }
 // A known start: the Windows taskbar shown, as on a normal PC (earlier steps can leave it hidden).
 // Lens, set not to hide it, must then leave it, and the work area, alone.

@@ -181,10 +181,10 @@ Add-Type -AssemblyName System.Drawing
 function Strip([int]$x, [int]$y, [int]$w) {
   $bmp = New-Object System.Drawing.Bitmap $w, 1
   $g = [System.Drawing.Graphics]::FromImage($bmp)
-  # SourceCopy | CaptureBlt. Built with ToObject: PowerShell 7 refuses to cast the combined number,
-  # because CopyPixelOperation is not a flags enum.
-  $op = [Enum]::ToObject([System.Drawing.CopyPixelOperation], 0x40CC0020)
-  $g.CopyFromScreen($x, $y, 0, 0, (New-Object System.Drawing.Size $w, 1), $op)
+  # Plain SourceCopy, as the other captures here use: .NET refuses SourceCopy | CaptureBlt
+  # ("invalid for Enum type CopyPixelOperation"), and with desktop composition a screen copy
+  # already includes see-through windows such as the Dock.
+  $g.CopyFromScreen($x, $y, 0, 0, (New-Object System.Drawing.Size $w, 1))
   $g.Dispose()
   $sb = New-Object System.Text.StringBuilder
   $sum = 0
