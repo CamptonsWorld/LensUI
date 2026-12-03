@@ -54,12 +54,13 @@ describe("browser setup", () => {
     expect(a.tabsLayout).toBe("vertical"); // tabs change on Done, not behind the setup
     expect(previewAppearance(base, initialDraft(base)).theme).toBe("lens");
   });
-  test("every engine has a monogram mark with its own colour", () => {
+  test("no letter tiles in the setup (VOICE_AND_STYLE §6)", () => {
     const css = readFileSync(join(import.meta.dir, "../browser/Browser.css"), "utf8");
-    for (const e of SEARCH_ENGINES) {
-      expect(e.letter.length).toBe(1);
-      expect(css).toContain(`.lb-engine-mark[data-engine="${e.id}"]`);
-    }
+    const tsx = readFileSync(join(import.meta.dir, "../browser/BrowserSetup.tsx"), "utf8");
+    expect(css).not.toContain("data-letter");
+    expect(css).not.toContain(".lb-engine-mark[data-engine");
+    expect(tsx).not.toContain("label.slice(0, 1)");
+    for (const e of SEARCH_ENGINES) expect("letter" in e).toBe(false);
   });
   test("what Lens Browser sends is spelled out", () => {
     expect(SENDS.map((s) => s.to)).toEqual(["easylist.to", "the site you visited", "github.com (Lens releases)"]);

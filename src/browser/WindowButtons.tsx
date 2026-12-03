@@ -17,7 +17,7 @@ const win = () => {
 
 export function WindowButtons({ styleVariant, order }: { styleVariant?: string; order?: string }) {
   return (
-    <div className="lb-winbtns" role="group" aria-label="Window">
+    <div className="lb-winbtns" role="group" aria-label="Window buttons">
       <TrafficLights
         styleVariant={styleVariant || "traffic-classic"}
         order={buttonOrder(order)}

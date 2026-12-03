@@ -6,9 +6,9 @@
 // Each step's parts arrive in order (staggerIn, DESIGN §5.3) after a 6 px crossfade in the
 // direction of travel; both are instant with reduced motion (src/ui/motion handles that).
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Bot, Brain, Check, Columns2, Compass, Download, Globe, LayoutGrid, MousePointerClick, Palette, Plus, RotateCw, Search, ShieldCheck, Sparkles, Star } from "lucide-react";
-import { invoke } from "@tauri-apps/api/core";
-import { emit } from "@tauri-apps/api/event";
+import { ArrowLeft, ArrowRight, Bot, Brain, Check, CloudSun, Compass, Download, Globe, MousePointerClick, NotebookPen, Palette, Plus, RotateCw, Search, ShieldCheck, Sparkles, Star, UtensilsCrossed } from "lucide-react";
+import { TrafficLights } from "../components/TrafficLights";
+import { useIcon } from "./icons";
 import { LensCloud } from "../presence/LensCloud";
 import { glideIn, staggerIn } from "../ui/motion";
 import { defaultBrowserStatus, importDetect, importPreview, makeDefaultBrowser, type Appearance, type BrowserSettings, type DefaultBrowserStatus, type ImportCounts, type ImportSource } from "./api";
@@ -37,13 +37,6 @@ const TOUR_ICONS: Record<string, React.ReactNode> = {
   colour: <Palette size={40} strokeWidth={1.75} />,
 };
 
-/** Opens Lens Apps (Settings, Lens Apps page). */
-function openLensApps() {
-  void invoke("open_surface", { label: "settings" })
-    .then(() => emit("lens://settings-tab", "store"))
-    .catch(oops("open Lens Apps"));
-}
-
 const TITLES: Record<SetupStep, string> = {
   welcome: "Welcome to Lens Browser",
   import: "Bring your stuff",
@@ -62,17 +55,18 @@ const MODES: { id: Mode; label: string; line: string }[] = [
 
 /** Sample tabs for the preview: what a first morning in Lens Browser might hold. */
 const SAMPLE_TABS = [
-  { title: "Lens home", letter: "L", lens: true },
-  { title: "Weather · Today", letter: "W", lens: false },
-  { title: "Pasta recipes", letter: "P", lens: false },
-  { title: "Project notes", letter: "N", lens: false },
+  { title: "Lens home", Icon: null, lens: true },
+  { title: "Weather · Today", Icon: CloudSun, lens: false },
+  { title: "Pasta recipes", Icon: UtensilsCrossed, lens: false },
+  { title: "Project notes", Icon: NotebookPen, lens: false },
 ];
+const noop = () => {};
 
 function Fav({ t }: { t: (typeof SAMPLE_TABS)[number] }) {
   return t.lens ? (
     <span className="lb-pv-fav is-lens" aria-hidden><LensCloud /></span>
   ) : (
-    <span className="lb-pv-fav" data-letter={t.letter} aria-hidden>{t.letter}</span>
+    <span className="lb-pv-fav" aria-hidden>{t.Icon ? <t.Icon size={13} /> : null}</span>
   );
 }
 
@@ -81,7 +75,8 @@ function Fav({ t }: { t: (typeof SAMPLE_TABS)[number] }) {
  * look (the thumbnails alone didn't). Lens's own window buttons sit top-right, as they will.
  */
 export function TabPreview({ mode, buttons = true }: { mode: Mode; buttons?: boolean }) {
-  const dots = buttons ? <span className="lb-pv-dots" aria-hidden><i className="y" /><i className="g" /><i className="r" /></span> : null;
+  // The real traffic-light component, inert: the preview shows them, it doesn't press them.
+  const dots = buttons ? <span className="lb-pv-dots" aria-hidden inert><TrafficLights onClose={noop} onMinimize={noop} onMaximize={noop} /></span> : null;
   const nav = (
     <span className="lb-pv-nav" aria-hidden>
       <ArrowLeft size={13} /><ArrowRight size={13} /><RotateCw size={12} />
@@ -151,9 +146,12 @@ export function TabPreview({ mode, buttons = true }: { mode: Mode; buttons?: boo
   );
 }
 
-/** A search engine's initial on its own colour. */
-function EngineMark({ id, letter }: { id: string; letter: string }) {
-  return <span className="lb-engine-mark" data-engine={id} aria-hidden>{letter}</span>;
+/** A search engine's real icon once Lens has it (a re-run of setup); before that a plain search
+ * glyph, never a letter tile (VOICE_AND_STYLE §6). Setup fetches nothing: the privacy choice is
+ * being made on this very screen. */
+function EngineMark({ url }: { url: string }) {
+  const icon = useIcon(url);
+  return <span className="lb-engine-mark" aria-hidden>{icon ? <img src={icon} width={20} height={20} alt="" /> : <Search size={16} />}</span>;
 }
 
 export function BrowserSetup({ settings, seed, live, buttons, onPreview, onFinish }: {
@@ -315,7 +313,7 @@ export function BrowserSetup({ settings, seed, live, buttons, onPreview, onFinis
               </button>
               {(sources ?? []).map((src) => (
                 <button key={src.browser} role="radio" aria-checked={draft.importFrom?.browser === src.browser} data-weight="medium" className="lb-setup-option" onClick={() => pickSource(src)}>
-                  <span className="lb-setup-option-mark" aria-hidden>{src.label.slice(0, 1)}</span>
+                  <span className="lb-setup-option-mark" aria-hidden><Globe size={18} /></span>
                   <b>{src.label}</b><span>{src.profiles.length > 1 ? `${src.profiles.length} profiles, first one` : "Found on this PC"}</span>
                 </button>
               ))}
@@ -354,7 +352,7 @@ export function BrowserSetup({ settings, seed, live, buttons, onPreview, onFinis
           <div className="lb-setup-col is-wide">
             <span className="lb-setup-icon" aria-hidden data-reveal><Palette size={26} /></span>
             {h1(TITLES.theme)}
-            <p className="lb-setup-lead" data-reveal>Click one to try it. Accent, backdrop and type can all change later in Make it yours.</p>
+            <p className="lb-setup-lead" data-reveal>Click one to try it. Change accent, backdrop and type later in Make it yours.</p>
             <div data-reveal><ThemeGallery value={draft.theme} onPick={(t) => set({ theme: t })} /></div>
           </div>
         ) : null}
@@ -373,7 +371,7 @@ export function BrowserSetup({ settings, seed, live, buttons, onPreview, onFinis
               {SEARCH_ENGINES.map((e) => (
                 <label key={e.url} className="lb-setup-engine">
                   <input type="radio" name="lb-engine" checked={draft.searchUrl === e.url} onChange={() => set({ searchUrl: e.url })} />
-                  <EngineMark id={e.id} letter={e.letter} />
+                  <EngineMark url={e.url} />
                   <span><b>{e.name}</b><span>{e.note}</span></span>
                   <Check size={16} className="lb-setup-engine-check" aria-hidden />
                 </label>
@@ -414,13 +412,12 @@ export function BrowserSetup({ settings, seed, live, buttons, onPreview, onFinis
             <button type="button" data-weight="medium" className="lb-setup-action" data-done={def?.isDefault ? "true" : undefined} onClick={makeDefault} disabled={!!def?.isDefault} data-reveal>
               <span className="lb-setup-switch-icon" aria-hidden>{def?.isDefault ? <Check size={18} /> : <Globe size={18} />}</span>
               <span>
-                <b>{def?.isDefault ? "It's your default browser" : "Make it your default browser"}</b>
+                <b>{def?.isDefault ? "It's your default" : "Make it your default"}</b>
                 <span>{def?.isDefault ? "Links from other apps open here." : defAsked ? "Windows opened Default apps: pick Lens Browser there." : "Links from other apps open in Lens Browser. Windows asks you to confirm."}</span>
               </span>
             </button>
             <p className="lb-setup-sub" data-reveal>
-              Change any of this in Settings › Lens Browser. <Columns2 size={12} aria-hidden /> Drag a tab onto the page to see two side by side.{" "}
-              <button type="button" className="lb-linkbtn" data-weight="light" onClick={openLensApps}><LayoutGrid size={12} aria-hidden /> Lens Apps</button>
+              Change any of this in Settings › Lens Browser.
             </p>
           </div>
         ) : null}

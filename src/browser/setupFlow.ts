@@ -15,15 +15,15 @@ import { applyTheme, STOCK_THEMES } from "./themes";
 export const STEPS = ["welcome", "import", "look", "theme", "privacy", "ai", "done"] as const;
 export type SetupStep = (typeof STEPS)[number];
 
-/** Search engines, in alphabetical order: Lens doesn't recommend one. `id` and `letter` draw the
- * engine's mark: its initial on its own colour (Browser.css .lb-engine-mark), not its logo. */
-export const SEARCH_ENGINES: { id: string; url: string; name: string; note: string; letter: string }[] = [
-  { id: "bing", url: "https://www.bing.com/search?q={q}", name: "Bing", note: "Microsoft", letter: "b" },
-  { id: "brave", url: "https://search.brave.com/search?q={q}", name: "Brave Search", note: "Own index, no profiling", letter: "B" },
-  { id: "duckduckgo", url: "https://duckduckgo.com/?q={q}", name: "DuckDuckGo", note: "No search history kept", letter: "D" },
-  { id: "ecosia", url: "https://www.ecosia.org/search?q={q}", name: "Ecosia", note: "Plants trees with ad income", letter: "e" },
-  { id: "google", url: "https://www.google.com/search?q={q}", name: "Google", note: "Google account features", letter: "G" },
-  { id: "startpage", url: "https://www.startpage.com/do/search?q={q}", name: "Startpage", note: "Google results, private", letter: "S" },
+/** Search engines, in alphabetical order: Lens doesn't recommend one. The setup shows each
+ * engine's real icon once Lens has it (BrowserSetup EngineMark), never a letter tile. */
+export const SEARCH_ENGINES: { id: string; url: string; name: string; note: string }[] = [
+  { id: "bing", url: "https://www.bing.com/search?q={q}", name: "Bing", note: "Microsoft" },
+  { id: "brave", url: "https://search.brave.com/search?q={q}", name: "Brave Search", note: "Own index, no profiling" },
+  { id: "duckduckgo", url: "https://duckduckgo.com/?q={q}", name: "DuckDuckGo", note: "No search history kept" },
+  { id: "ecosia", url: "https://www.ecosia.org/search?q={q}", name: "Ecosia", note: "Plants trees with ad income" },
+  { id: "google", url: "https://www.google.com/search?q={q}", name: "Google", note: "Google account features" },
+  { id: "startpage", url: "https://www.startpage.com/do/search?q={q}", name: "Startpage", note: "Google results, private" },
 ];
 
 export interface SetupDraft {
