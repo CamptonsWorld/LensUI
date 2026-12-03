@@ -6,7 +6,7 @@ Branch: `claude/project-thread-kwhj4s` on CamptonsWorld/LensUI. Plan and status 
 
 ## State (keep this section current)
 
-Last updated: 2026-12-03.
+Last updated: 2026-12-03, 22:20 UTC. PR 35 open with `ready`; CI re-running after two catalogue fixes.
 
 - Done: plan; QA crawl + CI step (first full run clean after two mocks); autocorrect engine,
   Lens windows, Settings › Time & Language › Typing, Lens Browser tabs (`autocorrect_page.js`,
@@ -36,5 +36,6 @@ The full crawl takes about 10 minutes with 6 workers. `--surface settings,setup`
 
 - `tools/parity/mock/core.ts` answers null for commands with no mock and lists them in
   `window.__lensUnmocked`; the crawl reports errors right after such a command as harness gaps.
+- A new config field needs a `control/catalogue.rs` RULES entry and `src/control/catalogue.json` (take it from the CATALOGUE-BEGIN print in the Windows build log; local cargo test can't build on Linux without GTK).
 - Settings patches replace arrays whole, so `typing.custom` is saved as `[from, to]` pairs.
 - Commit as CamptonsWorld (repo-local git config), never the PC's global identity.
