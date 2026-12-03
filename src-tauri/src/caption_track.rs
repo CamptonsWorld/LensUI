@@ -163,19 +163,81 @@ pub fn rows_under(block: &[u32], w: usize, h: usize) -> Option<Vec<u32>> {
     if w == 0 || h == 0 || block.len() < w * h {
         return None;
     }
-    let mut rows = Vec::with_capacity(h);
-    for y in 0..h {
-        let row = &block[y * w..(y + 1) * w];
-        let mut sorted: Vec<u32> = row.iter().map(|c| c & 0x00FF_FFFF).collect();
-        sorted.sort_by_key(|c| ((c >> 16) & 255) + ((c >> 8) & 255) + (c & 255));
-        let median = sorted[sorted.len() / 2];
-        let plain = row.iter().filter(|&&c| delta(c, median) <= PLAIN_TOLERANCE).count();
-        if (plain as f32) < PLAIN_SHARE * w as f32 {
-            return None;
-        }
-        rows.push(median);
+    let found: Vec<Option<u32>> = (0..h).map(|y| plain_median(&block[y * w..(y + 1) * w])).collect();
+    // The very top and bottom rows may catch the window's edge (a border, a rounded corner, the
+    // line under the title bar): up to `EDGE_ROWS` at each end take the nearest plain row.
+    let first = found.iter().position(Option::is_some)?;
+    let last = found.iter().rposition(Option::is_some)?;
+    if first > EDGE_ROWS || h - 1 - last > EDGE_ROWS || found[first..=last].iter().any(Option::is_none) {
+        return None;
     }
-    Some(rows)
+    Some((0..h).map(|y| found[y.clamp(first, last)].unwrap_or_default()).collect())
+}
+
+/// Rows at the top and bottom edge of a read that may be uneven (see `rows_under`).
+pub const EDGE_ROWS: usize = 2;
+
+/// The row's middle colour (by brightness) when at least `PLAIN_SHARE` of it is within
+/// `PLAIN_TOLERANCE` of it, else `None`.
+pub fn plain_median(row: &[u32]) -> Option<u32> {
+    if row.is_empty() {
+        return None;
+    }
+    let mut sorted: Vec<u32> = row.iter().map(|c| c & 0x00FF_FFFF).collect();
+    sorted.sort_by_key(|c| ((c >> 16) & 255) + ((c >> 8) & 255) + (c & 255));
+    let median = sorted[sorted.len() / 2];
+    let plain = row.iter().filter(|&&c| delta(c, median) <= PLAIN_TOLERANCE).count();
+    ((plain as f32) >= PLAIN_SHARE * row.len() as f32).then_some(median)
+}
+
+/// The title bar just beside the buttons, per row: `Some` where that strip is one plain colour
+/// (at least 80% of it), `None` where it isn't (title text, a tab, an icon).
+pub fn beside_row(strip: &[u32]) -> Option<u32> {
+    if strip.is_empty() {
+        return None;
+    }
+    let mut sorted: Vec<u32> = strip.iter().map(|c| c & 0x00FF_FFFF).collect();
+    sorted.sort_by_key(|c| ((c >> 16) & 255) + ((c >> 8) & 255) + (c & 255));
+    let median = sorted[sorted.len() / 2];
+    let near = strip.iter().filter(|&&c| delta(c, median) <= PLAIN_TOLERANCE).count();
+    (near * 5 >= strip.len() * 4).then_some(median)
+}
+
+/// What the overlay paints is what sits beside it, where that is plain and close to the colour
+/// under it (the area under the native buttons can be a shade off: a hover tint, a gradient), so
+/// its edge disappears into the title bar; elsewhere the colour under it.
+pub fn blend_with_beside(under: &[u32], beside: &[Option<u32>]) -> Vec<u32> {
+    under
+        .iter()
+        .enumerate()
+        .map(|(y, &u)| match beside.get(y).copied().flatten() {
+            Some(b) if delta(b, u) <= BESIDE_CLOSE => b,
+            _ => u,
+        })
+        .collect()
+}
+
+/// How close (largest channel difference) the colour beside the buttons must be to the colour
+/// under them to be used instead.
+pub const BESIDE_CLOSE: u32 = 12;
+
+/// For the trace: a row as runs of colours (`RRGGBBxN`), at most 12 runs.
+pub fn row_runs(row: &[u32]) -> String {
+    let mut out: Vec<String> = Vec::new();
+    let mut i = 0;
+    while i < row.len() && out.len() < 12 {
+        let c = row[i] & 0x00FF_FFFF;
+        let mut j = i + 1;
+        while j < row.len() && delta(row[j], c) <= PLAIN_TOLERANCE {
+            j += 1;
+        }
+        out.push(format!("{c:06X}x{}", j - i));
+        i = j;
+    }
+    if i < row.len() {
+        out.push("…".into());
+    }
+    out.join(" ")
 }
 
 /// Share of a row that must be its median colour for the row to count as plain title bar.
@@ -236,6 +298,48 @@ mod tests {
 
     fn g(l: i32, t: i32, r: i32, b: i32) -> Geo {
         Geo { left: l, top: t, right: r, bottom: b, dpi: 96, zoomed: false }
+    }
+
+    #[test]
+    fn edge_rows_may_be_uneven_but_not_the_middle() {
+        let (w, h) = (20, 8);
+        let plain = vec![0x303030u32; w * h];
+        let mut top = plain.clone();
+        for x in 0..10 {
+            top[x] = 0;
+            top[w + x] = 0;
+        }
+        let rows = rows_under(&top, w, h).unwrap();
+        assert!(rows.iter().all(|&r| r == 0x303030), "two uneven top rows take the row below");
+        let mut three = top.clone();
+        for x in 0..10 {
+            three[2 * w + x] = 0;
+        }
+        assert!(rows_under(&three, w, h).is_none(), "three uneven top rows are too many");
+        let mut mid = plain.clone();
+        for x in 0..10 {
+            mid[4 * w + x] = 0xFFFFFF;
+        }
+        assert!(rows_under(&mid, w, h).is_none(), "an uneven middle row fails the read");
+        let mut bottom = plain;
+        for x in 0..10 {
+            bottom[(h - 1) * w + x] = 0;
+        }
+        assert_eq!(rows_under(&bottom, w, h).unwrap().len(), h);
+    }
+
+    #[test]
+    fn the_overlay_takes_the_colour_beside_it_when_close() {
+        let under = [0x807774, 0x807774, 0x202020];
+        let beside = [Some(0x7E7778), None, Some(0x909090)];
+        assert_eq!(blend_with_beside(&under, &beside), vec![0x7E7778, 0x807774, 0x202020]);
+        assert_eq!(beside_row(&[0x7E7778; 10]), Some(0x7E7778));
+        let mut text = vec![0x7E7778u32; 10];
+        text[0] = 0;
+        text[1] = 0;
+        text[2] = 0;
+        assert_eq!(beside_row(&text), None);
+        assert_eq!(row_runs(&[1, 1, 0xFFFFFF]), "000001x2 FFFFFFx1");
     }
 
     #[test]

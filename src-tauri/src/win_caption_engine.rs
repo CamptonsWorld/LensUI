@@ -104,6 +104,8 @@ const WM_APP_PROBE_DONE: u32 = WM_USER + 45;
 /// A batch of reads that hasn't come back by then is given up (and the overlays put back in
 /// screen reads).
 const READ_TIMEOUT_MS: u64 = 1_500;
+/// How long an app's own title bar takes to fade between its active and inactive colours.
+const FADE_MS: u64 = 150;
 const EVENT_OBJECT_CLOAKED: u32 = 0x8017;
 const EVENT_OBJECT_REORDER: u32 = 0x8004;
 const EVENT_OBJECT_UNCLOAKED: u32 = 0x8018;
@@ -183,6 +185,8 @@ struct CaptionSlot {
     blocked: bool,
     /// When the window last moved or changed (reads wait `caption_track::READ_STILL_MS` after it).
     moved_ms: u64,
+    /// The colour is read from the screen (a title bar the app draws), not set by Lens.
+    sampled: bool,
 }
 
 thread_local! {
@@ -412,12 +416,6 @@ unsafe fn capture(x: i32, y: i32, w: i32, h: i32) -> Option<Vec<u32>> {
     block
 }
 
-/// Whether the screen pixel belongs to `target` (not a window stacked in front, not an overlay).
-unsafe fn owns(target: HWND, x: i32, y: i32) -> bool {
-    let hit = WindowFromPoint(POINT { x, y });
-    !hit.0.is_null() && (hit == target || GetAncestor(hit, GA_ROOT) == target)
-}
-
 /// Whether another window covers any part of the buttons area (`x`, `y`, `w` x `h`) of `target`:
 /// three points along its middle, where the window's own overlay and cover count as the window.
 unsafe fn covered(target: HWND, slot: &CaptionSlot, x: i32, y: i32, w: i32, h: i32) -> bool {
@@ -442,46 +440,6 @@ fn why_hidden(key: isize, why: &'static str) {
     let changed = WHY.with(|w| w.borrow_mut().insert(key, why) != Some(why));
     if changed {
         trace(|| format!("wait key={key}: {why}"));
-    }
-}
-
-/// The title bar beside the overlay on screen: up to four strips on its outer side, middle rows
-/// of the caption, as medians (`None` where another window covers a strip).
-struct StripRead {
-    rows: Vec<Vec<Option<u32>>>,
-}
-
-unsafe fn screen_strips(target: &EnumTarget, ov_x: i32, ov_y: i32) -> Option<StripRead> {
-    let (w, h, pad, side) = (target.cap_w, target.cap_h.max(1), target.pad, target.side);
-    let base_w = w - pad;
-    let (_, cols) = paint::sample_strip(base_w);
-    let room = if side == SIDE_LEFT { (target.rect.right - w) - (ov_x + w) } else { ov_x - target.rect.left };
-    let mut strips = paint::candidate_strips(base_w, room);
-    strips.truncate(4);
-    let far = strips.last()? + cols;
-    let bx0 = if side == SIDE_LEFT { ov_x + w } else { ov_x - far };
-    let block = capture(bx0, ov_y, far, h)?;
-    let xs: Vec<i32> = strips.iter().map(|&d| if side == SIDE_LEFT { ov_x + w + d } else { ov_x - d - cols }).collect();
-    let mid_y = ov_y + h / 2;
-    let owned: Vec<bool> = xs.iter().map(|&x| owns(target.hwnd, x + cols / 2, mid_y)).collect();
-    let (y0, y1) = (h * 3 / 10, (h * 7 / 10).max(h * 3 / 10 + 1).min(h));
-    let rows = (y0..y1)
-        .map(|y| {
-            xs.iter()
-                .zip(&owned)
-                .map(|(&x, &mine)| if mine { paint::row_median(&block, far as usize, y as usize, (x - bx0) as usize, cols as usize) } else { None })
-                .collect()
-        })
-        .collect();
-    Some(StripRead { rows })
-}
-
-/// Checks the colour Lens set against the screen beside the overlay. Never paints anything;
-/// `caption_known::judge` decides.
-unsafe fn check_known(target: &EnumTarget, ov_x: i32, ov_y: i32, colour: u32) -> known::Seen {
-    match screen_strips(target, ov_x, ov_y) {
-        Some(read) => known::judge(colour, &read.rows),
-        None => known::Seen::Unknown,
     }
 }
 
@@ -513,6 +471,7 @@ struct UnderAsk {
     /// that shows the dots after all.
     dots: Vec<(i32, i32, u32)>,
     meta: ReadMeta,
+    beside_left: bool,
 }
 
 /// What a read was asked for: the window's frame and the overlay's rectangle then, and when.
@@ -536,6 +495,8 @@ struct Flight {
 struct ReadJob {
     key: isize,
     visible: bool,
+    /// The buttons sit at the right end, so the plain title bar to compare with is on their left.
+    beside_left: bool,
     x: i32,
     y: i32,
     w: i32,
@@ -669,7 +630,7 @@ unsafe fn dispatch_reads(asks: Vec<UnderAsk>, now: u64) {
         }
         metas.push(a.meta);
         // A visible overlay that couldn't be left out of the read would read itself: say so.
-        jobs.push(ReadJob { key: a.key, visible: a.visible, x: a.x, y: a.y, w: if a.visible && !visible_ok { 0 } else { a.w }, h: a.h, dots: a.dots });
+        jobs.push(ReadJob { key: a.key, visible: a.visible, beside_left: a.beside_left, x: a.x, y: a.y, w: if a.visible && !visible_ok { 0 } else { a.w }, h: a.h, dots: a.dots });
     }
     let flush = !excluded.is_empty();
     IN_FLIGHT.with(|f| *f.borrow_mut() = Some(Flight { sent_ms: now, metas, excluded }));
@@ -708,11 +669,15 @@ unsafe fn read_batch(flush: bool, asks: &[ReadJob]) -> ReadDone {
         let _ = DwmFlush();
     }
     let readable = |a: &ReadJob| a.w > 0 && a.h > 0;
+    // The strip of title bar beside the buttons (6 to 46 px out), read in the same capture.
+    const GAP: i32 = 6;
+    const STRIP: i32 = 40;
+    let strip_x = |a: &ReadJob| if a.beside_left { a.x - GAP - STRIP } else { a.x + a.w + GAP };
     let (mut bx0, mut by0, mut bx1, mut by1) = (i32::MAX, i32::MAX, i32::MIN, i32::MIN);
     for a in asks.iter().filter(|a| readable(a)) {
-        bx0 = bx0.min(a.x);
+        bx0 = bx0.min(a.x).min(strip_x(a));
         by0 = by0.min(a.y);
-        bx1 = bx1.max(a.x + a.w);
+        bx1 = bx1.max(a.x + a.w).max(strip_x(a) + STRIP);
         by1 = by1.max(a.y + a.h);
     }
     let big = if bx1 > bx0 && by1 > by0 && ((bx1 - bx0) as i64) * ((by1 - by0) as i64) <= 4_000_000 {
@@ -727,23 +692,31 @@ unsafe fn read_batch(flush: bool, asks: &[ReadJob]) -> ReadDone {
             out.push(Under { key: a.key, rows: None, through: a.visible, leaked: true });
             continue;
         }
-        let block = match &big {
-            Some((b, bw)) => {
-                let (ox, oy) = ((a.x - bx0) as usize, (a.y - by0) as usize);
-                let mut v = Vec::with_capacity((a.w * a.h) as usize);
-                for y in 0..a.h as usize {
-                    let start = (oy + y) * bw + ox;
-                    v.extend_from_slice(&b[start..start + a.w as usize]);
+        let cut = |x0: i32, w: i32| -> Option<Vec<u32>> {
+            match &big {
+                Some((b, bw)) => {
+                    let (ox, oy) = ((x0 - bx0) as usize, (a.y - by0) as usize);
+                    let mut v = Vec::with_capacity((w * a.h) as usize);
+                    for y in 0..a.h as usize {
+                        let start = (oy + y) * bw + ox;
+                        v.extend_from_slice(&b[start..start + w as usize]);
+                    }
+                    Some(v)
                 }
-                Some(v)
+                None => capture(x0, a.y, w, a.h),
             }
-            None => capture(a.x, a.y, a.w, a.h),
         };
+        let block = cut(a.x, a.w);
         let mut rows = block.as_ref().and_then(|b| track::rows_under(b, a.w as usize, a.h as usize));
+        if let (Some(r), Some(strip)) = (rows.as_mut(), cut(strip_x(a), STRIP)) {
+            let beside: Vec<Option<u32>> = (0..a.h as usize).map(|y| track::beside_row(&strip[y * STRIP as usize..(y + 1) * STRIP as usize])).collect();
+            *r = track::blend_with_beside(r, &beside);
+        }
         if rows.is_none() {
             if let Some(b) = &block {
                 if let Some((y, median, share)) = track::first_uneven_row(b, a.w as usize, a.h as usize) {
-                    trace(|| format!("uneven key={} row {y}/{}: #{median:06X} on {}% of it", a.key, a.h, (share * 100.0) as u32));
+                    let runs = track::row_runs(&b[y * a.w as usize..(y + 1) * a.w as usize]);
+                    trace(|| format!("uneven key={} row {y}/{}: #{median:06X} on {}% of it: {runs}", a.key, a.h, (share * 100.0) as u32));
                 }
             }
         }
@@ -1558,6 +1531,7 @@ unsafe fn sync_all_windows(mode: Resample) {
             misses: 0,
             blocked: false,
             moved_ms: 0,
+            sampled: false,
         };
         let new_cover = || {
             if target.side == SIDE_LEFT {
@@ -1661,6 +1635,7 @@ unsafe fn sync_all_windows(mode: Resample) {
                 h: target.cap_h,
                 dots: if slot.shown { painted_dots(slot.w, slot.pad, slot.h, &rows, slot.order, slot.style, slot.side) } else { Vec::new() },
                 meta: ReadMeta { key, geo: target.geo, rect: (x, y, target.cap_w, target.cap_h), asked_ms: now },
+                beside_left: target.side != SIDE_LEFT,
             });
         }
         plans.push(Plan { ti, key, slot, x, y, right_x, size_changed });
@@ -1718,8 +1693,12 @@ unsafe fn sync_all_windows(mode: Resample) {
                                 known::Seen::Mismatch
                             }
                         }
-                        None => check_known(target, x, y, colour),
+                        None => known::Seen::Unknown,
                     };
+                    if seen == known::Seen::Mismatch {
+                        let mid = u.rows.as_ref().map(|r| r[r.len() / 2]).unwrap_or_default();
+                        trace(|| format!("known key={key}: set #{colour:06X}, screen #{mid:06X} ({})", if u.through { "through" } else { "hidden" }));
+                    }
                     chk = chk.record(seen, now);
                 }
                 CHECKS.with(|c| c.borrow_mut().insert(key, (chk, tw, th, dpi)));
@@ -1834,6 +1813,7 @@ unsafe fn sync_all_windows(mode: Resample) {
         slot.style = style;
         slot.corner_r = cur_corner_r;
         slot.shown = show;
+        slot.sampled = target.source == Source::Sampled;
         slot.placed = target.geo;
         slot.tw = target.rect.right - target.rect.left;
         slot.th = target.rect.bottom - target.rect.top;
@@ -2013,6 +1993,25 @@ unsafe fn win_event_cb_guarded(
             verify_all(now);
             mark_change();
             let prev = PREV_FG.with(|p| p.replace(key));
+            // A title bar the app draws fades between its active and inactive colours, and no read
+            // keeps up with a fade: those buttons step aside until two reads agree on the new
+            // colour. Colours Lens set don't fade.
+            for k in [key, prev] {
+                if k == 0 || (k == key && prev == key) {
+                    continue;
+                }
+                let Some(mut slot) = SLOTS.with(|s| s.borrow().get(&k).copied()) else { continue };
+                if slot.sampled && slot.shown {
+                    hide_slot(&slot);
+                    slot.shown = false;
+                    slot.hidden_ms = now;
+                    slot.quiet_until_ms = now + FADE_MS;
+                    AGREE.with(|a| a.borrow_mut().remove(&k));
+                    ROWS.with(|r| r.borrow_mut().remove(&k));
+                    SLOTS.with(|s| s.borrow_mut().insert(k, slot));
+                    trace(|| format!("hide key={k} (focus fade)"));
+                }
+            }
             force_read(&[key, prev], SETTLE_AFTER_EVENT_MS);
             timed_sync(Resample::Settling, "focus");
             return;

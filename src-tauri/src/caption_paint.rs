@@ -244,6 +244,7 @@ pub fn base_h_from_button_bounds(width_px: i32, height_px: i32, dpi: u32) -> Opt
 }
 
 /// Where to sample: a strip `cols` wide, ending `gap` px left of the overlay.
+#[cfg_attr(not(test), allow(dead_code))]
 pub fn sample_strip(w: i32) -> (i32, i32) {
     let s = scale_for(w);
     let gap = (3.0 * s).round().max(2.0) as i32;
@@ -296,6 +297,7 @@ pub fn row_backgrounds(block: &[u32], cols: usize, rows: usize, owned: &[bool], 
 #[allow(dead_code)] // the old screen-reading overlay, kept for the parity rig (tools/parity/caption)
 pub const MATCH_TOL: u32 = 3;
 /// How many candidate strips beside the overlay are tried, nearest first.
+#[cfg_attr(not(test), allow(dead_code))]
 pub const MAX_CANDIDATES: i32 = 10;
 
 /// Whether two 0x00RRGGBB colours are the same within `tol` per channel.
@@ -321,6 +323,7 @@ pub fn row_median(block: &[u32], block_w: usize, y: usize, x0: usize, cols: usiz
 /// beside it (on its outer side), the number of strips and each strip's distance from the overlay
 /// (the strip covers `[d, d + cols)` px out from the overlay's outer edge). Strips leave a few px at
 /// the window's far edge alone (its resize border and rounded corner).
+#[cfg_attr(not(test), allow(dead_code))]
 pub fn candidate_strips(w: i32, room: i32) -> Vec<i32> {
     let (gap, cols) = sample_strip(w);
     let usable = room - gap - (8.0 * scale_for(w)).round() as i32;

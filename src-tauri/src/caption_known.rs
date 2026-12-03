@@ -95,51 +95,15 @@ pub fn bgr_to_rgb(c: u32) -> u32 {
     ((c & 0xFF) << 16) | (c & 0xFF00) | ((c >> 16) & 0xFF)
 }
 
-/// Largest per-channel difference between two 0x00RRGGBB colours.
-pub fn delta(a: u32, b: u32) -> u32 {
-    let ch = |c: u32, s: u32| ((c >> s) & 0xFF) as i32;
-    [16, 8, 0].iter().map(|&s| (ch(a, s) - ch(b, s)).unsigned_abs()).max().unwrap_or(0)
-}
-
-/// How close the screen must be to the colour Lens set (screen reads are exact on a plain DWM
-/// caption; this only allows for colour rounding).
-pub const MATCH_TOLERANCE: u32 = 6;
-
 /// What one check of the screen found.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Seen {
-    /// The title bar beside the overlay shows the colour Lens set.
+    /// The title bar under the overlay shows the colour Lens set.
     Match,
-    /// The title bar beside the overlay shows something else on most rows.
+    /// The title bar under the overlay shows something else.
     Mismatch,
-    /// Nothing beside the overlay could be read (a window in front, no room).
+    /// Nothing usable could be read (a window in front, an uneven read).
     Unknown,
-}
-
-/// Judges one read. `rows[y]` holds the readable strips beside the overlay on that row (`None`
-/// where another window covers the strip). A row matches when any of its strips shows `known`
-/// (title text or an app element may cover the others); the read matches when most readable rows
-/// do. Only the middle of the caption is passed in, away from the window border.
-pub fn judge(known: u32, rows: &[Vec<Option<u32>>]) -> Seen {
-    let mut readable = 0;
-    let mut matching = 0;
-    for row in rows {
-        let strips: Vec<u32> = row.iter().flatten().copied().collect();
-        if strips.is_empty() {
-            continue;
-        }
-        readable += 1;
-        if strips.iter().any(|&c| delta(c, known) <= MATCH_TOLERANCE) {
-            matching += 1;
-        }
-    }
-    if readable == 0 {
-        Seen::Unknown
-    } else if matching * 2 > readable {
-        Seen::Match
-    } else {
-        Seen::Mismatch
-    }
 }
 
 /// Lens gives up on a window's known colour only after at least this many mismatching reads in a
@@ -243,47 +207,6 @@ mod tests {
         assert_eq!(bgr_to_rgb(0x002B_220F), 0x000F_222B);
         assert_eq!(bgr_to_rgb(0x00FF_0000), 0x0000_00FF);
         assert_eq!(bgr_to_rgb(bgr_to_rgb(0x0012_3456)), 0x0012_3456);
-    }
-
-    #[test]
-    fn delta_is_the_largest_channel_difference() {
-        assert_eq!(delta(0x102030, 0x102030), 0);
-        assert_eq!(delta(0x102030, 0x132030), 3);
-        assert_eq!(delta(0x000000, 0xFFFFFF), 255);
-    }
-
-    fn rows(n: usize, strips: &[Option<u32>]) -> Vec<Vec<Option<u32>>> {
-        vec![strips.to_vec(); n]
-    }
-
-    #[test]
-    fn judge_matches_when_any_strip_shows_the_colour() {
-        let k = 0x0F222B;
-        assert_eq!(judge(k, &rows(8, &[Some(k)])), Seen::Match);
-        // Title text in the nearest strip, plain caption further out.
-        assert_eq!(judge(k, &rows(8, &[Some(0xEEEEEE), Some(k + 0x000102)])), Seen::Match);
-        // The reported screenshot: the overlay's rows were these, the caption 0x0F222B.
-        let wrong = [0x16222Bu32, 0x1C252B, 0x28394B, 0x2C3E48, 0x38414A];
-        let rs: Vec<Vec<Option<u32>>> = wrong.iter().map(|&c| vec![Some(c)]).collect();
-        assert_eq!(judge(k, &rs), Seen::Mismatch);
-    }
-
-    #[test]
-    fn judge_is_unknown_when_nothing_is_readable() {
-        assert_eq!(judge(1, &[]), Seen::Unknown);
-        assert_eq!(judge(1, &rows(5, &[None, None])), Seen::Unknown);
-    }
-
-    #[test]
-    fn judge_needs_most_readable_rows() {
-        let k = 0x202020;
-        let mut rs = rows(3, &[Some(k)]);
-        rs.extend(rows(5, &[Some(0xFFFFFF)]));
-        assert_eq!(judge(k, &rs), Seen::Mismatch);
-        let mut rs = rows(5, &[Some(k)]);
-        rs.extend(rows(3, &[Some(0xFFFFFF)]));
-        rs.extend(rows(4, &[None]));
-        assert_eq!(judge(k, &rs), Seen::Match);
     }
 
     #[test]

@@ -228,8 +228,7 @@ dots. On Windows 11 Lens already sets every standard title bar's colour itself
 
 **Check, don't guess.** The screen is still read, but only to *confirm*: the screen under the
 overlay itself, seen through it (below), must show Lens's colour on the middle rows
-(`caption_track::known_matches`); when that read isn't possible, up to four strips beside the
-overlay are checked instead (`check_known`, `caption_known::judge`). A new overlay shows once a read
+(`caption_track::known_matches`); a read that isn't usable says nothing either way. A new overlay shows once a read
 confirms the colour (or after 0.4 s when nothing could be read). A read that disagrees hides the
 overlay at once (Windows' buttons show), and three disagreeing reads in a row give the window up
 until it is resized or a setting or theme changes (`caption_known::Check`). So the overlay is either
@@ -242,7 +241,7 @@ reads it from the one place that is always the truth: the screen exactly under t
 the native buttons sit on the title bar's own colour. While the overlay is on screen it is left out
 of that one read (`SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` on the overlay, `DwmFlush` so
 the change has reached the screen, read, then back to normal; the overlay never leaves the monitor).
-All reads of one sync go in one batch (`read_under_batch`), so that is one frame's wait however many
+All reads of one sync go in one batch on the reader thread (`read_batch`), so that is one frame's wait however many
 windows are read. Each row takes the row's median (the native glyphs are thin lines), and a row that
 isn't mostly one plain colour (an image theme, a hovered native button) makes the read unusable
 (`caption_track::rows_under`): Windows' own buttons show. A read that still shows Lens's own three
@@ -304,6 +303,20 @@ Now:
   the new place a frame or two later, and a read sooner sees the old picture and hid the buttons for
   nothing.
 - Each window's process path is asked once, not on every sync.
+
+What the third and fourth runs taught about the reads themselves:
+
+- The top and bottom row or two under the buttons can catch the window's edge (a border, a rounded
+  corner, the line under the title bar), and that used to fail the whole read. Up to two rows at
+  each end now take the nearest plain row (`caption_track::rows_under`, `EDGE_ROWS`); an uneven row
+  in the middle still fails it.
+- The area under the native buttons can be a shade off the rest of the title bar (a hover tint, a
+  gradient). The same capture now also reads 40 px of title bar beside the buttons, and where that
+  strip is plain and within 12 of the colour under them, the overlay paints the strip's colour, so
+  its edge disappears into the title bar (`blend_with_beside`).
+- A title bar the app draws fades between its active and inactive colours on a focus change, and no
+  read keeps up with a fade. Those buttons step aside on the focus change and come back once two
+  reads agree on the new colour. Colours Lens set don't fade, so those buttons stay.
 
 With `LENS_CAPTION_TRACE` set, slow syncs say where the time went (listing windows, using reads,
 applying), slow probes are named, a read that finds the title bar uneven names the row and its
