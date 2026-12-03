@@ -19,7 +19,7 @@ export const AboutLens: React.FC = () => {
       <div className="rp-about-head">
         <div>
           <div className="rp-about-name">Lens{version ? ` ${version}` : ""}</div>
-          <div className="cc-desc">The open-source desktop for everybody. Free, MIT licensed, no telemetry.</div>
+          <div className="cc-desc">The open-source desktop for everybody. Free and MIT licensed.</div>
         </div>
       </div>
       <div className="rp-founder">

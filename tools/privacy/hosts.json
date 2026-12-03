@@ -1,6 +1,7 @@
 {
   "_doc": "Every host Lens's shipped code names, and why. kind: connects = Lens itself contacts it; opens = opened in your browser or Lens Browser only when you click; link = a link in text; sample = demo data only, never contacted; schema = config schema only. Generated table: docs/network.md (node tools/privacy/gen-network.mjs). The test in src/__tests__/networkInventory.test.ts fails when code names a host that isn't here.",
   "hosts": {
+    "campton.live": { "kind": "opens", "feature": "Settings › Help & Feedback › About Lens: the founder's website", "when": "Only when you click the campton.live button" },
     "github.com": { "kind": "connects", "feature": "Updates, Lens Apps downloads, voice/transcription download (whisper.cpp)", "when": "Update check at most once a day once the update key is set; downloads only after you press Download or Install" },
     "objects.githubusercontent.com": { "kind": "connects", "feature": "Where GitHub release downloads redirect", "when": "Same as github.com downloads", "unscanned": true },
     "api.github.com": { "kind": "connects", "feature": "Lens Apps release info; GitHub release widget", "when": "When Lens Apps checks an app, or a GitHub widget you added refreshes" },

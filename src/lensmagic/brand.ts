@@ -10,6 +10,11 @@ export const MAGIC_TAGLINE = "A little magic across your desktop.";
 /** The line that follows the tagline wherever there's room. */
 export const MAGIC_SUBLINE = "Any model. Your PC. No telemetry, ever.";
 
+/** Living notes (Settings › Lens Magic › Make it yours): the one line under the switch. A claim in
+ *  docs/claims.md, backed by src/__tests__/livingContext.test.ts. */
+export const MAGIC_LIVING_NOTE =
+  "A short note in your own words that Lens Magic reads before it answers. It stays on this PC. Lens never adds to it without asking.";
+
 export interface MagicPromise {
   id: "everywhere" | "any-model" | "local" | "no-telemetry";
   title: string;

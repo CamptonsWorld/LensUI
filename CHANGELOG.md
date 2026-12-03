@@ -970,7 +970,7 @@ the end.
 ### Added
 - **Lens Browser, rebuilt:** one box for tabs, bookmarks, history and search; a new tab page;
   item-by-item import from your old browser that you can undo; tabs that come back after a
-  restart; the AI beside the page with every step shown; video transcripts you can search.
+  restart; Lens on every page, with every step shown; video transcripts you can search.
 - **Site permissions in Lens Browser:** a bar under the address bar for camera, microphone,
   location, notifications, clipboard and multiple downloads (Block / Allow once / Allow on this
   site), remembered per site and removable from the site button or Settings. No answer means no.

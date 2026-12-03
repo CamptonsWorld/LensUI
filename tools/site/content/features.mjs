@@ -139,7 +139,7 @@ export const FEATURES = [
   {
     id: "browser",
     title: "Lens Browser",
-    lede: "A light WebView2 browser with spaces, vertical tabs and an agent that stops for your OK.",
+    lede: "A light, calm browser with spaces, vertical tabs and Lens on every page.",
     status: "built",
     clips: ["browser-agent", "youtube-transcript"],
     bullets: [

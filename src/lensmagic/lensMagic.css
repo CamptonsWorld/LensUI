@@ -132,6 +132,4 @@ button.lmg-row:hover, .lmg-row.is-active { background: rgb(var(--lens-ink) / 0.0
 /* Your routines. */
 .lmg-chip-routine { display: inline-flex; align-items: center; gap: 5px; }
 .lmg-chip-routine:disabled { opacity: 0.5; cursor: default; }
-.lmg-routine-out { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: rgb(var(--lens-ink) / 0.04); font-size: 12px; line-height: 17px; color: var(--lens-fg-secondary); white-space: pre-wrap; }
-.lmg-routine-ask { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--lens-fg); }
-.lmg-routine-ask > span { flex: 1; }
+.lmg-agent { margin-top: 8px; }

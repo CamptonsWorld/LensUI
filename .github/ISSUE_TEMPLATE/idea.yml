@@ -22,4 +22,4 @@ body:
     id: version
     attributes:
       label: Lens and Windows versions (optional)
-      description: Settings › Help & Feedback shows both. Example — Lens 0.6.0, Windows 11 26100.
+      description: Settings › Help & Feedback shows both. For example, Lens 0.6.0, Windows 11 26100.

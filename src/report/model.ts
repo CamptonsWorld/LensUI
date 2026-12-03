@@ -44,7 +44,7 @@ export const KINDS: { id: ReportKind; label: string; ask: string; placeholder: s
     id: "feedback",
     label: "Feedback",
     ask: "What's on your mind?",
-    placeholder: "Setting up the Dock was easy, but I couldn't find…",
+    placeholder: "Setting up the Dock was quick, but I couldn't find…",
     intro: "Anything you love, anything confusing, anything at all.",
     send: "Write a few words to send your feedback.",
   },
