@@ -162,7 +162,7 @@ right (PR 15), Obsidian and Alabaster Daylight tokens, flat 1px borders and no g
   to do something", answers in plain steps, and rings the real control.
   *For:* parents, first-time PC users, anyone who finds browsers busy. Ships as **Simple**.
 
-**Recommendation:** A as the default, B as the Compact layout, C as the Simple layout, and C's
+**Decided (Campton, 3 Dec 2026):** A as the default, B as the Compact layout, C as the Simple layout, and C's
 Guide moment (answer card + ring) in all three. That's one product with three densities, the same
 pattern as Dock & Bar's quick looks, not three products.
 
