@@ -1770,7 +1770,10 @@ unsafe fn sync_all_windows(mode: Resample) {
                     _ => known::Check::default(),
                 });
                 if let Some(u) = under {
-                    let seen = match &u.rows {
+                    // Each row's most common colour under the buttons, not the blended rows: an
+                    // app element beside the buttons (an avatar, a search box) says nothing about
+                    // whether the title bar took the colour Lens set.
+                    let seen = match &u.sig {
                         Some(r) => {
                             if track::known_matches(colour, r) {
                                 known::Seen::Match
@@ -1781,7 +1784,7 @@ unsafe fn sync_all_windows(mode: Resample) {
                         None => known::Seen::Unknown,
                     };
                     if seen == known::Seen::Mismatch {
-                        let mid = u.rows.as_ref().map(|r| r[r.len() / 2]).unwrap_or_default();
+                        let mid = u.sig.as_ref().map(|r| r[r.len() / 2]).unwrap_or_default();
                         trace(|| format!("known key={key}: set #{colour:06X}, screen #{mid:06X} ({})", if u.through { "through" } else { "hidden" }));
                     }
                     chk = chk.record(seen, now);

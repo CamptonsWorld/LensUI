@@ -28,6 +28,9 @@ mod caption_paint;
 #[path = "../../../src-tauri/src/caption_known.rs"]
 #[allow(dead_code)]
 mod caption_known;
+#[path = "../../../src-tauri/src/caption_track.rs"]
+#[allow(dead_code)]
+mod caption_track;
 
 use caption_paint as p;
 use std::io::Write;
@@ -253,13 +256,19 @@ fn run_app(a: &[String]) -> (i32, u64) {
     // 2. Deactivates (and hover content appears) with the overlay showing: read again.
     let later = screen(inactive, true, true);
     let rows = if known_mode {
-        // The screen is only checked (caption_known::judge, as win_caption_engine::check_known):
-        // up to four strips beside the overlay, middle rows. It must confirm the colour Lens set
-        // over every app scene, and must reject a wrong colour (the reported strip).
-        let n = strips.len().min(4);
-        let read = strip_on(&later);
-        let mid: Vec<Vec<Option<u32>>> = ((h * 3 / 10) as usize..(h * 7 / 10) as usize).map(|y| (0..n).map(|i| read(y, i)).collect()).collect();
-        if caption_known::judge(inactive, &mid) != caption_known::Seen::Match {
+        // The screen is only checked, as win_caption_engine does: each row's most common colour
+        // under the overlay (the app's own buttons area, `Under::sig`) must show the colour Lens
+        // set on the middle rows (caption_track::known_matches). App elements beside the buttons
+        // don't count: Lens knows the colour, it only checks the title bar took it. It must
+        // confirm the colour over every app scene, and must reject a wrong colour.
+        let under: Option<Vec<u32>> = (0..h)
+            .map(|y| {
+                let row: Vec<u32> = (left..left + w).map(|x| later[(y * sw + x) as usize]).collect();
+                caption_track::row_mode(&row).map(|m| m.0)
+            })
+            .collect();
+        let matches = |c: u32| under.as_ref().map(|r| caption_track::known_matches(c, r));
+        if matches(inactive) != Some(true) {
             // Not confirmed (app content covers every strip): the overlay stays hidden and
             // Windows' own buttons show. Never a wrong colour; run.mjs counts these.
             let mut f = std::fs::File::create(out).unwrap();
@@ -280,7 +289,7 @@ fn run_app(a: &[String]) -> (i32, u64) {
         let [r, g, b] = rgb(inactive);
         let push = |v: i32| (if r + g + b > 384 { v - 0x50 } else { v + 0x50 }).clamp(0, 255) as u32;
         let wrong = (push(r) << 16) | (push(g) << 8) | push(b);
-        if caption_known::judge(wrong, &mid) != caption_known::Seen::Mismatch {
+        if matches(wrong) != Some(false) {
             return (998, 0);
         }
         vec![inactive; h as usize]
