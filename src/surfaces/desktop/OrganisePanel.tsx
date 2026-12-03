@@ -72,7 +72,7 @@ const folderColor = (name: string, i: number) => KINDS.find((k) => k.folder === 
 const METHODS: { id: Method; title: string; sub: string; icon: React.ReactNode }[] = [
   { id: "type", title: "By file type", sub: "Images, documents, installers…", icon: <Shapes size={16} strokeWidth={2.3} aria-hidden /> },
   { id: "date", title: "By date", sub: "A folder for each month", icon: <CalendarDays size={16} strokeWidth={2.3} aria-hidden /> },
-  { id: "magic", title: "Lens Magic", sub: "Your AI suggests folders from names", icon: <LensOrb size={24} /> },
+  { id: "magic", title: "Lens Magic", sub: "Lens suggests folders from their names", icon: <LensOrb size={24} /> },
 ];
 
 const TARGETS: { id: Target; title: string; sub: string; icon: React.ReactNode }[] = [

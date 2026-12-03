@@ -631,7 +631,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
           "In-page Lens buttons next to videos, posts and media in the browser extension"
         ],
         "details": [
-          "a new tab page; item-by-item import from your old browser that you can undo; tabs that come back after a restart; the AI beside the page with every step shown; video transcripts you can search.",
+          "a new tab page; item-by-item import from your old browser that you can undo; tabs that come back after a restart; Lens on every page, with every step shown; video transcripts you can search.",
           "No answer means no.",
           "a dead browser engine process is detected and its window reloaded; a Lens that crashes twice at start offers Safe Mode; damaged settings lose only the damaged values.",
           "",
