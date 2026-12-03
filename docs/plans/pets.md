@@ -190,9 +190,9 @@ Nothing here has run on Windows yet. With the PR 22 build:
 |---|---|---|---|
 | D1 | May the pet's menu offer "Ask Lens Magic" (a fourth door, §3.8)? | Yes, but only when the pet is chosen as Magic's body, and only in its own click menu. | **Yes** (Campton, 2026-12-03): the pet's click menu offers Ask Lens Magic when the pet is Magic's body. DESIGN.md §3.8 gets this as the one named exception. |
 | D2 | Default level once a pet is adopted | Passive | Passive (agreed with CAMPTON_PHILOSOPHY.md §7.3) |
-| D4 | Who answers in the pet chat? | Two choices in the chat: **Lens** (the AI picked in Lens Magic, words only, no actions) and **Connected apps** (Claude Code, Claude Desktop, Codex or any MCP client reads with `lens_pet_listen` and answers with `lens_pet_say`). | Recommended, building it; Campton to confirm |
-| D5 | Where does the Pet maker live? | Its own full-screen window (like Lens setup and Lens Browser's first run), opened from Settings › Pets and the pet's menu. The inline studio in Settings stays for quick tweaks. | Recommended, building it; Campton to confirm |
-| D6 | May Lens in the pet chat change things (tools)? | Not in the first cut: the pet chat answers in words. Doing things stays in the Lens Magic pop-out (one home for agent work, DESIGN.md §3.8). Revisit once the chat is used. | Recommended |
+| D4 | Who answers in the pet chat? | Two choices in the chat: **Lens** (the AI picked in Lens Magic, words only, no actions) and **Connected apps** (Claude Code, Claude Desktop, Codex or any MCP client reads with `lens_pet_listen` and answers with `lens_pet_say`). | Confirmed by Campton 2026-12-03 |
+| D5 | Where does the Pet maker live? | Its own full-screen window (like Lens setup and Lens Browser's first run), opened from Settings › Pets and the pet's menu. The inline studio in Settings stays for quick tweaks. | Confirmed by Campton 2026-12-03 |
+| D6 | May Lens in the pet chat change things (tools)? | Not in the first cut: the pet chat answers in words. Doing things stays in the Lens Magic pop-out (one home for agent work, DESIGN.md §3.8). Revisit once the chat is used. | Confirmed by Campton 2026-12-03 |
 | D3 | Does the Office skin of the Agent Space show the pet as Magic's avatar? | Yes when a pet is chosen | Planned by the Agent Space thread (Workroom skin, its wave 8) once PR 22 is on main |
 
 ## 9. Study log
