@@ -603,6 +603,10 @@ mod tests {
         let early = run.find("guardian::early_exit_code()").expect("the guardian flags are handled in run()");
         assert!(early < run.find("win_mcp::is_stdio_invocation()").unwrap(), "before anything else starts");
         assert!(run.find("guardian::start()").unwrap() < run.find("tauri::Builder::default()").unwrap());
+        // Any other exit (the run loop ending) says so too, after the taskbar is back.
+        let exit = &lib[lib.find("tauri::RunEvent::Exit = event").unwrap()..];
+        let back = exit.find("restore_taskbar_for_exit()").unwrap();
+        assert!(exit[back..back + 500].contains("guardian::mark_clean()"));
         let watcher = include_str!("../app/watcher.rs");
         let rehide = &watcher[watcher.find("Continuously enforce native Windows taskbar hide").unwrap()..];
         assert!(rehide[..900].contains("guardian::hang_restore_active()"));
