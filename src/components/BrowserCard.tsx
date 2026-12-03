@@ -44,7 +44,7 @@ export function BrowserCard() {
         <div>
           <div className="cc-label">Lens Browser</div>
           <div className="cc-desc">
-            Spaces, vertical tabs, the Lens right-click menu, YouTube transcripts, and an agent that always asks before it submits. It keeps its own
+            Spaces, vertical tabs, the Lens right-click menu, YouTube transcripts, and Lens on every page to explain, compare or fill things in. It keeps its own
             sign-ins, separate from your main browser, and nothing syncs.
           </div>
         </div>

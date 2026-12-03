@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<!-- Lens Browser design directions (mockups, not product code). Open with ?d=a|b|c&t=dark|light.
+     Colours are the Obsidian / Alabaster Daylight token values as of 2026-12-03. -->
+<html><head><meta charset="utf-8"><title>Lens Browser directions</title>
+<style>
+:root{--bg:#08080b;--surface:#0d0d11;--el:#111116;--hover:rgb(255 255 255/.06);--fg:#fafafa;--fg2:#a1a1aa;--mut:#71717a;--bd:rgb(255 255 255/.11);--bds:rgb(255 255 255/.2);--page:#fbfbfa;--pagefg:#18181b;--r:8px;--font:"Inter","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;--mono:"Cascadia Mono",ui-monospace,monospace}
+.light{--bg:#eeeef0;--surface:#e8e8eb;--el:#ffffff;--hover:rgb(0 0 0/.05);--fg:#18181b;--fg2:#52525b;--mut:#63636b;--bd:rgb(0 0 0/.12);--bds:rgb(0 0 0/.22)}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:var(--bg);color:var(--fg);font:13px/1.35 var(--font);-webkit-font-smoothing:antialiased}
+.win{width:1440px;height:900px;display:flex;background:var(--bg);position:relative;overflow:hidden}
+.dots{display:flex;gap:7px}.dots i{width:12px;height:12px;border-radius:50%;display:block}
+.dots i:nth-child(1){background:#f5bf4f}.dots i:nth-child(2){background:#61c454}.dots i:nth-child(3){background:#ed6a5e}
+.fav{width:16px;height:16px;border-radius:4px;display:inline-grid;place-items:center;font:700 9px/1 var(--font);color:#fff;flex:none}
+.row{display:flex;align-items:center;gap:9px;height:32px;padding:0 10px;border-radius:var(--r);color:var(--fg2);white-space:nowrap;overflow:hidden}
+.row.on{background:var(--hover);color:var(--fg);box-shadow:inset 0 0 0 1px var(--bd)}
+.label{font-size:11px;color:var(--mut);padding:14px 10px 6px}
+.kbd{font:11px var(--mono);color:var(--mut);border:1px solid var(--bd);border-radius:5px;padding:1px 5px}
+.icon{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.page{flex:1;background:var(--page);color:var(--pagefg);border-radius:10px;overflow:hidden;position:relative;border:1px solid var(--bd)}
+.site{padding:44px 64px}
+.site h1{font:600 30px/1.15 Georgia,serif;letter-spacing:-.01em;max-width:640px}
+.site p{color:#52525b;max-width:620px;margin-top:14px;font-size:15px;line-height:1.6}
+.site .hero{height:220px;border-radius:10px;margin:26px 0 0;background:linear-gradient(120deg,#d9d4c7,#b9c2c9)}
+.site .nav{display:flex;gap:22px;font-size:13px;color:#52525b;padding:16px 64px;border-bottom:1px solid #e4e4e7}
+.site .nav b{color:#18181b;margin-right:auto}
+.pill{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--bd);color:var(--fg2);font-size:12px}
+.tag{position:absolute;left:24px;bottom:20px;font:600 11px var(--font);letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+/* A */
+.a-pane{width:252px;padding:12px 8px;display:flex;flex-direction:column;gap:2px}
+.a-top{display:flex;align-items:center;gap:8px;padding:4px 6px 10px}
+.a-addr{display:flex;align-items:center;gap:8px;height:36px;padding:0 10px;margin:0 2px 8px;border-radius:var(--r);background:var(--el);border:1px solid var(--bd);color:var(--fg2);font-size:12.5px}
+.a-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:0 2px 6px}
+.a-tiles div{height:44px;border-radius:var(--r);background:var(--el);border:1px solid var(--bd);display:grid;place-items:center}
+.a-main{flex:1;padding:8px 8px 8px 0;display:flex}
+.peek{position:absolute;right:56px;top:96px;width:560px;height:620px;background:#fff;border-radius:12px;border:1px solid var(--bds);overflow:hidden;color:#18181b}
+.peek-bar{height:40px;display:flex;align-items:center;gap:8px;padding:0 12px;border-bottom:1px solid #e4e4e7;font-size:12px;color:#52525b}
+.scrim{position:absolute;inset:38px 8px 8px 252px;border-radius:10px;background:rgb(0 0 0/.28)}
+.spaces{margin-top:auto;display:flex;align-items:center;gap:6px;padding:8px 6px 2px}
+.spaces span{width:8px;height:8px;border-radius:50%;background:var(--mut)}.spaces span.on{background:var(--fg);width:18px;border-radius:4px}
+/* B */
+.b-col{flex:1;display:flex;flex-direction:column}
+.b-bar{height:44px;display:flex;align-items:center;gap:10px;padding:0 12px 0 10px}
+.b-tabs{display:flex;gap:4px;flex:1;min-width:0}
+.b-tab{height:30px;display:flex;align-items:center;gap:8px;padding:0 12px;border-radius:var(--r);color:var(--fg2);font-size:12.5px;max-width:200px;white-space:nowrap;overflow:hidden}
+.b-tab.on{background:var(--el);color:var(--fg);box-shadow:inset 0 0 0 1px var(--bd);max-width:420px;flex:1}
+.b-tab.on .u{color:var(--mut);font:12px var(--mono);margin-left:auto}
+.b-rail{width:52px;display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 0}
+.b-rail .fav{width:22px;height:22px;border-radius:6px;font-size:11px}
+.b-rail .slot{width:36px;height:36px;border-radius:var(--r);display:grid;place-items:center}
+.b-rail .slot.on{background:var(--hover);box-shadow:inset 0 0 0 1px var(--bd)}
+.b-main{flex:1;display:flex;padding:0 8px 8px 0}
+.cmd{position:absolute;left:50%;top:150px;transform:translateX(-50%);width:640px;background:var(--el);border:1px solid var(--bds);border-radius:12px;overflow:hidden}
+.cmd-in{height:54px;display:flex;align-items:center;gap:12px;padding:0 18px;font-size:16px;border-bottom:1px solid var(--bd)}
+.cmd-row{display:flex;align-items:center;gap:12px;height:44px;padding:0 18px;color:var(--fg2)}
+.cmd-row.on{background:var(--hover);color:var(--fg)}
+.cmd-row small{margin-left:auto;color:var(--mut);font-size:12px}
+.cmd-sec{font-size:11px;color:var(--mut);padding:10px 18px 4px}
+/* C */
+.c-pane{width:236px;padding:12px 8px;display:flex;flex-direction:column}
+.c-btns{display:flex;gap:6px;padding:0 2px 10px}
+.c-btn{display:flex;align-items:center;gap:6px;height:32px;padding:0 10px;border-radius:var(--r);border:1px solid var(--bd);color:var(--fg2);font-size:12.5px;background:var(--el)}
+.c-main{flex:1;display:flex;flex-direction:column;padding:8px 8px 8px 0}
+.c-top{height:44px;display:flex;align-items:center;gap:8px;padding:0 4px 8px}
+.c-addr{flex:1;height:36px;display:flex;align-items:center;gap:8px;padding:0 12px;border-radius:var(--r);background:var(--el);border:1px solid var(--bd);color:var(--fg2)}
+.home{flex:1;border-radius:10px;border:1px solid var(--bd);background:var(--surface);display:flex;flex-direction:column;align-items:center;padding-top:96px;position:relative}
+.home h2{font:600 28px/1.2 var(--font);letter-spacing:-.015em}
+.home .sub{color:var(--fg2);margin-top:8px;font-size:14px}
+.ask{margin-top:28px;width:620px;height:56px;border-radius:12px;border:1px solid var(--bds);background:var(--el);display:flex;align-items:center;gap:12px;padding:0 18px;font-size:15px}
+.chips{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;justify-content:center;width:640px}
+.answer{margin-top:22px;width:620px;border:1px solid var(--bd);border-radius:12px;background:var(--el);padding:18px 20px}
+.answer h3{font:600 14px var(--font)}
+.answer ol{margin:10px 0 0 18px;color:var(--fg2);line-height:1.9}
+.answer .acts{display:flex;gap:8px;margin-top:14px}
+.btn{height:32px;padding:0 14px;border-radius:var(--r);display:inline-flex;align-items:center;gap:6px;font-size:12.5px;border:1px solid var(--bd);color:var(--fg)}
+.btn.main{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.ring{position:absolute;border-radius:10px;box-shadow:0 0 0 2px var(--fg),0 0 0 6px rgb(255 255 255/.12)}
+.light .ring{box-shadow:0 0 0 2px var(--fg),0 0 0 6px rgb(0 0 0/.08)}
+.tip{position:absolute;background:var(--fg);color:var(--bg);border-radius:8px;padding:8px 12px;font-size:12.5px;width:230px;line-height:1.4}
+.recent{display:flex;gap:12px;margin-top:34px}
+.recent div{width:150px;height:96px;border-radius:10px;border:1px solid var(--bd);background:var(--el);padding:10px;font-size:12px;color:var(--fg2);display:flex;flex-direction:column;justify-content:flex-end;gap:2px}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="back" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+<symbol id="fwd" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+<symbol id="reload" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></symbol>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+<symbol id="side" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol>
+<symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17h.01"/></symbol>
+<symbol id="dl" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
+<symbol id="split" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></symbol>
+<symbol id="moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></symbol>
+<symbol id="ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5H5V6h5"/></symbol>
+</defs></svg>
+<div id="root"></div>
+<script>
+const q=new URLSearchParams(location.search), d=q.get("d")||"a";
+if(q.get("t")==="light")document.documentElement.classList.add("light");
+const I=(n,s="")=>`<svg class="icon" style="${s}"><use href="#${n}"/></svg>`;
+const F=(l,c)=>`<span class="fav" style="background:${c}">${l}</span>`;
+const site=`<div class="site"><div class="nav" style="margin:-44px -64px 30px"><b>Field Notes</b><span>Essays</span><span>Travel</span><span>About</span></div>
+<h1>The slow train from Lisbon to Porto, and why it's the better trip</h1>
+<p>Three hours, one coffee, and a window seat that shows you the whole Atlantic coast. Here is how to book it, which side to sit on, and the two stops worth getting off for.</p>
+<div class="hero"></div>
+<p>The Alfa Pendular is quicker, but the Intercidades stops in Coimbra, where the old university library is worth a two-hour detour. Book seats on the left for the sea.</p></div>`;
+const A=`<div class="win">
+ <aside class="a-pane">
+  <div class="a-top"><span style="color:var(--mut);display:flex;gap:10px">${I("back")}${I("fwd")}${I("reload")}</span></div>
+  <div class="a-addr">${I("lock","width:13px;height:13px")}fieldnotes.blog<span style="margin-left:auto" class="kbd">Ctrl L</span></div>
+  <div class="a-tiles"><div>${F("M","#b4413c")}</div><div>${F("C","#3d6fb4")}</div><div>${F("S","#3c9a5f")}</div><div>${F("Y","#c53030")}</div></div>
+  <div class="label">Today</div>
+  <div class="row on">${F("F","#7a5c3a")}<span>The slow train from Lisbon…</span></div>
+  <div class="row">${F("W","#555")}<span>Porto · Wikipedia</span></div>
+  <div class="row">${F("C","#2f6f8f")}<span>CP · Timetables</span></div>
+  <div class="row" style="color:var(--mut)">${I("plus")}<span>New tab</span></div>
+  <div class="label">Trip to Portugal</div>
+  <div class="row">${F("A","#e0565b")}<span>Airbnb · Ribeira flat</span></div>
+  <div class="row">${F("G","#4285f4")}<span>Lisbon → Porto · Maps</span></div>
+  <div class="label">Tidied yesterday · 6 tabs <span style="float:right">Bring back</span></div>
+  <div class="spaces"><span class="on"></span><span></span><span></span><span style="margin-left:auto;background:none;color:var(--mut);width:auto;height:auto">${I("help")}</span></div>
+ </aside>
+ <main class="a-main" style="flex-direction:column"><div style="height:30px;display:flex;align-items:center;justify-content:flex-end;padding:0 6px 6px"><div class="dots"><i></i><i></i><i></i></div></div><div class="page">${site}</div></main>
+ <div class="scrim"></div>
+ <div class="peek"><div class="peek-bar">${I("lock","width:13px;height:13px")}en.wikipedia.org/wiki/Coimbra<span style="margin-left:auto;display:flex;gap:10px">${I("split")}${I("ext")}</span></div>
+  <div style="padding:26px 30px"><div style="font:600 24px Georgia,serif">Coimbra</div><div style="color:#71717a;margin-top:6px;font-size:13px">City in central Portugal</div>
+  <div style="height:170px;border-radius:8px;margin:18px 0;background:linear-gradient(120deg,#cbbfa8,#a9b4a3)"></div>
+  <p style="font-size:14px;line-height:1.65;color:#3f3f46">Coimbra is a riverside city in central Portugal and a former capital. Its university, one of the oldest in Europe, sits on a hill above the old town and holds the baroque Joanina Library.</p></div></div>
+ <div class="tag" style="left:276px">A · Quiet pane: Arc's calm, kept and finished</div>
+</div>`;
+const B=`<div class="win">
+ <aside class="b-rail"><div style="height:34px"></div>
+  <div class="slot on">${F("F","#7a5c3a")}</div><div class="slot">${F("W","#555")}</div><div class="slot">${F("C","#2f6f8f")}</div><div class="slot">${F("A","#e0565b")}</div>
+  <div style="width:20px;height:1px;background:var(--bd);margin:4px 0"></div><div class="slot" style="color:var(--mut)">${I("plus")}</div>
+  <div class="slot" style="margin-top:auto;color:var(--mut)">${I("help")}</div></aside>
+ <div class="b-col">
+  <div class="b-bar"><span style="display:flex;gap:12px;color:var(--mut)">${I("back")}${I("fwd")}</span>
+   <div class="b-tabs"><div class="b-tab on">${F("F","#7a5c3a")}The slow train from Lisbon to Porto<span class="u">fieldnotes.blog</span></div><div class="b-tab">${F("W","#555")}Porto</div><div class="b-tab">${F("C","#2f6f8f")}CP</div></div>
+   <span style="color:var(--mut);display:flex;gap:12px">${I("dl")}${I("side")}</span><div class="dots"><i></i><i></i><i></i></div></div>
+  <main class="b-main"><div class="page">${site}</div></main></div>
+ <div class="scrim" style="inset:44px 8px 8px 52px"></div>
+ <div class="cmd"><div class="cmd-in">${I("search","width:18px;height:18px;color:var(--mut)")}<span>dark mode for this site</span><span style="margin-left:auto" class="kbd">Ctrl K</span></div>
+  <div class="cmd-sec">Do it</div>
+  <div class="cmd-row on">${I("moon")}<span>Make fieldnotes.blog dark</span><small>this site only</small></div>
+  <div class="cmd-row">${I("moon")}<span>Make every site dark</span><small>Settings › Look</small></div>
+  <div class="cmd-sec">Show me where</div>
+  <div class="cmd-row">${I("help")}<span>Where do I change how pages look?</span><small>points at it</small></div>
+  <div class="cmd-sec">Tabs and history</div>
+  <div class="cmd-row">${F("D","#333")}<span>Dark Sky · forecast</span><small>open tab</small></div></div>
+ <div class="tag" style="left:76px">B · Just the page: one line, a rail, everything in Ctrl K</div>
+</div>`;
+const C=`<div class="win">
+ <aside class="c-pane">
+  <div class="c-btns" style="padding-top:2px"><span class="c-btn">${I("back")}Back</span><span class="c-btn">${I("reload")}Refresh</span></div>
+  <div class="label" style="padding-top:6px">Your tabs</div>
+  <div class="row on">${I("plus")}<span>New tab</span></div>
+  <div class="row">${F("M","#b4413c")}<span>Mail</span></div>
+  <div class="row">${F("Y","#c53030")}<span>Cooking with Nonna</span></div>
+  <div class="row">${F("B","#2f6f8f")}<span>Bank · Sign in</span></div>
+  <div class="row" id="dlrow">${I("dl")}<span>Downloads</span><span style="margin-left:auto;font-size:11px;color:var(--mut)">1 new</span></div>
+  <div style="margin-top:auto;padding:0 2px"><div class="c-btn" style="justify-content:center;height:40px;color:var(--fg)">${I("help")}How do I…?</div></div>
+ </aside>
+ <main class="c-main"><div class="c-top"><div class="c-addr">${I("search")}Search or type a web address</div><span style="padding:0 6px 0 8px"><div class="dots"><i></i><i></i><i></i></div></span></div>
+  <div class="home"><h2>Good morning</h2><div class="sub">Search, type an address, or ask how to do something.</div>
+   <div class="ask">${I("help","width:18px;height:18px;color:var(--mut)")}where did my download go?</div>
+   <div class="answer"><h3>It's in your Downloads folder</h3><ol><li>The file is <b style="color:var(--fg)">recipe-card.pdf</b>, saved 2 minutes ago.</li><li>Click Downloads on the left to see it, or open the folder.</li></ol>
+    <div class="acts"><span class="btn main">Open the file</span><span class="btn">Show me where</span><span class="btn">Open the folder</span></div></div>
+   <div class="chips"><span class="pill">Make text bigger</span><span class="pill">Bring back a closed tab</span><span class="pill">Stop pop-ups on a site</span><span class="pill">Save this page for later</span></div>
+  </div></main>
+ <div class="ring" style="left:12px;top:198px;width:212px;height:32px"></div>
+ <div class="tip" style="left:236px;top:184px">Your downloads live here. Click once to see recipe-card.pdf.</div>
+ <div class="tag" style="left:260px">C · Simple: plain words, a guide that answers and points</div>
+</div>`;
+document.getElementById("root").innerHTML={a:A,b:B,c:C}[d];
+</script></body></html>

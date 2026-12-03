@@ -41,7 +41,7 @@ playBtn.addEventListener("click", () => (shows.paused ? shows.play() : shows.pau
 // Each tour's tab carries an icon drawn like Lens's own app icons (DESIGN.md §3.7, src/icons/lensApps.ts):
 // a bold white glyph (stroke 2.5 on a 24 px grid, round caps) on the plain #18181B tile with one 10 %
 // hairline, no gradient, glow or tint. One idea each, distinct at 22 px. Lens Browser keeps the Lens
-// logo (media/icons/lens-browser.svg, the same flat tile the app draws).
+// logo (media/icons/lens-browser.svg, the same lens the app draws).
 const SC_GLYPH = {
   // A window above the dock.
   docks: "<path d='M7 4h10a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM5.5 15h13a2.5 2.5 0 0 1 0 5h-13a2.5 2.5 0 0 1 0-5z'/>",

@@ -247,7 +247,7 @@ export const ControlsPanel: React.FC<{
       <Section id="motion" title="Motion" open={open.motion} onToggle={() => toggle("motion")} extra={lockBtn("motion", "motion")} onReset={() => set({ speed: d.speed, warp: d.warp, loop: d.loop }, true)}>
         {num("speed", "Flow speed")}
         {num("warp", "Warp")}
-        {advanced && num("loop", "Loop length", " s", "seamless")}
+        {advanced && num("loop", "Loop length", " s", "repeats with no jump")}
       </Section>
 
       {advanced && (

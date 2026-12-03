@@ -156,15 +156,14 @@ fn build_provider(cfg: &AiConfig, id: &str) -> Result<Box<dyn Provider>, String>
 }
 
 /// The system prompt's extra part: the person's own instructions, then the Lens Magic skills
-/// they turned on.
-fn system_extra(cfg: &AiConfig) -> String {
+/// they turned on, then their living notes when "Keep my notes in mind" is on. The flag says
+/// whether living notes were included, so the cloud consent and the usage log can name them
+/// (by name only; their text is never logged).
+fn system_extra(cfg: &AiConfig) -> (String, bool) {
     let skills = crate::ai::magic::load().prompt_block();
-    match (cfg.system_prompt.trim().is_empty(), skills.is_empty()) {
-        (true, true) => String::new(),
-        (false, true) => cfg.system_prompt.clone(),
-        (true, false) => skills,
-        (false, false) => format!("{}\n\n{}", cfg.system_prompt.trim(), skills),
-    }
+    let living = if cfg.living_context { crate::ai::living::prompt_block(&crate::ai::living::load()) } else { String::new() };
+    let parts: Vec<&str> = [cfg.system_prompt.trim(), skills.as_str(), living.as_str()].into_iter().filter(|p| !p.is_empty()).collect();
+    (parts.join("\n\n"), !living.is_empty())
 }
 
 #[tauri::command]
@@ -264,7 +263,11 @@ pub(crate) fn ai_ask(app: AppHandle, req: AiRequest) -> Result<String, String> {
         let started = Instant::now();
         let sink = TauriSink { app: app.clone() };
         let req = AiRequest { allow_tools, ..req };
-        let fields = req.context.fields();
+        let (extra, living_notes) = system_extra(&cfg);
+        let mut fields = req.context.fields();
+        if living_notes {
+            fields.push("living_notes");
+        }
         let (done, tools_run) = match build_provider(&cfg, &provider_id) {
             Ok(provider) => {
                 let host = LensToolHost { app: app.clone() };
@@ -276,7 +279,8 @@ pub(crate) fn ai_ask(app: AppHandle, req: AiRequest) -> Result<String, String> {
                     cancel: &cancel,
                     privacy: cfg.privacy,
                     max_tokens: cfg.max_tokens,
-                    system_extra: system_extra(&cfg),
+                    system_extra: extra,
+                    living_notes,
                     approval_timeout: APPROVAL_TIMEOUT,
                 };
                 ai::run_request(&request_id, &req, &deps)
@@ -319,6 +323,7 @@ pub(crate) fn ai_run_intent(app: AppHandle, intent: Intent) -> Result<String, St
             privacy: cfg.privacy,
             max_tokens: cfg.max_tokens,
             system_extra: String::new(),
+            living_notes: false,
             approval_timeout: APPROVAL_TIMEOUT,
         };
         let (done, tools_run) = ai::run_intent(&request_id, &intent, &deps);
@@ -396,6 +401,25 @@ pub(crate) async fn magic_reset(app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+/// The person's living notes (`living.md`), or "" when there are none.
+#[tauri::command]
+pub(crate) async fn ai_living_get() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(crate::ai::living::load).await.map_err(|e| e.to_string())
+}
+
+/// Saves the person's living notes and returns what was saved. Only the person's own Save in
+/// Settings calls this; Lens never writes the notes on its own.
+#[tauri::command]
+pub(crate) async fn ai_living_set(text: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || crate::ai::living::save(&text)).await.map_err(|e| e.to_string())?
+}
+
+/// "Clear notes": deletes living.md.
+#[tauri::command]
+pub(crate) async fn ai_living_reset() -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(crate::ai::living::reset).await.map_err(|e| e.to_string())?
+}
+
 /// Reads a SKILL.md-style skill from text the person pasted or picked. Doesn't save it.
 #[tauri::command]
 pub(crate) fn magic_skill_parse(text: String) -> Result<crate::ai::magic::Skill, String> {
@@ -445,6 +469,7 @@ pub(crate) fn magic_run_routine(app: AppHandle, id: String) -> Result<String, St
             privacy: cfg.privacy,
             max_tokens: cfg.max_tokens,
             system_extra: String::new(),
+            living_notes: false,
             approval_timeout: APPROVAL_TIMEOUT,
         };
         let (done, tools_run) = ai::run_routine(&request_id, &routine.name, &routine.steps, &deps);

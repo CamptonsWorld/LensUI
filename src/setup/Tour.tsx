@@ -401,7 +401,7 @@ export const TryTopBar: React.FC = () => {
               ))}
             </div>
             <p className="tour-said" aria-live="polite">
-              {power ? `${power}: in Lens this asks before it does anything. Here it's only a preview, so nothing happens.` : "Power controls live here and in Search."}
+              {power ? `${power}: in Lens you'd confirm this first. Here it's only a preview, so nothing happens.` : "Power controls live here and in Search."}
             </p>
           </>
         )}

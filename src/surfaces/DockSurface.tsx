@@ -1373,7 +1373,8 @@ export const DockSurface: React.FC = () => {
                 icon: iconSrc ? <img src={iconSrc} alt={app.name} /> : <FallbackAppIcon hint={app.iconHint} />,
                 barLabel: primaryWin?.title && wins.length === 1 ? primaryWin.title : app.name,
                 hasHoverCard: isSpotify || wins.length > 0,
-                unread: notifBadgeFor(notifCounts, app.name, primaryWin?.processName, app.path.split(/[\\/]/).pop()),
+                // Lens Browser's pin path ("lens-surface:browser") is not a file name to match by.
+                unread: browserPin ? notifBadgeFor(notifCounts, app.name) : notifBadgeFor(notifCounts, app.name, primaryWin?.processName, app.path.split(/[\\/]/).pop()),
                 urgent: attentionFor(attention, app.path, ...wins.map((w) => w.exePath), ...wins.map((w) => w.processName)),
                 coreBadge: coreBadges[app.path],
                 lensOpen: browserPin && browserOpen,

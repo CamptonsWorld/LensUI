@@ -245,7 +245,7 @@ function hostOf(u: string): string {
 /** One line for the shared approval card when the check asks first. */
 export function askSummary(id: string, ev: MagicEvent, plan: MagicPlan): string {
   if (plan.type === "open" || plan.type === "glance") return `Open ${hostOf(plan.url) || plan.url}`;
-  if (plan.type === "ai") return `Send this ${ev.magic.kind === "code" ? "code" : "text"} from ${hostOf(ev.url) || "the page"} to your AI helper`;
+  if (plan.type === "ai") return `Send this ${ev.magic.kind === "code" ? "code" : "text"} from ${hostOf(ev.url) || "the page"} to the AI you picked in Lens Magic`;
   return `${id.replace(/_/g, " ")} from ${hostOf(ev.url) || "the page"}`;
 }
 

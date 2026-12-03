@@ -5,7 +5,7 @@ The single source for what Lens stands for, how it looks and sounds, and the pro
 | | |
 |---|---|
 | Owner | The maintainer (decisions); agents keep it current |
-| Last reviewed | 24 November 2026, `main` after 0.3.0 (#78) and #79–#81 |
+| Last reviewed | 3 December 2026: mission line reworded and the voice moved to docs/VOICE_AND_STYLE.md |
 | Related | [`DESIGN.md`](../../DESIGN.md) (surface specs), [`AGENTS.md`](../../AGENTS.md) (binding safety contract), [`docs/VISION.md`](../VISION.md) (the unified-desktop thesis), [FEATURES.md](FEATURES.md) (everything Lens does and could do) |
 
 How to update: change this page in the same PR as the decision (a new colour rule, a naming change, a pricing decision). Mark anything not yet decided as **open**, never as settled. Bump "Last reviewed".
@@ -14,9 +14,9 @@ How to update: change this page in the same PR as the decision (a new colour rul
 
 ## 1. Mission
 
-**Make Windows calm, beautiful and yours, with an assistant you can trust, for free.**
+**Make Windows calm, beautiful and yours, with a little magic everywhere, for free.**
 
-Lens is one coherent desktop (docks, top bar, themes, windows, wallpapers, pointers, a command layer, a browser and small apps) in one design language, with AI that acts only where you can see it and only with your OK.
+Lens is one coherent desktop (docks, top bar, themes, windows, wallpapers, pointers, a command layer, a browser and small apps) in one design language, with Lens Magic helping wherever you are, on the model you choose. (The safety promises below are how it behaves, not how we pitch it: see [VOICE_AND_STYLE.md §3](../VOICE_AND_STYLE.md#3-how-lens-talks-about-its-ai).)
 
 ### The promises (non-negotiable)
 
@@ -97,7 +97,7 @@ Prices above are starting suggestions from the launch plan, not researched figur
 
 ### 3.6 Copy voice
 
-Plain, short, honest. Say what happens and what it changes ("Moves 2.3 GB to the Recycle Bin"), not marketing. No exclamation marks, no "Oops", no "simply". British-neutral spelling in the app ("colour") is fine; be consistent per surface. Name things by what people call them, not by internal ids.
+The full voice, the banned frames and the page-by-page style rules are in [`docs/VOICE_AND_STYLE.md`](../VOICE_AND_STYLE.md). In one paragraph: plain, short, honest. Say what happens and what it changes ("Moves 2.3 GB to the Recycle Bin"), not marketing. No exclamation marks, no "Oops", no "simply". British-neutral spelling in the app ("colour") is fine; be consistent per surface. Name things by what people call them, not by internal ids.
 
 ---
 
