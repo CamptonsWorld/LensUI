@@ -1810,33 +1810,18 @@ pub(crate) fn extra_bar_step(st: &mut ExtraBarState, auto_hide: &str, covered: b
         "always" => true,
         _ => covered,
     };
-    if !hide_when_idle {
-        st.edge_since = None;
-        st.leave_since = None;
-        return true;
-    }
-    if st.visible {
-        if inside {
-            st.leave_since = None;
-            return true;
-        }
-        let since = *st.leave_since.get_or_insert(now);
-        if now.duration_since(since).as_millis() as u64 >= hide_ms {
-            st.leave_since = None;
-            return false;
-        }
-        return true;
-    }
-    if at_edge {
-        let since = *st.edge_since.get_or_insert(now);
-        if now.duration_since(since).as_millis() as u64 >= reveal_ms {
-            st.edge_since = None;
-            return true;
-        }
-        return false;
-    }
-    st.edge_since = None;
-    false
+    // The reveal / hide step itself is the one every Dock runs.
+    crate::app::extra_docks::dock_step(
+        st.visible,
+        hide_when_idle,
+        inside,
+        at_edge,
+        &mut st.edge_since,
+        &mut st.leave_since,
+        now,
+        reveal_ms as u128,
+        hide_ms as u128,
+    )
 }
 
 /// Pure: remembers the window in front when the menu flag turns on and says whether a different

@@ -334,6 +334,7 @@ Lens runs on desks with two, three or more displays, often at different scaling 
 ### 6.3 Every display's Dock obeys your rules
 
 - With **Every display** (the default), each display has its own Dock (`app/extra_docks.rs`, windows `dock-<x>_<y>`). Each one uses your style, finish, edge, icon size, magnification and auto-hide, and works by itself on its own edge: it hides and reveals there, shows its own hover cards and previews, and keeps itself shown while its own menu or pop-out is in use.
+- **One copy of the rules.** Every Dock, the main one too, asks the same code whether to hide (`extra_docks::wants_hidden`), when to reveal and leave (`extra_docks::dock_step`) and what holds it out (`watcher::dock_guard_at`). A rule changed for one Dock is changed for all. A Dock on another display trusts its page's pill report only while it fits the window (`extra_docks::trusted_pill`).
 - A setting applies to every Dock. If a setting is truly for the main display only, its name says so.
 - With one chosen display (Main display, or a picked one) there is one Dock, on that display. Things still open where you invoked them.
 
