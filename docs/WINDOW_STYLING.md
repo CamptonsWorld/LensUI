@@ -314,13 +314,15 @@ What the third and fourth runs taught about the reads themselves:
   while Lens's buttons are hidden the pointer can be over a native one: on the runner, a window
   opened where the last one's Close was clicked showed the red hover on its own Close, a third of
   every row, and never got Lens's buttons. The same capture now also reads 40 px of title bar beside
-  the buttons. A row's colour is its most common colour; it counts when the strip beside agrees
-  (within 12, and the colour covers at least 30% of the row), and then the strip's colour is
-  painted so the overlay's edge disappears into the title bar; with nothing beside to agree, it
-  must cover 60% of the row (`caption_track::row_colour`).
+  the buttons. Where that strip is almost all one colour (85%), that is the colour painted: it is
+  what the overlay's edge must disappear into, and Electron apps (VS Code) and Firefox give the
+  area under their native buttons a shade of its own (7 to 24 apart on the runner). Otherwise a
+  row's colour is its most common colour, used when the strip beside agrees (within 12, and the
+  colour covers at least 30% of the row) or, with nothing beside to agree, when it covers 60% of
+  the row (`caption_track::row_colour`).
 - A title bar the app draws fades between its active and inactive colours on a focus change, and no
   read keeps up with a fade. Those buttons step aside on the focus change (every window whose
-  active state changed) and come back once the colour has held still for 250 ms; some apps start
+  active state changed) and come back once the colour has held still for 150 ms; some apps start
   their fade late. Colours Lens set don't fade, so those buttons stay.
 
 With `LENS_CAPTION_TRACE` set, slow syncs say where the time went (listing windows, using reads,

@@ -170,7 +170,7 @@ pub fn rows_under(block: &[u32], w: usize, h: usize) -> Option<Vec<u32>> {
 /// edge disappears into the title bar) or, with nothing beside to agree, when it covers at least
 /// `PLAIN_SHARE` of the row. A native button the pointer is over (hover tint, the red Close) can
 /// take a third of a row; the strip beside still names the colour.
-pub fn rows_from(block: &[u32], w: usize, h: usize, beside: &[Option<u32>]) -> Option<Vec<u32>> {
+pub fn rows_from(block: &[u32], w: usize, h: usize, beside: &[Option<Beside>]) -> Option<Vec<u32>> {
     if w == 0 || h == 0 || block.len() < w * h {
         return None;
     }
@@ -185,15 +185,29 @@ pub fn rows_from(block: &[u32], w: usize, h: usize, beside: &[Option<u32>]) -> O
     Some((0..h).map(|y| found[y.clamp(first, last)].unwrap_or_default()).collect())
 }
 
-/// One row's colour (see `rows_from`).
-pub fn row_colour(row: &[u32], beside: Option<u32>) -> Option<u32> {
+/// The title bar beside the buttons on one row: its most common colour and the share of the strip
+/// it covers.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Beside {
+    pub colour: u32,
+    pub share: f32,
+}
+
+/// One row's colour (see `rows_from`). Where the strip beside is almost all one colour, that is
+/// the colour the overlay must match to be seamless, whatever the area under the native buttons
+/// shows (Electron and Firefox give that area a shade of its own).
+pub fn row_colour(row: &[u32], beside: Option<Beside>) -> Option<u32> {
     let (mode, share) = row_mode(row)?;
     match beside {
-        Some(b) if delta(b, mode) <= BESIDE_CLOSE && share >= BESIDE_SHARE => Some(b),
+        Some(b) if b.share >= BESIDE_PLAIN => Some(b.colour),
+        Some(b) if b.share >= 0.5 && delta(b.colour, mode) <= BESIDE_CLOSE && share >= BESIDE_SHARE => Some(b.colour),
         _ if share >= PLAIN_SHARE => Some(mode),
         _ => None,
     }
 }
+
+/// A strip beside the buttons this plain names the row's colour on its own.
+pub const BESIDE_PLAIN: f32 = 0.85;
 
 /// With the strip beside agreeing, the row's colour must still cover at least this share of it.
 pub const BESIDE_SHARE: f32 = 0.3;
@@ -217,9 +231,9 @@ pub const EDGE_ROWS: usize = 2;
 
 /// The title bar just beside the buttons, per row: its most common colour where that covers at
 /// least half the strip (an icon or a letter of title text may take the rest), else `None`.
-pub fn beside_row(strip: &[u32]) -> Option<u32> {
-    let (mode, share) = row_mode(strip)?;
-    (share >= 0.5).then_some(mode)
+pub fn beside_row(strip: &[u32]) -> Option<Beside> {
+    let (colour, share) = row_mode(strip)?;
+    (share >= 0.5).then_some(Beside { colour, share })
 }
 
 /// How close (largest channel difference) the colour beside the buttons must be to the row's colour
@@ -308,15 +322,18 @@ mod tests {
             row.extend(std::iter::repeat_n(c, n));
         }
         assert_eq!(row_colour(&row, None), None, "alone, the row isn't plain enough");
-        assert_eq!(row_colour(&row, Some(0xD3E3FD)), Some(0xD3E3FD));
+        assert_eq!(row_colour(&row, Some(Beside { colour: 0xD3E3FD, share: 0.6 })), Some(0xD3E3FD));
         // Maximise hovered instead: the title bar colour covers well under half the row.
         let mut row = Vec::new();
         for (c, n) in [(0xD3E3FDu32, 18), (0, 10), (0xD3E3FD, 19), (0xBDCBE3, 17), (0, 1), (0xBDCBE3, 8), (0, 1), (0xBDCBE3, 18), (0xD3E3FD, 21), (0x0B0C0D, 25)] {
             row.extend(std::iter::repeat_n(c, n));
         }
-        assert_eq!(row_colour(&row, Some(0xD3E3FD)), Some(0xD3E3FD));
-        // The strip beside disagrees (a tab there): the row alone decides.
-        assert_eq!(row_colour(&row, Some(0x202020)), None);
+        assert_eq!(row_colour(&row, Some(Beside { colour: 0xD3E3FD, share: 0.6 })), Some(0xD3E3FD));
+        // The strip beside disagrees and isn't plain (a tab edge there): the row alone decides.
+        assert_eq!(row_colour(&row, Some(Beside { colour: 0x202020, share: 0.6 })), None);
+        // A plain strip beside names the colour on its own (Electron's button area has its own shade).
+        assert_eq!(row_colour(&[0x1F1F1F; 20], Some(Beside { colour: 0x181818, share: 0.95 })), Some(0x181818));
+        assert_eq!(row_colour(&[0x252428; 20], Some(Beside { colour: 0x100D18, share: 1.0 })), Some(0x100D18));
         // A plain row needs nothing beside.
         assert_eq!(row_colour(&[0x303030; 20], None), Some(0x303030));
     }
@@ -351,19 +368,19 @@ mod tests {
 
     #[test]
     fn the_overlay_takes_the_colour_beside_it_when_close() {
-        assert_eq!(row_colour(&[0x807774; 20], Some(0x7E7778)), Some(0x7E7778));
+        assert_eq!(row_colour(&[0x807774; 20], Some(Beside { colour: 0x7E7778, share: 0.6 })), Some(0x7E7778));
         assert_eq!(row_colour(&[0x807774; 20], None), Some(0x807774));
-        assert_eq!(row_colour(&[0x202020; 20], Some(0x909090)), Some(0x202020));
-        assert_eq!(beside_row(&[0x7E7778; 10]), Some(0x7E7778));
+        assert_eq!(row_colour(&[0x202020; 20], Some(Beside { colour: 0x909090, share: 0.6 })), Some(0x202020));
+        assert_eq!(beside_row(&[0x7E7778; 10]), Some(Beside { colour: 0x7E7778, share: 1.0 }));
         let mut text = vec![0x7E7778u32; 10];
         for p in text.iter_mut().take(4) {
             *p = 0;
         }
-        assert_eq!(beside_row(&text), Some(0x7E7778), "an icon in the strip");
+        assert_eq!(beside_row(&text).map(|b| b.colour), Some(0x7E7778), "an icon in the strip");
         for p in text.iter_mut().take(6) {
             *p = 0;
         }
-        assert_eq!(beside_row(&text), Some(0), "mostly something else: that's what it is");
+        assert_eq!(beside_row(&text).map(|b| b.colour), Some(0), "mostly something else: that's what it is");
         let mixed: Vec<u32> = (0..10).map(|i| i * 0x101010).collect();
         assert_eq!(beside_row(&mixed), None);
         assert_eq!(row_runs(&[1, 1, 0xFFFFFF]), "000001x2 FFFFFFx1");

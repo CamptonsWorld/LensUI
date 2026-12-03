@@ -108,7 +108,7 @@ const READ_TIMEOUT_MS: u64 = 1_500;
 /// How long an app's own title bar takes to fade between its active and inactive colours.
 const FADE_MS: u64 = 150;
 /// After a focus change, how long the colour read under an app's own title bar must hold still.
-const FADE_STABLE_MS: u64 = 250;
+const FADE_STABLE_MS: u64 = 150;
 const EVENT_OBJECT_CLOAKED: u32 = 0x8017;
 const EVENT_OBJECT_REORDER: u32 = 0x8004;
 const EVENT_OBJECT_UNCLOAKED: u32 = 0x8018;
@@ -727,7 +727,7 @@ unsafe fn read_batch(flush: bool, asks: &[ReadJob]) -> ReadDone {
             }
         };
         let block = cut(a.x, a.w);
-        let beside: Vec<Option<u32>> = match cut(strip_x(a), STRIP) {
+        let beside: Vec<Option<track::Beside>> = match cut(strip_x(a), STRIP) {
             Some(strip) => (0..a.h as usize).map(|y| track::beside_row(&strip[y * STRIP as usize..(y + 1) * STRIP as usize])).collect(),
             None => Vec::new(),
         };
@@ -1778,7 +1778,11 @@ unsafe fn sync_all_windows(mode: Resample) {
             slot.next_read_ms = 0;
             WHY.with(|w| w.borrow_mut().remove(&key));
         } else {
-            if under.is_some() && !moved_meanwhile {
+            let usable = under.is_some_and(|u| u.rows.is_some()) && target.source == Source::Sampled;
+            if usable {
+                // A good read still waiting for the next to agree: read again soon.
+                slot.next_read_ms = now;
+            } else if under.is_some() && !moved_meanwhile {
                 // This read kept it hidden: the next one waits a little longer.
                 slot.misses = slot.misses.saturating_add(1);
                 slot.next_read_ms = now + track::read_backoff_ms(slot.misses);
@@ -2021,8 +2025,6 @@ unsafe fn win_event_cb_guarded(
         // window above its own overlay: restack every overlay first (a cheap look), then re-read
         // every window and keep re-reading while it settles.
         EVENT_SYSTEM_FOREGROUND => {
-            verify_all(now);
-            mark_change();
             let prev = PREV_FG.with(|p| p.replace(key));
             // A title bar the app draws fades between its active and inactive colours, and no read
             // keeps up with a fade: those buttons step aside until two reads agree on the new
@@ -2046,6 +2048,9 @@ unsafe fn win_event_cb_guarded(
                     trace(|| format!("hide key={k} (focus fade)"));
                 }
             }
+            // Then restack every overlay (the raised window now covers its own).
+            verify_all(now);
+            mark_change();
             force_read(&[key, prev], SETTLE_AFTER_EVENT_MS);
             timed_sync(Resample::Settling, "focus");
             return;
