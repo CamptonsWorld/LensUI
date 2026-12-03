@@ -99,10 +99,10 @@ export const CORE_APPS: CoreAppInfo[] = [
   },
   {
     id: "messages",
-    title: "Lens Messages",
-    short: "Messages",
-    blurb: "One inbox over the messengers you already use. Lens reads unread counts only.",
-    keywords: "messages inbox chat unread discord slack telegram whatsapp matrix signal teams",
+    title: "Lens Chat",
+    short: "Chat",
+    blurb: "Your people, your messengers and your own AI characters in one place.",
+    keywords: "chat messages inbox unread agents chatgpt claude gemini ollama pet discord slack telegram whatsapp matrix signal teams",
     settingsTab: "notifications#messages",
   },
 ];

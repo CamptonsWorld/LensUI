@@ -99,9 +99,9 @@ pub const APPS: &[CoreApp] = &[
     },
     CoreApp {
         id: "messages",
-        title: "Lens Messages",
-        names: &["lens messages", "lens inbox", "unified inbox"],
-        size: (440.0, 720.0),
+        title: "Lens Chat",
+        names: &["lens chat", "lens messages", "lens inbox", "unified inbox"],
+        size: (900.0, 640.0),
         glyph: "M6 4h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 4V6a2 2 0 0 1 2-2z",
     },
 ];
