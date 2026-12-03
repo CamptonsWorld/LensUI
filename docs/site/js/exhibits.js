@@ -492,45 +492,195 @@ function browser(ex) {
 
 /**
  * Lens Mobile: the real phone page (docs/site/mobile/, built from src-tauri/src/mobile/page) with a
- * pretend PC, inside one phone. It walks through the five tabs on its own until the visitor touches
- * the phone, then it's theirs. Holds while pointed at; still with reduced motion.
+ * pretend PC, and that PC's screen beside it (js/mobilepc.js). Every message the phone page sends
+ * lands on the screen: glide and the pointer moves, tap and it clicks, type and the words appear.
+ * Lens Mobile does not stream the screen to the phone; the screen is the monitor across the room.
+ * On its own it walks through the five tabs, showing what each does on the PC, until the visitor
+ * touches the phone; then it's theirs. Holds between steps while pointed at; still with reduced motion.
  */
 const PHONE_TABS = [
-  ["pad", "Trackpad", "Glide to move, tap to click, two fingers to scroll."],
-  ["keys", "Keys", "Type into whatever is open on your PC."],
-  ["media", "Media", "Play, skip and turn it up from across the room."],
-  ["apps", "Apps", "Open an app or jump to any window."],
-  ["play", "Play", "Lens Arcade: your phone is the controller."],
+  ["pad", "Trackpad", "Glide on your phone and the pointer moves on your PC. Tap to click, two fingers to scroll."],
+  ["keys", "Keys", "Type on your phone and it lands in whatever is open on your PC."],
+  ["media", "Media", "Skip a song or turn it up from across the room."],
+  ["apps", "Apps", "Jump to any window, or open Overview, Search and Lens Command."],
+  ["play", "Play", "Lens Arcade games run on your PC. Your phone is the controller."],
 ];
 function phone(ex) {
-  const screen = ex.querySelector(".mphone-screen"), cap = ex.querySelector(".mphone-cap");
+  const screen = ex.querySelector(".mphone-screen"), cap = ex.querySelector(".mphone-cap"), mon = ex.querySelector(".mpc-screen");
   const f = document.createElement("iframe");
-  f.title = "Lens Mobile, live: the real phone page with a pretend PC. Tap the tabs to try it.";
+  f.title = "Lens Mobile, live: the real phone page with a pretend PC. Glide on the trackpad or tap the tabs to try it.";
   f.src = screen.dataset.src;
   screen.append(f);
-  let i = 0, timer = 0, seen = false, held = false, taken = false;
+  // The phone page lays out at a real phone's width and is scaled to fit, so nothing is squeezed.
+  new ResizeObserver(() => f.style.setProperty("--k", String(screen.clientWidth / 375))).observe(screen);
+  let i = 0, gen = 0, seen = false, held = false, taken = false, running = false, pc = null;
   const api = () => { try { return f.contentWindow.__lensMobile; } catch { return null; } };
+  const remote = () => { try { return f.contentWindow.__lensDemoPC; } catch { return null; } };
   const doc = () => { try { return f.contentDocument; } catch { return null; } };
   const say = (k) => { const t = PHONE_TABS[k]; cap.innerHTML = `<b>${t[1]}</b> <span>${t[2]}</span>`; };
-  const show = (k) => {
-    i = (k + PHONE_TABS.length) % PHONE_TABS.length;
-    api()?.setTab(PHONE_TABS[i][0]);
-    say(i);
-    const d = doc(), box = d?.getElementById("type");
-    if (box && PHONE_TABS[i][0] === "keys") box.value = "See you at 7";
-  };
-  const run = () => { clearTimeout(timer); if (seen && !held && !taken && !reducedMotion()) timer = setTimeout(() => { show(i + 1); run(); }, 3400); };
-  f.addEventListener("load", () => {
+  const calm = () => document.documentElement.classList.contains("is-calm");
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // What the phone would send: the pretend PC acts on it and the screen shows it.
+  const send = (m) => { pc?.apply("out", m); remote()?.handle(m); };
+
+  // A fingertip on the phone (or two, for scrolling), drawn inside the phone page.
+  let tips = [];
+  const tip = (n, show, pts = []) => {
     const d = doc();
     if (!d) return;
-    // Once the visitor touches the phone it stops cycling, and the caption follows their tab.
-    d.addEventListener("pointerdown", () => { taken = true; clearTimeout(timer); }, { capture: true });
+    while (tips.length < 2) { const t = d.createElement("i"); t.style.cssText = "position:fixed;left:0;top:0;width:38px;height:38px;margin:-19px 0 0 -19px;border-radius:50%;background:rgb(255 255 255/.22);box-shadow:0 0 0 1.5px rgb(255 255 255/.55);pointer-events:none;z-index:9999;opacity:0;transition:opacity .18s"; d.body.append(t); tips.push(t); }
+    tips.forEach((t, k) => { t.style.opacity = show && k < n ? "1" : "0"; if (pts[k]) t.style.transform = `translate(${pts[k][0]}px, ${pts[k][1]}px)`; });
+  };
+  const padBox = () => doc()?.getElementById("pad")?.getBoundingClientRect();
+  const press = (el, ms = 220) => { if (!el) return; el.classList.add("down"); setTimeout(() => el.classList.remove("down"), ms); };
+
+  // Glide the pointer to a spot on the screen, with a fingertip tracing it on the phone's trackpad.
+  async function swipe(g, sel, ms = 1100) {
+    const to = pc.spot(sel), b = padBox();
+    if (!to || !b) return;
+    const [x0, y0] = pc.pointer, K = 2.3;
+    const dx = (to[0] - x0) / K, dy = (to[1] - y0) / K;
+    const sx = Math.max(b.left + 30, Math.min(b.right - 30, b.left + b.width / 2 - dx / 2)), sy = Math.max(b.top + 30, Math.min(b.bottom - 30, b.top + b.height * 0.45 - dy / 2));
+    tip(1, true, [[sx, sy]]);
+    await sleep(160);
+    if (g !== gen) return;
+    await pc.glide(to[0], to[1], ms, (_, __, p) => { const e = 1 - Math.pow(1 - p, 3); tip(1, true, [[sx + dx * e, sy + dy * e]]); });
+  }
+  async function tap(g) {
+    if (g !== gen) return;
+    const t = tips[0];
+    t?.animate([{ scale: 1 }, { scale: 0.8 }, { scale: 1 }], { duration: 200 });
+    send({ t: "click", b: "left" });
+    await sleep(260);
+    tip(1, false);
+  }
+  async function scroll(g, rows = 7) {
+    const b = padBox();
+    if (!b) return;
+    let y = b.top + b.height * 0.32;
+    const xs = [b.left + b.width * 0.4, b.left + b.width * 0.6];
+    tip(2, true, [[xs[0], y], [xs[1], y]]);
+    await sleep(200);
+    for (let k = 0; k < rows * 4 && g === gen; k++) { y += 6; tip(2, true, [[xs[0], y], [xs[1], y]]); send({ t: "scroll", dx: 0, dy: -7 }); await sleep(30); }
+    tip(2, false);
+  }
+
+  const STEPS = [
+    async (g) => {
+      await sleep(400);
+      await swipe(g, '.mw[data-app="Lens Browser"] .mw-page h4'); await tap(g);
+      if (g !== gen) return;
+      await sleep(250); await scroll(g);
+      if (g !== gen) return;
+      await sleep(300); await swipe(g, '.mw[data-app="Spotify"] [data-pp]', 1000); await tap(g);
+      await sleep(900);
+      if (g !== gen) return;
+      await swipe(g, '.mw[data-app="Spotify"] [data-pp]', 200); await tap(g);
+      await sleep(300);
+      if (g !== gen) return;
+      await swipe(g, '.mw[data-app="Notes"] .mw-typed', 1000); await tap(g);
+    },
+    async (g) => {
+      const box = doc()?.getElementById("type");
+      if (!box) return;
+      if (box.value) { box.value = ""; box.dispatchEvent(new Event("input")); }
+      await sleep(600);
+      for (const ch of "See you at 7") {
+        if (g !== gen) return;
+        box.value += ch;
+        box.dispatchEvent(new Event("input"));
+        await sleep(120);
+      }
+    },
+    async (g) => {
+      const d = doc();
+      await sleep(1300);
+      if (g !== gen) return;
+      press(d?.querySelector('[data-tab-body="media"] [data-media="next"], #musicview [data-media="next"], [data-media="next"]'));
+      send({ t: "media", a: "next" });
+      await sleep(1300);
+      const vol = d?.getElementById("vol");
+      for (let v = remote()?.song.volume ?? 62; v <= 80 && g === gen; v += 3) { if (vol) vol.value = v; send({ t: "volume", v }); await sleep(70); }
+    },
+    async (g) => {
+      const d = doc();
+      await sleep(1100);
+      if (g !== gen) return;
+      const row = [...(d?.querySelectorAll("#winlist .win") ?? [])].find((b) => /Files/.test(b.textContent));
+      press(row, 300);
+      send({ t: "focus", id: "w3" });
+      await sleep(1500);
+      if (g !== gen) return;
+      press(d?.querySelector('.lensgrid [data-lens="overview"], [data-lens="overview"]:not(.chip)'), 300);
+      send({ t: "lens", a: "overview" });
+      await sleep(2000);
+      if (g !== gen) { pc.reset(); return; }
+      send({ t: "lens", a: "overview" });
+    },
+    async (g) => {
+      const d = doc();
+      await sleep(1000);
+      if (g !== gen) return;
+      press(d?.querySelector('[data-game="stars"]'), 300);
+      api()?.showController("stars");
+      send({ t: "arcade", a: "open", game: "stars" });
+      await sleep(500);
+      const knob = d?.getElementById("knob");
+      const t0 = performance.now();
+      while (g === gen && performance.now() - t0 < 2600) {
+        const s = (performance.now() - t0) / 2600, x = Math.round(Math.sin(s * Math.PI * 2) * 90) / 100, y = Math.round(-Math.sin(s * Math.PI) * 50) / 100;
+        if (knob) knob.style.transform = `translate(${x * 38}px, ${y * 38}px)`;
+        send({ t: "pad", x, y, a: false, b: false });
+        await sleep(60);
+      }
+      if (knob) knob.style.transform = "";
+      send({ t: "pad", x: 0, y: 0, a: true, b: false });
+      send({ t: "pad", x: 0, y: 0, a: false, b: false });
+      await sleep(900);
+      d?.getElementById("quitgame")?.click();
+    },
+  ];
+  const DWELL = [600, 1400, 1600, 900, 600];
+
+  const show = (k) => {
+    i = (k + PHONE_TABS.length) % PHONE_TABS.length;
+    tip(2, false);
+    api()?.setTab(PHONE_TABS[i][0]);
+    say(i);
+  };
+  // Runs one step at a time, then moves on unless the visitor is pointing at the exhibit.
+  async function tour() {
+    if (running) return;
+    running = true;
+    while (seen && !taken && !reducedMotion()) {
+      if (held || calm()) { await sleep(400); continue; }
+      const g = ++gen;
+      show(i);
+      await STEPS[i](g);
+      if (g !== gen || taken) break;
+      await sleep(DWELL[i]);
+      if (g !== gen || taken) break;
+      i = (i + 1) % STEPS.length;
+      if (i === 0) pc.reset();
+    }
+    running = false;
+  }
+  const stop = () => { gen++; pc?.stop(); tip(2, false); };
+
+  f.addEventListener("load", async () => {
+    const d = doc();
+    if (!d) return;
+    const { createPC } = await import("./mobilepc.js");
+    pc = createPC(mon, { remote });
+    f.contentWindow.addEventListener("lensdemo", (e) => pc.apply(e.detail.dir, e.detail.m));
+    // Once the visitor touches the phone it stops the tour, and the caption follows their tab.
+    d.addEventListener("pointerdown", () => { if (!taken) { taken = true; stop(); } }, { capture: true });
     d.getElementById("tabs")?.addEventListener("click", (e) => { const b = e.target.closest("[data-tab]"); const k = PHONE_TABS.findIndex((t) => t[0] === b?.dataset.tab); if (k >= 0) { i = k; say(k); } });
-    setTimeout(() => { ex.classList.add("is-ready"); show(0); run(); }, 120);
+    setTimeout(() => { pc.sync(); ex.classList.add("is-ready"); show(0); tour(); }, 160);
   });
-  ex.addEventListener("pointerenter", () => { held = true; run(); });
-  ex.addEventListener("pointerleave", () => { held = false; run(); });
-  new IntersectionObserver(([e]) => { seen = e.isIntersecting; run(); }, { threshold: 0.35 }).observe(ex);
+  ex.addEventListener("pointerenter", () => { held = true; });
+  ex.addEventListener("pointerleave", () => { held = false; });
+  new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen && pc) tour(); }, { threshold: 0.35 }).observe(ex);
 }
 
 const KINDS = { magic, agent, browser, phone };

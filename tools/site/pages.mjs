@@ -290,13 +290,19 @@ ${MAGIC_MOUSE_SECTION ? `<section id="f-magic" class="sec xsec" aria-labelledby=
 <section id="f-mobile" class="sec xsec" aria-labelledby="f-mobile-h">
   <div class="inner">
     <div class="head center"><p class="kicker kicker-lg"><span class="k-ic k-mark k-mobile">${MOBILE_MARK}</span>Lens Mobile</p><h2 id="f-mobile-h">Run your PC from the sofa.</h2><p>Scan once and your phone is a trackpad, keyboard, music remote and game controller, with no app to install. Off until you turn it on in Settings&nbsp;›&nbsp;Lens&nbsp;Mobile.</p></div>
-    <div class="mob" data-exhibit="phone">
-      <figure class="mphone">
-        <div class="mphone-body">
-          <div class="mphone-screen" data-src="mobile/index.html"></div>
-        </div>
-        <figcaption class="mphone-cap" aria-live="polite"><b>Trackpad</b> <span>Glide to move, tap to click.</span></figcaption>
-      </figure>
+    <div class="mob" data-exhibit="phone" data-offscreen-still>
+      <div class="mob-stage">
+        <figure class="mpc" role="img" aria-label="Your PC's screen. It follows the phone: the pointer moves when you glide on the trackpad, and taps click.">
+          <div class="mpc-body"><div class="mpc-screen"></div></div>
+          <div class="mpc-stand" aria-hidden="true"></div><div class="mpc-foot" aria-hidden="true"></div>
+        </figure>
+        <figure class="mphone">
+          <div class="mphone-body">
+            <div class="mphone-screen" data-src="mobile/index.html"></div>
+          </div>
+        </figure>
+      </div>
+      <p class="mphone-cap" aria-live="polite"><b>Trackpad</b> <span>Glide on your phone and the pointer moves on your PC. Tap to click.</span></p>
       <ul class="why mob-why">
         ${WHY_MOBILE.map(([ic, t, d]) => `<li><span class="why-ic">${ic}</span><b>${esc(t)}</b><span>${esc(d)}</span></li>`).join("")}
       </ul>
