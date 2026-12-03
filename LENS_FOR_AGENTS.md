@@ -85,9 +85,10 @@ Everything Lens is and can do, written for AI agents: Lens Magic itself, Claude 
 | **Approval card** | The one "Needs your OK" card | Appears when an action needs it | `src/approval/` |
 | **Setup** | First run: Make your desktop, Lens Browser welcome | First run; Settings › About & Testing › Setup | `src/setup/` |
 | **Tester Hub** | Testing tools and checklists | Tray or Settings › About & Testing | `src/tester/` |
+| **Desktop pet** (in PR 22, not on main yet) | A pixel pet on the desktop that shows what Lens Magic is doing; five levels Off · Resting · Passive · Lively · Showtime, calms down by itself in full screen, games, meetings, Do Not Disturb and on battery | Settings › Pets; click the pet for its menu (Ask Lens Magic when it shows Magic) | `src/pets/`, `src/surfaces/PetSurface.tsx`, `src-tauri/src/pets/`, `docs/PETS.md` |
 | **Magic Dashboard** | Preview | `/dashboard` (behind `magicWaves.dashboard`) | `src/dashboard/` |
 
-**In progress** (separate threads; check `docs/plans/` before describing them as built): desktop pets with presence levels (`docs/plans/pets.md`), Lens Magic's agent space, a unified Lens Browser layout. Say "coming" only once it has a plan; say "built" only once it's on main.
+**In progress** (separate threads; check `docs/plans/` before describing them as built): Lens Magic's agent space, a unified Lens Browser layout. Say "coming" only once it has a plan; say "built" only once it's on main.
 
 **Shell mode** (replace Explorer) still exists under Settings › Windows & Keys, but it is on the sign-in path: never suggest it or turn it on for someone.
 
@@ -110,6 +111,7 @@ Settings is one window (`src/surfaces/ControlCenterSurface.tsx`, sidebar `src/se
 - Lens Magic (`ai`): Meet Lens Magic · Make it yours · AI engine · Lens Command · Clipboard history · Connections · Transcription · AI apps (MCP) · Lens at work · Agents · Voice · Magic right-click · Selection bar · Right-click menu · Context packs & clipper · Lens Snip · Lens Browser · Permissions · Agent safety · Guide
 - Music (`music`)
 - Lens Mobile (`mobile`): Lens Mobile · Camera gestures · Lens Arcade
+- Pets (`pets`, in PR 22): Your pet · How lively · Make a pet · Your pets · Where it goes
 - Lens Apps (`store`)
 
 **Windows** (native controls or `ms-settings:` links, `docs/SETTINGS_HUB.md`)
@@ -146,6 +148,7 @@ Settings has its own search: **Ctrl+F** or **/**, across every page and section 
 - The client runs `lens-ui.exe --mcp-stdio`, which bridges to a loopback port using the token in `%APPDATA%\LensUI\mcp-endpoint.json`. Code: `src-tauri/src/win_mcp.rs`. Limits: 40 calls a minute, 4 connections, 256 KB a message. Every call is logged to `mcp-audit.jsonl`.
 - **Lens Control tools** (`src/control/catalogue.json`): `lens_list_settings`, `lens_get`, `lens_set`, `lens_apply_preset`, `lens_undo`, `lens_snapshot_save`, `lens_snapshot_restore`, `lens_windows`, `lens_window_action`, `lens_app`, `lens_shelf`, `lens_browser_tabs`, `lens_browser_read`, `lens_browser_screenshot`, `lens_browser_transcript`, `lens_browser_navigate`, `lens_browser_act`.
 - **Desktop tools**: `list_windows`, `focus_window`, `tile_windows`, `apply_theme_pack`, `set_volume`, `set_brightness`, `toggle_night_light`, `switch_workspace`, `search`, `get_action_status`; `run_action` always waits for approval.
+- **Pet tools** (in PR 22): `lens_pet_list` (read), `lens_pet_create` (a PetSpec; lands as a preview the person keeps or discards, never replaces their pet), `lens_pet_set_level`; the resource `lens://pet/spec` explains the format. Made with your AI or none: a PetSpec is a small recipe, not pixels.
 - **Connecting Claude:** Lens never handles Claude sign-in or tokens. Picking Claude in Lens Magic opens Claude's own app with the ask prefilled (never auto-sent), and Claude uses Lens over this MCP server (`src/lensmagic/ConnectAiSheet.tsx`).
 
 **Good habits:** start with `lens_list_settings` / `lens_get` to read before writing; `lens_snapshot_save` before a batch of changes; tell the person what you changed and that `lens_undo` (or "Undo") reverts it.
@@ -252,4 +255,5 @@ Update this page in the same PR when you add or change a surface, a Settings pag
 
 **Abilities log.** One dated line per new thing an agent can do, with the tier it runs in (No AI · this PC · the person's AI) and where it lives. Newest first.
 
+- 2026-12-03: desktop pets (PR 22): make a pet from words with `lens_pet_create` (the person's AI over MCP), keep or discard in Settings › Pets; set how lively it is with `lens_pet_set_level` (No AI); the studio's Describe works with no AI through a keyword map (No AI) or the chosen model (the person's AI). `src/pets/`.
 - 2026-12-03: page written. Baseline abilities: Lens Control (`lens_*`) settings, windows, apps, Shelf and browser tools (No AI, MCP); Lens Magic asks and routines through the offline intent engine first, then the chosen model (`src-tauri/src/ai/`).

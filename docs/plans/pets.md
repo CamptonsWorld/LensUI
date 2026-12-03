@@ -5,7 +5,7 @@ customising and generating, then polish), and this page is kept current as each 
 
 | | |
 |---|---|
-| Status | **Wave 1 done; wave 2 in progress** (pet on the desktop, Settings › Pets, Pet studio, art polish). Off by default. |
+| Status | **Waves 0-2 built in PR 22** (engine, art, pet on the desktop, Settings › Pets, Pet studio, MCP). Not yet run on a real PC. Off by default. |
 | Owner | Campton decides; agents keep this page current |
 | Written | 3 December 2026, on `main` at `1013919` |
 | Branch | `claude/project-thread-e3jask` |
@@ -156,17 +156,40 @@ for it back).
 |---|---|---|
 | **0. Study and plan** | This page, research (§9). | PR 22 (done) |
 | **1. Engine** | `src/pets/art` (spec, palette ramps, generator, renderer, starter pets) and `src/pets/life` (behaviour step, visibility ladder, Magic link), with tests and a contact sheet of every starter pet in every pose. | PR 22 (done: 12 starters, 14 body plans, 20 poses) |
-| **2. On the desktop** | Rust: `PetConfig` in config.rs (off by default), the pet window (transparent, click-through except the pet, never focused, hidden from capture, per display), the calm-down environment (full screen, games, DND, battery, idle), floors from the Dock and Top Bar rects and window tops, capability and invoker entries. Frontend: `PetSurface`. | PR 22 (native side done; PetSurface in progress) |
-| **3. Studio and making** | Settings › Pets (Simple and Advanced), the Pet studio, Describe it (Lens Magic + keyword fallback), MCP tools and resource, `.lenspet` import/export, the control catalogue entries. | |
+| **2. On the desktop** | Rust: `PetConfig` in config.rs (off by default), the pet window (transparent, click-through except the pet, never focused, hidden from capture, per display), the calm-down environment (full screen, games, DND, battery, idle), floors from the Dock and Top Bar rects and window tops, capability and invoker entries. Frontend: `PetSurface`. | PR 22 (done; Rust feeds the pointer only near the pet) |
+| **3. Studio and making** | Settings › Pets (Simple and Advanced), the Pet studio, Describe it (Lens Magic + keyword fallback), MCP tools and resource, `.lenspet` import/export, the control catalogue entries. | PR 22 (done) |
 | **4. Polish and QA** | Art pass on every starter, perf rig numbers per level, multi-display, light and dark, reduced motion, finishes, a real-PC test list for Campton. | |
+
+### 7.1 Test on a real PC (Campton)
+
+Nothing here has run on Windows yet. With the PR 22 build:
+
+1. Settings › Pets: adopt Ember, switch on Desktop pet. Ember sits on the Dock's rim and breathes. Clicks next to it reach the desktop.
+2. Try each level. Lively walks along window tops; Showtime climbs window sides. Resting doesn't move.
+3. Drag Ember onto a window and let go: it lands. Move the window: it falls to the next floor.
+4. Open a full-screen video or a game: the pet disappears, and comes back after.
+5. Turn on Do Not Disturb: Settings › Pets says "Resting because Do Not Disturb is on."
+6. Ask Lens Magic something with the pet as Magic's body: it thinks, looks up for an OK, is pleased when done. Click it: Ask Lens Magic is in its menu; the menu closes when you click elsewhere.
+7. Take a screenshot (Win+Shift+S): the pet is not in it.
+8. Describe a pet with no AI connected, then with one. Export it, remove it, import it again.
+9. From Claude Desktop with Lens connected: "make me a desktop pet that looks like a sleepy moth". It waits in Settings › Pets for Keep or Discard.
+10. Leave it on for an hour at Passive: Task Manager shows Lens's CPU unchanged within 1 %.
+
+### 7.2 Known gaps
+
+- The meeting signal is "another app is using the microphone"; Focus sessions aren't read yet.
+- Climbing for four-legged pets reads weakly at 32 px; fox and cat look alike front-on.
+- Codex `pet.json` field names were guessed from the hatch-pet skill (rows confirmed, fields not).
+- The pet menu doesn't wear the Dock's finish yet (DESIGN.md §3.9); it uses matte Obsidian tokens.
+- Settle down resets if the pet window reloads.
 
 ## 8. Decisions
 
 | # | Question | Recommendation | Answer |
 |---|---|---|---|
 | D1 | May the pet's menu offer "Ask Lens Magic" (a fourth door, §3.8)? | Yes, but only when the pet is chosen as Magic's body, and only in its own click menu. | **Yes** (Campton, 2026-12-03): the pet's click menu offers Ask Lens Magic when the pet is Magic's body. DESIGN.md §3.8 gets this as the one named exception. |
-| D2 | Default level once a pet is adopted | Passive | open |
-| D3 | Does the Office skin of the Agent Space show the pet as Magic's avatar? | Yes when a pet is chosen | open |
+| D2 | Default level once a pet is adopted | Passive | Passive (agreed with CAMPTON_PHILOSOPHY.md §7.3) |
+| D3 | Does the Office skin of the Agent Space show the pet as Magic's avatar? | Yes when a pet is chosen | Planned by the Agent Space thread (Workroom skin, its wave 8) once PR 22 is on main |
 
 ## 9. Study log
 

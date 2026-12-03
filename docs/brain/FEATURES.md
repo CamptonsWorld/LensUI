@@ -221,6 +221,15 @@ De-duplicated from: the reviews (`docs/reviews/2026-11-23*.md`), `docs/FEATURE_R
 | "Lens Trade" (TradingView rewrite) in the family | Open question | Owner decides |
 | Phone companion | Planned (vision/roadmap) | Approvals on the go |
 
+### Lens Pets (see [PETS.md](../PETS.md), plan [pets.md](../plans/pets.md))
+
+| Feature | Status | Where | Why |
+|---|---|---|---|
+| Desktop pet with the presence ladder (Off, Resting, Passive, Lively, Showtime) and automatic calm-down (full screen, games, DND, meetings, battery, away) | In PR #22 (off by default) | `src/pets/life`, `src-tauri/src/pets` | A friendly, glanceable body for Lens Magic that never gets in the way |
+| Generated pixel pets: 14 body plans, 20 poses, 12 starters, Roll, Tweak | In PR #22 | `src/pets/art` | Unique pets with no AI and no download |
+| Describe a pet: your AI fills a PetSpec, keyword fallback without AI; MCP `lens_pet_create` previews | In PR #22 | `src/pets/studio`, `control/tools.rs` | The friendliest first use of AI in Lens |
+| Codex pet import, `.lenspet` export/import, never-delete pet shelf | In PR #22 | `src/pets/art/codex.ts`, `pets/mod.rs` | Community pets on day one; people bond with pets |
+
 ### Magic waves (planned, see [MAGIC_WAVES.md](../plans/MAGIC_WAVES.md))
 
 All off by default; built in waves M0–M6, then Fable 5.2 polish, Redline and the owner's manual test pass. **M0 scaffold: in a PR** (flags in `config.magicWaves`, shells previewable in Settings › About › Magic (preview) with Tester mode on).
