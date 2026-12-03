@@ -124,3 +124,32 @@ describe("Workroom: the pet takes the seat", () => {
     expect(mod).toContain('agent_skin: "matte".into(),');
   });
 });
+
+describe("Keep this in mind?", () => {
+  test("offers one tidy line from a preference, and nothing from a plain ask", async () => {
+    const { noteFrom } = await import("../lensmagic/agent/notesSuggest");
+    expect(noteFrom("Call me Sam and tidy my windows")).toBe("Call me Sam.");
+    expect(noteFrom("I prefer dark themes. Switch to Obsidian")).toBe("I prefer dark themes.");
+    expect(noteFrom("remember that my work lives in D:\\Projects")).toBe("My work lives in D:\\Projects.");
+    expect(noteFrom("Snap Edge to the left")).toBeNull();
+    expect(noteFrom("open spotify")).toBeNull();
+  });
+  test("adds on its own line and never twice", async () => {
+    const { alreadyNoted, appendNote } = await import("../lensmagic/agent/notesSuggest");
+    expect(appendNote("", "Call me Sam.")).toBe("Call me Sam.");
+    expect(appendNote("Keep answers short.\n\n", "Call me Sam.")).toBe("Keep answers short.\nCall me Sam.");
+    expect(alreadyNoted("call me sam", "Call me Sam.")).toBe(true);
+  });
+  test("the flyout offers it only after a finished ask with living notes on, and saves only on Add", () => {
+    const flyout = readFileSync(join(SRC, "lensmagic/LensMagicSurface.tsx"), "utf8");
+    expect(flyout).toMatch(/askRun\.state\.phase === "done" && config\?\.ai\?\.living_context \? noteFrom/);
+    const card = readFileSync(join(SRC, "lensmagic/agent/KeepInMind.tsx"), "utf8");
+    expect(card.indexOf("livingSet(")).toBeGreaterThan(card.indexOf("const add = async"));
+  });
+  test("asks run in the Agent Space; Claude's own app and Magic switched off still go to Command", () => {
+    const flyout = readFileSync(join(SRC, "lensmagic/LensMagicSurface.tsx"), "utf8");
+    expect(flyout).toMatch(/if \(!config\?\.ai\?\.enabled \|\| viaClaudeApp\) \{\s*runInCommand\(t\)/);
+    expect(flyout).toContain("handoff: true");
+    expect(flyout).toContain("Open in Command");
+  });
+});

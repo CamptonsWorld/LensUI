@@ -329,7 +329,7 @@ export const AgentLook: React.FC = () => {
           <div className="ms-title">How Lens shows its work</div>
           <div className="cc-desc">
             {skin === "workroom"
-              ? "A little pixel room where Lens's helper works on each step. If you have a pet, it takes the seat."
+              ? "A little pixel room where Lens works on each step. If you have a pet, it takes the seat."
               : "A calm card with the Lens orb, the steps and the answer."}
           </div>
         </div>
