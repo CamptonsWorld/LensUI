@@ -657,6 +657,7 @@ if (params.get("music") === "1") {
     browser_permissions_list: () => ({}),
     browser_shield: () => ({ on: true, site: "docs.example", allowed: false, blocked: 12 }),
     browser_favicons: () => ({}),
+    browser_favicons_fetch: () => undefined,
     browser_archived: () => [],
     browser_import_detect: () => [{ browser: "chrome", label: "Google Chrome", engine: "chromium", profiles: [{ id: "Default", label: "Default" }] }],
     browser_import_receipts: () => [],
