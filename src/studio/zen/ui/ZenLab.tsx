@@ -192,7 +192,7 @@ export const ZenLab: React.FC<{ windowControls: React.ReactNode }> = ({ windowCo
       const prev = await setLiveZen(s);
       say("Playing on your desktop", () => restoreZen(prev).catch(oops("put your wallpaper back")));
     } catch (e) {
-      say(`Couldn't set the wallpaper: ${e}`);
+      oops("set the wallpaper")(e);
     }
   };
 
@@ -257,7 +257,7 @@ export const ZenLab: React.FC<{ windowControls: React.ReactNode }> = ({ windowCo
               </button>
             ))}
           </div>
-          <p className="zen-note">Every scene is a small text file. Ask the AI you use to write one, then Paste scene.</p>
+          <p className="zen-note">Want your own? Ask any AI to write a scene, then press Paste scene.</p>
         </div>
       </aside>
 
@@ -286,12 +286,12 @@ export const ZenLab: React.FC<{ windowControls: React.ReactNode }> = ({ windowCo
           />
           {noGl && (
             <div className="bd-warn" role="status">
-              This PC can't draw 3D scenes here. Backdrop Lab still works.
+              This PC can't draw 3D scenes. Gradients still work.
             </div>
           )}
         </div>
         <div className="bd-stage-bar">
-          <button data-weight="medium" type="button" className="bd-icon-btn" aria-label={paused ? "Play" : "Pause"} onClick={() => setPaused((p) => !p)}>
+          <button data-weight="medium" type="button" className="bd-icon-btn" aria-label={paused ? "Play scene" : "Pause scene"} onClick={() => setPaused((p) => !p)}>
             {paused ? <Play size={14} aria-hidden /> : <Pause size={14} aria-hidden />}
           </button>
           <span className="bd-mode-name">{s.name}</span>
@@ -303,9 +303,9 @@ export const ZenLab: React.FC<{ windowControls: React.ReactNode }> = ({ windowCo
         </div>
       </main>
 
-      <aside className="bd-right" aria-label="Controls">
+      <aside className="bd-right" aria-label="Scene controls">
         <div className="bd-right-head">
-          <Segmented label="Detail" small value={advanced ? "adv" : "basic"} options={[{ id: "basic", label: "Basic" }, { id: "adv", label: "Advanced" }]} onChange={(v) => setAdvanced(v === "adv")} />
+          <Segmented label="Controls" small value={advanced ? "adv" : "basic"} options={[{ id: "basic", label: "Basic" }, { id: "adv", label: "Advanced" }]} onChange={(v) => setAdvanced(v === "adv")} />
         </div>
         <div className="zen-controls">
           <div className="bd-field-label">Time of day</div>

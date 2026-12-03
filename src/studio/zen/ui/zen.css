@@ -20,7 +20,7 @@
 .zen-note {
   margin: 4px 12px 14px;
   color: var(--lens-fg-muted);
-  font-size: 11.5px;
+  font-size: 11px;
   line-height: 1.45;
 }
 .zen-stage {
@@ -34,7 +34,7 @@
   max-height: 100%;
   aspect-ratio: 16 / 9;
   object-fit: contain;
-  border-radius: 12px;
+  border-radius: var(--lens-radius, 10px);
   cursor: grab;
   touch-action: none;
 }

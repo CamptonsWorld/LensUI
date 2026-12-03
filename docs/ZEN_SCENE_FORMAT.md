@@ -3,7 +3,7 @@
 A Zen scene is a small 3D world of floating islands that Lens plays as your live wallpaper. Every scene is one short
 text file in this format, so you can copy it, share it, or ask any AI you use to write one for you. Open
 **Lens Studio › 3D scenes**, press **Paste scene**, and it's ready to try. **Set as live wallpaper** puts it on your
-desktop, and the toast's **Undo** puts your old wallpaper back.
+desktop, and **Undo** puts your old wallpaper back.
 
 This page is the stable description of format `lens-scene/1`. It is written for people and for AI makers alike:
 fields here won't change meaning within version 1, and new optional fields only ever get added with safe defaults.
@@ -162,8 +162,8 @@ Units: 1 unit is about the height of a tree. Angles are degrees. Anything missin
 
 ## What Lens does with a scene
 
-- **Never trusts it.** Every field is clamped or replaced by its default before anything is drawn.
-- **Keeps your PC free.** The scene draws at up to 30 frames a second, lowers its resolution on a slower GPU, and
+- **Checks every scene.** Every field is clamped or replaced by its default before anything is drawn.
+- **Stays light on your PC.** The scene draws at up to 30 frames a second, lowers its resolution on a slower GPU, and
   stops completely while a maximised window, a full-screen app or a game covers your main screen, and on battery or
-  battery saver (Settings › Appearance › Wallpaper). Side screens learn to pause on their own in a later update. With reduced motion on, it shows one still frame.
+  battery saver (Settings › Appearance › Wallpaper). Side screens don't pause yet. With reduced motion on, it shows one still frame.
 - **Leaves Windows alone.** The Windows wallpaper is never changed; turning the Lens wallpaper off shows it again.

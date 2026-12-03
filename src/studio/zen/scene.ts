@@ -28,8 +28,8 @@ const MAX_QUALITY = 1;
 
 export const zenScene: SceneModule = {
   id: ZEN_SCENE_ID,
-  name: "Zen scenes",
-  blurb: "Small floating islands in 3D: trees, waterfalls and clouds, with a slow camera drifting round.",
+  name: "3D scenes",
+  blurb: "Floating islands with trees, waterfalls and clouds, and a slow camera drifting round.",
   interactive: false,
   calm: true,
   maxFps: 30,
@@ -48,7 +48,7 @@ export const zenScene: SceneModule = {
       label: "Quality",
       type: "choice",
       options: [
-        { id: "low", label: "Light on the GPU" },
+        { id: "low", label: "Light on your PC" },
         { id: "balanced", label: "Balanced" },
         { id: "high", label: "Soft shadows" },
       ],
