@@ -248,6 +248,9 @@ export interface NotificationLite {
   appName?: string;
 }
 
+/** Normalised app names Lens's own notifications carry: never a Dock badge. */
+export const LENS_OWN_APP_NAMES: ReadonlySet<string> = new Set(["lens", "lensui"]);
+
 /** Unread counts per app (normalised name → count); each notification id counted once. */
 export function countNotifications(lists: NotificationLite[][]): Record<string, number> {
   const seen = new Set<string>();
@@ -257,7 +260,9 @@ export function countNotifications(lists: NotificationLite[][]): Record<string, 
     if (seen.has(id)) return;
     seen.add(id);
     const k = normName(n.appName ?? "");
-    if (!k || k === "lensui") return;
+    // Lens's own notifications ("Lens", the default app name of record_notification) live in the
+    // Top Bar's bell. Counted here, "lens" loosely matched "Lens Browser" and badged its pin.
+    if (!k || LENS_OWN_APP_NAMES.has(k)) return;
     counts[k] = (counts[k] ?? 0) + 1;
   });
   return counts;

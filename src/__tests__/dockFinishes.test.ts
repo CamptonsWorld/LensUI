@@ -156,7 +156,7 @@ describe("Dock finishes", () => {
     expect(flyouts![2]).toContain("var(--de-shadow");
     // Menus and preview cards live outside the plate, so the ink blocks must name them.
     for (const ink of ["dark", "light"]) {
-      expect(css).toContain(`:root .dock-stage.df-ink-${ink} :is(.dock-pill:not(.is-fused-top), .dock-split-pill, .dock-ctx-menu, .dock-hover-card)`);
+      expect(css).toContain(`:root .dock-stage.df-ink-${ink} :is(.dock-pill, .dock-split-pill, .dock-ctx-menu, .dock-hover-card)`);
       expect(css).toContain(`.qs-shell.is-bottom-right.df-ink-${ink} .qs-panel`);
     }
     const qs = readFileSync(join(import.meta.dir, "../surfaces/QuickSettingsSurface.tsx"), "utf8");
