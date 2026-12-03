@@ -286,10 +286,11 @@ export function tickDesk(desk: Desk, facts: DeskFacts, pointer: DeskPointer = {}
   };
 }
 
-/** Rows the pet menu shows, in order. "Ask Lens Magic" only when the pet is Magic's body (decision D1). */
-export type MenuAction = "pet" | "settle" | "putAway" | "studio" | "magic";
+/** Rows the pet menu shows, in order. "Ask Lens Magic" only when the pet is Magic's body (decision D1). "Chat"
+ *  opens the pet chat and "studio" the Pet maker (docs/plans/pets.md §10). */
+export type MenuAction = "chat" | "pet" | "settle" | "putAway" | "studio" | "magic";
 export function menuActions(settings: PetSettings): MenuAction[] {
-  const rows: MenuAction[] = ["pet", "settle", "putAway", "studio"];
+  const rows: MenuAction[] = ["chat", "pet", "settle", "putAway", "studio"];
   if (settings.magicBody) rows.push("magic");
   return rows;
 }

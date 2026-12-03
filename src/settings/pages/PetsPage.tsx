@@ -5,7 +5,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { Download, Pencil, Trash2, Upload } from "lucide-react";
+import { Download, Maximize2, Pencil, Trash2, Upload } from "lucide-react";
 import { Row, Section, Segmented, Toggle } from "../ui/primitives";
 import { Button } from "../../ui";
 import { MoreOptions } from "../simple/MoreOptions";
@@ -233,6 +233,12 @@ export const PetsPage: React.FC<PageProps> = ({ section, config, updateConfig })
       </Section>
 
       <Section id="make" title="Make a pet" summary="Starters, Roll, Describe, Tweak" forceOpen={section === "make"}>
+        <div className="pets-maker-row">
+          <span>Make one step by step, full screen, and see every pose it has.</span>
+          <Button size="sm" icon={<Maximize2 size={13} aria-hidden />} onClick={() => void invoke("open_surface", { label: "petmaker" }).catch(quiet)}>
+            Open the Pet maker
+          </Button>
+        </div>
         <PetStudio
           draft={draft}
           onDraft={(s) => {

@@ -12,6 +12,8 @@ export interface AskOptions {
   /** Under "Ask each time", a cloud AI waits for the person's OK before the words leave this PC. */
   onConsent?: (provider: ProviderInfo) => Promise<boolean>;
   timeoutMs?: number;
+  /** The answer so far, as it streams in (the pet chat shows it growing). */
+  onDelta?: (soFar: string) => void;
 }
 
 /** The provider the studio would use right now, or null (AI off, the built-in script, or not ready). */
@@ -47,7 +49,10 @@ export async function askPetAi(prompt: string, opts: AskOptions = {}): Promise<s
     const handle = (kind: "delta" | "done" | "proposal", payload: { id: string }) => {
       if (id === null) return void early.push({ kind, payload });
       if (payload.id !== id) return;
-      if (kind === "delta") out += (payload as AiDeltaEvent).text ?? "";
+      if (kind === "delta") {
+        out += (payload as AiDeltaEvent).text ?? "";
+        opts.onDelta?.(out);
+      }
       else if (kind === "done") {
         const d = payload as AiDoneEvent;
         if (d.error) finish(new Error(d.error));

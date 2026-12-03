@@ -426,6 +426,21 @@ impl Desktop for LensDesktop {
         let _ = self.app.emit(crate::pets::EVT_PREVIEW, &spec);
         Ok(id)
     }
+
+    fn pet_say(&self, who: &str, text: &str) -> Result<(), String> {
+        use crate::pets::chat;
+        let m = chat::with_log(|l| l.app(who, text, chat::now_ms())).ok_or("text is empty")?;
+        let _ = self.app.emit(chat::EVT_CHAT, &m);
+        if let Some(line) = chat::bubble_line(&m.text) {
+            let _ = self.app.emit(chat::EVT_SAY, json!({ "text": line, "who": m.who }));
+        }
+        Ok(())
+    }
+
+    fn pet_listen(&self, client: &str, wait: std::time::Duration) -> Result<Vec<Value>, String> {
+        let msgs = crate::pets::chat::listen(client, wait);
+        Ok(msgs.iter().map(|m| json!({ "text": m.text, "at": m.at })).collect())
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -498,7 +513,7 @@ pub fn run(app: &AppHandle, client: &str, tool: &str, args: &Value, outcome_word
                     }
                 }
             }
-            if !matches!(call, Call::List { .. } | Call::Get { .. } | Call::Windows | Call::PetList) {
+            if !matches!(call, Call::List { .. } | Call::Get { .. } | Call::Windows | Call::PetList | Call::PetListen(_)) {
                 log(client, tool, &summary, outcome_word, o.undo_id.clone());
                 let _ = app.emit("lens://control/changed", json!({ "tool": tool, "undoId": o.undo_id }));
             }

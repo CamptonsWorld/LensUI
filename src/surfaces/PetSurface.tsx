@@ -12,7 +12,7 @@
 // the nearest floor; a click opens the pet's menu; a quick double click pets it.
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { emit, listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { PetEnv as RustPetEnv, PetWorldFacts, PetConfig } from "../types/generated";
 import type { MagicPresence, PetEnv, PetSettings, PetSpec, Rect } from "../pets/types";
 import { DEFAULT_PET_SETTINGS } from "../pets/types";
@@ -39,6 +39,8 @@ const DRAG_PX = 4;
 /** The menu closes by itself when the pointer has been away from it this long (presses elsewhere on the
  *  screen never reach a click-through window, so this stands in for "click outside"). */
 const MENU_IDLE_MS = 6000;
+/** How long a connected app's line from the pet chat stays over the pet. */
+const SAID_MS = 7000;
 
 const NO_ENV: PetEnv = {
   fullscreen: false, game: false, locked: false, presenting: false, dnd: false, meeting: false, focus: false,
@@ -80,6 +82,8 @@ export const PetSurface: React.FC = () => {
   const bubbleEl = useRef<HTMLDivElement>(null);
   const [name, setName] = useState(STARTER_PETS[0].name);
   const [bubble, setBubble] = useState<string | null>(null);
+  /** A connected app's line from the pet chat (pet://say), shown for a few seconds over any Magic bubble. */
+  const [said, setSaid] = useState<string | null>(null);
   const [ask, setAsk] = useState(false);
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -306,6 +310,14 @@ export const PetSurface: React.FC = () => {
         L.magic = e.payload;
         poke();
       }),
+      // A connected app spoke in the pet chat: one safe line over the pet (Rust picked it), and a little lean-in.
+      listen<{ text?: unknown }>("pet://say", (e) => {
+        const t = typeof e.payload?.text === "string" ? e.payload.text : "";
+        if (!t) return;
+        setSaid(t);
+        L.pointer.petted = true;
+        poke();
+      }),
       ...Object.values(AI_EVENT).map((name) =>
         listen<unknown>(name, (e) => {
           const p = presenceFromEvent(name, e.payload, Date.now());
@@ -360,7 +372,12 @@ export const PetSurface: React.FC = () => {
   const closeMenu = useCallback(() => setMenu((m) => (m && m.open ? { ...m, open: false } : m)), []);
   live.current.closeMenu = closeMenu;
   // A bubble that just appeared is placed on the next frame (the loop may be asleep).
-  useEffect(() => live.current.poke(), [bubble]);
+  useEffect(() => live.current.poke(), [bubble, said]);
+  useEffect(() => {
+    if (!said) return;
+    const t = window.setTimeout(() => setSaid(null), SAID_MS);
+    return () => window.clearTimeout(t);
+  }, [said]);
   const menuGone = useCallback(() => {
     setMenu(null);
     live.current.menuRect = null;
@@ -414,10 +431,15 @@ export const PetSurface: React.FC = () => {
         return;
       }
       case "studio":
-        invoke("open_surface", { label: "settings" })
-          .then(() => emit("lens://settings-tab", "pets"))
-          .catch(logFail("Pet", "open the Pet studio"));
+        invoke("open_surface", { label: "petmaker" }).catch(logFail("Pet", "open the Pet maker"));
         return;
+      case "chat": {
+        // Beside the pet: its top centre in screen px, so the chat sits just above it.
+        const box = L.frame?.box;
+        const at = box ? screenPoint(box.x + box.w / 2, box.y) : Promise.resolve(null);
+        void at.then((p) => invoke("pet_chat_open", p ? { x: p.x, y: p.y } : {})).catch(logFail("Pet", "open the pet chat"));
+        return;
+      }
       case "magic": {
         const box = L.frame?.box;
         const at = box ? screenPoint(box.x + box.w / 2, box.y).then((p) => p.x) : Promise.resolve(null);
@@ -504,9 +526,9 @@ export const PetSurface: React.FC = () => {
           onLostPointerCapture={(e) => end(e, false)}
           onContextMenu={(e) => e.preventDefault()}
         />
-        {bubble ? (
-          <div ref={bubbleEl} key={bubble} className="pet-bubble" role="status">
-            {bubble}
+        {said || bubble ? (
+          <div ref={bubbleEl} key={said ?? bubble ?? ""} className="pet-bubble" role="status">
+            {said ?? bubble}
           </div>
         ) : null}
         {ask ? <span className="pet-ask-mark" aria-label="Needs your OK" role="img" /> : null}

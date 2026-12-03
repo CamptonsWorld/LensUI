@@ -24,6 +24,7 @@
 //! contents, src/pets/art/validate.ts). Rust enforces the id and size rules and never follows a
 //! path it was given. Nothing is ever deleted from the shelf: removing moves a pet to `removed\`.
 
+pub mod chat;
 pub mod env;
 pub mod win;
 
