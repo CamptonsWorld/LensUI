@@ -381,7 +381,7 @@ export const LensMagicSurface: React.FC = () => {
             </div>
           )}
           {!query && <Hint id="lens-magic-intro" title="This is Lens Magic">
-            It offers what fits the app you're in. Type, or hold the mic to talk. Nothing goes to an AI until you ask.
+            Lens offers what fits the app you're in. Type, or hold the mic to talk. Nothing goes to an AI until you ask.
           </Hint>}
           {query.trim() ? (
             <section className="lmg-section" aria-label="Answers">

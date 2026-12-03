@@ -410,7 +410,7 @@ export const ControlCenterSurface: React.FC = () => {
             className="sh-first-hint"
             action={{ label: "Ask the Guide", onClick: () => void openGuide() }}
           >
-            The Guide points straight to it. Anywhere else, ask the Lens orb on the Top Bar.
+            The Guide can point right at it. Anywhere else, ask Lens from the orb on the Top Bar.
           </Hint>
           {simpleCards && (
             <Suspense fallback={<Skeleton label="Loading" shape="page" rows={2} className="sh-page-loading" />}>
