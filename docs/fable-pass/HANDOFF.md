@@ -34,7 +34,7 @@ Kept current by the thread running the pass. Last updated: 2026-12-03.
 
 ### A1 so far (2026-12-03)
 
-Committed locally on `fable/a1-20261203` (three commits after the prep head). If this container is gone, redo them from this list, they are small:
+On branch `fable/a1-20261203` (based on main after Prep merged):
 
 1. `source_update.rs`: `GIT_BASE_ARGS` adds `-c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30` to every git call (a stalled fetch held the check loop for ever). Test `git_gives_up_on_a_stalled_transfer`.
 2. `win_update.rs`: `updater()` builds with `.timeout(CHECK_TIMEOUT)` (30 s; the plugin applies it to the check only, not the download). Test `the_update_check_cannot_wait_for_ever`.
@@ -60,6 +60,6 @@ See the status table at the end of this file. Run chunks in the order A1, A2, A3
 
 | Chunk | State | PR |
 |---|---|---|
-| Prep | open, waiting on CI and Campton's merge tap | 2 |
-| A1 Start-up, main thread, updates, failsafe | fixes committed on the local branch `fable/a1-20261203` (stacked on the prep branch), pushed as branch `fable/a1-20261203` on CamptonsWorld/LensUI (no PR yet): waits for PR 2 to merge, then rebase onto main and open the PR | — |
+| Prep | merged 2026-12-03 (squash 4a0c1315) | 2 |
+| A1 Start-up, main thread, updates, failsafe | PR open from branch `fable/a1-20261203`, waiting on checks and Campton's merge tap | see the PR list |
 | A2 to E3 | not started | — |
