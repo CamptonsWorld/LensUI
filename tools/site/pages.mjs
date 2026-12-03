@@ -30,7 +30,7 @@ const MOBILE_MARK = `<svg viewBox="0 0 24 32" aria-hidden="true"><defs><linearGr
 const AGENT_STEPS = [
   ["voice", "You say it", "Hold the voice key and say it: “Lens, book Friday dinner for four.”"],
   ["open", "Lens opens the browser", "Lens opens Lens Browser from the Dock and types the search, where you can see it."],
-  ["find", "It finds a table", "It reads the results and picks Harbor & Vine: free at 8:00, with plant mains for Maya."],
+  ["find", "Lens finds a table", "Lens reads the results and picks Harbor & Vine: free at 8:00, with plant mains for Maya."],
   ["ask", "You say yes", "The booking has a $25 no-show fee, so it waits on the real “Needs your OK” card. Hold Book and it's done."],
 ];
 // The Dock widget's pickers, drawn here so the section has its full height before js/home.js runs
@@ -109,7 +109,7 @@ export const DOCK_CAPS = [
 const AGENT_PLAN = [
   ["You say it", "“Book Friday dinner for four”", "runs"],
   ["Lens opens the browser", "From the Dock, then the search", "runs"],
-  ["It finds a table", "Harbor & Vine, free at 8:00", "runs"],
+  ["Lens finds a table", "Harbor & Vine, free at 8:00", "runs"],
   ["You say yes", "Booking waits for your OK", "ask"],
 ];
 // The small apps, all real Lens surfaces: [id, name, line, picture, opens on the desk?].
@@ -250,7 +250,7 @@ function homeHtml({ visionHref, apps = {}, catalog = [], packs = [], stars = nul
 
 <section id="f-browser" class="sec xsec feature bw-sec" aria-labelledby="f-browser-h">
   <div class="inner">
-    <div class="head center"><p class="kicker"><span class="k-ic">${IC.browser}</span>Lens Browser</p><h2 id="f-browser-h">A little magic in your browser.</h2><p>Your sites, tabs and chats with Lens, all in one sidebar. Click around, or take the short tour.</p></div>
+    <div class="head center"><p class="kicker"><span class="k-ic">${IC.browser}</span>Lens Browser</p><h2 id="f-browser-h">A little magic in your browser.</h2><p>Your sites, tabs and chats with Lens, all in one sidebar. Click around, or take the tour.</p></div>
     <div class="bw bx" data-exhibit="browser" data-offscreen-still>
       <div class="bw-frame"><div class="xstage" data-w="1180" data-h="660"><div class="xf" data-xf="browser.html?site=1&home=1&scene=home" data-marker=".lb-root" role="group" aria-label="Lens Browser, the real app, live. Click around to try it."></div><div class="bw-ring" aria-hidden="true"></div></div>
       <div class="bw-bar">
@@ -262,7 +262,7 @@ function homeHtml({ visionHref, apps = {}, catalog = [], packs = [], stars = nul
           <span class="bw-dots"></span>
         </div>
         <p class="bw-cap" aria-live="polite">Everything here works: open a tab, fold a folder, or pick a theme in Settings.</p>
-        <button type="button" class="bw-setup" data-weight="medium">${BW_IC.setup}<span>Set it up your way</span></button>
+        <button type="button" class="bw-setup" data-weight="medium">${BW_IC.setup}<span>Make it yours</span></button>
       </div></div>
       <p class="bw-facts">${BROWSER_FACTS.map((f) => `<span>${esc(f)}</span>`).join("")}</p>
     </div>
@@ -329,7 +329,7 @@ ${MAGIC_MOUSE_SECTION ? `<section id="f-magic" class="sec xsec" aria-labelledby=
     <link rel="stylesheet" href="css/themeshow.css">
     <div class="tg" id="theme-gallery" data-offscreen-still aria-labelledby="tg-h">
       <div class="tg-head">
-        <div><h3 id="tg-h">Looks people build</h3><p>From tiling rices to CRT glow. Each one works: open its icons, drag its windows, then try it on the demo desk.</p></div>
+        <div><h3 id="tg-h">Looks people build</h3><p>From tiling setups to CRT glow. Open the icons, drag the windows, try one on the demo desk.</p></div>
         <div class="tg-filters" role="group" aria-label="Show styles">${TG_FAMILIES.map(([id, t], i) => `<button type="button" data-fam="${id}" aria-pressed="${i ? "false" : "true"}">${esc(t)}</button>`).join("")}</div>
       </div>
       <div class="tg-main">

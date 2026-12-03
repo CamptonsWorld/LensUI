@@ -349,7 +349,7 @@ function agent(ex) {
 // core keeps tabs, folders and spaces working). "Take the tour" walks six stops, about 6 s each: a ring is
 // drawn around one real part of the browser, measured from that element's own rect inside the frame (same
 // origin) every frame, so it lands on its target at any width; the caption says what the part does. Back,
-// Pause, Next and the dots steer it; touching the browser ends it. "Set it up your way" opens the browser's
+// Pause, Next and the dots steer it; touching the browser ends it. "Make it yours" opens the browser's
 // real first-run setup on its tab-style step (the picks apply when you press Done). The browser's states
 // come from the frame (__lensDemo in tools/parity/browser/entry.tsx). Reduced motion: the ring jumps
 // instead of gliding and the ask appears without typing.

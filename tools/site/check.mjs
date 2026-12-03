@@ -779,7 +779,7 @@ async function waitDesk(page, sel = "#lab-desk") {
     expect(!(await D(() => /asks first|AI that asks/i.test([...document.querySelectorAll("main h1, main h2")].map((h) => h.textContent).join(" ")))), "“asks first” is not a headline");
     // Lens Browser: the real browser with Lens home on (tiles, tabs, folders and chats in the sidebar, Lens
     // chat in the middle, no right pane), opening on the new tab page. "Take the tour" rings one real part at a
-    // time (measured inside the frame), and "Set it up your way" opens the browser's real setup.
+    // time (measured inside the frame), and "Make it yours" opens the browser's real setup.
     await page.evaluate(() => document.getElementById("f-browser").scrollIntoView({ block: "center" }));
     await page.mouse.move(2, 2);
     const home = await page.waitForFunction(() => { const d = document.querySelector("#f-browser .xf.is-ready iframe")?.contentDocument; return d && d.querySelectorAll(".lb-htile").length === 8 && d.querySelector(".lb-hsearch") && d.querySelectorAll(".lb-hchat").length >= 4 && d.querySelectorAll(".lb-side.is-home .lb-folder").length === 2 && d.querySelector(".lb-newtab-search input") && !d.querySelector(".lb-panel") && !d.querySelector('[aria-label="Show side panel"], [aria-label="Hide side panel"]') && d.querySelector(".lb-side-top .lb-hspace img.lb-logo") && d.querySelector(".lb-mark-logo"); }, null, { timeout: 15000 }).then(() => true, () => false);
