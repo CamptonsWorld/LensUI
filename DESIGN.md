@@ -2,7 +2,7 @@
 
 > **What this is.** The one place that says how Lens looks, moves and behaves, and why. Every surface (the Docks, the Top Bar, Settings, Quick settings, Search, the Launcher, Overview, Command, Magic, the Lens apps and the native Win32 overlays) follows it, so Lens feels like one calm desktop instead of a pile of features.
 >
-> **How to read it.** Start with §1, the ten principles: they decide every case this document doesn't spell out. §2 to §7 are the rules for each part, and §8 is the check before you ship. Mission, brand and the promises Lens keeps are in [`docs/brain/IDENTITY.md`](docs/brain/IDENTITY.md); where the two disagree, IDENTITY wins and this file gets fixed. Agents also obey [`AGENTS.md`](AGENTS.md).
+> **How to read it.** Start with §1, the ten principles: they decide every case this document doesn't spell out. §2 to §7 are the rules for each part, and §8 is the check before you ship. Mission, brand and the promises Lens keeps are in [`docs/brain/IDENTITY.md`](docs/brain/IDENTITY.md); where the two disagree, IDENTITY wins and this file gets fixed. Agents also obey [`AGENTS.md`](AGENTS.md). How Lens sounds, and the style every page keeps, is [`docs/VOICE_AND_STYLE.md`](docs/VOICE_AND_STYLE.md).
 >
 > **How to change it.** Change this file in the same PR as the decision or the code that sets a new rule. Keep section numbers stable: code and tests cite them (`§3.7`, `§4.1`, `§5.0`–`§5.5`).
 
@@ -157,13 +157,21 @@ Ten rules. When a case isn't covered below, the principle decides it. Each one h
     both ways. The MSI has neither, so the Dock pin is its way in;
   - the first-run welcome, which still opens Lens Browser once after setup.
 
+- **Lens Magic's work has one home: the Agent Space** (`src/lensmagic/agent/AgentSpace.tsx`,
+  plan in `docs/plans/agent-space.md`). Any run with steps (a routine, a desktop ask, a Lens Browser
+  task) shows its goal, steps, the one "Needs your OK", the answer and who answered in that one
+  contained column, with Pause and Stop always in its header. Never draw an agent's steps, chips or
+  approvals loose over a page or in a second timeline. Skins (Matte, Workroom) change paint, never
+  layout.
+
 ### 3.9 Flyouts wear the Dock's style
 - **One set.** The Dock's finish (`dock.finish`, the material) and rim (`dock.edge`) are not only the Dock's: every menu and flyout of the desktop wears them too. The Top Bar, Quick settings (from the bar or the Dock), the launcher, search, the widget drawer, the desktop drawer and its tab, Overview, notifications, Lens Mini, the edge shelf, Magic at the pointer, Magic Search, the selection bar, Lens Magic, Magic Start, the size flyout, and the Dock's own menus and previews. Pick Saddle and the whole desktop is stitched leather; pick Paper and every flyout is paper.
-- **How.** In the desktop's own windows (`FINISH_SURFACES`, `src/shell/flyoutFinish.ts`) `<body>` carries the finish classes, so every flyout inherits the finish's tokens from `src/dock/finishes.css`, and `src/styles/flyoutFinish.css` paints the panels. A new flyout joins the list there, in every rule (a test keeps the lists equal).
+- **How.** In the desktop's own windows (`FINISH_SURFACES`, `src/shell/flyoutFinish.ts`) `<body>` carries the finish classes, so every flyout inherits the finish's tokens from `src/dock/finishes.css`, and `src/styles/flyoutFinish.css` paints the panels. A new flyout joins the list there, in every rule (a test keeps the lists equal). Selectors are spelled out one per flyout, never a trailing `:is()`: Chromium can't bucket that by class, so with `<body>` matching, every element of the window would test it (it cost the Dock half its frame rate).
 - **Panels and menus.** Flyouts joined to a bar, the Dock or a screen edge take the material and the rim but keep their own per-side borders, so they still meet flush (§3.1). Free-floating cards and menus also take the plate's border and inner line (stitching, inlay).
 - **Readable on every finish.** Every flyout sits on a solid base under the material, never a see-through panel, so text is readable over any wallpaper; no backdrop blur. A material that keeps its colour in every theme (Paper, Sky, Oak, Porcelain; Slate, Navy, Neon, Saddle) brings its own text, hairline and card tokens (light cards on Paper in a dark theme, dark cards on Saddle in a light one; mid-tone materials get a light scrim on flyouts only), and the accent is re-fitted to it with the same contrast rules as a theme (§4.1), so a white switch never sits on Paper.
 - **The theme still decides with Classic.** Classic and Bare change nothing (new installs start on Matte, a quiet plate in the theme's colours): flyouts keep the theme's look, and a theme look (`docs/THEME_LOOKS.md`) keeps its own panels. Any other finish wins over a look's panels, the same rule as the Dock plate.
-- **Windows, not flyouts.** Settings, setup, Lens apps and Lens Browser keep the theme's look (Settings shows finish previews that must not inherit the chosen one).
+- **Settings too.** Settings is the Dock gear's pop-out and sits joined to the Dock, so it wears the same finish and rim on the window itself, and the Dock keeps its finish while Settings is joined to it: the Dock and its pop-out read as one piece. A finish preview inside Settings (Dock & Bar, the finish picker) takes the theme's own tokens back, so each still shows its own finish. Setup, the other Lens apps and full-screen views (Now Playing, Arcade, Snip) keep their own designs.
+- **Under a theme look** the default Matte defers to the look's own panels, as the Dock and Top Bar do; a material the person picks still wins.
 - **Live.** Changing the finish or rim in Settings repaints every open flyout at once, in every window, with no restart.
 - **Proof.** `node tools/parity/finishes/surfaces.mjs` renders every flyout in every finish, in a dark and a light theme, and audits every visible line of text against the pixels behind it (4.5:1, 3:1 for large text, or no worse than Classic); `tools/visual` holds goldens for a light and a dark material and a rim.
 
@@ -353,6 +361,7 @@ Lens runs on desks with two, three or more displays, often at different scaling 
 - Plain, short, honest. Say what happens and what it changes ("Moves 2.3 GB to the Recycle Bin"), not marketing.
 - No exclamation marks, no "Oops", no "simply". Name things by what people call them ("Settings", "the Dock on your other display"), never by internal ids (`dock-1920_0`, `settings-host`).
 - The product is **Lens**; the AI brand is **Lens Magic** (helpful everywhere, any model, local, no telemetry). Naming rules are in [IDENTITY §2](docs/brain/IDENTITY.md#2-naming).
+- **The voice, in full, is [`docs/VOICE_AND_STYLE.md`](docs/VOICE_AND_STYLE.md):** how Lens sounds, how it talks about its AI (never "an AI beside the page that asks before it acts"), the words it avoids, copy patterns for every kind of surface, and the page-by-page style Campton keeps asking for. Check every string against it; `bun run lint:voice` catches the worst phrases.
 
 ---
 
@@ -368,7 +377,7 @@ A surface or change is ready when every line holds:
 - [ ] **Light and dark,** and at least one light theme and one dark theme from the packs.
 - [ ] **Finishes:** a flyout on the desktop is in the flyout-finish list and reads well in a light material (Paper) and a dark one (Saddle), with a rim (§3.9).
 - [ ] **Undo:** anything it changes can be undone, and Windows changes are in the change registry (P7, AGENTS.md).
-- [ ] **Words:** plain, honest, no internal names (§7).
+- [ ] **Words:** plain, honest, no internal names, and the voice check in [VOICE_AND_STYLE.md §9](docs/VOICE_AND_STYLE.md#9-the-voice-check) passes (§7).
 - [ ] **Proof:** tests for the logic, a golden or parity scene for the look where one exists, and the PR says what was checked on a real PC and what was not (P10).
 - [ ] **Starts clean:** the Windows start-up smoke passes, start-up stays inside its budget, and nothing new shows before the switch (§9, §9.4).
 

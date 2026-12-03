@@ -9,6 +9,8 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 ### Fixed
 
+- Clicking the gear on the Dock no longer changes the look. Settings now wears the Dock's finish and rim, and the Dock keeps its own finish and rim while Settings sits on it, so the two read as one piece.
+- Lens Browser's Dock icon no longer shows a notification count for Lens's own notifications.
 - **Docks on your other displays hide again.** With a Dock on every display, the ones on the side
   screens could stay out over maximised windows and ignore "When windows overlap". They only knew
   where their icons were from a report their page sent once; if that report got lost, or came from
@@ -17,6 +19,10 @@ up and migrates `%APPDATA%\LensUI` where it can.
   arrives, the page repeats its report every 2 seconds, an app asking for attention brings them out
   like the main Dock, and lens.log records each of their show/hide decisions. A new real-Windows
   test checks every hide setting on a second display.
+
+### Changed
+
+- Lens Browser's icon is now the same silver lens as the website's hero logo, without the dark tile.
 
 ### Removed
 
@@ -966,7 +972,7 @@ the end.
 ### Added
 - **Lens Browser, rebuilt:** one box for tabs, bookmarks, history and search; a new tab page;
   item-by-item import from your old browser that you can undo; tabs that come back after a
-  restart; the AI beside the page with every step shown; video transcripts you can search.
+  restart; Lens on every page, with every step shown; video transcripts you can search.
 - **Site permissions in Lens Browser:** a bar under the address bar for camera, microphone,
   location, notifications, clipboard and multiple downloads (Block / Allow once / Allow on this
   site), remembered per site and removable from the site button or Settings. No answer means no.

@@ -153,3 +153,8 @@
 .ms-wrap { flex-wrap: wrap; }
 .ms-gap8 { gap: 8px; }
 .ms-nowrap { white-space: nowrap; }
+
+/* ---- Living notes (MagicStudio › LivingNotes) ---- */
+.ms-living-text { min-height: 110px; }
+.ms-meter { font-size: 11.5px; color: var(--lens-fg-secondary); font-variant-numeric: tabular-nums; }
+.ms-meter.is-over { color: var(--lens-danger); }

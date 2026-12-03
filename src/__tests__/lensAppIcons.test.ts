@@ -61,13 +61,21 @@ describe("Lens app icons", () => {
     for (const a of CORE_APPS) expect(rs).toContain(`glyph: "${LENS_APP_GLYPHS[a.id]}"`);
   });
 
-  test("Lens Browser is the one exception: the Lens logo, flat", () => {
+  test("Lens Browser is the one exception: the website hero's lens, no tile, no filters", () => {
     const svg = lensBrowserIconSvg();
     expect(lensAppIconSvg("browser")).toBe(svg);
-    expect(svg).toContain(`fill='${LENS_APP_TILE}'`);
-    // The logo's colour stays (six hues), the logo's effects go.
-    expect(svg.match(/hsl\(\d+ 95% 60%\)' stop-opacity/g)?.length).toBe(6);
-    expect(svg).not.toMatch(/<filter|filter=|feTurbulence|feGaussianBlur|feDropShadow|mix-blend|linearGradient/);
+    // The hero logo (docs/brand/lens-logo.svg) is a free-standing lens: no app tile behind it.
+    expect(svg).not.toContain(`fill='${LENS_APP_TILE}'`);
+    expect(svg).not.toMatch(/<rect[^>]*rx=/);
+    // The logo's seven hues and its silver rim stay; its filters go (fuzzy at icon sizes).
+    const logo = readFileSync(join(root, "docs/brand/lens-logo.svg"), "utf8");
+    for (const h of [0, 51, 102, 153, 204, 255, 306]) {
+      expect(logo).toContain(`hsl(${h},95%,60%)`);
+      expect(svg).toContain(`hsl(${h} 95% 62%)`);
+    }
+    for (const stop of ["#FFFFFF", "#C9CBD1", "#6B6E76", "#2A2C31", "#9A9DA5"]) expect(svg).toContain(stop);
+    expect(svg).toContain("stroke='url(#rim)'");
+    expect(svg).not.toMatch(/<filter|filter=|feTurbulence|feGaussianBlur|feDropShadow|mix-blend/);
   });
 
   test("the website's demo-desk icons come from the same set", () => {

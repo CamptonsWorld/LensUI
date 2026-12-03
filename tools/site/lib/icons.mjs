@@ -1,7 +1,7 @@
 // App icons for the website's demo desktops, written to docs/site/media/icons/<id>.svg.
 //   Lens's own apps     Lens's app-icon set (src/icons/lensApps.ts, the same module the app uses): bold
 //                       white glyphs on a plain matte tile, written as lens-<id>.svg; Lens Browser keeps
-//                       the Lens logo, drawn flat for icon sizes (lens-browser.svg)
+//                       the Lens logo, the hero's silver lens drawn for icon sizes (lens-browser.svg)
 //   Third-party apps    Simple Icons brand marks (CC0, tools/site/vendor/simple-icons) on their brand colour
 //   Windows built-ins   original generic stand-ins (folder, terminal, notepad), not Microsoft's artwork
 // The open-source tools (Krita, Blender, OBS, Ollama, ArtCraft…) use the icons from each project's own
