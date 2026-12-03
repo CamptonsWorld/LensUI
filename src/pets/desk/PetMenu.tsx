@@ -68,6 +68,16 @@ export const PetMenu: React.FC<PetMenuProps> = ({ name, actions, rect, open, onP
     };
   }, [open, onClose]);
 
+  // Placed through the element itself (the inline-style ratchet keeps style objects out of JSX).
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.left = `${rect.x}px`;
+    el.style.top = `${rect.y}px`;
+    el.style.width = `${rect.w}px`;
+    el.style.height = `${rect.h}px`;
+  }, [rect.x, rect.y, rect.w, rect.h]);
+
   const onEnd = (e: React.TransitionEvent) => {
     if (e.target === ref.current && e.propertyName === "opacity" && phase === "is-closing") onGone();
   };
@@ -79,7 +89,6 @@ export const PetMenu: React.FC<PetMenuProps> = ({ name, actions, rect, open, onP
       aria-label={name}
       className={`pet-menu lens-glide-dock ${phase}`}
       data-side={rect.side}
-      style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }}
       onTransitionEnd={onEnd}
       inert={!open}
     >

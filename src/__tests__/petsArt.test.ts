@@ -107,6 +107,76 @@ describe("generator", () => {
   });
 });
 
+describe("poses read (walk, sleep, Magic marks)", () => {
+  const byId = (id: string) => STARTER_PETS.find((p) => p.id === id)!;
+  const rows = (fr: { px: Uint8Array; w: number; h: number }, y0: number, y1: number) => {
+    const out: number[] = [];
+    for (let y = y0; y < y1; y++) for (let x = 0; x < fr.w; x++) out.push(fr.px[y * fr.w + x]);
+    return out;
+  };
+  const topRow = (fr: { px: Uint8Array; w: number; h: number }) => {
+    for (let y = 0; y < fr.h; y++) for (let x = 0; x < fr.w; x++) if (fr.px[y * fr.w + x]) return y;
+    return fr.h;
+  };
+  const asym = (fr: { px: Uint8Array; w: number; h: number }) => {
+    let n = 0;
+    for (let y = 0; y < fr.h; y++) for (let x = 0; x < fr.w / 2; x++) if (!!fr.px[y * fr.w + x] !== !!fr.px[y * fr.w + fr.w - 1 - x]) n++;
+    return n;
+  };
+  test("walk turns toward travel, the feet step and the body bobs 1 px", () => {
+    for (const id of ["ember", "juniper", "biscuit", "clover", "tide", "peony", "pip", "bolt"]) {
+      for (const size of [32, 48] as const) {
+        const f = generateFrames({ ...byId(id), size });
+        const w = f.poses.walk;
+        expect(w.length).toBe(6);
+        // turned: far less mirror-symmetric than the front-facing idle
+        expect(asym(w[0])).toBeGreaterThan(asym(f.poses.idle[0]) + size);
+        // the feet rows change between the two contact frames
+        expect(rows(w[0], size - 4, size)).not.toEqual(rows(w[3], size - 4, size));
+        // contact → down: the top of the body sinks one pixel
+        const bob = w.map(topRow);
+        expect(Math.max(...bob) - Math.min(...bob)).toBeGreaterThanOrEqual(1);
+        expect(f.poses.run.length).toBe(4);
+      }
+    }
+  });
+  test("sleep breathes by colour, not by outline", () => {
+    for (const id of ["ember", "juniper", "mochi", "bolt"]) {
+      const s = generateFrames(byId(id)).poses.sleep;
+      const mask = (fr: (typeof s)[0]) => rows(fr, 20, 32).map((p) => (p ? 1 : 0));
+      // the lower half (the loaf, away from the drifting Z) keeps its shape every frame
+      for (const fr of s) expect(mask(fr)).toEqual(mask(s[0]));
+      // and the shading moves somewhere in the cycle
+      expect(new Set(s.map((fr) => rows(fr, 16, 32).join(","))).size).toBeGreaterThan(1);
+    }
+  });
+  test("a robot's happy and sleeping eyes glow on its visor", () => {
+    const spec = byId("bolt");
+    const f = generateFrames(spec);
+    const glow = ramp(spec.colors.accessory!)[3];
+    const near = f.palette.map((c) => (c.startsWith("#") ? contrast(c, glow) : 99));
+    const gi = near.indexOf(Math.min(...near));
+    for (const pose of ["happy", "sleep"] as const) {
+      const fr = f.poses[pose][0];
+      let n = 0;
+      for (let y = 8; y < 24; y++) for (let x = 11; x < 21; x++) if (fr.px[y * fr.w + x] === gi) n++;
+      expect(n).toBeGreaterThanOrEqual(4);
+    }
+  });
+  test("think's dots are at least 2 px so they read at 2x", () => {
+    const fr = generateFrames(byId("mochi")).poses.think[2];
+    const f = generateFrames(byId("mochi"));
+    const white = f.palette.indexOf("#fffaf0");
+    let blocks = 0;
+    for (let y = 0; y < fr.h - 1; y++)
+      for (let x = 0; x < fr.w - 1; x++) {
+        const at = (dx: number, dy: number) => fr.px[(y + dy) * fr.w + x + dx] === white;
+        if (at(0, 0) && at(1, 0) && at(0, 1) && at(1, 1)) blocks++;
+      }
+    expect(blocks).toBeGreaterThanOrEqual(3);
+  });
+});
+
 describe("sanitizePetSpec", () => {
   const good = STARTER_PETS[2];
   test("passes a good spec through unchanged in substance", () => {

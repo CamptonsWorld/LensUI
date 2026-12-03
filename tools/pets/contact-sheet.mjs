@@ -4,6 +4,8 @@
 //
 //   bun tools/pets/contact-sheet.mjs [outDir]       (default /mnt/project-files/pets/)
 //   bun tools/pets/contact-sheet.mjs <outDir> --ids mochi,pip --size 48 --scale 6 --name test
+//   bun tools/pets/contact-sheet.mjs <outDir> --frames walk,run --name walk   (every frame of those poses)
+//   add --sil to draw pure silhouettes (shape check at 32 px)
 import { deflateSync } from "node:zlib";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -87,6 +89,12 @@ function hex(c) {
   return [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
 }
 
+const SIL = process.argv.includes("--sil");
+function silhouette(rgba) {
+  const o = new Uint8ClampedArray(rgba.length);
+  for (let i = 0; i < rgba.length; i += 4) if (rgba[i + 3]) o.set([20, 20, 24, 255], i);
+  return o;
+}
 function sheet(pets, bg, cellBg, scale, poses, strips) {
   const size = Math.max(...pets.map((p) => p.size));
   const cell = size * scale + 8;
@@ -99,7 +107,7 @@ function sheet(pets, bg, cellBg, scale, poses, strips) {
       const x = 8 + col * cell;
       const y = 8 + row * cell;
       img.rect(x, y, cell - 4, cell - 4, cellBg);
-      img.blit(frameRGBA(fr, f), f.w, f.h, x + 2 + ((size - f.w) * scale) / 2, y + 2 + (size - f.h) * scale, scale);
+      img.blit(SIL ? silhouette(frameRGBA(fr, f)) : frameRGBA(fr, f), f.w, f.h, x + 2 + ((size - f.w) * scale) / 2, y + 2 + (size - f.h) * scale, scale);
       col++;
     };
     for (const p of poses) draw(fr.poses[p][0]);
@@ -121,8 +129,10 @@ if (ids === "roll") pets = Array.from({ length: 12 }, (_, i) => ({ ...rollPet(10
 else if (ids) pets = ids.split(",").map((id) => ({ ...STARTER_PETS.find((p) => p.id === id), size }));
 const strips = [{ pose: "idle", n: 4 }, { pose: "walk", n: 6 }];
 
-const poseList = opt("poses", "") ? opt("poses").split(",") : PET_POSES;
-const stripList = opt("poses", "") ? [] : strips;
+// --frames walk,run: every frame of each listed pose (one strip per pose) instead of first frames
+const framesOpt = opt("frames", "");
+const poseList = framesOpt ? [] : opt("poses", "") ? opt("poses").split(",") : PET_POSES;
+const stripList = framesOpt ? framesOpt.split(",").map((pose) => ({ pose, n: Number(opt("n", "0")) || generateFrames(pets[0]).poses[pose].length })) : opt("poses", "") ? [] : strips;
 if (name) {
   const img = sheet(pets, "#09090b", "#18181b", scale, poseList, stripList);
   writeFileSync(join(outDir, `${name}-dark.png`), png(img.w, img.h, img.d));

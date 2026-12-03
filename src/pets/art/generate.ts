@@ -13,7 +13,7 @@
 // Pure and deterministic for a spec (seeded); no DOM. render.ts draws the result.
 
 import { PET_POSES, type PetPose, type PetSpec } from "../types";
-import { deltaE, mix, ramp } from "./palette";
+import { contrast, deltaE, mix, ramp } from "./palette";
 
 export interface Frame {
   /** Palette index per pixel, row-major; 0 = transparent. */
@@ -53,6 +53,8 @@ const BELLY = 1;
 const ACCENT = 2;
 const ACC = 3;
 const MATS = 4;
+/** Decal-only material: paints the blush colour (inner ears on the big sprite). */
+const PINK = MATS;
 const slot = (mat: number, lvl: number) => 1 + mat * 5 + lvl;
 const PUPIL = 21;
 const WHITE = 22;
@@ -238,7 +240,22 @@ interface Rig {
   ear: number;
   tail: number;
   wing: number;
-  pose: "stand" | "sit" | "lie" | "dangle";
+  pose: "stand" | "sit" | "lie" | "dangle" | "climb";
+  /** 3/4 travel view (0 front .. 1 turned toward the right): the body turns, the head leads, legs step. */
+  turn: number;
+  /** The body sinks this many px (walk bob); the feet stay planted. */
+  bob: number;
+  /** Shear toward the right per px above `pivot` (a run lean, a swing while dangling). */
+  lean: number;
+  pivot: number;
+  /** The whole pet moves this many px right (climb: hugging the wall). */
+  shiftX: number;
+  /** Side-view legs: [dx, lift] for near back, near front, far back, far front. */
+  legs: [number, number][] | null;
+  /** Arm swing while walking (-1 back .. 1 forward), on the near arm. */
+  swing: number;
+  /** Light bias on the body (slow breathing shows as the light band moving, not the outline). */
+  breath: number;
   tool: number;
   fx: Fx[];
   ms: number;
@@ -246,8 +263,8 @@ interface Rig {
 
 const REST: Rig = {
   lift: 0, sx: 1, sy: 1, headDx: 0, headDy: 0, face: 0, eyes: "open", eyeDx: 0, eyeDy: 0, mouth: "auto",
-  blush: false, feet: [0, 0], feetDx: [0, 0], arms: [0, 0], ear: 0, tail: 0, wing: 0, pose: "stand", tool: -1,
-  fx: [], ms: 200,
+  blush: false, feet: [0, 0], feetDx: [0, 0], arms: [0, 0], ear: 0, tail: 0, wing: 0, pose: "stand", turn: 0, bob: 0,
+  lean: 0, pivot: 31, shiftX: 0, legs: null, breath: 0, swing: 0, tool: -1, fx: [], ms: 200,
 };
 
 // ------------------------------------------------------------------ body plans
@@ -308,20 +325,31 @@ interface Scene {
   right: number;
 }
 
+/** 32-grid point → posed 32-grid point: head offset (or body offset), squash, lift, bob, lean, shift. */
+function posePt(r: Rig, plan: Plan, x: number, y: number, head: boolean, ground: boolean, bodyDx: number): [number, number] {
+  if (head) {
+    x += r.headDx;
+    y += r.headDy;
+  } else x += bodyDx;
+  if (!ground) y += r.bob;
+  let X = 16 + (x - 16) * r.sx;
+  const Y = G - (G - y) * r.sy - r.lift - (plan.float ?? 0);
+  X += r.lean * (r.pivot - Y) + r.shiftX;
+  return [X, Y];
+}
+
 class Builder {
   prims: Prim[] = [];
   decals: Decal[] = [];
+  /** Feet and legs: planted, so the walk bob does not move them. */
+  ground = false;
+  /** Non-head parts move this far (3/4 view: the body sits behind the head). */
+  bodyDx = 0;
   constructor(public k: number, public rig: Rig, public plan: Plan) {}
 
   /** 32-grid → frame px, with the pose's squash and lift; head-group parts also get the head offset. */
   tx(x: number, y: number, head: boolean): [number, number] {
-    const r = this.rig;
-    if (head) {
-      x += r.headDx;
-      y += r.headDy;
-    }
-    const X = 16 + (x - 16) * r.sx;
-    const Y = G - (G - y) * r.sy - r.lift - (this.plan.float ?? 0);
+    const [X, Y] = posePt(this.rig, this.plan, x, y, head, this.ground, this.bodyDx);
     return [X * this.k, Y * this.k];
   }
   sc(v: number) {
@@ -400,6 +428,12 @@ function traitsFor(spec: PetSpec): Traits {
   return { spots, flip: r() < 0.5 };
 }
 
+/** Bodies that walk on four legs when seen turned (3/4 view). */
+function isQuad(spec: PetSpec): boolean {
+  const plan = PLANS[spec.body] ?? PLANS.blob;
+  return !!plan.head && (plan.feet === "paws" || spec.body === "axolotl");
+}
+
 function buildScene(spec: PetSpec, rig: Rig, k: number, tr: Traits): Scene {
   const plan = PLANS[spec.body] ?? PLANS.blob;
   const b = new Builder(k, rig, plan);
@@ -410,6 +444,30 @@ function buildScene(spec: PetSpec, rig: Rig, k: number, tr: Traits): Scene {
   body.cy = Math.min(plan.body.cy, G - 0.4 - body.ry * (plan.feet === "none" || !plan.head ? 1 : 0.9)) + (plan.head ? 0 : 0);
   if (!plan.head) body.cy = plan.body.cy + (plan.body.ry - body.ry) * (spec.body === "ghost" ? 0 : 1);
   const head = plan.head ? { cy: plan.head.cy + (plan.body.ry - body.ry) * 0.8, rx: plan.head.rx * (0.5 + round * 0.5), ry: plan.head.ry * (0.6 + tall * 0.4) } : null;
+  // 3/4 view on four legs: the body turns long and low behind the head, and stands on legs.
+  const side = rig.turn > 0 && isQuad(spec) && (rig.pose === "stand" || rig.pose === "climb" || rig.pose === "lie");
+  if (side && rig.pose === "climb") {
+    // upright, side-on, hugging the wall
+    body.rx *= 0.92;
+    body.cy -= 1.6;
+    b.bodyDx = 1.6;
+  } else if (side && rig.pose === "lie") {
+    // curled up asleep: a long low loaf on the ground, the head resting on its front end
+    body.rx *= 1.45;
+    body.ry *= 0.95;
+    body.cy = G - 0.3 - body.ry;
+    b.bodyDx = -1.7;
+  } else if (side) {
+    const t = rig.turn;
+    body.rx *= 1 + 0.36 * t;
+    body.ry *= 1 - 0.14 * t;
+    body.cy = G - 3.1 - body.ry;
+    b.bodyDx = -1.3 * t;
+    if (head) head.rx *= 1 - 0.06 * t;
+  } else if (rig.turn > 0 && (spec.body === "bird" || spec.body === "owl")) {
+    body.rx *= 1 - 0.14 * rig.turn;
+    b.bodyDx = -1 * rig.turn;
+  } else if (rig.turn > 0) b.bodyDx = -0.4 * rig.turn;
   // The "head" of a headless body is the body itself.
   const H = head ?? { cy: body.cy, rx: body.rx, ry: body.ry };
   const hx = 16;
@@ -422,13 +480,26 @@ function buildScene(spec: PetSpec, rig: Rig, k: number, tr: Traits): Scene {
   const tailSide = rig.face > 0 ? -1 : 1;
 
   // ---- behind: tail, wings, cape, shell
-  if (wear.tail && spec.tail !== "none") tail(b, spec, body, tailSide, rig, sit);
+  if (wear.tail && spec.tail !== "none" && !(lie && spec.body !== "axolotl")) tail(b, spec, body, tailSide, rig, sit, side);
   if (wear.back && spec.back !== "none") back(b, spec, body, H, isHead, rig);
   if (spec.body === "moth") mothWings(b, body, H, rig);
   if (spec.body === "axolotl") gills(b, H, rig, spec);
 
-  // ---- feet behind the body (frog legs, bird legs)
-  feetBehind(b, plan, body, rig, spec);
+  // a bird always has tail feathers: a wedge behind, on the side away from where it looks
+  if (spec.body === "bird" && spec.tail === "none" && !lie) {
+    const sd = rig.turn > 0 ? -1 : 1;
+    const x0 = 16 + sd * body.rx * 0.55;
+    const y0 = body.cy + body.ry * 0.45;
+    const sw = rig.tail * 0.5;
+    b.t(x0, y0 - 1.6, x0, y0 + 1.6, 16 + sd * (body.rx + 3.4), y0 - 2.4 + sw, BODY, "tail", { lit: -0.15 });
+    b.t(x0, y0 - 0.4, x0, y0 + 2, 16 + sd * (body.rx + 3), y0 + 0.6 + sw, BODY, "tail", { lit: -0.25 });
+  }
+
+  // ---- feet behind the body (frog legs, bird legs; the far legs in 3/4 view)
+  b.ground = true;
+  if (side && !lie) sideLegs(b, body, rig, spec, true);
+  else if (!side) feetBehind(b, plan, body, rig, spec);
+  b.ground = false;
 
   // ---- the body
   bodyShape(b, spec, plan, body, rig, sit, lie);
@@ -436,12 +507,20 @@ function buildScene(spec: PetSpec, rig: Rig, k: number, tr: Traits): Scene {
   // ---- markings that live on the body
   markings(b, spec, body, H, isHead, tr, dir);
 
+  // ---- feet in front (the near legs in 3/4 view)
+  b.ground = true;
+  if (side && !lie) sideLegs(b, body, rig, spec, false);
+  else if (side) {
+    // tucked front paws peek out under the chin
+    const mat = spec.marking === "socks" ? BELLY : BODY;
+    b.e(16 + body.rx * 0.62, G - 1.1, 2, 1.1, mat, "foot", { edge: true, lit: 0.15 });
+  } else if (!lie) feetFront(b, plan, body, rig, spec, sit);
+  b.ground = false;
+  if (lie && wear.tail && spec.tail !== "none" && spec.body !== "axolotl") tailWrap(b, spec, body, side);
+
   // ---- accessories under the head (scarf, bell collar)
   if (spec.accessory === "scarf") scarf(b, body, H, isHead, rig);
-  if (spec.accessory === "bell") bell(b, body, H, isHead);
-
-  // ---- feet in front
-  feetFront(b, plan, body, rig, spec, sit);
+  if (spec.accessory === "bell" && !lie) bell(b, body, H, isHead, rig);
 
   // ---- ears behind the head
   if (wear.ears && spec.ears !== "none" && spec.ears !== "floppy") ears(b, spec, H, isHead, rig, false);
@@ -463,15 +542,49 @@ function buildScene(spec: PetSpec, rig: Rig, k: number, tr: Traits): Scene {
   if (spec.body === "moth") mothAntennae(b, H, rig);
   if (spec.body === "robot" && spec.head === "none") robotAntenna(b, H);
   headAccessory(b, spec, H, isHead, rig);
+  bigDetail(b, spec, H, isHead, rig);
 
-  // ---- arms in front
-  arms(b, spec, plan, body, H, rig);
+  // ---- arms in front (in 3/4 view the front legs are the arms)
+  if (!side && !lie) arms(b, spec, plan, body, H, rig);
 
   // ---- tool (work)
   if (rig.tool >= 0) laptop(b, body, rig);
 
   const face = { hx: hx + dir, ey: plan.head ? plan.eyeY + (head!.cy - plan.head.cy) : plan.eyeY + (body.cy - plan.body.cy), ex: plan.eyeX * (0.6 + round * 0.4), my: plan.head ? plan.mouthY + (head!.cy - plan.head.cy) : plan.mouthY + (body.cy - plan.body.cy), dir };
   return { plan: PLANS[spec.body] ? spec.body : "blob", prims: b.prims, decals: b.decals, face, fx: rig.fx, top: hTop, right: hx + H.rx };
+}
+
+/** Side-view legs (3/4 walk, run, climb): two near legs in front of the body, two far ones behind it, darker. */
+function sideLegs(b: Builder, body: Box, rig: Rig, spec: PetSpec, far: boolean) {
+  const legs = rig.legs ?? [[0, 0], [0, 0], [0, 0], [0, 0]];
+  const mat = spec.marking === "socks" ? BELLY : BODY;
+  const stubby = spec.body === "axolotl";
+  const climb = rig.pose === "climb";
+  for (const idx of far ? [2, 3] : [0, 1]) {
+    const front = idx % 2 === 1;
+    const [dx, lift] = legs[idx];
+    // climbing: the front legs come from the shoulders, high on the upright body
+    const hipY = climb ? body.cy + (front ? -body.ry * 0.5 : body.ry * 0.4) : body.cy + body.ry * 0.15;
+    const hx = climb ? 16 + body.rx * (front ? 0.3 : 0.1) + (far ? 0.8 : 0) : 16 + (front ? 1 : -1) * body.rx * 0.56 + (far ? 1.1 : 0) + (front ? 0.4 : 0);
+    const fx = hx + dx;
+    const fy = G - 1.3 - lift;
+    const o = { edge: !far, lit: far ? -0.4 : 0.05 };
+    b.c(hx, hipY, fx, fy, stubby ? 1.6 : 1.4, stubby ? 1.3 : 1.15, mat, "leg", o);
+    b.e(fx + 0.5, G - 1.1 - lift, stubby ? 1.6 : 1.75, 1.05, mat, "foot", { ...o, lit: far ? -0.35 : 0.15 });
+  }
+}
+
+/** Sleeping: the tail curls round the front of the loaf. */
+function tailWrap(b: Builder, spec: PetSpec, body: Box, side: boolean) {
+  const y = G - 1.6;
+  const tipMat = spec.tail === "fluffy" ? BELLY : spec.tail === "thin" ? ACCENT : BODY;
+  const r = spec.tail === "fluffy" ? 1.9 : spec.tail === "curl" ? 1.4 : spec.tail === "thin" ? 1 : 1.2;
+  if (side) {
+    // from the rump, round the bottom of the loaf toward the nose
+    b.curve([16 - body.rx * 0.85, body.cy - 0.4], [16 - body.rx * 1.25, y + 1], [16 + body.rx * 0.1, y + 0.2], r, r * 0.9, BODY, "tail", tipMat, 0.3, { edge: true, rmid: r * 1.15 });
+    return;
+  }
+  b.curve([16 + body.rx * 0.95, body.cy + 0.6], [16 + body.rx * 0.9, y + 0.6], [16 - body.rx * 0.2, y], r, r * 0.85, BODY, "tail", tipMat, 0.3, { edge: true, rmid: r * 1.15 });
 }
 
 type Box = { cy: number; rx: number; ry: number };
@@ -482,14 +595,14 @@ function bodyShape(b: Builder, spec: PetSpec, plan: Plan, body: Box, rig: Rig, s
   const ry = body.ry * (lie ? 0.82 : sit ? 0.92 : 1);
   switch (spec.body) {
     case "slime": {
-      b.e(16, cy, rx, ry, BODY, "body", { clip: G });
+      b.e(16, cy, rx, ry, BODY, "body", { clip: G, lit: rig.breath });
       b.e(16, G - 1.4, rx + 1.2, 1.8, BODY, "body", { lit: -0.1 });
       return;
     }
     case "ghost": {
       const nrm = [16, cy + 3, rx + 0.5, ry + 4.5];
-      b.e(16, cy, rx, ry, BODY, "body", { nrm });
-      b.sq(16, cy + 4.6, rx - 0.05, 4.8, 8, BODY, "body", { nrm });
+      b.e(16, cy, rx, ry, BODY, "body", { nrm, lit: rig.breath });
+      b.sq(16, cy + 4.6, rx - 0.05, 4.8, 8, BODY, "body", { nrm, lit: rig.breath });
       // scalloped hem
       const sway = rig.tail;
       for (let i = -1; i <= 1; i++) b.e(16 + i * 6 + sway * 0.6, cy + 10, 3.1, 2.3, BODY, "body", { nrm });
@@ -499,16 +612,21 @@ function bodyShape(b: Builder, spec: PetSpec, plan: Plan, body: Box, rig: Rig, s
     case "bird":
     case "owl": {
       const nrm = [16, cy - ry * 0.15, rx, ry * 1.1];
-      b.e(16, cy, rx, ry, BODY, "body", { nrm });
-      b.e(16, cy - ry * 0.45, rx * 0.86, ry * 0.68, BODY, "body", { nrm });
+      b.e(16, cy, rx, ry, BODY, "body", { nrm, lit: rig.breath });
+      b.e(16, cy - ry * 0.45, rx * 0.86, ry * 0.68, BODY, "body", { nrm, lit: rig.breath });
       return;
     }
     case "robot": {
-      b.sq(16, cy, rx, ry, 4, BODY, "body");
+      b.sq(16, cy, rx, ry, 4, BODY, "body", { lit: rig.breath });
       return;
     }
     default:
-      b.e(16, cy, rx, ry, BODY, "body");
+      if (lie && plan.head && rig.turn > 0) b.e(16, body.cy, body.rx, body.ry, BODY, "body", { lit: rig.breath });
+      else if (lie && plan.head) {
+        // a loaf: long, low and settled on the ground
+        const lr = body.ry * 0.86;
+        b.e(16, G - 0.2 - lr, body.rx * 1.32, lr, BODY, "body", { lit: rig.breath });
+      } else b.e(16, cy, rx, ry, BODY, "body", { lit: rig.breath });
   }
 }
 
@@ -553,10 +671,10 @@ function facePlates(b: Builder, spec: PetSpec, plan: Plan, H: Box, isHead: boole
       b.de(16 + f, H.cy + 4, 3, 2.4, BELLY, hp, true);
       break;
     case "pup":
-      b.e(16 + f, H.cy + 3.6, 3.4, 2.4, BELLY, "snout", { head: true, edge: true });
+      b.e(16 + f * 1.3, H.cy + 3.6, 3.4, 2.4, BELLY, "snout", { head: true, edge: true });
       break;
     case "dragon":
-      b.e(16 + f, H.cy + 3.6, 3.6, 2.4, BELLY, "snout", { head: true, edge: true });
+      b.e(16 + f * 1.3, H.cy + 3.6, 3.6, 2.4, BELLY, "snout", { head: true, edge: true });
       break;
     case "owl":
       b.de(16 - plan.eyeX + f * 0.5, plan.eyeY + 0.3, 3.6, 3.4, BELLY, hp, false, 0);
@@ -564,7 +682,10 @@ function facePlates(b: Builder, spec: PetSpec, plan: Plan, H: Box, isHead: boole
       break;
     case "bird": {
       const y = plan.mouthY;
-      b.t(14.6 + f, y - 0.6, 17.4 + f, y - 0.6, 16 + f, y + 2, ACCENT, "beak", { lit: 0.2 });
+      const bx = 16 + f * 0.8;
+      // turned: the beak points the way it walks and breaks the outline
+      if (f >= 1.5) b.t(bx + 0.4, y - 1, bx + 0.4, y + 1.4, bx + 3.8, y + 0.3, ACCENT, "beak", { head: true, lit: 0.2 });
+      else b.t(bx - 1.4, y - 0.6, bx + 1.4, y - 0.6, bx, y + 2, ACCENT, "beak", { head: true, lit: 0.2 });
       break;
     }
     case "robot":
@@ -657,7 +778,8 @@ function feetFront(b: Builder, plan: Plan, body: Box, rig: Rig, spec: PetSpec, s
       const lift = rig.feet[i];
       const x = 16 + s * (spread + (sit ? 0.8 : 0)) + rig.feetDx[i];
       const y = G - 1.5 - lift + (sit ? 0.1 : 0);
-      if (rig.pose === "dangle") b.c(x, body.cy + 1, x + s * 0.4, G - 1 - lift, 1.7, 1.6, mat, "foot", { edge: true });
+      // dangling: long loose legs, splayed a little, toes pointing down
+      if (rig.pose === "dangle") b.c(x - s * 0.3, body.cy + 1, x + s * 1, G - 0.6 - lift, 1.5, 1.35, mat, "foot", { edge: true });
       else b.e(x, y, rx * (sit ? 1.15 : 1), 1.5, mat, "foot", { edge: true, lit: 0.1 });
     }
   }
@@ -676,8 +798,9 @@ function ears(b: Builder, spec: PetSpec, H: Box, isHead: boolean, rig: Rig, fron
   const o = { head: isHead, edge: front };
   const tilt = rig.ear;
   const top = H.cy - H.ry;
+  const turn = rig.turn * 0.9;
   for (const s of [-1, 1]) {
-    const x = (dx: number) => 16 + s * dx;
+    const x = (dx: number) => 16 + s * dx + turn;
     switch (spec.ears) {
       case "pointy": {
         const big = spec.body === "fox" ? 1.25 : 1;
@@ -685,6 +808,7 @@ function ears(b: Builder, spec: PetSpec, H: Box, isHead: boolean, rig: Rig, fron
         const tipY = top - 4.2 * big + Math.abs(tilt) * 0.8 - tilt * 0.6;
         b.t(x(H.rx * 0.18), top + 1.6, x(H.rx * 0.9), top + 3.2, x(tipX), tipY, BODY, "ear", o);
         b.t(x(H.rx * 0.38), top + 2.2, x(H.rx * 0.78), top + 3, x(tipX - 0.6), tipY + 2.2, ACCENT, "ear", { ...o, lit: 0.1 });
+        innerPink(b, spec);
         if (spec.body === "fox") b.de(x(tipX), tipY + 0.4, 2, 2.2, ACCENT, ["ear"], isHead, -1);
         break;
       }
@@ -693,6 +817,7 @@ function ears(b: Builder, spec: PetSpec, H: Box, isHead: boolean, rig: Rig, fron
         const ey = top + 1.4 - tilt * 0.5;
         b.e(x(ex), ey, 3, 2.9, BODY, "ear", o);
         b.e(x(ex - 0.2), ey + 0.4, 1.6, 1.5, ACCENT, "ear", { ...o, flat: 2 });
+        innerPink(b, spec);
         break;
       }
       case "tuft": {
@@ -708,14 +833,55 @@ function ears(b: Builder, spec: PetSpec, H: Box, isHead: boolean, rig: Rig, fron
         const ty = top - 9 + Math.max(0, -tilt) * 3;
         b.c(x(bx), top + 2, x(tx), ty, 2.1, 1.9, BODY, "ear", o);
         b.c(x(bx), top + 1.4, x(tx - 0.1 * s), ty + 2, 0.95, 0.9, ACCENT, "ear", { ...o, flat: 2 });
+        innerPink(b, spec);
         break;
       }
       case "floppy": {
-        const tx = H.rx + 0.6 + tilt * -0.4;
-        b.c(x(H.rx * 0.66), top + 2, x(tx - 0.6), H.cy + 1.4 - tilt * 0.8, 1.9, 2.3, ACCENT, "ear", { head: isHead, edge: true });
+        // a folded ear: it rises off the crown, breaks over at the fold and hangs beside the cheek,
+        // so the head keeps two bumps on top instead of reading as a mushroom cap
+        const fx = H.rx * 0.66;
+        const fy = top - 0.2 + Math.max(0, -tilt) * 0.5 - Math.max(0, tilt) * 0.5;
+        const hang = (s > 0 && rig.turn > 0 ? H.rx * 0.8 : H.rx + 0.1) + tilt * -0.4;
+        b.curve([x(H.rx * 0.4), top + 1.6], [x(fx - 0.2), fy - 0.8], [x(fx + 0.9), fy + 0.4], 1.05, 1.2, ACCENT, "ear", ACCENT, 0, { head: isHead, edge: true, lit: 0.1 });
+        b.curve([x(fx + 0.9), fy + 0.4], [x(hang + 1), top + 3], [x(hang + 0.4), H.cy + 5 - tilt * 0.8], 1.1, 1.6, ACCENT, "ear", ACCENT, 0, { head: isHead, edge: true, rmid: 1.35, lit: -0.05 });
         break;
       }
     }
+  }
+}
+
+/** 48 px: the inner ear just drawn takes a soft pink (fox ears keep their dark tips). */
+function innerPink(b: Builder, spec: PetSpec) {
+  if (b.k <= 1 || spec.body === "fox" || spec.body === "robot" || spec.body === "dragon") return;
+  const last = b.prims[b.prims.length - 1];
+  b.decal(last.s, PINK, ["ear"]);
+}
+
+/** 48 px detail: fur tufts on the outline, a highlight band across the crown. */
+function bigDetail(b: Builder, spec: PetSpec, H: Box, isHead: boolean, rig: Rig) {
+  if (b.k <= 1) return;
+  const furry = ["cat", "fox", "pup", "bunny"].includes(spec.body);
+  const hp = isHead ? "head" : "body";
+  const nrm = [16, H.cy, H.rx, H.ry];
+  if (furry && isHead && rig.pose !== "lie") {
+    const f = rig.turn * 0.9;
+    // cheek tufts: two small points breaking the outline below each cheek
+    for (const s of [-1, 1]) {
+      if (s > 0 && rig.turn > 0) continue;
+      const cx = 16 + s * (H.rx - 0.5) + f;
+      const cy = H.cy + H.ry * 0.25;
+      b.t(cx, cy - 0.6, cx, cy + 1.4, cx + s * 1.5, cy + 1.4, BODY, "head", { head: true, nrm });
+      b.t(cx - s * 0.6, cy + 1.2, cx - s * 0.6, cy + 2.8, cx + s * 1.1, cy + 3, BODY, "head", { head: true, nrm });
+    }
+    // a crown tuft between the ears
+    const top = H.cy - H.ry;
+    b.t(16 - 1.4 + f, top + 1, 16 + 0.2 + f, top + 1, 16 - 0.8 + f, top - 0.9, BODY, "head", { head: true, nrm });
+    b.t(16 - 0.2 + f, top + 1, 16 + 1.4 + f, top + 1, 16 + 0.9 + f, top - 0.5, BODY, "head", { head: true, nrm });
+  }
+  // a highlight band: one lighter step along the lit upper-left of the head
+  if (spec.body !== "robot") {
+    const top = H.cy - H.ry;
+    b.dc(16 - H.rx * 0.62, H.cy - H.ry * 0.3, 16 - H.rx * 0.18, top + H.ry * 0.28, 0.55, BODY, [hp], isHead, 1);
   }
 }
 
@@ -789,12 +955,12 @@ function gills(b: Builder, H: Box, rig: Rig, spec: PetSpec) {
   void spec;
 }
 
-function tail(b: Builder, spec: PetSpec, body: Box, side: number, rig: Rig, sit: boolean) {
+function tail(b: Builder, spec: PetSpec, body: Box, side: number, rig: Rig, sit: boolean, turned = false) {
   const sw = rig.tail;
-  const x0 = 16 + side * (body.rx * 0.55);
-  const y0 = body.cy + body.ry * 0.35;
+  const x0 = 16 + side * (body.rx * (turned ? 0.8 : 0.55));
+  const y0 = body.cy + body.ry * (turned ? -0.1 : 0.35);
   const X = (dx: number) => 16 + side * dx;
-  const ox = body.rx;
+  const ox = turned ? body.rx * 0.78 : body.rx;
   if (spec.body === "axolotl") {
     // a soft paddle tail with a fin along its top
     b.curve([x0, y0], [X(ox + 4), y0 + 1.6], [X(ox + 5 + sw), y0 - 3.4], 2, 0.8, BODY, "tail", BODY, 0, { rmid: 2 });
@@ -804,11 +970,15 @@ function tail(b: Builder, spec: PetSpec, body: Box, side: number, rig: Rig, sit:
   switch (spec.tail) {
     case "thin":
       if (sit) b.curve([x0, y0], [X(ox + 3), G - 0.8], [X(ox - 3 + sw), G - 1.4], 1.1, 0.95, BODY, "tail", ACCENT, 0.18);
-      else b.curve([x0, y0], [X(ox + 3.6), y0 + 0.6], [X(ox + 3.4 + sw * 1.4), y0 - 6.4], 1.15, 1, BODY, "tail", ACCENT, 0.16);
+      else {
+        // up past the shoulder with a hooked tip, so it shows beside the head
+        b.curve([x0, y0], [X(ox + 4.2), y0 + 0.6], [X(ox + 4 + sw * 1.4), y0 - 7.4], 1.15, 1, BODY, "tail");
+        b.curve([X(ox + 4 + sw * 1.4), y0 - 7.4], [X(ox + 3.8 + sw * 1.4), y0 - 9.6], [X(ox + 2.4 + sw * 1.4), y0 - 9.4], 1, 0.9, BODY, "tail", ACCENT, 0.6);
+      }
       break;
     case "curl":
-      b.curve([x0, y0], [X(ox + 4.4), y0 + 0.4], [X(ox + 3.4 + sw), y0 - 5.4], 1.2, 1, BODY, "tail");
-      b.curve([X(ox + 3.4 + sw), y0 - 5.4], [X(ox + 2.6 + sw), y0 - 8.4], [X(ox + 0.8 + sw), y0 - 6.6], 1, 0.85, BODY, "tail", ACCENT, 0.4);
+      b.curve([x0, y0], [X(ox + 5), y0 + 0.4], [X(ox + 4.2 + sw), y0 - 5.4], 1.2, 1.1, BODY, "tail");
+      b.curve([X(ox + 4.2 + sw), y0 - 5.4], [X(ox + 3.6 + sw), y0 - 8.6], [X(ox + 1.6 + sw), y0 - 7.2], 1.1, 0.9, BODY, "tail", ACCENT, 0.4);
       break;
     case "fluffy":
       if (sit) b.curve([x0, y0], [X(ox + 4.6), G - 0.6], [X(ox - 4 + sw), G - 2], 1.6, 1.5, BODY, "tail", BELLY, 0.3, { rmid: 3.2 });
@@ -841,11 +1011,20 @@ function back(b: Builder, spec: PetSpec, body: Box, H: Box, isHead: boolean, rig
       if (spec.body === "moth") return;
       const bat = spec.body === "dragon" || spec.body === "robot";
       for (const s of [-1, 1]) {
-        const bx = 16 + s * (body.rx - 1);
+        // turned: both wings rise off the back, the far one shorter and in shade
+        const turned = rig.turn > 0 && !!H && isHead;
+        const bx = turned ? 16 - body.rx * 0.25 + (s > 0 ? 1 : 0) : 16 + s * (body.rx - 1);
         const by = body.cy - body.ry * 0.6;
+        if (bat && turned) {
+          const far = s > 0;
+          const tx = bx + (far ? 2.4 : -5.6) + flap * 0.4;
+          const ty = by - (far ? 7.4 : 8) - flap * 2;
+          b.t(bx, by + 1, tx, ty, bx + (far ? 3.4 : -5.8), by + 2.4, ACCENT, "wing", { lit: far ? -0.35 : 0.05 });
+          continue;
+        }
         if (bat) {
-          const tx = bx + s * (6 - flap * 0.6);
-          const ty = by - 6 - flap * 2;
+          const tx = bx + s * (7 - flap * 0.6);
+          const ty = by - 8 - flap * 2;
           b.t(bx, by + 1, tx, ty, bx + s * 6.2, by + 2.6, ACCENT, "wing", { lit: 0.05 });
           b.t(bx, by + 1, bx + s * 6.2, by + 2.6, bx + s * 3, by + 3.4, ACCENT, "wing", { lit: -0.2 });
         } else {
@@ -876,16 +1055,34 @@ function back(b: Builder, spec: PetSpec, body: Box, H: Box, isHead: boolean, rig
 
 function scarf(b: Builder, body: Box, H: Box, isHead: boolean, rig: Rig) {
   const y = isHead ? H.cy + H.ry - 0.6 : body.cy + 1;
+  const sw = rig.tail;
+  if (rig.turn > 0 && isHead) {
+    // turned: the scarf wraps the neck and its end streams back
+    const w = H.rx * 0.72;
+    const o = { edge: true, head: true };
+    b.c(16 - 1 - w * 0.4, y + 2.4, 16 - 4.4, y + 3.6 - Math.abs(rig.lean) * 8 - sw * 0.5, 1.1, 1.2, ACC, "scarf", { edge: true, lit: -0.15 });
+    b.c(16 - w, y, 16 + w, y, 1.6, 1.6, ACC, "scarf", { ...o, lit: 0.1 });
+    if (b.k > 1) for (const dx of [-3, 0, 3]) b.dc(16 + dx + rig.face * 0.4, y - 1, 16 + dx + rig.face * 0.4, y + 1, 0.4, ACC, ["scarf"], true, -1);
+    return;
+  }
   const w = isHead ? body.rx + 0.4 : body.rx - 0.6;
   b.c(16 - w, y, 16 + w, y, 1.6, 1.6, ACC, "scarf", { edge: true, lit: 0.1 });
-  const sw = rig.tail;
   b.c(16 + 2.6, y + 0.8, 16 + 3.4 + sw * 0.8, y + 4, 1.1, 1.2, ACC, "scarf", { edge: true, lit: -0.1 });
+  if (b.k > 1) {
+    // a knitted rib on the big sprite
+    for (const dx of [-4, -1.5, 1, 3.5]) b.dc(16 + dx, y - 1, 16 + dx, y + 1, 0.35, ACC, ["scarf"], false, -1);
+    b.dc(16 + 2.9 + sw * 0.4, y + 3, 16 + 3.6 + sw * 0.8, y + 3, 0.35, ACC, ["scarf"], false, -1);
+  }
 }
 
-function bell(b: Builder, body: Box, H: Box, isHead: boolean) {
+function bell(b: Builder, body: Box, H: Box, isHead: boolean, rig: Rig) {
   const y = isHead ? H.cy + H.ry - 0.2 : body.cy + 1;
-  b.c(16 - body.rx * 0.8, y, 16 + body.rx * 0.8, y, 0.8, 0.8, ACCENT, "collar", { edge: true, flat: 1 });
-  b.e(16, y + 1.6, 1.7, 1.7, ACC, "bell", { edge: true, lit: 0.3 });
+  const w = rig.turn > 0 && isHead ? H.rx * 0.6 : body.rx * 0.8;
+  const o = { edge: true, head: rig.turn > 0 && isHead };
+  const cx = 16 + (o.head ? rig.face * 0.3 : 0);
+  b.c(cx - w, y, cx + w, y, 0.8, 0.8, ACCENT, "collar", { ...o, flat: 1 });
+  b.e(cx + rig.turn * 1.2, y + 1.6, 1.7, 1.7, ACC, "bell", { ...o, lit: 0.3 });
+  if (b.k > 1) b.dc(cx + rig.turn * 1.2 - 0.6, y + 2.1, cx + rig.turn * 1.2 + 0.6, y + 2.1, 0.3, ACC, ["bell"], o.head, -2);
 }
 
 function headAccessory(b: Builder, spec: PetSpec, H: Box, isHead: boolean, rig: Rig) {
@@ -924,8 +1121,15 @@ function arms(b: Builder, spec: PetSpec, plan: Plan, body: Box, H: Box, rig: Rig
   const sy = plan.head ? body.cy - body.ry * 0.35 : body.cy + body.ry * 0.12;
   for (const [i, s] of [[0, -1], [1, 1]] as const) {
     const raise = rig.arms[i];
-    if (raise === 0 && rig.tool < 0 && (spec.body === "blob" || spec.body === "ghost")) continue;
+    if (raise === 0 && rig.tool < 0 && rig.pose !== "dangle" && (spec.body === "blob" || spec.body === "ghost")) continue;
     const sx = 16 + s * (body.rx - 1);
+    if (plan.arms === "wing" && rig.turn > 0 && raise === 0) {
+      // walking, seen turned: the near wing rides on the side and swings a little
+      if (s > 0) continue;
+      const nx = 16 - body.rx * 0.5;
+      b.c(nx, sy, nx + 1.4 + rig.swing * 0.8, sy + 4 - Math.abs(rig.swing) * 0.6, 2.2, 1.3, BODY, "arm", { edge: true, lit: -0.1 });
+      continue;
+    }
     if (plan.arms === "wing") {
       const ang = raise * 0.9;
       const ex = sx + s * (1.6 + raise * 2.6);
@@ -941,17 +1145,33 @@ function arms(b: Builder, spec: PetSpec, plan: Plan, body: Box, H: Box, rig: Rig
     }
     let ex: number;
     let ey: number;
+    if (rig.pose === "dangle" && raise === 0) {
+      // hanging limp, a little away from the body
+      const r = spec.body === "robot" ? 1.3 : 1.4;
+      b.c(sx, sy, sx + s * 1.8, sy + 4.2, r + 0.1, r, spec.body === "robot" ? ACCENT : BODY, "arm", { edge: true });
+      continue;
+    }
+    if (rig.turn > 0 && raise === 0) {
+      // walking, seen turned: only the near arm shows, swinging against the legs
+      if (s > 0) continue;
+      const nx = 16 - body.rx * 0.45;
+      const r = spec.body === "robot" ? 1.3 : 1.4;
+      b.c(nx, sy, nx + rig.swing * 2, sy + 3, r + 0.1, r, spec.body === "robot" ? ACCENT : BODY, "arm", { edge: true });
+      continue;
+    }
+    // 32 px: shorter, thinner raised arms so a cheer or a wave stays one clean shape
+    const small = b.k <= 1;
     if (raise >= 2) {
-      ex = sx + s * 2.6;
-      ey = sy - 5.6;
+      ex = sx + s * (small ? 2 : 2.6);
+      ey = sy - (small ? 4.4 : 5.6);
     } else if (raise >= 1) {
-      ex = sx + s * 3.6;
-      ey = sy - 2.2;
+      ex = sx + s * (small ? 3 : 3.6);
+      ey = sy - (small ? 1.6 : 2.2);
     } else {
       ex = sx + s * 0.8;
       ey = sy + 3.2;
     }
-    const r = spec.body === "robot" ? 1.3 : 1.5;
+    const r = (spec.body === "robot" ? 1.3 : 1.5) - (small && raise > 0 ? 0.2 : 0);
     b.c(sx, sy, ex, ey, r + 0.1, r, spec.body === "robot" ? ACCENT : BODY, "arm", { edge: true, lit: raise > 0 ? 0.1 : 0 });
   }
 }
@@ -978,6 +1198,8 @@ function rasterise(scene: Scene, spec: PetSpec, size: number): Raster {
   const part = new Int16Array(n).fill(-1);
   const lvl = new Int8Array(n);
   const mat = new Int8Array(n);
+  // pixels placed by the 48 px dither: the lone-pixel clean-up leaves them alone
+  const dith = new Uint8Array(n);
   const prims = scene.prims;
   const k = size / 32;
   const big = size >= 48;
@@ -1019,8 +1241,11 @@ function rasterise(scene: Scene, spec: PetSpec, size: number): Raster {
       if (small) l = I > 0.7 ? 3 : I > -0.05 ? 2 : 1;
       else {
         l = I > 0.95 ? 4 : I > 0.66 ? 3 : I > 0.12 ? 2 : 1;
-        // dither the core shadow edge on big forms at 48 px
-        if (big && extent(p.s) > 5 * k && I > 0.06 && I <= 0.12 && (x + y) % 2 === 0) l = 2;
+        // 48 px: a 2-step checker dither where the big forms change tone (core shadow and light edge)
+        if (big && extent(p.s) > 4.5 * k && p.part !== "screen") {
+          if (I > 0.04 && I <= 0.17 && (x + y) % 2 === 0) (l = l === 1 ? 2 : 1), (dith[y * size + x] = 1);
+          else if (I > 0.6 && I <= 0.72 && (x + y) % 2 === 0) (l = l === 2 ? 3 : 2), (dith[y * size + x] = 1);
+        }
         // reflected light along the bottom-right rim
         if (l === 1 && nz < 0.42 && nx * 0.55 + ny * 0.83 > 0.62 && extent(p.s) > 3.2 * k) l = 2;
       }
@@ -1045,7 +1270,7 @@ function rasterise(scene: Scene, spec: PetSpec, size: number): Raster {
     for (let y = 0; y < size; y++)
       for (let x = 0; x < size; x++) {
         const i = y * size + x;
-        if (part[i] < 0) continue;
+        if (part[i] < 0 || dith[i]) continue;
         const same: number[] = [];
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
           const j = idx(x + dx, y + dy);
@@ -1078,7 +1303,7 @@ function rasterise(scene: Scene, spec: PetSpec, size: number): Raster {
       }
     }
   for (let i = 0; i < n; i++) if (crease[i] >= 0) lvl[i] = crease[i];
-  for (let i = 0; i < n; i++) if (part[i] >= 0) slots[i] = slot(mat[i], lvl[i]);
+  for (let i = 0; i < n; i++) if (part[i] >= 0) slots[i] = mat[i] === PINK ? BLUSH : slot(mat[i], lvl[i]);
   return { w: size, slots, part };
 }
 
@@ -1098,19 +1323,15 @@ function drawFace(r: Raster, scene: Scene, spec: PetSpec, rig: Rig, k: number) {
   const ew = big ? 3 : 2;
   const eh = big ? 4 : 3;
   // posed eye centre (follow head offset, squash, lift)
+  void head;
   const tx = (x: number, y: number): [number, number] => {
-    if (head || true) {
-      x += rig.headDx;
-      y += rig.headDy;
-    }
-    const X = 16 + (x - 16) * rig.sx;
-    const Y = G - (G - y) * rig.sy - rig.lift - (plan.float ?? 0);
+    const [X, Y] = posePt(rig, plan, x, y, true, false, 0);
     return [X * k, Y * k];
   };
   const f = scene.face;
   const [cx, ey] = tx(16, f.ey);
   const shift = Math.round(f.dir * k * 0.8);
-  const gap = Math.round(f.ex * k * rig.sx);
+  const gap = Math.round(f.ex * k * rig.sx * (1 - 0.22 * rig.turn));
   const C = Math.round(cx);
   // left eye starts at C - gap - ew/2 (rounded), right eye mirrored about C
   const lx = Math.round(C - gap - ew / 2) + shift;
@@ -1121,9 +1342,26 @@ function drawFace(r: Raster, scene: Scene, spec: PetSpec, rig: Rig, k: number) {
   const dy = rig.eyeDy;
   const state = rig.eyes;
 
-  if (eyeKind === "visor" && state !== "closed" && state !== "happy" && state !== "x") {
+  // A robot's eyes glow on its screen; closed, happy and x eyes are drawn in the glow colour so they read on the
+  // dark visor too.
+  const robot = spec.body === "robot";
+  let ink = PUPIL;
+  if (robot) {
+    // whichever of the glow and the pupil stands out more on this robot's screen
+    const cols = slotColors(spec);
+    const screen = cols[slot(ACCENT, 2)];
+    if (contrast(cols[slot(ACC, 3)], screen) > contrast(cols[PUPIL], screen)) ink = slot(ACC, 3);
+    // on the dark visor band: the glow if it reads there, else a plain light
+    if (eyeKind === "visor") ink = contrast(cols[slot(ACC, 3)], cols[PUPIL]) > 2.6 ? slot(ACC, 3) : slot(ACC, 4);
+    if (eyeKind === "visor" && contrast(cols[ink], cols[PUPIL]) < 2.6) ink = WHITE;
+  }
+  if (eyeKind === "visor" && (state === "closed" || state === "happy" || state === "x")) {
+    for (let x = lx - 1; x < rx + ew + 1; x++) for (let y = top - 1; y < top + eh; y++) put(r, x, y, PUPIL);
+    drawEye(r, lx, top, ew, eh, -1, state, "round", dx, dy, big, ink);
+    drawEye(r, rx, top, ew, eh, 1, state, "round", dx, dy, big, ink);
+  } else if (eyeKind === "visor") {
     for (let x = lx; x < rx + ew; x++) for (let y = top; y < top + eh - 1; y++) put(r, x, y, PUPIL);
-    const glow = slot(ACC, 3);
+    const glow = ink;
     const hy = top + (state === "half" ? 1 : 0) + Math.max(0, dy);
     for (const ex of [lx, rx]) {
       put(r, ex + dx + (big ? 1 : 0), hy, glow);
@@ -1134,7 +1372,10 @@ function drawFace(r: Raster, scene: Scene, spec: PetSpec, rig: Rig, k: number) {
       }
     }
   } else {
-    for (const [side, ex] of [[-1, lx], [1, rx]] as const) drawEye(r, ex, top, ew, eh, side, state, eyeKind, dx, dy, big);
+    // turned: the far eye sits nearer the cheek and is a pixel narrower on the big sprite
+    const farW = big && rig.turn > 0.5 ? ew - 1 : ew;
+    drawEye(r, lx, top, ew, eh, -1, state, eyeKind, dx, dy, big, ink);
+    drawEye(r, rx, top, farW, eh, 1, state, eyeKind, dx, dy, big, ink);
   }
 
   // mouth
@@ -1202,6 +1443,15 @@ function drawFace(r: Raster, scene: Scene, spec: PetSpec, rig: Rig, k: number) {
   }
   // blush
   const shy = spec.personality.shyness > 0.55;
+  // 48 px: a resting cheek blush, dithered, so the face has colour without reading as a blush reaction
+  const soft = big && !rig.blush && !shy && spec.marking !== "freckles" && spec.body !== "robot" && state !== "x";
+  if (soft) {
+    const by = top + eh;
+    const bl = lx - 2;
+    const br = rx + ew;
+    for (let i = 0; i < 3; i++) if ((bl + i + by) % 2 === 0) put(r, bl + i, by, BLUSH);
+    for (let i = 0; i < 3; i++) if ((br + i + by) % 2 === 0) put(r, br + i, by, BLUSH);
+  }
   if (rig.blush || shy || spec.marking === "freckles") {
     const by = top + eh + (big ? 0 : 0);
     const bw = big ? 3 : 2;
@@ -1224,8 +1474,8 @@ function drawFace(r: Raster, scene: Scene, spec: PetSpec, rig: Rig, k: number) {
   }
 }
 
-function drawEye(r: Raster, x0: number, y0: number, w: number, h: number, side: number, state: EyeState, kind: string, dx: number, dy: number, big: boolean) {
-  const P = PUPIL;
+function drawEye(r: Raster, x0: number, y0: number, w: number, h: number, side: number, state: EyeState, kind: string, dx: number, dy: number, big: boolean, ink = PUPIL) {
+  const P = ink;
   const W = WHITE;
   if (state === "closed" || (kind === "sleepy" && state === "half")) {
     const y = y0 + h - 2;
@@ -1293,7 +1543,7 @@ function drawEye(r: Raster, x0: number, y0: number, w: number, h: number, side: 
 const GLYPHS: Record<string, string[]> = {
   dot: ["#"],
   z: ["####", "..#.", ".#..", "####"],
-  zs: ["###", ".#.", "###"],
+  zs: ["###", "..#", ".#.", "###"],
   bang: ["##", "##", "##", "..", "##"],
   bang2: ["##", "##", "##", "##", "..", "##"],
   spark: [".#.", "###", ".#."],
@@ -1317,22 +1567,26 @@ function drawFx(r: Raster, scene: Scene, rig: Rig, k: number, big: boolean) {
   const size = r.w;
   const fx = new Uint8Array(size * size);
   // fx live beside the head's top right, inside the frame
-  const ax = Math.min(size - 6, Math.round((scene.right - 1.5 + scene.face.dir) * k));
-  const ay = Math.max(2, Math.round((scene.top + rig.headDy - rig.lift - (PLANS[scene.plan].float ?? 0)) * k));
+  const [px0, py0] = posePt(rig, PLANS[scene.plan], scene.right - 1.5 + scene.face.dir, scene.top, true, false, 0);
+  const ax = Math.min(size - 6, Math.round(px0 * k));
+  const ay = Math.max(2, Math.round(py0 * k));
   for (const e of rig.fx) {
     switch (e.k) {
       case "dots": {
-        const pts = [[ax - 2, ay + 1], [ax, ay - 2], [ax + 3, ay - 4]];
+        // a thought trail: dots of 2 px (3 px for the last one on the big sprite) so it reads at 2x
+        const pts = big ? [[ax - 1, ay - 1], [ax + 2, ay - 5], [ax + 4, ay - 10]] : [[ax - 1, ay - 1], [ax + 1, ay - 4], [ax + 3, ay - 7]];
         for (let i = 0; i < e.n && i < 3; i++) {
-          const g = big && i === 2 ? ["##", "##"] : GLYPHS.dot;
-          stamp(fx, size, g, Math.min(size - 3, pts[i][0]), Math.max(1, pts[i][1]), WHITE);
+          const g = big && i === 2 ? ["###", "###", "###"] : ["##", "##"];
+          stamp(fx, size, g, Math.min(size - 1 - g[0].length, pts[i][0]), Math.max(1, pts[i][1]), WHITE);
         }
         break;
       }
       case "z": {
+        // a small z rises and drifts right; a bigger one follows above it
         const t = e.t;
-        stamp(fx, size, GLYPHS.zs, ax - 1 + t * 1.5 * k, Math.max(1, ay - t * 2.5 * k), WHITE);
-        if (t > 0.4) stamp(fx, size, big ? GLYPHS.z : GLYPHS.zs, Math.min(size - 6, ax + 2 + t * k), Math.max(1, ay - 3 - t * 2 * k), WHITE);
+        const zx = Math.min(size - 5, ax - 2 + Math.round(t * 2 * k));
+        stamp(fx, size, GLYPHS.zs, zx, Math.max(1, ay - Math.round(t * 3 * k)), WHITE);
+        if (t > 0.35) stamp(fx, size, big ? GLYPHS.z : GLYPHS.zs, Math.min(size - (big ? 6 : 5), zx + 2), Math.max(1, ay - 6 * k - Math.round((t - 0.35) * 2 * k)), WHITE);
         break;
       }
       case "bang": {
@@ -1450,36 +1704,55 @@ function poseRigs(spec: PetSpec): Record<PetPose, Rig[]> {
   ];
   const lift = floaty ? [0, -0.6, -1, -0.6] : [0, 0, 0, 0];
   const idle = breathe().map((r, i) => ({ ...r, lift: lift[i] }));
-  const walkCycle = (run: boolean): Rig[] => {
-    const n = run ? 4 : 6;
-    const out: Rig[] = [];
-    for (let i = 0; i < n; i++) {
-      const ph = (i / n) * Math.PI * 2;
-      const up = run ? [1.4, 0.3, 1.4, 0.3][i] : [0, 1, 0.4, 0, 1, 0.4][i];
-      const lf = Math.max(0, Math.sin(ph)) * (run ? 2 : 1.4);
-      const rf = Math.max(0, -Math.sin(ph)) * (run ? 2 : 1.4);
-      out.push(rig({
-        face: run ? 2 : 2,
-        lift: legless ? (floaty ? up * 0.6 : 0) : up,
-        sy: legless && !floaty ? [1, 0.92, 1.05, 1][i % 4] : 1,
-        sx: legless && !floaty ? [1, 1.06, 0.96, 1][i % 4] : 1,
-        headDx: run ? 0.8 : 0.4,
-        headDy: run ? 0.5 : 0,
-        feet: [Math.round(lf), Math.round(rf)],
-        feetDx: [Math.cos(ph) * (run ? 1.6 : 1), -Math.cos(ph) * (run ? 1.6 : 1)],
-        arms: run ? [i % 2, (i + 1) % 2] : [0, 0],
-        ear: run ? -0.8 : -0.2,
-        tail: Math.sin(ph) * (run ? 0.4 : 0.8),
-        wing: run ? (i % 2) * 0.6 : 0,
-        ms: run ? Math.round(walkMs * 0.65) : walkMs,
-      }));
-    }
-    return out;
-  };
+  const quad = isQuad(spec);
+  // Walk: 6 frames, contact → down → passing for each side, the body 1 px lower on the down frames.
+  // A leg's (dx, lift) over the cycle; the other side runs half a cycle later.
+  const WALK_DX = [1.5, 0.5, -0.5, -1.5, -0.6, 0.8];
+  const WALK_LIFT = [0, 0, 0, 0, 1, 1.6];
+  const WALK_BOB = [0, 1, 0, 0, 1, 0];
+  const walkCycle = (): Rig[] =>
+    [0, 1, 2, 3, 4, 5].map((i) => {
+      const j = (i + 3) % 6;
+      const a: [number, number] = [WALK_DX[i], WALK_LIFT[i]];
+      const c: [number, number] = [WALK_DX[j], WALK_LIFT[j]];
+      const base: Partial<Rig> = {
+        turn: 1, face: quad ? 2.4 : 2, bob: legless ? 0 : WALK_BOB[i], headDx: quad ? 1.9 : 1, headDy: quad ? 1.2 + (i === 2 || i === 5 ? -0.4 : 0) : 0,
+        ear: -0.3 + (WALK_BOB[i] ? -0.3 : 0), tail: [0.4, 0, -0.4, -0.4, 0, 0.4][i] - 0.6, ms: walkMs,
+      };
+      if (quad) return rig({ ...base, legs: [a, c, c, a] });
+      if (floaty) return rig({ ...base, lift: [0, -0.5, -1, -0.5, 0, 0.5][i] + 0.6, lean: 0.05, tail: [1, 0.5, 0, -0.5, 0, 0.5][i] });
+      if (legless) return rig({ ...base, sy: [1, 0.92, 1.05, 1, 0.92, 1.05][i], sx: [1, 1.07, 0.96, 1, 1.07, 0.96][i], lean: [0, 0.04, 0.08, 0, 0.04, 0.08][i] });
+      return rig({
+        ...base, lean: 0.05, feet: [Math.round(a[1]), Math.round(c[1])], feetDx: [a[0], c[0]], swing: -a[0] / 1.5,
+        wing: spec.body === "bird" || spec.body === "owl" ? [0, 0.2, 0, 0, 0.2, 0][i] : 0,
+      });
+    });
+  // Run: 4 frames, a longer stride, a flight frame and a forward lean.
+  const RUN_F: [number, number][] = [[2.6, 0], [1.2, 0], [-1.6, 0], [-0.4, 1.2]];
+  const RUN_B: [number, number][] = [[-2.6, 0], [-1, 1.4], [1.6, 0], [0, 0]];
+  const runCycle = (): Rig[] =>
+    [0, 1, 2, 3].map((i) => {
+      const base: Partial<Rig> = {
+        turn: 1, face: quad ? 2.6 : 2.2, lift: [1.4, 0, 0, 0.6][i], bob: legless ? 0 : [0, 0.5, 1, 0][i], headDx: quad ? 2.2 : 1.4, headDy: quad ? 1.4 : 0.4,
+        lean: quad ? 0.05 : 0.12, ear: -1, tail: [-0.8, -0.4, -0.6, -1][i], wing: (i % 2) * 0.6, ms: Math.round(walkMs * 0.62),
+      };
+      if (quad) {
+        const lag = (p: [number, number], d: number): [number, number] => [p[0] + d, p[1]];
+        return rig({ ...base, legs: [RUN_B[i], RUN_F[i], lag(RUN_B[(i + 3) % 4], 0.4), lag(RUN_F[(i + 3) % 4], 0.4)] });
+      }
+      if (legless) return rig({ ...base, lift: floaty ? [1, 0.4, 0, 0.4][i] + 0.6 : 0, sy: floaty ? 1 : [1.06, 0.9, 0.94, 1.02][i], sx: floaty ? 1 : [0.95, 1.1, 1.06, 0.98][i] });
+      const fA: [number, number][] = [[2.2, 0], [0.6, 0], [-2, 0], [-0.6, 2]];
+      const fB = (n: number) => fA[(n + 2) % 4];
+      return rig({ ...base, feet: [Math.round(fA[i][1]), Math.round(fB(i)[1])], feetDx: [fA[i][0], fB(i)[0]], swing: -fA[i][0] / 1.6 });
+    });
   const sit: Rig[] = breathe({ pose: "sit", headDy: 1 }, 1.3);
-  const sleep: Rig[] = [0, 1, 2, 3].map((i) => rig({
-    pose: "lie", eyes: "closed", headDy: 2.6 + (i === 1 || i === 2 ? 0.5 : 0), sy: i === 1 || i === 2 ? 0.97 : 1, ear: -0.8,
-    mouth: "none", fx: [{ k: "z", t: i / 3 }], ms: 700, tail: 0,
+  // Sleep: a settled loaf, head down, eyes shut, tail round the front. Breathing is a slow drift of the light
+  // band across the body (no outline moves), and a small Z rises.
+  const sleep: Rig[] = [0, 1, 2, 3, 4, 5].map((i) => rig({
+    pose: "lie", eyes: "closed", turn: quad ? 1 : 0, face: quad ? 2 : 0, headDx: quad ? 2.4 : 0,
+    headDy: quad ? 5.4 : spec.body === "frog" ? 1.6 : PLANS[spec.body]?.head ? 3.2 : 1, sy: PLANS[spec.body]?.head ? 1 : 0.9,
+    sx: PLANS[spec.body]?.head ? 1 : 1.08, ear: -1, mouth: "none", breath: [0, 0.05, 0.1, 0.12, 0.08, 0.03][i], blush: true,
+    fx: [{ k: "z", t: i / 5 }], ms: 520,
   }));
   const blink = [rig({ eyes: "half", ms: 60 }), rig({ eyes: "closed", ms: 90 }), rig({ eyes: "half", ms: 60 })];
   const look = [
@@ -1504,13 +1777,20 @@ function poseRigs(spec: PetSpec): Record<PetPose, Rig[]> {
     rig({ sy: 0.92, sx: 1.06, headDy: 0.6, ear: -0.4, ms: 90 }),
     rig({ sy: 1.03, sx: 0.98, ear: 0.2, ms: 120 }),
   ];
+  // Drag: dangling from the scruff, swinging from the top of the head, legs and arms hanging loose.
   const drag = [0, 1, 2, 1].map((i) => rig({
-    pose: "dangle", sy: 1.06, ear: 0.6, arms: [2, 2], eyes: p.shyness > 0.6 ? "x" : "wide", mouth: "o",
-    feet: [0, 0], feetDx: [[-0.6, 0, 0.6, 0][i], [-0.6, 0, 0.6, 0][i]], tail: [-1, 0, 1, 0][i], ms: 160,
+    pose: "dangle", sy: 1.1, sx: 0.96, lift: 2, ear: 0.8, arms: [0, 0], eyes: p.shyness > 0.6 ? "x" : "wide", mouth: "o",
+    lean: [-0.1, 0, 0.1, 0][i], pivot: 6, feet: [0, 0], feetDx: [[-0.4, 0, 0.4, 0][i], [-0.4, 0, 0.4, 0][i]], tail: [-1, 0, 1, 0][i], ms: 180,
   }));
-  const climb = [0, 1, 2, 3].map((i) => rig({
-    face: 2, headDx: 1, arms: i % 2 ? [1, 2] : [2, 1], feet: i % 2 ? [1, 0] : [0, 1], lift: [0, 1, 0, 1][i] * 0.5, ear: -0.2, ms: 140,
-  }));
+  // Climb: side-on against a wall on the right, paws reaching up it in turn.
+  const climb = [0, 1, 2, 3].map((i) => {
+    const up = i % 2;
+    return rig({
+      pose: "climb", turn: 1, face: 2.2, headDx: quad ? -1.2 : 1.4, headDy: -0.6, shiftX: quad ? 2 : 4, eyeDy: -1, lift: [0, 0.6, 1, 0.4][i],
+      legs: [[4.6, up ? 2.6 : 1], [5.6, up ? 9 : 11.5], [4.8, up ? 1 : 3], [5.8, up ? 12 : 9.5]],
+      arms: up ? [1, 2] : [2, 1], feet: up ? [1, 0] : [0, 1], ear: -0.2, tail: [-0.6, -0.2, 0.2, -0.2][i], ms: 150,
+    });
+  });
   const think = [0, 1, 2, 3].map((i) => rig({
     eyeDy: -1, eyeDx: 1, face: 1, headDy: -0.5, arms: [0, 1], ear: 0.2, mouth: "flat", fx: [{ k: "dots", n: Math.min(3, i + 1) }], ms: i === 3 ? 520 : 340,
   }));
@@ -1539,7 +1819,7 @@ function poseRigs(spec: PetSpec): Record<PetPose, Rig[]> {
     fx: [{ k: "heart", t: i / 2 }], ms: 220,
   }));
   return {
-    idle, blink, look, lookUp, walk: walkCycle(false), run: walkCycle(true), sit, sleep, jump, fall, land, drag, climb,
+    idle, blink, look, lookUp, walk: walkCycle(), run: runCycle(), sit, sleep, jump, fall, land, drag, climb,
     think, work, ask, happy, oops, wave, petted,
   };
 }
