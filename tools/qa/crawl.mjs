@@ -15,7 +15,7 @@
 //
 //   node tools/robust/build.mjs && node tools/qa/crawl.mjs [--surface settings,setup] [--preset alabaster-daylight]
 //        [--max 160] [--budget 150] [--workers 4] [--shots]
-//   --max is presses per window, --budget seconds per window.
+//   --max is presses per window, --budget seconds per window, --deadline seconds for the whole run.
 //
 // Output: tools/qa/out/report.json, report.md and (with --shots) one screenshot per window.
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
@@ -227,11 +227,16 @@ async function crawlSurface(browser, base, surface, preset, max, budget) {
   return res;
 }
 
+let state = { results: [], skipped: [], t0: Date.now() };
+
 async function main() {
   const only = arg("surface", "").split(",").filter(Boolean);
   const presets = arg("preset", "obsidian").split(",");
   const max = Number(arg("max", "160"));
   const budget = Number(arg("budget", "150"));
+  // The whole run's time limit in seconds: windows not reached by then are listed as skipped.
+  const deadline = Date.now() + (Number(arg("deadline", "0")) || 1e9) * 1000;
+  const skipped = [];
   const workers = Number(arg("workers", "4"));
   const surfaces = (only.length ? only : allSurfaces()).filter((s) => only.length || !SKIP.has(s));
   const jobs = presets.flatMap((p) => surfaces.map((s) => [s, p]));
@@ -240,12 +245,25 @@ async function main() {
   const browser = await launch();
   const results = [];
   const t0 = Date.now();
+  state = { results, skipped, t0 };
+  // Something can hang inside one press (a page that never settles): past the deadline, write what
+  // we have and stop, so CI gets a report instead of a cancelled job.
+  const watchdog = Number(arg("deadline", "0")) > 0 && setTimeout(() => {
+    console.log("[qa] time limit reached while a window was still busy; writing the report so far");
+    finish();
+    process.exit(process.exitCode ?? 0);
+  }, Math.max(10_000, deadline - Date.now() + 45_000));
   await Promise.all(
     Array.from({ length: Math.min(workers, jobs.length) }, async () => {
       while (jobs.length) {
         const [s, p] = jobs.shift();
+        const left = (deadline - Date.now()) / 1000;
+        if (left < 5) {
+          skipped.push(`${s} (${p})`);
+          continue;
+        }
         try {
-          const r = await crawlSurface(browser, server.base, s, p, max, budget);
+          const r = await crawlSurface(browser, server.base, s, p, max, Math.min(budget, left));
           results.push(r);
           console.log(`[qa] ${s} (${p}): ${r.pressed} pressed, ${r.crashes.length} crash, ${r.errors.length} error, ${r.dead.length} dead, ${r.covered} covered, ${r.gone} gone${r.capped ? `, ${r.capped} left (cap)` : ""}`);
         } catch (e) {
@@ -255,8 +273,15 @@ async function main() {
       }
     })
   );
+  if (watchdog) clearTimeout(watchdog);
   await browser.close();
   server.close();
+  finish();
+}
+
+/** Writes the report from `results` (also called by the watchdog with what it has so far). */
+function finish() {
+  const { results, skipped, t0 } = state;
   results.sort((a, b) => a.surface.localeCompare(b.surface) || a.preset.localeCompare(b.preset));
 
   // New problems (not in known.json) fail the run.
@@ -271,6 +296,7 @@ async function main() {
     ``,
     `${results.length} windows, ${sum("pressed")} controls pressed in ${Math.round((Date.now() - t0) / 1000)} s. ` +
       `${sum("crashes")} crashes, ${sum("errors")} errors (${fresh.length} new), ${sum("dead")} did nothing, ${sum("unnamed")} unnamed.`,
+    ...(skipped.length ? [``, `Not reached before the time limit: ${skipped.join(", ")}.`] : []),
     ``,
     `| Window | Look | Pressed | Worked | Did nothing | Crashes | Errors | Unnamed |`,
     `| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: |`,
