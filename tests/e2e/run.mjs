@@ -803,14 +803,19 @@ const SCENARIOS = [
       const take = watchErrors(br);
       await br.waitForSelector(".lb-setup[role=dialog]", { timeout: 15000 }).catch(() => { throw new Error("the browser setup did not show on first open"); });
       await shot(br, "browser-setup-welcome");
+      // Lens's own window buttons, no Windows title bar (appearance.frame "unified", the default).
+      if (!(await br.locator(".lb-setup-top .lb-winbtns .traffic-btn").count())) throw new Error("the setup shows no window buttons");
+      const decorated = await br.evaluate(() => window.__TAURI_INTERNALS__.invoke("plugin:window|is_decorated", { label: "browser" }).catch((e) => String(e)));
+      if (decorated === true) throw new Error("Lens Browser still has the Windows title bar");
       // Skip: only "seen" changes, the browser is usable.
-      await domClick(br.locator(".lb-setup-foot button", { hasText: "Skip" }));
+      await domClick(br.locator(".lb-setup-top button", { hasText: "Skip" }));
       await br.waitForSelector(".lb-setup", { state: "detached", timeout: 10000 }).catch(() => { throw new Error("Skip did not close the setup"); });
       const st1 = (await invoke(dock, "browser_state")).state.settings;
       if (!st1.setupSeen) throw new Error("Skip did not mark the setup as seen");
       for (const k of ["blockTrackers", "searchUrl"]) if (st1[k] !== before[k]) throw new Error(`Skip changed ${k}`);
       if ((st1.appearance?.tabsLayout ?? "vertical") !== (before.appearance?.tabsLayout ?? "vertical")) throw new Error("Skip changed the tab layout");
       await br.waitForSelector(".lb-addr", { timeout: 5000 }).catch(() => { throw new Error("no address bar after Skip"); });
+      if (!(await br.locator(".lb-winbtns .traffic-btn").count())) throw new Error("no window buttons in the browser's top row");
       await shot(br, "browser-setup-skipped");
       // Run it again and choose: horizontal compact tabs, no blocking, Startpage, AI kept.
       await invoke(br, "browser_settings_set", { settings: { ...st1, setupSeen: false } });
@@ -818,12 +823,14 @@ const SCENARIOS = [
       br = await waitForSurface(s, "browser", 20000);
       await br.waitForSelector(".lb-setup[role=dialog]", { timeout: 15000 });
       const next = () => domClick(br.locator(".lb-setup-foot .lb-btn-primary"));
-      await next(); // welcome → import
+      await domClick(br.locator(".lb-setup-cta .lb-btn-primary")); // welcome → import
       await br.waitForSelector(".lb-setup-option", { timeout: 5000 });
       await next(); // import (start fresh) → look
       await domClick(br.locator(".lb-setup-mode[aria-label^='Compact']"));
       await shot(br, "browser-setup-look");
-      await next(); // look → privacy
+      await next(); // look → theme
+      await br.waitForSelector(".lb-setup[data-step='theme'] .lb-theme", { timeout: 5000 });
+      await next(); // theme → privacy
       await domClick(br.locator(".lb-setup-toggle[aria-label='Block ads and trackers']"));
       await domClick(br.locator(".lb-setup-engine", { hasText: "Startpage" }).locator("input"));
       await next(); // privacy → ai
