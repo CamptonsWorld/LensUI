@@ -7,6 +7,10 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 ## [Unreleased]
 
+### Removed
+
+- The small round × that appeared on a running app's Dock icon when you hovered it. It was too easy to hit by accident. Close apps from the icon's right-click menu (Close window / Close all windows) or from the hover card.
+
 ## [0.5.1] - 2026-12-02
 
 Lens moved to github.com/CamptonsWorld/LensUI. This update points the app, its updates and its website there.

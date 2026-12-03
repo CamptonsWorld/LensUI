@@ -3,7 +3,6 @@
 // Dock decides what the item is (`DockItemView`) and what its gestures do; this file owns the
 // markup, so every style's CSS sees the same elements in the same order.
 import React from "react";
-import { X } from "lucide-react";
 import type { RunningWindow } from "../types/lens";
 import { windowMarkClass } from "./marks";
 import { dockBadgeLabel, pickBadge } from "./model";
@@ -19,8 +18,6 @@ export interface DockItemView {
   name: string;
   /** Start of the icon's accessible name (the state and badge are added here). */
   ariaName: string;
-  /** What the hover × closes, by name. */
-  closeName: string;
   wins: RunningWindow[];
   primaryWin?: RunningWindow;
   icon: React.ReactNode;
@@ -50,7 +47,6 @@ export interface DockAppItemProps {
   onPointerDown: (e: React.PointerEvent) => void;
   onHover: (el: HTMLElement) => void;
   onLeave: () => void;
-  onCloseAll: () => void;
   onActivate: () => void;
   onContextMenu: (e: React.MouseEvent<HTMLButtonElement>) => void;
   onAuxClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
@@ -63,7 +59,7 @@ const BADGE_CLASS = {
   windows: "dock-instance-badge",
 } as const;
 
-export function DockAppItem({ view, dragging, dragOver, fileDrop, launching, pulsing, showLabels, isBar, onWheel, onPointerDown, onHover, onLeave, onCloseAll, onActivate, onContextMenu, onAuxClick }: DockAppItemProps) {
+export function DockAppItem({ view, dragging, dragOver, fileDrop, launching, pulsing, showLabels, isBar, onWheel, onPointerDown, onHover, onLeave, onActivate, onContextMenu, onAuxClick }: DockAppItemProps) {
   const { wins, primaryWin, urgent } = view;
   const pinned = view.pinnedId !== undefined;
   const running = wins.length > 0 || !!view.lensOpen;
@@ -83,21 +79,8 @@ export function DockAppItem({ view, dragging, dragOver, fileDrop, launching, pul
       onMouseLeave={onLeave}
     >
       {pinned && !view.hasHoverCard && <span className="dock-tooltip">{view.name}</span>}
-      {wins.length > 0 && (
-        <button
-          type="button"
-          className="dock-close-badge"
-          data-weight="medium"
-          aria-label={`Close ${view.closeName}`}
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={(e) => {
-            e.stopPropagation();
-            onCloseAll();
-          }}
-        >
-          <X size={9} strokeWidth={3} />
-        </button>
-      )}
+      {/* No hover × on the icon: it was too easy to hit by accident. Close from the right-click
+          menu or the hover card. */}
       <button
         type="button"
         aria-label={`${view.ariaName}${state}${dockBadgeLabel(view.unread, wins.length)}`}

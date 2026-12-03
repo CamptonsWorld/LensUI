@@ -12,7 +12,7 @@
 //   node tests/e2e/switch.mjs     (E2E debug build; needs Playwright and Notepad)
 import { spawn, execFileSync } from "node:child_process";
 import { readFileSync, mkdirSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { startLens, page, invoke, sleep, lensCount } from "./lens.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
@@ -82,6 +82,14 @@ function checkWindowsStayed(list, label) {
     cfg.func = { ...(cfg.func || {}), hideNativeTaskbar: false };
     writeFileSync(cfgPath, JSON.stringify(cfg, null, 2));
   }
+  // Updates off. The runner's checkout is a source folder, so a minute after start Lens compares
+  // it with origin/main and toasts "Lens main <sha> is available" (win_update.rs
+  // start_source_check). That lands ~67 s into the 70 s switch sample and reads as a window popping
+  // up during the switch. The switch is what this file checks, not the update toast.
+  const updPath = join(process.env.APPDATA || "", "LensUI", "updates.json");
+  mkdirSync(dirname(updPath), { recursive: true });
+  const upd = existsSync(updPath) ? JSON.parse(readFileSync(updPath, "utf8")) : {};
+  writeFileSync(updPath, JSON.stringify({ ...upd, mode: "off" }, null, 2));
 }
 // A known start: the Windows taskbar shown, as on a normal PC (earlier steps can leave it hidden).
 // Lens, set not to hide it, must then leave it, and the work area, alone.
