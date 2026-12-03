@@ -152,7 +152,7 @@ AI presence is a setting, not a personality forced on everyone. The ladder (used
 |---|---|---|
 | **Off** | Nothing. No model loaded, no pet. | anything that costs tokens; pets until someone adopts one |
 | **Resting** | The orb or pet sits in its home, still. Wakes only when called. | the Lens orb |
-| **Passive** | Small idle life (breathing, a blink), reacts when you hover or call it, never moves on its own. | a newly adopted pet (Resting reads as broken for a new pet) |
+| **Passive** | Small idle life (breathing, a blink, a nap, a few steps around its spot), reacts when you hover or call it, never wanders off. | a newly adopted pet (Resting reads as broken for a new pet) |
 | **Lively** | Walks, reacts to what you do (a download finishing, a snip), offers one hint at a time. | |
 | **Showtime** | Full animation, roams the desktop, celebrates, plays. Pauses for fullscreen, games, meetings and battery saver. | opt-in |
 

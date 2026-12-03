@@ -51,6 +51,9 @@ pub fn facts(call: &Call, site: Option<&str>) -> CallFacts {
         Call::App { launch: false, .. } => f("close_app"),
         Call::Shelf(ShelfAction::Add { .. }) => f("clipboard"),
         Call::Shelf(_) => CallFacts { action: "read", url: None, reads_untrusted: Some("Shelf items") },
+        // Pet names on the shelf may have been written by another AI app.
+        Call::PetList => CallFacts { action: "read", url: None, reads_untrusted: Some("pet names") },
+        Call::PetCreate(_) => f("settings_write"),
         Call::Browser(b) => match b {
             BrowserCall::Tabs => f("read"),
             BrowserCall::Read { .. } => CallFacts { action: "read", url: site_url(), reads_untrusted: Some("a web page") },
