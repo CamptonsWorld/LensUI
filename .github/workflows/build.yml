@@ -157,6 +157,10 @@ jobs:
       - name: Motion lint (ratchet)
         run: node tools/polish/motion-lint.mjs
 
+      # docs/VOICE_AND_STYLE.md §4: generic-AI and marketing phrases in words people read. Seconds, no deps.
+      - name: Voice lint
+        run: node tools/polish/voice-lint.mjs
+
   parity:
     name: Visual parity (headless render)
     if: github.event_name != 'pull_request' || (contains(github.event.pull_request.labels.*.name, 'ready') && !github.event.pull_request.draft && (github.event.action != 'labeled' || github.event.label.name == 'ready'))

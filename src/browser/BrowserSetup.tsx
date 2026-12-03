@@ -294,7 +294,7 @@ export function BrowserSetup({ settings, seed, live, buttons, onPreview, onFinis
           <div className="lb-setup-col lb-setup-hello">
             <span className="lb-mark-orb lb-setup-orb" aria-hidden data-reveal><LensCloud /></span>
             {h1(TITLES.welcome)}
-            <p className="lb-setup-lead" data-reveal>A calm browser with an AI beside the page that asks before it acts.</p>
+            <p className="lb-setup-lead" data-reveal>A calm browser that's part of your desktop. Ask Lens anything about a page, or let it do the clicking.</p>
             <div className="lb-setup-cta" data-reveal>
               <button className="lb-btn lb-btn-primary lb-btn-lg" data-weight="heavy" onClick={() => go(1)}>Get started <ArrowRight size={16} /></button>
               <button className="lb-btn lb-btn-ghost lb-btn-lg" data-weight="medium" onClick={() => tourGo(1)}><Compass size={16} /> Take the tour</button>
@@ -393,13 +393,13 @@ export function BrowserSetup({ settings, seed, live, buttons, onPreview, onFinis
             {h1(TITLES.ai)}
             <label className="lb-setup-switch" data-reveal>
               <span className="lb-setup-switch-icon" aria-hidden><Sparkles size={20} /></span>
-              <span><b>AI beside the page</b><span className="lb-setup-sub">Ask about a page, summarise it, or hand it a task. It stops for your OK first.</span></span>
-              <button type="button" role="switch" aria-checked={draft.aiEnabled} aria-label="AI beside the page" data-weight="medium" className={`lb-setup-toggle${draft.aiEnabled ? " is-on" : ""}`} onClick={() => set({ aiEnabled: !draft.aiEnabled })} />
+              <span><b>Ask Lens about any page</b><span className="lb-setup-sub">Ask about a page, get the short version, or let Lens do a task. Anything that submits, books, sends or pays waits for you.</span></span>
+              <button type="button" role="switch" aria-checked={draft.aiEnabled} aria-label="Ask Lens about any page" data-weight="medium" className={`lb-setup-toggle${draft.aiEnabled ? " is-on" : ""}`} onClick={() => set({ aiEnabled: !draft.aiEnabled })} />
             </label>
             <p className="lb-setup-sub" data-reveal>{draft.aiEnabled ? `It uses ${seed?.provider ?? "the model you picked in Settings › Lens Magic"} (local models work too).` : "Off: no AI buttons, menus or panels in Lens Browser."}</p>
             <details className="lb-setup-sends" data-reveal>
               <summary>More</summary>
-              <p className="lb-setup-sub">It never handles passwords, and it stops before it submits, books, sends or pays. Your own Claude Code or Codex can use Lens through MCP (Settings › Lens Magic › MCP); every action still goes through Lens's approval card.</p>
+              <p className="lb-setup-sub">Passwords stay yours. Your own Claude Code or Codex can use Lens through MCP (Settings › Lens Magic › MCP); every action still goes through Lens's approval card.</p>
             </details>
           </div>
         ) : null}

@@ -616,7 +616,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           await navigator.clipboard.writeText(plan.text);
           return flash(plan.toast);
         case "ai":
-          if (!aiOn) return flash("Turn on the AI helper to use this");
+          if (!aiOn) return flash("Turn on the AI panel to use this");
           setPanel("ask");
           setQuick({ prompt: plan.prompt, selection: plan.selection, url: ev.url, title: ev.title, page: plan.page });
           return;
@@ -646,7 +646,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           return void openGlance(plan.url);
         case "panel":
           if (aiOn && ai.transcripts) setPanel("transcript");
-          else flash("Turn on transcripts in the AI helper settings");
+          else flash("Turn on transcripts in Lens Browser's AI settings");
           return;
         case "speak": {
           const synth = window.speechSynthesis;

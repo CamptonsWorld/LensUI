@@ -83,7 +83,7 @@ export function summary(d: SetupDraft, original: BrowserSettings): string[] {
     `${STOCK_THEMES.find((t) => t.id === d.theme)?.label ?? "Lens"} theme`,
     d.blockTrackers ? "Lens blocks ads and trackers" : "Ads and trackers are not blocked",
     `Search with ${engine}${d.searchUrl === original.searchUrl ? " (unchanged)" : ""}`,
-    d.aiEnabled ? "AI panel on: it asks before it acts" : "AI off: no AI features in Lens Browser",
+    d.aiEnabled ? "AI panel on: ask about any page, or hand Lens a task" : "AI off: no AI features in Lens Browser",
   ];
 }
 
@@ -102,7 +102,7 @@ export const SENDS: { what: string; to: string; when: string }[] = [
 
 /** What is new in Lens Browser, for the welcome (one line each, in plain words). */
 export const NOVEL: { id: string; title: string; line: string }[] = [
-  { id: "ai", title: "An AI beside every page", line: "Ask about a page, summarise it, or hand it a task. It stops for your OK first." },
+  { id: "ai", title: "Ask about any page", line: "Get the short version, compare tabs, or hand Lens a task. Bookings and payments wait for you." },
   { id: "magic", title: "Magic right-click", line: "Right-click anything, on a page or your desktop, to explain, translate or save it." },
   { id: "brain", title: "Context that keeps up", line: "Add pages, files and notes to Lens's context, so answers fit what you're doing." },
   { id: "agents", title: "Bring your own agents", line: "Claude Code, Codex or a local model can drive Lens through MCP, with approvals." },

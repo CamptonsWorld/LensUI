@@ -52,6 +52,9 @@ export interface AiConfig {
   /** How "claude" reaches Claude: "key" (API key, answers in Lens), "app" (Claude for Windows,
    *  your Claude plan) or "code" (Claude Code, your Claude plan). src/lensmagic/connectAi.ts. */
   claude_via: ClaudeVia;
+  /** Read the person's living notes (%APPDATA%\LensUI\living.md) as background on every ask.
+   *  Off by default; Lens never writes the notes on its own. src/lensmagic/livingNotes.ts. */
+  living_context: boolean;
 }
 
 export type ClaudeVia = "key" | "app" | "code";
@@ -80,6 +83,7 @@ export const DEFAULT_AI_CONFIG: AiConfig = {
   cloud_preset: "openai",
   cloud_model: "",
   claude_via: "key",
+  living_context: false,
 };
 
 /** Only attach what the user chose to share; every field is optional. */
