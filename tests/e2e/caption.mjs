@@ -147,7 +147,7 @@ try {
           if (seenAt === null) seenAt = Date.now() - t0;
           worst = Math.max(worst, o.worst);
           if (o.badRows > 0 && bad++ === 0) {
-            fail(`${name} (${state}): ${o.badRows} of ${o.rows} overlay rows differ from the title bar by up to ${o.worst}`);
+            fail(`${name} (${state}): ${o.badRows} of ${o.rows} overlay rows differ from the title bar by up to ${o.worst} (row ${o.worstRow}: overlay #${o.overlayRgb}, title bar #${o.titleRgb})`);
             await shot(o, state);
           }
         }
@@ -172,7 +172,14 @@ try {
         if (v.maxStaleMs > STALE_MS) bad.push(`out of place for ${v.maxStaleMs} ms (${v.firstStale})`);
         if (drag && v.moved === false) bad.push("the drag didn't move the window");
         if (v.settleMs < 0 || v.settleMs > SETTLE_MS) bad.push(v.settleMs < 0 ? "not back in place after the window came to rest" : `back in place only after ${v.settleMs} ms`);
-        if (bad.length) fail(`${name} ${label}: ${bad.join("; ")}`);
+        if (bad.length) {
+          fail(`${name} ${label}: ${bad.join("; ")}`);
+          // The engine's own account of that moment.
+          try {
+            const lines = readFileSync(traceFile, "utf8").trim().split("\n").filter((l) => { const t = Number(l.split(" ")[0]); return t >= v.tick0 - 300 && t <= v.tick1; });
+            for (const l of lines.slice(0, 40)) console.log(`       trace ${Number(l.split(" ")[0]) - v.tick0} ms: ${l.slice(l.indexOf(" ") + 1)}`);
+          } catch {}
+        }
         console.log(`${bad.length ? "FAIL" : "ok  "} ${name} ${label}: longest out of place ${v.maxStaleMs} ms, back in ${v.settleMs} ms (${v.samples} samples, ${v.stale} stale)`);
       };
       check("move by code", await h(`movewatch ${win} 9 4 24`));

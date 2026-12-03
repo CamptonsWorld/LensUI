@@ -122,11 +122,12 @@ public static class Cap {
       RECT r; GetWindowRect(o, out r);
       int w = r.R - r.L, h = r.B - r.T;
       if (w <= 0 || h <= 0) continue;
-      IntPtr t = IntPtr.Zero;
-      foreach (var c in targets) { var f = Frame(c); if (Math.Abs(f.R - r.R) <= 2 && Math.Abs(f.T - r.T) <= 2) { t = c; break; } }
+      // The engine names each overlay's window on it (LensCaptionTarget); geometry is the fallback.
+      IntPtr t = GetPropW(o, "LensCaptionTarget");
+      if (t == IntPtr.Zero) foreach (var c in targets) { var f = Frame(c); if (Math.Abs(f.R - r.R) <= 2 && Math.Abs(f.T - r.T) <= 2) { t = c; break; } }
       // The title bar just left of the overlay (40 px, starting 6 px out) on every row.
       int sx = r.L - 46, sw = 40;
-      int worst = 0, bad = 0, rows = 0;
+      int worst = 0, bad = 0, rows = 0, wy = -1, wo = 0, ws = 0;
       using (var bmp = new Bitmap(w + 46, h, PixelFormat.Format32bppArgb)) {
         using (var g = Graphics.FromImage(bmp)) g.CopyFromScreen(sx, r.T, 0, 0, bmp.Size);
         for (int y = 0; y < h; y++) {
@@ -134,13 +135,15 @@ public static class Cap {
           for (int x = 0; x < sw; x++) strip.Add(bmp.GetPixel(x, y).ToArgb() & 0xFFFFFF);
           var row = new int[w];
           for (int x = 0; x < w; x++) row[x] = bmp.GetPixel(46 + x, y).ToArgb() & 0xFFFFFF;
-          int d = D(Mode(row), Median(strip));
-          worst = Math.Max(worst, d); if (d > 2) bad++; rows++;
+          int mo = Mode(row), me = Median(strip);
+          int d = D(mo, me);
+          if (d > worst) { worst = d; wy = y; wo = mo; ws = me; }
+          if (d > 2) bad++; rows++;
         }
       }
       if (!first) sb.Append(","); first = false;
       string tc = t == IntPtr.Zero ? "" : Class(t).Replace("\\", "\\\\").Replace("\"", "'");
-      sb.Append("{\"x\":" + r.L + ",\"y\":" + r.T + ",\"w\":" + w + ",\"h\":" + h + ",\"target\":" + t.ToInt64() + ",\"targetClass\":\"" + tc + "\",\"targetPid\":" + (t == IntPtr.Zero ? 0 : Pid(t)) + ",\"rows\":" + rows + ",\"worst\":" + worst + ",\"badRows\":" + bad + "}");
+      sb.Append("{\"x\":" + r.L + ",\"y\":" + r.T + ",\"w\":" + w + ",\"h\":" + h + ",\"target\":" + t.ToInt64() + ",\"targetClass\":\"" + tc + "\",\"targetPid\":" + (t == IntPtr.Zero ? 0 : Pid(t)) + ",\"rows\":" + rows + ",\"worst\":" + worst + ",\"badRows\":" + bad + ",\"worstRow\":" + wy + ",\"overlayRgb\":\"" + wo.ToString("X6") + "\",\"titleRgb\":\"" + ws.ToString("X6") + "\"}");
     }
     sb.Append("]}");
     return sb.ToString();
@@ -148,6 +151,7 @@ public static class Cap {
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr GetPropW(IntPtr h, string name);
   [DllImport("user32.dll")] public static extern IntPtr SendMessageTimeoutW(IntPtr h, uint m, IntPtr w, IntPtr l, uint f, uint t, out IntPtr r);
   [DllImport("winmm.dll")] public static extern uint timeBeginPeriod(uint p);
+  [DllImport("kernel32.dll")] public static extern ulong GetTickCount64();
 
   public static IntPtr OverlayOf(IntPtr target) {
     IntPtr found = IntPtr.Zero;
@@ -197,8 +201,9 @@ public static class Cap {
     }
     public void For(double ms) { double end = Sw.Elapsed.TotalMilliseconds + ms; while (Sw.Elapsed.TotalMilliseconds < end) { Sample(); System.Threading.Thread.Sleep(1); } }
     public void End() { MotionEnd = Sw.Elapsed.TotalMilliseconds; Settle = -1; }
+    public ulong Tick0 = GetTickCount64();
     public string Json(string extra) {
-      return "{\"samples\":" + Samples + ",\"stale\":" + Stale + ",\"shown\":" + Shown + ",\"maxStaleMs\":" + (int)Math.Ceiling(MaxStale) + ",\"settleMs\":" + (int)Settle + ",\"endShown\":" + (EndShown ? "true" : "false") + ",\"firstStale\":\"" + FirstStale + "\"" + extra + "}";
+      return "{\"tick0\":" + Tick0 + ",\"tick1\":" + GetTickCount64() + ",\"samples\":" + Samples + ",\"stale\":" + Stale + ",\"shown\":" + Shown + ",\"maxStaleMs\":" + (int)Math.Ceiling(MaxStale) + ",\"settleMs\":" + (int)Settle + ",\"endShown\":" + (EndShown ? "true" : "false") + ",\"firstStale\":\"" + FirstStale + "\"" + extra + "}";
     }
   }
   static Watch Start(IntPtr t) { timeBeginPeriod(1); var w = new Watch(); w.T = t; w.Ov = OverlayOf(t); w.For(150); return w; }

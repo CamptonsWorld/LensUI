@@ -73,6 +73,11 @@ static EXCLUDED: std::sync::RwLock<Vec<String>> = std::sync::RwLock::new(Vec::ne
 /// window lets the overlay follow the caption until it settles.
 const SETTLE_AFTER_EVENT_MS: u64 = 1_400;
 const SETTLE_AFTER_CONFIG_MS: u64 = 2_500;
+/// A settling, showing overlay's title bar is re-read at most this often.
+const READ_GAP_MS: u64 = 120;
+/// The frame-rate tick only runs a sync (with its screen reads) once no tracked window has moved
+/// for this long.
+const MOTION_GAP_MS: u64 = 60;
 
 fn now_ms() -> u64 {
     static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
@@ -110,7 +115,7 @@ static HOLD_ENABLED: AtomicBool = AtomicBool::new(false);
 unsafe fn nc_hit(hwnd: HWND, x: i32, y: i32) -> u32 {
     let mut res: usize = 0;
     let lp = (((y as i16 as u16 as u32) << 16) | (x as i16 as u16 as u32)) as i32 as isize;
-    let ok = SendMessageTimeoutW(hwnd, WM_NCHITTEST, WPARAM(0), LPARAM(lp), SMTO_ABORTIFHUNG, 40, Some(&mut res));
+    let ok = SendMessageTimeoutW(hwnd, WM_NCHITTEST, WPARAM(0), LPARAM(lp), SMTO_ABORTIFHUNG, 20, Some(&mut res));
     if ok.0 == 0 {
         0
     } else {
@@ -159,6 +164,9 @@ struct CaptionSlot {
     /// The window frame (and scale, maximised state) the overlay was placed for
     /// (`caption_track::verdict` compares every look at the window with it).
     placed: Geo,
+    /// When the title bar under the overlay was last read (reads of a settled, showing overlay are
+    /// spaced `READ_GAP_MS` apart).
+    last_read_ms: u64,
 }
 
 thread_local! {
@@ -193,6 +201,13 @@ thread_local! {
     /// Reads under visible overlays that came back showing Lens's own dots, in a row. After a few,
     /// see-through reads are off for this run (older Windows) and only hidden reads are used.
     static LEAKS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    /// Windows whose title bar must be read on the next sync (it was just focused or unfocused, or
+    /// dropped after a drag), whatever their spacing.
+    static FORCE: RefCell<HashSet<isize>> = RefCell::new(HashSet::new());
+    /// When a tracked window last moved or changed: syncs with screen reads wait until things have
+    /// been still for `MOTION_GAP_MS`, so the engine is always free to follow the next move.
+    static LAST_MOTION: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    static PREV_FG: std::cell::Cell<isize> = const { std::cell::Cell::new(0) };
     /// Per window: the screen check of the colour Lens set (`caption_known::Check`), and the
     /// window size it was made at (a resize starts it afresh).
     static CHECKS: RefCell<HashMap<isize, (known::Check, i32, i32, u32)>> = RefCell::new(HashMap::new());
@@ -471,13 +486,39 @@ unsafe fn read_under_batch(asks: &[UnderAsk]) -> Vec<Under> {
     if !excluded.is_empty() {
         let _ = DwmFlush();
     }
+    // One screen read for the whole batch where the area is reasonable (reading the screen back is
+    // the slow part, not its size), else one per overlay.
+    let readable = |a: &UnderAsk| !(a.visible && !excluded.contains(&a.overlay)) && a.w > 0 && a.h > 0;
+    let (mut bx0, mut by0, mut bx1, mut by1) = (i32::MAX, i32::MAX, i32::MIN, i32::MIN);
+    for a in asks.iter().filter(|a| readable(a)) {
+        bx0 = bx0.min(a.x);
+        by0 = by0.min(a.y);
+        bx1 = bx1.max(a.x + a.w);
+        by1 = by1.max(a.y + a.h);
+    }
+    let big = if bx1 > bx0 && by1 > by0 && ((bx1 - bx0) as i64) * ((by1 - by0) as i64) <= 4_000_000 {
+        capture(bx0, by0, bx1 - bx0, by1 - by0).map(|b| (b, (bx1 - bx0) as usize))
+    } else {
+        None
+    };
     let mut out = Vec::with_capacity(asks.len());
     for a in asks {
-        if a.visible && !excluded.contains(&a.overlay) {
+        if !readable(a) {
             out.push(Under { key: a.key, rows: None, through: true, leaked: true });
             continue;
         }
-        let block = capture(a.x, a.y, a.w, a.h);
+        let block = match &big {
+            Some((b, bw)) => {
+                let (ox, oy) = ((a.x - bx0) as usize, (a.y - by0) as usize);
+                let mut v = Vec::with_capacity((a.w * a.h) as usize);
+                for y in 0..a.h as usize {
+                    let start = (oy + y) * bw + ox;
+                    v.extend_from_slice(&b[start..start + a.w as usize]);
+                }
+                Some(v)
+            }
+            None => capture(a.x, a.y, a.w, a.h),
+        };
         let mut rows = block.as_ref().and_then(|b| track::rows_under(b, a.w as usize, a.h as usize));
         let mut leaked = block.is_none();
         if a.visible {
@@ -524,6 +565,16 @@ fn painted_dots(w: i32, pad: i32, h: i32, rows: &[u32], order: u8, style: u8, si
         .collect()
 }
 
+/// A sync, traced when it takes long enough to hold up the next move.
+unsafe fn timed_sync(mode: Resample, why: &str) {
+    let t0 = std::time::Instant::now();
+    sync_all_windows(mode);
+    let ms = t0.elapsed().as_millis();
+    if ms >= 12 {
+        trace(|| format!("slow sync ({why}) {ms} ms"));
+    }
+}
+
 /// Diagnostics for the real-app test (`tests/e2e/caption.mjs`): one line per decision, written
 /// only when `LENS_CAPTION_TRACE` names a file.
 fn trace(msg: impl FnOnce() -> String) {
@@ -535,7 +586,8 @@ fn trace(msg: impl FnOnce() -> String) {
     if let Some(m) = f {
         if let Ok(mut file) = m.lock() {
             use std::io::Write;
-            let _ = writeln!(file, "{} {}", now_ms(), msg());
+            // Windows' tick clock, so the test can line these up with its own samples.
+            let _ = writeln!(file, "{} {}", unsafe { windows::Win32::System::SystemInformation::GetTickCount64() }, msg());
         }
     }
 }
@@ -734,8 +786,14 @@ unsafe fn enum_targets_cb_guarded(hwnd: HWND, lparam: LPARAM) -> BOOL {
         return BOOL(1);
     }
     let cached = PROBES.with(|p| p.borrow().get(&key).copied());
+    // Probing asks the window dozens of questions; a window that is still changing (its overlay is
+    // hidden until it is still) or being dragged is busy answering its own move, and the answers
+    // would be stale anyway. Ask once it is still.
+    let unsettled = SLOTS.with(|s| s.borrow().get(&key).is_some_and(|sl| now_ms() < sl.quiet_until_ms)) || DRAGGING.with(|d| d.borrow().contains(&key));
     let probed = match cached {
         Some((w, h, d, r)) if w == win_w && h == win_h && d == dpi => r,
+        Some((_, _, _, r)) if unsettled => r,
+        None if unsettled => None,
         _ => {
             let r = paint::probe_caption_buttons(|x, y| nc_hit(hwnd, x, y), rect.right, rect.top, dpi as f32 / 96.0);
             PROBES.with(|p| p.borrow_mut().insert(key, (win_w, win_h, dpi, r)));
@@ -926,6 +984,23 @@ unsafe fn look(hwnd: HWND) -> track::Seen {
         dpi: GetDpiForWindow(hwnd).max(96),
         zoomed: IsZoomed(hwnd).as_bool(),
     })
+}
+
+/// Reads these windows' title bars on the next sync and keeps re-reading them while they settle
+/// (focus, unfocus and a drop change a title bar; other windows' don't).
+unsafe fn force_read(keys: &[isize], settle_ms: u64) {
+    let now = now_ms();
+    for &k in keys {
+        if k == 0 {
+            continue;
+        }
+        FORCE.with(|f| f.borrow_mut().insert(k));
+        SLOTS.with(|s| {
+            if let Some(sl) = s.borrow_mut().get_mut(&k) {
+                sl.settle_until_ms = sl.settle_until_ms.max(now + settle_ms);
+            }
+        });
+    }
 }
 
 /// The frame-rate check (`caption_track::FAST_TICK_MS`) runs while anything changed recently.
@@ -1224,6 +1299,7 @@ unsafe fn sync_all_windows(mode: Resample) {
             hidden_ms: now.saturating_sub(HIDDEN_SETTLE_MS),
             inset: target.inset,
             placed: target.geo,
+            last_read_ms: 0,
         };
         let new_cover = || {
             if target.side == SIDE_LEFT {
@@ -1293,9 +1369,19 @@ unsafe fn sync_all_windows(mode: Resample) {
         let quiet = now < slot.quiet_until_ms;
         // Hidden for long enough that the screen no longer shows it: the area under it is readable.
         let hidden_readable = !slot.shown && now >= slot.hidden_ms + HIDDEN_SETTLE_MS;
+        let forced = FORCE.with(|f| f.borrow_mut().remove(&key));
         let read = !quiet
             && !dragging
-            && (is_new_slot || size_changed || hidden_readable || matches!(mode, Resample::All { .. }) || now < slot.settle_until_ms || rr_key == Some(key));
+            && (forced
+                || is_new_slot
+                || size_changed
+                || hidden_readable
+                || matches!(mode, Resample::All { .. })
+                || (now < slot.settle_until_ms && now >= slot.last_read_ms + READ_GAP_MS)
+                || rr_key == Some(key));
+        if read {
+            slot.last_read_ms = now;
+        }
         if read {
             let rows = rows_of(key, slot.h, slot.bg_rgb);
             asks.push(UnderAsk {
@@ -1486,6 +1572,10 @@ unsafe fn win_event_cb_guarded(
     _thread: u32,
     _time: u32,
 ) {
+    let late = windows::Win32::System::SystemInformation::GetTickCount().wrapping_sub(_time);
+    if late > 15 && late < 60_000 && (event == EVENT_OBJECT_LOCATIONCHANGE || event == EVENT_SYSTEM_FOREGROUND || event == EVENT_SYSTEM_MOVESIZESTART) {
+        trace(|| format!("late event {event:#x} by {late} ms"));
+    }
     if event == EVENT_OBJECT_REORDER {
         // Something changed the stacking order: put every overlay back directly above its window
         // now (a cheap look, no screen read).
@@ -1508,6 +1598,7 @@ unsafe fn win_event_cb_guarded(
     let now = now_ms();
     match event {
         EVENT_SYSTEM_MOVESIZESTART => {
+            LAST_MOTION.with(|m| m.set(now));
             // The person grabbed the window to move or size it. The overlay can't follow a drag
             // frame for frame (two windows of two processes never move in the same frame), so it
             // steps aside before the first move and Windows' own buttons show until the drop.
@@ -1540,7 +1631,8 @@ unsafe fn win_event_cb_guarded(
                 }
             }
             mark_change();
-            sync_all_windows(Resample::All { settle_ms: SETTLE_AFTER_EVENT_MS });
+            force_read(&[key], SETTLE_AFTER_EVENT_MS);
+            timed_sync(Resample::Settling, "drop");
             return;
         }
         EVENT_SYSTEM_MINIMIZESTART | EVENT_OBJECT_HIDE | EVENT_OBJECT_DESTROY | EVENT_OBJECT_CLOAKED => {
@@ -1573,6 +1665,7 @@ unsafe fn win_event_cb_guarded(
             // A tracked window moved, sized or changed state: one cheap look follows a move at once
             // and hides on anything else. Anything else waits for a coalesced sync.
             if tracked.is_some() {
+                LAST_MOTION.with(|m| m.set(now));
                 verify_slot(key, now);
                 mark_change();
                 return;
@@ -1584,7 +1677,9 @@ unsafe fn win_event_cb_guarded(
         EVENT_SYSTEM_FOREGROUND => {
             verify_all(now);
             mark_change();
-            sync_all_windows(Resample::All { settle_ms: SETTLE_AFTER_EVENT_MS });
+            let prev = PREV_FG.with(|p| p.replace(key));
+            force_read(&[key, prev], SETTLE_AFTER_EVENT_MS);
+            timed_sync(Resample::Settling, "focus");
             return;
         }
         _ => {}
@@ -1629,7 +1724,7 @@ unsafe fn manager_wnd_proc_guarded(
         }
         WM_APP_SYNC_SOON => {
             SYNC_PENDING.store(false, Ordering::Relaxed);
-            sync_all_windows(Resample::Settling);
+            timed_sync(Resample::Settling, "soon");
             LRESULT(0)
         }
         WM_TIMER if wparam.0 == FAST_TIMER_ID => {
@@ -1644,8 +1739,8 @@ unsafe fn manager_wnd_proc_guarded(
                 t.set(v);
                 v
             });
-            if n.is_multiple_of(track::READ_EVERY_TICKS) && any_pending(now) {
-                sync_all_windows(Resample::Settling);
+            if n.is_multiple_of(track::READ_EVERY_TICKS) && any_pending(now) && now >= LAST_MOTION.with(|m| m.get()) + MOTION_GAP_MS {
+                timed_sync(Resample::Settling, "tick");
             }
             if !track::burst_active(LAST_CHANGE.with(|c| c.get()), now_ms()) {
                 let _ = KillTimer(hwnd, FAST_TIMER_ID);
@@ -1656,10 +1751,11 @@ unsafe fn manager_wnd_proc_guarded(
         WM_TIMER => {
             if wparam.0 == 2 {
                 let _ = KillTimer(hwnd, 2);
-                // Some window just changed size: re-measure and re-read every caption.
-                sync_all_windows(Resample::All { settle_ms: SETTLE_AFTER_EVENT_MS });
+                // Some window just came to rest after a change: re-measure it (its hidden overlay's
+                // title bar is read on this sync).
+                timed_sync(Resample::Settling, "still");
             } else {
-                sync_all_windows(Resample::Settling);
+                timed_sync(Resample::Settling, "periodic");
             }
             LRESULT(0)
         }
