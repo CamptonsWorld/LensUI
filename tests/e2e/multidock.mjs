@@ -98,6 +98,17 @@ const decisions = () => {
   return lines.length ? "      Lens decided:\n        " + lines.join("\n        ") : "      Lens logged no decision for that Dock";
 };
 
+/** "When windows overlap" before Notepad opens. Something on the runner (its terminal) may already
+ *  cover the bottom of the screen; the Dock must come back to that state once Notepad is gone, as
+ *  autohide.mjs › topbar-overlap-maximised does for the Top Bar. */
+async function overlapBaseline(x) {
+  await d(`move ${mid().join(" ")}`);
+  await sleep(1500);
+  const shown = (await state(x.p)).shown;
+  if (!shown) console.log("      (another window already covers the bottom of the screen: the Dock starts hidden)");
+  return shown;
+}
+
 const SCENARIOS = [
   {
     id: "extra-built",
@@ -142,12 +153,12 @@ const SCENARIOS = [
     async run(s, x) {
       await d(`move ${mid().join(" ")}`);
       await setConfig(s, (c) => { c.dock.autoHide = "overlap"; c.dock.position = "bottom"; });
-      await expectWithin("nothing over it", () => state(x.p), true, 3000, decisions);
+      const baseline = await overlapBaseline(x);
       await d("notepad max");
       await d(`move ${mid().join(" ")}`);
       await expectWithin("maximised window", () => state(x.p), false, 3500, decisions);
       await d("notepad close");
-      await expectWithin("window gone", () => state(x.p), true, 3500, decisions);
+      await expectWithin("Notepad closed: back to how it was", () => state(x.p), baseline, 3500, decisions);
     },
   },
   {
@@ -156,6 +167,7 @@ const SCENARIOS = [
     async run(s, x) {
       await d(`move ${mid().join(" ")}`);
       await setConfig(s, (c) => { c.dock.autoHide = "overlap"; c.dock.position = "bottom"; });
+      const baseline = await overlapBaseline(x);
       await d("notepad max");
       await d(`move ${mid().join(" ")}`);
       await expectWithin("maximised window", () => state(x.p), false, 3500, decisions);
@@ -167,9 +179,9 @@ const SCENARIOS = [
       const h = await x.p.evaluate(() => window.innerHeight);
       await invoke(x.p, "set_dock_pill_rect_cmd", { x: 200, y: h + 600, w: 500, h: 64 });
       await expectStays("stale pill report", () => state(x.p), false, 2500, decisions);
-      // And the page puts it right once it is out again.
+      // And it comes back to how it was once Notepad is gone (the page then reports again).
       await d("notepad close");
-      await expectWithin("window gone", () => state(x.p), true, 3500, decisions);
+      await expectWithin("Notepad closed: back to how it was", () => state(x.p), baseline, 3500, decisions);
     },
   },
   {
