@@ -19,7 +19,7 @@
 
 ## What Lens is
 
-Lens is the everything desktop for Windows 10 and 11: macOS's docks, Linux's theming, a launcher like Raycast and an AI co-pilot, rebuilt as one open-source app. That means a dock with real magnification, theme packs that restyle every surface (including other apps' window frames), a launcher that understands plain requests, and **Lens Magic**: helpful AI woven through the whole desktop, with the model you choose (Claude, OpenAI, Gemini, a local model and more), local by default, and free of telemetry. It sits on top of Windows Explorer instead of patching it: features stay off until you turn them on, and every change undoes.
+Lens is the everything desktop for Windows 10 and 11: macOS's docks, Linux's theming, a launcher like Raycast and AI that helps wherever you are, rebuilt as one open-source app. That means a dock with real magnification, theme packs that restyle every surface (including other apps' window frames), a launcher that understands plain requests, and **Lens Magic**: helpful AI woven through the whole desktop, with the model you choose (Claude, OpenAI, Gemini, a local model and more), local by default, and free of telemetry. It sits on top of Windows Explorer instead of patching it: features stay off until you turn them on, and every change undoes.
 
 Built with [Tauri 2](https://tauri.app) (Rust and Win32) and React. Try the dock and themes on the [website](https://camptonsworld.github.io/LensUI/).
 
@@ -131,7 +131,7 @@ More: [MOBILE.md](./docs/MOBILE.md) · [GESTURES.md](./docs/GESTURES.md)
 
 ### Lens Browser
 
-A light WebView2 browser with spaces, vertical tabs and an agent that stops for your OK.
+A light, calm browser with spaces, vertical tabs and Lens on every page.
 
 <p align="center"><img src="./docs/media/browser-agent.gif" alt="Lens Browser: vertical tabs, spaces and an agent that asks first" width="720"></p>
 

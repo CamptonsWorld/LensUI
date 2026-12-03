@@ -32,7 +32,7 @@ export const LANES: readonly LaneSpec[] = [
   { id: "feeds", label: "Feeds", empty: { text: "Follow sites and posts in Lens Feeds to see them here.", action: "Open Feeds" } },
   { id: "today", label: "Today", empty: { text: "Your calendar and reminders for today.", action: "Connect a calendar" } },
   { id: "shelf", label: "Shelf", empty: { text: "Things you put on the Shelf, ready to use or turn into a note.", action: "Open the Shelf" } },
-  { id: "widgets", label: "Widgets", empty: { text: "Small widgets from the gallery. Each one asks before it fetches anything.", action: "Add a widget" }, needs: "widgets" },
+  { id: "widgets", label: "Widgets", empty: { text: "Small widgets from the gallery. You choose which sites each one can reach.", action: "Add a widget" }, needs: "widgets" },
   { id: "x", label: "X", empty: { text: "Your X timeline, embedded with your OK. Lens doesn't read or store it.", action: "Set up X" }, needs: "widgets" },
   { id: "nowplaying", label: "Now playing", empty: { text: "What's playing on this PC.", action: "Open Lens Music" } },
 ];

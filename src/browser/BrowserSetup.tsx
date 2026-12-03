@@ -159,7 +159,7 @@ export function BrowserSetup({ settings, seed, live, onFinish }: { settings: Bro
                 <span className="lb-mark-orb" aria-hidden><LensCloud /></span>
                 <div>
                   <h1 id="lb-setup-title" ref={heading} tabIndex={-1}>{TITLES.welcome}</h1>
-                  <p className="lb-setup-sub">A calm browser built into Lens, with an AI beside the page that asks before it acts.</p>
+                  <p className="lb-setup-sub">A calm browser that's part of your desktop. Ask Lens anything about a page, or let it do the clicking.</p>
                 </div>
               </div>
               <div className="lb-setup-actions">
@@ -264,7 +264,7 @@ export function BrowserSetup({ settings, seed, live, onFinish }: { settings: Bro
           {tour === null && step === "ai" ? (
             <>
               <label className="lb-setup-switch">
-                <span><b>AI panel</b><span className="lb-setup-sub">Ask about a page, summarise, or let Lens do a task. It stops for your OK before it submits, books, sends or pays, and never handles passwords.</span></span>
+                <span><b>AI panel</b><span className="lb-setup-sub">Ask about a page, get the short version, or let Lens do a task. Anything that submits, books, sends or pays waits for you, and passwords stay yours.</span></span>
                 <button type="button" role="switch" aria-checked={draft.aiEnabled} aria-label="AI panel" data-weight="medium" className={`lb-setup-toggle${draft.aiEnabled ? " is-on" : ""}`} onClick={() => set({ aiEnabled: !draft.aiEnabled })} />
               </label>
               <p className="lb-setup-sub">{draft.aiEnabled ? `It uses ${seed?.provider ?? "the model you picked in Settings › Lens Magic"} (local models work too).` : "Off: no AI buttons, menus or panels in Lens Browser."}</p>
