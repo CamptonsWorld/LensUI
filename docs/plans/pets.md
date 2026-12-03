@@ -1,0 +1,225 @@
+# Lens Pets: a desktop pet that is also Lens Magic's body
+
+A study and build plan for desktop pets in Lens. It is written to be built in waves (engine, then the desktop, then
+customising and generating, then polish), and this page is kept current as each wave lands.
+
+| | |
+|---|---|
+| Status | **Wave 1 in progress** (engine, art, behaviour, visibility ladder). Off by default. |
+| Owner | Campton decides; agents keep this page current |
+| Written | 3 December 2026, on `main` at `1013919` |
+| Branch | `claude/project-thread-e3jask` |
+| Related | [DESIGN.md](../../DESIGN.md) (§1 principles, §2.4 Magic's mark, §3.8 Magic's three doors, §5 motion, §9.6 CI), [LENS_MAGIC.md](../LENS_MAGIC.md), [PRESENCE.md](../PRESENCE.md), [MCP.md](../MCP.md), [MAGIC_WAVES.md](MAGIC_WAVES.md), CAMPTON_PHILOSOPHY.md §7.3 (one presence ladder for Magic and pets), the Agent Space plan (Lens Magic's harness and Office skin) |
+
+**How to keep this page current.** Campton's rule: every time a pet idea comes up, in this thread or anywhere else, it
+goes into [§9 Study log](#9-study-log) with the date, and the plan below is updated to match. When a wave starts, link
+its PR next to the wave in §7. Decisions go in §8 with Campton's answer, never silently into a spec.
+
+---
+
+## 1. Vision (five lines)
+
+1. A small pixel creature lives on your desktop: it sits on the Dock's rim, naps on the Top Bar, walks along window
+   edges, and gets out of the way the moment you need the screen.
+2. It is **Lens Magic made visible**: when Magic thinks, it thinks; when Magic needs your OK, it looks up at you; when
+   Magic is done, it is pleased. You can see what your AI is doing without opening anything.
+3. **You decide how much of it you see**, from Off to Showtime, and Lens calms it down by itself in games, full
+   screen, meetings and Do Not Disturb.
+4. **Anyone can make one**: pick, tweak or roll a pet with no AI at all; or describe one in words and let the AI you
+   already have (Claude, a local model, any MCP client) design it. Making a pet is the friendliest first use of AI in
+   Lens, and it costs nothing if you have no AI.
+5. Local, private, no telemetry, matte and calm like the rest of Lens. A pet is a little JSON file you can share.
+
+## 2. Principles (DESIGN.md applied to pets)
+
+| Principle | What it means for pets |
+|---|---|
+| **Calm by default (P2)** | Off until you adopt a pet. A new pet starts on **Passive**. Nothing about the pet asks for attention unless Magic needs you. No needs meters that guilt you, no "your pet is hungry" notifications, no sounds unless you turn them on. |
+| **Never in the way (P10)** | The pet's window is click-through everywhere except the pet's own pixels. It never takes focus, never covers what you click, hides from screenshots and screen shares (`WDA_EXCLUDEFROMCAPTURE`), and steps aside when the pointer comes near (Passive and up). |
+| **Games left alone** | Full screen, anti-cheat processes, the locked screen and presentations hide it entirely. |
+| **Robust (P9)** | One owner for the pet's state: the pet surface. The behaviour model is a pure step function (seeded, testable without a canvas). Every level and calm-down rule is a pure function with tests. |
+| **Light to look at (P6)** | Pixel art drawn at a whole-number zoom, so it is always crisp at 100/125/150/200 % scaling. It moves with weight (squash on landing, anticipation before a jump), never jitters. |
+| **Show, then ask; undo (P7)** | The Pet studio previews every change live. A generated pet is a preview until you keep it. Every pet you replace stays in your shelf of pets. |
+| **Simple first (P8)** | Simple: pick a pet, pick how lively. Advanced: body, palette, parts, personality, behaviours, where it may walk. |
+| **Magic has three doors (§3.8)** | The pet is not a fourth door to Lens Magic by default. It *shows* Magic's state. Clicking the pet opens the pet's own small menu (pet it, settle down, put away, Pet studio). Whether that menu may also say "Ask Lens Magic" is decision D1 in §8. |
+| **Local, no telemetry** | Pets, their memories and their moods live in `%APPDATA%\LensUI\pets\`. Nothing leaves the PC. A generated pet's description goes only to the AI the person chose. |
+
+## 3. The presence ladder (visibility levels)
+
+One ladder for Lens Magic and pets (shared with CAMPTON_PHILOSOPHY.md §7.3).
+
+| Level | What the pet does | CPU budget |
+|---|---|---|
+| **Off** | No pet window at all. | 0 |
+| **Resting** | Sits still in its home spot (Dock rim, Top Bar, a screen corner). Breathes and blinks slowly. Wakes only when Magic needs you, then settles again. | ≤ 2 fps redraw, ~0 % |
+| **Passive** (default once adopted) | Idles in its home spot with small life: looks at the pointer, stretches, naps. Reacts to Lens Magic (thinking, needs you, done). Shuffles a few steps now and then. Steps aside when the pointer comes near. | ≤ 8 fps, < 0.5 % |
+| **Lively** | Walks along the Dock and Top Bar and the tops of windows, sits on window edges, falls and lands with gravity, chases a dragged file, waves when you come back from being away. One emote at a time. | ≤ 15 fps while moving, < 1 % |
+| **Showtime** (opt-in) | Roams every display, climbs window sides, plays with the pointer, little scenes (juggling, reading, building with Magic), a friend pet can visit. Still pauses in games, full screen, meetings and battery saver. | ≤ 30 fps while moving, < 2 % |
+
+**Calm down by itself** (pure function `effectiveLevel(chosen, env)` in `src/pets/life/visibility.ts`):
+
+| Condition | Effect |
+|---|---|
+| Locked screen, full screen app, anti-cheat game, presenting | Hidden |
+| Do Not Disturb, a meeting (camera or mic in use), Focus session | At most Resting |
+| Battery saver or on battery with "pause on battery" | At most Passive |
+| Windows "Animation effects" off / Lens reduced motion | At most Resting, no walking; poses still change |
+| Away (idle > 5 min) | Falls asleep (any level) |
+| Lens Magic needs your OK | Lifts Resting to a visible "look up" pose even in DND (not in full screen) |
+
+## 4. The art: generated pixel pets that don't look cheap
+
+Goal: at a glance a Lens pet should sit beside hand-made pixel pets (VPet, the Pixel Agents office pets, Shimeji
+packs) without looking like a procedural toy.
+
+**Size and scale.** Sprites are drawn on a 32×32 grid (Tiny, Small) or 48×48 (Large), always shown at a whole-number
+zoom picked from the display's scale (2× at 100 %, 3× at 150 %, 4× at 200 %). Never smoothed.
+
+**What makes it look good (rules the generator follows):**
+
+1. **Ramps, not flat fills.** Every material has a 4-step ramp (shadow, base, light, highlight) with **hue shifting**
+   (shadows lean cool and saturated, lights lean warm), built from one base colour in OKLCH.
+2. **Selective outline (sel-out).** Outline is a darker shade of the neighbouring colour, not black; it is broken
+   where light hits the top edge, darker on the shadow side.
+3. **Light from the top left**, consistently: one pass of form shading on a signed-distance body, plus a rim light.
+4. **Shapes from parts, not noise.** A body plan (blob, cat, fox, bird, bunny, dragon, robot, ghost, slime, axolotl,
+   moth, frog...) built from rounded primitives (ellipses, capsules, tapered tails), mirrored where living things are
+   symmetric, with parts (ears, horns, antennae, tails, wings, fins, spots, stripes, a scarf or hat). Geometry is
+   never "random pixels"; it is primitives rasterised with anti-alias-free rules (no jaggies, no orphan pixels,
+   clean 1-pixel lines).
+5. **Big readable eyes,** 2-3 pixels with a highlight pixel; eyes carry most of the emotion.
+6. **Life in the idle.** Breathing (1-pixel body squash over 4 frames), blinking (random 2-6 s), ear/tail sway.
+7. **Weight in motion.** Anticipation before a jump, squash on landing, a 4-6 frame walk with a bob, a lean when
+   turning.
+8. **Limited palette per pet** (≤ 16 colours including outline), dithering only on big shaded areas at 48×48.
+
+**Poses** (each a short loop): idle, blink, look (left, right, up at you), walk, run, sit, sleep, jump, fall, land,
+drag (dangling), climb, think (Magic thinking), work (Magic acting), ask (Magic needs you), happy (done), oops
+(error), wave, pet (being petted).
+
+## 5. Behaviour: what the pet does, and how Lens Magic drives it
+
+- **A pure step function** `step(state, inputs, dt, rng) -> state` (`src/pets/life/behaviour.ts`) decides the pose,
+  position and facing. Inputs: the level, the world (floors: the Dock's rim, the Top Bar, window tops; walls: window
+  sides, display edges), the pointer, idle time, and Lens Magic's presence.
+- **Gravity and floors.** The pet stands on the nearest floor below it. If a window it sits on moves or closes, it
+  falls and lands. Drag it anywhere; drop it and it falls to the nearest floor.
+- **Personality** (five sliders, 0-1): energy, curiosity, shyness, playfulness, sleepiness. They weight what the pet
+  picks next (wander, sit, nap, look around, follow the pointer).
+- **Lens Magic link.** Lens Magic's harness emits presence (`lens-magic:presence`: idle, thinking, acting, waiting,
+  done, error, plus the step's label). The pet maps it to poses: thinking → think (a small pixel thought loop),
+  acting → work, waiting → ask (looks up, a small "needs you" mark, the only time a pet tries to catch your eye),
+  done → happy, error → oops. Today's AI events (`lens://ai/delta`, `lens://ai/done`, `lens://ai/tool-proposal`) feed
+  the same mapping until the harness lands.
+- **Speech is its own switch** (presence and voice are two axes). With Speech on, the pet shows a one-line bubble
+  only for Lens Magic (what it is doing, "Needs your OK"), in Lens type. The OpenPets rules apply: bubbles are one
+  line, picked from Lens's own words plus Magic's step label, and never show code, file paths, web addresses, logs
+  or anything secret. No unprompted advice, ever (the Clippy lesson).
+- **Reactions are decorative.** Nothing the pet does gates or slows Lens Magic. Hiding the pet changes nothing about
+  what Magic does.
+- **"Needs you" is the one nudge.** Codex users valued a glanceable "waiting on you" across monitors above everything
+  else, so that is the most legible pose, and the only one allowed to catch the eye.
+
+## 6. Making pets: no AI, your AI, any MCP client
+
+**A pet is a small JSON file** (`PetSpec`, `src/pets/art/spec.ts`): name, body plan, size, palette (base colours),
+parts, markings, eyes, accessory, personality, and a seed. The generator turns it into every pose. Because the AI
+fills in a spec rather than painting pixels, every generated pet keeps Lens's quality bar, and specs stay tiny,
+shareable and safe (no code, no web addresses).
+
+1. **No AI (always works).** The Pet studio: pick a starter pet, or **Roll** (seeded random within tasteful rules),
+   then tweak body, colours, parts, eyes and personality with live preview. "Surprise me, but keep it cute."
+2. **Describe it.** "A sleepy moth with a teal scarf." Lens Magic asks the AI the person already chose (local model,
+   Claude, cloud) to fill in a `PetSpec` against a JSON schema; Lens validates it, previews it, and keeps it only on
+   Keep. With the built-in script (no AI), simple words still work: a keyword map turns colours, animals and moods
+   into a spec, so the box never feels dead.
+3. **Any MCP client.** Lens's MCP server adds `lens_pet_list`, `lens_pet_get`, `lens_pet_create` (a spec, or a spec
+   plus a hand-painted sprite sheet for advanced makers) and `lens_pet_set_level`, plus a `lens://pet/spec` resource
+   that teaches the format. "Claude, make me a desktop pet that looks like my dog" works from Claude Desktop or
+   Claude Code with Lens connected. A pet made over MCP lands as a preview the person keeps or discards.
+4. **Share.** Export a `.lenspet` (the JSON) and import one. A painted sheet is a PNG inside it, size-checked.
+5. **Bring a Codex pet.** Lens reads the Codex pet format (`pet.json` + an 8×9 sheet of 192×208 cells, in
+   `~/.codex/pets/<name>/`), so the many community pets made for Codex (Petdex lists 70-99+) work in Lens on day one.
+   They are drawn smoothly scaled down, since they are not on Lens's pixel grid; Lens's own pets stay crisp pixels.
+
+**Bones and soul** (the Claude Code buddy split): the *bones* (body, colours, parts, markings) come from the spec and
+seed, cost nothing and work offline; the *soul* (name, one-line personality) may be written once by the person's AI
+when the pet hatches, then stored. The pet never calls an AI to exist or move.
+
+**Never lose a pet.** Pets are user-owned files in `%APPDATA%\LensUI\pets\`, the format is versioned, and a pet you
+replace stays on your shelf. People bond with these (Claude Code's buddy was removed after a week and users petitioned
+for it back).
+
+## 7. Waves
+
+| Wave | What | PR |
+|---|---|---|
+| **0. Study and plan** | This page, research (§9). | this branch |
+| **1. Engine** | `src/pets/art` (spec, palette ramps, generator, renderer, starter pets) and `src/pets/life` (behaviour step, visibility ladder, Magic link), with tests and a contact sheet of every starter pet in every pose. | this branch |
+| **2. On the desktop** | Rust: `PetConfig` in config.rs (off by default), the pet window (transparent, click-through except the pet, never focused, hidden from capture, per display), the calm-down environment (full screen, games, DND, battery, idle), floors from the Dock and Top Bar rects and window tops, capability and invoker entries. Frontend: `PetSurface`. | |
+| **3. Studio and making** | Settings › Pets (Simple and Advanced), the Pet studio, Describe it (Lens Magic + keyword fallback), MCP tools and resource, `.lenspet` import/export, the control catalogue entries. | |
+| **4. Polish and QA** | Art pass on every starter, perf rig numbers per level, multi-display, light and dark, reduced motion, finishes, a real-PC test list for Campton. | |
+
+## 8. Decisions
+
+| # | Question | Recommendation | Answer |
+|---|---|---|---|
+| D1 | May the pet's menu offer "Ask Lens Magic" (a fourth door, §3.8)? | Yes, but only when the pet is chosen as Magic's body, and only in its own click menu. | open |
+| D2 | Default level once a pet is adopted | Passive | open |
+| D3 | Does the Office skin of the Agent Space show the pet as Magic's avatar? | Yes when a pet is chosen | open |
+
+## 9. Study log
+
+Every pet idea, with its date and where it came from.
+
+- **2026-12-03, Campton (project chat):** a robust agentic desktop pet system with visibility levels "inactive,
+  passive, extremely animated, and then something beyond that"; a generated pixel look, not too simple in geometry,
+  matching the level of art others already make, with deep customisation and sensible automatic defaults; let Claude
+  subscriptions or any MCP create pets dynamically; a hype feature that makes AI useful to people who don't pay for
+  tokens or understand them. Pets tie in with Lens Magic "jumping around the page, doing everything", and with the
+  Office space concept from TribeCode as a customisation of the agent area.
+- **2026-12-03, TribeCode study:** TribeCode's Office Space already has two office pets (Claudio and Gitcat, 16×32
+  frames, 6 columns walk/rest × 3 directions, Pixel Agents art, MIT) and Flint as a pixel flame by the coffee; office
+  characters act out what agents are really doing (typing when writing, reading when searching, a bubble when they
+  need permission). Lens takes the idea of "acting out real agent state" and the per-state table, not the art.
+- **2026-12-03, landscape research** (sources in the PR description and below):
+  - *Shimeji / Shimeji-ee*: actions + behaviours in XML, weighted `Frequency` and `NextBehavior` chains, four
+    mandatory behaviours (chase mouse, fall, dragged, thrown), climbs window edges; unbounded "call another" was its
+    memory problem. Shijima-Qt (modern runner) adds click-through and a local HTTP API.
+  - *eSheep*: weighted next-animation choices filtered by what the pet stands on (`only=taskbar|window|vertical`); pets
+    walked off screen when borders were missing. Lens: the same idea as a bounded, validated step function.
+  - *Neko/Oneko*: a whole personality from four behaviours. *Desktop Goose*: chaos as the upper bound, a prank.
+  - *Clippy / Microsoft Agent*: hated for interrupting with advice that didn't fit; design for the 100th use.
+    *BonziBuddy*: spyware, FTC fine; why "cute assistant" makes people suspicious. Lens: open, local, no network.
+  - *VPet-Simulator*: stats map to mood modes that pick animation sets; mods with a manifest. Lens borrows mood →
+    animation set, not hunger guilt.
+  - *Bongo Cat* (100k+ concurrent on Steam): one input, one reaction, endlessly satisfying. *RunCat*: a pet as a
+    gauge (runs faster with CPU). *Rusty's Retirement*, *Tiny Pasture*: cosy strips along the bottom of the screen.
+  - *Desktop Mate*: sits on windows, idles at the screen edge; adult-content tags hurt it. Lens ships cosy originals.
+  - *WindowPet* (Tauri + React, MIT): the same stack as Lens; click-through, many pets.
+  - *Codex Pets* (May 2026): overlay pets with running / waiting for input / ready for review; `hatch-pet` makes
+    custom ones (8×9 atlas of 192×208 cells, base image first, then rows, identity-drift QA); Petdex registry. Users
+    split between "useful across monitors" and "Clippy junk"; a Windows drag bug. Lens: read the format, test drag on
+    Windows.
+  - *Claude Code /buddy* (April 2026): bones from the user id, soul from an LLM once; mute separate from off;
+    removed after about a week, users asked for it back. Lens: never take a pet away.
+  - *OpenPets*: MCP tools `status / react / say`, agent hooks → states, decorative reactions, one-line bubbles that
+    never show code or paths, local IPC with a per-run token. The best privacy model found; Lens follows it.
+  - *Codogotchi*: 19 agent states, health with weekend grace; agents draw the sheet row by row.
+  - *Pixel art quality*: sel-out outlines (outline is a darker shade of the area, checked on light and dark
+    wallpapers), hue-shifted 3-5 step ramps, sub-pixel breathing (shift colours, not whole pixels), hold frames,
+    idle 4-8 frames at 100-200 ms, walk 6-8 frames, integer nearest-neighbour scaling only. PixelLab (API + MCP:
+    outline / shading / detail controls) and Retro Diffusion for people who have keys; a Bollinger-style procedural
+    generator for everyone else.
+  - *Gap nobody fills*: fullscreen, game, presentation and Do Not Disturb awareness. Lens leads here (§3).
+
+### Ideas to consider later (from the research, not in a wave yet)
+
+- **Pet as a gauge** (opt-in): walk tempo follows CPU, or Lens Magic's queue; a "typing drummer" mode à la Bongo Cat
+  using Lens's existing key hook (counts only, no keys stored).
+- **Sub-agent pets:** when Lens Magic runs helpers in parallel, each shows as a small friend in the Agent Space's
+  Office skin; per-project pets for Claude Code / Codex sessions connected over MCP.
+- **Mood from agent health** (VPet's mood sets): many failed runs make the pet look tired, a good day makes it bouncy.
+- **Local event API** (Shijima's HTTP API, token-gated): streamers and scripts trigger a reaction.
+- **Gentle care, opt-in only:** a small "pet it" streak with weekend grace and a vacation mode; never a guilt
+  notification.
