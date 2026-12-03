@@ -270,7 +270,12 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const suggestRef = useEnter<HTMLUListElement>(rows.length > 0);
   const findRef = useEnter<HTMLDivElement>(find !== null);
   const tabLive = !!tab && !!view?.live.includes(tab.id);
-  const apply = useCallback((p: Promise<BrowserView>) => p.then(setView).catch((e) => flash(String(e))), []);
+  // Parity scenes keep their settings in this frame (saveSettings below), so a view from the stand-in
+  // core keeps the look picked here; a scene with no stand-in for a command answers nothing.
+  const apply = useCallback(
+    (p: Promise<BrowserView>) => p.then((v) => { if (v) setView((old) => (live || !old ? v : { ...v, state: { ...v.state, settings: old.state.settings } })); }).catch((e) => flash(String(e))),
+    [live],
+  );
   const saveSettings = (patch: Partial<NonNullable<typeof s>["settings"]>) => {
     if (!s) return;
     const settings = { ...s.settings, ...patch };

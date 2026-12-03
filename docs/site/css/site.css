@@ -1340,18 +1340,38 @@ button.mini, a.mini { cursor: pointer; }
 .bw.is-playing .bw-play { color: var(--fg); background: rgb(var(--ink) / .08); box-shadow: inset 0 0 0 1px var(--line-2); }
 .bw-cap { margin: 0; min-width: 0; color: var(--fg-2); font-size: .98rem; line-height: 1.45; text-wrap: pretty; }
 .bw.is-playing .bw-cap { color: var(--fg); }
-/* The Lens pointer: the orb, flying between the parts Lens works on. */
-.bw-ptr { position: absolute; left: 0; top: 0; z-index: 3; width: 28px; height: 28px; border-radius: 50%; pointer-events: none; opacity: 0; transform: translate(-60px, -60px); transition: opacity .3s var(--lens-ease-out);
-  --lc-bezel: 0px; box-shadow: 0 0 0 2px rgb(255 255 255 / .9), 0 8px 22px rgb(0 0 0 / .45); }
-.bw-ptr .lens-cloud { border-radius: 50%; overflow: hidden; }
-.bw-ptr.is-on { opacity: 1; }
+.bw-cap b { font-weight: 650; color: var(--fg); }
+/* The tour's ring: drawn in the frame's own 1180 x 660 space from the target's measured rect; the rest of
+   the browser dims a little so the part it names stands out. Flat: a 2px accent line, no glow. */
+.bw-ring { position: absolute; left: 0; top: 0; z-index: 2; width: 0; height: 0; border-radius: 12px; pointer-events: none; opacity: 0;
+  box-shadow: 0 0 0 2px var(--hue), 0 0 0 4px rgb(0 0 0 / .35), 0 0 0 100vmax rgb(0 0 0 / .32);
+  transition: opacity var(--lens-dur-base, .24s) var(--lens-ease-out), transform .55s var(--lens-ease-out), width .55s var(--lens-ease-out), height .55s var(--lens-ease-out); }
+.bw-ring.is-on { opacity: 1; }
+.bw-ctl { flex: none; display: flex; align-items: center; gap: 4px; }
+.bw-ctl[hidden] { display: none; }
+.bw-ic { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; color: var(--fg); background: rgb(var(--ink) / .06); box-shadow: inset 0 0 0 1px var(--line-2);
+  transition: background-color var(--lens-dur-fast) var(--lens-ease-out); }
+.bw-ic:hover { background: rgb(var(--ink) / .12); }
+.bw-ic:focus-visible, .bw-dot:focus-visible, .bw-setup:focus-visible { outline: 2px solid var(--hue); outline-offset: 2px; }
+.bw-ic .bw-i-resume, .bw.is-paused .bw-ic .bw-i-pause { display: none; }
+.bw.is-paused .bw-ic .bw-i-resume { display: block; }
+.bw-dots { display: flex; align-items: center; gap: 2px; margin: 0 4px 0 8px; }
+.bw-dot { display: grid; place-items: center; width: 16px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; }
+.bw-dot::before { content: ""; width: 6px; height: 6px; border-radius: 3px; background: rgb(var(--ink) / .22); transition: width .4s var(--lens-ease-out), background-color .4s; }
+.bw-dot.on { width: 26px; }
+.bw-dot.on::before { width: 18px; background: var(--fg); }
+.bw-setup { flex: none; margin-left: auto; display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px 0 14px; border: 0; border-radius: 999px; cursor: pointer;
+  font: 600 .92rem var(--sans); color: var(--fg); background: rgb(var(--ink) / .06); box-shadow: inset 0 0 0 1px var(--line-2); transition: background-color var(--lens-dur-fast) var(--lens-ease-out); }
+.bw-setup:hover { background: rgb(var(--ink) / .12); }
+@media (prefers-reduced-motion: reduce) { .bw-ring, .bw-dot::before { transition: none; } }
 .bw-facts { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 0; margin: 4px 0 0; color: var(--fg-3); font-size: .9rem; }
 .bw-facts span:not(:last-child)::after { content: "·"; margin: 0 12px; color: var(--fg-3); }
 @media (max-width: 760px) {
   .bw-frame { padding: 5px; border-radius: 18px; }
   .bw-frame .xstage { border-radius: 13px; }
   .bw-bar { flex-direction: column; align-items: stretch; text-align: center; gap: 10px; padding: 12px 6px 6px; }
-  .bw-play { justify-content: center; }
+  .bw-play, .bw-setup, .bw-ctl { justify-content: center; }
+  .bw-setup { margin-left: 0; }
   .bw-facts { display: grid; gap: 2px; text-align: center; }
   .bw-facts span::after { display: none; }
 }

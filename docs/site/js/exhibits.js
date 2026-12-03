@@ -246,97 +246,151 @@ function agent(ex) {
   window.lensSite = { ...(window.lensSite ?? {}), agentDesk: desk };
 }
 
-// ---- Lens Browser: the real browser with Lens home on, and a Magic demo -----------------------------
-// The real BrowserSurface (browser.html?site=1&home=1), Lens home: tiles, tabs, folders and chats in the sidebar, the new
-// tab page in the middle and no right pane. It's the visitor's to click around. "Show me the magic" plays one task: the
-// Lens pointer starts a chat (it opens in the middle), Lens looks over the places, writes the best three
-// into Notes and asks before booking (the card floats over the page). The browser's states come from the frame (__lensDemo in tools/parity/browser/entry.tsx); the
-// pointer and the caption are drawn here. Touching the browser, or Stop, ends it. Reduced motion: no
-// pointer flights, no typing; the states and captions step on their own clock.
+// ---- Lens Browser: the real browser with Lens home on, a guided tour and the real setup ----------------
+// The real BrowserSurface (browser.html?site=1&home=1), Lens home: tiles, tabs, folders and chats in the sidebar,
+// the new tab page in the middle and no right pane. It's the visitor's to click around (the frame's stand-in
+// core keeps tabs, folders and spaces working). "Take the tour" walks six stops, about 6 s each: a ring is
+// drawn around one real part of the browser, measured from that element's own rect inside the frame (same
+// origin) every frame, so it lands on its target at any width; the caption says what the part does. Back,
+// Pause, Next and the dots steer it; touching the browser ends it. "Set it up your way" opens the browser's
+// real first-run setup on its tab-style step (the picks apply when you press Done). The browser's states
+// come from the frame (__lensDemo in tools/parity/browser/entry.tsx). Reduced motion: the ring jumps
+// instead of gliding and the ask appears without typing.
 const DEMO_ASK = "Find seafood for Friday and save the best three to Notes";
+const BW_STOPS = [
+  { name: "Spaces", state: "home", ring: [".lb-side-top"], cap: "Switch spaces here. Work and Home each keep their own tabs and folders." },
+  { name: "Your sites", state: "home", ring: [".lb-htiles"], cap: "Your most-used sites sit up top as tiles, with their own icons. One click opens one." },
+  { name: "Tabs and folders", state: "home", ring: [".lb-tabs-zone", ".lb-folders"], cap: "Open tabs run down the side, with room for long titles. Folders keep a trip or a project together." },
+  { name: "Make it yours", state: "customise", ring: [".lb-pagesheet .lb-themes"], cap: "Pick a theme, an accent and where tabs go. It all changes as you click.", act: "theme" },
+  { name: "Lens chat", state: "home", ring: [".lb-hchats"], cap: "Ask in plain words. The chat opens in the middle and Lens works the browser for you.", act: "chat", ms: 9000 },
+  { name: "Needs your OK", state: "ok", ring: [".lb-ok-float"], cap: "Lens wrote the shortlist into Notes. Booking the table waits for you, on top of any page.", ms: 7000 },
+];
+const BW_IDLE = "Everything here works: open a tab, fold a folder, or pick a theme in Settings.";
 function browser(ex) {
-  const xs = ex.querySelector(".xstage"), holder = ex.querySelector(".xf"), frame = ex.querySelector(".bw-frame");
-  const ptr = ex.querySelector(".bw-ptr"), play = ex.querySelector(".bw-play"), playL = ex.querySelector(".bw-play-l"), cap = ex.querySelector(".bw-cap");
-  const idleCap = cap.textContent;
+  const xs = ex.querySelector(".xstage"), holder = ex.querySelector(".xf");
+  const play = ex.querySelector(".bw-play"), playL = ex.querySelector(".bw-play-l"), cap = ex.querySelector(".bw-cap");
+  const ctl = ex.querySelector(".bw-ctl"), dotsEl = ex.querySelector(".bw-dots"), pauseB = ex.querySelector('[data-bw="pause"]');
+  const ring = ex.querySelector(".bw-ring"), setupB = ex.querySelector(".bw-setup");
   stage(xs);
   mount(holder);
   const win = () => { try { return holder.querySelector("iframe")?.contentWindow; } catch { return null; } };
   const doc = () => { try { return holder.querySelector("iframe")?.contentDocument; } catch { return null; } };
-  const k = () => xs._k || xs.clientWidth / 1180;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  let run = 0, at = null;
+  const dots = BW_STOPS.map((s, i) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "bw-dot"; b.setAttribute("aria-label", `Stop ${i + 1} of ${BW_STOPS.length}: ${s.name}`);
+    b.addEventListener("click", () => go(i));
+    dotsEl.append(b);
+    return b;
+  });
+  let run = 0, at = 0, paused = false, state = "home", targets = [];
   const live = (g) => g === run;
-  const say = (t) => { cap.textContent = t; };
-  /** Waits for a selector in the frame (the browser remounts on each step). */
-  const find = async (sel, g, nth = 0) => { for (let i = 0; i < 40 && live(g); i++) { const el = doc()?.querySelectorAll(sel)[nth]; if (el?.getBoundingClientRect().width) return el; await sleep(60); } return null; };
-  /** Moves the pointer to the middle of an element in the frame, in .bw-frame px. */
-  const fly = async (el, g, { dx = 0.5, dy = 0.5 } = {}) => {
-    if (!el || !live(g)) return;
-    const r = el.getBoundingClientRect(), s = k();
-    const x = xs.offsetLeft + (r.left + r.width * dx) * s, y = xs.offsetTop + (r.top + r.height * dy) * s;
-    const to = `translate(${x - 14}px, ${y - 14}px)`;
-    ptr.classList.add("is-on");
-    if (at && !reducedMotion()) {
-      const d = Math.hypot(x - at[0], y - at[1]), lift = Math.min(60, 12 + d * 0.18);
-      await ptr.animate([{ transform: ptr.style.transform }, { transform: `translate(${(x + at[0]) / 2 - 14}px, ${Math.min(y, at[1]) - lift - 14}px) scale(1.12)`, offset: 0.5 }, { transform: to }], { duration: Math.max(420, Math.min(820, 360 + d * 0.6)), easing: "cubic-bezier(.45,0,.2,1)" }).finished.catch(() => {});
+  const playing = () => ex.classList.contains("is-playing");
+
+  /** Waits ms of tour time: the clock stands still while paused. */
+  const hold = async (ms, g) => { let left = ms; while (left > 0 && live(g)) { await sleep(100); if (!paused) left -= 100; } return live(g); };
+  /** Waits for a selector in the frame (each state remounts the browser). */
+  const find = async (sel, g) => { for (let i = 0; i < 50 && live(g); i++) { const el = doc()?.querySelector(sel); if (el?.getBoundingClientRect().width) return el; await sleep(60); } return null; };
+  /** Puts the frame in one of its states, unless it's already there. */
+  const enter = async (name, g) => { if (state === name) return; state = name; win()?.__lensDemo?.step(name); await sleep(160); if (!live(g)) return; };
+
+  // The ring: the union of the targets' rects, in the frame's own 1180 x 660 space (it sits in the scaled
+  // stage next to the frame), re-measured every frame so it follows layout and reflow.
+  let raf = 0;
+  const place = () => {
+    raf = 0;
+    if (!playing()) return;
+    const d = doc(), els = targets.flatMap((s) => [...(d?.querySelectorAll(s) ?? [])]).filter((e) => e.getBoundingClientRect().width);
+    if (!els.length) ring.classList.remove("is-on");
+    else {
+      const rs = els.map((e) => e.getBoundingClientRect()), pad = 6;
+      const l = Math.max(2, Math.min(...rs.map((r) => r.left)) - pad), t = Math.max(2, Math.min(...rs.map((r) => r.top)) - pad);
+      const r = Math.min(1178, Math.max(...rs.map((x) => x.right)) + pad), b = Math.min(658, Math.max(...rs.map((x) => x.bottom)) + pad);
+      ring.style.transform = `translate(${l}px, ${t}px)`; ring.style.width = `${r - l}px`; ring.style.height = `${b - t}px`;
+      ring.classList.add("is-on");
     }
-    ptr.style.transform = to; at = [x, y];
+    raf = requestAnimationFrame(place);
   };
-  const tap = () => { if (!reducedMotion()) ptr.animate([{ scale: 1 }, { scale: 0.82 }, { scale: 1 }], { duration: 260, easing: "cubic-bezier(.3,1.4,.5,1)", composite: "add" }); };
+  const aim = (sels) => { targets = sels; if (!raf) raf = requestAnimationFrame(place); };
+
+  const say = (stop) => {
+    if (!stop) { cap.textContent = BW_IDLE; return; }
+    const b = document.createElement("b"); b.textContent = `${stop.name}. `;
+    cap.replaceChildren(b, stop.cap);
+  };
   /** Types into a real React input in the frame, a few letters at a time. */
   const type = async (el, text, g) => {
     if (!el || !live(g)) return;
     const set = Object.getOwnPropertyDescriptor(win().HTMLInputElement.prototype, "value").set;
     const put = (v) => { set.call(el, v); el.dispatchEvent(new (win().Event)("input", { bubbles: true })); };
     if (reducedMotion()) return put(text);
-    for (let i = 1; i <= text.length && live(g); i += 2) { put(text.slice(0, i)); await sleep(34); }
-    put(text);
+    for (let i = 1; i <= text.length && live(g); i += 2) { while (paused && live(g)) await sleep(100); put(text.slice(0, i)); await sleep(45); }
+    if (live(g)) put(text);
   };
-  // Each step remounts the browser; Lens chat then shows its newest line, as it does while working.
-  const step = async (n, g) => { if (!live(g)) return; win()?.__lensDemo?.step(n); await sleep(140); const t = doc()?.querySelector(".lb-chatview .lb-thread"); if (t) t.scrollTop = t.scrollHeight; };
-  const idle = () => { ex.classList.remove("is-playing"); playL.textContent = "Show me the magic"; ptr.classList.remove("is-on"); };
-  const stop = (msg) => { if (!ex.classList.contains("is-playing")) return; run++; idle(); say(msg ?? "Stopped. The browser is yours to try."); };
+  const acts = {
+    // Picks a theme in the real Customise sheet, so the browser changes colour under the ring.
+    theme: async (g) => {
+      if (!(await hold(2400, g))) return;
+      (await find('.lb-pagesheet .lb-themes [role="radio"]:nth-child(4)', g))?.click();
+    },
+    // Starts a chat from the sidebar's new-chat button, types the ask, then Lens is at work in the middle.
+    chat: async (g) => {
+      aim([".lb-hchats .lb-hlabel"]);
+      if (!(await hold(1600, g))) return;
+      const pen = await find('[aria-label="New chat with Lens"]', g);
+      pen?.click();
+      const box = await find(".lb-chatview .lb-compose input", g);
+      aim([".lb-chatview .lb-chatview-col"]);
+      await type(box, DEMO_ASK, g);
+      if (!(await hold(700, g))) return;
+      state = "chat"; win()?.__lensDemo?.step("chat");
+      await sleep(160);
+      const th = doc()?.querySelector(".lb-chatview .lb-thread"); if (th) th.scrollTop = th.scrollHeight;
+    },
+  };
 
-  const magic = async () => {
-    const g = ++run; at = null;
-    ex.classList.add("is-playing"); playL.textContent = "Stop";
-    await step(0, g);
-    say("Start a chat with Lens from the sidebar.");
-    const pen = await find('[aria-label="New chat with Lens"]', g);
-    await fly(pen, g); tap();
-    pen?.click();
-    await sleep(260);
-    say("Ask in plain words. The chat opens right where the page is.");
-    const box = await find(".lb-chatview .lb-compose input", g);
-    await fly(box, g, { dx: 0.3 }); tap();
-    await type(box, DEMO_ASK, g);
-    await sleep(reducedMotion() ? 1600 : 420);
-    await step(1, g);
-    say("Lens takes it from there and works the browser for you.");
-    await sleep(reducedMotion() ? 1600 : 1300);
-    await step(2, g);
-    say("It reads the places, keeps the ones that fit and picks the best.");
-    for (let i = 0; i < 3 && live(g); i++) { await fly(await find("[data-place]", g, i), g, { dx: 0.3, dy: 0.4 }); await sleep(reducedMotion() ? 900 : 520); }
-    say("Then it opens Notes and writes it up for you.");
-    const notes = await find('.lb-htile[data-tile="lens://notes/"]', g);
-    await fly(notes, g); tap();
-    await sleep(220);
-    await step(3, g);
-    await fly(await find("[data-note-title]", g), g, { dx: 0.02, dy: 2.4 });
-    await sleep(3400);
-    await step(4, g);
+  const mark = () => dots.forEach((d, i) => { d.classList.toggle("on", i === at); d.setAttribute("aria-current", i === at ? "step" : "false"); });
+  async function go(i) {
+    const g = ++run;
+    at = Math.max(0, Math.min(BW_STOPS.length - 1, i));
+    const stop = BW_STOPS[at];
+    ex.classList.add("is-playing"); ctl.hidden = false; playL.textContent = "End tour";
+    mark(); say(stop);
+    await enter(stop.state, g);
     if (!live(g)) return;
-    await fly(await find(".lb-ok-float", g), g, { dx: 0.2, dy: 0.15 });
-    say("Saved to Notes. Booking waits for your OK, right on top of the page. Click around, or play it again.");
-    await sleep(1600);
+    aim(stop.ring);
+    const ms = stop.ms ?? 6000, started = Date.now();
+    if (stop.act) await acts[stop.act](g);
     if (!live(g)) return;
-    idle(); playL.textContent = "Play again";
-  };
-  play.addEventListener("click", () => (ex.classList.contains("is-playing") ? stop() : void magic()));
+    if (!(await hold(Math.max(1500, ms - (Date.now() - started)), g))) return;
+    if (at < BW_STOPS.length - 1) return void go(at + 1);
+    end("That's the tour. Click around, or take it again.", "Take the tour again");
+  }
+  function end(msg, label = "Take the tour") {
+    run++; paused = false;
+    ex.classList.remove("is-playing", "is-paused"); ctl.hidden = true; ring.classList.remove("is-on");
+    playL.textContent = label; pauseB.setAttribute("aria-label", "Pause");
+    if (msg) cap.textContent = msg;
+  }
+  const start = () => { paused = false; ex.classList.remove("is-paused"); state = ""; void go(0); };
+  play.addEventListener("click", () => (playing() ? end("Tour ended. The browser is yours to try.") : start()));
+  ctl.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-bw]");
+    if (!b) return;
+    if (b.dataset.bw === "back") void go(at - 1);
+    if (b.dataset.bw === "next") { if (at < BW_STOPS.length - 1) void go(at + 1); else end("That's the tour. Click around, or take it again.", "Take the tour again"); }
+    if (b.dataset.bw === "pause") { paused = !paused; ex.classList.toggle("is-paused", paused); b.setAttribute("aria-label", paused ? "Resume" : "Pause"); }
+  });
+  // The real first-run setup, on its tab-style step: pick tabs and a theme, then Done applies them.
+  setupB.addEventListener("click", () => {
+    end("This is the browser's own setup. Pick how tabs look and a theme, then press Done.");
+    state = "setup"; win()?.__lensDemo?.step("setup");
+  });
   // Touching the browser hands it back to the visitor.
-  holder.addEventListener("xf-ready", () => { try { doc()?.addEventListener("pointerdown", (e) => { if (e.isTrusted) stop("The browser is yours. Play the magic any time."); }, { capture: true }); } catch { /* cross-origin */ } });
-  ex._magic = { play: () => magic(), stop: () => stop(), get playing() { return ex.classList.contains("is-playing"); } };
-  void idleCap; void frame;
+  holder.addEventListener("xf-ready", () => {
+    try { doc()?.addEventListener("pointerdown", (e) => { if (e.isTrusted && playing()) end("The browser is yours. Take the tour any time."); }, { capture: true }); } catch { /* cross-origin */ }
+  });
+  ex._magic = { play: () => start(), stop: () => end(), go: (i) => go(i), get playing() { return playing(); }, get at() { return at; }, get paused() { return paused; } };
 }
 
 /**
