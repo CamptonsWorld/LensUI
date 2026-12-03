@@ -183,13 +183,13 @@ const Describe: React.FC<{ aiOn: boolean; onMade: (s: PetSpec) => void }> = ({ a
       />
       {consent ? (
         <div className="pst-consent" role="group" aria-label="Send your words">
-          <span>Send your words to {consent.label} to design the pet?</span>
+          <span>Send your words to {consent.label} to design your pet? Nothing is sent until you say so.</span>
           <div className="pst-actions">
             <Button size="sm" onClick={() => consent.answer(true)}>
               Send
             </Button>
             <Button size="sm" variant="ghost" onClick={() => consent.answer(false)}>
-              Make it without AI
+              Don't send
             </Button>
           </div>
         </div>
@@ -295,9 +295,9 @@ const Tweak: React.FC<{ draft: PetSpec; onChange: (s: PetSpec, named?: boolean) 
         </select>
       </div>
       <div className="pst-field">
-        <span className="pst-label">Size</span>
+        <span className="pst-label">Body size</span>
         <Segmented
-          label="Size"
+          label="Body size"
           value={String(draft.size) as "32" | "48"}
           options={[
             { id: "32", label: "Small" },

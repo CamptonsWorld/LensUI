@@ -120,9 +120,6 @@
   align-items: center;
   gap: 6px;
   padding: 8px 10px;
-  border-radius: 10px;
-  border: 1px solid var(--lens-border);
-  background: rgb(var(--lens-ink) / 0.02);
 }
 .pets-actions-name {
   font-size: 12px;
@@ -151,9 +148,6 @@
   align-items: center;
   gap: 10px;
   padding: 8px 10px;
-  border-radius: 10px;
-  border: 1px solid var(--lens-border);
-  background: rgb(var(--lens-ink) / 0.03);
 }
 .pets-preview-text {
   display: grid;

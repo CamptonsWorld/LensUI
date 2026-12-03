@@ -19,7 +19,7 @@ export const LEVEL_LABEL: Record<PetLevel, string> = {
 
 /** One plain line under the level control. */
 export const LEVEL_COPY: Record<PetLevel, string> = {
-  off: "No pet on the desktop. Your pets stay on the shelf below.",
+  off: "No pet on the desktop. Your pets stay in Your pets, below.",
   resting: "Sits still in its spot, breathes and blinks. Wakes only when Lens Magic needs your OK.",
   passive: "Stays near its spot, looks around, naps, and reacts when Lens Magic is working.",
   lively: "Walks along the Dock, the Top Bar and the tops of windows, and waves when you come back.",
@@ -105,7 +105,7 @@ function stable(v: unknown): string {
 // ------------------------------------------------------------------ describe it: your AI, or the keyword map
 
 /** The quiet line when a pet was made from the keyword map instead of an AI. */
-export const NO_AI_LINE = "Made without AI. Connect an AI in Lens Magic for pets made from your words.";
+export const NO_AI_LINE = "Made from the words Lens knows. Pick an AI in Lens Magic and it can design from anything you write.";
 
 /** Pull one JSON object out of an AI reply (code fences and a sentence around it are tolerated). */
 export function extractJson(reply: string): string | null {

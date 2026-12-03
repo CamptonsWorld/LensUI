@@ -144,7 +144,7 @@ describe("describe it: the AI's reply, or the keyword map", () => {
       expect(made.viaAi).toBe(false);
       expect(made.spec).toEqual(describeToSpec(words, 7));
     }
-    expect(NO_AI_LINE).toBe("Made without AI. Connect an AI in Lens Magic for pets made from your words.");
+    expect(NO_AI_LINE).toBe("Made from the words Lens knows. Pick an AI in Lens Magic and it can design from anything you write.");
   });
 
   test("extractJson finds the first balanced object, braces in strings included", () => {

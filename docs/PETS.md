@@ -1,12 +1,12 @@
 # Lens Pets
 
-A small pixel pet that lives on your desktop. It sits on the Dock's rim, naps on the Top Bar and walks along the tops of windows. It can also show what Lens Magic is doing: it thinks while Magic works, looks up when Magic needs your OK, and is pleased when Magic is done. Pets are **off by default**. Nothing about a pet leaves your PC.
+A small pixel pet that lives on your desktop. It sits on the Dock's rim, naps on the Top Bar and walks along the tops of windows. It can also show what Lens Magic is doing: it thinks while Magic works, looks up when Magic needs your OK, and is pleased when Magic is done. Pets are **off by default**. A pet stays on this PC. The only thing that can leave is the words you type in Describe, and only if you pick a cloud AI and press Send.
 
 ## Getting a pet
 
 Settings › Pets:
 
-1. Pick a pet in **Make a pet**. **Starters** has twelve ready-made pets. **Roll** makes a new one at random. **Describe** makes one from your words ("a sleepy moth with a teal scarf"): with an AI connected in Lens Magic, your AI designs it; without one, Lens makes it from the words it knows. **Tweak** changes anything: body, colours, ears, tail, markings, eyes, an accessory, its size, its name and its personality.
+1. Pick a pet in **Make a pet**. **Starters** has twelve ready-made pets. **Roll** makes a new one at random. **Describe** makes one from your words ("a sleepy moth with a teal scarf"): with an AI picked in Lens Magic, that AI designs it; without one, Lens makes it from the words it knows. **Tweak** changes anything: body, colours, ears, tail, markings, eyes, an accessory, its size, its name and its personality.
 2. Press **Adopt**. Your pet appears on the desktop, and **Undo** sits next to the button.
 3. Choose **How lively** it is.
 
@@ -37,7 +37,7 @@ Every pet you keep stays in **Your pets**. You can adopt one again, rename it, e
 
 Pets are saved in `%APPDATA%\LensUI\pets\`.
 
-## Pets made by your AI apps
+## Pets made by apps you've connected
 
 Apps connected to Lens over MCP, such as Claude Desktop or Claude Code, can make a pet for you with the `lens_pet_create` tool ("make me a desktop pet that looks like my dog"). The pet waits in Settings › Pets as a preview until you press **Keep** or **Discard**. An app can never replace your pet by itself. The format is described to apps by the `lens://pet/spec` resource. See [MCP.md](MCP.md).
 

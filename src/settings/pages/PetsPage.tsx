@@ -215,7 +215,7 @@ export const PetsPage: React.FC<PageProps> = ({ section, config, updateConfig })
           </div>
           <div className="pets-hero-text">
             <b>{active ? active.name : "No pet yet"}</b>
-            <span>{active ? (active.about ?? "Your desktop pet.") : "Pick one in Make a pet below and Adopt it, or turn on Desktop pet to adopt the one shown."}</span>
+            <span>{active ? (active.about ?? "Your desktop pet.") : "Pick one in Make a pet below, then press Adopt."}</span>
           </div>
           <Toggle label="Desktop pet" checked={settings.enabled} onChange={turn} />
         </div>
@@ -297,7 +297,7 @@ export const PetsPage: React.FC<PageProps> = ({ section, config, updateConfig })
               ))}
             </div>
           </Row>
-          <Row label="Size" desc={settings.zoom ? `Each pet pixel is drawn ${settings.zoom}× as large, on every display.` : "Crisp at each display's scale: 2× at 100 %, 3× at 150 %, 4× at 200 %."}>
+          <Row label="Size" desc={settings.zoom ? `Drawn ${settings.zoom}× as large on every display.` : "Crisp at each display's scale: 2× at 100 %, 3× at 150 %, 4× at 200 %."}>
             <Segmented label="Size" value={String(settings.zoom)} options={ZOOMS} onChange={(v) => patch({ zoom: Number(v) })} />
           </Row>
           <Row label="Displays" desc="At Showtime the pet may visit your other displays. At other levels it stays on the main display.">
@@ -341,9 +341,9 @@ const Shelf: React.FC<{
       await invoke("pet_remove", { id: spec.id });
       setSelected(null);
       await reload();
-      setNotice({ text: "Moved to removed pets. It isn't deleted.", undo: () => void saveBack(spec).catch(quiet) });
+      setNotice({ text: "Removed from Your pets. Undo brings it back.", undo: () => void saveBack(spec).catch(quiet) });
     } catch (e) {
-      setNotice({ text: `Couldn't remove ${spec.name}. ${String(e)}` });
+      setNotice({ text: `Couldn't remove ${spec.name}. Try again.` });
     }
   };
 
@@ -355,7 +355,7 @@ const Shelf: React.FC<{
       await saveBack({ ...spec, name: clean });
       setNotice({ text: `Renamed to ${clean}.`, undo: () => void saveBack(spec).catch(quiet) });
     } catch (e) {
-      setNotice({ text: `Couldn't rename ${spec.name}. ${String(e)}` });
+      setNotice({ text: `Couldn't rename ${spec.name}. Try again.` });
     }
   };
 
@@ -432,7 +432,7 @@ const Shelf: React.FC<{
         <div key={spec.id} className="pets-preview">
           <PetCanvas spec={spec} box={44} />
           <div className="pets-preview-text">
-            <b>Made by {maker} — keep it?</b>
+            <b>{maker} made you a pet. Keep it?</b>
             <span>{spec.name}{spec.about ? `: ${spec.about}` : ""}</span>
           </div>
           <Button size="sm" onClick={() => void keepPreview(spec)}>
@@ -512,7 +512,7 @@ const Shelf: React.FC<{
         <Button size="sm" icon={<Upload size={13} aria-hidden />} onClick={() => fileRef.current?.click()}>
           Import
         </Button>
-        <span className="pets-fine">A .lenspet file, or a Codex pet: its pet.json and spritesheet chosen together.</span>
+        <span className="pets-fine">A .lenspet file, or a Codex pet's pet.json and spritesheet together.</span>
         <input ref={fileRef} type="file" multiple accept=".lenspet,.json,.png,.webp,application/json,image/png,image/webp" hidden onChange={(e) => void importFiles(e.target.files)} />
       </div>
       <NoticeLine
