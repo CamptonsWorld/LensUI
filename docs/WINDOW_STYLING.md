@@ -335,6 +335,9 @@ What the third and fourth runs taught about the reads themselves:
 - When such a read finds the app's own buttons area changed under shown buttons, the app repainted
   its title bar: the buttons step aside at once and come back when two reads agree on the new
   colour, rather than repainting straight into a colour the title bar may only be passing through.
+  A read asked while the buttons were hidden never counts once they have shown: it isn't kept out
+  of the capture, so it can catch Lens's own buttons (that read once made every window's buttons
+  flicker off and on after each move, the bottom row looking "repainted").
   The test counts a colour mismatch only when the look straight after still shows it, and prints a
   one-look mismatch as a note.
 - While Lens reads the title bar through shown buttons, it hides the overlay from screen captures

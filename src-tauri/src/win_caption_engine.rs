@@ -201,6 +201,9 @@ struct CaptionSlot {
     follow_from_ms: u64,
 }
 
+/// An overlay's area on screen: x, y, width, height.
+type ReadRect = (i32, i32, i32, i32);
+
 thread_local! {
     static SLOTS: RefCell<HashMap<isize, CaptionSlot>> = RefCell::new(HashMap::new());
     static OVERLAY_TO_TARGET: RefCell<HashMap<isize, isize>> = RefCell::new(HashMap::new());
@@ -224,7 +227,7 @@ thread_local! {
     /// Per window: the last read under its hidden overlay, waiting for a second read to agree.
     static AGREE: RefCell<HashMap<isize, (Vec<u32>, u64)>> = RefCell::new(HashMap::new());
     /// Per window: the buttons area under its overlay at the last read (`Under::sig`).
-    static UNDER_SIG: RefCell<HashMap<isize, Vec<u32>>> = RefCell::new(HashMap::new());
+    static UNDER_SIG: RefCell<HashMap<isize, (ReadRect, Vec<u32>)>> = RefCell::new(HashMap::new());
     /// Windows the person is dragging or sizing with the mouse right now (move-size start to end).
     static DRAGGING: RefCell<HashSet<isize>> = RefCell::new(HashSet::new());
     /// When any overlay last had to move, hide or restack: the frame-rate check runs until
@@ -501,6 +504,8 @@ struct ReadMeta {
     geo: Geo,
     rect: (i32, i32, i32, i32),
     asked_ms: u64,
+    /// The overlay was on screen when the read was asked for (so it was read through it).
+    shown: bool,
 }
 
 /// A batch of reads on the reader thread.
@@ -1700,7 +1705,7 @@ unsafe fn sync_all_windows(mode: Resample) {
                 w: target.cap_w,
                 h: target.cap_h,
                 dots: if slot.shown { painted_dots(slot.w, slot.pad, slot.h, &rows, slot.order, slot.style, slot.side) } else { Vec::new() },
-                meta: ReadMeta { key, geo: target.geo, rect: (x, y, target.cap_w, target.cap_h), asked_ms: now },
+                meta: ReadMeta { key, geo: target.geo, rect: (x, y, target.cap_w, target.cap_h), asked_ms: now, shown: slot.shown },
                 beside_left: target.side != SIDE_LEFT,
             });
         }
@@ -1719,11 +1724,14 @@ unsafe fn sync_all_windows(mode: Resample) {
                 && targets[p.ti].geo == meta.geo
                 && (p.x, p.y, targets[p.ti].cap_w, targets[p.ti].cap_h) == meta.rect
                 && p.slot.moved_ms <= meta.asked_ms
+                // A read asked with the overlay hidden that came back after it showed may have
+                // caught the overlay itself (it wasn't kept out of the capture).
+                && (meta.shown || !p.slot.shown)
         });
         if still {
             unders.insert(meta.key, u);
         } else {
-            trace(|| format!("read dropped key={} (window moved since)", meta.key));
+            trace(|| format!("read dropped key={} (window moved or buttons shown since)", meta.key));
         }
     }
     let read_ms = t_read.elapsed().as_millis() as u32;
@@ -1811,8 +1819,10 @@ unsafe fn sync_all_windows(mode: Resample) {
         // repainting straight into a colour the title bar may only be passing through.
         let mut repainted = false;
         if let Some(sig) = under.and_then(|u| u.sig.clone()) {
-            let prev = UNDER_SIG.with(|m| m.borrow_mut().insert(key, sig.clone()));
-            if target.source == Source::Sampled && slot.shown && prev.is_some_and(|p| !track::reads_agree(&p, &sig)) {
+            // Only against a read of exactly the same area (a moved or resized window reads anew).
+            let at = (x, y, target.cap_w, target.cap_h);
+            let prev = UNDER_SIG.with(|m| m.borrow_mut().insert(key, (at, sig.clone())));
+            if target.source == Source::Sampled && slot.shown && prev.is_some_and(|(pa, p)| pa == at && !track::reads_agree(&p, &sig)) {
                 repainted = true;
                 show = false;
                 AGREE.with(|a| a.borrow_mut().insert(key, (under.and_then(|u| u.rows.clone()).unwrap_or_default(), now)));
@@ -1887,6 +1897,11 @@ unsafe fn sync_all_windows(mode: Resample) {
         let pos_changed = slot.x != x || slot.y != y;
         let visual_changed = rows_changed || slot.order != order || slot.style != style || slot.corner_r != cur_corner_r;
         let becomes_visible = show && !slot.shown;
+        if becomes_visible {
+            // This sync's read was asked with the overlay hidden: it would now see the overlay
+            // itself, so it waits for the next look (which reads through it).
+            asks.retain(|a| a.key != key);
+        }
         if slot.shown && !show {
             // The title bar stopped matching, or the window is changing: Windows' own buttons show
             // until it matches again.
