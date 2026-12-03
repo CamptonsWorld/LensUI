@@ -618,18 +618,23 @@ async function waitDesk(page, sel = "#lab-desk") {
     expect(await mm(1, () => !document.querySelector("#f-magic .mm-grab").hidden && document.querySelector("#f-magic .mm-grab").offsetWidth > 100), "Magic Mouse step 2: hold, then drag, grabs an area");
     expect(await mm(2, () => { const h = document.querySelector("#f-magic .mx-snip"); return h && !h.hidden && h.querySelector("iframe")?.contentDocument?.querySelector(".snip-root"); }), "Magic Mouse step 3: the grabbed area opens in the real Snip");
     }
-    // Agentic desktop: the voice card hears the command, the Lens cursor opens Lens Browser from the
-    // dock and types into it; the risky step shows the real approval card.
+    // "Say it. Lens does it.": the voice card hears the command, the Lens cursor opens Lens Browser from the
+    // dock and types into it, picks a place, and the booking shows the real approval card. Each ring sits on
+    // its real target (measured inside the frame) and follows it while the page scrolls.
     await page.evaluate(() => document.getElementById("byo").scrollIntoView({ block: "center" }));
     await page.waitForFunction(() => document.querySelector("#byo [data-exhibit]")._xloop && window.lensSite.agentDesk, null, { timeout: 10000 }).catch(() => {});
-    const ag = async (k, ok, t = 15000) => { await D((i) => document.querySelector("#byo [data-exhibit]")._xloop.show(i), k); return page.waitForFunction(ok, null, { timeout: t }).then(() => true, () => false); };
-    expect(await ag(0, () => /book Friday dinner/i.test([...document.querySelectorAll("#agent-desk .ag-layer")].map((f) => f.contentDocument?.body?.textContent ?? "").join(" "))), "Agentic step 1: the real voice card shows the spoken command");
-    expect(await ag(1, () => window.lensSite.agentDesk.byApp("browser")?.ready), "Agentic step 2: the Lens cursor opens Lens Browser from the dock");
-    expect(await ag(2, () => /dinner for 4/i.test([...document.querySelectorAll("#agent-desk .ag-layer")].map((f) => f.contentDocument?.body?.textContent ?? "").join(" "))), "Agentic step 3: the Lens cursor types into the page, captioned");
-    expect(await ag(3, () => /Pick Harbor/i.test([...document.querySelectorAll("#agent-desk .ag-layer")].map((f) => f.contentDocument?.body?.textContent ?? "").join(" "))), "Agentic step 4: it reads and picks a place, captioned");
-    expect(await ag(4, () => { const c = document.querySelector("#byo .ag-card"); return !c.hidden && c.querySelector("iframe")?.contentDocument?.querySelector("[class^='ap-']"); }), "Agentic step 5: the risky step shows the real approval card");
-    expect(await D(() => document.querySelectorAll("#byo .ag-plan li.is-now").length === 1), "the action trail lights one step at a time");
-    expect(await D(() => document.querySelectorAll("#byo .ag-plan li.is-done").length >= 3), "the action trail marks the steps done");
+    const ag = async (k, ok, t = 20000) => { await D((i) => document.querySelector("#byo [data-exhibit]")._xloop.show(i), k); return page.waitForFunction(ok, null, { timeout: t }).then(() => true, () => false); };
+    // True when the Lens ring is drawn around the element (4 px padding, a few px of slack).
+    const ringOn = (sel) => { const d = window.lensSite.agentDesk, w = d.byApp("browser"), el = w && d.doc("browser")?.querySelector(sel), g = window.lensSite.agentRing?.(); if (!el || !g?.ring) return false; const f = w.frame.getBoundingClientRect(), s = f.width / w.frame.offsetWidth, r = el.getBoundingClientRect(); const t = { x: f.left + r.left * s, y: f.top + r.top * s, w: r.width * s, h: r.height * s }; return Math.abs(g.ring.x - t.x) < 10 && Math.abs(g.ring.y - t.y) < 10 && Math.abs(g.ring.w - t.w) < 16 && Math.abs(g.ring.h - t.h) < 16; };
+    expect(await ag(0, () => /book Friday dinner/i.test([...document.querySelectorAll("#agent-desk .ag-layer")].map((f) => f.contentDocument?.body?.textContent ?? "").join(" "))), "Lens does it, step 1: the real voice card shows the spoken command");
+    expect(await ag(1, () => /dinner for 4/i.test(window.lensSite.agentDesk.doc("browser")?.querySelector(".lb-newtab-search input")?.value ?? "")), "Lens does it, step 2: the Lens cursor opens Lens Browser from the dock and types the search");
+    expect(await page.waitForFunction(`(${ringOn})(".lb-newtab-search")`, null, { timeout: 4000 }).then(() => true, () => false), "Lens does it, step 2: the ring sits on the search box");
+    expect(await ag(2, `/Pick Harbor/i.test([...document.querySelectorAll("#agent-desk .ag-layer")].map((f) => f.contentDocument?.body?.textContent ?? "").join(" ")) && (${ringOn})("[data-place]")`), "Lens does it, step 3: it picks a place, and the ring sits on Harbor & Vine");
+    await page.waitForTimeout(2200);
+    expect(await D(`(${ringOn})("[data-place]")`), "Lens does it, step 3: the ring follows Harbor & Vine as the page scrolls");
+    expect(await ag(3, () => { const c = document.querySelector("#byo .ag-card"); return !c.hidden && c.querySelector("iframe")?.contentDocument?.querySelector("[class^='ap-']"); }), "Lens does it, step 4: the booking shows the real approval card");
+    expect(await D(() => document.querySelectorAll("#byo .ag-plan li.is-now").length === 1), "the four steps light one at a time");
+    expect(await D(() => document.querySelectorAll("#byo .ag-plan li.is-done").length === 3), "the four steps mark the earlier ones done");
   }
   // The Theme lab: hover previews, leaving restores, click keeps; no stray focus rings or half-faded windows.
   await page.evaluate(() => document.getElementById("themes").scrollIntoView({ block: "start" }));
@@ -759,7 +764,7 @@ async function waitDesk(page, sel = "#lab-desk") {
     }
     if (MAGIC_MOUSE_SECTION) expect((await page.locator("#mx .xdots i").count()) === 3 && !!(await page.$("#mx [data-xpause]")), "the Magic Mouse exhibit loops three steps, with Pause");
     // Agentic desktop: the action trail, one step waiting for an OK, the real desk and the real card.
-    expect((await page.locator("#byo .ag-plan > li").count()) === 5 && (await page.locator("#byo .ag-plan > li.is-ask").count()) >= 1, "the agent exhibit shows an action trail with the risky step waiting for an OK");
+    expect((await page.locator("#byo .ag-plan > li").count()) === 4 && (await page.locator("#byo .ag-plan > li.is-ask").count()) >= 1, "the agent exhibit shows an action trail with the risky step waiting for an OK");
     expect(!!(await page.$("#byo #agent-desk .lx-dock")) && (await page.locator("#byo .ag-card .xf").count()) === 1, "the agent exhibit is a real desk and the real approval card");
     expect(!(await D(() => /asks first|AI that asks/i.test([...document.querySelectorAll("main h1, main h2")].map((h) => h.textContent).join(" ")))), "“asks first” is not a headline");
     // Lens Browser: the real browser with Lens home on (tiles, tabs, folders and chats in the sidebar, Lens
