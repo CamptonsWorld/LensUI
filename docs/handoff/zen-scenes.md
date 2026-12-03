@@ -6,12 +6,20 @@ Branch: `claude/project-thread-zs9uyt` (CamptonsWorld/LensUI). Plan: [docs/plans
 ## Where it stands
 
 - [x] Plan written (docs/plans/zen-creator.md)
-- [ ] Format v1 + normaliser + generator (`src/studio/zen/engine/`)
-- [ ] Three.js renderer + `zen` wallpaper scene
-- [ ] 3D scenes tab in Lens Studio
-- [ ] docs/ZEN_SCENE_FORMAT.md (stable format for agents)
-- [ ] Tests + screenshots
-- [ ] PR
+- [x] Format v1 + normaliser + generator (`src/studio/zen/engine/spec.ts`, `generate.ts`, `edit.ts`, `presets.ts`)
+- [x] Three.js renderer (`engine/renderer.ts`, loaded with `import()`, own chunk ~139 KB gzip) + `zen` wallpaper scene (`scene.ts`, registered in `src/playground/registry.ts`)
+- [x] 3D scenes tab in Lens Studio (`ui/ZenLab.tsx`, `ui/zen.css`; switch in `src/studio/StudioSurface.tsx`)
+- [x] docs/ZEN_SCENE_FORMAT.md (stable format for agents) + LENS_FOR_AGENTS.md rows
+- [x] Tests (`src/__tests__/zen.test.ts`) + screenshots (`node tools/parity/zen/build.mjs && node tools/parity/zen/shoot.mjs`, `ZEN_UI=1` for the Studio)
+- [x] PR opened (wave 1)
+- [ ] Wave 2+: see the plan (MCP `lens_scene_create`, `/scene`, `.lensscene` files, per-screen pause)
+
+## Gotchas
+
+- Motion lint flags any `.setSize(`: the renderer uses `resize()` / `setDrawingBufferSize`.
+- Three adds fog after tone mapping, so the sky shader skips tone mapping to match the haze (no horizon line).
+- In the cloud, screenshots need `PARITY_PLAYWRIGHT=/opt/node22/lib/node_modules/playwright/index.mjs`.
+- Not yet run on a real PC.
 
 ## How to pick it up
 

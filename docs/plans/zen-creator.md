@@ -1,6 +1,6 @@
 # Zen scenes: study plan
 
-Status: **building wave 1** · Owner thread: "Plan the 3D desktop scene creator" (Lens Desktop project) ·
+Status: **wave 1 built (PR open)** · Owner thread: "Plan the 3D desktop scene creator" (Lens Desktop project) ·
 Branch `claude/project-thread-zs9uyt` · Handoff: [docs/handoff/zen-scenes.md](../handoff/zen-scenes.md)
 
 Related: [backdrops-0.6.md](backdrops-0.6.md) (one animated desktop), [docs/BACKDROP_LAB.md](../BACKDROP_LAB.md),
@@ -118,6 +118,8 @@ keep that promise:
 
 ## Proof
 
-- Wave 1: `src/__tests__/zen.test.ts` (normaliser, limits, determinism, generator counts, built-in scenes valid).
-  Screenshots from headless Chromium (SwiftShader WebGL) in `tools/parity/zen/shoot.mjs`, copies in project files
-  `zen-scenes/`. **Not yet run on a real PC.**
+- Wave 1: `src/__tests__/zen.test.ts`, 19 tests (normaliser, limits, determinism, clouds off the camera path,
+  budgets, edits, wallpaper options, and that docs/ZEN_SCENE_FORMAT.md names every field). Full unit suite passes.
+  Screenshots from headless Chromium (SwiftShader WebGL) with `tools/parity/zen/shoot.mjs`: all 6 scenes draw,
+  880 to 2,640 triangles, 14 to 34 ms a frame on software GL. Copies in project files `zen-scenes/`.
+  **Not yet run on a real PC** (GPU use idle and covered is wave 4).
