@@ -2201,7 +2201,7 @@
    "id": "setting.system.windowappscard.also-on-apps-with-their-own-title-bar",
    "kind": "setting",
    "title": "Also on apps with their own title bar",
-   "text": "Chrome, Edge, Firefox, VS Code, Terminal, Store apps and the new File Explorer draw their own title bar. Lens reads its colour right under the buttons and hides them the moment anything doesn't match. Off keeps Windows' own buttons on those apps.",
+   "text": "Chrome, Edge, VS Code and other apps draw their own title bar. Lens matches its colour, or steps aside if it can't. Off keeps Windows' own buttons there.",
    "path": [
     "Settings",
     "Windows & Keys",

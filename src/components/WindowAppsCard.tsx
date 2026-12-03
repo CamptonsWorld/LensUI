@@ -129,8 +129,7 @@ export const WindowAppsCard: React.FC<Props> = ({ config, onUpdateConfig }) => {
         <div>
           <div className="cc-label" id="wa-custom-title-bars">Also on apps with their own title bar</div>
           <div className="cc-desc">
-            Chrome, Edge, Firefox, VS Code, Terminal, Store apps and the new File Explorer draw their own title bar. Lens reads its colour right
-            under the buttons and hides them the moment anything doesn't match. Off keeps Windows' own buttons on those apps.
+            Chrome, Edge, VS Code and other apps draw their own title bar. Lens matches its colour, or steps aside if it can't. Off keeps Windows' own buttons there.
           </div>
         </div>
         <Toggle

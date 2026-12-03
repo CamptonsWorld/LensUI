@@ -3999,7 +3999,7 @@
       "capability": "change_look",
       "category": "Window frames",
       "default": true,
-      "description": "Chrome, Edge, Firefox, VS Code, Terminal, Store apps and the new File Explorer draw their own title bar. Lens reads its colour right under the buttons and hides them the moment anything doesn't match. Off keeps Windows' own buttons on those apps.",
+      "description": "Chrome, Edge, VS Code and other apps draw their own title bar. Lens matches its colour, or steps aside if it can't. Off keeps Windows' own buttons there.",
       "example": "{\"args\":{\"changes\":{\"windowControls.customTitleBars\":false}},\"tool\":\"lens_set\"}",
       "label": "Window buttons on apps with their own title bar",
       "path": "windowControls.customTitleBars",
