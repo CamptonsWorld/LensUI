@@ -9,7 +9,6 @@ mod voice;
 mod ffi;
 mod recent_rank;
 mod sys_telemetry;
-mod caption_known;
 mod caption_paint;
 mod caption_rules;
 mod win_caption_engine;

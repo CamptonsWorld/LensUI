@@ -181,7 +181,9 @@ Add-Type -AssemblyName System.Drawing
 function Strip([int]$x, [int]$y, [int]$w) {
   $bmp = New-Object System.Drawing.Bitmap $w, 1
   $g = [System.Drawing.Graphics]::FromImage($bmp)
-  $op = [System.Drawing.CopyPixelOperation]::SourceCopy -bor [System.Drawing.CopyPixelOperation]::CaptureBlt
+  # SourceCopy | CaptureBlt. Built with ToObject: PowerShell 7 refuses to cast the combined number,
+  # because CopyPixelOperation is not a flags enum.
+  $op = [Enum]::ToObject([System.Drawing.CopyPixelOperation], 0x40CC0020)
   $g.CopyFromScreen($x, $y, 0, 0, (New-Object System.Drawing.Size $w, 1), $op)
   $g.Dispose()
   $sb = New-Object System.Text.StringBuilder

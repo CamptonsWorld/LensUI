@@ -28,13 +28,6 @@ up and migrates `%APPDATA%\LensUI` where it can.
   straight after a change still saves it.
 - **Dock settings reach every display.** Changing the Dock's edge or size now updates the Docks on
   your other displays too, with nothing left behind on the old edge.
-- **Window buttons match the title bar exactly, on every app.** Lens no longer guesses a title
-  bar's colour from the screen (the cause of the strips and lines around the dots). On Windows 11 it
-  sets standard title bars' colour itself and paints the dots on exactly that colour. On apps that
-  draw their own title bar (Chrome, Edge, Firefox, VS Code, Store apps) it reads the colour from a
-  picture of that app's window, checked against the screen beside the dots. Every set of dots is
-  re-checked several times a second, and the moment anything doesn't match they hide and Windows'
-  own buttons show. The window's own border line now stays visible above the dots.
 
 ## [0.5.1] - 2026-12-02
 
