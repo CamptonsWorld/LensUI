@@ -44,8 +44,14 @@ Claude Desktop ──stdio──▶ lens-ui.exe --mcp-stdio ──loopback TCP +
 | `toggle_night_light` | On, off, or toggle | Directly* |
 | `switch_workspace` | Number, name, next/prev (needs Lens workspaces) | Directly* |
 | `run_action` | Plain-language request through Lens' action router | **Always waits for your approval** |
+| `lens_pet_list` | Your desktop pets (id, name, body, size), which one is adopted, and whether the pet is on and how lively | Directly (read-only) |
+| `lens_pet_create` | Designs a desktop pet from a PetSpec (format: the `lens://pet/spec` resource). It lands as a **preview** you keep or discard in Lens; it never replaces your pet | As your "This task can" grants allow (Change settings) |
+| `lens_pet_set_level` | How lively the pet is: off, resting, passive, lively, showtime (one undo). Lens still calms it in games, full screen, meetings and Do Not Disturb | As your "This task can" grants allow (Change settings) |
 
 \* With "Ask me before every change" on, these also wait for approval.
+
+Resources: `lens://settings/catalogue`, `lens://theme/current`, `lens://shelf/items` and `lens://pet/spec` (how to
+design a Lens desktop pet: the PetSpec fields and art direction, in plain words).
 
 Approvals appear in the MCP card and as a Lens notification. Requests expire after 10 minutes; at most 5 can wait
 at once; identical pending requests are merged.

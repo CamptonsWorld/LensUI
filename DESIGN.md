@@ -145,6 +145,9 @@ Ten rules. When a case isn't covered below, the principle decides it. Each one h
   top or through a key command or within the browsers"). Ask in the Dock's search field (Tab) and
   the per-app Magic row in a Dock icon's right-click menu stay, because they are not icons on the
   Dock. A new Magic feature joins one of the three doors instead of adding a fourth.
+  The one named exception (Campton, 2026-12-03): when a desktop pet is set to show what Lens Magic
+  is doing, the pet's own click menu offers **Ask Lens Magic** (`docs/PETS.md`, `docs/plans/pets.md` D1).
+  The pet is Magic's body, not a button on the Dock.
 - **Lens Browser is one click away from the first minute:**
   - a **Dock pin** (`lens-surface:browser`, `src/dock/browserPin.ts`, `coreapps::BROWSER_PIN`),
     first in the row on new installs, and added once to existing Docks by the config v6 migration

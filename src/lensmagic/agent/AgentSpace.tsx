@@ -14,6 +14,7 @@ import {
 } from "./harness";
 import { emitPresence } from "./presence";
 import { stripUrl, type Scheme } from "./workroom";
+import type { PetSpec } from "../../pets/types";
 import "./agentSpace.css";
 
 export type AgentSkin = "matte" | "workroom";
@@ -42,6 +43,8 @@ export interface AgentSpaceProps {
   broadcast?: boolean;
   /** The scheme for the Workroom's pixels; read from the page when not given. */
   scheme?: Scheme;
+  /** The person's pet (src/pets) sits in the Workroom instead of Magic's helper. */
+  pet?: PetSpec | null;
   /** Fixed clock for screenshots and tests. */
   now?: number;
 }
@@ -91,9 +94,9 @@ function pageScheme(): Scheme {
   }
 }
 
-function Workroom({ run, scheme }: { run: AgentRun; scheme: Scheme }) {
+function Workroom({ run, scheme, pet }: { run: AgentRun; scheme: Scheme; pet?: PetSpec | null }) {
   const state = presenceOf(run, 0).state;
-  const url = useMemo(() => stripUrl(state, scheme), [state, scheme]);
+  const url = useMemo(() => stripUrl(state, scheme, pet), [state, scheme, pet]);
   return (
     <div className="as-room" data-state={state} aria-hidden="true">
       {url ? <img className="as-room-strip" src={url} alt="" draggable={false} /> : null}
@@ -142,7 +145,7 @@ export function AgentSpace(props: AgentSpaceProps) {
       data-phase={run.phase}
       aria-label="Lens Magic at work"
     >
-      {skin === "workroom" ? <Workroom run={run} scheme={props.scheme ?? pageScheme()} /> : null}
+      {skin === "workroom" ? <Workroom run={run} scheme={props.scheme ?? pageScheme()} pet={props.pet} /> : null}
 
       <header className="as-head">
         {skin === "matte" ? <LensOrb size={22} className="as-orb" /> : null}

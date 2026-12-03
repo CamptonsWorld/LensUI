@@ -103,3 +103,24 @@ describe("Agent Space harness: helpers and contracts", () => {
     expect(src).not.toMatch(/invoke\(|aiConfirmTool|confirm\(/);
   });
 });
+
+describe("Workroom: the pet takes the seat", () => {
+  test("a pet sits in only with the Workroom look, pets on and a pet chosen", async () => {
+    const { wantsPet } = await import("../lensmagic/agent/workroomPet");
+    expect(wantsPet("workroom", { enabled: true, active: "pip" })).toBe(true);
+    expect(wantsPet("matte", { enabled: true, active: "pip" })).toBe(false);
+    expect(wantsPet("workroom", { enabled: false, active: "pip" })).toBe(false);
+    expect(wantsPet("workroom", { enabled: true, active: null })).toBe(false);
+  });
+  test("every presence has a pet pose the pets know", async () => {
+    const { PET_POSE_FOR } = await import("../lensmagic/agent/workroom");
+    const { PET_POSES } = await import("../pets/types");
+    for (const st of ["idle", "thinking", "acting", "waiting", "done", "error"] as const) expect(PET_POSES).toContain(PET_POSE_FOR[st]);
+  });
+  test("the look defaults to Matte everywhere", async () => {
+    const { DEFAULT_AI_CONFIG } = await import("../ai/contract");
+    expect(DEFAULT_AI_CONFIG.agent_skin).toBe("matte");
+    const mod = readFileSync(join(SRC, "..", "src-tauri/src/ai/mod.rs"), "utf8");
+    expect(mod).toContain('agent_skin: "matte".into(),');
+  });
+});
