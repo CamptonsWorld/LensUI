@@ -7,6 +7,17 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Docks on your other displays hide again.** With a Dock on every display, the ones on the side
+  screens could stay out over maximised windows and ignore "When windows overlap". They only knew
+  where their icons were from a report their page sent once; if that report got lost, or came from
+  the window size Windows briefly gave the Dock on its way to a screen with different scaling, they
+  never saw a window cover them. They now use an estimate until a report that fits their window
+  arrives, the page repeats its report every 2 seconds, an app asking for attention brings them out
+  like the main Dock, and lens.log records each of their show/hide decisions. A new real-Windows
+  test checks every hide setting on a second display.
+
 ### Removed
 
 - The small round × that appeared on a running app's Dock icon when you hovered it. It was too easy to hit by accident. Close apps from the icon's right-click menu (Close window / Close all windows) or from the hover card.

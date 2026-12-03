@@ -315,6 +315,10 @@ over a maximised window, Dock on the bottom and top, Dock on the left and right 
 its hit zone, Settings and Quick Settings beside it inside the work area, and an Explorer restart) and checks the real window state after every
 step, sampling every 16 ms for flicker. `tests/e2e/intents.mjs` previews every Command intent from
 its own phrasing and runs dark ↔ light mode end to end.
+`tests/e2e/multidock.mjs` checks that the Dock on a second display ("Every display") follows
+every hide setting live: never, always (edge reveal, leave), when windows overlap (a maximised
+window), with its pill report lost or stale, and Every display turned off and on. The runner has one
+screen, so the debug build stands in a second display when started with `LENS_E2E_EXTRA_DOCK=1`.
 
 **Gate:** CI fails only on failures not in `tools/hyper/known.json`; each known failure has a row in
 `docs/brain/BUGS.md` with steps. When one is fixed the report lists it under "now pass": remove it.
@@ -323,7 +327,7 @@ its own phrasing and runs dark ↔ light mode end to end.
 node tools/robust/build.mjs && node tools/hyper/run.mjs     # quick tier (~3 min, every PR)
 node tools/hyper/run.mjs --full                              # nightly: both Settings modes, every pack, every reload, all variants
 node tools/hyper/run.mjs --write-known                       # accept today's failures as known (log each in BUGS.md first)
-node tests/e2e/autohide.mjs; node tests/e2e/intents.mjs     # Windows, after the E2E build
+node tests/e2e/autohide.mjs; node tests/e2e/multidock.mjs; node tests/e2e/intents.mjs   # Windows, after the E2E build
 ```
 
 Reports: `tools/hyper/out/coverage.md` and `coverage.json` (uploaded with the robustness reports).

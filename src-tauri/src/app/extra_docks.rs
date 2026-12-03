@@ -81,12 +81,15 @@ pub(crate) fn plan(displays: &[Display], on: bool) -> Vec<(String, (i32, i32))> 
     }
     // No display flagged as main (seen while Windows rearranges): keep the first one for the main Dock.
     let main = displays.iter().position(|d| d.primary).unwrap_or(0);
-    displays
-        .iter()
-        .enumerate()
-        .filter(|(i, _)| *i != main)
-        .map(|(_, d)| (label_for(d.x, d.y), (d.x, d.y)))
-        .collect()
+    let mut out: Vec<(String, (i32, i32))> = Vec::new();
+    for (_, d) in displays.iter().enumerate().filter(|(i, _)| *i != main) {
+        let label = label_for(d.x, d.y);
+        // One Dock per corner, even if a display is listed twice.
+        if !out.iter().any(|(l, _)| *l == label) {
+            out.push((label, (d.x, d.y)));
+        }
+    }
+    out
 }
 
 /// "dock-m2560_m517" for a display at (-2560, -517): only letters, digits, '-' and '_' (window
@@ -102,7 +105,7 @@ fn displays(app: &AppHandle) -> (Vec<(Display, tauri::window::Monitor)>, String)
     let primary = app.primary_monitor().ok().flatten().map(|m| (m.position().x, m.position().y));
     let all = app.available_monitors().unwrap_or_default();
     let mut key = String::new();
-    let list = all
+    let mut list = all
         .into_iter()
         .map(|m| {
             let (p, s, w) = (m.position(), m.size(), m.work_area());
@@ -113,8 +116,23 @@ fn displays(app: &AppHandle) -> (Vec<(Display, tauri::window::Monitor)>, String)
             ));
             (Display { x: p.x, y: p.y, primary: primary == Some((p.x, p.y)) }, m)
         })
-        .collect();
+        .collect::<Vec<_>>();
+    // E2E only (debug builds with LENS_E2E_EXTRA_DOCK=1): CI runners have one screen, so the main
+    // display is listed a second time, not as the main one, and gets an extra Dock of its own. That
+    // Dock runs every line of this file (build, pill report, auto-hide, click-through) for
+    // tests/e2e/multidock.mjs. Its label is "dock-<x>_<y>" of the main display.
+    if e2e_extra_dock() {
+        if let Some((d, m)) = list.iter().find(|(d, _)| d.primary).map(|(d, m)| (*d, m.clone())) {
+            key.push_str("e2e;");
+            list.push((Display { primary: false, ..d }, m));
+        }
+    }
     (list, key)
+}
+
+/// Whether this is an E2E build asked to stand in a second display (see `displays`).
+fn e2e_extra_dock() -> bool {
+    cfg!(debug_assertions) && std::env::var("LENS_E2E_EXTRA_DOCK").map(|v| v == "1").unwrap_or(false)
 }
 
 /// Where an extra Dock goes on `m` (physical px), the same strip the main Dock gets on its display.
@@ -187,6 +205,8 @@ pub(crate) struct DockState {
     pointer_seen: Option<Instant>,
     ignoring: Option<bool>,
     restated_at: Instant,
+    /// The last decision written to the log (one line per change, see `Decision`).
+    logged: Option<Decision>,
 }
 
 impl Default for DockState {
@@ -201,8 +221,69 @@ impl Default for DockState {
             pointer_seen: None,
             ignoring: None,
             restated_at: Instant::now(),
+            logged: None,
         }
     }
+}
+
+/// Pure: the pill to hit-test (CSS px inside the Dock's window), or None when the page hasn't
+/// said where it is in a way that fits the window it is in now. A report can be missing (the page
+/// loaded after the window was built on another display, a reload, a refused call) or stale: the
+/// page reported inside the window Windows first gave it (built on the main display and rescaled
+/// on the way to a display with other scaling, it landed at 4480x2328 instead of 2560x1330 on
+/// Campton's 175% screen) and the resize that should have brought a new report got lost. A stale
+/// rect lies partly outside the window, so its zones sat below the screen: no window could ever
+/// overlap it, so "When windows overlap" never hid that Dock, and the pointer never counted as on
+/// it.
+pub(crate) fn usable_pill(pill: (i32, i32, i32, i32), win_css: (f64, f64)) -> Option<(i32, i32, i32, i32)> {
+    let (x, y, w, h) = pill;
+    if w <= 0 || h <= 0 || win_css.0 <= 0.0 || win_css.1 <= 0.0 {
+        return None;
+    }
+    // A few CSS px of slack for rounding and magnified icons' headroom.
+    let slack = 4.0;
+    let fits = x as f64 >= -slack
+        && y as f64 >= -slack
+        && (x + w) as f64 <= win_css.0 + slack
+        && (y + h) as f64 <= win_css.1 + slack;
+    fits.then_some(pill)
+}
+
+/// Pure: where the pill is assumed to be (CSS px inside its window) until the page has reported
+/// it: a band along the Dock's edge, as deep as the pill (icon size + its padding), across the
+/// whole window. The main Dock has always had an estimate like this; without one an extra Dock in
+/// "When windows overlap" stayed out over maximised windows until its page's report arrived.
+pub(crate) fn fallback_pill(edge: &str, win_css: (f64, f64), icon_size: u32) -> (i32, i32, i32, i32) {
+    let depth = (win_previews::clamp_icon_size(icon_size) + 34.0).round() as i32;
+    let (w, h) = (win_css.0.round().max(1.0) as i32, win_css.1.round().max(1.0) as i32);
+    let depth = depth.min(w).min(h);
+    match win_previews::normalize_edge(edge) {
+        "top" => (0, 0, w, depth),
+        "left" => (0, 0, depth, h),
+        "right" => (w - depth, 0, depth, h),
+        _ => (0, h - depth, w, depth),
+    }
+}
+
+/// Pure: should a Dock hide for the person's auto-hide choice, with nothing (a menu, a hover
+/// card, Settings, an app asking for attention) holding it out? `covered`: an app window overlaps
+/// its pill. The same choice the main Dock follows (watcher.rs).
+pub(crate) fn wants_hidden(auto_hide: &str, covered: bool) -> bool {
+    match auto_hide {
+        "always" => true,
+        "overlap" | "smart" => covered,
+        _ => false,
+    }
+}
+
+/// What one pass decided for an extra Dock, logged when it changes so lens.log shows why a Dock
+/// on another display stayed out or went away.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Decision {
+    pub reported: bool,
+    pub covered: bool,
+    pub held: bool,
+    pub visible: bool,
 }
 
 /// Pure: the reveal / hide step for a Dock, the same rules as the main Dock (watcher.rs): with
@@ -330,15 +411,31 @@ pub(crate) fn tick(
         let monr = (mp.x, mp.y, mp.x + ms.width as i32, mp.y + ms.height as i32);
         let rep = reports(&label);
         let st = states.entry(label.clone()).or_default();
-        let zones = (rep.pill.2 > 0 && rep.pill.3 > 0)
-            .then(|| win_previews::dock_zones(&cfg.dock.position, (wp.x, wp.y), rep.pill, scale, monr));
+        let win_css = win.inner_size().map(|s| (s.width as f64 / scale, s.height as f64 / scale)).unwrap_or((0.0, 0.0));
+        // The pill the page reported, if it fits the window as it is now: hover, "keep" and
+        // clicks follow only this.
+        let pill = usable_pill(rep.pill, win_css);
+        let reported = pill.is_some();
+        let zones = pill.map(|p| win_previews::dock_zones(&cfg.dock.position, (wp.x, wp.y), p, scale, monr));
+        // Overlap is tested against that pill, or the estimate until there is one.
+        let overlap_zone = match zones.as_ref() {
+            Some(z) => Some(z.overlap),
+            None => {
+                let est = fallback_pill(&cfg.dock.position, win_css, cfg.dock.icon_size);
+                (est.2 > 0 && est.3 > 0).then(|| win_previews::dock_zones(&cfg.dock.position, (wp.x, wp.y), est, scale, monr).overlap)
+            }
+        };
         let inside = |r: &win_previews::IRect| cursor.map(|(x, y)| r.contains(x, y)).unwrap_or(false);
         let over_pill = zones.as_ref().map(|z| inside(&z.over)).unwrap_or(false);
         let in_keep = zones.as_ref().map(|z| inside(&z.keep)).unwrap_or(false);
-        // Before the page has reported its pill: the bottom strip of its own display reveals it.
+        // Before the page has reported its pill: the strip along its edge of its own display
+        // reveals it (the same strip the zones give, from the estimate).
         let at_edge = match zones.as_ref() {
             Some(z) => inside(&z.reveal),
-            None => cursor.map(|(x, y)| x >= monr.0 && x < monr.2 && y >= monr.3 - 10 && y <= monr.3 + 2).unwrap_or(false),
+            None => {
+                let est = fallback_pill(&cfg.dock.position, win_css, cfg.dock.icon_size);
+                inside(&win_previews::dock_zones(&cfg.dock.position, (wp.x, wp.y), est, scale, monr).reveal)
+            }
         };
         let on_flyout = cursor.map(|c| over_flyout((wp.x, wp.y), rep.flyout, scale, c)).unwrap_or(false);
         if over_pill || on_flyout {
@@ -371,15 +468,13 @@ pub(crate) fn tick(
             menu_open = false;
             let _ = app.emit_to(label.as_str(), "lens://dock-dismiss-menus", ());
         }
-        let should_hide = !guard.blocks_hide
-            && match cfg.dock.auto_hide.as_str() {
-                "always" => true,
-                "overlap" | "smart" => zones
-                    .as_ref()
-                    .map(|z| pass_overlaps(pass_rects, (z.overlap.left, z.overlap.top, z.overlap.right, z.overlap.bottom)))
-                    .unwrap_or(false),
-                _ => false,
-            };
+        let covered = matches!(cfg.dock.auto_hide.as_str(), "overlap" | "smart")
+            && overlap_zone
+                .map(|o| pass_overlaps(pass_rects, (o.left, o.top, o.right, o.bottom)))
+                .unwrap_or(false);
+        // An app asking for attention brings every Dock out for a moment, as it does the main one.
+        let held = guard.blocks_hide || crate::attention::wants_dock_revealed();
+        let should_hide = !held && wants_hidden(cfg.dock.auto_hide.as_str(), covered);
         let pointer_here = cursor.map(|(x, y)| x >= monr.0 && x < monr.2 && y >= monr.1 && y < monr.3).unwrap_or(false);
         let vis = dock_step(st.visible, should_hide, over_pill || in_keep, at_edge, &mut st.edge_since, &mut st.leave_since, now, REVEAL_MS, leave_ms(pointer_here));
         let restate = st.restated_at.elapsed() >= Duration::from_millis(2000);
@@ -394,6 +489,19 @@ pub(crate) fn tick(
             let _ = app.emit_to(label.as_str(), "lens://dock-visible", vis);
         }
         st.visible = vis;
+        let decision = Decision { reported, covered, held, visible: vis };
+        if st.logged != Some(decision) {
+            st.logged = Some(decision);
+            eprintln!(
+                "[Lens UI] {}: hide={} covered={} pill reported={} held out={} -> {}",
+                label,
+                cfg.dock.auto_hide,
+                covered,
+                reported,
+                held,
+                if vis { "shown" } else { "hidden" }
+            );
+        }
         if vis && crate::app::loadguard::revealed() && (!win.is_visible().unwrap_or(true) || win.is_minimized().unwrap_or(false)) {
             let _ = win.unminimize();
             crate::app::place::show_window(&win);
@@ -502,6 +610,69 @@ mod tests {
         assert!(over_flyout((1920, 320), (100, 200, 300, 150), 1.5, (1920 + 200, 320 + 350)));
         assert!(!over_flyout((1920, 320), (100, 200, 300, 150), 1.5, (100, 100)));
         assert!(!over_flyout((1920, 320), (0, 0, 0, 0), 1.0, (1920, 320)));
+    }
+
+    #[test]
+    fn hides_over_a_window_before_its_page_has_reported_the_pill() {
+        // Campton's right display: Dock window 1920x760 CSS at (1920, 320), icons 40 px.
+        let est = fallback_pill("bottom", (1920.0, 760.0), 40);
+        assert_eq!(est, (0, 760 - 74, 1920, 74));
+        let mon = (1920, 0, 3840, 1080);
+        let z = win_previews::dock_zones("bottom", (1920, 320), est, 1.0, mon);
+        // A maximised window on that display covers the estimate; one clear of the bottom doesn't.
+        let o = (z.overlap.left, z.overlap.top, z.overlap.right, z.overlap.bottom);
+        assert!(crate::app::watcher::rects_overlap(&[(1912, -8, 3848, 1088)], o));
+        assert!(!crate::app::watcher::rects_overlap(&[(2200, 100, 3400, 500)], o));
+        // Every edge gets a band on its own side of the window, never larger than the window.
+        assert_eq!(fallback_pill("top", (1920.0, 760.0), 40), (0, 0, 1920, 74));
+        assert_eq!(fallback_pill("left", (760.0, 1080.0), 40), (0, 0, 74, 1080));
+        assert_eq!(fallback_pill("right", (760.0, 1080.0), 40), (760 - 74, 0, 74, 1080));
+        assert_eq!(fallback_pill("bottom", (50.0, 30.0), 40).3, 30);
+    }
+
+    #[test]
+    fn a_pill_reported_for_another_window_size_is_not_trusted() {
+        // Campton's 175% display: the page first sat in a 2560x1330 CSS window (Windows rescaled
+        // it on the way there) and reported its pill near that window's bottom. The window was
+        // then put right, 1463x760 CSS, and no new report came.
+        let stale = (500, 1330 - 70, 460, 64);
+        assert_eq!(usable_pill(stale, (1463.0, 760.0)), None);
+        // Its zones would have sat below the screen: nothing could overlap them.
+        let mon = (-2560, -517, 0, 1083);
+        let z = win_previews::dock_zones("bottom", (-2560, -247), stale, 1.75, mon);
+        assert!(z.overlap.top >= mon.3, "a stale pill's zone lies off the screen: {:?}", z.overlap);
+        // A pill inside the window (magnified headroom may poke out a few px) is used as is.
+        let good = (500, 760 - 70, 460, 64);
+        assert_eq!(usable_pill(good, (1463.0, 760.0)), Some(good));
+        assert_eq!(usable_pill((500, -3, 460, 64), (1463.0, 760.0)), Some((500, -3, 460, 64)));
+        // Nothing reported, or no window size yet: the estimate is used.
+        assert_eq!(usable_pill((0, 0, 0, 0), (1463.0, 760.0)), None);
+        assert_eq!(usable_pill(good, (0.0, 0.0)), None);
+    }
+
+    #[test]
+    fn the_hide_choice_is_followed_on_every_display() {
+        assert!(wants_hidden("always", false) && wants_hidden("always", true));
+        assert!(wants_hidden("overlap", true) && !wants_hidden("overlap", false));
+        assert!(wants_hidden("smart", true) && !wants_hidden("smart", false));
+        assert!(!wants_hidden("never", true) && !wants_hidden("", true));
+        // Every mode, end to end through the hide step, for a Dock covered by a maximised window
+        // with the pointer away: "never" stays, the others go after the leave delay.
+        let t0 = Instant::now();
+        for (mode, hides) in [("never", false), ("overlap", true), ("smart", true), ("always", true)] {
+            let (mut e, mut l) = (None, None);
+            let want = wants_hidden(mode, true);
+            assert!(dock_step(true, want, false, false, &mut e, &mut l, t0, REVEAL_MS, LEAVE_MS), "{mode}: not at once");
+            let later = dock_step(true, want, false, false, &mut e, &mut l, t0 + Duration::from_millis(LEAVE_MS as u64), REVEAL_MS, LEAVE_MS);
+            assert_eq!(!later, hides, "{mode}");
+        }
+    }
+
+    #[test]
+    fn a_display_listed_twice_still_gets_one_dock() {
+        let ds = [d(0, 0, true), d(1920, 0, false), d(1920, 0, false), d(0, 0, false)];
+        let p = plan(&ds, true);
+        assert_eq!(p, vec![("dock-1920_0".to_string(), (1920, 0)), ("dock-0_0".to_string(), (0, 0))]);
     }
 
     #[test]
