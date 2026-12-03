@@ -166,8 +166,12 @@ pub(crate) fn sync(app: &AppHandle, cfg: &LensConfig) {
             crate::app::place::place_window(&win, x, y, w, h);
             continue;
         }
+        // One build per Dock at a time: two syncs in a row (a display change and a settings
+        // save) both found no window yet and both built it; the second failed on the label.
+        let Some(building) = Building::start(&label) else { continue };
         let app = app.clone();
         std::thread::spawn(move || {
+            let _building = building;
             let Some(mut wc) = app.config().app.windows.iter().find(|w| w.label == "dock").cloned() else {
                 return;
             };
@@ -190,6 +194,24 @@ pub(crate) fn sync(app: &AppHandle, cfg: &LensConfig) {
                 Err(e) => eprintln!("[Lens UI] Could not build the Dock for the display at {:?}: {}", corner, e),
             }
         });
+    }
+}
+
+/// Marks an extra Dock as being built until dropped (also if the build panics).
+struct Building(String);
+
+static BUILDING: Mutex<std::collections::BTreeSet<String>> = Mutex::new(std::collections::BTreeSet::new());
+
+impl Building {
+    /// `None` while another build of the same Dock is under way.
+    fn start(label: &str) -> Option<Self> {
+        BUILDING.lock().unwrap_or_else(|e| e.into_inner()).insert(label.to_string()).then(|| Building(label.to_string()))
+    }
+}
+
+impl Drop for Building {
+    fn drop(&mut self) {
+        BUILDING.lock().unwrap_or_else(|e| e.into_inner()).remove(&self.0);
     }
 }
 
@@ -736,6 +758,16 @@ mod tests {
         assert!(watcher.contains("extra_docks::dock_step("));
         assert!(watcher.contains("extra_docks::REVEAL_MS"));
         assert!(watcher.contains("extra_docks::leave_ms("));
+    }
+
+    #[test]
+    fn a_dock_is_built_once_at_a_time() {
+        let first = Building::start("dock-test_build");
+        assert!(first.is_some());
+        assert!(Building::start("dock-test_build").is_none(), "a second build waits for the first");
+        assert!(Building::start("dock-test_other").is_some(), "other Docks are not held up");
+        drop(first);
+        assert!(Building::start("dock-test_build").is_some(), "free again when the build ends");
     }
 
     #[test]
