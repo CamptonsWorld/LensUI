@@ -1,7 +1,8 @@
-// Settings › Help & Feedback › About Lens: the version, a short note from the person who made Lens,
-// and where Lens lives. The same note closes the website's home page (tools/site/pages.mjs).
+// Settings › Help & Feedback › About Lens: the version, a line from the person who made Lens with a
+// link to campton.live, and where Lens lives. The same line closes the website's home page (tools/site/pages.mjs).
 import React, { useEffect, useState } from "react";
 import { getVersion } from "@tauri-apps/api/app";
+import { ArrowUpRight } from "lucide-react";
 import { openExternal } from "../ai/open";
 import { FOUNDER, LENS_LINKS } from "./founder";
 import "./report.css";
@@ -21,18 +22,17 @@ export const AboutLens: React.FC = () => {
           <div className="cc-desc">The open-source desktop for everybody. Free, MIT licensed, no telemetry.</div>
         </div>
       </div>
-      <figure className="rp-founder">
-        <img className="rp-founder-pic" src="/about/campton.png" alt="Pixel art of Campton, with black hair and glasses" width={56} height={104} />
-        <figcaption>
-          <div className="rp-founder-hi">{FOUNDER.hello}</div>
-          {FOUNDER.lines.map((l) => (
-            <p key={l} className="rp-founder-text">
-              {l}
-            </p>
-          ))}
-          <p className="rp-founder-sign">{FOUNDER.sign}</p>
-        </figcaption>
-      </figure>
+      <div className="rp-founder">
+        <img className="rp-founder-pic" src="/about/campton.png" alt="Pixel art of Campton, with black hair and glasses" width={28} height={52} />
+        <p className="rp-founder-text">
+          <b>{FOUNDER.hello}</b> {FOUNDER.line}
+        </p>
+        <button type="button" className="cc-btn rp-founder-site" onClick={() => openExternal(FOUNDER.site)}>
+          <span className="rp-founder-host">{FOUNDER.siteLabel}</span>
+          <span className="rp-founder-sub">{FOUNDER.siteSub}</span>
+          <ArrowUpRight size={16} aria-hidden />
+        </button>
+      </div>
       <div className="rp-actions">
         {LENS_LINKS.map(([label, url]) => (
           <button key={url} type="button" className="cc-btn-ghost" onClick={() => openExternal(url)}>

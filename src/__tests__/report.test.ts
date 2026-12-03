@@ -55,9 +55,10 @@ describe("report a problem", () => {
     for (const id of ["report", "feedback", "troubleshoot", "aboutlens"]) expect(ids).toContain(id);
   });
 
-  test("the founder's note is short and every About link is https", () => {
+  test("the founder's line is one sentence with a link to campton.live, and every About link is https", () => {
     expect(FOUNDER.hello).toContain("Campton");
-    expect(FOUNDER.lines.join(" ")).toContain("human first");
+    expect(FOUNDER.line.split(". ").length).toBe(1);
+    expect(FOUNDER.site).toBe("https://campton.live");
     for (const [, url] of LENS_LINKS) expect(url.startsWith("https://")).toBe(true);
   });
 });

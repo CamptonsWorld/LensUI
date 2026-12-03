@@ -405,29 +405,19 @@ ${maker()}
 `;
 }
 /**
- * The founder's note that closes the home page. The app shows the same note in Settings › Help &
- * Feedback › About Lens (src/report/founder.ts); keep the two saying the same thing.
+ * The founder's line that closes the home page: a small portrait, one sentence and a link to
+ * campton.live. The app shows the same line in Settings › Help & Feedback › About Lens
+ * (src/report/founder.ts); keep the two saying the same thing.
  */
-export const FOUNDER_LINES = [
-  "I made Lens because a computer should feel like it was made for you, whoever you are. Lens is an open-source desktop built to be the friendliest one anywhere: plain words, clear choices, and a way back from every change.",
-  "It comes with a browser rewritten from the ground up to be light and modern, taking the best of everything out there and leaving the clutter behind.",
-  "AI is in there too, as a tool and never the point. It stays off until you turn it on, works with whichever model you pick, and nothing you do is sent anywhere. Lens is human first.",
-  "I come from a neurodivergent background, and technology that was patient with me helped me find my way. Lens is my go at making that true for everybody.",
-];
-const maker = () => `<section id="maker" class="sec maker" aria-labelledby="maker-h">
-  <div class="inner maker-in">
-    <figure class="maker-art"><img src="media/founder-campton.webp" alt="Pixel art of Campton, with black hair and glasses, typing on a laptop at a desk" width="448" height="416" loading="lazy" decoding="async"></figure>
-    <div class="maker-bio">
-      <p class="kicker">Made by a person</p>
-      <h2 id="maker-h">Hi, I'm Campton.</h2>
-      ${FOUNDER_LINES.map((l) => `<p>${esc(l)}</p>`).join("\n      ")}
-      <p class="maker-sign">Thanks for being here.</p>
-      <div class="maker-acts">
-        <a class="btn small primary" href="${REPO}/issues/new?template=bug_report.yml">Report a bug</a>
-        <a class="btn small" href="${REPO}/issues/new?template=idea.yml">Suggest an idea</a>
-        <a class="maker-gh" href="https://github.com/CamptonsWorld">github.com/CamptonsWorld</a>
-      </div>
-      <p class="fine">Lens never reports anything by itself. Inside the app, Settings › Help &amp; Feedback fills these in for you and shows you every word first.</p>
+export const FOUNDER_LINE = "I made Lens: a friendly, open-source desktop for everybody, with AI as a tool and people first.";
+export const FOUNDER_SITE = "https://campton.live";
+const ARROW = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>`;
+const maker = () => `<section id="maker" class="maker" aria-labelledby="maker-h">
+  <div class="inner">
+    <div class="maker-card">
+      <img class="maker-pic" src="media/founder-campton.webp" alt="Pixel art of Campton, with black hair and glasses, typing on a laptop" width="224" height="208" loading="lazy" decoding="async">
+      <p class="maker-line"><b id="maker-h">Hi, I'm Campton.</b> ${esc(FOUNDER_LINE.replace(/^I made Lens: /, "I made Lens, "))}</p>
+      <a class="maker-site" href="${FOUNDER_SITE}"><span class="maker-site-host">campton<i>.live</i></span><span class="maker-site-sub">Projects, books, socials, contact</span>${ARROW}</a>
     </div>
   </div>
 </section>`;

@@ -55,9 +55,6 @@ Troubleshoot section points to both.
 
 ## About Lens
 
-The last section of Help & Feedback shows the version and the founder's note
-(`src/report/founder.ts`). The website's home page closes with a longer copy of the same note
-(`tools/site/pages.mjs`, `FOUNDER_LINES`).
-
-Tests: `src-tauri/src/report.rs` (redaction of the preview, which parts are included, URL
-building and trimming, the settings summary) and `src/__tests__/report.test.ts`.
+The last section of Help & Feedback shows the version and the founder's line with a campton.live
+button (`src/report/founder.ts`). The website's home page closes with the same line and button
+(`tools/site/pages.mjs`, `FOUNDER_LINE`).

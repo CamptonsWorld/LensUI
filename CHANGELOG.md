@@ -11,7 +11,7 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 - **Help & Feedback** (the Settings page that was About & Testing). Report a problem, share an idea or send feedback from one sheet: pick which, write a few words, and see exactly what will be shared before you open it as a GitHub issue, copy it or save it. Lens never sends anything by itself. `/feedback` in Command opens it on Share an idea.
 - **Troubleshoot › Export logs** saves a zip of Lens's logs, versions, latest crash reports and which features are on to your Downloads folder, with your name, e-mail addresses and keys taken out. There is also a button for the logs folder, and the self-test moved here.
-- **About Lens** shows the version and a short note from Campton, who makes Lens. The website's home page now ends with the same note, and every page's footer has Report a bug and Suggest an idea links.
+- **About Lens** shows the version and a line from Campton, who makes Lens, with a link to campton.live. The website's home page now ends with the same line and link, and every page's footer has Report a bug and Suggest an idea links.
 
 ### Fixed
 
