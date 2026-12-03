@@ -66,7 +66,7 @@
     }
   ],
   "categories": {
-    "AI access": 17,
+    "AI access": 18,
     "Alt+drag": 6,
     "Behaviour": 20,
     "Camera gestures": 4,
@@ -96,7 +96,7 @@
     "Window styling": 9,
     "Workspaces & tiling": 10
   },
-  "count": 254,
+  "count": 255,
   "entries": [
     {
       "capability": "change_settings",
@@ -108,6 +108,22 @@
       "path": "activeSessionId",
       "reversible": true,
       "risk": "low",
+      "schema": {
+        "maxLength": 400,
+        "type": "string"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "destructive",
+      "category": "AI access",
+      "default": "matte",
+      "description": "Sets the agent_skin option under AI access.",
+      "example": "{\"args\":{\"changes\":{\"ai.agent_skin\":\"matte\"}},\"tool\":\"lens_set\"}",
+      "label": "Agent_skin",
+      "path": "ai.agent_skin",
+      "reversible": true,
+      "risk": "blocked",
       "schema": {
         "maxLength": 400,
         "type": "string"
