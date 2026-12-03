@@ -8,6 +8,11 @@ For the next session picking this up. Plan and status: [docs/plans/site-demos-po
   `#f-mobile`, `#theme-gallery`, `#byo`.
 - Site check: `PARITY_PLAYWRIGHT=/opt/node22/lib/node_modules/playwright/index.mjs node tools/site/check.mjs`.
 
-## State
-- Done: Dock demo follows the header Light/Dark switch; header appearance popover removed.
-- In flight: browser demo, browser walkthrough, Lens Mobile, Looks people build, "Lens does it".
+## State (3 December 2026)
+- All six parts are built and merged on the branch; the full site check passes ("no problems", axe clean).
+- Lens Mobile has no real screen-mirroring feature, so the site shows a PC monitor beside the phone that the phone
+  drives. A real "Screen" tab for the app is written up as a proposal in the plan (Part 4), not built.
+- The browser sidebar spacing and icon weight changed in the app too (src/browser), so the browser visual goldens in
+  tools/visual will need a refresh from CI logs when the `ready` label runs.
+- New files: docs/site/js/mobilepc.js (pretend PC screen), docs/site/js/themelive.js (live looks engine),
+  tools/site/vendor/simple-icons/* (brand marks, CC0).
