@@ -38,7 +38,7 @@ try { writeFileSync(traceFile, ""); } catch {}
 // The engine's lines about one window (`key=<hwnd>`), since the trace had `from` lines.
 const traceLines = () => { try { return readFileSync(traceFile, "utf8").trim().split("\n"); } catch { return []; } };
 const traceFor = (win, from, max = 30) => {
-  const mine = traceLines().slice(from).filter((l) => l.includes(`key=${win}`) && !l.includes("slow sync"));
+  const mine = traceLines().slice(from).filter((l) => new RegExp(`key=${win}(?!\\d)`).test(l) && !l.includes("slow sync"));
   for (const l of mine.slice(-max)) console.log(`       trace: ${l}`);
 };
 

@@ -244,7 +244,7 @@ the change has reached the screen, read, then back to normal; the overlay never 
 All reads of one sync go in one batch on the reader thread (`read_batch`), so that is one frame's wait however many
 windows are read. Each row takes the row's median (the native glyphs are thin lines), and a row that
 isn't mostly one plain colour (an image theme, a hovered native button) makes the read unusable
-(`caption_track::rows_under`): Windows' own buttons show. A read that still shows Lens's own three
+(`caption_track::rows_from`): Windows' own buttons show. A read that still shows Lens's own three
 dots (the exclusion didn't apply) is thrown away (`caption_track::read_shows_own_dots`); after three
 of those in a row, see-through reads are off for the run and only reads taken while the overlay is
 hidden are used. No see-through reads while a Lens window, a screen capture tool or any other
@@ -308,15 +308,20 @@ What the third and fourth runs taught about the reads themselves:
 
 - The top and bottom row or two under the buttons can catch the window's edge (a border, a rounded
   corner, the line under the title bar), and that used to fail the whole read. Up to two rows at
-  each end now take the nearest plain row (`caption_track::rows_under`, `EDGE_ROWS`); an uneven row
+  each end now take the nearest plain row (`caption_track::rows_from`, `EDGE_ROWS`); an uneven row
   in the middle still fails it.
-- The area under the native buttons can be a shade off the rest of the title bar (a hover tint, a
-  gradient). The same capture now also reads 40 px of title bar beside the buttons, and where that
-  strip is plain and within 12 of the colour under them, the overlay paints the strip's colour, so
-  its edge disappears into the title bar (`blend_with_beside`).
+- The area under the native buttons can be a shade off the rest of the title bar (a gradient), and
+  while Lens's buttons are hidden the pointer can be over a native one: on the runner, a window
+  opened where the last one's Close was clicked showed the red hover on its own Close, a third of
+  every row, and never got Lens's buttons. The same capture now also reads 40 px of title bar beside
+  the buttons. A row's colour is its most common colour; it counts when the strip beside agrees
+  (within 12, and the colour covers at least 30% of the row), and then the strip's colour is
+  painted so the overlay's edge disappears into the title bar; with nothing beside to agree, it
+  must cover 60% of the row (`caption_track::row_colour`).
 - A title bar the app draws fades between its active and inactive colours on a focus change, and no
-  read keeps up with a fade. Those buttons step aside on the focus change and come back once two
-  reads agree on the new colour. Colours Lens set don't fade, so those buttons stay.
+  read keeps up with a fade. Those buttons step aside on the focus change (every window whose
+  active state changed) and come back once the colour has held still for 250 ms; some apps start
+  their fade late. Colours Lens set don't fade, so those buttons stay.
 
 With `LENS_CAPTION_TRACE` set, slow syncs say where the time went (listing windows, using reads,
 applying), slow probes are named, a read that finds the title bar uneven names the row and its

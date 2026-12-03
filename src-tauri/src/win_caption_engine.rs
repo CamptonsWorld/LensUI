@@ -107,6 +107,8 @@ const WM_APP_PROBE_DONE: u32 = WM_USER + 45;
 const READ_TIMEOUT_MS: u64 = 1_500;
 /// How long an app's own title bar takes to fade between its active and inactive colours.
 const FADE_MS: u64 = 150;
+/// After a focus change, how long the colour read under an app's own title bar must hold still.
+const FADE_STABLE_MS: u64 = 250;
 const EVENT_OBJECT_CLOAKED: u32 = 0x8017;
 const EVENT_OBJECT_REORDER: u32 = 0x8004;
 const EVENT_OBJECT_UNCLOAKED: u32 = 0x8018;
@@ -190,6 +192,8 @@ struct CaptionSlot {
     sampled: bool,
     /// The window was the foreground window at the last focus change.
     was_fg: bool,
+    /// Until then (after a focus change), read colours must hold still for `FADE_STABLE_MS`.
+    fade_until_ms: u64,
 }
 
 thread_local! {
@@ -213,7 +217,7 @@ thread_local! {
     /// A press on the green dot that may become a hold, per overlay.
     static PRESSES: RefCell<HashMap<isize, crate::size_flyout::Press>> = RefCell::new(HashMap::new());
     /// Per window: the last read under its hidden overlay, waiting for a second read to agree.
-    static AGREE: RefCell<HashMap<isize, Vec<u32>>> = RefCell::new(HashMap::new());
+    static AGREE: RefCell<HashMap<isize, (Vec<u32>, u64)>> = RefCell::new(HashMap::new());
     /// Windows the person is dragging or sizing with the mouse right now (move-size start to end).
     static DRAGGING: RefCell<HashSet<isize>> = RefCell::new(HashSet::new());
     /// When any overlay last had to move, hide or restack: the frame-rate check runs until
@@ -447,7 +451,7 @@ fn why_hidden(key: isize, why: &'static str) {
 }
 
 /// One read under an overlay: the screen exactly where the overlay sits, so the native buttons on
-/// the title bar's own colour (`caption_track::rows_under`).
+/// the title bar's own colour (`caption_track::rows_from`).
 struct Under {
     key: isize,
     /// Each row's title-bar colour, or `None` when the read wasn't usable (not plain, failed, or it
@@ -723,11 +727,11 @@ unsafe fn read_batch(flush: bool, asks: &[ReadJob]) -> ReadDone {
             }
         };
         let block = cut(a.x, a.w);
-        let mut rows = block.as_ref().and_then(|b| track::rows_under(b, a.w as usize, a.h as usize));
-        if let (Some(r), Some(strip)) = (rows.as_mut(), cut(strip_x(a), STRIP)) {
-            let beside: Vec<Option<u32>> = (0..a.h as usize).map(|y| track::beside_row(&strip[y * STRIP as usize..(y + 1) * STRIP as usize])).collect();
-            *r = track::blend_with_beside(r, &beside);
-        }
+        let beside: Vec<Option<u32>> = match cut(strip_x(a), STRIP) {
+            Some(strip) => (0..a.h as usize).map(|y| track::beside_row(&strip[y * STRIP as usize..(y + 1) * STRIP as usize])).collect(),
+            None => Vec::new(),
+        };
+        let mut rows = block.as_ref().and_then(|b| track::rows_from(b, a.w as usize, a.h as usize, &beside));
         if rows.is_none() {
             if let Some(b) = &block {
                 if let Some((y, median, share)) = track::first_uneven_row(b, a.w as usize, a.h as usize) {
@@ -1549,6 +1553,7 @@ unsafe fn sync_all_windows(mode: Resample) {
             moved_ms: 0,
             sampled: false,
             was_fg: GetForegroundWindow() == target.hwnd,
+            fade_until_ms: 0,
         };
         let new_cover = || {
             if target.side == SIDE_LEFT {
@@ -1737,8 +1742,14 @@ unsafe fn sync_all_windows(mode: Resample) {
                 // colour the title bar is only passing through.
                 Some(u) => match &u.rows {
                     Some(r) => {
-                        let prev = AGREE.with(|a| a.borrow_mut().insert(key, r.clone()));
-                        let agreed = prev.is_some_and(|p| track::reads_agree(&p, r)) || old_rows.as_deref().is_some_and(|o| track::reads_agree(o, r));
+                        // After a focus change the title bar must also have held still for a while:
+                        // some apps start their fade late, and two reads before it agree.
+                        let prev = AGREE.with(|a| a.borrow().get(&key).cloned());
+                        let same = prev.as_ref().is_some_and(|(p, _)| track::reads_agree(p, r));
+                        let since = if same { prev.map_or(now, |(_, t)| t) } else { now };
+                        AGREE.with(|a| a.borrow_mut().insert(key, (r.clone(), since)));
+                        let need = if now < slot.fade_until_ms { FADE_STABLE_MS } else { 0 };
+                        let agreed = (same && now.saturating_sub(since) >= need) || (need == 0 && old_rows.as_deref().is_some_and(|o| track::reads_agree(o, r)));
                         (r.clone(), may && agreed)
                     }
                     None => {
@@ -2028,6 +2039,7 @@ unsafe fn win_event_cb_guarded(
                     slot.shown = false;
                     slot.hidden_ms = now;
                     slot.quiet_until_ms = now + FADE_MS;
+                    slot.fade_until_ms = now + 1_500;
                     AGREE.with(|a| a.borrow_mut().remove(&k));
                     ROWS.with(|r| r.borrow_mut().remove(&k));
                     SLOTS.with(|s| s.borrow_mut().insert(k, slot));

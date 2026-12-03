@@ -153,7 +153,7 @@ impl Check {
 }
 
 // Title bars the app draws itself (browsers, Electron, Store apps) are read from the screen under
-// the buttons, seen through them: `caption_track::rows_under`.
+// the buttons, seen through them: `caption_track::rows_from`.
 
 #[cfg(test)]
 mod tests {
