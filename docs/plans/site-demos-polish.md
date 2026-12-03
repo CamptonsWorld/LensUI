@@ -62,6 +62,16 @@ each part lands; the handoff for the next session is [docs/handoff/site-demos-po
 ### Part 6: "Lens does it"
 - Slower (about 2.5x the old pace), fewer steps (4), a roomier desk, captions that wait for the step to finish.
 - Highlight rings are drawn from the target's measured rect after it has laid out, and follow it if it moves.
+- Built (3 Dec): four steps, about 30 s a loop. 1 You say it (Lens Music playing, the real voice card hears
+  "Lens, book Friday dinner for four"). 2 Lens opens the browser (the cursor glides to the Dock icon, the window
+  appears only once its page has painted, then the search is typed at a person's pace). 3 It finds a table (the
+  Tables page scrolls to the places; the ring rides along on Harbor & Vine). 4 You say yes (ring on Complete
+  reservation, then the real approval card, `approval.html?scene=dinner-voice&bare=1`, with Lens parked beside it).
+- Rings: `deskRect()` in exhibits.js measures the element inside its same-origin frame through every scale, waits
+  until it is still, and `track()` re-sends it each frame while it moves. The presence layer
+  (tools/site/live/surfaces/presence.tsx) gained `ms` (eased travel time), `captions` and a `track` message.
+- Four roomy plan cards (title and one short line), no side column; caption bar and Pause unchanged; no hover hold.
+  check.mjs asserts that each ring sits on its target and follows the scroll.
 
 ## Checks
 - Site check: `PARITY_PLAYWRIGHT=/opt/node22/lib/node_modules/playwright/index.mjs node tools/site/check.mjs`.

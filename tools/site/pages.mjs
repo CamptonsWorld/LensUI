@@ -28,11 +28,10 @@ const DOCK_MARK = `<svg viewBox="0 22 48 22" aria-hidden="true"><defs><linearGra
 const MOBILE_MARK = `<svg viewBox="0 0 24 32" aria-hidden="true"><defs><linearGradient id="km-s" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5f8f"/><stop offset=".35" stop-color="#ffd25e"/><stop offset=".65" stop-color="#4cc9f0"/><stop offset="1" stop-color="#c77dff"/></linearGradient></defs><rect x="3" y="1" width="18" height="30" rx="4.2" fill="rgb(255 255 255 / .12)" stroke="rgb(255 255 255 / .38)" stroke-width="1"/><rect x="5" y="4" width="14" height="22" rx="2.4" fill="url(#km-s)" opacity=".92"/><circle cx="13.5" cy="16" r="3.4" fill="none" stroke="#fff" stroke-width="1" opacity=".75"/><circle cx="13.5" cy="16" r="1.4" fill="#fff"/><rect x="10" y="28" width="4" height="1.2" rx=".6" fill="rgb(255 255 255 / .6)"/></svg>`;
 // The agentic desktop: [step id, step label, caption].
 const AGENT_STEPS = [
-  ["voice", "You say it", "Hold the voice key and say what you want: “Lens, book Friday dinner for four near me.”"],
-  ["dock", "It opens the app", "The Lens cursor goes to the dock and opens Lens Browser, on its own, where you can see it."],
-  ["type", "It types", "It clicks into the one box and types the search. Every click and word lands in the trail."],
-  ["pick", "It reads and picks", "It reads the results and picks Harbor & Vine: plant mains for Maya, free at 8:00. Reading needs no OK."],
-  ["ask", "Big steps wait for you", "Booking has a $25 no-show fee, so it stops on the real “Needs your OK” card until you say yes."],
+  ["voice", "You say it", "Hold the voice key and say it: “Lens, book Friday dinner for four.”"],
+  ["open", "Lens opens the browser", "Lens opens Lens Browser from the Dock and types the search, where you can see it."],
+  ["find", "It finds a table", "It reads the results and picks Harbor & Vine: free at 8:00, with plant mains for Maya."],
+  ["ask", "You say yes", "The booking has a $25 no-show fee, so it waits on the real “Needs your OK” card. Hold Book and it's done."],
 ];
 // The Dock widget's pickers, drawn here so the section has its full height before js/home.js runs
 // (no layout shift); js/home.js wires them from the cards' data attributes. The styles are the app's
@@ -99,11 +98,10 @@ export const DOCK_CAPS = [
 ];
 // The agentic exhibit's action trail: what the Lens cursor does, and which steps wait for you.
 const AGENT_PLAN = [
-  ["Heard: “book Friday dinner for four near me”", "Voice", "runs"],
-  ["Open Lens Browser from the dock", "Click", "runs"],
-  ["Type the search in the one box", "Type", "runs"],
-  ["Pick Harbor & Vine: free at 8:00", "Reads only", "runs"],
-  ["Book the table ($25 no-show fee)", "Asks first", "ask"],
+  ["You say it", "“Book Friday dinner for four”", "runs"],
+  ["Lens opens the browser", "From the Dock, then the search", "runs"],
+  ["It finds a table", "Harbor & Vine, free at 8:00", "runs"],
+  ["You say yes", "Booking waits for your OK", "ask"],
 ];
 // The small apps, all real Lens surfaces: [id, name, line, picture, opens on the desk?].
 const SMALL = [
@@ -342,15 +340,11 @@ ${MAGIC_MOUSE_SECTION ? `<section id="f-magic" class="sec xsec" aria-labelledby=
     <div class="agent-x xmain" data-exhibit="agent">
       <div class="agent-main">
         <div class="ag-desk-wrap"><div id="agent-desk" class="desk-host"></div></div>
-        <div class="ag-card" hidden><div class="xstage" data-w="470" data-h="660"><div class="xf" data-xf="approval.html?scene=dinner&amp;drag=0&amp;magic=0" data-eager="1" data-marker="[class^=&#39;ap-&#39;]" role="img" aria-label="The real “Needs your OK” card for the booking step: the reservation form and its $25 no-show fee, Deny and hold to Book"></div></div></div>
+        <div class="ag-card" hidden><div class="xstage" data-w="470" data-h="490"><div class="xf" data-xf="approval.html?scene=dinner-voice&amp;bare=1&amp;drag=0&amp;magic=0" data-eager="1" data-marker="[class^=&#39;ap-&#39;]" role="img" aria-label="The real “Needs your OK” card for the booking step: the reservation form and its $25 no-show fee, Deny and hold to Book"></div></div></div>
       </div>
-      <aside class="ag-side">
-        <p class="ag-ask"><span class="ag-who">You, by voice</span>“Lens, book Friday dinner for four near me.”</p>
-        <ol class="ag-plan" aria-label="The action trail, step by step">
-          ${AGENT_PLAN.map(([t, r, k], i) => `<li class="is-${k}" data-i="${i}"><span class="ag-n">${i + 1}</span><span class="ag-t">${esc(t)}</span><span class="ag-r">${esc(r)}</span></li>`).join("")}
-        </ol>
-        <p class="ag-note">Reading and clicking run on their own. Anything that books, sends or pays waits on the real “Needs your OK” card.</p>
-      </aside>
+      <ol class="ag-plan" aria-label="What Lens does, step by step">
+        ${AGENT_PLAN.map(([t, r, k], i) => `<li class="is-${k}" data-i="${i}"><span class="ag-n">${i + 1}</span><span class="ag-t">${esc(t)}</span><span class="ag-r">${esc(r)}</span></li>`).join("")}
+      </ol>
       ${xbar("Bring your own AI", AGENT_STEPS[0].slice(1))}
       <script type="application/json" class="xdata">${JSON.stringify(AGENT_STEPS)}</script>
     </div>

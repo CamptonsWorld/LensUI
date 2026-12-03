@@ -153,13 +153,15 @@ function magic(ex) {
 // ---- agentic desktop: a spoken command, then the Lens cursor works a real desk on its own ------------------
 // The desk is the real one (js/desk.js: real dock, top bar and windows); the cursor is the real "Lens at
 // work" presence (src/presence, live/app/presence.html) and the voice card is the real VoiceHud
-// (live/app/voice.html). Each step moves the cursor to a real element and does what it shows: the dock
-// icon really opens Lens Browser, the page really changes. The risky step shows the real approval card.
+// (live/app/voice.html). Four steps, slow enough to follow by eye: you say it; Lens opens Lens Browser from
+// the dock and types the search; it reads the results and picks a place; the booking waits on the real
+// approval card. Each ring is drawn from the real element's measured rect (inside its same-origin frame),
+// once it has laid out, and follows it while it moves (the page scrolling, the card settling).
 function agent(ex) {
   ex.querySelectorAll(".ag-card .xstage").forEach((x) => stage(x));
   const host = ex.querySelector("#agent-desk"), card = ex.querySelector(".ag-card"), cardH = card.querySelector(".xf");
   const plan = [...ex.querySelectorAll(".ag-plan li")];
-  const desk = createDesk(host, { label: "Agentic desktop demo", layout: [], ratio: 0.5625, mobileRatio: 1, hint: false, minDesktop: 600, designW: 1040 });
+  const desk = createDesk(host, { label: "Say it. Lens does it: a live Lens desktop", layout: [], ratio: 0.6, mobileRatio: 1, hint: false, minDesktop: 600, designW: 1040 });
   getPacks().then((ps) => desk.setPack(ps.find((p) => p.id === (isLight() ? "alabaster-daylight" : "obsidian"))));
   // The cursor and the voice card float over the whole desk, in desk px.
   // A layer's messages wait until its real surface has mounted (it says so with {lens:"win", a:"ready"}).
@@ -170,80 +172,175 @@ function agent(ex) {
     f._src = appUrl(src, preset()); desk.canvas.append(f); return f;
   };
   // The layers load with the first step (when the exhibit is on screen), not when it comes near.
-  // Warm the cache for the surfaces later steps open (Lens Browser, the OK card), so they appear at once.
+  // Warm the cache for the surfaces later steps open (Lens Browser, the OK card), so they appear quickly.
   let warmed = false;
   const warm = () => { if (warmed) return; warmed = true; for (const n of ["browser", "approval"]) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: new URL(`live/app/${n}.js`, document.baseURI).href })); };
   const wake = () => { warm(); for (const f of [cursor, voice]) if (!f.src) f.src = f._src; };
   const cursor = layer("presence.html", "The Lens cursor (live)"), voice = layer("voice.html", "Lens voice (live)");
   const post = (f, m) => { if (!f._ready) { if (m.lens === "clear") f._q.length = 0; else f._q.push(m); return; } try { f.contentWindow?.postMessage(m, location.origin); } catch { /* gone */ } };
   const mark = (done, now) => plan.forEach((li, k) => { li.classList.toggle("is-done", done.includes(k)); li.classList.toggle("is-now", now.includes(k)); });
-  let at = [desk.W * 0.5, desk.H * 0.45], gen = 0;
-  const wait = (ms, g) => new Promise((r) => setTimeout(() => r(g === gen), reducedMotion() ? 0 : ms));
-  /** Sends the Lens cursor to a desk rect with a step caption; returns when it has had time to arrive. */
-  const go = (rect, kind, label, text, index) => { post(cursor, { lens: "go", from: at, target: rect, kind, label, text, actor: "Lens", index, total: 5 }); at = [rect.x + rect.w / 2, rect.y + rect.h / 2]; };
-  const inWin = (app, sel) => { const w = desk.byApp(app), el = desk.doc(app)?.querySelector(sel); if (!w || !el) return null; const r = el.getBoundingClientRect(); return { x: w.x + r.left, y: w.y + r.top, w: r.width, h: r.height }; };
-  const ready = (app, g) => new Promise((res) => { const t0 = Date.now(); const chk = () => { if (g !== gen) return res(false); const w = desk.byApp(app); if (w?.ready || Date.now() - t0 > 6000) return res(true); setTimeout(chk, 120); }; chk(); });
-  const clickDock = (name) => { try { [...desk.frame.contentDocument.querySelectorAll(".dock-item[aria-label]")].find((b) => b.getAttribute("aria-label").startsWith(name))?.click(); } catch { /* not ready */ } };
-  // One step at a time, one trail line each, slow enough to follow: the cursor travels, the line lights up,
-  // the action happens, then the step holds so it can be read.
-  const browserAt = (sceneId) => {
-    if (!desk.byApp("browser")) desk.open("browser", [0.12, 0.02]);
-    const w = desk.byApp("browser"); if (w) desk.setRect(w, { x: desk.W * 0.06, y: desk.TOP + 8, w: desk.W * 0.88, h: desk.H - desk.TOP - 96 }, { animate: false });
-    if (sceneId) desk.scene("browser", `browser.html?site=1&scene=${sceneId}`, { keep: true });
-    return w;
+  const still = () => reducedMotion();
+  let at = [desk.W * 0.5, desk.H * 0.42], gen = 0, follow = null;
+  const wait = (ms, g) => new Promise((r) => setTimeout(() => r(g === gen), still() ? 0 : ms));
+  const frameWait = () => new Promise((r) => requestAnimationFrame(() => r()));
+
+  // ---- measuring: an element's rect in desk px, wherever it lives -------------------------------------
+  // Works through the canvas scale, a window's own transform (it may still be settling) and the frame:
+  // page px per frame px is the frame's drawn width over its layout width.
+  const deskRect = (el, frame) => {
+    if (!el?.isConnected) return null;
+    const cv = desk.canvas.getBoundingClientRect(), k = cv.width / desk.W || 1;
+    const r = el.getBoundingClientRect();
+    if (!r.width) return null;
+    if (!frame) return { x: (r.left - cv.left) / k, y: (r.top - cv.top) / k, w: r.width / k, h: r.height / k };
+    const fr = frame.getBoundingClientRect(), s = frame.offsetWidth ? fr.width / frame.offsetWidth : 1;
+    if (!fr.width) return null;
+    return { x: (fr.left - cv.left + (frame.clientLeft + r.left) * s) / k, y: (fr.top - cv.top + (frame.clientTop + r.top) * s) / k, w: (r.width * s) / k, h: (r.height * s) / k };
   };
+  const same = (a, b) => !!(a && b) && Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5 && Math.abs(a.w - b.w) < 0.5 && Math.abs(a.h - b.h) < 0.5;
+  /** A target: finds the element afresh each time (pages re-render) and measures it. */
+  const inApp = (app, sel) => () => { const w = desk.byApp(app); return w ? deskRect(desk.doc(app)?.querySelector(sel), w.frame) : null; };
+  const dockItem = (name) => { try { return [...desk.frame.contentDocument.querySelectorAll(".dock-item[aria-label]")].find((b) => b.getAttribute("aria-label").startsWith(name)) ?? null; } catch { return null; } };
+  const inDock = (name) => () => deskRect(dockItem(name), desk.frame);
+  /** Resolves with the target's rect once it has stopped moving for a few frames (or after `max` ms). */
+  async function settled(target, g, max = 2500) {
+    const t0 = performance.now(); let last = null, calm = 0;
+    while (g === gen) {
+      const r = target();
+      if (r && same(r, last)) { if (++calm >= 4) return r; } else calm = 0;
+      if (r && still()) return r;
+      last = r;
+      if (performance.now() - t0 > max) return r;
+      await frameWait();
+    }
+    return null;
+  }
+  /** Keeps the ring on a target that moves: re-measured every frame, sent only when it changed. */
+  function track(target, g, first) {
+    let last = first;
+    follow = g;
+    const tick = () => {
+      if (follow !== g || g !== gen) return;
+      const r = target();
+      if (r && !same(r, last)) { last = r; at = [r.x + r.w / 2, r.y + r.h / 2]; post(cursor, { lens: "track", target: r }); }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+  /** Glides the Lens cursor to a target (eased, over `ms`) and keeps its ring there. */
+  async function go(target, g, kind, label, { ms = 1100, captions = true } = {}) {
+    const r = await settled(target, g);
+    if (!r || g !== gen) return null;
+    post(cursor, { lens: "go", from: at, target: r, kind, label, actor: "Lens", index: 1, total: null, ms, captions });
+    at = [r.x + r.w / 2, r.y + r.h / 2];
+    track(target, g, r);
+    return r;
+  }
+  const ready = (app, g) => new Promise((res) => { const t0 = Date.now(); const chk = () => { if (g !== gen) return res(false); const w = desk.byApp(app); if (w?.ready || Date.now() - t0 > 8000) return res(true); setTimeout(chk, 100); }; chk(); });
+
+  // ---- the browser window: big, and shown only once the real page inside has painted -----------------
+  const roomy = () => ({ x: Math.round(desk.W * 0.04), y: desk.TOP + 12, w: Math.round(desk.W * 0.92), h: desk.H - desk.TOP - 104 });
+  /** Opens (or re-scenes) Lens Browser. A new window stays invisible until its page is ready, then grows in. */
+  async function browser(sceneId, g) {
+    const src = `browser.html?site=1&scene=${sceneId}`;
+    let w = desk.byApp("browser");
+    const fresh = !w;
+    if (fresh) {
+      w = desk.open("browser", [0.04, 0]);
+      if (!w) return null;
+      w.el.getAnimations().forEach((a) => a.cancel());
+      w.el.style.opacity = "0";
+    }
+    desk.setRect(w, roomy(), { animate: false });
+    if (w.src !== src) desk.scene("browser", src, { keep: !fresh });
+    if (!(await ready("browser", g))) return null;
+    await settled(inApp("browser", sceneId === "home" ? ".lb-newtab-search" : "[data-book]"), g, 1500);
+    if (g !== gen) return null;
+    if (w.el.style.opacity === "0") {
+      w.el.style.opacity = "";
+      if (!still()) await w.el.animate([{ opacity: 0, transform: `translate3d(${w.x}px, ${w.y + 18}px, 0) scale(.97)` }, { opacity: 1, transform: `translate3d(${w.x}px, ${w.y}px, 0)` }], { duration: 460, easing: "cubic-bezier(.22,1,.36,1)" }).finished.catch(() => {});
+    }
+    return g === gen ? w : null;
+  }
+  async function showCard(g) {
+    mount(cardH);
+    card.hidden = false;
+    if (!still()) card.animate([{ opacity: 0, transform: "translateY(14px) scale(.97)" }, { opacity: 1, transform: "none" }], { duration: 420, easing: "cubic-bezier(.22,1,.36,1)" });
+    const t0 = Date.now();
+    while (g === gen && !cardH.classList.contains("is-ready") && Date.now() - t0 < 6000) await wait(100, g);
+    return g === gen;
+  }
+
   async function step(k) {
     const g = ++gen;
+    follow = null;
     wake();
     card.hidden = true;
-    post(voice, { lens: "clear" });
-    const done = [...Array(k).keys()];
-    mark(done, [k]);
+    mark([...Array(k).keys()], [k]);
     if (k === 0) {
-      for (const w of [...desk.wins.values()]) desk.close(w.id);
+      // You say it: music playing on the desk, and the voice card hears the words as you say them.
+      for (const w of [...desk.wins.values()]) if (w.app !== "music") desk.close(w.id);
+      if (!desk.byApp("music")) {
+        const m = desk.open("music", [0.2, 0.06]);
+        if (m) desk.setRect(m, { x: Math.round(desk.W * 0.5 - 340), y: desk.TOP + 36, w: 680, h: 420 }, { animate: false });
+      }
       post(cursor, { lens: "clear" });
-      post(voice, { lens: "say", text: "Lens, book Friday dinner for four near me" });
+      at = [desk.W * 0.5, desk.H * 0.42];
+      post(voice, { lens: "clear" });
+      post(voice, { lens: "say", text: "Lens, book Friday dinner for four" });
+      await wait(2200, g);
     } else if (k === 1) {
-      for (const w of [...desk.wins.values()]) desk.close(w.id);
-      const d = desk.dockIconAt("browser") ?? { x: desk.W / 2, y: desk.H - 40 };
-      go({ x: d.x - 22, y: d.y - 22, w: 44, h: 44 }, "click", "Open Lens Browser", null, 2);
-      if (!(await wait(520, g))) return;
-      clickDock("Lens Browser");
-      if (!(await wait(120, g))) return;
-      browserAt("home");
+      // Lens opens Lens Browser from the dock, then types the search at a person's pace.
+      post(voice, { lens: "clear" });
+      if (desk.byApp("browser")) { desk.close(desk.byApp("browser").id); post(cursor, { lens: "clear" }); }
+      if (!(await wait(400, g))) return;
+      if (!(await go(inDock("Lens Browser"), g, "click", "Open Lens Browser", { ms: 1300, captions: false }))) return;
+      if (!(await wait(1500, g))) return;
+      dockItem("Lens Browser")?.click();
+      if (!(await browser("home", g))) return;
+      if (!(await wait(500, g))) return;
+      if (!(await go(inApp("browser", ".lb-newtab-search"), g, "type", "Type the search", { ms: 1100 }))) return;
+      if (!(await wait(1300, g))) return;
+      const input = desk.doc("browser")?.querySelector(".lb-newtab-search input"), q = "dinner for 4 near me, Friday 8 pm";
+      if (input) {
+        input.focus({ preventScroll: true });
+        for (let c = 1; c <= q.length; c++) { input.value = q.slice(0, c); if (!(await wait(q[c - 1] === " " ? 110 : 62 + ((c * 37) % 40), g))) return; }
+      }
+      await wait(700, g);
     } else if (k === 2) {
-      browserAt("home");
-      if (!(await ready("browser", g))) return;
-      if (!(await wait(150, g))) return;
-      const box = inWin("browser", ".lb-newtab-search") ?? { x: desk.W * 0.4, y: desk.H * 0.3, w: 300, h: 40 };
-      const q = "dinner for 4 near me, Friday 8 pm";
-      go(box, "type", "Type the search", q, 3);
-      // The words really land in the browser's box, a letter at a time.
-      if (!(await wait(420, g))) return;
-      const input = desk.doc("browser")?.querySelector(".lb-newtab-search input");
-      if (input) { input.focus({ preventScroll: true }); for (let c = 1; c <= q.length; c++) { input.value = q.slice(0, c); if (!(await wait(26, g))) return; } }
-    } else if (k === 3) {
-      browserAt("dinner-plan");
-      if (!(await ready("browser", g))) return;
-      if (!(await wait(250, g))) return;
-      const row = inWin("browser", "[data-place]") ?? (() => { const w = desk.byApp("browser"); return w ? { x: w.x + w.w * 0.12, y: w.y + w.h * 0.45, w: w.w * 0.4, h: 40 } : { x: desk.W * 0.3, y: desk.H * 0.45, w: 300, h: 40 }; })();
-      go(row, "click", "Pick Harbor & Vine", null, 4);
+      // It reads the results: the page scrolls to the places and the ring rides along on Harbor & Vine.
+      post(voice, { lens: "clear" });
+      post(cursor, { lens: "clear" });
+      if (!(await browser("frame", g))) return;
+      if (!(await wait(700, g))) return;
+      if (!(await go(inApp("browser", "[data-place]"), g, "click", "Pick Harbor & Vine", { ms: 1200 }))) return;
+      const doc = desk.doc("browser"), page = doc?.querySelector(".tp"), pick = doc?.querySelector("[data-place]");
+      if (page && pick) page.scrollTo({ top: pick.getBoundingClientRect().top - page.getBoundingClientRect().top + page.scrollTop - 56, behavior: still() ? "auto" : "smooth" });
+      await wait(1800, g);
     } else {
-      const w = browserAt("dinner");
-      if (!(await ready("browser", g))) return;
-      const btn = (inWin("browser", "[data-book]") ?? inWin("browser", ".lb-page button")) ?? (w ? { x: w.x + w.w * 0.2, y: w.y + w.h * 0.78, w: 160, h: 36 } : { x: desk.W * 0.3, y: desk.H * 0.7, w: 160, h: 36 });
-      go(btn, "click", "Book: asks first", null, 5);
-      if (!(await wait(650, g))) return;
-      mount(cardH);
-      card.hidden = false;
-      if (!reducedMotion()) card.animate([{ opacity: 0, transform: "translateY(12px) scale(.97)" }, { opacity: 1, transform: "none" }], { duration: 280, easing: "cubic-bezier(.22,1,.36,1)" });
+      // The booking waits: Lens goes to Complete reservation, and the real "Needs your OK" card asks you.
+      post(voice, { lens: "clear" });
+      if (!desk.byApp("browser")?.src.includes("scene=frame")) { post(cursor, { lens: "clear" }); if (!(await browser("frame", g))) return; }
+      if (!(await go(inApp("browser", "[data-book]"), g, "click", "Book", { ms: 1100 }))) return;
+      if (!(await wait(1500, g))) return;
+      if (!(await showCard(g))) return;
+      if (!(await wait(250, g))) return;
+      // The ring goes round the card itself (inside its frame), not the stage that holds it.
+      const okCard = () => { const f = cardH.querySelector("iframe"); try { return deskRect(f?.contentDocument?.querySelector("#root > div > :first-child"), f); } catch { return null; } };
+      await go(okCard, g, "wait", "Waiting for your OK", { ms: 1000 });
+      await wait(1100, g);
     }
   }
   const st3 = data(ex);
-  // Brisk: each step is over in a couple of seconds; the OK card gets the longest look.
-  const AGENT_MS = [2000, 1600, 1600, 2200, 4200];
-  loop(ex, st3.length || 5, (k) => step(k), st3.map((x) => x[2]), st3.map((x) => x[1]), (k) => AGENT_MS[k] ?? 2600, { hover: false });
+  // Each step plays its action, then holds long enough to read; the OK card gets the longest look.
+  const AGENT_MS = [2600, 2800, 3200, 6500];
+  loop(ex, st3.length || 4, (k) => step(k), st3.map((x) => x[2]), st3.map((x) => x[1]), (k) => AGENT_MS[k] ?? 3200, { hover: false });
   window.lensSite = { ...(window.lensSite ?? {}), agentDesk: desk };
+  // For the site check and screenshots: where the ring and the orb are drawn, in page px.
+  window.lensSite.agentRing = () => {
+    const d = cursor.contentDocument, box = (el) => { if (!el) return null; const r = el.getBoundingClientRect(), c = cursor.getBoundingClientRect(), s = c.width / (cursor.offsetWidth || 1); return { x: Math.round(c.left + r.left * s), y: Math.round(c.top + r.top * s), w: Math.round(r.width * s), h: Math.round(r.height * s) }; };
+    return { step: ex._xloop?.index, ring: box(d?.querySelector(".pr-ring")), orb: box(d?.querySelector(".pr-orb")) };
+  };
 }
 
 // ---- Lens Browser: the real browser with Lens home on, and a Magic demo -----------------------------
