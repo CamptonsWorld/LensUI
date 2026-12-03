@@ -216,8 +216,8 @@ const SCENARIOS = [
       // Finish: the pill itself must repaint on screen.
       const pillStrip = () => d(`strip ${pill.l + 6} ${rowY} ${Math.max(8, Math.min(200, pill.r - pill.l - 12))}`);
       const pBefore = await pillStrip();
-      await setConfig(s, (c) => { c.dock.finish = "charcoal"; });
-      await until("Finish: Dock page", async () => ((await stageClass(s)).includes("df-charcoal") ? null : `stage is "${await stageClass(s)}"`), 1500);
+      await setConfig(s, (c) => { c.dock.finish = "saddle"; });
+      await until("Finish: Dock page", async () => ((await stageClass(s)).includes("df-saddle") ? null : `stage is "${await stageClass(s)}"`), 1500);
       await until("Finish: on the real screen", async () => ((await pillStrip()).sig !== pBefore.sig ? null : "the pill on screen did not change"), 1500);
       console.log(`      taskbar on screen ${taskbarMs} ms after the click`);
     },

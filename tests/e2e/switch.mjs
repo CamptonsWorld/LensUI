@@ -12,7 +12,7 @@
 //   node tests/e2e/switch.mjs     (E2E debug build; needs Playwright and Notepad)
 import { spawn, execFileSync } from "node:child_process";
 import { readFileSync, mkdirSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { startLens, page, invoke, sleep, lensCount } from "./lens.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
@@ -82,14 +82,13 @@ function checkWindowsStayed(list, label) {
     cfg.func = { ...(cfg.func || {}), hideNativeTaskbar: false };
     writeFileSync(cfgPath, JSON.stringify(cfg, null, 2));
   }
-  // Update checks off for this run. A build from a PR branch always finds "Lens main … is
-  // available" a minute after it starts, and that honest notice would land inside the update
-  // switch's 70 s watch and be counted as a window the switch opened. Finding updates is not what
-  // this test checks; the switch itself (restart_lens_cmd) does not depend on the setting.
+  // Updates off. The runner's checkout is a source folder, so a minute after start Lens compares
+  // it with origin/main and toasts "Lens main <sha> is available" (win_update.rs
+  // start_source_check). That lands ~67 s into the 70 s switch sample and reads as a window popping
+  // up during the switch. The switch is what this file checks, not the update toast.
   const updPath = join(process.env.APPDATA || "", "LensUI", "updates.json");
-  let upd = {};
-  try { upd = JSON.parse(readFileSync(updPath, "utf8")); } catch {}
-  mkdirSync(join(process.env.APPDATA || "", "LensUI"), { recursive: true });
+  mkdirSync(dirname(updPath), { recursive: true });
+  const upd = existsSync(updPath) ? JSON.parse(readFileSync(updPath, "utf8")) : {};
   writeFileSync(updPath, JSON.stringify({ ...upd, mode: "off" }, null, 2));
 }
 // A known start: the Windows taskbar shown, as on a normal PC (earlier steps can leave it hidden).
