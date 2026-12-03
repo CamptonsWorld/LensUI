@@ -1453,7 +1453,7 @@
 
 /* Welcome: a greeting and one button. */
 .lb-setup.is-welcome .lb-setup-stage { padding-bottom: 52px; }
-.lb-setup-hello { gap: 20px; }
+.lb-setup-hello { gap: 20px; width: min(760px, 100%); }
 .lb-setup-hello h1 { font-size: 44px; line-height: 50px; }
 .lb-setup-orb { width: 112px; height: 112px; margin-bottom: 6px; }
 .lb-setup-cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 6px; }
