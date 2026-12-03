@@ -38,7 +38,9 @@ try { writeFileSync(traceFile, ""); } catch {}
 // The engine's lines about one window (`key=<hwnd>`), since the trace had `from` lines.
 const traceLines = () => { try { return readFileSync(traceFile, "utf8").trim().split("\n"); } catch { return []; } };
 const traceFor = (win, from, max = 30) => {
-  const mine = traceLines().slice(from).filter((l) => new RegExp(`key=${win}(?!\\d)`).test(l) && !l.includes("slow sync"));
+  // Reads are traced once per change, so a window's last read may come before `from`.
+  const all = traceLines();
+  const mine = all.slice(Math.max(0, from - 400)).filter((l) => new RegExp(`key=${win}(?!\\d)`).test(l) && !l.includes("slow sync"));
   for (const l of mine.slice(-max)) console.log(`       trace: ${l}`);
 };
 
@@ -143,7 +145,7 @@ try {
     // The pointer goes somewhere empty first: left over the last app's Close (same place on
     // screen), it made Windows show its "Close" tooltip over the title bar this test compares
     // the buttons with.
-    await h("move 1000 750");
+    await h("move 960 300");
     for (const state of ["active", "inactive"]) {
       await h(`front ${state === "active" ? win : anchor}`);
       const t0 = Date.now();
@@ -173,7 +175,7 @@ try {
 
     // 2. Motion: never a stale frame.
     {
-      await h("move 1000 750");
+      await h("move 960 300");
       await h(`front ${win}`);
       await h(`place ${win} 120 60 900 400`);
       await sleep(900);

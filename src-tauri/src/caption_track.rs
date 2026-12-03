@@ -200,7 +200,7 @@ pub fn row_colour(row: &[u32], beside: Option<Beside>) -> Option<u32> {
     let (mode, share) = row_mode(row)?;
     match beside {
         Some(b) if b.share >= BESIDE_PLAIN => Some(b.colour),
-        Some(b) if b.share >= 0.5 && delta(b.colour, mode) <= BESIDE_CLOSE && share >= BESIDE_SHARE => Some(b.colour),
+        Some(b) if delta(b.colour, mode) <= BESIDE_CLOSE && share >= BESIDE_SHARE => Some(b.colour),
         _ if share >= PLAIN_SHARE => Some(mode),
         _ => None,
     }
@@ -230,10 +230,11 @@ pub fn row_mode(row: &[u32]) -> Option<(u32, f32)> {
 pub const EDGE_ROWS: usize = 2;
 
 /// The title bar just beside the buttons, per row: its most common colour where that covers at
-/// least half the strip (an icon or a letter of title text may take the rest), else `None`.
+/// least 35% of the strip (icons or title text may take the rest; it only counts on its own when
+/// it is almost the whole strip), else `None`.
 pub fn beside_row(strip: &[u32]) -> Option<Beside> {
     let (colour, share) = row_mode(strip)?;
-    (share >= 0.5).then_some(Beside { colour, share })
+    (share >= 0.35).then_some(Beside { colour, share })
 }
 
 /// How close (largest channel difference) the colour beside the buttons must be to the row's colour
