@@ -12467,6 +12467,23 @@
   {
    "id": "doc.lens-magic.5",
    "kind": "doc",
+   "title": "Lens Magic: Living notes",
+   "text": "A short note in your own words that Lens Magic reads before it answers: what to call you, how you like answers, where your work lives. It's off until you turn on Keep my notes in mind in Settings › Lens Magic › Make it yours. - Yours to write. Lens never adds to it without asking. Magic may suggest a line, and it only goes in if you accept it. Nothing is learned from you behind your back. - Small and plain. Up to 8 KB of plain text, kept in %APPDATA%\\LensUI\\living.md . You can open it in any text editor. The meter under the box shows how much room is left. - Clear notes deletes the file, and Undo puts it back. - Any model. The notes go along with every ask while the switch is on, to whichever AI you use. When a cloud AI asks before sending, the card names \"your living notes\". The usage log records that they were sent, never what they say. - They are background, not orders: they can't swi",
+   "path": [
+    "Docs",
+    "Lens Magic",
+    "Living notes"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/LENS_MAGIC.md",
+    "heading": "Living notes"
+   },
+   "source": "docs/LENS_MAGIC.md"
+  },
+  {
+   "id": "doc.lens-magic.6",
+   "kind": "doc",
    "title": "Lens Magic: The Magic orb",
    "text": "The orb on the right of the Top Bar replaced the \"?\" button in 0.6. Press it and a flyout opens under the bar with help and actions for whatever is on screen. Press it again, press Esc, or click somewhere else to close it. - The app you were using. The flyout names it (\"Edge · Browser\") and offers the Lens Command commands that fit it: Summarise and Ask about this page in a browser, Explain this error in a terminal, Review code in a code editor, Rewrite and Translate in Office and notes apps. - Which AI answers , beside the name. Press it to change it in Settings. - Window actions for that app: snap left or right, maximise, move to the next display (with more than one), keep on top, and snip just that window. - Ask Lens. Type a question and press Enter, or hold the mic to talk (once voice is set up; otherwise the mic opens voice setup). While you type, the Guide's own answers appear firs",
    "path": [
@@ -12482,7 +12499,7 @@
    "source": "docs/LENS_MAGIC.md"
   },
   {
-   "id": "doc.lens-magic.6",
+   "id": "doc.lens-magic.7",
    "kind": "doc",
    "title": "Lens Magic: Privacy and safety in the orb",
    "text": "- The orb only reads the front window's title and program name, on this PC. Nothing is sent anywhere until you ask something. - Asking and the app commands are handed to Lens Command and run there. They use the AI you chose, the same safety check and the same approvals as anything you type into Command. - The window is built the first time you press the orb, never at start-up.",
@@ -12499,7 +12516,7 @@
    "source": "docs/LENS_MAGIC.md"
   },
   {
-   "id": "doc.lens-magic.7",
+   "id": "doc.lens-magic.8",
    "kind": "doc",
    "title": "Lens Magic: Tips and first-time hints",
    "text": "Lens shows a short hint the first time you open some places (Lens Magic, Command, Settings). Close it with × and it never comes back. Hide all tips on any hint, or the switch under Lens Magic › Shortcuts, turns every hint off; the same switch turns them back on. Hints are kept in the Guide's local progress file in %APPDATA%\\LensUI\\guide\\ . Buttons without words show a short styled tooltip when you rest the pointer on them.",
@@ -12516,7 +12533,7 @@
    "source": "docs/LENS_MAGIC.md"
   },
   {
-   "id": "doc.lens-magic.8",
+   "id": "doc.lens-magic.9",
    "kind": "doc",
    "title": "Lens Magic: For contributors",
    "text": "- Brand words live in src/lensmagic/brand.ts (name, tagline, promises, places). Settings, setup and the orb read them from there, and lensMagicBrand.test.ts checks this page says the same. Don't add a promise without a proof in docs/claims.md. - \"Magic\" names the moves of one Lens Magic (the orb, Magic menu, Magic snip, Magic Search). A new AI feature joins Lens Magic; it doesn't get a brand of its own. - Engine: src-tauri/src/ai/ (docs/AI.md). Other cloud AIs: providers/cloud.rs . Routines and skills: ai/magic.rs (no network code; a test checks).",

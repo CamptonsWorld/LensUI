@@ -111,6 +111,7 @@ export function AgentSpace(props: AgentSpaceProps) {
   const undoable = undoableSteps(run);
   const [draft, setDraft] = useState("");
   const listRef = useRef<HTMLOListElement>(null);
+  const fillRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     if (props.broadcast) void emitPresence(presenceOf(run, Date.now()));
@@ -124,6 +125,9 @@ export function AgentSpace(props: AgentSpaceProps) {
 
   const elapsed = run.startedAt ? elapsedLabel((run.endedAt ?? now) - run.startedAt) : "";
   const pct = total ? Math.round((done / total) * 100) : run.phase === "done" ? 100 : 0;
+  useEffect(() => {
+    fillRef.current?.style.setProperty("transform", `scaleX(${pct / 100})`);
+  }, [pct]);
   const steer = () => {
     const t = draft.trim();
     if (!t || !props.onSteer) return;
@@ -163,7 +167,7 @@ export function AgentSpace(props: AgentSpaceProps) {
       </header>
 
       <div className="as-track" role="progressbar" aria-label="Progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
-        <span className="as-fill" style={{ transform: `scaleX(${pct / 100})` }} />
+        <span className="as-fill" ref={fillRef} />
       </div>
 
       {run.steps.length ? (
