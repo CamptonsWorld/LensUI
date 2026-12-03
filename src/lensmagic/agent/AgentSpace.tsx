@@ -43,6 +43,10 @@ export interface AgentSpaceProps {
   broadcast?: boolean;
   /** The scheme for the Workroom's pixels; read from the page when not given. */
   scheme?: Scheme;
+  /** Under the answer: a card the host adds (Keep this in mind?). */
+  extra?: React.ReactNode;
+  /** Footer buttons the host adds once the run has ended (Open in Command, Clear). */
+  actions?: React.ReactNode;
   /** The person's pet (src/pets) sits in the Workroom instead of Magic's helper. */
   pet?: PetSpec | null;
   /** Fixed clock for screenshots and tests. */
@@ -157,6 +161,16 @@ export function AgentSpace(props: AgentSpaceProps) {
         </div>
         <div className="as-head-side">
           {elapsed ? <span className="as-time">{elapsed}</span> : null}
+          {props.onTeach ? (
+            <IconButton
+              label={teach ? "Stop teaching as I go" : "Teach me as I go"}
+              icon={<GraduationCap size={14} strokeWidth={2.4} />}
+              size="sm"
+              className={`as-teach-btn${teach ? " is-on" : ""}`}
+              aria-pressed={teach}
+              onClick={() => props.onTeach?.(!teach)}
+            />
+          ) : null}
           {live && run.phase !== "paused" && props.onPause ? (
             <IconButton label="Pause" icon={<Pause size={14} strokeWidth={2.6} />} size="sm" onClick={props.onPause} />
           ) : null}
@@ -232,6 +246,8 @@ export function AgentSpace(props: AgentSpaceProps) {
         </p>
       ) : null}
 
+      {props.extra ?? null}
+
       <footer className="as-foot">
         {live && props.onSteer ? (
           <div className="as-steer">
@@ -257,19 +273,9 @@ export function AgentSpace(props: AgentSpaceProps) {
                 Undo all {undoable.length}
               </Button>
             ) : null}
+            {props.actions ? <div className="as-extra-actions">{props.actions}</div> : null}
           </>
         )}
-        {props.onTeach ? (
-          <button
-            type="button"
-            className={`as-chip${teach ? " is-on" : ""}`}
-            data-weight="light"
-            aria-pressed={teach}
-            onClick={() => props.onTeach?.(!teach)}
-          >
-            <GraduationCap size={12} strokeWidth={2.4} aria-hidden /> Teach me as I go
-          </button>
-        ) : null}
       </footer>
     </section>
   );

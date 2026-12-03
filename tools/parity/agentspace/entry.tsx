@@ -7,6 +7,8 @@ import { AgentSpace, type AgentSkin } from "../../../src/lensmagic/agent/AgentSp
 import { fromDesktop } from "../../../src/lensmagic/agent/harness";
 import { INITIAL_RUN, type AiRunState, type AiToolStep } from "../../../src/ai/contract";
 import { lighten, packById } from "../../../src/themes/packs";
+import { KeepInMind } from "../../../src/lensmagic/agent/KeepInMind";
+import { Button } from "../../../src/ui/Button";
 import { STARTER_PETS } from "../../../src/pets/art/starters";
 
 const p = new URLSearchParams(location.search);
@@ -80,6 +82,8 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
             onUndoAll={noop}
             onSteer={noop}
             privacy={s.id === "done" ? "Stayed on this PC" : undefined}
+            extra={s.id === "done" ? <KeepInMind line="Call me Sam." /> : null}
+            actions={s.id === "done" ? <><Button size="sm" variant="ghost">Open in Command</Button><Button size="sm" variant="ghost">Clear</Button></> : null}
           />
           <figcaption style={{ marginTop: 10, font: "12px var(--font-sans)", color: "var(--lens-fg-secondary)" }}>{s.caption}</figcaption>
         </figure>

@@ -34,7 +34,7 @@ for (const preset of PRESETS) {
     pg.on("pageerror", (e) => errors.push(e.message));
     await pg.goto(`${base}/harness.html?skin=${skin.replace("-pet", "")}&preset=${preset}${skin.endsWith("-pet") ? "&pet=1" : ""}`);
     await pg.waitForTimeout(500);
-    for (const sel of [".as-goal", ".as-step", ".as-ok", ".as-answer", ".as-teach", ".as-steer", ...(skin.startsWith("workroom") ? [".as-room-strip"] : [".as-orb"])])
+    for (const sel of [".as-goal", ".as-step", ".as-ok", ".as-answer", ".as-teach", ".as-steer", ".as-keep", ".as-extra-actions", ...(skin.startsWith("workroom") ? [".as-room-strip"] : [".as-orb"])])
       if (!(await pg.locator(sel).count())) errors.push(`missing ${sel}`);
     errors.push(...(await pg.evaluate(() => {
       const bad = [];
