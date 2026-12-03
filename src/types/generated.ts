@@ -5656,6 +5656,12 @@ export interface WindowControlsConfig {
    * real PC; docs/plans/window-size-flyout.md).
    */
   holdToSize: boolean;
+  /**
+   * Also put Lens's buttons on apps that draw their own title bar (browsers, Electron, Store
+   * apps). Their colour is read from a picture of the app's own window and checked against the
+   * screen; any doubt hides the buttons (docs/WINDOW_STYLING.md). On by default.
+   */
+  customTitleBars: boolean;
 }
 
 /** Rust: `snip::service::WindowInfo` */

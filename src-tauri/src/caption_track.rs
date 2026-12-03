@@ -1,0 +1,321 @@
+//! Keeping Lens's window buttons glued to their window (docs/WINDOW_STYLING.md, "Window buttons
+//! never trail their window"). Pure and platform-free, so every rule is unit-tested on any machine;
+//! `win_caption_engine` only reads the window and does what these functions say.
+//!
+//! The buttons are Lens's own small window sitting over another app's title bar. Windows can't
+//! move two windows of two processes in one frame, so the rule is simple: the buttons are either
+//! exactly where the window says they belong (same place, same size, same scale, directly above
+//! it in the stack) or they are not on screen at all. Every event, and every frame while anything
+//! is moving, checks that again ([`verdict`]); any mismatch that can't be fixed in place hides the
+//! buttons at once, and they come back only once the window has been still for a moment.
+
+/// The window's visible frame and how Windows shows it, as the engine last read it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Geo {
+    pub left: i32,
+    pub top: i32,
+    pub right: i32,
+    pub bottom: i32,
+    pub dpi: u32,
+    pub zoomed: bool,
+}
+
+impl Geo {
+    pub fn w(&self) -> i32 {
+        self.right - self.left
+    }
+    pub fn h(&self) -> i32 {
+        self.bottom - self.top
+    }
+    /// Same size, scale and maximised state (a pure move keeps all three).
+    pub fn same_shape(&self, o: &Geo) -> bool {
+        self.w() == o.w() && self.h() == o.h() && self.dpi == o.dpi && self.zoomed == o.zoomed
+    }
+}
+
+/// What the engine saw when it looked at the window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Seen {
+    /// Closed, hidden, minimised, cloaked (another virtual desktop) or minimising.
+    Gone,
+    At(Geo),
+}
+
+/// What to do with the buttons after one look.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Verdict {
+    /// Exactly where they belong.
+    Keep,
+    /// The window moved (same size and scale): move the buttons to the new place now.
+    Move,
+    /// The window changed size, scale or maximised state, or the person is dragging it: hide
+    /// now, and show again once it has been still for [`STILL_MS`].
+    HideUntilStill,
+    /// The window is gone: hide now.
+    Hide,
+}
+
+/// How long a window must keep the same size and scale after a change before its buttons come
+/// back (a maximise, restore or snap animates for about 200 ms).
+pub const STILL_MS: u64 = 260;
+
+/// One look at the window. `placed` is the frame the buttons were placed for, `dragging` whether
+/// the person is moving or sizing the window with the mouse right now (between Windows'
+/// move-size start and end): the buttons can't keep up with a drag, so they step aside for it
+/// instead of trailing it.
+pub fn verdict(placed: &Geo, seen: &Seen, dragging: bool) -> Verdict {
+    match seen {
+        Seen::Gone => Verdict::Hide,
+        Seen::At(g) if dragging => {
+            let _ = g;
+            Verdict::HideUntilStill
+        }
+        Seen::At(g) if !g.same_shape(placed) => Verdict::HideUntilStill,
+        Seen::At(g) if g.left != placed.left || g.top != placed.top || g.right != placed.right => Verdict::Move,
+        Seen::At(_) => Verdict::Keep,
+    }
+}
+
+/// After moving the buttons, the engine reads the window again. If it moved in between, it is
+/// being moved faster than the buttons can follow (an animation, an app moving itself): hide
+/// until it is still rather than show them a frame behind.
+pub fn moved_while_placing(before: &Geo, after: &Seen) -> bool {
+    match after {
+        Seen::Gone => true,
+        Seen::At(g) => g != before,
+    }
+}
+
+/// Where the buttons go for a window frame: flush with the top-right corner (or top-left),
+/// `inset` px inside the frame so the window's own 1 px border shows (not when maximised).
+pub fn overlay_origin(g: &Geo, overlay_w: i32, left_side: bool, inset: i32) -> (i32, i32) {
+    let x = if left_side { g.left + inset } else { g.right - inset - overlay_w };
+    (x, g.top + inset)
+}
+
+/// How far in from the frame the buttons sit: 1 px on a normal window (its border is drawn there),
+/// none on a maximised one (no border).
+pub fn inset_for(zoomed: bool) -> i32 {
+    if zoomed {
+        0
+    } else {
+        1
+    }
+}
+
+/// While anything moved within this long, the engine checks every window each frame.
+pub const BURST_MS: u64 = 700;
+/// The frame-rate check's period while a burst lasts.
+pub const FAST_TICK_MS: u32 = 16;
+/// Colours are re-read on every this-many fast ticks while a window is settling.
+pub const READ_EVERY_TICKS: u32 = 3;
+
+/// Whether the frame-rate check should still run.
+pub fn burst_active(last_change_ms: u64, now_ms: u64) -> bool {
+    now_ms.saturating_sub(last_change_ms) < BURST_MS
+}
+
+/// Whether hidden buttons may come back: the window has been still long enough and isn't being
+/// dragged.
+pub fn may_return(quiet_until_ms: u64, now_ms: u64, dragging: bool) -> bool {
+    !dragging && now_ms >= quiet_until_ms
+}
+
+/// Stack check: the buttons must sit directly above their window. `above_window` is the window
+/// right above it in the stack, `above_cover` the one above the cover (when the buttons sit on the
+/// left, a cover hides the native ones on the right and sits between).
+pub fn stacked_right(above_window: isize, overlay: isize, cover: isize, above_cover: isize) -> bool {
+    if cover != 0 {
+        above_window == cover && above_cover == overlay
+    } else {
+        above_window == overlay
+    }
+}
+
+// ---- Reading the title bar under the buttons ----------------------------------------------------
+//
+// To know a title bar's colour, the engine reads the screen under the buttons themselves: that is
+// where the native buttons sit on the title bar's own colour, so it is the truth for every row.
+// While the buttons show, they are excluded from that one read (`SetWindowDisplayAffinity`), so
+// the read sees through them. If Windows ever hands back Lens's own dots (the exclusion didn't
+// apply), [`read_shows_own_dots`] catches it and the read is thrown away.
+
+/// Each row's title-bar colour from a read under the buttons (0x00RRGGBB, `w` × `h`, row-major):
+/// the row's most common colour band (the native glyphs are thin lines, so they never win).
+/// `None` when a row isn't mostly one plain colour (an image theme, a hovered native button).
+pub fn rows_under(block: &[u32], w: usize, h: usize) -> Option<Vec<u32>> {
+    if w == 0 || h == 0 || block.len() < w * h {
+        return None;
+    }
+    let mut rows = Vec::with_capacity(h);
+    for y in 0..h {
+        let row = &block[y * w..(y + 1) * w];
+        let mut sorted: Vec<u32> = row.iter().map(|c| c & 0x00FF_FFFF).collect();
+        sorted.sort_by_key(|c| ((c >> 16) & 255) + ((c >> 8) & 255) + (c & 255));
+        let median = sorted[sorted.len() / 2];
+        let plain = row.iter().filter(|&&c| delta(c, median) <= PLAIN_TOLERANCE).count();
+        if (plain as f32) < PLAIN_SHARE * w as f32 {
+            return None;
+        }
+        rows.push(median);
+    }
+    Some(rows)
+}
+
+/// Share of a row that must be its median colour for the row to count as plain title bar.
+pub const PLAIN_SHARE: f32 = 0.6;
+pub const PLAIN_TOLERANCE: u32 = 4;
+
+/// Largest per-channel difference between two 0x00RRGGBB colours.
+pub fn delta(a: u32, b: u32) -> u32 {
+    let ch = |c: u32, s: u32| ((c >> s) & 0xFF) as i32;
+    [16, 8, 0].iter().map(|&s| (ch(a, s) - ch(b, s)).unsigned_abs()).max().unwrap_or(0)
+}
+
+/// Whether a read under visible buttons shows Lens's own dots (so the exclusion didn't apply).
+/// `dots` holds, per button, the read's colour at that dot's centre and the colour Lens painted
+/// there. All three matching is impossible on a real title bar (it can't be red, yellow and green
+/// at once).
+pub fn read_shows_own_dots(dots: &[(u32, u32)]) -> bool {
+    !dots.is_empty() && dots.iter().all(|&(seen, painted)| delta(seen, painted) <= 24)
+}
+
+/// Whether two reads of the same title bar agree (a new window shows its buttons only once two
+/// reads in a row agree, so it never shows a colour the title bar is only passing through).
+pub fn reads_agree(a: &[u32], b: &[u32]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).all(|(x, y)| delta(*x, *y) <= 2)
+}
+
+/// How a known title-bar colour compares with a read under the buttons: the middle rows (away
+/// from the border and the corner) must show it.
+pub fn known_matches(known: u32, rows: &[u32]) -> bool {
+    if rows.is_empty() {
+        return false;
+    }
+    let (a, b) = (rows.len() * 3 / 10, (rows.len() * 7 / 10).max(rows.len() * 3 / 10 + 1).min(rows.len()));
+    let mid = &rows[a..b];
+    mid.iter().filter(|&&c| delta(c, known) <= 6).count() * 2 > mid.len()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn g(l: i32, t: i32, r: i32, b: i32) -> Geo {
+        Geo { left: l, top: t, right: r, bottom: b, dpi: 96, zoomed: false }
+    }
+
+    #[test]
+    fn still_window_keeps_its_buttons() {
+        let p = g(100, 100, 900, 600);
+        assert_eq!(verdict(&p, &Seen::At(p), false), Verdict::Keep);
+    }
+
+    #[test]
+    fn a_move_moves_and_any_other_change_hides() {
+        let p = g(100, 100, 900, 600);
+        assert_eq!(verdict(&p, &Seen::At(g(140, 90, 940, 590)), false), Verdict::Move);
+        // Size, scale and maximised state each hide until still.
+        assert_eq!(verdict(&p, &Seen::At(g(100, 100, 901, 600)), false), Verdict::HideUntilStill);
+        assert_eq!(verdict(&p, &Seen::At(g(100, 100, 900, 599)), false), Verdict::HideUntilStill);
+        assert_eq!(verdict(&p, &Seen::At(Geo { dpi: 144, ..p }), false), Verdict::HideUntilStill);
+        assert_eq!(verdict(&p, &Seen::At(Geo { zoomed: true, ..p }), false), Verdict::HideUntilStill);
+        assert_eq!(verdict(&p, &Seen::Gone, false), Verdict::Hide);
+    }
+
+    #[test]
+    fn a_drag_always_hides_even_when_nothing_moved_yet() {
+        let p = g(100, 100, 900, 600);
+        assert_eq!(verdict(&p, &Seen::At(p), true), Verdict::HideUntilStill);
+        assert_eq!(verdict(&p, &Seen::At(g(110, 100, 910, 600)), true), Verdict::HideUntilStill);
+        assert!(!may_return(0, 10_000, true));
+        assert!(may_return(500, 500, false));
+        assert!(!may_return(501, 500, false));
+    }
+
+    #[test]
+    fn moving_while_placing_is_caught() {
+        let p = g(100, 100, 900, 600);
+        assert!(!moved_while_placing(&p, &Seen::At(p)));
+        assert!(moved_while_placing(&p, &Seen::At(g(101, 100, 901, 600))));
+        assert!(moved_while_placing(&p, &Seen::Gone));
+    }
+
+    #[test]
+    fn origin_is_flush_with_the_corner_inside_the_border() {
+        let p = g(100, 50, 900, 600);
+        assert_eq!(overlay_origin(&p, 138, false, 1), (900 - 1 - 138, 51));
+        assert_eq!(overlay_origin(&p, 138, true, 1), (101, 51));
+        assert_eq!(overlay_origin(&p, 138, false, 0), (762, 50));
+        assert_eq!(inset_for(true), 0);
+        assert_eq!(inset_for(false), 1);
+    }
+
+    #[test]
+    fn stack_check_with_and_without_cover() {
+        assert!(stacked_right(7, 7, 0, 0));
+        assert!(!stacked_right(8, 7, 0, 0));
+        assert!(stacked_right(9, 7, 9, 7));
+        assert!(!stacked_right(7, 7, 9, 0), "cover must be between");
+        assert!(!stacked_right(9, 7, 9, 5));
+    }
+
+    #[test]
+    fn burst_runs_for_a_while_after_the_last_change() {
+        assert!(burst_active(1000, 1000));
+        assert!(burst_active(1000, 1000 + BURST_MS - 1));
+        assert!(!burst_active(1000, 1000 + BURST_MS));
+    }
+
+    #[test]
+    fn rows_under_ignores_native_glyphs_and_rejects_busy_rows() {
+        let (w, h) = (138usize, 31usize);
+        let bg = 0x202124u32;
+        let mut block = vec![bg; w * h];
+        // Glyph lines (white) over a sixth of each middle row.
+        for y in 10..20 {
+            for x in 20..43 {
+                block[y * w + x] = 0xFFFFFF;
+            }
+        }
+        // A 1 px border on the top row.
+        block[..w].fill(0x3C3C3C);
+        let rows = rows_under(&block, w, h).unwrap();
+        assert_eq!(rows[0], 0x3C3C3C);
+        assert!(rows[1..].iter().all(|&c| c == bg));
+        // A hovered native close button (red over half the row) is not plain.
+        let mut hovered = vec![bg; w * h];
+        for y in 0..h {
+            for x in 46..138 {
+                hovered[y * w + x] = if x >= 92 { 0xC42B1C } else { 0x2D2D2D };
+            }
+        }
+        assert!(rows_under(&hovered, w, h).is_none());
+        assert!(rows_under(&[], 0, 0).is_none());
+    }
+
+    #[test]
+    fn own_dots_in_a_read_are_caught() {
+        let painted = [(0xFEBC2E, 0xFEBC2E), (0x28C840, 0x28C840), (0xFF5F57, 0xFF5F57)];
+        assert!(read_shows_own_dots(&painted));
+        let seen_title_bar = [(0x202124, 0xFEBC2E), (0x202124, 0x28C840), (0xFFFFFF, 0xFF5F57)];
+        assert!(!read_shows_own_dots(&seen_title_bar));
+        // A red title bar matches one dot, never all three.
+        let red_bar = [(0xFF5F57, 0xFEBC2E), (0xFF5F57, 0x28C840), (0xFF5F57, 0xFF5F57)];
+        assert!(!read_shows_own_dots(&red_bar));
+        assert!(!read_shows_own_dots(&[]));
+    }
+
+    #[test]
+    fn known_colour_is_judged_on_the_middle_rows() {
+        let mut rows = vec![0x0F222Bu32; 31];
+        rows[0] = 0x777777; // border
+        assert!(known_matches(0x0F222B, &rows));
+        assert!(known_matches(0x10232C, &rows));
+        assert!(!known_matches(0xF3F3F3, &rows));
+        assert!(!known_matches(0x0F222B, &[]));
+        assert!(reads_agree(&[1, 2, 3], &[1, 2, 4]));
+        assert!(!reads_agree(&[1, 2, 3], &[1, 2]));
+        assert!(!reads_agree(&[0x000000], &[0x101010]));
+    }
+}
