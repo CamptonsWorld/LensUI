@@ -282,6 +282,23 @@ re-read every third frame while a window settles. Then only the 220 ms tick rema
 overlay is shown or moved after a colour read, the window is read once more: if it moved during the
 read, the overlay waits for the next look.
 
+Keeping the engine free to follow the next move matters as much as reading well. The first runs on
+real Windows showed syncs of 20 to 120 ms running back to back, because every window that couldn't
+show its buttons (one behind another window, a title bar that isn't plain) was read again on every
+third frame for as long as it stayed hidden, and events waited behind those reads. Now:
+
+- A window whose buttons area is covered by another window isn't read at all (three
+  `WindowFromPoint` checks), and doesn't keep the frame-rate check running.
+- A read that keeps the buttons hidden spaces out the next one: 60 ms, doubling, at most a second
+  (`caption_track::read_backoff_ms`). Focus, a drop, a resize or a setting change starts it afresh.
+- Nothing is read within 90 ms of a window moving (`caption_track::READ_STILL_MS`): the screen shows
+  the new place a frame or two later, and a read sooner sees the old picture and hid the buttons for
+  nothing.
+- Each window's process path is asked once, not on every sync.
+
+With `LENS_CAPTION_TRACE` set, slow syncs say where the time went (listing windows, the screen
+read, applying), slow probes are named, and every hidden overlay says once why it is still waiting.
+
 Real windows in CI: `tests/e2e/caption.mjs` (Windows E2E job, and on its own in `caption.yml` for
 a PR labelled `caption-e2e`) opens Notepad, Registry Editor, a console, System Information, Chrome
 (light, dark, incognito), Edge (light, InPrivate), Firefox (normal, private) and VS Code with Lens

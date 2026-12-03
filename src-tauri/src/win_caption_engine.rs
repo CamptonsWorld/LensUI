@@ -167,6 +167,15 @@ struct CaptionSlot {
     /// When the title bar under the overlay was last read (reads of a settled, showing overlay are
     /// spaced `READ_GAP_MS` apart).
     last_read_ms: u64,
+    /// Hidden and waiting: the next read under it not before then (`caption_track::read_backoff_ms`
+    /// after reads that kept it hidden), and how many such reads in a row.
+    next_read_ms: u64,
+    misses: u8,
+    /// Another window covers this window's buttons area: nothing to read there, and the buttons
+    /// (stacked directly above their window) couldn't be seen anyway.
+    blocked: bool,
+    /// When the window last moved or changed (reads wait `caption_track::READ_STILL_MS` after it).
+    moved_ms: u64,
 }
 
 thread_local! {
@@ -208,6 +217,13 @@ thread_local! {
     /// been still for `MOTION_GAP_MS`, so the engine is always free to follow the next move.
     static LAST_MOTION: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
     static PREV_FG: std::cell::Cell<isize> = const { std::cell::Cell::new(0) };
+    /// Each window's process path, by window and process id (asking Windows for it on every sync,
+    /// for every window, was a large part of a sync's time).
+    static PATHS: RefCell<HashMap<isize, (u32, String)>> = RefCell::new(HashMap::new());
+    /// Why each waiting overlay is still hidden, as last traced (each change is traced once).
+    static WHY: RefCell<HashMap<isize, &'static str>> = RefCell::new(HashMap::new());
+    /// The last sync's parts in ms (windows listed, screen read, applied) and counts, for the trace.
+    static PHASES: std::cell::Cell<(u32, u32, u32, u32, u32)> = const { std::cell::Cell::new((0, 0, 0, 0, 0)) };
     /// Per window: the screen check of the colour Lens set (`caption_known::Check`), and the
     /// window size it was made at (a resize starts it afresh).
     static CHECKS: RefCell<HashMap<isize, (known::Check, i32, i32, u32)>> = RefCell::new(HashMap::new());
@@ -280,6 +296,26 @@ fn get_process_path_lower(hwnd: HWND) -> String {
         if pid == std::process::id() || pid == 0 {
             return "lens-ui.exe".into();
         }
+        let key = hwnd.0 as isize;
+        if let Some(p) = PATHS.with(|c| c.borrow().get(&key).and_then(|(id, p)| (*id == pid).then(|| p.clone()))) {
+            return p;
+        }
+        let p = process_path_uncached(pid);
+        if !p.is_empty() {
+            PATHS.with(|c| {
+                let mut c = c.borrow_mut();
+                if c.len() > 512 {
+                    c.retain(|k, _| IsWindow(HWND(*k as *mut _)).as_bool());
+                }
+                c.insert(key, (pid, p.clone()));
+            });
+        }
+        p
+    }
+}
+
+fn process_path_uncached(pid: u32) -> String {
+    unsafe {
         let Ok(handle) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else {
             return String::new();
         };
@@ -365,6 +401,30 @@ unsafe fn capture(x: i32, y: i32, w: i32, h: i32) -> Option<Vec<u32>> {
 unsafe fn owns(target: HWND, x: i32, y: i32) -> bool {
     let hit = WindowFromPoint(POINT { x, y });
     !hit.0.is_null() && (hit == target || GetAncestor(hit, GA_ROOT) == target)
+}
+
+/// Whether another window covers any part of the buttons area (`x`, `y`, `w` x `h`) of `target`:
+/// three points along its middle, where the window's own overlay and cover count as the window.
+unsafe fn covered(target: HWND, slot: &CaptionSlot, x: i32, y: i32, w: i32, h: i32) -> bool {
+    let my = y + h / 2;
+    [x + w / 6, x + w / 2, x + w - w / 6 - 1].iter().any(|&px| {
+        let hit = WindowFromPoint(POINT { x: px, y: my });
+        if hit.0.is_null() {
+            return false;
+        }
+        if hit == slot.overlay || (!slot.cover.0.is_null() && hit == slot.cover) {
+            return false;
+        }
+        !(hit == target || GetAncestor(hit, GA_ROOT) == target)
+    })
+}
+
+/// Traces why a waiting overlay is still hidden, once per change of reason.
+fn why_hidden(key: isize, why: &'static str) {
+    let changed = WHY.with(|w| w.borrow_mut().insert(key, why) != Some(why));
+    if changed {
+        trace(|| format!("wait key={key}: {why}"));
+    }
 }
 
 /// The title bar beside the overlay on screen: up to four strips on its outer side, middle rows
@@ -571,7 +631,8 @@ unsafe fn timed_sync(mode: Resample, why: &str) {
     sync_all_windows(mode);
     let ms = t0.elapsed().as_millis();
     if ms >= 12 {
-        trace(|| format!("slow sync ({why}) {ms} ms"));
+        let (e, r, a, n, k) = PHASES.with(|p| p.get());
+        trace(|| format!("slow sync ({why}) {ms} ms: list {e}, read {r} ({k} of {n}), apply {a}"));
     }
 }
 
@@ -795,7 +856,12 @@ unsafe fn enum_targets_cb_guarded(hwnd: HWND, lparam: LPARAM) -> BOOL {
         Some((_, _, _, r)) if unsettled => r,
         None if unsettled => None,
         _ => {
+            let t0 = std::time::Instant::now();
             let r = paint::probe_caption_buttons(|x, y| nc_hit(hwnd, x, y), rect.right, rect.top, dpi as f32 / 96.0);
+            let ms = t0.elapsed().as_millis();
+            if ms >= 8 {
+                trace(|| format!("probe key={key} {ms} ms"));
+            }
             PROBES.with(|p| p.borrow_mut().insert(key, (win_w, win_h, dpi, r)));
             r
         }
@@ -998,6 +1064,8 @@ unsafe fn force_read(keys: &[isize], settle_ms: u64) {
         SLOTS.with(|s| {
             if let Some(sl) = s.borrow_mut().get_mut(&k) {
                 sl.settle_until_ms = sl.settle_until_ms.max(now + settle_ms);
+                sl.misses = 0;
+                sl.next_read_ms = 0;
             }
         });
     }
@@ -1028,6 +1096,9 @@ unsafe fn hide_until_still(key: isize, slot: &mut CaptionSlot, now: u64) {
     }
     slot.shown = false;
     slot.quiet_until_ms = now + track::STILL_MS;
+    slot.moved_ms = now;
+    slot.misses = 0;
+    slot.next_read_ms = 0;
     // A read from before the change says nothing about the title bar after it.
     AGREE.with(|a| a.borrow_mut().remove(&key));
     let mgr = HWND(MANAGER_HWND.load(Ordering::Relaxed) as *mut _);
@@ -1128,6 +1199,7 @@ unsafe fn verify_slot(key: isize, now: u64) -> bool {
                 slot.x = x;
                 slot.y = y;
                 slot.placed = g;
+                slot.moved_ms = now;
                 place(&slot, hwnd, x, y, right_x, false, false);
                 // Moved again while the overlay was being moved: it moves faster than the overlay
                 // can follow, so step aside until it is still rather than trail it.
@@ -1174,7 +1246,13 @@ unsafe fn verify_all(now: u64) -> bool {
 /// Whether some overlay is waiting to show or still settling (the frame-rate tick then also
 /// re-reads colours every few frames).
 fn any_pending(now: u64) -> bool {
-    SLOTS.with(|s| s.borrow().values().any(|sl| (!sl.shown && now >= sl.quiet_until_ms) || now < sl.settle_until_ms))
+    SLOTS.with(|s| {
+        s.borrow().values().any(|sl| {
+            let waiting = !sl.shown && !sl.blocked && now >= sl.quiet_until_ms && now >= sl.next_read_ms;
+            let settling = now < sl.settle_until_ms && now >= sl.last_read_ms + READ_GAP_MS;
+            waiting || settling
+        })
+    })
 }
 
 /// When a sync re-reads title-bar colours.
@@ -1209,8 +1287,10 @@ unsafe fn sync_all_windows(mode: Resample) {
         return;
     }
 
+    let t_start = std::time::Instant::now();
     let mut targets: Vec<EnumTarget> = Vec::with_capacity(MAX_POOL_SLOTS);
     let _ = EnumWindows(Some(enum_targets_cb), LPARAM(&mut targets as *mut _ as isize));
+    let enum_ms = t_start.elapsed().as_millis() as u32;
 
     let order: u8 = ORDER.load(Ordering::Relaxed);
     let style: u8 = STYLE.load(Ordering::Relaxed);
@@ -1238,6 +1318,7 @@ unsafe fn sync_all_windows(mode: Resample) {
                 PROBES.with(|p| p.borrow_mut().remove(&key));
                 LEFT_FREE.with(|p| p.borrow_mut().remove(&key));
                 AGREE.with(|p| p.borrow_mut().remove(&key));
+                WHY.with(|p| p.borrow_mut().remove(&key));
             }
             // A window Lens gave up on stays given up (no overlay, no re-checking) until it
             // closes, changes size or a setting/theme changes; every other check goes.
@@ -1300,6 +1381,10 @@ unsafe fn sync_all_windows(mode: Resample) {
             inset: target.inset,
             placed: target.geo,
             last_read_ms: 0,
+            next_read_ms: 0,
+            misses: 0,
+            blocked: false,
+            moved_ms: 0,
         };
         let new_cover = || {
             if target.side == SIDE_LEFT {
@@ -1367,11 +1452,16 @@ unsafe fn sync_all_windows(mode: Resample) {
         }
         let size_changed = is_new_slot || slot.w != target.cap_w || slot.h != target.cap_h || slot.pad != target.pad;
         let quiet = now < slot.quiet_until_ms;
-        // Hidden for long enough that the screen no longer shows it: the area under it is readable.
-        let hidden_readable = !slot.shown && now >= slot.hidden_ms + HIDDEN_SETTLE_MS;
+        // Behind another window: nothing of this window to read there.
+        slot.blocked = covered(target.hwnd, &slot, x, y, target.cap_w, target.cap_h);
+        // Hidden for long enough that the screen no longer shows it: the area under it is readable,
+        // spaced out while reads keep it hidden.
+        let hidden_readable = !slot.shown && now >= slot.hidden_ms + HIDDEN_SETTLE_MS && now >= slot.next_read_ms;
         let forced = FORCE.with(|f| f.borrow_mut().remove(&key));
         let read = !quiet
             && !dragging
+            && !slot.blocked
+            && track::readable_after_move(slot.moved_ms, now)
             && (forced
                 || is_new_slot
                 || size_changed
@@ -1400,7 +1490,11 @@ unsafe fn sync_all_windows(mode: Resample) {
     }
 
     // 3. One batch of reads under the overlays.
+    let t_read = std::time::Instant::now();
     let unders: HashMap<isize, Under> = read_under_batch(&asks).into_iter().map(|u| (u.key, u)).collect();
+    let read_ms = t_read.elapsed().as_millis() as u32;
+    let t_apply = std::time::Instant::now();
+    let (n_targets, n_reads) = (targets.len() as u32, asks.len() as u32);
 
     // 4. Decide and apply, bottom to top.
     let mut any_change = false;
@@ -1468,12 +1562,54 @@ unsafe fn sync_all_windows(mode: Resample) {
         let mut show = show;
         // Reads take a few ms: before showing or moving, the window must still be exactly where
         // it was measured, or the overlay waits for the next look.
+        let mut moved_meanwhile = false;
         if show && (!slot.shown || slot.x != x || slot.y != y || size_changed) {
             let again = look(target.hwnd);
             if again != track::Seen::At(target.geo) {
                 show = false;
+                moved_meanwhile = true;
                 request_sync();
             }
+        }
+        if show {
+            slot.misses = 0;
+            slot.next_read_ms = 0;
+            WHY.with(|w| w.borrow_mut().remove(&key));
+        } else {
+            if under.is_some() && !moved_meanwhile {
+                // This read kept it hidden: the next one waits a little longer.
+                slot.misses = slot.misses.saturating_add(1);
+                slot.next_read_ms = now + track::read_backoff_ms(slot.misses);
+            }
+            let why = if dragging {
+                "dragged"
+            } else if now < slot.quiet_until_ms {
+                "changing"
+            } else if slot.blocked {
+                "behind another window"
+            } else if moved_meanwhile {
+                "moved while read"
+            } else if !track::readable_after_move(slot.moved_ms, now) {
+                "just moved"
+            } else {
+                match (target.source, under) {
+                    (Source::Known(_), _) => {
+                        let chk = CHECKS.with(|c| c.borrow().get(&key).map(|e| e.0)).unwrap_or_default();
+                        if chk.gave_up {
+                            "known colour: screen kept disagreeing"
+                        } else if chk.misses > 0 {
+                            "known colour: screen disagrees"
+                        } else {
+                            "known colour: not confirmed yet"
+                        }
+                    }
+                    (_, None) => "waiting for a read",
+                    (_, Some(u)) if u.leaked => "read showed Lens's dots",
+                    (_, Some(u)) if u.rows.is_none() => "title bar not plain under the buttons",
+                    (_, Some(_)) => "waiting for two reads to agree",
+                }
+            };
+            why_hidden(key, why);
         }
         let rows_changed = old_rows.as_deref() != Some(rows.as_slice());
         if rows_changed {
@@ -1548,6 +1684,7 @@ unsafe fn sync_all_windows(mode: Resample) {
     if any_change {
         mark_change();
     }
+    PHASES.with(|p| p.set((enum_ms, read_ms, t_apply.elapsed().as_millis() as u32, n_targets, n_reads)));
 }
 
 unsafe extern "system" fn win_event_cb(

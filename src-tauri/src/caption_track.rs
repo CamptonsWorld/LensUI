@@ -115,6 +115,22 @@ pub fn burst_active(last_change_ms: u64, now_ms: u64) -> bool {
     now_ms.saturating_sub(last_change_ms) < BURST_MS
 }
 
+/// The screen shows a window's new place a frame or two after it moved: a read of the title bar
+/// sooner than this after a move can still show the old picture.
+pub const READ_STILL_MS: u64 = 90;
+
+/// Whether the title bar under a window that last moved at `moved_ms` (0: never) may be read now.
+pub fn readable_after_move(moved_ms: u64, now_ms: u64) -> bool {
+    moved_ms == 0 || now_ms >= moved_ms.saturating_add(READ_STILL_MS)
+}
+
+/// Wait before the next read under hidden buttons that a read just kept hidden (the title bar
+/// isn't plain, the reads disagree, the colour isn't the one Lens set): 60 ms, doubling, at most
+/// a second. A window that can't show never keeps the engine reading the screen every frame.
+pub fn read_backoff_ms(misses: u8) -> u64 {
+    (60u64 << misses.min(5).saturating_sub(1)).min(1_000)
+}
+
 /// Whether hidden buttons may come back: the window has been still long enough and isn't being
 /// dragged.
 pub fn may_return(quiet_until_ms: u64, now_ms: u64, dragging: bool) -> bool {
@@ -203,6 +219,26 @@ mod tests {
 
     fn g(l: i32, t: i32, r: i32, b: i32) -> Geo {
         Geo { left: l, top: t, right: r, bottom: b, dpi: 96, zoomed: false }
+    }
+
+    #[test]
+    fn reads_wait_for_the_screen_after_a_move() {
+        assert!(!readable_after_move(1_000, 1_000));
+        assert!(!readable_after_move(1_000, 1_000 + READ_STILL_MS - 1));
+        assert!(readable_after_move(1_000, 1_000 + READ_STILL_MS));
+        assert!(readable_after_move(0, 5));
+    }
+
+    #[test]
+    fn reads_that_keep_buttons_hidden_back_off_to_a_second() {
+        assert_eq!(read_backoff_ms(0), 60);
+        assert_eq!(read_backoff_ms(1), 60);
+        assert_eq!(read_backoff_ms(2), 120);
+        assert_eq!(read_backoff_ms(3), 240);
+        assert_eq!(read_backoff_ms(4), 480);
+        assert_eq!(read_backoff_ms(5), 960);
+        assert_eq!(read_backoff_ms(200), 960);
+        assert!((0..=255u8).all(|m| read_backoff_ms(m) <= 1_000));
     }
 
     #[test]
