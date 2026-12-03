@@ -96,6 +96,16 @@ describe("Dock badges", () => {
     expect(dockBadgeLabel(0, 2)).toBe(", 2 windows");
     expect(dockBadgeLabel(0, 1)).toBe("");
   });
+
+  test("Lens's own notifications never badge the Lens Browser pin", () => {
+    // record_notification names Lens's own toasts "Lens"; "lens" used to match "Lens Browser".
+    const counts = countNotifications([[{ id: "1", appName: "Lens" }, { id: "2", appName: "LensUI" }, { id: "3", appName: "Slack" }]]);
+    expect(counts).toEqual({ slack: 1 });
+    expect(notifBadgeFor(counts, "Lens Browser")).toBe(0);
+    // The Dock no longer matches the browser pin by its path either.
+    const dock = readFileSync(join(import.meta.dir, "../surfaces/DockSurface.tsx"), "utf8");
+    expect(dock).toContain("unread: browserPin ? notifBadgeFor(notifCounts, app.name) :");
+  });
 });
 
 describe("B-110: the right-click menu stays on screen", () => {

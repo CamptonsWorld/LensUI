@@ -4,8 +4,8 @@
 //   Lens apps     a bold white glyph (stroke 2.5 on a 24 px grid, round caps and joins, one idea per
 //                 icon) on a plain matte tile (#18181B) with one faint hairline. No gradient, glow,
 //                 shadow, inner highlight or colour.
-//   Lens Browser  the one exception: it keeps the Lens logo (a silver lens with the colour inside),
-//                 redrawn flat for icon sizes on the same tile.
+//   Lens Browser  the one exception: it keeps the Lens logo, the website hero's silver lens with the
+//                 colour inside, free-standing (no tile), redrawn without filters for icon sizes.
 //
 // The same tile reads in every theme, so there is no light variant: on dark docks the hairline
 // separates it (the tile alone is ~1.1:1 against #09090B), on light docks the dark tile itself is the
@@ -60,30 +60,45 @@ export const TILE_CLOSE = "</g></svg>";
 
 const tile = (glyph: string) => `${TILE_OPEN}<path d='${glyph}'/>${TILE_CLOSE}`;
 
-/** Lens Browser keeps the Lens logo: a solid silver ring with the logo's six colours inside, flat
- * enough to stay crisp at 16 px (no turbulence, blur, drop shadow, stars or pinstripe rims). */
+/** Lens Browser keeps the Lens logo, the same lens as the website's hero (docs/brand/lens-logo.svg):
+ * a free-standing silver lens, no tile, holding the logo's seven-colour nebula and a few stars. Drawn
+ * for icon sizes: the logo's colour blobs as soft radial fills on the same spots, the logo's silver
+ * rim gradient, no filters (turbulence, blur and drop shadows go fuzzy or cost a raster per size). */
 export function lensBrowserIconSvg(): string {
-  // The logo's six hues around the centre, as soft radial blobs (no filters), under a dark vignette.
-  const hues: [number, number, number][] = [
-    [0, 38, 31],
-    [45, 36, 37],
-    [140, 30, 38],
-    [195, 26, 33],
-    [255, 28, 26],
-    [306, 35, 26],
+  // The logo's seven hues, at its blob centres scaled from 512 to 64, each a little larger and softer.
+  const hues: [number, number, number, number][] = [
+    [0, 42.5, 32, 14],
+    [51, 38.5, 41.6, 14.5],
+    [102, 29.6, 44, 15],
+    [153, 22.5, 37.4, 15.5],
+    [204, 22.5, 26.6, 16],
+    [255, 29.6, 20, 16.5],
+    [306, 38.5, 22.4, 17],
   ];
   const stops = hues
-    .map(([h], i) => `<radialGradient id='h${i}'><stop offset='0' stop-color='hsl(${h} 95% 60%)'/><stop offset='1' stop-color='hsl(${h} 95% 60%)' stop-opacity='0'/></radialGradient>`)
+    .map(([h], i) => `<radialGradient id='h${i}'><stop offset='0' stop-color='hsl(${h} 95% 62%)' stop-opacity='.62'/><stop offset='.5' stop-color='hsl(${h} 95% 60%)' stop-opacity='.3'/><stop offset='1' stop-color='hsl(${h} 95% 60%)' stop-opacity='0'/></radialGradient>`)
     .join("");
-  const blobs = hues.map(([, x, y], i) => `<circle cx='${x}' cy='${y}' r='13' fill='url(#h${i})'/>`).join("");
+  const blobs = hues.map(([, x, y, r], i) => `<circle cx='${x}' cy='${y}' r='${r}' fill='url(#h${i})'/>`).join("");
+  const stars = [
+    [22.5, 25, 0.6, 1],
+    [41.2, 27, 0.6, 1],
+    [34, 41.7, 0.6, 1],
+    [39, 25.3, 0.35, 0.7],
+    [47, 38.7, 0.35, 0.7],
+    [24, 46.6, 0.35, 0.6],
+  ]
+    .map(([x, y, r, o]) => `<circle cx='${x}' cy='${y}' r='${r}' fill='#fff' fill-opacity='${o}'/>`)
+    .join("");
   return (
     "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'>" +
-    `<defs>${stops}<radialGradient id='v'><stop offset='.5' stop-color='#050507' stop-opacity='0'/><stop offset='1' stop-color='#050507' stop-opacity='.9'/></radialGradient>` +
-    "<clipPath id='lg'><circle cx='32' cy='32' r='18'/></clipPath></defs>" +
-    `<rect x='2' y='2' width='60' height='60' rx='15' fill='${LENS_APP_TILE}'/>` +
-    "<rect x='2.5' y='2.5' width='59' height='59' rx='14.5' fill='none' stroke='white' stroke-opacity='.1'/>" +
-    `<g clip-path='url(#lg)'><rect x='12' y='12' width='40' height='40' fill='#050507'/>${blobs}<circle cx='32' cy='32' r='18' fill='url(#v)'/></g>` +
-    "<circle cx='32' cy='32' r='19.5' fill='none' stroke='#D4D4D8' stroke-width='4'/>" +
+    `<defs>${stops}` +
+    "<linearGradient id='rim' x1='.15' y1='.1' x2='.85' y2='.9'><stop offset='0' stop-color='#FFFFFF'/><stop offset='.28' stop-color='#C9CBD1'/><stop offset='.55' stop-color='#6B6E76'/><stop offset='.8' stop-color='#2A2C31'/><stop offset='1' stop-color='#9A9DA5'/></linearGradient>" +
+    "<radialGradient id='core'><stop offset='0' stop-color='#fff' stop-opacity='.3'/><stop offset='.4' stop-color='#fff' stop-opacity='.08'/><stop offset='1' stop-color='#fff' stop-opacity='0'/></radialGradient>" +
+    "<radialGradient id='vig'><stop offset='.58' stop-color='#050507' stop-opacity='0'/><stop offset='1' stop-color='#050507' stop-opacity='.95'/></radialGradient>" +
+    "<clipPath id='glass'><circle cx='32' cy='32' r='25'/></clipPath></defs>" +
+    `<g clip-path='url(#glass)'><rect width='64' height='64' fill='#050507'/>${blobs}<circle cx='32' cy='32' r='12' fill='url(#core)'/>${stars}<circle cx='32' cy='32' r='25' fill='url(#vig)'/></g>` +
+    "<circle cx='32' cy='32' r='26.4' fill='none' stroke='url(#rim)' stroke-width='3.2'/>" +
+    "<circle cx='32' cy='32' r='28.6' fill='none' stroke='#fff' stroke-opacity='.25' stroke-width='.6'/>" +
     "</svg>"
   );
 }
