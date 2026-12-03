@@ -1361,57 +1361,42 @@ pub(crate) fn spawn_watcher(
 
                         // An app that starts asking for attention brings an auto-hidden Dock out for
                         // a few seconds so its glow is seen, like Windows' auto-hidden taskbar.
-                        let should_hide_dock = if dock_flyout_open || crate::attention::wants_dock_revealed() {
-                            false
-                        } else {
-                            match cfg.dock.auto_hide.as_str() {
-                                "always" => true,
-                                "overlap" | "smart" => match edge_zones {
-                                    Some(z) => pass_overlaps(
-                                        &mut pass_rects,
-                                        (z.overlap.left, z.overlap.top, z.overlap.right, z.overlap.bottom),
+                        // The hide choice and the reveal / hide step are the same code every
+                        // Dock runs (extra_docks::wants_hidden and dock_step): the Docks on other
+                        // displays used to follow a copy of these rules, and the copies drifted.
+                        let covered = matches!(cfg.dock.auto_hide.as_str(), "overlap" | "smart")
+                            && match edge_zones {
+                                Some(z) => pass_overlaps(
+                                    &mut pass_rects,
+                                    (z.overlap.left, z.overlap.top, z.overlap.right, z.overlap.bottom),
+                                ),
+                                None => pass_overlaps(
+                                    &mut pass_rects,
+                                    (
+                                        center_x - pill_half_w,
+                                        pill_top + (10.0 * scale) as i32,
+                                        center_x + pill_half_w,
+                                        bottom_edge - margin_bottom,
                                     ),
-                                    None => pass_overlaps(
-                                        &mut pass_rects,
-                                        (
-                                            center_x - pill_half_w,
-                                            pill_top + (10.0 * scale) as i32,
-                                            center_x + pill_half_w,
-                                            bottom_edge - margin_bottom,
-                                        ),
-                                    ),
-                                },
-                                _ => false,
-                            }
-                        };
-
-                        let mut next_dock_vis = dock_visible;
-                        if !should_hide_dock {
-                            next_dock_vis = true;
-                            dock_edge_since = None;
-                            dock_leave_since = None;
-                        } else if dock_visible {
-                            if cursor_over_pill || cursor_in_keep {
-                                dock_leave_since = None;
-                            } else {
-                                let since = *dock_leave_since.get_or_insert_with(Instant::now);
-                                // On another display (a Dock on every display), it closes by
-                                // itself a little later instead of the moment you get there.
-                                let here = cursor.map(|(cx, cy)| cx >= mon_left && cx < mon_right && cy >= mon_top && cy < mon_bottom).unwrap_or(true);
-                                if since.elapsed().as_millis() >= crate::app::extra_docks::leave_ms(here) {
-                                    next_dock_vis = false;
-                                    dock_leave_since = None;
-                                }
-                            }
-                        } else if cursor_at_bottom_edge {
-                            let since = *dock_edge_since.get_or_insert_with(Instant::now);
-                            if since.elapsed().as_millis() as u64 >= 80 {
-                                next_dock_vis = true;
-                                dock_edge_since = None;
-                            }
-                        } else {
-                            dock_edge_since = None;
-                        }
+                                ),
+                            };
+                        let should_hide_dock = !dock_flyout_open
+                            && !crate::attention::wants_dock_revealed()
+                            && crate::app::extra_docks::wants_hidden(cfg.dock.auto_hide.as_str(), covered);
+                        // On another display (a Dock on every display), it closes by itself a
+                        // little later instead of the moment you get there.
+                        let here = cursor.map(|(cx, cy)| cx >= mon_left && cx < mon_right && cy >= mon_top && cy < mon_bottom).unwrap_or(true);
+                        let next_dock_vis = crate::app::extra_docks::dock_step(
+                            dock_visible,
+                            should_hide_dock,
+                            cursor_over_pill || cursor_in_keep,
+                            cursor_at_bottom_edge,
+                            &mut dock_edge_since,
+                            &mut dock_leave_since,
+                            Instant::now(),
+                            crate::app::extra_docks::REVEAL_MS,
+                            crate::app::extra_docks::leave_ms(here),
+                        );
 
                         if next_dock_vis != dock_visible {
                             dock_vis_changed_at = Instant::now();

@@ -219,7 +219,6 @@ pub(crate) struct DockState {
     settings_since: Option<Instant>,
     menu_foreground: Option<isize>,
     pointer_seen: Option<Instant>,
-    ignoring: Option<bool>,
     restated_at: Instant,
     /// The last decision written to the log (one line per change, see `Decision`).
     logged: Option<Decision>,
@@ -235,7 +234,6 @@ impl Default for DockState {
             settings_since: None,
             menu_foreground: None,
             pointer_seen: None,
-            ignoring: None,
             restated_at: Instant::now(),
             logged: None,
         }
@@ -263,6 +261,16 @@ pub(crate) fn usable_pill(pill: (i32, i32, i32, i32), win_css: (f64, f64)) -> Op
         && (x + w) as f64 <= win_css.0 + slack
         && (y + h) as f64 <= win_css.1 + slack;
     fits.then_some(pill)
+}
+
+/// The pill another display's Dock reported, when it fits the window that Dock is in now
+/// (`usable_pill`); all zeros otherwise, which every caller reads as "not reported yet". Whoever
+/// places something against that Dock (Settings joining it, a flyout, the watcher's "is Settings
+/// on its Dock" test) asks here, so a stale report is refused in one place.
+pub(crate) fn trusted_pill(win: &tauri::WebviewWindow, label: &str) -> (i32, i32, i32, i32) {
+    let scale = win.scale_factor().unwrap_or(1.0);
+    let win_css = win.inner_size().map(|s| (s.width as f64 / scale, s.height as f64 / scale)).unwrap_or((0.0, 0.0));
+    usable_pill(reports(label).pill, win_css).unwrap_or((0, 0, 0, 0))
 }
 
 /// Pure: where the pill is assumed to be (CSS px inside its window) until the page has reported
@@ -299,7 +307,7 @@ pub(crate) fn fallback_pill(edge: &str, win_css: (f64, f64), icon_size: u32, lik
 
 /// Pure: should a Dock hide for the person's auto-hide choice, with nothing (a menu, a hover
 /// card, Settings, an app asking for attention) holding it out? `covered`: an app window overlaps
-/// its pill. The same choice the main Dock follows (watcher.rs).
+/// its pill. Every Dock asks this, the main one too (watcher.rs).
 pub(crate) fn wants_hidden(auto_hide: &str, covered: bool) -> bool {
     match auto_hide {
         "always" => true,
@@ -318,7 +326,7 @@ pub(crate) struct Decision {
     pub visible: bool,
 }
 
-/// Pure: the reveal / hide step for a Dock, the same rules as the main Dock (watcher.rs): with
+/// Pure: the reveal / hide step every Dock runs (the main one calls it from watcher.rs): with
 /// nothing asking it to hide it shows; shown, it stays while the pointer is over it or along its
 /// edge and hides after `leave_ms` away; hidden, the pointer resting at its edge for `reveal_ms`
 /// brings it out.
@@ -362,7 +370,7 @@ pub(crate) fn dock_step(
     false
 }
 
-/// Same timings as the main Dock (watcher.rs).
+/// Reveal and hide delays for every Dock, the main one too (watcher.rs).
 pub(crate) const REVEAL_MS: u128 = 80;
 pub(crate) const LEAVE_MS: u128 = 420;
 /// How long a Dock stays after the pointer went to another display: the Docks on the screens you
@@ -541,10 +549,13 @@ pub(crate) fn tick(
             let _ = win.unminimize();
             crate::app::place::show_window(&win);
         }
+        // Applied every pass, like the main Dock: `set_click_through` reads the window's real
+        // style and writes only when it differs. This Dock used to remember what it last asked
+        // for, so a style rewritten behind its back (a show after a hide) stayed wrong until the
+        // pointer next crossed the pill: a shown Dock could ignore clicks, or a hidden one take
+        // them (B-18, B-146).
         let ignore = !menu_open && (!vis || !over_pill);
-        if st.ignoring != Some(ignore) && crate::app::place::set_click_through(&win, ignore) {
-            st.ignoring = Some(ignore);
-        }
+        crate::app::place::set_click_through(&win, ignore);
     }
 }
 
@@ -714,6 +725,17 @@ mod tests {
             let later = dock_step(true, want, false, false, &mut e, &mut l, t0 + Duration::from_millis(LEAVE_MS as u64), REVEAL_MS, LEAVE_MS);
             assert_eq!(!later, hides, "{mode}");
         }
+    }
+
+    #[test]
+    fn the_main_dock_runs_the_same_rules() {
+        // One copy of the hide choice and the reveal / hide step. The main watcher had its own,
+        // and the two drifted (side Docks that never hid, a Dock that forgot its click state).
+        let watcher = include_str!("watcher.rs");
+        assert!(watcher.contains("extra_docks::wants_hidden("));
+        assert!(watcher.contains("extra_docks::dock_step("));
+        assert!(watcher.contains("extra_docks::REVEAL_MS"));
+        assert!(watcher.contains("extra_docks::leave_ms("));
     }
 
     #[test]
