@@ -168,8 +168,8 @@ pattern as Dock & Bar's quick looks, not three products.
 
 ## 7. Copy direction for the browser
 
-The rules are in `docs/VOICE_AND_STYLE.md`; the browser-specific notes proposed for its §8 are
-in [`COPY.md`](COPY.md). In short: lead with calm, speed and your own desktop; call the helper
+The rules are in `docs/VOICE_AND_STYLE.md`; the browser-specific notes are
+in its §8. In short: lead with calm, speed and your own desktop; call the helper
 Lens; say each safety fact once, on the step that decides it; never "AI browser", "agent",
 "asks before it acts" or "beside the page".
 

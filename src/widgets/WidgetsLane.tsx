@@ -239,7 +239,7 @@ export const WidgetsLane: React.FC<{ api?: WidgetsApi; initial?: WidgetStore; li
       {store.fetchOff && <p className="mwg-note">Widget fetching is turned off. Local widgets still work.</p>}
       {error && <p className="mwg-error" role="alert">{error}</p>}
       {store.widgets.length === 0 ? (
-        <p className="mwg-note">No widgets yet. Each one asks before it fetches anything.</p>
+        <p className="mwg-note">No widgets yet. Add one from the gallery.</p>
       ) : (
         <ul className="mwg-list" role="list">
           {store.widgets.map((w, i) => (
