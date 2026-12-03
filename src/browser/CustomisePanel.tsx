@@ -155,7 +155,7 @@ export function CustomisePanel({ value, onChange }: { value: Appearance; onChang
         </div>
         <div className="lb-make-row">
           <span className="lb-label">Group</span>
-          <Seg label="Group tabs" value={sb.group} onChange={(group) => setSb({ group })} options={[["time", "Recent first"], ["site", "By site"], ["none", "Off"]]} />
+          <Seg label="Group tabs" value={sb.group} onChange={(group) => setSb({ group })} options={[["time", "By time"], ["site", "By site"], ["none", "Off"]]} />
         </div>
         {sb.mode === "full" ? <Slider label="Width" value={sb.width} min={SIDEBAR_WIDTH.min} max={SIDEBAR_WIDTH.max} onChange={(width) => setSb({ width })} /> : null}
         <div className="lb-make-toggles">

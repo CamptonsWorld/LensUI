@@ -68,6 +68,8 @@ interface Props {
   onHome?(): void;
   /** Open (or close) a list in the left pane: downloads, or the library (bookmarks, history, notes). */
   onPanel?(p: "bookmarks" | "history" | "downloads" | "notes" | "transcript"): void;
+  /** The start page is showing (its foot button carries the "you are here" mark). */
+  atStart?: boolean;
   /** Close the list open in the left pane (back to the tabs). */
   onClosePanel?(): void;
   /** The list open in the left pane, if any. */
@@ -349,7 +351,6 @@ export function Sidebar(props: Props) {
             <div className="lb-space-menu" role="menu" aria-label="Spaces" onKeyDown={(e) => e.key === "Escape" && setSpaceMenu(false)}>
               {s.spaces.map((sp) => (
                 <button data-weight="light" key={sp.id} role="menuitemradio" aria-checked={sp.id === s.activeSpace} className={sp.id === s.activeSpace ? "is-on" : ""} onClick={() => { setSpaceMenu(false); p.onSpace(sp.id); }}>
-                  <span className="lb-space-letter" aria-hidden>{sp.name.slice(0, 1).toUpperCase()}</span>
                   <span className="lb-tab-title">{sp.name}</span>
                   {sp.locked ? <Lock size={12} className="lb-dim" aria-label="Locked" /> : null}
                 </button>
@@ -477,7 +478,7 @@ export function Sidebar(props: Props) {
                   ))
                 ) : (
                   <button data-weight="light" className="lb-hchat is-empty" onClick={props.onNewChat}>
-                    <span className="lb-tab-title">Ask Lens about a page, or give it a task</span>
+                    <span className="lb-tab-title">No chats yet. Ask Lens about a page, or give it a task.</span>
                   </button>
                 )}
               </div>
@@ -498,7 +499,7 @@ export function Sidebar(props: Props) {
       <div className="lb-side-foot lb-hfoot">
         <FootBtn label="Downloads" on={props.panel === "downloads"} onClick={() => props.onPanel?.("downloads")}><Download size={15} /></FootBtn>
         <FootBtn label="Library: bookmarks, history and notes" on={props.panel === "bookmarks" || props.panel === "history" || props.panel === "notes"} onClick={() => props.onPanel?.("bookmarks")}><Briefcase size={15} /></FootBtn>
-        <FootBtn label="Start page" onClick={props.onHome ?? p.onNewTab}><House size={15} /></FootBtn>
+        <FootBtn label="Start page" on={!!props.atStart} onClick={props.onHome ?? p.onNewTab}><House size={15} />{props.atStart ? <span className="lb-tab-mark is-foot" aria-hidden /> : null}</FootBtn>
         <FootBtn label="Find and tidy tabs" on={findOpen} onClick={() => { props.onClosePanel?.(); setFindOpen((o) => !o); requestAnimationFrame(() => findRef.current?.focus()); }}><ListFilter size={15} /></FootBtn>
         <FootBtn label="New folder" onClick={props.onNewFolder}><FolderPlus size={15} /></FootBtn>
         {p.onSettings ? <FootBtn label="Browser settings" push onClick={p.onSettings}><Settings size={15} /></FootBtn> : null}

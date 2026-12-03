@@ -1109,6 +1109,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           onPanel={(p) => setPanel((cur) => (cur === p || (p === "bookmarks" && (cur === "history" || cur === "notes")) ? null : p))}
           onClosePanel={() => sideSheet && setPanel(null)}
           panel={sideSheet ? shown : null}
+          atStart={showStart && !inChat && !inSheet}
           sheet={sideSheet ? { head: panelHead, body: panelBody } : null}
           onCollapse={() => setSideOpen(false)}
           prefs={sidePrefs}
