@@ -70,8 +70,30 @@ describe("Flyouts in the Dock's style", () => {
     }
   });
 
-  test("windows that draw finish previews (Settings, setup) never carry the finish", () => {
-    for (const s of ["settings", "setup", "studio", "browser", "apps", "coreapp"]) expect(FINISH_SURFACES.has(s)).toBe(false);
+  test("Settings (the Dock gear's pop-out) wears it; setup and full-screen overlays never do", () => {
+    expect(FINISH_SURFACES.has("settings")).toBe(true);
+    for (const s of ["setup", "snip", "nowplaying", "arcade", "deskwidgets"]) expect(FINISH_SURFACES.has(s)).toBe(false);
+  });
+
+  test("a finish preview inside a dressed window shows its own finish on the theme", () => {
+    const finishCss = readFileSync(join(src, "dock/finishes.css"), "utf8");
+    // Preview rules are scoped to the preview itself, never to an ancestor such as <body>.
+    expect(finishCss).not.toMatch(/(^|[\s,])\.d[fe]-[a-z-]+(:is\([^)]*\))? \.dfp-/m);
+    // Every token a dressed surface re-inks is restored on a preview.
+    const reinked = new Set([...css.matchAll(/^\s+(--lens-[a-z0-9-]+):/gm)].map((m) => m[1]));
+    const restore = css.match(/body\.lens-fx \.dfp \{([\s\S]*?)\}/)?.[1] ?? "";
+    for (const t of reinked) expect(restore, t).toContain(`${t}: var(--fxt-${t.slice(2)})`);
+  });
+
+  test("the Dock keeps its finish and rim while the gear's Settings is joined to it", () => {
+    const finishCss = readFileSync(join(src, "dock/finishes.css"), "utf8");
+    // The joined pill is painted the way Settings is, with the rim (it used to drop to the theme's surface).
+    const rule = finishCss.match(/:root:not\(\[data-look\]\) \.dock-stage\.df-on[^{]*\.dock-pill\.is-fused-top[^{]*\{([^}]*)\}/)?.[1] ?? "";
+    expect(rule).toContain("var(--df-flyout-bg, var(--df-plate-bg)) !important");
+    expect(rule).toContain("var(--de-shadow");
+    // The material's ink reaches the joined pill too.
+    expect(finishCss).not.toMatch(/df-ink-(dark|light) :is\(\.dock-pill:not\(\.is-fused-top\)/);
+    expect(FINISH_SURFACES.has("settings")).toBe(true);
   });
 
   test("every rule paints the same list of flyouts", () => {

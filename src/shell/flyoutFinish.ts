@@ -12,9 +12,9 @@
  * material (a white switch would vanish on Paper), with the same contrast fitting as any theme.
  *
  * Classic adds no `df-on`, so with the default finish every flyout looks exactly as before (and a
- * theme look keeps its own panels). Bare (no plate) leaves flyouts in the theme's look too. Lens
- * apps, Settings and setup are windows, not flyouts: they keep the theme's look, and they draw
- * finish previews that must not inherit the chosen finish.
+ * theme look keeps its own panels). Bare (no plate) leaves flyouts in the theme's look too.
+ * Settings wears it as well (the gear's pop-out sits on the Dock); its finish previews take the
+ * theme's tokens back. Setup and the other Lens apps keep the theme's look.
  *
  * Live: applyThemeToDocument calls this on every config change, in every window.
  */
@@ -41,6 +41,11 @@ export const FINISH_SURFACES: ReadonlySet<string> = new Set([
   "lensmagic",
   "magicstart",
   "voicehud",
+  // Settings is the Dock gear's pop-out, joined to the Dock: it wears the same finish and rim, or the
+  // Dock and its pop-out read as two different looks. Finish previews inside it (Settings › Dock &
+  // Bar) restore the theme's own tokens, so each still shows its own finish (flyoutFinish.css,
+  // "Previews").
+  "settings",
 ]);
 
 /**

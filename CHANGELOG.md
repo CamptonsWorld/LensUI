@@ -7,6 +7,11 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 ## [Unreleased]
 
+### Fixed
+
+- Clicking the gear on the Dock no longer changes the look. Settings now wears the Dock's finish and rim, and the Dock keeps its own finish and rim while Settings sits on it, so the two read as one piece.
+- Lens Browser's Dock icon no longer shows a notification count for Lens's own notifications.
+
 ### Changed
 
 - **Lens Browser's first-run setup is full screen and much calmer.** The welcome is now a greeting and one button (plus an optional tour); each step after it shows one choice, and its parts arrive one by one. Tabs and theme are separate steps.
@@ -14,6 +19,7 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **Themes apply as you pick them** during setup: the whole setup takes the theme's colours and backdrop at once.
 - **Privacy step dressed up:** a shield card for ad and tracker blocking, and each search engine with its initial on its own colour.
 - **Lens Browser has one header and Lens's own window buttons by default.** The Windows title bar is gone; Lens's window buttons sit top-right at the end of the toolbar, tab strip or side panel (in your Window Buttons style and order), and that row moves the window (drag, snap, double-click to maximise). Make it yours › Window › "Windows title bar" brings the old frame back.
+- Lens Browser's icon is now the same silver lens as the website's hero logo, without the dark tile.
 
 ### Removed
 
