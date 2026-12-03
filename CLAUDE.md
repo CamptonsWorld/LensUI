@@ -6,6 +6,8 @@ Read before changing anything:
 - [`DESIGN.md`](DESIGN.md): how Lens looks, moves and behaves. §8 is the check before you ship, §9 the quality gate.
 - [`docs/VOICE_AND_STYLE.md`](docs/VOICE_AND_STYLE.md): how Lens sounds and the style every page keeps.
 - [`AGENTS.md`](AGENTS.md): the binding safety contract for agents and automation.
+- [`CAMPTON_PHILOSOPHY.md`](CAMPTON_PHILOSOPHY.md): Campton's philosophy and workflow across all their products, including the study plan rule (every suggested feature gets `docs/plans/<feature>.md`).
+- [`LENS_FOR_AGENTS.md`](LENS_FOR_AGENTS.md): everything Lens does, written for agents. Lens Magic and MCP clients guide people from it.
 
 ## Every change that touches words or screens
 
