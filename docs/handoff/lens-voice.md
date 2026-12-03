@@ -45,4 +45,7 @@ _Last updated 3 December 2026. Keep this current; a new session should be able t
   the env vars in `wake.rs`.
 - CI must stay frugal (DESIGN.md §9.6): unit tests; `ready` label only for the Windows e2e at the very end.
 - Commit as `CamptonsWorld <14542623+CamptonsWorld@users.noreply.github.com>`.
-- Copies of the plan and this file are on Campton's PC in `C:\Users\campw\Desktop\LensUI-handoff\lens-voice\`.
+- Copies of the plan, this file and `lens-voice.bundle` (all branch commits up to 622a1a9) are on Campton's PC in
+  `C:\Users\campw\Desktop\LensUI-handoff\lens-voice\`. To get the code with no cloud: in `Desktop\LensUI`, run
+  `git fetch ..\LensUI-handoff\lens-voice\lens-voice.bundle claude/project-thread-os13nd:lens-voice` then `git checkout lens-voice`.
+- Weekly limits are tight (Campton, 3 Dec): keep this file current after every step and prefer work on the PC over long cloud runs.
