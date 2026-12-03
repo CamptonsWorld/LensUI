@@ -324,6 +324,11 @@ What the third and fourth runs taught about the reads themselves:
   read keeps up with a fade. Those buttons step aside on the focus change (every window whose
   active state changed) and come back once the colour has held still for 150 ms; some apps start
   their fade late. Colours Lens set don't fade, so those buttons stay.
+- Browsers and Electron apps paint a placeholder title bar first (Chrome and Edge #202020, VS Code
+  #1F1F1F on the runner) and their theme's colour a second or more later. Lens's buttons matched
+  the placeholder, then lagged the change until the next once-a-second check. The title bar under
+  shown buttons on an app-drawn title bar is now read every 150 ms for a window's first 6 s, then
+  every second (`caption_track::follow_gap_ms`), on the reader thread.
 - The test moves the pointer somewhere empty before it compares colours: left resting over the last
   app's Close (every app opens in the same place), Windows showed its own "Close" tooltip over the
   title bar strip the test compares with, and the reference itself was wrong (white or dark boxes

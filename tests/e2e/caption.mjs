@@ -160,7 +160,7 @@ try {
           if (seenAt === null) seenAt = Date.now() - t0;
           worst = Math.max(worst, o.worst);
           if (o.badRows > 0 && bad++ === 0) {
-            fail(`${name} (${state}): ${o.badRows} of ${o.rows} overlay rows differ from the title bar by up to ${o.worst} (row ${o.worstRow}: overlay #${o.overlayRgb}, title bar #${o.titleRgb})`);
+            fail(`${name} (${state}): ${o.badRows} of ${o.rows} overlay rows differ from the title bar by up to ${o.worst} (row ${o.worstRow}: overlay #${o.overlayRgb}, title bar #${o.titleRgb}; strip ${o.stripRuns})`);
             traceFor(win, traceFrom);
             await shot(o, state);
           }

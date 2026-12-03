@@ -1440,7 +1440,8 @@ fn any_pending(now: u64) -> bool {
         s.borrow().values().any(|sl| {
             let waiting = !sl.shown && !sl.blocked && now >= sl.quiet_until_ms && now >= sl.next_read_ms;
             let settling = now < sl.settle_until_ms && now >= sl.last_read_ms + READ_GAP_MS;
-            waiting || settling
+            let following = sl.sampled && sl.shown && now >= sl.last_read_ms + track::follow_gap_ms(now.saturating_sub(sl.created_ms));
+            waiting || settling || following
         })
     })
 }
@@ -1664,6 +1665,7 @@ unsafe fn sync_all_windows(mode: Resample) {
                 || hidden_readable
                 || matches!(mode, Resample::All { .. })
                 || (now < slot.settle_until_ms && now >= slot.last_read_ms + READ_GAP_MS)
+                || (slot.sampled && slot.shown && now >= slot.last_read_ms + track::follow_gap_ms(now.saturating_sub(slot.created_ms)))
                 || rr_key == Some(key));
         if read {
             slot.last_read_ms = now;

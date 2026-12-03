@@ -106,6 +106,18 @@ public static class Cap {
   }
   static int Median(List<int> px) { px.Sort((a, b) => (((a >> 16) & 255) + ((a >> 8) & 255) + (a & 255)).CompareTo(((b >> 16) & 255) + ((b >> 8) & 255) + (b & 255))); return px[px.Count / 2]; }
 
+  // The strip as runs of colours (RRGGBBxN), for the report.
+  static string Runs(List<int> px) {
+    var sb = new StringBuilder();
+    int i = 0, n = 0;
+    while (i < px.Count && n < 10) {
+      int j = i + 1;
+      while (j < px.Count && D(px[j], px[i]) <= 4) j++;
+      sb.Append((n > 0 ? " " : "") + px[i].ToString("X6") + "x" + (j - i));
+      i = j; n++;
+    }
+    return sb.ToString();
+  }
   public static string Scan() {
     var overlays = new List<IntPtr>();
     var targets = new List<IntPtr>();
@@ -128,6 +140,7 @@ public static class Cap {
       // The title bar just left of the overlay (40 px, starting 6 px out) on every row.
       int sx = r.L - 46, sw = 40;
       int worst = 0, bad = 0, rows = 0, wy = -1, wo = 0, ws = 0;
+      string runs = "";
       using (var bmp = new Bitmap(w + 46, h, PixelFormat.Format32bppArgb)) {
         using (var g = Graphics.FromImage(bmp)) g.CopyFromScreen(sx, r.T, 0, 0, bmp.Size);
         for (int y = 0; y < h; y++) {
@@ -137,13 +150,13 @@ public static class Cap {
           for (int x = 0; x < w; x++) row[x] = bmp.GetPixel(46 + x, y).ToArgb() & 0xFFFFFF;
           int mo = Mode(row), me = Median(strip);
           int d = D(mo, me);
-          if (d > worst) { worst = d; wy = y; wo = mo; ws = me; }
+          if (d > worst) { worst = d; wy = y; wo = mo; ws = me; runs = Runs(strip); }
           if (d > 2) bad++; rows++;
         }
       }
       if (!first) sb.Append(","); first = false;
       string tc = t == IntPtr.Zero ? "" : Class(t).Replace("\\", "\\\\").Replace("\"", "'");
-      sb.Append("{\"x\":" + r.L + ",\"y\":" + r.T + ",\"w\":" + w + ",\"h\":" + h + ",\"target\":" + t.ToInt64() + ",\"targetClass\":\"" + tc + "\",\"targetPid\":" + (t == IntPtr.Zero ? 0 : Pid(t)) + ",\"rows\":" + rows + ",\"worst\":" + worst + ",\"badRows\":" + bad + ",\"worstRow\":" + wy + ",\"overlayRgb\":\"" + wo.ToString("X6") + "\",\"titleRgb\":\"" + ws.ToString("X6") + "\"}");
+      sb.Append("{\"x\":" + r.L + ",\"y\":" + r.T + ",\"w\":" + w + ",\"h\":" + h + ",\"target\":" + t.ToInt64() + ",\"targetClass\":\"" + tc + "\",\"targetPid\":" + (t == IntPtr.Zero ? 0 : Pid(t)) + ",\"rows\":" + rows + ",\"worst\":" + worst + ",\"badRows\":" + bad + ",\"worstRow\":" + wy + ",\"overlayRgb\":\"" + wo.ToString("X6") + "\",\"titleRgb\":\"" + ws.ToString("X6") + "\",\"stripRuns\":\"" + runs + "\"}");
     }
     sb.Append("]}");
     return sb.ToString();

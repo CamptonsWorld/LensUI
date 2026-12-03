@@ -131,6 +131,17 @@ pub fn read_backoff_ms(misses: u8) -> u64 {
     (60u64 << misses.min(5).saturating_sub(1)).min(1_000)
 }
 
+/// How often the title bar under shown buttons is read again when the app draws it (and can
+/// repaint it any time): every 150 ms for a window's first 6 s (browsers and Electron apps paint a
+/// placeholder title bar first and their theme's a second or more later), then every second.
+pub fn follow_gap_ms(age_ms: u64) -> u64 {
+    if age_ms < 6_000 {
+        150
+    } else {
+        1_000
+    }
+}
+
 /// Whether hidden buttons may come back: the window has been still long enough and isn't being
 /// dragged.
 pub fn may_return(quiet_until_ms: u64, now_ms: u64, dragging: bool) -> bool {
@@ -399,6 +410,13 @@ mod tests {
         assert_eq!(y, 1);
         assert!(share < PLAIN_SHARE);
         assert!(rows_under(&b, w, 3).is_none());
+    }
+
+    #[test]
+    fn new_windows_are_followed_closely() {
+        assert_eq!(follow_gap_ms(0), 150);
+        assert_eq!(follow_gap_ms(5_999), 150);
+        assert_eq!(follow_gap_ms(6_000), 1_000);
     }
 
     #[test]
