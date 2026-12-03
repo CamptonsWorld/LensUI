@@ -223,6 +223,8 @@ thread_local! {
     static PRESSES: RefCell<HashMap<isize, crate::size_flyout::Press>> = RefCell::new(HashMap::new());
     /// Per window: the last read under its hidden overlay, waiting for a second read to agree.
     static AGREE: RefCell<HashMap<isize, (Vec<u32>, u64)>> = RefCell::new(HashMap::new());
+    /// Per window: the buttons area under its overlay at the last read (`Under::sig`).
+    static UNDER_SIG: RefCell<HashMap<isize, Vec<u32>>> = RefCell::new(HashMap::new());
     /// Windows the person is dragging or sizing with the mouse right now (move-size start to end).
     static DRAGGING: RefCell<HashSet<isize>> = RefCell::new(HashSet::new());
     /// When any overlay last had to move, hide or restack: the frame-rate check runs until
@@ -470,6 +472,9 @@ struct Under {
     /// The buttons area is off every screen (a window pushed past the edge): nothing to read, and
     /// nothing of the buttons can be seen either.
     off: bool,
+    /// Each row's most common colour under the buttons, usable or not: the app's own buttons area
+    /// as it is now. When it changes under shown buttons, the app repainted its title bar.
+    sig: Option<Vec<u32>>,
 }
 
 /// What to read in one batch.
@@ -714,7 +719,7 @@ unsafe fn read_batch(flush: bool, asks: &[ReadJob]) -> ReadDone {
     let mut out = Vec::with_capacity(asks.len());
     for a in asks {
         if !readable(a) {
-            out.push(Under { key: a.key, rows: None, through: a.visible, leaked: !a.off, off: a.off });
+            out.push(Under { key: a.key, rows: None, through: a.visible, leaked: !a.off, off: a.off, sig: None });
             continue;
         }
         let cut = |x0: i32, w: i32| -> Option<Vec<u32>> {
@@ -793,7 +798,8 @@ unsafe fn read_batch(flush: bool, asks: &[ReadJob]) -> ReadDone {
                 }
             }
         }
-        out.push(Under { key: a.key, rows, through: a.visible, leaked, off: false });
+        let sig = if leaked { None } else { block.as_ref().map(|b| (0..a.h as usize).map(|y| track::row_mode(&b[y * a.w as usize..(y + 1) * a.w as usize]).map_or(0, |m| m.0)).collect()) };
+        out.push(Under { key: a.key, rows, through: a.visible, leaked, off: false, sig });
     }
     ReadDone { unders: out, leaks, clean }
 }
@@ -1300,6 +1306,7 @@ unsafe fn hide_until_still(key: isize, slot: &mut CaptionSlot, now: u64) {
     slot.next_read_ms = 0;
     // A read from before the change says nothing about the title bar after it.
     AGREE.with(|a| a.borrow_mut().remove(&key));
+    UNDER_SIG.with(|u| u.borrow_mut().remove(&key));
     let mgr = HWND(MANAGER_HWND.load(Ordering::Relaxed) as *mut _);
     if !mgr.0.is_null() {
         // A follow-up sync once the window has been still (a maximise has no move-size end).
@@ -1799,6 +1806,19 @@ unsafe fn sync_all_windows(mode: Resample) {
             },
         };
         let mut show = show && !target.measuring;
+        // The app repainted its title bar under shown buttons (a late theme or inactive colour):
+        // they step aside at once and come back when two reads agree on the new colour, never
+        // repainting straight into a colour the title bar may only be passing through.
+        let mut repainted = false;
+        if let Some(sig) = under.and_then(|u| u.sig.clone()) {
+            let prev = UNDER_SIG.with(|m| m.borrow_mut().insert(key, sig.clone()));
+            if target.source == Source::Sampled && slot.shown && prev.is_some_and(|p| !track::reads_agree(&p, &sig)) {
+                repainted = true;
+                show = false;
+                AGREE.with(|a| a.borrow_mut().insert(key, (under.and_then(|u| u.rows.clone()).unwrap_or_default(), now)));
+                trace(|| format!("hide key={key} (title bar repainted)"));
+            }
+        }
         // Reads take a few ms: before showing or moving, the window must still be exactly where
         // it was measured, or the overlay waits for the next look.
         let mut moved_meanwhile = false;
@@ -1834,6 +1854,8 @@ unsafe fn sync_all_windows(mode: Resample) {
                 "behind another window"
             } else if moved_meanwhile {
                 "moved while read"
+            } else if repainted {
+                "title bar repainted"
             } else if !track::readable_after_move(slot.moved_ms, now) {
                 "just moved"
             } else {

@@ -79,7 +79,9 @@ const codeExe = process.env.CODE_EXE && existsSync(process.env.CODE_EXE) ? proce
 const APPS = [
   ["Notepad", "notepad.exe", [], null, null],
   ["Registry Editor", "regedit.exe", [], null, "regedit.exe"],
-  ["Console", "conhost.exe", ["cmd.exe", "/k", "title Lens caption test"], "ConsoleWindowClass", null],
+  // Through `start`, so Windows always gives it a console window of its own (spawned straight from
+  // a detached Node process, conhost sometimes ran without one and the window never appeared).
+  ["Console", "cmd.exe", ["/c", "start", "Lens caption test", "conhost.exe", "cmd.exe", "/k", "title Lens caption test"], "ConsoleWindowClass", null],
   ["System Information", "msinfo32.exe", [], null, "msinfo32.exe"],
   ["Chrome", chromeExe, chromium(), "Chrome_WidgetWin_1", "chrome.exe"],
   ["Chrome dark", chromeExe, chromium(["--force-dark-mode", "--enable-features=WebUIDarkMode"]), "Chrome_WidgetWin_1", "chrome.exe"],
@@ -158,8 +160,18 @@ try {
         samples++;
         if (o) {
           if (seenAt === null) seenAt = Date.now() - t0;
-          worst = Math.max(worst, o.worst);
-          if (o.badRows > 0 && bad++ === 0) {
+          // An app can repaint its title bar any time (a late theme or inactive colour); Lens then
+          // hides its buttons within one follow read. A mismatch counts when the very next look,
+          // straight after, still shows it; a one-look one is printed as a note.
+          let persists = o.badRows > 0;
+          if (persists) {
+            const again = await overlayOf(win);
+            persists = !!again && again.badRows > 0;
+            if (!persists) console.log(`note ${name} (${state}): one look had ${o.badRows} rows off by up to ${o.worst} (overlay #${o.overlayRgb}, title bar #${o.titleRgb}); the next look straight after was ${again ? "clean" : "without buttons"}`);
+          }
+          if (!persists) worst = Math.max(worst, o.badRows > 0 ? 0 : o.worst);
+          else worst = Math.max(worst, o.worst);
+          if (persists && bad++ === 0) {
             fail(`${name} (${state}): ${o.badRows} of ${o.rows} overlay rows differ from the title bar by up to ${o.worst} (row ${o.worstRow}: overlay #${o.overlayRgb}, title bar #${o.titleRgb}; strip ${o.stripRuns})`);
             traceFor(win, traceFrom);
             await shot(o, state);

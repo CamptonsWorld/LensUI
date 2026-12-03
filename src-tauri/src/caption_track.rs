@@ -135,9 +135,12 @@ pub fn read_backoff_ms(misses: u8) -> u64 {
 /// repaint it any time): every 150 ms for 6 s after the window appears or its focus changes
 /// (browsers and Electron apps paint a placeholder title bar first and their theme's a second or
 /// more later; Firefox's private window and VS Code take their inactive colour late too), then
-/// every second. `age_ms` counts from the later of the two.
+/// every second; every 60 ms in the first 2 s, when most of those repaints land. `age_ms` counts
+/// from the later of the two.
 pub fn follow_gap_ms(age_ms: u64) -> u64 {
-    if age_ms < 6_000 {
+    if age_ms < 2_000 {
+        60
+    } else if age_ms < 6_000 {
         150
     } else {
         1_000
@@ -416,7 +419,9 @@ mod tests {
 
     #[test]
     fn new_windows_are_followed_closely() {
-        assert_eq!(follow_gap_ms(0), 150);
+        assert_eq!(follow_gap_ms(0), 60);
+        assert_eq!(follow_gap_ms(1_999), 60);
+        assert_eq!(follow_gap_ms(2_000), 150);
         assert_eq!(follow_gap_ms(5_999), 150);
         assert_eq!(follow_gap_ms(6_000), 1_000);
     }
