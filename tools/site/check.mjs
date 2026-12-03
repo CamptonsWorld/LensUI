@@ -40,9 +40,6 @@ const PAGES = ["index.html", "docs/", "docs/first-five-minutes.html", "docs/sett
 const VARIANTS = [
   ["accent-mint", { mode: "light", accent: "mint" }],
   ["accent-coral", { mode: "dark", accent: "coral" }],
-  ["pack-nord", null, "nord-frost"],
-  ["pack-paper", null, "paper-minimal"],
-  ["pack-cyberpunk", null, "cyberpunk-amber"],
 ];
 // Software WebGL so the animated logo runs in headless CI too.
 const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"], ...(process.env.PARITY_CHROME ? { executablePath: process.env.PARITY_CHROME } : {}) });
@@ -363,11 +360,12 @@ async function waitDesk(page, sel = "#lab-desk") {
   await page.evaluate(() => scrollTo(0, 1400)); await page.waitForTimeout(400);
   expect((await page.$eval("#bar", (b) => b.offsetHeight)) === h0, "header keeps its height when scrolled");
   expect(await page.waitForFunction(() => getComputedStyle(document.querySelector(".bar-dl")).opacity === "1", null, { timeout: 4000 }).then(() => true, () => false), "header Download appears on scroll");
-  // Appearance popover by keyboard.
-  await page.focus(".appear-btn"); await page.keyboard.press("Enter"); await page.waitForTimeout(200);
-  expect(!(await page.$eval("#appear-panel", (p) => p.hidden)), "appearance popover opens with Enter");
-  await page.keyboard.press("Escape"); await page.waitForTimeout(150);
-  expect(await page.$eval("#appear-panel", (p) => p.hidden), "appearance popover closes with Esc");
+  // The Light/Dark switch by keyboard (the appearance popover was removed), and the Dock demo follows it.
+  expect(!(await page.$("#appear-panel")), "no appearance popover in the header");
+  const sch0 = await page.evaluate(() => document.documentElement.dataset.scheme);
+  await page.focus(".mode-switch"); await page.keyboard.press("Enter"); await page.waitForTimeout(200);
+  expect((await page.evaluate(() => document.documentElement.dataset.scheme)) !== sch0, "the Light/Dark switch works with Enter");
+  await page.keyboard.press("Enter"); await page.waitForTimeout(200);
   // The desk (the Theme lab's): every window on it is the real surface.
   await toLab(page);
   await waitDesk(page);
@@ -939,27 +937,18 @@ async function waitDesk(page, sel = "#lab-desk") {
 }
 
 // Appearance variants: set the preference, reload, audit contrast and screenshot.
-for (const [label, pref, packId] of VARIANTS) {
+for (const [label, pref] of VARIANTS) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
   const errs = [];
   page.on("pageerror", (e) => errs.push(e.message));
   await page.goto(base + "index.html");
-  if (packId) {
-    // Choose the pack through the header's appearance popover, like a visitor would.
-    await page.click(".appear-btn");
-    await page.waitForFunction(() => document.querySelectorAll("#n-pack option").length > 1);
-    await page.selectOption("#n-pack", packId);
-    await page.keyboard.press("Escape");
-  } else {
-    await page.evaluate((p) => localStorage.setItem("lens-site", JSON.stringify(p)), pref);
-    await page.reload();
-  }
+  await page.evaluate((p) => localStorage.setItem("lens-site", JSON.stringify(p)), pref);
+  await page.reload();
   await scrollThrough(page);
   const found = await page.evaluate(audit);
   problems.push(...found.filter((x) => x.startsWith("contrast")).map((x) => `${label}: ${x}`), ...errs.map((e) => `${label}: ${e}`));
   await page.screenshot({ path: join(shots, `variant-${label}.png`), fullPage: true });
-  if (label === "accent-mint") { await page.evaluate(() => scrollTo(0, 0)); await page.click(".appear-btn"); await page.waitForTimeout(300); await page.screenshot({ path: join(shots, "variant-appearance-open.png") }); }
   await ctx.close();
 }
 
