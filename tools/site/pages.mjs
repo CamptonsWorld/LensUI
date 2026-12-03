@@ -416,7 +416,7 @@ export const FOUNDER_LINES = [
 ];
 const maker = () => `<section id="maker" class="sec maker" aria-labelledby="maker-h">
   <div class="inner maker-in">
-    <figure class="maker-art"><img src="media/campton-at-work.webp" alt="Pixel art of Campton, with black hair and glasses, typing on a laptop at a desk" width="448" height="416" loading="lazy" decoding="async"></figure>
+    <figure class="maker-art"><img src="media/founder-campton.webp" alt="Pixel art of Campton, with black hair and glasses, typing on a laptop at a desk" width="448" height="416" loading="lazy" decoding="async"></figure>
     <div class="maker-bio">
       <p class="kicker">Made by a person</p>
       <h2 id="maker-h">Hi, I'm Campton.</h2>
