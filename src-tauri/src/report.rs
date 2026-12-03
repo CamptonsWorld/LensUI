@@ -141,11 +141,7 @@ pub fn build(req: &ReportRequest, g: &Gathered, profile: Option<&str>) -> Report
 }
 
 /// A short title from the first line of "what happened".
-pub fn title_from(what: &str) -> String {
-    title_or(what, "Problem report")
-}
-
-fn title_or(what: &str, empty: &str) -> String {
+pub fn title_or(what: &str, empty: &str) -> String {
     let first = what.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("");
     if first.is_empty() {
         return empty.into();
@@ -160,11 +156,7 @@ fn title_or(what: &str, empty: &str) -> String {
 
 /// Pure: the "new issue" link. The whole report goes in the URL when it fits; otherwise the
 /// body keeps "what happened" and asks for the rest to be pasted.
-pub fn issue_link(title: &str, text: &str) -> (String, bool) {
-    issue_link_labelled("bug", title, text)
-}
-
-/// `issue_link` with the label for the report's kind ("bug", "enhancement" or "feedback").
+/// The label is the report's kind: "bug", "enhancement" or "feedback".
 pub fn issue_link_labelled(label: &str, title: &str, text: &str) -> (String, bool) {
     let fits = text.len() <= MAX_URL_BODY;
     let body = if fits {
@@ -403,10 +395,10 @@ mod tests {
 
     #[test]
     fn titles() {
-        assert_eq!(title_from(""), "Problem report");
-        assert_eq!(title_from("\n  Dock flickers\nmore"), "Dock flickers");
+        assert_eq!(title_or("", "Problem report"), "Problem report");
+        assert_eq!(title_or("\n  Dock flickers\nmore", "Problem report"), "Dock flickers");
         let long = "a".repeat(200);
-        assert!(title_from(&long).chars().count() <= 81);
+        assert!(title_or(&long, "Problem report").chars().count() <= 81);
     }
 
     #[test]
