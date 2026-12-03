@@ -256,6 +256,8 @@
 .lb-hchat.is-active::before { content: ""; position: absolute; left: 0; top: 7px; bottom: 7px; width: 2px; border-radius: 2px; background: var(--lens-fg); }
 .lb-hchat .lb-tab-title { flex: 1; min-width: 0; }
 .lb-hchat .lb-mono { flex: none; font-size: 10.5px; }
+.lb-hchat.is-empty { height: auto; padding: 6px 8px; align-items: flex-start; }
+.lb-hchat.is-empty .lb-tab-title { white-space: normal; overflow: visible; line-height: 1.45; font-size: 12.5px; color: var(--lens-fg-muted); }
 .lb-hfoot { gap: 2px; height: 36px; padding-top: 4px; border-top: 1px solid var(--lens-border); }
 /* Lens chat in the middle of the window: a centred column, its title top left, the reply box at the bottom. */
 .lb-chatview { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; background: var(--lens-bg-base); }
