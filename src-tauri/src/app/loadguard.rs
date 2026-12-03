@@ -121,6 +121,7 @@ fn reveal_when_ready(app: AppHandle) {
     let mut last = started;
     let mut counted = Duration::ZERO;
     let mut shown_pct = 0u8;
+    let mut compiling = Sampled::new(started, crate::source_update::compiling());
     while ready_count() < GUARDED.len() && started.elapsed() < REVEAL_BUDGET * PATIENCE_CAP {
         let pct = boot_percent(ready_count(), GUARDED.len());
         if pct != shown_pct {
@@ -131,7 +132,7 @@ fn reveal_when_ready(app: AppHandle) {
         let now = Instant::now();
         counted = count_wait(counted, now - last, crate::app::mainwatch::stalled_for().is_some());
         last = now;
-        if counted >= ready_budget(REVEAL_BUDGET, crate::source_update::compiling()) {
+        if counted >= ready_budget(REVEAL_BUDGET, compiling.get(now, crate::source_update::compiling)) {
             break;
         }
     }
@@ -182,6 +183,30 @@ fn reveal(app: &AppHandle, took: Duration) {
     }
 }
 
+/// How often the wait loops ask "is Lens rebuilding itself?". The answer costs a few file-system
+/// calls and changes over minutes, so it is not asked on every 50 ms pass of a start-up loop.
+const COMPILING_SAMPLE_EVERY: Duration = Duration::from_secs(5);
+
+/// A slow-to-read yes/no, re-read at most every [`COMPILING_SAMPLE_EVERY`].
+struct Sampled {
+    value: bool,
+    looked: Instant,
+}
+
+impl Sampled {
+    fn new(now: Instant, value: bool) -> Self {
+        Self { value, looked: now }
+    }
+
+    fn get(&mut self, now: Instant, read: impl FnOnce() -> bool) -> bool {
+        if now.saturating_duration_since(self.looked) >= COMPILING_SAMPLE_EVERY {
+            self.value = read();
+            self.looked = now;
+        }
+        self.value
+    }
+}
+
 /// Waits for `label` to report ready. Only time in which the page *could* have loaded counts
 /// toward `timeout`: while Lens's main thread is stuck (it carries every page's IPC and asset
 /// loads), the clock stands still, and while Lens is rebuilding itself for an update (the PC is
@@ -193,8 +218,7 @@ fn wait_ready(label: &str, timeout: Duration) -> bool {
     let started = Instant::now();
     let mut last = started;
     let mut counted = Duration::ZERO;
-    let mut compiling = crate::source_update::compiling();
-    let mut looked = started;
+    let mut compiling = Sampled::new(started, crate::source_update::compiling());
     while started.elapsed() < timeout * PATIENCE_CAP {
         if is_ready(label) {
             return true;
@@ -203,11 +227,7 @@ fn wait_ready(label: &str, timeout: Duration) -> bool {
         let now = Instant::now();
         counted = count_wait(counted, now - last, crate::app::mainwatch::stalled_for().is_some());
         last = now;
-        if now - looked >= Duration::from_secs(5) {
-            compiling = crate::source_update::compiling();
-            looked = now;
-        }
-        if counted >= ready_budget(timeout, compiling) {
+        if counted >= ready_budget(timeout, compiling.get(now, crate::source_update::compiling)) {
             break;
         }
     }
@@ -788,6 +808,22 @@ pub(crate) fn notify(message: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_slow_answer_is_read_again_only_every_few_seconds() {
+        let t0 = Instant::now();
+        let mut s = Sampled::new(t0, false);
+        let mut reads = 0;
+        // 4.95 s of 50 ms passes: never re-read.
+        for i in 1..100u32 {
+            assert!(!s.get(t0 + Duration::from_millis(50) * i, || { reads += 1; true }));
+        }
+        assert_eq!(reads, 0);
+        // At 5 s it is read once, and the new answer is kept for the next passes.
+        assert!(s.get(t0 + COMPILING_SAMPLE_EVERY, || { reads += 1; true }));
+        assert!(s.get(t0 + COMPILING_SAMPLE_EVERY + Duration::from_millis(50), || { reads += 1; false }));
+        assert_eq!(reads, 1);
+    }
 
     #[test]
     fn guarded_surfaces_wait_for_ready() {

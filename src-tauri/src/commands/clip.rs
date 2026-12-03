@@ -368,7 +368,8 @@ pub struct SelectionRead {
 }
 
 /// Reads the selected text in the app the user is in (UI Automation, never the clipboard).
-#[tauri::command]
+// Off the main thread: this waits on other programs or the disk (Fable pass A1).
+#[tauri::command(async)]
 pub(crate) fn selection_read() -> SelectionRead {
     #[cfg(windows)]
     {
@@ -401,7 +402,8 @@ pub(crate) fn selection_take() -> Option<SelectionRead> {
 }
 
 /// "Add selection to Shelf" (global hotkey): reads the selection and saves it as a Shelf item.
-#[tauri::command]
+// Off the main thread: this waits on other programs or the disk (Fable pass A1).
+#[tauri::command(async)]
 pub(crate) fn selection_to_shelf(app: AppHandle, shelf: Option<String>) -> Result<String, String> {
     let read = selection_read();
     let Some(text) = read.text else {

@@ -305,7 +305,8 @@ pub(crate) fn selection_bar_hide(app: AppHandle, reason: Option<String>) {
 }
 
 /// Paste's hover preview: the first line of the clipboard, unless it is private.
-#[tauri::command]
+// Off the main thread: this waits on other programs or the disk (Fable pass A1).
+#[tauri::command(async)]
 pub(crate) fn selection_bar_paste_preview() -> Option<String> {
     #[cfg(windows)]
     {

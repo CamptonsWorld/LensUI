@@ -69,7 +69,8 @@ pub(crate) fn shelf_micro_save(app: AppHandle, input: MicroInput, shelf: Option<
 /// Ctrl+Alt+S anywhere: micro-save the selection in the app you're in. Reads it through UI
 /// Automation with Lens Command's selection rules (never password fields, never the clipboard,
 /// only apps the user allows).
-#[tauri::command]
+// Off the main thread: this waits on other programs or the disk (Fable pass A1).
+#[tauri::command(async)]
 pub(crate) fn selection_micro_save(app: AppHandle, note: Option<String>) -> Result<MicroSaved, String> {
     let read = crate::commands::clip::selection_read();
     let Some(text) = read.text.filter(|t| !t.trim().is_empty()) else {

@@ -300,7 +300,8 @@ pub(crate) fn get_windows_theme() -> WindowsThemeInfo {
     read_windows_theme()
 }
 
-#[tauri::command]
+// Off the main thread: it tells every open window the colours changed and waits for them (Fable pass A1).
+#[tauri::command(async)]
 pub(crate) fn set_windows_titlebar_accent_cmd(enabled: bool) -> Result<(), String> {
     set_windows_native_titlebar_accent(enabled)
 }
@@ -331,7 +332,8 @@ pub(crate) fn sync_windhawk_mod_cmd(
     Ok(out)
 }
 
-#[tauri::command]
+// Off the main thread: this waits on other programs or the disk (Fable pass A1).
+#[tauri::command(async)]
 pub(crate) fn apply_folder_theme_cmd(
     app: AppHandle,
     state: State<AppState>,
@@ -353,7 +355,8 @@ pub(crate) fn apply_folder_theme_cmd(
     Ok(())
 }
 
-#[tauri::command]
+// Off the main thread: this waits on other programs or the disk (Fable pass A1).
+#[tauri::command(async)]
 pub(crate) fn revert_folder_theme_cmd(
     app: AppHandle,
     state: State<AppState>,
@@ -369,7 +372,8 @@ pub(crate) fn revert_folder_theme_cmd(
     Ok(())
 }
 
-#[tauri::command]
+// Off the main thread: this waits on other programs or the disk (Fable pass A1).
+#[tauri::command(async)]
 pub(crate) fn apply_global_folder_theme_cmd(
     app: AppHandle,
     state: State<AppState>,
@@ -386,7 +390,8 @@ pub(crate) fn apply_global_folder_theme_cmd(
     Ok(())
 }
 
-#[tauri::command]
+// Off the main thread: this waits on other programs or the disk (Fable pass A1).
+#[tauri::command(async)]
 pub(crate) fn revert_global_folder_theme_cmd(
     app: AppHandle,
     state: State<AppState>,
@@ -400,7 +405,8 @@ pub(crate) fn revert_global_folder_theme_cmd(
     Ok(())
 }
 
-#[tauri::command]
+// Off the main thread: this waits on other programs or the disk (Fable pass A1).
+#[tauri::command(async)]
 pub(crate) fn apply_all_user_folders_cmd(
     app: AppHandle,
     state: State<AppState>,
@@ -427,7 +433,8 @@ pub(crate) fn apply_all_user_folders_cmd(
     Ok(count)
 }
 
-#[tauri::command]
+// Off the main thread: this waits on other programs or the disk (Fable pass A1).
+#[tauri::command(async)]
 pub(crate) fn revert_all_user_folders_cmd(
     app: AppHandle,
     state: State<AppState>,
