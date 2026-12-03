@@ -36,7 +36,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SWP_NOSENDCHANGING, SWP_NOZORDER, SWP_SHOWWINDOW, ULW_ALPHA, WINEVENT_OUTOFCONTEXT,
     WINEVENT_SKIPOWNPROCESS, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_RBUTTONUP, GetCursorPos, WM_SETCURSOR, WM_SYSCOMMAND, WM_TIMER,
     WM_USER, WNDCLASSW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
-    WS_EX_TOPMOST, WS_POPUP, SetWindowDisplayAffinity, WINDOW_DISPLAY_AFFINITY, EVENT_SYSTEM_MOVESIZESTART,
+    WS_EX_TOPMOST, WS_POPUP, SetWindowDisplayAffinity, GetSystemMetrics, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN,
+    SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, WINDOW_DISPLAY_AFFINITY, EVENT_SYSTEM_MOVESIZESTART,
 };
 
 const WM_MOUSELEAVE: u32 = 0x02A3;
@@ -187,6 +188,8 @@ struct CaptionSlot {
     moved_ms: u64,
     /// The colour is read from the screen (a title bar the app draws), not set by Lens.
     sampled: bool,
+    /// The window was the foreground window at the last focus change.
+    was_fg: bool,
 }
 
 thread_local! {
@@ -455,6 +458,9 @@ struct Under {
     /// A see-through read that wasn't possible or showed Lens's own dots (so says nothing about
     /// the title bar).
     leaked: bool,
+    /// The buttons area is off every screen (a window pushed past the edge): nothing to read, and
+    /// nothing of the buttons can be seen either.
+    off: bool,
 }
 
 /// What to read in one batch.
@@ -497,6 +503,8 @@ struct ReadJob {
     visible: bool,
     /// The buttons sit at the right end, so the plain title bar to compare with is on their left.
     beside_left: bool,
+    /// Nothing of the buttons area is on screen (`w` is 0 then).
+    off: bool,
     x: i32,
     y: i32,
     w: i32,
@@ -617,6 +625,9 @@ unsafe fn dispatch_reads(asks: Vec<UnderAsk>, now: u64) {
     let mut excluded: Vec<isize> = Vec::new();
     let mut jobs = Vec::with_capacity(asks.len());
     let mut metas = Vec::with_capacity(asks.len());
+    // The screen: only the part of the buttons area on it can be read (Windows reads black beyond).
+    let (vx0, vy0) = (GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN));
+    let (vx1, vy1) = (vx0 + GetSystemMetrics(SM_CXVIRTUALSCREEN), vy0 + GetSystemMetrics(SM_CYVIRTUALSCREEN));
     for a in asks {
         let mut visible_ok = false;
         if a.visible && through_ok {
@@ -629,8 +640,13 @@ unsafe fn dispatch_reads(asks: Vec<UnderAsk>, now: u64) {
             }
         }
         metas.push(a.meta);
+        let (cx0, cx1) = (a.x.max(vx0), (a.x + a.w).min(vx1));
+        let off = a.y < vy0 || a.y + a.h > vy1 || cx1 - cx0 < 24;
+        let shift = cx0 - a.x;
+        let dots: Vec<(i32, i32, u32)> = a.dots.iter().map(|&(x, y, c)| (x - shift, y, c)).filter(|&(x, _, _)| x >= 0 && x < cx1 - cx0).collect();
         // A visible overlay that couldn't be left out of the read would read itself: say so.
-        jobs.push(ReadJob { key: a.key, visible: a.visible, beside_left: a.beside_left, x: a.x, y: a.y, w: if a.visible && !visible_ok { 0 } else { a.w }, h: a.h, dots: a.dots });
+        let w = if off || (a.visible && !visible_ok) { 0 } else { cx1 - cx0 };
+        jobs.push(ReadJob { key: a.key, visible: a.visible, beside_left: a.beside_left, off, x: if off { a.x } else { cx0 }, y: a.y, w, h: a.h, dots });
     }
     let flush = !excluded.is_empty();
     IN_FLIGHT.with(|f| *f.borrow_mut() = Some(Flight { sent_ms: now, metas, excluded }));
@@ -689,7 +705,7 @@ unsafe fn read_batch(flush: bool, asks: &[ReadJob]) -> ReadDone {
     let mut out = Vec::with_capacity(asks.len());
     for a in asks {
         if !readable(a) {
-            out.push(Under { key: a.key, rows: None, through: a.visible, leaked: true });
+            out.push(Under { key: a.key, rows: None, through: a.visible, leaked: !a.off, off: a.off });
             continue;
         }
         let cut = |x0: i32, w: i32| -> Option<Vec<u32>> {
@@ -739,7 +755,7 @@ unsafe fn read_batch(flush: bool, asks: &[ReadJob]) -> ReadDone {
                 }
             }
         }
-        out.push(Under { key: a.key, rows, through: a.visible, leaked });
+        out.push(Under { key: a.key, rows, through: a.visible, leaked, off: false });
     }
     ReadDone { unders: out, leaks, clean }
 }
@@ -1532,6 +1548,7 @@ unsafe fn sync_all_windows(mode: Resample) {
             blocked: false,
             moved_ms: 0,
             sampled: false,
+            was_fg: GetForegroundWindow() == target.hwnd,
         };
         let new_cover = || {
             if target.side == SIDE_LEFT {
@@ -1705,6 +1722,8 @@ unsafe fn sync_all_windows(mode: Resample) {
                 (vec![colour; target.cap_h.max(1) as usize], may && chk.may_show(now.saturating_sub(slot.created_ms)))
             }
             _ => match under {
+                // Off the screen: nothing to read and nothing to see; keep the colour it had.
+                Some(u) if u.off => (fallback_rows(), may && old_rows.is_some()),
                 // Seen through the overlay on screen: the title bar as it is now. Follow it; a
                 // title bar that isn't one plain colour under the buttons can't be matched, so
                 // Windows' own buttons show.
@@ -1778,6 +1797,7 @@ unsafe fn sync_all_windows(mode: Resample) {
                         }
                     }
                     (_, None) => "",
+                    (_, Some(u)) if u.off => "off the screen",
                     (_, Some(u)) if u.leaked => "read showed Lens's dots",
                     (_, Some(u)) if u.rows.is_none() => "title bar not plain under the buttons",
                     (_, Some(_)) => "waiting for two reads to agree",
@@ -1996,11 +2016,13 @@ unsafe fn win_event_cb_guarded(
             // A title bar the app draws fades between its active and inactive colours, and no read
             // keeps up with a fade: those buttons step aside until two reads agree on the new
             // colour. Colours Lens set don't fade.
-            for k in [key, prev] {
-                if k == 0 || (k == key && prev == key) {
-                    continue;
-                }
+            // Every window whose active state changed, not only the last two: focus can pass
+            // through other windows on the way (a shell, a menu) faster than events arrive.
+            let keys: Vec<isize> = SLOTS.with(|s| s.borrow().iter().filter(|(k, sl)| sl.was_fg != (**k == key)).map(|(k, _)| *k).collect());
+            for k in keys {
                 let Some(mut slot) = SLOTS.with(|s| s.borrow().get(&k).copied()) else { continue };
+                slot.was_fg = k == key;
+                SLOTS.with(|s| s.borrow_mut().insert(k, slot));
                 if slot.sampled && slot.shown {
                     hide_slot(&slot);
                     slot.shown = false;

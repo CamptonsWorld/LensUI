@@ -35,6 +35,12 @@ const SETTLE_MS = 900; // back in place this soon after the window comes to rest
 const traceFile = join(outDir, "caption-trace.log");
 process.env.LENS_CAPTION_TRACE = traceFile;
 try { writeFileSync(traceFile, ""); } catch {}
+// The engine's lines about one window (`key=<hwnd>`), since the trace had `from` lines.
+const traceLines = () => { try { return readFileSync(traceFile, "utf8").trim().split("\n"); } catch { return []; } };
+const traceFor = (win, from, max = 30) => {
+  const mine = traceLines().slice(from).filter((l) => l.includes(`key=${win}`) && !l.includes("slow sync"));
+  for (const l of mine.slice(-max)) console.log(`       trace: ${l}`);
+};
 
 function helper() {
   const p = spawn("powershell", ["-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-File", join(root, "tools/e2e/caption.ps1")], { stdio: ["pipe", "pipe", "inherit"] });
@@ -129,6 +135,7 @@ try {
     await h(`place ${win} 120 60 760 380`);
     await sleep(600);
     const info = await h(`info ${win}`);
+    const traceFrom = traceLines().length;
     const r = { name, class: info.class, states: {}, clicks: {} };
     const shot = async (o, tag) => h(`shot ${join(outDir, `caption-${name.replace(/\W+/g, "-")}-${tag}.png`)} ${o.x - 220} ${o.y - 4} ${o.w + 240} ${o.h + 12}`).catch(() => {});
 
@@ -148,6 +155,7 @@ try {
           worst = Math.max(worst, o.worst);
           if (o.badRows > 0 && bad++ === 0) {
             fail(`${name} (${state}): ${o.badRows} of ${o.rows} overlay rows differ from the title bar by up to ${o.worst} (row ${o.worstRow}: overlay #${o.overlayRgb}, title bar #${o.titleRgb})`);
+            traceFor(win, traceFrom);
             await shot(o, state);
           }
         }
@@ -155,7 +163,7 @@ try {
         await sleep(120);
       }
       r.states[state] = { overlay: seenAt !== null, appearedMs: seenAt, worst, samples };
-      if (seenAt === null) fail(`${name} (${state}): Lens's buttons never appeared (${info.class})`);
+      if (seenAt === null) { fail(`${name} (${state}): Lens's buttons never appeared (${info.class})`); traceFor(win, traceFrom); }
       console.log(`${seenAt === null ? "FAIL" : "ok  "} ${name} ${state}: ${seenAt === null ? "no buttons" : `buttons in ${seenAt} ms, worst row difference ${worst}`}`);
     }
 
@@ -212,7 +220,7 @@ try {
     await h(`front ${win}`);
     const click = async (k, label, ok, ms = 2500) => {
       const o = await waitOverlay(win, 3000);
-      if (!o) { r.clicks[label] = "no buttons to click"; fail(`${name}: no buttons to click for ${label}`); return false; }
+      if (!o) { r.clicks[label] = "no buttons to click"; fail(`${name}: no buttons to click for ${label}`); traceFor(win, traceFrom, 15); return false; }
       const st0 = await h(`state ${win}`);
       const p = dot(o, st0.dpi || 96, k);
       await h(`click ${p.x} ${p.y}`);
