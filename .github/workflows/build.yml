@@ -18,6 +18,7 @@ on:
       - "docs/**"
       - "tools/site/**"
       - "tools/media/**"
+      - "brand/**"
       - "**/*.md"
       - "*.bat"
   merge_group:
