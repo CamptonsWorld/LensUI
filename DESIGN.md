@@ -157,6 +157,13 @@ Ten rules. When a case isn't covered below, the principle decides it. Each one h
     both ways. The MSI has neither, so the Dock pin is its way in;
   - the first-run welcome, which still opens Lens Browser once after setup.
 
+- **Lens Magic's work has one home: the Agent Space** (`src/lensmagic/agent/AgentSpace.tsx`,
+  plan in `docs/plans/agent-space.md`). Any run with steps (a routine, a desktop ask, a Lens Browser
+  task) shows its goal, steps, the one "Needs your OK", the answer and who answered in that one
+  contained column, with Pause and Stop always in its header. Never draw an agent's steps, chips or
+  approvals loose over a page or in a second timeline. Skins (Matte, Workroom) change paint, never
+  layout.
+
 ### 3.9 Flyouts wear the Dock's style
 - **One set.** The Dock's finish (`dock.finish`, the material) and rim (`dock.edge`) are not only the Dock's: every menu and flyout of the desktop wears them too. The Top Bar, Quick settings (from the bar or the Dock), the launcher, search, the widget drawer, the desktop drawer and its tab, Overview, notifications, Lens Mini, the edge shelf, Magic at the pointer, Magic Search, the selection bar, Lens Magic, Magic Start, the size flyout, and the Dock's own menus and previews. Pick Saddle and the whole desktop is stitched leather; pick Paper and every flyout is paper.
 - **How.** In the desktop's own windows (`FINISH_SURFACES`, `src/shell/flyoutFinish.ts`) `<body>` carries the finish classes, so every flyout inherits the finish's tokens from `src/dock/finishes.css`, and `src/styles/flyoutFinish.css` paints the panels. A new flyout joins the list there, in every rule (a test keeps the lists equal). Selectors are spelled out one per flyout, never a trailing `:is()`: Chromium can't bucket that by class, so with `<body>` matching, every element of the window would test it (it cost the Dock half its frame rate).

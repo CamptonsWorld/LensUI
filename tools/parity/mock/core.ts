@@ -174,6 +174,9 @@ const handlers: Record<string, (a: any) => any> = {
       : { version: 1, routines: [], skills: [] },
   magic_save: (a: any) => a.store,
   magic_reset: () => null,
+  ai_living_get: () => (params.get("living") ? "I write in British English.\nKeep answers short." : ""),
+  ai_living_set: (a: any) => String(a.text ?? "").trim(),
+  ai_living_reset: () => null,
   magic_preview_steps: (a: any) =>
     (a.steps ?? []).map((t: string) => {
       const known: [RegExp, string, string][] = [
