@@ -67,7 +67,19 @@
     opacity var(--lens-dur-instant) linear,
     background var(--lens-dur-slow) var(--lens-ease-out),
     border-color var(--lens-dur-slow) var(--lens-ease-out),
-    box-shadow var(--lens-dur-slow) var(--lens-ease-out);
+    box-shadow var(--lens-dur-slow) var(--lens-ease-out),
+    border-radius var(--lens-dur-close) var(--lens-ease-close);
+}
+/* Settings rising as a shelf on the Dock (DESIGN.md §5.0.2): the Dock's joined corners square off on
+   the same spring, so the two meet as one piece; they round again softly when it folds away. */
+.dock-stage .dock-pill.is-fused-top:not(.is-hidden) {
+  transition:
+    transform var(--dock-reveal-dur) var(--lens-ease-open),
+    opacity var(--lens-dur-instant) linear,
+    background var(--lens-dur-slow) var(--lens-ease-out),
+    border-color var(--lens-dur-slow) var(--lens-ease-out),
+    box-shadow var(--lens-dur-slow) var(--lens-ease-out),
+    border-radius var(--lens-dur-pop) var(--lens-ease-open);
 }
 
 .dock-pill.is-fused-top {
@@ -89,45 +101,10 @@
   width: 100%;
 }
 
-/* Searching never changes the Dock's own size or padding: the results panel floats above it. */
-.dock-pill.is-expanded-launcher .dock-icons-row {
-  justify-content: flex-start;
-}
-
-/* Original Magnifying Glass Slot that smoothly glides open IN-PLACE inside the Dock row! */
+/* Searching never changes the Dock: its size, padding and every icon stay put, and the search shelf
+   (field and results) rises above it (DESIGN.md §5.0.2, src/dock/shelf.ts). */
 .dock-search-slot {
   flex: 0 0 auto;
-  /* Opens by FLIP (DockSurface.tsx): layout changes at once, the motion is a clip + transform. */
-}
-
-.dock-search-slot.is-open {
-  flex: 1 1 auto;
-  min-width: 140px;
-}
-
-.dock-search-inline {
-  height: var(--dock-effective-icon-size, var(--dock-icon-size));
-  width: var(--dock-effective-icon-size, var(--dock-icon-size));
-  border-radius: calc(var(--dock-effective-icon-size, var(--dock-icon-size)) * 0.28);
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0;
-  background: transparent;
-  border: 1px solid transparent;
-  overflow: hidden;
-  transition:
-    background var(--lens-dur-fast) var(--lens-ease-out),
-    border-color var(--lens-dur-fast) var(--lens-ease-out),
-    box-shadow var(--lens-dur-fast) var(--lens-ease-out);
-}
-
-.dock-search-inline.is-open {
-  width: 100%;
-  padding: 0 8px 0 2px;
-  background: rgb(0 0 0 / calc(0.52 * var(--lens-well-k)));
-  border-color: rgb(var(--lens-ink) / 0.14);
-  box-shadow: inset 0 2px 5px rgb(0 0 0 / calc(0.78 * var(--lens-shade-k)));
 }
 
 .dock-search-mag-btn {
@@ -143,41 +120,14 @@
   transition: transform var(--lens-dur-fast) var(--lens-ease-out), background var(--lens-dur-fast) var(--lens-ease-out);
 }
 
-.dock-search-inline:not(.is-open) .dock-search-mag-btn:hover {
-  background: rgb(var(--lens-ink) / 0.08);
-  transform: translateY(-1.5px) scale(1.06);
-}
-
-/* Search opens inside the Dock at its existing width: the text box spreads out of the search icon,
-   and every other icon slides to the right (shrinking only if the row would otherwise overflow). */
-.dock-pill.is-expanded-launcher .dock-icons-row > :not(.dock-search-slot) {
-  flex-shrink: 0;
-}
-
-.dock-pill.is-expanded-launcher .dock-item {
-  transition:
-    transform var(--lens-dur-base) var(--lens-ease-out),
-    background var(--lens-dur-fast) var(--lens-ease-out);
-}
-
-/* The search field itself always stays full dock height. */
+/* The search icon always stays full Dock size. */
 .dock-search-slot {
   --dock-effective-icon-size: var(--dock-full-icon-size, var(--dock-icon-size));
 }
 
-@keyframes dock-drawer-grow {
-  from {
-    opacity: 0;
-    transform: translateY(14px) scale(var(--lens-enter-scale));
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-/* Results panel: attached flush to the top of the Dock (shared 1px edge), centred on it, and as
-   wide as it needs to be to read well, even when the Dock itself is short. */
+/* The search shelf: attached flush to the top of the Dock (shared 1px edge), centred on it, and as
+   wide as it needs to be to read well, even when the Dock itself is short. It rises out of the Dock
+   by a clip (src/dock/shelf.ts, run from DockSurface.tsx), never by scaling or sliding sideways. */
 .dock-launcher-drawer {
   position: absolute;
   left: 50%;
@@ -200,8 +150,29 @@
   gap: 10px;
   overflow: hidden;
   max-height: 640px;
-  transform-origin: bottom center;
-  animation: dock-drawer-grow var(--lens-dur-open) var(--lens-ease-open);
+}
+
+/* The field row at the top of the shelf: the search glass, the text box, Tab hint, Ask and Esc. The
+   panel's × sits at its right end. */
+.dsd-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  height: 42px;
+  margin-right: 34px;
+  padding: 0 8px 0 12px;
+  border-radius: 11px;
+  background: rgb(0 0 0 / calc(0.52 * var(--lens-well-k)));
+  border: 1px solid rgb(var(--lens-ink) / 0.14);
+  box-shadow: inset 0 2px 5px rgb(0 0 0 / calc(0.78 * var(--lens-shade-k)));
+}
+.dsd-field:focus-within {
+  border-color: color-mix(in srgb, var(--lens-accent-ui, var(--lens-accent)) 55%, rgb(var(--lens-ink) / 0.14));
+}
+.dsd-field-icon {
+  flex-shrink: 0;
+  color: var(--lens-fg-secondary);
 }
 
 .dock-launcher-card {
@@ -857,11 +828,6 @@
   box-shadow: none !important;
 }
 
-/* At rest the search icon is a plain dock icon (same tile, hover and size as the gear),
-   so nothing clips its hover lift. The text box grows out of it when opened. */
-.dock-search-inline:not(.is-open) {
-  overflow: visible;
-}
 
 
 /* =====================================================================================
@@ -1209,40 +1175,10 @@
   }
 }
 
-/* Side-dock search: the text box spreads out of the search icon across the top of the
-   results panel, which attaches flush to the Dock's inner side. The Dock never resizes. */
+/* Side Docks: the shelf opens beside the Dock, from the search icon's height, out of its inner side. */
 .dock-edge-left,
 .dock-edge-right {
   --dock-side-panel-w: min(620px, calc(100vw - var(--dock-full-icon-size, 40px) - 60px));
-}
-
-.dock-edge-left .dock-search-slot.is-open,
-.dock-edge-right .dock-search-slot.is-open {
-  flex: 0 0 auto;
-  min-width: 0;
-  /* Keep the slot's footprint so the other icons don't jump while the field floats out. */
-  width: var(--dock-full-icon-size, 40px);
-  height: var(--dock-full-icon-size, 40px);
-  position: relative;
-  z-index: 5;
-}
-
-.dock-edge-left .dock-search-inline.is-open,
-.dock-edge-right .dock-search-inline.is-open {
-  position: absolute;
-  top: 0;
-  width: calc(var(--dock-side-panel-w) + var(--dock-full-icon-size, 40px) - 4px);
-  height: var(--dock-full-icon-size, 40px);
-}
-
-.dock-edge-left .dock-search-inline.is-open {
-  left: 0;
-}
-
-.dock-edge-right .dock-search-inline.is-open {
-  right: 0;
-  flex-direction: row-reverse;
-  padding: 0 2px 0 8px;
 }
 
 .dock-edge-left .dock-launcher-drawer,
@@ -1253,7 +1189,6 @@
   margin-bottom: 0;
   width: var(--dock-side-panel-w);
   max-height: min(620px, calc(100vh - 40px));
-  padding-top: calc(var(--dock-full-icon-size, 40px) + 22px);
 }
 
 .dock-edge-left .dock-launcher-drawer {
@@ -1265,13 +1200,6 @@
 .dock-edge-left .dock-launcher-drawer,
 .dock-edge-right .dock-launcher-drawer {
   max-width: calc(100vw - var(--dock-full-icon-size, 40px) - 40px);
-}
-
-/* On the left/right edges the search field runs across the panel's top: the × sits on the
- * filter row below it instead of covering the field. */
-.dock-edge-left .dock-launcher-drawer > .lens-flyout-close,
-.dock-edge-right .dock-launcher-drawer > .lens-flyout-close {
-  top: calc(var(--dock-full-icon-size, 40px) + 26px);
 }
 
 .dock-edge-right .dock-launcher-drawer {
@@ -1480,26 +1408,6 @@
 
 .dock-stage.is-bar.dock-align-left .dock-sys {
   grid-column: 2;
-}
-
-/* While searching, the row's left edge is pinned (inline grid columns) and the field opens to the right. */
-.dock-stage.is-bar:is(.dock-edge-bottom, .dock-edge-top) .dock-pill.is-expanded-launcher .dock-bar-spacer {
-  display: block;
-  grid-column: 1;
-}
-
-.dock-stage.is-bar:is(.dock-edge-bottom, .dock-edge-top) .dock-pill.is-expanded-launcher .dock-icons-row {
-  grid-column: 2;
-}
-
-.dock-stage.is-bar:is(.dock-edge-bottom, .dock-edge-top) .dock-pill.is-expanded-launcher .dock-sys {
-  grid-column: 3;
-}
-
-.dock-stage.is-bar:is(.dock-edge-bottom, .dock-edge-top) .dock-search-slot.is-open {
-  flex: 0 0 auto;
-  width: 280px;
-  min-width: 0;
 }
 
 .dock-stage.is-bar .dock-divider {
@@ -2159,7 +2067,7 @@
    clock (DockSystemArea clock="stacked"). The pill floats 8 px off its
    edge; app/flyout_geom.rs (UNIFIED_FLOAT_GAP) knows the same gap.
    ====================================================================== */
-.dock-stage.dock-style-unified .dock-pill:not(.is-expanded-launcher) {
+.dock-stage.dock-style-unified .dock-pill {
   border-radius: calc(var(--dock-full-icon-size, 40px) * 0.5 + 10px);
   border-bottom-color: rgb(var(--lens-ink) / 0.11);
   padding: 9px 12px 9px 10px;
@@ -2181,21 +2089,14 @@
   margin-right: 8px;
 }
 
-.dock-stage.dock-style-unified.dock-edge-left .dock-pill:not(.is-expanded-launcher),
-.dock-stage.dock-style-unified.dock-edge-right .dock-pill:not(.is-expanded-launcher) {
+.dock-stage.dock-style-unified.dock-edge-left .dock-pill,
+.dock-stage.dock-style-unified.dock-edge-right .dock-pill {
   padding: 10px 9px 12px;
 }
 
 /* Side edges: the search field sits one slot lower (under the Launcher), so the panel does too. */
 .dock-stage.dock-style-unified:is(.dock-edge-left, .dock-edge-right) .dock-launcher-drawer {
   top: calc(3px + var(--dock-full-icon-size, 40px) + 6px);
-}
-
-/* While searching, the tray, bell and clock in the row step aside: the field gets Floating's room
-   and the panel keeps its own width (Unified, and any centred Dock with the system area in it). */
-.dock-stage:not(.is-bar) .dock-pill.is-expanded-launcher .dock-icons-row > .dock-sys-inline,
-.dock-stage:not(.is-bar) .dock-pill.is-expanded-launcher .dock-icons-row > [data-reflow-key="sys-divider"] {
-  display: none;
 }
 
 /* The Launcher button leads the pill, like the other Launcher-first styles. */

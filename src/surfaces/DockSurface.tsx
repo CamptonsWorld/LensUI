@@ -23,6 +23,7 @@ import { emit, listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { captureFlip, useLingering, type FlipCapture } from "../ui/motion";
 import { createSearchCloseGlide } from "../dock/searchClose";
+import { shelfClose, shelfOpen, type ShelfEdge } from "../dock/shelf";
 import { attentionFor, useAttention } from "../dock/attention";
 import { FlyoutClose } from "../ui/FlyoutClose";
 import { Search, Activity, AppWindow, Settings, LayoutGrid } from "lucide-react";
@@ -114,11 +115,6 @@ export const DockSurface: React.FC = () => {
   const [dockSelectedIdx, setDockSelectedIdx] = useState(0);
   const [installedApps, setInstalledApps] = useState<InstalledApp[]>([]);
   const [homeData, setHomeData] = useState<LauncherHomeData>({ recentFiles: [], folders: [] });
-  const [lockedDockWidth, setLockedDockWidth] = useState<number | null>(null);
-  // Icon size while search is open: icons slide right and shrink only as much as needed to leave room for the text box.
-  const [searchIconSize, setSearchIconSize] = useState<number | null>(null);
-  /** Full-width bar styles: the icon row's left offset while searching, so icons only slide right. */
-  const [lockedRowOffset, setLockedRowOffset] = useState<number | null>(null);
   const splitPillRef = useRef<HTMLDivElement>(null);
   /** How long the current launch animation runs (ms), so the class is not removed mid-animation. */
   const launchMsRef = useRef<number>(190);
@@ -187,12 +183,8 @@ export const DockSurface: React.FC = () => {
   const suppressClickRef = useRef<boolean>(false);
   const pillRef = useRef<HTMLElement>(null);
   const mag = useMagnification(pillRef);
-  // Search opens and closes by FLIP (docs/SMOOTHNESS.md, G-04): layout changes in one frame and the
-  // icons glide from where they were, instead of animating width/height on every icon.
-  const searchFlip = useRef<FlipCapture | null>(null);
-  const captureSearchFlip = () => {
-    searchFlip.current = captureFlip(pillRef.current?.querySelectorAll(".dock-icons-row > *"));
-  };
+  // Search opens like a shelf (DESIGN.md §5.0.2, src/dock/shelf.ts): the Dock row never changes,
+  // the panel with the search field rises straight out of the Dock's edge, centred on it.
   const searchInputRef = useRef<HTMLInputElement>(null);
   const searchOpenedAtRef = useRef<number>(0);
   const dockSearchOpenRef = useRef<boolean>(false);
@@ -202,66 +194,25 @@ export const DockSurface: React.FC = () => {
   /** Bumped by every open and close: a close whose glide finishes after a newer open does nothing
    *  (fast double-clicks, open during the hide glide). */
   const searchGenRef = useRef(0);
-  const searchCloseGlide = useRef(createSearchCloseGlide()).current;
+  /** Which edge the shelf rises from: the Dock's own edge (read when it opens and closes). */
+  const shelfEdgeRef = useRef<ShelfEdge>("bottom");
+  shelfEdgeRef.current = normalizeEdge((config?.dock as DockExtras | undefined)?.position) as ShelfEdge;
+  const searchCloseGlide = useRef(createSearchCloseGlide((el) => shelfClose(el, shelfEdgeRef.current))).current;
   const openInDockLauncher = () => {
     searchGenRef.current++;
     // Reopened during the close glide (B-130): stop the exit before it holds the panel at
     // opacity 0, and leave the closing state (pointer-events: none), or the panel stays invisible.
-    if (searchCloseGlide.interrupt(pillRef.current?.querySelector(".dock-launcher-drawer"))) setDockSearchClosing(false);
+    const shelf = pillRef.current?.querySelector(".dock-launcher-drawer");
+    if (searchCloseGlide.interrupt(shelf)) {
+      setDockSearchClosing(false);
+      shelfOpen(shelf, shelfEdgeRef.current);
+    }
     searchOpenedAtRef.current = performance.now();
     // One pop-out at a time: docked Settings goes when search opens.
     if (settingsOpenRef.current) {
       void hideSurface("settings", "Dock");
       setSettingsOpen(false);
     }
-    const searchEdge = normalizeEdge((config?.dock as DockExtras | undefined)?.position);
-    const horizontalDock = searchEdge === "bottom" || searchEdge === "top";
-    const searchStyle = normalizeDockStyle((config?.dock as DockExtras | undefined)?.style);
-    const barDock = dockStyleInfo(searchStyle).fullWidth;
-    if (pillRef.current && !dockSearchOpenRef.current && horizontalDock && barDock) {
-      // Full-width bars already have room: pin the row's left edge so the field opens to the right.
-      const row = pillRef.current.querySelector(".dock-icons-row");
-      const pr = pillRef.current.getBoundingClientRect();
-      const padL = parseFloat(getComputedStyle(pillRef.current).paddingLeft) || 0;
-      if (row) setLockedRowOffset(Math.max(0, Math.round(row.getBoundingClientRect().left - pr.left - padL)));
-    } else if (pillRef.current && !dockSearchOpenRef.current && horizontalDock) {
-      let startW = Math.round(pillRef.current.getBoundingClientRect().width);
-      // The text box spreads out of the search icon; every other icon moves right. Icons may shrink a
-      // little to make room, never below ~80 % of their size (tiny icons and a cramped field made the
-      // Settings gear and the search field hard to hit). When that isn't enough the Dock widens just
-      // enough, up to the screen, instead of crushing the row. Width changes in one frame; the pill's
-      // edge and the icons glide by FLIP (see searchFlip).
-      const row = pillRef.current.querySelector(".dock-icons-row");
-      const others = row
-        ? Array.from(row.children).filter((el) => !el.classList.contains("dock-search-slot"))
-        : [];
-      // The system area in the row (Unified, or tray and clock in the Dock) steps aside while
-      // searching (DockSurface.css), so search gets Floating's room and the panel its own width.
-      const rowItems = others.filter((el) => !el.classList.contains("dock-sys") && (el as HTMLElement).dataset.reflowKey !== "sys-divider");
-      const asideW = others
-        .filter((el) => !rowItems.includes(el))
-        .reduce((w, el) => w + el.getBoundingClientRect().width + parseFloat(getComputedStyle(el).marginLeft || "0") + parseFloat(getComputedStyle(el).marginRight || "0"), 0);
-      const iconCount = rowItems.filter((el) => !el.classList.contains("dock-divider")).length;
-      const dividerCount = rowItems.length - iconCount;
-      const slim = searchStyle === "slim";
-      // What the pill is without the parts that step aside (their widths and the row gaps).
-      startW = Math.round(startW - asideW - (others.length - rowItems.length) * (slim ? 4 : 6));
-      // The whole search slot: glass + field + Ask toggle + ESC. 280 px leaves ~170 px to type in.
-      const MIN_FIELD = slim ? 256 : 280;
-      const chrome = slim ? 22 : 30; // pill padding + border while open
-      const gap = slim ? 4 : 6;
-      const dividerW = slim ? 5 : 9;
-      const floorIcon = Math.max(slim ? 24 : 28, Math.round(effectiveIconSize * 0.8));
-      const fixed = rowItems.length * gap + dividerCount * dividerW;
-      const fit = Math.floor((startW - chrome - MIN_FIELD - fixed) / Math.max(1, iconCount));
-      const icon = Math.max(floorIcon, Math.min(effectiveIconSize, fit));
-      const needW = chrome + MIN_FIELD + fixed + icon * iconCount;
-      const maxW = Math.max(startW, window.innerWidth - 32);
-      setLockedDockWidth(Math.min(maxW, Math.max(startW, needW)));
-      setSearchIconSize(icon);
-    }
-    const wasOpen = dockSearchOpenRef.current;
-    if (!wasOpen) captureSearchFlip();
     // Known open at once, not at the next render: a second press in the same frame closes.
     dockSearchOpenRef.current = true;
     setDockSearchQuery("");
@@ -280,18 +231,14 @@ export const DockSurface: React.FC = () => {
     dockSearchOpenRef.current = false;
     const gen = ++searchGenRef.current;
     setDockSearchClosing(true);
-    // The results panel glides out first; then the row collapses in one frame and the icons glide back.
+    // The panel folds back into the Dock, then leaves the page.
     const drawer = pillRef.current?.querySelector(".dock-launcher-drawer");
     // A glide that never finishes (window hidden mid-animation) must not leave search half-open.
     finishedOrGiveUp(searchCloseGlide.start(drawer), 400).then(() => {
       if (gen !== searchGenRef.current) return; // reopened meanwhile
-      captureSearchFlip();
       setDockSearchOpen(false);
       setDockSearchClosing(false);
       setDockSearchQuery("");
-      setLockedDockWidth(null);
-      setSearchIconSize(null);
-      setLockedRowOffset(null);
       void retryOnce(() => invoke("set_dock_search_expanded_cmd", { expanded: false }), "Dock", "close search");
     });
   };
@@ -337,13 +284,10 @@ export const DockSurface: React.FC = () => {
     pill.dataset.join = Math.abs(diff) <= 3 ? "flush" : diff > 0 ? "drawer-wider" : "pill-wider";
   });
 
+  // The shelf rises as the panel arrives (it is measured in place first, so it opens centred).
   useLayoutEffect(() => {
-    searchFlip.current?.play({
-      duration: "slow",
-      // The search field is revealed by clipping (no stretched text); icons move and scale.
-      mode: (el) => (el.classList.contains("dock-search-slot") ? "clip" : "scale"),
-    });
-    searchFlip.current = null;
+    if (!dockSearchOpen) return;
+    shelfOpen(pillRef.current?.querySelector(".dock-launcher-drawer"), shelfEdgeRef.current);
   }, [dockSearchOpen]);
 
   // The hover card and the right-click menu keep their CSS entry and gain an exit: they glide out
@@ -1057,7 +1001,7 @@ export const DockSurface: React.FC = () => {
       className={`dock-stage dock-edge-${edge} dock-style-${dockStyle} dock-align-${alignment} ${isBar ? "is-bar" : ""} ${systemInDock ? "has-dock-system" : ""} ${magnification !== "off" ? `mag-on mag-${magnification}` : ""} ${launchAnimation !== "lift" ? `launch-${launchAnimation}` : ""} ${showLabels ? "show-labels" : ""} icon-theme-${iconTheme} icon-shape-${iconShape} ${dockFinishClasses(config.dock?.finish)} ${dockEdgeClasses(config.dock?.edge)} ${dockSpacingClasses(config.dock)}`}
       style={{
         ["--dock-effective-icon-size" as string]: `${
-          dockSearchOpen && searchIconSize ? searchIconSize : effectiveIconSize
+          effectiveIconSize
         }px`,
         ["--dock-full-icon-size" as string]: `${effectiveIconSize}px`,
         ...(isBar && isVertical && topBarEnabled(config)
@@ -1148,15 +1092,6 @@ export const DockSurface: React.FC = () => {
       <nav
         ref={pillRef}
         className={`dock-pill ${locked ? "is-locked" : ""} ${!dockVisible ? "is-hidden" : ""} ${settingsHere && settingsDocked ? "is-fused-top" : ""} ${dockSearchOpen ? "is-expanded-launcher" : ""} ${ctxMenu ? "is-menu-open" : ""}`}
-        style={
-          isBar
-            ? dockSearchOpen && lockedRowOffset !== null && !isVertical
-              ? { gridTemplateColumns: `${lockedRowOffset}px auto 1fr` }
-              : undefined
-            : dockSearchOpen && lockedDockWidth && !isVertical
-              ? { width: lockedDockWidth, minWidth: lockedDockWidth }
-              : undefined
-        }
         aria-label="Dock"
         data-finding={dockKeys.find ? "" : undefined}
         onKeyDown={dockKeys.onKeyDown}
@@ -1173,9 +1108,64 @@ export const DockSurface: React.FC = () => {
         }}
       >
         {/* The search panel, above the Dock row. */}
-        {dockSearchOpen && askMode.mode !== "ask" && (
+        {dockSearchOpen && (
           <DockSearchDrawer
             closing={dockSearchClosing}
+            asking={askMode.mode === "ask"}
+            field={
+              <>
+                <input
+                  ref={searchInputRef}
+                  className="dock-search-glide-input"
+                  aria-label={askMode.mode === "ask" ? "Ask Lens" : "Search apps, files and settings"}
+                  data-guide-id="dock.search"
+                  value={dockSearchQuery}
+                  placeholder={askMode.mode === "ask" ? "Ask anything…" : "Search…"}
+                  onChange={(e) => {
+                    setDockSearchQuery(e.target.value);
+                    setDockSelectedIdx(0);
+                  }}
+                  onKeyDown={(e) => {
+                    // Tab completes when there's a suggestion; otherwise it switches to Ask.
+                    if (askMode.mode !== "ask" && acceptTab(e, dockSearchQuery, dockSearch.completion, (t) => (setDockSearchQuery(t), setDockSelectedIdx(0)))) return;
+                    if (askMode.onKeyDown(e)) return;
+                    if (askMode.mode === "ask" && e.key === "Enter" && dockSearchQuery.trim()) {
+                      e.preventDefault();
+                      setAskCtx(undefined);
+                      setAskPrompt(dockSearchQuery.trim());
+                      return;
+                    }
+                    if (e.key === "Escape") {
+                      e.preventDefault();
+                      closeInDockLauncher();
+                    } else if (e.key === "ArrowDown") {
+                      e.preventDefault();
+                      setDockSelectedIdx((s) => Math.min(Math.max(0, filteredResults.length - 1), s + 1));
+                    } else if (e.key === "ArrowUp") {
+                      e.preventDefault();
+                      setDockSelectedIdx((s) => Math.max(0, s - 1));
+                    } else if (e.key === "Enter" && filteredResults[dockSelectedIdx]) {
+                      e.preventDefault();
+                      filteredResults[dockSelectedIdx].run();
+                    }
+                  }}
+                />
+                {askMode.mode !== "ask" && <TabHint query={dockSearchQuery} completion={dockSearch.completion} />}
+                {aiOn && <AskModeToggle mode={askMode.mode} onToggle={askMode.toggle} />}
+                <button
+                  type="button"
+                  className="dock-search-esc"
+                  data-weight="light"
+                  aria-label="Esc, close search"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    closeInDockLauncher();
+                  }}
+                >
+                  ESC
+                </button>
+              </>
+            }
             onClose={closeInDockLauncher}
             homeData={homeData}
             installedApps={installedApps}
@@ -1201,7 +1191,7 @@ export const DockSurface: React.FC = () => {
           />
         )}
 
-        {/* The Dock row. The search icon opens in place into the search field. */}
+        {/* The Dock row. It never changes while search is open: the search shelf rises above it. */}
         {isBar && <div className="dock-bar-spacer" aria-hidden="true" />}
         <div className="dock-icons-row">
           {showLauncherButton && (
@@ -1228,90 +1218,26 @@ export const DockSurface: React.FC = () => {
           )}
           <div className={`dock-item-wrap dock-search-slot ${dockSearchOpen ? "is-open" : ""} ${dockSearchClosing ? "is-closing" : ""}`} data-reflow-key="search">
             {!dockSearchOpen && <span className="dock-tooltip">Search (Alt+Space)</span>}
-            <div
-              className={`dock-search-inline ${dockSearchOpen ? "is-open" : ""}`}
-              onClick={() => {
-                if (!dockSearchOpen) {
-                  openInDockLauncher();
+            {/* Always a normal Dock icon, like the Settings gear: search opens as a shelf above the
+                Dock (DockSearchDrawer), so the row never changes size and no icon moves. */}
+            <button
+              type="button"
+              className={`dock-item dock-search-mag-btn ${dockSearchOpen && !dockSearchClosing ? "is-running" : ""}`}
+              data-weight="medium"
+              aria-label="Search"
+              aria-expanded={dockSearchOpen && !dockSearchClosing}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (dockSearchOpenRef.current) {
+                  closeInDockLauncher();
                 } else {
-                  searchInputRef.current?.focus();
+                  openInDockLauncher();
                 }
               }}
             >
-              {/* At rest this is a normal dock icon, identical to the settings gear; the text box grows out of it. */}
-              <button
-                type="button"
-                className={`dock-search-mag-btn ${dockSearchOpen ? "" : "dock-item"}`}
-                data-weight="medium"
-                aria-label="Search"
-                aria-expanded={dockSearchOpen && !dockSearchClosing}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (dockSearchOpenRef.current) {
-                    closeInDockLauncher();
-                  } else {
-                    openInDockLauncher();
-                  }
-                }}
-              >
-                <Search size={19} strokeWidth={2.15} />
-              </button>
-
-              {dockSearchOpen && (
-                <>
-                  <input
-                    ref={searchInputRef}
-                    className="dock-search-glide-input"
-                    aria-label={askMode.mode === "ask" ? "Ask Lens" : "Search apps, files and settings"}
-                    data-guide-id="dock.search"
-                    value={dockSearchQuery}
-                    placeholder={askMode.mode === "ask" ? "Ask anything…" : "Search…"}
-                    onChange={(e) => {
-                      setDockSearchQuery(e.target.value);
-                      setDockSelectedIdx(0);
-                    }}
-                    onKeyDown={(e) => {
-                      // Tab completes when there's a suggestion; otherwise it switches to Ask.
-                      if (askMode.mode !== "ask" && acceptTab(e, dockSearchQuery, dockSearch.completion, (t) => (setDockSearchQuery(t), setDockSelectedIdx(0)))) return;
-                      if (askMode.onKeyDown(e)) return;
-                      if (askMode.mode === "ask" && e.key === "Enter" && dockSearchQuery.trim()) {
-                        e.preventDefault();
-                        setAskCtx(undefined);
-                        setAskPrompt(dockSearchQuery.trim());
-                        return;
-                      }
-                      if (e.key === "Escape") {
-                        e.preventDefault();
-                        closeInDockLauncher();
-                      } else if (e.key === "ArrowDown") {
-                        e.preventDefault();
-                        setDockSelectedIdx((s) => Math.min(Math.max(0, filteredResults.length - 1), s + 1));
-                      } else if (e.key === "ArrowUp") {
-                        e.preventDefault();
-                        setDockSelectedIdx((s) => Math.max(0, s - 1));
-                      } else if (e.key === "Enter" && filteredResults[dockSelectedIdx]) {
-                        e.preventDefault();
-                        filteredResults[dockSelectedIdx].run();
-                      }
-                    }}
-                  />
-                  {askMode.mode !== "ask" && <TabHint query={dockSearchQuery} completion={dockSearch.completion} />}
-                  {aiOn && <AskModeToggle mode={askMode.mode} onToggle={askMode.toggle} />}
-                  <button
-                    type="button"
-                    className="dock-search-esc"
-                    data-weight="light"
-                    aria-label="Esc, close search"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      closeInDockLauncher();
-                    }}
-                  >
-                    ESC
-                  </button>
-                </>
-              )}
-            </div>
+              <Search size={19} strokeWidth={2.15} />
+            </button>
+            {dockSearchOpen && !dockSearchClosing && <span className="dock-indicator" />}
           </div>
 
           {/* No Lens Magic button on the Dock: Magic is the Top Bar orb, its shortcut and Lens Browser
@@ -1572,7 +1498,7 @@ export const DockSurface: React.FC = () => {
             <VoiceDockView
               style={(dockStyle === "islands" || dockStyle === "unified" ? "floating" : dockStyle) as VoiceDockStyle}
               edge={edge as VoiceEdge}
-              width={lockedDockWidth ?? pillRef.current?.getBoundingClientRect().width ?? 480}
+              width={pillRef.current?.getBoundingClientRect().width ?? 480}
               height={pillRef.current?.getBoundingClientRect().height ?? 56}
               morph={voiceDock.morph}
               levels={voiceDock.levels}
