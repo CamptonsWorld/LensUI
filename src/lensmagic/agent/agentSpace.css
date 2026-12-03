@@ -341,35 +341,6 @@
 .as-steer input::placeholder {
   color: var(--lens-fg-muted);
 }
-.as-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  margin-left: auto;
-  height: 24px;
-  padding: 0 9px;
-  border-radius: 999px;
-  border: 1px solid var(--lens-border);
-  background: transparent;
-  color: var(--lens-fg-secondary);
-  font: inherit;
-  font-size: 11px;
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    background var(--lens-dur-fast) var(--lens-ease-out),
-    color var(--lens-dur-fast) var(--lens-ease-out),
-    border-color var(--lens-dur-fast) var(--lens-ease-out);
-}
-.as-chip:hover {
-  background: var(--lens-bg-hover);
-  color: var(--lens-fg);
-}
-.as-chip.is-on {
-  background: var(--lens-accent-fill);
-  color: var(--lens-on-accent-fill);
-  border-color: transparent;
-}
 
 /* ── Workroom skin ───────────────────────────────────────────────────────────────────────── */
 /* A pixel room above the steps where Magic's helper works (TribeCode's Office space, made
@@ -424,4 +395,65 @@
 :root[data-motion="reduce"] .as-room-strip,
 :root[data-motion="reduce"] .as-thinking span {
   animation: none !important;
+}
+
+/* ── Keep this in mind? ──────────────────────────────────────────────────────────────────── */
+.as-keep {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: rgb(var(--lens-ink) / 0.045);
+  animation: as-keep-pop var(--lens-dur-pop) var(--lens-ease-open) both;
+}
+@keyframes as-keep-pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.as-keep-icon {
+  flex: none;
+  color: var(--lens-fg-muted);
+}
+.as-keep-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.as-keep-kicker {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--lens-fg-secondary);
+}
+.as-keep-line {
+  font-size: 12px;
+  color: var(--lens-fg);
+  overflow-wrap: anywhere;
+}
+.as-keep-btns {
+  flex: none;
+  display: flex;
+  gap: 6px;
+}
+.as-extra-actions {
+  display: flex;
+  gap: 6px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .as-keep {
+    animation: none;
+  }
+}
+:root[data-motion="reduce"] .as-keep {
+  animation: none;
+}
+
+/* Teach me as I go lives in the header as one icon toggle; on, it wears the accent wash. */
+.as-teach-btn.is-on {
+  color: var(--lens-accent-ui);
+  background: color-mix(in srgb, var(--lens-accent-ui) 14%, transparent);
 }

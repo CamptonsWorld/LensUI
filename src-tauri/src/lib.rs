@@ -445,6 +445,7 @@ pub fn run() {
             commands::browser::browser_blocking_update,
             commands::browser::browser_favicons,
             commands::browser::browser_favicons_clear,
+            commands::browser::browser_favicons_fetch,
             commands::browser::browser_sent,
             commands::browser::browser_state,
             commands::browser::browser_set_viewport,

@@ -80,11 +80,15 @@ describe("Lens Magic: wiring", () => {
     expect(bar).toContain("<LensMagicButton />");
     expect(bar).not.toContain('data-guide-id="topbar.help"');
   });
-  test("asking goes through Lens Command (its AI client, safety check and approvals)", () => {
+  test("asks run in the Agent Space through the same safety check and approvals; Command stays one tap away", () => {
     const s = read("src/lensmagic/LensMagicSurface.tsx");
+    // Campton, 2026-12-03: desktop asks move from Command into the flyout's Agent Space
+    // (docs/plans/agent-space.md wave 4). They use surfaceApi's request (ai_ask), so Lens Core's
+    // safety gate, step tokens and approvals apply exactly as in Command.
+    expect(s).toContain('import { useAiRequest as useSurfaceRequest } from "../ai/surfaceApi";');
+    expect(s).toMatch(/onApprove=\{\(id\) => void askRun\.decide\(id, true\)\}/);
+    // Command still takes Claude-through-its-app asks, Magic switched off, and "Open in Command".
     expect(s).toContain('invoke("show_command_cmd", { payload: { layout: "full", mode: "ask", text, run: true } })');
-    // The flyout never talks to an AI on its own.
-    expect(s).not.toMatch(/useAiRequest|ai_request|aiRequest\(/);
     expect(read("src/command/CommandSurface.tsx")).toContain("payload?.run");
   });
   test("the window is declared, registered and allowed", () => {
