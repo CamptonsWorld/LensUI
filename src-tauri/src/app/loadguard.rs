@@ -366,7 +366,11 @@ struct HeldLabel<'a> {
 impl<'a> HeldLabel<'a> {
     /// `None` when someone else already holds `label`.
     fn take(set: &'a Mutex<HashSet<String>>, label: &'a str) -> Option<Self> {
-        set.lock().unwrap_or_else(|e| e.into_inner()).insert(label.to_string()).then_some(Self { set, label })
+        // The lock is let go before the holder exists: a holder made and dropped while it was
+        // still held (the "already taken" case) would wait on the lock for ever in its Drop, and
+        // would take the first holder's mark away.
+        let fresh = set.lock().unwrap_or_else(|e| e.into_inner()).insert(label.to_string());
+        fresh.then(|| Self { set, label })
     }
 }
 
