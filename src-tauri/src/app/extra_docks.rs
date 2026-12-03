@@ -250,18 +250,34 @@ pub(crate) fn usable_pill(pill: (i32, i32, i32, i32), win_css: (f64, f64)) -> Op
 }
 
 /// Pure: where the pill is assumed to be (CSS px inside its window) until the page has reported
-/// it: a band along the Dock's edge, as deep as the pill (icon size + its padding), across the
-/// whole window. The main Dock has always had an estimate like this; without one an extra Dock in
-/// "When windows overlap" stayed out over maximised windows until its page's report arrived.
-pub(crate) fn fallback_pill(edge: &str, win_css: (f64, f64), icon_size: u32) -> (i32, i32, i32, i32) {
-    let depth = (win_previews::clamp_icon_size(icon_size) + 34.0).round() as i32;
+/// one that fits: as long as the main Dock's pill (`like`, CSS px; same settings, so close to the
+/// same size) and centred along the Dock's edge, the way the main Dock estimates itself. Before
+/// the main Dock has reported either, a band as deep as the pill (icon size + its padding) across
+/// the whole window. Without an estimate an extra Dock in "When windows overlap" stayed out over
+/// maximised windows until its page's report arrived. A full-width band was too eager: a window
+/// touching a bottom corner, nowhere near the icons, kept it hidden, and a hidden Dock's page
+/// never reports, so it stayed hidden.
+pub(crate) fn fallback_pill(edge: &str, win_css: (f64, f64), icon_size: u32, like: (i32, i32, i32, i32)) -> (i32, i32, i32, i32) {
     let (w, h) = (win_css.0.round().max(1.0) as i32, win_css.1.round().max(1.0) as i32);
-    let depth = depth.min(w).min(h);
+    let side = matches!(win_previews::normalize_edge(edge), "left" | "right");
+    let measured = like.2 > 0 && like.3 > 0;
+    let est_depth = (win_previews::clamp_icon_size(icon_size) + 34.0).round() as i32;
+    // (length along the edge, depth away from it), clamped to the window.
+    let (len, depth) = match (measured, side) {
+        (true, false) => (like.2, like.3),
+        (true, true) => (like.3, like.2),
+        (false, false) => (w, est_depth),
+        (false, true) => (h, est_depth),
+    };
+    let (along, across) = if side { (h, w) } else { (w, h) };
+    let len = len.clamp(1, along);
+    let depth = depth.clamp(1, across);
+    let start = (along - len) / 2;
     match win_previews::normalize_edge(edge) {
-        "top" => (0, 0, w, depth),
-        "left" => (0, 0, depth, h),
-        "right" => (w - depth, 0, depth, h),
-        _ => (0, h - depth, w, depth),
+        "top" => (start, 0, len, depth),
+        "left" => (0, start, depth, len),
+        "right" => (w - depth, start, depth, len),
+        _ => (start, h - depth, len, depth),
     }
 }
 
@@ -401,6 +417,9 @@ pub(crate) fn tick(
             (Some(r), Some(c)) => crate::app::watcher::pointer_in_rect(r, c),
             _ => false,
         };
+    // The main Dock's measured pill: the size an extra Dock's pill is assumed to have until its
+    // own page has reported one that fits.
+    let main_pill = win_previews::pill_rect_css();
     for (label, win) in app.webview_windows() {
         if !is_extra(&label) {
             continue;
@@ -421,7 +440,7 @@ pub(crate) fn tick(
         let overlap_zone = match zones.as_ref() {
             Some(z) => Some(z.overlap),
             None => {
-                let est = fallback_pill(&cfg.dock.position, win_css, cfg.dock.icon_size);
+                let est = fallback_pill(&cfg.dock.position, win_css, cfg.dock.icon_size, main_pill);
                 (est.2 > 0 && est.3 > 0).then(|| win_previews::dock_zones(&cfg.dock.position, (wp.x, wp.y), est, scale, monr).overlap)
             }
         };
@@ -433,7 +452,7 @@ pub(crate) fn tick(
         let at_edge = match zones.as_ref() {
             Some(z) => inside(&z.reveal),
             None => {
-                let est = fallback_pill(&cfg.dock.position, win_css, cfg.dock.icon_size);
+                let est = fallback_pill(&cfg.dock.position, win_css, cfg.dock.icon_size, main_pill);
                 inside(&win_previews::dock_zones(&cfg.dock.position, (wp.x, wp.y), est, scale, monr).reveal)
             }
         };
@@ -615,19 +634,32 @@ mod tests {
     #[test]
     fn hides_over_a_window_before_its_page_has_reported_the_pill() {
         // Campton's right display: Dock window 1920x760 CSS at (1920, 320), icons 40 px.
-        let est = fallback_pill("bottom", (1920.0, 760.0), 40);
-        assert_eq!(est, (0, 760 - 74, 1920, 74));
+        // The main Dock has reported a 480x64 pill.
+        let main = (720, 760 - 64, 480, 64);
+        let est = fallback_pill("bottom", (1920.0, 760.0), 40, main);
+        assert_eq!(est, (720, 760 - 64, 480, 64));
         let mon = (1920, 0, 3840, 1080);
         let z = win_previews::dock_zones("bottom", (1920, 320), est, 1.0, mon);
-        // A maximised window on that display covers the estimate; one clear of the bottom doesn't.
+        // A maximised window on that display covers the estimate; one clear of the bottom doesn't,
+        // and neither does one that only touches a bottom corner, far from the icons (the runner's
+        // terminal kept the second Dock hidden in CI with a full-width band).
         let o = (z.overlap.left, z.overlap.top, z.overlap.right, z.overlap.bottom);
         assert!(crate::app::watcher::rects_overlap(&[(1912, -8, 3848, 1088)], o));
         assert!(!crate::app::watcher::rects_overlap(&[(2200, 100, 3400, 500)], o));
-        // Every edge gets a band on its own side of the window, never larger than the window.
-        assert_eq!(fallback_pill("top", (1920.0, 760.0), 40), (0, 0, 1920, 74));
-        assert_eq!(fallback_pill("left", (760.0, 1080.0), 40), (0, 0, 74, 1080));
-        assert_eq!(fallback_pill("right", (760.0, 1080.0), 40), (760 - 74, 0, 74, 1080));
-        assert_eq!(fallback_pill("bottom", (50.0, 30.0), 40).3, 30);
+        assert!(!crate::app::watcher::rects_overlap(&[(1920, 600, 2500, 1080)], o));
+        // Side edges: the main pill's length runs down the edge, centred.
+        assert_eq!(fallback_pill("left", (760.0, 1080.0), 40, (0, 300, 64, 480)), (0, 300, 64, 480));
+        assert_eq!(fallback_pill("right", (760.0, 1080.0), 40, (696, 300, 64, 480)), (696, 300, 64, 480));
+        assert_eq!(fallback_pill("top", (1920.0, 760.0), 40, main), (720, 0, 480, 64));
+        // Nothing measured yet: a band as deep as the pill across the whole window.
+        let none = (0, 0, 0, 0);
+        assert_eq!(fallback_pill("bottom", (1920.0, 760.0), 40, none), (0, 760 - 74, 1920, 74));
+        assert_eq!(fallback_pill("top", (1920.0, 760.0), 40, none), (0, 0, 1920, 74));
+        assert_eq!(fallback_pill("left", (760.0, 1080.0), 40, none), (0, 0, 74, 1080));
+        assert_eq!(fallback_pill("right", (760.0, 1080.0), 40, none), (760 - 74, 0, 74, 1080));
+        // Never larger than the window.
+        assert_eq!(fallback_pill("bottom", (50.0, 30.0), 40, none).3, 30);
+        assert_eq!(fallback_pill("bottom", (300.0, 760.0), 40, main), (0, 760 - 64, 300, 64));
     }
 
     #[test]
