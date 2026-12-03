@@ -90,13 +90,14 @@
     "Theme": 16,
     "Theme schedule": 1,
     "Top bar": 8,
+    "Typing": 1,
     "Wallpaper & Playground": 21,
     "Widgets": 2,
     "Window frames": 8,
     "Window styling": 9,
     "Workspaces & tiling": 10
   },
-  "count": 255,
+  "count": 256,
   "entries": [
     {
       "capability": "change_settings",
