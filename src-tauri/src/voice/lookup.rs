@@ -328,7 +328,7 @@ fn get(url: &str, host: &str, minutes: u32) -> Result<(String, bool), String> {
 
 fn json(url: &str, host: &str, minutes: u32) -> Result<(Value, bool), String> {
     let (body, cached) = get(url, host, minutes)?;
-    serde_json::from_str(&body).map(|v| (v, cached)).map_err(|_| "The answer came back in a form Lens couldn't read.".to_string())
+    serde_json::from_str(&body).map(|v| (v, cached)).map_err(|_| "Lens couldn't read that answer. Try again.".to_string())
 }
 
 const WEEK: u32 = 60 * 24 * 7;
@@ -346,7 +346,7 @@ pub fn answer(route: &Route, units: &str, home: &str) -> Result<VoiceAnswer, Str
         Route::Define { word, want: Want::Spelling } => spelling(word),
         Route::Define { word, want: Want::Synonyms } => {
             let (v, cached) = json(&synonyms_url(word), DATAMUSE, WEEK)?;
-            let mut a = parse_synonyms(word, &v).ok_or_else(|| format!("No other words for \"{word}\" came back."))?;
+            let mut a = parse_synonyms(word, &v).ok_or_else(|| format!("Couldn't find other words for “{word}”."))?;
             a.cached = cached;
             a
         }
@@ -362,20 +362,20 @@ pub fn answer(route: &Route, units: &str, home: &str) -> Result<VoiceAnswer, Str
         Route::Summary { topic } => summary(topic)?,
         Route::Search { query } => {
             let (html, cached) = get(&ms::ddg_url(query), ms::DDG_HOST, 30)?;
-            let mut a = parse_search(query, &html).ok_or_else(|| format!("No results came back for \"{query}\"."))?;
+            let mut a = parse_search(query, &html).ok_or_else(|| format!("No results for “{query}”."))?;
             a.cached = cached;
             a
         }
         Route::Weather { place } => {
             let where_ = if place.is_empty() { home.trim() } else { place.as_str() };
             if where_.is_empty() {
-                return Err("Say a city, like \"weather in Paris\", or set your city on Settings › Voice.".into());
+                return Err("Say a city, like “weather in Paris”, or set your city in Settings › Voice.".into());
             }
             let (g, _) = json(&geocode_url(where_), GEOCODE, WEEK)?;
-            let p = parse_geocode(&g).ok_or_else(|| format!("Lens couldn't find a place called \"{where_}\"."))?;
+            let p = parse_geocode(&g).ok_or_else(|| format!("Lens couldn't find a place called “{where_}”."))?;
             let f = wants_fahrenheit(&p.country_code, units);
             let (v, cached) = json(&forecast_url(p.lat, p.lon, f), METEO, 10)?;
-            let mut a = parse_forecast(&p, &v, f).ok_or("The forecast came back empty.")?;
+            let mut a = parse_forecast(&p, &v, f).ok_or_else(|| format!("Couldn't get a forecast for “{}”. Try again.", p.name))?;
             a.cached = cached;
             a
         }

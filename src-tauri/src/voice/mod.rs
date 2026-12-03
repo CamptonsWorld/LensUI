@@ -283,11 +283,11 @@ pub fn detector_status() -> DetectorStatus {
 /// Downloads and unpacks the detector (after the person confirmed), then starts it.
 pub fn install_detector(confirmed: bool) -> Result<DetectorStatus, String> {
     if !confirmed {
-        return Err("Downloads need your confirmation.".into());
+        return Err("Press Download to continue.".into());
     }
     crate::media::setup::fetch_pinned(&wake::DOWNLOADS, &wake::wake_dir())?;
     if !wake::find().ready() {
-        return Err("The download finished but the detector's files weren't where Lens expected. Try again.".into());
+        return Err("The download finished, but Lens couldn't find the files. Try again.".into());
     }
     sync_detector();
     Ok(detector_status())
@@ -1133,7 +1133,7 @@ fn ask_model(q: &str, heard: String, confidence: f32, cmd: &VoiceCommand) {
         set_conversation(true);
     }
     apply_ui("ask", json!({ "text": q, "conversation": converse }));
-    done(heard, cmd, confidence, if converse { "Thinking…".into() } else { "Asking in Lens Command.".into() }, None);
+    done(heard, cmd, confidence, if converse { "Thinking…".into() } else { "Opened in Command.".into() }, None);
 }
 
 /// Instant answer (docs/plans/lens-voice.md §5.5): look it up, show the card, read the first line.
@@ -1308,7 +1308,7 @@ fn execute(cmd: VoiceCommand, heard: String, confidence: f32) {
             let route = answers::route(q).unwrap_or(answers::Route::Search { query: q.clone() });
             let web = voice().cfg.answers_web.clone();
             if route.needs_web() && web == "ask" {
-                let label = format!("Look this up on {}?", route.host());
+                let label = format!("Look this up on {}?", route.site());
                 voice().pending = Some(Pending::Answer(route.clone(), q.clone()));
                 result(ResultEvent {
                     status: "confirm",

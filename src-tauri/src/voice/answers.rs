@@ -39,6 +39,17 @@ impl Route {
         }
     }
 
+    /// The site's name as a person knows it, for the "ask first" card.
+    pub fn site(&self) -> &'static str {
+        match self {
+            Route::Define { want: Want::Synonyms, .. } => "Datamuse",
+            Route::Define { .. } => "Wiktionary",
+            Route::Summary { .. } => "Wikipedia",
+            Route::Search { .. } => "DuckDuckGo",
+            Route::Weather { .. } => "Open-Meteo",
+        }
+    }
+
     /// Spelling needs no lookup at all.
     pub fn needs_web(&self) -> bool {
         !matches!(self, Route::Define { want: Want::Spelling, .. })
@@ -300,6 +311,8 @@ mod tests {
         assert!(!Route::Define { word: "x".into(), want: Want::Spelling }.needs_web());
         assert_eq!(Route::Summary { topic: "x".into() }.host(), "en.wikipedia.org");
         assert_eq!(Route::Weather { place: String::new() }.label(), "Weather");
+        assert_eq!(Route::Summary { topic: "x".into() }.site(), "Wikipedia");
+        assert_eq!(Route::Define { word: "x".into(), want: Want::Synonyms }.site(), "Datamuse");
     }
 
     #[test]

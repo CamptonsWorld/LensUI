@@ -55,8 +55,10 @@ export function calibration(hits: number): { ticks: boolean[]; done: boolean; li
   const line = done
     ? "Lens hears you. You're set."
     : n === 0
-      ? `Say “${CALIBRATION_PHRASE}” at your normal volume.`
-      : `Heard ${n === 1 ? "once" : "twice"}. Once more${n === 1 ? ", then one more" : ""}.`;
+      ? `Say “${CALIBRATION_PHRASE}” or just “Lens” at your normal volume.`
+      : n === 1
+        ? "Heard once. Twice more."
+        : "Heard twice. Once more.";
   return { ticks: Array.from({ length: CALIBRATION_SAYS }, (_, i) => i < n), done, line };
 }
 

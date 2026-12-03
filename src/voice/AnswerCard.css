@@ -10,7 +10,7 @@
   padding: 16px;
   font-family: var(--font-sans, system-ui, sans-serif);
   color: var(--lens-fg);
-  background: var(--lens-pack-elevated, var(--lens-bg-elevated, #18181b));
+  background: var(--lens-pack-elevated, var(--lens-bg-elevated));
   border: 1px solid var(--lens-border);
   border-radius: max(8px, calc(var(--lens-radius, 8px) + 4px));
 }
@@ -195,7 +195,6 @@
 }
 
 .lva-source {
-  font-family: var(--font-mono, ui-monospace, monospace);
   font-size: 11px;
   line-height: 16px;
   color: var(--lens-fg-muted);

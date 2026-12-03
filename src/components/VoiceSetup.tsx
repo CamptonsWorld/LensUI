@@ -217,8 +217,7 @@ export function VoiceSetup({ cfg, level, save, onStatus, onClose }: VoiceSetupPr
           {det && !det.installed ? (
             <>
               <p className="cc-desc">
-                A small detector (about {det.totalMb} MB) hears “Lens” and nothing else, so the speech engine rests until you call it. Each file is checked against a
-                fingerprint built into Lens.
+                Lens needs a small download (about {det.totalMb} MB, from GitHub) to hear “Lens” and nothing else. Each file is checked before it's used.
               </p>
               <div className="lvc-actions">
                 <button type="button" className="cc-btn" disabled={fetching} onClick={getDetector}>
@@ -242,8 +241,13 @@ export function VoiceSetup({ cfg, level, save, onStatus, onClose }: VoiceSetupPr
                   </div>
                   {!c.done && hits === 0 && (
                     <p className="cc-desc">
-                      Nothing yet? Move closer, or choose{" "}
-                      <button type="button" className="cc-btn-ghost" onClick={() => save({ wake_sensitivity: "far" })}>
+                      Nothing yet? Move closer, or try{" "}
+                      <button
+                        type="button"
+                        className={`cc-btn-ghost ${cfg.wake_sensitivity === "far" ? "active" : ""}`}
+                        aria-pressed={cfg.wake_sensitivity === "far"}
+                        onClick={() => save({ wake_sensitivity: "far" })}
+                      >
                         Across the room
                       </button>
                     </p>

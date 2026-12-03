@@ -28,7 +28,7 @@ export function AnswerCard({ answer, variant = "dock", reducedMotion, onOpen, on
         </div>
         {v.image && <img className="lva-image" src={v.image} alt="" referrerPolicy="no-referrer" />}
         {onClose && (
-          <button type="button" className="lva-close" onClick={onClose} aria-label="Close">
+          <button type="button" className="lva-close" onClick={onClose} aria-label="Close answer">
             <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
               <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
             </svg>
@@ -66,16 +66,16 @@ export function AnswerCard({ answer, variant = "dock", reducedMotion, onOpen, on
         </ol>
       )}
       <footer className="lva-foot">
-        <code className="lva-source">{v.source}</code>
+        <span className="lva-source">{v.source}</span>
         <span className="lva-actions">
           {v.more && onMore && (
             <button type="button" className="lva-btn" onClick={() => onMore(v.moreAsk)}>
-              Tell me more
+              Ask Lens
             </button>
           )}
           {v.sourceUrl && (
             <button type="button" className="lva-btn" onClick={() => onOpen(v.sourceUrl!)}>
-              {answer.kind === "search" ? "All results" : "Open"}
+              {answer.kind === "search" ? "All results" : "Open page"}
             </button>
           )}
         </span>

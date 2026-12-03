@@ -197,7 +197,7 @@ pub fn find() -> Found {
 pub const DOWNLOADS: [crate::media::setup::PinnedDownload; 2] = [
     crate::media::setup::PinnedDownload {
         id: "sherpa-onnx",
-        label: "sherpa-onnx 2.0.3 for Windows (x64, speech toolkit)",
+        label: "Speech toolkit (sherpa-onnx 2.0.3, Windows)",
         url: "https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-v2.0.3-win-x64-shared-MT-Release.tar.bz2",
         approx_mb: 31,
         sha256: "1d2414ac8921f718ba3188782f80475f525a3d82eeb59cef75ceb9360fbf8182",
@@ -207,7 +207,7 @@ pub const DOWNLOADS: [crate::media::setup::PinnedDownload; 2] = [
     },
     crate::media::setup::PinnedDownload {
         id: "wake-model",
-        label: "\"Lens\" detector model (English, 3.3M parameters)",
+        label: "“Lens” detector model (English)",
         url: "https://github.com/k2-fsa/sherpa-onnx/releases/download/kws-models/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01.tar.bz2",
         approx_mb: 17,
         sha256: "f170013b4716e41b62b9bfd809687c207cef798ef9bc6534d524e17af9b6561a",
@@ -318,11 +318,17 @@ fn load_lib(path: &Path) -> Result<libloading::Library, String> {
         const LOAD_WITH_ALTERED_SEARCH_PATH: u32 = 0x0000_0008;
         unsafe { libloading::os::windows::Library::load_with_flags(path, LOAD_WITH_ALTERED_SEARCH_PATH) }
             .map(libloading::Library::from)
-            .map_err(|e| format!("The \"Lens\" detector couldn't load ({e})."))
+            .map_err(|e| {
+                eprintln!("lens voice: detector library failed to load: {e}");
+                "Lens couldn't load the “Lens” detector. Download it again in Settings › Voice.".to_string()
+            })
     }
     #[cfg(not(windows))]
     {
-        unsafe { libloading::Library::new(path) }.map_err(|e| format!("The \"Lens\" detector couldn't load ({e})."))
+        unsafe { libloading::Library::new(path) }.map_err(|e| {
+                eprintln!("lens voice: detector library failed to load: {e}");
+                "Lens couldn't load the “Lens” detector. Download it again in Settings › Voice.".to_string()
+            })
     }
 }
 
@@ -330,19 +336,20 @@ impl Spotter {
     pub fn load(found: &Found, sensitivity: &str) -> Result<Spotter, String> {
         use std::ffi::{CStr, CString};
         if !found.ready() {
-            return Err("The \"Lens\" detector isn't installed.".into());
+            return Err("The “Lens” detector isn't downloaded yet. Get it in Settings › Voice.".into());
         }
         let lib = load_lib(Path::new(&found.lib))?;
         unsafe {
             macro_rules! sym {
                 ($name:literal, $t:ty) => {
-                    *lib.get::<$t>(concat!($name, "\0").as_bytes()).map_err(|_| format!("The detector library is missing {}.", $name))?
+                    *lib.get::<$t>(concat!($name, "\0").as_bytes()).map_err(|_| "The detector's files are damaged. Download it again in Settings › Voice.".to_string())?
                 };
             }
             let version: ffi::Version = sym!("SherpaOnnxGetVersionStr", ffi::Version);
             let v = CStr::from_ptr(version()).to_string_lossy().into_owned();
             if !version_supported(&v) {
-                return Err(format!("This detector library is version {v}; Lens needs 2.0.x. Download it again from Settings › Voice."));
+                eprintln!("lens voice: detector library is version {v}, need 2.0.x");
+                return Err("Lens needs a different version of the detector. Download it again in Settings › Voice.".into());
             }
             let create: ffi::Create = sym!("SherpaOnnxCreateKeywordSpotter", ffi::Create);
             let destroy: ffi::Destroy = sym!("SherpaOnnxDestroyKeywordSpotter", ffi::Destroy);
@@ -356,7 +363,7 @@ impl Spotter {
             let free_json: ffi::FreeJson = sym!("SherpaOnnxFreeKeywordResultJson", ffi::FreeJson);
 
             let dir = Path::new(&found.model_dir);
-            let c = |p: PathBuf| CString::new(p.to_string_lossy().into_owned()).map_err(|_| "Bad model path.".to_string());
+            let c = |p: PathBuf| CString::new(p.to_string_lossy().into_owned()).map_err(|_| "Lens couldn't open the detector's folder.".to_string());
             let encoder = c(dir.join(ENCODER))?;
             let decoder = c(dir.join(DECODER))?;
             let joiner = c(dir.join(JOINER))?;
@@ -394,12 +401,12 @@ impl Spotter {
             };
             let spotter = create(&cfg);
             if spotter.is_null() {
-                return Err("The \"Lens\" detector couldn't start (its model files may be damaged).".into());
+                return Err("Lens couldn't start the detector. Its files may be damaged, so download it again in Settings › Voice.".into());
             }
             let stream = create_stream(spotter);
             if stream.is_null() {
                 destroy(spotter);
-                return Err("The \"Lens\" detector couldn't start listening.".into());
+                return Err("Lens couldn't start listening for “Lens”. Try turning it off and on in Settings › Voice.".into());
             }
             Ok(Spotter { spotter, stream, accept, is_ready, decode, reset, result_json, free_json, destroy, destroy_stream, _lib: lib, buf: Vec::with_capacity(1600) })
         }

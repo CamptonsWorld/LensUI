@@ -92,11 +92,11 @@ export function VoiceWakeSettings({ cfg, save, initialDetector }: WakeProps) {
         label="Hear “Lens” on this PC"
         desc={
           det?.listening
-            ? `Listening for “Lens”${hits ? `. Heard it ${hits === 1 ? "once" : `${hits} times`} since you opened this page.` : "."} The speech engine only starts after that, so it uses far less of your PC.`
+            ? `Listening for “Lens”${hits ? `. Heard it ${hits === 1 ? "once" : `${hits} times`} since you opened this page.` : "."} Everything else is ignored, so it uses less of your PC.`
             : det?.installed
               ? cfg.wake_detector
-                ? "Starts with the wake phrase."
-                : "Off: every bit of speech goes to the speech engine, which uses more of your PC."
+                ? "On. It works whenever the wake phrase is on."
+                : "Off: Lens checks all speech, which uses more of your PC."
               : "A small detector that hears “Lens” and nothing else, so the speech engine rests until you need it."
         }
       >
@@ -133,7 +133,7 @@ export function VoiceWakeSettings({ cfg, save, initialDetector }: WakeProps) {
           </div>
         </div>
       )}
-      <Row label="How easily it wakes" desc="Fewer false wakes, or hear you from across the room.">
+      <Row label="How easily it wakes" desc="Choose Across the room if Lens misses you. Choose Fewer false wakes if it wakes by mistake.">
         <Chips
           label="How easily it wakes"
           value={cfg.wake_sensitivity}
@@ -171,6 +171,7 @@ export function VoiceWakeSettings({ cfg, save, initialDetector }: WakeProps) {
           <button
             type="button"
             className="cc-btn-ghost"
+            aria-label="Clear wake history"
             onClick={() => {
               voiceWakeHistoryClear().catch(oops("clear the wake history"));
               setHistory([]);
@@ -189,7 +190,7 @@ export function VoiceAnswerSettings({ cfg, save }: Omit<WakeProps, "initialDetec
   return (
     <div className="lvc-section">
       <div className="lvc-section-title">Instant answers</div>
-      <Row label="Answer questions on the spot" desc="“Lens, define ephemeral”, “who was Ada Lovelace”, “google flights to Lisbon”, “weather in Paris”. Typed in Command too.">
+      <Row label="Answer questions on the spot" desc="Say “Lens, define ephemeral” or “Lens, weather in Paris”. It works typed in Command too.">
         <Toggle on={cfg.answers} label="Answer questions on the spot" onChange={(v) => save({ answers: v })} />
       </Row>
       {cfg.answers && (
@@ -198,8 +199,8 @@ export function VoiceAnswerSettings({ cfg, save }: Omit<WakeProps, "initialDetec
             label="Look things up on the web"
             desc={
               cfg.answers_web === "never"
-                ? "Never: spelling answers here, and other questions go to the AI you connected, if any."
-                : "One request per question, only to Wikipedia, Wiktionary, DuckDuckGo, Datamuse or Open-Meteo. The card names its source."
+                ? "Never: spelling stays on this PC, and other questions go to the AI you picked in Lens Magic."
+                : "One request per question, to Wikipedia, Wiktionary, DuckDuckGo, Datamuse or Open-Meteo. Each answer names its source."
             }
           >
             <Chips
@@ -213,7 +214,7 @@ export function VoiceAnswerSettings({ cfg, save }: Omit<WakeProps, "initialDetec
               onPick={(v) => save({ answers_web: v })}
             />
           </Row>
-          <Row label="Your city" desc="What “Lens, what's the weather” means.">
+          <Row label="Your city" desc="Used when you ask for the weather without a place.">
             <input className="cc-input lvc-key" aria-label="Your city" placeholder="Paris" value={cfg.weather_place} onChange={(e) => save({ weather_place: e.target.value })} />
           </Row>
           <Row label="Temperature">

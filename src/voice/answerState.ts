@@ -19,13 +19,13 @@ export interface AnswerView {
   links: AnswerLink[];
   /** Only Wikipedia's own image host is shown. */
   image: string | null;
-  /** "From Wikipedia · 240 ms", "From this PC". */
+  /** "From Wikipedia", "From Wikipedia · saved copy", "From this PC". */
   source: string;
   /** The source page, https only. */
   sourceUrl: string | null;
-  /** "Tell me more" makes sense (a topic or a word, not a search or the weather). */
+  /** "Ask Lens" makes sense (a topic or a word, not a search or the weather). */
   more: boolean;
-  /** What "Tell me more" asks the person's model. */
+  /** What "Ask Lens" asks the person's model. */
   moreAsk: string;
 }
 
@@ -43,7 +43,7 @@ export const safeHttps = (u: string | null | undefined): string | null => (u && 
 export function answerView(a: VoiceAnswer): AnswerView {
   const kind = a.kind || "summary";
   const fromPc = a.source === "This PC";
-  const timing = !fromPc && a.ms > 0 ? (a.cached ? " · saved copy" : ` · ${a.ms < 1000 ? `${a.ms} ms` : `${(a.ms / 1000).toFixed(1)} s`}`) : "";
+  const timing = !fromPc && a.cached ? " · saved copy" : "";
   const image = safeHttps(a.image);
   return {
     tag: TAGS[kind] ?? "Answer",

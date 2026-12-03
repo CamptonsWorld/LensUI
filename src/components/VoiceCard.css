@@ -280,9 +280,6 @@ form.lvc-inline {
   align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 12px;
-  border: 1px solid var(--lens-border);
-  border-radius: 8px;
 }
 
 .lvc-history ul {
@@ -329,6 +326,6 @@ form.lvc-inline {
 }
 
 .lvc-ticks span.on {
-  background: var(--lens-positive);
-  border-color: var(--lens-positive);
+  background: var(--lens-accent);
+  border-color: var(--lens-accent);
 }

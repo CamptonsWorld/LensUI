@@ -23,7 +23,7 @@ describe("instant answer card", () => {
     const v = answerView(base);
     expect(v.tag).toBe("About");
     expect(v.lines).toHaveLength(4);
-    expect(v.source).toBe("From Wikipedia · 240 ms");
+    expect(v.source).toBe("From Wikipedia");
     expect(v.image).toBe("https://upload.wikimedia.org/x.png");
     expect(v.more).toBe(true);
     expect(v.moreAsk).toBe("tell me more about Monad");
@@ -51,7 +51,7 @@ describe("instant answer card", () => {
   test("answers from this PC and saved copies say so", () => {
     expect(answerView({ ...base, kind: "spell", source: "This PC" }).source).toBe("From this PC");
     expect(answerView({ ...base, cached: true }).source).toBe("From Wikipedia · saved copy");
-    expect(answerView({ ...base, ms: 1500 }).source).toBe("From Wikipedia · 1.5 s");
+    expect(answerView({ ...base, ms: 1500 }).source).toBe("From Wikipedia");
   });
 
   test("stays long enough to read, never forever", () => {
@@ -83,7 +83,7 @@ describe("setup's Hear Lens step", () => {
   test("three ticks, then done", () => {
     expect(calibration(0).ticks).toEqual([false, false, false]);
     expect(calibration(0).line).toContain("Hey Lens");
-    expect(calibration(1).line).toBe("Heard once. Once more, then one more.");
+    expect(calibration(1).line).toBe("Heard once. Twice more.");
     expect(calibration(2).ticks).toEqual([true, true, false]);
     expect(calibration(9).done).toBe(true);
     expect(calibration(-1).ticks).toEqual([false, false, false]);
