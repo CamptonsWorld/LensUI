@@ -59,13 +59,14 @@ for (const id of presets) {
   }
 }
 if (process.env.ZEN_UI) {
-  for (const scheme of ["dark", "light"]) {
-    const p2 = await browser.newPage({ viewport: { width: 1280, height: 800 }, colorScheme: scheme });
+  // Dark only: the harness has no theme provider, so a light pack only flips text colours.
+  for (const preset of ["obsidian"]) {
+    const p2 = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     p2.on("pageerror", (e) => (failed++, console.log(`[zen] ui error: ${e}`)));
-    await p2.goto(`${base}index.html?ui=1`);
+    await p2.goto(`${base}index.html?ui=1&view=zen&preset=${preset}`);
     await p2.waitForFunction(() => window.__zen?.ready, null, { timeout: 60000 });
     await p2.waitForTimeout(1500);
-    await p2.screenshot({ path: join(shots, `studio-${scheme}.png`) });
+    await p2.screenshot({ path: join(shots, `studio-${preset}.png`) });
     await p2.close();
   }
 }

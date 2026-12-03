@@ -1,5 +1,7 @@
 // Harness for tools/parity/zen/shoot.mjs. `?preset=<id>&t=<seconds>` draws one scene full-window;
 // `?ui=1` shows the Studio's 3D scenes tab on mocked Tauri calls.
+import React from "react";
+import ReactDOM from "react-dom/client";
 import { ZEN_PRESETS, zenPresetById } from "../../../src/studio/zen/engine/presets";
 
 declare global {
@@ -30,12 +32,18 @@ async function scene() {
 }
 
 async function ui() {
-  const React = await import("react");
-  const { createRoot } = await import("react-dom/client");
-  const { ZenLab } = await import("../../../src/studio/zen/ui/ZenLab");
-  await import("../../../src/styles/global.css").catch(() => {});
-  createRoot(document.getElementById("root")!).render(React.createElement("div", { className: "lens-glass bd-studio" }, React.createElement(ZenLab, { windowControls: null })));
-  setTimeout(() => (window.__zen = { ready: true }), 1500);
+  await import("../../../src/styles/tokens.css");
+  await import("../../../src/styles/global.css");
+  const { StudioSurface } = await import("../../../src/studio/StudioSurface");
+  const { packById } = await import("../../../src/themes/packs");
+  const preset = q.get("preset") || "obsidian";
+  document.documentElement.dataset.preset = preset;
+  document.documentElement.dataset.scheme = packById(preset)?.scheme ?? "dark";
+  document.body.style.background = document.documentElement.dataset.scheme === "light" ? "#ececef" : "#000";
+  const root = document.getElementById("root")!;
+  root.style.cssText = "width:100vw;height:100vh";
+  ReactDOM.createRoot(root).render(React.createElement(StudioSurface));
+  setTimeout(() => (window.__zen = { ready: true }), 2500);
 }
 
 (q.get("ui") ? ui() : scene()).catch((e) => (window.__zen = { ready: true, error: String(e?.stack ?? e) }));

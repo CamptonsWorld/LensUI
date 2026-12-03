@@ -140,7 +140,7 @@ void main() {
 
 const DOT_VERT = /* glsl */ `
 attribute float aPhase;
-uniform float uTime; uniform float uKind; uniform vec3 uMin; uniform vec3 uSize; uniform float uScale;
+uniform float uTime; uniform float uKind; uniform vec3 uMin; uniform vec3 uSize; uniform float uScale; uniform float uPx;
 varying float vBlink;
 void main() {
   vec3 p = position;
@@ -161,7 +161,7 @@ void main() {
   }
   p = uMin + mod(p - uMin, uSize);
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
-  gl_PointSize = uScale * (40.0 / max(1.0, -mv.z));
+  gl_PointSize = uScale * uPx * (40.0 / max(1.0, -mv.z));
   gl_Position = projectionMatrix * mv;
 }`;
 
@@ -274,7 +274,14 @@ export class ZenRenderer {
     this.gl.setSize(Math.max(1, width), Math.max(1, height), false);
     this.camera.aspect = Math.max(1, width) / Math.max(1, height);
     this.camera.updateProjectionMatrix();
+    // Scenes are framed for a 16:9 screen; a narrower one (a portrait monitor) steps back.
+    this.fit = Math.pow(Math.max(1, 16 / 9 / this.camera.aspect), 0.85);
+    // Particles keep the same size relative to the picture at any resolution.
+    this.dotScale = (Math.max(1, height) * pixelRatio) / 720;
+    if (this.dots) this.dots.material.uniforms.uPx.value = this.dotScale;
   }
+  private fit = 1;
+  private dotScale = 1;
 
   /** The viewer's own look-around (drag, scroll) on top of the scene's camera. */
   setView(yaw: number, pitch: number, zoom: number) {
@@ -474,6 +481,7 @@ export class ZenRenderer {
             uMin: { value: new THREE.Vector3(b[0], b[1], b[2]) },
             uSize: { value: new THREE.Vector3(b[3] - b[0], b[4] - b[1], b[5] - b[2]) },
             uScale: { value: spec.particles.kind === "fireflies" ? 5 : 6 },
+            uPx: { value: this.dotScale },
           },
         })
       );
@@ -519,7 +527,7 @@ export class ZenRenderer {
     }
     if (this.dots) this.dots.material.uniforms.uTime.value = time;
 
-    const [x, y, z] = cameraAt(spec, plan.target, time, this.view.yaw, this.view.pitch, this.view.zoom);
+    const [x, y, z] = cameraAt(spec, plan.target, time, this.view.yaw, this.view.pitch, this.view.zoom * this.fit);
     this.camera.position.set(x, y, z);
     this.camera.lookAt(plan.target[0], plan.target[1], plan.target[2]);
     this.sky.position.copy(this.camera.position);
