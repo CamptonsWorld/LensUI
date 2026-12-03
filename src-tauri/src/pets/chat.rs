@@ -33,7 +33,7 @@ pub const MAX_WAIT_S: u64 = 20;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
-pub enum From {
+pub enum Sender {
     /// The person.
     You,
     /// Lens (the AI picked in Lens Magic).
@@ -53,10 +53,10 @@ pub enum To {
 #[serde(rename_all = "camelCase")]
 pub struct ChatMessage {
     pub id: u64,
-    pub from: From,
+    pub from: Sender,
     /// Who the person was talking to (their messages), so the window can show the thread.
     pub to: Option<To>,
-    /// The app's name for `From::App` ("Claude Code"); empty otherwise.
+    /// The app's name for `Sender::App` ("Claude Code"); empty otherwise.
     pub who: String,
     pub text: String,
     /// Unix ms.
@@ -72,7 +72,7 @@ pub struct ChatLog {
 }
 
 impl ChatLog {
-    fn push(&mut self, from: From, to: Option<To>, who: &str, text: &str, at: u64) -> Option<ChatMessage> {
+    fn push(&mut self, from: Sender, to: Option<To>, who: &str, text: &str, at: u64) -> Option<ChatMessage> {
         let text = clean(text, MAX_TEXT);
         if text.is_empty() {
             return None;
@@ -89,24 +89,24 @@ impl ChatLog {
 
     /// The person typed something, for Lens or for connected apps.
     pub fn person(&mut self, to: To, text: &str, at: u64) -> Option<ChatMessage> {
-        self.push(From::You, Some(to), "", text, at)
+        self.push(Sender::You, Some(to), "", text, at)
     }
 
     /// Lens's finished answer (the chat window streams it, then records it).
     pub fn lens(&mut self, text: &str, at: u64) -> Option<ChatMessage> {
-        self.push(From::Lens, None, "", text, at)
+        self.push(Sender::Lens, None, "", text, at)
     }
 
     /// A connected app speaks through the pet.
     pub fn app(&mut self, who: &str, text: &str, at: u64) -> Option<ChatMessage> {
-        self.push(From::App, None, if who.trim().is_empty() { "An app" } else { who }, text, at)
+        self.push(Sender::App, None, if who.trim().is_empty() { "An app" } else { who }, text, at)
     }
 
     /// The person's messages for connected apps that `app` hasn't read yet; marks them read. An app
     /// listening for the first time hears every such message still in the log.
     pub fn take_for(&mut self, app: &str) -> Vec<ChatMessage> {
         let seen = self.cursors.get(app).copied().unwrap_or(0);
-        let out: Vec<ChatMessage> = self.log.iter().filter(|m| m.id > seen && m.from == From::You && m.to == Some(To::Apps)).cloned().collect();
+        let out: Vec<ChatMessage> = self.log.iter().filter(|m| m.id > seen && m.from == Sender::You && m.to == Some(To::Apps)).cloned().collect();
         self.cursors.insert(app.to_string(), self.next);
         if self.cursors.len() > 32 {
             // Forget the app that has read least recently (by cursor) rather than grow forever.
@@ -119,7 +119,7 @@ impl ChatLog {
 
     pub fn has_unread_for(&self, app: &str) -> bool {
         let seen = self.cursors.get(app).copied().unwrap_or(0);
-        self.log.iter().any(|m| m.id > seen && m.from == From::You && m.to == Some(To::Apps))
+        self.log.iter().any(|m| m.id > seen && m.from == Sender::You && m.to == Some(To::Apps))
     }
 
     pub fn history(&self) -> Vec<ChatMessage> {

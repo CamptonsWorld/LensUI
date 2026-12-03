@@ -75,7 +75,7 @@ body:has(.pmk) {
   background: var(--lens-accent-fill);
   color: var(--lens-on-accent-fill);
 }
-.pmk-close {
+.pmk-head .pmk-close {
   position: absolute;
   right: 18px;
   top: 16px;

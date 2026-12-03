@@ -60,7 +60,7 @@ export function personalityLine(name: string, p: PetPersonality): string {
   return `${name} ${list}.`;
 }
 
-/** File names for Save the full set (docs/pet.md §4): the sheet and the pet. */
+/** File names for Save the set (docs/pet.md §4): the sheet and the pet. */
 export function setFileNames(spec: PetSpec): { png: string; pet: string } {
   const slug = spec.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || spec.id || "pet";
   return { png: `${slug}-set.png`, pet: `${slug}.lenspet` };

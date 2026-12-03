@@ -37,7 +37,7 @@ import {
   soulPrompt,
 } from "../../pets/studio/studio";
 import { LIMITS } from "../../pets/art/validate";
-import { quiet } from "../../ui/oops";
+import { oops, quiet } from "../../ui/oops";
 import "./petsPage.css";
 
 interface Notice {
@@ -234,9 +234,9 @@ export const PetsPage: React.FC<PageProps> = ({ section, config, updateConfig })
 
       <Section id="make" title="Make a pet" summary="Starters, Roll, Describe, Tweak" forceOpen={section === "make"}>
         <div className="pets-maker-row">
-          <span>Make one step by step, full screen, and see every pose it has.</span>
-          <Button size="sm" icon={<Maximize2 size={13} aria-hidden />} onClick={() => void invoke("open_surface", { label: "petmaker" }).catch(quiet)}>
-            Open the Pet maker
+          <span>Make a pet step by step, and see every pose it has.</span>
+          <Button size="sm" icon={<Maximize2 size={13} aria-hidden />} onClick={() => void invoke("open_surface", { label: "petmaker" }).catch(oops("open the Pet maker"))}>
+            Open Pet maker
           </Button>
         </div>
         <PetStudio

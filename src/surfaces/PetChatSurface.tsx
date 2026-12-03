@@ -147,8 +147,13 @@ export const PetChatSurface: React.FC = () => {
         onConsent: (prov: ProviderInfo) => new Promise<boolean>((answer) => setConsent({ label: prov.label, answer })),
       });
       setConsent(null);
-      const m = await invoke<ChatMessage | null>("pet_chat_lens_reply", { text: reply.trim() }).catch(() => null);
-      if (m) setLog((l) => addMessage(l, m));
+      // If Lens couldn't keep the answer, it still shows here (it just won't be there next time the chat opens).
+      const kept = await invoke<ChatMessage | null>("pet_chat_lens_reply", { text: reply.trim() }).catch((e: unknown) => {
+        console.warn("[lens] pet chat: couldn't keep the answer", e);
+        return null;
+      });
+      const m = kept ?? { id: Date.now(), from: "lens" as const, who: "", text: reply.trim(), at: Date.now() };
+      if (m.text) setLog((l) => addMessage(l, m));
       void emitPresence({ state: "done", at: Date.now() });
     } catch (e) {
       setConsent(null);

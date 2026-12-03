@@ -30,7 +30,7 @@ replace the pet they have now.
    make a twin.
 2. **As a file**: save the JSON as `<name>.lenspet` and tell the person to open Settings › Pets › Your pets ›
    Import. A `.lenspet` is the PetSpec, pretty-printed.
-3. **In Lens itself**: the person can paste your description into the Pet maker's "Describe it" step.
+3. **In Lens itself**: the person can paste your description into the Pet maker's first step, Start.
 
 ## 3. Route A: the PetSpec
 
@@ -88,7 +88,7 @@ Paint only when Route A can't make the creature. A painted set keeps Lens's pose
 reacts to Lens Magic (thinks, looks up for an OK, is pleased when done).
 
 **Start from Lens's own sheet.** In Lens, open the Pet maker, make the closest pet you can, and on the last
-step press **Save the full set**. You get `<name>-set.png` (every pose, in the layout below) and
+step press **Save the set**. You get `<name>-set.png` (every pose, in the layout below) and
 `<name>.lenspet`. Paint over the PNG and you are already on the grid, in the right order, with the right
 number of frames.
 

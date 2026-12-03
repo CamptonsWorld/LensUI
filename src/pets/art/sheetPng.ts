@@ -4,6 +4,7 @@
 
 import { PET_POSES, type PetPose, type PetSpec } from "../types";
 import { buildSheet } from "./render";
+import { generateFrames } from "./generate";
 
 export interface SetLayout {
   /** Cell size in px. */
@@ -16,15 +17,16 @@ export interface SetLayout {
 
 /** The layout of a pet's full set: what `sheet.rows` and `sheet.frames` should say for it. */
 export function setLayout(spec: PetSpec): SetLayout {
-  const sh = buildSheet(spec);
+  // The same frames buildSheet lays out, without needing a canvas.
+  const f = generateFrames(spec);
   const rows = {} as Record<PetPose, number>;
   const frames = {} as Record<PetPose, number>;
   PET_POSES.forEach((p, i) => {
     rows[p] = i;
-    frames[p] = sh.cells[p].length;
+    frames[p] = f.poses[p].length;
   });
   const cols = Math.max(...PET_POSES.map((p) => frames[p]));
-  return { frame: sh.size, rows, frames, width: cols * sh.size, height: PET_POSES.length * sh.size };
+  return { frame: f.size, rows, frames, width: cols * f.size, height: PET_POSES.length * f.size };
 }
 
 /** The full set as a PNG blob, or null where there is no canvas (tests). */

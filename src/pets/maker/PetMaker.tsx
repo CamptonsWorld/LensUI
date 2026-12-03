@@ -21,7 +21,7 @@ import "./maker.css";
 const POSE_WORDS: Record<PetPose, string> = {
   idle: "Idle", blink: "Blink", look: "Look around", lookUp: "Look up", walk: "Walk", run: "Run", sit: "Sit", sleep: "Sleep",
   jump: "Jump", fall: "Fall", land: "Land", drag: "Carried", climb: "Climb", think: "Think", work: "Work", ask: "Needs you",
-  happy: "Happy", oops: "Oops", wave: "Wave", petted: "Petted",
+  happy: "Happy", oops: "Startled", wave: "Wave", petted: "Petted",
 };
 
 export interface PetMakerProps {
@@ -124,7 +124,7 @@ export const PetMaker: React.FC<PetMakerProps> = ({ start, aiOn, onAdopt, onKeep
             {last ? (
               <div className="pmk-finish">
                 <Button variant="ghost" onClick={() => void onKeep(draft)}>
-                  Keep in Your pets
+                  Keep it
                 </Button>
                 <Button variant="primary" pending={busy} onClick={() => void onAdopt(draft, nameEdited)}>
                   Adopt {draft.name}
@@ -191,7 +191,7 @@ const StartStep: React.FC<{ draft: PetSpec; aiOn: boolean; onPick: (s: PetSpec) 
       </div>
       <div className="pmk-actions">
         <Button icon={<Dices size={14} aria-hidden />} onClick={() => onPick(rollPet(newSeed()))}>
-          Roll a new one
+          Roll again
         </Button>
       </div>
       <div className="pmk-describe">
@@ -339,7 +339,7 @@ const MeetStep: React.FC<{ draft: PetSpec; onName: (name: string) => void }> = (
       </div>
       <div className="pmk-actions">
         <Button variant="ghost" icon={<Download size={14} aria-hidden />} onClick={() => void saveSet()}>
-          Save the full set
+          Save the set
         </Button>
         <span className="pmk-fine">{saved ?? "A picture of every pose to paint over, and the pet's file to send back."}</span>
       </div>

@@ -159,7 +159,7 @@ for it back).
 | **2. On the desktop** | Rust: `PetConfig` in config.rs (off by default), the pet window (transparent, click-through except the pet, never focused, hidden from capture, per display), the calm-down environment (full screen, games, DND, battery, idle), floors from the Dock and Top Bar rects and window tops, capability and invoker entries. Frontend: `PetSurface`. | PR 22 (done; Rust feeds the pointer only near the pet) |
 | **3. Studio and making** | Settings › Pets (Simple and Advanced), the Pet studio, Describe it (Lens Magic + keyword fallback), MCP tools and resource, `.lenspet` import/export, the control catalogue entries. | PR 22 (done) |
 | **4. Polish and QA** | Art pass on every starter, perf rig numbers per level, multi-display, light and dark, reduced motion, finishes, a real-PC test list for Campton. | |
-| **5. Pet maker, pet.md, pet chat** | A full-screen Pet maker (step by step, ends on the full set of poses, Save the full set), `docs/pet.md` for anyone's agent (also served as `lens://pet/spec`), and a pet chat window (talk to Lens Magic or to an app connected over MCP, through the pet). See §10. | In progress (branch `claude/project-thread-ls09qb`) |
+| **5. Pet maker, pet.md, pet chat** | A full-screen Pet maker (step by step, ends on the full set of poses, Save the set), `docs/pet.md` for anyone's agent (also served as `lens://pet/spec`), and a pet chat window (talk to Lens Magic or to an app connected over MCP, through the pet). See §10. | In progress (branch `claude/project-thread-ls09qb`) |
 
 ### 7.1 Test on a real PC (Campton)
 
@@ -270,7 +270,7 @@ run (VOICE_AND_STYLE §6, "Simple first runs").
 **Design.**
 
 - Its own window, `petmaker` (lazy, built on first use), filling the work area of the display it was opened from.
-  Opened from Settings › Pets (Make a pet › Open the Pet maker), the pet's menu (Make a pet…) and the control
+  Opened from Settings › Pets (Make a pet › Open Pet maker), the pet's menu (Make a pet…) and the control
   catalogue. `Esc` or × closes it; nothing is saved until Adopt or Keep.
 - A big stage on the left: the pet at a whole-number zoom, on a strip of matte desk, cycling idle, walk and sit. Every
   change shows at once (P7).
@@ -281,8 +281,7 @@ run (VOICE_AND_STYLE §6, "Simple first runs").
   3. **Colours**: body, accent, belly and accessory, from Lens's swatches or any colour.
   4. **Details**: ears, tail, head, back, marking, eyes, accessory, each as a row of chips.
   5. **Personality**: the five sliders, with the stage showing what it will do (walks more, naps more).
-  6. **Meet**: the name, then **the full set**: every pose, animated, in one sheet. Adopt (heavy press, Undo in
-     Settings), Keep in Your pets, Save the full set (`<name>-set.png` in the layout of docs/pet.md §4.1 plus
+  6. **Meet**: the name, then **the full set**: every pose, animated, in one sheet. Adopt (heavy press, with Undo), Keep it, Save the set (`<name>-set.png` in the layout of docs/pet.md §4.1 plus
      `<name>.lenspet`).
 - Code: `src/pets/maker/` (pure step model `maker.ts`, `PetMaker.tsx`, `maker.css`), surface
   `src/surfaces/PetMakerSurface.tsx`, sheet export `src/pets/art/sheetPng.ts`.

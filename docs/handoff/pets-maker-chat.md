@@ -13,22 +13,26 @@ Keep this current as work lands, so another session (or Campton's PC) can pick i
 
 - [x] Plan written (pets.md §10, decisions D4-D6, study log)
 - [x] `docs/pet.md` written; `lens://pet/spec` serves it (spec_resource.md removed)
-- [ ] Painted sheets on the pet's grid drawn crisp (render.ts)
-- [ ] Rust: `pets/chat.rs` (log, per-app cursors), commands, `lens_pet_say` / `lens_pet_listen`
-- [ ] Windows `petmaker` and `petchat` (tauri.conf, LAZY_LABELS, capabilities, main.tsx)
-- [ ] Pet maker UI (`src/pets/maker/`), Save the full set
-- [ ] Pet chat UI (`src/pets/chat/`), pet menu rows, bubbles
-- [ ] Docs: PETS.md, MCP.md, LENS_FOR_AGENTS.md, catalogue
-- [ ] Tests, voice check, PR
+- [x] Painted sheets on the pet's grid drawn crisp (render.ts)
+- [x] Rust: `pets/chat.rs` (log, per-app cursors), commands, `lens_pet_say` / `lens_pet_listen`
+- [x] Windows `petmaker` and `petchat` (tauri.conf, LAZY_LABELS, capabilities, main.tsx)
+- [x] Pet maker UI (`src/pets/maker/`), Save the set
+- [x] Pet chat UI (`src/pets/chat/`), pet menu rows, bubbles
+- [x] Docs: PETS.md, MCP.md, LENS_FOR_AGENTS.md, catalogue
+- [x] Tests (bun: full suite green locally), voice check (lens-voice + lint:voice), screenshots (tools/parity/pets/maker.mjs)
+- [ ] PR open, CI green (Rust only compiles in CI here: no GTK in the cloud container), merged
+- [ ] Tried on a real PC
 
 ## How to test (once built)
 
-1. Settings › Pets › Make a pet › Open the Pet maker. Walk all six steps; Adopt at the end.
-2. On the last step press Save the full set: a PNG with 20 rows and a .lenspet land in Downloads.
+1. Settings › Pets › Make a pet › Open Pet maker. Walk all six steps; Adopt at the end.
+2. On the last step press Save the set: a PNG with 20 rows and a .lenspet land in Downloads.
 3. Click the pet › Chat with <name>. Ask Lens something; the pet thinks, then is pleased.
 4. Turn on MCP (Settings › Lens Magic), connect Claude Code, switch the chat to Connected apps, type a message, and
    ask Claude Code to call `lens_pet_listen` then `lens_pet_say`. The answer shows in the chat and as a bubble.
 
 ## Next steps / notes
 
-- (filled in as work lands)
+- Rust could not be compiled in the cloud container (no GTK); `pets/chat.rs`'s pure parts were tested in a scratch crate. Watch the first CI run for compile errors in `pets/chat.rs` (Tauri commands), `control/tools.rs` and `control/lens.rs`.
+- Not done yet: a control catalogue entry to open the Pet maker; a "keep chats" switch; Lens doing things from the pet chat (D6).
+- Screenshots: /mnt/project-files/pets-maker-chat/ (project files), made with `node tools/parity/build.mjs && node tools/parity/pets/maker.mjs`.
