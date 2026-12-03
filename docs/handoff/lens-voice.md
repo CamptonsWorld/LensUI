@@ -7,6 +7,7 @@ _Last updated 3 December 2026. Keep this current; a new session should be able t
 - **Built, not yet run on a real PC:** Waves 1 and 2 of [docs/plans/lens-voice.md](../plans/lens-voice.md) (Campton chose
   "both together"): instant answers and the always-on "Lens" detector.
 - **PR:** CamptonsWorld/LensUI PR 30, branch `claude/project-thread-os13nd`.
+- **Voice check:** pass (lens-voice agent fixes applied, `lint:voice` clean). Rust 1648 and bun 2229 tests pass.
 - **Contract and how it works:** [docs/VOICE.md](../VOICE.md) › "The "Lens" detector and instant answers".
 
 ## Map
