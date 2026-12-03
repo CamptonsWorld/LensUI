@@ -147,7 +147,7 @@ const now = Date.parse("2026-11-26T17:00:00Z");
 const answer = (data: unknown) => ({ status: 200, data, fromCache: true, stale: false, offline: false, fetchedMs: now - 45_000 });
 
 const brainText: Record<string, string> = {
-  "docs/brain/IDENTITY.md": "# Lens identity: mission, brand and design philosophy\n\n## 1. Mission\n\n**Make Windows calm, beautiful and yours, with an assistant you can trust, for free.**\n\n### The promises (non-negotiable)\n\n1. **Free and open source.** MIT licensed.\n2. **Local-first and private.** Nothing is uploaded without a step you take.\n3. **Reversible.** Every change Lens makes to Windows is undone by Remove all.\n\n## 3. Brand and aesthetic\n\n- **Obsidian monochrome chrome.** Matte, not glossy.\n- **Colour is earned.** The Lens cloud is the one colour moment.\n",
+  "docs/brain/IDENTITY.md": "# Lens identity: mission, brand and design philosophy\n\n## 1. Mission\n\n**Make Windows calm, beautiful and yours, with a little magic everywhere, for free.**\n\n### The promises (non-negotiable)\n\n1. **Free and open source.** MIT licensed.\n2. **Local-first and private.** Nothing is uploaded without a step you take.\n3. **Reversible.** Every change Lens makes to Windows is undone by Remove all.\n\n## 3. Brand and aesthetic\n\n- **Obsidian monochrome chrome.** Matte, not glossy.\n- **Colour is earned.** The Lens cloud is the one colour moment.\n",
   "DESIGN.md": "# Lens — Living Design Document\n\n## 5. Motion & Feel\n\n### 5.2 Press weights\n\n| Weight | Use for | Press-in |\n|---|---|---|\n| light | rows, tabs | fill steps one shade |\n| medium | buttons | scale 0.97, 1 px |\n| heavy | primary, destructive | scale 0.955, 1.5 px |\n",
 };
 

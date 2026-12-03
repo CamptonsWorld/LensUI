@@ -32,6 +32,7 @@ The **Claim** column holds a fragment of the sentence, exactly as written; the l
 | `Nothing beyond the download` | PRIVACY | Code: the speed test downloads a file from the server you pick (`coreapps` speed test). |
 | `Lens itself sends nothing` | PRIVACY | Code: Discord activity goes over the local Discord IPC pipe (`src-tauri/src/music/discord.rs`). |
 | `no telemetry, ever` | README, site, in-app (Lens Magic) | **test** `networkInventory.test.ts`: no analytics or account host is in the code. Lens Magic has no memory of past requests (`src-tauri/src/ai/magic.rs` holds only the routines and skills you write, and has no network code: `magic_store_has_no_network_code`). |
+| `Lens never adds to it without asking` | in-app (`src/lensmagic/brand.ts` `MAGIC_LIVING_NOTE`, Lens Magic › Living notes) | **test** `livingContext.test.ts`: only the `ai_living_set` command (the person's Save) calls `living::save`, no AI tool touches the notes, and the switch is off by default; `src-tauri/src/ai/living.rs` has no network code (`living_notes_have_no_network_code`). |
 | `never shown, logged or exported` | in-app (Lens Magic) | **test** `src-tauri/src/ai/secrets.rs` (`never_printed`, `validation_never_echoes`): a key has no serialiser, prints redacted and is never returned. |
 | `never touch user files outside` | README (contributing) | A rule for contributors, not a product claim. |
 

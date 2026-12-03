@@ -2,7 +2,7 @@
 
 > **What this is.** The one place that says how Lens looks, moves and behaves, and why. Every surface (the Docks, the Top Bar, Settings, Quick settings, Search, the Launcher, Overview, Command, Magic, the Lens apps and the native Win32 overlays) follows it, so Lens feels like one calm desktop instead of a pile of features.
 >
-> **How to read it.** Start with §1, the ten principles: they decide every case this document doesn't spell out. §2 to §7 are the rules for each part, and §8 is the check before you ship. Mission, brand and the promises Lens keeps are in [`docs/brain/IDENTITY.md`](docs/brain/IDENTITY.md); where the two disagree, IDENTITY wins and this file gets fixed. Agents also obey [`AGENTS.md`](AGENTS.md).
+> **How to read it.** Start with §1, the ten principles: they decide every case this document doesn't spell out. §2 to §7 are the rules for each part, and §8 is the check before you ship. Mission, brand and the promises Lens keeps are in [`docs/brain/IDENTITY.md`](docs/brain/IDENTITY.md); where the two disagree, IDENTITY wins and this file gets fixed. Agents also obey [`AGENTS.md`](AGENTS.md). How Lens sounds, and the style every page keeps, is [`docs/VOICE_AND_STYLE.md`](docs/VOICE_AND_STYLE.md).
 >
 > **How to change it.** Change this file in the same PR as the decision or the code that sets a new rule. Keep section numbers stable: code and tests cite them (`§3.7`, `§4.1`, `§5.0`–`§5.5`).
 
@@ -156,6 +156,13 @@ Ten rules. When a case isn't covered below, the principle decides it. Each one h
     (`src-tauri/windows/hooks.nsh`). The uninstaller removes them; the installer smoke test checks
     both ways. The MSI has neither, so the Dock pin is its way in;
   - the first-run welcome, which still opens Lens Browser once after setup.
+
+- **Lens Magic's work has one home: the Agent Space** (`src/lensmagic/agent/AgentSpace.tsx`,
+  plan in `docs/plans/agent-space.md`). Any run with steps (a routine, a desktop ask, a Lens Browser
+  task) shows its goal, steps, the one "Needs your OK", the answer and who answered in that one
+  contained column, with Pause and Stop always in its header. Never draw an agent's steps, chips or
+  approvals loose over a page or in a second timeline. Skins (Matte, Workroom) change paint, never
+  layout.
 
 ### 3.9 Flyouts wear the Dock's style
 - **One set.** The Dock's finish (`dock.finish`, the material) and rim (`dock.edge`) are not only the Dock's: every menu and flyout of the desktop wears them too. The Top Bar, Quick settings (from the bar or the Dock), the launcher, search, the widget drawer, the desktop drawer and its tab, Overview, notifications, Lens Mini, the edge shelf, Magic at the pointer, Magic Search, the selection bar, Lens Magic, Magic Start, the size flyout, and the Dock's own menus and previews. Pick Saddle and the whole desktop is stitched leather; pick Paper and every flyout is paper.
@@ -354,6 +361,7 @@ Lens runs on desks with two, three or more displays, often at different scaling 
 - Plain, short, honest. Say what happens and what it changes ("Moves 2.3 GB to the Recycle Bin"), not marketing.
 - No exclamation marks, no "Oops", no "simply". Name things by what people call them ("Settings", "the Dock on your other display"), never by internal ids (`dock-1920_0`, `settings-host`).
 - The product is **Lens**; the AI brand is **Lens Magic** (helpful everywhere, any model, local, no telemetry). Naming rules are in [IDENTITY §2](docs/brain/IDENTITY.md#2-naming).
+- **The voice, in full, is [`docs/VOICE_AND_STYLE.md`](docs/VOICE_AND_STYLE.md):** how Lens sounds, how it talks about its AI (never "an AI beside the page that asks before it acts"), the words it avoids, copy patterns for every kind of surface, and the page-by-page style Campton keeps asking for. Check every string against it; `bun run lint:voice` catches the worst phrases.
 
 ---
 
@@ -369,7 +377,7 @@ A surface or change is ready when every line holds:
 - [ ] **Light and dark,** and at least one light theme and one dark theme from the packs.
 - [ ] **Finishes:** a flyout on the desktop is in the flyout-finish list and reads well in a light material (Paper) and a dark one (Saddle), with a rim (§3.9).
 - [ ] **Undo:** anything it changes can be undone, and Windows changes are in the change registry (P7, AGENTS.md).
-- [ ] **Words:** plain, honest, no internal names (§7).
+- [ ] **Words:** plain, honest, no internal names, and the voice check in [VOICE_AND_STYLE.md §9](docs/VOICE_AND_STYLE.md#9-the-voice-check) passes (§7).
 - [ ] **Proof:** tests for the logic, a golden or parity scene for the look where one exists, and the PR says what was checked on a real PC and what was not (P10).
 - [ ] **Starts clean:** the Windows start-up smoke passes, start-up stays inside its budget, and nothing new shows before the switch (§9, §9.4).
 

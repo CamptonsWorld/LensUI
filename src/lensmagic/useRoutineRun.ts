@@ -13,6 +13,7 @@ export function useRoutineRun() {
     asks,
     run: (id: string) => r.track(() => magicRunRoutine(id)),
     decide: r.decide,
+    cancel: r.cancel,
     reset: r.reset,
   };
 }

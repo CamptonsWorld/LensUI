@@ -123,6 +123,7 @@ fn run(provider: &dyn Provider, req: &AiRequest, privacy: PrivacyMode, rec: &Rec
         privacy,
         max_tokens: 512,
         system_extra: String::new(),
+        living_notes: false,
         approval_timeout: Duration::from_millis(400),
     };
     run_request("ai-test-1", req, &deps).0
@@ -138,6 +139,7 @@ fn deps_for<'a>(rec: &'a Recorder, host: &'a Host, cancel: &'a AtomicBool) -> Ru
         privacy: PrivacyMode::LocalOnly,
         max_tokens: 512,
         system_extra: String::new(),
+        living_notes: false,
         approval_timeout: Duration::from_millis(400),
     }
 }
@@ -699,6 +701,7 @@ fn one_steps_token_cannot_approve_another_step_of_the_same_plan() {
         privacy: PrivacyMode::AllowCloud,
         max_tokens: 512,
         system_extra: String::new(),
+        living_notes: false,
         approval_timeout: Duration::from_millis(400),
     };
     run_request("ai-test-plan", &ask("quiet down and lock up", true), &deps);

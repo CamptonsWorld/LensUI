@@ -145,6 +145,7 @@ pub fn field_label(field: &str) -> &'static str {
         "files" => "the files you attached",
         "page_text" => "the page text",
         "shelf_text" => "your Shelf items",
+        "living_notes" => "your living notes",
         _ => "other context",
     }
 }
@@ -169,7 +170,7 @@ mod tests {
         assert_eq!(list_fields(&["window_title", "selection", "clipboard"]), "the window title, your selected text and your clipboard");
         assert_eq!(list_fields(&[]), "");
         // Every field the context can carry has a name of its own; no key leaks through.
-        for f in ["app_name", "window_title", "url", "selection", "clipboard", "files", "page_text", "shelf_text"] {
+        for f in ["app_name", "window_title", "url", "selection", "clipboard", "files", "page_text", "shelf_text", "living_notes"] {
             let l = field_label(f);
             assert!(l != "other context" && !l.contains('_'), "{f}");
         }

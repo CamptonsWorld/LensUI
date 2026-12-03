@@ -1,0 +1,427 @@
+/* The Agent Space (docs/plans/agent-space.md). One contained column on a solid matte plate:
+   hairline border, depth from a luminance step, no blur, no glow (DESIGN.md §2.1, §3.9).
+   Colour is earned: the accent only on the progress fill and the one primary button; amber only
+   on "Needs your OK"; emerald and rose only on a step's glyph. Opens on the spring, closes soft
+   (§5.0). Skins change paint, never layout: data-as-skin="matte" | "workroom". */
+
+.as {
+  --as-pad: 14px;
+  --as-gap: 10px;
+  --as-amber: #fbbf24;
+  display: flex;
+  flex-direction: column;
+  gap: var(--as-gap);
+  min-width: 0;
+  padding: var(--as-pad);
+  border: 1px solid var(--lens-border);
+  border-radius: var(--lens-radius);
+  background: var(--lens-bg-elevated);
+  color: var(--lens-fg);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  animation: as-panel-in var(--lens-dur-open) var(--lens-ease-open) both;
+}
+:root[data-scheme="light"] .as {
+  --as-amber: #b45309;
+}
+.as.is-compact {
+  --as-pad: 12px;
+  --as-gap: 8px;
+}
+
+@keyframes as-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(var(--lens-enter-scale));
+  }
+}
+
+/* ── Header ──────────────────────────────────────────────────────────────────────────────── */
+.as-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+.as-orb {
+  flex: none;
+  margin-top: 1px;
+}
+.as-head-text {
+  flex: 1;
+  min-width: 0;
+}
+.as-goal {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--lens-fg);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.as-now {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: var(--lens-fg-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.as[data-phase="waiting"] .as-now {
+  color: var(--as-amber);
+}
+.as-head-side {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.as-time {
+  margin-right: 4px;
+  font-size: 10.5px;
+  color: var(--lens-fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Progress ────────────────────────────────────────────────────────────────────────────── */
+.as-track {
+  position: relative;
+  height: 3px;
+  border-radius: 2px;
+  background: rgb(var(--lens-ink) / 0.08);
+  overflow: hidden;
+}
+.as-fill {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  background: var(--lens-accent-ui);
+  transition: transform var(--lens-dur-slow) var(--lens-ease-out);
+}
+.as[data-phase="thinking"] .as-fill {
+  transform: scaleX(0.18) !important;
+  animation: as-track-think 1.6s var(--lens-ease-in-out) infinite alternate;
+}
+@keyframes as-track-think {
+  to {
+    transform: translateX(455%) scaleX(0.18);
+  }
+}
+
+/* ── Steps ───────────────────────────────────────────────────────────────────────────────── */
+.as-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 260px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.as.is-compact .as-steps {
+  max-height: 180px;
+}
+.as-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 6px 6px;
+  border-radius: 8px;
+  animation: as-step-in var(--lens-dur-pop) var(--lens-ease-open) both;
+}
+@keyframes as-step-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.as-step.is-running,
+.as-step.is-waiting {
+  background: rgb(var(--lens-ink) / 0.045);
+}
+.as-glyph {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  border: 1px solid var(--lens-border);
+  background: rgb(var(--lens-ink) / 0.03);
+  color: var(--lens-fg-muted);
+}
+.as-step.is-ok .as-glyph {
+  color: var(--lens-positive);
+}
+.as-step.is-failed .as-glyph {
+  color: var(--lens-danger);
+}
+.as-step.is-waiting .as-glyph {
+  color: var(--as-amber);
+}
+.as-step.is-running .as-glyph {
+  color: var(--lens-fg);
+}
+.as-spin {
+  animation: as-spin 0.9s linear infinite;
+}
+@keyframes as-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.as-step-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding-top: 2px;
+}
+.as-step-label {
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--lens-fg);
+}
+.as-step.is-queued .as-step-label,
+.as-step.is-skipped .as-step-label {
+  color: var(--lens-fg-secondary);
+}
+.as-step-detail {
+  font-size: 11px;
+  color: var(--lens-fg-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.as-teach {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  margin-top: 3px;
+  padding: 5px 7px;
+  border-radius: 6px;
+  background: rgb(var(--lens-ink) / 0.04);
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--lens-fg-secondary);
+}
+.as-teach svg {
+  flex: none;
+  margin-top: 2px;
+}
+.as-undo {
+  flex: none;
+  align-self: center;
+}
+
+.as-thinking {
+  display: flex;
+  gap: 5px;
+  padding: 6px 2px;
+}
+.as-thinking span {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--lens-fg-muted);
+  animation: as-dot 1.2s var(--lens-ease-in-out) infinite;
+}
+.as-thinking span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.as-thinking span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes as-dot {
+  50% {
+    opacity: 0.3;
+    transform: translateY(-2px);
+  }
+}
+
+/* ── Needs your OK ───────────────────────────────────────────────────────────────────────── */
+.as-ok {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 10px 10px 12px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--as-amber) 45%, var(--lens-border));
+  background: color-mix(in srgb, var(--as-amber) 7%, transparent);
+  animation: as-ok-pop var(--lens-dur-pop) var(--lens-ease-open) both;
+}
+@keyframes as-ok-pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(var(--lens-enter-scale));
+  }
+}
+.as-ok-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.as-ok-kicker {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--as-amber);
+}
+.as-ok-what {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--lens-fg);
+}
+.as-ok-btns {
+  flex: none;
+  display: flex;
+  gap: 6px;
+}
+
+/* ── Answer and footer ───────────────────────────────────────────────────────────────────── */
+.as-answer {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--lens-fg-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.as-answer.is-clamped {
+  max-height: 168px;
+  overflow-y: auto;
+}
+.as-by {
+  margin: -2px 0 0;
+  font-size: 10.5px;
+  color: var(--lens-fg-muted);
+}
+.as-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.as-foot:empty {
+  display: none;
+}
+.as-steer {
+  flex: 1 1 200px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 3px 3px 3px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--lens-border);
+  background: rgb(var(--lens-ink) / 0.03);
+  transition: border-color var(--lens-dur-fast) var(--lens-ease-out);
+}
+.as-steer:focus-within {
+  border-color: var(--lens-border-strong);
+}
+.as-steer input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--lens-fg);
+  font: inherit;
+  font-size: 12px;
+}
+.as-steer input::placeholder {
+  color: var(--lens-fg-muted);
+}
+.as-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--lens-border);
+  background: transparent;
+  color: var(--lens-fg-secondary);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background var(--lens-dur-fast) var(--lens-ease-out),
+    color var(--lens-dur-fast) var(--lens-ease-out),
+    border-color var(--lens-dur-fast) var(--lens-ease-out);
+}
+.as-chip:hover {
+  background: var(--lens-bg-hover);
+  color: var(--lens-fg);
+}
+.as-chip.is-on {
+  background: var(--lens-accent-fill);
+  color: var(--lens-on-accent-fill);
+  border-color: transparent;
+}
+
+/* ── Workroom skin ───────────────────────────────────────────────────────────────────────── */
+/* A pixel room above the steps where Magic's helper works (TribeCode's Office space, made
+   small). The strip holds four frames side by side; steps() slides it on transform only. */
+.as-room {
+  position: relative;
+  margin: calc(var(--as-pad) * -1) calc(var(--as-pad) * -1) 0;
+  aspect-ratio: 128 / 36;
+  overflow: hidden;
+  border-bottom: 1px solid var(--lens-border);
+  border-radius: var(--lens-radius) var(--lens-radius) 0 0;
+}
+.as-room-strip {
+  display: block;
+  width: 400%;
+  height: 100%;
+  image-rendering: pixelated;
+  animation: as-room-frames 1.2s steps(4) infinite;
+}
+.as-room[data-state="idle"] .as-room-strip {
+  animation-duration: 4s;
+}
+.as-room[data-state="acting"] .as-room-strip {
+  animation-duration: 0.6s;
+}
+@keyframes as-room-frames {
+  to {
+    transform: translateX(-100%);
+  }
+}
+.as[data-as-skin="workroom"] .as-steps {
+  font-family: var(--font-sans);
+}
+.as[data-as-skin="workroom"] .as-glyph {
+  border-radius: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .as,
+  .as-step,
+  .as-ok,
+  .as-spin,
+  .as-thinking span,
+  .as-room-strip,
+  .as[data-phase="thinking"] .as-fill {
+    animation: none !important;
+  }
+}
+:root[data-motion="reduce"] .as,
+:root[data-motion="reduce"] .as-step,
+:root[data-motion="reduce"] .as-ok,
+:root[data-motion="reduce"] .as-room-strip,
+:root[data-motion="reduce"] .as-thinking span {
+  animation: none !important;
+}
