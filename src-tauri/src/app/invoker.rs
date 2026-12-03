@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 static PLACED_ON: Mutex<BTreeMap<String, (i32, i32)>> = Mutex::new(BTreeMap::new());
 
 /// Windows that belong to one display by design and are never carried to another: the Docks,
-/// the Top Bars, the wallpaper and cursor-effect layers, and the desktop pieces.
+/// the Top Bars, the wallpaper and cursor-effect layers, the desktop pieces and the pet windows.
 pub(crate) fn stays_put(label: &str) -> bool {
     label == "dock"
         || crate::app::extra_docks::is_extra(label)
@@ -24,6 +24,7 @@ pub(crate) fn stays_put(label: &str) -> bool {
         || label.starts_with("topbar-")
         || crate::commands::wallpaper::is_extra_wallpaper(label)
         || matches!(label, "wallpaper" | "cursorfx" | "desktopfolder" | "edgeshelf" | "deskwidgets" | "notifications")
+        || crate::pets::is_pet_label(label)
 }
 
 /// The display with the pointer, or (no pointer reading) the display Lens's bars live on.

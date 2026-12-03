@@ -55,7 +55,11 @@ export interface AiConfig {
   /** Read the person's living notes (%APPDATA%\LensUI\living.md) as background on every ask.
    *  Off by default; Lens never writes the notes on its own. src/lensmagic/livingNotes.ts. */
   living_context: boolean;
+  /** How the Agent Space looks: "matte" (default) or "workroom" (src/lensmagic/agent). */
+  agent_skin: AgentSkinId;
 }
+
+export type AgentSkinId = "matte" | "workroom";
 
 export type ClaudeVia = "key" | "app" | "code";
 
@@ -84,6 +88,7 @@ export const DEFAULT_AI_CONFIG: AiConfig = {
   cloud_model: "",
   claude_via: "key",
   living_context: false,
+  agent_skin: "matte",
 };
 
 /** Only attach what the user chose to share; every field is optional. */

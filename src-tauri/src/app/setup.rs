@@ -459,6 +459,8 @@ pub(crate) fn run_setup(
     crate::commands::thumbdesk::start_badge(handle.clone());
     // Desktop widgets (off by default): the host window just above the desktop.
     crate::commands::desktop_widgets::start(handle.clone());
+    // Lens Pets (off by default): the pet windows, built after the Dock and Top Bar are ready.
+    crate::pets::start(&handle);
     // Lens Mobile and camera gestures (both off by default): serve / watch only if left on.
     {
         let h = handle.clone();

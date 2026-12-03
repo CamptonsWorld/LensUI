@@ -50,7 +50,9 @@ Lens setting and desktop detail: find settings with lens_list_settings, read the
 once with lens_set (one approval, one undo), act on windows from lens_windows with lens_window_action, apply looks \
 with lens_apply_preset, and reverse anything with lens_undo. The user decides per app what you may do without \
 asking (\"This task can\" grants); when a call needs their OK it is queued and you get a request id to poll with \
-get_action_status. Resources: lens://settings/catalogue, lens://theme/current, lens://shelf/items. Lens never \
+get_action_status. Desktop pets: design one with lens_pet_create (read lens://pet/spec first); it arrives as a \
+preview the user keeps or discards. Resources: lens://settings/catalogue, lens://theme/current, lens://shelf/items, \
+lens://pet/spec. Lens never \
 deletes files, uses passwords, pays, sends messages or runs shell commands.";
 
 // ---------------------------------------------------------------------------------------------

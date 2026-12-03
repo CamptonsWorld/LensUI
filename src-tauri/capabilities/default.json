@@ -46,6 +46,7 @@
     "coreapp-*",
     "presencebar",
     "lyricsline",
+    "pet-*",
     "missioncontrol"
   ],
   "permissions": [

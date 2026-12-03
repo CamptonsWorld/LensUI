@@ -34,6 +34,10 @@
    "label": "Lens Mobile"
   },
   {
+   "id": "pets",
+   "label": "Pets"
+  },
+  {
    "id": "store",
    "label": "Lens Apps"
   },
@@ -6386,6 +6390,21 @@
    "target": {
     "surface": "settings",
     "tab": "mobile"
+   },
+   "source": "src/surfaces/ControlCenterSurface.tsx"
+  },
+  {
+   "id": "tab.pets",
+   "kind": "tab",
+   "title": "Pets",
+   "text": "The Pets tab in Settings.",
+   "path": [
+    "Settings",
+    "Pets"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "pets"
    },
    "source": "src/surfaces/ControlCenterSurface.tsx"
   },
@@ -12856,7 +12875,7 @@
    "id": "doc.mcp.3",
    "kind": "doc",
    "title": "Lens as an MCP server: Tools",
-   "text": "Tool What it does Runs :--- :--- :--- list windows Open app windows: hwnd, title, app, focused/minimized/maximized Directly (read-only) search Installed apps and indexed file names/paths (never contents) Directly (read-only) get action status Outcome of a queued request Directly (read-only) focus window Focus a window Lens itself lists Directly tile windows focus-stack, split, thirds, grid, smart-group Directly apply theme pack Any built-in or custom theme pack Directly set volume 0–100 Directly set brightness 10–100 Directly toggle night light On, off, or toggle Directly switch workspace Number, name, next/prev (needs Lens workspaces) Directly run action Plain-language request through Lens' action router Always waits for your approval \\ With \"Ask me before every change\" on, these also wait for approval. Approvals appear in the MCP card and as a Lens notification. Requests expire after 1",
+   "text": "Tool What it does Runs :--- :--- :--- list windows Open app windows: hwnd, title, app, focused/minimized/maximized Directly (read-only) search Installed apps and indexed file names/paths (never contents) Directly (read-only) get action status Outcome of a queued request Directly (read-only) focus window Focus a window Lens itself lists Directly tile windows focus-stack, split, thirds, grid, smart-group Directly apply theme pack Any built-in or custom theme pack Directly set volume 0–100 Directly set brightness 10–100 Directly toggle night light On, off, or toggle Directly switch workspace Number, name, next/prev (needs Lens workspaces) Directly run action Plain-language request through Lens' action router Always waits for your approval lens pet list Your desktop pets (id, name, body, size), which one is adopted, and whether the pet is on and how lively Directly (read-only) lens pet creat",
    "path": [
     "Docs",
     "Lens as an MCP server",
@@ -13900,6 +13919,124 @@
     "heading": "Notes"
    },
    "source": "docs/PACK_EXPRESSIVE.md"
+  },
+  {
+   "id": "doc.pets.0",
+   "kind": "doc",
+   "title": "Lens Pets",
+   "text": "A small pixel pet that lives on your desktop. It sits on the Dock's rim, naps on the Top Bar and walks along the tops of windows. It can also show what Lens Magic is doing: it thinks while Magic works, looks up when Magic needs your OK, and is pleased when Magic is done. Pets are off by default . A pet stays on this PC. The only thing that can leave is the words you type in Describe, and only if you pick a cloud AI and press Send.",
+   "path": [
+    "Docs",
+    "Lens Pets"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/PETS.md",
+    "heading": "Lens Pets"
+   },
+   "source": "docs/PETS.md"
+  },
+  {
+   "id": "doc.pets.1",
+   "kind": "doc",
+   "title": "Lens Pets: Getting a pet",
+   "text": "Settings › Pets: 1. Pick a pet in Make a pet . Starters has twelve ready-made pets. Roll makes a new one at random. Describe makes one from your words (\"a sleepy moth with a teal scarf\"): with an AI picked in Lens Magic, that AI designs it; without one, Lens makes it from the words it knows. Tweak changes anything: body, colours, ears, tail, markings, eyes, an accessory, its size, its name and its personality. 2. Press Adopt . Your pet appears on the desktop, and Undo sits next to the button. 3. Choose How lively it is.",
+   "path": [
+    "Docs",
+    "Lens Pets",
+    "Getting a pet"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/PETS.md",
+    "heading": "Getting a pet"
+   },
+   "source": "docs/PETS.md"
+  },
+  {
+   "id": "doc.pets.2",
+   "kind": "doc",
+   "title": "Lens Pets: How lively",
+   "text": "Level What the pet does --- --- Off No pet on the desktop. Resting Sits still in its spot, breathing and blinking. It wakes only when Lens Magic needs you. Passive Stays near its spot, looks around, naps, and reacts when Lens Magic is working. Steps aside when your pointer comes close. New pets start here. Lively Walks along the Dock, the Top Bar and the tops of windows, hops down, and waves when you come back. Showtime Roams, climbs the sides of windows and plays. It can visit your other displays if you allow it. Lens calms your pet down by itself. In a full-screen app, a game, a presentation or on the lock screen it hides. With Do Not Disturb on or in a meeting it rests. On battery it stays at Passive or below, unless you turn that off. When you are away it falls asleep. Settings › Pets says why, for example \"Resting because Do Not Disturb is on.\"",
+   "path": [
+    "Docs",
+    "Lens Pets",
+    "How lively"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/PETS.md",
+    "heading": "How lively"
+   },
+   "source": "docs/PETS.md"
+  },
+  {
+   "id": "doc.pets.3",
+   "kind": "doc",
+   "title": "Lens Pets: Using your pet",
+   "text": "- Drag it anywhere. Let go and it falls to the nearest floor. - Double-click it to pet it. - Click it for its menu: pet it, Settle down (one level quieter for 30 minutes), Put away , Pet studio , and Ask Lens Magic when the pet shows what Lens Magic is doing. - Pet speech (off by default) adds a one-line bubble for what Lens Magic is doing. It never shows file names, web addresses or code. The pet only catches clicks on itself. Everywhere else your clicks go straight through. It never takes the keyboard focus, and it never appears in screenshots, recordings or screen shares.",
+   "path": [
+    "Docs",
+    "Lens Pets",
+    "Using your pet"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/PETS.md",
+    "heading": "Using your pet"
+   },
+   "source": "docs/PETS.md"
+  },
+  {
+   "id": "doc.pets.4",
+   "kind": "doc",
+   "title": "Lens Pets: Your pets",
+   "text": "Every pet you keep stays in Your pets . You can adopt one again, rename it, export it as a .lenspet file to share, or remove it. Removing moves it to a removed folder and doesn't delete it. Import reads a .lenspet file, or a Codex pet (its pet.json and sprite sheet chosen together). Pets are saved in %APPDATA%\\LensUI\\pets\\ .",
+   "path": [
+    "Docs",
+    "Lens Pets",
+    "Your pets"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/PETS.md",
+    "heading": "Your pets"
+   },
+   "source": "docs/PETS.md"
+  },
+  {
+   "id": "doc.pets.5",
+   "kind": "doc",
+   "title": "Lens Pets: Pets made by apps you've connected",
+   "text": "Apps connected to Lens over MCP, such as Claude Desktop or Claude Code, can make a pet for you with the lens pet create tool (\"make me a desktop pet that looks like my dog\"). The pet waits in Settings › Pets as a preview until you press Keep or Discard . An app can never replace your pet by itself. The format is described to apps by the lens://pet/spec resource. See MCP.md.",
+   "path": [
+    "Docs",
+    "Lens Pets",
+    "Pets made by apps you've connected"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/PETS.md",
+    "heading": "Pets made by apps you've connected"
+   },
+   "source": "docs/PETS.md"
+  },
+  {
+   "id": "doc.pets.6",
+   "kind": "doc",
+   "title": "Lens Pets: Plan",
+   "text": "The design study, the research behind it and the waves still to come are in plans/pets.md.",
+   "path": [
+    "Docs",
+    "Lens Pets",
+    "Plan"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/PETS.md",
+    "heading": "Plan"
+   },
+   "source": "docs/PETS.md"
   },
   {
    "id": "doc.playground.0",

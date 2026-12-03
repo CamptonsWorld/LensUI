@@ -16,14 +16,15 @@ add optional living context; build it bottom up, in waves.
 | Harness (one run model for desktop, routine and browser runs) | `src/lensmagic/agent/harness.ts` | Built, tested (`agentSpace.test.ts`) |
 | Presence event for pets and the orb | `src/lensmagic/agent/presence.ts` (`lens-magic:presence`) | Built; contract agreed with `src/pets` |
 | Agent Space panel | `src/lensmagic/agent/AgentSpace.tsx`, `agentSpace.css` | Built |
-| Workroom skin (the office option) | `src/lensmagic/agent/workroom.ts`, `data-as-skin="workroom"` | Built (own helper sprite; a pet can sit in later) |
+| Workroom skin (the office option) | `src/lensmagic/agent/workroom.ts`, `data-as-skin="workroom"` | Built; the person's pet takes the helper's seat (`workroomPet.ts`, poses via `PET_POSE_FOR`) |
 | In the Lens Magic flyout | Routines run in the Agent Space (`LensMagicSurface.tsx`) | Built |
 | Teach me as I go | `teachFor()` lines per desktop tool, chip in the panel | Built |
 | Living notes (off by default) | `src-tauri/src/ai/living.rs`, Settings › Lens Magic | Built |
 | In Lens Browser chats | swap `AgentPanel`'s timeline in `BrowserSurface` `chatPanels` | Next, after "Unify the Lens Browser layout" merges |
-| Desktop asks run in place (not handed to Command) | flyout `submit()` | Planned |
+| Desktop asks run in place (not handed to Command) | flyout `askHere()` with `surfaceApi` `useAiRequest` + `fromSurface`; Open in Command and Clear after a run; Claude through its own app, or Magic switched off, still go to Command | Built (Campton chose it, 2026-12-03) |
 | Undo wired to Lens Control | `ai/tools.rs` results carry `undo_id`; panel calls `control_undo` | Planned (Undo buttons are shown only where a host passes `onUndo`) |
-| Skin picker in Settings | Settings › Lens Magic › Look | Planned |
+| Keep this in mind? | `notesSuggest.ts` (rules only) + `KeepInMind.tsx`, under a finished ask while living notes are on; Add saves one line, Undo takes it back | Built (Campton chose it, 2026-12-03) |
+| Skin picker in Settings | Settings › Lens Magic › Make it yours › How Lens shows its work (`ai.agent_skin`, default Matte) | Built |
 
 Gallery: `node tools/parity/agentspace/build.mjs && node tools/parity/agentspace/shoot.mjs` renders
 every phase in both skins, dark and light, and fails on a missing part or overflow.
@@ -100,8 +101,9 @@ Two things we deliberately do differently:
   once to a canvas strip and slid with CSS `steps()` on transform, so nothing animates from
   JavaScript. "Workroom" because "Lens Office" is already the docs/sheets/slides suite
   (`docs/plans/office-0.6.md`).
-- A desktop pet chosen in `src/pets` can take the helper's seat: the pets thread exports
-  `drawPet(ctx, petSpec, pose, frame, scale)` from `src/pets/render.ts`.
+- The person's pet takes the helper's seat when pets are on and one is chosen. The room is painted
+  at 2 canvas pixels per room pixel so a 32 px pet fits by the chair, drawn by `drawPet` from
+  `src/pets/art/render.ts` at whole-pixel size.
 
 ### 2.4 Presence (contract with pets)
 
@@ -124,16 +126,17 @@ Lens never adds to it without asking. Settings › Lens Magic › Living notes.
 - **Wave 3:** Lens Browser chats use the Agent Space (`fromBrowser` is ready): replace AgentPanel's
   timeline in the `chatPanels` slot with the same `seed` / `onItems` / `floatOk` contract, once the
   layout PR merges.
-- **Wave 4:** desktop asks run in place in the flyout with `useAiRequest` + `fromDesktop`, with an
-  "Open in Command" way out; Command's cards adopt the compact panel.
+- **Wave 4 (done):** desktop asks run in place in the flyout, with Open in Command as the way out.
+  Still open: Command's own cards adopt the compact panel.
 - **Wave 5:** Undo for real: route the settings-changing tools through `control::engine::apply` /
   `record_window`, add `undo_id` to `finish_step`'s result, and pass `onUndo` → `control_undo`.
 - **Wave 6:** Flint's "did you mean" and one-question clarify as tappable chips in the steer area;
   "Make this a routine?" after the same ask twice (Flint's skills from repeats, opt-in).
 - **Wave 7:** Save this run: a plain timeline (goal, each step, who answered, what changed) to a
   file, Flint's proof of work.
-- **Wave 8:** Settings › Lens Magic › Look: Matte or Workroom, the helper or your pet, and the
-  pet's visibility level (owned by the pets plan, `docs/plans/pets.md`).
+- **Wave 8 (done):** Settings › Lens Magic › Make it yours › How Lens shows its work: Matte or
+  Workroom. With pets on and a pet chosen (`docs/plans/pets.md` D3), the pet sits in the Workroom:
+  sit when idle, think, work while acting, ask when it needs you, happy when done, oops on error.
 
 ## 4. Gaps filled and open questions
 
@@ -144,10 +147,38 @@ Filled, beyond the ask:
 - "Who answered and where the words went" on every run, which backs the no-telemetry promise.
 - Stop is always one click away, and Pause never lets anything happen in the background.
 
-Open for Campton:
+Campton's answers (2026-12-03, "your suggestion"): Matte stays the default and Workroom is the
+opt-in look; desktop asks move into the Agent Space; Lens may suggest a line for living notes, only
+as a card the person accepts. All three are built.
+
+The questions as asked:
 
 1. Should the Workroom be the default look for new installs, or stay an option under Matte?
 2. Should desktop asks move from Lens Command into the flyout's Agent Space (Wave 4), or should
    Command stay the home of longer chats?
 3. Living notes: should Magic be allowed to *suggest* an addition after a run ("Keep this in mind?"),
    always as a card you accept?
+
+## 5. Hand-off (for the next session)
+
+Read this section, then the Status table. Everything above is on main unless the table says otherwise.
+
+- **Code map.** `src/lensmagic/agent/`: `harness.ts` (run model and adapters: `fromDesktop`,
+  `fromSurface`, `fromBrowser`; `narrate`, `presenceOf`, teach lines, undoable tools),
+  `AgentSpace.tsx` + `agentSpace.css` (the panel; header has Teach, Pause / Go on, Stop),
+  `presence.ts` (`lens-magic:presence`, the pets' contract), `workroom.ts` (pixel strip, `ROOM_K` = 2,
+  `PET_POSE_FOR`), `workroomPet.ts` (which pet sits in), `notesSuggest.ts` + `KeepInMind.tsx` (the
+  living-notes suggestion). Hosts: `src/lensmagic/LensMagicSurface.tsx` (asks and routines). Settings:
+  `AgentLook` and `LivingNotes` in `src/lensmagic/MagicStudio.tsx`. Rust: `ai/living.rs`,
+  `AiConfig.living_context` and `AiConfig.agent_skin`.
+- **Checks.** `bun test src/__tests__/agentSpace.test.ts src/__tests__/livingContext.test.ts`;
+  gallery `node tools/parity/agentspace/build.mjs && node tools/parity/agentspace/shoot.mjs` (in the
+  cloud set `ROBUST_PLAYWRIGHT=$(npm root -g)/playwright/index.mjs`); `cargo test --lib ai::living`.
+- **Next, in order.** (1) Lens Browser chats: swap AgentPanel's timeline in `BrowserSurface`
+  `chatPanels` for `AgentSpace` + `fromBrowser`, keeping `seed` / `onItems` / `floatOk` (the
+  layout thread described that contract). (2) Undo for real (Wave 5). (3) Command's cards adopt the
+  compact panel. (4) Did-you-mean and one-question clarify chips (Wave 6). (5) Save this run (Wave 7).
+- **Don'ts.** Never let Lens write living notes without a tap. Never add a second place that draws an
+  agent's steps (DESIGN.md §3.8). Skins change paint, never layout. Keep Matte the default.
+- **Releases.** Merging to main does not ship by itself: the main-channel build is nightly or manual
+  (DESIGN.md §9.6). Installed copies on the main channel pick it up through Restart to update.
