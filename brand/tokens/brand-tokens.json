@@ -1,0 +1,183 @@
+{
+  "name": "Lens",
+  "version": "0.6",
+  "source": "CamptonsWorld/LensUI: src/styles/tokens.css, motion.css, lens-cloud.css, src/dock/finishes.css, DESIGN.md",
+  "tagline": "A little magic across your desktop. Any model. Your PC. No telemetry, ever.",
+  "promises": [
+    "Helpful everywhere",
+    "Any model you choose",
+    "Local by default",
+    "No telemetry, ever"
+  ],
+  "color": {
+    "dark": {
+      "orbLens": "#050507",
+      "base": "#08080b",
+      "chrome": "#09090b",
+      "elevated": "#111116",
+      "tileFlat": "#17171b",
+      "appTile": "#18181b",
+      "tileTop": "#23242a",
+      "fg": "#fafafa",
+      "fg2": "#e4e4e7",
+      "fgSecondary": "#a1a1aa",
+      "fgMuted": "#71717a",
+      "border": "rgb(255 255 255 / 0.11)",
+      "borderStrong": "rgb(255 255 255 / 0.2)",
+      "link": "#60a5fa",
+      "positive": "#4ade80",
+      "danger": "#fb7185"
+    },
+    "light": {
+      "base": "#eeeef0",
+      "chrome": "#fafafa",
+      "elevated": "#ffffff",
+      "fg": "#18181b",
+      "fg2": "#27272a",
+      "fgSecondary": "#52525b",
+      "fgMuted": "#63636b",
+      "border": "rgb(0 0 0 / 0.12)",
+      "borderStrong": "rgb(0 0 0 / 0.22)",
+      "link": "#1d4ed8",
+      "positive": "#15803d",
+      "danger": "#be123c"
+    },
+    "semantic": {
+      "volume": "#60a5fa",
+      "nightMode": "#fbbf24",
+      "audio": "#38bdf8",
+      "power": "#34d399"
+    },
+    "windowButtons": {
+      "minimise": "#febc2e",
+      "maximise": "#28c840",
+      "close": "#ff5f57",
+      "order": "yellow, green, red"
+    },
+    "orbSpectrum": [
+      "hsl(0 95% 60%)",
+      "hsl(45 95% 58%)",
+      "hsl(140 90% 52%)",
+      "hsl(195 95% 58%)",
+      "hsl(255 95% 66%)",
+      "hsl(306 95% 62%)"
+    ],
+    "accentRule": "Accent only on things that are on or selected, via --lens-accent-ui / --lens-accent-fill and their on- inks. UI >= 3:1, text on fill >= 4.5:1. Default is monochrome."
+  },
+  "type": {
+    "family": "\"Arial Rounded MT Bold\", \"Arial Rounded MT\", \"Segoe UI Variable\", system-ui, sans-serif",
+    "standIn": "Nunito (fonts/)",
+    "numbers": "font-variant-numeric: tabular-nums",
+    "scale": {
+      "surfaceTitle": "13px/600",
+      "sectionLabel": "11px/700 uppercase 0.04em",
+      "body": "12-12.5px/500-600",
+      "meta": "10.5-11px"
+    }
+  },
+  "shape": {
+    "radius": "14px panels (--lens-radius)",
+    "windowRoundness": "0-20px, 8px default",
+    "appTile": "64px tile, 15/64 radius, #18181B, 10% white hairline",
+    "hitTarget": "32px min",
+    "popouts": "flush at 0px to their bar, rounded only on outer corners"
+  },
+  "motion": {
+    "easeOpen": "linear() sampled spring, stiffness 520 damping 37",
+    "easeClose": "cubic-bezier(0.4, 0, 0.2, 1)",
+    "easeOut": "cubic-bezier(0.22, 1, 0.36, 1)",
+    "easeInOut": "cubic-bezier(0.65, 0, 0.35, 1)",
+    "durations": {
+      "instant": 80,
+      "fast": 140,
+      "base": 180,
+      "slow": 240,
+      "pop": 260,
+      "open": 360,
+      "close": 200,
+      "exit": 150,
+      "pressIn": 70,
+      "pressRelease": 220,
+      "pressHoldMin": 90,
+      "stagger": 30
+    },
+    "scales": {
+      "enter": 0.96,
+      "press": 0.97,
+      "pressHeavy": 0.955
+    },
+    "rules": [
+      "open on the spring, close softly",
+      "closing quicker than opening",
+      "transform and opacity only",
+      "never from scale 0",
+      "reduced motion: 1ms"
+    ]
+  },
+  "finishes": {
+    "default": "matte",
+    "families": {
+      "everyday": [
+        "matte",
+        "classic",
+        "paper",
+        "slate",
+        "navy",
+        "plum"
+      ],
+      "glass": [
+        "frost",
+        "shelf (Smoked Glass)",
+        "bare",
+        "hairline",
+        "daylight (Sky)",
+        "prism"
+      ],
+      "bold": [
+        "neon",
+        "pods",
+        "bezel",
+        "clay",
+        "tint",
+        "gel"
+      ],
+      "materials": [
+        "brushed",
+        "carbon",
+        "grove (Oak)",
+        "saddle",
+        "porcelain",
+        "enamel"
+      ]
+    },
+    "edges": [
+      "none",
+      "chamfer",
+      "pillow",
+      "trench",
+      "groove",
+      "razor"
+    ]
+  },
+  "icons": {
+    "utility": "Lucide, stroke 2-2.6, no bubble",
+    "lensApps": "white glyph stroke 2.5 on 24px grid, round caps, on matte #18181B tile",
+    "thirdParty": "never filtered"
+  },
+  "voice": {
+    "oneLine": "A friend who is good with computers, sitting next to you.",
+    "traits": [
+      "plain",
+      "specific",
+      "short",
+      "warm",
+      "confident",
+      "honest"
+    ],
+    "rules": [
+      "sentence case",
+      "no exclamation marks"
+    ],
+    "guide": "docs/VOICE_AND_STYLE.md"
+  }
+}
