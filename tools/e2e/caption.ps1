@@ -253,14 +253,24 @@ public static class Cap {
     int px = -1, py = f.T + (int)(10 * s);
     for (int x = f.R - (int)(170 * s); x > f.L + (int)(40 * s); x -= (int)Math.Max(1, 6 * s)) { if (NcHit(t, x, py) == 2) { px = x; break; } }
     if (px < 0) return "{\"skipped\":true}";
+    // VS Code now and then ignores the first press on its title bar (it was still settling from
+    // the previous step): one more try, a little further left, before calling it a failed drag.
+    // The watch covers both tries.
     var w = Start(t);
-    SetCursorPos(px, py); w.For(80);
-    mouse_event(2, 0, 0, 0, IntPtr.Zero); w.For(60);
-    for (int i = 1; i <= steps; i++) { SetCursorPos(px + dx * i, py + dy * i); w.For(16); }
-    w.For(60);
-    mouse_event(4, 0, 0, 0, IntPtr.Zero);
+    var g = f;
+    for (int attempt = 0; attempt < 2 && g.L == f.L && g.T == f.T; attempt++) {
+      int ax = px - attempt * (int)(60 * s);
+      if (NcHit(t, ax, py) != 2) ax = px;
+      SetCursorPos(ax, py); w.For(attempt == 0 ? 80 : 300);
+      mouse_event(2, 0, 0, 0, IntPtr.Zero); w.For(60);
+      for (int i = 1; i <= steps; i++) { SetCursorPos(ax + dx * i, py + dy * i); w.For(16); }
+      w.For(60);
+      mouse_event(4, 0, 0, 0, IntPtr.Zero);
+      w.For(attempt == 0 ? 200 : 0);
+      g = Frame(t);
+    }
     w.End(); w.For(1200);
-    var g = Frame(t);
+    g = Frame(t);
     return w.Json(",\"moved\":" + (g.L != f.L || g.T != f.T ? "true" : "false") + ",\"at\":\"" + px + "," + py + "\"");
   }
   public static string StateWatch(IntPtr t, string mode) {
