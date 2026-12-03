@@ -102,6 +102,9 @@ pub struct AiConfig {
     /// Read the person's living notes (`%APPDATA%\LensUI\living.md`, see `living`) as
     /// background on every ask. Off by default; Lens never writes the notes on its own.
     pub living_context: bool,
+    /// How the Agent Space looks (`src/lensmagic/agent`): "matte" (default) or "workroom", the
+    /// pixel room where Magic's helper, or the person's pet, shows the work. Paint only.
+    pub agent_skin: String,
 }
 
 impl Default for AiConfig {
@@ -122,6 +125,7 @@ impl Default for AiConfig {
             cloud_model: String::new(),
             claude_via: "key".into(),
             living_context: false,
+            agent_skin: "matte".into(),
         }
     }
 }

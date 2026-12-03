@@ -3,13 +3,17 @@
 // Pure canvas drawing, no React: renderStrip() paints every frame of a pose side by side, and the
 // panel slides that strip with CSS steps() on transform, so nothing animates from JavaScript
 // (DESIGN.md §5.0 rule 7). Poses follow the run's presence, never a timer of their own.
-// A pet from src/pets can take the helper's seat later (docs/plans/agent-space.md › Workroom).
+// The person's pet from src/pets can take the helper's seat (docs/plans/agent-space.md › Workroom).
 
 import type { MagicPresenceState } from "./presence";
+import type { PetPose, PetSpec } from "../../pets/types";
+import { drawPet, poseLength } from "../../pets/art/render";
 
 export const SCENE_W = 128;
 export const SCENE_H = 36;
 export const FRAMES = 4;
+/** The room is painted at this many canvas pixels per room pixel, so a 32 px pet fits the chair. */
+export const ROOM_K = 2;
 
 export type Scheme = "dark" | "light";
 
@@ -139,36 +143,56 @@ function helper(px: Px, p: Palette, st: MagicPresenceState, f: number): void {
   }
 }
 
-/** Paints all frames of one pose side by side: FRAMES × SCENE_W wide, SCENE_H tall. */
-export function renderStrip(ctx: CanvasRenderingContext2D, st: MagicPresenceState, scheme: Scheme): void {
+/** Which pet pose sits in for each presence (docs/plans/pets.md D3). */
+export const PET_POSE_FOR: Record<MagicPresenceState, PetPose> = {
+  idle: "sit",
+  thinking: "think",
+  acting: "work",
+  waiting: "ask",
+  done: "happy",
+  error: "oops",
+};
+
+/**
+ * Paints all frames of one pose side by side: FRAMES × SCENE_W × ROOM_K wide, SCENE_H × ROOM_K tall.
+ * With a pet, the pet from src/pets takes the helper's seat at its own whole-pixel size.
+ */
+export function renderStrip(ctx: CanvasRenderingContext2D, st: MagicPresenceState, scheme: Scheme, pet?: PetSpec | null): void {
   const p = scheme === "light" ? LIGHT : DARK;
+  const W = SCENE_W * ROOM_K;
   for (let f = 0; f < FRAMES; f++) {
-    const ox = f * SCENE_W;
+    const ox = f * W;
     const px: Px = (x, y, w, h, c) => {
       ctx.fillStyle = c;
-      ctx.fillRect(ox + x, y, w, h);
+      ctx.fillRect(ox + x * ROOM_K, y * ROOM_K, w * ROOM_K, h * ROOM_K);
     };
     room(px, p);
     screen(px, p, st, f);
-    helper(px, p, st, f);
+    if (pet) {
+      const pose = PET_POSE_FOR[st];
+      const n = Math.max(1, poseLength(pet, pose));
+      const box = pet.size;
+      // Feet on the floor beside the chair, facing the monitor (left).
+      drawPet(ctx, pet, pose, f % n, 1, ox + 88 * ROOM_K - box / 2, 33 * ROOM_K - box, true);
+    } else helper(px, p, st, f);
     bubble(px, p, st, f);
   }
 }
 
 /** A data URL of the strip, or "" where there is no canvas (tests). Cached per pose and scheme. */
 const cache = new Map<string, string>();
-export function stripUrl(st: MagicPresenceState, scheme: Scheme): string {
-  const key = `${st}:${scheme}`;
+export function stripUrl(st: MagicPresenceState, scheme: Scheme, pet?: PetSpec | null): string {
+  const key = `${st}:${scheme}:${pet ? JSON.stringify(pet) : ""}`;
   const hit = cache.get(key);
   if (hit !== undefined) return hit;
   let url = "";
   try {
     const c = document.createElement("canvas");
-    c.width = SCENE_W * FRAMES;
-    c.height = SCENE_H;
+    c.width = SCENE_W * ROOM_K * FRAMES;
+    c.height = SCENE_H * ROOM_K;
     const ctx = c.getContext("2d");
     if (ctx) {
-      renderStrip(ctx, st, scheme);
+      renderStrip(ctx, st, scheme, pet);
       url = c.toDataURL("image/png");
     }
   } catch {
