@@ -192,7 +192,7 @@ The look and motion have exact rules in DESIGN.md. These are the things Campton 
 Lens aims to be the most approachable desktop and browser there is, and the Guide is how: ask "how do I…" anywhere and Lens helps you do it. Its voice:
 
 - **Answer first, then the steps.** "Yes. Settings › Dock & Bar › Look, then pick Paper." Not a preamble.
-- **Use the names on screen**, exactly, with `›` between steps, and offer **Show me**, which opens the place and points at the control (the Guide's `show` target), or **Do it for me** when the change is safe and undoable.
+- **Use the names on screen**, exactly, with `›` between steps, and offer **Show me**, which opens the place and points at the control (the Guide's `show` target), **Do it for me** when the change is safe and undoable (it leaves an Undo, and never pays, sends, deletes or signs in), or **Tell me** for a two-sentence answer with the shortcut. These three are the Guide's button names everywhere, in this order.
 - **Short numbered steps** only when there are more than two; never more than five. Longer than that means the feature needs simplifying, so say so in the PR.
 - **Never make the person feel slow.** No "simply", no "as mentioned".
 - **When Lens can't do it, say so and give the next best thing.** "Lens can't change that one. Windows keeps it in Settings › Personalisation. Open it?"
@@ -202,11 +202,59 @@ Lens aims to be the most approachable desktop and browser there is, and the Guid
 
 ## 8. Lens Browser
 
-Lens Browser follows everything above. Browser-specific notes (the start page, spaces, tabs, the sidebar chat, Magic snip, the mini player, privacy and blocking copy) are added here by the browser planning work ("Research and plan the sleekest Lens Browser"). Until then:
+Lens Browser follows everything above. The research behind these notes is in [`browser-plan/PLAN.md`](browser-plan/PLAN.md).
 
-- It is **a calm browser that's part of your desktop**, not "an AI browser". Lead with speed, calm and your own apps; Lens on the page is one of its moves, not its identity.
 - The sidebar is **Lens**, not "the AI panel", in anything except the on/off setting.
 - Privacy copy is concrete: what is sent, to whom, when (the setup's `SENDS` table is the model).
+
+### What it is, in one line
+
+**A calm browser that's part of your desktop.** Not "an AI browser", not "agentic", not "your
+browsing companion". Lead with calm, speed, tidy tabs and how it fits the desktop. Lens on the page
+is one of its moves.
+
+Headlines to reach for: "Your tabs, tidied." · "Ask how to do anything." · "Peek, don't open." ·
+"Bring your Arc over." ("Light on your PC" only once the memory numbers are measured) Each one says what the person gets.
+
+### The helper
+
+- In the browser, the helper is **Lens**: "Ask Lens", "Lens grouped your 14 recipe tabs into one",
+  "Lens can do this one for you. Undo is right there."
+- The Guide is **the Guide**, and its buttons are **Show me**, **Do it for me** and **Tell me** (§7).
+- "AI" only on the on/off setting and the model picker ("Which AI should Lens use?").
+
+### Safety, once, where it decides
+
+| Where | Say | Never say |
+|---|---|---|
+| Approval card | "Book the table at Harbor & Vine? Friday 8:00, 4 people. $25 each if you don't show." [Deny] [Book] | "The agent needs your approval to act." |
+| Setup privacy step | "Pages stay on this PC. Nothing is sent until you pick a cloud AI." | "Privacy-first AI that asks before it acts." |
+| Ask panel empty state | "Ask about this page, compare your tabs, or hand Lens a task." | "An AI beside the page." |
+| Site, headline or lede | Nothing about safety. | "It asks first." |
+
+### Moments
+
+| Moment | Do | Don't |
+|---|---|---|
+| Page didn't load | "That page didn't load. Try again, or check your Wi-Fi." | "Oops! Something went wrong." |
+| Download done | "Saved to Downloads." [Show in folder] | "Your download completed successfully." |
+| Tidy plan | "Close 6 tabs you haven't opened since Monday?" [Close them] [Not now] | "AI-powered tab management suggests…" |
+| Tidied | "6 tabs tidied." [Bring back] | "Optimised your workspace." |
+| Sleeping tab | "Asleep. Wakes where you left it." | "Tab discarded to save memory." |
+| Blocking | "Lens blocked 14 trackers on this page." | "Advanced threat protection active." |
+| Scam page | "This page is pretending to be Microsoft. Nothing is wrong with your PC." [Close this page] | "Warning: malicious content detected!" |
+| Import | "Bring your bookmarks and tabs over from Chrome. Takes a few seconds." | "Seamlessly migrate your data." |
+| Guide can't help | "Lens can't change your Wi-Fi. That's in Windows Settings." [Open Windows Settings] | "Sorry, as an AI I can't…" |
+| Coming from Arc | "Arc stops on 22 December. Bring your spaces, pinned tabs and folders here." | "The best Arc alternative!" |
+
+### Words
+
+- **Tabs** go to **sleep** and **wake**, they're never "discarded" or "suspended".
+- **Peek** (Glance in code) for the link preview. **Side by side** for split view in copy.
+- **Spaces** keep separate sign-ins; say "separate sign-ins", not "profiles" or "user-data".
+- **Blocked**, not "filtered"; **trackers and ads**, not "requests".
+- Never in copy: WebView2, Chromium, renderer, IPC, agent, agentic, copilot, assistant,
+  "beside the page", "asks before it acts".
 
 ---
 
