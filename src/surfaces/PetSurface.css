@@ -1,0 +1,6 @@
+/* Lens Pets: the pet window is see-through everywhere; only the pet is drawn (docs/plans/pets.md). */
+html.lens-pet-page,
+html.lens-pet-page body,
+html.lens-pet-page #root { background: transparent !important; overflow: hidden; }
+
+.lens-pet-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; image-rendering: pixelated; }

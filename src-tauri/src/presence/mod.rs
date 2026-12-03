@@ -462,7 +462,7 @@ pub fn done(app: &tauri::AppHandle, actor: &Actor, label: &str) {
 pub fn step_for_control(call: &crate::control::tools::Call, summary: &str, window_rect: impl Fn(i64) -> Option<[i32; 4]>, monitors: &[ScreenArea]) -> Option<Step> {
     use crate::control::tools::{Call, WinAction};
     match call {
-        Call::List { .. } | Call::Get { .. } | Call::Windows | Call::Browser(_) => None,
+        Call::List { .. } | Call::Get { .. } | Call::Windows | Call::Browser(_) | Call::PetList => None,
         Call::Window { hwnd, action } => {
             let cur = window_rect(*hwnd).map(|r| PRect { x: r[0], y: r[1], w: r[2], h: r[3] });
             let mon = cur.and_then(|r| geom::monitor_for(monitors, r));
@@ -484,6 +484,7 @@ pub fn step_for_control(call: &crate::control::tools::Call, summary: &str, windo
         }
         Call::App { .. } => Some(Step::new(StepKind::Click, summary)),
         Call::Shelf(_) => Some(Step::new(StepKind::Setting, summary)),
+        Call::PetCreate(_) => Some(Step::new(StepKind::Setting, summary)),
         Call::Preset(_) | Call::Undo(_) | Call::SnapshotSave(_) | Call::SnapshotRestore(_) => Some(Step::new(StepKind::Setting, summary)),
     }
 }

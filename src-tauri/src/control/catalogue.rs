@@ -110,6 +110,11 @@ pub const RULES: &[Rule] = &[
     r("selectionBar.hotkeys", "Selection bar", C::ChangeSettings, K),
     r("selectionBar.searchHotkey", "Selection bar", C::ChangeSettings, K),
     r("selectionBar.webResults", "Selection bar", C::ChangeSettings, K),
+    // Lens Pets (docs/plans/pets.md): how the pet behaves is a low-risk settings change (not part of
+    // a saved look). Which pet is adopted is only ever the person's choice in Lens: an AI app makes
+    // previews instead.
+    r("pet", "Desktop pet", C::ChangeSettings, L),
+    r("pet.active", "Desktop pet", C::Destructive, B),
 ];
 
 /// (path, label, description, extra schema). Schema keys are merged into the inferred schema.
@@ -123,6 +128,17 @@ pub const FIELDS: &[(&str, &str, &str, &str)] = &[
     ("magicWaves.studioV2", "Lens Studio v2", "Turns on the new Dock, Theme and Desktop studio with undo.", r#"{}"#),
     ("magicWaves.desktopWidgets", "Desktop widgets", "Pins widgets on the desktop, above the wallpaper and below your windows; local data only.", r#"{}"#),
     ("magicWaves.learn", "Learned ordering", "Lets the Dashboard reorder cards from how you use it, on this PC only, with a reason on each.", r#"{}"#),
+    ("pet.enabled", "Desktop pet", "Shows your adopted pet on the desktop. Off until you adopt one; it hides itself in games, full screen apps and presentations.", r#"{}"#),
+    ("pet.level", "Pet liveliness", "How much of the pet you see: Off, Resting (sits still), Passive (small life at home), Lively (walks along the Dock, Top Bar and windows) or Showtime (roams and plays).", r#"{"enum":["off","resting","passive","lively","showtime"]}"#),
+    ("pet.active", "Adopted pet", "The pet on your desktop, chosen in Lens's pet shelf.", r#"{}"#),
+    ("pet.magicBody", "Pet shows Lens Magic", "The pet acts out what Lens Magic is doing: thinking, working, needs your OK, done.", r#"{}"#),
+    ("pet.pauseOnBattery", "Calm pet on battery", "On battery the pet stays at Passive or below.", r#"{}"#),
+    ("pet.walkOn.dock", "Pet walks on the Dock", "The pet may stand and walk on the Dock.", r#"{}"#),
+    ("pet.walkOn.topbar", "Pet walks on the Top Bar", "The pet may stand and walk on the Top Bar.", r#"{}"#),
+    ("pet.walkOn.windows", "Pet walks on windows", "The pet may stand on the tops of your windows and climb their sides.", r#"{}"#),
+    ("pet.zoom", "Pet size", "Whole-number zoom on top of your display scaling, 1 to 4; 0 picks it for you.", r#"{"minimum":0,"maximum":4}"#),
+    ("pet.sounds", "Pet sounds", "Small sounds from the pet. Off by default.", r#"{}"#),
+    ("pet.displays", "Pet displays", "At Showtime the pet may visit every display, or stay on Lens's home display.", r#"{"enum":["home","all"]}"#),
     ("selectionBar.enabled", "Selection bar", "Shows the Magic selection bar after you select text: Cut, Copy, Paste, Magic Search and your actions. Off by default.", r#"{}"#),
     ("selectionBar.labels", "Button labels", "Icons only, labels on hover, or always labels on the selection bar.", r#"{"enum":["off","hover","always"]}"#),
     ("selectionBar.showCut", "Cut button", "Shows Cut on the selection bar when the text can be edited.", r#"{}"#),

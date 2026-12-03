@@ -1123,6 +1123,11 @@ mod idle_imp {
     }
 }
 
+/// Milliseconds since the last keyboard or mouse input in any app (0 where Lens can't tell).
+pub fn idle_ms() -> u64 {
+    idle_imp::idle_ms()
+}
+
 static IDLE_GATE: std::sync::Mutex<logic::IdleGate> =
     std::sync::Mutex::new(logic::IdleGate { showing: false });
 static IDLE_STARTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);

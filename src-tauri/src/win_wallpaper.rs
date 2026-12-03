@@ -972,14 +972,14 @@ pub fn foreground_covers_primary() -> bool {
 }
 
 #[cfg(windows)]
-fn on_battery() -> bool {
+pub(crate) fn on_battery() -> bool {
     let mut st = ffi::SYSTEM_POWER_STATUS::default();
     unsafe { ffi::GetSystemPowerStatus(&mut st) != 0 && st.ACLineStatus == 0 }
 }
 
 /// Windows battery saver is on (SYSTEM_POWER_STATUS.SystemStatusFlag bit 0).
 #[cfg(windows)]
-fn battery_saver_on() -> bool {
+pub(crate) fn battery_saver_on() -> bool {
     let mut st = ffi::SYSTEM_POWER_STATUS::default();
     unsafe { ffi::GetSystemPowerStatus(&mut st) != 0 && st.SystemStatusFlag & 1 != 0 }
 }

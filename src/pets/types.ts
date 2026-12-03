@@ -54,7 +54,15 @@ export interface PetSpec {
   /** Seed for the small variations (exact spot positions, blink timing). */
   seed: number;
   /** Optional hand-painted sheet (advanced makers): a data:image/png URL plus its grid. Never a web address. */
-  sheet?: { png: string; frame: number; rows: Partial<Record<PetPose, number>>; frames: Partial<Record<PetPose, number>> };
+  sheet?: {
+    png: string;
+    /** Cell width in px (and height, unless frameH is set). */
+    frame: number;
+    rows: Partial<Record<PetPose, number>>;
+    frames: Partial<Record<PetPose, number>>;
+    /** Optional cell height when cells are not square (Codex pets: 192×208). Added by the art engine. */
+    frameH?: number;
+  };
   /** Free text for people (what the maker was asked for). Never shown as instructions. */
   about?: string;
 }
