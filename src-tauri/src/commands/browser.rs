@@ -1427,6 +1427,30 @@ pub fn browser_favicons() -> std::collections::BTreeMap<String, String> {
     crate::browser::icons::all()
 }
 
+/// Fetches the icons of pages that haven't been opened yet (bookmarks and pinned tiles), so they show
+/// their real site icon instead of a letter. Same rules as after a page loads (`browser::icons`): only
+/// when site icons are on, HTTPS only, at most 32 sites a call, one at a time on a worker thread; each
+/// icon reaches the frame as a `lens://browser/icons` event.
+#[tauri::command]
+pub async fn browser_favicons_fetch(app: AppHandle, urls: Vec<String>) -> Result<(), String> {
+    use tauri::Emitter;
+    if !crate::browser::host::rt().state.settings.favicons {
+        return Ok(());
+    }
+    let urls: Vec<String> = urls.into_iter().filter(|u| u.len() <= 2048 && u.starts_with("https://")).take(32).collect();
+    tauri::async_runtime::spawn_blocking(move || {
+        for u in urls {
+            if let Some((host, data)) = crate::browser::icons::refresh(&u, None) {
+                let mut m = serde_json::Map::new();
+                m.insert(host, serde_json::Value::String(data));
+                let _ = app.emit(crate::browser::icons::EVT_ICONS, serde_json::Value::Object(m));
+            }
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
 /// Forgets every fetched icon (Settings › Browser › Privacy).
 #[tauri::command]
 pub fn browser_favicons_clear() {

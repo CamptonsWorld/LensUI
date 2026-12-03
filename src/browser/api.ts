@@ -88,7 +88,7 @@ export interface SidebarPrefs {
   showChats: boolean;
   showMedia: boolean;
   showSpaces: boolean;
-  /** Lens home: pinned apps as big tiles at the top, and Lens chat in the sidebar instead of the side panel. */
+  /** Retired: the one left-pane layout is always on (kept so older settings still load). */
   home?: boolean;
 }
 
@@ -448,3 +448,5 @@ export const defaultBrowserStatus = () => invoke<DefaultBrowserStatus>("browser_
 /** Registers Lens Browser with Windows and opens Default apps on it; the person picks it there. */
 export const makeDefaultBrowser = () => invoke<DefaultBrowserStatus>("browser_make_default");
 export const unregisterDefaultBrowser = () => invoke<string>("browser_unregister_default");
+/** Fetch the real icons of pages not opened yet (bookmarks, pinned tiles); they arrive as icon events. */
+export const faviconsFetch = (urls: string[]) => invoke<void>("browser_favicons_fetch", { urls });

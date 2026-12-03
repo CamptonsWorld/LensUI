@@ -32,6 +32,7 @@ import {
 import { USED_EVENT, USED_ID } from "./LensMagicButton";
 import { Hint } from "../ui/Hint";
 import { Toggle } from "../ui/Toggle";
+import { Button } from "../ui/Button";
 import { hintsOn, setHintsOn } from "../ui/hints";
 import "../ui/ui.css";
 import "./lensMagic.css";
@@ -39,6 +40,9 @@ import { useRoutineRun } from "./useRoutineRun";
 import { AgentSpace } from "./agent/AgentSpace";
 import { fromSurface } from "./agent/harness";
 import { useWorkroomPet } from "./agent/workroomPet";
+import { KeepInMind } from "./agent/KeepInMind";
+import { noteFrom } from "./agent/notesSuggest";
+import { useAiRequest as useSurfaceRequest } from "../ai/surfaceApi";
 import { engineLabel } from "./engine";
 import { magicGet, matchRoutine, MAGIC_UPDATED, type MagicRoutine } from "./magicApi";
 
@@ -125,9 +129,23 @@ export const LensMagicSurface: React.FC = () => {
   const [routineStartedAt, setRoutineStartedAt] = useState(0);
   const [teachSteps, setTeachSteps] = useState(false);
   const routineRun = useRoutineRun();
+  // Asks run here, in the Agent Space (docs/plans/agent-space.md wave 4); Command stays one tap away.
+  const askRun = useSurfaceRequest();
+  const [asked, setAsked] = useState<{ goal: string; startedAt: number; endedAt?: number } | null>(null);
+  const askLive = askRun.state.phase === "streaming";
+  const askEnded = askRun.state.phase === "done" || askRun.state.phase === "error" || askRun.state.phase === "cancelled";
+  useEffect(() => {
+    if (askEnded) setAsked((a) => (a && !a.endedAt ? { ...a, endedAt: Date.now() } : a));
+  }, [askEnded]);
+  const keepLine = asked && askRun.state.phase === "done" && config?.ai?.living_context ? noteFrom(asked.goal) : null;
+  const askPrivacy = config?.ai?.provider === "script" || config?.ai?.provider === "local" ? "Stayed on this PC" : undefined;
 
+  const askLiveRef = useRef(false);
+  askLiveRef.current = askLive;
   const onOpen = useCallback((c: LensMagicContext | null) => {
     setCtx(c ?? NO_CONTEXT);
+    // A finished ask clears on the next open; one still running stays in view.
+    if (!askLiveRef.current) setAsked(null);
     setQuery("");
     setSheet(false);
     setStatus("");
@@ -176,12 +194,13 @@ export const LensMagicSurface: React.FC = () => {
         e.preventDefault();
         if (sheet) setSheet(false);
         else if (query) setQuery("");
+        else if (asked && !askLiveRef.current) setAsked(null);
         else void hide("Esc");
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [sheet, query]);
+  }, [sheet, query, asked]);
 
   const appName = friendlyAppName(ctx);
   const commands = useMemo(() => commandsFor(ctx), [ctx]);
@@ -207,13 +226,27 @@ export const LensMagicSurface: React.FC = () => {
   const typedRoutine = useMemo(() => matchRoutine(query, routines), [query, routines]);
   const routineAsks = routineRun.asks;
 
+  /** Runs an ask in the Agent Space. Claude through its own app, or Lens Magic switched off, still
+   *  goes to Command, which knows how to hand off and how to set Magic up. */
+  const askHere = (t: string) => {
+    if (!config?.ai?.enabled || viaClaudeApp) {
+      runInCommand(t).catch(fail("ask Lens"));
+      return;
+    }
+    if (askLiveRef.current) void askRun.cancel();
+    setQuery("");
+    setAsked({ goal: t, startedAt: Date.now() });
+    const context = hasApp(ctx) ? { window_title: ctx.title, app_name: ctx.appName } : {};
+    void askRun.ask({ prompt: t, context, allow_tools: !!config.ai.allow_tools, handoff: true });
+  };
+
   const submit = () => {
     if (typedRoutine) {
       runRoutine(typedRoutine);
       return;
     }
     const t = askText(query);
-    if (t) runInCommand(t).catch(fail("ask Lens"));
+    if (t) askHere(t);
   };
 
   const windowAction = (action: string) => {
@@ -320,6 +353,35 @@ export const LensMagicSurface: React.FC = () => {
         </div>
 
         <div className="lmg-body">
+          {asked && askRun.state.phase !== "idle" && (
+            <div className="lmg-agent">
+              <AgentSpace
+                compact
+                broadcast
+                skin={agentSkin}
+                pet={workroomPet}
+                run={fromSurface(asked.goal, askRun.state, { startedAt: asked.startedAt, endedAt: asked.endedAt })}
+                teach={teachSteps}
+                onTeach={setTeachSteps}
+                onApprove={(id) => void askRun.decide(id, true)}
+                onDeny={(id) => void askRun.decide(id, false)}
+                onStop={() => void askRun.cancel()}
+                onSteer={(more) => askHere(`${asked.goal}\n\nAlso: ${more}`)}
+                privacy={askPrivacy}
+                extra={keepLine ? <KeepInMind key={keepLine} line={keepLine} /> : null}
+                actions={
+                  <>
+                    <Button size="sm" variant="ghost" onClick={() => runInCommand(asked.goal).catch(fail("open Command"))}>
+                      Open in Command
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => setAsked(null)}>
+                      Clear
+                    </Button>
+                  </>
+                }
+              />
+            </div>
+          )}
           {!query && <Hint id="lens-magic-intro" title="This is Lens Magic">
             It sees which app you're in and offers what fits. Ask anything, or hold the mic to talk. Nothing is sent to an AI until you ask.
           </Hint>}
@@ -337,7 +399,7 @@ export const LensMagicSurface: React.FC = () => {
                   <CornerDownLeft size={13} strokeWidth={2.4} aria-hidden />
                 </button>
               )}
-              <button type="button" className={`lmg-row lmg-row-ask ${typedRoutine ? "" : "is-active"}`} onClick={() => { const t = askText(query); if (t) runInCommand(t).catch(fail("ask Lens")); }}>
+              <button type="button" className={`lmg-row lmg-row-ask ${typedRoutine ? "" : "is-active"}`} onClick={() => { const t = askText(query); if (t) askHere(t); }}>
                 <span className="lmg-row-icon lmg-row-orb" aria-hidden="true">
                   <LensCloud />
                 </span>

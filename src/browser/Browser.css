@@ -3,19 +3,20 @@
   --lb-side: 248px;
   --lb-panel: 384px;
   --lb-top: 48px;
-  --lb-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  /* Labels, counts and times use the Lens family too (DESIGN.md §2.2), with numbers that never jitter. */
+  --lb-mono: var(--font-mono, "Arial Rounded MT Bold", "Segoe UI Variable", Arial, sans-serif);
+  --lb-amber: #f5b544;
   position: fixed;
   inset: 0;
   display: grid;
   grid-template-columns: var(--lb-side) 1fr;
   background: var(--lens-pack-base, var(--lens-bg-base));
   color: var(--lens-fg);
-  font: 13px/20px var(--lens-font, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif);
+  font: 13px/20px var(--lens-font, var(--font-sans, "Segoe UI Variable", system-ui, sans-serif));
+  font-variant-numeric: tabular-nums;
   overflow: hidden;
 }
-.lb-root.has-panel { grid-template-columns: var(--lb-side) 1fr var(--lb-panel); }
 .lb-root.no-side { grid-template-columns: 1fr; }
-.lb-root.no-side.has-panel { grid-template-columns: 1fr var(--lb-panel); }
 .lb-loading { background: var(--lens-bg-base); }
 
 .lb-mono { font-family: var(--lb-mono); font-size: 11px; letter-spacing: 0.02em; }
@@ -214,28 +215,146 @@
 .lb-stile.is-active { background: var(--lens-bg-elevated); box-shadow: inset 0 0 0 1px var(--lens-border-strong); }
 .lb-stile.is-bookmark .lb-av { opacity: 0.72; }
 .lb-stile.is-bookmark:hover .lb-av { opacity: 1; }
-/* Lens home (Customise › Sidebar › Lens home): the orb hides and shows the sidebar, pinned apps are big
-   tiles, and Lens chat fills the rest of the sidebar under a short list of open tabs. */
-.lb-orb-btn { padding: 0; display: inline-grid; place-items: center; }
-.lb-orb { position: relative; display: block; width: 20px; height: 20px; border-radius: 50%; overflow: hidden; --lc-bezel: 0px; }
-.lb-orb .lens-cloud, .lb-orb .lens-cloud i { animation-play-state: paused; }
-.lb-orb-btn:hover .lb-orb .lens-cloud, .lb-orb-btn:hover .lb-orb .lens-cloud i { animation-play-state: running; }
-.lb-side-top .lb-orb-btn { margin-left: auto; }
-.lb-htiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+/* Lens home (Customise › Sidebar › Lens home): no right side panel. The sidebar, top to bottom: the space
+   switcher and the Lens logo (hides the sidebar), Search anything, pinned tiles (4 across), Tabs with boxed
+   folders, Chats with times and a new-chat button, then a row of icons. Lens chat opens in the middle, and
+   its "Needs your OK" card and the settings sheets float over the page. Sizes follow the reference layout:
+   29px rows, 13px text, 10.5px section labels, 34px search, 32px tiles. */
+.lb-logo { display: block; flex: none; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+.lb-side.is-home { gap: 8px; padding: 8px 8px 4px; }
+.lb-side.is-home .lb-side-top { gap: 2px; padding-left: 2px; }
+.lb-hspace { font-weight: 600; font-size: 13px; gap: 4px; }
+.lb-hsearch {
+  all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 8px 0 10px; border-radius: 9px; cursor: text;
+  font-size: 13px; color: var(--lens-fg-muted); background: color-mix(in srgb, var(--lens-fg) 5%, transparent); box-shadow: inset 0 0 0 1px var(--lens-border);
+}
+.lb-hsearch:hover { background: var(--lens-bg-hover); color: var(--lens-fg-secondary); }
+.lb-hsearch:focus-visible { outline: 2px solid var(--lens-focus-ring); outline-offset: 2px; }
+.lb-hsearch .lb-kbd { font-size: 10px; }
+.lb-htiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .lb-htile {
-  all: unset; box-sizing: border-box; display: grid; justify-items: center; align-content: center; gap: 6px; min-width: 0; aspect-ratio: 1 / 0.86;
-  border-radius: 16px; background: color-mix(in srgb, var(--lens-fg) 5%, transparent); cursor: default;
-  transition: background var(--lens-dur-fast) var(--lens-ease-out);
+  all: unset; box-sizing: border-box; display: grid; place-items: center; height: 32px; border-radius: 9px; cursor: default;
+  background: color-mix(in srgb, var(--lens-fg) 7%, transparent); box-shadow: inset 0 0 0 1px var(--lens-border); transition: background var(--lens-dur-fast) var(--lens-ease-out);
 }
 .lb-htile:hover { background: var(--lens-bg-hover); }
 .lb-htile:focus-visible { outline: 2px solid var(--lens-focus-ring); outline-offset: 2px; }
 .lb-htile.is-active { background: var(--lens-bg-elevated); box-shadow: inset 0 0 0 1px var(--lens-border-strong); }
-.lb-htile-ic { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; }
-.lb-htile-ic .lb-av { border-radius: 8px; }
-.lb-htile-l { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: var(--lens-fg-secondary); }
-.lb-htile:hover .lb-htile-l, .lb-htile.is-active .lb-htile-l { color: var(--lens-fg); }
-.lb-side:has(.lb-side-chat) .lb-scroll { flex: 0 1 auto; max-height: 26%; }
-.lb-side-chat { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; margin: 2px -8px 0; border-top: 1px solid var(--lens-border); }
+.lb-htile .lb-av { border-radius: 5px; }
+.lb-hlabel {
+  display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 2px 0 6px; margin-top: 4px;
+  font: 500 10.5px/1 var(--lb-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--lens-fg-muted);
+}
+.lb-hlabel .lb-mono { font-size: 10.5px; letter-spacing: 0; }
+.lb-side.is-home .lb-tab { height: 29px; }
+.lb-side.is-home .lb-folder { margin-top: 6px; padding: 2px; border: 0; border-radius: 10px; background: color-mix(in srgb, var(--lens-fg) 4%, transparent); box-shadow: inset 0 0 0 1px var(--lens-border); }
+.lb-side.is-home .lb-folders { margin-top: 0; margin-bottom: 4px; }
+.lb-hchats { display: grid; gap: 1px; padding-bottom: 4px; }
+.lb-hchat { all: unset; box-sizing: border-box; position: relative; display: flex; align-items: center; gap: 8px; height: 29px; padding: 0 8px; border-radius: 7px; font-size: 13px; color: var(--lens-fg-secondary); cursor: default; }
+.lb-hchat:hover { background: var(--lens-bg-hover); color: var(--lens-fg); }
+.lb-hchat:focus-visible { outline: 2px solid var(--lens-focus-ring); outline-offset: -2px; }
+.lb-hchat.is-active { background: var(--lens-bg-elevated); color: var(--lens-fg); }
+.lb-hchat.is-active::before { content: ""; position: absolute; left: 0; top: 7px; bottom: 7px; width: 2px; border-radius: 2px; background: var(--lens-fg); }
+.lb-hchat .lb-tab-title { flex: 1; min-width: 0; }
+.lb-hchat .lb-mono { flex: none; font-size: 10.5px; }
+.lb-hchat.is-empty { height: auto; padding: 6px 8px; align-items: flex-start; }
+.lb-hchat.is-empty .lb-tab-title { white-space: normal; overflow: visible; line-height: 1.45; font-size: 12.5px; color: var(--lens-fg-muted); }
+.lb-hfoot { gap: 2px; height: 36px; padding-top: 4px; border-top: 1px solid var(--lens-border); }
+/* Lens chat in the middle of the window: a centred column, its title top left, the reply box at the bottom. */
+.lb-chatview { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; background: var(--lens-bg-base); }
+.lb-chatview.is-away { visibility: hidden; pointer-events: none; background: none; }
+.lb-chatview-head { flex: none; display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 18px; font-size: 14px; font-weight: 500; }
+.lb-chatview-col { flex: 1; min-height: 0; display: flex; flex-direction: column; width: min(640px, 100% - 32px); margin: 0 auto; padding-bottom: 14px; }
+.lb-chatview .lb-thread { padding: 8px 2px 16px; gap: 12px; font-size: 13.5px; line-height: 21px; }
+.lb-chatview .lb-compose { min-height: 44px; border-radius: 22px; padding: 0 6px 0 8px; }
+.lb-chatview .lb-taskcan, .lb-chatview .lb-can { margin: 0 2px 8px; }
+/* "Needs your OK" floats over the page, top right, wherever you are. */
+.lb-ok-float {
+  position: absolute; z-index: 30; top: 10px; right: 12px; width: min(380px, calc(100% - 24px)); max-height: calc(100% - 20px); overflow: auto;
+  visibility: visible; pointer-events: auto; border-radius: 16px; background: var(--lens-bg-elevated); box-shadow: 0 0 0 1px var(--lens-border-strong);
+}
+/* ---------- One left pane (no pane on the right) ----------
+   Matches the reference pane top to bottom, in Lens style: the space switcher with the Lens logo and
+   the hide button, Search anything, app tiles with real icons on plates tinted by the icon, TABS with
+   its count and +, boxed folders, CHATS with times, and a row of foot icons. Lists (bookmarks,
+   history, downloads, notes, captions) open in this pane; chat and settings open in the middle. */
+.lb-side.is-home .lb-side-top { height: 34px; }
+.lb-hspace-wrap { position: relative; min-width: 0; flex: 0 1 auto; }
+.lb-side.is-home .lb-hspace { flex: none; gap: 8px; padding: 4px 6px; font-size: 14px; font-weight: 600; color: var(--lens-fg-strong, var(--lens-fg)); }
+.lb-hspace .lb-dim { transition: transform var(--lens-dur-fast, 120ms) var(--lens-ease-out, ease-out); }
+.lb-space-menu {
+  position: absolute; z-index: 40; top: calc(100% + 4px); left: 0; min-width: 200px; padding: 4px; display: grid; gap: 1px;
+  border-radius: 12px; background: var(--lens-bg-elevated); border: 1px solid var(--lens-border-strong);
+}
+.lb-space-menu button { all: unset; display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border-radius: 8px; font-size: 13px; color: var(--lens-fg-secondary); cursor: default; }
+.lb-space-menu button:hover, .lb-space-menu button:focus-visible { background: var(--lens-bg-hover); color: var(--lens-fg); }
+.lb-space-menu button.is-on { color: var(--lens-fg-strong, var(--lens-fg)); box-shadow: inset 2px 0 0 var(--lens-accent-ui); }
+.lb-space-menu .lb-rule { margin: 3px 4px; }
+.lb-hsearch .lb-kbd { opacity: .7; }
+/* Tiles: the icon's own colour washes the plate, like the reference's Gmail, Calendar and Spotify tiles. */
+.lb-htile, .lb-plate {
+  --lb-tint: var(--lens-fg);
+  background: color-mix(in srgb, var(--lb-tint) 13%, var(--lens-bg-elevated));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lb-tint) 22%, var(--lens-border));
+}
+.lb-htile:hover { background: color-mix(in srgb, var(--lb-tint) 20%, var(--lens-bg-elevated)); }
+.lb-htile.is-active { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lb-tint) 45%, var(--lens-border-strong)); }
+.lb-htile .lb-av, .lb-plate .lb-av { border-radius: 5px; }
+.lb-htile .lb-av.is-icon, .lb-plate .lb-av.is-icon { border-radius: 3px; }
+.lb-plate { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; }
+/* Section labels, counts and times. */
+.lb-side.is-home .lb-hlabel { height: 28px; margin-top: 6px; padding: 0 0 0 4px; font: 500 10.5px/1 var(--lb-mono); letter-spacing: .12em; }
+.lb-hcount { flex: none; font: 11px/1 var(--lb-mono); letter-spacing: 0; color: var(--lens-fg-muted); font-variant-numeric: tabular-nums; text-transform: none; }
+.lb-side.is-home .lb-hlabel .lb-icon-btn { color: var(--lens-fg-muted); }
+.lb-side.is-home .lb-hlabel .lb-icon-btn:hover { color: var(--lens-fg); }
+/* Tab rows: real icon, 13px title, quiet details on hover. */
+.lb-side.is-home .lb-tab { height: 29px; padding-left: 6px; font-size: 13px; color: var(--lens-fg); }
+.lb-side.is-home .lb-tab .lb-av { border-radius: 4px; }
+.lb-side.is-home .lb-tab.is-active { background: var(--lens-bg-elevated); box-shadow: inset 0 0 0 1px var(--lens-border); font-weight: 500; }
+.lb-side.is-home .lb-tab.is-active::before { display: none; }
+/* The open tab carries the accent: a short bar at its left edge (the browser's own accent setting). */
+.lb-tab-mark { position: absolute; left: 0; top: 8px; bottom: 8px; width: 2px; border-radius: 2px; background: var(--lens-accent-ui); }
+.lb-foot-btn { position: relative; }
+.lb-tab-mark.is-foot { left: 10px; right: 10px; top: auto; bottom: 2px; width: auto; height: 2px; }
+.lb-side.is-home .lb-tab.is-nested { padding-left: 6px; }
+.lb-side.is-home .lb-tab.is-approve { background: color-mix(in srgb, var(--lb-amber) 8%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lb-amber) 55%, transparent); }
+.lb-side.is-home .lb-pill { border: 0; background: none; padding: 0 2px; font: 10.5px/16px var(--lb-mono); letter-spacing: .04em; color: var(--lb-amber); }
+/* Folders: boxed groups, right under the tabs. */
+.lb-side.is-home .lb-folders { margin-top: 0; padding-top: 2px; gap: 6px; }
+.lb-side.is-home .lb-folder { margin: 0; padding: 2px; gap: 1px; border-radius: 10px; background: color-mix(in srgb, var(--lens-fg) 4%, transparent); box-shadow: inset 0 0 0 1px var(--lens-border); }
+.lb-side.is-home .lb-folder-head { height: 29px; gap: 6px; padding: 0 8px 0 7px; font-size: 13px; color: var(--lens-fg-secondary); }
+.lb-side.is-home .lb-folder-head .lb-folder-ic { color: var(--lens-fg-muted); }
+.lb-side.is-home .lb-folder-name { flex: 0 1 auto; }
+/* Chats with Lens. */
+.lb-side.is-home .lb-hchats { margin-top: 4px; }
+.lb-hchat .lb-hcount { font-size: 10.5px; }
+.lb-hchat.is-empty { color: var(--lens-fg-muted); font-size: 12.5px; }
+/* Foot: plain icons; the open one sits on a quiet plate. */
+.lb-side.is-home .lb-hfoot { gap: 4px; height: 38px; padding-top: 4px; }
+.lb-foot-btn { width: 30px; height: 30px; border-radius: 8px; color: var(--lens-fg-muted); }
+.lb-foot-btn:hover { color: var(--lens-fg); }
+.lb-foot-btn.is-on { color: var(--lens-fg); background: var(--lens-bg-elevated); box-shadow: inset 0 0 0 1px var(--lens-border); }
+/* A list open in the left pane (in place of the tabs), with its tabs and a way back. */
+.lb-side-sheet { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+.lb-side-sheet .lb-panel-head { display: flex; align-items: center; gap: 2px; padding: 0; height: auto; min-height: 32px; border: 0; flex-wrap: wrap; }
+.lb-side-sheet .lb-ptab { padding: 0 8px; }
+.lb-side-sheet .lb-ptab:not(.is-on) > span { display: none; }
+.lb-side-sheet-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; margin: 0 -8px; }
+.lb-side-sheet-body > .lb-panel-body { padding-left: 4px; padding-right: 4px; }
+@media (prefers-reduced-motion: no-preference) {
+  .lb-side-sheet, .lb-pagesheet, .lb-chatview:not(.is-away) { animation: lb-sheet-in var(--lens-dur-pop) var(--lens-ease-open); }
+}
+@keyframes lb-sheet-in { from { opacity: 0; transform: translateY(4px); } }
+/* Settings (and lists with no full left pane): a sheet in the middle, where the page is. */
+.lb-pagesheet { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; background: var(--lens-bg-base); }
+.lb-pagesheet > .lb-panel-head { flex: none; width: min(720px, 100% - 32px); margin: 10px auto 0; border: 0; padding: 0; }
+.lb-pagesheet-col { flex: 1; min-height: 0; display: flex; flex-direction: column; width: min(720px, 100% - 32px); margin: 0 auto; }
+/* Several chats can be open; only the one in front shows. */
+.lb-chat-slot { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.lb-chat-slot.is-away { flex: none; height: 0; overflow: visible; visibility: hidden; pointer-events: none; }
+.lb-chat-slot > .lb-agent { flex: 1; min-height: 0; }
+.lb-chatview-head .lb-icon-btn { color: var(--lens-fg-muted); }
+.lb-side.is-home .lb-side-top > .lb-push, .lb-side.is-home .lb-hfoot > .lb-push, .lb-chatview-head > .lb-push, .lb-panel-head > .lb-push { margin-left: auto; }
+.lb-hspace .is-up { transform: rotate(180deg); }
 .lb-stile:focus-visible { outline: 2px solid var(--lens-focus-ring); outline-offset: 1px; }
 .lb-stile-badge {
   position: absolute; top: 2px; right: 2px; min-width: 14px; height: 14px; padding: 0 3px; box-sizing: border-box; border-radius: 7px;
@@ -333,12 +452,9 @@
 
 /* Sidebar on the right. */
 .lb-root.lb-side-right { grid-template-columns: 1fr var(--lb-side); }
-.lb-root.lb-side-right.has-panel { grid-template-columns: 1fr var(--lb-panel) var(--lb-side); }
 .lb-root.lb-side-right.no-side { grid-template-columns: 1fr; }
-.lb-root.lb-side-right.no-side.has-panel { grid-template-columns: 1fr var(--lb-panel); }
 .lb-root.lb-side-right .lb-side { order: 3; border-right: 0; border-left: 1px solid var(--lens-border); }
 .lb-root.lb-side-right .lb-main { order: 1; }
-.lb-root.lb-side-right .lb-panel { order: 2; }
 .lb-root.lb-side-right .lb-side.is-stack .lb-lens-actions, .lb-root.lb-side-right .lb-side.is-stack .lb-plan { left: auto; right: calc(100% + 10px); }
 
 /* ---------- Main ---------- */
@@ -660,7 +776,7 @@
 }
 
 /* ===================== Style direction: near-black, dither, mono metadata ===================== */
-.lb-root { font-family: var(--lens-font, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif); }
+.lb-root { font-family: var(--lens-font, var(--font-sans, "Segoe UI Variable", system-ui, sans-serif)); }
 .lb-root[data-lb-scheme="dark"], .lb-root[data-lb-scheme="light"] { color: var(--lens-fg); }
 .lb-compact { --lb-top: 40px; font-size: 12.5px; }
 .lb-compact .lb-tab, .lb-compact .lb-chat, .lb-compact .lb-row { height: 24px; min-height: 24px; }
@@ -937,11 +1053,10 @@
 .lb-newtab { place-content: start center; overflow-y: auto; text-align: left; padding: 9vh 24px 32px; box-sizing: border-box; }
 .lb-newtab { grid-template-columns: minmax(0, 680px); }
 .lb-newtab-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.lb-newtab .lb-head .lb-chip { margin-left: auto; text-transform: none; letter-spacing: 0; font: 500 12px/1 var(--lens-font, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif); }
+.lb-newtab .lb-head .lb-chip { margin-left: auto; text-transform: none; letter-spacing: 0; font: 500 12px/1 var(--lens-font, var(--font-sans, "Segoe UI Variable", system-ui, sans-serif)); }
 .lb-newtab-col > h1 { text-align: center; margin-bottom: 4px; }
 .lb-newtab-search { margin: 0; padding: 6px 8px; gap: 8px; }
 .lb-newtab-search input { height: 34px; font-size: 14px; }
-.lb-newtab-ask { align-self: center; }
 .lb-newtab-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 20px 0 4px; color: var(--lens-fg-secondary); }
 .lb-newtab-empty p { margin: 0; }
 .lb-newtab .lb-head { padding: 0 2px; margin-top: 12px; height: 28px; }
@@ -962,10 +1077,6 @@
 .lb-tile-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: var(--lens-fg-secondary); }
 .lb-newtab-list { display: flex; flex-direction: column; gap: 2px; }
 .lb-newtab-list .lb-row { box-sizing: border-box; width: 100%; }
-.lb-keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; margin: 20px 0 0; padding-top: 14px; border-top: 1px solid var(--lens-border); }
-.lb-keys > div { display: inline-flex; align-items: center; gap: 6px; }
-.lb-keys dt, .lb-keys dd { margin: 0; }
-.lb-keys dd { font-size: 11.5px; color: var(--lens-fg-muted); }
 
 /* Load-error page */
 .lb-error { justify-items: center; padding: 0 24px; gap: 10px; }
@@ -1102,7 +1213,7 @@
 .lb-reader-s-24 { --lb-reader-size: 24px; }
 .lb-reader-s-26 { --lb-reader-size: 26px; }
 .lb-reader-serif .lb-reader-col { font-family: Charter, "Bitstream Charter", Cambria, Georgia, "Times New Roman", serif; }
-.lb-reader-sans .lb-reader-col { font-family: var(--lens-font, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif); }
+.lb-reader-sans .lb-reader-col { font-family: var(--lens-font, var(--font-sans, "Segoe UI Variable", system-ui, sans-serif)); }
 .lb-reader-col h1 { margin: 0 0 0.9em; font-size: 1.7em; line-height: 1.2; font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; }
 .lb-reader-col h2, .lb-reader-col h3, .lb-reader-col h4, .lb-reader-col h5, .lb-reader-col h6 { margin: 1.7em 0 0.5em; line-height: 1.3; font-weight: 600; }
 .lb-reader-col h2 { font-size: 1.3em; }

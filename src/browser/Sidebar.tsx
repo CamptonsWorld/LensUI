@@ -1,15 +1,17 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  ChevronDown, ChevronsLeft, Columns2, ChevronsRight, ChevronRight, Copy, Folder as FolderIcon, FolderPlus, Loader2, Lock, LockOpen, MoonStar, PanelLeft, Pause, PictureInPicture2, Pin, PinOff,
-  Plus, Search, Settings, Volume2, VolumeX, X,
+  Briefcase, ChevronDown, ChevronsLeft, ChevronsRight, ChevronUp, Columns2, Copy, Download, Folder as FolderIcon, FolderPlus, House, ListFilter, Loader2, Lock, LockOpen, MoonStar,
+  PanelLeft, Pause, PictureInPicture2, Pin, PinOff, Plus, Search, Settings, SquarePen, Volume2, VolumeX, X,
 } from "lucide-react";
 import { LensCloud } from "../presence/LensCloud";
+import { LensLogo } from "./LensLogo";
 import { captureFlip, type FlipCapture } from "../ui/motion";
 import { DEFAULT_SIDEBAR, media as mediaCmd, SLEEP_SAVING_MB, type BrowserView, type SidebarPrefs, type Tab } from "./api";
-import { avatar, hostOf, relTime, sidebarModel, tabLabel } from "./model";
+import { avatar, hostOf, sidebarModel, tabLabel } from "./model";
+import { chatTime } from "./chats";
 import { duplicateTabs, tabSections, type TabActionKind, type TabProposal } from "./tabAi";
 import { oops } from "./oops";
-import { useIcon } from "./icons";
+import { useIcon, useTint } from "./icons";
 
 export interface ChatRef {
   id: string;
@@ -58,8 +60,22 @@ interface Props {
   onPopover?(open: boolean): void;
   /** A tab started (id) or stopped (null) being dragged: the page shows split drop zones. */
   onDragTab?(id: string | null): void;
-  /** Lens home (prefs.home): Lens chat, shown in the sidebar under the app tiles. */
-  chat?: React.ReactNode;
+  /** Lens home (prefs.home): start a new chat with Lens (it opens in the middle, where the page is). */
+  onNewChat?(): void;
+  /** Lens home: the open Lens chat is waiting for your OK (its row shows "approve"). */
+  awaiting?: number;
+  /** Lens home: open the start page. */
+  onHome?(): void;
+  /** Open (or close) a list in the left pane: downloads, or the library (bookmarks, history, notes). */
+  onPanel?(p: "bookmarks" | "history" | "downloads" | "notes" | "transcript"): void;
+  /** The start page is showing (its foot button carries the "you are here" mark). */
+  atStart?: boolean;
+  /** Close the list open in the left pane (back to the tabs). */
+  onClosePanel?(): void;
+  /** The list open in the left pane, if any. */
+  panel?: string | null;
+  /** That list: its tabs and its body, shown in place of the tabs until closed. */
+  sheet?: { head: React.ReactNode; body: React.ReactNode } | null;
 }
 
 export function Avatar({ url, title, size = 16 }: { url: string; title?: string; size?: number }) {
@@ -101,7 +117,7 @@ function TabRow({ t, active, p, nested }: { t: Tab; active: boolean; p: RowProps
       tabIndex={0}
       draggable
       style={{ "--lb-tab-hue": avatar(t.url, t.title).hue } as React.CSSProperties}
-      className={`lb-tab${active ? " is-active" : ""}${sleeping ? " is-sleeping" : ""}${nested ? " is-nested" : ""}${t.audible && !t.muted ? " is-audible" : ""}`}
+      className={`lb-tab${active ? " is-active" : ""}${t.badge === "approve" ? " is-approve" : ""}${sleeping ? " is-sleeping" : ""}${nested ? " is-nested" : ""}${t.audible && !t.muted ? " is-audible" : ""}`}
       onClick={() => p.onActivate(t.id)}
       onKeyDown={(e) => {
         if (e.target !== e.currentTarget) return;
@@ -124,6 +140,7 @@ function TabRow({ t, active, p, nested }: { t: Tab; active: boolean; p: RowProps
         if (id && id !== t.id) { e.stopPropagation(); p.arm(); p.onDrop(id, t.id, t.folderId ?? null); }
       }}
     >
+      {active && !p.stack ? <span className="lb-tab-mark" aria-hidden /> : null}
       {active && p.loading ? <Loader2 size={16} className="lb-spin lb-dim" aria-label="Loading" /> : <Avatar url={t.url} title={t.title} />}
       {p.stack ? null : (
         <>
@@ -222,8 +239,6 @@ export function Sidebar(props: Props) {
   const s = props.view.state;
   const prefs = props.prefs ?? DEFAULT_SIDEBAR;
   const stack = prefs.mode === "stack";
-  // Lens home: big app tiles at the top and Lens chat in the sidebar (Customise › Sidebar).
-  const home = !!prefs.home && !stack;
   const m = sidebarModel(s);
   const now = props.now ?? Date.now();
   // Reorders glide (FLIP): remember where every row is just before a change, then move each one
@@ -235,17 +250,21 @@ export function Sidebar(props: Props) {
   };
   const p: RowProps = { ...props, arm, stack };
 
+  // Find a tab: the funnel in the foot (or Ctrl Shift A) opens it above the list, with Lens's tab actions.
   const [find, setFind] = useState("");
+  const [findOpen, setFindOpen] = useState(false);
   const findRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (props.findSignal) findRef.current?.focus();
+    if (!props.findSignal) return;
+    setFindOpen(true);
+    requestAnimationFrame(() => findRef.current?.focus());
   }, [props.findSignal]);
   const q = find.trim().toLowerCase();
   const match = (t: Tab) => !q || tabLabel(t).toLowerCase().includes(q) || hostOf(t.url).includes(q);
 
   const sections = useMemo(() => tabSections(m.loose.filter(match), prefs.group, now), [m.loose, prefs.group, now, q]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [chatsOpen, setChatsOpen] = useState(false);
   const duplicates = duplicateTabs(s).length;
+  const [spaceMenu, setSpaceMenu] = useState(false);
 
   const layoutKey = [...m.pinned, ...m.folders.flatMap((f) => [{ id: `${f.folder.id}:${f.folder.collapsed}` }, ...f.tabs]), ...m.loose].map((t) => t.id).join(",") + `|${prefs.group}|${q}`;
   useLayoutEffect(() => {
@@ -255,190 +274,222 @@ export function Sidebar(props: Props) {
 
   const space = s.spaces.find((x) => x.id === s.activeSpace);
   const openUrls = new Set(m.pinned.map((t) => t.url));
-  const pins = s.bookmarks.filter((b) => !openUrls.has(b.url)).slice(0, Math.max(0, 6 - m.pinned.length));
+  const pins = s.bookmarks.filter((b) => !openUrls.has(b.url)).slice(0, Math.max(0, (stack ? 6 : 8) - m.pinned.length));
   const dropLoose = (e: React.DragEvent) => {
     const id = e.dataTransfer.getData("text/lens-tab");
     if (id) { arm(); props.onDrop(id, null, null); }
   };
   const foldersShown = m.folders.filter((f) => !q || f.tabs.some(match) || f.folder.name.toLowerCase().includes(q));
+  const tabCount = m.loose.length + m.folders.reduce((n, f) => n + f.tabs.length, 0);
 
-  return (
-    <nav className={`lb-side${stack ? " is-stack" : ""}`} aria-label="Tabs and spaces">
-      <div className="lb-side-top">
-        {stack ? null : (
-          <button data-weight="medium" className="lb-space-btn" aria-label={`Space: ${space?.name ?? "Space"}. Switch space`} onClick={() => {
-            const i = s.spaces.findIndex((x) => x.id === s.activeSpace);
-            p.onSpace(s.spaces[(i + 1) % s.spaces.length].id);
-          }}>
-            <span className="lb-space-dot" />
-            <span>{space?.name ?? "Space"}</span>
-            {s.spaces.length > 1 ? <ChevronDown size={14} className="lb-dim" /> : null}
-          </button>
-        )}
-        {stack ? null : (
-          <button data-weight="medium" className="lb-icon-btn lb-side-quiet" aria-label={space?.locked ? "Unlock space settings" : "Lock this space"} onClick={p.onLock}>
-            {space?.locked ? <Lock size={14} /> : <LockOpen size={14} />}
-          </button>
-        )}
-        {props.onPrefs ? (
-          <button data-weight="medium" className="lb-icon-btn" aria-label={stack ? "Show tab titles" : "Show icons only"} aria-pressed={stack} onClick={() => props.onPrefs!({ mode: stack ? "full" : "stack" })}>
-            {stack ? <ChevronsRight size={14} /> : <ChevronsLeft size={14} />}
-          </button>
-        ) : null}
-        {stack ? null : home ? (
-          <button data-weight="medium" className="lb-icon-btn lb-orb-btn" aria-label="Hide Lens sidebar" onClick={p.onCollapse}><span className="lb-orb"><LensCloud /></span></button>
-        ) : <button data-weight="medium" className="lb-icon-btn" aria-label="Hide sidebar" onClick={p.onCollapse}><PanelLeft size={16} /></button>}
-      </div>
-
-      {home ? (
-        <div className="lb-htiles" aria-label="Apps and pinned">
-          {m.pinned.map((t) => (
-            <button data-weight="medium" key={t.id} className={`lb-htile${t.id === s.activeTab ? " is-active" : ""}`} aria-current={t.id === s.activeTab ? "page" : undefined} data-tile={t.url} onClick={() => p.onActivate(t.id)} onAuxClick={(e) => e.button === 1 && p.onPin(t.id, false)}>
-              <span className="lb-htile-ic"><Avatar url={t.url} title={t.title} size={26} /></span>
-              <span className="lb-htile-l">{tileLabel(tabLabel(t))}</span>
+  // ---- Icons only: a narrow stack of tiles ----
+  if (stack) {
+    return (
+      <nav className="lb-side is-stack" aria-label="Tabs and spaces">
+        <div className="lb-side-top">
+          {props.onPrefs ? (
+            <button data-weight="medium" className="lb-icon-btn" aria-label="Show tab titles" aria-pressed onClick={() => props.onPrefs!({ mode: "full" })}>
+              <ChevronsRight size={14} />
             </button>
-          ))}
-          {pins.map((b) => (
-            <button data-weight="medium" key={b.id} className="lb-htile" data-tile={b.url} onClick={(e) => p.onOpenUrl(b.url, e.ctrlKey || e.metaKey)} onAuxClick={(e) => e.button === 1 && p.onOpenUrl(b.url, true)}>
-              <span className="lb-htile-ic"><Avatar url={b.url} title={b.title} size={26} /></span>
-              <span className="lb-htile-l">{tileLabel(b.title || hostOf(b.url))}</span>
-            </button>
-          ))}
+          ) : null}
         </div>
-      ) : stack ? (
         <button data-weight="medium" className="lb-stile" aria-label="Find a tab (Ctrl Shift A)" onClick={() => props.onPrefs?.({ mode: "full" })}>
           <Search size={15} />
         </button>
-      ) : (
-        <label className="lb-find">
-          <Search size={14} aria-hidden />
-          <input
-            ref={findRef}
-            value={find}
-            placeholder="Find a tab"
-            aria-label="Find a tab"
-            onChange={(e) => setFind(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") { e.preventDefault(); setFind(""); e.currentTarget.blur(); }
-              if (e.key === "Enter") {
-                const first = sections.flatMap((x) => x.tabs)[0] ?? foldersShown.flatMap((f) => f.tabs.filter(match))[0];
-                if (first) { p.onActivate(first.id); setFind(""); }
-              }
-              if (e.key === "ArrowDown") { e.preventDefault(); listRef.current?.querySelector<HTMLElement>(".lb-tab")?.focus(); }
-            }}
-          />
-          {find ? <button data-weight="medium" className="lb-icon-btn sm" aria-label="Clear" onClick={() => setFind("")}><X size={12} /></button> : <kbd className="lb-kbd">Ctrl Shift A</kbd>}
-        </label>
-      )}
-
-      {!home && (m.pinned.length || pins.length) ? (
-        <div className="lb-stiles" aria-label="Pinned">
-          {m.pinned.filter(match).map((t) => (
-            <button data-weight="medium"
-              key={t.id}
-              className={`lb-stile${t.id === s.activeTab ? " is-active" : ""}`}
-              aria-label={`Pinned: ${tabLabel(t)}`}
-              aria-current={t.id === s.activeTab ? "page" : undefined}
-             
-              onClick={() => p.onActivate(t.id)}
-              onAuxClick={(e) => e.button === 1 && p.onPin(t.id, false)}
-            >
-              <Avatar url={t.url} title={t.title} size={18} />
-            </button>
-          ))}
-          {pins.map((b) => (
-            <button data-weight="medium" key={b.id} className="lb-stile is-bookmark" aria-label={b.title || b.url} onClick={(e) => p.onOpenUrl(b.url, e.ctrlKey || e.metaKey)} onAuxClick={(e) => e.button === 1 && p.onOpenUrl(b.url, true)}>
-              <Avatar url={b.url} title={b.title} size={18} />
-            </button>
-          ))}
-        </div>
-      ) : null}
-
-      {home ? null : <LensRow p={p} duplicates={duplicates} />}
-
-      <div className="lb-scroll" ref={listRef} role="tablist" aria-orientation="vertical" aria-label="Open tabs">
-        <div className="lb-tabs-zone" onDragOver={(e) => e.preventDefault()} onDrop={dropLoose}>
-          {sections.map((sec) => (
-            <div key={sec.id} className="lb-section" role="presentation">
-              {sec.label && !stack ? <div className="lb-section-label">{sec.label}</div> : null}
-              {sec.label && stack ? <div className="lb-section-gap" aria-hidden /> : null}
-              {sec.tabs.map((t) => <TabRow key={t.id} t={t} active={t.id === s.activeTab} p={p} />)}
-            </div>
-          ))}
-          {q && !sections.some((x) => x.tabs.length) && !foldersShown.length ? <p className="lb-find-none">No tab matches “{find}”.</p> : null}
-          <button data-weight="medium" className={stack ? "lb-stile lb-new-tab" : "lb-new-tab"} aria-label="New tab" onClick={p.onNewTab}>
-            <Plus size={14} />
-            {stack ? null : <span>New tab</span>}
-          </button>
-        </div>
-
-        {/* Folders sit at the bottom, one quiet line each. Drop a tab on one to file it. */}
-        <div className="lb-folders" aria-label="Folders">
-          {foldersShown.map(({ folder, tabs, badges }) => {
-            const shown = q ? tabs.filter(match) : tabs;
-            const open = !folder.collapsed || (!!q && shown.length > 0);
-            return (
-              <div
-                key={folder.id}
-                className="lb-folder"
-                onDragOver={(e) => { e.preventDefault(); e.currentTarget.classList.add("is-drop"); }}
-                onDragLeave={(e) => e.currentTarget.classList.remove("is-drop")}
-                onDrop={(e) => {
-                  e.currentTarget.classList.remove("is-drop");
-                  const id = e.dataTransfer.getData("text/lens-tab");
-                  if (id) { e.stopPropagation(); arm(); props.onDrop(id, null, folder.id); }
-                }}
-              >
-                <button data-weight="light"
-                  className={stack ? "lb-stile lb-folder-head" : "lb-folder-head"}
-                  aria-expanded={open}
-                  aria-label={stack ? `Folder ${folder.name}, ${tabs.length} tabs` : undefined}
-                 
-                  onClick={() => { arm(); p.onToggleFolder(folder.id); }}
-                >
-                  {stack ? <FolderIcon size={15} /> : open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-                  {stack ? null : (
-                    <>
-                      <span className="lb-folder-name">{folder.name}</span>
-                      {badges ? <span className="lb-pill">approve</span> : null}
-                      <span className="lb-mono lb-dim lb-push">{tabs.length}</span>
-                    </>
-                  )}
-                </button>
-                {open ? shown.map((t) => <TabRow key={t.id} t={t} active={t.id === s.activeTab} p={p} nested />) : null}
-              </div>
-            );
-          })}
-          {stack ? null : (
-            <button data-weight="medium" className="lb-folder-add" onClick={props.onNewFolder}>
-              <FolderPlus size={13} />
-              <span>New folder</span>
-            </button>
-          )}
-        </div>
-
-        {prefs.showChats && props.chats.length && !stack && !home ? (
-          <div className="lb-chats">
-            <button data-weight="light" className="lb-folder-head lb-chats-head" aria-expanded={chatsOpen} onClick={() => setChatsOpen((o) => !o)}>
-              {chatsOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-              <span className="lb-folder-name">Chats</span>
-              <span className="lb-mono lb-dim lb-push">{props.chats.length}</span>
-            </button>
-            {chatsOpen
-              ? props.chats.map((c) => (
-                  <button data-weight="light" key={c.id} className={`lb-chat${c.id === props.activeChat ? " is-active" : ""}`} onClick={() => props.onChat(c.id)}>
-                    <span className="lb-tab-title">{c.title}</span>
-                    <span className="lb-mono lb-dim">{relTime(c.at, props.now)}</span>
-                  </button>
-                ))
-              : null}
+        {m.pinned.length || pins.length ? (
+          <div className="lb-stiles" aria-label="Pinned">
+            {m.pinned.map((t) => (
+              <button data-weight="medium" key={t.id} className={`lb-stile${t.id === s.activeTab ? " is-active" : ""}`} aria-label={`Pinned: ${tabLabel(t)}`} aria-current={t.id === s.activeTab ? "page" : undefined} onClick={() => p.onActivate(t.id)} onAuxClick={(e) => e.button === 1 && p.onPin(t.id, false)}>
+                <Avatar url={t.url} title={t.title} size={18} />
+              </button>
+            ))}
+            {pins.map((b) => (
+              <button data-weight="medium" key={b.id} className="lb-stile is-bookmark" aria-label={b.title || b.url} onClick={(e) => p.onOpenUrl(b.url, e.ctrlKey || e.metaKey)} onAuxClick={(e) => e.button === 1 && p.onOpenUrl(b.url, true)}>
+                <Avatar url={b.url} title={b.title} size={18} />
+              </button>
+            ))}
           </div>
         ) : null}
+        <LensRow p={p} duplicates={duplicates} />
+        <div className="lb-scroll" ref={listRef} role="tablist" aria-orientation="vertical" aria-label="Open tabs">
+          <div className="lb-tabs-zone" onDragOver={(e) => e.preventDefault()} onDrop={dropLoose}>
+            {sections.map((sec) => (
+              <div key={sec.id} className="lb-section" role="presentation">
+                {sec.label ? <div className="lb-section-gap" aria-hidden /> : null}
+                {sec.tabs.map((t) => <TabRow key={t.id} t={t} active={t.id === s.activeTab} p={p} />)}
+              </div>
+            ))}
+            <button data-weight="medium" className="lb-stile lb-new-tab" aria-label="New tab" onClick={p.onNewTab}><Plus size={14} /></button>
+          </div>
+          <div className="lb-folders" aria-label="Folders">
+            {m.folders.map(({ folder, tabs }) => (
+              <div key={folder.id} className="lb-folder" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { const id = e.dataTransfer.getData("text/lens-tab"); if (id) { e.stopPropagation(); arm(); props.onDrop(id, null, folder.id); } }}>
+                <button data-weight="light" className="lb-stile lb-folder-head" aria-expanded={!folder.collapsed} aria-label={`Folder ${folder.name}, ${tabs.length} tabs`} onClick={() => { arm(); p.onToggleFolder(folder.id); }}>
+                  <FolderIcon size={15} />
+                </button>
+                {!folder.collapsed ? tabs.map((t) => <TabRow key={t.id} t={t} active={t.id === s.activeTab} p={p} nested />) : null}
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="lb-side-foot">
+          {p.onSettings ? <button data-weight="medium" className="lb-icon-btn sm lb-push" aria-label="Browser settings" onClick={p.onSettings}><Settings size={14} /></button> : null}
+        </div>
+      </nav>
+    );
+  }
+
+  // ---- The left pane: everything lives here (no pane on the right) ----
+  return (
+    <nav className="lb-side is-home" aria-label="Tabs and spaces">
+      <div className="lb-side-top">
+        <div className="lb-hspace-wrap">
+          <button data-weight="medium" className="lb-space-btn lb-hspace" aria-label={`Space: ${space?.name ?? "Space"}. Switch space`} aria-haspopup="menu" aria-expanded={spaceMenu} onClick={() => setSpaceMenu((o) => !o)}>
+            <LensLogo size={18} />
+            <span>{space?.name ?? "Space"}</span>
+            <ChevronDown size={14} className={`lb-dim${spaceMenu ? " is-up" : ""}`} />
+          </button>
+          {spaceMenu ? (
+            <div className="lb-space-menu" role="menu" aria-label="Spaces" onKeyDown={(e) => e.key === "Escape" && setSpaceMenu(false)}>
+              {s.spaces.map((sp) => (
+                <button data-weight="light" key={sp.id} role="menuitemradio" aria-checked={sp.id === s.activeSpace} className={sp.id === s.activeSpace ? "is-on" : ""} onClick={() => { setSpaceMenu(false); p.onSpace(sp.id); }}>
+                  <span className="lb-tab-title">{sp.name}</span>
+                  {sp.locked ? <Lock size={12} className="lb-dim" aria-label="Locked" /> : null}
+                </button>
+              ))}
+              <div className="lb-rule" role="separator" />
+              <button data-weight="light" role="menuitem" onClick={() => { setSpaceMenu(false); p.onNewSpace(); }}><Plus size={13} /> New space</button>
+              {p.onLock ? (
+                <button data-weight="light" role="menuitem" onClick={() => { setSpaceMenu(false); p.onLock!(); }}>{space?.locked ? <LockOpen size={13} /> : <Lock size={13} />} {space?.locked ? "Unlock this space" : "Lock this space"}</button>
+              ) : null}
+              {props.onPrefs ? (
+                <button data-weight="light" role="menuitem" onClick={() => { setSpaceMenu(false); props.onPrefs!({ mode: "stack" }); }}><ChevronsLeft size={13} /> Icons only</button>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+        <button data-weight="medium" className="lb-icon-btn lb-push" aria-label="Hide sidebar" onClick={p.onCollapse}><PanelLeft size={16} /></button>
       </div>
 
-      {home && props.chat ? <div className="lb-side-chat" aria-label="Lens chat">{props.chat}</div> : null}
+      {props.sheet ? (
+        // Bookmarks, history, downloads, notes or captions: they open here, in the left pane.
+        <div className="lb-side-sheet">
+          {props.sheet.head}
+          <div className="lb-side-sheet-body">{props.sheet.body}</div>
+        </div>
+      ) : (
+        <>
+          <button data-weight="medium" className="lb-hsearch" onClick={p.onSearch}>
+            <Search size={14} aria-hidden />
+            <span>Search anything</span>
+            <kbd className="lb-kbd lb-push">Ctrl L</kbd>
+          </button>
+          {m.pinned.length || pins.length ? (
+            <div className="lb-htiles" aria-label="Apps and pinned">
+              {m.pinned.map((t) => (
+                <Tile key={t.id} url={t.url} title={t.title} label={tileLabel(tabLabel(t))} active={t.id === s.activeTab} onClick={() => p.onActivate(t.id)} onAux={() => p.onPin(t.id, false)} />
+              ))}
+              {pins.map((b) => (
+                <Tile key={b.id} url={b.url} title={b.title} label={tileLabel(b.title || hostOf(b.url))} onClick={(e) => p.onOpenUrl(b.url, e.ctrlKey || e.metaKey)} onAux={() => p.onOpenUrl(b.url, true)} />
+              ))}
+            </div>
+          ) : null}
 
-      {prefs.showMedia && props.media && !stack ? (
+          {findOpen ? (
+            <label className="lb-find">
+              <ListFilter size={14} aria-hidden />
+              <input
+                ref={findRef}
+                value={find}
+                placeholder="Find a tab"
+                aria-label="Find a tab"
+                onChange={(e) => setFind(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") { e.preventDefault(); setFind(""); setFindOpen(false); }
+                  if (e.key === "Enter") {
+                    const first = sections.flatMap((x) => x.tabs)[0] ?? foldersShown.flatMap((f) => f.tabs.filter(match))[0];
+                    if (first) { p.onActivate(first.id); setFind(""); setFindOpen(false); }
+                  }
+                  if (e.key === "ArrowDown") { e.preventDefault(); listRef.current?.querySelector<HTMLElement>(".lb-tab")?.focus(); }
+                }}
+              />
+              <button data-weight="medium" className="lb-icon-btn sm" aria-label="Close find" onClick={() => { setFind(""); setFindOpen(false); }}><X size={12} /></button>
+            </label>
+          ) : null}
+          {findOpen || props.proposal ? <LensRow p={p} duplicates={duplicates} /> : null}
+
+          <div className="lb-scroll" ref={listRef} role="tablist" aria-orientation="vertical" aria-label="Open tabs">
+            <div className="lb-tabs-zone" onDragOver={(e) => e.preventDefault()} onDrop={dropLoose}>
+              <div className="lb-hlabel">
+                <span>Tabs</span>
+                <span className="lb-hcount lb-push">{tabCount}</span>
+                <button data-weight="medium" className="lb-icon-btn sm" aria-label="New tab" onClick={p.onNewTab}><Plus size={14} /></button>
+              </div>
+              {sections.map((sec) => (
+                <div key={sec.id} className="lb-section" role="presentation">
+                  {sec.label && prefs.group === "site" ? <div className="lb-section-label">{sec.label}</div> : null}
+                  {sec.tabs.map((t) => <TabRow key={t.id} t={t} active={t.id === s.activeTab} p={p} />)}
+                </div>
+              ))}
+              {q && !sections.some((x) => x.tabs.length) && !foldersShown.length ? <p className="lb-find-none">No tab matches “{find}”.</p> : null}
+            </div>
+
+            {/* Folders are boxed groups. Drop a tab on one to file it. */}
+            <div className="lb-folders" aria-label="Folders">
+              {foldersShown.map(({ folder, tabs, badges }) => {
+                const shown = q ? tabs.filter(match) : tabs;
+                const open = !folder.collapsed || (!!q && shown.length > 0);
+                return (
+                  <div
+                    key={folder.id}
+                    className="lb-folder"
+                    onDragOver={(e) => { e.preventDefault(); e.currentTarget.classList.add("is-drop"); }}
+                    onDragLeave={(e) => e.currentTarget.classList.remove("is-drop")}
+                    onDrop={(e) => {
+                      e.currentTarget.classList.remove("is-drop");
+                      const id = e.dataTransfer.getData("text/lens-tab");
+                      if (id) { e.stopPropagation(); arm(); props.onDrop(id, null, folder.id); }
+                    }}
+                  >
+                    <button data-weight="light" className="lb-folder-head" aria-expanded={open} onClick={() => { arm(); p.onToggleFolder(folder.id); }}>
+                      <FolderIcon size={14} className="lb-folder-ic" />
+                      <span className="lb-folder-name">{folder.name}</span>
+                      {open ? <ChevronUp size={12} className="lb-dim" /> : <ChevronDown size={12} className="lb-dim" />}
+                      {badges ? <span className="lb-pill">approve</span> : null}
+                      <span className="lb-hcount lb-push">{tabs.length}</span>
+                    </button>
+                    {open ? shown.map((t) => <TabRow key={t.id} t={t} active={t.id === s.activeTab} p={p} nested />) : null}
+                  </div>
+                );
+              })}
+            </div>
+
+            {props.ai && prefs.showChats ? (
+              <div className="lb-hchats" aria-label="Chats with Lens">
+                <div className="lb-hlabel">
+                  <span>Chats</span>
+                  <button data-weight="medium" className="lb-icon-btn sm lb-push" aria-label="New chat with Lens" onClick={props.onNewChat}><SquarePen size={13} /></button>
+                </div>
+                {props.chats.length ? (
+                  props.chats.slice(0, 8).map((c) => (
+                    <button data-weight="light" key={c.id} className={`lb-hchat${c.id === props.activeChat ? " is-active" : ""}`} aria-current={c.id === props.activeChat ? "page" : undefined} onClick={() => props.onChat(c.id)}>
+                      <span className="lb-tab-title">{c.title}</span>
+                      {c.id === props.activeChat && props.awaiting ? <span className="lb-pill">approve</span> : null}
+                      <span className="lb-hcount">{chatTime(c.at, props.now)}</span>
+                    </button>
+                  ))
+                ) : (
+                  <button data-weight="light" className="lb-hchat is-empty" onClick={props.onNewChat}>
+                    <span className="lb-tab-title">No chats yet. Ask Lens about a page, or give it a task.</span>
+                  </button>
+                )}
+              </div>
+            ) : null}
+          </div>
+        </>
+      )}
+
+      {prefs.showMedia && props.media ? (
         <div className="lb-mini-player" aria-label="Playing">
           <Avatar url={props.media.url} title={props.media.title} size={16} />
           <span className="lb-tab-title">{props.media.title}</span>
@@ -447,22 +498,51 @@ export function Sidebar(props: Props) {
         </div>
       ) : null}
 
-      <div className="lb-side-foot">
-        {prefs.showSpaces && !stack && s.spaces.length > 1
-          ? s.spaces.map((sp) => (
-              <button data-weight="light" key={sp.id} className={`lb-space-pick${sp.id === s.activeSpace ? " is-active" : ""}`} aria-label={`Space: ${sp.name}`} aria-pressed={sp.id === s.activeSpace} onClick={() => p.onSpace(sp.id)}>
-                {sp.name.slice(0, 1).toUpperCase()}
-              </button>
-            ))
-          : null}
-        {prefs.showSpaces && !stack ? <button data-weight="medium" className="lb-icon-btn sm" aria-label="New space" onClick={p.onNewSpace}><Plus size={13} /></button> : null}
-        {stack ? null : (
-          <span className="lb-mono lb-dim lb-sleep-stat">
-            {props.view.live.length} awake{props.sleeping ? ` · ${props.sleeping} asleep · ~${(props.sleeping * SLEEP_SAVING_MB / 1000).toFixed(1)} GB saved` : ""}
-          </span>
-        )}
-        {p.onSettings ? <button data-weight="medium" className="lb-icon-btn sm lb-push" aria-label="Browser settings" onClick={p.onSettings}><Settings size={14} /></button> : null}
+      <div className="lb-side-foot lb-hfoot">
+        <FootBtn label="Downloads" on={props.panel === "downloads"} onClick={() => props.onPanel?.("downloads")}><Download size={15} /></FootBtn>
+        <FootBtn label="Library: bookmarks, history and notes" on={props.panel === "bookmarks" || props.panel === "history" || props.panel === "notes"} onClick={() => props.onPanel?.("bookmarks")}><Briefcase size={15} /></FootBtn>
+        <FootBtn label="Start page" on={!!props.atStart} onClick={props.onHome ?? p.onNewTab}><House size={15} />{props.atStart ? <span className="lb-tab-mark is-foot" aria-hidden /> : null}</FootBtn>
+        <FootBtn label="Find and tidy tabs" on={findOpen} onClick={() => { props.onClosePanel?.(); setFindOpen((o) => !o); requestAnimationFrame(() => findRef.current?.focus()); }}><ListFilter size={15} /></FootBtn>
+        <FootBtn label="New folder" onClick={props.onNewFolder}><FolderPlus size={15} /></FootBtn>
+        {p.onSettings ? <FootBtn label="Browser settings" push onClick={p.onSettings}><Settings size={15} /></FootBtn> : null}
       </div>
     </nav>
+  );
+}
+
+function FootBtn({ label, on, push, onClick, children }: { label: string; on?: boolean; push?: boolean; onClick(): void; children: React.ReactNode }) {
+  return (
+    <button data-weight="medium" className={`lb-icon-btn lb-foot-btn${on ? " is-on" : ""}${push ? " lb-push" : ""}`} aria-label={label} aria-pressed={on === undefined ? undefined : on} onClick={onClick}>
+      {children}
+    </button>
+  );
+}
+
+/** A site's real icon on a plate tinted with the icon's own colour (the new tab's tiles). */
+export function SiteIcon({ url, title, size = 22 }: { url: string; title?: string; size?: number }) {
+  const tint = useTint(url);
+  return (
+    <span className="lb-plate" style={tint ? ({ "--lb-tint": tint } as React.CSSProperties) : undefined} aria-hidden>
+      <Avatar url={url} title={title} size={size} />
+    </span>
+  );
+}
+
+/** A pinned app or bookmark: its real icon on a plate tinted with the icon's own colour. */
+function Tile({ url, title, label, active, onClick, onAux }: { url: string; title: string; label: string; active?: boolean; onClick(e: React.MouseEvent): void; onAux(): void }) {
+  const tint = useTint(url);
+  return (
+    <button
+      data-weight="medium"
+      className={`lb-htile${active ? " is-active" : ""}`}
+      aria-label={label}
+      aria-current={active ? "page" : undefined}
+      data-tile={url}
+      style={tint ? ({ "--lb-tint": tint } as React.CSSProperties) : undefined}
+      onClick={onClick}
+      onAuxClick={(e) => e.button === 1 && onAux()}
+    >
+      <Avatar url={url} title={title} size={18} />
+    </button>
   );
 }
