@@ -58,6 +58,15 @@ each part lands; the handoff for the next session is [docs/handoff/site-demos-po
   close, a dock or panel. Switching looks cross-fades live.
 - Visual parity: render the current still (`themescenes.js`) and the live version at 1280x800, overlay at 50 % and
   diff; fix the biggest gaps first. Budget: one overlay round per look, more only for the four featured ones.
+- Built (2026-12-03): `docs/site/js/themelive.js`, one small engine for all sixteen. Each look's parts are named by
+  selectors (windows, title bars, close and minimise, icons, dock items, lists, switches) and stamped `data-tl`;
+  the art stays drawn and inert, and a layer of clear, labelled buttons on top drives it. Icons and unmatched dock
+  items open a copy of that look's own window (its own folders and chrome; Silk Bloom gets a mica window), title
+  bars drag (arrow keys too), close and minimise animate to the dock, the dock brings windows back, lists and
+  switches pick. Trying a desktop stops the slideshow. Reduced motion makes it all instant.
+- Parity: live at rest matches the still pixel for pixel in all sixteen. The diff also caught the page's own CSS
+  leaking into the art (`pre` boxes in light mode, Silk Bloom's taskbar pinned to the top by `.bar`, Meadow Blue's
+  task panes by `.tp`, Dune's `.hero` glow): scenes now start from browser defaults, so light and dark match.
 
 ### Part 6: "Lens does it"
 - Slower (about 2.5x the old pace), fewer steps (4), a roomier desk, captions that wait for the step to finish.

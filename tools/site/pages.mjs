@@ -309,7 +309,7 @@ ${MAGIC_MOUSE_SECTION ? `<section id="f-magic" class="sec xsec" aria-labelledby=
     <link rel="stylesheet" href="css/themeshow.css">
     <div class="tg" id="theme-gallery" data-offscreen-still aria-labelledby="tg-h">
       <div class="tg-head">
-        <div><h3 id="tg-h">Looks people build</h3><p>From tiling rices to CRT glow. Try one on the demo desk.</p></div>
+        <div><h3 id="tg-h">Looks people build</h3><p>From tiling rices to CRT glow. Each one works: open its icons, drag its windows, then try it on the demo desk.</p></div>
         <div class="tg-filters" role="group" aria-label="Show styles">${TG_FAMILIES.map(([id, t], i) => `<button type="button" data-fam="${id}" aria-pressed="${i ? "false" : "true"}">${esc(t)}</button>`).join("")}</div>
       </div>
       <div class="tg-main">
