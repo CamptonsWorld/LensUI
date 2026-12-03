@@ -534,45 +534,6 @@
   pointer-events: none;
 }
 
-/* Hover X Close Program Badge on Running Dock Icons */
-.dock-close-badge {
-  position: absolute;
-  top: -5px;
-  left: -4px;
-  width: 16px;
-  height: 16px;
-  border-radius: 999px;
-  background: var(--lens-pack-elevated, #18181b);
-  border: 1px solid rgb(var(--lens-ink) / 0.26);
-  color: var(--lens-fg);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-  pointer-events: none;
-  transform: scale(0.75);
-  z-index: 35;
-  box-shadow: 0 4px 10px rgb(0 0 0 / calc(0.6 * var(--lens-shade-k)));
-  transition:
-    opacity var(--lens-dur-fast) var(--lens-ease-out),
-    transform var(--lens-dur-fast) var(--lens-ease-out),
-    background var(--lens-dur-fast) var(--lens-ease-out),
-    border-color var(--lens-dur-fast) var(--lens-ease-out);
-}
-
-.dock-item-wrap:hover .dock-close-badge {
-  opacity: 1;
-  pointer-events: auto;
-  transform: scale(1);
-}
-
-.dock-close-badge:hover {
-  background: #e11d48;
-  border-color: #fb7185;
-  color: #ffffff;
-  transform: scale(1.12) !important;
-}
-
 /* Drag-to-Reorder Feedback */
 .dock-item-wrap.is-dragging {
   opacity: 0.55;
