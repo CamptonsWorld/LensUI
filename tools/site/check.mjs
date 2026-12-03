@@ -768,18 +768,41 @@ async function waitDesk(page, sel = "#lab-desk") {
     expect(!!(await page.$("#byo #agent-desk .lx-dock")) && (await page.locator("#byo .ag-card .xf").count()) === 1, "the agent exhibit is a real desk and the real approval card");
     expect(!(await D(() => /asks first|AI that asks/i.test([...document.querySelectorAll("main h1, main h2")].map((h) => h.textContent).join(" ")))), "“asks first” is not a headline");
     // Lens Browser: the real browser with Lens home on (tiles, tabs, folders and chats in the sidebar, Lens
-    // chat in the middle, no right pane), opening on the new tab page; "Show me the magic" plays one task through the real states.
+    // chat in the middle, no right pane), opening on the new tab page. "Take the tour" rings one real part at a
+    // time (measured inside the frame), and "Set it up your way" opens the browser's real setup.
     await page.evaluate(() => document.getElementById("f-browser").scrollIntoView({ block: "center" }));
     await page.mouse.move(2, 2);
     const home = await page.waitForFunction(() => { const d = document.querySelector("#f-browser .xf.is-ready iframe")?.contentDocument; return d && d.querySelectorAll(".lb-htile").length === 8 && d.querySelector(".lb-hsearch") && d.querySelectorAll(".lb-hchat").length >= 4 && d.querySelectorAll(".lb-side.is-home .lb-folder").length === 2 && d.querySelector(".lb-newtab-search input") && !d.querySelector(".lb-panel") && !d.querySelector('[aria-label="Show side panel"], [aria-label="Hide side panel"]') && d.querySelector(".lb-side-top .lb-hspace img.lb-logo") && d.querySelector(".lb-mark-logo"); }, null, { timeout: 15000 }).then(() => true, () => false);
     expect(home, "the browser section opens the real browser on its start page laid out like the reference: search, eight tiles, two boxed folders, Chats, the Lens logo by the space name and the start-page logo, and no right pane or pane toggle");
-    expect(!(await page.$("#f-browser .xbar, #f-browser .why, #f-browser [data-tour], #f-browser .bw-pick")) && /little magic/i.test(await page.textContent("#f-browser-h")), "the browser section is “A little magic in your browser”: no tour, picks, slide bar or tiles");
+    const icons = await page.waitForFunction(() => { const d = document.querySelector("#f-browser .xf iframe")?.contentDocument; return d && d.querySelectorAll(".lb-htile img.lb-av").length === 8 && d.querySelectorAll(".lb-side .lb-tab img.lb-av").length >= 6; }, null, { timeout: 8000 }).then(() => true, () => false);
+    expect(icons, "every tile and tab in the browser demo wears its site's own icon, not a letter");
+    expect(!(await page.$("#f-browser .xbar, #f-browser .why, #f-browser [data-tour], #f-browser .bw-pick")) && /little magic/i.test(await page.textContent("#f-browser-h")), "the browser section is “A little magic in your browser”: no picks, slide bar or tiles");
+    expect(/take the tour/i.test(await page.textContent("#f-browser .bw-play")), "the browser demo's button says “Take the tour”");
+    // The ring sits on its target: the frame's own rect for the part, scaled into the page.
+    const ringOn = (sel) => page.evaluate((sel) => {
+      const ex = document.querySelector("#f-browser [data-exhibit]"), f = ex.querySelector(".xf iframe"), el = f.contentDocument.querySelector(sel), ring = ex.querySelector(".bw-ring");
+      if (!el || !ring.classList.contains("is-on")) return false;
+      const fr = f.getBoundingClientRect(), k = fr.width / 1180, r = el.getBoundingClientRect(), g = ring.getBoundingClientRect();
+      const t = { l: fr.left + r.left * k, t: fr.top + r.top * k, r: fr.left + r.right * k, b: fr.top + r.bottom * k };
+      return g.left <= t.l + 1 && g.top <= t.t + 1 && g.right >= t.r - 1 && g.bottom >= t.b - 1 && g.left >= t.l - 14 * k && g.top >= t.t - 14 * k && g.right <= t.r + 14 * k && g.bottom <= t.b + 14 * k;
+    }, sel);
     await page.click("#f-browser .bw-play");
-    const wrote = await page.waitForFunction(() => /Friday dinner/.test(document.querySelector("#f-browser .xf iframe")?.contentDocument?.querySelector("[data-note-title]")?.textContent ?? ""), null, { timeout: 30000 }).then(() => true, () => false);
-    expect(wrote, "Show me the magic: a chat opens in the middle, Lens looks over the places and writes the note in the real browser");
-    await page.waitForFunction(() => !document.querySelector("#f-browser [data-exhibit]")._magic.playing, null, { timeout: 15000 }).catch(() => {});
-    expect(/Notes/.test(await page.textContent("#f-browser .bw-cap")) && /again/i.test(await page.textContent("#f-browser .bw-play")), "the demo ends saying what Lens did, with Play again");
-    expect(await page.evaluate(() => { const d = document.querySelector("#f-browser .xf iframe")?.contentDocument; const ok = d?.querySelector(".lb-ok-float"); return !!ok && getComputedStyle(ok).visibility === "visible" && !d.querySelector(".lb-panel"); }), "the demo ends on “Needs your OK” floating over the page, not in a side pane");
+    expect((await page.locator("#f-browser .bw-dot").count()) === 6 && (await page.isVisible('#f-browser [data-bw="pause"]')), "the tour has six stops with dots, Back, Pause and Next");
+    await page.click('#f-browser [data-bw="next"]');
+    await page.waitForTimeout(900);
+    expect(await ringOn(".lb-htiles"), "Next moves the tour's ring onto the tiles, measured from the frame");
+    expect(/Your sites/.test(await page.textContent("#f-browser .bw-cap")), "the caption names the part the ring is on");
+    await page.evaluate(() => { void document.querySelector("#f-browser [data-exhibit]")._magic.go(5); });
+    const okUp = await page.waitForFunction(() => { const d = document.querySelector("#f-browser .xf iframe")?.contentDocument; const ok = d?.querySelector(".lb-ok-float"); const r = ok?.getBoundingClientRect(); return !!ok && getComputedStyle(ok).visibility === "visible" && r.top >= 0 && r.bottom <= 660 && !d.querySelector(".lb-panel"); }, null, { timeout: 8000 }).then(() => true, () => false);
+    expect(okUp, "the last stop is “Needs your OK” floating inside the window, not in a side pane");
+    await page.waitForTimeout(900);
+    expect(await ringOn(".lb-ok-float"), "the ring lands on the “Needs your OK” card");
+    // Touching the browser hands it back.
+    const fb = await page.locator("#f-browser .xf iframe").boundingBox();
+    await page.mouse.click(fb.x + fb.width * 0.6, fb.y + fb.height * 0.9);
+    expect(await page.waitForFunction(() => !document.querySelector("#f-browser [data-exhibit]")._magic.playing, null, { timeout: 3000 }).then(() => true, () => false), "touching the browser ends the tour");
+    await page.click("#f-browser .bw-setup");
+    expect(await page.waitForFunction(() => !!document.querySelector("#f-browser .xf iframe")?.contentDocument?.querySelector(".lb-setup-modes"), null, { timeout: 8000 }).then(() => true, () => false), "“Set it up your way” opens the browser's real setup on the tab-style step");
   }
   // The Guide: the orb opens it, / too; a chip acts on the desk; Esc collapses it.
   await page.click("#guide-orb");

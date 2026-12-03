@@ -37,17 +37,32 @@ each part lands; the handoff for the next session is [docs/handoff/site-demos-po
 - `docs/site/js/site.js`: the appearance popover is gone; the header keeps only the Light/Dark switch. Saved accent
   choices still apply, so nobody's site changes colour under them.
 
-### Part 2: Lens Browser demo (bookmarks, tabs, customise, icons, spacing)
-- Tiles in the Lens home sidebar show real brand marks in colour (Gmail, Google Docs, YouTube, GitHub, Spotify,
-  Notion, Figma, Slack…), most-used first. The app's own tiles use real site favicons; the site fixture matches.
-- A tab strip / tabs list and the Customise sheet are reachable in the demo, the same steps as the browser's first-run
-  setup (look, sidebar, Lens home), so the demo is a real taste of setup.
-- Icon strokes at least 1.75 at 16 px; sidebar spacing on the 4 px grid; measured against the app.
+### Part 2: Lens Browser demo (bookmarks, tabs, customise, icons, spacing) (built)
+- The 8 tiles are pinned sites in brand colour, most-used first: Gmail, YouTube, Google Docs, Google Calendar,
+  GitHub, Spotify, Notion, Figma. Every tab wears its site's icon too (Hacker News, Wikipedia, Airbnb, Reddit,
+  Google, YouTube). They reach the frame as data URLs the way the core hands over real favicons: Simple Icons
+  marks (CC0, vendored in `tools/site/vendor/simple-icons`) written by `writeFavicons` in `tools/site/lib/icons.mjs`
+  to `media/favicons/<host>.svg`, with a backing shape filling cut-outs so they read in dark and light. The
+  app's tile component is unchanged apart from a 20 px icon (was 18).
+- Clicking around works: a small stand-in core in `tools/parity/browser/entry.tsx` (`__lensMock`, read by
+  `mockCore.ts`) opens and closes tabs, folds folders and switches spaces; an open tab shows a quiet page with
+  its icon. "Set it up your way" opens the browser's real first-run setup on the tab-style step; the picked tab
+  style and theme apply on Done. Settings opens the real Make it yours sheet.
+- Sidebar on the 4 px grid (`src/browser/Browser.css`, "The pane on a 4 px grid"): 32 px head, 36 px search and
+  tiles, 28 px rows with no gaps, 8 px between blocks, every icon on one 16 px line. Line icons in the sidebar and
+  toolbar use stroke 2.4 (2.6 for the small ones).
+- Fixed on the way: the "Needs your OK" card floated off the top of the window because the Agent Space's filled
+  entry transform became its containing block (`.as:has(> .lb-ok-float) { animation: none }`). Parity scenes now
+  keep their local look when a stand-in command answers (`apply` in `BrowserSurface.tsx`).
+- Visual goldens for the browser (tools/visual) will need a refresh from CI for the new sidebar spacing.
 
-### Part 3: a guided browser walkthrough replaces "Show me the magic"
-- A slow tour (about 6 s a stop, pausable, step dots) that rings one real area at a time and says what it does:
-  sidebar and spaces, tabs and folders, Lens home tiles, the Lens chat in the middle, the "Needs your OK" card.
-- The ring is placed from the element's real rect inside the frame, so it always lands on its target.
+### Part 3: a guided browser walkthrough replaces "Show me the magic" (built)
+- "Take the tour" (`browser()` in `docs/site/js/exhibits.js`): six stops (Spaces, Your sites, Tabs and folders,
+  Make it yours with a theme picked live, Lens chat typed in the middle, Needs your OK), 6 to 9 s each, with Back,
+  Pause, Next and step dots. Touching the browser ends it.
+- The ring (`.bw-ring`) sits in the scaled stage next to the frame and is placed every frame from the union of the
+  targets' `getBoundingClientRect()` inside the frame, so it lands on target at any width. Checked at 1440 and
+  1024 in dark and light; `tools/site/check.mjs` asserts the ring covers the tiles and the OK card.
 
 ### Part 4: Lens Mobile
 - Fix squashed rows (control labels, chips, caption under the phone).
