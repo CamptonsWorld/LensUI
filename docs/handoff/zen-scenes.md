@@ -14,7 +14,8 @@ Branch: `claude/project-thread-zs9uyt` (CamptonsWorld/LensUI). Plan: [docs/plans
 - [x] PR opened (wave 1)
 - [x] Wave 0 Backdrop Lab fix: Creator stalls (thumbs.ts `isReady`), Open Backdrop Lab, error text, Sea horizon relit, docs/BEAUTY_STANDARDS.md
 - [x] Layered hills relit (before/after: project files zen-scenes/hills-before-after.png)
-- [ ] Next: Light beam to the beauty standards (see its §5 table)
+- [x] Light beam relit (zen-scenes/beam-before-after.png)
+- [ ] Next: see on Campton's monitor; Gradient looks light direction option (BEAUTY_STANDARDS §5)
 - [ ] Wave 2+: see the plan (MCP `lens_scene_create`, `/scene`, `.lensscene` files, per-screen pause)
 
 ## Gotchas

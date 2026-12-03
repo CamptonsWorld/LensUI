@@ -116,7 +116,8 @@ keep that promise:
   in parallel); "Open Backdrop Lab" always opens (it used to toggle a Studio that was already open shut); errors
   read as sentences. Sea horizon rebuilt to [docs/BEAUTY_STANDARDS.md](../BEAUTY_STANDARDS.md): sun disc with limb,
   corona and wash; horizon haze; Fresnel water with the glitter path under the sun. Layered hills relit the same way
-  (crisp disc, tight corona, horizon wash, rim light on crests). Next: Light beam's falloff.
+  (crisp disc, tight corona, horizon wash, rim light on crests). Light beam
+  relit (source glow, spreading shaft, highlight shoulder).
 - **Wave 1 (this PR):** format v1 + normaliser + generator (pure, tested), Three.js renderer, 6 built-in scenes
   (Floating isles, Dusk isles, Night isle, Blossom garden, Snow peaks, Lagoon), the `zen` wallpaper scene, the
   3D scenes tab in Lens Studio with Basic controls, Shuffle, copy/paste, Set as live wallpaper with Undo,

@@ -435,13 +435,22 @@ vec3 look(vec2 p, vec2 uv) {
   vec2 d = p - a;
   float along = dot(d, dir);
   float across = dot(d, vec2(-dir.y, dir.x));
-  float wdt = uP.x * (0.05 + softw());
-  float beam = exp(-across * across / (wdt * wdt));
+  // A real shaft (docs/BEAUTY_STANDARDS.md 1-3): it has a source, spreads as it travels and dims
+  // as it spreads, and dust drifting through it catches the light.
+  float w0 = uP.x * (0.05 + softw());
+  float wdt = w0 * (1.0 + max(along, 0.0) * 0.7);
+  float beam = exp(-across * across / (wdt * wdt)) * sqrt(w0 / wdt);
   float reach = exp(-max(-along, 0.0) * 1.2) * exp(-max(along, 0.0) * mix(3.0, 0.3, uP.y));
   float flick = 0.9 + 0.1 * fbm3(vec2(along * 2.0, across * 8.0) + orbit(1.0, 0.0));
+  float dust = smoothstep(0.62, 0.9, fbm3(p * 16.0 + orbit(1.0, 3.0) * 0.4)) * 0.1;
+  float r = length(d);
+  float source = exp(-r / max(0.02, w0 * 0.35)) * 0.18 + exp(-r * 3.5) * 0.05;
   float base = 0.08 + 0.18 * (0.5 + 0.5 * fbm3(p * 0.9 + orbit(1.0, 2.0) * 0.5));
-  float t = clamp(base + beam * reach * flick * 0.85, 0.0, 1.0);
-  return vec3(t, beam * reach * 0.35 + exp(-length(d) * 9.0) * 0.2, 1.0);
+  float lit = beam * reach;
+  // Soft-clip the peak so the source keeps a bright core with an edge, not a flat white blob.
+  float raw = base + lit * (flick * 0.8 + dust) + source;
+  float t = raw < 0.6 ? raw : 0.6 + 0.32 * (1.0 - exp(-(raw - 0.6) / 0.32));
+  return vec3(t, lit * 0.22 + source * 0.4, 1.0);
 }`,
   },
   {
