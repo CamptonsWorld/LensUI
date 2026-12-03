@@ -392,6 +392,7 @@ ${MAGIC_MOUSE_SECTION ? `<section id="f-magic" class="sec xsec" aria-labelledby=
     </div>
   </div>
 </section>
+${maker()}
 <dialog class="pop" id="pop" aria-labelledby="pop-t">
   <figure class="pop-pic"></figure>
   <div class="pop-body">
@@ -403,6 +404,24 @@ ${MAGIC_MOUSE_SECTION ? `<section id="f-magic" class="sec xsec" aria-labelledby=
 </dialog>
 `;
 }
+/**
+ * The founder's line that closes the home page: a small portrait, one sentence and a link to
+ * campton.live. The app shows the same line in Settings › Help & Feedback › About Lens
+ * (src/report/founder.ts); keep the two saying the same thing.
+ */
+export const FOUNDER_LINE = "I made Lens: a friendly, open-source desktop for everybody, with AI as a tool and people first.";
+export const FOUNDER_SITE = "https://campton.live";
+const ARROW = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>`;
+const maker = () => `<section id="maker" class="maker" aria-labelledby="maker-h">
+  <div class="inner">
+    <div class="maker-card">
+      <img class="maker-pic" src="media/founder-campton.webp" alt="Pixel art of Campton, with black hair and glasses, typing on a laptop" width="224" height="208" loading="lazy" decoding="async">
+      <p class="maker-line"><b id="maker-h">Hi, I'm Campton.</b> ${esc(FOUNDER_LINE.replace(/^I made Lens: /, "I made Lens, "))}</p>
+      <a class="maker-site" href="${FOUNDER_SITE}"><span class="maker-site-host">campton<i>.live</i></span><span class="maker-site-sub">Projects, books, socials, contact</span>${ARROW}</a>
+    </div>
+  </div>
+</section>`;
+
 /** A small app in the compact grid: a live mini demo of it (or a small real picture), its name, one line. */
 function miniTile(id, t, d, img, live) {
   const demo = miniDemo(id);

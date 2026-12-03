@@ -8,19 +8,34 @@ import { SafetyCard } from "../../components/SafetyCard";
 import { BackupRestoreCard } from "../../components/BackupRestoreCard";
 import { TesterHubCard } from "../../tester/TesterHubCard";
 import { ReportProblem } from "../../report/ReportProblem";
+import { Troubleshoot } from "../../report/Troubleshoot";
+import { AboutLens } from "../../report/AboutLens";
 import { MagicPreviewSection } from "../../magicwaves/MagicPreviewSection";
 import { LinkRow, Row, Section, StateNote, Toggle, WinLink } from "../ui/primitives";
 import type { PageProps } from "./common";
 
-/** Status › About & Testing: report a problem, Lens updates, crash reports, self-test, backups, Tester Hub. */
+/**
+ * Status › Help & Feedback: report a problem or share an idea, Troubleshoot (export logs, self-test),
+ * Lens updates, crash reports, the safety net, backups, Tester Hub, and About Lens.
+ */
 export const AboutPage: React.FC<PageProps> = ({ section, config, updateConfig }) => {
-  const [selfTest, setSelfTest] = useState<string | null>(null);
-  const [running, setRunning] = useState(false);
   const [restoreMsg, setRestoreMsg] = useState<string | null>(null);
+  const feedback = section === "feedback";
+  const troubleshoot = section === "troubleshoot" || section === "selftest";
   return (
     <>
-      <Section id="report" title="Report a problem" summary="See everything before it's shared" defaultOpen={section === "report"} forceOpen={section === "report"}>
-        <ReportProblem />
+      <div id="sec-feedback" className="sh-anchor" />
+      <Section
+        id="report"
+        title="Report a problem or share an idea"
+        summary="You see everything before it's shared"
+        defaultOpen={section === "report" || feedback}
+        forceOpen={section === "report" || feedback}
+      >
+        <ReportProblem key={feedback ? "idea" : "problem"} initialKind={feedback ? "idea" : "problem"} />
+      </Section>
+      <Section id="troubleshoot" title="Troubleshoot" summary="Export logs, self-test" defaultOpen={troubleshoot} forceOpen={troubleshoot}>
+        <Troubleshoot />
       </Section>
       <Section id="updates" title="Updates & crash reports" summary="Lens updates are signed" forceOpen={section === "updates"}>
         <UpdatesCard />
@@ -36,25 +51,6 @@ export const AboutPage: React.FC<PageProps> = ({ section, config, updateConfig }
       <Section id="safety" title="Safety net" summary="What Lens touches, Safe Mode, the ways back" defaultOpen={section === "safety"} forceOpen={section === "safety"}>
         <SafetyCard />
         <FailsafeCard />
-      </Section>
-      <Section id="selftest" title="Self-test" summary="Checks Lens without changing anything" forceOpen={section === "selftest"}>
-        <Row label="Run self-test" desc="Report a problem (above) can attach it for you.">
-          <button data-weight="medium"
-            type="button"
-            className="cc-btn"
-            disabled={running}
-            onClick={() => {
-              setRunning(true);
-              invoke<{ ok: boolean; text: string }>("run_self_test_cmd")
-                .then((r) => setSelfTest(r.text))
-                .catch((e) => setSelfTest(String(e)))
-                .finally(() => setRunning(false));
-            }}
-          >
-            {running ? "Running…" : "Run self-test"}
-          </button>
-        </Row>
-        {selfTest && <pre className="cc-input sh-pre">{selfTest}</pre>}
       </Section>
       <Section id="backup" title="Back up & restore" summary="Settings, themes and Remove all Lens changes" defaultOpen={section === "backup"} forceOpen={section === "backup"}>
         <BackupRestoreCard />
@@ -80,6 +76,9 @@ export const AboutPage: React.FC<PageProps> = ({ section, config, updateConfig }
         <TesterHubCard />
       </Section>
       <MagicPreviewSection config={config} updateConfig={updateConfig} section={section} />
+      <Section id="aboutlens" title="About Lens" summary="Version, who makes it" defaultOpen={section === "aboutlens"} forceOpen={section === "aboutlens"}>
+        <AboutLens />
+      </Section>
       <LinkRow>
         <WinLink uri="ms-settings:about" label="About this PC" />
       </LinkRow>

@@ -84,7 +84,7 @@ fn require(app: &AppHandle) -> Result<(), String> {
     if enabled(app) {
         Ok(())
     } else {
-        Err("Turn on desktop widgets first (Settings › About & Testing › Magic (preview)).".into())
+        Err("Turn on desktop widgets first (Settings › Help & Feedback › Magic (preview)).".into())
     }
 }
 

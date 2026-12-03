@@ -1,0 +1,25 @@
+name: Suggest an idea or share feedback
+description: Something that would make Lens better, or anything you love or find confusing. Lens › Settings › Help & Feedback fills this in for you.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping shape Lens. Big or small, every idea is read. In Lens you can also open **Settings › Help & Feedback** (or type `/feedback` in Command): it fills this in and shows you everything before you send it.
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would make Lens better for you?
+      description: What you'd like, or what you love or found confusing. A sentence is plenty.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What would it help you do? (optional)
+      placeholder: I keep my notes on the Shelf, so losing them on restart means...
+  - type: input
+    id: version
+    attributes:
+      label: Lens and Windows versions (optional)
+      description: Settings › Help & Feedback shows both. For example, Lens 0.6.0, Windows 11 26100.

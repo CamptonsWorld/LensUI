@@ -87,7 +87,7 @@ Everything that gets Lens onto a PC, keeps it current, and makes sure it can alw
 | B-07 | Med | One-click transcription setup refuses to run: Whisper/ffmpeg/yt-dlp pins read `UNPINNED` (fails closed) | `src-tauri/src/media/setup.rs:197-241` |
 
 ## One idea to push to main
-**"Safety card" in Settings › About:** one card showing kill switch key, last safe-mode event, number of registered changes, and two buttons — "Report a problem" and "Remove all…". Trust you can see. **Built (PR #115)** in About & Testing › Safety net: what Lens touches (the change registry, grouped), what it never touches, the keys that always reach Windows, Safe Mode, Shift at sign-in, Report a problem, Remove all. Facts come from the code that enforces them (`safety_facts`). Next: the time of the last Safe Mode start (the failsafe does not record it yet).
+**"Safety card" in Settings › About:** one card showing kill switch key, last safe-mode event, number of registered changes, and two buttons — "Report a problem" and "Remove all…". Trust you can see. **Built (PR #115)** in Help & Feedback › Safety net: what Lens touches (the change registry, grouped), what it never touches, the keys that always reach Windows, Safe Mode, Shift at sign-in, Report a problem, Remove all. Facts come from the code that enforces them (`safety_facts`). Next: the time of the last Safe Mode start (the failsafe does not record it yet).
 
 ## Test plan
 **Unit:** every system write path calls `changes::record` (`tools/changes/check.mjs` in CI); flow step order; whatsNew picks the right notes per version.

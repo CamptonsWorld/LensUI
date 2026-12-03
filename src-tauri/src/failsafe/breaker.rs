@@ -116,7 +116,7 @@ pub fn record_failure(feature: &str, label: &str, error: &str) {
     crate::failsafe::notify_once(
         &format!("breaker:{feature}"),
         "error",
-        &format!("{label} kept failing, so Lens paused it. Turn it back on in Settings \u{203a} About & Testing."),
+        &format!("{label} kept failing, so Lens paused it. Turn it back on in Settings \u{203a} Help & Feedback."),
     );
     if let Some(f) = listener().lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
         f(&tripped);
@@ -142,7 +142,7 @@ pub fn tripped() -> Vec<Tripped> {
 
 /// What a refused call is told while its feature is paused.
 pub fn paused_message(label: &str) -> String {
-    format!("{label} is paused after repeated failures. Turn it back on in Settings \u{203a} About & Testing.")
+    format!("{label} is paused after repeated failures. Turn it back on in Settings \u{203a} Help & Feedback.")
 }
 
 #[cfg(test)]

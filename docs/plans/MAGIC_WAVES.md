@@ -256,7 +256,7 @@ What the polish wave does across all of these, after the features work:
 
 **Built (branch feature/magic-scaffold).** Differences from the table below, on purpose:
 - Flags live in `config.magicWaves` (Rust `MagicWavesConfig`), not `config.magic`, because `magic` is already the right-click Magic config. `studio.v2` became `magicWaves.studioV2`; `magicWaves.mouseHoldMs` (400, 200–1200) is the grab hold time.
-- No Settings page of its own yet: the cards are a **Magic (preview)** section in About & Testing, shown only in Tester mode or once a flag is on.
+- No Settings page of its own yet: the cards are a **Magic (preview)** section in Help & Feedback, shown only in Tester mode or once a flag is on.
 - No new window, command or hook is registered: the Dashboard, Magic Start and Studio are components previewed in that section; the Top Bar button (`src/dashboard/TopBarDashboardButton.tsx`) renders nothing while the flag is off and is not mounted yet.
 - Rust is pure state in `src-tauri/src/magic_waves/` (mouse apply/restore decisions incl. restore-after-crash, Dashboard layout store, widget fetch stub that never fetches); `win_keyhook.rs` is untouched — the Magic button contract is `src/magic/start/startButton.ts` until M4 wires it.
 - Parity: `tools/parity/magicwaves/shoot.mjs` (flags off and on, dark and light) runs in the Visual parity job. The hyper inventory (PR #94) is not on main yet; its entries come with M1.

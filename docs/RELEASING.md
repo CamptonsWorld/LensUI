@@ -32,7 +32,7 @@ into the repository.
 
    `tauri.conf.json` keeps `plugins.updater.pubkey` empty on purpose: the release workflow injects
    the public key at build time, so local builds work without one. A build with an empty key never
-   checks or downloads: Settings › About & Testing › Updates shows "Updates aren't available in this
+   checks or downloads: Settings › Help & Feedback › Updates shows "Updates aren't available in this
    build" with the reason (releases aren't signed yet, or a development build) and a button to the
    Releases page. `win_update::tests::the_update_path_is_consistent` pins the endpoint, the empty
    key and the three version numbers.
@@ -97,7 +97,7 @@ workflow is the one that publishes.
 
 ## Updates inside the app
 
-Settings › About & Testing › Updates sets the mode (stored in `%APPDATA%\LensUI\updates.json`):
+Settings › Help & Feedback › Updates sets the mode (stored in `%APPDATA%\LensUI\updates.json`):
 
 - **Off:** never contacts the network.
 - **Tell me** (default): checks at most once a day. When a newer signed release exists, the Top
@@ -118,7 +118,7 @@ section pasted into the release) under "What's new". Every window gets the same 
 
 ### The main channel (every push to main)
 
-Settings › About & Testing › Updates has two channels:
+Settings › Help & Feedback › Updates has two channels:
 
 - **Every update to main** (the default during the beta): checks hourly against
   `releases/download/main-build/latest.json` (`win_update::MAIN_ENDPOINT`).

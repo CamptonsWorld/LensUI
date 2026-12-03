@@ -7,7 +7,7 @@
 //! * "auto"   — downloads (and verifies) in the background, then waits for "Restart to update".
 //!
 //! Nothing ever installs without the person's click: "Restart to update" (Top Bar pill, the
-//! notification, Settings › About & Testing › Updates or `/update` in Command) puts the desktop
+//! notification, Settings › Help & Feedback › Updates or `/update` in Command) puts the desktop
 //! back the way Lens found it, runs the verified installer and Lens starts again.
 //!
 //! Update packages are verified against the public key compiled into release builds

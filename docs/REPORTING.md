@@ -1,10 +1,17 @@
-# Reporting a problem
+# Reporting a problem, sharing an idea, exporting logs
 
-**Where:** Settings › About & Testing › Report a problem. Also: the tray menu ("Report a
-problem…"), `/report` in Command, and the "Report a problem" button on the card a crashed window
-shows.
+**Where:** Settings › Help & Feedback › Report a problem or share an idea. Also: the tray menu
+("Report a problem…"), `/report` and `/feedback` in Command, and the "Report a problem" button on
+the card a crashed window shows. On the website, every footer has Report a bug and Suggest an idea,
+and the home page ends with the same links under the founder's note.
 
-**What the person fills in:** what happened (required, a few words) and, optionally, the steps.
+**What kind:** a switch at the top picks *Something's wrong* (label `bug`), *An idea* (label
+`enhancement`) or *Feedback* (label `feedback`). The kind changes the question, the heading in the
+report, the issue label and the attachment defaults: an idea or feedback attaches only the versions.
+`report::kind_info` maps it; anything unknown is a problem report.
+
+**What the person fills in:** what happened, the idea or the feedback (required, a few words) and,
+for a problem, optionally the steps.
 
 **What can be attached** (each a switch, defaults in brackets):
 
@@ -28,8 +35,26 @@ exactly the text that leaves the PC. **Lens uploads nothing.** The person choose
 - **Copy report.**
 - **Save to file:** `Lens problem report <date>.md` in Downloads, shown in Explorer.
 
-The GitHub form (`.github/ISSUE_TEMPLATE/bug_report.yml`) has the same fields for people
-reporting from the website.
+The GitHub forms (`.github/ISSUE_TEMPLATE/bug_report.yml` and `idea.yml`) have the same fields for
+people reporting from the website.
 
-Tests: `src-tauri/src/report.rs` (redaction of the preview, which parts are included, URL
-building and trimming, the settings summary) and `src/__tests__/report.test.ts`.
+## Troubleshoot › Export logs
+
+Settings › Help & Feedback › Troubleshoot gathers what someone helping you will ask for:
+
+- **Export logs** (`troubleshoot_export_logs`) writes `Lens logs <date>.zip` to Downloads and shows
+  it in Explorer: `system.txt`, `session-log.txt` (the in-memory session log), `lens.log` (the last
+  5,000 lines of `%APPDATA%\LensUI\logs\lens.log`), `settings.txt` (the same switches-only summary
+  as above), up to five crash reports under `crashes/`, and a `README.txt`. Every file goes through
+  `tester::redact_text` (`report::log_bundle`, unit-tested). Nothing is uploaded.
+- **Open the logs folder** (`troubleshoot_open_logs_folder`).
+- **Run self-test** (moved here from its own section).
+
+Safe Mode stays in the Safety net section and Remove all Lens changes in Back up & restore; the
+Troubleshoot section points to both.
+
+## About Lens
+
+The last section of Help & Feedback shows the version and the founder's line with a campton.live
+button (`src/report/founder.ts`). The website's home page closes with the same line and button
+(`tools/site/pages.mjs`, `FOUNDER_LINE`).

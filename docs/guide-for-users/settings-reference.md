@@ -125,7 +125,7 @@ Every card and option in Lens Settings, grouped by tab. Each line is where to fi
 
 - Also here: Uptime.
 
-## About & Testing
+## Help & Feedback
 
 - **Updates** — From GitHub Releases, checked against Lens' signing key before anything installs. Nothing installs until you choose Restart to update. To roll back, run the previous installer from the Releases page.
 - **Crash reports** — Kept on this PC only (newest 10). User names and personal paths are removed. Nothing is uploaded.

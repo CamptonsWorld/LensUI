@@ -6,7 +6,7 @@ Every change Lens makes to Windows can be reversed. About 2 minutes.
 
 ## 1. Back up your settings
 
-**Where:** Settings › About & Testing › Back up & restore
+**Where:** Settings › Help & Feedback › Back up & restore
 
 Save a backup of your Lens settings before big changes. Restore brings everything back in one click.
 

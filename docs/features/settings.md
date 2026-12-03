@@ -32,7 +32,7 @@ Settings is the one window where everything in Lens is changed. It opens from th
 | Auto-close when the pointer leaves (docked) | ~1.8 s | works | #101 |
 
 ### 2. Pages (registry order)
-Quick settings · Appearance · Dock & Bar · Desktop · Windows & Keys · AI & Command · Music · Lens Apps · Display · Sound · Network & Bluetooth · Power & Battery · Apps & Startup · Storage · Focus & Notifications (with notification history, Feeds and Messages) · Privacy & Security · Update · Time & Language · Accessibility · Gaming · System & Tasks · About & Testing (`registry.ts`, 22 pages).
+Quick settings · Appearance · Dock & Bar · Desktop · Windows & Keys · AI & Command · Music · Lens Apps · Display · Sound · Network & Bluetooth · Power & Battery · Apps & Startup · Storage · Focus & Notifications (with notification history, Feeds and Messages) · Privacy & Security · Update · Time & Language · Accessibility · Gaming · System & Tasks · Help & Feedback (`registry.ts`, 22 pages).
 
 | Page | Highlights | Status | Evidence |
 |---|---|---|---|
@@ -43,7 +43,7 @@ Quick settings · Appearance · Dock & Bar · Desktop · Windows & Keys · AI & 
 | AI & Command | Providers, Command, approvals, Lens Browser (site permissions list) | works | `AiCommandPage.tsx` |
 | Sound | Output/input, per-app mixer with Other apps listed directly | works | `SoundPage.tsx` (#89) |
 | Gaming / Accessibility | Game mode, "Use a controller" (ThumbDesk) card; animation effects, contrast | works; B-40 | `GamingPage.tsx`, `AccessibilityPage.tsx` |
-| About & Testing | Report a problem, Updates (+ What's new), Setup ("Run setup again"), Self-test, crash reports, backups, Remove all, Tester Hub, Magic (preview) section | works | `AboutPage.tsx` (#82, #85, #103) |
+| Help & Feedback | Report a problem, Updates (+ What's new), Setup ("Run setup again"), Self-test, crash reports, backups, Remove all, Tester Hub, Magic (preview) section | works | `AboutPage.tsx` (#82, #85, #103) |
 | Focus & Notifications | One page: DND/focus, notification history, Feeds, Messages, Windows notifications. Old ids and links (`messages`, `notifications#feeds`) still land | works | `registry.ts`, `settingsHub.test.ts` |
 | Lens Apps vs Apps & Startup | The store is "Lens Apps"; "Apps & Startup" is installed apps | works | `registry.ts` |
 

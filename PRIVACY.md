@@ -10,7 +10,7 @@ stays on your PC, every way Lens can use the internet, and how to turn each one 
 
 Everything Lens keeps is in `%APPDATA%\LensUI` on your PC: settings, Shelf items, notes, snips,
 Lens Browser history and bookmarks, search history used for ranking, logs and crash reports. Lens
-does not copy any of it anywhere. **Remove all Lens changes** (Settings › About & Testing) puts
+does not copy any of it anywhere. **Remove all Lens changes** (Settings › Help & Feedback) puts
 Windows back, and the uninstaller can delete that folder.
 
 - **Voice:** off by default. Speech is recognised on your PC by whisper.cpp. Audio is kept in
@@ -58,7 +58,7 @@ adds a host that isn't listed there. In short:
 
 | What | Host | When | What is sent |
 |---|---|---|---|
-| Update check | `github.com` | Every hour on the "Every update to main" channel (the default during the beta), once a day on releases, every 30 minutes for a copy run from its source folder. Off in Settings › About & Testing › Updates | Your Lens version (standard request) |
+| Update check | `github.com` | Every hour on the "Every update to main" channel (the default during the beta), once a day on releases, every 30 minutes for a copy run from its source folder. Off in Settings › Help & Feedback › Updates | Your Lens version (standard request) |
 | Downloads you ask for | `github.com`, `objects.githubusercontent.com`, `huggingface.co` | Only after you press Download or Install; files are checked against pinned SHA-256 fingerprints | Nothing beyond the request |
 | Lens Apps | `api.github.com`, `raw.githubusercontent.com`, and winget | When you open Lens Apps or install/update an app | Which app |
 | Ad and tracker blocking in Lens Browser | `easylist.to` | Weekly while blocking is on (on by default), once you've opened Lens Browser | Nothing beyond the request |

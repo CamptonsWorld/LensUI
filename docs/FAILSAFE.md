@@ -101,7 +101,7 @@ inside `failsafe::guard::ffi_guard`:
 Release builds now use `panic = "unwind"` so the guards can catch. A panic **outside** a guard is
 still the end of the process, exactly as before: the panic hook writes the crash report, restores
 the taskbar and everything else Lens changed, and aborts. A panic inside a guard writes a crash
-report for the first three per run, is counted by place (Settings › About & Testing › Safety net
+report for the first three per run, is counted by place (Settings › Help & Feedback › Safety net
 shows the counts), and tears nothing down.
 
 `win_dwm_engine.rs` and the hook DLL are owned by the agent-safety work and are not wrapped here.
@@ -131,7 +131,7 @@ installer signature check.
 
 **Circuit breaker.** Three faults (timeouts, crashes, stuck calls) from one feature inside a
 minute pause that feature for the session. Further calls are refused with a sentence that says
-so, one Lens notification is shown, and Settings › About & Testing › Safety net lists the feature
+so, one Lens notification is shown, and Settings › Help & Feedback › Safety net lists the feature
 with **Turn back on**. A success in between starts the count again.
 
 **Kill switches.** `%APPDATA%\LensUI\features.json` switches named features off at startup,
@@ -157,7 +157,7 @@ Unknown names are ignored. The file is read once, at launch.
 
 **Safe Mode** switches every feature in that table off for one run and installs no low-level hook
 at all (`input::claim` refuses). The Dock, Top Bar, Settings and themes stay. Start it with
-`lens-ui.exe --safe-mode`, from Settings › About & Testing › Safety net ("Start in Safe Mode next
+`lens-ui.exe --safe-mode`, from Settings › Help & Feedback › Safety net ("Start in Safe Mode next
 time"), or through the crash-loop guard (§6).
 
 Both work by holding config values off **in memory only**. `config.json` keeps what the person
@@ -203,7 +203,7 @@ exit, when the load guard gives up, and from `Restore-Windows-Taskbar.bat` with 
 4. Only a file that is not JSON at all, or was written by a newer Lens, falls back to full
    defaults.
 
-The person is told once what was reset, and the list stays in Settings › About & Testing ›
+The person is told once what was reset, and the list stays in Settings › Help & Feedback ›
 Safety net until Lens restarts.
 
 ## 8. Chaos tests
