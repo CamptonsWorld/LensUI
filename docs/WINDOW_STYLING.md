@@ -327,8 +327,14 @@ What the third and fourth runs taught about the reads themselves:
 - Browsers and Electron apps paint a placeholder title bar first (Chrome and Edge #202020, VS Code
   #1F1F1F on the runner) and their theme's colour a second or more later. Lens's buttons matched
   the placeholder, then lagged the change until the next once-a-second check. The title bar under
-  shown buttons on an app-drawn title bar is now read every 150 ms for a window's first 6 s, then
-  every second (`caption_track::follow_gap_ms`), on the reader thread.
+  shown buttons on an app-drawn title bar is now read every 150 ms for 6 s after the window
+  appears or its focus changes, then every second (`caption_track::follow_gap_ms`), on the reader
+  thread. The focus part is for Firefox's private window and VS Code, which take their inactive
+  colour over a second after focus leaves, after the buttons had already come back in the old one.
+- While Lens reads the title bar through shown buttons, it hides the overlay from screen captures
+  for a few ms (people still see it). A test capture in that moment shows the native buttons
+  underneath instead (Edge's area there lacks the darker line on the title bar's last row), so the
+  test captures again until the overlay was in the picture (`GetWindowDisplayAffinity`).
 - The test moves the pointer somewhere empty before it compares colours: left resting over the last
   app's Close (every app opens in the same place), Windows showed its own "Close" tooltip over the
   title bar strip the test compares with, and the reference itself was wrong (white or dark boxes

@@ -194,6 +194,11 @@ struct CaptionSlot {
     was_fg: bool,
     /// Until then (after a focus change), read colours must hold still for `FADE_STABLE_MS`.
     fade_until_ms: u64,
+    /// When the window appeared or its active state last changed: title bars the app draws are
+    /// followed closely for a few seconds after that (`caption_track::follow_gap_ms`), because
+    /// some repaint late (Firefox's private window and VS Code take their inactive colour over a
+    /// second after focus leaves).
+    follow_from_ms: u64,
 }
 
 thread_local! {
@@ -1444,7 +1449,7 @@ fn any_pending(now: u64) -> bool {
         s.borrow().values().any(|sl| {
             let waiting = !sl.shown && !sl.blocked && now >= sl.quiet_until_ms && now >= sl.next_read_ms;
             let settling = now < sl.settle_until_ms && now >= sl.last_read_ms + READ_GAP_MS;
-            let following = sl.sampled && sl.shown && now >= sl.last_read_ms + track::follow_gap_ms(now.saturating_sub(sl.created_ms));
+            let following = sl.sampled && sl.shown && now >= sl.last_read_ms + track::follow_gap_ms(now.saturating_sub(sl.follow_from_ms));
             waiting || settling || following
         })
     })
@@ -1584,6 +1589,7 @@ unsafe fn sync_all_windows(mode: Resample) {
             sampled: false,
             was_fg: GetForegroundWindow() == target.hwnd,
             fade_until_ms: 0,
+            follow_from_ms: now,
         };
         let new_cover = || {
             if target.side == SIDE_LEFT {
@@ -1669,7 +1675,7 @@ unsafe fn sync_all_windows(mode: Resample) {
                 || hidden_readable
                 || matches!(mode, Resample::All { .. })
                 || (now < slot.settle_until_ms && now >= slot.last_read_ms + READ_GAP_MS)
-                || (slot.sampled && slot.shown && now >= slot.last_read_ms + track::follow_gap_ms(now.saturating_sub(slot.created_ms)))
+                || (slot.sampled && slot.shown && now >= slot.last_read_ms + track::follow_gap_ms(now.saturating_sub(slot.follow_from_ms)))
                 || rr_key == Some(key));
         if read {
             slot.last_read_ms = now;
@@ -2066,6 +2072,7 @@ unsafe fn win_event_cb_guarded(
             for k in keys {
                 let Some(mut slot) = SLOTS.with(|s| s.borrow().get(&k).copied()) else { continue };
                 slot.was_fg = k == key;
+                slot.follow_from_ms = now;
                 SLOTS.with(|s| s.borrow_mut().insert(k, slot));
                 if slot.sampled && slot.shown {
                     hide_slot(&slot);

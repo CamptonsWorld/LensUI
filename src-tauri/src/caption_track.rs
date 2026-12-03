@@ -132,8 +132,10 @@ pub fn read_backoff_ms(misses: u8) -> u64 {
 }
 
 /// How often the title bar under shown buttons is read again when the app draws it (and can
-/// repaint it any time): every 150 ms for a window's first 6 s (browsers and Electron apps paint a
-/// placeholder title bar first and their theme's a second or more later), then every second.
+/// repaint it any time): every 150 ms for 6 s after the window appears or its focus changes
+/// (browsers and Electron apps paint a placeholder title bar first and their theme's a second or
+/// more later; Firefox's private window and VS Code take their inactive colour late too), then
+/// every second. `age_ms` counts from the later of the two.
 pub fn follow_gap_ms(age_ms: u64) -> u64 {
     if age_ms < 6_000 {
         150

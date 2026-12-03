@@ -46,6 +46,7 @@ public static class Cap {
   [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc f, IntPtr l);
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool GetWindowDisplayAffinity(IntPtr h, out uint a);
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassNameW(IntPtr h, StringBuilder s, int n);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
@@ -142,7 +143,17 @@ public static class Cap {
       int worst = 0, bad = 0, rows = 0, wy = -1, wo = 0, ws = 0;
       string runs = "";
       using (var bmp = new Bitmap(w + 46, h, PixelFormat.Format32bppArgb)) {
-        using (var g = Graphics.FromImage(bmp)) g.CopyFromScreen(sx, r.T, 0, 0, bmp.Size);
+        // While Lens reads the title bar through an overlay it hides that overlay from screen
+        // captures for a few ms (people still see it): a capture then shows the native buttons
+        // underneath, not what is on screen. Capture again until the overlay was in it.
+        for (int tries = 0; tries < 20; tries++) {
+          uint a0, a1;
+          GetWindowDisplayAffinity(o, out a0);
+          using (var g = Graphics.FromImage(bmp)) g.CopyFromScreen(sx, r.T, 0, 0, bmp.Size);
+          GetWindowDisplayAffinity(o, out a1);
+          if (a0 == 0 && a1 == 0) break;
+          System.Threading.Thread.Sleep(15);
+        }
         for (int y = 0; y < h; y++) {
           var strip = new List<int>();
           for (int x = 0; x < sw; x++) strip.Add(bmp.GetPixel(x, y).ToArgb() & 0xFFFFFF);
