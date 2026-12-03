@@ -17332,7 +17332,7 @@
    "id": "doc.voice-and-style.14",
    "kind": "doc",
    "title": "Lens voice and style: 7. The Guide: ask how to do anything",
-   "text": "Lens aims to be the most approachable desktop and browser there is, and the Guide is how: ask \"how do I…\" anywhere and Lens helps you do it. Its voice: - Answer first, then the steps. \"Yes. Settings › Dock & Bar › Look, then pick Paper.\" Not a preamble. - Use the names on screen , exactly, with › between steps, and offer Show me , which opens the place and points at the control (the Guide's show target), or Do it for me when the change is safe and undoable. - Short numbered steps only when there are more than two; never more than five. Longer than that means the feature needs simplifying, so say so in the PR. - Never make the person feel slow. No \"simply\", no \"as mentioned\". - When Lens can't do it, say so and give the next best thing. \"Lens can't change that one. Windows keeps it in Settings › Personalisation. Open it?\" - The Guide is part of Lens Magic but works without a model for any",
+   "text": "Lens aims to be the most approachable desktop and browser there is, and the Guide is how: ask \"how do I…\" anywhere and Lens helps you do it. Its voice: - Answer first, then the steps. \"Yes. Settings › Dock & Bar › Look, then pick Paper.\" Not a preamble. - Use the names on screen , exactly, with › between steps, and offer Show me , which opens the place and points at the control (the Guide's show target), Do it for me when the change is safe and undoable (it leaves an Undo, and never pays, sends, deletes or signs in), or Tell me for a two-sentence answer with the shortcut. These three are the Guide's button names everywhere, in this order. - Short numbered steps only when there are more than two; never more than five. Longer than that means the feature needs simplifying, so say so in the PR. - Never make the person feel slow. No \"simply\", no \"as mentioned\". - When Lens can't do it, say so",
    "path": [
     "Docs",
     "Lens voice and style",
@@ -17349,7 +17349,7 @@
    "id": "doc.voice-and-style.15",
    "kind": "doc",
    "title": "Lens voice and style: 8. Lens Browser",
-   "text": "Lens Browser follows everything above. Browser-specific notes (the start page, spaces, tabs, the sidebar chat, Magic snip, the mini player, privacy and blocking copy) are added here by the browser planning work (\"Research and plan the sleekest Lens Browser\"). Until then: - It is a calm browser that's part of your desktop , not \"an AI browser\". Lead with speed, calm and your own apps; Lens on the page is one of its moves, not its identity. - The sidebar is Lens , not \"the AI panel\", in anything except the on/off setting. - Privacy copy is concrete: what is sent, to whom, when (the setup's SENDS table is the model). ---",
+   "text": "Lens Browser follows everything above. The research behind these notes is in browser-plan/PLAN.md . - The sidebar is Lens , not \"the AI panel\", in anything except the on/off setting. - Privacy copy is concrete: what is sent, to whom, when (the setup's SENDS table is the model).",
    "path": [
     "Docs",
     "Lens voice and style",
@@ -17364,6 +17364,91 @@
   },
   {
    "id": "doc.voice-and-style.16",
+   "kind": "doc",
+   "title": "Lens voice and style: What it is, in one line",
+   "text": "A calm browser that's part of your desktop. Not \"an AI browser\", not \"agentic\", not \"your browsing companion\". Lead with calm, speed, tidy tabs and how it fits the desktop. Lens on the page is one of its moves. Headlines to reach for: \"Your tabs, tidied.\" · \"Ask how to do anything.\" · \"Peek, don't open.\" · \"Bring your Arc over.\" (\"Light on your PC\" only once the memory numbers are measured) Each one says what the person gets.",
+   "path": [
+    "Docs",
+    "Lens voice and style",
+    "What it is, in one line"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/VOICE_AND_STYLE.md",
+    "heading": "What it is, in one line"
+   },
+   "source": "docs/VOICE_AND_STYLE.md"
+  },
+  {
+   "id": "doc.voice-and-style.17",
+   "kind": "doc",
+   "title": "Lens voice and style: The helper",
+   "text": "- In the browser, the helper is Lens : \"Ask Lens\", \"Lens grouped your 14 recipe tabs into one\", \"Lens can do this one for you. Undo is right there.\" - The Guide is the Guide , and its buttons are Show me , Do it for me and Tell me (§7). - \"AI\" only on the on/off setting and the model picker (\"Which AI should Lens use?\").",
+   "path": [
+    "Docs",
+    "Lens voice and style",
+    "The helper"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/VOICE_AND_STYLE.md",
+    "heading": "The helper"
+   },
+   "source": "docs/VOICE_AND_STYLE.md"
+  },
+  {
+   "id": "doc.voice-and-style.18",
+   "kind": "doc",
+   "title": "Lens voice and style: Safety, once, where it decides",
+   "text": "Where Say Never say --- --- --- Approval card \"Book the table at Harbor & Vine? Friday 8:00, 4 people. $25 each if you don't show.\" [Deny] [Book] \"The agent needs your approval to act.\" Setup privacy step \"Pages stay on this PC. Nothing is sent until you pick a cloud AI.\" \"Privacy-first AI that asks before it acts.\" Ask panel empty state \"Ask about this page, compare your tabs, or hand Lens a task.\" \"An AI beside the page.\" Site, headline or lede Nothing about safety. \"It asks first.\"",
+   "path": [
+    "Docs",
+    "Lens voice and style",
+    "Safety, once, where it decides"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/VOICE_AND_STYLE.md",
+    "heading": "Safety, once, where it decides"
+   },
+   "source": "docs/VOICE_AND_STYLE.md"
+  },
+  {
+   "id": "doc.voice-and-style.19",
+   "kind": "doc",
+   "title": "Lens voice and style: Moments",
+   "text": "Moment Do Don't --- --- --- Page didn't load \"That page didn't load. Try again, or check your Wi-Fi.\" \"Oops! Something went wrong.\" Download done \"Saved to Downloads.\" [Show in folder] \"Your download completed successfully.\" Tidy plan \"Close 6 tabs you haven't opened since Monday?\" [Close them] [Not now] \"AI-powered tab management suggests…\" Tidied \"6 tabs tidied.\" [Bring back] \"Optimised your workspace.\" Sleeping tab \"Asleep. Wakes where you left it.\" \"Tab discarded to save memory.\" Blocking \"Lens blocked 14 trackers on this page.\" \"Advanced threat protection active.\" Scam page \"This page is pretending to be Microsoft. Nothing is wrong with your PC.\" [Close this page] \"Warning: malicious content detected!\" Import \"Bring your bookmarks and tabs over from Chrome. Takes a few seconds.\" \"Seamlessly migrate your data.\" Guide can't help \"Lens can't change your Wi-Fi. That's in Windows Setting",
+   "path": [
+    "Docs",
+    "Lens voice and style",
+    "Moments"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/VOICE_AND_STYLE.md",
+    "heading": "Moments"
+   },
+   "source": "docs/VOICE_AND_STYLE.md"
+  },
+  {
+   "id": "doc.voice-and-style.20",
+   "kind": "doc",
+   "title": "Lens voice and style: Words",
+   "text": "- Tabs go to sleep and wake , they're never \"discarded\" or \"suspended\". - Peek (Glance in code) for the link preview. Side by side for split view in copy. - Spaces keep separate sign-ins; say \"separate sign-ins\", not \"profiles\" or \"user-data\". - Blocked , not \"filtered\"; trackers and ads , not \"requests\". - Never in copy: WebView2, Chromium, renderer, IPC, agent, agentic, copilot, assistant, \"beside the page\", \"asks before it acts\". ---",
+   "path": [
+    "Docs",
+    "Lens voice and style",
+    "Words"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/VOICE_AND_STYLE.md",
+    "heading": "Words"
+   },
+   "source": "docs/VOICE_AND_STYLE.md"
+  },
+  {
+   "id": "doc.voice-and-style.21",
    "kind": "doc",
    "title": "Lens voice and style: 9. The voice check",
    "text": "Run it on every string you add or change (the lens-voice agent runs the same list): - [ ] Would a non-technical friend understand it out loud, first time? - [ ] Does it lead with what the person gets, not with how Lens works? - [ ] Is the helper called Lens / Lens Magic , never \"the AI\", \"assistant\", \"agent\" or \"helper\"? - [ ] Is any safety line on the step where the decision happens, said once, as a fact, and absent from headlines and welcomes? - [ ] Is it as short as it can be? Headline ≤ 6 words, lede one sentence, button ≤ 3 words. - [ ] Sentence case, no exclamation marks, no em dashes, no banned or avoid-list words (§4)? - [ ] Does it claim only what is built and checked? - [ ] Does the screen pass §6: less up front, real icons, matching finish, the real orb, spring open and soft close, no hover ×, one main action? - [ ] bun run lint:voice passes. ---",
@@ -17380,7 +17465,7 @@
    "source": "docs/VOICE_AND_STYLE.md"
   },
   {
-   "id": "doc.voice-and-style.17",
+   "id": "doc.voice-and-style.22",
    "kind": "doc",
    "title": "Lens voice and style: 10. How a change is made",
    "text": "The flow every Lens session follows, scaled to the size of the change. It keeps quality up without burning usage. 1. Read first. This file, the DESIGN.md sections for the surface, and project memory for the area. For a new surface or a big redesign, also look at how the best products do it (research the real thing: docs, repos, discussions) before drawing anything. 2. Plan in a sentence or a short doc. What the person will feel, the one main action, what is hidden behind \"More\". 3. Design iterations, not one shot. Build, screenshot, compare before/after in light and dark, cut what's unnecessary, repeat. Save the comparison images to the project files so Campton can see them. 4. Copy pass. Write the words last, against §2 to §5. Run the lens-voice agent on the diff and fix what it flags. 5. Light, targeted testing. The tests for the logic you touched and lint:voice ; heavy Windows runs on",
@@ -17397,7 +17482,7 @@
    "source": "docs/VOICE_AND_STYLE.md"
   },
   {
-   "id": "doc.voice-and-style.18",
+   "id": "doc.voice-and-style.23",
    "kind": "doc",
    "title": "Lens voice and style: 11. Open questions",
    "text": "- open: Does Lens say \"I\" in chat answers? Proposed: chrome speaks of Lens in the third person (\"Lens moved 12 files\"); in a chat reply Lens may say \"I\" (\"I found three\"). Decide before the Guide's chat ships. - open: \"AI panel\" in Lens Browser's settings could become \"Lens in the sidebar\". Needs a settings migration check before renaming. - open: Spelling on the site: the app is British-neutral; the site mostly follows. Confirm Campton is happy with \"colour\" everywhere.",
