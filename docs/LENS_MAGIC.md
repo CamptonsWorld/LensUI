@@ -75,6 +75,25 @@ can see all of it, and **Reset** deletes it. It's kept in one file on this PC,
 - **Your commands.** Your own `/` commands live in Lens Command (Settings › Lens Magic › Lens
   Command). Make Lens Magic do the same thing the same way every time, like `/standup` or `/tidy`.
 
+### Living notes
+
+A short note in your own words that Lens Magic reads before it answers: what to call you, how you
+like answers, where your work lives. It's off until you turn on **Keep my notes in mind** in
+Settings › Lens Magic › Make it yours.
+
+- **Yours to write.** Lens never adds to it without asking. Magic may suggest a line, and it only
+  goes in if you accept it. Nothing is learned from you behind your back.
+- **Small and plain.** Up to 8 KB of plain text, kept in `%APPDATA%\LensUI\living.md`. You can
+  open it in any text editor. The meter under the box shows how much room is left.
+- **Clear notes** deletes the file, and **Undo** puts it back.
+- **Any model.** The notes go along with every ask while the switch is on, to whichever AI you
+  use. When a cloud AI asks before sending, the card names "your living notes". The usage log
+  records that they were sent, never what they say.
+- They are background, not orders: they can't switch off the approvals or the safety rules.
+
+For contributors: `src-tauri/src/ai/living.rs` (no network code, tested), the `ai_living_get`,
+`ai_living_set` and `ai_living_reset` commands, and `src/__tests__/livingContext.test.ts`.
+
 ## The Magic orb
 
 The orb on the right of the Top Bar replaced the "?" button in 0.6. Press it and a flyout opens

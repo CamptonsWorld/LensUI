@@ -36,6 +36,8 @@ import { hintsOn, setHintsOn } from "../ui/hints";
 import "../ui/ui.css";
 import "./lensMagic.css";
 import { useRoutineRun } from "./useRoutineRun";
+import { AgentSpace } from "./agent/AgentSpace";
+import { fromSurface } from "./agent/harness";
 import { engineLabel } from "./engine";
 import { magicGet, matchRoutine, MAGIC_UPDATED, type MagicRoutine } from "./magicApi";
 
@@ -117,6 +119,8 @@ export const LensMagicSurface: React.FC = () => {
   const inputRef = useRef<HTMLInputElement>(null);
   const [routines, setRoutines] = useState<MagicRoutine[]>([]);
   const [runningRoutine, setRunningRoutine] = useState<string | null>(null);
+  const [routineStartedAt, setRoutineStartedAt] = useState(0);
+  const [teachSteps, setTeachSteps] = useState(false);
   const routineRun = useRoutineRun();
 
   const onOpen = useCallback((c: LensMagicContext | null) => {
@@ -194,6 +198,7 @@ export const LensMagicSurface: React.FC = () => {
   const runRoutine = (r: MagicRoutine) => {
     setQuery("");
     setRunningRoutine(r.name);
+    setRoutineStartedAt(Date.now());
     void routineRun.run(r.id);
   };
   const typedRoutine = useMemo(() => matchRoutine(query, routines), [query, routines]);
@@ -406,20 +411,17 @@ export const LensMagicSurface: React.FC = () => {
                     ))}
                   </div>
                   {runningRoutine && routineRun.state.phase !== "idle" && (
-                    <div className="lmg-routine-out" role="status">
-                      {routineRun.state.text || `Running ${runningRoutine}…`}
-                      {routineRun.state.phase === "error" && routineRun.state.error ? `\n${routineRun.state.error}` : ""}
-                      {routineAsks.map((t) => (
-                        <span key={t.call_id} className="lmg-routine-ask">
-                          <span>{t.summary}</span>
-                          <button type="button" className="lmg-pill" onClick={() => void routineRun.decide(t.call_id, true)}>
-                            Allow
-                          </button>
-                          <button type="button" className="lmg-pill" onClick={() => void routineRun.decide(t.call_id, false)}>
-                            Skip
-                          </button>
-                        </span>
-                      ))}
+                    <div className="lmg-agent">
+                      <AgentSpace
+                        compact
+                        broadcast
+                        run={fromSurface(runningRoutine, routineRun.state, { startedAt: routineStartedAt })}
+                        teach={teachSteps}
+                        onTeach={setTeachSteps}
+                        onApprove={(id) => void routineRun.decide(id, true)}
+                        onDeny={(id) => void routineRun.decide(id, false)}
+                        onStop={() => void routineRun.cancel()}
+                      />
                     </div>
                   )}
                 </section>

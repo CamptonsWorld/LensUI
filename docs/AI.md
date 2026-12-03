@@ -36,6 +36,7 @@ Payload fields are snake_case, exactly as written here. Command **arguments** fo
 | `claude_app_try` *(extra)* | `{ via: "app" \| "code" }` | `void`. Opens Claude for Windows (`claude://claude.ai/new?q=…`) or Claude Code (`claude-cli://open?q=…`) with a first question typed, to try the connection. Nothing is sent until the person presses Enter there |
 | `magic_get` / `magic_save` *(extra)* | – / `{ store }` | `MagicStore { version, routines, skills }` (sanitised; saving emits `lens://magic-updated`) |
 | `magic_reset` *(extra)* | – | `void`: deletes `%APPDATA%\LensUI\magic.json` |
+| `ai_living_get` / `ai_living_set` / `ai_living_reset` *(extra)* | – / `{ text }` / – | the person's living notes (`string`, `""` when none) / saves them and returns what was saved (over 8 KB is refused in plain words; empty deletes the file) / deletes `%APPDATA%\LensUI\living.md`. Only read into a request when `AiConfig.living_context` is on. See docs/LENS_MAGIC.md "Living notes" |
 | `magic_skill_parse` / `magic_skill_markdown` *(extra)* | `{ text }` / `{ skill }` | a `Skill` read from SKILL.md-style Markdown (not saved) / the Markdown for one |
 | `magic_preview_steps` *(extra)* | `{ steps }` | `StepPreview[] { text, summary, tool, ok }`: what each routine step would do (runs nothing) |
 | `magic_run_routine` *(extra)* | `{ id }` | request id. Runs each step through the intent engine and the **same tool registry and risk gating** as `ai_run_intent`; one `done` at the end. Needs `allow_tools`, not AI on |
