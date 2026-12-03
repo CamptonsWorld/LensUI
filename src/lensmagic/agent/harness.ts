@@ -162,8 +162,10 @@ export function fromBrowser(
   items: AgentItem[],
   opts: { busy: boolean; paused?: boolean; awaiting?: string | null; startedAt?: number; by?: string },
 ): AgentRun {
-  const users = items.filter((i) => i.kind === "user");
-  const goal = users.length ? (users[users.length - 1] as { text: string }).text : "";
+  // The goal is the person's first message of the run; later "Steer: …" lines are steering.
+  const users = items.filter((i) => i.kind === "user") as { text: string; at: number }[];
+  const goals = users.filter((u) => !u.text.startsWith("Steer: "));
+  const goal = (goals[0] ?? users[0])?.text ?? "";
   const steps: AgentStep[] = [];
   let answer = "";
   let by = opts.by;
@@ -196,7 +198,7 @@ export function fromBrowser(
   if (opts.awaiting) steps.push({ id: "awaiting", label: opts.awaiting, state: "waiting", asks: true });
   else if (opts.busy && !opts.paused) steps.push({ id: "now", label: "Working on the page", state: "running" });
   const phase: RunPhase = opts.awaiting ? "waiting" : opts.paused ? "paused" : opts.busy ? (steps.length ? "running" : "thinking") : goal ? "done" : "idle";
-  const first = users[0] as { at: number } | undefined;
+  const first = goals[0] ?? users[0];
   return { source: "browser", goal, phase, steps, answer, by, startedAt: opts.startedAt ?? first?.at ?? 0 };
 }
 

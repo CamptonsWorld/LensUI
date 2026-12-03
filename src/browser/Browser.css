@@ -1652,3 +1652,19 @@
 .lb-linkbtn { all: unset; color: var(--lens-fg); text-decoration: underline; text-underline-offset: 2px; cursor: default; }
 .lb-linkbtn:focus-visible { outline: 1px solid var(--lens-focus-ring); outline-offset: 2px; border-radius: 3px; }
 .lb-setup-action:disabled { opacity: 1; }
+
+/* Agent Space in a chat (docs/plans/agent-space.md wave 3): the run's extras (answer, result
+   cards, Take over, Retry) sit inside the panel in one column. */
+.lb-agent .as + .as,
+.lb-agent .lb-msg + .as,
+.lb-agent .as + .lb-msg {
+  margin-top: 10px;
+}
+.lb-run-extras {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.lb-run-extras .lb-run-controls {
+  margin: 0;
+}
