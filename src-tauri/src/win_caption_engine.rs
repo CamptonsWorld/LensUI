@@ -732,6 +732,25 @@ unsafe fn read_batch(flush: bool, asks: &[ReadJob]) -> ReadDone {
             None => Vec::new(),
         };
         let mut rows = block.as_ref().and_then(|b| track::rows_from(b, a.w as usize, a.h as usize, &beside));
+        // For the trace: the middle row as read under the buttons and beside them, once per change.
+        if let Some(b) = &block {
+            let y = (a.h / 2) as usize;
+            let under = track::row_mode(&b[y * a.w as usize..(y + 1) * a.w as usize]);
+            let side = beside.get(y).copied().flatten();
+            let line = format!(
+                "under {} beside {} -> {}",
+                under.map_or("-".into(), |(c, s)| format!("#{c:06X} {}%", (s * 100.0) as u32)),
+                side.map_or("-".into(), |s| format!("#{:06X} {}%", s.colour, (s.share * 100.0) as u32)),
+                rows.as_ref().map_or("-".into(), |r| format!("#{:06X}", r[y.min(r.len().saturating_sub(1))]))
+            );
+            static LAST: std::sync::Mutex<Option<HashMap<isize, String>>> = std::sync::Mutex::new(None);
+            let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+            let map = last.get_or_insert_with(HashMap::new);
+            if map.get(&a.key) != Some(&line) {
+                trace(|| format!("read key={} {}: {line}", a.key, if a.visible { "through" } else { "hidden" }));
+                map.insert(a.key, line);
+            }
+        }
         if rows.is_none() {
             if let Some(b) = &block {
                 if let Some((y, median, share)) = track::first_uneven_row(b, a.w as usize, a.h as usize) {
