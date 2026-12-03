@@ -52,6 +52,18 @@ each part lands; the handoff for the next session is [docs/handoff/site-demos-po
 ### Part 4: Lens Mobile
 - Fix squashed rows (control labels, chips, caption under the phone).
 - New "Screen" view: a live mirror of the pretend PC (the demo desk), tap to click, pinch to zoom. It leads the tour.
+- Built (2026-12-03): the phone now sits beside a monitor showing a small live Lens desktop (`docs/site/js/mobilepc.js`,
+  plain DOM, 1280 x 800 scaled). Every message the real phone page sends reaches it through the pretend PC
+  (`tools/site/mobile-demo.js` fires a `lensdemo` event and exposes `__lensDemoPC.handle`): glide moves the pointer,
+  taps click windows, dock icons and Spotify's buttons, two fingers scroll, typing lands in Notes or the address bar,
+  media and volume update Spotify, Lens buttons open Overview, Search, Lens Command, Lock and Snip, and Arcade games
+  run on the monitor with the phone's stick. The tour leads with it (fingertips drawn on the phone's trackpad).
+- Squashed text: the phone page now lays out at a real phone's 375 px and is scaled to fit, so rows no longer
+  truncate or wrap; caption is one balanced line under the stage; feature cards are a wrapped row below.
+- Honesty: Lens Mobile has no screen view (nothing in `src-tauri/src/mobile`, `docs/MOBILE.md` or the plans), so the
+  phone does not show the screen and the copy never says it does. The screen is the monitor across the room.
+- Proposal, not built: a "Screen" tab in the app that streams a small, sealed JPEG of the desktop to the phone (tap
+  to click where you tap). It needs screen capture in Rust, frame pacing and a bandwidth cap; not a small change.
 
 ### Part 5: Looks people build, live
 - Each look becomes a small working desktop: own wallpaper, icon set, folders, a window or two that open, move and
