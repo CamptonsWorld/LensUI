@@ -58,7 +58,7 @@ Status: all PRs merged and wired; CI green on Windows (type-check, cargo check, 
 | AI_SURFACES.md | §6 AI gallery in CI | `build.yml` |
 | WINDOW_STYLING.md | §1 hover peek, §2 tracked Pin on top | `DockPreviewStrip.tsx`, `DockSurface.tsx` |
 | COMMAND.md | (b) sparkle right-click opens Mini above the Dock | `DockSurface.tsx`, `show_command_cmd` |
-| TESTER_HUB.md | 1 commands, 2 About & Testing tab + tester mode, 3 prebuild + release notes + gallery, 4 window/tray/capability, 5 config, 6 Top Bar badge, 7 Ctrl+Alt+M (only while on), 8 log feeds (startup, wallpaper, panic, frontend errors), 9 backup | many |
+| TESTER_HUB.md | 1 commands, 2 Help & Feedback tab + tester mode, 3 prebuild + release notes + gallery, 4 window/tray/capability, 5 config, 6 Top Bar badge, 7 Ctrl+Alt+M (only while on), 8 log feeds (startup, wallpaper, panic, frontend errors), 9 backup | many |
 
 Other fixes made while integrating: extern declarations made identical across modules (DPAPI,
 `EnumDisplayMonitors`, `RegEnumKeyExW`); targeted `#[allow(dead_code)]` with reasons for a few

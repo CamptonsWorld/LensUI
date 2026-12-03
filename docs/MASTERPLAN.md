@@ -49,7 +49,7 @@ Work ships in **waves**: 4–8 parallel *agent packages*, each owning a named se
 ### 2.3 Daily loops (already running)
 
 - **05:13 Phoenix: research lookout.** A scheduled task scans competitors, Linux docks, Windows Insider changes, local-LLM tooling and security advisories. It writes `docs/research/daily/YYYY-MM-DD.md` and keeps `docs/research/IDEAS_BACKLOG.md` ranked on branch `research/daily`.
-- **Same run: tester notes.** It writes `docs/tester/daily/YYYY-MM-DD.md` and `docs/tester/LATEST.json`. The next build bundles them into the **Tester Hub** (Settings › About & Testing).
+- **Same run: tester notes.** It writes `docs/tester/daily/YYYY-MM-DD.md` and `docs/tester/LATEST.json`. The next build bundles them into the **Tester Hub** (Settings › Help & Feedback).
 - **Tester feedback loop:**
   1. The tester runs the checklist (Pass / Fail / Skip plus notes and screenshots) and marks moments in the session log.
   2. They export the redacted report zip and press **Report an issue**, which opens a prefilled GitHub issue labelled `tester-report`.

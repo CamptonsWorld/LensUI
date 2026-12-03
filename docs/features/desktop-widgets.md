@@ -11,7 +11,7 @@ Everything comes from Lens on this PC; nothing new leaves it.
 
 ## Turning it on
 
-- **Settings › About & Testing › Magic (preview) › Desktop widgets** (the section shows in Tester
+- **Settings › Help & Feedback › Magic (preview) › Desktop widgets** (the section shows in Tester
   mode, or once any Magic flag is on). With it on, the same section has **Edit widgets…**.
 - **Magic Dashboard › Board › Widgets** lane header: a **Desktop widgets** switch and **Edit widgets…**.
 - Nothing asks for permission: the built-in widgets read only Lens's own local data. A Dashboard

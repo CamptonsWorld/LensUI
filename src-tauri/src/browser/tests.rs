@@ -424,3 +424,17 @@ fn magic_snip_is_on_by_default_and_old_settings_keep_it_on() {
     let old: BrowserSettings = serde_json::from_str(r#"{"sleepAfterMin":15,"maxLiveTabs":6,"searchUrl":"https://duckduckgo.com/?q={q}","blockTrackers":true,"lensContextMenu":true,"defaultZoom":1.0}"#).unwrap();
     assert!(old.magic_hold);
 }
+
+#[test]
+fn window_frame_defaults_to_unified_and_is_repaired() {
+    let mut s = state();
+    assert_eq!(s.settings.appearance.frame, "unified", "Lens's own buttons and one top row by default");
+    s.settings.appearance.frame = "aqua".into();
+    s.repair_settings();
+    assert_eq!(s.settings.appearance.frame, "unified");
+    s.settings.appearance.frame = "windows".into();
+    s.repair_settings();
+    assert_eq!(s.settings.appearance.frame, "windows", "the Windows title bar stays when picked");
+    let old: super::model::Appearance = serde_json::from_str(r#"{"scheme":"dark"}"#).unwrap();
+    assert_eq!(old.frame, "unified", "settings saved before the frame existed get the new default");
+}

@@ -221,7 +221,7 @@ Until finished or skipped, Settings › Music opens with a three-step **Set up L
 
 ## Lens Remote (Tester mode preview)
 
-Control the music from a phone on the same home network. **Tester mode only for now** (Settings › About & Testing › Tester mode), and off until you turn it on in Settings › Music › Lens Remote. Why a preview: it serves plain HTTP on the LAN and hasn't been tried on real networks yet.
+Control the music from a phone on the same home network. **Tester mode only for now** (Settings › Help & Feedback › Tester mode), and off until you turn it on in Settings › Music › Lens Remote. Why a preview: it serves plain HTTP on the LAN and hasn't been tried on real networks yet.
 
 - `music/remote.rs`: a tiny HTTP server on this PC's private LAN address (`lan_address()` picks the route Windows would use; nothing is sent), port 43120 or a free one. Standard library only. The page (`/`, `/remote.css`, `/remote.js`) loads nothing from the web.
 - **Pairing**: Settings shows a QR code (`src/music/qr.ts`, generated on this PC) for `http://<address>/pair?t=<one-time code>` (32 random bytes from the OS). Opening it swaps the code for an HttpOnly, SameSite=Strict session cookie tied to the phone's address; the code is then gone ("Pair another phone" makes a new one). At most 3 phones.

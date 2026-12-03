@@ -3,7 +3,7 @@
 //! Signed releases update through `win_update` and GitHub Releases. A build made from the source
 //! folder has no update key, so it follows `origin/main` instead: every 30 minutes (unless updates
 //! are "off") it fetches main and, when there are new commits, the "Restart to update" pill
-//! appears in the Top Bar and in Settings › About & Testing › Updates. It only goes as far as the
+//! appears in the Top Bar and in Settings › Help & Feedback › Updates. It only goes as far as the
 //! `main-build` tag, which CI moves once a build of that commit passed the start-up smoke
 //! (`fetch_main`, DESIGN.md "Quality assurance").
 //!
@@ -1048,6 +1048,9 @@ pub fn restart_into_build(app: &tauri::AppHandle) -> Result<String, String> {
             return Err(format!("Couldn't start the new Lens ({e})."));
         }
     };
+    // The guardian leaves the taskbar hidden while the new Lens runs (and puts it back if the new
+    // Lens is gone too).
+    crate::guardian::handover_to(child.id());
     let app = app.clone();
     std::thread::spawn(move || {
         let started = std::time::Instant::now();

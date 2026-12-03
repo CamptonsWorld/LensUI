@@ -7,7 +7,7 @@ The Tester Hub gives the person testing Lens on real Windows one place for:
 - the session log, with a "Mark moment" button;
 - a one-click, redacted test report.
 
-It lives in **Settings › About & Testing**, and as a small standalone window (`?surface=testerhub`).
+It lives in **Settings › Help & Feedback**, and as a small standalone window (`?surface=testerhub`).
 
 Nothing in it captures the screen or uploads anything.
 
@@ -93,13 +93,13 @@ commands::tester::tester_open_issue,
 
 ### 2. Settings card (`src/surfaces/ControlCenterSurface.tsx`)
 
-Add an **About & Testing** nav entry and mount the card. If the integration branch already has an About tab, mount the card there instead.
+Add an **Help & Feedback** nav entry and mount the card. If the integration branch already has an About tab, mount the card there instead.
 
 ```tsx
 import { TesterHubCard } from "../tester/TesterHubCard";
 import { FlaskConical } from "lucide-react";
 // nav list
-{ id: "about", label: "About & Testing", icon: <FlaskConical size={15} strokeWidth={2.2} color="#FBBF24" /> },
+{ id: "about", label: "Help & Feedback", icon: <FlaskConical size={15} strokeWidth={2.2} color="#FBBF24" /> },
 // content
 {tab === "about" && (
   <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>

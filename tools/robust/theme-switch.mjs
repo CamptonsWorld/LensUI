@@ -310,7 +310,7 @@ async function openTab(page, label) {
 {
   const page = await openSurface(browser, server.base, { surface: "settings", settle: 1500 });
   const cdp = await page.context().newCDPSession(page);
-  const pages = FULL ? ["Dock & Bar", "Desktop", "Windows & Keys", "Accessibility", "About & Testing"] : ["Dock & Bar", "Accessibility"];
+  const pages = FULL ? ["Dock & Bar", "Desktop", "Windows & Keys", "Accessibility", "Help & Feedback"] : ["Dock & Bar", "Accessibility"];
   const presets = ["catppuccin-mocha", "alabaster-daylight", "hyprland-neon", "obsidian"];
   for (const tab of pages) {
     await openTab(page, tab);

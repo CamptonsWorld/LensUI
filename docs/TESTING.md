@@ -140,6 +140,20 @@ by the overlay. It isn't used by the end-to-end run.
 | quit-clean | `quit_lens` leaves no `lens-ui` process |
 | restart-loop (nightly) | start → quit × 10, no `lens-ui` left, no growth in WebView2 processes |
 
+**Settings reach the desktop** (`tests/e2e/settings-apply.mjs`, the feature test pass in DESIGN.md §10).
+It clicks the real Settings page and checks the real windows, not only the saved config:
+
+| Scenario | Checks |
+|---|---|
+| dock-edge | each Screen edge card moves the Dock window strip and pill to that edge, fully on screen |
+| dock-edge-styles | every Dock style lands on every edge |
+| dock-style | each Dock style card restyles the Dock (Taskbar and Studio span the screen) |
+| dock-size | the Size slider sets `--dock-icon-size` and the pill grows from 32 to 54 px |
+| dock-autohide | Always hides the pill, Never keeps it up (Settings closed, pointer away) |
+| topbar-enable | the Enable Top Bar switch hides and shows the real bar window |
+| topbar-style | Floating pill makes the bar window taller than Full width |
+| topbar-autohide | Always hide hides the bar, Always show keeps it |
+
 `tools/e2e/probe.ps1` runs around the scenarios. It snapshots, and then compares:
 * that the taskbar is visible;
 * the taskbar, Explorer, DWM, pointer, mouse and personalisation registry keys Lens may change;
@@ -315,6 +329,10 @@ over a maximised window, Dock on the bottom and top, Dock on the left and right 
 its hit zone, Settings and Quick Settings beside it inside the work area, and an Explorer restart) and checks the real window state after every
 step, sampling every 16 ms for flicker. `tests/e2e/intents.mjs` previews every Command intent from
 its own phrasing and runs dark ↔ light mode end to end.
+`tests/e2e/multidock.mjs` checks that the Dock on a second display ("Every display") follows
+every hide setting live: never, always (edge reveal, leave), when windows overlap (a maximised
+window), with its pill report lost or stale, and Every display turned off and on. The runner has one
+screen, so the debug build stands in a second display when started with `LENS_E2E_EXTRA_DOCK=1`.
 
 **Gate:** CI fails only on failures not in `tools/hyper/known.json`; each known failure has a row in
 `docs/brain/BUGS.md` with steps. When one is fixed the report lists it under "now pass": remove it.
@@ -323,7 +341,7 @@ its own phrasing and runs dark ↔ light mode end to end.
 node tools/robust/build.mjs && node tools/hyper/run.mjs     # quick tier (~3 min, every PR)
 node tools/hyper/run.mjs --full                              # nightly: both Settings modes, every pack, every reload, all variants
 node tools/hyper/run.mjs --write-known                       # accept today's failures as known (log each in BUGS.md first)
-node tests/e2e/autohide.mjs; node tests/e2e/intents.mjs     # Windows, after the E2E build
+node tests/e2e/autohide.mjs; node tests/e2e/multidock.mjs; node tests/e2e/intents.mjs   # Windows, after the E2E build
 ```
 
 Reports: `tools/hyper/out/coverage.md` and `coverage.json` (uploaded with the robustness reports).

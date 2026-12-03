@@ -25,7 +25,7 @@ The Settings popout (Control Center, opened from the Dock) is one calm place for
 | Windows | Gaming | Game Mode status, "Pause Lens in games" | — |
 | Status | System & Tasks | CPU, memory, uptime, windows and processes | monitor |
 | Status | Notifications | Messages and history | messages |
-| Status | About & Testing | Lens updates, crash reports, self-test, backups, Tester Hub | about |
+| Status | Help & Feedback | Lens updates, crash reports, self-test, backups, Tester Hub | about |
 
 Old tab ids still work everywhere (`lens://settings-tab` events, `open_dock_popout_tab_cmd`): `resolveTarget()` in `src/settings/registry.ts` maps them.
 
@@ -93,7 +93,7 @@ Voice / Command / Guide: emit `lens://settings-tab` with any page id from `PAGES
 5. Hidden "Window Style & Controls" tab (traffic lights, button order, control theme, window frame) duplicated Appearance › Window frames & buttons → removed.
 6. WindowRulesCard was mounted twice → once, in Windows & Keys › Window styling.
 7. Quick-action "Taskbar Hidden" and "Traffic Lights" toggles duplicated Dock & Bar / Appearance → removed (virtual desktops, Task Manager and File Explorer remain).
-8. Self-test, Back up & restore, Updates and Crash reports moved from Windows & Keys to About & Testing.
+8. Self-test, Back up & restore, Updates and Crash reports moved from Windows & Keys to Help & Feedback.
 9. "Auto-pause overlays in fullscreen games" moved from Windows & Keys to Windows › Gaming.
 10. Agents and Folder Icons are sections, not separate tabs.
 

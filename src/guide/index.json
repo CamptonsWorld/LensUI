@@ -95,7 +95,7 @@
   },
   {
    "id": "about",
-   "label": "About & Testing"
+   "label": "Help & Feedback"
   }
  ],
  "entries": [
@@ -5040,6 +5040,26 @@
    "source": "src/components/BrowserCard.tsx"
   },
   {
+   "id": "setting.ai.browsercard.mini-player-when-you-switch-tabs",
+   "kind": "setting",
+   "title": "Mini player when you switch tabs",
+   "text": "A video you're watching keeps playing in a small window that floats over everything. Go back to its tab and it slips back into the page. Close the small window to stop it.",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Lens Browser",
+    "Mini player when you switch tabs"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "BrowserCard",
+    "label": "Mini player when you switch tabs",
+    "section": "browser"
+   },
+   "source": "src/components/BrowserCard.tsx"
+  },
+  {
    "id": "setting.ai.browsercard.lens-buttons-on-pages",
    "kind": "setting",
    "title": "Lens buttons on pages",
@@ -5261,10 +5281,10 @@
    "id": "card.about.updatescard",
    "kind": "card",
    "title": "Updates",
-   "text": "From GitHub Releases, checked against Lens' signing key before anything installs. Nothing installs until you choose Restart to update. To roll back, run the previous installer from the Releases page. Updates. Updates. Settings › About & Testing › Updates: update mode, \"Check now\", what's new, and \"Restart to update\". Updates come from GitHub Releases and are signature-checked before anything installs. Backend: win_update.rs. The Top Bar pill and `/update` in Command use the same state",
+   "text": "From GitHub Releases, checked against Lens' signing key before anything installs. Nothing installs until you choose Restart to update. To roll back, run the previous installer from the Releases page. Updates. Updates. Settings › Help & Feedback › Updates: update mode, \"Check now\", what's new, and \"Restart to update\". Updates come from GitHub Releases and are signature-checked before anything installs. Backend: win_update.rs. The Top Bar pill and `/update` in Command use the same state",
    "path": [
     "Settings",
-    "About & Testing",
+    "Help & Feedback",
     "Updates & crash reports",
     "Updates"
    ],
@@ -5284,7 +5304,7 @@
    "text": "Kept on this PC only (newest 10). User names and personal paths are removed. Nothing is uploaded. Crash reports. Crash reports. crash reports Lens wrote on this PC (%APPDATA%\\LensUI\\crashes, newest 10). Nothing is uploaded; \"Copy report\" puts one on the clipboard so it can be pasted into an issue. Backend: win_crash.rs",
    "path": [
     "Settings",
-    "About & Testing",
+    "Help & Feedback",
     "Updates & crash reports",
     "Crash reports"
    ],
@@ -5301,10 +5321,10 @@
    "id": "card.about.safetycard",
    "kind": "card",
    "title": "Safety",
-   "text": "What Lens changes on this PC, what it never touches, and the ways back to plain Windows. Safety. Safety. Settings › About & Testing › Safety. One card for trust you can see: what Lens changes on this PC (the change registry), what it never touches, the keys that always reach Windows, Safe Mode, the Shift-at-sign-in skip, and the two ways out: Report a problem and Remove all. Everything shown is read fr",
+   "text": "What Lens changes on this PC, what it never touches, and the ways back to plain Windows. Safety. Safety. Settings › Help & Feedback › Safety. One card for trust you can see: what Lens changes on this PC (the change registry), what it never touches, the keys that always reach Windows, Safe Mode, the Shift-at-sign-in skip, and the two ways out: Report a problem and Remove all. Everything shown is read fr",
    "path": [
     "Settings",
-    "About & Testing",
+    "Help & Feedback",
     "Safety net",
     "Safety"
    ],
@@ -5324,7 +5344,7 @@
    "text": "It stopped answering several times in a row. Last problem. Safety net · is paused · Held off by features.json · Settings repaired at start-up · Errors contained. Failsafe. Safety net card. Shows what Lens switched off to protect the desktop: Safe Mode, features paused after repeated failures (with \"Turn back on\"), features held off by features.json, settings that were repaired at start-up, and errors that were caught and contained. Backend: src-tauri/src/failsafe (doc",
    "path": [
     "Settings",
-    "About & Testing",
+    "Help & Feedback",
     "Safety net"
    ],
    "target": {
@@ -5343,7 +5363,7 @@
    "text": "It stopped answering several times in a row. Last problem",
    "path": [
     "Settings",
-    "About & Testing",
+    "Help & Feedback",
     "Safety net",
     "is paused"
    ],
@@ -5363,7 +5383,7 @@
    "text": ". Remove them from features.json in the Lens data folder and restart Lens to use them again.",
    "path": [
     "Settings",
-    "About & Testing",
+    "Help & Feedback",
     "Safety net",
     "Held off by features.json"
    ],
@@ -5383,7 +5403,7 @@
    "text": "",
    "path": [
     "Settings",
-    "About & Testing",
+    "Help & Feedback",
     "Safety net",
     "Settings repaired at start-up"
    ],
@@ -5403,7 +5423,7 @@
    "text": "",
    "path": [
     "Settings",
-    "About & Testing",
+    "Help & Feedback",
     "Safety net",
     "Errors contained"
    ],
@@ -5423,7 +5443,7 @@
    "text": "Saves your settings, themes, window rules and agent rules to one .lensbackup file in Documents. Saved keys and tokens are always left out. Back up & restore · Include workflow recordings and training data · Remove all Lens changes. Backup restore. back up / restore all Lens settings (.lensbackup), and \"Remove all Lens changes\" (puts Windows back as it was). Backend: win_backup.rs, win_uninstall.rs",
    "path": [
     "Settings",
-    "About & Testing",
+    "Help & Feedback",
     "Back up & restore"
    ],
    "target": {
@@ -5442,7 +5462,7 @@
    "text": "Off by default. Applies to both saving and restoring.",
    "path": [
     "Settings",
-    "About & Testing",
+    "Help & Feedback",
     "Back up & restore",
     "Include workflow recordings and training data"
    ],
@@ -5462,7 +5482,7 @@
    "text": "Restores folder icons, the Windows taskbar and desktop icons, window borders, and turns off shell mode and start-with-Windows. Use before uninstalling.",
    "path": [
     "Settings",
-    "About & Testing",
+    "Help & Feedback",
     "Back up & restore",
     "Remove all Lens changes"
    ],
@@ -5482,7 +5502,7 @@
    "text": "Tester hub",
    "path": [
     "Settings",
-    "About & Testing",
+    "Help & Feedback",
     "Tester Hub",
     "Tester hub"
    ],
@@ -6641,11 +6661,11 @@
   {
    "id": "tab.about",
    "kind": "tab",
-   "title": "About & Testing",
-   "text": "The About & Testing tab in Settings.",
+   "title": "Help & Feedback",
+   "text": "The Help & Feedback tab in Settings.",
    "path": [
     "Settings",
-    "About & Testing"
+    "Help & Feedback"
    ],
    "target": {
     "surface": "settings",
@@ -11426,7 +11446,7 @@
    "id": "doc.failsafe.5",
    "kind": "doc",
    "title": "Failsafe engineering: 5. Circuit breakers, kill switches and Safe Mode",
-   "text": "Circuit breaker. Three faults (timeouts, crashes, stuck calls) from one feature inside a minute pause that feature for the session. Further calls are refused with a sentence that says so, one Lens notification is shown, and Settings › About & Testing › Safety net lists the feature with Turn back on . A success in between starts the count again. Kill switches. %APPDATA%\\LensUI\\features.json switches named features off at startup, whatever the settings say: Name Feature --- --- taskbar Hiding the Windows taskbar windowHook Window styling hook keyboard Win key, Alt+Tab, Dock number and tiling shortcuts tray Tray icons in the Top Bar clipboard Clipboard history windowButtons Lens window buttons and frames tiling , workspaces , hotCorners , altDrag , appSummon As named mcp Connections from AI apps ai , command Lens AI, Lens Command Unknown names are ignored. The file is read once, at launch. ",
+   "text": "Circuit breaker. Three faults (timeouts, crashes, stuck calls) from one feature inside a minute pause that feature for the session. Further calls are refused with a sentence that says so, one Lens notification is shown, and Settings › Help & Feedback › Safety net lists the feature with Turn back on . A success in between starts the count again. Kill switches. %APPDATA%\\LensUI\\features.json switches named features off at startup, whatever the settings say: Name Feature --- --- taskbar Hiding the Windows taskbar windowHook Window styling hook keyboard Win key, Alt+Tab, Dock number and tiling shortcuts tray Tray icons in the Top Bar clipboard Clipboard history windowButtons Lens window buttons and frames tiling , workspaces , hotCorners , altDrag , appSummon As named mcp Connections from AI apps ai , command Lens AI, Lens Command Unknown names are ignored. The file is read once, at launch. ",
    "path": [
     "Docs",
     "Failsafe engineering",
@@ -11460,7 +11480,7 @@
    "id": "doc.failsafe.7",
    "kind": "doc",
    "title": "Failsafe engineering: 7. Config validation",
-   "text": "load config never fails and never panics: 1. A file that loads is used as written. 2. Otherwise a copy is kept ( config.json.unreadable-<time ), and values whose JSON type differs from the default's are replaced, path by path ( theme.borderRadius , dock ). 3. If the document still does not load, each top-level section is tried on top of the defaults and the ones that fail are replaced whole. 4. Only a file that is not JSON at all, or was written by a newer Lens, falls back to full defaults. The person is told once what was reset, and the list stays in Settings › About & Testing › Safety net until Lens restarts.",
+   "text": "load config never fails and never panics: 1. A file that loads is used as written. 2. Otherwise a copy is kept ( config.json.unreadable-<time ), and values whose JSON type differs from the default's are replaced, path by path ( theme.borderRadius , dock ). 3. If the document still does not load, each top-level section is tried on top of the defaults and the ones that fail are replaced whole. 4. Only a file that is not JSON at all, or was written by a newer Lens, falls back to full defaults. The person is told once what was reset, and the list stays in Settings › Help & Feedback › Safety net until Lens restarts.",
    "path": [
     "Docs",
     "Failsafe engineering",
@@ -11538,6 +11558,23 @@
     "surface": "doc",
     "doc": "docs/FAILSAFE.md",
     "heading": "Stuck states: what closes each pop-out"
+   },
+   "source": "docs/FAILSAFE.md"
+  },
+  {
+   "id": "doc.failsafe.13",
+   "kind": "doc",
+   "title": "Failsafe engineering: 11. The guardian: Windows comes back however Lens ends",
+   "text": "src-tauri/src/guardian/ . Lens's own exit paths (Quit, the panic hook, closing the console) put everything back, but a Lens that is killed (Task Manager, taskkill /F ), crashes in native code, overflows its stack or freezes runs none of them. The guardian covers those. Journal. A running Lens keeps lens-<pid .json in %LOCALAPPDATA%\\LensUI\\guardian : whether it hid the taskbar or desktop icons, which other apps' windows it made see-through or recoloured, pinned on top or minimised for a workspace switch, and whether its live wallpaper or tray host ran. It is rewritten within a second of a change, and at once when the taskbar or icons are hidden or shown. Writes are whole-file-and-rename, so it is never read half written. The guardian process. At start-up Lens copies its exe to lens-guardian-<size -<time .exe in the same folder (once per build) and starts it with --lens-guardian <pid . Tha",
+   "path": [
+    "Docs",
+    "Failsafe engineering",
+    "11. The guardian: Windows comes back however Lens ends"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/FAILSAFE.md",
+    "heading": "11. The guardian: Windows comes back however Lens ends"
    },
    "source": "docs/FAILSAFE.md"
   },
@@ -12184,6 +12221,23 @@
   {
    "id": "doc.lens-browser.7",
    "kind": "doc",
+   "title": "Lens Browser: Mini player",
+   "text": "Switch away from a tab that's playing a video and the video keeps going in a small window that floats over everything (WebView2's picture-in-picture window: drag it anywhere, resize it, play or pause). The tab shows a small picture-in-picture mark in the sidebar. Go back to the tab and the video slips back into the page; close the small window to stop it. Only a video you're really watching pops out: playing, not tiny, and not a muted loop or a silent autoplay preview ( browser/auto pip.js , tested in browserAutoPip.test.ts ). A video you put in picture in picture yourself stays there when you come back. The tab in the mini player never sleeps. Settings › Browser › Mini player when you switch tabs (on by default).",
+   "path": [
+    "Docs",
+    "Lens Browser",
+    "Mini player"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/LENS_BROWSER.md",
+    "heading": "Mini player"
+   },
+   "source": "docs/LENS_BROWSER.md"
+  },
+  {
+   "id": "doc.lens-browser.8",
+   "kind": "doc",
    "title": "Lens Browser: Right-click menu (in pages)",
    "text": "Ask about this · Summarise · Explain simply · Translate · Rewrite · Extract… · Add to Shelf · Copy as Markdown · Copy into context · Transcribe video · YouTube transcript · Picture in picture. Items adapt to what you clicked. Shift+right-click (or a text field) shows the page's own menu. The menu can be turned off in Settings.",
    "path": [
@@ -12199,7 +12253,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.8",
+   "id": "doc.lens-browser.9",
    "kind": "doc",
    "title": "Lens Browser: YouTube transcripts",
    "text": "The page agent reads the caption track list the YouTube player itself loaded ( movie player.getPlayerResponse() or ytInitialPlayerResponse ) and fetches that track as json3 from the page (same origin). Tracks hosted anywhere but youtube.com are refused. The panel shows timestamped lines (click to seek), a find box, Summarise / Ask about it / Add to Shelf, and saves .txt , .srt or .md . With no captions it offers local whisper transcription through the existing transcribe url (needs yt-dlp set up by you, with a note about the site's terms).",
@@ -12216,7 +12270,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.9",
+   "id": "doc.lens-browser.10",
    "kind": "doc",
    "title": "Lens Browser: Commands",
    "text": "browser open(url?) , browser state , browser set viewport , browser set overlay , browser navigate(input, newTab) , browser tab {activate,close,move,pin,mute,sleep} , browser history nav(back forward reload) , browser zoom , browser find , browser space {add,remove,switch} , browser folder {add,remove,toggle} , browser bookmark toggle , browser history {search,clear} , browser downloads , browser download reveal , browser settings set , browser page(snapshot readable status) , browser events , browser agent {check,describe,act} , browser untrusted , browser captions , browser seek , browser pip . Events: lens://browser/state , lens://browser/downloads .",
@@ -12233,7 +12287,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.10",
+   "id": "doc.lens-browser.11",
    "kind": "doc",
    "title": "Lens Browser: Shared-file edits made on this branch",
    "text": "File Change --- --- src-tauri/Cargo.toml tauri gains the unstable feature (multi-webview). src-tauri/src/lib.rs mod browser; and 35 commands::browser:: registrations. src-tauri/src/commands/mod.rs pub(crate) mod browser; src-tauri/capabilities/browser.json New: capability for the browser-ui webview only. src/main.tsx browser surface route. .github/workflows/build.yml Parity job renders Lens Browser and runs the page-agent smoke test. .gitignore tools/parity/browser/{out,shots}/",
@@ -12250,7 +12304,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.12",
+   "id": "doc.lens-browser.13",
    "kind": "doc",
    "title": "Lens Browser: Native WebView2 extras (next step, `browser-native` feature)",
    "text": "Using Webview::with webview → controller().CoreWebView2() with webview2-com pinned to the version Tauri uses: ICoreWebView2Profile3::put PreferredTrackingPreventionLevel(STRICT) per space profile. ICoreWebView2 19::put MemoryUsageTargetLevel(LOW) for hidden live tabs, TrySuspend before sleeping instead of closing, Resume on activate. ICoreWebView2::CapturePreview → cropped PNG of the target element for the approval card. add ContextMenuRequested to put Lens items into the native menu (and drop the in-page one). add WebResourceRequested for a real sub-resource filter list. ICoreWebView2Controller::add AcceleratorKeyPressed so Ctrl+L/T/W/F/J work while a page has focus. ICoreWebView2 8::put IsMuted for true per-tab mute and IsDocumentPlayingAudio for the speaker badge.",
@@ -12267,7 +12321,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.13",
+   "id": "doc.lens-browser.14",
    "kind": "doc",
    "title": "Lens Browser: Research notes",
    "text": "Tauri 2.12: Webview exposes eval with callback , set bounds , with webview , hide/show , set zoom , navigate , reload ; the builder and add child sit behind the unstable feature (docs.rs: tauri::webview::Webview). WebView2: one environment per app is recommended; each extra user-data folder adds processes; MemoryUsageTargetLevel = Low and TrySuspend cut memory for hidden views (WebView2 performance). Tracking prevention is a per-profile level (ICoreWebView2Profile3). Extensions are supported unpacked only (ICoreWebView2Profile7). Agent approvals elsewhere: Perplexity's Comet stops for approval before logging in or buying, handles small steps on its own, and shows where it clicks with a stop button (Comet Assistant puts you in control). Lens goes further: payments and sign-ins are never done by the agent at all, and the rules run on the live element, not the model's description. Vertical ",
@@ -12284,7 +12338,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.14",
+   "id": "doc.lens-browser.15",
    "kind": "doc",
    "title": "Lens Browser: Style direction (v2)",
    "text": "Near-black canvas; the dither material (docs/DITHER.md) on backdrops and empty states only; cards with 1 px borders and 12–16 px radius; monospace for domains, timings, counts and captions (\"captured 3s ago\", \"Working · 1m 12s · 5 actions\"); small coloured status dots; a key chip on every button (⏎, Esc, hold ⏎); one light primary button per card.",
@@ -12301,7 +12355,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.15",
+   "id": "doc.lens-browser.16",
    "kind": "doc",
    "title": "Lens Browser: Make it yours",
    "text": "Settings › (gear in the sidebar) › Make it yours: a 2D accent field (x = hue, y = vivid → deep; arrow keys move it), Auto / Light / Dark, six two-tone presets, Dither and Grain (0–100), tabs tab position vertical / horizontal with five horizontal styles (Curved, Joined, Compact, Dynamic, Merged; src/browser/tabModes.ts ), density compact / comfortable, typeface Lens / System / Mono / Serif, Reset, and Customise (opens Lens Theme & Look). Stored in settings.appearance .",
@@ -12318,7 +12372,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.16",
+   "id": "doc.lens-browser.17",
    "kind": "doc",
    "title": "Lens Browser: Bring everything with you (import)",
    "text": "Chrome, Edge, Brave, Vivaldi, Opera / Opera GX, Firefox and Arc. detect() only checks folders. After you click Look inside and Allow and count , Lens reads one profile and shows counts; Import then runs step by step with a progress checklist. What Chromium browsers Firefox Arc --- --- --- --- Bookmarks (with folders) Bookmarks JSON places.sqlite (moz bookmarks) its Chromium profile History History (SQLite) places.sqlite (moz places) its Chromium profile Open + pinned tabs newest Sessions/Session (SNSS) sessionstore-backups/recovery.jsonlz4 — Spaces, pinned tabs, folders — — StorableSidebar.json SQLite is read by a small built-in reader ( import/sqlite.rs : b-tree pages, overflow, record types, row-id aliases); -wal files are not read, so a browser that's still open may lose the last few minutes of history. A file the browser holds locked gets \"Close X and try again\". mozLz4 is decoded by",
@@ -12335,7 +12389,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.17",
+   "id": "doc.lens-browser.18",
    "kind": "doc",
    "title": "Lens Browser: AI only if you want it / Free, bring your own model",
    "text": "settings.ai : a master switch plus Agent in new tabs, Page summaries, Ask in address bar and Transcripts. With the master off: the Ask and Transcript panels, approve pill, the reader view's Summarise and Ask buttons (the reader view itself is local and stays), Ask-on-Find, Glance summaries and every AI item in the page's right-click menu are hidden; \"ask …\" in the address bar becomes a web search; and browser agent act refuses to run. The provider row lists what ai status reports (offline commands, local models, Claude, OpenAI-compatible endpoints) with no tiers, and links to Settings › AI & Command.",
@@ -12352,7 +12406,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.18",
+   "id": "doc.lens-browser.19",
    "kind": "doc",
    "title": "Lens Browser: Agent run timeline",
    "text": "\"Working · 1m 12s ▾ · N actions\" (collapses the steps), Pause / Take over while running, grouped steps with an icon, a monospace sub-caption (\"search · sort · open ×6 · kept 3\") and a one-line why, a jump-to-tab chip, plain errors with Retry, an \"Acting in 1 tab\" card (\"+N kept, idle\"), \"Waiting for your OK to … · now\", then the approval card. Typing while a run is going steers it (the note joins the next turn's goal). Results render as cards: a comparison table with \"My pick\", a dithered map with numbered pins (no map tiles), and a place card with Add to calendar (downloads an .ics ) and Directions (an OpenStreetMap link).",
@@ -12369,7 +12423,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.19",
+   "id": "doc.lens-browser.20",
    "kind": "doc",
    "title": "Lens Browser: Approval cards",
    "text": "src/browser/approvalShape.ts builds a card model in the same shape as the shared approval model on feature/claude-control ( ApprovalRequest / ApprovalPreview , origin browser , kind element ), with four layouts: click/booking (element replica, details, \"I'll click this · captured 3s ago\"), delete (counts, \"Review all N\", Bin = undo, no hold), payment (amount in mono, card shown as last four only, warnings, always hold), send (TO recipient and the exact words, \"Don't send\"). When both branches merge, import the types from src/approval/model and delete the local copies. Payments are blocked by default. In \"This task can\", Pay or buy can be switched to \"Ask first\" for the current task by holding its chip; the agent then stops at the payment card and needs a hold to pay. Card numbers are never typed (field checks plus a Luhn check), with or without that switch, and sign-ins stay blocked.",
@@ -12386,7 +12440,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.20",
+   "id": "doc.lens-browser.21",
    "kind": "doc",
    "title": "Lens Browser: Delta items (docs/research/BROWSER_DELTA.md)",
    "text": "Item Status --- --- Steer, pause, take over Done (pause stops before the next step; take over focuses the page; steer adds a note). Glance link previews Done: Alt+click (or long-press) a link → a preview fills the content area with \"Open as tab ⏎ / Close Esc\"; optional ≤5 s local summary (provider local ). Tidy and auto-archive Done: Tidy (sidebar Lens row or Ctrl+Shift+K) shows its plan first (which tabs close, which archive) and changes nothing until Apply; it closes duplicates and archives tabs not opened today; tabs not opened for archiveAfterDays (default 14) auto-archive; archived tabs are listed and searchable in History and come back with a click. Space lock with Windows Hello Done: UserConsentVerifier ; if Hello isn't set up the space is hidden-only and unlocks on an explicit click. Needs real-hardware testing; the Hello prompt may open behind the window without the HWND interop",
@@ -12403,7 +12457,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.21",
+   "id": "doc.lens-browser.22",
    "kind": "doc",
    "title": "Lens Browser: AAA pass",
    "text": "The feature map, what waits and why, and the real-hardware test list are in BROWSER AAA.md. In short, this pass added: Tab switching by keyboard, duplicate tab, a close button and arrow keys on the horizontal strip. Address suggestions from open tabs, bookmarks, history and search, with arrow keys. Back and forward that are only enabled when there is somewhere to go; a loading mark and Stop. Zoom in, out and reset, remembered per site. Find with previous and next. A new-tab page (most visited, bookmarks, recently closed) and Lens's own page when a site fails to load. History with search, days, remove one and clear; downloads that survive a restart. Import item by item, with a receipt so an import can be removed in one step. New commands: browser tab duplicate , browser history remove , browser downloads clear , browser import items , browser import receipts , browser import undo . browse",
@@ -12811,7 +12865,7 @@
    "id": "doc.magic.9",
    "kind": "doc",
    "title": "Magic right-click window: Magic Start (Magic waves M4, off by default)",
-   "text": "With Magic button on (Settings › About & Testing › Magic (preview), confirmed once), a clean tap of the Windows key opens Lens Magic Start instead of Windows Start: - Search box over installed apps (name start, then word start, then anywhere; accents ignored). - Pinned — the Dock's own pins. Magic — Ask Magic, Snip, Dashboard (when on), Shelf → Note (when on), Open the Shelf. Recent — recent files and the newest Shelf items. - Lock and Windows Start : power stays with Windows; \"Windows Start\" sends Ctrl+Esc. - Esc clears the search, then closes. It also closes when another app takes the focus. Rules that never change: - Ctrl+Esc always opens Windows Start. Win+L, Win+D, Win+Tab and every other Win+key combination are never touched; the hook never swallows the Win key itself. - Watchdog: the page must acknowledge each open within 300 ms (2.5 s the first time, while the window is built) or",
+   "text": "With Magic button on (Settings › Help & Feedback › Magic (preview), confirmed once), a clean tap of the Windows key opens Lens Magic Start instead of Windows Start: - Search box over installed apps (name start, then word start, then anywhere; accents ignored). - Pinned — the Dock's own pins. Magic — Ask Magic, Snip, Dashboard (when on), Shelf → Note (when on), Open the Shelf. Recent — recent files and the newest Shelf items. - Lock and Windows Start : power stays with Windows; \"Windows Start\" sends Ctrl+Esc. - Esc clears the search, then closes. It also closes when another app takes the focus. Rules that never change: - Ctrl+Esc always opens Windows Start. Win+L, Win+D, Win+Tab and every other Win+key combination are never touched; the hook never swallows the Win key itself. - Watchdog: the page must acknowledge each open within 300 ms (2.5 s the first time, while the window is built) or",
    "path": [
     "Docs",
     "Magic right-click window",
@@ -13606,7 +13660,7 @@
    "id": "doc.music.23",
    "kind": "doc",
    "title": "Lens Music: Lens Remote (Tester mode preview)",
-   "text": "Control the music from a phone on the same home network. Tester mode only for now (Settings › About & Testing › Tester mode), and off until you turn it on in Settings › Music › Lens Remote. Why a preview: it serves plain HTTP on the LAN and hasn't been tried on real networks yet. - music/remote.rs : a tiny HTTP server on this PC's private LAN address ( lan address() picks the route Windows would use; nothing is sent), port 43120 or a free one. Standard library only. The page ( / , /remote.css , /remote.js ) loads nothing from the web. - Pairing : Settings shows a QR code ( src/music/qr.ts , generated on this PC) for http://<address /pair?t=<one-time code (32 random bytes from the OS). Opening it swaps the code for an HttpOnly, SameSite=Strict session cookie tied to the phone's address; the code is then gone (\"Pair another phone\" makes a new one). At most 3 phones. - Who may connect : pri",
+   "text": "Control the music from a phone on the same home network. Tester mode only for now (Settings › Help & Feedback › Tester mode), and off until you turn it on in Settings › Music › Lens Remote. Why a preview: it serves plain HTTP on the LAN and hasn't been tried on real networks yet. - music/remote.rs : a tiny HTTP server on this PC's private LAN address ( lan address() picks the route Windows would use; nothing is sent), port 43120 or a free one. Standard library only. The page ( / , /remote.css , /remote.js ) loads nothing from the web. - Pairing : Settings shows a QR code ( src/music/qr.ts , generated on this PC) for http://<address /pair?t=<one-time code (32 random bytes from the OS). Opening it swaps the code for an HttpOnly, SameSite=Strict session cookie tied to the phone's address; the code is then gone (\"Pair another phone\" makes a new one). At most 3 phones. - Who may connect : pri",
    "path": [
     "Docs",
     "Lens Music",
@@ -14567,16 +14621,50 @@
   {
    "id": "doc.reporting.0",
    "kind": "doc",
-   "title": "Reporting a problem",
-   "text": "Where: Settings › About & Testing › Report a problem. Also: the tray menu (\"Report a problem…\"), /report in Command, and the \"Report a problem\" button on the card a crashed window shows. What the person fills in: what happened (required, a few words) and, optionally, the steps. What can be attached (each a switch, defaults in brackets): Attachment Default Source --- --- --- Lens and Windows versions on report::system text (Lens, Windows build, WebView2) Recent log on last 200 lines of the session log ( tester::ring ) Latest crash report on newest file in %APPDATA%\\LensUI\\crashes Self-test off the read-only run self test cmd Which features are on off config.json reduced to switches and short choices ( report::settings summary ): no free text, paths, names, lists, or anything secret-looking Privacy: the report is built and redacted in Rust ( src-tauri/src/report.rs ) with the Tester Hub's ",
+   "title": "Reporting a problem, sharing an idea, exporting logs",
+   "text": "Where: Settings › Help & Feedback › Report a problem or share an idea. Also: the tray menu (\"Report a problem…\"), /report and /feedback in Command, and the \"Report a problem\" button on the card a crashed window shows. On the website, every footer has Report a bug and Suggest an idea, and the home page ends with the same links under the founder's note. What kind: a switch at the top picks Something's wrong (label bug ), An idea (label enhancement ) or Feedback (label feedback ). The kind changes the question, the heading in the report, the issue label and the attachment defaults: an idea or feedback attaches only the versions. report::kind info maps it; anything unknown is a problem report. What the person fills in: what happened, the idea or the feedback (required, a few words) and, for a problem, optionally the steps. What can be attached (each a switch, defaults in brackets): Attachmen",
    "path": [
     "Docs",
-    "Reporting a problem"
+    "Reporting a problem, sharing an idea, exporting logs"
    ],
    "target": {
     "surface": "doc",
     "doc": "docs/REPORTING.md",
-    "heading": "Reporting a problem"
+    "heading": "Reporting a problem, sharing an idea, exporting logs"
+   },
+   "source": "docs/REPORTING.md"
+  },
+  {
+   "id": "doc.reporting.1",
+   "kind": "doc",
+   "title": "Reporting a problem, sharing an idea, exporting logs: Troubleshoot › Export logs",
+   "text": "Settings › Help & Feedback › Troubleshoot gathers what someone helping you will ask for: - Export logs ( troubleshoot export logs ) writes Lens logs <date .zip to Downloads and shows it in Explorer: system.txt , session-log.txt (the in-memory session log), lens.log (the last 5,000 lines of %APPDATA%\\LensUI\\logs\\lens.log ), settings.txt (the same switches-only summary as above), up to five crash reports under crashes/ , and a README.txt . Every file goes through tester::redact text ( report::log bundle , unit-tested). Nothing is uploaded. - Open the logs folder ( troubleshoot open logs folder ). - Run self-test (moved here from its own section). Safe Mode stays in the Safety net section and Remove all Lens changes in Back up & restore; the Troubleshoot section points to both.",
+   "path": [
+    "Docs",
+    "Reporting a problem, sharing an idea, exporting logs",
+    "Troubleshoot › Export logs"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/REPORTING.md",
+    "heading": "Troubleshoot › Export logs"
+   },
+   "source": "docs/REPORTING.md"
+  },
+  {
+   "id": "doc.reporting.2",
+   "kind": "doc",
+   "title": "Reporting a problem, sharing an idea, exporting logs: About Lens",
+   "text": "The last section of Help & Feedback shows the version and the founder's line with a campton.live button ( src/report/founder.ts ). The website's home page closes with the same line and button ( tools/site/pages.mjs , FOUNDER LINE ).",
+   "path": [
+    "Docs",
+    "Reporting a problem, sharing an idea, exporting logs",
+    "About Lens"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/REPORTING.md",
+    "heading": "About Lens"
    },
    "source": "docs/REPORTING.md"
   },
@@ -15277,7 +15365,7 @@
    "id": "doc.setup.0",
    "kind": "doc",
    "title": "Lens setup",
-   "text": "The setup is a set of full-screen slides in its own window ( setup , src/setup/SetupSurface.tsx , styles in src/setup/setup.css ). Rust builds that window at start-up only when the setup is due and opens it by itself; Settings › Setup Wizard, About › Setup and Command \"setup\" open it any time. It opens: on the first launch after installing or downloading Lens; once after every new version (Lens compares the running version with setupSeenVersion in its config); and when Launch-Lens-UI.bat sees that the folder was updated since the last launch (it sets LENS SHOW SETUP=1 ). You can also open it from Settings › About & Testing › Setup or by typing setup in Command.",
+   "text": "The setup is a set of full-screen slides in its own window ( setup , src/setup/SetupSurface.tsx , styles in src/setup/setup.css ). Rust builds that window at start-up only when the setup is due and opens it by itself; Settings › Setup Wizard, About › Setup and Command \"setup\" open it any time. It opens: on the first launch after installing or downloading Lens; once after every new version (Lens compares the running version with setupSeenVersion in its config); and when Launch-Lens-UI.bat sees that the folder was updated since the last launch (it sets LENS SHOW SETUP=1 ). You can also open it from Settings › Help & Feedback › Setup or by typing setup in Command.",
    "path": [
     "Docs",
     "Lens setup"
@@ -16019,7 +16107,7 @@
    "id": "doc.tester-hub.0",
    "kind": "doc",
    "title": "Tester Hub",
-   "text": "The Tester Hub gives the person testing Lens on real Windows one place for: - what changed in this build; - a checklist for today, with Pass / Fail / Skip, notes and screenshots; - the session log, with a \"Mark moment\" button; - a one-click, redacted test report. It lives in Settings › About & Testing , and as a small standalone window ( ?surface=testerhub ). Nothing in it captures the screen or uploads anything.",
+   "text": "The Tester Hub gives the person testing Lens on real Windows one place for: - what changed in this build; - a checklist for today, with Pass / Fail / Skip, notes and screenshots; - the session log, with a \"Mark moment\" button; - a one-click, redacted test report. It lives in Settings › Help & Feedback , and as a small standalone window ( ?surface=testerhub ). Nothing in it captures the screen or uploads anything.",
    "path": [
     "Docs",
     "Tester Hub"
@@ -16103,7 +16191,7 @@
    "id": "doc.tester-hub.6",
    "kind": "doc",
    "title": "Tester Hub: 2. Settings card (`src/surfaces/ControlCenterSurface.tsx`)",
-   "text": "Add an About & Testing nav entry and mount the card. If the integration branch already has an About tab, mount the card there instead. The existing Self-Test card in Windows & Keys can stay; the hub's Report tab calls the same run self test cmd .",
+   "text": "Add an Help & Feedback nav entry and mount the card. If the integration branch already has an About tab, mount the card there instead. The existing Self-Test card in Windows & Keys can stay; the hub's Report tab calls the same run self test cmd .",
    "path": [
     "Docs",
     "Tester Hub",
@@ -18249,7 +18337,7 @@
    "id": "doc.network.2",
    "kind": "doc",
    "title": "Every network address in Lens: Opened only when you click (in your browser or Lens Browser)",
-   "text": "Host What When --- --- --- aistudio.google.com Get a Google Gemini API key When you click app.element.io Messages hub web app When you open it app.slack.com Messages hub web app When you open it bsky.app Bluesky post links When you open a post camptonsworld.github.io Lens website When you click chat.google.com Messages hub web app When you open it claude.ai Open Claude When you click code.claude.com Connect Claude: Claude Code docs and Anthropic's policy on Claude plans When you click console.anthropic.com Get a Claude API key When you click console.groq.com Get a Groq API key When you click console.mistral.ai Get a Mistral API key When you click developer.spotify.com Make a Spotify app ID When you click discord.com Messages hub web app When you open it duckduckgo.com Search engine choice in Lens Browser When you search in Lens Browser with it chosen lens.google.com Find similar in Lens ",
+   "text": "Host What When --- --- --- aistudio.google.com Get a Google Gemini API key When you click app.element.io Messages hub web app When you open it app.slack.com Messages hub web app When you open it bsky.app Bluesky post links When you open a post campton.live Settings › Help & Feedback › About Lens: the founder's website Only when you click the campton.live button camptonsworld.github.io Lens website When you click chat.google.com Messages hub web app When you open it claude.ai Open Claude When you click code.claude.com Connect Claude: Claude Code docs and Anthropic's policy on Claude plans When you click console.anthropic.com Get a Claude API key When you click console.groq.com Get a Groq API key When you click console.mistral.ai Get a Mistral API key When you click developer.spotify.com Make a Spotify app ID When you click discord.com Messages hub web app When you open it duckduckgo.com S",
    "path": [
     "Docs",
     "Every network address in Lens",

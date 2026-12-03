@@ -85,7 +85,7 @@ pub(crate) fn build_tray(app: &tauri::App) -> tauri::Result<()> {
             "next_wallpaper" => crate::commands::wallpapers::step_from_menu(app.clone()),
             // The way back if the Desktop tab ever goes missing or the icons stay tucked away.
             "desktop_bring_back" => crate::app::desktop_folder::bring_back(app),
-            // Settings › About & Testing, at the updates card (which checks on open) or the
+            // Settings › Help & Feedback, at the updates card (which checks on open) or the
             // "Report a problem" sheet.
             "check_updates" => open_settings_at(app, "about#updates", Some("lens://update-check-now")),
             "report_problem" => open_settings_at(app, "about#report", None),

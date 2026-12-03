@@ -129,7 +129,7 @@ pub fn clear(dir: &Path) {
     write(dir, &record);
 }
 
-/// Safe Mode at the next start (Settings › About & Testing).
+/// Safe Mode at the next start (Settings › Help & Feedback).
 pub fn request_safe_next(dir: &Path, on: bool) {
     let mut record = read(dir);
     record.safe_next = on;

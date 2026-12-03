@@ -7,7 +7,20 @@ Every deep Fable pass reads this first, follows it exactly, and is reviewed agai
 | Owner | Campton; Claude keeps it current after each pass |
 | Model | Claude Fable 5.2 (`claude-fable-5-2`), one agent per area, file-disjoint |
 | Replaces | [FABLE_NEXT.md](FABLE_NEXT.md) (22 Nov plan, kept for history) |
-| Last revised | 26 November 2026 |
+| Last revised | 2 December 2026 (upgrade pass mode) |
+
+> **Upgrade pass mode (December 2026). This box overrides §3 where they differ.**
+>
+> This pass makes Lens better at what it already does: correctness, robustness, speed, design consistency and code clarity.
+>
+> - **No big win and no flourishes.** §3's "one big win" and "3–5 flourishes" are off. Add no feature, setting or new look.
+> - **Read, don't run.** Read every file in your chunk in full. No exploratory runs and no starting the app to see.
+> - **Cheap checks only, and only for what you changed:** `bun test` on the touched test files, `tsc`, `bun run lint:motion`, `python3 tools/gen-types/gen_types.py --check`, and the Windows Rust cross-check. No local E2E, parity or soak.
+> - **Heavy checks once, by CI.** Push the PR as a draft. When it is finished, mark it ready and add the `ready` label (DESIGN.md §9.6): one `ready` run per PR, two at most.
+> - **Every behaviour fix gets a unit test** that fails before and passes after. No look changes on purpose without a golden. Never loosen a test budget.
+> - **One PR per chunk.** Don't touch files another running chunk owns, and don't merge: Campton merges in batches.
+>
+> The plan, the chunks and their order are in the project's `fable-pass/PLAN.md`.
 
 ---
 

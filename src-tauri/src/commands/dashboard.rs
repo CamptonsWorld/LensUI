@@ -73,7 +73,7 @@ pub(crate) fn dashboard_available(state: State<AppState>) -> bool {
 pub(crate) fn open_dashboard(app: AppHandle) -> Result<(), String> {
     if !enabled(&app.state::<AppState>()) {
         eprintln!("[Lens UI] dashboard: open refused (magicWaves.dashboard is off)");
-        return Err("Turn on the Magic Dashboard first (Settings › About & Testing › Magic (preview)).".into());
+        return Err("Turn on the Magic Dashboard first (Settings › Help & Feedback › Magic (preview)).".into());
     }
     std::thread::spawn(move || {
         if let Err(e) = show_dashboard(&app) {

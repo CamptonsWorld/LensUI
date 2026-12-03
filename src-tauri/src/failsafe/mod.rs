@@ -49,7 +49,7 @@ pub fn take_notices() -> Vec<Notice> {
     std::mem::take(&mut *notices().lock().unwrap_or_else(|e| e.into_inner()))
 }
 
-/// What Settings › About & Testing and the Tester Hub show.
+/// What Settings › Help & Feedback and the Tester Hub show.
 #[derive(Debug, Clone, Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct FailsafeStatus {

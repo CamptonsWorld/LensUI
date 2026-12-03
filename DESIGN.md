@@ -17,6 +17,7 @@
 7. [Words](#7-words)
 8. [Before you ship](#8-before-you-ship)
 9. [Quality assurance: every merge, every update](#9-quality-assurance-every-merge-every-update)
+10. [Feature test pass](#10-feature-test-pass)
 
 ---
 
@@ -121,6 +122,7 @@ Ten rules. When a case isn't covered below, the principle decides it. Each one h
 ### 3.5 Window Controls (Traffic Lights)
 - Default order: **Yellow (Minimize) · Green (Maximize) · Red (Close)**, left-to-right. Options: Green · Yellow · Red, and Red · Yellow · Green (Mac). Buttons sit directly on the title bar, never on a strip of their own (#80).
 - Proportions: `11.5px–12px` diameter (`5.75px` radius) with `20px` center-to-center spacing (`8px` gap), scaled per-monitor by DPI, matching Control Center's own traffic lights.
+- **Lens Browser draws its own** (2026-12-03, Campton: "traffic icons and a unified header window", then "move the traffic icons to the right side"): by default it has no Windows title bar; Lens's buttons sit top-right, in the Window Buttons style and order, at the end of whichever row owns that corner (the toolbar, the tab strip, the side panel's tabs or a right-hand sidebar), and that row is the drag area. Make it yours › Window can bring the Windows title bar back. `src/browser/windowFrame.ts`, `browser::host::apply_frame`.
 - Rendered natively on Lens windows and across **all visible third-party Windows apps** via the Multi-Window Z-Ordered Win32 Caption Pool (`win_caption_engine.rs`) with occlusion-safe titlebar pixel matching and true per-window Z-order (no bleed-through).
 
 ### 3.6 Settings and first-run setup
@@ -417,6 +419,11 @@ reaching anyone again.
   middle of the screen after start-up or after a snip is escaped.
 - [ ] **A new window label has its capability** in `capabilities/default.json` (PR 201), and a
   settings change keeps old `config.json` files loading (defaults for every new field).
+- [ ] **A control builds its change from the settings it was shown and passes the whole copy to
+  `updateConfig`** (`{ ...config, x }`, or a helper that keeps untouched groups). useLensState
+  diffs each edit against the copy it came from (`pickBase` in `src/hooks/configPatch.ts`), so a
+  late commit can't put back newer values; never deep-copy settings before `updateConfig`. A
+  debounced control commits its last value when it unmounts instead of dropping it.
 - [ ] **The QA pass for the area** (§8 for looks, the feature's own checklist) is done and the PR
   says what was checked on a real PC and what was not.
 - [ ] **Lens Magic stays behind its three doors** (§3.8): no Magic button, sparkle or drop target
@@ -525,3 +532,34 @@ Keep them when you add or change a workflow.
 | **Total** | **~850** | **~140 to 280** |
 | Nightly, once a day if main changed (not per merge) | ~75 | ~125 (robustness + main-channel) |
 
+
+---
+
+## 10. Feature test pass
+
+Every Settings control must change the real desktop, not only the Settings page. A control that saves but leaves the Dock or bar as it was is a broken feature, even when every unit test passes. Run this pass before every release and after any change to Settings, the Dock, the Top Bar, window placement or the watcher.
+
+**Automated (Windows CI, every PR):** `tests/e2e/settings-apply.mjs` clicks each control below on the real Settings page and checks that the setting was saved, that the Dock or Top Bar page took it, and that the real window and pill moved, resized, hid or restyled to match (docs/TESTING.md › Settings reach the desktop). The CI runner has one display, so the "every display" lines stay manual.
+
+**Manual (a real PC, ideally with two or more displays at different scaling).** Tick each line on the main display and on another display's Dock:
+
+### 10.1 Dock
+
+- [ ] **Dock style:** each of the eight cards changes the Dock at once (Taskbar and Studio span the full width).
+- [ ] **Screen edge:** bottom, left, right and top each move the Dock to that edge on every display, with the icons in a column on left and right. Nothing is cut off or left behind on the old edge.
+- [ ] **Screen edge × style:** every style on every edge sits flush, with its pop-outs (hover card, right-click menu, search) opening away from the edge.
+- [ ] **Size:** dragging the slider resizes the icons live on every Dock; the pill grows and shrinks with them.
+- [ ] **Auto-hide:** Never keeps the Dock up; When covered hides it only while a window overlaps it; Always hides it until the pointer touches the edge. Each works on the Dock's own edge on every display.
+- [ ] **Finish and rim:** a finish and a rim change every Dock.
+- [ ] **Alignment, gap from edge, spacing and running marks** (More options) change every Dock.
+
+### 10.2 Top Bar
+
+- [ ] **Enable Top Bar:** off hides it, on brings it back (on every display when "Top Bar on every monitor" is on).
+- [ ] **Bar style:** Full width and Floating pill change the bar at once; the Dock's side strip and Quick settings move to stay under it.
+- [ ] **Auto-hide:** When a window overlaps, Always show and Always hide each behave as named.
+- [ ] **Reveal and hide delays** change how long the edge takes.
+
+### 10.3 Full scope (next waves)
+
+The same check, one control at a time, grows page by page in this order: Dock & Bar (done above), Appearance (theme, dark and light, accent, glass, roundness, finish), Keys (window buttons, hot corners, Alt-drag), Display and Sound, Desktop (organiser, desktop tab, widgets), Lens Magic (on/off, engine, flyout), Music, Power and Network. Each page gets a scenario in `tests/e2e/settings-apply.mjs` (or a sibling file) and its lines here. A Rust or page unit test proves the logic; this pass proves the feature.

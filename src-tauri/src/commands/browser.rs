@@ -412,6 +412,14 @@ pub async fn browser_settings_set(app: AppHandle, settings: BrowserSettings) -> 
             r.state.repair_link_rules();
             crate::browser::blocklist::publish(r.state.settings.block_trackers, &r.state.settings.blocking_allow);
         }
+        // Make it yours › Window: the title bar comes and goes at once (lock released first).
+        let (window, unified) = {
+            let r = rt();
+            (r.window.clone(), r.state.settings.appearance.frame != "windows")
+        };
+        if let Some(w) = window {
+            host::apply_frame(&w, unified);
+        }
         let op = host::menu_op();
         let views: Vec<_> = rt().views.values().cloned().collect();
         for v in views {
@@ -725,8 +733,13 @@ pub async fn browser_seek(seconds: f64) -> Result<(), String> {
 pub async fn browser_pip() -> Result<bool, String> {
     blocking(move || {
         let (_, view) = host::view_for(None)?;
-        let v = host::eval_op(&view, json!({ "op": "pip" }), Duration::from_secs(2))?;
-        Ok(v.get("ok").and_then(Value::as_bool).unwrap_or(false))
+        // As if clicked inside the page, so the page's own "click first" rule is met.
+        let (tx, rx) = std::sync::mpsc::channel();
+        crate::browser::auto_pip::run_with_gesture(&view, crate::browser::auto_pip::pop_out_script(true), move |a| {
+            let _ = tx.send(a);
+        });
+        let answer = rx.recv_timeout(Duration::from_secs(3)).ok().flatten();
+        Ok(matches!(answer.as_deref(), Some("on") | Some("already")))
     })
     .await
 }

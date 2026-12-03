@@ -100,6 +100,10 @@ pub struct Runtime {
     pub glance: Option<(String, Webview)>,
     /// Locked spaces unlocked for this session.
     pub unlocked: std::collections::HashSet<String>,
+    /// The tabs placed in the content area by the last layout (to spot a tab switch).
+    pub placed: Vec<String>,
+    /// The tab whose video is in the mini player because Lens popped it out (auto_pip).
+    pub pip_tab: Option<String>,
     next_nonce: u64,
     next_download: u64,
 }
@@ -123,6 +127,8 @@ pub fn rt() -> MutexGuard<'static, Runtime> {
             extra_block: vec![],
             glance: None,
             unlocked: Default::default(),
+            placed: vec![],
+            pip_tab: None,
             next_nonce: 1,
             // Ids keep counting past the downloads restored from disk.
             next_download: store::load_downloads_from(&store::downloads_path()).iter().map(|d| d.id).max().unwrap_or(0) + 1,
@@ -148,6 +154,8 @@ pub struct BrowserView {
     pub unlocked: Vec<String>,
     /// URL of the Glance preview, when one is open.
     pub glance: Option<String>,
+    /// The tab playing in the mini player, if Lens popped one out.
+    pub pip: Option<String>,
     /// The Lens Browser window is open (its Dock pin shows the running mark; DESIGN.md §3.8).
     pub open: bool,
 }
@@ -160,6 +168,7 @@ pub fn view_of(r: &Runtime) -> BrowserView {
         downloads: r.downloads.clone(),
         unlocked: r.unlocked.iter().cloned().collect(),
         glance: r.glance.as_ref().map(|(u, _)| u.clone()),
+        pip: r.pip_tab.clone(),
         open: r.window.is_some(),
         state: r.state.clone(),
     }
@@ -208,6 +217,11 @@ pub fn open_frame(app: &AppHandle) -> Result<Window, String> {
     window
         .add_child(ui, LogicalPosition::new(0.0, 0.0), LogicalSize::new(size.width, size.height))
         .map_err(|e| e.to_string())?;
+    // The frame (Make it yours › Window): Lens's own buttons in the top row by default. Turned
+    // off after the UI webview exists, because Tauri only adds the resize borders of a frameless
+    // window when its decorations change (or with a window-content webview, which this isn't).
+    let unified = rt().state.settings.appearance.frame != "windows";
+    apply_frame(&window, unified);
     let app2 = app.clone();
     window.on_window_event(move |e| {
         if matches!(e, WindowEvent::Destroyed) {
@@ -219,6 +233,37 @@ pub fn open_frame(app: &AppHandle) -> Result<Window, String> {
     emit_state(app);
     Ok(window)
 }
+
+/// Shows or hides the Windows title bar. Without it, the UI draws the traffic lights and the top
+/// row is the drag area (data-tauri-drag-region): moving, Aero Snap, double-click to maximise and
+/// Windows 11's rounded corners and shadow all stay, since the window keeps its resize frame.
+pub fn apply_frame(window: &Window, unified: bool) {
+    if window.is_decorated().ok() == Some(!unified) {
+        return;
+    }
+    let _ = window.set_decorations(!unified);
+    raise_resize_borders(window);
+}
+
+/// Tauri resizes a frameless window through a thin child window along its edges. Tab webviews
+/// are created later and would sit above it, so a page touching the right or bottom edge would
+/// swallow the resize cursor: lift the borders back on top after each new webview.
+#[cfg(windows)]
+pub fn raise_resize_borders(window: &Window) {
+    use windows::core::w;
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::{FindWindowExW, SetWindowPos, HWND_TOP, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE};
+    let Ok(raw) = window.hwnd() else { return };
+    let parent = HWND(raw.0 as _);
+    // SAFETY: plain Win32 calls on a window this process owns; a missing child is an Err.
+    unsafe {
+        if let Ok(borders) = FindWindowExW(parent, HWND::default(), w!("TAURI_DRAG_RESIZE_BORDERS"), w!("TAURI_DRAG_RESIZE_WINDOW")) {
+            let _ = SetWindowPos(borders, HWND_TOP, 0, 0, 0, 0, SWP_ASYNCWINDOWPOS | SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE);
+        }
+    }
+}
+#[cfg(not(windows))]
+pub fn raise_resize_borders(_window: &Window) {}
 
 fn on_frame_closed(app: &AppHandle) {
     let mut r = rt();
@@ -329,6 +374,7 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
     if (tab.zoom - 1.0).abs() > 0.001 {
         let _ = view.set_zoom(tab.zoom);
     }
+    raise_resize_borders(window);
     Ok(view)
 }
 
@@ -431,6 +477,19 @@ pub fn layout(app: &AppHandle) -> Result<(), String> {
         }
     }
     let views = rt().views.clone();
+    // A tab switch: the tab you left may pop its video out, the one you came back to takes it home.
+    let (left, back) = {
+        let mut r = rt();
+        let now_placed: Vec<String> = place.iter().map(|(id, _)| id.clone()).collect();
+        let (l, b) = super::auto_pip::plan(&r.placed, &now_placed, |id| views.contains_key(id));
+        r.placed = now_placed;
+        let pick = |ids: Vec<String>| ids.into_iter().filter_map(|id| views.get(&id).map(|v| (id, v.clone()))).collect::<Vec<_>>();
+        (pick(l), pick(b))
+    };
+    if !left.is_empty() || !back.is_empty() {
+        // Before the views are hidden, so the page is still on screen when it asks.
+        super::auto_pip::on_switch(app, left, back);
+    }
     let (glance, locked) = {
         let r = rt();
         let locked = r.state.spaces.iter().any(|s| s.id == r.state.active_space && s.locked && !r.unlocked.contains(&s.id));
@@ -465,7 +524,8 @@ pub fn layout(app: &AppHandle) -> Result<(), String> {
 pub fn sleep_tabs(app: &AppHandle, ids: &[String]) {
     let views: Vec<(String, Webview)> = {
         let r = rt();
-        ids.iter().filter_map(|id| r.views.get(id).map(|v| (id.clone(), v.clone()))).collect()
+        // The tab playing in the mini player stays awake (even muted).
+        ids.iter().filter(|id| r.pip_tab.as_deref() != Some(id.as_str())).filter_map(|id| r.views.get(id).map(|v| (id.clone(), v.clone()))).collect()
     };
     if views.is_empty() {
         return;
@@ -528,6 +588,7 @@ pub fn start_maintenance(app: AppHandle) {
             if let Some(h) = history {
                 let _ = store::save_history_to(&store::history_path(), &h);
             }
+            super::auto_pip::forget_if_closed(&app);
             if !ids.is_empty() {
                 sleep_tabs(&app, &ids);
             }

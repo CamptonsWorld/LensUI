@@ -14,7 +14,7 @@ pub(crate) fn enable_shell_mode_cmd(state: tauri::State<'_, crate::AppState>) ->
     // It is a Tester mode experiment only (docs/FAILSAFE.md §9).
     let tester = state.config.lock().unwrap_or_else(|e| e.into_inner()).tester.enabled;
     if !tester {
-        return Err("Shell Mode is only available with Tester mode on (Settings › About & Testing).".into());
+        return Err("Shell Mode is only available with Tester mode on (Settings › Help & Feedback).".into());
     }
     win_shell::enable_shell_mode()
 }

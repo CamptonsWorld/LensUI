@@ -11,6 +11,8 @@ import { Avatar } from "./Sidebar";
 import { stripKey, type TabStyle } from "./tabModes";
 
 export interface StripProps {
+  /** Drawn last in the strip: the window's traffic lights when the strip is the top row. */
+  corner?: React.ReactNode;
   state: BrowserState;
   style: TabStyle;
   /** Merged: drawn in place of the active tab. */
@@ -146,6 +148,7 @@ export function TabStrip(p: StripProps) {
         </div>
       ))}
       <button className="lb-icon-btn sm lb-strip-new" data-weight="medium" aria-label="New tab (Ctrl+T)" onClick={p.onNewTab}><Plus size={13} /></button>
+      {p.corner}
     </div>
   );
 }

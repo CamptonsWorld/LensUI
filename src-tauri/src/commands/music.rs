@@ -544,7 +544,7 @@ fn tester_on(app: &AppHandle) -> bool {
 #[tauri::command]
 pub(crate) fn music_remote_start(app: AppHandle) -> Result<music::remote::RemoteInfo, String> {
     if !tester_on(&app) {
-        return Err("Lens Remote is a Tester mode preview for now. Turn on Tester mode in Settings › About & Testing first.".into());
+        return Err("Lens Remote is a Tester mode preview for now. Turn on Tester mode in Settings › Help & Feedback first.".into());
     }
     if !music::config().enabled {
         return Err("Turn on Lens Music first.".into());

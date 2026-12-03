@@ -32,7 +32,7 @@ export function useLensUpdate() {
   return { status, check, download, restart };
 }
 
-/** Settings › About & Testing › Updates. */
+/** Settings › Help & Feedback › Updates. */
 export function openUpdatesInSettings(): Promise<void> {
   return openSettingsAt("about#updates");
 }

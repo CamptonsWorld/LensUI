@@ -203,7 +203,7 @@ pub fn protected_combo(vk: u32, ctrl: bool, alt: bool, shift: bool, win: bool) -
     }
 }
 
-/// The same keys by name, for people (Settings › About & Testing › Safety) and for the test that
+/// The same keys by name, for people (Settings › Help & Feedback › Safety) and for the test that
 /// keeps the names and [`protected_combo`] in step: (label, key, [ctrl, alt, shift, win]).
 pub const PROTECTED_KEYS: [(&str, u32, [bool; 4]); 7] = [
     ("Ctrl+Alt+Del", 0x2E, [true, true, false, false]),
@@ -226,7 +226,7 @@ pub const STALL_MS: u64 = 400;
 /// How long the feature that stalled is left out of dispatch afterwards.
 pub const BENCH_MS: u64 = 60_000;
 
-/// What Settings › About & Testing and the Tester Hub show.
+/// What Settings › Help & Feedback and the Tester Hub show.
 #[derive(Debug, Clone, Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct InputStatus {

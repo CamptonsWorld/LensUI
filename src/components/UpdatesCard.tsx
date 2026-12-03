@@ -25,7 +25,7 @@ const MODES: { id: string; label: string; desc: string }[] = [
 ];
 
 /**
- * Settings › About & Testing › Updates: update mode, "Check now", what's new, and "Restart to
+ * Settings › Help & Feedback › Updates: update mode, "Check now", what's new, and "Restart to
  * update". Updates come from GitHub Releases and are signature-checked before anything installs.
  * Backend: win_update.rs. The Top Bar pill and `/update` in Command use the same state.
  */
