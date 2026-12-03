@@ -44,7 +44,10 @@ up and migrates `%APPDATA%\LensUI` where it can.
   test checks every hide setting on a second display.
 
 ### Changed
-
+- **Dock pop-outs open like a shelf.** Settings from the Dock gear and the Dock's search now rise
+  straight up out of the Dock, centred on it, and fold back down into it when they close. Settings
+  no longer flies in at an angle from the gear, and opening search no longer widens the Dock or
+  moves its icons: the search box sits at the top of the panel and the Dock stays exactly as it was.
 - **Lens Browser's first-run setup is full screen and much calmer.** A short welcome, then one choice per screen. Tabs and theme are now separate steps.
 - **See how tabs will really look.** The tabs step shows a full-size preview of the browser in each style, with the left sidebar marked as recommended (it stays the default).
 - **Themes apply as you pick them** during setup: the whole setup takes the theme's colours and backdrop at once.
