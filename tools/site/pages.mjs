@@ -243,7 +243,7 @@ function homeHtml({ visionHref, apps = {}, catalog = [], packs = [], stars = nul
 
 <section id="f-browser" class="sec xsec feature bw-sec" aria-labelledby="f-browser-h">
   <div class="inner">
-    <div class="head center"><p class="kicker"><span class="k-ic">${IC.browser}</span>Lens Browser</p><h2 id="f-browser-h">A little magic in your browser.</h2><p>Your apps up top, Lens chat beside every page. Click around, or let Lens show you.</p></div>
+    <div class="head center"><p class="kicker"><span class="k-ic">${IC.browser}</span>Lens Browser</p><h2 id="f-browser-h">A little magic in your browser.</h2><p>Your apps up top, Lens ready on every page. Click around, or let Lens show you.</p></div>
     <div class="bw bx" data-exhibit="browser">
       <div class="bw-frame"><div class="xstage" data-w="1180" data-h="660"><div class="xf" data-xf="browser.html?site=1&home=1&scene=home" data-marker=".lb-root" role="group" aria-label="Lens Browser, the real app, live. Click around to try it."></div></div><div class="bw-ptr" aria-hidden="true"><span class="lens-cloud"><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
       <div class="bw-bar">
@@ -338,7 +338,7 @@ ${MAGIC_MOUSE_SECTION ? `<section id="f-magic" class="sec xsec" aria-labelledby=
 
 <section id="byo" class="sec xsec" aria-labelledby="byo-h">
   <div class="inner">
-    <div class="head center"><p class="kicker"><span class="k-ic">${IC.agent}</span>Agentic desktop</p><h2 id="byo-h">Say it. Lens does it, where you can see.</h2><p>Speak, or connect Claude Code, Claude Desktop, a local model or any MCP agent. The Lens cursor works the desktop on its own, in plain sight, and leaves a trail of every step.</p></div>
+    <div class="head center"><p class="kicker"><span class="k-ic">${IC.agent}</span>Bring your own AI</p><h2 id="byo-h">Say it. Lens does it.</h2><p>Speak, or connect Claude Code, Claude Desktop, a local model or any MCP agent. The Lens cursor works the desktop on its own, in plain sight, and leaves a trail of every step.</p></div>
     <div class="agent-x xmain" data-exhibit="agent">
       <div class="agent-main">
         <div class="ag-desk-wrap"><div id="agent-desk" class="desk-host"></div></div>
@@ -351,7 +351,7 @@ ${MAGIC_MOUSE_SECTION ? `<section id="f-magic" class="sec xsec" aria-labelledby=
         </ol>
         <p class="ag-note">Reading and clicking run on their own. Anything that books, sends or pays waits on the real “Needs your OK” card.</p>
       </aside>
-      ${xbar("Agentic desktop", AGENT_STEPS[0].slice(1))}
+      ${xbar("Bring your own AI", AGENT_STEPS[0].slice(1))}
       <script type="application/json" class="xdata">${JSON.stringify(AGENT_STEPS)}</script>
     </div>
     <div class="learn">
