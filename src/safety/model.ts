@@ -1,4 +1,4 @@
-// Settings › About & Testing › Safety: what Lens touches and the ways back to plain Windows, on
+// Settings › Help & Feedback › Safety: what Lens touches and the ways back to plain Windows, on
 // one card. Pure, so the wording and the counts are unit-tested (src/__tests__/safetyCard.test.ts).
 // Live facts come from the code that enforces them: the change registry (`changes_manifest_cmd`),
 // the failsafe (`failsafe_status`) and `safety_facts` (protected keys and apps).

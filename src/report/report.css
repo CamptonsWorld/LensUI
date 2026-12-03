@@ -1,4 +1,4 @@
-/* Settings › About & Testing › Report a problem. */
+/* Settings › Help & Feedback › Report a problem. */
 .rp-sheet {
   display: flex;
   flex-direction: column;
@@ -35,4 +35,66 @@
 }
 .rp-hint {
   opacity: 0.8;
+}
+.rp-kind {
+  display: flex;
+}
+.rp-list {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--lens-fg-secondary, #a1a1aa);
+}
+.rp-list code {
+  font: 600 11px/1.4 var(--lens-font-mono, ui-monospace, monospace);
+  color: var(--lens-fg, #fafafa);
+}
+
+/* Help & Feedback › About Lens: version, the founder's note, links. */
+.rp-about {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.rp-about-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--lens-fg, #fafafa);
+}
+.rp-founder {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  padding: 14px;
+  border: 1px solid var(--lens-border, rgb(255 255 255 / 0.08));
+  border-radius: 12px;
+  background: rgb(var(--lens-ink, 255 255 255) / 0.03);
+}
+.rp-founder-pic {
+  width: 56px;
+  height: auto;
+  image-rendering: pixelated;
+}
+.rp-founder-hi {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--lens-fg, #fafafa);
+  margin-bottom: 6px;
+}
+.rp-founder-text {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--lens-fg-secondary, #a1a1aa);
+  max-width: 62ch;
+}
+.rp-founder-sign {
+  margin: 2px 0 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--lens-fg, #fafafa);
 }

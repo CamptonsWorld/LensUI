@@ -392,6 +392,7 @@ ${MAGIC_MOUSE_SECTION ? `<section id="f-magic" class="sec xsec" aria-labelledby=
     </div>
   </div>
 </section>
+${maker()}
 <dialog class="pop" id="pop" aria-labelledby="pop-t">
   <figure class="pop-pic"></figure>
   <div class="pop-body">
@@ -403,6 +404,34 @@ ${MAGIC_MOUSE_SECTION ? `<section id="f-magic" class="sec xsec" aria-labelledby=
 </dialog>
 `;
 }
+/**
+ * The founder's note that closes the home page. The app shows the same note in Settings › Help &
+ * Feedback › About Lens (src/report/founder.ts); keep the two saying the same thing.
+ */
+export const FOUNDER_LINES = [
+  "I made Lens because a computer should feel like it was made for you, whoever you are. Lens is an open-source desktop built to be the friendliest one anywhere: plain words, clear choices, and a way back from every change.",
+  "It comes with a browser rewritten from the ground up to be light and modern, taking the best of everything out there and leaving the clutter behind.",
+  "AI is in there too, as a tool and never the point. It stays off until you turn it on, works with whichever model you pick, and nothing you do is sent anywhere. Lens is human first.",
+  "I come from a neurodivergent background, and technology that was patient with me helped me find my way. Lens is my go at making that true for everybody.",
+];
+const maker = () => `<section id="maker" class="sec maker" aria-labelledby="maker-h">
+  <div class="inner maker-in">
+    <figure class="maker-art"><img src="media/campton-at-work.webp" alt="Pixel art of Campton, with black hair and glasses, typing on a laptop at a desk" width="448" height="416" loading="lazy" decoding="async"></figure>
+    <div class="maker-bio">
+      <p class="kicker">Made by a person</p>
+      <h2 id="maker-h">Hi, I'm Campton.</h2>
+      ${FOUNDER_LINES.map((l) => `<p>${esc(l)}</p>`).join("\n      ")}
+      <p class="maker-sign">Thanks for being here.</p>
+      <div class="maker-acts">
+        <a class="btn small primary" href="${REPO}/issues/new?template=bug_report.yml">Report a bug</a>
+        <a class="btn small" href="${REPO}/issues/new?template=idea.yml">Suggest an idea</a>
+        <a class="maker-gh" href="https://github.com/CamptonsWorld">github.com/CamptonsWorld</a>
+      </div>
+      <p class="fine">Lens never reports anything by itself. Inside the app, Settings › Help &amp; Feedback fills these in for you and shows you every word first.</p>
+    </div>
+  </div>
+</section>`;
+
 /** A small app in the compact grid: a live mini demo of it (or a small real picture), its name, one line. */
 function miniTile(id, t, d, img, live) {
   const demo = miniDemo(id);

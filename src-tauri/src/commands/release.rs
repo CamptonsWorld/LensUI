@@ -96,6 +96,29 @@ pub(crate) fn bug_report_open_issue(url: String) -> Result<(), String> {
     launch_path(&url)
 }
 
+/// Settings › Help & Feedback › Troubleshoot › Export logs: a redacted zip in Downloads, shown in
+/// Explorer. Returns where it went (user name replaced) and the files inside. Nothing is sent.
+#[tauri::command]
+pub(crate) async fn troubleshoot_export_logs() -> Result<crate::report::LogExport, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let (path, files) = crate::report::export_logs()?;
+        let shown = path.to_string_lossy().into_owned();
+        let _ = crate::win_windows::launch_path_advanced(&shown, "reveal");
+        crate::tester::log("info", "report", &format!("Exported logs ({} files)", files.len()));
+        Ok(crate::report::LogExport { path: crate::tester::redact_text(&shown, crate::tester::user_profile().as_deref()), files })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Opens %APPDATA%\LensUI\logs in Explorer.
+#[tauri::command]
+pub(crate) fn troubleshoot_open_logs_folder() -> Result<(), String> {
+    let dir = crate::win_crash::log_path().parent().map(|p| p.to_path_buf()).ok_or("No logs folder.")?;
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    launch_path(&dir.to_string_lossy())
+}
+
 /// Saves the report as a Markdown file in Downloads and shows it in Explorer.
 #[tauri::command]
 pub(crate) fn bug_report_save(text: String) -> Result<String, String> {

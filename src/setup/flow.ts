@@ -97,7 +97,7 @@ export const EXTRAS: Extra[] = [
     desc: "Shows the build badge and a hotkey to mark a moment for a bug report.",
     windows: "",
     since: "0.3.0",
-    where: "Settings › About & Testing › Tester Hub",
+    where: "Settings › Help & Feedback › Tester Hub",
   },
 ];
 

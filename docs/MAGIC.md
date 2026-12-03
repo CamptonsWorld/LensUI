@@ -191,7 +191,7 @@ onContextMenu={(e) => {
 
 ## Magic Start (Magic waves M4, off by default)
 
-With **Magic button** on (Settings › About & Testing › Magic (preview), confirmed once), a clean
+With **Magic button** on (Settings › Help & Feedback › Magic (preview), confirmed once), a clean
 tap of the Windows key opens **Lens Magic Start** instead of Windows Start:
 
 - **Search box** over installed apps (name start, then word start, then anywhere; accents ignored).

@@ -142,13 +142,13 @@ export const NotificationOverlaySurface: React.FC = () => {
             } else if (n.category === "calendar" || n.category === "timer") {
               invoke("open_quicksettings_tab_cmd", { tab: "calendar", section: "calendar" }).catch(() => {});
             } else if (n.category === "update") {
-              // "Lens 0.3.1 is ready": Settings › About & Testing › Updates has what's new and
+              // "Lens 0.3.1 is ready": Settings › Help & Feedback › Updates has what's new and
               // Restart to update.
               invoke("open_surface", { label: "settings" })
                 .then(() => emit("lens://settings-tab", "about#updates"))
                 .catch(() => {});
             } else if (n.category === "failsafe") {
-              // Lens paused or repaired something: Settings › About & Testing › Safety net has
+              // Lens paused or repaired something: Settings › Help & Feedback › Safety net has
               // the details and "Turn back on".
               invoke("open_surface", { label: "settings" })
                 .then(() => emit("lens://settings-tab", "about"))

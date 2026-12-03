@@ -521,7 +521,22 @@ footer.site nav { display: flex; gap: 6px 18px; flex-wrap: wrap; justify-content
 footer.site a { color: var(--fg-2); }
 footer.site .fine { grid-column: 1 / -1; margin: 0; }
 footer.site .fine a { text-decoration: underline; text-underline-offset: 2px; }
+.foot-help { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; padding: 14px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.foot-help b { color: var(--fg); font-weight: 600; }
+.foot-help span { flex-basis: 100%; color: var(--fg-3); }
 @media (max-width: 700px) { .foot-grid { grid-template-columns: 1fr; } footer.site nav { justify-content: flex-start; } }
+
+/* ---- the founder's note that closes the home page (tools/site/pages.mjs maker()) ------------------------ */
+.maker-in { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 48px; align-items: center; }
+.maker-art { margin: 0; justify-self: center; }
+.maker-art img { display: block; width: min(380px, 100%); height: auto; image-rendering: pixelated; border-radius: var(--radius); box-shadow: 0 0 0 1px var(--line); }
+.maker-bio h2 { margin: 6px 0 14px; }
+.maker-bio > p:not(.kicker):not(.fine) { margin: 0 0 12px; max-width: 60ch; color: var(--fg-2); font-size: 1.02rem; line-height: 1.65; }
+.maker-bio .maker-sign { color: var(--fg); font-weight: 700; }
+.maker-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 20px 0 12px; }
+.maker-gh { color: var(--fg-2); font-size: 0.9rem; text-decoration: none; border-bottom: 1px solid var(--line); }
+.maker-gh:hover { color: var(--fg); }
+@media (max-width: 860px) { .maker-in { grid-template-columns: 1fr; gap: 24px; } .maker-art img { width: min(280px, 72vw); } }
 
 /* ---- download page ---------------------------------------------------------------------------------- */
 .dl-hero { padding-top: 64px; }

@@ -91,7 +91,7 @@
   },
   {
    "id": "about",
-   "label": "About & Testing"
+   "label": "Help & Feedback"
   }
  ],
  "entries": [
@@ -5237,10 +5237,10 @@
    "id": "card.about.updatescard",
    "kind": "card",
    "title": "Updates",
-   "text": "From GitHub Releases, checked against Lens' signing key before anything installs. Nothing installs until you choose Restart to update. To roll back, run the previous installer from the Releases page. Updates. Updates. Settings › About & Testing › Updates: update mode, \"Check now\", what's new, and \"Restart to update\". Updates come from GitHub Releases and are signature-checked before anything installs. Backend: win_update.rs. The Top Bar pill and `/update` in Command use the same state",
+   "text": "From GitHub Releases, checked against Lens' signing key before anything installs. Nothing installs until you choose Restart to update. To roll back, run the previous installer from the Releases page. Updates. Updates. Settings › Help & Feedback › Updates: update mode, \"Check now\", what's new, and \"Restart to update\". Updates come from GitHub Releases and are signature-checked before anything installs. Backend: win_update.rs. The Top Bar pill and `/update` in Command use the same state",
    "path": [
     "Settings",
-    "About & Testing",
+    "Help & Feedback",
     "Updates & crash reports",
     "Updates"
    ],
@@ -5260,7 +5260,7 @@
    "text": "Kept on this PC only (newest 10). User names and personal paths are removed. Nothing is uploaded. Crash reports. Crash reports. crash reports Lens wrote on this PC (%APPDATA%\\LensUI\\crashes, newest 10). Nothing is uploaded; \"Copy report\" puts one on the clipboard so it can be pasted into an issue. Backend: win_crash.rs",
    "path": [
     "Settings",
-    "About & Testing",
+    "Help & Feedback",
     "Updates & crash reports",
     "Crash reports"
    ],
@@ -5277,10 +5277,10 @@
    "id": "card.about.safetycard",
    "kind": "card",
    "title": "Safety",
-   "text": "What Lens changes on this PC, what it never touches, and the ways back to plain Windows. Safety. Safety. Settings › About & Testing › Safety. One card for trust you can see: what Lens changes on this PC (the change registry), what it never touches, the keys that always reach Windows, Safe Mode, the Shift-at-sign-in skip, and the two ways out: Report a problem and Remove all. Everything shown is read fr",
+   "text": "What Lens changes on this PC, what it never touches, and the ways back to plain Windows. Safety. Safety. Settings › Help & Feedback › Safety. One card for trust you can see: what Lens changes on this PC (the change registry), what it never touches, the keys that always reach Windows, Safe Mode, the Shift-at-sign-in skip, and the two ways out: Report a problem and Remove all. Everything shown is read fr",
    "path": [
     "Settings",
-    "About & Testing",
+    "Help & Feedback",
     "Safety net",
     "Safety"
    ],
@@ -5300,7 +5300,7 @@
    "text": "It stopped answering several times in a row. Last problem. Safety net · is paused · Held off by features.json · Settings repaired at start-up · Errors contained. Failsafe. Safety net card. Shows what Lens switched off to protect the desktop: Safe Mode, features paused after repeated failures (with \"Turn back on\"), features held off by features.json, settings that were repaired at start-up, and errors that were caught and contained. Backend: src-tauri/src/failsafe (doc",
    "path": [
     "Settings",
-    "About & Testing",
+    "Help & Feedback",
     "Safety net"
    ],
    "target": {
@@ -5319,7 +5319,7 @@
    "text": "It stopped answering several times in a row. Last problem",
    "path": [
     "Settings",
-    "About & Testing",
+    "Help & Feedback",
     "Safety net",
     "is paused"
    ],
@@ -5339,7 +5339,7 @@
    "text": ". Remove them from features.json in the Lens data folder and restart Lens to use them again.",
    "path": [
     "Settings",
-    "About & Testing",
+    "Help & Feedback",
     "Safety net",
     "Held off by features.json"
    ],
@@ -5359,7 +5359,7 @@
    "text": "",
    "path": [
     "Settings",
-    "About & Testing",
+    "Help & Feedback",
     "Safety net",
     "Settings repaired at start-up"
    ],
@@ -5379,7 +5379,7 @@
    "text": "",
    "path": [
     "Settings",
-    "About & Testing",
+    "Help & Feedback",
     "Safety net",
     "Errors contained"
    ],
@@ -5399,7 +5399,7 @@
    "text": "Saves your settings, themes, window rules and agent rules to one .lensbackup file in Documents. Saved keys and tokens are always left out. Back up & restore · Include workflow recordings and training data · Remove all Lens changes. Backup restore. back up / restore all Lens settings (.lensbackup), and \"Remove all Lens changes\" (puts Windows back as it was). Backend: win_backup.rs, win_uninstall.rs",
    "path": [
     "Settings",
-    "About & Testing",
+    "Help & Feedback",
     "Back up & restore"
    ],
    "target": {
@@ -5418,7 +5418,7 @@
    "text": "Off by default. Applies to both saving and restoring.",
    "path": [
     "Settings",
-    "About & Testing",
+    "Help & Feedback",
     "Back up & restore",
     "Include workflow recordings and training data"
    ],
@@ -5438,7 +5438,7 @@
    "text": "Restores folder icons, the Windows taskbar and desktop icons, window borders, and turns off shell mode and start-with-Windows. Use before uninstalling.",
    "path": [
     "Settings",
-    "About & Testing",
+    "Help & Feedback",
     "Back up & restore",
     "Remove all Lens changes"
    ],
@@ -5458,7 +5458,7 @@
    "text": "Tester hub",
    "path": [
     "Settings",
-    "About & Testing",
+    "Help & Feedback",
     "Tester Hub",
     "Tester hub"
    ],
@@ -6602,11 +6602,11 @@
   {
    "id": "tab.about",
    "kind": "tab",
-   "title": "About & Testing",
-   "text": "The About & Testing tab in Settings.",
+   "title": "Help & Feedback",
+   "text": "The Help & Feedback tab in Settings.",
    "path": [
     "Settings",
-    "About & Testing"
+    "Help & Feedback"
    ],
    "target": {
     "surface": "settings",
@@ -11387,7 +11387,7 @@
    "id": "doc.failsafe.5",
    "kind": "doc",
    "title": "Failsafe engineering: 5. Circuit breakers, kill switches and Safe Mode",
-   "text": "Circuit breaker. Three faults (timeouts, crashes, stuck calls) from one feature inside a minute pause that feature for the session. Further calls are refused with a sentence that says so, one Lens notification is shown, and Settings › About & Testing › Safety net lists the feature with Turn back on . A success in between starts the count again. Kill switches. %APPDATA%\\LensUI\\features.json switches named features off at startup, whatever the settings say: Name Feature --- --- taskbar Hiding the Windows taskbar windowHook Window styling hook keyboard Win key, Alt+Tab, Dock number and tiling shortcuts tray Tray icons in the Top Bar clipboard Clipboard history windowButtons Lens window buttons and frames tiling , workspaces , hotCorners , altDrag , appSummon As named mcp Connections from AI apps ai , command Lens AI, Lens Command Unknown names are ignored. The file is read once, at launch. ",
+   "text": "Circuit breaker. Three faults (timeouts, crashes, stuck calls) from one feature inside a minute pause that feature for the session. Further calls are refused with a sentence that says so, one Lens notification is shown, and Settings › Help & Feedback › Safety net lists the feature with Turn back on . A success in between starts the count again. Kill switches. %APPDATA%\\LensUI\\features.json switches named features off at startup, whatever the settings say: Name Feature --- --- taskbar Hiding the Windows taskbar windowHook Window styling hook keyboard Win key, Alt+Tab, Dock number and tiling shortcuts tray Tray icons in the Top Bar clipboard Clipboard history windowButtons Lens window buttons and frames tiling , workspaces , hotCorners , altDrag , appSummon As named mcp Connections from AI apps ai , command Lens AI, Lens Command Unknown names are ignored. The file is read once, at launch. ",
    "path": [
     "Docs",
     "Failsafe engineering",
@@ -11421,7 +11421,7 @@
    "id": "doc.failsafe.7",
    "kind": "doc",
    "title": "Failsafe engineering: 7. Config validation",
-   "text": "load config never fails and never panics: 1. A file that loads is used as written. 2. Otherwise a copy is kept ( config.json.unreadable-<time ), and values whose JSON type differs from the default's are replaced, path by path ( theme.borderRadius , dock ). 3. If the document still does not load, each top-level section is tried on top of the defaults and the ones that fail are replaced whole. 4. Only a file that is not JSON at all, or was written by a newer Lens, falls back to full defaults. The person is told once what was reset, and the list stays in Settings › About & Testing › Safety net until Lens restarts.",
+   "text": "load config never fails and never panics: 1. A file that loads is used as written. 2. Otherwise a copy is kept ( config.json.unreadable-<time ), and values whose JSON type differs from the default's are replaced, path by path ( theme.borderRadius , dock ). 3. If the document still does not load, each top-level section is tried on top of the defaults and the ones that fail are replaced whole. 4. Only a file that is not JSON at all, or was written by a newer Lens, falls back to full defaults. The person is told once what was reset, and the list stays in Settings › Help & Feedback › Safety net until Lens restarts.",
    "path": [
     "Docs",
     "Failsafe engineering",
@@ -12755,7 +12755,7 @@
    "id": "doc.magic.9",
    "kind": "doc",
    "title": "Magic right-click window: Magic Start (Magic waves M4, off by default)",
-   "text": "With Magic button on (Settings › About & Testing › Magic (preview), confirmed once), a clean tap of the Windows key opens Lens Magic Start instead of Windows Start: - Search box over installed apps (name start, then word start, then anywhere; accents ignored). - Pinned — the Dock's own pins. Magic — Ask Magic, Snip, Dashboard (when on), Shelf → Note (when on), Open the Shelf. Recent — recent files and the newest Shelf items. - Lock and Windows Start : power stays with Windows; \"Windows Start\" sends Ctrl+Esc. - Esc clears the search, then closes. It also closes when another app takes the focus. Rules that never change: - Ctrl+Esc always opens Windows Start. Win+L, Win+D, Win+Tab and every other Win+key combination are never touched; the hook never swallows the Win key itself. - Watchdog: the page must acknowledge each open within 300 ms (2.5 s the first time, while the window is built) or",
+   "text": "With Magic button on (Settings › Help & Feedback › Magic (preview), confirmed once), a clean tap of the Windows key opens Lens Magic Start instead of Windows Start: - Search box over installed apps (name start, then word start, then anywhere; accents ignored). - Pinned — the Dock's own pins. Magic — Ask Magic, Snip, Dashboard (when on), Shelf → Note (when on), Open the Shelf. Recent — recent files and the newest Shelf items. - Lock and Windows Start : power stays with Windows; \"Windows Start\" sends Ctrl+Esc. - Esc clears the search, then closes. It also closes when another app takes the focus. Rules that never change: - Ctrl+Esc always opens Windows Start. Win+L, Win+D, Win+Tab and every other Win+key combination are never touched; the hook never swallows the Win key itself. - Watchdog: the page must acknowledge each open within 300 ms (2.5 s the first time, while the window is built) or",
    "path": [
     "Docs",
     "Magic right-click window",
@@ -13550,7 +13550,7 @@
    "id": "doc.music.23",
    "kind": "doc",
    "title": "Lens Music: Lens Remote (Tester mode preview)",
-   "text": "Control the music from a phone on the same home network. Tester mode only for now (Settings › About & Testing › Tester mode), and off until you turn it on in Settings › Music › Lens Remote. Why a preview: it serves plain HTTP on the LAN and hasn't been tried on real networks yet. - music/remote.rs : a tiny HTTP server on this PC's private LAN address ( lan address() picks the route Windows would use; nothing is sent), port 43120 or a free one. Standard library only. The page ( / , /remote.css , /remote.js ) loads nothing from the web. - Pairing : Settings shows a QR code ( src/music/qr.ts , generated on this PC) for http://<address /pair?t=<one-time code (32 random bytes from the OS). Opening it swaps the code for an HttpOnly, SameSite=Strict session cookie tied to the phone's address; the code is then gone (\"Pair another phone\" makes a new one). At most 3 phones. - Who may connect : pri",
+   "text": "Control the music from a phone on the same home network. Tester mode only for now (Settings › Help & Feedback › Tester mode), and off until you turn it on in Settings › Music › Lens Remote. Why a preview: it serves plain HTTP on the LAN and hasn't been tried on real networks yet. - music/remote.rs : a tiny HTTP server on this PC's private LAN address ( lan address() picks the route Windows would use; nothing is sent), port 43120 or a free one. Standard library only. The page ( / , /remote.css , /remote.js ) loads nothing from the web. - Pairing : Settings shows a QR code ( src/music/qr.ts , generated on this PC) for http://<address /pair?t=<one-time code (32 random bytes from the OS). Opening it swaps the code for an HttpOnly, SameSite=Strict session cookie tied to the phone's address; the code is then gone (\"Pair another phone\" makes a new one). At most 3 phones. - Who may connect : pri",
    "path": [
     "Docs",
     "Lens Music",
@@ -14393,16 +14393,50 @@
   {
    "id": "doc.reporting.0",
    "kind": "doc",
-   "title": "Reporting a problem",
-   "text": "Where: Settings › About & Testing › Report a problem. Also: the tray menu (\"Report a problem…\"), /report in Command, and the \"Report a problem\" button on the card a crashed window shows. What the person fills in: what happened (required, a few words) and, optionally, the steps. What can be attached (each a switch, defaults in brackets): Attachment Default Source --- --- --- Lens and Windows versions on report::system text (Lens, Windows build, WebView2) Recent log on last 200 lines of the session log ( tester::ring ) Latest crash report on newest file in %APPDATA%\\LensUI\\crashes Self-test off the read-only run self test cmd Which features are on off config.json reduced to switches and short choices ( report::settings summary ): no free text, paths, names, lists, or anything secret-looking Privacy: the report is built and redacted in Rust ( src-tauri/src/report.rs ) with the Tester Hub's ",
+   "title": "Reporting a problem, sharing an idea, exporting logs",
+   "text": "Where: Settings › Help & Feedback › Report a problem or share an idea. Also: the tray menu (\"Report a problem…\"), /report and /feedback in Command, and the \"Report a problem\" button on the card a crashed window shows. On the website, every footer has Report a bug and Suggest an idea, and the home page ends with the same links under the founder's note. What kind: a switch at the top picks Something's wrong (label bug ), An idea (label enhancement ) or Feedback (label feedback ). The kind changes the question, the heading in the report, the issue label and the attachment defaults: an idea or feedback attaches only the versions. report::kind info maps it; anything unknown is a problem report. What the person fills in: what happened, the idea or the feedback (required, a few words) and, for a problem, optionally the steps. What can be attached (each a switch, defaults in brackets): Attachmen",
    "path": [
     "Docs",
-    "Reporting a problem"
+    "Reporting a problem, sharing an idea, exporting logs"
    ],
    "target": {
     "surface": "doc",
     "doc": "docs/REPORTING.md",
-    "heading": "Reporting a problem"
+    "heading": "Reporting a problem, sharing an idea, exporting logs"
+   },
+   "source": "docs/REPORTING.md"
+  },
+  {
+   "id": "doc.reporting.1",
+   "kind": "doc",
+   "title": "Reporting a problem, sharing an idea, exporting logs: Troubleshoot › Export logs",
+   "text": "Settings › Help & Feedback › Troubleshoot gathers what someone helping you will ask for: - Export logs ( troubleshoot export logs ) writes Lens logs <date .zip to Downloads and shows it in Explorer: system.txt , session-log.txt (the in-memory session log), lens.log (the last 5,000 lines of %APPDATA%\\LensUI\\logs\\lens.log ), settings.txt (the same switches-only summary as above), up to five crash reports under crashes/ , and a README.txt . Every file goes through tester::redact text ( report::log bundle , unit-tested). Nothing is uploaded. - Open the logs folder ( troubleshoot open logs folder ). - Run self-test (moved here from its own section). Safe Mode stays in the Safety net section and Remove all Lens changes in Back up & restore; the Troubleshoot section points to both.",
+   "path": [
+    "Docs",
+    "Reporting a problem, sharing an idea, exporting logs",
+    "Troubleshoot › Export logs"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/REPORTING.md",
+    "heading": "Troubleshoot › Export logs"
+   },
+   "source": "docs/REPORTING.md"
+  },
+  {
+   "id": "doc.reporting.2",
+   "kind": "doc",
+   "title": "Reporting a problem, sharing an idea, exporting logs: About Lens",
+   "text": "The last section of Help & Feedback shows the version and the founder's note ( src/report/founder.ts ). The website's home page closes with a longer copy of the same note ( tools/site/pages.mjs , FOUNDER LINES ). Tests: src-tauri/src/report.rs (redaction of the preview, which parts are included, URL building and trimming, the settings summary) and src/ tests /report.test.ts .",
+   "path": [
+    "Docs",
+    "Reporting a problem, sharing an idea, exporting logs",
+    "About Lens"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/REPORTING.md",
+    "heading": "About Lens"
    },
    "source": "docs/REPORTING.md"
   },
@@ -15103,7 +15137,7 @@
    "id": "doc.setup.0",
    "kind": "doc",
    "title": "Lens setup",
-   "text": "The setup is a set of full-screen slides in its own window ( setup , src/setup/SetupSurface.tsx , styles in src/setup/setup.css ). Rust builds that window at start-up only when the setup is due and opens it by itself; Settings › Setup Wizard, About › Setup and Command \"setup\" open it any time. It opens: on the first launch after installing or downloading Lens; once after every new version (Lens compares the running version with setupSeenVersion in its config); and when Launch-Lens-UI.bat sees that the folder was updated since the last launch (it sets LENS SHOW SETUP=1 ). You can also open it from Settings › About & Testing › Setup or by typing setup in Command.",
+   "text": "The setup is a set of full-screen slides in its own window ( setup , src/setup/SetupSurface.tsx , styles in src/setup/setup.css ). Rust builds that window at start-up only when the setup is due and opens it by itself; Settings › Setup Wizard, About › Setup and Command \"setup\" open it any time. It opens: on the first launch after installing or downloading Lens; once after every new version (Lens compares the running version with setupSeenVersion in its config); and when Launch-Lens-UI.bat sees that the folder was updated since the last launch (it sets LENS SHOW SETUP=1 ). You can also open it from Settings › Help & Feedback › Setup or by typing setup in Command.",
    "path": [
     "Docs",
     "Lens setup"
@@ -15845,7 +15879,7 @@
    "id": "doc.tester-hub.0",
    "kind": "doc",
    "title": "Tester Hub",
-   "text": "The Tester Hub gives the person testing Lens on real Windows one place for: - what changed in this build; - a checklist for today, with Pass / Fail / Skip, notes and screenshots; - the session log, with a \"Mark moment\" button; - a one-click, redacted test report. It lives in Settings › About & Testing , and as a small standalone window ( ?surface=testerhub ). Nothing in it captures the screen or uploads anything.",
+   "text": "The Tester Hub gives the person testing Lens on real Windows one place for: - what changed in this build; - a checklist for today, with Pass / Fail / Skip, notes and screenshots; - the session log, with a \"Mark moment\" button; - a one-click, redacted test report. It lives in Settings › Help & Feedback , and as a small standalone window ( ?surface=testerhub ). Nothing in it captures the screen or uploads anything.",
    "path": [
     "Docs",
     "Tester Hub"
@@ -15929,7 +15963,7 @@
    "id": "doc.tester-hub.6",
    "kind": "doc",
    "title": "Tester Hub: 2. Settings card (`src/surfaces/ControlCenterSurface.tsx`)",
-   "text": "Add an About & Testing nav entry and mount the card. If the integration branch already has an About tab, mount the card there instead. The existing Self-Test card in Windows & Keys can stay; the hub's Report tab calls the same run self test cmd .",
+   "text": "Add an Help & Feedback nav entry and mount the card. If the integration branch already has an About tab, mount the card there instead. The existing Self-Test card in Windows & Keys can stay; the hub's Report tab calls the same run self test cmd .",
    "path": [
     "Docs",
     "Tester Hub",

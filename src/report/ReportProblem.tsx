@@ -1,14 +1,16 @@
-// Settings › About & Testing › Report a problem (docs/REPORTING.md). Also opened from the tray
-// menu, `/report` in Command, and the card a crashed window shows. Lens uploads nothing: the
-// person opens a prefilled GitHub issue, copies the report, or saves it as a file.
+// Settings › Help & Feedback › Report a problem or share an idea (docs/REPORTING.md). Also opened
+// from the tray menu, `/report` and `/feedback` in Command, and the card a crashed window shows.
+// Lens uploads nothing: the person opens a prefilled GitHub issue, copies the report, or saves it
+// as a file.
 import React, { useEffect, useRef, useState } from "react";
-import { Row, StateNote, Toggle } from "../settings/ui/primitives";
-import { ATTACHMENTS, canSend, emptyRequest, openNote, type ReportPreview, type ReportRequest } from "./model";
+import { Row, Segmented, StateNote, Toggle } from "../settings/ui/primitives";
+import { ATTACHMENTS, KINDS, canSend, emptyRequest, kindOf, openNote, type ReportKind, type ReportPreview, type ReportRequest } from "./model";
 import { copyText, reportApi } from "./api";
 import "./report.css";
 
-export const ReportProblem: React.FC = () => {
-  const [req, setReq] = useState<ReportRequest>(emptyRequest);
+export const ReportProblem: React.FC<{ initialKind?: ReportKind }> = ({ initialKind = "problem" }) => {
+  const [req, setReq] = useState<ReportRequest>(() => emptyRequest(initialKind));
+  const kind = kindOf(req.kind);
   const [preview, setPreview] = useState<ReportPreview | null>(null);
   const [loading, setLoading] = useState(false);
   const [note, setNote] = useState<{ kind: "info" | "error"; text: string } | null>(null);
@@ -32,6 +34,11 @@ export const ReportProblem: React.FC = () => {
     setNote(null);
     setReq((r) => ({ ...r, [k]: v }));
   };
+  // Switching between a problem, an idea and feedback keeps the words and resets what's attached.
+  const pickKind = (k: ReportKind) => {
+    setNote(null);
+    setReq((r) => ({ ...emptyRequest(k), whatHappened: r.whatHappened, steps: k === "problem" ? r.steps : "" }));
+  };
   const ready = canSend(req) && !!preview && !loading;
 
   const openGithub = async () => {
@@ -48,20 +55,24 @@ export const ReportProblem: React.FC = () => {
 
   return (
     <div className="rp-sheet">
+      <div className="rp-kind">
+        <Segmented value={kind.id} label="What would you like to send?" options={KINDS.map((k) => ({ id: k.id, label: k.label }))} onChange={pickKind} />
+      </div>
       <p className="cc-desc">
-        Tell us what went wrong. You see the whole report before anything leaves this PC, and Lens never uploads it for you: you open it as
-        a GitHub issue, copy it, or save it.
+        {kind.intro} You see the whole message before anything leaves this PC, and Lens never uploads it for you: you open it as a GitHub
+        issue, copy it, or save it.
       </p>
       <label className="rp-field">
-        <span className="sh-row-label">What happened?</span>
+        <span className="sh-row-label">{kind.ask}</span>
         <textarea
           className="cc-input rp-text"
           rows={3}
           value={req.whatHappened}
-          placeholder="The Dock stayed open after I closed Settings…"
+          placeholder={kind.placeholder}
           onChange={(e) => set("whatHappened", e.target.value)}
         />
       </label>
+      {kind.id === "problem" && (
       <label className="rp-field">
         <span className="sh-row-label">Steps to make it happen again (optional)</span>
         <textarea
@@ -72,6 +83,7 @@ export const ReportProblem: React.FC = () => {
           onChange={(e) => set("steps", e.target.value)}
         />
       </label>
+      )}
 
       <div className="rp-attach" role="group" aria-label="What to attach">
         {ATTACHMENTS.map((a) => (
@@ -120,7 +132,7 @@ export const ReportProblem: React.FC = () => {
           Save to file
         </button>
       </div>
-      {!canSend(req) && <div className="cc-desc rp-hint">Write a few words about what happened to send the report.</div>}
+      {!canSend(req) && <div className="cc-desc rp-hint">{kind.send}</div>}
       {note && <StateNote kind={note.kind}>{note.text}</StateNote>}
     </div>
   );

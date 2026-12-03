@@ -218,7 +218,7 @@ const FEATURES: { name: string; where: string; words: string }[] = [
   { name: "Lens Browser", where: "Dock › Lens Browser", words: "web internet tabs" },
   { name: "Lens Music", where: "Settings › Music", words: "spotify song lyrics now playing" },
   { name: "Widgets", where: "Command › /widgets", words: "clock notes today desktop" },
-  { name: "Magic Mouse", where: "Settings › About & Testing › Magic", words: "grab snip pointer hold" },
+  { name: "Magic Mouse", where: "Settings › Help & Feedback › Magic", words: "grab snip pointer hold" },
   { name: "Sleep", where: "Search or Quick Settings", words: "power suspend" },
   { name: "Restart", where: "Search or Quick Settings", words: "power reboot" },
   { name: "Shut down", where: "Search or Quick Settings", words: "power off turn" },
@@ -227,7 +227,7 @@ const FEATURES: { name: string; where: string; words: string }[] = [
   { name: "Notes", where: "Lens's own apps · /notes", words: "write text memo" },
   { name: "Calculator", where: "Type a sum in Search", words: "maths math sum" },
   { name: "Lens Magic", where: "Settings › Lens Magic", words: "claude assistant ask" },
-  { name: "Run setup again", where: "Settings › About & Testing › Setup", words: "tour onboarding welcome" },
+  { name: "Run setup again", where: "Settings › Help & Feedback › Setup", words: "tour onboarding welcome" },
 ];
 
 const MonthGrid: React.FC = () => {

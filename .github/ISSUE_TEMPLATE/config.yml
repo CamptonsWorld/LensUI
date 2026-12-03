@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security problem privately
+    url: https://github.com/CamptonsWorld/LensUI/blob/main/SECURITY.md
+    about: Please don't open a public issue for security problems. SECURITY.md says how to reach us.
+  - name: Lens docs and the guide
+    url: https://camptonsworld.github.io/LensUI/docs/
+    about: Answers to common questions, step by step.

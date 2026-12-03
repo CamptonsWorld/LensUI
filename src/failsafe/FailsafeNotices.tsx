@@ -2,7 +2,7 @@
 // settings that were repaired, Safe Mode (docs/FAILSAFE.md). Mounted in the Dock window only, so
 // each notice is shown by exactly one window. It goes out as an ordinary Lens notification: it
 // respects Do Not Disturb and stays in the Notification Center, where clicking it opens
-// Settings › About & Testing › Safety net ("Turn back on" lives there).
+// Settings › Help & Feedback › Safety net ("Turn back on" lives there).
 import { useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
