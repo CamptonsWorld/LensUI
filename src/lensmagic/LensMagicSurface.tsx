@@ -38,6 +38,7 @@ import "./lensMagic.css";
 import { useRoutineRun } from "./useRoutineRun";
 import { AgentSpace } from "./agent/AgentSpace";
 import { fromSurface } from "./agent/harness";
+import { useWorkroomPet } from "./agent/workroomPet";
 import { engineLabel } from "./engine";
 import { magicGet, matchRoutine, MAGIC_UPDATED, type MagicRoutine } from "./magicApi";
 
@@ -107,6 +108,8 @@ async function runQuick(id: QuickId): Promise<void> {
 export const LensMagicSurface: React.FC = () => {
   const { config } = useLensState();
   // Claude through the person's own Claude app: asks open there, typed, on their Claude plan.
+  const agentSkin = config?.ai?.agent_skin === "workroom" ? "workroom" : "matte";
+  const workroomPet = useWorkroomPet(agentSkin, config?.pet as { enabled?: boolean; active?: string | null } | undefined);
   const viaClaudeApp = !!config?.ai?.enabled && config.ai.provider === "claude" && (config.ai.claude_via === "app" || config.ai.claude_via === "code");
   const [ctx, setCtx] = useState<LensMagicContext>(NO_CONTEXT);
   const [query, setQuery] = useState("");
@@ -415,6 +418,8 @@ export const LensMagicSurface: React.FC = () => {
                       <AgentSpace
                         compact
                         broadcast
+                        skin={agentSkin}
+                        pet={workroomPet}
                         run={fromSurface(runningRoutine, routineRun.state, { startedAt: routineStartedAt })}
                         teach={teachSteps}
                         onTeach={setTeachSteps}

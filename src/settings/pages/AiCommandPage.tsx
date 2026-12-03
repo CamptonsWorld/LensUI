@@ -27,7 +27,7 @@ import { oops } from "../../ui/oops";
 import { MeetMagic } from "../../lensmagic/MeetMagic";
 import { engineLabel } from "../../lensmagic/engine";
 import { openSettingsAt } from "../../update/useLensUpdate";
-import { LivingNotes, MagicStudio } from "../../lensmagic/MagicStudio";
+import { AgentLook, LivingNotes, MagicStudio } from "../../lensmagic/MagicStudio";
 
 /** Lens › Lens Magic (docs/LENS_MAGIC.md): Meet Lens Magic, Make it yours, then the engine and
  *  every place Magic lives. Agents used to be a separate tab; it's a section here now. */
@@ -43,9 +43,10 @@ export const AiCommandPage: React.FC<PageProps> = ({ section, config, updateConf
     <Section id="engine" title="AI engine" summary="Claude, OpenAI, Gemini, local models and more · privacy · keys" forceOpen={section === "engine"}>
       <AiCard onTryIt={() => invoke("toggle_surface", { label: "palette" }).catch(oops("open Command"))} />
     </Section>
-    <Section id="make" title="Make it yours" summary="Routines, skills, living notes and your own commands" defaultOpen={section === "make"} forceOpen={section === "make"}>
+    <Section id="make" title="Make it yours" summary="Routines, skills, living notes, how Lens shows its work" defaultOpen={section === "make"} forceOpen={section === "make"}>
       <MagicStudio />
       <LivingNotes />
+      <AgentLook />
     </Section>
     <Section id="command" title="Lens Command" summary="Hotkey, Mini, slash commands" forceOpen={section === "command"}>
       <CommandCard config={config} onUpdateConfig={updateConfig} />

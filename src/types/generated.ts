@@ -141,6 +141,11 @@ export interface AiConfig {
    * background on every ask. Off by default; Lens never writes the notes on its own.
    */
   living_context: boolean;
+  /**
+   * How the Agent Space looks (`src/lensmagic/agent`): "matte" (default) or "workroom", the
+   * pixel room where Magic's helper, or the person's pet, shows the work. Paint only.
+   */
+  agent_skin: string;
 }
 
 /** Rust: `ai::AiContext` */

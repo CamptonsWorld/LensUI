@@ -16,14 +16,14 @@ add optional living context; build it bottom up, in waves.
 | Harness (one run model for desktop, routine and browser runs) | `src/lensmagic/agent/harness.ts` | Built, tested (`agentSpace.test.ts`) |
 | Presence event for pets and the orb | `src/lensmagic/agent/presence.ts` (`lens-magic:presence`) | Built; contract agreed with `src/pets` |
 | Agent Space panel | `src/lensmagic/agent/AgentSpace.tsx`, `agentSpace.css` | Built |
-| Workroom skin (the office option) | `src/lensmagic/agent/workroom.ts`, `data-as-skin="workroom"` | Built (own helper sprite; a pet can sit in later) |
+| Workroom skin (the office option) | `src/lensmagic/agent/workroom.ts`, `data-as-skin="workroom"` | Built; the person's pet takes the helper's seat (`workroomPet.ts`, poses via `PET_POSE_FOR`) |
 | In the Lens Magic flyout | Routines run in the Agent Space (`LensMagicSurface.tsx`) | Built |
 | Teach me as I go | `teachFor()` lines per desktop tool, chip in the panel | Built |
 | Living notes (off by default) | `src-tauri/src/ai/living.rs`, Settings › Lens Magic | Built |
 | In Lens Browser chats | swap `AgentPanel`'s timeline in `BrowserSurface` `chatPanels` | Next, after "Unify the Lens Browser layout" merges |
 | Desktop asks run in place (not handed to Command) | flyout `submit()` | Planned |
 | Undo wired to Lens Control | `ai/tools.rs` results carry `undo_id`; panel calls `control_undo` | Planned (Undo buttons are shown only where a host passes `onUndo`) |
-| Skin picker in Settings | Settings › Lens Magic › Look | Planned |
+| Skin picker in Settings | Settings › Lens Magic › Make it yours › How Lens shows its work (`ai.agent_skin`, default Matte) | Built |
 
 Gallery: `node tools/parity/agentspace/build.mjs && node tools/parity/agentspace/shoot.mjs` renders
 every phase in both skins, dark and light, and fails on a missing part or overflow.
@@ -100,8 +100,9 @@ Two things we deliberately do differently:
   once to a canvas strip and slid with CSS `steps()` on transform, so nothing animates from
   JavaScript. "Workroom" because "Lens Office" is already the docs/sheets/slides suite
   (`docs/plans/office-0.6.md`).
-- A desktop pet chosen in `src/pets` can take the helper's seat: the pets thread exports
-  `drawPet(ctx, petSpec, pose, frame, scale)` from `src/pets/render.ts`.
+- The person's pet takes the helper's seat when pets are on and one is chosen. The room is painted
+  at 2 canvas pixels per room pixel so a 32 px pet fits by the chair, drawn by `drawPet` from
+  `src/pets/art/render.ts` at whole-pixel size.
 
 ### 2.4 Presence (contract with pets)
 
@@ -132,8 +133,9 @@ Lens never adds to it without asking. Settings › Lens Magic › Living notes.
   "Make this a routine?" after the same ask twice (Flint's skills from repeats, opt-in).
 - **Wave 7:** Save this run: a plain timeline (goal, each step, who answered, what changed) to a
   file, Flint's proof of work.
-- **Wave 8:** Settings › Lens Magic › Look: Matte or Workroom, the helper or your pet, and the
-  pet's visibility level (owned by the pets plan, `docs/plans/pets.md`).
+- **Wave 8 (done):** Settings › Lens Magic › Make it yours › How Lens shows its work: Matte or
+  Workroom. With pets on and a pet chosen (`docs/plans/pets.md` D3), the pet sits in the Workroom:
+  sit when idle, think, work while acting, ask when it needs you, happy when done, oops on error.
 
 ## 4. Gaps filled and open questions
 

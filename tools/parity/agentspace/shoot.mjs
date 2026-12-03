@@ -12,7 +12,7 @@ const shots = join(here, "shots");
 await mkdir(shots, { recursive: true });
 const { chromium } = await import(process.env.ROBUST_PLAYWRIGHT || "playwright");
 const PRESETS = (process.env.PARITY_PRESETS || "obsidian,alabaster-daylight").split(",");
-const SKINS = ["matte", "workroom"];
+const SKINS = ["matte", "workroom", "workroom-pet"];
 const T = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
 const srv = createServer(async (q, r) => {
   const p = normalize(decodeURIComponent(new URL(q.url, "http://x").pathname)).replace(/^([/\\])+/, "");
@@ -32,9 +32,9 @@ for (const preset of PRESETS) {
     await pg.emulateMedia({ reducedMotion: "reduce" });
     const errors = [];
     pg.on("pageerror", (e) => errors.push(e.message));
-    await pg.goto(`${base}/harness.html?skin=${skin}&preset=${preset}`);
+    await pg.goto(`${base}/harness.html?skin=${skin.replace("-pet", "")}&preset=${preset}${skin.endsWith("-pet") ? "&pet=1" : ""}`);
     await pg.waitForTimeout(500);
-    for (const sel of [".as-goal", ".as-step", ".as-ok", ".as-answer", ".as-teach", ".as-steer", ...(skin === "workroom" ? [".as-room-strip"] : [".as-orb"])])
+    for (const sel of [".as-goal", ".as-step", ".as-ok", ".as-answer", ".as-teach", ".as-steer", ...(skin.startsWith("workroom") ? [".as-room-strip"] : [".as-orb"])])
       if (!(await pg.locator(sel).count())) errors.push(`missing ${sel}`);
     errors.push(...(await pg.evaluate(() => {
       const bad = [];
