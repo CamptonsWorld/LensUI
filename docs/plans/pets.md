@@ -41,7 +41,7 @@ its PR next to the wave in §7. Decisions go in §8 with Campton's answer, never
 | **Light to look at (P6)** | Pixel art drawn at a whole-number zoom, so it is always crisp at 100/125/150/200 % scaling. It moves with weight (squash on landing, anticipation before a jump), never jitters. |
 | **Show, then ask; undo (P7)** | The Pet studio previews every change live. A generated pet is a preview until you keep it. Every pet you replace stays in your shelf of pets. |
 | **Simple first (P8)** | Simple: pick a pet, pick how lively. Advanced: body, palette, parts, personality, behaviours, where it may walk. |
-| **Magic has three doors (§3.8)** | The pet is not a fourth door to Lens Magic by default. It *shows* Magic's state. Clicking the pet opens the pet's own small menu (pet it, settle down, put away, Pet studio). Whether that menu may also say "Ask Lens Magic" is decision D1 in §8. |
+| **Magic has three doors (§3.8)** | The pet is not a fourth door to Lens Magic by default. It *shows* Magic's state. Clicking the pet opens the pet's own small menu (pet it, settle down, put away, Pet studio). When the pet is Magic's body, that menu also offers **Ask Lens Magic** (decision D1, §8). |
 | **Local, no telemetry** | Pets, their memories and their moods live in `%APPDATA%\LensUI\pets\`. Nothing leaves the PC. A generated pet's description goes only to the AI the person chose. |
 
 ## 3. The presence ladder (visibility levels)
@@ -164,7 +164,7 @@ for it back).
 
 | # | Question | Recommendation | Answer |
 |---|---|---|---|
-| D1 | May the pet's menu offer "Ask Lens Magic" (a fourth door, §3.8)? | Yes, but only when the pet is chosen as Magic's body, and only in its own click menu. | open |
+| D1 | May the pet's menu offer "Ask Lens Magic" (a fourth door, §3.8)? | Yes, but only when the pet is chosen as Magic's body, and only in its own click menu. | **Yes** (Campton, 2026-12-03): the pet's click menu offers Ask Lens Magic when the pet is Magic's body. DESIGN.md §3.8 gets this as the one named exception. |
 | D2 | Default level once a pet is adopted | Passive | open |
 | D3 | Does the Office skin of the Agent Space show the pet as Magic's avatar? | Yes when a pet is chosen | open |
 
