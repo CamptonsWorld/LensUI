@@ -17248,6 +17248,40 @@
   {
    "id": "doc.voice.7",
    "kind": "doc",
+   "title": "Lens voice control: Two-stage wake",
+   "text": "- Stage one ( voice/wake.rs ): a 3.3M-parameter keyword spotter (sherpa-onnx, Apache 2.0) hears \"Lens\" / \"Hey Lens\" on the frames wake mode already reads. It's a pinned download (about 48 MB: sherpa-onnx 2.0.3 for Windows and the English KWS model) into %APPDATA%\\LensUI\\tools\\wake , loaded at run time through the C API. The structs mirror c-api.h 2.0.3 and the version is checked first. - The gate: a hit opens the current speech segment only if it came within 1.4 s of speech starting (\"Lens\" comes first). A shut segment is dropped before the speech engine runs, and no live words are recognised for it. - Stage two: today's grammar still needs \"Lens\" at the start, so \"the lenses are scratched\" (which wakes stage one) is turned away there. - Settings ( voice.json ): wake detector (on), wake sensitivity (strict / balanced / far), wake when (present: pauses after 5 minutes without keyboard or ",
+   "path": [
+    "Docs",
+    "Lens voice control",
+    "Two-stage wake"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/VOICE.md",
+    "heading": "Two-stage wake"
+   },
+   "source": "docs/VOICE.md"
+  },
+  {
+   "id": "doc.voice.8",
+   "kind": "doc",
+   "title": "Lens voice control: Instant answers",
+   "text": "- Router ( voice/answers.rs , phrase table): define / spell / synonyms, \"what is / who was\", google / look up / search the web, weather. Sums stay with calculate ; \"search for …\" stays file search. - Lookups ( voice/lookup.rs ): Wiktionary definitions, Wikipedia page summary (a search for the title when the exact page misses), DuckDuckGo results, Datamuse synonyms, Open-Meteo geocoding and forecast. All through magic waves::widgets::fetch checked ; LENS VOICE ANSWER STUB=1 in debug builds. - Web rule: answers web yes / ask (a \"Look this up on …?\" card) / never (spelling still answers; other questions go to the person's model). - The card: voiceanswer window, placed by voice::show answer window over the Dock on the pointer's display ( geometry::answer spot ). It stays 6–20 s by length (longer while the pointer is on it), Esc or ✕ closes it. \"Tell me more\" asks the person's model; \"Open\" o",
+   "path": [
+    "Docs",
+    "Lens voice control",
+    "Instant answers"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/VOICE.md",
+    "heading": "Instant answers"
+   },
+   "source": "docs/VOICE.md"
+  },
+  {
+   "id": "doc.voice.10",
+   "kind": "doc",
    "title": "Lens voice control: Voice commands",
    "text": "Say \"Lens, …\" (wake mode) or hold the key (push-to-talk). Fillers (\"um\", \"please\", \"can you\"), recogniser punctuation and spoken numbers are fine. - Windows: - minimise / maximise / restore this or app - pin this on top, unpin - close this window, close app (asks first) - snap left/right/top-left…, centre this - move this to the next / other / main monitor - move this window to workspace N - arrange windows, grid layout, side by side - show desktop, minimise everything - Apps: open / launch app , switch to / go to / bring up app , find file , where is file . - Desktop: - workspace N, next / previous workspace - overview, show all windows, task view - next wallpaper, play the lagoon backdrop, night drive (any Backdrop Lab look by name) - calm mode on/off, freeze the wallpaper - Look: - dark / light mode - theme pack (all 18 packs) - accent colour (26 named colours or #hex) - make the dock",
    "path": [
@@ -17263,7 +17297,7 @@
    "source": "docs/VOICE.md"
   },
   {
-   "id": "doc.voice.8",
+   "id": "doc.voice.11",
    "kind": "doc",
    "title": "Lens voice control: Latency",
    "text": "- Interpretation: 0.067 ms per phrase with 302 installed-app names to fuzzy-match (optimised build on this sandbox; the interpretation is fast test asserts under 5 ms per phrase in debug builds). The script-intent path adds effectively nothing to recognition time. - End of speech to action: depends on whisper.cpp. voice::bench::end of speech to action is an ignored test that: - starts whisper-server; - recognises and interprets every fixture WAV; - prints p50/p95/max and misrecognitions; - asserts p95 < 400 ms. Generate fixtures with Windows' voices ( scripts/voice/make-fixtures.ps1 ), then run: - Not measured yet: there's no Windows audio or whisper.cpp in CI or this sandbox. Expect ggml-tiny.en or ggml-base.en to fit the 400 ms budget on a mid-range 8-thread CPU for 1–3 s commands. If base.en misses it, use tiny.en, or q5 quantised models.",
@@ -17280,7 +17314,7 @@
    "source": "docs/VOICE.md"
   },
   {
-   "id": "doc.voice.9",
+   "id": "doc.voice.12",
    "kind": "doc",
    "title": "Lens voice control: Robustness rules (all tested in `state.rs`, `grammar.rs`, `safety.rs`)",
    "text": "- Short presses and key bounce: a press under 220 ms is a slip (with a \"hold the key\" hint). A second press within 120 ms of a release is bounce. Key auto-repeat is ignored. - Double triggers: the same transcript within 1.5 s is dropped. - Barge-in: speech heard while Lens is thinking is ignored (TV, its own voice). A push-to-talk press always takes over. - Limits: - utterances: 15 s push-to-talk, 6 s wake - thinking: 10 s - unanswered confirmations: denied after 8 s - Low confidence: below 0.6 confidence (recogniser times grammar), Lens asks \"Did you mean …?\", and yes runs it. - Silence and noise: Whisper's silence hallucinations (\"Thank you.\", \"[BLANK AUDIO]\") never become commands. - Watchdog: a mic that stops delivering frames for 2 s is restarted, up to 3 times. After an error, Lens waits 5 s before retrying (no tight retry loop). - Threads: mic, recognition and commands each run on",
@@ -17297,7 +17331,7 @@
    "source": "docs/VOICE.md"
   },
   {
-   "id": "doc.voice.11",
+   "id": "doc.voice.14",
    "kind": "doc",
    "title": "Lens voice control: Needs real hardware",
    "text": "- WASAPI capture with AUTOCONVERTPCM on real mics, including USB, Bluetooth headsets (16 kHz HFP), and device unplug/replug (watchdog). - The GetDevice(id) round trip with ids from voice list mics (PnP SWD\\MMDEVAPI\\{0.0.1…} → MMDevice id). - whisper-server start-up time, warm latency, and the bench p95 on a mid-range CPU (tiny.en / base.en). - Global shortcut press/release for hold-to-talk while other apps have focus, and conflicts with other apps' hotkeys. - UIA IsPassword in Chrome/Edge (accessibility tree on demand), Electron apps, Office and UWP. The 150 ms limit holds on busy apps. - SendInput Unicode typing into common apps, and refusal for elevated windows (UIPI). - Mic-in-use detection via the CapabilityAccessManager consent store during Teams/Zoom/Discord calls. - Wake mode false accepts over an hour of normal room audio, and CPU use (one Whisper run per speech segment). - Power",

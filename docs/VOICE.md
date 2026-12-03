@@ -112,6 +112,41 @@ An optional large panel or full-screen view for spoken Q&A (Settings › Voice �
 - **Window snippet:** add a `conversation` window (`index.html?surface=conversation`, transparent, decorations off, always on top, skipTaskbar, hidden). For "panel" size it 480×800 centred on the Lens monitor; for "fullscreen" size it to the monitor. Show it when the state event says `conversation: true`; the surface hides itself on close. Add it to `capabilities/default.json`.
 - **Not verified:** that `SpeakProgress` events reach PowerShell's event queue promptly on every Windows build (it's the documented pattern; the estimate covers the gap), and echo levels on laptop speakers (barge-in margin).
 
+## The "Lens" detector and instant answers
+
+Study plan: [plans/lens-voice.md](plans/lens-voice.md).
+
+### Two-stage wake
+
+- **Stage one** (`voice/wake.rs`): a 3.3M-parameter keyword spotter (sherpa-onnx, Apache 2.0) hears "Lens" / "Hey Lens" on the frames wake mode already reads. It's a pinned download (about 48 MB: sherpa-onnx 2.0.3 for Windows and the English KWS model) into `%APPDATA%\LensUI\tools\wake`, loaded at run time through the C API. The structs mirror `c-api.h` 2.0.3 and the version is checked first.
+- **The gate:** a hit opens the current speech segment only if it came within 1.4 s of speech starting ("Lens" comes first). A shut segment is dropped before the speech engine runs, and no live words are recognised for it.
+- **Stage two:** today's grammar still needs "Lens" at the start, so "the lenses are scratched" (which wakes stage one) is turned away there.
+- **Settings** (`voice.json`): `wake_detector` (on), `wake_sensitivity` (strict / balanced / far), `wake_when` (present: pauses after 5 minutes without keyboard or mouse, `safety::AWAY_MS`; or always), `wake_history` (text and times for 24 hours, in memory only).
+- **Setup:** choosing the wake phrase offers the download, then ticks off three "Hey Lens" (`lens://voice/wake-hit`).
+- **Checked here:** `tools/voice/kws-check.py` makes speech files and `cargo test kws_on_real_audio -- --ignored` runs the Rust detector on them against the real library. About 90 ms of CPU per 3.3 s of speech on one thread. Not yet measured on a real microphone.
+
+### Instant answers
+
+- **Router** (`voice/answers.rs`, phrase table): define / spell / synonyms, "what is / who was", google / look up / search the web, weather. Sums stay with `calculate`; "search for …" stays file search.
+- **Lookups** (`voice/lookup.rs`): Wiktionary definitions, Wikipedia page summary (a search for the title when the exact page misses), DuckDuckGo results, Datamuse synonyms, Open-Meteo geocoding and forecast. All through `magic_waves::widgets::fetch_checked`; `LENS_VOICE_ANSWER_STUB=1` in debug builds.
+- **Web rule:** `answers_web` yes / ask (a "Look this up on …?" card) / never (spelling still answers; other questions go to the person's model).
+- **The card:** `voiceanswer` window, placed by `voice::show_answer_window` over the Dock on the pointer's display (`geometry::answer_spot`). It stays 6–20 s by length (longer while the pointer is on it), Esc or ✕ closes it. "Tell me more" asks the person's model; "Open" opens the source.
+- **Typed:** Command shows the same card for lookup-shaped text after a 450 ms pause (`voice_lookup`).
+- **Read aloud:** the answer's first line, when "Read answers aloud" is on.
+
+| Command | Args | Returns |
+|---|---|---|
+| `voice_lookup` | `text` | `{ route, answer }` or null (not a lookup) |
+| `voice_detector_status` | — | `DetectorStatus { installed, listening, error, folder, downloads, totalMb }` |
+| `voice_detector_install` | `confirm` | `DetectorStatus` |
+| `voice_wake_history` / `voice_wake_history_clear` | — | `[{ at, heard, outcome }]` |
+| `voice_show_answer` | — | Shows the card again |
+
+| Event | Payload |
+|---|---|
+| `lens://voice/answer` | `{ query, route, answer }` |
+| `lens://voice/wake-hit` | `{ keyword }` |
+
 ## Contract
 
 Commands (camelCase arguments on the JS side):

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Researching and planned.** Nothing built yet. Waiting on Campton's pick of the first wave (see §7). |
+| Status | **Waves 1 and 2 built together** (Campton's pick, 3 December 2026) in PR 30: instant answers and the "Lens" detector. Not yet run on a real PC. Waves 3–4 planned. |
 | Owner thread | "Build Lens Voice" in the Lens Desktop project |
 | Written | 3 December 2026, on `main` at `05bde66` |
 | Branch | `claude/project-thread-os13nd` |
@@ -209,8 +209,8 @@ without a model). No telemetry: nothing about wakes, questions or answers leaves
 
 | Wave | Ships | Done when |
 |---|---|---|
-| **1. Instant answers** | Answer router; WordNet dictionary; Wikipedia summaries; "google this" card; Open-Meteo weather; answer card above the Dock; works typed in Command and Search too; "Answers can use the web" setting. Uses today's Whisper. | "Lens, define ephemeral" and "Lens, what's a monad" show a card in under a second on CAMPTOP, and typed in Command too. |
-| **2. Real wake word** | sherpa-onnx in the Rust backend; two-stage "Lens"; privacy page (§5.2); wake history; setup step with calibration. | One hour of normal room audio with the TV on gives at most one visible false wake; idle CPU under 2%. |
+| **1. Instant answers** ✓ built (PR 30) | Answer router; WordNet dictionary; Wikipedia summaries; "google this" card; Open-Meteo weather; answer card above the Dock; works typed in Command and Search too; "Answers can use the web" setting. Uses today's Whisper. | "Lens, define ephemeral" and "Lens, what's a monad" show a card in under a second on CAMPTOP, and typed in Command too. |
+| **2. Real wake word** ✓ built (PR 30) | sherpa-onnx in the Rust backend (loaded at run time, not linked); two-stage "Lens"; privacy page (§5.2); wake history; setup step with calibration. | One hour of normal room audio with the TV on gives at most one visible false wake; idle CPU under 2%. |
 | **3. Streaming speed** | Moonshine streaming as the command and question recogniser; smart end-of-speech; guess-early lookups; warm-on-wake. Whisper stays for dictation. | p50 under 300 ms from end of speech to card for on-PC answers on CAMPTOP. |
 | **4. A voice worth hearing** | Optional Kokoro voice; first-sentence-first speech; voice picker. | Campton picks a voice they'd keep on. |
 
@@ -222,17 +222,39 @@ run at the end.
 | Date | Question | Answer |
 |---|---|---|
 | 2026-12-03 | Wake phrase: "Lens" (Campton's words) or "Hey Lens"? | Recommended: "Lens", made safe by the two-stage check. Both are accepted. **Open** until Campton objects. |
-| 2026-12-03 | Which wave first? | Recommended: Wave 1 (instant answers) because it's what people will notice and it needs no new engine. **Open**, on Campton's decision card. |
+| 2026-12-03 | Which wave first? | **Decided by Campton: both together** (Waves 1 and 2 in one PR). |
 | 2026-12-03 | Can answers use the web by default? | Recommended: yes, for questions only, with the source shown on every card and "never" one tap away. **Open**. |
-| 2026-12-03 | Engine runtime | Recommended: sherpa-onnx (Apache 2.0) for wake word, streaming recognition and Kokoro, so one native library covers all three. **Open**. |
+| 2026-12-03 | Engine runtime | sherpa-onnx (Apache 2.0) for the wake word, downloaded on request and loaded at run time so Lens's own build and CI don't change. Streaming recognition and Kokoro can reuse the same library in Waves 3–4. |
+| 2026-12-03 | Dictionary | Wiktionary's REST definitions (one request) instead of a bundled WordNet for now: no 30 MB in the installer. An offline pack stays an option. Synonyms from Datamuse. |
+| 2026-12-03 | "What's the weather" with no city | Uses "Your city" on the Voice page; Lens doesn't guess a location. °F by default for US places, °C elsewhere, or the person's pick. |
 
 ## 9. Study log
 
 - 2026-12-03: Campton's ask captured; research on wake engines, streaming recognition, voice output and free answer
   sources; plan written.
+- 2026-12-03: Campton chose "both together". Built in PR 30: answer router and lookups, the answer card and the same
+  card in Command, the detector with its gate, "while I'm at the PC" pause, wake history, Voice settings and setup's
+  "Hey Lens" step. Details and the contract in [docs/VOICE.md](../VOICE.md) › "The "Lens" detector and instant answers".
 
 ## 10. Proof
 
-Nothing built yet. Numbers above come from the projects' own pages (sherpa-onnx docs, LiveKit wakeword README,
-Moonshine model card, Kokoro model card) and a vendor comparison for Parakeet and Nemotron; none were measured on
-CAMPTOP. Wave 2 and 3 include that measurement.
+Research numbers come from the projects' own pages (sherpa-onnx docs, LiveKit wakeword README, Moonshine model card,
+Kokoro model card) and a vendor comparison for Parakeet and Nemotron.
+
+Checked in the cloud sandbox (PR 30):
+
+- **The detector on synthetic speech** (`tools/voice/kws-check.py`, Piper voice): "Lens, open Notepad", "Hey Lens,
+  what is a monad?", "Lens, define ephemeral", "Lens, what's the weather in Paris?" all woke it at "balanced";
+  "Let's meet at the station at ten" and "I need to make a list of things" didn't. "My camera lens is dirty" fired
+  1.5 s in, so the gate kept it shut. "The lenses on these glasses are scratched" opened the gate; stage two turns it
+  away (no "Lens" at the start). "Fewer false wakes" missed "Lens, open Notepad", so it is a real trade-off.
+- **Cost:** about 90–150 ms of CPU per 3.2–4.5 s of speech on one thread.
+- **The Rust loader against the real sherpa-onnx 2.0.3 library** (`cargo test kws_on_real_audio -- --ignored`, Linux
+  build of the same C API): same results as above, so the struct layout matches.
+- **Unit tests:** answer phrase table, parsers for every source, gate, history, download finder, card placement,
+  wake pause; `bun test` for the card view, Command's lookup filter and setup's ticks. Full `cargo test --lib`:
+  1648 passed.
+
+Not checked yet: a real microphone and room on CAMPTOP (false wakes over an hour, idle CPU), the Windows build of the
+loader (`LoadLibraryExW` with the altered search path), the download and unpack with curl.exe and tar.exe, and the
+answer card window's placement on a real Dock.

@@ -74,7 +74,7 @@ Everything Lens is and can do, written for AI agents: Lens Magic itself, Claude 
 | **Pointers** | Cursor sets, spotlight (Ctrl+Shift+F8) | Settings › Appearance › Mouse pointer | `src/cursors/`, `win_cursors.rs` |
 | **Window styling** | Window buttons (Yellow · Green · Red), focus dim, borders, per-app rules | Settings › Windows & Keys › Window styling | `win_caption_engine.rs`, `win_dwm_engine.rs` |
 | **Tiling, workspaces, Alt+drag, hot corners, summon keys** | Window management | Settings › Windows & Keys, Desktop | `win_tiler.rs`, `win_workspaces.rs`, … |
-| **Voice** | Local whisper.cpp dictation and commands; push-to-talk RightCtrl | Off by default: Settings › Lens Magic › Voice | `src/voice/`, `docs/VOICE.md` |
+| **Voice** | Local whisper.cpp dictation and commands; push-to-talk RightCtrl; "Lens, …" wake phrase with an optional on-PC "Lens" detector; instant answers ("define …", "what is …", "google …", "weather in …") on a card above the Dock | Off by default: Settings › Lens Magic › Voice | `src/voice/`, `docs/VOICE.md`, `docs/plans/lens-voice.md` |
 | **Lens Music** | Now playing, lyrics, Spotify | Settings › Music; the now playing window | `src/music/` |
 | **Feeds, Messages** | Reading feeds, messages | Settings › Focus & Notifications | `src/feeds/`, `src/messages/` |
 | **Lens Mobile, camera gestures, Lens Arcade** | Phone remote by QR, gestures (preview), games | Settings › Lens Mobile | `src/mobile/`, `src/gestures/`, `src/arcade/` |
@@ -213,6 +213,7 @@ All under `%APPDATA%\LensUI\`:
 | `ai-usage.jsonl` | AI usage counts (no prompt text) |
 | `magic.json`, `presence.json` | Routines and skills; Lens at work |
 | `voice.json`, `voice/` | Voice settings and whisper models |
+| `tools\wake\` | Lens Voice's "Lens" detector (sherpa-onnx and its model), only after the person pressed Download |
 | `window-rules.json`, `window-styling.json` | Window rules and styling |
 | `themes/`, `folder-icons/`, `folder-backups/` | `.lenstheme` files, folder icons and their backups |
 | `syssettings-backup.json` | Original values of Windows settings Lens changed |
@@ -255,5 +256,6 @@ Update this page in the same PR when you add or change a surface, a Settings pag
 
 **Abilities log.** One dated line per new thing an agent can do, with the tier it runs in (No AI · this PC · the person's AI) and where it lives. Newest first.
 
+- 2026-12-03: Instant answers (No AI for spelling; one web request otherwise, to the named host): "define", "spell", "synonyms", "what is/who was", "google/look up", "weather". Spoken through Lens Voice or typed in Command; `voice_lookup` for typed text. The "Lens" detector gates wake mode (this PC). `src-tauri/src/voice/answers.rs`, `lookup.rs`, `wake.rs`.
 - 2026-12-03: desktop pets (PR 22): make a pet from words with `lens_pet_create` (the person's AI over MCP), keep or discard in Settings › Pets; set how lively it is with `lens_pet_set_level` (No AI); the studio's Describe works with no AI through a keyword map (No AI) or the chosen model (the person's AI). `src/pets/`.
 - 2026-12-03: page written. Baseline abilities: Lens Control (`lens_*`) settings, windows, apps, Shelf and browser tools (No AI, MCP); Lens Magic asks and routines through the offline intent engine first, then the chosen model (`src-tauri/src/ai/`).
