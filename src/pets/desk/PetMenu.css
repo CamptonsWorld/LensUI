@@ -1,0 +1,52 @@
+/* The pet's menu (PetMenu.tsx): a small matte Obsidian card beside the pet. Its size matches MENU in
+   src/pets/desk/controller.ts (184 px wide, 30 px rows, 5 px padding), so the hit rect covers it exactly.
+   It opens on the shared glide (.lens-glide-dock, DESIGN.md §5.0), from the side the pet is on. */
+.pet-menu {
+  position: fixed;
+  z-index: 3;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: 5px;
+  border-radius: 12px;
+  background: var(--lens-pack-base, #0b0b0e);
+  border: 1px solid rgb(var(--lens-ink) / 0.14);
+  box-shadow: 0 8px 22px rgb(0 0 0 / calc(0.45 * var(--lens-shade-k)));
+  color: var(--lens-fg);
+  font-family: inherit;
+  pointer-events: auto;
+}
+.pet-menu[data-side="right"] {
+  transform-origin: bottom left;
+  --lens-glide-from: translateX(-6px) scale(var(--lens-enter-scale));
+}
+.pet-menu[data-side="left"] {
+  transform-origin: bottom right;
+  --lens-glide-from: translateX(6px) scale(var(--lens-enter-scale));
+}
+
+.pet-menu-item {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 30px;
+  flex: 0 0 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--lens-fg);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--lens-dur-fast) var(--lens-ease-out);
+}
+.pet-menu-item:hover { background: rgb(var(--lens-ink) / 0.09); }
+.pet-menu-item:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring); outline-offset: -2px; }
+.pet-menu-icon { display: inline-flex; flex-shrink: 0; width: 14px; justify-content: center; color: var(--lens-fg-secondary); }
+.pet-menu-label { flex: 1; overflow: hidden; text-overflow: ellipsis; }

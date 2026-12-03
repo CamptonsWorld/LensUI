@@ -3287,6 +3287,8 @@ export interface PetConfig {
   zoom: number;
   sounds: boolean;
   displays: PetDisplays;
+  /** A one-line bubble with Lens Magic's state (only Magic's state, never advice). Off by default. */
+  speech: boolean;
 }
 
 /**

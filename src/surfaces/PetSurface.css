@@ -4,3 +4,78 @@ html.lens-pet-page body,
 html.lens-pet-page #root { background: transparent !important; overflow: hidden; }
 
 .lens-pet-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; image-rendering: pixelated; }
+
+/* The pet's box: moved by the sprite loop (transform only), it carries the hit area, the bubble and the mark. */
+.pet-follow {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  visibility: hidden;
+  pointer-events: none;
+  will-change: transform;
+}
+.pet-hit {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.pet-follow.is-dragging .pet-hit { cursor: grabbing; }
+
+/* Speech: one line of Lens Magic's state in Lens type, on a matte pill. Never interactive. */
+.pet-bubble {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  max-width: 280px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--lens-pack-base, #0b0b0e);
+  border: 1px solid rgb(var(--lens-ink) / 0.14);
+  color: var(--lens-fg);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  transform-origin: bottom center;
+  animation: pet-bubble-pop var(--lens-dur-pop) var(--lens-ease-open) both;
+}
+@keyframes pet-bubble-pop {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(var(--lens-enter-scale));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* "Needs your OK": the one nudge. A small still mark by the pet's head; it never pulses. */
+.pet-ask-mark {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--lens-pack-base, #0b0b0e);
+  border: 1px solid rgb(var(--lens-ink) / 0.2);
+  pointer-events: none;
+  animation: pet-bubble-pop var(--lens-dur-pop) var(--lens-ease-open) both;
+}
+.pet-ask-mark::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: var(--lens-accent-ui, var(--lens-fg));
+}

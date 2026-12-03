@@ -155,6 +155,8 @@ struct Placed {
     win: tauri::WebviewWindow,
     display: super::Display,
     click_through: bool,
+    /// Last pointer sent to the page (None = it was away), so moves are only sent while near.
+    near: Option<(i32, i32)>,
 }
 
 fn run(app: &AppHandle) {
@@ -166,6 +168,7 @@ fn run(app: &AppHandle) {
     let mut last_env: Option<Instant> = None;
     let mut last_env_emit: Option<Instant> = None;
     let mut last_world: Option<Instant> = None;
+    let mut last_down = false;
 
     loop {
         let cfg = super::current(app);
@@ -186,7 +189,7 @@ fn run(app: &AppHandle) {
                 let Some(win) = build(app, &label) else { continue };
                 crate::app::place::place_window(&win, d.x, d.y, d.w.max(1), d.h.max(1));
                 let fresh = !placed.contains_key(&label);
-                let entry = placed.entry(label.clone()).or_insert(Placed { win: win.clone(), display: d, click_through: true });
+                let entry = placed.entry(label.clone()).or_insert(Placed { win: win.clone(), display: d, click_through: true, near: None });
                 entry.display = d;
                 entry.win = win;
                 if fresh && shown {
@@ -248,11 +251,23 @@ fn run(app: &AppHandle) {
         if shown {
             let cursor = env::cursor();
             let down = env::button_down();
+            let was_down = std::mem::replace(&mut last_down, down);
             for (label, p) in placed.iter_mut() {
                 let hit = super::hit_of(label);
                 any_pet |= hit.rect.is_some();
                 let over = cursor.map(|c| super::over_pet(hit.rect, (p.display.x, p.display.y), p.display.scale, c)).unwrap_or(false);
                 let take = super::takes_pointer(over, hit.held, down);
+                // The page only hears the pointer while it is next to the pet, and a press off the pet.
+                let near = cursor.and_then(|c| super::near_pointer(hit.rect, (p.display.x, p.display.y), p.display.scale, c));
+                let key = near.map(|(x, y)| (x.round() as i32, y.round() as i32));
+                if key != p.near {
+                    p.near = key;
+                    let payload = near.map(|(x, y)| serde_json::json!({ "x": x, "y": y, "down": down }));
+                    let _ = app.emit_to(label.as_str(), super::EVT_POINTER, payload);
+                }
+                if super::press_outside(hit.rect, over, down, was_down) {
+                    let _ = app.emit_to(label.as_str(), super::EVT_PRESS_OUTSIDE, ());
+                }
                 if p.click_through == take && crate::app::place::set_click_through(&p.win, !take) {
                     p.click_through = !take;
                 }

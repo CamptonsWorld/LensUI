@@ -32,7 +32,8 @@ fn off_by_default_and_matches_the_frontend_defaults() {
         serde_json::to_value(&d).unwrap(),
         json!({
             "enabled": false, "level": "passive", "active": null, "magicBody": true, "pauseOnBattery": true,
-            "walkOn": { "dock": true, "topbar": true, "windows": true }, "zoom": 0, "sounds": false, "displays": "home"
+            "walkOn": { "dock": true, "topbar": true, "windows": true }, "zoom": 0, "sounds": false, "displays": "home",
+            "speech": false
         })
     );
     assert!(wanted(&on()));
@@ -276,4 +277,24 @@ fn a_page_that_stops_reporting_lets_go_of_the_pointer() {
     assert!(super::fresh_rect(r, Some(now), now + Duration::from_secs(2)).is_some());
     assert!(super::fresh_rect(r, Some(now), now + super::HIT_STALE + Duration::from_millis(1)).is_none());
     assert!(super::fresh_rect(r, None, now).is_none());
+}
+
+#[test]
+fn the_pointer_is_only_reported_next_to_the_pet() {
+    let r = super::clean_rect(100.0, 100.0, 64.0, 64.0);
+    assert!(super::near_pointer(r, (0, 0), 1.0, (120, 120)).is_some());
+    assert!(super::near_pointer(r, (0, 0), 1.0, (300, 120)).is_some());
+    assert!(super::near_pointer(r, (0, 0), 1.0, (1000, 1000)).is_none());
+    assert!(super::near_pointer(None, (0, 0), 1.0, (120, 120)).is_none());
+    // Scaled displays: physical px are divided by the scale.
+    assert_eq!(super::near_pointer(r, (0, 0), 2.0, (240, 240)), Some((120.0, 120.0)));
+}
+
+#[test]
+fn only_a_new_press_off_the_pet_counts_as_outside() {
+    let r = super::clean_rect(0.0, 0.0, 10.0, 10.0);
+    assert!(super::press_outside(r, false, true, false));
+    assert!(!super::press_outside(r, true, true, false), "on the pet");
+    assert!(!super::press_outside(r, false, true, true), "still held from before");
+    assert!(!super::press_outside(None, false, true, false), "no pet");
 }

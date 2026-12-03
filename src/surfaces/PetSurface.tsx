@@ -1,28 +1,521 @@
-// Lens Pets: the `pet-*` windows (docs/plans/pets.md, wave 2). Placeholder: a transparent canvas
-// over the whole display that keeps the latest facts from Rust (src-tauri/src/pets). The window is
-// click-through except over the pet's rectangle, reported with `pet_set_hit_rect`; with no pet
-// drawn yet it reports nothing, so every click passes through. The renderer and behaviour
-// (src/pets/art, src/pets/life) plug in here later.
-import React, { useEffect, useRef } from "react";
-import { listen } from "@tauri-apps/api/event";
-import type { PetEnv, PetWorldFacts, PetConfig } from "../types/generated";
+// Lens Pets: the `pet-*` windows (docs/plans/pets.md, wave 2). A transparent canvas over one whole display,
+// click-through everywhere except the pet: the page reports the pet's rectangle with `pet_set_hit_rect` (at
+// least once a second; Rust drops a rect older than 3 s) and Rust lets the pointer through everywhere else.
+//
+// One owner for the pet's state: this surface. It keeps the latest facts from Rust (pet://env, pet://world,
+// pet://settings), Lens Magic's presence (lens-magic:presence, and today's AI events until the harness emits
+// presence everywhere), and asks src/pets/desk/controller.ts what to draw and how fast to run. The sprite loop
+// runs at the level's budget (LEVEL_BUDGET), sleeps whenever the picture can't change by itself, and never
+// runs while the pet is hidden, off, or the page is not visible.
+//
+// Pointer: press and drag the pet (the window keeps the pointer while it is held), let go and it falls to
+// the nearest floor; a click opens the pet's menu; a quick double click pets it.
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { emit, listen, type UnlistenFn } from "@tauri-apps/api/event";
+import type { PetEnv as RustPetEnv, PetWorldFacts, PetConfig } from "../types/generated";
+import type { MagicPresence, PetEnv, PetSettings, PetSpec, Rect } from "../pets/types";
+import { DEFAULT_PET_SETTINGS } from "../pets/types";
+import { drawPet, frameAt } from "../pets/art/render";
+import { sanitizePetSpec } from "../pets/art/validate";
+import { STARTER_PETS, starterById } from "../pets/art/starters";
+import { AI_EVENT, presenceFromEvent } from "../pets/life/magicLink";
+import { AWAY_MS } from "../pets/life/visibility";
+import { PRESENCE_EVENT } from "../lensmagic/agent/presence";
+import {
+  createDesk, HEARTBEAT_MS, hitRect, menuActions, menuSize, placeMenu, sameRect, settleDown, setDeskPet, tickDesk,
+  type Desk, type DeskFrame, type DeskPointer, type DeskWorldFacts, type MenuAction,
+} from "../pets/desk/controller";
+import { PetMenu } from "../pets/desk/PetMenu";
+import { useLensState } from "../hooks/useLensState";
+import { screenPoint } from "../ui/screenPoint";
+import { logFail, quiet } from "../failsafe/calls";
 import "./PetSurface.css";
 
-export const PetSurface: React.FC = () => {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const facts = useRef<{ env?: PetEnv; world?: PetWorldFacts; settings?: PetConfig }>({});
+/** Two clicks closer than this are a pat, not two menu opens. */
+const DOUBLE_MS = 280;
+/** A press that moves further than this is a drag. */
+const DRAG_PX = 4;
+/** The menu closes by itself when the pointer has been away from it this long (presses elsewhere on the
+ *  screen never reach a click-through window, so this stands in for "click outside"). */
+const MENU_IDLE_MS = 6000;
 
+const NO_ENV: PetEnv = {
+  fullscreen: false, game: false, locked: false, presenting: false, dnd: false, meeting: false, focus: false,
+  onBattery: false, batterySaver: false, reducedMotion: false, idleMs: 0,
+};
+
+const toSettings = (c: PetConfig | null | undefined): PetSettings | null => (c ? { ...DEFAULT_PET_SETTINGS, ...(c as Partial<PetSettings>) } : null);
+
+/** The adopted pet from the shelf, checked by the same gate as every import; a starter if it is missing or bad. */
+async function loadPet(active: string | null): Promise<PetSpec> {
+  if (active) {
+    const shelf = await invoke<unknown[]>("pet_list").catch(() => [] as unknown[]);
+    const raw = shelf.find((p) => !!p && typeof p === "object" && (p as { id?: unknown }).id === active);
+    if (raw) {
+      const r = sanitizePetSpec(raw);
+      if ("spec" in r) return r.spec;
+      console.warn(`[lens] pet: the adopted pet couldn't be read (${r.error}); showing a starter instead`);
+    }
+    const starter = starterById(active);
+    if (starter) return starter;
+  }
+  return STARTER_PETS[0];
+}
+
+function worldOf(w: PetWorldFacts): DeskWorldFacts {
+  return { width: w.width, height: w.height, scale: w.scale, work: w.work, dock: w.dock, topBar: w.topBar, windows: w.windows };
+}
+
+interface MenuState {
+  open: boolean;
+  rect: Rect & { side: "right" | "left" };
+  actions: MenuAction[];
+}
+
+export const PetSurface: React.FC = () => {
+  const { config, updateConfig } = useLensState();
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const follow = useRef<HTMLDivElement>(null);
+  const bubbleEl = useRef<HTMLDivElement>(null);
+  const [name, setName] = useState(STARTER_PETS[0].name);
+  const [bubble, setBubble] = useState<string | null>(null);
+  const [ask, setAsk] = useState(false);
+  const [menu, setMenu] = useState<MenuState | null>(null);
+  const [dragging, setDragging] = useState(false);
+
+  // Everything the loop reads lives in one ref, so events and pointer handlers never re-render the page.
+  const live = useRef({
+    settings: null as PetSettings | null,
+    env: NO_ENV,
+    world: null as DeskWorldFacts | null,
+    magic: null as MagicPresence | null,
+    desk: null as Desk | null,
+    pointer: {} as DeskPointer,
+    hover: null as { x: number; y: number; down: boolean; since: number } | null,
+    frame: null as DeskFrame | null,
+    menuRect: null as Rect | null,
+    held: false,
+    sent: { rect: null as Rect | null, held: false, at: 0 },
+    drawn: null as { x: number; y: number; w: number; h: number } | null,
+    bubble: null as string | null,
+    ask: false,
+    reduced: false,
+    poke: () => {},
+    report: (_force?: boolean) => {},
+    takeSettings: (_c: PetConfig | null | undefined, _reload?: boolean) => {},
+    closeMenu: () => {},
+  });
+  const cfgRef = useRef(config);
+  cfgRef.current = config;
+
+  // ------------------------------------------------------------------ the loop
   useEffect(() => {
     document.documentElement.classList.add("lens-pet-page");
-    const subs = [
-      listen<PetEnv>("pet://env", (e) => void (facts.current.env = e.payload)),
-      listen<PetWorldFacts>("pet://world", (e) => void (facts.current.world = e.payload)),
-      listen<PetConfig>("pet://settings", (e) => void (facts.current.settings = e.payload)),
+    const L = live.current;
+    let timer = 0;
+    let raf = 0;
+    let due = 0;
+    let alive = true;
+
+    const stop = () => {
+      window.clearTimeout(timer);
+      cancelAnimationFrame(raf);
+      timer = 0;
+      raf = 0;
+    };
+
+    const sizeCanvas = () => {
+      const c = canvas.current;
+      if (!c) return;
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.round(window.innerWidth * dpr), h = Math.round(window.innerHeight * dpr);
+      if (c.width !== w || c.height !== h) {
+        c.width = w;
+        c.height = h;
+        L.drawn = null;
+      }
+    };
+
+    /** Sends the hit rect when it changed, when held changed, or when the heartbeat is due. */
+    const report = (force = false) => {
+      const f = L.frame;
+      const rect = f?.box && !document.hidden ? hitRect(f.box, L.menuRect) : L.menuRect && !document.hidden ? hitRect(null, L.menuRect) : null;
+      const now = performance.now();
+      const s = L.sent;
+      const changed = !sameRect(rect, s.rect) || L.held !== s.held;
+      if (!changed && !(rect && (force || now - s.at >= HEARTBEAT_MS))) return;
+      s.rect = rect;
+      s.held = L.held;
+      s.at = now;
+      const r = rect ?? { x: 0, y: 0, w: 0, h: 0 };
+      invoke("pet_set_hit_rect", { x: r.x, y: r.y, w: r.w, h: r.h, held: L.held }).catch(logFail("Pet", "report where the pet is"));
+    };
+
+    const paint = (f: DeskFrame) => {
+      const c = canvas.current;
+      const ctx = c?.getContext("2d");
+      if (!c || !ctx || !L.desk) return;
+      ctx.imageSmoothingEnabled = false;
+      if (L.drawn) ctx.clearRect(L.drawn.x - 2, L.drawn.y - 2, L.drawn.w + 4, L.drawn.h + 4);
+      L.drawn = null;
+      const el = follow.current;
+      if (!f.draw || !f.box) {
+        if (el) el.style.visibility = "hidden";
+        return;
+      }
+      const d = f.draw;
+      drawPet(ctx, L.desk.spec, d.pose, d.frame, d.zoom, d.x, d.y, d.flip);
+      const side = L.desk.spec.size * d.zoom;
+      L.drawn = { x: d.x, y: d.y, w: side, h: side };
+      if (el) {
+        el.style.visibility = "visible";
+        el.style.width = `${f.box.w}px`;
+        el.style.height = `${f.box.h}px`;
+        el.style.transform = `translate3d(${f.box.x}px, ${f.box.y}px, 0)`;
+      }
+      // Keep a one-line bubble on screen near the edges.
+      const b = bubbleEl.current;
+      if (b) {
+        const bw = b.offsetWidth;
+        const centre = f.box.x + f.box.w / 2;
+        const left = Math.max(8, Math.min(centre - bw / 2, window.innerWidth - 8 - bw));
+        b.style.left = `${Math.round(left - f.box.x)}px`;
+      }
+    };
+
+    const schedule = (f: DeskFrame) => {
+      stop();
+      if (!alive || document.hidden || f.fps <= 0) return; // hidden, off or not visible: nothing runs
+      if (f.sleepMs !== null) {
+        if (Number.isFinite(f.sleepMs)) timer = window.setTimeout(poke, Math.min(f.sleepMs, 2_000_000_000));
+        return;
+      }
+      const every = 1000 / f.fps;
+      due = performance.now() + every;
+      if (every > 50) {
+        // Slow rates wake on a timer, then draw on the next frame: no 60 Hz callbacks for a 2-8 fps pet.
+        timer = window.setTimeout(() => (raf = requestAnimationFrame(tick)), every - 4);
+        return;
+      }
+      const wait = (t: number) => {
+        if (t < due - 4) raf = requestAnimationFrame(wait);
+        else tick();
+      };
+      raf = requestAnimationFrame(wait);
+    };
+
+    function tick() {
+      raf = 0;
+      timer = 0;
+      if (!alive || !L.desk || !L.settings || !L.world) return;
+      const env = L.reduced && !L.env.reducedMotion ? { ...L.env, reducedMotion: true } : L.env;
+      const scale = window.devicePixelRatio || L.world.scale || 1;
+      const hover = L.hover ? { hover: L.hover, hoverMs: Date.now() - L.hover.since } : {};
+      const f = tickDesk(L.desk, { settings: L.settings, env, world: { ...L.world, scale }, magic: L.magic, now: Date.now() }, { ...L.pointer, ...hover });
+      L.pointer = L.pointer.dragTo ? { dragTo: L.pointer.dragTo } : {};
+      L.frame = f;
+      sizeCanvas();
+      paint(f);
+      report();
+      if (f.bubble !== L.bubble) setBubble((L.bubble = f.bubble));
+      if (f.ask !== L.ask) setAsk((L.ask = f.ask));
+      if (!f.draw) L.closeMenu(); // hidden or put away: the menu goes with the pet
+      schedule(f);
+    }
+
+    function poke() {
+      stop();
+      if (!alive || document.hidden) return;
+      raf = requestAnimationFrame(tick);
+    }
+    L.poke = poke;
+    L.report = report;
+
+    // Heartbeat: the loop may sleep for minutes at Resting, but Rust forgets a rect after 3 s.
+    const beat = window.setInterval(() => report(), HEARTBEAT_MS);
+
+    const onVisible = () => {
+      if (document.hidden) {
+        stop();
+        report(true); // no pet while the page can't draw it
+      } else poke();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    const onResize = () => {
+      sizeCanvas();
+      poke();
+    };
+    window.addEventListener("resize", onResize);
+    const mq = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    L.reduced = !!mq?.matches;
+    const onMotion = () => {
+      L.reduced = !!mq?.matches;
+      poke();
+    };
+    mq?.addEventListener?.("change", onMotion);
+
+    let petKey = "";
+    const usePet = (active: string | null, force = false) => {
+      const key = active ?? "";
+      if (!force && key === petKey && L.desk) return;
+      petKey = key;
+      void loadPet(active).then((spec) => {
+        if (!alive) return;
+        if (L.desk) setDeskPet(L.desk, spec);
+        else L.desk = createDesk(spec, (spec.seed ^ Date.now()) >>> 0, frameAt);
+        setName(spec.name);
+        poke();
+      });
+    };
+    const takeSettings = (c: PetConfig | null | undefined, reload = false) => {
+      const s = toSettings(c);
+      if (!s) return;
+      L.settings = s;
+      usePet(s.active, reload);
+      poke();
+    };
+
+    const subs: Promise<UnlistenFn>[] = [
+      listen<RustPetEnv>("pet://env", (e) => {
+        const prev = L.env;
+        const next = e.payload as PetEnv;
+        L.env = next;
+        // The idle clock ticks on every pass; only wake for a real change (or crossing into "away").
+        const same = (Object.keys(next) as (keyof PetEnv)[]).every((k) => k === "idleMs" || next[k] === prev[k]);
+        if (!same || next.idleMs > AWAY_MS !== prev.idleMs > AWAY_MS) poke();
+      }),
+      listen<PetWorldFacts>("pet://world", (e) => {
+        L.world = worldOf(e.payload);
+        poke();
+      }),
+      listen<PetConfig>("pet://settings", (e) => takeSettings(e.payload, true)),
+      // Rust tells us where the pointer is only while it is next to the pet, and when a press lands off it.
+      listen<{ x: number; y: number; down: boolean } | null>("pet://pointer", (e) => {
+        const L = live.current;
+        const p = e.payload;
+        L.hover = p ? { x: p.x, y: p.y, down: p.down, since: L.hover?.since ?? Date.now() } : null;
+        L.poke();
+      }),
+      listen<null>("pet://press-outside", () => live.current.closeMenu?.()),
+      listen<{ id?: unknown }>("pet://preview", (e) => {
+        // A preview that replaced the adopted pet's file: show the new look.
+        if (L.settings?.active && e.payload?.id === L.settings.active) usePet(L.settings.active, true);
+      }),
+      listen<MagicPresence>(PRESENCE_EVENT, (e) => {
+        L.magic = e.payload;
+        poke();
+      }),
+      ...Object.values(AI_EVENT).map((name) =>
+        listen<unknown>(name, (e) => {
+          const p = presenceFromEvent(name, e.payload, Date.now());
+          if (!p) return;
+          // Streams send a delta per token: a fresh "thinking" changes nothing the pet shows.
+          if (p.state === "thinking" && L.magic?.state === "thinking") {
+            L.magic = p;
+            return;
+          }
+          L.magic = p;
+          poke();
+        }),
+      ),
     ];
-    return () => subs.forEach((p) => p.then((off) => off()).catch((e) => console.warn("[lens] pet: couldn't stop listening", e)));
+
+    invoke<RustPetEnv>("pet_env").then((env) => {
+      if (alive && env) {
+        L.env = env as PetEnv;
+        poke();
+      }
+    }).catch(quiet);
+    invoke<PetWorldFacts | null>("pet_world").then((w) => {
+      if (alive && w && !L.world) {
+        L.world = worldOf(w);
+        poke();
+      }
+    }).catch(quiet);
+
+    L.takeSettings = takeSettings;
+    sizeCanvas();
+
+    return () => {
+      alive = false;
+      stop();
+      window.clearInterval(beat);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("resize", onResize);
+      mq?.removeEventListener?.("change", onMotion);
+      L.frame = null;
+      L.menuRect = null;
+      report(true);
+      subs.forEach((p) => p.then((off) => off()).catch((e) => console.warn("[lens] pet: couldn't stop listening", e)));
+    };
   }, []);
 
-  return <canvas ref={canvas} className="lens-pet-canvas" aria-hidden="true" />;
+  // Settings from the config as well: pet://settings only fires on a change, the config arrives at start.
+  useEffect(() => {
+    if (config?.pet) live.current.takeSettings(config.pet);
+  }, [config?.pet]);
+
+  // ------------------------------------------------------------------ menu
+  const closeMenu = useCallback(() => setMenu((m) => (m && m.open ? { ...m, open: false } : m)), []);
+  live.current.closeMenu = closeMenu;
+  // A bubble that just appeared is placed on the next frame (the loop may be asleep).
+  useEffect(() => live.current.poke(), [bubble]);
+  const menuGone = useCallback(() => {
+    setMenu(null);
+    live.current.menuRect = null;
+    live.current.report(true);
+  }, []);
+
+  const openMenu = () => {
+    const L = live.current;
+    const box = L.frame?.box;
+    if (!box || !L.settings) return;
+    const actions = menuActions(L.settings);
+    const bar = L.world?.topBar;
+    const top = bar && bar.y <= 0 ? bar.y + bar.h : 0;
+    const rect = placeMenu(box, menuSize(actions.length), { width: window.innerWidth, height: window.innerHeight, top });
+    L.menuRect = rect;
+    L.report(true);
+    setMenu({ open: true, rect, actions });
+  };
+
+  // While the menu is open the pointer must come back to it now and then; presses elsewhere never reach us.
+  useEffect(() => {
+    if (!menu?.open) return;
+    let t = window.setTimeout(closeMenu, MENU_IDLE_MS);
+    const stay = () => {
+      window.clearTimeout(t);
+      t = window.setTimeout(closeMenu, MENU_IDLE_MS);
+    };
+    window.addEventListener("pointermove", stay);
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener("pointermove", stay);
+    };
+  }, [menu?.open, closeMenu]);
+
+  const pick = (a: MenuAction) => {
+    const L = live.current;
+    closeMenu();
+    switch (a) {
+      case "pet":
+        L.pointer.petted = true;
+        L.poke();
+        return;
+      case "settle":
+        if (L.desk) settleDown(L.desk, Date.now());
+        L.poke();
+        return;
+      case "putAway": {
+        const cfg = cfgRef.current;
+        if (cfg?.pet) void updateConfig({ ...cfg, pet: { ...cfg.pet, level: "off" } }).catch(logFail("Pet", "put the pet away"));
+        else invoke("save_config_patch_cmd", { patch: { pet: { level: "off" } } }).catch(logFail("Pet", "put the pet away"));
+        return;
+      }
+      case "studio":
+        invoke("open_surface", { label: "settings" })
+          .then(() => emit("lens://settings-tab", "pets"))
+          .catch(logFail("Pet", "open the Pet studio"));
+        return;
+      case "magic": {
+        const box = L.frame?.box;
+        const at = box ? screenPoint(box.x + box.w / 2, box.y).then((p) => p.x) : Promise.resolve(null);
+        void at.then((anchorX) => invoke("toggle_lens_magic", { anchorX })).catch(logFail("Pet", "open Lens Magic"));
+        return;
+      }
+    }
+  };
+
+  // ------------------------------------------------------------------ pointer
+  const drag = useRef<{ id: number; sx: number; sy: number; dx: number; dy: number; moved: boolean } | null>(null);
+  const clickTimer = useRef(0);
+
+  const onDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    const L = live.current;
+    if (e.button !== 0 || !L.desk?.state) return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = { id: e.pointerId, sx: e.clientX, sy: e.clientY, dx: L.desk.state.x - e.clientX, dy: L.desk.state.y - e.clientY, moved: false };
+    // Held from the press on, so the window keeps the pointer even if the first move leaves the old rect.
+    L.held = true;
+    L.report(true);
+  };
+
+  const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > DRAG_PX) {
+      d.moved = true;
+      setDragging(true);
+      closeMenu();
+    }
+    if (!d.moved) return;
+    live.current.pointer.dragTo = { x: e.clientX + d.dx, y: e.clientY + d.dy };
+    live.current.poke();
+  };
+
+  const end = (e: React.PointerEvent<HTMLDivElement>, click: boolean) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    drag.current = null;
+    const L = live.current;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    L.held = false;
+    if (d.moved) {
+      setDragging(false);
+      L.pointer = { released: true };
+      L.poke();
+    } else if (click) {
+      if (clickTimer.current) {
+        // A quick second click: a pat, not a second menu.
+        window.clearTimeout(clickTimer.current);
+        clickTimer.current = 0;
+        closeMenu();
+        L.pointer.petted = true;
+        L.poke();
+      } else {
+        const wasOpen = !!menu?.open;
+        clickTimer.current = window.setTimeout(() => {
+          clickTimer.current = 0;
+          if (wasOpen) closeMenu();
+          else openMenu();
+        }, DOUBLE_MS);
+      }
+    }
+    L.report(true);
+  };
+
+  useEffect(() => () => window.clearTimeout(clickTimer.current), []);
+
+  return (
+    <>
+      <canvas ref={canvas} className="lens-pet-canvas" aria-hidden="true" />
+      <div ref={follow} className={`pet-follow${dragging ? " is-dragging" : ""}`}>
+        <div
+          className="pet-hit"
+          role="button"
+          aria-label={`${name}, your desktop pet`}
+          aria-haspopup="menu"
+          onPointerDown={onDown}
+          onPointerMove={onMove}
+          onPointerUp={(e) => end(e, true)}
+          onPointerCancel={(e) => end(e, false)}
+          onLostPointerCapture={(e) => end(e, false)}
+          onContextMenu={(e) => e.preventDefault()}
+        />
+        {bubble ? (
+          <div ref={bubbleEl} key={bubble} className="pet-bubble" role="status">
+            {bubble}
+          </div>
+        ) : null}
+        {ask ? <span className="pet-ask-mark" aria-label="Needs your OK" role="img" /> : null}
+      </div>
+      {menu ? (
+        <PetMenu name={name} actions={menu.actions} rect={menu.rect} open={menu.open} onPick={pick} onClose={closeMenu} onGone={menuGone} />
+      ) : null}
+    </>
+  );
 };
 
 export default PetSurface;

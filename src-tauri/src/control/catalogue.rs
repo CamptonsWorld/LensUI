@@ -138,6 +138,7 @@ pub const FIELDS: &[(&str, &str, &str, &str)] = &[
     ("pet.walkOn.windows", "Pet walks on windows", "The pet may stand on the tops of your windows and climb their sides.", r#"{}"#),
     ("pet.zoom", "Pet size", "Whole-number zoom on top of your display scaling, 1 to 4; 0 picks it for you.", r#"{"minimum":0,"maximum":4}"#),
     ("pet.sounds", "Pet sounds", "Small sounds from the pet. Off by default.", r#"{}"#),
+    ("pet.speech", "Pet speech", "A one-line bubble over the pet with what Lens Magic is doing, like Needs your OK. Off by default.", r#"{}"#),
     ("pet.displays", "Pet displays", "At Showtime the pet may visit every display, or stay on Lens's home display.", r#"{"enum":["home","all"]}"#),
     ("selectionBar.enabled", "Selection bar", "Shows the Magic selection bar after you select text: Cut, Copy, Paste, Magic Search and your actions. Off by default.", r#"{}"#),
     ("selectionBar.labels", "Button labels", "Icons only, labels on hover, or always labels on the selection bar.", r#"{"enum":["off","hover","always"]}"#),

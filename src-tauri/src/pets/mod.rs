@@ -41,6 +41,13 @@ pub const EVT_ENV: &str = "pet://env";
 pub const EVT_WORLD: &str = "pet://world";
 pub const EVT_SETTINGS: &str = "pet://settings";
 pub const EVT_PREVIEW: &str = "pet://preview";
+/// The pointer near the pet (logical px of that window), so it can look at it and step aside.
+pub const EVT_POINTER: &str = "pet://pointer";
+/// A press anywhere off the pet (closes the pet menu: the click-through window never hears it).
+pub const EVT_PRESS_OUTSIDE: &str = "pet://press-outside";
+
+/// How close (logical px around the pet's rect) the pointer must be before the page hears about it.
+pub const NEAR_REACH: f64 = 160.0;
 
 /// Window label prefix; the window on Lens's own display is `pet-main`.
 pub const LABEL_PREFIX: &str = "pet-";
@@ -278,6 +285,23 @@ pub fn over_pet(rect: Option<PetRect>, origin: (i32, i32), scale: f64, cursor: (
     let lx = (cursor.0 - origin.0) as f64 / s;
     let ly = (cursor.1 - origin.1) as f64 / s;
     lx >= r.x - HIT_SLOP && lx <= r.x + r.w + HIT_SLOP && ly >= r.y - HIT_SLOP && ly <= r.y + r.h + HIT_SLOP
+}
+
+/// The pointer in the window's logical px, but only while it is within NEAR_REACH of the pet.
+/// Nothing at all is reported elsewhere on screen: the page never learns where the pointer is
+/// unless it is next to the pet.
+pub fn near_pointer(rect: Option<PetRect>, origin: (i32, i32), scale: f64, cursor: (i32, i32)) -> Option<(f64, f64)> {
+    let r = rect?;
+    let s = safe_scale(scale);
+    let lx = (cursor.0 - origin.0) as f64 / s;
+    let ly = (cursor.1 - origin.1) as f64 / s;
+    let near = lx >= r.x - NEAR_REACH && lx <= r.x + r.w + NEAR_REACH && ly >= r.y - NEAR_REACH && ly <= r.y + r.h + NEAR_REACH;
+    near.then_some((lx, ly))
+}
+
+/// A new press (button went down this tick) that is not on the pet.
+pub fn press_outside(rect: Option<PetRect>, over: bool, down: bool, was_down: bool) -> bool {
+    rect.is_some() && down && !was_down && !over
 }
 
 /// Whether the window takes the pointer: over the pet, or while the pet is being dragged (and the

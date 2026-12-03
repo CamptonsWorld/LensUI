@@ -130,6 +130,8 @@ export interface PetSettings {
   sounds: boolean;
   /** Displays it may visit at Showtime; "home" keeps it on the main display. */
   displays: "home" | "all";
+  /** A one-line bubble with Lens Magic's state (src/pets/life/magicLink.ts bubbleText). Off by default. */
+  speech: boolean;
 }
 
 export const DEFAULT_PET_SETTINGS: PetSettings = {
@@ -142,4 +144,5 @@ export const DEFAULT_PET_SETTINGS: PetSettings = {
   zoom: 0,
   sounds: false,
   displays: "home",
+  speech: false,
 };

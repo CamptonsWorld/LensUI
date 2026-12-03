@@ -1050,6 +1050,9 @@ pub struct PetConfig {
     pub sounds: bool,
     #[serde(deserialize_with = "lenient")]
     pub displays: PetDisplays,
+    /// A one-line bubble with Lens Magic's state (only Magic's state, never advice). Off by default.
+    #[serde(default)]
+    pub speech: bool,
 }
 
 impl Default for PetConfig {
@@ -1064,6 +1067,7 @@ impl Default for PetConfig {
             zoom: 0,
             sounds: false,
             displays: PetDisplays::Home,
+            speech: false,
         }
     }
 }

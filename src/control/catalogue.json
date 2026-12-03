@@ -66,14 +66,14 @@
     }
   ],
   "categories": {
-    "AI access": 16,
+    "AI access": 17,
     "Alt+drag": 6,
     "Behaviour": 20,
     "Camera gestures": 4,
     "Clipboard": 10,
     "Command & Shelf": 1,
     "Desktop": 1,
-    "Desktop pet": 11,
+    "Desktop pet": 12,
     "Do Not Disturb": 3,
     "Dock": 28,
     "Hot corners": 8,
@@ -96,7 +96,7 @@
     "Window styling": 9,
     "Workspaces & tiling": 10
   },
-  "count": 252,
+  "count": 254,
   "entries": [
     {
       "capability": "change_settings",
@@ -201,6 +201,21 @@
       "example": "{\"args\":{\"changes\":{\"ai.enabled\":true}},\"tool\":\"lens_set\"}",
       "label": "Enabled",
       "path": "ai.enabled",
+      "reversible": true,
+      "risk": "blocked",
+      "schema": {
+        "type": "boolean"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "destructive",
+      "category": "AI access",
+      "default": false,
+      "description": "Sets the living_context option under AI access.",
+      "example": "{\"args\":{\"changes\":{\"ai.living_context\":true}},\"tool\":\"lens_set\"}",
+      "label": "Living_context",
+      "path": "ai.living_context",
       "reversible": true,
       "risk": "blocked",
       "schema": {
@@ -2396,6 +2411,21 @@
       "example": "{\"args\":{\"changes\":{\"pet.sounds\":true}},\"tool\":\"lens_set\"}",
       "label": "Pet sounds",
       "path": "pet.sounds",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "type": "boolean"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_settings",
+      "category": "Desktop pet",
+      "default": false,
+      "description": "A one-line bubble over the pet with what Lens Magic is doing, like Needs your OK. Off by default.",
+      "example": "{\"args\":{\"changes\":{\"pet.speech\":true}},\"tool\":\"lens_set\"}",
+      "label": "Pet speech",
+      "path": "pet.speech",
       "reversible": true,
       "risk": "low",
       "schema": {
