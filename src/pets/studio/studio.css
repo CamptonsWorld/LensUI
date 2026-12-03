@@ -1,0 +1,291 @@
+/* The Pet studio (docs/plans/pets.md §6). Matte: hairlines and luminance steps, the accent only on what is selected
+   (DESIGN.md §2.1, §4.1). Motion is the kit's: presses from data-weight, colour changes on --lens-dur-fast. */
+
+.pet-canvas {
+  width: var(--pet-box, 48px);
+  height: var(--pet-box, 48px);
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: center;
+  flex: none;
+}
+.pet-canvas canvas {
+  display: block;
+  image-rendering: pixelated;
+}
+.pet-canvas.is-ghost {
+  opacity: 0.45;
+}
+
+.pst-wrap {
+  container-type: inline-size;
+}
+.pst {
+  display: grid;
+  grid-template-columns: 216px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+  padding: 4px 0 6px;
+}
+@container (max-width: 560px) {
+  .pst-tweak {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---- the preview */
+.pst-stage-col {
+  display: grid;
+  gap: 10px;
+  justify-items: stretch;
+}
+.pst-stage {
+  display: grid;
+  place-items: end center;
+  height: 196px;
+  padding-bottom: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--lens-border);
+  background: rgb(var(--lens-ink) / 0.03);
+  position: relative;
+  overflow: hidden;
+}
+/* the floor the pet stands on: one luminance step and a hairline */
+.pst-stage::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 14px;
+  border-top: 1px solid rgb(var(--lens-ink) / 0.08);
+  background: rgb(var(--lens-ink) / 0.03);
+}
+.pst-stage .pet-canvas {
+  position: relative;
+  z-index: 1;
+}
+.pst-poses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.pst-pose {
+  min-height: 22px;
+  padding: 0 8px;
+  font-size: 11px;
+}
+.pst-who {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.pst-who b {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--lens-fg);
+}
+.pst-who span {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--lens-fg-secondary);
+}
+.pst-adopt {
+  display: flex;
+}
+.pst-adopt .lens-btn {
+  flex: 1;
+  min-height: var(--lens-hit);
+}
+
+/* ---- the tools */
+.pst-tools {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  align-content: start;
+}
+.pst-tabs {
+  justify-self: start;
+}
+.pst-pane {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+.pst-lede {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--lens-fg-secondary);
+}
+.pst-fine {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--lens-fg-muted);
+}
+.pst-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.pst-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--lens-fg-secondary);
+}
+
+/* Starters */
+.pst-starters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 6px;
+}
+.pst-starter {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 8px 4px 7px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: rgb(var(--lens-ink) / 0.03);
+  color: var(--lens-fg-secondary);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background var(--lens-dur-fast) var(--lens-ease-out),
+    border-color var(--lens-dur-fast) var(--lens-ease-out),
+    color var(--lens-dur-fast) var(--lens-ease-out);
+}
+.pst-starter:hover {
+  background: rgb(var(--lens-ink) / 0.06);
+  color: var(--lens-fg);
+}
+.pst-starter.is-selected {
+  border-color: var(--lens-accent-ui);
+  background: color-mix(in srgb, var(--lens-accent-ui) var(--lens-accent-wash, 0%), rgb(var(--lens-ink) / 0.04));
+  color: var(--lens-fg);
+}
+
+/* Describe */
+.pst-text {
+  width: 100%;
+  min-height: 64px;
+  resize: vertical;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.45;
+  box-sizing: border-box;
+}
+.pst-consent {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--lens-border);
+  background: rgb(var(--lens-ink) / 0.03);
+  font-size: 12px;
+  color: var(--lens-fg);
+}
+
+/* Tweak */
+.pst-tweak {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+}
+.pst-field {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  align-content: start;
+}
+.pst-field-wide {
+  grid-column: 1 / -1;
+}
+.pst-select,
+.pst-name {
+  height: 30px;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 12px;
+  width: 100%;
+  box-sizing: border-box;
+}
+.pst-name {
+  max-width: 260px;
+}
+.pst-slot {
+  justify-self: start;
+}
+.pst-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.pst-swatch {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgb(var(--lens-ink) / 0.18);
+  background: var(--pst-swatch);
+  cursor: pointer;
+  transition: border-color var(--lens-dur-fast) var(--lens-ease-out);
+}
+.pst-swatch.is-selected {
+  outline: 2px solid var(--lens-accent-ui);
+  outline-offset: 2px;
+}
+.pst-colorpick {
+  display: inline-flex;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 1px dashed rgb(var(--lens-ink) / 0.3);
+  cursor: pointer;
+}
+.pst-colorpick input {
+  width: 34px;
+  height: 34px;
+  margin: -6px;
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+}
+.pst-traits {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 6px 16px;
+}
+.pst-trait {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--lens-fg-secondary);
+}
+.pst-trait input {
+  width: 100%;
+  accent-color: var(--lens-accent-ui);
+}
+
+@container (max-width: 520px) {
+  .pst {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pst-stage-col {
+    max-width: 320px;
+  }
+}
+
+.pst-field > .sh-seg {
+  justify-self: start;
+}

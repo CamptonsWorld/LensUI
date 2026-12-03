@@ -34,6 +34,10 @@
    "label": "Lens Mobile"
   },
   {
+   "id": "pets",
+   "label": "Pets"
+  },
+  {
    "id": "store",
    "label": "Lens Apps"
   },
@@ -6386,6 +6390,21 @@
    "target": {
     "surface": "settings",
     "tab": "mobile"
+   },
+   "source": "src/surfaces/ControlCenterSurface.tsx"
+  },
+  {
+   "id": "tab.pets",
+   "kind": "tab",
+   "title": "Pets",
+   "text": "The Pets tab in Settings.",
+   "path": [
+    "Settings",
+    "Pets"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "pets"
    },
    "source": "src/surfaces/ControlCenterSurface.tsx"
   },
