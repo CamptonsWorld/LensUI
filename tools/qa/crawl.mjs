@@ -14,7 +14,8 @@
 // (there is no real Windows behind it), so a person reads that list.
 //
 //   node tools/robust/build.mjs && node tools/qa/crawl.mjs [--surface settings,setup] [--preset alabaster-daylight]
-//        [--max 160] [--workers 4] [--shots]
+//        [--max 160] [--budget 150] [--workers 4] [--shots]
+//   --max is presses per window, --budget seconds per window.
 //
 // Output: tools/qa/out/report.json, report.md and (with --shots) one screenshot per window.
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
@@ -146,7 +147,7 @@ async function press(page, item) {
   return fx.mut || fx.calls || fx.opened ? "ok" : "dead";
 }
 
-async function crawlSurface(browser, base, surface, preset, max) {
+async function crawlSurface(browser, base, surface, preset, max, budget) {
   const [w, h] = SIZES[surface] || [];
   const res = { surface, preset, pressed: 0, ok: 0, dead: [], unnamed: [], crashes: [], errors: [], gaps: [], unmocked: {}, covered: 0, gone: 0, capped: false };
   const open = async () => {
@@ -192,8 +193,10 @@ async function crawlSurface(browser, base, surface, preset, max) {
     lastErr = all.length;
   };
   await flushErrors("opening the window");
+  const started = Date.now();
   for (let i = 0; i < queue.length; i++) {
-    if (res.pressed >= max) { res.capped = queue.length - i; break; }
+    // Each window gets a press cap and a time budget, so one busy window can't hold the run.
+    if (res.pressed >= max || Date.now() - started > budget * 1000) { res.capped = queue.length - i; break; }
     const item = queue[i];
     if (item.unnamed) res.unnamed.push(item.sig);
     const r0 = reloads;
@@ -228,6 +231,7 @@ async function main() {
   const only = arg("surface", "").split(",").filter(Boolean);
   const presets = arg("preset", "obsidian").split(",");
   const max = Number(arg("max", "160"));
+  const budget = Number(arg("budget", "150"));
   const workers = Number(arg("workers", "4"));
   const surfaces = (only.length ? only : allSurfaces()).filter((s) => only.length || !SKIP.has(s));
   const jobs = presets.flatMap((p) => surfaces.map((s) => [s, p]));
@@ -241,7 +245,7 @@ async function main() {
       while (jobs.length) {
         const [s, p] = jobs.shift();
         try {
-          const r = await crawlSurface(browser, server.base, s, p, max);
+          const r = await crawlSurface(browser, server.base, s, p, max, budget);
           results.push(r);
           console.log(`[qa] ${s} (${p}): ${r.pressed} pressed, ${r.crashes.length} crash, ${r.errors.length} error, ${r.dead.length} dead, ${r.covered} covered, ${r.gone} gone${r.capped ? `, ${r.capped} left (cap)` : ""}`);
         } catch (e) {

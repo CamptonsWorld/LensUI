@@ -71,7 +71,7 @@ export const AccessibilityCard: React.FC<Props> = ({ config, onUpdateConfig }) =
       )}
       {chipRow(
         "Language",
-        "Draft translations are machine-quality and not yet reviewed.",
+        "Settings is translated first, the rest of Lens follows. A native speaker hasn't checked these yet.",
         theme.locale ?? "auto",
         [{ id: "auto", label: "Follow Windows" }, ...LOCALES.map((l) => ({ id: l.code, label: l.label }))],
         (id) => set({ locale: id })

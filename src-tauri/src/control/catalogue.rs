@@ -179,7 +179,7 @@ pub const FIELDS: &[(&str, &str, &str, &str)] = &[
     ("theme.motion", "Motion", "Follow Windows, reduce, or allow full animation.", r#"{"enum":["system","reduce","full"]}"#),
     ("theme.contrast", "Contrast", "Follow Windows or force high contrast.", r#"{"enum":["system","high"]}"#),
     ("theme.accentStrength", "Accent strength", "How much of your accent colour Lens's own surfaces show: switches, marks and focus rings (subtle), also selected items and main buttons (balanced), or stronger tints (vivid).", r#"{"enum":["subtle","balanced","vivid"]}"#),
-    ("theme.locale", "Language", "Lens interface language.", r#"{"enum":["auto","en","es","de"]}"#),
+    ("theme.locale", "Language", "Lens interface language.", r#"{"enum":["auto","en","es","fr","de","pt-BR","it","nl","pl","tr","ja","ko","zh-CN"]}"#),
     ("dock.style", "Dock style", "The Dock's shape: floating, slim, taskbar, studio, minimal, split, islands or unified.", r#"{"enum":["floating","slim","taskbar","studio","minimal","split","islands","unified"]}"#),
     ("dock.finish", "Dock finish", "What the Dock plate and icon tiles are made of, with any Dock style: matte (default), classic (the original glossy look), or a material such as paper, navy, frost, brushed, neon, grove (oak) or saddle (leather).", r#"{"enum":["matte","classic","paper","slate","navy","plum","frost","shelf","bare","hairline","daylight","prism","neon","pods","bezel","clay","tint","gel","brushed","carbon","grove","saddle","porcelain","enamel"]}"#),
     ("dock.edge", "Dock edge treatment", "A rim layered over the Dock finish: none, chamfer, pillow, trench, groove or razor.", r#"{"enum":["none","chamfer","pillow","trench","groove","razor"]}"#),

@@ -68,6 +68,21 @@ pub fn marks_bootstrap() -> String {
     )
 }
 
+/// Autocorrect for web pages (docs/plans/qa-languages-autocorrect.md §3), built from
+/// src/autocorrect/ by tools/autocorrect/build-page.mjs.
+pub const AUTOCORRECT_PAGE: &str = include_str!("autocorrect_page.js");
+
+/// The autocorrect script with the person's typing settings in front, or None when it is off
+/// for web pages. `typing` is config.typing (null until Settings › Typing is touched: on).
+pub fn autocorrect_bootstrap(typing: &Value) -> Option<String> {
+    let flag = |k: &str| typing.get(k).and_then(Value::as_bool).unwrap_or(true);
+    if !flag("on") || !flag("browser") {
+        return None;
+    }
+    let settings = if typing.is_object() { typing.to_string() } else { "null".into() };
+    Some(format!("window.__LENS_TYPING = {settings};\n{AUTOCORRECT_PAGE}"))
+}
+
 #[derive(Debug, Clone, Copy, Serialize, serde::Deserialize, PartialEq)]
 pub struct Viewport {
     pub x: f64,
@@ -295,6 +310,10 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
         .initialization_script(page_agent_script());
     if marks_on {
         builder = builder.initialization_script(&marks_bootstrap());
+    }
+    let typing = app.state::<crate::AppState>().config.lock().unwrap_or_else(|e| e.into_inner()).typing.clone();
+    if let Some(script) = autocorrect_bootstrap(&typing) {
+        builder = builder.initialization_script(&script);
     }
     let tab_nav = tab_id.clone();
     let builder = builder
@@ -719,6 +738,18 @@ pub fn ensure_window(app: &AppHandle) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn autocorrect_follows_the_typing_settings() {
+        // Never touched: on, with the page's defaults.
+        let s = autocorrect_bootstrap(&Value::Null).expect("on by default");
+        assert!(s.starts_with("window.__LENS_TYPING = null;"));
+        assert!(s.contains("__lensAutocorrect"));
+        assert!(autocorrect_bootstrap(&json!({ "on": false })).is_none());
+        assert!(autocorrect_bootstrap(&json!({ "on": true, "browser": false })).is_none());
+        let s = autocorrect_bootstrap(&json!({ "on": true, "custom": [["cmp", "Campton"]] })).unwrap();
+        assert!(s.contains("\"cmp\""));
+    }
 
     #[test]
     fn page_marks_bootstrap_carries_both_scripts_and_the_bridge() {

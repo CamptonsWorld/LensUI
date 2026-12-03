@@ -3,6 +3,7 @@
  * setTypingConfig) and starts the page listener once (src/main.tsx calls installAutocorrect).
  */
 import { invoke } from "@tauri-apps/api/core";
+import { oops } from "../ui/oops";
 import { attachAutocorrect } from "./attach";
 import { readTyping, typingPatch, type TypingSettings } from "./settings";
 
@@ -21,7 +22,7 @@ export function installAutocorrect(): void {
     (keep) => {
       if (!current) return;
       current = { ...current, keep };
-      invoke("save_config_patch_cmd", { patch: typingPatch(current) }).catch(() => {});
+      invoke("save_config_patch_cmd", { patch: typingPatch(current) }).catch(oops("Couldn't save the word Lens should leave alone"));
     }
   );
 }

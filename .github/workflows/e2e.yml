@@ -178,6 +178,17 @@ jobs:
       - name: Hyper suite (every control, every surface, the rules)
         run: node tools/hyper/run.mjs ${{ github.event_name == 'schedule' && '--full' || '' }}
 
+      - name: Autocorrect in a real text box (Lens Browser's script)
+        if: always()
+        run: node tools/robust/autocorrect.mjs
+
+      - name: QA crawl (press everything in every window)
+        if: always()
+        # tools/qa/crawl.mjs: every surface in src/main.tsx, every button, tab, switch, menu item,
+        # select and text box, depth first. Fails on new crashes and errors (tools/qa/known.json);
+        # controls that do nothing are listed in tools/qa/out/report.md for a person.
+        run: node tools/qa/crawl.mjs --max 250 --budget ${{ github.event_name == 'schedule' && '240' || '60' }} --workers 4 ${{ github.event_name == 'schedule' && '--preset obsidian,alabaster-daylight' || '' }}
+
       - name: Soak + chaos (short)
         if: always() && github.event_name != 'schedule'
         env:
@@ -208,6 +219,7 @@ jobs:
             tools/robust/out/theme-rig/
             tools/robust/out/dock-scenes/
             tools/hyper/out/
+            tools/qa/out/
             tools/visual/out/report.json
             tools/visual/out/diff/
             tools/robust/out-layout/

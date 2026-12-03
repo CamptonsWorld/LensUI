@@ -6,10 +6,13 @@ import { invoke } from "@tauri-apps/api/core";
 import { ChevronDown, ExternalLink, AlertTriangle, Info } from "lucide-react";
 // Shared Lens primitives first, so settings.css (loaded after) keeps the hub's own geometry.
 import { Toggle as UIToggle, Segmented as UISegmented, Skeleton } from "../../ui";
+import { tx, useLocale } from "../../i18n";
 import "./settings.css";
 
 /** "Open in Windows Settings ↗" — only ms-settings URIs (the backend refuses anything else). */
-export const WinLink: React.FC<{ uri: string; label?: string; compact?: boolean }> = ({ uri, label = "Open in Windows Settings", compact }) => {
+export const WinLink: React.FC<{ uri: string; label?: string; compact?: boolean }> = ({ uri, label: rawLabel = "Open in Windows Settings", compact }) => {
+  useLocale();
+  const label = tx(rawLabel);
   const [err, setErr] = useState<string | null>(null);
   return (
     <button data-weight="light"
@@ -60,7 +63,7 @@ export const HeroTile: React.FC<{
     <>
       <div className="sh-hero-top">
         {icon && <span className="sh-hero-icon">{icon}</span>}
-        <span className="sh-hero-label">{label}</span>
+        <span className="sh-hero-label">{tx(label)}</span>
         {value !== undefined && <span className="sh-hero-value">{value}</span>}
       </div>
       {sub && <div className="sh-hero-sub">{sub}</div>}
@@ -93,6 +96,7 @@ export const Section: React.FC<{
   actions?: React.ReactNode;
   children: React.ReactNode;
 }> = ({ id, title, summary, defaultOpen = true, forceOpen, actions, children }) => {
+  useLocale();
   const [open, setOpen] = useState(defaultOpen);
   useEffect(() => {
     if (forceOpen) setOpen(true);
@@ -107,8 +111,8 @@ export const Section: React.FC<{
           aria-controls={`sh-sec-${id}`}
           onClick={() => setOpen((o) => !o)}
         >
-          <span className="tux-section-title">{title}</span>
-          {summary && <span className="tux-section-summary">{summary}</span>}
+          <span className="tux-section-title">{tx(title)}</span>
+          {summary && <span className="tux-section-summary">{tx(summary)}</span>}
           <ChevronDown size={15} className="tux-chevron" aria-hidden />
         </button>
         {actions && <div className="sh-section-actions">{actions}</div>}
@@ -128,16 +132,19 @@ export const Row: React.FC<{
   desc?: React.ReactNode;
   children?: React.ReactNode;
   state?: React.ReactNode;
-}> = ({ label, desc, children, state }) => (
-  <div className="sh-row">
-    <div className="sh-row-text">
-      <div className="sh-row-label">{label}</div>
-      {desc && <div className="sh-row-desc">{desc}</div>}
-      {state}
+}> = ({ label, desc, children, state }) => {
+  useLocale();
+  return (
+    <div className="sh-row">
+      <div className="sh-row-text">
+        <div className="sh-row-label">{tx(label)}</div>
+        {desc && <div className="sh-row-desc">{tx(desc)}</div>}
+        {state}
+      </div>
+      {children !== undefined && <div className="sh-row-control">{children}</div>}
     </div>
-    {children !== undefined && <div className="sh-row-control">{children}</div>}
-  </div>
-);
+  );
+};
 
 /** Settings switch: the shared optimistic Toggle with the hub's .cc-toggle geometry. Always named. */
 export const Toggle: React.FC<{
@@ -147,7 +154,7 @@ export const Toggle: React.FC<{
   onChange: (v: boolean) => unknown;
   onError?: (e: unknown) => void;
 }> = ({ checked, label, disabled, onChange, onError }) => (
-  <UIToggle checked={checked} label={label} disabled={disabled} className="cc-toggle" onChange={onChange} onError={onError} />
+  <UIToggle checked={checked} label={tx(label)} disabled={disabled} className="cc-toggle" onChange={onChange} onError={onError} />
 );
 
 export function Segmented<T extends string>({
@@ -166,8 +173,8 @@ export function Segmented<T extends string>({
   return (
     <UISegmented
       value={value}
-      options={options}
-      label={label}
+      options={options.map((o) => ({ ...o, label: tx(o.label) }))}
+      label={tx(label)}
       disabled={disabled}
       className="sh-seg"
       buttonClassName="sh-seg-btn"
@@ -183,10 +190,10 @@ export const Select: React.FC<{
   disabled?: boolean;
   onChange: (v: string) => void;
 }> = ({ value, label, options, disabled, onChange }) => (
-  <select className="cc-input sh-select" aria-label={label} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
+  <select className="cc-input sh-select" aria-label={tx(label)} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
     {options.map((o) => (
       <option key={o.id} value={o.id}>
-        {o.label}
+        {tx(o.label)}
       </option>
     ))}
   </select>

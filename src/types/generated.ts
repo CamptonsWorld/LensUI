@@ -2263,6 +2263,12 @@ export interface LensConfig {
    * pet is adopted; mirrors `PetSettings` in src/pets/types.ts.
    */
   pet: PetConfig;
+  /**
+   * Typing: autocorrect like Word's, in Lens windows and Lens Browser tabs. The frontend owns
+   * the shape (src/autocorrect/settings.ts); the backend only reads `browser` to decide whether
+   * tabs get the autocorrect script (docs/plans/qa-languages-autocorrect.md §3).
+   */
+  typing: unknown;
 }
 
 /**

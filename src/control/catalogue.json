@@ -3215,7 +3215,16 @@
           "auto",
           "en",
           "es",
-          "de"
+          "fr",
+          "de",
+          "pt-BR",
+          "it",
+          "nl",
+          "pl",
+          "tr",
+          "ja",
+          "ko",
+          "zh-CN"
         ],
         "maxLength": 400,
         "type": "string"

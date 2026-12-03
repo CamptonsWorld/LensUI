@@ -326,6 +326,13 @@ const handlers: Record<string, (a: any) => any> = {
   sys_gaming_cmd: () => ({ gameMode: true }),
   list_plugins_cmd: () => [],
   list_plugin_approvals_cmd: () => [],
+  // Found by the QA crawl (tools/qa/crawl.mjs): lists the app always gets as arrays.
+  get_auto_tiling_hotkeys_cmd: () => [
+    { keys: "Win+Alt+T", action: "toggle", arg: "", label: "Tile or float the window" },
+    { keys: "Win+Alt+R", action: "retile", arg: "", label: "Re-tile" },
+  ],
+  failsafe_take_notices: () => [],
+  set_window_rules_cmd: (a: any) => a?.rules ?? [],
   get_tiling_status_cmd: () => ({ enabled: false, layout: "master-stack", tiled: 0, floating: 0 }),
   get_workspaces_status_cmd: wsStatus,
   get_window_workspaces_cmd: () => (wsGroups ? [[101, 0], [102, 1], [103, 2], [104, 0]] : []),
