@@ -24,7 +24,8 @@ batches its merges).
 - `settings-apply.mjs` (in PR 2, not merged yet): Dock & Bar controls change the real Dock.
 - DESIGN.md §9/§10: the manual checklist and the feature test pass, page by page.
 
-Nothing walked every window and pressed everything, so a button that throws, a page that crashes or
+`tools/hyper/run.mjs` (the hyper suite) flips every Settings switch and opens every surface, but
+nothing walked every window and pressed everything, so a button that throws, a page that crashes or
 a control that does nothing was only found by Campton.
 
 ### What it is
@@ -47,9 +48,9 @@ Output: `tools/qa/out/report.md` and `report.json`; `--shots` adds a screenshot 
 ### Waves
 
 - [x] 1a. Crawler, depth first, hover-aware "did nothing" check, known-problems list.
-- [ ] 1b. First full run on obsidian and alabaster-daylight; triage into fix / known / harness gap.
-- [ ] 1c. Fix the crashes and errors it finds (small fixes here; big ones go to the matching Fable chunk).
-- [ ] 1d. CI: a robustness-job step on PRs with the `ready` label and nightly (no new runner, ~3 min).
+- [x] 1b. First full run (39 windows, 2,156 presses, 0 crashes): 2 errors, both harness gaps (commands the mock answered with null); mocked. Re-run of Dock and Settings: clean. Light-look run is nightly.
+- [x] 1c. Nothing real to fix in the first run. Open items from its report: controls that did nothing (Lens Studio window buttons and scene list, Dashboard "Glance", Command's Shelf select, Tester Hub tabs) need a look on a real PC; windows that draw nothing at rest in the harness (approval, magic, notifications, now playing, pet, presence, snip, wallpaper) need seeded state to be crawled.
+- [x] 1d. CI: robustness-job step on `ready` PRs (60 s per window) and nightly (240 s, dark and light).
 - [ ] 1e. Setup walk: every path through first-run setup (each choice on each step) as its own job.
 - [ ] 1f. Real-Windows follow-up: extend `settings-apply.mjs` page by page (DESIGN.md §10 scope) once PR 2 lands.
 
@@ -99,8 +100,8 @@ Arabic and Hebrew need right-to-left layout everywhere, so they are not quick wi
 
 ### Waves
 
-- [ ] 2a. Dictionaries for the 11 languages for the strings already extracted; check script.
-- [ ] 2b. Wire setup, Top Bar, Dock, Quick Settings, Settings navigation.
+- [x] 2a. 11 languages in the picker; `src/i18n` loads one language per window on demand and takes English text as keys; `tools/i18n/extract.mjs` + `check.mjs`; about 556 strings each (drafts by Claude, not yet checked by speakers).
+- [~] 2b. Settings navigation, page headers and every Row/Section/Toggle/Select label translate. Still to wire: setup, Top Bar, Dock, Quick Settings (their slug keys are translated already), and Settings cards in src/components that don't use the building blocks.
 - [ ] 2c. Website language menu and translated pages.
 - [ ] 2d. Lens Magic, Lens Browser chrome, the rest of Settings.
 
@@ -140,11 +141,11 @@ File › Options › Proofing › AutoCorrect Options:
 
 ### Waves
 
-- [ ] 3a. Engine and tests (rules, list, exceptions, undo).
-- [ ] 3b. Attach in Lens windows; settings and the Typing page.
-- [ ] 3c. Lens Browser injection, site skip list, sync with settings.
-- [ ] 3d. Word-parity check list run by hand (DESIGN.md §10 line) and per-language lists.
+- [x] 3a. Engine and tests (rules, 371-entry list, exceptions, undo, learn after two undos).
+- [x] 3b. On in every Lens window; Settings › Time & Language › Typing.
+- [x] 3c. Lens Browser tabs get the script when the switch is on (new tabs pick up changes); skip list; `tools/robust/autocorrect.mjs`.
+- [ ] 3d. Right-click spelling suggestions in Lens's own menus; Word-parity check list run by hand (DESIGN.md §10 line) and per-language lists.
 
 ## Log
 
-- 2026-12-03: plan written; crawler built (`tools/qa/crawl.mjs`).
+- 2026-12-03: plan written; crawler built (`tools/qa/crawl.mjs`), first full run, CI step. Autocorrect waves 3a to 3c done. Languages 2a done, 2b started.

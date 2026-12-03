@@ -8,16 +8,17 @@ import type { LensConfig } from "../../types/lens";
 import { readTyping, typingPatch, type TypingSettings } from "../../autocorrect/settings";
 import { REPLACEMENTS_EN } from "../../autocorrect/lists";
 import { Row, Section, Toggle } from "../ui/primitives";
+import { t } from "../../i18n";
 
 const RULES: { key: keyof TypingSettings; label: string; desc: string }[] = [
-  { key: "replace", label: "Fix typos as you type", desc: "teh becomes the, (c) becomes ©, plus your own list below" },
-  { key: "sentenceCaps", label: "Capitalise the first word of a sentence", desc: "Not after Mr., e.g. and the other short forms" },
-  { key: "twoCaps", label: "Fix TWo INitial CApitals", desc: "THursday becomes Thursday" },
-  { key: "dayNames", label: "Capitalise days of the week", desc: "monday becomes Monday" },
-  { key: "capsLock", label: "Fix an accidental Caps Lock", desc: "hELLO becomes Hello" },
-  { key: "smartQuotes", label: "Curly quotes", desc: "\"Straight\" quotes become “curly” ones" },
-  { key: "dashes", label: "Dashes", desc: "Two hyphens become a long dash" },
-  { key: "fractions", label: "Fractions", desc: "1/2 becomes ½" },
+  { key: "replace", label: "Fix typos as you type", desc: "teh becomes the, (c) becomes ©, plus your own list below." },
+  { key: "sentenceCaps", label: "Capitalise the first word of a sentence", desc: "Skips Mr., e.g. and other short forms." },
+  { key: "twoCaps", label: "Fix TWo INitial CApitals", desc: "THursday becomes Thursday." },
+  { key: "dayNames", label: "Capitalise days of the week", desc: "monday becomes Monday." },
+  { key: "capsLock", label: "Fix an accidental Caps Lock", desc: "hELLO becomes Hello." },
+  { key: "smartQuotes", label: "Curly quotes", desc: "\"Straight\" quotes become “curly” ones." },
+  { key: "dashes", label: "Dashes", desc: "Two hyphens become a long dash." },
+  { key: "fractions", label: "Fractions", desc: "1/2 becomes ½." },
 ];
 
 export const TypingSection: React.FC<{ config: LensConfig; updateConfig: (c: LensConfig) => void; forceOpen?: boolean }> = ({ config, updateConfig, forceOpen }) => {
@@ -68,8 +69,8 @@ export const TypingSection: React.FC<{ config: LensConfig; updateConfig: (c: Len
 
           <div className="sh-row ac-own" data-autocorrect="off">
             <div className="sh-row-text">
-              <div className="sh-row-label">Your replacements</div>
-              <div className="sh-row-desc">Type a short form and Lens writes it out. Yours win over the built-in list.</div>
+              <div className="sh-row-label">{t("Your replacements")}</div>
+              <div className="sh-row-desc">{t("Type a short form and Lens writes it out. Yours win over the built-in list.")}</div>
               <form
                 className="ac-add"
                 onSubmit={(e) => {
@@ -77,20 +78,20 @@ export const TypingSection: React.FC<{ config: LensConfig; updateConfig: (c: Len
                   add();
                 }}
               >
-                <input className="cc-input" aria-label="Replace" placeholder="Replace" value={from} maxLength={40} onChange={(e) => setFrom(e.target.value)} />
-                <input className="cc-input" aria-label="With" placeholder="With" value={to} maxLength={200} onChange={(e) => setTo(e.target.value)} />
+                <input className="cc-input" aria-label={t("Replace")} placeholder={t("Replace")} value={from} maxLength={40} onChange={(e) => setFrom(e.target.value)} />
+                <input className="cc-input" aria-label={t("With")} placeholder={t("With")} value={to} maxLength={200} onChange={(e) => setTo(e.target.value)} />
                 <button type="submit" className="cc-btn" data-weight="medium" disabled={!from.trim() || !to.trim()}>
-                  Add
+                  {t("Add")}
                 </button>
               </form>
               {own.length > 0 && (
-                <ul className="ac-list" aria-label="Your replacements">
+                <ul className="ac-list" aria-label={t("Your replacements")}>
                   {own.map(([a, b]) => (
                     <li key={a}>
                       <span className="ac-from">{a}</span>
                       <span className="ac-to">{b}</span>
-                      <button type="button" className="cc-btn ac-remove" data-weight="light" aria-label={`Remove ${a}`} onClick={() => remove(a)}>
-                        Remove
+                      <button type="button" className="cc-btn ac-remove" data-weight="light" aria-label={t("Remove {word}", { word: a })} onClick={() => remove(a)}>
+                        {t("Remove")}
                       </button>
                     </li>
                   ))}
@@ -101,11 +102,11 @@ export const TypingSection: React.FC<{ config: LensConfig; updateConfig: (c: Len
 
           <div className="sh-row ac-own" data-autocorrect="off">
             <div className="sh-row-text">
-              <div className="sh-row-label">Built-in list</div>
-              <div className="sh-row-desc">{builtIn.length} common typos and symbols. Search to see what Lens fixes.</div>
-              <input className="cc-input" type="search" aria-label="Search the built-in list" placeholder="Search, for example teh" value={find} onChange={(e) => setFind(e.target.value)} />
+              <div className="sh-row-label">{t("Built-in list")}</div>
+              <div className="sh-row-desc">{t("{n} common typos and symbols. Search to see what Lens fixes.", { n: builtIn.length })}</div>
+              <input className="cc-input" type="search" aria-label={t("Search the built-in list")} placeholder={t("Search, for example teh")} value={find} onChange={(e) => setFind(e.target.value)} />
               {shownBuiltIn.length > 0 && (
-                <ul className="ac-list" aria-label="Built-in replacements">
+                <ul className="ac-list" aria-label={t("Built-in replacements")}>
                   {shownBuiltIn.map(([a, b]) => (
                     <li key={a}>
                       <span className="ac-from">{a}</span>
@@ -114,14 +115,14 @@ export const TypingSection: React.FC<{ config: LensConfig; updateConfig: (c: Len
                   ))}
                 </ul>
               )}
-              {q && !shownBuiltIn.length && <div className="sh-row-desc">Not in the list. Add it to yours above.</div>}
+              {q && !shownBuiltIn.length && <div className="sh-row-desc">{t("Not in the list. Add it to yours above.")}</div>}
             </div>
           </div>
 
           {typing.keep.length > 0 && (
-            <Row label="Left alone" desc={`Words you undid twice, so Lens stops changing them: ${typing.keep.join(", ")}`}>
+            <Row label="Left alone" desc={t("Words you undid twice, so Lens stops changing them: {words}.", { words: typing.keep.join(", ") })}>
               <button type="button" className="cc-btn" data-weight="light" onClick={() => save({ ...typing, keep: [] })}>
-                Clear
+                {t("Clear")}
               </button>
             </Row>
           )}

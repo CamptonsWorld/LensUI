@@ -22,7 +22,7 @@ export function installAutocorrect(): void {
     (keep) => {
       if (!current) return;
       current = { ...current, keep };
-      invoke("save_config_patch_cmd", { patch: typingPatch(current) }).catch(oops("Couldn't save the word Lens should leave alone"));
+      invoke("save_config_patch_cmd", { patch: typingPatch(current) }).catch(oops("Couldn't save that word. Try undoing it again."));
     }
   );
 }

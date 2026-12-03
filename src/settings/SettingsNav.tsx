@@ -144,8 +144,8 @@ export const SettingsNav: React.FC<{
         <input
           ref={inputRef}
           type="search"
-          placeholder="Search settings"
-          aria-label="Search settings (Ctrl+F)"
+          placeholder={t("Search settings")}
+          aria-label={t("Search settings (Ctrl+F)")}
           aria-controls={q.trim() ? "sh-search-results" : undefined}
           aria-activedescendant={results[sel] ? `sh-res-${sel}` : undefined}
           value={q}
@@ -232,11 +232,11 @@ export const SettingsNav: React.FC<{
       <div className="sh-nav-foot">
         <button data-weight="light" type="button" className="cc-nav-btn" onClick={onWizard}>
           <Sparkles size={15} strokeWidth={2.1} color="#F472B6" aria-hidden />
-          <span>Setup Wizard</span>
+          <span>{t("Setup Wizard")}</span>
         </button>
         <button data-weight="light" type="button" className="cc-nav-btn sh-quit" onClick={() => invoke("quit_lens").catch(oops("quit Lens"))}>
           <Power size={15} strokeWidth={2.1} aria-hidden />
-          <span>Quit Lens</span>
+          <span>{t("Quit Lens")}</span>
         </button>
       </div>
     </aside>
