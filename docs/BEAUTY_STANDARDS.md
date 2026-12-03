@@ -68,7 +68,8 @@ calm, not spectacle. Nothing flashes, nothing demands to be watched, and the des
 | --- | --- | --- |
 | **Sea horizon** (Moon Sea, Violet Sea) | Rebuilt: crisp disc with limb, corona and wash, horizon haze band, Fresnel water, glitter path under the sun with perspective sparkles. | See it on Campton's monitor; consider a faint moon texture. |
 | **3D scenes** (Zen scenes) | Lit: key light plus sky and bounce fill, flat-shaded form, haze matched to the sky, clouds kept off the camera. | Soft shadows option measured on a real GPU; rim light on islands. |
-| **Backdrop Lab looks with a light** (Light beam, Eclipse, Horizon glow, Sunset grid, Layered hills) | Mixed: some suns are flat discs, some glows linear. | Apply standards 1 to 4 look by look, sun-bearing ones first. |
+| **Layered hills** (Quiet hills, Dune dusk) | Relit: crisp disc with limb, tight corona and a wash along the horizon, capped below the disc so its edge holds; rim light on crests facing the sun. | See it on Campton's monitor. |
+| **Other looks with a light** (Light beam, Eclipse, Horizon glow, Sunset grid) | Eclipse and Horizon glow already use exponential falloff. Sunset grid is deliberately stylised (retro), so standards 4 to 6 don't apply. Light beam's glow is still linear. | Light beam: exponential falloff and a source glow (standards 2 and 3). |
 | **Gradient looks** (Mesh, Bands, Plasma, Smoke) | Good: soft, dithered, seamless. | Add a gentle light direction (standard 3) as an option. |
 | **Pattern and Glass looks** | Good form; some lack a falloff on their highlights. | Standard 2 pass. |
 | **Settings › Appearance › Creator** | Was slow to open: thumbnails compiled shaders on the page's thread. Fixed: compiles off-thread and tiles show their colours until drawn. | Measure on Campton's PC. |

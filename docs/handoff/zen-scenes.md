@@ -13,7 +13,8 @@ Branch: `claude/project-thread-zs9uyt` (CamptonsWorld/LensUI). Plan: [docs/plans
 - [x] Tests (`src/__tests__/zen.test.ts`) + screenshots (`node tools/parity/zen/build.mjs && node tools/parity/zen/shoot.mjs`, `ZEN_UI=1` for the Studio)
 - [x] PR opened (wave 1)
 - [x] Wave 0 Backdrop Lab fix: Creator stalls (thumbs.ts `isReady`), Open Backdrop Lab, error text, Sea horizon relit, docs/BEAUTY_STANDARDS.md
-- [ ] Next: other sun-bearing looks to the beauty standards (see its §5 table)
+- [x] Layered hills relit (before/after: project files zen-scenes/hills-before-after.png)
+- [ ] Next: Light beam to the beauty standards (see its §5 table)
 - [ ] Wave 2+: see the plan (MCP `lens_scene_create`, `/scene`, `.lensscene` files, per-screen pause)
 
 ## Gotchas

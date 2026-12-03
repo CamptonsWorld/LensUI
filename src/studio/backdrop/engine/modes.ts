@@ -774,8 +774,16 @@ vec3 look(vec2 p, vec2 uv) {
   t = mix(t, 0.92, cloud * 0.55);
   float d = length(p - sun);
   float R = uP.z * 0.11;
-  t = mix(t, 1.0, 1.0 - smoothstep(R - e, R + e, d));
-  float glow = exp(-max(d - R, 0.0) * 7.0) * 0.16 * step(0.01, R);
+  // Lit sky (docs/BEAUTY_STANDARDS.md 1-4): a corona and a wide wash around the sun, stretched
+  // along the horizon, and a disc with a soft limb instead of a flat white circle.
+  float lit = step(0.01, R);
+  float corona = exp(-max(d - R, 0.0) / max(0.015, R * 0.4)) * 0.12 * lit;
+  float wash = exp(-length((p - sun) * vec2(0.5, 1.1)) * 3.0) * 0.09 * lit;
+  // Capped well below the disc so the edge never dissolves into the glow (standard 2).
+  t = min(t + corona + wash, max(t, 0.86));
+  float limb = sqrt(max(0.0, 1.0 - (d * d) / max(1e-4, R * R)));
+  t = mix(t, 0.93 + 0.07 * limb, 1.0 - smoothstep(R - e, R + e, d));
+  float glow = (exp(-max(d - R, 0.0) * 7.0) * 0.16 + corona * 0.3) * lit;
   int n = int(uP.x + 0.5);
   float fn = float(max(n - 1, 1));
   for (int i = 0; i < 6; i++) {
@@ -788,7 +796,10 @@ vec3 look(vec2 p, vec2 uv) {
     float ridge = y0 + mix(0.05, 0.1, k) * (0.6 * sin(x * 1.3) + 0.4 * sin(x * 0.7 + 1.0)) + uP.y * 0.05 * gnoise(vec2(x * 3.0, sh));
     // The first ridge meets the sky: blending t across that gap would draw a band of in-between colours.
     float m = i == 0 ? step(p.y, ridge) : smoothstep(ridge + e, ridge - e, p.y);
-    float lt = mix(0.48, 0.04, k) + smoothstep(0.025, 0.0, ridge - p.y) * 0.04 - clamp(ridge - p.y, 0.0, 0.3) * 0.1;
+    // Rim light: the crest catches the sun, more on the side facing it and on far ridges.
+    float facing = 0.5 + 0.5 * clamp((sun.x - p.x) * sign(cos(x * 1.3)) * 2.0, -1.0, 1.0);
+    float rim = smoothstep(0.02, 0.0, ridge - p.y) * (0.05 + 0.05 * facing) * (1.0 - k * 0.6) * lit;
+    float lt = mix(0.48, 0.04, k) + rim - clamp(ridge - p.y, 0.0, 0.3) * 0.1;
     t = mix(t, clamp(lt, 0.0, 0.52), m);
     glow *= 1.0 - m;
   }
