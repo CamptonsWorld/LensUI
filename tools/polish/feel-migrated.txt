@@ -10,6 +10,8 @@ src/ui/Toggle.tsx
 src/surfaces/ControlCenterSurface.tsx
 src/settings/SettingsNav.tsx
 src/settings/pages/AboutPage.tsx
+src/settings/pages/PetsPage.tsx
+src/pets/studio/PetStudio.tsx
 src/settings/pages/AccessibilityPage.tsx
 src/settings/pages/AiCommandPage.tsx
 src/settings/pages/AppsPage.tsx
