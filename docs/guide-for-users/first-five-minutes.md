@@ -32,7 +32,7 @@ Press Alt+Space to open the palette. Type an app, a file or a command like "dark
 
 ## 5. Know your escape hatch
 
-**Where:** Settings › About & Testing › Remove all Lens changes
+**Where:** Settings › Help & Feedback › Remove all Lens changes
 
 Everything Lens changes can be undone. If anything ever looks wrong, the Windows & Quick tab has a one-click restore, and Restore-Windows-Shell.bat in the Lens folder does the same from outside Lens.
 

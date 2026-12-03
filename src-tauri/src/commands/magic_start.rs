@@ -166,7 +166,7 @@ pub(crate) fn magic_start_available(state: State<AppState>) -> bool {
 #[tauri::command]
 pub(crate) fn toggle_magic_start(app: AppHandle) -> Result<bool, String> {
     if !enabled(&app.state::<AppState>()) {
-        return Err("Turn on the Magic button first (Settings › About & Testing › Magic (preview)).".into());
+        return Err("Turn on the Magic button first (Settings › Help & Feedback › Magic (preview)).".into());
     }
     if is_showing(&app) {
         hide(&app, "start button pressed again");
@@ -337,7 +337,7 @@ pub(crate) fn save_note_export(
     bytes: Option<Vec<u8>>,
 ) -> Result<String, String> {
     if !state.config.lock().map(|c| c.magic_waves.shelf_notes).unwrap_or(false) {
-        return Err("Turn on Shelf → Notes first (Settings › About & Testing › Magic (preview)).".into());
+        return Err("Turn on Shelf → Notes first (Settings › Help & Feedback › Magic (preview)).".into());
     }
     let (stem, ext) = safe_export_name(&stem, &ext)?;
     let data: Vec<u8> = match (ext, text, bytes) {

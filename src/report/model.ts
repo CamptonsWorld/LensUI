@@ -1,4 +1,4 @@
-// "Report a problem" (docs/REPORTING.md). Pure parts, unit-tested in src/__tests__/report.test.ts.
+// Help & Feedback › Report a problem or share an idea (docs/REPORTING.md). Pure parts, unit-tested in src/__tests__/report.test.ts.
 // The report text itself is built and redacted in Rust (src-tauri/src/report.rs) so the preview
 // is exactly what gets shared.
 import type { ReportPreview, ReportRequest } from "../types/generated";
@@ -20,14 +20,51 @@ export const ATTACHMENTS: Attachment[] = [
   { key: "includeSettings", label: "Which features are on", desc: "Switches and choices only: no text, paths, names or keys." },
 ];
 
-/** A fresh report: versions, log and the latest crash on; the slower or more personal ones off. */
-export function emptyRequest(): ReportRequest {
+export type ReportKind = "problem" | "idea" | "feedback";
+
+/** The three things a person can send from Help & Feedback, with the words the sheet uses for each. */
+export const KINDS: { id: ReportKind; label: string; ask: string; placeholder: string; intro: string; send: string }[] = [
+  {
+    id: "problem",
+    label: "Something's wrong",
+    ask: "What happened?",
+    placeholder: "The Dock stayed open after I closed Settings…",
+    intro: "Tell us what went wrong.",
+    send: "Write a few words about what happened to send the report.",
+  },
+  {
+    id: "idea",
+    label: "An idea",
+    ask: "What would make Lens better for you?",
+    placeholder: "I'd love the Shelf to remember things after a restart…",
+    intro: "Ideas shape what gets built next, big or small.",
+    send: "Write a few words about your idea to send it.",
+  },
+  {
+    id: "feedback",
+    label: "Feedback",
+    ask: "What's on your mind?",
+    placeholder: "Setting up the Dock was quick, but I couldn't find…",
+    intro: "Anything you love, anything confusing, anything at all.",
+    send: "Write a few words to send your feedback.",
+  },
+];
+
+export const kindOf = (id: string | undefined) => KINDS.find((k) => k.id === id) ?? KINDS[0];
+
+/**
+ * A fresh report. A problem attaches versions, log and the latest crash; the slower or more
+ * personal parts stay off. An idea or feedback attaches only the versions.
+ */
+export function emptyRequest(kind: ReportKind = "problem"): ReportRequest {
+  const problem = kind === "problem";
   return {
+    kind,
     whatHappened: "",
     steps: "",
     includeSystem: true,
-    includeLog: true,
-    includeCrash: true,
+    includeLog: problem,
+    includeCrash: problem,
     includeSelfTest: false,
     includeSettings: false,
   };
@@ -45,3 +82,13 @@ export function openNote(p: ReportPreview | null): string {
     ? "The report is long, so it's on your clipboard. Paste it into the issue where it says so."
     : "Your browser opens a new GitHub issue with the report filled in. Nothing is sent until you submit it there.";
 }
+
+/** What Troubleshoot › Export logs puts in the zip (mirrors `report::log_bundle` in Rust). */
+export const LOG_BUNDLE: [string, string][] = [
+  ["system.txt", "Lens, Windows and WebView2 versions."],
+  ["session-log.txt", "What Lens noted since it started."],
+  ["lens.log", "The log file Lens keeps on disk (the last 5,000 lines)."],
+  ["settings.txt", "Which features are on: switches and short choices only."],
+  ["crashes/", "The latest five crash reports, if Lens has crashed."],
+  ["README.txt", "What each file is."],
+];

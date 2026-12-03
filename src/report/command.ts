@@ -1,5 +1,5 @@
 /**
- * Lens Command's `/report` ("report a bug") and `/update` ("restart to update"). A user template
+ * Lens Command's `/report` ("report a bug"), `/feedback` ("share an idea") and `/update` ("restart to update"). A user template
  * that already uses either word wins. Settings does the work; Command only opens it, except
  * `/update` with an update ready, which restarts into it.
  */
@@ -29,17 +29,22 @@ const stub = (id: string, name: string, description: string) => {
 export function lensAppTemplates(taken: { id: string }[]) {
   const out = [];
   if (!taken.some((t) => t.id === "report")) out.push(stub("report", "Report a problem", "Tell us what went wrong. You see the whole report before it's shared."));
+  if (!taken.some((t) => t.id === "feedback")) out.push(stub("feedback", "Share an idea or feedback", "Tell us what would make Lens better. You see it all before it's shared."));
   if (!taken.some((t) => t.id === "update")) out.push(stub("update", "Update Lens", "Check for a Lens update, or restart into one that's ready."));
   return out;
 }
 
 export const isLensAppStub = (t: object | null | undefined) => !!t && STUBS.has(t);
 
-/** Runs `/report` or `/update`; returns a line for Command to show. */
+/** Runs `/report`, `/feedback` or `/update`; returns a line for Command to show. */
 export async function runLensAppSlash(id: string): Promise<string> {
   if (id === "report") {
     await openSettingsAt("about#report");
     return "Opening Report a problem…";
+  }
+  if (id === "feedback") {
+    await openSettingsAt("about#feedback");
+    return "Opening Share an idea…";
   }
   const status = await invoke<UpdateStatus>("get_update_state_cmd").catch(() => null);
   if (status && viewOf(status).action === "restart") {

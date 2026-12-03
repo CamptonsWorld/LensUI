@@ -205,7 +205,7 @@ About 41 files spawn threads. Both low-level hooks live on one dedicated thread 
 - **boot** + `app/safe_start.rs`: the crash-loop guard. Two unfinished starts in five minutes bring the taskbar back and ask (native box) before the config is loaded.
 - **config_check**: a damaged `config.json` loses only its damaged values or sections.
 - `app/surface_state.rs`: one show/hide state machine per surface window, with its own generation.
-- Frontend: `src/failsafe/` (`SurfaceBoundary` around every surface in `main.tsx`, the reporter, notices) and the Safety net card in Settings › About & Testing.
+- Frontend: `src/failsafe/` (`SurfaceBoundary` around every surface in `main.tsx`, the reporter, notices) and the Safety net card in Settings › Help & Feedback.
 
 ### Input service (`src-tauri/src/input.rs`)
 

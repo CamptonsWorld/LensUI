@@ -7,7 +7,7 @@ import { FALLBACK_FACTS, SAFETY_LINKS, changeGroups, changesLine, neverTouchedLi
 import "../safety/safety.css";
 
 /**
- * Settings › About & Testing › Safety. One card for trust you can see: what Lens changes on this
+ * Settings › Help & Feedback › Safety. One card for trust you can see: what Lens changes on this
  * PC (the change registry), what it never touches, the keys that always reach Windows, Safe Mode,
  * the Shift-at-sign-in skip, and the two ways out: Report a problem and Remove all.
  * Everything shown is read from the code that enforces it (src/safety/model.ts).

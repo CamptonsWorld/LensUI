@@ -1,5 +1,5 @@
 // Tester Hub: what's new in this build, the test checklist, the session log and the report export.
-// Mounted as a card in Settings › About & Testing (see docs/TESTER_HUB.md) and as the
+// Mounted as a card in Settings › Help & Feedback (see docs/TESTER_HUB.md) and as the
 // standalone `testerhub` surface. Nothing here captures the screen or uploads anything.
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";

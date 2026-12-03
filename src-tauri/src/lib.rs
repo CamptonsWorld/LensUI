@@ -922,6 +922,8 @@ pub fn run() {
             commands::release::bug_report_preview,
             commands::release::bug_report_open_issue,
             commands::release::bug_report_save,
+            commands::release::troubleshoot_export_logs,
+            commands::release::troubleshoot_open_logs_folder,
             commands::wallpaper::backdrop_migration_notice,
             commands::wallpaper::backdrop_migration_can_undo,
             commands::wallpaper::backdrop_migration_undo,

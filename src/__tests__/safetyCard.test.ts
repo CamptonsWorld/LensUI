@@ -97,7 +97,7 @@ describe("Safety card", () => {
     expect(card.indexOf("data-remove-all-preview")).toBeLessThan(card.indexOf("Type ${CONFIRM_WORD} to confirm"));
   });
 
-  test("its buttons go to sections that exist in Settings › About & Testing", () => {
+  test("its buttons go to sections that exist in Settings › Help & Feedback", () => {
     const about = PAGES.find((p) => p.id === "about");
     expect(about).toBeDefined();
     const sections = (about?.sections ?? []).map((s) => s.id);

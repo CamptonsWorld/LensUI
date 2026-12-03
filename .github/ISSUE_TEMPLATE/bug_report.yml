@@ -1,11 +1,11 @@
 name: Report a problem
-description: Something in Lens didn't work. Lens › Settings › About & Testing › Report a problem fills this in for you.
+description: Something in Lens didn't work. Lens › Settings › Help & Feedback › Report a problem fills this in for you.
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        The quickest way: in Lens, open **Settings › About & Testing › Report a problem** (or type `/report` in Command, or use the tray menu). It fills in this form, removes your user name, e-mail addresses and keys, and shows you everything before you send it.
+        The quickest way: in Lens, open **Settings › Help & Feedback › Report a problem** (or type `/report` in Command, or use the tray menu). It fills in this form, removes your user name, e-mail addresses and keys, and shows you everything before you send it.
   - type: textarea
     id: what
     attributes:
@@ -24,7 +24,7 @@ body:
     id: version
     attributes:
       label: Lens and Windows versions
-      description: Settings › About & Testing shows both. Example — Lens 0.3.0, Windows 11 26100.
+      description: Settings › Help & Feedback shows both. Example — Lens 0.3.0, Windows 11 26100.
   - type: textarea
     id: log
     attributes:

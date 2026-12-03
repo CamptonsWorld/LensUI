@@ -6,6 +6,14 @@ import { quiet, retryOnce } from "../../failsafe/calls";
 import { normalizeEdge, type DockExtras } from "../model";
 import { DOCK_MAGNIFICATION, normalizeMagnification } from "../styles";
 
+/** How often a shown Dock says where its pill is, even when nothing changed. */
+export const PILL_REPORT_EVERY_MS = 2000;
+
+/** Whether the pill is at rest (not sliding in or out), so its rect is the one to report. */
+export function pillAtRest(el: { getAnimations?: () => unknown[] }, pageHidden: boolean): boolean {
+  return !pageHidden && !(el.getAnimations?.().length ?? 0);
+}
+
 export function usePillReport(
   pillRef: RefObject<HTMLElement | null>,
   splitPillRef: RefObject<HTMLElement | null>,
@@ -74,7 +82,15 @@ export function usePillReport(
       if (e.target === el) report();
     };
     el.addEventListener("transitionend", onSettled);
+    // Said again every few seconds while shown. A report lost to a reload, a refused call, or a
+    // window that Windows rescaled on its way to another display (the resize that should have
+    // brought a new report never came) left that Dock's hide rules working from no pill, or from
+    // one outside its window: Docks on other displays stayed out over maximised windows.
+    const again = window.setInterval(() => {
+      if (pillAtRest(el, document.hidden)) report();
+    }, PILL_REPORT_EVERY_MS);
     return () => {
+      window.clearInterval(again);
       ro.disconnect();
       window.removeEventListener("resize", report);
       el.removeEventListener("transitionend", onSettled);

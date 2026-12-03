@@ -1,4 +1,4 @@
-// Settings › About & Testing card. Mount snippet: docs/TESTER_HUB.md §2.
+// Settings › Help & Feedback card. Mount snippet: docs/TESTER_HUB.md §2.
 import { TesterHub } from "./TesterHub";
 
 export function TesterHubCard() {

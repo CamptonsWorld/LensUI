@@ -55,6 +55,7 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 | `app.element.io` | Messages hub web app | When you open it |
 | `app.slack.com` | Messages hub web app | When you open it |
 | `bsky.app` | Bluesky post links | When you open a post |
+| `campton.live` | Settings › Help & Feedback › About Lens: the founder's website | Only when you click the campton.live button |
 | `camptonsworld.github.io` | Lens website | When you click |
 | `chat.google.com` | Messages hub web app | When you open it |
 | `claude.ai` | Open Claude | When you click |

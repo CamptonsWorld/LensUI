@@ -74,7 +74,7 @@ The accessibility allowlist still carries F4 (switches and chips without names) 
 | ↳ Time & Language | 4 | 3 | 3 | 4 | 4 | 4 | — |
 | ↳ Update | 4 | 3 | 3 | 4 | 4 | 4 | — |
 | ↳ Accessibility | 4 | 3 | 3 | 4 | 4 | 4 | — |
-| ↳ About & Testing | 4 | 3 | 3 | 4 | 4 | 4 | — |
+| ↳ Help & Feedback | 4 | 3 | 3 | 4 | 4 | 4 | — |
 
 **Averages:**
 

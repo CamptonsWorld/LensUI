@@ -1,4 +1,4 @@
-// Settings › About & Testing › Magic (preview). Shown only in Tester mode or when a Magic flag is
+// Settings › Help & Feedback › Magic (preview). Shown only in Tester mode or when a Magic flag is
 // already on, so nobody else sees unfinished features. Each card says plainly what it does and
 // that it's a preview; turning a flag on changes nothing yet beyond showing its shell.
 import React, { useState } from "react";

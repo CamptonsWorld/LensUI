@@ -87,7 +87,7 @@ export const MusicSetup: React.FC<{ cfg: MusicConfig; save: Save; spotifyConnect
             <Row label="Discord" desc="Shows what you're listening to on your Discord profile, through the Discord app on this PC. Needs your own Discord application ID.">
               <button type="button" data-weight="medium" className="cc-btn cc-btn-ghost" onClick={() => scrollToGuide("music.discord")}>Set up…</button>
             </Row>
-            <Row label="Control from your phone" desc="Lens Remote, a small remote on your home network, is a Tester mode preview for now (Settings › About & Testing). It stays off until you turn it on further down.">
+            <Row label="Control from your phone" desc="Lens Remote, a small remote on your home network, is a Tester mode preview for now (Settings › Help & Feedback). It stays off until you turn it on further down.">
               <span className="cc-desc">Preview</span>
             </Row>
           </>

@@ -37,7 +37,7 @@ pub struct FailsafeReport {
     pub switches: Vec<FailsafeSwitch>,
 }
 
-/// The fixed safety facts Settings › About & Testing › Safety shows next to the live ones
+/// The fixed safety facts Settings › Help & Feedback › Safety shows next to the live ones
 /// (`failsafe_status`, `changes_manifest_cmd`): read from the code that enforces them, so the
 /// card cannot drift from what Lens does.
 #[derive(Debug, Clone, Serialize)]

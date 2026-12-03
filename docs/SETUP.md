@@ -11,7 +11,7 @@ It opens:
 * when **Launch-Lens-UI.bat** sees that the folder was updated since the last launch (it sets
   `LENS_SHOW_SETUP=1`).
 
-You can also open it from **Settings › About & Testing › Setup** or by typing **setup** in Command.
+You can also open it from **Settings › Help & Feedback › Setup** or by typing **setup** in Command.
 
 ## Nothing changes until Finish
 

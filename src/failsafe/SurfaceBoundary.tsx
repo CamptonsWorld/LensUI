@@ -80,7 +80,7 @@ export class SurfaceBoundary extends React.Component<Props, State> {
     if (!isOverlay(this.props.surface)) invoke("surface_ready_cmd", { label: this.props.surface }).catch(() => {});
   }
 
-  /** Settings › About & Testing › Report a problem, with the crash report attached by default. */
+  /** Settings › Help & Feedback › Report a problem, with the crash report attached by default. */
   private report = (): void => {
     invoke("open_surface", { label: "settings" })
       .then(() => emit("lens://settings-tab", "about#report"))
