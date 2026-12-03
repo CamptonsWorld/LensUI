@@ -338,7 +338,7 @@ ${MAGIC_MOUSE_SECTION ? `<section id="f-magic" class="sec xsec" aria-labelledby=
 
 <section id="byo" class="sec xsec" aria-labelledby="byo-h">
   <div class="inner">
-    <div class="head center"><p class="kicker"><span class="k-ic">${IC.agent}</span>Agentic desktop</p><h2 id="byo-h">Say it. Lens does it, where you can see.</h2><p>Speak, or connect Claude Code, Claude Desktop, a local model or any MCP agent. The Lens cursor works the desktop on its own, in plain sight, and leaves a trail of every step.</p></div>
+    <div class="head center"><p class="kicker"><span class="k-ic">${IC.agent}</span>Bring your own AI</p><h2 id="byo-h">Say it. Lens does it.</h2><p>Speak, or connect Claude Code, Claude Desktop, a local model or any MCP agent. The Lens cursor works the desktop on its own, in plain sight, and leaves a trail of every step.</p></div>
     <div class="agent-x xmain" data-exhibit="agent">
       <div class="agent-main">
         <div class="ag-desk-wrap"><div id="agent-desk" class="desk-host"></div></div>
@@ -351,7 +351,7 @@ ${MAGIC_MOUSE_SECTION ? `<section id="f-magic" class="sec xsec" aria-labelledby=
         </ol>
         <p class="ag-note">Reading and clicking run on their own. Anything that books, sends or pays waits on the real “Needs your OK” card.</p>
       </aside>
-      ${xbar("Agentic desktop", AGENT_STEPS[0].slice(1))}
+      ${xbar("Bring your own AI", AGENT_STEPS[0].slice(1))}
       <script type="application/json" class="xdata">${JSON.stringify(AGENT_STEPS)}</script>
     </div>
     <div class="learn">

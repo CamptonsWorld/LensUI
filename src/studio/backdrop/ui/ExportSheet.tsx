@@ -102,7 +102,7 @@ export const ExportSheet: React.FC<{ state: BackdropState; onClose: () => void; 
               options={[1, 2, 3].filter((n) => state.loop * n <= 30).map((n) => ({ id: String(n), label: `${state.loop * n} s` }))}
               onChange={(v) => setLoops(Number(v))}
             />
-            <p className="bd-hint">Whole loops, so the file repeats seamlessly. Recording runs in real time.</p>
+            <p className="bd-hint">Whole loops, so the file repeats with no jump. Recording runs in real time.</p>
           </>
         )}
         {kind === "share" && (

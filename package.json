@@ -14,6 +14,7 @@
     "test": "bun test src/__tests__",
     "gen:types": "python3 tools/gen-types/gen_types.py",
     "lint:motion": "node tools/polish/motion-lint.mjs",
+    "lint:voice": "node tools/polish/voice-lint.mjs",
     "gen:catalogue": "node -e \"require('child_process').execSync('cargo test --lib export_catalogue',{cwd:'src-tauri',stdio:'inherit',env:{...process.env,LENS_WRITE_CATALOGUE:'1'}})\"",
     "ext:build": "node extensions/browser/build.mjs",
     "ext:check": "node extensions/browser/build.mjs --check",
