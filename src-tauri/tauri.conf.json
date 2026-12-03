@@ -362,6 +362,21 @@
         "height": 560
       },
       {
+        "label": "voiceanswer",
+        "url": "index.html?surface=voiceanswer",
+        "title": "Lens",
+        "transparent": true,
+        "decorations": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "focus": false,
+        "resizable": false,
+        "visible": false,
+        "shadow": false,
+        "width": 440,
+        "height": 360
+      },
+      {
         "label": "conversation",
         "url": "index.html?surface=conversation",
         "title": "Lens",

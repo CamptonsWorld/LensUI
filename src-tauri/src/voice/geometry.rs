@@ -51,6 +51,23 @@ pub fn move_to_monitor(win: Rect, work_areas: &[Rect], next: bool) -> Option<Rec
     Some(Rect { left, top, right: left + w, bottom: top + h })
 }
 
+/// Where the answer card window goes: centred over the Dock's pill and just above it (below
+/// it for a Dock at the top), kept inside the work area. No Dock: bottom centre of the work area.
+pub fn answer_spot(pill: Option<Rect>, work: Rect, size: (i32, i32), gap: i32) -> (i32, i32) {
+    let (w, h) = size;
+    let clamp_x = |x: i32| x.max(work.left).min((work.right - w).max(work.left));
+    let clamp_y = |y: i32| y.max(work.top).min((work.bottom - h).max(work.top));
+    match pill {
+        Some(p) if p.w() > 0 && p.h() > 0 => {
+            let cx = p.left + p.w() / 2 - w / 2;
+            let dock_on_top = p.top - work.top < work.bottom - p.bottom && p.top - work.top < h;
+            let y = if dock_on_top { p.bottom + gap } else { p.top - gap - h };
+            (clamp_x(cx), clamp_y(y))
+        }
+        _ => (clamp_x(work.left + work.w() / 2 - w / 2), clamp_y(work.bottom - h - gap * 4)),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -91,5 +108,18 @@ mod tests {
         assert!(one.left >= 1920 && one.right <= 3840);
         let two = move_to_monitor(one, &m, true).unwrap();
         assert!(two.left >= 3840);
+    }
+
+    #[test]
+    fn the_answer_card_sits_over_the_dock() {
+        let work = Rect { left: 0, top: 0, right: 1920, bottom: 1040 };
+        let bottom_dock = Rect { left: 660, top: 980, right: 1260, bottom: 1036 };
+        assert_eq!(answer_spot(Some(bottom_dock), work, (440, 360), 12), (740, 608));
+        let top_dock = Rect { left: 660, top: 40, right: 1260, bottom: 96 };
+        assert_eq!(answer_spot(Some(top_dock), work, (440, 360), 12), (740, 108));
+        // A Dock pinned to the far left edge: the card stays on screen.
+        let left = Rect { left: 0, top: 980, right: 200, bottom: 1036 };
+        assert_eq!(answer_spot(Some(left), work, (440, 360), 12).0, 0);
+        assert_eq!(answer_spot(None, work, (440, 360), 12), (740, 632));
     }
 }

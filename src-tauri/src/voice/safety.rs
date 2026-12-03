@@ -77,6 +77,8 @@ pub struct Env {
     pub foreground_process: String,
     /// Another app is using the microphone right now.
     pub mic_in_use_by_other: bool,
+    /// Time since the last keyboard or mouse input (any app).
+    pub idle_ms: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -86,6 +88,8 @@ pub enum PauseReason {
     Game,
     Meeting,
     MicBusy,
+    /// "Only while I'm at the PC": no keyboard or mouse for `AWAY_MS`.
+    Away,
 }
 
 impl PauseReason {
@@ -96,6 +100,7 @@ impl PauseReason {
             PauseReason::Game => "Game running",
             PauseReason::Meeting => "In a call",
             PauseReason::MicBusy => "Mic in use by another app",
+            PauseReason::Away => "You're away",
         }
     }
 }
@@ -133,6 +138,14 @@ pub fn wake_pause_reason(env: &Env, pause_in_meetings: bool, pause_in_fullscreen
         return Some(PauseReason::Fullscreen);
     }
     None
+}
+
+/// After this long without keyboard or mouse, "only while I'm at the PC" pauses listening.
+pub const AWAY_MS: u64 = 5 * 60 * 1000;
+
+/// `wake_pause_reason` plus the Voice page's "When "Lens" listens" choice.
+pub fn wake_pause_reason_when(env: &Env, pause_in_meetings: bool, pause_in_fullscreen: bool, wake_when: &str) -> Option<PauseReason> {
+    wake_pause_reason(env, pause_in_meetings, pause_in_fullscreen).or_else(|| (wake_when == "present" && env.idle_ms >= AWAY_MS).then_some(PauseReason::Away))
 }
 
 pub fn ptt_allowed(env: &Env) -> Result<(), PauseReason> {
@@ -191,7 +204,11 @@ mod tests {
         assert_eq!(wake_pause_reason(&Env { foreground_process: "cs2.exe".into(), ..base.clone() }, false, false), Some(PauseReason::Game));
         assert_eq!(wake_pause_reason(&Env { mic_in_use_by_other: true, ..base.clone() }, true, true), Some(PauseReason::MicBusy));
         assert_eq!(ptt_allowed(&Env { fullscreen: true, ..base.clone() }), Ok(()));
-        assert_eq!(ptt_allowed(&Env { locked: true, ..base }), Err(PauseReason::Locked));
+        assert_eq!(ptt_allowed(&Env { locked: true, ..base.clone() }), Err(PauseReason::Locked));
+        let away = Env { idle_ms: AWAY_MS, ..base.clone() };
+        assert_eq!(wake_pause_reason_when(&away, true, true, "present"), Some(PauseReason::Away));
+        assert_eq!(wake_pause_reason_when(&away, true, true, "always"), None);
+        assert_eq!(wake_pause_reason_when(&Env { idle_ms: 1_000, ..base }, true, true, "present"), None);
     }
 
     #[test]

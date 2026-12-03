@@ -7,6 +7,18 @@ import type * as Gen from "../types/generated";
 export type VoiceConfig = Gen.VoiceConfig;
 export type VoiceStatus = Gen.VoiceStatus;
 export type VoiceMic = Gen.Mic;
+export type VoiceAnswer = Gen.VoiceAnswer;
+export type VoiceAnswerRoute = Gen.Route;
+export type VoiceDetectorStatus = Gen.DetectorStatus;
+export type VoiceWake = Gen.Wake;
+export type VoiceLookup = Gen.VoiceLookup;
+
+/** An instant answer is ready (lens://voice/answer). */
+export interface VoiceAnswerEvent {
+  query: string;
+  route: VoiceAnswerRoute;
+  answer: VoiceAnswer;
+}
 
 export type VoicePhase = "off" | "idle" | "listening" | "thinking" | "confirming" | "done" | "error" | "muted" | "paused";
 
@@ -87,6 +99,8 @@ export const VOICE_EVENTS = {
   result: "lens://voice/result",
   apply: "lens://voice/apply",
   speech: "lens://voice/speech",
+  answer: "lens://voice/answer",
+  wakeHit: "lens://voice/wake-hit",
 } as const;
 
 export const VOICE_GROUPS = ["Windows", "Apps", "Desktop", "Look", "System", "Shelf & clipboard", "Ask & Command", "Voice"] as const;
@@ -117,6 +131,14 @@ export const DEFAULT_VOICE_CONFIG: VoiceConfig = {
   conversation: "panel",
   disabled_commands: [],
   aliases: [],
+  answers: true,
+  answers_web: "yes",
+  weather_place: "",
+  weather_units: "auto",
+  wake_detector: true,
+  wake_sensitivity: "balanced",
+  wake_when: "present",
+  wake_history: true,
 };
 
 // --- commands --------------------------------------------------------------------------------
@@ -141,6 +163,14 @@ export const voiceConverse = (on: boolean) => invoke<void>("voice_converse", { o
 /** Speaks an answer with word progress (lens://voice/speech); resolves with the utterance id. */
 export const voiceSay = (text: string) => invoke<number>("voice_say", { text });
 export const voiceStopSpeaking = () => invoke<void>("voice_stop_speaking");
+/** Instant answer for typed text (Command, Search); null when it isn't a lookup. */
+export const voiceLookup = (text: string) => invoke<VoiceLookup | null>("voice_lookup", { text });
+export const voiceDetectorStatus = () => invoke<VoiceDetectorStatus>("voice_detector_status");
+/** Downloads the "Lens" detector after the person agreed (pinned checksums). */
+export const voiceDetectorInstall = (confirm: boolean) => invoke<VoiceDetectorStatus>("voice_detector_install", { confirm });
+export const voiceWakeHistory = () => invoke<VoiceWake[]>("voice_wake_history");
+export const voiceWakeHistoryClear = () => invoke<void>("voice_wake_history_clear");
+export const voiceShowAnswer = () => invoke<void>("voice_show_answer");
 /** Tell Lens the Dock is (or isn't) showing the voice UI. */
 export const voiceSetDockUi = (active: boolean) => invoke<void>("voice_set_dock_ui", { active });
 

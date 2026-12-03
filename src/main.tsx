@@ -99,6 +99,8 @@ const surfaces: Record<string, React.LazyExoticComponent<React.ComponentType>> =
   presence: lazy(() => import("./presence/PresenceSurface").then((m) => ({ default: m.PresenceSurface }))),
   presencebar: lazy(() => import("./presence/PresenceBar").then((m) => ({ default: m.PresenceBarSurface }))),
   voicehud: lazy(() => import("./surfaces/VoiceHudSurface").then((m) => ({ default: m.VoiceHudSurface }))),
+  // Lens Voice: the instant-answer card above the Dock (docs/plans/lens-voice.md).
+  voiceanswer: lazy(() => import("./surfaces/VoiceAnswerSurface").then((m) => ({ default: m.VoiceAnswerSurface }))),
   // Lens Mobile's Arcade and the hidden camera-gestures window (docs/MOBILE.md, docs/GESTURES.md).
   arcade: lazy(() => import("./arcade/ArcadeSurface").then((m) => ({ default: m.ArcadeSurface }))),
   gestures: lazy(() => import("./gestures/GesturesSurface").then((m) => ({ default: m.GesturesSurface }))),

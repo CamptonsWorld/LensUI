@@ -291,6 +291,12 @@ fn voice_only(t: &str, cased: &str) -> Option<(VoiceCommand, f32)> {
         return Some((VoiceCommand::ReadBack, 0.95));
     }
 
+    // Instant answers' unambiguous forms ("define …", "google …", "weather in …"); the router
+    // in `answers.rs` picks the source when the command runs.
+    if super::answers::explicit(t).is_some() {
+        return Some((VoiceCommand::Ask(cased.to_string()), 0.93));
+    }
+
     // Explicit ask
     if let Some(rest) = strip_prefix_ci(cased, &["ask claude ", "ask ai ", "ask lens ", "ask ", "question "]) {
         if !rest.is_empty() {
@@ -579,6 +585,12 @@ mod tests {
         ("Why is the sky blue?", "ask", "Why is the sky blue"),
         ("explain quantum computing simply", "ask", "explain quantum computing simply"),
         ("how do I reset my router", "ask", "how do I reset my router"),
+        // instant answers (docs/plans/lens-voice.md): asks the router picks a source for
+        ("Define ephemeral.", "ask", "Define ephemeral"),
+        ("google flights to Lisbon", "ask", "google flights to Lisbon"),
+        ("what's the weather in Paris", "ask", "what's the weather in Paris"),
+        ("how do you spell necessary", "ask", "how do you spell necessary"),
+        ("search for tax return", "search_files", "query=tax return"),
         ("Read that back.", "read_back", ""),
         ("read it out loud", "read_back", ""),
         // voice
