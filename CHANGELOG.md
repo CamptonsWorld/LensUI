@@ -42,6 +42,7 @@ up and migrates `%APPDATA%\LensUI` where it can.
   arrives, the page repeats its report every 2 seconds, an app asking for attention brings them out
   like the main Dock, and lens.log records each of their show/hide decisions. A new real-Windows
   test checks every hide setting on a second display.
+- **Docks on your other displays take clicks when they should.** A Dock on a side screen checks on every pass whether it should take clicks or let them through, like the main Dock, so it can't stay stuck after it reappears. Every Dock now follows one copy of the hide and reveal rules.
 
 ### Changed
 
