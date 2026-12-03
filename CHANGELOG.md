@@ -28,6 +28,12 @@ up and migrates `%APPDATA%\LensUI` where it can.
   straight after a change still saves it.
 - **Dock settings reach every display.** Changing the Dock's edge or size now updates the Docks on
   your other displays too, with nothing left behind on the old edge.
+- Clicking the gear on the Dock no longer changes the look. Settings now wears the Dock's finish and rim, and the Dock keeps its own finish and rim while Settings sits on it, so the two read as one piece.
+- Lens Browser's Dock icon no longer shows a notification count for Lens's own notifications.
+
+### Changed
+
+- Lens Browser's icon is now the same silver lens as the website's hero logo, without the dark tile.
 
 ### Removed
 
@@ -977,7 +983,7 @@ the end.
 ### Added
 - **Lens Browser, rebuilt:** one box for tabs, bookmarks, history and search; a new tab page;
   item-by-item import from your old browser that you can undo; tabs that come back after a
-  restart; the AI beside the page with every step shown; video transcripts you can search.
+  restart; Lens on every page, with every step shown; video transcripts you can search.
 - **Site permissions in Lens Browser:** a bar under the address bar for camera, microphone,
   location, notifications, clipboard and multiple downloads (Block / Allow once / Allow on this
   site), remembered per site and removable from the site button or Settings. No answer means no.

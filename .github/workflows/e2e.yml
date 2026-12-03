@@ -136,6 +136,10 @@ jobs:
         if: always()
         run: node tools/robust/dock-dismiss.mjs
 
+      - name: The Dock gear's Settings wears the Dock's finish and rim, and the Dock keeps them
+        if: always()
+        run: node tools/robust/dock-gear-finish.mjs
+
       - name: Dock keys, menus, notice and flourishes
         if: always()
         run: node tools/robust/dock-keys.mjs

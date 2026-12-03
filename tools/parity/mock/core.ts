@@ -8,6 +8,7 @@ import { emitLocal } from "./event";
 import { shellIconFor } from "./shellIcons";
 import { placeholderArt } from "../../../src/music/art";
 import { applyPatch } from "../../../src/hooks/configPatch";
+import { STARTER_PETS } from "../../../src/pets/art/starters";
 const params = new URLSearchParams(location.search);
 const preset = params.get("preset") || "obsidian";
 const W = (globalThis as any);
@@ -174,6 +175,9 @@ const handlers: Record<string, (a: any) => any> = {
       : { version: 1, routines: [], skills: [] },
   magic_save: (a: any) => a.store,
   magic_reset: () => null,
+  ai_living_get: () => (params.get("living") ? "I write in British English.\nKeep answers short." : ""),
+  ai_living_set: (a: any) => String(a.text ?? "").trim(),
+  ai_living_reset: () => null,
   magic_preview_steps: (a: any) =>
     (a.steps ?? []).map((t: string) => {
       const known: [RegExp, string, string][] = [
@@ -845,4 +849,36 @@ if (params.get("music") === "1") {
       return id;
     };
   }
+}
+
+// Lens Pets (Settings › Pets, tools/parity/pets/shoot.mjs). ?pets=1 fills the shelf, ?petActive=<id> adopts one,
+// ?petEnv=dnd lowers it, ?petPreview=1 adds a pet an MCP client made.
+{
+  const shelf: any[] = params.get("pets") ? JSON.parse(JSON.stringify(STARTER_PETS.slice(0, 5))) : [];
+  const previews: any[] = params.get("petPreview")
+    ? [{ ...JSON.parse(JSON.stringify(STARTER_PETS[7])), id: "dusk-moth", name: "Dusk", about: "A sleepy moth with a teal scarf.", madeBy: "Claude Desktop", accessory: "scarf", colors: { body: "#ece0c6", accent: "#a993d6", accessory: "#3f8f8a" } }]
+    : [];
+  const active = params.get("petActive");
+  if (active) config.pet = { enabled: true, level: params.get("petLevel") || "passive", active, magicBody: true, pauseOnBattery: true, walkOn: { dock: true, topbar: true, windows: true }, zoom: 0, sounds: false, displays: "home" };
+  handlers.pet_list = () => JSON.parse(JSON.stringify(shelf));
+  handlers.pet_previews = () => JSON.parse(JSON.stringify(previews));
+  handlers.pet_save = (a: any) => {
+    const spec = a?.json;
+    const i = shelf.findIndex((p) => p.id === spec?.id);
+    if (i >= 0) shelf[i] = spec;
+    else shelf.push(spec);
+    return spec?.id ?? "pet";
+  };
+  handlers.pet_remove = (a: any) => {
+    const i = shelf.findIndex((p) => p.id === a?.id);
+    if (i >= 0) shelf.splice(i, 1);
+    return null;
+  };
+  handlers.pet_preview_discard = (a: any) => {
+    const i = previews.findIndex((p) => p.id === a?.id);
+    if (i >= 0) previews.splice(i, 1);
+    return null;
+  };
+  const dnd = params.get("petEnv") === "dnd";
+  handlers.pet_env = () => ({ fullscreen: false, game: false, locked: false, presenting: false, dnd, meeting: false, focus: false, onBattery: false, batterySaver: false, reducedMotion: false, idleMs: 0 });
 }

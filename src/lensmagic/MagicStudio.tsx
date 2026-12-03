@@ -26,6 +26,13 @@ import {
   type StepPreview,
 } from "./magicApi";
 import { oops } from "../ui/oops";
+import { Toggle } from "../ui/Toggle";
+import { Segmented } from "../ui/Segmented";
+import { invoke } from "@tauri-apps/api/core";
+import { aiSetConfig } from "../ai/client";
+import { DEFAULT_AI_CONFIG, type AiConfig, type AgentSkinId } from "../ai/contract";
+import { MAGIC_LIVING_NOTE } from "./brand";
+import { LIVING_FILE, livingGet, livingReset, livingSet, sizeMeter } from "./livingNotes";
 import "./meetMagic.css";
 
 const allIds = (s: MagicStore) => [...s.routines.map((r) => r.id), ...s.skills.map((k) => k.id)];
@@ -171,6 +178,171 @@ const SkillEditor: React.FC<{ skill: MagicSkill; onChange: (s: MagicSkill) => vo
           />
         </>
       )}
+    </div>
+  );
+};
+
+const readAi = async (): Promise<AiConfig> => {
+  const cfg = await invoke<{ ai?: Partial<AiConfig> }>("get_config");
+  return { ...DEFAULT_AI_CONFIG, ...(cfg?.ai ?? {}) };
+};
+
+/** Living notes: a short note in the person's words that Lens Magic reads before it answers.
+ *  Off by default. Only the person's Save and Clear write the file; Lens never adds to it alone. */
+export const LivingNotes: React.FC = () => {
+  const [on, setOn] = useState(false);
+  const [text, setText] = useState("");
+  const [saved, setSaved] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [cleared, setCleared] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    readAi()
+      .then((ai) => setOn(!!ai.living_context))
+      .catch(oops("load Lens Magic's settings"));
+    livingGet()
+      .then((t) => {
+        setText(t);
+        setSaved(t);
+      })
+      .catch(oops("load your notes"));
+    const un = listen<{ ai?: Partial<AiConfig> }>("lens://config-updated", (e) => setOn(!!e.payload?.ai?.living_context));
+    return () => {
+      void un.then((f) => f());
+    };
+  }, []);
+
+  const meter = sizeMeter(text);
+  const dirty = text.replace(/\r/g, "").trim() !== saved;
+
+  const toggle = async (next: boolean) => {
+    await aiSetConfig({ ...(await readAi()), living_context: next });
+    setOn(next);
+  };
+
+  const save = async (value: string, done: string) => {
+    setBusy(true);
+    try {
+      const out = await livingSet(value);
+      setText(out);
+      setSaved(out);
+      setError(null);
+      setNote(done);
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const clear = async () => {
+    setBusy(true);
+    try {
+      await livingReset();
+      setCleared(saved || text);
+      setText("");
+      setSaved("");
+      setError(null);
+      setNote(null);
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="cc-card ms" data-guide-id="lensmagic.living">
+      <div className="cc-row">
+        <div>
+          <div className="ms-title" id="ms-living-title">
+            Living notes
+          </div>
+          <div className="cc-desc">{MAGIC_LIVING_NOTE}</div>
+        </div>
+        <Toggle className="cc-toggle" label="Keep my notes in mind" checked={on} onChange={toggle} />
+      </div>
+      <textarea
+        className="cc-input ms-textarea ms-living-text"
+        aria-labelledby="ms-living-title"
+        placeholder={"e.g. Call me Sam. I write in British English.\nMy work lives in D:\\Projects. Keep answers short."}
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value);
+          setCleared(null);
+          setNote(null);
+        }}
+      />
+      <div className="ms-item-row">
+        <span className={`ms-meter ms-grow ${meter.over ? "is-over" : ""}`} aria-live="polite">
+          {meter.over ? `${meter.label}. Make it a little shorter to save.` : meter.label}
+          {!on && !meter.over && text.trim() ? ". Turn on Keep my notes in mind to use them." : ""}
+        </span>
+        {cleared !== null ? (
+          <button type="button" data-weight="medium" className="cc-btn-ghost" disabled={busy} onClick={() => void save(cleared, "Notes are back.").then(() => setCleared(null))}>
+            Undo
+          </button>
+        ) : (
+          <button type="button" data-weight="medium" className="cc-btn-ghost" disabled={busy || (!text.trim() && !saved)} onClick={() => void clear()}>
+            Clear notes
+          </button>
+        )}
+        <button type="button" data-weight="heavy" className="cc-btn" disabled={busy || !dirty || meter.over} onClick={() => void save(text, "Saved.")}>
+          Save
+        </button>
+      </div>
+      <div className="cc-desc">
+        {cleared !== null ? "Notes cleared. " : note ? `${note} ` : ""}
+        Kept in {LIVING_FILE}. You can also open it in any text editor.
+      </div>
+      {error && (
+        <div className="cc-desc" role="alert">
+          {error}
+        </div>
+      )}
+    </div>
+  );
+};
+
+/** Settings › Lens Magic › Make it yours: how Magic's work looks in the Agent Space. */
+export const AgentLook: React.FC = () => {
+  const [skin, setSkin] = useState<AgentSkinId>("matte");
+  useEffect(() => {
+    readAi()
+      .then((ai) => setSkin(ai.agent_skin === "workroom" ? "workroom" : "matte"))
+      .catch(oops("load Lens Magic's settings"));
+  }, []);
+  const pick = async (next: AgentSkinId) => {
+    setSkin(next);
+    try {
+      await aiSetConfig({ ...(await readAi()), agent_skin: next });
+    } catch (e) {
+      oops("save the look")(e);
+    }
+  };
+  return (
+    <div className="cc-card ms" data-guide-id="lensmagic.look">
+      <div className="cc-row">
+        <div>
+          <div className="ms-title">How Lens shows its work</div>
+          <div className="cc-desc">
+            {skin === "workroom"
+              ? "A little pixel room where Lens's helper works on each step. If you have a pet, it takes the seat."
+              : "A calm card with the Lens orb, the steps and the answer."}
+          </div>
+        </div>
+        <Segmented<AgentSkinId>
+          label="How Lens shows its work"
+          value={skin}
+          options={[
+            { id: "matte", label: "Matte" },
+            { id: "workroom", label: "Workroom" },
+          ]}
+          onChange={(v) => void pick(v)}
+        />
+      </div>
     </div>
   );
 };

@@ -36,6 +36,9 @@ import { hintsOn, setHintsOn } from "../ui/hints";
 import "../ui/ui.css";
 import "./lensMagic.css";
 import { useRoutineRun } from "./useRoutineRun";
+import { AgentSpace } from "./agent/AgentSpace";
+import { fromSurface } from "./agent/harness";
+import { useWorkroomPet } from "./agent/workroomPet";
 import { engineLabel } from "./engine";
 import { magicGet, matchRoutine, MAGIC_UPDATED, type MagicRoutine } from "./magicApi";
 
@@ -105,6 +108,8 @@ async function runQuick(id: QuickId): Promise<void> {
 export const LensMagicSurface: React.FC = () => {
   const { config } = useLensState();
   // Claude through the person's own Claude app: asks open there, typed, on their Claude plan.
+  const agentSkin = config?.ai?.agent_skin === "workroom" ? "workroom" : "matte";
+  const workroomPet = useWorkroomPet(agentSkin, config?.pet as { enabled?: boolean; active?: string | null } | undefined);
   const viaClaudeApp = !!config?.ai?.enabled && config.ai.provider === "claude" && (config.ai.claude_via === "app" || config.ai.claude_via === "code");
   const [ctx, setCtx] = useState<LensMagicContext>(NO_CONTEXT);
   const [query, setQuery] = useState("");
@@ -117,6 +122,8 @@ export const LensMagicSurface: React.FC = () => {
   const inputRef = useRef<HTMLInputElement>(null);
   const [routines, setRoutines] = useState<MagicRoutine[]>([]);
   const [runningRoutine, setRunningRoutine] = useState<string | null>(null);
+  const [routineStartedAt, setRoutineStartedAt] = useState(0);
+  const [teachSteps, setTeachSteps] = useState(false);
   const routineRun = useRoutineRun();
 
   const onOpen = useCallback((c: LensMagicContext | null) => {
@@ -194,6 +201,7 @@ export const LensMagicSurface: React.FC = () => {
   const runRoutine = (r: MagicRoutine) => {
     setQuery("");
     setRunningRoutine(r.name);
+    setRoutineStartedAt(Date.now());
     void routineRun.run(r.id);
   };
   const typedRoutine = useMemo(() => matchRoutine(query, routines), [query, routines]);
@@ -406,20 +414,19 @@ export const LensMagicSurface: React.FC = () => {
                     ))}
                   </div>
                   {runningRoutine && routineRun.state.phase !== "idle" && (
-                    <div className="lmg-routine-out" role="status">
-                      {routineRun.state.text || `Running ${runningRoutine}…`}
-                      {routineRun.state.phase === "error" && routineRun.state.error ? `\n${routineRun.state.error}` : ""}
-                      {routineAsks.map((t) => (
-                        <span key={t.call_id} className="lmg-routine-ask">
-                          <span>{t.summary}</span>
-                          <button type="button" className="lmg-pill" onClick={() => void routineRun.decide(t.call_id, true)}>
-                            Allow
-                          </button>
-                          <button type="button" className="lmg-pill" onClick={() => void routineRun.decide(t.call_id, false)}>
-                            Skip
-                          </button>
-                        </span>
-                      ))}
+                    <div className="lmg-agent">
+                      <AgentSpace
+                        compact
+                        broadcast
+                        skin={agentSkin}
+                        pet={workroomPet}
+                        run={fromSurface(runningRoutine, routineRun.state, { startedAt: routineStartedAt })}
+                        teach={teachSteps}
+                        onTeach={setTeachSteps}
+                        onApprove={(id) => void routineRun.decide(id, true)}
+                        onDeny={(id) => void routineRun.decide(id, false)}
+                        onStop={() => void routineRun.cancel()}
+                      />
                     </div>
                   )}
                 </section>
