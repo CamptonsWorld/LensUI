@@ -5,7 +5,7 @@ customising and generating, then polish), and this page is kept current as each 
 
 | | |
 |---|---|
-| Status | **Wave 1 in progress** (engine, art, behaviour, visibility ladder). Off by default. |
+| Status | **Wave 1 done; wave 2 in progress** (pet on the desktop, Settings › Pets, Pet studio, art polish). Off by default. |
 | Owner | Campton decides; agents keep this page current |
 | Written | 3 December 2026, on `main` at `1013919` |
 | Branch | `claude/project-thread-e3jask` |
@@ -154,9 +154,9 @@ for it back).
 
 | Wave | What | PR |
 |---|---|---|
-| **0. Study and plan** | This page, research (§9). | this branch |
-| **1. Engine** | `src/pets/art` (spec, palette ramps, generator, renderer, starter pets) and `src/pets/life` (behaviour step, visibility ladder, Magic link), with tests and a contact sheet of every starter pet in every pose. | this branch |
-| **2. On the desktop** | Rust: `PetConfig` in config.rs (off by default), the pet window (transparent, click-through except the pet, never focused, hidden from capture, per display), the calm-down environment (full screen, games, DND, battery, idle), floors from the Dock and Top Bar rects and window tops, capability and invoker entries. Frontend: `PetSurface`. | |
+| **0. Study and plan** | This page, research (§9). | PR 22 (done) |
+| **1. Engine** | `src/pets/art` (spec, palette ramps, generator, renderer, starter pets) and `src/pets/life` (behaviour step, visibility ladder, Magic link), with tests and a contact sheet of every starter pet in every pose. | PR 22 (done: 12 starters, 14 body plans, 20 poses) |
+| **2. On the desktop** | Rust: `PetConfig` in config.rs (off by default), the pet window (transparent, click-through except the pet, never focused, hidden from capture, per display), the calm-down environment (full screen, games, DND, battery, idle), floors from the Dock and Top Bar rects and window tops, capability and invoker entries. Frontend: `PetSurface`. | PR 22 (native side done; PetSurface in progress) |
 | **3. Studio and making** | Settings › Pets (Simple and Advanced), the Pet studio, Describe it (Lens Magic + keyword fallback), MCP tools and resource, `.lenspet` import/export, the control catalogue entries. | |
 | **4. Polish and QA** | Art pass on every starter, perf rig numbers per level, multi-display, light and dark, reduced motion, finishes, a real-PC test list for Campton. | |
 
