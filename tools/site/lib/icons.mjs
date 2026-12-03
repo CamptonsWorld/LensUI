@@ -41,6 +41,41 @@ const ORIGINAL = {
   music: tile("#E11D48", `<path d="M27 42V20l17-4v22" fill="none" stroke="#fff" stroke-width="3.6" stroke-linejoin="round"/><circle cx="23" cy="42" r="5" fill="#fff"/><circle cx="40" cy="38" r="5" fill="#fff"/>`),
 };
 
+// Site icons for the Lens Browser exhibit, written to media/favicons/<host>.svg: each site's own mark in its
+// brand colour on a clear background, the way a real favicon arrives (the browser puts it on a plate tinted
+// with the icon's colour). A backing shape fills the mark's cut-outs (YouTube's play arrow, the Docs page
+// lines) so it reads in dark and light. Simple Icons, CC0 (tools/site/vendor/simple-icons).
+const FAVICONS = {
+  "mail.google.com": ["gmail", "#EA4335"],
+  "www.youtube.com": ["youtube", "#FF0000", `<rect x="7" y="6.5" width="10" height="11" fill="#fff"/>`],
+  "docs.google.com": ["googledocs", "#4285F4", `<rect x="6" y="9" width="11" height="11" fill="#fff"/>`],
+  "calendar.google.com": ["googlecalendar", "#4285F4", `<rect x="5" y="5" width="14" height="14" fill="#fff"/>`],
+  "github.com": ["github", "#181717", `<circle cx="12" cy="12" r="11.4" fill="#fff"/>`],
+  "open.spotify.com": ["spotify", "#1ED760", `<circle cx="12" cy="12" r="10" fill="#000"/>`],
+  "www.notion.so": ["notion", "#000000", `<path d="M4 3.6 16.6 2.7l3.5 2.5v15.9L6.9 22 3.9 19z" fill="#fff"/>`],
+  "www.figma.com": ["figma", "#F24E1E"],
+  "news.ycombinator.com": ["ycombinator", "#F0652F", `<rect x="3" y="3" width="18" height="18" fill="#fff"/>`],
+  "www.reddit.com": ["reddit", "#FF4500", `<circle cx="12" cy="12" r="10" fill="#fff"/>`],
+  "www.airbnb.com": ["airbnb", "#FF5A5F"],
+  "en.wikipedia.org": ["wikipedia", "#000000", `<rect width="24" height="24" rx="5" fill="#fff"/>`, "scale(.8) translate(3 3)"],
+  "www.google.com": ["google", "#4285F4"],
+};
+
+/** Writes the Lens Browser exhibit's site icons; returns the hosts. */
+export function writeFavicons(root, out) {
+  mkdirSync(out, { recursive: true });
+  const hosts = [];
+  for (const [host, [file, hex, back = "", fit = ""]] of Object.entries(FAVICONS)) {
+    const src = join(root, "tools/site/vendor/simple-icons", `${file}.svg`);
+    if (!existsSync(src)) continue;
+    const d = [...readFileSync(src, "utf8").matchAll(/<path[^>]*\sd="([^"]+)"/g)].map((m) => m[1]).join(" ");
+    const mark = `<path fill="${hex}" d="${d}"${fit ? ` transform="${fit}"` : ""}/>`;
+    writeFileSync(join(out, `${host}.svg`), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="64" height="64">${back}${mark}</svg>`);
+    hosts.push(host);
+  }
+  return hosts;
+}
+
 /** Writes every icon; returns the list of ids. */
 export function writeIcons(root, out) {
   mkdirSync(out, { recursive: true });

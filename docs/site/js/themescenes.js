@@ -52,7 +52,7 @@ const I = {
   search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', play: '<path d="M7 4l13 8-13 8z"/>', prev: '<path d="M18 5l-9 7 9 7zM6 5v14"/>', next: '<path d="M6 5l9 7-9 7zM18 5v14"/>', sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>',
   doc: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>', heart: '<path d="M12 20s-7-4.5-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.5-7 10-7 10z"/>',
 };
-const ic = (k, sw = 1.8) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k]}</svg>`;
+const ic = (k, sw = 1.8) => `<svg data-ic="${k}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k]}</svg>`;
 
 // The Lens mark drawn small (a ring with a highlight), used where an OS would put its logo.
 const lensMark = (c = "currentColor") => `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="${c}" stroke-width="2.6"/><circle cx="9" cy="9" r="2.4" fill="${c}"/></svg>`;
@@ -492,7 +492,7 @@ ${[["My Files", 24, 26, "linear-gradient(160deg,#ffe9a6,#f0b73b)"], ["Web", 24, 
 .ts-gel { background: #2b6fd0; font: 13px "Lucida Grande", "Helvetica Neue", "Segoe UI", sans-serif; color: #111; }
 .ts-gel .menu { position: absolute; inset: 0 0 auto; height: 24px; display: flex; align-items: center; gap: 18px; padding: 0 14px; background: linear-gradient(180deg, #fff, #e8e8e8 60%, #d8d8d8); box-shadow: 0 1px 3px rgb(0 0 0 / .4); font-size: 13.5px; }
 .ts-gel .menu svg { width: 16px; height: 16px; color: #2f7de1; } .ts-gel .menu b { font-weight: 700; } .ts-gel .menu .r { margin-left: auto; }
-.ts-gel .gw { position: absolute; border-radius: 9px 9px 6px 6px; overflow: hidden; box-shadow: 0 0 0 1px rgb(0 0 0 / .35), 0 16px 40px rgb(0 0 0 / .45); background: repeating-linear-gradient(180deg, #f2f2f2 0 2px, #e6e6e6 2px 4px); }
+.ts-gel .gwin { position: absolute; border-radius: 9px 9px 6px 6px; overflow: hidden; box-shadow: 0 0 0 1px rgb(0 0 0 / .35), 0 16px 40px rgb(0 0 0 / .45); background: repeating-linear-gradient(180deg, #f2f2f2 0 2px, #e6e6e6 2px 4px); }
 .ts-gel .gt { height: 24px; display: flex; align-items: center; justify-content: center; position: relative; font-size: 13px; background: linear-gradient(180deg, #f6f6f6, #d4d4d4); border-bottom: 1px solid #9c9c9c; }
 .ts-gel .lights { position: absolute; left: 8px; display: flex; gap: 7px; } .ts-gel .lights i { width: 13px; height: 13px; border-radius: 50%; position: relative; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .35), 0 1px 1px rgb(0 0 0 / .2); }
 .ts-gel .lights i::before { content: ""; position: absolute; left: 2px; right: 2px; top: 1px; height: 6px; border-radius: 50%; background: linear-gradient(rgb(255 255 255 / .95), rgb(255 255 255 / .1)); }
@@ -524,11 +524,11 @@ ${range(7, (i) => `<path d="M-100 ${300 + i * 40} C 300 ${120 + i * 70}, 700 ${6
 </svg>
 <div class="menu">${lensMark("#2f7de1")}<b>Files</b><span>File</span><span>Edit</span><span>View</span><span>Go</span><span>Window</span><span>Help</span><span class="r">Tue 4:20 PM</span></div>
 <div class="hd"><i></i>Macintosh&nbsp;HD</div>
-<div class="gw" style="left:150px;top:70px;width:600px;height:440px"><div class="gt"><span class="lights"><i></i><i></i><i></i></span>Themes</div>
+<div class="gwin" style="left:150px;top:70px;width:600px;height:440px"><div class="gt"><span class="lights"><i></i><i></i><i></i></span>Themes</div>
 <div class="list"><div class="lh"><span>Name</span><span>Date Modified</span><span>Size</span></div>${[["Gel Candy.lenstheme", "Today, 4:12 PM", "1 KB", 1], ["Graphite Day.lenstheme", "Yesterday", "1 KB"], ["Brushed Steel.lenstheme", "28 Nov", "1 KB"], ["Blueberry.lenstheme", "27 Nov", "1 KB"], ["Tangerine.lenstheme", "26 Nov", "1 KB"], ["Wallpapers", "20 Nov", "--"], ["Sounds", "18 Nov", "--"], ["Read Me", "1 Nov", "4 KB"], ["Icons", "1 Nov", "--"], ["Old looks", "30 Oct", "--"]].map(([n, d, s, sel]) => `<div class="lr${sel ? " sel" : ""}"><span>${n}</span><span>${d}</span><span>${s}</span></div>`).join("")}</div>
 <div style="display:flex;justify-content:flex-end;gap:10px;padding:0 14px"><span class="gelbtn">Cancel</span><span class="gelbtn def">Apply</span></div>
 <div class="scroll"><i></i></div></div>
-<div class="gw" style="left:790px;top:380px;width:400px;height:250px"><div class="gt"><span class="lights"><i></i><i></i><i></i></span>Gel Candy</div>
+<div class="gwin" style="left:790px;top:380px;width:400px;height:250px"><div class="gt"><span class="lights"><i></i><i></i><i></i></span>Gel Candy</div>
 <div style="padding:18px;display:flex;gap:18px;align-items:center"><div style="width:96px;height:96px;border-radius:22px;background:radial-gradient(circle at 50% 25%,#e7f3ff,#5aa4f7 45%,#1b5fc9);box-shadow:inset 0 0 0 1px rgb(0 0 0 / .25),0 6px 14px rgb(0 0 0 / .35);position:relative"><i style="position:absolute;left:10px;right:10px;top:6px;height:40px;border-radius:18px 18px 50% 50%;background:linear-gradient(rgb(255 255 255 / .9),rgb(255 255 255 / 0))"></i></div><div><b style="font-size:15px">Gel Candy</b><br><span style="color:#555">Blue gel, pinstripes, a glass dock.</span><br><br><span class="gelbtn def">Share…</span></div></div></div>
 <div class="shelf"><div class="docki">${[["folder", "#7fc4ff", "#1f6fd8", ""], ["globe", "#8fd8ff", "#1b7fd0", ""], ["mail", "#b4dcff", "#3d7fd0", "mid"], ["music", "#ffffff", "#7ec4ff", "big"], ["image", "#ffd27a", "#e37b14", "mid"], ["chat", "#9ef0a2", "#2aa84a", ""], ["gear", "#d8d8d8", "#7a7a7a", ""]].map(([i, a, b, s]) => `<i class="${s}" style="--a:${a};--b:${b}">${ic(i, 2.2)}</i>`).join("")}</div></div>
 `,
@@ -622,12 +622,12 @@ ${grain("ds-gr", 0.9, 0.1)}
 <pre class="big">${blockText("LENS 80").join("\n")}</pre>
 <pre class="dim">───────────────────────────────────────────────────────────</pre>
 <div class="grid2"><pre>
- <span class="inv"> 1 THEMES     </span>
-   2 FILES
-   3 MUSIC
-   4 SNIP
-   5 SETTINGS
-   6 SHUT DOWN</pre><pre>
+ <span class="mi inv"> 1 THEMES     </span>
+  <span class="mi"> 2 FILES      </span>
+  <span class="mi"> 3 MUSIC      </span>
+  <span class="mi"> 4 SNIP       </span>
+  <span class="mi"> 5 SETTINGS   </span>
+  <span class="mi"> 6 SHUT DOWN  </span></pre><pre>
  CPU  <span class="bar" style="width:150px"></span> 42%
  MEM  <span class="bar" style="width:90px"></span> 26%
  NET  <span class="bar" style="width:200px"></span> 58%
@@ -978,6 +978,10 @@ ${grain("rb-gr", 1.1, 0.35, "multiply")}
 
 /** CSS shared by every scene: canvas, pausing off-stage, and the keyframes. */
 export const SCENE_BASE_CSS = `
+/* The art keeps one look in light and dark: it starts from browser defaults and the page's dark type, and
+   the page's own rules (pre, p, .bar, .hero, .grid...) stay out. */
+.tsc :where(*:not(svg, svg *)), .tsc :where(*:not(svg, svg *))::before, .tsc :where(*:not(svg, svg *))::after { all: revert; }
+.tsc { color: #f4f4f5; font: 16px/1.6 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif; letter-spacing: normal; text-align: left; -webkit-font-smoothing: antialiased; }
 .tsc { position: absolute; left: 0; top: 0; width: 1280px; height: 800px; overflow: hidden; transform-origin: 0 0; transform: scale(var(--k, 1)); contain: strict; isolation: isolate; }
 .tsc *, .tsc *::before, .tsc *::after { box-sizing: border-box; }
 .tsc svg { display: block; }
