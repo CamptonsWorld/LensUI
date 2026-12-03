@@ -753,7 +753,11 @@ unsafe fn read_batch(flush: bool, asks: &[ReadJob]) -> ReadDone {
             let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
             let map = last.get_or_insert_with(HashMap::new);
             if map.get(&a.key) != Some(&line) {
-                trace(|| format!("read key={} {}: {line}", a.key, if a.visible { "through" } else { "hidden" }));
+                let how = match &big {
+                    Some((_, bw)) => format!("box {bw}x{} at {bx0},{by0}, {} reads", by1 - by0, asks.len()),
+                    None => "alone".to_string(),
+                };
+                trace(|| format!("read key={} {} at {},{} ({how}): {line}", a.key, if a.visible { "through" } else { "hidden" }, a.x, a.y));
                 map.insert(a.key, line);
             }
         }

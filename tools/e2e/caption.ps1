@@ -149,6 +149,10 @@ public static class Cap {
           var row = new int[w];
           for (int x = 0; x < w; x++) row[x] = bmp.GetPixel(46 + x, y).ToArgb() & 0xFFFFFF;
           int mo = Mode(row), me = Median(strip);
+          // A strip that isn't one colour (a gradient, a tab edge, an icon) is no reference: the
+          // overlay can't match it and the row says nothing either way.
+          int near = 0; foreach (var c in strip) if (D(c, me) <= 4) near++;
+          if (near * 10 < sw * 6) continue;
           int d = D(mo, me);
           if (d > worst) { worst = d; wy = y; wo = mo; ws = me; runs = Runs(strip); }
           if (d > 2) bad++; rows++;
