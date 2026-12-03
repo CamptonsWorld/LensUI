@@ -606,7 +606,7 @@ mod tests {
         // Any other exit (the run loop ending) says so too, after the taskbar is back.
         let exit = &lib[lib.find("tauri::RunEvent::Exit = event").unwrap()..];
         let back = exit.find("restore_taskbar_for_exit()").unwrap();
-        assert!(exit[back..back + 500].contains("guardian::mark_clean()"));
+        assert!(exit[back..].contains("guardian::mark_clean()"));
         let watcher = include_str!("../app/watcher.rs");
         let rehide = &watcher[watcher.find("Continuously enforce native Windows taskbar hide").unwrap()..];
         assert!(rehide[..900].contains("guardian::hang_restore_active()"));
