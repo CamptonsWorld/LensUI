@@ -496,7 +496,7 @@ export const Studio: React.FC<StudioProps> = ({ info, settings, ai, area, fill, 
   return (
     <>
       {fill ? null : <div className="snip-studio-backdrop" onPointerDown={() => popover && setPopover(null)} />}
-      <div className={`snip-studio${fill ? " fill" : ""}${compact ? " compact" : ""}`} style={{ left, top, width: studioW, height: studioH }} role="dialog" aria-label="Lens Snip studio">
+      <div className={`snip-studio${fill ? " fill" : ""}${compact ? " compact" : ""}`} style={{ left, top, width: studioW, height: studioH }} role="dialog" aria-label={`Lens Snip studio, ${info.w} × ${info.h}`} data-snip-size={`${info.w} × ${info.h}`}>
         <div className="snip-toolbar" role="toolbar" aria-label="Annotate">
           {TOOLS.filter((t) => t.main).map((t) => (
             <Tip key={t.id} text={`${t.label} (${t.key})`} below>
