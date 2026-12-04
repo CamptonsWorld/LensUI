@@ -946,6 +946,53 @@ if (params.get("help") === "1") {
     chat.push(m);
     return m;
   };
+  // The Pet lab (?petLab=1 opens it with the map on; ?petRoamer=orb lets the Lens orb roam; ?petLayer=top).
+  const labOn = !!params.get("petLab");
+  if (config.pet) {
+    if (params.get("petRoamer")) config.pet.roamer = params.get("petRoamer");
+    if (params.get("petLayer")) config.pet.layer = params.get("petLayer");
+    if (params.get("petReach")) config.pet.reach = params.get("petReach");
+    if (params.get("petNotify")) config.pet.notify = params.get("petNotify");
+  }
+  const lab = { on: labOn, display: 1, map: labOn };
+  const labDisplays = [
+    { index: 0, x: 0, y: 0, w: 2560, h: 1440, home: true },
+    { index: 1, x: 2560, y: 0, w: 1920, h: 1080, home: false },
+  ];
+  const labState = () => ({ ...lab, displays: labDisplays });
+  handlers.pet_lab_state = labState;
+  handlers.pet_lab_open = () => ((lab.on = true), labState());
+  handlers.pet_lab_set = (a: any) => {
+    if (typeof a?.display === "number") lab.display = a.display;
+    if (typeof a?.map === "boolean") lab.map = a.map;
+    (globalThis as any).__lensEmit?.("pet://lab", { on: lab.on, map: lab.map });
+    return labState();
+  };
+  handlers.pet_lab_close = () => ((lab.on = false), null);
+  handlers.pet_lab_peek = () => ({ on: lab.on, map: lab.map, dockShown: params.get("petDock") !== "hidden" });
+  handlers.pet_notify_sample = () => {
+    (globalThis as any).__lensEmit?.("pet://notify", { app: "Lens", title: "Your timer is done" });
+    return null;
+  };
+  handlers.pet_layer = () => null;
+  handlers.pet_do = (a: any) => {
+    (globalThis as any).__lensEmit?.("pet://do", { move: a?.move });
+    return a?.move ?? null;
+  };
+  // A world for the pet window: the Dock at the bottom centre, the Top Bar, two windows to climb.
+  handlers.pet_world = () => {
+    const w = window.innerWidth, h = window.innerHeight;
+    return {
+      label: "pet-main", width: w, height: h, scale: window.devicePixelRatio || 1,
+      work: { x: 0, y: 0, w, h },
+      dock: { x: Math.round(w * 0.3), y: h - 76, w: Math.round(w * 0.4), h: 64 },
+      topBar: { x: 0, y: 0, w, h: 32 },
+      windows: [
+        { x: 80, y: Math.round(h * 0.3), w: Math.round(w * 0.32), h: Math.round(h * 0.42) },
+        { x: Math.round(w * 0.62), y: Math.round(h * 0.18), w: Math.round(w * 0.3), h: Math.round(h * 0.36) },
+      ],
+    };
+  };
   const dnd = params.get("petEnv") === "dnd";
   handlers.pet_env = () => ({ fullscreen: false, game: false, locked: false, presenting: false, dnd, meeting: false, focus: false, onBattery: false, batterySaver: false, reducedMotion: false, idleMs: 0 });
 }

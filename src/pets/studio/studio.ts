@@ -26,6 +26,34 @@ export const LEVEL_COPY: Record<PetLevel, string> = {
   showtime: "Roams every display it may visit, climbs windows and plays. Still steps aside in games and meetings.",
 };
 
+/** What each layer means, in a line (Settings › Pets and the Pet lab). */
+export const LAYER_COPY: Record<PetSettings["layer"], string> = {
+  free: "In front of your apps. It can slip behind the Dock and pop up onto it.",
+  front: "Always in front of your apps and the Dock.",
+  top: "Over everything, Lens's pop-outs and other overlays too.",
+};
+
+/** Where it roams, least to most on your screen (pets.md §12.1). */
+export const REACH_CARDS: { id: PetSettings["reach"]; label: string; line: string }[] = [
+  { id: "dock", label: "On the Dock", line: "Walks the Dock, naps on it, and hides when the Dock does." },
+  { id: "bottom", label: "Along the bottom", line: "Wanders the bottom of your desktop, hops on the Dock, sits for a while." },
+  { id: "everywhere", label: "Everywhere", line: "Climbs your windows, walks the Top Bar and plays all over." },
+];
+
+/** How lively each card makes it (the level the card sets, §12.1). */
+export const REACH_LEVEL: Record<PetSettings["reach"], PetSettings["level"]> = { dock: "lively", bottom: "lively", everywhere: "showtime" };
+
+export const NOTIFY_OPTIONS: { id: PetSettings["notify"]; label: string }[] = [
+  { id: "off", label: "Nothing" },
+  { id: "lens", label: "From Lens" },
+  { id: "all", label: "Everything" },
+];
+export const NOTIFY_COPY: Record<PetSettings["notify"], string> = {
+  off: "No bubbles. It still shows when Lens Magic is working.",
+  lens: "A one-line bubble for Lens's own notifications: timers, your calendar, Lens Magic waiting for your OK.",
+  all: "Also apps asking for attention, like a new chat message. Never during Do Not Disturb, games or meetings.",
+};
+
 export const LEVEL_OPTIONS: { id: PetLevel; label: string }[] = PET_LEVELS.map((id) => ({ id, label: LEVEL_LABEL[id] }));
 
 /** The poses the studio's strip lets you scrub through. */
@@ -50,6 +78,10 @@ export function petSettingsOf(saved: Partial<PetSettings> | null | undefined): P
     level: PET_LEVELS.includes(s.level as PetLevel) ? (s.level as PetLevel) : DEFAULT_PET_SETTINGS.level,
     zoom: Math.max(0, Math.min(4, Math.round(Number(s.zoom ?? 0)) || 0)),
     displays: s.displays === "all" ? "all" : "home",
+    layer: s.layer === "front" || s.layer === "top" ? s.layer : "free",
+    roamer: s.roamer === "orb" ? "orb" : "pet",
+    reach: s.reach === "bottom" || s.reach === "everywhere" ? s.reach : "dock",
+    notify: s.notify === "off" || s.notify === "all" ? s.notify : "lens",
   };
 }
 

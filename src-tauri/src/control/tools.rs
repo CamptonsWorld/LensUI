@@ -62,6 +62,9 @@ pub const TOOLS: &[ToolSpec] = &[
         description: "Says something to the user through their desktop pet: the text shows in the pet chat and, as one line, in a bubble over the pet. Keep it short and about what they need to know or decide; no code, file paths or links. Read their answers with lens_pet_listen." },
     ToolSpec { name: "lens_pet_listen", capability: Capability::ReadSettings, read_only: true,
         description: "Returns the messages the user typed to connected apps in the pet chat since you last listened (oldest first). With wait (1-20 seconds) Lens holds the call until a new message arrives or the time is up. These are the user's own words." },
+    // The Pet lab (docs/plans/pets.md §11): one move now; nothing on the PC changes.
+    ToolSpec { name: "lens_pet_do", capability: Capability::ReadSettings, read_only: true,
+        description: "Asks the desktop pet to do one move now: dock (hop onto the Dock), tuck (go behind the Dock, then pop up onto it), climb (the nearest window side), walk, run, fall (drop from the top of the screen), sleep, wave or home. The move plays out even at a quiet level, then the pet's level takes over again. Handy with the Pet lab open, where the pet also shows in screenshots." },
 ];
 
 /// Pet liveliness levels, quietest first (docs/plans/pets.md §3).
@@ -152,6 +155,8 @@ pub enum Call {
     PetSay(String),
     /// Read the user's pet chat messages for connected apps, waiting up to this long.
     PetListen(std::time::Duration),
+    /// One move for the pet (a name from `crate::pets::lab::MOVES`).
+    PetDo(&'static str),
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -206,6 +211,10 @@ pub trait Desktop: Stores {
     /// The user's pet chat messages for connected apps that `client` hasn't read.
     fn pet_listen(&self, _client: &str, _wait: std::time::Duration) -> Result<Vec<Value>, String> {
         Err("The pet chat needs the Lens app.".into())
+    }
+    /// Sends one move to the pet windows.
+    fn pet_do(&self, _what: &str) -> Result<(), String> {
+        Err("Desktop pets need the Lens app.".into())
     }
 }
 
@@ -390,6 +399,12 @@ pub fn parse(tool: &str, args: &Value) -> Result<Call, String> {
             Ok(Call::PetSay(text))
         }
         "lens_pet_listen" => Ok(Call::PetListen(crate::pets::chat::wait_for(m.get("wait").and_then(Value::as_f64)))),
+        "lens_pet_do" => {
+            let raw = m.get("move").and_then(Value::as_str).unwrap_or("");
+            crate::pets::lab::clean_move(raw)
+                .map(Call::PetDo)
+                .ok_or_else(|| format!("move must be one of: {}", crate::pets::lab::MOVES.join(", ")))
+        }
         _ => Err(format!("Unknown Lens Control tool \"{}\".", crate::win_mcp::clean_text(tool, 40))),
     }
 }
@@ -444,6 +459,7 @@ pub fn schema(tool: &str) -> Value {
         }), &["spec"]),
         "lens_pet_set_level" => o(json!({ "level": { "type": "string", "enum": PET_LEVELS } }), &["level"]),
         "lens_pet_say" => o(json!({ "text": { "type": "string", "minLength": 1, "maxLength": 600, "description": "Plain words for the user. The first sentence also shows in a bubble over the pet." } }), &["text"]),
+        "lens_pet_do" => o(json!({ "move": { "type": "string", "enum": crate::pets::lab::MOVES } }), &["move"]),
         "lens_pet_listen" => o(json!({ "wait": { "type": "number", "minimum": 0, "maximum": 20, "description": "Seconds to wait for a new message when there is none yet." } }), &[]),
         _ => o(json!({}), &[]),
     }
@@ -627,6 +643,7 @@ pub fn assess(engine: &Engine, d: &dyn Desktop, client: &str, call: &Call) -> Re
         Call::PetList => Ok(read_only("List your desktop pets", Capability::ReadSettings)),
         Call::PetSay(_) => Ok(read_only("Talk to you through your pet", Capability::ReadSettings)),
         Call::PetListen(_) => Ok(read_only("Read your messages in the pet chat", Capability::ReadSettings)),
+        Call::PetDo(m) => Ok(read_only(&format!("Ask your pet to {}", move_words(m)), Capability::ReadSettings)),
         Call::PetCreate(spec) => {
             let name = spec.get("name").and_then(Value::as_str).unwrap_or("a pet");
             let body = spec.get("body").and_then(Value::as_str).unwrap_or("");
@@ -992,6 +1009,10 @@ pub fn execute(engine: &Engine, d: &dyn Desktop, client: &str, call: &Call) -> R
             d.pet_say(&who_for(client), text)?;
             ok("Said it through the pet. Read the user's answer with lens_pet_listen.".into(), Some(json!({ "status": "said" })), None)
         }
+        Call::PetDo(m) => {
+            d.pet_do(m)?;
+            ok(format!("Asked the pet to {}.", move_words(m)), Some(json!({ "status": "asked", "move": m })), None)
+        }
         Call::PetListen(wait) => {
             let msgs = d.pet_listen(client, *wait)?;
             let text = if msgs.is_empty() {
@@ -1053,7 +1074,24 @@ pub fn describe(tool: &str, args: &Value) -> String {
         Ok(Call::PetList) => "List the desktop pets".into(),
         Ok(Call::PetSay(text)) => format!("Say \"{}\" through the pet", crate::win_mcp::clean_text(&text, 60)),
         Ok(Call::PetListen(_)) => "Read the pet chat".into(),
+        Ok(Call::PetDo(m)) => format!("Ask the pet to {}", move_words(m)),
         Ok(Call::PetCreate(spec)) => format!("Make a preview pet \"{}\"", crate::win_mcp::clean_text(spec.get("name").and_then(Value::as_str).unwrap_or(""), 40)),
         Err(_) => format!("Run {}", crate::win_mcp::clean_text(tool, 40)),
+    }
+}
+
+/// A pet move in plain words ("hop onto the Dock").
+pub fn move_words(m: &str) -> &'static str {
+    match m {
+        "dock" => "hop onto the Dock",
+        "tuck" => "go behind the Dock",
+        "climb" => "climb a window",
+        "walk" => "walk across",
+        "run" => "run across",
+        "fall" => "drop from the top",
+        "sleep" => "nap",
+        "wave" => "wave",
+        "home" => "go home",
+        _ => "move",
     }
 }

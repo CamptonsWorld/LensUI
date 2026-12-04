@@ -437,6 +437,10 @@ impl Desktop for LensDesktop {
         Ok(())
     }
 
+    fn pet_do(&self, what: &str) -> Result<(), String> {
+        crate::pets::lab::send_move(&self.app, what).map(|_| ())
+    }
+
     fn pet_listen(&self, client: &str, wait: std::time::Duration) -> Result<Vec<Value>, String> {
         let msgs = crate::pets::chat::listen(client, wait);
         Ok(msgs.iter().map(|m| json!({ "text": m.text, "at": m.at })).collect())
