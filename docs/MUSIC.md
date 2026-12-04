@@ -16,7 +16,7 @@ One now-playing layer for **every app that shows up in Windows' media controls**
 | Playlists in the sidebar | — | ✓ `GET /me/playlists` | — |
 | Like | ✓ "Liked" in Lens, kept on this PC | ✓ also saved in Spotify (`PUT/DELETE /me/library`) | ✓ "Liked" in Lens |
 | "More by" artist | — | ✓ `GET /artists/{id}/albums` | — |
-| Right column shows | Your songs: "Played before" and "Liked" (local) | Spotify's queue | Your songs |
+| Right column shows | "Played before" (local) | Spotify's queue ("Playing next") | "Played before" |
 
 Apple Music has no public Windows API for Lens to use, so it's "now playing via Windows" only; users who want Apple Music itself themed can use Cider (a third-party client with its own themes).
 
@@ -88,14 +88,14 @@ case "nowplaying": root.render(<NowPlayingView onClose={() => getCurrentWindow()
 ```
 Open it with `invoke("open_surface", { label: "nowplaying" })`.
 
-**Layout (2026-12-04, Campton: "undraggable with no way to close it… no redundancies, easy to track and find").** Each thing shows in one place:
+**Layout (2026-12-04, Campton: "visual parity… be relentless… our iconography and aesthetic suite").** Three parts on a near-black window, each list in one place:
 
-- **Title bar** (`TitleBar`): the whole row is the drag area (`data-tauri-drag-region`; double-click maximises), "Lens Music", where it's playing from (a pill picker when more than one app plays) and the Lens traffic lights in the person's Window Buttons style and order. It shows in every mode, including "Nothing is playing", so the window can always be moved and closed.
-- **Hero**: the song, its artists, a "Synced lyrics" chip, and the song's own actions as raised buttons: Like (every player; `src/music/localLikes.ts` keeps up to 500 on this PC, and with a Spotify developer app connected it also saves in Spotify), Add to Shelf, Copy song.
-- **Library** (left): only with a Spotify developer app connected: playlists and "Played before" (never the song that is playing).
-- **Right column**: without a developer app, **Your songs** with two tabs, "Played before" and "Liked". With one, Spotify's real queue ("Up next"). The Sleep timer is a labelled button in its footer. Now Playing never asks anyone to make a Spotify developer app (2026-12-04, Campton: "it completely eliminates the use of Lens Music"); the steps live folded away under Settings › Music › Spotify › "For developers".
-- **Player bar**: Lyrics and Your songs (or Up next) toggles on the left; shuffle · previous · play · next · repeat in the middle, the play key wearing a ring that fills with the song's progress; volume, sound output and window size on the right; the seek bar underneath.
-- **One surface** (wave 1): no floating cards. Sections are split by hairlines, icons are white at stroke 2.4, secondary text stays at 90% / 76% white, and the title bar carries the small Lens Music mark (`LensMusicMark.tsx`, from the brand kit).
+- **Title bar** (`TitleBar`): the whole row is the drag area (`data-tauri-drag-region`; double-click maximises), the Lens Music mark, "Playing from …" and the Lens traffic lights in the person's Window Buttons style and order. It shows in every mode, including "Nothing is playing". In the compact mode (no rail) it also carries the app picker.
+- **Rail** (left, `Rail`): "Search your songs" (filters the stage's list), what the stage shows (Lyrics, Played before, Liked, with counts), **Playing in** (every app with a media session; pick one to control it) and, with a Spotify developer app connected, Playlists.
+- **Stage** (centre, rounded, tinted from the artwork): a toolbar (Sidebar, Add to Shelf, Copy song, Mini player, Full screen, the right column), the hero (cover, title, artists, chips for the app, album, length and synced lyrics; Play/Pause and Shuffle pills in the artwork's accent; Like), then the lyrics or a song list (index, cover, title, artist, album, app, length). Like works for every player: `src/music/localLikes.ts` keeps up to 500 on this PC, and with a Spotify developer app connected it also saves in Spotify.
+- **Player bar** (floats over the stage's foot): the seek line on top; shuffle · previous · play (the key wears the song's progress as a ring) · next · repeat, then Like and Lyrics; the song in the middle; volume, Sound output and Immersive on the right.
+- **Now playing column** (right): the song playing now, then **Playing next** (Spotify's queue, with a developer app) or **Played before** (switching to **Liked** while the stage lists Played before), and an end-time pill that opens the Sleep timer. Now Playing never asks anyone to make a Spotify developer app; the steps live folded away under Settings › Music › Spotify › "For developers".
+- Narrow windows drop the right column first (under 1180 px), then the rail (under 860 px).
 - **Dock pop-out**: while the window is open, the Dock's music card shows a "Lens Music" row with Minimize (`lens://music/window` → `minimize`) and Close (`hide_surface nowplaying`).
 
 Buttons and inputs are the shared raised buttons and pill inputs (`src/styles/raised.css`, DESIGN.md §4.2).
