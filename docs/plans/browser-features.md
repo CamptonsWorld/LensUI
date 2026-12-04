@@ -194,10 +194,13 @@ and the privacy table updated.
 
 ## Decisions
 
-- 2026-12-04: list ranked and waves proposed. **open:** Campton to confirm Wave 1 order and
-  whether the chosen-extensions idea (#12) is a yes.
-- **open:** SponsorBlock and Return YouTube Dislike data come from third-party servers; ship as
-  opt-ins, or leave out?
+- 2026-12-04: list ranked and waves proposed.
+- 2026-12-04, Campton: SponsorBlock and Return YouTube Dislike ship as opt-ins, off by default
+  (they send the video's id to outside servers).
+- 2026-12-04, Campton: YouTube video downloads go through Lens's existing yt-dlp setup and its
+  terms notice, off until the person turns them on. Never DRM.
+- 2026-12-04, Campton: yes to the short chosen list of extensions: uBlock Origin Lite, Dark Reader
+  and Bitwarden (unpacked, loaded with WebView2's extension support; Wave 2).
 
 ## Proof
 
