@@ -1,0 +1,625 @@
+/* Lens Apps: the window's frame (rail and page), the page head, and the Overview, Games, Themes
+   and Wallpapers sections. Lens tokens only; full-strength text (hierarchy from size and weight,
+   never from grey); colour only on what is on or selected; transform and opacity only.
+   One panel style for everything: a hairline, a faint ink fill and a top light, so tiles sit a
+   little proud of the page without a shadow or glow. */
+
+/* The frame: rail on the left, page on the right; one column under 760 px */
+.la-frame {
+  container: la-frame / inline-size;
+  min-width: 0;
+}
+.la-shell {
+  display: grid;
+  grid-template-columns: 184px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.la-shell > .la-nav {
+  position: sticky;
+  top: 0;
+}
+.la-main {
+  min-width: 0;
+}
+@container la-frame (max-width: 759px) {
+  .la-shell {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .la-shell > .la-nav {
+    position: static;
+  }
+}
+
+/* The page head: the section's name and, where it helps, one line */
+.la-page-head {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.la-page-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 24px;
+}
+.la-page-sub {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 17px;
+}
+
+/* Shared: the panel, the kicker, "See all", a section's own lede */
+.la-hero,
+.la-browse-tile,
+.la-picks,
+.la-look,
+.la-game,
+.la-arcade,
+.la-door,
+.la-backdrop {
+  border: 1px solid var(--lens-border);
+  background: rgb(var(--lens-ink) / 0.035);
+  box-shadow: inset 0 1px 0 rgb(var(--lens-ink) / 0.05);
+}
+.la-kicker {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.la-block-action {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.la-block-head:has(.la-block-action) .la-block-sub {
+  flex: 0 1 auto;
+}
+.la-see-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 32px;
+  margin: -8px -8px -8px 0;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--lens-fg);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--lens-dur-fast) var(--lens-ease-out);
+}
+.la-see-all:hover {
+  background: rgb(var(--lens-ink) / 0.07);
+}
+.la-sect {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.la-sect-lede {
+  margin: 0;
+  max-width: 760px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 17px;
+}
+
+/* Overview: main column and a 300 px right column once the page is 900 px wide */
+.la-ov {
+  container: la-ov / inline-size;
+  min-width: 0;
+}
+.la-ov-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.la-ov-main {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+@container la-ov (min-width: 900px) {
+  .la-ov-grid {
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: 20px;
+    align-items: start;
+  }
+  .la-ov-side {
+    position: sticky;
+    top: 0;
+  }
+}
+.la-ov-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* The feature: text on the left, the app's own thumbnail on the right */
+.la-hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: 18px;
+  align-items: center;
+  padding: 18px;
+  border-radius: 16px;
+  cursor: pointer;
+  outline: none;
+  transition: background var(--lens-dur-fast) var(--lens-ease-out), border-color var(--lens-dur-fast) var(--lens-ease-out);
+}
+.la-hero:hover {
+  background: rgb(var(--lens-ink) / 0.055);
+  border-color: rgb(var(--lens-ink) / 0.16);
+}
+.la-hero-text {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.la-hero-title {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 32px;
+}
+.la-hero-line {
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 18px;
+  max-width: 340px;
+}
+.la-hero-actions {
+  display: flex;
+  margin-top: 8px;
+}
+.la-hero-art {
+  min-width: 0;
+}
+.la-hero-art .la-thumb {
+  border-radius: 11px;
+  border: 1px solid var(--lens-border);
+}
+@container la-ov (max-width: 520px) {
+  .la-hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Browse: one compact tile per section */
+.la-browse {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+@container la-ov (max-width: 560px) {
+  .la-browse {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.la-browse-tile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  align-items: end;
+  gap: 8px 6px;
+  padding: 10px 12px 10px 10px;
+  border-radius: 12px;
+  color: var(--lens-fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--lens-dur-fast) var(--lens-ease-out), border-color var(--lens-dur-fast) var(--lens-ease-out);
+}
+.la-browse-tile:hover {
+  background: rgb(var(--lens-ink) / 0.07);
+  border-color: rgb(var(--lens-ink) / 0.16);
+}
+.la-browse-icon,
+.la-door-icon,
+.la-game-art {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--lens-border);
+  background: rgb(var(--lens-ink) / 0.06);
+  color: var(--lens-fg);
+}
+.la-browse-tile .la-browse-icon {
+  grid-column: 1 / -1;
+}
+.la-browse-label {
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Picks: the right column */
+.la-picks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 10px 10px;
+  border-radius: 14px;
+}
+.la-picks > .la-block-head {
+  padding: 0 4px;
+}
+.la-picks-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.la-pick {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 52px;
+  padding: 0 4px 0 6px;
+  border-radius: 10px;
+  cursor: pointer;
+  outline: none;
+  min-width: 0;
+  transition: background var(--lens-dur-fast) var(--lens-ease-out);
+}
+.la-pick:hover {
+  background: rgb(var(--lens-ink) / 0.06);
+}
+.la-pick-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: 1;
+  min-width: 0;
+}
+.la-pick-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.la-pick-line {
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.la-pick .la-pill-plugin {
+  min-width: 64px;
+}
+
+/* Lens Arcade: the right column's one feature card */
+.la-arcade-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 10px 10px;
+  border-radius: 14px;
+  border: 1px solid var(--lens-border);
+  background: rgb(var(--lens-ink) / 0.035);
+  box-shadow: inset 0 1px 0 rgb(var(--lens-ink) / 0.05);
+}
+.la-arcade-card-head {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 0 4px;
+}
+.la-arcade-card-title {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 20px;
+}
+.la-arcade-card .la-pick {
+  height: 44px;
+  cursor: default;
+}
+.la-arcade-card > .la-see-all {
+  align-self: flex-start;
+  margin: 0;
+}
+.la-arcade-card .la-pick:hover {
+  background: none;
+}
+
+/* Looks: Themes' grid and the Overview's row */
+.la-looks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
+  gap: 10px;
+}
+.la-looks-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+@container la-ov (max-width: 480px) {
+  .la-looks-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.la-look {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 8px 10px;
+  border-radius: 14px;
+  min-width: 0;
+}
+.la-look-preview {
+  display: block;
+  border-radius: 9px;
+  overflow: hidden;
+  border: 1px solid var(--lens-border);
+}
+.la-look-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 48px;
+  padding: 0 2px;
+}
+.la-look-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 16px;
+}
+.la-look-line {
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 15px;
+}
+.la-look-btn {
+  align-self: flex-start;
+  margin-left: 2px;
+}
+.la-look-compact {
+  gap: 6px;
+  padding: 6px 6px 8px;
+  color: var(--lens-fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--lens-dur-fast) var(--lens-ease-out), border-color var(--lens-dur-fast) var(--lens-ease-out);
+}
+.la-look-compact:hover {
+  background: rgb(var(--lens-ink) / 0.07);
+  border-color: rgb(var(--lens-ink) / 0.16);
+}
+.la-look-compact .la-look-name {
+  padding: 0 2px;
+  font-size: 11.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Games */
+.la-arcade {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 16px 18px;
+  border-radius: 16px;
+}
+.la-arcade-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.la-arcade-title {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 24px;
+}
+.la-arcade-line {
+  font-size: 12px;
+  font-weight: 500;
+}
+.la-arcade-ways {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.la-arcade-ways li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.la-games {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+}
+.la-game {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+  gap: 10px 12px;
+  padding: 14px;
+  border-radius: 14px;
+  min-width: 0;
+}
+.la-game-art {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+}
+.la-game-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.la-game-name {
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 18px;
+}
+.la-game-line {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 17px;
+}
+.la-game-how {
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 15px;
+}
+.la-game-play {
+  grid-column: 2;
+  justify-self: start;
+  min-width: 76px;
+}
+
+/* Wallpapers: the three doors, the living wallpapers and Backdrop Lab's presets */
+.la-doors {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+}
+.la-door {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+  gap: 10px 12px;
+  padding: 14px;
+  border-radius: 14px;
+  min-width: 0;
+}
+.la-door .la-door-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+}
+.la-door-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.la-door-name,
+.la-living-name {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 17px;
+}
+.la-door-line,
+.la-living-line {
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 16px;
+}
+.la-door-btn {
+  grid-column: 2;
+  justify-self: start;
+}
+.la-living {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 4px 16px;
+}
+.la-living-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 4px;
+  min-height: 52px;
+  box-sizing: border-box;
+}
+.la-backdrops {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 8px;
+}
+.la-backdrop {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 6px 8px;
+  border-radius: 12px;
+  color: var(--lens-fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--lens-dur-fast) var(--lens-ease-out), border-color var(--lens-dur-fast) var(--lens-ease-out);
+}
+.la-backdrop:hover {
+  background: rgb(var(--lens-ink) / 0.07);
+  border-color: rgb(var(--lens-ink) / 0.16);
+}
+.la-bands {
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin-bottom: 6px;
+  border-radius: 7px;
+}
+.la-backdrop-name {
+  padding: 0 2px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+}
+.la-backdrop-group {
+  padding: 0 2px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+}
+
+/* Focus: the store's one ring */
+.la-hero:focus-visible,
+.la-browse-tile:focus-visible,
+.la-pick:focus-visible,
+.la-look-compact:focus-visible,
+.la-backdrop:focus-visible,
+.la-see-all:focus-visible,
+.la-look-btn:focus-visible,
+.la-game-play:focus-visible,
+.la-door-btn:focus-visible {
+  outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .la-hero,
+  .la-browse-tile,
+  .la-pick,
+  .la-look-compact,
+  .la-backdrop,
+  .la-see-all {
+    transition: none;
+  }
+}

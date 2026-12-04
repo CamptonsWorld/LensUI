@@ -102,7 +102,15 @@ src/apps/Gallery.tsx
 src/apps/LensApps.tsx
 src/apps/Library.tsx
 src/apps/pieces.tsx
+src/apps/PluginDetail.tsx
+src/apps/PluginPill.tsx
+src/apps/Plugins.tsx
 src/apps/visuals.tsx
+src/apps/Games.tsx
+src/apps/Overview.tsx
+src/apps/Themes.tsx
+src/apps/Wallpapers.tsx
+src/store/StoreNav.tsx
 src/browser/AgentPanel.tsx
 src/browser/AiPanel.tsx
 src/browser/ApprovalCard.tsx

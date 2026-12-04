@@ -185,6 +185,7 @@
       "publisher": "ArtCraft (storytold)",
       "homepage": "https://getartcraft.com/apps",
       "repo": "https://github.com/storytold/craft-launcher",
+      "author": "storytold",
       "install": {
         "method": "githubRelease",
         "repo": "storytold/craft-launcher",
@@ -255,6 +256,7 @@
       "publisher": "ArtCraft (storytold)",
       "homepage": "https://getartcraft.com/apps/photocraft",
       "repo": null,
+      "author": "storytold",
       "install": {
         "method": "via",
         "via": "craft-launcher",
@@ -339,6 +341,7 @@
       "publisher": "ArtCraft (storytold)",
       "homepage": "https://getartcraft.com/apps/vectorcraft",
       "repo": null,
+      "author": "storytold",
       "install": {
         "method": "via",
         "via": "craft-launcher",
@@ -417,6 +420,7 @@
       "publisher": "ArtCraft (storytold)",
       "homepage": "https://getartcraft.com/apps/filmcraft",
       "repo": null,
+      "author": "storytold",
       "install": {
         "method": "via",
         "via": "craft-launcher",
@@ -497,6 +501,7 @@
       "publisher": "ArtCraft (storytold)",
       "homepage": "https://getartcraft.com/apps/lightcraft",
       "repo": null,
+      "author": "storytold",
       "install": {
         "method": "via",
         "via": "craft-launcher",
@@ -577,6 +582,7 @@
       "publisher": "ArtCraft (storytold)",
       "homepage": "https://getartcraft.com/apps/pdfcraft",
       "repo": null,
+      "author": "storytold",
       "install": {
         "method": "via",
         "via": "craft-launcher",
@@ -655,6 +661,7 @@
       "publisher": "ArtCraft (storytold)",
       "homepage": "https://getartcraft.com/apps/effectcraft",
       "repo": null,
+      "author": "storytold",
       "install": {
         "method": "via",
         "via": "craft-launcher",
@@ -725,6 +732,7 @@
       "publisher": "ArtCraft (storytold)",
       "homepage": "https://getartcraft.com/apps/designcraft",
       "repo": null,
+      "author": "storytold",
       "install": {
         "method": "via",
         "via": "craft-launcher",
@@ -795,6 +803,7 @@
       "publisher": "ArtCraft (storytold)",
       "homepage": "https://getartcraft.com/apps/figcraft",
       "repo": null,
+      "author": "storytold",
       "install": {
         "method": "via",
         "via": "craft-launcher",
@@ -1128,6 +1137,7 @@
       "publisher": "ArtCraft (storytold)",
       "homepage": "https://getartcraft.com/apps/soundcraft",
       "repo": null,
+      "author": "storytold",
       "install": {
         "method": "via",
         "via": "craft-launcher",

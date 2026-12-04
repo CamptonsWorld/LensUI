@@ -103,8 +103,10 @@ export function digitsOf(n: number): string[] {
   return String(Math.max(0, Math.floor(n))).split("");
 }
 
-/** The standalone window's `&view=` parameter: "library" (also "updates") opens on the Library;
- *  anything else is Discover. */
-export function viewParam(v: string | null): "library" | undefined {
-  return v === "library" || v === "updates" ? "library" : undefined;
+/** The standalone window's `&view=` parameter: "library" (also "updates") opens on the Library,
+ *  "plugins" on the Plugins tab; anything else is Apps (internally "discover"). */
+export function viewParam(v: string | null): "library" | "plugins" | undefined {
+  if (v === "library" || v === "updates") return "library";
+  if (v === "plugins") return "plugins";
+  return undefined;
 }

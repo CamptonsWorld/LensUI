@@ -1,0 +1,107 @@
+/* The store's left rail (StoreNav). Lens tokens only; full-strength text (hierarchy from size and
+   weight); colour only on the selected row, through the accent tokens, as a selected tab has it.
+   In a container under 760 px (.la-frame) the rows lie in one scrollable line on top. */
+.la-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  color: var(--lens-fg);
+  font-family: var(--font-sans);
+}
+.la-nav-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 10px 0;
+  min-width: 0;
+}
+.la-nav-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.la-nav-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: none;
+  color: var(--lens-fg);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background var(--lens-dur-fast) var(--lens-ease-out), color var(--lens-dur-fast) var(--lens-ease-out);
+}
+.la-nav-row svg {
+  flex-shrink: 0;
+}
+.la-nav-row:hover {
+  background: rgb(var(--lens-ink) / 0.06);
+}
+.la-nav-row[aria-current="page"] {
+  color: var(--lens-on-accent-fill);
+  background: var(--lens-accent-fill);
+  /* A faint top light and a hairline: the selected row sits a little proud of the rail. */
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 0 0 1px rgb(var(--lens-ink) / 0.06);
+}
+.la-nav-row:focus-visible {
+  outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring);
+  outline-offset: 2px;
+}
+.la-nav-label {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+}
+.la-nav-badge {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10.5px;
+  font-weight: 700;
+  /* The one earned colour here: something is waiting for you. */
+  color: var(--lens-on-fg, var(--lens-pack-base));
+  background: var(--lens-link);
+}
+.la-nav-row[aria-current="page"] .la-nav-badge {
+  color: var(--lens-on-accent-fill);
+  background: none;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
+@container la-frame (max-width: 759px) {
+  .la-nav {
+    gap: 10px;
+  }
+  .la-nav-head {
+    padding: 0 2px;
+  }
+  .la-nav-rows {
+    flex-direction: row;
+    gap: 4px;
+    overflow-x: auto;
+    padding: 2px 2px 6px;
+    scrollbar-width: thin;
+  }
+  .la-nav-row {
+    height: 32px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .la-nav-row {
+    transition: none;
+  }
+}

@@ -25,17 +25,11 @@ import {
   type Pad,
   type Says,
   type Stars,
+  ARCADE_GAMES as GAMES,
+  type GameId,
 } from "./games";
 import "./arcade.css";
 import { oops, quiet } from "../ui/oops";
-
-type GameId = "stars" | "duel" | "says";
-
-const GAMES: { id: GameId; name: string; line: string; how: string }[] = [
-  { id: "stars", name: "Star Catcher", line: "Steer the ship, catch the stars, dodge the rocks. Up to 4 players.", how: "Stick or hand left and right" },
-  { id: "duel", name: "Paddle Duel", line: "Two phones, one ball. First to 7. Alone? Lens plays you.", how: "Stick or hand up and down" },
-  { id: "says", name: "Lens Says", line: "Watch the moves, then copy them. The best way to learn gestures.", how: "Flick the stick, press A, or swipe and pinch" },
-];
 
 interface Player {
   id: string;

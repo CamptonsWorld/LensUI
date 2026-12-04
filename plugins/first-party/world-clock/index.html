@@ -1,0 +1,92 @@
+<!-- Lens plugin by Campton: World Clock. Up to 4 cities; your picks are kept with "storage". -->
+<style>
+  body { height: 100vh; box-sizing: border-box; padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 8px; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
+  .lbl { font-size: 12px; font-weight: 700; }
+  .ctl { font: inherit; font-size: 11.5px; font-weight: 600; color: var(--lens-fg); min-height: 28px; box-sizing: border-box;
+         background: rgb(var(--lens-ink) / 0.06); border: 1px solid rgb(var(--lens-ink) / 0.14);
+         border-radius: min(var(--lens-radius, 8px), 10px); padding: 0 10px; cursor: pointer; }
+  .ctl:hover { background: rgb(var(--lens-ink) / 0.11); }
+  .ctl:focus-visible { outline: 2px solid var(--lens-accent-safe); outline-offset: 1px; }
+  select.ctl { flex: 1; min-width: 0; padding: 0 6px; }
+  select.ctl option { color: initial; }
+  #grid { flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+  .city { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .name { font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .time { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; }
+  .ap { font-size: 10.5px; font-weight: 650; letter-spacing: 0; margin-left: 2px; }
+  .day { font-size: 10.5px; font-weight: 500; }
+  .rm { min-height: 28px; padding: 0 8px; margin-top: 2px; align-self: flex-start; }
+</style>
+<div class="top" id="top"></div>
+<div id="grid" role="list"></div>
+<script>
+  const ZONES = [
+    ["Here", ""], ["London", "Europe/London"], ["New York", "America/New_York"], ["Tokyo", "Asia/Tokyo"],
+    ["Los Angeles", "America/Los_Angeles"], ["Chicago", "America/Chicago"], ["São Paulo", "America/Sao_Paulo"],
+    ["Paris", "Europe/Paris"], ["Berlin", "Europe/Berlin"], ["Lagos", "Africa/Lagos"], ["Dubai", "Asia/Dubai"],
+    ["Mumbai", "Asia/Kolkata"], ["Singapore", "Asia/Singapore"], ["Hong Kong", "Asia/Hong_Kong"],
+    ["Sydney", "Australia/Sydney"], ["Auckland", "Pacific/Auckland"],
+  ];
+  const NAME = new Map(ZONES.map(([n, z]) => [z, n]));
+  let picks = ["", "Europe/London", "America/New_York", "Asia/Tokyo"], editing = false;
+  const fmts = new Map();
+  function fmt(z, opts, locale) {
+    const k = z + (locale || "") + JSON.stringify(opts);
+    if (!fmts.has(k)) fmts.set(k, new Intl.DateTimeFormat(locale || [], Object.assign(z ? { timeZone: z } : {}, opts)));
+    return fmts.get(k);
+  }
+  function dayKey(z, d) { return fmt(z, { year: "numeric", month: "2-digit", day: "2-digit" }, "en-CA").format(d); }
+  function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function save() { lens.request("storage.set", { key: "zones", value: JSON.stringify(picks) }).catch(() => {}); }
+  function drawTop() {
+    const top = document.getElementById("top");
+    top.textContent = "";
+    if (editing && picks.length < 4) {
+      const sel = el("select", "ctl");
+      sel.setAttribute("aria-label", "Add a city");
+      sel.append(el("option", "", "Add a city"));
+      for (const [n, z] of ZONES) if (!picks.includes(z)) { const o = el("option", "", n); o.value = z; sel.append(o); }
+      sel.onchange = () => { if (sel.selectedIndex > 0) { picks.push(sel.value); save(); draw(); } };
+      top.append(sel);
+    } else top.append(el("span", "lbl", "World clock"));
+    const b = el("button", "ctl", editing ? "Done" : "Edit");
+    b.onclick = () => { editing = !editing; draw(); };
+    top.append(b);
+  }
+  function draw() {
+    drawTop();
+    const grid = document.getElementById("grid"), now = new Date(), here = dayKey("", now);
+    grid.textContent = "";
+    picks.forEach((z, i) => {
+      const c = el("div", "city");
+      c.setAttribute("role", "listitem");
+      c.append(el("span", "name", NAME.get(z) || z));
+      const t = el("span", "time");
+      for (const part of fmt(z, { hour: "numeric", minute: "2-digit" }).formatToParts(now)) {
+        if (part.type === "dayPeriod") t.append(el("span", "ap", part.value));
+        else if (part.value.trim()) t.append(part.value);
+      }
+      c.append(t);
+      if (editing) {
+        const rm = el("button", "ctl rm", "Remove");
+        rm.setAttribute("aria-label", "Remove " + (NAME.get(z) || z));
+        rm.onclick = () => { picks.splice(i, 1); save(); draw(); };
+        c.append(rm);
+      } else {
+        const d = dayKey(z, now);
+        c.append(el("span", "day", d === here ? "Today" : d > here ? "Tomorrow" : "Yesterday"));
+      }
+      grid.append(c);
+    });
+    if (!picks.length && !editing) grid.append(el("span", "name", "No cities yet. Press Edit to add one."));
+  }
+  lens.on("tick", () => { if (!editing) draw(); });
+  lens.request("storage.get", { key: "zones" })
+    .then((v) => {
+      try { const a = JSON.parse(v); if (Array.isArray(a)) picks = a.filter((z) => NAME.has(z)).slice(0, 4); } catch (e) {}
+      draw();
+    })
+    .catch(draw);
+  draw();
+</script>
