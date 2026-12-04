@@ -54,19 +54,12 @@ fn settings_path() -> PathBuf {
 }
 
 pub fn load_settings() -> TranscribeSettings {
-    std::fs::read_to_string(settings_path())
-        .ok()
-        .and_then(|t| serde_json::from_str(&t).ok())
-        .unwrap_or_default()
+    crate::keep::load(&settings_path())
 }
 
 pub fn save_settings(s: &TranscribeSettings) -> Result<(), String> {
     validate_settings(s)?;
-    let _ = std::fs::create_dir_all(lens_dir());
-    let text = serde_json::to_string_pretty(s).map_err(|e| e.to_string())?;
-    let tmp = settings_path().with_extension("json.tmp");
-    std::fs::write(&tmp, text).map_err(|e| e.to_string())?;
-    std::fs::rename(&tmp, settings_path()).map_err(|e| e.to_string())
+    crate::keep::save(&settings_path(), s)
 }
 
 /// Language codes whisper.cpp accepts are 2–3 letters, or "auto".

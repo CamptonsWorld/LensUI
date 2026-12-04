@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from "react";
 import ReactDOM from "react-dom/client";
 import "../../../src/styles/tokens.css";
 import "../../../src/styles/global.css";
+import "../../../src/styles/raised.css";
 import "../../../src/surfaces/ControlCenterSurface.css";
 import { useLensState } from "../../../src/hooks/useLensState";
 import { NowPlayingView } from "../../../src/music/NowPlaying";
@@ -63,6 +64,7 @@ const DockMock: React.FC<{ kind: "floating" | "taskbar" }> = ({ kind }) => (
       ))}
       <span style={{ width: 1, height: 28, background: "var(--lens-border)" }} />
       <MiniPlayer variant={kind === "floating" ? "dock" : "topbar"} fixed={{ now, position: 64_000 }} />
+      {kind === "floating" && <MiniPlayer variant="dock" hover fixed={{ now, position: 64_000 }} />}
       {kind === "taskbar" && <span style={{ marginLeft: "auto", fontSize: 12, opacity: 0.8 }}>3:09 PM</span>}
     </div>
   </div>
@@ -181,7 +183,7 @@ function App() {
   const mode = scene.includes("compact") ? "compact" : scene.includes("fullscreen") ? "fullscreen" : "expanded";
   return (
     <div style={{ position: "absolute", inset: 0 }}>
-      <NowPlayingView mode={mode} fixed={{ now: scene === "np-empty" ? { ...now, hasSession: false } : now, position: now.positionMs }} />
+      <NowPlayingView mode={mode} onClose={() => {}} fixed={{ now: scene === "np-empty" ? { ...now, hasSession: false } : now, position: now.positionMs }} />
     </div>
   );
 }

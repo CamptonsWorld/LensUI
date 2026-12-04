@@ -1,4 +1,4 @@
-// First-time hints (src/ui/hints.ts, src/ui/Hint.tsx): the Settings "Can't find a setting?" card
+// First-time hints (src/ui/hints.ts, src/ui/Hint.tsx): a hint card (first the Settings tip)
 // would not close. The backend's id check (src-tauri/src/guide/mod.rs valid_id) had no ':', so
 // every "hint:<id>" and "hint:off" was dropped on save and the card came straight back; stale
 // copies of the progress file in other panels could also undo a close.
@@ -116,8 +116,9 @@ describe("every hint in the app can be saved", () => {
   walk(join(import.meta.dir, ".."));
   const ids = files.flatMap((f) => [...readFileSync(f, "utf8").matchAll(/<Hint\s+id="([^"]+)"/g)].map((m) => m[1]));
 
-  test("the Settings, Command and Lens Magic hints are all found", () => {
-    expect(ids).toEqual(expect.arrayContaining(["settings-intro", "command-intro", "lens-magic-intro"]));
+  test("the Command and Lens Magic hints are found, and the Settings tip is gone", () => {
+    expect(ids).toEqual(expect.arrayContaining(["command-intro", "lens-magic-intro"]));
+    expect(ids).not.toContain("settings-intro");
   });
 
   test("each saved key passes the backend's id check", () => {
@@ -128,20 +129,10 @@ describe("every hint in the app can be saved", () => {
   });
 });
 
-describe("the Settings tip", () => {
-  const src = readFileSync(join(import.meta.dir, "../surfaces/ControlCenterSurface.tsx"), "utf8");
-  const hint = src.slice(src.indexOf('<Hint\n            id="settings-intro"'), src.indexOf("</Hint>", src.indexOf('id="settings-intro"')));
-  test("Ask the Guide opens the Guide", () => {
-    expect(hint).toContain('label: "Ask the Guide", onClick: () => void openGuide()');
-  });
+describe("the Guide", () => {
   test("the Guide opens when asked, even while it is off", () => {
     const drawer = readFileSync(join(import.meta.dir, "../guide/GuideDrawer.tsx"), "utf8");
     expect(drawer).toContain("enabled: true");
     expect(drawer).not.toContain("if (p.enabled) setOpen(true)");
-  });
-  test("the copy is short", () => {
-    const body = (hint.match(/\}\}\s*>\s*([\s\S]*)$/)?.[1] ?? "").trim();
-    expect(body.length).toBeGreaterThan(20);
-    expect(body.length).toBeLessThan(100);
   });
 });

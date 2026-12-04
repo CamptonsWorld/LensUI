@@ -13,15 +13,28 @@ interface WatchPlan {
   watch: boolean;
   games: boolean;
   sensitivity: number;
+  /** The Top Bar chip may spell out the moves once Lens is awake. */
+  hints?: boolean;
 }
+
+/** After waking, hints wait this long: someone who knows the moves is already moving. */
+const HINT_AFTER_MS = 600;
+/** Sliding a grab one tenth of a hand-size is one volume step (2 %). */
+const STEP_PER_HAND = 0.1;
 
 const LABELS: Record<string, string> = {
   desktop_next: "Next desktop",
   desktop_prev: "Previous desktop",
   overview: "Overview",
-  show_desktop: "Desktop",
-  play_pause: "Play / pause",
-  voice: "Listening",
+  show_desktop: "Show the desktop",
+  play_pause: "Play or pause",
+  next_track: "Next track",
+  prev_track: "Previous track",
+  mute: "Mute",
+  search: "Search",
+  launcher: "Launcher",
+  snip: "Snip",
+  voice: "Ask Lens",
 };
 
 /** Bundled with Lens (tools/gestures/fetch-model.mjs). */
@@ -58,9 +71,20 @@ export function GesturesSurface() {
     let practice = false;
     let pausedUntil = 0;
     const clf = new Classifier({ sensitivity: 3 });
+    let wokeAt = 0;
+    let hinting = false;
+    let sentSteps = 0;
+    let level: number | null = null;
 
     const state = (label?: string, note?: string) =>
-      invoke("gestures_state", { watching: !!stream, awake: clf.awake || plan.games, label: label ?? null, note: note ?? null }).catch(quiet);
+      invoke("gestures_state", {
+        watching: !!stream,
+        awake: clf.awake || plan.games,
+        label: label ?? null,
+        note: note ?? null,
+        level: clf.drag.active ? level : null,
+        hint: hinting && clf.awake,
+      }).catch(quiet);
 
     const stop = () => {
       window.clearTimeout(timer);
@@ -116,8 +140,33 @@ export function GesturesSurface() {
       }
       const was = clf.awake;
       const got: Gesture[] = clf.push(now, hand);
-      if (clf.awake !== was) state();
+      if (clf.awake !== was) {
+        wokeAt = now;
+        hinting = false;
+        state();
+      }
       for (const g of got) void handle(g);
+      // Hints appear only after a pause, and not in games or Practice.
+      if (clf.awake && !hinting && plan.hints !== false && !plan.games && !practice && now - wokeAt > HINT_AFTER_MS && !got.length) {
+        hinting = true;
+        state();
+      }
+      // A grab in progress: the volume follows the hand, a step at a time.
+      if (clf.drag.active && !plan.games && !practice) {
+        const steps = Math.trunc(clf.drag.dy / STEP_PER_HAND);
+        const delta = steps - sentSteps;
+        if (delta !== 0) {
+          sentSteps = steps;
+          invoke<number | null>("gestures_adjust", { steps: delta })
+            .then((v) => {
+              if (typeof v === "number" && clf.drag.active) {
+                level = v;
+                state("Volume");
+              }
+            })
+            .catch(quiet);
+        }
+      }
       if (plan.games || practice) {
         const c = hand ? palmCenter(hand) : [0.5, 0.5];
         // Mirrored, so moving your hand right moves things right.
@@ -130,6 +179,13 @@ export function GesturesSurface() {
 
     const handle = async (g: Gesture) => {
       if (g === "wake" || g === "sleep") return;
+      if (g === "grab" || g === "release") {
+        sentSteps = 0;
+        level = null;
+        if (g === "grab" && !plan.games && !practice) state("Volume");
+        else state();
+        return;
+      }
       if (g === "fist" && !plan.games) {
         // "Stop watching me": the camera goes off for 10 minutes.
         pausedUntil = Date.now() + 10 * 60_000;
@@ -152,7 +208,7 @@ export function GesturesSurface() {
       try {
         plan = await invoke<WatchPlan>("gestures_should_watch");
       } catch {
-        plan = { watch: false, games: false, sensitivity: 3 };
+        plan = { watch: false, games: false, sensitivity: 3, hints: true };
       }
       clf.setOptions({ sensitivity: plan.sensitivity, alwaysAwake: plan.games || practice });
       const want = (plan.watch || practice) && Date.now() >= pausedUntil;

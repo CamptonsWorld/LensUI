@@ -10,7 +10,6 @@ const FLYOUTS = [
   { surface: "widgets", size: [360, 680], hide: "widgets" },
   { surface: "launcher", size: [780, 640], hide: "launcher" },
   { surface: "desktopfolder", size: [420, 640], open: async (p) => p.evaluate(() => document.querySelector(".df-tab")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))) },
-  { surface: "nowplaying", size: [900, 600] },
 ];
 
 const server = await serve();
@@ -56,9 +55,34 @@ for (const f of FLYOUTS) {
   if (p0.length) failures.push(`${f.surface}: ${p0.join("; ")}`);
   await p.context().close();
 }
+// Now Playing is a window, not a pop-out: it carries a title bar to drag and the Lens traffic lights
+// instead of the ×, always shown (DESIGN.md §3.5, docs/MUSIC.md §2).
+{
+  const p = await openSurface(browser, server.base, { surface: "nowplaying", width: 900, height: 600, settle: 1200 });
+  await p.waitForTimeout(500);
+  const info = await p.evaluate(() => {
+    const bar = document.querySelector(".lm-titlebar");
+    const close = bar?.querySelector('.traffic-btn[aria-label="Close"]');
+    if (!bar || !close) return null;
+    const r = close.getBoundingClientRect();
+    const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return { drag: bar.hasAttribute("data-tauri-drag-region"), w: r.width, onTop: at === close || close.contains(at), opacity: Number(getComputedStyle(close).opacity) };
+  });
+  const p0 = [];
+  if (!info) p0.push("no title bar with a Close traffic light");
+  else {
+    if (!info.drag) p0.push("title bar is not a drag region");
+    if (info.w < 11) p0.push(`Close is only ${Math.round(info.w)} px`);
+    if (!info.onTop) p0.push("Close is covered by other content");
+    if (info.opacity < 0.9) p0.push("Close is hidden");
+  }
+  if (p.problems.errors.length) p0.push(`page error: ${p.problems.errors[0]}`);
+  if (p0.length) failures.push(`nowplaying: ${p0.join("; ")}`);
+  await p.context().close();
+}
 await browser.close();
 server.close();
-console.log(`[flyout-close] ${FLYOUTS.length} pop-outs checked`);
+console.log(`[flyout-close] ${FLYOUTS.length} pop-outs and the Now Playing window checked`);
 if (failures.length) {
   console.log(`[flyout-close] ${failures.length} problem(s):\n  ${failures.join("\n  ")}`);
   process.exit(1);

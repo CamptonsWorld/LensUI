@@ -32,6 +32,9 @@ export interface WallpaperSettings {
   screens: "same" | "span" | "each" | string;
   /** "each": what the other screens show, by screen key (the screen's corner, "1920_0"). */
   perScreen: Record<string, Gen.ScreenChoice>;
+  /** Scenes shown before `scene`, newest first (kept by Lens, never sent edited). A Lens without
+   *  `scene` (a stable build after a dev build added it) shows the first of these it has. */
+  recentScenes?: string[];
 }
 
 export type ScreenChoice = Gen.ScreenChoice;

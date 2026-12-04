@@ -243,11 +243,8 @@ pub fn load() -> MagicStore {
 }
 
 pub fn load_from(path: &std::path::Path) -> MagicStore {
-    std::fs::read_to_string(path)
-        .ok()
-        .and_then(|s| serde_json::from_str::<MagicStore>(&s).ok())
-        .unwrap_or_default()
-        .sanitized()
+    // Shared with Magic's gesture settings (magic/mod.rs): keep::save keeps each other's fields.
+    crate::keep::load::<MagicStore>(path).sanitized()
 }
 
 /// Saves the store (sanitised first) and returns what was saved.
@@ -258,13 +255,7 @@ pub fn save(store: MagicStore) -> Result<MagicStore, String> {
 
 pub fn save_to(path: &std::path::Path, store: MagicStore) -> Result<MagicStore, String> {
     let store = store.sanitized();
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir).map_err(|e| format!("Couldn't save Lens Magic's routines and skills: {}", e))?;
-    }
-    let json = serde_json::to_string_pretty(&store).map_err(|e| e.to_string())?;
-    let tmp = path.with_extension("json.tmp");
-    std::fs::write(&tmp, json).map_err(|e| format!("Couldn't save Lens Magic's routines and skills: {}", e))?;
-    std::fs::rename(&tmp, path).map_err(|e| format!("Couldn't save Lens Magic's routines and skills: {}", e))?;
+    crate::keep::save(path, &store).map_err(|e| format!("Couldn't save Lens Magic's routines and skills: {}", e))?;
     Ok(store)
 }
 

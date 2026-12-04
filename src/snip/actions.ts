@@ -1,7 +1,7 @@
 // The studio's actions bar: one chip per action with a number key, plus Ctrl shortcuts.
 // Pure keyboard model so the flow is testable.
 
-export type ActionId = "copy" | "copyText" | "save" | "pin" | "shelf" | "claude" | "ask" | "translate" | "share" | "openIn";
+export type ActionId = "copy" | "copyText" | "save" | "pin" | "shelf" | "claude" | "ask" | "translate" | "openIn";
 
 export interface ActionDef {
   id: ActionId;
@@ -9,19 +9,20 @@ export interface ActionDef {
   label: string;
   /** Shown in the custom tooltip (Lens never uses native title tooltips). */
   hint: string;
+  main?: boolean;
 }
 
+/** `main` actions sit in the bar; the rest live under More (number keys reach all of them). */
 export const ACTIONS: ActionDef[] = [
-  { id: "copy", key: "1", label: "Copy", hint: "Copy the image (Ctrl+C)" },
-  { id: "copyText", key: "2", label: "Copy text", hint: "Copy the text Windows OCR found" },
-  { id: "save", key: "3", label: "Save", hint: "Save a PNG to your snips folder (Ctrl+S)" },
-  { id: "pin", key: "4", label: "Pin", hint: "Float it on top of your windows" },
-  { id: "shelf", key: "5", label: "Shelf", hint: "Add the image and its text to your Shelf" },
+  { id: "copy", key: "1", label: "Copy", hint: "Copy the image (Ctrl+C)", main: true },
+  { id: "copyText", key: "2", label: "Copy text", hint: "Copy the words in the snip (Ctrl+Shift+C)" },
+  { id: "save", key: "3", label: "Save", hint: "Save a PNG to your snips folder (Ctrl+S)", main: true },
+  { id: "pin", key: "4", label: "Pin", hint: "Float it on top of your windows", main: true },
+  { id: "shelf", key: "5", label: "Clipboard", hint: "Copy it and keep it in your Lens clipboard to paste again later" },
   { id: "claude", key: "6", label: "Paste to Claude", hint: "Claude Desktop (you press Ctrl+V) or Lens Command" },
-  { id: "ask", key: "7", label: "Ask", hint: "Ask a question about this snip in Lens Command" },
+  { id: "ask", key: "7", label: "Ask Lens", hint: "Ask a question about this snip" },
   { id: "translate", key: "8", label: "Translate", hint: "Translate the text in place" },
-  { id: "share", key: "9", label: "Share", hint: "Open the Windows share sheet — you choose where it goes" },
-  { id: "openIn", key: "0", label: "Send to…", hint: "Copy it and bring an app forward. You press Send yourself." },
+  { id: "openIn", key: "9", label: "Send to…", hint: "Copy it and bring an app forward. You press Send yourself.", main: true },
 ];
 
 export interface Availability {

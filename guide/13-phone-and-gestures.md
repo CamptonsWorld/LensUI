@@ -30,7 +30,7 @@ Remote has the rest. On Trackpad, drag one finger to move the pointer, tap to cl
 show: settings:mobile:Camera gestures
 check: config.gestures.enabled == true
 
-Camera gestures are off until you turn them on. By default the camera is only on while music or a video plays, and the camera light shows whenever Lens is watching. Video stays on this PC and is never saved. Hold an open palm still to wake it, then swipe to change desktop, swipe up for the Overview, or pinch to play and pause. Practice shows what Lens sees before you rely on it.
+Camera gestures are off until you turn them on. By default the camera is only on while music or a video plays, and the camera light shows whenever Lens is watching. Video stays on this PC and is never saved or sent. Hold an open palm still to wake it, then swipe to change desktop, swipe up for the Overview, pinch to play and pause, or pinch, hold and slide to change the volume. Each gesture can do something else, or nothing: pick under Your gestures. Practice shows what Lens sees before you rely on it.
 
 ## Play a game
 show: settings:mobile:Lens Arcade

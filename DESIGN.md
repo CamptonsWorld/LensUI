@@ -104,6 +104,7 @@ Ten rules. When a case isn't covered below, the principle decides it. Each one h
   - **Free-floating system icons** (`Wi-Fi`, `Volume`, `Gear`): no pill around them, white strokes `2.55–2.6` at `16px`. Hover brightens the icon and adds a soft halo; each opens its own flush area: Wi-Fi → Wi-Fi & Network; Volume → Sound & Mixer (master, per-app mixer, devices); Gear → Quick settings.
   - **Clock:** tabular date and time (`Sat, Nov 21 · 03:30 PM`).
 - **Auto-hide on overlap** is on by default; the bar stays while Search or Quick settings is open.
+- **The camera chip.** Whenever Lens has the camera open (camera gestures), a chip with the camera glyph sits in the Top Bar; its dot is red, the one semantic colour, because the camera is on. Awake, it turns to full-strength text; after a pause it spells out what a hand can do ("Up: Overview · Left, right: desktops"); it names each gesture as it lands and shows the level while a pinch slides the volume. No glow, no pulse, and its text changes without animating layout. One click opens Settings › Lens Mobile. It is never hidden while the camera is on ([plans/gestures.md](docs/plans/gestures.md)).
 
 ### 3.3 Quick settings
 
@@ -123,6 +124,7 @@ Ten rules. When a case isn't covered below, the principle decides it. Each one h
 - Default order: **Yellow (Minimize) · Green (Maximize) · Red (Close)**, left-to-right. Options: Green · Yellow · Red, and Red · Yellow · Green (Mac). Buttons sit directly on the title bar, never on a strip of their own (#80).
 - Proportions: `11.5px–12px` diameter (`5.75px` radius) with `20px` center-to-center spacing (`8px` gap), scaled per-monitor by DPI, matching Control Center's own traffic lights.
 - **Lens Browser draws its own** (2026-12-03, Campton: "traffic icons and a unified header window", then "move the traffic icons to the right side"): by default it has no Windows title bar; Lens's buttons sit top-right, in the Window Buttons style and order, at the end of whichever row owns that corner (the toolbar, the tab strip, the side panel's tabs or a right-hand sidebar), and that row is the drag area. Make it yours › Window can bring the Windows title bar back. `src/browser/windowFrame.ts`, `browser::host::apply_frame`.
+- **Every frameless Lens window can be moved and closed.** Its top row is the drag area and carries the traffic lights (Lens Browser above; Lens Music since 2026-12-04, `TitleBar` in `src/music/NowPlaying.tsx`). A frameless window with no drag row and no visible Close is a bug.
 - Rendered natively on Lens windows and across **all visible third-party Windows apps** via the Multi-Window Z-Ordered Win32 Caption Pool (`win_caption_engine.rs`) with occlusion-safe titlebar pixel matching and true per-window Z-order (no bleed-through).
 
 ### 3.6 Settings and first-run setup
@@ -205,6 +207,27 @@ Computed per window by `src/themes/accentTokens.ts` from the accent, the surface
 Rules: never pair an accent fill with `--lens-on-fg`; never key a selector on the accent or its strength (values only, so a theme switch costs nothing more); a plain filled button (`.cc-btn`) stays ink, and only the one main action is `-primary`.
 
 A subtree that paints its own accent or scheme computes its own tokens and writes all of them on its root, so none leak in from the window: `useScopedAccent(look, plain)` (`src/themes/useScopedAccent.ts`, `scopedAccentVariables`) at the theme's strength and High contrast. Lens Browser does this for "Make it yours" (`src/browser/accentLook.ts`), Lens Music for the artwork tint on Now Playing and Immersive (`tintLook` in `src/music/tint.ts`); "Theme follows music" re-derives the window's tokens on every step of its fade (`followAccent`). The artwork colour feeds the tokens; it never bypasses them.
+
+### 4.2 Buttons are raised keys, inputs are recessed pills
+
+2026-12-04, Campton: buttons should have "our new aesthetic feel". Every Lens button and text field follows this; `src/styles/raised.css` (imported once in `main.tsx`) is the shared version, so use its classes rather than drawing your own.
+
+| | Class | Looks like | Pressed / on |
+|---|---|---|---|
+| **Button** | `.lens-raised` | A solid matte key one step above its surface: opaque fill (never see-through), 1px edge, a faint top highlight and a 1px shadow under the bottom edge. Rounded pill, 36px (28px with `.is-small`), 13px semibold label, icon 15px. | The press system sinks it (§5.2): the raised shadow turns into an inner shade and it scales in. Declare `data-weight`, nothing more. |
+| **Icon button** | `.lens-raised.is-icon` | The same key, round. Give it an `aria-label`. | Same. |
+| **Main action** | `.is-primary` | The accent fill (`--lens-accent-fill` / `--lens-on-accent-fill`, monochrome ink by default). One per view. | Same. |
+| **Toggle** | `aria-pressed="true"` or `.is-on` | | Stays pressed in (inner shade, a step darker) with its icon in `--lens-accent-ui`, so on and off read by shape as well as colour. |
+| **Quiet** | `.is-quiet` | No fill at rest; raises on hover. For dense rows of secondary actions (a player bar, a toolbar). | Toggles still show pressed in. |
+| **Input** | `.lens-pill-input` | The opposite of a button: a dark rounded pill recessed into the surface (inner shadow along the top), 36px / 28px. Text fields, selects and search boxes. | Focus ring only. |
+
+Rules:
+
+- A button never looks like a field and a field never looks like a button: raised means press, recessed means type.
+- Labels beat icons where there is room: "Add to Shelf" over a lone "…" menu, "Sleep timer" over a moon. A row of icons only where the icon is universal (play, skip, shuffle, repeat).
+- Tokens only. The colours resolve on each control from `--lens-ink`, `--lens-fg` and `--lens-bg-elevated`, so a surface that paints itself dark on a light pack (Lens Music) sets those on its root and gets matching buttons; it can tune `--lens-raised-bg`, `--lens-raised-bg-hover` and `--lens-input-bg` there too.
+- Disabled: 40 % and no shadow (§5.2). Focus: the shared focus ring.
+- Retire one-off button styles as you touch a surface; Lens Music was first (`src/music/NowPlaying.tsx`).
 
 ---
 
@@ -386,6 +409,7 @@ A surface or change is ready when every line holds:
 
 - [ ] **Looks:** monochrome chrome, accent only through the tokens and only on what is on or selected, full-colour app icons, tabular numbers, Lens Magic shown as the Lens orb and no gradient icon bubbles (§2, §2.4, §4.1).
 - [ ] **Shape:** pop-outs flush and one shape with their bar or Dock, the same ×, closes on `Escape` and click-outside (§3.1).
+- [ ] **Buttons and fields:** buttons are raised keys (`.lens-raised`), fields recessed pills (`.lens-pill-input`), toggles that are on stay pressed in (§4.2).
 - [ ] **Feel:** every control declares a press weight; opens grow from their trigger; only transform and opacity animate; reduced motion respected (§5).
 - [ ] **Smooth:** every open runs on `--lens-ease-open` (`--lens-dur-open` / `--lens-dur-pop`) and every close on `--lens-ease-close` / `--lens-ease-exit`; nothing snaps open or shut, nothing feels sluggish, and the `motionOpenClose` test passes. Open and close it ten times fast on a real PC: no stutter, no queued animations, no flash on the last frame (§5.0).
 - [ ] **Displays:** opened from another display's Dock, a bar, a key and a Lens window, it appears on that display, joined to that display's Dock; settings apply on every display; nothing jumps to the main display afterwards (§6).

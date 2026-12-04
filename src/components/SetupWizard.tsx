@@ -40,6 +40,18 @@ import { desktopIconOn, firstRunSetupClosed, openLensApps, setDesktopIcon } from
 import { lensAppIconUrl } from "../icons/lensApps";
 import { toast } from "../ui/toastBus";
 import { oops } from "../ui/oops";
+import { snipSetSettings, snipStatus } from "../snip/api";
+import { logFail } from "../failsafe/calls";
+import "../snip/snip.css";
+
+/** One-key snip choices offered with "Use Lens Snip for screenshots" (src-tauri/src/snip/onekey.rs). */
+const SNIP_KEYS: [string, string][] = [
+  ["", "Off"],
+  ["Home", "Home"],
+  ["End", "End"],
+  ["Insert", "Insert"],
+  ["Pause", "Pause"],
+];
 import {
   applyChoices,
   describeChoices,
@@ -208,7 +220,17 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
 
   const isUpdate = reason !== "first";
   const notes = useMemo(() => (isUpdate ? whatsNewSince(reason === "forced" ? "" : seenVersion, version || "999") : []), [isUpdate, reason, seenVersion, version]);
-  const extras = useMemo(() => extrasFor(reason, seenVersion, baseRef.current), [reason, seenVersion]);
+  // Lens Snip keeps its own settings: once it already owns Print Screen, don't offer it again.
+  const [snipOwnsKey, setSnipOwnsKey] = useState(false);
+  useEffect(() => {
+    snipStatus()
+      .then((st) => setSnipOwnsKey(st.settings.enabled && st.settings.printScreen))
+      .catch(() => setSnipOwnsKey(false));
+  }, []);
+  const extras = useMemo(
+    () => extrasFor(reason, seenVersion, baseRef.current).filter((x) => !(x.id === "snipTool" && snipOwnsKey)),
+    [reason, seenVersion, snipOwnsKey],
+  );
   // The full tour by default; "Quick setup" on Welcome keeps only the pages that make choices.
   const [tour, setTour] = useState(true);
   const pages: Page[] = useMemo(
@@ -282,6 +304,12 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
       invoke<WallpaperState>("get_wallpaper_state_cmd")
         .then((st) => invoke("set_wallpaper_settings_cmd", { settings: withWallpaperScene(st.settings, scene) }))
         .catch((e) => toast.error(`Couldn't turn on the live wallpaper. ${String(e)}`));
+    }
+    if (choices.extras.snipTool) {
+      // Lens Snip has its own settings file: on, Print Screen, and the one key if picked.
+      snipStatus()
+        .then((st) => snipSetSettings({ ...st.settings, enabled: true, printScreen: true, oneKey: choices.snipKey ?? st.settings.oneKey }))
+        .catch((e) => (logFail("Setup", "turn on Lens Snip")(e), toast.error("Couldn't turn on Lens Snip. Try again in Settings › Theme & Look › Snip.")));
     }
     if (desktopIcon && !iconAlreadyOn) setDesktopIcon(true).catch((e) => toast.error(`Couldn't put Lens Apps on the desktop. ${String(e)}`));
     onFinish();
@@ -686,14 +714,27 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
                 const on = !!choices.extras[x.id];
                 const blocked = x.id === "runOnStartup" && !!startupBlock;
                 return (
-                  <SwitchRow
-                    key={x.id}
-                    label={x.label}
-                    desc={`${blocked ? startupBlock : x.desc}${x.windows && !blocked ? ` ${x.windows}` : ""}`}
-                    on={on}
-                    disabled={blocked}
-                    onChange={(v) => setExtra(x.id, v)}
-                  />
+                  <React.Fragment key={x.id}>
+                    <SwitchRow
+                      label={x.label}
+                      desc={`${blocked ? startupBlock : x.desc}${x.windows && !blocked ? ` ${x.windows}` : ""}`}
+                      on={on}
+                      disabled={blocked}
+                      onChange={(v) => setExtra(x.id, v)}
+                    />
+                    {x.id === "snipTool" && on ? (
+                      <div className="cc-row wiz-snip-key" role="radiogroup" aria-label="Also snip with one key">
+                        <div className="cc-desc">Also snip with one key</div>
+                        <div className="wiz-snip-keys">
+                          {SNIP_KEYS.map(([k, l]) => (
+                            <button key={k} type="button" role="radio" data-weight="light" aria-checked={(choices.snipKey ?? "") === k} className={`snip-btn ${(choices.snipKey ?? "") === k ? "on" : ""}`} onClick={() => setChoices((c) => ({ ...c, snipKey: k }))}>
+                              {l}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ) : null}
+                  </React.Fragment>
                 );
               })}
             </div>

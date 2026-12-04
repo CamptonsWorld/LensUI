@@ -70,6 +70,26 @@ pub struct WallpaperSettings {
     /// "each": what the other screens show, by screen key (`screen_key`, the screen's corner).
     /// The main screen always shows `file` / `scene`.
     pub per_screen: std::collections::BTreeMap<String, ScreenChoice>,
+    /// The scenes shown before `scene`, newest first (at most `RECENT_SCENES`). A Lens that
+    /// doesn't have `scene` (a stable build after a dev build that added one) shows the first of
+    /// these it has, so the person still sees their own wallpaper (docs/plans/follow-through.md).
+    pub recent_scenes: Vec<String>,
+}
+
+/// How many earlier scenes `recent_scenes` remembers.
+pub const RECENT_SCENES: usize = 4;
+
+/// `recent_scenes` after a save from `prev` (on disk) to `next`: the scene being left goes first.
+/// Built from what is on disk, so a window holding an old copy can't roll it back.
+pub fn remember_scene(prev: &WallpaperSettings, next: &WallpaperSettings) -> Vec<String> {
+    let mut out = prev.recent_scenes.clone();
+    if !prev.scene.is_empty() && prev.scene != next.scene {
+        out.retain(|s| s != &prev.scene);
+        out.insert(0, prev.scene.clone());
+    }
+    out.retain(|s| s != &next.scene && is_scene_id(s));
+    out.truncate(RECENT_SCENES);
+    out
 }
 
 /// What one screen shows while `screens` is "each".
@@ -118,6 +138,7 @@ impl Default for WallpaperSettings {
             keep_retired: false,
             screens: "same".into(),
             per_screen: Default::default(),
+            recent_scenes: Vec::new(),
         }
     }
 }
@@ -172,6 +193,8 @@ pub fn sanitize_settings(mut s: WallpaperSettings) -> WallpaperSettings {
     if s.fps != 60 {
         s.fps = 30;
     }
+    s.recent_scenes.retain(|id| is_scene_id(id));
+    s.recent_scenes.truncate(RECENT_SCENES);
     if !matches!(s.screens.as_str(), "same" | "span" | "each") {
         s.screens = d.screens;
     }
@@ -448,11 +471,7 @@ fn settings_path() -> PathBuf {
 }
 
 pub fn load_settings() -> WallpaperSettings {
-    fs::read_to_string(settings_path())
-        .ok()
-        .and_then(|t| serde_json::from_str::<WallpaperSettings>(&t).ok())
-        .map(sanitize_settings)
-        .unwrap_or_default()
+    sanitize_settings(crate::keep::load(&settings_path()))
 }
 
 pub fn save_settings(mut s: WallpaperSettings) -> Result<WallpaperSettings, String> {
@@ -461,10 +480,9 @@ pub fn save_settings(mut s: WallpaperSettings) -> Result<WallpaperSettings, Stri
     s.backdrops_version = s.backdrops_version.max(prev.backdrops_version);
     s.keep_retired = s.keep_retired || prev.keep_retired;
     crate::backdrop_migration::map_on_save(&mut s);
+    s.recent_scenes = remember_scene(&prev, &s);
     let clean = sanitize_settings(s);
-    let _ = fs::create_dir_all(lens_dir());
-    let json = serde_json::to_string_pretty(&clean).map_err(|e| e.to_string())?;
-    fs::write(settings_path(), json).map_err(|e| e.to_string())?;
+    crate::keep::save(&settings_path(), &clean)?;
     Ok(clean)
 }
 

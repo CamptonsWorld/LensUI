@@ -1,7 +1,7 @@
 // Camera gestures classifier (src/gestures/classify.ts): poses, the wake clutch, swipes in the
 // person's own direction, pinch, holds, cooldowns, and near-misses that must do nothing.
 import { describe, expect, test } from "bun:test";
-import { Classifier, pose, synthHand, type Gesture, type Hand } from "../gestures/classify";
+import { Classifier, handSize, palmFacing, pose, synthHand, type Gesture, type Hand } from "../gestures/classify";
 
 function run(c: Classifier, frames: [number, Hand | null][]): Gesture[] {
   return frames.flatMap(([t, h]) => c.push(t, h));
@@ -39,6 +39,16 @@ describe("the wake clutch", () => {
     expect(run(c, move("palm", 0, 300, 0.8, 0.5, 0.3, 0.5))).toEqual([]);
     expect(run(c, still("pinch", 400, 900))).toEqual([]);
     expect(c.awake).toBe(false);
+  });
+  test("a palm seen edge-on doesn't wake", () => {
+    const c = new Classifier({ sensitivity: 3 });
+    // Squeezed sideways around the wrist: the knuckle row is narrow, as from the side.
+    const edge = (t: number): [number, Hand] => [t, synthHand("palm").map((p) => [0.5 + (p[0] - 0.5) * 0.3, p[1], p[2]] as [number, number, number])];
+    const f: [number, Hand][] = [];
+    for (let t = 0; t <= 1500; t += 66) f.push(edge(t));
+    expect(palmFacing(f[0][1])).toBe(false);
+    expect(run(c, f)).toEqual([]);
+    expect(palmFacing(synthHand("palm"))).toBe(true);
   });
   test("a waving palm doesn't wake (it has to be still)", () => {
     const c = new Classifier({ sensitivity: 3 });
@@ -79,9 +89,60 @@ describe("gestures once awake", () => {
   test("pinch must close and open again", () => {
     const c = woken();
     expect(run(c, [...still("palm", 1000, 1100), ...still("pinch", 1166, 1400), ...still("palm", 1466, 1600)])).toEqual(["pinch"]);
-    // Held closed for long: not a click-pinch.
+    // Held closed for long: not a click-pinch, a grab.
     const c2 = woken();
-    expect(run(c2, [...still("pinch", 1000, 2200), ...still("palm", 2266, 2400)])).toEqual([]);
+    expect(run(c2, [...still("pinch", 1000, 2200), ...still("palm", 2266, 2700)])).toEqual(["grab", "release"]);
+  });
+  test("a held pinch grabs, and the slide is measured in hand-sizes, up positive", () => {
+    for (const scale of [0.18, 0.09]) {
+      const c = woken();
+      const hs = handSize(synthHand("pinch", 0.5, 0.6, scale));
+      const at = (t: number, y: number): [number, Hand] => [t, synthHand("pinch", 0.5, y, scale)];
+      expect(run(c, [at(1000, 0.6), at(1200, 0.6), at(1400, 0.6), at(1500, 0.6)])).toEqual(["grab"]);
+      expect(c.drag).toEqual({ active: true, dy: 0 });
+      // Up two hand-sizes (image y falls).
+      expect(run(c, [at(1566, 0.6 - hs), at(1632, 0.6 - 2 * hs)])).toEqual([]);
+      expect(c.drag.dy).toBeCloseTo(2, 5);
+      // Down past the start.
+      run(c, [at(1700, 0.6 + hs)]);
+      expect(c.drag.dy).toBeCloseTo(-1, 5);
+      expect(run(c, still("palm", 1766, 2200, 0.5, 0.6 + hs))).toEqual(["release"]);
+      expect(c.drag.active).toBe(false);
+    }
+  });
+  test("a grab survives dropped frames, and letting go never fires a swipe or a pinch", () => {
+    const c = woken();
+    const g = (t: number, y: number): [number, Hand] => [t, synthHand("pinch", 0.5, y)];
+    const got = run(c, [g(1000, 0.5), g(1300, 0.5), g(1500, 0.5), [1566, null], [1632, null], g(1700, 0.45), [1766, synthHand("other" as never, 0.5, 0.45)], g(1832, 0.4)]);
+    expect(got).toEqual(["grab"]);
+    expect(c.drag.active).toBe(true);
+    // The hand opens and drops fast: that's letting go, not a swipe down.
+    expect(run(c, [...move("palm", 1900, 300, 0.5, 0.4, 0.5, 0.8), ...still("palm", 2266, 2500, 0.5, 0.8)])).toEqual(["release"]);
+  });
+  test("losing the hand for long ends a grab", () => {
+    const c = woken();
+    run(c, still("pinch", 1000, 1600));
+    expect(c.drag.active).toBe(true);
+    expect(run(c, [[1700, null], [1800, null], [2000, null]])).toEqual(["release"]);
+  });
+  test("the hand going back after a swipe isn't the opposite swipe", () => {
+    const c = woken();
+    const got = run(c, [...move("palm", 1200, 300, 0.75, 0.5, 0.35, 0.5), ...still("palm", 1566, 2200, 0.35, 0.5), ...move("palm", 2266, 300, 0.35, 0.5, 0.75, 0.5)]);
+    expect(got).toEqual(["swipe_right"]);
+    // Later, the same swipe works again.
+    expect(run(c, [...still("palm", 2632, 3400, 0.75, 0.5), ...move("palm", 3466, 300, 0.75, 0.5, 0.35, 0.5)])).toEqual(["swipe_right"]);
+  });
+  test("a swipe has to start with an open hand", () => {
+    const c = woken();
+    const f: [number, Hand][] = [[1200, synthHand("fist", 0.75, 0.5)], ...move("palm", 1266, 250, 0.7, 0.5, 0.35, 0.5).slice(0, 3)];
+    expect(run(c, f)).toEqual([]);
+  });
+  test("a far-away hand needs a smaller move across the picture", () => {
+    const far = (x: number, t: number): [number, Hand] => [t, synthHand("palm", x, 0.5, 0.09)];
+    const c = new Classifier({ sensitivity: 3, alwaysAwake: true });
+    expect(run(c, [far(0.6, 0), far(0.55, 100), far(0.5, 200), far(0.46, 300)])).toEqual(["swipe_right"]);
+    const near = new Classifier({ sensitivity: 3, alwaysAwake: true });
+    expect(run(near, move("palm", 0, 300, 0.6, 0.5, 0.46, 0.5))).toEqual([]);
   });
   test("point and fist must be held a second", () => {
     let c = woken();

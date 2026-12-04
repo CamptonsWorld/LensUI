@@ -71,7 +71,8 @@ pub const RULES: &[Rule] = &[
     r("command", "Command & Shelf", C::ChangeSettings, L),
     r("typing", "Typing", C::ChangeSettings, L),
     // Lens Mobile and camera gestures: an AI may tune them, but never switch on remote control or
-    // the camera, or widen what a phone may do.
+    // the camera, or widen what a phone may do. `gestures.map` stays tunable: Rust checks every
+    // entry against the low-risk list (gestures.rs), so it can't widen what a hand may do.
     r("mobile", "Lens Mobile", C::ChangeSettings, K),
     r("mobile.enabled", "Lens Mobile", C::Destructive, B),
     r("mobile.level", "Lens Mobile", C::Destructive, B),
@@ -91,6 +92,7 @@ pub const RULES: &[Rule] = &[
     // The 0.6 Backdrop Lab migration's own marks (backdrop_migration.rs).
     r("wallpaper.backdropsVersion", "Internal", C::Destructive, B),
     r("wallpaper.keepRetired", "Internal", C::Destructive, B),
+    r("wallpaper.recentScenes", "Internal", C::Destructive, B),
     r("windowStyling", "Window styling", C::ChangeLook, L),
     r("cursorFx", "Pointer effects", C::ChangeLook, L),
     r("cursorFx.keystrokes", "Pointer effects", C::ChangeSettings, K),
@@ -318,7 +320,7 @@ pub fn leaves(v: &Value, prefix: &str, out: &mut Vec<(String, Value)>) {
 fn is_free_map(path: &str) -> bool {
     matches!(
         path,
-        "dock.iconSizes" | "wallpaper.workspaceScenes" | "wallpaper.sceneOptions" | "command" | "desktopGroups" | "selectionBar.hotkeys" | "selectionBar.perApp" | "selectionBar.providers" | "typing"
+        "dock.iconSizes" | "wallpaper.workspaceScenes" | "wallpaper.sceneOptions" | "command" | "desktopGroups" | "selectionBar.hotkeys" | "selectionBar.perApp" | "selectionBar.providers" | "typing" | "gestures.map"
     )
 }
 
