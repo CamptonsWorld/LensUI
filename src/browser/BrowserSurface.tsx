@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import {
   ArrowLeft, ArrowRight, Bookmark as BookmarkIcon, BookOpen, Captions, ChevronDown, ChevronUp, Download, ExternalLink, Fingerprint, Globe, History as HistoryIcon, Lock,
@@ -41,6 +41,8 @@ import { applyProposal, propose, summarisePrompt, sidebarPrefs, type TabActionKi
 import { TranscriptPanel, type TranscriptSeed } from "./TranscriptPanel";
 import { loadChats, newChatId, saveChats, upsertChat, type StoredChat } from "./chats";
 import "./Browser.css";
+import "./frameLook.css";
+import { dragToMove } from "./dragToMove";
 import { oops, quiet } from "./oops";
 import { toastBus } from "../ui/toastBus";
 import { magicCapture } from "./api";
@@ -210,6 +212,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
   const addrRef = useRef<HTMLInputElement>(null);
+  // Press, hold and drag on the address moves the window; a click still edits it.
+  const addrDrag = useMemo(dragToMove, []);
   const failures = useRef(0);
   const live = !initial;
 
@@ -914,7 +918,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           {showKind ? <Key k={showKind.kind === "ask" ? "Ask ⏎" : showKind.kind === "url" ? "Go ⏎" : "Search ⏎"} /> : null}
         </>
       ) : (
-        <button data-weight="light" className="lb-addr-view" onClick={() => { setAddress(url); setEditing(true); window.setTimeout(() => addrRef.current?.select(), 0); }} aria-label="Edit address">
+        <button data-weight="light" className="lb-addr-view" {...addrDrag} onClick={() => { setAddress(url); setEditing(true); window.setTimeout(() => addrRef.current?.select(), 0); }} aria-label="Edit address">
           {tab ? <Avatar url={url} title={tab.title} size={14} /> : null}
           <span className="lb-crumbs">
             {crumbs.map((c, i) => (

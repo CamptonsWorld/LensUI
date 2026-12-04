@@ -346,10 +346,16 @@ export function Sidebar(props: Props) {
     <nav className="lb-side is-home" aria-label="Tabs and spaces">
       <div className="lb-side-top" data-tauri-drag-region>
         <div className="lb-hspace-wrap">
-          <button data-weight="medium" className="lb-space-btn lb-hspace" aria-label={`Space: ${space?.name ?? "Space"}. Switch space`} aria-haspopup="menu" aria-expanded={spaceMenu} onClick={() => setSpaceMenu((o) => !o)}>
+          {/* One space: just the Lens mark, and the rest of the row is free to drag the window by.
+              The space's name ("From Google Chrome" after an import) shows only once there are two. */}
+          <button data-weight="medium" className={`lb-space-btn lb-hspace${s.spaces.length > 1 ? "" : " is-solo"}`} aria-label={`Space: ${space?.name ?? "Space"}. Switch space`} aria-haspopup="menu" aria-expanded={spaceMenu} onClick={() => setSpaceMenu((o) => !o)}>
             <LensLogo size={18} />
-            <span>{space?.name ?? "Space"}</span>
-            <ChevronDown size={14} className={`lb-dim${spaceMenu ? " is-up" : ""}`} />
+            {s.spaces.length > 1 ? (
+              <>
+                <span>{space?.name ?? "Space"}</span>
+                <ChevronDown size={14} className={`lb-dim${spaceMenu ? " is-up" : ""}`} />
+              </>
+            ) : null}
           </button>
           {spaceMenu ? (
             <div className="lb-space-menu" role="menu" aria-label="Spaces" onKeyDown={(e) => e.key === "Escape" && setSpaceMenu(false)}>

@@ -1,0 +1,40 @@
+/* Lens Browser's frame in the Dock's matte Obsidian (2026-12-04, Campton): the sidebar and top row
+   use the same plate colour as the default Matte Dock (src/dock/finishes.css .df-matte), so the
+   browser and the Dock read as one material. The page area stays the site's own.
+
+   Buttons in the top row are firm keys instead of see-through icons: a solid face one step lighter
+   than the plate, a hairline, a faint top highlight and a 1 px lip below (DESIGN.md §2.1: depth from
+   a highlight and a hairline, never glare). Pressing sinks the key by its lip. Kept in its own file
+   so the frame colour has one owner; it loads after Browser.css. */
+.lb-root {
+  --lb-plate: color-mix(in srgb, var(--lens-pack-elevated, #141418), rgb(var(--lens-ink, 255 255 255)) 6%);
+  --lb-key: color-mix(in srgb, var(--lb-plate), rgb(var(--lens-ink, 255 255 255)) 7%);
+  --lb-key-hover: color-mix(in srgb, var(--lb-plate), rgb(var(--lens-ink, 255 255 255)) 12%);
+  --lb-key-edge: rgb(var(--lens-ink, 255 255 255) / 0.1);
+  --lb-key-lift: inset 0 1px 0 rgb(255 255 255 / calc(0.06 + 0.04 * (1 - var(--lens-shade-k, 1)))), 0 1px 0 rgb(0 0 0 / calc(0.45 * var(--lens-shade-k, 1) + 0.06));
+  background: var(--lb-plate);
+}
+.lb-root .lb-side,
+.lb-root .lb-top { background: var(--lb-plate); }
+
+/* Top-row keys: back, forward, reload, the sidebar toggle and the tools on the right. */
+.lb-top > .lb-icon-btn:not(.sm) {
+  background: var(--lb-key);
+  box-shadow: 0 0 0 1px var(--lb-key-edge), var(--lb-key-lift);
+  color: var(--lens-fg);
+  transition: background var(--lens-dur-fast, 120ms) var(--lens-ease-out, ease-out), transform var(--lens-dur-fast, 120ms) var(--lens-ease-out, ease-out);
+}
+.lb-top > .lb-icon-btn:not(.sm):hover{ background: var(--lb-key-hover); }
+.lb-top > .lb-icon-btn:not(.sm):active:not(:disabled){
+  transform: translateY(1px);
+  box-shadow: 0 0 0 1px var(--lb-key-edge), inset 0 1px 2px rgb(0 0 0 / calc(0.3 * var(--lens-shade-k, 1)));
+}
+.lb-top > .lb-icon-btn:disabled { opacity: 0.45; box-shadow: 0 0 0 1px var(--lb-key-edge); }
+
+/* One space: the Lens mark alone, the rest of the row is the window's grab area. */
+.lb-side.is-home .lb-hspace.is-solo { padding: 4px; gap: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .lb-top .lb-icon-btn { transition: none; }
+  .lb-top .lb-icon-btn:active { transform: none; }
+}
