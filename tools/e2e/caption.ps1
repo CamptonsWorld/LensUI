@@ -139,10 +139,12 @@ public static class Cap {
       IntPtr t = GetPropW(o, "LensCaptionTarget");
       if (t == IntPtr.Zero) foreach (var c in targets) { var f = Frame(c); if (Math.Abs(f.R - r.R) <= 2 && Math.Abs(f.T - r.T) <= 2) { t = c; break; } }
       // The title bar just left of the overlay (40 px, starting 6 px out) on every row.
-      int sx = r.L - 46, sw = 40;
+      // And a second strip further out (52 to 92 px): only where both show one colour is it the
+      // title bar itself, not an app's button right beside the overlay (VS Code's).
+      int sx = r.L - 92, sw = 40;
       int worst = 0, bad = 0, rows = 0, wy = -1, wo = 0, ws = 0;
       string runs = "";
-      using (var bmp = new Bitmap(w + 46, h, PixelFormat.Format32bppArgb)) {
+      using (var bmp = new Bitmap(w + 92, h, PixelFormat.Format32bppArgb)) {
         // While Lens reads the title bar through an overlay it hides that overlay from screen
         // captures for a few ms (people still see it): a capture then shows the native buttons
         // underneath, not what is on screen. Capture again until the overlay was in it.
@@ -156,14 +158,16 @@ public static class Cap {
         }
         for (int y = 0; y < h; y++) {
           var strip = new List<int>();
-          for (int x = 0; x < sw; x++) strip.Add(bmp.GetPixel(x, y).ToArgb() & 0xFFFFFF);
+          var far = new List<int>();
+          for (int x = 0; x < sw; x++) { strip.Add(bmp.GetPixel(46 + x, y).ToArgb() & 0xFFFFFF); far.Add(bmp.GetPixel(x, y).ToArgb() & 0xFFFFFF); }
           var row = new int[w];
-          for (int x = 0; x < w; x++) row[x] = bmp.GetPixel(46 + x, y).ToArgb() & 0xFFFFFF;
+          for (int x = 0; x < w; x++) row[x] = bmp.GetPixel(92 + x, y).ToArgb() & 0xFFFFFF;
           int mo = Mode(row), me = Median(strip);
           // A strip that isn't one colour (a gradient, a tab edge, an icon) is no reference: the
           // overlay can't match it and the row says nothing either way.
           int near = 0; foreach (var c in strip) if (D(c, me) <= 4) near++;
           if (near * 10 < sw * 6) continue;
+          if (D(Median(far), me) > 4) continue;
           int d = D(mo, me);
           if (d > worst) { worst = d; wy = y; wo = mo; ws = me; runs = Runs(strip); }
           if (d > 2) bad++; rows++;

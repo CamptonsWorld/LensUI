@@ -749,12 +749,16 @@ unsafe fn read_batch(flush: bool, asks: &[ReadJob]) -> ReadDone {
     // The strip of title bar beside the buttons (6 to 46 px out), read in the same capture.
     const GAP: i32 = 6;
     const STRIP: i32 = 40;
+    // And a second strip further out (52 to 92 px), to tell the title bar from an app's button
+    // right beside Lens's (`caption_track::beside_pair`).
+    const FAR: i32 = 52;
     let strip_x = |a: &ReadJob| if a.beside_left { a.x - GAP - STRIP } else { a.x + a.w + GAP };
+    let far_x = |a: &ReadJob| if a.beside_left { a.x - FAR - STRIP } else { a.x + a.w + FAR };
     let (mut bx0, mut by0, mut bx1, mut by1) = (i32::MAX, i32::MAX, i32::MIN, i32::MIN);
     for a in asks.iter().filter(|a| readable(a)) {
-        bx0 = bx0.min(a.x).min(strip_x(a));
+        bx0 = bx0.min(a.x).min(strip_x(a)).min(far_x(a));
         by0 = by0.min(a.y);
-        bx1 = bx1.max(a.x + a.w).max(strip_x(a) + STRIP);
+        bx1 = bx1.max(a.x + a.w).max(strip_x(a) + STRIP).max(far_x(a) + STRIP);
         by1 = by1.max(a.y + a.h);
         if let Some((lx, ly, lw, lh, _)) = a.lights {
             bx0 = bx0.min(lx);
@@ -790,8 +794,14 @@ unsafe fn read_batch(flush: bool, asks: &[ReadJob]) -> ReadDone {
             }
         };
         let block = cut(a.x, a.w);
+        let far = cut(far_x(a), STRIP);
         let beside: Vec<Option<track::Beside>> = match cut(strip_x(a), STRIP) {
-            Some(strip) => (0..a.h as usize).map(|y| track::beside_row(&strip[y * STRIP as usize..(y + 1) * STRIP as usize])).collect(),
+            Some(strip) => (0..a.h as usize)
+                .map(|y| {
+                    let row = |s: &[u32]| track::beside_row(&s[y * STRIP as usize..(y + 1) * STRIP as usize]);
+                    track::beside_pair(row(&strip), far.as_deref().and_then(row))
+                })
+                .collect(),
             None => Vec::new(),
         };
         let mut rows = block.as_ref().and_then(|b| track::rows_from(b, a.w as usize, a.h as usize, &beside));

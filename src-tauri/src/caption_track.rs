@@ -222,6 +222,19 @@ pub fn row_colour(row: &[u32], beside: Option<Beside>) -> Option<u32> {
     }
 }
 
+/// The strip right beside the buttons (6 to 46 px out), checked against one further out (52 to
+/// 92 px): only where both show the same colour is it the title bar itself, plain enough to name
+/// the row's colour on its own. An app's button or badge right beside Lens's (VS Code's) fills the
+/// near strip alone; it can still agree with the row (`BESIDE_CLOSE`) but never paints its colour
+/// over the buttons.
+pub fn beside_pair(near: Option<Beside>, far: Option<Beside>) -> Option<Beside> {
+    let near = near?;
+    match far {
+        Some(f) if delta(f.colour, near.colour) <= 2 => Some(near),
+        _ => Some(Beside { colour: near.colour, share: near.share.min(BESIDE_PLAIN - 0.01) }),
+    }
+}
+
 /// A strip beside the buttons this plain names the row's colour on its own.
 pub const BESIDE_PLAIN: f32 = 0.85;
 
@@ -674,5 +687,21 @@ mod tests {
             }
         }
         assert!(!shows_own_lights(&banner, 200, 60, 1.0));
+    }
+
+    #[test]
+    fn an_app_button_beside_does_not_colour_the_row() {
+        let b = |colour, share| Some(Beside { colour, share });
+        // VS Code: a 0x313131 button fills the near strip; further out and under, the title bar
+        // is 0x181818.
+        let row = vec![0x181818u32; 138];
+        assert_eq!(row_colour(&row, beside_pair(b(0x313131, 1.0), b(0x181818, 1.0))), Some(0x181818));
+        // Firefox private, inactive: its buttons area is a shade of its own, and the title bar is
+        // the same on both strips, so it wins.
+        let row = vec![0x252428u32; 138];
+        assert_eq!(row_colour(&row, beside_pair(b(0x100D18, 1.0), b(0x100D18, 1.0))), Some(0x100D18));
+        // Nothing readable further out (a narrow window): the near strip can only agree.
+        assert_eq!(row_colour(&row, beside_pair(b(0x100D18, 1.0), None)), Some(0x252428));
+        assert_eq!(beside_pair(None, b(0x100D18, 1.0)), None);
     }
 }

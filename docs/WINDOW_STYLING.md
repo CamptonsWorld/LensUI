@@ -343,6 +343,10 @@ What the third and fourth runs taught about the reads themselves:
   While a click is in progress on the buttons (button down, not yet up), a colour change doesn't
   hide them: Firefox repaints its title bar after a maximise, and a hide between press and release
   lost the Restore click. Only the window moving or changing size still hides them mid-click.
+- The strip beside the buttons names a row's colour on its own only where a second strip further
+  out (52 to 92 px) shows the same colour (`caption_track::beside_pair`): a VS Code button right
+  beside Lens's filled the near strip and its colour spread over the buttons' rows. The test takes
+  the same two strips as its reference.
 - Apps that draw their own traffic lights keep them: Lens looks for a red, a yellow and a green
   dot in one row at the window's top right (`caption_track::shows_own_lights`) when it measures the
   window, and on follow reads for 6 s after it appears or changes focus (only when that area shows
