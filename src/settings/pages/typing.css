@@ -1,0 +1,43 @@
+/* Settings › Time & Language › Typing. Matte rows, the list reads like Word's AutoCorrect table. */
+
+.ac-own .sh-row-text {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+}
+.ac-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
+  gap: 6px;
+}
+.ac-list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--lens-border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.ac-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 2px 4px 2px 10px;
+  font-size: 12px;
+}
+.ac-list li + li {
+  border-top: 1px solid var(--lens-border);
+}
+.ac-from {
+  color: var(--lens-fg-muted);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.ac-to {
+  color: var(--lens-fg);
+  overflow-wrap: anywhere;
+}

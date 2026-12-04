@@ -290,6 +290,26 @@ promise rejections are counted per command and reported.
 Known defects are matched in `KNOWN` in `tools/soak/run.mjs` and reported as `fixme(Fn)` rather
 than failures.
 
+## QA crawl (press everything in every window)
+
+`tools/qa/crawl.mjs` goes further than the hyper suite's open-and-flip checks: it opens every window
+listed in `src/main.tsx` in the harness and presses everything a person can press (buttons, tabs,
+switches, menu items, links, selects, sliders, text boxes), depth first, so the Settings pages,
+menus and setup steps a press reveals are pressed too. It reports crashes, errors, controls that do
+nothing (hover effects excluded), controls with no name, and the commands the mock backend does not
+answer (`window.__lensUnmocked`), so a gap in the harness is not mistaken for a Lens bug.
+
+```
+node tools/robust/build.mjs && node tools/qa/crawl.mjs [--surface settings,setup] [--preset alabaster-daylight] [--max 250] [--budget 60] [--shots]
+```
+
+New crashes and errors fail it unless `tools/qa/known.json` lists them with a reason. The report is
+`tools/qa/out/report.md`. CI runs it in the robustness job (`ready` label, 60 s per window; nightly
+240 s per window in a dark and a light look). Plan: [plans/qa-languages-autocorrect.md](plans/qa-languages-autocorrect.md).
+
+`tools/robust/autocorrect.mjs` types into real Chromium text boxes with Lens Browser's autocorrect
+script (corrections, undo, the boxes it must leave alone).
+
 ## Hyper suite (every control, every surface, the rules)
 
 `tools/hyper/run.mjs` builds an inventory of everything Lens has and tests as much of it as a

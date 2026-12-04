@@ -425,6 +425,7 @@ impl crate::bridge::ports::AiPort for LensAi {
             allow_tools: false,
             // Bridge asks (browser, Explorer) show their answer in Lens, so no Claude app hand-off.
             handoff: false,
+            ..Default::default()
         };
         let ai_id = crate::commands::ai::ai_ask(self.app.clone(), req)?;
         bridge_ids().lock().unwrap_or_else(|e| e.into_inner()).insert(ai_id, request_id.to_string());

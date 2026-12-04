@@ -28,11 +28,10 @@ const DOCK_MARK = `<svg viewBox="0 22 48 22" aria-hidden="true"><defs><linearGra
 const MOBILE_MARK = `<svg viewBox="0 0 24 32" aria-hidden="true"><defs><linearGradient id="km-s" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5f8f"/><stop offset=".35" stop-color="#ffd25e"/><stop offset=".65" stop-color="#4cc9f0"/><stop offset="1" stop-color="#c77dff"/></linearGradient></defs><rect x="3" y="1" width="18" height="30" rx="4.2" fill="rgb(255 255 255 / .12)" stroke="rgb(255 255 255 / .38)" stroke-width="1"/><rect x="5" y="4" width="14" height="22" rx="2.4" fill="url(#km-s)" opacity=".92"/><circle cx="13.5" cy="16" r="3.4" fill="none" stroke="#fff" stroke-width="1" opacity=".75"/><circle cx="13.5" cy="16" r="1.4" fill="#fff"/><rect x="10" y="28" width="4" height="1.2" rx=".6" fill="rgb(255 255 255 / .6)"/></svg>`;
 // The agentic desktop: [step id, step label, caption].
 const AGENT_STEPS = [
-  ["voice", "You say it", "Hold the voice key and say what you want: “Lens, book Friday dinner for four near me.”"],
-  ["dock", "It opens the app", "The Lens cursor goes to the dock and opens Lens Browser, on its own, where you can see it."],
-  ["type", "It types", "It clicks into the one box and types the search. Every click and word lands in the trail."],
-  ["pick", "It reads and picks", "It reads the results and picks Harbor & Vine: plant mains for Maya, free at 8:00. Reading needs no OK."],
-  ["ask", "Big steps wait for you", "Booking has a $25 no-show fee, so it stops on the real “Needs your OK” card until you say yes."],
+  ["voice", "You say it", "Hold the voice key and say it: “Lens, book Friday dinner for four.”"],
+  ["open", "Lens opens the browser", "Lens opens Lens Browser from the Dock and types the search, where you can see it."],
+  ["find", "Lens finds a table", "Lens reads the results and picks Harbor & Vine: free at 8:00, with plant mains for Maya."],
+  ["ask", "You say yes", "The booking has a $25 no-show fee, so it waits on the real “Needs your OK” card. Hold Book and it's done."],
 ];
 // The Dock widget's pickers, drawn here so the section has its full height before js/home.js runs
 // (no layout shift); js/home.js wires them from the cards' data attributes. The styles are the app's
@@ -73,10 +72,19 @@ const radio = (i, inner, cls, extra = "") => `<button type="button" role="radio"
 const DOCK_CHIPS = (n) => [`${cap(word(n))} styles`, "Any edge", "Live window previews", "Calm attention", "Magic from the dock", "Settings joined to the dock"];
 // Scenes of the real BrowserSurface (tools/parity/browser/entry.tsx).
 const S = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-// The Lens Browser section: the real browser with Lens home on (browser.html?site=1&home=1), and one
-// button that plays Lens Magic in it (the steps live in tools/parity/browser/entry.tsx, the pointer and
-// captions in docs/site/js/exhibits.js). Keep the facts true on main (docs/LENS_BROWSER.md,
+// The Lens Browser section: the real browser with Lens home on (browser.html?site=1&home=1), a guided tour
+// that rings one real part at a time, and the browser's real setup (the states live in
+// tools/parity/browser/entry.tsx, the tour and captions in docs/site/js/exhibits.js). Keep the facts true on main (docs/LENS_BROWSER.md,
 // src/lensmagic/brand.ts, src-tauri/src/browser/import/mod.rs).
+// The tour's controls and the setup button (bold strokes, like the app's icons).
+const BW = (d) => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const BW_IC = {
+  back: BW(`<path d="m15 18-6-6 6-6"/>`),
+  next: BW(`<path d="m9 18 6-6-6-6"/>`),
+  pause: BW(`<path d="M9 5v14M15 5v14"/>`).replace("<svg", `<svg class="bw-i-pause"`),
+  resume: BW(`<path d="M7 5.5v13a1 1 0 0 0 1.5.86l10.6-6.5a1 1 0 0 0 0-1.72L8.5 4.64A1 1 0 0 0 7 5.5z"/>`).replace("<svg", `<svg class="bw-i-resume"`),
+  setup: BW(`<circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2a10 10 0 0 0 0 20 2.5 2.5 0 0 0 2-4 2.5 2.5 0 0 1 2-4h2a4 4 0 0 0 4-4c0-4.4-4.5-8-10-8z"/>`),
+};
 const BROWSER_FACTS = ["Built from scratch, and light", "Moves in from Chrome, Edge, Firefox, Arc and more", "Any AI you like, or none", "No telemetry, ever"];
 // What Lens Browser does differently, true on main today (docs/BROWSER_AAA.md, docs/LENS_BROWSER.md,
 // docs/BROWSER_RESEARCH.md for what other AI browsers do).
@@ -99,11 +107,10 @@ export const DOCK_CAPS = [
 ];
 // The agentic exhibit's action trail: what the Lens cursor does, and which steps wait for you.
 const AGENT_PLAN = [
-  ["Heard: “book Friday dinner for four near me”", "Voice", "runs"],
-  ["Open Lens Browser from the dock", "Click", "runs"],
-  ["Type the search in the one box", "Type", "runs"],
-  ["Pick Harbor & Vine: free at 8:00", "Reads only", "runs"],
-  ["Book the table ($25 no-show fee)", "Asks first", "ask"],
+  ["You say it", "“Book Friday dinner for four”", "runs"],
+  ["Lens opens the browser", "From the Dock, then the search", "runs"],
+  ["Lens finds a table", "Harbor & Vine, free at 8:00", "runs"],
+  ["You say yes", "Booking waits for your OK", "ask"],
 ];
 // The small apps, all real Lens surfaces: [id, name, line, picture, opens on the desk?].
 const SMALL = [
@@ -243,12 +250,19 @@ function homeHtml({ visionHref, apps = {}, catalog = [], packs = [], stars = nul
 
 <section id="f-browser" class="sec xsec feature bw-sec" aria-labelledby="f-browser-h">
   <div class="inner">
-    <div class="head center"><p class="kicker"><span class="k-ic">${IC.browser}</span>Lens Browser</p><h2 id="f-browser-h">A little magic in your browser.</h2><p>Your apps, tabs and chats with Lens, all in one sidebar. Click around, or let Lens show you.</p></div>
-    <div class="bw bx" data-exhibit="browser">
-      <div class="bw-frame"><div class="xstage" data-w="1180" data-h="660"><div class="xf" data-xf="browser.html?site=1&home=1&scene=home" data-marker=".lb-root" role="group" aria-label="Lens Browser, the real app, live. Click around to try it."></div></div><div class="bw-ptr" aria-hidden="true"><span class="lens-cloud"><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+    <div class="head center"><p class="kicker"><span class="k-ic">${IC.browser}</span>Lens Browser</p><h2 id="f-browser-h">A little magic in your browser.</h2><p>Your sites, tabs and chats with Lens, all in one sidebar. Click around, or take the tour.</p></div>
+    <div class="bw bx" data-exhibit="browser" data-offscreen-still>
+      <div class="bw-frame"><div class="xstage" data-w="1180" data-h="660"><div class="xf" data-xf="browser.html?site=1&home=1&scene=home" data-marker=".lb-root" role="group" aria-label="Lens Browser, the real app, live. Click around to try it."></div><div class="bw-ring" aria-hidden="true"></div></div>
       <div class="bw-bar">
-        <button type="button" class="bw-play" data-weight="medium"><span class="bw-play-orb" aria-hidden="true"><span class="lens-cloud"><i></i><i></i><i></i><i></i><i></i><i></i></span></span><span class="bw-play-l">Show me the magic</span></button>
-        <p class="bw-cap" aria-live="polite">Lens finds things, compares them and writes it up, right in the browser.</p>
+        <button type="button" class="bw-play" data-weight="medium"><span class="bw-play-orb" aria-hidden="true"><span class="lens-cloud"><i></i><i></i><i></i><i></i><i></i><i></i></span></span><span class="bw-play-l">Take the tour</span></button>
+        <div class="bw-ctl" role="group" aria-label="Tour controls" hidden>
+          <button type="button" class="bw-ic" data-bw="back" aria-label="Back">${BW_IC.back}</button>
+          <button type="button" class="bw-ic" data-bw="pause" aria-label="Pause">${BW_IC.pause}${BW_IC.resume}</button>
+          <button type="button" class="bw-ic" data-bw="next" aria-label="Next">${BW_IC.next}</button>
+          <span class="bw-dots"></span>
+        </div>
+        <p class="bw-cap" aria-live="polite">Everything here works: open a tab, fold a folder, or pick a theme in Settings.</p>
+        <button type="button" class="bw-setup" data-weight="medium">${BW_IC.setup}<span>Make it yours</span></button>
       </div></div>
       <p class="bw-facts">${BROWSER_FACTS.map((f) => `<span>${esc(f)}</span>`).join("")}</p>
     </div>
@@ -276,13 +290,19 @@ ${MAGIC_MOUSE_SECTION ? `<section id="f-magic" class="sec xsec" aria-labelledby=
 <section id="f-mobile" class="sec xsec" aria-labelledby="f-mobile-h">
   <div class="inner">
     <div class="head center"><p class="kicker kicker-lg"><span class="k-ic k-mark k-mobile">${MOBILE_MARK}</span>Lens Mobile</p><h2 id="f-mobile-h">Run your PC from the sofa.</h2><p>Scan once and your phone is a trackpad, keyboard, music remote and game controller, with no app to install. Off until you turn it on in Settings&nbsp;›&nbsp;Lens&nbsp;Mobile.</p></div>
-    <div class="mob" data-exhibit="phone">
-      <figure class="mphone">
-        <div class="mphone-body">
-          <div class="mphone-screen" data-src="mobile/index.html"></div>
-        </div>
-        <figcaption class="mphone-cap" aria-live="polite"><b>Trackpad</b> <span>Glide to move, tap to click.</span></figcaption>
-      </figure>
+    <div class="mob" data-exhibit="phone" data-offscreen-still>
+      <div class="mob-stage">
+        <figure class="mpc" role="img" aria-label="Your PC's screen. It follows the phone: the pointer moves when you glide on the trackpad, and taps click.">
+          <div class="mpc-body"><div class="mpc-screen"></div></div>
+          <div class="mpc-stand" aria-hidden="true"></div><div class="mpc-foot" aria-hidden="true"></div>
+        </figure>
+        <figure class="mphone">
+          <div class="mphone-body">
+            <div class="mphone-screen" data-src="mobile/index.html"></div>
+          </div>
+        </figure>
+      </div>
+      <p class="mphone-cap" aria-live="polite"><b>Trackpad</b> <span>Glide on your phone and the pointer moves on your PC. Tap to click.</span></p>
       <ul class="why mob-why">
         ${WHY_MOBILE.map(([ic, t, d]) => `<li><span class="why-ic">${ic}</span><b>${esc(t)}</b><span>${esc(d)}</span></li>`).join("")}
       </ul>
@@ -309,7 +329,7 @@ ${MAGIC_MOUSE_SECTION ? `<section id="f-magic" class="sec xsec" aria-labelledby=
     <link rel="stylesheet" href="css/themeshow.css">
     <div class="tg" id="theme-gallery" data-offscreen-still aria-labelledby="tg-h">
       <div class="tg-head">
-        <div><h3 id="tg-h">Looks people build</h3><p>From tiling rices to CRT glow. Try one on the demo desk.</p></div>
+        <div><h3 id="tg-h">Looks people build</h3><p>From tiling setups to CRT glow. Open the icons, drag the windows, try one on the demo desk.</p></div>
         <div class="tg-filters" role="group" aria-label="Show styles">${TG_FAMILIES.map(([id, t], i) => `<button type="button" data-fam="${id}" aria-pressed="${i ? "false" : "true"}">${esc(t)}</button>`).join("")}</div>
       </div>
       <div class="tg-main">
@@ -342,15 +362,11 @@ ${MAGIC_MOUSE_SECTION ? `<section id="f-magic" class="sec xsec" aria-labelledby=
     <div class="agent-x xmain" data-exhibit="agent">
       <div class="agent-main">
         <div class="ag-desk-wrap"><div id="agent-desk" class="desk-host"></div></div>
-        <div class="ag-card" hidden><div class="xstage" data-w="470" data-h="660"><div class="xf" data-xf="approval.html?scene=dinner&amp;drag=0&amp;magic=0" data-eager="1" data-marker="[class^=&#39;ap-&#39;]" role="img" aria-label="The real “Needs your OK” card for the booking step: the reservation form and its $25 no-show fee, Deny and hold to Book"></div></div></div>
+        <div class="ag-card" hidden><div class="xstage" data-w="470" data-h="490"><div class="xf" data-xf="approval.html?scene=dinner-voice&amp;bare=1&amp;drag=0&amp;magic=0" data-eager="1" data-marker="[class^=&#39;ap-&#39;]" role="img" aria-label="The real “Needs your OK” card for the booking step: the reservation form and its $25 no-show fee, Deny and hold to Book"></div></div></div>
       </div>
-      <aside class="ag-side">
-        <p class="ag-ask"><span class="ag-who">You, by voice</span>“Lens, book Friday dinner for four near me.”</p>
-        <ol class="ag-plan" aria-label="The action trail, step by step">
-          ${AGENT_PLAN.map(([t, r, k], i) => `<li class="is-${k}" data-i="${i}"><span class="ag-n">${i + 1}</span><span class="ag-t">${esc(t)}</span><span class="ag-r">${esc(r)}</span></li>`).join("")}
-        </ol>
-        <p class="ag-note">Reading and clicking run on their own. Anything that books, sends or pays waits on the real “Needs your OK” card.</p>
-      </aside>
+      <ol class="ag-plan" aria-label="What Lens does, step by step">
+        ${AGENT_PLAN.map(([t, r, k], i) => `<li class="is-${k}" data-i="${i}"><span class="ag-n">${i + 1}</span><span class="ag-t">${esc(t)}</span><span class="ag-r">${esc(r)}</span></li>`).join("")}
+      </ol>
       ${xbar("Bring your own AI", AGENT_STEPS[0].slice(1))}
       <script type="application/json" class="xdata">${JSON.stringify(AGENT_STEPS)}</script>
     </div>

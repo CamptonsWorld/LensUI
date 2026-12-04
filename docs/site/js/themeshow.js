@@ -5,13 +5,14 @@
 import { reducedMotion } from "./site.js";
 import { getPacks } from "./desk.js";
 import { SCENES, SCENE_BASE_CSS, sceneHTML } from "./themescenes.js";
+import { makeLive, LIVE_CSS } from "./themelive.js";
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const DUR = 7000;
 
 export async function init(root, labReady) {
   const style = document.createElement("style");
-  style.textContent = SCENE_BASE_CSS + SCENES.map((s) => s.css).join("\n");
+  style.textContent = SCENE_BASE_CSS + SCENES.map((s) => s.css).join("\n") + LIVE_CSS;
   document.head.append(style);
   const packs = await getPacks();
   initGallery(root, packs, labReady);
@@ -52,9 +53,12 @@ function initGallery(root, packs, labReady) {
       el.style.setProperty("--ox", `${ox}%`); el.style.setProperty("--oy", `${oy}%`);
       el.classList.add("enter"); old.classList.add("leave");
       old.querySelector(".tsc")?.classList.remove("is-live");
+      old.querySelector(".tl-hit")?.remove();
       setTimeout(() => { old.remove(); el.classList.remove("enter"); }, 950);
     } else old?.remove();
     slides.append(el);
+    // The look on show is a little desktop to try: icons open its own windows, title bars drag.
+    makeLive(el.querySelector(".tsc"), s, { reduced: reducedMotion, onUse: stopForUse });
     // The side panel.
     const L = list(), i = L.indexOf(s);
     g.style.setProperty("--tg-acc", s.palette[2]);
@@ -93,7 +97,10 @@ function initGallery(root, packs, labReady) {
   new IntersectionObserver(([e]) => { inView = e.isIntersecting; inView ? resume() : hold(); }, { threshold: 0.35 }).observe(stage);
   document.addEventListener("visibilitychange", () => (document.hidden ? hold() : resume()));
   const pauseBtn = $("[data-pause]");
-  pauseBtn.addEventListener("click", () => { paused = !paused; pauseBtn.setAttribute("aria-pressed", String(paused)); pauseBtn.setAttribute("aria-label", paused ? "Play the slideshow" : "Pause the slideshow"); paused ? hold() : resume(); });
+  const setPaused = (v) => { paused = v; pauseBtn.setAttribute("aria-pressed", String(paused)); pauseBtn.setAttribute("aria-label", paused ? "Play the slideshow" : "Pause the slideshow"); paused ? hold() : resume(); };
+  pauseBtn.addEventListener("click", () => setPaused(!paused));
+  // Someone trying a desktop keeps it: the slideshow stops until they press play.
+  function stopForUse() { if (!paused) setPaused(true); }
 
   // Parallax: the scene leans a little away from the pointer.
   stage.addEventListener("pointermove", (e) => {
@@ -111,7 +118,7 @@ function initGallery(root, packs, labReady) {
     if (e.key === "End") { e.preventDefault(); go(list().length - 1, 1); }
   });
   let sw = null;
-  stage.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse") sw = { x: e.clientX, y: e.clientY }; });
+  stage.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse" && !e.target.closest(".tl-hit")) sw = { x: e.clientX, y: e.clientY }; });
   stage.addEventListener("pointerup", (e) => { if (!sw) return; const dx = e.clientX - sw.x, dy = e.clientY - sw.y; sw = null; if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) go(idx + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1); });
   strip.addEventListener("click", (e) => {
     const b = e.target.closest("button[data-id]"); if (!b) return;

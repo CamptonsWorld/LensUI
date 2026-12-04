@@ -1,0 +1,264 @@
+//! Known title-bar colour for Lens's window buttons (docs/WINDOW_STYLING.md, "Lens sets the
+//! colour, then paints"). Pure and platform-free, so every rule here is unit-tested on any machine.
+//!
+//! The old overlay guessed the title bar's colour by reading the screen row by row. Every wrong
+//! guess (a fade, an animation, title text, Mica) left a strip around the dots. On Windows 11 Lens
+//! already sets each standard title bar's colour itself (`DWMWA_CAPTION_COLOR`), so for those
+//! windows the overlay paints that exact colour and only *checks* the screen: it shows once a
+//! strip beside the overlay agrees, and stays away (Windows' own buttons show) when the screen
+//! keeps disagreeing. Apps that draw their own title bar (browsers, Electron, Store apps, the new
+//! File Explorer and Terminal) ignore `DWMWA_CAPTION_COLOR`, so they keep Windows' buttons unless
+//! the person opts in to the old guessing overlay (`windowControls.customTitleBars`).
+#![cfg_attr(not(windows), allow(dead_code))]
+
+/// Who draws a window's title bar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TitleBar {
+    /// Windows (DWM) draws it in the non-client area, so `DWMWA_CAPTION_COLOR` sets its colour.
+    Native,
+    /// The app draws it inside its own client area; Lens can't set or know its colour.
+    Custom,
+}
+
+/// Where the overlay's background colour comes from for one window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Source {
+    /// Lens set the title bar to this colour (0x00RRGGBB); paint it, then check.
+    Known(u32),
+    /// Read the screen (the old overlay). Only when the person opted in.
+    Sampled,
+    /// No overlay: Windows' own buttons stay.
+    Leave,
+}
+
+/// Minimum height (at 96 DPI) of a non-client caption for it to count as Windows-drawn. A
+/// maximised standard window's caption is about 23 px; apps that remove the caption keep 0–8 px
+/// (a resize border at most).
+pub const MIN_NATIVE_CAPTION_96: f32 = 18.0;
+
+/// Classifies a title bar from where the window's client area starts. `frame_top` is the top of
+/// the visible frame (`DWMWA_EXTENDED_FRAME_BOUNDS`), `client_top` the client area's top in
+/// screen pixels. A Windows-drawn caption sits between them.
+pub fn title_bar_kind(frame_top: i32, client_top: i32, dpi: u32) -> TitleBar {
+    let scale = dpi.max(96) as f32 / 96.0;
+    let caption = client_top - frame_top;
+    if caption as f32 >= (MIN_NATIVE_CAPTION_96 * scale).floor() {
+        TitleBar::Native
+    } else {
+        TitleBar::Custom
+    }
+}
+
+/// Window classes whose title bar is always drawn by the app, whatever the client area says:
+/// Chromium and every Electron app (Chrome, Edge, Brave, Opera, Vivaldi, VS Code, Discord, Slack,
+/// Teams), Firefox, Store and WinUI apps, Windows Terminal and the tabbed File Explorer. A belt to
+/// `title_bar_kind`'s braces: a window of these classes never gets a known-colour overlay.
+pub const APP_DRAWN_CLASSES: &[&str] = &[
+    "chrome_widgetwin_",
+    "mozillawindowclass",
+    "applicationframewindow",
+    "windows.ui.core.corewindow",
+    "winuidesktopwin32windowclass",
+    "cascadia_hosting_window_class",
+    "cabinetwclass",
+];
+
+/// Whether a window class is one whose title bar the app draws itself (case-insensitive prefix).
+pub fn app_draws_title_bar(class: &str) -> bool {
+    let c = class.to_ascii_lowercase();
+    APP_DRAWN_CLASSES.iter().any(|k| c.starts_with(k))
+}
+
+/// [`title_bar_kind`] with the class guard: app-drawn classes are always `Custom`.
+pub fn title_bar_kind_for(class: &str, frame_top: i32, client_top: i32, dpi: u32) -> TitleBar {
+    if app_draws_title_bar(class) {
+        TitleBar::Custom
+    } else {
+        title_bar_kind(frame_top, client_top, dpi)
+    }
+}
+
+/// The one decision per window. `known` is the colour Lens set on the window's title bar, or
+/// `None` where it can't (Windows 10, frame styling off). `custom_opt_in` is
+/// `windowControls.customTitleBars`. `gave_up`: the screen kept disagreeing with `known` for this
+/// window (see [`Check`]).
+pub fn source(kind: TitleBar, known: Option<u32>, custom_opt_in: bool, gave_up: bool) -> Source {
+    match (kind, known) {
+        (TitleBar::Native, Some(c)) if !gave_up => Source::Known(c),
+        _ if custom_opt_in => Source::Sampled,
+        _ => Source::Leave,
+    }
+}
+
+/// A Windows COLORREF (0x00BBGGRR) as 0x00RRGGBB.
+pub fn bgr_to_rgb(c: u32) -> u32 {
+    ((c & 0xFF) << 16) | (c & 0xFF00) | ((c >> 16) & 0xFF)
+}
+
+/// What one check of the screen found.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Seen {
+    /// The title bar under the overlay shows the colour Lens set.
+    Match,
+    /// The title bar under the overlay shows something else.
+    Mismatch,
+    /// Nothing usable could be read (a window in front, an uneven read).
+    Unknown,
+}
+
+/// Lens gives up on a window's known colour only after at least this many mismatching reads in a
+/// row that span at least [`GIVE_UP_AFTER_MS`]: a burst of reads during a maximise, snap or open
+/// animation (many syncs within a few hundred ms) must never give up on a window whose title bar
+/// is simply still moving. The dots are hidden from the first mismatch either way.
+pub const GIVE_UP_AFTER: u8 = 3;
+pub const GIVE_UP_AFTER_MS: u64 = 1_500;
+/// A new overlay with nothing readable beside it shows after this long anyway (the colour is
+/// known; only the check was impossible).
+pub const SHOW_UNCHECKED_AFTER_MS: u64 = 400;
+
+/// Per-window state of the check.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Check {
+    pub misses: u8,
+    /// When the current run of mismatches started.
+    pub first_miss_ms: u64,
+    pub confirmed: bool,
+    pub gave_up: bool,
+}
+
+impl Check {
+    /// Folds one read, taken at `now_ms`, in.
+    pub fn record(self, seen: Seen, now_ms: u64) -> Check {
+        match seen {
+            Seen::Match => Check { misses: 0, first_miss_ms: 0, confirmed: true, gave_up: false },
+            Seen::Unknown => self,
+            Seen::Mismatch => {
+                let misses = self.misses.saturating_add(1);
+                let first_miss_ms = if self.misses == 0 { now_ms } else { self.first_miss_ms };
+                let long = now_ms.saturating_sub(first_miss_ms) >= GIVE_UP_AFTER_MS;
+                Check { misses, first_miss_ms, confirmed: self.confirmed && misses < 2, gave_up: self.gave_up || (misses >= GIVE_UP_AFTER && long) }
+            }
+        }
+    }
+
+    /// Whether the overlay may be on screen. A known colour shows once a read confirmed it, or
+    /// after a short wait when nothing could be read; never after the screen kept disagreeing,
+    /// and never while the latest read disagreed.
+    pub fn may_show(&self, age_ms: u64) -> bool {
+        if self.gave_up || self.misses > 0 {
+            return false;
+        }
+        self.confirmed || age_ms >= SHOW_UNCHECKED_AFTER_MS
+    }
+}
+
+// Title bars the app draws itself (browsers, Electron, Store apps) are read from the screen under
+// the buttons, seen through them: `caption_track::rows_from`.
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const DPIS: [u32; 6] = [96, 120, 144, 168, 192, 240];
+
+    #[test]
+    fn standard_and_maximised_captions_are_native_at_every_scale() {
+        for dpi in DPIS {
+            let s = dpi as f32 / 96.0;
+            for caption_96 in [31.0f32, 23.0, 20.0] {
+                let top = 100;
+                let client = top + (caption_96 * s).round() as i32;
+                assert_eq!(title_bar_kind(top, client, dpi), TitleBar::Native, "{caption_96} px at {dpi}");
+            }
+        }
+    }
+
+    #[test]
+    fn apps_that_draw_their_own_title_bar_are_custom() {
+        for dpi in DPIS {
+            let s = dpi as f32 / 96.0;
+            // Chrome, Electron, WinUI: client starts at the frame (or inside a thin resize band).
+            for band_96 in [0.0f32, 1.0, 4.0, 8.0] {
+                let client = 50 + (band_96 * s).round() as i32;
+                assert_eq!(title_bar_kind(50, client, dpi), TitleBar::Custom, "{band_96} px at {dpi}");
+            }
+            // Client above the visible frame (extended into the invisible border).
+            assert_eq!(title_bar_kind(50, 42, dpi), TitleBar::Custom);
+        }
+    }
+
+    #[test]
+    fn source_paints_known_colour_only_on_native_title_bars() {
+        let c = 0x0F222B;
+        assert_eq!(source(TitleBar::Native, Some(c), false, false), Source::Known(c));
+        assert_eq!(source(TitleBar::Native, Some(c), true, false), Source::Known(c), "opt-in never overrides a known colour");
+        assert_eq!(source(TitleBar::Custom, Some(c), false, false), Source::Leave);
+        assert_eq!(source(TitleBar::Custom, Some(c), true, false), Source::Sampled);
+        // Windows 10 / styling off: no known colour.
+        assert_eq!(source(TitleBar::Native, None, false, false), Source::Leave);
+        assert_eq!(source(TitleBar::Native, None, true, false), Source::Sampled);
+        // The screen disagreed: Windows' own buttons, or the opt-in guess.
+        assert_eq!(source(TitleBar::Native, Some(c), false, true), Source::Leave);
+        assert_eq!(source(TitleBar::Native, Some(c), true, true), Source::Sampled);
+    }
+
+    #[test]
+    fn colorref_converts_to_rgb() {
+        assert_eq!(bgr_to_rgb(0x002B_220F), 0x000F_222B);
+        assert_eq!(bgr_to_rgb(0x00FF_0000), 0x0000_00FF);
+        assert_eq!(bgr_to_rgb(bgr_to_rgb(0x0012_3456)), 0x0012_3456);
+    }
+
+    #[test]
+    fn check_shows_once_confirmed_and_hides_on_disagreement() {
+        let c = Check::default();
+        assert!(!c.may_show(0), "a new overlay waits for a check");
+        assert!(c.may_show(SHOW_UNCHECKED_AFTER_MS), "nothing readable: the known colour shows after a short wait");
+        let c = c.record(Seen::Match, 0);
+        assert!(c.may_show(0));
+        let c = c.record(Seen::Unknown, 0);
+        assert!(c.may_show(0), "a covered strip changes nothing");
+        let c = c.record(Seen::Mismatch, 0);
+        assert!(!c.may_show(10_000), "hidden at once while the screen disagrees");
+        let c = c.record(Seen::Match, 0);
+        assert!(c.may_show(0), "a fade that ends in the right colour shows again");
+    }
+
+    #[test]
+    fn check_gives_up_after_repeated_disagreement() {
+        // A burst of mismatches during a maximise or snap animation: hidden, never given up.
+        let mut c = Check::default();
+        for i in 0..20u64 {
+            c = c.record(Seen::Mismatch, 10_000 + i * 50);
+            assert!(!c.gave_up, "a 1 s burst must not give up ({i})");
+            assert!(!c.may_show(10_000));
+        }
+        assert!(c.record(Seen::Match, 11_100).may_show(0), "the animation ends: the dots show again");
+        // Disagreement that lasts: given up.
+        let mut c = Check::default();
+        for i in 0..8u64 {
+            c = c.record(Seen::Mismatch, 20_000 + i * 220);
+        }
+        assert!(c.gave_up, "1.5 s of disagreement gives up");
+        assert!(!c.record(Seen::Unknown, 0).may_show(10_000));
+        // A later match revives it (a window that finally painted its caption).
+        assert!(c.record(Seen::Match, 0).may_show(0));
+    }
+
+    #[test]
+    fn browsers_electron_store_apps_are_custom_whatever_their_client_area_says() {
+        for class in ["Chrome_WidgetWin_1", "Chrome_WidgetWin_0", "MozillaWindowClass", "ApplicationFrameWindow", "Windows.UI.Core.CoreWindow", "WinUIDesktopWin32WindowClass", "CASCADIA_HOSTING_WINDOW_CLASS", "CabinetWClass"] {
+            assert!(app_draws_title_bar(class), "{class}");
+            // Even if the client area starts a full caption below the frame.
+            assert_eq!(title_bar_kind_for(class, 0, 31, 96), TitleBar::Custom, "{class}");
+        }
+        for class in ["Notepad", "MSPaintApp", "RegEdit_RegEdit", "TaskManagerWindow", "#32770", "MMCMainFrame"] {
+            assert!(!app_draws_title_bar(class), "{class}");
+            assert_eq!(title_bar_kind_for(class, 0, 31, 96), TitleBar::Native, "{class}");
+        }
+    }
+
+    // The paint side needs no test here: with a known colour every row is that colour, and
+    // caption_paint::tests::every_non_button_pixel_is_the_title_bar_colour proves uniform rows blend
+    // exactly at every DPI, caption height, order, hover and corner radius.
+}
