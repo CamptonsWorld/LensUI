@@ -61,6 +61,34 @@ fn forget(label: &str) {
     with_reports(|r| {
         r.remove(label);
     });
+    LOADED.lock().unwrap_or_else(|e| e.into_inner()).remove(label);
+}
+
+/// Set once the first `sync` has planned the extra Docks (and started building any).
+static SYNCED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// Extra Docks whose page has finished loading (`on_page_load`).
+static LOADED: Mutex<std::collections::BTreeSet<String>> = Mutex::new(std::collections::BTreeSet::new());
+
+/// An extra Dock's page has loaded (lib.rs `on_page_load`).
+pub(crate) fn page_loaded(label: &str) {
+    if is_extra(label) {
+        LOADED.lock().unwrap_or_else(|e| e.into_inner()).insert(label.to_string());
+    }
+}
+
+/// Pure: every display's Dock is ready to appear with the main one: they have been planned, none
+/// is still being built, and every one that exists has loaded its page.
+pub(crate) fn all_ready_with(synced: bool, building: usize, existing: &[String], loaded: &std::collections::BTreeSet<String>) -> bool {
+    synced && building == 0 && existing.iter().all(|l| loaded.contains(l))
+}
+
+/// Whether the Docks on the other displays are built and loaded, so the start-up reveal can show
+/// every Dock in one moment (DESIGN.md §9.4). Never waits on the main thread.
+pub(crate) fn all_ready(app: &AppHandle) -> bool {
+    let existing: Vec<String> = app.webview_windows().into_keys().filter(|l| is_extra(l)).collect();
+    let building = BUILDING.lock().unwrap_or_else(|e| e.into_inner()).len();
+    let loaded = LOADED.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    all_ready_with(SYNCED.load(std::sync::atomic::Ordering::SeqCst), building, &existing, &loaded)
 }
 
 /// One monitor as the planner sees it: its top-left corner (the key that survives a re-plug)
@@ -195,6 +223,7 @@ pub(crate) fn sync(app: &AppHandle, cfg: &LensConfig) {
             }
         });
     }
+    SYNCED.store(true, std::sync::atomic::Ordering::SeqCst);
 }
 
 /// Marks an extra Dock as being built until dropped (also if the build panics).
@@ -775,6 +804,17 @@ mod tests {
         let ds = [d(0, 0, true), d(1920, 0, false), d(1920, 0, false), d(0, 0, false)];
         let p = plan(&ds, true);
         assert_eq!(p, vec![("dock-1920_0".to_string(), (1920, 0)), ("dock-0_0".to_string(), (0, 0))]);
+    }
+
+    #[test]
+    fn every_dock_appears_together_only_once_each_is_built_and_loaded() {
+        let loaded: std::collections::BTreeSet<String> = ["dock-1920_0".to_string()].into();
+        let both = ["dock-1920_0".to_string(), "dock-m2560_m517".to_string()];
+        assert!(!all_ready_with(false, 0, &[], &loaded), "not planned yet");
+        assert!(all_ready_with(true, 0, &[], &loaded), "one display: nothing to wait for");
+        assert!(!all_ready_with(true, 1, &both[..1], &loaded), "one still being built");
+        assert!(!all_ready_with(true, 0, &both, &loaded), "one page still loading");
+        assert!(all_ready_with(true, 0, &both[..1], &loaded));
     }
 
     #[test]

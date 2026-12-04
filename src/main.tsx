@@ -4,6 +4,8 @@ import ReactDOM from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
 import "./styles/tokens.css";
 import "./styles/global.css";
+// Raised buttons and pill inputs (DESIGN.md §4.2), shared by every window.
+import "./styles/raised.css";
 // Flyouts in the Dock's style (src/shell/flyoutFinish.ts): the finish tokens and the flyout rules, once
 // per window. Imported here, not from flyoutFinish.ts, so the stylesheet is not repeated in every
 // lazily loaded surface's CSS.

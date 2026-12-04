@@ -383,18 +383,14 @@ fn schedule_path() -> std::path::PathBuf {
 }
 
 pub fn get_night_light_schedule() -> NightLightSchedule {
-    std::fs::read_to_string(schedule_path())
-        .ok()
-        .and_then(|t| serde_json::from_str(&t).ok())
-        .unwrap_or_default()
+    crate::keep::load(&schedule_path())
 }
 
 pub fn set_night_light_schedule(s: NightLightSchedule) -> Result<(), String> {
     if s.mode == "custom" && (hhmm(&s.from).is_none() || hhmm(&s.to).is_none()) {
         return Err("Times must look like 21:00.".into());
     }
-    let text = serde_json::to_string_pretty(&s).map_err(|e| e.to_string())?;
-    std::fs::write(schedule_path(), text).map_err(|e| e.to_string())?;
+    crate::keep::save(&schedule_path(), &s)?;
     apply_schedule_now(&s);
     Ok(())
 }

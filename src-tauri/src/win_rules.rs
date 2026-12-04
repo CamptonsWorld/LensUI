@@ -427,11 +427,7 @@ fn styling_path() -> std::path::PathBuf {
 
 fn styling_store() -> &'static RwLock<WindowStyling> {
     STYLING.get_or_init(|| {
-        let loaded = std::fs::read_to_string(styling_path())
-            .ok()
-            .and_then(|text| serde_json::from_str::<WindowStyling>(&text).ok())
-            .map(sanitize_styling)
-            .unwrap_or_default();
+        let loaded = sanitize_styling(crate::keep::load(&styling_path()));
         RwLock::new(loaded)
     })
 }
@@ -443,10 +439,7 @@ pub fn get_window_styling() -> WindowStyling {
 /// Replaces the styling settings, saves them, and returns what is now in force.
 pub fn set_window_styling(styling: WindowStyling) -> Result<WindowStyling, String> {
     let clean = sanitize_styling(styling);
-    let dir = crate::config::config_dir();
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let json = serde_json::to_string_pretty(&clean).map_err(|e| e.to_string())?;
-    std::fs::write(styling_path(), json).map_err(|e| e.to_string())?;
+    crate::keep::save(&styling_path(), &clean)?;
     if let Ok(mut guard) = styling_store().write() {
         *guard = clean.clone();
     }

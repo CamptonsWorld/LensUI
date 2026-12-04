@@ -47,16 +47,11 @@ fn settings_path() -> std::path::PathBuf {
 }
 
 pub fn load_settings() -> BridgeSettings {
-    std::fs::read_to_string(settings_path())
-        .ok()
-        .and_then(|t| serde_json::from_str(&t).ok())
-        .unwrap_or_default()
+    crate::keep::load(&settings_path())
 }
 
 pub fn save_settings(s: &BridgeSettings) -> Result<(), String> {
-    std::fs::create_dir_all(bridge_dir()).map_err(|e| e.to_string())?;
-    let text = serde_json::to_string_pretty(s).map_err(|e| e.to_string())?;
-    std::fs::write(settings_path(), text).map_err(|e| e.to_string())
+    crate::keep::save(&settings_path(), s)
 }
 
 /// Called first thing in `run()`: if this process was launched as a native-messaging host or

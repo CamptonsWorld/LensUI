@@ -129,11 +129,7 @@ pub fn load() -> DeskLayout {
 }
 
 fn load_unlocked() -> DeskLayout {
-    std::fs::read_to_string(store_path())
-        .ok()
-        .and_then(|t| serde_json::from_str::<DeskLayout>(&t).ok())
-        .map(sanitize)
-        .unwrap_or_default()
+    sanitize(crate::keep::load(&store_path()))
 }
 
 /// One monitor's widgets; the defaults when this monitor has never had any (an emptied monitor
@@ -152,12 +148,7 @@ pub fn save_items(key: &str, items: Vec<DeskItem>) -> Result<Vec<DeskItem>, Stri
     let clean = sanitize_items(items);
     l.monitors.insert(key.to_string(), clean.clone());
     let l = sanitize(l);
-    let path = store_path();
-    if let Some(dir) = path.parent() {
-        let _ = std::fs::create_dir_all(dir);
-    }
-    let text = serde_json::to_string_pretty(&l).map_err(|e| e.to_string())?;
-    crate::win_backup::write_atomic(&path, text.as_bytes())?;
+    crate::keep::save(&store_path(), &l)?;
     Ok(clean)
 }
 
