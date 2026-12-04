@@ -8,6 +8,11 @@ up and migrates `%APPDATA%\LensUI` where it can.
 ## [Unreleased]
 
 ### Added
+- **The Lens orb moved to the top left.** Click it for your Dashboard: Ask Lens, your apps and
+  your widgets, with Add apps and Add widgets taking you to the Lens Store in Lens Browser.
+  Right-click it for the Lens menu: About Lens, Settings, Lens Store, Ask Lens, Force quit, Sleep,
+  Restart, Shut down, Lock and Sign out. Restart, Shut down and Sign out ask for a second click.
+  Not yet checked on a real PC.
 - **Plugins in Lens Apps.** Lens Apps now has a left rail with seven sections: Overview, Apps,
   Plugins, Games, Wallpapers, Themes and Library. Plugins are small additions to Lens for the Top
   Bar, the Dock and the Widget Drawer. Eight made by Campton are ready to add: Clock, CPU & Memory,

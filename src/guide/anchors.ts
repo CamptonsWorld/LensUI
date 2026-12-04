@@ -5,7 +5,7 @@ export const GUIDE_ANCHORS: Record<string, string> = {
   dock: "The dock (DockSurface root)",
   "dock.search": "Dock search / Ask field",
   topbar: "The top bar (TopBarSurface root)",
-  "topbar.magic": "The Lens orb on the top bar that opens Lens Magic (help and actions for what's on screen)",
+  "topbar.orb": "The Lens orb at the far left of the top bar: click for your Dashboard (apps, widgets, Ask Lens), right-click for the Lens menu (Settings, Lens Store, Sleep, Restart, Shut down, Lock)",
   palette: "Command palette input",
   command: "Lens Command input",
   mini: "Lens Mini root",

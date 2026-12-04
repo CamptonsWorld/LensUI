@@ -1,16 +1,18 @@
-# Magic Dashboard
+# Dashboard
 
-> Status: **M2: widgets, the X lane, connect flows and Ask about this**, off by default (`magicWaves.dashboard`; widgets and X also need `magicWaves.widgets`). Plan and decisions: [plans/MAGIC_WAVES.md](plans/MAGIC_WAVES.md).
+> Status: **on for everyone since 2026-12-04** ([plans/lens-menu.md](plans/lens-menu.md)). A click on the Lens orb at the far left of the Top Bar opens it as a slim panel down the left edge: **Ask Lens**, **Apps** (Lens's own apps, then apps from the Lens Store on this PC), **Widgets** (the plugins you added from the store) and **Add apps** / **Add widgets**, which open Lens Browser on the Lens Store. The Magic lanes below are still **M2**, off by default (`magicWaves.dashboard`; widgets and X also need `magicWaves.widgets`); while that flag is on they sit under the home. Plan and decisions for the lanes: [plans/MAGIC_WAVES.md](plans/MAGIC_WAVES.md).
+
+The rest of this page is about the Magic lanes.
 
 One slim Lens surface for what matters now: **Inbox**, **Feeds**, **Today**, **Shelf**, **Widgets**, **X** and **Now playing**, in three layouts (**Glance**, **Focus**, **Board**), with a one-line context strip built when it opens.
 
 ## How it opens
-- The Top Bar's Dashboard button (only while `magicWaves.dashboard` is on). It calls `toggle_dashboard`, so a second press closes it.
-- Command: "dashboard", "open dashboard" or `/dashboard` (offered only while the flag is on).
-- Rust refuses `open_dashboard` while the flag is off, and never builds the window at start-up.
+- A click on the Top Bar's Lens orb (far left). It calls `toggle_dashboard`, so a second press closes it.
+- Command: "dashboard", "open dashboard" or `/dashboard`.
+- Rust never builds the window at start-up; the lanes show only while `magicWaves.dashboard` is on.
 
 ## How it closes
-Esc, the ×, a second press of the button, clicking another window (it hides on blur like the pop-outs), or turning the flag off.
+Esc, the ×, a second press of the orb, or clicking another window (it hides on blur like the pop-outs).
 
 ## Lanes in M1
 All from Lens's own data, read when the window opens; no network calls.
