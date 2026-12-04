@@ -195,9 +195,15 @@ fn fetch_main(repo: &Path) -> Result<String, String> {
     Ok(fetched)
 }
 
+/// Passed to every git call. The two `http.lowSpeed*` settings make git give up on a transfer
+/// that stays under 1 kB/s for 30 s: a fetch on a stalled connection used to wait for ever, and
+/// the check loop (and "Restart to update") waited with it.
+pub(crate) const GIT_BASE_ARGS: [&str; 6] =
+    ["-c", "core.fileMode=false", "-c", "http.lowSpeedLimit=1000", "-c", "http.lowSpeedTime=30"];
+
 fn git(repo: &Path, args: &[&str]) -> Result<String, String> {
     let mut cmd = Command::new("git");
-    cmd.arg("-C").arg(repo).args(["-c", "core.fileMode=false"]).args(args);
+    cmd.arg("-C").arg(repo).args(GIT_BASE_ARGS).args(args);
     // Never wait on a credential prompt nobody can see.
     cmd.env("GIT_TERMINAL_PROMPT", "0").stdin(Stdio::null());
     let out = hidden(&mut cmd).output().map_err(|e| format!("git isn't available ({e}). Install Git for Windows and try again."))?;
@@ -1091,6 +1097,16 @@ pub fn restart_into_build(app: &tauri::AppHandle) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every git call gives up on a transfer that stalls, so a fetch can't hold the check loop.
+    #[test]
+    fn git_gives_up_on_a_stalled_transfer() {
+        let args = GIT_BASE_ARGS;
+        let has = |v: &str| args.windows(2).any(|w| w[0] == "-c" && w[1] == v);
+        assert!(has("http.lowSpeedLimit=1000"));
+        assert!(has("http.lowSpeedTime=30"));
+        assert!(has("core.fileMode=false"));
+    }
 
     fn behind(branch: &str, commits: u32, ff: bool) -> Behind {
         Behind { branch: branch.into(), commits, fast_forward: ff, newest: "abc1234".into(), subjects: vec!["Fix the Dock".into(), "Add a theme".into()], ..Default::default() }

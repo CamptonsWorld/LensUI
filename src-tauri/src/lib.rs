@@ -1225,6 +1225,10 @@ pub fn run() {
                 voice::shutdown();
                 win_dwm_engine::revert_dwm_theme();
                 win_taskbar::restore_taskbar_for_exit();
+                // The taskbar is back, so the guardian has nothing to restore. Exits that do not
+                // pass through `restore_before_exit` used to leave it thinking Lens had crashed.
+                // (Ignored during an update swap, like everywhere else.)
+                crate::guardian::mark_clean();
             }
         });
 }

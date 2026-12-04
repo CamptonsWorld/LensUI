@@ -55,6 +55,8 @@ up and migrates `%APPDATA%\LensUI` where it can.
   arrives, the page repeats its report every 2 seconds, an app asking for attention brings them out
   like the main Dock, and lens.log records each of their show/hide decisions. A new real-Windows
   test checks every hide setting on a second display.
+- **Update checks can't get stuck.** A connection that stalled during a check used to stop every later check until Lens restarted. A check now gives up after 30 seconds and tries again at the next one.
+- **The Dock and Top Bar stay smooth.** Reading or saving a selection, opening the Cleaner overview and changing folder icons no longer make them pause.
 
 ### Changed
 - **Dock pop-outs open like a shelf.** Settings from the Dock gear and the Dock's search now rise

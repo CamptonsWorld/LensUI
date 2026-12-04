@@ -121,6 +121,7 @@ fn reveal_when_ready(app: AppHandle) {
     let mut last = started;
     let mut counted = Duration::ZERO;
     let mut shown_pct = 0u8;
+    let mut compiling = Sampled::new(started, crate::source_update::compiling());
     while ready_count() < GUARDED.len() && started.elapsed() < REVEAL_BUDGET * PATIENCE_CAP {
         let pct = boot_percent(ready_count(), GUARDED.len());
         if pct != shown_pct {
@@ -131,7 +132,7 @@ fn reveal_when_ready(app: AppHandle) {
         let now = Instant::now();
         counted = count_wait(counted, now - last, crate::app::mainwatch::stalled_for().is_some());
         last = now;
-        if counted >= ready_budget(REVEAL_BUDGET, crate::source_update::compiling()) {
+        if counted >= ready_budget(REVEAL_BUDGET, compiling.get(now, crate::source_update::compiling)) {
             break;
         }
     }
@@ -182,6 +183,30 @@ fn reveal(app: &AppHandle, took: Duration) {
     }
 }
 
+/// How often the wait loops ask "is Lens rebuilding itself?". The answer costs a few file-system
+/// calls and changes over minutes, so it is not asked on every 50 ms pass of a start-up loop.
+const COMPILING_SAMPLE_EVERY: Duration = Duration::from_secs(5);
+
+/// A slow-to-read yes/no, re-read at most every [`COMPILING_SAMPLE_EVERY`].
+struct Sampled {
+    value: bool,
+    looked: Instant,
+}
+
+impl Sampled {
+    fn new(now: Instant, value: bool) -> Self {
+        Self { value, looked: now }
+    }
+
+    fn get(&mut self, now: Instant, read: impl FnOnce() -> bool) -> bool {
+        if now.saturating_duration_since(self.looked) >= COMPILING_SAMPLE_EVERY {
+            self.value = read();
+            self.looked = now;
+        }
+        self.value
+    }
+}
+
 /// Waits for `label` to report ready. Only time in which the page *could* have loaded counts
 /// toward `timeout`: while Lens's main thread is stuck (it carries every page's IPC and asset
 /// loads), the clock stands still, and while Lens is rebuilding itself for an update (the PC is
@@ -193,8 +218,7 @@ fn wait_ready(label: &str, timeout: Duration) -> bool {
     let started = Instant::now();
     let mut last = started;
     let mut counted = Duration::ZERO;
-    let mut compiling = crate::source_update::compiling();
-    let mut looked = started;
+    let mut compiling = Sampled::new(started, crate::source_update::compiling());
     while started.elapsed() < timeout * PATIENCE_CAP {
         if is_ready(label) {
             return true;
@@ -203,11 +227,7 @@ fn wait_ready(label: &str, timeout: Duration) -> bool {
         let now = Instant::now();
         counted = count_wait(counted, now - last, crate::app::mainwatch::stalled_for().is_some());
         last = now;
-        if now - looked >= Duration::from_secs(5) {
-            compiling = crate::source_update::compiling();
-            looked = now;
-        }
-        if counted >= ready_budget(timeout, compiling) {
+        if counted >= ready_budget(timeout, compiling.get(now, crate::source_update::compiling)) {
             break;
         }
     }
@@ -335,15 +355,38 @@ pub(crate) fn kick(label: &str) {
     });
 }
 
+/// A label held in a "being worked on" set, given back when this is dropped: also when the work
+/// panics, so one failed revive can't leave a window marked as "being revived" for good (it
+/// would never be revived again).
+struct HeldLabel<'a> {
+    set: &'a Mutex<HashSet<String>>,
+    label: &'a str,
+}
+
+impl<'a> HeldLabel<'a> {
+    /// `None` when someone else already holds `label`.
+    fn take(set: &'a Mutex<HashSet<String>>, label: &'a str) -> Option<Self> {
+        // The lock is let go before the holder exists: a holder made and dropped while it was
+        // still held (the "already taken" case) would wait on the lock for ever in its Drop, and
+        // would take the first holder's mark away.
+        let fresh = set.lock().unwrap_or_else(|e| e.into_inner()).insert(label.to_string());
+        fresh.then(|| Self { set, label })
+    }
+}
+
+impl Drop for HeldLabel<'_> {
+    fn drop(&mut self) {
+        self.set.lock().unwrap_or_else(|e| e.into_inner()).remove(self.label);
+    }
+}
+
 /// Reloads a guarded page whose renderer exited while its watch thread was busy elsewhere.
 /// Consumes the "dead" mark first, so the watch thread does not reload it a second time.
 #[cfg_attr(test, allow(dead_code))]
 fn revive(app: &AppHandle, label: &'static str) {
     static REVIVING: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
     let set = REVIVING.get_or_init(|| Mutex::new(HashSet::new()));
-    if !set.lock().unwrap_or_else(|e| e.into_inner()).insert(label.to_string()) {
-        return;
-    }
+    let Some(_held) = HeldLabel::take(set, label) else { return };
     if crate::app::renderer::take_dead(label) {
         surface_ready_set().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
         if !recover_now(app, label, None, "stopped answering (its renderer exited)") {
@@ -352,7 +395,6 @@ fn revive(app: &AppHandle, label: &'static str) {
         beat(label);
         crate::app::renderer::watch_window(app, label);
     }
-    set.lock().unwrap_or_else(|e| e.into_inner()).remove(label);
 }
 
 /// The address of the page in `win`, or None if the main thread does not answer within `limit`.
@@ -788,6 +830,40 @@ pub(crate) fn notify(message: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_held_label_is_given_back_even_when_the_work_panics() {
+        let set = Mutex::new(HashSet::new());
+        {
+            let held = HeldLabel::take(&set, "dock");
+            assert!(held.is_some());
+            assert!(HeldLabel::take(&set, "dock").is_none(), "one holder at a time");
+            assert!(HeldLabel::take(&set, "topbar").is_some(), "other labels are free");
+        }
+        assert!(HeldLabel::take(&set, "dock").is_some(), "free again after the holder is gone");
+        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _held = HeldLabel::take(&set, "dock");
+            panic!("the revive failed");
+        }));
+        assert!(r.is_err());
+        assert!(HeldLabel::take(&set, "dock").is_some(), "a panic must not keep the label");
+    }
+
+    #[test]
+    fn a_slow_answer_is_read_again_only_every_few_seconds() {
+        let t0 = Instant::now();
+        let mut s = Sampled::new(t0, false);
+        let mut reads = 0;
+        // 4.95 s of 50 ms passes: never re-read.
+        for i in 1..100u32 {
+            assert!(!s.get(t0 + Duration::from_millis(50) * i, || { reads += 1; true }));
+        }
+        assert_eq!(reads, 0);
+        // At 5 s it is read once, and the new answer is kept for the next passes.
+        assert!(s.get(t0 + COMPILING_SAMPLE_EVERY, || { reads += 1; true }));
+        assert!(s.get(t0 + COMPILING_SAMPLE_EVERY + Duration::from_millis(50), || { reads += 1; false }));
+        assert_eq!(reads, 1);
+    }
 
     #[test]
     fn guarded_surfaces_wait_for_ready() {

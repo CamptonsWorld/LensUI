@@ -612,7 +612,8 @@ fn signature_of_now(path: &std::path::Path) -> github::SignatureInfo {
 
 /// Runs a prepared installer after the second confirmation. `.msi` goes through `msiexec /i`;
 /// `.exe`/`.msix` open with the shell. The installer shows its own UI and UAC prompt.
-#[tauri::command]
+// Off the main thread: this waits on other programs or the disk (Fable pass A1).
+#[tauri::command(async)]
 pub(crate) fn apps_release_run(token: String) -> Result<(), String> {
     let (prep, path) = prepared().lock().map_err(|_| "busy")?.remove(&token).ok_or("that download expired; prepare it again")?;
     // Re-hash right before running so a file swapped after the check is caught.
