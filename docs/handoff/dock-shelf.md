@@ -27,3 +27,10 @@ Branch `claude/project-thread-lpf0xy` (CamptonsWorld/LensUI). Plan: `docs/plans/
 - The field moved into the shelf, so on a short Dock window (the 1366×640 visual shot) the 640 px panel ran off the top and hid the field. The shelf is now capped to the room above the Dock and the home grid is 52 px shorter, so the shelf keeps its old height.
 - Goldens: Dock taskbar and look shots refreshed from main's CI log (job 144678748292); the Lens Browser goldens are left to Fable PR 36. The `dock-search-*` and `dock-finish-paper-search-*` goldens need a fresh CI log from this fix (the `ready` label), then `node tools/visual/from-log.mjs job.log tools/parity/golden`.
 - Not mine but red on main: `polishGuardrails` (inline styles and `title=` in `src/chat/*` from PR 39).
+
+## Follow-up (2026-12-04): seam in motion
+
+Campton still saw a white seam mid-animation and on rapid clicks. `tools/robust/dock-seam-motion.mjs` (in the e2e robustness job) captures search and Settings opening, closing and toggled fast, dark and light, floating/unified/taskbar, at 1/10 speed via CDP, and fails on any light line at the joint (`SEAM_DEBUG=1` saves frames). Three causes, all fixed in PR 43:
+- Settings closing unfused the Dock at once: `is-fused-top` is now held for `--lens-dur-close`.
+- The joined pill faded border, shadow, background and radius: those now switch instantly while joined.
+- The in-Dock search shelf's 10 px settle put a sub-pixel edge on the joint: removed (Settings, in its own window, keeps it).
