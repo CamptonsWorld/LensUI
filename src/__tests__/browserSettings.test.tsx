@@ -130,7 +130,7 @@ describe("controls", () => {
     expect(html).toContain("news.example");
     expect(html).toContain("125 %");
     expect(html).toContain("shop.example");
-    expect(html).toContain("Don&#x27;t allow");
+    expect(html).toContain(">Block</button>");
   });
 
   test("start-up pages show only when that choice is picked", () => {

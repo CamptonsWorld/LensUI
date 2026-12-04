@@ -142,14 +142,14 @@ export function SettingsPage(p: SettingsPageProps) {
     about: <AboutPane {...p} />,
   } satisfies Record<PaneId, React.ReactNode>;
   return (
-    <div className="lbs" role="region" aria-label="Browser settings">
+    <div className="lbs" role="region" aria-label="Browser Settings">
       <nav className="lbs-nav" aria-label="Settings panes">
         <div className="lbs-nav-head">
           <span className="lbs-nav-title">Settings</span>
         </div>
         <label className="lbs-search">
           <Search size={13} aria-hidden />
-          <input className="lens-pill-input is-small" type="search" placeholder="Search settings" aria-label="Search settings" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Escape" && query && (e.stopPropagation(), setQuery(""))} />
+          <input className="lens-pill-input is-small" type="search" placeholder="Search settings" aria-label="Search Settings" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Escape" && query && (e.stopPropagation(), setQuery(""))} />
         </label>
         <div className="lbs-nav-list">
           {PANES.map((x) => {
@@ -165,7 +165,7 @@ export function SettingsPage(p: SettingsPageProps) {
         </div>
       </nav>
       <div className="lbs-body" ref={body}>
-        <button type="button" data-weight="medium" className="lens-raised is-icon is-small lbs-close" aria-label="Close settings" onClick={p.onClose}><X size={14} /></button>
+        <button type="button" data-weight="medium" className="lens-raised is-icon is-small lbs-close" aria-label="Close Settings" onClick={p.onClose}><X size={14} /></button>
         <Query.Provider value={query}>
           <div className={`lbs-col${searching ? " is-search" : ""}`}>
             {shown.map((id) => <React.Fragment key={id}>{panes[id]}</React.Fragment>)}
@@ -266,7 +266,7 @@ function PrivacyPane(p: SettingsPageProps) {
   return (
     <Pane id="privacy">
       <Group title="Trackers and ads">
-        <Row label="Lens blocks ads and trackers" sub="Blocks the scripts, images and frames on EasyList and EasyPrivacy. Turn it off for one site with the shield in the address bar." words="adblock filter lists">
+        <Row label="Lens blocks ads and trackers" sub="Stops ads and trackers from loading. Turn it off for one site with the shield in the address bar." words="adblock filter lists easylist easyprivacy">
           <Toggle label="Lens blocks ads and trackers" on={s.blockTrackers} onChange={(on) => save(p, { blockTrackers: on })} />
         </Row>
         {lists && s.blockTrackers ? (
@@ -293,7 +293,7 @@ function PrivacyPane(p: SettingsPageProps) {
         <Row label="Site icons" sub="Fetched once from each site and kept on this PC. Off: letter icons, nothing fetched." words="favicons">
           <Toggle label="Site icons" on={s.favicons !== false} onChange={(on) => save(p, { favicons: on })} />
         </Row>
-        <Row label="Besides the pages you open" sub="Lens Browser itself sends only these. No telemetry, no history, no page text." words="telemetry network" stack>
+        <Row label="Everything else it sends" sub="Lens Browser itself sends only these. No telemetry, no history, no page text." words="telemetry network" stack>
           <ul className="lbs-list" aria-label="What Lens Browser sends">
             {SENDS.map((x) => <li key={x.what}><span className="lbs-list-main">{x.what}</span><span className="lbs-list-sub">To {x.to}. {x.when}.</span></li>)}
           </ul>
@@ -380,7 +380,7 @@ function SitesPane(p: SettingsPageProps) {
             <Seg
               label={PERMISSION_LABELS[k]}
               value={defaults[k] === "block" ? "block" : "ask"}
-              options={[{ id: "ask", label: "Ask" }, { id: "block", label: "Don't allow" }]}
+              options={[{ id: "ask", label: "Ask" }, { id: "block", label: "Block" }]}
               onChange={(v) => {
                 const next = { ...defaults };
                 if (v === "block") next[k] = "block";
@@ -685,6 +685,7 @@ function ResetPane(p: SettingsPageProps) {
         <Row label="Put browser settings back" sub="Every setting returns to how Lens Browser came. Your tabs, spaces, bookmarks, history and rules stay." words="restore defaults factory">
           {sure ? (
             <div className="lbs-inline">
+              <span className="lbs-row-sub">Put every browser setting back?</span>
               <Btn primary onClick={() => { setSure(false); if (p.live) void settingsReset().then(p.onView).then(() => p.flash("Browser settings are back to how they came.")).catch((e) => p.flash(String(e))); }}>Reset settings</Btn>
               <Btn onClick={() => setSure(false)}>Cancel</Btn>
             </div>
