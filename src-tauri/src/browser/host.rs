@@ -301,6 +301,14 @@ fn on_frame_closed(app: &AppHandle) {
 // ---------------------------------------------------------------------------------------------
 // Tab webviews
 
+/// WebView2's switches for tab pages when `LENS_BENCH_CDP` names a port: the engine's usual ones
+/// (what Tauri passes when nothing is set) plus a DevTools port. None otherwise, so ordinary runs
+/// keep Tauri's defaults byte for byte.
+pub fn bench_browser_args(port: Option<&str>) -> Option<String> {
+    let port: u16 = port?.trim().parse().ok().filter(|p| *p >= 1024)?;
+    Some(format!("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port={port}"))
+}
+
 fn view_label(tab_id: &str) -> String {
     format!("tab-{tab_id}")
 }
@@ -317,6 +325,11 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
     let mut builder = WebviewBuilder::new(view_label(&tab.id), WebviewUrl::External(url))
         .data_directory(store::profile_dir(profile))
         .initialization_script(page_agent_script());
+    // The head-to-head test against Chrome (tools/perf/vs-chrome.mjs) reads pages over the
+    // DevTools protocol, the same way it reads Chrome. Only when Lens was started for it.
+    if let Some(args) = bench_browser_args(std::env::var("LENS_BENCH_CDP").ok().as_deref()) {
+        builder = builder.additional_browser_args(&args);
+    }
     if marks_on {
         builder = builder.initialization_script(&marks_bootstrap());
     }
@@ -469,13 +482,40 @@ pub fn placements(state: &BrowserState, vp: Viewport) -> Vec<(String, Viewport)>
     }
 }
 
+/// One layout at a time. Two passes used to overlap (the address bar's Enter and the new-tab
+/// page closing both ask for one): the second tried to create the same tab's webview again,
+/// failed on the duplicate label and returned early, and the first then hid the new page with the
+/// overlay flag it had read before it started. The page loaded but stayed invisible until the
+/// next tab switch. Every caller runs off the main thread, so waiting here never blocks a webview
+/// callback.
+static LAYOUT: Mutex<()> = Mutex::new(());
+
+/// What a layout pass places, read fresh from the runtime.
+struct Plan {
+    window: Window,
+    vp: Viewport,
+    overlay: bool,
+    locked: bool,
+    place: Vec<(String, Viewport)>,
+}
+
+fn plan() -> Option<Plan> {
+    let r = rt();
+    let window = r.window.clone()?;
+    let locked = r.state.spaces.iter().any(|s| s.id == r.state.active_space && s.locked && !r.unlocked.contains(&s.id));
+    Some(Plan { window, vp: r.viewport, overlay: r.overlay, locked, place: placements(&r.state, r.viewport) })
+}
+
 /// Shows the active tab (or the active split) in the content area and hides the others.
 pub fn layout(app: &AppHandle) -> Result<(), String> {
-    let (window, vp, overlay, place, need_spawn) = {
+    let _one = LAYOUT.lock().unwrap_or_else(|e| e.into_inner());
+    let Some(first) = plan() else { return Ok(()) };
+    // 1. Create the webviews the placement needs. Creating one waits for WebView2 (tens to
+    //    hundreds of ms), so the frame UI may change the overlay or the area meanwhile.
+    let need_spawn: Vec<(Tab, String)> = {
         let r = rt();
-        let Some(w) = r.window.clone() else { return Ok(()) };
-        let place = placements(&r.state, r.viewport);
-        let need: Vec<(Tab, String)> = place
+        first
+            .place
             .iter()
             .filter(|(id, _)| !r.views.contains_key(id))
             .filter_map(|(id, _)| r.state.tab(id).cloned())
@@ -483,18 +523,29 @@ pub fn layout(app: &AppHandle) -> Result<(), String> {
                 let profile = r.state.spaces.iter().find(|s| s.id == t.space_id).map(|s| s.profile.clone()).unwrap_or_else(|| "default".into());
                 (t, profile)
             })
-            .collect();
-        (w, r.viewport, r.overlay, place, need)
+            .collect()
     };
+    let mut spawn_err = None;
     for (tab, profile) in need_spawn {
-        let at = place.iter().find(|(id, _)| *id == tab.id).map(|(_, v)| *v).unwrap_or(vp);
-        let view = spawn_view(app, &window, &tab, &profile, at, overlay)?;
-        let mut r = rt();
-        r.views.insert(tab.id.clone(), view);
-        if let Some(t) = r.state.tab_mut(&tab.id) {
-            t.life = TabLife::Live;
+        let at = first.place.iter().find(|(id, _)| *id == tab.id).map(|(_, v)| *v).unwrap_or(first.vp);
+        let hidden = rt().overlay || first.locked;
+        let started = std::time::Instant::now();
+        match spawn_view(app, &first.window, &tab, &profile, at, hidden) {
+            Ok(view) => {
+                // New-tab cost Lens adds before the engine starts loading (docs/BENCHMARKS.md).
+                eprintln!("[Lens UI] browser: tab {} webview ready in {} ms", tab.id, started.elapsed().as_millis());
+                let mut r = rt();
+                r.views.insert(tab.id.clone(), view);
+                if let Some(t) = r.state.tab_mut(&tab.id) {
+                    t.life = TabLife::Live;
+                }
+            }
+            // One page that can't open (a bad address) must not leave the others misplaced.
+            Err(e) => spawn_err = Some(e),
         }
     }
+    // 2. Place everything from the state as it is now, not as it was before step 1.
+    let Some(Plan { vp, overlay, locked, place, .. }) = plan() else { return Ok(()) };
     let views = rt().views.clone();
     // A tab switch: the tab you left may pop its video out, the one you came back to takes it home.
     let (left, back) = {
@@ -509,11 +560,7 @@ pub fn layout(app: &AppHandle) -> Result<(), String> {
         // Before the views are hidden, so the page is still on screen when it asks.
         super::auto_pip::on_switch(app, left, back);
     }
-    let (glance, locked) = {
-        let r = rt();
-        let locked = r.state.spaces.iter().any(|s| s.id == r.state.active_space && s.locked && !r.unlocked.contains(&s.id));
-        (r.glance.as_ref().map(|(_, v)| v.clone()), locked)
-    };
+    let glance = rt().glance.as_ref().map(|(_, v)| v.clone());
     if let Some(g) = &glance {
         if overlay || locked {
             let _ = g.hide();
@@ -536,7 +583,7 @@ pub fn layout(app: &AppHandle) -> Result<(), String> {
             }
         }
     }
-    Ok(())
+    spawn_err.map_or(Ok(()), Err)
 }
 
 /// Closes the webviews of tabs that should sleep (keeps URL, title, zoom and scroll).
@@ -783,6 +830,16 @@ mod tests {
         assert!(b.contains("__lensMarksLoaded"));
         assert!(PAGE_AGENT.contains("__lensMarkEvent"));
         assert!(!super::super::model::BrowserSettings::default().page_marks, "off until the person turns it on");
+    }
+
+    #[test]
+    fn bench_port_only_when_asked() {
+        assert_eq!(bench_browser_args(None), None);
+        assert_eq!(bench_browser_args(Some("")), None);
+        assert_eq!(bench_browser_args(Some("80")), None, "privileged ports are refused");
+        assert_eq!(bench_browser_args(Some("x")), None);
+        let a = bench_browser_args(Some("9340")).unwrap();
+        assert!(a.ends_with("--remote-debugging-port=9340") && a.contains("msSmartScreenProtection"));
     }
 
     #[test]
