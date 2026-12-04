@@ -76,7 +76,11 @@
   };
 
   // ---- the Desk picture: the pretend desktop drawn the way the monitor beside the phone shows it
-  var pics = {}, lastKey = "";
+  var pics = {}, lastKey = "", frameHeld = false, onScreen = true;
+  // Whether the phone is on screen in the page around it (the site pauses demos it can't see).
+  if (window.IntersectionObserver) {
+    new IntersectionObserver(function (e) { onScreen = e[e.length - 1].isIntersecting; }).observe(document.documentElement);
+  }
   function img(src) {
     if (!src) return null;
     if (!pics[src]) { var i = new Image(); i.onload = function () { i.ok = true; }; i.src = src; pics[src] = i; }
@@ -217,15 +221,17 @@
       song.volume = m.v;
       this.now();
     } else if (m.t === "frame") {
-      // Drawing and sealing a picture is the demo's heaviest work, so an unchanged desktop is
-      // answered slowly (the site's other demos share the main thread).
-      // Nothing moved: hold the ask (checking is cheap) and answer once something changes, so
-      // a still desktop costs no drawing at all.
+      // Drawing and sealing a picture is the demo's heaviest work and the site's other demos share
+      // the main thread. So one ask is held at a time, nothing is drawn while the phone is off
+      // screen, and a still desktop is answered only after a few seconds.
+      if (frameHeld) return;
+      frameHeld = true;
       var self = this, held = 0;
       var deskKey = function () { return JSON.stringify([windows, geo, pointer, song.i, song.playing]); };
       var tryNow = function () {
         var key = deskKey();
-        if ((key === lastKey || document.hidden) && held++ < 14) { setTimeout(tryNow, 250); return; }
+        if (!onScreen || document.hidden || (key === lastKey && held++ < 14)) { setTimeout(tryNow, 250); return; }
+        frameHeld = false;
         lastKey = key;
         self.push({ t: "frame", w: 800, h: 500, jpg: drawDesk() });
       };
