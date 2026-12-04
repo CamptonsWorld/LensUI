@@ -118,5 +118,7 @@
   "src/voice/VoiceHud.tsx": 1,
   "src/browser/BrowserSetup.tsx": 1,
   "src/browser/Pages.tsx": 1,
-  "src/browser/TabStrip.tsx": 1
+  "src/browser/TabStrip.tsx": 1,
+  "src/chat/AboutSheet.tsx": 1,
+  "src/chat/Bubble.tsx": 1
 }
