@@ -1,92 +1,120 @@
 <!doctype html>
-<!-- The start-up loading bar (src-tauri/src/app/boot.rs, DESIGN.md §9.5). Static on purpose: it
-     paints within a frame of its window opening. Lens moves it with window.lensBoot(pct, done). -->
+<!-- The start-up loading bar (src-tauri/src/app/boot.rs, DESIGN.md §9.4). Static on purpose: it
+     paints within a frame of its window opening. Lens tells it which of the three pages
+     are ready with window.lensBoot.steps([dock, topbar, desktop], screens), finishes it with
+     window.lensBoot(100, true) and fades it in with window.lensBoot.show() once its window is on
+     screen. Each segment is one real page: it fills when that page is ready, and only the
+     segments still loading sweep, so the bar never claims more than Lens has done. Flat and matte: a solid
+     card and a 1px edge, no shadow (a shadow is cut off at the window's edge) and no blur. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <title>Lens</title>
 <style>
   :root {
-    --card: rgba(18, 18, 22, 0.82);
+    --card: #18181b;
     --edge: rgba(255, 255, 255, 0.09);
     --ink: rgba(250, 250, 250, 0.92);
     --soft: rgba(250, 250, 250, 0.5);
-    --track: rgba(255, 255, 255, 0.1);
+    --track: rgba(255, 255, 255, 0.08);
+    --sweep: rgba(255, 255, 255, 0.28);
     --fill: #fafafa;
   }
   @media (prefers-color-scheme: light) {
     :root {
-      --card: rgba(250, 250, 252, 0.86);
+      --card: #fafafa;
       --edge: rgba(0, 0, 0, 0.08);
       --ink: rgba(12, 12, 15, 0.9);
       --soft: rgba(12, 12, 15, 0.5);
-      --track: rgba(0, 0, 0, 0.08);
+      --track: rgba(0, 0, 0, 0.07);
+      --sweep: rgba(0, 0, 0, 0.22);
       --fill: #18181b;
     }
   }
   html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; cursor: default; }
   body { display: grid; place-items: center; font: 500 13px/1.2 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
   .card {
-    width: 260px; padding: 18px 20px 20px; border-radius: 16px; box-sizing: border-box;
+    width: 280px; padding: 16px 18px 16px; border-radius: 16px; box-sizing: border-box;
     background: var(--card); border: 1px solid var(--edge);
-    backdrop-filter: blur(24px) saturate(1.4);
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
     opacity: 0; transform: scale(0.98);
-    animation: in 180ms cubic-bezier(.2, .8, .2, 1) 60ms forwards;
   }
-  .card.done { animation: out 220ms cubic-bezier(.4, 0, 1, 1) 120ms forwards; }
+  .card.on { animation: in 180ms cubic-bezier(.2, .8, .2, 1) forwards; }
+  /* "both": the card holds full opacity through the delay while the bar fills, then fades. */
+  .card.done { animation: out 220ms cubic-bezier(.4, 0, 1, 1) 160ms both; }
   .row { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
-  .orb {
-    width: 18px; height: 18px; border-radius: 50%;
-    background: radial-gradient(circle at 35% 30%, #fff 0 8%, #a5b4fc 22%, #7c3aed 52%, #0e7490 78%, #0b0b10 100%);
-    box-shadow: 0 0 0 1px var(--edge) inset;
-  }
+  .logo { width: 22px; height: 22px; display: block; }
+  .logo svg { width: 100%; height: 100%; display: block; }
   .name { color: var(--ink); font-weight: 600; letter-spacing: 0.01em; font-size: 14px; }
-  .what { color: var(--soft); margin-left: auto; font-variant-numeric: tabular-nums; }
-  .track { height: 3px; border-radius: 3px; background: var(--track); overflow: hidden; }
-  .fill { height: 100%; width: 100%; border-radius: 3px; background: var(--fill); transform-origin: left; transform: scaleX(0.04); transition: transform 360ms cubic-bezier(.2, .8, .2, 1); }
-  .done .fill { transition-duration: 120ms; }
+  .what { color: var(--soft); margin-left: auto; font-variant-numeric: tabular-nums; transition: color 200ms; }
+  .done .what { color: var(--ink); }
+  .bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+  .seg { position: relative; height: 4px; border-radius: 4px; background: var(--track); overflow: hidden; }
+  /* Still loading: a short sweep runs across the segment. */
+  .seg::before {
+    content: ""; position: absolute; inset: 0; width: 40%; border-radius: 4px; background: var(--sweep);
+    transform: translateX(-100%); animation: sweep 1100ms cubic-bezier(.45, 0, .55, 1) infinite;
+  }
+  .seg:nth-child(2)::before { animation-delay: 140ms; }
+  .seg:nth-child(3)::before { animation-delay: 280ms; }
+  /* Ready: the segment fills from the left and stops sweeping. */
+  .seg::after {
+    content: ""; position: absolute; inset: 0; border-radius: 4px; background: var(--fill);
+    transform-origin: left; transform: scaleX(0); transition: transform 320ms cubic-bezier(.2, .8, .2, 1);
+  }
+  .seg.ok::before { animation: none; opacity: 0; }
+  .seg.ok::after { transform: none; }
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 7px; font-size: 11px; color: var(--soft); }
+  .steps span { transition: color 200ms; }
+  .steps span.ok { color: var(--ink); }
+  @keyframes sweep { to { transform: translateX(250%); } }
   @keyframes in { to { opacity: 1; transform: none; } }
-  @keyframes out { to { opacity: 0; transform: scale(0.985); } }
+  @keyframes out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(0.985); } }
   @media (prefers-reduced-motion: reduce) {
-    .card { animation: none; opacity: 1; transform: none; }
+    .card.on { animation: none; opacity: 1; transform: none; }
     .card.done { animation: none; opacity: 0; }
-    .fill { transition: none; }
+    .seg::before { animation: none; transform: none; width: 100%; opacity: 0.5; }
+    .seg::after { transition: none; }
   }
 </style>
 </head>
 <body>
-  <div class="card" id="card" role="progressbar" aria-label="Lens is starting" aria-valuemin="0" aria-valuemax="100" aria-valuenow="4">
-    <div class="row"><span class="orb"></span><span class="name">Lens</span><span class="what" id="what">Starting</span></div>
-    <div class="track"><div class="fill" id="fill"></div></div>
+  <div class="card" id="card" role="progressbar" aria-label="Lens is starting" aria-valuemin="0" aria-valuemax="3" aria-valuenow="0" aria-valuetext="Loading the Dock">
+    <div class="row"><span class="logo" aria-hidden="true"><svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><defs><radialGradient id='h0'><stop offset='0' stop-color='hsl(0 95% 62%)' stop-opacity='.62'/><stop offset='.5' stop-color='hsl(0 95% 60%)' stop-opacity='.3'/><stop offset='1' stop-color='hsl(0 95% 60%)' stop-opacity='0'/></radialGradient><radialGradient id='h1'><stop offset='0' stop-color='hsl(51 95% 62%)' stop-opacity='.62'/><stop offset='.5' stop-color='hsl(51 95% 60%)' stop-opacity='.3'/><stop offset='1' stop-color='hsl(51 95% 60%)' stop-opacity='0'/></radialGradient><radialGradient id='h2'><stop offset='0' stop-color='hsl(102 95% 62%)' stop-opacity='.62'/><stop offset='.5' stop-color='hsl(102 95% 60%)' stop-opacity='.3'/><stop offset='1' stop-color='hsl(102 95% 60%)' stop-opacity='0'/></radialGradient><radialGradient id='h3'><stop offset='0' stop-color='hsl(153 95% 62%)' stop-opacity='.62'/><stop offset='.5' stop-color='hsl(153 95% 60%)' stop-opacity='.3'/><stop offset='1' stop-color='hsl(153 95% 60%)' stop-opacity='0'/></radialGradient><radialGradient id='h4'><stop offset='0' stop-color='hsl(204 95% 62%)' stop-opacity='.62'/><stop offset='.5' stop-color='hsl(204 95% 60%)' stop-opacity='.3'/><stop offset='1' stop-color='hsl(204 95% 60%)' stop-opacity='0'/></radialGradient><radialGradient id='h5'><stop offset='0' stop-color='hsl(255 95% 62%)' stop-opacity='.62'/><stop offset='.5' stop-color='hsl(255 95% 60%)' stop-opacity='.3'/><stop offset='1' stop-color='hsl(255 95% 60%)' stop-opacity='0'/></radialGradient><radialGradient id='h6'><stop offset='0' stop-color='hsl(306 95% 62%)' stop-opacity='.62'/><stop offset='.5' stop-color='hsl(306 95% 60%)' stop-opacity='.3'/><stop offset='1' stop-color='hsl(306 95% 60%)' stop-opacity='0'/></radialGradient><linearGradient id='rim' x1='.15' y1='.1' x2='.85' y2='.9'><stop offset='0' stop-color='#FFFFFF'/><stop offset='.28' stop-color='#C9CBD1'/><stop offset='.55' stop-color='#6B6E76'/><stop offset='.8' stop-color='#2A2C31'/><stop offset='1' stop-color='#9A9DA5'/></linearGradient><radialGradient id='core'><stop offset='0' stop-color='#fff' stop-opacity='.3'/><stop offset='.4' stop-color='#fff' stop-opacity='.08'/><stop offset='1' stop-color='#fff' stop-opacity='0'/></radialGradient><radialGradient id='vig'><stop offset='.58' stop-color='#050507' stop-opacity='0'/><stop offset='1' stop-color='#050507' stop-opacity='.95'/></radialGradient><clipPath id='glass'><circle cx='32' cy='32' r='25'/></clipPath></defs><g transform='translate(32 32) scale(1.0714) translate(-32 -32)'><g clip-path='url(#glass)'><rect width='64' height='64' fill='#050507'/><circle cx='42.5' cy='32' r='14' fill='url(#h0)'/><circle cx='38.5' cy='41.6' r='14.5' fill='url(#h1)'/><circle cx='29.6' cy='44' r='15' fill='url(#h2)'/><circle cx='22.5' cy='37.4' r='15.5' fill='url(#h3)'/><circle cx='22.5' cy='26.6' r='16' fill='url(#h4)'/><circle cx='29.6' cy='20' r='16.5' fill='url(#h5)'/><circle cx='38.5' cy='22.4' r='17' fill='url(#h6)'/><circle cx='32' cy='32' r='12' fill='url(#core)'/><circle cx='22.5' cy='25' r='0.6' fill='#fff' fill-opacity='1'/><circle cx='41.2' cy='27' r='0.6' fill='#fff' fill-opacity='1'/><circle cx='34' cy='41.7' r='0.6' fill='#fff' fill-opacity='1'/><circle cx='39' cy='25.3' r='0.35' fill='#fff' fill-opacity='0.7'/><circle cx='47' cy='38.7' r='0.35' fill='#fff' fill-opacity='0.7'/><circle cx='24' cy='46.6' r='0.35' fill='#fff' fill-opacity='0.6'/><circle cx='32' cy='32' r='25' fill='url(#vig)'/></g><circle cx='32' cy='32' r='26.4' fill='none' stroke='url(#rim)' stroke-width='3.2'/><circle cx='32' cy='32' r='28.6' fill='none' stroke='#fff' stroke-opacity='.25' stroke-width='.6'/></g></svg></span><span class="name">Lens</span><span class="what" id="what">Loading the Dock</span></div>
+    <div class="bar" aria-hidden="true"><span class="seg"></span><span class="seg"></span><span class="seg"></span></div>
+    <div class="steps" aria-hidden="true"><span>Dock</span><span>Top Bar</span><span>Desktop</span></div>
   </div>
 <script>
   (function () {
     var card = document.getElementById("card");
-    var fill = document.getElementById("fill");
     var what = document.getElementById("what");
-    var target = 4, shown = 4;
-    function draw(p) {
-      shown = p;
-      fill.style.transform = "scaleX(" + Math.max(0.04, Math.min(1, p / 100)) + ")";
-      card.setAttribute("aria-valuenow", String(Math.round(p)));
+    var segs = document.querySelectorAll(".seg");
+    var names = document.querySelectorAll(".steps span");
+    var LOADING = ["Loading the Dock", "Loading the Top Bar", "Loading the desktop"];
+    function say(text) {
+      what.textContent = text;
+      card.setAttribute("aria-valuetext", text);
     }
-    // Between Lens's own steps the bar keeps creeping (never past the next step), so it never
-    // looks stuck while a page loads.
-    var creep = setInterval(function () {
-      var ceiling = Math.min(target + 12, 94);
-      if (shown < ceiling) draw(shown + (ceiling - shown) * 0.06);
-    }, 120);
     window.lensBoot = function (pct, done) {
-      target = Math.max(target, pct);
-      if (target > shown) draw(target);
-      if (done) {
-        clearInterval(creep);
-        what.textContent = "Ready";
-        draw(100);
-        card.classList.add("done");
-      }
+      if (!done) return;
+      for (var i = 0; i < segs.length; i++) { segs[i].classList.add("ok"); names[i].classList.add("ok"); }
+      card.setAttribute("aria-valuenow", "3");
+      say("Ready");
+      card.classList.add("done");
     };
+    // ready: one true/false per page (Dock, Top Bar, desktop). screens: every page is ready and
+    // Lens is waiting for the Docks on the other displays.
+    window.lensBoot.steps = function (ready, screens) {
+      var n = 0, next = -1;
+      for (var i = 0; i < segs.length; i++) {
+        var ok = !!ready[i];
+        segs[i].classList.toggle("ok", ok);
+        names[i].classList.toggle("ok", ok);
+        if (ok) n++; else if (next < 0) next = i;
+      }
+      card.setAttribute("aria-valuenow", String(n));
+      say(next >= 0 ? LOADING[next] : screens ? "Docks on other screens" : "Almost there");
+    };
+    window.lensBoot.show = function () { card.classList.add("on"); };
   })();
 </script>
 </body>

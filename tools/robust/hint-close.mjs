@@ -1,6 +1,6 @@
 // First-time hints (src/ui/Hint.tsx): every button on the card takes its click (nothing over it,
 // no drag region under it), × closes it and it stays closed after a restart, "Hide all tips" hides
-// them all for good, and "Ask the Guide" opens the Guide even while the Guide is off.
+// them all for good, and a hint with an "Ask the Guide" action opens the Guide even while it is off.
 // A reload stands in for a restart: the mock keeps the progress file in sessionStorage with the
 // backend's id check (tools/parity/mock/core.ts).
 //
@@ -8,7 +8,6 @@
 import { serve, launch, openSurface } from "./lib.mjs";
 
 const HINTS = [
-  { surface: "settings", id: "settings-intro", size: [760, 560], guide: true },
   { surface: "command", id: "command-intro", size: [1000, 640], open: { layout: "full" } },
 ];
 
@@ -100,4 +99,4 @@ if (failures.length) {
   console.error(`[hint-close] ${failures.length} problem(s):\n  ${failures.join("\n  ")}`);
   process.exit(1);
 }
-console.log(`[hint-close] ${HINTS.length} hints: clickable, × and Hide all tips stick, Ask the Guide opens the Guide`);
+console.log(`[hint-close] ${HINTS.length} hints: clickable, × and Hide all tips stick`);

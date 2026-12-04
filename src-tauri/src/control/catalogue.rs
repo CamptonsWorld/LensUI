@@ -92,6 +92,7 @@ pub const RULES: &[Rule] = &[
     // The 0.6 Backdrop Lab migration's own marks (backdrop_migration.rs).
     r("wallpaper.backdropsVersion", "Internal", C::Destructive, B),
     r("wallpaper.keepRetired", "Internal", C::Destructive, B),
+    r("wallpaper.recentScenes", "Internal", C::Destructive, B),
     r("windowStyling", "Window styling", C::ChangeLook, L),
     r("cursorFx", "Pointer effects", C::ChangeLook, L),
     r("cursorFx.keystrokes", "Pointer effects", C::ChangeSettings, K),

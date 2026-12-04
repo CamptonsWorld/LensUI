@@ -58,12 +58,11 @@ fn settings_path() -> PathBuf {
 }
 
 fn load_settings() -> CleanerSettings {
-    std::fs::read_to_string(settings_path()).ok().and_then(|s| serde_json::from_str::<CleanerSettings>(&s).ok()).unwrap_or_default().clamp()
+    crate::keep::load::<CleanerSettings>(&settings_path()).clamp()
 }
 
 fn save_settings(s: &CleanerSettings) -> Result<(), String> {
-    std::fs::create_dir_all(dir()).map_err(|e| e.to_string())?;
-    std::fs::write(settings_path(), serde_json::to_string_pretty(s).map_err(|e| e.to_string())?).map_err(|e| e.to_string())
+    crate::keep::save(&settings_path(), s)
 }
 
 fn announce(app: &AppHandle, kind: crate::presence::StepKind, label: &str) -> Result<(), String> {
