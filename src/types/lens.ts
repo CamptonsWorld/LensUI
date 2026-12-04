@@ -220,6 +220,8 @@ export interface LensConfig {
   dndSchedule?: import("../types/generated").DndSchedule;
   /** Lens Command, Mini and the Edge Shelf (off by default; see src/command/settings.ts). */
   command?: Partial<import("../command/settings").CommandSettings>;
+  /** Typing: autocorrect in Lens and Lens Browser (see src/autocorrect/settings.ts). */
+  typing?: Partial<import("../autocorrect/settings").TypingSettings>;
   /** Tester mode: TEST BUILD badge and Ctrl+Alt+M to mark a moment in the log. */
   tester?: { enabled: boolean };
   /** Magic waves feature flags (docs/plans/MAGIC_WAVES.md); all off by default. */

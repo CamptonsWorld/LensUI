@@ -74,8 +74,9 @@ pub(crate) struct DockOn {
 pub(crate) fn dock_on(app: &AppHandle, mon: &tauri::window::Monitor) -> Option<DockOn> {
     let p = mon.position();
     let extra = crate::app::extra_docks::label_for(p.x, p.y);
-    let (label, pill) = if app.get_webview_window(&extra).is_some() {
-        let pill = crate::app::extra_docks::reports(&extra).pill;
+    let (label, pill) = if let Some(w) = app.get_webview_window(&extra) {
+        // Only a report that fits the window as it is now (a stale one sent Settings off screen).
+        let pill = crate::app::extra_docks::trusted_pill(&w, &extra);
         (extra, pill)
     } else {
         ("dock".to_string(), win_previews::pill_rect_css())
@@ -111,7 +112,7 @@ pub(crate) fn pill_on_screen(app: &AppHandle, label: &str) -> Option<(i32, i32, 
     let win = app.get_webview_window(label)?;
     let origin = win.outer_position().ok()?;
     let scale = win.current_monitor().ok().flatten().map(|m| m.scale_factor()).unwrap_or(1.0);
-    let (px, py, pw, ph) = if label == "dock" { win_previews::pill_rect_css() } else { crate::app::extra_docks::reports(label).pill };
+    let (px, py, pw, ph) = if label == "dock" { win_previews::pill_rect_css() } else { crate::app::extra_docks::trusted_pill(&win, label) };
     if pw <= 0 || ph <= 0 {
         return None;
     }

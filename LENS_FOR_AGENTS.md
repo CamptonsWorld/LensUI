@@ -77,6 +77,7 @@ Everything Lens is and can do, written for AI agents: Lens Magic itself, Claude 
 | **Voice** | Local whisper.cpp dictation and commands; push-to-talk RightCtrl | Off by default: Settings › Lens Magic › Voice | `src/voice/`, `docs/VOICE.md` |
 | **Lens Music** | Now playing, lyrics, Spotify | Settings › Music; the now playing window | `src/music/` |
 | **Feeds, Messages** | Reading feeds, messages | Settings › Focus & Notifications | `src/feeds/`, `src/messages/` |
+| **Lens Chat** (core app, id `messages`) | Talking to people, messengers, your own named characters (ChatGPT, Claude, Gemini or a local model, each with a name, face and personality) and your pet | Launcher › Lens Chat; + makes a character, the info button changes it | `src/chat/`, plan `docs/plans/lens-chat.md`, character primer `docs/LENS_CHAT_AGENTS.md` |
 | **Lens Mobile, camera gestures, Lens Arcade** | Phone remote by QR, gestures (preview), games | Settings › Lens Mobile | `src/mobile/`, `src/gestures/`, `src/arcade/` |
 | **Lens Apps** | Catalogue of apps (winget) and reversible recipes | Settings › Lens Apps; Lens Browser | `src/apps/`, `docs/LENS_APPS.md` |
 | **Lens Cleaner** | Storage clean-up to the Recycle Bin | Settings › Storage | `src/cleaner/` |
@@ -117,7 +118,7 @@ Settings is one window (`src/surfaces/ControlCenterSurface.tsx`, sidebar `src/se
 **Windows** (native controls or `ms-settings:` links, `docs/SETTINGS_HUB.md`)
 - Display (`display`): Monitors · HDR & colour
 - Sound (`sound`): Mixer · Output & microphone · More sound settings
-- Network & Bluetooth (`network`), Power & Battery (`power`), Apps & Startup (`apps`), Storage (`storage`: Lens Cleaner · Drives), Focus & Notifications (`focus`: Feeds · Messages · Windows notifications), Privacy & Security (`privacy`), Update (`update`), Time & Language (`time`), Accessibility (`accessibility`: Vision · Motion · Use a controller), Gaming (`gaming`: Lens while gaming)
+- Network & Bluetooth (`network`), Power & Battery (`power`), Apps & Startup (`apps`), Storage (`storage`: Lens Cleaner · Drives), Focus & Notifications (`focus`: Feeds · Messages · Windows notifications), Privacy & Security (`privacy`), Update (`update`), Time & Language (`time`: Date & time · Keyboard layouts · Typing, where autocorrect lives), Accessibility (`accessibility`: Vision · Motion · Use a controller · the Language picker), Gaming (`gaming`: Lens while gaming)
 
 **Status**
 - System & Tasks (`tasks`)

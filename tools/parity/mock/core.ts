@@ -103,6 +103,16 @@ const wsStatus = () =>
     : { enabled: false, active: "1", workspaces: [] };
 config.dndSchedule = { enabled: true, ranges: [{ startMin: 1320, endMin: 420, days: [0, 1, 2, 3, 4, 5, 6] }, { startMin: 540, endMin: 720, days: [1, 2, 3, 4, 5] }], autoFullscreen: true };
 const handlers: Record<string, (a: any) => any> = {
+  // The Guide's progress file (src-tauri/src/guide/mod.rs): kept in sessionStorage so a reload acts
+  // like a restart, with the same id check as the backend. Nothing saved: an empty file, as before.
+  guide_progress_get: () => JSON.parse(sessionStorage.getItem("parity.guide.progress") ?? "null"),
+  guide_progress_set: (a: any) => {
+    const ok = (s: unknown) => typeof s === "string" && /^[A-Za-z0-9_.:-]{1,80}$/.test(s);
+    const p = { ...(a?.progress ?? {}) };
+    for (const k of ["completed", "dismissedTips", "used"]) p[k] = (p[k] ?? []).filter(ok);
+    sessionStorage.setItem("parity.guide.progress", JSON.stringify(p));
+    return p;
+  },
   // ThumbDesk (Settings › Gaming › Use a controller). ?thumbdesk=off shows the "Get ThumbDesk" state.
   thumbdesk_info: () =>
     params.get("thumbdesk") === "off"
@@ -326,6 +336,13 @@ const handlers: Record<string, (a: any) => any> = {
   sys_gaming_cmd: () => ({ gameMode: true }),
   list_plugins_cmd: () => [],
   list_plugin_approvals_cmd: () => [],
+  // Found by the QA crawl (tools/qa/crawl.mjs): lists the app always gets as arrays.
+  get_auto_tiling_hotkeys_cmd: () => [
+    { keys: "Win+Alt+T", action: "toggle", arg: "", label: "Tile or float the window" },
+    { keys: "Win+Alt+R", action: "retile", arg: "", label: "Re-tile" },
+  ],
+  failsafe_take_notices: () => [],
+  set_window_rules_cmd: (a: any) => a?.rules ?? [],
   get_tiling_status_cmd: () => ({ enabled: false, layout: "master-stack", tiled: 0, floating: 0 }),
   get_workspaces_status_cmd: wsStatus,
   get_window_workspaces_cmd: () => (wsGroups ? [[101, 0], [102, 1], [103, 2], [104, 0]] : []),
@@ -509,6 +526,9 @@ export async function invoke<T = any>(cmd: string, args?: any): Promise<T> {
   calls.push(cmd);
   callLog.push({ cmd, args: args ?? {} });
   const h = handlers[cmd];
+  // Commands with no mock answer null; the QA crawl (tools/qa/crawl.mjs) lists them so an error
+  // they cause reads as a harness gap, not an app bug.
+  if (!h) ((W as any).__lensUnmocked ??= []).push(cmd);
   return (h ? h(args ?? {}) : null) as T;
 }
 export function convertFileSrc(p: string) { return p; }

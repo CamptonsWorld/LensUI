@@ -1,6 +1,8 @@
 // Dock layout invariants (docs/DOCK_SMOOTHNESS.md › Consistency): every Dock style at every screen
 // edge, with search closed and open, must keep the Settings gear and the search control whole,
 // on screen, inside the Dock, not overlapping each other or any app icon, and reachable with Tab.
+// Search opens as a shelf (DESIGN.md §5.0.2): opening it must not move or resize the Dock or any of
+// its icons by more than a pixel, and its field sits in the shelf.
 // Geometry checks rather than pixel goldens, so a new style or icon size is covered without
 // recording 168 images; a contact sheet of every render is written to tools/robust/out-layout/.
 //
@@ -45,7 +47,8 @@ function measure() {
   };
   const pill = document.querySelector(".dock-pill");
   const gearBtn = [...document.querySelectorAll(".dock-pill button[aria-label='Settings'], .dock-split-pill button[aria-label='Settings']")][0];
-  const search = document.querySelector(".dock-search-inline");
+  // The slot, not the button: a hover lift on the button (the pointer is still on it after the click) is not a move.
+  const search = document.querySelector(".dock-search-slot");
   const input = document.querySelector(".dock-search-glide-input");
   const drawer = document.querySelector(".dock-launcher-drawer");
   const close = document.querySelector(".dock-launcher-drawer > .lens-flyout-close");
@@ -104,7 +107,6 @@ function measure() {
 
 const overlap = (a, b, slack = 1) => a && b && a.x < b.r - slack && b.x < a.r - slack && a.y < b.b - slack && b.y < a.b - slack;
 const onScreen = (a, m) => a && a.w > 4 && a.h > 4 && a.x >= -1 && a.y >= -1 && a.r <= m.vw + 1 && a.b <= m.vh + 1;
-const union = (a, b) => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), r: Math.max(a.r, b.r), b: Math.max(a.b, b.b) });
 const inside = (a, box, slack = 2) => a && box && a.x >= box.x - slack && a.r <= box.r + slack && a.y >= box.y - slack && a.b <= box.b + slack;
 
 function check(m, ctx) {
@@ -119,12 +121,19 @@ function check(m, ctx) {
   }
   if (!onScreen(m.search, m)) p.push(`search control missing or off screen ${JSON.stringify(m.search)}`);
   else {
-    // On the left/right edges the open field heads the results panel beside the Dock.
-    const box = ctx.open && ctx.vertical && m.drawer ? union(m.pill, m.drawer) : m.pill;
-    if (!inside(m.search, box)) p.push("search control sticks out of the Dock");
+    if (!inside(m.search, m.pill)) p.push("search control sticks out of the Dock");
     if (m.searchClip) p.push(`search control clipped by .${m.searchClip}`);
     if (overlap(m.search, m.gear)) p.push("search control overlaps the Settings gear");
-    if (!ctx.open) for (const [i, ic] of m.icons.entries()) if (overlap(m.search, ic)) { p.push(`search control overlaps app icon ${i}`); break; }
+    for (const [i, ic] of m.icons.entries()) if (overlap(m.search, ic)) { p.push(`search control overlaps app icon ${i}`); break; }
+  }
+  // The shelf: the Dock and every icon stay exactly where they were at rest.
+  if (ctx.open && ctx.rest) {
+    const moved = (a, b) => !a || !b || Math.abs(a.x - b.x) > 1 || Math.abs(a.y - b.y) > 1 || Math.abs(a.w - b.w) > 1 || Math.abs(a.h - b.h) > 1;
+    if (moved(m.pill, ctx.rest.pill)) p.push(`the Dock changed size or place while searching (${JSON.stringify(ctx.rest.pill)} -> ${JSON.stringify(m.pill)})`);
+    if (moved(m.search, ctx.rest.search)) p.push("the search icon moved while searching");
+    if (m.icons.length !== ctx.rest.icons.length) p.push("app icons came or went while searching");
+    else for (const [i, ic] of m.icons.entries()) if (moved(ic, ctx.rest.icons[i])) { p.push(`app icon ${i} moved while searching`); break; }
+    if (m.input && m.drawer && !inside(m.input, m.drawer)) p.push("search field is not in the shelf");
   }
   if (ctx.open) {
     if (!onScreen(m.input, m)) p.push(`search field missing or off screen ${JSON.stringify(m.input)}`);
@@ -192,6 +201,7 @@ for (const variant of VARIANTS) for (const style of STYLES) {
       window.__lensEmit("lens://config-updated", c);
     }, { style, edge, apply: variant.apply.toString() });
     await page.waitForTimeout(450);
+    let rest = null;
     for (const open of [false, true]) {
       if (open) {
         // A real click where possible; a search button off screen is itself a failure (reported by
@@ -201,7 +211,8 @@ for (const variant of VARIANTS) for (const style of STYLES) {
         await page.waitForTimeout(450);
       }
       const m = await page.evaluate(measure);
-      const problems = check(m, { open, vertical: edge === "left" || edge === "right" });
+      if (!open) rest = m;
+      const problems = check(m, { open, rest, vertical: edge === "left" || edge === "right" });
       if (open && m.join && style !== "islands") problems.push(...(await seam(page, m.join)));
       runs++;
       const name = `${style}-${edge}${variant.id}-${open ? "search" : "rest"}`;

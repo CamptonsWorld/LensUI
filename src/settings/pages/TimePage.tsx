@@ -5,6 +5,8 @@ import type { KeyboardState } from "../../types/generated";
 import { Hero, HeroTile, LinkRow, Row, Section, Select, StateNote, WinLink } from "../ui/primitives";
 import { useResource } from "../useResource";
 import type { PageProps } from "./common";
+import { TypingSection } from "./TypingSection";
+import "./typing.css";
 
 interface TimeState {
   timeZone: string;
@@ -12,7 +14,7 @@ interface TimeState {
   clock24: boolean | null;
 }
 
-export const TimePage: React.FC<PageProps> = ({ section }) => {
+export const TimePage: React.FC<PageProps> = ({ section, config, updateConfig }) => {
   const t = useResource<TimeState>("sys_time_cmd");
   const kb = useResource<KeyboardState>("get_keyboard_layouts_cmd");
   const [err, setErr] = useState<string | null>(null);
@@ -82,9 +84,10 @@ export const TimePage: React.FC<PageProps> = ({ section }) => {
           </Row>
         ))}
         <LinkRow>
-          <WinLink uri="ms-settings:typing" label="Typing" />
+          <WinLink uri="ms-settings:typing" label="Windows typing" />
         </LinkRow>
       </Section>
+      <TypingSection config={config} updateConfig={updateConfig} forceOpen={section === "typing"} />
     </>
   );
 };

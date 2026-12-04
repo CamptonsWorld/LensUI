@@ -942,3 +942,23 @@ fn claude_through_the_app_needs_no_key() {
     let key = AiConfig { claude_via: "key".into(), ..cfg };
     assert!(!build_status(&key, &|_| false, None).providers.iter().find(|p| p.id == "claude").unwrap().available);
 }
+
+#[test]
+fn lens_chat_agent_keeps_its_own_ai() {
+    let mut cfg = AiConfig { cloud_preset: "openai".into(), cloud_model: "gpt-x".into(), ..Default::default() };
+    let req = AiRequest { cloud_preset: Some("gemini".into()), ..Default::default() };
+    req.apply_overrides(&mut cfg, "cloud");
+    assert_eq!(cfg.cloud_preset, "gemini");
+    assert_eq!(cfg.cloud_model, "", "a new preset starts from its own default model");
+
+    let mut cfg = AiConfig { cloud_preset: "openai".into(), ..Default::default() };
+    AiRequest { cloud_preset: Some("not-a-preset".into()), ..Default::default() }.apply_overrides(&mut cfg, "cloud");
+    assert_eq!(cfg.cloud_preset, "openai", "an unknown preset falls back to the person's choice");
+
+    let mut cfg = AiConfig::default();
+    AiRequest { model: Some(" llama3 ".into()), ..Default::default() }.apply_overrides(&mut cfg, "local");
+    assert_eq!(cfg.local_model, "llama3");
+    let before = cfg.clone();
+    AiRequest { cloud_preset: Some("gemini".into()), ..Default::default() }.apply_overrides(&mut cfg, "local");
+    assert_eq!(cfg, before, "the cloud preset only applies to cloud asks");
+}

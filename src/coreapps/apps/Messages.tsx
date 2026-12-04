@@ -1,23 +1,47 @@
-// Lens Messages: one inbox over the messengers you already use, in its own window. Each messenger
-// stays its own official web app; Lens reads only the unread count. Set up in Settings ›
-// Notifications › Messages.
-import React from "react";
-import type { LensConfig } from "../../types/generated";
+// Lens Chat (was Lens Messages): your people, your messengers, your AI agents and your pet in
+// one list. Messengers stay their own official apps (Lens reads only the unread count; Matrix
+// replies wait for your OK). Plan: docs/plans/lens-chat.md.
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
+import type { Conversation, LensConfig } from "../../types/generated";
 import { AppShell } from "../shell/AppShell";
 import { coreApp } from "../registry";
-import { MessagesPanel } from "../../messages/MessagesPanel";
+import { LensChat } from "../../chat/LensChat";
+import { BridgePane } from "../../chat/BridgePane";
+import { fromInbox, type Chat } from "../../chat/model";
+import { loadChats, saveChats } from "../../chat/store";
+import { messagesApi, EVT_UNREAD } from "../../messages/api";
+import { quiet } from "../../ui/oops";
 import "../../feeds/Feeds.css";
 import "../../messages/Messages.css";
 
-export const Messages: React.FC<{ config: LensConfig | null; updateConfig: (c: LensConfig) => Promise<void> }> = ({ config, updateConfig }) => (
-  <AppShell
-    app={coreApp("messages")!}
-    config={config}
-    updateConfig={updateConfig}
-    meta={<span>Lens reads unread counts only. Replies need your approval.</span>}
-  >
-    <div className="ca-column">
-      <MessagesPanel />
-    </div>
-  </AppShell>
-);
+export const Messages: React.FC<{ config: LensConfig | null; updateConfig: (c: LensConfig) => Promise<void> }> = ({ config, updateConfig }) => {
+  const [own, setOwn] = useState<Chat[]>(() => loadChats(Date.now()));
+  const [rows, setRows] = useState<Conversation[]>([]);
+  useEffect(() => {
+    void messagesApi.inbox().then(setRows).catch(quiet);
+    let un: (() => void) | null = null;
+    void listen(EVT_UNREAD, () => void messagesApi.inbox().then(setRows).catch(quiet)).then((u) => (un = u));
+    return () => un?.();
+  }, []);
+  const chats = useMemo(() => [...own, ...rows.map(fromInbox)], [own, rows]);
+  const onChats = useCallback((next: Chat[]) => {
+    const mine = next.filter((c) => c.contact.kind !== "bridge");
+    setOwn(mine);
+    saveChats(mine);
+  }, []);
+  return (
+    <AppShell app={coreApp("messages")!} config={config} updateConfig={updateConfig}>
+      <div className="ca-column lc-host">
+        <LensChat
+          chats={chats}
+          onChats={onChats}
+          renderBridge={(c, back) => {
+            const row = rows.find((r) => `inbox:${r.id}` === c.id);
+            return row ? <BridgePane row={row} onBack={back} /> : null;
+          }}
+        />
+      </div>
+    </AppShell>
+  );
+};
