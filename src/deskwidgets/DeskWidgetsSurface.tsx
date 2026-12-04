@@ -29,6 +29,8 @@ function setTickPaused(p: boolean) {
 }
 import { deskApi, EVT_EDIT, EVT_STATE, type DeskApi } from "./api";
 import "./deskwidgets.css";
+import { DeskRow } from "../deskrow/DeskRow";
+import { pinsWidth, rowOrigin, ROW_HEIGHT, ROW_MARGIN } from "../deskrow/model";
 
 interface Menu {
   id: string;
@@ -102,8 +104,14 @@ export const DeskWidgetsSurface: React.FC<DeskWidgetsProps> = ({ api = deskApi, 
   }, []);
 
   // The Top Bar keeps its strip; widgets start below it.
-  const topInset = config?.topBar?.enabled ? (config.topBar.height ?? 34) + (config.topBar.floating ? 10 : 0) : 0;
-  const grid: Grid = useMemo(() => gridFor(view.w, view.h, { topInset }), [view.w, view.h, topInset]);
+  // The desktop row, when it's on, keeps its band at the top and its pinned tiles' column.
+  const rowOn = config?.func?.desktopRow === true;
+  const barInset = config?.topBar?.enabled ? (config.topBar.height ?? 34) + (config.topBar.floating ? 10 : 0) : 0;
+  const rowAt = rowOrigin(config);
+  const topInset = rowOn ? rowAt.y + ROW_HEIGHT : barInset;
+  const pinCount = rowOn ? (config?.func?.desktopRowPins ?? []).length : 0;
+  const leftInset = pinCount > 0 ? Math.max(0, pinsWidth(pinCount, rowAt, view.h) - ROW_MARGIN) : 0;
+  const grid: Grid = useMemo(() => gridFor(view.w, view.h, { topInset, leftInset }), [view.w, view.h, topInset, leftInset]);
   const { placed, overflow } = useMemo(() => layout(items, grid), [items, grid]);
 
   const load = useCallback(async () => {
@@ -429,4 +437,17 @@ function menuStyle(m: Menu, view: { w: number; h: number }): React.CSSProperties
 }
 
 /** The host window for the main entry (src/main.tsx). */
-export const DeskWidgetsWindow: React.FC = () => <DeskWidgetsSurface />;
+/**
+ * The desktop host window draws whichever of its two layers are on: desktop widgets
+ * (magicWaves.desktopWidgets) and the desktop row (func.desktopRow, src/deskrow).
+ */
+export const DeskWidgetsWindow: React.FC = () => {
+  const { config } = useLensState();
+  if (!config) return null;
+  return (
+    <>
+      {config.magicWaves?.desktopWidgets === true && <DeskWidgetsSurface />}
+      {config.func?.desktopRow === true && <DeskRow />}
+    </>
+  );
+};

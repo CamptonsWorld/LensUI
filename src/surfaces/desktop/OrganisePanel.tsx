@@ -63,6 +63,7 @@ import {
   type PlanOptions,
   type Target,
 } from "./organiseModel";
+import { RowSwitch } from "./RowSwitch";
 import { organiseApply, organiseHistory, organiseUndo, revealDesktopItem, type OrganiseOutcome, type OrganiseRun } from "./api";
 import { LensOrb } from "../../presence/LensOrb";
 
@@ -119,9 +120,12 @@ interface Props {
   onChanged: () => void;
   /** Lets the drawer know a request or move is running (it then stays open on blur). */
   onBusy: (busy: boolean) => void;
+  /** The desktop row (func.desktopRow): the way to tidy up without moving anything. */
+  rowOn?: boolean;
+  onRow?: (on: boolean) => void;
 }
 
-export const OrganisePanel: React.FC<Props> = ({ items, groups, onGroups, groupChange, onBack, onChanged, onBusy }) => {
+export const OrganisePanel: React.FC<Props> = ({ items, groups, onGroups, groupChange, onBack, onChanged, onBusy, rowOn = false, onRow }) => {
   const [mode, setModeState] = useState<OrganiseMode>(savedMode);
   const setMode = (m: OrganiseMode) => {
     setModeState(m);
@@ -369,6 +373,7 @@ export const OrganisePanel: React.FC<Props> = ({ items, groups, onGroups, groupC
 
   const simpleBody = (
     <section className="dfo-org-main dfo-easy" aria-label="Simple cleanup">
+      {onRow && <RowSwitch on={rowOn} onChange={onRow} />}
       {easy.tiles.length === 0 ? (
         <div className="dfo-done">
           <span className="dfo-done-icon">

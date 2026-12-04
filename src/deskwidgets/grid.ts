@@ -50,13 +50,14 @@ export const sizeOf = (s: string): Size => (SIZES.includes(s as Size) ? (s as Si
 export const spanOf = (s: string) => SPAN[sizeOf(s)];
 
 /** The grid for a window of `w` × `h` CSS px, keeping `topInset` free (the Top Bar). */
-export function gridFor(w: number, h: number, opts: { topInset?: number; cell?: number; gap?: number; margin?: number } = {}): Grid {
+export function gridFor(w: number, h: number, opts: { topInset?: number; leftInset?: number; cell?: number; gap?: number; margin?: number } = {}): Grid {
   const cell = opts.cell ?? CELL;
   const gap = opts.gap ?? GAP;
   const margin = opts.margin ?? MARGIN;
   const top = margin + Math.max(0, opts.topInset ?? 0);
+  const left = margin + Math.max(0, opts.leftInset ?? 0);
   const fit = (room: number) => (Number.isFinite(room) && room >= cell ? Math.floor((room + gap) / (cell + gap)) : 0);
-  return { cols: fit(w - 2 * margin), rows: fit(h - top - margin), cell, gap, left: margin, top };
+  return { cols: fit(w - left - margin), rows: fit(h - top - margin), cell, gap, left, top };
 }
 
 /** CSS rect of a widget at (col, row). */

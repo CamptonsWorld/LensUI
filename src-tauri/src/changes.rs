@@ -164,6 +164,14 @@ pub const CHANGES: &[Change] = &[
         undo: undo_icon_room,
     },
     Change {
+        id: "desktop-row",
+        label: "Desktop row",
+        scope: Scope::Session,
+        writes: &[],
+        sources: &["commands/desktop_widgets.rs"],
+        undo: undo_desktop_row,
+    },
+    Change {
         id: "crash-guardian",
         label: "Taskbar restore at next sign-in",
         scope: Scope::Persistent,
@@ -504,6 +512,14 @@ fn undo_icon_room(config: &mut LensConfig) -> Result<String, String> {
     // Off first, so the owner thread puts every icon back on its next look.
     config.func.keep_icons_clear = false;
     Ok("Desktop icons go back where you had them.".to_string())
+}
+
+fn undo_desktop_row(config: &mut LensConfig) -> Result<String, String> {
+    // Off, and the icons back now; the host closes on its next pass if widgets are off too.
+    config.func.desktop_row = false;
+    crate::app::desktop_folder::set_user_hidden(false);
+    crate::win_taskbar::set_desktop_icons_hidden(false);
+    Ok("Desktop row off. Your icons are back. No file moved.".to_string())
 }
 
 fn undo_crash_guardian(_: &mut LensConfig) -> Result<String, String> {
