@@ -149,7 +149,9 @@
   flex-direction: column;
   gap: 10px;
   overflow: hidden;
-  max-height: 640px;
+  /* Never taller than the room beside the Dock (100% is the Dock's own depth): on a short screen the
+     field at the top of the shelf must stay on screen. */
+  max-height: min(640px, calc(100vh - 100% - 24px));
 }
 
 /* The field row at the top of the shelf: the search glass, the text box, Tab hint, Ask and Esc. The

@@ -20,3 +20,10 @@ Branch `claude/project-thread-lpf0xy` (CamptonsWorld/LensUI). Plan: `docs/plans/
 - Shelf CSS uses `html:root` so it beats `shell/dockEdge.css` (same specificity otherwise).
 - The search panel's resting clip gives its shadow room (-48 px); the closed pose clips the sides to 0 so no hard shadow band shows while it rises.
 - No conflict with Fable PR 33 (Rust hide rules only).
+
+## Follow-up (2026-12-04): seam and short screens
+
+- PR 37 merged. On CI (ubuntu fonts) Unified at icon size 34 came out ~5 px narrower than the 760 px panel: the panel's rounded bottom corners then sat over the joint and dock-layout found a seam. Fix in `DockSurface.tsx` (data-join): when the wider shape's corners would overhang by less than their radius, both square off (`flush`). Reproduced locally by forcing the pill to 755 px.
+- The field moved into the shelf, so on a short Dock window (the 1366×640 visual shot) the 640 px panel ran off the top and hid the field. The shelf is now capped to the room above the Dock and the home grid is 52 px shorter, so the shelf keeps its old height.
+- Goldens: browser, taskbar and look shots refreshed from main's CI log (job 144678748292). The `dock-search-*` and `dock-finish-paper-search-*` goldens need a fresh CI log from this fix (the `ready` label), then `node tools/visual/from-log.mjs job.log tools/parity/golden`.
+- Not mine but red on main: `polishGuardrails` (inline styles and `title=` in `src/chat/*` from PR 39).

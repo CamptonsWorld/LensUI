@@ -281,7 +281,18 @@ export const DockSurface: React.FC = () => {
     const d = drawer.getBoundingClientRect();
     const vertical = isVerticalRef.current;
     const diff = vertical ? d.height - p.height : d.width - p.width;
-    pill.dataset.join = Math.abs(diff) <= 3 ? "flush" : diff > 0 ? "drawer-wider" : "pill-wider";
+    // The wider shape keeps its joined corners round only if they clear the narrower one: a rounded
+    // corner that overhangs by less than its radius sits over the joint and opens a notch there (seen
+    // on Unified at icon size 34 when the Dock came out a few px narrower than the panel). Then both
+    // square off, as for equal widths.
+    let join = Math.abs(diff) <= 3 ? "flush" : diff > 0 ? "drawer-wider" : "pill-wider";
+    if (join !== "flush" && Math.abs(diff) / 2 < 48) {
+      delete pill.dataset.join; // read the corners as they are before this rule squares any
+      const wider = getComputedStyle(diff > 0 ? drawer : pill);
+      const r = Math.max(...[wider.borderTopLeftRadius, wider.borderTopRightRadius, wider.borderBottomLeftRadius, wider.borderBottomRightRadius].map((v) => parseFloat(v) || 0));
+      if (Math.abs(diff) / 2 < r) join = "flush";
+    }
+    pill.dataset.join = join;
   });
 
   // The shelf rises as the panel arrives (it is measured in place first, so it opens centred).
