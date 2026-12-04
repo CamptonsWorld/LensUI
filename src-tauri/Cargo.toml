@@ -44,7 +44,7 @@ jpeg-encoder = "0.6"
 # permission requests.
 webview2-com = "0.39"
 windows-core = "0.62"
-windows = { version = "0.58", features = [
+windows = { version = "0.62", features = [
     "ApplicationModel",
     "ApplicationModel_DataTransfer",
     "Devices_Radios",
