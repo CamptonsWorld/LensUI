@@ -78,7 +78,7 @@ Everything Lens is and can do, written for AI agents: Lens Magic itself, Claude 
 | **Lens Music** | Now playing, lyrics, Spotify | Settings › Music; the now playing window | `src/music/` |
 | **Feeds, Messages** | Reading feeds, messages | Settings › Focus & Notifications | `src/feeds/`, `src/messages/` |
 | **Lens Chat** (core app, id `messages`) | Talking to people, messengers, your own named characters (ChatGPT, Claude, Gemini or a local model, each with a name, face and personality) and your pet | Launcher › Lens Chat; + makes a character, the info button changes it | `src/chat/`, plan `docs/plans/lens-chat.md`, character primer `docs/LENS_CHAT_AGENTS.md` |
-| **Lens Mobile, camera gestures, Lens Arcade** | Phone remote by QR, gestures (preview), games | Settings › Lens Mobile | `src/mobile/`, `src/gestures/`, `src/arcade/` |
+| **Lens Mobile, camera gestures, Lens Arcade** | The PC from a phone by QR: live desktop (Desk), chat with Lens, agent requests to allow or stop, plus a remote; gestures (preview), games | Settings › Lens Mobile | `src/mobile/`, `src/gestures/`, `src/arcade/` |
 | **Lens Apps** | Catalogue of apps (winget) and reversible recipes | Settings › Lens Apps; Lens Browser | `src/apps/`, `docs/LENS_APPS.md` |
 | **Lens Cleaner** | Storage clean-up to the Recycle Bin | Settings › Storage | `src/cleaner/` |
 | **Core apps** | Monitor, Timer, Calculator, Color, Notes, Power, Network, Clipboard, Startup | Command or voice | `src/coreapps/` |

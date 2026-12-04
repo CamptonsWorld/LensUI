@@ -8,6 +8,11 @@ up and migrates `%APPDATA%\LensUI` where it can.
 ## [Unreleased]
 
 ### Added
+- **Lens Mobile runs your whole PC.** Your phone now shows your desktop live: tap to click, drag
+  windows, pinch to zoom, and turn the phone sideways for the whole screen. Chat sends messages to
+  Lens, which can act on the PC for you, and Agents lists what Lens, Claude, TribeCode and other
+  connected apps want to do, with Allow, Don't and Stop. The trackpad, keys, music and game
+  controller moved under Remote. Desk, Chat and Agents need the Everything level.
 - **Windows always comes back.** A small guardian process now watches Lens. If Lens is killed,
   crashes or freezes, the guardian brings back the Windows taskbar and desktop icons and puts every
   window Lens changed back to normal (see-through, recoloured, pinned on top, minimised for a

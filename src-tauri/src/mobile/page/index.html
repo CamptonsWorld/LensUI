@@ -13,7 +13,7 @@
 <title>Lens Mobile</title>
 <link rel="stylesheet" href="/mobile.css">
 </head>
-<body data-tab="pad">
+<body data-tab="desk">
 <!-- Interface icons: Lucide (lucide.dev, ISC licence). -->
 <svg class="defs" width="0" height="0" aria-hidden="true">
   <defs>
@@ -57,6 +57,12 @@
     <symbol id="i-rocket" viewBox="0 0 24 24"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></symbol>
     <symbol id="i-swords" viewBox="0 0 24 24"><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" x2="19" y1="19" y2="13"/><line x1="16" x2="20" y1="16" y2="20"/><line x1="19" x2="21" y1="21" y2="19"/><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5"/><line x1="5" x2="9" y1="14" y2="18"/><line x1="7" x2="4" y1="17" y2="20"/><line x1="3" x2="5" y1="19" y2="21"/></symbol>
     <symbol id="i-hand" viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></symbol>
+    <symbol id="i-bot" viewBox="0 0 24 24"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect width="14" height="14" x="5" y="5" rx="2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
   </defs>
 </svg>
 
@@ -78,7 +84,61 @@
   <p class="fine">Your phone and PC need to be on the same Wi-Fi. Nothing goes through the internet.</p>
 </section>
 
+<nav class="rseg" id="rseg" aria-label="Remote">
+  <button data-tab="pad" class="on"><svg><use href="#i-pad"/></svg>Trackpad</button>
+  <button data-tab="keys"><svg><use href="#i-keys"/></svg>Keys</button>
+  <button data-tab="media"><svg><use href="#i-media"/></svg>Media</button>
+  <button data-tab="play"><svg><use href="#i-play"/></svg>Play</button>
+</nav>
+
 <main id="app">
+  <!-- Desk: the PC's screen, live. Sideways, it fills the phone. -->
+  <section class="tab" id="tab-desk">
+    <div class="screenwrap" id="screenwrap">
+      <div class="shotbox" id="shotbox"><img id="shot" alt="Your PC's screen"><i class="tapmark" id="tapmark"></i></div>
+      <p class="shotwait" id="shotwait">Opening your desktop</p>
+      <div class="scrollstrip deskstrip" id="deskstrip" aria-label="Scroll"><i></i><i></i><i></i></div>
+    </div>
+    <p class="hint deskhint">Tap to click, hold to right-click, pinch to zoom. Turn sideways for the whole screen.</p>
+    <div class="deskbar" id="deskbar">
+      <button class="chrome" id="deskchrome" aria-label="Show the tabs"><svg><use href="#i-menu"/></svg></button>
+      <button id="desktypebtn" aria-label="Keyboard"><svg><use href="#i-keys"/></svg><span>Type</span></button>
+      <button data-lens="overview"><svg><use href="#i-grid"/></svg><span>Overview</span></button>
+      <button data-lens="launcher"><svg><use href="#i-search"/></svg><span>Search</span></button>
+      <button data-lens="show_desktop"><svg><use href="#i-desk"/></svg><span>Desktop</span></button>
+      <button data-combo="alt+tab"><svg><use href="#i-switch"/></svg><span>Switch</span></button>
+    </div>
+    <h2 class="label">Open windows</h2>
+    <div class="winlist deskwins" id="deskwins"></div>
+    <div class="desktype" id="desktype" hidden><textarea id="desktypein" rows="1" autocomplete="off" autocapitalize="sentences" placeholder="Type on your PC" aria-label="Type on your PC"></textarea><button data-key="enter" class="dkenter" aria-label="Enter"><svg><use href="#i-enter"/></svg></button><button data-key="backspace" aria-label="Backspace"><svg><use href="#i-bksp"/></svg></button></div>
+    <div class="locked" id="desklocked" hidden><svg><use href="#i-lock"/></svg><p>Your PC lets this phone use media, apps and games only. To see and use your desktop, choose <b>Everything</b> in Settings &rsaquo; Lens Mobile.</p></div>
+  </section>
+
+  <!-- Chat: talk to Lens on your PC. It can answer, and act with Lens's tools. -->
+  <section class="tab" id="tab-chat">
+    <div class="msgs" id="msgs" aria-live="polite"></div>
+    <div class="suggest" id="suggest">
+      <button data-ask="What's open on my PC right now?">What's open?</button>
+      <button data-ask="Tidy my windows.">Tidy my windows</button>
+      <button data-ask="Pause the music.">Pause the music</button>
+      <button data-ask="Find my latest download.">Latest download</button>
+    </div>
+    <form class="compose" id="compose"><textarea id="chatin" rows="1" placeholder="Message Lens" aria-label="Message Lens" autocomplete="off" autocapitalize="sentences" spellcheck="true"></textarea><button class="send" id="chatsend" aria-label="Send"><svg><use href="#i-send"/></svg></button></form>
+    <div class="locked" id="chatlocked" hidden><svg><use href="#i-lock"/></svg><p>Chat with Lens needs <b>Everything</b> in Settings &rsaquo; Lens Mobile, because Lens can act on your PC for you.</p></div>
+  </section>
+
+  <!-- Agents: what waits for you, what runs, what happened. -->
+  <section class="tab" id="tab-agents">
+    <h2 class="label">Waiting for you</h2>
+    <div class="cards" id="waiting"></div>
+    <h2 class="label">Working now</h2>
+    <div class="cards" id="running"></div>
+    <h2 class="label">Lately</h2>
+    <div class="recent" id="recent"></div>
+    <p class="fine">Requests from Lens, and from apps you connected to Lens such as Claude or TribeCode, show here and on your PC at the same time. Allow works once, for that one request.</p>
+    <div class="locked" id="agentslocked" hidden><svg><use href="#i-lock"/></svg><p>To answer and stop requests from this phone, choose <b>Everything</b> in Settings &rsaquo; Lens Mobile.</p></div>
+  </section>
+
   <!-- Trackpad -->
   <section class="tab" id="tab-pad">
     <div class="pad" id="pad" aria-label="Trackpad" role="application">
@@ -99,7 +159,7 @@
       <button class="chip" data-lens="launcher"><svg><use href="#i-search"/></svg>Search</button>
       <button class="chip" data-lens="desktop_next" aria-label="Next desktop"><svg><use href="#i-right"/></svg></button>
     </div>
-    <div class="locked" id="padlocked" hidden><svg><use href="#i-lock"/></svg><p>Your PC lets this phone use media, apps and games only. To use the trackpad and keyboard, choose <b>Everything</b> in Lens Settings &rsaquo; Lens Mobile.</p></div>
+    <div class="locked" id="padlocked" hidden><svg><use href="#i-lock"/></svg><p>Your PC lets this phone use media, apps and games only. To use the trackpad and keyboard, choose <b>Everything</b> in Settings &rsaquo; Lens Mobile.</p></div>
   </section>
 
   <!-- Keyboard -->
@@ -127,7 +187,7 @@
       <button data-combo="ctrl+c"><svg><use href="#i-copy"/></svg>Copy</button><button data-combo="ctrl+v"><svg><use href="#i-paste"/></svg>Paste</button><button data-combo="ctrl+z"><svg><use href="#i-undo"/></svg>Undo</button><button data-combo="ctrl+a"><svg><use href="#i-selall"/></svg>Select all</button>
       <button data-combo="alt+tab"><svg><use href="#i-switch"/></svg>Switch</button><button data-combo="ctrl+w"><svg><use href="#i-closetab"/></svg>Close tab</button><button data-combo="ctrl+t"><svg><use href="#i-newtab"/></svg>New tab</button><button data-combo="f5"><svg><use href="#i-refresh"/></svg>Refresh</button>
     </div>
-    <div class="locked" id="keyslocked" hidden><svg><use href="#i-lock"/></svg><p>Typing is off for this phone. Choose <b>Everything</b> in Lens Settings &rsaquo; Lens Mobile to turn it on.</p></div>
+    <div class="locked" id="keyslocked" hidden><svg><use href="#i-lock"/></svg><p>Typing is off for this phone. Choose <b>Everything</b> in Settings &rsaquo; Lens Mobile to turn it on.</p></div>
   </section>
 
   <!-- Media -->
@@ -190,11 +250,11 @@
 </main>
 
 <nav class="tabs" id="tabs">
-  <button data-tab="pad" class="on"><svg><use href="#i-pad"/></svg>Trackpad</button>
-  <button data-tab="keys"><svg><use href="#i-keys"/></svg>Keys</button>
-  <button data-tab="media"><svg><use href="#i-media"/></svg>Media</button>
+  <button data-tab="desk" class="on"><svg><use href="#i-desk"/></svg>Desk</button>
+  <button data-tab="chat"><svg><use href="#i-chat"/></svg>Chat</button>
+  <button data-tab="agents"><svg><use href="#i-bot"/></svg>Agents<b class="badge" id="agentbadge" hidden></b></button>
   <button data-tab="apps"><svg><use href="#i-apps"/></svg>Apps</button>
-  <button data-tab="play"><svg><use href="#i-play"/></svg>Play</button>
+  <button data-tab="remote"><svg><use href="#i-pad"/></svg>Remote</button>
 </nav>
 
 <!-- Settings sheet -->

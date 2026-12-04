@@ -71,6 +71,20 @@ pub enum Cmd {
     Pad { x: f32, y: f32, a: bool, b: bool },
     Arcade { open: Option<&'static str> },
     Forget,
+    /// One picture of the PC's screen, at most `w` pixels wide (the phone asks for the next one
+    /// when this one arrives, so a slow phone gets fewer pictures instead of a queue).
+    Frame { w: u32 },
+    /// Moves the pointer to a spot on the screen: 0..1 across and down (a tap on the Desk view).
+    Point { x: f32, y: f32 },
+    /// A message to Lens from the phone's Chat. `a` is the phone's own id for it; `ctx` is the
+    /// chat so far, so Lens can follow on.
+    Ask { a: String, s: String, ctx: String },
+    /// Stops one Lens run (`Some(id)`) or everything Lens is doing (`None`).
+    Stop(Option<String>),
+    /// Allows or turns down a request waiting in Lens's approval queue.
+    Decide { id: String, ok: bool, token: Option<String> },
+    /// What agents are doing and what waits for the person.
+    Agents,
 }
 
 impl Cmd {
@@ -79,6 +93,8 @@ impl Cmd {
     pub fn needs_full(&self) -> bool {
         match self {
             Cmd::Move { .. } | Cmd::Button { .. } | Cmd::Click { .. } | Cmd::Scroll { .. } | Cmd::Text(_) => true,
+            // The screen, Lens's chat and the agents act as the person at the PC.
+            Cmd::Frame { .. } | Cmd::Point { .. } | Cmd::Ask { .. } | Cmd::Stop(_) | Cmd::Decide { .. } | Cmd::Agents => true,
             Cmd::Key { key, mods } => !(is_slide_key(*key) && *mods == Mods::default()),
             _ => false,
         }
@@ -239,8 +255,44 @@ pub fn parse(msg: &[u8]) -> Option<Cmd> {
             _ => return None,
         },
         "forget" => Cmd::Forget,
+        "frame" => Cmd::Frame { w: v.get("w").and_then(|w| w.as_f64()).filter(|w| w.is_finite()).unwrap_or(960.0).clamp(320.0, 1600.0) as u32 },
+        "point" => {
+            let f = |k: &str| v.get(k).and_then(|x| x.as_f64()).filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 1.0) as f32);
+            Cmd::Point { x: f("x")?, y: f("y")? }
+        }
+        "ask" => {
+            let s = clean(v.get("s")?.as_str()?, 1000);
+            if s.trim().is_empty() {
+                return None;
+            }
+            Cmd::Ask { a: short_id(v.get("a")?)?, s, ctx: clean(v.get("ctx").and_then(|c| c.as_str()).unwrap_or(""), 2400) }
+        }
+        "stop" => Cmd::Stop(match v.get("id") {
+            Some(Value::String(_)) => Some(token_id(v.get("id")?)?),
+            _ => None,
+        }),
+        "decide" => Cmd::Decide {
+            id: token_id(v.get("id")?)?,
+            ok: v.get("ok")?.as_bool()?,
+            token: v.get("token").and_then(token_id),
+        },
+        "agents" => Cmd::Agents,
         _ => return None,
     })
+}
+
+/// Keeps line breaks (a chat message can have them) but no other control characters.
+fn clean(s: &str, max_chars: usize) -> String {
+    s.chars().filter(|c| *c == '\n' || !c.is_control()).take(max_chars).collect()
+}
+
+/// Ids and one-time tokens from Lens itself ("ai-1234-5", "lens-99-3"): letters, digits, - and _.
+fn token_id(v: &Value) -> Option<String> {
+    let s = v.as_str()?;
+    if s.is_empty() || s.len() > 128 || !s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+        return None;
+    }
+    Some(s.to_string())
 }
 
 fn short_id(v: &Value) -> Option<String> {
@@ -257,6 +309,27 @@ mod tests {
 
     fn p(s: &str) -> Option<Cmd> {
         parse(s.as_bytes())
+    }
+
+    #[test]
+    fn screen_chat_and_agents() {
+        assert_eq!(p(r#"{"t":"frame","w":5000}"#), Some(Cmd::Frame { w: 1600 }));
+        assert_eq!(p(r#"{"t":"frame"}"#), Some(Cmd::Frame { w: 960 }));
+        assert_eq!(p(r#"{"t":"point","x":0.5,"y":2}"#), Some(Cmd::Point { x: 0.5, y: 1.0 }));
+        assert_eq!(p(r#"{"t":"point","x":0.5}"#), None);
+        assert_eq!(p(r#"{"t":"ask","a":"m1","s":"Tidy my\nwindows\u0007","ctx":"You: hi"}"#), Some(Cmd::Ask { a: "m1".into(), s: "Tidy my\nwindows".into(), ctx: "You: hi".into() }));
+        assert_eq!(p(r#"{"t":"ask","a":"m1","s":"   "}"#), None);
+        assert_eq!(p(r#"{"t":"ask","a":"m-1","s":"hi"}"#), None);
+        assert_eq!(p(r#"{"t":"stop"}"#), Some(Cmd::Stop(None)));
+        assert_eq!(p(r#"{"t":"stop","id":"ai-123-4"}"#), Some(Cmd::Stop(Some("ai-123-4".into()))));
+        assert_eq!(p(r#"{"t":"stop","id":"ai 1"}"#), None);
+        assert_eq!(p(r#"{"t":"decide","id":"lens-9-2","ok":true,"token":"abc123"}"#), Some(Cmd::Decide { id: "lens-9-2".into(), ok: true, token: Some("abc123".into()) }));
+        assert_eq!(p(r#"{"t":"decide","id":"lens-9-2"}"#), None);
+        assert_eq!(p(r#"{"t":"agents"}"#), Some(Cmd::Agents));
+        // All of it acts as the person at the PC, so Remote-only phones can't.
+        for c in [Cmd::Frame { w: 960 }, Cmd::Point { x: 0.0, y: 0.0 }, Cmd::Agents, Cmd::Stop(None)] {
+            assert!(c.needs_full());
+        }
     }
 
     #[test]
