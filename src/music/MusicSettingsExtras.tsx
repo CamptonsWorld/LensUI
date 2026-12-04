@@ -63,9 +63,11 @@ export const MusicSetup: React.FC<{ cfg: MusicConfig; save: Save; spotifyConnect
             <Row label="Windows media controls" desc="Spotify, Apple Music, browser tabs and any player that shows up in Windows' media controls. This is Lens Music itself.">
               <Toggle on={cfg.enabled} label="Lens Music" onChange={(v) => save({ enabled: v })} />
             </Row>
-            <Row label="Spotify" desc={spotifyConnected ? "Connected: your real queue and playlists show in Now Playing." : "Optional: your real queue, playlists and likes, with your own free Spotify developer app."}>
-              <button type="button" data-weight="medium" className="cc-btn cc-btn-ghost" onClick={() => scrollToGuide("music.spotify")}>{spotifyConnected ? "Connected" : "Connect…"}</button>
-            </Row>
+            {spotifyConnected && (
+              <Row label="Spotify" desc="Your Spotify queue and playlists show in Now Playing.">
+                <button type="button" data-weight="medium" className="cc-btn cc-btn-ghost" onClick={() => scrollToGuide("music.spotify")}>Manage</button>
+              </Row>
+            )}
             <Row label="Your .lrc lyrics folder" desc='Optional. Files named "Artist - Title.lrc" are used first, and stay on this PC.'>
               <input className="cc-input lm-set-input" defaultValue={cfg.lyricsFolder ?? ""} placeholder="C:\Music\Lyrics" aria-label="Lyrics folder"
                 onBlur={(e) => save({ lyricsFolder: e.target.value.trim() || null, lyrics: e.target.value.trim() ? true : cfg.lyrics })} />
