@@ -623,3 +623,5 @@ button.wiz-map-card:hover {
     display: none;
   }
 }
+.wiz-snip-keys { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.wiz-snip-key { padding-left: 28px; }

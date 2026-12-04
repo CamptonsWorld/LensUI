@@ -4635,6 +4635,8 @@ export interface SnipSettings {
   hotkeyRev: number;
   /** Take over the Print Screen key (backs up and restores Windows' own setting). */
   printScreen: boolean;
+  /** One key, no modifier, that starts a snip ("" = off). See `snip::onekey`. */
+  oneKey: string;
   /** region | window | monitor | all | last | freeform */
   defaultMode: string;
   /** Seconds to wait before capturing (0, 3, 5, 10). */
@@ -4678,6 +4680,10 @@ export interface SnipStatus {
   canRecord: boolean;
   hotkeyOk: boolean;
   printScreenOwned: boolean;
+  /** The one key (e.g. Home) is registered. */
+  oneKeyOk: boolean;
+  /** PowerToys Keyboard Manager remaps the one key, so Lens never sees it. Says what to change. */
+  oneKeyConflict: string;
   message: string;
   recording: boolean;
 }

@@ -46,19 +46,44 @@ pub struct SnipStatus {
     pub can_record: bool,
     pub hotkey_ok: bool,
     pub print_screen_owned: bool,
+    /// The one key (e.g. Home) is registered.
+    pub one_key_ok: bool,
+    /// PowerToys Keyboard Manager remaps the one key, so Lens never sees it. Says what to change.
+    pub one_key_conflict: String,
     pub message: String,
     pub recording: bool,
 }
 
 // ============================================================================ settings & hotkeys
 
-fn hotkeys() -> &'static Mutex<(Vec<Shortcut>, bool, bool, String)> {
-    static H: std::sync::OnceLock<Mutex<(Vec<Shortcut>, bool, bool, String)>> =
-        std::sync::OnceLock::new();
-    H.get_or_init(|| Mutex::new((Vec::new(), false, false, String::new())))
+/// Registered shortcuts, then: main hotkey ok, Print Screen owned, message, one key ok.
+type HotkeyState = (Vec<Shortcut>, bool, bool, String, bool);
+fn hotkeys() -> &'static Mutex<HotkeyState> {
+    static H: std::sync::OnceLock<Mutex<HotkeyState>> = std::sync::OnceLock::new();
+    H.get_or_init(|| Mutex::new((Vec::new(), false, false, String::new(), false)))
+}
+
+/// Read-only look at PowerToys Keyboard Manager for a remap that takes the one key.
+fn one_key_conflict(key: &str) -> String {
+    if key.is_empty() {
+        return String::new();
+    }
+    let Some(local) = std::env::var_os("LOCALAPPDATA") else { return String::new() };
+    let dir = std::path::PathBuf::from(local).join("Microsoft").join("PowerToys").join("Keyboard Manager");
+    let settings = std::fs::read_to_string(dir.join("settings.json")).ok();
+    let profile = crate::snip::onekey::active_profile(settings.as_deref());
+    let Ok(json) = std::fs::read_to_string(dir.join(format!("{profile}.json"))) else { return String::new() };
+    match crate::snip::onekey::powertoys_conflict(&json, key) {
+        Some(m) if m.snipping_tool => format!(
+            "PowerToys sends {key} to Snipping Tool, so Lens never sees it. In PowerToys › Keyboard Manager, remove the {key} remap."
+        ),
+        Some(_) => format!("PowerToys remaps {key}, so Lens never sees it. In PowerToys › Keyboard Manager, remove the {key} remap."),
+        None => String::new(),
+    }
 }
 
 fn status(settings: SnipSettings) -> SnipStatus {
+    let conflict = if settings.enabled { one_key_conflict(&settings.one_key) } else { String::new() };
     let h = hotkeys().lock().unwrap_or_else(|e| e.into_inner());
     SnipStatus {
         settings,
@@ -66,6 +91,8 @@ fn status(settings: SnipSettings) -> SnipStatus {
         can_record: ffmpeg().is_some(),
         hotkey_ok: h.1,
         print_screen_owned: h.2,
+        one_key_ok: h.4,
+        one_key_conflict: conflict,
         message: h.3.clone(),
         recording: recording()
             .lock()
@@ -83,6 +110,7 @@ pub(crate) fn sync_snip(app: &AppHandle, s: &SnipSettings) {
     h.1 = false;
     h.2 = false;
     h.3 = String::new();
+    h.4 = false;
     apply_print_screen(s.enabled && s.print_screen);
     if !s.enabled {
         return;
@@ -94,6 +122,10 @@ pub(crate) fn sync_snip(app: &AppHandle, s: &SnipSettings) {
     }
     if s.print_screen {
         keys.push("PrintScreen".into());
+    }
+    let one = crate::snip::onekey::normalize(&s.one_key).filter(|_| !s.one_key.is_empty());
+    if let Some(k) = one {
+        keys.push(k.to_string());
     }
     for (i, k) in keys.iter().enumerate() {
         let Ok(sc) = k.parse::<Shortcut>() else {
@@ -112,13 +144,17 @@ pub(crate) fn sync_snip(app: &AppHandle, s: &SnipSettings) {
                 h.0.push(sc);
                 if i == 0 {
                     h.1 = true;
-                } else {
+                } else if k == "PrintScreen" {
                     h.2 = true;
+                } else {
+                    h.4 = true;
                 }
             }
             Err(_) => {
                 h.3 = if k == "PrintScreen" {
                     "Windows kept the Print Screen key (a policy may reserve it). Your Lens Snip shortcut still works.".into()
+                } else if Some(k.as_str()) == one {
+                    format!("Another app already uses the {k} key. Your Lens Snip shortcut still works.")
                 } else {
                     "Another app already uses this shortcut.".into()
                 }

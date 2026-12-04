@@ -1,0 +1,174 @@
+/* Raised buttons and pill inputs: the look every Lens button and text field follows (DESIGN.md §4.2).
+
+   A button is a solid, matte key that sits one step above its surface: an opaque fill (never
+   see-through), a 1px edge, a faint top highlight and a 1px shadow under its bottom edge. Pressing
+   it sinks it: the press system (src/ui/press, §5.2) swaps the raised shadow for an inner shade and
+   scales it in, so declare data-weight and nothing else. A toggle that is on stays sunk.
+
+   An input is the opposite: a dark rounded pill recessed into the surface (inner shadow at the
+   top), so a field never looks like a button and a button never looks like a field.
+
+   Tokens only. --lens-ink is white on dark packs and black on light ones, so both read on either. */
+
+/* The tokens resolve on each control (not on :root), so a subtree that sets its own --lens-ink or
+   --lens-fg (the always-dark music window, a light card in a dark window) gets matching buttons.
+   A surface can still set any --lens-raised-* / --lens-input-* on an ancestor to tune them. */
+.lens-raised,
+.lens-pill-input {
+  --_raised-bg: var(--lens-raised-bg, color-mix(in srgb, rgb(var(--lens-ink)) 9%, var(--lens-bg-elevated, #18181b)));
+  --_raised-bg-hover: var(--lens-raised-bg-hover, color-mix(in srgb, rgb(var(--lens-ink)) 14%, var(--lens-bg-elevated, #18181b)));
+  --_raised-edge: var(--lens-raised-edge, rgb(var(--lens-ink) / 0.12));
+  --_raised-ink: var(--lens-raised-ink, var(--lens-fg, #fafafa));
+  --_raised-shadow: var(--lens-raised-shadow,
+    inset 0 1px 0 rgb(var(--lens-ink) / 0.09),
+    0 1px 0 rgb(0 0 0 / calc(0.5 * var(--lens-shade-k, 1))),
+    0 2px 6px rgb(0 0 0 / calc(0.22 * var(--lens-shade-k, 1))));
+  --_sunk-shadow: var(--lens-sunk-shadow,
+    inset 0 1px 0 rgb(var(--lens-ink) / 0),
+    inset 0 1px 3px rgb(0 0 0 / calc(0.45 * var(--lens-shade-k, 1))),
+    inset 0 0 0 100vmax rgb(0 0 0 / 0.12));
+  --_input-bg: var(--lens-input-bg, rgb(0 0 0 / calc(0.34 * var(--lens-shade-k, 1) + 0.04)));
+  --_input-edge: var(--lens-input-edge, rgb(var(--lens-ink) / 0.1));
+  --_input-shadow: var(--lens-input-shadow, inset 0 1px 2px rgb(0 0 0 / calc(0.4 * var(--lens-shade-k, 1))));
+}
+
+.lens-raised {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--_raised-edge);
+  background: var(--_raised-bg);
+  color: var(--_raised-ink);
+  box-shadow: var(--_raised-shadow);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  flex: 0 0 auto;
+  transition:
+    background-color var(--lens-dur-fast) var(--lens-ease-out),
+    color var(--lens-dur-fast) var(--lens-ease-out),
+    box-shadow var(--lens-dur-fast) var(--lens-ease-out);
+}
+.lens-raised:hover:not(:disabled) {
+  background: var(--_raised-bg-hover);
+}
+.lens-raised:focus-visible {
+  outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring);
+  outline-offset: 2px;
+}
+.lens-raised:disabled {
+  box-shadow: none;
+}
+
+/* Round, icon only. */
+.lens-raised.is-icon {
+  width: 36px;
+  padding: 0;
+}
+.lens-raised.is-small {
+  height: 28px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+.lens-raised.is-icon.is-small {
+  width: 28px;
+  padding: 0;
+}
+
+/* The one main action in a view: the accent fill (monochrome ink unless an accent is set). */
+.lens-raised.is-primary {
+  background: var(--lens-accent-fill);
+  color: var(--lens-on-accent-fill);
+  border-color: transparent;
+}
+.lens-raised.is-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--lens-accent-fill) 88%, rgb(var(--lens-ink)));
+}
+
+/* A toggle that is on stays pressed in, with its icon in the accent. */
+.lens-raised[aria-pressed="true"],
+.lens-raised.is-on {
+  background: color-mix(in srgb, rgb(0 0 0) 22%, var(--_raised-bg));
+  box-shadow: var(--_sunk-shadow);
+  color: var(--lens-accent-ui);
+}
+
+/* Quiet: no fill at rest, raised on hover. For dense rows of secondary actions. */
+.lens-raised.is-quiet {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--lens-fg-secondary, var(--_raised-ink));
+}
+.lens-raised.is-quiet:hover:not(:disabled) {
+  background: var(--_raised-bg);
+  border-color: var(--_raised-edge);
+  box-shadow: var(--_raised-shadow);
+  color: var(--_raised-ink);
+}
+.lens-raised.is-quiet[aria-pressed="true"],
+.lens-raised.is-quiet.is-on {
+  background: color-mix(in srgb, rgb(0 0 0) 22%, var(--_raised-bg));
+  border-color: var(--_raised-edge);
+  box-shadow: var(--_sunk-shadow);
+  color: var(--lens-accent-ui);
+}
+
+/* Inputs: a dark rounded pill, recessed. Text fields, selects and search boxes. */
+.lens-pill-input {
+  height: 36px;
+  min-width: 0;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--_input-edge);
+  background: var(--_input-bg);
+  box-shadow: var(--_input-shadow);
+  color: var(--lens-fg, #fafafa);
+  font: inherit;
+  font-size: 13px;
+  transition: border-color var(--lens-dur-fast) var(--lens-ease-out);
+}
+.lens-pill-input.is-small {
+  height: 28px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+.lens-pill-input::placeholder {
+  color: var(--lens-fg-muted, rgb(var(--lens-ink) / 0.5));
+}
+.lens-pill-input:hover:not(:disabled) {
+  border-color: rgb(var(--lens-ink) / 0.18);
+}
+.lens-pill-input:focus-visible {
+  outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring);
+  outline-offset: 2px;
+}
+select.lens-pill-input,
+select.lens-pill-input.is-small {
+  appearance: none;
+  padding-right: 30px;
+  cursor: pointer;
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 16px) 50%, calc(100% - 12px) 50%;
+  background-size: 4px 4px, 4px 4px;
+  background-repeat: no-repeat;
+}
+select.lens-pill-input option {
+  color: #09090b;
+  background: #fafafa;
+}
+
+@media (forced-colors: active) {
+  .lens-raised,
+  .lens-pill-input {
+    border: 1px solid ButtonText;
+  }
+}

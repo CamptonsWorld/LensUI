@@ -192,7 +192,8 @@ await promise("rectangle", "Clicking Snip, a rectangle drag snips exactly that a
   if (clip.last.w !== 401 || clip.last.h !== 261) throw new Error(`clipboard picture is ${clip.last.w}×${clip.last.h}, expected 401×261`);
   await waitFor("the editor did not open", editorVisible, (v) => v === true, 4000);
   const ed = await page(s, "snip");
-  const title = await ed.waitForSelector(".snip-studio .snip-title", { timeout: 5000 }).then((h) => h.textContent());
+  // The studio carries the snip's size (the visible title was dropped in the 2026-12-04 design pass).
+  const title = await ed.waitForSelector(".snip-studio[data-snip-size]", { timeout: 5000 }).then((h) => h.getAttribute("data-snip-size"));
   if (!/401 × 261/.test(title || "")) throw new Error(`editor title says "${title}"`);
   return `overlay up in ${up.ms} ms; clipboard 401×261; editor shows ${title?.trim()}`;
 });

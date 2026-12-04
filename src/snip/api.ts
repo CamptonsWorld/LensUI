@@ -22,6 +22,7 @@ export const DEFAULT_SNIP_SETTINGS: SnipSettings = {
   hotkey: "Ctrl+Alt+X",
   hotkeyRev: 1,
   printScreen: false,
+  oneKey: "",
   defaultMode: "region",
   delaySeconds: 0,
   includeCursor: false,

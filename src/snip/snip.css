@@ -137,8 +137,8 @@
   border-radius: 8px;
   border: 1px solid transparent;
   background: transparent;
-  color: var(--lens-fg-secondary);
-  font-weight: 500; font-size: 12px; line-height: 16px;
+  color: var(--lens-fg);
+  font-weight: 600; font-size: 13px; line-height: 16px;
   font-family: inherit;
   cursor: pointer;
   white-space: nowrap;
@@ -150,7 +150,10 @@
 .snip-btn.danger { color: var(--lens-danger, #ef4444); }
 .snip-btn:disabled { opacity: 0.4; cursor: default; }
 .snip-btn:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring); outline-offset: 1px; }
-.snip-btn.icon { padding: 0; width: 32px; }
+.snip-btn.icon { padding: 0; width: 34px; height: 34px; }
+/* Icons read at a glance: white and thick (Campton, 2026-12-04). */
+.snip-root svg.lucide { stroke-width: 2.5; }
+.snip-btn:disabled { opacity: 0.35; }
 
 .snip-tip-wrap { position: relative; display: inline-flex; }
 .snip-tip {
@@ -196,6 +199,8 @@
   animation: snip-pop var(--lens-dur-pop) var(--lens-ease-open);
 }
 .snip-studio.no-panel { grid-template-columns: minmax(0, 1fr) 0; }
+/* Under 960 px wide (Studio.tsx `compact`): a narrower panel, and the colours fold into one swatch. */
+.snip-studio.compact { grid-template-columns: minmax(0, 1fr) 232px; }
 /* The editor window after a snip: the studio is the whole window. */
 .snip-studio.fill { border-radius: calc(var(--lens-radius, 8px) + 2px); box-shadow: none; animation: none; }
 .snip-toolbar [data-tauri-drag-region] { cursor: default; align-self: stretch; display: flex; align-items: center; }
@@ -206,11 +211,17 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  height: 48px;
-  padding: 0 8px;
+  flex-wrap: wrap;
+  min-height: 48px;
+  padding: 8px;
+  row-gap: 4px;
+  min-width: 0;
   border-bottom: 1px solid var(--lens-border);
 }
-.snip-toolbar .grow { flex: 1; }
+/* Whatever doesn't fit wraps to a second row instead of leaving the window. */
+.snip-toolbar > * { flex: none; }
+.snip-toolbar .grow { flex: 1 1 0; min-width: 8px; }
+
 .snip-toolbar .sep { width: 1px; height: 20px; background: var(--lens-border); margin: 0 4px; }
 .snip-color {
   position: relative;
@@ -220,6 +231,11 @@
   border: 2px solid transparent;
   cursor: pointer;
   padding: 0;
+  /* A swatch never shrinks into a sliver when the window narrows (B-170). */
+  flex: none;
+  min-width: 20px;
+  aspect-ratio: 1;
+  box-sizing: border-box;
 }
 /* The swatch stays small; what you can hit is 32 px tall. */
 .snip-color::before { content: ""; position: absolute; inset: -8px -3px; }
@@ -240,7 +256,7 @@
   overflow: auto;
   display: grid;
   place-items: center;
-  padding: 24px;
+  padding: 12px;
   background:
     repeating-conic-gradient(var(--lens-bg-hover, rgba(255, 255, 255, 0.04)) 0% 25%, transparent 0% 50%) 0 0 / 16px 16px;
 }
@@ -350,27 +366,31 @@
   display: flex;
   align-items: center;
   gap: 4px;
+  flex-wrap: wrap;
   min-height: 56px;
   padding: 8px;
   border-top: 1px solid var(--lens-border);
-  overflow-x: auto;
 }
+.snip-actions > * { flex: none; }
 .snip-chip {
   position: relative;
   height: 36px;
-  padding: 0 10px 0 6px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  padding: 0 14px;
   border-radius: 10px;
-  border: 1px solid var(--lens-border);
-  background: transparent;
+  border: 1px solid var(--lens-border-strong, var(--lens-border));
+  border-bottom-width: 2px;
+  background: var(--lens-bg-elevated, rgba(255, 255, 255, 0.06));
   color: var(--lens-fg);
-  font-weight: 500; font-size: 12px; line-height: 16px;
+  font-weight: 600; font-size: 13px; line-height: 16px;
   font-family: inherit;
   cursor: pointer;
   white-space: nowrap;
 }
+.snip-chip.primary { background: var(--lens-fg); color: var(--lens-bg-surface, #09090b); border-color: var(--lens-fg); font-weight: 700; }
+.snip-chip.primary:hover { background: color-mix(in srgb, var(--lens-fg), var(--lens-bg-surface, #09090b) 10%); }
 .snip-chip .k {
   width: 20px;
   height: 20px;
@@ -629,3 +649,72 @@
 @media (prefers-reduced-motion: reduce) {
   .snip-root *, .snip-root { animation: none !important; transition: none !important; }
 }
+
+/* ---------------------------------------------------------------- studio menus (B-170) */
+/* Extra tools, colour + width, and extra actions: one small matte menu each, so the bars stay calm. */
+.snip-menu-wrap { position: relative; display: inline-flex; }
+.snip-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 6;
+  min-width: 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--lens-surface-solid, var(--lens-bg-surface));
+  border: 1px solid var(--lens-border-strong, var(--lens-border));
+  animation: snip-pop var(--lens-dur-pop) var(--lens-ease-open);
+}
+.snip-menu.up { top: auto; bottom: calc(100% + 8px); }
+.snip-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--lens-fg);
+  font: 600 13px/16px inherit;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.snip-menu-item > span:not(.dot) { flex: 1; }
+.snip-menu-item:hover, .snip-menu-item:focus-visible { background: var(--lens-bg-hover, rgba(255, 255, 255, 0.08)); outline: none; }
+.snip-menu-item.on { background: var(--lens-accent-fill); color: var(--lens-on-accent-fill); }
+.snip-menu-item:disabled { opacity: 0.4; cursor: default; }
+.snip-menu-item .dot { width: 16px; flex: none; }
+.snip-menu-item kbd {
+  font: 700 11px/1 var(--lens-font-mono, ui-monospace, monospace);
+  color: var(--lens-fg);
+  padding: 3px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--lens-border-strong, var(--lens-border));
+}
+.snip-menu-sep { height: 1px; margin: 4px 2px; background: var(--lens-border); }
+.snip-ink { gap: 4px; padding: 0 8px; }
+.snip-ink .snip-color { pointer-events: none; border-color: var(--lens-fg); }
+.snip-palette { min-width: 0; gap: 10px; padding: 10px; }
+.snip-palette .row { display: flex; gap: 8px; align-items: center; }
+.snip-width {
+  width: 36px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  border: 1px solid var(--lens-border);
+  background: transparent;
+  cursor: pointer;
+  padding: 0 6px;
+}
+.snip-width span { display: block; width: 100%; border-radius: 99px; }
+.snip-width.on { border-color: var(--lens-fg); border-width: 2px; }
+/* No faded greys in the editor: secondary text stays readable (BEAUTY_STANDARDS). */
+.snip-studio { --lens-fg-secondary: color-mix(in srgb, var(--lens-fg) 84%, transparent); }
+.snip-palette .snip-color:not(.on) { border-color: var(--lens-border-strong, var(--lens-border)); }

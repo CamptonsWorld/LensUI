@@ -4402,7 +4402,7 @@
    "id": "card.ai.snipcard",
    "kind": "card",
    "title": "Before you save",
-   "text": "Recording uses ffmpeg. Set it up under Transcription, or install ffmpeg and restart Lens. Before you save · Saving and sharing · Recording · Lens Snip · Shortcut · Use the Print Screen key · Start in · After a capture. Snip",
+   "text": "Recording uses ffmpeg. Set it up under Transcription, or install ffmpeg and restart Lens. Before you save · Saving and sharing · Recording · Lens Snip · Shortcut · Use the Print Screen key · One-key snip · Start in. Snip",
    "path": [
     "Settings",
     "Lens Magic",
@@ -4519,6 +4519,27 @@
     "tab": "ai",
     "card": "SnipCard",
     "label": "Use the Print Screen key",
+    "section": "snip"
+   },
+   "source": "src/components/SnipCard.tsx"
+  },
+  {
+   "id": "setting.ai.snipcard.one-key-snip",
+   "kind": "setting",
+   "title": "One-key snip",
+   "text": "",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Lens Snip",
+    "Before you save",
+    "One-key snip"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "SnipCard",
+    "label": "One-key snip",
     "section": "snip"
    },
    "source": "src/components/SnipCard.tsx"
@@ -5539,7 +5560,7 @@
    "id": "card.music.musiccard",
    "kind": "card",
    "title": "Mini player",
-   "text": "Hover Spotify in the Dock. These work even with Music off. Mini player · Now Playing window · Connect Spotify (optional) · Spotify theme for Spicetify (optional) · Music · Sound glow · Level meter · Media controls in the Top Bar. Music",
+   "text": "Hover Spotify in the Dock. These work even with Music off. Mini player · Now Playing window · Spotify · Spotify theme for Spicetify (optional) · Music · Sound glow · Level meter · Media controls in the Top Bar. Music",
    "path": [
     "Settings",
     "Music",
@@ -5573,21 +5594,21 @@
    "source": "src/components/MusicCard.tsx"
   },
   {
-   "id": "setting.music.musiccard.connect-spotify-optional",
+   "id": "setting.music.musiccard.spotify",
    "kind": "setting",
-   "title": "Connect Spotify (optional)",
-   "text": "Windows only shares the current song. Connecting Spotify's official Web API adds your real queue, add to queue, your playlists, \"More by\" and saving songs. It uses your own free Spotify developer app; the sign-in is stored encrypted on this PC.",
+   "title": "Spotify",
+   "text": "Lens Music works with Spotify as it is: play, pause, skip, seek, Like and the songs you've played, with nothing to set up.",
    "path": [
     "Settings",
     "Music",
     "Mini player",
-    "Connect Spotify (optional)"
+    "Spotify"
    ],
    "target": {
     "surface": "settings",
     "tab": "music",
     "card": "MusicCard",
-    "label": "Connect Spotify (optional)"
+    "label": "Spotify"
    },
    "source": "src/components/MusicCard.tsx"
   },
@@ -8716,7 +8737,7 @@
    "id": "hotkey.ctrl-shift-c",
    "kind": "hotkey",
    "title": "Ctrl+Shift+C",
-   "text": "Actions bar 1 Copy · 2 Copy text · 3 Save · 4 Pin · 5 Shelf · 6 Paste to Claude · 7 Ask · 8 Translate · 9 Share · 0 Send to…, plus Ctrl+C / Ctrl+Shift+C / Ctrl+S, arrows + Enter, Esc.",
+   "text": "Every action keeps its number key: 1 Copy · 2 Copy text · 3 Save · 4 Pin · 5 Clipboard · 6 Paste to Claude · 7 Ask Lens · 8 Translate · 9 Send to…, plus Ctrl+C / Ctrl+Shift+C / Ctrl+S, arrows + Enter, Esc.",
    "path": [
     "Keyboard",
     "Ctrl+Shift+C"
@@ -8735,6 +8756,21 @@
    "path": [
     "Keyboard",
     "Ctrl+0"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/SNIP.md"
+   },
+   "source": "docs/SNIP.md"
+  },
+  {
+   "id": "hotkey.win-shift-s",
+   "kind": "hotkey",
+   "title": "Win+Shift+S",
+   "text": "If PowerToys Keyboard Manager remaps that key (often Home → Win+Shift+S for Snipping Tool) its hook gets the key first, so Settings reads the Keyboard Manager profile (read only) and says which remap to remove.",
+   "path": [
+    "Keyboard",
+    "Win+Shift+S"
    ],
    "target": {
     "surface": "doc",
@@ -13421,7 +13457,7 @@
    "id": "doc.music.1",
    "kind": "doc",
    "title": "Lens Music: What works with which app",
-   "text": "Any media-session app Spotify + \"Connect Spotify\" Apple Music (Store app) --- --- --- --- Title, artist, album, artwork ✓ (what the app shares) ✓ ✓ Play/pause, next, previous ✓ ✓ ✓ Seek, shuffle, repeat when the app enables them ✓ when enabled Synced lyrics (LRCLIB / your .lrc files) ✓ ✓ ✓ Real queue, add to queue — (Windows never shares a queue) ✓ GET/POST /me/player/queue — Playlists in the sidebar — ✓ GET /me/playlists — Save / like — ✓ PUT/DELETE /me/library — \"More by\" artist — ✓ GET /artists/{id}/albums — Queue panel shows \"Recently played in Lens\" (local) Spotify's queue \"Recently played in Lens\" Apple Music has no public Windows API for Lens to use, so it's \"now playing via Windows\" only; users who want Apple Music itself themed can use Cider (a third-party client with its own themes).",
+   "text": "Any media-session app Spotify + your own developer app (optional) Apple Music (Store app) --- --- --- --- Title, artist, album, artwork ✓ (what the app shares) ✓ ✓ Play/pause, next, previous ✓ ✓ ✓ Seek, shuffle, repeat when the app enables them ✓ when enabled Synced lyrics (LRCLIB / your .lrc files) ✓ ✓ ✓ Real queue, add to queue — (Windows never shares a queue) ✓ GET/POST /me/player/queue — Playlists in the sidebar — ✓ GET /me/playlists — Like ✓ \"Liked\" in Lens, kept on this PC ✓ also saved in Spotify ( PUT/DELETE /me/library ) ✓ \"Liked\" in Lens \"More by\" artist — ✓ GET /artists/{id}/albums — Right column shows Your songs: \"Played before\" and \"Liked\" (local) Spotify's queue Your songs Apple Music has no public Windows API for Lens to use, so it's \"now playing via Windows\" only; users who want Apple Music itself themed can use Cider (a third-party client with its own themes).",
    "path": [
     "Docs",
     "Lens Music",
@@ -13489,7 +13525,7 @@
    "id": "doc.music.7",
    "kind": "doc",
    "title": "Lens Music: 2. Now Playing window (tauri.conf.json, capabilities/default.json, main.tsx)",
-   "text": "Add \"nowplaying\" to capabilities/default.json → windows . In main.tsx : Open it with invoke(\"open surface\", { label: \"nowplaying\" }) .",
+   "text": "Add \"nowplaying\" to capabilities/default.json → windows . In main.tsx : Open it with invoke(\"open surface\", { label: \"nowplaying\" }) . Layout (2026-12-04, Campton: \"undraggable with no way to close it… no redundancies, easy to track and find\"). Each thing shows in one place: - Title bar ( TitleBar ): the whole row is the drag area ( data-tauri-drag-region ; double-click maximises), \"Lens Music\", where it's playing from (a pill picker when more than one app plays) and the Lens traffic lights in the person's Window Buttons style and order. It shows in every mode, including \"Nothing is playing\", so the window can always be moved and closed. - Hero : the song, its artists, a \"Synced lyrics\" chip, and the song's own actions as raised buttons: Like (every player; src/music/localLikes.ts keeps up to 500 on this PC, and with a Spotify developer app connected it also saves in Spotify), Add to She",
    "path": [
     "Docs",
     "Lens Music",
@@ -13506,7 +13542,7 @@
    "id": "doc.music.8",
    "kind": "doc",
    "title": "Lens Music: 3. Mini player — Dock (DockSurface.tsx) and Top Bar (TopBarSurface.tsx)",
-   "text": "Read musicConfig once with music.config() and refresh it on lens://music/now or when Settings saves. The existing Top Bar media controls ( win media.rs , topBar.showMediaControls ) can stay as they are; when Lens Music is enabled the Top Bar should hide its old media controls to avoid showing two.",
+   "text": "At rest the pill shows artwork, the scrolling title, the app it plays in, play/pause and next, with the progress along the bottom. Pointed at or focused , the app name crossfades into Previous and Like (the pill keeps its size) and a seek bar appears. Scroll on it to change the volume by 4 points a notch ( set volume cmd ); the level shows in the slot for 1.2 s. The gallery draws the pointed-at state with hover . Read musicConfig once with music.config() and refresh it on lens://music/now or when Settings saves. The existing Top Bar media controls ( win media.rs , topBar.showMediaControls ) can stay as they are; when Lens Music is enabled the Top Bar should hide its old media controls to avoid showing two.",
    "path": [
     "Docs",
     "Lens Music",
@@ -16006,7 +16042,7 @@
    "id": "doc.snip.0",
    "kind": "doc",
    "title": "Lens Snip",
-   "text": "Capture anything on screen, then do more with it before it's saved: mark it up, hide private details (suggested by local OCR), copy its text, translate it in place, frame it — and with one key copy, save, pin, put it on the Shelf, paste it to Claude, ask about it, share it, or hand it to an app. Research and the feature ranking are in SNIP RESEARCH.md. Everything is off until you turn it on (Settings › Lens Snip), local, and reversible.",
+   "text": "Capture anything on screen, then do more with it before it's saved: mark it up, hide private details (suggested by local OCR), copy its text, translate it in place, frame it — and with one key copy, save, pin, keep it in the Lens clipboard, paste it to Claude, ask about it, or hand it to an app. Research and the feature ranking are in SNIP RESEARCH.md. Everything is off until you turn it on (Settings › Lens Snip), local, and reversible.",
    "path": [
     "Docs",
     "Lens Snip"
