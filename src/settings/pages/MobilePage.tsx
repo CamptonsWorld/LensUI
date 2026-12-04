@@ -285,8 +285,6 @@ export const MobilePage: React.FC<PageProps> = ({ section, config, updateConfig 
           })}
         </div>
 
-        <details className="lmob-more">
-          <summary>More gesture settings</summary>
           <Row
             label="Swipe direction"
             desc={g.flip ? "Your hand points the way: swipe right for the next desktop." : "Content follows your hand, like a trackpad: swipe left for the next desktop."}
@@ -304,7 +302,6 @@ export const MobilePage: React.FC<PageProps> = ({ section, config, updateConfig 
           <Row label="Show hints in the Top Bar" desc="When you pause with Lens awake, the camera chip lists your moves.">
             <Toggle label="Show hints in the Top Bar" checked={g.hints ?? true} onChange={(v) => setGestures({ hints: v })} />
           </Row>
-        </details>
         {gs.note && <StateNote kind="error">{gs.note}</StateNote>}
         <Practice enabled={g.enabled} sensitivity={g.sensitivity} />
       </Section>
