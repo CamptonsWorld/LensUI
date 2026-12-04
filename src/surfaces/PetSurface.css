@@ -89,42 +89,75 @@ html.lens-pet-page #root { background: transparent !important; overflow: hidden;
   place-items: end center;
   pointer-events: none;
 }
+/* The orb is the website's hero logo, drawn as vector art so it stays crisp at any scaling: the glass (nebula and
+   stars) billows behind a still silver bezel whose light stays at the top left, drifting in hue like the site's hero.
+   It billows and squashes; it never spins or flips (DESIGN.md §2.4). A soft contact shadow sits it on the floor. */
 .pet-orb-body {
   position: relative;
-  width: 72%;
-  height: 72%;
-  margin-bottom: 2%;
-  border-radius: 50%;
-  transform-origin: 50% 100%;
-  transition: transform var(--lens-dur-fast) var(--lens-ease-out), opacity var(--lens-dur-base) var(--lens-ease-out);
+  width: 96%;
+  aspect-ratio: 1;
+  margin-bottom: -4%;
+  transform-origin: 50% 92%;
+  transition: transform var(--lens-dur-fast) var(--lens-ease-out), filter var(--lens-dur-base) var(--lens-ease-out);
 }
+.pet-orb-body::before {
+  content: "";
+  position: absolute;
+  left: 22%;
+  right: 22%;
+  bottom: 4%;
+  height: 7%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.42), transparent);
+  transition: transform var(--lens-dur-fast) var(--lens-ease-out), opacity var(--lens-dur-fast) var(--lens-ease-out);
+}
+.pet-orb-glass,
+.pet-orb-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+}
+.pet-orb-glass {
+  will-change: transform, filter;
+  animation: pet-orb-billow 20s ease-in-out infinite alternate;
+}
+.pet-orb[data-pose="think"] .pet-orb-glass,
+.pet-orb[data-pose="work"] .pet-orb-glass { animation-duration: 6s; }
+.pet-orb[data-pose="sleep"] .pet-orb-glass { animation-play-state: paused; }
+
 .pet-orb[data-pose="walk"] .pet-orb-body { animation: pet-orb-roll calc(var(--lens-dur-pop) * 2) var(--lens-ease-in-out, ease-in-out) infinite; }
 .pet-orb[data-pose="run"] .pet-orb-body { animation: pet-orb-roll var(--lens-dur-open) var(--lens-ease-in-out, ease-in-out) infinite; }
 .pet-orb[data-pose="jump"] .pet-orb-body,
-.pet-orb[data-pose="climb"] .pet-orb-body { transform: scale(0.9, 1.12); }
-.pet-orb[data-pose="fall"] .pet-orb-body { transform: scale(0.94, 1.06); }
-.pet-orb[data-pose="land"] .pet-orb-body { transform: scale(1.16, 0.82); transition-duration: var(--lens-dur-instant); }
-.pet-orb[data-pose="drag"] .pet-orb-body { transform: scale(1.06); }
-.pet-orb[data-pose="sit"] .pet-orb-body { transform: scale(1.05, 0.95); }
-.pet-orb[data-pose="sleep"] .pet-orb-body { transform: scale(1.08, 0.9); opacity: 0.72; }
-.pet-orb[data-pose="sleep"] .lens-cloud,
-.pet-orb[data-pose="sleep"] .lens-cloud i { animation-play-state: paused; }
+.pet-orb[data-pose="climb"] .pet-orb-body { transform: scale(0.94, 1.07); }
+.pet-orb[data-pose="jump"] .pet-orb-body::before,
+.pet-orb[data-pose="climb"] .pet-orb-body::before,
+.pet-orb[data-pose="fall"] .pet-orb-body::before { opacity: 0; }
+.pet-orb[data-pose="fall"] .pet-orb-body { transform: scale(0.96, 1.04); }
+.pet-orb[data-pose="land"] .pet-orb-body { transform: scale(1.1, 0.88); transition-duration: var(--lens-dur-instant); }
+.pet-orb[data-pose="drag"] .pet-orb-body { transform: scale(1.05); }
+.pet-orb[data-pose="sit"] .pet-orb-body { transform: scale(1.03, 0.97); }
+.pet-orb[data-pose="sleep"] .pet-orb-body { transform: scale(1.04, 0.95); filter: brightness(0.62) saturate(0.7); }
 .pet-orb[data-pose="lookUp"] .pet-orb-body,
-.pet-orb[data-pose="ask"] .pet-orb-body { transform: translateY(-3px) scale(0.97, 1.04); }
-.pet-orb[data-pose="think"] .lens-cloud,
-.pet-orb[data-pose="work"] .lens-cloud { --lc-speed: 0.5; }
+.pet-orb[data-pose="ask"] .pet-orb-body { transform: translateY(-3px) scale(0.98, 1.03); }
 .pet-orb[data-pose="happy"] .pet-orb-body,
 .pet-orb[data-pose="wave"] .pet-orb-body,
 .pet-orb[data-pose="petted"] .pet-orb-body { animation: pet-orb-hop var(--lens-dur-slower) var(--lens-ease-open, ease-out) 2; }
 .pet-orb[data-pose="oops"] .pet-orb-body { animation: pet-orb-shake var(--lens-dur-open) var(--lens-ease-out) 1; }
+@keyframes pet-orb-billow {
+  0% { filter: hue-rotate(-15deg); transform: scale(1); }
+  50% { transform: scale(1.025); }
+  100% { filter: hue-rotate(15deg); transform: scale(1); }
+}
 @keyframes pet-orb-roll {
-  0%, 100% { transform: translateY(0) scale(1.03, 0.97); }
-  50% { transform: translateY(-2px) scale(0.98, 1.02); }
+  0%, 100% { transform: translateY(0) scale(1.02, 0.98); }
+  50% { transform: translateY(-2px) scale(0.99, 1.01); }
 }
 @keyframes pet-orb-hop {
   0%, 100% { transform: translateY(0) scale(1); }
-  40% { transform: translateY(-8px) scale(0.94, 1.06); }
-  80% { transform: translateY(0) scale(1.08, 0.92); }
+  40% { transform: translateY(-10px) scale(0.96, 1.04); }
+  80% { transform: translateY(0) scale(1.06, 0.94); }
 }
 @keyframes pet-orb-shake {
   0%, 100% { transform: translateX(0); }
@@ -133,7 +166,8 @@ html.lens-pet-page #root { background: transparent !important; overflow: hidden;
 }
 @media (prefers-reduced-motion: reduce) {
   .pet-orb-body { transition: none; }
-  .pet-orb .pet-orb-body { animation: none !important; }
+  .pet-orb .pet-orb-body,
+  .pet-orb .pet-orb-glass { animation: none !important; }
 }
 
 /* The Pet lab's map (§11.1): hairlines for floors and walls, the Dock in the accent, small labels. */

@@ -28,7 +28,7 @@ import {
 } from "../pets/desk/controller";
 import { PetMenu } from "../pets/desk/PetMenu";
 import { PET_COMMANDS, type PetCommand } from "../pets/life/behaviour";
-import { LensCloud } from "../presence/LensCloud";
+import { HERO_FRAME_URL, HERO_GLASS_URL } from "../browser/heroLogo";
 import { useLensState } from "../hooks/useLensState";
 import { screenPoint } from "../ui/screenPoint";
 import { logFail, quiet } from "../failsafe/calls";
@@ -596,7 +596,8 @@ export const PetSurface: React.FC = () => {
         {orb ? (
           <div ref={orbEl} className="pet-orb" data-pose="idle" aria-hidden="true">
             <span className="pet-orb-body">
-              <LensCloud />
+              <img className="pet-orb-glass" src={HERO_GLASS_URL} alt="" draggable={false} />
+              <img className="pet-orb-frame" src={HERO_FRAME_URL} alt="" draggable={false} />
             </span>
           </div>
         ) : null}

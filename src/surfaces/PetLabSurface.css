@@ -1,5 +1,5 @@
-/* The Pet lab (docs/plans/pets.md §11.1): a small matte panel. Hairlines and luminance steps; the accent only on
-   the chosen display (DESIGN.md §2.1, §4.1). */
+/* The Pet lab (docs/plans/pets.md §11.1): a small matte panel in three cards. Hairlines and luminance steps for
+   depth; the accent only on what is chosen or playing (DESIGN.md §2.1, §4.1). */
 html.lens-petlab-page,
 html.lens-petlab-page body {
   background: var(--lens-surface-solid, var(--lens-bg-base));
@@ -15,14 +15,31 @@ html.lens-petlab-page body {
   border: 1px solid var(--lens-border);
   box-sizing: border-box;
 }
+
+/* Header: the pet itself, so the panel is about it. */
 .plab-head {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 12px 10px 10px 16px;
+  gap: 12px;
+  padding: 14px 10px 14px 14px;
   border-bottom: 1px solid var(--lens-border);
   -webkit-user-select: none;
   user-select: none;
+}
+.plab-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--lens-border);
+  background: rgb(var(--lens-ink) / 0.05);
+  overflow: hidden;
+}
+.plab-avatar img {
+  width: 36px;
+  height: 36px;
 }
 .plab-title {
   display: grid;
@@ -33,93 +50,309 @@ html.lens-petlab-page body {
 .plab-title b {
   font-size: 15px;
   font-weight: 700;
+  letter-spacing: -0.01em;
 }
 .plab-title span {
   font-size: 12px;
   color: var(--lens-fg-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
+
 .plab-body {
   display: grid;
-  gap: 18px;
+  gap: 0;
   align-content: start;
-  padding: 14px 16px 18px;
+  padding: 14px 14px 16px;
   overflow: auto;
 }
 .plab-away {
   display: flex;
+  margin-bottom: 14px;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 10px 12px;
+  padding: 10px 10px 10px 14px;
   border-radius: 12px;
   border: 1px solid var(--lens-border);
   background: rgb(var(--lens-ink) / 0.04);
   font-size: 13px;
-}
-.plab-sec {
-  display: grid;
-  gap: 10px;
-}
-.plab-sec h2 {
-  margin: 0;
-  font-size: 12px;
   font-weight: 600;
-  color: var(--lens-fg-secondary);
 }
-.plab-displays {
+
+/* Sections: type and space, one hairline between them (no boxes around boxes). */
+.plab-card {
   display: grid;
-  gap: 6px;
+  gap: 12px;
+  padding: 4px 4px 16px;
 }
-.plab-display {
-  min-height: var(--lens-hit, 32px);
-  padding: 0 12px;
+.plab-card + .plab-card {
+  padding-top: 14px;
+  border-top: 1px solid var(--lens-border);
+}
+.plab-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.plab-card h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--lens-fg);
+}
+.plab-meta {
+  font-size: 11px;
+  color: var(--lens-fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Where it plays: the displays as they sit, like Windows' display settings. */
+.plab-screens {
+  position: relative;
+  height: 96px;
   border-radius: 10px;
+  background: var(--lens-surface-solid, var(--lens-bg-base));
   border: 1px solid var(--lens-border);
-  background: rgb(var(--lens-ink) / 0.03);
+}
+.plab-screen {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px solid var(--lens-border);
+  background: rgb(var(--lens-ink) / 0.06);
   color: var(--lens-fg-secondary);
   font: inherit;
-  font-size: 13px;
-  text-align: left;
-  font-variant-numeric: tabular-nums;
   cursor: pointer;
+  overflow: hidden;
   transition:
     background var(--lens-dur-fast) var(--lens-ease-out),
     border-color var(--lens-dur-fast) var(--lens-ease-out),
     color var(--lens-dur-fast) var(--lens-ease-out);
 }
-.plab-display:hover {
-  background: rgb(var(--lens-ink) / 0.06);
+.plab-screen:hover {
+  background: rgb(var(--lens-ink) / 0.1);
   color: var(--lens-fg);
 }
-.plab-display.is-selected {
-  border-color: var(--lens-accent-ui);
+.plab-screen.is-selected {
+  border: 2px solid var(--lens-accent-ui);
+  background: rgb(var(--lens-ink) / 0.12);
   color: var(--lens-fg);
 }
+.plab-screen-n {
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+/* Lens's own display: a short Dock line at the bottom. */
+.plab-screen-dock {
+  position: absolute;
+  left: 30%;
+  right: 30%;
+  bottom: 4px;
+  height: 3px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0.55;
+}
+/* Where the pet is: a small dot in the accent. */
+.plab-screen-pet {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--lens-accent-ui);
+}
+
 .plab-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.plab-row-text {
+  display: grid;
+  gap: 2px;
+}
+.plab-row-text small,
+.plab-hint {
+  font-size: 11.5px;
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--lens-fg-muted);
+}
+
+/* Moves: icon keys in small groups. */
+.plab-group {
+  display: grid;
+  gap: 6px;
+}
+.plab-group-label,
+.plab-field-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--lens-fg-secondary);
 }
 .plab-moves {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
 }
-.plab-moves .lens-btn {
-  justify-content: flex-start;
-  min-height: var(--lens-hit, 32px);
+.plab-move {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 10px 0 6px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: rgb(var(--lens-ink) / 0.05);
+  color: var(--lens-fg);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform var(--lens-dur-fast) var(--lens-ease-out),
+    background var(--lens-dur-instant) var(--lens-ease-out),
+    border-color var(--lens-dur-fast) var(--lens-ease-out);
 }
+.plab-move.is-wide {
+  justify-content: center;
+  padding: 0 12px;
+  border-color: var(--lens-border);
+  background: transparent;
+  color: var(--lens-fg-secondary);
+}
+.plab-move.is-wide .plab-move-icon {
+  background: none;
+  width: auto;
+}
+.plab-move:hover:not(:disabled) {
+  background: rgb(var(--lens-ink) / 0.09);
+  color: var(--lens-fg);
+}
+.plab-move:active:not(:disabled) {
+  transform: translateY(1px) scale(0.98);
+}
+.plab-move:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.plab-move-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: rgb(var(--lens-ink) / 0.07);
+  color: var(--lens-fg-secondary);
+  transition: background var(--lens-dur-fast) var(--lens-ease-out), color var(--lens-dur-fast) var(--lens-ease-out);
+}
+.plab-move.is-playing {
+  border-color: var(--lens-accent-ui);
+}
+.plab-move.is-playing .plab-move-icon {
+  background: var(--lens-accent-fill);
+  color: var(--lens-on-accent-fill);
+}
+.plab-now {
+  margin: 0;
+  min-height: 1.4em;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--lens-fg-muted);
+  transition: color var(--lens-dur-fast) var(--lens-ease-out);
+}
+.plab-now.is-on {
+  color: var(--lens-fg);
+  font-weight: 600;
+}
+
+/* How it behaves. */
 .plab-field {
   display: grid;
   gap: 6px;
-  font-size: 12px;
-  color: var(--lens-fg-secondary);
 }
+.plab-field + .plab-field {
+  padding-top: 4px;
+}
+.plab-who {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.plab-who-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 6px 10px 6px 6px;
+  border-radius: 10px;
+  border: 1px solid var(--lens-border);
+  background: rgb(var(--lens-ink) / 0.04);
+  color: var(--lens-fg-secondary);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  transition:
+    background var(--lens-dur-fast) var(--lens-ease-out),
+    border-color var(--lens-dur-fast) var(--lens-ease-out),
+    color var(--lens-dur-fast) var(--lens-ease-out);
+}
+.plab-who-card > :first-child {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+}
+.plab-who-card span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.plab-who-card:hover {
+  background: rgb(var(--lens-ink) / 0.08);
+  color: var(--lens-fg);
+}
+.plab-who-card.is-selected {
+  border: 2px solid var(--lens-accent-ui);
+  padding: 5px 9px 5px 5px;
+  color: var(--lens-fg);
+}
+
 .plab-fine {
   margin: 0;
-  font-size: 12px;
+  font-size: 11.5px;
   line-height: 1.45;
   color: var(--lens-fg-muted);
+}
+.plab-foot {
+  padding: 2px 4px 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plab-move,
+  .plab-screen,
+  .plab-who-card {
+    transition: none;
+  }
+  .plab-move:active:not(:disabled) {
+    transform: none;
+  }
 }

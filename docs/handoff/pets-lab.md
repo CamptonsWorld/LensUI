@@ -27,6 +27,11 @@ any overlay if chosen; the Lens orb roams too. Setup / AI sign-in / bring-your-o
       CATALOGUE-BEGIN/END block in the CI log.
 - [ ] Not run on a real PC. Test list below.
 
+- [x] Campton's review (2026-12-04): the orb is now the site's hero art in two layers (`HERO_GLASS_URL` billows and
+      drifts in hue behind the still bezel `HERO_FRAME_URL`, src/browser/heroLogo.ts); never spins (DESIGN.md §2.4).
+      The Pet lab panel was redesigned: the pet in the header, displays drawn as they sit, moves in groups with
+      icons and a lit "playing" state, Who roams as picture cards, a line under Layer and How lively.
+
 ## Test on Campton's PC
 
 1. Settings › Pets › Open Pet lab. The panel opens on your second monitor and the pet moves there; the map shows.

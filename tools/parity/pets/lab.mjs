@@ -72,9 +72,19 @@ for (const [theme, preset] of [
   ["dark", "obsidian"],
   ["light", "alabaster-daylight"],
 ]) {
-  await shot(`lab-panel-${theme}`, `surface=petlab&preset=${preset}&pets=1&petActive=ember&petLab=1`, { w: 380, h: 640 });
+  await shot(`lab-panel-${theme}`, `surface=petlab&preset=${preset}&pets=1&petActive=ember&petLab=1`, { w: 400, h: 760 });
 }
-await shot("lab-panel-dark-away", "surface=petlab&preset=obsidian&petLab=1", { w: 380, h: 640 });
+// The whole panel, with a move playing and the orb chosen.
+await shot("lab-panel-dark-full", "surface=petlab&preset=obsidian&pets=1&petActive=ember&petLab=1", {
+  w: 400,
+  h: 1180,
+  act: async (pg) => {
+    await pg.getByRole("button", { name: "Hide behind" }).click();
+    await pg.waitForTimeout(300);
+  },
+});
+await shot("lab-panel-dark-orb", "surface=petlab&preset=obsidian&pets=1&petActive=ember&petLab=1&petRoamer=orb", { w: 400, h: 1180 });
+await shot("lab-panel-dark-away", "surface=petlab&preset=obsidian&petLab=1", { w: 400, h: 760 });
 const pet = "surface=pet&preset=obsidian&pets=1&petActive=ember&petLevel=lively&petLab=1";
 await shot("roam-map-home", pet, { act: desktop });
 // Tucking: the pause behind the Dock is 2-5 s, then the head peeks over the rim and it pops up; three frames a second.

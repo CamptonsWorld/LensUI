@@ -26,6 +26,13 @@ export const LEVEL_COPY: Record<PetLevel, string> = {
   showtime: "Roams every display it may visit, climbs windows and plays. Still steps aside in games and meetings.",
 };
 
+/** What each layer means, in a line (Settings › Pets and the Pet lab). */
+export const LAYER_COPY: Record<PetSettings["layer"], string> = {
+  free: "In front of your apps. It can slip behind the Dock and pop up onto it.",
+  front: "Always in front of your apps and the Dock.",
+  top: "Over everything, Lens's pop-outs and other overlays too.",
+};
+
 export const LEVEL_OPTIONS: { id: PetLevel; label: string }[] = PET_LEVELS.map((id) => ({ id, label: LEVEL_LABEL[id] }));
 
 /** The poses the studio's strip lets you scrub through. */

@@ -25,6 +25,7 @@ import {
   idForShelf,
   importCodex,
   importPetText,
+  LAYER_COPY,
   LEVEL_COPY,
   LEVEL_OPTIONS,
   parseSoul,
@@ -58,11 +59,6 @@ const NoticeLine: React.FC<{ notice: Notice | null; onUndo: () => void }> = ({ n
   ) : null;
 
 /** What each layer does (docs/plans/pets.md §11.2). */
-const LAYER_COPY: Record<PetSettings["layer"], string> = {
-  free: "In front of your apps. It can slip behind the Dock and pop up onto it.",
-  front: "Always in front of your apps and the Dock.",
-  top: "Over everything, Lens's pop-outs and other overlays too.",
-};
 
 const ZOOMS: { id: string; label: string }[] = [
   { id: "0", label: "Automatic" },
