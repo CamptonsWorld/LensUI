@@ -21,7 +21,15 @@ const AFTER = [
   ["copy", "Copy"],
   ["save", "Save"],
   ["pin", "Pin"],
-  ["shelf", "Shelf"],
+  ["shelf", "Clipboard"],
+] as const;
+const ONE_KEY = [
+  ["", "Off"],
+  ["Home", "Home"],
+  ["End", "End"],
+  ["Insert", "Insert"],
+  ["Pause", "Pause"],
+  ["ScrollLock", "Scroll Lock"],
 ] as const;
 const BEAUTIFY = [
   ["none", "Off"],
@@ -90,7 +98,7 @@ export const SnipCard: React.FC<{ demo?: SnipStatus }> = ({ demo }) => {
               <Camera size={14} /> Snip now
             </button>
             <span className="cc-desc">
-              or press <span className="snip-kbd">{s.hotkey}</span>
+              or press {s.oneKey ? <><span className="snip-kbd">{s.oneKey}</span> or </> : null}<span className="snip-kbd">{s.hotkey}</span>
               {st && !st.hotkeyOk ? " — not registered" : ""}
             </span>
           </div>
@@ -103,6 +111,13 @@ export const SnipCard: React.FC<{ demo?: SnipStatus }> = ({ demo }) => {
           <Row label="Use the Print Screen key" desc="Lens takes over Print Screen and gives it back to Windows when you turn this off or close Lens. A Windows policy can keep the key; your shortcut still works.">
             <Toggle on={s.printScreen} label="Use the Print Screen key" onChange={(v) => save({ printScreen: v })} />
           </Row>
+          <Row
+            label="One-key snip"
+            desc={s.oneKey ? `Press ${s.oneKey} to snip. While Lens Snip is on, ${s.oneKey} does nothing else in other apps.` : "Snip with a single key, like the Home key people often give Snipping Tool."}
+          >
+            <Chips value={s.oneKey} options={ONE_KEY} label="One-key snip" onPick={(v) => save({ oneKey: v })} />
+          </Row>
+          {st?.oneKeyConflict ? <div className="cc-desc" role="status" data-snip-onekey-conflict>{st.oneKeyConflict}</div> : null}
           <Row label="Start in">
             <Chips value={s.defaultMode} options={MODES} label="Default capture mode" onPick={(v) => save({ defaultMode: v })} />
           </Row>

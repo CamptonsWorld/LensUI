@@ -407,10 +407,11 @@ mod tests {
         let p = studio_placement(&mons, &Rect::new(-1500, 0, 200, 100), 200, 100);
         assert!(mons[1].rect.contains_rect(&p), "{p:?}");
         assert_eq!((p.w, p.h), (960, 630));
-        // A full-screen snip is capped to 92 % × 88 % of the display.
+        // A full-screen snip is capped to 92 % × 88 % of the display, and the window still hugs
+        // the scaled image: no taller than the image plus the two bars.
         let p = studio_placement(&mons, &Rect::new(0, 0, 1920, 1080), 1920, 1080);
         assert!(p.w <= (1920.0f64 * 0.92).round() as i32 && p.w > 1600, "{p:?}");
-        assert_eq!(p.h, (1080.0f64 * 0.88).round() as i32);
+        assert!(p.h <= (1080.0f64 * 0.88).round() as i32 && p.h > 900, "{p:?}");
         assert!(mons[0].rect.contains_rect(&p));
         // Off every display: the primary.
         let p = studio_placement(&mons, &Rect::new(9000, 9000, 10, 10), 10, 10);

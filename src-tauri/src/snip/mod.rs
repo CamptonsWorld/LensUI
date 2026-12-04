@@ -9,6 +9,7 @@
 //! * `config`      — settings with defaults (own file, off by default).
 //! * `recent`      — "Recent" share targets (prepare, never send).
 //! * `printscreen` — optional Print Screen takeover with exact backup/restore.
+//! * `onekey`      — one-key snipping (Home, End, …) and the PowerToys remap check.
 //! * `record`      — ffmpeg `gdigrab` arguments, trim, GIF, mic list parsing.
 //! * `history`     — the sealed local library, search and retention.
 //! * `image`       — PNG encode/decode, crop, thumbnails, CF_DIB.
@@ -27,6 +28,7 @@ pub mod geom;
 pub mod history;
 pub mod image;
 pub mod ocr;
+pub mod onekey;
 pub mod overlay;
 #[cfg(windows)]
 pub mod overlay_win;

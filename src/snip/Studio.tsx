@@ -517,14 +517,14 @@ export const Studio: React.FC<StudioProps> = ({ info, settings, ai, area, fill, 
             {menu === "tools" ? (
               <span className="snip-menu" role="menu" aria-label="More tools">
                 {TOOLS.filter((t) => !t.main).map((t) => (
-                  <button key={t.id} type="button" role="menuitemradio" aria-checked={tool === t.id} className={`snip-menu-item ${tool === t.id ? "on" : ""}`} onClick={() => (pickTool(t.id), setMenu(null))}>
+                  <button key={t.id} type="button" role="menuitemradio" aria-checked={tool === t.id} data-weight="light" className={`snip-menu-item ${tool === t.id ? "on" : ""}`} onClick={() => (pickTool(t.id), setMenu(null))}>
                     {t.icon}
                     <span>{t.label}</span>
                     <kbd>{t.key}</kbd>
                   </button>
                 ))}
                 <span className="snip-menu-sep" />
-                <button type="button" role="menuitem" className="snip-menu-item" disabled={!doc.shapes.length && !doc.crop} onClick={() => (setHist((h) => reduce(h, { type: "clear" })), setMenu(null))}>
+                <button type="button" role="menuitem" data-weight="light" className="snip-menu-item" disabled={!doc.shapes.length && !doc.crop} onClick={() => (setHist((h) => reduce(h, { type: "clear" })), setMenu(null))}>
                   <Eraser size={18} />
                   <span>Clear all marks</span>
                 </button>
@@ -548,7 +548,7 @@ export const Studio: React.FC<StudioProps> = ({ info, settings, ai, area, fill, 
                 </span>
                 <span className="row">
                   {[2, 4, 6, 8].map((w) => (
-                    <button key={w} type="button" className={`snip-width ${width === w ? "on" : ""}`} aria-label={`Line width ${w}`} aria-pressed={width === w} onClick={() => setWidth(w)}>
+                    <button key={w} type="button" data-weight="light" className={`snip-width ${width === w ? "on" : ""}`} aria-label={`Line width ${w}`} aria-pressed={width === w} onClick={() => setWidth(w)}>
                       <span style={{ height: w, background: color }} />
                     </button>
                   ))}
@@ -822,6 +822,7 @@ export const Studio: React.FC<StudioProps> = ({ info, settings, ai, area, fill, 
                       key={a.id}
                       type="button"
                       role="menuitem"
+                      data-weight="light"
                       className={`snip-menu-item ${focus === i ? "on" : ""}`}
                       disabled={!!why}
                       onClick={() => {
