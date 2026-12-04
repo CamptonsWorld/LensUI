@@ -84,7 +84,7 @@ jobs:
     # was cancelled before the soak, on every branch.
     timeout-minutes: 55
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: oven-sh/setup-bun@v2
 
@@ -255,7 +255,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 45 # ~20 min warm, ~35 cold
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -413,7 +413,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Linux system libraries for Tauri
         run: |
