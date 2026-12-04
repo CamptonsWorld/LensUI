@@ -223,11 +223,12 @@ pub(crate) async fn ai_clear_secret(provider: String) -> Result<(), String> {
 
 #[tauri::command]
 pub(crate) fn ai_ask(app: AppHandle, req: AiRequest) -> Result<String, String> {
-    let cfg = ai_config(&app);
+    let mut cfg = ai_config(&app);
     if !cfg.enabled {
         return Err("Lens Magic is off. Turn it on in Lens settings › Lens Magic.".into());
     }
     let provider_id = req.provider.clone().filter(|p| !p.is_empty()).unwrap_or_else(|| cfg.provider.clone());
+    req.apply_overrides(&mut cfg, &provider_id);
     if provider_id == "off" || !ai::PROVIDER_IDS.contains(&provider_id.as_str()) {
         return Err("Unknown AI provider.".into());
     }

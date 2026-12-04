@@ -77,7 +77,8 @@ describe("Dock search close glide (B-130)", () => {
   test("DockSurface leaves the closing state when search opens during the glide", () => {
     const src = readFileSync(join(import.meta.dir, "../surfaces/DockSurface.tsx"), "utf8");
     const open = src.slice(src.indexOf("const openInDockLauncher = () => {"), src.indexOf("const closeInDockLauncher = () => {"));
-    expect(open).toContain('if (searchCloseGlide.interrupt(pillRef.current?.querySelector(".dock-launcher-drawer"))) setDockSearchClosing(false);');
+    expect(open).toContain('const shelf = pillRef.current?.querySelector(".dock-launcher-drawer");');
+    expect(open).toMatch(/if \(searchCloseGlide\.interrupt\(shelf\)\) \{\s+setDockSearchClosing\(false\);/);
     expect(src).toContain("finishedOrGiveUp(searchCloseGlide.start(drawer), 400)");
     // A search that is gliding shut is not expanded.
     expect(src).toContain("aria-expanded={dockSearchOpen && !dockSearchClosing}");
@@ -86,7 +87,7 @@ describe("Dock search close glide (B-130)", () => {
   test("the E2E scenario neither counts a closing search as open nor reopens one by toggling", () => {
     const run = readFileSync(join(import.meta.dir, "../../tests/e2e/run.mjs"), "utf8");
     const sc = run.slice(run.indexOf('id: "dock-search-dismiss"'), run.indexOf("// 2. A real click on the desktop"));
-    expect(sc).toContain(".dock-search-slot.is-open:not(.is-closing) .dock-search-glide-input");
+    expect(sc).toContain(".dock-launcher-drawer:not(.is-closing) .dock-search-glide-input");
     expect(sc).toMatch(/if \(await isOpen\(\)\) await domClick\(dock\.locator\("\.dock-search-mag-btn"\)/);
   });
 });

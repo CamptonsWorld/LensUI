@@ -14,6 +14,7 @@ import { installGlobalHandlers } from "./failsafe/report";
 import { FailsafeNotices } from "./failsafe/FailsafeNotices";
 import { installPress } from "./ui/press";
 import { installOriginBeacon } from "./ui/motion/origin";
+import { installAutocorrect } from "./autocorrect/live";
 import { toastBus } from "./ui/toastBus";
 
 // Each surface is its own window, so each window only downloads, parses and runs its own code.
@@ -140,6 +141,8 @@ const ownPress = OWN_PRESS_SURFACES.includes(surfaceName);
 if (ownPress) document.documentElement.dataset.pressMode = "own";
 else installPress();
 installOriginBeacon();
+// Autocorrect like Word's in every text box Lens draws (docs/plans/qa-languages-autocorrect.md §3).
+installAutocorrect();
 // Errors you can see (gaps-0.6 G2): windows without their own toast area (Top Bar, Command,
 // overlays) hand a failure to Lens notifications instead of dropping it.
 toastBus.setOrphanHandler((text) => {

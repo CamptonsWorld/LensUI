@@ -262,7 +262,14 @@ export function crossfade(box, html, dir = 1) {
       go(0, { focus: true });
     });
 
-    packFor(isLightSite() ? "alabaster-daylight" : "obsidian").then((p) => { basePack = p; shownPack = p; dock.setPack(p); tint(); const a = $("#dw-acc .auto"); if (a && p) { a.style.setProperty("--c", p.accent); a.style.setProperty("--on", ink(p.accent)); } });
+    // The demo dock wears the site's mode: Obsidian in dark, Alabaster Daylight in light. The header
+    // switch fires "site-theme", so flipping it restyles the dock too, keeping the visitor's picks.
+    let baseId = null;
+    const loadBase = () => {
+      const id = isLightSite() ? "alabaster-daylight" : "obsidian"; if (id === baseId) return; baseId = id;
+      packFor(id).then((p) => { if (id !== baseId) return; basePack = p; const a = $("#dw-acc .auto"); if (a && p) { a.style.setProperty("--c", p.accent); a.style.setProperty("--on", ink(p.accent)); } if (shownPack) applyPack(); else { shownPack = p; dock.setPack(p); tint(); } });
+    };
+    loadBase(); window.addEventListener("site-theme", loadBase);
     w.dataset.style = DOCKS[0]?.[0] ?? "floating"; w.dataset.edge = "bottom"; w.dataset.step = "0";
     tint();
     window.lensSite = { ...window.lensSite, dock, dockStyles: DOCKS, dockFlow: { go, get step() { return step; } } };

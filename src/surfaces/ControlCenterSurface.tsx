@@ -88,6 +88,7 @@ import "./ControlCenterSurface.css";
 import { PAGES, getPage, resolveTarget, type PageId } from "../settings/registry";
 import { swapDirection, type SwapDirection } from "../ui/motion/flow";
 import { useGrowFromTrigger } from "../ui/motion/origin";
+import { normalizeEdge } from "../dock/model";
 import { PAGE_COMPONENTS } from "../settings/pages";
 import { GuideDrawer } from "../guide/GuideDrawer";
 import { openGuide } from "../guide/coach";
@@ -103,6 +104,7 @@ const FeedsCard = React.lazy(() => import("../components/FeedsCard").then((m) =>
 const MessagesCard = React.lazy(() => import("../components/MessagesCard").then((m) => ({ default: m.MessagesCard })));
 import { PageErrorBoundary } from "../settings/ui/ErrorBoundary";
 import { markReported, oops, quiet } from "../ui/oops";
+import { t as tr } from "../i18n";
 import { systemTimeZone } from "../playground/living/settings";
 
 
@@ -154,8 +156,14 @@ export const ControlCenterSurface: React.FC = () => {
   const stageRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLElement>(null);
   const shellRef = useRef<HTMLDivElement>(null);
-  // Opened from a Dock or bar button: grow from it, and close back into it (DESIGN.md §5.3).
-  useGrowFromTrigger("settings", shellRef);
+  // Joined to the Dock (every style but Taskbar, which opens like the Start menu), Settings opens like
+  // a shelf: it rises straight out of the Dock's edge, centred, and folds back into it (DESIGN.md
+  // §5.0.2, global.css › Shelf). Growing from the gear, off to one side, flew it in diagonally.
+  const shelfEdge = config && (config.dock.style ?? "") !== "taskbar" ? normalizeEdge(config.dock.position) : null;
+  const shelfOn = useRef(false);
+  shelfOn.current = shelfEdge !== null;
+  // Otherwise (Taskbar style): grow from the button that opened it, and close back into it (§5.3).
+  useGrowFromTrigger("settings", shellRef, shelfOn);
   // Page swaps slide in the direction of travel through the nav (forward from the right).
   const swap = useRef<{ tab: PageId; dir: SwapDirection }>({ tab, dir: "none" });
   if (swap.current.tab !== tab) {
@@ -374,7 +382,7 @@ export const ControlCenterSurface: React.FC = () => {
   };
 
   return (
-    <div ref={shellRef} className={`cc-shell lens-glass lens-glide-dock ${glidePhase}`}>
+    <div ref={shellRef} className={`cc-shell lens-glass lens-glide-dock ${glidePhase}`} data-shelf={shelfEdge ?? undefined}>
       <div className="cc-body">
         <SettingsNav
           page={navTab}
@@ -390,8 +398,8 @@ export const ControlCenterSurface: React.FC = () => {
               <PageIcon id={tab} size={17} />
             </span>
             <div className="sh-pagehead-text">
-              <h1 className="sh-pagehead-title">{pageDef.label}</h1>
-              <div className="sh-pagehead-desc">{pageDef.description}</div>
+              <h1 className="sh-pagehead-title">{tr(pageDef.label)}</h1>
+              <div className="sh-pagehead-desc">{tr(pageDef.description)}</div>
             </div>
             {pageDef.winUri && <WinLink uri={pageDef.winUri} label="Windows Settings" compact />}
             <button data-weight="light" type="button" className="cc-chip sh-help" data-guide-id="settings.help" aria-label="Guide" onClick={() => void openGuide()}>
