@@ -618,7 +618,7 @@ fn mcp_tool_list_snapshot() {
             "lens_list_settings", "lens_get", "lens_set", "lens_windows", "lens_window_action", "lens_app", "lens_shelf",
             "lens_apply_preset", "lens_undo", "lens_snapshot_save", "lens_snapshot_restore", "lens_browser_tabs",
             "lens_browser_read", "lens_browser_screenshot", "lens_browser_transcript", "lens_browser_navigate", "lens_browser_act",
-            "lens_pet_list", "lens_pet_create", "lens_pet_set_level", "lens_pet_say", "lens_pet_listen",
+            "lens_pet_list", "lens_pet_create", "lens_pet_set_level", "lens_pet_say", "lens_pet_listen", "lens_pet_do",
         ]
     );
     for d in tools::mcp_tool_defs() {
@@ -957,4 +957,15 @@ fn pet_chat_tools_parse_clean_and_cap() {
     // Talking through the pet changes nothing on the PC: both are reads for the grants.
     assert_eq!(tools::spec("lens_pet_say").map(|t| t.read_only), Some(true));
     assert_eq!(tools::spec("lens_pet_listen").map(|t| t.read_only), Some(true));
+}
+
+#[test]
+fn pet_do_takes_only_known_moves() {
+    match tools::parse("lens_pet_do", &json!({ "move": " Tuck " })) {
+        Ok(Call::PetDo(m)) => assert_eq!(m, "tuck"),
+        other => panic!("unexpected {other:?}"),
+    }
+    assert!(tools::parse("lens_pet_do", &json!({ "move": "rm -rf" })).is_err());
+    assert!(tools::parse("lens_pet_do", &json!({})).is_err());
+    assert_eq!(tools::spec("lens_pet_do").map(|t| t.read_only), Some(true));
 }

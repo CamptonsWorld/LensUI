@@ -21,7 +21,7 @@ Keep this current as work lands, so another session (or Campton's PC) can pick i
 - [x] Docs: PETS.md, MCP.md, LENS_FOR_AGENTS.md, catalogue
 - [x] Tests (bun: full suite green locally), voice check (lens-voice + lint:voice), screenshots (tools/parity/pets/maker.mjs)
 - [x] PR 32 open; Rust compiles in CI (Windows build, cargo check, IPC types, frontend tests, visual parity, install all green on 55a9380)
-- [ ] Merged (waits for Campton's ask). Two red checks aren't from this PR: Fluidity fails on 13 stale Lens Browser goldens (same on `fable/a1`, fixed on `fable/b1`), and Windows E2E failed on Dock search open and VS Code maximise timing. Merge main into this branch once the Fable pass lands, then re-run.
+- [x] Merged to main 2026-12-04 as 15826a5 (Campton's go).
 - [ ] Tried on a real PC
 
 ## How to test (once built)

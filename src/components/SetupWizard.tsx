@@ -174,12 +174,15 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
   const pinnedPaths = new Set((baseRef.current.dock.pinnedApps ?? []).map((p) => p.path));
   const storeAlreadyPinned = pinnedPaths.has(STORE_PIN.path);
   const widgetsAlreadyOn = baseRef.current.magicWaves?.desktopWidgets === true;
+  const rowAlreadyOn = baseRef.current.func?.desktopRow === true;
   // First setup: Lens Apps goes on the Dock and widgets go on the desktop unless the person turns
   // them off here; both live inside Lens and are one switch to undo in Settings.
   const [choices, setChoices] = useState<SetupChoices>(() => ({
     ...NO_CHOICES,
     pinStore: firstEver && !storeAlreadyPinned ? true : undefined,
     widgets: firstEver && !widgetsAlreadyOn ? true : undefined,
+    // The desktop row is suggested on a first setup too: no file moves, and one switch turns it off.
+    desktopRow: firstEver && !rowAlreadyOn ? true : undefined,
   }));
   const [scheme, setScheme] = useState<ColourScheme>("dark");
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -372,6 +375,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
   const stepOf = `Step ${index + 1} of ${pages.length}`;
   const storeOnDock = storeAlreadyPinned || !!choices.pinStore;
   const widgetsOn = choices.widgets ?? widgetsAlreadyOn;
+  const rowOn = choices.desktopRow ?? rowAlreadyOn;
 
   return (
     <div className="wiz wiz-full" role="dialog" aria-modal="true" aria-labelledby="wiz-heading" onKeyDown={onKeyDown} data-setup-page={page} ref={wizRef}>
@@ -528,6 +532,8 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
               setChoices={setChoices}
               widgetsOn={widgetsOn}
               onWidgets={(on) => setChoices((c) => ({ ...c, widgets: on === widgetsAlreadyOn ? undefined : on }))}
+              rowOn={rowOn}
+              onRow={(on) => setChoices((c) => ({ ...c, desktopRow: on === rowAlreadyOn ? undefined : on }))}
             />
           </div>
         )}

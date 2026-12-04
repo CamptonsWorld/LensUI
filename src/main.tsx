@@ -101,6 +101,7 @@ const surfaces: Record<string, React.LazyExoticComponent<React.ComponentType>> =
   // The full-screen Pet maker and the pet chat (docs/plans/pets.md §10).
   petmaker: lazy(() => import("./surfaces/PetMakerSurface").then((m) => ({ default: m.PetMakerSurface }))),
   petchat: lazy(() => import("./surfaces/PetChatSurface").then((m) => ({ default: m.PetChatSurface }))),
+  petlab: lazy(() => import("./surfaces/PetLabSurface").then((m) => ({ default: m.PetLabSurface }))),
   // Lens Apps window (docs/LENS_APPS.md §2).
   apps: lazy(() => import("./apps/AppsSurface").then((m) => ({ default: m.AppsSurface }))),
   cleaner: lazy(() => import("./cleaner/CleanerSurface").then((m) => ({ default: m.CleanerSurface }))),

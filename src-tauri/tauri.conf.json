@@ -379,6 +379,21 @@
         "create": false
       },
       {
+        "label": "petlab",
+        "title": "Pet lab",
+        "url": "index.html?surface=petlab",
+        "width": 400,
+        "height": 640,
+        "minWidth": 340,
+        "minHeight": 520,
+        "decorations": false,
+        "transparent": false,
+        "skipTaskbar": false,
+        "resizable": true,
+        "visible": false,
+        "create": false
+      },
+      {
         "label": "voicehud",
         "url": "index.html?surface=voicehud",
         "transparent": true,

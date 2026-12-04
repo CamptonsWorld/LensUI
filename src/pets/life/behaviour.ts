@@ -9,7 +9,15 @@ import { type Box, clampToDisplay, DEFAULT_BOX, type Floor, floorAt, landing, ne
 export type Intent =
   | "idle" | "blink" | "look" | "sit" | "sleep"
   | "shuffle" | "stepAside" | "walk" | "perch" | "jumpDown" | "follow"
-  | "run" | "chase" | "climb" | "hop";
+  | "run" | "chase" | "climb" | "hop"
+  /** Walk under the Dock (or drop off its rim) and go behind it; then "tucked" until it pops up onto the rim. */
+  | "tuck" | "tucked";
+
+/** Moves anyone can ask for (the Pet lab, `lens_pet_do`): docs/plans/pets.md §11.3. */
+export type PetCommand = "dock" | "tuck" | "climb" | "walk" | "run" | "fall" | "sleep" | "wave" | "home";
+export const PET_COMMANDS: readonly PetCommand[] = ["dock", "tuck", "climb", "walk", "run", "fall", "sleep", "wave", "home"];
+/** A move asked for plays out even above the level's limits, for this long at most. */
+export const FORCE_MS = 12_000;
 
 export interface PetState {
   x: number;
@@ -37,6 +45,15 @@ export interface PetState {
   oneShot: { pose: PetPose; left: number } | null;
   /** presence.at of the last done/error reacted to, so each plays once. */
   magicAt: number;
+  /** Behind the Dock (the window sits under the Dock's; docs/plans/pets.md §11.2). Floors of kind "dock" don't
+   *  catch it while it is behind. */
+  behind: boolean;
+  /** ms left of a move someone asked for (command()); the level's limits wait until it is done. */
+  force: number;
+  /** A leap down onto a lower floor (y): floors above it don't catch the pet on the way. */
+  leapTo?: number | null;
+  /** While tucked: how far the pet is drawn raised (px) so its head peeks over the Dock's rim. Drawing only. */
+  peek?: number;
 }
 
 /** Per-pose frame holds from the art engine: one duration for every frame, or a list (its length is the loop). */
@@ -61,6 +78,10 @@ export interface StepInputs {
   now?: number;
   box?: Box;
   frameMs?: FrameTable;
+  /** The layer lets the pet go behind the Dock on its own (layer Free). */
+  tuck?: boolean;
+  /** Where it roams on its own (pets.md §12.1). Missing: everywhere. */
+  reach?: "dock" | "bottom" | "everywhere";
 }
 
 export const PHYS = {
@@ -76,6 +97,8 @@ export const PASSIVE_RADIUS = 60;
 export const NEAR_PX = 40;
 export const DEFAULT_FRAME_MS = 150;
 const LAND_MS = 160;
+/** How long a tucked pet peeks over the Dock before it pops up. */
+const PEEK_MS = 1400;
 const WAVE_MS = 1200;
 const PETTED_MS = 900;
 
@@ -94,7 +117,7 @@ export function newPetState(world: PetWorld, box: Box = DEFAULT_BOX): PetState {
   return {
     x: h.x, y: h.y, vx: 0, vy: 0, facing: -1, pose: "idle", poseT: 0, frame: 0, frameT: 0,
     intent: "idle", intentT: 1000, targetX: null, onFloor: true, held: false, climbing: false,
-    asleep: false, mood: 0.5, oneShot: null, magicAt: -1,
+    asleep: false, mood: 0.5, oneShot: null, magicAt: -1, behind: false, force: 0,
   };
 }
 
@@ -102,7 +125,7 @@ const RANK: Record<EffectiveLevel, number> = { off: 0, hidden: 0, resting: 1, pa
 const STILL: Intent[] = ["idle", "blink", "look", "sit", "sleep"];
 const MIN_RANK: Record<Intent, number> = {
   idle: 1, blink: 1, sit: 1, sleep: 1, look: 2, shuffle: 2, stepAside: 2,
-  walk: 3, perch: 3, jumpDown: 3, follow: 3, run: 4, chase: 4, climb: 4, hop: 4,
+  walk: 3, perch: 3, jumpDown: 3, follow: 3, run: 4, chase: 4, climb: 4, hop: 4, tuck: 3, tucked: 3,
 };
 
 const between = (rng: Rng, a: number, b: number) => a + (b - a) * rng();
@@ -113,7 +136,7 @@ const sign = (v: number, fallback: 1 | -1): 1 | -1 => (v > 0 ? 1 : v < 0 ? -1 : 
 function bounds(s: PetState, inp: StepInputs, floor: Floor, box: Box): [number, number] {
   let lo = Math.max(floor.x, box.w / 2);
   let hi = Math.min(floor.x + floor.w, inp.world.width - box.w / 2);
-  if (inp.level === "passive") {
+  if (inp.level === "passive" && s.force <= 0) {
     const home = nearestHome(inp.world, box);
     lo = Math.max(lo, home.x - PASSIVE_RADIUS);
     hi = Math.min(hi, home.x + PASSIVE_RADIUS);
@@ -163,17 +186,29 @@ function pick(s: PetState, inp: StepInputs, floor: Floor, box: Box, rng: Rng): v
     ["sit", 0.8 + p.sleepiness * 0.6 + low * 0.6],
     ["sleep", 0.2 + p.sleepiness * 1.8],
   ];
+  const reach = inp.reach ?? "everywhere";
+  const free = reach === "everywhere";
   if (r >= 2) opts.push(["look", 0.4 + p.curiosity * 2], ["shuffle", 0.2 + p.energy * 1.2]);
+  // On the Dock (§12.1): off it (dropped, or after a move), it heads back: a hop when the rim is in reach, else
+  // under the Dock and up. From Passive up, so a pet put down anywhere finds its way home.
+  const homeward = reach === "dock" && floor.kind !== "dock" && r >= 2 && dockFloor(inp.world) !== null;
+  if (homeward) {
+    if (floorAbove(s, inp, box)?.kind === "dock") opts.push(["hop", 8]);
+    else if (tuckSpot(s, inp, floor, box) !== null) opts.push(["tuck", 8]);
+  }
   if (r >= 3) {
     opts.push(["walk", 0.4 + p.energy * 2.5]);
-    if (floor.kind === "window") opts.push(["perch", 0.3 + p.curiosity]);
-    if (lowerFloorEdge(s, inp, floor, box) !== null) opts.push(["jumpDown", 0.2 + p.playfulness + p.energy * 0.5]);
+    if (free && floor.kind === "window") opts.push(["perch", 0.3 + p.curiosity]);
+    if (reach !== "dock" && lowerFloorEdge(s, inp, floor, box) !== null) opts.push(["jumpDown", 0.2 + p.playfulness + p.energy * 0.5]);
+    if (inp.tuck && tuckSpot(s, inp, floor, box) !== null) opts.push(["tuck", 0.05 + p.curiosity * 0.12 + p.playfulness * 0.12]);
+    // Along the bottom: hops up onto the Dock now and then (Everywhere does it at Showtime with every floor).
+    if (reach === "bottom" && floor.kind === "ground" && floorAbove(s, inp, box)?.kind === "dock") opts.push(["hop", 0.15 + p.playfulness * 0.6]);
   }
   if (r >= 4) {
     opts.push(["run", 0.2 + p.energy * p.playfulness * 2]);
     if (inp.pointer) opts.push(["chase", 0.2 + p.playfulness * 2 * (1 - p.shyness)]);
-    if (climbTarget(s, inp, floor, box)) opts.push(["climb", 0.2 + p.energy + p.playfulness]);
-    if (floorAbove(s, inp, box)) opts.push(["hop", 0.2 + p.playfulness * 1.5]);
+    if (free && climbTarget(s, inp, floor, box)) opts.push(["climb", 0.2 + p.energy + p.playfulness]);
+    if (free && floorAbove(s, inp, box)) opts.push(["hop", 0.2 + p.playfulness * 1.5]);
   }
   let roll = rng() * opts.reduce((a, [, w]) => a + w, 0);
   let intent: Intent = "idle";
@@ -181,6 +216,8 @@ function pick(s: PetState, inp: StepInputs, floor: Floor, box: Box, rng: Rng): v
 
   s.intent = intent;
   s.targetX = null;
+  // Heading back to the Dock skips the level's limits until it is there (the same allowance as a move on demand).
+  if (homeward && (intent === "hop" || intent === "tuck")) s.force = Math.max(s.force, FORCE_MS);
   const [lo, hi] = bounds(s, inp, floor, box);
   switch (intent) {
     case "idle": s.intentT = between(rng, 1500, 5000); break;
@@ -196,6 +233,7 @@ function pick(s: PetState, inp: StepInputs, floor: Floor, box: Box, rng: Rng): v
     case "chase": s.targetX = clamp(inp.pointer!.x, lo, hi); s.intentT = 6000; break;
     case "climb": { const c = climbTarget(s, inp, floor, box)!; s.targetX = c.x; s.facing = c.dir; s.intentT = 10000; break; }
     case "hop": s.intentT = 0; hop(s, floorAbove(s, inp, box)); break;
+    case "tuck": startTuck(s, inp, floor, box, rng); break;
     default: s.intentT = 1000;
   }
 }
@@ -203,15 +241,64 @@ function pick(s: PetState, inp: StepInputs, floor: Floor, box: Box, rng: Rng): v
 /** Jump so the apex clears the target floor; gravity and landing() do the rest. */
 function hop(s: PetState, target: Floor | null): void {
   const g = PHYS.gravity;
-  const rise = target ? s.y - target.y + 12 : 20;
+  // Up to 12 px above the target floor (or a small hop when the floor is below), then down onto it.
+  const rise = target ? Math.max(20, s.y - target.y + 12) : 20;
   const vy0 = Math.sqrt(2 * g * rise);
-  const flight = vy0 / g + (target ? Math.sqrt((2 * 12) / g) : vy0 / g);
+  const flight = vy0 / g + (target ? Math.sqrt((2 * (rise + target.y - s.y)) / g) : vy0 / g);
   const tx = target ? clamp(s.x, target.x + 8, target.x + target.w - 8) : s.x;
   s.vy = -vy0;
   s.vx = (tx - s.x) / flight;
+  s.leapTo = target && target.y > s.y ? target.y : null;
   s.onFloor = false;
   s.intent = "idle";
   s.intentT = 0;
+}
+
+/** The Dock's rim, if the world has one. */
+function dockFloor(world: PetWorld): Floor | null {
+  return world.floors.find((f) => f.kind === "dock") ?? null;
+}
+
+/** Where to stand behind the Dock: on the Dock itself (it drops off the back), or a spot on the ground under it. */
+function tuckSpot(s: PetState, inp: StepInputs, floor: Floor, box: Box): number | null {
+  const d = dockFloor(inp.world);
+  if (!d || s.behind || d.w < box.w) return null;
+  if (floor.kind === "dock") return s.x;
+  if (floor.kind !== "ground") return null;
+  const [lo, hi] = bounds(s, inp, floor, box);
+  const a = Math.max(lo, d.x + box.w / 2), b = Math.min(hi, d.x + d.w - box.w / 2);
+  return a <= b ? clamp(s.x, a, b) : null;
+}
+
+function startTuck(s: PetState, inp: StepInputs, floor: Floor, box: Box, rng: Rng): void {
+  const spot = tuckSpot(s, inp, floor, box);
+  if (spot === null) { s.intent = "idle"; s.intentT = 800; return; }
+  const d = dockFloor(inp.world)!;
+  s.intent = "tuck";
+  s.intentT = 10000;
+  if (floor.kind === "dock") {
+    s.targetX = null;
+    goBehind(s, rng);
+    s.vy = -0.35; // a little hop, then down behind the Dock
+    s.onFloor = false;
+  } else {
+    // Somewhere under the Dock, a bit away from where it stands so the walk reads.
+    const [lo, hi] = [Math.max(d.x + box.w / 2, box.w / 2), Math.min(d.x + d.w - box.w / 2, inp.world.width - box.w / 2)];
+    s.targetX = clamp(spot + sign(rng() - 0.5, s.facing) * between(rng, 20, 90), lo, hi);
+  }
+}
+
+function goBehind(s: PetState, rng: Rng): void {
+  s.behind = true;
+  s.intent = "tucked";
+  s.intentT = between(rng, 2000, 5000);
+}
+
+/** Up from behind the Dock onto its rim: in front again once it lands. */
+function popUp(s: PetState, inp: StepInputs): void {
+  const d = dockFloor(inp.world);
+  if (!d) { s.behind = false; s.intent = "idle"; s.intentT = 600; return; }
+  hop(s, d);
 }
 
 function moveSpeed(i: Intent): number {
@@ -247,7 +334,17 @@ function behave(s: PetState, inp: StepInputs, floor: Floor, box: Box, dt: number
     else { s.targetX = clamp(ptr.x - s.facing * 40, lo, hi); s.intentT = 500; }
   }
 
-  if (MIN_RANK[s.intent] > r || s.intentT <= 0) pick(s, inp, floor, box, rng);
+  if (s.intent === "tucked") {
+    s.vx = 0;
+    const d = dockFloor(inp.world);
+    // The last PEEK_MS: the head comes up over the rim (eased), then it pops up.
+    const want = d ? Math.max(0, s.y - (d.y + box.h * 0.5)) : 0;
+    const t = clamp(1 - s.intentT / PEEK_MS, 0, 1);
+    s.peek = want * t * t * (3 - 2 * t);
+    if (s.intentT <= 0) { s.peek = 0; popUp(s, inp); }
+    return;
+  }
+  if ((MIN_RANK[s.intent] > r && s.force <= 0) || s.intentT <= 0) pick(s, inp, floor, box, rng);
   if (!s.onFloor) return; // hop just left the floor
 
   if (STILL.includes(s.intent) || s.targetX === null) {
@@ -290,6 +387,7 @@ function arrive(s: PetState, inp: StepInputs, box: Box, rng: Rng): void {
       else s.intentT = 0;
       break;
     case "chase": hop(s, null); break;
+    case "tuck": goBehind(s, rng); break;
     default: s.intent = "idle"; s.intentT = between(rng, 800, 3000);
   }
 }
@@ -316,11 +414,16 @@ function fallStep(s: PetState, inp: StepInputs, box: Box, dt: number): void {
   s.vy = Math.min(s.vy + PHYS.gravity * dt, PHYS.maxFall);
   const nx = clampToDisplay(inp.world, s.x + s.vx * dt, s.y, box).x;
   const ny = s.y + s.vy * dt;
-  const f = s.vy >= 0 ? landing(inp.world, nx, s.y, ny, box.h) : null;
+  const leap = s.leapTo ?? null;
+  const skip = (x: Floor) => (s.intent === "tucked" && x.kind === "dock") || (leap !== null && x.y < leap - 0.5);
+  const world = s.intent === "tucked" || leap !== null ? { ...inp.world, floors: inp.world.floors.filter((x) => !skip(x)) } : inp.world;
+  const f = s.vy >= 0 ? landing(world, nx, s.y, ny, box.h) : null;
   s.x = nx;
   if (f) {
     if (s.vy > 0.25 && !s.oneShot) s.oneShot = { pose: "land", left: LAND_MS };
-    s.y = f.y; s.vy = 0; s.vx = 0; s.onFloor = true;
+    s.y = f.y; s.vy = 0; s.vx = 0; s.onFloor = true; s.leapTo = null;
+    if (s.intent === "tucked") return; // dropped behind the Dock: stays there until it pops up
+    s.behind = false;
     s.intent = "idle"; s.intentT = 400;
   } else s.y = ny;
 }
@@ -335,6 +438,7 @@ function poseFor(s: PetState, inp: StepInputs, box: Box, mp: PetPose | null): Pe
   if (s.asleep) return "sleep";
   switch (s.intent) {
     case "blink": case "sit": case "sleep": return s.intent;
+    case "tucked": return "lookUp";
     case "look": return inp.pointer && inp.pointer.y < s.y - box.h ? "lookUp" : "look";
     default: return s.vx === 0 ? "idle" : s.intent === "run" || s.intent === "chase" ? "run" : "walk";
   }
@@ -368,12 +472,13 @@ export function step(prev: PetState, inp: StepInputs, rng: Rng): PetState {
   const now = inp.now ?? inp.magic?.at ?? 0;
 
   s.intentT -= dt;
+  s.force = Math.max(0, s.force - dt);
   s.mood += (0.5 - s.mood) * Math.min(1, dt / 600_000);
   if (s.oneShot && (s.oneShot.left -= dt) <= 0) s.oneShot = null;
 
   if (inp.dragTo) {
     const c = clampToDisplay(world, inp.dragTo.x, inp.dragTo.y, box);
-    Object.assign(s, { x: c.x, y: c.y, vx: 0, vy: 0, held: true, onFloor: false, climbing: false, oneShot: null });
+    Object.assign(s, { x: c.x, y: c.y, vx: 0, vy: 0, held: true, onFloor: false, climbing: false, oneShot: null, behind: false, leapTo: null, peek: 0 });
     advance(s, "drag", dt, inp.frameMs);
     return s;
   }
@@ -394,13 +499,13 @@ export function step(prev: PetState, inp: StepInputs, rng: Rng): PetState {
   if (mp === "ask") s.asleep = false; // being needed wakes it
   const stayPut = mp === "ask" || mp === "think" || mp === "work" || s.asleep || !!s.oneShot;
 
-  if (s.climbing && r < 4) s.climbing = false;
+  if (s.climbing && r < 4 && s.force <= 0) s.climbing = false;
   if (s.climbing) climbStep(s, inp, box, dt);
   else if (s.onFloor) {
     const floor = floorAt(world, s.x, s.y);
     if (!floor) s.onFloor = false; // the window under it moved or closed
     else if (stayPut) s.vx = 0;
-    else if (r < 2) {
+    else if (r < 2 && s.force <= 0) {
       s.vx = 0; // Resting: poses change, x never does
       if (MIN_RANK[s.intent] > r || s.intentT <= 0) pick(s, inp, floor, box, rng);
     }
@@ -416,4 +521,72 @@ export function step(prev: PetState, inp: StepInputs, rng: Rng): PetState {
 
   advance(s, poseFor(s, inp, box, mp), dt, inp.frameMs);
   return s;
+}
+
+/**
+ * A move someone asked for (the Pet lab, `lens_pet_do`). It starts now and plays out even above the level's
+ * limits for up to FORCE_MS; then the level's rules take over again. Unknown or impossible moves change nothing
+ * and return false (no Dock to hop onto, no wall in reach).
+ */
+export function command(prev: PetState, cmd: PetCommand, world: PetWorld, box: Box = DEFAULT_BOX, rng: Rng = Math.random): { state: PetState; ok: boolean } {
+  const s: PetState = { ...prev, oneShot: prev.oneShot && { ...prev.oneShot }, asleep: false };
+  if (s.held) return { state: prev, ok: false };
+  const floor = s.onFloor ? floorAt(world, s.x, s.y) : null;
+  const inp = { world, level: "showtime", box } as unknown as StepInputs;
+  s.force = FORCE_MS;
+  s.climbing = false;
+  switch (cmd) {
+    case "dock": {
+      const d = dockFloor(world);
+      if (!d) return { state: prev, ok: false };
+      if (floor?.kind === "dock") { s.oneShot = { pose: "happy", left: 900 }; break; }
+      s.behind = false;
+      hop(s, d);
+      break;
+    }
+    case "tuck": {
+      const d = dockFloor(world);
+      if (!d) return { state: prev, ok: false };
+      if (!floor) return { state: prev, ok: false };
+      if (floor.kind !== "dock" && floor.kind !== "ground") {
+        // On a window: drop to the ground first, then tuck from there.
+        s.x = clamp(d.x + d.w / 2, box.w / 2, world.width - box.w / 2);
+        s.y = groundY(world);
+      }
+      startTuck(s, inp, floorAt(world, s.x, s.y) ?? floor, box, rng);
+      if (s.intent !== "tuck" && s.intent !== "tucked") return { state: prev, ok: false };
+      break;
+    }
+    case "climb": {
+      if (!floor) return { state: prev, ok: false };
+      const c = climbTarget(s, inp, floor, box);
+      if (!c) return { state: prev, ok: false };
+      s.intent = "climb"; s.targetX = c.x; s.facing = c.dir; s.intentT = 10000;
+      break;
+    }
+    case "walk":
+    case "run": {
+      if (!floor) return { state: prev, ok: false };
+      const lo = Math.max(floor.x, box.w / 2), hi = Math.min(floor.x + floor.w, world.width - box.w / 2);
+      s.intent = cmd; s.targetX = s.x - lo > hi - s.x ? lo : hi; s.intentT = 10000;
+      break;
+    }
+    case "fall":
+      Object.assign(s, { y: box.h, vx: 0, vy: 0, onFloor: false, behind: false, intent: "idle", intentT: 0 });
+      break;
+    case "sleep": s.intent = "sleep"; s.intentT = 8000; s.vx = 0; s.targetX = null; break;
+    case "wave": s.oneShot = { pose: "wave", left: WAVE_MS }; break;
+    case "home": {
+      const h = nearestHome(world, box);
+      Object.assign(s, { x: h.x, y: h.y, vx: 0, vy: 0, onFloor: true, behind: false, intent: "idle", intentT: 1500, targetX: null });
+      break;
+    }
+    default:
+      return { state: prev, ok: false };
+  }
+  return { state: s, ok: true };
+}
+
+function groundY(world: PetWorld): number {
+  return world.floors.find((f) => f.kind === "ground")?.y ?? world.height;
 }

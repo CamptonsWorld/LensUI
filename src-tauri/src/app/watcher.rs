@@ -1409,6 +1409,8 @@ pub(crate) fn spawn_watcher(
                                 }
                             }
                             let _ = watcher_handle.emit_to("dock", "lens://dock-visible", dock_visible);
+                            // The desktop pet hides with the Dock (docs/plans/pets.md §12.2).
+                            crate::pets::lab::dock_shown(&watcher_handle, dock_visible);
                         } else if tick % 30 == 0 && cfg.dock.auto_hide != "never" {
                             // Re-send the state every ~2 s so a Dock page that missed an event (reload,
                             // load-guard retry, sleep/resume) can't stay out of sync with the watcher.

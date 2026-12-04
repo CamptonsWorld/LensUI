@@ -52,7 +52,7 @@ with lens_apply_preset, and reverse anything with lens_undo. The user decides pe
 asking (\"This task can\" grants); when a call needs their OK it is queued and you get a request id to poll with \
 get_action_status. Desktop pets: design one with lens_pet_create (read lens://pet/spec first); it arrives as a \
 preview the user keeps or discards. Talk to the user through their pet with lens_pet_say and read their answers with \
-lens_pet_listen. Resources: lens://settings/catalogue, lens://theme/current, lens://shelf/items, \
+lens_pet_listen; lens_pet_do asks it for one move (handy with the Pet lab open). Resources: lens://settings/catalogue, lens://theme/current, lens://shelf/items, \
 lens://pet/spec. Lens never \
 deletes files, uses passwords, pays, sends messages or runs shell commands.";
 

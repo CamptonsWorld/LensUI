@@ -37,7 +37,7 @@ pub(crate) fn apply_win11_obsidian_backdrop(window: &tauri::WebviewWindow, _acry
 pub(crate) fn apply_win11_obsidian_backdrop(_window: &tauri::WebviewWindow, _acrylic: bool) {}
 
 /// Surfaces that may be marked `"create": false` in tauri.conf.json and built on first use.
-pub(crate) const LAZY_LABELS: [&str; 13] = [
+pub(crate) const LAZY_LABELS: [&str; 14] = [
     "cleaner",
     // Lens setup, full screen: built at start-up only when the setup is due, else on first use.
     "setup",
@@ -51,9 +51,10 @@ pub(crate) const LAZY_LABELS: [&str; 13] = [
     "testerhub",
     // Lens Studio (Backdrop Lab): built the first time it is opened.
     "studio",
-    // Lens Pets: the full-screen Pet maker and the pet chat (docs/plans/pets.md §10).
+    // Lens Pets: the full-screen Pet maker, the pet chat (docs/plans/pets.md §10) and the Pet lab (§11).
     "petmaker",
     "petchat",
+    "petlab",
 ];
 
 /// Labels `run_setup` is building right now (a subset of `lazy_building`).
