@@ -32,6 +32,11 @@ const SAMPLE_MS = 2500; // per app per state
 const APPEAR_MS = 3000; // a classic app's buttons appear within this
 const STALE_MS = 40; // longest a visible overlay may be out of place (about two frames)
 const SETTLE_MS = 900; // back in place this soon after the window comes to rest
+// Apps that draw their own title bar repaint it themselves after a resize (VS Code shows a blank
+// light frame for ~700 ms after a maximise on a slow runner) and Lens's buttons wait for the new
+// colour, Windows' own showing meanwhile. Nothing is ever out of place; it just takes longer.
+const SETTLE_APP_DRAWN_MS = 2000;
+const appDrawn = (cls) => /^(Chrome_WidgetWin_|MozillaWindowClass)/.test(cls || "");
 const traceFile = join(outDir, "caption-trace.log");
 process.env.LENS_CAPTION_TRACE = traceFile;
 try { writeFileSync(traceFile, ""); } catch {}
@@ -130,10 +135,14 @@ try {
   for (const [name, exe, argsOrFn, cls, image] of APPS) {
     if (!exe) { console.log(`skip ${name}: not installed on this runner`); results.push({ name, skipped: true }); continue; }
     const args = typeof argsOrFn === "function" ? argsOrFn() : argsOrFn;
-    const proc = spawn(exe, args, { detached: true, stdio: "ignore" });
-    let win = 0;
-    for (let t0 = Date.now(); !win && Date.now() - t0 < 25000; await sleep(300)) {
-      win = (await h(`find ${proc.pid}`)).hwnd || (cls ? (await h(`findclass ${cls}`)).hwnd : 0);
+    let proc, win = 0;
+    // A slow runner sometimes drops a browser's first launch (no window at all); launch once more.
+    for (let attempt = 0; attempt < 2 && !win; attempt++) {
+      if (attempt) { try { execFileSync("taskkill", ["/PID", String(proc.pid), "/T", "/F"], { stdio: "ignore" }); } catch {} console.log(`note ${name}: no window after 25 s, launching again`); }
+      proc = spawn(exe, typeof argsOrFn === "function" && attempt ? argsOrFn() : args, { detached: true, stdio: "ignore" });
+      for (let t0 = Date.now(); !win && Date.now() - t0 < 25000; await sleep(300)) {
+        win = (await h(`find ${proc.pid}`)).hwnd || (cls ? (await h(`findclass ${cls}`)).hwnd : 0);
+      }
     }
     if (!win) { fail(`${name}: its window never appeared`); continue; }
     await h(`place ${win} 120 60 760 380`);
@@ -198,7 +207,8 @@ try {
         const bad = [];
         if (v.maxStaleMs > STALE_MS) bad.push(`out of place for ${v.maxStaleMs} ms (${v.firstStale})`);
         if (drag && v.moved === false) bad.push("the drag didn't move the window");
-        if (v.settleMs < 0 || v.settleMs > SETTLE_MS) bad.push(v.settleMs < 0 ? "not back in place after the window came to rest" : `back in place only after ${v.settleMs} ms`);
+        const settleBudget = appDrawn(info.class) ? SETTLE_APP_DRAWN_MS : SETTLE_MS;
+        if (v.settleMs < 0 || v.settleMs > settleBudget) bad.push(v.settleMs < 0 ? "not back in place after the window came to rest" : `back in place only after ${v.settleMs} ms`);
         if (bad.length) {
           fail(`${name} ${label}: ${bad.join("; ")}`);
           // The engine's own account of that moment.
@@ -238,8 +248,15 @@ try {
     // 3. Function: click each dot with the real cursor.
     await h(`front ${win}`);
     const click = async (k, label, ok, ms = 2500) => {
+      const mark = traceLines().length;
       const o = await waitOverlay(win, 3000);
-      if (!o) { r.clicks[label] = "no buttons to click"; fail(`${name}: no buttons to click for ${label}`); traceFor(win, traceFrom, 15); return false; }
+      if (!o) {
+        r.clicks[label] = "no buttons to click";
+        fail(`${name}: no buttons to click for ${label} (${JSON.stringify(await h(`state ${win}`))})`);
+        // Everything the engine did meanwhile, any window (the reason may be another window).
+        for (const l of traceLines().slice(Math.max(0, mark - 20), mark + 60)) console.log(`       trace: ${l}`);
+        return false;
+      }
       const st0 = await h(`state ${win}`);
       const p = dot(o, st0.dpi || 96, k);
       await h(`click ${p.x} ${p.y}`);
