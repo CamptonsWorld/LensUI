@@ -2,6 +2,7 @@
 // appearance popover for mode, accent, pack and motion, the Download button that appears once the
 // hero's scrolls away, the mobile sheet), #hash highlighting and the Lens Guide orb. Preferences live in localStorage under "lens-site" (read before first paint by the
 // inline script in each page's <head>, see tools/site/lib/layout.mjs).
+import { installCloudFeel } from "./cloudfeel.js";
 const root = document.documentElement;
 const KEY = "lens-site";
 const SITE = new URL("../", import.meta.url);
@@ -11,6 +12,9 @@ let prefs = load();
 
 export const isLight = () => root.dataset.scheme === "light";
 export const reducedMotion = () => root.dataset.motion === "reduce" || (root.dataset.motion !== "full" && matchMedia("(prefers-reduced-motion: reduce)").matches);
+// Every Lens orb on the page (the Guide orb, the logo marks) leans toward the pointer and billows
+// faster on hover, eased like the hero words below, so it never jumps (js/cloudfeel.js).
+installCloudFeel(reducedMotion);
 
 // ---- colour maths for "Match a Lens pack" -----------------------------------------------------
 const hex = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
