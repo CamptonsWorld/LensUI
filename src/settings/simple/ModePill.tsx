@@ -3,6 +3,7 @@
 import React from "react";
 import type { SettingsMode } from "./mode";
 import "./simple.css";
+import { t } from "../../i18n";
 
 export const ModePill: React.FC<{ mode: SettingsMode; onChange: (m: SettingsMode) => void }> = ({ mode, onChange }) => {
   const opts: { id: SettingsMode; label: string }[] = [
@@ -13,7 +14,7 @@ export const ModePill: React.FC<{ mode: SettingsMode; onChange: (m: SettingsMode
     <div
       className={`ss-pill ss-pill-top ${mode === "advanced" ? "is-adv" : ""}`}
       role="radiogroup"
-      aria-label="Settings detail"
+      aria-label={t("Settings detail")}
       onKeyDown={(e) => {
         if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "ArrowUp" || e.key === "ArrowDown") {
           e.preventDefault();
@@ -32,7 +33,7 @@ export const ModePill: React.FC<{ mode: SettingsMode; onChange: (m: SettingsMode
           className={`ss-pill-btn ${mode === o.id ? "on" : ""}`}
           onClick={() => onChange(o.id)}
         >
-          {o.label}
+          {t(o.label)}
         </button>
       ))}
     </div>
@@ -44,20 +45,20 @@ export const ModeHint: React.FC<{ mode: SettingsMode; onChoose: (m: SettingsMode
   <div className="ss-hint" role="status">
     {mode === "simple" ? (
       <>
-        <span>New here? Simple shows the essentials.</span>
+        <span>{t("New here? Simple shows the essentials.")}</span>
         <button data-weight="medium" type="button" className="ss-hint-btn" onClick={() => onChoose("advanced")}>
           Show everything
         </button>
       </>
     ) : (
       <>
-        <span>Too much? Simple shows just the essentials, with previews.</span>
+        <span>{t("Too much? Simple shows just the essentials, with previews.")}</span>
         <button data-weight="medium" type="button" className="ss-hint-btn" onClick={() => onChoose("simple")}>
-          Try Simple
+          {t("Try Simple")}
         </button>
       </>
     )}
-    <button data-weight="medium" type="button" className="ss-hint-x" aria-label="Dismiss" onClick={() => onChoose(mode)}>
+    <button data-weight="medium" type="button" className="ss-hint-x" aria-label={t("Dismiss")} onClick={() => onChoose(mode)}>
       ×
     </button>
   </div>

@@ -238,6 +238,15 @@ Rules:
 
 Enforced by `src/__tests__/motionOpenClose.test.ts`: the tokens keep their order and limits, `--lens-ease-open` stays the sampled spring, closing curves land softly, reduced motion collapses them, and every CSS keyframe animation named `*-in`, `*-pop`, `*-rise`, `*-drop`, `*-grow` or `*-expand` outside first-run setup and the Cleaner uses `--lens-ease-open` with `--lens-dur-open` or `--lens-dur-pop`.
 
+### 5.0.2 Pop-outs on the Dock open like a shelf
+
+Settings (from the gear, or anywhere, when it joins the Dock) and the Dock's search open as a **shelf**: the Dock stays exactly as it is, the same size with every icon where it was, and the panel rises straight out of its edge, centred on it. On 2026-12-03 Campton found Settings flying in diagonally (it grew from the gear, which sits off to one side) and search widening the Dock and pushing its icons aside.
+
+- **How it moves.** A clip uncovers the panel from the Dock outwards while it settles the last 10 px towards its place, on `--lens-ease-open` over `--lens-dur-open`. It never scales, slides sideways or fades. Closing runs the same path back into the Dock on `--lens-ease-close` over `--lens-dur-close`. Transform and `clip-path` only.
+- **Where.** Settings: `data-shelf="<dock edge>"` on its root, CSS in `src/styles/global.css` › Shelf (the Taskbar style still opens Settings like the Start menu, growing from its button). Search: `src/dock/shelf.ts` (`shelfOpen` / `shelfClose`), run from `DockSurface.tsx`. Docks on the top, left and right edges rise the same way, away from their edge.
+- **The Dock never changes for a pop-out.** The search field lives at the top of the shelf, not in the Dock row; the search glass stays a normal Dock icon and lights while search is open. The Dock's joined corners square off on the same spring as Settings rises, and round again as it folds away.
+- **Checked by** `tools/robust/dock-layout.mjs` (every style and edge: opening search moves no icon and doesn't resize the Dock, the field sits in the shelf, no seam at the join) and `src/__tests__/dockShelf.test.ts`.
+
 ### 5.0.1 Other motion tokens
 
 - **State and moves:** `--lens-ease-out` = `cubic-bezier(0.22, 1, 0.36, 1)` (fast, crisp start, silky stop, no overshoot) for changing state; `--lens-ease-in-out` for moving across the screen; `--lens-ease-spring` only for the release of a press (§5.2) and signature moments.
@@ -308,7 +317,7 @@ Every interactive element declares one weight (`data-weight` or the UI-kit prop)
 
 1. Use the kit (`Button`, `IconButton`, `Toggle`, `Segmented`, `Chip`, `Card`) or put `data-weight="light|medium|heavy"` on each control (`usePress()` when it starts work, for `pending`). Delete the area's `:active` scale rules.
 2. A window that still draws its own presses can run in "own" press mode (`OWN_PRESS_SURFACES` in `main.tsx`, `data-press-mode="own"`) so the two never stack; none does now. **Lens Browser is done** (accent-tokens pass): its `:active` rules are gone and every control declares a weight (rows, tabs, chips and menu items light; buttons medium; primary actions and Start page tiles heavy); Lens Music, Cleaner, Lens Apps, the core apps and Snip are on the guardrail list too. **The Dock is done** (Settings and themes Fable pass): no `:active` rules, the shared press draws its presses, its gear and system buttons carry `data-opens`, and its search filter is a sliding pill. Dock icons are **medium on click only**; magnification stays the Dock's own system (the press uses the separate `scale` / `translate` properties, so it composes with the magnify `transform`).
-3. Pop-outs: add `data-opens="<surface label>"` to the button that opens one (the Dock's Settings and Quick settings buttons have it; its search opens inside the Dock, so there is no pop-out to grow) and `useGrowFromTrigger(label, rootRef)` on the pop-out's root. In-window cards and panels use `growFrom(el, triggerRect)` / `returnTo(...)`.
+3. Pop-outs: add `data-opens="<surface label>"` to the button that opens one (the Dock's Settings and Quick settings buttons have it; Settings joined to the Dock and the Dock's search rise as a shelf instead, §5.0.2) and `useGrowFromTrigger(label, rootRef)` on the pop-out's root. In-window cards and panels use `growFrom(el, triggerRect)` / `returnTo(...)`.
 4. Lists: `staggerIn(items)` on arrival; content swaps: `data-swap="forward|back"` on a `.lens-swap` root, or `swapIn(el, dir)`.
 5. Add the area's files to `tools/polish/feel-migrated.txt` so the guardrail holds them.
 

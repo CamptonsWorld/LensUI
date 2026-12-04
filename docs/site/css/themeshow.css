@@ -20,6 +20,7 @@
 .tg-slide { position: absolute; inset: 0; overflow: hidden; }
 .tg-par { position: absolute; inset: -1.5%; transform: translate3d(calc(var(--px, 0) * -10px), calc(var(--py, 0) * -8px), 0); transition: transform .5s var(--lens-ease-out); }
 .tg-par > .tsc { --k: var(--stage-k, .5); }
+.tg-par > .tl-hit { --k: var(--stage-k, .5); }
 .tg-slide.enter { z-index: 2; animation: tg-wipe .9s var(--lens-ease-out) both; }
 .tg-slide.enter .tg-par { animation: tg-settle 1.1s var(--lens-ease-out) both; }
 .tg-slide.leave { z-index: 1; animation: tg-dim .9s linear both; }

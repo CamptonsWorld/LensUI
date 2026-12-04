@@ -212,6 +212,57 @@ button {
     opacity var(--lens-dur-close) var(--lens-ease-close);
 }
 
+/* Shelf (DESIGN.md §5.0.2): a pop-out joined to the Dock (Settings, data-shelf = the Dock's edge)
+   rises straight out of the Dock, centred on it, with the Dock left exactly as it is. A clip uncovers
+   it from the Dock outwards while it settles the last 10 px; it never scales, slides sideways or
+   fades. Closing folds it back into the Dock, quicker and soft. The Dock's search panel does the same
+   from src/dock/shelf.ts. The open clip keeps the panel's rounded outer corners. */
+html:root .lens-glide-dock[data-shelf]:not(.ov-shell) {
+  transform-origin: center;
+  transition:
+    transform var(--lens-dur-open) var(--lens-ease-open),
+    clip-path var(--lens-dur-open) var(--lens-ease-open);
+}
+html:root .lens-glide-dock[data-shelf]:not(.ov-shell).is-pre-open {
+  transition: none !important;
+}
+html:root .lens-glide-dock[data-shelf]:not(.ov-shell).is-closing {
+  transition:
+    transform var(--lens-dur-close) var(--lens-ease-close),
+    clip-path var(--lens-dur-close) var(--lens-ease-close);
+}
+html:root .lens-glide-dock[data-shelf]:not(.ov-shell):is(.is-pre-open, .is-open, .is-closing) {
+  opacity: 1;
+}
+html:root .lens-glide-dock[data-shelf="bottom"]:not(.ov-shell) {
+  clip-path: inset(0 round var(--lens-radius) var(--lens-radius) 0 0);
+}
+html:root .lens-glide-dock[data-shelf="bottom"]:not(.ov-shell):is(.is-pre-open, .is-closing) {
+  transform: translateY(10px);
+  clip-path: inset(100% 0 0 0 round var(--lens-radius) var(--lens-radius) 0 0);
+}
+html:root .lens-glide-dock[data-shelf="top"]:not(.ov-shell) {
+  clip-path: inset(0 round 0 0 var(--lens-radius) var(--lens-radius));
+}
+html:root .lens-glide-dock[data-shelf="top"]:not(.ov-shell):is(.is-pre-open, .is-closing) {
+  transform: translateY(-10px);
+  clip-path: inset(0 0 100% 0 round 0 0 var(--lens-radius) var(--lens-radius));
+}
+html:root .lens-glide-dock[data-shelf="left"]:not(.ov-shell) {
+  clip-path: inset(0 round 0 var(--lens-radius) var(--lens-radius) 0);
+}
+html:root .lens-glide-dock[data-shelf="left"]:not(.ov-shell):is(.is-pre-open, .is-closing) {
+  transform: translateX(-10px);
+  clip-path: inset(0 100% 0 0 round 0 var(--lens-radius) var(--lens-radius) 0);
+}
+html:root .lens-glide-dock[data-shelf="right"]:not(.ov-shell) {
+  clip-path: inset(0 round var(--lens-radius) 0 0 var(--lens-radius));
+}
+html:root .lens-glide-dock[data-shelf="right"]:not(.ov-shell):is(.is-pre-open, .is-closing) {
+  transform: translateX(10px);
+  clip-path: inset(0 0 0 100% round var(--lens-radius) 0 0 var(--lens-radius));
+}
+
 @keyframes lens-tab-glide-in {
   from {
     opacity: 0;
@@ -381,7 +432,7 @@ button {
 }
 
 /* Inside containers that clip (overflow: hidden), draw the ring inside the element instead. */
-:where(.dock-search-inline, .topbar-search-well, .qs-seg-row, .pal-filter-bar) :focus-visible {
+:where(.dsd-field, .topbar-search-well, .qs-seg-row, .pal-filter-bar) :focus-visible {
   outline-offset: -2px;
 }
 
@@ -458,7 +509,7 @@ button {
       .cc-chip,
       .qs-seg-btn,
       .topbar-search-well,
-      .dock-search-inline.is-open
+      .dsd-field
     ) {
     border: 1px solid CanvasText !important;
     box-shadow: none !important;

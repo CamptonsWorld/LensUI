@@ -40,9 +40,6 @@ const PAGES = ["index.html", "docs/", "docs/first-five-minutes.html", "docs/sett
 const VARIANTS = [
   ["accent-mint", { mode: "light", accent: "mint" }],
   ["accent-coral", { mode: "dark", accent: "coral" }],
-  ["pack-nord", null, "nord-frost"],
-  ["pack-paper", null, "paper-minimal"],
-  ["pack-cyberpunk", null, "cyberpunk-amber"],
 ];
 // Software WebGL so the animated logo runs in headless CI too.
 const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"], ...(process.env.PARITY_CHROME ? { executablePath: process.env.PARITY_CHROME } : {}) });
@@ -363,11 +360,12 @@ async function waitDesk(page, sel = "#lab-desk") {
   await page.evaluate(() => scrollTo(0, 1400)); await page.waitForTimeout(400);
   expect((await page.$eval("#bar", (b) => b.offsetHeight)) === h0, "header keeps its height when scrolled");
   expect(await page.waitForFunction(() => getComputedStyle(document.querySelector(".bar-dl")).opacity === "1", null, { timeout: 4000 }).then(() => true, () => false), "header Download appears on scroll");
-  // Appearance popover by keyboard.
-  await page.focus(".appear-btn"); await page.keyboard.press("Enter"); await page.waitForTimeout(200);
-  expect(!(await page.$eval("#appear-panel", (p) => p.hidden)), "appearance popover opens with Enter");
-  await page.keyboard.press("Escape"); await page.waitForTimeout(150);
-  expect(await page.$eval("#appear-panel", (p) => p.hidden), "appearance popover closes with Esc");
+  // The Light/Dark switch by keyboard (the appearance popover was removed), and the Dock demo follows it.
+  expect(!(await page.$("#appear-panel")), "no appearance popover in the header");
+  const sch0 = await page.evaluate(() => document.documentElement.dataset.scheme);
+  await page.focus(".mode-switch"); await page.keyboard.press("Enter"); await page.waitForTimeout(200);
+  expect((await page.evaluate(() => document.documentElement.dataset.scheme)) !== sch0, "the Light/Dark switch works with Enter");
+  await page.keyboard.press("Enter"); await page.waitForTimeout(200);
   // The desk (the Theme lab's): every window on it is the real surface.
   await toLab(page);
   await waitDesk(page);
@@ -620,18 +618,23 @@ async function waitDesk(page, sel = "#lab-desk") {
     expect(await mm(1, () => !document.querySelector("#f-magic .mm-grab").hidden && document.querySelector("#f-magic .mm-grab").offsetWidth > 100), "Magic Mouse step 2: hold, then drag, grabs an area");
     expect(await mm(2, () => { const h = document.querySelector("#f-magic .mx-snip"); return h && !h.hidden && h.querySelector("iframe")?.contentDocument?.querySelector(".snip-root"); }), "Magic Mouse step 3: the grabbed area opens in the real Snip");
     }
-    // Agentic desktop: the voice card hears the command, the Lens cursor opens Lens Browser from the
-    // dock and types into it; the risky step shows the real approval card.
+    // "Say it. Lens does it.": the voice card hears the command, the Lens cursor opens Lens Browser from the
+    // dock and types into it, picks a place, and the booking shows the real approval card. Each ring sits on
+    // its real target (measured inside the frame) and follows it while the page scrolls.
     await page.evaluate(() => document.getElementById("byo").scrollIntoView({ block: "center" }));
     await page.waitForFunction(() => document.querySelector("#byo [data-exhibit]")._xloop && window.lensSite.agentDesk, null, { timeout: 10000 }).catch(() => {});
-    const ag = async (k, ok, t = 15000) => { await D((i) => document.querySelector("#byo [data-exhibit]")._xloop.show(i), k); return page.waitForFunction(ok, null, { timeout: t }).then(() => true, () => false); };
-    expect(await ag(0, () => /book Friday dinner/i.test([...document.querySelectorAll("#agent-desk .ag-layer")].map((f) => f.contentDocument?.body?.textContent ?? "").join(" "))), "Agentic step 1: the real voice card shows the spoken command");
-    expect(await ag(1, () => window.lensSite.agentDesk.byApp("browser")?.ready), "Agentic step 2: the Lens cursor opens Lens Browser from the dock");
-    expect(await ag(2, () => /dinner for 4/i.test([...document.querySelectorAll("#agent-desk .ag-layer")].map((f) => f.contentDocument?.body?.textContent ?? "").join(" "))), "Agentic step 3: the Lens cursor types into the page, captioned");
-    expect(await ag(3, () => /Pick Harbor/i.test([...document.querySelectorAll("#agent-desk .ag-layer")].map((f) => f.contentDocument?.body?.textContent ?? "").join(" "))), "Agentic step 4: it reads and picks a place, captioned");
-    expect(await ag(4, () => { const c = document.querySelector("#byo .ag-card"); return !c.hidden && c.querySelector("iframe")?.contentDocument?.querySelector("[class^='ap-']"); }), "Agentic step 5: the risky step shows the real approval card");
-    expect(await D(() => document.querySelectorAll("#byo .ag-plan li.is-now").length === 1), "the action trail lights one step at a time");
-    expect(await D(() => document.querySelectorAll("#byo .ag-plan li.is-done").length >= 3), "the action trail marks the steps done");
+    const ag = async (k, ok, t = 20000) => { await D((i) => document.querySelector("#byo [data-exhibit]")._xloop.show(i), k); return page.waitForFunction(ok, null, { timeout: t }).then(() => true, () => false); };
+    // True when the Lens ring is drawn around the element (4 px padding, a few px of slack).
+    const ringOn = (sel) => { const d = window.lensSite.agentDesk, w = d.byApp("browser"), el = w && d.doc("browser")?.querySelector(sel), g = window.lensSite.agentRing?.(); if (!el || !g?.ring) return false; const f = w.frame.getBoundingClientRect(), s = f.width / w.frame.offsetWidth, r = el.getBoundingClientRect(); const t = { x: f.left + r.left * s, y: f.top + r.top * s, w: r.width * s, h: r.height * s }; return Math.abs(g.ring.x - t.x) < 10 && Math.abs(g.ring.y - t.y) < 10 && Math.abs(g.ring.w - t.w) < 16 && Math.abs(g.ring.h - t.h) < 16; };
+    expect(await ag(0, () => /book Friday dinner/i.test([...document.querySelectorAll("#agent-desk .ag-layer")].map((f) => f.contentDocument?.body?.textContent ?? "").join(" "))), "Lens does it, step 1: the real voice card shows the spoken command");
+    expect(await ag(1, () => /dinner for 4/i.test(window.lensSite.agentDesk.doc("browser")?.querySelector(".lb-newtab-search input")?.value ?? "")), "Lens does it, step 2: the Lens cursor opens Lens Browser from the dock and types the search");
+    expect(await page.waitForFunction(`(${ringOn})(".lb-newtab-search")`, null, { timeout: 4000 }).then(() => true, () => false), "Lens does it, step 2: the ring sits on the search box");
+    expect(await ag(2, `/Pick Harbor/i.test([...document.querySelectorAll("#agent-desk .ag-layer")].map((f) => f.contentDocument?.body?.textContent ?? "").join(" ")) && (${ringOn})("[data-place]")`), "Lens does it, step 3: it picks a place, and the ring sits on Harbor & Vine");
+    await page.waitForTimeout(2200);
+    expect(await D(`(${ringOn})("[data-place]")`), "Lens does it, step 3: the ring follows Harbor & Vine as the page scrolls");
+    expect(await ag(3, () => { const c = document.querySelector("#byo .ag-card"); return !c.hidden && c.querySelector("iframe")?.contentDocument?.querySelector("[class^='ap-']"); }), "Lens does it, step 4: the booking shows the real approval card");
+    expect(await D(() => document.querySelectorAll("#byo .ag-plan li.is-now").length === 1), "the four steps light one at a time");
+    expect(await D(() => document.querySelectorAll("#byo .ag-plan li.is-done").length === 3), "the four steps mark the earlier ones done");
   }
   // The Theme lab: hover previews, leaving restores, click keeps; no stray focus rings or half-faded windows.
   await page.evaluate(() => document.getElementById("themes").scrollIntoView({ block: "start" }));
@@ -746,6 +749,16 @@ async function waitDesk(page, sel = "#lab-desk") {
       const retro = await D(() => [...document.querySelectorAll("#theme-gallery .tg-strip button")].filter((b) => !b.hidden).length);
       expect(retro === 4 && (await D(() => document.querySelector(".tg-of").textContent)) === "04", "the gallery's style filters narrow the looks", String(retro));
       await page.click('#theme-gallery [data-fam="all"]');
+      // The look on show is a little desktop: its taskbar opens a window in the look's own chrome.
+      await page.evaluate(() => window.lensSite.gallery.go(4));
+      await page.waitForTimeout(1200);
+      const desk = await D(() => {
+        const h = document.querySelector("#theme-gallery .tg-slide:not(.leave) .tl-hit"); if (!h) return null;
+        const n = () => h.parentElement.querySelectorAll('.tsc [data-tl="win"]').length, before = n();
+        h.querySelector('.tl-dock[aria-label="Open Browser"]')?.click();
+        return { buttons: h.querySelectorAll(".tl-p").length, before, after: n(), artInert: h.parentElement.querySelector(".tsc").inert };
+      });
+      expect(desk && desk.buttons > 10 && desk.after === desk.before + 1 && desk.artInert, "the look on show works as a desktop: its taskbar opens a window in the look's own chrome", JSON.stringify(desk));
       await page.click("#theme-gallery [data-try]");
       expect(await page.waitForFunction(() => window.lensSite.lab.committed?.p?.id === window.lensSite.gallery.current.pack, null, { timeout: 5000 }).then(() => true, () => false), "Try on the demo desk puts the look's real theme on the lab desk");
       // The click scrolls the desk into view under a resting pointer: the theme pick that lands under
@@ -761,22 +774,46 @@ async function waitDesk(page, sel = "#lab-desk") {
     }
     if (MAGIC_MOUSE_SECTION) expect((await page.locator("#mx .xdots i").count()) === 3 && !!(await page.$("#mx [data-xpause]")), "the Magic Mouse exhibit loops three steps, with Pause");
     // Agentic desktop: the action trail, one step waiting for an OK, the real desk and the real card.
-    expect((await page.locator("#byo .ag-plan > li").count()) === 5 && (await page.locator("#byo .ag-plan > li.is-ask").count()) >= 1, "the agent exhibit shows an action trail with the risky step waiting for an OK");
+    expect((await page.locator("#byo .ag-plan > li").count()) === 4 && (await page.locator("#byo .ag-plan > li.is-ask").count()) >= 1, "the agent exhibit shows an action trail with the risky step waiting for an OK");
     expect(!!(await page.$("#byo #agent-desk .lx-dock")) && (await page.locator("#byo .ag-card .xf").count()) === 1, "the agent exhibit is a real desk and the real approval card");
     expect(!(await D(() => /asks first|AI that asks/i.test([...document.querySelectorAll("main h1, main h2")].map((h) => h.textContent).join(" ")))), "“asks first” is not a headline");
     // Lens Browser: the real browser with Lens home on (tiles, tabs, folders and chats in the sidebar, Lens
-    // chat in the middle, no right pane), opening on the new tab page; "Show me the magic" plays one task through the real states.
+    // chat in the middle, no right pane), opening on the new tab page. "Take the tour" rings one real part at a
+    // time (measured inside the frame), and "Make it yours" opens the browser's real setup.
     await page.evaluate(() => document.getElementById("f-browser").scrollIntoView({ block: "center" }));
     await page.mouse.move(2, 2);
     const home = await page.waitForFunction(() => { const d = document.querySelector("#f-browser .xf.is-ready iframe")?.contentDocument; return d && d.querySelectorAll(".lb-htile").length === 8 && d.querySelector(".lb-hsearch") && d.querySelectorAll(".lb-hchat").length >= 4 && d.querySelectorAll(".lb-side.is-home .lb-folder").length === 2 && d.querySelector(".lb-newtab-search input") && !d.querySelector(".lb-panel") && !d.querySelector('[aria-label="Show side panel"], [aria-label="Hide side panel"]') && d.querySelector(".lb-side-top .lb-hspace img.lb-logo") && d.querySelector(".lb-mark-logo"); }, null, { timeout: 15000 }).then(() => true, () => false);
     expect(home, "the browser section opens the real browser on its start page laid out like the reference: search, eight tiles, two boxed folders, Chats, the Lens logo by the space name and the start-page logo, and no right pane or pane toggle");
-    expect(!(await page.$("#f-browser .xbar, #f-browser .why, #f-browser [data-tour], #f-browser .bw-pick")) && /little magic/i.test(await page.textContent("#f-browser-h")), "the browser section is “A little magic in your browser”: no tour, picks, slide bar or tiles");
+    const icons = await page.waitForFunction(() => { const d = document.querySelector("#f-browser .xf iframe")?.contentDocument; return d && d.querySelectorAll(".lb-htile img.lb-av").length === 8 && d.querySelectorAll(".lb-side .lb-tab img.lb-av").length >= 6; }, null, { timeout: 8000 }).then(() => true, () => false);
+    expect(icons, "every tile and tab in the browser demo wears its site's own icon, not a letter");
+    expect(!(await page.$("#f-browser .xbar, #f-browser .why, #f-browser [data-tour], #f-browser .bw-pick")) && /little magic/i.test(await page.textContent("#f-browser-h")), "the browser section is “A little magic in your browser”: no picks, slide bar or tiles");
+    expect(/take the tour/i.test(await page.textContent("#f-browser .bw-play")), "the browser demo's button says “Take the tour”");
+    // The ring sits on its target: the frame's own rect for the part, scaled into the page.
+    const ringOn = (sel) => page.evaluate((sel) => {
+      const ex = document.querySelector("#f-browser [data-exhibit]"), f = ex.querySelector(".xf iframe"), el = f.contentDocument.querySelector(sel), ring = ex.querySelector(".bw-ring");
+      if (!el || !ring.classList.contains("is-on")) return false;
+      const fr = f.getBoundingClientRect(), k = fr.width / 1180, r = el.getBoundingClientRect(), g = ring.getBoundingClientRect();
+      const t = { l: fr.left + r.left * k, t: fr.top + r.top * k, r: fr.left + r.right * k, b: fr.top + r.bottom * k };
+      return g.left <= t.l + 1 && g.top <= t.t + 1 && g.right >= t.r - 1 && g.bottom >= t.b - 1 && g.left >= t.l - 14 * k && g.top >= t.t - 14 * k && g.right <= t.r + 14 * k && g.bottom <= t.b + 14 * k;
+    }, sel);
     await page.click("#f-browser .bw-play");
-    const wrote = await page.waitForFunction(() => /Friday dinner/.test(document.querySelector("#f-browser .xf iframe")?.contentDocument?.querySelector("[data-note-title]")?.textContent ?? ""), null, { timeout: 30000 }).then(() => true, () => false);
-    expect(wrote, "Show me the magic: a chat opens in the middle, Lens looks over the places and writes the note in the real browser");
-    await page.waitForFunction(() => !document.querySelector("#f-browser [data-exhibit]")._magic.playing, null, { timeout: 15000 }).catch(() => {});
-    expect(/Notes/.test(await page.textContent("#f-browser .bw-cap")) && /again/i.test(await page.textContent("#f-browser .bw-play")), "the demo ends saying what Lens did, with Play again");
-    expect(await page.evaluate(() => { const d = document.querySelector("#f-browser .xf iframe")?.contentDocument; const ok = d?.querySelector(".lb-ok-float"); return !!ok && getComputedStyle(ok).visibility === "visible" && !d.querySelector(".lb-panel"); }), "the demo ends on “Needs your OK” floating over the page, not in a side pane");
+    expect((await page.locator("#f-browser .bw-dot").count()) === 6 && (await page.isVisible('#f-browser [data-bw="pause"]')), "the tour has six stops with dots, Back, Pause and Next");
+    await page.click('#f-browser [data-bw="next"]');
+    await page.waitForTimeout(300);
+    expect(await (async () => { for (const end = Date.now() + 6000; Date.now() < end; await page.waitForTimeout(150)) if (await ringOn(".lb-htiles")) return true; return false; })(), "Next moves the tour's ring onto the tiles, measured from the frame");
+    expect(/Your sites/.test(await page.textContent("#f-browser .bw-cap")), "the caption names the part the ring is on");
+    await page.evaluate(() => { void document.querySelector("#f-browser [data-exhibit]")._magic.go(5); });
+    const okUp = await page.waitForFunction(() => { const d = document.querySelector("#f-browser .xf iframe")?.contentDocument; const ok = d?.querySelector(".lb-ok-float"); const r = ok?.getBoundingClientRect(); return !!ok && getComputedStyle(ok).visibility === "visible" && r.top >= 0 && r.bottom <= 660 && !d.querySelector(".lb-panel"); }, null, { timeout: 8000 }).then(() => true, () => false);
+    expect(okUp, "the last stop is “Needs your OK” floating inside the window, not in a side pane");
+    // The card slides in and the ring follows it each frame, so give a slow CI runner time to settle.
+    const ringSettled = async (sel, ms = 6000) => { for (const end = Date.now() + ms; Date.now() < end; await page.waitForTimeout(150)) if (await ringOn(sel)) return true; return false; };
+    expect(await ringSettled(".lb-ok-float"), "the ring lands on the “Needs your OK” card");
+    // Touching the browser hands it back.
+    const fb = await page.locator("#f-browser .xf iframe").boundingBox();
+    await page.mouse.click(fb.x + fb.width * 0.6, fb.y + fb.height * 0.9);
+    expect(await page.waitForFunction(() => !document.querySelector("#f-browser [data-exhibit]")._magic.playing, null, { timeout: 3000 }).then(() => true, () => false), "touching the browser ends the tour");
+    await page.click("#f-browser .bw-setup");
+    expect(await page.waitForFunction(() => !!document.querySelector("#f-browser .xf iframe")?.contentDocument?.querySelector(".lb-setup-modes"), null, { timeout: 8000 }).then(() => true, () => false), "“Set it up your way” opens the browser's real setup on the tab-style step");
   }
   // The Guide: the orb opens it, / too; a chip acts on the desk; Esc collapses it.
   await page.click("#guide-orb");
@@ -939,27 +976,18 @@ async function waitDesk(page, sel = "#lab-desk") {
 }
 
 // Appearance variants: set the preference, reload, audit contrast and screenshot.
-for (const [label, pref, packId] of VARIANTS) {
+for (const [label, pref] of VARIANTS) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
   const errs = [];
   page.on("pageerror", (e) => errs.push(e.message));
   await page.goto(base + "index.html");
-  if (packId) {
-    // Choose the pack through the header's appearance popover, like a visitor would.
-    await page.click(".appear-btn");
-    await page.waitForFunction(() => document.querySelectorAll("#n-pack option").length > 1);
-    await page.selectOption("#n-pack", packId);
-    await page.keyboard.press("Escape");
-  } else {
-    await page.evaluate((p) => localStorage.setItem("lens-site", JSON.stringify(p)), pref);
-    await page.reload();
-  }
+  await page.evaluate((p) => localStorage.setItem("lens-site", JSON.stringify(p)), pref);
+  await page.reload();
   await scrollThrough(page);
   const found = await page.evaluate(audit);
   problems.push(...found.filter((x) => x.startsWith("contrast")).map((x) => `${label}: ${x}`), ...errs.map((e) => `${label}: ${e}`));
   await page.screenshot({ path: join(shots, `variant-${label}.png`), fullPage: true });
-  if (label === "accent-mint") { await page.evaluate(() => scrollTo(0, 0)); await page.click(".appear-btn"); await page.waitForTimeout(300); await page.screenshot({ path: join(shots, "variant-appearance-open.png") }); }
   await ctx.close();
 }
 

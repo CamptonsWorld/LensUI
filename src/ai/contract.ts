@@ -114,6 +114,10 @@ export interface AiRequest {
    *  through the Claude app ("claude_via" app/code) hand off; anything that needs the answer back
    *  in Lens (translations, digests, quick answers) leaves it false and gets a clear error. */
   handoff?: boolean;
+  /** Lens Chat agents: the cloud preset ("openai", "gemini"…) for a "cloud" ask, over the saved one. */
+  cloud_preset?: string;
+  /** The model for this ask; empty = the provider's configured model. */
+  model?: string;
 }
 
 export interface Intent {

@@ -92,13 +92,16 @@ function clear(el: HTMLElement) {
  * Pop-out side: grow the content root from its trigger when it opens, return there when it closes.
  * Works with the CSS glide of useSurfaceGlide / useSurfaceTransition (.lens-glide-*): only the
  * start pose and origin change, so the timing, interruption and exit acknowledgement stay theirs.
+ * `skip` (read at each open) leaves the root to its own CSS entry instead.
  */
-export function useGrowFromTrigger(label: string, ref: RefObject<HTMLElement | null>) {
+export function useGrowFromTrigger(label: string, ref: RefObject<HTMLElement | null>, skip?: RefObject<boolean>) {
   useEffect(() => {
     let last: SurfaceOrigin | null = null;
     const apply = () => {
       const el = ref.current;
       if (!el) return;
+      // The pop-out opens its own way this time (Settings joined to the Dock rises as a shelf).
+      if (skip?.current) return clear(el);
       const o = last;
       if (!o || Date.now() - o.at > ORIGIN_MAX_AGE_MS) return clear(el);
       const local = localOrigin(o, window);
@@ -122,5 +125,5 @@ export function useGrowFromTrigger(label: string, ref: RefObject<HTMLElement | n
       offOrigin.then((f) => f());
       offGlide.then((f) => f());
     };
-  }, [label, ref]);
+  }, [label, ref, skip]);
 }

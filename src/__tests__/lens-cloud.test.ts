@@ -6,6 +6,21 @@ const root = join(import.meta.dir, "..", "..");
 const css = readFileSync(join(root, "src/styles/lens-cloud.css"), "utf8").trim();
 
 describe("lens-cloud orb", () => {
+  test("hover never changes animation-duration (it re-maps every blob and the colours jump)", () => {
+    for (const rule of css.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
+      if (rule[1].includes(":hover")) expect(rule[2]).not.toMatch(/animation-duration|--lc-speed/);
+    }
+    const site = readFileSync(join(root, "docs/site/css/site.css"), "utf8");
+    for (const rule of site.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
+      if (rule[1].includes(":hover") && rule[1].includes("lens-cloud")) expect(rule[2]).not.toMatch(/animation-duration|--lc-speed/);
+    }
+  });
+  test("the website runs the same pointer feel as the app (docs/site/js/cloudfeel.js is current)", async () => {
+    const { siteCloudFeel } = await import("../../tools/site/cloudfeel");
+    expect(readFileSync(join(root, "docs/site/js/cloudfeel.js"), "utf8")).toBe(siteCloudFeel());
+    expect(readFileSync(join(root, "docs/site/js/site.js"), "utf8")).toMatch(/installCloudFeel\(reducedMotion\)/);
+    expect(readFileSync(join(root, "src/main.tsx"), "utf8")).toMatch(/installCloudFeel\(\)/);
+  });
   test("the website carries an exact copy of the shared cloud CSS", () => {
     const site = readFileSync(join(root, "docs/site/css/site.css"), "utf8");
     const m = site.match(/\/\* LENS-CLOUD:BEGIN[^*]*\*\/\n([\s\S]*?)\n\/\* LENS-CLOUD:END \*\//);

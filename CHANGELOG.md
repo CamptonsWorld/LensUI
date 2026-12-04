@@ -22,6 +22,9 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **Sleep, Restart and Shut down from the Dock's gear.** Settings' Quick page has the same quiet
   power row as Quick Settings and Search. Restart and Shut down ask for a second click first.
 
+- **Autocorrect, like Word's.** Lens fixes typos (teh becomes the), capitals at the start of a sentence, TWo INitial CApitals, days of the week and an accidental Caps Lock as you type, and turns straight quotes curly, two hyphens into a long dash and 1/2 into ½. It works in every text box in Lens and on web pages in Lens Browser (code editors, passwords, search boxes and sites that correct on their own are left alone). Ctrl+Z or Backspace right after puts back what you typed; undo the same fix twice and Lens stops making it. Settings › Time & Language › Typing has a switch for each rule, your own replacements and the built-in list.
+- **Lens speaks 11 more languages.** Español, Français, Deutsch, Português (Brasil), Italiano, Nederlands, Polski, Türkçe, 日本語, 한국어 and 简体中文 join English in Settings › Accessibility › Language. Only Settings is translated so far. A native speaker hasn't checked these yet.
+
 - **Help & Feedback** (the Settings page that was About & Testing). Report a problem, share an idea or send feedback from one sheet: pick which, write a few words, and see exactly what will be shared before you open it as a GitHub issue, copy it or save it. Lens never sends anything by itself. `/feedback` in Command opens it on Share an idea.
 - **Troubleshoot › Export logs** saves a zip of Lens's logs, versions, latest crash reports and which features are on to your Downloads folder, with your name, e-mail addresses and keys taken out. There is also a button for the logs folder, and the self-test moved here.
 - **About Lens** shows the version and a line from Campton, who makes Lens, with a link to campton.live. The website's home page now ends with the same line and link, and every page's footer has Report a bug and Suggest an idea links.
@@ -33,6 +36,10 @@ up and migrates `%APPDATA%\LensUI` where it can.
   straight after a change still saves it.
 - **Dock settings reach every display.** Changing the Dock's edge or size now updates the Docks on
   your other displays too, with nothing left behind on the old edge.
+- **Tip cards close.** The × on a first-time tip (Settings, Command, Lens Magic) now closes it for
+  good, **Hide all tips** hides every tip and stays that way after a restart, and **Ask the Guide**
+  opens the Guide even before it has been turned on. Saves from several Lens windows no longer undo
+  each other.
 - Clicking the gear on the Dock no longer changes the look. Settings now wears the Dock's finish and rim, and the Dock keeps its own finish and rim while Settings sits on it, so the two read as one piece.
 - Lens Browser's Dock icon no longer shows a notification count for Lens's own notifications.
 - **Docks on your other displays hide again.** With a Dock on every display, the ones on the side
@@ -45,7 +52,10 @@ up and migrates `%APPDATA%\LensUI` where it can.
   test checks every hide setting on a second display.
 
 ### Changed
-
+- **Dock pop-outs open like a shelf.** Settings from the Dock gear and the Dock's search now rise
+  straight up out of the Dock, centred on it, and fold back down into it when they close. Settings
+  no longer flies in at an angle from the gear, and opening search no longer widens the Dock or
+  moves its icons: the search box sits at the top of the panel and the Dock stays exactly as it was.
 - **Lens Browser's first-run setup is full screen and much calmer.** A short welcome, then one choice per screen. Tabs and theme are now separate steps.
 - **See how tabs will really look.** The tabs step shows a full-size preview of the browser in each style, with the left sidebar marked as recommended (it stays the default).
 - **Themes apply as you pick them** during setup: the whole setup takes the theme's colours and backdrop at once.

@@ -32,6 +32,9 @@ const extra: Record<string, (a: any) => any> = {
 };
 
 export async function invoke<T = any>(cmd: string, args?: any): Promise<T> {
+  // A scene can stand in for the core on some commands (the website's click-around browser, entry.tsx).
+  const scene = (globalThis as any).__lensMock?.[cmd];
+  if (scene) return (await scene(args ?? {})) as T;
   if (extra[cmd]) return (await extra[cmd](args ?? {})) as T;
   return baseInvoke<T>(cmd, args);
 }

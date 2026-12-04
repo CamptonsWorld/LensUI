@@ -273,6 +273,36 @@ pub struct AiRequest {
     /// in Lens leave it false and get a plain error instead of a Claude window opening.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub handoff: bool,
+    /// Lens Chat agents keep their own AI: which cloud preset ("openai", "gemini"…) this ask uses
+    /// when the provider is "cloud", instead of the one picked in Settings › Lens Magic.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cloud_preset: Option<String>,
+    /// The model for this ask ("" or None = the provider's configured model).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+}
+
+impl AiRequest {
+    /// The config this ask runs with: the agent's own cloud preset and model laid over the saved one.
+    /// An unknown preset is ignored, so a stale agent falls back to the person's choice.
+    pub fn apply_overrides(&self, cfg: &mut AiConfig, provider_id: &str) {
+        if provider_id == "cloud" {
+            if let Some(p) = self.cloud_preset.as_deref().filter(|p| providers::cloud::preset(p).is_some()) {
+                if cfg.cloud_preset != p {
+                    cfg.cloud_preset = p.to_string();
+                    cfg.cloud_model = String::new();
+                }
+            }
+        }
+        if let Some(m) = self.model.as_deref().map(str::trim).filter(|m| !m.is_empty()) {
+            match provider_id {
+                "cloud" => cfg.cloud_model = m.to_string(),
+                "claude" => cfg.claude_model = m.to_string(),
+                "local" => cfg.local_model = m.to_string(),
+                _ => {}
+            }
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
