@@ -1,7 +1,8 @@
 // Renders Lens Apps for screenshots: ?scene=…&preset=…
 //   home · hover · popover-winget · popover-release · run · installing · setup · detail · detail-suite ·
 //   search · category · settings · library · library-empty · library-error · update-all ·
-//   library-updated · detail-gallery · detail-freeware
+//   library-updated · detail-gallery · detail-freeware ·
+//   plugins · plugins-confirm · plugin-detail · plugins-search · library-plugins
 import React from "react";
 import ReactDOM from "react-dom/client";
 import "../../../src/styles/tokens.css";
@@ -13,7 +14,8 @@ import { AppsCard } from "../../../src/components/AppsCard";
 import type { Catalog } from "../../../src/apps/types";
 import type { QueueState } from "../../../src/apps/queue";
 import catalogJson from "../../../catalog/apps/catalog.json";
-import { SHOW, RECIPE, RELEASE } from "./mockCore";
+import { SHOW, RECIPE, RELEASE, PLUGINS_INSTALLED } from "./mockCore";
+import type { PluginInfo } from "../../../src/plugins/types";
 
 const catalog = catalogJson as unknown as Catalog;
 const p = new URLSearchParams(location.search);
@@ -44,9 +46,24 @@ const kritaRecipe = [
   { index: 2, kind: "voiceVerbs" as const, description: 'Voice: "Lens, open krita"' },
 ];
 
+// Plugins on this PC: Clock on, Pomodoro off (the Plugins tab and the Apps shelf).
+const pluginsHome: PluginInfo[] = PLUGINS_INSTALLED.slice(0, 2);
+// The Library: those two, CPU & Memory whose files fail the checks, and one added from a file.
+const pluginsShelf: PluginInfo[] = PLUGINS_INSTALLED;
+
 function props(): LensAppsProps {
   const base = { catalog, installed };
   switch (scene) {
+    case "plugins":
+      return { demo: base, initialView: "plugins", pluginsDemo: { installed: pluginsHome } };
+    case "plugins-confirm":
+      return { demo: base, initialView: "plugins", pluginsDemo: { installed: pluginsHome, popover: "cpu-sparkline" } };
+    case "plugin-detail":
+      return { demo: base, initialPlugin: "pomodoro", pluginsDemo: { installed: pluginsHome } };
+    case "plugins-search":
+      return { demo: base, initialView: "plugins", pluginsDemo: { installed: pluginsHome } };
+    case "library-plugins":
+      return { demo: { catalog, installed: shelf, view: "library" }, pluginsDemo: { installed: pluginsShelf } };
     case "hover":
       return { demo: { ...base, hover: "degenview" } };
     case "popover-winget":
@@ -91,7 +108,7 @@ function props(): LensAppsProps {
     case "detail-freeware":
       return { demo: base, initialApp: "obsidian" };
     default:
-      return { demo: base };
+      return { demo: base, pluginsDemo: { installed: pluginsHome } };
   }
 }
 
@@ -113,3 +130,15 @@ function App() {
 }
 
 ReactDOM.createRoot(document.getElementById("root")!).render(<App />);
+
+// plugins-search: type into the field the way a person would, once it exists.
+if (scene === "plugins-search") {
+  const typeQuery = () => {
+    const input = document.querySelector<HTMLInputElement>('input[aria-label="Search plugins"]');
+    if (!input) return void requestAnimationFrame(typeQuery);
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    set.call(input, "top bar");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  requestAnimationFrame(typeQuery);
+}

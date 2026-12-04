@@ -44,7 +44,7 @@ export interface AppsDemo {
   hover?: string;
   category?: string;
   /** Open on the Library, optionally with the "Update all" confirmation showing. */
-  view?: "discover" | "library";
+  view?: "discover" | "plugins" | "library";
   bulk?: boolean;
   /** What a failed `winget list` looks like. */
   installedError?: string;

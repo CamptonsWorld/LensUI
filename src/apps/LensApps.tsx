@@ -1,16 +1,24 @@
 // Lens Apps: free and open-source tools with real thumbnails and App Store-style one-click Get.
 // Mounted as Settings › Apps (docs/LENS_APPS.md §1) and as the standalone `apps` surface.
 //
-// Two views: Discover (the catalogue) and Library (what's on this PC, updates, "Update all").
-// Keyboard: "/" focuses search · Enter on a card opens details · Ctrl+Enter on a card is Get ·
-// Esc closes a popover, then goes back · arrows move between cards in a row and between the tabs.
+// Three views: Apps (the catalogue; "discover" inside the code, so deep links keep working),
+// Plugins (things you add to Lens itself) and Library (what's on this PC, updates, "Update all").
+// Apps and plugins stay two things in one store: docs/plans/plugins.md §5.1.
+// Keyboard: "/" focuses search · Enter on a card or row opens details · Ctrl+Enter is its pill ·
+// Esc closes a popover, then goes back · arrows move between cards, rows and the tabs.
+import { ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Skeleton } from "../ui";
 import { loadCatalog, loadSettings } from "./api";
 import { Detail } from "./Detail";
 import { DownloadTray } from "./DownloadTray";
 import { Library } from "./Library";
-import { licenceInfo } from "./licence";
+import { PluginDetail } from "./PluginDetail";
+import { PluginRow, Plugins } from "./Plugins";
+import { featuredPlugins } from "../store/model";
+import { PluginIcon } from "../store/PluginIcon";
+import { usePluginsController, type PluginsDemo } from "../store/usePluginsController";
+import { creditFor, licenceInfo } from "./licence";
 import { Pill, RollingCount, Section } from "./pieces";
 import { filterApps, homeSections } from "./search";
 import type { AppsSettings, Catalog, CatalogApp } from "./types";
@@ -19,15 +27,22 @@ import { useAppsController, type AppsDemo, type Ctl } from "./useAppsController"
 import { AppIcon, AppThumb } from "./visuals";
 import "./apps.css";
 import "./library.css";
+import "./plugins-store.css";
 
-export type AppsView = "discover" | "library";
+export type AppsView = "discover" | "plugins" | "library";
+const VIEWS: AppsView[] = ["discover", "plugins", "library"];
+const VIEW_LABEL: Record<AppsView, string> = { discover: "Apps", plugins: "Plugins", library: "Library" };
 
 export interface LensAppsProps {
   initialApp?: string;
   initialQuery?: string;
   initialView?: AppsView;
+  /** Opens on this plugin's page (the Plugins tab behind it). */
+  initialPlugin?: string;
   /** Screenshot/test hooks: preset state instead of talking to the backend. */
   demo?: AppsDemo;
+  /** The same for plugins: what's on this PC and an open "Add" pop-out. */
+  pluginsDemo?: PluginsDemo;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -100,7 +115,7 @@ function SuiteRow({ launcher, apps, ctl, live, onOpen }: { launcher: CatalogApp 
           tabIndex={0}
           data-app-id={launcher.id}
           data-weight="heavy"
-          aria-label={`${launcher.name}: one launcher installs and updates all ${apps.length} apps. Enter opens its page.`}
+          aria-label={`${launcher.name} by ${creditFor(launcher).by}: one launcher installs and updates all ${apps.length} apps. Enter opens its page.`}
           onClick={() => onOpen(launcher.id)}
           onKeyDown={(e) => {
             if (e.target === e.currentTarget && e.key === "Enter") {
@@ -112,7 +127,7 @@ function SuiteRow({ launcher, apps, ctl, live, onOpen }: { launcher: CatalogApp 
           <AppIcon app={launcher} size={44} installed={!!ctl.installed[launcher.id]} live={live} />
           <div className="la-card-text">
             <span className="la-card-name">{launcher.name}</span>
-            <span className="la-card-pitch">One launcher installs and updates all {apps.length} apps</span>
+            <span className="la-card-pitch">By {creditFor(launcher).by} · one launcher installs and updates all {apps.length} apps</span>
           </div>
           <Pill app={launcher} ctl={ctl} onDetails={() => onOpen(launcher.id)} />
         </div>
@@ -130,29 +145,29 @@ function SuiteRow({ launcher, apps, ctl, live, onOpen }: { launcher: CatalogApp 
   );
 }
 
-/** Discover | Library, with an indicator that slides between them (transform only). */
+/** Apps | Plugins | Library, with an indicator that slides between them (transform only). */
 function ViewTabs({ view, updates, onView }: { view: AppsView; updates: number; onView: (v: AppsView) => void }) {
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
     e.preventDefault();
-    const to: AppsView = view === "discover" ? "library" : "discover";
+    const i = VIEWS.indexOf(view);
+    const to = VIEWS[(i + (e.key === "ArrowRight" ? 1 : -1) + VIEWS.length) % VIEWS.length];
     onView(to);
     e.currentTarget.querySelector<HTMLElement>(`[data-view="${to}"]`)?.focus();
   };
   return (
     <div className="la-tabs" role="tablist" aria-label="Lens Apps" data-view={view} onKeyDown={onKey}>
       <span className="la-tabs-ind" aria-hidden="true" />
-      <button role="tab" className="la-tab" data-view="discover" data-weight="medium" aria-selected={view === "discover"} tabIndex={view === "discover" ? 0 : -1} onClick={() => onView("discover")}>
-        Discover
-      </button>
-      <button role="tab" className="la-tab" data-view="library" data-weight="medium" aria-selected={view === "library"} tabIndex={view === "library" ? 0 : -1} onClick={() => onView("library")}>
-        Library
-        {updates > 0 && (
-          <span className="la-tab-badge">
-            <RollingCount value={updates} label={`${updates} ${updates === 1 ? "update" : "updates"}`} />
-          </span>
-        )}
-      </button>
+      {VIEWS.map((v) => (
+        <button key={v} role="tab" className="la-tab" data-view={v} data-weight="medium" aria-selected={view === v} tabIndex={view === v ? 0 : -1} onClick={() => onView(v)}>
+          {VIEW_LABEL[v]}
+          {v === "library" && updates > 0 && (
+            <span className="la-tab-badge">
+              <RollingCount value={updates} label={`${updates} ${updates === 1 ? "update" : "updates"}`} />
+            </span>
+          )}
+        </button>
+      ))}
     </div>
   );
 }
@@ -161,22 +176,26 @@ function ViewTabs({ view, updates, onView }: { view: AppsView; updates: number; 
 // Page
 // ---------------------------------------------------------------------------------------------
 
-export function LensApps({ initialApp, initialQuery = "", initialView, demo }: LensAppsProps) {
+export function LensApps({ initialApp, initialQuery = "", initialView, initialPlugin, demo, pluginsDemo }: LensAppsProps) {
   const [catalog, setCatalog] = useState<Catalog | null>(demo?.catalog ?? null);
   const [settings, setSettings] = useState<AppsSettings>(DEFAULT_SETTINGS);
   const [query, setQuery] = useState(initialQuery);
   const [category, setCategory] = useState<string | null>(demo?.category ?? null);
   const [openSourceOnly, setOpenSourceOnly] = useState(false);
   const [selected, setSelected] = useState<string | null>(initialApp ?? null);
-  const [view, setView] = useState<AppsView>(demo?.view ?? initialView ?? "discover");
+  const [view, setView] = useState<AppsView>(demo?.view ?? initialView ?? (initialPlugin ? "plugins" : "discover"));
+  const [selectedPlugin, setSelectedPlugin] = useState<string | null>(initialApp ? null : (initialPlugin ?? null));
   // Which way the content last moved: forward comes from the right, back from the left.
   const [swap, setSwap] = useState<"fwd" | "back" | null>(null);
   const [origin, setOrigin] = useState<{ x: number; y: number } | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const pluginSearchRef = useRef<HTMLInputElement>(null);
   const topRef = useRef<HTMLDivElement>(null);
   // The card or row that opened the detail page: focus goes back to it.
   const cameFrom = useRef<string | null>(null);
+  const pluginCameFrom = useRef<string | null>(null);
   const ctl = useAppsController(catalog, demo);
+  const plugins = usePluginsController(pluginsDemo ?? (demo ? {} : undefined));
 
   useEffect(() => {
     loadSettings().then(setSettings);
@@ -187,7 +206,7 @@ export function LensApps({ initialApp, initialQuery = "", initialView, demo }: L
   const show = useCallback(
     (to: AppsView) => {
       if (to === view) return;
-      setSwap(to === "library" ? "fwd" : "back");
+      setSwap(VIEWS.indexOf(to) > VIEWS.indexOf(view) ? "fwd" : "back");
       setView(to);
     },
     [view],
@@ -195,14 +214,16 @@ export function LensApps({ initialApp, initialQuery = "", initialView, demo }: L
 
   const onKey = useCallback(
     (e: KeyboardEvent<HTMLDivElement>) => {
-      if (e.key === "/" && !/^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement).tagName) && !selected) {
-        if (view !== "discover") show("discover");
+      if (e.key === "/" && !/^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement).tagName) && !selected && !selectedPlugin) {
+        // "/" searches the tab you're on; from the Library it searches apps.
+        const onPlugins = view === "plugins";
+        if (!onPlugins && view !== "discover") show("discover");
         // The field exists on the next frame when the view just changed.
-        requestAnimationFrame(() => searchRef.current?.focus());
+        requestAnimationFrame(() => (onPlugins ? pluginSearchRef : searchRef).current?.focus());
         e.preventDefault();
       }
     },
-    [selected, view, show],
+    [selected, selectedPlugin, view, show],
   );
 
   const results = useMemo(
@@ -221,14 +242,31 @@ export function LensApps({ initialApp, initialQuery = "", initialView, demo }: L
     el?.scrollIntoView({ block: "nearest" });
   }, [selected]);
 
+  // The same for a plugin's page and the row that opened it.
+  useEffect(() => {
+    if (selectedPlugin || !pluginCameFrom.current) return;
+    const id = pluginCameFrom.current;
+    pluginCameFrom.current = null;
+    const el = topRef.current?.querySelector<HTMLElement>(`[data-plugin-row][data-plugin-id="${CSS.escape(id)}"]`);
+    el?.focus({ preventScroll: true });
+    el?.scrollIntoView({ block: "nearest" });
+  }, [selectedPlugin]);
+
   const back = useCallback(() => {
     setSwap("back");
     setSelected(null);
+  }, []);
+  const backFromPlugin = useCallback(() => {
+    setSwap("back");
+    setSelectedPlugin(null);
   }, []);
 
   if (!catalog || !home) return <div className="la la-loading"><Skeleton label="Loading apps…" shape="grid" rows={3} /></div>;
   const live = settings.liveThumbnails;
   const app = selected ? catalog.apps.find((a) => a.id === selected) : null;
+  const plugin = !app && selectedPlugin ? (plugins.byId.get(selectedPlugin) ?? null) : null;
+  const shelfPlugins = featuredPlugins(plugins.plugins);
+  const thumbdesk = catalog.apps.find((a) => a.id === "thumbdesk") ?? null;
   const browsing = !!query.trim() || !!category || openSourceOnly;
   const open = (id: string) => {
     const root = topRef.current;
@@ -242,6 +280,19 @@ export function LensApps({ initialApp, initialQuery = "", initialView, demo }: L
     } else if (!selected) setOrigin(null);
     setSwap("fwd");
     setSelected(id);
+    topRef.current?.scrollIntoView({ block: "start" });
+  };
+  const openPlugin = (id: string) => {
+    const root = topRef.current;
+    const from = root?.querySelector<HTMLElement>(`[data-plugin-row][data-plugin-id="${CSS.escape(id)}"]`);
+    if (root && from && !selectedPlugin) {
+      const r = root.getBoundingClientRect();
+      const c = from.getBoundingClientRect();
+      setOrigin(r.width > 0 ? { x: Math.max(0, Math.min(1, (c.left + c.width / 2 - r.left) / r.width)), y: 0 } : null);
+      pluginCameFrom.current = id;
+    } else setOrigin(null);
+    setSwap("fwd");
+    setSelectedPlugin(id);
     topRef.current?.scrollIntoView({ block: "start" });
   };
   const card = (a: CatalogApp, hero = false) => <AppCard key={a.id} app={a} ctl={ctl} live={live} hero={hero} hovered={demo?.hover === a.id} onOpen={() => open(a.id)} />;
@@ -262,15 +313,17 @@ export function LensApps({ initialApp, initialQuery = "", initialView, demo }: L
           onBack={back}
           onOpen={open}
         />
+      ) : plugin ? (
+        <PluginDetail key={plugin.id} p={plugin} ctl={plugins} origin={origin} backLabel={view === "library" ? "Library" : "All plugins"} onBack={backFromPlugin} />
       ) : (
         <>
           <div className="la-head">
             <div className="la-head-text">
-              <div className="la-title">Apps</div>
+              <div className="la-title">Lens Apps</div>
               <div className="la-sub">
-                Free and open-source tools, each with its maker and licence.{" "}
-                <span className="la-mono la-muted">
-                  {catalog.apps.length} apps · {catalog.updated}
+                Apps for your PC and plugins for Lens.{" "}
+                <span className="la-num">
+                  {catalog.apps.length} apps · {plugins.plugins.length} plugins
                 </span>
               </div>
             </div>
@@ -278,10 +331,14 @@ export function LensApps({ initialApp, initialQuery = "", initialView, demo }: L
           </div>
           {view === "library" ? (
             <div key="library" className={`la-view${swapClass}`} role="tabpanel" aria-label="Library">
-              <Library ctl={ctl} live={live} total={catalog.apps.length} onOpen={open} onDiscover={() => show("discover")} />
+              <Library ctl={ctl} plugins={plugins} live={live} total={catalog.apps.length} onOpen={open} onOpenPlugin={openPlugin} onDiscover={() => show("discover")} />
+            </div>
+          ) : view === "plugins" ? (
+            <div key="plugins" className={`la-view${swapClass}`} role="tabpanel" aria-label="Plugins">
+              <Plugins ctl={plugins} searchRef={pluginSearchRef} onOpen={openPlugin} />
             </div>
           ) : (
-            <div key="discover" className={`la-view${swapClass}`} role="tabpanel" aria-label="Discover">
+            <div key="discover" className={`la-view${swapClass}`} role="tabpanel" aria-label="Apps">
               <div className="la-searchbar">
                 <input
                   ref={searchRef}
@@ -318,10 +375,34 @@ export function LensApps({ initialApp, initialQuery = "", initialView, demo }: L
                 </div>
               ) : (
                 <>
+                  {(thumbdesk || shelfPlugins.length > 0) && (
+                    <Section title="Made by Campton" subtitle="Ours, from the makers of Lens">
+                      <div className="la-ours">
+                        {thumbdesk && <div className="la-ours-app" role="list" aria-label="Apps made by Campton">{card(thumbdesk)}</div>}
+                        <div className="la-ours-plugins" data-plugin-scope>
+                          <div className="la-plist la-plist-one" role="list" aria-label="Plugins made by Campton">
+                            {shelfPlugins.slice(0, 3).map((p) => (
+                              <PluginRow key={p.id} p={p} ctl={plugins} onOpen={openPlugin} />
+                            ))}
+                          </div>
+                          <button className="la-ours-link" data-weight="light" onClick={() => show("plugins")}>
+                            <span className="la-ours-icons" aria-hidden="true">
+                              {shelfPlugins.slice(3, 7).map((p) => (
+                                <PluginIcon key={p.id} icon={p.icon} size={18} />
+                              ))}
+                            </span>
+                            <span className="la-ours-link-text">Plugins made by Campton</span>
+                            <span className="la-num">{shelfPlugins.length}</span>
+                            <ChevronRight size={14} strokeWidth={2.4} aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+                    </Section>
+                  )}
                   <Section title="Open-source rewrites" subtitle="New open alternatives to the big paid apps">
                     <Row label="Open-source rewrites">{home.hero.map((a) => card(a, true))}</Row>
                   </Section>
-                  <Section title="The ArtCraft suite" subtitle="Native creative and office apps, one launcher" count={home.suite.apps.length + (home.suite.launcher ? 1 : 0)}>
+                  <Section title="The ArtCraft suite" subtitle="Native creative and office apps by storytold, one launcher" count={home.suite.apps.length + (home.suite.launcher ? 1 : 0)}>
                     <SuiteRow launcher={home.suite.launcher} apps={home.suite.apps} ctl={ctl} live={live} onOpen={open} />
                   </Section>
                   <Section title="AI on your PC" subtitle="Local models, generation and transcription" count={home.ai.length}>
@@ -340,7 +421,7 @@ export function LensApps({ initialApp, initialQuery = "", initialView, demo }: L
                             ))}
                           </span>
                           <span className="la-cat-title">{c.title}</span>
-                          <span className="la-mono la-muted">{c.count}</span>
+                          <span className="la-num">{c.count}</span>
                         </button>
                       ))}
                     </div>

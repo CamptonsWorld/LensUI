@@ -1,0 +1,380 @@
+/* Lens Apps: the Plugins tab, plugin rows, the plugin pill's On state, the plugin page and the
+   "Made by Campton" shelf. Lens tokens only; text is full-strength (hierarchy from size and weight,
+   never from grey); colour only on what is on, through the accent tokens; transform and opacity only. */
+
+/* The plugin tile: the Lens app tile drawn as SVG (src/store/glyphs.ts) */
+.la-plugin-icon {
+  flex-shrink: 0;
+  display: inline-flex;
+  width: 34px;
+  height: 34px;
+}
+.la-plugin-icon[data-size="18"] {
+  width: 18px;
+  height: 18px;
+}
+.la-plugin-icon[data-size="28"] {
+  width: 28px;
+  height: 28px;
+}
+.la-plugin-icon[data-size="72"] {
+  width: 72px;
+  height: 72px;
+}
+.la-plugin-icon svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.la-plugins {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.la-plugins-foot {
+  max-width: 640px;
+}
+
+/* Dense rows: 66 px, three short lines, two columns once the list is 900 px wide */
+.la-plist-wrap {
+  container-type: inline-size;
+  min-width: 0;
+}
+.la-plist {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+@container (min-width: 900px) {
+  .la-plist {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.la-prow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 66px;
+  padding: 0 6px 0 11px;
+  box-sizing: border-box;
+  border-radius: 12px;
+  border: 1px solid var(--lens-border);
+  background: rgb(var(--lens-ink) / 0.035);
+  cursor: pointer;
+  outline: none;
+  min-width: 0;
+  transition: background var(--lens-dur-fast) var(--lens-ease-out), border-color var(--lens-dur-fast) var(--lens-ease-out);
+  animation: la-row-in var(--lens-dur-pop) var(--lens-ease-open) both;
+  animation-delay: calc(6 * var(--lens-stagger));
+}
+.la-prow:nth-child(1) {
+  animation-delay: 0ms;
+}
+.la-prow:nth-child(2) {
+  animation-delay: var(--lens-stagger);
+}
+.la-prow:nth-child(3) {
+  animation-delay: calc(2 * var(--lens-stagger));
+}
+.la-prow:nth-child(4) {
+  animation-delay: calc(3 * var(--lens-stagger));
+}
+.la-prow:nth-child(5) {
+  animation-delay: calc(4 * var(--lens-stagger));
+}
+.la-prow:nth-child(6) {
+  animation-delay: calc(5 * var(--lens-stagger));
+}
+.la-prow:hover {
+  background: rgb(var(--lens-ink) / 0.06);
+  border-color: rgb(var(--lens-ink) / 0.16);
+}
+.la-prow[data-status="on"] {
+  /* On: the accent's soft wash and edge, as Lens marks a selected row */
+  background: color-mix(in srgb, var(--lens-accent-ui) var(--lens-accent-wash, 8%), rgb(var(--lens-ink) / 0.035));
+  border-color: color-mix(in srgb, var(--lens-accent-ui) var(--lens-accent-edge, 30%), var(--lens-border));
+}
+.la-prow:focus-visible,
+.la-ours-link:focus-visible {
+  outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring, #60a5fa);
+  outline-offset: 2px;
+}
+.la-prow-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1 1 160px;
+}
+.la-prow-name {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 17px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.la-prow-tag {
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.la-prow-facts {
+  display: flex;
+  gap: 12px;
+  min-width: 0;
+  margin-top: 2px;
+}
+.la-prow-fact {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+.la-prow-fact-reach {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+.la-prow-fact svg {
+  flex-shrink: 0;
+}
+.la-prow-fact-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@container (max-width: 520px) {
+  .la-prow-facts {
+    display: none;
+  }
+}
+
+/* The plugin pill: the app pill's classes, one fixed width so no state moves its neighbours */
+.la-pill-plugin {
+  min-width: 76px;
+  padding: 0 11px;
+}
+.la-pill-turnOn {
+  color: var(--lens-fg);
+}
+.la-pill-on {
+  color: var(--lens-on-accent-fill);
+  background: var(--lens-accent-fill);
+  gap: 6px;
+}
+.la-pill-on:hover {
+  background: color-mix(in srgb, var(--lens-accent-fill), var(--lens-on-accent-fill) 8%);
+}
+/* A small switch inside the pill: a track with its knob at the "on" end */
+.la-pill-knob {
+  position: relative;
+  width: 16px;
+  height: 10px;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+  flex-shrink: 0;
+}
+.la-pill-knob::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: currentColor;
+}
+.la-pill-plugin.is-busy {
+  cursor: progress;
+}
+.la-pill-plugin.is-busy .la-ring {
+  margin: 0 auto;
+}
+.la-pill-plugin:disabled:not(.is-busy) {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* The pop-out before Add: where it shows and what it can reach, in plain words */
+.la-pop-sub {
+  font-size: 11px;
+  font-weight: 500;
+}
+.la-reach-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.la-reach-head {
+  font-size: 11px;
+  font-weight: 700;
+  margin-top: 4px;
+}
+.la-reach-head:first-child {
+  margin-top: 0;
+}
+.la-reach-value {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+}
+.la-reach {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.la-reach li {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding-left: 10px;
+  box-shadow: inset 2px 0 0 var(--lens-border-strong, var(--lens-border));
+}
+.la-reach-label {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+}
+.la-reach-detail {
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 15px;
+}
+.la-reach-page {
+  gap: 8px;
+}
+.la-plugin-pop .la-p {
+  font-size: 12px;
+}
+
+/* The plugin page */
+.la-pdetail .la-plugin-icon {
+  margin-top: 2px;
+}
+.la-chip-on {
+  color: var(--lens-on-accent-fill);
+  background: var(--lens-accent-fill);
+}
+.la-note-title {
+  font-weight: 600;
+}
+.la-pdetail .la-section .la-label:not(:first-child) {
+  margin-top: 6px;
+}
+.la-facts dd.la-path {
+  overflow-wrap: normal;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* "Made by Campton" on the Apps tab: ThumbDesk's card beside our plugins */
+.la-ours {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 12px;
+  align-items: stretch;
+}
+.la-ours-app {
+  display: grid;
+  min-width: 0;
+}
+.la-ours-app > .la-card {
+  min-width: 0;
+}
+.la-ours-plugins {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.la-plist.la-plist-one {
+  grid-template-columns: minmax(0, 1fr);
+}
+.la-ours-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  margin-top: auto;
+  padding: 0 10px 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--lens-border);
+  background: none;
+  color: var(--lens-fg);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--lens-dur-fast) var(--lens-ease-out);
+}
+.la-ours-link:hover {
+  background: rgb(var(--lens-ink) / 0.06);
+}
+.la-ours-icons {
+  display: inline-flex;
+  gap: 3px;
+}
+.la-ours-icons:empty {
+  display: none;
+}
+.la-ours-link-text {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 760px) {
+  .la-ours {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Plugins in the Library: on, off, to fix */
+.la-lib-plugins {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.la-lib-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.la-lib-group-title {
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .la-prow,
+  .la-ours-link {
+    transition: none;
+  }
+  :root:not([data-motion="full"]) .la-prow {
+    animation: none;
+  }
+}
+:root[data-motion="reduce"] .la-prow {
+  animation: none;
+}
+
+/* One column (the Library, the Apps shelf): room for both facts in full */
+.la-plist-one .la-prow-facts {
+  flex-basis: 200px;
+}

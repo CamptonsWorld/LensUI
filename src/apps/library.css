@@ -2,7 +2,7 @@
    layer (hit targets, flows). Lens tokens only; transform and opacity only; every animation is
    one-shot, ≤ --lens-dur-slow, and collapses with reduced motion through the tokens. */
 
-/* Head: title on the left, Discover | Library on the right */
+/* Head: title on the left, Apps | Plugins | Library on the right */
 .la-head {
   display: flex;
   align-items: flex-end;
@@ -27,7 +27,7 @@
 .la-tabs {
   position: relative;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   padding: 2px;
   border-radius: 10px;
   background: rgb(var(--lens-ink) / 0.06);
@@ -39,17 +39,20 @@
   top: 2px;
   bottom: 2px;
   left: 2px;
-  width: calc(50% - 2px);
+  width: calc((100% - 4px) / 3);
   border-radius: 8px;
   background: var(--lens-accent-fill);
   transition: transform var(--lens-dur-base) var(--lens-ease-out);
 }
-.la-tabs[data-view="library"] .la-tabs-ind {
+.la-tabs[data-view="plugins"] .la-tabs-ind {
   transform: translateX(100%);
+}
+.la-tabs[data-view="library"] .la-tabs-ind {
+  transform: translateX(200%);
 }
 .la-tab {
   position: relative;
-  min-width: 96px;
+  min-width: 88px;
   height: 32px;
   padding: 0 14px;
   border: 0;
@@ -58,7 +61,7 @@
   font: inherit;
   font-size: 12px;
   font-weight: 600;
-  color: var(--lens-fg-secondary, var(--lens-fg-muted));
+  color: var(--lens-fg);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -149,7 +152,8 @@
 }
 .la-detail-by {
   font-size: 12px;
-  color: var(--lens-fg-muted);
+  font-weight: 500;
+  color: var(--lens-fg);
   margin-top: -4px;
 }
 
@@ -275,9 +279,9 @@
   text-overflow: ellipsis;
 }
 .la-lib-by {
-  font-weight: 400;
+  font-weight: 500;
   font-size: 11.5px;
-  color: var(--lens-fg-muted);
+  color: var(--lens-fg);
 }
 .la-lib-meta {
   display: flex;
@@ -286,7 +290,7 @@
   min-width: 0;
 }
 .la-lib-version {
-  color: var(--lens-fg-muted);
+  color: var(--lens-fg);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -397,7 +401,7 @@
   justify-content: center;
   font-size: 9px;
   font-weight: 700;
-  color: var(--lens-fg-muted);
+  color: var(--lens-fg);
   box-shadow: inset 0 0 0 1px currentColor;
 }
 .la-licence-plain {
@@ -406,7 +410,7 @@
   border-radius: 8px;
   background: rgb(var(--lens-ink) / 0.05);
   line-height: 17px;
-  color: var(--lens-fg-2, var(--lens-fg));
+  color: var(--lens-fg);
 }
 .la-licence-caveat {
   color: var(--la-caution);
@@ -490,7 +494,7 @@
 .la-shots-credit {
   flex: 1;
   min-width: 0;
-  color: var(--lens-fg-muted);
+  color: var(--lens-fg);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -526,7 +530,7 @@
   transform: scale(1.3);
 }
 .la-shots-count {
-  color: var(--lens-fg-muted);
+  color: var(--lens-fg);
   font-variant-numeric: tabular-nums;
   min-width: 28px;
   text-align: right;
