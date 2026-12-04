@@ -21,7 +21,7 @@ import { toDockResults } from "../search/dockAdapter";
 import { invoke } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { captureFlip, useLingering, type FlipCapture } from "../ui/motion";
+import { captureFlip, duration, useLingering, type FlipCapture } from "../ui/motion";
 import { createSearchCloseGlide } from "../dock/searchClose";
 import { shelfClose, shelfOpen, type ShelfEdge } from "../dock/shelf";
 import { attentionFor, useAttention } from "../dock/attention";
@@ -139,6 +139,19 @@ export const DockSurface: React.FC = () => {
   });
   const [settingsHost, setSettingsHost] = useState(MAIN_DOCK_LABEL);
   const settingsHere = settingsHostedBy(myLabel, settingsHost, settingsOpen);
+  // The Dock stays joined to Settings until Settings has folded back into it (--lens-dur-close):
+  // letting go at once put the Dock's top border and highlight under the closing Settings, a light
+  // line along the joint (tools/robust/dock-seam-motion.mjs). Reopening meanwhile keeps it joined.
+  const fusedNow = settingsHere && settingsDocked;
+  const [fusedTop, setFusedTop] = useState(fusedNow);
+  useEffect(() => {
+    if (fusedNow) {
+      setFusedTop(true);
+      return;
+    }
+    const t = window.setTimeout(() => setFusedTop(false), duration("close"));
+    return () => window.clearTimeout(t);
+  }, [fusedNow]);
   const settingsOpenRef = useRef(false);
   settingsOpenRef.current = settingsHere;
   const settingsOpenRawRef = useRef(false);
@@ -1102,7 +1115,7 @@ export const DockSurface: React.FC = () => {
 
       <nav
         ref={pillRef}
-        className={`dock-pill ${locked ? "is-locked" : ""} ${!dockVisible ? "is-hidden" : ""} ${settingsHere && settingsDocked ? "is-fused-top" : ""} ${dockSearchOpen ? "is-expanded-launcher" : ""} ${ctxMenu ? "is-menu-open" : ""}`}
+        className={`dock-pill ${locked ? "is-locked" : ""} ${!dockVisible ? "is-hidden" : ""} ${fusedTop || fusedNow ? "is-fused-top" : ""} ${dockSearchOpen ? "is-expanded-launcher" : ""} ${ctxMenu ? "is-menu-open" : ""}`}
         aria-label="Dock"
         data-finding={dockKeys.find ? "" : undefined}
         onKeyDown={dockKeys.onKeyDown}
