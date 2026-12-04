@@ -113,7 +113,7 @@ export const SnipCard: React.FC<{ demo?: SnipStatus }> = ({ demo }) => {
           </Row>
           <Row
             label="One-key snip"
-            desc={s.oneKey ? `Press ${s.oneKey} to snip. While Lens Snip is on, ${s.oneKey} does nothing else in other apps.` : "Snip with a single key, like the Home key people often give Snipping Tool."}
+            desc={s.oneKey ? `Press ${s.oneKey} to snip. While Lens Snip is on, ${s.oneKey} does nothing else in other apps.` : "Start a snip with one key, like Home."}
           >
             <Chips value={s.oneKey} options={ONE_KEY} label="One-key snip" onPick={(v) => save({ oneKey: v })} />
           </Row>

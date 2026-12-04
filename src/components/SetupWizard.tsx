@@ -41,11 +41,12 @@ import { lensAppIconUrl } from "../icons/lensApps";
 import { toast } from "../ui/toastBus";
 import { oops } from "../ui/oops";
 import { snipSetSettings, snipStatus } from "../snip/api";
+import { logFail } from "../failsafe/calls";
 import "../snip/snip.css";
 
 /** One-key snip choices offered with "Use Lens Snip for screenshots" (src-tauri/src/snip/onekey.rs). */
 const SNIP_KEYS: [string, string][] = [
-  ["", "None"],
+  ["", "Off"],
   ["Home", "Home"],
   ["End", "End"],
   ["Insert", "Insert"],
@@ -305,7 +306,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
       // Lens Snip has its own settings file: on, Print Screen, and the one key if picked.
       snipStatus()
         .then((st) => snipSetSettings({ ...st.settings, enabled: true, printScreen: true, oneKey: choices.snipKey ?? st.settings.oneKey }))
-        .catch((e) => toast.error(`Couldn't turn on Lens Snip. ${String(e)}`));
+        .catch((e) => (logFail("Setup", "turn on Lens Snip")(e), toast.error("Couldn't turn on Lens Snip. Try again in Settings › Theme & Look › Snip.")));
     }
     if (desktopIcon && !iconAlreadyOn) setDesktopIcon(true).catch((e) => toast.error(`Couldn't put Lens Apps on the desktop. ${String(e)}`));
     onFinish();

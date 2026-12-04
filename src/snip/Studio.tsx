@@ -29,6 +29,8 @@ import { failLine, logFail } from "../failsafe/calls";
 import type { AiStatus } from "../ai/contract";
 
 const COLORS = ["#ef4444", "#f59e0b", "#22c55e", "#3b82f6", "#a855f7", "#fafafa", "#09090b"];
+const COLOR_NAMES = ["red", "orange", "green", "blue", "purple", "white", "black"];
+const colorName = (c: string) => COLOR_NAMES[COLORS.indexOf(c)] ?? c;
 
 // Eight tools in the bar; the rest wait under More (their letter keys always work).
 const TOOLS: { id: Tool; icon: React.ReactNode; label: string; key: string; main?: boolean }[] = [
@@ -543,7 +545,7 @@ export const Studio: React.FC<StudioProps> = ({ info, settings, ai, area, fill, 
               <span className="snip-menu snip-palette" role="group" aria-label="Colour and line width">
                 <span className="row">
                   {COLORS.map((c) => (
-                    <button key={c} type="button" data-weight="medium" className={`snip-color ${color === c ? "on" : ""}`} style={{ background: c }} aria-label={`Colour ${c}`} aria-pressed={color === c} onClick={() => setColor(c)} />
+                    <button key={c} type="button" data-weight="medium" className={`snip-color ${color === c ? "on" : ""}`} style={{ background: c }} aria-label={`Colour ${colorName(c)}`} aria-pressed={color === c} onClick={() => setColor(c)} />
                   ))}
                 </span>
                 <span className="row">
