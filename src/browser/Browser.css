@@ -1770,7 +1770,7 @@
 /* ---------- Polish pass, 4 Dec 2026 (Campton) ----------
    Fields sit in a dark rounded well (a recess: darkest surface, hairline, soft inner shade), the way
    the reference search pill feels. Tiles are raised grey keys: a solid plate a step lighter than the
-   pane, a faint top highlight and a darker bottom edge, and they sink 1 px when pressed. The address
+   pane, a faint top highlight and a darker bottom edge; the shared press (medium) sinks them on click. The address
    bar is a see-through tint with a top highlight (never a backdrop blur: DESIGN §7 budgets), and
    it stops growing at 680 px so the top row keeps empty room on both sides to drag the window. Rows
    get 32 px and blocks 10 px so nothing reads cramped. */
@@ -1800,18 +1800,11 @@
   background: color-mix(in srgb, var(--lb-tint) 6%, var(--lb-key));
   box-shadow: var(--lb-key-edge);
   cursor: pointer;
-  transition: background var(--lens-dur-fast, 120ms) var(--lens-ease-out, ease-out), transform var(--lens-dur-fast, 120ms) var(--lens-ease-out, ease-out);
 }
 .lb-htile:hover { background: color-mix(in srgb, var(--lb-tint) 8%, var(--lb-key-hover)); }
-.lb-htile:active {
-  transform: translateY(1px);
-  background: color-mix(in srgb, var(--lb-tint) 4%, var(--lens-bg-surface));
-  box-shadow: inset 0 1px 2px var(--lb-shade), inset 0 0 0 1px var(--lens-border);
-}
 .lb-htile.is-active { box-shadow: var(--lb-key-edge), inset 0 0 0 1px var(--lens-border-strong); }
 .lb-side.is-home .lb-htiles { gap: 6px; }
 .lb-side.is-home .lb-htile { height: 40px; border-radius: 11px; }
-@media (prefers-reduced-motion: reduce) { .lb-htile, .lb-htile:active { transition: none; transform: none; } }
 
 /* The address bar: frosted, centred, never wall to wall, so the top row has room to drag. */
 .lb-top:not(.lb-top-compact) > .lb-addr { flex: 0 1 680px; margin: 0 auto; }
