@@ -1,13 +1,13 @@
 // The pre-save studio: everything you can do with a snip before it's saved — annotate, redact
 // (with local OCR suggestions), copy text, translate in place, beautify — then one key to copy,
-// save, pin, put on the Shelf, paste to Claude, ask, share or hand to an app.
+// save, pin, keep in the Lens clipboard, paste to Claude, ask, or hand to an app.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowUpRight, Check, Copy, Crop, Droplets, Eraser, Grid3x3, GripVertical, Highlighter, Languages, ListOrdered, MousePointer2,
+  ArrowUpRight, Check, ChevronDown, Copy, Crop, Droplets, Eraser, Grid3x3, GripVertical, Highlighter, Languages, ListOrdered, MoreHorizontal, MousePointer2,
   PenLine, Redo2, ShieldCheck, Sparkles, Square, SunDim, TextCursor, Type, Undo2, X,
 } from "lucide-react";
 import type { Analysis, RecentTarget, SnipInfo, SnipSettings, WindowInfo } from "./api";
-import { snipExport, snipOpenIn, snipRecent, snipRunningApps, snipShare, snipToClaude } from "./api";
+import { snipExport, snipOpenIn, snipRecent, snipRunningApps, snipToClaude } from "./api";
 import { ACTIONS, disabledReason, initialFocus, onKey, type ActionId } from "./actions";
 import { editingDoc, empty, hiddenBy, isRedacted, newId, nextStep, redactedLines, redactionCount, reduce, TOOL_KEYS, type Doc, type History, type Shape, type Tool } from "./annotations";
 import { keyTargetOf, routeKey } from "./keys";
@@ -30,19 +30,20 @@ import type { AiStatus } from "../ai/contract";
 
 const COLORS = ["#ef4444", "#f59e0b", "#22c55e", "#3b82f6", "#a855f7", "#fafafa", "#09090b"];
 
-const TOOLS: { id: Tool; icon: React.ReactNode; label: string; key: string }[] = [
-  { id: "select", icon: <MousePointer2 size={15} />, label: "Select", key: "V" },
-  { id: "livetext", icon: <TextCursor size={15} />, label: "Select text", key: "L" },
-  { id: "arrow", icon: <ArrowUpRight size={15} />, label: "Arrow", key: "A" },
-  { id: "box", icon: <Square size={15} />, label: "Box", key: "R" },
-  { id: "highlight", icon: <Highlighter size={15} />, label: "Highlight", key: "H" },
-  { id: "text", icon: <Type size={15} />, label: "Text", key: "T" },
-  { id: "step", icon: <ListOrdered size={15} />, label: "Numbered step", key: "N" },
-  { id: "pixelate", icon: <Grid3x3 size={15} />, label: "Pixelate", key: "P" },
-  { id: "blur", icon: <Droplets size={15} />, label: "Blur", key: "B" },
-  { id: "spotlight", icon: <SunDim size={15} />, label: "Spotlight", key: "S" },
-  { id: "pen", icon: <PenLine size={15} />, label: "Pen", key: "D" },
-  { id: "crop", icon: <Crop size={15} />, label: "Crop", key: "C" },
+// Eight tools in the bar; the rest wait under More (their letter keys always work).
+const TOOLS: { id: Tool; icon: React.ReactNode; label: string; key: string; main?: boolean }[] = [
+  { id: "select", icon: <MousePointer2 size={18} />, label: "Select", key: "V", main: true },
+  { id: "arrow", icon: <ArrowUpRight size={18} />, label: "Arrow", key: "A", main: true },
+  { id: "box", icon: <Square size={18} />, label: "Box", key: "R", main: true },
+  { id: "text", icon: <Type size={18} />, label: "Text", key: "T", main: true },
+  { id: "highlight", icon: <Highlighter size={18} />, label: "Highlight", key: "H", main: true },
+  { id: "pen", icon: <PenLine size={18} />, label: "Pen", key: "D", main: true },
+  { id: "blur", icon: <Droplets size={18} />, label: "Blur", key: "B", main: true },
+  { id: "crop", icon: <Crop size={18} />, label: "Crop", key: "C", main: true },
+  { id: "livetext", icon: <TextCursor size={18} />, label: "Select text", key: "L" },
+  { id: "step", icon: <ListOrdered size={18} />, label: "Numbered step", key: "N" },
+  { id: "pixelate", icon: <Grid3x3 size={18} />, label: "Pixelate", key: "P" },
+  { id: "spotlight", icon: <SunDim size={18} />, label: "Spotlight", key: "S" },
 ];
 
 const BEAUTIFY = [
@@ -93,6 +94,22 @@ export const Studio: React.FC<StudioProps> = ({ info, settings, ai, area, fill, 
   const [img, setImg] = useState<HTMLImageElement | null>(null);
   const [preview, setPreview] = useState<string>(info.png);
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const [stageBox, setStageBox] = useState<{ w: number; h: number } | null>(null);
+  // One small menu open at a time: the colours, the extra tools, or the extra actions.
+  const [menu, setMenu] = useState<null | "colors" | "tools" | "actions">(null);
+  const toggle = (m: "colors" | "tools" | "actions") => setMenu((o) => (o === m ? null : m));
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(([e]) => {
+      const { width, height } = e.contentRect;
+      // contentRect is inside the stage's 12 px padding: exactly the room the image has.
+      setStageBox((b) => (b && Math.abs(b.w - width) < 1 && Math.abs(b.h - height) < 1 ? b : { w: width, h: height }));
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const run = useAiRequest();
   const doc: Doc = hist.doc;
   const ocrReady = analysis !== null;
@@ -203,9 +220,16 @@ export const Studio: React.FC<StudioProps> = ({ info, settings, ai, area, fill, 
     async (id: ActionId) => {
       try {
         switch (id) {
-          case "copy":
-          case "save":
           case "shelf": {
+            // "Clipboard": copy it now, and keep it on the Lens Shelf to paste again later.
+            await snipExport({ id: info.id, png: png(), action: "copy", ocrText, title: info.sourceTitle || undefined });
+            await snipExport({ id: info.id, png: png(), action: "shelf", ocrText, title: info.sourceTitle || undefined });
+            markDone(id);
+            flash("Copied, and kept in your Lens clipboard for later");
+            break;
+          }
+          case "copy":
+          case "save": {
             const r = await snipExport({ id: info.id, png: png(), action: id, ocrText, title: info.sourceTitle || undefined });
             markDone(id);
             flash(r.path && id === "save" ? `Saved — ${r.path}` : r.message);
@@ -220,11 +244,6 @@ export const Studio: React.FC<StudioProps> = ({ info, settings, ai, area, fill, 
             markDone(id);
             flash(`Copied ${ocrText.length.toLocaleString()} characters of text`);
             break;
-          case "share": {
-            const r = await snipShare(info.id, png());
-            flash(r.message);
-            break;
-          }
           default:
             setPopover((p) => (p === id ? null : (id as Popover)));
         }
@@ -241,7 +260,8 @@ export const Studio: React.FC<StudioProps> = ({ info, settings, ai, area, fill, 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
-        if (textAt) setTextAt(null);
+        if (menu) setMenu(null);
+        else if (textAt) setTextAt(null);
         else if (popover) setPopover(null);
         else if (textSel) setSel(null);
         else onClose();
@@ -432,13 +452,17 @@ export const Studio: React.FC<StudioProps> = ({ info, settings, ai, area, fill, 
   const consent = run.steps.find((s) => s.state === "awaiting");
 
   // ---- layout ---------------------------------------------------------------------------------
-  const panelW = 280;
-  const maxStageW = Math.max(320, area.w - panelW - 48);
-  const maxStageH = Math.max(200, area.h - 48 - 56 - 48);
+  // The editor window can be resized down to 640 × 420 (tauri.conf.json). Below 960 px the side
+  // panel narrows; the bars wrap rather than squeeze, so nothing is crushed or pushed out of the
+  // window (B-170). The image fits the stage as it really is (measured, not guessed).
+  const compact = area.w < 960;
+  const panelW = compact ? 232 : 280;
+  const maxStageW = stageBox ? Math.max(120, stageBox.w) : Math.max(320, area.w - panelW - 24);
+  const maxStageH = stageBox ? Math.max(80, stageBox.h) : Math.max(200, area.h - 48 - 52 - 24);
   const scale = Math.min(1, maxStageW / W, maxStageH / H);
   const stageCss = { w: Math.round(W * scale), h: Math.round(H * scale) };
-  const studioW = fill ? area.w : Math.min(area.w, Math.max(720, stageCss.w + panelW + 48));
-  const studioH = fill ? area.h : Math.min(area.h, Math.max(480, stageCss.h + 48 + 56 + 48));
+  const studioW = fill ? area.w : Math.min(area.w, Math.max(640, stageCss.w + panelW + 24));
+  const studioH = fill ? area.h : Math.min(area.h, Math.max(420, stageCss.h + 48 + 52 + 24));
   const left = fill ? area.x : area.x + (area.w - studioW) / 2;
   const top = fill ? area.y : area.y + (area.h - studioH) / 2;
   const chips = useMemo(() => (ocrReady ? magicChips(ocrText, navigator.language || "en", avail.aiOn) : []), [ocrReady, ocrText, avail.aiOn]);
@@ -467,62 +491,82 @@ export const Studio: React.FC<StudioProps> = ({ info, settings, ai, area, fill, 
     e.dataTransfer.setData("text/uri-list", url);
   };
 
-  const recentChip = (t: RecentTarget) => async () => {
-    try {
-      const r =
-        t.kind === "claude"
-          ? await snipToClaude({ id: info.id, png: png(), ocrText, target: "desktop" })
-          : t.kind === "share"
-            ? await snipShare(info.id, png())
-            : await snipOpenIn(info.id, png(), t.exe ?? "");
-      flash(r.message);
-    } catch (e) {
-      flash(String(e));
-    }
-  };
-
   return (
     <>
       {fill ? null : <div className="snip-studio-backdrop" onPointerDown={() => popover && setPopover(null)} />}
-      <div className={`snip-studio${fill ? " fill" : ""}`} style={{ left, top, width: studioW, height: studioH }} role="dialog" aria-label="Lens Snip studio">
+      <div className={`snip-studio${fill ? " fill" : ""}${compact ? " compact" : ""}`} style={{ left, top, width: studioW, height: studioH }} role="dialog" aria-label="Lens Snip studio">
         <div className="snip-toolbar" role="toolbar" aria-label="Annotate">
-          {TOOLS.map((t) => (
+          {TOOLS.filter((t) => t.main).map((t) => (
             <Tip key={t.id} text={`${t.label} (${t.key})`} below>
               <button type="button" className={`snip-btn icon ${tool === t.id ? "on" : ""}`} data-weight="medium" aria-label={t.label} aria-pressed={tool === t.id} aria-keyshortcuts={t.key} disabled={!editable} onClick={() => pickTool(t.id)}>
                 {t.icon}
               </button>
             </Tip>
           ))}
+          <span className="snip-menu-wrap">
+            {(() => {
+              const extra = TOOLS.find((t) => !t.main && t.id === tool);
+              return (
+                <Tip text={menu === "tools" ? "" : extra ? `${extra.label} (${extra.key})` : "More tools"} below>
+                  <button type="button" className={`snip-btn icon ${extra ? "on" : ""}`} data-weight="medium" aria-label="More tools" aria-haspopup="menu" aria-expanded={menu === "tools"} disabled={!editable} onClick={() => toggle("tools")}>
+                    {extra ? extra.icon : <MoreHorizontal size={18} />}
+                  </button>
+                </Tip>
+              );
+            })()}
+            {menu === "tools" ? (
+              <span className="snip-menu" role="menu" aria-label="More tools">
+                {TOOLS.filter((t) => !t.main).map((t) => (
+                  <button key={t.id} type="button" role="menuitemradio" aria-checked={tool === t.id} className={`snip-menu-item ${tool === t.id ? "on" : ""}`} onClick={() => (pickTool(t.id), setMenu(null))}>
+                    {t.icon}
+                    <span>{t.label}</span>
+                    <kbd>{t.key}</kbd>
+                  </button>
+                ))}
+                <span className="snip-menu-sep" />
+                <button type="button" role="menuitem" className="snip-menu-item" disabled={!doc.shapes.length && !doc.crop} onClick={() => (setHist((h) => reduce(h, { type: "clear" })), setMenu(null))}>
+                  <Eraser size={18} />
+                  <span>Clear all marks</span>
+                </button>
+              </span>
+            ) : null}
+          </span>
           <span className="sep" />
-          {COLORS.map((c) => (
-            <button key={c} type="button" data-weight="medium" className={`snip-color ${color === c ? "on" : ""}`} style={{ background: c }} aria-label={`Colour ${c}`} onClick={() => setColor(c)} />
-          ))}
-          <span className="sep" />
-          <Tip text="Line width" below>
-            <button data-weight="medium" type="button" className="snip-btn" onClick={() => setWidth((w) => (w >= 8 ? 2 : w + 2))} aria-label={`Line width ${width}`}>
-              {width}px
-            </button>
-          </Tip>
+          <span className="snip-menu-wrap">
+            <Tip text={menu === "colors" ? "" : "Colour and line width"} below>
+              <button type="button" data-weight="medium" className="snip-btn snip-ink" aria-label="Colour and line width" aria-haspopup="true" aria-expanded={menu === "colors"} onClick={() => toggle("colors")}>
+                <span className="snip-color on" style={{ background: color }} />
+                <ChevronDown size={14} />
+              </button>
+            </Tip>
+            {menu === "colors" ? (
+              <span className="snip-menu snip-palette" role="group" aria-label="Colour and line width">
+                <span className="row">
+                  {COLORS.map((c) => (
+                    <button key={c} type="button" data-weight="medium" className={`snip-color ${color === c ? "on" : ""}`} style={{ background: c }} aria-label={`Colour ${c}`} aria-pressed={color === c} onClick={() => setColor(c)} />
+                  ))}
+                </span>
+                <span className="row">
+                  {[2, 4, 6, 8].map((w) => (
+                    <button key={w} type="button" className={`snip-width ${width === w ? "on" : ""}`} aria-label={`Line width ${w}`} aria-pressed={width === w} onClick={() => setWidth(w)}>
+                      <span style={{ height: w, background: color }} />
+                    </button>
+                  ))}
+                </span>
+              </span>
+            ) : null}
+          </span>
           <Tip text="Undo (Ctrl+Z)" below>
             <button type="button" className="snip-btn icon" data-weight="medium" aria-label="Undo" disabled={!hist.past.length} onClick={() => setHist((h) => reduce(h, { type: "undo" }))}>
-              <Undo2 size={15} />
+              <Undo2 size={18} />
             </button>
           </Tip>
           <Tip text="Redo (Ctrl+Y)" below>
             <button type="button" className="snip-btn icon" data-weight="medium" aria-label="Redo" disabled={!hist.future.length} onClick={() => setHist((h) => reduce(h, { type: "redo" }))}>
-              <Redo2 size={15} />
-            </button>
-          </Tip>
-          <Tip text="Clear all marks" below>
-            <button type="button" className="snip-btn icon" data-weight="medium" aria-label="Clear" disabled={!doc.shapes.length && !doc.crop} onClick={() => setHist((h) => reduce(h, { type: "clear" }))}>
-              <Eraser size={15} />
+              <Redo2 size={18} />
             </button>
           </Tip>
           <span className="grow" data-tauri-drag-region />
-          <span className="snip-title" data-tauri-drag-region>
-            {info.sourceApp ? `${info.sourceApp} · ` : ""}
-            {info.w} × {info.h}
-          </span>
           <Tip text="New snip" below>
             <button type="button" className="snip-btn" data-weight="medium" onClick={onNew}>
               New
@@ -530,14 +574,14 @@ export const Studio: React.FC<StudioProps> = ({ info, settings, ai, area, fill, 
           </Tip>
           <Tip text="Close (Esc)" below>
             <button type="button" className="snip-btn icon" data-weight="medium" aria-label="Close" onClick={onClose}>
-              <X size={15} />
+              <X size={18} />
             </button>
           </Tip>
         </div>
 
         {/* Text in the screenshot that reads as instructions to an AI (set aside before any model sees it). */}
         <SafetyFlagBanners sources={["snip"]} />
-        <div className="snip-stage">
+        <div className="snip-stage" ref={stageRef} onPointerDown={() => menu && setMenu(null)}>
           <div className="snip-canvas-wrap" style={{ width: editable ? stageCss.w : undefined }}>
             <img src={preview} alt="Snip preview" draggable={false} style={editable ? { width: stageCss.w, height: stageCss.h } : { maxWidth: stageCss.w, maxHeight: stageCss.h, objectFit: "contain" }} />
             {editable ? (
@@ -736,13 +780,13 @@ export const Studio: React.FC<StudioProps> = ({ info, settings, ai, area, fill, 
         </aside>
 
         <div className="snip-actions" role="toolbar" aria-label="Snip actions">
-          {ACTIONS.map((a, i) => {
+          {ACTIONS.map((a, i) => ({ a, i })).filter(({ a }) => a.main).map(({ a, i }) => {
             const why = disabledReason(a.id, avail);
             return (
-              <Tip key={a.id} text={why ?? a.hint}>
+              <Tip key={a.id} text={`${why ?? a.hint} · ${a.key}`}>
                 <button
                   type="button"
-                  className={`snip-chip ${focus === i ? "focus" : ""} ${done.has(a.id) ? "done" : ""}`}
+                  className={`snip-chip ${a.id === "copy" ? "primary" : ""} ${focus === i ? "focus" : ""} ${done.has(a.id) ? "done" : ""}`}
                   data-weight={a.id === "copy" || a.id === "save" ? "heavy" : "medium"}
                   disabled={!!why}
                   aria-keyshortcuts={a.key}
@@ -751,20 +795,50 @@ export const Studio: React.FC<StudioProps> = ({ info, settings, ai, area, fill, 
                     void runAction(a.id);
                   }}
                 >
-                  <span className="k">{done.has(a.id) ? <Check size={12} /> : a.key}</span>
+                  {done.has(a.id) ? <Check size={16} /> : null}
                   {a.label}
                 </button>
               </Tip>
             );
           })}
-          {recent.length && studioW >= 1056 ? <span className="sep" /> : null}
-          {recent.slice(0, Math.max(0, Math.floor((studioW - 960) / 96))).map((t) => (
-            <Tip key={t.id} text={t.kind === "share" ? "Open the share sheet" : `Copy and bring ${t.label} forward — you press Send`}>
-              <button type="button" className="snip-recent" data-weight="light" onClick={recentChip(t)}>
-                {t.label}
-              </button>
-            </Tip>
-          ))}
+          <span className="snip-menu-wrap">
+            <button
+              type="button"
+              className={`snip-chip ${ACTIONS[focus] && !ACTIONS[focus].main ? "focus" : ""}`}
+              data-weight="medium"
+              aria-haspopup="menu"
+              aria-expanded={menu === "actions"}
+              onClick={() => toggle("actions")}
+            >
+              More
+              <ChevronDown size={16} />
+            </button>
+            {menu === "actions" ? (
+              <span className="snip-menu up" role="menu" aria-label="More actions">
+                {ACTIONS.map((a, i) => ({ a, i })).filter(({ a }) => !a.main).map(({ a, i }) => {
+                  const why = disabledReason(a.id, avail);
+                  return (
+                    <button
+                      key={a.id}
+                      type="button"
+                      role="menuitem"
+                      className={`snip-menu-item ${focus === i ? "on" : ""}`}
+                      disabled={!!why}
+                      onClick={() => {
+                        setFocus(i);
+                        setMenu(null);
+                        void runAction(a.id);
+                      }}
+                    >
+                      {done.has(a.id) ? <Check size={16} /> : null}
+                      <span>{why ?? a.label}</span>
+                      <kbd>{a.key}</kbd>
+                    </button>
+                  );
+                })}
+              </span>
+            ) : null}
+          </span>
         </div>
 
         {toast ? (

@@ -223,11 +223,16 @@ pub fn studio_placement(monitors: &[Monitor], snip: &Rect, img_w: u32, img_h: u3
     let s = if m.scale.is_finite() && m.scale > 0.0 { m.scale } else { 1.0 };
     let (mw, mh) = (m.rect.w as f64 / s, m.rect.h as f64 / s);
     let (max_w, max_h) = (mw * 0.92, mh * 0.88);
-    let (panel, side, bars) = (280.0, 48.0, 152.0);
+    // The window hugs the snip (Campton, 2026-12-04: "control window size with size of
+    // screenshot"): the image plus the side panel, a 12 px margin round the image, the toolbar
+    // (48) and the actions bar (52). Under 960 px wide the editor uses its narrow 232 px panel
+    // (Studio.tsx `compact`). Never below the editor's minimum, 640 × 420 (tauri.conf.json).
+    let (side, bars) = (24.0, 124.0);
     let (iw, ih) = (img_w.max(1) as f64, img_h.max(1) as f64);
-    let k = 1f64.min((max_w - panel - side).max(320.0) / iw).min((max_h - bars).max(200.0) / ih);
-    let w = (iw * k + panel + side).max(760.0).min(max_w);
-    let h = (ih * k + bars).max(520.0).min(max_h);
+    let k = 1f64.min((max_w - 280.0 - side).max(320.0) / iw).min((max_h - bars).max(200.0) / ih);
+    let panel = if iw * k + 280.0 + side < 960.0 { 232.0 } else { 280.0 };
+    let w = (iw * k + panel + side).max(640.0).min(max_w);
+    let h = (ih * k + bars).max(420.0).min(max_h);
     let (pw, ph) = ((w * s).round() as i32, (h * s).round() as i32);
     Rect::new(m.rect.x + (m.rect.w - pw) / 2, m.rect.y + (m.rect.h - ph) / 2, pw, ph)
 }
@@ -401,7 +406,7 @@ mod tests {
         // A small snip on the 150 % display: the minimum window, in that display's pixels.
         let p = studio_placement(&mons, &Rect::new(-1500, 0, 200, 100), 200, 100);
         assert!(mons[1].rect.contains_rect(&p), "{p:?}");
-        assert_eq!((p.w, p.h), (1140, 780));
+        assert_eq!((p.w, p.h), (960, 630));
         // A full-screen snip is capped to 92 % × 88 % of the display.
         let p = studio_placement(&mons, &Rect::new(0, 0, 1920, 1080), 1920, 1080);
         assert!(p.w <= (1920.0f64 * 0.92).round() as i32 && p.w > 1600, "{p:?}");
