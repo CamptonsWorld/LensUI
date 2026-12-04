@@ -19,6 +19,11 @@ pub const EVT_DO: &str = "pet://do";
 /// Lab state for the pet windows: `{ "on": bool, "map": bool }`.
 pub const EVT_LAB: &str = "pet://lab";
 
+/// The Dock slid away or came back: `{ "shown": bool }` (docs/plans/pets.md §12.2).
+pub const EVT_DOCK: &str = "pet://dock";
+/// A sample bubble from the lab: `{ "app": str, "title": str }` (§12.3).
+pub const EVT_NOTIFY: &str = "pet://notify";
+
 /// Moves the page knows (src/pets/life/behaviour.ts PET_COMMANDS). Anything else is refused here.
 pub const MOVES: &[&str] = &["dock", "tuck", "climb", "walk", "run", "fall", "sleep", "wave", "home"];
 
@@ -32,6 +37,16 @@ pub struct Lab {
 static LAB: Mutex<Option<Lab>> = Mutex::new(None);
 /// Per pet window: true = behind the Dock.
 static BEHIND: Mutex<Option<HashMap<String, bool>>> = Mutex::new(None);
+
+static DOCK_SHOWN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+/// The watcher showed or hid the Dock: the pet windows follow it.
+pub fn dock_shown(app: &AppHandle, shown: bool) {
+    DOCK_SHOWN.store(shown, std::sync::atomic::Ordering::Relaxed);
+    for label in app.webview_windows().into_keys().filter(|l| super::is_pet_label(l)) {
+        let _ = app.emit_to(label.as_str(), EVT_DOCK, serde_json::json!({ "shown": shown }));
+    }
+}
 
 pub fn lab() -> Option<Lab> {
     *LAB.lock().unwrap_or_else(|e| e.into_inner())
@@ -175,11 +190,24 @@ pub(crate) fn pet_lab_state(app: AppHandle) -> LabState {
     state_of(&app)
 }
 
-/// Lab state for a pet window that just loaded.
+/// Lab state for a pet window that just loaded, and whether the Dock is showing.
 #[tauri::command]
 pub(crate) fn pet_lab_peek() -> serde_json::Value {
     let l = lab();
-    serde_json::json!({ "on": l.is_some(), "map": l.map(|l| l.map).unwrap_or(false) })
+    serde_json::json!({
+        "on": l.is_some(),
+        "map": l.map(|l| l.map).unwrap_or(false),
+        "dockShown": DOCK_SHOWN.load(std::sync::atomic::Ordering::Relaxed),
+    })
+}
+
+/// Shows a sample bubble on the pet, so you see what a notification looks like (Pet lab, "Show me").
+#[tauri::command]
+pub(crate) fn pet_notify_sample(app: AppHandle) {
+    let payload = serde_json::json!({ "app": "Lens", "title": "Your timer is done" });
+    for label in app.webview_windows().into_keys().filter(|l| super::is_pet_label(l)) {
+        let _ = app.emit_to(label.as_str(), EVT_NOTIFY, payload.clone());
+    }
 }
 
 /// Asks the pet to do one move (dock, tuck, climb, walk, run, fall, sleep, wave, home).

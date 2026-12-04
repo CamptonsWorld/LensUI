@@ -21,6 +21,7 @@ import { sanitizePetSpec } from "../pets/art/validate";
 import { STARTER_PETS, starterById } from "../pets/art/starters";
 import { AI_EVENT, presenceFromEvent } from "../pets/life/magicLink";
 import { AWAY_MS } from "../pets/life/visibility";
+import { NoticeQueue, newAttention, wants, type Notice } from "../pets/life/notices";
 import { PRESENCE_EVENT } from "../lensmagic/agent/presence";
 import {
   createDesk, deskCommand, HEARTBEAT_MS, hitRect, menuActions, menuSize, placeMenu, sameRect, settleDown, setDeskPet, tickDesk,
@@ -138,6 +139,11 @@ export const PetSurface: React.FC = () => {
     orb: false,
     labMap: false,
     mapKey: "",
+    /** The Dock is showing (pet://dock); hidden, a pet on it sinks with it (pets.md §12.2). */
+    dockShown: true,
+    /** Notice bubbles waiting (pets.md §12.3), and who was asking for attention last time. */
+    notices: new NoticeQueue(),
+    asking: new Set<string>(),
     poke: () => {},
     report: (_force?: boolean) => {},
     takeSettings: (_c: PetConfig | null | undefined, _reload?: boolean) => {},
@@ -256,7 +262,7 @@ export const PetSurface: React.FC = () => {
       const env = L.reduced && !L.env.reducedMotion ? { ...L.env, reducedMotion: true } : L.env;
       const scale = window.devicePixelRatio || L.world.scale || 1;
       const hover = L.hover ? { hover: L.hover, hoverMs: Date.now() - L.hover.since } : {};
-      const f = tickDesk(L.desk, { settings: L.settings, env, world: { ...L.world, scale }, magic: L.magic, now: Date.now() }, { ...L.pointer, ...hover });
+      const f = tickDesk(L.desk, { settings: L.settings, env, world: { ...L.world, scale }, magic: L.magic, now: Date.now(), dockHidden: !L.dockShown }, { ...L.pointer, ...hover });
       L.pointer = L.pointer.dragTo ? { dragTo: L.pointer.dragTo } : {};
       L.frame = f;
       sizeCanvas();
@@ -369,6 +375,31 @@ export const PetSurface: React.FC = () => {
         poke();
       }),
       listen<{ on?: unknown; map?: unknown }>("pet://lab", (e) => takeLab(e.payload)),
+      listen<{ shown?: unknown }>("pet://dock", (e) => {
+        L.dockShown = e.payload?.shown !== false;
+        poke();
+      }),
+      // Bubbles (pets.md §12.3): Lens's own notifications (already quiet under Do Not Disturb), apps that start
+      // asking for attention, and the lab's sample. Only the app's name and the title, never the body.
+      listen<{ appName?: unknown; title?: unknown }>("lens://notification", (e) => {
+        const app = typeof e.payload?.appName === "string" ? e.payload.appName : "Lens";
+        const title = typeof e.payload?.title === "string" ? e.payload.title : "";
+        notice({ app, title, source: "lens" });
+      }),
+      listen<{ apps?: { exePath: string; processName: string }[] }>("lens://dock-attention", (e) => {
+        const apps = Array.isArray(e.payload?.apps) ? e.payload.apps.filter((a) => typeof a?.exePath === "string" && typeof a?.processName === "string") : [];
+        const { names, now } = newAttention(L.asking, apps);
+        L.asking = now;
+        if (!names.length) return;
+        invoke<boolean>("get_dnd_cmd")
+          .then((dnd) => {
+            if (!dnd) for (const app of names) notice({ app, title: "Wants your attention", source: "app" });
+          })
+          .catch(quiet);
+      }),
+      listen<{ app?: unknown; title?: unknown }>("pet://notify", (e) => {
+        notice({ app: typeof e.payload?.app === "string" ? e.payload.app : "Lens", title: typeof e.payload?.title === "string" ? e.payload.title : "", source: "sample" });
+      }),
       listen<{ id?: unknown }>("pet://preview", (e) => {
         // A preview that replaced the adopted pet's file: show the new look.
         if (L.settings?.active && e.payload?.id === L.settings.active) usePet(L.settings.active, true);
@@ -400,6 +431,28 @@ export const PetSurface: React.FC = () => {
       ),
     ];
 
+    let noticeTimer = 0;
+    function showNotice() {
+      window.clearTimeout(noticeTimer);
+      const now = Date.now();
+      const text = L.notices.next(now);
+      if (text) {
+        setSaid(text);
+        L.pointer.petted = true; // it turns to you and leans in
+        poke();
+      }
+      const due = L.notices.dueIn(now);
+      if (due !== null) noticeTimer = window.setTimeout(showNotice, Math.max(due, SAID_MS));
+    }
+
+    function notice(n: Notice) {
+      if (!wants(L.settings?.notify ?? "lens", n.source)) return;
+      // Hidden (full screen, a game, a meeting, put away): nothing to say it with; the Notification Center has it.
+      if (n.source !== "sample" && !L.frame?.draw) return;
+      L.notices.push(n);
+      showNotice();
+    }
+
     function takeLab(p: { on?: unknown; map?: unknown } | null | undefined) {
       const on = p?.on === true;
       const map = on && p?.map === true;
@@ -409,7 +462,12 @@ export const PetSurface: React.FC = () => {
       setLab({ on, map });
       poke();
     }
-    invoke<{ on?: unknown; map?: unknown }>("pet_lab_peek").then(takeLab).catch(quiet);
+    invoke<{ on?: unknown; map?: unknown; dockShown?: unknown }>("pet_lab_peek")
+      .then((p) => {
+        L.dockShown = p?.dockShown !== false;
+        takeLab(p);
+      })
+      .catch(quiet);
 
     invoke<RustPetEnv>("pet_env").then((env) => {
       if (alive && env) {
@@ -431,6 +489,7 @@ export const PetSurface: React.FC = () => {
       alive = false;
       stop();
       window.clearInterval(beat);
+      window.clearTimeout(noticeTimer);
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("resize", onResize);
       mq?.removeEventListener?.("change", onMotion);

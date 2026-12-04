@@ -26,6 +26,10 @@ import {
   importCodex,
   importPetText,
   LAYER_COPY,
+  NOTIFY_COPY,
+  NOTIFY_OPTIONS,
+  REACH_CARDS,
+  REACH_LEVEL,
   LEVEL_COPY,
   LEVEL_OPTIONS,
   parseSoul,
@@ -233,6 +237,17 @@ export const PetsPage: React.FC<PageProps> = ({ section, config, updateConfig })
           <p className="pets-line">{LEVEL_COPY[settings.level]}</p>
           {calm && <p className="pets-line pets-calm">{calm}</p>}
         </div>
+        <Row label="Where it roams" desc={(REACH_CARDS.find((c) => c.id === settings.reach) ?? REACH_CARDS[0]).line}>
+          <Segmented
+            label="Where it roams"
+            value={settings.reach}
+            options={REACH_CARDS.map((c) => ({ id: c.id, label: c.label }))}
+            onChange={(v) => patch({ reach: v, level: settings.level === "off" ? settings.level : REACH_LEVEL[v] })}
+          />
+        </Row>
+        <Row label="What it tells you" desc={NOTIFY_COPY[settings.notify]}>
+          <Segmented label="What it tells you" value={settings.notify} options={NOTIFY_OPTIONS} onChange={(v) => patch({ notify: v })} />
+        </Row>
         <Row label="Who roams" desc={settings.roamer === "orb" ? "The Lens orb rolls, hops and tucks behind the Dock instead of your pet." : "Your adopted pet. Pick the Lens orb to let Lens itself roam."}>
           <Segmented
             label="Who roams"

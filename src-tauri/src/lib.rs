@@ -1105,6 +1105,7 @@ pub fn run() {
             pets::lab::pet_lab_peek,
             pets::lab::pet_do,
             pets::lab::pet_layer,
+            pets::lab::pet_notify_sample,
             commands::lens_magic::toggle_lens_magic,
             commands::lens_magic::lens_magic_context,
             commands::lens_magic::lens_magic_hide,

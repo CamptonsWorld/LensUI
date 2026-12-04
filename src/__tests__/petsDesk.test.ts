@@ -171,10 +171,12 @@ describe("hit rect", () => {
 
   test("a dropped pet falls back to a floor", () => {
     const desk = createDesk(PET, 1);
-    tickDesk(desk, facts("lively"));
-    tickDesk(desk, facts("lively", { now: T0 + 16 }), { dragTo: { x: 1200, y: 100 } });
-    let f = tickDesk(desk, facts("lively", { now: T0 + 32 }), { released: true });
-    for (let i = 1; i < 60; i++) f = tickDesk(desk, facts("lively", { now: T0 + 32 + i * 33 }));
+    // Everywhere: window tops are floors (pets.md §12.1).
+    const all = { reach: "everywhere" as const };
+    tickDesk(desk, facts("lively", {}, all));
+    tickDesk(desk, facts("lively", { now: T0 + 16 }, all), { dragTo: { x: 1200, y: 100 } });
+    let f = tickDesk(desk, facts("lively", { now: T0 + 32 }, all), { released: true });
+    for (let i = 1; i < 60; i++) f = tickDesk(desk, facts("lively", { now: T0 + 32 + i * 33 }, all));
     // Lands on the second window's top (y 150).
     expect(f.box!.y + f.box!.h).toBe(150);
   });

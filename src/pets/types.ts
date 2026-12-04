@@ -137,6 +137,10 @@ export interface PetSettings {
   layer: "free" | "front" | "top";
   /** Who roams: the adopted pet, or the Lens orb (§11.4). */
   roamer: "pet" | "orb";
+  /** Where it roams on its own (§12.1): the Dock, the bottom of the desktop, or everywhere. */
+  reach: "dock" | "bottom" | "everywhere";
+  /** What it tells you with a bubble (§12.3): nothing, Lens's own notifications, or everything. */
+  notify: "off" | "lens" | "all";
 }
 
 export const DEFAULT_PET_SETTINGS: PetSettings = {
@@ -152,4 +156,6 @@ export const DEFAULT_PET_SETTINGS: PetSettings = {
   speech: false,
   layer: "free",
   roamer: "pet",
+  reach: "dock",
+  notify: "lens",
 };

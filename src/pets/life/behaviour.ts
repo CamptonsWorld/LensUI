@@ -80,6 +80,8 @@ export interface StepInputs {
   frameMs?: FrameTable;
   /** The layer lets the pet go behind the Dock on its own (layer Free). */
   tuck?: boolean;
+  /** Where it roams on its own (pets.md §12.1). Missing: everywhere. */
+  reach?: "dock" | "bottom" | "everywhere";
 }
 
 export const PHYS = {
@@ -184,18 +186,29 @@ function pick(s: PetState, inp: StepInputs, floor: Floor, box: Box, rng: Rng): v
     ["sit", 0.8 + p.sleepiness * 0.6 + low * 0.6],
     ["sleep", 0.2 + p.sleepiness * 1.8],
   ];
+  const reach = inp.reach ?? "everywhere";
+  const free = reach === "everywhere";
   if (r >= 2) opts.push(["look", 0.4 + p.curiosity * 2], ["shuffle", 0.2 + p.energy * 1.2]);
+  // On the Dock (§12.1): off it (dropped, or after a move), it heads back: a hop when the rim is in reach, else
+  // under the Dock and up. From Passive up, so a pet put down anywhere finds its way home.
+  const homeward = reach === "dock" && floor.kind !== "dock" && r >= 2 && dockFloor(inp.world) !== null;
+  if (homeward) {
+    if (floorAbove(s, inp, box)?.kind === "dock") opts.push(["hop", 8]);
+    else if (tuckSpot(s, inp, floor, box) !== null) opts.push(["tuck", 8]);
+  }
   if (r >= 3) {
     opts.push(["walk", 0.4 + p.energy * 2.5]);
-    if (floor.kind === "window") opts.push(["perch", 0.3 + p.curiosity]);
-    if (lowerFloorEdge(s, inp, floor, box) !== null) opts.push(["jumpDown", 0.2 + p.playfulness + p.energy * 0.5]);
+    if (free && floor.kind === "window") opts.push(["perch", 0.3 + p.curiosity]);
+    if (reach !== "dock" && lowerFloorEdge(s, inp, floor, box) !== null) opts.push(["jumpDown", 0.2 + p.playfulness + p.energy * 0.5]);
     if (inp.tuck && tuckSpot(s, inp, floor, box) !== null) opts.push(["tuck", 0.05 + p.curiosity * 0.12 + p.playfulness * 0.12]);
+    // Along the bottom: hops up onto the Dock now and then (Everywhere does it at Showtime with every floor).
+    if (reach === "bottom" && floor.kind === "ground" && floorAbove(s, inp, box)?.kind === "dock") opts.push(["hop", 0.15 + p.playfulness * 0.6]);
   }
   if (r >= 4) {
     opts.push(["run", 0.2 + p.energy * p.playfulness * 2]);
     if (inp.pointer) opts.push(["chase", 0.2 + p.playfulness * 2 * (1 - p.shyness)]);
-    if (climbTarget(s, inp, floor, box)) opts.push(["climb", 0.2 + p.energy + p.playfulness]);
-    if (floorAbove(s, inp, box)) opts.push(["hop", 0.2 + p.playfulness * 1.5]);
+    if (free && climbTarget(s, inp, floor, box)) opts.push(["climb", 0.2 + p.energy + p.playfulness]);
+    if (free && floorAbove(s, inp, box)) opts.push(["hop", 0.2 + p.playfulness * 1.5]);
   }
   let roll = rng() * opts.reduce((a, [, w]) => a + w, 0);
   let intent: Intent = "idle";
@@ -203,6 +216,8 @@ function pick(s: PetState, inp: StepInputs, floor: Floor, box: Box, rng: Rng): v
 
   s.intent = intent;
   s.targetX = null;
+  // Heading back to the Dock skips the level's limits until it is there (the same allowance as a move on demand).
+  if (homeward && (intent === "hop" || intent === "tuck")) s.force = Math.max(s.force, FORCE_MS);
   const [lo, hi] = bounds(s, inp, floor, box);
   switch (intent) {
     case "idle": s.intentT = between(rng, 1500, 5000); break;

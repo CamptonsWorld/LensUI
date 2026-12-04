@@ -32,6 +32,11 @@ any overlay if chosen; the Lens orb roams too. Setup / AI sign-in / bring-your-o
       The Pet lab panel was redesigned: the pet in the header, displays drawn as they sit, moves in groups with
       icons and a lit "playing" state, Who roams as picture cards, a line under Layer and How lively.
 
+- [x] Wave 7 (Campton, 2026-12-04, plan §12): the lab is a live demo of the pet on a Dock with three "Where it
+      roams" cards (On the Dock / Along the bottom / Everywhere) and "What it tells you" (Nothing / From Lens /
+      Everything); every move and setting folded under For testing. Pet hides with the Dock (`pet://dock` from the
+      watcher). Bubbles for Lens notifications and apps asking for attention.
+
 ## Test on Campton's PC
 
 1. Settings › Pets › Open Pet lab. The panel opens on your second monitor and the pet moves there; the map shows.
@@ -41,6 +46,9 @@ any overlay if chosen; the Lens orb roams too. Setup / AI sign-in / bring-your-o
    never goes behind the Dock.
 5. Who roams: Lens orb. It rolls, hops, squashes on landing.
 6. From Claude Code with Lens connected: `lens_pet_do` `{"move":"tuck"}`.
+7. On the Dock, Dock auto-hide on overlap: maximise a window; the Dock slides away and the pet goes with it.
+8. What it tells you: Show me in the lab; start a Lens timer; with Everything, get a chat message in an app that
+   flashes its taskbar button.
 
 ## Next
 

@@ -33,6 +33,27 @@ export const LAYER_COPY: Record<PetSettings["layer"], string> = {
   top: "Over everything, Lens's pop-outs and other overlays too.",
 };
 
+/** Where it roams, least to most on your screen (pets.md §12.1). */
+export const REACH_CARDS: { id: PetSettings["reach"]; label: string; line: string }[] = [
+  { id: "dock", label: "On the Dock", line: "Walks the Dock, naps on it, and hides when the Dock does." },
+  { id: "bottom", label: "Along the bottom", line: "Wanders the bottom of your desktop, hops on the Dock, sits for a while." },
+  { id: "everywhere", label: "Everywhere", line: "Climbs your windows, walks the Top Bar and plays all over." },
+];
+
+/** How lively each card makes it (the level the card sets, §12.1). */
+export const REACH_LEVEL: Record<PetSettings["reach"], PetSettings["level"]> = { dock: "lively", bottom: "lively", everywhere: "showtime" };
+
+export const NOTIFY_OPTIONS: { id: PetSettings["notify"]; label: string }[] = [
+  { id: "off", label: "Nothing" },
+  { id: "lens", label: "From Lens" },
+  { id: "all", label: "Everything" },
+];
+export const NOTIFY_COPY: Record<PetSettings["notify"], string> = {
+  off: "No bubbles. It still shows when Lens Magic is working.",
+  lens: "A one-line bubble for Lens's own notifications: timers, your calendar, Lens Magic waiting for your OK.",
+  all: "Also apps asking for attention, like a new chat message. Never during Do Not Disturb, games or meetings.",
+};
+
 export const LEVEL_OPTIONS: { id: PetLevel; label: string }[] = PET_LEVELS.map((id) => ({ id, label: LEVEL_LABEL[id] }));
 
 /** The poses the studio's strip lets you scrub through. */
@@ -59,6 +80,8 @@ export function petSettingsOf(saved: Partial<PetSettings> | null | undefined): P
     displays: s.displays === "all" ? "all" : "home",
     layer: s.layer === "front" || s.layer === "top" ? s.layer : "free",
     roamer: s.roamer === "orb" ? "orb" : "pet",
+    reach: s.reach === "bottom" || s.reach === "everywhere" ? s.reach : "dock",
+    notify: s.notify === "off" || s.notify === "all" ? s.notify : "lens",
   };
 }
 

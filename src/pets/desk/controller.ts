@@ -35,6 +35,8 @@ export interface DeskFacts {
   magic: MagicPresence | null;
   /** Wall clock, ms (the same clock as MagicPresence.at). */
   now: number;
+  /** The Dock slid away (auto-hide): a pet on it sinks with it (pets.md §12.2). */
+  dockHidden?: boolean;
 }
 
 /** What the pointer did since the last tick. */
@@ -95,6 +97,8 @@ export interface Desk {
   /** The world and box of the last tick, so a move asked for between ticks (deskCommand) knows the floors. */
   lastWorld?: PetWorld;
   lastBox?: Box;
+  /** How far the pet has sunk with a hidden Dock, logical px (0 = not at all). */
+  sink?: number;
 }
 
 export type FrameOf = (spec: PetSpec, pose: PetPose, ms: number) => number;
@@ -181,7 +185,8 @@ export function deskWorld(w: DeskWorldFacts, settings: PetSettings): PetWorld {
     dock: w.dock ?? undefined,
     topbar: w.topBar ?? undefined,
     windows: w.windows,
-    walkOn: settings.walkOn,
+    // On the Dock and Along the bottom use the Dock and the ground only (§12.1); Everywhere uses walkOn.
+    walkOn: settings.reach === "everywhere" ? settings.walkOn : { dock: true, topbar: false, windows: false },
   });
 }
 
@@ -197,11 +202,19 @@ export function deskBox(spec: PetSpec, scale: number, zoomSetting: number): { zo
 }
 
 /** The pet's box for state s: feet at (x, y), centred, snapped to device pixels. */
-function boxAt(s: PetState, spec: PetSpec, scale: number, zoom: number): { draw: { x: number; y: number }; box: Rect } {
+function boxAt(s: PetState, spec: PetSpec, scale: number, zoom: number, sink = 0): { draw: { x: number; y: number }; box: Rect } {
   const dev = spec.size * zoom;
   const x = Math.round(s.x * scale - dev / 2);
-  const y = Math.round((s.y - (s.peek ?? 0)) * scale) - dev;
+  const y = Math.round((s.y - (s.peek ?? 0) + sink) * scale) - dev;
   return { draw: { x, y }, box: { x: x / scale, y: y / scale, w: dev / scale, h: dev / scale } };
+}
+
+/** How quickly the pet follows the Dock down and up (ms per e-fold; the Dock's own slide is about 3 of these). */
+const SINK_MS = 70;
+
+/** Standing on the Dock's rim. */
+function onDock(world: PetWorld, s: PetState): boolean {
+  return s.onFloor && world.floors.some((f) => f.kind === "dock" && Math.abs(f.y - s.y) < 1 && s.x >= f.x && s.x <= f.x + f.w);
 }
 
 const NOTHING = (level: EffectiveLevel, vis: Visibility): DeskFrame => ({
@@ -265,6 +278,7 @@ export function tickDesk(desk: Desk, facts: DeskFacts, pointer: DeskPointer = {}
       now,
       box,
       tuck: settings.layer === "free",
+      reach: settings.reach,
     }, desk.rng);
     walk -= dt;
     first = false;
@@ -275,8 +289,13 @@ export function tickDesk(desk: Desk, facts: DeskFacts, pointer: DeskPointer = {}
   const still = level === "resting" || env.reducedMotion || s.asleep;
   const held = still && HELD_AT_REST.has(s.pose);
   const frame = held ? 0 : desk.frameOf(desk.spec, s.pose, s.poseT);
-  const at = boxAt(s, desk.spec, scale, zoom);
-  const moving = s.held || s.climbing || !s.onFloor || s.vx !== 0 || s.force > 0 || s.intent === "tucked";
+  // Hides with the Dock: on its rim (or behind it) the pet sinks out of sight with it, and rises with it (§12.2).
+  const sinkTo = facts.dockHidden && !s.held && (s.behind || onDock(world, s)) ? world.height - s.y + h + 8 : 0;
+  const sunk = desk.sink ?? 0;
+  const sink = Math.abs(sinkTo - sunk) < 0.5 ? sinkTo : sunk + (sinkTo - sunk) * (1 - Math.exp(-gap / SINK_MS));
+  desk.sink = sink;
+  const at = boxAt(s, desk.spec, scale, zoom, sink);
+  const moving = s.held || s.climbing || !s.onFloor || s.vx !== 0 || s.force > 0 || s.intent === "tucked" || sink !== sinkTo;
   const fps = moving || s.oneShot ? budget.fpsMoving : budget.fpsStill;
 
   // The loop may sleep when the picture can't change by itself: a held pose, standing, nothing playing.

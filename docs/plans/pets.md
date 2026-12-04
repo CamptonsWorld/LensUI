@@ -247,6 +247,9 @@ Every pet idea, with its date and where it came from.
     generator for everyone else.
   - *Gap nobody fills*: fullscreen, game, presentation and Do Not Disturb awareness. Lens leads here (§3).
 
+- **2026-12-04, Campton (on the lab screenshots):** "orb looks very low quality, spend time on matching visual quality to hero image" and "pet lab needs design polish and more feel but its close, it should be more user friendly". Done in PR 55: the orb is the hero art; the lab got the pet in its header and grouped moves.
+- **2026-12-04, Campton:** "Have the lab be a mini demonstration of how it works on the dock instead of all of these overwhelming options, and then have 2 or 3 things that the user clicks for levels of invasiveness on the UI desktop. It should basically jump around on the dock if chosen, hide with the dock when the dock hides on overlap if they have that setting, or travel around simply the bottom of the desktop and sitting down can idle at times, and then a message bubble can pop up if there's a notification, if they choose for their pet to have even increased levels of notification ability across everything. So suggest features to this and round this out, polish it, do it in waves." Plan: §12.
+
 ### Ideas to consider later (from the research, not in a wave yet)
 
 - **Pet as a gauge** (opt-in): walk tempo follows CPU, or Lens Magic's queue; a "typing drummer" mode à la Bongo Cat
@@ -375,3 +378,81 @@ Lens Magic is thinking. It wears no sprite, so it needs no art.
 - Not run on a real PC yet. The lab is the place to check it (Campton's second monitor).
 - Intuitive creation: the Pet maker (§10.1) already starts on "Roll one / Describe it / Pick a starter"; the
   setup flow that makes your pet during Lens setup belongs to the onboarding plan.
+
+## 12. Where it roams and what it tells you (wave 7)
+
+From Campton's note of 2026-12-04 (§9). The lab stops being a control panel. It becomes a small live demo of the pet
+on a Dock, with two simple choices under it. Every move button, the map and the layer move to a folded "More"
+part at the bottom, which the screenshots and agents still use.
+
+### 12.1 Where it roams (three cards, the one setting that matters)
+
+`pet.reach`, picked from three cards in the lab and in Settings › Pets. Each card shows the same mini demo, in a different mode, so
+you see what you get before you pick it.
+
+| Card | `reach` | What the pet does | Level it sets |
+|---|---|---|---|
+| **On the Dock** (default) | `dock` | Lives on the Dock's rim: walks it, sits, naps, hops. Never leaves it on its own. When the Dock hides (auto-hide on overlap), the pet slides down with it and comes back when it does. Dropped elsewhere, it hops back to the Dock. | Lively |
+| **Along the bottom** | `bottom` | Walks the bottom of the desktop and the Dock, hops on and off it, sits and idles for a while, tucks behind the Dock (layer Free). No windows, no Top Bar. | Lively |
+| **Everywhere** | `everywhere` | What Showtime did before: window tops, climbing window sides, the Top Bar, every display it may visit. | Showtime |
+
+- Moves on demand (`lens_pet_do`, the testing part) still go anywhere for one move, then the card's rules again.
+- Resting and Passive stay in Settings › Pets › How lively, for people who want it still. Picking a card sets the
+  level shown in the table; picking a level keeps the card.
+- Old configs have no `reach`: `everywhere` when walkOn has windows on and the level is Showtime, else `dock`.
+
+### 12.2 Hides with the Dock
+
+The watcher already tells the Dock `lens://dock-visible`. It now tells the pet windows the same thing (`pet://dock`).
+When the Dock slides away and the pet is on it (or reach is On the Dock), the pet sinks with it, the same distance, in the
+Dock's own timing (`--lens-dur-*`). It rises again with the Dock. On the ground (Along the bottom) it stays, because only
+the Dock moved.
+
+### 12.3 What it tells you (bubbles)
+
+`pet.notify`, three choices under the cards:
+
+| Choice | What shows a bubble |
+|---|---|
+| **Nothing** | No bubbles. Lens Magic still shows on the pet's face (§4). |
+| **From Lens** (default) | Lens's own notifications: timers, calendar, Lens Magic waiting for your OK, updates ready. |
+| **Everything** | Also apps asking for attention (the flashing taskbar button the Dock already shows, `lens://dock-attention`), and other apps' Windows notifications when the Notification Center has access to them. |
+
+- A bubble is one line: the app's name and the title ("Discord · New message"), for 7 s. Bodies never show on the
+  pet. (Later: a click on the bubble opens the app or the Notification Center; the pet window is click-through
+  outside the pet today.)
+- Quiet rules win: Do Not Disturb, full screen, games and meetings show no bubble (they still land in the
+  Notification Center). At most one bubble every 20 s; more wait in line, and three or more become "3 new".
+- While a bubble shows, the pet stops, faces you and waves once (On the Dock and Along the bottom) or hops (Everywhere).
+- Windows notifications from other apps need `UserNotificationListener`, which wants package identity and your OK. Lens
+  already asks for it in the Notification Center; without it, Everything means Lens plus apps asking for attention, and
+  the card says so.
+
+### 12.4 The lab as a demo
+
+- Top: a live mini scene inside the panel (a strip of desktop with a Dock), with your pet (or the orb) running the
+  real engine on that small world, in the mode of the card you're on. The Dock in the scene hides and comes back every
+  few seconds in On the Dock, so you see the pet go with it.
+- Under it: the three cards, then the three bubble choices, with "Show me" sending a sample bubble to the real pet.
+- Folded at the bottom: "More" (display, map, layer, every move).
+
+### 12.5 Ideas for later (suggested, not in a wave yet)
+
+- **Bedtime:** the pet naps on the Dock outside your working hours (DND schedule) and wakes with a stretch.
+- **Remind me:** the pet holds a sign for a timer or a calendar event a minute early, instead of a bubble.
+- **Follow the mouse to the Dock:** when you move toward the Dock, the pet steps aside so it never covers an icon.
+- **Per-app quiet:** "Never bubble for this app" from a bubble's right-click.
+- **Sound:** a soft chirp with a bubble, off by default (the pet sound setting exists).
+
+### 12.6 Waves
+
+- **7a:** `reach` and `notify` settings, the engine rules for On the Dock and Along the bottom, hides with the Dock,
+  the lab as a demo. Tests in petsRoam.test.ts.
+- **7b:** bubbles from Lens notifications and apps asking for attention; Windows notifications when access exists.
+- **7c:** PC test on Campton's second monitor, then polish from what we see.
+
+Status (2026-12-04): 7a and 7b are in PR 55. Done: `pet.reach` and `pet.notify` (config, catalogue, Settings,
+lab), the engine rules (src/pets/life/behaviour.ts `reach`), hides with the Dock (watcher → `pet://dock`, controller
+`sink`), bubbles (src/pets/life/notices.ts: Lens notifications, apps asking for attention, the lab's sample), the lab
+as a demo (src/pets/lab/LabDemo.tsx runs the real controller on a small world). Tests: petsReach.test.ts. Not yet:
+other apps' Windows notifications in Everything, clicking a bubble, old configs keep reach On the Dock.

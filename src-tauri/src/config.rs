@@ -1046,6 +1046,28 @@ pub enum PetRoamer {
     Orb,
 }
 
+/// Where the pet roams on its own (docs/plans/pets.md §12.1): the Dock, the bottom of the desktop, or everywhere.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum PetReach {
+    #[default]
+    Dock,
+    Bottom,
+    Everywhere,
+}
+
+/// What the pet tells you with a bubble (docs/plans/pets.md §12.3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum PetNotify {
+    Off,
+    /// Lens's own notifications.
+    #[default]
+    Lens,
+    /// Also apps asking for attention and other apps' notifications.
+    All,
+}
+
 /// Where the pet may walk.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -1094,6 +1116,12 @@ pub struct PetConfig {
     /// Who roams: the pet, or the Lens orb.
     #[serde(default, deserialize_with = "lenient")]
     pub roamer: PetRoamer,
+    /// Where it roams on its own. On the Dock by default.
+    #[serde(default, deserialize_with = "lenient")]
+    pub reach: PetReach,
+    /// What it tells you with a bubble. Lens's own notifications by default.
+    #[serde(default, deserialize_with = "lenient")]
+    pub notify: PetNotify,
 }
 
 impl Default for PetConfig {
@@ -1111,6 +1139,8 @@ impl Default for PetConfig {
             speech: false,
             layer: PetLayer::Free,
             roamer: PetRoamer::Pet,
+            reach: PetReach::Dock,
+            notify: PetNotify::Lens,
         }
     }
 }

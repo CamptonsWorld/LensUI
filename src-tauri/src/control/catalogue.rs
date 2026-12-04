@@ -142,6 +142,8 @@ pub const FIELDS: &[(&str, &str, &str, &str)] = &[
     ("pet.speech", "Pet speech", "A one-line bubble over the pet with what Lens Magic is doing, like Needs your OK. Off by default.", r#"{}"#),
     ("pet.layer", "Pet layer", "Where the pet sits among windows: Free (in front of apps, and it can tuck behind the Dock), In front (always in front of the Dock) or Over everything (also over Lens's pop-outs and other overlays).", r#"{"enum":["free","front","top"]}"#),
     ("pet.roamer", "Who roams", "Who walks your desktop: your pet, or the Lens orb.", r#"{"enum":["pet","orb"]}"#),
+    ("pet.reach", "Where the pet roams", "Where the pet roams on its own: On the Dock (walks the Dock and hides with it), Along the bottom (the bottom of the desktop and the Dock) or Everywhere (windows, the Top Bar, every display it may visit).", r#"{"enum":["dock","bottom","everywhere"]}"#),
+    ("pet.notify", "Pet bubbles", "What the pet tells you with a one-line bubble: Nothing, From Lens (Lens's own notifications) or Everything (also apps asking for attention and other apps' notifications).", r#"{"enum":["off","lens","all"]}"#),
     ("pet.displays", "Pet displays", "At Showtime the pet may visit every display, or stay on the main display.", r#"{"enum":["home","all"]}"#),
     ("selectionBar.enabled", "Selection bar", "Shows the Magic selection bar after you select text: Cut, Copy, Paste, Magic Search and your actions. Off by default.", r#"{}"#),
     ("selectionBar.labels", "Button labels", "Icons only, labels on hover, or always labels on the selection bar.", r#"{"enum":["off","hover","always"]}"#),

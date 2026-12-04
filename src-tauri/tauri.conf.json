@@ -383,7 +383,7 @@
         "title": "Pet lab",
         "url": "index.html?surface=petlab",
         "width": 400,
-        "height": 760,
+        "height": 640,
         "minWidth": 340,
         "minHeight": 520,
         "decorations": false,

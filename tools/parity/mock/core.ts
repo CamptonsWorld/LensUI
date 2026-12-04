@@ -936,6 +936,8 @@ if (params.get("help") === "1") {
   if (config.pet) {
     if (params.get("petRoamer")) config.pet.roamer = params.get("petRoamer");
     if (params.get("petLayer")) config.pet.layer = params.get("petLayer");
+    if (params.get("petReach")) config.pet.reach = params.get("petReach");
+    if (params.get("petNotify")) config.pet.notify = params.get("petNotify");
   }
   const lab = { on: labOn, display: 1, map: labOn };
   const labDisplays = [
@@ -952,7 +954,11 @@ if (params.get("help") === "1") {
     return labState();
   };
   handlers.pet_lab_close = () => ((lab.on = false), null);
-  handlers.pet_lab_peek = () => ({ on: lab.on, map: lab.map });
+  handlers.pet_lab_peek = () => ({ on: lab.on, map: lab.map, dockShown: params.get("petDock") !== "hidden" });
+  handlers.pet_notify_sample = () => {
+    (globalThis as any).__lensEmit?.("pet://notify", { app: "Lens", title: "Your timer is done" });
+    return null;
+  };
   handlers.pet_layer = () => null;
   handlers.pet_do = (a: any) => {
     (globalThis as any).__lensEmit?.("pet://do", { move: a?.move });

@@ -73,7 +73,7 @@
     "Clipboard": 10,
     "Command & Shelf": 1,
     "Desktop": 1,
-    "Desktop pet": 14,
+    "Desktop pet": 16,
     "Do Not Disturb": 3,
     "Dock": 28,
     "Hot corners": 8,
@@ -97,7 +97,7 @@
     "Window styling": 9,
     "Workspaces & tiling": 10
   },
-  "count": 259,
+  "count": 261,
   "entries": [
     {
       "capability": "change_settings",
@@ -2429,6 +2429,27 @@
     {
       "capability": "change_settings",
       "category": "Desktop pet",
+      "default": "lens",
+      "description": "What the pet tells you with a one-line bubble: Nothing, From Lens (Lens's own notifications) or Everything (also apps asking for attention and other apps' notifications).",
+      "example": "{\"args\":{\"changes\":{\"pet.notify\":\"off\"}},\"tool\":\"lens_set\"}",
+      "label": "Pet bubbles",
+      "path": "pet.notify",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "enum": [
+          "off",
+          "lens",
+          "all"
+        ],
+        "maxLength": 400,
+        "type": "string"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_settings",
+      "category": "Desktop pet",
       "default": true,
       "description": "On battery the pet stays at Passive or below.",
       "example": "{\"args\":{\"changes\":{\"pet.pauseOnBattery\":false}},\"tool\":\"lens_set\"}",
@@ -2438,6 +2459,27 @@
       "risk": "low",
       "schema": {
         "type": "boolean"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_settings",
+      "category": "Desktop pet",
+      "default": "dock",
+      "description": "Where the pet roams on its own: On the Dock (walks the Dock and hides with it), Along the bottom (the bottom of the desktop and the Dock) or Everywhere (windows, the Top Bar, every display it may visit).",
+      "example": "{\"args\":{\"changes\":{\"pet.reach\":\"bottom\"}},\"tool\":\"lens_set\"}",
+      "label": "Where the pet roams",
+      "path": "pet.reach",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "enum": [
+          "dock",
+          "bottom",
+          "everywhere"
+        ],
+        "maxLength": 400,
+        "type": "string"
       },
       "store": "config"
     },

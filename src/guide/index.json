@@ -14183,7 +14183,7 @@
    "id": "doc.pets.5",
    "kind": "doc",
    "title": "Lens Pets: Where it goes",
-   "text": "- Who roams (Settings › Pets › How lively): your pet, or the Lens orb . The orb rolls along, hops onto windows, squashes when it lands and tucks behind the Dock like a pet does. - Layer : Free (the default) keeps it in front of your apps, and now and then it slips behind the Dock, peeks over the edge and pops up onto it. In front keeps it in front of the Dock too. Over everything puts it over Lens's pop-outs and other always-on-top overlays as well. Games and full screen apps still hide it.",
+   "text": "- Where it roams (Settings › Pets, or the Pet lab), from least to most on your screen: - On the Dock (the default): it walks the Dock, naps on it and hops about. When the Dock hides because a window covers it, your pet goes down with it and comes back when the Dock does. Put it down somewhere else and it finds its way back. - Along the bottom : it wanders the bottom of your desktop, hops on and off the Dock, and sits for a while. - Everywhere : it climbs your windows, walks the Top Bar and plays all over. - What it tells you : Nothing , From Lens (the default: a one-line bubble for timers, your calendar and Lens Magic waiting for your OK) or Everything (also apps asking for attention, like a new chat message). A bubble shows the app's name and the title, never the message itself. Nothing shows during Do Not Disturb, games or meetings, and you get one bubble at a time. - Who roams : your ",
    "path": [
     "Docs",
     "Lens Pets",
@@ -14200,7 +14200,7 @@
    "id": "doc.pets.6",
    "kind": "doc",
    "title": "Lens Pets: Pet lab",
-   "text": "Settings › Pets › Open Pet lab takes your pet to a display you pick (a second monitor works well) and lets you try everything: - every move on a button: Hop on the Dock , Behind the Dock , Climb a window , Walk across , Run across , Drop from the top , Nap , Wave , Go home ; - Who roams , Layer and How lively , one tap each; - Show the map : lines for everything the pet can stand on (the Dock, the Top Bar, window tops, the ground) and the window sides it can climb. The lab panel is a window too, so your pet can stand on it and climb it. While the lab is open the pet shows in screenshots and recordings, so you can capture what it does. Close the lab and the pet goes back to its own display and out of screenshots again. Moves play out at any level, then the pet's level takes over again.",
+   "text": "Settings › Pets › Open Pet lab shows your pet in a small live scene with a Dock, doing what it would do on your desktop. Pick Where it roams and What it tells you under it; Preview puts a sample bubble over your pet. More , folded at the bottom, has every move on a button, the display the lab uses (a second monitor works well), Show the map (lines for everything the pet can stand on and climb) and the layer. While the lab is open the pet shows in screenshots and recordings. Close the lab and the pet goes back to its own display and out of screenshots again.",
    "path": [
     "Docs",
     "Lens Pets",

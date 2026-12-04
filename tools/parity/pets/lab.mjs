@@ -68,23 +68,38 @@ async function shot(name, query, { w = 1440, h = 900, act } = {}) {
   await pg.close();
 }
 
+const LAB = "surface=petlab&pets=1&petActive=ember&petLab=1&petLevel=lively";
 for (const [theme, preset] of [
   ["dark", "obsidian"],
   ["light", "alabaster-daylight"],
 ]) {
-  await shot(`lab-panel-${theme}`, `surface=petlab&preset=${preset}&pets=1&petActive=ember&petLab=1`, { w: 400, h: 760 });
+  await shot(`lab-panel-${theme}`, `${LAB}&preset=${preset}`, { w: 400, h: 640, act: (pg) => pg.waitForTimeout(1800) });
 }
-// The whole panel, with a move playing and the orb chosen.
-await shot("lab-panel-dark-full", "surface=petlab&preset=obsidian&pets=1&petActive=ember&petLab=1", {
+// Each card's demo, a moment in.
+for (const reach of ["dock", "bottom", "everywhere"]) {
+  await shot(`lab-reach-${reach}`, `${LAB}&preset=obsidian&petReach=${reach}`, { w: 400, h: 640, act: (pg) => pg.waitForTimeout(3200) });
+}
+// On the Dock while the Dock is hidden: the pet went with it.
+await shot("lab-reach-dock-hidden", `${LAB}&preset=obsidian&petReach=dock`, { w: 400, h: 640, act: (pg) => pg.waitForTimeout(5800) });
+// The sample bubble, the orb, and the testing part open.
+await shot("lab-sample", `${LAB}&preset=obsidian&petReach=bottom`, {
   w: 400,
-  h: 1180,
+  h: 640,
   act: async (pg) => {
-    await pg.getByRole("button", { name: "Hide behind" }).click();
-    await pg.waitForTimeout(300);
+    await pg.getByRole("button", { name: "Preview" }).click();
+    await pg.waitForTimeout(700);
   },
 });
-await shot("lab-panel-dark-orb", "surface=petlab&preset=obsidian&pets=1&petActive=ember&petLab=1&petRoamer=orb", { w: 400, h: 1180 });
-await shot("lab-panel-dark-away", "surface=petlab&preset=obsidian&petLab=1", { w: 400, h: 760 });
+await shot("lab-orb", `${LAB}&preset=obsidian&petRoamer=orb&petReach=dock`, { w: 400, h: 640, act: (pg) => pg.waitForTimeout(2600) });
+await shot("lab-testing", `${LAB}&preset=obsidian`, {
+  w: 400,
+  h: 1100,
+  act: async (pg) => {
+    await pg.locator(".plab-more summary").click();
+    await pg.waitForTimeout(400);
+  },
+});
+await shot("lab-panel-dark-away", "surface=petlab&preset=obsidian&petLab=1", { w: 400, h: 640 });
 const pet = "surface=pet&preset=obsidian&pets=1&petActive=ember&petLevel=lively&petLab=1";
 await shot("roam-map-home", pet, { act: desktop });
 // Tucking: the pause behind the Dock is 2-5 s, then the head peeks over the rim and it pops up; three frames a second.
