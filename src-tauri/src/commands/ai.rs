@@ -27,9 +27,11 @@ struct TauriSink {
 impl AiSink for TauriSink {
     fn delta(&self, ev: &DeltaEvent) {
         let _ = self.app.emit(ai::EVENT_DELTA, ev);
+        crate::mobile::on_ai("delta", &ev.id, serde_json::json!({ "text": ev.text }));
     }
     fn done(&self, ev: &DoneEvent) {
         let _ = self.app.emit(ai::EVENT_DONE, ev);
+        crate::mobile::on_ai("done", &ev.id, serde_json::json!({ "error": ev.error }));
     }
     fn tool_proposal(&self, ev: &ToolProposalEvent) {
         // One approval card: a step that waits for the person also joins the shared queue, so
@@ -41,12 +43,16 @@ impl AiSink for TauriSink {
             }
         }
         let _ = self.app.emit(ai::EVENT_TOOL_PROPOSAL, ev);
+        // The phone that asked sees the step in its chat; approving it happens in Agents, through
+        // the shared queue above, with the step's own token.
+        crate::mobile::on_ai("proposal", &ev.id, serde_json::json!({ "call": ev.call_id, "summary": ev.summary, "waits": ev.risk == crate::ai::tools::Risk::Confirm }));
     }
     fn tool_result(&self, ev: &ToolResultEvent) {
         if crate::win_mcp::finish_local("ai", &ev.call_id, ev.ok, &ev.message).is_some() {
             let _ = self.app.emit("lens://mcp-changed", ());
         }
         let _ = self.app.emit(ai::EVENT_TOOL_RESULT, ev);
+        crate::mobile::on_ai("result", &ev.id, serde_json::json!({ "call": ev.call_id, "ok": ev.ok, "message": ev.message }));
     }
     fn safety(&self, ev: &ai::SafetyFlagEvent) {
         let _ = self.app.emit(ai::EVENT_SAFETY_FLAG, ev);
@@ -223,11 +229,12 @@ pub(crate) async fn ai_clear_secret(provider: String) -> Result<(), String> {
 
 #[tauri::command]
 pub(crate) fn ai_ask(app: AppHandle, req: AiRequest) -> Result<String, String> {
-    let cfg = ai_config(&app);
+    let mut cfg = ai_config(&app);
     if !cfg.enabled {
         return Err("Lens Magic is off. Turn it on in Lens settings › Lens Magic.".into());
     }
     let provider_id = req.provider.clone().filter(|p| !p.is_empty()).unwrap_or_else(|| cfg.provider.clone());
+    req.apply_overrides(&mut cfg, &provider_id);
     if provider_id == "off" || !ai::PROVIDER_IDS.contains(&provider_id.as_str()) {
         return Err("Unknown AI provider.".into());
     }

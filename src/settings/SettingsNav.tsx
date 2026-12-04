@@ -39,6 +39,7 @@ import { preloadSettingsPage } from "./pages";
 import { ModePill } from "./simple/ModePill";
 import { inSimpleNav, isAdvancedHit, morePages, type SettingsMode } from "./simple/mode";
 import { oops } from "../ui/oops";
+import { t } from "../i18n";
 
 const ICONS: Record<string, React.FC<{ size?: number; strokeWidth?: number; color?: string; "aria-hidden"?: boolean }>> = {
   quick: SlidersHorizontal,
@@ -143,8 +144,8 @@ export const SettingsNav: React.FC<{
         <input
           ref={inputRef}
           type="search"
-          placeholder="Search settings"
-          aria-label="Search settings (Ctrl+F)"
+          placeholder={t("Search settings")}
+          aria-label={t("Search settings (Ctrl+F)")}
           aria-controls={q.trim() ? "sh-search-results" : undefined}
           aria-activedescendant={results[sel] ? `sh-res-${sel}` : undefined}
           value={q}
@@ -199,8 +200,8 @@ export const SettingsNav: React.FC<{
       ) : (
         <nav ref={navRef} className="sh-nav" onKeyDown={onNavKey}>
           {GROUPS.filter((g) => pagesInGroup(g.id).some((p) => visible(p.id))).map((g) => (
-            <div key={g.id} className="cc-nav-group" role="group" aria-label={g.label}>
-              <div className="cc-nav-group-label">{g.label}</div>
+            <div key={g.id} className="cc-nav-group" role="group" aria-label={t(g.label)}>
+              <div className="cc-nav-group-label">{t(g.label)}</div>
               {pagesInGroup(g.id).filter((p) => visible(p.id)).map((p) => (
                 <button data-weight="light"
                   key={p.id}
@@ -213,7 +214,7 @@ export const SettingsNav: React.FC<{
                   onFocus={() => preloadSettingsPage(p.id)}
                 >
                   <PageIcon id={p.id} />
-                  <span>{p.label}</span>
+                  <span>{t(p.label)}</span>
                 </button>
               ))}
             </div>
@@ -231,11 +232,11 @@ export const SettingsNav: React.FC<{
       <div className="sh-nav-foot">
         <button data-weight="light" type="button" className="cc-nav-btn" onClick={onWizard}>
           <Sparkles size={15} strokeWidth={2.1} color="#F472B6" aria-hidden />
-          <span>Setup Wizard</span>
+          <span>{t("Setup Wizard")}</span>
         </button>
         <button data-weight="light" type="button" className="cc-nav-btn sh-quit" onClick={() => invoke("quit_lens").catch(oops("quit Lens"))}>
           <Power size={15} strokeWidth={2.1} aria-hidden />
-          <span>Quit Lens</span>
+          <span>{t("Quit Lens")}</span>
         </button>
       </div>
     </aside>

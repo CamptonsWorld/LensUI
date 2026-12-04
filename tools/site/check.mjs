@@ -799,14 +799,15 @@ async function waitDesk(page, sel = "#lab-desk") {
     await page.click("#f-browser .bw-play");
     expect((await page.locator("#f-browser .bw-dot").count()) === 6 && (await page.isVisible('#f-browser [data-bw="pause"]')), "the tour has six stops with dots, Back, Pause and Next");
     await page.click('#f-browser [data-bw="next"]');
-    await page.waitForTimeout(900);
-    expect(await ringOn(".lb-htiles"), "Next moves the tour's ring onto the tiles, measured from the frame");
+    await page.waitForTimeout(300);
+    expect(await (async () => { for (const end = Date.now() + 6000; Date.now() < end; await page.waitForTimeout(150)) if (await ringOn(".lb-htiles")) return true; return false; })(), "Next moves the tour's ring onto the tiles, measured from the frame");
     expect(/Your sites/.test(await page.textContent("#f-browser .bw-cap")), "the caption names the part the ring is on");
     await page.evaluate(() => { void document.querySelector("#f-browser [data-exhibit]")._magic.go(5); });
     const okUp = await page.waitForFunction(() => { const d = document.querySelector("#f-browser .xf iframe")?.contentDocument; const ok = d?.querySelector(".lb-ok-float"); const r = ok?.getBoundingClientRect(); return !!ok && getComputedStyle(ok).visibility === "visible" && r.top >= 0 && r.bottom <= 660 && !d.querySelector(".lb-panel"); }, null, { timeout: 8000 }).then(() => true, () => false);
     expect(okUp, "the last stop is “Needs your OK” floating inside the window, not in a side pane");
-    await page.waitForTimeout(900);
-    expect(await ringOn(".lb-ok-float"), "the ring lands on the “Needs your OK” card");
+    // The card slides in and the ring follows it each frame, so give a slow CI runner time to settle.
+    const ringSettled = async (sel, ms = 6000) => { for (const end = Date.now() + ms; Date.now() < end; await page.waitForTimeout(150)) if (await ringOn(sel)) return true; return false; };
+    expect(await ringSettled(".lb-ok-float"), "the ring lands on the “Needs your OK” card");
     // Touching the browser hands it back.
     const fb = await page.locator("#f-browser .xf iframe").boundingBox();
     await page.mouse.click(fb.x + fb.width * 0.6, fb.y + fb.height * 0.9);

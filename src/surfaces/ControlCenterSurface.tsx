@@ -104,6 +104,7 @@ const FeedsCard = React.lazy(() => import("../components/FeedsCard").then((m) =>
 const MessagesCard = React.lazy(() => import("../components/MessagesCard").then((m) => ({ default: m.MessagesCard })));
 import { PageErrorBoundary } from "../settings/ui/ErrorBoundary";
 import { markReported, oops, quiet } from "../ui/oops";
+import { t as tr } from "../i18n";
 import { systemTimeZone } from "../playground/living/settings";
 
 
@@ -397,8 +398,8 @@ export const ControlCenterSurface: React.FC = () => {
               <PageIcon id={tab} size={17} />
             </span>
             <div className="sh-pagehead-text">
-              <h1 className="sh-pagehead-title">{pageDef.label}</h1>
-              <div className="sh-pagehead-desc">{pageDef.description}</div>
+              <h1 className="sh-pagehead-title">{tr(pageDef.label)}</h1>
+              <div className="sh-pagehead-desc">{tr(pageDef.description)}</div>
             </div>
             {pageDef.winUri && <WinLink uri={pageDef.winUri} label="Windows Settings" compact />}
             <button data-weight="light" type="button" className="cc-chip sh-help" data-guide-id="settings.help" aria-label="Guide" onClick={() => void openGuide()}>
@@ -413,11 +414,11 @@ export const ControlCenterSurface: React.FC = () => {
           {modeUnchosen(config) && <ModeHint mode={mode} onChoose={setMode} />}
           <Hint
             id="settings-intro"
-            title="Looking for something?"
+            title="Can't find a setting?"
             className="sh-first-hint"
             action={{ label: "Ask the Guide", onClick: () => void openGuide() }}
           >
-            Every setting says what it changes. The Lens orb on the Top Bar answers "how do I…?" from anywhere, and the Guide can point at any setting for you.
+            The Guide can point right at it. Anywhere else, ask Lens from the orb on the Top Bar.
           </Hint>
           {simpleCards && (
             <Suspense fallback={<Skeleton label="Loading" shape="page" rows={2} className="sh-page-loading" />}>

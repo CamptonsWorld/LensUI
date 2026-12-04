@@ -92,3 +92,6 @@ tools/parity/agentspace/out/
 tools/parity/agentspace/shots/
 tools/parity/zen/out/
 tools/parity/zen/shots/
+tools/qa/out/
+tools/parity/chat/out/
+tools/parity/chat/shots/

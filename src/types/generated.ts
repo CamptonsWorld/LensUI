@@ -173,6 +173,13 @@ export interface AiRequest {
    * in Lens leave it false and get a plain error instead of a Claude window opening.
    */
   handoff?: boolean;
+  /**
+   * Lens Chat agents keep their own AI: which cloud preset ("openai", "gemini"…) this ask uses
+   * when the provider is "cloud", instead of the one picked in Settings › Lens Magic.
+   */
+  cloud_preset?: string | null;
+  /** The model for this ask ("" or None = the provider's configured model). */
+  model?: string | null;
 }
 
 /** Rust: `ai::AiStatus` */
@@ -2270,6 +2277,12 @@ export interface LensConfig {
    * pet is adopted; mirrors `PetSettings` in src/pets/types.ts.
    */
   pet: PetConfig;
+  /**
+   * Typing: autocorrect like Word's, in Lens windows and Lens Browser tabs. The frontend owns
+   * the shape (src/autocorrect/settings.ts); the backend only reads `browser` to decide whether
+   * tabs get the autocorrect script (docs/plans/qa-languages-autocorrect.md §3).
+   */
+  typing: unknown;
 }
 
 /**
@@ -5088,7 +5101,10 @@ export interface ThemeConfig {
   motion: string;
   /** "system" | "high" */
   contrast: string;
-  /** "auto" | "en" | "es" | "de" */
+  /**
+   * "auto" or a code from src/i18n/index.ts LOCALES ("en", "es", "fr", "de", "pt-BR", "it", "nl",
+   * "pl", "tr", "ja", "ko", "zh-CN")
+   */
   locale: string;
   /** "classic" | "expressive" | "dotmatrix": shape style layered on the colour pack. */
   shapeStyle: string;

@@ -544,7 +544,7 @@ footer.site .fine a { text-decoration: underline; text-underline-offset: 2px; }
 .orb-glass { position: absolute; inset: 10.9375%; border-radius: 50%; overflow: hidden; background: #0b0b14; }
 .orb-glass .lens-cloud { --lc-bezel: 0px; --lc-blur: 2px; }
 .orb-ov { position: absolute; inset: 0; width: 100%; height: 100%; }
-.guide-orb:hover .orb-glass .lens-cloud, .guide-orb[aria-expanded="true"] .orb-glass .lens-cloud { --lc-speed: 0.55; }
+.guide-orb:hover .orb-glass .lens-cloud i { opacity: 0.9; } /* the speed-up and lean: js/cloudfeel.js */
 .orb-logo { width: 60px; border-radius: 50%; box-shadow: 0 10px 24px rgb(0 0 0 / .45), 0 0 22px rgb(139 140 255 / .4); transition: transform .35s var(--lens-ease-out); }
 .guide-orb:hover .orb-logo { box-shadow: 0 10px 24px rgb(0 0 0 / .45), 0 0 30px rgb(139 140 255 / .6); }
 .orb-lbl { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: var(--card); color: var(--fg); font: 550 0.86rem var(--sans); box-shadow: 0 0 0 1px var(--line-2), 0 10px 30px rgb(0 0 0 / .3); opacity: 0; transform: translateX(10px); transition: opacity .2s, transform .25s; pointer-events: none; white-space: nowrap; }
@@ -800,13 +800,13 @@ footer.site .fine a { text-decoration: underline; text-underline-offset: 2px; }
   background: radial-gradient(closest-side, rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.5) 45%, rgb(255 255 255 / 0)) 34% 30% / var(--lc-star) var(--lc-star) no-repeat, radial-gradient(closest-side, rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.5) 45%, rgb(255 255 255 / 0)) 66% 38% / var(--lc-star) var(--lc-star) no-repeat, radial-gradient(closest-side, rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.5) 45%, rgb(255 255 255 / 0)) 54% 68% / var(--lc-star) var(--lc-star) no-repeat,
     radial-gradient(circle closest-side, transparent calc(100% - var(--lc-bezel, 1.5px) - 0.5px), rgb(232 233 238 / 0.85) calc(100% - var(--lc-bezel, 1.5px) * 0.5), rgb(232 233 238 / 0.55) 100%),
     radial-gradient(circle, rgb(5 5 7 / 0) 52%, rgb(5 5 7 / 0.92) 100%); }
-.lens-cloud i { position: absolute; width: 50%; height: 50%; left: calc(25% + var(--lc-x, 0%)); top: calc(25% + var(--lc-y, 0%)); border-radius: 46% 54% 52% 48% / 50% 44% 56% 50%; mix-blend-mode: screen; opacity: 0.78; filter: blur(var(--lc-blur, 1px)); will-change: transform; animation-timing-function: ease-in-out; animation-iteration-count: infinite; animation-direction: alternate; animation-duration: calc(var(--lc-d) * var(--lc-speed, 1)); }
-.lens-cloud i:nth-child(1) { --lc-d: 7s; --lc-x: 14%; --lc-y: 0%; background: radial-gradient(circle, hsl(0 95% 60%) 0%, transparent 62%); animation-name: lc-a; }
-.lens-cloud i:nth-child(2) { --lc-d: 11s; --lc-x: 8%; --lc-y: 14%; background: radial-gradient(circle, hsl(45 95% 58%) 0%, transparent 62%); animation-name: lc-b; }
-.lens-cloud i:nth-child(3) { --lc-d: 13s; --lc-x: -8%; --lc-y: 14%; background: radial-gradient(circle, hsl(140 90% 52%) 0%, transparent 62%); animation-name: lc-c; }
-.lens-cloud i:nth-child(4) { --lc-d: 9s; --lc-x: -16%; --lc-y: 0%; background: radial-gradient(circle, hsl(195 95% 58%) 0%, transparent 62%); animation-name: lc-d; }
-.lens-cloud i:nth-child(5) { --lc-d: 12s; --lc-x: -8%; --lc-y: -14%; background: radial-gradient(circle, hsl(255 95% 66%) 0%, transparent 62%); animation-name: lc-e; }
-.lens-cloud i:nth-child(6) { --lc-d: 8s; --lc-x: 8%; --lc-y: -14%; background: radial-gradient(circle, hsl(306 95% 62%) 0%, transparent 62%); animation-name: lc-f; }
+.lens-cloud i { position: absolute; width: 50%; height: 50%; left: calc(25% + var(--lc-x, 0%)); top: calc(25% + var(--lc-y, 0%)); border-radius: 46% 54% 52% 48% / 50% 44% 56% 50%; mix-blend-mode: screen; opacity: 0.78; filter: blur(var(--lc-blur, 1px)); will-change: transform; translate: calc(var(--lc-px, 0%) * var(--lc-k, 1)) calc(var(--lc-py, 0%) * var(--lc-k, 1)); transition: opacity var(--lens-dur-slower, 360ms) var(--lens-ease-out, ease-out); animation-timing-function: ease-in-out; animation-iteration-count: infinite; animation-direction: alternate; animation-duration: calc(var(--lc-d) * var(--lc-speed, 1)); }
+.lens-cloud i:nth-child(1) { --lc-k: 1; --lc-d: 7s; --lc-x: 14%; --lc-y: 0%; background: radial-gradient(circle, hsl(0 95% 60%) 0%, transparent 62%); animation-name: lc-a; }
+.lens-cloud i:nth-child(2) { --lc-k: 0.7; --lc-d: 11s; --lc-x: 8%; --lc-y: 14%; background: radial-gradient(circle, hsl(45 95% 58%) 0%, transparent 62%); animation-name: lc-b; }
+.lens-cloud i:nth-child(3) { --lc-k: 1.25; --lc-d: 13s; --lc-x: -8%; --lc-y: 14%; background: radial-gradient(circle, hsl(140 90% 52%) 0%, transparent 62%); animation-name: lc-c; }
+.lens-cloud i:nth-child(4) { --lc-k: 0.85; --lc-d: 9s; --lc-x: -16%; --lc-y: 0%; background: radial-gradient(circle, hsl(195 95% 58%) 0%, transparent 62%); animation-name: lc-d; }
+.lens-cloud i:nth-child(5) { --lc-k: 1.1; --lc-d: 12s; --lc-x: -8%; --lc-y: -14%; background: radial-gradient(circle, hsl(255 95% 66%) 0%, transparent 62%); animation-name: lc-e; }
+.lens-cloud i:nth-child(6) { --lc-k: 0.55; --lc-d: 8s; --lc-x: 8%; --lc-y: -14%; background: radial-gradient(circle, hsl(306 95% 62%) 0%, transparent 62%); animation-name: lc-f; }
 @keyframes lc-a { from { transform: translate(-22%, -18%) scale(0.9); border-radius: 46% 54% 52% 48% / 50% 44% 56% 50%; } to { transform: translate(14%, 8%) scale(1.2); border-radius: 58% 42% 40% 60% / 44% 58% 42% 56%; } }
 @keyframes lc-b { from { transform: translate(20%, -16%) scale(1.15); border-radius: 52% 48% 60% 40% / 46% 54% 46% 54%; } to { transform: translate(-10%, 18%) scale(0.88); border-radius: 40% 60% 46% 54% / 58% 42% 58% 42%; } }
 @keyframes lc-c { from { transform: translate(-14%, 22%) scale(0.95); border-radius: 50% 50% 44% 56% / 52% 48% 52% 48%; } to { transform: translate(18%, -12%) scale(1.25); border-radius: 62% 38% 54% 46% / 40% 60% 40% 60%; } }
@@ -814,10 +814,11 @@ footer.site .fine a { text-decoration: underline; text-underline-offset: 2px; }
 @keyframes lc-e { from { transform: translate(0%, -24%) scale(1.2); border-radius: 48% 52% 42% 58% / 54% 46% 54% 46%; } to { transform: translate(-4%, 20%) scale(0.9); border-radius: 60% 40% 50% 50% / 42% 58% 42% 58%; } }
 @keyframes lc-f { from { transform: translate(-6%, 6%) scale(0.85); } to { transform: translate(8%, -10%) scale(1.1); } }
 @keyframes lc-hue { from { filter: saturate(1.35) hue-rotate(-12deg); } to { filter: saturate(1.35) hue-rotate(12deg); } }
-/* Acting or hovered: billow a little faster and brighter. */
-.is-billowing > .lens-cloud, :hover > .lens-cloud { --lc-speed: 0.55; }
+/* Acting: billow a little faster and brighter. Hover only brightens here; the speed-up and the lean
+   toward the pointer are eased by src/presence/cloudFeel.ts (website: js/cloudfeel.js). Never change
+   animation-duration on hover: that re-maps every blob's progress and the colours jump. */
+.is-billowing > .lens-cloud { --lc-speed: 0.55; animation-duration: 9s; }
 .is-billowing > .lens-cloud i, :hover > .lens-cloud i { opacity: 0.9; }
-.is-billowing > .lens-cloud, :hover > .lens-cloud { animation-duration: 9s; }
 /* Small orbs (Top Bar, menus, browser rows; 24 px and under). The big pose is a nebula floating in a
    dark lens; shrunk to 16 px the dark rim, shading and fine sparkles took most of the disc and left a
    muddy smudge. Small orbs instead fill the disc with colour: bigger blobs closer to the middle, no
@@ -1322,6 +1323,12 @@ button.mini, a.mini { cursor: pointer; }
 .mphone-screen { position: relative; aspect-ratio: 375 / 800; border-radius: 38px; overflow: hidden; background: #09090b; }
 .mphone-screen iframe { position: absolute; left: 0; top: 0; width: 375px; max-width: none; height: 800px; border: 0; display: block; transform-origin: 0 0; transform: scale(var(--k, 0.73)); opacity: 0; transition: opacity .4s ease; }
 .mob.is-ready .mphone-screen iframe { opacity: 1; }
+/* Desk: the phone turns sideways and the desktop fills it. */
+.mphone-body, .mphone-screen { transition: width .5s cubic-bezier(.22,1,.36,1), border-radius .5s; }
+.mob.is-land .mphone-body { width: clamp(400px, 40vw, 540px); border-radius: 40px; }
+.mob.is-land .mphone-body::before, .mob.is-land .mphone-body::after { display: none; }
+.mob.is-land .mphone-screen { aspect-ratio: 812 / 375; border-radius: 30px; }
+.mob.is-land .mphone-screen iframe { width: 812px; height: 375px; }
 .mphone-cap { margin: 24px auto 0; max-width: 640px; min-height: 3em; padding: 0 8px; text-align: center; text-wrap: balance; color: var(--fg-2); font-size: 1rem; line-height: 1.5; }
 .mphone-cap b { color: var(--fg); margin-right: 4px; }
 .mob-why.why { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 28px; }
@@ -1330,9 +1337,10 @@ button.mini, a.mini { cursor: pointer; }
   .mob-stage { grid-template-columns: 1fr; justify-items: center; gap: 28px; }
   .mpc { width: 100%; }
   .mphone-body { width: min(292px, calc(100vw - 64px)); }
+  .mob.is-land .mphone-body { width: min(520px, calc(100vw - 48px)); }
   .mpc-stand { height: 24px; }
 }
-@media (prefers-reduced-motion: reduce) { .mphone-screen iframe { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .mphone-screen iframe, .mphone-body, .mphone-screen { transition: none; } }
 
 /* The pretend PC's screen: drawn at 1280 x 800 and scaled to the monitor. Always the dark Lens desktop. */
 .mpc-desk { --d-win: #17181d; --d-bar: #1e1f25; --d-line: rgb(255 255 255 / 0.09); --d-fg: #ececf0; --d-fg2: #a3a3ad; --d-fg3: #9898a2; --d-hue: #818cf8;

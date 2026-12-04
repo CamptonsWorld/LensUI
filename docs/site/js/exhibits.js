@@ -499,12 +499,14 @@ function browser(ex) {
  * touches the phone; then it's theirs. Holds between steps while pointed at; still with reduced motion.
  */
 const PHONE_TABS = [
-  ["pad", "Trackpad", "Glide on your phone and the pointer moves on your PC. Tap to click, two fingers to scroll."],
-  ["keys", "Keys", "Type on your phone and it lands in whatever is open on your PC."],
-  ["media", "Media", "Skip a song or turn it up from across the room."],
-  ["apps", "Apps", "Jump to any window, or open Overview, Search and Lens Command."],
-  ["play", "Play", "Lens Arcade games run on your PC. Your phone is the controller."],
+  ["desk", "Desk", "Your desktop on your phone, live. Turn it sideways, tap to click, drag to move things."],
+  ["chat", "Chat", "Message Lens from the sofa. It answers, and does things on your PC for you."],
+  ["agents", "Agents", "When Lens, Claude or TribeCode needs your OK, it waits here. Allow it, turn it down or stop it."],
+  ["apps", "Apps", "Open any app, jump to any window, or open Overview and Lens Command."],
+  ["pad", "Remote", "And a trackpad, keyboard, music and slides remote, and a game controller for the Lens Arcade."],
 ];
+// The phone's own tabs: Remote holds Trackpad, Keys, Media and Play.
+const REMOTE_TABS = ["pad", "keys", "media", "play", "remote"];
 function phone(ex) {
   const screen = ex.querySelector(".mphone-screen"), cap = ex.querySelector(".mphone-cap"), mon = ex.querySelector(".mpc-screen");
   const f = document.createElement("iframe");
@@ -512,7 +514,10 @@ function phone(ex) {
   f.src = screen.dataset.src;
   screen.append(f);
   // The phone page lays out at a real phone's width and is scaled to fit, so nothing is squeezed.
-  new ResizeObserver(() => f.style.setProperty("--k", String(screen.clientWidth / 375))).observe(screen);
+  // Desk turns the phone sideways (the page lays out at a landscape phone's size then).
+  const fit = () => f.style.setProperty("--k", String(screen.clientWidth / (ex.classList.contains("is-land") ? 812 : 375)));
+  new ResizeObserver(fit).observe(screen);
+  const land = (on) => { if (ex.classList.contains("is-land") !== on) { ex.classList.toggle("is-land", on); fit(); } };
   let i = 0, gen = 0, seen = false, held = false, taken = false, running = false, pc = null;
   const api = () => { try { return f.contentWindow.__lensMobile; } catch { return null; } };
   const remote = () => { try { return f.contentWindow.__lensDemoPC; } catch { return null; } };
@@ -567,40 +572,58 @@ function phone(ex) {
 
   const STEPS = [
     async (g) => {
-      await sleep(400);
-      await swipe(g, '.mw[data-app="Lens Browser"] .mw-page h4'); await tap(g);
+      // Desk: tap a window in the phone's picture to bring it forward, then drag Notes aside.
+      const d = doc();
+      await sleep(1500);
       if (g !== gen) return;
-      await sleep(250); await scroll(g);
+      const at = (px, py) => { const b = d?.getElementById("shot")?.getBoundingClientRect(); return b && b.width ? [b.left + (px / 1280) * b.width, b.top + (py / 800) * b.height] : null; };
+      const p1 = at(330, 345);
+      if (!p1) return;
+      tip(1, true, [p1]);
+      await sleep(350);
       if (g !== gen) return;
-      await sleep(300); await swipe(g, '.mw[data-app="Spotify"] [data-pp]', 1000); await tap(g);
+      tips[0]?.animate([{ scale: 1 }, { scale: 0.8 }, { scale: 1 }], { duration: 200 });
+      send({ t: "point", x: 330 / 1280, y: 345 / 800 }); send({ t: "click", b: "left" });
       await sleep(900);
       if (g !== gen) return;
-      await swipe(g, '.mw[data-app="Spotify"] [data-pp]', 200); await tap(g);
+      const from = [960, 80], to = [900, 150];
+      tip(1, true, [at(...from)]);
       await sleep(300);
-      if (g !== gen) return;
-      await swipe(g, '.mw[data-app="Notes"] .mw-typed', 1000); await tap(g);
-    },
-    async (g) => {
-      const box = doc()?.getElementById("type");
-      if (!box) return;
-      if (box.value) { box.value = ""; box.dispatchEvent(new Event("input")); }
-      await sleep(600);
-      for (const ch of "See you at 7") {
-        if (g !== gen) return;
-        box.value += ch;
-        box.dispatchEvent(new Event("input"));
-        await sleep(120);
+      send({ t: "point", x: from[0] / 1280, y: from[1] / 800 }); send({ t: "button", b: "left", down: true });
+      for (let k = 1; k <= 14 && g === gen; k++) {
+        const px = from[0] + ((to[0] - from[0]) * k) / 14, py = from[1] + ((to[1] - from[1]) * k) / 14;
+        tip(1, true, [at(px, py)]);
+        send({ t: "point", x: px / 1280, y: py / 800 });
+        await sleep(45);
       }
+      send({ t: "button", b: "left", down: false });
+      await sleep(250);
+      tip(1, false);
     },
     async (g) => {
-      const d = doc();
-      await sleep(1300);
+      // Chat: ask Lens to tidy the windows; it answers and the monitor follows.
+      const d = doc(), box = d?.getElementById("chatin");
+      if (!box) return;
+      await sleep(700);
+      const ask = "Tidy my windows";
+      for (let n = 1; n <= ask.length && g === gen; n++) { box.value = ask.slice(0, n); await sleep(55); }
       if (g !== gen) return;
-      press(d?.querySelector('[data-tab-body="media"] [data-media="next"], #musicview [data-media="next"], [data-media="next"]'));
-      send({ t: "media", a: "next" });
-      await sleep(1300);
-      const vol = d?.getElementById("vol");
-      for (let v = remote()?.song.volume ?? 62; v <= 80 && g === gen; v += 3) { if (vol) vol.value = v; send({ t: "volume", v }); await sleep(70); }
+      press(d.getElementById("chatsend"), 200);
+      api()?.askLens(ask);
+      box.value = "";
+      await sleep(3600);
+    },
+    async (g) => {
+      // Agents: Claude asked to move some files; allow it from the phone.
+      const d = doc();
+      await sleep(1400);
+      if (g !== gen) return;
+      const yes = d?.querySelector("#waiting .card .primary");
+      press(yes, 300);
+      await sleep(320);
+      if (g !== gen) return;
+      yes?.click();
+      await sleep(900);
     },
     async (g) => {
       const d = doc();
@@ -618,33 +641,26 @@ function phone(ex) {
       send({ t: "lens", a: "overview" });
     },
     async (g) => {
-      const d = doc();
-      await sleep(1000);
+      await sleep(400);
+      await swipe(g, '.mw[data-app="Lens Browser"] .mw-page h4'); await tap(g);
       if (g !== gen) return;
-      press(d?.querySelector('[data-game="stars"]'), 300);
-      api()?.showController("stars");
-      send({ t: "arcade", a: "open", game: "stars" });
-      await sleep(500);
-      const knob = d?.getElementById("knob");
-      const t0 = performance.now();
-      while (g === gen && performance.now() - t0 < 2600) {
-        const s = (performance.now() - t0) / 2600, x = Math.round(Math.sin(s * Math.PI * 2) * 90) / 100, y = Math.round(-Math.sin(s * Math.PI) * 50) / 100;
-        if (knob) knob.style.transform = `translate(${x * 38}px, ${y * 38}px)`;
-        send({ t: "pad", x, y, a: false, b: false });
-        await sleep(60);
-      }
-      if (knob) knob.style.transform = "";
-      send({ t: "pad", x: 0, y: 0, a: true, b: false });
-      send({ t: "pad", x: 0, y: 0, a: false, b: false });
+      await sleep(250); await scroll(g);
+      if (g !== gen) return;
+      await sleep(300); await swipe(g, '.mw[data-app="Spotify"] [data-pp]', 1000); await tap(g);
       await sleep(900);
-      d?.getElementById("quitgame")?.click();
+      if (g !== gen) return;
+      await swipe(g, '.mw[data-app="Spotify"] [data-pp]', 200); await tap(g);
+      await sleep(300);
+      if (g !== gen) return;
+      await swipe(g, '.mw[data-app="Notes"] .mw-typed', 1000); await tap(g);
     },
   ];
-  const DWELL = [600, 1400, 1600, 900, 600];
+  const DWELL = [1000, 1400, 1200, 900, 600];
 
   const show = (k) => {
     i = (k + PHONE_TABS.length) % PHONE_TABS.length;
     tip(2, false);
+    land(PHONE_TABS[i][0] === "desk");
     api()?.setTab(PHONE_TABS[i][0]);
     say(i);
   };
@@ -661,7 +677,7 @@ function phone(ex) {
       await sleep(DWELL[i]);
       if (g !== gen || taken) break;
       i = (i + 1) % STEPS.length;
-      if (i === 0) pc.reset();
+      if (i === 0) { pc.reset(); remote()?.resetAgents?.(); api()?.clearChat?.(); }
     }
     running = false;
   }
@@ -675,7 +691,15 @@ function phone(ex) {
     f.contentWindow.addEventListener("lensdemo", (e) => pc.apply(e.detail.dir, e.detail.m));
     // Once the visitor touches the phone it stops the tour, and the caption follows their tab.
     d.addEventListener("pointerdown", () => { if (!taken) { taken = true; stop(); } }, { capture: true });
-    d.getElementById("tabs")?.addEventListener("click", (e) => { const b = e.target.closest("[data-tab]"); const k = PHONE_TABS.findIndex((t) => t[0] === b?.dataset.tab); if (k >= 0) { i = k; say(k); } });
+    const follow = (e) => {
+      const t = e.target.closest("[data-tab]")?.dataset.tab;
+      if (!t) return;
+      const k = PHONE_TABS.findIndex((p) => p[0] === (REMOTE_TABS.includes(t) ? "pad" : t));
+      land(t === "desk");
+      if (k >= 0) { i = k; say(k); }
+    };
+    d.getElementById("tabs")?.addEventListener("click", follow);
+    d.getElementById("rseg")?.addEventListener("click", follow);
     setTimeout(() => { pc.sync(); ex.classList.add("is-ready"); show(0); tour(); }, 160);
   });
   ex.addEventListener("pointerenter", () => { held = true; });

@@ -90,13 +90,14 @@
     "Theme": 16,
     "Theme schedule": 1,
     "Top bar": 8,
+    "Typing": 1,
     "Wallpaper & Playground": 21,
     "Widgets": 2,
     "Window frames": 9,
     "Window styling": 9,
     "Workspaces & tiling": 10
   },
-  "count": 256,
+  "count": 257,
   "entries": [
     {
       "capability": "change_settings",
@@ -3215,7 +3216,16 @@
           "auto",
           "en",
           "es",
-          "de"
+          "fr",
+          "de",
+          "pt-BR",
+          "it",
+          "nl",
+          "pl",
+          "tr",
+          "ja",
+          "ko",
+          "zh-CN"
         ],
         "maxLength": 400,
         "type": "string"
@@ -3560,6 +3570,19 @@
       "schema": {
         "type": "boolean"
       },
+      "store": "config"
+    },
+    {
+      "capability": "change_settings",
+      "category": "Typing",
+      "default": null,
+      "description": "Sets the typing option under Typing.",
+      "example": "{\"args\":{\"changes\":{\"typing\":null}},\"tool\":\"lens_set\"}",
+      "label": "Typing",
+      "path": "typing",
+      "reversible": true,
+      "risk": "low",
+      "schema": {},
       "store": "config"
     },
     {

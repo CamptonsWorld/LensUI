@@ -80,7 +80,9 @@ jobs:
     needs: gate
     if: needs.gate.outputs.go == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    # About 45 minutes since the autocorrect and QA crawl steps joined (35 before). At 40 every run
+    # was cancelled before the soak, on every branch.
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
 
@@ -148,6 +150,10 @@ jobs:
         if: always()
         run: node tools/robust/dock-slide.mjs
 
+      - name: First-time hints close, stay closed and take every click
+        if: always()
+        run: node tools/robust/hint-close.mjs
+
       - name: Dock pop-outs carry the shared close button
         if: always()
         run: node tools/robust/flyout-close.mjs
@@ -172,11 +178,29 @@ jobs:
         # (tools/robust/dock-flash.mjs).
         run: node tools/robust/dock-flash.mjs
 
+      - name: Dock seam in motion (no light line at the joint mid-animation or on rapid clicks)
+        if: always()
+        # Search and Settings opening, closing and toggled fast, dark and light, captured at 1/10 speed
+        # (tools/robust/dock-seam-motion.mjs).
+        run: node tools/robust/dock-seam-motion.mjs
+
       # Hyper suite (tools/hyper/run.mjs, docs/TESTING.md): every Settings switch and choice, every
       # surface, and the cross-cutting rules, with a coverage report of every inventoried feature.
       # Fails only on failures not listed in tools/hyper/known.json; nightly runs the full tier.
       - name: Hyper suite (every control, every surface, the rules)
         run: node tools/hyper/run.mjs ${{ github.event_name == 'schedule' && '--full' || '' }}
+
+      - name: Autocorrect in a real text box (Lens Browser's script)
+        if: always()
+        run: node tools/robust/autocorrect.mjs
+
+      - name: QA crawl (press everything in every window)
+        if: always()
+        # tools/qa/crawl.mjs: every surface in src/main.tsx, every button, tab, switch, menu item,
+        # select and text box, depth first. Fails on new crashes and errors (tools/qa/known.json);
+        # controls that do nothing are listed in tools/qa/out/report.md for a person.
+        timeout-minutes: 12
+        run: node tools/qa/crawl.mjs --max 250 --workers 2 ${{ github.event_name == 'schedule' && '--budget 120 --deadline 1500 --preset obsidian,alabaster-daylight' || '--budget 20 --deadline 420' }}
 
       - name: Soak + chaos (short)
         if: always() && github.event_name != 'schedule'
@@ -208,6 +232,7 @@ jobs:
             tools/robust/out/theme-rig/
             tools/robust/out/dock-scenes/
             tools/hyper/out/
+            tools/qa/out/
             tools/visual/out/report.json
             tools/visual/out/diff/
             tools/robust/out-layout/

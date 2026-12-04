@@ -8,6 +8,11 @@ up and migrates `%APPDATA%\LensUI` where it can.
 ## [Unreleased]
 
 ### Added
+- **Lens Mobile runs your whole PC.** Your phone now shows your desktop live: tap to click, drag
+  windows, pinch to zoom, and turn the phone sideways for the whole screen. Chat sends messages to
+  Lens, which can act on the PC for you, and Agents lists what Lens, Claude, TribeCode and other
+  connected apps want to do, with Allow, Don't and Stop. The trackpad, keys, music and game
+  controller moved under Remote. Desk, Chat and Agents need the Everything level.
 - **Windows always comes back.** A small guardian process now watches Lens. If Lens is killed,
   crashes or freezes, the guardian brings back the Windows taskbar and desktop icons and puts every
   window Lens changed back to normal (see-through, recoloured, pinned on top, minimised for a
@@ -22,16 +27,24 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **Sleep, Restart and Shut down from the Dock's gear.** Settings' Quick page has the same quiet
   power row as Quick Settings and Search. Restart and Shut down ask for a second click first.
 
+- **Autocorrect, like Word's.** Lens fixes typos (teh becomes the), capitals at the start of a sentence, TWo INitial CApitals, days of the week and an accidental Caps Lock as you type, and turns straight quotes curly, two hyphens into a long dash and 1/2 into ½. It works in every text box in Lens and on web pages in Lens Browser (code editors, passwords, search boxes and sites that correct on their own are left alone). Ctrl+Z or Backspace right after puts back what you typed; undo the same fix twice and Lens stops making it. Settings › Time & Language › Typing has a switch for each rule, your own replacements and the built-in list.
+- **Lens speaks 11 more languages.** Español, Français, Deutsch, Português (Brasil), Italiano, Nederlands, Polski, Türkçe, 日本語, 한국어 and 简体中文 join English in Settings › Accessibility › Language. Only Settings is translated so far. A native speaker hasn't checked these yet.
+
 - **Help & Feedback** (the Settings page that was About & Testing). Report a problem, share an idea or send feedback from one sheet: pick which, write a few words, and see exactly what will be shared before you open it as a GitHub issue, copy it or save it. Lens never sends anything by itself. `/feedback` in Command opens it on Share an idea.
 - **Troubleshoot › Export logs** saves a zip of Lens's logs, versions, latest crash reports and which features are on to your Downloads folder, with your name, e-mail addresses and keys taken out. There is also a button for the logs folder, and the self-test moved here.
 - **About Lens** shows the version and a line from Campton, who makes Lens, with a link to campton.live. The website's home page now ends with the same line and link, and every page's footer has Report a bug and Suggest an idea links.
 
 ### Fixed
+- **Docks on your other displays take clicks when they should.** A Dock on a side screen checks on every pass whether it should take clicks or let them through, like the main Dock, so it can't stay stuck after it reappears. Every Dock now follows one copy of the hide and reveal rules.
 - **Settings you click stick.** A slider or picker that saves a moment after you let go no longer
   undoes a switch you clicked in that moment, and closing Settings on the Dock (or changing page)
   straight after a change still saves it.
 - **Dock settings reach every display.** Changing the Dock's edge or size now updates the Docks on
   your other displays too, with nothing left behind on the old edge.
+- **Tip cards close.** The × on a first-time tip (Settings, Command, Lens Magic) now closes it for
+  good, **Hide all tips** hides every tip and stays that way after a restart, and **Ask the Guide**
+  opens the Guide even before it has been turned on. Saves from several Lens windows no longer undo
+  each other.
 - Clicking the gear on the Dock no longer changes the look. Settings now wears the Dock's finish and rim, and the Dock keeps its own finish and rim while Settings sits on it, so the two read as one piece.
 - Lens Browser's Dock icon no longer shows a notification count for Lens's own notifications.
 - **Docks on your other displays hide again.** With a Dock on every display, the ones on the side

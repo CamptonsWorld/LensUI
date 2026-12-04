@@ -70,16 +70,16 @@
     box-shadow var(--lens-dur-slow) var(--lens-ease-out),
     border-radius var(--lens-dur-close) var(--lens-ease-close);
 }
-/* Settings rising as a shelf on the Dock (DESIGN.md §5.0.2): the Dock's joined corners square off on
-   the same spring, so the two meet as one piece; they round again softly when it folds away. */
-.dock-stage .dock-pill.is-fused-top:not(.is-hidden) {
+/* A pop-out joining the Dock (Settings rising as a shelf, `.is-fused-top`; the search shelf,
+   `.is-expanded-launcher`; DESIGN.md §5.0.2): the Dock's fill, the joined edge's border and the top
+   highlight in its shadow change at once, never fade, or they show as a light line along the joint while the shelf
+   rises (tools/robust/dock-seam-motion.mjs). The joined corners square off at once too (a corner still
+   rounding showed the desktop through the joint); they round again softly once the pop-out is gone. */
+.dock-stage .dock-pill.is-fused-top:not(.is-hidden),
+.dock-stage .dock-pill.is-expanded-launcher:not(.is-hidden) {
   transition:
     transform var(--dock-reveal-dur) var(--lens-ease-open),
-    opacity var(--lens-dur-instant) linear,
-    background var(--lens-dur-slow) var(--lens-ease-out),
-    border-color var(--lens-dur-slow) var(--lens-ease-out),
-    box-shadow var(--lens-dur-slow) var(--lens-ease-out),
-    border-radius var(--lens-dur-pop) var(--lens-ease-open);
+    opacity var(--lens-dur-instant) linear;
 }
 
 .dock-pill.is-fused-top {
@@ -149,7 +149,9 @@
   flex-direction: column;
   gap: 10px;
   overflow: hidden;
-  max-height: 640px;
+  /* Never taller than the room beside the Dock (100% is the Dock's own depth): on a short screen the
+     field at the top of the shelf must stay on screen. */
+  max-height: min(640px, calc(100vh - 100% - 24px));
 }
 
 /* The field row at the top of the shelf: the search glass, the text box, Tab hint, Ask and Esc. The
