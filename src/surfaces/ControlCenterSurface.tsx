@@ -1,7 +1,6 @@
 import React, { Suspense, startTransition, useEffect, useRef, useState } from "react";
 import { ConnectAiHost } from "../lensmagic/ConnectAiHost";
 import { DRAWER_WIDGETS, toggleWidget } from "../settings/widgetAccess";
-import { Hint } from "../ui/Hint";
 import { topBarEnabled, withTopBarEnabled } from "../topbar/enabled";
 import { FlyoutClose } from "../ui/FlyoutClose";
 import { HookStatus } from "../components/HookStatus";
@@ -412,14 +411,6 @@ export const ControlCenterSurface: React.FC = () => {
           </header>
           <div ref={stageRef} key={tab} className="lens-tab-stage" data-swap={swap.current.dir === "none" ? undefined : swap.current.dir}>
           {modeUnchosen(config) && <ModeHint mode={mode} onChoose={setMode} />}
-          <Hint
-            id="settings-intro"
-            title="Looking for something?"
-            className="sh-first-hint"
-            action={{ label: "Ask the Guide", onClick: () => void openGuide() }}
-          >
-            Every setting says what it changes. The Lens orb on the Top Bar answers "how do I…?" from anywhere, and the Guide can point at any setting for you.
-          </Hint>
           {simpleCards && (
             <Suspense fallback={<Skeleton label="Loading" shape="page" rows={2} className="sh-page-loading" />}>
             <SimpleView

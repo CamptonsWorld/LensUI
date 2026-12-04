@@ -106,7 +106,7 @@ describe("first-time hints", () => {
     expect(hintVisible(p, "command-intro")).toBe(true);
     const closed = withTip(p, hintKey("command-intro"), true);
     expect(hintVisible(closed, "command-intro")).toBe(false);
-    expect(hintVisible(closed, "settings-intro")).toBe(true);
+    expect(hintVisible(closed, "dock-intro")).toBe(true);
   });
   test("one switch turns every hint off and back on", () => {
     const off = withTip(p, HINTS_OFF, true);
