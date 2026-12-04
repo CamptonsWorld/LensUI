@@ -109,6 +109,10 @@ const READ_TIMEOUT_MS: u64 = 1_500;
 const FADE_MS: u64 = 150;
 /// After a focus change, how long the colour read under an app's own title bar must hold still.
 const FADE_STABLE_MS: u64 = 150;
+
+/// How long a press on the buttons keeps them from hiding for a colour change (a hold-to-size
+/// press opens its flyout well before this).
+const PRESS_HOLD_MS: u64 = 3_000;
 const EVENT_OBJECT_CLOAKED: u32 = 0x8017;
 const EVENT_OBJECT_REORDER: u32 = 0x8004;
 const EVENT_OBJECT_UNCLOAKED: u32 = 0x8018;
@@ -224,6 +228,9 @@ thread_local! {
     static COVERS: RefCell<HashSet<isize>> = RefCell::new(HashSet::new());
     /// A press on the green dot that may become a hold, per overlay.
     static PRESSES: RefCell<HashMap<isize, crate::size_flyout::Press>> = RefCell::new(HashMap::new());
+    /// The window whose buttons the mouse is pressing right now, and since when (button down to
+    /// button up): those buttons stay put until the click lands.
+    static PRESSED: std::cell::Cell<Option<(isize, u64)>> = const { std::cell::Cell::new(None) };
     /// Per window: the last read under its hidden overlay, waiting for a second read to agree.
     static AGREE: RefCell<HashMap<isize, (Vec<u32>, u64)>> = RefCell::new(HashMap::new());
     /// Per window: the buttons area under its overlay at the last read (`Under::sig`).
@@ -1843,6 +1850,14 @@ unsafe fn sync_all_windows(mode: Resample) {
                 trace(|| format!("hide key={key} (title bar repainted)"));
             }
         }
+        // A click in progress on these buttons (button down, not yet up): a colour change doesn't
+        // hide them mid-click, or the release would land on nothing and the click be lost. Only
+        // the window moving or changing size still does.
+        let pressing = PRESSED.with(|p| p.get()).is_some_and(|(k, t)| k == key && now.saturating_sub(t) < PRESS_HOLD_MS);
+        if pressing && slot.shown && !show && !dragging && !size_changed && slot.x == x && slot.y == y && slot.placed == target.geo {
+            show = true;
+            trace(|| format!("keep key={key} (a click is in progress)"));
+        }
         // Reads take a few ms: before showing or moving, the window must still be exactly where
         // it was measured, or the overlay waits for the next look.
         let mut moved_meanwhile = false;
@@ -2353,6 +2368,9 @@ unsafe fn caption_wnd_proc_guarded(
             LRESULT(0)
         }
         WM_LBUTTONDOWN => {
+            if let Some(k) = OVERLAY_TO_TARGET.with(|m| m.borrow().get(&(hwnd.0 as isize)).copied()) {
+                PRESSED.with(|p| p.set(Some((k, now_ms()))));
+            }
             if HOLD_ENABLED.load(Ordering::Relaxed) {
                 let x = (lparam.0 & 0xFFFF) as i16 as i32;
                 let y = ((lparam.0 >> 16) & 0xFFFF) as i16 as i32;
@@ -2413,6 +2431,7 @@ unsafe fn caption_wnd_proc_guarded(
             LRESULT(0)
         }
         WM_LBUTTONUP => {
+            PRESSED.with(|p| p.set(None));
             let click_x = (lparam.0 & 0xFFFF) as i16 as i32;
             let target_key = OVERLAY_TO_TARGET.with(|m| m.borrow().get(&(hwnd.0 as isize)).copied());
             // Hold to size: a press that opened the flyout (or ended off the dot) does nothing.
