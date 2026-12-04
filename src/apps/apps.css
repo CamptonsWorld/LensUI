@@ -20,20 +20,26 @@
   flex-direction: column;
   gap: 16px;
   color: var(--lens-fg);
+  font-family: var(--font-sans);
   font-size: 12.5px;
   min-width: 0;
   position: relative;
 }
 .la-loading {
-  color: var(--lens-fg-muted);
+  color: var(--lens-fg);
   padding: 24px 0;
 }
-.la-mono {
-  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+/* Metadata: the store's rounded face at 11 px, weight 500, numbers that never jitter. Full-strength
+   text everywhere (Campton's rule): hierarchy comes from size and weight, never from grey. */
+.la-mono,
+.la-num {
+  font-family: var(--font-sans);
   font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 .la-muted {
-  color: var(--lens-fg-muted);
+  color: var(--lens-fg);
 }
 .la-title {
   font-size: 18px;
@@ -43,20 +49,21 @@
 .la-sub,
 .la-fine {
   font-size: 11.5px;
+  font-weight: 500;
   line-height: 16px;
-  color: var(--lens-fg-muted);
+  color: var(--lens-fg);
 }
 .la-p {
   margin: 0;
   line-height: 18px;
-  color: var(--lens-fg-2, var(--lens-fg));
+  color: var(--lens-fg);
 }
 .la-label {
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--lens-fg-muted);
+  color: var(--lens-fg);
 }
 kbd {
   font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
@@ -67,6 +74,12 @@ kbd {
   border: 1px solid rgb(var(--lens-ink) / 0.18);
   color: inherit;
   opacity: 0.7;
+}
+/* The rule above reaches key labels outside the store too (it always has), so it stays as it was.
+   Inside the store, text is full strength. */
+.la kbd {
+  opacity: 1;
+  font-weight: 500;
 }
 
 /* Search and filters */
@@ -106,7 +119,8 @@ kbd {
   padding: 0 10px;
   border-radius: 12px;
   font-size: 11.5px;
-  color: var(--lens-fg-secondary, var(--lens-fg-muted));
+  font-weight: 500;
+  color: var(--lens-fg);
   background: rgb(var(--lens-ink) / 0.05);
   border: 1px solid transparent;
   display: inline-flex;
@@ -119,6 +133,7 @@ kbd {
   background: rgb(var(--lens-ink) / 0.09);
 }
 .la-filter.active {
+  font-weight: 600;
   color: var(--lens-on-accent-fill);
   background: var(--lens-accent-fill);
 }
@@ -144,7 +159,8 @@ kbd {
 }
 .la-block-sub {
   font-size: 11.5px;
-  color: var(--lens-fg-muted);
+  font-weight: 500;
+  color: var(--lens-fg);
   flex: 1;
 }
 .la-rail {
@@ -169,7 +185,7 @@ kbd {
 .la-empty {
   grid-column: 1 / -1;
   padding: 24px 0;
-  color: var(--lens-fg-muted);
+  color: var(--lens-fg);
 }
 
 /* Cards */
@@ -233,8 +249,9 @@ kbd {
 }
 .la-card-pitch {
   font-size: 11.5px;
+  font-weight: 500;
   line-height: 15px;
-  color: var(--lens-fg-muted);
+  color: var(--lens-fg);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -443,7 +460,7 @@ kbd {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--lens-fg-muted);
+  color: var(--lens-fg);
   background: transparent;
   cursor: pointer;
 }
@@ -555,7 +572,8 @@ kbd {
   gap: 8px;
 }
 .la-pop-facts dt {
-  color: var(--lens-fg-muted);
+  color: var(--lens-fg);
+  font-weight: 600;
 }
 .la-pop-facts dd {
   margin: 0;
@@ -614,8 +632,9 @@ kbd {
   font-weight: 600;
 }
 .la-suite-sub {
-  font-size: 10px;
-  color: var(--lens-fg-muted);
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--lens-fg);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -752,7 +771,8 @@ kbd {
 .la-back {
   align-self: flex-start;
   font-size: 12px;
-  color: var(--lens-fg-muted);
+  font-weight: 600;
+  color: var(--lens-fg);
   background: none;
   border: 0;
   padding: 0;
@@ -790,7 +810,7 @@ kbd {
 .la-detail-pitch {
   font-size: 13px;
   line-height: 19px;
-  color: var(--lens-fg-2, var(--lens-fg));
+  color: var(--lens-fg);
 }
 .la-chips {
   display: flex;
@@ -799,12 +819,13 @@ kbd {
 }
 .la-chip {
   font-size: 11px;
+  font-weight: 500;
   padding: 2px 8px;
   border-radius: 10px;
   background: rgb(var(--lens-ink) / 0.07);
 }
 .la-chip-dim {
-  color: var(--lens-fg-muted);
+  color: var(--lens-fg);
   background: transparent;
   border: 1px solid var(--lens-border);
 }
@@ -844,7 +865,8 @@ kbd {
   font-size: 12px;
 }
 .la-facts dt {
-  color: var(--lens-fg-muted);
+  color: var(--lens-fg);
+  font-weight: 600;
 }
 .la-facts dd {
   margin: 0;
@@ -911,7 +933,7 @@ kbd {
 .la-btn-ghost {
   background: transparent;
   border-color: transparent;
-  color: var(--lens-fg-muted);
+  color: var(--lens-fg);
 }
 
 /* Progress bar, checks and notices */

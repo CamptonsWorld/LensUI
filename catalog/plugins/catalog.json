@@ -1,0 +1,106 @@
+{
+  "version": 1,
+  "updated": "2026-12-04",
+  "categories": [
+    { "id": "time", "title": "Time" },
+    { "id": "focus", "title": "Focus" },
+    { "id": "system", "title": "System" },
+    { "id": "media", "title": "Media" },
+    { "id": "notes", "title": "Notes" }
+  ],
+  "plugins": [
+    {
+      "id": "clock",
+      "dir": "plugins/examples/clock",
+      "category": "time",
+      "tagline": "A clock with seconds in the Top Bar",
+      "icon": "clock",
+      "trust": "campton",
+      "maker": "Campton",
+      "size": "small",
+      "featured": 1,
+      "keywords": ["time", "seconds"]
+    },
+    {
+      "id": "cpu-sparkline",
+      "dir": "plugins/examples/cpu-sparkline",
+      "category": "system",
+      "tagline": "Live CPU and memory in the Top Bar",
+      "icon": "activity",
+      "trust": "campton",
+      "maker": "Campton",
+      "size": "small",
+      "featured": 2,
+      "keywords": ["ram", "processor", "performance", "monitor"]
+    },
+    {
+      "id": "pomodoro",
+      "dir": "plugins/examples/pomodoro",
+      "category": "focus",
+      "tagline": "A 25 and 5 focus timer that tells you when to stop",
+      "icon": "timer",
+      "trust": "campton",
+      "maker": "Campton",
+      "size": "wide",
+      "featured": 3,
+      "keywords": ["focus", "tomato", "break", "work"]
+    },
+    {
+      "id": "now-playing",
+      "dir": "plugins/first-party/now-playing",
+      "category": "media",
+      "tagline": "The song playing now, in the Top Bar",
+      "icon": "music",
+      "trust": "campton",
+      "maker": "Campton",
+      "size": "small",
+      "featured": 4,
+      "keywords": ["music", "song", "spotify", "artist", "media"]
+    },
+    {
+      "id": "quick-note",
+      "dir": "plugins/first-party/quick-note",
+      "category": "notes",
+      "tagline": "One note, saved as you type",
+      "icon": "note",
+      "trust": "campton",
+      "maker": "Campton",
+      "size": "wide",
+      "featured": 5,
+      "keywords": ["notes", "scratch", "memo", "text", "jot"]
+    },
+    {
+      "id": "world-clock",
+      "dir": "plugins/first-party/world-clock",
+      "category": "time",
+      "tagline": "The time in up to 4 cities",
+      "icon": "globe",
+      "trust": "campton",
+      "maker": "Campton",
+      "size": "wide",
+      "keywords": ["time zone", "timezone", "cities", "travel", "international"]
+    },
+    {
+      "id": "countdown",
+      "dir": "plugins/first-party/countdown",
+      "category": "time",
+      "tagline": "Days, hours and minutes to a date you name",
+      "icon": "hourglass",
+      "trust": "campton",
+      "maker": "Campton",
+      "size": "wide",
+      "keywords": ["event", "deadline", "holiday", "birthday", "timer"]
+    },
+    {
+      "id": "day-progress",
+      "dir": "plugins/first-party/day-progress",
+      "category": "time",
+      "tagline": "How much of the day and year has gone",
+      "icon": "sun",
+      "trust": "campton",
+      "maker": "Campton",
+      "size": "small",
+      "keywords": ["percent", "year", "progress", "calendar"]
+    }
+  ]
+}

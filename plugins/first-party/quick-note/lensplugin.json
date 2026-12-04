@@ -1,0 +1,12 @@
+{
+  "id": "quick-note",
+  "name": "Quick Note",
+  "version": "1.0.0",
+  "author": "Campton",
+  "description": "One note in the Widget Drawer, saved as you type.",
+  "slot": "widgets",
+  "entry": "index.html",
+  "permissions": ["storage"],
+  "refreshIntervalMs": 0,
+  "height": 140
+}

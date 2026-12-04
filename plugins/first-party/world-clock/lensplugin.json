@@ -1,0 +1,12 @@
+{
+  "id": "world-clock",
+  "name": "World Clock",
+  "version": "1.0.0",
+  "author": "Campton",
+  "description": "The time in up to 4 cities you pick. Remembers your cities.",
+  "slot": "widgets",
+  "entry": "index.html",
+  "permissions": ["storage"],
+  "refreshIntervalMs": 5000,
+  "height": 120
+}

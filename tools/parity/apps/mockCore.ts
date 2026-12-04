@@ -2,6 +2,7 @@
 // Live thumbnails are off so screenshots never touch the network (placeholders are local).
 import { invoke as baseInvoke } from "../mock/core";
 import catalog from "../../../catalog/apps/catalog.json";
+import { FIRST_PARTY } from "../../../src/store/firstParty.generated";
 
 declare const __LENS_MEDIA_CACHE__: boolean;
 export { convertFileSrc, isTauri } from "../mock/core";
@@ -27,11 +28,34 @@ const handlers: Record<string, (a: any) => any> = {
     { atMs: t0 + 1_200_000, action: "install", appId: "ollama", method: "winget", result: "ok", detail: "Successfully installed" },
   ].reverse(),
   apps_show: () => SHOW,
+  list_plugins_cmd: () => PLUGINS_INSTALLED.slice(0, 2),
+  list_plugin_approvals_cmd: () => [],
+  install_plugin_files_cmd: (a) => FIRST_PARTY.find((p) => a?.files?.[0]?.path?.startsWith(`${p.id}/`))?.manifest ?? null,
+  set_plugin_enabled_cmd: () => null,
+  remove_plugin_cmd: () => null,
   apps_recipe_preview: () => RECIPE,
   apps_catalog_refresh: () => {
     throw "Checking for new apps arrives with signed catalogue updates. This build uses the catalogue it shipped with.";
   },
 };
+
+// Plugins on this PC, as Lens Core's list_plugins_cmd reports them (manifests from the bundled
+// first-party files, so the harness never drifts from the catalogue).
+const manifestOf = (id: string) => FIRST_PARTY.find((p) => p.id === id)?.manifest ?? null;
+const folder = (id: string) => `C:\\Users\\you\\AppData\\Roaming\\Lens\\plugins\\${id}`;
+export const PLUGINS_INSTALLED = [
+  { id: "clock", manifest: manifestOf("clock"), enabled: true, error: null, grants: [], path: folder("clock") },
+  { id: "pomodoro", manifest: manifestOf("pomodoro"), enabled: false, error: null, grants: [], path: folder("pomodoro") },
+  { id: "cpu-sparkline", manifest: manifestOf("cpu-sparkline"), enabled: false, error: "index.html changed after it was added", grants: [], path: folder("cpu-sparkline") },
+  {
+    id: "moon-phase",
+    manifest: { id: "moon-phase", name: "Moon phase", version: "0.3.1", author: "Sam Ortiz", description: "Tonight's moon in the Widget Drawer.", slot: "widgets", entry: "index.html", permissions: [], refreshIntervalMs: 60000 },
+    enabled: true,
+    error: null,
+    grants: [],
+    path: folder("moon-phase"),
+  },
+] as any[];
 
 export const SHOW = {
   id: "Ollama.Ollama",

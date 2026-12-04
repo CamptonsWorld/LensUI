@@ -1,0 +1,46 @@
+<!-- Lens plugin by Campton: Quick Note. One note, kept with "storage" as you type. -->
+<style>
+  body { height: 100vh; box-sizing: border-box; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+  .top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .lbl { font-size: 12px; font-weight: 700; }
+  #state { font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  #state.warn { color: var(--lens-accent-safe); font-weight: 650; }
+  textarea { flex: 1; min-height: 28px; resize: none; box-sizing: border-box; width: 100%; margin: 0;
+             font: inherit; font-size: 12.5px; line-height: 1.4; color: var(--lens-fg); user-select: text;
+             background: rgb(var(--lens-ink) / 0.04); border: 1px solid rgb(var(--lens-ink) / 0.14);
+             border-radius: var(--lens-radius, 8px); padding: 6px 8px; }
+  textarea::placeholder { color: var(--lens-fg); opacity: 1; font-style: italic; }
+  textarea:focus-visible { outline: 2px solid var(--lens-accent-safe); outline-offset: 1px; }
+</style>
+<div class="top"><span class="lbl" id="lbl">Note</span><span id="state" role="status"></span></div>
+<textarea id="note" maxlength="4096" spellcheck="true" aria-labelledby="lbl" placeholder="Type anything. It's kept as you go."></textarea>
+<script>
+  const LIMIT = 4096, NEAR = 400;
+  const note = document.getElementById("note"), state = document.getElementById("state");
+  let timer = 0, saved = "", failed = false;
+  function status() {
+    const left = LIMIT - note.value.length;
+    if (failed) { state.className = "warn"; state.textContent = "Couldn't save"; }
+    else if (left <= NEAR) { state.className = "warn"; state.textContent = left + " characters left"; }
+    else { state.className = ""; state.textContent = note.value === saved ? "" : "Saving"; }
+  }
+  async function save() {
+    clearTimeout(timer);
+    timer = 0;
+    const text = note.value.slice(0, LIMIT);
+    if (text === saved) return status();
+    try {
+      await lens.request("storage.set", { key: "note", value: text ? text : null });
+      saved = text;
+      failed = false;
+    } catch (e) {
+      failed = true;
+    }
+    status();
+  }
+  note.addEventListener("input", () => { failed = false; status(); clearTimeout(timer); timer = setTimeout(save, 600); });
+  note.addEventListener("blur", () => { if (timer) save(); });
+  lens.request("storage.get", { key: "note" })
+    .then((v) => { if (typeof v === "string" && !note.value) { note.value = v; saved = v; } status(); })
+    .catch(status);
+</script>

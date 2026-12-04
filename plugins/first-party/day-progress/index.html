@@ -1,0 +1,30 @@
+<!-- Lens plugin by Campton: Day Progress. No permissions: it only reads the clock. -->
+<style>
+  body { height: 100vh; box-sizing: border-box; padding: 1px 4px; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
+  .row { display: flex; align-items: center; gap: 6px; height: 11px; }
+  .lbl { width: 26px; flex: none; font-size: 10px; font-weight: 700; }
+  .bar { flex: 1; height: 3px; border-radius: 2px; background: rgb(var(--lens-ink) / 0.16); overflow: hidden; }
+  .fill { display: block; height: 100%; width: 0; background: var(--lens-accent-safe); border-radius: 2px; }
+  .pct { width: 30px; flex: none; text-align: right; font-size: 10.5px; font-weight: 650; font-variant-numeric: tabular-nums; }
+</style>
+<div class="row" role="img" id="d"><span class="lbl">Day</span><span class="bar"><span class="fill" id="df"></span></span><span class="pct" id="dp"></span></div>
+<div class="row" role="img" id="y"><span class="lbl">Year</span><span class="bar"><span class="fill" id="yf"></span></span><span class="pct" id="yp"></span></div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  function set(row, fill, pct, label, f) {
+    const p = Math.min(100, Math.max(0, Math.floor(f * 100)));
+    $(fill).style.width = (f * 100).toFixed(2) + "%";
+    $(pct).textContent = p + " %";
+    $(row).setAttribute("aria-label", label + " " + p + " % done");
+  }
+  function draw() {
+    const n = new Date();
+    const day0 = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime();
+    const day1 = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1).getTime();
+    const y0 = new Date(n.getFullYear(), 0, 1).getTime(), y1 = new Date(n.getFullYear() + 1, 0, 1).getTime();
+    set("d", "df", "dp", "Day", (n - day0) / (day1 - day0));
+    set("y", "yf", "yp", "Year", (n - y0) / (y1 - y0));
+  }
+  draw();
+  lens.on("tick", draw);
+</script>

@@ -15,7 +15,8 @@ function walk(dir, out = []) {
     if (name === "__tests__" || name === "node_modules") continue;
     const p = join(dir, name);
     if (statSync(p).isDirectory()) walk(p, out);
-    else if (/\.tsx?$/.test(name)) out.push(p);
+    // *.generated.ts holds other files as strings (the store's plugin sources), not app code.
+    else if (/\.tsx?$/.test(name) && !/\.generated\.ts$/.test(name)) out.push(p);
   }
   return out;
 }

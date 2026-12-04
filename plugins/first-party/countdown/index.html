@@ -1,0 +1,83 @@
+<!-- Lens plugin by Campton: Countdown. Keeps the date with "storage"; tells you once with "notifications". -->
+<style>
+  body { height: 100vh; box-sizing: border-box; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
+  .lbl { font-size: 12px; font-weight: 700; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ctl { font: inherit; font-size: 11.5px; font-weight: 600; color: var(--lens-fg); min-height: 28px; box-sizing: border-box;
+         background: rgb(var(--lens-ink) / 0.06); border: 1px solid rgb(var(--lens-ink) / 0.14);
+         border-radius: min(var(--lens-radius, 8px), 10px); padding: 0 10px; user-select: text; }
+  button.ctl { cursor: pointer; flex: none; }
+  .ctl:hover { background: rgb(var(--lens-ink) / 0.11); }
+  .ctl:focus-visible { outline: 2px solid var(--lens-accent-safe); outline-offset: 1px; }
+  .ctl::placeholder { color: var(--lens-fg); opacity: 1; font-weight: 400; font-style: italic; }
+  .ctl.primary { background: var(--lens-fg); color: var(--lens-on-fg); border-color: transparent; }
+  .row { display: flex; gap: 6px; min-width: 0; }
+  .row input { flex: 1; min-width: 0; }
+  .nums { display: flex; gap: 16px; align-items: baseline; }
+  .num { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+  .unit { font-size: 11px; font-weight: 600; margin-left: 3px; }
+  .when { font-size: 11px; font-weight: 500; }
+  .err { font-size: 11px; font-weight: 650; color: var(--lens-accent-safe); }
+  [hidden] { display: none !important; }
+</style>
+<div id="view">
+  <div class="top"><span class="lbl" id="name">Countdown</span><button class="ctl" id="edit">Set date</button></div>
+  <div class="nums" id="nums" role="timer"></div>
+  <div class="when" id="when"></div>
+</div>
+<div id="form" hidden>
+  <div class="row"><input class="ctl" id="in-name" maxlength="40" placeholder="Name it, like Holiday" aria-label="Name"></div>
+  <div class="row" style="margin-top:6px">
+    <input class="ctl" id="in-at" type="datetime-local" aria-label="Date and time">
+    <button class="ctl primary" id="ok">Save</button><button class="ctl" id="cancel">Cancel</button>
+  </div>
+  <div class="err" id="err" role="alert"></div>
+</div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  let st = { name: "", at: 0, told: false };
+  const save = () => lens.request("storage.set", { key: "countdown", value: JSON.stringify(st) }).catch(() => {});
+  const whenFmt = new Intl.DateTimeFormat([], { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+  function block(n, unit) { const s = document.createElement("span"); s.className = "num"; s.textContent = n;
+    const u = document.createElement("span"); u.className = "unit"; u.textContent = unit; s.append(u); return s; }
+  function tell() {
+    if (st.told || !st.at || Date.now() < st.at) return;
+    lens.request("notify", { title: (st.name || "Your countdown").slice(0, 80), body: "The date you set is here." })
+      .then(() => { st.told = true; save(); })
+      .catch((e) => { if (e && e.message !== "rate-limited" && e.message !== "timeout") { st.told = true; save(); } });
+  }
+  function draw() {
+    const nums = $("nums");
+    nums.textContent = "";
+    $("name").textContent = st.name || "Countdown";
+    $("edit").textContent = st.at ? "Change" : "Set date";
+    if (!st.at) { $("when").textContent = "Pick a date and Lens counts down to it."; return; }
+    const left = Math.max(0, st.at - Date.now());
+    if (left === 0) { nums.append(block("It's here", "")); }
+    else {
+      const m = Math.ceil(left / 60000);
+      nums.append(block(Math.floor(m / 1440), "d"), block(Math.floor(m / 60) % 24, "h"), block(m % 60, "min"));
+    }
+    $("when").textContent = whenFmt.format(new Date(st.at));
+    tell();
+  }
+  function local(ms) { const d = new Date(ms - new Date(ms).getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16); }
+  function open(on) {
+    $("view").hidden = on; $("form").hidden = !on; $("err").textContent = "";
+    if (on) { $("in-name").value = st.name; $("in-at").value = st.at ? local(st.at) : ""; $("in-name").focus(); }
+  }
+  $("edit").onclick = () => open(true);
+  $("cancel").onclick = () => { open(false); draw(); };
+  $("ok").onclick = () => {
+    const at = new Date($("in-at").value).getTime();
+    if (!at || isNaN(at)) { $("err").textContent = "Pick a date and time first"; return; }
+    if (at <= Date.now()) { $("err").textContent = "Pick a time that hasn't passed yet"; return; }
+    st = { name: $("in-name").value.trim().slice(0, 40), at, told: false };
+    save(); open(false); draw();
+  };
+  lens.on("tick", () => { if ($("form").hidden) draw(); });
+  lens.request("storage.get", { key: "countdown" })
+    .then((v) => { try { const o = JSON.parse(v); if (o && typeof o.at === "number") st = Object.assign(st, o); } catch (e) {} draw(); })
+    .catch(draw);
+  draw();
+</script>

@@ -1,0 +1,12 @@
+{
+  "id": "countdown",
+  "name": "Countdown",
+  "version": "1.0.0",
+  "author": "Campton",
+  "description": "Days, hours and minutes to a date you name. Tells you once when it arrives.",
+  "slot": "widgets",
+  "entry": "index.html",
+  "permissions": ["storage", "notifications"],
+  "refreshIntervalMs": 5000,
+  "height": 112
+}

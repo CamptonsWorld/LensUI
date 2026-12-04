@@ -118,6 +118,7 @@ Bug ids (B-xx) are in [BUGS.md](BUGS.md). Per-feature design docs remain the sou
 | Core apps: Monitor, Timer, Calculator, Color, Notes, Power, Network, Clipboard, Startup | Shipped (#41) | |
 | Lens Feeds and Lens Messages (now reachable) | Shipped (#71) | |
 | Lens Apps catalogue (winget, recipes, ArtCraft suite) | Shipped | Recipe revert (B-08) |
+| Plugins in the store (Plugins tab, eight made by Campton, Add and switch, plugins in the Library) | Wave 1 built, not yet on a real PC | docs/plans/plugins.md waves 2 to 4 |
 | Tester Hub, Smoothness probe | Shipped | |
 
 ## Updates, reporting and release
