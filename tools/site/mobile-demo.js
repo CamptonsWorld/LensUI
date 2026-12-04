@@ -44,6 +44,20 @@
     { title: "Glasshouse", artist: "Low Orbit", durationMs: 241000, art: art("#1c1917", "#ea580c", "#fde047") },
   ];
   var song = { i: 0, playing: true, pos: 83000, at: Date.now(), volume: 62 };
+  // Where each window sits on the pretend 1280 x 800 screen (docs/site/js/mobilepc.js draws the
+  // same layout on the monitor beside the phone, and moves it when Lens tidies).
+  var geo = { "Lens Browser": [64, 62, 690, 452], Notes: [792, 64, 410, 270], Files: [150, 330, 450, 300], Spotify: [700, 372, 470, 290] };
+  var pointer = { x: 640, y: 420 };
+  // Agents: a request from a connected app, one run, and what happened lately.
+  var agents = {
+    waiting: [{ id: "lens-1", client: "Claude", tool: "move_files", text: "Move 14 screenshots from Desktop into Pictures\\Screenshots.", token: "t1", at: Date.now() - 40000 }],
+    running: [{ id: "ai-7", goal: "Sum up this week's downloads" }],
+    recent: [
+      { ts: Date.now() - 300000, client: "TribeCode", tool: "open_app", outcome: "approved", ok: true },
+      { ts: Date.now() - 1500000, client: "Lens", tool: "snap_window", outcome: "ok", ok: true },
+      { ts: Date.now() - 4000000, client: "Claude", tool: "close_window", outcome: "declined", ok: true },
+    ],
+  };
 
   // The site's screen beside the phone listens here: every message the phone sends ("out") and
   // every answer the pretend PC gives ("in"), as plain objects. window.__lensDemoPC.handle() lets
@@ -51,9 +65,104 @@
   var emit = function (dir, m) { try { window.dispatchEvent(new CustomEvent("lensdemo", { detail: { dir: dir, m: m } })); } catch (e) { /* no listener */ } };
   var live = null;
   window.__lensDemoPC = {
-    apps: apps, windows: windows, tracks: tracks, song: song, icons: ICONS,
+    apps: apps, windows: windows, tracks: tracks, song: song, icons: ICONS, geo: geo, agents: agents,
     handle: function (m) { if (live) live.handle(m); },
+    // The site's tour runs again and again: the request from Claude comes back each time.
+    resetAgents: function () {
+      agents.waiting = [{ id: "lens-" + Date.now(), client: "Claude", tool: "move_files", text: "Move 14 screenshots from Desktop into Pictures\\Screenshots.", token: "t1", at: Date.now() - 40000 }];
+      geo["Lens Browser"] = [64, 62, 690, 452]; geo.Notes = [792, 64, 410, 270]; geo.Files = [150, 330, 450, 300]; geo.Spotify = [700, 372, 470, 290];
+      if (live) live.push({ t: "agents", waiting: agents.waiting, running: agents.running, recent: agents.recent.slice(0, 8) });
+    },
   };
+
+  // ---- the Desk picture: the pretend desktop drawn the way the monitor beside the phone shows it
+  var pics = {}, lastKey = "", frameHeld = false, onScreen = true;
+  // Whether the phone is on screen in the page around it (the site pauses demos it can't see).
+  if (window.IntersectionObserver) {
+    new IntersectionObserver(function (e) { onScreen = e[e.length - 1].isIntersecting; }).observe(document.documentElement);
+  }
+  function img(src) {
+    if (!src) return null;
+    if (!pics[src]) { var i = new Image(); i.onload = function () { i.ok = true; }; i.src = src; pics[src] = i; }
+    return pics[src].ok ? pics[src] : null;
+  }
+  function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+  function lines(c, x, y, w, n, gap) { c.fillStyle = "#2a2b32"; for (var k = 0; k < n; k++) { rr(c, x, y + k * gap, w * (0.6 + ((k * 37) % 40) / 100), 8, 4); c.fill(); } }
+  function drawDesk() {
+    var cv = document.createElement("canvas");
+    // Drawn at 800 x 500 (the pretend screen scaled to 5/8): a small picture keeps encoding and
+    // sealing it short, which matters because the site's other demos share the main thread.
+    cv.width = 800; cv.height = 500;
+    var c = cv.getContext("2d");
+    c.scale(0.625, 0.625);
+    var g = c.createLinearGradient(0, 0, 1280, 800);
+    g.addColorStop(0, "#14151c"); g.addColorStop(0.6, "#0d0f14"); g.addColorStop(1, "#151826");
+    c.fillStyle = g; c.fillRect(0, 0, 1280, 800);
+    c.fillStyle = "#101116"; c.fillRect(0, 0, 1280, 30);
+    c.fillStyle = "#ececf0"; c.font = "600 13px Arial"; c.textAlign = "center";
+    var d = new Date(); c.fillText(((d.getHours() + 11) % 12 + 1) + ":" + ("0" + d.getMinutes()).slice(-2) + (d.getHours() < 12 ? " AM" : " PM"), 640, 20);
+    c.textAlign = "left";
+    var order = windows.filter(function (w) { return !w.front; }).concat(windows.filter(function (w) { return w.front; }));
+    order.forEach(function (w) {
+      var r = geo[w.app] || [300, 120, 540, 360];
+      var x = r[0], y = r[1], ww = r[2], hh = r[3];
+      c.save();
+      rr(c, x, y, ww, hh, 12); c.fillStyle = "#17181d"; c.fill();
+      c.lineWidth = 1; c.strokeStyle = w.front ? "rgba(255,255,255,.22)" : "rgba(255,255,255,.09)"; c.stroke();
+      c.clip();
+      c.fillStyle = "#1e1f25"; c.fillRect(x, y, ww, 30);
+      var ic = img(w.icon); if (ic) c.drawImage(ic, x + 10, y + 7, 16, 16);
+      c.fillStyle = w.front ? "#ececf0" : "#a3a3ad"; c.font = "12px Arial"; c.fillText(String(w.title || w.app).slice(0, 48), x + 34, y + 20);
+      var bx = x + 14, by = y + 44;
+      if (w.app === "Lens Browser") {
+        var hg = c.createLinearGradient(bx, 0, bx + ww - 28, 0); hg.addColorStop(0, "#4338ca"); hg.addColorStop(1, "#0e7490");
+        rr(c, bx, by + 28, ww - 28, 92, 10); c.fillStyle = hg; c.fill();
+        c.fillStyle = "#fff"; c.font = "700 30px Arial"; c.fillText("Lens", bx + 18, by + 84);
+        c.font = "14px Arial"; c.fillText("the everything desktop", bx + 100, by + 84);
+        c.fillStyle = "#ececf0"; c.font = "700 16px Arial"; c.fillText("Your desktop, your way.", bx, by + 150);
+        lines(c, bx, by + 166, ww - 40, 8, 22);
+      } else if (w.app === "Notes") {
+        c.fillStyle = "#ececf0"; c.font = "14px Arial";
+        ["Pick up the cake", "Call Sam about Sunday", "See you at 7"].forEach(function (t, k) { c.fillText(t, bx, by + 18 + k * 30); });
+      } else if (w.app === "Files") {
+        c.fillStyle = "#a3a3ad"; c.font = "12px Arial";
+        ["Downloads", "Documents", "Pictures", "Music"].forEach(function (t, k) { c.fillText(t, bx, by + 14 + k * 24); });
+        c.fillStyle = "#ececf0";
+        ["Holiday photos", "Lens-setup.exe", "Saturday plans.txt", "Budget 2027.xlsx", "Harbour Lights.mp3"].forEach(function (t, k) { c.fillText(t, bx + 120, by + 14 + k * 26); });
+      } else if (w.app === "Spotify") {
+        var t = tracks[song.i], art = img(t.art);
+        if (art) c.drawImage(art, bx, by + 6, 130, 130);
+        c.fillStyle = "#ececf0"; c.font = "700 17px Arial"; c.fillText(t.title, bx + 148, by + 30);
+        c.fillStyle = "#a3a3ad"; c.font = "13px Arial"; c.fillText(t.artist, bx + 148, by + 52);
+        rr(c, bx + 148, by + 76, ww - 190, 4, 2); c.fillStyle = "#2a2b32"; c.fill();
+        rr(c, bx + 148, by + 76, (ww - 190) * Math.min(1, song.pos / t.durationMs), 4, 2); c.fillStyle = "#ececf0"; c.fill();
+        c.beginPath(); c.arc(bx + 148 + (ww - 190) / 2, by + 118, 18, 0, 7); c.fillStyle = "#fafafa"; c.fill();
+        c.fillStyle = "#09090b";
+        if (song.playing) { c.fillRect(bx + 148 + (ww - 190) / 2 - 6, by + 110, 4, 16); c.fillRect(bx + 148 + (ww - 190) / 2 + 2, by + 110, 4, 16); }
+        else { c.beginPath(); c.moveTo(bx + 148 + (ww - 190) / 2 - 5, by + 108); c.lineTo(bx + 148 + (ww - 190) / 2 + 8, by + 118); c.lineTo(bx + 148 + (ww - 190) / 2 - 5, by + 128); c.fill(); }
+      }
+      c.restore();
+    });
+    // The Dock.
+    var dw = apps.length * 52 + 16, dx = 640 - dw / 2;
+    rr(c, dx, 724, dw, 60, 18); c.fillStyle = "rgba(24,24,28,.92)"; c.fill(); c.strokeStyle = "rgba(255,255,255,.1)"; c.stroke();
+    apps.forEach(function (a, k) { var ai = img(a.icon); if (ai) c.drawImage(ai, dx + 14 + k * 52, 734, 40, 40); });
+    // The pointer.
+    var px = pointer.x, py = pointer.y;
+    c.beginPath(); c.moveTo(px, py); c.lineTo(px, py + 20); c.lineTo(px + 5, py + 15); c.lineTo(px + 9, py + 23); c.lineTo(px + 12, py + 21); c.lineTo(px + 8, py + 14); c.lineTo(px + 15, py + 14); c.closePath();
+    c.fillStyle = "#fff"; c.fill(); c.strokeStyle = "#000"; c.lineWidth = 1.2; c.stroke();
+    return cv.toDataURL("image/jpeg", 0.72);
+  }
+
+  // ---- Chat: what the pretend Lens answers
+  function answer(text) {
+    var t = text.toLowerCase();
+    if (/tidy|snap|arrange/.test(t)) return { steps: [{ summary: "Snap Lens Browser to the left, Files and Notes to the right", tidy: true }], text: "Done. Lens Browser is on the left, with Files and Notes stacked on the right." };
+    if (/pause|stop the music/.test(t)) return { steps: [{ summary: "Pause Spotify", pause: true }], text: "Paused Harbour Lights." };
+    if (/download/.test(t)) return { text: "Your latest download is Lens-setup.exe, in Downloads, from 2 minutes ago." };
+    if (/open|running|windows/.test(t)) return { text: "You have " + windows.length + " windows open: " + windows.map(function (w) { return w.app; }).join(", ") + ". " + windows.filter(function (w) { return w.front; }).map(function (w) { return w.app; })[0] + " is in front." };
+    return { text: "On it. In the real Lens this goes to the AI you picked in Settings, on your PC." };
+  }
 
   function FakeWS() {
     var self = this;
@@ -111,6 +220,61 @@
     } else if (m.t === "volume") {
       song.volume = m.v;
       this.now();
+    } else if (m.t === "frame") {
+      // Drawing and sealing a picture is the demo's heaviest work and the site's other demos share
+      // the main thread. So one ask is held at a time, nothing is drawn while the phone is off
+      // screen, and a still desktop is answered only after a few seconds.
+      if (frameHeld) return;
+      frameHeld = true;
+      var self = this, held = 0;
+      var deskKey = function () { return JSON.stringify([windows, geo, pointer, song.i, song.playing]); };
+      var tryNow = function () {
+        var key = deskKey();
+        if (!onScreen || document.hidden || (key === lastKey && held++ < 14)) { setTimeout(tryNow, 250); return; }
+        frameHeld = false;
+        lastKey = key;
+        self.push({ t: "frame", w: 800, h: 500, jpg: drawDesk() });
+      };
+      setTimeout(tryNow, 140);
+    } else if (m.t === "point") {
+      pointer.x = Math.round(m.x * 1279); pointer.y = Math.round(m.y * 799);
+    } else if (m.t === "click" || m.t === "button") {
+      // A tap on the Desk picture: the monitor beside the phone hit-tests it (mobilepc.js).
+    } else if (m.t === "ask") {
+      var me = this, ans = answer(m.s), id = "ai-" + Date.now();
+      agents.running.unshift({ id: id, goal: m.s.slice(0, 140) });
+      this.push({ t: "reply", a: m.a, id: id });
+      this.push({ t: "agents", waiting: agents.waiting, running: agents.running, recent: agents.recent });
+      var at = 500;
+      (ans.steps || []).forEach(function (st, k) {
+        setTimeout(function () { me.push({ t: "ai", a: m.a, k: "proposal", ev: { call: "c" + k, summary: st.summary, waits: false } }); }, at);
+        setTimeout(function () {
+          if (st.tidy) me.push({ t: "demo", tidy: true });
+          if (st.pause) { me.handle({ t: "media", a: "pause" }); }
+          me.push({ t: "ai", a: m.a, k: "result", ev: { call: "c" + k, ok: true, message: "Done" } });
+        }, at + 700);
+        at += 1100;
+      });
+      ans.text.split(/(?= )/).forEach(function (w, k) { setTimeout(function () { me.push({ t: "ai", a: m.a, k: "delta", ev: { text: w } }); }, at + k * 45); });
+      setTimeout(function () {
+        me.push({ t: "ai", a: m.a, k: "done", ev: {} });
+        agents.running = agents.running.filter(function (r) { return r.id !== id; });
+        agents.recent.unshift({ ts: Date.now(), client: "Lens", tool: ans.steps ? "snap_window" : "answer", outcome: "ok", ok: true });
+        me.push({ t: "agents", waiting: agents.waiting, running: agents.running, recent: agents.recent.slice(0, 8) });
+      }, at + ans.text.split(" ").length * 45 + 200);
+    } else if (m.t === "agents") {
+      this.push({ t: "agents", waiting: agents.waiting, running: agents.running, recent: agents.recent.slice(0, 8) });
+    } else if (m.t === "decide") {
+      var x = agents.waiting.filter(function (w) { return w.id === m.id; })[0];
+      agents.waiting = agents.waiting.filter(function (w) { return w.id !== m.id; });
+      if (x) {
+        agents.recent.unshift({ ts: Date.now(), client: x.client, tool: x.tool, outcome: m.ok ? "approved" : "declined", ok: true });
+        this.push({ t: "demo", hud: m.ok ? x.client + " moved 14 screenshots" : "You turned down " + x.client });
+      }
+      this.push({ t: "agents", waiting: agents.waiting, running: agents.running, recent: agents.recent.slice(0, 8) });
+    } else if (m.t === "stop") {
+      agents.running = m.id ? agents.running.filter(function (r) { return r.id !== m.id; }) : [];
+      this.push({ t: "agents", waiting: agents.waiting, running: agents.running, recent: agents.recent.slice(0, 8) });
     } else if (m.t === "focus") {
       windows.forEach(function (w) { w.front = w.id === m.id; });
       this.push({ t: "windows", list: windows });

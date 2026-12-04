@@ -10,7 +10,8 @@
   padding: 4px 6px 8px 6px;
   grid-template-columns: 1.28fr 1fr;
   gap: 14px;
-  min-height: 520px;
+  /* 52 px less than before the field moved into the shelf (42 px row + gap), so the shelf keeps its height. */
+  min-height: min(468px, calc(100vh - 250px));
   align-items: stretch;
 }
 .dock-stage .dock-launcher-drawer .dsd-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
@@ -53,7 +54,7 @@
 .dock-stage .dock-launcher-drawer .dsd-app-open { font-size: 11px; color: var(--lens-fg-muted); flex-shrink: 0; }
 
 .dock-stage .dock-launcher-drawer .dsd-results-card { margin: 2px 6px 8px 6px; padding: 10px; }
-.dock-stage .dock-launcher-drawer .dsd-results { max-height: 530px; min-height: 470px; padding: 2px 4px; gap: 4px; }
+.dock-stage .dock-launcher-drawer .dsd-results { max-height: 478px; min-height: min(418px, calc(100vh - 300px)); padding: 2px 4px; gap: 4px; }
 .dock-stage .dock-launcher-drawer .dsd-result-row { padding: 10px 12px; }
 .dock-stage .dock-launcher-drawer .dsd-result-main { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; }
 .dock-stage .dock-launcher-drawer .dsd-result-title {
@@ -123,3 +124,8 @@
   background: transparent;
   border-color: transparent;
 }
+
+/* A short screen: the shelf is capped to the room above the Dock (DockSurface.css); the field and
+   filters stay, the list below gives way and scrolls. */
+.dock-stage .dock-launcher-drawer > :is(.dsd-home, .dsd-results-card) { min-height: 0; flex: 1 1 auto; }
+.dock-stage .dock-launcher-drawer .dsd-home { overflow-y: auto; }

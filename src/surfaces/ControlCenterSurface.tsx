@@ -414,11 +414,11 @@ export const ControlCenterSurface: React.FC = () => {
           {modeUnchosen(config) && <ModeHint mode={mode} onChoose={setMode} />}
           <Hint
             id="settings-intro"
-            title="Looking for something?"
+            title="Can't find a setting?"
             className="sh-first-hint"
             action={{ label: "Ask the Guide", onClick: () => void openGuide() }}
           >
-            Every setting says what it changes. The Lens orb on the Top Bar answers "how do I…?" from anywhere, and the Guide can point at any setting for you.
+            The Guide can point right at it. Anywhere else, ask Lens from the orb on the Top Bar.
           </Hint>
           {simpleCards && (
             <Suspense fallback={<Skeleton label="Loading" shape="page" rows={2} className="sh-page-loading" />}>

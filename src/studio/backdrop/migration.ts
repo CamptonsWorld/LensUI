@@ -3,6 +3,7 @@
 // the living-pack swap, says what changed once, and offers Undo for now in Settings.
 import { invoke } from "@tauri-apps/api/core";
 import type { LensConfig } from "../../types/lens";
+import { diffConfig } from "../../hooks/configPatch";
 import { applyThemePack, packById } from "../../themes/packs";
 import type * as Gen from "../../types/generated";
 import { presetById } from "./engine/presets";
@@ -89,7 +90,9 @@ export async function deliverBackdropNotice(): Promise<void> {
   if (n.packTo) {
     const cfg = await invoke<LensConfig>("get_config");
     const next = swapLivingPacks(cfg);
-    if (next !== cfg) await invoke("save_config_cmd", { newConfig: next });
+    // Only what the swap changed is sent (a whole-copy save could undo another window's change).
+    const patch = next !== cfg ? diffConfig(cfg, next) : null;
+    if (patch) await invoke("save_config_patch_cmd", { patch });
   }
   await invoke("push_notification_cmd", {
     title: "Live wallpapers moved to Backdrop Lab",

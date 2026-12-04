@@ -21,7 +21,7 @@ import { toDockResults } from "../search/dockAdapter";
 import { invoke } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { captureFlip, useLingering, type FlipCapture } from "../ui/motion";
+import { captureFlip, duration, useLingering, type FlipCapture } from "../ui/motion";
 import { createSearchCloseGlide } from "../dock/searchClose";
 import { shelfClose, shelfOpen, type ShelfEdge } from "../dock/shelf";
 import { attentionFor, useAttention } from "../dock/attention";
@@ -139,6 +139,19 @@ export const DockSurface: React.FC = () => {
   });
   const [settingsHost, setSettingsHost] = useState(MAIN_DOCK_LABEL);
   const settingsHere = settingsHostedBy(myLabel, settingsHost, settingsOpen);
+  // The Dock stays joined to Settings until Settings has folded back into it (--lens-dur-close):
+  // letting go at once put the Dock's top border and highlight under the closing Settings, a light
+  // line along the joint (tools/robust/dock-seam-motion.mjs). Reopening meanwhile keeps it joined.
+  const fusedNow = settingsHere && settingsDocked;
+  const [fusedTop, setFusedTop] = useState(fusedNow);
+  useEffect(() => {
+    if (fusedNow) {
+      setFusedTop(true);
+      return;
+    }
+    const t = window.setTimeout(() => setFusedTop(false), duration("close"));
+    return () => window.clearTimeout(t);
+  }, [fusedNow]);
   const settingsOpenRef = useRef(false);
   settingsOpenRef.current = settingsHere;
   const settingsOpenRawRef = useRef(false);
@@ -281,7 +294,18 @@ export const DockSurface: React.FC = () => {
     const d = drawer.getBoundingClientRect();
     const vertical = isVerticalRef.current;
     const diff = vertical ? d.height - p.height : d.width - p.width;
-    pill.dataset.join = Math.abs(diff) <= 3 ? "flush" : diff > 0 ? "drawer-wider" : "pill-wider";
+    // The wider shape keeps its joined corners round only if they clear the narrower one: a rounded
+    // corner that overhangs by less than its radius sits over the joint and opens a notch there (seen
+    // on Unified at icon size 34 when the Dock came out a few px narrower than the panel). Then both
+    // square off, as for equal widths.
+    let join = Math.abs(diff) <= 3 ? "flush" : diff > 0 ? "drawer-wider" : "pill-wider";
+    if (join !== "flush" && Math.abs(diff) / 2 < 48) {
+      delete pill.dataset.join; // read the corners as they are before this rule squares any
+      const wider = getComputedStyle(diff > 0 ? drawer : pill);
+      const r = Math.max(...[wider.borderTopLeftRadius, wider.borderTopRightRadius, wider.borderBottomLeftRadius, wider.borderBottomRightRadius].map((v) => parseFloat(v) || 0));
+      if (Math.abs(diff) / 2 < r) join = "flush";
+    }
+    pill.dataset.join = join;
   });
 
   // The shelf rises as the panel arrives (it is measured in place first, so it opens centred).
@@ -1091,7 +1115,7 @@ export const DockSurface: React.FC = () => {
 
       <nav
         ref={pillRef}
-        className={`dock-pill ${locked ? "is-locked" : ""} ${!dockVisible ? "is-hidden" : ""} ${settingsHere && settingsDocked ? "is-fused-top" : ""} ${dockSearchOpen ? "is-expanded-launcher" : ""} ${ctxMenu ? "is-menu-open" : ""}`}
+        className={`dock-pill ${locked ? "is-locked" : ""} ${!dockVisible ? "is-hidden" : ""} ${fusedTop || fusedNow ? "is-fused-top" : ""} ${dockSearchOpen ? "is-expanded-launcher" : ""} ${ctxMenu ? "is-menu-open" : ""}`}
         aria-label="Dock"
         data-finding={dockKeys.find ? "" : undefined}
         onKeyDown={dockKeys.onKeyDown}
