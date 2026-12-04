@@ -9,6 +9,7 @@ Plan: [docs/plans/end-to-end-experience.md §8](../../docs/plans/end-to-end-expe
 | `Watch-LensBuilds.ps1` | `-Install`: checks every hour and opens a fresh Sandbox for each new build. `-Uninstall` stops it. |
 | `run.ps1` | Runs inside the Sandbox (and on CI): installer smoke, first look (a frame a second, no white flash, Lens up, a clean log), `summary.md`. |
 | `ladder.ps1` | CI only: installs every published release in order, then the new build over them; settings must carry over. |
+| `Setup-LensCopies.bat` | Installs the newest Lens Dev build (your everyday Lens, updates itself) and makes the Desktop shortcuts **Lens Dev**, **Lens Release test** (the newest release in a Sandbox) and **Lens (source copy)**. |
 | `drop\` | Put an installer here to test that one instead of downloading. |
 
 **Results** land in `Desktop\Lens fresh installs\<version>-<time>\`: `summary.md` first, then `frames\`
