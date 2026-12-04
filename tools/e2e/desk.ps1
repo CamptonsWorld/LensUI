@@ -258,12 +258,13 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
       }
       "winmax" {
         # Maximises the window with this exact title and brings it to the front (Lens Browser).
-        $h = [Desk]::FindWindowW($null, $line.Substring(7))
+        # [NullString]::Value, not $null: PowerShell turns $null into "" for a string parameter.
+        $h = [Desk]::FindWindowW([NullString]::Value, $line.Substring(7))
         if ($h -ne [IntPtr]::Zero) { [void][Desk]::ShowWindow($h, 3); [void][Desk]::SetForegroundWindow($h); $out = '{"ok":true}' } else { $out = '{"ok":false,"error":"no such window"}' }
       }
       "winclose" {
         # Asks the window with this exact title to close (WM_CLOSE), like its close button.
-        $h = [Desk]::FindWindowW($null, $line.Substring(9))
+        $h = [Desk]::FindWindowW([NullString]::Value, $line.Substring(9))
         if ($h -ne [IntPtr]::Zero) { [void][Desk]::PostMessageW($h, 0x10, [IntPtr]::Zero, [IntPtr]::Zero); $out = '{"ok":true}' } else { $out = '{"ok":false,"error":"no such window"}' }
       }
       "game" {
