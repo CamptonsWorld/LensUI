@@ -63,7 +63,10 @@ const tile = (glyph: string) => `${TILE_OPEN}<path d='${glyph}'/>${TILE_CLOSE}`;
 /** Lens Browser keeps the Lens logo, the same lens as the website's hero (docs/brand/lens-logo.svg):
  * a free-standing silver lens, no tile, holding the logo's seven-colour nebula and a few stars. Drawn
  * for icon sizes: the logo's colour blobs as soft radial fills on the same spots, the logo's silver
- * rim gradient, no filters (turbulence, blur and drop shadows go fuzzy or cost a raster per size). */
+ * rim gradient, no filters (turbulence, blur and drop shadows go fuzzy or cost a raster per size).
+ * The lens is drawn at 28 and grown by LENS_BROWSER_GROW so its silver rim reaches 30 of 32, the
+ * same edge as the app tiles (2 to 62) and the round app icons beside it on the Dock, like Chrome. */
+export const LENS_BROWSER_GROW = 30 / 28;
 export function lensBrowserIconSvg(): string {
   // The logo's seven hues, at its blob centres scaled from 512 to 64, each a little larger and softer.
   const hues: [number, number, number, number][] = [
@@ -96,10 +99,11 @@ export function lensBrowserIconSvg(): string {
     "<radialGradient id='core'><stop offset='0' stop-color='#fff' stop-opacity='.3'/><stop offset='.4' stop-color='#fff' stop-opacity='.08'/><stop offset='1' stop-color='#fff' stop-opacity='0'/></radialGradient>" +
     "<radialGradient id='vig'><stop offset='.58' stop-color='#050507' stop-opacity='0'/><stop offset='1' stop-color='#050507' stop-opacity='.95'/></radialGradient>" +
     "<clipPath id='glass'><circle cx='32' cy='32' r='25'/></clipPath></defs>" +
+    `<g transform='translate(32 32) scale(${+LENS_BROWSER_GROW.toFixed(4)}) translate(-32 -32)'>` +
     `<g clip-path='url(#glass)'><rect width='64' height='64' fill='#050507'/>${blobs}<circle cx='32' cy='32' r='12' fill='url(#core)'/>${stars}<circle cx='32' cy='32' r='25' fill='url(#vig)'/></g>` +
     "<circle cx='32' cy='32' r='26.4' fill='none' stroke='url(#rim)' stroke-width='3.2'/>" +
     "<circle cx='32' cy='32' r='28.6' fill='none' stroke='#fff' stroke-opacity='.25' stroke-width='.6'/>" +
-    "</svg>"
+    "</g></svg>"
   );
 }
 
