@@ -230,6 +230,9 @@ thread_local! {
     static PRESSES: RefCell<HashMap<isize, crate::size_flyout::Press>> = RefCell::new(HashMap::new());
     /// The window whose buttons the mouse is pressing right now, and since when (button down to
     /// button up): those buttons stay put until the click lands.
+    /// Windows that already show their own traffic-light buttons (measured with the window's
+    /// buttons, `ProbeDone::own_lights`): Lens puts none of its own over them.
+    static OWN_LIGHTS: RefCell<HashMap<isize, bool>> = RefCell::new(HashMap::new());
     static PRESSED: std::cell::Cell<Option<(isize, u64)>> = const { std::cell::Cell::new(None) };
     /// Per window: the last read under its hidden overlay, waiting for a second read to agree.
     static AGREE: RefCell<HashMap<isize, (Vec<u32>, u64)>> = RefCell::new(HashMap::new());
@@ -456,6 +459,18 @@ unsafe fn covered(target: HWND, slot: &CaptionSlot, x: i32, y: i32, w: i32, h: i
     })
 }
 
+/// Whether every point of an area (a grid of 4 x 3) shows the window itself (or its own buttons
+/// overlay): nothing else, not even another window's Lens buttons, is in a read of it.
+unsafe fn area_is_own(target: HWND, overlay: HWND, cover: HWND, x: i32, y: i32, w: i32, h: i32) -> bool {
+    (0..4).all(|i| {
+        (0..3).all(|j| {
+            let p = POINT { x: x + w * (2 * i + 1) / 8, y: y + h * (2 * j + 1) / 6 };
+            let hit = WindowFromPoint(p);
+            !hit.0.is_null() && (hit == target || (!overlay.0.is_null() && hit == overlay) || (!cover.0.is_null() && hit == cover) || GetAncestor(hit, GA_ROOT) == target)
+        })
+    })
+}
+
 /// Traces why a waiting overlay is still hidden, once per change of reason.
 fn why_hidden(key: isize, why: &'static str) {
     if why.is_empty() {
@@ -485,6 +500,8 @@ struct Under {
     /// Each row's most common colour under the buttons, usable or not: the app's own buttons area
     /// as it is now. When it changes under shown buttons, the app repainted its title bar.
     sig: Option<Vec<u32>>,
+    /// The window's top right shows the app's own traffic lights (`caption_track::shows_own_lights`).
+    own_lights: bool,
 }
 
 /// What to read in one batch.
@@ -502,6 +519,9 @@ struct UnderAsk {
     dots: Vec<(i32, i32, u32)>,
     meta: ReadMeta,
     beside_left: bool,
+    /// The window's top right (x, y, w, h, scale) to check for the app's own traffic lights, while
+    /// the window is new or just changed focus (apps paint them late).
+    lights: Option<(i32, i32, i32, i32, f32)>,
 }
 
 /// What a read was asked for: the window's frame and the overlay's rectangle then, and when.
@@ -536,6 +556,7 @@ struct ReadJob {
     w: i32,
     h: i32,
     dots: Vec<(i32, i32, u32)>,
+    lights: Option<(i32, i32, i32, i32, f32)>,
 }
 
 enum Job {
@@ -555,6 +576,8 @@ struct ProbeDone {
     h: i32,
     dpi: u32,
     r: Option<(i32, i32)>,
+    /// The window already shows its own traffic-light buttons (`caption_track::shows_own_lights`).
+    own_lights: bool,
 }
 
 static JOBS: std::sync::Mutex<Option<std::sync::mpsc::Sender<Job>>> = std::sync::Mutex::new(None);
@@ -597,11 +620,21 @@ unsafe fn run_job(job: Job) {
             let hwnd = HWND(key as *mut _);
             let t0 = std::time::Instant::now();
             let r = paint::probe_caption_buttons(|x, y| nc_hit(hwnd, x, y), right, top, dpi as f32 / 96.0);
+            // The top right of the window, with no Lens buttons on it yet (a window is measured
+            // before its buttons show, and again only after it changed size, when they're hidden):
+            // an app that draws its own traffic lights there keeps them alone.
+            let s = dpi as f32 / 96.0;
+            let (lw, lh) = (((260.0 * s) as i32).min(w), ((96.0 * s) as i32).min(h));
+            let null = HWND(std::ptr::null_mut());
+            let own_lights = lw > 0
+                && lh > 0
+                && area_is_own(hwnd, null, null, right - lw, top, lw, lh)
+                && capture(right - lw, top, lw, lh).is_some_and(|b| track::shows_own_lights(&b, lw as usize, lh as usize, s));
             let ms = t0.elapsed().as_millis();
             if ms >= 8 {
                 trace(|| format!("probe key={key} {ms} ms (reader)"));
             }
-            let raw = Box::into_raw(Box::new(ProbeDone { key, w, h, dpi, r }));
+            let raw = Box::into_raw(Box::new(ProbeDone { key, w, h, dpi, r, own_lights }));
             if mgr.0.is_null() || PostMessageW(mgr, WM_APP_PROBE_DONE, WPARAM(0), LPARAM(raw as isize)).is_err() {
                 drop(Box::from_raw(raw));
             }
@@ -672,7 +705,9 @@ unsafe fn dispatch_reads(asks: Vec<UnderAsk>, now: u64) {
         let dots: Vec<(i32, i32, u32)> = a.dots.iter().map(|&(x, y, c)| (x - shift, y, c)).filter(|&(x, _, _)| x >= 0 && x < cx1 - cx0).collect();
         // A visible overlay that couldn't be left out of the read would read itself: say so.
         let w = if off || (a.visible && !visible_ok) { 0 } else { cx1 - cx0 };
-        jobs.push(ReadJob { key: a.key, visible: a.visible, beside_left: a.beside_left, off, x: if off { a.x } else { cx0 }, y: a.y, w, h: a.h, dots });
+        // Only with Lens's buttons out of the picture (they are traffic lights too), and on screen.
+        let lights = a.lights.filter(|&(lx, ly, lw, lh, _)| (!a.visible || visible_ok) && lx >= vx0 && ly >= vy0 && lx + lw <= vx1 && ly + lh <= vy1);
+        jobs.push(ReadJob { key: a.key, visible: a.visible, beside_left: a.beside_left, off, x: if off { a.x } else { cx0 }, y: a.y, w, h: a.h, dots, lights });
     }
     let flush = !excluded.is_empty();
     IN_FLIGHT.with(|f| *f.borrow_mut() = Some(Flight { sent_ms: now, metas, excluded }));
@@ -721,6 +756,12 @@ unsafe fn read_batch(flush: bool, asks: &[ReadJob]) -> ReadDone {
         by0 = by0.min(a.y);
         bx1 = bx1.max(a.x + a.w).max(strip_x(a) + STRIP);
         by1 = by1.max(a.y + a.h);
+        if let Some((lx, ly, lw, lh, _)) = a.lights {
+            bx0 = bx0.min(lx);
+            by0 = by0.min(ly);
+            bx1 = bx1.max(lx + lw);
+            by1 = by1.max(ly + lh);
+        }
     }
     let big = if bx1 > bx0 && by1 > by0 && ((bx1 - bx0) as i64) * ((by1 - by0) as i64) <= 4_000_000 {
         capture(bx0, by0, bx1 - bx0, by1 - by0).map(|b| (b, (bx1 - bx0) as usize))
@@ -731,7 +772,7 @@ unsafe fn read_batch(flush: bool, asks: &[ReadJob]) -> ReadDone {
     let mut out = Vec::with_capacity(asks.len());
     for a in asks {
         if !readable(a) {
-            out.push(Under { key: a.key, rows: None, through: a.visible, leaked: !a.off, off: a.off, sig: None });
+            out.push(Under { key: a.key, rows: None, through: a.visible, leaked: !a.off, off: a.off, sig: None, own_lights: false });
             continue;
         }
         let cut = |x0: i32, w: i32| -> Option<Vec<u32>> {
@@ -815,7 +856,22 @@ unsafe fn read_batch(flush: bool, asks: &[ReadJob]) -> ReadDone {
             }
         }
         let sig = if leaked { None } else { block.as_ref().map(|b| (0..a.h as usize).map(|y| track::row_mode(&b[y * a.w as usize..(y + 1) * a.w as usize]).map_or(0, |m| m.0)).collect()) };
-        out.push(Under { key: a.key, rows, through: a.visible, leaked, off: false, sig });
+        let own_lights = !leaked
+            && a.lights.is_some_and(|(lx, ly, lw, lh, sc)| {
+                let px = match &big {
+                    Some((b, bw)) => {
+                        let mut v = Vec::with_capacity((lw * lh) as usize);
+                        for y in 0..lh as usize {
+                            let start = (ly - by0) as usize * bw + y * bw + (lx - bx0) as usize;
+                            v.extend_from_slice(&b[start..start + lw as usize]);
+                        }
+                        Some(v)
+                    }
+                    None => capture(lx, ly, lw, lh),
+                };
+                px.is_some_and(|p| track::shows_own_lights(&p, lw as usize, lh as usize, sc))
+            });
+        out.push(Under { key: a.key, rows, through: a.visible, leaked, off: false, sig, own_lights });
     }
     ReadDone { unders: out, leaks, clean }
 }
@@ -1070,6 +1126,11 @@ unsafe fn enum_targets_cb_guarded(hwnd: HWND, lparam: LPARAM) -> BOOL {
     // The window answers on the reader thread (a busy app can take tens of ms), never on this
     // one: until it has, the overlay keeps the last answer and waits.
     let mut measuring = false;
+    // An app with its own traffic lights keeps them: no Lens buttons on top (measured once its
+    // size is known, and again when that changes).
+    if OWN_LIGHTS.with(|o| o.borrow().get(&key).copied()).unwrap_or(false) && cached.is_some_and(|(w, h, d, _)| w == win_w && h == win_h && d == dpi) {
+        return BOOL(1);
+    }
     let probed = match cached {
         Some((w, h, d, r)) if w == win_w && h == win_h && d == dpi => r,
         Some((_, _, _, r)) if unsettled => r,
@@ -1545,7 +1606,13 @@ unsafe fn sync_all_windows(mode: Resample) {
                     destroy_cover(slot.cover);
                 }
                 ROWS.with(|r| r.borrow_mut().remove(&key));
-                PROBES.with(|p| p.borrow_mut().remove(&key));
+                // A window left alone for its own traffic lights keeps its measurements (or it
+                // would be measured, given buttons and left alone again on every sync).
+                let lights = OWN_LIGHTS.with(|o| o.borrow().get(&key).copied()).unwrap_or(false);
+                if !lights || !IsWindow(HWND(key as *mut _)).as_bool() {
+                    PROBES.with(|p| p.borrow_mut().remove(&key));
+                    OWN_LIGHTS.with(|o| o.borrow_mut().remove(&key));
+                }
                 LEFT_FREE.with(|p| p.borrow_mut().remove(&key));
                 AGREE.with(|p| p.borrow_mut().remove(&key));
                 WHY.with(|p| p.borrow_mut().remove(&key));
@@ -1725,6 +1792,15 @@ unsafe fn sync_all_windows(mode: Resample) {
                 dots: if slot.shown { painted_dots(slot.w, slot.pad, slot.h, &rows, slot.order, slot.style, slot.side) } else { Vec::new() },
                 meta: ReadMeta { key, geo: target.geo, rect: (x, y, target.cap_w, target.cap_h), asked_ms: now, shown: slot.shown },
                 beside_left: target.side != SIDE_LEFT,
+                lights: if target.source == Source::Sampled && !slot.blocked && now.saturating_sub(slot.follow_from_ms) < 6_000 {
+                    let sc = target.geo.dpi as f32 / 96.0;
+                    let (tw, th) = (target.rect.right - target.rect.left, target.rect.bottom - target.rect.top);
+                    let (lw, lh) = (((260.0 * sc) as i32).min(tw), ((96.0 * sc) as i32).min(th));
+                    let (lx, ly) = (target.rect.right - lw, target.rect.top);
+                    area_is_own(target.hwnd, slot.overlay, slot.cover, lx, ly, lw, lh).then_some((lx, ly, lw, lh, sc))
+                } else {
+                    None
+                },
             });
         }
         plans.push(Plan { ti, key, slot, x, y, right_x, size_changed });
@@ -1850,11 +1926,19 @@ unsafe fn sync_all_windows(mode: Resample) {
                 trace(|| format!("hide key={key} (title bar repainted)"));
             }
         }
+        // The app painted its own traffic lights after all (they come late in some apps): Lens's
+        // buttons step aside for good, until the window changes size and is measured again.
+        if under.is_some_and(|u| u.own_lights) {
+            show = false;
+            if OWN_LIGHTS.with(|o| o.borrow_mut().insert(key, true)) != Some(true) {
+                trace(|| format!("own lights key={key}: the app shows its own traffic lights; Lens leaves its buttons alone"));
+            }
+        }
         // A click in progress on these buttons (button down, not yet up): a colour change doesn't
         // hide them mid-click, or the release would land on nothing and the click be lost. Only
         // the window moving or changing size still does.
         let pressing = PRESSED.with(|p| p.get()).is_some_and(|(k, t)| k == key && now.saturating_sub(t) < PRESS_HOLD_MS);
-        if pressing && slot.shown && !show && !dragging && !size_changed && slot.x == x && slot.y == y && slot.placed == target.geo {
+        if pressing && slot.shown && !show && !under.is_some_and(|u| u.own_lights) && !dragging && !size_changed && slot.x == x && slot.y == y && slot.placed == target.geo {
             show = true;
             trace(|| format!("keep key={key} (a click is in progress)"));
         }
@@ -1895,6 +1979,8 @@ unsafe fn sync_all_windows(mode: Resample) {
                 "moved while read"
             } else if repainted {
                 "title bar repainted"
+            } else if under.is_some_and(|u| u.own_lights) {
+                "the app shows its own traffic lights"
             } else if !track::readable_after_move(slot.moved_ms, now) {
                 "just moved"
             } else {
@@ -2225,6 +2311,10 @@ unsafe fn manager_wnd_proc_guarded(
                 PROBING.with(|p| p.borrow_mut().remove(&d.key));
             }
             PROBES.with(|p| p.borrow_mut().insert(d.key, (d.w, d.h, d.dpi, d.r)));
+            let had = OWN_LIGHTS.with(|o| o.borrow_mut().insert(d.key, d.own_lights));
+            if d.own_lights && had != Some(true) {
+                trace(|| format!("own lights key={}: the app shows its own traffic lights; Lens leaves its buttons alone", d.key));
+            }
             request_sync();
             LRESULT(0)
         }

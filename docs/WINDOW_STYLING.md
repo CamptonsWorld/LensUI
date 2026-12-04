@@ -343,6 +343,11 @@ What the third and fourth runs taught about the reads themselves:
   While a click is in progress on the buttons (button down, not yet up), a colour change doesn't
   hide them: Firefox repaints its title bar after a maximise, and a hide between press and release
   lost the Restore click. Only the window moving or changing size still hides them mid-click.
+- Apps that draw their own traffic lights keep them: Lens looks for a red, a yellow and a green
+  dot in one row at the window's top right (`caption_track::shows_own_lights`) when it measures the
+  window, and on follow reads for 6 s after it appears or changes focus (only when that area shows
+  nothing but the window), and leaves that window's buttons alone until it changes size. See
+  [plans/respect-app-chrome.md](plans/respect-app-chrome.md).
 - The test gives apps that draw their own title bar 1.5 s to have their buttons back after a
   maximise, drag or snap (classic apps 0.9 s): VS Code shows a blank light frame for ~700 ms after a
   maximise on a slow runner, and Lens waits for its real colour with Windows' buttons showing.

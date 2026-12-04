@@ -323,6 +323,70 @@ pub fn known_matches(known: u32, rows: &[u32]) -> bool {
     mid.iter().filter(|&&c| delta(c, known) <= 6).count() * 2 > mid.len()
 }
 
+/// Which traffic-light colour a pixel is, if any: 0 red, 1 yellow, 2 green (the saturated
+/// shades apps use for their own window buttons).
+fn light_of(c: u32) -> Option<usize> {
+    let (r, g, b) = (((c >> 16) & 0xFF) as i32, ((c >> 8) & 0xFF) as i32, (c & 0xFF) as i32);
+    if r >= 190 && g <= 130 && b <= 130 && r - g >= 90 {
+        Some(0)
+    } else if r >= 190 && g >= 150 && b <= 110 && r - b >= 110 && (r - g).abs() <= 80 {
+        Some(1)
+    } else if g >= 150 && r <= 140 && b <= 140 && g - r >= 50 && g - b >= 50 {
+        Some(2)
+    } else {
+        None
+    }
+}
+
+/// Whether the top of a window already shows its own traffic-light buttons: a red, a yellow and
+/// a green dot side by side in one row (any order), each at least about 8 px across at `scale`,
+/// 10 to 48 px apart. `block` is `w` x `h` pixels (0x00RRGGBB) read with Lens's own buttons out
+/// of the picture. An app that draws its own lights keeps them; Lens never doubles them.
+pub fn shows_own_lights(block: &[u32], w: usize, h: usize, scale: f32) -> bool {
+    if w == 0 || h == 0 || block.len() < w * h {
+        return false;
+    }
+    // Per colour: pixel count and the sums of x and y (their centroid), per vertical band so two
+    // dots of one colour elsewhere don't merge into one; bands are the dot's own row.
+    let min_px = ((8.0 * scale) * (8.0 * scale) * 0.6) as usize;
+    let band = ((24.0 * scale) as usize).max(8);
+    let mut y0 = 0;
+    while y0 < h {
+        let y1 = (y0 + band).min(h);
+        let mut n = [0usize; 3];
+        let mut sx = [0usize; 3];
+        let mut sy = [0usize; 3];
+        for y in y0..y1 {
+            for x in 0..w {
+                if let Some(k) = light_of(block[y * w + x]) {
+                    n[k] += 1;
+                    sx[k] += x;
+                    sy[k] += y;
+                }
+            }
+        }
+        if n.iter().all(|&c| c >= min_px) {
+            let cx: Vec<f32> = (0..3).map(|k| sx[k] as f32 / n[k] as f32).collect();
+            let cy: Vec<f32> = (0..3).map(|k| sy[k] as f32 / n[k] as f32).collect();
+            let mut xs = cx.clone();
+            xs.sort_by(|a, b| a.total_cmp(b));
+            let gaps_ok = xs.windows(2).all(|p| {
+                let g = p[1] - p[0];
+                g >= 10.0 * scale && g <= 48.0 * scale
+            });
+            let row_ok = cy.iter().all(|&y| (y - cy[0]).abs() <= 5.0 * scale);
+            // Each colour sits in one dot, not spread across the band (a gradient, a photo).
+            let compact = (0..3).all(|k| n[k] as f32 <= (26.0 * scale) * (26.0 * scale));
+            if gaps_ok && row_ok && compact {
+                return true;
+            }
+        }
+        // Overlapping bands, so a row of dots on a band edge is still seen whole.
+        y0 += band / 2;
+    }
+    false
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -558,5 +622,57 @@ mod tests {
         assert!(reads_agree(&[1, 2, 3], &[1, 2, 4]));
         assert!(!reads_agree(&[1, 2, 3], &[1, 2]));
         assert!(!reads_agree(&[0x000000], &[0x101010]));
+    }
+
+    fn dots(w: usize, h: usize, bg: u32, at: &[(usize, usize, usize, u32)]) -> Vec<u32> {
+        let mut v = vec![bg; w * h];
+        for &(cx, cy, r, c) in at {
+            for y in 0..h {
+                for x in 0..w {
+                    let (dx, dy) = (x as i64 - cx as i64, y as i64 - cy as i64);
+                    if dx * dx + dy * dy <= (r * r) as i64 {
+                        v[y * w + x] = c;
+                    }
+                }
+            }
+        }
+        v
+    }
+
+    #[test]
+    fn own_lights_are_seen_in_any_order() {
+        let (r, y, g) = (0xFF5F57, 0xFEBC2E, 0x28C840);
+        // macOS order, and Lens's own order (yellow, green, red), on dark and light bars.
+        assert!(shows_own_lights(&dots(200, 60, 0x1E1E1E, &[(40, 30, 6, r), (60, 30, 6, y), (80, 30, 6, g)]), 200, 60, 1.0));
+        assert!(shows_own_lights(&dots(200, 60, 0xF2F2F2, &[(100, 20, 7, y), (124, 20, 7, g), (148, 20, 7, r)]), 200, 60, 1.0));
+        // 150% scale.
+        assert!(shows_own_lights(&dots(300, 90, 0x202020, &[(150, 40, 10, y), (185, 40, 10, g), (220, 40, 10, r)]), 300, 90, 1.5));
+    }
+
+    #[test]
+    fn other_tops_are_not_own_lights() {
+        let (r, y, g) = (0xFF5F57, 0xFEBC2E, 0x28C840);
+        // Plain bar; Windows' red Close hover alone; two lights only; lights far apart; a
+        // traffic-light gradient across the whole band.
+        assert!(!shows_own_lights(&vec![0x202020; 200 * 60], 200, 60, 1.0));
+        let mut close = vec![0x202020; 200 * 60];
+        for yy in 0..31 {
+            for xx in 154..200 {
+                close[yy * 200 + xx] = 0xC42B1C;
+            }
+        }
+        assert!(!shows_own_lights(&close, 200, 60, 1.0));
+        assert!(!shows_own_lights(&dots(200, 60, 0x1E1E1E, &[(40, 30, 6, r), (60, 30, 6, y)]), 200, 60, 1.0));
+        assert!(!shows_own_lights(&dots(300, 60, 0x1E1E1E, &[(20, 30, 6, r), (120, 30, 6, y), (220, 30, 6, g)]), 300, 60, 1.0));
+        // Dots on different rows (an icon column, not a button row).
+        assert!(!shows_own_lights(&dots(200, 90, 0x1E1E1E, &[(40, 10, 6, r), (60, 40, 6, y), (80, 75, 6, g)]), 200, 90, 1.0));
+        // Big blocks of colour (a banner image), not dots.
+        let mut banner = vec![0u32; 200 * 60];
+        for yy in 0..60 {
+            for xx in 0..200 {
+                banner[yy * 200 + xx] = if xx < 66 { r } else if xx < 133 { y } else { g };
+            }
+        }
+        assert!(!shows_own_lights(&banner, 200, 60, 1.0));
     }
 }
