@@ -76,7 +76,7 @@
   };
 
   // ---- the Desk picture: the pretend desktop drawn the way the monitor beside the phone shows it
-  var pics = {};
+  var pics = {}, lastKey = "";
   function img(src) {
     if (!src) return null;
     if (!pics[src]) { var i = new Image(); i.onload = function () { i.ok = true; }; i.src = src; pics[src] = i; }
@@ -214,8 +214,12 @@
       song.volume = m.v;
       this.now();
     } else if (m.t === "frame") {
-      var self = this;
-      setTimeout(function () { self.push({ t: "frame", w: 1280, h: 800, jpg: drawDesk() }); }, 140);
+      // Drawing and sealing a picture is the demo's heaviest work, so an unchanged desktop is
+      // answered slowly (the site's other demos share the main thread).
+      var self = this, key = JSON.stringify([windows, geo, pointer, song.i, song.playing]);
+      var same = key === lastKey;
+      lastKey = key;
+      setTimeout(function () { self.push({ t: "frame", w: 1280, h: 800, jpg: drawDesk() }); }, same ? 1500 : 140);
     } else if (m.t === "point") {
       pointer.x = Math.round(m.x * 1279); pointer.y = Math.round(m.y * 799);
     } else if (m.t === "click" || m.t === "button") {
