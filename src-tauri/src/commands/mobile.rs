@@ -10,7 +10,7 @@ pub(crate) const ARCADE: &str = "arcade";
 pub(crate) const GESTURES: &str = "gestures";
 /// Sent to the Arcade when it opens: `{ game, player }`.
 pub(crate) const EVT_ARCADE_OPEN: &str = "lens://arcade/open";
-/// From the gestures window: `{ watching, awake, gesture? }` for the Top Bar dot and Settings.
+/// From the gestures window: `{ watching, awake, label, note, level, hint }` for the Top Bar chip and Settings.
 pub(crate) const EVT_GESTURE_STATE: &str = "lens://gestures/state";
 /// A recognised gesture, for the Arcade and the practice view.
 pub(crate) const EVT_GESTURE: &str = "lens://gestures/fired";
@@ -152,6 +152,8 @@ pub(crate) struct WatchPlan {
     /// A game or the practice view is open: no wake step, and the hand position is streamed.
     pub games: bool,
     pub sensitivity: u8,
+    /// The Top Bar chip may show hints.
+    pub hints: bool,
 }
 
 /// Whether the camera may be on now (the gestures window asks every couple of seconds).
@@ -160,7 +162,7 @@ pub(crate) fn gestures_should_watch(app: AppHandle, state: State<AppState>) -> W
     let g = cfg(&state).gestures;
     let media = crate::win_media::get_media_now_playing().is_playing;
     let games = arcade_open(&app) || PRACTICE.load(std::sync::atomic::Ordering::SeqCst);
-    WatchPlan { watch: crate::gestures::should_watch(&g, media, games, false), games, sensitivity: g.sensitivity }
+    WatchPlan { watch: crate::gestures::should_watch(&g, media, games, false), games, sensitivity: g.sensitivity, hints: g.hints }
 }
 
 /// Builds (or closes) the hidden gestures window to match the setting.
@@ -193,9 +195,19 @@ pub(crate) fn gestures_practice(app: AppHandle, on: bool) {
 }
 
 /// From the gestures window: the camera/wake state, passed on to the Top Bar and Settings.
+/// `level` is the volume while a pinch slides; `hint` asks the chip to show the moves now.
 #[tauri::command]
-pub(crate) fn gestures_state(app: AppHandle, watching: bool, awake: bool, label: Option<String>, note: Option<String>) {
-    let _ = app.emit(EVT_GESTURE_STATE, serde_json::json!({ "watching": watching, "awake": awake, "label": label, "note": note }));
+pub(crate) fn gestures_state(
+    app: AppHandle,
+    watching: bool,
+    awake: bool,
+    label: Option<String>,
+    note: Option<String>,
+    level: Option<u32>,
+    hint: Option<bool>,
+) {
+    let v = serde_json::json!({ "watching": watching, "awake": awake, "label": label, "note": note, "level": level, "hint": hint });
+    let _ = app.emit(EVT_GESTURE_STATE, v);
 }
 
 /// From the gestures window while a game or the practice view is open: where the hand is
@@ -220,6 +232,14 @@ pub(crate) fn gestures_fire(app: AppHandle, state: State<AppState>, gesture: Str
     let action = crate::gestures::action_for(&g, &gesture)?;
     match action {
         "play_pause" => crate::win_media::media_control_action("play_pause", None),
+        "next_track" => crate::win_media::media_control_action("next", None),
+        "prev_track" => crate::win_media::media_control_action("prev", None),
+        "mute" => {
+            tauri::async_runtime::spawn(async {
+                let (_, muted) = crate::commands::system::get_volume_cmd().await;
+                let _ = crate::commands::system::set_mute_cmd(!muted).await;
+            });
+        }
         "voice" => {
             let a = app.clone();
             std::thread::spawn(move || {
@@ -231,6 +251,20 @@ pub(crate) fn gestures_fire(app: AppHandle, state: State<AppState>, gesture: Str
         a => mobile::lens_action(&app, a),
     }
     Some(action.to_string())
+}
+
+/// Live volume from pinch-and-slide: each step is 2 %, at most 10 steps a call. Returns the new
+/// level, or `None` when gestures or the pinch are off, or a game or Practice is open.
+#[tauri::command]
+pub(crate) async fn gestures_adjust(app: AppHandle, steps: i32) -> Option<u32> {
+    let g = cfg(&app.state::<AppState>()).gestures;
+    if !g.enabled || g.off.iter().any(|o| o == "pinch") || arcade_open(&app) || PRACTICE.load(std::sync::atomic::Ordering::SeqCst) {
+        return None;
+    }
+    let (now, _) = crate::commands::system::get_volume_cmd().await;
+    let level = crate::gestures::adjust_level(now, steps);
+    crate::commands::system::set_volume_cmd(level).await.ok()?;
+    Some(level)
 }
 
 /// Hand points for the practice view (only while it's open; never stored).

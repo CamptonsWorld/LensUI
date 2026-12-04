@@ -1,6 +1,6 @@
 # Lens privacy policy
 
-_Last changed: 30 November 2026 (Lens 0.6: Lens Magic providers, routines and skills; camera gestures and Lens Mobile)._
+_Last changed: 4 December 2026 (camera gestures: pinch and slide for volume). Before that: 30 November 2026 (Lens 0.6: Lens Magic providers, routines and skills; camera gestures and Lens Mobile)._
 
 Lens is a desktop app that runs on your Windows PC. It has no account, no telemetry, no analytics
 and no ads, and the people who make it receive nothing from your copy of Lens. This page says what
@@ -17,8 +17,9 @@ Windows back, and the uninstaller can delete that folder.
   memory only while it is recognised and is never written to disk or sent anywhere. Lens has no
   cloud speech option.
 - **Camera gestures:** off by default. Your hand is recognised on your PC by a model that ships
-  with Lens. Video frames are never saved or sent anywhere; only the name of a gesture (and, in the
-  Lens Arcade and Practice, where your hand is) leaves Lens's camera window.
+  with Lens. Video frames are never saved or sent anywhere; only the name of a gesture, how far a
+  held pinch has slid (for the volume) and, in the Lens Arcade and Practice, where your hand is
+  leave Lens's camera window. None of it is stored.
 - **Lens Mobile:** off by default. When you turn it on, Lens answers phones on your home network
   only, with no relay server and no account. Messages between the phone and the PC are encrypted
   with a key from the pairing QR code. Paired phones are kept in `%APPDATA%\LensUI`, encrypted for

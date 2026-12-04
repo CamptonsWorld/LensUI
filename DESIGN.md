@@ -104,6 +104,7 @@ Ten rules. When a case isn't covered below, the principle decides it. Each one h
   - **Free-floating system icons** (`Wi-Fi`, `Volume`, `Gear`): no pill around them, white strokes `2.55–2.6` at `16px`. Hover brightens the icon and adds a soft halo; each opens its own flush area: Wi-Fi → Wi-Fi & Network; Volume → Sound & Mixer (master, per-app mixer, devices); Gear → Quick settings.
   - **Clock:** tabular date and time (`Sat, Nov 21 · 03:30 PM`).
 - **Auto-hide on overlap** is on by default; the bar stays while Search or Quick settings is open.
+- **The camera chip.** Whenever Lens has the camera open (camera gestures), a chip with the camera glyph sits in the Top Bar; its dot is red, the one semantic colour, because the camera is on. Awake, it turns to full-strength text; after a pause it spells out what a hand can do ("Up: Overview · Left, right: desktops"); it names each gesture as it lands and shows the level while a pinch slides the volume. No glow, no pulse, and its text changes without animating layout. One click opens Settings › Lens Mobile. It is never hidden while the camera is on ([plans/gestures.md](docs/plans/gestures.md)).
 
 ### 3.3 Quick settings
 
