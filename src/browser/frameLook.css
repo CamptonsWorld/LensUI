@@ -38,3 +38,12 @@
   .lb-top .lb-icon-btn { transition: none; }
   .lb-top .lb-icon-btn:active { transform: none; }
 }
+
+/* 2026-12-04, Campton: the pane's text was still grey. Names of tabs, chats and folders use the
+   pack's full-strength ink (white on dark, black on light); only times and counts stay a step down.
+   PR 49's footKeys.css does the same for the foot; this covers the whole pane in every layout. */
+.lb-root .lb-side {
+  --lens-fg: var(--lens-fg-strong, rgb(var(--lens-ink, 255 255 255)));
+  --lens-fg-secondary: var(--lens-fg);
+  --lens-fg-muted: color-mix(in srgb, var(--lens-fg) 78%, transparent);
+}
