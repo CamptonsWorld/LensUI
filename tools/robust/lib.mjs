@@ -53,7 +53,8 @@ export async function serve(dirs = [out]) {
 
 export async function launch() {
   const mod = process.env.ROBUST_PLAYWRIGHT ? pathToFileURL(process.env.ROBUST_PLAYWRIGHT).href : "playwright";
-  const { chromium } = await import(mod);
+  const m = await import(mod);
+  const chromium = m.chromium ?? m.default?.chromium;
   return chromium.launch(process.env.ROBUST_CHROME ? { executablePath: process.env.ROBUST_CHROME } : {});
 }
 

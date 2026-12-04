@@ -84,7 +84,7 @@ export const LensChat: React.FC<LensChatProps> = ({ chats, onChats, now: nowProp
         <aside className="lc-list" aria-label="Chats">
           <header className="lc-list-head">
             <h2>Chats</h2>
-            <button type="button" className="lc-icon" onClick={onNewChat ?? addCharacter} aria-label="New chat" title="New chat">
+            <button type="button" className="lc-icon" onClick={onNewChat ?? addCharacter} aria-label="New chat" data-tip="New chat">
               <Plus size={18} strokeWidth={2} />
             </button>
           </header>
@@ -281,7 +281,7 @@ const Conversation: React.FC<{
           <span>{busy ?? (thread ? c.name : presence)}</span>
         </div>
         <div className="lc-head-tools">
-          <button type="button" className={`lc-icon${pop === "about" ? " on" : ""}`} onClick={() => setPop(pop === "about" ? null : "about")} aria-label={`About ${c.name}`} title={`About ${c.name}`}>
+          <button type="button" className={`lc-icon${pop === "about" ? " on" : ""}`} onClick={() => setPop(pop === "about" ? null : "about")} aria-label={`About ${c.name}`} data-tip={`About ${c.name}`}>
             <Info size={18} strokeWidth={1.9} />
           </button>
         </div>
@@ -352,19 +352,19 @@ const Conversation: React.FC<{
           }}
         />
         <div className="lc-tools">
-          <button type="button" className="lc-icon" aria-label="Add a photo or file" title="Add a photo or file">
+          <button type="button" className="lc-icon" aria-label="Add a photo or file" data-tip="Add a photo or file">
             <CirclePlus size={19} strokeWidth={1.9} />
           </button>
-          <button type="button" className={`lc-icon${pop === "rec" ? " on" : ""}`} onClick={() => setPop(pop === "rec" ? null : "rec")} aria-label="Record a voice message" title="Record a voice message">
+          <button type="button" className={`lc-icon${pop === "rec" ? " on" : ""}`} onClick={() => setPop(pop === "rec" ? null : "rec")} aria-label="Record a voice message" data-tip="Record a voice message">
             <Mic size={18} strokeWidth={1.9} />
           </button>
-          <button type="button" className={`lc-icon${pop === "emoji" ? " on" : ""}`} onClick={() => setPop(pop === "emoji" ? null : "emoji")} aria-label="Emoji" title="Emoji">
+          <button type="button" className={`lc-icon${pop === "emoji" ? " on" : ""}`} onClick={() => setPop(pop === "emoji" ? null : "emoji")} aria-label="Emoji" data-tip="Emoji">
             <Smile size={18} strokeWidth={1.9} />
           </button>
-          <button type="button" className={`lc-icon${pop === "stickers" ? " on" : ""}`} onClick={() => setPop(pop === "stickers" ? null : "stickers")} aria-label="Stickers" title="Stickers">
+          <button type="button" className={`lc-icon${pop === "stickers" ? " on" : ""}`} onClick={() => setPop(pop === "stickers" ? null : "stickers")} aria-label="Stickers" data-tip="Stickers">
             <Sticker size={18} strokeWidth={1.9} />
           </button>
-          <button type="button" className={`lc-icon lc-orb-btn${pop === "magic" ? " on" : ""}`} onClick={() => setPop(pop === "magic" ? null : "magic")} aria-label="Lens" title="Lens">
+          <button type="button" className={`lc-icon lc-orb-btn${pop === "magic" ? " on" : ""}`} onClick={() => setPop(pop === "magic" ? null : "magic")} aria-label="Lens" data-tip="Lens">
             <LensOrb size={18} />
           </button>
           <button type="button" className="lc-send" onClick={send} disabled={!draft.trim()} aria-label="Send">

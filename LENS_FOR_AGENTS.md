@@ -118,7 +118,7 @@ Settings is one window (`src/surfaces/ControlCenterSurface.tsx`, sidebar `src/se
 **Windows** (native controls or `ms-settings:` links, `docs/SETTINGS_HUB.md`)
 - Display (`display`): Monitors · HDR & colour
 - Sound (`sound`): Mixer · Output & microphone · More sound settings
-- Network & Bluetooth (`network`), Power & Battery (`power`), Apps & Startup (`apps`), Storage (`storage`: Lens Cleaner · Drives), Focus & Notifications (`focus`: Feeds · Messages · Windows notifications), Privacy & Security (`privacy`), Update (`update`), Time & Language (`time`), Accessibility (`accessibility`: Vision · Motion · Use a controller), Gaming (`gaming`: Lens while gaming)
+- Network & Bluetooth (`network`), Power & Battery (`power`), Apps & Startup (`apps`), Storage (`storage`: Lens Cleaner · Drives), Focus & Notifications (`focus`: Feeds · Messages · Windows notifications), Privacy & Security (`privacy`), Update (`update`), Time & Language (`time`: Date & time · Keyboard layouts · Typing, where autocorrect lives), Accessibility (`accessibility`: Vision · Motion · Use a controller · the Language picker), Gaming (`gaming`: Lens while gaming)
 
 **Status**
 - System & Tasks (`tasks`)
