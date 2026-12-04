@@ -52,7 +52,8 @@ export interface Geometry {
   iconTabs: boolean;
 }
 
-const TOOLBAR = { comfortable: 48, compact: 40 } as const;
+// 2026-12-04, Campton: the top row needs room; 56 px fits a 38 px address pill with air above and below.
+const TOOLBAR = { comfortable: 56, compact: 44 } as const;
 const STRIP = { comfortable: 36, compact: 32 } as const;
 /** Curved tabs need a little more room for their feet. */
 const CURVED_EXTRA = 4;

@@ -2,9 +2,8 @@
    use the same plate colour as the default Matte Dock (src/dock/finishes.css .df-matte), so the
    browser and the Dock read as one material. The page area stays the site's own.
 
-   Buttons in the top row are firm keys instead of see-through icons: a solid face one step lighter
-   than the plate, a hairline, a faint top highlight and a 1 px lip below (DESIGN.md §2.1: depth from
-   a highlight and a hairline, never glare). Pressing sinks the key by its lip. Kept in its own file
+   Raised keys use a solid face one step lighter than the plate, a hairline, a faint top highlight
+   and a 1 px lip below (DESIGN.md §2.1: depth from a highlight and a hairline, never glare). Kept in its own file
    so the frame colour has one owner; it loads after Browser.css. */
 .lb-root {
   --lb-plate: color-mix(in srgb, var(--lens-pack-elevated, #141418), rgb(var(--lens-ink, 255 255 255)) 6%);
@@ -17,26 +16,49 @@
 .lb-root .lb-side,
 .lb-root .lb-top { background: var(--lb-plate); }
 
-/* Top-row keys: back, forward, reload, the sidebar toggle and the tools on the right. */
-.lb-top > .lb-icon-btn:not(.sm) {
-  background: var(--lb-key);
-  box-shadow: 0 0 0 1px var(--lb-key-edge), var(--lb-key-lift);
-  color: var(--lens-fg);
+/* One seamless frame (2026-12-04, Campton's reference): the sidebar and the top row are one
+   plate with no seam between them; the page sits inside it as a rounded card. Top-row icons stay
+   bare, the full-strength ink and a heavier stroke, so they read as part of the frame. */
+.lb-root .lb-side { border-right: 0; }
+.lb-root .lb-top { border-bottom: 0; }
+/* Room to breathe (Campton's reference): a taller top row and a roomier address pill. */
+.lb-root { --lb-top: 56px; }
+.lb-root .lb-top .lb-addr { height: 38px; margin: 0 12px; padding: 0 6px 0 14px; border-radius: 12px; font-size: 14px; }
+.lb-root .lb-top .lb-addr input { font-size: 14px; }
+.lb-root .lb-top { gap: 6px; padding: 0 12px; }
+.lb-root:not(.no-side) .lb-page {
+  margin: 0 8px 8px 0;
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px var(--lb-key-edge);
+}
+.lb-root.no-side .lb-page { margin: 0 8px 8px; border-radius: 12px; box-shadow: 0 0 0 1px var(--lb-key-edge); }
+.lb-top > .lb-icon-btn { color: var(--lens-fg-strong, var(--lens-fg)); }
+.lb-top > .lb-icon-btn svg { stroke-width: 2.25; }
+.lb-top > .lb-icon-btn:disabled { opacity: 0.4; }
+
+/* Pinned tiles are firm keys: an opaque face washed by the icon's colour, a hairline, a faint top
+   highlight and a 1 px lip; pressing sinks them. */
+.lb-side .lb-htile {
+  background: color-mix(in srgb, var(--lb-tint) 14%, var(--lb-key));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--lb-tint) 24%, var(--lb-key-edge)), var(--lb-key-lift);
   transition: background var(--lens-dur-fast, 120ms) var(--lens-ease-out, ease-out), transform var(--lens-dur-fast, 120ms) var(--lens-ease-out, ease-out);
 }
-.lb-top > .lb-icon-btn:not(.sm):hover{ background: var(--lb-key-hover); }
-.lb-top > .lb-icon-btn:not(.sm):active:not(:disabled){
-  transform: translateY(1px);
-  box-shadow: 0 0 0 1px var(--lb-key-edge), inset 0 1px 2px rgb(0 0 0 / calc(0.3 * var(--lens-shade-k, 1)));
+.lb-side .lb-htile:hover { background: color-mix(in srgb, var(--lb-tint) 20%, var(--lb-key-hover)); }
+.lb-side .lb-htile.is-active { box-shadow: 0 0 0 1px color-mix(in srgb, var(--lb-tint) 50%, var(--lb-key-edge)), var(--lb-key-lift); }
+
+/* No bar at the left edge of the selected tab (Campton): the raised row is enough. */
+.lb-root .lb-side .lb-tab.is-active::before,
+.lb-root .lb-side .lb-hchat.is-active::before { display: none; }
+.lb-root .lb-side .lb-tab.is-active {
+  background: var(--lb-key);
+  box-shadow: 0 0 0 1px var(--lb-key-edge), var(--lb-key-lift);
 }
-.lb-top > .lb-icon-btn:disabled { opacity: 0.45; box-shadow: 0 0 0 1px var(--lb-key-edge); }
 
 /* One space: the Lens mark alone, the rest of the row is the window's grab area. */
 .lb-side.is-home .lb-hspace.is-solo { padding: 4px; gap: 0; }
 
 @media (prefers-reduced-motion: reduce) {
-  .lb-top .lb-icon-btn { transition: none; }
-  .lb-top .lb-icon-btn:active { transform: none; }
+  .lb-side .lb-htile { transition: none; }
 }
 
 /* 2026-12-04, Campton: the pane's text was still grey. Names of tabs, chats and folders use the
@@ -47,3 +69,22 @@
   --lens-fg-secondary: var(--lens-fg);
   --lens-fg-muted: color-mix(in srgb, var(--lens-fg) 78%, transparent);
 }
+.lb-root .lb-side .lb-tab-mark:not(.is-foot) { display: none; }
+/* Sleeping tabs stay readable: a small step down, not grey. */
+.lb-root .lb-side .lb-tab.is-sleeping .lb-tab-title { opacity: 0.82; }
+
+/* The foot: profile, home, store and settings as firm white keys; a dot on Downloads when it shows. */
+.lb-root .lb-side-foot.lb-hfoot { gap: 6px; padding-top: 8px; }
+.lb-root .lb-side-foot .lb-foot-btn {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  color: var(--lens-fg-strong, var(--lens-fg));
+  background: var(--lb-key);
+  box-shadow: 0 0 0 1px var(--lb-key-edge), var(--lb-key-lift);
+}
+.lb-root .lb-side-foot .lb-foot-btn svg { stroke-width: 2.25; }
+.lb-root .lb-side-foot .lb-foot-btn:hover { background: var(--lb-key-hover); }
+.lb-root .lb-side-foot .lb-foot-btn.is-on { background: var(--lb-key-hover); box-shadow: 0 0 0 1px var(--lens-border-strong), var(--lb-key-lift); }
+.lb-foot-dot { position: absolute; top: 6px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--lens-accent-ui); }

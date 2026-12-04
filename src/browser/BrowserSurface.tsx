@@ -43,6 +43,7 @@ import { loadChats, newChatId, saveChats, upsertChat, type StoredChat } from "./
 import "./Browser.css";
 import "./frameLook.css";
 import { dragToMove } from "./dragToMove";
+import { openLensApps } from "../apps/desktopIcon";
 import { oops, quiet } from "./oops";
 import { toastBus } from "../ui/toastBus";
 import { magicCapture } from "./api";
@@ -195,6 +196,13 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // Magic snip: a choice the shared safety check wants the person to OK first.
   const [magicAsk, setMagicAsk] = useState<{ request: ApprovalRequest; run: () => Promise<void> } | null>(null);
   const [downloads, setDownloads] = useState<Dl[]>(initial?.view.downloads ?? []);
+  const [dlSeen, setDlSeen] = useState<number>(() => {
+    try {
+      return Number(localStorage.getItem("lb.downloadsSeen")) || Date.now();
+    } catch {
+      return Date.now();
+    }
+  });
   const [recent, setRecent] = useState<HistoryEntry[]>(initial?.history ?? []);
   const [nav, setNav] = useState<NavState>({ ...IDLE_NAV, ...(initial?.nav ?? {}) });
   const [startOpen, setStartOpen] = useState(!!initial?.start);
@@ -857,6 +865,19 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   };
   const active = rows[Math.min(sel, rows.length - 1)];
   const running = downloads.filter((d) => d.state === "downloading").length;
+  // Opening the Downloads list marks everything in it as seen.
+  useEffect(() => {
+    if (panel !== "downloads") return;
+    const t = Date.now();
+    setDlSeen(t);
+    try {
+      localStorage.setItem("lb.downloadsSeen", String(t));
+    } catch {
+      // Storage off (private profile): the dot just comes back next start.
+    }
+  }, [panel, downloads.length]);
+  // Finished since the Downloads list was last opened: the foot shows its key only for these.
+  const unseenDone = downloads.filter((d) => d.state !== "downloading" && d.startedMs > dlSeen).length;
   const zoomPct = Math.round((tab?.zoom ?? 1) * 100);
   const findStep = (back: boolean) => find && void findInPage(find, back).then(setFindInfo).catch(oops("search the page"));
   const crumbs = breadcrumb(url);
@@ -1126,6 +1147,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
             window.setTimeout(() => rootRef.current?.querySelector<HTMLInputElement>(".lb-chatview .lb-chat-slot:not(.is-away) .lb-compose input")?.focus(), 60);
           }}
           onHome={() => { setChatView(null); setPanel(null); setStartOpen(true); }}
+          onStore={() => void openLensApps().catch(oops("open the Lens Store"))}
+          downloadsWaiting={running + unseenDone}
           onPanel={(p) => setPanel((cur) => (cur === p || (p === "bookmarks" && (cur === "history" || cur === "notes")) ? null : p))}
           onClosePanel={() => sideSheet && setPanel(null)}
           panel={sideSheet ? shown : null}

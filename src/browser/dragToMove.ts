@@ -3,6 +3,7 @@
 // The movement test is pure and unit-tested (src/__tests__/browserDragToMove.test.ts).
 import type React from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { quiet } from "./oops";
 
 /** How far (px) the pointer travels with the button held before it counts as a drag, not a click. */
 export const DRAG_SLOP = 5;
@@ -27,13 +28,15 @@ export function dragToMove(): Pick<React.DOMAttributes<HTMLElement>, "onPointerD
       // Keep the moves coming even if the pointer leaves the button before the slop.
       try {
         el.setPointerCapture(e.pointerId);
-      } catch {}
+      } catch {
+        // No capture (the pointer is already gone): the drag simply doesn't start.
+      }
       const move = (m: PointerEvent) => {
         if (!isDrag(m.clientX - x0, m.clientY - y0)) return;
         dragged = true;
         stop();
         try {
-          void getCurrentWindow().startDragging().catch(() => {});
+          void getCurrentWindow().startDragging().catch(quiet);
         } catch {
           // The parity harness has no Tauri window.
         }
