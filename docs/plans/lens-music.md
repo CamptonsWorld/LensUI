@@ -48,6 +48,12 @@ There are seven groups. Each is a collapsible section with search keywords, so t
 
 Everything is stored in `MusicConfig` (Rust `music/config.rs` + `MusicCard.tsx` DEFAULT), so backup and uninstall keep working. New fields default to today's behaviour.
 
+## Wave 2a: the reference layout (2026-12-04)
+
+Campton sent a reference player and asked for "visual parity… be relentless… use our iconography and aesthetic suite brandkit". Done in this wave: a rail (search, Lyrics / Played before / Liked, the apps playing), a rounded stage tinted from the artwork (big cover, chips, Play and Shuffle pills, lyrics or a song list) with the player bar floating at its foot, and a Now playing column (the song, then Playing next or Played before, and an end-time pill with the sleep timer). Lucide icons at stroke 2.4, white; Arial Rounded; raised keys and pill inputs.
+
+What the reference shows that Lens Music can't, and why: the album's full track list, BPM and key. Windows' media controls share only the song that is playing, so the stage lists your own songs (Played before, Liked) instead, and Playing Next needs Spotify's library.
+
 ## Waves and agents
 
 Each wave is one PR, sized for one or two agents working in parallel on files that don't overlap. Every wave runs the voice check and parity screenshots, and gets the `ready` label before it merges.
