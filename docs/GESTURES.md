@@ -1,6 +1,6 @@
 # Camera gestures (preview)
 
-Lift a hand and your desktop moves with it: windows rise into the Overview, the desk slides to the next desktop, the music gets quieter as you slide two fingers down. Camera gestures are **off by default** and stay on your PC. Hand tracking runs on your PC with Google's MediaPipe Hand Landmarker, bundled with Lens. Video frames stay in memory: they're never saved, and they never leave the PC. The plan and research are in [plans/gestures.md](plans/gestures.md).
+Lift a hand and your desktop moves with it: windows rise into the Overview, the desk slides to the next desktop, the music gets quieter as you slide a pinch down. Camera gestures are **off by default** and stay on your PC. Hand tracking runs on your PC with Google's MediaPipe Hand Landmarker, bundled with Lens. Video frames stay in memory: they're never saved, and they never leave the PC. The plan and research are in [plans/gestures.md](plans/gestures.md).
 
 ## Turning it on
 
@@ -26,15 +26,15 @@ Gestures are small and distinct on purpose, so they're hard to do by accident. E
 | Gesture | What it does |
 |---|---|
 | **Open palm to the camera, held still for 0.6 s** | Wakes Lens. The chip in the Top Bar says Lens is watching. It sleeps again after 4 s with no gesture. A hand seen from the side (on your chin, around a cup) doesn't wake it. |
-| Swipe left / right | Next / previous desktop |
+| Swipe left or right | Next or previous desktop |
 | Swipe up | Overview |
 | Swipe down | Show the desktop |
-| Pinch, quick | Play / pause |
-| Pinch, hold and slide up / down | Volume. The chip shows the level as you slide; let go to keep it. |
+| Pinch, quick | Play or pause |
+| Pinch, hold and slide up or down | Volume. The chip shows the level as you slide; let go to keep it. |
 | Point up, held 1 s | Ask Lens by voice (when voice is on) |
 | Fist, held 1 s | Stop watching: the camera turns off for 10 minutes |
 
-The swipes, the quick pinch and the point can each run any of these instead: Overview, show the desktop, next / previous desktop, play or pause, next / previous track, mute, Search, the launcher, snip, ask Lens by voice, or nothing. That list is all a gesture can ever do. Gestures can't click, type, approve anything or run commands. After each gesture there's a 700 ms pause, so one swipe never fires twice, and your hand going back after a swipe doesn't count as the opposite swipe.
+The swipes, the quick pinch and the point can each run any of these instead: Overview, show the desktop, next or previous desktop, play or pause, next or previous track, mute, Search, the launcher, snip, ask Lens by voice, or nothing. That list is all a gesture can ever do. Gestures can't click, type, approve anything or run commands. After each gesture there's a 700 ms pause, so one swipe never fires twice, and your hand going back after a swipe doesn't count as the opposite swipe.
 
 In the Lens Arcade, and in Practice, gestures are always awake. There, your hand's left/right position steers and a pinch is the A button. Lens Says asks for swipes and pinches.
 

@@ -26,15 +26,15 @@ const LABELS: Record<string, string> = {
   desktop_next: "Next desktop",
   desktop_prev: "Previous desktop",
   overview: "Overview",
-  show_desktop: "Desktop",
-  play_pause: "Play / pause",
+  show_desktop: "Show the desktop",
+  play_pause: "Play or pause",
   next_track: "Next track",
   prev_track: "Previous track",
   mute: "Mute",
   search: "Search",
   launcher: "Launcher",
   snip: "Snip",
-  voice: "Listening",
+  voice: "Ask Lens",
 };
 
 /** Bundled with Lens (tools/gestures/fetch-model.mjs). */

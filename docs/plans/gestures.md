@@ -177,7 +177,7 @@ Before and after images for each wave are in `/mnt/project-files/gestures/`.
 ## Waves
 
 - [ ] **Wave 1: feel and settings** (this PR). Cloud-testable, no new window.
-  - Classifier: palm must face the camera to wake; pinch-and-hold becomes a grab with live vertical travel; a swipe's return stroke never fires the opposite swipe; swipe progress exposed for hints.
+  - Classifier: palm must face the camera to wake; pinch-and-hold becomes a grab with live vertical travel; a swipe's return stroke never fires the opposite swipe; swipe distance in hand-sizes.
   - Rust: `gestures.map` (gesture to action, checked against the low-risk list), `gestures.flip`, `gestures.hints`; new actions (next / previous track, mute, Search, launcher, snip); `gestures_adjust` for live volume.
   - UI: settings section rebuilt (rows, pickers, `PillFillBar`, full-strength text); the Top Bar chip shows hints after a pause and the level while sliding.
   - Tests: classifier unit tests with near-misses; `cargo test gestures::`; parity screenshots dark and light.
@@ -210,11 +210,23 @@ Before and after images for each wave are in `/mnt/project-files/gestures/`.
 
 | Checked | How | Result |
 |---|---|---|
-| Classifier rules | `bun test src/__tests__/gestures.test.ts` | see Where it stands |
-| Mapping and the low-risk list | `cargo test gestures::` | see Where it stands |
-| Settings and chip looks | parity screenshots, dark and light | see Where it stands |
+| Classifier rules | `bun test src/__tests__/gestures.test.ts` | 19 pass (2026-12-04) |
+| Mapping and the low-risk list, volume steps | `cargo test gestures::` | 7 pass on Linux (2026-12-04) |
+| Settings and chip looks | parity screenshots, dark and light | taken, in `/mnt/project-files/gestures/` |
 | Real webcam, WebView2 camera permission, CPU, false triggers | **not checked on a real PC yet** (wave 2) | |
 
 ## Where it stands (handoff)
 
-<!-- HANDOFF -->
+Updated 2026-12-04, end of wave 1.
+
+- **Branch:** `claude/project-thread-pmgj8o`. Wave 1 is one PR, linked from the owner thread.
+- **Done in wave 1:**
+  - `src/gestures/classify.ts`: palm must face the camera to wake; a held pinch is a grab (`grab`, `drag.dy` in hand-sizes, `release`, survives 250 ms of dropped frames); the return stroke after a swipe is ignored for 1.1 s; a swipe must start and end with an open hand; swipe distance scales with hand size.
+  - `src/gestures/GesturesSurface.tsx`: sends volume steps while a grab slides (a tenth of a hand-size is 2 %), and asks the chip for hints 0.6 s after waking.
+  - `src/gestures/catalog.ts`: gesture rows, the action list and the chip's hint line, one source for the front end.
+  - `src-tauri/src/gestures.rs`, `commands/mobile.rs`: `gestures.map`, `flip`, `hints`; the low-risk list; `gestures_adjust`; new actions.
+  - Settings › Lens Mobile › Camera gestures rebuilt; the Top Bar chip shows hints, the level and what just happened.
+- **Checked:** `bun test src/__tests__/gestures.test.ts` 19 pass; `cargo test gestures::` 7 pass (Linux); `control::` 43 pass; typecheck clean; `lint:voice` clean; the `lens-voice` agent's 4 fixes applied; parity screenshots dark and light in `/mnt/project-files/gestures/`.
+- **Not checked:** anything on a real PC. No real webcam, no real volume or mute call (Linux stubs), no WebView2 camera permission, no CPU number, no false-trigger session. The swipe and slide distances are tuned on synthetic hands only.
+- **Next (wave 2), in order:** 1. On Campton's PC, turn gestures on and open Practice: does the camera open, and how many checks a second does the hidden window really get (throttling)? 2. CPU at 15 fps. 3. Thirty minutes of normal use with "Always": count false actions. 4. Tune `REF_SIZE`, `STEP_PER_HAND`, `GRAB_MS`. 5. Calm-down rules and the hand panel.
+- **Waiting on Campton:** the three open decisions above.
