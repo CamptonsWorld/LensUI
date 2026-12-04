@@ -275,7 +275,13 @@ pub fn build_backup(dir: &Path, include_training: bool) -> Result<(Value, Backup
     let mut config_version = CURRENT_CONFIG_VERSION;
 
     if let Some(cfg) = read_json(&dir.join("config.json")) {
-        let (mut cfg, _) = migrate_config_value(cfg)?;
+        // A config from a newer Lens (after a dev build) goes in as it is, with its own version,
+        // instead of failing the whole export (docs/plans/follow-through.md, L3).
+        let (mut cfg, _) = if config_version_of(&cfg) > CURRENT_CONFIG_VERSION {
+            (cfg.clone(), config_version_of(&cfg))
+        } else {
+            migrate_config_value(cfg)?
+        };
         config_version = config_version_of(&cfg);
         secrets_removed += scrub_secrets(&mut cfg);
         files.insert("config.json".into(), cfg);

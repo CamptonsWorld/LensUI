@@ -234,6 +234,12 @@ const Gallery: React.FC = () => {
       // The grab from the website's demo: the page shows through behind it, nothing marked up yet.
       if (p.get("img")) return <div className="snip-root"><Studio {...base} analysis={{ ocr: { language: "en-US", text: "", lines: [] }, suggestions: [], error: null }} settings={DEFAULT_SNIP_SETTINGS} demo={{ history: empty(), focus: 0 }} /></div>;
       return desktop(<div className="snip-root"><Studio {...base} settings={DEFAULT_SNIP_SETTINGS} demo={{ history: hist, focus: 0 }} /></div>);
+    case "editor": {
+      // The editor window after a snip: the Studio fills its own window (fill), sized by Lens and
+      // resizable by the person. Shot at several window sizes to catch layout breaks.
+      const full = { x: 0, y: 0, w: window.innerWidth, h: window.innerHeight };
+      return <div className="snip-root"><Studio {...base} area={full} fill settings={DEFAULT_SNIP_SETTINGS} demo={{ history: hist, focus: 0 }} /></div>;
+    }
     case "studio-livetext": {
       // Live text: two lines selected (the bar follows them), chips for what was found, and the
       // "Copied" notice. One redaction stays on, so its word reads as dots in the text panel.

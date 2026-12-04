@@ -184,10 +184,9 @@ export const MusicCard: React.FC<Props> = ({ config, updateConfig }) => {
       <MusicImmersiveRows cfg={cfg} save={save} off={off} />
 
       {/* ---------------------------------------------------------------- Spotify */}
-      <div className="cc-label" style={{ marginTop: 20 }} data-guide-id="music.spotify">Connect Spotify (optional)</div>
+      <div className="cc-label" style={{ marginTop: 20 }} data-guide-id="music.spotify">Spotify</div>
       <div className="cc-desc">
-        Windows only shares the current song. Connecting Spotify's official Web API adds your real queue, add to queue, your playlists, "More by" and saving songs.
-        It uses your own free Spotify developer app; the sign-in is stored encrypted on this PC.
+        Lens Music works with Spotify as it is: play, pause, skip, seek, Like and the songs you've played, with nothing to set up.
       </div>
       {spotify?.connected ? (
         <div className="cc-row" style={{ marginTop: 8 }}>
@@ -195,7 +194,9 @@ export const MusicCard: React.FC<Props> = ({ config, updateConfig }) => {
           <button type="button" className="cc-btn cc-btn-ghost" onClick={() => music.spotifyDisconnect().then(() => music.spotifyStatus().then(setSpotify))}>Disconnect</button>
         </div>
       ) : (
-        <>
+        <details className="lm-dev-details">
+          <summary className="cc-desc">For developers: connect your own Spotify developer app</summary>
+          <div className="cc-desc">Shows your Spotify queue and playlists, and lets you add songs to the queue. Your sign-in stays encrypted on this PC.</div>
           <ol className="cc-desc" style={{ margin: "8px 0 0", paddingLeft: 18 }}>
             <li>Create an app at <button type="button" className="md-link" onClick={() => openExternal("https://developer.spotify.com/dashboard")}>developer.spotify.com/dashboard</button>.</li>
             <li>Add the redirect URI <RedirectList uris={spotify?.redirectUris?.length ? spotify.redirectUris : DEFAULT_REDIRECTS} /> and tick Web API.</li>
@@ -211,7 +212,7 @@ export const MusicCard: React.FC<Props> = ({ config, updateConfig }) => {
           </div>
           {spotifyConnect.notice && <div className="cc-desc lm-card-note" role="status">{spotifyConnect.notice}</div>}
           {spotifyConnect.error && <div className="cc-desc lm-card-note error" role="alert">{spotifyConnect.error}</div>}
-        </>
+        </details>
       )}
       <div className="cc-desc" style={{ marginTop: 8 }}>
         Apple Music: Windows only shares what's playing, so Lens shows it like any other app. If you want Apple Music itself themed, Cider is a third-party client with its own themes.

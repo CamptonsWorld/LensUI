@@ -324,8 +324,8 @@ pub(crate) fn run_setup(
     // nothing later in setup can keep them from being guarded (B-31).
     // Names whatever holds the main thread, and keeps the load guard from reloading pages that
     // only could not answer because of it.
-    // The centred loading bar first: the only thing on screen until Lens takes over the desktop.
-    crate::app::boot::show(&handle);
+    // The centred loading bar was opened first thing in `.setup` (lib.rs): the only thing on
+    // screen until Lens takes over the desktop.
     crate::app::mainwatch::start(&handle);
     crate::app::loadguard::start(&handle);
     // Hold to size: the caption engine opens the size flyout through this handle.

@@ -26,7 +26,7 @@
         "resizable": false,
         "shadow": false,
         "focus": false,
-        "visible": true,
+        "visible": false,
         "create": false
       },
       {

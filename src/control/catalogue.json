@@ -78,7 +78,7 @@
     "Dock": 28,
     "Hot corners": 8,
     "Icons & folders": 4,
-    "Internal": 8,
+    "Internal": 9,
     "Lens Mobile": 2,
     "Magic (preview)": 9,
     "Pointer effects": 11,
@@ -97,7 +97,7 @@
     "Window styling": 9,
     "Workspaces & tiling": 10
   },
-  "count": 261,
+  "count": 262,
   "entries": [
     {
       "capability": "change_settings",
@@ -3955,6 +3955,22 @@
       "risk": "low",
       "schema": {
         "type": "object"
+      },
+      "store": "wallpaper"
+    },
+    {
+      "capability": "destructive",
+      "category": "Internal",
+      "default": [],
+      "description": "Sets the recent scenes option under Internal.",
+      "example": "{\"args\":{\"changes\":{\"wallpaper.recentScenes\":[]}},\"tool\":\"lens_set\"}",
+      "label": "Recent scenes",
+      "path": "wallpaper.recentScenes",
+      "reversible": true,
+      "risk": "blocked",
+      "schema": {
+        "maxItems": 200,
+        "type": "array"
       },
       "store": "wallpaper"
     },

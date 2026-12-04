@@ -129,15 +129,11 @@ pub fn prefs_path() -> std::path::PathBuf {
 }
 
 pub fn load_state() -> MenuState {
-    std::fs::read(prefs_path()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+    crate::keep::load(&prefs_path())
 }
 
 pub fn save_state(s: &MenuState) -> Result<(), String> {
-    let p = prefs_path();
-    if let Some(d) = p.parent() {
-        std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
-    }
-    std::fs::write(p, serde_json::to_vec_pretty(s).map_err(|e| e.to_string())?).map_err(|e| e.to_string())
+    crate::keep::save(&prefs_path(), s)
 }
 
 #[cfg(test)]

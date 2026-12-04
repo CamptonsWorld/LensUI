@@ -138,6 +138,7 @@ describe("Apps page", () => {
   test("the Done page lists what gets pinned", () => {
     expect(describeChoices({ extras: {}, pins: [timer, notes] }, (id) => id, (id) => id)).toEqual(["Pin to the Dock: Lens Timer, Lens Notes"]);
     expect(describeChoices({ extras: {}, pins: [] }, (id) => id, (id) => id)).toEqual([]);
+    expect(describeChoices({ extras: { snipTool: true }, snipKey: "Home" }, (id) => id, (id) => id)).toEqual(["Use Lens Snip for screenshots: on", "Snip with one key: Home"]);
   });
 });
 
@@ -153,8 +154,10 @@ describe("pages", () => {
   test("an update offers only extras added since the last setup, and never ones already on", () => {
     const cfg = { ...sampleConfig(), func: { ...sampleConfig().func, runOnStartup: true } };
     expect(extrasFor("first", "", cfg).map((e) => e.id)).not.toContain("runOnStartup");
-    expect(extrasFor("update", "0.3.0", cfg)).toEqual([]);
-    const newer = [...EXTRAS, { ...EXTRAS[0], id: "tester" as const, since: "0.4.0" }];
+    // Lens Snip as the screenshot tool arrived in 0.6.0, so an update from 0.3.0 offers just that.
+    expect(extrasFor("update", "0.3.0", cfg).map((e) => e.id)).toEqual(["snipTool"]);
+    expect(extrasFor("update", "0.6.0", cfg)).toEqual([]);
+    const newer = [...EXTRAS.filter((e) => e.id !== "snipTool"), { ...EXTRAS[0], id: "tester" as const, since: "0.4.0" }];
     expect(extrasFor("update", "0.3.0", sampleConfig(), newer).map((e) => e.since)).toEqual(["0.4.0"]);
   });
 

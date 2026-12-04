@@ -106,27 +106,27 @@ pub(crate) fn revealed() -> bool {
 /// [`wait_ready`]); after that, whatever is ready is revealed.
 const REVEAL_BUDGET: Duration = Duration::from_secs(20);
 
-/// Pure: the loading bar's position for how many guarded pages are ready.
-pub(crate) fn boot_percent(ready: usize, total: usize) -> u8 {
-    let total = total.max(1);
-    (20 + 75 * ready.min(total) / total) as u8
-}
 
 fn ready_count() -> usize {
     GUARDED.iter().filter(|l| is_ready(l)).count()
+}
+
+/// Which guarded pages are ready, in `GUARDED` order (the loading bar's segments).
+pub(crate) fn ready_pages() -> Vec<bool> {
+    GUARDED.iter().map(|l| is_ready(l)).collect()
 }
 
 fn reveal_when_ready(app: AppHandle) {
     let started = Instant::now();
     let mut last = started;
     let mut counted = Duration::ZERO;
-    let mut shown_pct = 0u8;
+    let mut shown: Vec<bool> = Vec::new();
     let mut compiling = Sampled::new(started, crate::source_update::compiling());
     while ready_count() < GUARDED.len() && started.elapsed() < REVEAL_BUDGET * PATIENCE_CAP {
-        let pct = boot_percent(ready_count(), GUARDED.len());
-        if pct != shown_pct {
-            shown_pct = pct;
-            crate::app::boot::progress(&app, pct);
+        let ready = ready_pages();
+        if ready != shown {
+            crate::app::boot::steps(&app, &ready, false);
+            shown = ready;
         }
         thread::sleep(Duration::from_millis(50));
         let now = Instant::now();
@@ -136,8 +136,30 @@ fn reveal_when_ready(app: AppHandle) {
             break;
         }
     }
+    if ready_count() == GUARDED.len() {
+        // The Docks on the other displays come in the same moment as the main one, not a second
+        // later one by one (DESIGN.md §9.4). Bounded: a display whose Dock is slow joins later.
+        let t = Instant::now();
+        let mut said = false;
+        while !crate::app::extra_docks::all_ready(&app) && t.elapsed() < EXTRA_DOCKS_WAIT {
+            if !said {
+                crate::app::boot::steps(&app, &ready_pages(), true);
+                said = true;
+            }
+            thread::sleep(Duration::from_millis(50));
+        }
+    }
+    // A loading bar that just came on screen is not taken away in a blink (app::boot).
+    let hold = crate::app::boot::hold_before_reveal();
+    if !hold.is_zero() {
+        crate::app::boot::steps(&app, &ready_pages(), false);
+        thread::sleep(hold);
+    }
     reveal(&app, started.elapsed());
 }
+
+/// How long the reveal waits, once the main pages are ready, for the other displays' Docks.
+const EXTRA_DOCKS_WAIT: Duration = Duration::from_secs(4);
 
 fn reveal(app: &AppHandle, took: Duration) {
     let tasks: Vec<RevealTask> = {
@@ -881,11 +903,12 @@ mod tests {
     }
 
     #[test]
-    fn the_loading_bar_moves_with_each_page_and_never_reaches_the_end_early() {
-        assert_eq!(boot_percent(0, 3), 20);
-        assert!(boot_percent(1, 3) < boot_percent(2, 3));
-        assert_eq!(boot_percent(3, 3), 95);
-        assert_eq!(boot_percent(5, 3), 95);
+    fn the_loading_bar_has_one_segment_per_guarded_page_in_its_order() {
+        // public/boot.html draws three segments labelled Dock, Top Bar, Desktop.
+        assert_eq!(GUARDED, &["dock", "topbar", "desktopfolder"]);
+        let html = include_str!("../../../public/boot.html");
+        assert_eq!(html.matches("class=\"seg\"").count(), GUARDED.len());
+        assert!(html.contains("<span>Dock</span><span>Top Bar</span><span>Desktop</span>"));
     }
 
     #[test]
