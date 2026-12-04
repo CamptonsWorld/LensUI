@@ -10,6 +10,10 @@ Settings › Pets:
 2. Press **Adopt**. Your pet appears on the desktop, and **Undo** sits next to the button.
 3. Choose **How lively** it is.
 
+### The Pet maker
+
+For more room, press **Open Pet maker** in Make a pet (or **Pet maker** in your pet's menu). It fills the screen and takes you through six steps, one at a time: **Start** (a starter, a roll, or your words), **Shape**, **Colours**, **Details**, **Personality** (the big preview shows what it will like to do) and **Meet**, where you name it and see every pose Lens draws for it. Press **Adopt** or **Keep it**; nothing is saved before that. **Save the set** puts a picture of every pose and the pet's file in your downloads, ready to paint over or hand to another app (see [pet.md](pet.md)).
+
 ## How lively
 
 | Level | What the pet does |
@@ -26,10 +30,18 @@ Lens calms your pet down by itself. In a full-screen app, a game, a presentation
 
 - **Drag** it anywhere. Let go and it falls to the nearest floor.
 - **Double-click** it to pet it.
-- **Click** it for its menu: pet it, **Settle down** (one level quieter for 30 minutes), **Put away**, **Pet studio**, and **Ask Lens Magic** when the pet shows what Lens Magic is doing.
+- **Click** it for its menu: **Chat with <name>**, pet it, **Settle down** (one level quieter for 30 minutes), **Put away**, **Pet maker**, and **Ask Lens Magic** when the pet shows what Lens Magic is doing.
 - **Pet speech** (off by default) adds a one-line bubble for what Lens Magic is doing. It never shows file names, web addresses or code.
 
 The pet only catches clicks on itself. Everywhere else your clicks go straight through. It never takes the keyboard focus, and it never appears in screenshots, recordings or screen shares.
+
+## Chat with your pet
+
+**Chat with <name>** in the pet's menu opens a small chat beside it. Lens answers there, using the AI you picked in Lens Magic, while the pet thinks. The chat answers in words; to have something done on your PC, ask Lens Magic from the orb.
+
+With **Allow AI apps to connect** on (Settings › Lens Magic › AI apps), the chat can also talk to the apps you connected, such as Claude Code: switch **Talking to** to **Connected apps**. What you write waits until an app checks in, and its answers show in the chat and as a one-line bubble over your pet. The bubble never shows code, file names or web addresses; the full message is in the chat.
+
+The conversation stays in Lens's memory while Lens runs and is gone after a restart. Nothing is saved to disk.
 
 ## Your pets
 
@@ -39,7 +51,7 @@ Pets are saved in `%APPDATA%\LensUI\pets\`.
 
 ## Pets made by apps you've connected
 
-Apps connected to Lens over MCP, such as Claude Desktop or Claude Code, can make a pet for you with the `lens_pet_create` tool ("make me a desktop pet that looks like my dog"). The pet waits in Settings › Pets as a preview until you press **Keep** or **Discard**. An app can never replace your pet by itself. The format is described to apps by the `lens://pet/spec` resource. See [MCP.md](MCP.md).
+Apps connected to Lens over MCP, such as Claude Desktop or Claude Code, can make a pet for you with the `lens_pet_create` tool ("make me a desktop pet that looks like my dog"). The pet waits in Settings › Pets as a preview until you press **Keep** or **Discard**. An app can never replace your pet by itself. Apps learn the format, and how to make a whole set of poses in Lens's style, from [pet.md](pet.md), which Lens also serves as the `lens://pet/spec` resource. You can paste pet.md into any chat and ask for a pet. Apps can also talk to you through the pet chat with `lens_pet_say` and read your answers with `lens_pet_listen`. See [MCP.md](MCP.md).
 
 ## Plan
 

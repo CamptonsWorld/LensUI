@@ -1,9 +1,9 @@
 // The pet's own small menu (docs/plans/pets.md §2, decision D1): a click on the pet opens it beside the pet.
-// Pet it, Settle down, Put away, Pet studio, and Ask Lens Magic when the pet is Magic's body. It opens on the
+// Chat, Pet it, Settle down, Put away, Pet maker, and Ask Lens Magic when the pet is Magic's body. It opens on the
 // shared glide (DESIGN.md §5.0) and closes on Esc, a click outside it, or a pick. Placement and size come from
 // src/pets/desk/controller.ts (placeMenu, menuSize) so the hit rect the window reports always covers it.
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { EyeOff, Hand, Moon, Palette } from "lucide-react";
+import { EyeOff, Hand, MessageCircle, Moon, Palette } from "lucide-react";
 import { LensOrb } from "../../presence/LensOrb";
 import type { MenuAction } from "./controller";
 import "./PetMenu.css";
@@ -24,10 +24,11 @@ const ICON = { size: 14, strokeWidth: 2.4, "aria-hidden": true } as const;
 
 function row(a: MenuAction, name: string): { label: string; icon: React.ReactNode } {
   switch (a) {
+    case "chat": return { label: `Chat with ${name}`, icon: <MessageCircle {...ICON} /> };
     case "pet": return { label: `Pet ${name}`, icon: <Hand {...ICON} /> };
     case "settle": return { label: "Settle down", icon: <Moon {...ICON} /> };
     case "putAway": return { label: "Put away", icon: <EyeOff {...ICON} /> };
-    case "studio": return { label: "Pet studio…", icon: <Palette {...ICON} /> };
+    case "studio": return { label: "Pet maker…", icon: <Palette {...ICON} /> };
     case "magic": return { label: "Ask Lens Magic", icon: <LensOrb size={14} /> };
   }
 }

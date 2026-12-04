@@ -914,6 +914,23 @@ if (params.get("help") === "1") {
     if (i >= 0) previews.splice(i, 1);
     return null;
   };
+  // The pet chat (?petChat=1 fills it; ?mcp=on lets it talk to connected apps).
+  const chat: any[] = params.get("petChat")
+    ? [
+        { id: 1, from: "you", to: "lens", who: "", text: "What's a good name for a sleepy fox?", at: 1 },
+        { id: 2, from: "lens", to: null, who: "", text: "Ember suits a fox that dozes by the Dock. Or Hazel, if it naps more than it walks.", at: 2 },
+        { id: 3, from: "app", to: null, who: "Claude Code", text: "Tests pass on the pets branch. Want me to open the pull request?", at: 3 },
+        { id: 4, from: "you", to: "apps", who: "", text: "Yes please, and add the screenshots.", at: 4 },
+      ]
+    : [];
+  if (params.get("petChat")) config.ai = { ...(config.ai ?? {}), enabled: true, provider: "local" };
+  if (params.get("mcp") === "on") config.mcp = { ...(config.mcp ?? {}), enabled: true };
+  handlers.pet_chat_history = () => JSON.parse(JSON.stringify(chat));
+  handlers.pet_chat_send = (a: any) => {
+    const m = { id: chat.length + 1, from: "you", to: a?.to ?? "lens", who: "", text: String(a?.text ?? ""), at: Date.now() };
+    chat.push(m);
+    return m;
+  };
   const dnd = params.get("petEnv") === "dnd";
   handlers.pet_env = () => ({ fullscreen: false, game: false, locked: false, presenting: false, dnd, meeting: false, focus: false, onBattery: false, batterySaver: false, reducedMotion: false, idleMs: 0 });
 }

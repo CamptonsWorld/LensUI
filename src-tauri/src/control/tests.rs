@@ -618,7 +618,7 @@ fn mcp_tool_list_snapshot() {
             "lens_list_settings", "lens_get", "lens_set", "lens_windows", "lens_window_action", "lens_app", "lens_shelf",
             "lens_apply_preset", "lens_undo", "lens_snapshot_save", "lens_snapshot_restore", "lens_browser_tabs",
             "lens_browser_read", "lens_browser_screenshot", "lens_browser_transcript", "lens_browser_navigate", "lens_browser_act",
-            "lens_pet_list", "lens_pet_create", "lens_pet_set_level",
+            "lens_pet_list", "lens_pet_create", "lens_pet_set_level", "lens_pet_say", "lens_pet_listen",
         ]
     );
     for d in tools::mcp_tool_defs() {
@@ -939,4 +939,22 @@ fn pet_tools_parse_and_never_replace_the_adopted_pet() {
     assert_eq!(e.entry("pet.level").unwrap().risk, Risk::Low);
     assert_eq!(e.entry("pet.active").unwrap().risk, Risk::Blocked);
     assert_eq!(tools::spec("lens_pet_list").map(|t| t.read_only), Some(true));
+}
+
+#[test]
+fn pet_chat_tools_parse_clean_and_cap() {
+    match tools::parse("lens_pet_say", &json!({ "text": "  Tests pass.\u{7} Open the PR?  " })) {
+        Ok(Call::PetSay(t)) => assert_eq!(t, "Tests pass.  Open the PR?"),
+        other => panic!("{other:?}"),
+    }
+    assert!(tools::parse("lens_pet_say", &json!({ "text": "   " })).is_err());
+    assert!(tools::parse("lens_pet_say", &json!({})).is_err());
+    match tools::parse("lens_pet_listen", &json!({ "wait": 90 })) {
+        Ok(Call::PetListen(d)) => assert_eq!(d, std::time::Duration::from_secs(crate::pets::chat::MAX_WAIT_S)),
+        other => panic!("{other:?}"),
+    }
+    assert!(matches!(tools::parse("lens_pet_listen", &Value::Null), Ok(Call::PetListen(d)) if d.is_zero()));
+    // Talking through the pet changes nothing on the PC: both are reads for the grants.
+    assert_eq!(tools::spec("lens_pet_say").map(|t| t.read_only), Some(true));
+    assert_eq!(tools::spec("lens_pet_listen").map(|t| t.read_only), Some(true));
 }

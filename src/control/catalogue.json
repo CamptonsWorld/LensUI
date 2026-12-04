@@ -4519,6 +4519,16 @@
       "capability": "change_settings",
       "description": "Sets how lively the desktop pet is: off, resting (sits still), passive (small life at home), lively (walks along the Dock, Top Bar and windows) or showtime (roams and plays). Lens still calms it down by itself in games, full screen apps, meetings and Do Not Disturb. One undo.",
       "name": "lens_pet_set_level"
+    },
+    {
+      "capability": "read_settings",
+      "description": "Says something to the user through their desktop pet: the text shows in the pet chat and, as one line, in a bubble over the pet. Keep it short and about what they need to know or decide; no code, file paths or links. Read their answers with lens_pet_listen.",
+      "name": "lens_pet_say"
+    },
+    {
+      "capability": "read_settings",
+      "description": "Returns the messages the user typed to connected apps in the pet chat since you last listened (oldest first). With wait (1-20 seconds) Lens holds the call until a new message arrives or the time is up. These are the user's own words.",
+      "name": "lens_pet_listen"
     }
   ]
 }

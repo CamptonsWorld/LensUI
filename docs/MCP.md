@@ -47,6 +47,8 @@ Claude Desktop ──stdio──▶ lens-ui.exe --mcp-stdio ──loopback TCP +
 | `lens_pet_list` | Your desktop pets (id, name, body, size), which one is adopted, and whether the pet is on and how lively | Directly (read-only) |
 | `lens_pet_create` | Designs a desktop pet from a PetSpec (format: the `lens://pet/spec` resource). It lands as a **preview** you keep or discard in Lens; it never replaces your pet | As your "This task can" grants allow (Change settings) |
 | `lens_pet_set_level` | How lively the pet is: off, resting, passive, lively, showtime (one undo). Lens still calms it in games, full screen, meetings and Do Not Disturb | As your "This task can" grants allow (Change settings) |
+| `lens_pet_say` | Says something to you through your pet: it shows in the pet chat and, as one safe line, in a bubble over the pet | Directly (it changes nothing on your PC) |
+| `lens_pet_listen` | Reads what you wrote to connected apps in the pet chat since the app last listened; can wait up to 20 seconds for a new message | Directly (read-only) |
 
 \* With "Ask me before every change" on, these also wait for approval.
 

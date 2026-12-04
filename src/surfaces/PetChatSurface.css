@@ -1,0 +1,152 @@
+/* The pet chat (docs/plans/pets.md §10.3): a small matte panel, the window see-through around it. Hairlines and
+   luminance steps; the accent only on the person's own messages and the Send button (DESIGN.md §2.1, §4.1). It
+   opens on the shared glide (DESIGN.md §5.0). */
+
+html:has(.pch),
+html:has(.pch) body,
+html:has(.pch) #root {
+  background: transparent;
+  overflow: hidden;
+}
+
+.pch {
+  position: fixed;
+  inset: 6px;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  gap: 8px;
+  padding: 10px 10px 10px;
+  border-radius: var(--lens-radius, 14px);
+  border: 1px solid var(--lens-border);
+  background: var(--lens-surface-solid, var(--lens-bg-base));
+  color: var(--lens-fg);
+  box-sizing: border-box;
+}
+
+.pch-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 2px 0 4px;
+  min-height: 40px;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.pch-face {
+  display: grid;
+  place-items: end center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: rgb(var(--lens-ink) / 0.04);
+}
+.pch-who {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.pch-who b {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.pch-who span {
+  font-size: 11.5px;
+  color: var(--lens-fg-muted);
+}
+.pch-to {
+  justify-self: start;
+}
+
+.pch-log {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  padding: 4px 2px;
+  min-height: 0;
+}
+.pch-empty {
+  margin: auto 12px;
+  text-align: center;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--lens-fg-muted);
+}
+.pch-msg {
+  display: grid;
+  gap: 3px;
+  max-width: 86%;
+}
+.pch-msg p {
+  margin: 0;
+  padding: 7px 10px;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.pch-msg.is-lens p,
+.pch-msg.is-app p {
+  background: rgb(var(--lens-ink) / 0.05);
+  border: 1px solid var(--lens-border);
+}
+.pch-msg.is-you {
+  align-self: flex-end;
+  justify-items: end;
+}
+.pch-msg.is-you p {
+  background: var(--lens-accent-fill);
+  color: var(--lens-on-accent-fill);
+}
+.pch-from,
+.pch-to-note {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--lens-fg-muted);
+  padding: 0 4px;
+}
+
+.pch-compose {
+  display: grid;
+  gap: 6px;
+}
+.pch-line {
+  margin: 0 4px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--lens-fg-secondary);
+}
+.pch-box {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 5px 5px 5px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--lens-border);
+  background: rgb(var(--lens-ink) / 0.03);
+  transition: border-color var(--lens-dur-fast) var(--lens-ease-out);
+}
+.pch-box:focus-within {
+  border-color: var(--lens-border-strong);
+}
+.pch-input {
+  flex: 1;
+  min-height: 24px;
+  max-height: 120px;
+  padding: 4px 0;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: var(--lens-fg);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+  field-sizing: content;
+}
+.pch-input::placeholder {
+  color: var(--lens-fg-muted);
+}

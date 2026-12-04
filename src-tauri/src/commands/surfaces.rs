@@ -748,8 +748,8 @@ pub(crate) fn open_surface(app: AppHandle, state: State<AppState>, label: String
         }
     }
     dismiss_other_surfaces(&app, &label);
-    if label == "setup" {
-        fit_setup_to_screen(&app);
+    if label == "setup" || label == "petmaker" {
+        fit_setup_to_screen(&app, &label);
     }
     if label == "settings" {
         let cfg = state.config.lock().unwrap_or_else(|e| e.into_inner()).clone();
@@ -770,13 +770,13 @@ pub(crate) fn open_settings_on_invoker(app: &AppHandle, cfg: &LensConfig, dock_w
     crate::app::invoker::emit_settings_host(app);
 }
 
-/// Lens setup fills the work area of the display it was invoked from. It is sized here, not maximised:
+/// Lens setup (and the Pet maker) fills the work area of the display it was invoked from. It is sized here, not maximised:
 /// a maximised frameless window fed back into the work-area and window-placement watchers and
 /// overflowed the main thread's stack in CI (the failsafe scenarios).
-fn fit_setup_to_screen(app: &AppHandle) {
-    let Some(win) = app.get_webview_window("setup") else { return };
+fn fit_setup_to_screen(app: &AppHandle, label: &str) {
+    let Some(win) = app.get_webview_window(label) else { return };
     let pref = crate::app::watcher::lens_monitor_pref(app);
-    let mon = crate::app::invoker::open_on_invoker(app, "setup", &pref)
+    let mon = crate::app::invoker::open_on_invoker(app, label, &pref)
         .or_else(|| win.current_monitor().ok().flatten())
         .or_else(|| app.primary_monitor().ok().flatten());
     let Some(mon) = mon else { return };

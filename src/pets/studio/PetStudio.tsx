@@ -135,7 +135,7 @@ const Starters: React.FC<{ draft: PetSpec; onPick: (s: PetSpec) => void }> = ({ 
   );
 };
 
-const Describe: React.FC<{ aiOn: boolean; onMade: (s: PetSpec) => void }> = ({ aiOn, onMade }) => {
+export const Describe: React.FC<{ aiOn: boolean; onMade: (s: PetSpec) => void }> = ({ aiOn, onMade }) => {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [line, setLine] = useState<string | null>(null);
@@ -205,7 +205,7 @@ const Describe: React.FC<{ aiOn: boolean; onMade: (s: PetSpec) => void }> = ({ a
   );
 };
 
-const PARTS: { key: "ears" | "tail" | "head" | "back" | "marking" | "eyes" | "accessory"; label: string; list: readonly string[] }[] = [
+export const PARTS: { key: "ears" | "tail" | "head" | "back" | "marking" | "eyes" | "accessory"; label: string; list: readonly string[] }[] = [
   { key: "ears", label: "Ears", list: EAR_KINDS },
   { key: "tail", label: "Tail", list: TAIL_KINDS },
   { key: "head", label: "Head", list: HEAD_EXTRAS },
@@ -215,14 +215,14 @@ const PARTS: { key: "ears" | "tail" | "head" | "back" | "marking" | "eyes" | "ac
   { key: "accessory", label: "Accessory", list: ACCESSORIES },
 ];
 
-const COLOR_SLOTS: { key: "body" | "accent" | "belly" | "accessory"; label: string }[] = [
+export const COLOR_SLOTS: { key: "body" | "accent" | "belly" | "accessory"; label: string }[] = [
   { key: "body", label: "Body" },
   { key: "accent", label: "Accent" },
   { key: "belly", label: "Belly" },
   { key: "accessory", label: "Accessory" },
 ];
 
-const TRAITS: { key: keyof PetSpec["personality"]; label: string }[] = [
+export const TRAITS: { key: keyof PetSpec["personality"]; label: string }[] = [
   { key: "energy", label: "Energy" },
   { key: "curiosity", label: "Curiosity" },
   { key: "shyness", label: "Shyness" },
