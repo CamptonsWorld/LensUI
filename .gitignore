@@ -91,3 +91,5 @@ tools/parity/looks/out-packs.mjs
 tools/parity/agentspace/out/
 tools/parity/agentspace/shots/
 tools/qa/out/
+tools/parity/chat/out/
+tools/parity/chat/shots/

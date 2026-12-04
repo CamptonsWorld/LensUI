@@ -77,11 +77,6 @@
   background: var(--lens-accent);
 }
 
-/* Search spreads inside the apps island (the bar never widens: same width lock as other styles). */
-.dock-stage.dock-style-islands.is-bar .dock-search-slot.is-open {
-  border-radius: 999px;
-}
-
 /* ---------- Left island parts (src/dock/islands/IslandParts.tsx) ---------- */
 .lds-island {
   gap: 6px;
