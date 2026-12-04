@@ -132,8 +132,8 @@ describe("annotations", () => {
 describe("actions bar", () => {
   const ready = { ocrReady: true, hasText: true, aiOn: true };
 
-  test("number keys run actions, in order 1…0", () => {
-    expect(ACTIONS.map((a) => a.key).join("")).toBe("1234567890");
+  test("number keys run actions, in order 1…9", () => {
+    expect(ACTIONS.map((a) => a.key).join("")).toBe("123456789");
     expect(onKey({ focus: 0 }, "4", {}, ready).run).toBe("pin");
     expect(onKey({ focus: 0 }, "6", {}, ready).run).toBe("claude");
   });

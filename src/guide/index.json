@@ -4402,7 +4402,7 @@
    "id": "card.ai.snipcard",
    "kind": "card",
    "title": "Before you save",
-   "text": "Recording uses ffmpeg. Set it up under Transcription, or install ffmpeg and restart Lens. Before you save · Saving and sharing · Recording · Lens Snip · Shortcut · Use the Print Screen key · Start in · After a capture. Snip",
+   "text": "Recording uses ffmpeg. Set it up under Transcription, or install ffmpeg and restart Lens. Before you save · Saving and sharing · Recording · Lens Snip · Shortcut · Use the Print Screen key · One-key snip · Start in. Snip",
    "path": [
     "Settings",
     "Lens Magic",
@@ -4519,6 +4519,27 @@
     "tab": "ai",
     "card": "SnipCard",
     "label": "Use the Print Screen key",
+    "section": "snip"
+   },
+   "source": "src/components/SnipCard.tsx"
+  },
+  {
+   "id": "setting.ai.snipcard.one-key-snip",
+   "kind": "setting",
+   "title": "One-key snip",
+   "text": "",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Lens Snip",
+    "Before you save",
+    "One-key snip"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "SnipCard",
+    "label": "One-key snip",
     "section": "snip"
    },
    "source": "src/components/SnipCard.tsx"
@@ -8716,7 +8737,7 @@
    "id": "hotkey.ctrl-shift-c",
    "kind": "hotkey",
    "title": "Ctrl+Shift+C",
-   "text": "Actions bar 1 Copy · 2 Copy text · 3 Save · 4 Pin · 5 Shelf · 6 Paste to Claude · 7 Ask · 8 Translate · 9 Share · 0 Send to…, plus Ctrl+C / Ctrl+Shift+C / Ctrl+S, arrows + Enter, Esc.",
+   "text": "Every action keeps its number key: 1 Copy · 2 Copy text · 3 Save · 4 Pin · 5 Clipboard · 6 Paste to Claude · 7 Ask Lens · 8 Translate · 9 Send to…, plus Ctrl+C / Ctrl+Shift+C / Ctrl+S, arrows + Enter, Esc.",
    "path": [
     "Keyboard",
     "Ctrl+Shift+C"
@@ -8735,6 +8756,21 @@
    "path": [
     "Keyboard",
     "Ctrl+0"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/SNIP.md"
+   },
+   "source": "docs/SNIP.md"
+  },
+  {
+   "id": "hotkey.win-shift-s",
+   "kind": "hotkey",
+   "title": "Win+Shift+S",
+   "text": "If PowerToys Keyboard Manager remaps that key (often Home → Win+Shift+S for Snipping Tool) its hook gets the key first, so Settings reads the Keyboard Manager profile (read only) and says which remap to remove.",
+   "path": [
+    "Keyboard",
+    "Win+Shift+S"
    ],
    "target": {
     "surface": "doc",
@@ -16023,7 +16059,7 @@
    "id": "doc.snip.0",
    "kind": "doc",
    "title": "Lens Snip",
-   "text": "Capture anything on screen, then do more with it before it's saved: mark it up, hide private details (suggested by local OCR), copy its text, translate it in place, frame it — and with one key copy, save, pin, put it on the Shelf, paste it to Claude, ask about it, share it, or hand it to an app. Research and the feature ranking are in SNIP RESEARCH.md. Everything is off until you turn it on (Settings › Lens Snip), local, and reversible.",
+   "text": "Capture anything on screen, then do more with it before it's saved: mark it up, hide private details (suggested by local OCR), copy its text, translate it in place, frame it — and with one key copy, save, pin, keep it in the Lens clipboard, paste it to Claude, ask about it, or hand it to an app. Research and the feature ranking are in SNIP RESEARCH.md. Everything is off until you turn it on (Settings › Lens Snip), local, and reversible.",
    "path": [
     "Docs",
     "Lens Snip"

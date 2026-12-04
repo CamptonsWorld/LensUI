@@ -63,7 +63,7 @@ Everything Lens is and can do, written for AI agents: Lens Magic itself, Claude 
 | **Lens Magic** | The AI flyout: ask, routines, skills, Make your desktop | The orb on the Top Bar, its shortcut, or Lens Browser | `src/lensmagic/`, `src-tauri/src/ai/`, `docs/LENS_MAGIC.md` |
 | **Magic menu** | Magic for what's under the pointer | **Ctrl+Alt+Q** | `src/magic/` |
 | **Selection bar, Magic Search** | Actions on selected text | Off by default: Settings › Lens Magic › Selection bar | `src/magic/selection/`, `src/magic/search/` |
-| **Lens Snip** | Native screen snip, hold-right-click Magic snip in Lens Browser | **Ctrl+Alt+X** | `src/snip/`, `src-tauri/src/snip/` |
+| **Lens Snip** | Native screen snip, hold-right-click Magic snip in Lens Browser; can replace Snipping Tool (setup extra) | **Ctrl+Alt+X**; optional Print Screen and a one-key snip (Home, End, …) | `src/snip/`, `src-tauri/src/snip/` |
 | **Lens Browser** | WebView2 browser with Lens home, mini player, agent | Dock pin (first by default), Start menu and desktop shortcut | `src/browser/`, `src-tauri/src/browser/`, `docs/LENS_BROWSER.md` |
 | **Shelf, Edge Shelf** | Clipboard history and a drop shelf on the screen edge | Inside Command; the edge tab | `src/shelf/`, `src-tauri/src/clip/` |
 | **Widgets** | Widget drawer, desk widgets (calendar clock top left) | **Ctrl+Alt+W**, or the tray | `src/widgets/` |

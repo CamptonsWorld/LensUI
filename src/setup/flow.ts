@@ -59,7 +59,7 @@ export function whatsNewSince(seen: string, current: string, releases: WhatsNewR
 
 // --- Optional extras ------------------------------------------------------------------------
 
-export type ExtraId = "runOnStartup" | "hideNativeTaskbar" | "livePreviews" | "tester";
+export type ExtraId = "runOnStartup" | "hideNativeTaskbar" | "livePreviews" | "tester" | "snipTool";
 
 export interface Extra {
   id: ExtraId;
@@ -90,6 +90,16 @@ export const EXTRAS: Extra[] = [
     windows: "Hides the taskbar while Lens runs. It comes back when Lens closes, even after a crash.",
     since: "0.3.0",
     where: "Settings › Dock & Bar",
+  },
+  {
+    // Lens Snip replaces Snipping Tool (docs/plans/lens-snip-default.md). Lens Snip keeps its own
+    // settings file, so Finish turns it on through snip_set_settings, not the config.
+    id: "snipTool",
+    label: "Use Lens Snip for screenshots",
+    desc: "Print Screen opens Lens Snip instead of Snipping Tool: mark it up, hide private details, copy the text or pin it.",
+    windows: "Lens takes the Print Screen key and gives it back exactly as it was when you turn this off, close Lens or remove Lens. Snipping Tool stays installed.",
+    since: "0.6.0",
+    where: "Settings › Theme & Look › Snip",
   },
   {
     id: "tester",
@@ -126,6 +136,9 @@ export function extraIsOn(config: LensConfig, id: ExtraId): boolean {
       return !!config.dock.livePreviews;
     case "tester":
       return !!config.tester?.enabled;
+    case "snipTool":
+      // Lives in Lens Snip's own settings; the setup window hides it when Snip already owns the key.
+      return false;
   }
 }
 
@@ -161,6 +174,8 @@ export interface SetupChoices {
   /** Custom accent "#rrggbb", or "windows" to follow Windows; undefined = keep. */
   accent?: string;
   extras: Partial<Record<ExtraId, boolean>>;
+  /** With the snipTool extra: one key that also snips ("Home", "End", …; "" = none). */
+  snipKey?: string;
   /** Lens's own apps to pin to the Dock (src/coreapps/registry.ts pinEntry); ones already pinned are skipped. */
   pins?: PinnedApp[];
   /** Put a Lens Apps button on the Dock (STORE_PIN). */
@@ -273,6 +288,7 @@ export function describeChoices(choices: SetupChoices, lookLabel: (id: string) =
   for (const e of EXTRAS) {
     const v = choices.extras[e.id];
     if (v !== undefined) out.push(`${e.label}: ${v ? "on" : "off"}`);
+    if (e.id === "snipTool" && v && choices.snipKey) out.push(`Snip with one key: ${choices.snipKey}`);
   }
   if (choices.wallpaper) out.push(`Live wallpaper: ${WALLPAPER_CHOICES.find((w) => w.id === choices.wallpaper)?.label ?? choices.wallpaper}`);
   if (choices.pinStore) out.push("Lens Apps on the Dock: on");
