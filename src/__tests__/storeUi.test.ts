@@ -115,17 +115,18 @@ describe("words", () => {
 });
 
 describe("the store's screens", () => {
-  test("three tabs, Apps first, with the indicator sliding by transform", () => {
+  test("one way to move between sections: the rail in the window, no tab strip", () => {
     const page = read("src/apps/LensApps.tsx");
-    expect(page).toContain('const VIEWS: AppsView[] = ["discover", "plugins", "library"]');
-    expect(page).toContain('discover: "Apps"');
-    const css = read("src/apps/library.css");
-    expect(css).toContain('.la-tabs[data-view="plugins"] .la-tabs-ind');
-    expect(css).toContain("translateX(200%)");
+    expect(page).toContain("<StoreNav");
+    expect(page).not.toMatch(/role="tablist"|la-tabs/);
+    expect(read("src/apps/library.css")).not.toContain(".la-tabs");
+    // Below 760 px the rail lies in one scrollable row on top.
+    expect(read("src/apps/sections.css")).toMatch(/@container la-frame \(max-width: 759px\)[\s\S]*grid-template-columns: minmax\(0, 1fr\)/);
+    expect(read("src/store/store-nav.css")).toMatch(/@container la-frame \(max-width: 759px\)[\s\S]*flex-direction: row/);
   });
 
   test("full-strength text: no muted, secondary or faded text colours in the store's styles", () => {
-    for (const f of ["src/apps/apps.css", "src/apps/library.css", "src/apps/apps-settings.css", "src/apps/plugins-store.css"]) {
+    for (const f of ["src/apps/apps.css", "src/apps/library.css", "src/apps/apps-settings.css", "src/apps/plugins-store.css", "src/apps/sections.css", "src/store/store-nav.css"]) {
       const css = read(f).replace(/\/\*[\s\S]*?\*\//g, "");
       // Placeholders may stay quieter; everything else that colours text uses --lens-fg or an ink token.
       const rules = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter(([, sel]) => !/placeholder/.test(sel));
@@ -137,7 +138,11 @@ describe("the store's screens", () => {
   test("the ArtCraft suite credits storytold, and ArtCraft and WordCraft aren't on Campton's shelf", () => {
     const page = read("src/apps/LensApps.tsx");
     expect(page).toContain("Native creative and office apps by storytold, one launcher");
-    expect(page).toContain('catalog.apps.find((a) => a.id === "thumbdesk")');
+    // Campton's shelf is the Overview's feature: ThumbDesk, marked as ours.
+    const overview = read("src/apps/Overview.tsx");
+    expect(overview).toContain('catalog.apps.find((a) => a.id === "thumbdesk")');
+    expect(overview).toContain("Made by Campton");
+    expect(page).not.toContain("Made by Campton");
     const cat = JSON.parse(read("catalog/apps/catalog.json")) as { apps: { id: string; author?: string; collections: string[] }[] };
     for (const a of cat.apps.filter((x) => x.collections.includes("artcraft-suite"))) expect({ id: a.id, author: a.author }).toEqual({ id: a.id, author: "storytold" });
   });

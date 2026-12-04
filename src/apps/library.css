@@ -1,101 +1,12 @@
-/* Lens Apps: view tabs, the Library, the screenshot gallery, credits and licence, and the feel
+/* Lens Apps: the Library, the screenshot gallery, credits and licence, and the feel
    layer (hit targets, flows). Lens tokens only; transform and opacity only; every animation is
    one-shot, ≤ --lens-dur-slow, and collapses with reduced motion through the tokens. */
 
-/* Head: title on the left, Apps | Plugins | Library on the right */
-.la-head {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-}
-.la-head-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
 .la-view {
   display: flex;
   flex-direction: column;
   gap: 16px;
   min-width: 0;
-}
-
-/* Segmented tabs: the indicator slides (transform only), it never jumps */
-.la-tabs {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  padding: 2px;
-  border-radius: 10px;
-  background: rgb(var(--lens-ink) / 0.06);
-  border: 1px solid var(--lens-border);
-  flex-shrink: 0;
-}
-.la-tabs-ind {
-  position: absolute;
-  top: 2px;
-  bottom: 2px;
-  left: 2px;
-  width: calc((100% - 4px) / 3);
-  border-radius: 8px;
-  background: var(--lens-accent-fill);
-  transition: transform var(--lens-dur-base) var(--lens-ease-out);
-}
-.la-tabs[data-view="plugins"] .la-tabs-ind {
-  transform: translateX(100%);
-}
-.la-tabs[data-view="library"] .la-tabs-ind {
-  transform: translateX(200%);
-}
-.la-tab {
-  position: relative;
-  min-width: 88px;
-  height: 32px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 8px;
-  background: none;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--lens-fg);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  cursor: pointer;
-  transition: color var(--lens-dur-fast) var(--lens-ease-out);
-}
-.la-tab:hover {
-  color: var(--lens-fg);
-}
-.la-tab[aria-selected="true"] {
-  color: var(--lens-on-accent-fill);
-}
-.la-tab-badge {
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  box-sizing: border-box;
-  border-radius: 9px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 10.5px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  /* The one earned colour here: something is waiting for you. */
-  color: var(--lens-on-fg, var(--lens-pack-base));
-  background: var(--lens-link);
-}
-.la-tab[aria-selected="true"] .la-tab-badge {
-  /* On the selected (filled) tab the badge is an outline in the tab's own text colour. */
-  color: var(--lens-on-accent-fill);
-  background: none;
-  box-shadow: inset 0 0 0 1px currentColor;
 }
 
 /* A count that rolls: only the digit that changed is replaced, and it rises into place */
@@ -253,7 +164,6 @@
   background: rgb(var(--lens-ink) / 0.05);
 }
 .la-lib-row:focus-visible,
-.la-tab:focus-visible,
 .la-shots:focus-visible,
 .la-shots-nav:focus-visible,
 .la-shots-dot:focus-visible,

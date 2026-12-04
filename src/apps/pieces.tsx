@@ -27,13 +27,15 @@ export function Pill({ app, ctl, onDetails, compact }: { app: CatalogApp; ctl: C
   );
 }
 
-export function Section({ title, subtitle, count, children }: { title: string; subtitle?: string; count?: number; children: ReactNode }) {
+/** A titled block. `action` sits at the end of the head (a "See all" or the one door it opens). */
+export function Section({ title, subtitle, count, action, children }: { title: string; subtitle?: string; count?: number; action?: ReactNode; children: ReactNode }) {
   return (
     <section className="la-block">
       <div className="la-block-head">
         <span className="la-block-title">{title}</span>
         {subtitle && <span className="la-block-sub">{subtitle}</span>}
         {count != null && <span className="la-mono la-muted">{count}</span>}
+        {action && <span className="la-block-action">{action}</span>}
       </div>
       {children}
     </section>

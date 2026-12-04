@@ -1,6 +1,5 @@
-/* Lens Apps: the Plugins tab, plugin rows, the plugin pill's On state, the plugin page and the
-   "Made by Campton" shelf. Lens tokens only; text is full-strength (hierarchy from size and weight,
-   never from grey); colour only on what is on, through the accent tokens; transform and opacity only. */
+/* Lens Apps: the Plugins section, plugin rows, the plugin pill's On state and the plugin page.
+   Lens tokens only; text is full-strength (hierarchy from size and weight, never from grey); colour only on what is on, through the accent tokens; transform and opacity only. */
 
 /* The plugin tile: the Lens app tile drawn as SVG (src/store/glyphs.ts) */
 .la-plugin-icon {
@@ -97,8 +96,7 @@
   background: color-mix(in srgb, var(--lens-accent-ui) var(--lens-accent-wash, 8%), rgb(var(--lens-ink) / 0.035));
   border-color: color-mix(in srgb, var(--lens-accent-ui) var(--lens-accent-edge, 30%), var(--lens-border));
 }
-.la-prow:focus-visible,
-.la-ours-link:focus-visible {
+.la-prow:focus-visible {
   outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring, #60a5fa);
   outline-offset: 2px;
 }
@@ -281,68 +279,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* "Made by Campton" on the Apps tab: ThumbDesk's card beside our plugins */
-.la-ours {
-  display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
-  gap: 12px;
-  align-items: stretch;
-}
-.la-ours-app {
-  display: grid;
-  min-width: 0;
-}
-.la-ours-app > .la-card {
-  min-width: 0;
-}
-.la-ours-plugins {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
 .la-plist.la-plist-one {
   grid-template-columns: minmax(0, 1fr);
-}
-.la-ours-link {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 36px;
-  margin-top: auto;
-  padding: 0 10px 0 12px;
-  border-radius: 10px;
-  border: 1px solid var(--lens-border);
-  background: none;
-  color: var(--lens-fg);
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: 600;
-  text-align: left;
-  cursor: pointer;
-  transition: background var(--lens-dur-fast) var(--lens-ease-out);
-}
-.la-ours-link:hover {
-  background: rgb(var(--lens-ink) / 0.06);
-}
-.la-ours-icons {
-  display: inline-flex;
-  gap: 3px;
-}
-.la-ours-icons:empty {
-  display: none;
-}
-.la-ours-link-text {
-  flex: 1;
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-@media (max-width: 760px) {
-  .la-ours {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 /* Plugins in the Library: on, off, to fix */
@@ -362,8 +300,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .la-prow,
-  .la-ours-link {
+  .la-prow {
     transition: none;
   }
   :root:not([data-motion="full"]) .la-prow {

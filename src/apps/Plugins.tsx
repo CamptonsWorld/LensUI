@@ -139,7 +139,7 @@ export function Plugins({ ctl, searchRef, onOpen }: { ctl: PluginsCtl; searchRef
       ) : (
         <>
           {shelf.length > 0 && (
-            <Section title="Made by Campton" subtitle="Comes with Lens" count={shelf.length}>
+            <Section title="Made by Campton" subtitle="Ready to add" count={shelf.length}>
               <PluginList plugins={shelf} ctl={ctl} label="Made by Campton" onOpen={onOpen} />
             </Section>
           )}

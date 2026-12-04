@@ -1,11 +1,11 @@
 // Small pure helpers the store's screens share: the deep-link parameters, the maker line, the
 // words for what a plugin can reach, and errors in plain words. Unit-tested in storeUi.test.ts.
-import { viewParam } from "../apps/libraryModel";
 import { failText } from "../ui/oops";
 import type { AccessLine } from "./model";
+import { sectionFromView, type StoreSectionId } from "./sections";
 import type { PluginTrust } from "./types";
 
-export type StoreView = "discover" | "plugins" | "library";
+export type StoreView = StoreSectionId;
 
 export interface StoreParams {
   view?: StoreView;
@@ -14,14 +14,16 @@ export interface StoreParams {
   query: string;
 }
 
-/** `?surface=apps&view=plugins|library&app=<id>&plugin=<id>&q=<query>`. A plugin link opens on the
- *  Plugins tab even without `view=plugins`, so one parameter is enough to share a plugin. */
+/** `?surface=apps&view=<section>&app=<id>&plugin=<id>&q=<query>`. `view` takes any section id
+ *  (overview, apps, plugins, games, wallpapers, themes, library) and the old names (discover,
+ *  updates). A plugin link opens on Plugins even without `view=plugins`, so one parameter is
+ *  enough to share a plugin. */
 export function storeParams(search: string | URLSearchParams): StoreParams {
   const p = typeof search === "string" ? new URLSearchParams(search) : search;
   const clean = (v: string | null) => (v && /^[a-z0-9][a-z0-9._-]{0,63}$/i.test(v) ? v : undefined);
   const plugin = clean(p.get("plugin"));
   const app = plugin ? undefined : clean(p.get("app"));
-  const view = viewParam(p.get("view")) ?? (plugin ? "plugins" : undefined);
+  const view = sectionFromView(p.get("view")) ?? (plugin ? "plugins" : undefined);
   return { view, app, plugin, query: p.get("q") ?? "" };
 }
 

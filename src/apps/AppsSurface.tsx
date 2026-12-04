@@ -1,5 +1,5 @@
 // Standalone Lens Apps window (`?surface=apps`, optional `&app=<id>`, `&plugin=<id>`, `&q=<query>`
-// or `&view=plugins|library`). Same
+// or `&view=<section>`: overview, apps, plugins, games, wallpapers, themes, library). Same
 // component as Settings › Apps; voice "Lens, install …" and Command "/apps" open this.
 // Route + window config: docs/LENS_APPS.md §2.
 import { useEffect } from "react";
