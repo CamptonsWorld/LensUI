@@ -104,8 +104,13 @@ Settings › Help & Feedback › Updates sets the mode (stored in `%APPDATA%\Len
   Bar shows a "Lens 0.x.y available" pill and one notification. Download, then Restart to update.
 - **Get it ready:** checks once a day and downloads the update in the background. The download
   is verified against the updater key before Lens keeps it.
+- **Update when I'm away:** like Get it ready, and once the update is ready Lens restarts into it by
+  itself after 10 minutes without keyboard or mouse input, never while a full-screen app or game is
+  in front (`away_restart_due` in `win_update.rs`, checked once a minute). Meant for testers on the
+  main channel, so their Lens follows every batch without a click; the switch is the same quiet
+  Restart to update as the button.
 
-Nothing installs until the person chooses **Restart to update**: the Top Bar pill, the "Lens
+Apart from Update when I'm away, nothing installs until the person chooses **Restart to update**: the Top Bar pill, the "Lens
 0.x.y is ready" notification (opens the Updates card), the Updates card, or `/update` in Command.
 Restart to update puts the desktop back the way Lens found it (the same steps as Quit: hooks off,
 taskbar back, Explorer back if Lens is the shell), runs the verified installer, and the installer

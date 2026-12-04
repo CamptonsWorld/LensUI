@@ -5281,7 +5281,7 @@
    "id": "card.about.updatescard",
    "kind": "card",
    "title": "Updates",
-   "text": "From GitHub Releases, checked against Lens' signing key before anything installs. Nothing installs until you choose Restart to update. To roll back, run the previous installer from the Releases page. Updates. Updates. Settings › Help & Feedback › Updates: update mode, \"Check now\", what's new, and \"Restart to update\". Updates come from GitHub Releases and are signature-checked before anything installs. Backend: win_update.rs. The Top Bar pill and `/update` in Command use the same state",
+   "text": "From GitHub Releases, checked against Lens' signing key before anything installs. Nothing installs until you choose Restart to update, unless you pick Update when I'm away. To roll back, run the previous installer from the Releases page. Updates. Updates. Settings › Help & Feedback › Updates: update mode, \"Check now\", what's new, and \"Restart to update\". Updates come from GitHub Releases and are signature-checked before anything installs. Backend: win_update.rs. The Top Bar pill and `/update` in Command use the same state",
    "path": [
     "Settings",
     "Help & Feedback",

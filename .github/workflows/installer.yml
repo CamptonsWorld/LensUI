@@ -1,5 +1,6 @@
 # Installer smoke test: builds the real NSIS and MSI installers and runs what a first-time user
-# does on a clean Windows runner (tools/installer/smoke.ps1): silent install, first launch,
+# does on a clean Windows runner (tools/fresh/run.ps1, which runs tools/installer/smoke.ps1 and then
+# samples the first launch for flashes), then climbs the version ladder (tools/fresh/ladder.ps1): silent install, first launch,
 # install over a running Lens, uninstall with Lens running, and the MSI. Windows' state is
 # snapshotted before and compared after (tools/e2e/probe.ps1). Screenshots and logs are uploaded.
 #
@@ -16,6 +17,7 @@ on:
       - "src-tauri/src/win_uninstall.rs"
       - "src-tauri/src/changes.rs"
       - "tools/installer/**"
+      - "tools/fresh/**"
       - "tools/build/**"
       - ".github/workflows/installer.yml"
       - ".github/workflows/release.yml"
@@ -40,7 +42,7 @@ jobs:
     name: Install, launch, upgrade, uninstall (clean Windows)
     if: github.event_name != 'pull_request' || (contains(github.event.pull_request.labels.*.name, 'ready') && !github.event.pull_request.draft && (github.event.action != 'labeled' || github.event.label.name == 'ready'))
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -69,7 +71,19 @@ jobs:
           $setup = Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1
           $msi = Get-ChildItem src-tauri/target/release/bundle/msi/*.msi | Select-Object -First 1
           Get-Item $setup, $msi | Format-Table Name, @{n='MB';e={[math]::Round($_.Length/1MB,1)}}
-          pwsh tools/installer/smoke.ps1 -Setup $setup.FullName -Msi $msi.FullName -Out installer-out
+          # tools/fresh/run.ps1 = the installer smoke plus the first look (a frame a second from launch,
+          # no white flash, Lens up, a clean log). The same script runs in Windows Sandbox on a PC.
+          pwsh tools/fresh/run.ps1 -Setup $setup.FullName -Msi $msi.FullName -Out installer-out -SampleSeconds 40
+
+      - name: Version ladder (every published release, then this build)
+        if: always()
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          Get-Process -Name "lens-ui" -ErrorAction SilentlyContinue | Stop-Process -Force
+          $setup = Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1
+          pwsh tools/fresh/ladder.ps1 -Candidate $setup.FullName -Out ladder-out
 
       - name: Upload screenshots, logs and installers
         if: always()
@@ -78,6 +92,7 @@ jobs:
           name: installer-smoke
           path: |
             installer-out/
+            ladder-out/
             src-tauri/target/release/bundle/nsis/*.exe
             src-tauri/target/release/bundle/msi/*.msi
           if-no-files-found: warn

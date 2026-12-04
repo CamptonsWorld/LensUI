@@ -27,7 +27,7 @@ use tauri_plugin_updater::UpdaterExt;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct UpdateSettings {
-    /// "off" | "notify" | "auto"
+    /// "off" | "notify" | "auto" | "away" (get it ready, then restart into it while the person is away)
     pub mode: String,
     /// Unix ms of the last automatic check.
     pub last_check_ms: u64,
@@ -68,6 +68,7 @@ pub fn normalize_mode(mode: &str) -> &'static str {
     match mode {
         "off" => "off",
         "auto" => "auto",
+        "away" => "away",
         _ => "notify",
     }
 }
@@ -126,6 +127,58 @@ pub fn auto_check_due(settings: &UpdateSettings, now_ms: u64) -> bool {
 pub fn check_interval_ms(settings: &UpdateSettings) -> u64 {
     const HOUR_MS: u64 = 60 * 60 * 1000;
     if settings.channel == "main" { HOUR_MS } else { 24 * HOUR_MS }
+}
+
+/// "Update when I'm away": how long without keyboard or mouse input counts as away.
+pub const AWAY_IDLE_MS: u64 = 10 * 60 * 1000;
+
+/// True when Lens should restart into a ready update by itself (pure; unit-tested): only in the
+/// "away" mode, only once the update is ready, only after AWAY_IDLE_MS without input, and never
+/// while a full-screen app (a game, a film) is in front. An idle time of 0 means Lens can't tell,
+/// so it never restarts on its own.
+pub fn away_restart_due(mode: &str, ready: bool, idle_ms: u64, fullscreen_in_front: bool) -> bool {
+    mode == "away" && ready && idle_ms >= AWAY_IDLE_MS && !fullscreen_in_front
+}
+
+/// Downloads (or, in a source folder, builds) an available update in the background.
+fn gets_it_ready(mode: &str) -> bool {
+    mode == "auto" || mode == "away"
+}
+
+fn fullscreen_in_front() -> bool {
+    #[cfg(windows)]
+    {
+        crate::snip::win::fullscreen_app_in_front().is_some()
+    }
+    #[cfg(not(windows))]
+    {
+        false
+    }
+}
+
+/// Watches for the moment to restart into a ready update in the "away" mode: once a minute,
+/// cheap (a mode read, the last input time, the foreground window). The switch itself is the
+/// same quiet Restart to update as the button (DESIGN.md §9.4).
+fn start_away_watch(app: AppHandle) {
+    tauri::async_runtime::spawn(async move {
+        tokio_sleep(120).await;
+        loop {
+            tokio_sleep(60).await;
+            if load_settings().mode != "away" {
+                continue;
+            }
+            let ready = current(&app).state == "ready";
+            if !away_restart_due("away", ready, crate::win_desktop_input::idle_ms(), fullscreen_in_front()) {
+                continue;
+            }
+            crate::tester::log("info", "update", "Away for 10 minutes with an update ready: restarting into it");
+            if let Err(e) = restart_to_update(&app).await {
+                crate::tester::log("error", "update", &format!("Restart while away failed: {e}"));
+                // Don't try again every minute: wait for the next check to make it ready again.
+                tokio_sleep(30 * 60).await;
+            }
+        }
+    });
 }
 
 fn now_ms() -> u64 {
@@ -412,6 +465,7 @@ pub async fn install(app: &AppHandle) -> Result<String, String> {
 /// Background check for "notify"/"auto" modes, at most once a day. "notify" reports that an
 /// update is available; "auto" downloads and verifies it and reports it ready. Neither installs.
 pub fn start_background_check(app: AppHandle) {
+    start_away_watch(app.clone());
     if !pubkey_configured(&app) && crate::source_update::repo_root().is_some() {
         start_source_check(app);
         return;
@@ -433,7 +487,7 @@ pub fn start_background_check(app: AppHandle) {
                     if lock(&LAST).is_none() {
                         *lock(&LAST) = Some(st);
                     }
-                } else if !(settings.mode == "auto" && download(&app).await.is_ok()) {
+                } else if !(gets_it_ready(&settings.mode) && download(&app).await.is_ok()) {
                     publish_if(&app, st);
                 }
             }
@@ -457,7 +511,7 @@ fn start_source_check(app: AppHandle) {
                 if matches!(st.state.as_str(), "ready" | "available") {
                     let st = publish_if(&app, st);
                     // "Get it ready": build it in the background; the pill turns into "Update ready".
-                    if settings.mode == "auto" && st.state == "available" {
+                    if gets_it_ready(&settings.mode) && st.state == "available" {
                         if let Some(repo) = crate::source_update::repo_root() {
                             let _ = prepare_source(&app, &repo);
                         }
@@ -570,6 +624,8 @@ mod tests {
     fn modes_normalize() {
         assert_eq!(normalize_mode("off"), "off");
         assert_eq!(normalize_mode("auto"), "auto");
+        assert_eq!(normalize_mode("away"), "away");
+        assert!(gets_it_ready("away") && gets_it_ready("auto") && !gets_it_ready("notify"));
         assert_eq!(normalize_mode(""), "notify");
         assert_eq!(normalize_mode("whatever"), "notify");
     }
@@ -595,6 +651,17 @@ mod tests {
         };
         assert!(!auto_check_due(&off, 100 * day));
         assert!(auto_check_due(&UpdateSettings::default(), day));
+    }
+
+    #[test]
+    fn restarts_while_away_only_when_it_is_safe() {
+        let away = AWAY_IDLE_MS;
+        assert!(away_restart_due("away", true, away, false));
+        assert!(!away_restart_due("away", true, away - 1, false), "not before 10 minutes");
+        assert!(!away_restart_due("away", false, away, false), "nothing ready yet");
+        assert!(!away_restart_due("away", true, away, true), "never over a game or a film");
+        assert!(!away_restart_due("auto", true, away, false), "Get it ready waits for the person");
+        assert!(!away_restart_due("away", true, 0, false), "can't tell: never on its own");
     }
 
     fn st(state: &str, v: Option<&str>) -> UpdateStatus {

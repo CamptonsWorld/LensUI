@@ -5453,7 +5453,7 @@ export interface UnreadDto {
 
 /** Rust: `win_update::UpdateSettings` */
 export interface UpdateSettings {
-  /** "off" | "notify" | "auto" */
+  /** "off" | "notify" | "auto" | "away" (get it ready, then restart into it while the person is away) */
   mode: string;
   /** Unix ms of the last automatic check. */
   lastCheckMs: number;

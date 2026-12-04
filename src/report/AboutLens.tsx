@@ -5,6 +5,7 @@ import { getVersion } from "@tauri-apps/api/app";
 import { ArrowUpRight } from "lucide-react";
 import { openExternal } from "../ai/open";
 import { FOUNDER, LENS_LINKS } from "./founder";
+import { buildKind } from "./buildKind";
 import "./report.css";
 
 export const AboutLens: React.FC = () => {
@@ -14,11 +15,16 @@ export const AboutLens: React.FC = () => {
       .then(setVersion)
       .catch(() => setVersion(null));
   }, []);
+  const kind = buildKind(version);
   return (
     <div className="rp-about" data-about-lens>
       <div className="rp-about-head">
         <div>
-          <div className="rp-about-name">Lens{version ? ` ${version}` : ""}</div>
+          <div className="rp-about-name">
+            Lens{version ? ` ${version}` : ""}
+            {kind && <span className="rp-about-kind" data-build-kind={kind.label}>{kind.label}</span>}
+          </div>
+          {kind && <div className="cc-desc">{kind.detail}</div>}
           <div className="cc-desc">The open-source desktop for everybody. Free and MIT licensed.</div>
         </div>
       </div>

@@ -35,6 +35,9 @@ function LnkArgs([string]$path) {
 }
 $Probe = Join-Path $PSScriptRoot "..\e2e\probe.ps1"
 $env:LENS_SAFE_MODE_CHOICE = "normal"
+# The probe runs in the same PowerShell as this script: pwsh on CI, Windows PowerShell 5.1 in
+# Windows Sandbox (tools/fresh), which has no pwsh.
+$PsHost = (Get-Process -Id $PID).Path
 
 $results = New-Object System.Collections.Generic.List[object]
 function Check([string]$name, [bool]$ok, [string]$detail = "") {
@@ -83,7 +86,7 @@ function Start-Lens {
 
 # ------------------------------------------------------------------------------------------------
 Write-Host "== Windows state before install"
-pwsh -NoProfile -File $Probe snapshot (Join-Path $Out "before.json")
+& $PsHost -NoProfile -File $Probe snapshot (Join-Path $Out "before.json")
 Remove-Item $UninstLog -Force -ErrorAction SilentlyContinue
 
 Write-Host "== 1. Silent install"
@@ -134,7 +137,7 @@ if ($hasLog) {
 $run = (Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -ErrorAction SilentlyContinue)
 Check "no Start-with-Windows entry left" (-not ($run.LensUI -or $run.$Product))
 Shot "after-uninstall"
-pwsh -NoProfile -File $Probe compare (Join-Path $Out "before.json")
+& $PsHost -NoProfile -File $Probe compare (Join-Path $Out "before.json")
 Check "Windows state matches the snapshot (tools/e2e/probe.ps1)" ($LASTEXITCODE -eq 0)
 
 # ------------------------------------------------------------------------------------------------
