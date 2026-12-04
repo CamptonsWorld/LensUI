@@ -135,10 +135,14 @@ try {
   for (const [name, exe, argsOrFn, cls, image] of APPS) {
     if (!exe) { console.log(`skip ${name}: not installed on this runner`); results.push({ name, skipped: true }); continue; }
     const args = typeof argsOrFn === "function" ? argsOrFn() : argsOrFn;
-    const proc = spawn(exe, args, { detached: true, stdio: "ignore" });
-    let win = 0;
-    for (let t0 = Date.now(); !win && Date.now() - t0 < 25000; await sleep(300)) {
-      win = (await h(`find ${proc.pid}`)).hwnd || (cls ? (await h(`findclass ${cls}`)).hwnd : 0);
+    let proc, win = 0;
+    // A slow runner sometimes drops a browser's first launch (no window at all); launch once more.
+    for (let attempt = 0; attempt < 2 && !win; attempt++) {
+      if (attempt) { try { execFileSync("taskkill", ["/PID", String(proc.pid), "/T", "/F"], { stdio: "ignore" }); } catch {} console.log(`note ${name}: no window after 25 s, launching again`); }
+      proc = spawn(exe, typeof argsOrFn === "function" && attempt ? argsOrFn() : args, { detached: true, stdio: "ignore" });
+      for (let t0 = Date.now(); !win && Date.now() - t0 < 25000; await sleep(300)) {
+        win = (await h(`find ${proc.pid}`)).hwnd || (cls ? (await h(`findclass ${cls}`)).hwnd : 0);
+      }
     }
     if (!win) { fail(`${name}: its window never appeared`); continue; }
     await h(`place ${win} 120 60 760 380`);

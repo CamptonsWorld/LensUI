@@ -89,7 +89,18 @@ public static class Cap {
     return best.ToInt64();
   }
   public static void Place(IntPtr h, int x, int y, int w, int hh) { ShowWindow(h, 9); SetWindowPos(h, IntPtr.Zero, x, y, w, hh, 0x0014); }
-  public static void Front(IntPtr h) { keybd_event(0x12, 0, 0, IntPtr.Zero); keybd_event(0x12, 0, 2, IntPtr.Zero); ShowWindow(h, 9); SetForegroundWindow(h); }
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  // Windows sometimes refuses the foreground (a busy runner); try again and raise it regardless.
+  public static void Front(IntPtr h) {
+    ShowWindow(h, 9);
+    for (int i = 0; i < 5; i++) {
+      keybd_event(0x12, 0, 0, IntPtr.Zero); keybd_event(0x12, 0, 2, IntPtr.Zero);
+      SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0, 0x0003 | 0x0040);
+      SetForegroundWindow(h);
+      if (GetForegroundWindow() == h) return;
+      System.Threading.Thread.Sleep(60);
+    }
+  }
   public static string Info(IntPtr h) {
     var r = Frame(h);
     return "{\"class\":\"" + Class(h).Replace("\\", "\\\\").Replace("\"", "'") + "\",\"pid\":" + Pid(h) + ",\"x\":" + r.L + ",\"y\":" + r.T + ",\"r\":" + r.R + ",\"b\":" + r.B + "}";
