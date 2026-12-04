@@ -554,6 +554,20 @@ if (params.get("dfitems") === "1") {
   });
 }
 
+// The desktop row (docs/plans/desktop-row.md, ?row=1): the row on, on the Desktop drawer's sample
+// desktop, and ?rowpins=N pins N of its items to the desktop. Hit rectangles land on
+// window.__rowHits for the screenshot script. Without the flag nothing changes.
+if (params.get("row")) {
+  // The sample desktop is the Desktop drawer's (below); these are three of its items.
+  const D = "C:\\Users\\u\\Desktop\\";
+  const pins = [D + "Projects", D + "holiday-lisbon-04.jpg", D + "Invoice 2026-10.pdf"].slice(0, Number(params.get("rowpins") ?? 0));
+  config = { ...config, func: { ...config.func, desktopRow: true, desktopRowPins: pins } } as any;
+  handlers.desktop_row_hits = (a: any) => {
+    (W as any).__rowHits = a;
+    return null;
+  };
+}
+
 // Lens Music for the Now Playing window and Immersive (tools/visual/run.mjs, ?music=1): Music on, a
 // playing sample track with generated artwork and original placeholder lyrics. Without the flag the
 // music commands answer null as before, so other surfaces' goldens are unchanged.
@@ -802,7 +816,7 @@ if (params.get("music") === "1") {
     name, path: D + name, isDir: false, ext: name.includes(".") ? name.split(".").pop()!.toLowerCase() : "", isShortcut: false, size: 240_000, modified: now - 2 * day, public: false, ...o,
   });
   const lnk = (name: string, pub = false) => f(name, { path: (pub ? "C:\\Users\\Public\\Desktop\\" : D) + name + ".lnk", ext: "lnk", isShortcut: true, size: 2_000, public: pub });
-  let desk = params.get("surface") === "desktopfolder" && params.get("desk") !== "empty" ? [
+  let desk = (params.get("surface") === "desktopfolder" || !!params.get("row")) && params.get("desk") !== "empty" ? [
     lnk("Google Chrome"), lnk("Spotify"), lnk("Visual Studio Code"), lnk("Steam", true),
     f("Projects", { isDir: true, ext: "", size: 0, modified: now - 1 * day }),
     f("Lens screenshots", { isDir: true, ext: "", size: 0, modified: now - 6 * day }),
@@ -931,6 +945,53 @@ if (params.get("help") === "1") {
     const m = { id: chat.length + 1, from: "you", to: a?.to ?? "lens", who: "", text: String(a?.text ?? ""), at: Date.now() };
     chat.push(m);
     return m;
+  };
+  // The Pet lab (?petLab=1 opens it with the map on; ?petRoamer=orb lets the Lens orb roam; ?petLayer=top).
+  const labOn = !!params.get("petLab");
+  if (config.pet) {
+    if (params.get("petRoamer")) config.pet.roamer = params.get("petRoamer");
+    if (params.get("petLayer")) config.pet.layer = params.get("petLayer");
+    if (params.get("petReach")) config.pet.reach = params.get("petReach");
+    if (params.get("petNotify")) config.pet.notify = params.get("petNotify");
+  }
+  const lab = { on: labOn, display: 1, map: labOn };
+  const labDisplays = [
+    { index: 0, x: 0, y: 0, w: 2560, h: 1440, home: true },
+    { index: 1, x: 2560, y: 0, w: 1920, h: 1080, home: false },
+  ];
+  const labState = () => ({ ...lab, displays: labDisplays });
+  handlers.pet_lab_state = labState;
+  handlers.pet_lab_open = () => ((lab.on = true), labState());
+  handlers.pet_lab_set = (a: any) => {
+    if (typeof a?.display === "number") lab.display = a.display;
+    if (typeof a?.map === "boolean") lab.map = a.map;
+    (globalThis as any).__lensEmit?.("pet://lab", { on: lab.on, map: lab.map });
+    return labState();
+  };
+  handlers.pet_lab_close = () => ((lab.on = false), null);
+  handlers.pet_lab_peek = () => ({ on: lab.on, map: lab.map, dockShown: params.get("petDock") !== "hidden" });
+  handlers.pet_notify_sample = () => {
+    (globalThis as any).__lensEmit?.("pet://notify", { app: "Lens", title: "Your timer is done" });
+    return null;
+  };
+  handlers.pet_layer = () => null;
+  handlers.pet_do = (a: any) => {
+    (globalThis as any).__lensEmit?.("pet://do", { move: a?.move });
+    return a?.move ?? null;
+  };
+  // A world for the pet window: the Dock at the bottom centre, the Top Bar, two windows to climb.
+  handlers.pet_world = () => {
+    const w = window.innerWidth, h = window.innerHeight;
+    return {
+      label: "pet-main", width: w, height: h, scale: window.devicePixelRatio || 1,
+      work: { x: 0, y: 0, w, h },
+      dock: { x: Math.round(w * 0.3), y: h - 76, w: Math.round(w * 0.4), h: 64 },
+      topBar: { x: 0, y: 0, w, h: 32 },
+      windows: [
+        { x: 80, y: Math.round(h * 0.3), w: Math.round(w * 0.32), h: Math.round(h * 0.42) },
+        { x: Math.round(w * 0.62), y: Math.round(h * 0.18), w: Math.round(w * 0.3), h: Math.round(h * 0.36) },
+      ],
+    };
   };
   const dnd = params.get("petEnv") === "dnd";
   handlers.pet_env = () => ({ fullscreen: false, game: false, locked: false, presenting: false, dnd, meeting: false, focus: false, onBattery: false, batterySaver: false, reducedMotion: false, idleMs: 0 });

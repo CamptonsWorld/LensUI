@@ -86,6 +86,17 @@
 .dsk-widgets { position: absolute; left: 3%; top: 10%; z-index: 1; display: flex; flex-direction: column; gap: 8px; animation: dsk-in var(--lens-dur-pop) var(--lens-ease-open) both; }
 .dsk-widget { display: flex; flex-direction: column; gap: 1px; min-width: 92px; padding: 8px 10px; border-radius: 10px; background: rgb(14 14 20 / 0.55); backdrop-filter: blur(10px); color: #f4f4f5; font-size: 9px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1); }
 .dsk-widget b { font-size: 11px; }
+.dsk-widgets.is-under-row { top: 17%; }
+/* The desktop row in miniature: a matte plate of raised keys at the top left. */
+.dsk-row { position: absolute; left: 3%; top: 9.5%; z-index: 1; display: flex; gap: 4px; padding: 3px; border-radius: 9px; background: #0d0d10; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1); animation: dsk-in var(--lens-dur-pop) var(--lens-ease-open) both; }
+.dsk-row-key { display: inline-flex; align-items: center; gap: 4px; padding: 3px 6px; border-radius: 6px; background: #1b1b20; color: #fff; font-size: 8px; font-weight: 600; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1), 0 1px 0 rgb(0 0 0 / 0.4); }
+.dsk-row-dot { width: 7px; height: 7px; border-radius: 2px; background: #38bdf8; }
+.dsk-row-dot.is-apps { background: #60a5fa; }
+.dsk-row-dot.is-images { background: #34d399; }
+.dsk-row-dot.is-documents { background: #a78bfa; }
+/* Without the row: loose icons down the left, as Windows leaves them. */
+.dsk-icons { position: absolute; left: 2.5%; top: 9%; z-index: 1; display: grid; grid-template-columns: repeat(2, 12px); gap: 7px; }
+.dsk-icons i { width: 12px; height: 12px; border-radius: 3px; background: rgb(255 255 255 / 0.55); }
 .dsk-widget-clock b { font-size: 20px; letter-spacing: -0.02em; }
 .dsk-widget small { opacity: 0.75; }
 
@@ -129,5 +140,5 @@
   .dsk-options { max-height: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .dsk-options, .dsk-widgets { animation: none; }
+  .dsk-options, .dsk-widgets, .dsk-row { animation: none; }
 }

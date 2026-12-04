@@ -16,6 +16,10 @@
 //!   the window back after Explorer restarts or a monitor changes;
 //! - covered: every widget behind an app window, so the page stops its clock.
 //! The sign-in gate runs before any of this: the host is started from setup, after it.
+//!
+//! The same host also carries the desktop row (`func.desktopRow`, docs/plans/desktop-row.md): the
+//! window runs while either is on, and the page draws whichever are on. The row reports its own
+//! hit rectangles (`desktop_row_hits`), so the two never overwrite each other's.
 use crate::magic_waves::desktop_widgets::{self as dw, DeskItem, ZPlace};
 use crate::AppState;
 use serde::Serialize;
@@ -29,6 +33,10 @@ pub(crate) const LABEL: &str = "deskwidgets";
 pub(crate) const EVT_EDIT: &str = "lens://deskwidgets-edit";
 /// Sent to the host page when it is shown or hidden, covered or not, or moved to another monitor.
 pub(crate) const EVT_STATE: &str = "lens://deskwidgets-state";
+/// Sent to the host page when the pointer comes over (true) or leaves (false) something the page
+/// reported. A click-through window gets no pointer events of its own once the pointer is away,
+/// so the desktop row closes its flyout from this.
+pub(crate) const EVT_POINTER: &str = "lens://deskwidgets-pointer";
 
 /// The host loop is running.
 static RUNNING: AtomicBool = AtomicBool::new(false);
@@ -38,6 +46,10 @@ static EDITING: AtomicBool = AtomicBool::new(false);
 static HELD: AtomicBool = AtomicBool::new(false);
 /// Widget rectangles the page reported, in CSS pixels inside the window.
 static HITS: Mutex<Vec<[f64; 4]>> = Mutex::new(Vec::new());
+/// The desktop row's rectangles (the row, an open flyout, pinned tiles), CSS pixels.
+static ROW_HITS: Mutex<Vec<[f64; 4]>> = Mutex::new(Vec::new());
+/// The desktop row holds the pointer (its menu is open).
+static ROW_HELD: AtomicBool = AtomicBool::new(false);
 /// What the host is doing, for the page and the end-to-end tests.
 static STATUS: Mutex<Option<HostStatus>> = Mutex::new(None);
 /// One build at a time.
@@ -74,14 +86,32 @@ pub(crate) struct DeskState {
     pub covered: bool,
 }
 
-fn enabled(app: &AppHandle) -> bool {
+/// Desktop widgets are on (the widget commands need this).
+fn widgets_on(app: &AppHandle) -> bool {
     app.try_state::<AppState>()
         .and_then(|s| s.config.lock().ok().map(|c| c.magic_waves.desktop_widgets))
         .unwrap_or(false)
 }
 
+/// The desktop row is on.
+fn row_on(app: &AppHandle) -> bool {
+    app.try_state::<AppState>()
+        .and_then(|s| s.config.lock().ok().map(|c| c.func.desktop_row))
+        .unwrap_or(false)
+}
+
+/// The host runs while desktop widgets or the desktop row is on.
+fn enabled(app: &AppHandle) -> bool {
+    host_wanted(widgets_on(app), row_on(app))
+}
+
+/// Pure: whether the host window should run.
+pub(crate) fn host_wanted(widgets: bool, row: bool) -> bool {
+    widgets || row
+}
+
 fn require(app: &AppHandle) -> Result<(), String> {
-    if enabled(app) {
+    if widgets_on(app) {
         Ok(())
     } else {
         Err("Turn on desktop widgets first (Settings › Help & Feedback › Magic (preview)).".into())
@@ -144,6 +174,18 @@ pub(crate) fn desktop_widgets_hits(rects: Vec<[f64; 4]>, hold: Option<bool>) {
     }
 }
 
+/// Where the desktop row is (its row, an open flyout, pinned tiles; CSS pixels inside the window)
+/// and whether it holds the pointer (a menu is open). Kept apart from the widgets' rectangles.
+#[tauri::command]
+pub(crate) fn desktop_row_hits(rects: Vec<[f64; 4]>, hold: Option<bool>) {
+    if let Ok(mut h) = ROW_HITS.lock() {
+        *h = rects.into_iter().take(64).collect();
+    }
+    if let Some(v) = hold {
+        ROW_HELD.store(v, Ordering::SeqCst);
+    }
+}
+
 /// What the host is doing (the page's debug line and the end-to-end tests).
 #[tauri::command]
 pub(crate) fn desktop_widgets_status() -> HostStatus {
@@ -196,8 +238,36 @@ fn set_edit(app: &AppHandle, on: bool, why: &str) {
 /// Starts the host at start-up when the flag is already on (called from setup, so after the
 /// sign-in gate).
 pub(crate) fn start(app: AppHandle) {
+    if row_on(&app) {
+        set_row_icons(&app, true);
+    }
     if enabled(&app) {
         ensure_running(app);
+    }
+}
+
+/// The desktop row tucks Windows' own desktop icons away while it's on, and brings them back when
+/// it's turned off. The same session-only switch as the Desktop tab's "Tuck away": nothing on the
+/// desktop moves, and Lens shows the icons again when it closes, even after a crash.
+fn set_row_icons(app: &AppHandle, hide: bool) {
+    crate::app::desktop_folder::set_user_hidden(hide);
+    crate::win_taskbar::set_desktop_icons_hidden(hide);
+    let _ = app.emit("lens://desktop-icons-hidden", crate::win_taskbar::is_desktop_icons_hidden());
+}
+
+/// Called after settings are saved, for `func.desktopRow`.
+pub(crate) fn on_row_changed(app: &AppHandle, was: bool, now: bool) {
+    if now && !was {
+        eprintln!("[Lens UI] desktop row: turned on");
+        set_row_icons(app, true);
+        ensure_running(app.clone());
+    } else if was && !now {
+        eprintln!("[Lens UI] desktop row: turned off; the desktop icons come back");
+        ROW_HELD.store(false, Ordering::SeqCst);
+        if let Ok(mut h) = ROW_HITS.lock() {
+            h.clear();
+        }
+        set_row_icons(app, false);
     }
 }
 
@@ -207,8 +277,13 @@ pub(crate) fn on_flag_changed(app: &AppHandle, was: bool, now: bool) {
         eprintln!("[Lens UI] desktop widgets: turned on");
         ensure_running(app.clone());
     } else if was && !now {
-        eprintln!("[Lens UI] desktop widgets: turned off; the host closes");
+        eprintln!("[Lens UI] desktop widgets: turned off");
         EDITING.store(false, Ordering::SeqCst);
+        HELD.store(false, Ordering::SeqCst);
+        // The widgets' spots no longer take the pointer (the host keeps running for the row).
+        if let Ok(mut h) = HITS.lock() {
+            h.clear();
+        }
         // The loop sees the flag off within one pass and closes the window.
     }
 }
@@ -270,6 +345,10 @@ fn ensure_running(app: AppHandle) {
         if let Ok(mut h) = HITS.lock() {
             h.clear();
         }
+        if let Ok(mut h) = ROW_HITS.lock() {
+            h.clear();
+        }
+        ROW_HELD.store(false, Ordering::SeqCst);
         if let Ok(mut s) = STATUS.lock() {
             *s = None;
         }
@@ -298,6 +377,7 @@ fn run_host(app: &AppHandle) {
     let mut desktop_front = false;
     let mut held_fg = false;
     let mut away_since: Option<Instant> = None;
+    let mut pointer_over: Option<bool> = None;
     let due = |t: &Option<Instant>, every: Duration| t.map(|t| t.elapsed() >= every).unwrap_or(true);
 
     while enabled(app) {
@@ -383,13 +463,25 @@ fn run_host(app: &AppHandle) {
                 last_z = Some(Instant::now());
             }
 
-            // Click-through except over a widget.
+            // Click-through except over a widget or the desktop row.
             let rects: Vec<dw::Rect> = HITS
                 .lock()
                 .map(|h| h.iter().filter_map(|r| dw::to_screen(*r, origin, scale)).collect())
                 .unwrap_or_default();
-            let over = platform::cursor().map(|(x, y)| dw::hit(&rects, x, y)).unwrap_or(false);
-            let take = dw::takes_pointer(editing, HELD.load(Ordering::SeqCst), over);
+            let row_rects: Vec<dw::Rect> = ROW_HITS
+                .lock()
+                .map(|h| h.iter().filter_map(|r| dw::to_screen(*r, origin, scale)).collect())
+                .unwrap_or_default();
+            let cursor = platform::cursor();
+            let over_widget = cursor.map(|(x, y)| dw::hit(&rects, x, y)).unwrap_or(false);
+            let over_row = cursor.map(|(x, y)| dw::hit(&row_rects, x, y)).unwrap_or(false);
+            let over = over_widget || over_row;
+            if pointer_over != Some(over_row) {
+                pointer_over = Some(over_row);
+                let _ = app.emit_to(LABEL, EVT_POINTER, over_row);
+            }
+            let held = HELD.load(Ordering::SeqCst) || ROW_HELD.load(Ordering::SeqCst);
+            let take = dw::takes_pointer(editing, held, over);
             if click_through != Some(!take) && crate::app::place::set_click_through(&win, !take) {
                 click_through = Some(!take);
                 set_status(|st| st.click_through = !take);
@@ -548,5 +640,16 @@ mod platform {
     }
     pub fn front_facts(_w: &tauri::WebviewWindow) -> (bool, bool, bool, bool) {
         (false, false, false, false)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_host_runs_for_widgets_or_the_desktop_row() {
+        assert!(!super::host_wanted(false, false));
+        assert!(super::host_wanted(true, false));
+        assert!(super::host_wanted(false, true));
+        assert!(super::host_wanted(true, true));
     }
 }

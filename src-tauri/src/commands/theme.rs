@@ -157,6 +157,7 @@ pub(crate) fn save_config_cmd(
     crate::app::integration::on_config_saved(&app, &prev_config, &new_config);
     crate::commands::dashboard::on_flag_changed(&app, prev_config.magic_waves.dashboard, new_config.magic_waves.dashboard);
     crate::commands::desktop_widgets::on_flag_changed(&app, prev_config.magic_waves.desktop_widgets, new_config.magic_waves.desktop_widgets);
+    crate::commands::desktop_widgets::on_row_changed(&app, prev_config.func.desktop_row, new_config.func.desktop_row);
     crate::pets::on_config_saved(&app, &prev_config.pet, &new_config.pet);
 
     // Only touch taskbar/startup/window geometry when those specific settings actually changed!

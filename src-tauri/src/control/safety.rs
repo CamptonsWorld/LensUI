@@ -55,7 +55,7 @@ pub fn facts(call: &Call, site: Option<&str>) -> CallFacts {
         Call::PetList => CallFacts { action: "read", url: None, reads_untrusted: Some("pet names") },
         Call::PetCreate(_) => f("settings_write"),
         // Words for the user in the pet chat; their replies are their own words, not untrusted content.
-        Call::PetSay(_) | Call::PetListen(_) => f("read"),
+        Call::PetSay(_) | Call::PetListen(_) | Call::PetDo(_) => f("read"),
         Call::Browser(b) => match b {
             BrowserCall::Tabs => f("read"),
             BrowserCall::Read { .. } => CallFacts { action: "read", url: site_url(), reads_untrusted: Some("a web page") },

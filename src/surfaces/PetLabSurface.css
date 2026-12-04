@@ -1,0 +1,363 @@
+/* The Pet lab (docs/plans/pets.md §12.4): a live demo up top, two choices, and a folded part for testing. Type and
+   space, not boxes; the accent only on what is chosen (DESIGN.md §2.1, §4.1, VOICE_AND_STYLE §6). */
+html.lens-petlab-page,
+html.lens-petlab-page body {
+  background: var(--lens-surface-solid, var(--lens-bg-base));
+}
+
+.plab {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  background: var(--lens-surface-solid, var(--lens-bg-base));
+  color: var(--lens-fg);
+  border: 1px solid var(--lens-border);
+  box-sizing: border-box;
+}
+.plab-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 10px 10px 18px;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.plab-title {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.plab-title b {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.plab-title span {
+  font-size: 12px;
+  color: var(--lens-fg-secondary);
+}
+.plab-body {
+  display: grid;
+  gap: 20px;
+  align-content: start;
+  padding: 4px 18px 18px;
+  overflow: auto;
+}
+
+/* The demo: a strip of desktop, a Dock, the pet. */
+.plab-stage {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.plab-stage figcaption {
+  min-height: 2.9em;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--lens-fg-secondary);
+}
+.plab-demo {
+  position: relative;
+  width: 362px;
+  height: 132px;
+  max-width: 100%;
+  border-radius: 12px;
+  border: 1px solid var(--lens-border);
+  background: rgb(var(--lens-ink) / 0.04);
+  overflow: hidden;
+  isolation: isolate;
+}
+.plab-demo-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.plab-demo-window {
+  position: absolute;
+  z-index: 0;
+  border-radius: 6px;
+  border: 1px solid var(--lens-border);
+  background: rgb(var(--lens-ink) / 0.07);
+}
+.plab-demo-window::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 10px;
+  border-bottom: 1px solid var(--lens-border);
+  background: rgb(var(--lens-ink) / 0.05);
+}
+/* The Dock: a matte pill with a few icon dots. It slides down when it hides, like the real one. */
+.plab-demo-dock {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 8px;
+  border: 1px solid var(--lens-border);
+  background: var(--lens-surface-solid, var(--lens-bg-base));
+  transition: transform var(--lens-dur-open) var(--lens-ease-open);
+}
+.plab-demo-dock i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: rgb(var(--lens-ink) / 0.22);
+}
+.plab-demo-dock.is-hidden {
+  transform: translateY(calc(100% + 8px));
+  transition-duration: var(--lens-dur-close, var(--lens-dur-open));
+  transition-timing-function: var(--lens-ease-close, var(--lens-ease-out));
+}
+.plab-demo-orb {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  will-change: transform;
+}
+.plab-demo-bubble {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 4;
+  max-width: 240px;
+  padding: 5px 9px;
+  border-radius: 9px;
+  border: 1px solid var(--lens-border);
+  background: var(--lens-surface-solid, var(--lens-bg-base));
+  color: var(--lens-fg);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  animation: plab-pop var(--lens-dur-pop) var(--lens-ease-open);
+}
+@keyframes plab-pop {
+  from { opacity: 0; translate: 0 4px; }
+}
+
+.plab-away {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 10px 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--lens-border);
+  background: rgb(var(--lens-ink) / 0.04);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.plab-sec {
+  display: grid;
+  gap: 8px;
+}
+.plab-sec h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+.plab-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+}
+
+/* Where it roams: three keys in a row, a small meter of how much of your screen it uses. */
+.plab-reach {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.plab-reach-card {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  min-height: 64px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid var(--lens-border);
+  background: rgb(var(--lens-ink) / 0.04);
+  color: var(--lens-fg-secondary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background var(--lens-dur-fast) var(--lens-ease-out),
+    border-color var(--lens-dur-fast) var(--lens-ease-out),
+    color var(--lens-dur-fast) var(--lens-ease-out),
+    transform var(--lens-dur-fast) var(--lens-ease-out);
+}
+.plab-reach-card:hover {
+  background: rgb(var(--lens-ink) / 0.08);
+  color: var(--lens-fg);
+}
+.plab-reach-card:active {
+  transform: translateY(1px);
+}
+.plab-reach-card.is-selected {
+  border: 2px solid var(--lens-accent-ui);
+  padding: 9px;
+  color: var(--lens-fg);
+  background: rgb(var(--lens-ink) / 0.07);
+}
+.plab-reach-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.plab-reach-meter {
+  display: flex;
+  gap: 3px;
+}
+.plab-reach-meter i {
+  width: 12px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgb(var(--lens-ink) / 0.14);
+}
+.plab-reach-meter i.is-on {
+  background: currentColor;
+}
+.plab-reach-card.is-selected .plab-reach-meter i.is-on {
+  background: var(--lens-accent-ui);
+}
+
+.plab-hint {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--lens-fg-muted);
+}
+
+/* More: folded. */
+.plab-more {
+  border-top: 1px solid var(--lens-border);
+}
+.plab-more summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 0 2px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--lens-fg-secondary);
+  cursor: pointer;
+  list-style: none;
+}
+.plab-more summary::-webkit-details-marker {
+  display: none;
+}
+.plab-more summary svg {
+  transition: transform var(--lens-dur-fast) var(--lens-ease-out);
+}
+.plab-more[open] summary svg {
+  transform: rotate(180deg);
+}
+.plab-more summary:hover {
+  color: var(--lens-fg);
+}
+.plab-more-body {
+  display: grid;
+  gap: 16px;
+  padding-top: 12px;
+}
+.plab-field {
+  display: grid;
+  gap: 6px;
+}
+.plab-field-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--lens-fg-secondary);
+}
+.plab-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.plab-who,
+.plab-moves {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.plab-who-card,
+.plab-display,
+.plab-move {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 4px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--lens-border);
+  background: rgb(var(--lens-ink) / 0.04);
+  color: var(--lens-fg-secondary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background var(--lens-dur-fast) var(--lens-ease-out),
+    border-color var(--lens-dur-fast) var(--lens-ease-out),
+    color var(--lens-dur-fast) var(--lens-ease-out);
+}
+.plab-who-card > :first-child {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+}
+.plab-who-card:hover,
+.plab-display:hover,
+.plab-move:hover:not(:disabled) {
+  background: rgb(var(--lens-ink) / 0.08);
+  color: var(--lens-fg);
+}
+.plab-who-card.is-selected,
+.plab-display.is-selected {
+  border-color: var(--lens-accent-ui);
+  color: var(--lens-fg);
+}
+.plab-displays {
+  display: grid;
+  gap: 6px;
+}
+.plab-display {
+  font-variant-numeric: tabular-nums;
+}
+.plab-move:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plab-demo-dock,
+  .plab-reach-card,
+  .plab-more summary svg {
+    transition: none;
+  }
+  .plab-demo-bubble {
+    animation: none;
+  }
+}

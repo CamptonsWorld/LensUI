@@ -286,6 +286,17 @@ pub struct FuncConfig {
     /// everyone starts with it off and Lens puts back what it moved.
     #[serde(default)]
     pub keep_icons_clear: bool,
+    /// The desktop row (docs/plans/desktop-row.md): desktop items shown as a row of kinds
+    /// (Folders, Apps, Images, Documents, Other) at the top left, each opening a flyout, drawn in
+    /// the desktop host window. While it's on, Windows' own desktop icons are hidden (the same
+    /// session-only switch as the Desktop tab's "Tuck away"); no file moves. OFF by default; setup
+    /// suggests it on a first run.
+    #[serde(default)]
+    pub desktop_row: bool,
+    /// Desktop items the person pinned to stay loose on the desktop instead of in the row: full
+    /// paths. Lens draws them as tiles under the row.
+    #[serde(default)]
+    pub desktop_row_pins: Vec<String>,
 }
 
 fn default_file_icons() -> String {
@@ -626,6 +637,8 @@ impl Default for LensConfig {
                 popout_close_delay: default_popout_close_delay(),
                 file_icons: default_file_icons(),
                 keep_icons_clear: false,
+                desktop_row: false,
+                desktop_row_pins: Vec::new(),
             },
             window_controls: WindowControlsConfig {
                 enabled: true,
@@ -1067,6 +1080,50 @@ pub enum PetDisplays {
     All,
 }
 
+/// Where the pet sits among windows (docs/plans/pets.md §11.2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum PetLayer {
+    /// In front of apps; may tuck behind the Dock and pop up onto it.
+    #[default]
+    Free,
+    /// Always in front of apps and the Dock.
+    Front,
+    /// Also over Lens's pop-outs and other always-on-top overlays.
+    Top,
+}
+
+/// Who roams the desktop: the adopted pet, or the Lens orb (docs/plans/pets.md §11.4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum PetRoamer {
+    #[default]
+    Pet,
+    Orb,
+}
+
+/// Where the pet roams on its own (docs/plans/pets.md §12.1): the Dock, the bottom of the desktop, or everywhere.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum PetReach {
+    #[default]
+    Dock,
+    Bottom,
+    Everywhere,
+}
+
+/// What the pet tells you with a bubble (docs/plans/pets.md §12.3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum PetNotify {
+    Off,
+    /// Lens's own notifications.
+    #[default]
+    Lens,
+    /// Also apps asking for attention and other apps' notifications.
+    All,
+}
+
 /// Where the pet may walk.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -1109,6 +1166,18 @@ pub struct PetConfig {
     /// A one-line bubble with Lens Magic's state (only Magic's state, never advice). Off by default.
     #[serde(default)]
     pub speech: bool,
+    /// Where it sits among windows. Free by default.
+    #[serde(default, deserialize_with = "lenient")]
+    pub layer: PetLayer,
+    /// Who roams: the pet, or the Lens orb.
+    #[serde(default, deserialize_with = "lenient")]
+    pub roamer: PetRoamer,
+    /// Where it roams on its own. On the Dock by default.
+    #[serde(default, deserialize_with = "lenient")]
+    pub reach: PetReach,
+    /// What it tells you with a bubble. Lens's own notifications by default.
+    #[serde(default, deserialize_with = "lenient")]
+    pub notify: PetNotify,
 }
 
 impl Default for PetConfig {
@@ -1124,6 +1193,10 @@ impl Default for PetConfig {
             sounds: false,
             displays: PetDisplays::Home,
             speech: false,
+            layer: PetLayer::Free,
+            roamer: PetRoamer::Pet,
+            reach: PetReach::Dock,
+            notify: PetNotify::Lens,
         }
     }
 }

@@ -80,6 +80,7 @@ fn ensure_running(app: AppHandle) {
 fn close_all(app: &AppHandle, keep: &[String]) {
     for (label, w) in app.webview_windows() {
         if super::is_pet_label(&label) && !keep.contains(&label) {
+            super::lab::forget(&label);
             let _ = w.close();
         }
     }
@@ -110,6 +111,11 @@ fn build(app: &AppHandle, label: &str) -> Option<tauri::WebviewWindow> {
     let _ = crate::app::place::set_click_through(&w, true);
     platform::harden(&w);
     Some(w)
+}
+
+/// Displays in physical px, and the index of Lens's own (also for the Pet lab).
+pub fn display_list(app: &AppHandle) -> (Vec<super::Display>, usize) {
+    displays(app)
 }
 
 /// Displays in physical px, and the index of Lens's own.
@@ -180,7 +186,12 @@ fn run(app: &AppHandle) {
         if due(&last_place, Duration::from_secs(2)) {
             last_place = Some(Instant::now());
             let (list, main) = displays(app);
-            let plan = super::planned_windows(&cfg, list.len(), main);
+            // The Pet lab closed some other way (its window is gone or hidden): leave lab mode.
+            if super::lab::lab().is_some() && !app.get_webview_window(super::lab::LAB_LABEL).map(|w| w.is_visible().unwrap_or(false)).unwrap_or(false) {
+                super::lab::pet_lab_close(app.clone());
+            }
+            let lab = super::lab::lab();
+            let plan = super::lab::lab_plan(lab, list.len()).unwrap_or_else(|| super::planned_windows(&cfg, list.len(), main));
             let keep: Vec<String> = plan.iter().map(|(l, _)| l.clone()).collect();
             placed.retain(|l, _| keep.contains(l));
             close_all(app, &keep);
@@ -195,6 +206,10 @@ fn run(app: &AppHandle) {
                 if fresh && shown {
                     platform::show_noactivate(&entry.win);
                 }
+                // In screenshots only while the lab is open; the layer is put back every pass (the Dock and
+                // pop-outs re-raise themselves).
+                platform::capture(&entry.win, lab.is_some());
+                apply_layer(app, &entry.win, cfg.layer, super::lab::behind(&label));
             }
         }
 
@@ -234,7 +249,15 @@ fn run(app: &AppHandle) {
         if shown && due(&last_world, Duration::from_millis(super::world_every_ms(cfg.level))) {
             last_world = Some(Instant::now());
             let (dock, top) = bars(app);
-            let rects = if cfg.walk_on.windows { env::app_windows() } else { Vec::new() };
+            let mut rects = if cfg.walk_on.windows { env::app_windows() } else { Vec::new() };
+            // The Pet lab's own panel is furniture too (Lens's windows are left out of the list otherwise).
+            if super::lab::lab().is_some() {
+                if let Some(w) = app.get_webview_window(super::lab::LAB_LABEL).filter(|w| w.is_visible().unwrap_or(false)) {
+                    if let (Ok(p), Ok(z)) = (w.outer_position(), w.outer_size()) {
+                        rects.push((p.x, p.y, p.x + z.width as i32, p.y + z.height as i32));
+                    }
+                }
+            }
             let mut sent = LAST_WORLD.lock().unwrap_or_else(|e| e.into_inner());
             let map = sent.get_or_insert_with(HashMap::new);
             for (label, p) in &placed {
@@ -277,14 +300,86 @@ fn run(app: &AppHandle) {
     }
 }
 
+/// Puts a pet window in its place among windows (docs/plans/pets.md §11.2): just under the Dock's window when
+/// it is behind it, just above it when in front, and on top of every topmost window for "Over everything".
+pub fn apply_layer(app: &AppHandle, pet: &tauri::WebviewWindow, layer: crate::config::PetLayer, behind: bool) {
+    use crate::config::PetLayer;
+    let dock = dock_on_same_display(app, pet);
+    match (layer, behind, dock) {
+        (PetLayer::Free, true, Some(d)) => platform::below(pet, &d),
+        (PetLayer::Top, _, _) => platform::to_top(pet),
+        (_, _, Some(d)) => platform::above(pet, &d),
+        _ => platform::to_top(pet),
+    }
+}
+
+/// The Dock window on the pet window's display (`dock` or a per-display `dock-*`).
+fn dock_on_same_display(app: &AppHandle, pet: &tauri::WebviewWindow) -> Option<tauri::WebviewWindow> {
+    let p = pet.outer_position().ok()?;
+    let s = pet.outer_size().ok()?;
+    let inside = |x: i32, y: i32| x >= p.x && y >= p.y && x < p.x + s.width as i32 && y < p.y + s.height as i32;
+    app.webview_windows()
+        .into_iter()
+        .filter(|(l, w)| (l == "dock" || l.starts_with("dock-")) && w.is_visible().unwrap_or(false))
+        .map(|(_, w)| w)
+        .find(|w| w.outer_position().ok().zip(w.outer_size().ok()).map(|(q, z)| inside(q.x + z.width as i32 / 2, q.y + z.height as i32 / 2)).unwrap_or(false))
+}
+
 #[cfg(windows)]
 mod platform {
     use std::ffi::c_void;
     use windows::Win32::Foundation::HWND;
     use windows::Win32::UI::WindowsAndMessaging::{
-        GetWindowLongPtrW, SetWindowDisplayAffinity, SetWindowLongPtrW, ShowWindow, GWL_EXSTYLE, SW_SHOWNOACTIVATE, WINDOW_DISPLAY_AFFINITY, WS_EX_APPWINDOW,
-        WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+        GetWindow, GetWindowLongPtrW, SetWindowDisplayAffinity, SetWindowLongPtrW, SetWindowPos, ShowWindow, GWL_EXSTYLE, GW_HWNDPREV, HWND_TOPMOST,
+        SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SW_SHOWNOACTIVATE, WINDOW_DISPLAY_AFFINITY, WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
+        WS_EX_TOOLWINDOW,
     };
+
+    const FLAGS: windows::Win32::UI::WindowsAndMessaging::SET_WINDOW_POS_FLAGS =
+        windows::Win32::UI::WindowsAndMessaging::SET_WINDOW_POS_FLAGS(SWP_NOMOVE.0 | SWP_NOSIZE.0 | SWP_NOACTIVATE.0 | SWP_NOOWNERZORDER.0);
+
+    /// Out of captures (WDA_EXCLUDEFROMCAPTURE) normally; in them while the Pet lab is open.
+    pub fn capture(w: &tauri::WebviewWindow, allowed: bool) {
+        if let Some(h) = hwnd(w) {
+            unsafe {
+                let _ = SetWindowDisplayAffinity(h, WINDOW_DISPLAY_AFFINITY(if allowed { 0 } else { 0x11 }));
+            }
+        }
+    }
+
+    /// Directly under the Dock (both stay in the topmost band, so the pet is still above every app).
+    pub fn below(pet: &tauri::WebviewWindow, dock: &tauri::WebviewWindow) {
+        if let (Some(p), Some(d)) = (hwnd(pet), hwnd(dock)) {
+            unsafe {
+                let _ = SetWindowPos(p, d, 0, 0, 0, 0, FLAGS);
+            }
+        }
+    }
+
+    /// Directly above the Dock: after whatever is above it (a pop-out stays above the pet).
+    pub fn above(pet: &tauri::WebviewWindow, dock: &tauri::WebviewWindow) {
+        if let (Some(p), Some(d)) = (hwnd(pet), hwnd(dock)) {
+            unsafe {
+                match GetWindow(d, GW_HWNDPREV).ok().filter(|h| !h.0.is_null() && *h != p) {
+                    Some(prev) => {
+                        let _ = SetWindowPos(p, prev, 0, 0, 0, 0, FLAGS);
+                    }
+                    None => {
+                        let _ = SetWindowPos(p, HWND_TOPMOST, 0, 0, 0, 0, FLAGS);
+                    }
+                }
+            }
+        }
+    }
+
+    /// On top of every topmost window (Over everything).
+    pub fn to_top(pet: &tauri::WebviewWindow) {
+        if let Some(p) = hwnd(pet) {
+            unsafe {
+                let _ = SetWindowPos(p, HWND_TOPMOST, 0, 0, 0, 0, FLAGS);
+            }
+        }
+    }
 
     fn hwnd(w: &tauri::WebviewWindow) -> Option<HWND> {
         w.hwnd().ok().map(|h| HWND(h.0 as *mut c_void))
@@ -319,6 +414,10 @@ mod platform {
 #[cfg(not(windows))]
 mod platform {
     pub fn harden(_w: &tauri::WebviewWindow) {}
+    pub fn capture(_w: &tauri::WebviewWindow, _allowed: bool) {}
+    pub fn below(_p: &tauri::WebviewWindow, _d: &tauri::WebviewWindow) {}
+    pub fn above(_p: &tauri::WebviewWindow, _d: &tauri::WebviewWindow) {}
+    pub fn to_top(_p: &tauri::WebviewWindow) {}
     pub fn show_noactivate(w: &tauri::WebviewWindow) {
         crate::app::place::show_window(w);
     }

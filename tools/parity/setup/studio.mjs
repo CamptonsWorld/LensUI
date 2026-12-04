@@ -1,6 +1,6 @@
 // Screenshots "Make your desktop" (src/setup/DesktopStudio.tsx) at 1920×1080: each step with a
 // choice made, so the live preview shows it (finish + edge, left edge, a wallpaper, a floating Top
-// Bar, widgets). Fails on page errors or when the preview doesn't follow a choice.
+// Bar, the desktop row, widgets). Fails on page errors or when the preview doesn't follow a choice.
 // Run after `node tools/parity/build.mjs`. Output: tools/parity/setup/shots (or $SETUP_SHOTS).
 import { createServer } from "node:http";
 import { readFile, mkdir } from "node:fs/promises";
@@ -31,6 +31,8 @@ const STEPS = [
   { step: "place", act: async (pg) => { await pg.locator('.dsk-seg-btn:has-text("Left")').click(); await pg.locator('.dsk-mon:has-text("Every display")').click(); }, check: ".dsk-dock-wrap.at-left" },
   { step: "wallpaper", act: async (pg) => pg.locator(".dsk-wall").nth(2).click(), check: "canvas.dsk-wallpaper, .dsk-wallpaper canvas" },
   { step: "topbar", act: async (pg) => pg.locator('.dsk-seg-btn:has-text("Floating")').click(), check: ".dsk-bar.is-floating" },
+  // First setup suggests the desktop row; the switch is already on.
+  { step: "icons", act: async (pg) => { const sw = pg.locator('.dsk-switch [role="switch"]'); if ((await sw.getAttribute("aria-checked")) !== "true") await sw.click(); }, check: ".dsk-row" },
   { step: "widgets", act: async (pg) => { const sw = pg.locator('.dsk-switch [role="switch"]'); if ((await sw.getAttribute("aria-checked")) !== "true") await sw.click(); }, check: ".dsk-widgets" },
 ];
 let bad = 0;

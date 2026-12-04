@@ -1,0 +1,296 @@
+/* The desktop row (docs/plans/desktop-row.md): a matte plate of raised keys at the top left, a
+   flyout that drops from its key, and pinned tiles under it. Solid bases only (no blur, no
+   see-through panels), white text, the rounded face, transform and opacity motion. */
+
+.drw {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  font-family: var(--lens-font, "Arial Rounded MT Bold", "Arial Rounded", "Segoe UI Variable", system-ui, sans-serif);
+  color: var(--lens-fg);
+  user-select: none;
+  --drw-card: var(--lens-surface-solid, #0d0d10);
+  --drw-key: color-mix(in srgb, var(--drw-card), rgb(var(--lens-ink)) 7%);
+  --drw-key-hover: color-mix(in srgb, var(--drw-card), rgb(var(--lens-ink)) 11%);
+  --drw-line: rgb(var(--lens-ink) / 0.1);
+}
+.drw > * {
+  pointer-events: auto;
+}
+
+/* ---- the row ---- */
+.drw-plate {
+  position: absolute;
+  display: flex;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 16px;
+  background: var(--drw-card);
+  box-shadow: inset 0 0 0 1px var(--drw-line), inset 0 1px 0 rgb(var(--lens-ink) / 0.06);
+  animation: drw-in var(--lens-dur-open) var(--lens-ease-open) backwards;
+}
+@keyframes drw-in {
+  from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+/* A raised key: a lighter step than the plate, a lit top edge and a darker foot. */
+.drw-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 10px 0 8px;
+  border: 0;
+  border-radius: 11px;
+  background: var(--drw-key);
+  color: var(--lens-fg-strong, #fff);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow:
+    inset 0 1px 0 rgb(var(--lens-ink) / 0.1),
+    inset 0 0 0 1px rgb(var(--lens-ink) / 0.07),
+    0 2px 0 rgb(0 0 0 / 0.34);
+  transition: background var(--lens-dur-fast) var(--lens-ease-out), box-shadow var(--lens-dur-fast) var(--lens-ease-out);
+}
+.drw-key:hover {
+  background: var(--drw-key-hover);
+}
+.drw-key.is-open {
+  background: color-mix(in srgb, var(--drw-key-hover), var(--lens-accent-ui) var(--lens-accent-wash, 0%));
+  box-shadow:
+    inset 0 1px 0 rgb(var(--lens-ink) / 0.1),
+    inset 0 0 0 1px color-mix(in srgb, var(--lens-accent-ui) 55%, transparent),
+    0 2px 0 rgb(0 0 0 / 0.34);
+}
+.drw-key:focus-visible {
+  outline: 2px solid var(--lens-focus-ring, var(--lens-accent-ui));
+  outline-offset: 2px;
+}
+
+.drw-fan {
+  display: inline-flex;
+  align-items: center;
+}
+.drw-fan-icon {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+}
+.drw-fan-icon + .drw-fan-icon {
+  margin-left: -9px;
+}
+/* The first icon sits on top of the fan. */
+.drw-fan-icon:nth-child(1) { z-index: 3; }
+.drw-fan-icon:nth-child(2) { z-index: 2; }
+.drw-fan-icon:nth-child(3) { z-index: 1; }
+.drw-fan-icon img,
+.drw-fan-icon svg {
+  max-width: 20px;
+  max-height: 20px;
+}
+.drw-key-count {
+  min-width: 18px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgb(var(--lens-ink) / 0.1);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--lens-fg-strong, #fff);
+}
+.drw-key-chev {
+  margin-left: -2px;
+  transition: transform var(--lens-dur-fast) var(--lens-ease-out);
+}
+.drw-key.is-open .drw-key-chev {
+  transform: rotate(180deg);
+}
+
+/* ---- the flyout ---- */
+.drw-fly {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  z-index: 2;
+  width: 480px;
+  box-sizing: border-box;
+  padding: 12px 10px 10px;
+  border-radius: 18px;
+  background: var(--drw-card);
+  box-shadow: inset 0 0 0 1px var(--drw-line), inset 0 1px 0 rgb(var(--lens-ink) / 0.06), 0 10px 28px rgb(0 0 0 / 0.32);
+  transform-origin: 24px 0;
+}
+/* As wide as its items need, up to five across. */
+.drw-fly.is-cols-2 { width: 260px; }
+.drw-fly.is-cols-3 { width: 312px; }
+.drw-fly.is-cols-4 { width: 396px; }
+.drw-fly.is-cols-2 .drw-fly-grid { grid-template-columns: repeat(2, 1fr); }
+.drw-fly.is-cols-3 .drw-fly-grid { grid-template-columns: repeat(3, 1fr); }
+.drw-fly.is-cols-4 .drw-fly-grid { grid-template-columns: repeat(4, 1fr); }
+.drw-fly-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 0 6px 8px;
+}
+.drw-fly-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--lens-fg-strong, #fff);
+}
+.drw-fly-count {
+  font-size: 11px;
+  color: var(--lens-fg);
+  font-variant-numeric: tabular-nums;
+}
+.drw-fly-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 2px;
+  overflow-y: auto;
+  min-height: 0;
+  scrollbar-width: thin;
+}
+.drw-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 4px 8px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--lens-fg);
+  font: inherit;
+  cursor: pointer;
+  transition: background var(--lens-dur-fast) var(--lens-ease-out);
+  animation: drw-tile-pop var(--lens-dur-pop) var(--lens-ease-open) backwards;
+}
+.drw-tile:hover {
+  background: rgb(var(--lens-ink) / 0.08);
+}
+@keyframes drw-tile-pop {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+.drw-tile-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+}
+.drw-tile-icon img {
+  max-width: 40px;
+  max-height: 40px;
+}
+.drw-tile-name {
+  max-width: 100%;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: center;
+  color: var(--lens-fg);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  word-break: break-word;
+}
+.drw-fly-foot {
+  padding: 8px 6px 0;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--lens-fg);
+}
+
+/* ---- pinned tiles: loose on the desktop, like Windows' own icons ---- */
+.drw-pin {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  box-sizing: border-box;
+  width: 84px;
+  height: 92px;
+  padding: 8px 4px 6px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+  transition: background var(--lens-dur-fast) var(--lens-ease-out);
+  animation: drw-in var(--lens-dur-open) var(--lens-ease-open) backwards;
+}
+.drw-pin:hover {
+  background: rgb(255 255 255 / 0.14);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.18);
+}
+.drw-pin-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+}
+.drw-pin-icon img {
+  max-width: 44px;
+  max-height: 44px;
+}
+.drw-pin-name {
+  max-width: 100%;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  color: #fff;
+  /* Readable on any wallpaper, the way Windows draws its desktop labels. */
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.85), 0 0 1px rgb(0 0 0 / 0.9);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  word-break: break-word;
+}
+
+/* ---- right-click menu ---- */
+.drw-menu {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  z-index: 3;
+  min-width: 200px;
+  padding: 5px;
+  border-radius: 12px;
+  background: var(--drw-card);
+  box-shadow: inset 0 0 0 1px var(--drw-line), 0 8px 22px rgb(0 0 0 / 0.34);
+}
+.drw-menu-item {
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--lens-fg-strong, #fff);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.drw-menu-item:hover {
+  background: rgb(var(--lens-ink) / 0.09);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drw-plate,
+  .drw-tile,
+  .drw-pin,
+  .drw-menu {
+    animation: none;
+  }
+}

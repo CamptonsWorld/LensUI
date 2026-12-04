@@ -182,6 +182,8 @@ export interface SetupChoices {
   pinStore?: boolean;
   /** Turn on desktop widgets (magicWaves.desktopWidgets); undefined = keep. */
   widgets?: boolean;
+  /** Turn on the desktop row (func.desktopRow, docs/plans/desktop-row.md); undefined = keep. */
+  desktopRow?: boolean;
   /** Live wallpaper scene id (WALLPAPER_CHOICES); undefined = keep. Written to the wallpaper
    *  settings by the setup window at Finish, not to the config (see withWallpaperScene). */
   wallpaper?: string;
@@ -268,6 +270,7 @@ export function applyChoices(base: LensConfig, choices: SetupChoices, version: s
   if (add.length) next = { ...next, dock: { ...next.dock, pinnedApps: [...(next.dock.pinnedApps ?? []), ...add] } };
   // Desktop widgets' switch (magicWaves.desktopWidgets); the other Magic flags stay as they are.
   if (choices.widgets !== undefined) next = { ...next, magicWaves: { ...MAGIC_OFF, ...next.magicWaves, desktopWidgets: choices.widgets } };
+  if (choices.desktopRow !== undefined) next = { ...next, func: { ...next.func, desktopRow: choices.desktopRow } };
   return markSeen(next, version);
 }
 
@@ -293,6 +296,7 @@ export function describeChoices(choices: SetupChoices, lookLabel: (id: string) =
   if (choices.wallpaper) out.push(`Live wallpaper: ${WALLPAPER_CHOICES.find((w) => w.id === choices.wallpaper)?.label ?? choices.wallpaper}`);
   if (choices.pinStore) out.push("Lens Apps on the Dock: on");
   if (choices.widgets !== undefined) out.push(`Desktop widgets: ${choices.widgets ? "on" : "off"}`);
+  if (choices.desktopRow !== undefined) out.push(`Desktop row: ${choices.desktopRow ? "on" : "off"}`);
   if (choices.pins?.length) out.push(`Pin to the Dock: ${choices.pins.map((p) => p.name).join(", ")}`);
   return out;
 }

@@ -14,19 +14,22 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { PetEnv as RustPetEnv, PetWorldFacts, PetConfig } from "../types/generated";
-import type { MagicPresence, PetEnv, PetSettings, PetSpec, Rect } from "../pets/types";
+import type { MagicPresence, PetEnv, PetSettings, PetSpec, PetWorld, Rect } from "../pets/types";
 import { DEFAULT_PET_SETTINGS } from "../pets/types";
 import { drawPet, frameAt } from "../pets/art/render";
 import { sanitizePetSpec } from "../pets/art/validate";
 import { STARTER_PETS, starterById } from "../pets/art/starters";
 import { AI_EVENT, presenceFromEvent } from "../pets/life/magicLink";
 import { AWAY_MS } from "../pets/life/visibility";
+import { NoticeQueue, newAttention, wants, type Notice } from "../pets/life/notices";
 import { PRESENCE_EVENT } from "../lensmagic/agent/presence";
 import {
-  createDesk, HEARTBEAT_MS, hitRect, menuActions, menuSize, placeMenu, sameRect, settleDown, setDeskPet, tickDesk,
+  createDesk, deskCommand, HEARTBEAT_MS, hitRect, menuActions, menuSize, placeMenu, sameRect, settleDown, setDeskPet, tickDesk,
   type Desk, type DeskFrame, type DeskPointer, type DeskWorldFacts, type MenuAction,
 } from "../pets/desk/controller";
 import { PetMenu } from "../pets/desk/PetMenu";
+import { PET_COMMANDS, type PetCommand } from "../pets/life/behaviour";
+import { HERO_FRAME_URL, HERO_GLASS_URL } from "../browser/heroLogo";
 import { useLensState } from "../hooks/useLensState";
 import { screenPoint } from "../ui/screenPoint";
 import { logFail, quiet } from "../failsafe/calls";
@@ -69,6 +72,26 @@ function worldOf(w: PetWorldFacts): DeskWorldFacts {
   return { width: w.width, height: w.height, scale: w.scale, work: w.work, dock: w.dock, topBar: w.topBar, windows: w.windows };
 }
 
+/** The Pet lab's map (docs/plans/pets.md §11.1): the floors and walls the pet sees, as hairlines. */
+function mapKey(w: PetWorld): string {
+  return [...w.floors.map((f) => `${f.kind}${Math.round(f.x)},${Math.round(f.y)},${Math.round(f.w)}`), ...w.walls.map((x) => `${x.side}${Math.round(x.x)},${Math.round(x.y)},${Math.round(x.h)}`), `h${Math.round(w.home.x)},${Math.round(w.home.y)}`].join("|");
+}
+
+const PetMap: React.FC<{ world: PetWorld }> = ({ world }) => (
+  <svg className="pet-map" width="100%" height="100%" aria-hidden="true">
+    {world.walls.map((w, i) => (
+      <line key={`w${i}`} className="pet-map-wall" x1={w.x} y1={w.y} x2={w.x} y2={w.y + w.h} />
+    ))}
+    {world.floors.map((f, i) => (
+      <g key={`f${i}`} className={`pet-map-floor is-${f.kind}`}>
+        <line x1={f.x} y1={f.y - 1} x2={f.x + f.w} y2={f.y - 1} />
+        <text x={f.x + 6} y={f.y - 6}>{f.kind === "ground" ? "Ground" : f.kind === "dock" ? "Dock" : f.kind === "topbar" ? "Top Bar" : "Window"}</text>
+      </g>
+    ))}
+    <circle className="pet-map-home" cx={world.home.x} cy={world.home.y - 3} r={4} />
+  </svg>
+);
+
 interface MenuState {
   open: boolean;
   rect: Rect & { side: "right" | "left" };
@@ -87,6 +110,12 @@ export const PetSurface: React.FC = () => {
   const [ask, setAsk] = useState(false);
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [dragging, setDragging] = useState(false);
+  /** Who is drawn: the pet's sprite, or the Lens orb (settings.roamer). */
+  const [orb, setOrb] = useState(false);
+  const orbEl = useRef<HTMLDivElement>(null);
+  /** The Pet lab is open (the map shows when asked). */
+  const [lab, setLab] = useState({ on: false, map: false });
+  const [mapWorld, setMapWorld] = useState<PetWorld | null>(null);
 
   // Everything the loop reads lives in one ref, so events and pointer handlers never re-render the page.
   const live = useRef({
@@ -105,6 +134,16 @@ export const PetSurface: React.FC = () => {
     bubble: null as string | null,
     ask: false,
     reduced: false,
+    /** Behind the Dock, as last told to Rust (pet_layer). */
+    behind: false,
+    orb: false,
+    labMap: false,
+    mapKey: "",
+    /** The Dock is showing (pet://dock); hidden, a pet on it sinks with it (pets.md §12.2). */
+    dockShown: true,
+    /** Notice bubbles waiting (pets.md §12.3), and who was asking for attention last time. */
+    notices: new NoticeQueue(),
+    asking: new Set<string>(),
     poke: () => {},
     report: (_force?: boolean) => {},
     takeSettings: (_c: PetConfig | null | undefined, _reload?: boolean) => {},
@@ -169,9 +208,16 @@ export const PetSurface: React.FC = () => {
         return;
       }
       const d = f.draw;
-      drawPet(ctx, L.desk.spec, d.pose, d.frame, d.zoom, d.x, d.y, d.flip);
-      const side = L.desk.spec.size * d.zoom;
-      L.drawn = { x: d.x, y: d.y, w: side, h: side };
+      if (L.orb) {
+        // The Lens orb roams: the same engine, a squash-and-stretch body instead of a sprite (pets.md §11.4).
+        const o = orbEl.current;
+        if (o && o.dataset.pose !== d.pose) o.dataset.pose = d.pose;
+        if (o) o.dataset.flip = d.flip ? "1" : "0";
+      } else {
+        drawPet(ctx, L.desk.spec, d.pose, d.frame, d.zoom, d.x, d.y, d.flip);
+        const side = L.desk.spec.size * d.zoom;
+        L.drawn = { x: d.x, y: d.y, w: side, h: side };
+      }
       if (el) {
         el.style.visibility = "visible";
         el.style.width = `${f.box.w}px`;
@@ -216,12 +262,23 @@ export const PetSurface: React.FC = () => {
       const env = L.reduced && !L.env.reducedMotion ? { ...L.env, reducedMotion: true } : L.env;
       const scale = window.devicePixelRatio || L.world.scale || 1;
       const hover = L.hover ? { hover: L.hover, hoverMs: Date.now() - L.hover.since } : {};
-      const f = tickDesk(L.desk, { settings: L.settings, env, world: { ...L.world, scale }, magic: L.magic, now: Date.now() }, { ...L.pointer, ...hover });
+      const f = tickDesk(L.desk, { settings: L.settings, env, world: { ...L.world, scale }, magic: L.magic, now: Date.now(), dockHidden: !L.dockShown }, { ...L.pointer, ...hover });
       L.pointer = L.pointer.dragTo ? { dragTo: L.pointer.dragTo } : {};
       L.frame = f;
       sizeCanvas();
       paint(f);
       report();
+      if (f.draw && f.behind !== L.behind) {
+        L.behind = f.behind;
+        invoke("pet_layer", { behind: f.behind }).catch(logFail("Pet", "move the pet behind the Dock"));
+      }
+      if (L.labMap && L.desk.lastWorld) {
+        const k = mapKey(L.desk.lastWorld);
+        if (k !== L.mapKey) {
+          L.mapKey = k;
+          setMapWorld(L.desk.lastWorld);
+        }
+      }
       if (f.bubble !== L.bubble) setBubble((L.bubble = f.bubble));
       if (f.ask !== L.ask) setAsk((L.ask = f.ask));
       if (!f.draw) L.closeMenu(); // hidden or put away: the menu goes with the pet
@@ -276,6 +333,14 @@ export const PetSurface: React.FC = () => {
       const s = toSettings(c);
       if (!s) return;
       L.settings = s;
+      const wantOrb = s.roamer === "orb";
+      if (wantOrb !== L.orb) {
+        L.orb = wantOrb;
+        L.drawn = null;
+        const c = canvas.current;
+        c?.getContext("2d")?.clearRect(0, 0, c.width, c.height);
+        setOrb(wantOrb);
+      }
       usePet(s.active, reload);
       poke();
     };
@@ -302,6 +367,39 @@ export const PetSurface: React.FC = () => {
         L.poke();
       }),
       listen<null>("pet://press-outside", () => live.current.closeMenu?.()),
+      // A move someone asked for: the Pet lab or an app over MCP (lens_pet_do).
+      listen<{ move?: unknown }>("pet://do", (e) => {
+        const m = e.payload?.move;
+        if (typeof m !== "string" || !PET_COMMANDS.includes(m as PetCommand) || !L.desk) return;
+        if (!deskCommand(L.desk, m as PetCommand)) console.info(`[lens] pet: can't ${m} right now`);
+        poke();
+      }),
+      listen<{ on?: unknown; map?: unknown }>("pet://lab", (e) => takeLab(e.payload)),
+      listen<{ shown?: unknown }>("pet://dock", (e) => {
+        L.dockShown = e.payload?.shown !== false;
+        poke();
+      }),
+      // Bubbles (pets.md §12.3): Lens's own notifications (already quiet under Do Not Disturb), apps that start
+      // asking for attention, and the lab's sample. Only the app's name and the title, never the body.
+      listen<{ appName?: unknown; title?: unknown }>("lens://notification", (e) => {
+        const app = typeof e.payload?.appName === "string" ? e.payload.appName : "Lens";
+        const title = typeof e.payload?.title === "string" ? e.payload.title : "";
+        notice({ app, title, source: "lens" });
+      }),
+      listen<{ apps?: { exePath: string; processName: string }[] }>("lens://dock-attention", (e) => {
+        const apps = Array.isArray(e.payload?.apps) ? e.payload.apps.filter((a) => typeof a?.exePath === "string" && typeof a?.processName === "string") : [];
+        const { names, now } = newAttention(L.asking, apps);
+        L.asking = now;
+        if (!names.length) return;
+        invoke<boolean>("get_dnd_cmd")
+          .then((dnd) => {
+            if (!dnd) for (const app of names) notice({ app, title: "Wants your attention", source: "app" });
+          })
+          .catch(quiet);
+      }),
+      listen<{ app?: unknown; title?: unknown }>("pet://notify", (e) => {
+        notice({ app: typeof e.payload?.app === "string" ? e.payload.app : "Lens", title: typeof e.payload?.title === "string" ? e.payload.title : "", source: "sample" });
+      }),
       listen<{ id?: unknown }>("pet://preview", (e) => {
         // A preview that replaced the adopted pet's file: show the new look.
         if (L.settings?.active && e.payload?.id === L.settings.active) usePet(L.settings.active, true);
@@ -333,6 +431,44 @@ export const PetSurface: React.FC = () => {
       ),
     ];
 
+    let noticeTimer = 0;
+    function showNotice() {
+      window.clearTimeout(noticeTimer);
+      const now = Date.now();
+      const text = L.notices.next(now);
+      if (text) {
+        setSaid(text);
+        L.pointer.petted = true; // it turns to you and leans in
+        poke();
+      }
+      const due = L.notices.dueIn(now);
+      if (due !== null) noticeTimer = window.setTimeout(showNotice, Math.max(due, SAID_MS));
+    }
+
+    function notice(n: Notice) {
+      if (!wants(L.settings?.notify ?? "lens", n.source)) return;
+      // Hidden (full screen, a game, a meeting, put away): nothing to say it with; the Notification Center has it.
+      if (n.source !== "sample" && !L.frame?.draw) return;
+      L.notices.push(n);
+      showNotice();
+    }
+
+    function takeLab(p: { on?: unknown; map?: unknown } | null | undefined) {
+      const on = p?.on === true;
+      const map = on && p?.map === true;
+      L.labMap = map;
+      L.mapKey = "";
+      if (!map) setMapWorld(null);
+      setLab({ on, map });
+      poke();
+    }
+    invoke<{ on?: unknown; map?: unknown; dockShown?: unknown }>("pet_lab_peek")
+      .then((p) => {
+        L.dockShown = p?.dockShown !== false;
+        takeLab(p);
+      })
+      .catch(quiet);
+
     invoke<RustPetEnv>("pet_env").then((env) => {
       if (alive && env) {
         L.env = env as PetEnv;
@@ -353,6 +489,7 @@ export const PetSurface: React.FC = () => {
       alive = false;
       stop();
       window.clearInterval(beat);
+      window.clearTimeout(noticeTimer);
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("resize", onResize);
       mq?.removeEventListener?.("change", onMotion);
@@ -513,7 +650,16 @@ export const PetSurface: React.FC = () => {
   return (
     <>
       <canvas ref={canvas} className="lens-pet-canvas" aria-hidden="true" />
-      <div ref={follow} className={`pet-follow${dragging ? " is-dragging" : ""}`}>
+      {lab.map && mapWorld ? <PetMap world={mapWorld} /> : null}
+      <div ref={follow} className={`pet-follow${dragging ? " is-dragging" : ""}${lab.on ? " is-lab" : ""}`}>
+        {orb ? (
+          <div ref={orbEl} className="pet-orb" data-pose="idle" aria-hidden="true">
+            <span className="pet-orb-body">
+              <img className="pet-orb-glass" src={HERO_GLASS_URL} alt="" draggable={false} />
+              <img className="pet-orb-frame" src={HERO_FRAME_URL} alt="" draggable={false} />
+            </span>
+          </div>
+        ) : null}
         <div
           className="pet-hit"
           role="button"
