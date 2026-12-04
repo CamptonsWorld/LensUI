@@ -43,7 +43,8 @@ import { loadChats, newChatId, saveChats, upsertChat, type StoredChat } from "./
 import "./Browser.css";
 import "./frameLook.css";
 import { dragToMove } from "./dragToMove";
-import type { StoreSectionId } from "../store/sections";
+import { isStoreSection, type StoreSectionId } from "../store/sections";
+import { STORE_EVENT, takePendingStore } from "../shell/openStore";
 import { StoreBoundary } from "./StoreBoundary";
 import { oops, quiet } from "./oops";
 import { toastBus } from "../ui/toastBus";
@@ -389,6 +390,21 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     if (chatView && !mounted.includes(chatView)) setMounted((m) => [...m.filter((id) => id !== chatView).slice(-3), chatView]);
   }, [chatView, mounted]);
   const openChat = useCallback((id?: string) => setChatView(id ?? lastChat.current ?? newChatId()), []);
+  // "Add apps" and "Lens Store…" (Dashboard, Lens menu: src/shell/openStore.ts) land on the store
+  // pane: a request made while this window was still loading, then live ones.
+  useEffect(() => {
+    if (initial) return;
+    const pending = takePendingStore();
+    if (pending) setStore(pending);
+    const un = listen<{ section?: unknown }>(STORE_EVENT, (e) => {
+      const section = e.payload?.section;
+      setChatView(null);
+      setPanel(null);
+      setStore(isStoreSection(section) ? section : "overview");
+    });
+    // Unlisten fails only once the window is already gone.
+    return () => void un.then((f) => f()).catch(quiet);
+  }, [initial]);
   useEffect(() => {
     if (panel !== "ask") return;
     setPanel(null);
