@@ -19,7 +19,10 @@
 //! * Only private IPv4 addresses on this PC's /24 are answered; the Host header must be this PC's
 //!   address (no DNS rebinding) and the WebSocket's Origin must be this page; requests are
 //!   rate-limited and wrong keys block a device for 5 minutes (shared `music::remote` helpers).
-//! * A phone can only do what `proto.rs` lists. No files, no settings, no shell commands. Windows
+//! * A phone can only do what `proto.rs` lists. No files, no settings, no shell commands. At the
+//!   Everything level it also sees the main screen (Desk), talks to Lens (Chat, through the same
+//!   Lens Magic runner and safety gate as the PC) and answers the shared approval queue (Agents)
+//!   with each request's own one-time token, exactly as the card on the PC would. Windows
 //!   keeps `SendInput` out of administrator windows, the sign-in screen and UAC prompts.
 //! * "What phones can do": **Everything** (trackpad and keyboard too) or **Media, apps and games**.
 //! * Remembered phones are sealed with DPAPI in `%APPDATA%\LensUI\mobile_devices.bin`; remove one
@@ -30,6 +33,7 @@
 pub mod devices;
 pub mod input;
 pub mod proto;
+pub mod screen;
 pub mod seal;
 pub mod ws;
 
@@ -762,6 +766,160 @@ fn run(serial: u64, cmd: &Cmd, held: &mut input::Held, tx: &mpsc::Sender<String>
                 }
             }
         }
+        Cmd::Frame { w } => {
+            if screen::claim(serial) {
+                let (tx, w) = (tx.clone(), *w);
+                std::thread::spawn(move || {
+                    let msg = screen::grab(w).unwrap_or_else(|e| serde_json::json!({ "t": "frame", "error": e }).to_string());
+                    let _ = tx.send(msg);
+                    screen::release(serial);
+                });
+            }
+        }
+        Cmd::Point { x, y } => {
+            screen::point(*x, *y);
+        }
+        Cmd::Ask { a, s, ctx } => {
+            if let Some(app) = app {
+                ask(app, serial, a, s, ctx, tx);
+            }
+        }
+        Cmd::Stop(id) => {
+            match id {
+                Some(id) => {
+                    crate::ai::runtime().cancel(id);
+                }
+                None => {
+                    crate::ai::runtime().cancel_all();
+                }
+            }
+            let _ = tx.send(agents_json(true));
+        }
+        Cmd::Decide { id, ok, token } => {
+            if let Some(app) = app {
+                let (app, id, ok, token, tx) = (app.clone(), id.clone(), *ok, token.clone(), tx.clone());
+                // Approving can run the step, so not on the phone's connection thread.
+                std::thread::spawn(move || {
+                    let host = crate::commands::mcp::mcp_host(&app);
+                    let r = if ok { crate::win_mcp::approve_action(&id, token.as_deref(), &host) } else { crate::win_mcp::decline_action(&id, &host) };
+                    if let Err(e) = r {
+                        let _ = tx.send(serde_json::json!({ "t": "note", "text": e }).to_string());
+                    }
+                    let _ = tx.send(agents_json(true));
+                });
+            }
+        }
+        Cmd::Agents => {
+            let _ = tx.send(agents_json(true));
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------- chat and agents
+
+/// A message a phone sent to Lens, while Lens answers it.
+#[cfg_attr(test, allow(dead_code))]
+struct PhoneAsk {
+    serial: u64,
+    /// The phone's own id for the message.
+    a: String,
+    /// What was asked, for the Agents tab.
+    goal: String,
+}
+
+static ASKS: Mutex<Vec<(String, PhoneAsk)>> = Mutex::new(Vec::new());
+
+/// What Lens is told along with a message from the phone.
+pub fn ask_prompt(s: &str, ctx: &str) -> String {
+    let mut p = String::from("The person is writing from their phone (Lens Mobile), away from the keyboard. Keep replies short and plain. Use Lens's tools when they ask you to do something on the PC.\n\n");
+    if !ctx.trim().is_empty() {
+        p.push_str("The chat so far:\n");
+        p.push_str(ctx.trim());
+        p.push_str("\n\n");
+    }
+    p.push_str(s.trim());
+    p
+}
+
+#[cfg(not(test))]
+fn ask(app: &AppHandle, serial: u64, a: &str, s: &str, ctx: &str, tx: &mpsc::Sender<String>) {
+    let req = crate::ai::AiRequest { prompt: ask_prompt(s, ctx), context: Default::default(), provider: None, allow_tools: true, handoff: false, cloud_preset: None, model: None };
+    // Held while asking, so the first words of the answer can't arrive before Lens knows whose it is.
+    let mut asks = ASKS.lock().unwrap_or_else(|e| e.into_inner());
+    match crate::commands::ai::ai_ask(app.clone(), req) {
+        Ok(id) => {
+            asks.push((id.clone(), PhoneAsk { serial, a: a.to_string(), goal: s.chars().take(140).collect() }));
+            let _ = tx.send(serde_json::json!({ "t": "reply", "a": a, "id": id }).to_string());
+        }
+        Err(e) => {
+            let _ = tx.send(serde_json::json!({ "t": "reply", "a": a, "error": e, "done": true }).to_string());
+        }
+    }
+}
+
+/// Lens Magic's events (`commands::ai::TauriSink`): the answer to a phone's message goes back to
+/// that phone. `kind` is delta, done, proposal or result.
+pub fn on_ai(kind: &str, id: &str, ev: serde_json::Value) {
+    let found = {
+        let mut asks = ASKS.lock().unwrap_or_else(|e| e.into_inner());
+        let f = asks.iter().find(|(k, _)| k == id).map(|(_, p)| (p.serial, p.a.clone()));
+        if kind == "done" {
+            asks.retain(|(k, _)| k != id);
+        }
+        f
+    };
+    if let Some((serial, a)) = found {
+        send_to(serial, &serde_json::json!({ "t": "ai", "a": a, "k": kind, "ev": ev }).to_string());
+    }
+}
+
+/// Waiting requests and live runs, the part of the Agents tab that changes.
+fn agents_now() -> (Vec<serde_json::Value>, Vec<serde_json::Value>) {
+    let waiting = crate::win_mcp::list_actions()
+        .into_iter()
+        .filter(|x| x.status == "pending")
+        .take(12)
+        .map(|x| serde_json::json!({ "id": x.id, "text": x.text, "client": x.client, "tool": x.tool, "token": x.token, "at": x.created_ms }))
+        .collect();
+    let asks = ASKS.lock().unwrap_or_else(|e| e.into_inner());
+    let running = crate::ai::runtime()
+        .live()
+        .into_iter()
+        .take(8)
+        .map(|id| {
+            let goal = asks.iter().find(|(k, _)| *k == id).map(|(_, p)| p.goal.clone());
+            serde_json::json!({ "id": id, "goal": goal })
+        })
+        .collect();
+    (waiting, running)
+}
+
+/// The Agents tab: what waits for the person, what runs now, and (with `recent`) the last things
+/// agents did through Lens (the audit log the PC shows in Settings).
+fn agents_json(recent: bool) -> String {
+    let (waiting, running) = agents_now();
+    let recent: Vec<serde_json::Value> = if recent {
+        crate::win_mcp::recent_audit(8)
+            .into_iter()
+            .map(|v| serde_json::json!({ "ts": v["ts"], "client": v["client"], "tool": v["tool"], "outcome": v["outcome"], "ok": v["ok"] }))
+            .collect()
+    } else {
+        Vec::new()
+    };
+    serde_json::json!({ "t": "agents", "waiting": waiting, "running": running, "recent": recent }).to_string()
+}
+
+static LAST_AGENTS: Mutex<String> = Mutex::new(String::new());
+
+/// Pushes the Agents tab to every phone when something waits, starts or ends.
+fn push_agents(txs: &[mpsc::Sender<String>]) {
+    let (w, r) = agents_now();
+    let key = serde_json::json!([w, r]).to_string();
+    let mut last = LAST_AGENTS.lock().unwrap_or_else(|e| e.into_inner());
+    if *last != key {
+        *last = key;
+        let msg = agents_json(true);
+        txs.iter().for_each(|t| drop(t.send(msg.clone())));
     }
 }
 
@@ -894,6 +1052,7 @@ fn pusher() {
         if txs.is_empty() {
             continue;
         }
+        push_agents(&txs);
         let (j, track, art) = now_json();
         let mut last = LAST_NOW.lock().unwrap_or_else(|e| e.into_inner());
         if last.1 != track {
@@ -935,6 +1094,17 @@ mod tests {
 
     fn head(raw: &str) -> Head {
         parse_head(raw).unwrap()
+    }
+
+    #[test]
+    fn phone_messages_tell_lens_where_they_come_from() {
+        let p = ask_prompt("  Tidy my windows ", "You: hi\nLens: Hello");
+        assert!(p.contains("from their phone"));
+        assert!(p.contains("The chat so far:\nYou: hi\nLens: Hello\n\nTidy my windows"));
+        assert!(!ask_prompt("Hi", " ").contains("The chat so far"));
+        // An answer for nobody's phone goes nowhere (and doesn't panic).
+        on_ai("delta", "ai-nobody-1", serde_json::json!({ "text": "x" }));
+        assert!(agents_json(false).starts_with('{'));
     }
 
     #[test]

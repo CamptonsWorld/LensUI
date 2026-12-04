@@ -1,7 +1,7 @@
 ---
 id: phone-and-gestures
 title: Phone & gestures
-summary: Use your phone as a trackpad, keyboard and remote, wave at the camera, and play the Arcade.
+summary: See and use your desktop from your phone, message Lens, answer your agents, and play the Arcade.
 minutes: 4
 order: 13
 requires: config.mobile exists
@@ -20,8 +20,11 @@ check: event:phone-paired
 
 Press Pair a phone and point your phone's camera at the QR code. The page opens in your phone's browser with no app to install. Add it to your home screen so it opens full screen next time. The code works once and expires after five minutes.
 
-## Try the trackpad
-Drag one finger to move the pointer. Tap to click, tap with two fingers to right-click, and drag two fingers to scroll. Swipe three fingers left or right to change desktop, or up for the Overview. The Keys tab types into whatever is focused, and Media is a remote for music and slides.
+## Use your desktop from the phone
+Desk shows your screen live. Tap to click, hold to right-click, drag with one finger to move things, and pinch to zoom. Turn your phone sideways and the desktop fills it. Chat sends messages to Lens, which can do things on your PC, and Agents shows what Lens, Claude or TribeCode wants your OK for. These need What phones can do set to Everything.
+
+## Try the remote
+Remote has the rest. On Trackpad, drag one finger to move the pointer, tap to click, tap with two fingers to right-click and drag two fingers to scroll. Keys types into whatever is focused, Media is a remote for music and slides, and Play is a game controller.
 
 ## Wave at your camera (optional)
 show: settings:mobile:Camera gestures
@@ -33,4 +36,4 @@ Camera gestures are off until you turn them on. By default the camera is only on
 show: settings:mobile:Lens Arcade
 check: event:arcade-played
 
-Open the Arcade and pick Star Catcher, Paddle Duel or Lens Says. Phones join from their Play tab, your hand works when camera gestures are on, and the arrow keys always work.
+Open the Arcade and pick Star Catcher, Paddle Duel or Lens Says. Phones join from Remote › Play, your hand works when camera gestures are on, and the arrow keys always work.

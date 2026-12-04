@@ -124,11 +124,13 @@ export const FEATURES = [
   {
     id: "mobile",
     title: "Lens Mobile & gestures",
-    lede: "Your phone becomes a trackpad, keyboard and remote. Scan a QR code, no app to install.",
+    lede: "Your whole PC on your phone: the desktop live, a chat with Lens, and your agents. Scan a QR code, no app to install.",
     status: "built",
     clips: [],
     bullets: [
-      "Trackpad with multi-finger gestures, a keyboard that types into any app, music and slide remotes, and your apps and windows.",
+      "Your desktop, live. Turn the phone sideways and it fills the screen: tap to click, drag windows, pinch to zoom, type into anything.",
+      "Message Lens from the sofa, and allow, turn down or stop what Lens, Claude or TribeCode wants to do.",
+      "A remote too: trackpad with multi-finger gestures, keys, music and slides, and your apps and windows.",
       "Paired once by QR code, home Wi-Fi only, and every message is encrypted with a key that never crosses the network.",
       "Camera gestures (preview): wake with an open palm, then swipe or pinch. Recognised on your PC; video frames are never saved or sent anywhere.",
       "Lens Arcade: three party games for phones, hands or the keyboard.",
