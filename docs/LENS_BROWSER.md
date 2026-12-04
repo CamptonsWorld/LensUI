@@ -47,9 +47,17 @@ Lens Browser window ("browser")                    one native window
 * **Content blocking** ("Lens blocks ads and trackers", on by default): every request a page makes
   goes through WebView2's `WebResourceRequested` and Lens's own matcher (`browser/blocklist/`) with
   EasyList and EasyPrivacy (downloaded weekly from easylist.to, credited in THIRD_PARTY_NOTICES)
-  plus the built-in host list, which also still stops top-level navigations. Cosmetic rules (hiding
-  page elements), regex and redirect rules are not supported, so some empty ad boxes stay visible.
-  The handler runs on the UI thread; its cost is measured in docs/BENCHMARKS.md once run on Windows.
+  plus the built-in host list, which also still stops top-level navigations. The same lists' element
+  hiding rules (`##selector`, per site or for every site, with `#@#` exceptions) hide the empty ad
+  boxes: Lens builds one style sheet per page and the page agent's `cosmetic` op puts it on `<html>`
+  when the page starts loading, checked again when it has loaded. On youtube.com a short built-in
+  list also hides the ad slots (feed, sidebar and banner ads; the player itself is left alone). It
+  keeps the first 6,000 generic selectors and 80,000 site ones, and groups selectors 500 to a rule
+  so one bad selector can't undo the rest. Sites the person allowed, and the switch being off, get
+  no hiding at all. Extended rules (`#?#`, `#$#`, `#%#`, `:has-text()`), HTML filters (`$$`),
+  regex and redirect rules are not supported, so some boxes can still show, and an ad that loads
+  before the style sheet arrives can flash briefly. Not yet tested on a real PC. The handler runs on
+  the UI thread; its cost is measured in docs/BENCHMARKS.md once run on Windows.
 * **Split view**: two tabs side by side. Drag a tab onto the page, or Ctrl+Shift+S; Ctrl+Shift+X
   swaps. The pages are two native webviews; the frame draws the divider in the gap between them.
 * **The approval card shows a drawing, not a screenshot.** Lens Browser asks with the shared

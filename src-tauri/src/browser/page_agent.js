@@ -15,6 +15,9 @@
   const inputSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
   const areaSetter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
   const selectSetter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set;
+  const natCreate = Document.prototype.createElement;
+  const natAppend = Node.prototype.appendChild;
+  const textSetter = Object.getOwnPropertyDescriptor(Node.prototype, "textContent").set;
   const TEXT_CAP = 200000;
   const refs = new Map(); // ref number → element (rebuilt by each snapshot)
   const jobs = new Map(); // async jobs (captions) → result
@@ -984,6 +987,30 @@
     back: () => { history.back(); return { ok: true }; },
     forward: () => { history.forward(); return { ok: true }; },
     stop: () => { W.stop(); return { ok: true }; },
+  };
+
+  // Ad blocking's element hiding: Lens sends the page's selectors as one style sheet (op
+  // "cosmetic") when the document starts and checks again when it has loaded. A shadow root can't
+  // style the page, so this is a plain <style> on <html>, put back if the page rebuilds its DOM.
+  let adCss = "";
+  let adStyle = null;
+  const placeAdStyle = () => {
+    const root = D.documentElement;
+    if (!adCss) {
+      if (adStyle && adStyle.parentNode) adStyle.parentNode.removeChild(adStyle);
+      return false;
+    }
+    if (!root) return false;
+    if (!adStyle) adStyle = natCreate.call(D, "style");
+    if (adStyle.textContent !== adCss) textSetter.call(adStyle, adCss);
+    if (adStyle.parentNode !== root) natAppend.call(root, adStyle);
+    return true;
+  };
+  D.addEventListener("DOMContentLoaded", placeAdStyle, true);
+  W.addEventListener("load", placeAdStyle, true);
+  handlers.cosmetic = (c) => {
+    if (typeof c.css === "string") adCss = clip(c.css, 4000000);
+    return { on: placeAdStyle() };
   };
 
   const agent = Object.freeze({
