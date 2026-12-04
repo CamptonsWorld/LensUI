@@ -37,7 +37,7 @@ const PILL_LABEL: Record<PillKind, string> = {
   retry: "Retry",
 };
 
-function Ring({ pct }: { pct: number | null }) {
+export function Ring({ pct }: { pct: number | null }) {
   const r = 9;
   const c = 2 * Math.PI * r;
   return (
@@ -201,29 +201,12 @@ export function Floating({ anchor, children, width, onClose }: { anchor: RefObje
   );
 }
 
-export interface PillProps {
-  app: CatalogApp;
-  kind: PillKind;
-  job?: JobState | null;
-  item?: QueueItem;
-  popover?: PopoverProps | null;
-  menu?: boolean;
-  installed?: boolean;
-  onPrimary: () => void;
-  onCancel: () => void;
-  onDetails?: () => void;
-  onUninstall?: () => void;
-  onReveal?: () => void;
-  compact?: boolean;
-}
-
-/** The pill plus its "⋯" menu, with the popover anchored beneath. */
-export function ActionPill({ app, kind, job, item, popover, menu = true, installed, onPrimary, onCancel, onDetails, onUninstall, onReveal, compact }: PillProps) {
+/** The "⋯" menu's state and keys, shared by the app pill and the plugin pill: it takes focus when it
+ *  opens and gives it back to "⋯" when it closes from the keyboard; arrows, Home and End move. */
+export function usePillMenu() {
   const [open, setOpen] = useState(false);
-  const wrap = useRef<HTMLDivElement>(null);
   const more = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  // The menu takes focus when it opens and gives it back to "⋯" when it closes from the keyboard.
   useEffect(() => {
     if (open) menuRef.current?.querySelector<HTMLButtonElement>("[role=menuitem]")?.focus();
   }, [open]);
@@ -244,6 +227,29 @@ export function ActionPill({ app, kind, job, item, popover, menu = true, install
     e.preventDefault();
     e.stopPropagation();
   };
+  return { open, setOpen, more, menuRef, closeMenu, menuKeys };
+}
+
+export interface PillProps {
+  app: CatalogApp;
+  kind: PillKind;
+  job?: JobState | null;
+  item?: QueueItem;
+  popover?: PopoverProps | null;
+  menu?: boolean;
+  installed?: boolean;
+  onPrimary: () => void;
+  onCancel: () => void;
+  onDetails?: () => void;
+  onUninstall?: () => void;
+  onReveal?: () => void;
+  compact?: boolean;
+}
+
+/** The pill plus its "⋯" menu, with the popover anchored beneath. */
+export function ActionPill({ app, kind, job, item, popover, menu = true, installed, onPrimary, onCancel, onDetails, onUninstall, onReveal, compact }: PillProps) {
+  const wrap = useRef<HTMLDivElement>(null);
+  const { open, setOpen, more, menuRef, menuKeys } = usePillMenu();
   // Apps Lens keeps itself are removed by deleting its copy; winget apps by their own uninstaller.
   const removable = app.install.method === "winget" || !!(app.install as { portable?: boolean }).portable;
   // No "⋯" when it would open an empty menu.

@@ -9,6 +9,9 @@ import { librarySummary, sourceOf, versionLine, type LibraryRow } from "./librar
 import { creditFor, NOT_AFFILIATED } from "./licence";
 import { LicenceChip, Pill, Section } from "./pieces";
 import type { Ctl } from "./useAppsController";
+import { librarySummary as pluginSummary } from "../store/model";
+import type { PluginsCtl } from "../store/usePluginsController";
+import { PluginList } from "./Plugins";
 import { AppIcon } from "./visuals";
 
 function Row({ row, ctl, live, onOpen }: { row: LibraryRow; ctl: Ctl; live: boolean; onOpen: (id: string) => void }) {
@@ -105,7 +108,46 @@ function UpdateAllCard({ rows, onConfirm, onClose }: { rows: LibraryRow[]; onCon
   );
 }
 
-export function Library({ ctl, live, total, onOpen, onDiscover }: { ctl: Ctl; live: boolean; total: number; onOpen: (id: string) => void; onDiscover: () => void }) {
+/** Plugins on this PC, under the apps: on, off, to fix. Hidden when there are none. */
+function LibraryPlugins({ plugins, onOpen }: { plugins: PluginsCtl; onOpen: (id: string) => void }) {
+  const lib = plugins.library;
+  if (!lib.count) return null;
+  const groups = [
+    { key: "broken", title: "To fix", list: lib.broken },
+    { key: "on", title: "On", list: lib.on },
+    { key: "off", title: "Off", list: lib.off },
+  ].filter((g) => g.list.length);
+  return (
+    <Section title="Plugins" subtitle={pluginSummary(lib)} count={lib.count}>
+      <div className="la-lib-plugins" data-plugin-scope>
+        {groups.map((g) => (
+          <div key={g.key} className="la-lib-group">
+            <div className="la-lib-group-title">{g.title}</div>
+            <PluginList plugins={g.list} ctl={plugins} label={`Plugins: ${g.title.toLowerCase()}`} single onOpen={onOpen} />
+          </div>
+        ))}
+      </div>
+    </Section>
+  );
+}
+
+export function Library({
+  ctl,
+  plugins,
+  live,
+  total,
+  onOpen,
+  onOpenPlugin,
+  onDiscover,
+}: {
+  ctl: Ctl;
+  plugins?: PluginsCtl;
+  live: boolean;
+  total: number;
+  onOpen: (id: string) => void;
+  onOpenPlugin?: (id: string) => void;
+  onDiscover: () => void;
+}) {
   const m = ctl.library;
   const anchor = useRef<HTMLDivElement>(null);
   const can = ctl.updatable.length;
@@ -141,10 +183,10 @@ export function Library({ ctl, live, total, onOpen, onDiscover }: { ctl: Ctl; li
         <div className="la-lib-empty">
           <div className="la-lib-empty-title">A clean shelf</div>
           <p className="la-p">
-            Nothing from the catalogue is on this PC yet. Discover has {total} free tools, and each one says who made it and under which licence before you get it.
+            No apps from the catalogue are on this PC yet. Apps has {total} free tools, and each one says who made it and under which licence before you get it.
           </p>
           <button className="la-btn la-btn-primary" data-weight="heavy" onClick={onDiscover}>
-            Browse Discover
+            Browse apps
           </button>
         </div>
       )}
@@ -171,6 +213,7 @@ export function Library({ ctl, live, total, onOpen, onDiscover }: { ctl: Ctl; li
           Lens checks when you open Lens Apps or press Check again (one <span className="la-mono">winget list</span>). Apps you installed another way show here too when winget knows them. {NOT_AFFILIATED}
         </div>
       )}
+      {plugins && onOpenPlugin && <LibraryPlugins plugins={plugins} onOpen={onOpenPlugin} />}
     </div>
   );
 }

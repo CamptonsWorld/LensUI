@@ -1,5 +1,7 @@
 # Camera gestures (plan)
 
+> **Superseded 2026-12-04 by [gestures.md](gestures.md)**, which carries the research, the full gesture set and the waves from here on. This file is kept as the record of the 0.6 preview.
+
 _Draft for 0.6.0, 2026-11-29. Part of [roadmap-0.6.md](roadmap-0.6.md). Ships as a preview, off by default._
 
 > **Status (2026-11-30): built for 0.6** as part of Lens Mobile. What shipped is documented in [GESTURES.md](../GESTURES.md). The first build has wake, swipes, pinch (play/pause), point (voice) and fist (stop watching). Pinch-and-move volume and thumbs up/down on approval cards are not built yet.

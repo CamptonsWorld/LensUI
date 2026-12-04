@@ -11786,7 +11786,7 @@
    "id": "doc.gestures.0",
    "kind": "doc",
    "title": "Camera gestures (preview)",
-   "text": "Control Lens with your hand in front of the webcam. Camera gestures are off by default and local only. Hand tracking runs on your PC with Google's MediaPipe Hand Landmarker, bundled with Lens. Video frames stay in memory: they're never saved, and they never leave the PC. The plan and research are in plans/camera-gestures.md.",
+   "text": "Lift a hand and your desktop moves with it: windows rise into the Overview, the desk slides to the next desktop, the music gets quieter as you slide a pinch down. Camera gestures are off by default and stay on your PC. Hand tracking runs on your PC with Google's MediaPipe Hand Landmarker, bundled with Lens. Video frames stay in memory: they're never saved, and they never leave the PC. The plan and research are in plans/gestures.md.",
    "path": [
     "Docs",
     "Camera gestures (preview)"
@@ -11802,7 +11802,7 @@
    "id": "doc.gestures.1",
    "kind": "doc",
    "title": "Camera gestures (preview): Turning it on",
-   "text": "Settings › Lens Mobile › Camera gestures: - Camera gestures switch: off by default. - When : when the camera may be on. - While media plays (default): only while music or a video is playing. - Only in games : only in the Lens Arcade and Practice. - Always : always while the PC is unlocked. The camera is never on while the PC is locked. Windows shows its camera light whenever Lens is watching. - Sensitivity (1–5): how big a move counts. - To switch single gestures off, list them in gestures.off in config.json (for example [\"pinch\"] ). - Practice shows the hand skeleton Lens sees (never the video) and names each gesture as it's recognised. Nothing happens on your PC while you practise.",
+   "text": "Settings › Lens Mobile › Camera gestures: - Camera gestures switch: off by default. - When the camera may be on : - While media plays (default): only while music or a video is playing. - Only in games : only in the Lens Arcade and Practice. - Always : always while the PC is unlocked. The camera is never on while the PC is locked. Windows shows its camera light whenever Lens is watching, and Lens shows a camera chip in the Top Bar. - Sensitivity (1–5): how big a move counts. - Swipe direction : content follows your hand, like a trackpad. Flip it if the other way feels right. - Hints in the Top Bar : once Lens is awake and you pause, the chip spells out what your hand can do. People who know the moves never see it. - Your gestures : point each gesture at another action, or at Nothing to switch it off. - Practice shows the hand skeleton Lens sees (never the video) and names each gesture as ",
    "path": [
     "Docs",
     "Camera gestures (preview)",
@@ -11819,7 +11819,7 @@
    "id": "doc.gestures.2",
    "kind": "doc",
    "title": "Camera gestures (preview): Gestures",
-   "text": "Gestures are small and distinct on purpose, so they're hard to do by accident. Gesture What it does --- --- Open palm, held still for 0.6 s Wakes gestures. A chip in the Top Bar says Lens is watching. It sleeps again after 4 s with no gesture. Swipe left / right Next / previous desktop. Mirrored, so it feels like pushing the screen. Swipe up Overview Swipe down Show desktop Pinch (close and open within 0.7 s) Play / pause Point, held 1 s Starts voice (when voice is on) Fist, held 1 s Stop watching: the camera turns off for 10 minutes Every gesture runs a low-risk Lens action. Gestures can't click, type, approve anything or run commands. After each gesture there's a 700 ms pause, so one swipe never fires twice. In the Lens Arcade, and in Practice, gestures are always awake. There, your hand's left/right position steers and a pinch is the A button. Lens Says asks for swipes and pinches.",
+   "text": "Gestures are small and distinct on purpose, so they're hard to do by accident. Either hand works. Gesture What it does --- --- Open palm to the camera, held still for 0.6 s Wakes Lens. The chip in the Top Bar says Lens is watching. It sleeps again after 4 s with no gesture. A hand seen from the side (on your chin, around a cup) doesn't wake it. Swipe left or right Next or previous desktop Swipe up Overview Swipe down Show the desktop Pinch, quick Play or pause Pinch, hold and slide up or down Volume. The chip shows the level as you slide; let go to keep it. Point up, held 1 s Ask Lens by voice (when voice is on) Fist, held 1 s Stop watching: the camera turns off for 10 minutes The swipes, the quick pinch and the point can each run any of these instead: Overview, show the desktop, next or previous desktop, play or pause, next or previous track, mute, Search, the launcher, snip, ask Lens b",
    "path": [
     "Docs",
     "Camera gestures (preview)",
@@ -11836,7 +11836,7 @@
    "id": "doc.gestures.3",
    "kind": "doc",
    "title": "Camera gestures (preview): How it works",
-   "text": "- A hidden gestures window runs MediaPipe Tasks Vision ( @mediapipe/tasks-vision 1.2.3, Apache-2.0). It uses one hand and the GPU, falling back to the CPU. - It checks about 5 times a second while waiting for the wake palm, and about 15 times a second while awake. - The model and runtime ship inside Lens ( public/mediapipe/ ). tools/gestures/fetch-model.mjs downloads them at build time and checks the model against a pinned SHA-256. Lens downloads nothing at run time. - The camera is allowed only in that window. Every other Lens window is refused camera access. Piece Where Tested --- --- --- Classifier: wake, swipes, pinch, held poses, hysteresis, cooldown src/gestures/classify.ts src/ tests /gestures.test.ts (synthetic hands) Camera window, Practice skeleton src/gestures/GesturesSurface.tsx parity screenshots When to watch, gesture → action, camera permission src-tauri/src/gestures.rs ca",
+   "text": "- A hidden gestures window runs MediaPipe Tasks Vision ( @mediapipe/tasks-vision 1.2.3, Apache-2.0). It uses one hand and the GPU, falling back to the CPU. - It checks about 5 times a second while waiting for the wake palm, and about 15 times a second while awake. - The model and runtime ship inside Lens ( public/mediapipe/ ). tools/gestures/fetch-model.mjs downloads them at build time and checks the model against a pinned SHA-256. Lens downloads nothing at run time. - The camera is allowed only in that window. Every other Lens window is refused camera access. Piece Where Tested --- --- --- Classifier: wake, swipes, pinch, grab and slide, held poses, hysteresis, cooldown src/gestures/classify.ts src/ tests /gestures.test.ts (synthetic hands) Gesture names, actions and the chip's hint line src/gestures/catalog.ts Camera window, Practice skeleton src/gestures/GesturesSurface.tsx parity scr",
    "path": [
     "Docs",
     "Camera gestures (preview)",
@@ -11920,7 +11920,7 @@
    "id": "doc.lens-apps.0",
    "kind": "doc",
    "title": "Lens Apps",
-   "text": "A curated catalogue of free and open-source tools with one-click install, live thumbnails, a detail page, reversible setup recipes, and voice/menu/AI hooks. Research, sources and the safety model are in APPS RESEARCH.md. Everything is off until opened, and nothing installs without a click.",
+   "text": "A curated catalogue of free and open-source tools with one-click install, live thumbnails, a detail page, reversible setup recipes, and voice/menu/AI hooks. Research, sources and the safety model are in APPS RESEARCH.md. Everything is off until opened, and nothing installs without a click. Lens Apps is also the store for plugins (the Plugins section, and a Plugins block in the Library): see PLUGINS.md for the format and plans/plugins.md for why apps and plugins are two things in one store. A left rail holds seven sections: Overview, Apps, Plugins, Games, Wallpapers, Themes and Library ( src/store/sections.ts ; below 760 px it becomes one row on top). The Overview leads with ThumbDesk (\"Made by Campton\"), then Browse tiles, Lens's own plugins, a row of looks and Picks chosen by hand; the ArtCraft suite is credited to storytold. Games, Wallpapers and Themes list what Lens ships (Lens Arcad",
    "path": [
     "Docs",
     "Lens Apps"
@@ -14471,6 +14471,23 @@
   {
    "id": "doc.plugins.2",
    "kind": "doc",
+   "title": "Lens Plugins: Plugins made by Campton",
+   "text": "You add these from the store: Lens Apps › Plugins . They ship inside Lens, so Add works offline, and each one is added switched off like any other plugin. Plugin Where it shows What it can reach :--- :--- :--- Clock Top Bar, right Nothing beyond time and theme CPU & Memory Top Bar, right System stats Pomodoro Widget Drawer Its own storage, notifications Now Playing Top Bar, right Now playing Quick Note Widget Drawer Its own storage World Clock Widget Drawer Its own storage Countdown Widget Drawer Its own storage, notifications Day Progress Top Bar, right Nothing beyond time and theme Their files are in plugins/first-party/<id / (and plugins/examples/ for the first three). catalog/plugins/catalog.json says what the store lists. After changing either, rebuild the bundle the app ships with and run the checks: The test fails if the bundle is out of date, if a plugin breaks a limit below, rea",
+   "path": [
+    "Docs",
+    "Lens Plugins",
+    "Plugins made by Campton"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/PLUGINS.md",
+    "heading": "Plugins made by Campton"
+   },
+   "source": "docs/PLUGINS.md"
+  },
+  {
+   "id": "doc.plugins.3",
+   "kind": "doc",
    "title": "Lens Plugins: Manifest — `lensplugin.json`",
    "text": "The entry file must be self-contained. Put CSS in <style and JS in <script ; images as data: URLs. External files, links, frames, forms, <base and <meta http-equiv are removed before the plugin runs.",
    "path": [
@@ -14486,7 +14503,7 @@
    "source": "docs/PLUGINS.md"
   },
   {
-   "id": "doc.plugins.3",
+   "id": "doc.plugins.4",
    "kind": "doc",
    "title": "Lens Plugins: Permissions",
    "text": "Permission What it allows :--- :--- (none) Time and theme colours only. telemetry Read CPU %, memory %, used/total GB, uptime. media Read the now-playing title, artist, album, app and artwork. storage Keep up to 64 values / 32 KB of its own data. notifications Show a Lens notification (title ≤ 80, body ≤ 200 chars, at most one per 10 s). launch-apps Start a Start-menu app by name — each app only after you approve it once . open-urls Open an https:// link in your browser — each site only after you approve it once . Approvals appear in Control Center → Plugins (and inline on Widget Drawer plugins). You can reset a plugin's approvals at any time.",
@@ -14503,7 +14520,7 @@
    "source": "docs/PLUGINS.md"
   },
   {
-   "id": "doc.plugins.4",
+   "id": "doc.plugins.5",
    "kind": "doc",
    "title": "Lens Plugins: API inside a plugin",
    "text": "Failed requests reject with one of: permission-denied , approval-required , rate-limited , unknown-method , bad-params , unavailable , timeout . CSS variables available: --lens-fg , --lens-fg-secondary , --lens-fg-muted , --lens-on-fg , --lens-ink (use as rgb(var(--lens-ink) / 0.1) ), --lens-accent , --lens-accent-safe (the accent, or the text colour when the accent would be unreadable), --lens-radius , --font-sans , --lens-scheme ( dark / light ).",
@@ -14520,7 +14537,7 @@
    "source": "docs/PLUGINS.md"
   },
   {
-   "id": "doc.plugins.5",
+   "id": "doc.plugins.6",
    "kind": "doc",
    "title": "Lens Plugins: Security model",
    "text": "- Sandbox: <iframe sandbox=\"allow-scripts\" srcdoc — an opaque origin: no cookies, storage, parent DOM, Tauri invoke() , popups, top navigation, forms, dialogs or downloads. Camera, microphone, clipboard, USB and similar features are denied with allow . - No network: a CSP at the top of every plugin document allows only inline script/style and data: images/fonts ( connect-src , frame-src , worker-src , object-src are 'none' ). WebRTC constructors are removed. The host window adds frame-src 'none' , so a plugin cannot navigate its own frame to a web page to carry data out in the URL. - Bridge: the only way out is postMessage . The host accepts messages only from that plugin's own frame, caps them at 16 KB, rate-limits to 20/s (burst 40), and stops a plugin after 50 violations. Every method is checked against the manifest's permissions. - Approvals: launch-apps and open-urls also need a per",
@@ -14537,7 +14554,7 @@
    "source": "docs/PLUGINS.md"
   },
   {
-   "id": "doc.plugins.6",
+   "id": "doc.plugins.7",
    "kind": "doc",
    "title": "Lens Plugins: Theme sharing",
    "text": "Control Center → Share Themes : - Export to file… saves the current look as a .lenstheme wherever you choose. - Import file… applies a .lenstheme someone sent you and adds it to your saved themes. Every field is validated and clamped (opacity 40–100%, corners 0–20 px); custom CSS is never imported. - Open gallery… reads a gallery index file (below). Lens does not download anything yet, so only entries that carry their theme inline can be applied; previews must be data: images.",
@@ -14554,7 +14571,7 @@
    "source": "docs/PLUGINS.md"
   },
   {
-   "id": "doc.plugins.7",
+   "id": "doc.plugins.8",
    "kind": "doc",
    "title": "Lens Plugins: Gallery index format",
    "text": "A future website can host this file; when downloads are added, Lens should fetch url only over https and refuse any file whose SHA-256 differs from sha256 .",
@@ -19732,7 +19749,7 @@
     {
      "n": 5,
      "title": "Wave at your camera (optional)",
-     "text": "Camera gestures are off until you turn them on. By default the camera is only on while music or a video plays, and the camera light shows whenever Lens is watching. Video stays on this PC and is never saved. Hold an open palm still to wake it, then swipe to change desktop, swipe up for the Overview, or pinch to play and pause. Practice shows what Lens sees before you rely on it.",
+     "text": "Camera gestures are off until you turn them on. By default the camera is only on while music or a video plays, and the camera light shows whenever Lens is watching. Video stays on this PC and is never saved or sent. Hold an open palm still to wake it, then swipe to change desktop, swipe up for the Overview, pinch to play and pause, or pinch, hold and slide to change the volume. Each gesture can do something else, or nothing: pick under Your gestures. Practice shows what Lens sees before you rely on it.",
      "show": "settings:mobile:Camera gestures",
      "check": "config.gestures.enabled == true",
      "target": {

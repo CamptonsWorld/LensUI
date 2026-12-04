@@ -11,6 +11,10 @@ export interface GestureState {
   awake: boolean;
   label?: string | null;
   note?: string | null;
+  /** 0 to 100: the volume while the person pinches and slides. */
+  level?: number | null;
+  /** True when the Top Bar should show what the hand can do now. */
+  hint?: boolean | null;
 }
 
 export const mobile = {

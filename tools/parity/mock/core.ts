@@ -767,7 +767,7 @@ if (params.get("music") === "1") {
 {
   const mobileOn = params.get("mobile");
   if (mobileOn) (config as any).mobile = { enabled: true, level: "full" };
-  if (params.get("gestures")) (config as any).gestures = { enabled: true, when: "media", sensitivity: 3, off: [] };
+  if (params.get("gestures")) (config as any).gestures = { enabled: true, when: "media", sensitivity: 3, off: [], map: {}, flip: false, hints: true };
   const now = Date.now();
   const info = () => ({
     on: !!mobileOn,
@@ -787,7 +787,8 @@ if (params.get("music") === "1") {
   for (const k of ["mobile_status", "mobile_set_on", "mobile_pair", "mobile_cancel_pair", "mobile_remove_device", "mobile_set_level"]) handlers[k] = info;
   handlers.mobile_players = () => (mobileOn ? [{ player: 1, name: "iPhone" }, { player: 2, name: "Pixel 8" }] : []);
   for (const k of ["mobile_game_push", "open_arcade_cmd", "arcade_close", "gestures_apply", "gestures_practice", "gestures_state", "gestures_hand", "gestures_points"]) handlers[k] = () => null;
-  handlers.gestures_should_watch = () => ({ watch: false, games: false, sensitivity: 3 });
+  handlers.gestures_should_watch = () => ({ watch: false, games: false, sensitivity: 3, hints: true });
+  handlers.gestures_adjust = () => 42;
 }
 
 // Desktop drawer and Organise (src/surfaces/desktop). The `desktopfolder` surface gets a cluttered
