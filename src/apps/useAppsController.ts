@@ -44,7 +44,8 @@ export interface AppsDemo {
   hover?: string;
   category?: string;
   /** Open on the Library, optionally with the "Update all" confirmation showing. */
-  view?: "discover" | "library";
+  /** The section the store opens on (old view names work too, src/store/sections.ts). */
+  view?: string;
   bulk?: boolean;
   /** What a failed `winget list` looks like. */
   installedError?: string;

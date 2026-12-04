@@ -93,7 +93,7 @@ describe("B-141: the five apps paint the accent through the tokens, never the ra
     expect(cleaner).toMatch(/\.cl-switch\.is-on \{\s*background: var\(--lens-accent-ui\);/);
     expect(cleaner).toMatch(/\.cl-chip\.is-on \{\s*background: var\(--lens-accent-fill\);\s*color: var\(--lens-on-accent-fill\);/);
     expect(read("src/apps/apps.css")).toMatch(/\.la-btn-primary \{\s*color: var\(--lens-on-accent-fill\);\s*background: var\(--lens-accent-fill\);/);
-    expect(read("src/apps/library.css")).toMatch(/\.la-tab\[aria-selected="true"\] \{\s*color: var\(--lens-on-accent-fill\);/);
+    expect(read("src/store/store-nav.css")).toMatch(/\.la-nav-row\[aria-current="page"\] \{\s*color: var\(--lens-on-accent-fill\);\s*background: var\(--lens-accent-fill\);/);
     const shell = read("src/coreapps/shell/shell.css");
     expect(shell).toMatch(/\.ca-switch\.on \{\s*background: var\(--lens-accent-ui\);/);
     expect(shell).toMatch(/\.ca-btn-primary \{\s*background: var\(--lens-accent-fill\);/);

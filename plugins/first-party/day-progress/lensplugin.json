@@ -1,0 +1,12 @@
+{
+  "id": "day-progress",
+  "name": "Day Progress",
+  "version": "1.0.0",
+  "author": "Campton",
+  "description": "How far through the day and the year you are, in the Top Bar.",
+  "slot": "topbar-right",
+  "entry": "index.html",
+  "permissions": [],
+  "refreshIntervalMs": 60000,
+  "width": 120
+}

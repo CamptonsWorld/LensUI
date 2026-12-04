@@ -4,6 +4,15 @@
 // Controls are the same for every input: a phone's stick and A/B buttons, your hand in front of
 // the camera (left/right = x, pinch = A), or the keyboard (arrows / WASD, Space = A).
 
+/** The three games, as the Arcade's picker and Lens Apps › Games list them. */
+export type GameId = "stars" | "duel" | "says";
+
+export const ARCADE_GAMES: { id: GameId; name: string; line: string; how: string }[] = [
+  { id: "stars", name: "Star Catcher", line: "Steer the ship, catch the stars, dodge the rocks. Up to 4 players.", how: "Stick or hand left and right" },
+  { id: "duel", name: "Paddle Duel", line: "Two phones, one ball. First to 7. Alone? Lens plays you.", how: "Stick or hand up and down" },
+  { id: "says", name: "Lens Says", line: "Watch the moves, then copy them. The best way to learn gestures.", how: "Flick the stick, press A, or swipe and pinch" },
+];
+
 export interface Pad {
   /** -1 (left / up) … 1 (right / down). */
   x: number;

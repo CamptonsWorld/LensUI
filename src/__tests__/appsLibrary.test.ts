@@ -260,7 +260,7 @@ describe("B-123: the detail page keeps the keyboard", () => {
 
 describe("feel: Lens Apps controls declare a press weight", () => {
   test("every button in the Lens Apps views has data-weight", () => {
-    for (const f of ["LensApps.tsx", "Library.tsx", "Detail.tsx", "Gallery.tsx", "ActionPill.tsx"]) {
+    for (const f of ["LensApps.tsx", "Library.tsx", "Detail.tsx", "Gallery.tsx", "ActionPill.tsx", "Overview.tsx", "Games.tsx", "Themes.tsx", "Wallpapers.tsx"]) {
       const text = src(f);
       const buttons = text.match(/<button\b[^>]*>/gs) ?? [];
       const bare = buttons.filter((b) => !b.includes("data-weight"));

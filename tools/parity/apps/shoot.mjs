@@ -9,9 +9,15 @@ const here = dirname(fileURLToPath(import.meta.url));
 const out = join(here, "out");
 const shots = join(here, "shots");
 await mkdir(shots, { recursive: true });
-const { chromium } = await import(process.env.PARITY_PLAYWRIGHT ? pathToFileURL(process.env.PARITY_PLAYWRIGHT).href : "playwright");
-const SCENES = { home: 1700, hover: 900, "popover-winget": 760, "popover-release": 760, run: 760, installing: 1000, setup: 820, detail: 1080, "detail-suite": 1080, search: 900, category: 760, settings: 900, library: 900, "library-empty": 760, "library-error": 760, "update-all": 900, "library-updated": 900, "detail-gallery": 1080, "detail-freeware": 1080 };
+const pw = await import(process.env.PARITY_PLAYWRIGHT ? pathToFileURL(process.env.PARITY_PLAYWRIGHT).href : "playwright");
+// A CommonJS build of playwright arrives as the default export.
+const { chromium } = pw.chromium ? pw : pw.default;
+const SCENES = { home: 1520, hover: 900, "popover-winget": 760, "popover-release": 760, run: 760, installing: 1000, setup: 820, detail: 1080, "detail-suite": 1080, search: 900, category: 760, settings: 900, library: 900, "library-empty": 760, "library-error": 760, "update-all": 900, "library-updated": 900, "detail-gallery": 1080, "detail-freeware": 1080, plugins: 900, "plugins-confirm": 760, "plugin-detail": 760, "plugins-search": 700, "library-plugins": 1300, overview: 860, games: 380, themes: 820, wallpapers: 840, embedded: 900 };
+// The sectioned scenes are shot at 1180 px so the rail, the page and the Overview's right column all fit.
+const WIDTHS = { overview: 1180, games: 1180, themes: 1180, wallpapers: 1180, embedded: 1180 };
 const PRESETS = (process.env.PARITY_PRESETS || "obsidian,alabaster-daylight").split(",");
+// PARITY_SCENES=home,library shoots only those scenes.
+const ONLY = process.env.PARITY_SCENES ? new Set(process.env.PARITY_SCENES.split(",")) : null;
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".mp4": "video/mp4", ".webm": "video/webm" };
 const server = createServer(async (req, res) => {
   const path = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname)).replace(/^([/\\])+/, "");
@@ -33,7 +39,8 @@ const browser = await chromium.launch(process.env.PARITY_CHROME ? { executablePa
 let failed = 0;
 for (const preset of PRESETS) {
   for (const [scene, h] of Object.entries(SCENES)) {
-    const page = await browser.newPage({ viewport: { width: Number(process.env.PARITY_WIDTH || 1024), height: h }, deviceScaleFactor: 1 });
+    if (ONLY && !ONLY.has(scene)) continue;
+    const page = await browser.newPage({ viewport: { width: Number(process.env.PARITY_WIDTH || WIDTHS[scene] || 1024), height: h }, deviceScaleFactor: 1 });
     const errors = [];
     page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
     page.on("console", (m) => m.type() === "error" && !/favicon/.test(m.text()) && errors.push(`console: ${m.text().slice(0, 200)}`));
