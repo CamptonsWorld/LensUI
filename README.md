@@ -124,7 +124,7 @@ Your phone becomes a trackpad, keyboard and remote. Scan a QR code, no app to in
 
 - Trackpad with multi-finger gestures, a keyboard that types into any app, music and slide remotes, and your apps and windows.
 - Paired once by QR code, home Wi-Fi only, and every message is encrypted with a key that never crosses the network.
-- Camera gestures (preview): wake with an open palm, then swipe or pinch. Recognised on your PC; video frames are never saved or sent anywhere.
+- Camera gestures (preview): wake with an open palm, then swipe for desktops and the Overview, pinch to play, pinch and slide for volume. Recognised on your PC; video frames are never saved or sent anywhere.
 - Lens Arcade: three party games for phones, hands or the keyboard.
 
 More: [MOBILE.md](./docs/MOBILE.md) · [GESTURES.md](./docs/GESTURES.md)

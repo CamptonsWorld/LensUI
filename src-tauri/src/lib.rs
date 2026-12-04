@@ -1094,6 +1094,7 @@ pub fn run() {
             commands::mobile::gestures_fire,
             commands::mobile::gestures_points,
             commands::mobile::gestures_hand,
+            commands::mobile::gestures_adjust,
             commands::desktop_widgets::desktop_widgets_available,
             commands::desktop_widgets::desktop_widgets_state,
             commands::desktop_widgets::desktop_widgets_save,

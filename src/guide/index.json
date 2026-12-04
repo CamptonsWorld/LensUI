@@ -11786,7 +11786,7 @@
    "id": "doc.gestures.0",
    "kind": "doc",
    "title": "Camera gestures (preview)",
-   "text": "Control Lens with your hand in front of the webcam. Camera gestures are off by default and local only. Hand tracking runs on your PC with Google's MediaPipe Hand Landmarker, bundled with Lens. Video frames stay in memory: they're never saved, and they never leave the PC. The plan and research are in plans/camera-gestures.md.",
+   "text": "Lift a hand and your desktop moves with it: windows rise into the Overview, the desk slides to the next desktop, the music gets quieter as you slide a pinch down. Camera gestures are off by default and stay on your PC. Hand tracking runs on your PC with Google's MediaPipe Hand Landmarker, bundled with Lens. Video frames stay in memory: they're never saved, and they never leave the PC. The plan and research are in plans/gestures.md.",
    "path": [
     "Docs",
     "Camera gestures (preview)"
@@ -11802,7 +11802,7 @@
    "id": "doc.gestures.1",
    "kind": "doc",
    "title": "Camera gestures (preview): Turning it on",
-   "text": "Settings › Lens Mobile › Camera gestures: - Camera gestures switch: off by default. - When : when the camera may be on. - While media plays (default): only while music or a video is playing. - Only in games : only in the Lens Arcade and Practice. - Always : always while the PC is unlocked. The camera is never on while the PC is locked. Windows shows its camera light whenever Lens is watching. - Sensitivity (1–5): how big a move counts. - To switch single gestures off, list them in gestures.off in config.json (for example [\"pinch\"] ). - Practice shows the hand skeleton Lens sees (never the video) and names each gesture as it's recognised. Nothing happens on your PC while you practise.",
+   "text": "Settings › Lens Mobile › Camera gestures: - Camera gestures switch: off by default. - When the camera may be on : - While media plays (default): only while music or a video is playing. - Only in games : only in the Lens Arcade and Practice. - Always : always while the PC is unlocked. The camera is never on while the PC is locked. Windows shows its camera light whenever Lens is watching, and Lens shows a camera chip in the Top Bar. - Sensitivity (1–5): how big a move counts. - Swipe direction : content follows your hand, like a trackpad. Flip it if the other way feels right. - Hints in the Top Bar : once Lens is awake and you pause, the chip spells out what your hand can do. People who know the moves never see it. - Your gestures : point each gesture at another action, or at Nothing to switch it off. - Practice shows the hand skeleton Lens sees (never the video) and names each gesture as ",
    "path": [
     "Docs",
     "Camera gestures (preview)",
@@ -11819,7 +11819,7 @@
    "id": "doc.gestures.2",
    "kind": "doc",
    "title": "Camera gestures (preview): Gestures",
-   "text": "Gestures are small and distinct on purpose, so they're hard to do by accident. Gesture What it does --- --- Open palm, held still for 0.6 s Wakes gestures. A chip in the Top Bar says Lens is watching. It sleeps again after 4 s with no gesture. Swipe left / right Next / previous desktop. Mirrored, so it feels like pushing the screen. Swipe up Overview Swipe down Show desktop Pinch (close and open within 0.7 s) Play / pause Point, held 1 s Starts voice (when voice is on) Fist, held 1 s Stop watching: the camera turns off for 10 minutes Every gesture runs a low-risk Lens action. Gestures can't click, type, approve anything or run commands. After each gesture there's a 700 ms pause, so one swipe never fires twice. In the Lens Arcade, and in Practice, gestures are always awake. There, your hand's left/right position steers and a pinch is the A button. Lens Says asks for swipes and pinches.",
+   "text": "Gestures are small and distinct on purpose, so they're hard to do by accident. Either hand works. Gesture What it does --- --- Open palm to the camera, held still for 0.6 s Wakes Lens. The chip in the Top Bar says Lens is watching. It sleeps again after 4 s with no gesture. A hand seen from the side (on your chin, around a cup) doesn't wake it. Swipe left or right Next or previous desktop Swipe up Overview Swipe down Show the desktop Pinch, quick Play or pause Pinch, hold and slide up or down Volume. The chip shows the level as you slide; let go to keep it. Point up, held 1 s Ask Lens by voice (when voice is on) Fist, held 1 s Stop watching: the camera turns off for 10 minutes The swipes, the quick pinch and the point can each run any of these instead: Overview, show the desktop, next or previous desktop, play or pause, next or previous track, mute, Search, the launcher, snip, ask Lens b",
    "path": [
     "Docs",
     "Camera gestures (preview)",
@@ -11836,7 +11836,7 @@
    "id": "doc.gestures.3",
    "kind": "doc",
    "title": "Camera gestures (preview): How it works",
-   "text": "- A hidden gestures window runs MediaPipe Tasks Vision ( @mediapipe/tasks-vision 1.2.3, Apache-2.0). It uses one hand and the GPU, falling back to the CPU. - It checks about 5 times a second while waiting for the wake palm, and about 15 times a second while awake. - The model and runtime ship inside Lens ( public/mediapipe/ ). tools/gestures/fetch-model.mjs downloads them at build time and checks the model against a pinned SHA-256. Lens downloads nothing at run time. - The camera is allowed only in that window. Every other Lens window is refused camera access. Piece Where Tested --- --- --- Classifier: wake, swipes, pinch, held poses, hysteresis, cooldown src/gestures/classify.ts src/ tests /gestures.test.ts (synthetic hands) Camera window, Practice skeleton src/gestures/GesturesSurface.tsx parity screenshots When to watch, gesture → action, camera permission src-tauri/src/gestures.rs ca",
+   "text": "- A hidden gestures window runs MediaPipe Tasks Vision ( @mediapipe/tasks-vision 1.2.3, Apache-2.0). It uses one hand and the GPU, falling back to the CPU. - It checks about 5 times a second while waiting for the wake palm, and about 15 times a second while awake. - The model and runtime ship inside Lens ( public/mediapipe/ ). tools/gestures/fetch-model.mjs downloads them at build time and checks the model against a pinned SHA-256. Lens downloads nothing at run time. - The camera is allowed only in that window. Every other Lens window is refused camera access. Piece Where Tested --- --- --- Classifier: wake, swipes, pinch, grab and slide, held poses, hysteresis, cooldown src/gestures/classify.ts src/ tests /gestures.test.ts (synthetic hands) Gesture names, actions and the chip's hint line src/gestures/catalog.ts Camera window, Practice skeleton src/gestures/GesturesSurface.tsx parity scr",
    "path": [
     "Docs",
     "Camera gestures (preview)",
@@ -19698,7 +19698,7 @@
     {
      "n": 5,
      "title": "Wave at your camera (optional)",
-     "text": "Camera gestures are off until you turn them on. By default the camera is only on while music or a video plays, and the camera light shows whenever Lens is watching. Video stays on this PC and is never saved. Hold an open palm still to wake it, then swipe to change desktop, swipe up for the Overview, or pinch to play and pause. Practice shows what Lens sees before you rely on it.",
+     "text": "Camera gestures are off until you turn them on. By default the camera is only on while music or a video plays, and the camera light shows whenever Lens is watching. Video stays on this PC and is never saved or sent. Hold an open palm still to wake it, then swipe to change desktop, swipe up for the Overview, pinch to play and pause, or pinch, hold and slide to change the volume. Each gesture can do something else, or nothing: pick under Your gestures. Practice shows what Lens sees before you rely on it.",
      "show": "settings:mobile:Camera gestures",
      "check": "config.gestures.enabled == true",
      "target": {

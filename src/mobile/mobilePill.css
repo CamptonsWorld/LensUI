@@ -1,4 +1,20 @@
 .lmob-pill { display: inline-flex; align-items: center; gap: 4px; }
 .lmob-pill.live { color: var(--lens-accent-fg, #34d399); }
-.lmob-cam .lucide { color: #f87171; }
-.lmob-cam.awake { color: var(--lens-text, #fafafa); }
+/* The camera chip is monochrome (it borrows the badge's shape, not the tester's amber). */
+.th-badge.lmob-cam { gap: 5px; color: var(--lens-fg, #fafafa); background: rgb(var(--lens-ink, 255 255 255) / 0.1); letter-spacing: 0.01em; font-size: 10.5px; }
+/* The red camera glyph is the one semantic colour: the camera is on. */
+.lmob-cam .lucide { color: #f87171; flex: none; }
+.lmob-cam-text { white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* A new kind of line (hint, what happened, the level) fades in; the chip's width simply changes. */
+.lmob-cam-text.is-hint,
+.lmob-cam-text.is-label,
+.lmob-cam-text.is-level,
+.lmob-cam-level { animation: lmob-cam-show var(--lens-dur-pop) var(--lens-ease-open) both; }
+@keyframes lmob-cam-show { from { opacity: 0; } to { opacity: 1; } }
+/* The level while sliding: a 44 × 4 track in the theme's ink, filled with the accent. */
+.lmob-cam-level { display: inline-block; position: relative; width: 44px; height: 4px; border-radius: 2px; margin-left: 2px; overflow: hidden; background: rgb(var(--lens-ink, 255 255 255) / 0.18); flex: none; }
+.lmob-cam-level > span { position: absolute; inset: 0; border-radius: inherit; background: var(--lens-accent-ui, #fafafa); transform: scaleX(var(--lmob-level, 0)); transform-origin: left center; transition: transform var(--lens-dur-fast) var(--lens-ease-out); }
+@media (prefers-reduced-motion: reduce) {
+  .lmob-cam-text, .lmob-cam-level { animation: none; }
+  .lmob-cam-level > span { transition: none; }
+}
