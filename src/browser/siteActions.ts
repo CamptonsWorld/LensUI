@@ -53,7 +53,7 @@ export async function runSiteAction(ev: MenuEvent & { action: SiteActionId }, d:
       case "yt_transcript_download": {
         const r = await io.captions(d.lang);
         const cues = r.done && !r.error && r.body ? parseCaptions(r.body) : [];
-        if (!cues.length) return d.flash(r.error === "no_captions" || !r.error ? "This video has no captions to save" : `Couldn't read the captions (${r.error})`);
+        if (!cues.length) return d.flash(r.error === "no_captions" || !r.error ? "This video has no captions to save" : "Couldn't read this video's captions. Try again in a moment.");
         const { stem, files } = transcriptFiles(r.video, cues, { title: ev.title, url: link });
         await io.saveTexts(stem, link, files);
         return d.flash("Transcript saved to Downloads");

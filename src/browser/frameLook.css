@@ -98,6 +98,7 @@
 .lb-store { position: absolute; inset: 0; z-index: 3; overflow: auto; padding: 16px 20px; background: var(--lb-plate); }
 .lb-side-store { display: flex; flex-direction: column; gap: 6px; min-height: 0; flex: 1; animation: lb-pane-in var(--lens-dur-open, 360ms) var(--lens-ease-open, ease-out); }
 .lb-side-store .la-nav { background: transparent; border: 0; padding: 0; width: auto; }
+/* Drawn here, not with .lens-raised: it sits on the pane plate (--lb-plate), so its key colours follow the browser look, not the shell. */
 .lb-store-back {
   all: unset;
   display: flex;

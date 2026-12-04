@@ -131,7 +131,10 @@ pub fn downloads_dir(app: &tauri::AppHandle) -> PathBuf {
 /// Writes text files (`(ext, text)`, .txt/.srt/.md only) into `dir` as `stem.ext`, never over an
 /// existing file. Returns the paths written.
 pub fn write_texts(dir: &Path, stem: &str, files: &[(String, String)]) -> Result<Vec<PathBuf>, String> {
-    std::fs::create_dir_all(dir).map_err(|e| format!("Couldn't open your Downloads folder ({e})."))?;
+    std::fs::create_dir_all(dir).map_err(|e| {
+        eprintln!("[Lens UI] browser: downloads folder: {e}");
+        "Couldn't open your Downloads folder. Check it still exists.".to_string()
+    })?;
     let stem = crate::media::paths::sanitize_stem(stem);
     let mut out = Vec::new();
     for (ext, text) in files.iter().take(4) {
@@ -166,11 +169,17 @@ pub fn start(app: &tauri::AppHandle, url: &str, page: &str) -> Result<u64, Strin
     let ytdlp = find_ytdlp(&settings).ok_or(NO_YTDLP)?;
     let ffmpeg = crate::media::setup::resolve_tools(&settings).ffmpeg_path.map(PathBuf::from);
     let dir = downloads_dir(app);
-    std::fs::create_dir_all(&dir).map_err(|e| format!("Couldn't open your Downloads folder ({e})."))?;
+    std::fs::create_dir_all(&dir).map_err(|e| {
+        eprintln!("[Lens UI] browser: downloads folder: {e}");
+        "Couldn't open your Downloads folder. Check it still exists.".to_string()
+    })?;
 
     let mut cmd = crate::media::quiet_command(&ytdlp);
     cmd.args(ytdlp_args(&url, &dir, ffmpeg.as_deref())).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
-    let mut child = cmd.spawn().map_err(|e| format!("Couldn't start yt-dlp ({e})."))?;
+    let mut child = cmd.spawn().map_err(|e| {
+        eprintln!("[Lens UI] browser: yt-dlp didn't start: {e}");
+        "Couldn't start yt-dlp. Check it's set up in Settings › Transcription.".to_string()
+    })?;
     let id = super::host::download_add(app, &url, None);
     let stdout = child.stdout.take();
     let stderr = child.stderr.take();

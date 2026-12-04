@@ -201,7 +201,7 @@ the tab script, after the page agent and the marks' pure logic, which decides th
 * Clicks queue in the page agent's event queue (`yt_transcript_download`, `yt_summarize`,
   `media_download`, `post_copy`, `post_summarize`) through a one-time port the page can't reach;
   `src/browser/siteActions.ts` handles them. The marks' post menu gets the same "Download video"
-  (`mark:save-video`). The bars follow the Lens menu switch in Settings.
+  (`mark:save-video`). The bars have their own switch, "Site buttons on YouTube, X and Reddit" in Lens Browser's settings, on by default.
 * **Download video** (`browser/media_dl.rs`) runs yt-dlp: the one Settings › Transcription points
   at, or yt-dlp on PATH, or `%LOCALAPPDATA%\Lens UI\tools\yt-dlp.exe`. Lens never downloads it;
   without it the toast offers "Set up video downloads" (yt-dlp's install page in a tab). Saves are

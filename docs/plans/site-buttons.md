@@ -26,10 +26,10 @@ YouTube video downloader."
 `browser_media_download`, downloads progress. Tests: `browserSiteActions.test.ts`, Rust tests in
 `media_dl.rs`, parity checks "site buttons: …".
 
+Also built (Campton's calls, 2026-12-04): the bars' own Settings switch ("Site buttons on YouTube,
+X and Reddit", on by default) and the Settings › Transcription row "Download videos with yt-dlp".
+
 ## Open
 
-- **open:** a separate Settings switch for the bars (today they follow the Lens menu switch).
-- **open:** a Settings › Transcription row that says plainly "Download videos with yt-dlp" (today
-  the terms note there turns saves on).
 - Not yet run on a real PC: YouTube's live player classes, X's corner buttons, Reddit's
   `shreddit-post` attributes, and yt-dlp's progress lines need a Windows pass.

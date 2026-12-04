@@ -2999,7 +2999,7 @@
    "id": "setting.ai.transcriptioncard.download-videos-with-yt-dlp",
    "kind": "setting",
    "title": "Download videos with yt-dlp",
-   "text": "Turns on Download video in Lens Browser and transcribing web links. Needs yt-dlp installed. Many sites' terms don't allow downloading, and Lens never saves protected (DRM) video; only use this where you're allowed to.",
+   "text": "Lets Lens Browser download videos and transcribe web links. Needs yt-dlp installed. Many sites' terms don't allow downloading, so use it only where you're allowed. Lens never saves protected (DRM) video.",
    "path": [
     "Settings",
     "Lens Magic",
