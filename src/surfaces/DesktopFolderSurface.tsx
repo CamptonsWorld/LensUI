@@ -461,6 +461,8 @@ export const DesktopFolderSurface: React.FC = () => {
             undo={undoOffer}
             keepIconsClear={config?.func.keepIconsClear === true}
             onKeepIconsClear={(on) => config && updateConfig({ ...config, func: { ...config.func, keepIconsClear: on } })}
+            rowOn={config?.func.desktopRow === true}
+            onRow={(on) => config && updateConfig({ ...config, func: { ...config.func, desktopRow: on } })}
           />
         ) : (
           <OrganisePanel
@@ -468,6 +470,8 @@ export const DesktopFolderSurface: React.FC = () => {
             groups={groupsCfg}
             onGroups={saveGroupsUndoable}
             groupChange={groupChange}
+            rowOn={config?.func.desktopRow === true}
+            onRow={(on) => config && updateConfig({ ...config, func: { ...config.func, desktopRow: on } })}
             onBack={() => switchMode("home")}
             onChanged={() => {
               refresh();

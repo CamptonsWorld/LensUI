@@ -554,6 +554,20 @@ if (params.get("dfitems") === "1") {
   });
 }
 
+// The desktop row (docs/plans/desktop-row.md, ?row=1): the row on, on the Desktop drawer's sample
+// desktop, and ?rowpins=N pins N of its items to the desktop. Hit rectangles land on
+// window.__rowHits for the screenshot script. Without the flag nothing changes.
+if (params.get("row")) {
+  // The sample desktop is the Desktop drawer's (below); these are three of its items.
+  const D = "C:\\Users\\u\\Desktop\\";
+  const pins = [D + "Projects", D + "holiday-lisbon-04.jpg", D + "Invoice 2026-10.pdf"].slice(0, Number(params.get("rowpins") ?? 0));
+  config = { ...config, func: { ...config.func, desktopRow: true, desktopRowPins: pins } } as any;
+  handlers.desktop_row_hits = (a: any) => {
+    (W as any).__rowHits = a;
+    return null;
+  };
+}
+
 // Lens Music for the Now Playing window and Immersive (tools/visual/run.mjs, ?music=1): Music on, a
 // playing sample track with generated artwork and original placeholder lyrics. Without the flag the
 // music commands answer null as before, so other surfaces' goldens are unchanged.
@@ -802,7 +816,7 @@ if (params.get("music") === "1") {
     name, path: D + name, isDir: false, ext: name.includes(".") ? name.split(".").pop()!.toLowerCase() : "", isShortcut: false, size: 240_000, modified: now - 2 * day, public: false, ...o,
   });
   const lnk = (name: string, pub = false) => f(name, { path: (pub ? "C:\\Users\\Public\\Desktop\\" : D) + name + ".lnk", ext: "lnk", isShortcut: true, size: 2_000, public: pub });
-  let desk = params.get("surface") === "desktopfolder" && params.get("desk") !== "empty" ? [
+  let desk = (params.get("surface") === "desktopfolder" || !!params.get("row")) && params.get("desk") !== "empty" ? [
     lnk("Google Chrome"), lnk("Spotify"), lnk("Visual Studio Code"), lnk("Steam", true),
     f("Projects", { isDir: true, ext: "", size: 0, modified: now - 1 * day }),
     f("Lens screenshots", { isDir: true, ext: "", size: 0, modified: now - 6 * day }),

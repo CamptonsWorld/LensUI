@@ -108,6 +108,10 @@ export interface FuncConfig {
   fileIcons?: "windows" | "minimal" | string;
   /** Desktop icons under the Dock or a Top Bar move to the nearest free spot, and go back when it moves or Lens quits. Off by default. */
   keepIconsClear?: boolean;
+  /** The desktop row: desktop items as a row of kinds at the top left, Windows' icons tucked away while it's on. Off by default. */
+  desktopRow?: boolean;
+  /** Desktop items pinned to stay loose on the desktop instead of in the row (full paths). */
+  desktopRowPins?: string[];
   /** Legacy in-process window styling (loads a DLL into every app). Off by default. */
   injectedHook?: boolean;
   /** Lens hosts tray icons itself in the Top Bar (experimental). */
