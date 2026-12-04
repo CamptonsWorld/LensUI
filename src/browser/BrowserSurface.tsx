@@ -890,6 +890,18 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     }
   };
 
+  // Opening (a hook, so it sits above the loading return) the Downloads list marks everything in it as seen.
+  useEffect(() => {
+    if (panel !== "downloads") return;
+    const t = Date.now();
+    setDlSeen(t);
+    try {
+      localStorage.setItem("lb.downloadsSeen", String(t));
+    } catch {
+      // Storage off (private profile): the dot just comes back next start.
+    }
+  }, [panel, downloads.length]);
+
   if (!view || !s) return <div className="lb-root lb-loading" />;
   const kind = classifyAddress(address);
   const showKind = kind && (kind.kind !== "ask" || (aiOn && ai.askInAddressBar)) ? kind : kind?.kind === "ask" ? { kind: "search" as const, value: kind.value } : kind;
@@ -902,17 +914,6 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   };
   const active = rows[Math.min(sel, rows.length - 1)];
   const running = downloads.filter((d) => d.state === "downloading").length;
-  // Opening the Downloads list marks everything in it as seen.
-  useEffect(() => {
-    if (panel !== "downloads") return;
-    const t = Date.now();
-    setDlSeen(t);
-    try {
-      localStorage.setItem("lb.downloadsSeen", String(t));
-    } catch {
-      // Storage off (private profile): the dot just comes back next start.
-    }
-  }, [panel, downloads.length]);
   // Finished since the Downloads list was last opened: the foot shows its key only for these.
   const unseenDone = downloads.filter((d) => d.state !== "downloading" && d.startedMs > dlSeen).length;
   const zoomPct = Math.round((tab?.zoom ?? 1) * 100);
