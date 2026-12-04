@@ -178,6 +178,12 @@ jobs:
         # (tools/robust/dock-flash.mjs).
         run: node tools/robust/dock-flash.mjs
 
+      - name: Dock seam in motion (no light line at the joint mid-animation or on rapid clicks)
+        if: always()
+        # Search and Settings opening, closing and toggled fast, dark and light, captured at 1/10 speed
+        # (tools/robust/dock-seam-motion.mjs).
+        run: node tools/robust/dock-seam-motion.mjs
+
       # Hyper suite (tools/hyper/run.mjs, docs/TESTING.md): every Settings switch and choice, every
       # surface, and the cross-cutting rules, with a coverage report of every inventoried feature.
       # Fails only on failures not listed in tools/hyper/known.json; nightly runs the full tier.

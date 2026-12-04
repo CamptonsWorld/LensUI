@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { parseInset, shelfPoses, SHELF_SETTLE } from "../dock/shelf";
+import { parseInset, shelfPoses } from "../dock/shelf";
 
 // Pop-outs joined to the Dock open like a shelf (DESIGN.md §5.0.2).
 describe("Dock shelf", () => {
@@ -12,18 +12,18 @@ describe("Dock shelf", () => {
     expect(parseInset("inset(0px round 12px)")).toEqual([0, 0, 0, 0]);
   });
 
-  test("rises from the Dock's edge: far side clipped to the Dock, settles a few px, never scales", () => {
+  test("rises from the Dock's edge: far side clipped to the Dock, never moves or scales", () => {
     const size = { width: 760, height: 520 };
     const bottom = shelfPoses("bottom", size, [-48, -48, 0, -48]);
-    expect(bottom.closed).toEqual({ clip: [520, 0, 0, 0], y: SHELF_SETTLE });
+    expect(bottom.closed).toEqual({ clip: [520, 0, 0, 0] });
     expect(bottom.open).toEqual({ clip: [-48, -48, 0, -48] });
-    expect(shelfPoses("top", size, [2, -48, -48, -48]).closed).toEqual({ clip: [2, 0, 520, 0], y: -SHELF_SETTLE });
-    expect(shelfPoses("left", size, [-48, -48, -48, 0]).closed).toEqual({ clip: [0, 760, 0, 0], x: -SHELF_SETTLE });
-    expect(shelfPoses("right", size, [-48, 0, -48, -48]).closed).toEqual({ clip: [0, 0, 0, 760], x: SHELF_SETTLE });
+    expect(shelfPoses("top", size, [2, -48, -48, -48]).closed).toEqual({ clip: [2, 0, 520, 0] });
+    expect(shelfPoses("left", size, [-48, -48, -48, 0]).closed).toEqual({ clip: [0, 760, 0, 0] });
+    expect(shelfPoses("right", size, [-48, 0, -48, -48]).closed).toEqual({ clip: [0, 0, 0, 760] });
     for (const e of ["bottom", "top", "left", "right"] as const) {
       const p = shelfPoses(e, size, [0, 0, 0, 0]);
       expect(p.closed.scale).toBeUndefined();
-      expect(Math.abs(p.closed.x ?? p.closed.y ?? 0)).toBeLessThanOrEqual(12);
+      expect(p.closed.x ?? p.closed.y).toBeUndefined();
     }
   });
 
