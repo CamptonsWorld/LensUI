@@ -532,6 +532,12 @@ Keep them when you add or change a workflow.
    or a cheap Linux job decides first.
 8. **Keep the repo public.** Standard runners are free for public repositories; the rules above keep
    CI fast either way.
+9. **Merge in batches, ship each batch** (development mode, decided 2026-12-04, `docs/plans/launch-v1.md`).
+   Green, reviewed PRs merge together about twice a day (around 12:00 and 20:00 Campton's time),
+   not one by one. After a batch, run `robustness` by hand; when it passes with its Windows feature run,
+   `main-channel` publishes the build, and testers on **Update when I'm away** restart into it by
+   themselves. The nightly run still catches anything a batch missed. Every main build is its own
+   version (`<next patch>-main.<run>`), so no one bumps versions by hand between milestones.
 
 | Per merged PR (billed minutes, private-plan rates) | Before | After |
 |---|---|---|

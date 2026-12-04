@@ -8,7 +8,7 @@ import { openExternal } from "../ai/open";
 import "../update/update.css";
 
 interface UpdateSettings {
-  mode: "off" | "notify" | "auto" | string;
+  mode: "off" | "notify" | "auto" | "away" | string;
   lastCheckMs: number;
   channel?: "main" | "stable" | string;
 }
@@ -22,6 +22,11 @@ const MODES: { id: string; label: string; desc: string }[] = [
   { id: "off", label: "Off", desc: "Never checks." },
   { id: "notify", label: "Tell me", desc: "Checks for updates and lets you decide." },
   { id: "auto", label: "Get it ready", desc: "Downloads signed updates in the background. You choose when to restart." },
+  {
+    id: "away",
+    label: "Update when I'm away",
+    desc: "Downloads signed updates and restarts into them after 10 minutes without the keyboard or mouse. Never during a full-screen app or a game.",
+  },
 ];
 
 /**
@@ -89,7 +94,7 @@ export const UpdatesCard: React.FC = () => {
       <div className="cc-label">Updates</div>
       <div className="cc-desc">
         From GitHub Releases, checked against Lens' signing key before anything installs. Nothing installs until you choose Restart to
-        update. To roll back, run the previous installer from the Releases page.
+        update, unless you pick Update when I'm away. To roll back, run the previous installer from the Releases page.
       </div>
 
       {notice && (
