@@ -52,9 +52,10 @@ fn sealer() -> &'static dyn Sealer {
 // ------------------------------------------------------------------------------------ settings
 
 pub fn load_settings() -> SnipSettings {
-    let Some(mut s) = fs::read(settings_path()).ok().and_then(|b| serde_json::from_slice::<SnipSettings>(&b).ok()) else {
+    if !settings_path().is_file() {
         return SnipSettings::default();
-    };
+    }
+    let mut s: SnipSettings = crate::keep::load(&settings_path());
     // One-time move off the old default shortcut (Ctrl+Shift+S, Save As in most apps); written
     // back so it happens once. If the write fails the move is simply made again next time.
     if super::config::migrate(&mut s) {
@@ -65,11 +66,7 @@ pub fn load_settings() -> SnipSettings {
 
 pub fn save_settings(s: &SnipSettings) -> Result<SnipSettings, String> {
     let s = sanitize(s.clone());
-    fs::create_dir_all(snip_dir()).map_err(|e| e.to_string())?;
-    let json = serde_json::to_vec_pretty(&s).map_err(|e| e.to_string())?;
-    let tmp = settings_path().with_extension("tmp");
-    fs::write(&tmp, json).map_err(|e| e.to_string())?;
-    fs::rename(&tmp, settings_path()).map_err(|e| e.to_string())?;
+    crate::keep::save(&settings_path(), &s)?;
     Ok(s)
 }
 

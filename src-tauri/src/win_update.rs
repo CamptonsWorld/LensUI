@@ -18,7 +18,6 @@
 //! no changes to the shared config schema.
 
 use serde::{Deserialize, Serialize};
-use std::fs;
 use std::path::PathBuf;
 use std::sync::Mutex;
 use tauri::AppHandle;
@@ -100,10 +99,7 @@ fn updater(app: &AppHandle) -> Result<tauri_plugin_updater::Updater, String> {
 }
 
 pub fn load_settings() -> UpdateSettings {
-    let mut s: UpdateSettings = fs::read_to_string(settings_path())
-        .ok()
-        .and_then(|t| serde_json::from_str(&t).ok())
-        .unwrap_or_default();
+    let mut s: UpdateSettings = crate::keep::load(&settings_path());
     s.mode = normalize_mode(&s.mode).into();
     s.channel = normalize_channel(&s.channel).into();
     s
@@ -112,15 +108,7 @@ pub fn load_settings() -> UpdateSettings {
 pub fn save_settings(mut s: UpdateSettings) -> Result<UpdateSettings, String> {
     s.mode = normalize_mode(&s.mode).into();
     s.channel = normalize_channel(&s.channel).into();
-    let path = settings_path();
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-    }
-    fs::write(
-        &path,
-        serde_json::to_string_pretty(&s).map_err(|e| e.to_string())?,
-    )
-    .map_err(|e| e.to_string())?;
+    crate::keep::save(&settings_path(), &s)?;
     Ok(s)
 }
 

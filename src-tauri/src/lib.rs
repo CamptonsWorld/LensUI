@@ -1,6 +1,8 @@
 mod agent_cli;
 mod ai;
 mod config;
+// How every settings file is loaded and saved so choices survive updates (docs/plans/follow-through.md).
+mod keep;
 mod report;
 mod size_flyout;
 mod backdrop_migration;

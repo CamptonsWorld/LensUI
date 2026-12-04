@@ -75,21 +75,11 @@ pub fn config_path() -> PathBuf {
 }
 
 pub fn load_config() -> PresenceConfig {
-    std::fs::read(config_path())
-        .ok()
-        .and_then(|b| serde_json::from_slice::<PresenceConfig>(&b).ok())
-        .map(sanitize)
-        .unwrap_or_default()
+    sanitize(crate::keep::load(&config_path()))
 }
 
 pub fn save_config(c: &PresenceConfig) -> Result<(), String> {
-    let path = config_path();
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-    }
-    let tmp = path.with_extension("json.tmp");
-    std::fs::write(&tmp, serde_json::to_vec_pretty(&sanitize(c.clone())).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
-    std::fs::rename(&tmp, &path).map_err(|e| e.to_string())
+    crate::keep::save(&config_path(), &sanitize(c.clone()))
 }
 
 static CONFIG: OnceLock<Mutex<PresenceConfig>> = OnceLock::new();

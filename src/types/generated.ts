@@ -5707,6 +5707,12 @@ export interface WallpaperSettings {
    * The main screen always shows `file` / `scene`.
    */
   perScreen: Record<string, ScreenChoice>;
+  /**
+   * The scenes shown before `scene`, newest first (at most `RECENT_SCENES`). A Lens that
+   * doesn't have `scene` (a stable build after a dev build that added one) shows the first of
+   * these it has, so the person still sees their own wallpaper (docs/plans/follow-through.md).
+   */
+  recentScenes: string[];
 }
 
 /** Rust: `win_wallpaper::WallpaperState` */

@@ -97,10 +97,7 @@ pub fn settings_path() -> PathBuf {
 
 fn service() -> &'static Mutex<Service> {
     SERVICE.get_or_init(|| {
-        let settings = std::fs::read(settings_path())
-            .ok()
-            .and_then(|b| serde_json::from_slice::<ClipSettings>(&b).ok())
-            .unwrap_or_default();
+        let settings: ClipSettings = crate::keep::load(&settings_path());
         Mutex::new(Service { history: ClipHistory::default(), settings, loaded: false })
     })
 }
@@ -170,11 +167,7 @@ pub fn save_now() {
 }
 
 pub fn save_settings(settings: &ClipSettings) -> Result<(), String> {
-    let path = settings_path();
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-    }
-    crate::win_backup::write_atomic(&path, &serde_json::to_vec_pretty(settings).map_err(|e| e.to_string())?)
+    crate::keep::save(&settings_path(), settings)
 }
 
 /// Replaces the settings and handles turning the saved history on or off:
