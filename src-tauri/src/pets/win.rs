@@ -80,6 +80,7 @@ fn ensure_running(app: AppHandle) {
 fn close_all(app: &AppHandle, keep: &[String]) {
     for (label, w) in app.webview_windows() {
         if super::is_pet_label(&label) && !keep.contains(&label) {
+            super::lab::forget(&label);
             let _ = w.close();
         }
     }

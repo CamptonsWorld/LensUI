@@ -33,7 +33,7 @@ fn off_by_default_and_matches_the_frontend_defaults() {
         json!({
             "enabled": false, "level": "passive", "active": null, "magicBody": true, "pauseOnBattery": true,
             "walkOn": { "dock": true, "topbar": true, "windows": true }, "zoom": 0, "sounds": false, "displays": "home",
-            "speech": false
+            "speech": false, "layer": "free", "roamer": "pet"
         })
     );
     assert!(wanted(&on()));
