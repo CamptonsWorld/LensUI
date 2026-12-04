@@ -1,6 +1,9 @@
 // Lens's own pages inside the content area: the new-tab page, the page shown when a site fails
 // to load, and the reader view. All are frame UI (the tab's webview is hidden while they show).
-import React, { useLayoutEffect, useMemo, useRef } from "react";
+import React, { Suspense, useLayoutEffect, useMemo, useRef } from "react";
+import { listen } from "@tauri-apps/api/event";
+import { WIDGETS_CHANGED, type WidgetStore } from "../widgets/api";
+import { quiet } from "./oops";
 import { CloudOff, Download, History as HistoryIcon, Minus, Plus, RotateCw, Search, ShieldAlert, Sparkles, TriangleAlert, Undo2, X } from "lucide-react";
 import { glideIn } from "../ui/motion";
 import type { Bookmark, HistoryEntry, ReaderPrefs, Tab } from "./api";
@@ -25,7 +28,19 @@ interface StartProps {
   onHistory(): void;
   /** The backdrop id from Appearance (src/browser/themes.ts). */
   backdrop?: string;
+  /** Show the Dashboard's widgets on this page (the same list, kept in step both ways). */
+  widgets?: boolean;
 }
+
+// The Dashboard's Widgets lane, loaded only when a new-tab page shows it.
+const WidgetsLaneLazy = React.lazy(() => import("../widgets/WidgetsLane").then((m) => ({ default: m.WidgetsLane })));
+
+/** Changes from the Dashboard, the desktop widgets or another tab land here too. */
+const listenWidgets = (cb: (s: WidgetStore) => void) => {
+  const un = listen<WidgetStore>(WIDGETS_CHANGED, (e) => cb(e.payload));
+  // Unlisten can fail only once the page is already gone; nothing to tell anyone.
+  return () => void un.then((f) => f()).catch(quiet);
+};
 
 /** The Lens orb with the wordmark: the brand mark on Lens Browser's own pages. */
 export function LensBrand({ title = "Lens Browser" }: { title?: string }) {
@@ -93,6 +108,15 @@ export function StartPage(p: StartProps) {
                 </button>
               ))}
             </div>
+          </section>
+        ) : null}
+
+        {p.widgets ? (
+          <section aria-label="Widgets" className="lb-newtab-widgets">
+            <div className="lb-head"><span>Widgets</span><span className="lb-dim lb-head-right">Same as your Dashboard</span></div>
+            <Suspense fallback={null}>
+              <WidgetsLaneLazy listen={listenWidgets} />
+            </Suspense>
           </section>
         ) : null}
 

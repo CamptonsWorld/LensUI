@@ -146,6 +146,9 @@ pub struct Appearance {
     /// The window frame: "unified" (Lens's traffic lights in the tab/toolbar row, no Windows
     /// title bar; the default) or "windows" (the standard Windows title bar).
     pub frame: String,
+    /// The Dashboard's widgets on the new-tab page (the same list as the desktop). On by default.
+    #[serde(default = "yes")]
+    pub newtab_widgets: bool,
 }
 
 impl Default for Appearance {
@@ -165,6 +168,7 @@ impl Default for Appearance {
             sidebar: SidebarPrefs::default(),
             reader: ReaderPrefs::default(),
             frame: "unified".into(),
+            newtab_widgets: true,
         }
     }
 }

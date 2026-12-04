@@ -121,3 +121,8 @@
 /* The pane's top row lines up with the top bar: same height, same centre line, 12 px cushion. */
 .lb-root .lb-side { padding-top: 0; padding-left: 10px; padding-right: 10px; }
 .lb-root .lb-side .lb-side-top { height: var(--lb-top); flex: none; padding: 0 2px; }
+
+/* New-tab widgets: the Dashboard's list as a grid of raised cards, so a few widgets read at a glance. */
+.lb-newtab-widgets .mwg-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+.lb-newtab-widgets .mwg-tile { padding: 12px; border-radius: 12px; background: var(--lb-key); box-shadow: var(--lb-key-lift); }
+.lb-newtab-widgets .lb-head-right { text-transform: none; letter-spacing: 0; }

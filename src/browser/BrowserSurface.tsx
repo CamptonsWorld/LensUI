@@ -1398,6 +1398,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               onImport={() => setPanel("import")}
               onHistory={() => setPanel("history")}
               backdrop={appearance.backdrop}
+              widgets={appearance.newtabWidgets !== false}
             />
           ) : shownSplit && !live && area.w > 0 ? (
             // Parity: stand-ins where the core puts the two pages.

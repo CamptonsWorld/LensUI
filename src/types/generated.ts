@@ -348,6 +348,8 @@ export interface Appearance {
   theme: string | null;
   /** Tint each tab with its site's colour. */
   tabTint: boolean;
+  /** The Dashboard's widgets on the new-tab page (the same list as the desktop). On by default. */
+  newtabWidgets: boolean;
   /** How the vertical tab sidebar looks. */
   sidebar: SidebarPrefs;
   /** How the reader view sets its text. */

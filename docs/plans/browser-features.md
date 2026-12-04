@@ -205,3 +205,6 @@ and the privacy table updated.
 ## Proof
 
 Research only so far. Nothing here was built or run on a real PC.
+
+## Built: widgets on the new tab (2026-12-04)
+The new-tab page shows the Dashboard's Widgets lane: the same list Lens keeps for the Dashboard and the desktop widgets, so adding, moving or removing one anywhere changes it everywhere (`lens://widgets-changed`). Fetching stays Lens's job with the same approvals and kill switch. Make it yours › Widgets turns it off (`appearance.newtabWidgets`, on by default). Next: a compact one-row mode, and the tour/info cards in the same column.

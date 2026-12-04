@@ -31,6 +31,12 @@ const extra: Record<string, (a: any) => any> = {
   browser_favicons_fetch: () => undefined,
   browser_blocking_status: () => ({ on: true, rules: 61_204, skipped: 9_870, updating: false, lists: [] }),
   browser_sent: () => [],
+  // The new-tab page shows the Dashboard's widgets (local ones: no fetches in the harness).
+  widgets_state: () => ({ fetchOff: false, widgets: [
+    { id: "w1", galleryId: "clocks", title: "World clocks", params: { zones: "Europe/London,America/New_York,Asia/Tokyo" }, hosts: [], addedMs: 0 },
+    { id: "w2", galleryId: "system", title: "This PC", params: {}, hosts: [], addedMs: 0 },
+  ] }),
+  get_telemetry_cmd: () => ({ cpuUsage: 14, memPercent: 46, memUsedGb: 14.7, memTotalGb: 32, uptimeMinutes: 312 }),
 };
 
 export async function invoke<T = any>(cmd: string, args?: any): Promise<T> {
