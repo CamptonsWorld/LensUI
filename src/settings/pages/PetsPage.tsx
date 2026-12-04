@@ -57,6 +57,13 @@ const NoticeLine: React.FC<{ notice: Notice | null; onUndo: () => void }> = ({ n
     </div>
   ) : null;
 
+/** What each layer does (docs/plans/pets.md §11.2). */
+const LAYER_COPY: Record<PetSettings["layer"], string> = {
+  free: "In front of your apps. It can slip behind the Dock and pop up onto it.",
+  front: "Always in front of your apps and the Dock.",
+  top: "Over everything, Lens's pop-outs and other overlays too.",
+};
+
 const ZOOMS: { id: string; label: string }[] = [
   { id: "0", label: "Automatic" },
   { id: "1", label: "1×" },
@@ -229,6 +236,35 @@ export const PetsPage: React.FC<PageProps> = ({ section, config, updateConfig })
           <Segmented<PetLevel> label="How lively" value={settings.level} options={LEVEL_OPTIONS} disabled={!settings.enabled} onChange={(v) => patch({ level: v })} />
           <p className="pets-line">{LEVEL_COPY[settings.level]}</p>
           {calm && <p className="pets-line pets-calm">{calm}</p>}
+        </div>
+        <Row label="Who roams" desc={settings.roamer === "orb" ? "The Lens orb rolls, hops and tucks behind the Dock instead of your pet." : "Your adopted pet. Pick the Lens orb to let Lens itself roam."}>
+          <Segmented
+            label="Who roams"
+            value={settings.roamer}
+            options={[
+              { id: "pet", label: "Your pet" },
+              { id: "orb", label: "Lens orb" },
+            ]}
+            onChange={(v) => patch({ roamer: v })}
+          />
+        </Row>
+        <Row label="Layer" desc={LAYER_COPY[settings.layer]}>
+          <Segmented
+            label="Layer"
+            value={settings.layer}
+            options={[
+              { id: "free", label: "Free" },
+              { id: "front", label: "In front" },
+              { id: "top", label: "Over everything" },
+            ]}
+            onChange={(v) => patch({ layer: v })}
+          />
+        </Row>
+        <div className="pets-maker-row">
+          <span>Try every move on a display you pick, with a map of what it can stand on.</span>
+          <Button size="sm" onClick={() => void invoke("pet_lab_open", {}).catch(oops("open the Pet lab"))}>
+            Open Pet lab
+          </Button>
         </div>
       </Section>
 

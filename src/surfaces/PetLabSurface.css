@@ -1,0 +1,125 @@
+/* The Pet lab (docs/plans/pets.md §11.1): a small matte panel. Hairlines and luminance steps; the accent only on
+   the chosen display (DESIGN.md §2.1, §4.1). */
+html.lens-petlab-page,
+html.lens-petlab-page body {
+  background: var(--lens-surface-solid, var(--lens-bg-base));
+}
+
+.plab {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  background: var(--lens-surface-solid, var(--lens-bg-base));
+  color: var(--lens-fg);
+  border: 1px solid var(--lens-border);
+  box-sizing: border-box;
+}
+.plab-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 10px 10px 16px;
+  border-bottom: 1px solid var(--lens-border);
+  -webkit-user-select: none;
+  user-select: none;
+}
+.plab-title {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.plab-title b {
+  font-size: 15px;
+  font-weight: 700;
+}
+.plab-title span {
+  font-size: 12px;
+  color: var(--lens-fg-secondary);
+}
+.plab-body {
+  display: grid;
+  gap: 18px;
+  align-content: start;
+  padding: 14px 16px 18px;
+  overflow: auto;
+}
+.plab-away {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--lens-border);
+  background: rgb(var(--lens-ink) / 0.04);
+  font-size: 13px;
+}
+.plab-sec {
+  display: grid;
+  gap: 10px;
+}
+.plab-sec h2 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lens-fg-secondary);
+}
+.plab-displays {
+  display: grid;
+  gap: 6px;
+}
+.plab-display {
+  min-height: var(--lens-hit, 32px);
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--lens-border);
+  background: rgb(var(--lens-ink) / 0.03);
+  color: var(--lens-fg-secondary);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition:
+    background var(--lens-dur-fast) var(--lens-ease-out),
+    border-color var(--lens-dur-fast) var(--lens-ease-out),
+    color var(--lens-dur-fast) var(--lens-ease-out);
+}
+.plab-display:hover {
+  background: rgb(var(--lens-ink) / 0.06);
+  color: var(--lens-fg);
+}
+.plab-display.is-selected {
+  border-color: var(--lens-accent-ui);
+  color: var(--lens-fg);
+}
+.plab-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+.plab-moves {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.plab-moves .lens-btn {
+  justify-content: flex-start;
+  min-height: var(--lens-hit, 32px);
+}
+.plab-field {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--lens-fg-secondary);
+}
+.plab-fine {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--lens-fg-muted);
+}

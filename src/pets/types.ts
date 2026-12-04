@@ -132,6 +132,11 @@ export interface PetSettings {
   displays: "home" | "all";
   /** A one-line bubble with Lens Magic's state (src/pets/life/magicLink.ts bubbleText). Off by default. */
   speech: boolean;
+  /** Where it sits among windows (docs/plans/pets.md §11.2): in front of apps and free to tuck behind the Dock,
+   *  always in front, or over everything (Lens's pop-outs and other overlays too). */
+  layer: "free" | "front" | "top";
+  /** Who roams: the adopted pet, or the Lens orb (§11.4). */
+  roamer: "pet" | "orb";
 }
 
 export const DEFAULT_PET_SETTINGS: PetSettings = {
@@ -145,4 +150,6 @@ export const DEFAULT_PET_SETTINGS: PetSettings = {
   sounds: false,
   displays: "home",
   speech: false,
+  layer: "free",
+  roamer: "pet",
 };

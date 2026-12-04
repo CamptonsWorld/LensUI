@@ -1024,6 +1024,28 @@ pub enum PetDisplays {
     All,
 }
 
+/// Where the pet sits among windows (docs/plans/pets.md §11.2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum PetLayer {
+    /// In front of apps; may tuck behind the Dock and pop up onto it.
+    #[default]
+    Free,
+    /// Always in front of apps and the Dock.
+    Front,
+    /// Also over Lens's pop-outs and other always-on-top overlays.
+    Top,
+}
+
+/// Who roams the desktop: the adopted pet, or the Lens orb (docs/plans/pets.md §11.4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum PetRoamer {
+    #[default]
+    Pet,
+    Orb,
+}
+
 /// Where the pet may walk.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -1066,6 +1088,12 @@ pub struct PetConfig {
     /// A one-line bubble with Lens Magic's state (only Magic's state, never advice). Off by default.
     #[serde(default)]
     pub speech: bool,
+    /// Where it sits among windows. Free by default.
+    #[serde(default, deserialize_with = "lenient")]
+    pub layer: PetLayer,
+    /// Who roams: the pet, or the Lens orb.
+    #[serde(default, deserialize_with = "lenient")]
+    pub roamer: PetRoamer,
 }
 
 impl Default for PetConfig {
@@ -1081,6 +1109,8 @@ impl Default for PetConfig {
             sounds: false,
             displays: PetDisplays::Home,
             speech: false,
+            layer: PetLayer::Free,
+            roamer: PetRoamer::Pet,
         }
     }
 }

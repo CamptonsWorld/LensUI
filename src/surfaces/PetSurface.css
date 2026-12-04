@@ -79,3 +79,80 @@ html.lens-pet-page #root { background: transparent !important; overflow: hidden;
   border-radius: 50%;
   background: var(--lens-accent-ui, var(--lens-fg));
 }
+
+/* The Lens orb as the roamer (docs/plans/pets.md §11.4): the same engine moves the box; the body squashes and
+   stretches by pose. Transform only, on the motion tokens; reduced motion keeps the poses but drops the easing. */
+.pet-orb {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: end center;
+  pointer-events: none;
+}
+.pet-orb-body {
+  position: relative;
+  width: 72%;
+  height: 72%;
+  margin-bottom: 2%;
+  border-radius: 50%;
+  transform-origin: 50% 100%;
+  transition: transform var(--lens-dur-fast) var(--lens-ease-out), opacity var(--lens-dur-base) var(--lens-ease-out);
+}
+.pet-orb[data-pose="walk"] .pet-orb-body { animation: pet-orb-roll calc(var(--lens-dur-pop) * 2) var(--lens-ease-in-out, ease-in-out) infinite; }
+.pet-orb[data-pose="run"] .pet-orb-body { animation: pet-orb-roll var(--lens-dur-open) var(--lens-ease-in-out, ease-in-out) infinite; }
+.pet-orb[data-pose="jump"] .pet-orb-body,
+.pet-orb[data-pose="climb"] .pet-orb-body { transform: scale(0.9, 1.12); }
+.pet-orb[data-pose="fall"] .pet-orb-body { transform: scale(0.94, 1.06); }
+.pet-orb[data-pose="land"] .pet-orb-body { transform: scale(1.16, 0.82); transition-duration: var(--lens-dur-instant); }
+.pet-orb[data-pose="drag"] .pet-orb-body { transform: scale(1.06); }
+.pet-orb[data-pose="sit"] .pet-orb-body { transform: scale(1.05, 0.95); }
+.pet-orb[data-pose="sleep"] .pet-orb-body { transform: scale(1.08, 0.9); opacity: 0.72; }
+.pet-orb[data-pose="sleep"] .lens-cloud,
+.pet-orb[data-pose="sleep"] .lens-cloud i { animation-play-state: paused; }
+.pet-orb[data-pose="lookUp"] .pet-orb-body,
+.pet-orb[data-pose="ask"] .pet-orb-body { transform: translateY(-3px) scale(0.97, 1.04); }
+.pet-orb[data-pose="think"] .lens-cloud,
+.pet-orb[data-pose="work"] .lens-cloud { --lc-speed: 0.5; }
+.pet-orb[data-pose="happy"] .pet-orb-body,
+.pet-orb[data-pose="wave"] .pet-orb-body,
+.pet-orb[data-pose="petted"] .pet-orb-body { animation: pet-orb-hop var(--lens-dur-slower) var(--lens-ease-open, ease-out) 2; }
+.pet-orb[data-pose="oops"] .pet-orb-body { animation: pet-orb-shake var(--lens-dur-open) var(--lens-ease-out) 1; }
+@keyframes pet-orb-roll {
+  0%, 100% { transform: translateY(0) scale(1.03, 0.97); }
+  50% { transform: translateY(-2px) scale(0.98, 1.02); }
+}
+@keyframes pet-orb-hop {
+  0%, 100% { transform: translateY(0) scale(1); }
+  40% { transform: translateY(-8px) scale(0.94, 1.06); }
+  80% { transform: translateY(0) scale(1.08, 0.92); }
+}
+@keyframes pet-orb-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-3px); }
+  75% { transform: translateX(3px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pet-orb-body { transition: none; }
+  .pet-orb .pet-orb-body { animation: none !important; }
+}
+
+/* The Pet lab's map (§11.1): hairlines for floors and walls, the Dock in the accent, small labels. */
+.pet-map {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: visible;
+}
+.pet-map-floor line { stroke: rgb(var(--lens-ink) / 0.55); stroke-width: 2; }
+.pet-map-floor.is-dock line { stroke: var(--lens-accent-ui); }
+.pet-map-floor.is-ground line { stroke: rgb(var(--lens-ink) / 0.35); stroke-dasharray: 6 6; }
+.pet-map-floor text {
+  fill: var(--lens-fg-secondary);
+  font: 600 11px/1 var(--lens-font, system-ui);
+  paint-order: stroke;
+  stroke: var(--lens-pack-base, #0b0b0e);
+  stroke-width: 3px;
+}
+.pet-map-wall { stroke: rgb(var(--lens-ink) / 0.3); stroke-width: 1; stroke-dasharray: 2 4; }
+.pet-map-home { fill: var(--lens-accent-ui); }

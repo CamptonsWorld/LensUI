@@ -140,6 +140,8 @@ pub const FIELDS: &[(&str, &str, &str, &str)] = &[
     ("pet.zoom", "Pet size", "Whole-number zoom on top of your display scaling, 1 to 4; 0 picks it for you.", r#"{"minimum":0,"maximum":4}"#),
     ("pet.sounds", "Pet sounds", "Small sounds from the pet. Off by default.", r#"{}"#),
     ("pet.speech", "Pet speech", "A one-line bubble over the pet with what Lens Magic is doing, like Needs your OK. Off by default.", r#"{}"#),
+    ("pet.layer", "Pet layer", "Where the pet sits among windows: Free (in front of apps, and it can tuck behind the Dock), In front (always in front of the Dock) or Over everything (also over Lens's pop-outs and other overlays).", r#"{"enum":["free","front","top"]}"#),
+    ("pet.roamer", "Who roams", "Who walks your desktop: your pet, or the Lens orb.", r#"{"enum":["pet","orb"]}"#),
     ("pet.displays", "Pet displays", "At Showtime the pet may visit every display, or stay on the main display.", r#"{"enum":["home","all"]}"#),
     ("selectionBar.enabled", "Selection bar", "Shows the Magic selection bar after you select text: Cut, Copy, Paste, Magic Search and your actions. Off by default.", r#"{}"#),
     ("selectionBar.labels", "Button labels", "Icons only, labels on hover, or always labels on the selection bar.", r#"{"enum":["off","hover","always"]}"#),

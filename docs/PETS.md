@@ -33,7 +33,22 @@ Lens calms your pet down by itself. In a full-screen app, a game, a presentation
 - **Click** it for its menu: **Chat with <name>**, pet it, **Settle down** (one level quieter for 30 minutes), **Put away**, **Pet maker**, and **Ask Lens Magic** when the pet shows what Lens Magic is doing.
 - **Pet speech** (off by default) adds a one-line bubble for what Lens Magic is doing. It never shows file names, web addresses or code.
 
-The pet only catches clicks on itself. Everywhere else your clicks go straight through. It never takes the keyboard focus, and it never appears in screenshots, recordings or screen shares.
+The pet only catches clicks on itself. Everywhere else your clicks go straight through. It never takes the keyboard focus, and it never appears in screenshots, recordings or screen shares (except while the Pet lab is open).
+
+## Where it goes
+
+- **Who roams** (Settings › Pets › How lively): your pet, or the **Lens orb**. The orb rolls along, hops onto windows, squashes when it lands and tucks behind the Dock like a pet does.
+- **Layer**: **Free** (the default) keeps it in front of your apps, and now and then it slips behind the Dock, peeks over the edge and pops up onto it. **In front** keeps it in front of the Dock too. **Over everything** puts it over Lens's pop-outs and other always-on-top overlays as well. Games and full screen apps still hide it.
+
+## Pet lab
+
+**Settings › Pets › Open Pet lab** takes your pet to a display you pick (a second monitor works well) and lets you try everything:
+
+- every move on a button: **Hop on the Dock**, **Behind the Dock**, **Climb a window**, **Walk across**, **Run across**, **Drop from the top**, **Nap**, **Wave**, **Go home**;
+- **Who roams**, **Layer** and **How lively**, one tap each;
+- **Show the map**: lines for everything the pet can stand on (the Dock, the Top Bar, window tops, the ground) and the window sides it can climb.
+
+The lab panel is a window too, so your pet can stand on it and climb it. While the lab is open the pet shows in screenshots and recordings, so you can capture what it does. Close the lab and the pet goes back to its own display and out of screenshots again. Moves play out at any level, then the pet's level takes over again.
 
 ## Chat with your pet
 
@@ -51,7 +66,7 @@ Pets are saved in `%APPDATA%\LensUI\pets\`.
 
 ## Pets made by apps you've connected
 
-Apps connected to Lens over MCP, such as Claude Desktop or Claude Code, can make a pet for you with the `lens_pet_create` tool ("make me a desktop pet that looks like my dog"). The pet waits in Settings › Pets as a preview until you press **Keep** or **Discard**. An app can never replace your pet by itself. Apps learn the format, and how to make a whole set of poses in Lens's style, from [pet.md](pet.md), which Lens also serves as the `lens://pet/spec` resource. You can paste pet.md into any chat and ask for a pet. Apps can also talk to you through the pet chat with `lens_pet_say` and read your answers with `lens_pet_listen`. See [MCP.md](MCP.md).
+Apps connected to Lens over MCP, such as Claude Desktop or Claude Code, can make a pet for you with the `lens_pet_create` tool ("make me a desktop pet that looks like my dog"). The pet waits in Settings › Pets as a preview until you press **Keep** or **Discard**. An app can never replace your pet by itself. Apps learn the format, and how to make a whole set of poses in Lens's style, from [pet.md](pet.md), which Lens also serves as the `lens://pet/spec` resource. You can paste pet.md into any chat and ask for a pet. Apps can also talk to you through the pet chat with `lens_pet_say` and read your answers with `lens_pet_listen`, and ask the pet for one move with `lens_pet_do`. See [MCP.md](MCP.md).
 
 ## Plan
 

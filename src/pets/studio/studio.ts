@@ -50,6 +50,8 @@ export function petSettingsOf(saved: Partial<PetSettings> | null | undefined): P
     level: PET_LEVELS.includes(s.level as PetLevel) ? (s.level as PetLevel) : DEFAULT_PET_SETTINGS.level,
     zoom: Math.max(0, Math.min(4, Math.round(Number(s.zoom ?? 0)) || 0)),
     displays: s.displays === "all" ? "all" : "home",
+    layer: s.layer === "front" || s.layer === "top" ? s.layer : "free",
+    roamer: s.roamer === "orb" ? "orb" : "pet",
   };
 }
 

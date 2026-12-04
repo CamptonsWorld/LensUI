@@ -73,7 +73,7 @@
     "Clipboard": 10,
     "Command & Shelf": 1,
     "Desktop": 1,
-    "Desktop pet": 12,
+    "Desktop pet": 14,
     "Do Not Disturb": 3,
     "Dock": 28,
     "Hot corners": 8,
@@ -97,7 +97,7 @@
     "Window styling": 9,
     "Workspaces & tiling": 10
   },
-  "count": 257,
+  "count": 259,
   "entries": [
     {
       "capability": "change_settings",
@@ -2370,6 +2370,27 @@
     {
       "capability": "change_settings",
       "category": "Desktop pet",
+      "default": "free",
+      "description": "Where the pet sits among windows: Free (in front of apps, and it can tuck behind the Dock), In front (always in front of the Dock) or Over everything (also over Lens's pop-outs and other overlays).",
+      "example": "{\"args\":{\"changes\":{\"pet.layer\":\"front\"}},\"tool\":\"lens_set\"}",
+      "label": "Pet layer",
+      "path": "pet.layer",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "enum": [
+          "free",
+          "front",
+          "top"
+        ],
+        "maxLength": 400,
+        "type": "string"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_settings",
+      "category": "Desktop pet",
       "default": "passive",
       "description": "How much of the pet you see: Off, Resting (sits still), Passive (small life at home), Lively (walks along the Dock, Top Bar and windows) or Showtime (roams and plays).",
       "example": "{\"args\":{\"changes\":{\"pet.level\":\"off\"}},\"tool\":\"lens_set\"}",
@@ -2417,6 +2438,26 @@
       "risk": "low",
       "schema": {
         "type": "boolean"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_settings",
+      "category": "Desktop pet",
+      "default": "pet",
+      "description": "Who walks your desktop: your pet, or the Lens orb.",
+      "example": "{\"args\":{\"changes\":{\"pet.roamer\":\"orb\"}},\"tool\":\"lens_set\"}",
+      "label": "Who roams",
+      "path": "pet.roamer",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "enum": [
+          "pet",
+          "orb"
+        ],
+        "maxLength": 400,
+        "type": "string"
       },
       "store": "config"
     },
@@ -4529,6 +4570,11 @@
       "capability": "read_settings",
       "description": "Returns the messages the user typed to connected apps in the pet chat since you last listened (oldest first). With wait (1-20 seconds) Lens holds the call until a new message arrives or the time is up. These are the user's own words.",
       "name": "lens_pet_listen"
+    },
+    {
+      "capability": "read_settings",
+      "description": "Asks the desktop pet to do one move now: dock (hop onto the Dock), tuck (go behind the Dock, then pop up onto it), climb (the nearest window side), walk, run, fall (drop from the top of the screen), sleep, wave or home. The move plays out even at a quiet level, then the pet's level takes over again. Handy with the Pet lab open, where the pet also shows in screenshots.",
+      "name": "lens_pet_do"
     }
   ]
 }

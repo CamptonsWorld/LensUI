@@ -10,7 +10,7 @@
 import type { MagicPresence, PetEnv, PetLevel, PetPose, PetSettings, PetSpec, PetWorld, Rect } from "../types";
 import { generateFrames } from "../art/generate";
 import { petZoom } from "../art/render";
-import { newPetState, petRng, step, type PetState, type Rng } from "../life/behaviour";
+import { command, newPetState, petRng, step, type PetCommand, type PetState, type Rng } from "../life/behaviour";
 import { bubbleText, MAGIC_STALE_MS, magicPose } from "../life/magicLink";
 import { effectiveLevel, LEVEL_BUDGET, type EffectiveLevel, type Visibility } from "../life/visibility";
 import { worldFrom, type Box } from "../life/world";
@@ -77,6 +77,8 @@ export interface DeskFrame {
   bubble: string | null;
   /** "Needs your OK": the one nudge. */
   ask: boolean;
+  /** Behind the Dock: the window asks to sit under the Dock's (pet_layer). */
+  behind: boolean;
 }
 
 export interface Desk {
@@ -90,6 +92,9 @@ export interface Desk {
   /** Which frame of a looping pose shows `ms` in. The surface passes render.ts frameAt (it knows painted
    *  sheets); the default reads the generated holds, so tests need no canvas. */
   frameOf: FrameOf;
+  /** The world and box of the last tick, so a move asked for between ticks (deskCommand) knows the floors. */
+  lastWorld?: PetWorld;
+  lastBox?: Box;
 }
 
 export type FrameOf = (spec: PetSpec, pose: PetPose, ms: number) => number;
@@ -195,13 +200,21 @@ export function deskBox(spec: PetSpec, scale: number, zoomSetting: number): { zo
 function boxAt(s: PetState, spec: PetSpec, scale: number, zoom: number): { draw: { x: number; y: number }; box: Rect } {
   const dev = spec.size * zoom;
   const x = Math.round(s.x * scale - dev / 2);
-  const y = Math.round(s.y * scale) - dev;
+  const y = Math.round((s.y - (s.peek ?? 0)) * scale) - dev;
   return { draw: { x, y }, box: { x: x / scale, y: y / scale, w: dev / scale, h: dev / scale } };
 }
 
 const NOTHING = (level: EffectiveLevel, vis: Visibility): DeskFrame => ({
-  level, vis, draw: null, box: null, fps: 0, sleepMs: Infinity, bubble: null, ask: false,
+  level, vis, draw: null, box: null, fps: 0, sleepMs: Infinity, bubble: null, ask: false, behind: false,
 });
+
+/** A move someone asked for (Pet lab, lens_pet_do). False before the first tick or when the move can't happen. */
+export function deskCommand(desk: Desk, cmd: PetCommand): boolean {
+  if (!desk.state || !desk.lastWorld) return false;
+  const r = command(desk.state, cmd, desk.lastWorld, desk.lastBox, desk.rng);
+  if (r.ok) desk.state = r.state;
+  return r.ok;
+}
 
 /**
  * One tick: advance the pet from the last tick to facts.now and say what to draw. Off and hidden draw nothing,
@@ -223,6 +236,8 @@ export function tickDesk(desk: Desk, facts: DeskFacts, pointer: DeskPointer = {}
   const magic = settings.magicBody ? facts.magic : null;
 
   if (!desk.state) desk.state = newPetState(world, box);
+  desk.lastWorld = world;
+  desk.lastBox = box;
   const gap = desk.last === null ? 0 : Math.max(0, now - desk.last);
   desk.last = now;
 
@@ -249,6 +264,7 @@ export function tickDesk(desk: Desk, facts: DeskFacts, pointer: DeskPointer = {}
       released: first && !!pointer.released,
       now,
       box,
+      tuck: settings.layer === "free",
     }, desk.rng);
     walk -= dt;
     first = false;
@@ -260,7 +276,7 @@ export function tickDesk(desk: Desk, facts: DeskFacts, pointer: DeskPointer = {}
   const held = still && HELD_AT_REST.has(s.pose);
   const frame = held ? 0 : desk.frameOf(desk.spec, s.pose, s.poseT);
   const at = boxAt(s, desk.spec, scale, zoom);
-  const moving = s.held || s.climbing || !s.onFloor || s.vx !== 0;
+  const moving = s.held || s.climbing || !s.onFloor || s.vx !== 0 || s.force > 0 || s.intent === "tucked";
   const fps = moving || s.oneShot ? budget.fpsMoving : budget.fpsStill;
 
   // The loop may sleep when the picture can't change by itself: a held pose, standing, nothing playing.
@@ -283,6 +299,7 @@ export function tickDesk(desk: Desk, facts: DeskFacts, pointer: DeskPointer = {}
     sleepMs,
     bubble,
     ask: vis.ask && mp === "ask",
+    behind: s.behind,
   };
 }
 
