@@ -1,0 +1,4 @@
+/* The Lens orb at the far left of the Top Bar (src/topbar/LensOrbButton.tsx). */
+.lob-btn { position: relative; height: 22px; padding: 0 6px; margin-right: 2px; }
+.lob-orb { position: relative; display: block; width: 17px; height: 17px; border-radius: 50%; overflow: hidden; --lc-bezel: 1px; }
+.lob-btn:focus-visible { outline: 2px solid var(--lens-accent); outline-offset: 1px; }

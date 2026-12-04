@@ -136,7 +136,7 @@ root:
 | `dock` | `DockSurface.tsx` root |
 | `dock.search` | Dock search / Ask field |
 | `topbar` | `TopBarSurface.tsx` root |
-| `topbar.magic` | The Lens Magic orb on the top bar (replaced the "?" in 0.6); its flyout links to the Guide (docs/LENS_MAGIC.md) |
+| `topbar.orb` | The Lens orb at the far left of the top bar: click opens the Dashboard (Ask Lens, your apps and widgets), right-click opens the Lens menu (docs/plans/lens-menu.md) |
 | `palette` | `CommandPaletteSurface.tsx` input |
 | `command` | `src/command/CommandSurface.tsx` input |
 | `mini` | Mini root in `CommandSurface` when `layout === "mini"` |

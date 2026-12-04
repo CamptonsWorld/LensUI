@@ -75,8 +75,10 @@ const surfaces: Record<string, React.LazyExoticComponent<React.ComponentType>> =
   snip: lazy(() => import("./snip/SnipSurface").then((m) => ({ default: m.SnipSurface }))),
   // Magic right-click window at the pointer (docs/MAGIC.md).
   magic: lazy(() => import("./magic/MagicSurface").then((m) => ({ default: m.MagicSurface }))),
-  // Magic Dashboard (docs/plans/MAGIC_WAVES.md; only opened while magicWaves.dashboard is on).
+  // The Dashboard: the Top Bar's Lens orb opens it (docs/DASHBOARD.md).
   dashboard: lazy(() => import("./dashboard/DashboardWindow").then((m) => ({ default: m.DashboardWindow }))),
+  // The Lens menu: right-click on the Top Bar's Lens orb (docs/plans/lens-menu.md).
+  lensmenu: lazy(() => import("./lensmenu/LensMenu").then((m) => ({ default: m.LensMenu }))),
   // Desktop widgets host (only built while magicWaves.desktopWidgets is on; docs/features/desktop-widgets.md).
   deskwidgets: lazy(() => import("./deskwidgets/DeskWidgetsSurface").then((m) => ({ default: m.DeskWidgetsWindow }))),
   // Magic Start (wave M4; only opened while magicWaves.startButton is on).

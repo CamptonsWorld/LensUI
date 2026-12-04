@@ -1,7 +1,8 @@
-//! Magic Dashboard window (docs/plans/MAGIC_WAVES.md §4, wave M1). A slim, full-height panel at
-//! the right edge of the monitor under the pointer. It exists only while `magicWaves.dashboard`
-//! is on: every command here refuses (or does nothing) when the flag is off, and the window is
-//! built on first open, never at start-up. Nothing here touches the network.
+//! The Dashboard window (docs/DASHBOARD.md, docs/plans/lens-menu.md). A slim, full-height panel at
+//! the left edge of the monitor under the pointer, right under the Top Bar's Lens orb, which opens
+//! it. Your apps, your widgets and Ask Lens are always there; the Magic lanes (Inbox, Feeds,
+//! Today…) join them while `magicWaves.dashboard` is on. The window is built on first open, never
+//! at start-up. Nothing here touches the network.
 use crate::AppState;
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State};
 
@@ -13,18 +14,19 @@ pub(crate) const PANEL_W: f64 = 440.0;
 /// Gap from the work area's edges, in logical pixels.
 pub(crate) const MARGIN: f64 = 8.0;
 
-/// Where the panel goes on a monitor's work area (all physical pixels): right edge, full height
-/// minus the margins, never wider than the work area.
+/// Where the panel goes on a monitor's work area (all physical pixels): left edge, under the orb,
+/// full height minus the margins, never wider than the work area.
 pub(crate) fn panel_rect(work: (i32, i32, u32, u32), scale: f64) -> (i32, i32, u32, u32) {
     let (wx, wy, ww, wh) = work;
     let scale = if scale.is_finite() && scale > 0.0 { scale } else { 1.0 };
     let m = (MARGIN * scale).round() as i32;
     let w = ((PANEL_W * scale).round() as i32).min(ww as i32 - 2 * m).max(1);
     let h = (wh as i32 - 2 * m).max(1);
-    (wx + ww as i32 - w - m, wy + m, w as u32, h as u32)
+    (wx + m, wy + m, w as u32, h as u32)
 }
 
-fn enabled(state: &AppState) -> bool {
+/// Whether the Magic lanes are on (`magicWaves.dashboard`). The Dashboard itself always opens.
+fn lanes_on(state: &AppState) -> bool {
     state.config.lock().map(|c| c.magic_waves.dashboard).unwrap_or(false)
 }
 
@@ -60,21 +62,19 @@ fn place(app: &AppHandle, win: &tauri::WebviewWindow) {
     let _ = win.set_position(PhysicalPosition::new(x, y));
 }
 
-/// Whether the Dashboard can be opened (the flag is on). Command uses it to offer `/dashboard`.
+/// Whether the Dashboard can be opened. Always: it holds your apps and widgets now, and the orb
+/// opens it. Command still asks, so older builds that gated it keep working.
 #[tauri::command]
 pub(crate) fn dashboard_available(state: State<AppState>) -> bool {
-    enabled(&state)
+    let _ = lanes_on(&state);
+    true
 }
 
-/// Opens the Dashboard (the Top Bar button and Command call this). Refuses while the flag is off.
+/// Opens the Dashboard (the Top Bar's Lens orb and Command call this).
 /// The window is built and shown on a thread of its own: building a webview on the IPC thread
 /// that is waiting for it can hang on Windows (the Magic window does the same).
 #[tauri::command]
 pub(crate) fn open_dashboard(app: AppHandle) -> Result<(), String> {
-    if !enabled(&app.state::<AppState>()) {
-        eprintln!("[Lens UI] dashboard: open refused (magicWaves.dashboard is off)");
-        return Err("Turn on the Magic Dashboard first (Settings › Help & Feedback › Magic (preview)).".into());
-    }
     std::thread::spawn(move || {
         if let Err(e) = show_dashboard(&app) {
             eprintln!("[Lens UI] dashboard: open failed ({e})");
@@ -184,12 +184,8 @@ pub(crate) fn on_flag_changed(app: &AppHandle, was: bool, now: bool) {
                 }
             }
         });
-    } else if was && !now {
-        if let Some(w) = app.get_webview_window(LABEL) {
-            let _ = w.hide();
-            eprintln!("[Lens UI] dashboard: hidden (the Magic Dashboard was turned off)");
-        }
     }
+    // Turning the lanes off leaves the Dashboard open: it still holds your apps and widgets.
 }
 
 /// Hides the Dashboard (×, Esc, focus moving to another app, the flag turned off). Safe to call
@@ -209,10 +205,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn panel_sits_at_the_right_edge_full_height() {
+    fn panel_sits_at_the_left_edge_full_height() {
         let (x, y, w, h) = panel_rect((0, 0, 1920, 1040), 1.0);
         assert_eq!((w, h), (440, 1024));
-        assert_eq!((x, y), (1920 - 440 - 8, 8));
+        assert_eq!((x, y), (8, 8));
     }
 
     #[test]
@@ -220,7 +216,7 @@ mod tests {
         let (x, y, w, h) = panel_rect((1920, 40, 2560, 1400), 1.5);
         assert_eq!(w, 660);
         assert_eq!(h, 1400 - 24);
-        assert_eq!(x, 1920 + 2560 - 660 - 12);
+        assert_eq!(x, 1920 + 12);
         assert_eq!(y, 40 + 12);
     }
 
