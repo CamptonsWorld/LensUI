@@ -7,12 +7,18 @@
 //! `font`, `websocket`, `ping`, `object`, `other`, with `~` negations), `domain=a|~b`,
 //! `match-case` and `important`.
 //!
-//! Skipped (counted in `Stats::skipped`): cosmetic and HTML filters (`##`, `#@#`, `#?#`, `#$#`,
-//! `$$`), regular-expression filters, and any rule with an option this matcher doesn't understand
-//! (`redirect`, `csp`, `removeparam`, `popup`, `document`, …). Skipping a rule can only mean
-//! Lens blocks less than the list intended, never more.
+//! Element hiding (cosmetic rules): `##selector`, `a.com,~b.a.com##selector` and `#@#`
+//! exceptions become a style sheet for each page (`Engine::cosmetic_css`). Generic selectors are
+//! capped at `MAX_GENERIC` (the first ones in list order: EasyList keeps its general rules near
+//! the top) and site selectors at `MAX_SPECIFIC`, so memory stays bounded.
+//!
+//! Skipped (counted in `Stats::skipped`): extended cosmetic, HTML and scriptlet filters (`#?#`,
+//! `#$#`, `#%#`, `$$`, procedural selectors like `:has-text()`), regular-expression filters, and
+//! any rule with an option this matcher doesn't understand (`redirect`, `csp`, `removeparam`,
+//! `popup`, `document`, …). Skipping a rule can only mean Lens blocks less than the list
+//! intended, never more.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 /// What the page asked for, as far as filter lists care.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -98,6 +104,50 @@ pub struct Stats {
     pub rules: usize,
     pub exceptions: usize,
     pub skipped: usize,
+    /// Element-hiding rules and their exceptions kept.
+    pub cosmetic: usize,
+}
+
+/// Generic element-hiding selectors kept (EasyList has a few thousand).
+pub const MAX_GENERIC: usize = 6_000;
+/// Site-specific (host, selector) pairs kept.
+pub const MAX_SPECIFIC: usize = 80_000;
+/// Selectors per CSS rule: Chromium drops a whole rule when one selector in it is invalid, so one
+/// bad selector costs a group, not the whole sheet.
+pub const CSS_GROUP: usize = 500;
+
+/// YouTube's ad slots, hidden on youtube.com whatever the lists say (they change often there).
+/// The video player itself is left alone: hiding parts of it breaks playback.
+pub const YOUTUBE_ADS: &[&str] = &[
+    "ytd-ad-slot-renderer",
+    "#player-ads",
+    "#masthead-ad",
+    "ytd-promoted-sparkles-web-renderer",
+    "ytd-promoted-video-renderer",
+    "ytd-display-ad-renderer",
+    "ytd-in-feed-ad-layout-renderer",
+    "ytd-banner-promo-renderer",
+    "ytd-statement-banner-renderer",
+    "ytd-companion-slot-renderer",
+    "ytd-rich-item-renderer:has(> #content > ytd-ad-slot-renderer)",
+    "ytd-engagement-panel-section-list-renderer[target-id=\"engagement-panel-ads\"]",
+    ".ytp-ad-overlay-container",
+    ".ytp-ad-image-overlay",
+    "ytm-promoted-sparkles-web-renderer",
+];
+
+/// Element-hiding rules, compiled.
+#[derive(Debug, Default)]
+struct Cosmetic {
+    /// `##sel` for every site (sorted, deduplicated).
+    generic: BTreeSet<String>,
+    /// `#@#sel`: generic selectors no site hides.
+    generic_except: HashSet<String>,
+    /// `host##sel`, by host.
+    by_host: HashMap<String, Vec<String>>,
+    /// `host#@#sel` (and `~host` in a hiding rule), by host.
+    except_by_host: HashMap<String, HashSet<String>>,
+    specific: usize,
 }
 
 /// A compiled set of rules. Rules are indexed by a token so a request checks a handful of
@@ -106,6 +156,7 @@ pub struct Stats {
 pub struct Engine {
     block: Bucket,
     allow: Bucket,
+    cosmetic: Cosmetic,
     pub stats: Stats,
 }
 
@@ -235,6 +286,13 @@ impl Engine {
                     self.stats.rules += 1;
                     self.block.add(r);
                 }
+                Parsed::Cosmetic(c) => {
+                    if self.add_cosmetic(c) {
+                        self.stats.cosmetic += 1;
+                    } else {
+                        self.stats.skipped += 1;
+                    }
+                }
                 Parsed::Skipped => self.stats.skipped += 1,
                 Parsed::Comment => {}
             }
@@ -267,12 +325,154 @@ impl Engine {
         }
         Some(&hit.text)
     }
+
+    /// Files one element-hiding rule. False when it can't be used or a cap is reached.
+    fn add_cosmetic(&mut self, c: CosmeticRule) -> bool {
+        let m = &mut self.cosmetic;
+        let includes: Vec<&String> = c.domains.iter().filter(|(_, not)| !not).map(|(d, _)| d).collect();
+        let excludes: Vec<&String> = c.domains.iter().filter(|(_, not)| *not).map(|(d, _)| d).collect();
+        if c.exception {
+            if c.domains.is_empty() {
+                m.generic_except.insert(c.selector);
+                return true;
+            }
+            // Only the named hosts count; `~host` in an exception adds nothing Lens uses.
+            if includes.is_empty() || m.specific + includes.len() > MAX_SPECIFIC {
+                return false;
+            }
+            for d in includes {
+                m.except_by_host.entry(d.clone()).or_default().insert(c.selector.clone());
+                m.specific += 1;
+            }
+            return true;
+        }
+        if m.specific + includes.len() + excludes.len() > MAX_SPECIFIC {
+            return false;
+        }
+        if includes.is_empty() {
+            // Generic, perhaps with sites where it doesn't apply.
+            if !m.generic.contains(&c.selector) {
+                if m.generic.len() >= MAX_GENERIC {
+                    return false;
+                }
+                m.generic.insert(c.selector.clone());
+            }
+        } else {
+            for d in &includes {
+                let v = m.by_host.entry((*d).clone()).or_default();
+                if !v.contains(&c.selector) {
+                    v.push(c.selector.clone());
+                    m.specific += 1;
+                }
+            }
+        }
+        // `~sub.site` turns the selector off there, generic copies included: hiding less, never more.
+        for d in excludes {
+            m.except_by_host.entry(d.clone()).or_default().insert(c.selector.clone());
+            m.specific += 1;
+        }
+        true
+    }
+
+    /// The style sheet that hides ad elements on a page at `host`: the generic selectors minus
+    /// exceptions, plus the host's own (and its parent domains'), plus YouTube's ad slots on
+    /// youtube.com. `CSS_GROUP` selectors to a rule. Empty when there's nothing to hide.
+    pub fn cosmetic_css(&self, host: &str) -> String {
+        let host = host.trim().trim_end_matches('.').to_ascii_lowercase();
+        let m = &self.cosmetic;
+        let suffixes = host_suffixes(&host);
+        let mut except: HashSet<&str> = m.generic_except.iter().map(String::as_str).collect();
+        for h in &suffixes {
+            if let Some(x) = m.except_by_host.get(*h) {
+                except.extend(x.iter().map(String::as_str));
+            }
+        }
+        let site: Vec<&str> = suffixes.iter().filter_map(|h| m.by_host.get(*h)).flatten().map(String::as_str).collect();
+        let youtube: &[&str] = if host_in(&host, &["youtube.com".to_string()]) { YOUTUBE_ADS } else { &[] };
+        let mut seen: HashSet<&str> = HashSet::new();
+        let sels: Vec<&str> = m.generic.iter().map(String::as_str).chain(site).chain(youtube.iter().copied()).filter(|s| !except.contains(*s) && seen.insert(*s)).collect();
+        sels.chunks(CSS_GROUP).map(|g| format!("{}{{display:none!important}}", g.join(","))).collect::<Vec<_>>().join("\n")
+    }
+}
+
+/// "a.b.example.com" → ["a.b.example.com", "b.example.com", "example.com", "com"].
+fn host_suffixes(host: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    let mut h = host;
+    while !h.is_empty() {
+        out.push(h);
+        match h.find('.') {
+            Some(i) => h = &h[i + 1..],
+            None => break,
+        }
+    }
+    out
+}
+
+#[derive(Debug, PartialEq)]
+struct CosmeticRule {
+    /// (host, negated) from the part before `##`; empty for a generic rule.
+    domains: Vec<(String, bool)>,
+    selector: String,
+    exception: bool,
 }
 
 enum Parsed {
     Rule(Rule, bool),
+    Cosmetic(CosmeticRule),
     Skipped,
     Comment,
+}
+
+/// Procedural and action pseudo-classes from extended syntaxes. They aren't CSS, so a browser
+/// would drop the whole group they sit in.
+const NOT_CSS: &[&str] = &[
+    ":-abp-", ":has-text(", ":contains(", ":xpath(", ":matches-css", ":upward(", ":remove(", ":style(", ":matches-path(", ":min-text-length(", ":watch-attr(", ":others(", ":matches-attr(", ":matches-prop(", ":nth-ancestor(", ":if(", ":if-not(", ":remove-attr(", ":remove-class(",
+];
+
+/// A selector Lens can put in a style sheet without it escaping its rule.
+fn css_selector_ok(sel: &str) -> bool {
+    if sel.is_empty() || sel.len() > 1000 || sel.starts_with('+') || sel.starts_with('^') || sel.ends_with('\\') {
+        return false;
+    }
+    if sel.contains(['{', '}', '\n', '\r']) || sel.contains("/*") || sel.contains("*/") {
+        return false;
+    }
+    let l = sel.to_ascii_lowercase();
+    !NOT_CSS.iter().any(|p| l.contains(p))
+}
+
+/// `domains##selector` or `domains#@#selector`. None when the rule can't be used.
+fn parse_cosmetic(line: &str) -> Option<CosmeticRule> {
+    let (at, len, exception) = match (line.find("#@#"), line.find("##")) {
+        (Some(e), Some(h)) if h < e => (h, 2, false),
+        (Some(e), _) => (e, 3, true),
+        (None, Some(h)) => (h, 2, false),
+        (None, None) => return None,
+    };
+    let selector = line[at + len..].trim();
+    if !css_selector_ok(selector) {
+        return None;
+    }
+    let mut domains = Vec::new();
+    let head = line[..at].trim();
+    if !head.is_empty() {
+        for d in head.split(',') {
+            let d = d.trim().to_ascii_lowercase();
+            let (not, name) = match d.strip_prefix('~') {
+                Some(n) => (true, n.to_string()),
+                None => (false, d),
+            };
+            let name = name.trim_end_matches('.').to_string();
+            // `google.*`, regexes and the like aren't hosts this matcher knows. Dropping one could
+            // turn a site rule into a generic one, so the whole rule is skipped instead.
+            if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-' || c == '_') {
+                return None;
+            }
+            domains.push((name, not));
+        }
+    }
+    Some(CosmeticRule { domains, selector: selector.to_string(), exception })
 }
 
 fn parse_line(raw: &str) -> Parsed {
@@ -280,9 +480,16 @@ fn parse_line(raw: &str) -> Parsed {
     if line.is_empty() || line.starts_with('!') || line.starts_with('[') {
         return Parsed::Comment;
     }
-    // Cosmetic, HTML and scriptlet filters: not network rules.
-    if line.contains("##") || line.contains("#@#") || line.contains("#?#") || line.contains("#$#") || line.contains("$$") || line.contains("#%#") {
+    // Extended cosmetic, HTML and scriptlet filters: not supported.
+    if ["#?#", "#$#", "#%#", "#@?#", "#@$#", "#@%#", "$$", "$@$"].iter().any(|m| line.contains(m)) {
         return Parsed::Skipped;
+    }
+    // Element hiding.
+    if line.contains("##") || line.contains("#@#") {
+        return match parse_cosmetic(line) {
+            Some(c) => Parsed::Cosmetic(c),
+            None => Parsed::Skipped,
+        };
     }
     let (exception, body) = match line.strip_prefix("@@") {
         Some(b) => (true, b),
@@ -501,8 +708,90 @@ example.com##.ad-banner\n\
     fn parses_and_skips_what_it_does_not_understand() {
         let e = Engine::parse(LIST);
         assert_eq!(e.stats.exceptions, 2);
-        assert_eq!(e.stats.skipped, 3, "cosmetic, regex and redirect rules are skipped");
+        assert_eq!(e.stats.skipped, 2, "regex and redirect rules are skipped");
         assert_eq!(e.stats.rules, 8);
+        assert_eq!(e.stats.cosmetic, 1, "the element-hiding rule is kept");
+    }
+
+    const HIDING: &str = "##.ad-box\n\
+##div[id^=\"google_ads_\"]\n\
+##.ad-box\n\
+news.test##.promo\n\
+news.test,shop.test##.sponsored\n\
+~safe.test##.generic-but-not-there\n\
+news.test,~sports.news.test##.wide\n\
+#@#.never-hidden\n\
+##.never-hidden\n\
+news.test#@#.ad-box\n\
+example.test#?#.ad:-abp-has(.x)\n\
+example.test#$#.ad { color: red }\n\
+example.test#%#//scriptlet('abort')\n\
+example.test$$script[tag-content=\"ad\"]\n\
+##.x:has-text(Sponsored)\n\
+##.evil{background:url(x)}\n\
+google.*##.wildcard-site\n\
+||ads.example^\n";
+
+    #[test]
+    fn parses_element_hiding_and_skips_extended_syntax() {
+        let e = Engine::parse(HIDING);
+        assert_eq!(e.stats.rules, 1);
+        assert_eq!(e.stats.cosmetic, 10);
+        assert_eq!(e.stats.skipped, 7, "#?#, #$#, #%#, $$, procedural, CSS escape and wildcard sites");
+        assert_eq!(parse_cosmetic("a.test,~b.a.test##.x"), Some(CosmeticRule { domains: vec![("a.test".into(), false), ("b.a.test".into(), true)], selector: ".x".into(), exception: false }));
+        assert_eq!(parse_cosmetic("a.test#@#.x").map(|c| c.exception), Some(true));
+        assert_eq!(parse_cosmetic("##"), None, "an empty selector");
+    }
+
+    #[test]
+    fn cosmetic_css_joins_generic_site_and_exceptions() {
+        let e = Engine::parse(HIDING);
+        let other = e.cosmetic_css("www.other.test");
+        assert!(other.ends_with("{display:none!important}"));
+        assert!(other.contains(".ad-box") && other.contains("div[id^=\"google_ads_\"]") && other.contains(".generic-but-not-there"));
+        assert!(!other.contains(".promo") && !other.contains(".sponsored"), "site rules stay on their site");
+        assert!(!other.contains(".never-hidden"), "#@# turns a generic selector off everywhere");
+        assert_eq!(other.matches(".ad-box").count(), 1, "deduplicated");
+
+        let news = e.cosmetic_css("www.news.test");
+        assert!(news.contains(".promo") && news.contains(".sponsored") && news.contains(".wide"), "subdomains get the site's rules");
+        assert!(!news.contains(".ad-box"), "news.test#@# turns it off there");
+        assert!(!e.cosmetic_css("sports.news.test").contains(".wide"), "~sub.site is left out");
+        assert!(e.cosmetic_css("shop.test").contains(".sponsored"));
+        assert!(!e.cosmetic_css("safe.test").contains(".generic-but-not-there"));
+        assert!(!other.contains("evil") && !other.contains("wildcard-site") && !other.contains("has-text"));
+        assert_eq!(Engine::default().cosmetic_css("site.test"), "", "nothing to hide");
+    }
+
+    #[test]
+    fn youtube_ad_slots_only_on_youtube() {
+        let e = Engine::default();
+        let yt = e.cosmetic_css("www.youtube.com");
+        for s in ["ytd-ad-slot-renderer", "#player-ads", "ytd-promoted-sparkles-web-renderer", ".ytp-ad-overlay-container"] {
+            assert!(yt.contains(s), "{s}");
+        }
+        assert!(e.cosmetic_css("m.youtube.com").contains("ytd-ad-slot-renderer"));
+        assert_eq!(e.cosmetic_css("notyoutube.com"), "");
+        let allowed = Engine::parse("youtube.com#@##player-ads");
+        assert!(!allowed.cosmetic_css("www.youtube.com").contains("#player-ads"), "list exceptions still apply");
+    }
+
+    #[test]
+    fn cosmetic_css_groups_selectors_and_stays_bounded() {
+        let mut text = String::new();
+        for i in 0..(MAX_GENERIC + 500) {
+            text.push_str(&format!("##.ad-{i}\n"));
+        }
+        for i in 0..1_200 {
+            text.push_str(&format!("site{i}.test##.s\n"));
+        }
+        let e = Engine::parse(&text);
+        assert_eq!(e.stats.skipped, 500, "past the generic cap");
+        let css = e.cosmetic_css("site7.test");
+        let groups: Vec<&str> = css.lines().collect();
+        assert_eq!(groups.len(), (MAX_GENERIC + 1).div_ceil(CSS_GROUP));
+        assert!(groups.iter().all(|g| g.matches(',').count() < CSS_GROUP && g.ends_with("{display:none!important}")));
+        assert!(css.contains(".ad-0,") && !css.contains(".ad-6000") && css.ends_with("\n.s{display:none!important}"));
     }
 
     #[test]

@@ -338,8 +338,17 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
             }
             ok
         })
-        .on_page_load(move |view, payload| {
-            if matches!(payload.event(), PageLoadEvent::Finished) {
+        .on_page_load(move |view, payload| match payload.event() {
+            // A new document (WebView2 ContentLoading): hide ad boxes before the page paints much.
+            PageLoadEvent::Started => {
+                let url = payload.url().to_string();
+                std::thread::spawn(move || {
+                    if let Some(css) = super::blocklist::cosmetic_for(&url) {
+                        let _ = eval_op(&view, json!({ "op": "cosmetic", "css": css }), Duration::from_secs(2));
+                    }
+                });
+            }
+            PageLoadEvent::Finished => {
                 let url = payload.url().to_string();
                 let app = app_load.clone();
                 let tab = tab_load.clone();
@@ -399,6 +408,13 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
 
 fn after_load(app: &AppHandle, tab_id: &str, url: &str, view: Webview) {
     let _ = eval_op(&view, menu_op(), Duration::from_secs(2));
+    // Element hiding, if the early injection at page start didn't take.
+    let hiding = eval_op(&view, json!({ "op": "cosmetic" }), Duration::from_secs(2)).ok().and_then(|v| v.get("on").and_then(Value::as_bool)).unwrap_or(false);
+    if !hiding {
+        if let Some(css) = super::blocklist::cosmetic_for(url) {
+            let _ = eval_op(&view, json!({ "op": "cosmetic", "css": css }), Duration::from_secs(2));
+        }
+    }
     let status = eval_op(&view, json!({ "op": "status" }), Duration::from_secs(2)).unwrap_or(Value::Null);
     let title = status.get("title").and_then(Value::as_str).unwrap_or("").to_string();
     let favicon = status.get("favicon").and_then(Value::as_str).filter(|f| f.starts_with("https://") || f.starts_with("http://")).map(str::to_string);

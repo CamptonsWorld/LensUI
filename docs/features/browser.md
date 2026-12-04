@@ -109,8 +109,10 @@ the headless parity harness or CI's Windows runner, not yet by hand on a real PC
   a page makes through WebView2 `WebResourceRequested` (frames and workers too on runtimes with
   `ICoreWebView2_22`), using EasyList + EasyPrivacy downloaded weekly from easylist.to and Lens's
   built-in host list (always on, works offline). Matcher is Lens's own (`rules.rs`: `||`, `|`,
-  `*`, `^`, `@@`, third-party, types, `domain=`, `important`; cosmetic/regex/redirect rules
-  skipped). Address-bar shield with the page's blocked count; click allows ads on that site
+  `*`, `^`, `@@`, third-party, types, `domain=`, `important`; regex/redirect rules
+  skipped). Element hiding from the same lists (`##`, `#@#`, plus YouTube ad slots on
+  youtube.com) goes into the page as one style sheet through the page agent's `cosmetic` op, at
+  page start and again after load; not on allowed sites or with the switch off. Address-bar shield with the page's blocked count; click allows ads on that site
   (registrable domain) and reloads. **On by default** (IDENTITY "off by default" covers features
   that change Windows or listen; this only changes what Lens Browser's own tabs load). Not run on a
   real PC; cost per request on the UI thread to be measured (BENCHMARKS).
