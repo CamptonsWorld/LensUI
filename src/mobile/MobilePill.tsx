@@ -1,11 +1,14 @@
 // Top Bar indicators for Lens Mobile and camera gestures. Shown only while Lens Mobile is on, or
 // while the camera is open for gestures; one click opens Settings › Lens Mobile, where both can be
-// turned off. The gesture chip also shows what a gesture just did ("Next desktop").
+// turned off. The gesture chip also shows what a gesture just did ("Next desktop"), the moves while
+// Lens is awake and pauses (built from the person's map, src/gestures/catalog.ts) and the volume level
+// while they pinch and slide.
 import React, { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
 import { Camera, Smartphone } from "lucide-react";
 import { EVENT_GESTURE_STATE, EVENT_MOBILE, mobile, type GestureState, type MobileInfo } from "./api";
+import { hintLine, type GestureSettings } from "../gestures/catalog";
 import { oops, quiet } from "../ui/oops";
 import "./mobilePill.css";
 
@@ -14,7 +17,7 @@ const open = () =>
     .then(() => emit("lens://settings-tab", "mobile"))
     .catch(oops("open Lens Mobile settings"));
 
-export const MobilePill: React.FC = () => {
+export const MobilePill: React.FC<{ gestures?: Partial<GestureSettings> | null }> = ({ gestures: g }) => {
   const [info, setInfo] = useState<MobileInfo | null>(null);
   const [gs, setGs] = useState<GestureState>({ watching: false, awake: false });
   const [label, setLabel] = useState<string | null>(null);
@@ -35,6 +38,21 @@ export const MobilePill: React.FC = () => {
       [un, un2].forEach((u) => u.then((f) => f()).catch(quiet));
     };
   }, []);
+  // One line at a time: the level while sliding, what just happened, the hint, or the state.
+  const level = typeof gs.level === "number" ? Math.max(0, Math.min(100, Math.round(gs.level))) : null;
+  const hint = gs.awake && gs.hint && (g?.hints ?? true) ? hintLine({ map: g?.map, flip: g?.flip, off: g?.off ?? [] }) : "";
+  const text = level !== null ? `Volume ${level} %` : (label ?? (hint || (gs.awake ? "Watching" : "Camera")));
+  const kind = level !== null ? "level" : label ? "label" : hint ? "hint" : "state";
+  const aria =
+    level !== null
+      ? `Camera gestures: volume ${level} %. Open settings`
+      : label
+        ? `Camera gestures: ${label}. Open settings`
+        : hint
+          ? `Camera gestures: ${hint}. Open settings`
+          : gs.awake
+            ? "Camera gestures: watching for a gesture. Open settings"
+            : "Camera gestures: the camera is on. Open settings";
   return (
     <>
       {gs.watching && (
@@ -42,10 +60,19 @@ export const MobilePill: React.FC = () => {
           type="button"
           data-weight="medium"
           className={`th-badge lmob-pill lmob-cam ${gs.awake ? "awake" : ""}`}
-          aria-label={gs.awake ? "Camera gestures: watching for a gesture. Open settings" : "Camera gestures: the camera is on. Open settings"}
+          aria-label={aria}
           onClick={open}
         >
-          <Camera size={11} strokeWidth={2.6} aria-hidden /> {label ?? (gs.awake ? "Watching" : "Camera")}
+          <Camera size={11} strokeWidth={2.6} aria-hidden />
+          {/* Keyed by kind so a new kind of line fades in (opacity only); the width just changes. */}
+          <span key={kind} className={`lmob-cam-text is-${kind}`}>
+            {text}
+          </span>
+          {level !== null && (
+            <span className="lmob-cam-level" aria-hidden>
+              <span ref={(el) => el?.style.setProperty("--lmob-level", String(level / 100))} />
+            </span>
+          )}
         </button>
       )}
       {info?.on && (

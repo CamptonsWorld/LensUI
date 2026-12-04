@@ -69,7 +69,7 @@
     "AI access": 18,
     "Alt+drag": 6,
     "Behaviour": 20,
-    "Camera gestures": 4,
+    "Camera gestures": 7,
     "Clipboard": 10,
     "Command & Shelf": 1,
     "Desktop": 1,
@@ -97,7 +97,7 @@
     "Window styling": 9,
     "Workspaces & tiling": 10
   },
-  "count": 258,
+  "count": 261,
   "entries": [
     {
       "capability": "change_settings",
@@ -1808,6 +1808,51 @@
       "risk": "blocked",
       "schema": {
         "type": "boolean"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_settings",
+      "category": "Camera gestures",
+      "default": false,
+      "description": "Sets the flip option under Camera gestures.",
+      "example": "{\"args\":{\"changes\":{\"gestures.flip\":true}},\"tool\":\"lens_set\"}",
+      "label": "Flip",
+      "path": "gestures.flip",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "type": "boolean"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_settings",
+      "category": "Camera gestures",
+      "default": true,
+      "description": "Sets the hints option under Camera gestures.",
+      "example": "{\"args\":{\"changes\":{\"gestures.hints\":false}},\"tool\":\"lens_set\"}",
+      "label": "Hints",
+      "path": "gestures.hints",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "type": "boolean"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_settings",
+      "category": "Camera gestures",
+      "default": {},
+      "description": "Sets the map option under Camera gestures.",
+      "example": "{\"args\":{\"changes\":{\"gestures.map\":{}}},\"tool\":\"lens_set\"}",
+      "label": "Map",
+      "path": "gestures.map",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "type": "object"
       },
       "store": "config"
     },

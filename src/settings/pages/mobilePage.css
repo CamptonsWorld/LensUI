@@ -25,25 +25,28 @@
 .lmob-risk summary { cursor: pointer; }
 .lmob-risk ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; line-height: 1.5; }
 .lmob-error { color: #f87171; margin-top: 8px; }
-.lmob-gestures { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin: 10px 0; }
-.lmob-gesture { display: grid; grid-template-columns: 34px 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center; padding: 10px; border-radius: 12px; background: rgb(255 255 255 / 0.03); border: 1px solid rgb(255 255 255 / 0.07); }
-.lmob-gesture b { font-size: 12px; }
-.lmob-gesture span { grid-column: 2; font-size: 11px; color: var(--lens-text-3, #71717a); line-height: 1.4; }
-.lmob-gi { grid-row: span 2; width: 34px; height: 34px; border-radius: 10px; background: #18181b; position: relative; }
-.lmob-gi::before { content: ""; position: absolute; inset: 9px; border-radius: 50%; border: 2.5px solid #fafafa; }
-.lmob-gi-swipe_left::before, .lmob-gi-swipe_up::before { inset: 16px 7px; border-radius: 2px; border-width: 2px 0 0; }
-.lmob-gi-swipe_up::before { inset: 7px 16px; border-width: 0 0 0 2px; }
-.lmob-gi-pinch::before { inset: 11px; border-radius: 50% 50% 50% 0; }
-.lmob-gi-point::before { inset: 8px 15px; border-radius: 3px; border-width: 2.5px; }
-.lmob-gi-fist::before { inset: 9px; border-radius: 8px; background: #fafafa; }
-.lmob-practice { margin-top: 10px; padding: 12px; border-radius: 14px; border: 1px solid rgb(255 255 255 / 0.08); }
+/* Camera gestures: type and space, no card per gesture, full-strength text (Campton, 2026-12-04). */
+.lmob-gx-intro { color: var(--lens-fg, #fafafa); }
+.lmob-gx-sens { width: 260px; max-width: 100%; }
+/* The row already names it; the bar shows only the value in words (its aria-label keeps the name). */
+.lmob-gx-sens .sh-fill-label { display: none; }
+.lmob-gx { display: grid; margin: 14px 0 4px; }
+.lmob-gx-head { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--lens-fg-2, #e4e4e7); margin: 0 0 4px; }
+.lmob-gx-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; column-gap: 14px; min-height: 48px; padding: 5px 0; }
+.lmob-gx-glyph { display: grid; place-items: center; width: 28px; height: 28px; color: var(--lens-fg, #fafafa); }
+.lmob-gx-text { display: grid; gap: 2px; min-width: 0; }
+.lmob-gx-text b { font-size: 12.5px; font-weight: 600; color: var(--lens-fg, #fafafa); }
+.lmob-gx-text span { font-size: 11.5px; line-height: 1.4; color: var(--lens-fg-2, #e4e4e7); }
+.lmob-gx-pick .sh-select { min-width: 176px; }
+.lmob-practice { margin-top: 14px; padding: 12px 0 0; border-top: 1px solid rgb(var(--lens-ink, 255 255 255) / 0.08); }
 .lmob-practice-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .lmob-practice-head div { display: grid; gap: 3px; }
-.lmob-practice-head b { font-size: 13px; }
+.lmob-practice-head b { font-size: 12.5px; color: var(--lens-fg, #fafafa); }
+.lmob-practice-head span { font-size: 11.5px; line-height: 1.45; color: var(--lens-fg-2, #e4e4e7); }
 .lmob-practice-body { display: flex; gap: 16px; margin-top: 12px; align-items: center; }
-.lmob-skeleton { width: 320px; height: 240px; border-radius: 12px; background: #09090b; border: 1px solid rgb(255 255 255 / 0.08); }
-.lmob-practice-read { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 12px; color: var(--lens-text-3, #71717a); }
-.lmob-practice-read b { color: var(--lens-text, #fafafa); text-transform: capitalize; }
+.lmob-skeleton { width: 320px; height: 240px; border-radius: 12px; background: #09090b; }
+.lmob-practice-read { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 12px; color: var(--lens-fg-2, #e4e4e7); }
+.lmob-practice-read b { color: var(--lens-fg, #fafafa); font-variant-numeric: tabular-nums; }
 .lmob-games { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .lmob-game { display: grid; gap: 4px; text-align: left; padding: 12px; border-radius: 14px; background: rgb(255 255 255 / 0.03); border: 1px solid rgb(255 255 255 / 0.08); color: inherit; font: inherit; cursor: pointer; }
 .lmob-game:hover { border-color: rgb(255 255 255 / 0.2); }

@@ -7,14 +7,20 @@
 //   4 s without a gesture.
 // * Swipes need a fast, mostly straight move of a fifth of the frame; pinches must close AND
 //   open again; point and fist must be held. Thresholds have hysteresis, and every action is
-//   followed by a cooldown, so one move never fires twice.
+//   followed by a cooldown, so one move never fires twice. The hand coming back after a swipe
+//   never counts as the opposite swipe.
+// * The wake palm has to face the camera: a hand seen edge-on (resting on a chin, holding a
+//   cup) doesn't wake Lens.
+// * A pinch that stays closed is a GRAB: "grab" fires, `drag.dy` then follows the hand up and
+//   down (in hand-sizes, so it feels the same near and far), and "release" ends it. A grab
+//   survives a few dropped frames, so a flicker in the tracking doesn't let go.
 // * Directions are the person's own: the camera sees you mirrored, so moving your hand to your
 //   right is "swipe_right" even though it moves left in the image.
 
 export type Pt = [number, number, number];
 export type Hand = Pt[];
 
-export type Gesture = "wake" | "sleep" | "swipe_left" | "swipe_right" | "swipe_up" | "swipe_down" | "pinch" | "point" | "fist";
+export type Gesture = "wake" | "sleep" | "swipe_left" | "swipe_right" | "swipe_up" | "swipe_down" | "pinch" | "grab" | "release" | "point" | "fist";
 
 export type Pose = "palm" | "fist" | "point" | "pinch" | "other";
 
@@ -57,6 +63,11 @@ export function pose(h: Hand, pinched = false): Pose {
   return "other";
 }
 
+/** The palm is turned to the camera: the knuckle row is seen wide, not edge-on. */
+export function palmFacing(h: Hand): boolean {
+  return d(h[5], h[17]) / handSize(h) > 0.5;
+}
+
 /** The middle of the palm, for swipes and for steering in games. */
 export function palmCenter(h: Hand): [number, number] {
   const ids = [0, 5, 9, 13, 17];
@@ -74,7 +85,19 @@ interface Sample {
   t: number;
   x: number;
   y: number;
+  open: boolean;
 }
+
+/** A quick pinch opens again within this; one held longer is a grab. */
+const GRAB_MS = 450;
+/** A grab survives this long without a pinch (or a hand) being seen. */
+const GRAB_DROPOUT_MS = 250;
+/** After a swipe, the opposite swipe is ignored this long: it's the hand going back. */
+const RETURN_MS = 1100;
+/** The hand size the swipe distances were tuned at (a hand at about arm's length). */
+const REF_SIZE = 0.108;
+
+const OPPOSITE: Partial<Record<Gesture, Gesture>> = { swipe_left: "swipe_right", swipe_right: "swipe_left", swipe_up: "swipe_down", swipe_down: "swipe_up" };
 
 export class Classifier {
   awake = false;
@@ -88,6 +111,13 @@ export class Classifier {
   private pinchStart = 0;
   private pinchFrom: [number, number] = [0, 0];
   private lastPose: Pose = "other";
+  private grabbing = false;
+  private grabFromY = 0;
+  private grabSize = REF_SIZE;
+  private grabDy = 0;
+  private pinchSeenAt = 0;
+  private blocked: Gesture | null = null;
+  private blockedUntil = 0;
   constructor(private opts: Options) {}
 
   setOptions(o: Partial<Options>) {
@@ -104,6 +134,21 @@ export class Classifier {
     return this.lastPose;
   }
 
+  /** While a grab is held: how far the hand has moved since it closed, in hand-sizes (up is positive). */
+  get drag(): { active: boolean; dy: number } {
+    return { active: this.grabbing, dy: this.grabbing ? this.grabDy : 0 };
+  }
+
+  private endGrab(t: number, out: Gesture[]) {
+    this.grabbing = false;
+    this.pinched = false;
+    this.grabDy = 0;
+    this.track = [];
+    this.cooldownUntil = t + 700;
+    this.awakeUntil = t + 4000;
+    out.push("release");
+  }
+
   /** Feeds one frame (`hand` null when no hand is in view). Returns the gestures it completed. */
   push(t: number, hand: Hand | null): Gesture[] {
     const out: Gesture[] = [];
@@ -113,6 +158,11 @@ export class Classifier {
       out.push("sleep");
     }
     if (!hand) {
+      // A grab outlives a few dropped frames.
+      if (this.grabbing) {
+        if (t - this.pinchSeenAt <= GRAB_DROPOUT_MS) return out;
+        this.endGrab(t, out);
+      }
       this.track = [];
       this.palmSince = -1;
       this.holdSince = -1;
@@ -125,12 +175,12 @@ export class Classifier {
     const [cx, cy] = palmCenter(hand);
     // Wake: an open palm, held still.
     if (!awake) {
-      if (p === "palm") {
+      if (p === "palm" && palmFacing(hand)) {
         if (this.palmSince < 0) {
           this.palmSince = t;
           this.track = [];
         }
-        this.track.push({ t, x: cx, y: cy });
+        this.track.push({ t, x: cx, y: cy, open: true });
         this.track = this.track.filter((s) => t - s.t <= 600);
         const still = this.track.every((s) => Math.hypot(s.x - cx, s.y - cy) < 0.05);
         if (!still) this.palmSince = t;
@@ -159,15 +209,39 @@ export class Classifier {
       this.track = [];
       this.holdSince = -1;
     };
-    // Pinch: close, then open again within 0.7 s, without travelling far.
+    // A grab in progress: follow the hand until the pinch opens (and stays open a moment).
+    if (this.grabbing) {
+      if (p === "pinch") {
+        this.pinchSeenAt = t;
+        this.grabDy = (this.grabFromY - cy) / this.grabSize;
+        this.awakeUntil = t + 4000;
+      } else if (t - this.pinchSeenAt > GRAB_DROPOUT_MS) {
+        this.endGrab(t, out);
+      }
+      return out;
+    }
+    // Pinch: close, then open again quickly without travelling far. Held closed, it's a grab.
     if (p === "pinch" && !this.pinched) {
       this.pinched = true;
       this.pinchStart = t;
       this.pinchFrom = [cx, cy];
+      this.track = [];
+    } else if (p === "pinch" && this.pinched) {
+      if (t - this.pinchStart >= GRAB_MS) {
+        this.grabbing = true;
+        this.grabFromY = cy;
+        this.grabSize = handSize(hand);
+        this.grabDy = 0;
+        this.pinchSeenAt = t;
+        this.holdSince = -1;
+        this.awakeUntil = t + 4000;
+        out.push("grab");
+      }
+      return out;
     } else if (p !== "pinch" && this.pinched) {
       this.pinched = false;
       const moved = Math.hypot(cx - this.pinchFrom[0], cy - this.pinchFrom[1]);
-      if (t - this.pinchStart < 700 && moved < 0.08) {
+      if (t - this.pinchStart < GRAB_MS && moved < 0.08) {
         fire("pinch");
         return out;
       }
@@ -184,19 +258,31 @@ export class Classifier {
     } else {
       this.holdSince = -1;
     }
-    // Swipes: open hand, fast and mostly straight, within 0.45 s.
-    this.track.push({ t, x: cx, y: cy });
+    // Swipes: an open hand from start to end, fast and mostly straight, within 0.45 s.
+    const open = p === "palm" || p === "other";
+    this.track.push({ t, x: cx, y: cy, open });
     this.track = this.track.filter((s) => t - s.t <= 450);
-    if (p === "palm" || p === "other") {
+    if (open && this.track[0].open) {
       const first = this.track[0];
       const dx = cx - first.x;
       const dy = cy - first.y;
-      const need = this.swipeDist;
+      // The distance scales with how big the hand looks, so a swipe from across the room
+      // needs the same arm move as one at the desk (within sane limits).
+      const need = Math.min(0.3, Math.max(0.1, (this.swipeDist * handSize(hand)) / REF_SIZE));
+      let g: Gesture | null = null;
       if (Math.abs(dx) > need && Math.abs(dx) > 2 * Math.abs(dy)) {
         // The image is mirrored: x falling is your hand moving to your right.
-        fire(dx < 0 ? "swipe_right" : "swipe_left");
+        g = dx < 0 ? "swipe_right" : "swipe_left";
       } else if (Math.abs(dy) > need * 0.9 && Math.abs(dy) > 2 * Math.abs(dx)) {
-        fire(dy < 0 ? "swipe_up" : "swipe_down");
+        g = dy < 0 ? "swipe_up" : "swipe_down";
+      }
+      if (g && g === this.blocked && t < this.blockedUntil) {
+        // The hand going back to where it started.
+        this.track = [];
+      } else if (g) {
+        fire(g);
+        this.blocked = OPPOSITE[g] ?? null;
+        this.blockedUntil = t + RETURN_MS;
       }
     }
     return out;

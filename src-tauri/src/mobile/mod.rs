@@ -938,8 +938,12 @@ pub fn lens_action(app: &AppHandle, a: &str) {
                 }
             });
         }
-        "launcher" | "command" => {
-            let label = if a == "launcher" { "launcher" } else { "command" };
+        "launcher" | "command" | "search" => {
+            let label = match a {
+                "launcher" => "launcher",
+                "search" => "palette",
+                _ => "command",
+            };
             let h = app.clone();
             let _ = app.run_on_main_thread(move || crate::commands::surfaces::toggle_surface(h, label.into()));
         }

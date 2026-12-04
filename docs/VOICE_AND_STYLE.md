@@ -150,6 +150,7 @@ simply, just, easy, smart, intelligent, powerful, magical (as a claim), assistan
 | **Onboarding step** | Full screen, one idea, one main action, Skip always visible, a preview of the result before it applies (P7). The Done step lists what changed in plain words. | Setup's "Make your desktop" |
 | **Hint / first-time tip** | One line, once, dismissable, never blocks. | "Hold right-click on a page to grab part of it." |
 | **Release notes / What's new** | What you can do now, in the person's terms; one line each; no PR numbers in the app. | "Search puts your apps first." |
+| **Gesture** (camera, touchpad, mouse) | The move in the hand's own words, then what happens, as a fact. Name the move by what the hand does, never by an internal id. | "Pinch, hold and slide" / "Volume. Let go to keep it." |
 | **Accessibility labels** | Same words as the visible label, plus what's hidden. Never "button". | `aria-label="Close Settings"` |
 
 ---
