@@ -30,7 +30,7 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **About Lens** shows the version and a line from Campton, who makes Lens, with a link to campton.live. The website's home page now ends with the same line and link, and every page's footer has Report a bug and Suggest an idea links.
 
 ### Fixed
-- **The Dock hides behind Lens Browser.** With the Dock set to hide when covered, a maximised or
+- **The Dock hides for Lens Browser.** With the Dock set to hide when covered, a maximised or
   full-screen Lens Browser now hides the Dock and the Top Bar like any other app. Lens left its own
   windows out of that check, so the Dock stayed over the browser.
 - **Settings you click stick.** A slider or picker that saves a moment after you let go no longer
