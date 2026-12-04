@@ -8,6 +8,11 @@ up and migrates `%APPDATA%\LensUI` where it can.
 ## [Unreleased]
 
 ### Added
+- **Lens Mobile runs your whole PC.** Your phone now shows your desktop live: tap to click, drag
+  windows, pinch to zoom, and turn the phone sideways for the whole screen. Chat sends messages to
+  Lens, which can act on the PC for you, and Agents lists what Lens, Claude, TribeCode and other
+  connected apps want to do, with Allow, Don't and Stop. The trackpad, keys, music and game
+  controller moved under Remote. Desk, Chat and Agents need the Everything level.
 - **Windows always comes back.** A small guardian process now watches Lens. If Lens is killed,
   crashes or freezes, the guardian brings back the Windows taskbar and desktop icons and puts every
   window Lens changed back to normal (see-through, recoloured, pinned on top, minimised for a
@@ -30,6 +35,7 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **About Lens** shows the version and a line from Campton, who makes Lens, with a link to campton.live. The website's home page now ends with the same line and link, and every page's footer has Report a bug and Suggest an idea links.
 
 ### Fixed
+- **Docks on your other displays take clicks when they should.** A Dock on a side screen checks on every pass whether it should take clicks or let them through, like the main Dock, so it can't stay stuck after it reappears. Every Dock now follows one copy of the hide and reveal rules.
 - **Settings you click stick.** A slider or picker that saves a moment after you let go no longer
   undoes a switch you clicked in that moment, and closing Settings on the Dock (or changing page)
   straight after a change still saves it.

@@ -264,10 +264,10 @@ Enforced by `src/__tests__/motionOpenClose.test.ts`: the tokens keep their order
 
 Settings (from the gear, or anywhere, when it joins the Dock) and the Dock's search open as a **shelf**: the Dock stays exactly as it is, the same size with every icon where it was, and the panel rises straight out of its edge, centred on it. On 2026-12-03 Campton found Settings flying in diagonally (it grew from the gear, which sits off to one side) and search widening the Dock and pushing its icons aside.
 
-- **How it moves.** A clip uncovers the panel from the Dock outwards while it settles the last 10 px towards its place, on `--lens-ease-open` over `--lens-dur-open`. It never scales, slides sideways or fades. Closing runs the same path back into the Dock on `--lens-ease-close` over `--lens-dur-close`. Transform and `clip-path` only.
+- **How it moves.** A clip uncovers the panel from the Dock outwards (Settings, in its own window, also settles the last 10 px; the search panel shares the Dock's window and stays put, since a sub-pixel move of its joined edge drew a line across the joint), on `--lens-ease-open` over `--lens-dur-open`. It never scales, slides sideways or fades. Closing runs the same path back into the Dock on `--lens-ease-close` over `--lens-dur-close`. Transform and `clip-path` only.
 - **Where.** Settings: `data-shelf="<dock edge>"` on its root, CSS in `src/styles/global.css` › Shelf (the Taskbar style still opens Settings like the Start menu, growing from its button). Search: `src/dock/shelf.ts` (`shelfOpen` / `shelfClose`), run from `DockSurface.tsx`. Docks on the top, left and right edges rise the same way, away from their edge.
-- **The Dock never changes for a pop-out.** The search field lives at the top of the shelf, not in the Dock row; the search glass stays a normal Dock icon and lights while search is open. The Dock's joined corners square off on the same spring as Settings rises, and round again as it folds away.
-- **Checked by** `tools/robust/dock-layout.mjs` (every style and edge: opening search moves no icon and doesn't resize the Dock, the field sits in the shelf, no seam at the join) and `src/__tests__/dockShelf.test.ts`.
+- **The Dock never changes for a pop-out.** The search field lives at the top of the shelf, not in the Dock row; the search glass stays a normal Dock icon and lights while search is open. At the joint nothing fades: the Dock's fill, its joined border, its top highlight and its joined corners change in the frame the pop-out appears, and the Dock holds the joint until Settings has folded away (then its corners round softly). Anything that faded there showed as a light seam mid-animation.
+- **Checked by** `tools/robust/dock-layout.mjs` (every style and edge: opening search moves no icon and doesn't resize the Dock, the field sits in the shelf, no seam at the join), `tools/robust/dock-seam-motion.mjs` (every frame, slowed 10×, while opening, closing and toggling fast: no seam) and `src/__tests__/dockShelf.test.ts`.
 
 ### 5.0.1 Other motion tokens
 
@@ -365,6 +365,7 @@ Lens runs on desks with two, three or more displays, often at different scaling 
 ### 6.3 Every display's Dock obeys your rules
 
 - With **Every display** (the default), each display has its own Dock (`app/extra_docks.rs`, windows `dock-<x>_<y>`). Each one uses your style, finish, edge, icon size, magnification and auto-hide, and works by itself on its own edge: it hides and reveals there, shows its own hover cards and previews, and keeps itself shown while its own menu or pop-out is in use.
+- **One copy of the rules.** Every Dock, the main one too, asks the same code whether to hide (`extra_docks::wants_hidden`), when to reveal and leave (`extra_docks::dock_step`) and what holds it out (`watcher::dock_guard_at`). A rule changed for one Dock is changed for all. A Dock on another display trusts its page's pill report only while it fits the window (`extra_docks::trusted_pill`).
 - A setting applies to every Dock. If a setting is truly for the main display only, its name says so.
 - With one chosen display (Main display, or a picked one) there is one Dock, on that display. Things still open where you invoked them.
 
