@@ -43,7 +43,7 @@ jpeg-encoder = "0.6"
 # downloaded): app::renderer listens for a renderer that exits; Lens Browser handles site
 # permission requests.
 webview2-com = "0.39"
-windows-core = "0.62"
+windows-core = "0.100"
 windows = { version = "0.58", features = [
     "ApplicationModel",
     "ApplicationModel_DataTransfer",
