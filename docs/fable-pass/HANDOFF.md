@@ -91,8 +91,13 @@ See the status table at the end of this file. Run chunks in the order A1, A2, A3
 | Chunk | State | PR |
 |---|---|---|
 | Prep | merged 2026-12-03 (squash 4a0c1315) | 2 |
-| A1 Start-up, main thread, updates, failsafe | PR 31 open (branch `fable/a1-20261203`), approved to merge when green. Its first run hung on a bug in the new `HeldLabel::take` (fixed in 6defe2dd); needs one green run | 31 |
+| A1 Start-up, main thread, updates, failsafe | PR 31 open (branch `fable/a1-20261203`), approved to merge when green. Its first run hung on a bug in the new `HeldLabel::take` (fixed in 6defe2dd); needs one green run Main merged in 2026-12-04 04:35 UTC after PR 36, on a fresh run. | 31|
 | A2 Window hooks, styling and input | not started; unblocked (new-repo PR 16 merged 2026-12-03). Start by reading what PR 16 changed, then the saved PR 270 patch and first-run output | — |
-| A3 Docks on every display and placement | PR 33 open (branch `fable/a3-20261203`), approved to merge when green; one re-run in flight for two known flaky checks | 33 |
-| B1 Settings pipeline | PR 36 open (branch `fable/b1-20261203`), approved to merge when green; Settings goldens need a refresh from the first run's log | 36 |
+| A3 Docks on every display and placement | PR 33 open (branch `fable/a3-20261203`), approved to merge when green; main merged in 2026-12-04 04:35 UTC after PR 36, on a fresh run | 33 |
+| B1 Settings pipeline | MERGED 2026-12-04 as ac8bece9 (PR 36). Also carried: Lens Chat tooltip fix, headless job limit 55 min, rebuilt Settings, Lens Browser and Dock goldens | 36 |
 | B2 to E3 | not started | — |
+
+- `topbar-search-dismiss` (autohide.mjs): seen once on PR 33's re-run. The click that opens Search from the Top Bar is sometimes read as a click outside (`clicked=true close=true` on the first pass), so Search closes at once. Existing race in `watcher.rs` `search_click_outside`; a real bug for chunk A2, not runner noise.
+- Window buttons on real apps (the E2E step PR 16 added): fails about half the runs on every branch since 2026-12-03, not only Fable ones. Runners come in two speeds: on the slow kind browsers and VS Code take about 700 ms to get their buttons back after maximise (330 ms on the fast kind) and VS Code goes past the budget (948, 1083, 1168 ms seen) because its title bar repaints late. Also seen: "Chrome: its window never appeared", "Chrome dark: no buttons to click for close", "Firefox: clicking restore did nothing". PR 36 failed it three times in a row while PR 31 passed on the same main. First job of chunk A2: make this step steady (wait for the title bar to settle before timing, or time from the last repaint).
+- Main's stale goldens (13 Lens Browser, 28 Dock) were rebuilt in PR 36, merged 2026-12-04. When goldens differ on a PR that does not touch that surface, check whether main is stale before blaming the PR.
+- 2026-12-04: main broke CI for every branch in two ways, both fixed in PR 36: (1) Lens Chat (PR 39) failed two guardrail tests (native title= tooltips, inline styles); (2) the headless job (Fluidity, visuals, a11y, soak) grew past its 40 minute limit when the autocorrect and QA crawl steps joined and was cancelled every run; limit is now 55. If it creeps up again, split the job instead of raising the limit.
