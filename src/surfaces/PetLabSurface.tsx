@@ -68,13 +68,21 @@ export const PetLabSurface: React.FC = () => {
 
   useEffect(() => {
     document.documentElement.classList.add("lens-petlab-page");
-    // Opened from Settings: Rust already chose the display; a reload asks again.
-    invoke<LabState>("pet_lab_state").then((s) => (s.on ? setLab(s) : invoke<LabState>("pet_lab_open", {}).then(setLab))).catch(logFail("Pet lab", "open the Pet lab"));
+    // Only read the state: Rust opens the lab (Settings › Pets › Open Pet lab). The window can load hidden ahead
+    // of time, and opening from here would put it on screen at start-up.
+    const read = () => void invoke<LabState>("pet_lab_state").then(setLab).catch(logFail("Pet lab", "read the Pet lab"));
+    read();
+    // Shown again (Open Pet lab from Settings): the display may have changed.
+    const onShow = () => document.visibilityState === "visible" && read();
+    document.addEventListener("visibilitychange", onShow);
+    window.addEventListener("focus", read);
     invoke<unknown[]>("pet_list").then((rows) => setShelf(readPets(rows ?? []).map((r) => r.spec))).catch(quiet);
     const leave = () => void invoke("pet_lab_close").catch(logFail("Pet lab", "close the Pet lab"));
     window.addEventListener("beforeunload", leave);
     return () => {
       window.removeEventListener("beforeunload", leave);
+      document.removeEventListener("visibilitychange", onShow);
+      window.removeEventListener("focus", read);
       window.clearTimeout(timer.current);
     };
   }, []);
