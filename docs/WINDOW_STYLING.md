@@ -342,7 +342,9 @@ What the third and fourth runs taught about the reads themselves:
   flicker off and on after each move, the bottom row looking "repainted").
   While a click is in progress on the buttons (button down, not yet up), a colour change doesn't
   hide them: Firefox repaints its title bar after a maximise, and a hide between press and release
-  lost the Restore click. Only the window moving or changing size still hides them mid-click.
+  lost the Restore click. The same holds while the pointer rests on them: on a maximised Chrome
+  the green dot sits over Chrome's own Close, so a hide just before the press closed the window.
+  They take the new colour in place. Only the window moving or changing size still hides them.
 - The strip beside the buttons names a row's colour on its own only where a second strip further
   out (52 to 92 px) shows the same colour (`caption_track::beside_pair`): a VS Code button right
   beside Lens's filled the near strip and its colour spread over the buttons' rows. The test takes
@@ -352,7 +354,7 @@ What the third and fourth runs taught about the reads themselves:
   window, and on follow reads for 6 s after it appears or changes focus (only when that area shows
   nothing but the window), and leaves that window's buttons alone until it changes size. See
   [plans/respect-app-chrome.md](plans/respect-app-chrome.md).
-- The test gives apps that draw their own title bar 1.5 s to have their buttons back after a
+- The test gives apps that draw their own title bar 2 s to have their buttons back after a
   maximise, drag or snap (classic apps 0.9 s): VS Code shows a blank light frame for ~700 ms after a
   maximise on a slow runner, and Lens waits for its real colour with Windows' buttons showing.
   The test counts a colour mismatch only when the look straight after still shows it, and prints a

@@ -1944,13 +1944,14 @@ unsafe fn sync_all_windows(mode: Resample) {
                 trace(|| format!("own lights key={key}: the app shows its own traffic lights; Lens leaves its buttons alone"));
             }
         }
-        // A click in progress on these buttons (button down, not yet up): a colour change doesn't
-        // hide them mid-click, or the release would land on nothing and the click be lost. Only
-        // the window moving or changing size still does.
-        let pressing = PRESSED.with(|p| p.get()).is_some_and(|(k, t)| k == key && now.saturating_sub(t) < PRESS_HOLD_MS);
+        // A click in progress on these buttons (button down, not yet up), or the pointer resting
+        // on them: a colour change doesn't hide them, or the click would land on the app's own
+        // button underneath (on a maximised window that is often Close). They take the new colour
+        // in place instead. Only the window moving or changing size still hides them.
+        let pressing = PRESSED.with(|p| p.get()).is_some_and(|(k, t)| k == key && now.saturating_sub(t) < PRESS_HOLD_MS) || slot.hovered;
         if pressing && slot.shown && !show && !under.is_some_and(|u| u.own_lights) && !dragging && !size_changed && slot.x == x && slot.y == y && slot.placed == target.geo {
             show = true;
-            trace(|| format!("keep key={key} (a click is in progress)"));
+            trace(|| format!("keep key={key} (the pointer is on them)"));
         }
         // Reads take a few ms: before showing or moving, the window must still be exactly where
         // it was measured, or the overlay waits for the next look.

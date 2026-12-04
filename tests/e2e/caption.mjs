@@ -35,7 +35,7 @@ const SETTLE_MS = 900; // back in place this soon after the window comes to rest
 // Apps that draw their own title bar repaint it themselves after a resize (VS Code shows a blank
 // light frame for ~700 ms after a maximise on a slow runner) and Lens's buttons wait for the new
 // colour, Windows' own showing meanwhile. Nothing is ever out of place; it just takes longer.
-const SETTLE_APP_DRAWN_MS = 1500;
+const SETTLE_APP_DRAWN_MS = 2000;
 const appDrawn = (cls) => /^(Chrome_WidgetWin_|MozillaWindowClass)/.test(cls || "");
 const traceFile = join(outDir, "caption-trace.log");
 process.env.LENS_CAPTION_TRACE = traceFile;
