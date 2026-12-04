@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "updated": "2026-12-04",
+  "categories": [
+    { "id": "time", "title": "Time" },
+    { "id": "focus", "title": "Focus" },
+    { "id": "system", "title": "System" },
+    { "id": "media", "title": "Media" },
+    { "id": "notes", "title": "Notes" }
+  ],
+  "plugins": [
+    {
+      "id": "clock",
+      "dir": "plugins/examples/clock",
+      "category": "time",
+      "tagline": "A clock with seconds in the Top Bar",
+      "icon": "clock",
+      "trust": "campton",
+      "maker": "Campton",
+      "size": "small",
+      "featured": 1,
+      "keywords": ["time", "seconds"]
+    },
+    {
+      "id": "cpu-sparkline",
+      "dir": "plugins/examples/cpu-sparkline",
+      "category": "system",
+      "tagline": "Live CPU and memory in the Top Bar",
+      "icon": "activity",
+      "trust": "campton",
+      "maker": "Campton",
+      "size": "small",
+      "featured": 2,
+      "keywords": ["ram", "processor", "performance", "monitor"]
+    },
+    {
+      "id": "pomodoro",
+      "dir": "plugins/examples/pomodoro",
+      "category": "focus",
+      "tagline": "A 25 and 5 focus timer that tells you when to stop",
+      "icon": "timer",
+      "trust": "campton",
+      "maker": "Campton",
+      "size": "wide",
+      "featured": 3,
+      "keywords": ["focus", "tomato", "break", "work"]
+    }
+  ]
+}
