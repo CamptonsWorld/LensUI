@@ -91,6 +91,10 @@ describe("Lens app icons", () => {
     expect(outer(ring)).toBeLessThanOrEqual(32);
   });
 
+  test("the start-up bar shows the same lens (public/boot.html is static, so it carries a copy)", () => {
+    expect(readFileSync(join(root, "public/boot.html"), "utf8")).toContain(lensBrowserIconSvg());
+  });
+
   test("the website's demo-desk icons come from the same set", () => {
     const site = readFileSync(join(root, "tools/site/lib/icons.mjs"), "utf8");
     expect(site).toContain("src/icons/lensApps.ts");

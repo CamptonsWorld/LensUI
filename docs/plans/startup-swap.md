@@ -36,6 +36,12 @@ one by one (the 2560 px display's Dock is even placed twice).
   would have shown the hidden bar early). The bar opens first thing in `.setup`.
 - `public/boot.html`: fades in on `lensBoot.show()`, fade-out holds full opacity through its delay,
   flat matte card (solid fill, 1px edge, no shadow, no blur).
+- Campton asked for "a cooler more accurate loading bar": the bar is now three segments, one per
+  real page (Dock, Top Bar, Desktop). A segment fills the moment its page reports ready
+  (`boot::steps`, fed by `loadguard::ready_pages`), segments still loading run a short sweep, and
+  the label names what is loading ("Loading the Top Bar", "Docks on other screens", "Ready"). The
+  fake creep is gone. The Lens logo replaces the old orb (a copy of `lensBrowserIconSvg`, kept in
+  step by a test).
 - `app/loadguard.rs` + `app/extra_docks.rs`: once the three pages are ready, the reveal waits up to
   4 s for every other display's Dock to be built and loaded, so all Docks appear in one moment.
 

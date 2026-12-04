@@ -46,8 +46,8 @@ fn stage() -> std::sync::MutexGuard<'static, Stage> {
 
 /// The shortest time a bar that came on screen stays there: shorter reads as a flash.
 pub(crate) const MIN_ON_SCREEN: Duration = Duration::from_millis(700);
-/// The fill and fade in boot.html (120 ms delay + 220 ms fade), and a frame to spare.
-const FADE: Duration = Duration::from_millis(380);
+/// The fill and fade in boot.html (160 ms delay + 220 ms fade), and a frame to spare.
+const FADE: Duration = Duration::from_millis(420);
 
 /// Pure: how much longer a bar that has been on screen for `shown_for` (None: never shown) keeps
 /// the reveal waiting, so it never comes and goes in a blink.
@@ -119,17 +119,28 @@ pub(crate) fn page_loaded(win: &tauri::WebviewWindow) {
         *st = Stage::Shown(Instant::now());
     }
     show_native(win);
-    // The card fades in from here, not from when the hidden page loaded.
+    // The card fades in from here, not from when the hidden page loaded, showing the pages ready
+    // so far.
     let _ = win.eval("window.lensBoot && window.lensBoot.show()");
+    let ready = crate::app::loadguard::ready_pages();
+    let _ = win.eval(steps_script(&ready, false));
 }
 
-/// Moves the bar to `pct` (0-100). Cheap; ignored once finished.
-pub(crate) fn progress(app: &AppHandle, pct: u8) {
+/// Pure: the script that shows which pages are ready (one per segment) and whether Lens is
+/// waiting on the other displays' Docks.
+pub(crate) fn steps_script(ready: &[bool], screens: bool) -> String {
+    let list: Vec<&str> = ready.iter().map(|r| if *r { "true" } else { "false" }).collect();
+    format!("window.lensBoot && window.lensBoot.steps && window.lensBoot.steps([{}], {screens})", list.join(","))
+}
+
+/// Shows which of the guarded pages are ready (Dock, Top Bar, desktop tab, in that order). Cheap;
+/// ignored once finished.
+pub(crate) fn steps(app: &AppHandle, ready: &[bool], screens: bool) {
     if *stage() == Stage::Finished {
         return;
     }
     if let Some(win) = app.get_webview_window(LABEL) {
-        let _ = win.eval(format!("window.lensBoot && window.lensBoot({})", pct.min(100)));
+        let _ = win.eval(steps_script(ready, screens));
     }
 }
 
@@ -211,5 +222,14 @@ mod tests {
         assert_eq!(hold_for(Some(Duration::ZERO)), MIN_ON_SCREEN);
         assert_eq!(hold_for(Some(Duration::from_millis(200))), MIN_ON_SCREEN - Duration::from_millis(200));
         assert_eq!(hold_for(Some(Duration::from_secs(3))), Duration::ZERO, "a slow start is not held longer");
+    }
+
+    #[test]
+    fn the_bar_is_told_exactly_which_pages_are_ready() {
+        assert_eq!(
+            steps_script(&[true, false, true], false),
+            "window.lensBoot && window.lensBoot.steps && window.lensBoot.steps([true,false,true], false)"
+        );
+        assert!(steps_script(&[true, true, true], true).ends_with("([true,true,true], true)"));
     }
 }
