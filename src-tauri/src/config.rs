@@ -862,6 +862,12 @@ pub fn load_config() -> LensConfig {
     use crate::failsafe::{config_check, notify_once};
     let path = config_path();
     if let Ok(content) = fs::read_to_string(&path) {
+        // Written by a newer Lens (a dev build, or before a rollback): use everything this build
+        // understands and leave the file alone until the person changes something. It used to be
+        // replaced with defaults here, which wiped every choice on the way back to stable.
+        if let Some(cfg) = serde_json::from_str::<serde_json::Value>(&content).ok().and_then(|doc| read_newer_config(doc, &path)) {
+            return cfg;
+        }
         let document = serde_json::from_str::<serde_json::Value>(&content)
             .map_err(|e| e.to_string())
             .and_then(crate::win_backup::migrate_config_value);
@@ -908,6 +914,44 @@ pub fn load_config() -> LensConfig {
     default_cfg
 }
 
+/// `doc` as settings when a newer Lens wrote it (its `configVersion` is above this build's), else
+/// `None`. Values this build can't use fall back to defaults in memory only; the newer fields
+/// stay on disk, and [`save_config`] keeps them (see [`keep_newer_fields`]).
+pub fn read_newer_config(doc: serde_json::Value, path: &Path) -> Option<LensConfig> {
+    let from = crate::win_backup::config_version_of(&doc);
+    if from <= crate::win_backup::CURRENT_CONFIG_VERSION {
+        return None;
+    }
+    let mut copy = path.as_os_str().to_owned();
+    copy.push(format!(".from-config-v{from}"));
+    let copy = PathBuf::from(copy);
+    if !copy.exists() {
+        let _ = fs::copy(path, &copy);
+    }
+    let defaults = serde_json::to_value(LensConfig::default()).unwrap_or(serde_json::Value::Null);
+    let repaired = crate::failsafe::config_check::load_repaired::<LensConfig>(doc, &defaults)?;
+    eprintln!(
+        "[Lens Config] config.json is from a newer Lens (config version {from}; this build understands {}). Kept every setting{}.",
+        crate::win_backup::CURRENT_CONFIG_VERSION,
+        if repaired.reset.is_empty() { String::new() } else { format!("; using defaults for now for: {}", repaired.reset.join(", ")) }
+    );
+    Some(repaired.config)
+}
+
+/// What [`save_config`] adds to `doc` from the settings on disk: fields this build doesn't know
+/// (written by a newer Lens) and the higher `configVersion`, so the newer Lens doesn't run its
+/// migrations a second time over values it already moved. Pure.
+pub fn keep_newer_fields(doc: &mut serde_json::Value, stored: &serde_json::Value) {
+    let schema = serde_json::to_value(LensConfig::default()).unwrap_or(serde_json::Value::Null);
+    crate::keep::keep_unknown(doc, stored, &schema);
+    let theirs = crate::win_backup::config_version_of(stored);
+    if theirs > crate::win_backup::config_version_of(doc) {
+        if let Some(o) = doc.as_object_mut() {
+            o.insert("configVersion".into(), serde_json::json!(theirs));
+        }
+    }
+}
+
 fn config_reset_notice() {
     crate::failsafe::config_check::set_last_repairs(&["everything".to_string()]);
     crate::failsafe::notify_once(
@@ -934,20 +978,19 @@ pub fn load_config_for_run() -> LensConfig {
 pub fn save_config(cfg: &LensConfig) -> Result<(), String> {
     let dir = config_dir();
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let json = if crate::failsafe::features::overrides_active() {
-        // Safe Mode or features.json is holding some switches off for this run. What is written
-        // keeps the person's stored choice for those switches, not the held-off value.
-        let mut doc = serde_json::to_value(cfg).map_err(|e| e.to_string())?;
-        let stored = fs::read_to_string(config_path())
-            .ok()
-            .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok());
-        if let Some(stored) = stored {
+    let mut doc = serde_json::to_value(cfg).map_err(|e| e.to_string())?;
+    let stored = fs::read_to_string(config_path())
+        .ok()
+        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok());
+    if let Some(stored) = stored {
+        if crate::failsafe::features::overrides_active() {
+            // Safe Mode or features.json is holding some switches off for this run. What is
+            // written keeps the person's stored choice for those switches, not the held-off value.
             crate::failsafe::features::keep_disk_values(&mut doc, &stored);
         }
-        serde_json::to_string_pretty(&doc).map_err(|e| e.to_string())?
-    } else {
-        serde_json::to_string_pretty(cfg).map_err(|e| e.to_string())?
-    };
+        keep_newer_fields(&mut doc, &stored);
+    }
+    let json = serde_json::to_string_pretty(&doc).map_err(|e| e.to_string())?;
     write_config_file(&config_path(), json.as_bytes())
 }
 
