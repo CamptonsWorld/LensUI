@@ -47,12 +47,13 @@ export async function runSmoothCheck(onProgress: (p: RunProgress) => void, signa
           const cfg = await invoke<ThemeConfig>("get_config");
           if (step.preset === "restore") {
             if (originalPreset === null) return;
-            await invoke("save_config_cmd", { newConfig: { ...cfg, theme: { ...cfg.theme, preset: originalPreset } } });
+            // A patch, never the whole copy: a whole-copy save can undo what another window just changed.
+            await invoke("save_config_patch_cmd", { patch: { theme: { preset: originalPreset } } });
             originalPreset = null;
           } else {
             if (originalPreset === null) originalPreset = cfg.theme.preset;
             const next = cfg.theme.preset === step.preset ? "obsidian" : step.preset;
-            await invoke("save_config_cmd", { newConfig: { ...cfg, theme: { ...cfg.theme, preset: next } } });
+            await invoke("save_config_patch_cmd", { patch: { theme: { preset: next } } });
           }
         } catch (e) {
           notes[id] = `theme step failed: ${String(e).slice(0, 120)}`;

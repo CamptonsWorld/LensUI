@@ -38,6 +38,10 @@ up and migrates `%APPDATA%\LensUI` where it can.
   straight after a change still saves it.
 - **Dock settings reach every display.** Changing the Dock's edge or size now updates the Docks on
   your other displays too, with nothing left behind on the old edge.
+- **Tip cards close.** The × on a first-time tip (Settings, Command, Lens Magic) now closes it for
+  good, **Hide all tips** hides every tip and stays that way after a restart, and **Ask the Guide**
+  opens the Guide even before it has been turned on. Saves from several Lens windows no longer undo
+  each other.
 - Clicking the gear on the Dock no longer changes the look. Settings now wears the Dock's finish and rim, and the Dock keeps its own finish and rim while Settings sits on it, so the two read as one piece.
 - Lens Browser's Dock icon no longer shows a notification count for Lens's own notifications.
 - **Docks on your other displays hide again.** With a Dock on every display, the ones on the side
