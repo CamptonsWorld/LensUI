@@ -556,6 +556,49 @@ pub struct BrowserAbout {
     pub engine: Option<String>,
 }
 
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct BrowserAccount {
+    pub name: String,
+    pub initials: String,
+    /// The Windows account picture as a data URL, when Windows has one on disk.
+    pub picture: Option<String>,
+}
+
+/// The profile row at the bottom of the left pane: the Windows account's name and picture.
+/// Read once per run (finding the picture asks Windows who you are).
+#[tauri::command]
+pub async fn browser_account() -> BrowserAccount {
+    static CACHE: std::sync::OnceLock<BrowserAccount> = std::sync::OnceLock::new();
+    if let Some(a) = CACHE.get() {
+        return a.clone();
+    }
+    let a = tauri::async_runtime::spawn_blocking(|| {
+        let info = crate::win_system_modules::account_info();
+        BrowserAccount { name: info.display_name, initials: info.initials, picture: account_picture() }
+    })
+    .await
+    .unwrap_or(BrowserAccount { name: String::new(), initials: "?".into(), picture: None });
+    CACHE.get_or_init(|| a).clone()
+}
+
+/// `C:\Users\Public\AccountPictures\<SID>\…Image192.jpg` (the largest picture Windows keeps).
+fn account_picture() -> Option<String> {
+    let sid = crate::cleaner::win::current_user_sid()?;
+    let public = std::env::var("PUBLIC").unwrap_or_else(|_| "C:\\Users\\Public".into());
+    let dir = std::path::Path::new(&public).join("AccountPictures").join(sid);
+    let mut files: Vec<_> = std::fs::read_dir(dir).ok()?.flatten().map(|e| e.path()).filter(|p| matches!(p.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase).as_deref(), Some("jpg" | "jpeg" | "png"))).collect();
+    files.sort_by_key(|p| std::fs::metadata(p).map(|m| m.len()).unwrap_or(0));
+    let best = files.iter().find(|p| p.to_string_lossy().contains("Image192")).or(files.last())?;
+    let bytes = std::fs::read(best).ok()?;
+    if bytes.len() > 2_000_000 {
+        return None;
+    }
+    let mime = if best.extension().is_some_and(|e| e.eq_ignore_ascii_case("png")) { "image/png" } else { "image/jpeg" };
+    use base64::Engine;
+    Some(format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)))
+}
+
 /// Settings › About: Lens's version and the page engine's.
 #[tauri::command]
 pub fn browser_about(app: AppHandle) -> BrowserAbout {

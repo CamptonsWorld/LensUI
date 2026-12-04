@@ -6,7 +6,7 @@ import {
 import { LensCloud } from "../presence/LensCloud";
 import { LensLogo } from "./LensLogo";
 import { captureFlip, type FlipCapture } from "../ui/motion";
-import { DEFAULT_SIDEBAR, media as mediaCmd, SLEEP_SAVING_MB, type BrowserView, type SidebarPrefs, type Tab } from "./api";
+import { DEFAULT_SIDEBAR, media as mediaCmd, SLEEP_SAVING_MB, type BrowserAccount, type BrowserView, type SidebarPrefs, type Tab } from "./api";
 import { avatar, hostOf, sidebarModel, tabLabel } from "./model";
 import { chatTime } from "./chats";
 import { duplicateTabs, tabSections, type TabActionKind, type TabProposal } from "./tabAi";
@@ -79,6 +79,10 @@ interface Props {
   panel?: string | null;
   /** That list: its tabs and its body, shown in place of the tabs until closed. */
   sheet?: { head: React.ReactNode; body: React.ReactNode } | null;
+  /** The profile row: the Windows account's name and picture. */
+  account?: BrowserAccount | null;
+  /** The profile row was pressed (opens Settings › You and spaces). */
+  onProfile?(): void;
 }
 
 export function Avatar({ url, title, size = 16 }: { url: string; title?: string; size?: number }) {
@@ -200,7 +204,7 @@ function LensRow({ p, duplicates }: { p: RowProps; duplicates: number }) {
           {duplicates ? <span className="lb-stile-badge" aria-hidden>{duplicates}</span> : null}
         </button>
       ) : (
-        <button data-weight="light" className="lb-lens-row" aria-expanded={open} aria-controls="lb-lens-actions" onClick={() => setOpen((o) => !o)}>
+        <button data-weight="light" className="lb-ask-row" aria-expanded={open} aria-controls="lb-lens-actions" onClick={() => setOpen((o) => !o)}>
           <LensMark />
           <span className="lb-lens-text">Lens</span>
           <span className="lb-lens-hint">{duplicates ? `${duplicates} duplicate${duplicates === 1 ? "" : "s"}` : "Tidy · group · ask"}</span>
@@ -502,13 +506,39 @@ export function Sidebar(props: Props) {
         </div>
       ) : null}
 
-      <div className="lb-side-foot lb-hfoot" role="toolbar" aria-label="Browser tools">
-        <FootBtn label="Downloads" tip="Files you downloaded" on={props.panel === "downloads"} onClick={() => props.onPanel?.("downloads")}><ArrowDownToLine size={15} /></FootBtn>
-        <FootBtn label="Library" tip="Bookmarks, history and notes" keys="Ctrl+H" on={props.panel === "bookmarks" || props.panel === "history" || props.panel === "notes"} onClick={() => props.onPanel?.("bookmarks")}><LibraryBig size={15} /></FootBtn>
-        <FootBtn label="Start page" tip="Your most visited sites and bookmarks" on={!!props.atStart} onClick={props.onHome ?? p.onNewTab}><House size={15} />{props.atStart ? <span className="lb-tab-mark is-foot" aria-hidden /> : null}</FootBtn>
-        <FootBtn label="Find and tidy tabs" tip="Search your tabs, close duplicates, group the rest" keys="Ctrl+Shift+A" on={findOpen} onClick={() => { props.onClosePanel?.(); setFindOpen((o) => !o); requestAnimationFrame(() => findRef.current?.focus()); }}><ListFilter size={15} /></FootBtn>
-        <FootBtn label="New folder" tip="A folder for tabs in this space" onClick={props.onNewFolder}><FolderPlus size={15} /></FootBtn>
-        {p.onSettings ? <FootBtn label="Settings" tip="Privacy, sites, downloads, look and more" push onClick={p.onSettings}><Settings size={15} /></FootBtn> : null}
+      <div className="lb-dock-foot">
+        {props.ai && props.onNewChat ? (
+          // Lens, one step above the tools: the way in to asking about a page or handing it a task.
+          <button type="button" data-weight="medium" className="lens-raised lb-ask-row" onClick={props.onNewChat}>
+            <LensLogo size={20} />
+            <span className="lb-ask-row-text">
+              <b>Ask Lens</b>
+              <span>Pages, tabs and tasks</span>
+            </span>
+            <kbd>Ctrl+J</kbd>
+          </button>
+        ) : null}
+        <div className="lb-side-foot lb-hfoot" role="toolbar" aria-label="Browser tools">
+          <FootBtn label="Downloads" tip="Files you downloaded" on={props.panel === "downloads"} onClick={() => props.onPanel?.("downloads")}><ArrowDownToLine size={15} /></FootBtn>
+          <FootBtn label="Library" tip="Bookmarks, history and notes" keys="Ctrl+H" on={props.panel === "bookmarks" || props.panel === "history" || props.panel === "notes"} onClick={() => props.onPanel?.("bookmarks")}><LibraryBig size={15} /></FootBtn>
+          <FootBtn label="Start page" tip="Your most visited sites and bookmarks" on={!!props.atStart} onClick={props.onHome ?? p.onNewTab}><House size={15} />{props.atStart ? <span className="lb-tab-mark is-foot" aria-hidden /> : null}</FootBtn>
+          <FootBtn label="Find and tidy tabs" tip="Search your tabs, close duplicates, group the rest" keys="Ctrl+Shift+A" on={findOpen} onClick={() => { props.onClosePanel?.(); setFindOpen((o) => !o); requestAnimationFrame(() => findRef.current?.focus()); }}><ListFilter size={15} /></FootBtn>
+          <FootBtn label="New folder" tip="A folder for tabs in this space" onClick={props.onNewFolder}><FolderPlus size={15} /></FootBtn>
+        </div>
+        <div className="lb-profile">
+          <button type="button" data-weight="medium" className="lb-profile-btn" aria-label={`${props.account?.name || "You"}, ${space?.name ?? "Space"} space. Open You and spaces`} onClick={props.onProfile ?? p.onSettings}>
+            {props.account?.picture ? (
+              <img className="lb-profile-pic" src={props.account.picture} alt="" draggable={false} />
+            ) : (
+              <span className="lb-profile-pic is-initials" aria-hidden>{props.account?.initials || "?"}</span>
+            )}
+            <span className="lb-profile-text">
+              <b>{props.account?.name || "You"}</b>
+              <span>{space?.name ?? "Your"} space</span>
+            </span>
+          </button>
+          {p.onSettings ? <FootBtn label="Settings" tip="Privacy, sites, downloads, look and more" onClick={p.onSettings}><Settings size={16} /></FootBtn> : null}
+        </div>
       </div>
     </nav>
   );

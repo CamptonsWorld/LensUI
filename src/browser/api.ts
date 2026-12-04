@@ -430,6 +430,9 @@ export const settingsReset = () => invoke<BrowserView>("browser_settings_reset")
 export const clearData = (kinds: ClearKinds, sinceMs: number) => invoke<number>("browser_clear_data", { kinds, sinceMs });
 export const pickFolder = (start?: string) => invoke<string | null>("browser_pick_folder", { start: start ?? null });
 export const browserAbout = () => invoke<{ version: string; engine?: string | null }>("browser_about");
+export interface BrowserAccount { name: string; initials: string; picture?: string | null }
+/** The Windows account's name and picture, for the profile row. */
+export const browserAccount = () => invoke<BrowserAccount>("browser_account");
 export const pageRead = <T = PageSnapshot>(op: "snapshot" | "readable" | "status", tab?: string) => invoke<T>("browser_page", { op, tab: tab ?? null });
 export const pageEvents = () => invoke<MenuEvent[]>("browser_events");
 export const agentCheck = (action: PageAction, caps?: Capabilities, url?: string) =>

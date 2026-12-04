@@ -198,3 +198,19 @@ describe("foot keys", () => {
     expect(css).toContain("prefers-reduced-motion");
   });
 });
+
+describe("left pane foot (Campton, 2026-12-04)", () => {
+  const side = read("src/browser/Sidebar.tsx");
+  const css = read("src/browser/footKeys.css");
+  test("Ask Lens sits above the tools, and a profile row with the gear ends the pane", () => {
+    const foot = side.slice(side.indexOf('<div className="lb-dock-foot">'), side.indexOf("function FootBtn"));
+    expect(foot.indexOf("lb-ask-row")).toBeLessThan(foot.indexOf('aria-label="Browser tools"'));
+    expect(foot.indexOf('aria-label="Browser tools"')).toBeLessThan(foot.indexOf("lb-profile"));
+    expect(foot).toContain("props.account?.picture");
+    expect(foot.slice(foot.indexOf("lb-profile"))).toContain('<FootBtn label="Settings"');
+  });
+  test("the pane's icons and text are full strength, not faded", () => {
+    expect(css).toMatch(/\.lb-side\.is-home \{\s*--lens-fg-secondary: var\(--lens-fg\);/);
+    expect(read("src-tauri/src/lib.rs")).toContain("commands::browser::browser_account,");
+  });
+});

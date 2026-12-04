@@ -1,14 +1,98 @@
-/* The left pane's foot: raised matte keys (DESIGN.md §4.2) with a Lens tooltip above each.
-   Kept out of Browser.css so the keys have one owner. */
+/* The left pane's foot, top to bottom: Ask Lens, the tool keys, and the profile row (your picture
+   and name, and the Settings gear), like a signed-in browser. Raised matte keys (DESIGN.md §4.2)
+   with a Lens tooltip above each. Kept out of Browser.css so the foot has one owner.
+
+   2026-12-04, Campton: the pane's icons and text were too faded; they are plain white (the pack's
+   full-strength ink) now. */
+.lb-side.is-home {
+  --lens-fg-secondary: var(--lens-fg);
+  --lens-fg-muted: color-mix(in srgb, var(--lens-fg) 82%, transparent);
+}
+
+.lb-dock-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--lens-border);
+}
+.lb-side.is-home .lb-dock-foot .lb-hfoot {
+  height: auto;
+  padding: 0 2px;
+  border-top: 0;
+  justify-content: space-between;
+}
+
+/* Ask Lens: a wide key with the orb, the one bit of colour down here. */
+.lb-dock-foot .lb-ask-row.lens-raised {
+  box-sizing: border-box;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  height: 46px;
+  padding: 0 12px;
+  border-radius: 14px;
+  text-align: left;
+}
+.lb-ask-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 16px; }
+.lb-ask-row-text b { font-size: 13.5px; font-weight: 700; color: var(--lens-fg); }
+.lb-ask-row-text span { font-size: 11.5px; font-weight: 500; color: var(--lens-fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-ask-row kbd {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / calc(0.3 * var(--lens-shade-k, 1) + 0.04));
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / calc(0.35 * var(--lens-shade-k, 1)));
+  color: var(--lens-fg-muted);
+  font: 600 11px/16px var(--font-mono, ui-monospace, monospace);
+}
+
+/* The profile row: who you are and which space you're in, with the gear at the end. */
+.lb-profile { display: flex; align-items: center; gap: 6px; }
+.lb-profile-btn {
+  all: unset;
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 8px;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: background-color var(--lens-dur-fast) var(--lens-ease-out);
+}
+.lb-profile-btn:hover { background: rgb(var(--lens-ink) / 0.07); }
+.lb-profile-btn:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring); outline-offset: 1px; }
+.lb-profile-pic {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 0 0 1px rgb(var(--lens-ink) / 0.16), 0 1px 0 rgb(0 0 0 / calc(0.5 * var(--lens-shade-k, 1)));
+}
+.lb-profile-pic.is-initials {
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, rgb(var(--lens-ink)) 14%, var(--lens-pack-base, #08080b));
+  color: var(--lens-fg);
+  font-size: 12px;
+  font-weight: 700;
+}
+.lb-profile-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 16px; }
+.lb-profile-text b { font-size: 13px; font-weight: 700; color: var(--lens-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-profile-text span { font-size: 11.5px; color: var(--lens-fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-profile .lb-foot-key.lens-raised { width: 34px; height: 34px; }
 
 .lb-side .lb-foot-key.lens-raised {
   position: relative;
   width: 30px;
   height: 30px;
   padding: 0;
-  color: var(--lens-fg-secondary);
+  color: var(--lens-fg);
 }
-.lb-side .lb-foot-key.lens-raised:hover:not(:disabled) { color: var(--lens-fg); }
 .lb-side .lb-foot-key.lens-raised[aria-pressed="true"] { color: var(--lens-accent-ui); }
 .lb-side .lb-foot-key .lb-tab-mark.is-foot { left: 9px; right: 9px; bottom: 3px; }
 
@@ -50,14 +134,14 @@
     visibility 0s linear var(--lens-dur-exit);
 }
 .lb-foot-tip b { font-weight: 700; }
-.lb-foot-tip > span { color: var(--lens-fg-secondary); }
+.lb-foot-tip > span { color: var(--lens-fg-muted); }
 .lb-foot-tip kbd {
   margin-top: 3px;
   padding: 1px 6px;
   border-radius: 6px;
   background: rgb(0 0 0 / calc(0.3 * var(--lens-shade-k, 1) + 0.04));
   box-shadow: inset 0 1px 2px rgb(0 0 0 / calc(0.35 * var(--lens-shade-k, 1)));
-  color: var(--lens-fg-secondary);
+  color: var(--lens-fg-muted);
   font: 600 11px/16px var(--font-mono, ui-monospace, monospace);
 }
 

@@ -14,7 +14,7 @@ import "../style/dither.css";
 import {
   archived as listArchived, bookmarkToggle, browserState, DEFAULT_APPEARANCE, DEFAULT_BROWSER_AI, DEFAULT_SIDEBAR, SIDEBAR_WIDTH, EVT_BROWSER_DOWNLOADS, EVT_BROWSER_STATE, findInPage, folderAdd,
   folderToggle, glance, historyNav, historySearch, navigate, notesGet, notesSet, openBackground, pageEvents, pageRead, pip, reopenClosed, setOverlay,
-  pref, settingsSet, setViewport, setZoom, spaceAdd, spaceLock, spaceSwitch, tabActivate, tabClose, tabDuplicate, tabMove, tabMute, tabPin, tidy, unarchive,
+  browserAccount, pref, settingsSet, setViewport, type BrowserAccount, setZoom, spaceAdd, spaceLock, spaceSwitch, tabActivate, tabClose, tabDuplicate, tabMove, tabMute, tabPin, tidy, unarchive,
   type Appearance, type ArchivedTab, type BrowserAi, type BrowserView, type Download as Dl, type HistoryEntry, type ImportSource, type MenuEvent,
   EVT_BROWSER_PERMISSION, EVT_BROWSER_PERMISSION_DONE, permissionAnswer, permissionForget, permissionsList, permissionsWaiting,
   type PermissionAnswer, type PermissionAsk, type PermissionKind, type SitePermissions,
@@ -103,6 +103,8 @@ export interface BrowserInitial {
   settingsQuery?: string;
   /** Parity: what Settings › About shows. */
   about?: { version: string; engine?: string | null };
+  /** Parity: the profile row's account. */
+  account?: BrowserAccount;
 }
 
 /** Parity: where a split's stand-in page sits (the live app places native webviews instead). */
@@ -206,6 +208,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     dlSeen.current = new Set(downloads.map((d) => d.id));
   }, [downloads]);
   const openOnDownload = useRef(true);
+  // The profile row at the bottom of the left pane (the Windows account's name and picture).
+  const [account, setAccount] = useState<BrowserAccount | null>(initial?.account ?? null);
   // The settings page's open pane (the gear opens the first; Import and AI open their own).
   const [pane, setPane] = useState<PaneId>(initial?.settingsPane ?? (initial?.panel === "import" || initial?.panel === "ai" ? paneFor(initial.panel) : "you"));
   const [recent, setRecent] = useState<HistoryEntry[]>(initial?.history ?? []);
@@ -411,6 +415,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     });
     permissionsWaiting().then(setAsks).catch(quiet);
     permissionsList().then(setPerms).catch(quiet);
+    browserAccount().then(setAccount).catch(quiet);
     const un3 = listen<PermissionAsk>(EVT_BROWSER_PERMISSION, (e) => setAsks((xs) => [...xs.filter((x) => x.id !== e.payload.id), e.payload]));
     const un4 = listen<{ id: number; reason?: string }>(EVT_BROWSER_PERMISSION_DONE, (e) =>
       setAsks((xs) => {
@@ -1167,6 +1172,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           onDragTab={setDragTab}
           onLock={() => space && void spaceLock(space.id, !space.locked).then(() => browserState().then(setView)).catch((e) => flash(String(e)))}
           onSettings={() => { if (inSettings) setPanel(null); else { setPane("you"); setPanel("customise"); } }}
+          account={account}
+          onProfile={() => { setPane("you"); setPanel("customise"); }}
           awaiting={awaiting}
         />
       ) : null}
