@@ -35,11 +35,16 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **About Lens** shows the version and a line from Campton, who makes Lens, with a link to campton.live. The website's home page now ends with the same line and link, and every page's footer has Report a bug and Suggest an idea links.
 
 ### Fixed
+- **Docks on your other displays take clicks when they should.** A Dock on a side screen checks on every pass whether it should take clicks or let them through, like the main Dock, so it can't stay stuck after it reappears. Every Dock now follows one copy of the hide and reveal rules.
 - **Settings you click stick.** A slider or picker that saves a moment after you let go no longer
   undoes a switch you clicked in that moment, and closing Settings on the Dock (or changing page)
   straight after a change still saves it.
 - **Dock settings reach every display.** Changing the Dock's edge or size now updates the Docks on
   your other displays too, with nothing left behind on the old edge.
+- **Tip cards close.** The × on a first-time tip (Settings, Command, Lens Magic) now closes it for
+  good, **Hide all tips** hides every tip and stays that way after a restart, and **Ask the Guide**
+  opens the Guide even before it has been turned on. Saves from several Lens windows no longer undo
+  each other.
 - Clicking the gear on the Dock no longer changes the look. Settings now wears the Dock's finish and rim, and the Dock keeps its own finish and rim while Settings sits on it, so the two read as one piece.
 - Lens Browser's Dock icon no longer shows a notification count for Lens's own notifications.
 - **Docks on your other displays hide again.** With a Dock on every display, the ones on the side

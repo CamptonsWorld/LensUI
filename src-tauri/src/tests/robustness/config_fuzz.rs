@@ -43,6 +43,58 @@ fn default_config_round_trips_exactly() {
     assert_eq!(strip(again), strip(v));
 }
 
+/// The settings Lens has had since its first builds, the only ones a settings file must carry.
+/// Everything added later has a default, so a file written by an older Lens still loads and
+/// keeps every setting it has. Adding a field without a default would make every older file
+/// fail to load that whole section (the person's Dock or theme settings reset): this list must
+/// not grow.
+const ORIGINAL_FIELDS: &[(&str, &[&str])] = &[
+    ("theme", &["preset", "accentMode", "customAccent", "glassOpacity", "blurPx", "borderRadius", "accentTintStrength", "customCss"]),
+    ("dock", &["groundedMarginBottom", "iconSize", "hoverScale", "hoverLift", "autoHide", "pinnedApps", "pinnedFolders"]),
+    ("func", &["hideNativeTaskbar", "runOnStartup", "paletteHotkey", "widgetsHotkey", "gamingPause", "middleClickNewInstance"]),
+    ("windowControls", &["enabled", "style", "order", "position", "excludedProcesses"]),
+    ("iconStyle", &["theme", "shape"]),
+    ("folderStyle", &["theme", "globalExplorerOverride"]),
+    ("widgets", &["enabledWidgets", "notes"]),
+];
+
+/// An older Lens's settings file lacks the fields added since. Take each field of each section
+/// away in turn: the file must still load, with every other setting exactly as it was.
+#[test]
+fn a_file_from_an_older_lens_loads_whatever_field_it_lacks() {
+    let full = default_value();
+    let original = |section: &str, field: &str| ORIGINAL_FIELDS.iter().any(|(s, fields)| *s == section && fields.contains(&field));
+    // The list names real fields (a rename must be made here too).
+    for (section, fields) in ORIGINAL_FIELDS {
+        for field in *fields {
+            assert!(full[*section].get(*field).is_some(), "{section}.{field} is listed as original but is not a setting");
+        }
+    }
+    let mut problems: Vec<String> = Vec::new();
+    for (section, value) in full.as_object().unwrap() {
+        let Some(fields) = value.as_object() else { continue };
+        for field in fields.keys() {
+            if original(section, field) {
+                continue;
+            }
+            let mut v = full.clone();
+            v[section].as_object_mut().unwrap().remove(field);
+            match load_from_value(v) {
+                Err(e) => problems.push(format!("{section}.{field} has no default ({e})")),
+                Ok(c) => {
+                    let back = serde_json::to_value(c).unwrap();
+                    for (other, kept) in fields {
+                        if other != field && back[section][other] != *kept {
+                            problems.push(format!("{section}.{other} changed when {section}.{field} was missing"));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(problems.is_empty(), "an older settings file would not load cleanly:\n{}", problems.join("\n"));
+}
+
 proptest! {
     #![proptest_config(pcfg(512))]
 
