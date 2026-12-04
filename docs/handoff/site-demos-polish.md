@@ -9,6 +9,7 @@ For the next session picking this up. Plan and status: [docs/plans/site-demos-po
 - Site check: `PARITY_PLAYWRIGHT=/opt/node22/lib/node_modules/playwright/index.mjs node tools/site/check.mjs`.
 
 ## State (3 December 2026)
+- 4 December: the site check waits for the browser tour ring to settle (up to 6 s) instead of a fixed 0.9 s; the fixed wait failed on slower CI runners after PR 38.
 - All six parts are built and merged on the branch; the full site check passes ("no problems", axe clean).
 - Lens Mobile has no real screen-mirroring feature, so the site shows a PC monitor beside the phone that the phone
   drives. A real "Screen" tab for the app is written up as a proposal in the plan (Part 4), not built.
