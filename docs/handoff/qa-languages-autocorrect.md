@@ -6,7 +6,10 @@ Branch: `claude/project-thread-kwhj4s` on CamptonsWorld/LensUI. Plan and status 
 
 ## State (keep this section current)
 
-Last updated: 2026-12-03, 22:20 UTC. PR 35 open with `ready`; CI re-running after two catalogue fixes.
+Last updated: 2026-12-04, 00:30 UTC. PR 35 open with `ready`. Every check passes except two robustness steps
+(Visual regression: dock-search and browser-tabs goldens; Dock layout: `unified-bottom-icons34-search` seam).
+Those come from main: PR 39 fails them the same way without this branch (see the PR comment). Ready to merge
+once Campton says so. Golden refresh and the seam belong on main, not here.
 
 - Done: plan; QA crawl + CI step (first full run clean after two mocks); autocorrect engine,
   Lens windows, Settings › Time & Language › Typing, Lens Browser tabs (`autocorrect_page.js`,
