@@ -47,6 +47,8 @@
     "presencebar",
     "lyricsline",
     "pet-*",
+    "petmaker",
+    "petchat",
     "missioncontrol"
   ],
   "permissions": [

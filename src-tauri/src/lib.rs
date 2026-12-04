@@ -1092,6 +1092,12 @@ pub fn run() {
             pets::pet_remove,
             pets::pet_previews,
             pets::pet_preview_discard,
+            pets::chat::pet_chat_history,
+            pets::chat::pet_chat_send,
+            pets::chat::pet_chat_lens_reply,
+            pets::chat::pet_chat_clear,
+            pets::chat::pet_chat_open,
+            pets::chat::pet_chat_anchor,
             commands::lens_magic::toggle_lens_magic,
             commands::lens_magic::lens_magic_context,
             commands::lens_magic::lens_magic_hide,
@@ -1219,6 +1225,10 @@ pub fn run() {
                 voice::shutdown();
                 win_dwm_engine::revert_dwm_theme();
                 win_taskbar::restore_taskbar_for_exit();
+                // The taskbar is back, so the guardian has nothing to restore. Exits that do not
+                // pass through `restore_before_exit` used to leave it thinking Lens had crashed.
+                // (Ignored during an update swap, like everywhere else.)
+                crate::guardian::mark_clean();
             }
         });
 }

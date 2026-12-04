@@ -5,7 +5,7 @@ customising and generating, then polish), and this page is kept current as each 
 
 | | |
 |---|---|
-| Status | **Waves 0-2 built in PR 22** (engine, art, pet on the desktop, Settings › Pets, Pet studio, MCP). Not yet run on a real PC. Off by default. |
+| Status | **Waves 0-3 built in PR 22**, the pet in the Workroom in PR 27. **Wave 5 (Pet maker, pet.md, pet chat) in progress** on `claude/project-thread-ls09qb`, see [§10](#10-pet-maker-petmd-and-pet-chat) and [docs/handoff/pets-maker-chat.md](../handoff/pets-maker-chat.md). Not yet run on a real PC. Off by default. |
 | Owner | Campton decides; agents keep this page current |
 | Written | 3 December 2026, on `main` at `1013919` |
 | Branch | `claude/project-thread-e3jask` |
@@ -159,6 +159,7 @@ for it back).
 | **2. On the desktop** | Rust: `PetConfig` in config.rs (off by default), the pet window (transparent, click-through except the pet, never focused, hidden from capture, per display), the calm-down environment (full screen, games, DND, battery, idle), floors from the Dock and Top Bar rects and window tops, capability and invoker entries. Frontend: `PetSurface`. | PR 22 (done; Rust feeds the pointer only near the pet) |
 | **3. Studio and making** | Settings › Pets (Simple and Advanced), the Pet studio, Describe it (Lens Magic + keyword fallback), MCP tools and resource, `.lenspet` import/export, the control catalogue entries. | PR 22 (done) |
 | **4. Polish and QA** | Art pass on every starter, perf rig numbers per level, multi-display, light and dark, reduced motion, finishes, a real-PC test list for Campton. | |
+| **5. Pet maker, pet.md, pet chat** | A full-screen Pet maker (step by step, ends on the full set of poses, Save the set), `docs/pet.md` for anyone's agent (also served as `lens://pet/spec`), and a pet chat window (talk to Lens Magic or to an app connected over MCP, through the pet). See §10. | In progress (branch `claude/project-thread-ls09qb`) |
 
 ### 7.1 Test on a real PC (Campton)
 
@@ -189,11 +190,18 @@ Nothing here has run on Windows yet. With the PR 22 build:
 |---|---|---|---|
 | D1 | May the pet's menu offer "Ask Lens Magic" (a fourth door, §3.8)? | Yes, but only when the pet is chosen as Magic's body, and only in its own click menu. | **Yes** (Campton, 2026-12-03): the pet's click menu offers Ask Lens Magic when the pet is Magic's body. DESIGN.md §3.8 gets this as the one named exception. |
 | D2 | Default level once a pet is adopted | Passive | Passive (agreed with CAMPTON_PHILOSOPHY.md §7.3) |
+| D4 | Who answers in the pet chat? | Two choices in the chat: **Lens** (the AI picked in Lens Magic, words only, no actions) and **Connected apps** (Claude Code, Claude Desktop, Codex or any MCP client reads with `lens_pet_listen` and answers with `lens_pet_say`). | Confirmed by Campton 2026-12-03 |
+| D5 | Where does the Pet maker live? | Its own full-screen window (like Lens setup and Lens Browser's first run), opened from Settings › Pets and the pet's menu. The inline studio in Settings stays for quick tweaks. | Confirmed by Campton 2026-12-03 |
+| D6 | May Lens in the pet chat change things (tools)? | Not in the first cut: the pet chat answers in words. Doing things stays in the Lens Magic pop-out (one home for agent work, DESIGN.md §3.8). Revisit once the chat is used. | Confirmed by Campton 2026-12-03 |
 | D3 | Does the Office skin of the Agent Space show the pet as Magic's avatar? | Yes when a pet is chosen | Planned by the Agent Space thread (Workroom skin, its wave 8) once PR 22 is on main |
 
 ## 9. Study log
 
 Every pet idea, with its date and where it came from.
+
+- **2026-12-03, Campton (12/3 notes, "Desktop Pets"):** "Desktop pet creation mode"; "pet.md for peoples agents to
+  read / create the full set of their custom desktop pet in the same style as our other options"; "Desktop Pet Chat
+  Window needs creation, directly chat with your mcp in a different way". Planned and started as wave 5 (§10).
 
 - **2026-12-03, Campton (project chat):** a robust agentic desktop pet system with visibility levels "inactive,
   passive, extremely animated, and then something beyond that"; a generated pixel look, not too simple in geometry,
@@ -246,3 +254,69 @@ Every pet idea, with its date and where it came from.
 - **Local event API** (Shijima's HTTP API, token-gated): streamers and scripts trigger a reaction.
 - **Gentle care, opt-in only:** a small "pet it" streak with weekend grace and a vacation mode; never a guilt
   notification.
+
+## 10. Pet maker, pet.md and pet chat
+
+Wave 5, from Campton's 12/3 notes (§9). Branch `claude/project-thread-ls09qb`; hand-off in
+[docs/handoff/pets-maker-chat.md](../handoff/pets-maker-chat.md).
+
+### 10.1 Pet maker (creation mode)
+
+**Gap it fills.** The inline studio in Settings › Pets works, but it is a dense panel squeezed into a settings page:
+every part at once, a small stage, and no way to see the whole pet. Making a pet is the friendliest first use of AI in
+Lens (§1.4), so it deserves the same full-screen, one-idea-per-step treatment as Lens setup and Lens Browser's first
+run (VOICE_AND_STYLE §6, "Simple first runs").
+
+**Design.**
+
+- Its own window, `petmaker` (lazy, built on first use), filling the work area of the display it was opened from.
+  Opened from Settings › Pets (Make a pet › Open Pet maker), the pet's menu (Make a pet…) and the control
+  catalogue. `Esc` or × closes it; nothing is saved until Adopt or Keep.
+- A big stage on the left: the pet at a whole-number zoom, on a strip of matte desk, cycling idle, walk and sit. Every
+  change shows at once (P7).
+- Six steps on the right, one idea each, with Back and Next and the step dots at the top:
+  1. **Start**: a starter, Roll, or Describe it (the AI picked in Lens Magic, falling back to the keyword map, the
+     same path as the studio).
+  2. **Shape**: the 14 body plans drawn in the pet's own colours, Small or Large, rounder or taller.
+  3. **Colours**: body, accent, belly and accessory, from Lens's swatches or any colour.
+  4. **Details**: ears, tail, head, back, marking, eyes, accessory, each as a row of chips.
+  5. **Personality**: the five sliders, with the stage showing what it will do (walks more, naps more).
+  6. **Meet**: the name, then **the full set**: every pose, animated, in one sheet. Adopt (heavy press, with Undo), Keep it, Save the set (`<name>-set.png` in the layout of docs/pet.md §4.1 plus
+     `<name>.lenspet`).
+- Code: `src/pets/maker/` (pure step model `maker.ts`, `PetMaker.tsx`, `maker.css`), surface
+  `src/surfaces/PetMakerSurface.tsx`, sheet export `src/pets/art/sheetPng.ts`.
+
+### 10.2 pet.md
+
+`docs/pet.md`: one page an agent can follow to make a pet "in the same style as our other options". Route A (a
+PetSpec, Lens draws the full set) and Route B (a painted full set on Lens's grid: rows, frame counts and holds per
+pose, the style rules from §4, a QA checklist), a matching-family section, and the pet chat tools. It replaces
+`src-tauri/src/pets/spec_resource.md`: the MCP resource `lens://pet/spec` now serves docs/pet.md itself, so there is
+one source. A painted sheet drawn at exactly the pet's grid is now drawn crisp (nearest-neighbour), so painted sets
+match the built-ins.
+
+### 10.3 Pet chat
+
+**What Campton asked.** "Directly chat with your mcp in a different way": a small chat window that belongs to the pet.
+
+**Design.**
+
+- Its own small window, `petchat` (lazy, focusable, frameless, matte), opened beside the pet from the pet's menu
+  (**Chat with <name>**). `Esc` or × closes it. The pet's face sits in the header with its name.
+- **Talking to** (decision D4): **Lens** answers with the AI picked in Lens Magic (words only, D6; cloud AIs on "Ask
+  each time" show the usual send card inside the chat). **Connected apps** sends what you type to the apps connected
+  to Lens over MCP: they read it with `lens_pet_listen` and answer with `lens_pet_say`. The choice only shows when
+  Lens's MCP connection is on.
+- While Lens answers, the pet thinks; when an answer arrives it is pleased. A message from a connected app pops a
+  one-line bubble over the pet (the OpenPets rules in §5: no code, paths or links in the bubble; the full text is in
+  the chat) and the pet waves.
+- The conversation lives in memory in Lens (last 100 messages, `src-tauri/src/pets/chat.rs`), so it survives closing
+  the window but not a restart. Nothing is written to disk and nothing leaves the PC unless you picked a cloud AI.
+- MCP: `lens_pet_say` (ReadSettings capability, text up to 600 characters, cleaned) and `lens_pet_listen` (per-app
+  read cursor, optional wait up to 20 s). Events: `pet://chat` (a message), `pet://say` (the bubble line).
+
+### 10.4 Known gaps (wave 5)
+
+- Not run on a real PC yet; the chat window's placement beside the pet on a second display needs checking.
+- The pet chat forgets on restart (by design for now; a "keep chats" switch is a later idea).
+- Lens in the pet chat can't do things yet (D6).

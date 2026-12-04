@@ -24,6 +24,7 @@
 //! contents, src/pets/art/validate.ts). Rust enforces the id and size rules and never follows a
 //! path it was given. Nothing is ever deleted from the shelf: removing moves a pet to `removed\`.
 
+pub mod chat;
 pub mod env;
 pub mod win;
 
@@ -60,8 +61,8 @@ pub const MAX_ID_LEN: usize = 64;
 /// At most this many pets are read from the shelf.
 pub const MAX_PETS: usize = 500;
 
-/// The PetSpec format, in plain words, for AI makers (`lens://pet/spec`).
-pub const SPEC_RESOURCE: &str = include_str!("spec_resource.md");
+/// The PetSpec format and how to make a full pet set, for AI makers (`lens://pet/spec`). Single source: docs/pet.md.
+pub const SPEC_RESOURCE: &str = include_str!("../../../docs/pet.md");
 
 // ------------------------------------------------------------------------------------ environment
 

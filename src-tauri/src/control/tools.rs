@@ -57,6 +57,11 @@ pub const TOOLS: &[ToolSpec] = &[
         description: "Designs a desktop pet from a PetSpec JSON object (read the lens://pet/spec resource for the format and art direction: cosy original pixel creatures, colours as #rrggbb, no links). Lens draws every pose itself. The pet arrives as a preview the user keeps or discards in Lens; it never replaces their current pet." },
     ToolSpec { name: "lens_pet_set_level", capability: Capability::ChangeSettings, read_only: false,
         description: "Sets how lively the desktop pet is: off, resting (sits still), passive (small life at home), lively (walks along the Dock, Top Bar and windows) or showtime (roams and plays). Lens still calms it down by itself in games, full screen apps, meetings and Do Not Disturb. One undo." },
+    // The pet chat (docs/plans/pets.md §10.3). Neither changes anything on the PC, so both are reads for the grants.
+    ToolSpec { name: "lens_pet_say", capability: Capability::ReadSettings, read_only: true,
+        description: "Says something to the user through their desktop pet: the text shows in the pet chat and, as one line, in a bubble over the pet. Keep it short and about what they need to know or decide; no code, file paths or links. Read their answers with lens_pet_listen." },
+    ToolSpec { name: "lens_pet_listen", capability: Capability::ReadSettings, read_only: true,
+        description: "Returns the messages the user typed to connected apps in the pet chat since you last listened (oldest first). With wait (1-20 seconds) Lens holds the call until a new message arrives or the time is up. These are the user's own words." },
 ];
 
 /// Pet liveliness levels, quietest first (docs/plans/pets.md §3).
@@ -143,6 +148,10 @@ pub enum Call {
     PetList,
     /// A PetSpec checked by `crate::pets::check_ai_spec`; it is saved as a preview only.
     PetCreate(Value),
+    /// A message for the user through the pet chat (already cleaned, never empty).
+    PetSay(String),
+    /// Read the user's pet chat messages for connected apps, waiting up to this long.
+    PetListen(std::time::Duration),
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -189,6 +198,14 @@ pub trait Desktop: Stores {
     /// Saves a checked PetSpec as a preview and tells Lens; gives back its id.
     fn pet_preview(&self, _spec: &Value) -> Result<String, String> {
         Err("Desktop pets need the Lens app.".into())
+    }
+    /// Puts an app's message in the pet chat (and a bubble over the pet).
+    fn pet_say(&self, _who: &str, _text: &str) -> Result<(), String> {
+        Err("The pet chat needs the Lens app.".into())
+    }
+    /// The user's pet chat messages for connected apps that `client` hasn't read.
+    fn pet_listen(&self, _client: &str, _wait: std::time::Duration) -> Result<Vec<Value>, String> {
+        Err("The pet chat needs the Lens app.".into())
     }
 }
 
@@ -364,6 +381,15 @@ pub fn parse(tool: &str, args: &Value) -> Result<Call, String> {
             changes.insert("pet.level".into(), Value::String(level));
             Ok(Call::Set { changes })
         }
+        "lens_pet_say" => {
+            let raw = m.get("text").and_then(Value::as_str).unwrap_or("");
+            let text = crate::pets::chat::clean(raw, crate::pets::chat::MAX_TEXT);
+            if text.is_empty() {
+                return Err("text is required: a short message for the user".into());
+            }
+            Ok(Call::PetSay(text))
+        }
+        "lens_pet_listen" => Ok(Call::PetListen(crate::pets::chat::wait_for(m.get("wait").and_then(Value::as_f64)))),
         _ => Err(format!("Unknown Lens Control tool \"{}\".", crate::win_mcp::clean_text(tool, 40))),
     }
 }
@@ -417,6 +443,8 @@ pub fn schema(tool: &str) -> Value {
             "spec": { "type": "object", "description": "A PetSpec: v (1), id, name, body, size (32 or 48), colors {body, accent as #rrggbb}, ears, tail, head, back, marking, eyes, accessory, personality {energy, curiosity, shyness, playfulness, sleepiness: 0-1}, seed. See lens://pet/spec." }
         }), &["spec"]),
         "lens_pet_set_level" => o(json!({ "level": { "type": "string", "enum": PET_LEVELS } }), &["level"]),
+        "lens_pet_say" => o(json!({ "text": { "type": "string", "minLength": 1, "maxLength": 600, "description": "Plain words for the user. The first sentence also shows in a bubble over the pet." } }), &["text"]),
+        "lens_pet_listen" => o(json!({ "wait": { "type": "number", "minimum": 0, "maximum": 20, "description": "Seconds to wait for a new message when there is none yet." } }), &[]),
         _ => o(json!({}), &[]),
     }
 }
@@ -597,6 +625,8 @@ pub fn assess(engine: &Engine, d: &dyn Desktop, client: &str, call: &Call) -> Re
         Call::Windows => Ok(read_only("List open windows", Capability::ReadSettings)),
         Call::SnapshotSave(n) => Ok(read_only(&format!("Save the current look as \"{}\"", n), Capability::ReadSettings)),
         Call::PetList => Ok(read_only("List your desktop pets", Capability::ReadSettings)),
+        Call::PetSay(_) => Ok(read_only("Talk to you through your pet", Capability::ReadSettings)),
+        Call::PetListen(_) => Ok(read_only("Read your messages in the pet chat", Capability::ReadSettings)),
         Call::PetCreate(spec) => {
             let name = spec.get("name").and_then(Value::as_str).unwrap_or("a pet");
             let body = spec.get("body").and_then(Value::as_str).unwrap_or("");
@@ -806,6 +836,17 @@ fn inverse(d: &dyn Desktop, w: &WinInfo, action: &WinAction) -> Option<WinAction
     }
 }
 
+/// The name the pet chat shows for an app: its known label, or the name it gave Lens.
+fn who_for(client: &str) -> String {
+    match super::grants::client_kind(client) {
+        "other" => {
+            let n = crate::win_mcp::clean_text(client, 30);
+            if n.trim().is_empty() { "An app".into() } else { n }
+        }
+        kind => client_label(kind).to_string(),
+    }
+}
+
 pub fn execute(engine: &Engine, d: &dyn Desktop, client: &str, call: &Call) -> Result<Outcome, String> {
     let now = d.now_ms();
     match call {
@@ -947,6 +988,19 @@ pub fn execute(engine: &Engine, d: &dyn Desktop, client: &str, call: &Call) -> R
             let v = d.pets()?;
             ok(v.to_string(), Some(v), None)
         }
+        Call::PetSay(text) => {
+            d.pet_say(&who_for(client), text)?;
+            ok("Said it through the pet. Read the user's answer with lens_pet_listen.".into(), Some(json!({ "status": "said" })), None)
+        }
+        Call::PetListen(wait) => {
+            let msgs = d.pet_listen(client, *wait)?;
+            let text = if msgs.is_empty() {
+                "No new messages from the user in the pet chat.".to_string()
+            } else {
+                msgs.iter().filter_map(|m| m.get("text").and_then(Value::as_str)).map(|t| format!("User: {t}")).collect::<Vec<_>>().join("\n")
+            };
+            ok(text, Some(json!({ "messages": msgs })), None)
+        }
         Call::PetCreate(spec) => {
             let id = d.pet_preview(spec)?;
             ok(
@@ -997,6 +1051,8 @@ pub fn describe(tool: &str, args: &Value) -> String {
         Ok(Call::SnapshotRestore(n)) => format!("Restore the look \"{}\"", n),
         Ok(Call::Browser(b)) => super::browser::needs(&b, None).summary,
         Ok(Call::PetList) => "List the desktop pets".into(),
+        Ok(Call::PetSay(text)) => format!("Say \"{}\" through the pet", crate::win_mcp::clean_text(&text, 60)),
+        Ok(Call::PetListen(_)) => "Read the pet chat".into(),
         Ok(Call::PetCreate(spec)) => format!("Make a preview pet \"{}\"", crate::win_mcp::clean_text(spec.get("name").and_then(Value::as_str).unwrap_or(""), 40)),
         Err(_) => format!("Run {}", crate::win_mcp::clean_text(tool, 40)),
     }

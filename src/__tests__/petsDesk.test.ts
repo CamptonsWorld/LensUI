@@ -228,8 +228,8 @@ describe("Lens Magic", () => {
 
 describe("pet menu", () => {
   test("offers Ask Lens Magic only when the pet is Magic's body", () => {
-    expect(menuActions(settings("passive"))).toEqual(["pet", "settle", "putAway", "studio", "magic"]);
-    expect(menuActions(settings("passive", { magicBody: false }))).toEqual(["pet", "settle", "putAway", "studio"]);
+    expect(menuActions(settings("passive"))).toEqual(["chat", "pet", "settle", "putAway", "studio", "magic"]);
+    expect(menuActions(settings("passive", { magicBody: false }))).toEqual(["chat", "pet", "settle", "putAway", "studio"]);
   });
 
   test("opens beside the pet and stays on screen", () => {

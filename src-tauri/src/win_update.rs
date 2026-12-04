@@ -84,8 +84,14 @@ pub fn normalize_channel(channel: &str) -> &'static str {
 /// .github/workflows/main-channel.yml rebuilds and signs main once a night (after the nightly e2e run).
 pub const MAIN_ENDPOINT: &str = "https://github.com/CamptonsWorld/LensUI/releases/download/main-build/latest.json";
 
+/// How long one "is there an update?" request may take. Without a limit, a connection that
+/// stalls (a sleeping network adapter, a captive portal) held the hourly background check for
+/// ever, and no later check ran. The limit covers the check only: the plugin does not carry it
+/// over to the download, which can take as long as it needs.
+pub(crate) const CHECK_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
+
 fn updater(app: &AppHandle) -> Result<tauri_plugin_updater::Updater, String> {
-    let mut b = app.updater_builder();
+    let mut b = app.updater_builder().timeout(CHECK_TIMEOUT);
     if load_settings().channel == "main" {
         let url: tauri::Url = MAIN_ENDPOINT.parse().map_err(|e| format!("{e}"))?;
         b = b.endpoints(vec![url]).map_err(|e| e.to_string())?;
@@ -503,6 +509,14 @@ async fn tokio_sleep(secs: u64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A stalled "is there an update?" request must end, or the hourly check never runs again.
+    /// Long enough for a slow connection, short next to the hour between checks.
+    #[test]
+    fn the_update_check_cannot_wait_for_ever() {
+        assert!(CHECK_TIMEOUT >= std::time::Duration::from_secs(10));
+        assert!(CHECK_TIMEOUT <= std::time::Duration::from_secs(120));
+    }
 
     /// Where every release lives (the Updates card links here: `RELEASES_URL` in src/update/model.ts).
     const RELEASES_URL: &str = "https://github.com/CamptonsWorld/LensUI/releases";

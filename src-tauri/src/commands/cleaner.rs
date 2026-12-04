@@ -124,7 +124,8 @@ fn storage_sense() -> Option<bool> {
     }
 }
 
-#[tauri::command]
+// Off the main thread: this waits on other programs or the disk (Fable pass A1).
+#[tauri::command(async)]
 pub(crate) fn cleaner_overview() -> Overview {
     let s = load_settings();
     let ctx = detectors::Ctx::from_env();

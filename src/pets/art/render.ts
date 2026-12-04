@@ -130,7 +130,8 @@ export function drawPet(ctx: CanvasRenderingContext2D, spec: PetSpec, pose: PetP
     const fit = Math.min(box / p.cw, box / p.ch);
     const dw = p.cw * fit;
     const dh = p.ch * fit;
-    ctx.imageSmoothingEnabled = true;
+    // Painted on Lens's own grid (docs/pet.md §4.1): whole-number zoom, nearest-neighbour, as crisp as the built-ins.
+    ctx.imageSmoothingEnabled = !(p.cw === sh.size && p.ch === sh.size);
     ctx.drawImage(p.img, col * p.cw, prow * p.ch, p.cw, p.ch, (box - dw) / 2, box - dh, dw, dh);
   } else {
     const cells = sh.cells[pose] ?? sh.cells.idle;
