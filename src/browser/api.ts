@@ -135,6 +135,78 @@ export interface BrowserSettings {
   setupSeen?: boolean;
   /** "Send links from <app or site> to <space>". */
   linkRules?: LinkRule[];
+  // Settings panes (src-tauri/src/browser/prefs.rs). Missing in settings saved before they existed.
+  /** Engine tracking prevention. "strict" also blocks most third-party cookies. */
+  trackingLevel?: TrackingLevel;
+  /** Send Do Not Track and Global Privacy Control. */
+  doNotTrack?: boolean;
+  /** Open http addresses over https (not local ones). */
+  httpsFirst?: boolean;
+  /** Check pages and downloads against the unsafe-site list. */
+  safeBrowsing?: boolean;
+  javascript?: boolean;
+  savePasswords?: boolean;
+  autofill?: boolean;
+  /** "" = the Windows Downloads folder. */
+  downloadFolder?: string;
+  askWhereToSave?: boolean;
+  downloadsOpenPanel?: boolean;
+  startup?: StartupMode;
+  startupPages?: string[];
+  /** Address bar suggestions from history, bookmarks and open tabs. */
+  suggestions?: boolean;
+  pageAccess?: PageAccess;
+  statusBar?: boolean;
+  pinchZoom?: boolean;
+  swipeNav?: boolean;
+  /** Permission kind → "block" (missing = sites ask). */
+  permissionDefaults?: Partial<Record<PermissionKind, "ask" | "block">>;
+}
+
+export type TrackingLevel = "off" | "basic" | "balanced" | "strict";
+export type StartupMode = "continue" | "newtab" | "pages";
+export interface PageAccess {
+  focusRings: boolean;
+  underlineLinks: boolean;
+  calmMotion: boolean;
+}
+
+/** The defaults the Rust side uses for each settings-pane field (prefs.rs `BrowserPrefs::default`). */
+export const PREF_DEFAULTS = {
+  trackingLevel: "balanced" as TrackingLevel,
+  doNotTrack: true,
+  httpsFirst: false,
+  safeBrowsing: true,
+  javascript: true,
+  savePasswords: true,
+  autofill: true,
+  downloadFolder: "",
+  askWhereToSave: false,
+  downloadsOpenPanel: true,
+  startup: "continue" as StartupMode,
+  startupPages: [] as string[],
+  suggestions: true,
+  pageAccess: { focusRings: false, underlineLinks: false, calmMotion: false } as PageAccess,
+  statusBar: true,
+  pinchZoom: true,
+  swipeNav: true,
+};
+
+/** A setting's value, or its default when the saved settings predate it. */
+export function pref<K extends keyof typeof PREF_DEFAULTS>(s: BrowserSettings, k: K): (typeof PREF_DEFAULTS)[K] {
+  const v = (s as unknown as Record<string, unknown>)[k];
+  return (v === undefined || v === null ? PREF_DEFAULTS[k] : v) as (typeof PREF_DEFAULTS)[K];
+}
+
+/** What "Clear browsing data" clears. */
+export interface ClearKinds {
+  history?: boolean;
+  cookies?: boolean;
+  cache?: boolean;
+  downloads?: boolean;
+  passwords?: boolean;
+  autofill?: boolean;
+  permissions?: boolean;
 }
 
 export interface LinkRule {
@@ -353,6 +425,11 @@ export const historyRemove = (url: string) => invoke<void>("browser_history_remo
 /** Clears finished downloads from the list (files stay). With `id`, removes only that one. */
 export const downloadsClear = (id?: number) => invoke<Download[]>("browser_downloads_clear", { id: id ?? null });
 export const settingsSet = (settings: BrowserSettings) => invoke<BrowserView>("browser_settings_set", { settings });
+export const settingsReset = () => invoke<BrowserView>("browser_settings_reset");
+/** Clears browsing data since `sinceMs` (0 = all time); resolves to how many spaces had engine data cleared. */
+export const clearData = (kinds: ClearKinds, sinceMs: number) => invoke<number>("browser_clear_data", { kinds, sinceMs });
+export const pickFolder = (start?: string) => invoke<string | null>("browser_pick_folder", { start: start ?? null });
+export const browserAbout = () => invoke<{ version: string; engine?: string | null }>("browser_about");
 export const pageRead = <T = PageSnapshot>(op: "snapshot" | "readable" | "status", tab?: string) => invoke<T>("browser_page", { op, tab: tab ?? null });
 export const pageEvents = () => invoke<MenuEvent[]>("browser_events");
 export const agentCheck = (action: PageAction, caps?: Capabilities, url?: string) =>

@@ -1,0 +1,77 @@
+/* The left pane's foot: raised matte keys (DESIGN.md §4.2) with a Lens tooltip above each.
+   Kept out of Browser.css so the keys have one owner. */
+
+.lb-side .lb-foot-key.lens-raised {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  color: var(--lens-fg-secondary);
+}
+.lb-side .lb-foot-key.lens-raised:hover:not(:disabled) { color: var(--lens-fg); }
+.lb-side .lb-foot-key.lens-raised[aria-pressed="true"] { color: var(--lens-accent-ui); }
+.lb-side .lb-foot-key .lb-tab-mark.is-foot { left: 9px; right: 9px; bottom: 3px; }
+
+/* The tooltip: a small matte pill one step above the pane, the key's name in bold, what it holds,
+   and its shortcut. It waits a moment on hover so moving across the row doesn't flash six tips.
+   --lb-tip-x (set on hover, Sidebar.tsx footTipLeft) keeps it inside the pane. */
+.lb-foot-tip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: var(--lb-tip-x, 0px);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: max-content;
+  max-width: 220px;
+  padding: 7px 10px 8px;
+  border-radius: 10px;
+  border: 1px solid rgb(var(--lens-ink) / 0.12);
+  /* Opaque, so the pane never shows through (--lens-bg-elevated can be see-through). */
+  background: color-mix(in srgb, rgb(var(--lens-ink)) 9%, var(--lens-pack-base, #08080b));
+  box-shadow:
+    inset 0 1px 0 rgb(var(--lens-ink) / 0.09),
+    0 1px 0 rgb(0 0 0 / calc(0.5 * var(--lens-shade-k, 1)));
+  color: var(--lens-fg);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  text-align: left;
+  white-space: normal;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(3px);
+  transition:
+    opacity var(--lens-dur-exit) var(--lens-ease-exit),
+    transform var(--lens-dur-exit) var(--lens-ease-exit),
+    visibility 0s linear var(--lens-dur-exit);
+}
+.lb-foot-tip b { font-weight: 700; }
+.lb-foot-tip > span { color: var(--lens-fg-secondary); }
+.lb-foot-tip kbd {
+  margin-top: 3px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / calc(0.3 * var(--lens-shade-k, 1) + 0.04));
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / calc(0.35 * var(--lens-shade-k, 1)));
+  color: var(--lens-fg-secondary);
+  font: 600 11px/16px var(--font-mono, ui-monospace, monospace);
+}
+
+.lb-foot-key:hover > .lb-foot-tip,
+.lb-foot-key:focus-visible > .lb-foot-tip {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition:
+    opacity var(--lens-dur-pop) var(--lens-ease-open) 450ms,
+    transform var(--lens-dur-pop) var(--lens-ease-open) 450ms,
+    visibility 0s linear 450ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lb-foot-tip { transform: none; }
+}

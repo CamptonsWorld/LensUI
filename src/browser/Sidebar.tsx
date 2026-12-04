@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  Briefcase, ChevronDown, ChevronsLeft, ChevronsRight, ChevronUp, Columns2, Copy, Download, Folder as FolderIcon, FolderPlus, House, ListFilter, Loader2, Lock, LockOpen, MoonStar,
+  ArrowDownToLine, ChevronDown, ChevronsLeft, ChevronsRight, ChevronUp, Columns2, Copy, Download, Folder as FolderIcon, FolderPlus, House, LibraryBig, ListFilter, Loader2, Lock, LockOpen, MoonStar,
   PanelLeft, Pause, PictureInPicture2, Pin, PinOff, Plus, Search, Settings, SquarePen, Volume2, VolumeX, X,
 } from "lucide-react";
 import { LensCloud } from "../presence/LensCloud";
@@ -12,6 +12,7 @@ import { chatTime } from "./chats";
 import { duplicateTabs, tabSections, type TabActionKind, type TabProposal } from "./tabAi";
 import { oops } from "./oops";
 import { useIcon, useTint } from "./icons";
+import "./footKeys.css";
 
 export interface ChatRef {
   id: string;
@@ -335,7 +336,7 @@ export function Sidebar(props: Props) {
           </div>
         </div>
         <div className="lb-side-foot">
-          {p.onSettings ? <button data-weight="medium" className="lb-icon-btn sm lb-push" aria-label="Browser settings" onClick={p.onSettings}><Settings size={14} /></button> : null}
+          {p.onSettings ? <FootBtn label="Settings" tip="Privacy, sites, downloads, look and more" push onClick={p.onSettings}><Settings size={14} /></FootBtn> : null}
         </div>
       </nav>
     );
@@ -501,24 +502,60 @@ export function Sidebar(props: Props) {
         </div>
       ) : null}
 
-      <div className="lb-side-foot lb-hfoot">
-        <FootBtn label="Downloads" on={props.panel === "downloads"} onClick={() => props.onPanel?.("downloads")}><Download size={15} /></FootBtn>
-        <FootBtn label="Library: bookmarks, history and notes" on={props.panel === "bookmarks" || props.panel === "history" || props.panel === "notes"} onClick={() => props.onPanel?.("bookmarks")}><Briefcase size={15} /></FootBtn>
-        <FootBtn label="Start page" on={!!props.atStart} onClick={props.onHome ?? p.onNewTab}><House size={15} />{props.atStart ? <span className="lb-tab-mark is-foot" aria-hidden /> : null}</FootBtn>
-        <FootBtn label="Find and tidy tabs" on={findOpen} onClick={() => { props.onClosePanel?.(); setFindOpen((o) => !o); requestAnimationFrame(() => findRef.current?.focus()); }}><ListFilter size={15} /></FootBtn>
-        <FootBtn label="New folder" onClick={props.onNewFolder}><FolderPlus size={15} /></FootBtn>
-        {p.onSettings ? <FootBtn label="Browser settings" push onClick={p.onSettings}><Settings size={15} /></FootBtn> : null}
+      <div className="lb-side-foot lb-hfoot" role="toolbar" aria-label="Browser tools">
+        <FootBtn label="Downloads" tip="Files you downloaded" on={props.panel === "downloads"} onClick={() => props.onPanel?.("downloads")}><ArrowDownToLine size={15} /></FootBtn>
+        <FootBtn label="Library" tip="Bookmarks, history and notes" keys="Ctrl+H" on={props.panel === "bookmarks" || props.panel === "history" || props.panel === "notes"} onClick={() => props.onPanel?.("bookmarks")}><LibraryBig size={15} /></FootBtn>
+        <FootBtn label="Start page" tip="Your most visited sites and bookmarks" on={!!props.atStart} onClick={props.onHome ?? p.onNewTab}><House size={15} />{props.atStart ? <span className="lb-tab-mark is-foot" aria-hidden /> : null}</FootBtn>
+        <FootBtn label="Find and tidy tabs" tip="Search your tabs, close duplicates, group the rest" keys="Ctrl+Shift+A" on={findOpen} onClick={() => { props.onClosePanel?.(); setFindOpen((o) => !o); requestAnimationFrame(() => findRef.current?.focus()); }}><ListFilter size={15} /></FootBtn>
+        <FootBtn label="New folder" tip="A folder for tabs in this space" onClick={props.onNewFolder}><FolderPlus size={15} /></FootBtn>
+        {p.onSettings ? <FootBtn label="Settings" tip="Privacy, sites, downloads, look and more" push onClick={p.onSettings}><Settings size={15} /></FootBtn> : null}
       </div>
     </nav>
   );
 }
 
-function FootBtn({ label, on, push, onClick, children }: { label: string; on?: boolean; push?: boolean; onClick(): void; children: React.ReactNode }) {
+/**
+ * A key in the left pane's foot: a raised matte key (DESIGN.md §4.2) with a Lens tooltip above it
+ * (its name, what it holds and its shortcut). The tooltip centres on its key but slides along so it
+ * always stays inside the pane. Never a native title= tooltip.
+ */
+function FootBtn({ label, tip, keys, on, push, onClick, children }: { label: string; tip: string; keys?: string; on?: boolean; push?: boolean; onClick(): void; children: React.ReactNode }) {
+  const id = `lb-foot-tip-${label.toLowerCase().replace(/[^a-z]+/g, "-")}`;
+  const tipRef = useRef<HTMLSpanElement>(null);
+  const place = (key: HTMLElement) => {
+    const el = tipRef.current;
+    const pane = key.closest(".lb-side")?.getBoundingClientRect();
+    if (!el || !pane) return;
+    el.style.setProperty("--lb-tip-x", `${footTipLeft(key.getBoundingClientRect(), pane, el.offsetWidth)}px`);
+  };
   return (
-    <button data-weight="medium" className={`lb-icon-btn lb-foot-btn${on ? " is-on" : ""}${push ? " lb-push" : ""}`} aria-label={label} aria-pressed={on === undefined ? undefined : on} onClick={onClick}>
+    <button
+      type="button"
+      data-weight="medium"
+      className={`lens-raised is-icon is-small lb-foot-btn lb-foot-key${push ? " lb-push" : ""}`}
+      aria-label={label}
+      aria-describedby={id}
+      aria-pressed={on === undefined ? undefined : on}
+      onPointerEnter={(e) => place(e.currentTarget)}
+      onFocus={(e) => place(e.currentTarget)}
+      onClick={onClick}
+    >
       {children}
+      <span className="lb-foot-tip" id={id} role="tooltip" ref={tipRef}>
+        <b>{label}</b>
+        <span>{tip}</span>
+        {keys ? <kbd>{keys}</kbd> : null}
+      </span>
     </button>
   );
+}
+
+/** Where a foot tooltip starts, relative to its key: centred on it, kept 8px inside the pane. */
+export function footTipLeft(key: { left: number; width: number }, pane: { left: number; right: number }, tipWidth: number): number {
+  const centred = key.left + key.width / 2 - tipWidth / 2;
+  const min = pane.left + 8;
+  const max = Math.max(min, pane.right - 8 - tipWidth);
+  return Math.round(Math.min(max, Math.max(min, centred)) - key.left);
 }
 
 /** A site's real icon on a plate tinted with the icon's own colour (the new tab's tiles). */

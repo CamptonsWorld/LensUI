@@ -327,6 +327,10 @@ pub struct BrowserSettings {
     /// switch to another tab, and goes back into the page when you return. On by default.
     #[serde(default = "yes")]
     pub auto_pip: bool,
+    /// Privacy, site defaults, passwords and forms, downloads, start-up and accessibility
+    /// (browser/prefs.rs), flat in the saved file.
+    #[serde(flatten, default)]
+    pub prefs: super::prefs::BrowserPrefs,
 }
 
 /// One link rule. `when`: "domain" (the link's host or a subdomain), "contains" (text in the
@@ -417,6 +421,7 @@ impl Default for BrowserSettings {
             link_rules: vec![],
             magic_hold: true,
             auto_pip: true,
+            prefs: Default::default(),
         }
     }
 }
@@ -1196,6 +1201,7 @@ impl BrowserState {
             s.default_zoom = 1.0;
         }
         s.archive_after_days = s.archive_after_days.min(365);
+        s.prefs.repair();
         let mut seen = std::collections::HashSet::new();
         s.blocking_allow = s
             .blocking_allow

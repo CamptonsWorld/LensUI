@@ -53,6 +53,8 @@ pub async fn browser_open(app: AppHandle, url: Option<String>, source: Option<St
                     rt().state.open_tab(&target, None, active.as_deref(), host::now())?;
                 }
             }
+        } else if first_open_this_run() && apply_startup() {
+            // Settings › Start-up: a new tab or chosen pages instead of where you left off.
         } else if rt().state.active_tab.is_none() {
             let t = rt().state.tabs.iter().max_by_key(|t| t.last_active_ms).map(|t| t.id.clone());
             if let Some(t) = t {
@@ -62,6 +64,40 @@ pub async fn browser_open(app: AppHandle, url: Option<String>, source: Option<St
         changed(&app)
     })
     .await
+}
+
+/// True once per run: the first time Lens Browser opens without a link.
+fn first_open_this_run() -> bool {
+    static DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    !DONE.swap(true, std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Settings › Start-up. Returns false for "continue where you left off" (nothing to do here).
+fn apply_startup() -> bool {
+    let (mode, pages) = {
+        let r = rt();
+        (r.state.settings.prefs.startup.clone(), r.state.settings.prefs.startup_pages.clone())
+    };
+    match mode.as_str() {
+        "newtab" => {
+            // No active tab: the frame shows the new-tab page. Your tabs stay in the sidebar.
+            rt().state.active_tab = None;
+            true
+        }
+        "pages" if !pages.is_empty() => {
+            let mut first = None;
+            for u in &pages {
+                if let Ok(id) = rt().state.open_tab(u, None, None, host::now()) {
+                    first.get_or_insert(id);
+                }
+            }
+            if let Some(id) = first {
+                let _ = rt().state.activate(&id, host::now());
+            }
+            true
+        }
+        _ => false,
+    }
 }
 
 /// The program in front when a link arrives from outside (not Lens itself), lower-cased.
@@ -411,7 +447,9 @@ pub async fn browser_settings_set(app: AppHandle, settings: BrowserSettings) -> 
             r.state.repair_settings();
             r.state.repair_link_rules();
             crate::browser::blocklist::publish(r.state.settings.block_trackers, &r.state.settings.blocking_allow);
+            crate::browser::prefs::publish(&r.state.settings.prefs);
         }
+        apply_prefs_to_open_tabs();
         // Make it yours › Window: the title bar comes and goes at once (lock released first).
         let (window, unified) = {
             let r = rt();
@@ -428,6 +466,113 @@ pub async fn browser_settings_set(app: AppHandle, settings: BrowserSettings) -> 
         changed(&app)
     })
     .await
+}
+
+/// Hands the engine switches and the Accessibility page style to every open tab. Init scripts
+/// only reach tabs opened later, so the style is also pushed into the pages already showing.
+fn apply_prefs_to_open_tabs() {
+    let prefs = rt().state.settings.prefs.clone();
+    let engine = crate::browser::prefs::EnginePrefs::of(&prefs);
+    let script = crate::browser::prefs::page_access_script(&prefs.page_access);
+    let views: Vec<_> = rt().views.values().cloned().collect();
+    for v in views {
+        crate::browser::prefs::win::apply(&v, engine);
+        let _ = v.eval(&script);
+    }
+}
+
+/// Settings › Privacy › Clear browsing data. Engine data (cookies, cache, saved passwords and
+/// forms) is cleared in every space that has a tab open; Lens's own history, downloads list and
+/// site answers are cleared directly. Returns how many spaces the engine data was cleared in.
+#[tauri::command]
+pub async fn browser_clear_data(app: AppHandle, kinds: crate::browser::prefs::ClearKinds, since_ms: u64) -> Result<usize, String> {
+    blocking(move || {
+        let mut spaces = 0usize;
+        if kinds.engine_any() {
+            let (views, tabs) = {
+                let r = rt();
+                (r.views.clone(), r.state.tabs.clone())
+            };
+            let mut seen = std::collections::HashSet::new();
+            for (tab_id, view) in views {
+                let profile = tabs.iter().find(|t| t.id == tab_id).and_then(|t| rt().state.spaces.iter().find(|s| s.id == t.space_id).map(|s| s.profile.clone()));
+                if let Some(p) = profile {
+                    if seen.insert(p) {
+                        crate::browser::prefs::win::clear(&view, kinds, since_ms);
+                        spaces += 1;
+                    }
+                }
+            }
+        }
+        {
+            let mut r = rt();
+            if kinds.history {
+                r.history.clear_since(since_ms);
+                crate::browser::store::save_history_to(&crate::browser::store::history_path(), &r.history)?;
+            }
+            if kinds.downloads {
+                r.downloads.retain(|d| d.state == "downloading" || d.started_ms < since_ms);
+                host::save_downloads(&r);
+            }
+            if kinds.permissions {
+                r.state.site_permissions.clear();
+                crate::browser::permissions::publish(&r.state.site_permissions);
+                host::save(&r);
+            }
+        }
+        if kinds.downloads {
+            use tauri::Emitter;
+            let _ = app.emit(host::EVT_DOWNLOADS, rt().downloads.clone());
+        }
+        host::emit_state(&app);
+        Ok(spaces)
+    })
+    .await
+}
+
+/// Settings › Reset: every browser setting back to its default. Tabs, spaces, bookmarks,
+/// history, link rules and download rules stay.
+#[tauri::command]
+pub async fn browser_settings_reset(app: AppHandle) -> Result<BrowserView, String> {
+    let fresh = {
+        let r = rt();
+        let old = &r.state.settings;
+        BrowserSettings { setup_seen: true, link_rules: old.link_rules.clone(), download_rules: old.download_rules.clone(), ..BrowserSettings::default() }
+    };
+    browser_settings_set(app, fresh).await
+}
+
+/// Settings › Downloads › Change: Windows' folder picker. Sync, so it runs on the main thread.
+#[tauri::command]
+pub fn browser_pick_folder(start: Option<String>) -> Option<String> {
+    let start = start.filter(|s| !s.trim().is_empty()).map(std::path::PathBuf::from);
+    crate::browser::prefs::dialogs::pick_folder(start.as_deref()).map(|p| p.display().to_string())
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BrowserAbout {
+    pub version: String,
+    pub engine: Option<String>,
+}
+
+/// Settings › About: Lens's version and the page engine's.
+#[tauri::command]
+pub fn browser_about(app: AppHandle) -> BrowserAbout {
+    BrowserAbout { version: app.package_info().version.to_string(), engine: engine_version() }
+}
+
+#[cfg(windows)]
+fn engine_version() -> Option<String> {
+    let mut v = windows_core::PWSTR::null();
+    unsafe { webview2_com::Microsoft::Web::WebView2::Win32::GetAvailableCoreWebView2BrowserVersionString(windows_core::PCWSTR::null(), &mut v) }.ok()?;
+    let s = webview2_com::take_pwstr(v);
+    (!s.is_empty()).then_some(s)
+}
+
+#[cfg(not(windows))]
+fn engine_version() -> Option<String> {
+    None
 }
 
 /// Reads the page: `snapshot` (text + interactive elements), `readable` (reader view) or `status`.
