@@ -23,7 +23,7 @@
 .lb-root .lb-top { border-bottom: 0; }
 /* Room to breathe (Campton's reference): a taller top row and a roomier address pill. */
 .lb-root { --lb-top: 56px; }
-.lb-root .lb-top .lb-addr { height: 38px; margin: 0 12px; padding: 0 6px 0 14px; border-radius: 12px; font-size: 14px; }
+.lb-root .lb-top .lb-addr { height: 34px; margin: 0 12px; padding: 0 6px 0 14px; border-radius: 12px; font-size: 14px; }
 .lb-root .lb-top .lb-addr input { font-size: 14px; }
 .lb-root .lb-top { gap: 6px; padding: 0 12px; }
 .lb-root:not(.no-side) .lb-page {
