@@ -576,8 +576,11 @@
     frameAsked = Date.now();
     var px = Math.max(window.innerWidth, window.innerHeight) * (window.devicePixelRatio || 1) * view.k;
     send({ t: "frame", w: Math.round(Math.min(landscape() ? 1600 : 1280, Math.max(640, px))) });
+    // A picture lost on the way would stop the Desk view: ask again if none arrives.
+    frameTimer = setTimeout(askFrame, 4100);
   }
   function onFrame(m) {
+    clearTimeout(frameTimer);
     frameAsked = 0;
     if (m.error || !/^data:image\/jpeg;base64,/.test(m.jpg || "")) {
       $("shotwait").textContent = m.error || "Couldn't see your screen";

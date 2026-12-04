@@ -86,8 +86,11 @@
   function lines(c, x, y, w, n, gap) { c.fillStyle = "#2a2b32"; for (var k = 0; k < n; k++) { rr(c, x, y + k * gap, w * (0.6 + ((k * 37) % 40) / 100), 8, 4); c.fill(); } }
   function drawDesk() {
     var cv = document.createElement("canvas");
-    cv.width = 1280; cv.height = 800;
+    // Drawn at 800 x 500 (the pretend screen scaled to 5/8): a small picture keeps encoding and
+    // sealing it short, which matters because the site's other demos share the main thread.
+    cv.width = 800; cv.height = 500;
     var c = cv.getContext("2d");
+    c.scale(0.625, 0.625);
     var g = c.createLinearGradient(0, 0, 1280, 800);
     g.addColorStop(0, "#14151c"); g.addColorStop(0.6, "#0d0f14"); g.addColorStop(1, "#151826");
     c.fillStyle = g; c.fillRect(0, 0, 1280, 800);
@@ -144,7 +147,7 @@
     var px = pointer.x, py = pointer.y;
     c.beginPath(); c.moveTo(px, py); c.lineTo(px, py + 20); c.lineTo(px + 5, py + 15); c.lineTo(px + 9, py + 23); c.lineTo(px + 12, py + 21); c.lineTo(px + 8, py + 14); c.lineTo(px + 15, py + 14); c.closePath();
     c.fillStyle = "#fff"; c.fill(); c.strokeStyle = "#000"; c.lineWidth = 1.2; c.stroke();
-    return cv.toDataURL("image/jpeg", 0.82);
+    return cv.toDataURL("image/jpeg", 0.72);
   }
 
   // ---- Chat: what the pretend Lens answers
@@ -216,10 +219,17 @@
     } else if (m.t === "frame") {
       // Drawing and sealing a picture is the demo's heaviest work, so an unchanged desktop is
       // answered slowly (the site's other demos share the main thread).
-      var self = this, key = JSON.stringify([windows, geo, pointer, song.i, song.playing]);
-      var same = key === lastKey;
-      lastKey = key;
-      setTimeout(function () { self.push({ t: "frame", w: 1280, h: 800, jpg: drawDesk() }); }, same ? 1500 : 140);
+      // Nothing moved: hold the ask (checking is cheap) and answer once something changes, so
+      // a still desktop costs no drawing at all.
+      var self = this, held = 0;
+      var deskKey = function () { return JSON.stringify([windows, geo, pointer, song.i, song.playing]); };
+      var tryNow = function () {
+        var key = deskKey();
+        if ((key === lastKey || document.hidden) && held++ < 14) { setTimeout(tryNow, 250); return; }
+        lastKey = key;
+        self.push({ t: "frame", w: 800, h: 500, jpg: drawDesk() });
+      };
+      setTimeout(tryNow, 140);
     } else if (m.t === "point") {
       pointer.x = Math.round(m.x * 1279); pointer.y = Math.round(m.y * 799);
     } else if (m.t === "click" || m.t === "button") {
