@@ -80,7 +80,9 @@ jobs:
     needs: gate
     if: needs.gate.outputs.go == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    # About 45 minutes since the autocorrect and QA crawl steps joined (35 before). At 40 every run
+    # was cancelled before the soak, on every branch.
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
 
@@ -147,6 +149,10 @@ jobs:
       - name: Dock auto-hide slides (no one-frame jumps)
         if: always()
         run: node tools/robust/dock-slide.mjs
+
+      - name: First-time hints close, stay closed and take every click
+        if: always()
+        run: node tools/robust/hint-close.mjs
 
       - name: Dock pop-outs carry the shared close button
         if: always()
