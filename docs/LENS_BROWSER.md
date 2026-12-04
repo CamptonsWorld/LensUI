@@ -185,6 +185,31 @@ timestamped lines (click to seek), a find box, Summarise / Ask about it / Add to
 `.txt`, `.srt` or `.md`. With no captions it offers local whisper transcription through the
 existing `transcribe_url` (needs yt-dlp set up by you, with a note about the site's terms).
 
+## Site buttons (YouTube, X, Reddit)
+
+Small matte bars, drawn in closed shadow roots by `src-tauri/src/browser/site_actions.js` (part of
+the tab script, after the page agent and the marks' pure logic, which decides the buttons:
+`LensMarks.siteButtons`).
+
+* **YouTube watch and Shorts:** bottom right of the player, above its controls, fading with them.
+  Save transcript (the captions job above, saved as `Title [id].txt` and `.srt` into Downloads and
+  listed in Lens's downloads) · Download video · Summarise (the transcript goes to Ask; AI on only)
+  · Picture in picture (in the page).
+* **Posts on X and Reddit:** on hover, at the post's top right, left of the post's own buttons.
+  Copy post (text and link, copied in the page) · Summarise (AI on only) · Download video (only on
+  a post with a video).
+* Clicks queue in the page agent's event queue (`yt_transcript_download`, `yt_summarize`,
+  `media_download`, `post_copy`, `post_summarize`) through a one-time port the page can't reach;
+  `src/browser/siteActions.ts` handles them. The marks' post menu gets the same "Download video"
+  (`mark:save-video`). The bars follow the Lens menu switch in Settings.
+* **Download video** (`browser/media_dl.rs`) runs yt-dlp: the one Settings › Transcription points
+  at, or yt-dlp on PATH, or `%LOCALAPPDATA%\Lens UI\tools\yt-dlp.exe`. Lens never downloads it;
+  without it the toast offers "Set up video downloads" (yt-dlp's install page in a tab). Saves are
+  off until you've read the note about sites' terms in Settings › Transcription (YouTube's button
+  only shows after that), never run on DRM streaming sites, accept only the http(s) address of the
+  open page's site, pass it as one argument after `--` with `--ignore-config --no-playlist`, and
+  write `Downloads\<title> [<id>].<ext>` with progress in the downloads list.
+
 ## Commands
 
 `browser_open(url?)`, `browser_state`, `browser_set_viewport`, `browser_set_overlay`,

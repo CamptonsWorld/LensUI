@@ -48,13 +48,18 @@ pub fn magic_cursor_css(frames: usize) -> Vec<String> {
         .collect()
 }
 
-/// The script injected into every tab: the Magic snip logic, then the page agent with the Magic
-/// pointer frames filled in. Built once.
+/// The site buttons on YouTube, X and Reddit (site_actions.js). They draw from the marks' pure
+/// logic and queue their clicks through the page agent's one-time port.
+pub const SITE_ACTIONS: &str = include_str!("site_actions.js");
+
+/// The script injected into every tab: the Magic snip logic, the page agent with the Magic
+/// pointer frames filled in, then the shared marks logic and the site buttons. One script, so the
+/// site buttons take the page agent's port before any page script can run. Built once.
 pub fn page_agent_script() -> &'static str {
     static S: OnceLock<String> = OnceLock::new();
     S.get_or_init(|| {
         let cursors = serde_json::to_string(&magic_cursor_css(4)).unwrap_or_else(|_| "[]".into());
-        format!("{MAGIC_SNIP_LOGIC}\n{}", PAGE_AGENT.replacen(CURSOR_SLOT, &cursors, 1))
+        format!("{MAGIC_SNIP_LOGIC}\n{}\n{MARKS_LOGIC}\n{SITE_ACTIONS}", PAGE_AGENT.replacen(CURSOR_SLOT, &cursors, 1))
     })
 }
 /// In-page Lens marks: the same scripts the browser extension uses, with Lens Browser's host
@@ -99,6 +104,12 @@ pub struct Download {
     pub path: Option<String>,
     pub state: String,
     pub started_ms: u64,
+    /// 0.0–1.0 while Lens knows how far along it is (video saves through yt-dlp).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub progress: Option<f64>,
+    /// Why it failed, when the tool said.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
 }
 
 pub struct Runtime {
@@ -196,6 +207,36 @@ pub fn emit_state(app: &AppHandle) {
 
 pub fn save(r: &Runtime) {
     let _ = store::save_state_to(&store::state_path(), &r.state);
+}
+
+/// Adds a download Lens itself runs (a saved transcript, a video through yt-dlp) to the list.
+/// `path` = Some(..) for a file already written (listed as done); None while it is running.
+pub fn download_add(app: &AppHandle, url: &str, path: Option<String>) -> u64 {
+    let mut r = rt();
+    let id = r.next_download;
+    r.next_download += 1;
+    let state = if path.is_some() { "done" } else { "downloading" };
+    r.downloads.insert(0, Download { id, url: url.to_string(), path, state: state.into(), started_ms: now(), progress: None, error: None });
+    r.downloads.truncate(50);
+    save_downloads(&r);
+    let list = r.downloads.clone();
+    drop(r);
+    let _ = app.emit(EVT_DOWNLOADS, list);
+    id
+}
+
+/// Changes one download in the list and tells the UI.
+pub fn download_update(app: &AppHandle, id: u64, f: impl FnOnce(&mut Download)) {
+    let mut r = rt();
+    let Some(d) = r.downloads.iter_mut().find(|d| d.id == id) else { return };
+    f(d);
+    // Progress ticks aren't worth a disk write; state changes are.
+    if r.downloads.iter().find(|d| d.id == id).is_some_and(|d| d.state != "downloading") {
+        save_downloads(&r);
+    }
+    let list = r.downloads.clone();
+    drop(r);
+    let _ = app.emit(EVT_DOWNLOADS, list);
 }
 
 /// Writes the downloads list so it is still there after a restart.
@@ -382,7 +423,7 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
                 let id = r.next_download;
                 r.next_download += 1;
                 let path = Some(destination.display().to_string());
-                r.downloads.insert(0, Download { id, url: url.to_string(), path, state: "downloading".into(), started_ms: now() });
+                r.downloads.insert(0, Download { id, url: url.to_string(), path, state: "downloading".into(), started_ms: now(), progress: None, error: None });
                 r.downloads.truncate(50);
                 save_downloads(&r);
                 drop(r);
@@ -482,7 +523,10 @@ pub fn menu_op() -> Value {
     let s = &r.state.settings;
     // Magic snip uses Magic Mouse's hold time, so one setting covers both gestures.
     let hold = crate::magic_waves::mouse::hold_ms(crate::config::load_config().magic_waves.mouse_hold_ms);
-    json!({ "op": "menu", "on": s.lens_context_menu, "ai": s.ai.enabled, "transcripts": s.ai.enabled && s.ai.transcripts, "magic": s.magic_hold, "holdMs": hold })
+    // YouTube's Download button shows only once the person has read the note about sites' terms
+    // in Settings › Transcription (the same switch yt-dlp link transcription uses).
+    let video_saves = super::media_dl::saves_allowed(&crate::media::setup::load_settings());
+    json!({ "op": "menu", "on": s.lens_context_menu, "ai": s.ai.enabled, "transcripts": s.ai.enabled && s.ai.transcripts, "magic": s.magic_hold, "holdMs": hold, "site": s.lens_context_menu, "videoSaves": video_saves })
 }
 
 /// Where each visible tab goes: the active tab fills the content area, or the active split's
@@ -887,6 +931,15 @@ mod tests {
         // Activating the right side keeps the same arrangement.
         st.activate(&b, 4).unwrap();
         assert_eq!(placements(&st, vp)[0].0, a);
+    }
+
+    #[test]
+    fn site_buttons_ride_in_the_page_agent_script() {
+        assert!(SITE_ACTIONS.contains("window.__lensSitePort"));
+        assert!(SITE_ACTIONS.contains("{ mode: \"closed\" }"));
+        assert!(!SITE_ACTIONS.contains("title="), "tooltips are pills, never native titles");
+        assert!(PAGE_AGENT.contains("delete W.__lensSitePort"));
+        assert!(MARKS_LOGIC.contains("siteButtons"));
     }
 
     #[test]

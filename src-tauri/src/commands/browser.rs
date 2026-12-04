@@ -803,6 +803,43 @@ pub async fn browser_magic_capture(app: AppHandle, rect: PageRect, dpr: f64, act
     .await
 }
 
+/// Saves text files (a YouTube transcript as .txt and .srt) into Downloads and lists them with
+/// the downloads. `files` = [ext, text] pairs; only .txt, .srt and .md. Returns the paths.
+#[tauri::command]
+pub async fn browser_save_texts(app: AppHandle, stem: String, url: String, files: Vec<(String, String)>) -> Result<Vec<String>, String> {
+    blocking(move || {
+        let dir = crate::browser::media_dl::downloads_dir(&app);
+        let paths = crate::browser::media_dl::write_texts(&dir, &stem, &files)?;
+        let source = if url.starts_with("https://") || url.starts_with("http://") { crate::browser::model::clip(&url, 2000) } else { String::new() };
+        Ok(paths
+            .into_iter()
+            .map(|p| {
+                let shown = p.display().to_string();
+                host::download_add(&app, if source.is_empty() { &shown } else { &source }, Some(shown.clone()));
+                shown
+            })
+            .collect())
+    })
+    .await
+}
+
+/// Saves the video of the open page, or of a post on it, into Downloads with yt-dlp (see
+/// browser/media_dl.rs). Returns the download's id; progress arrives with the downloads event.
+#[tauri::command]
+pub async fn browser_media_download(app: AppHandle, url: String) -> Result<u64, String> {
+    blocking(move || {
+        let (id, view) = host::view_for(None)?;
+        // Where the page really is now (sites like X change address without loading).
+        let page = host::eval_op(&view, json!({ "op": "status" }), Duration::from_secs(2))
+            .ok()
+            .and_then(|v| v.get("url").and_then(Value::as_str).map(str::to_string))
+            .or_else(|| rt().state.tab(&id).map(|t| t.url.clone()))
+            .ok_or("Open the page with the video first.")?;
+        crate::browser::media_dl::start(&app, &url, &page)
+    })
+    .await
+}
+
 /// Shows a finished download in File Explorer (selected). Never runs the file.
 #[tauri::command]
 pub fn browser_download_reveal(id: u64) -> Result<(), String> {

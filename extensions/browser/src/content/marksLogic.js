@@ -43,6 +43,7 @@
     clip: ["link", "Copy link at this moment"],
     frame: ["camera", "Copy this frame"],
     offline: ["download", "Save offline (YouTube's own)"],
+    saveVideo: ["download", "Download video"],
     queue: ["music", "Add to Lens Music"],
     pip: ["pip", "Picture-in-picture"],
     loop: ["loop", "Loop"],
@@ -72,9 +73,9 @@
 
   /** The command list for each kind of thing, best first (the list shows at most 6). */
   const KIND_ACTIONS = {
-    post: ["shelf", "md", "summarize", "translate", "article", "quote", "context", "claude"],
+    post: ["shelf", "md", "summarize", "saveVideo", "translate", "article", "quote", "context", "claude"],
     yt: ["transcript", "summarize", "clip", "chapters", "frame", "transcriptCopy", "ask", "queue", "offline"],
-    thread: ["shelf", "summarize", "md", "translate", "context"],
+    thread: ["shelf", "summarize", "md", "saveVideo", "translate", "context"],
     repo: ["install", "readme", "clone", "context", "shelf"],
     ghcode: ["copyCode", "explain", "raw", "snippet", "runCode"],
     ghasset: ["verify", "install", "shelf"],
@@ -176,6 +177,8 @@
     const kind = ctx?.kind;
     let ids = (KIND_ACTIONS[kind] || []).slice();
     if (ctx?.canSave === false) ids = ids.filter((id) => id !== "saveFile");
+    // "Download video" needs Lens Browser (yt-dlp runs in Lens) and a post that has a video.
+    if (ctx?.canSaveVideo !== true) ids = ids.filter((id) => id !== "saveVideo");
     if (kind === "yt" && ctx?.hasCaptions === false) ids = ids.filter((id) => !/^transcript|^chapters$/.test(id));
     const last = sanitizeSettings(settings).last[normalizeHost(ctx?.host)];
     if (last && ids.includes(last)) ids = [last, ...ids.filter((x) => x !== last)];
@@ -254,9 +257,108 @@
     }
   }
 
+  // ---- Site buttons (Lens Browser's site_actions.js): always-visible bars on a few sites ----------
+
+  /** Sites whose video Lens never saves: they stream with DRM or forbid it outright. */
+  const NO_VIDEO_SAVE = ["netflix.com", "primevideo.com", "disneyplus.com", "twitch.tv", "hulu.com", "max.com", "spotify.com"];
+
+  /** Which bar a page gets: "youtube" on a watch or Shorts page, "x" / "reddit" for posts, or null. */
+  function siteFor(host, path) {
+    const h = normalizeHost(host);
+    const p = String(path || "");
+    if (hostMatches(h, ["youtube.com"])) return /^\/(watch|shorts\/)/.test(p) ? "youtube" : null;
+    if (hostMatches(h, ["x.com", "twitter.com"])) return "x";
+    if (hostMatches(h, ["reddit.com"])) return "reddit";
+    return null;
+  }
+
+  /** Saving a post's or page's video through yt-dlp: a real http(s) page, never DRM, never blob:. */
+  function videoSaveAllowed({ url, host, encrypted } = {}) {
+    if (encrypted || hostMatches(host, NO_VIDEO_SAVE)) return false;
+    let u;
+    try {
+      u = new URL(String(url || ""));
+    } catch {
+      return false;
+    }
+    return (u.protocol === "https:" || u.protocol === "http:") && !hostMatches(u.hostname, NO_VIDEO_SAVE);
+  }
+
+  const SITE_BUTTONS = {
+    yt_transcript_download: ["text", "Save transcript"],
+    media_download: ["download", "Download video"],
+    yt_summarize: ["lines", "Summarise"],
+    pip: ["pip", "Picture in picture"],
+    post_copy: ["copy", "Copy post"],
+    post_summarize: ["lines", "Summarise"],
+  };
+
+  /**
+   * The buttons a bar shows, in order. `s` = { ai, videoSaves } from Lens's settings; `c` =
+   * { site, hasVideo, encrypted, url, host }. YouTube's Download only once video saves are turned
+   * on (they're off until the person reads the note about sites' terms); a post's only when it has
+   * a video. Summarise only when Lens's AI is on.
+   */
+  function siteButtons(s, c) {
+    const st = s || {};
+    const cx = c || {};
+    const canSave = !!cx.hasVideo && videoSaveAllowed(cx);
+    const ids =
+      cx.site === "youtube"
+        ? ["yt_transcript_download", st.videoSaves && canSave && "media_download", st.ai && "yt_summarize", cx.hasVideo && "pip"]
+        : cx.site === "x" || cx.site === "reddit"
+          ? ["post_copy", st.ai && "post_summarize", canSave && "media_download"]
+          : [];
+    return ids.filter(Boolean).map((id) => ({ id, icon: SITE_BUTTONS[id][0], label: SITE_BUTTONS[id][1] }));
+  }
+
+  /** A post's own link: X status URLs lose /photo/1, /analytics and ?s=20; others lose the hash. */
+  function postLink(href, base) {
+    let u;
+    try {
+      u = new URL(String(href || ""), base || undefined);
+    } catch {
+      return "";
+    }
+    if (u.protocol !== "https:" && u.protocol !== "http:") return "";
+    const m = /^\/([^/]+)\/status\/(\d+)/.exec(u.pathname);
+    if (m && hostMatches(u.hostname, ["x.com", "twitter.com"])) return `https://${normalizeHost(u.hostname)}/${m[1]}/status/${m[2]}`;
+    u.hash = "";
+    return u.href;
+  }
+
+  /** What "Copy post" puts on the clipboard: the text, a blank line, the link. */
+  function postCopyText(text, url) {
+    const t = String(text || "").replace(/\r\n?/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+    const u = String(url || "").trim();
+    return t && u ? `${t}\n\n${u}` : t || u;
+  }
+
+  /** A YouTube watch or Shorts link without playlist, time or tracking parameters. */
+  function youtubeLink(href) {
+    try {
+      const u = new URL(String(href || ""));
+      if (!hostMatches(u.hostname, ["youtube.com", "youtu.be"])) return "";
+      const short = /^\/shorts\/([\w-]{6,})/.exec(u.pathname);
+      if (short) return `https://www.youtube.com/shorts/${short[1]}`;
+      const id = u.hostname.endsWith("youtu.be") ? u.pathname.slice(1) : u.searchParams.get("v");
+      return id && /^[\w-]{6,}$/.test(id) ? `https://www.youtube.com/watch?v=${id}` : "";
+    } catch {
+      return "";
+    }
+  }
+
+  /** Where a post's bar sits: left of the buttons already in the post's top-right corner. */
+  function postBarPosition(post, corner, width, vp) {
+    const right = Math.min(corner && corner.left > post.left + width ? corner.left - 6 : post.right - 8, vp.width - 4);
+    const top = corner ? corner.top + (corner.height - 30) / 2 : post.top + 8;
+    return { left: Math.round(Math.max(4, right - width)), top: Math.round(Math.max(4, top)) };
+  }
+
   root.LensMarks = {
     ADAPTERS, ONBOARDING, ACTIONS: A, KIND_ACTIONS, MAX_ROWS, DEFAULT_SETTINGS,
     normalizeHost, hostMatches, adaptersFor, sanitizeSettings, activeAdapters, scriptMatches, fileKind,
     mediaSaveAllowed, actionsFor, filterRows, rememberLast, markPosition, menuPosition, toMarkdown, timeLink, requestText,
+    SITE_BUTTONS, NO_VIDEO_SAVE, siteFor, videoSaveAllowed, siteButtons, postLink, postCopyText, youtubeLink, postBarPosition,
   };
 })(globalThis);

@@ -64,7 +64,7 @@ Everything Lens is and can do, written for AI agents: Lens Magic itself, Claude 
 | **Magic menu** | Magic for what's under the pointer | **Ctrl+Alt+Q** | `src/magic/` |
 | **Selection bar, Magic Search** | Actions on selected text | Off by default: Settings › Lens Magic › Selection bar | `src/magic/selection/`, `src/magic/search/` |
 | **Lens Snip** | Native screen snip, hold-right-click Magic snip in Lens Browser | **Ctrl+Alt+X** | `src/snip/`, `src-tauri/src/snip/` |
-| **Lens Browser** | WebView2 browser with Lens home, mini player, agent | Dock pin (first by default), Start menu and desktop shortcut | `src/browser/`, `src-tauri/src/browser/`, `docs/LENS_BROWSER.md` |
+| **Lens Browser** | WebView2 browser with Lens home, mini player, agent; site buttons on YouTube, X and Reddit (save transcript, download video, copy post, summarise) | Dock pin (first by default), Start menu and desktop shortcut | `src/browser/`, `src-tauri/src/browser/`, `docs/LENS_BROWSER.md` |
 | **Shelf, Edge Shelf** | Clipboard history and a drop shelf on the screen edge | Inside Command; the edge tab | `src/shelf/`, `src-tauri/src/clip/` |
 | **Widgets** | Widget drawer, desk widgets (calendar clock top left) | **Ctrl+Alt+W**, or the tray | `src/widgets/` |
 | **Desktop drawer, Organise** | Desktop items by type/group; Organise (Simple: one-tap tidy; Advanced) with preview and Undo | The desktop tab | `DesktopFolderSurface.tsx`, `src/surfaces/desktop/` |
