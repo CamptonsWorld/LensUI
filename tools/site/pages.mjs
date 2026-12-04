@@ -92,7 +92,7 @@ const WHY_MOBILE = [
   [S('<rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8M12 18v3"/><path d="M9 10.5l2 2 4-4"/>'), "Your desktop, sideways", "Turn your phone and your whole screen fills it, live. Tap to click, drag windows, pinch to zoom, type into anything."],
   [S('<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>'), "Message Lens", "Ask what's open, find a file or tidy your windows. Lens does it on your PC and tells you how it went."],
   [S('<path d="M12 8V4H8"/><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M2 14h2M20 14h2M15 13v2M9 13v2"/>'), "Answer your agents", "When Lens, Claude or TribeCode needs your OK, your phone gets it too. Allow it, turn it down, or stop a run."],
-  [S('<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>'), "Still a great remote", "Trackpad, keys, music and slides, plus a game controller for the Lens Arcade, all under Remote."],
+  [S('<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>'), "A remote too", "Trackpad, keys, music and slides, plus a game controller for the Lens Arcade, all under Remote."],
   [S('<path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>'), "Sealed and local", "Home Wi-Fi only. Every message is encrypted with a key that never crosses the network."],
   [S('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/>'), "Scan, and you're in", "No app and no account. Point your camera at the QR code and Lens opens in your phone's browser."],
 ];
@@ -290,7 +290,7 @@ ${MAGIC_MOUSE_SECTION ? `<section id="f-magic" class="sec xsec" aria-labelledby=
 
 <section id="f-mobile" class="sec xsec" aria-labelledby="f-mobile-h">
   <div class="inner">
-    <div class="head center"><p class="kicker kicker-lg"><span class="k-ic k-mark k-mobile">${MOBILE_MARK}</span>Lens Mobile</p><h2 id="f-mobile-h">Your whole PC, on your phone.</h2><p>See your desktop live and use it with a tap. Message Lens to get things done, and answer your agents from the sofa. No app to install. Off until you turn it on in Settings&nbsp;›&nbsp;Lens&nbsp;Mobile.</p></div>
+    <div class="head center"><p class="kicker kicker-lg"><span class="k-ic k-mark k-mobile">${MOBILE_MARK}</span>Lens Mobile</p><h2 id="f-mobile-h">Your whole PC, on your phone.</h2><p>See your desktop live, message Lens, and answer your agents from the sofa. No app to install.</p></div>
     <div class="mob" data-exhibit="phone" data-offscreen-still>
       <div class="mob-stage">
         <figure class="mpc" role="img" aria-label="Your PC's screen. It follows the phone: taps on the phone's desktop click here, Lens tidies the windows when you ask in Chat, and the trackpad moves the pointer.">

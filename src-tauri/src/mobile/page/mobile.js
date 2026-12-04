@@ -736,7 +736,7 @@
       var hi = el("div", "hello");
       hi.appendChild(el("i", "orb"));
       hi.appendChild(el("b", "", "Lens"));
-      hi.appendChild(el("p", "", "Ask about your PC, or ask Lens to do something on it. Steps that need your OK wait in Agents."));
+      hi.appendChild(el("p", "", "Ask about your PC, or ask Lens to do something on it."));
       b.appendChild(hi);
     }
     chat.forEach(function (m) {
