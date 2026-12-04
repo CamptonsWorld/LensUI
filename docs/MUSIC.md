@@ -88,6 +88,16 @@ case "nowplaying": root.render(<NowPlayingView onClose={() => getCurrentWindow()
 ```
 Open it with `invoke("open_surface", { label: "nowplaying" })`.
 
+**Layout (2026-12-04, Campton: "undraggable with no way to close it… no redundancies, easy to track and find").** Each thing shows in one place:
+
+- **Title bar** (`TitleBar`): the whole row is the drag area (`data-tauri-drag-region`; double-click maximises), "Lens Music", where it's playing from (a pill picker when more than one app plays) and the Lens traffic lights in the person's Window Buttons style and order. It shows in every mode, including "Nothing is playing", so the window can always be moved and closed.
+- **Hero**: the song, its artists, a "Synced lyrics" chip, and the song's own actions as raised buttons: Like (Spotify), Add to Shelf, Copy song.
+- **Library** (left): Spotify playlists and "Played before" (never the song that is playing).
+- **Up next** (right): the real queue with Spotify connected; otherwise why there isn't one and the only Connect Spotify in the window. When the Library is hidden (narrow window, full screen) "Played before" moves here. The Sleep timer is a labelled button in its footer.
+- **Player bar**: Lyrics and Up next toggles on the left, shuffle · previous · play · next · repeat in the middle, volume, sound output and window size on the right, the seek bar underneath. It no longer repeats the song's name.
+
+Buttons and inputs are the shared raised buttons and pill inputs (`src/styles/raised.css`, DESIGN.md §4.2).
+
 ### 3. Mini player — Dock (DockSurface.tsx) and Top Bar (TopBarSurface.tsx)
 
 ```tsx

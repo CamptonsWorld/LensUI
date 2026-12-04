@@ -13489,7 +13489,7 @@
    "id": "doc.music.7",
    "kind": "doc",
    "title": "Lens Music: 2. Now Playing window (tauri.conf.json, capabilities/default.json, main.tsx)",
-   "text": "Add \"nowplaying\" to capabilities/default.json → windows . In main.tsx : Open it with invoke(\"open surface\", { label: \"nowplaying\" }) .",
+   "text": "Add \"nowplaying\" to capabilities/default.json → windows . In main.tsx : Open it with invoke(\"open surface\", { label: \"nowplaying\" }) . Layout (2026-12-04, Campton: \"undraggable with no way to close it… no redundancies, easy to track and find\"). Each thing shows in one place: - Title bar ( TitleBar ): the whole row is the drag area ( data-tauri-drag-region ; double-click maximises), \"Lens Music\", where it's playing from (a pill picker when more than one app plays) and the Lens traffic lights in the person's Window Buttons style and order. It shows in every mode, including \"Nothing is playing\", so the window can always be moved and closed. - Hero : the song, its artists, a \"Synced lyrics\" chip, and the song's own actions as raised buttons: Like (Spotify), Add to Shelf, Copy song. - Library (left): Spotify playlists and \"Played before\" (never the song that is playing). - Up next (right): th",
    "path": [
     "Docs",
     "Lens Music",

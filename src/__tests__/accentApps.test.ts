@@ -101,7 +101,9 @@ describe("B-141: the five apps paint the accent through the tokens, never the ra
     expect(snip).toContain(".snip-btn.primary { background: var(--lens-accent-fill); color: var(--lens-on-accent-fill);");
     expect(snip).toContain(".snip-btn.on { background: var(--lens-accent-fill); color: var(--lens-on-accent-fill); }");
     const music = read("src/music/music.css");
-    expect(music).toContain(".lm-mini-btn.on { background: var(--lens-accent-fill); color: var(--lens-on-accent-fill);");
+    expect(music).toContain("--lens-raised-bg:");
+    // The music window's buttons are the shared raised ones (src/styles/raised.css, DESIGN.md §4.2).
+    expect(read("src/styles/raised.css")).toMatch(/\.lens-raised\.is-primary \{\s*background: var\(--lens-accent-fill\);\s*color: var\(--lens-on-accent-fill\);/);
     expect(read("src/music/dockMusicCard.css")).toMatch(/\.dmc-play \{[^}]*background: var\(--lens-accent-fill\);\s*color: var\(--lens-on-accent-fill\);/);
     expect(read("src/music/immersive.css")).toContain(".lm-imm-chip.is-on { background: var(--lens-accent-fill); border-color: transparent; color: var(--lens-on-accent-fill); }");
   });

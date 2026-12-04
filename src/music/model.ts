@@ -275,6 +275,8 @@ export function sourceCaps(sessionId: string, spotifyConnected: boolean) {
       : spotify && !spotifyConnected
         ? "Connect Spotify in Settings → Music to see your real queue and playlists."
         : "",
+    /** Spotify without the sign-in: the one place that offers Connect Spotify (the queue panel). */
+    offersConnect: spotify && !spotifyConnected,
   };
 }
 
