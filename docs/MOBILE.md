@@ -1,6 +1,6 @@
 # Lens Mobile
 
-Use your phone as a trackpad, keyboard and remote for your PC, and as a game controller for the Lens Arcade. Lens Mobile is **off by default**. When you turn it on, Lens serves a small web page on your home network. You pair a phone once by scanning a QR code, and there's no app to install and no account. Nothing goes through the internet. Camera gestures, which work with the Arcade too, are in [GESTURES.md](GESTURES.md).
+See and use your PC from your phone: your desktop live (sideways it fills the phone), a chat with Lens that can act on the PC, and your agents' requests to allow, turn down or stop. A trackpad, keyboard, music and slides remote and a game controller for the Lens Arcade are there too. Lens Mobile is **off by default**. When you turn it on, Lens serves a small web page on your home network. You pair a phone once by scanning a QR code, and there's no app to install and no account. Nothing goes through the internet. Camera gestures, which work with the Arcade too, are in [GESTURES.md](GESTURES.md).
 
 ## Setting up
 
@@ -10,17 +10,19 @@ Settings › Lens Mobile:
 2. Press **Pair a phone**. A QR code appears; scan it with the phone's camera. The page opens in the phone's browser and connects. The code works once and expires after five minutes.
 3. Optional: on the phone, use **Add to Home Screen** so Lens opens full screen like an app.
 
-**Access** picks what paired phones may do: **Full control** (pointer, typing, keys, media, apps) or **Remote only** (media, slides, volume, Lens actions; no pointer or typing). Each paired phone is listed with when it was last seen, and **Forget** cuts it off at once.
+**What phones can do** picks the level: **Everything** (the desktop, Chat, Agents, trackpad, typing, keys, media, apps) or **Media, apps and games** (media, slides, volume, Lens actions; no desktop, chat, agents, pointer or typing). Each paired phone is listed with when it was last seen, and **Forget** cuts it off at once.
 
 ## On the phone
 
 | Tab | What it does |
 |---|---|
-| **Trackpad** | One finger moves the pointer; tap clicks; two-finger tap right-clicks; two-finger drag scrolls; tap and hold, then drag, to drag things. Three-finger swipe left/right changes desktop; up opens the Overview. A scroll strip sits on the right edge. |
-| **Keys** | Types into whatever is focused on the PC, including corrections. Keys: Esc, Tab, arrows, Home/End, Page Up, Backspace, Delete, Enter. Shortcuts: Copy, Paste, Undo, Select all, Switch app, New tab, Close tab, Refresh. |
-| **Media** | Music: play/pause, next, previous, seek, volume, mute and what's playing. Slides: next/previous slide, start and end the show, black screen. |
+| **Desk** | Your main screen, live. Tap to click where you tap, hold to right-click, drag with one finger to drag, pinch and pan with two fingers to zoom the picture, and use the strip on the right edge to scroll. Turn the phone sideways and the desktop fills it, with a slim rail: Type, Overview, Search, Desktop, Switch, and a button that brings the tabs back. Portrait also lists the open windows. |
+| **Chat** | Message Lens. It answers through the AI you picked in Settings › Lens Magic and can act on the PC with Lens's tools. Steps it takes show under its answer; a step that needs your OK waits in Agents. |
+| **Agents** | **Waiting for you**: requests from Lens and from apps connected to Lens (Claude and other MCP clients, TribeCode, Lens Apps), with Allow and Don't. They show on the PC at the same time; Allow works once, for that one request. **Working now**: what Lens is doing, with Stop and Stop everything. **Lately**: the last things agents did through Lens. |
 | **Apps** | Open your pinned apps, and switch to or close open windows. Lens buttons: Overview, Show desktop, Snip, Lens Command, Lock. Hold the mic button to talk to Lens voice (when voice is on). |
-| **Play** | A game controller (stick and A/B) for the Lens Arcade. |
+| **Remote** | **Trackpad**: one finger moves the pointer; tap clicks; two-finger tap right-clicks; two-finger drag scrolls; tap and hold, then drag, to drag things; three-finger swipes change desktop or open the Overview. **Keys**: types into whatever is focused, plus Esc, Tab, arrows and shortcuts. **Media**: music and slides. **Play**: a game controller for the Lens Arcade. |
+
+Desk, Chat and Agents need the Everything level, because they act as you at the PC.
 
 A short tour runs the first time; the settings sheet (the gear) can run it again and has pointer speed, natural scrolling, vibrate on tap, Add to Home Screen and Forget this PC.
 
@@ -43,6 +45,7 @@ The phone and PC talk over a sealed link, so someone else on the same Wi-Fi can'
 - **Sealed messages.** After a random challenge from the PC, every message both ways is ChaCha20-Poly1305 encrypted and authenticated, with the challenge as associated data and a counter that must keep increasing (no replays). PC side: `ring`; phone side: `src-tauri/src/mobile/page/seal.js` (cross-checked by test vectors in Rust and TypeScript).
 - **Who may connect.** Only private IPv4 addresses on the PC's own /24 network; the Host and Origin headers must match Lens's own address. At most 8 paired phones and 4 connected at once. Messages are rate-limited, and a phone that goes quiet for 45 seconds is disconnected. Held mouse buttons are released when a phone drops.
 - **Stored keys.** Paired phones are kept in `%APPDATA%\LensUI\mobile_devices.bin`, encrypted with Windows DPAPI for your account.
+- **The screen, Chat and Agents.** Only Everything-level phones get them. Pictures are made only while Desk is open and the page is visible, one at a time, and are never stored. Chat goes through Lens Magic's usual path, safety gate and approval queue. Allow on the phone sends that request's own one-time token, the same as the card on the PC, and lands in the same audit log.
 - **Off means off.** With Lens Mobile off, nothing listens. Turning it off disconnects every phone.
 
 The page itself is plain HTTP because a home PC has no certificate a phone would trust; the sealed link is what protects the commands. That also means the phone's browser treats it as an insecure page, so features that need HTTPS (like the phone's own camera) aren't used.
@@ -54,6 +57,8 @@ The page itself is plain HTTP because a home PC has no certificate a phone would
 | HTTP + WebSocket server, gate, sessions, pairing | `src-tauri/src/mobile/mod.rs`, `ws.rs` | `cargo test mobile::` |
 | Sealed frames | `src-tauri/src/mobile/seal.rs`, `page/seal.js` | Rust + `src/__tests__/mobileSeal.test.ts` |
 | Commands and validation | `src-tauri/src/mobile/proto.rs` | `cargo test mobile::proto` |
+| Desk pictures and taps | `src-tauri/src/mobile/screen.rs` (capture, shrink, JPEG, tap mapping) | `cargo test mobile::screen` |
+| Chat and Agents | `src-tauri/src/mobile/mod.rs` (`ask`, `on_ai`, `agents_json`), fed by `commands/ai.rs` `TauriSink` and the `win_mcp` queue | `cargo test mobile::` |
 | Input (pointer, keys, text, media) | `src-tauri/src/mobile/input.rs` (SendInput) | on Windows |
 | Paired phones | `src-tauri/src/mobile/devices.rs` (DPAPI) | `cargo test mobile::devices` |
 | Phone page | `src-tauri/src/mobile/page/` (embedded in the app) | `tools/parity/mobile/e2e.mjs` (real server + Chromium) |

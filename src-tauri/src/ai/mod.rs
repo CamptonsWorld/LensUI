@@ -1189,6 +1189,13 @@ impl Runtime {
         self.approvals.cancel_request(id);
     }
 
+    /// Requests in flight now (Lens Mobile's Agents tab lists them with a Stop button).
+    pub fn live(&self) -> Vec<String> {
+        let mut ids: Vec<String> = self.cancels.lock().unwrap_or_else(|e| e.into_inner()).keys().cloned().collect();
+        ids.sort();
+        ids
+    }
+
     pub fn cancel(&self, id: &str) -> bool {
         let flag = self.cancels.lock().unwrap_or_else(|e| e.into_inner()).get(id).cloned();
         self.approvals.cancel_request(id);
