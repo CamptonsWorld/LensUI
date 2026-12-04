@@ -117,3 +117,7 @@
 @keyframes lb-pane-in { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .lb-side-store { animation: none; } }
 .lb-store-fail { display: flex; gap: 8px; justify-content: center; }
+
+/* The pane's top row lines up with the top bar: same height, same centre line, 12 px cushion. */
+.lb-root .lb-side { padding-top: 0; padding-left: 10px; padding-right: 10px; }
+.lb-root .lb-side .lb-side-top { height: var(--lb-top); flex: none; padding: 0 2px; }
