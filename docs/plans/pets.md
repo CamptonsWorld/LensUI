@@ -397,8 +397,9 @@ you see what you get before you pick it.
 | **Everywhere** | `everywhere` | What Showtime did before: window tops, climbing window sides, the Top Bar, every display it may visit. | Showtime |
 
 - Moves on demand (`lens_pet_do`, the testing part) still go anywhere for one move, then the card's rules again.
-- Resting and Passive stay in Settings › Pets › How lively, for people who want it still. Picking a card sets the
-  level shown in the table; picking a level keeps the card.
+- Resting and Passive stay in Settings › Pets › How lively, for people who want it still. Picking a card in the lab
+  sets the level shown in the table; the Settings row changes only where it roams (one setting per row, so Undo
+  and going back are exact).
 - Old configs have no `reach`: `everywhere` when walkOn has windows on and the level is Showtime, else `dock`.
 
 ### 12.2 Hides with the Dock
