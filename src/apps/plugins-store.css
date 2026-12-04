@@ -374,7 +374,3 @@
   animation: none;
 }
 
-/* One column (the Library, the Apps shelf): room for both facts in full */
-.la-plist-one .la-prow-facts {
-  flex-basis: 200px;
-}

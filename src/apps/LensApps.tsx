@@ -376,7 +376,7 @@ export function LensApps({ initialApp, initialQuery = "", initialView, initialPl
               ) : (
                 <>
                   {(thumbdesk || shelfPlugins.length > 0) && (
-                    <Section title="Made by Campton" subtitle="Ours, from the makers of Lens">
+                    <Section title="Made by Campton" subtitle="From the makers of Lens">
                       <div className="la-ours">
                         {thumbdesk && <div className="la-ours-app" role="list" aria-label="Apps made by Campton">{card(thumbdesk)}</div>}
                         <div className="la-ours-plugins" data-plugin-scope>

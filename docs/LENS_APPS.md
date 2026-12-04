@@ -4,6 +4,8 @@ A curated catalogue of free and open-source tools with one-click install, live t
 
 Everything is off until opened, and nothing installs without a click.
 
+Lens Apps is also the store for **plugins** (the Plugins tab, and a Plugins section in the Library): see [PLUGINS.md](PLUGINS.md) for the format and [plans/plugins.md](plans/plugins.md) for why apps and plugins are two things in one store. The tabs are Apps, Plugins and Library; "Made by Campton" leads the Apps tab with ThumbDesk and Lens's own plugins; the ArtCraft suite is credited to storytold. Deep links: `?surface=apps&view=plugins|library&app=<id>&plugin=<id>`.
+
 ## How it looks and behaves
 
 - **Home shows each app once.** Sections, in order:

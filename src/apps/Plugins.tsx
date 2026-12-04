@@ -139,7 +139,7 @@ export function Plugins({ ctl, searchRef, onOpen }: { ctl: PluginsCtl; searchRef
       ) : (
         <>
           {shelf.length > 0 && (
-            <Section title="Made by Campton" subtitle="Ships inside Lens, in the same release" count={shelf.length}>
+            <Section title="Made by Campton" subtitle="Comes with Lens" count={shelf.length}>
               <PluginList plugins={shelf} ctl={ctl} label="Made by Campton" onOpen={onOpen} />
             </Section>
           )}
@@ -154,7 +154,7 @@ export function Plugins({ ctl, searchRef, onOpen }: { ctl: PluginsCtl; searchRef
             </Section>
           )}
           <div className="la-fine la-plugins-foot">
-            Each plugin runs fenced in: it reaches only what its page lists, and Lens checks that every time. Add turns it on; the same switch turns it off.
+            Each plugin reaches only what its page lists. Lens checks every time. Add turns it on, and the same switch turns it off.
           </div>
         </>
       )}

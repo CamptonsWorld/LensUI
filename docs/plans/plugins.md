@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Building wave 1** on `claude/project-thread-7skr4p`. Not yet run on a real PC. |
+| Status | **Wave 1 built** on `claude/project-thread-7skr4p`, in review. Not yet run on a real PC. |
 | Owner | Campton decides; the thread "Build Lens plugins and App Store" keeps this page current |
 | Written | 4 December 2026, on `main` at `83d6363` |
 | Related | [docs/PLUGINS.md](../PLUGINS.md) (the plugin format today), [docs/LENS_APPS.md](../LENS_APPS.md) (the app catalogue), [docs/apps/THUMBDESK.md](../apps/THUMBDESK.md), [DESIGN.md](../../DESIGN.md) §1, §2, §3.7, §8, [VOICE_AND_STYLE.md](../VOICE_AND_STYLE.md), CAMPTON_PHILOSOPHY.md §2 (rules 5, 7, 8), §12 |
@@ -158,8 +158,9 @@ Rules that do not bend:
 
 "Extreme efficiency" means the answer is on the row, not behind a click.
 
-- **Rows, not posters, for plugins.** 56 px high, two columns at 1024 px: tile icon (the Lens app tile, §3.7), name,
-  one line of what you get, then two facts in plain words (where it shows up, what it can reach), then the pill.
+- **Rows, not posters, for plugins.** 66 px high, two columns at 1024 px: tile icon (the Lens app tile, §3.7), then three
+  short lines (name, what you get, and two facts in plain words: where it shows and what it can reach), then the
+  pill. Nothing on a row is cut off at that width.
 - **The shelf.** "Made by Campton" leads the Apps tab and the Plugins tab: ThumbDesk first, then our plugins.
 - **Before the button.** A plugin that needs nothing adds in one press. One that needs something opens the same
   anchored pop-out the app pills use, listing each thing in plain words, with **Add** as the one main button.
@@ -188,7 +189,7 @@ Agreed with the thread "Make Lens Browser load pages fast" on 4 December 2026:
 
 | Wave | Scope | Done when | State |
 |---|---|---|---|
-| **1** | This plan. Store model (`src/store/`), plugin catalogue (`catalog/plugins/`), a bundler so Add works offline, more plugins of our own, the Plugins tab, the shelf, plugin rows, the confirm pop-out, the detail page, plugins in the Library, full-strength text across the store, tests, parity scenes, docs. No Rust changes. | Merged with the full Windows check; parity scenes in light and dark | building |
+| **1** | This plan. Store model (`src/store/`), plugin catalogue (`catalog/plugins/`), a bundler so Add works offline, more plugins of our own, the Plugins tab, the shelf, plugin rows, the confirm pop-out, the detail page, plugins in the Library, full-strength text across the store, tests, parity scenes, docs. No Rust changes. | Merged with the full Windows check; parity scenes in light and dark | built, in review |
 | **2** | Manifest v2 in Rust and TypeScript (`contributes.widgets`, `commands`), built-in companions (ThumbDesk as a switch), live preview on the detail page, Settings' plugin card folded into the store, store entries in Command and Search | Run on Campton's PC | planned |
 | **3** | Signed registry for checked plugins (commit plus SHA-256, the updater's key), `panels` and `tools`, a developer guide and `lens plugin new`, a pull switch for bad entries | First outside plugin listed | planned |
 | **4** | Website "Plugins" section fed by the same catalogue, a share link per plugin, a full QA pass | Live on the site | planned |
@@ -226,4 +227,18 @@ Builders: Fable plans, integrates and reviews; Opus agents build each wave's par
 
 ## 10. Proof
 
-Filled in as wave 1 lands.
+Wave 1, 4 December 2026:
+
+- `bun test src/__tests__`: 2369 pass, 0 fail. New: `store.test.ts` (the model, the catalogue, every bundled
+  plugin's limits, no outside addresses, no faded text, only the requests its page lists) and `storeUi.test.ts`.
+- `tsc --noEmit`, `lint:voice` and `lint:motion` pass.
+- Parity scenes in Obsidian and Alabaster Daylight: `home`, `plugins`, `plugins-confirm`, `plugin-detail`,
+  `plugins-search`, `library-plugins`, plus every earlier Lens Apps scene, all rendering with no page errors.
+- Each new plugin was run at its own size against a stand-in for the Lens bridge, including refused and timed-out
+  requests, with no script errors.
+- **Not checked on a real PC:** Add from the store, Fix over a broken folder, the refresh after a change, Arial
+  Rounded rendering, and the row layout in WebView2.
+- Found along the way: `tools/apps/make_catalog.py` no longer reproduces `catalog/apps/catalog.json` (it writes
+  52 apps and drops fields). The storytold credit was added to the JSON by hand; the generator needs its own fix.
+- Not in wave 1: raised keys on the store's pills. The raised-key styles are in open PRs (44, 49), not on `main`;
+  the store's pills pick them up once those land.

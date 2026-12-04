@@ -41,7 +41,7 @@ export function asksAgain(line: AccessLine): string | null {
 }
 
 /** What the page says when a plugin can reach nothing. */
-export const REACHES_NOTHING = "Nothing. It can show the time and match your theme.";
+export const REACHES_NOTHING = "Nothing. It shows the time and matches your theme.";
 
 /** A backend failure in words a person can act on. Long or technical messages are replaced. */
 export function plainError(action: "add" | "turnOn" | "turnOff" | "remove", name: string, raw: unknown): string {

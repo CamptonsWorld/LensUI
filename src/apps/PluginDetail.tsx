@@ -65,7 +65,6 @@ export function PluginDetail({
           <div className="la-detail-pitch">{p.tagline}</div>
           <div className="la-chips">
             {category && <span className="la-chip">{category}</span>}
-            <span className="la-chip">Plugin for Lens</span>
             {status === "on" && <span className="la-chip la-chip-on">On</span>}
           </div>
         </div>
@@ -138,8 +137,8 @@ export function PluginDetail({
           </dl>
           <p className="la-fine">
             {p.trust === "campton"
-              ? "Ships inside Lens, in the same signed release. A new version arrives with a Lens update."
-              : "Added by hand on this PC. Lens hasn't read it, and it still reaches only what is listed here."}
+              ? "Comes with Lens. A new version arrives with a Lens update."
+              : "Added from a file on this PC. Lens hasn't read it. It still reaches only what is listed here."}
           </p>
         </section>
       </div>

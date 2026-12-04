@@ -42,8 +42,8 @@ bun test src/__tests__/store.test.ts
 ```
 
 The test fails if the bundle is out of date, if a plugin breaks a limit below, reaches for a
-file or a web address, or asks for something its permissions don't cover. Campton's own
-plugins also keep his look: full-strength text only (no `--lens-fg-muted` or
+file or a web address, or asks for more than it lists. Campton's own
+plugins keep Lens's look: full-strength text only (no `--lens-fg-muted` or
 `--lens-fg-secondary`), flat surfaces, tabular numbers for anything that updates.
 
 ## Manifest — `lensplugin.json`

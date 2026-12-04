@@ -8,6 +8,12 @@ up and migrates `%APPDATA%\LensUI` where it can.
 ## [Unreleased]
 
 ### Added
+- **Plugins in Lens Apps.** Lens Apps now has three tabs: Apps, Plugins and Library. Plugins are small
+  additions to Lens for the Top Bar, the Dock and the Widget Drawer. Eight made by Campton are ready
+  to add: Clock, CPU & Memory, Pomodoro, Now Playing, Quick Note, World Clock, Countdown and Day
+  Progress. Each row says where it shows and what it can reach before you press Add, and the same
+  switch turns it off. A "Made by Campton" shelf leads the store, and ArtCraft's apps are credited
+  to storytold. Text across the store is full strength. Not yet checked on a real PC.
 - **Lens Mobile runs your whole PC.** Your phone now shows your desktop live: tap to click, drag
   windows, pinch to zoom, and turn the phone sideways for the whole screen. Chat sends messages to
   Lens, which can act on the PC for you, and Agents lists what Lens, Claude, TribeCode and other
