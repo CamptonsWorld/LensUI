@@ -526,7 +526,7 @@ pub fn menu_op() -> Value {
     // YouTube's Download button shows only once the person has read the note about sites' terms
     // in Settings › Transcription (the same switch yt-dlp link transcription uses).
     let video_saves = super::media_dl::saves_allowed(&crate::media::setup::load_settings());
-    json!({ "op": "menu", "on": s.lens_context_menu, "ai": s.ai.enabled, "transcripts": s.ai.enabled && s.ai.transcripts, "magic": s.magic_hold, "holdMs": hold, "site": s.lens_context_menu, "videoSaves": video_saves })
+    json!({ "op": "menu", "on": s.lens_context_menu, "ai": s.ai.enabled, "transcripts": s.ai.enabled && s.ai.transcripts, "magic": s.magic_hold, "holdMs": hold, "site": s.site_buttons, "videoSaves": video_saves })
 }
 
 /// Where each visible tab goes: the active tab fills the content area, or the active split's
@@ -890,6 +890,7 @@ mod tests {
         assert!(b.contains("__lensMarksLoaded"));
         assert!(PAGE_AGENT.contains("__lensMarkEvent"));
         assert!(!super::super::model::BrowserSettings::default().page_marks, "off until the person turns it on");
+        assert!(super::super::model::BrowserSettings::default().site_buttons, "site buttons are on until the person turns them off");
     }
 
     #[test]

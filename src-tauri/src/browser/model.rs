@@ -327,6 +327,10 @@ pub struct BrowserSettings {
     /// switch to another tab, and goes back into the page when you return. On by default.
     #[serde(default = "yes")]
     pub auto_pip: bool,
+    /// Site buttons: a small bar on YouTube's player and on X and Reddit posts (transcript,
+    /// video save, copy, summarise). Its own switch, apart from the Lens right-click menu. On by default.
+    #[serde(default = "yes")]
+    pub site_buttons: bool,
 }
 
 /// One link rule. `when`: "domain" (the link's host or a subdomain), "contains" (text in the
@@ -417,6 +421,7 @@ impl Default for BrowserSettings {
             link_rules: vec![],
             magic_hold: true,
             auto_pip: true,
+            site_buttons: true,
         }
     }
 }

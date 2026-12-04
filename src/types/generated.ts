@@ -735,6 +735,11 @@ export interface BrowserSettings {
    * switch to another tab, and goes back into the page when you return. On by default.
    */
   autoPip: boolean;
+  /**
+   * Site buttons: a small bar on YouTube's player and on X and Reddit posts (transcript,
+   * video save, copy, summarise). Its own switch, apart from the Lens right-click menu. On by default.
+   */
+  siteButtons: boolean;
 }
 
 /** Rust: `browserel::BrowserState` */

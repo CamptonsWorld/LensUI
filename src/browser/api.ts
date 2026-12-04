@@ -123,6 +123,8 @@ export interface BrowserSettings {
   magicHold?: boolean;
   /** Mini player: a playing video pops out when you switch tabs (on by default). */
   autoPip?: boolean;
+  /** Site buttons on YouTube, X and Reddit (on by default), apart from the right-click menu. */
+  siteButtons?: boolean;
   pageMarks?: boolean;
   defaultZoom: number;
   /** Zoom remembered per site (host → factor). */

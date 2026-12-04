@@ -130,6 +130,13 @@ export function BrowserCard() {
       </div>
       <div className="cc-row cc-row-gap">
         <div>
+          <div className="cc-label">Site buttons on YouTube, X and Reddit</div>
+          <div className="cc-desc">A small bar on YouTube's player and on posts: save the transcript, save the video, copy or summarise. Works in open tabs right away.</div>
+        </div>
+        {toggle(s.siteButtons !== false, "Site buttons on YouTube, X and Reddit", "siteButtons")}
+      </div>
+      <div className="cc-row cc-row-gap">
+        <div>
           <div className="cc-label">Lens buttons on pages</div>
           <div className="cc-desc">A tiny Lens orb beside tweets, YouTube's player, videos, images, 3D models, code and downloads. Applies to tabs opened after you turn it on.</div>
         </div>

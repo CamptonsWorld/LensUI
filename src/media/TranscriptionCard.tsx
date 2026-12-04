@@ -159,12 +159,12 @@ export const TranscriptionCard: React.FC = () => {
           </div>
           <div className="cc-row">
             <div>
-              <div className="cc-label">Transcribe web links</div>
+              <div className="cc-label">Download videos with yt-dlp</div>
               <div className="cc-desc">
-                Uses yt-dlp, if you've installed it. Many sites' terms don't allow downloading; only use this where you're allowed to.
+                Turns on Download video in Lens Browser and transcribing web links. Needs yt-dlp installed. Many sites' terms don't allow downloading, and Lens never saves protected (DRM) video; only use this where you're allowed to.
               </div>
             </div>
-            {toggle(draft.urlTranscription, "Transcribe web links", () =>
+            {toggle(draft.urlTranscription, "Download videos with yt-dlp", () =>
               save({ ...draft, urlTranscription: !draft.urlTranscription, urlTermsAcknowledged: !draft.urlTranscription ? true : draft.urlTermsAcknowledged }),
             )}
           </div>

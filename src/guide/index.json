@@ -2940,7 +2940,7 @@
    "id": "card.ai.transcriptioncard",
    "kind": "card",
    "title": "Transcription",
-   "text": "Turns audio and video into text on this PC with whisper.cpp. Nothing is uploaded. Transcription · Your tools · Save next to the original file · Transcribe web links · Live captions (experimental) · Transcribe a file. Transcription",
+   "text": "Turns audio and video into text on this PC with whisper.cpp. Nothing is uploaded. Transcription · Your tools · Save next to the original file · Download videos with yt-dlp · Live captions (experimental) · Transcribe a file. Transcription",
    "path": [
     "Settings",
     "Lens Magic",
@@ -2996,21 +2996,21 @@
    "source": "src/media/TranscriptionCard.tsx"
   },
   {
-   "id": "setting.ai.transcriptioncard.transcribe-web-links",
+   "id": "setting.ai.transcriptioncard.download-videos-with-yt-dlp",
    "kind": "setting",
-   "title": "Transcribe web links",
-   "text": "Uses yt-dlp, if you've installed it. Many sites' terms don't allow downloading; only use this where you're allowed to.",
+   "title": "Download videos with yt-dlp",
+   "text": "Turns on Download video in Lens Browser and transcribing web links. Needs yt-dlp installed. Many sites' terms don't allow downloading, and Lens never saves protected (DRM) video; only use this where you're allowed to.",
    "path": [
     "Settings",
     "Lens Magic",
     "Transcription",
-    "Transcribe web links"
+    "Download videos with yt-dlp"
    ],
    "target": {
     "surface": "settings",
     "tab": "ai",
     "card": "TranscriptionCard",
-    "label": "Transcribe web links",
+    "label": "Download videos with yt-dlp",
     "section": "transcription"
    },
    "source": "src/media/TranscriptionCard.tsx"
@@ -5055,6 +5055,26 @@
     "tab": "ai",
     "card": "BrowserCard",
     "label": "Mini player when you switch tabs",
+    "section": "browser"
+   },
+   "source": "src/components/BrowserCard.tsx"
+  },
+  {
+   "id": "setting.ai.browsercard.site-buttons-on-youtube-x-and-reddit",
+   "kind": "setting",
+   "title": "Site buttons on YouTube, X and Reddit",
+   "text": "A small bar on YouTube's player and on posts: save the transcript, save the video, copy or summarise. Works in open tabs right away.",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Lens Browser",
+    "Site buttons on YouTube, X and Reddit"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "BrowserCard",
+    "label": "Site buttons on YouTube, X and Reddit",
     "section": "browser"
    },
    "source": "src/components/BrowserCard.tsx"
