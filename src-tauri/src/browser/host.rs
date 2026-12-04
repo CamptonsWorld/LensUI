@@ -237,9 +237,14 @@ pub fn open_frame(app: &AppHandle) -> Result<Window, String> {
     // window when its decorations change (or with a window-content webview, which this isn't).
     let unified = rt().state.settings.appearance.frame != "windows";
     apply_frame(&window, unified);
+    // Lens Browser is an app window to the person: a maximised or full-screen browser hides an
+    // "overlap" Dock and Top Bar like any other app (app/watcher.rs skips Lens's own windows).
+    let frame_hwnd = frame_hwnd(&window);
+    crate::app::watcher::set_own_app_window(frame_hwnd, true);
     let app2 = app.clone();
     window.on_window_event(move |e| {
         if matches!(e, WindowEvent::Destroyed) {
+            crate::app::watcher::set_own_app_window(frame_hwnd, false);
             on_frame_closed(&app2);
         }
     });
@@ -247,6 +252,15 @@ pub fn open_frame(app: &AppHandle) -> Result<Window, String> {
     // Tell the Dock (Lens Browser's pin) the window is open, also when it opened by itself.
     emit_state(app);
     Ok(window)
+}
+
+#[cfg(windows)]
+fn frame_hwnd(window: &Window) -> isize {
+    window.hwnd().map(|h| h.0 as isize).unwrap_or(0)
+}
+#[cfg(not(windows))]
+fn frame_hwnd(_window: &Window) -> isize {
+    0
 }
 
 /// Shows or hides the Windows title bar. Without it, the UI draws the traffic lights and the top
