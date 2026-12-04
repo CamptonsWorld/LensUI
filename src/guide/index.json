@@ -13304,7 +13304,7 @@
    "id": "doc.mobile.0",
    "kind": "doc",
    "title": "Lens Mobile",
-   "text": "Use your phone as a trackpad, keyboard and remote for your PC, and as a game controller for the Lens Arcade. Lens Mobile is off by default . When you turn it on, Lens serves a small web page on your home network. You pair a phone once by scanning a QR code, and there's no app to install and no account. Nothing goes through the internet. Camera gestures, which work with the Arcade too, are in GESTURES.md.",
+   "text": "See and use your PC from your phone: your desktop live (sideways it fills the phone), a chat with Lens that can act on the PC, and your agents' requests to allow, turn down or stop. A trackpad, keyboard, music and slides remote and a game controller for the Lens Arcade are there too. Lens Mobile is off by default . When you turn it on, Lens serves a small web page on your home network. You pair a phone once by scanning a QR code, and there's no app to install and no account. Nothing goes through the internet. Camera gestures, which work with the Arcade too, are in GESTURES.md.",
    "path": [
     "Docs",
     "Lens Mobile"
@@ -13320,7 +13320,7 @@
    "id": "doc.mobile.1",
    "kind": "doc",
    "title": "Lens Mobile: Setting up",
-   "text": "Settings › Lens Mobile: 1. Turn on Lens Mobile . Lens starts a small server on your PC's home-network address, port 43121, and a phone icon appears in the Top Bar. 2. Press Pair a phone . A QR code appears; scan it with the phone's camera. The page opens in the phone's browser and connects. The code works once and expires after five minutes. 3. Optional: on the phone, use Add to Home Screen so Lens opens full screen like an app. Access picks what paired phones may do: Full control (pointer, typing, keys, media, apps) or Remote only (media, slides, volume, Lens actions; no pointer or typing). Each paired phone is listed with when it was last seen, and Forget cuts it off at once.",
+   "text": "Settings › Lens Mobile: 1. Turn on Lens Mobile . Lens starts a small server on your PC's home-network address, port 43121, and a phone icon appears in the Top Bar. 2. Press Pair a phone . A QR code appears; scan it with the phone's camera. The page opens in the phone's browser and connects. The code works once and expires after five minutes. 3. Optional: on the phone, use Add to Home Screen so Lens opens full screen like an app. What phones can do picks the level: Everything (the desktop, Chat, Agents, trackpad, typing, keys, media, apps) or Media, apps and games (media, slides, volume, Lens actions; no desktop, chat, agents, pointer or typing). Each paired phone is listed with when it was last seen, and Forget cuts it off at once.",
    "path": [
     "Docs",
     "Lens Mobile",
@@ -13337,7 +13337,7 @@
    "id": "doc.mobile.2",
    "kind": "doc",
    "title": "Lens Mobile: On the phone",
-   "text": "Tab What it does --- --- Trackpad One finger moves the pointer; tap clicks; two-finger tap right-clicks; two-finger drag scrolls; tap and hold, then drag, to drag things. Three-finger swipe left/right changes desktop; up opens the Overview. A scroll strip sits on the right edge. Keys Types into whatever is focused on the PC, including corrections. Keys: Esc, Tab, arrows, Home/End, Page Up, Backspace, Delete, Enter. Shortcuts: Copy, Paste, Undo, Select all, Switch app, New tab, Close tab, Refresh. Media Music: play/pause, next, previous, seek, volume, mute and what's playing. Slides: next/previous slide, start and end the show, black screen. Apps Open your pinned apps, and switch to or close open windows. Lens buttons: Overview, Show desktop, Snip, Lens Command, Lock. Hold the mic button to talk to Lens voice (when voice is on). Play A game controller (stick and A/B) for the Lens Arcade. ",
+   "text": "Tab What it does --- --- Desk Your main screen, live. Tap to click where you tap, hold to right-click, drag with one finger to drag, pinch and pan with two fingers to zoom the picture, and use the strip on the right edge to scroll. Turn the phone sideways and the desktop fills it, with a slim rail: Type, Overview, Search, Desktop, Switch, and a button that brings the tabs back. Portrait also lists the open windows. Chat Message Lens. It answers through the AI you picked in Settings › Lens Magic and can act on the PC with Lens's tools. Steps it takes show under its answer; a step that needs your OK waits in Agents. Agents Waiting for you : requests from Lens and from apps connected to Lens (Claude and other MCP clients, TribeCode, Lens Apps), with Allow and Don't. They show on the PC at the same time; Allow works once, for that one request. Working now : what Lens is doing, with Stop and ",
    "path": [
     "Docs",
     "Lens Mobile",
@@ -13388,7 +13388,7 @@
    "id": "doc.mobile.5",
    "kind": "doc",
    "title": "Lens Mobile: How it's built",
-   "text": "Piece Where Tested --- --- --- HTTP + WebSocket server, gate, sessions, pairing src-tauri/src/mobile/mod.rs , ws.rs cargo test mobile:: Sealed frames src-tauri/src/mobile/seal.rs , page/seal.js Rust + src/ tests /mobileSeal.test.ts Commands and validation src-tauri/src/mobile/proto.rs cargo test mobile::proto Input (pointer, keys, text, media) src-tauri/src/mobile/input.rs (SendInput) on Windows Paired phones src-tauri/src/mobile/devices.rs (DPAPI) cargo test mobile::devices Phone page src-tauri/src/mobile/page/ (embedded in the app) tools/parity/mobile/e2e.mjs (real server + Chromium) Settings, Top Bar pill src/settings/pages/MobilePage.tsx , src/mobile/MobilePill.tsx parity screenshots tools/parity/mobile/shoot.mjs and pc.mjs take the phone and PC screenshots; e2e.mjs pairs a headless phone with a real server and checks that pointer, clicks, text, keys and media arrive.",
+   "text": "Piece Where Tested --- --- --- HTTP + WebSocket server, gate, sessions, pairing src-tauri/src/mobile/mod.rs , ws.rs cargo test mobile:: Sealed frames src-tauri/src/mobile/seal.rs , page/seal.js Rust + src/ tests /mobileSeal.test.ts Commands and validation src-tauri/src/mobile/proto.rs cargo test mobile::proto Desk pictures and taps src-tauri/src/mobile/screen.rs (capture, shrink, JPEG, tap mapping) cargo test mobile::screen Chat and Agents src-tauri/src/mobile/mod.rs ( ask , on ai , agents json ), fed by commands/ai.rs TauriSink and the win mcp queue cargo test mobile:: Input (pointer, keys, text, media) src-tauri/src/mobile/input.rs (SendInput) on Windows Paired phones src-tauri/src/mobile/devices.rs (DPAPI) cargo test mobile::devices Phone page src-tauri/src/mobile/page/ (embedded in the app) tools/parity/mobile/e2e.mjs (real server + Chromium) Settings, Top Bar pill src/settings/pages",
    "path": [
     "Docs",
     "Lens Mobile",
@@ -18698,7 +18698,7 @@
    "id": "lesson.phone-and-gestures",
    "kind": "lesson",
    "title": "Phone & gestures",
-   "text": "Use your phone as a trackpad, keyboard and remote, wave at the camera, and play the Arcade. Turn on Lens Mobile. Pair your phone. Try the trackpad. Wave at your camera (optional). Play a game",
+   "text": "See and use your desktop from your phone, message Lens, answer your agents, and play the Arcade. Turn on Lens Mobile. Pair your phone. Use your desktop from the phone. Try the remote. Wave at your camera (optional). Play a game",
    "path": [
     "Guide",
     "Lessons",
@@ -19365,7 +19365,7 @@
   {
    "id": "phone-and-gestures",
    "title": "Phone & gestures",
-   "summary": "Use your phone as a trackpad, keyboard and remote, wave at the camera, and play the Arcade.",
+   "summary": "See and use your desktop from your phone, message Lens, answer your agents, and play the Arcade.",
    "minutes": 4,
    "order": 13,
    "requires": "config.mobile exists",
@@ -19397,11 +19397,16 @@
     },
     {
      "n": 3,
-     "title": "Try the trackpad",
-     "text": "Drag one finger to move the pointer. Tap to click, tap with two fingers to right-click, and drag two fingers to scroll. Swipe three fingers left or right to change desktop, or up for the Overview. The Keys tab types into whatever is focused, and Media is a remote for music and slides."
+     "title": "Use your desktop from the phone",
+     "text": "Desk shows your screen live. Tap to click, hold to right-click, drag with one finger to move things, and pinch to zoom. Turn your phone sideways and the desktop fills it. Chat sends messages to Lens, which can do things on your PC, and Agents shows what Lens, Claude or TribeCode wants your OK for. These need What phones can do set to Everything."
     },
     {
      "n": 4,
+     "title": "Try the remote",
+     "text": "Remote has the rest. On Trackpad, drag one finger to move the pointer, tap to click, tap with two fingers to right-click and drag two fingers to scroll. Keys types into whatever is focused, Media is a remote for music and slides, and Play is a game controller."
+    },
+    {
+     "n": 5,
      "title": "Wave at your camera (optional)",
      "text": "Camera gestures are off until you turn them on. By default the camera is only on while music or a video plays, and the camera light shows whenever Lens is watching. Video stays on this PC and is never saved. Hold an open palm still to wake it, then swipe to change desktop, swipe up for the Overview, or pinch to play and pause. Practice shows what Lens sees before you rely on it.",
      "show": "settings:mobile:Camera gestures",
@@ -19413,9 +19418,9 @@
      }
     },
     {
-     "n": 5,
+     "n": 6,
      "title": "Play a game",
-     "text": "Open the Arcade and pick Star Catcher, Paddle Duel or Lens Says. Phones join from their Play tab, your hand works when camera gestures are on, and the arrow keys always work.",
+     "text": "Open the Arcade and pick Star Catcher, Paddle Duel or Lens Says. Phones join from Remote › Play, your hand works when camera gestures are on, and the arrow keys always work.",
      "show": "settings:mobile:Lens Arcade",
      "check": "event:arcade-played",
      "target": {

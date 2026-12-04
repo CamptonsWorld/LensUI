@@ -171,10 +171,10 @@
         }
         $("pcname").textContent = m.pc || "Your PC";
         setConn("ok", "Connected");
-        $("padlocked").hidden = level === "full";
-        $("keyslocked").hidden = level === "full";
+        setLocks();
         if (m.apps) renderApps(m.apps);
         if (!prefs.toured) showTour();
+        onTab();
         break;
       case "now": renderNow(m); break;
       case "art": setArt(m.url); break;
@@ -184,9 +184,13 @@
       case "note": toast(m.text); break;
       case "level":
         level = m.level;
-        $("padlocked").hidden = level === "full";
-        $("keyslocked").hidden = level === "full";
+        setLocks();
+        onTab();
         break;
+      case "frame": onFrame(m); break;
+      case "reply": onReply(m); break;
+      case "ai": onAi(m); break;
+      case "agents": renderAgents(m); break;
       case "bye":
         ready = false;
         setConn("", m.text || "Disconnected");
@@ -195,16 +199,40 @@
     }
   }
 
+  function setLocks() {
+    ["padlocked", "keyslocked", "desklocked", "chatlocked", "agentslocked"].forEach(function (id) { $(id).hidden = level === "full"; });
+  }
+
   // ------------------------------------------------------------------ tabs
 
+  // Desk, Chat, Agents and Apps are tabs of their own; Trackpad, Keys, Media and Play sit under
+  // Remote, with the last one used remembered.
+  var REMOTE = { pad: 1, keys: 1, media: 1, play: 1 };
+  var lastRemote = "pad";
   function setTab(t) {
+    if (t === "remote") t = lastRemote;
+    if (REMOTE[t]) lastRemote = t;
     document.body.dataset.tab = t;
+    document.body.classList.toggle("remote", !!REMOTE[t]);
+    document.body.classList.remove("chrome");
     var bs = $("tabs").querySelectorAll("button");
-    for (var i = 0; i < bs.length; i++) bs[i].classList.toggle("on", bs[i].dataset.tab === t);
+    for (var i = 0; i < bs.length; i++) bs[i].classList.toggle("on", bs[i].dataset.tab === t || (bs[i].dataset.tab === "remote" && !!REMOTE[t]));
+    var rs = $("rseg").querySelectorAll("button");
+    for (var j = 0; j < rs.length; j++) rs[j].classList.toggle("on", rs[j].dataset.tab === t);
     if (t === "apps") act({ t: "list" });
+    if (t === "agents" && ready) send({ t: "agents" });
     if (t === "keys") setTimeout(function () { $("type").focus(); }, 60);
+    onTab();
+  }
+  function onTab() {
+    if (document.body.dataset.tab === "desk") { askFrame(); if (ready) send({ t: "list" }); }
+    if (document.body.dataset.tab === "chat") scrollChat();
   }
   $("tabs").addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (b) { setTab(b.dataset.tab); buzz(4); }
+  });
+  $("rseg").addEventListener("click", function (e) {
     var b = e.target.closest("button");
     if (b) { setTab(b.dataset.tab); buzz(4); }
   });
@@ -375,7 +403,6 @@
   // ------------------------------------------------------------------ keyboard
 
   var mods = {};
-  var typed = "";
   var ta = $("type");
   function modList() { return Object.keys(mods).filter(function (k) { return mods[k]; }); }
   function clearMods() {
@@ -406,28 +433,39 @@
   });
 
   // Diffs the box against what was sent, so autocorrect and swipe typing come out right.
-  ta.addEventListener("input", function () {
-    var now = ta.value;
-    var i = 0;
-    while (i < typed.length && i < now.length && typed[i] === now[i]) i++;
-    var removed = Array.from(typed.slice(i)).length;
-    var added = now.slice(i);
-    if (modList().length && added.length === 1 && removed === 0) {
-      act({ t: "key", k: added.toLowerCase(), mods: modList() });
-      clearMods();
-      ta.value = typed;
-      return;
-    }
-    for (var r = 0; r < removed; r++) act({ t: "key", k: "backspace", mods: [] });
-    if (added) {
-      var lines = added.split("\n");
-      lines.forEach(function (line, idx) {
-        if (line) act({ t: "text", s: line.slice(0, 256) });
-        if (idx < lines.length - 1) act({ t: "key", k: "enter", mods: [] });
-      });
-    }
-    typed = now;
-    if (typed.length > 400) { typed = ""; ta.value = ""; }
+  function typeInto(box) {
+    var sent = "";
+    box.addEventListener("input", function () {
+      var now = box.value;
+      var i = 0;
+      while (i < sent.length && i < now.length && sent[i] === now[i]) i++;
+      var removed = Array.from(sent.slice(i)).length;
+      var added = now.slice(i);
+      if (modList().length && added.length === 1 && removed === 0) {
+        act({ t: "key", k: added.toLowerCase(), mods: modList() });
+        clearMods();
+        box.value = sent;
+        return;
+      }
+      for (var r = 0; r < removed; r++) act({ t: "key", k: "backspace", mods: [] });
+      if (added) {
+        var lines = added.split("\n");
+        lines.forEach(function (line, idx) {
+          if (line) act({ t: "text", s: line.slice(0, 256) });
+          if (idx < lines.length - 1) act({ t: "key", k: "enter", mods: [] });
+        });
+      }
+      sent = now;
+      if (sent.length > 400 || /\n$/.test(sent)) { sent = ""; box.value = ""; }
+    });
+  }
+  typeInto(ta);
+  typeInto($("desktypein"));
+  $("desktype").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-key]");
+    if (!b) return;
+    act({ t: "key", k: b.dataset.key, mods: [] });
+    buzz(6);
   });
 
   // ------------------------------------------------------------------ media
@@ -502,7 +540,10 @@
     });
   }
   function renderWindows(list) {
-    var w = $("winlist");
+    fillWindows($("winlist"), list);
+    fillWindows($("deskwins"), list);
+  }
+  function fillWindows(w, list) {
     w.textContent = "";
     if (!list.length) { w.appendChild(el("p", "empty", "No open windows.")); return; }
     list.forEach(function (x) {
@@ -514,6 +555,319 @@
       b.appendChild(d);
       b.addEventListener("click", function () { act({ t: "focus", id: x.id }); buzz(8); });
       w.appendChild(b);
+    });
+  }
+
+  // ------------------------------------------------------------------ desk (the PC's screen)
+
+  // The phone asks for one picture at a time and asks for the next when it has drawn this one,
+  // so a slow Wi-Fi gets fewer pictures instead of a backlog.
+  var shot = $("shot"), shotbox = $("shotbox"), wrap = $("screenwrap");
+  var frameAsked = 0, frameTimer = 0, shotW = 0, shotH = 0;
+  var view = { k: 1, x: 0, y: 0 };
+  function wantFrames() {
+    return ready && level === "full" && document.body.dataset.tab === "desk" && document.visibilityState === "visible";
+  }
+  function landscape() { return window.innerWidth > window.innerHeight; }
+  function askFrame() {
+    clearTimeout(frameTimer);
+    if (!wantFrames()) return;
+    if (frameAsked && Date.now() - frameAsked < 4000) return;
+    frameAsked = Date.now();
+    var px = Math.max(window.innerWidth, window.innerHeight) * (window.devicePixelRatio || 1) * view.k;
+    send({ t: "frame", w: Math.round(Math.min(landscape() ? 1600 : 1280, Math.max(640, px))) });
+  }
+  function onFrame(m) {
+    frameAsked = 0;
+    if (m.error || !/^data:image\/jpeg;base64,/.test(m.jpg || "")) {
+      $("shotwait").textContent = m.error || "Couldn't see your screen";
+      $("shotwait").hidden = false;
+      frameTimer = setTimeout(askFrame, 2500);
+      return;
+    }
+    var next = function () { frameTimer = setTimeout(askFrame, 120); };
+    shot.onload = function () {
+      $("shotwait").hidden = true;
+      if (m.w !== shotW || m.h !== shotH) { shotW = m.w; shotH = m.h; wrap.style.setProperty("--ar", shotW + " / " + shotH); fitShot(); }
+      next();
+    };
+    shot.onerror = next;
+    shot.src = m.jpg;
+  }
+  // The picture keeps the screen's shape and fits the space; zoom and pan move it as a whole.
+  function fitShot() {
+    if (!shotW) return;
+    var r = wrap.getBoundingClientRect();
+    var k = Math.min(r.width / shotW, r.height / shotH);
+    shotbox.style.width = Math.round(shotW * k) + "px";
+    shotbox.style.height = Math.round(shotH * k) + "px";
+    applyView();
+  }
+  function applyView() {
+    var w = shotbox.offsetWidth, h = shotbox.offsetHeight;
+    var mx = (w * view.k - w) / 2, my = (h * view.k - h) / 2;
+    view.x = Math.max(-mx, Math.min(mx, view.x));
+    view.y = Math.max(-my, Math.min(my, view.y));
+    shotbox.style.transform = "translate(" + view.x + "px," + view.y + "px) scale(" + view.k + ")";
+  }
+  window.addEventListener("resize", function () { fitShot(); });
+  // Where a finger is, as 0..1 across and down the PC's screen.
+  function spot(x, y) {
+    var b = shot.getBoundingClientRect();
+    if (!b.width || !b.height) return null;
+    return { x: Math.max(0, Math.min(1, (x - b.left) / b.width)), y: Math.max(0, Math.min(1, (y - b.top) / b.height)) };
+  }
+  function mark(x, y, cls) {
+    var t = $("tapmark"), b = shotbox.getBoundingClientRect();
+    t.style.left = ((x - b.left) / view.k) + "px";
+    t.style.top = ((y - b.top) / view.k) + "px";
+    t.className = "tapmark";
+    void t.offsetWidth;
+    t.className = "tapmark go " + (cls || "");
+  }
+  (function () {
+    var fingers = {}, g = null, hold = 0;
+    function n() { return Object.keys(fingers).length; }
+    function pointAt(x, y) { var p = spot(x, y); if (p) act({ t: "point", x: Math.round(p.x * 10000) / 10000, y: Math.round(p.y * 10000) / 10000 }); return p; }
+    function pinchState() {
+      var ids = Object.keys(fingers), a = fingers[ids[0]], b = fingers[ids[1]];
+      return { d: Math.hypot(a.x - b.x, a.y - b.y), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 };
+    }
+    wrap.addEventListener("pointerdown", function (e) {
+      if (e.target.closest(".scrollstrip")) return;
+      if (level !== "full") return;
+      wrap.setPointerCapture(e.pointerId);
+      fingers[e.pointerId] = { x: e.clientX, y: e.clientY };
+      if (n() === 1) {
+        g = { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0, drag: false, two: false };
+        clearTimeout(hold);
+        // Hold still: right-click.
+        hold = setTimeout(function () {
+          if (g && !g.drag && !g.two && g.moved < 10) { g.held = true; pointAt(g.x, g.y); act({ t: "click", b: "right" }); mark(g.x, g.y, "right"); buzz(14); }
+        }, 520);
+      } else if (n() === 2 && g) {
+        clearTimeout(hold);
+        if (g.drag) { act({ t: "button", b: "left", down: false }); g.drag = false; }
+        g.two = true;
+        g.pinch = pinchState();
+        g.view = { k: view.k, x: view.x, y: view.y };
+      }
+    });
+    wrap.addEventListener("pointermove", function (e) {
+      var f = fingers[e.pointerId];
+      if (!f || !g) return;
+      g.moved += Math.abs(e.clientX - f.x) + Math.abs(e.clientY - f.y);
+      f.x = e.clientX; f.y = e.clientY;
+      if (g.two && n() >= 2) {
+        // Two fingers: zoom and move the picture (it's the phone's view, the PC doesn't change).
+        var p = pinchState();
+        view.k = Math.max(1, Math.min(4, g.view.k * p.d / Math.max(1, g.pinch.d)));
+        view.x = g.view.x + (p.cx - g.pinch.cx);
+        view.y = g.view.y + (p.cy - g.pinch.cy);
+        applyView();
+        return;
+      }
+      if (g.two || g.held) return;
+      if (!g.drag && g.moved > 12) {
+        // One finger that moves: drag on the PC (press where it started).
+        clearTimeout(hold);
+        g.drag = true;
+        pointAt(g.x, g.y);
+        act({ t: "button", b: "left", down: true });
+        buzz(10);
+      }
+      if (g.drag) pointAt(e.clientX, e.clientY);
+    });
+    function up(e) {
+      if (!fingers[e.pointerId]) return;
+      delete fingers[e.pointerId];
+      if (n() > 0 || !g) return;
+      clearTimeout(hold);
+      var was = g;
+      g = null;
+      if (was.drag) { act({ t: "button", b: "left", down: false }); askFrame(); return; }
+      if (was.two || was.held) return;
+      if (performance.now() - was.t < 450 && was.moved < 12) {
+        pointAt(was.x, was.y);
+        act({ t: "click", b: "left" });
+        mark(was.x, was.y);
+        buzz(6);
+        askFrame();
+      }
+    }
+    wrap.addEventListener("pointerup", up);
+    wrap.addEventListener("pointercancel", up);
+  })();
+  (function () {
+    var strip = $("deskstrip"), y = null;
+    strip.addEventListener("pointerdown", function (e) { e.stopPropagation(); strip.setPointerCapture(e.pointerId); y = e.clientY; });
+    strip.addEventListener("pointermove", function (e) {
+      if (y === null) return;
+      var d = e.clientY - y;
+      if (Math.abs(d) < 4) return;
+      y = e.clientY;
+      act({ t: "scroll", dx: 0, dy: Math.round(d * (prefs.natural ? 6 : -6)) });
+    });
+    var end = function () { y = null; };
+    strip.addEventListener("pointerup", end);
+    strip.addEventListener("pointercancel", end);
+  })();
+  shotbox.addEventListener("dblclick", function (e) { e.preventDefault(); });
+  $("desktypebtn").addEventListener("click", function () {
+    var box = $("desktype");
+    box.hidden = !box.hidden;
+    if (!box.hidden) setTimeout(function () { $("desktypein").focus(); }, 40);
+  });
+  // Sideways, the tabs hide so the desktop fills the phone; this brings them back for a moment.
+  $("deskchrome").addEventListener("click", function () { document.body.classList.toggle("chrome"); });
+
+  // ------------------------------------------------------------------ chat with Lens
+
+  var CHAT = "lens.mobile.chat";
+  var chat = load(CHAT, []);
+  if (!Array.isArray(chat)) chat = [];
+  var asks = {};
+  function saveChat() { save(CHAT, chat.slice(-40).map(function (m) { return { me: m.me, text: m.text, err: m.err, steps: m.steps }; })); }
+  function scrollChat() { var b = $("msgs"); setTimeout(function () { b.scrollTop = b.scrollHeight; }, 0); }
+  function drawChat() {
+    var b = $("msgs");
+    b.textContent = "";
+    if (!chat.length) {
+      var hi = el("div", "hello");
+      hi.appendChild(el("i", "orb"));
+      hi.appendChild(el("b", "", "Lens"));
+      hi.appendChild(el("p", "", "Ask about your PC, or ask Lens to do something on it. Steps that need your OK wait in Agents."));
+      b.appendChild(hi);
+    }
+    chat.forEach(function (m) {
+      var row = el("div", "msg" + (m.me ? " me" : "") + (m.err ? " err" : "") + (m.busy ? " busy" : ""));
+      row.appendChild(el("p", "", m.text || (m.busy ? "" : "...")));
+      (m.steps || []).forEach(function (st) {
+        var s = el("button", "step" + (st.ok === true ? " ok" : st.ok === false ? " no" : st.waits ? " waits" : ""));
+        s.appendChild(el("span", "", st.summary));
+        if (st.waits && st.ok == null) { s.appendChild(el("b", "", "Answer in Agents")); s.addEventListener("click", function () { setTab("agents"); }); }
+        row.appendChild(s);
+      });
+      b.appendChild(row);
+    });
+    $("suggest").hidden = chat.length > 0;
+    scrollChat();
+  }
+  function context() {
+    var out = "";
+    chat.slice(-9, -1).forEach(function (m) { if (m.text) out += (m.me ? "Me: " : "Lens: ") + m.text.replace(/\s+/g, " ").slice(0, 400) + "\n"; });
+    return out.slice(-2400);
+  }
+  function askLens(text) {
+    text = (text || "").trim();
+    if (!text) return;
+    if (!ready) { toast("Not connected yet"); return; }
+    var a = "m" + Date.now().toString(36) + Math.floor(Math.random() * 1000);
+    chat.push({ me: true, text: text.slice(0, 1000) });
+    var reply = { me: false, text: "", busy: true, steps: [] };
+    chat.push(reply);
+    asks[a] = reply;
+    send({ t: "ask", a: a, s: text.slice(0, 1000), ctx: context() });
+    drawChat();
+    buzz(6);
+  }
+  function onReply(m) {
+    var r = asks[m.a];
+    if (!r) return;
+    if (m.error) { r.text = m.error; r.err = true; r.busy = false; delete asks[m.a]; saveChat(); }
+    drawChat();
+  }
+  function onAi(m) {
+    var r = asks[m.a];
+    if (!r) return;
+    var ev = m.ev || {};
+    if (m.k === "delta") r.text += ev.text || "";
+    else if (m.k === "proposal") r.steps.push({ call: ev.call, summary: ev.summary || "A step", waits: !!ev.waits });
+    else if (m.k === "result") {
+      r.steps.forEach(function (st) { if (st.call === ev.call) st.ok = !!ev.ok; });
+    } else if (m.k === "done") {
+      r.busy = false;
+      if (ev.error) { r.text = (r.text ? r.text + "\n\n" : "") + ev.error; r.err = true; }
+      if (!r.text && !r.steps.length) r.text = "Done.";
+      delete asks[m.a];
+      saveChat();
+    }
+    drawChat();
+  }
+  var chatin = $("chatin");
+  chatin.addEventListener("input", function () { chatin.style.height = "auto"; chatin.style.height = Math.min(120, chatin.scrollHeight) + "px"; });
+  chatin.addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("compose").requestSubmit ? $("compose").requestSubmit() : $("chatsend").click(); } });
+  $("compose").addEventListener("submit", function (e) {
+    e.preventDefault();
+    askLens(chatin.value);
+    chatin.value = "";
+    chatin.style.height = "auto";
+  });
+  $("suggest").addEventListener("click", function (e) { var b = e.target.closest("[data-ask]"); if (b) askLens(b.dataset.ask); });
+
+  // ------------------------------------------------------------------ agents
+
+  var seenWaiting = {};
+  function ago(ts) {
+    var s = Math.max(0, Math.round((Date.now() - (+ts || 0)) / 1000));
+    if (s < 60) return "just now";
+    if (s < 3600) return Math.floor(s / 60) + " min ago";
+    if (s < 86400) return Math.floor(s / 3600) + " h ago";
+    return Math.floor(s / 86400) + " d ago";
+  }
+  function who(c) { return !c || c === "ai" ? "Lens" : c; }
+  function renderAgents(m) {
+    var w = $("waiting"), r = $("running"), rc = $("recent");
+    var waiting = m.waiting || [], running = m.running || [], recent = m.recent || [];
+    w.textContent = "";
+    if (!waiting.length) w.appendChild(el("p", "empty", "Nothing is waiting for you."));
+    var fresh = 0;
+    waiting.forEach(function (x) {
+      if (!seenWaiting[x.id]) { seenWaiting[x.id] = 1; fresh++; }
+      var c = el("div", "card ask");
+      var top = el("div", "who");
+      top.appendChild(el("b", "", who(x.client)));
+      top.appendChild(el("small", "", ago(x.at)));
+      c.appendChild(top);
+      c.appendChild(el("p", "", x.text || x.tool));
+      var row = el("div", "two");
+      var no = el("button", "ghost", "Don't");
+      var yes = el("button", "primary", "Allow");
+      no.addEventListener("click", function () { act({ t: "decide", id: x.id, ok: false }); c.classList.add("gone"); buzz(8); });
+      yes.addEventListener("click", function () { act({ t: "decide", id: x.id, ok: true, token: x.token || undefined }); c.classList.add("gone"); buzz(12); });
+      row.appendChild(no);
+      row.appendChild(yes);
+      c.appendChild(row);
+      w.appendChild(c);
+    });
+    if (fresh && document.body.dataset.tab !== "agents") { toast(waiting.length === 1 ? "Something is waiting for your OK" : waiting.length + " things are waiting for your OK"); buzz(30); }
+    var badge = $("agentbadge");
+    badge.hidden = !waiting.length;
+    badge.textContent = waiting.length > 9 ? "9+" : String(waiting.length);
+    r.textContent = "";
+    if (!running.length) r.appendChild(el("p", "empty", "Lens isn't working on anything."));
+    running.forEach(function (x) {
+      var c = el("div", "card run");
+      c.appendChild(el("i", "spin"));
+      c.appendChild(el("p", "", x.goal || "A Lens Magic task from your PC"));
+      var stop = el("button", "ghost small", "Stop");
+      stop.addEventListener("click", function () { act({ t: "stop", id: x.id }); buzz(10); });
+      c.appendChild(stop);
+      r.appendChild(c);
+    });
+    if (running.length > 1) {
+      var all = el("button", "stopall", "Stop everything Lens is doing");
+      all.addEventListener("click", function () { act({ t: "stop" }); buzz(14); });
+      r.appendChild(all);
+    }
+    rc.textContent = "";
+    if (!recent.length) rc.appendChild(el("p", "empty", "Nothing yet."));
+    recent.forEach(function (x) {
+      var row = el("div", "line" + (x.ok === false ? " no" : ""));
+      row.appendChild(el("b", "", who(x.client)));
+      row.appendChild(el("span", "", (x.tool || "").replace(/_/g, " ") + (x.outcome && x.outcome !== "ok" ? " (" + x.outcome + ")" : "")));
+      row.appendChild(el("small", "", ago(x.ts)));
+      rc.appendChild(row);
     });
   }
 
@@ -612,10 +966,10 @@
   // ------------------------------------------------------------------ tour
 
   var TOUR = [
-    { art: "", title: "Your phone is now a remote", text: "Everything you do here happens on your PC, over your home Wi-Fi. Nothing goes through the internet." },
-    { art: "tap", title: "Move and click", text: "Slide one finger to move the pointer. Tap to click. Tap with two fingers to right-click." },
-    { art: "scroll", title: "Scroll and switch", text: "Slide two fingers to scroll. Swipe three fingers sideways to switch desktops, or up for Overview." },
-    { art: "game", title: "Type, play, present", text: "Keys types on your PC. Media runs music and slides. Play turns this phone into a game controller." }
+    { art: "", title: "Your PC, in your hand", text: "Desk shows your desktop live. Tap to click, drag to move things, and turn your phone sideways for the whole screen." },
+    { art: "tap", title: "Ask Lens", text: "Chat with Lens about your PC, or ask it to do something there. It works on your PC, over your home Wi-Fi." },
+    { art: "scroll", title: "Answer your agents", text: "When Lens, Claude or another connected app needs your OK, it waits in Agents. Allow, turn down or stop it from here." },
+    { art: "game", title: "And a remote", text: "Remote has a trackpad, keys, music and slides, and a game controller for the Lens Arcade." }
   ];
   var tourAt = 0;
   function drawTour() {
@@ -646,6 +1000,7 @@
     $("pcname").textContent = "Lens Mobile";
   }
 
+  drawChat();
   if (readDevice()) {
     document.body.classList.remove("unpaired");
     connect();
@@ -654,8 +1009,9 @@
   }
   document.addEventListener("visibilitychange", function () {
     if (document.visibilityState === "visible" && dev && (!ws || ws.readyState > 1)) { retry = 0; connect(); }
+    if (document.visibilityState === "visible") { frameAsked = 0; askFrame(); }
   });
 
   // For the screenshot harness and tests only (no effect on a real connection).
-  window.__lensMobile = { setTab: setTab, showController: showController, showTour: showTour, endTour: endTour, openSheet: openSheet };
+  window.__lensMobile = { setTab: setTab, showController: showController, showTour: showTour, endTour: endTour, openSheet: openSheet, askLens: askLens, clearChat: function () { chat = []; asks = {}; saveChat(); drawChat(); } };
 })();

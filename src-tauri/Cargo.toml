@@ -36,6 +36,7 @@ reqwest = { version = "0.12", default-features = false, features = ["blocking", 
 # Lens Mobile: ChaCha20-Poly1305 for the sealed phone link and SHA-1 for the WebSocket handshake.
 # Already in the tree through rustls (same version), so nothing new is downloaded or linked.
 ring = "0.17"
+jpeg-encoder = "0.6"
 
 [target.'cfg(windows)'.dependencies]
 # The WebView2 COM types behind Tauri's webviews (same versions Tauri links, nothing new is

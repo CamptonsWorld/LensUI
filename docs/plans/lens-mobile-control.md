@@ -1,0 +1,49 @@
+# Lens Mobile as full PC control: study plan
+
+Status: **wave 1 built** (branch `claude/project-thread-zuxlcy`, PR open; the PC side is not yet seen on a real PC). Kept current until every wave is live.
+
+## 1. The ask (Campton, 2026-12-04, verbatim)
+
+> This is almost complete, but the phone itself should have a landscape version of the desktop and be able to navigate it and communicate with messages and stuff in addition to the trackpad. But the trackpad isn't the main attraction. It's the ability to control anything on the computer, including managing agents and so on. So highlight the main, more sensible features rather than just using it as a mouse or a glorified music pauser or unpauser, if you know what I mean.
+
+It came with a screenshot of the site's Lens Mobile section ("Run your PC from the sofa", the phone on its Music tab).
+
+## 2. What it's for
+
+The phone is a second way into the whole PC, not a mouse. From the sofa you should be able to see your desktop and use it, tell Lens what to do, and keep your agents moving (answer what they ask, stop what they run). The trackpad, keys, music and Arcade stay, one tab down.
+
+## 3. What Lens Mobile had (audit, 2026-12-04)
+
+| Piece | State | Where |
+|---|---|---|
+| Phone page | 5 tabs: Trackpad, Keys, Media, Apps, Play. Plain JS, served by Lens on the home network, sealed WebSocket. | `src-tauri/src/mobile/page/` |
+| Commands | Pointer (relative), buttons, scroll, text, keys, media, volume, launch/focus, Lens actions, voice, pad, arcade. Levels: Everything / Media, apps and games. | `src-tauri/src/mobile/proto.rs` |
+| Screen | None. The phone never saw the PC. | |
+| Lens Magic | Not reachable from the phone (only hold-to-talk voice). | |
+| Agents | The shared approval queue (`win_mcp` pending actions: Lens's own steps, MCP clients like Claude, the TribeCode bridge, Lens Apps) had no phone view. | `src-tauri/src/win_mcp.rs` |
+| Site | "Run your PC from the sofa", cycling Trackpad, Keys, Media, Apps, Play. | `tools/site/pages.mjs`, `docs/site/js/exhibits.js` |
+
+## 4. Wave 1 (built)
+
+Phone tabs are now **Desk, Chat, Agents, Apps, Remote**. Remote holds Trackpad, Keys, Media and Play behind a small segmented control, so nothing was removed.
+
+- **Desk.** Live pictures of the main screen. The phone pulls one JPEG at a time (`frame`, 640 to 1600 px wide, quality 62) and asks for the next after drawing it, so a slow Wi-Fi gets fewer pictures instead of a backlog; one in flight per phone (`screen::claim`). Sideways, the header and tabs hide and the desktop fills the phone with a slim rail (tabs, Type, Overview, Search, Desktop, Switch). Tap clicks where you tap (`point` + `click`), hold right-clicks, one finger that moves drags, two fingers pinch and pan the picture (the PC doesn't change), the edge strip scrolls. Portrait shows the picture, the rail as buttons and the open windows. Code: `src-tauri/src/mobile/screen.rs` (shrink, JPEG via `jpeg-encoder`, tap mapping; unit-tested), capture is `snip::win::capture_rect` with the pointer drawn in.
+- **Chat.** Messages go to Lens through the same `ai_ask` path as the PC (Lens Magic's provider, tools on, safety gate, approval queue). The phone sends its last few lines as context; `mobile::ask_prompt` tells Lens the person is on their phone. Answers stream back (`TauriSink` calls `mobile::on_ai`, which routes by request id to the phone that asked). Steps show under the answer; a step that waits says "Answer in Agents". If Lens Magic is off, the phone shows the same message the PC would.
+- **Agents.** Waiting for you (the shared queue's pending items, with Allow and Don't, each sending that request's own one-time token, exactly like the card on the PC), Working now (live Lens runs with Stop, and Stop everything), Lately (the last 8 lines of the audit log). Pushed whenever the waiting or running set changes; a badge and a buzz when something new waits.
+- **Who can.** All of it needs the Everything level (`Cmd::needs_full`), because it acts as the person at the PC. Remote-only phones see a lock note.
+- **Site.** Headline "Your whole PC, on your phone." The live phone turns sideways for Desk (tap a window, drag Notes), then Chat (asks Lens to tidy, the monitor follows), Agents (allows Claude's request), Apps, Remote. `tools/site/mobile-demo.js` draws the pretend desktop for Desk and answers chat and agents.
+
+## 5. Not yet (next waves)
+
+1. **Real-PC check.** Capture speed and size at 1080p/1440p/4K, DPI scaling (SetCursorPos uses physical pixels; check per-monitor-aware), pointer drawn in the picture, admin windows refusing input. Measure frame time on CAMPTOP.
+2. **Other monitors.** Desk shows the main screen only. Add a screen picker when there's more than one.
+3. **Smarter pictures.** Skip unchanged frames (hash), send only changed tiles, or Windows Graphics Capture; lower quality while dragging.
+4. **Lens Chat characters on the phone.** Chats live in the Lens Chat window's storage today (`src/chat/store.ts`); once they move to `%APPDATA%\LensUI\chat\` (Lens Chat wave 2), the phone can list them and talk to Lumina and friends, not only Lens.
+5. **Agent runs with goals.** Runs started on the PC show as "A Lens Magic task from your PC"; carry the goal into the runtime so the phone can name it. TribeCode agents' own runs (not just their requests) once TribeCode reports them.
+6. **Notifications.** A web page on plain HTTP can't push. When HTTPS lands (docs/MOBILE.md), add notifications for waiting requests.
+
+## 6. Risks and answers
+
+- **Seeing the screen is sensitive.** Only Everything-level phones, sealed like every other message, nothing stored on the phone, nothing captured while Desk isn't open and visible.
+- **Approving from a phone.** Same queue, same token, same audit line as the PC card, and the PC card updates at the same time (`lens://mcp-changed`).
+- **Battery and Wi-Fi.** Pull, not push; stops when the tab or the page is hidden.

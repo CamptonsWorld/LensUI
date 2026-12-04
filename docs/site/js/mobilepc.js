@@ -268,6 +268,20 @@ export function createPC(host, { remote = () => null } = {}) {
     if (["launcher", "command", "lock", "snip"].includes(a)) { if (mode === a) close(); else panel(a); }
   }
 
+  // Lens tidying the windows (asked from the phone's Chat): browser left, the rest stacked right.
+  const TIDY = { "Lens Browser": [16, 42, 700, 660], Files: [728, 42, 536, 320], Notes: [728, 374, 536, 328] };
+  function tidy() {
+    close();
+    const g = R()?.geo;
+    for (const el of wins.values()) {
+      const t = TIDY[el.dataset.app];
+      if (!t) continue;
+      el.style.left = `${t[0]}px`; el.style.top = `${t[1]}px`; el.style.width = `${t[2]}px`; el.style.height = `${t[3]}px`;
+      if (g) g[el.dataset.app] = t.slice();
+    }
+    showHud(`<span>Lens tidied your windows</span>`, 1600);
+  }
+
   let hudTimer = 0;
   function showHud(html, ms = 1200) { hud.hidden = false; hud.innerHTML = html; clearTimeout(hudTimer); hudTimer = setTimeout(() => { hud.hidden = true; }, ms); }
   const volHud = (v) => showHud(`${I.vol}<span class="pd-vbar"><i style="width:${v}%"></i></span>`);
@@ -313,6 +327,8 @@ export function createPC(host, { remote = () => null } = {}) {
       else if (m.t === "welcome") drawDock();
       else if (m.t === "now") { song = { ...song, title: m.title, artist: m.artist, playing: m.playing, pos: m.positionMs, dur: m.durationMs, vol: m.volume, at: performance.now() }; paintSong(); }
       else if (m.t === "art") { song.art = m.url; paintSong(); }
+      else if (m.t === "demo" && m.tidy) tidy();
+      else if (m.t === "demo" && m.hud) showHud(`<span>${esc(m.hud)}</span>`, 1800);
       return;
     }
     if (m.t !== "ping" && m.t !== "list" && m.t !== "hello") ping();
@@ -324,11 +340,23 @@ export function createPC(host, { remote = () => null } = {}) {
         place();
         break;
       }
+      case "point": {
+        // A tap or drag on the phone's Desk picture: the pointer jumps to that spot.
+        x = Math.max(0, Math.min(W - 4, m.x * W));
+        y = Math.max(0, Math.min(H - 4, m.y * H));
+        if (drag) { const el = wins.get(drag.id); if (el) { el.style.left = `${drag.l + x - drag.x}px`; el.style.top = `${Math.max(TOP, drag.t + y - drag.y)}px`; } }
+        place();
+        break;
+      }
       case "click": click(m.b); break;
       case "button":
         if (m.b !== "left") break;
         if (m.down) { const h = hit(); if (h.kind === "title" || h.kind === "win") { focus(h.id); const el = wins.get(h.id); drag = { id: h.id, x, y, l: el.offsetLeft, t: el.offsetTop }; desk.classList.add("is-drag"); } }
-        else { drag = null; desk.classList.remove("is-drag"); }
+        else {
+          // Where the window ended up, so the phone's Desk picture shows it there too.
+          if (drag) { const el = wins.get(drag.id), g = R()?.geo; if (el && g) g[el.dataset.app] = [el.offsetLeft, el.offsetTop, el.offsetWidth, el.offsetHeight]; }
+          drag = null; desk.classList.remove("is-drag");
+        }
         break;
       case "scroll": {
         const h = hit();
@@ -385,7 +413,7 @@ export function createPC(host, { remote = () => null } = {}) {
     apply, glide, spot, click,
     get pointer() { return [x, y]; },
     stop() { cancelAnimationFrame(glideRaf); },
-    reset() { close(); closeGame(); desk.querySelectorAll(".mw-scroll").forEach((s) => { s.scrollTop = 0; }); if (peek) lens("show_desktop"); if (deskNo !== 1) { deskNo = 1; desk.classList.remove("is-d2"); } },
+    reset() { for (const el of wins.values()) { const g = GEO[el.dataset.app]; if (g) el.style.cssText = `left:${g[0]}px;top:${g[1]}px;width:${g[2]}px;height:${g[3]}px;z-index:${el.style.zIndex}`; } close(); closeGame(); desk.querySelectorAll(".mw-scroll").forEach((s) => { s.scrollTop = 0; }); if (peek) lens("show_desktop"); if (deskNo !== 1) { deskNo = 1; desk.classList.remove("is-d2"); } },
     sync() { const r = R(); if (r) { syncWindows(r.windows); const t = r.tracks?.[r.song.i]; if (t) { song = { ...song, title: t.title, artist: t.artist, dur: t.durationMs, pos: r.song.pos, playing: r.song.playing, vol: r.song.volume, art: t.art, at: performance.now() }; paintSong(); } } },
   };
 }

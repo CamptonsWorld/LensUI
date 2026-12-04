@@ -89,11 +89,12 @@ const BROWSER_FACTS = ["Built from scratch, and light", "Moves in from Chrome, E
 // What Lens Browser does differently, true on main today (docs/BROWSER_AAA.md, docs/LENS_BROWSER.md,
 // docs/BROWSER_RESEARCH.md for what other AI browsers do).
 const WHY_MOBILE = [
-  [S('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/>'), "Scan, and you're in", "No app and no account. Point your camera at the QR code and the page opens in your phone's browser."],
-  [S('<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>'), "Trackpad, keys and remote", "Multi-finger gestures, typing into any app, music and slides, your apps and windows."],
+  [S('<rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8M12 18v3"/><path d="M9 10.5l2 2 4-4"/>'), "Your desktop, sideways", "Turn your phone and your whole screen fills it, live. Tap to click, drag windows, pinch to zoom, type into anything."],
+  [S('<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>'), "Message Lens", "Ask what's open, find a file or tidy your windows. Lens does it on your PC and tells you how it went."],
+  [S('<path d="M12 8V4H8"/><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M2 14h2M20 14h2M15 13v2M9 13v2"/>'), "Answer your agents", "When Lens, Claude or TribeCode needs your OK, your phone gets it too. Allow it, turn it down, or stop a run."],
+  [S('<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>'), "Still a great remote", "Trackpad, keys, music and slides, plus a game controller for the Lens Arcade, all under Remote."],
   [S('<path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>'), "Sealed and local", "Home Wi-Fi only. Every message is encrypted with a key that never crosses the network."],
-  [S('<path d="M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-6-2.4L2.4 16a2 2 0 0 1 2.8-2.8L7 15"/>'), "Or just wave", "Camera gestures (preview, off by default): open palm to wake, then swipe or pinch. Recognised on your PC."],
-  [S('<rect x="2" y="6" width="20" height="12" rx="4"/><path d="M6 12h4M8 10v4M15 11h.01M18 13h.01"/>'), "Lens Arcade", "Star Catcher, Paddle Duel and Lens Says, for phones, hands or the keyboard."],
+  [S('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/>'), "Scan, and you're in", "No app and no account. Point your camera at the QR code and Lens opens in your phone's browser."],
 ];
 // The Dock: what it does (docs/brain/FEATURES.md › Desktop shell and docks). Shown as tiles when the
 // hero desk is on; the Dock widget shows DOCK_CHIPS instead.
@@ -289,10 +290,10 @@ ${MAGIC_MOUSE_SECTION ? `<section id="f-magic" class="sec xsec" aria-labelledby=
 
 <section id="f-mobile" class="sec xsec" aria-labelledby="f-mobile-h">
   <div class="inner">
-    <div class="head center"><p class="kicker kicker-lg"><span class="k-ic k-mark k-mobile">${MOBILE_MARK}</span>Lens Mobile</p><h2 id="f-mobile-h">Run your PC from the sofa.</h2><p>Scan once and your phone is a trackpad, keyboard, music remote and game controller, with no app to install. Off until you turn it on in Settings&nbsp;›&nbsp;Lens&nbsp;Mobile.</p></div>
+    <div class="head center"><p class="kicker kicker-lg"><span class="k-ic k-mark k-mobile">${MOBILE_MARK}</span>Lens Mobile</p><h2 id="f-mobile-h">Your whole PC, on your phone.</h2><p>See your desktop live and use it with a tap. Message Lens to get things done, and answer your agents from the sofa. No app to install. Off until you turn it on in Settings&nbsp;›&nbsp;Lens&nbsp;Mobile.</p></div>
     <div class="mob" data-exhibit="phone" data-offscreen-still>
       <div class="mob-stage">
-        <figure class="mpc" role="img" aria-label="Your PC's screen. It follows the phone: the pointer moves when you glide on the trackpad, and taps click.">
+        <figure class="mpc" role="img" aria-label="Your PC's screen. It follows the phone: taps on the phone's desktop click here, Lens tidies the windows when you ask in Chat, and the trackpad moves the pointer.">
           <div class="mpc-body"><div class="mpc-screen"></div></div>
           <div class="mpc-stand" aria-hidden="true"></div><div class="mpc-foot" aria-hidden="true"></div>
         </figure>
@@ -302,7 +303,7 @@ ${MAGIC_MOUSE_SECTION ? `<section id="f-magic" class="sec xsec" aria-labelledby=
           </div>
         </figure>
       </div>
-      <p class="mphone-cap" aria-live="polite"><b>Trackpad</b> <span>Glide on your phone and the pointer moves on your PC. Tap to click.</span></p>
+      <p class="mphone-cap" aria-live="polite"><b>Desk</b> <span>Your desktop on your phone, live. Turn it sideways, tap to click, drag to move things.</span></p>
       <ul class="why mob-why">
         ${WHY_MOBILE.map(([ic, t, d]) => `<li><span class="why-ic">${ic}</span><b>${esc(t)}</b><span>${esc(d)}</span></li>`).join("")}
       </ul>

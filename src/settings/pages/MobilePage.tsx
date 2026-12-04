@@ -88,7 +88,7 @@ export const MobilePage: React.FC<PageProps> = ({ section, config, updateConfig 
 
       <Section id="phone" title="Lens Mobile" summary={info?.on ? `On at ${info.address}` : "Off"} forceOpen={section === "phone"}>
         <div className="lmob-intro" data-guide-id="mobile.phone">
-          Use your phone as a trackpad, keyboard, media remote, app launcher, slide clicker and game controller for this PC. Nothing to install: scan a code and your phone opens Lens Mobile in its browser, over your home Wi-Fi. Nothing goes through the internet.
+          See and use this PC from your phone: your desktop live, a chat with Lens, and your agents' requests to allow or stop. It's a trackpad, keyboard, remote and game controller too. Nothing to install: scan a code and your phone opens Lens Mobile in its browser, over your home Wi-Fi. Nothing goes through the internet.
         </div>
         <Row label="Lens Mobile" desc={info?.on ? `A phone icon shows in the Top Bar while it's on. ${phones.length ? "" : "Pair a phone below."}` : "Off. Nothing is served until you turn it on."}>
           <Toggle label="Lens Mobile" checked={!!info?.on} onChange={turn} />
@@ -126,7 +126,7 @@ export const MobilePage: React.FC<PageProps> = ({ section, config, updateConfig 
             )}
           </div>
         )}
-        <Row label="What phones can do" desc={m.level === "remote" ? "Media, apps, Lens actions, slides and games. No trackpad or typing." : "Everything: trackpad, keyboard, media, apps, slides and games."}>
+        <Row label="What phones can do" desc={m.level === "remote" ? "Media, apps, Lens actions, slides and games. No desktop, chat, agents, trackpad or typing." : "Everything: your desktop, chat with Lens, agents, trackpad, keyboard, media, apps, slides and games."}>
           <Segmented
             label="What phones can do"
             value={m.level === "remote" ? "remote" : "full"}
