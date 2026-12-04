@@ -71,6 +71,8 @@ pub struct SnipSettings {
     pub hotkey_rev: u32,
     /// Take over the Print Screen key (backs up and restores Windows' own setting).
     pub print_screen: bool,
+    /// One key, no modifier, that starts a snip ("" = off). See `snip::onekey`.
+    pub one_key: String,
     /// region | window | monitor | all | last | freeform
     #[serde(default = "d_mode")]
     pub default_mode: String,
@@ -128,6 +130,7 @@ impl Default for SnipSettings {
             hotkey: d_hotkey(),
             hotkey_rev: HOTKEY_REV,
             print_screen: false,
+            one_key: String::new(),
             default_mode: d_mode(),
             delay_seconds: 0,
             include_cursor: false,
@@ -186,6 +189,7 @@ pub fn sanitize(mut s: SnipSettings) -> SnipSettings {
     s.history_days = s.history_days.clamp(1, 3650);
     s.history_max = s.history_max.clamp(10, 10_000);
     s.history_max_mb = s.history_max_mb.clamp(50, 20_000);
+    s.one_key = super::onekey::normalize(&s.one_key).unwrap_or("").to_string();
     if s.hotkey.trim().is_empty() {
         s.hotkey = d_hotkey();
     }
