@@ -244,8 +244,15 @@ try {
     // 3. Function: click each dot with the real cursor.
     await h(`front ${win}`);
     const click = async (k, label, ok, ms = 2500) => {
+      const mark = traceLines().length;
       const o = await waitOverlay(win, 3000);
-      if (!o) { r.clicks[label] = "no buttons to click"; fail(`${name}: no buttons to click for ${label}`); traceFor(win, traceFrom, 15); return false; }
+      if (!o) {
+        r.clicks[label] = "no buttons to click";
+        fail(`${name}: no buttons to click for ${label} (${JSON.stringify(await h(`state ${win}`))})`);
+        // Everything the engine did meanwhile, any window (the reason may be another window).
+        for (const l of traceLines().slice(Math.max(0, mark - 20), mark + 60)) console.log(`       trace: ${l}`);
+        return false;
+      }
       const st0 = await h(`state ${win}`);
       const p = dot(o, st0.dpi || 96, k);
       await h(`click ${p.x} ${p.y}`);
