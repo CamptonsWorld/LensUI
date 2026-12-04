@@ -783,6 +783,17 @@
   font-weight: 500;
   box-shadow: var(--lens-shadow-panel);
 }
+.lb-toast-act {
+  margin-left: 12px;
+  padding: 2px 10px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.lb-toast-act:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
 
 /* Magic snip: the shared approval card, centred while the page steps aside. */
 .lb-magic-ask {
@@ -1145,6 +1156,8 @@
   transform-origin: 0 50%;
   animation: lb-load 1.4s var(--lens-ease-in-out, ease-in-out) infinite;
 }
+/* A video save through yt-dlp knows how far along it is: the bar fills instead of sweeping. */
+.lb-dl-bar[data-known]::after { animation: none; transform: scaleX(var(--p, 0)); transition: transform var(--lens-dur-base, 240ms) var(--lens-ease-out, ease-out); }
 .lb-empty > svg { margin-bottom: 2px; }
 
 /* Import: choose items, what carries over, past imports */

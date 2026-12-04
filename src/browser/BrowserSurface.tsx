@@ -45,6 +45,7 @@ import { oops, quiet } from "./oops";
 import { toastBus } from "../ui/toastBus";
 import { magicCapture } from "./api";
 import { askSummary, gateFor, isMagicEvent, planFor, type MagicEvent, type MagicPlan } from "./magicSnip";
+import { isSiteAction, runSiteAction } from "./siteActions";
 import { safetyCheck } from "../agentsafe/contract";
 import { snipAnalyze, snipExport } from "../snip/api";
 import { ApprovalCard, requestForProposal, type ApprovalRequest } from "../approval";
@@ -190,6 +191,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const [awaitingBy, setAwaitingBy] = useState<Record<string, number>>({});
   const awaiting = Object.values(awaitingBy).reduce((n, x) => n + x, 0) || (initial?.agent?.pending && !Object.keys(awaitingBy).length ? 1 : 0);
   const [toast, setToast] = useState<string | null>(null);
+  // A toast's one button (site buttons: "Set up video downloads").
+  const [toastAction, setToastAction] = useState<{ text: string; label: string; onClick: () => void } | null>(null);
   // Magic snip: a choice the shared safety check wants the person to OK first.
   const [magicAsk, setMagicAsk] = useState<{ request: ApprovalRequest; run: () => Promise<void> } | null>(null);
   const [downloads, setDownloads] = useState<Dl[]>(initial?.view.downloads ?? []);
@@ -256,7 +259,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       if (!last || last.id <= seen) return;
       seen = last.id;
       setToast(last.text);
-      window.setTimeout(() => setToast((t) => (t === last.text ? null : t)), last.kind === "error" ? 4200 : 2200);
+      setToastAction(last.action ? { text: last.text, ...last.action } : null);
+      window.setTimeout(() => setToast((t) => (t === last.text ? null : t)), last.action ? 9000 : last.kind === "error" ? 4200 : 2200);
     });
   }, []);
 
@@ -718,6 +722,17 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       if (ev.action === "key") return combo((ev as MenuEvent & { key: string }).key);
       if (isMagicEvent(ev)) return runMagic(ev);
       if (ev.action === "glance") return void openGlance(ev.linkUrl);
+      // Site buttons on YouTube, X and Reddit, and the marks' "Download video" (siteActions.ts).
+      if (isSiteAction(ev)) {
+        return runSiteAction(ev, {
+          aiOn,
+          lang: navigator.language.slice(0, 2) || "en",
+          flash,
+          summarise: (q) => { setPanel("ask"); setQuick({ prompt: QUICK.summarise, ...q }); },
+          offer: (text, label, onClick) => void toastBus.show(text, { kind: "error", action: { label, onClick } }),
+          openTab: (u) => void navigate(u, true).then((r) => r.view && setView(r.view)).catch((e) => flash(String(e))),
+        });
+      }
       if (ev.action.startsWith("mark:")) {
         // In-page Lens marks (docs/IN_PAGE_LENS.md). Copies happen in the page; these need Lens.
         const kind = ev.action.slice(5);
@@ -1380,7 +1395,12 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       </main>
 
 
-      {toastP.mounted ? <div className="lb-toast" role="status" ref={toastP.ref}>{toastP.value}</div> : null}
+      {toastP.mounted ? (
+        <div className="lb-toast" role="status" ref={toastP.ref}>
+          {toastP.value}
+          {toastAction && toastAction.text === toastP.value ? <button data-weight="medium" className="lb-toast-act" onClick={() => { toastAction.onClick(); setToast(null); }}>{toastAction.label}</button> : null}
+        </div>
+      ) : null}
       {magicAsk ? (
         <div className="lb-magic-ask" role="dialog" aria-label="Magic snip needs your OK">
           <ApprovalCard

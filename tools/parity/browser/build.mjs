@@ -29,8 +29,13 @@ writeFileSync(
   `<!DOCTYPE html><html><head><meta charset="utf-8">${css.map((c) => `<link rel="stylesheet" href="${c}">`).join("")}<style>html,body,#root{height:100%;margin:0}</style></head><body><div id="root"></div><script type="module" src="entry.js"></script></body></html>`
 );
 // The page-agent smoke test loads the real injected script into a plain page.
-// The tab script as Lens injects it: the Magic snip logic, then the page agent (host.rs
-// page_agent_script; the Magic pointer frames are filled in by Lens, so tests use the fallback).
-writeFileSync(join(out, "page_agent.js"), readFileSync(join(here, "../../../src-tauri/src/browser/magic_snip.js"), "utf8") + "\n" + readFileSync(join(here, "../../../src-tauri/src/browser/page_agent.js"), "utf8"));
+// The tab script as Lens injects it: the Magic snip logic, the page agent, the marks logic and the
+// site buttons (host.rs page_agent_script; the Magic pointer frames are filled in by Lens, so
+// tests use the fallback).
+const src = (f) => readFileSync(join(here, "../../..", f), "utf8");
+writeFileSync(
+  join(out, "page_agent.js"),
+  ["src-tauri/src/browser/magic_snip.js", "src-tauri/src/browser/page_agent.js", "extensions/browser/src/content/marksLogic.js", "src-tauri/src/browser/site_actions.js"].map(src).join("\n")
+);
 copyFileSync(join(here, "agent-page.html"), join(out, "agent-page.html"));
 console.log(`[parity:browser] built into ${out}`);

@@ -10,6 +10,7 @@
 //! * `host`   — the frame window, WebView2 child webviews and the page agent bridge.
 //! * `permissions` — site permissions (camera, microphone, location…) and their prompt.
 //! * `auto_pip` — the mini player: a playing video pops out when you switch tabs.
+//! * `media_dl` — transcripts and videos saved into Downloads (yt-dlp, set up by the person).
 //! * `import` — bookmarks, history, tabs and Arc spaces from other browsers (never passwords).
 
 pub mod agent_control;
@@ -21,6 +22,7 @@ pub mod gating;
 pub mod host;
 pub mod icons;
 pub mod import;
+pub mod media_dl;
 pub mod model;
 pub mod net;
 pub mod permissions;

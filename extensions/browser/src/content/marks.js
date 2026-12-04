@@ -130,6 +130,7 @@
             time: link?.querySelector("time")?.getAttribute("datetime") || "",
             url: link ? abs(link.getAttribute("href")) : location.href,
             media: [...art.querySelectorAll('img[src*="/media/"]')].map((i) => i.src).slice(0, 4),
+            canSaveVideo: IN_LENS_BROWSER && !!art.querySelector('[data-testid="videoPlayer"], [data-testid="videoComponent"], video'),
           };
         });
       }
@@ -154,7 +155,7 @@
     },
     reddit(reg) {
       for (const p of document.querySelectorAll("shreddit-post, shreddit-comment")) {
-        reg(p, "thread", () => p, "corner", () => ({ text: txt(p.querySelector('[slot="text-body"], [slot="comment"], [id$="-post-rtjson-content"]')) || txt(p).slice(0, 4000), title: p.getAttribute("post-title") || document.title, url: abs(p.getAttribute("permalink") || location.href), author: p.getAttribute("author") || "" }));
+        reg(p, "thread", () => p, "corner", () => ({ text: txt(p.querySelector('[slot="text-body"], [slot="comment"], [id$="-post-rtjson-content"]')) || txt(p).slice(0, 4000), title: p.getAttribute("post-title") || document.title, url: abs(p.getAttribute("permalink") || location.href), author: p.getAttribute("author") || "", canSaveVideo: IN_LENS_BROWSER && p.tagName === "SHREDDIT-POST" && (p.getAttribute("post-type") === "video" || !!p.querySelector("shreddit-player, shreddit-player-2, video")) }));
       }
     },
     hn(reg) {
@@ -546,6 +547,8 @@
         return dispatch("run", { ...c, action: id, text: body });
       case "article":
         return dispatch("run", { ...c, action: "rewrite", text: body });
+      case "saveVideo":
+        return dispatch("save-video", c);
       case "transcript":
         return dispatch("transcript-shelf", c);
       case "transcriptCopy":

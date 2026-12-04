@@ -500,6 +500,8 @@ pub fn run() {
             commands::browser::browser_pip,
             commands::browser::browser_magic_capture,
             commands::browser::browser_download_reveal,
+            commands::browser::browser_save_texts,
+            commands::browser::browser_media_download,
             commands::browser::browser_import_detect,
             commands::browser::browser_import_preview,
             commands::browser::browser_import_run,
