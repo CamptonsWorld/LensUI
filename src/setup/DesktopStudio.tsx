@@ -6,7 +6,7 @@ import { quiet } from "../ui/oops";
 import React, { useEffect, useMemo, useState } from "react";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import {
-  ArrowRight, Check, Image as ImageIcon, LayoutGrid, Monitor, MonitorSmartphone, PanelBottom, PanelTop, Search, Sparkles, Wand2,
+  ArrowRight, Check, FolderOpen, Image as ImageIcon, LayoutGrid, Monitor, MonitorSmartphone, PanelBottom, PanelTop, Search, Sparkles, Wand2,
   type LucideIcon,
 } from "lucide-react";
 import type { LensConfig } from "../types/lens";
@@ -22,7 +22,7 @@ import "../dock/finishes.css";
 import "../dock/DockFinishPreview.css";
 import "./desktopStudio.css";
 
-export type StudioStep = "dock" | "finish" | "place" | "wallpaper" | "topbar" | "widgets";
+export type StudioStep = "dock" | "finish" | "place" | "wallpaper" | "topbar" | "icons" | "widgets";
 
 export const STUDIO_STEPS: readonly { id: StudioStep; label: string; Icon: LucideIcon; help: string }[] = [
   { id: "dock", label: "Dock", Icon: PanelBottom, help: "Where your apps live. Every style keeps your pinned apps, and you can change it any time in Settings › Dock & Bar." },
@@ -30,6 +30,7 @@ export const STUDIO_STEPS: readonly { id: StudioStep; label: string; Icon: Lucid
   { id: "place", label: "Position", Icon: MonitorSmartphone, help: "Which side of the screen, and what happens on a second display." },
   { id: "wallpaper", label: "Wallpaper", Icon: ImageIcon, help: "A Backdrop Lab look moving behind your icons. It pauses for games and on battery, and your Windows wallpaper is never changed." },
   { id: "topbar", label: "Top Bar", Icon: PanelTop, help: "Search, Lens Magic, Quick Settings and the clock along the top of the screen." },
+  { id: "icons", label: "Desktop icons", Icon: FolderOpen, help: "Your desktop as one row at the top left: Folders, Apps, Images, Documents and Other. No file moves." },
   { id: "widgets", label: "Widgets", Icon: LayoutGrid, help: "A clock, today's list, notes and what's playing, on your desktop under your windows." },
 ];
 
@@ -55,10 +56,12 @@ interface Props {
   setChoices: React.Dispatch<React.SetStateAction<SetupChoices>>;
   widgetsOn: boolean;
   onWidgets: (on: boolean) => void;
+  rowOn?: boolean;
+  onRow?: (on: boolean) => void;
 }
 
 /** One-line summaries of each step's current value, for the step list. */
-export function stepValue(step: StudioStep, preview: LensConfig, choices: SetupChoices, widgetsOn: boolean): string {
+export function stepValue(step: StudioStep, preview: LensConfig, choices: SetupChoices, widgetsOn: boolean, rowOn = false): string {
   switch (step) {
     case "dock":
       return DOCK_STYLES.find((d) => d.id === dockStyleOf(preview))?.label ?? "Floating";
@@ -75,12 +78,14 @@ export function stepValue(step: StudioStep, preview: LensConfig, choices: SetupC
       return choices.wallpaper ? WALLPAPER_CHOICES.find((w) => w.id === choices.wallpaper)?.label ?? choices.wallpaper : "Your own";
     case "topbar":
       return preview.topBar.enabled === false ? "Off" : preview.topBar.floating ? "Floating" : "Full width";
+    case "icons":
+      return rowOn ? "Tidy row" : "As they are";
     case "widgets":
       return widgetsOn ? "On" : "Off";
   }
 }
 
-export const DesktopStudio: React.FC<Props> = ({ preview, base, choices, setChoices, widgetsOn, onWidgets }) => {
+export const DesktopStudio: React.FC<Props> = ({ preview, base, choices, setChoices, widgetsOn, onWidgets, rowOn = false, onRow }) => {
   const [step, setStep] = useState<StudioStep>("dock");
   const at = STUDIO_STEPS.findIndex((s) => s.id === step);
   const info = STUDIO_STEPS[at];
@@ -115,7 +120,7 @@ export const DesktopStudio: React.FC<Props> = ({ preview, base, choices, setChoi
                 </span>
                 <span className="dsk-step-text">
                   <span className="dsk-step-label">{s.label}</span>
-                  <span className="dsk-step-value">{stepValue(s.id, preview, choices, widgetsOn)}</span>
+                  <span className="dsk-step-value">{stepValue(s.id, preview, choices, widgetsOn, rowOn)}</span>
                 </span>
               </button>
             </li>
@@ -307,6 +312,17 @@ export const DesktopStudio: React.FC<Props> = ({ preview, base, choices, setChoi
             </div>
           )}
 
+          {step === "icons" && (
+            <div className="dsk-switches">
+              <StudioSwitch
+                label="Tidy my desktop into a row"
+                desc="Windows' icons step aside while it's on. Turn it off and every one is back."
+                on={rowOn}
+                onChange={(on) => onRow?.(on)}
+              />
+            </div>
+          )}
+
           {step === "widgets" && (
             <div className="dsk-switches">
               <StudioSwitch label="Put widgets on my desktop" desc="Drag one to move it; right-click to resize, edit or remove it. Type /widgets in Command to add more." on={widgetsOn} onChange={onWidgets} />
@@ -321,7 +337,7 @@ export const DesktopStudio: React.FC<Props> = ({ preview, base, choices, setChoi
         </div>
       </div>
 
-      <DesktopPreview preview={preview} wallpaper={choices.wallpaper} widgetsOn={widgetsOn} focus={step} />
+      <DesktopPreview preview={preview} wallpaper={choices.wallpaper} widgetsOn={widgetsOn} rowOn={rowOn} focus={step} />
     </div>
   );
 };
@@ -352,7 +368,7 @@ function useOwnWallpaper(): string | null {
 }
 
 /** A live miniature of the desktop as it will look: wallpaper, Top Bar, widgets, a window, the Dock. */
-export const DesktopPreview: React.FC<{ preview: LensConfig; wallpaper?: string; widgetsOn: boolean; focus?: StudioStep }> = ({ preview, wallpaper, widgetsOn, focus }) => {
+export const DesktopPreview: React.FC<{ preview: LensConfig; wallpaper?: string; widgetsOn: boolean; rowOn?: boolean; focus?: StudioStep }> = ({ preview, wallpaper, widgetsOn, rowOn = false, focus }) => {
   const own = useOwnWallpaper();
   const style = dockStyleOf(preview);
   const pos = preview.dock.position || "bottom";
@@ -388,8 +404,25 @@ export const DesktopPreview: React.FC<{ preview: LensConfig; wallpaper?: string;
           </div>
         )}
 
+        {rowOn ? (
+          <div className="dsk-row" aria-hidden>
+            {["Folders", "Apps", "Images", "Documents", "Other"].map((k) => (
+              <span key={k} className="dsk-row-key">
+                <i className={`dsk-row-dot is-${k.toLowerCase()}`} />
+                {k}
+              </span>
+            ))}
+          </div>
+        ) : (
+          <div className="dsk-icons" aria-hidden>
+            {Array.from({ length: 10 }, (_, i) => (
+              <i key={i} />
+            ))}
+          </div>
+        )}
+
         {widgetsOn && (
-          <div className="dsk-widgets">
+          <div className={`dsk-widgets ${rowOn ? "is-under-row" : ""}`}>
             <span className="dsk-widget dsk-widget-clock">
               <b>9:41</b>
               <small>Monday</small>

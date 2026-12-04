@@ -286,6 +286,17 @@ pub struct FuncConfig {
     /// everyone starts with it off and Lens puts back what it moved.
     #[serde(default)]
     pub keep_icons_clear: bool,
+    /// The desktop row (docs/plans/desktop-row.md): desktop items shown as a row of kinds
+    /// (Folders, Apps, Images, Documents, Other) at the top left, each opening a flyout, drawn in
+    /// the desktop host window. While it's on, Windows' own desktop icons are hidden (the same
+    /// session-only switch as the Desktop tab's "Tuck away"); no file moves. OFF by default; setup
+    /// suggests it on a first run.
+    #[serde(default)]
+    pub desktop_row: bool,
+    /// Desktop items the person pinned to stay loose on the desktop instead of in the row: full
+    /// paths. Lens draws them as tiles under the row.
+    #[serde(default)]
+    pub desktop_row_pins: Vec<String>,
 }
 
 fn default_file_icons() -> String {
@@ -626,6 +637,8 @@ impl Default for LensConfig {
                 popout_close_delay: default_popout_close_delay(),
                 file_icons: default_file_icons(),
                 keep_icons_clear: false,
+                desktop_row: false,
+                desktop_row_pins: Vec::new(),
             },
             window_controls: WindowControlsConfig {
                 enabled: true,

@@ -1082,6 +1082,7 @@ pub fn run() {
             commands::desktop_widgets::desktop_widgets_state,
             commands::desktop_widgets::desktop_widgets_save,
             commands::desktop_widgets::desktop_widgets_hits,
+            commands::desktop_widgets::desktop_row_hits,
             commands::desktop_widgets::desktop_widgets_status,
             commands::desktop_widgets::desktop_widgets_edit,
             pets::pet_set_hit_rect,

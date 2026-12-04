@@ -68,6 +68,7 @@ Everything Lens is and can do, written for AI agents: Lens Magic itself, Claude 
 | **Shelf, Edge Shelf** | Clipboard history and a drop shelf on the screen edge | Inside Command; the edge tab | `src/shelf/`, `src-tauri/src/clip/` |
 | **Widgets** | Widget drawer, desk widgets (calendar clock top left) | **Ctrl+Alt+W**, or the tray | `src/widgets/` |
 | **Desktop drawer, Organise** | Desktop items by type/group; Organise (Simple: one-tap tidy; Advanced) with preview and Undo | The desktop tab | `DesktopFolderSurface.tsx`, `src/surfaces/desktop/` |
+| **Desktop row** | The desktop as one row at the top left (Folders, Apps, Images, Documents, Other), each a flyout; right-click to pin an item to stay loose on the desktop. Windows' icons step aside while it's on; no file moves | Off by default (`func.desktopRow`): setup › Make your desktop › Desktop icons (suggested on a first setup), the Desktop drawer, or Organise | `src/deskrow/`, `commands/desktop_widgets.rs` (the desktop host), `docs/plans/desktop-row.md` |
 | **Themes** | 21 packs, theme looks, `.lenstheme` files, day/night schedule | Settings › Appearance | `src/themes/`, `src/themeux/ThemeTab.tsx` |
 | **Backdrop Lab** | The one animated desktop | Settings › Appearance › Creator, or `/backdrop` | `src/studio/`, `docs/BACKDROP_LAB.md` |
 | **Wallpaper** | Pictures, switcher | Settings › Appearance › Customise, or `/wallpaper` | `src/wallpapers/` |
@@ -258,6 +259,7 @@ Update this page in the same PR when you add or change a surface, a Settings pag
 
 **Abilities log.** One dated line per new thing an agent can do, with the tier it runs in (No AI · this PC · the person's AI) and where it lives. Newest first.
 
+- 2026-12-04: desktop row: turn it on or off with `lens_set` `func.desktopRow`, and pin items with `func.desktopRowPins` (full paths) (No AI). Remove all Lens changes turns it off and shows Windows' icons again. `src/deskrow/`, docs/plans/desktop-row.md.
 - 2026-12-03: Pet maker (full screen, Settings › Pets › Open Pet maker, or the pet's menu), pet chat (pet's menu › Chat with <name>; Lens answers with the person's AI, or connected apps via `lens_pet_say` / `lens_pet_listen`), and docs/pet.md for any agent making a pet (wave 5, docs/plans/pets.md §10).
 - 2026-12-03: desktop pets (PR 22): make a pet from words with `lens_pet_create` (the person's AI over MCP), keep or discard in Settings › Pets; set how lively it is with `lens_pet_set_level` (No AI); the studio's Describe works with no AI through a keyword map (No AI) or the chosen model (the person's AI). `src/pets/`.
 - 2026-12-03: page written. Baseline abilities: Lens Control (`lens_*`) settings, windows, apps, Shelf and browser tools (No AI, MCP); Lens Magic asks and routines through the offline intent engine first, then the chosen model (`src-tauri/src/ai/`).
