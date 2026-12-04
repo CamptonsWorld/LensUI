@@ -32,6 +32,11 @@ const SAMPLE_MS = 2500; // per app per state
 const APPEAR_MS = 3000; // a classic app's buttons appear within this
 const STALE_MS = 40; // longest a visible overlay may be out of place (about two frames)
 const SETTLE_MS = 900; // back in place this soon after the window comes to rest
+// Apps that draw their own title bar repaint it themselves after a resize (VS Code shows a blank
+// light frame for ~700 ms after a maximise on a slow runner) and Lens's buttons wait for the new
+// colour, Windows' own showing meanwhile. Nothing is ever out of place; it just takes longer.
+const SETTLE_APP_DRAWN_MS = 1500;
+const appDrawn = (cls) => /^(Chrome_WidgetWin_|MozillaWindowClass)/.test(cls || "");
 const traceFile = join(outDir, "caption-trace.log");
 process.env.LENS_CAPTION_TRACE = traceFile;
 try { writeFileSync(traceFile, ""); } catch {}
@@ -198,7 +203,8 @@ try {
         const bad = [];
         if (v.maxStaleMs > STALE_MS) bad.push(`out of place for ${v.maxStaleMs} ms (${v.firstStale})`);
         if (drag && v.moved === false) bad.push("the drag didn't move the window");
-        if (v.settleMs < 0 || v.settleMs > SETTLE_MS) bad.push(v.settleMs < 0 ? "not back in place after the window came to rest" : `back in place only after ${v.settleMs} ms`);
+        const settleBudget = appDrawn(info.class) ? SETTLE_APP_DRAWN_MS : SETTLE_MS;
+        if (v.settleMs < 0 || v.settleMs > settleBudget) bad.push(v.settleMs < 0 ? "not back in place after the window came to rest" : `back in place only after ${v.settleMs} ms`);
         if (bad.length) {
           fail(`${name} ${label}: ${bad.join("; ")}`);
           // The engine's own account of that moment.

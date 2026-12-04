@@ -269,7 +269,7 @@ public static class Cap {
       w.For(attempt == 0 ? 200 : 0);
       g = Frame(t);
     }
-    w.End(); w.For(1200);
+    w.End(); w.For(1800);
     g = Frame(t);
     return w.Json(",\"moved\":" + (g.L != f.L || g.T != f.T ? "true" : "false") + ",\"at\":\"" + px + "," + py + "\"");
   }
@@ -284,7 +284,7 @@ public static class Cap {
       w.For(200);
       keybd_event(0x1B, 0, 0, IntPtr.Zero); keybd_event(0x1B, 0, 2, IntPtr.Zero); // dismiss Snap Assist
     }
-    w.End(); w.For(1500);
+    w.End(); w.For(2000);
     return w.Json("");
   }
   public static string ZWatch(IntPtr t, IntPtr other) {

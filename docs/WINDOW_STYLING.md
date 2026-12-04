@@ -343,6 +343,9 @@ What the third and fourth runs taught about the reads themselves:
   While a click is in progress on the buttons (button down, not yet up), a colour change doesn't
   hide them: Firefox repaints its title bar after a maximise, and a hide between press and release
   lost the Restore click. Only the window moving or changing size still hides them mid-click.
+- The test gives apps that draw their own title bar 1.5 s to have their buttons back after a
+  maximise, drag or snap (classic apps 0.9 s): VS Code shows a blank light frame for ~700 ms after a
+  maximise on a slow runner, and Lens waits for its real colour with Windows' buttons showing.
   The test counts a colour mismatch only when the look straight after still shows it, and prints a
   one-look mismatch as a note.
 - While Lens reads the title bar through shown buttons, it hides the overlay from screen captures
