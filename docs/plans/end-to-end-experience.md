@@ -1,6 +1,6 @@
 # One seamless Lens and TribeCode: study plan
 
-Status: **plan only, nothing built yet** (2026-12-04). Kept current until every wave is live.
+Status: **wave 1 built** (2026-12-04, PR 42): "Update when I'm away", batch merges, the fresh machine (`tools/fresh/`). Not yet run on Windows. Kept current until every wave is live.
 Hand-off: [docs/handoff/end-to-end-experience.md](../handoff/end-to-end-experience.md). Copy on Campton's PC:
 `Desktop\LensUI-handoff\end-to-end\`.
 
@@ -313,6 +313,19 @@ free, and Campton sees results without spending his own test hours.
    mailbox in the relay (recommended).
 5. **Lens as the AI gateway for TribeCode**: yes (recommended) or keep TribeCode's own sign-ins separate.
 
-## 12. Proof
+## 12. Decisions made
 
-Nothing built yet. Each wave adds its tests here.
+- 2026-12-04 (Campton, decision card): wave order "Dev mode, then fresh machine".
+
+## 13. Proof
+
+Wave 1 (fresh machine), as built:
+- `tools/fresh/run.ps1` (installer smoke + first look), `New-LensFresh.ps1` + `Lens-Fresh.bat` (Sandbox),
+  `Watch-LensBuilds.ps1` (hourly), `ladder.ps1` (every published release, then the candidate; the
+  person's accent colour must survive). `installer.yml` now runs `run.ps1` and `ladder.ps1`.
+- `tools/installer/smoke.ps1` runs its probe in the same PowerShell, so it works in the Sandbox's
+  Windows PowerShell 5.1.
+- **Not run yet:** no PowerShell in the cloud container; the `ready` run of `installer.yml` on PR 42 is
+  the first real run. The Sandbox needs a try on CAMPTOP (Windows edition unknown).
+- Still to build from §8.2: the setup walk with goldens per page, the 100 ms frame sampler through
+  setup pages, fonts-ready check.

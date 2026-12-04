@@ -6,9 +6,15 @@ AI accounts, TribeCode live canvas, calls and Lens Relay, Lens Chat, fresh-insta
 
 ## State
 
-- Plans only. Nothing built. Branch `claude/project-thread-u6gavv` (LensUI). Copies on Campton's PC:
+- 2026-12-04 Campton chose "Dev mode, then fresh machine". Built on PR 42: "Update when I'm away" (update
+  mode `away` in `win_update.rs`: `away_restart_due`, `start_away_watch`; chip in `UpdatesCard.tsx`;
+  docs/RELEASING.md), batch merges (DESIGN.md §9.6 rule 9), `tools/fresh/` (see its README) and
+  `installer.yml` running `run.ps1` + `ladder.ps1`. Nothing of it has run on Windows yet: the PR's
+  `ready` run is the first check. Rust not compiled here (no GTK).
+- To use it on CAMPTOP: install the latest main build once, Settings › Help & Feedback › Updates ›
+  Update when I'm away; double-click `tools\fresh\Lens-Fresh.bat` (needs Windows 11 Pro + Sandbox on). Branch `claude/project-thread-u6gavv` (LensUI). Copies on Campton's PC:
   `Desktop\LensUI-handoff\end-to-end\`.
-- Waiting on Campton's decisions (both plans' last sections).
+- Still open for Campton: freeze date, the name, relay choice, CAMPTOP's Windows edition, offline mailbox, AI gateway.
 
 ## Facts found (so nobody looks again)
 
@@ -26,5 +32,5 @@ AI accounts, TribeCode live canvas, calls and Lens Relay, Lens Chat, fresh-insta
 
 ## Next
 
-The first wave of whichever order Campton picks. Default if no answer: fresh machine (`tools/fresh/`) and
-"Update when I'm away".
+Get PR 42's `ready` run green (build, e2e, installer with the new fresh run and ladder). Then the rest of
+§8.2 (setup walk + goldens), then wave 2 "Pick your AI" in setup and the AI accounts overlay.

@@ -1,6 +1,6 @@
 # Development mode and the v1 launch: study plan
 
-Status: **plan only** (2026-12-04). Companion to [end-to-end-experience.md](end-to-end-experience.md), which
+Status: **development mode started** (2026-12-04, PR 42): "Update when I'm away" built, batch merges in DESIGN.md §9.6. Companion to [end-to-end-experience.md](end-to-end-experience.md), which
 covers setup, AI, calls, Lens Chat and the fresh-install machine. Hand-off:
 [docs/handoff/end-to-end-experience.md](../handoff/end-to-end-experience.md).
 
