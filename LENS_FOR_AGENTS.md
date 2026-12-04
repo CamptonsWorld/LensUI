@@ -70,6 +70,7 @@ Everything Lens is and can do, written for AI agents: Lens Magic itself, Claude 
 | **Desktop drawer, Organise** | Desktop items by type/group; Organise (Simple: one-tap tidy; Advanced) with preview and Undo | The desktop tab | `DesktopFolderSurface.tsx`, `src/surfaces/desktop/` |
 | **Themes** | 21 packs, theme looks, `.lenstheme` files, day/night schedule | Settings › Appearance | `src/themes/`, `src/themeux/ThemeTab.tsx` |
 | **Backdrop Lab** | The one animated desktop | Settings › Appearance › Creator, or `/backdrop` | `src/studio/`, `docs/BACKDROP_LAB.md` |
+| **3D scenes (Zen scenes)** | Floating islands in 3D as the live wallpaper; scenes are small JSON files | Lens Studio › 3D scenes (the Gradients / 3D scenes switch in Backdrop Lab's title bar) | `src/studio/zen/`, `docs/ZEN_SCENE_FORMAT.md`, `docs/plans/zen-creator.md` |
 | **Wallpaper** | Pictures, switcher | Settings › Appearance › Customise, or `/wallpaper` | `src/wallpapers/` |
 | **Pointers** | Cursor sets, spotlight (Ctrl+Shift+F8) | Settings › Appearance › Mouse pointer | `src/cursors/`, `win_cursors.rs` |
 | **Window styling** | Window buttons (Yellow · Green · Red), focus dim, borders, per-app rules | Settings › Windows & Keys › Window styling | `win_caption_engine.rs`, `win_dwm_engine.rs` |
@@ -195,6 +196,7 @@ Settings has its own search: **Ctrl+F** or **/**, across every page and section 
 | **Get their old desktop back** | *Remove all Lens changes* (above). If Lens won't start: `Restore-Windows-Taskbar.bat`, `Restore-Windows-Shell.bat` (runs from Task Manager › Run new task), `Fix-My-Desktop.bat`, `Uninstall-Lens-UI.bat`. Hold **Shift** while signing in to skip Lens once. |
 | **Update** | The *Restart to update* pill on the Top Bar and in Settings; releases at [github.com/CamptonsWorld/LensUI/releases](https://github.com/CamptonsWorld/LensUI/releases). Installers are unsigned for now: SmartScreen › More info › Run anyway. |
 | **Read more** | The website [camptonsworld.github.io/LensUI](https://camptonsworld.github.io/LensUI/), `PRIVACY.md`, `SECURITY.md` (security issues privately, not as public issues). |
+| **Make a 3D scene for their desktop** | Lens Studio › 3D scenes. To write one for them, follow `docs/ZEN_SCENE_FORMAT.md` (format `lens-scene/1`), give them the JSON, and have them press *Paste scene*, then *Set as live wallpaper* (Undo in the toast). |
 | **Get more out of Lens Magic** | Settings › Lens Magic › AI engine (pick any model, local or cloud), Connections, AI apps (MCP). |
 
 When a person describes a bug, help them file it: summarise in their words, open the report sheet, and let them send it.
@@ -256,5 +258,6 @@ Update this page in the same PR when you add or change a surface, a Settings pag
 
 **Abilities log.** One dated line per new thing an agent can do, with the tier it runs in (No AI · this PC · the person's AI) and where it lives. Newest first.
 
+- 2026-12-03: 3D scenes: write a Zen scene as `lens-scene/1` JSON from `docs/ZEN_SCENE_FORMAT.md` (the person's AI); the person pastes it in Lens Studio › 3D scenes and keeps or undoes it (No AI). An MCP tool comes in wave 2 of `docs/plans/zen-creator.md`. `src/studio/zen/`.
 - 2026-12-03: desktop pets (PR 22): make a pet from words with `lens_pet_create` (the person's AI over MCP), keep or discard in Settings › Pets; set how lively it is with `lens_pet_set_level` (No AI); the studio's Describe works with no AI through a keyword map (No AI) or the chosen model (the person's AI). `src/pets/`.
 - 2026-12-03: page written. Baseline abilities: Lens Control (`lens_*`) settings, windows, apps, Shelf and browser tools (No AI, MCP); Lens Magic asks and routines through the offline intent engine first, then the chosen model (`src-tauri/src/ai/`).

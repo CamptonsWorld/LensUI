@@ -6,7 +6,10 @@
 import { invoke } from "@tauri-apps/api/core";
 import { emit } from "@tauri-apps/api/event";
 
-export type StudioView = "backdrop" | "wallpapers";
+export type StudioView = "backdrop" | "wallpapers" | "zen";
+
+const VIEWS: StudioView[] = ["backdrop", "wallpapers", "zen"];
+export const isStudioView = (v: unknown): v is StudioView => typeof v === "string" && (VIEWS as string[]).includes(v);
 
 const KEY = "lens.studio.view";
 export const STUDIO_VIEW_EVENT = "lens://studio-view";
@@ -24,7 +27,7 @@ export function takePendingStudioView(): StudioView | null {
   try {
     const v = localStorage.getItem(KEY);
     localStorage.removeItem(KEY);
-    return v === "wallpapers" || v === "backdrop" ? v : null;
+    return isStudioView(v) ? v : null;
   } catch {
     return null;
   }

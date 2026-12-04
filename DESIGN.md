@@ -385,6 +385,7 @@ Lens runs on desks with two, three or more displays, often at different scaling 
 A surface or change is ready when every line holds:
 
 - [ ] **Looks:** monochrome chrome, accent only through the tokens and only on what is on or selected, full-colour app icons, tabular numbers, Lens Magic shown as the Lens orb and no gradient icon bubbles (§2, §2.4, §4.1).
+- [ ] **Drawn things are lit, not painted:** any wallpaper, look, 3D scene, finish or preview meets [docs/BEAUTY_STANDARDS.md](docs/BEAUTY_STANDARDS.md) (one light source, no blown-out shapes, falloff, haze with distance, no banding, calm motion, cheap to run).
 - [ ] **Shape:** pop-outs flush and one shape with their bar or Dock, the same ×, closes on `Escape` and click-outside (§3.1).
 - [ ] **Feel:** every control declares a press weight; opens grow from their trigger; only transform and opacity animate; reduced motion respected (§5).
 - [ ] **Smooth:** every open runs on `--lens-ease-open` (`--lens-dur-open` / `--lens-dur-pop`) and every close on `--lens-ease-close` / `--lens-ease-exit`; nothing snaps open or shut, nothing feels sluggish, and the `motionOpenClose` test passes. Open and close it ten times fast on a real PC: no stutter, no queued animations, no flash on the last frame (§5.0).

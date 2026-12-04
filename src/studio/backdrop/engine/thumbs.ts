@@ -53,6 +53,8 @@ export class ThumbnailService {
   add(canvas: HTMLCanvasElement, state: BackdropState): void {
     canvas.width = this.w;
     canvas.height = this.h;
+    // Until the tile is drawn it shows its colours as a plain gradient (no blank boxes).
+    if (!canvas.style.background) canvas.style.background = `linear-gradient(135deg, ${state.stops.map((x) => x.color).join(", ")})`;
     const tile: Tile = { canvas, state, visible: !this.io, hot: false, drawnAt: 0, phase: Math.random() * 10 };
     this.tiles.set(canvas, tile);
     this.io?.observe(canvas);
@@ -95,14 +97,21 @@ export class ThumbnailService {
     if (!this.renderer || document.hidden) return;
     const now = performance.now();
     const secs = (now - this.start) / 1000;
-    // Budget: at most 3 tiles per tick (≈ 36 tiles/s at 160×96).
+    // Budget: at most 3 tiles per tick (≈ 36 tiles/s at 160×96), and never more than one shader
+    // compile that would block the page. With parallel compile, a tile waits (showing its CSS
+    // gradient) until its look is ready instead of stalling Settings while it compiles.
     let budget = 3;
+    let blockingCompiles = 1;
     const list = [...this.tiles.values()].filter((t) => t.visible).sort((a, b) => Number(b.hot) - Number(a.hot) || a.drawnAt - b.drawnAt);
     for (const t of list) {
       if (budget <= 0) break;
       const age = now - t.drawnAt;
       const due = t.drawnAt === 0 || (t.hot && !this.reduced) || (!this.reduced && this.idleRefresh && age > 2500);
       if (!due) continue;
+      if (!this.renderer.isReady(t.state)) {
+        if (this.renderer.compilesInParallel || blockingCompiles <= 0) continue;
+        blockingCompiles--;
+      }
       this.drawInto(t.canvas, t.state, t.hot ? secs : 3 + t.phase + (this.reduced ? 0 : secs * 0.15));
       t.drawnAt = now;
       budget--;

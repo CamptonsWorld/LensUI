@@ -214,6 +214,23 @@ export class BackdropRenderer {
     return p;
   }
 
+  /**
+   * True when every program `s` needs has finished compiling. Starts the compile if it hasn't
+   * begun, so callers can poll this without ever blocking the page (thumbnails do).
+   */
+  isReady(s: BackdropState): boolean {
+    if (this.disposed) return false;
+    if (!this.parallel) return this.looks.has(s.mode) && (!s.layer || this.looks.has(s.layer.look.mode));
+    const a = this.programReady(this.preload(s.mode));
+    const b = !s.layer || this.programReady(this.preload(s.layer.look.mode));
+    return a && b;
+  }
+
+  /** True when the driver compiles shaders off the page's thread (KHR_parallel_shader_compile). */
+  get compilesInParallel(): boolean {
+    return !!this.parallel;
+  }
+
   /** Compiles a look now and reports errors (tests, the shader check). */
   compileNow(mode: ModeId): void {
     this.checkProgram(this.preload(mode));
