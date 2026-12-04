@@ -43,7 +43,8 @@ import { loadChats, newChatId, saveChats, upsertChat, type StoredChat } from "./
 import "./Browser.css";
 import "./frameLook.css";
 import { dragToMove } from "./dragToMove";
-import { openLensApps } from "../apps/desktopIcon";
+import type { StoreSectionId } from "../store/sections";
+import { StoreBoundary } from "./StoreBoundary";
 import { oops, quiet } from "./oops";
 import { toastBus } from "../ui/toastBus";
 import { magicCapture } from "./api";
@@ -53,6 +54,9 @@ import { snipAnalyze, snipExport } from "../snip/api";
 import { ApprovalCard, requestForProposal, type ApprovalRequest } from "../approval";
 import { WindowButtons } from "./WindowButtons";
 import { buttonsHost, frameOf } from "./windowFrame";
+
+// The store loads only when someone opens it, so the browser frame stays light.
+const LensAppsLazy = React.lazy(() => import("../apps/LensApps").then((m) => ({ default: m.LensApps })));
 
 type Panel = "ask" | "transcript" | "downloads" | "history" | "bookmarks" | "notes" | "customise" | "import" | "ai" | null;
 
@@ -196,6 +200,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // Magic snip: a choice the shared safety check wants the person to OK first.
   const [magicAsk, setMagicAsk] = useState<{ request: ApprovalRequest; run: () => Promise<void> } | null>(null);
   const [downloads, setDownloads] = useState<Dl[]>(initial?.view.downloads ?? []);
+  // The Lens Store in the page area, its sections in the left pane (null: your tabs and the page).
+  const [store, setStore] = useState<StoreSectionId | null>(null);
   const [dlSeen, setDlSeen] = useState<number>(() => {
     try {
       return Number(localStorage.getItem("lb.downloadsSeen")) || Date.now();
@@ -465,7 +471,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // First open (or "Run setup again" in Settings): the setup covers the frame until Done or Skip.
   const [setupDismissed, setSetupDismissed] = useState(false);
   const setupOpen = !setupDismissed && (live ? !!view && view.state.settings.setupSeen === false : !!initial?.setup);
-  const overlay = !!magicAsk || setupOpen || !!dragTab || stripPop || rows.length > 0 || crashed || startOpen || !!nav.error || !!reader || inChat || inSheet || awaiting > 0 || (sideOpen && sidePrefs.mode === "stack" && (stackPop || !!proposal));
+  const overlay = !!store || !!magicAsk || setupOpen || !!dragTab || stripPop || rows.length > 0 || crashed || startOpen || !!nav.error || !!reader || inChat || inSheet || awaiting > 0 || (sideOpen && sidePrefs.mode === "stack" && (stackPop || !!proposal));
   useEffect(() => {
     if (live) void setOverlay(overlay).catch(quiet);
   }, [overlay, live]);
@@ -1128,7 +1134,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           onNewSpace={() => void apply(spaceAdd(`Space ${s.spaces.length + 1}`))}
           onNewTab={() => combo("ctrl+t")}
           onNewFolder={() => void apply(folderAdd(s.activeSpace, "New folder"))}
-          onActivate={(id) => { setChatView(null); void apply(tabActivate(id)); }}
+          onActivate={(id) => { setChatView(null); setStore(null); void apply(tabActivate(id)); }}
           onClose={(id) => void apply(tabClose(id))}
           onMute={(id, on) => void apply(tabMute(id, on))}
           onPin={(id, on) => void apply(tabPin(id, on))}
@@ -1147,7 +1153,11 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
             window.setTimeout(() => rootRef.current?.querySelector<HTMLInputElement>(".lb-chatview .lb-chat-slot:not(.is-away) .lb-compose input")?.focus(), 60);
           }}
           onHome={() => { setChatView(null); setPanel(null); setStartOpen(true); }}
-          onStore={() => void openLensApps().catch(oops("open the Lens Store"))}
+          onStore={() => { setChatView(null); setPanel(null); setStore((cur) => (cur ? null : "overview")); }}
+          storeOpen={!!store}
+          store={store}
+          onStoreSection={setStore}
+          onStoreClose={() => setStore(null)}
           downloadsWaiting={running + unseenDone}
           onPanel={(p) => setPanel((cur) => (cur === p || (p === "bookmarks" && (cur === "history" || cur === "notes")) ? null : p))}
           onClosePanel={() => sideSheet && setPanel(null)}
@@ -1294,6 +1304,15 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         ) : null}
 
         <div className="lb-page" ref={pageRef}>
+          {store ? (
+            <section className="lb-store" aria-label="Lens Store">
+              <StoreBoundary onBack={() => setStore(null)}>
+                <React.Suspense fallback={null}>
+                  <LensAppsLazy section={store} onSection={setStore} chrome="embedded" />
+                </React.Suspense>
+              </StoreBoundary>
+            </section>
+          ) : null}
           {inSheet ? (
             // Settings, or a list when there is no full left pane to hold it: a sheet in the middle.
             <section className="lb-pagesheet" aria-label={panelTabs.find((p) => p[0] === shown)?.[1]}>

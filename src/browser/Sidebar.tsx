@@ -1,10 +1,12 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  Briefcase, ChevronDown, CircleUserRound, ChevronsLeft, ChevronsRight, ChevronUp, Columns2, Copy, Download, Folder as FolderIcon, FolderPlus, House, ListFilter, Loader2, Lock, LockOpen, MoonStar,
+  Briefcase, ChevronDown, ChevronLeft, CircleUserRound, ChevronsLeft, ChevronsRight, ChevronUp, Columns2, Copy, Download, Folder as FolderIcon, FolderPlus, House, ListFilter, Loader2, Lock, LockOpen, MoonStar,
   PanelLeft, Pause, PictureInPicture2, Pin, PinOff, Plus, Search, Settings, SquarePen, Store, Volume2, VolumeX, X,
 } from "lucide-react";
 import { LensCloud } from "../presence/LensCloud";
 import { LensLogo } from "./LensLogo";
+import { StoreNav } from "../store/StoreNav";
+import { useStoreBadges, type StoreSectionId } from "../store/sections";
 import { captureFlip, type FlipCapture } from "../ui/motion";
 import { DEFAULT_SIDEBAR, media as mediaCmd, SLEEP_SAVING_MB, type BrowserView, type SidebarPrefs, type Tab } from "./api";
 import { avatar, hostOf, sidebarModel, tabLabel } from "./model";
@@ -71,6 +73,10 @@ interface Props {
   /** Opens the Lens Store (apps, plugins, games, wallpapers, themes). */
   onStore?(): void;
   storeOpen?: boolean;
+  /** The store section showing in the page area, or null when the pane shows your tabs. */
+  store?: StoreSectionId | null;
+  onStoreSection?(id: StoreSectionId): void;
+  onStoreClose?(): void;
   /** Downloads running or finished and not looked at yet; 0 hides the foot's Downloads key. */
   downloadsWaiting?: number;
   /** Open (or close) a list in the left pane: downloads, or the library (bookmarks, history, notes). */
@@ -272,6 +278,7 @@ export function Sidebar(props: Props) {
   const sections = useMemo(() => tabSections(m.loose.filter(match), prefs.group, now), [m.loose, prefs.group, now, q]); // eslint-disable-line react-hooks/exhaustive-deps
   const duplicates = duplicateTabs(s).length;
   const [spaceMenu, setSpaceMenu] = useState(false);
+  const storeBadges = useStoreBadges();
 
   const layoutKey = [...m.pinned, ...m.folders.flatMap((f) => [{ id: `${f.folder.id}:${f.folder.collapsed}` }, ...f.tabs]), ...m.loose].map((t) => t.id).join(",") + `|${prefs.group}|${q}`;
   useLayoutEffect(() => {
@@ -385,7 +392,17 @@ export function Sidebar(props: Props) {
         {props.corner}
       </div>
 
-      {props.sheet ? (
+      {props.store && !props.sheet ? (
+        // The Lens Store: the pane slides from your tabs into the store's sections, and the page
+        // area shows the store. "Tabs" slides back.
+        <div className="lb-side-store" key="store">
+          <button data-weight="medium" className="lb-store-back" onClick={props.onStoreClose}>
+            <ChevronLeft size={15} />
+            <span>Tabs</span>
+          </button>
+          <StoreNav section={props.store} onSection={(id) => props.onStoreSection?.(id)} badges={storeBadges} label="Lens Store" />
+        </div>
+      ) : props.sheet ? (
         // Bookmarks, history, downloads, notes or captions: they open here, in the left pane.
         <div className="lb-side-sheet">
           {props.sheet.head}

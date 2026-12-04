@@ -94,3 +94,4 @@ tools/qa/out/
 tools/parity/chat/out/
 tools/parity/chat/shots/
 tools/perf/out/
+.claude/worktrees/

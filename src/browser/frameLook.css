@@ -88,3 +88,27 @@
 .lb-root .lb-side-foot .lb-foot-btn:hover { background: var(--lb-key-hover); }
 .lb-root .lb-side-foot .lb-foot-btn.is-on { background: var(--lb-key-hover); box-shadow: 0 0 0 1px var(--lens-border-strong), var(--lb-key-lift); }
 .lb-foot-dot { position: absolute; top: 6px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--lens-accent-ui); }
+
+/* The Lens Store inside the browser: sections in the left pane, the store in the page card. */
+.lb-store { position: absolute; inset: 0; z-index: 3; overflow: auto; padding: 16px 20px; background: var(--lb-plate); }
+.lb-side-store { display: flex; flex-direction: column; gap: 6px; min-height: 0; flex: 1; animation: lb-pane-in var(--lens-dur-open, 360ms) var(--lens-ease-open, ease-out); }
+.lb-side-store .la-nav { background: transparent; border: 0; padding: 0; width: auto; }
+.lb-store-back {
+  all: unset;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px 0 6px;
+  border-radius: 10px;
+  font-weight: 600;
+  color: var(--lens-fg-strong, var(--lens-fg));
+  background: var(--lb-key);
+  box-shadow: 0 0 0 1px var(--lb-key-edge), var(--lb-key-lift);
+  align-self: flex-start;
+}
+.lb-store-back:hover { background: var(--lb-key-hover); }
+.lb-store-back:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring); outline-offset: 1px; }
+@keyframes lb-pane-in { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .lb-side-store { animation: none; } }
+.lb-store-fail { display: flex; gap: 8px; justify-content: center; }

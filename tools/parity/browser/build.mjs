@@ -14,7 +14,7 @@ await build({
   outdir: out,
   format: "esm",
   jsx: "automatic",
-  loader: { ".css": "css", ".json": "text" },
+  loader: { ".css": "css" },
   alias: {
     "@tauri-apps/api/core": join(here, "mockCore.ts"),
     "@tauri-apps/api/event": join(here, "../mock/event.ts"),
