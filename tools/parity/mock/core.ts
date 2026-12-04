@@ -648,7 +648,8 @@ if (params.get("music") === "1") {
       ],
       activeSpace: "s1",
       activeTab: "t3",
-      bookmarks: [],
+      // `window.__lensBrowserBookmarks` seeds the pinned tiles (screenshots of the left pane).
+      bookmarks: W.__lensBrowserBookmarks ?? [],
       settings: {
         sleepAfterMin: 15, maxLiveTabs: 6, searchUrl: "https://duckduckgo.com/?q={q}", blockTrackers: true, lensContextMenu: true, defaultZoom: 1,
         appearance: { scheme: "auto", accent: null, dither: 40, grain: 20, tabsLayout: "vertical", tabStyle: "dynamic", density: "comfortable", typeface: "lens", ...(W.__lensBrowserAppearance ?? {}) },
