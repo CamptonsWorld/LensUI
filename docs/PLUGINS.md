@@ -16,6 +16,36 @@ sandbox: no internet, no files, no system access, only the permissions it lists.
 Four examples are copied there on first run, all switched off: **Clock**, **CPU & Memory**,
 **Weather (placeholder)** and **Pomodoro**.
 
+## Plugins made by Campton
+
+You add these from the store: **Lens Apps › Plugins**. They ship inside Lens, so Add works
+offline, and each one is added switched off like any other plugin.
+
+| Plugin | Where it shows | What it can reach |
+| :--- | :--- | :--- |
+| Clock | Top Bar, right | Nothing beyond time and theme |
+| CPU & Memory | Top Bar, right | System stats |
+| Pomodoro | Widget Drawer | Its own storage, notifications |
+| Now Playing | Top Bar, right | Now playing |
+| Quick Note | Widget Drawer | Its own storage |
+| World Clock | Widget Drawer | Its own storage |
+| Countdown | Widget Drawer | Its own storage, notifications |
+| Day Progress | Top Bar, right | Nothing beyond time and theme |
+
+Their files are in `plugins/first-party/<id>/` (and `plugins/examples/` for the first three).
+`catalog/plugins/catalog.json` says what the store lists. After changing either, rebuild the
+bundle the app ships with and run the checks:
+
+```
+node tools/plugins/build-catalog.mjs
+bun test src/__tests__/store.test.ts
+```
+
+The test fails if the bundle is out of date, if a plugin breaks a limit below, reaches for a
+file or a web address, or asks for something its permissions don't cover. Campton's own
+plugins also keep his look: full-strength text only (no `--lens-fg-muted` or
+`--lens-fg-secondary`), flat surfaces, tabular numbers for anything that updates.
+
 ## Manifest — `lensplugin.json`
 
 ```json

@@ -107,8 +107,8 @@ up, so nobody has to learn the word "plugin" to understand it.
 
 **ThumbDesk is ours** (github.com/orionopenwow/ThumbDesk, MIT) and goes on the "Made by Campton" shelf. **ArtCraft and
 WordCraft are storytold's projects** in today's catalogue (github.com/storytold), so the store features them as apps
-and credits their maker; it does not call them ours (philosophy rule 10, honest claims). **Open:** if Campton owns or
-co-owns them, say so and they move to the shelf.
+and credits their maker; it does not call them ours (philosophy rule 10, honest claims). **Decided by Campton, 4 December 2026: "give cred to
+storytold."** The ArtCraft section names storytold as the maker, and every ArtCraft app page credits them.
 
 ### 5.3 What a plugin can be (manifest v2, wave 2)
 
@@ -201,7 +201,7 @@ Builders: Fable plans, integrates and reviews; Opus agents build each wave's par
 |---|---|---|
 | 2026-12-04 | Apps and plugins stay two things, shown in one store with three tabs | **Recommended**, awaiting Campton |
 | 2026-12-04 | The store keeps the name Lens Apps | **Recommended** |
-| 2026-12-04 | ThumbDesk is first-party; ArtCraft and WordCraft are featured apps credited to storytold | **Open**: Campton to confirm ownership |
+| 2026-12-04 | ThumbDesk is first-party; ArtCraft and WordCraft are featured apps credited to storytold | **Decided** (Campton: "give cred to storytold") |
 | 2026-12-04 | One sandbox for all third-party plugins; no native code | Decided (IDENTITY promises, AGENTS.md) |
 | 2026-12-04 | Lens Browser embeds the store and the widgets slot; it builds neither | Agreed with the browser thread |
 | 2026-12-04 | The Weather example is a developer sample, not a store listing, until it shows real weather | Decided (honest claims) |

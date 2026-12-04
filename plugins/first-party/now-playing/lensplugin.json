@@ -1,0 +1,12 @@
+{
+  "id": "now-playing",
+  "name": "Now Playing",
+  "version": "1.0.0",
+  "author": "Campton",
+  "description": "The song or video playing now, with its artist, in the Top Bar.",
+  "slot": "topbar-right",
+  "entry": "index.html",
+  "permissions": ["media"],
+  "refreshIntervalMs": 2000,
+  "width": 190
+}

@@ -100,6 +100,8 @@ function norm(s: string): string {
   return s
     .toLowerCase()
     .normalize("NFKD")
+    // Drop the accents NFKD splits off, so "São" reads as "sao", not "sa o".
+    .replace(/[̀-ͯ]/g, "")
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 }
