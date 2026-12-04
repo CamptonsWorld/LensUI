@@ -9,6 +9,7 @@ export const NowPlayingSurface: React.FC = () => {
   // Theme tokens (data-scheme, pack colours) and live updates, like every other surface.
   const { config } = useLensState();
   const win = getCurrentWindow();
+
   // The visual rig opens Immersive straight away (?immersive=1); the app does it by event.
   const immersive = new URLSearchParams(location.search).get("immersive") === "1" ? { from: "command" as const } : undefined;
   return (
@@ -18,7 +19,7 @@ export const NowPlayingSurface: React.FC = () => {
       onMinimize={() => void win.minimize().catch(oops("minimise the window"))}
       onMaximize={() => void win.toggleMaximize().catch(oops("resize the window"))}
       windowControls={config?.windowControls}
-      onMode={(m) => void win.setFullscreen(m === "fullscreen").catch(() => {})}
+      onMode={(m) => void win.setFullscreen(m === "fullscreen").catch(oops("change full screen"))}
     />
   );
 };

@@ -6,7 +6,7 @@ One now-playing layer for **every app that shows up in Windows' media controls**
 
 ## What works with which app
 
-| | Any media-session app | Spotify + "Connect Spotify" | Apple Music (Store app) |
+| | Any media-session app | Spotify + your own developer app (optional) | Apple Music (Store app) |
 |---|---|---|---|
 | Title, artist, album, artwork | ✓ (what the app shares) | ✓ | ✓ |
 | Play/pause, next, previous | ✓ | ✓ | ✓ |
@@ -14,9 +14,9 @@ One now-playing layer for **every app that shows up in Windows' media controls**
 | Synced lyrics (LRCLIB / your .lrc files) | ✓ | ✓ | ✓ |
 | Real queue, add to queue | — (Windows never shares a queue) | ✓ `GET/POST /me/player/queue` | — |
 | Playlists in the sidebar | — | ✓ `GET /me/playlists` | — |
-| Save / like | — | ✓ `PUT/DELETE /me/library` | — |
+| Like | ✓ "Liked" in Lens, kept on this PC | ✓ also saved in Spotify (`PUT/DELETE /me/library`) | ✓ "Liked" in Lens |
 | "More by" artist | — | ✓ `GET /artists/{id}/albums` | — |
-| Queue panel shows | "Recently played in Lens" (local) | Spotify's queue | "Recently played in Lens" |
+| Right column shows | Your songs: "Played before" and "Liked" (local) | Spotify's queue | Your songs |
 
 Apple Music has no public Windows API for Lens to use, so it's "now playing via Windows" only; users who want Apple Music itself themed can use Cider (a third-party client with its own themes).
 
@@ -91,10 +91,12 @@ Open it with `invoke("open_surface", { label: "nowplaying" })`.
 **Layout (2026-12-04, Campton: "undraggable with no way to close it… no redundancies, easy to track and find").** Each thing shows in one place:
 
 - **Title bar** (`TitleBar`): the whole row is the drag area (`data-tauri-drag-region`; double-click maximises), "Lens Music", where it's playing from (a pill picker when more than one app plays) and the Lens traffic lights in the person's Window Buttons style and order. It shows in every mode, including "Nothing is playing", so the window can always be moved and closed.
-- **Hero**: the song, its artists, a "Synced lyrics" chip, and the song's own actions as raised buttons: Like (Spotify), Add to Shelf, Copy song.
-- **Library** (left): Spotify playlists and "Played before" (never the song that is playing).
-- **Up next** (right): the real queue with Spotify connected; otherwise why there isn't one and the only Connect Spotify in the window. When the Library is hidden (narrow window, full screen) "Played before" moves here. The Sleep timer is a labelled button in its footer.
-- **Player bar**: Lyrics and Up next toggles on the left, shuffle · previous · play · next · repeat in the middle, volume, sound output and window size on the right, the seek bar underneath. It no longer repeats the song's name.
+- **Hero**: the song, its artists, a "Synced lyrics" chip, and the song's own actions as raised buttons: Like (every player; `src/music/localLikes.ts` keeps up to 500 on this PC, and with a Spotify developer app connected it also saves in Spotify), Add to Shelf, Copy song.
+- **Library** (left): only with a Spotify developer app connected: playlists and "Played before" (never the song that is playing).
+- **Right column**: without a developer app, **Your songs** with two tabs, "Played before" and "Liked". With one, Spotify's real queue ("Up next"). The Sleep timer is a labelled button in its footer. Now Playing never asks anyone to make a Spotify developer app (2026-12-04, Campton: "it completely eliminates the use of Lens Music"); the steps live folded away under Settings › Music › Spotify › "For developers".
+- **Player bar**: Lyrics and Your songs (or Up next) toggles on the left; shuffle · previous · play · next · repeat in the middle, the play key wearing a ring that fills with the song's progress; volume, sound output and window size on the right; the seek bar underneath.
+- **One surface** (wave 1): no floating cards. Sections are split by hairlines, icons are white at stroke 2.4, secondary text stays at 90% / 76% white, and the title bar carries the small Lens Music mark (`LensMusicMark.tsx`, from the brand kit).
+- **Dock pop-out**: while the window is open, the Dock's music card shows a "Lens Music" row with Minimize (`lens://music/window` → `minimize`) and Close (`hide_surface nowplaying`).
 
 Buttons and inputs are the shared raised buttons and pill inputs (`src/styles/raised.css`, DESIGN.md §4.2).
 
@@ -107,6 +109,8 @@ import { MiniPlayer } from "../music/MiniPlayer";
 // Top Bar, in the centre/left utility group, when musicConfig.miniPlayer === "topbar":
 <MiniPlayer variant="topbar" onOpen={() => invoke("open_surface", { label: "nowplaying" })} />
 ```
+**At rest** the pill shows artwork, the scrolling title, the app it plays in, play/pause and next, with the progress along the bottom. **Pointed at or focused**, the app name crossfades into Previous and Like (the pill keeps its size) and a seek bar appears. **Scroll** on it to change the volume by 4 points a notch (`set_volume_cmd`); the level shows in the slot for 1.2 s. The gallery draws the pointed-at state with `hover`.
+
 Read `musicConfig` once with `music.config()` and refresh it on `lens://music/now` or when Settings saves. The existing Top Bar media controls (`win_media.rs`, `topBar.showMediaControls`) can stay as they are; when Lens Music is enabled the Top Bar should hide its old media controls to avoid showing two.
 
 ### 4. Theme follows the music (every surface root: Dock, Top Bar, Control Center, Command…)

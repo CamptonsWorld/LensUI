@@ -75,13 +75,23 @@ describe("Lens Music window", () => {
     expect(count(html, 'aria-label="Repeat: off"')).toBe(1);
   });
 
-  test("Spotify without the sign-in offers Connect Spotify once", () => {
-    expect(sourceCaps("Spotify.exe", false).offersConnect).toBe(true);
-    expect(sourceCaps("Spotify.exe", true).offersConnect).toBe(false);
-    expect(sourceCaps("msedge.exe", false).offersConnect).toBe(false);
+  test("never asks for a Spotify developer app: Your songs instead of a setup card", () => {
+    expect(sourceCaps("Spotify.exe", false).note).toBe("");
     const html = render(now);
-    expect(count(html, ">Connect Spotify</button>")).toBe(1);
-    expect(html).not.toContain("Connect Spotify in Settings");
+    expect(html).not.toContain("Connect Spotify");
+    expect(html).not.toContain("developer");
+    expect(html).not.toContain("Client ID");
+    expect(html).toContain(">Played before</button>");
+    expect(html).toContain(">Liked <");
+    // Without Spotify's library there is no Library column to fill.
+    expect(html).not.toContain('aria-label="Library"');
+    expect(html).toContain("lm-no-side");
+  });
+
+  test("Like works for every player and the play button wears the progress ring", () => {
+    const html = render(now);
+    expect(html).toContain("> Like</button>");
+    expect(html).toContain('stroke-dashoffset="70"');
   });
 
   test("with two apps playing, the source picker is in the title bar only", () => {

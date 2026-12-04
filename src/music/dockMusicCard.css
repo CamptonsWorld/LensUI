@@ -314,3 +314,11 @@
 .dmc-like:hover { color: var(--lens-fg); }
 .dmc-like.is-liked { color: var(--lens-accent-ui); }
 .dmc-like:disabled { opacity: 0.45; cursor: default; }
+
+/* Lens Music window open: shrink it to the mini player or close it, from the Dock (2026-12-04). */
+.dmc-np-row { display: flex; align-items: center; gap: 6px; margin: -2px 0 10px; padding-bottom: 10px; border-bottom: 1px solid var(--lens-border, rgb(255 255 255 / 0.1)); }
+.dmc-np-name { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; color: var(--lens-fg); }
+.dmc-np-spacer { flex: 1 1 auto; }
+.dmc-np-btn { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--lens-border, rgb(255 255 255 / 0.12)); background: color-mix(in srgb, rgb(var(--lens-ink)) 9%, var(--lens-bg-elevated, #18181b)); color: var(--lens-fg); font: inherit; font-size: 11.5px; font-weight: 700; cursor: pointer; box-shadow: inset 0 1px 0 rgb(var(--lens-ink) / 0.09), 0 1px 0 rgb(0 0 0 / calc(0.5 * var(--lens-shade-k, 1))); transition: background-color var(--lens-dur-fast) var(--lens-ease-out); }
+.dmc-np-btn:hover { background: color-mix(in srgb, rgb(var(--lens-ink)) 14%, var(--lens-bg-elevated, #18181b)); }
+.dmc-np-btn:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring); outline-offset: 2px; }

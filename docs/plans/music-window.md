@@ -35,6 +35,13 @@ The button and input look is now a shared system: `src/styles/raised.css`, DESIG
 - Parity screenshots (`tools/parity/music`): expanded (generic and Spotify), compact, empty, 1000 px, Alabaster Daylight.
 - Not checked on a real PC: dragging, Aero Snap and the traffic lights on the `nowplaying` window (`core:window:allow-start-dragging` / minimise / toggle-maximise are already granted to it in `capabilities/default.json`).
 
+## Also in this PR (wave 1, 2026-12-04)
+
+- Now Playing never asks for a Spotify developer app. Like works for every player and is kept on this PC (`localLikes.ts`). Without Spotify's library the right column is **Your songs** (Played before, Liked). The developer steps are folded away in Settings › Music › Spotify.
+- One unified surface (no floating cards), the play key wears a progress ring, icons are white at stroke 2.4, and the title bar carries the Lens Music mark.
+- Dock music card: Minimize and Close for the window. Mini pill: hover shows Previous and Like, scroll changes the volume.
+- Waves 2+ (themes, full settings, placement): [lens-music.md](lens-music.md).
+
 ## Next (not in this PR)
 
 - Move other surfaces onto `.lens-raised` / `.lens-pill-input` as they are touched (Settings, Lens Browser tiles and search, Cleaner, Apps).

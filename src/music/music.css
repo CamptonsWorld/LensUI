@@ -3,8 +3,9 @@
 
 .lm-np {
   --lm-ink: #fafafa;
-  --lm-ink-2: rgba(250, 250, 250, 0.72);
-  --lm-ink-3: rgba(250, 250, 250, 0.48);
+  /* No faded greys (2026-12-04, Campton): secondary text stays close to white. */
+  --lm-ink-2: rgba(250, 250, 250, 0.9);
+  --lm-ink-3: rgba(250, 250, 250, 0.76);
   --lm-line: rgba(255, 255, 255, 0.10);
   --lm-glass: rgb(12 12 15 / 0.9);
   --lm-radius: calc(var(--lens-radius, 8px) + 4px);
@@ -139,22 +140,8 @@ button.lm-side-row { cursor: pointer; }
 .lm-q-sub { font-size: 11.5px; color: var(--lm-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lm-q-dur { font-size: 11px; color: var(--lm-ink-3); }
 .lm-q-empty { font-size: 12px; color: var(--lm-ink-3); padding: 8px 4px; line-height: 1.4; }
-/* Connect Spotify, inline in the queue panel. Matte: hairline, no glow. */
-.lm-connect { display: flex; flex-direction: column; gap: 8px; margin: 4px; padding: 12px; border-radius: var(--lens-radius, 8px); background: rgba(255, 255, 255, 0.05); border: 1px solid var(--lm-line); }
-.lm-connect-steps { margin: 0; padding-left: 18px; font-size: 12px; line-height: 1.45; color: var(--lm-ink-2); display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
-.lm-connect-link { border: 0; background: none; padding: 0; font: inherit; color: var(--lm-ink); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
-.lm-connect-input { height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--lm-line); background: var(--lens-input-bg); box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.4); color: var(--lm-ink); font-size: 12px; min-width: 0; }
-.lm-connect-input:focus-visible, .lm-connect-btn:focus-visible, .lm-connect-link:focus-visible { outline: 2px solid var(--lens-focus-ring); outline-offset: 2px; }
-.lm-connect-actions { display: flex; gap: 8px; }
-.lm-connect-btn { align-self: flex-start; height: 32px; margin: 0 4px 4px; padding: 0 14px; border-radius: 999px; border: 1px solid transparent; background: var(--lens-accent-fill); color: var(--lens-on-accent-fill); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 1px 0 rgb(0 0 0 / 0.5), 0 2px 6px rgb(0 0 0 / 0.22); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; transition: opacity var(--lens-dur-fast); }
-.lm-connect .lm-connect-btn { margin: 0; }
-.lm-connect-btn.ghost { background: var(--lens-raised-bg); border-color: var(--lm-line); color: var(--lm-ink); }
-.lm-connect-btn:hover:not(:disabled) { opacity: 0.86; }
-.lm-connect-btn:disabled { opacity: 0.5; cursor: default; }
-.lm-connect-note { font-size: 11.5px; line-height: 1.4; color: var(--lm-ink-3); overflow-wrap: anywhere; }
 .lm-card-note { margin-top: 8px; }
 .lm-card-note.error { color: var(--lens-danger, #f87171); }
-.lm-connect-note.error { color: var(--lens-danger, #f87171); }
 .lm-explicit { display: inline-grid; font-family: inherit; place-items: center; width: 14px; height: 14px; border-radius: 3px; font-size: 9px; font-weight: 800; background: rgba(255, 255, 255, 0.24); color: #09090b; flex: 0 0 auto; }
 .lm-q-foot { margin-top: auto; display: flex; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid var(--lm-line); font-size: 12px; color: var(--lm-ink-2); }
 .lm-q-ends { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -302,3 +289,98 @@ html.lm-desk-page, html.lm-desk-page body, html.lm-desk-page #root { background:
 .lm-remote-qr { width: 148px; height: 148px; border-radius: 8px; flex: 0 0 auto; image-rendering: pixelated; }
 .lm-eq-presets { margin-top: 10px; }
 .lm-remote-url { word-break: break-all; }
+
+
+/* ==== Wave 1 (2026-12-04, Campton: "remove the bubbles… unify it with the app… thicker,
+   minimalistic icons, whiter icons, no faded greys… rounded Arial text… Lens Music branding").
+   One surface: the side columns and the player bar are segments of the window, split by hairlines,
+   not floating cards. docs/plans/lens-music.md. */
+.lm-np {
+  font-family: var(--font-sans, "Arial Rounded MT Bold", "Nunito", "Segoe UI Variable", Arial, sans-serif);
+  gap: 0;
+  padding: 0;
+}
+.lm-np.lm-mode-expanded.lm-no-side { grid-template-columns: minmax(0, 1fr) 320px; }
+.lm-np.lm-mode-expanded.lm-no-side.lm-no-queue { grid-template-columns: minmax(0, 1fr); }
+.lm-np svg.lucide { stroke-width: 2.4; }
+.lm-titlebar { margin: 0; height: 44px; border-bottom: 1px solid var(--lm-line); }
+.lm-tb-name { font-size: 13px; font-weight: 800; letter-spacing: -0.01em; }
+.lm-mark { flex: 0 0 auto; display: block; }
+.lm-tb-from { color: var(--lm-ink-2); }
+.lm-side,
+.lm-queue {
+  border-radius: 0;
+  border: 0;
+  background: rgb(10 10 13 / 0.55);
+  padding: 16px 12px;
+}
+.lm-side { border-right: 1px solid var(--lm-line); }
+.lm-queue { border-left: 1px solid var(--lm-line); }
+.lm-main { padding: 0 8px; }
+.lm-bar {
+  border-radius: 0;
+  border: 0;
+  border-top: 1px solid var(--lm-line);
+  box-shadow: none;
+  background: rgb(10 10 13 / 0.8);
+  padding: 10px 20px 12px;
+}
+.lm-q-foot { padding-top: 12px; }
+.lm-q-ends .lm-mono { white-space: nowrap; }
+.lm-time { color: var(--lm-ink-2); }
+.lm-dim { color: var(--lm-ink-2); }
+.lens-raised.is-quiet { color: var(--lm-ink); }
+
+/* Your songs: Played before | Liked, a sliding-free underline tab pair. */
+.lm-q-tabs { display: flex; gap: 4px; padding: 0 0 10px; }
+.lm-q-tab { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid transparent; background: transparent; color: var(--lm-ink-2); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.lm-q-tab:hover { color: var(--lm-ink); background: rgb(255 255 255 / 0.06); }
+.lm-q-tab[aria-selected="true"] { color: var(--lm-ink); background: rgb(38 38 44); border-color: rgb(255 255 255 / 0.12); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.09), 0 1px 0 rgb(0 0 0 / 0.5); }
+.lm-q-tab:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring); outline-offset: 2px; }
+.lm-q-tab-n { font-size: 11px; font-variant-numeric: tabular-nums; color: var(--lm-ink-2); }
+
+/* The play button: a raised accent key inside a thin ring that fills with the song's progress. */
+.lm-play-ring { position: relative; display: inline-grid; place-items: center; width: 60px; height: 60px; margin: 0 6px; }
+.lm-play-ring-svg { position: absolute; inset: 0; width: 100%; height: 100%; rotate: -90deg; }
+.lm-ring-track, .lm-ring-fill { fill: none; stroke-width: 3; }
+.lm-ring-track { stroke: rgb(255 255 255 / 0.16); }
+.lm-ring-fill { stroke: var(--lens-accent-ui); stroke-linecap: round; }
+.lm-play.lens-raised { position: relative; width: 46px; height: 46px; }
+.lm-play-glyph { translate: 1px 0; }
+
+/* Mini player pill (Dock / Top Bar): white icons, a progress line at rest, more commands on hover. */
+.lm-mini { gap: 2px; overflow: hidden; }
+.lm-mini svg.lucide { stroke-width: 2.4; }
+.lm-mini-label { color: var(--lens-fg, #fafafa); font-weight: 700; }
+.lm-mini-btn { width: 28px; height: 28px; display: inline-grid; place-items: center; border-radius: 999px; border: 0; background: transparent; color: var(--lens-fg, #fafafa); cursor: pointer; flex: 0 0 auto; transition: background-color var(--lens-dur-fast) var(--lens-ease-out), color var(--lens-dur-fast) var(--lens-ease-out); }
+.lm-mini-btn:hover:not(:disabled) { background: var(--lens-bg-hover, rgb(255 255 255 / 0.08)); }
+.lm-mini-btn.is-on { color: var(--lens-accent-ui); }
+.lm-mini-btn:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring); outline-offset: 1px; }
+.lm-mini-play { background: var(--lens-fg, #fafafa); color: var(--lens-pack-base, #09090b); }
+.lm-mini-play:hover:not(:disabled) { background: var(--lens-fg, #fafafa); }
+.lm-mini-slot { position: relative; display: inline-grid; width: 60px; height: 28px; flex: 0 0 auto; }
+.lm-mini-slot > * { grid-area: 1 / 1; display: inline-flex; align-items: center; justify-content: center; transition: opacity var(--lens-dur-fast) var(--lens-ease-out), translate var(--lens-dur-fast) var(--lens-ease-out); }
+.lm-mini-source { font-size: 11px; font-weight: 700; color: var(--lens-fg-secondary, var(--lens-fg)); }
+.lm-mini-more { gap: 2px; opacity: 0; translate: 0 4px; pointer-events: none; }
+.lm-mini-vol { opacity: 0; font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--lens-fg, #fafafa); pointer-events: none; }
+.lm-mini:hover .lm-mini-more,
+.lm-mini:focus-within .lm-mini-more,
+.lm-mini.is-hover .lm-mini-more { opacity: 1; translate: 0 0; pointer-events: auto; }
+.lm-mini:hover .lm-mini-source,
+.lm-mini:focus-within .lm-mini-source,
+.lm-mini.is-hover .lm-mini-source { opacity: 0; translate: 0 -4px; }
+.lm-mini.is-vol .lm-mini-slot > * { opacity: 0; pointer-events: none; }
+.lm-mini.is-vol .lm-mini-slot > .lm-mini-vol { opacity: 1; }
+.lm-mini-progress { position: absolute; left: 40px; right: 16px; bottom: 3px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--lens-accent-ui) var(--lm-pct, 0%), rgb(var(--lens-ink, 255 255 255) / 0.14) var(--lm-pct, 0%)); pointer-events: none; transition: opacity var(--lens-dur-fast) var(--lens-ease-out); }
+.lm-mini:hover .lm-mini-progress, .lm-mini:focus-within .lm-mini-progress { opacity: 0; }
+.lm-mini-topbar .lm-mini-btn { width: 24px; height: 24px; }
+.lm-mini-topbar .lm-mini-slot { height: 24px; width: 52px; }
+.lm-mini-topbar .lm-mini-progress { left: 28px; bottom: 1px; }
+@media (prefers-reduced-motion: reduce) {
+  .lm-mini-slot > * { transition: none; translate: none !important; }
+}
+
+/* Settings › Music: the Spotify developer steps stay folded away (Lens Music needs none of it). */
+.lm-dev-details { margin-top: 8px; }
+.lm-dev-details > summary { cursor: pointer; list-style-position: inside; }
+.lm-dev-details[open] > summary { margin-bottom: 6px; }
