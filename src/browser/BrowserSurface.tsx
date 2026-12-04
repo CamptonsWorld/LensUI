@@ -14,7 +14,7 @@ import "../style/dither.css";
 import {
   archived as listArchived, bookmarkToggle, browserState, DEFAULT_APPEARANCE, DEFAULT_BROWSER_AI, DEFAULT_SIDEBAR, SIDEBAR_WIDTH, EVT_BROWSER_DOWNLOADS, EVT_BROWSER_STATE, findInPage, folderAdd,
   folderToggle, glance, historyNav, historySearch, navigate, notesGet, notesSet, openBackground, pageEvents, pageRead, pip, reopenClosed, setOverlay,
-  settingsSet, setViewport, setZoom, spaceAdd, spaceLock, spaceSwitch, tabActivate, tabClose, tabDuplicate, tabMove, tabMute, tabPin, tidy, unarchive,
+  browserAccount, pref, settingsSet, setViewport, type BrowserAccount, setZoom, spaceAdd, spaceLock, spaceSwitch, tabActivate, tabClose, tabDuplicate, tabMove, tabMute, tabPin, tidy, unarchive,
   type Appearance, type ArchivedTab, type BrowserAi, type BrowserView, type Download as Dl, type HistoryEntry, type ImportSource, type MenuEvent,
   EVT_BROWSER_PERMISSION, EVT_BROWSER_PERMISSION_DONE, permissionAnswer, permissionForget, permissionsList, permissionsWaiting,
   type PermissionAnswer, type PermissionAsk, type PermissionKind, type SitePermissions,
@@ -41,6 +41,8 @@ import { applyProposal, propose, summarisePrompt, sidebarPrefs, type TabActionKi
 import { TranscriptPanel, type TranscriptSeed } from "./TranscriptPanel";
 import { loadChats, newChatId, saveChats, upsertChat, type StoredChat } from "./chats";
 import "./Browser.css";
+import { SettingsPage } from "./settings/SettingsPage";
+import { paneFor, type PaneId } from "./settings/panes";
 import { oops, quiet } from "./oops";
 import { toastBus } from "../ui/toastBus";
 import { magicCapture } from "./api";
@@ -96,6 +98,13 @@ export interface BrowserInitial {
   mockPageRight?: React.ReactNode;
   /** Parity: the first-open setup, on this step. */
   setup?: SetupSeed;
+  /** Parity: the settings page, open on this pane (with this search typed). */
+  settingsPane?: PaneId;
+  settingsQuery?: string;
+  /** Parity: what Settings › About shows. */
+  about?: { version: string; engine?: string | null };
+  /** Parity: the profile row's account. */
+  account?: BrowserAccount;
 }
 
 /** Parity: where a split's stand-in page sits (the live app places native webviews instead). */
@@ -193,6 +202,16 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // Magic snip: a choice the shared safety check wants the person to OK first.
   const [magicAsk, setMagicAsk] = useState<{ request: ApprovalRequest; run: () => Promise<void> } | null>(null);
   const [downloads, setDownloads] = useState<Dl[]>(initial?.view.downloads ?? []);
+  // Settings › Downloads › Show downloads when one starts: the ids already listed, to spot a new one.
+  const dlSeen = useRef<Set<number>>(new Set());
+  useEffect(() => {
+    dlSeen.current = new Set(downloads.map((d) => d.id));
+  }, [downloads]);
+  const openOnDownload = useRef(true);
+  // The profile row at the bottom of the left pane (the Windows account's name and picture).
+  const [account, setAccount] = useState<BrowserAccount | null>(initial?.account ?? null);
+  // The settings page's open pane (the gear opens the first; Import and AI open their own).
+  const [pane, setPane] = useState<PaneId>(initial?.settingsPane ?? (initial?.panel === "import" || initial?.panel === "ai" ? paneFor(initial.panel) : "you"));
   const [recent, setRecent] = useState<HistoryEntry[]>(initial?.history ?? []);
   const [nav, setNav] = useState<NavState>({ ...IDLE_NAV, ...(initial?.nav ?? {}) });
   const [startOpen, setStartOpen] = useState(!!initial?.start);
@@ -265,7 +284,10 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
 
   const rows: Suggestion[] =
     editing && s && address.trim() !== url
-      ? suggestions(address, { tabs: s.tabs.filter((t) => t.spaceId === s.activeSpace), bookmarks: s.bookmarks, history: suggest, activeTab: s.activeTab, ask: aiOn && ai.askInAddressBar })
+      ? pref(s.settings, "suggestions")
+        ? suggestions(address, { tabs: s.tabs.filter((t) => t.spaceId === s.activeSpace), bookmarks: s.bookmarks, history: suggest, activeTab: s.activeTab, ask: aiOn && ai.askInAddressBar })
+        : // Settings › Search › Suggestions off: only the row for what you typed.
+          suggestions(address, { tabs: [], bookmarks: [], history: [], activeTab: s.activeTab, ask: aiOn && ai.askInAddressBar })
       : [];
   const suggestRef = useEnter<HTMLUListElement>(rows.length > 0);
   const findRef = useEnter<HTMLDivElement>(find !== null);
@@ -282,6 +304,11 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     setView({ ...view!, state: { ...s, settings } });
     if (live) void settingsSet(settings).then(setView).catch((e) => flash(String(e)));
   };
+  openOnDownload.current = !!s && pref(s.settings, "downloadsOpenPanel");
+  // Import and AI (from the start page, a menu or a shortcut) open the settings page on their pane.
+  useEffect(() => {
+    if (panel === "import" || panel === "ai") setPane(panel);
+  }, [panel]);
 
   // The sidebar's look, and Lens acting on tabs: every plan is shown in the sidebar first and only
   // applied from its Apply button (Summarise changes nothing, it opens the Ask panel).
@@ -381,9 +408,14 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     if (!live) return;
     browserState().then(setView).catch(quiet);
     const un1 = listen<BrowserView>(EVT_BROWSER_STATE, (e) => setView(e.payload));
-    const un2 = listen<Dl[]>(EVT_BROWSER_DOWNLOADS, (e) => setDownloads(e.payload));
+    const un2 = listen<Dl[]>(EVT_BROWSER_DOWNLOADS, (e) => {
+      const fresh = e.payload.some((d) => d.state === "downloading" && !dlSeen.current.has(d.id));
+      setDownloads(e.payload);
+      if (fresh && openOnDownload.current) setPanel("downloads");
+    });
     permissionsWaiting().then(setAsks).catch(quiet);
     permissionsList().then(setPerms).catch(quiet);
+    browserAccount().then(setAccount).catch(quiet);
     const un3 = listen<PermissionAsk>(EVT_BROWSER_PERMISSION, (e) => setAsks((xs) => [...xs.filter((x) => x.id !== e.payload.id), e.payload]));
     const un4 = listen<{ id: number; reason?: string }>(EVT_BROWSER_PERMISSION_DONE, (e) =>
       setAsks((xs) => {
@@ -1139,7 +1171,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           onPopover={setStackPop}
           onDragTab={setDragTab}
           onLock={() => space && void spaceLock(space.id, !space.locked).then(() => browserState().then(setView)).catch((e) => flash(String(e)))}
-          onSettings={() => setPanel(inSettings ? null : "customise")}
+          onSettings={() => { if (inSettings) setPanel(null); else { setPane("you"); setPanel("customise"); } }}
+          account={account}
+          onProfile={() => { setPane("you"); setPanel("customise"); }}
           awaiting={awaiting}
         />
       ) : null}
@@ -1267,8 +1301,31 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         ) : null}
 
         <div className="lb-page" ref={pageRef}>
-          {inSheet ? (
-            // Settings, or a list when there is no full left pane to hold it: a sheet in the middle.
+          {inSheet && inSettings ? (
+            // Settings: every pane a browser needs, in the middle (src/browser/settings).
+            <section className="lb-pagesheet is-settings" aria-label="Settings">
+              <SettingsPage
+                view={view}
+                live={live}
+                pane={pane}
+                onPane={setPane}
+                save={saveSettings}
+                onView={setView}
+                onClose={() => setPanel(null)}
+                flash={flash}
+                currentUrl={tab?.url}
+                perms={perms}
+                onForget={(o, k) => void (live ? permissionForget(o, k).then(setPerms) : Promise.resolve(forgetLocal(perms, o, k)).then(setPerms)).catch((e) => flash(String(e)))}
+                onRunSetup={() => { setPanel(null); setSetupDismissed(false); saveSettings({ setupSeen: false }); }}
+                look={<CustomisePanel value={appearance} onChange={(a) => saveSettings({ appearance: a })} />}
+                importer={<ImportPanel seed={initial?.importSeed} searchUrl={s.settings.searchUrl} onChanged={() => live && void browserState().then(setView).catch(quiet)} />}
+                ai={<AiPanel value={ai} onChange={(v) => saveSettings({ ai: v })} status={initial ? initial.aiStatus ?? null : undefined} />}
+                about={initial?.about}
+                query={initial?.settingsQuery}
+              />
+            </section>
+          ) : inSheet ? (
+            // A list when there is no full left pane to hold it: a sheet in the middle.
             <section className="lb-pagesheet" aria-label={panelTabs.find((p) => p[0] === shown)?.[1]}>
               {panelHead}
               <div className="lb-pagesheet-col">{panelBody}</div>

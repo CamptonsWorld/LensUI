@@ -8,6 +8,7 @@
 //! * `net`    — the only way Lens Browser's own code reaches the network (lists, icons).
 //! * `store`  — files under %APPDATA%\LensUI\browser\.
 //! * `host`   — the frame window, WebView2 child webviews and the page agent bridge.
+//! * `prefs`  — privacy, site defaults, passwords, downloads, start-up and accessibility settings.
 //! * `permissions` — site permissions (camera, microphone, location…) and their prompt.
 //! * `auto_pip` — the mini player: a playing video pops out when you switch tabs.
 //! * `import` — bookmarks, history, tabs and Arc spaces from other browsers (never passwords).
@@ -24,6 +25,7 @@ pub mod import;
 pub mod model;
 pub mod net;
 pub mod permissions;
+pub mod prefs;
 pub mod store;
 pub mod titles;
 

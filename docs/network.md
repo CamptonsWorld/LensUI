@@ -66,6 +66,7 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 | `developer.spotify.com` | Make a Spotify app ID | When you click |
 | `discord.com` | Messages hub web app | When you open it |
 | `duckduckgo.com` | Search engine choice in Lens Browser | When you search in Lens Browser with it chosen |
+| `kagi.com` | Search engine choice in Lens Browser | When you search with it chosen |
 | `lens.google.com` | Find similar in Lens Browser's Magic snip (opens Google Lens with the picture's address) | When you choose Find similar on a picture |
 | `mail.google.com` | Messages hub web app | When you open it |
 | `messages.google.com` | Messages hub web app | When you open it |

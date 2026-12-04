@@ -126,6 +126,8 @@ Settings is one window (`src/surfaces/ControlCenterSurface.tsx`, sidebar `src/se
 
 Settings has its own search: **Ctrl+F** or **/**, across every page and section and 53 Windows settings pages.
 
+**Lens Browser has its own settings page** (the gear at the bottom of its left pane; `src/browser/settings/`, plan `docs/plans/browser-settings.md`): You and spaces · Look · Import · Search · Privacy (blocking, tracking prevention, Do Not Track and GPC, secure connections, unsafe-site warnings, what is sent, clear browsing data) · Site settings (what sites can ask for, JavaScript, saved answers, zoom per site) · Passwords and forms · Downloads · Start-up · Tabs and memory · Accessibility · Lens on pages · AI · System · Reset · About, with "Search settings" over every row. Settings › Lens Magic › Lens Browser keeps the short list.
+
 ### 4.2 Where settings are stored
 
 - `%APPDATA%\LensUI\config.json`: the main file. Rust type and defaults `LensConfig` in `src-tauri/src/config.rs`; TypeScript mirror `src/types/lens.ts`, IPC types generated into `src/types/generated.ts`.
@@ -256,5 +258,6 @@ Update this page in the same PR when you add or change a surface, a Settings pag
 
 **Abilities log.** One dated line per new thing an agent can do, with the tier it runs in (No AI · this PC · the person's AI) and where it lives. Newest first.
 
+- 2026-12-04: Lens Browser settings (No AI): every browser setting is a field in `browser_settings_set` (privacy, site defaults, passwords and forms, downloads, start-up, accessibility; `src-tauri/src/browser/prefs.rs`), plus `browser_clear_data`, `browser_settings_reset` and `browser_about`.
 - 2026-12-03: desktop pets (PR 22): make a pet from words with `lens_pet_create` (the person's AI over MCP), keep or discard in Settings › Pets; set how lively it is with `lens_pet_set_level` (No AI); the studio's Describe works with no AI through a keyword map (No AI) or the chosen model (the person's AI). `src/pets/`.
 - 2026-12-03: page written. Baseline abilities: Lens Control (`lens_*`) settings, windows, apps, Shelf and browser tools (No AI, MCP); Lens Magic asks and routines through the offline intent engine first, then the chosen model (`src-tauri/src/ai/`).
