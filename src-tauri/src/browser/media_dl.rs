@@ -12,8 +12,6 @@ use std::path::{Path, PathBuf};
 
 use crate::media::setup::TranscribeSettings;
 
-/// Where to send people who don't have yt-dlp yet.
-pub const SETUP_URL: &str = "https://github.com/yt-dlp/yt-dlp#installation";
 /// The error the UI recognises to offer "Set up video downloads".
 pub const NO_YTDLP: &str = "Video downloads need yt-dlp, which isn't on this PC yet.";
 pub const NOT_ALLOWED: &str = "Video downloads are off. Turn them on in Settings › Transcription after reading the note about sites' terms.";
