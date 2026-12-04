@@ -7,7 +7,7 @@ import { join } from "node:path";
 mock.module("@tauri-apps/api/core", () => ({ invoke: async () => null, convertFileSrc: (p: string) => p, transformCallback: () => 0 }));
 
 import { CORE_APPS, iconSvg, iconUrl } from "../coreapps/registry";
-import { LENS_APP_GLYPHS, LENS_APP_IDS, LENS_APP_INK, LENS_APP_STROKE, LENS_APP_TILE, TILE_CLOSE, TILE_OPEN, lensAppIconSvg, lensAppIconUrl, lensBrowserIconSvg } from "../icons/lensApps";
+import { LENS_APP_GLYPHS, LENS_APP_IDS, LENS_APP_INK, LENS_APP_STROKE, LENS_APP_TILE, TILE_CLOSE, TILE_OPEN, lensAppIconSvg, lensAppIconUrl, lensBrowserIconSvg, LENS_BROWSER_GROW } from "../icons/lensApps";
 
 const root = join(import.meta.dir, "../..");
 const EFFECTS = /linearGradient|radialGradient|<filter|filter=|feGaussianBlur|feDropShadow|mix-blend|opacity='0\.[2-9]|url\(#/i;
@@ -76,6 +76,19 @@ describe("Lens app icons", () => {
     for (const stop of ["#FFFFFF", "#C9CBD1", "#6B6E76", "#2A2C31", "#9A9DA5"]) expect(svg).toContain(stop);
     expect(svg).toContain("stroke='url(#rim)'");
     expect(svg).not.toMatch(/<filter|filter=|feTurbulence|feGaussianBlur|feDropShadow|mix-blend/);
+  });
+
+  test("Lens Browser's lens is as big on the Dock as the round icons and tiles beside it", () => {
+    // Campton (2026-12-04): the Lens pin looked smaller than Chrome's circle. The silver rim's outer
+    // edge reaches 30 of 32, the tiles' edge (2 to 62); the faint outer ring still fits inside 32.
+    const svg = lensBrowserIconSvg();
+    const grow = Number(svg.match(/scale\(([\d.]+)\)/)?.[1]);
+    expect(grow).toBeCloseTo(LENS_BROWSER_GROW, 3);
+    const rim = svg.match(/r='([\d.]+)' fill='none' stroke='url\(#rim\)' stroke-width='([\d.]+)'/);
+    const ring = svg.match(/r='([\d.]+)' fill='none' stroke='#fff' stroke-opacity='[\d.]+' stroke-width='([\d.]+)'/);
+    const outer = (m: RegExpMatchArray | null) => (Number(m?.[1]) + Number(m?.[2]) / 2) * grow;
+    expect(outer(rim)).toBeCloseTo(30, 1);
+    expect(outer(ring)).toBeLessThanOrEqual(32);
   });
 
   test("the website's demo-desk icons come from the same set", () => {

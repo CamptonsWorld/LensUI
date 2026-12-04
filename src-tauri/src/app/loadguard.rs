@@ -136,8 +136,25 @@ fn reveal_when_ready(app: AppHandle) {
             break;
         }
     }
+    if ready_count() == GUARDED.len() {
+        // The Docks on the other displays come in the same moment as the main one, not a second
+        // later one by one (DESIGN.md §9.4). Bounded: a display whose Dock is slow joins later.
+        let t = Instant::now();
+        while !crate::app::extra_docks::all_ready(&app) && t.elapsed() < EXTRA_DOCKS_WAIT {
+            thread::sleep(Duration::from_millis(50));
+        }
+    }
+    // A loading bar that just came on screen is not taken away in a blink (app::boot).
+    let hold = crate::app::boot::hold_before_reveal();
+    if !hold.is_zero() {
+        crate::app::boot::progress(&app, 95);
+        thread::sleep(hold);
+    }
     reveal(&app, started.elapsed());
 }
+
+/// How long the reveal waits, once the main pages are ready, for the other displays' Docks.
+const EXTRA_DOCKS_WAIT: Duration = Duration::from_secs(4);
 
 fn reveal(app: &AppHandle, took: Duration) {
     let tasks: Vec<RevealTask> = {
