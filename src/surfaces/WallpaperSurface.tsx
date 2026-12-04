@@ -10,6 +10,7 @@ import { spanBox } from "./spanBox";
 import "./WallpaperSurface.css";
 import { PlaygroundView } from "../playground/PlaygroundView";
 import { DEFAULT_IDLE_SCENE, sceneById } from "../playground/registry";
+import { ownScene } from "./wallpaperScene";
 import { AMBIENT_SCENE_ID } from "../playground/ambient/module";
 import { setSkyLocation } from "../playground/scenes/skyclock";
 import { readSchedule } from "../themes/schedule";
@@ -64,13 +65,14 @@ export function effectiveScene(
   idle: boolean
 ): string {
   const pick = (id: string | undefined | null) => (id && sceneById(id) ? id : "");
-  if (idle) return pick(s.idleScene) || pick(s.scene) || DEFAULT_IDLE_SCENE;
+  if (idle) return pick(s.idleScene) || ownScene(s) || DEFAULT_IDLE_SCENE;
   if (workspaceId && s.workspaceScenes) {
     const ws = pick(s.workspaceScenes[workspaceId]);
     if (ws) return ws;
   }
-  return pick(s.scene);
+  return ownScene(s);
 }
+
 
 /** Idle mode: a quiet clock over the scene; any input dismisses the window. */
 const IdleClock: React.FC = () => {

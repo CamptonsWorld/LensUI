@@ -75,6 +75,12 @@ kbd {
   color: inherit;
   font-weight: 500;
 }
+/* The rule above reaches key labels outside the store too (it always has), so it stays as it was.
+   Inside the store, text is full strength. */
+.la kbd {
+  opacity: 1;
+  font-weight: 500;
+}
 
 /* Search and filters */
 .la-searchbar {

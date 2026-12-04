@@ -388,7 +388,7 @@ export const TopBarSurface: React.FC = () => {
           <TesterBadge onClick={() => invoke("toggle_surface", { label: "testerhub" }).catch(oops("open Tester Hub"))} />
         )}
         {config?.tester?.enabled && <RemotePill />}
-        {(config?.mobile?.enabled || config?.gestures?.enabled) && <MobilePill />}
+        {(config?.mobile?.enabled || config?.gestures?.enabled) && <MobilePill gestures={config?.gestures} />}
         {!systemInDock && (
           <>
           <div className="topbar-utility-group">

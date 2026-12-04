@@ -190,11 +190,7 @@ static CONFIG: OnceLock<Mutex<MusicConfig>> = OnceLock::new();
 
 fn config_cell() -> &'static Mutex<MusicConfig> {
     CONFIG.get_or_init(|| {
-        let cfg = std::fs::read_to_string(config_path())
-            .ok()
-            .and_then(|s| serde_json::from_str::<MusicConfig>(&s).ok())
-            .unwrap_or_default()
-            .normalised();
+        let cfg = crate::keep::load::<MusicConfig>(&config_path()).normalised();
         Mutex::new(cfg)
     })
 }
@@ -205,14 +201,7 @@ pub fn config() -> MusicConfig {
 
 pub fn set_config(cfg: MusicConfig) -> Result<MusicConfig, String> {
     let cfg = cfg.normalised();
-    let s = serde_json::to_string_pretty(&cfg).map_err(|e| e.to_string())?;
-    let p = config_path();
-    if let Some(d) = p.parent() {
-        let _ = std::fs::create_dir_all(d);
-    }
-    let tmp = p.with_extension("json.tmp");
-    std::fs::write(&tmp, s).map_err(|_| "Couldn't save music settings.".to_string())?;
-    std::fs::rename(&tmp, &p).map_err(|_| "Couldn't save music settings.".to_string())?;
+    crate::keep::save(&config_path(), &cfg).map_err(|_| "Couldn't save music settings.".to_string())?;
     if let Ok(mut c) = config_cell().lock() {
         *c = cfg.clone();
     }

@@ -201,11 +201,7 @@ pub fn load() -> WidgetStore {
 }
 
 fn load_unlocked() -> WidgetStore {
-    std::fs::read_to_string(store_path())
-        .ok()
-        .and_then(|t| serde_json::from_str::<WidgetStore>(&t).ok())
-        .map(sanitize)
-        .unwrap_or_default()
+    sanitize(crate::keep::load(&store_path()))
 }
 
 /// Reads, changes and writes the store under one lock, atomically.
@@ -214,12 +210,7 @@ pub fn update<R>(f: impl FnOnce(&mut WidgetStore) -> R) -> Result<(WidgetStore, 
     let mut s = load_unlocked();
     let r = f(&mut s);
     let s = sanitize(s);
-    let path = store_path();
-    if let Some(dir) = path.parent() {
-        let _ = std::fs::create_dir_all(dir);
-    }
-    let text = serde_json::to_string_pretty(&s).map_err(|e| e.to_string())?;
-    crate::win_backup::write_atomic(&path, text.as_bytes())?;
+    crate::keep::save(&store_path(), &s)?;
     Ok((s, r))
 }
 

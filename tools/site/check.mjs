@@ -667,7 +667,7 @@ async function waitDesk(page, sel = "#lab-desk") {
       const n = parseInt(hex.slice(1), 16), rgb = `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
       const lab = document.getElementById("lab-desk"), hits = new Set();
       const docs = [...lab.querySelectorAll("iframe")].map((f) => { try { return f.contentDocument; } catch { return null; } }).filter(Boolean);
-      for (const d of docs) for (const [sel, prop] of [[".dock-indicator", "backgroundColor"], [".lm-pill-primary", "backgroundColor"], [".lb-tab-mark", "backgroundColor"]]) for (const el of d.querySelectorAll(sel)) if (getComputedStyle(el)[prop] === rgb) hits.add(sel);
+      for (const d of docs) for (const [sel, prop] of [[".dock-indicator", "backgroundColor"], [".lm-play", "backgroundColor"], [".lb-tab-mark", "backgroundColor"]]) for (const el of d.querySelectorAll(sel)) if (getComputedStyle(el)[prop] === rgb) hits.add(sel);
       const lw = lab.querySelector(".lw.is-focused");
       if (lw && getComputedStyle(lw).boxShadow.includes(rgb)) hits.add("focus border");
       return [...hits];
@@ -683,7 +683,7 @@ async function waitDesk(page, sel = "#lab-desk") {
       const doc = (f) => { try { return f?.contentDocument ?? null; } catch { return null; } };
       for (const app of ["browser", "music"]) if (!d.byApp(app)) bad.push(`${app} window (not open)`);
       for (const w of d.wins.values()) { const dc = doc(w.frame); if (!w.ready) bad.push(`${w.app} window (not ready)`); else if (!dc?.querySelector(L.APPS[w.app].marker)) bad.push(`${w.app} window (no ${L.APPS[w.app].marker})`); }
-      for (const [n, f, sel] of [["dock", d.frame, ".dock-indicator"], ["music window", d.byApp("music")?.frame, ".lm-pill-primary"], ["browser window", d.byApp("browser")?.frame, ".lb-tab-mark"]]) if (f && !doc(f)?.querySelector(sel)) bad.push(`${n} (no ${sel})`);
+      for (const [n, f, sel] of [["dock", d.frame, ".dock-indicator"], ["music window", d.byApp("music")?.frame, ".lm-play"], ["browser window", d.byApp("browser")?.frame, ".lb-tab-mark"]]) if (f && !doc(f)?.querySelector(sel)) bad.push(`${n} (no ${sel})`);
       return [...new Set(bad)];
     });
     const waitLab = async (ms) => { const end = Date.now() + ms; let bad = await labUnready(); while (bad.length && Date.now() < end) { await page.waitForTimeout(200); bad = await labUnready(); } return bad; };

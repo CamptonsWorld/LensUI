@@ -449,18 +449,13 @@ fn thumb_path(id: &str) -> PathBuf {
 }
 
 pub fn load() -> Library {
-    let mut lib: Library = fs::read_to_string(library_path())
-        .ok()
-        .and_then(|t| serde_json::from_str(&t).ok())
-        .unwrap_or_default();
+    let mut lib: Library = crate::keep::load(&library_path());
     lib.settings = sanitize_settings(std::mem::take(&mut lib.settings));
     lib
 }
 
 pub fn save(lib: &Library) -> Result<(), String> {
-    let _ = fs::create_dir_all(crate::config::config_dir());
-    let json = serde_json::to_string(lib).map_err(|e| e.to_string())?;
-    fs::write(library_path(), json).map_err(|e| e.to_string())
+    crate::keep::save(&library_path(), lib)
 }
 
 fn now_ms() -> u64 {

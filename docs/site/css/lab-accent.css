@@ -61,7 +61,7 @@
   border-color: var(--lens-accent) !important;
 }
 input[type="range"], input[type="checkbox"], input[type="radio"], progress { accent-color: var(--lens-accent); }
-.lm-pill-primary, .lens-btn-primary, .cc-btn-primary, .ap-btn-primary, .cl-btn-primary, .btn-primary {
+.lm-play, .lens-btn-primary, .cc-btn-primary, .ap-btn-primary, .cl-btn-primary, .btn-primary {
   background: var(--lab-accent, var(--lens-accent)) !important;
   color: var(--lab-on-accent, #09090b) !important;
   border-color: transparent !important;

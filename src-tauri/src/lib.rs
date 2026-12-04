@@ -1,6 +1,8 @@
 mod agent_cli;
 mod ai;
 mod config;
+// How every settings file is loaded and saved so choices survive updates (docs/plans/follow-through.md).
+mod keep;
 mod report;
 mod size_flyout;
 mod backdrop_migration;
@@ -287,7 +289,18 @@ pub fn run() {
 
     tauri::Builder::default()
         // One renderer watchdog for every webview, including windows created later (B-31).
-        .on_page_load(|webview, _payload| crate::app::renderer::watch(webview))
+        .on_page_load(|webview, payload| {
+            crate::app::renderer::watch(webview);
+            if payload.event() == tauri::webview::PageLoadEvent::Finished {
+                crate::app::extra_docks::page_loaded(webview.label());
+            }
+            // The start-up bar comes on screen only once its page has painted (app::boot).
+            if webview.label() == "boot" && payload.event() == tauri::webview::PageLoadEvent::Finished {
+                if let Some(win) = webview.app_handle().get_webview_window("boot") {
+                    crate::app::boot::page_loaded(&win);
+                }
+            }
+        })
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(AppState {
@@ -298,6 +311,9 @@ pub fn run() {
             topbar_search_open: topbar_search_open_state,
         })
         .setup(move |app| {
+            // The centred loading bar before anything else in setup, so it is up while the rest
+            // of setup runs (app::boot; it shows only once painted, and never on a fast start).
+            crate::app::boot::show(app.handle());
             {
                 // A feature paused after repeated failures tells the Dock window, which shows
                 // one toast with "Turn back on".
@@ -1080,6 +1096,7 @@ pub fn run() {
             commands::mobile::gestures_fire,
             commands::mobile::gestures_points,
             commands::mobile::gestures_hand,
+            commands::mobile::gestures_adjust,
             commands::desktop_widgets::desktop_widgets_available,
             commands::desktop_widgets::desktop_widgets_state,
             commands::desktop_widgets::desktop_widgets_save,
