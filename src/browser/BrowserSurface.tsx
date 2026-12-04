@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { listen } from "@tauri-apps/api/event";
 import {
   ArrowLeft, ArrowRight, Bookmark as BookmarkIcon, BookOpen, Captions, ChevronDown, ChevronUp, Download, ExternalLink, Fingerprint, Globe, History as HistoryIcon, Lock,
-  Minus, NotebookPen, PanelLeft, PanelRight, PictureInPicture2, Plus, RotateCw, Search, SlidersHorizontal, Sparkles, Star, X,
+  Minus, NotebookPen, PanelLeft, PanelRight, PictureInPicture2, Plus, RotateCw, Search, Sparkles, Star, X,
 } from "lucide-react";
 import { glideIn, useLingering, type Pose } from "../ui/motion";
 import { useLensState } from "../hooks/useLensState";
@@ -914,8 +914,15 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           {showKind ? <Key k={showKind.kind === "ask" ? "Ask ⏎" : showKind.kind === "url" ? "Go ⏎" : "Search ⏎"} /> : null}
         </>
       ) : (
+        <>
+        {/* The site's own icon opens its permissions, like Chrome's site button: one control
+            instead of an icon plus a separate sliders button. */}
+        {tab && origin ? (
+          <button data-weight="medium" className={`lb-icon-btn sm lb-site-btn${siteOpen ? " is-on" : ""}`} aria-label={`Site permissions for ${hostOf(url)}`} aria-expanded={siteOpen} onClick={() => setSiteOpen((o) => !o)}>
+            <Avatar url={url} title={tab.title} size={14} />
+          </button>
+        ) : tab ? <Avatar url={url} title={tab.title} size={14} /> : null}
         <button data-weight="light" className="lb-addr-view" onClick={() => { setAddress(url); setEditing(true); window.setTimeout(() => addrRef.current?.select(), 0); }} aria-label="Edit address">
-          {tab ? <Avatar url={url} title={tab.title} size={14} /> : null}
           <span className="lb-crumbs">
             {crumbs.map((c, i) => (
               <React.Fragment key={i}>
@@ -925,13 +932,10 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
             ))}
           </span>
         </button>
+        </>
       )}
-      {!editing && tab && origin ? (
-        <button data-weight="medium" className={`lb-icon-btn sm${siteOpen ? " is-on" : ""}`} aria-label={`Site permissions for ${hostOf(url)}`} aria-expanded={siteOpen} onClick={() => setSiteOpen((o) => !o)}>
-          <SlidersHorizontal size={13} />
-        </button>
-      ) : null}
-      {!editing && tab && shieldState ? (
+      {/* The shield only shows once it has something to say: requests blocked, or blocking off here. */}
+      {!editing && tab && shieldState && (shieldState.allowed || shieldState.blocked > 0) ? (
         <ShieldButton
           shield={shieldState}
           onToggle={() => {
@@ -1191,7 +1195,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               <BookOpen size={15} />
             </button>
           ) : null}
-          <button data-weight="medium" className="lb-icon-btn" aria-label={live && !nav.hasVideo ? "Picture in picture (no video on this page)" : "Picture in picture"} disabled={live && !nav.hasVideo} onClick={() => void pip().then((ok) => { if (!ok) flash("This page doesn't allow picture in picture"); }).catch(oops("start picture in picture"))}><PictureInPicture2 size={15} /></button>
+          {/* Picture in picture only where there's a video to pop out (a disabled icon was noise). */}
+          {live && !nav.hasVideo ? null : <button data-weight="medium" className="lb-icon-btn" aria-label="Picture in picture" onClick={() => void pip().then((ok) => { if (!ok) flash("This page doesn't allow picture in picture"); }).catch(oops("start picture in picture"))}><PictureInPicture2 size={15} /></button>}
           {aiOn && awaiting ? (
             <button data-weight="medium" className="lb-approve-pill" onClick={() => { setPanel(null); openChat(Object.entries(awaitingBy).find(([, n]) => n > 0)?.[0]); }}>
               <Sparkles size={12} /> Approve {awaiting} action{awaiting > 1 ? "s" : ""} <Key k="Ctrl J" />

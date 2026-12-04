@@ -1772,7 +1772,7 @@
    the reference search pill feels. Tiles are raised grey keys: a solid plate a step lighter than the
    pane, a faint top highlight and a darker bottom edge; the shared press (medium) sinks them on click. The address
    bar is a see-through tint with a top highlight (never a backdrop blur: DESIGN §7 budgets), and
-   it stops growing at 680 px so the top row keeps empty room on both sides to drag the window. Rows
+   it stops growing at 600 px so the top row keeps empty room on both sides to drag the window. Rows
    get 32 px and blocks 10 px so nothing reads cramped. */
 .lb-root {
   --lb-shade: rgb(0 0 0 / .32);
@@ -1807,10 +1807,11 @@
 .lb-side.is-home .lb-htile { height: 40px; border-radius: 11px; }
 
 /* The address bar: frosted, centred, never wall to wall, so the top row has room to drag. */
-.lb-top:not(.lb-top-compact) > .lb-addr { flex: 0 1 680px; margin: 0 auto; }
+.lb-top:not(.lb-top-compact) > .lb-addr { flex: 0 1 600px; margin: 0 auto; }
 .lb-top > .lb-addr, .lb-top-compact .lb-addr {
-  height: 36px;
-  border-radius: 12px;
+  height: 40px;
+  padding-left: 6px;
+  border-radius: 13px;
   background: color-mix(in srgb, var(--lens-fg) 6%, transparent);
   border: 1px solid color-mix(in srgb, var(--lens-fg) 11%, transparent);
   box-shadow: inset 0 1px 0 var(--lb-shine);
@@ -1830,3 +1831,5 @@
 .lb-hchat .lb-mono { color: var(--lens-fg-muted); }
 .lb-side.is-home .lb-hfoot { height: 44px; padding: 6px 2px 0; justify-content: space-between; }
 .lb-side.is-home .lb-hfoot > .lb-push { margin-left: 0; }
+/* The site button: the page's own icon, opening its permissions. */
+.lb-site-btn { width: 28px; height: 28px; border-radius: 9px; }
