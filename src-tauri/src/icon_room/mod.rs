@@ -128,7 +128,7 @@ impl Bars {
             }
             let Ok(p) = w.outer_position() else { continue };
             let rect = if is_dock {
-                let pill = if label == "dock" { crate::win_previews::pill_rect_css() } else { crate::app::extra_docks::reports(label).pill };
+                let pill = if label == "dock" { crate::win_previews::pill_rect_css() } else { crate::app::extra_docks::trusted_pill(&w, label) };
                 let s = w.scale_factor().unwrap_or(1.0);
                 let f = |v: i32| (v as f64 * s).round() as i32;
                 (p.x + f(pill.0), p.y + f(pill.1), f(pill.2), f(pill.3))
