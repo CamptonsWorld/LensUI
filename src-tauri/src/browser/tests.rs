@@ -198,6 +198,12 @@ fn appearance_and_ai_settings_are_repaired() {
     let a = &s.settings.appearance;
     assert_eq!((a.scheme.as_str(), a.accent.clone(), a.dither, a.tabs_layout.as_str()), ("auto", None, 100, "vertical"));
     assert!(!s.settings.ai.enabled, "the AI switch is the user's choice");
+    s.settings.ai.engine = "skynet".into();
+    s.repair_settings();
+    assert_eq!(s.settings.ai.engine, "", "an unknown browser AI follows Lens Magic");
+    s.settings.ai.engine = "gemini".into();
+    s.repair_settings();
+    assert_eq!(s.settings.ai.engine, "gemini");
 }
 
 #[test]

@@ -363,12 +363,23 @@ After you click **Look inside** and **Allow and count**, Lens reads one profile 
 
 ## AI only if you want it / Free, bring your own model
 
-`settings.ai`: a master switch plus Agent in new tabs, Page summaries, Ask in address bar and
+`settings.ai`: a master switch plus Lens in new tabs, Page summaries, Ask in address bar and
 Transcripts. With the master off: the Ask and Transcript panels, approve pill, the reader view's Summarise
 and Ask buttons (the reader view itself is local and stays), Ask-on-Find, Glance summaries and every AI item in the page's right-click menu are hidden; "ask …"
-in the address bar becomes a web search; and `browser_agent_act` refuses to run. The provider
-row lists what `ai_status` reports (offline commands, local models, Claude, OpenAI-compatible
-endpoints) with no tiers, and links to Settings › AI & Command.
+in the address bar becomes a web search; and `browser_agent_act` refuses to run.
+
+Below it, `AiHookups.tsx` (plan: [plans/browser-ai-hookups.md](plans/browser-ai-hookups.md)):
+
+- **Use your AI**: one row each for Lens (a model on this PC), Claude, ChatGPT and Gemini.
+  `settings.ai.engine` holds the browser's pick (`""` follows Lens Magic); the Ask panel sends it
+  as per-ask overrides (`provider`, `cloud_preset`, `claude_via: "key"`), so the rest of Lens keeps
+  its own pick. Keys go to Lens's sealed store (`ai_set_secret`). Picking a cloud row turns Lens
+  Magic on if it was off and moves Local only to Ask each time, said on the row first.
+- **Let your AI apps use Lens Browser**: Connect Claude Desktop previews the exact entry Lens adds
+  to `claude_desktop_config.json` and writes it (with a backup) only on the second press, then turns
+  on Connections from AI apps. Copy-ready setup for Gemini CLI (`~/.gemini/settings.json`) and
+  Codex (the ChatGPT app reaches only internet MCP servers). The browser tools those apps get are
+  Lens Control's `lens_browser_*` tools, gated by the client's grants and Lens Browser's own rules.
 
 ## Agent run timeline
 

@@ -69,6 +69,7 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 | `lens.google.com` | Find similar in Lens Browser's Magic snip (opens Google Lens with the picture's address) | When you choose Find similar on a picture |
 | `mail.google.com` | Messages hub web app | When you open it |
 | `messages.google.com` | Messages hub web app | When you open it |
+| `ollama.com` | Get Ollama for a model on this PC (Lens Browser › AI) | When you click |
 | `orionopenwow.github.io` | ThumbDesk website (Settings › Gaming, Use a controller) | When you click |
 | `outlook.live.com` | Messages hub web app | When you open it |
 | `platform.openai.com` | Get a OpenAI API key | When you click |

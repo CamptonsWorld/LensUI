@@ -65,6 +65,7 @@
     "www.linkedin.com": { "kind": "opens", "feature": "Messages hub web app", "when": "When you open it" },
     "www.messenger.com": { "kind": "opens", "feature": "Messages hub web app", "when": "When you open it" },
     "claude.ai": { "kind": "opens", "feature": "Open Claude", "when": "When you click" },
+    "ollama.com": { "kind": "opens", "feature": "Get Ollama for a model on this PC (Lens Browser › AI)", "when": "When you click" },
     "code.claude.com": { "kind": "opens", "feature": "Connect Claude: Claude Code docs and Anthropic's policy on Claude plans", "when": "When you click" },
     "console.anthropic.com": { "kind": "opens", "feature": "Get a Claude API key", "when": "When you click" },
     "developer.spotify.com": { "kind": "opens", "feature": "Make a Spotify app ID", "when": "When you click" },

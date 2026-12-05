@@ -239,11 +239,14 @@ pub struct BrowserAi {
     pub page_summaries: bool,
     pub ask_in_address_bar: bool,
     pub transcripts: bool,
+    /// Which AI answers in Lens Browser: "" follows Lens Magic's choice; "local", "claude",
+    /// "chatgpt" or "gemini" picks one for the browser (src/browser/hookups.ts).
+    pub engine: String,
 }
 
 impl Default for BrowserAi {
     fn default() -> Self {
-        Self { enabled: true, agent_in_new_tabs: false, page_summaries: true, ask_in_address_bar: true, transcripts: true }
+        Self { enabled: true, agent_in_new_tabs: false, page_summaries: true, ask_in_address_bar: true, transcripts: true, engine: String::new() }
     }
 }
 
@@ -1219,6 +1222,9 @@ impl BrowserState {
         while s.site_zoom.len() > SITE_ZOOM_CAP {
             let Some(first) = s.site_zoom.keys().next().cloned() else { break };
             s.site_zoom.remove(&first);
+        }
+        if !["", "local", "claude", "chatgpt", "gemini"].contains(&s.ai.engine.as_str()) {
+            s.ai.engine = String::new();
         }
         let a = &mut s.appearance;
         let d = Appearance::default();

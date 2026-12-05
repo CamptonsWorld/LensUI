@@ -180,6 +180,12 @@ export interface AiRequest {
   cloud_preset?: string | null;
   /** The model for this ask ("" or None = the provider's configured model). */
   model?: string | null;
+  /**
+   * How this ask reaches Claude ("key" | "app" | "code"), over the saved route. Lens Browser
+   * passes "key" when the person picked Claude for the browser, so the answer comes back in
+   * the page instead of opening the Claude app. Anything else is ignored.
+   */
+  claude_via?: string | null;
 }
 
 /** Rust: `ai::AiStatus` */
@@ -684,6 +690,11 @@ export interface BrowserAi {
   pageSummaries: boolean;
   askInAddressBar: boolean;
   transcripts: boolean;
+  /**
+   * Which AI answers in Lens Browser: "" follows Lens Magic's choice; "local", "claude",
+   * "chatgpt" or "gemini" picks one for the browser (src/browser/hookups.ts).
+   */
+  engine: string;
 }
 
 /** Rust: `commands::bridge::BrowserHostStatus` */

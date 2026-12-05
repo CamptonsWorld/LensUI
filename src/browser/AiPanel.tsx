@@ -4,7 +4,8 @@ import { Bot, Captions, FileText, Search, Settings2 } from "lucide-react";
 import { aiStatus, type AiStatus } from "../ai/client";
 import { DEFAULT_BROWSER_AI, type BrowserAi } from "./api";
 import { Key } from "./ApprovalCard";
-import { oops } from "./oops";
+import { AiHookups } from "./AiHookups";
+import { oops, quiet } from "./oops";
 
 export function Toggle({ on, label, disabled, onChange }: { on: boolean; label: string; disabled?: boolean; onChange(v: boolean): void }) {
   return (
@@ -14,22 +15,22 @@ export function Toggle({ on, label, disabled, onChange }: { on: boolean; label: 
   );
 }
 
-const FEATURES: { key: keyof Omit<BrowserAi, "enabled">; label: string; sub: string; icon: React.ReactNode }[] = [
-  { key: "agentInNewTabs", label: "Agent in new tabs", sub: "New tabs open with an Ask box", icon: <Bot size={14} /> },
+const FEATURES: { key: keyof Omit<BrowserAi, "enabled" | "engine">; label: string; sub: string; icon: React.ReactNode }[] = [
+  { key: "agentInNewTabs", label: "Lens in new tabs", sub: "New tabs open with an Ask box", icon: <Bot size={14} /> },
   { key: "pageSummaries", label: "Page summaries", sub: "Reader view and Summarise in the menu", icon: <FileText size={14} /> },
   { key: "askInAddressBar", label: "Ask in address bar", sub: "Start with ask… to ask the page", icon: <Search size={14} /> },
   { key: "transcripts", label: "Transcripts", sub: "YouTube transcripts and whisper", icon: <Captions size={14} /> },
 ];
 
-/** "AI only if you want it" and "Free. Bring your own model". */
+/** "AI only if you want it", then which AI answers and which AI apps can use the browser (AiHookups). */
 export function AiPanel({ value, onChange, status }: { value: BrowserAi; onChange(v: BrowserAi): void; status?: AiStatus | null }) {
   const v = { ...DEFAULT_BROWSER_AI, ...value };
   const [st, setSt] = useState<AiStatus | null>(status ?? null);
   useEffect(() => {
     if (status !== undefined) return;
-    aiStatus().then(setSt).catch(() => setSt(null));
+    // Background read for the privacy line; it stays blank if Lens Magic doesn't answer.
+    aiStatus().then(setSt).catch(quiet);
   }, [status]);
-  const providers = (st?.providers ?? []).filter((p) => p.kind !== "off");
   return (
     <div className="lb-settings">
       <div className="lb-settings-head">
@@ -53,28 +54,14 @@ export function AiPanel({ value, onChange, status }: { value: BrowserAi; onChang
         ))}
       </section>
 
-      <div className="lb-settings-head">
-        <h2>Free. Bring your own model.</h2>
-        <p className="lb-dim">No tiers and no usage caps. Run a model on this PC, use your own Claude key, or any OpenAI-compatible endpoint.</p>
+      <AiHookups value={v} onChange={onChange} status={status} />
+      <div className="lb-ok-actions">
+        <span className="lb-mono lb-dim">{st ? `privacy: ${st.privacy.replace(/_/g, " ")}` : ""}</span>
+        <span className="lb-push" />
+        <button data-weight="medium" className="lb-btn lb-btn-sm" onClick={() => void invoke("open_dock_popout_tab_cmd", { tab: "ai" }).catch(oops("open AI settings"))}>
+          <Settings2 size={13} /> Lens Magic settings <Key k="⏎" />
+        </button>
       </div>
-      <section className="lb-card lb-providers" aria-label="Models">
-        {providers.length === 0 ? <div className="lb-row lb-dim">No model set up yet.</div> : null}
-        {providers.map((p) => (
-          <div key={p.id} className="lb-provider">
-            <span className={`lb-dot ${p.available ? "is-green" : "is-grey"}`} aria-hidden />
-            <span className="lb-provider-name">{p.label}</span>
-            <span className="lb-mono lb-dim">{p.kind === "script" ? "offline commands" : p.is_local ? "on this PC" : p.needs_key && !p.has_key ? "add a key" : "your key"}{p.model ? ` · ${p.model}` : ""}</span>
-            {st?.active === p.id ? <span className="lb-pill lb-push">in use</span> : null}
-          </div>
-        ))}
-        <div className="lb-ok-actions">
-          <span className="lb-mono lb-dim">{st ? `privacy: ${st.privacy.replace(/_/g, " ")}` : ""}</span>
-          <span className="lb-push" />
-          <button data-weight="medium" className="lb-btn lb-btn-sm" onClick={() => void invoke("open_dock_popout_tab_cmd", { tab: "ai" }).catch(oops("open AI settings"))}>
-            <Settings2 size={13} /> AI settings <Key k="⏎" />
-          </button>
-        </div>
-      </section>
     </div>
   );
 }
