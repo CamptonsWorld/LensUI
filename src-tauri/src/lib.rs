@@ -1087,6 +1087,8 @@ pub fn run() {
             commands::dashboard::toggle_dashboard,
             commands::dashboard::dashboard_hide,
             commands::dashboard::dashboard_glass,
+            commands::dashboard::dashboard_size,
+            commands::dashboard::dashboard_blurred,
             commands::lens_menu::toggle_lens_menu,
             commands::lens_menu::lens_menu_hide,
             commands::mobile::mobile_status,

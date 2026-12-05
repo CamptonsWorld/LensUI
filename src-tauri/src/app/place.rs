@@ -82,6 +82,11 @@ pub(crate) fn place_window(win: &WebviewWindow, x: i32, y: i32, w: u32, h: u32) 
                 if !place_both(win, x, y, w, h) {
                     fallback_place(win, Placement::Both, x, y, w, h);
                 }
+                // A frameless, layered window rescaled by a scaling change keeps the frame Windows
+                // drew for it on the way: on a 175 % display the Dock showed up as an empty,
+                // Windows 7-style window with Lens's icon over the whole screen. Asking Windows
+                // to measure the frame again drops it (the window has none).
+                refresh_frame(win);
             }
         }
     }
@@ -236,6 +241,31 @@ fn place_both(win: &WebviewWindow, x: i32, y: i32, w: u32, h: u32) -> bool {
         .is_ok()
     }
 }
+
+/// Makes Windows recompute and redraw `win`'s frame (`SWP_FRAMECHANGED`) without moving, sizing,
+/// raising or activating it.
+#[cfg(windows)]
+fn refresh_frame(win: &WebviewWindow) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        SetWindowPos, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER,
+    };
+    let Ok(raw) = win.hwnd() else { return };
+    unsafe {
+        let _ = SetWindowPos(
+            HWND(raw.0 as *mut _),
+            HWND::default(),
+            0,
+            0,
+            0,
+            0,
+            SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER,
+        );
+    }
+}
+
+#[cfg(not(windows))]
+fn refresh_frame(_win: &WebviewWindow) {}
 
 #[cfg(not(windows))]
 fn place_both(_win: &WebviewWindow, _x: i32, _y: i32, _w: u32, _h: u32) -> bool {
