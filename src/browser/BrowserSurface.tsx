@@ -9,6 +9,7 @@ import { useLensState } from "../hooks/useLensState";
 import { useScopedAccent } from "../themes/useScopedAccent";
 import { browserAccentLook, SCHEME_TOKENS } from "./accentLook";
 import { shelfAdd } from "../shelf/contract";
+import { isPageMenuEvent, runPageMenu } from "./pageMenu";
 import { applyDither } from "../style/dither";
 import "../style/dither.css";
 import {
@@ -332,7 +333,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       if (r.kind !== "tab") return void go(r.value, newTab);
       setEditing(false);
       setStartOpen(false);
-      void apply(tabActivate(r.value));
+      setSettingsAt(null); setStore(null); void apply(tabActivate(r.value));
     },
     onGo: (text, newTab) => void go(text, newTab),
     onEscape: () => { setEditing(false); if (tab) setStartOpen(false); },
@@ -372,6 +373,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const openSettings = (at: PaneId | null) => {
     setChatView(null);
     setPanel(null);
+    setSiteOpen(false);
     setStore(null);
     setSettingsAt(at);
   };
@@ -660,7 +662,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         case "ctrl+tab":
         case "ctrl+shift+tab": {
           const next = s ? cycleTab(s, k === "ctrl+tab" ? 1 : -1) : null;
-          if (next) { setStartOpen(false); void apply(tabActivate(next)); }
+          if (next) { setStartOpen(false); setSettingsAt(null); setStore(null); void apply(tabActivate(next)); }
           break;
         }
         case "ctrl+h":
@@ -729,7 +731,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         default: {
           const n = /^ctrl\+([1-9])$/.exec(k);
           const id = n && s ? tabAt(s, Number(n[1])) : null;
-          if (id) { setStartOpen(false); void apply(tabActivate(id)); }
+          if (id) { setStartOpen(false); setSettingsAt(null); setStore(null); void apply(tabActivate(id)); }
         }
       }
     },
@@ -821,6 +823,11 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       if (ev.action === "key") return combo((ev as MenuEvent & { key: string }).key);
       if (isMagicEvent(ev)) return runMagic(ev);
       if (ev.action === "glance") return void openGlance(ev.linkUrl);
+      // The right-click menu's rows that need Lens (pageMenu.ts, docs/plans/context-menu.md).
+      if (isPageMenuEvent(ev)) {
+        const openTab = (u: string) => void navigate(u, true).then((r) => r.view && setView(r.view)).catch((e) => flash(String(e)));
+        return void runPageMenu(ev, { openTab, flash, shelfAdd, searchUrl: s?.settings.searchUrl });
+      }
       // Site buttons on YouTube, X and Reddit, and the marks' "Download video" (siteActions.ts).
       if (isSiteAction(ev)) {
         return runSiteAction(ev, {
@@ -889,7 +896,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           return;
       }
     },
-    [combo, openGlance, aiOn, ai.transcripts, runMagic]
+    [combo, openGlance, aiOn, ai.transcripts, runMagic, s?.settings.searchUrl]
   );
 
   // Collect Lens right-click choices and shortcuts from the active page. Repeated failures from a
@@ -941,6 +948,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     const fresh = newTab || (startOpen && !!tab);
     setEditing(false);
     setStartOpen(false);
+    // Settings and the store cover the page now: going somewhere leaves them, or the page loads unseen.
+    setSettingsAt(null);
+    setStore(null);
     if (!live) return;
     setNav((n) => ({ ...n, loading: true, error: "" }));
     try {
@@ -1061,7 +1071,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       style={tabStyle}
       addressSlot={geo.merged ? addressBox : undefined}
       ai={aiOn}
-      onActivate={(id) => { setStartOpen(false); void apply(tabActivate(id)); }}
+      onActivate={(id) => { setStartOpen(false); setSettingsAt(null); setStore(null); void apply(tabActivate(id)); }}
       onClose={(id) => void apply(tabClose(id))}
       onNewTab={() => combo("ctrl+t")}
       onSpace={(id) => void apply(spaceSwitch(id))}
@@ -1451,6 +1461,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               searchBox={
                 <SearchBox
                   className="lb-newtab-search"
+                  known={pref(s.settings, "suggestions")}
                   tabs={spaceTabs}
                   bookmarks={s.bookmarks}
                   activeTab={s.activeTab}
@@ -1460,7 +1471,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
                   now={initial?.now}
                   seed={initial?.startQuery ? { text: initial.startQuery, history: initial.suggestions ?? initial.history, engine: initial.engine, inline: initial.inline } : undefined}
                   onGo={(q, newTab) => void go(q, newTab || !!tab)}
-                  onSwitch={(id) => { setStartOpen(false); void apply(tabActivate(id)); }}
+                  onSwitch={(id) => { setStartOpen(false); setSettingsAt(null); setStore(null); void apply(tabActivate(id)); }}
                   onCopied={(text) => flash(`Copied ${text}`)}
                 />
               }

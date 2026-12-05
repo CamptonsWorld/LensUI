@@ -3,6 +3,7 @@
 // built in Rust, and your own files go to the Recycle Bin through the approval card.
 // docs/CLEANER.md has the safety model and the polish checklist.
 
+import { friendlyError } from "../coreapps/models/load";
 import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Eraser, Settings2, X } from "lucide-react";
 import { api, EVENTS, on } from "./api";
@@ -328,7 +329,7 @@ export const CleanerApp: React.FC<{ demo?: CleanerDemo }> = ({ demo }) => {
       api
         .apps()
         .then(setApps)
-        .catch((e) => setAppsErr(`Couldn't list your apps: ${e}`));
+        .catch((e) => setAppsErr(`Couldn't list your apps. ${friendlyError(String(e))}`));
     }
     if (s.tab === "timeline" && !history) api.history(root).then(setHistory).catch(() => setHistory({ enabled: false, series: [], growth: [] }));
     if (s.tab === "downloads" && !downloads)
@@ -340,7 +341,7 @@ export const CleanerApp: React.FC<{ demo?: CleanerDemo }> = ({ demo }) => {
         })
         .catch((e) => {
           setDownloads([]);
-          say(`Couldn't read Downloads: ${e}`, true);
+          say(`Couldn't read Downloads. ${friendlyError(String(e))}`, true);
         });
   }, [s.tab, apps, history, downloads, root, say, demo]);
 
