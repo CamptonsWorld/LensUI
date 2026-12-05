@@ -89,8 +89,28 @@ fn with_physical<R>(hmon: isize, mut f: impl FnMut(usize, isize) -> Option<R>) -
     out
 }
 
+/// Set once WMI has said this PC has no built-in screen. Quick Settings asks for the brightness
+/// list every 15-20 s, and each ask started a PowerShell; on a desktop PC the answer never changes,
+/// so after the first empty one it isn't asked again until Lens restarts.
+#[cfg(windows)]
+static NO_INTERNAL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 #[cfg(windows)]
 fn internal_brightness() -> Option<u32> {
+    use std::sync::atomic::Ordering;
+    if NO_INTERNAL.load(Ordering::Relaxed) {
+        return None;
+    }
+    // `Some(None)`: PowerShell ran and WMI had no built-in screen. A failed run is asked again.
+    let v = read_internal_brightness()?;
+    if v.is_none() {
+        NO_INTERNAL.store(true, Ordering::Relaxed);
+    }
+    v
+}
+
+#[cfg(windows)]
+fn read_internal_brightness() -> Option<Option<u32>> {
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x08000000;
     let o = std::process::Command::new("powershell")
@@ -102,7 +122,10 @@ fn internal_brightness() -> Option<u32> {
         .creation_flags(CREATE_NO_WINDOW)
         .output()
         .ok()?;
-    String::from_utf8_lossy(&o.stdout).trim().parse::<u32>().ok().map(|v| v.min(100))
+    if !o.status.success() {
+        return None;
+    }
+    Some(String::from_utf8_lossy(&o.stdout).trim().parse::<u32>().ok().map(|v| v.min(100)))
 }
 
 #[cfg(windows)]

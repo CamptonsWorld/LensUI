@@ -948,10 +948,12 @@ const SCENARIOS = [
       if (!(await visible())) throw new Error("the Dashboard closed itself right after opening from Command");
       const lanes = await dash.evaluate(() => [...document.querySelectorAll(".mdb-lane")].map((l) => l.getAttribute("data-lane")));
       for (const want of ["today", "inbox", "shelf", "nowplaying"]) if (!lanes.includes(want)) throw new Error(`Glance is missing the ${want} lane (has ${lanes.join(", ")})`);
-      // Lens Home is full screen: the window covers the whole monitor (docs/plans/lens-home.md).
-      const fit = await dash.evaluate(() => ({ w: window.innerWidth, h: window.innerHeight, sw: screen.width, sh: screen.height, glass: document.querySelector(".lnh-window")?.getAttribute("data-glass") }));
-      if (Math.abs(fit.w - fit.sw) > 2 || Math.abs(fit.h - fit.sh) > 2) throw new Error(`the Dashboard isn't full screen (${fit.w}x${fit.h} on a ${fit.sw}x${fit.sh} screen)`);
-      console.log(`note  magic-dashboard: full screen ${fit.w}x${fit.h}, glass ${fit.glass}`);
+      // Lens Home flies out of the orb as a panel under the Top Bar (topBar.homeFullScreen off,
+      // docs/plans/lens-home.md): at the top left, at most 1180×800, inside the screen.
+      const fit = await dash.evaluate(() => ({ w: window.innerWidth, h: window.innerHeight, x: window.screenX - screen.availLeft, y: window.screenY - screen.availTop, sw: screen.width, sh: screen.height, size: document.querySelector(".lnh-window")?.getAttribute("data-size"), glass: document.querySelector(".lnh-window")?.getAttribute("data-glass") }));
+      if (fit.size !== "panel") throw new Error(`Lens Home isn't laid out as the panel (data-size=${fit.size})`);
+      if (fit.w > 1182 || fit.h > 802 || fit.w < 300 || fit.h < 200 || fit.w > fit.sw || fit.h > fit.sh) throw new Error(`the Home panel is ${fit.w}x${fit.h} on a ${fit.sw}x${fit.sh} screen`);
+      console.log(`note  magic-dashboard: panel ${fit.w}x${fit.h} at ${fit.x},${fit.y} on ${fit.sw}x${fit.sh}, glass ${fit.glass}`);
       await shot(dash, "magic-dashboard");
 
       // Esc closes it.

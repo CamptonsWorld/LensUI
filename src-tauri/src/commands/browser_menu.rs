@@ -1,7 +1,8 @@
 //! Lens Browser's right-click menu rows that need Lens rather than the page
 //! (docs/plans/context-menu.md): Save link as / Save image as (into Downloads, shown in the
 //! downloads list), Copy image (decoded by Windows, put on the clipboard as a picture) and Paste
-//! (the clipboard's text handed to the page, which puts it in at the remembered caret).
+//! (the clipboard's text handed to the page, which puts it in at the remembered caret), and the
+//! clipboard text for Paste in Lens's own windows.
 
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -328,6 +329,13 @@ pub async fn browser_paste() -> Result<bool, String> {
         Ok(r.get("ok").and_then(serde_json::Value::as_bool).unwrap_or(false))
     })
     .await
+}
+
+/// Paste in Lens's own windows (src/menu/appMenu.ts): the clipboard's text, or `None` when it
+/// holds none. Read only when the person picks Paste.
+#[tauri::command]
+pub fn menu_clipboard_text() -> Option<String> {
+    clipboard_text()
 }
 
 #[cfg(windows)]

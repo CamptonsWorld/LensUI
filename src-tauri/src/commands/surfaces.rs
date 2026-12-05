@@ -165,6 +165,14 @@ pub(crate) fn note_hidden(label: &str) {
     g.get_or_insert_with(Default::default).insert(label.to_string(), std::time::Instant::now());
 }
 
+/// Drops the hide time for `label`, so the next click opens it (a close the person didn't make).
+pub(crate) fn forget_hidden(label: &str) {
+    let mut g = LAST_HIDE.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(m) = g.as_mut() {
+        m.remove(label);
+    }
+}
+
 /// True when `label` started hiding within the last `TOGGLE_CLOSE_MS`.
 pub(crate) fn hidden_just_now(label: &str) -> bool {
     let g = LAST_HIDE.lock().unwrap_or_else(|e| e.into_inner());
@@ -512,6 +520,130 @@ pub(crate) fn toggle_palette_anchored(app: AppHandle, state: State<AppState>, an
 
 static QS_LAST_TAB: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
+/// Hover-to-open for the Top Bar's Volume and Quick settings buttons (DESIGN.md §5.0.3). The page
+/// does the intent check (the pointer rests on the button) and reports here; Lens Core closes the
+/// flyout once the real cursor has been off both the button and the flyout for `QS_HOVER_GRACE_MS`,
+/// since the flyout is its own window and only Core sees the cursor over both.
+pub(crate) struct QsHover {
+    /// The open flyout came from a hover and hasn't been clicked: it closes when the pointer goes.
+    pub active: bool,
+    /// The pointer is on one of the hover buttons (as the Top Bar page reports).
+    pub on_button: bool,
+    /// Bumped by each hover open, so an older watcher stops.
+    pub generation: u64,
+}
+
+pub(crate) const QS_HOVER_GRACE_MS: u128 = 300;
+const QS_HOVER_TICK_MS: u64 = 60;
+
+static QS_HOVER: std::sync::Mutex<QsHover> =
+    std::sync::Mutex::new(QsHover { active: false, on_button: false, generation: 0 });
+
+pub(crate) fn qs_hover_state() -> std::sync::MutexGuard<'static, QsHover> {
+    QS_HOVER.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// True (and pins the flyout) when it is open from a hover.
+fn qs_hover_take_pin() -> bool {
+    let mut h = qs_hover_state();
+    std::mem::replace(&mut h.active, false)
+}
+
+/// Whether the hover-opened flyout should close now: off the button and off the flyout for longer
+/// than the grace period. `outside_ms` is how long the pointer has been off both.
+pub(crate) fn qs_hover_should_close(on_button: bool, over_flyout: bool, outside_ms: u128) -> bool {
+    !on_button && !over_flyout && outside_ms >= QS_HOVER_GRACE_MS
+}
+
+fn another_flyout_open(app: &AppHandle) -> bool {
+    ["palette", "widgets", "settings", "launcher", "overview"].iter().any(|l| {
+        app.get_webview_window(l)
+            .map(|w| w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false))
+            .unwrap_or(false)
+    })
+}
+
+fn cursor_over(app: &AppHandle, win: &tauri::WebviewWindow) -> bool {
+    let (Ok(c), Ok(p), Ok(sz)) = (app.cursor_position(), win.outer_position(), win.outer_size()) else {
+        return false;
+    };
+    c.x >= p.x as f64 && c.y >= p.y as f64 && c.x < (p.x + sz.width as i32) as f64 && c.y < (p.y + sz.height as i32) as f64
+}
+
+/// Marks the flyout as hover-opened and watches the cursor until it closes, is clicked, or hides.
+fn qs_hover_watch(app: &AppHandle) {
+    let generation = {
+        let mut h = qs_hover_state();
+        h.active = true;
+        h.on_button = true;
+        h.generation = h.generation.wrapping_add(1);
+        h.generation
+    };
+    let app = app.clone();
+    thread::spawn(move || {
+        let mut outside_since: Option<std::time::Instant> = None;
+        loop {
+            thread::sleep(Duration::from_millis(QS_HOVER_TICK_MS));
+            let on_button = {
+                let h = qs_hover_state();
+                if !h.active || h.generation != generation {
+                    return;
+                }
+                h.on_button
+            };
+            let Some(qs) = app.get_webview_window("quicksettings") else { return };
+            if !qs.is_visible().unwrap_or(false) || qs.is_minimized().unwrap_or(false) {
+                qs_hover_state().active = false;
+                return;
+            }
+            let over = cursor_over(&app, &qs);
+            let outside_ms = if on_button || over {
+                outside_since = None;
+                0
+            } else {
+                outside_since.get_or_insert_with(std::time::Instant::now).elapsed().as_millis()
+            };
+            if qs_hover_should_close(on_button, over, outside_ms) {
+                {
+                    let mut h = qs_hover_state();
+                    if !h.active || h.generation != generation {
+                        return;
+                    }
+                    h.active = false;
+                }
+                glide_hide_surface(&app, "quicksettings");
+                // A hover close isn't the person closing it: a click right after opens it again.
+                forget_hidden("quicksettings");
+                return;
+            }
+        }
+    });
+}
+
+/// From the Top Bar page: `over` when the pointer reaches a hover button, `open` once it has
+/// rested there, `leave` when it goes. From the Quick settings page: `pin` on any press inside it,
+/// so a flyout the person is using stays open like one they clicked open.
+#[tauri::command]
+pub(crate) fn qs_hover_cmd(
+    app: AppHandle,
+    state: State<AppState>,
+    phase: String,
+    tab: Option<String>,
+    section: Option<String>,
+) {
+    match phase.as_str() {
+        "over" => qs_hover_state().on_button = true,
+        "leave" => qs_hover_state().on_button = false,
+        "pin" => qs_hover_state().active = false,
+        "open" => {
+            let Some(tab) = tab.filter(|t| matches!(t.as_str(), "audio" | "quick")) else { return };
+            qs_hover_state().on_button = true;
+            open_quicksettings(app, state, tab, section, None, true);
+        }
+        _ => {}
+    }
+}
+
 /// The pill (CSS px inside its window) and pill width (logical px) of the Dock on `mon`, for a
 /// flyout that opens from it. Another display's own Dock reports its pill separately; the main
 /// Dock (or no Dock on that display) uses the main Dock's measurements.
@@ -530,13 +662,57 @@ pub(crate) fn open_quicksettings_tab_cmd(
     section: Option<String>,
     anchor: Option<String>,
 ) {
+    open_quicksettings(app, state, tab, section, anchor, false);
+}
+
+/// Opens Quick settings on `tab`. A click (`hover` false) toggles: the same tab closes it. A rest
+/// of the pointer on a Top Bar button (`hover` true, from `qs_hover_cmd`) only ever opens, without
+/// taking focus from the app in front, and never replaces another open flyout.
+fn open_quicksettings(
+    app: AppHandle,
+    state: State<AppState>,
+    tab: String,
+    section: Option<String>,
+    anchor: Option<String>,
+    hover: bool,
+) {
     let anchor_mode = anchor.unwrap_or_else(|| "top-right".into());
     let (retry_tab, retry_section, retry_anchor) =
         (tab.clone(), section.clone(), anchor_mode.clone());
     if let Some(qs) = ensure_window(&app, "quicksettings", move |a| {
         let st = a.state::<AppState>();
-        open_quicksettings_tab_cmd(a.clone(), st, retry_tab, retry_section, Some(retry_anchor))
+        open_quicksettings(a.clone(), st, retry_tab, retry_section, Some(retry_anchor), hover)
     }) {
+        let qs_open_now = qs.is_visible().unwrap_or(false) && !qs.is_minimized().unwrap_or(false);
+        if hover {
+            if qs_open_now {
+                // Already open (by hover or by a click): resting on the other button switches
+                // the tab in place; the same tab has nothing to do.
+                let mut last = QS_LAST_TAB.lock().unwrap_or_else(|e| e.into_inner());
+                if last.as_deref() != Some(tab.as_str()) {
+                    *last = Some(tab.clone());
+                    drop(last);
+                    let _ = app.emit(
+                        "lens://qs-tab",
+                        serde_json::json!({ "tab": tab, "section": section, "anchor": anchor_mode }),
+                    );
+                }
+                return;
+            }
+            if another_flyout_open(&app) {
+                return;
+            }
+        } else if qs_open_now && qs_hover_take_pin() {
+            // A click on the button of a flyout the hover just opened keeps it open (the person
+            // reached for it); the next click closes it.
+            *QS_LAST_TAB.lock().unwrap_or_else(|e| e.into_inner()) = Some(tab.clone());
+            let _ = qs.set_focus();
+            let _ = app.emit(
+                "lens://qs-tab",
+                serde_json::json!({ "tab": tab, "section": section, "anchor": anchor_mode }),
+            );
+            return;
+        }
         // A press on the button of an open panel closes it (any anchor): same tab → close, another
         // tab → switch to it. A press right after the panel hid itself on blur (the same click)
         // also counts as closing it, so it doesn't come straight back.
@@ -547,7 +723,10 @@ pub(crate) fn open_quicksettings_tab_cmd(
             *last = Some(tab.clone());
             same
         };
-        if (qs_open && (same_tab || anchor_mode == "bottom-right")) || (!qs_open && same_tab && hidden_just_now("quicksettings")) {
+        if !hover
+            && ((qs_open && (same_tab || anchor_mode == "bottom-right"))
+                || (!qs_open && same_tab && hidden_just_now("quicksettings")))
+        {
             if qs_open {
                 glide_hide_surface(&app, "quicksettings");
             }
@@ -602,7 +781,12 @@ pub(crate) fn open_quicksettings_tab_cmd(
             crate::app::place::place_window(&qs, x, y, qs_w, qs_h);
         }
 
-        glide_show_surface(&app, "quicksettings", true);
+        if hover {
+            qs_hover_watch(&app);
+        } else {
+            qs_hover_state().active = false;
+        }
+        glide_show_surface(&app, "quicksettings", !hover);
     }
     let _ = app.emit(
         "lens://qs-tab",
@@ -852,6 +1036,22 @@ mod toggle_tests {
         assert!(toggle_counts_as_close(TOGGLE_CLOSE_MS - 1));
         assert!(!toggle_counts_as_close(TOGGLE_CLOSE_MS));
         assert!(!toggle_counts_as_close(5_000));
+    }
+
+    #[test]
+    fn hover_flyout_closes_only_after_grace_off_button_and_flyout() {
+        assert!(!qs_hover_should_close(true, false, 10_000));
+        assert!(!qs_hover_should_close(false, true, 10_000));
+        assert!(!qs_hover_should_close(false, false, QS_HOVER_GRACE_MS - 1));
+        assert!(qs_hover_should_close(false, false, QS_HOVER_GRACE_MS));
+    }
+
+    #[test]
+    fn forget_hidden_lets_the_next_click_open() {
+        note_hidden("qs-hover-test");
+        assert!(hidden_just_now("qs-hover-test"));
+        forget_hidden("qs-hover-test");
+        assert!(!hidden_just_now("qs-hover-test"));
     }
 
     #[test]

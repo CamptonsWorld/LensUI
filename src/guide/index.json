@@ -6159,6 +6159,24 @@
    "source": "src/surfaces/ControlCenterSurface.tsx"
   },
   {
+   "id": "setting.dock.inline.full-screen-home",
+   "kind": "setting",
+   "title": "Full-screen Home",
+   "text": "",
+   "path": [
+    "Settings",
+    "Dock & Bar",
+    "Top Bar",
+    "Full-screen Home"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "dock",
+    "label": "Full-screen Home"
+   },
+   "source": "src/surfaces/ControlCenterSurface.tsx"
+  },
+  {
    "id": "setting.sessions.inline.choose-a-folder-theme",
    "kind": "setting",
    "title": "Choose a folder theme",

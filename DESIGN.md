@@ -276,6 +276,16 @@ Settings (from the gear, or anywhere, when it joins the Dock) and the Dock's sea
 - **The Dock never changes for a pop-out.** The search field lives at the top of the shelf, not in the Dock row; the search glass stays a normal Dock icon and lights while search is open. At the joint nothing fades: the Dock's fill, its joined border, its top highlight and its joined corners change in the frame the pop-out appears, and the Dock holds the joint until Settings has folded away (then its corners round softly). Anything that faded there showed as a light seam mid-animation.
 - **Checked by** `tools/robust/dock-layout.mjs` (every style and edge: opening search moves no icon and doesn't resize the Dock, the field sits in the shelf, no seam at the join), `tools/robust/dock-seam-motion.mjs` (every frame, slowed 10×, while opening, closing and toggling fast: no seam) and `src/__tests__/dockShelf.test.ts`.
 
+### 5.0.3 Top Bar Volume and Quick settings open on hover
+
+Resting the pointer on the Top Bar's Volume or gear button opens its flyout without a click (Campton, 2026-12-05). Passing over them on the way somewhere else never opens anything.
+
+- **Intent, then open.** The pointer has to stay on the button for 350 ms and be nearly still (under 7 px of movement per 100 ms check). Then the flyout opens on its usual glide (`--lens-ease-open`, `--lens-dur-open`), without taking focus from the app in front. Mouse only: pen and touch open by tap.
+- **Close when you leave.** It closes once the pointer has been off both the button and the flyout for 300 ms, on `--lens-ease-close` over `--lens-dur-close`. Moving from the button down into the flyout, or between Volume and the gear (which switches the tab in place), keeps it open.
+- **Using it pins it.** A press inside the flyout, or a click on its button, keeps it open like one opened by a click; it then closes the usual way (click away, Escape, or click the button again).
+- **Never over something else.** A hover doesn't open the flyout while Search, the Launcher, Settings, Widgets or Overview is open.
+- **Where.** The intent check is `src/topbar/hoverOpen.ts`; Lens Core's `qs_hover_cmd` (`commands/surfaces.rs`) opens it and watches the real cursor to close it, since the flyout is its own window. Checked by `src/__tests__/topbarHoverOpen.test.ts` and the Rust tests beside `qs_hover_should_close`.
+
 ### 5.0.1 Other motion tokens
 
 - **State and moves:** `--lens-ease-out` = `cubic-bezier(0.22, 1, 0.36, 1)` (fast, crisp start, silky stop, no overshoot) for changing state; `--lens-ease-in-out` for moving across the screen; `--lens-ease-spring` only for the release of a press (§5.2) and signature moments.

@@ -132,6 +132,7 @@ function TabRow({ t, active, p, nested }: { t: Tab; active: boolean; p: RowProps
   return (
     <div
       role="tab"
+      data-tab-id={t.id}
       aria-selected={active}
       aria-label={p.stack ? `${label}${sleeping ? ", sleeping" : ""}${mini ? ", in the mini player" : t.audible ? ", playing" : ""}` : undefined}
      
@@ -281,7 +282,8 @@ export function Sidebar(props: Props) {
     requestAnimationFrame(() => findRef.current?.focus());
   }, [props.findSignal]);
   const q = find.trim().toLowerCase();
-  const match = (t: Tab) => !q || tabLabel(t).toLowerCase().includes(q) || hostOf(t.url).includes(q);
+  // The page on screen always stays listed, whatever the filter says.
+  const match = (t: Tab) => !q || t.id === s.activeTab || tabLabel(t).toLowerCase().includes(q) || hostOf(t.url).includes(q);
 
   const sections = useMemo(() => tabSections(m.loose.filter(match), prefs.group, now), [m.loose, prefs.group, now, q]); // eslint-disable-line react-hooks/exhaustive-deps
   const duplicates = duplicateTabs(s).length;
@@ -302,7 +304,8 @@ export function Sidebar(props: Props) {
     if (id) { arm(); props.onDrop(id, null, null); }
   };
   const foldersShown = m.folders.filter((f) => !q || f.tabs.some(match) || f.folder.name.toLowerCase().includes(q));
-  const tabCount = m.loose.length + m.folders.reduce((n, f) => n + f.tabs.length, 0);
+  // Counts the pinned tiles too, so a pinned page on screen never reads "Tabs 0".
+  const tabCount = m.pinned.length + m.loose.length + m.folders.reduce((n, f) => n + f.tabs.length, 0);
 
   // ---- Icons only: a narrow stack of tiles ----
   if (stack) {
@@ -345,11 +348,11 @@ export function Sidebar(props: Props) {
           </div>
           <div className="lb-folders" aria-label="Folders">
             {m.folders.map(({ folder, tabs }) => (
-              <div key={folder.id} className="lb-folder" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { const id = e.dataTransfer.getData("text/lens-tab"); if (id) { e.stopPropagation(); arm(); props.onDrop(id, null, folder.id); } }}>
+              <div key={folder.id} data-folder-id={folder.id} className="lb-folder" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { const id = e.dataTransfer.getData("text/lens-tab"); if (id) { e.stopPropagation(); arm(); props.onDrop(id, null, folder.id); } }}>
                 <button data-weight="light" className="lb-stile lb-folder-head" aria-expanded={!folder.collapsed} aria-label={`Folder ${folder.name}, ${tabs.length} tabs`} onClick={() => { arm(); p.onToggleFolder(folder.id); }}>
                   <FolderIcon size={15} />
                 </button>
-                {!folder.collapsed ? tabs.map((t) => <TabRow key={t.id} t={t} active={t.id === s.activeTab} p={p} nested />) : null}
+                {(folder.collapsed ? tabs.filter((t) => t.id === s.activeTab) : tabs).map((t) => <TabRow key={t.id} t={t} active={t.id === s.activeTab} p={p} nested />)}
               </div>
             ))}
           </div>
@@ -366,13 +369,12 @@ export function Sidebar(props: Props) {
     <nav className="lb-side is-home" aria-label="Tabs and spaces">
       <div className="lb-side-top" data-tauri-drag-region>
         <div className="lb-hspace-wrap">
-          {/* One space: just the Lens mark, and the rest of the row is free to drag the window by.
-              The space's name ("From Google Chrome" after an import) shows only once there are two. */}
-          <button data-weight="medium" className={`lb-space-btn lb-hspace${s.spaces.length > 1 ? "" : " is-solo"}`} aria-label={`Space: ${space?.name ?? "Space"}. Switch space`} aria-haspopup="menu" aria-expanded={spaceMenu} onClick={() => setSpaceMenu((o) => !o)}>
+          {/* Just the Lens mark (2026-12-05, Campton: the top left should say nothing, never another
+              browser's name). With two spaces a chevron opens the switcher, which names them. */}
+          <button data-weight="medium" className={`lb-space-btn lb-hspace${s.spaces.length > 1 ? "" : " is-solo"}`} aria-label={`Space: ${spaceLabel(space?.name)}. Switch space`} aria-haspopup="menu" aria-expanded={spaceMenu} onClick={() => setSpaceMenu((o) => !o)}>
             <LensLogo size={26} />
             {s.spaces.length > 1 ? (
               <>
-                <span className="lb-space-name">{spaceLabel(space?.name)}</span>
                 <ChevronDown size={14} className={`lb-dim${spaceMenu ? " is-up" : ""}`} />
               </>
             ) : null}
@@ -381,7 +383,7 @@ export function Sidebar(props: Props) {
             <div className="lb-space-menu" role="menu" aria-label="Spaces" onKeyDown={(e) => e.key === "Escape" && setSpaceMenu(false)}>
               {s.spaces.map((sp) => (
                 <button data-weight="light" key={sp.id} role="menuitemradio" aria-checked={sp.id === s.activeSpace} className={sp.id === s.activeSpace ? "is-on" : ""} onClick={() => { setSpaceMenu(false); p.onSpace(sp.id); }}>
-                  <span className="lb-tab-title">{sp.name}</span>
+                  <span className="lb-tab-title">{spaceLabel(sp.name)}</span>
                   {sp.locked ? <Lock size={12} className="lb-dim" aria-label="Locked" /> : null}
                 </button>
               ))}
@@ -432,7 +434,7 @@ export function Sidebar(props: Props) {
           {m.pinned.length || pins.length ? (
             <div className="lb-htiles" aria-label="Apps and pinned">
               {m.pinned.map((t) => (
-                <Tile key={t.id} url={t.url} title={t.title} label={tileLabel(tabLabel(t))} active={t.id === s.activeTab} onClick={() => p.onActivate(t.id)} onAux={() => p.onPin(t.id, false)} />
+                <Tile key={t.id} url={t.url} title={t.title} label={tileLabel(tabLabel(t))} active={t.id === s.activeTab} onClick={() => p.onActivate(t.id)} onAux={() => p.onClose(t.id)} />
               ))}
               {pins.map((b) => (
                 <Tile key={b.id} url={b.url} title={b.title} label={tileLabel(b.title || hostOf(b.url))} onClick={(e) => p.onOpenUrl(b.url, e.ctrlKey || e.metaKey)} onAux={() => p.onOpenUrl(b.url, true)} />
@@ -486,11 +488,14 @@ export function Sidebar(props: Props) {
             {/* Folders are boxed groups. Drop a tab on one to file it. */}
             <div className="lb-folders" aria-label="Folders">
               {foldersShown.map(({ folder, tabs, badges }) => {
-                const shown = q ? tabs.filter(match) : tabs;
-                const open = !folder.collapsed || (!!q && shown.length > 0);
+                const filtered = q ? tabs.filter(match) : tabs;
+                const open = !folder.collapsed || (!!q && filtered.length > 0);
+                // A collapsed folder still shows the page on screen, alone.
+                const shown = open ? filtered : tabs.filter((t) => t.id === s.activeTab);
                 return (
                   <div
                     key={folder.id}
+                    data-folder-id={folder.id}
                     className="lb-folder"
                     onDragOver={(e) => { e.preventDefault(); e.currentTarget.classList.add("is-drop"); }}
                     onDragLeave={(e) => e.currentTarget.classList.remove("is-drop")}
@@ -507,7 +512,7 @@ export function Sidebar(props: Props) {
                       {badges ? <span className="lb-pill">approve</span> : null}
                       <span className="lb-hcount lb-push">{tabs.length}</span>
                     </button>
-                    {open ? shown.map((t) => <TabRow key={t.id} t={t} active={t.id === s.activeTab} p={p} nested />) : null}
+                    {shown.map((t) => <TabRow key={t.id} t={t} active={t.id === s.activeTab} p={p} nested />)}
                   </div>
                 );
               })}
@@ -551,7 +556,7 @@ export function Sidebar(props: Props) {
           the Lens Store and settings. Downloads appears only while something is downloading or a
           finished file hasn't been looked at yet. */}
       <div className="lb-side-foot lb-hfoot">
-        <FootBtn label={`You and your space: ${space?.name ?? "Space"}`} on={props.onProfile ? props.settings === "you" : spaceMenu} onClick={props.onProfile ?? (() => setSpaceMenu((o) => !o))}><CircleUserRound size={17} /></FootBtn>
+        <FootBtn label={`You and your space: ${spaceLabel(space?.name)}`} on={props.onProfile ? props.settings === "you" : spaceMenu} onClick={props.onProfile ?? (() => setSpaceMenu((o) => !o))}><CircleUserRound size={17} /></FootBtn>
         <FootBtn label="Start page" on={!!props.atStart} onClick={props.onHome ?? p.onNewTab}><House size={16} />{props.atStart ? <span className="lb-tab-mark is-foot" aria-hidden /> : null}</FootBtn>
         {props.onStore ? <FootBtn label="Lens Store: apps, plugins, games, wallpapers and themes" on={!!props.storeOpen} onClick={props.onStore}><Store size={16} /></FootBtn> : null}
         {props.downloadsWaiting ? (
@@ -603,8 +608,11 @@ function Tile({ url, title, label, active, onClick, onAux }: { url: string; titl
   );
 }
 
-/** A space's name for the top-left dropdown: an import's "From Google Chrome" reads "Google Chrome". */
+/** A space's name as Lens shows it: never another browser's name. An import's "From Google Chrome"
+ *  reads "Imported", and an Arc space "Arc · Work" reads "Work". */
 export function spaceLabel(name: string | undefined): string {
   const n = (name ?? "").trim();
-  return (/^from\s+(.+)$/i.exec(n)?.[1] ?? n) || "Space";
+  if (/^from\s+\S/i.test(n)) return "Imported";
+  const arc = /^(?:arc|google chrome|chrome|microsoft edge|edge|brave|firefox|opera|vivaldi|safari)\s+·\s+(.+)$/i.exec(n);
+  return (arc?.[1] ?? n).trim() || "Space";
 }

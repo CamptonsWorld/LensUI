@@ -39,6 +39,11 @@ const LensAppsLazy = React.lazy(() => import("../apps/LensApps").then((m) => ({ 
 export const GLASS_EVENT = "lens://dashboard-glass";
 
 export const OPEN_EVENT = "lens://dashboard-open";
+/** "panel" (flies out of the orb under the Top Bar) or "full" (the whole monitor; topBar.homeFullScreen). */
+export const SIZE_EVENT = "lens://dashboard-size";
+export type HomeSize = "panel" | "full";
+/** How long the page's settle-in runs after an open (the window's flyout is ~180 ms). */
+const FLY_MS = 420;
 const CALENDAR_KEY = "lens_calendar_events_v1";
 
 /** The real readers: local Lens commands and the calendar's own storage. */
@@ -59,6 +64,9 @@ export const lensReaders: Readers = {
 };
 
 const hide = (reason: string) => retryOnce(() => invoke("dashboard_hide", { reason }), "Dashboard", "close");
+/** The page lost the focus: Lens closes Home only if another app really is in front (a Lens
+ * surface stepping in front, or Windows refusing to bring Home forward, keeps it open). */
+const blurred = () => void invoke("dashboard_blurred").catch(logFail("Dashboard", "check where the focus went"));
 
 
 /** What opening a card does. Every action stays inside Lens. */
@@ -179,7 +187,16 @@ export const DashboardWindow: React.FC = () => {
   const [section, setSection] = useState<HomeSection>("home");
   const [storeSection, setStoreSection] = useState<StoreSectionId>("overview");
   const [glass, setGlass] = useState(false);
+  const [size, setSize] = useState<HomeSize>("panel");
+  const [flying, setFlying] = useState(false);
   const now = useTick("minute");
+
+  // Panel or full screen, as Lens placed the window for this open.
+  useEffect(() => {
+    void invoke<HomeSize>("dashboard_size").then((v) => setSize(v === "full" ? "full" : "panel")).catch(quiet);
+    const un = listen<HomeSize>(SIZE_EVENT, (e) => setSize(e.payload === "full" ? "full" : "panel"));
+    return () => void un.then((f) => f()).catch(quiet);
+  }, []);
 
   // Frosted glass when Windows applied it; solid Obsidian otherwise. Asked on load too, in case
   // the first open's event came before this page was listening.
@@ -209,6 +226,7 @@ export const DashboardWindow: React.FC = () => {
   const painted = useRef(false);
   const focused = useRef(true);
   const graceTimer = useRef<number | null>(null);
+  const flyTimer = useRef<number | null>(null);
   const markOpened = useCallback(() => {
     openedAt.current = Date.now();
     painted.current = false;
@@ -217,9 +235,12 @@ export const DashboardWindow: React.FC = () => {
     if (graceTimer.current) window.clearTimeout(graceTimer.current);
     graceTimer.current = window.setTimeout(() => {
       graceTimer.current = null;
-      if (!focused.current) void hide("focus moved to another window while it was opening");
+      if (!focused.current) blurred();
     }, OPEN_GRACE_MS);
     document.documentElement.dataset.dashboardOpened = String(openedAt.current);
+    setFlying(true);
+    if (flyTimer.current) window.clearTimeout(flyTimer.current);
+    flyTimer.current = window.setTimeout(() => setFlying(false), FLY_MS);
   }, []);
 
   // Rebuild on every open (and once on first load).
@@ -260,7 +281,7 @@ export const DashboardWindow: React.FC = () => {
     getCurrentWindow()
       .onFocusChanged(({ payload }) => {
         focused.current = payload;
-        if (!payload && blurCloses(Date.now(), openedAt.current, painted.current)) void hide("focus moved to another window");
+        if (!payload && blurCloses(Date.now(), openedAt.current, painted.current)) blurred();
       })
       .then((f) => (un = f))
       .catch(logFail("Dashboard", "watch for focus leaving the window"));
@@ -316,7 +337,7 @@ export const DashboardWindow: React.FC = () => {
   ) : null;
 
   return (
-    <div className="mdb-window lnh-window" data-seq={seq} data-glass={glass ? "on" : "off"}>
+    <div className="mdb-window lnh-window" data-seq={seq} data-glass={glass ? "on" : "off"} data-size={size} data-flying={flying ? "1" : undefined}>
       <LensHome
         seq={seq}
         now={now}

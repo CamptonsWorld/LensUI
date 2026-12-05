@@ -411,6 +411,9 @@ pub struct TopBarConfig {
     /// The see-through ring around the pointer while clicks pass through the bar. Never drawn
     /// while Windows' "Transparency effects" is off, whatever this says.
     pub pointer_halo: bool,
+    /// Lens Home (the orb's Dashboard) over the whole screen. Off: it flies out of the orb as a
+    /// large panel under the Top Bar, leaving the Dock and the rest of the screen in view.
+    pub home_full_screen: bool,
 }
 
 impl Default for TopBarConfig {
@@ -424,6 +427,7 @@ impl Default for TopBarConfig {
             floating: false,
             show_media_controls: true,
             pointer_halo: true,
+            home_full_screen: false,
         }
     }
 }
