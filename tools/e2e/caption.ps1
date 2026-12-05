@@ -24,7 +24,9 @@
 # where a sample is stale when the overlay is visible but not flush with the window's top-right
 # corner (1 px tolerance for the border inset), not directly above it in the stack, or its window
 # is gone; `maxStaleMs` is the longest run of stale samples and `settleMs` how long after the
-# motion ended the overlay was back in place (-1: never, within the watch).
+# motion ended the overlay was back in place (-1: never, within the watch). `firstBackMs` is when
+# it was first back in place after the motion (it can step aside again later, when the app repaints
+# its title bar) and `endTick` the motion's end on Windows' tick clock (the engine trace's clock).
 #   movewatch HWND DX DY STEPS  -> moves the window by code (SetWindowPos), one step a frame
 #   sizewatch HWND DW DH STEPS  -> resizes it by code, one step a frame
 #   dragwatch HWND DX DY STEPS  -> drags its title bar with the real mouse (a plain caption point
@@ -200,7 +202,7 @@ public static class Cap {
     public IntPtr T;
     public IntPtr Ov;
     public int Samples, Stale, Shown;
-    public double MaxStale, StaleSince = -1, MotionEnd = -1, Settle = -1;
+    public double MaxStale, StaleSince = -1, MotionEnd = -1, Settle = -1, FirstBack = -1;
     public bool EndShown;
     public string FirstStale = "";
     public System.Diagnostics.Stopwatch Sw = System.Diagnostics.Stopwatch.StartNew();
@@ -224,14 +226,15 @@ public static class Cap {
       } else StaleSince = -1;
       bool good = vis && !stale;
       if (MotionEnd >= 0 && Settle < 0 && good) Settle = now - MotionEnd;
+      if (MotionEnd >= 0 && FirstBack < 0 && good) FirstBack = now - MotionEnd;
       if (MotionEnd >= 0 && !good) Settle = -1;
       EndShown = good;
     }
     public void For(double ms) { double end = Sw.Elapsed.TotalMilliseconds + ms; while (Sw.Elapsed.TotalMilliseconds < end) { Sample(); System.Threading.Thread.Sleep(1); } }
-    public void End() { MotionEnd = Sw.Elapsed.TotalMilliseconds; Settle = -1; }
+    public void End() { MotionEnd = Sw.Elapsed.TotalMilliseconds; Settle = -1; FirstBack = -1; }
     public ulong Tick0 = GetTickCount64();
     public string Json(string extra) {
-      return "{\"tick0\":" + Tick0 + ",\"tick1\":" + GetTickCount64() + ",\"samples\":" + Samples + ",\"stale\":" + Stale + ",\"shown\":" + Shown + ",\"maxStaleMs\":" + (int)Math.Ceiling(MaxStale) + ",\"settleMs\":" + (int)Settle + ",\"endShown\":" + (EndShown ? "true" : "false") + ",\"firstStale\":\"" + FirstStale + "\"" + extra + "}";
+      return "{\"tick0\":" + Tick0 + ",\"tick1\":" + GetTickCount64() + ",\"samples\":" + Samples + ",\"stale\":" + Stale + ",\"shown\":" + Shown + ",\"maxStaleMs\":" + (int)Math.Ceiling(MaxStale) + ",\"settleMs\":" + (int)Settle + ",\"firstBackMs\":" + (int)FirstBack + ",\"endTick\":" + (MotionEnd < 0 ? 0 : Tick0 + (ulong)MotionEnd) + ",\"endShown\":" + (EndShown ? "true" : "false") + ",\"firstStale\":\"" + FirstStale + "\"" + extra + "}";
     }
   }
   static Watch Start(IntPtr t) { timeBeginPeriod(1); var w = new Watch(); w.T = t; w.Ov = OverlayOf(t); w.For(150); return w; }
@@ -284,7 +287,9 @@ public static class Cap {
       w.For(200);
       keybd_event(0x1B, 0, 0, IntPtr.Zero); keybd_event(0x1B, 0, 2, IntPtr.Zero); // dismiss Snap Assist
     }
-    w.End(); w.For(1500);
+    // 2 s, not 1.5: browsers and VS Code repaint their title bar up to ~1.3 s after a maximise
+    // (the buttons step aside and come back); the watch must see them come back.
+    w.End(); w.For(2000);
     return w.Json("");
   }
   public static string ZWatch(IntPtr t, IntPtr other) {
