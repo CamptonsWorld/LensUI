@@ -26,12 +26,11 @@
 .lb-root .lb-top .lb-addr { height: 34px; margin: 0 12px; padding: 0 6px 0 14px; border-radius: 12px; font-size: 14px; }
 .lb-root .lb-top .lb-addr input { font-size: 14px; }
 .lb-root .lb-top { gap: 6px; padding: 0 12px; }
-.lb-root:not(.no-side) .lb-page {
-  margin: 0 8px 8px 0;
-  border-radius: 12px;
-  box-shadow: 0 0 0 1px var(--lb-key-edge);
-}
-.lb-root.no-side .lb-page { margin: 0 8px 8px; border-radius: 12px; box-shadow: 0 0 0 1px var(--lb-key-edge); }
+/* The page runs to the window's bottom and right edges (2026-12-05, Campton: no frame along the
+   bottom or the right). Only the corner beside the pane is rounded, and no hairline is drawn. */
+.lb-root .lb-page { margin: 0; border-radius: 0; box-shadow: none; }
+.lb-root:not(.no-side) .lb-page { border-top-left-radius: 12px; }
+.lb-root:not(.no-side).lb-side-right .lb-page { border-top-left-radius: 0; border-top-right-radius: 12px; }
 .lb-top > .lb-icon-btn { color: var(--lens-fg-strong, var(--lens-fg)); }
 .lb-top > .lb-icon-btn svg { stroke-width: 2.25; }
 .lb-top > .lb-icon-btn:disabled { opacity: 0.4; }

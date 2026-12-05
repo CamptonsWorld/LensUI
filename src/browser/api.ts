@@ -99,7 +99,7 @@ export interface SidebarPrefs {
   home?: boolean;
 }
 
-export const DEFAULT_SIDEBAR: SidebarPrefs = { width: 248, mode: "full", side: "left", group: "time", showChats: true, showMedia: true, showSpaces: true, home: false };
+export const DEFAULT_SIDEBAR: SidebarPrefs = { width: 272, mode: "full", side: "left", group: "time", showChats: true, showMedia: true, showSpaces: true, home: false };
 export const SIDEBAR_WIDTH = { min: 200, max: 380 } as const;
 
 export interface BrowserAi {

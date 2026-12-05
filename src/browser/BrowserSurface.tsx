@@ -43,6 +43,8 @@ import { TranscriptPanel, type TranscriptSeed } from "./TranscriptPanel";
 import { loadChats, newChatId, saveChats, upsertChat, type StoredChat } from "./chats";
 import "./Browser.css";
 import "./frameLook.css";
+import "./bolder.css";
+import { HoverTips } from "./HoverTips";
 import { dragToMove } from "./dragToMove";
 import { isStoreSection, type StoreSectionId } from "../store/sections";
 import { STORE_EVENT, takePendingStore } from "../shell/openStore";
@@ -1163,6 +1165,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       style={rootStyle}
       data-lb-scheme={appearance.scheme}
     >
+      <HoverTips root={rootRef} />
       {sideOpen && !horizontal ? (
         <Sidebar
           corner={corner("side")}
