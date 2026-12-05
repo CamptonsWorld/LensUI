@@ -107,11 +107,14 @@ for (const preset of (process.env.PARITY_PRESETS || "obsidian,alabaster-daylight
 
   // Empty space: nothing fits, so no menu (and WebView2's own is cancelled).
   await pg.evaluate(() => getSelection().removeAllRanges());
-  const p2 = pg.evaluate(() => new Promise((res) => { addEventListener("contextmenu", (e) => setTimeout(() => res(e.defaultPrevented), 0), { once: true }); setTimeout(() => res("no event"), 4000); }));
+  // Listen first and wait for that to land: a listener set up alongside the click can miss it.
+  await pg.evaluate(() => { window.__amCancelled = "no event"; addEventListener("contextmenu", (e) => setTimeout(() => (window.__amCancelled = e.defaultPrevented), 0), { once: true }); });
   await pg.mouse.click(1000, 700, { button: "right" });
-  const cancelled = await p2;
+  await pg.waitForFunction(() => window.__amCancelled !== "no event", null, { timeout: 4000 }).catch(() => {});
+  const cancelled = await pg.evaluate(() => window.__amCancelled);
   await pg.waitForTimeout(300);
-  check(`${preset}: empty space opens no menu and cancels the stray one`, cancelled === true && !(await pg.locator(".lens-app-menu").isVisible().catch(() => false)));
+  const shown = await pg.locator(".lens-app-menu").isVisible().catch(() => false);
+  check(`${preset}: empty space opens no menu and cancels the stray one`, cancelled === true && !shown, JSON.stringify({ cancelled, shown }));
   check(`${preset}: no page errors`, errors.length === 0, errors.join(" | "));
   await pg.close();
 }
