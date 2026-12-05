@@ -224,6 +224,7 @@ A subtree that paints its own accent or scheme computes its own tokens and write
 | **Main action** | `.is-primary` | The accent fill (`--lens-accent-fill` / `--lens-on-accent-fill`, monochrome ink by default). One per view. | Same. |
 | **Toggle** | `aria-pressed="true"` or `.is-on` | | Stays pressed in (inner shade, a step darker) with its icon in `--lens-accent-ui`, so on and off read by shape as well as colour. |
 | **Quiet** | `.is-quiet` | No fill at rest; raises on hover. For dense rows of secondary actions (a player bar, a toolbar). | Toggles still show pressed in. |
+| **Pane key** | `.lens-key` | The look of the picked row in a left pane (the Dashboard rail, Lens Browser's sidebar), and the standard for action buttons and tiles inside a page: Get, Add, Update, Turn on, Browse tiles, cards you press. Solid face one step above the surface (`--lens-key-face`), hairline, faint top highlight, 1px lip (`--lens-key-lift`), a 10-12px corner rather than a pill, full-strength bold text (Campton 2026-12-05: "the same design type as the left side pane options"). The store wears it through `src/apps/keys.css`. | The press system sinks it. The one main state (an installed app's Open, a plugin that is on) keeps the accent fill on the same shape. |
 | **Input** | `.lens-pill-input` | The opposite of a button: a dark rounded pill recessed into the surface (inner shadow along the top), 36px / 28px. Text fields, selects and search boxes. | Focus ring only. |
 
 Rules:

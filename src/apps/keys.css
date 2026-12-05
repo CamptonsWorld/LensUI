@@ -1,0 +1,57 @@
+/* The store's buttons are pane keys (DESIGN.md §4.2, src/styles/raised.css): Get, Add, Update and
+   Turn on, and the Browse tiles, wear the same face as the picked row in the left pane. The one
+   main state keeps its accent fill (Open on an installed app, a plugin that is on). Loaded last.
+   The key tokens come from raised.css; the store sets its own copy so it also looks right where
+   raised.css isn't loaded (the site, the parity gallery). */
+.la {
+  --la-key-face: var(--lens-key-face, color-mix(in srgb, var(--lens-bg-elevated, #18181b), rgb(var(--lens-ink, 255 255 255)) 9%));
+  --la-key-face-hover: var(--lens-key-face-hover, color-mix(in srgb, var(--lens-bg-elevated, #18181b), rgb(var(--lens-ink, 255 255 255)) 14%));
+  --la-key-edge: var(--lens-key-edge, rgb(var(--lens-ink, 255 255 255) / 0.11));
+  --la-key-lift: var(--lens-key-lift, inset 0 1px 0 rgb(255 255 255 / 0.07), 0 1px 0 rgb(0 0 0 / 0.5));
+}
+.la-pill:not(.la-pill-run):not(.la-pill-on):not(.la-pill-queued):not(.la-pill-running) {
+  border-radius: 10px;
+  background: var(--la-key-face);
+  box-shadow: 0 0 0 1px var(--la-key-edge), var(--la-key-lift);
+  color: var(--lens-fg-strong, var(--lens-fg));
+}
+.la-pill:not(.la-pill-run):not(.la-pill-on):not(.la-pill-queued):not(.la-pill-running):hover {
+  background: var(--la-key-face-hover);
+}
+.la-pill-retry:not(.la-pill-run) {
+  color: var(--lens-danger, #fb7185);
+}
+.la-pill-run,
+.la-pill-on {
+  border-radius: 10px;
+  box-shadow: var(--la-key-lift);
+}
+.la-browse-tile {
+  border: 0;
+  background: var(--la-key-face);
+  box-shadow: 0 0 0 1px var(--la-key-edge), var(--la-key-lift);
+}
+.la-browse-tile:hover {
+  border: 0;
+  background: var(--la-key-face-hover);
+}
+.la-browse-tile .la-browse-icon {
+  border: 0;
+  background: transparent;
+}
+.la-browse-label,
+.la-browse-tile .la-num {
+  color: var(--lens-fg-strong, var(--lens-fg));
+}
+.la-browse-label {
+  font-weight: 700;
+}
+
+/* Your own picture for an app (PicturePicker.tsx). */
+.la-picture { display: flex; flex-direction: column; gap: 8px; margin: -4px 0 4px; }
+.la-picture.is-empty { padding: 16px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--la-key-edge); }
+.la-picture-keys { display: flex; flex-wrap: wrap; gap: 8px; }
+.la-picture-key { background: var(--la-key-face); box-shadow: 0 0 0 1px var(--la-key-edge), var(--la-key-lift); border: 0; border-radius: 10px; color: var(--lens-fg-strong, var(--lens-fg)); cursor: pointer; }
+.la-picture-key:hover { background: var(--la-key-face-hover); }
+.la-picture-key { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 14px; font: inherit; font-size: 12.5px; font-weight: 700; }
+.la-picture-note { margin: 0; font-size: 13px; font-weight: 600; color: var(--lens-fg); }

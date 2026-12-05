@@ -4,6 +4,7 @@ import { useEffect, useRef, type CSSProperties } from "react";
 import { oops } from "../ui/oops";
 import { openLink } from "./api";
 import { Gallery } from "./Gallery";
+import { PicturePicker } from "./PicturePicker";
 import { creditFor, licenceInfo, NOT_AFFILIATED } from "./licence";
 import { LicenceChip, Pill } from "./pieces";
 import type { Catalog, CatalogApp } from "./types";
@@ -110,6 +111,7 @@ export function Detail({
         </div>
       </div>
       <Gallery app={app} live={live} start={shot} />
+      <PicturePicker app={app} />
       <div className="la-detail-grid">
         <section className="la-section">
           <div className="la-label">Why we picked it</div>

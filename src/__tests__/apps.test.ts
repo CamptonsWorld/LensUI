@@ -173,12 +173,22 @@ describe("media", () => {
       expect(isHttpsUrl(m.sourceUrl)).toBe(true);
     }
   });
-  test("media is pinned to a commit in the project's own repo", () => {
+  test("media is pinned to a commit in the project's own repo, or listed there", () => {
     let n = 0;
+    const PINNED = /^https:\/\/raw\.githubusercontent\.com\/([^/]+\/[^/]+)\/([0-9a-f]{40})\//;
     for (const a of catalog.apps) {
+      if (a.media.icon) expect(a.media.icon).toMatch(PINNED);
+      // Screenshots on the project's own site are fine when the project lists them itself, in a
+      // file of its repo pinned to a commit (its AppStream metainfo or README).
+      const listing = a.media.listing;
+      if (listing) {
+        expect(listing).toMatch(PINNED);
+        expect(listing.toLowerCase()).toMatch(/(metainfo|appdata)\.xml(\.in)*$|readme\.md$/);
+        const repo = listing.match(PINNED)![1].toLowerCase();
+        expect(a.media.sourceUrl.toLowerCase()).toContain(repo.split("/")[1].replace(/\.launcher$/, ""));
+      }
       for (const u of [a.media.icon, ...a.media.screenshots].filter(Boolean) as string[]) {
-        const m = u.match(/^https:\/\/raw\.githubusercontent\.com\/([^/]+\/[^/]+)\/([0-9a-f]{40})\//);
-        expect(m).not.toBeNull();
+        if (!listing || u.startsWith("https://raw.githubusercontent.com/")) expect(u).toMatch(PINNED);
         n++;
       }
     }

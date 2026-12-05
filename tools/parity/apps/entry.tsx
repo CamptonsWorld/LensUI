@@ -121,6 +121,12 @@ function props(): LensAppsProps {
       return { demo: { ...base, shot: 1 }, initialApp: "artcraft" };
     case "detail-freeware":
       return { demo: base, initialApp: "obsidian" };
+    case "detail-nopics":
+      // A project that publishes no screenshots: the page offers "Choose a picture".
+      return { demo: base, initialApp: "7zip" };
+    case "detail-appflowy":
+      // Screenshots found this wave (from the project's own listing).
+      return { demo: base, initialApp: "appflowy" };
     default:
       return { demo: apps, pluginsDemo: { installed: pluginsHome } };
   }
