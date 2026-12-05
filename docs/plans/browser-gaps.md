@@ -42,3 +42,9 @@ Next (ranked by the Fable pass):
 6. Glance and split partner have no clear mark in the pane/row.
 7. Address bar keeps the old tab's address while the new tab page is up.
 8. Then find in page, page right-click basics, fullscreen, delete a space, back/forward across sleep.
+
+## 2026-12-05 night: gap batch 2
+
+Done: Ctrl+J opens Downloads (Lens chat moved to Ctrl+Shift+L); Ctrl+PgUp/PgDn, Alt+D, F6, F11, Ctrl+Shift+R/Ctrl+F5, Ctrl+Shift+Delete work in the frame and on pages; a bookmark tile switches to its page when it is already open; a tab dragged to the right lands where it was dropped (the old index counted the dragged tab itself); the address bar is empty while the new tab page is up.
+
+Still open: Ctrl+P (needs WebView2 print), F3/Ctrl+G find next, Ctrl+N (one window today), a pinned tile keeping its pinned address, Glance and split marks, then find in page, page right-click basics, delete a space, back/forward across sleep.

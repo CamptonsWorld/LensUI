@@ -34,7 +34,7 @@ import { BookmarksPanel } from "./BookmarksPanel";
 import { CustomisePanel } from "./CustomisePanel";
 import { ImportPanel, type ImportSeed } from "./ImportPanel";
 import { DownloadsPanel, HistoryPanel } from "./Lists";
-import { breadcrumb, classifyAddress, dropIndex, hostOf } from "./model";
+import { breadcrumb, classifyAddress, dropIndex, hostOf, openTabFor } from "./model";
 import { cycleTab, goesToNewTab, IDLE_NAV, navFromStatus, tabAt, zoomStep, type NavState, type PageStatus } from "./nav";
 import { SearchBox, SuggestList, useOmnibox } from "./SearchBox";
 import { ErrorPage, ReaderPage, StartPage, type ReaderSeed } from "./Pages";
@@ -54,6 +54,7 @@ import { StoreBoundary } from "./StoreBoundary";
 import { SettingsPage } from "./settings/SettingsPage";
 import { paneFor, type PaneId } from "./settings/panes";
 import { oops, quiet } from "./oops";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { toastBus } from "../ui/toastBus";
 import { magicCapture } from "./api";
 import { askSummary, gateFor, isMagicEvent, planFor, type MagicEvent, type MagicPlan } from "./magicSnip";
@@ -155,7 +156,7 @@ function forgetLocal(p: SitePermissions, origin: string, kind: PermissionKind | 
 /** Shortcuts the frame handles itself (the page agent forwards the same set while a page has focus). */
 const FRAME_KEYS = new Set([
   "ctrl+l", "ctrl+t", "ctrl+w", "ctrl+f", "ctrl+j", "ctrl+shift+t", "ctrl+d", "ctrl+shift+k", "ctrl+shift+a", "ctrl+tab", "ctrl+shift+tab", "ctrl+h", "ctrl+r",
-  "ctrl+shift+s", "ctrl+shift+x",
+  "ctrl+shift+s", "ctrl+shift+x", "ctrl+shift+l", "ctrl+shift+r", "ctrl+pageup", "ctrl+pagedown", "ctrl+shift+delete",
   "ctrl+=", "ctrl++", "ctrl+shift++", "ctrl+shift+=", "ctrl+-", "ctrl+shift+_", "ctrl+0", "ctrl+1", "ctrl+2", "ctrl+3", "ctrl+4", "ctrl+5", "ctrl+6", "ctrl+7", "ctrl+8", "ctrl+9",
 ]);
 
@@ -193,6 +194,15 @@ const TYPEFACES: Record<Appearance["typeface"], string> = {
   mono: 'ui-monospace, "Cascadia Mono", Consolas, monospace',
   serif: '"Iowan Old Style", "Palatino Linotype", Georgia, serif',
 };
+
+/** The frame window, or null in the parity harness (no Tauri there). */
+function frameWindow() {
+  try {
+    return getCurrentWindow();
+  } catch {
+    return null;
+  }
+}
 
 /** Focuses the new tab page's search box once it has rendered (a few frames at most). */
 function focusStartSearch(tries = 8) {
@@ -430,7 +440,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           return v.state.folders.find((f) => !before.has(f.id))?.id ?? null;
         },
         moveToFolder: async (id, folderId) => {
-          const d = dropIndex(cur, null, folderId);
+          const d = dropIndex(cur, null, folderId, id);
           take(await tabMove(id, d.index, d.folder));
         },
       });
@@ -684,9 +694,24 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           setEditing(true);
           window.setTimeout(() => addrRef.current?.focus(), 0);
           break;
+        case "alt+d":
+        case "f6":
+          openAddress();
+          break;
+        case "f11": {
+          const w = frameWindow();
+          if (w) void w.isFullscreen().then((on) => w.setFullscreen(!on)).catch(quiet);
+          break;
+        }
+        case "ctrl+shift+delete":
+          setStartOpen(false);
+          setSettingsAt("privacy");
+          break;
         case "ctrl+tab":
-        case "ctrl+shift+tab": {
-          const next = s ? cycleTab(s, k === "ctrl+tab" ? 1 : -1) : null;
+        case "ctrl+shift+tab":
+        case "ctrl+pagedown":
+        case "ctrl+pageup": {
+          const next = s ? cycleTab(s, k === "ctrl+tab" || k === "ctrl+pagedown" ? 1 : -1) : null;
           if (next) { setStartOpen(false); setSettingsAt(null); setStore(null); void apply(tabActivate(next)); }
           break;
         }
@@ -694,6 +719,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           setPanel((p) => (p === "history" ? null : "history"));
           break;
         case "ctrl+r":
+        case "ctrl+shift+r":
           reload();
           break;
         case "alt+left":
@@ -737,6 +763,10 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           void bookmarkToggle().then((on) => flash(on ? "Bookmarked" : "Bookmark removed")).catch(oops("change the bookmark"));
           break;
         case "ctrl+j":
+          // Downloads, as in every other browser (2026-12-05 gap pass). Lens chat is Ctrl+Shift+L.
+          setPanel((p) => (p === "downloads" ? null : "downloads"));
+          break;
+        case "ctrl+shift+l":
           if (aiOn) setChatView((c) => (c ? null : lastChat.current ?? newChatId()));
           break;
         case "ctrl+shift+k":
@@ -953,7 +983,15 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement;
       if (e.key === "F5") {
         e.preventDefault();
-        return combo("ctrl+r");
+        return combo(e.ctrlKey || e.shiftKey ? "ctrl+shift+r" : "ctrl+r");
+      }
+      if (e.key === "F6" || e.key === "F11") {
+        e.preventDefault();
+        return combo(e.key.toLowerCase());
+      }
+      if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === "d" || e.key === "D")) {
+        e.preventDefault();
+        return combo("alt+d");
       }
       if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
         e.preventDefault();
@@ -1054,7 +1092,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const unseenDone = downloads.filter((d) => d.state !== "downloading" && d.startedMs > dlSeen).length;
   const zoomPct = Math.round((tab?.zoom ?? 1) * 100);
   const findStep = (back: boolean) => find && void findInPage(find, back).then(setFindInfo).catch(oops("search the page"));
-  const crumbs = breadcrumb(url);
+  // The new tab page is up: the address bar is empty, like Chrome's, not the hidden tab's address.
+  const blankAddr = showStart && !inSettings && !store;
+  const crumbs = blankAddr ? [] : breadcrumb(url);
   const zoom = tab?.zoom ?? 1;
   const pagePanels = PAGE_PANELS.filter(([id]) => (id === "transcript" ? aiOn && ai.transcripts : true));
   const panelTabs = pagePanels;
@@ -1098,8 +1138,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           {showKind ? <Key k={showKind.kind === "ask" ? "Ask ⏎" : showKind.kind === "url" ? "Go ⏎" : "Search ⏎"} /> : null}
         </>
       ) : (
-        <button data-weight="light" className="lb-addr-view" {...addrDrag} onClick={() => { setAddress(url); setEditing(true); window.setTimeout(() => addrRef.current?.select(), 0); }} aria-label="Edit address">
-          {tab ? <Avatar url={url} title={tab.title} size={14} /> : null}
+        <button data-weight="light" className="lb-addr-view" {...addrDrag} onClick={() => { if (blankAddr) searchNewRef.current = true; setAddress(blankAddr ? "" : url); setEditing(true); window.setTimeout(() => addrRef.current?.select(), 0); }} aria-label="Edit address">
+          {tab && !blankAddr ? <Avatar url={url} title={tab.title} size={14} /> : null}
+          {blankAddr ? <span className="lb-dim">Search or enter an address</span> : null}
           <span className="lb-crumbs">
             {crumbs.map((c, i) => (
               <React.Fragment key={i}>
@@ -1110,12 +1151,12 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           </span>
         </button>
       )}
-      {!editing && tab && origin ? (
+      {!editing && tab && origin && !blankAddr ? (
         <button data-weight="medium" className={`lb-icon-btn sm${siteOpen ? " is-on" : ""}`} aria-label={`Site permissions for ${hostOf(url)}`} aria-expanded={siteOpen} onClick={() => setSiteOpen((o) => !o)}>
           <SlidersHorizontal size={13} />
         </button>
       ) : null}
-      {!editing && tab && shieldState ? (
+      {!editing && tab && shieldState && !blankAddr ? (
         <ShieldButton
           shield={shieldState}
           onToggle={() => {
@@ -1126,7 +1167,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           }}
         />
       ) : null}
-      {!editing && tab ? (
+      {!editing && tab && !blankAddr ? (
         <button data-weight="medium" className={`lb-icon-btn sm${view.bookmarked ? " is-on" : ""}`} aria-label={view.bookmarked ? "Remove bookmark" : "Bookmark"} onClick={() => combo("ctrl+d")}>
           <Star size={14} fill={view.bookmarked ? "currentColor" : "none"} />
         </button>
@@ -1142,7 +1183,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       style={horizontal ? tabStyle : "dynamic"}
       withPane={!horizontal && sideOpen}
       fresh={showStart && !inSettings && !store}
-      onDrop={(id, before) => { const d = dropIndex(s, before, null); void apply(tabMove(id, d.index, d.folder)); }}
+      onDrop={(id, before) => { const d = dropIndex(s, before, null, id); void apply(tabMove(id, d.index, d.folder)); }}
       addressSlot={geo.merged ? addressBox : undefined}
       ai={aiOn}
       onActivate={(id) => { setStartOpen(false); setSettingsAt(null); setStore(null); void apply(tabActivate(id)); }}
@@ -1272,10 +1313,17 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           loading={nav.loading}
           onToggleFolder={(id) => void apply(folderToggle(id))}
           onDrop={(id, before, folder) => {
-            const d = dropIndex(s, before, folder);
+            const d = dropIndex(s, before, folder, id);
             void apply(tabMove(id, d.index, d.folder));
           }}
-          onOpenUrl={(u, bg) => { if (!bg) setChatView(null); return bg ? void apply(openBackground(u)) : void go(u, true); }}
+          onOpenUrl={(u, bg) => {
+            if (bg) return void apply(openBackground(u));
+            setChatView(null);
+            // A bookmark tile whose page is already open switches to it, like Arc's pinned apps.
+            const open = openTabFor(s, u);
+            if (open) { setStartOpen(false); setSettingsAt(null); setStore(null); return void apply(tabActivate(open)); }
+            return void go(u, true);
+          }}
           onChat={(id) => { setPanel(null); openChat(id); }}
           onNewChat={() => {
             setPanel(null);
