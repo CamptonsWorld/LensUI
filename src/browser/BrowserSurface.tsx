@@ -38,7 +38,7 @@ import { breadcrumb, classifyAddress, dropIndex, hostOf } from "./model";
 import { cycleTab, goesToNewTab, IDLE_NAV, navFromStatus, tabAt, zoomStep, type NavState, type PageStatus } from "./nav";
 import { SearchBox, SuggestList, useOmnibox } from "./SearchBox";
 import { ErrorPage, ReaderPage, StartPage, type ReaderSeed } from "./Pages";
-import { Avatar, Sidebar, type ChatRef } from "./Sidebar";
+import { Avatar, Sidebar, spaceLabel, type ChatRef } from "./Sidebar";
 import { applyProposal, propose, summarisePrompt, sidebarPrefs, type TabActionKind, type TabProposal } from "./tabAi";
 import { TranscriptPanel, type TranscriptSeed } from "./TranscriptPanel";
 import { loadChats, newChatId, saveChats, upsertChat, type StoredChat } from "./chats";
@@ -193,6 +193,13 @@ const TYPEFACES: Record<Appearance["typeface"], string> = {
   mono: 'ui-monospace, "Cascadia Mono", Consolas, monospace',
   serif: '"Iowan Old Style", "Palatino Linotype", Georgia, serif',
 };
+
+/** Focuses the new tab page's search box once it has rendered (a few frames at most). */
+function focusStartSearch(tries = 8) {
+  const box = document.querySelector<HTMLInputElement>(".lb-newtab-search input");
+  if (box) { box.focus(); box.select(); return; }
+  if (tries > 0) requestAnimationFrame(() => focusStartSearch(tries - 1));
+}
 
 export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const { config } = useLensState();
@@ -654,11 +661,15 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   }, []);
   // The pane's "Search anything" starts a new tab, like Ctrl+T; Ctrl+L edits the open page's address.
   const searchNewRef = useRef(false);
+  // The pane's "Search anything" opens its own search: the new tab page with its big box focused,
+  // not the address bar lit up over the page (2026-12-05, Campton). What you pick opens a tab.
   const openSearch = useCallback(() => {
-    searchNewRef.current = true;
-    setAddress("");
-    setEditing(true);
-    window.setTimeout(() => addrRef.current?.focus(), 0);
+    searchNewRef.current = false;
+    setEditing(false);
+    setSettingsAt(null);
+    setStore(null);
+    setStartOpen(true);
+    focusStartSearch();
   }, []);
 
   const combo = useCallback(
@@ -712,7 +723,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           zoomTo(1);
           break;
         case "ctrl+w":
-          if (tab) void apply(tabClose(tab.id));
+          // With the new tab page up, Ctrl+W closes that page, not the hidden tab underneath.
+          if (startOpen && tab) setStartOpen(false);
+          else if (tab) void apply(tabClose(tab.id));
           break;
         case "ctrl+shift+t":
           void apply(reopenClosed());
@@ -1128,6 +1141,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       state={s}
       style={horizontal ? tabStyle : "dynamic"}
       withPane={!horizontal && sideOpen}
+      fresh={showStart && !inSettings && !store}
       onDrop={(id, before) => { const d = dropIndex(s, before, null); void apply(tabMove(id, d.index, d.folder)); }}
       addressSlot={geo.merged ? addressBox : undefined}
       ai={aiOn}
@@ -1250,7 +1264,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           onNewSpace={() => void apply(spaceAdd(`Space ${s.spaces.length + 1}`))}
           onNewTab={() => combo("ctrl+t")}
           onNewFolder={() => void apply(folderAdd(s.activeSpace, "New folder"))}
-          onActivate={(id) => { setChatView(null); setStore(null); setSettingsAt(null); void apply(tabActivate(id)); }}
+          onActivate={(id) => { setChatView(null); setStore(null); setSettingsAt(null); setStartOpen(false); void apply(tabActivate(id)); }}
           onClose={(id) => void apply(tabClose(id))}
           onMute={(id, on) => void apply(tabMute(id, on))}
           onPin={(id, on) => void apply(tabPin(id, on))}
@@ -1482,7 +1496,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           {inChat || inSheet ? null : locked ? (
             <div className="lb-start lens-dither lens-dither-vignette">
               <Lock size={22} />
-              <h1>{space?.name} is locked</h1>
+              <h1>{spaceLabel(space?.name)} is locked</h1>
               <p className="lb-dim">Its tabs stay hidden until you unlock it.</p>
               <button data-weight="heavy" className="lb-btn lb-btn-primary" onClick={() => space && void spaceLock(space.id, false).then((how) => { if (how === "unavailable") flash("Windows Hello isn't set up, so this space only hides its tabs."); return browserState().then(setView); }).catch((e) => flash(String(e)))}>
                 <Fingerprint size={14} /> Unlock with Windows Hello <Key k="⏎" />

@@ -23,3 +23,22 @@ New-window links in front/behind, YouTube video-to-video address updates, the sp
 4. Back/forward kept across sleep; tracker blocking/https-first applied to open tabs; downloads matched by id.
 5. Address bar B/C/D: whole-history local index, an Enter contract that sends the resolved target to the core, memoised bar.
 6. Delete a space (with a confirm), sleep from the row's menu, tab search across spaces.
+
+## 2026-12-05 evening: Campton's screenshots + second Fable gap pass (PR 75)
+
+Done:
+- Imported tabs were archived within 30 s (never-opened tabs aged from 1970) and clicking one showed a page with TABS at 0. Import stamps them, never-opened tabs never auto-archive, `activate` un-archives, `repair` rescues old imports, the maintenance loop emits after archiving, and `BrowserState::settle()` keeps the on-screen page listed on every emit.
+- The pane keeps the open page listed through the find filter and collapsed folders; the count includes pinned tiles; middle-click on a tile closes it.
+- The new tab page is its own "New tab" pill in the row; Ctrl+W there closes that page, not the hidden tab; clicking a pane tab closes it.
+- "Search anything" opens the new tab page's search. The top left shows only the Lens mark; space names never show another browser ("Imported").
+- Top-row icons back to Chrome's size (17px in 34px keys); tiles 9px radius with a clear accent ring when open.
+
+Next (ranked by the Fable pass):
+1. Ctrl+J should open Downloads (it opens Lens chat today); move chat to another key.
+2. Missing Chrome shortcuts: Ctrl+Shift+R, Ctrl+P, F11, F3/Ctrl+G, Ctrl+PgUp/PgDn, Alt+D/F6, Ctrl+N, Ctrl+Shift+Delete.
+3. A bookmark tile opens a new tab even when that page is already open: switch to it.
+4. Drag reorder lands off by the number of archived tabs (`dropIndex`, `move_tab`).
+5. A pinned tile follows its page when it navigates away: keep the pinned address.
+6. Glance and split partner have no clear mark in the pane/row.
+7. Address bar keeps the old tab's address while the new tab page is up.
+8. Then find in page, page right-click basics, fullscreen, delete a space, back/forward across sleep.

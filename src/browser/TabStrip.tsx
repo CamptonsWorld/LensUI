@@ -7,7 +7,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { ChevronDown, Columns2, Folder as FolderIcon, Plus, X } from "lucide-react";
 import type { BrowserState, Tab } from "./api";
 import { avatar, hostOf, tabLabel } from "./model";
-import { Avatar } from "./Sidebar";
+import { Avatar, spaceLabel } from "./Sidebar";
 import { stripKey, type TabStyle } from "./tabModes";
 
 export interface StripProps {
@@ -24,6 +24,8 @@ export interface StripProps {
   onSpace(id: string): void;
   /** A tab dropped before another (null: at the end of the row). */
   onDrop?(id: string, beforeId: string | null): void;
+  /** The new tab page is up: it shows as its own open tab at the end of the row, like Chrome's. */
+  fresh?: boolean;
   /** The left pane is open beside this row: it already has the space switcher, so the row leaves it out. */
   withPane?: boolean;
   /** A list (folder, spaces) opened over the page. */
@@ -78,9 +80,9 @@ export function TabStrip(p: StripProps) {
     <div className={`lb-strip lb-strip-${p.style}`} ref={ref} data-tauri-drag-region={p.style === "curved" || p.style === "joined" ? true : undefined}>
       {s.spaces.length > 1 && !p.withPane ? (
         <div className="lb-strip-pop-wrap">
-          <button className="lb-strip-chip" data-weight="light" aria-haspopup="menu" aria-expanded={open === "spaces"} aria-label={`Space: ${space?.name ?? ""}. Switch space`} onClick={() => setOpen(open === "spaces" ? null : "spaces")}>
+          <button className="lb-strip-chip" data-weight="light" aria-haspopup="menu" aria-expanded={open === "spaces"} aria-label={`Space: ${spaceLabel(space?.name)}. Switch space`} onClick={() => setOpen(open === "spaces" ? null : "spaces")}>
             <span className="lb-strip-dot" aria-hidden />
-            {iconOnly ? null : <span>{space?.name}</span>}
+            {iconOnly ? null : <span>{spaceLabel(space?.name)}</span>}
             <ChevronDown size={11} />
           </button>
           {open === "spaces" ? (
@@ -88,7 +90,7 @@ export function TabStrip(p: StripProps) {
               {s.spaces.map((x) => (
                 <li key={x.id} role="menuitemradio" aria-checked={x.id === s.activeSpace} tabIndex={0} data-weight="light" onClick={() => { setOpen(null); p.onSpace(x.id); }} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpen(null); p.onSpace(x.id); } if (e.key === "Escape") setOpen(null); }}>
                   {x.icon ? <span aria-hidden>{x.icon}</span> : null}
-                  {x.name}
+                  {spaceLabel(x.name)}
                 </li>
               ))}
             </ul>
@@ -105,7 +107,7 @@ export function TabStrip(p: StripProps) {
         onDrop={(e) => { const id = e.dataTransfer.getData("text/lens-tab"); if (id && p.onDrop) { e.preventDefault(); p.onDrop(id, null); } }}
       >
         {loose.map((t, i) => {
-          const active = t.id === s.activeTab;
+          const active = t.id === s.activeTab && !(p.fresh && !p.addressSlot);
           if (active && p.addressSlot) {
             // Merged: the open tab is the address box itself.
             return (
@@ -149,6 +151,12 @@ export function TabStrip(p: StripProps) {
             </div>
           );
         })}
+        {p.fresh && !p.addressSlot ? (
+          <div role="tab" aria-selected tabIndex={0} data-weight="light" className="lb-stab is-active is-fresh" aria-label="New tab">
+            <Plus size={14} aria-hidden />
+            <span className="lb-tab-title">New tab</span>
+          </div>
+        ) : null}
       </div>
       {chips.map(({ folder, tabs }) => (
         <div key={folder.id} className="lb-strip-pop-wrap">

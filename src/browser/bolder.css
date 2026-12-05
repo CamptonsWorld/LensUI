@@ -4,20 +4,21 @@
    with frameLook.css. Numbers follow DESIGN.md's 4px grid. */
 
 
-/* Every icon in the frame: a firmer line. Lucide draws 2px at 24px; at 18-20px that reads as a
-   pencil line, so the frame uses 2.25 everywhere and 2.5 in the top row. */
+/* Every icon in the frame: a firmer line. Lucide draws 2px at 24px; at 16-18px that reads as a
+   pencil line, so the frame uses 2.25. Top-row icons are Chrome's size (2026-12-05, Campton: the
+   20px set was too big; match Chrome's back/forward/reload). */
 .lb-root svg.lucide { stroke-width: 2.25; }
 
 /* ---------- Top row ---------- */
 .lb-root .lb-top { gap: 8px; padding: 0 14px; }
-.lb-root .lb-top > .lb-icon-btn { width: 38px; height: 38px; border-radius: 11px; }
-.lb-root .lb-top > .lb-icon-btn svg { width: 20px; height: 20px; stroke-width: 2.5; }
+.lb-root .lb-top > .lb-icon-btn { width: 34px; height: 34px; border-radius: 10px; }
+.lb-root .lb-top > .lb-icon-btn svg { width: 17px; height: 17px; stroke-width: 2.25; }
 .lb-root .lb-top .lb-addr { height: 42px; margin: 0 10px; padding: 0 8px 0 16px; border-radius: 14px; gap: 10px; }
 .lb-root .lb-top .lb-addr input,
 .lb-root .lb-top .lb-addr .lb-crumbs { font-size: 15px; line-height: 22px; font-weight: 500; }
 .lb-root .lb-top .lb-addr .lb-av { width: 18px !important; height: 18px !important; }
 .lb-root .lb-addr .lb-icon-btn { width: 32px; height: 32px; border-radius: 9px; }
-.lb-root .lb-addr .lb-icon-btn svg { width: 18px; height: 18px; }
+.lb-root .lb-addr .lb-icon-btn svg { width: 16px; height: 16px; }
 .lb-root .lb-winbtns .traffic-lights { gap: 10px; }
 .lb-root .lb-winbtns .traffic-btn { width: 14px; height: 14px; }
 
@@ -26,16 +27,18 @@
 .lb-root .lb-side.is-home .lb-side-top { height: 40px; }
 .lb-root .lb-side .lb-hspace { font-size: 16px; font-weight: 650; }
 .lb-root .lb-side-top > .lb-icon-btn { width: 34px; height: 34px; border-radius: 10px; }
-.lb-root .lb-side-top > .lb-icon-btn svg { width: 19px; height: 19px; }
+.lb-root .lb-side-top > .lb-icon-btn svg { width: 17px; height: 17px; }
 
 /* Search anything: a taller well with readable text. */
 .lb-root .lb-side.is-home .lb-hsearch { height: 40px; padding: 0 10px 0 12px; gap: 10px; border-radius: 12px; font-size: 14px; }
-.lb-root .lb-side.is-home .lb-hsearch svg { width: 17px; height: 17px; }
+.lb-root .lb-side.is-home .lb-hsearch svg { width: 16px; height: 16px; }
 .lb-root .lb-side.is-home .lb-hsearch .lb-kbd { font-size: 11px; }
 
 /* Pinned tiles: taller keys, bigger icons, more room between them. */
 .lb-root .lb-side .lb-htiles { gap: 10px; }
-.lb-root .lb-side .lb-htile { height: 42px; border-radius: 12px; }
+.lb-root .lb-side .lb-htile { height: 42px; border-radius: 9px; }
+/* The pinned page on screen reads as clearly as a selected row: a firm accent ring. */
+.lb-root .lb-side .lb-htile.is-active { box-shadow: 0 0 0 2px color-mix(in srgb, var(--lens-accent-ui) 80%, transparent), var(--lb-key-lift); }
 .lb-root .lb-side .lb-htile .lb-av { width: 20px !important; height: 20px !important; font-size: 11px !important; }
 
 /* Section labels (TABS, CHATS): larger and firmer, still quiet. */
@@ -62,7 +65,7 @@
 .lb-root .lb-side .lb-mini-player .lb-icon-btn.sm svg { width: 16px; height: 16px; }
 .lb-root .lb-side-foot.lb-hfoot { gap: 8px; padding-top: 10px; height: 44px; }
 .lb-root .lb-side-foot .lb-foot-btn { width: 40px; height: 40px; border-radius: 12px; }
-.lb-root .lb-side-foot .lb-foot-btn svg { width: 21px; height: 21px; stroke-width: 2.25; }
+.lb-root .lb-side-foot .lb-foot-btn svg { width: 18px; height: 18px; stroke-width: 2.25; }
 .lb-root .lb-side-foot .lb-foot-dot { top: 7px; right: 7px; width: 7px; height: 7px; }
 
 /* Scrollbars in the frame: a slim rounded thumb, no arrow buttons, no track (Campton: the ▼ by
@@ -172,7 +175,7 @@
 .lb-root .lb-strip-dynamic .lb-stab .lb-icon-btn.sm svg { width: 14px; height: 14px; }
 .lb-root .lb-strip-dynamic .lb-strip-chip { height: 30px; font-size: 13px; border-radius: 9px; }
 .lb-root .lb-strip-dynamic .lb-strip-new { width: 30px; height: 30px; border-radius: 9px; }
-.lb-root .lb-strip-dynamic .lb-strip-new svg { width: 17px; height: 17px; }
+.lb-root .lb-strip-dynamic .lb-strip-new svg { width: 16px; height: 16px; }
 
 /* A full tab row scrolls sideways instead of hiding tabs past the edge; tabs keep a readable width. */
 .lb-root .lb-strip-tabs { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; scroll-behavior: smooth; }

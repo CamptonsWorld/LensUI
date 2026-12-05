@@ -992,7 +992,7 @@ impl BrowserState {
         }
         self.tabs
             .iter()
-            .filter(|t| !t.pinned && t.archived_ms.is_none() && !t.busy && Some(&t.id) != self.active_tab.as_ref() && now.saturating_sub(t.last_active_ms) >= days * 86_400_000)
+            .filter(|t| !t.pinned && t.archived_ms.is_none() && !t.busy && t.last_active_ms > 0 && Some(&t.id) != self.active_tab.as_ref() && now.saturating_sub(t.last_active_ms) >= days * 86_400_000)
             .map(|t| t.id.clone())
             .collect()
     }
@@ -1083,6 +1083,7 @@ impl BrowserState {
     pub fn activate(&mut self, id: &str, now: u64) -> Result<bool, String> {
         let t = self.tab_mut(id).ok_or("Unknown tab.")?;
         t.last_active_ms = now;
+        t.archived_ms = None;
         let woke = t.life == TabLife::Sleeping;
         t.life = TabLife::Live;
         let space = t.space_id.clone();
@@ -1343,6 +1344,22 @@ impl BrowserState {
         self.bookmarks.iter().any(|b| b.url == url)
     }
 
+    /// The page on screen always has a tab you can see (2026-12-05, Campton: a page was open with
+    /// TABS at 0). The active tab is never archived, and the left pane always shows its space, so
+    /// whatever opened it (a tile, a link, restore, an import, a space switch) it is listed.
+    pub fn settle(&mut self) {
+        let Some(id) = self.active_tab.clone() else { return };
+        let Some(t) = self.tab_mut(&id) else {
+            self.active_tab = None;
+            return;
+        };
+        t.archived_ms = None;
+        let space = t.space_id.clone();
+        if self.spaces.iter().any(|s| s.id == space) {
+            self.active_space = space;
+        }
+    }
+
     /// Fixes up a state loaded from disk: unknown references, missing spaces, sleeping flags.
     /// On start every tab except the active one sleeps (nothing loads until it is opened).
     pub fn repair(&mut self) {
@@ -1358,6 +1375,11 @@ impl BrowserState {
             if t.folder_id.as_ref().is_some_and(|f| !folders.contains(f)) {
                 t.folder_id = None;
             }
+            // Imported tabs that were never opened were archived at once by an old bug: bring
+            // them back (they never had a real "last opened" to age from).
+            if t.last_active_ms == 0 && t.archived_ms.is_some() {
+                t.archived_ms = None;
+            }
             t.audible = false;
             t.badge = None;
             if !(0.25..=5.0).contains(&t.zoom) {
@@ -1370,6 +1392,7 @@ impl BrowserState {
         if self.active_tab.as_ref().is_some_and(|a| !self.tabs.iter().any(|t| &t.id == a)) {
             self.active_tab = None;
         }
+        self.settle();
         let active = self.active_tab.clone();
         for t in self.tabs.iter_mut() {
             t.life = if Some(&t.id) == active.as_ref() { TabLife::Live } else { TabLife::Sleeping };

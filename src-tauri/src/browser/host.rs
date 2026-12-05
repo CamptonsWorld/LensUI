@@ -215,7 +215,11 @@ pub fn view_of(r: &Runtime) -> BrowserView {
 }
 
 pub fn emit_state(app: &AppHandle) {
-    let v = view_of(&rt());
+    let v = {
+        let mut r = rt();
+        r.state.settle();
+        view_of(&r)
+    };
     let _ = app.emit(EVT_STATE, v);
 }
 
@@ -773,6 +777,7 @@ pub fn start_maintenance(app: AppHandle) {
         .name("lens-browser-maint".into())
         .spawn(move || loop {
             std::thread::sleep(Duration::from_secs(30));
+            let mut archived = false;
             let (ids, history) = {
                 let mut r = rt();
                 if r.window.is_none() {
@@ -782,6 +787,7 @@ pub fn start_maintenance(app: AppHandle) {
                     if !archive.is_empty() {
                         r.state.archive(&archive, now());
                         save(&r);
+                        archived = true;
                     }
                     let live: Vec<String> = r.views.keys().cloned().collect();
                     let mut ids: Vec<String> = r.state.sleep_candidates(now()).into_iter().filter(|i| live.contains(i)).collect();
@@ -801,6 +807,10 @@ pub fn start_maintenance(app: AppHandle) {
             super::auto_pip::forget_if_closed(&app);
             if !ids.is_empty() {
                 sleep_tabs(&app, &ids);
+            }
+            // The pane must drop archived tabs now, not on the next unrelated change.
+            if archived {
+                emit_state(&app);
             }
         })
         .ok();

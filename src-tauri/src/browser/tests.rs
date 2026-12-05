@@ -617,3 +617,50 @@ fn spaced_lets_one_through_per_gap() {
     assert!(spaced(&last, 12_000, 2_000));
     assert!(spaced(&std::sync::atomic::AtomicU64::new(0), 0, 2_000), "a clock at zero still lets the first through");
 }
+
+#[test]
+fn the_page_on_screen_always_has_a_listed_tab() {
+    // Restore with the active tab in another space: the pane follows the page.
+    let mut s = state();
+    let work = s.add_space("Work");
+    let w = s.open_tab("https://w.test", Some(&work), None, 1).unwrap();
+    s.active_space = s.spaces[0].id.clone();
+    s.repair();
+    assert_eq!((s.active_tab.as_deref(), s.active_space.as_str()), (Some(w.as_str()), work.as_str()));
+
+    // An import's new space never strands the page that is open.
+    let mut s = state();
+    let p = s.open_tab("https://azure.example", None, None, 1).unwrap();
+    let from = s.add_space("From Google Chrome");
+    s.add_sleeping_tab(&from, None, "https://mail.example", "Mail", true);
+    s.active_space = from.clone();
+    s.settle();
+    assert_eq!(s.active_space, s.tab(&p).unwrap().space_id);
+
+    // The active tab is never archived out of sight.
+    s.archive(std::slice::from_ref(&p), 5);
+    s.settle();
+    assert!(s.tab(&p).unwrap().archived_ms.is_none());
+
+    // A stale id clears instead of showing nothing listed.
+    s.active_tab = Some("gone".into());
+    s.settle();
+    assert!(s.active_tab.is_none());
+}
+
+#[test]
+fn imported_tabs_are_not_archived_on_arrival() {
+    let mut s = state();
+    let from = s.add_space("Imported");
+    let id = s.add_sleeping_tab(&from, None, "https://never.example", "Never opened", false).unwrap();
+    s.settings.archive_after_days = 14;
+    assert!(s.archive_candidates(30 * 86_400_000).is_empty(), "never opened has no age to archive by");
+    // An old build archived them at once; repair brings them back, and opening one un-archives it.
+    s.archive(std::slice::from_ref(&id), 5);
+    s.repair();
+    assert!(s.tab(&id).unwrap().archived_ms.is_none());
+    s.archive(std::slice::from_ref(&id), 5);
+    s.tab_mut(&id).unwrap().last_active_ms = 9;
+    s.activate(&id, 10).unwrap();
+    assert!(s.tab(&id).unwrap().archived_ms.is_none());
+}
