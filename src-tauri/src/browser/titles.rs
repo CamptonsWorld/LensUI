@@ -57,6 +57,8 @@ mod win {
                 crate::failsafe::guard::ffi_guard("browser.title_changed", Ok(()), || {
                     if let Some((url, title)) = sender.as_ref().and_then(read) {
                         crate::commands::messages::space_title_changed(&app, &tab_id, &url, &title);
+                        // The tab's own title follows too (pages that change inside set it late).
+                        crate::browser::page_events::seen(&app, &tab_id, url, title, false);
                     }
                     Ok(())
                 })

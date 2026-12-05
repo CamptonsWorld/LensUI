@@ -370,6 +370,11 @@ export interface Appearance {
    * saved before it existed (= none hidden).
    */
   newtabHidden: string[];
+  /**
+   * With tabs in the left pane, also a thin row of tabs under the address bar (Campton,
+   * 2026-12-05: "its row AND left pane"). On by default, also for settings saved before it.
+   */
+  tabRow: boolean;
 }
 
 /** Rust: `browser::import::Applied` */
@@ -6884,6 +6889,7 @@ export interface LensCommands {
   presence_stop: { args: Record<string, never>; returns: string[] };
   protected_processes_cmd: { args: { processes: string[] }; returns: boolean[] };
   push_notification_cmd: { args: { title: string; body: string; appName: string | null; category: string | null }; returns: null };
+  qs_hover_cmd: { args: { phase: string; tab: string | null; section: string | null }; returns: null };
   quit_lens: { args: Record<string, never>; returns: null };
   read_crash_report_cmd: { args: { name: string }; returns: string };
   read_plugin_entry_cmd: { args: { id: string }; returns: string };

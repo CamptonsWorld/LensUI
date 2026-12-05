@@ -714,6 +714,7 @@ pub fn run() {
             commands::surfaces::set_settings_content_height_cmd,
             commands::notifications::push_notification_cmd,
             commands::surfaces::open_quicksettings_tab_cmd,
+            commands::surfaces::qs_hover_cmd,
             commands::surfaces::is_surface_visible_cmd,
             commands::surfaces::toggle_surface,
             commands::surfaces::open_surface,

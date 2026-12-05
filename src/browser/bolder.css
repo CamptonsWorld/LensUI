@@ -4,20 +4,21 @@
    with frameLook.css. Numbers follow DESIGN.md's 4px grid. */
 
 
-/* Every icon in the frame: a firmer line. Lucide draws 2px at 24px; at 18-20px that reads as a
-   pencil line, so the frame uses 2.25 everywhere and 2.5 in the top row. */
+/* Every icon in the frame: a firmer line. Lucide draws 2px at 24px; at 16-18px that reads as a
+   pencil line, so the frame uses 2.25. Top-row icons are Chrome's size (2026-12-05, Campton: the
+   20px set was too big; match Chrome's back/forward/reload). */
 .lb-root svg.lucide { stroke-width: 2.25; }
 
 /* ---------- Top row ---------- */
 .lb-root .lb-top { gap: 8px; padding: 0 14px; }
-.lb-root .lb-top > .lb-icon-btn { width: 38px; height: 38px; border-radius: 11px; }
-.lb-root .lb-top > .lb-icon-btn svg { width: 20px; height: 20px; stroke-width: 2.5; }
+.lb-root .lb-top > .lb-icon-btn { width: 34px; height: 34px; border-radius: 10px; }
+.lb-root .lb-top > .lb-icon-btn svg { width: 17px; height: 17px; stroke-width: 2.25; }
 .lb-root .lb-top .lb-addr { height: 42px; margin: 0 10px; padding: 0 8px 0 16px; border-radius: 14px; gap: 10px; }
 .lb-root .lb-top .lb-addr input,
 .lb-root .lb-top .lb-addr .lb-crumbs { font-size: 15px; line-height: 22px; font-weight: 500; }
 .lb-root .lb-top .lb-addr .lb-av { width: 18px !important; height: 18px !important; }
 .lb-root .lb-addr .lb-icon-btn { width: 32px; height: 32px; border-radius: 9px; }
-.lb-root .lb-addr .lb-icon-btn svg { width: 18px; height: 18px; }
+.lb-root .lb-addr .lb-icon-btn svg { width: 16px; height: 16px; }
 .lb-root .lb-winbtns .traffic-lights { gap: 10px; }
 .lb-root .lb-winbtns .traffic-btn { width: 14px; height: 14px; }
 
@@ -26,16 +27,18 @@
 .lb-root .lb-side.is-home .lb-side-top { height: 40px; }
 .lb-root .lb-side .lb-hspace { font-size: 16px; font-weight: 650; }
 .lb-root .lb-side-top > .lb-icon-btn { width: 34px; height: 34px; border-radius: 10px; }
-.lb-root .lb-side-top > .lb-icon-btn svg { width: 19px; height: 19px; }
+.lb-root .lb-side-top > .lb-icon-btn svg { width: 17px; height: 17px; }
 
 /* Search anything: a taller well with readable text. */
 .lb-root .lb-side.is-home .lb-hsearch { height: 40px; padding: 0 10px 0 12px; gap: 10px; border-radius: 12px; font-size: 14px; }
-.lb-root .lb-side.is-home .lb-hsearch svg { width: 17px; height: 17px; }
+.lb-root .lb-side.is-home .lb-hsearch svg { width: 16px; height: 16px; }
 .lb-root .lb-side.is-home .lb-hsearch .lb-kbd { font-size: 11px; }
 
 /* Pinned tiles: taller keys, bigger icons, more room between them. */
 .lb-root .lb-side .lb-htiles { gap: 10px; }
-.lb-root .lb-side .lb-htile { height: 42px; border-radius: 12px; }
+.lb-root .lb-side .lb-htile { height: 42px; border-radius: 9px; }
+/* The pinned page on screen reads as clearly as a selected row: a firm accent ring. */
+.lb-root .lb-side .lb-htile.is-active { box-shadow: 0 0 0 2px color-mix(in srgb, var(--lens-accent-ui) 80%, transparent), var(--lb-key-lift); }
 .lb-root .lb-side .lb-htile .lb-av { width: 20px !important; height: 20px !important; font-size: 11px !important; }
 
 /* Section labels (TABS, CHATS): larger and firmer, still quiet. */
@@ -62,7 +65,7 @@
 .lb-root .lb-side .lb-mini-player .lb-icon-btn.sm svg { width: 16px; height: 16px; }
 .lb-root .lb-side-foot.lb-hfoot { gap: 8px; padding-top: 10px; height: 44px; }
 .lb-root .lb-side-foot .lb-foot-btn { width: 40px; height: 40px; border-radius: 12px; }
-.lb-root .lb-side-foot .lb-foot-btn svg { width: 21px; height: 21px; stroke-width: 2.25; }
+.lb-root .lb-side-foot .lb-foot-btn svg { width: 18px; height: 18px; stroke-width: 2.25; }
 .lb-root .lb-side-foot .lb-foot-dot { top: 7px; right: 7px; width: 7px; height: 7px; }
 
 /* Scrollbars in the frame: a slim rounded thumb, no arrow buttons, no track (Campton: the ▼ by
@@ -145,3 +148,71 @@
 @media (forced-colors: active) {
   .lb-hovertip { border: 1px solid CanvasText; background: Canvas; color: CanvasText; }
 }
+
+/* ---------- Tabs in a row under the address bar (Dynamic) ----------
+   2026-12-05, Campton: the row's tabs are as thin as the left pane's tab rows: the same plate,
+   14px names, 18px icons, and the open one is the same raised key as the open row in the pane.
+   No line under the row; the page starts right below it. */
+.lb-root .lb-strip { background: var(--lb-plate); }
+.lb-root .lb-strip-dynamic { border-bottom: 0; padding: 0 14px 4px; gap: 6px; }
+.lb-root .lb-strip-dynamic .lb-strip-tabs { gap: 4px; }
+.lb-root .lb-strip-dynamic .lb-stab {
+  height: 32px;
+  flex: 0 1 220px;
+  gap: 10px;
+  padding: 0 6px 0 10px;
+  border-radius: 10px;
+  font-size: 14px;
+  color: var(--lens-fg-strong, var(--lens-fg));
+}
+.lb-root .lb-strip-dynamic .lb-stab .lb-av { width: 18px !important; height: 18px !important; font-size: 10px !important; }
+.lb-root .lb-strip-dynamic .lb-stab.is-active {
+  background: var(--lb-key);
+  box-shadow: 0 0 0 1px var(--lb-key-edge), var(--lb-key-lift);
+  font-weight: 500;
+}
+.lb-root .lb-strip-dynamic .lb-stab .lb-icon-btn.sm { width: 24px; height: 24px; border-radius: 7px; }
+.lb-root .lb-strip-dynamic .lb-stab .lb-icon-btn.sm svg { width: 14px; height: 14px; }
+.lb-root .lb-strip-dynamic .lb-strip-chip { height: 30px; font-size: 13px; border-radius: 9px; }
+.lb-root .lb-strip-dynamic .lb-strip-new { width: 30px; height: 30px; border-radius: 9px; }
+.lb-root .lb-strip-dynamic .lb-strip-new svg { width: 16px; height: 16px; }
+
+/* A full tab row scrolls sideways instead of hiding tabs past the edge; tabs keep a readable width. */
+.lb-root .lb-strip-tabs { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; scroll-behavior: smooth; }
+.lb-root .lb-strip-tabs::-webkit-scrollbar { display: none; }
+.lb-root .lb-strip-dynamic .lb-stab { min-width: 120px; }
+@media (prefers-reduced-motion: reduce) { .lb-root .lb-strip-tabs { scroll-behavior: auto; } }
+
+/* ---------- Right-click menu on tabs and folders (TabMenu.tsx) ---------- */
+.lb-ctxmenu {
+  position: fixed;
+  z-index: 9000;
+  width: 232px;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--lb-plate, var(--lens-bg-elevated));
+  box-shadow: 0 0 0 1px var(--lb-key-edge, var(--lens-border)), 0 12px 32px rgb(0 0 0 / 0.42);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  animation: lb-tip-in var(--lens-dur-pop, 260ms) var(--lens-ease-open, ease-out);
+}
+.lb-ctxmenu-item {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--lens-fg-strong, var(--lens-fg));
+  cursor: pointer;
+}
+.lb-ctxmenu-item:hover,
+.lb-ctxmenu-item:focus-visible { background: var(--lb-key-hover, var(--lens-bg-hover)); }
+.lb-ctxmenu-item:focus-visible { outline: 2px solid var(--lens-focus-ring); outline-offset: -2px; }
+.lb-ctxmenu-item.is-danger { color: var(--lens-danger, #ef4444); }
+.lb-ctxmenu-rule { height: 1px; margin: 4px 8px; background: var(--lb-key-edge, var(--lens-border)); }
+@media (prefers-reduced-motion: reduce) { .lb-ctxmenu { animation: none; } }

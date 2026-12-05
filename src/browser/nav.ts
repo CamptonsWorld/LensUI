@@ -39,6 +39,13 @@ export function navFromStatus(s: PageStatus | null | undefined): NavState {
   };
 }
 
+/** Whether an address or search opens a new tab instead of replacing the open page: asked for
+ *  (Alt/Ctrl+Enter), started from "Search anything", typed on the new tab page over an open tab,
+ *  or there is no tab yet (the first thing you go to becomes a tab). */
+export function goesToNewTab(o: { newTab: boolean; fromSearch: boolean; startOpen: boolean; hasTab: boolean }): boolean {
+  return o.newTab || !o.hasTab || o.fromSearch || o.startOpen;
+}
+
 export interface ErrorInfo {
   kind: "offline" | "dns" | "refused" | "timeout" | "cert" | "blocked" | "other";
   title: string;
