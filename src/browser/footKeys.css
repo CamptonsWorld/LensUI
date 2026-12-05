@@ -159,3 +159,24 @@
 @media (prefers-reduced-motion: reduce) {
   .lb-foot-tip { transform: none; }
 }
+
+/* Campton, 2026-12-05: the tool row is bare icons, no key bubbles. Hover gives a faint flat wash so
+   the icon still reads as a button; the open one turns accent. The gear keeps its key. */
+.lb-side [aria-label="Browser tools"] .lb-foot-key.lens-raised {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.lb-side [aria-label="Browser tools"] .lb-foot-key.lens-raised:hover:not(:disabled) {
+  background: rgb(var(--lens-ink) / 0.07);
+  border-color: transparent;
+  box-shadow: none;
+}
+.lb-side [aria-label="Browser tools"] .lb-foot-key.lens-raised[aria-pressed="true"] {
+  background: transparent;
+  box-shadow: none;
+}
+
+/* No side line on the open tab in the left pane: its wash is enough. (The mark stays in the DOM
+   so the theme accent probe still finds it.) */
+.lb-side.is-home .lb-tab-mark:not(.is-foot) { display: none; }
