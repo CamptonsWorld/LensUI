@@ -64,6 +64,22 @@ describe("feedback hub", () => {
     expect(Object.keys(lib.board(d)).sort()).toEqual(["date", "fixedWeek", "fixing", "nextRound", "open", "topIdeas", "waiting"]);
   });
 
+  test("severity moves a bug up the fix round", () => {
+    const base = { labels: [{ name: "bug" }], created_at: iso(5) };
+    expect(lib.fixScore(issue({ ...base, labels: [{ name: "bug" }, { name: "sev:high" }] }), NOW)).toBeGreaterThan(lib.fixScore(issue({ ...base, reactions: { "+1": 2 } }), NOW));
+  });
+
+  test("Claude sorting never puts the report's own words in its prompt and can only add hub labels", () => {
+    const wf = readFileSync(new URL("../../.github/workflows/feedback-claude.yml", import.meta.url), "utf8");
+    expect(wf).not.toMatch(/github\.event\.issue\.(title|body)/);
+    expect(wf).toContain('--allowedTools "Bash(./scripts/feedback/gh.sh:*),Bash(./scripts/feedback/triage.sh:*)');
+    const sh = readFileSync(new URL("../../scripts/feedback/triage.sh", import.meta.url), "utf8");
+    for (const l of ["sev:(high|medium|low)", "possible-duplicate", "area:"]) expect(sh).toContain(l);
+    expect(sh).not.toMatch(/issue (close|delete|lock|transfer)/);
+    const names = lib.allLabels(areas).map((l: { name: string }) => l.name);
+    for (const l of ["sev:high", "sev:medium", "sev:low", "possible-duplicate", "needs-info"]) expect(names).toContain(l);
+  });
+
   test("every hub label has a colour and plain words", () => {
     for (const l of lib.allLabels(areas)) {
       expect(l.color).toMatch(/^[0-9a-f]{6}$/);

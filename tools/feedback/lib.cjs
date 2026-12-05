@@ -16,6 +16,10 @@ const LABELS = {
   fixing: { color: "0e8a16", description: "A fix is being made" },
   "fix-round": { color: "5319e7", description: "Picked for the next bug-fix round" },
   dashboard: { color: "ededed", description: "The daily feedback dashboard" },
+  "sev:high": { color: "b60205", description: "Crash, data loss, or the desktop can't be used" },
+  "sev:medium": { color: "d93f0b", description: "A feature is broken" },
+  "sev:low": { color: "fef2c0", description: "Cosmetic, or has an easy workaround" },
+  "possible-duplicate": { color: "cfd3d7", description: "Looks like an existing report" },
 };
 const AREA_COLOR = "bfd4f2";
 const KINDS = ["bug", "enhancement", "feedback"];
@@ -92,11 +96,12 @@ const slim = (i, areas) => {
   return { number: i.number, title: i.title, url: i.html_url, area: a ? (areas.find((x) => x.id === a) || {}).label || a : null, votes: thumbs(i), comments: i.comments || 0 };
 };
 
-/** How much an open bug wants fixing next: votes and talk count most, then age (older waits longer). */
+/** How much an open bug wants fixing next: votes, severity (sev:high +8, sev:medium +3) and talk, then age (older waits longer). */
 function fixScore(i, now) {
   const ageDays = Math.max(0, (now - Date.parse(i.created_at)) / DAY);
   const names = labelNames(i);
-  return thumbs(i) * 3 + Math.min(i.comments || 0, 10) + Math.min(ageDays, 30) / 10 + (names.includes("fix-round") ? 100 : 0);
+  const sev = names.includes("sev:high") ? 8 : names.includes("sev:medium") ? 3 : 0;
+  return thumbs(i) * 3 + sev + Math.min(i.comments || 0, 10) + Math.min(ageDays, 30) / 10 + (names.includes("fix-round") ? 100 : 0);
 }
 
 /**
@@ -142,7 +147,7 @@ function renderDigest(d) {
 **Fixed:** ${d.fixedToday.length} yesterday, ${d.fixedWeek.length} this week
 
 ## Suggested next fix round
-Open bugs ranked by 👍, comments and how long they've waited. Add the \`fix-round\` label to lock one in.
+Open bugs ranked by 👍, severity, comments and how long they've waited. Add the \`fix-round\` label to lock one in.
 ${list(d.nextRound, "No open bugs.")}
 
 ## Being fixed

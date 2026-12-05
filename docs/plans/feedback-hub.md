@@ -8,6 +8,8 @@ Campton, 2026-12-05:
 
 > As a standard, have each individual part of Lens be its own standalone repo as well, in case anyone wants to yoke out the most of each, including the doc, which comes with the top doc and bottom doc. And adjacent features include all adjacent features that matter for each aspect of the repo, have the browser be its own thing, for example, and then a full, well-created, crafted system for bug reports and feedback on the website as well, with planned custom domain for lensdesktop.com. So basically a living server and chat on the fly. Feedback bug update zone collected here as automatic as possible within Claude, and then presented in a daily dashboard of assumed updates, bug fix rounds, and so on when we launch. That is, make sure that we keep all of our docs, readmes, and website up to date. We're eventually going to need to create a robust Lens mobile testing plan to make sure everything works out on all local servers so that people can interact with their desktop in a user-friendly way. Study GitHub repos for this, do it in waves with agents, as well as everything else.
 
+Campton, 2026-12-05, 7:37 PM UTC: "claude for sorting feedback so we're instant and users can send bugs instantly to our panel"
+
 Campton, 2026-12-05 (later):
 
 > Bug report system should also be in a small little bug icon that people can click in the top right of the settings flyout from the dock.
@@ -61,18 +63,25 @@ Files: `tools/feedback/lib.cjs` (all logic, pure), `.github/workflows/feedback-t
 
 - **Wave 1 (this PR):** the site page, `feedback.yml` and an Area dropdown on every form, triage labels on arrival, the daily dashboard issue, the live board, tests, docs. Done when merged and Pages deploys.
 - **Wave 1b (this PR):** a bug button at the top right of Settings (the Dock's gear flyout and the window), beside the Guide's ?, opens Help & Feedback › Report a problem. Guide anchor `settings.report`.
-- **Wave 2: Lens Magic triage.** Pick one (decision below): GitHub Models labeller (free, no key) or `claude-code-action` with a small model, `--max-turns` capped, `issues: opened` only, read-only tools, issue number only in the prompt. It suggests area, duplicate and a one-line summary; a person confirms. Also `actions/stale` limited to `needs-info` (30 days), and turning on GitHub's duplicate suggestions in forms.
+- **Wave 2 (this PR): Claude sorts every report.** `feedback-claude.yml` runs on `issues: opened` with `anthropics/claude-code-action@v1`, `claude-haiku-5-5`, at most 8 turns. The prompt carries only the issue number. Claude reads the issue through `scripts/feedback/gh.sh` (read-only, this repo only), then adds labels through `scripts/feedback/triage.sh`: one area, `sev:high`/`sev:medium`/`sev:low` for bugs, `possible-duplicate`, `needs-info`, and a kind if the report has none. It also posts one short note to the reporter ("Thanks for this. Sorted as Dock bug. It looks like #12…"), at most once per issue. It can't close, assign, edit text or mention anyone. Severity feeds the fix round (`sev:high` +8, `sev:medium` +3). The dashboard issue now also refreshes on every opened, closed or reopened issue, and the website's board is live, so a new report shows up on the panel within about a minute. The workflow does nothing until a secret is set (see Setup).
+- **Later in wave 2:** `actions/stale` for `needs-info` only (30 days), and GitHub's duplicate suggestions in issue forms.
 - **Wave 3: no-account reports.** A Cloudflare Worker at `feedback.lensdesktop.com`: Turnstile check, per-IP rate limit without storing the IP, GitHub App token scoped to LensUI issues only, label `via-web`, optional e-mail never put in the issue. The site's form gets a "Send without GitHub" button once it's live. Needs Campton's Cloudflare account.
 - **Wave 4: in Lens.** Help & Feedback shows "What's being fixed" (the same board, opened on click) and "Your reports" (issues you opened, from a link you paste, no sign-in).
 - **Wave 5: lensdesktop.com.** Buy and verify the domain, point DNS, set it in Settings › Pages, then switch `SITE_URL` in `tools/site/lib/layout.mjs` and the links in the forms and docs in one PR.
 - **Wave 6: launch-day dashboard.** A Claude Docs or Artifact dashboard fed by the digest (trend over 7 and 30 days, fix rounds shipped per release, "assumed updates": what the next build will probably include, from `fixing` + `fix-round`).
+
+## Setup (Campton, one time)
+
+1. On your PC, in a terminal: `claude setup-token`. It signs in with your Claude subscription and prints a token. Alternatively, use an Anthropic API key from console.anthropic.com, which is billed per use; Haiku keeps it to cents a day.
+2. Go to github.com/CamptonsWorld/LensUI › Settings › Secrets and variables › Actions › New repository secret. Name it `CLAUDE_CODE_OAUTH_TOKEN` and paste the token, or name it `ANTHROPIC_API_KEY` for an API key.
+3. That's all. The next new issue is sorted within about a minute. To test it, open an issue, or run Actions › Feedback sorting (Claude) › Run workflow with an issue number.
 
 ## Decisions
 
 - 2026-12-05: GitHub Issues stay the one backend. No server in wave 1. (Claude, from Lens's no-telemetry rule and zero running cost.)
 - 2026-12-05: the board refreshes live from GitHub on page load; there's no site rebuild per day, so CI stays frugal.
 - 2026-12-05: blank issues stay on, because the app's report sheet opens a prefilled issue without a template.
-- **Open:** wave 2's engine: GitHub Models (free, no key) or Claude through `claude-code-action` (an Anthropic API key, a few cents a day). Recommended: start with GitHub Models, and let the daily briefing do the Claude-level reading.
+- 2026-12-05 Campton: Claude sorts the feedback, "so we're instant and users can send bugs instantly to our panel". Built as wave 2.
 - **Open:** buying lensdesktop.com and who holds the DNS (wave 5).
 - **Open:** the Cloudflare account for the no-account Worker (wave 3).
 - **Split out:** standalone repos for each part of Lens (the browser first, each with its top and bottom docs) and the Lens Mobile testing plan get their own threads.

@@ -8,6 +8,8 @@ name: Feedback digest
 on:
   schedule:
     - cron: "7 13 * * *" # 6:07 AM Phoenix, before the 8:40 briefing
+  issues:
+    types: [opened, closed, reopened] # keeps the dashboard current within a minute of a change
   workflow_dispatch:
 
 permissions:
@@ -16,10 +18,11 @@ permissions:
 
 concurrency:
   group: feedback-digest
-  cancel-in-progress: true
+  cancel-in-progress: true # a burst of new issues runs it once
 
 jobs:
   digest:
+    if: github.event_name != 'issues' || !contains(github.event.issue.labels.*.name, 'dashboard')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
