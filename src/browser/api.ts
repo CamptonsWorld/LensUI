@@ -67,6 +67,8 @@ export interface Appearance {
   newtabWidgets?: boolean;
   /** Sites hidden from the new tab's "Most used" row, by host (missing = none). */
   newtabHidden?: string[];
+  /** With tabs in the left pane, also a thin row of tabs under the address bar (missing = on). */
+  tabRow?: boolean;
   /** The vertical tab sidebar (missing in settings saved before it existed). */
   sidebar?: SidebarPrefs;
   /** The reader view's text (missing in settings saved before it existed). */
@@ -113,7 +115,7 @@ export interface BrowserAi {
   engine?: string;
 }
 
-export const DEFAULT_APPEARANCE: Appearance = { scheme: "auto", accent: null, dither: 40, grain: 20, tabsLayout: "vertical", tabStyle: "dynamic", density: "comfortable", typeface: "lens", backdrop: "halo", theme: "lens", tabTint: false, sidebar: DEFAULT_SIDEBAR, reader: DEFAULT_READER, frame: "unified", newtabWidgets: true };
+export const DEFAULT_APPEARANCE: Appearance = { scheme: "auto", accent: null, dither: 40, grain: 20, tabsLayout: "vertical", tabStyle: "dynamic", density: "comfortable", typeface: "lens", backdrop: "halo", theme: "lens", tabTint: false, sidebar: DEFAULT_SIDEBAR, reader: DEFAULT_READER, frame: "unified", newtabWidgets: true, tabRow: true };
 export const DEFAULT_BROWSER_AI: BrowserAi = { enabled: true, agentInNewTabs: false, pageSummaries: true, askInAddressBar: true, transcripts: true };
 
 export interface BrowserSettings {

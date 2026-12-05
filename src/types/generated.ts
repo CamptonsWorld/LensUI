@@ -370,6 +370,11 @@ export interface Appearance {
    * saved before it existed (= none hidden).
    */
   newtabHidden: string[];
+  /**
+   * With tabs in the left pane, also a thin row of tabs under the address bar (Campton,
+   * 2026-12-05: "its row AND left pane"). On by default, also for settings saved before it.
+   */
+  tabRow: boolean;
 }
 
 /** Rust: `browser::import::Applied` */
