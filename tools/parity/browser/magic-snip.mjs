@@ -14,7 +14,7 @@ await mkdir(shots, { recursive: true });
 const pw = await import(process.env.PARITY_PLAYWRIGHT ? pathToFileURL(process.env.PARITY_PLAYWRIGHT).href : "playwright");
 const chromium = pw.chromium ?? pw.default?.chromium;
 const src = join(here, "../../../src-tauri/src/browser");
-const tabScript = (await readFile(join(src, "magic_snip.js"), "utf8")) + "\n" + (await readFile(join(src, "page_agent.js"), "utf8"));
+const tabScript = [await readFile(join(src, "magic_snip.js"), "utf8"), await readFile(join(src, "page_menu.js"), "utf8"), await readFile(join(src, "page_agent.js"), "utf8")].join("\n");
 
 // A "photo" (an SVG, served from the fake site like any picture).
 const PHOTO = `<svg xmlns="http://www.w3.org/2000/svg" width="280" height="180" viewBox="0 0 280 180"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7cc4f5"/><stop offset="1" stop-color="#f7d9a8"/></linearGradient></defs><rect width="280" height="180" fill="url(#s)"/><circle cx="215" cy="48" r="22" fill="#fff3b0"/><path d="M0 140 L70 90 L120 125 L180 70 L280 135 L280 180 L0 180 Z" fill="#3d6b4f"/><ellipse cx="110" cy="150" rx="46" ry="18" fill="#e08a3c"/><circle cx="148" cy="138" r="16" fill="#e08a3c"/><path d="M138 126 l4 -12 l6 10 M152 124 l6 -10 l3 12" fill="#e08a3c"/></svg>`;

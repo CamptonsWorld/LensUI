@@ -9,6 +9,7 @@ import { useLensState } from "../hooks/useLensState";
 import { useScopedAccent } from "../themes/useScopedAccent";
 import { browserAccentLook, SCHEME_TOKENS } from "./accentLook";
 import { shelfAdd } from "../shelf/contract";
+import { isPageMenuEvent, runPageMenu } from "./pageMenu";
 import { applyDither } from "../style/dither";
 import "../style/dither.css";
 import {
@@ -822,6 +823,11 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       if (ev.action === "key") return combo((ev as MenuEvent & { key: string }).key);
       if (isMagicEvent(ev)) return runMagic(ev);
       if (ev.action === "glance") return void openGlance(ev.linkUrl);
+      // The right-click menu's rows that need Lens (pageMenu.ts, docs/plans/context-menu.md).
+      if (isPageMenuEvent(ev)) {
+        const openTab = (u: string) => void navigate(u, true).then((r) => r.view && setView(r.view)).catch((e) => flash(String(e)));
+        return void runPageMenu(ev, { openTab, flash, shelfAdd, searchUrl: s?.settings.searchUrl });
+      }
       // Site buttons on YouTube, X and Reddit, and the marks' "Download video" (siteActions.ts).
       if (isSiteAction(ev)) {
         return runSiteAction(ev, {
@@ -890,7 +896,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           return;
       }
     },
-    [combo, openGlance, aiOn, ai.transcripts, runMagic]
+    [combo, openGlance, aiOn, ai.transcripts, runMagic, s?.settings.searchUrl]
   );
 
   // Collect Lens right-click choices and shortcuts from the active page. Repeated failures from a

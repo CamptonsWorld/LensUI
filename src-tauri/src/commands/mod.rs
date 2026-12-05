@@ -28,6 +28,7 @@ pub(crate) mod rules;
 pub(crate) mod ai;
 pub(crate) mod bridge;
 pub(crate) mod browser;
+pub(crate) mod browser_menu;
 pub(crate) mod feeds;
 pub(crate) mod messages;
 pub(crate) mod media;
