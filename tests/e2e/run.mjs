@@ -948,6 +948,10 @@ const SCENARIOS = [
       if (!(await visible())) throw new Error("the Dashboard closed itself right after opening from Command");
       const lanes = await dash.evaluate(() => [...document.querySelectorAll(".mdb-lane")].map((l) => l.getAttribute("data-lane")));
       for (const want of ["today", "inbox", "shelf", "nowplaying"]) if (!lanes.includes(want)) throw new Error(`Glance is missing the ${want} lane (has ${lanes.join(", ")})`);
+      // Lens Home is full screen: the window covers the whole monitor (docs/plans/lens-home.md).
+      const fit = await dash.evaluate(() => ({ w: window.innerWidth, h: window.innerHeight, sw: screen.width, sh: screen.height, glass: document.querySelector(".lnh-window")?.getAttribute("data-glass") }));
+      if (Math.abs(fit.w - fit.sw) > 2 || Math.abs(fit.h - fit.sh) > 2) throw new Error(`the Dashboard isn't full screen (${fit.w}x${fit.h} on a ${fit.sw}x${fit.sh} screen)`);
+      console.log(`note  magic-dashboard: full screen ${fit.w}x${fit.h}, glass ${fit.glass}`);
       await shot(dash, "magic-dashboard");
 
       // Esc closes it.
