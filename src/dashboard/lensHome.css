@@ -1,0 +1,249 @@
+/* Lens Home, the full-screen Dashboard (docs/plans/lens-home.md). Always Obsidian: frosted glass
+   when Windows gives the window acrylic (data-glass="on"), a solid Obsidian plate otherwise. Text is
+   full-strength white, the font is Lens's rounded one, buttons are raised keys and fields are
+   recessed pills (DESIGN.md §4.2). The rail matches Lens Browser's (src/browser/frameLook.css), so
+   the two read as one place. Motion is opacity and transform on the motion tokens only. */
+html:has(.lnh-window),
+html:has(.lnh-window) body,
+html:has(.lnh-window) #root {
+  background: transparent !important;
+  overflow: hidden;
+}
+
+.lnh-window {
+  position: fixed;
+  inset: 0;
+  /* Obsidian, whatever the theme (Campton 2026-12-05). */
+  --lens-ink: 255 255 255;
+  --lens-fg: #fafafa;
+  --lens-fg-strong: #ffffff;
+  --lens-fg-secondary: #fafafa;
+  --lens-bg-base: #0e0e11;
+  --lens-bg-elevated: #18181c;
+  --lens-surface-solid: #141418;
+  --lnh-plate: color-mix(in srgb, #141418, #ffffff 6%);
+  --lnh-key: color-mix(in srgb, var(--lnh-plate), #ffffff 7%);
+  --lnh-key-hover: color-mix(in srgb, var(--lnh-plate), #ffffff 11%);
+  --lnh-edge: rgb(255 255 255 / 0.1);
+  --lnh-lift: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 1px 0 rgb(0 0 0 / 0.5);
+  --lnh-tint: rgb(12 12 15 / 0.62);
+  --lnh-rail: rgb(26 26 31 / 0.6);
+  --lnh-card: rgb(22 22 27 / 0.86);
+  color: var(--lens-fg);
+  background: var(--lnh-tint);
+  font-family: var(--lens-font, "Arial Rounded MT Bold", "Arial Rounded", "Segoe UI Variable", system-ui, sans-serif);
+  color-scheme: dark;
+}
+/* No glass: the same Obsidian, solid. */
+.lnh-window[data-glass="off"] {
+  --lnh-tint: #0e0e11;
+  --lnh-rail: var(--lnh-plate);
+  --lnh-card: #1a1a1f;
+}
+
+.lnh {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  height: 100%;
+}
+
+/* ---- Rail -------------------------------------------------------------------------------------- */
+.lnh-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  padding: 18px 12px 14px;
+  background: var(--lnh-rail);
+  box-shadow: inset -1px 0 0 var(--lnh-edge);
+  overflow-y: auto;
+}
+.lnh-brand { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 8px; margin-bottom: 6px; }
+.lnh-orb { position: relative; display: block; width: 24px; height: 24px; border-radius: 50%; overflow: hidden; flex: none; }
+.lnh-word { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; color: var(--lens-fg-strong); }
+.lnh-ask {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 40px;
+  margin-bottom: 10px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--lens-fg);
+  text-align: left;
+  cursor: text;
+}
+.lnh-nav, .lnh-sub, .lnh-foot { display: flex; flex-direction: column; gap: 2px; }
+.lnh-sub { margin: 2px 0 0 14px; padding-left: 10px; box-shadow: inset 1px 0 0 var(--lnh-edge); }
+.lnh-foot { margin-top: auto; padding-top: 10px; }
+.lnh-tab,
+.lnh-subtab {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--lens-fg);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--lens-dur-fast) var(--lens-ease-out), box-shadow var(--lens-dur-fast) var(--lens-ease-out);
+}
+.lnh-subtab { height: 32px; gap: 10px; font-size: 13px; border-radius: 10px; }
+.lnh-tab svg, .lnh-subtab svg { flex: none; }
+.lnh-tab:hover,
+.lnh-subtab:hover { background: rgb(255 255 255 / 0.06); }
+/* The picked section is a raised key, like Lens Browser's picked tab. */
+.lnh-tab.is-active,
+.lnh-subtab.is-active {
+  background: var(--lnh-key);
+  box-shadow: 0 0 0 1px var(--lnh-edge), var(--lnh-lift);
+}
+.lnh-tab:focus-visible,
+.lnh-subtab:focus-visible,
+.lnh-app:focus-visible,
+.lnh-link:focus-visible {
+  outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring, #fafafa);
+  outline-offset: 1px;
+}
+
+/* ---- Page -------------------------------------------------------------------------------------- */
+.lnh-main {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+.lnh-close { position: absolute; top: 16px; right: 20px; z-index: 2; width: 36px; padding: 0; }
+.lnh-page {
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 44px 56px 64px;
+}
+.lnh-hero { display: flex; flex-direction: column; gap: 4px; }
+.lnh-time {
+  margin: 0;
+  font-size: 96px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+  color: var(--lens-fg-strong);
+}
+.lnh-date { margin: 6px 0 0; font-size: 22px; font-weight: 600; color: var(--lens-fg); }
+.lnh-hero .mdb-strip { margin-top: 6px; font-size: 14px; font-weight: 600; color: var(--lens-fg-secondary); gap: 4px 14px; }
+.lnh-hero .mdb-strip-item + .mdb-strip-item::before { margin-right: 14px; color: var(--lens-fg-secondary); }
+
+.lnh-section { display: flex; flex-direction: column; gap: 14px; }
+.lnh-head { display: flex; align-items: center; gap: 10px; min-height: 36px; padding-right: 48px; }
+.lnh-head h2 { flex: 1; margin: 0; font-size: 18px; font-weight: 700; color: var(--lens-fg-strong); }
+.lnh-section .lnh-head { padding-right: 0; }
+.lnh-page > .lnh-head h2 { font-size: 30px; letter-spacing: -0.015em; }
+.lnh-empty { margin: 0; font-size: 14px; font-weight: 600; color: var(--lens-fg); }
+.lnh-link {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--lens-fg-strong);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.lnh-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Widgets: the desktop widgets' own cards on the desktop's 152 px cells. */
+.lnh-widgets {
+  display: grid;
+  /* Five cells wide: the built-in five fill two rows exactly (home.ts HOME_WIDGETS). */
+  grid-template-columns: repeat(5, 152px);
+  grid-auto-rows: 152px;
+  grid-auto-flow: row dense;
+  gap: 16px;
+  --dwg-radius: 20px;
+  --dwg-card: var(--lnh-card);
+  --dwg-line: var(--lnh-edge);
+}
+.lnh-widgets .lnh-widget {
+  position: relative;
+  box-shadow: inset 0 0 0 1px var(--dwg-line), inset 0 1px 0 rgb(255 255 255 / 0.05), 0 8px 22px rgb(0 0 0 / 0.3);
+  cursor: default;
+  touch-action: auto;
+}
+.lnh-widget.is-medium { grid-column: span 2; }
+.lnh-widget.is-large { grid-column: span 2; grid-row: span 2; }
+.lnh-plugins .lens-plugin-slot--widgets { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+
+/* Apps: real icons on a quiet grid; a hovered app rises into a key. */
+.lnh-apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
+.lnh-apps.is-big { grid-template-columns: repeat(auto-fill, 140px); gap: 12px; }
+.lnh-app {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px 6px 12px;
+  border: 1px solid transparent;
+  border-radius: 16px;
+  background: transparent;
+  color: var(--lens-fg);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color var(--lens-dur-fast) var(--lens-ease-out), box-shadow var(--lens-dur-fast) var(--lens-ease-out);
+}
+.lnh-app:hover,
+.lnh-app:focus-visible {
+  background: var(--lnh-key);
+  border-color: var(--lnh-edge);
+  box-shadow: var(--lnh-lift);
+}
+.lnh-app-icon { display: grid; place-items: center; width: 48px; height: 48px; }
+.lnh-app-icon img { width: 48px; height: 48px; object-fit: contain; }
+.lnh-apps.is-big .lnh-app-icon,
+.lnh-apps.is-big .lnh-app-icon img { width: 60px; height: 60px; }
+.lnh-app-icon .mdh-app-blank { width: 42px; height: 42px; border-radius: 12px; background: rgb(255 255 255 / 0.08); }
+.lnh-app-name { max-width: 100%; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lnh-find { display: flex; align-items: center; gap: 10px; max-width: 420px; height: 40px; color: var(--lens-fg); }
+.lnh-find input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: var(--lens-fg); font: inherit; font-size: 14px; font-weight: 600; }
+.lnh-find input::placeholder { color: var(--lens-fg-secondary); opacity: 1; }
+
+/* The Magic lanes, when on: the panel's own lanes, laid side by side. */
+.lnh-lanes .mdb { padding: 0; gap: 12px; background: transparent; }
+.lnh-lanes .mdb-lanes { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); overflow: visible; }
+.lnh-lanes .mdb-lane { background: var(--lnh-card); box-shadow: inset 0 0 0 1px var(--lnh-edge); border-radius: 16px; }
+
+/* The Lens Store, filling the page like it does in Lens Browser. */
+.lnh-store { max-width: 1400px; margin: 0 auto; padding: 64px 40px 48px; box-sizing: border-box; }
+.lnh-store-fail { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 44px 56px; }
+.lnh-store-fail h2 { margin: 0; font-size: 22px; }
+.lnh-store-fail p { margin: 0; font-size: 14px; font-weight: 600; }
+
+/* A narrow screen: the rail keeps its icons only. */
+@media (max-width: 900px) {
+  .lnh { grid-template-columns: 72px minmax(0, 1fr); }
+  .lnh-word, .lnh-tab span, .lnh-ask span, .lnh-sub { display: none; }
+  .lnh-tab, .lnh-ask { justify-content: center; padding: 0; }
+  .lnh-page { padding: 32px 24px 48px; }
+  .lnh-time { font-size: 72px; }
+  .lnh-widgets { grid-template-columns: repeat(auto-fill, 152px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lnh-tab, .lnh-subtab, .lnh-app { transition: none; }
+}
+
+/* Over the old side panel's frame (dashboard.css .mdb-window): full screen has no corners. */
+.mdb-window.lnh-window { border-radius: 0; box-shadow: none; background: var(--lnh-tint); }

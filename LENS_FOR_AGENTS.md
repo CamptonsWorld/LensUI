@@ -88,7 +88,7 @@ Everything Lens is and can do, written for AI agents: Lens Magic itself, Claude 
 | **Setup** | First run: Make your desktop, Lens Browser welcome | First run; Settings › About & Testing › Setup | `src/setup/` |
 | **Tester Hub** | Testing tools and checklists | Tray or Settings › About & Testing | `src/tester/` |
 | **Desktop pet** (in PR 22, not on main yet) | A pixel pet on the desktop that shows what Lens Magic is doing; five levels Off · Resting · Passive · Lively · Showtime, calms down by itself in full screen, games, meetings, Do Not Disturb and on battery | Settings › Pets; click the pet for its menu (Chat, Pet maker, Ask Lens Magic when it shows Magic). The Pet maker (full screen, six steps, Save the set) and the pet chat (Lens or connected apps) are wave 5 | `src/pets/`, `src/surfaces/PetSurface.tsx`, `src-tauri/src/pets/`, `docs/PETS.md` |
-| **Dashboard** | On | Click the Lens orb at the top left, or `/dashboard`: Ask Lens, your apps, your widgets, Add apps (opens the Lens Store in Lens Browser). The Magic lanes (Inbox, Feeds, Today…) join it behind `magicWaves.dashboard` | `src/dashboard/`, `docs/DASHBOARD.md` |
+| **Dashboard** | On | Click the Lens orb at the top left, or `/dashboard`: a full-screen, frosted Obsidian page with Ask Lens, the time, built-in widgets, every app (Find an app) and the Lens Store inside it. Add apps and Add widgets open the store there. The Magic lanes (Inbox, Feeds, Today…) join Home behind `magicWaves.dashboard` | `src/dashboard/`, `docs/DASHBOARD.md` |
 
 **In progress** (separate threads; check `docs/plans/` before describing them as built): Lens Magic's agent space, a unified Lens Browser layout. Say "coming" only once it has a plan; say "built" only once it's on main.
 
