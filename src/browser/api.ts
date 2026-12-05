@@ -65,6 +65,8 @@ export interface Appearance {
   tabTint?: boolean;
   /** The Dashboard's widgets on the new-tab page (on by default). */
   newtabWidgets?: boolean;
+  /** Sites hidden from the new tab's "Most used" row, by host (missing = none). */
+  newtabHidden?: string[];
   /** The vertical tab sidebar (missing in settings saved before it existed). */
   sidebar?: SidebarPrefs;
   /** The reader view's text (missing in settings saved before it existed). */

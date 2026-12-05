@@ -227,6 +227,49 @@ export function topSites(history: HistoryEntry[], n = 8): { host: string; url: s
   return [...by.values()].sort((a, b) => b.visits - a.visits).slice(0, n).map(({ best: _best, ...r }) => r);
 }
 
+/** One tile in the new tab's "Most used" row. `key` is the host (or the URL for a page with no host). */
+export interface UsedSite {
+  key: string;
+  url: string;
+  name: string;
+  visits: number;
+  bookmarked: boolean;
+}
+
+const SHORT_TLDS = new Set(["com", "org", "net", "io", "app", "dev", "co", "ai"]);
+
+/** A host as a short tile name: "github.com" reads "github", "news.ycombinator.com" stays readable. */
+export function shortHost(host: string): string {
+  const parts = host.split(".");
+  return parts.length >= 2 && SHORT_TLDS.has(parts[parts.length - 1]) ? parts.slice(0, -1).join(".") : host;
+}
+
+/** The new tab's one row: the sites you visit most, topped up with bookmarks, each site once, hidden
+ *  ones left out. A bookmark's own title names its site when there is one. */
+export function mostUsed(history: HistoryEntry[], bookmarks: Bookmark[], hidden: readonly string[] = [], n = 8): UsedSite[] {
+  const skip = new Set(hidden);
+  const titles = new Map<string, string>();
+  for (const b of bookmarks) {
+    const k = hostOf(b.url) || b.url;
+    if (b.title.trim() && !titles.has(k)) titles.set(k, b.title.trim());
+  }
+  const out: UsedSite[] = [];
+  const taken = new Set<string>();
+  for (const s of topSites(history, n + skip.size)) {
+    if (skip.has(s.host) || out.length >= n) continue;
+    taken.add(s.host);
+    out.push({ key: s.host, url: s.url, name: titles.get(s.host) ?? shortHost(s.host), visits: s.visits, bookmarked: titles.has(s.host) });
+  }
+  for (const b of bookmarks) {
+    if (out.length >= n) break;
+    const k = hostOf(b.url) || b.url;
+    if (taken.has(k) || skip.has(k)) continue;
+    taken.add(k);
+    out.push({ key: k, url: b.url, name: b.title.trim() || shortHost(k), visits: 0, bookmarked: true });
+  }
+  return out;
+}
+
 /** A download's file name from its path or URL. */
 export function fileName(pathOrUrl: string): string {
   const tail = pathOrUrl.split(/[\\/]/).pop() ?? pathOrUrl;

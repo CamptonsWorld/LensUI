@@ -207,6 +207,19 @@ fn appearance_and_ai_settings_are_repaired() {
 }
 
 #[test]
+fn newtab_hidden_sites_are_cleaned_and_capped() {
+    let mut s = state();
+    s.settings.appearance.newtab_hidden = vec!["WWW.Example.com".into(), "example.com".into(), "".into(), "bad host!".into(), "localhost:3000".into()];
+    s.repair_settings();
+    assert_eq!(s.settings.appearance.newtab_hidden, vec!["example.com".to_string(), "localhost:3000".to_string()]);
+    s.settings.appearance.newtab_hidden = (0..100).map(|i| format!("site{i}.com")).collect();
+    s.repair_settings();
+    assert_eq!(s.settings.appearance.newtab_hidden.len(), super::model::NEWTAB_HIDDEN_CAP);
+    let old: super::model::Appearance = serde_json::from_str(r#"{"scheme":"dark"}"#).unwrap();
+    assert!(old.newtab_hidden.is_empty(), "settings saved before the field load with nothing hidden");
+}
+
+#[test]
 fn reader_prefs_are_repaired_and_old_settings_get_defaults() {
     let mut s = state();
     s.settings.appearance.reader.size = 200;

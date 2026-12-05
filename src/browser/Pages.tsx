@@ -4,13 +4,15 @@ import React, { Suspense, useLayoutEffect, useMemo, useRef } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { WIDGETS_CHANGED, type WidgetStore } from "../widgets/api";
 import { quiet } from "./oops";
-import { CloudOff, Download, History as HistoryIcon, Minus, Plus, RotateCw, Search, ShieldAlert, Sparkles, TriangleAlert, Undo2, X } from "lucide-react";
+import { CloudOff, Download, Eye, History as HistoryIcon, Minus, Plus, RotateCw, Search, ShieldAlert, Sparkles, TriangleAlert, Undo2, X } from "lucide-react";
 import { glideIn } from "../ui/motion";
 import type { Bookmark, HistoryEntry, ReaderPrefs, Tab } from "./api";
 import { READER_SIZE, clampReader, parseReadable, readerWorthIt, readingLabel, stepSize, type Inline } from "./reader";
 import { Key } from "./ApprovalCard";
 import { hostOf, relTime } from "./model";
-import { errorInfo, topSites } from "./nav";
+import { errorInfo, mostUsed } from "./nav";
+import { NewTabSearch } from "./NewTabSearch";
+import "./newTab.css";
 import { Avatar, SiteIcon } from "./Sidebar";
 import { LensLogo } from "./LensLogo";
 import { backdropCss } from "./themes";
@@ -30,6 +32,10 @@ interface StartProps {
   backdrop?: string;
   /** Show the Dashboard's widgets on this page (the same list, kept in step both ways). */
   widgets?: boolean;
+  /** Sites hidden from "Most used" (Appearance.newtabHidden), and the ways to change that. */
+  hidden?: string[];
+  onHide?(key: string): void;
+  onUnhideAll?(): void;
 }
 
 // The Dashboard's Widgets lane, loaded only when a new-tab page shows it.
@@ -42,96 +48,94 @@ const listenWidgets = (cb: (s: WidgetStore) => void) => {
   return () => void un.then((f) => f()).catch(quiet);
 };
 
-/** The Lens orb with the wordmark: the brand mark on Lens Browser's own pages. */
-export function LensBrand({ title = "Lens Browser" }: { title?: string }) {
+/** The Lens orb with the wordmark: the brand mark on Lens Browser's own pages. The first word is
+ *  set heavy in full ink, the rest a step quieter, like the brand kit's "Lens" lockup. */
+export function LensBrand({ title = "Lens Browser", size = 104 }: { title?: string; size?: number }) {
+  const [lead, ...rest] = title.split(" ");
   return (
     <div className="lb-mark">
-      <LensLogo size={104} className="lb-mark-logo" />
-      <h1>{title}</h1>
+      <LensLogo size={size} className="lb-mark-logo" />
+      <h1 className="lb-wordmark" aria-label={title}>
+        <span className="lb-wordmark-lead">{lead}</span>
+        {rest.length ? <span className="lb-wordmark-rest"> {rest.join(" ")}</span> : null}
+      </h1>
     </div>
   );
 }
 
-/** The new-tab page: search, the sites you use most, bookmarks, and what you just closed. */
+/** The new-tab page, one calm dashboard: the mark, the search, the sites you use most (visits and
+ *  bookmarks in one row), the Dashboard's widgets, and a quiet way back to what you just closed. */
 export function StartPage(p: StartProps) {
-  const input = useRef<HTMLInputElement>(null);
-  const sites = topSites(p.history, 8);
-  const marks = p.bookmarks.slice(0, 8);
-  const closed = [...p.closed].reverse().slice(0, 4);
-  const empty = sites.length === 0 && marks.length === 0;
+  const sites = mostUsed(p.history, p.bookmarks, p.hidden ?? [], 8);
+  const hiddenCount = p.hidden?.length ?? 0;
+  const closed = [...p.closed].reverse().slice(0, 3);
+  const empty = sites.length === 0;
+  const showHidden = hiddenCount > 0 && p.onUnhideAll ? (
+    <button data-weight="light" className="lb-chip" onClick={p.onUnhideAll}><Eye size={12} /> Show {hiddenCount} hidden</button>
+  ) : null;
   return (
     <div className="lb-start lb-newtab lb-glow" role="region" aria-label="New tab" style={{ "--lb-backdrop": backdropCss(p.backdrop) } as React.CSSProperties} data-backdrop={p.backdrop ?? "halo"}>
       <div className="lb-newtab-col">
-        <LensBrand />
-        <form
-          className="lb-compose lb-newtab-search"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const q = input.current?.value.trim();
-            if (q) p.onGo(q);
-          }}
-        >
-          <Search size={15} className="lb-dim" />
-          <input ref={input} name="q" placeholder="Search or enter an address" aria-label="Search or enter an address" autoComplete="off" />
-          <Key k="⏎" />
-        </form>
+        <header className="lb-newtab-hero">
+          <LensBrand size={160} />
+          <NewTabSearch onGo={p.onGo} />
+        </header>
 
         {empty ? (
           <div className="lb-newtab-empty">
-            <p>Nothing here yet. Sites you visit often will show up on this page.</p>
-            <button data-weight="medium" className="lb-btn lb-btn-sm" onClick={p.onImport}><Download size={13} /> Bring bookmarks from another browser</button>
+            <p>Your most used sites will gather here as you browse.</p>
+            <div className="lb-newtab-empty-actions">
+              <button data-weight="medium" className="lb-btn lb-btn-sm" onClick={p.onImport}><Download size={13} /> Bring bookmarks from another browser</button>
+              {showHidden}
+            </div>
           </div>
-        ) : null}
-
-        {sites.length ? (
-          <section aria-label="Most visited">
-            <div className="lb-head"><span>Most visited</span><button data-weight="light" className="lb-chip lb-head-right" onClick={p.onHistory}><HistoryIcon size={12} /> History</button></div>
-            <div className="lb-tiles">
+        ) : (
+          <section aria-label="Most used" className="lb-newtab-used">
+            <div className="lb-head">
+              <span>Most used</span>
+              <span className="lb-head-right lb-newtab-head-tools">
+                {showHidden}
+                <button data-weight="light" className="lb-chip" onClick={p.onHistory}><HistoryIcon size={12} /> History</button>
+              </span>
+            </div>
+            <ul className="lb-tiles" role="list">
               {sites.map((s) => (
-                <button data-weight="heavy" key={s.host} className="lb-tile" onClick={() => p.onGo(s.url)} aria-label={`${s.host}, visited ${s.visits} times`}>
-                  <SiteIcon url={s.url} title={s.title} />
-                  <span className="lb-tile-name">{s.host}</span>
-                </button>
+                <li key={s.key} className="lb-tile-wrap">
+                  <button data-weight="heavy" className="lb-tile" onClick={() => p.onGo(s.url)} aria-label={s.visits ? `${s.name}, visited ${s.visits} times` : s.name}>
+                    <SiteIcon url={s.url} title={s.name} size={26} />
+                    <span className="lb-tile-name">{s.name}</span>
+                  </button>
+                  {p.onHide ? (
+                    <button data-weight="light" className="lb-tile-hide" onClick={() => p.onHide?.(s.key)} aria-label={`Hide ${s.name} from this page`}>
+                      <X size={12} />
+                    </button>
+                  ) : null}
+                </li>
               ))}
-            </div>
+            </ul>
           </section>
-        ) : null}
+        )}
 
-        {marks.length ? (
-          <section aria-label="Bookmarks">
-            <div className="lb-head"><span>Bookmarks</span></div>
-            <div className="lb-tiles">
-              {marks.map((b) => (
-                <button data-weight="heavy" key={b.id} className="lb-tile" onClick={() => p.onGo(b.url)} aria-label={b.title || hostOf(b.url)}>
-                  <SiteIcon url={b.url} title={b.title} />
-                  <span className="lb-tile-name">{b.title || hostOf(b.url)}</span>
-                </button>
-              ))}
-            </div>
-          </section>
+        {closed.length ? (
+          <div className="lb-newtab-reopen" role="group" aria-label="Recently closed">
+            <button data-weight="light" className="lb-chip lb-reopen-last" onClick={p.onReopen}>
+              <Undo2 size={12} /> Reopen <span className="lb-reopen-title">{closed[0].tab.title || hostOf(closed[0].tab.url)}</span>
+            </button>
+            {closed.slice(1).map((c, i) => (
+              <button data-weight="light" key={`${c.tab.id}-${i}`} className="lb-chip lb-reopen-more" onClick={() => p.onGo(c.tab.url)} aria-label={`${c.tab.title || hostOf(c.tab.url)}${c.closedMs ? `, closed ${relTime(c.closedMs, p.now)}` : ""}`}>
+                <Avatar url={c.tab.url} title={c.tab.title} size={12} />
+                <span className="lb-reopen-title">{c.tab.title || hostOf(c.tab.url)}</span>
+              </button>
+            ))}
+          </div>
         ) : null}
 
         {p.widgets ? (
           <section aria-label="Widgets" className="lb-newtab-widgets">
-            <div className="lb-head"><span>Widgets</span><span className="lb-dim lb-head-right">Same as your Dashboard</span></div>
+            <div className="lb-head"><span>Widgets</span><span className="lb-head-right lb-newtab-head-note">Same as your Dashboard</span></div>
             <Suspense fallback={null}>
               <WidgetsLaneLazy listen={listenWidgets} />
             </Suspense>
-          </section>
-        ) : null}
-
-        {closed.length ? (
-          <section aria-label="Recently closed">
-            <div className="lb-head"><span>Recently closed</span><button data-weight="light" className="lb-chip lb-head-right" onClick={p.onReopen}><Undo2 size={12} /> Reopen last</button></div>
-            <div className="lb-newtab-list">
-              {closed.map((c, i) => (
-                <button data-weight="light" key={`${c.tab.id}-${i}`} className="lb-row" onClick={() => p.onGo(c.tab.url)}>
-                  <Avatar url={c.tab.url} title={c.tab.title} size={14} />
-                  <span className="lb-tab-title">{c.tab.title || hostOf(c.tab.url)}</span>
-                  <span className="lb-mono lb-dim">{c.closedMs ? relTime(c.closedMs, p.now) : hostOf(c.tab.url)}</span>
-                </button>
-              ))}
-            </div>
           </section>
         ) : null}
       </div>

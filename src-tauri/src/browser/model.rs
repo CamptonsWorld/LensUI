@@ -149,6 +149,9 @@ pub struct Appearance {
     /// The Dashboard's widgets on the new-tab page (the same list as the desktop). On by default.
     #[serde(default = "yes")]
     pub newtab_widgets: bool,
+    /// Sites hidden from the new tab's "Most used" row, by host ("www." dropped). Missing in settings
+    /// saved before it existed (= none hidden).
+    pub newtab_hidden: Vec<String>,
 }
 
 impl Default for Appearance {
@@ -169,9 +172,13 @@ impl Default for Appearance {
             reader: ReaderPrefs::default(),
             frame: "unified".into(),
             newtab_widgets: true,
+            newtab_hidden: Vec::new(),
         }
     }
 }
+
+/// The most sites the new tab's "Most used" row keeps hidden.
+pub const NEWTAB_HIDDEN_CAP: usize = 64;
 
 /// Window frames for Lens Browser (src/browser/windowFrame.ts FRAMES).
 pub const FRAMES: [&str; 2] = ["unified", "windows"];
@@ -1277,6 +1284,14 @@ impl BrowserState {
         if !FRAMES.contains(&a.frame.as_str()) {
             a.frame = d.frame.clone();
         }
+        let mut seen_hidden = std::collections::HashSet::new();
+        a.newtab_hidden = a
+            .newtab_hidden
+            .iter()
+            .map(|h| h.trim().to_ascii_lowercase().trim_start_matches("www.").to_string())
+            .filter(|h| !h.is_empty() && h.len() <= 253 && h.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-' || c == ':') && seen_hidden.insert(h.clone()))
+            .collect();
+        a.newtab_hidden.truncate(NEWTAB_HIDDEN_CAP);
         if a.theme.as_deref().is_some_and(|t| t.len() > 32 || !t.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')) {
             a.theme = None;
         }
