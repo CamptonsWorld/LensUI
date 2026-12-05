@@ -71,11 +71,13 @@ function Queue({ items, view }: { items: FeedbackItem[]; view: Exclude<View, "al
 function Decide({ item }: { item: FeedbackItem }) {
   const confirm = useConfirm();
   const [why, setWhy] = useState<{ reason: string; note: string } | null>(null);
+  const [noNote, setNoNote] = useState(false);
   useEffect(() => {
     let live = true;
+    setNoNote(false);
     gh<{ body?: string | null }[]>(`${R}/issues/${item.number}/comments?per_page=50`)
       .then((a) => { const r = reasonFrom(Array.isArray(a.data) ? a.data : []); if (live) setWhy(r ? { reason: r.reason, note: r.note } : null); })
-      .catch(() => {});
+      .catch(() => { if (live) setNoNote(true); });
     return () => { live = false; };
   }, [item.number]);
   const text = buttonText(item);
@@ -92,6 +94,7 @@ function Decide({ item }: { item: FeedbackItem }) {
         <div className={`mc-fb-verdict is-${item.verdict}`}>
           <p className="mc-fb-verdict-h">Claude says {item.verdict === "approved" ? "yes" : "no"}{why?.reason ? `: ${why.reason}` : "."}</p>
           {why?.note ? <p className="mc-muted">Told the sender: “{why.note}”</p> : null}
+          {noNote ? <p className="mc-muted">Couldn't load Claude's note. Open it on GitHub to read it.</p> : null}
         </div>
       ) : <p className="mc-muted">Not read yet. It usually takes a minute.</p>}
       {!item.decided && item.verdict !== "waiting" ? (
