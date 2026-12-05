@@ -27,7 +27,7 @@ import {
   MessageSquare,
   FlaskConical,
   Search,
-  Power,
+  CircleX,
   ExternalLink,
   X,
   SlidersHorizontal,
@@ -236,7 +236,7 @@ export const SettingsNav: React.FC<{
           <span>{t("Setup Wizard")}</span>
         </button>
         <button data-weight="light" type="button" className="cc-nav-btn sh-quit" onClick={() => invoke("quit_lens").catch(oops("quit Lens"))}>
-          <Power size={15} strokeWidth={2.1} aria-hidden />
+          <CircleX size={15} strokeWidth={2.1} aria-hidden />
           <span>{t("Quit Lens")}</span>
         </button>
         {/* Windows power at the bottom left: Sleep, Restart, Shut down, Lock, Sign out (Campton
