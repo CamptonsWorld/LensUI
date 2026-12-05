@@ -22,6 +22,8 @@ export interface StripProps {
   onClose(id: string): void;
   onNewTab(): void;
   onSpace(id: string): void;
+  /** The left pane is open beside this row: it already has the space switcher, so the row leaves it out. */
+  withPane?: boolean;
   /** A list (folder, spaces) opened over the page. */
   onPopover?(open: boolean): void;
   /** A tab started (id) or stopped (null) being dragged (split view drop zones). */
@@ -67,7 +69,7 @@ export function TabStrip(p: StripProps) {
 
   return (
     <div className={`lb-strip lb-strip-${p.style}`} ref={ref} data-tauri-drag-region={p.style === "curved" || p.style === "joined" ? true : undefined}>
-      {s.spaces.length > 1 ? (
+      {s.spaces.length > 1 && !p.withPane ? (
         <div className="lb-strip-pop-wrap">
           <button className="lb-strip-chip" data-weight="light" aria-haspopup="menu" aria-expanded={open === "spaces"} aria-label={`Space: ${space?.name ?? ""}. Switch space`} onClick={() => setOpen(open === "spaces" ? null : "spaces")}>
             <span className="lb-strip-dot" aria-hidden />

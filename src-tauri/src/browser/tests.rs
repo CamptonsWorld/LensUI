@@ -504,3 +504,12 @@ fn parses_the_common_suggest_reply_shapes() {
     assert!(parse_suggestions("<html>", 6).is_empty());
     assert!(parse_suggestions(r#"{"error":1}"#, 6).is_empty());
 }
+
+#[test]
+fn tab_row_is_on_by_default_and_for_old_settings() {
+    assert!(super::model::Appearance::default().tab_row);
+    let old: super::model::Appearance = serde_json::from_str(r#"{"scheme":"dark","tabsLayout":"vertical"}"#).unwrap();
+    assert!(old.tab_row);
+    let off: super::model::Appearance = serde_json::from_str(r#"{"tabRow":false}"#).unwrap();
+    assert!(!off.tab_row);
+}

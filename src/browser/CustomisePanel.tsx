@@ -140,6 +140,12 @@ export function CustomisePanel({ value, onChange }: { value: Appearance; onChang
           <Seg label="Tab position" value={a.tabsLayout} onChange={(tabsLayout) => set({ tabsLayout })} options={[["vertical", "Vertical"], ["horizontal", "Horizontal"]]} />
         </div>
         <TabModePicker value={a.tabsLayout === "horizontal" ? validStyle(a.tabStyle) : "vertical"} onChange={(m) => set(m === "vertical" ? { tabsLayout: "vertical" } : { tabsLayout: "horizontal", tabStyle: m })} />
+        {a.tabsLayout !== "horizontal" ? (
+          <div className="lb-make-row">
+            <span className="lb-label">Tab row</span>
+            <Toggle on={a.tabRow !== false} label="Also show your tabs in a row under the address bar" onChange={(tabRow) => set({ tabRow })} />
+          </div>
+        ) : null}
         <div className="lb-make-row">
           <span className="lb-label">Window</span>
           <Seg label="Window frame" value={a.frame ?? "unified"} onChange={(frame) => set({ frame })} options={[["unified", "Lens buttons"], ["windows", "Windows title bar"]]} />

@@ -983,7 +983,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const panelTabs = pagePanels;
   // Tab position and style decide the top chrome (tabModes.ts); the page's rectangle follows.
   const tabStyle = validStyle(appearance.tabStyle);
-  const geo = geometry(horizontal ? "horizontal" : "vertical", tabStyle, appearance.density);
+  // The thin row under the address bar shows with the left pane too, unless turned off.
+  const tabRow = !horizontal && appearance.tabRow !== false;
+  const geo = geometry(horizontal ? "horizontal" : "vertical", tabStyle, appearance.density, tabRow);
   const schemeVars = appearance.scheme === "auto" ? {} : SCHEME_TOKENS[appearance.scheme];
   const rootStyle = {
     ...schemeVars,
@@ -1056,11 +1058,12 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     </div>
   );
 
-  const strip = horizontal ? (
+  const strip = horizontal || tabRow ? (
     <TabStrip
       corner={corner("strip")}
       state={s}
-      style={tabStyle}
+      style={horizontal ? tabStyle : "dynamic"}
+      withPane={!horizontal && sideOpen}
       addressSlot={geo.merged ? addressBox : undefined}
       ai={aiOn}
       onActivate={(id) => { setStartOpen(false); void apply(tabActivate(id)); }}
@@ -1288,7 +1291,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           {nav.loading ? <span className="lb-loadbar" role="status" aria-label="Loading page" /> : null}
         </header>
 
-        {horizontal && geo.rows[1] === "strip" ? strip : null}
+        {(horizontal || tabRow) && geo.rows[1] === "strip" ? strip : null}
 
         {find !== null ? (
           <div className="lb-find" ref={findRef} role="search">

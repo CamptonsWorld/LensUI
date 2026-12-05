@@ -152,6 +152,10 @@ pub struct Appearance {
     /// Sites hidden from the new tab's "Most used" row, by host ("www." dropped). Missing in settings
     /// saved before it existed (= none hidden).
     pub newtab_hidden: Vec<String>,
+    /// With tabs in the left pane, also a thin row of tabs under the address bar (Campton,
+    /// 2026-12-05: "its row AND left pane"). On by default, also for settings saved before it.
+    #[serde(default = "yes")]
+    pub tab_row: bool,
 }
 
 impl Default for Appearance {
@@ -173,6 +177,7 @@ impl Default for Appearance {
             frame: "unified".into(),
             newtab_widgets: true,
             newtab_hidden: Vec::new(),
+            tab_row: true,
         }
     }
 }

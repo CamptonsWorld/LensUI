@@ -145,3 +145,31 @@
 @media (forced-colors: active) {
   .lb-hovertip { border: 1px solid CanvasText; background: Canvas; color: CanvasText; }
 }
+
+/* ---------- Tabs in a row under the address bar (Dynamic) ----------
+   2026-12-05, Campton: the row's tabs are as thin as the left pane's tab rows: the same plate,
+   14px names, 18px icons, and the open one is the same raised key as the open row in the pane.
+   No line under the row; the page starts right below it. */
+.lb-root .lb-strip { background: var(--lb-plate); }
+.lb-root .lb-strip-dynamic { border-bottom: 0; padding: 0 14px 4px; gap: 6px; }
+.lb-root .lb-strip-dynamic .lb-strip-tabs { gap: 4px; }
+.lb-root .lb-strip-dynamic .lb-stab {
+  height: 32px;
+  flex: 0 1 220px;
+  gap: 10px;
+  padding: 0 6px 0 10px;
+  border-radius: 10px;
+  font-size: 14px;
+  color: var(--lens-fg-strong, var(--lens-fg));
+}
+.lb-root .lb-strip-dynamic .lb-stab .lb-av { width: 18px !important; height: 18px !important; font-size: 10px !important; }
+.lb-root .lb-strip-dynamic .lb-stab.is-active {
+  background: var(--lb-key);
+  box-shadow: 0 0 0 1px var(--lb-key-edge), var(--lb-key-lift);
+  font-weight: 500;
+}
+.lb-root .lb-strip-dynamic .lb-stab .lb-icon-btn.sm { width: 24px; height: 24px; border-radius: 7px; }
+.lb-root .lb-strip-dynamic .lb-stab .lb-icon-btn.sm svg { width: 14px; height: 14px; }
+.lb-root .lb-strip-dynamic .lb-strip-chip { height: 30px; font-size: 13px; border-radius: 9px; }
+.lb-root .lb-strip-dynamic .lb-strip-new { width: 30px; height: 30px; border-radius: 9px; }
+.lb-root .lb-strip-dynamic .lb-strip-new svg { width: 17px; height: 17px; }
