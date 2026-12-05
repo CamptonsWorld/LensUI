@@ -39,7 +39,7 @@ import { buildIndex, search, type SearchEntry } from "./search";
 import { preloadSettingsPage } from "./pages";
 import { ModePill } from "./simple/ModePill";
 import { inSimpleNav, isAdvancedHit, morePages, type SettingsMode } from "./simple/mode";
-import { oops } from "../ui/oops";
+import { oops, quiet } from "../ui/oops";
 import { t } from "../i18n";
 
 const ICONS: Record<string, React.FC<{ size?: number; strokeWidth?: number; color?: string; "aria-hidden"?: boolean }>> = {
@@ -241,7 +241,7 @@ export const SettingsNav: React.FC<{
         </button>
         {/* Windows power at the bottom left: Sleep, Restart, Shut down, Lock, Sign out (Campton
             2026-12-05). Restart, Shut down and Sign out need a second click. */}
-        <PowerButtons where="Settings" compact session className="sh-nav-power" onDone={() => void invoke("hide_surface", { label: "settings" }).catch(() => {})} />
+        <PowerButtons where="Settings" compact session className="sh-nav-power" onDone={() => void invoke("hide_surface", { label: "settings" }).catch(quiet)} />
       </div>
     </aside>
   );
