@@ -55,6 +55,13 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **About Lens** shows the version and a line from Campton, who makes Lens, with a link to campton.live. The website's home page now ends with the same line and link, and every page's footer has Report a bug and Suggest an idea links.
 
 ### Fixed
+- Quick settings says when it can't read your screens' brightness instead of "Reading your screens…" forever, and its volume bars use your accent colour.
+- Overview puts apps with one window side by side, so every window fits on screen.
+- Snip's messages sit over the picture, not the side panel, and a save names the file instead of its whole path.
+- Settings summary tiles show full names like "Animation effects" on narrow windows.
+- Setup says Magic Mouse and widgets are an early preview that appears after you turn on Tester mode, instead of pointing at a page you couldn't see.
+- Lens Browser's Most used tiles read "stripe" or "ycombinator", not "dashboard.…".
+- Plainer labels: Task Manager, Your PC, How your PC is doing.
 - Lens Browser no longer leaves an empty window when its page fails to start, and wallpapers on other screens never show an old-style frame.
 - The Dashboard fills the whole screen on a display with different scaling.
 - The desktop row stays smooth on a big desktop and lets go of pinned files you've deleted.

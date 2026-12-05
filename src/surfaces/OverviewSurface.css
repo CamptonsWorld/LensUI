@@ -68,10 +68,26 @@
   min-height: 0;
   overflow-y: auto;
   padding: 2px 16px 12px;
+  /* Apps with one window sit side by side; an app with several takes the whole row. Before, every
+     one-window app stacked down the left and pushed windows below the fold. */
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  column-gap: 8px;
 }
 
 .ov-group {
+  flex: 1 1 100%;
+  min-width: 0;
   margin-bottom: 12px;
+}
+
+.ov-group.single {
+  flex: 0 1 184px;
+}
+
+.ov-group.single .ov-grid {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .ov-group-head {
@@ -217,6 +233,7 @@
 }
 
 .ov-empty {
+  flex: 1 1 100%;
   padding: 60px 0;
   text-align: center;
   font-size: 12.5px;

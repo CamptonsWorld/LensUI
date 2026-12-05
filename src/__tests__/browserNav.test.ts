@@ -150,6 +150,7 @@ describe("zoom, history, downloads", () => {
   });
   test("short host names drop the common endings only", () => {
     expect([shortHost("github.com"), shortHost("docs.rs"), shortHost("localhost")]).toEqual(["github", "docs.rs", "localhost"]);
+    expect([shortHost("news.ycombinator.com"), shortHost("dashboard.stripe.com"), shortHost("www.figma.com")]).toEqual(["ycombinator", "stripe", "figma"]);
   });
   test("file names come from Windows paths and URLs", () => {
     expect(fileName("C:\\Users\\me\\Downloads\\report final.pdf")).toBe("report final.pdf");

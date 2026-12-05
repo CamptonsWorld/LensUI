@@ -548,7 +548,7 @@ export const ControlCenterSurface: React.FC = () => {
                     onClick={() => invoke("launch_app_cmd", { path: "taskmgr.exe" }).catch(oops("open Task Manager"))}
                   >
                     <ExternalLink size={11} />
-                    <span>Win TaskMgr</span>
+                    <span>Task Manager</span>
                   </button>
                 </div>
               </div>

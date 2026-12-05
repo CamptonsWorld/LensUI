@@ -574,7 +574,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
               {eyebrow(`${stepOf} · Magic Mouse`)}
               {heading("Your mouse, with a little magic")}
               <p className="wiz-lead">Hold the left button for a moment and Lens is ready: let go for the Magic menu, or drag to grab anything on screen. A normal click is always just a click.</p>
-              <p className="wiz-sub">Off until you turn it on in Settings › Help &amp; Feedback › Magic. It steps aside in games and full-screen apps.</p>
+              <p className="wiz-sub">An early preview, off for now: turn on Tester mode in Settings › Help &amp; Feedback and Magic shows there. It steps aside in games and full-screen apps.</p>
             </div>
             <TryMagicMouse />
           </div>
@@ -811,7 +811,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
                   <Sparkles size={22} />
                 </span>
                 <span className="cc-label">Widgets</span>
-                <span className="cc-desc">{widgetsOn ? "On your desktop. Right-click one, or type /widgets." : "Off. Turn them on in Settings › Help & Feedback › Magic."}</span>
+                <span className="cc-desc">{widgetsOn ? "On your desktop. Right-click one, or type /widgets." : "Off. An early preview: turn on Tester mode in Settings › Help & Feedback, then Magic."}</span>
               </div>
               <div className="wiz-map-card">
                 <span className="wiz-map-glyph" aria-hidden>
