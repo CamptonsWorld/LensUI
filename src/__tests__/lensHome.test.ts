@@ -34,10 +34,14 @@ describe("Lens Home: what it holds", () => {
 });
 
 describe("Lens Home: the window", () => {
-  test("covers the whole monitor in frosted Obsidian, solid when Windows says no", () => {
+  test("flies out of the orb as a panel (or covers the monitor) in frosted Obsidian, solid when Windows says no", () => {
     const rs = read("src-tauri/src/commands/dashboard.rs");
     expect(rs).toContain("Effect::Acrylic");
-    expect(rs).toContain("screen_rect((m.position().x, m.position().y, m.size().width, m.size().height))");
+    expect(rs).toContain("if full { screen_rect(m) } else { panel_rect(m, scale, room) }");
+    expect(rs).toContain("flyout::reveal(");
+    expect(read("src-tauri/src/config.rs")).toContain("pub home_full_screen: bool");
+    expect(read("src/dashboard/DashboardWindow.tsx")).toContain("data-size={size}");
+    expect(read("src/dashboard/lensHome.css")).toContain('.mdb-window.lnh-window[data-size="panel"]');
     expect(read("src-tauri/src/lib.rs")).toContain("commands::dashboard::dashboard_glass");
     const w = read("src/dashboard/DashboardWindow.tsx");
     expect(w).toContain('data-glass={glass ? "on" : "off"}');

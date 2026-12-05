@@ -181,6 +181,8 @@ export interface TopBarConfig {
   /** The see-through ring at the pointer where clicks pass through. Missing = on. Never drawn while
    *  Windows' transparency effects are off. */
   pointerHalo?: boolean;
+  /** Lens Home over the whole screen; missing/false = the panel that flies out of the orb. */
+  homeFullScreen?: boolean;
 }
 
 export interface MediaNowPlaying {
