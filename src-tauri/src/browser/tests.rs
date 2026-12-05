@@ -444,3 +444,21 @@ fn window_frame_defaults_to_unified_and_is_repaired() {
     let old: super::model::Appearance = serde_json::from_str(r#"{"scheme":"dark"}"#).unwrap();
     assert_eq!(old.frame, "unified", "settings saved before the frame existed get the new default");
 }
+
+#[test]
+fn spaces_take_a_new_name_and_colour() {
+    let mut s = state();
+    let work = s.add_space("Work");
+    s.set_space(&work, "  Client work  ", Some("#3A7BFF")).unwrap();
+    let sp = s.spaces.iter().find(|x| x.id == work).unwrap();
+    assert_eq!(sp.name, "Client work");
+    assert_eq!(sp.color.as_deref(), Some("#3a7bff"));
+    // A blank name keeps the old one; no colour clears it.
+    s.set_space(&work, "   ", None).unwrap();
+    let sp = s.spaces.iter().find(|x| x.id == work).unwrap();
+    assert_eq!(sp.name, "Client work");
+    assert_eq!(sp.color, None);
+    assert!(s.set_space(&work, "x", Some("red")).is_err());
+    assert!(s.set_space(&work, "x", Some("#12345g")).is_err());
+    assert!(s.set_space("nope", "x", None).is_err());
+}

@@ -7,6 +7,8 @@ import { LensCloud } from "../presence/LensCloud";
 import { LensLogo } from "./LensLogo";
 import { StoreNav } from "../store/StoreNav";
 import { useStoreBadges, type StoreSectionId } from "../store/sections";
+import { SettingsNav } from "./settings/SettingsNav";
+import type { PaneId } from "./settings/panes";
 import { captureFlip, type FlipCapture } from "../ui/motion";
 import { DEFAULT_SIDEBAR, media as mediaCmd, SLEEP_SAVING_MB, type BrowserView, type SidebarPrefs, type Tab } from "./api";
 import { avatar, hostOf, sidebarModel, tabLabel } from "./model";
@@ -77,6 +79,12 @@ interface Props {
   store?: StoreSectionId | null;
   onStoreSection?(id: StoreSectionId): void;
   onStoreClose?(): void;
+  /** The settings section showing in the page area: the pane lists the sections (null: your tabs). */
+  settings?: PaneId | null;
+  onSettingsSection?(id: PaneId): void;
+  onSettingsClose?(): void;
+  /** The foot's profile key: opens the profile page (Settings › Profile). */
+  onProfile?(): void;
   /** Downloads running or finished and not looked at yet; 0 hides the foot's Downloads key. */
   downloadsWaiting?: number;
   /** Open (or close) a list in the left pane: downloads, or the library (bookmarks, history, notes). */
@@ -392,7 +400,13 @@ export function Sidebar(props: Props) {
         {props.corner}
       </div>
 
-      {props.store && !props.sheet ? (
+      {props.settings && !props.sheet ? (
+        // Settings: the pane slides from your tabs into its sections, the page area shows the open
+        // one. "Tabs" slides back.
+        <div className="lb-side-store lb-side-settings" key="settings">
+          <SettingsNav pane={props.settings} onPane={(id) => props.onSettingsSection?.(id)} onBack={props.onSettingsClose} />
+        </div>
+      ) : props.store && !props.sheet ? (
         // The Lens Store: the pane slides from your tabs into the store's sections, and the page
         // area shows the store. "Tabs" slides back.
         <div className="lb-side-store" key="store">
@@ -537,7 +551,7 @@ export function Sidebar(props: Props) {
           the Lens Store and settings. Downloads appears only while something is downloading or a
           finished file hasn't been looked at yet. */}
       <div className="lb-side-foot lb-hfoot">
-        <FootBtn label={`You: ${space?.name ?? "Space"}. Spaces and profile`} on={spaceMenu} onClick={() => setSpaceMenu((o) => !o)}><CircleUserRound size={17} /></FootBtn>
+        <FootBtn label={`You: ${space?.name ?? "Space"}. Your profile`} on={props.onProfile ? props.settings === "you" : spaceMenu} onClick={props.onProfile ?? (() => setSpaceMenu((o) => !o))}><CircleUserRound size={17} /></FootBtn>
         <FootBtn label="Start page" on={!!props.atStart} onClick={props.onHome ?? p.onNewTab}><House size={16} />{props.atStart ? <span className="lb-tab-mark is-foot" aria-hidden /> : null}</FootBtn>
         {props.onStore ? <FootBtn label="Lens Store: apps, plugins, games, wallpapers and themes" on={!!props.storeOpen} onClick={props.onStore}><Store size={16} /></FootBtn> : null}
         {props.downloadsWaiting ? (
@@ -546,7 +560,7 @@ export function Sidebar(props: Props) {
             <span className="lb-foot-dot" aria-hidden />
           </FootBtn>
         ) : null}
-        {p.onSettings ? <FootBtn label="Browser settings" push onClick={p.onSettings}><Settings size={16} /></FootBtn> : null}
+        {p.onSettings ? <FootBtn label="Browser settings" push on={!!props.settings && props.settings !== "you"} onClick={p.onSettings}><Settings size={16} /></FootBtn> : null}
       </div>
     </nav>
   );

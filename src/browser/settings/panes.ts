@@ -1,0 +1,146 @@
+// Lens Browser settings: the panes, in the order the list shows them, and the pure helpers the
+// page uses (docs/plans/browser-settings.md). Unit-tested in src/__tests__/browserSettings.test.ts.
+import type { BrowserSettings, PermissionKind, StartupMode, TrackingLevel } from "../api";
+
+export type PaneId =
+  | "you" | "look" | "import" | "search" | "privacy" | "sites" | "passwords" | "downloads"
+  | "startup" | "tabs" | "access" | "pages" | "ai" | "system" | "reset" | "about";
+
+export interface Pane {
+  id: PaneId;
+  label: string;
+  /** Extra words people search with, beyond the row labels. */
+  words: string;
+}
+
+export const PANES: Pane[] = [
+  { id: "you", label: "Profile", words: "you profiles sign-ins accounts spaces setup sync colour name" },
+  { id: "look", label: "Appearance", words: "look make it yours theme colour dark light accent tabs sidebar font frame title bar backdrop" },
+  { id: "import", label: "Import", words: "bookmarks history tabs passwords csv chrome edge arc firefox brave safari bring" },
+  { id: "search", label: "Search", words: "search engine address bar suggestions google duckduckgo bing" },
+  { id: "privacy", label: "Privacy", words: "trackers ads blocking cookies do not track gpc https secure safe browsing clear data history icons" },
+  { id: "sites", label: "Site settings", words: "permissions camera microphone location notifications clipboard javascript zoom" },
+  { id: "passwords", label: "Passwords and forms", words: "passwords autofill addresses forms save" },
+  { id: "downloads", label: "Downloads", words: "download folder save location ask rules" },
+  { id: "startup", label: "Start-up", words: "start open pages continue new tab launch" },
+  { id: "tabs", label: "Tabs and memory", words: "sleep memory performance archive mini player picture links rules" },
+  { id: "access", label: "Accessibility", words: "zoom text size focus outline underline links motion animation status pinch swipe touch" },
+  { id: "pages", label: "Lens on pages", words: "right-click menu magic snip hold buttons" },
+  { id: "ai", label: "AI", words: "ai model summaries transcripts ask" },
+  { id: "system", label: "System", words: "default browser windows language spelling autocorrect typing" },
+  { id: "reset", label: "Reset", words: "reset restore defaults" },
+  { id: "about", label: "About", words: "version about update engine" },
+];
+
+/** The old three settings tabs open on their pane. */
+export function paneFor(panel: string | null | undefined): PaneId {
+  if (panel === "import") return "import";
+  if (panel === "ai") return "ai";
+  if (panel && PANES.some((p) => p.id === panel)) return panel as PaneId;
+  return "look";
+}
+
+/** Lower-cased words of a query, so "Do not track" finds "do-not-track" rows too. */
+export function queryWords(q: string): string[] {
+  return q.toLowerCase().replace(/[-_]/g, " ").split(/\s+/).filter(Boolean);
+}
+
+/** Whether a row (its label, description and extra words) answers the search. Empty query: yes. */
+export function matches(query: string, ...texts: (string | undefined)[]): boolean {
+  const words = queryWords(query);
+  if (!words.length) return true;
+  const hay = texts.filter(Boolean).join(" ").toLowerCase().replace(/[-_]/g, " ");
+  return words.every((w) => hay.includes(w));
+}
+
+export const ENGINES: [string, string][] = [
+  ["https://duckduckgo.com/?q={q}", "DuckDuckGo"],
+  ["https://www.google.com/search?q={q}", "Google"],
+  ["https://www.bing.com/search?q={q}", "Bing"],
+  ["https://search.brave.com/search?q={q}", "Brave Search"],
+  ["https://www.startpage.com/do/search?q={q}", "Startpage"],
+  ["https://www.ecosia.org/search?q={q}", "Ecosia"],
+  ["https://kagi.com/search?q={q}", "Kagi"],
+];
+
+/**
+ * A search address someone typed, as the `{q}` form Lens stores: `%s` (Chrome's way) and `{q}`
+ * both mark the query. Null when it isn't a web address with a place for the query.
+ */
+export function customEngine(input: string): string | null {
+  const t = input.trim().replace(/%s/g, "{q}");
+  if (!/^https?:\/\/[^\s/]+\.[^\s/]+/i.test(t) || !t.includes("{q}") || /\s/.test(t)) return null;
+  return t;
+}
+
+export const TRACKING: { id: TrackingLevel; label: string; sub: string }[] = [
+  { id: "off", label: "Off", sub: "Sites see everything a normal browser shows them." },
+  { id: "basic", label: "Basic", sub: "Blocks known harmful trackers. Sites work as they always do." },
+  { id: "balanced", label: "Balanced", sub: "Blocks trackers from sites you haven't visited. Most sites work as usual." },
+  { id: "strict", label: "Strict", sub: "Blocks most trackers and third-party cookies. A few sites may not work." },
+];
+
+export const STARTUP: { id: StartupMode; label: string }[] = [
+  { id: "continue", label: "Where you left off" },
+  { id: "newtab", label: "A new tab" },
+  { id: "pages", label: "These pages" },
+];
+
+export const PERMISSION_LABELS: Record<PermissionKind, string> = {
+  camera: "Camera",
+  microphone: "Microphone",
+  location: "Location",
+  notifications: "Notifications",
+  clipboard: "Read what you copied",
+  downloads: "Several downloads at once",
+};
+
+/** Clear browsing data: time ranges, newest first. */
+export const CLEAR_RANGES: { id: string; label: string; ms: number }[] = [
+  { id: "hour", label: "Last hour", ms: 3600_000 },
+  { id: "day", label: "Last 24 hours", ms: 86400_000 },
+  { id: "week", label: "Last 7 days", ms: 7 * 86400_000 },
+  { id: "month", label: "Last 4 weeks", ms: 28 * 86400_000 },
+  { id: "all", label: "All time", ms: 0 },
+];
+
+/** Where a range starts (0 = the beginning). */
+export function rangeStart(id: string, now = Date.now()): number {
+  const r = CLEAR_RANGES.find((x) => x.id === id);
+  return !r || r.ms === 0 ? 0 : Math.max(0, now - r.ms);
+}
+
+export const ZOOMS = [0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
+export const SLEEP_AFTER = [0, 5, 15, 30, 60, 240];
+export const AWAKE_AT_MOST = [2, 4, 6, 10, 20];
+export const ARCHIVE_AFTER = [0, 1, 7, 14, 30, 90];
+
+export function minutesLabel(m: number): string {
+  return m === 0 ? "Never" : m < 60 ? `${m} min` : `${m / 60} h`;
+}
+
+export function daysLabel(d: number): string {
+  return d === 0 ? "Never" : d === 1 ? "1 day" : `${d} days`;
+}
+
+/** A start-up page someone typed: a full web address, or null. */
+export function startupUrl(input: string): string | null {
+  const t = input.trim();
+  if (!t || /\s/.test(t)) return null;
+  const u = /^https?:\/\//i.test(t) ? t : `https://${t}`;
+  try {
+    const p = new URL(u);
+    return p.hostname.includes(".") || p.hostname === "localhost" ? p.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** File types for a download rule: "pdf", ".PDF" and "*.pdf" are all "pdf". */
+export function cleanExt(input: string): string | null {
+  const e = input.trim().toLowerCase().replace(/^\*?\./, "");
+  return /^[a-z0-9]{1,16}$/.test(e) ? e : null;
+}
+
+/** A patch that changes one setting, typed against BrowserSettings. */
+export type Patch = Partial<BrowserSettings>;

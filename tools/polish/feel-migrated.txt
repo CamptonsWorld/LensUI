@@ -180,3 +180,5 @@ src/snip/studioShapes.tsx
 src/browser/StoreBoundary.tsx
 src/music/LensMusicMark.tsx
 src/browser/AiHookups.tsx
+src/browser/settings/SettingsPage.tsx
+src/browser/settings/SettingsNav.tsx

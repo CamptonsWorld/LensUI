@@ -338,6 +338,10 @@ pub struct BrowserSettings {
     /// video save, copy, summarise). Its own switch, apart from the Lens right-click menu. On by default.
     #[serde(default = "yes")]
     pub site_buttons: bool,
+    /// Privacy, site defaults, passwords and forms, downloads, start-up and accessibility
+    /// (browser/prefs.rs), flat in the saved file.
+    #[serde(flatten, default)]
+    pub prefs: super::prefs::BrowserPrefs,
 }
 
 /// One link rule. `when`: "domain" (the link's host or a subdomain), "contains" (text in the
@@ -429,6 +433,7 @@ impl Default for BrowserSettings {
             magic_hold: true,
             auto_pip: true,
             site_buttons: true,
+            prefs: Default::default(),
         }
     }
 }
@@ -620,6 +625,23 @@ impl BrowserState {
         let profile = format!("space-{id}");
         self.spaces.push(Space { id: id.clone(), name: clip(name.trim(), 40), icon: None, color: None, profile, locked: false });
         id
+    }
+
+    /// Renames a space and sets its colour (`#rrggbb`, or None for no colour). The profile page
+    /// (Settings › Profile) uses it. A blank name keeps the old one; a colour that isn't `#rrggbb`
+    /// is refused.
+    pub fn set_space(&mut self, id: &str, name: &str, color: Option<&str>) -> Result<(), String> {
+        let color = match color.map(str::trim).filter(|c| !c.is_empty()) {
+            None => None,
+            Some(c) if c.len() == 7 && c.starts_with('#') && c[1..].chars().all(|x| x.is_ascii_hexdigit()) => Some(c.to_ascii_lowercase()),
+            Some(_) => return Err("A space colour is #rrggbb.".into()),
+        };
+        let sp = self.spaces.iter_mut().find(|s| s.id == id).ok_or("Unknown space.")?;
+        if !name.trim().is_empty() {
+            sp.name = clip(name.trim(), 40);
+        }
+        sp.color = color;
+        Ok(())
     }
 
     /// Removes a space and its tabs. The last space can't be removed.
@@ -1208,6 +1230,7 @@ impl BrowserState {
             s.default_zoom = 1.0;
         }
         s.archive_after_days = s.archive_after_days.min(365);
+        s.prefs.repair();
         let mut seen = std::collections::HashSet::new();
         s.blocking_allow = s
             .blocking_allow

@@ -50,6 +50,7 @@
     "search.brave.com": { "kind": "opens", "feature": "Search engine choice in Lens Browser", "when": "When you search with it chosen" },
     "www.startpage.com": { "kind": "opens", "feature": "Search engine choice in Lens Browser", "when": "When you search with it chosen" },
     "www.ecosia.org": { "kind": "opens", "feature": "Search engine choice in Lens Browser", "when": "When you search with it chosen" },
+    "kagi.com": { "kind": "opens", "feature": "Search engine choice in Lens Browser", "when": "When you search with it chosen" },
     "www.openstreetmap.org": { "kind": "opens", "feature": "Show a place on a map (Lens Browser)", "when": "When you click a map link" },
     "app.element.io": { "kind": "opens", "feature": "Messages hub web app", "when": "When you open it" },
     "app.slack.com": { "kind": "opens", "feature": "Messages hub web app", "when": "When you open it" },
