@@ -253,3 +253,13 @@
   to { opacity: 1; clip-path: inset(0 0 0 0 round 12px); transform: none; }
 }
 @media (prefers-reduced-motion: reduce) { .lb-root .lb-lib-drawer { animation: none; } }
+
+/* Text boxes show the text cursor (I-beam), like every browser's (2026-12-05, Campton). The frame's
+   `all: unset` and cursor: default rules must not reach a place you type. */
+.lb-root input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="button"]):not([type="submit"]),
+.lb-root textarea,
+.lb-root [contenteditable="true"],
+.lb-root .lb-addr-view,
+.lb-root .lb-hsearch-form,
+.lb-root .lb-searchbox form { cursor: text; }
+.lb-root input:disabled, .lb-root textarea:disabled { cursor: default; }
