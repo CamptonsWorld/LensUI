@@ -55,6 +55,13 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **About Lens** shows the version and a line from Campton, who makes Lens, with a link to campton.live. The website's home page now ends with the same line and link, and every page's footer has Report a bug and Suggest an idea links.
 
 ### Fixed
+- Lens Browser no longer leaves an empty window when its page fails to start, and wallpapers on other screens never show an old-style frame.
+- The Dashboard fills the whole screen on a display with different scaling.
+- The desktop row stays smooth on a big desktop and lets go of pinned files you've deleted.
+- Broken plugins added from a file show in the store, so you can remove them.
+- Going to a page or switching tabs leaves Lens Browser's Settings; the new-tab search follows "Suggestions as you type"; video saves use your chosen Downloads folder.
+- Setup's "Make your desktop" step shows its heading again.
+- Notes, Cleaner and the Shelf show plain words instead of raw errors, and approval cards say "Do not disturb: Yes", not "dnd true".
 - **Your wallpaper and settings survive updates.** A wallpaper picked in a newer or test build no
   longer leaves an empty desktop in another one. Lens shows your last wallpaper instead. Going back
   to an older Lens keeps every setting a newer one saved. One damaged setting resets only itself, a

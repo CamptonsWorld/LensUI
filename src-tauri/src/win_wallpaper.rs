@@ -641,6 +641,9 @@ mod ffi {
     pub const GWL_STYLE: i32 = -16;
     pub const GWL_EXSTYLE: i32 = -20;
     pub const WS_CHILD: u32 = 0x4000_0000;
+    pub const WS_CAPTION: u32 = 0x00C0_0000;
+    pub const WS_THICKFRAME: u32 = 0x0004_0000;
+    pub const WS_SYSMENU: u32 = 0x0008_0000;
     pub const WS_POPUP: u32 = 0x8000_0000;
     pub const WS_EX_NOACTIVATE: u32 = 0x0800_0000;
     pub const WS_EX_TOOLWINDOW: u32 = 0x0000_0080;
@@ -800,7 +803,10 @@ fn attach_raw(hwnd: isize, monitor: Rect) -> AttachResult {
         // Child-window style so it moves with the host and never takes focus.
         // Styles are 32-bit values; work on the low DWORD so the sign of WS_POPUP can't leak.
         let style = ffi::GetWindowLongPtrW(hwnd, ffi::GWL_STYLE) as u32;
-        let child_style = (style & !ffi::WS_POPUP) | ffi::WS_CHILD;
+        // A child window keeping a caption style gets Windows' old classic frame drawn around it
+        // (seen as an empty framed window with the Lens icon on a side screen): drop the frame bits.
+        let frame = ffi::WS_CAPTION | ffi::WS_THICKFRAME | ffi::WS_SYSMENU;
+        let child_style = (style & !ffi::WS_POPUP & !frame) | ffi::WS_CHILD;
         ffi::SetWindowLongPtrW(hwnd, ffi::GWL_STYLE, child_style as isize);
         let ex = ffi::GetWindowLongPtrW(hwnd, ffi::GWL_EXSTYLE) as u32;
         let ex_style = ex | ffi::WS_EX_NOACTIVATE | ffi::WS_EX_TOOLWINDOW;
