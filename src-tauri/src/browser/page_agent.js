@@ -341,10 +341,20 @@
   const LENS_KEYS = {
     "ctrl+l": 1, "ctrl+t": 1, "ctrl+w": 1, "ctrl+f": 1, "ctrl+j": 1, "ctrl+shift+t": 1, "ctrl+shift+k": 1, "ctrl+shift+a": 1, "ctrl+d": 1,
     "ctrl+tab": 1, "ctrl+shift+tab": 1, "ctrl+h": 1, "ctrl+=": 1, "ctrl++": 1, "ctrl+shift++": 1, "ctrl+-": 1, "ctrl+0": 1,
-    "ctrl+shift+s": 1, "ctrl+shift+x": 1,
+    "ctrl+shift+s": 1, "ctrl+shift+x": 1, "ctrl+shift+l": 1,
+    "ctrl+pageup": 1, "ctrl+pagedown": 1, "ctrl+shift+delete": 1,
     "ctrl+1": 1, "ctrl+2": 1, "ctrl+3": 1, "ctrl+4": 1, "ctrl+5": 1, "ctrl+6": 1, "ctrl+7": 1, "ctrl+8": 1, "ctrl+9": 1,
   };
+  // Keys Chrome handles outside the page: F6 and Alt+D (address bar), F11 (full screen).
+  const PLAIN_KEYS = { F6: "f6", F11: "f11" };
   addEventListener("keydown", (e) => {
+    const plain = !e.ctrlKey && !e.metaKey && !e.shiftKey && (e.altKey ? ((e.key || "").toLowerCase() === "d" ? "alt+d" : "") : (PLAIN_KEYS[e.key] || ""));
+    if (plain) {
+      e.preventDefault();
+      e.stopPropagation();
+      events.push({ action: "key", key: plain, selection: "", linkUrl: "", imageUrl: "", hasVideo: false, isYouTube: false, url: location.href, title: D.title, videoTime: null, at: Date.now() });
+      return;
+    }
     if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
     const combo = `ctrl+${e.shiftKey ? "shift+" : ""}${(e.key || "").toLowerCase()}`;
     if (!LENS_KEYS[combo]) return;
