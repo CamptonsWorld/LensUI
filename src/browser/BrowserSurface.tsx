@@ -14,7 +14,7 @@ import { applyDither } from "../style/dither";
 import "../style/dither.css";
 import {
   archived as listArchived, bookmarkToggle, browserState, DEFAULT_APPEARANCE, DEFAULT_BROWSER_AI, DEFAULT_SIDEBAR, SIDEBAR_WIDTH, EVT_BROWSER_DOWNLOADS, EVT_BROWSER_STATE, findInPage, folderAdd,
-  folderToggle, glance, historyNav, historySearch, navigate, notesGet, notesSet, openBackground, pageEvents, pageRead, pip, reopenClosed, setOverlay,
+  folderToggle, glance, historyNav, historySearch, navigate, notesGet, notesSet, openBackground, pageEvents, pageRead, pageStill, pip, reopenClosed, setOverlay,
   browserAccount, pref, settingsSet, setViewport, type BrowserAccount, setZoom, spaceAdd, spaceLock, spaceSet, spaceSwitch, tabActivate, tabClose, tabDuplicate, tabMove, tabMute, tabPin, tabSleep, folderRemove, tidy, unarchive,
   type Appearance, type ArchivedTab, type BrowserAi, type BrowserView, type Download as Dl, type HistoryEntry, type ImportSource, type MenuEvent,
   EVT_BROWSER_PERMISSION, EVT_BROWSER_PERMISSION_DONE, permissionAnswer, permissionForget, permissionsList, permissionsWaiting,
@@ -259,6 +259,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // Site permissions: requests waiting for an answer, remembered answers, and the site strip.
   const [asks, setAsks] = useState<PermissionAsk[]>(initial?.asks ?? []);
   const [perms, setPerms] = useState<SitePermissions>(initial?.perms ?? {});
+  // The collapsed pane's hover preview (see peekSoon below).
+  const [peek, setPeek] = useState(false);
+  const [peekStill, setPeekStill] = useState<string | null>(null);
   const [siteOpen, setSiteOpen] = useState(!!initial?.perms && !initial?.asks?.length);
   const [notes, setNotes] = useState("");
   const [glanceSummary, setGlanceSummary] = useState<string | null>(initial?.glanceSummary ?? null);
@@ -577,7 +580,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // First open (or "Run setup again" in Settings): the setup covers the frame until Done or Skip.
   const [setupDismissed, setSetupDismissed] = useState(false);
   const setupOpen = !setupDismissed && (live ? !!view && view.state.settings.setupSeen === false : !!initial?.setup);
-  const overlay = !!ctx?.cover || !!store || inSettings || !!magicAsk || setupOpen || !!dragTab || stripPop || rows.length > 0 || crashed || startOpen || !!nav.error || !!reader || inChat || inSheet || awaiting > 0 || (sideOpen && sidePrefs.mode === "stack" && (stackPop || !!proposal));
+  const overlay = peek || !!ctx?.cover || !!store || inSettings || !!magicAsk || setupOpen || !!dragTab || stripPop || rows.length > 0 || crashed || startOpen || !!nav.error || !!reader || inChat || inSheet || awaiting > 0 || (sideOpen && sidePrefs.mode === "stack" && (stackPop || !!proposal));
   useEffect(() => {
     if (live) void setOverlay(overlay).catch(quiet);
   }, [overlay, live]);
@@ -667,6 +670,34 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // The pane's "Search anything" turns into a real box you type in, right where you clicked
   // (2026-12-05, Campton: it must take typing, not route somewhere else). What you pick opens a tab.
   const [paneSearch, setPaneSearch] = useState(false);
+  // The collapsed pane's hover preview (2026-12-05, Campton: like Claude's sidebar). Hovering the
+  // Show sidebar key floats the pane over the page in its own shade; nothing moves. Clicking in it
+  // docks it. The live page is a native view drawn above the frame, so a still of it stands in
+  // while the preview is up.
+  const peekTimer = useRef<number | undefined>(undefined);
+  const peekSoon = useCallback(() => {
+    window.clearTimeout(peekTimer.current);
+    peekTimer.current = window.setTimeout(() => {
+      const show = (still: string | null) => { setPeekStill(still); setPeek(true); };
+      if (!live) return show(null);
+      void pageStill().then(show).catch(() => show(null));
+    }, 140);
+  }, [live]);
+  const peekCancel = useCallback(() => {
+    window.clearTimeout(peekTimer.current);
+    peekTimer.current = window.setTimeout(() => { setPeek(false); setPeekStill(null); }, 260);
+  }, []);
+  const peekEnd = useCallback(() => {
+    window.clearTimeout(peekTimer.current);
+    setPeek(false);
+    setPeekStill(null);
+  }, []);
+  const peekWrap = (pane: React.ReactNode) =>
+    sideOpen ? pane : (
+      <div className="lb-peek" role="presentation" onPointerEnter={() => window.clearTimeout(peekTimer.current)} onPointerLeave={peekCancel} onClickCapture={() => { peekEnd(); setSideOpen(true); }}>
+        {pane}
+      </div>
+    );
   const openSearch = useCallback(() => {
     searchNewRef.current = false;
     setEditing(false);
@@ -1285,7 +1316,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     >
       <HoverTips root={rootRef} />
       {ctx ? <TabMenu at={ctx.at} target={ctx.target} onPick={menuPick} onClose={() => setCtx(null)} /> : null}
-      {sideOpen && !horizontal ? (
+      {(sideOpen || peek) && !horizontal ? peekWrap(
         <Sidebar
           corner={corner("side")}
           view={view}
@@ -1386,7 +1417,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         {(horizontal || tabRow) && geo.rows[0] === "strip" ? strip : null}
         <header className={`lb-top lb-top-${geo.mode}`} data-tauri-drag-region>
           {sideOpen && !horizontal ? null : (
-            <button data-weight="medium" className="lb-icon-btn" aria-label="Show sidebar" onClick={() => { setSideOpen(true); if (horizontal) saveSettings({ appearance: { ...appearance, tabsLayout: "vertical" } }); }}>
+            <button data-weight="medium" className="lb-icon-btn" aria-label="Show sidebar" onPointerEnter={() => { if (!horizontal) peekSoon(); }} onPointerLeave={peekCancel} onClick={() => { peekEnd(); setSideOpen(true); if (horizontal) saveSettings({ appearance: { ...appearance, tabsLayout: "vertical" } }); }}>
               <PanelLeft size={16} />
             </button>
           )}
@@ -1508,6 +1539,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         ) : null}
 
         <div className="lb-page" ref={pageRef}>
+          {peek && peekStill ? <img className="lb-peek-still" src={peekStill} alt="" aria-hidden draggable={false} /> : null}
           {store ? (
             <section className="lb-store" aria-label="Lens Store">
               <StoreBoundary onBack={() => setStore(null)}>

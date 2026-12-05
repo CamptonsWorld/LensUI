@@ -417,6 +417,8 @@ const readerSeed = [
 
 const scenes: Record<string, BrowserInitial> = {
   sidebar: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, account: { name: "Sam Rivera", initials: "SR" } },
+  // The collapsed pane's hover preview: shoot.mjs hides the pane, then rests on Show sidebar.
+  peek: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
   "sidebar-stack": { view: withSidebar({ mode: "stack" }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
   "sidebar-many": { view: withSidebar({ group: "site" }, { tabs: manyTabs, folders: view.state.folders.map((f) => ({ ...f, collapsed: false })) }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
   "sidebar-plan": { view: withState({ tabs: manyTabs }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, proposal: planSeed },

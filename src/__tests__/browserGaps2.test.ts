@@ -81,3 +81,14 @@ describe("Campton's 2026-12-05 night notes", () => {
     expect(side).toContain("searchBox?: React.ReactNode;");
   });
 });
+
+describe("the collapsed pane's hover preview, like Claude's sidebar", () => {
+  test("hovering Show sidebar floats the pane over a still of the page; a click docks it", () => {
+    expect(surface).toContain("onPointerEnter={() => { if (!horizontal) peekSoon(); }}");
+    expect(surface).toContain("{(sideOpen || peek) && !horizontal ? peekWrap(");
+    expect(surface).toContain('onClickCapture={() => { peekEnd(); setSideOpen(true); }}');
+    expect(surface).toContain("const overlay = peek ||");
+    expect(surface).toContain('<img className="lb-peek-still" src={peekStill}');
+    expect(readFileSync("src-tauri/src/commands/browser.rs", "utf8")).toContain("pub async fn browser_page_still()");
+  });
+});

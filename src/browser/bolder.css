@@ -263,3 +263,18 @@
 .lb-root .lb-hsearch-form,
 .lb-root .lb-searchbox form { cursor: text; }
 .lb-root input:disabled, .lb-root textarea:disabled { cursor: default; }
+
+/* The collapsed pane's hover preview: floats over the page in a lifted shade, moves nothing, and
+   docks on a click. The page behind is a still while it shows (the live page is a native view). */
+.lb-root .lb-peek {
+  position: fixed; z-index: 8000; top: 6px; bottom: 6px; left: 6px; width: var(--lb-side);
+  display: flex; border-radius: 14px; overflow: hidden;
+  /* A step lighter than the docked pane, and fully opaque over the page. */
+  background: linear-gradient(var(--lb-key), var(--lb-key)), linear-gradient(var(--lb-plate), var(--lb-plate)), linear-gradient(var(--lb-plate), var(--lb-plate)), var(--lb-plate);
+  box-shadow: 0 0 0 1px var(--lens-border-strong), 0 18px 48px rgb(0 0 0 / 0.45);
+  animation: lb-peek-in var(--lens-dur-base, 200ms) var(--lens-ease-out, ease-out);
+}
+.lb-root .lb-peek > .lb-side { flex: 1; min-width: 0; background: transparent; }
+.lb-root .lb-page > .lb-peek-still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; z-index: 0; }
+@keyframes lb-peek-in { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .lb-root .lb-peek { animation: none; } }
