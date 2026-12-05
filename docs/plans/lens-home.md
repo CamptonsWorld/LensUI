@@ -97,3 +97,19 @@ What follows from it:
   - Show the Home on the browser's new tab (browser thread, see §2).
   - Let people pick and arrange the Home widgets. Today they are a fixed set of five plus whatever
     they add from the store.
+
+## Panel by default, flyout from the orb (2026-12-05)
+
+Campton found the full-screen Home too much, and it flashed open and shut. Now:
+
+- **Panel (default).** Home flies out of the orb as a large rounded panel under the Top Bar, at the
+  top left, at most 1180 × 800 (logical px), clear of the Dock (`dashboard::panel_rect`). The Dock and
+  the rest of the screen stay in view.
+- **Full screen** is a switch: Settings › Dock & Bar › Top Bar › Full-screen Home
+  (`topBar.homeFullScreen`).
+- **Flyout.** The window is placed at its final size, clipped to a sliver at the orb, then its clip
+  region opens out over ~180 ms (ease-out); Windows then rounds its corners (8 px). The page settles
+  in under it (`data-flying`). Windows' "Animation effects" off skips it.
+- **Closing on focus loss** now ignores Lens's own surfaces taking the foreground (Top Bar, Docks,
+  pop-outs); the page's blur asks Rust (`dashboard_blurred`) instead of closing by itself. The
+  flashing on CAMPTOP was another app's console windows (TribeCode's git calls) stealing the focus.

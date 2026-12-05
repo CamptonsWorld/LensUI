@@ -247,3 +247,24 @@ html:has(.lnh-window) #root {
 
 /* Over the old side panel's frame (dashboard.css .mdb-window): full screen has no corners. */
 .mdb-window.lnh-window { border-radius: 0; box-shadow: none; background: var(--lnh-tint); }
+
+/* The panel (topBar.homeFullScreen off): Lens Home flies out of the orb as a large rounded panel
+   under the Top Bar. Windows rounds the window's corners and clips the glass to them (8 px, the
+   Windows 11 radius); the hairline edge follows the same curve. The window's clip opens out from
+   the orb (src-tauri/src/commands/dashboard.rs, flyout); the page settles in under it. */
+.mdb-window.lnh-window[data-size="panel"] {
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px var(--lnh-edge);
+  overflow: hidden;
+}
+.lnh-window[data-flying="1"] .lnh {
+  animation: lnh-fly var(--lens-dur-open, 220ms) var(--lens-ease-open, cubic-bezier(0.2, 0.9, 0.2, 1)) both;
+  transform-origin: 0 0;
+}
+@keyframes lnh-fly {
+  from { opacity: 0.4; transform: translate(-10px, -8px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lnh-window[data-flying="1"] .lnh { animation: none; }
+}
