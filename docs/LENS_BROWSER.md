@@ -428,8 +428,9 @@ The feature map, what waits and why, and the real-hardware test list are in
 * Back and forward that are only enabled when there is somewhere to go; a loading mark and Stop.
 * Zoom in, out and reset, remembered per site.
 * Find with previous and next.
-* A new-tab page (most visited, bookmarks, recently closed) and Lens's own page when a site fails
-  to load.
+* A new-tab page: a big Lens orb and wordmark, an inlaid search, one "Most used" row (the sites you
+  visit most, topped up with bookmarks; hide any of them), Reopen chips for closed tabs and the
+  Dashboard's widgets (docs/plans/new-tab.md). Lens's own page when a site fails to load.
 * History with search, days, remove one and clear; downloads that survive a restart.
 * Import item by item, with a receipt so an import can be removed in one step.
 
