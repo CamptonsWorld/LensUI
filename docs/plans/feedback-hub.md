@@ -8,6 +8,10 @@ Campton, 2026-12-05:
 
 > As a standard, have each individual part of Lens be its own standalone repo as well, in case anyone wants to yoke out the most of each, including the doc, which comes with the top doc and bottom doc. And adjacent features include all adjacent features that matter for each aspect of the repo, have the browser be its own thing, for example, and then a full, well-created, crafted system for bug reports and feedback on the website as well, with planned custom domain for lensdesktop.com. So basically a living server and chat on the fly. Feedback bug update zone collected here as automatic as possible within Claude, and then presented in a daily dashboard of assumed updates, bug fix rounds, and so on when we launch. That is, make sure that we keep all of our docs, readmes, and website up to date. We're eventually going to need to create a robust Lens mobile testing plan to make sure everything works out on all local servers so that people can interact with their desktop in a user-friendly way. Study GitHub repos for this, do it in waves with agents, as well as everything else.
 
+Campton, 2026-12-05 (later):
+
+> Bug report system should also be in a small little bug icon that people can click in the top right of the settings flyout from the dock.
+
 This plan covers the feedback and bug hub, the daily dashboard, lensdesktop.com and keeping the docs current. The standalone repos per part and the Lens Mobile testing plan are separate threads (see Decisions).
 
 ## What it's for
@@ -56,6 +60,7 @@ Files: `tools/feedback/lib.cjs` (all logic, pure), `.github/workflows/feedback-t
 ## Waves
 
 - **Wave 1 (this PR):** the site page, `feedback.yml` and an Area dropdown on every form, triage labels on arrival, the daily dashboard issue, the live board, tests, docs. Done when merged and Pages deploys.
+- **Wave 1b (this PR):** a bug button at the top right of Settings (the Dock's gear flyout and the window), beside the Guide's ?, opens Help & Feedback › Report a problem. Guide anchor `settings.report`.
 - **Wave 2: Lens Magic triage.** Pick one (decision below): GitHub Models labeller (free, no key) or `claude-code-action` with a small model, `--max-turns` capped, `issues: opened` only, read-only tools, issue number only in the prompt. It suggests area, duplicate and a one-line summary; a person confirms. Also `actions/stale` limited to `needs-info` (30 days), and turning on GitHub's duplicate suggestions in forms.
 - **Wave 3: no-account reports.** A Cloudflare Worker at `feedback.lensdesktop.com`: Turnstile check, per-IP rate limit without storing the IP, GitHub App token scoped to LensUI issues only, label `via-web`, optional e-mail never put in the issue. The site's form gets a "Send without GitHub" button once it's live. Needs Campton's Cloudflare account.
 - **Wave 4: in Lens.** Help & Feedback shows "What's being fixed" (the same board, opened on click) and "Your reports" (issues you opened, from a link you paste, no sign-in).

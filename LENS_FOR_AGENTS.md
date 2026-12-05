@@ -192,7 +192,7 @@ Settings has its own search: **Ctrl+F** or **/**, across every page and section 
 
 | They want to | Send them to |
 |---|---|
-| **Report a problem** | Settings › Help & Feedback › Report a problem, the tray's *Report a problem…*, `/report` in Command, or the button on a crashed window. It previews a redacted report and opens a prefilled GitHub issue, copies it, or saves it to Downloads. Nothing is sent by Lens. Without Lens running: the website's [feedback page](https://camptonsworld.github.io/LensUI/feedback.html). |
+| **Report a problem** | Settings › Help & Feedback › Report a problem (or the bug button at the top right of every Settings page, beside ?), the tray's *Report a problem…*, `/report` in Command, or the button on a crashed window. It previews a redacted report and opens a prefilled GitHub issue, copies it, or saves it to Downloads. Nothing is sent by Lens. Without Lens running: the website's [feedback page](https://camptonsworld.github.io/LensUI/feedback.html). |
 | **Share an idea or feedback** | The same sheet, switched to *An idea* or *Feedback*, or `/feedback` in Command. On the web: the [feedback page](https://camptonsworld.github.io/LensUI/feedback.html), which also looks for a matching issue first. |
 | **See what's being fixed** | The board on the [feedback page](https://camptonsworld.github.io/LensUI/feedback.html#board) (being fixed, next fix round, fixed this week, most-wanted ideas), or the open GitHub issue labelled `dashboard`, rewritten every morning. Add a 👍 to an issue to move it up. How it works: `docs/plans/feedback-hub.md`. |
 | **Learn how to do something** | The Guide: Settings › Lens Magic › Guide, or just ask Lens (Guide answers come first, with *Show me*). User docs: `docs/guide-for-users/`. |

@@ -12,7 +12,8 @@ up and migrates `%APPDATA%\LensUI` where it can.
   exact text before it goes, and look for a matching issue first. Below it, see what's being fixed:
   the bugs in the works, the next fix round, what was fixed this week and the most-wanted ideas,
   live from GitHub. New reports are sorted by area as they land, and a dashboard issue is rewritten
-  every morning. Nothing is sent until you press a button.
+  every morning. Nothing is sent until you press a button. In Lens, the bug button at the top right of Settings
+  opens Report a problem from any page.
 - **The Lens orb moved to the top left.** Click it for your Dashboard: Ask Lens, your apps and
   your widgets, with Add apps and Add widgets taking you to the Lens Store in Lens Browser.
   Right-click it for the Lens menu: About Lens, Settings, Lens Store, Ask Lens, Force quit, Sleep,

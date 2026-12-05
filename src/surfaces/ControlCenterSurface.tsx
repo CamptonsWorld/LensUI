@@ -72,6 +72,7 @@ import {
   Minus,
   MessageSquare,
   FlaskConical,
+  Bug,
 } from "lucide-react";
 import { useLensState, useRunningWindows, useSurfaceGlide } from "../hooks/useLensState";
 import { TrafficLights } from "../components/TrafficLights";
@@ -401,6 +402,11 @@ export const ControlCenterSurface: React.FC = () => {
               <div className="sh-pagehead-desc">{tr(pageDef.description)}</div>
             </div>
             {pageDef.winUri && <WinLink uri={pageDef.winUri} label="Windows Settings" compact />}
+            {/* Report a problem from anywhere in Settings: the bug opens Help & Feedback's report sheet
+                (the same place as /report, the tray and the website's feedback page). */}
+            <button data-weight="light" type="button" className="cc-chip sh-help sh-report" data-guide-id="settings.report" aria-label="Report a problem" data-tip="Report a problem" data-tip-pos="below" onClick={() => setTab("about#report")}>
+              <Bug size={14} strokeWidth={2} aria-hidden="true" />
+            </button>
             <button data-weight="light" type="button" className="cc-chip sh-help" data-guide-id="settings.help" aria-label="Guide" onClick={() => void openGuide()}>
               ?
             </button>

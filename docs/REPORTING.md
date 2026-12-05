@@ -1,6 +1,6 @@
 # Reporting a problem, sharing an idea, exporting logs
 
-**Where:** Settings › Help & Feedback › Report a problem or share an idea. Also: the tray menu
+**Where:** Settings › Help & Feedback › Report a problem or share an idea, one press away from any Settings page through the bug button at the top right (beside the Guide's ?). Also: the tray menu
 ("Report a problem…"), `/report` and `/feedback` in Command, and the "Report a problem" button on
 the card a crashed window shows. On the website, the [feedback page](https://camptonsworld.github.io/LensUI/feedback.html)
 (in the nav, and every footer's Report a bug and Suggest an idea) writes the same report in the
