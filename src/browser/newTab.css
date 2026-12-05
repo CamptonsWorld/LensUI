@@ -193,3 +193,10 @@
 @media (prefers-reduced-motion: reduce) {
   .lb-newtab-search, .lb-tile, .lb-tile-hide { transition: none; }
 }
+
+/* The search box with answers (SearchBox.tsx) takes the hero's full search width; its list opens
+   under it at the same width, above the Most used row. */
+.lb-newtab-hero .lb-searchbox { width: min(100%, 640px); }
+.lb-newtab-hero .lb-searchbox .lb-newtab-search { width: 100%; }
+.lb-newtab-hero .lb-searchbox .lb-newtab-search input { font-size: 16px; }
+.lb-newtab-hero .lb-suggest.lb-suggest-start { z-index: 20; background: var(--lb-plate, var(--lens-bg-elevated)); }

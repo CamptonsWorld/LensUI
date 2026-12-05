@@ -1450,7 +1450,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
             <StartPage
               searchBox={
                 <SearchBox
-                  className="lb-compose lb-newtab-search"
+                  className="lb-newtab-search"
                   tabs={spaceTabs}
                   bookmarks={s.bookmarks}
                   activeTab={s.activeTab}
