@@ -102,13 +102,14 @@ Snapshot commits instead of full history: a closure has no single folder history
 ## 7. Decisions
 
 - 2026-12-05 decided (thread): closure export, read-only mirrors, snapshot commits, top doc = `README.md`, bottom doc = `DOCS.md`.
-- **Open:** where the repos live: `CamptonsWorld/lens-<part>` (simplest) or a new GitHub organisation such as `LensDesktop` (matches lensdesktop.com and CAMPTON_PHILOSOPHY.md §13's open "shared GitHub organisation"). Asked in the project chat.
+- 2026-12-05 decided (Campton, "standalone for camptonsworld"): the repos live at `CamptonsWorld/lens-<part>`. They can move to an organisation later; GitHub redirects old links.
+- 2026-12-05 tried: cloud sessions can't create repos (the GitHub API refuses `user/repos` for this session), so §8 stays Campton's.
 
 ## 8. Your steps (Campton)
 
 Cloud sessions can't create GitHub repos, so these three are yours. About 5 minutes.
 
-1. **Create the repo.** Go to [github.com/new](https://github.com/new). Owner: CamptonsWorld (or the new organisation). Name: `lens-browser`. Public. Leave "Add a README", .gitignore and licence all off, so it's empty. Create. Repeat for the others when their docs land: `lens-music`, `lens-snip`, `lens-chat`, `lens-mobile`, `lens-pets`, `lens-apps`. Creating all seven now is fine; empty repos wait.
+1. **Create the repo.** Go to [github.com/new](https://github.com/new). Owner: CamptonsWorld. Name: `lens-browser`. Public. Leave "Add a README", .gitignore and licence all off, so it's empty. Create. Repeat for the others when their docs land: `lens-music`, `lens-snip`, `lens-chat`, `lens-mobile`, `lens-pets`, `lens-apps`. Creating all seven now is fine; empty repos wait.
 2. **Make the token.** Go to [github.com/settings/personal-access-tokens/new](https://github.com/settings/personal-access-tokens/new). Name: `Lens mirrors`. Expiration: 1 year. Resource owner: CamptonsWorld. Repository access: "Only select repositories", pick the `lens-*` repos. Permissions › Repository › Contents: Read and write. Generate and copy it.
 3. **Save it in LensUI.** Go to [LensUI › Settings › Secrets and variables › Actions](https://github.com/CamptonsWorld/LensUI/settings/secrets/actions) › New repository secret. Name: `LENS_MIRROR_TOKEN`. Paste. Save.
 
@@ -118,7 +119,7 @@ Then tell the thread. It sets `"live": true` for Lens Browser, runs the workflow
 
 - **State:** wave 1 on `claude/project-thread-2jrje9`. Nothing pushed to any mirror.
 - **Try it:** `node tools/standalone/split.mjs --report`, then `--part browser --out /tmp/sa` and read `/tmp/sa/browser`.
-- **Next:** Campton's §8 steps → flip Lens Browser live → wave 2 docs with one agent per part.
+- **Next:** wave 2 docs (3 agents, 2 parts each) in progress; Campton's §8 steps, then flip Lens Browser live.
 - **Watch:** a part's closure grows when it imports something new; the report shows it. If a carried file count jumps, look for a new import that should be a seam instead.
 
 ## 10. Proof
