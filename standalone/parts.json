@@ -1,0 +1,159 @@
+{
+  "$comment": "Each part of Lens that also ships as its own repo. LensUI is the source of truth; tools/standalone/split.mjs builds each repo and .github/workflows/standalone-mirrors.yml pushes it. Set live: true once the GitHub repo exists. See docs/plans/standalone-repos.md.",
+  "source": "CamptonsWorld/LensUI",
+  "shared": [
+    "LICENSE",
+    "tsconfig.json",
+    "tsconfig.node.json",
+    "vite.config.ts",
+    "CAMPTON_PHILOSOPHY.md",
+    "DESIGN.md",
+    "docs/VOICE_AND_STYLE.md"
+  ],
+  "rustSeams": [
+    "commands",
+    "config",
+    "lib",
+    "main",
+    "app",
+    "changes",
+    "control",
+    "tests",
+    "win_mcp",
+    "ai",
+    "voice",
+    "magic",
+    "mission",
+    "presence"
+  ],
+  "parts": {
+    "browser": {
+      "name": "Lens Browser",
+      "repo": "CamptonsWorld/lens-browser",
+      "tagline": "A calm, fast WebView2 browser with one left pane, Lens Magic in every tab, and nothing sent anywhere.",
+      "live": false,
+      "ts": [
+        "src/browser"
+      ],
+      "rust": [
+        "browser"
+      ],
+      "extra": [
+        "extensions/browser",
+        "docs/LENS_BROWSER.md",
+        "docs/BROWSER_AAA.md",
+        "docs/BROWSER_BRIDGE.md",
+        "docs/BROWSER_RESEARCH.md",
+        "docs/plans/browser-features.md",
+        "docs/plans/browser-audit-0.6.md",
+        "docs/plans/desktop-browser.md"
+      ]
+    },
+    "music": {
+      "name": "Lens Music",
+      "repo": "CamptonsWorld/lens-music",
+      "tagline": "A music player and now-playing layer for Windows: lyrics, equaliser, Spotify-level settings, no developer app to set up.",
+      "live": false,
+      "ts": [
+        "src/music"
+      ],
+      "rust": [
+        "music"
+      ],
+      "extra": [
+        "docs/MUSIC.md",
+        "docs/MUSIC_RESEARCH.md",
+        "docs/plans/lens-music.md",
+        "docs/plans/music-window.md"
+      ]
+    },
+    "snip": {
+      "name": "Lens Snip",
+      "repo": "CamptonsWorld/lens-snip",
+      "tagline": "One key to snip any part of any screen, mark it up, and ask Lens about it.",
+      "live": false,
+      "ts": [
+        "src/snip"
+      ],
+      "rust": [
+        "snip"
+      ],
+      "extra": [
+        "docs/SNIP.md",
+        "docs/SNIP_RESEARCH.md",
+        "docs/plans/lens-snip-default.md"
+      ]
+    },
+    "chat": {
+      "name": "Lens Chat",
+      "repo": "CamptonsWorld/lens-chat",
+      "tagline": "Chats and named AI characters that each bring their own model, all on your PC.",
+      "live": false,
+      "ts": [
+        "src/chat"
+      ],
+      "rust": [
+        "messages"
+      ],
+      "extra": [
+        "docs/MESSAGES.md",
+        "docs/LENS_CHAT_AGENTS.md",
+        "docs/plans/lens-chat.md"
+      ]
+    },
+    "mobile": {
+      "name": "Lens Mobile",
+      "repo": "CamptonsWorld/lens-mobile",
+      "tagline": "Your PC from your phone over your own network: live screen, chat with Lens, gestures.",
+      "live": false,
+      "ts": [
+        "src/mobile"
+      ],
+      "rust": [
+        "mobile"
+      ],
+      "extra": [
+        "docs/MOBILE.md",
+        "docs/plans/lens-mobile-control.md"
+      ]
+    },
+    "pets": {
+      "name": "Lens Pets",
+      "repo": "CamptonsWorld/lens-pets",
+      "tagline": "A desktop pet you design yourself, that lives behind your Dock and is Lens Magic's body.",
+      "live": false,
+      "ts": [
+        "src/pets"
+      ],
+      "rust": [
+        "pets"
+      ],
+      "extra": [
+        "docs/PETS.md",
+        "docs/plans/pets.md",
+        "docs/pet.md"
+      ]
+    },
+    "store": {
+      "name": "Lens Apps",
+      "repo": "CamptonsWorld/lens-apps",
+      "tagline": "One store for Lens apps, plugins, themes and games, with a plugin format anyone can build for.",
+      "live": false,
+      "ts": [
+        "src/store",
+        "src/plugins",
+        "src/apps"
+      ],
+      "rust": [
+        "win_plugins"
+      ],
+      "extra": [
+        "catalog",
+        "docs/LENS_APPS.md",
+        "docs/PLUGINS.md",
+        "docs/plans/plugins.md",
+        "plugins"
+      ]
+    }
+  }
+}
