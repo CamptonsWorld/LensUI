@@ -1416,6 +1416,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               onHistory={() => setPanel("history")}
               backdrop={appearance.backdrop}
               widgets={appearance.newtabWidgets !== false}
+              hidden={appearance.newtabHidden}
+              onHide={(key) => saveSettings({ appearance: { ...appearance, newtabHidden: [...(appearance.newtabHidden ?? []).filter((h) => h !== key), key].slice(-64) } })}
+              onUnhideAll={() => saveSettings({ appearance: { ...appearance, newtabHidden: [] } })}
             />
           ) : shownSplit && !live && area.w > 0 ? (
             // Parity: stand-ins where the core puts the two pages.

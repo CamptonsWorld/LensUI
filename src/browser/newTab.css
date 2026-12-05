@@ -1,0 +1,195 @@
+/* The new-tab page as one calm dashboard (video review 2026-12-04 18:57, asks 3–6; docs/plans/new-tab.md):
+   a bigger orb and a set wordmark, the centre search inlaid like the top address bar, one "Most used"
+   row, a quiet way back to closed tabs, and the Dashboard's widgets as a compact grid. The backdrop
+   (themes.ts backdropCss) stays behind it all; Browser.css draws it on .lb-newtab::before. */
+
+.lb-start.lb-newtab {
+  place-content: start center;
+  grid-template-columns: minmax(0, 760px);
+  overflow-y: auto;
+  text-align: left;
+  padding: clamp(24px, 7vh, 80px) 24px 40px;
+  box-sizing: border-box;
+}
+/* The page follows the browser's own scheme ("Make it yours") when it differs from Lens's, so its
+   ink and shade come from there, not from the shell. */
+.lb-newtab { --nt-ink: var(--lens-ink, 255 255 255); --nt-k: var(--lens-shade-k, 1); }
+.lb-root[data-lb-scheme="light"] .lb-newtab { --nt-ink: 0 0 0; --nt-k: 0.22; }
+.lb-root[data-lb-scheme="dark"] .lb-newtab { --nt-ink: 255 255 255; --nt-k: 1; }
+.lb-newtab-col { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+
+/* ---- The mark and the search ---- */
+.lb-newtab-hero { display: flex; flex-direction: column; align-items: center; gap: clamp(18px, 3.4vh, 28px); margin-bottom: 4px; }
+.lb-newtab .lb-mark { gap: clamp(10px, 2vh, 16px); margin: 0; }
+.lb-newtab .lb-mark-logo { width: clamp(112px, 19vh, 160px); height: auto; aspect-ratio: 1; }
+
+/* The wordmark: the brand face (Arial Rounded MT Bold, --font-sans) set large and tight. "Lens" in
+   full ink, "Browser" a step quieter, so it reads as a lockup and not a heading. */
+.lb-newtab .lb-wordmark {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: clamp(32px, 5.2vh, 44px);
+  line-height: 1.05;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  text-align: center;
+  white-space: nowrap;
+  color: var(--lens-fg-strong, var(--lens-fg));
+}
+.lb-newtab .lb-wordmark-rest { font-weight: 700; color: color-mix(in srgb, var(--lens-fg-strong, var(--lens-fg)) 58%, var(--lens-bg-base, #09090b)); }
+
+/* The centre search: inlaid, the same recipe as the top address bar (.lb-addr) and DESIGN.md §4.2's
+   recessed inputs, a size up. The edge is soft: a hairline, a darker inner ring and a faint lip
+   below, never one pencil-thin line. Semi-clear so a backdrop shows through as a well. */
+.lb-newtab-search {
+  --_well: rgb(0 0 0 / calc(0.42 * var(--nt-k) + 0.04));
+  --_well-edge: rgb(var(--nt-ink) / 0.14);
+  --_well-shade: inset 0 2px 5px rgb(0 0 0 / calc(0.5 * var(--nt-k) + 0.04)), inset 0 0 0 1px rgb(0 0 0 / calc(0.32 * var(--nt-k)));
+  --_well-lip: 0 1px 0 rgb(var(--nt-ink) / 0.06);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(100%, 640px);
+  height: 52px;
+  margin: 0;
+  padding: 0 12px 0 18px;
+  border-radius: 16px;
+  border: 1px solid var(--_well-edge);
+  background: var(--_well);
+  box-shadow: var(--_well-shade), var(--_well-lip);
+  transition: border-color var(--lens-dur-fast, 120ms) var(--lens-ease-out, ease-out);
+}
+:root[data-scheme="light"] .lb-root:not([data-lb-scheme="dark"]) .lb-newtab-search,
+.lb-root[data-lb-scheme="light"] .lb-newtab-search {
+  --_well: color-mix(in srgb, var(--lens-bg-base, #fafafa), rgb(0 0 0) 5%);
+  --_well-edge: rgb(0 0 0 / 0.13);
+  --_well-shade: inset 0 2px 4px rgb(0 0 0 / 0.1), inset 0 0 0 1px rgb(0 0 0 / 0.03);
+  --_well-lip: 0 1px 0 rgb(255 255 255 / 0.85);
+}
+.lb-newtab-search:hover { border-color: rgb(var(--nt-ink) / 0.2); }
+.lb-newtab-search:focus-within { border-color: var(--lens-accent-ui); }
+.lb-newtab-search-icon { flex: none; color: var(--lens-fg-muted); stroke-width: 2.25; }
+.lb-newtab-search input {
+  all: unset;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  font-size: 16px;
+  color: var(--lens-fg-strong, var(--lens-fg));
+}
+.lb-newtab-search input::placeholder { color: color-mix(in srgb, var(--lens-fg) 62%, transparent); }
+.lb-newtab-search .lb-key { flex: none; opacity: 0.8; }
+
+/* ---- Section heads ---- */
+.lb-newtab .lb-head { padding: 0 4px; margin: 0 0 6px; height: 28px; }
+.lb-newtab-head-tools { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.lb-newtab .lb-head .lb-chip,
+.lb-newtab-head-note { text-transform: none; letter-spacing: 0; font: 500 12px/1 var(--font-sans); }
+.lb-newtab-head-note { margin-left: auto; color: var(--lens-fg-muted); }
+
+/* ---- Most used: one row of sites on a quiet panel ---- */
+.lb-newtab-used {
+  padding: 10px 12px 12px;
+  border-radius: 18px;
+  background: rgb(var(--nt-ink) / 0.035);
+  box-shadow: inset 0 0 0 1px rgb(var(--nt-ink) / 0.07);
+}
+.lb-newtab .lb-tiles {
+  display: grid;
+  /* Up to eight across, stretched to fill; narrower windows wrap. */
+  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+  gap: 4px;
+  max-width: 732px;
+  margin: 0 auto;
+  padding: 0;
+  list-style: none;
+}
+.lb-tile-wrap { position: relative; min-width: 0; }
+.lb-tile {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 14px 4px 10px;
+  border-radius: 14px;
+  min-width: 0;
+  transition: background var(--lens-dur-fast, 120ms) var(--lens-ease-out, ease-out);
+}
+.lb-tile:hover { background: rgb(var(--nt-ink) / 0.06); }
+.lb-tile .lb-plate { width: 48px; height: 48px; border-radius: 14px; }
+.lb-tile .lb-av { border-radius: 8px; }
+.lb-tile-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: color-mix(in srgb, var(--lens-fg-strong, var(--lens-fg)) 84%, transparent);
+}
+/* Hide a site: a small key in the corner, shown on hover or keyboard focus. */
+.lb-tile-hide {
+  all: unset;
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: var(--lens-fg-strong, var(--lens-fg));
+  background: var(--lb-key, var(--lens-bg-elevated));
+  box-shadow: 0 0 0 1px var(--lb-key-edge, var(--lens-border)), var(--lb-key-lift, none);
+  opacity: 0;
+  transition: opacity var(--lens-dur-fast, 120ms) var(--lens-ease-out, ease-out);
+}
+.lb-tile-wrap:hover .lb-tile-hide,
+.lb-tile-hide:focus-visible { opacity: 1; }
+.lb-tile-hide:hover { background: var(--lb-key-hover, var(--lens-bg-hover)); }
+.lb-tile-hide:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring); outline-offset: 1px; }
+
+/* ---- Nothing yet ---- */
+.lb-newtab-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 22px 16px;
+  border-radius: 18px;
+  text-align: center;
+  color: color-mix(in srgb, var(--lens-fg-strong, var(--lens-fg)) 78%, transparent);
+  background: rgb(var(--nt-ink) / 0.035);
+  box-shadow: inset 0 0 0 1px rgb(var(--nt-ink) / 0.07);
+}
+.lb-newtab-empty p { margin: 0; font-size: 13.5px; }
+.lb-newtab-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+
+/* ---- Recently closed, folded into a quiet row of chips ---- */
+.lb-newtab-reopen { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: -4px; }
+.lb-newtab-reopen .lb-chip {
+  height: 28px;
+  padding: 0 12px;
+  gap: 6px;
+  border-radius: 999px;
+  border-color: rgb(var(--nt-ink) / 0.1);
+  background: rgb(var(--nt-ink) / 0.03);
+  color: color-mix(in srgb, var(--lens-fg-strong, var(--lens-fg)) 80%, transparent);
+}
+.lb-newtab-reopen .lb-chip:hover { color: var(--lens-fg-strong, var(--lens-fg)); background: rgb(var(--nt-ink) / 0.07); }
+.lb-reopen-last { font-weight: 600; }
+.lb-reopen-title { max-width: 180px; overflow: hidden; text-overflow: ellipsis; font-weight: 400; }
+
+/* ---- Widgets: the Dashboard's list as a compact grid of raised cards ---- */
+.lb-newtab-widgets .mwg-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
+.lb-newtab-widgets .mwg-tile { padding: 10px 12px; border-radius: 14px; background: var(--lb-key); box-shadow: 0 0 0 1px var(--lb-key-edge), var(--lb-key-lift); }
+
+:root[data-scheme="light"] .lb-root:not([data-lb-scheme="dark"]) .lb-newtab-widgets .mwg-tile,
+.lb-root[data-lb-scheme="light"] .lb-newtab-widgets .mwg-tile { background: var(--lens-bg-elevated); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.08), 0 1px 2px rgb(0 0 0 / 0.06); }
+
+@media (prefers-reduced-motion: reduce) {
+  .lb-newtab-search, .lb-tile, .lb-tile-hide { transition: none; }
+}

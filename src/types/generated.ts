@@ -359,6 +359,11 @@ export interface Appearance {
   frame: string;
   /** The Dashboard's widgets on the new-tab page (the same list as the desktop). On by default. */
   newtabWidgets: boolean;
+  /**
+   * Sites hidden from the new tab's "Most used" row, by host ("www." dropped). Missing in settings
+   * saved before it existed (= none hidden).
+   */
+  newtabHidden: string[];
 }
 
 /** Rust: `browser::import::Applied` */
