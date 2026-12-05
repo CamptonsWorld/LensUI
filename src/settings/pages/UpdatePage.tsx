@@ -16,7 +16,7 @@ export const UpdatePage: React.FC<PageProps> = ({ section }) => (
     <Section id="windows" title="Windows Update" summary="In Windows Settings" forceOpen={section === "windows"}>
       <StateNote kind="info">
         Windows doesn't give apps a safe way to check or install updates, so Lens opens Windows Update instead. Lens's own updates are in
-        Status › About &amp; Testing.
+        Help &amp; Feedback › Updates &amp; crash reports.
       </StateNote>
       <LinkRow>
         <WinLink uri="ms-settings:windowsupdate" label="Check for updates" />

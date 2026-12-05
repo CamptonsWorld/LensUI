@@ -332,7 +332,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       if (r.kind !== "tab") return void go(r.value, newTab);
       setEditing(false);
       setStartOpen(false);
-      void apply(tabActivate(r.value));
+      setSettingsAt(null); setStore(null); void apply(tabActivate(r.value));
     },
     onGo: (text, newTab) => void go(text, newTab),
     onEscape: () => { setEditing(false); if (tab) setStartOpen(false); },
@@ -372,6 +372,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const openSettings = (at: PaneId | null) => {
     setChatView(null);
     setPanel(null);
+    setSiteOpen(false);
     setStore(null);
     setSettingsAt(at);
   };
@@ -660,7 +661,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         case "ctrl+tab":
         case "ctrl+shift+tab": {
           const next = s ? cycleTab(s, k === "ctrl+tab" ? 1 : -1) : null;
-          if (next) { setStartOpen(false); void apply(tabActivate(next)); }
+          if (next) { setStartOpen(false); setSettingsAt(null); setStore(null); void apply(tabActivate(next)); }
           break;
         }
         case "ctrl+h":
@@ -729,7 +730,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         default: {
           const n = /^ctrl\+([1-9])$/.exec(k);
           const id = n && s ? tabAt(s, Number(n[1])) : null;
-          if (id) { setStartOpen(false); void apply(tabActivate(id)); }
+          if (id) { setStartOpen(false); setSettingsAt(null); setStore(null); void apply(tabActivate(id)); }
         }
       }
     },
@@ -941,6 +942,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     const fresh = newTab || (startOpen && !!tab);
     setEditing(false);
     setStartOpen(false);
+    // Settings and the store cover the page now: going somewhere leaves them, or the page loads unseen.
+    setSettingsAt(null);
+    setStore(null);
     if (!live) return;
     setNav((n) => ({ ...n, loading: true, error: "" }));
     try {
@@ -1061,7 +1065,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       style={tabStyle}
       addressSlot={geo.merged ? addressBox : undefined}
       ai={aiOn}
-      onActivate={(id) => { setStartOpen(false); void apply(tabActivate(id)); }}
+      onActivate={(id) => { setStartOpen(false); setSettingsAt(null); setStore(null); void apply(tabActivate(id)); }}
       onClose={(id) => void apply(tabClose(id))}
       onNewTab={() => combo("ctrl+t")}
       onSpace={(id) => void apply(spaceSwitch(id))}
@@ -1451,6 +1455,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               searchBox={
                 <SearchBox
                   className="lb-newtab-search"
+                  known={pref(s.settings, "suggestions")}
                   tabs={spaceTabs}
                   bookmarks={s.bookmarks}
                   activeTab={s.activeTab}
@@ -1460,7 +1465,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
                   now={initial?.now}
                   seed={initial?.startQuery ? { text: initial.startQuery, history: initial.suggestions ?? initial.history, engine: initial.engine, inline: initial.inline } : undefined}
                   onGo={(q, newTab) => void go(q, newTab || !!tab)}
-                  onSwitch={(id) => { setStartOpen(false); void apply(tabActivate(id)); }}
+                  onSwitch={(id) => { setStartOpen(false); setSettingsAt(null); setStore(null); void apply(tabActivate(id)); }}
                   onCopied={(text) => flash(`Copied ${text}`)}
                 />
               }

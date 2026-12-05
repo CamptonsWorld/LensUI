@@ -30,7 +30,12 @@ function announce(id: string) {
 export function savePicture(id: string, dataUrl: string): void {
   if (!dataUrl.startsWith("data:image/")) throw new Error("That file isn't a picture.");
   if (dataUrl.length > PICTURE_BYTES * 1.4) throw new Error("That picture is too big to keep. Try a smaller one.");
-  localStorage.setItem(KEY(id), dataUrl);
+  try {
+    localStorage.setItem(KEY(id), dataUrl);
+  } catch {
+    // WebView storage is full (a few pictures fill it). Say so in plain words, not a DOMException.
+    throw new Error("There's no room left for another picture. Remove one you chose before, or pick a smaller one.");
+  }
   announce(id);
 }
 

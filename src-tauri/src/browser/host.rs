@@ -260,6 +260,9 @@ pub fn open_frame(app: &AppHandle) -> Result<Window, String> {
         .title("Lens Browser")
         .inner_size(1280.0, 820.0)
         .min_inner_size(720.0, 480.0)
+        // Hidden until its UI is inside and the frame is set: shown at once, Windows draws an
+        // empty framed window (Lens icon, nothing in it) that stayed for good when the UI failed.
+        .visible(false)
         .build()
         .map_err(|e| e.to_string())?;
     let scale = window.scale_factor().unwrap_or(1.0);
@@ -271,14 +274,18 @@ pub fn open_frame(app: &AppHandle) -> Result<Window, String> {
     if let Some(args) = app.config().app.windows.iter().find_map(|w| w.additional_browser_args.clone()) {
         ui = ui.additional_browser_args(&args);
     }
-    window
-        .add_child(ui, LogicalPosition::new(0.0, 0.0), LogicalSize::new(size.width, size.height))
-        .map_err(|e| e.to_string())?;
+    if let Err(e) = window.add_child(ui, LogicalPosition::new(0.0, 0.0), LogicalSize::new(size.width, size.height)) {
+        eprintln!("[Lens UI] browser: the window's page didn't start: {e}");
+        let _ = window.destroy();
+        return Err(e.to_string());
+    }
     // The frame (Make it yours › Window): Lens's own buttons in the top row by default. Turned
     // off after the UI webview exists, because Tauri only adds the resize borders of a frameless
     // window when its decorations change (or with a window-content webview, which this isn't).
     let unified = rt().state.settings.appearance.frame != "windows";
     apply_frame(&window, unified);
+    let _ = window.show();
+    let _ = window.set_focus();
     let app2 = app.clone();
     window.on_window_event(move |e| {
         if matches!(e, WindowEvent::Destroyed) {
