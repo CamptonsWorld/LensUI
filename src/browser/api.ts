@@ -144,6 +144,8 @@ export interface BrowserSettings {
   setupSeen?: boolean;
   /** "Send links from <app or site> to <space>". */
   linkRules?: LinkRule[];
+  /** Search suggestions from the search engine as you type (off by default: what you type goes to that engine). */
+  searchSuggest?: boolean;
   // Settings panes (src-tauri/src/browser/prefs.rs). Missing in settings saved before they existed.
   /** Engine tracking prevention. "strict" also blocks most third-party cookies. */
   trackingLevel?: TrackingLevel;
@@ -439,6 +441,8 @@ export const bookmarkToggle = () => invoke<boolean>("browser_bookmark_toggle");
 export const historySearch = (query: string, limit = 20) => invoke<HistoryEntry[]>("browser_history_search", { query, limit });
 export const historyClear = (sinceMs: number) => invoke<void>("browser_history_clear", { sinceMs });
 export const historyRemove = (url: string) => invoke<void>("browser_history_remove", { url });
+/** Search suggestions from the person's engine; empty unless they turned them on (`searchSuggest`). */
+export const searchSuggest = (query: string) => invoke<string[]>("browser_search_suggest", { query });
 /** Clears finished downloads from the list (files stay). With `id`, removes only that one. */
 export const downloadsClear = (id?: number) => invoke<Download[]>("browser_downloads_clear", { id: id ?? null });
 export const settingsSet = (settings: BrowserSettings) => invoke<BrowserView>("browser_settings_set", { settings });
@@ -541,7 +545,7 @@ export const blockingUpdate = () => invoke<BlockingStatus>("browser_blocking_upd
 export const EVT_BROWSER_ICONS = "lens://browser/icons";
 export const favicons = () => invoke<Record<string, string>>("browser_favicons");
 export const faviconsClear = () => invoke<void>("browser_favicons_clear");
-export interface SentRequest { purpose: "filter_list" | "favicon"; host: string; atMs: number; ok: boolean }
+export interface SentRequest { purpose: "filter_list" | "favicon" | "search_suggest"; host: string; atMs: number; ok: boolean }
 export const sentRequests = () => invoke<SentRequest[]>("browser_sent");
 export const linkRuleAdd = (when: LinkRule["when"], value: string, space: string) => invoke<BrowserView>("browser_link_rule_add", { when, value, space });
 export const linkRuleRemove = (id: string) => invoke<BrowserView>("browser_link_rule_remove", { id });

@@ -360,6 +360,9 @@ function SearchPane({ s, save }: { s: BrowserSettings; save(p: Patch): void }) {
         <Row label="Suggestions as you type" sub="From your history, bookmarks and open tabs. Worked out on this PC; nothing is sent while you type." words="address bar autocomplete">
           <Toggle label="Suggestions as you type" on={pref(s, "suggestions")} onChange={(on) => save({ suggestions: on })} />
         </Row>
+        <Row label="Search suggestions as you type" sub={`On: what you type goes to ${ENGINES.find(([u]) => u === s.searchUrl)?.[1] ?? "your search engine, if Lens knows its suggestions"} as you type. Off: nothing leaves this PC until you press Enter.`} words="engine suggest google duckduckgo privacy">
+          <Toggle label="Search suggestions as you type" on={!!s.searchSuggest} onChange={(on) => save({ searchSuggest: on })} />
+        </Row>
         <Row label="Ask Lens from the address bar" sub="Start with “ask” to ask about the page." words="ai question">
           <Toggle label="Ask Lens from the address bar" on={!!ai?.enabled && ai.askInAddressBar !== false} disabled={!ai?.enabled} onChange={(on) => ai && save({ ai: { ...ai, askInAddressBar: on } })} />
         </Row>

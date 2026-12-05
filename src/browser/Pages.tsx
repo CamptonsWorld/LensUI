@@ -36,6 +36,8 @@ interface StartProps {
   hidden?: string[];
   onHide?(key: string): void;
   onUnhideAll?(): void;
+  /** The search box (SearchBox.tsx, the address bar's brain). Without it, a plain box. */
+  searchBox?: React.ReactNode;
 }
 
 // The Dashboard's Widgets lane, loaded only when a new-tab page shows it.
@@ -78,7 +80,7 @@ export function StartPage(p: StartProps) {
       <div className="lb-newtab-col">
         <header className="lb-newtab-hero">
           <LensBrand size={160} />
-          <NewTabSearch onGo={p.onGo} />
+          {p.searchBox ?? <NewTabSearch onGo={p.onGo} />}
         </header>
 
         {empty ? (

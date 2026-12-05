@@ -410,6 +410,33 @@ pub fn browser_history_search(query: String, limit: Option<usize>) -> Vec<Histor
     rt().history.search(&query, host::now(), limit.unwrap_or(20).min(200))
 }
 
+/// Search suggestions for what is typed in the address bar, from the person's search engine.
+/// Sends nothing (and returns nothing) unless they turned "Search suggestions" on, and only to
+/// the engine they picked, through `browser::net` (HTTPS only, no cookies, listed in Settings ›
+/// Lens Browser › Privacy), with a short timeout.
+#[tauri::command]
+pub async fn browser_search_suggest(query: String) -> Result<Vec<String>, String> {
+    let (on, search_url) = {
+        let r = rt();
+        (r.state.settings.search_suggest, r.state.settings.search_url.clone())
+    };
+    let q = query.trim().to_string();
+    if !on || q.chars().count() < 2 || q.len() > 200 {
+        return Ok(vec![]);
+    }
+    let Some(endpoint) = crate::browser::model::suggest_endpoint(&search_url) else { return Ok(vec![]) };
+    let url = endpoint.replace("{q}", &crate::browser::model::urlencode(&q));
+    blocking(move || {
+        use crate::browser::net::{fetch, Purpose};
+        // A slow or failed reply just means no suggestions this keystroke.
+        let Ok(got) = fetch(Purpose::SearchSuggest, &url, crate::browser::model::suggest_allowed, 64 * 1024, Duration::from_millis(1500)) else {
+            return Ok(vec![]);
+        };
+        Ok(crate::browser::model::parse_suggestions(&String::from_utf8_lossy(&got.bytes), 6))
+    })
+    .await
+}
+
 /// Clears history visited at or after `since_ms` (0 = everything).
 #[tauri::command]
 pub fn browser_history_clear(since_ms: u64) -> Result<(), String> {

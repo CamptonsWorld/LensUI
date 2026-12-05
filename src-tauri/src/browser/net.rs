@@ -1,5 +1,5 @@
 //! The one way Lens Browser's own code (not the pages) reaches the network: filter-list
-//! downloads and favicons. Same rules as Lens's other approved fetches
+//! downloads, favicons and (only when turned on) search suggestions. Same rules as Lens's other approved fetches
 //! (`magic_waves::widgets::fetch_checked`): HTTPS only, redirects checked against an allow
 //! rule, no cookies, no answers from this PC or the local network, a size cap and a timeout.
 //!
@@ -16,6 +16,8 @@ use std::time::Duration;
 pub enum Purpose {
     FilterList,
     Favicon,
+    /// Search suggestions from the person's engine, only while they have them turned on.
+    SearchSuggest,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]

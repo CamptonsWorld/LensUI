@@ -475,3 +475,32 @@ fn spaces_take_a_new_name_and_colour() {
     assert!(s.set_space(&work, "x", Some("#12345g")).is_err());
     assert!(s.set_space("nope", "x", None).is_err());
 }
+
+#[test]
+fn search_suggestions_are_off_by_default_and_only_for_known_engines() {
+    assert!(!BrowserSettings::default().search_suggest);
+    let old: BrowserSettings = serde_json::from_value(serde_json::json!({
+        "sleepAfterMin": 15, "maxLiveTabs": 6, "searchUrl": "https://duckduckgo.com/?q={q}",
+        "blockTrackers": true, "lensContextMenu": true, "defaultZoom": 1.0
+    }))
+    .unwrap();
+    assert!(!old.search_suggest, "settings saved before the switch existed keep suggestions off");
+    assert_eq!(suggest_endpoint("https://duckduckgo.com/?q={q}"), Some("https://duckduckgo.com/ac/?q={q}&type=list"));
+    assert!(suggest_endpoint("https://www.google.com/search?q={q}").unwrap().starts_with("https://suggestqueries.google.com/"));
+    assert!(suggest_endpoint("https://search.brave.com/search?q={q}").is_some());
+    assert_eq!(suggest_endpoint("https://intranet.example/search?q={q}"), None);
+    assert_eq!(suggest_endpoint("not a url"), None);
+    assert!(suggest_allowed("https://duckduckgo.com/ac/?q=cats&type=list"));
+    assert!(!suggest_allowed("http://duckduckgo.com/ac/?q=cats"));
+    assert!(!suggest_allowed("https://evil.example/?q=duckduckgo.com"));
+}
+
+#[test]
+fn parses_the_common_suggest_reply_shapes() {
+    assert_eq!(parse_suggestions(r#"["cat", ["cats", "cat videos"]]"#, 6), vec!["cats", "cat videos"]);
+    assert_eq!(parse_suggestions(r#"[{"phrase":"cats"},{"phrase":"cat food"}]"#, 6), vec!["cats", "cat food"]);
+    assert_eq!(parse_suggestions(r#"{"query":"cat","suggestions":["cats"]}"#, 6), vec!["cats"]);
+    assert_eq!(parse_suggestions(r#"["cat", ["a","b","c"]]"#, 2), vec!["a", "b"]);
+    assert!(parse_suggestions("<html>", 6).is_empty());
+    assert!(parse_suggestions(r#"{"error":1}"#, 6).is_empty());
+}

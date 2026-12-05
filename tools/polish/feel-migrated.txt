@@ -116,6 +116,7 @@ src/browser/AiPanel.tsx
 src/browser/ApprovalCard.tsx
 src/browser/BookmarksPanel.tsx
 src/browser/BrowserSetup.tsx
+src/browser/SearchBox.tsx
 src/browser/BrowserSurface.tsx
 src/browser/CustomisePanel.tsx
 src/browser/ImportPanel.tsx

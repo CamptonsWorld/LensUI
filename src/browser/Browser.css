@@ -1057,6 +1057,18 @@
 .lb-suggest li { cursor: default; }
 .lb-suggest li.is-on { background: color-mix(in srgb, var(--lens-accent-ui) var(--lens-accent-wash), var(--lens-bg-hover)); color: var(--lens-fg-strong, var(--lens-fg)); }
 .lb-suggest li .lb-key { margin-left: 4px; }
+/* The search box (SearchBox.tsx): the instant answer card heads the list. */
+.lb-suggest li.lb-answer { height: auto; min-height: 52px; align-items: center; gap: 10px; padding: 8px 8px 8px 10px; margin-bottom: 2px; }
+.lb-answer-icon { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: 8px; color: var(--lens-accent-ui); background: color-mix(in srgb, var(--lens-accent-ui) var(--lens-accent-wash), transparent); }
+.lb-answer-body { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.lb-answer-q { font-size: 11.5px; color: var(--lens-fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-answer-title { font-size: 18px; font-weight: 600; line-height: 1.2; color: var(--lens-fg-strong, var(--lens-fg)); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.lb-answer-detail { font-size: 12px; line-height: 1.35; color: var(--lens-fg-secondary); }
+.lb-answer-actions { display: flex; gap: 4px; flex: none; align-self: center; }
+.lb-answer-actions .lb-chip { gap: 4px; }
+.lb-suggest-x { flex: none; margin-left: 2px; }
+.lb-searchbox { position: relative; z-index: 6; }
+.lb-suggest.lb-suggest-start { top: calc(100% + 6px); left: 0; right: 0; text-align: left; }
 .lb-zoom { display: inline-flex; align-items: center; gap: 2px; height: 28px; padding: 0 3px; border-radius: 8px; border: 1px solid var(--lens-border); }
 .lb-zoom-val { all: unset; min-width: 38px; text-align: center; padding: 0 2px; border-radius: 5px; color: var(--lens-fg); }
 .lb-zoom-val:hover { background: var(--lens-bg-hover); }

@@ -349,6 +349,10 @@ pub struct BrowserSettings {
     /// (browser/prefs.rs), flat in the saved file.
     #[serde(flatten, default)]
     pub prefs: super::prefs::BrowserPrefs,
+    /// Search suggestions from the search engine as you type in the address bar. Off by
+    /// default: until it is on, nothing typed leaves this PC before Enter (`suggest_endpoint`).
+    #[serde(default)]
+    pub search_suggest: bool,
 }
 
 /// One link rule. `when`: "domain" (the link's host or a subdomain), "contains" (text in the
@@ -441,6 +445,7 @@ impl Default for BrowserSettings {
             auto_pip: true,
             site_buttons: true,
             prefs: Default::default(),
+            search_suggest: false,
         }
     }
 }
@@ -592,6 +597,53 @@ fn looks_like_host(s: &str) -> bool {
 
 fn search(search_url: &str, q: &str) -> String {
     search_url.replace("{q}", &urlencode(q))
+}
+
+/// The suggest address of the person's search engine (`{q}` is what they typed), from the
+/// host of their search address. None for an engine Lens has no suggest address for: then
+/// nothing is sent even with suggestions on.
+pub fn suggest_endpoint(search_url: &str) -> Option<&'static str> {
+    let rest = search_url.split("://").nth(1)?;
+    let host = rest.split(['/', '?', '#']).next()?.to_ascii_lowercase();
+    let host = host.strip_prefix("www.").unwrap_or(&host);
+    Some(match host {
+        "duckduckgo.com" => "https://duckduckgo.com/ac/?q={q}&type=list",
+        "google.com" => "https://suggestqueries.google.com/complete/search?client=firefox&q={q}",
+        "bing.com" => "https://api.bing.com/osjson.aspx?query={q}",
+        "search.brave.com" => "https://search.brave.com/api/suggest?q={q}",
+        "ecosia.org" => "https://ac.ecosia.org/autocomplete?q={q}&type=list",
+        "startpage.com" => "https://www.startpage.com/osuggestions?q={q}",
+        _ => return None,
+    })
+}
+
+/// Only the suggest addresses above may be fetched (and followed on a redirect).
+pub fn suggest_allowed(url: &str) -> bool {
+    const HOSTS: [&str; 6] = ["duckduckgo.com", "suggestqueries.google.com", "api.bing.com", "search.brave.com", "ac.ecosia.org", "www.startpage.com"];
+    url.strip_prefix("https://")
+        .and_then(|r| r.split(['/', '?', '#']).next())
+        .is_some_and(|h| HOSTS.contains(&h.to_ascii_lowercase().as_str()))
+}
+
+/// Search suggestions from a suggest reply. Takes the OpenSearch shape (`["q", ["a", "b"]]`),
+/// a list of `{"phrase": …}` and `{"suggestions": [...]}`; anything else gives nothing.
+pub fn parse_suggestions(body: &str, max: usize) -> Vec<String> {
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(body) else { return vec![] };
+    let text = |x: &serde_json::Value| -> Option<String> {
+        x.as_str().map(str::to_string).or_else(|| ["phrase", "text", "value"].iter().find_map(|k| x.get(*k).and_then(|s| s.as_str()).map(str::to_string)))
+    };
+    let list: Vec<serde_json::Value> = match &v {
+        serde_json::Value::Array(a) if a.len() >= 2 && a[0].is_string() && a[1].is_array() => a[1].as_array().cloned().unwrap_or_default(),
+        serde_json::Value::Array(a) => a.clone(),
+        serde_json::Value::Object(o) => o.get("suggestions").and_then(|s| s.as_array()).cloned().unwrap_or_default(),
+        _ => vec![],
+    };
+    list.iter()
+        .filter_map(text)
+        .map(|s| s.trim().chars().take(200).collect::<String>())
+        .filter(|s| !s.is_empty())
+        .take(max)
+        .collect()
 }
 
 pub fn urlencode(s: &str) -> String {
