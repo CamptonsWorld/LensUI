@@ -17,6 +17,7 @@ import { FailsafeNotices } from "./failsafe/FailsafeNotices";
 import { installPress } from "./ui/press";
 import { installOriginBeacon } from "./ui/motion/origin";
 import { installAutocorrect } from "./autocorrect/live";
+import { installAppMenu } from "./menu/appMenu";
 import { installCloudFeel } from "./presence/cloudFeel";
 import { toastBus } from "./ui/toastBus";
 
@@ -154,6 +155,9 @@ installOriginBeacon();
 installCloudFeel();
 // Autocorrect like Word's in every text box Lens draws (docs/plans/qa-languages-autocorrect.md §3).
 installAutocorrect();
+// The right-click menu in text fields and on selected text; nothing where nothing fits
+// (docs/plans/context-menu.md). The dev server (port 1420) keeps WebView2's menu there, for Inspect.
+installAppMenu({ nativeElsewhere: window.location.port === "1420" });
 // Errors you can see (gaps-0.6 G2): windows without their own toast area (Top Bar, Command,
 // overlays) hand a failure to Lens notifications instead of dropping it.
 toastBus.setOrphanHandler((text) => {

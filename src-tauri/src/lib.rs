@@ -481,6 +481,7 @@ pub fn run() {
             commands::browser_menu::browser_save_url,
             commands::browser_menu::browser_copy_image,
             commands::browser_menu::browser_paste,
+            commands::browser_menu::menu_clipboard_text,
             commands::browser::browser_tab_activate,
             commands::browser::browser_tab_close,
             commands::browser::browser_tab_move,
