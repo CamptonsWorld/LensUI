@@ -102,7 +102,7 @@ The first build compiles about 530 packages and takes 10 to 30 minutes. The last
 
 For development, \`bun install\` then \`bun run tauri dev\`, or double-click \`Launch-Lens-UI.bat\`.
 
-After the first launch, open Settings and press **Run self-test**. If anything looks wrong, attach the report to an [issue](${REPO}/issues). Testers: Settings › Help & Feedback has today's checklist and a one-click report.
+After the first launch, open Settings and press **Run self-test**. If anything looks wrong, send it from Settings › Help & Feedback, or use the [feedback page](${SITE}feedback.html), which also shows what's being fixed. Testers: Settings › Help & Feedback has today's checklist and a one-click report.
 
 ## Documentation
 
