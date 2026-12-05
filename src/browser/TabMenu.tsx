@@ -44,6 +44,7 @@ export function TabMenu({ at, target, onPick, onClose }: { at: { x: number; y: n
   const rows = items.filter(Boolean).length;
   const est = rows * ROW + items.filter((i) => !i).length * 9 + 12;
   const spot = menuSpot(at.x, at.y, est, { w: window.innerWidth, h: window.innerHeight });
+  const place = { left: spot.x, top: spot.y };
   const [sel, setSel] = useState(0);
 
   useLayoutEffect(() => {
@@ -75,7 +76,7 @@ export function TabMenu({ at, target, onPick, onClose }: { at: { x: number; y: n
 
   let i = -1;
   return (
-    <div ref={ref} className="lb-ctxmenu" role="menu" aria-label={target.kind === "tab" ? "Tab" : "Folder"} style={{ left: spot.x, top: spot.y }} onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()}>
+    <div ref={ref} className="lb-ctxmenu" role="menu" aria-label={target.kind === "tab" ? "Tab" : "Folder"} style={place} onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()}>
       {items.map((it, k) => {
         if (!it) return <div key={`d${k}`} className="lb-ctxmenu-rule" role="separator" />;
         i += 1;
