@@ -85,6 +85,12 @@ export function pinnedItems(items: DItem[], pins: string[] = []): DItem[] {
   return out;
 }
 
+/** Pins whose item is no longer on the desktop. */
+export function stalePins(items: DItem[], pins: string[] = []): string[] {
+  const here = new Set(items.map((i) => pinKey(i.path)));
+  return pins.filter((p) => !here.has(pinKey(p)));
+}
+
 /** Pins after pinning (`on`) or putting back one path. Never duplicates; keeps the order. */
 export function setPinned(pins: string[] = [], path: string, on: boolean): string[] {
   const k = pinKey(path);

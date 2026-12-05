@@ -119,6 +119,11 @@ pub fn find_ytdlp(s: &TranscribeSettings) -> Option<PathBuf> {
 /// The person's Downloads folder.
 pub fn downloads_dir(app: &tauri::AppHandle) -> PathBuf {
     use tauri::Manager;
+    // Settings › Downloads' folder first, like the engine's own downloads (host.rs on_download).
+    let chosen = { super::prefs::download_dir(&super::host::rt().state.settings.prefs) };
+    if let Some(d) = chosen {
+        return d;
+    }
     app.path()
         .download_dir()
         .ok()

@@ -21,22 +21,28 @@ export function storePlugins(catalog: PluginCatalog, bundled: readonly BundledPl
   return out;
 }
 
+function brokenManifest(id: string): PluginManifest {
+  return { id, name: id, version: "", author: "", description: "Lens can't read this plugin. You can remove it.", slot: "widgets", entry: "", permissions: [], refreshIntervalMs: 0 };
+}
+
 /** Plugins on this PC that the catalogue doesn't know: added from a folder or a .zip. */
 export function sideloaded(installed: readonly PluginInfo[], catalog: PluginCatalog): StorePlugin[] {
   const known = new Set(catalog.plugins.map((p) => p.id));
   const out: StorePlugin[] = [];
   for (const p of installed) {
-    if (known.has(p.id) || !p.manifest) continue;
+    if (known.has(p.id)) continue;
+    // A broken one (no readable manifest) still shows, so it can be fixed or removed.
+    const manifest = p.manifest ?? brokenManifest(p.id);
     out.push({
       id: p.id,
       dir: p.path,
       category: "yours",
-      tagline: p.manifest.description,
+      tagline: manifest.description,
       icon: "plugin",
       trust: "file",
-      maker: p.manifest.author || "Unknown",
-      size: p.manifest.slot === "widgets" ? "wide" : "small",
-      manifest: p.manifest,
+      maker: manifest.author || "Unknown",
+      size: manifest.slot === "widgets" ? "wide" : "small",
+      manifest,
     });
   }
   return out;
