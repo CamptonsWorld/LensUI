@@ -240,7 +240,7 @@ ${L?.known_issues?.length ? `<h2 id="known" style="margin-top:40px">Known issues
   write("data/feedback-areas.json", JSON.stringify({ areas }));
   write("live/feedback-lib.js", `const module = { exports: {} };\n${read("tools/feedback/lib.cjs")}\nexport default module.exports;\n`);
   write("live/feedback-board.js", read("tools/site/content/feedback-board.mjs"));
-  write("feedback.html", page({ title: "Help & feedback", desc: "Report a bug, suggest an idea or share feedback about Lens, and see what's being fixed right now.", path: "feedback.html", body: feedbackPage({ board, areas }), scripts: ["js/feedback.js"] }));
+  write("feedback.html", page({ title: "Help & feedback", desc: "Report a bug or suggest an idea for Lens, and see what is being fixed.", path: "feedback.html", body: feedbackPage({ board, areas }), scripts: ["js/feedback.js"] }));
 }
 
 write("404.html", page({ title: "Not found", desc: "Page not found.", path: "404.html", body: `<div class="inner" style="padding:96px 24px"><h1>Not here.</h1><p class="lede">That page doesn't exist. Try the <a href="./">home page</a>, the <a href="docs/">docs</a>, or press <kbd>/</kbd> to ask the Guide.</p></div>` }));

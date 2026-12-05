@@ -20,6 +20,9 @@ const LABELS = {
   "sev:medium": { color: "d93f0b", description: "A feature is broken" },
   "sev:low": { color: "fef2c0", description: "Cosmetic, or has an easy workaround" },
   "possible-duplicate": { color: "cfd3d7", description: "Looks like an existing report" },
+  approved: { color: "2da44e", description: "Claude says yes: worth fixing or building" },
+  declined: { color: "8c959f", description: "Claude says no, with its reason in the note" },
+  planned: { color: "1d76db", description: "An idea Campton put on the plan" },
 };
 const AREA_COLOR = "bfd4f2";
 const KINDS = ["bug", "enhancement", "feedback"];

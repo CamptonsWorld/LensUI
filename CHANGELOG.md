@@ -8,12 +8,12 @@ up and migrates `%APPDATA%\LensUI` where it can.
 ## [Unreleased]
 
 ### Added
-- **A feedback page on the website.** Report a bug, suggest an idea or share feedback, see the
-  exact text before it goes, and look for a matching issue first. Below it, see what's being fixed:
-  the bugs in the works, the next fix round, what was fixed this week and the most-wanted ideas,
-  live from GitHub. New reports are sorted by area as they land, and a dashboard issue is rewritten
-  every morning. Nothing is sent until you press a button. In Lens, the bug button at the top right of Settings
-  opens Report a problem from any page.
+- **A feedback page on the website.** Pick Bug or Idea, write a sentence, send it. Lens
+  reads it within a minute, sorts it and replies on the issue. Below the box,
+  see what's being fixed lately, live from GitHub. Nothing is sent until you press Send. In Lens, the
+  bug button at the top right of Settings opens Report a problem from any page.
+- **Feedback in Mission Control** (dev build). Every report Lens said yes or no to, with its
+  reason. Agree or overrule: a yes puts a bug on the fix round or an idea on the plan.
 - **A full-screen Dashboard.** A click on the Lens orb now opens your Dashboard full screen, in
   frosted Obsidian. The left rail works like Lens Browser's: Ask Lens, Home, Apps, Widgets and the Lens
   Store, with Lens Browser and Settings at the bottom. Home shows the time, five widgets (Today,

@@ -106,6 +106,9 @@ for (const scheme of ["dark", "light"]) {
       // Init scripts run in every frame, and the sandboxed plugin frames (opaque origin) throw on
       // localStorage, so the write is guarded: an unguarded one failed every light run of the home page.
       if (scheme === "light") await ctx.addInitScript(() => { try { localStorage.setItem("lens-site", JSON.stringify({ mode: "light" })); } catch { /* sandboxed frame */ } });
+      // The feedback page's live board asks GitHub's public API; answer it here so a shared runner's
+      // rate limit (60 an hour per IP) can't fail the check. The page keeps its snapshot on any error.
+      await ctx.route("https://api.github.com/**", (r) => r.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
       const page = await ctx.newPage();
       const errs = [];
       let bytes = 0;

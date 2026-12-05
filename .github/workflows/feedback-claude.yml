@@ -1,8 +1,9 @@
 name: Feedback sorting (Claude)
 
 # Claude reads each new report the moment it lands and sorts it: area, how bad it is, likely
-# duplicates, and one short note to the person who sent it ("Thanks, sorted as Dock. Looks like #12.").
-# Plan: docs/plans/feedback-hub.md (wave 2).
+# duplicates, a yes or no (approved / declined, with a reason) and one short note to the person who
+# sent it. Campton agrees or overrules in Mission Control › Feedback.
+# Plan: docs/plans/feedback-hub.md (waves 2 and 3).
 #
 # Off until a secret is set (Settings › Secrets and variables › Actions):
 #   CLAUDE_CODE_OAUTH_TOKEN  from `claude setup-token` (uses your Claude subscription), or
@@ -73,10 +74,14 @@ jobs:
             6. If a bug gives too little to act on (no idea what happened or where), add needs-info.
             7. Apply labels in one call: ./scripts/feedback/triage.sh label <labels...>
                Allowed: area:<id>, sev:high|sev:medium|sev:low, possible-duplicate, needs-info, bug, enhancement, feedback.
-            8. Post one short note, in Lens's voice (plain, warm, specific, no exclamation marks, no em dashes, sentence case), at most 4 lines:
-               ./scripts/feedback/triage.sh comment <<'NOTE'
-               Thanks for this. Sorted as <Area> <kind>.
-               <If duplicate: "It looks like #N, so a 👍 there moves it up the fix round.">
+            8. Decide yes or no. Say yes (approved) to a real bug, or an idea that fits Lens: a calm, beautiful Windows desktop that is private (no ads, no telemetry, AI off until turned on, local first).
+               Say no (declined) to a duplicate, spam, something outside Lens, or an idea that breaks those promises. When unsure, say yes: Campton sees every verdict and a wrong no loses a report.
+               The reason is one plain sentence under 20 words, written for Campton, such as "same as #198, which is being fixed" or "adds ads, and Lens has none".
+            9. Post one short note to the sender with the verdict, in Lens's voice (plain, warm, specific, no exclamation marks, no em dashes, sentence case), at most 4 lines. Sign as Lens, never Claude:
+               ./scripts/feedback/triage.sh comment <approved|declined> "<reason>" <<'NOTE'
+               Thanks for this. Filed under <Area>, as a <kind>.
+               <If duplicate: "This looks like #N. A 👍 there moves it up.">
                <If needs-info: one specific question that would let someone reproduce it.>
+               <If declined and not a duplicate: one kind sentence on why it doesn't fit.>
                NOTE
             Do nothing else. Never close, assign, edit text, or mention anyone.

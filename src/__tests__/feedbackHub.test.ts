@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { actionFor, buttonText, queue, reasonFrom } from "../missioncontrol/model/verdict";
 
 // The feedback hub (docs/plans/feedback-hub.md): areas, triage labels and the daily digest.
 const lib = createRequire(import.meta.url)("../../tools/feedback/lib.cjs");
@@ -77,7 +78,33 @@ describe("feedback hub", () => {
     for (const l of ["sev:(high|medium|low)", "possible-duplicate", "area:"]) expect(sh).toContain(l);
     expect(sh).not.toMatch(/issue (close|delete|lock|transfer)/);
     const names = lib.allLabels(areas).map((l: { name: string }) => l.name);
-    for (const l of ["sev:high", "sev:medium", "sev:low", "possible-duplicate", "needs-info"]) expect(names).toContain(l);
+    for (const l of ["sev:high", "sev:medium", "sev:low", "possible-duplicate", "needs-info", "approved", "declined", "planned"]) expect(names).toContain(l);
+    // The verdict: a label plus a hidden reason line that Mission Control reads.
+    expect(sh).toMatch(/approved \|\| "\$v" == declined/);
+    expect(sh).toContain("lens-verdict: %s: %s");
+    expect(wf).toContain("triage.sh comment <approved|declined>");
+  });
+
+  test("Mission Control's Feedback queue puts Claude's no first and buttons do what they say", () => {
+    const iss = (number: number, labels: string[], state = "open") => ({ number, title: `#${number}`, state, labels: labels.map((name) => ({ name })), body: "### What happened?\n\nIt broke.\n\n<sub>Sent from the Lens website.</sub>" });
+    const q = queue([iss(1, ["bug", "approved", "sev:high"]), iss(2, ["enhancement", "declined"]), iss(3, ["bug"]), iss(4, ["bug", "approved", "fix-round"]), iss(5, ["dashboard", "bug"]), iss(6, ["bug", "declined"], "closed")]);
+    expect(q.needsYou.map((x) => x.number)).toEqual([2, 1]);
+    expect(q.waiting.map((x) => x.number)).toEqual([3]);
+    expect(q.done.map((x) => x.number)).toEqual([6, 4]);
+    expect(q.needsYou[1].body).toBe("It broke.");
+
+    const bug = q.needsYou[1], idea = q.needsYou[0];
+    expect(actionFor(bug, "agree")).toEqual({ kind: "label", issue: 1, labels: ["fix-round"] });
+    expect(actionFor(idea, "overrule")).toEqual({ kind: "label", issue: 2, labels: ["planned"] });
+    const no = actionFor(idea, "agree");
+    expect(no).toMatchObject({ kind: "close", issue: 2, notPlanned: true });
+    expect((no as { note: string }).note).toBe("Thanks for sending this. It doesn't fit Lens right now, but it's read and kept.");
+    expect(buttonText(bug)).toEqual({ agree: "Fix it", overrule: "Decline" });
+    expect(buttonText(idea)).toEqual({ agree: "Decline", overrule: "Add to plan" });
+
+    const r = reasonFrom([{ body: "hi" }, { body: "Thanks for this. Sorted as Dock bug.\n\n<!-- lens-triage-note -->\n<!-- lens-verdict: declined: same as #198 -->\n" }]);
+    expect(r).toEqual({ verdict: "declined", reason: "same as #198", note: "Thanks for this. Sorted as Dock bug." });
+    expect(reasonFrom([{ body: "a person's comment" }])).toBeNull();
   });
 
   test("every hub label has a colour and plain words", () => {
