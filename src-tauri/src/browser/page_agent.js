@@ -15,6 +15,9 @@
   const inputSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
   const areaSetter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
   const selectSetter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set;
+  const natCreate = Document.prototype.createElement;
+  const natAppend = Node.prototype.appendChild;
+  const textSetter = Object.getOwnPropertyDescriptor(Node.prototype, "textContent").set;
   const TEXT_CAP = 200000;
   const refs = new Map(); // ref number → element (rebuilt by each snapshot)
   const jobs = new Map(); // async jobs (captions) → result
@@ -947,6 +950,39 @@
     writable: false, configurable: false, enumerable: false,
   });
 
+  // ---- Site buttons (site_actions.js, injected right after this script) ----
+  // One hand-off: site_actions.js takes the port in the same script run, before any page script
+  // exists, and the property is gone after that first read. Only the site-button ids below can be
+  // queued through it, and Lens checks every one again before acting.
+  const SITE_IDS = ["yt_transcript_download", "yt_summarize", "media_download", "post_copy", "post_summarize"];
+  let siteOn = true;
+  let videoSaves = false;
+  let siteListener = null;
+  let siteStatus = null;
+  let sitePortTaken = false;
+  const sitePort = Object.freeze({
+    push(id, ctx) {
+      if (!SITE_IDS.includes(id)) return;
+      const c = ctx || {};
+      const vid = D.querySelector("video");
+      events.push({ action: id, selection: clip(String(c.text || ""), 20000), linkUrl: clip(String(c.url || ""), 2000), imageUrl: "", hasVideo: !!c.hasVideo, isYouTube: /(^|\.)youtube\.com$/.test(location.hostname), url: location.href, title: D.title, videoTime: vid ? vid.currentTime : null, copied: !!c.copied, at: Date.now() });
+      if (events.length > 20) events.shift();
+    },
+    settings: () => ({ on: siteOn, ai: aiItems, videoSaves }),
+    listen(fn) { siteListener = typeof fn === "function" ? fn : null; },
+    status(fn) { siteStatus = typeof fn === "function" ? fn : null; },
+  });
+  Object.defineProperty(W, "__lensSitePort", {
+    configurable: true,
+    enumerable: false,
+    get() {
+      delete W.__lensSitePort;
+      if (sitePortTaken) return undefined;
+      sitePortTaken = true;
+      return sitePort;
+    },
+  });
+
   const handlers = {
     snapshot: () => snapshot(),
     compact: (c) => compact(c.max),
@@ -973,6 +1009,8 @@
       if (typeof c.magic === "boolean") { magicOn = c.magic; if (!magicOn) magicCancel(); }
       if (c.holdMs) magicHoldMs = Math.max(200, Math.min(1200, Number(c.holdMs) || 400));
       magicAi = c.ai !== false; magicTranscripts = c.transcripts !== false;
+      siteOn = typeof c.site === "boolean" ? c.site : menuEnabled; videoSaves = c.videoSaves === true;
+      if (siteListener) { try { siteListener(); } catch (_) {} }
       return { ok: true };
     },
     // What the flyout shows right now (Lens's E2E and the parity check; the flyout's shadow root is closed).
@@ -980,10 +1018,36 @@
       const ov = magicRoot && magicRoot.querySelector(".ov");
       return { on: magicOn && !!MS, holdMs: magicHoldMs, phase: gs ? gs.phase : "off", armed: !!magicHost, open: !!magicArea, cursor: ov ? getComputedStyle(ov).cursor : "", area: magicArea, flyout: magicArea ? magicSet : null, ...magicStats };
     },
+    // What the site buttons show right now (the parity check; their shadow root is closed).
+    siteStatus: () => (siteStatus ? siteStatus() : { loaded: false }),
     scrollTo: (c) => { W.scrollTo(0, Number(c.y) || 0); return { ok: true }; },
     back: () => { history.back(); return { ok: true }; },
     forward: () => { history.forward(); return { ok: true }; },
     stop: () => { W.stop(); return { ok: true }; },
+  };
+
+  // Ad blocking's element hiding: Lens sends the page's selectors as one style sheet (op
+  // "cosmetic") when the document starts and checks again when it has loaded. A shadow root can't
+  // style the page, so this is a plain <style> on <html>, put back if the page rebuilds its DOM.
+  let adCss = "";
+  let adStyle = null;
+  const placeAdStyle = () => {
+    const root = D.documentElement;
+    if (!adCss) {
+      if (adStyle && adStyle.parentNode) adStyle.parentNode.removeChild(adStyle);
+      return false;
+    }
+    if (!root) return false;
+    if (!adStyle) adStyle = natCreate.call(D, "style");
+    if (adStyle.textContent !== adCss) textSetter.call(adStyle, adCss);
+    if (adStyle.parentNode !== root) natAppend.call(root, adStyle);
+    return true;
+  };
+  D.addEventListener("DOMContentLoaded", placeAdStyle, true);
+  W.addEventListener("load", placeAdStyle, true);
+  handlers.cosmetic = (c) => {
+    if (typeof c.css === "string") adCss = clip(c.css, 4000000);
+    return { on: placeAdStyle() };
   };
 
   const agent = Object.freeze({

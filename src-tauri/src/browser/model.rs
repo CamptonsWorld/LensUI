@@ -146,6 +146,9 @@ pub struct Appearance {
     /// The window frame: "unified" (Lens's traffic lights in the tab/toolbar row, no Windows
     /// title bar; the default) or "windows" (the standard Windows title bar).
     pub frame: String,
+    /// The Dashboard's widgets on the new-tab page (the same list as the desktop). On by default.
+    #[serde(default = "yes")]
+    pub newtab_widgets: bool,
 }
 
 impl Default for Appearance {
@@ -165,6 +168,7 @@ impl Default for Appearance {
             sidebar: SidebarPrefs::default(),
             reader: ReaderPrefs::default(),
             frame: "unified".into(),
+            newtab_widgets: true,
         }
     }
 }
@@ -327,6 +331,10 @@ pub struct BrowserSettings {
     /// switch to another tab, and goes back into the page when you return. On by default.
     #[serde(default = "yes")]
     pub auto_pip: bool,
+    /// Site buttons: a small bar on YouTube's player and on X and Reddit posts (transcript,
+    /// video save, copy, summarise). Its own switch, apart from the Lens right-click menu. On by default.
+    #[serde(default = "yes")]
+    pub site_buttons: bool,
 }
 
 /// One link rule. `when`: "domain" (the link's host or a subdomain), "contains" (text in the
@@ -417,6 +425,7 @@ impl Default for BrowserSettings {
             link_rules: vec![],
             magic_hold: true,
             auto_pip: true,
+            site_buttons: true,
         }
     }
 }

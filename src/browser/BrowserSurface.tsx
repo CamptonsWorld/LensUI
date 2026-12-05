@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import {
   ArrowLeft, ArrowRight, Bookmark as BookmarkIcon, BookOpen, Captions, ChevronDown, ChevronUp, Download, ExternalLink, Fingerprint, Globe, History as HistoryIcon, Lock,
@@ -41,15 +41,24 @@ import { applyProposal, propose, summarisePrompt, sidebarPrefs, type TabActionKi
 import { TranscriptPanel, type TranscriptSeed } from "./TranscriptPanel";
 import { loadChats, newChatId, saveChats, upsertChat, type StoredChat } from "./chats";
 import "./Browser.css";
+import "./frameLook.css";
+import { dragToMove } from "./dragToMove";
+import { isStoreSection, type StoreSectionId } from "../store/sections";
+import { STORE_EVENT, takePendingStore } from "../shell/openStore";
+import { StoreBoundary } from "./StoreBoundary";
 import { oops, quiet } from "./oops";
 import { toastBus } from "../ui/toastBus";
 import { magicCapture } from "./api";
 import { askSummary, gateFor, isMagicEvent, planFor, type MagicEvent, type MagicPlan } from "./magicSnip";
+import { isSiteAction, runSiteAction } from "./siteActions";
 import { safetyCheck } from "../agentsafe/contract";
 import { snipAnalyze, snipExport } from "../snip/api";
 import { ApprovalCard, requestForProposal, type ApprovalRequest } from "../approval";
 import { WindowButtons } from "./WindowButtons";
 import { buttonsHost, frameOf } from "./windowFrame";
+
+// The store loads only when someone opens it, so the browser frame stays light.
+const LensAppsLazy = React.lazy(() => import("../apps/LensApps").then((m) => ({ default: m.LensApps })));
 
 type Panel = "ask" | "transcript" | "downloads" | "history" | "bookmarks" | "notes" | "customise" | "import" | "ai" | null;
 
@@ -190,9 +199,20 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const [awaitingBy, setAwaitingBy] = useState<Record<string, number>>({});
   const awaiting = Object.values(awaitingBy).reduce((n, x) => n + x, 0) || (initial?.agent?.pending && !Object.keys(awaitingBy).length ? 1 : 0);
   const [toast, setToast] = useState<string | null>(null);
+  // A toast's one button (site buttons: "Set up video downloads").
+  const [toastAction, setToastAction] = useState<{ text: string; label: string; onClick: () => void } | null>(null);
   // Magic snip: a choice the shared safety check wants the person to OK first.
   const [magicAsk, setMagicAsk] = useState<{ request: ApprovalRequest; run: () => Promise<void> } | null>(null);
   const [downloads, setDownloads] = useState<Dl[]>(initial?.view.downloads ?? []);
+  // The Lens Store in the page area, its sections in the left pane (null: your tabs and the page).
+  const [store, setStore] = useState<StoreSectionId | null>(null);
+  const [dlSeen, setDlSeen] = useState<number>(() => {
+    try {
+      return Number(localStorage.getItem("lb.downloadsSeen")) || Date.now();
+    } catch {
+      return Date.now();
+    }
+  });
   const [recent, setRecent] = useState<HistoryEntry[]>(initial?.history ?? []);
   const [nav, setNav] = useState<NavState>({ ...IDLE_NAV, ...(initial?.nav ?? {}) });
   const [startOpen, setStartOpen] = useState(!!initial?.start);
@@ -210,6 +230,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
   const addrRef = useRef<HTMLInputElement>(null);
+  // Press, hold and drag on the address moves the window; a click still edits it.
+  const addrDrag = useMemo(dragToMove, []);
   const failures = useRef(0);
   const live = !initial;
 
@@ -256,7 +278,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       if (!last || last.id <= seen) return;
       seen = last.id;
       setToast(last.text);
-      window.setTimeout(() => setToast((t) => (t === last.text ? null : t)), last.kind === "error" ? 4200 : 2200);
+      setToastAction(last.action ? { text: last.text, ...last.action } : null);
+      window.setTimeout(() => setToast((t) => (t === last.text ? null : t)), last.action ? 9000 : last.kind === "error" ? 4200 : 2200);
     });
   }, []);
 
@@ -367,6 +390,21 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     if (chatView && !mounted.includes(chatView)) setMounted((m) => [...m.filter((id) => id !== chatView).slice(-3), chatView]);
   }, [chatView, mounted]);
   const openChat = useCallback((id?: string) => setChatView(id ?? lastChat.current ?? newChatId()), []);
+  // "Add apps" and "Lens Store…" (Dashboard, Lens menu: src/shell/openStore.ts) land on the store
+  // pane: a request made while this window was still loading, then live ones.
+  useEffect(() => {
+    if (initial) return;
+    const pending = takePendingStore();
+    if (pending) setStore(pending);
+    const un = listen<{ section?: unknown }>(STORE_EVENT, (e) => {
+      const section = e.payload?.section;
+      setChatView(null);
+      setPanel(null);
+      setStore(isStoreSection(section) ? section : "overview");
+    });
+    // Unlisten fails only once the window is already gone.
+    return () => void un.then((f) => f()).catch(quiet);
+  }, [initial]);
   useEffect(() => {
     if (panel !== "ask") return;
     setPanel(null);
@@ -453,7 +491,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // First open (or "Run setup again" in Settings): the setup covers the frame until Done or Skip.
   const [setupDismissed, setSetupDismissed] = useState(false);
   const setupOpen = !setupDismissed && (live ? !!view && view.state.settings.setupSeen === false : !!initial?.setup);
-  const overlay = !!magicAsk || setupOpen || !!dragTab || stripPop || rows.length > 0 || crashed || startOpen || !!nav.error || !!reader || inChat || inSheet || awaiting > 0 || (sideOpen && sidePrefs.mode === "stack" && (stackPop || !!proposal));
+  const overlay = !!store || !!magicAsk || setupOpen || !!dragTab || stripPop || rows.length > 0 || crashed || startOpen || !!nav.error || !!reader || inChat || inSheet || awaiting > 0 || (sideOpen && sidePrefs.mode === "stack" && (stackPop || !!proposal));
   useEffect(() => {
     if (live) void setOverlay(overlay).catch(quiet);
   }, [overlay, live]);
@@ -718,6 +756,17 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       if (ev.action === "key") return combo((ev as MenuEvent & { key: string }).key);
       if (isMagicEvent(ev)) return runMagic(ev);
       if (ev.action === "glance") return void openGlance(ev.linkUrl);
+      // Site buttons on YouTube, X and Reddit, and the marks' "Download video" (siteActions.ts).
+      if (isSiteAction(ev)) {
+        return runSiteAction(ev, {
+          aiOn,
+          lang: navigator.language.slice(0, 2) || "en",
+          flash,
+          summarise: (q) => { setPanel("ask"); setQuick({ prompt: QUICK.summarise, ...q }); },
+          offer: (text, label, onClick) => void toastBus.show(text, { kind: "error", action: { label, onClick } }),
+          openTab: (u) => void navigate(u, true).then((r) => r.view && setView(r.view)).catch((e) => flash(String(e))),
+        });
+      }
       if (ev.action.startsWith("mark:")) {
         // In-page Lens marks (docs/IN_PAGE_LENS.md). Copies happen in the page; these need Lens.
         const kind = ev.action.slice(5);
@@ -841,6 +890,18 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     }
   };
 
+  // Opening (a hook, so it sits above the loading return) the Downloads list marks everything in it as seen.
+  useEffect(() => {
+    if (panel !== "downloads") return;
+    const t = Date.now();
+    setDlSeen(t);
+    try {
+      localStorage.setItem("lb.downloadsSeen", String(t));
+    } catch {
+      // Storage off (private profile): the dot just comes back next start.
+    }
+  }, [panel, downloads.length]);
+
   if (!view || !s) return <div className="lb-root lb-loading" />;
   const kind = classifyAddress(address);
   const showKind = kind && (kind.kind !== "ask" || (aiOn && ai.askInAddressBar)) ? kind : kind?.kind === "ask" ? { kind: "search" as const, value: kind.value } : kind;
@@ -853,6 +914,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   };
   const active = rows[Math.min(sel, rows.length - 1)];
   const running = downloads.filter((d) => d.state === "downloading").length;
+  // Finished since the Downloads list was last opened: the foot shows its key only for these.
+  const unseenDone = downloads.filter((d) => d.state !== "downloading" && d.startedMs > dlSeen).length;
   const zoomPct = Math.round((tab?.zoom ?? 1) * 100);
   const findStep = (back: boolean) => find && void findInPage(find, back).then(setFindInfo).catch(oops("search the page"));
   const crumbs = breadcrumb(url);
@@ -914,7 +977,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           {showKind ? <Key k={showKind.kind === "ask" ? "Ask ⏎" : showKind.kind === "url" ? "Go ⏎" : "Search ⏎"} /> : null}
         </>
       ) : (
-        <button data-weight="light" className="lb-addr-view" onClick={() => { setAddress(url); setEditing(true); window.setTimeout(() => addrRef.current?.select(), 0); }} aria-label="Edit address">
+        <button data-weight="light" className="lb-addr-view" {...addrDrag} onClick={() => { setAddress(url); setEditing(true); window.setTimeout(() => addrRef.current?.select(), 0); }} aria-label="Edit address">
           {tab ? <Avatar url={url} title={tab.title} size={14} /> : null}
           <span className="lb-crumbs">
             {crumbs.map((c, i) => (
@@ -1103,7 +1166,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           onNewSpace={() => void apply(spaceAdd(`Space ${s.spaces.length + 1}`))}
           onNewTab={() => combo("ctrl+t")}
           onNewFolder={() => void apply(folderAdd(s.activeSpace, "New folder"))}
-          onActivate={(id) => { setChatView(null); void apply(tabActivate(id)); }}
+          onActivate={(id) => { setChatView(null); setStore(null); void apply(tabActivate(id)); }}
           onClose={(id) => void apply(tabClose(id))}
           onMute={(id, on) => void apply(tabMute(id, on))}
           onPin={(id, on) => void apply(tabPin(id, on))}
@@ -1122,6 +1185,12 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
             window.setTimeout(() => rootRef.current?.querySelector<HTMLInputElement>(".lb-chatview .lb-chat-slot:not(.is-away) .lb-compose input")?.focus(), 60);
           }}
           onHome={() => { setChatView(null); setPanel(null); setStartOpen(true); }}
+          onStore={() => { setChatView(null); setPanel(null); setStore((cur) => (cur ? null : "overview")); }}
+          storeOpen={!!store}
+          store={store}
+          onStoreSection={setStore}
+          onStoreClose={() => setStore(null)}
+          downloadsWaiting={running + unseenDone}
           onPanel={(p) => setPanel((cur) => (cur === p || (p === "bookmarks" && (cur === "history" || cur === "notes")) ? null : p))}
           onClosePanel={() => sideSheet && setPanel(null)}
           panel={sideSheet ? shown : null}
@@ -1267,6 +1336,15 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         ) : null}
 
         <div className="lb-page" ref={pageRef}>
+          {store ? (
+            <section className="lb-store" aria-label="Lens Store">
+              <StoreBoundary onBack={() => setStore(null)}>
+                <React.Suspense fallback={null}>
+                  <LensAppsLazy section={store} onSection={setStore} chrome="embedded" />
+                </React.Suspense>
+              </StoreBoundary>
+            </section>
+          ) : null}
           {inSheet ? (
             // Settings, or a list when there is no full left pane to hold it: a sheet in the middle.
             <section className="lb-pagesheet" aria-label={panelTabs.find((p) => p[0] === shown)?.[1]}>
@@ -1337,6 +1415,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               onImport={() => setPanel("import")}
               onHistory={() => setPanel("history")}
               backdrop={appearance.backdrop}
+              widgets={appearance.newtabWidgets !== false}
             />
           ) : shownSplit && !live && area.w > 0 ? (
             // Parity: stand-ins where the core puts the two pages.
@@ -1380,7 +1459,12 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       </main>
 
 
-      {toastP.mounted ? <div className="lb-toast" role="status" ref={toastP.ref}>{toastP.value}</div> : null}
+      {toastP.mounted ? (
+        <div className="lb-toast" role="status" ref={toastP.ref}>
+          {toastP.value}
+          {toastAction && toastAction.text === toastP.value ? <button data-weight="medium" className="lb-toast-act" onClick={() => { toastAction.onClick(); setToast(null); }}>{toastAction.label}</button> : null}
+        </div>
+      ) : null}
       {magicAsk ? (
         <div className="lb-magic-ask" role="dialog" aria-label="Magic snip needs your OK">
           <ApprovalCard

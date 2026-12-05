@@ -63,6 +63,8 @@ export interface Appearance {
   theme?: string;
   /** Tint each tab with its site's colour. */
   tabTint?: boolean;
+  /** The Dashboard's widgets on the new-tab page (on by default). */
+  newtabWidgets?: boolean;
   /** The vertical tab sidebar (missing in settings saved before it existed). */
   sidebar?: SidebarPrefs;
   /** The reader view's text (missing in settings saved before it existed). */
@@ -106,7 +108,7 @@ export interface BrowserAi {
   transcripts: boolean;
 }
 
-export const DEFAULT_APPEARANCE: Appearance = { scheme: "auto", accent: null, dither: 40, grain: 20, tabsLayout: "vertical", tabStyle: "dynamic", density: "comfortable", typeface: "lens", backdrop: "halo", theme: "lens", tabTint: false, sidebar: DEFAULT_SIDEBAR, reader: DEFAULT_READER, frame: "unified" };
+export const DEFAULT_APPEARANCE: Appearance = { scheme: "auto", accent: null, dither: 40, grain: 20, tabsLayout: "vertical", tabStyle: "dynamic", density: "comfortable", typeface: "lens", backdrop: "halo", theme: "lens", tabTint: false, sidebar: DEFAULT_SIDEBAR, reader: DEFAULT_READER, frame: "unified", newtabWidgets: true };
 export const DEFAULT_BROWSER_AI: BrowserAi = { enabled: true, agentInNewTabs: false, pageSummaries: true, askInAddressBar: true, transcripts: true };
 
 export interface BrowserSettings {
@@ -123,6 +125,8 @@ export interface BrowserSettings {
   magicHold?: boolean;
   /** Mini player: a playing video pops out when you switch tabs (on by default). */
   autoPip?: boolean;
+  /** Site buttons on YouTube, X and Reddit (on by default), apart from the right-click menu. */
+  siteButtons?: boolean;
   pageMarks?: boolean;
   defaultZoom: number;
   /** Zoom remembered per site (host → factor). */
@@ -175,6 +179,10 @@ export interface Download {
   path?: string | null;
   state: "downloading" | "done" | "failed";
   startedMs: number;
+  /** 0–1 while Lens knows how far along it is (video saves through yt-dlp). */
+  progress?: number | null;
+  /** Why it failed, when the tool said. */
+  error?: string | null;
 }
 
 export interface BrowserView {
@@ -300,6 +308,8 @@ export interface MenuEvent {
   title: string;
   videoTime: number | null;
   at: number;
+  /** Site buttons' "Copy post": whether the page already put it on the clipboard. */
+  copied?: boolean;
 }
 
 export const EVT_BROWSER_STATE = "lens://browser/state";
@@ -373,6 +383,10 @@ export const pip = () => invoke<boolean>("browser_pip");
 export const magicCapture = (rect: { x: number; y: number; w: number; h: number }, dpr: number, action: "studio" | "record" | "capture") =>
   invoke<import("../snip/api").SnipInfo | null>("browser_magic_capture", { rect, dpr, action });
 export const downloadReveal = (id: number) => invoke<void>("browser_download_reveal", { id });
+/** Saves text files ([ext, text] pairs: txt, srt or md) into Downloads and lists them there. */
+export const saveTexts = (stem: string, url: string, files: [string, string][]) => invoke<string[]>("browser_save_texts", { stem, url, files });
+/** Saves the open page's (or a post's) video into Downloads with yt-dlp. Progress comes with the downloads event. */
+export const mediaDownload = (url: string) => invoke<number>("browser_media_download", { url });
 
 export interface CaptionReply {
   done: boolean;

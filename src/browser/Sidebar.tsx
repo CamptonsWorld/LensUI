@@ -1,10 +1,12 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  Briefcase, ChevronDown, ChevronsLeft, ChevronsRight, ChevronUp, Columns2, Copy, Download, Folder as FolderIcon, FolderPlus, House, ListFilter, Loader2, Lock, LockOpen, MoonStar,
-  PanelLeft, Pause, PictureInPicture2, Pin, PinOff, Plus, Search, Settings, SquarePen, Volume2, VolumeX, X,
+  Briefcase, ChevronDown, ChevronLeft, CircleUserRound, ChevronsLeft, ChevronsRight, ChevronUp, Columns2, Copy, Download, Folder as FolderIcon, FolderPlus, House, ListFilter, Loader2, Lock, LockOpen, MoonStar,
+  PanelLeft, Pause, PictureInPicture2, Pin, PinOff, Plus, Search, Settings, SquarePen, Store, Volume2, VolumeX, X,
 } from "lucide-react";
 import { LensCloud } from "../presence/LensCloud";
 import { LensLogo } from "./LensLogo";
+import { StoreNav } from "../store/StoreNav";
+import { useStoreBadges, type StoreSectionId } from "../store/sections";
 import { captureFlip, type FlipCapture } from "../ui/motion";
 import { DEFAULT_SIDEBAR, media as mediaCmd, SLEEP_SAVING_MB, type BrowserView, type SidebarPrefs, type Tab } from "./api";
 import { avatar, hostOf, sidebarModel, tabLabel } from "./model";
@@ -68,6 +70,15 @@ interface Props {
   awaiting?: number;
   /** Lens home: open the start page. */
   onHome?(): void;
+  /** Opens the Lens Store (apps, plugins, games, wallpapers, themes). */
+  onStore?(): void;
+  storeOpen?: boolean;
+  /** The store section showing in the page area, or null when the pane shows your tabs. */
+  store?: StoreSectionId | null;
+  onStoreSection?(id: StoreSectionId): void;
+  onStoreClose?(): void;
+  /** Downloads running or finished and not looked at yet; 0 hides the foot's Downloads key. */
+  downloadsWaiting?: number;
   /** Open (or close) a list in the left pane: downloads, or the library (bookmarks, history, notes). */
   onPanel?(p: "bookmarks" | "history" | "downloads" | "notes" | "transcript"): void;
   /** The start page is showing (its foot button carries the "you are here" mark). */
@@ -267,6 +278,7 @@ export function Sidebar(props: Props) {
   const sections = useMemo(() => tabSections(m.loose.filter(match), prefs.group, now), [m.loose, prefs.group, now, q]); // eslint-disable-line react-hooks/exhaustive-deps
   const duplicates = duplicateTabs(s).length;
   const [spaceMenu, setSpaceMenu] = useState(false);
+  const storeBadges = useStoreBadges();
 
   const layoutKey = [...m.pinned, ...m.folders.flatMap((f) => [{ id: `${f.folder.id}:${f.folder.collapsed}` }, ...f.tabs]), ...m.loose].map((t) => t.id).join(",") + `|${prefs.group}|${q}`;
   useLayoutEffect(() => {
@@ -346,10 +358,16 @@ export function Sidebar(props: Props) {
     <nav className="lb-side is-home" aria-label="Tabs and spaces">
       <div className="lb-side-top" data-tauri-drag-region>
         <div className="lb-hspace-wrap">
-          <button data-weight="medium" className="lb-space-btn lb-hspace" aria-label={`Space: ${space?.name ?? "Space"}. Switch space`} aria-haspopup="menu" aria-expanded={spaceMenu} onClick={() => setSpaceMenu((o) => !o)}>
+          {/* One space: just the Lens mark, and the rest of the row is free to drag the window by.
+              The space's name ("From Google Chrome" after an import) shows only once there are two. */}
+          <button data-weight="medium" className={`lb-space-btn lb-hspace${s.spaces.length > 1 ? "" : " is-solo"}`} aria-label={`Space: ${space?.name ?? "Space"}. Switch space`} aria-haspopup="menu" aria-expanded={spaceMenu} onClick={() => setSpaceMenu((o) => !o)}>
             <LensLogo size={18} />
-            <span>{space?.name ?? "Space"}</span>
-            <ChevronDown size={14} className={`lb-dim${spaceMenu ? " is-up" : ""}`} />
+            {s.spaces.length > 1 ? (
+              <>
+                <span>{space?.name ?? "Space"}</span>
+                <ChevronDown size={14} className={`lb-dim${spaceMenu ? " is-up" : ""}`} />
+              </>
+            ) : null}
           </button>
           {spaceMenu ? (
             <div className="lb-space-menu" role="menu" aria-label="Spaces" onKeyDown={(e) => e.key === "Escape" && setSpaceMenu(false)}>
@@ -374,7 +392,17 @@ export function Sidebar(props: Props) {
         {props.corner}
       </div>
 
-      {props.sheet ? (
+      {props.store && !props.sheet ? (
+        // The Lens Store: the pane slides from your tabs into the store's sections, and the page
+        // area shows the store. "Tabs" slides back.
+        <div className="lb-side-store" key="store">
+          <button data-weight="medium" className="lb-store-back" onClick={props.onStoreClose}>
+            <ChevronLeft size={15} />
+            <span>Tabs</span>
+          </button>
+          <StoreNav section={props.store} onSection={(id) => props.onStoreSection?.(id)} badges={storeBadges} label="Lens Store" />
+        </div>
+      ) : props.sheet ? (
         // Bookmarks, history, downloads, notes or captions: they open here, in the left pane.
         <div className="lb-side-sheet">
           {props.sheet.head}
@@ -426,6 +454,10 @@ export function Sidebar(props: Props) {
               <div className="lb-hlabel">
                 <span>Tabs</span>
                 <span className="lb-hcount lb-push">{tabCount}</span>
+                {/* The tab tools live with the tabs; the pane's foot keeps profile, home, store, settings. */}
+                <button data-weight="medium" className={`lb-icon-btn sm${findOpen ? " is-on" : ""}`} aria-label="Find and tidy tabs" aria-pressed={findOpen} onClick={() => { props.onClosePanel?.(); setFindOpen((o) => !o); requestAnimationFrame(() => findRef.current?.focus()); }}><ListFilter size={13} /></button>
+                <button data-weight="medium" className="lb-icon-btn sm" aria-label="New folder" onClick={props.onNewFolder}><FolderPlus size={13} /></button>
+                <button data-weight="medium" className={`lb-icon-btn sm${props.panel === "bookmarks" || props.panel === "history" || props.panel === "notes" ? " is-on" : ""}`} aria-label="Library: bookmarks, history and notes" onClick={() => props.onPanel?.("bookmarks")}><Briefcase size={13} /></button>
                 <button data-weight="medium" className="lb-icon-btn sm" aria-label="New tab" onClick={p.onNewTab}><Plus size={14} /></button>
               </div>
               {sections.map((sec) => (
@@ -501,13 +533,20 @@ export function Sidebar(props: Props) {
         </div>
       ) : null}
 
+      {/* The foot, like a signed-in browser's corner (2026-12-04, Campton): you (your spaces), home,
+          the Lens Store and settings. Downloads appears only while something is downloading or a
+          finished file hasn't been looked at yet. */}
       <div className="lb-side-foot lb-hfoot">
-        <FootBtn label="Downloads" on={props.panel === "downloads"} onClick={() => props.onPanel?.("downloads")}><Download size={15} /></FootBtn>
-        <FootBtn label="Library: bookmarks, history and notes" on={props.panel === "bookmarks" || props.panel === "history" || props.panel === "notes"} onClick={() => props.onPanel?.("bookmarks")}><Briefcase size={15} /></FootBtn>
-        <FootBtn label="Start page" on={!!props.atStart} onClick={props.onHome ?? p.onNewTab}><House size={15} />{props.atStart ? <span className="lb-tab-mark is-foot" aria-hidden /> : null}</FootBtn>
-        <FootBtn label="Find and tidy tabs" on={findOpen} onClick={() => { props.onClosePanel?.(); setFindOpen((o) => !o); requestAnimationFrame(() => findRef.current?.focus()); }}><ListFilter size={15} /></FootBtn>
-        <FootBtn label="New folder" onClick={props.onNewFolder}><FolderPlus size={15} /></FootBtn>
-        {p.onSettings ? <FootBtn label="Browser settings" push onClick={p.onSettings}><Settings size={15} /></FootBtn> : null}
+        <FootBtn label={`You: ${space?.name ?? "Space"}. Spaces and profile`} on={spaceMenu} onClick={() => setSpaceMenu((o) => !o)}><CircleUserRound size={17} /></FootBtn>
+        <FootBtn label="Start page" on={!!props.atStart} onClick={props.onHome ?? p.onNewTab}><House size={16} />{props.atStart ? <span className="lb-tab-mark is-foot" aria-hidden /> : null}</FootBtn>
+        {props.onStore ? <FootBtn label="Lens Store: apps, plugins, games, wallpapers and themes" on={!!props.storeOpen} onClick={props.onStore}><Store size={16} /></FootBtn> : null}
+        {props.downloadsWaiting ? (
+          <FootBtn label={`Downloads: ${props.downloadsWaiting} new`} on={props.panel === "downloads"} onClick={() => props.onPanel?.("downloads")}>
+            <Download size={16} />
+            <span className="lb-foot-dot" aria-hidden />
+          </FootBtn>
+        ) : null}
+        {p.onSettings ? <FootBtn label="Browser settings" push onClick={p.onSettings}><Settings size={16} /></FootBtn> : null}
       </div>
     </nav>
   );

@@ -1,5 +1,7 @@
 // Parity mock for Lens Browser: base harness mock plus browser and AI commands.
 import { invoke as baseInvoke } from "../mock/core";
+// The Lens Store opens inside the browser: its commands answer with the apps harness's sample data.
+import { invoke as appsInvoke } from "../apps/mockCore";
 export { convertFileSrc, isTauri } from "../mock/core";
 
 const extra: Record<string, (a: any) => any> = {
@@ -29,6 +31,12 @@ const extra: Record<string, (a: any) => any> = {
   browser_favicons_fetch: () => undefined,
   browser_blocking_status: () => ({ on: true, rules: 61_204, skipped: 9_870, updating: false, lists: [] }),
   browser_sent: () => [],
+  // The new-tab page shows the Dashboard's widgets (local ones: no fetches in the harness).
+  widgets_state: () => ({ fetchOff: false, widgets: [
+    { id: "w1", galleryId: "clocks", title: "World clocks", params: { zones: "Europe/London,America/New_York,Asia/Tokyo" }, hosts: [], addedMs: 0 },
+    { id: "w2", galleryId: "system", title: "This PC", params: {}, hosts: [], addedMs: 0 },
+  ] }),
+  get_telemetry_cmd: () => ({ cpuUsage: 14, memPercent: 46, memUsedGb: 14.7, memTotalGb: 32, uptimeMinutes: 312 }),
 };
 
 export async function invoke<T = any>(cmd: string, args?: any): Promise<T> {
@@ -36,5 +44,5 @@ export async function invoke<T = any>(cmd: string, args?: any): Promise<T> {
   const scene = (globalThis as any).__lensMock?.[cmd];
   if (scene) return (await scene(args ?? {})) as T;
   if (extra[cmd]) return (await extra[cmd](args ?? {})) as T;
-  return baseInvoke<T>(cmd, args);
+  return (await appsInvoke(cmd, args)) as T;
 }

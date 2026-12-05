@@ -479,7 +479,7 @@ const scenes: Record<string, BrowserInitial> = {
     transcript: {
       url: activeUrl,
       playing: 4,
-      reply: { done: true, video: { id: "fishchips", title: "Fish & chips at home", author: "Harbour Kitchen", seconds: 3727 }, track: { lang: "en", name: "English", auto: false }, tracks: [], body: captionsBody as unknown as string },
+      reply: { done: true, video: { id: "fishchips", title: "Fish & chips at home", author: "Harbour Kitchen", seconds: 3727 }, track: { lang: "en", name: "English", auto: false }, tracks: [], body: JSON.stringify(captionsBody) },
     },
   },
   customise: { view, panel: "customise", chats, mockPage: <MockPage />, now: NOW },

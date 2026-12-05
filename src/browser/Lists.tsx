@@ -147,9 +147,18 @@ export function DownloadsPanel(p: DownloadsProps) {
               <div className="lb-dl-text">
                 <span className="lb-tab-title">{name}</span>
                 <span className="lb-mono lb-dim">
-                  {d.state === "downloading" ? `Downloading · ${elapsed(now - d.startedMs)}` : d.state === "done" ? `${hostOf(d.url) || "Saved"} · ${relTime(d.startedMs, now)}` : "Interrupted"}
+                  {d.state === "downloading" ? `Downloading · ${typeof d.progress === "number" ? `${Math.round(d.progress * 100)} % · ` : ""}${elapsed(now - d.startedMs)}` : d.state === "done" ? `${hostOf(d.url) || "Saved"} · ${relTime(d.startedMs, now)}` : d.error ? `Didn't finish: ${d.error}` : "Interrupted"}
                 </span>
-                {d.state === "downloading" ? <span className="lb-dl-bar" role="progressbar" aria-label={`Downloading ${name}`} /> : null}
+                {d.state === "downloading" ? (
+                  <span
+                    className="lb-dl-bar"
+                    role="progressbar"
+                    aria-label={`Downloading ${name}`}
+                    data-known={typeof d.progress === "number" ? "" : undefined}
+                    aria-valuenow={typeof d.progress === "number" ? Math.round(d.progress * 100) : undefined}
+                    style={typeof d.progress === "number" ? ({ "--p": d.progress } as React.CSSProperties) : undefined}
+                  />
+                ) : null}
               </div>
               {d.path && d.state === "done" ? (
                 <button data-weight="light" className="lb-chip" onClick={() => void downloadReveal(d.id).catch((e) => p.onError(String(e)))}><FolderOpen size={12} /> Show in folder</button>

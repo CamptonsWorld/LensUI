@@ -47,9 +47,17 @@ Lens Browser window ("browser")                    one native window
 * **Content blocking** ("Lens blocks ads and trackers", on by default): every request a page makes
   goes through WebView2's `WebResourceRequested` and Lens's own matcher (`browser/blocklist/`) with
   EasyList and EasyPrivacy (downloaded weekly from easylist.to, credited in THIRD_PARTY_NOTICES)
-  plus the built-in host list, which also still stops top-level navigations. Cosmetic rules (hiding
-  page elements), regex and redirect rules are not supported, so some empty ad boxes stay visible.
-  The handler runs on the UI thread; its cost is measured in docs/BENCHMARKS.md once run on Windows.
+  plus the built-in host list, which also still stops top-level navigations. The same lists' element
+  hiding rules (`##selector`, per site or for every site, with `#@#` exceptions) hide the empty ad
+  boxes: Lens builds one style sheet per page and the page agent's `cosmetic` op puts it on `<html>`
+  when the page starts loading, checked again when it has loaded. On youtube.com a short built-in
+  list also hides the ad slots (feed, sidebar and banner ads; the player itself is left alone). It
+  keeps the first 6,000 generic selectors and 80,000 site ones, and groups selectors 500 to a rule
+  so one bad selector can't undo the rest. Sites the person allowed, and the switch being off, get
+  no hiding at all. Extended rules (`#?#`, `#$#`, `#%#`, `:has-text()`), HTML filters (`$$`),
+  regex and redirect rules are not supported, so some boxes can still show, and an ad that loads
+  before the style sheet arrives can flash briefly. Not yet tested on a real PC. The handler runs on
+  the UI thread; its cost is measured in docs/BENCHMARKS.md once run on Windows.
 * **Split view**: two tabs side by side. Drag a tab onto the page, or Ctrl+Shift+S; Ctrl+Shift+X
   swaps. The pages are two native webviews; the frame draws the divider in the gap between them.
 * **The approval card shows a drawing, not a screenshot.** Lens Browser asks with the shared
@@ -176,6 +184,31 @@ from the page (same origin). Tracks hosted anywhere but youtube.com are refused.
 timestamped lines (click to seek), a find box, Summarise / Ask about it / Add to Shelf, and saves
 `.txt`, `.srt` or `.md`. With no captions it offers local whisper transcription through the
 existing `transcribe_url` (needs yt-dlp set up by you, with a note about the site's terms).
+
+## Site buttons (YouTube, X, Reddit)
+
+Small matte bars, drawn in closed shadow roots by `src-tauri/src/browser/site_actions.js` (part of
+the tab script, after the page agent and the marks' pure logic, which decides the buttons:
+`LensMarks.siteButtons`).
+
+* **YouTube watch and Shorts:** bottom right of the player, above its controls, fading with them.
+  Save transcript (the captions job above, saved as `Title [id].txt` and `.srt` into Downloads and
+  listed in Lens's downloads) · Download video · Summarise (the transcript goes to Ask; AI on only)
+  · Picture in picture (in the page).
+* **Posts on X and Reddit:** on hover, at the post's top right, left of the post's own buttons.
+  Copy post (text and link, copied in the page) · Summarise (AI on only) · Download video (only on
+  a post with a video).
+* Clicks queue in the page agent's event queue (`yt_transcript_download`, `yt_summarize`,
+  `media_download`, `post_copy`, `post_summarize`) through a one-time port the page can't reach;
+  `src/browser/siteActions.ts` handles them. The marks' post menu gets the same "Download video"
+  (`mark:save-video`). The bars have their own switch, "Site buttons on YouTube, X and Reddit" in Lens Browser's settings, on by default.
+* **Download video** (`browser/media_dl.rs`) runs yt-dlp: the one Settings › Transcription points
+  at, or yt-dlp on PATH, or `%LOCALAPPDATA%\Lens UI\tools\yt-dlp.exe`. Lens never downloads it;
+  without it the toast offers "Set up video downloads" (yt-dlp's install page in a tab). Saves are
+  off until you've read the note about sites' terms in Settings › Transcription (YouTube's button
+  only shows after that), never run on DRM streaming sites, accept only the http(s) address of the
+  open page's site, pass it as one argument after `--` with `--ignore-config --no-playlist`, and
+  write `Downloads\<title> [<id>].<ext>` with progress in the downloads list.
 
 ## Commands
 
