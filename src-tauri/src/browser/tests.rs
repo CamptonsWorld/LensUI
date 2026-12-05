@@ -526,4 +526,91 @@ fn typed_file_names_search_and_home_network_uses_http() {
     assert_eq!(classify_address("nas.local", q), Some(Address::Url("http://nas.local".into())));
     assert_eq!(classify_address("8.8.8.8", q), Some(Address::Url("https://8.8.8.8".into())));
     assert_eq!(classify_address("localhost:3000", q), Some(Address::Url("http://localhost:3000".into())));
+fn a_new_window_from_a_page_opens_next_to_the_tab_that_asked() {
+    let mut s = state();
+    let a = s.open_tab("https://a.test", None, None, 1).unwrap();
+    let b = s.open_tab("https://b.test", None, None, 2).unwrap();
+    // In front: the new tab is active and sits right after its opener.
+    let c = s.open_from_page("https://c.test", &a, false, 3).unwrap();
+    let space = s.active_space.clone();
+    let order: Vec<String> = s.tabs_in(&space).iter().map(|t| t.id.clone()).collect();
+    assert_eq!(order, vec![a.clone(), c.clone(), b.clone()]);
+    assert_eq!(s.active_tab.as_deref(), Some(c.as_str()));
+    assert_eq!(s.tab(&c).unwrap().life, TabLife::Live);
+    // Behind: the person stays where they are and the new tab waits asleep.
+    let d = s.open_from_page("https://d.test", &a, true, 4).unwrap();
+    assert_eq!(s.active_tab.as_deref(), Some(c.as_str()));
+    assert_eq!(s.tab(&d).unwrap().life, TabLife::Sleeping);
+    assert_eq!(s.tabs_in(&space)[1].id, d);
+    // Web pages only, and a closed opener still gets a tab.
+    assert!(s.open_from_page("file:///C:/Windows/win.ini", &a, false, 5).is_err());
+    assert!(s.open_from_page("https://e.test", "gone", true, 6).is_ok());
+}
+
+#[test]
+fn new_windows_open_behind_for_ctrl_and_for_what_the_person_did_not_ask() {
+    assert!(!opens_behind(false, false, true, true), "a plain click on a link comes to the front");
+    assert!(opens_behind(true, false, true, true), "Ctrl-click stays behind");
+    assert!(!opens_behind(true, true, true, true), "Ctrl-Shift-click comes to the front");
+    assert!(opens_behind(false, false, false, true), "a window the page opened by itself");
+    assert!(opens_behind(false, false, true, false), "a tab that isn't on screen can't take over");
+}
+
+#[test]
+fn a_move_inside_a_page_updates_the_tab() {
+    let mut s = state();
+    let a = s.open_tab("https://video.test/watch?v=1", None, None, 1).unwrap();
+    assert_eq!(s.page_seen(&a, "https://video.test/watch?v=1", "First"), (false, true));
+    assert_eq!(s.page_seen(&a, "https://video.test/watch?v=2", "First"), (true, false));
+    assert_eq!(s.page_seen(&a, "https://video.test/watch?v=2", "Second"), (false, true));
+    let t = s.tab(&a).unwrap();
+    assert_eq!((t.url.as_str(), t.title.as_str()), ("https://video.test/watch?v=2", "Second"));
+    // The address shown as a title while loading, blank pages and sleeping tabs change nothing.
+    assert_eq!(s.page_seen(&a, "https://video.test/watch?v=2", "video.test/watch?v=2"), (false, false));
+    assert_eq!(s.page_seen(&a, "about:blank", "about:blank"), (false, false));
+    assert_eq!(s.page_seen("gone", "https://x.test", "X"), (false, false));
+    s.tab_mut(&a).unwrap().audible = true;
+    s.mark_sleeping(&a, None);
+    assert!(!s.tab(&a).unwrap().audible, "a sleeping tab plays nothing");
+    assert_eq!(s.page_seen(&a, "https://other.test", "Other"), (false, false));
+}
+
+#[test]
+fn the_address_is_not_a_title() {
+    assert_eq!(real_title("https://a.test/x", " Hello "), Some("Hello"));
+    assert_eq!(real_title("https://a.test/x", ""), None);
+    assert_eq!(real_title("https://a.test/x", "https://a.test/x"), None);
+    assert_eq!(real_title("https://a.test/", "a.test"), None);
+    assert_eq!(real_title("https://a.test/x", "a.test/x"), None);
+}
+
+#[test]
+fn history_takes_a_late_title_without_counting_a_visit() {
+    let mut h = History::default();
+    h.visit("https://a.test/page", "", 1);
+    assert!(h.retitle("https://a.test/page#part", "A page"));
+    assert!(!h.retitle("https://a.test/page", "A page"), "same title: nothing to save");
+    assert!(!h.retitle("https://a.test/page", ""));
+    assert!(!h.retitle("https://unknown.test", "X"));
+    assert_eq!((h.entries[0].title.as_str(), h.entries[0].visits), ("A page", 1));
+}
+
+#[test]
+fn only_mail_and_phone_links_go_to_windows() {
+    assert!(hands_to_windows("mailto:someone@example.com?subject=Hi%20there"));
+    assert!(hands_to_windows("MAILTO:someone@example.com"));
+    assert!(hands_to_windows("tel:+15551234567"));
+    for no in ["mailto:", "tel:", "ms-settings:display", "file:///C:/x.exe", "javascript:alert(1)", "https://a.test", "mailto:a@b.c d", "mailto:a@b.c\" x", "tel:1\n2", "C:\\Windows\\notepad.exe", " mailto:a@b.c"] {
+        assert!(!hands_to_windows(no), "{no}");
+    }
+    assert!(!hands_to_windows(&format!("mailto:{}@b.c", "a".repeat(MAX_URL))));
+}
+
+#[test]
+fn spaced_lets_one_through_per_gap() {
+    let last = std::sync::atomic::AtomicU64::new(0);
+    assert!(spaced(&last, 10_000, 2_000));
+    assert!(!spaced(&last, 11_000, 2_000));
+    assert!(spaced(&last, 12_000, 2_000));
+    assert!(spaced(&std::sync::atomic::AtomicU64::new(0), 0, 2_000), "a clock at zero still lets the first through");
 }

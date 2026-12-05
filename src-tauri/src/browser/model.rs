@@ -707,6 +707,39 @@ pub fn is_web_url(url: &str) -> bool {
     (l.starts_with("https://") || l.starts_with("http://")) && url.len() <= MAX_URL
 }
 
+/// While a page loads, the engine reports its address as the title. That is not a title.
+pub fn real_title<'a>(url: &str, title: &'a str) -> Option<&'a str> {
+    let t = title.trim();
+    let bare = url.split_once("://").map_or(url, |(_, rest)| rest);
+    let same = |a: &str| a.trim_end_matches('/') == t.trim_end_matches('/');
+    (!t.is_empty() && !same(url) && !same(bare)).then_some(t)
+}
+
+/// Whether a page's new window opens behind the current tab: Ctrl-click (Shift brings it to the
+/// front, as in other browsers), a window the page opened by itself, or a tab that isn't on screen.
+pub fn opens_behind(ctrl: bool, shift: bool, user_initiated: bool, opener_on_screen: bool) -> bool {
+    !user_initiated || !opener_on_screen || (ctrl && !shift)
+}
+
+/// Links Lens hands to Windows (the mail or phone app the person chose there): mailto and tel
+/// only, of a sane length, and one plain address with no spaces, quotes or control characters.
+pub fn hands_to_windows(url: &str) -> bool {
+    let l = url.to_ascii_lowercase();
+    let rest = l.strip_prefix("mailto:").or_else(|| l.strip_prefix("tel:"));
+    rest.is_some_and(|r| !r.is_empty()) && url.len() <= MAX_URL && !url.chars().any(|c| c.is_control() || c.is_whitespace() || c == '"')
+}
+
+/// At most one event per `gap_ms`: true when `now` is far enough from the last one let through.
+pub fn spaced(last_ms: &std::sync::atomic::AtomicU64, now: u64, gap_ms: u64) -> bool {
+    use std::sync::atomic::Ordering;
+    let last = last_ms.load(Ordering::Relaxed);
+    if last != 0 && now.saturating_sub(last) < gap_ms {
+        return false;
+    }
+    last_ms.store(now.max(1), Ordering::Relaxed);
+    true
+}
+
 pub fn clip(s: &str, max: usize) -> String {
     if s.chars().count() <= max {
         s.to_string()
@@ -832,6 +865,44 @@ impl BrowserState {
         self.active_space = space;
         self.active_tab = Some(id.clone());
         Ok(id)
+    }
+
+    /// A page asked for a new window (a link with target=_blank, window.open, Ctrl or middle
+    /// click): the page opens as a tab right after the tab that asked, in that tab's space.
+    /// `behind` keeps the person where they are: the new tab waits asleep until they pick it.
+    pub fn open_from_page(&mut self, url: &str, opener: &str, behind: bool, now: u64) -> Result<String, String> {
+        let space = self.tab(opener).map(|t| t.space_id.clone());
+        let (was_tab, was_space) = (self.active_tab.clone(), self.active_space.clone());
+        let id = self.open_tab(url, space.as_deref(), Some(opener), now)?;
+        if behind {
+            self.active_tab = was_tab;
+            self.active_space = was_space;
+            if let Some(t) = self.tab_mut(&id) {
+                t.life = TabLife::Sleeping;
+            }
+        }
+        Ok(id)
+    }
+
+    /// The engine says a live tab now shows `url` with `title` (also after a move inside the
+    /// page, which loads no new document). Returns what changed: (address, title).
+    pub fn page_seen(&mut self, tab_id: &str, url: &str, title: &str) -> (bool, bool) {
+        if !is_web_url(url) {
+            return (false, false);
+        }
+        let Some(tab) = self.tab_mut(tab_id).filter(|t| t.life == TabLife::Live) else { return (false, false) };
+        let moved = tab.url != url;
+        if moved {
+            tab.url = url.to_string();
+        }
+        let named = match real_title(url, title).map(|t| clip(t, MAX_TITLE)) {
+            Some(t) if t != tab.title => {
+                tab.title = t;
+                true
+            }
+            _ => false,
+        };
+        (moved, named)
     }
 
     /// Opens a copy of a tab right after it (same space and folder) and makes it active.
@@ -1098,6 +1169,8 @@ impl BrowserState {
     pub fn mark_sleeping(&mut self, id: &str, scroll_y: Option<f64>) {
         if let Some(t) = self.tab_mut(id) {
             t.life = TabLife::Sleeping;
+            // A page that is closed plays nothing.
+            t.audible = false;
             if let Some(y) = scroll_y {
                 t.scroll_y = y;
             }
@@ -1440,6 +1513,20 @@ impl History {
         if self.entries.len() > HISTORY_CAP {
             self.entries.sort_by_key(|e| std::cmp::Reverse(e.last_visit_ms));
             self.entries.truncate(HISTORY_CAP);
+        }
+    }
+
+    /// A page already in history got its title (pages that change inside set it late).
+    /// Returns true if the entry changed. Counts no visit.
+    pub fn retitle(&mut self, url: &str, title: &str) -> bool {
+        let key = url.split('#').next().unwrap_or(url);
+        let title = clip(title, MAX_TITLE);
+        match self.entries.iter_mut().find(|e| e.url == key) {
+            Some(e) if !title.is_empty() && e.title != title => {
+                e.title = title;
+                true
+            }
+            _ => false,
         }
     }
 
