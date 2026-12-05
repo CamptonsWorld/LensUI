@@ -34,7 +34,7 @@ import { CustomisePanel } from "./CustomisePanel";
 import { ImportPanel, type ImportSeed } from "./ImportPanel";
 import { DownloadsPanel, HistoryPanel } from "./Lists";
 import { breadcrumb, classifyAddress, dropIndex, hostOf } from "./model";
-import { cycleTab, IDLE_NAV, navFromStatus, tabAt, zoomStep, type NavState, type PageStatus } from "./nav";
+import { cycleTab, goesToNewTab, IDLE_NAV, navFromStatus, tabAt, zoomStep, type NavState, type PageStatus } from "./nav";
 import { SearchBox, SuggestList, useOmnibox } from "./SearchBox";
 import { ErrorPage, ReaderPage, StartPage, type ReaderSeed } from "./Pages";
 import { Avatar, Sidebar, type ChatRef } from "./Sidebar";
@@ -337,7 +337,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       void apply(tabActivate(r.value));
     },
     onGo: (text, newTab) => void go(text, newTab),
-    onEscape: () => { setEditing(false); if (tab) setStartOpen(false); },
+    onEscape: () => { searchNewRef.current = false; setEditing(false); if (tab) setStartOpen(false); },
     onCopied: (text) => flash(`Copied ${text}`),
   });
   const rows = omni.rows;
@@ -642,9 +642,18 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // The address box only exists while editing, so focusing it needs the edit state first (the
   // pane's "Search anything" used to call focus on nothing and did nothing).
   const openAddress = useCallback(() => {
+    searchNewRef.current = false;
     setAddress(urlRef.current);
     setEditing(true);
     window.setTimeout(() => addrRef.current?.select(), 0);
+  }, []);
+  // The pane's "Search anything" starts a new tab, like Ctrl+T; Ctrl+L edits the open page's address.
+  const searchNewRef = useRef(false);
+  const openSearch = useCallback(() => {
+    searchNewRef.current = true;
+    setAddress("");
+    setEditing(true);
+    window.setTimeout(() => addrRef.current?.focus(), 0);
   }, []);
 
   const combo = useCallback(
@@ -939,8 +948,11 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     return () => window.removeEventListener("keydown", k);
   }, [combo]);
 
+  // The first thing searched or gone to always becomes a tab: with no tab open, from the new tab
+  // page, or from "Search anything" (2026-12-05, Campton).
   const go = async (input: string, newTab = false) => {
-    const fresh = newTab || (startOpen && !!tab);
+    const fresh = goesToNewTab({ newTab, fromSearch: searchNewRef.current, startOpen, hasTab: !!tab });
+    searchNewRef.current = false;
     setEditing(false);
     setStartOpen(false);
     if (!live) return;
@@ -1011,7 +1023,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           <Search size={14} className="lb-dim" />
           <input
             {...omni.inputProps}
-            onBlur={() => window.setTimeout(() => setEditing(false), 120)}
+            onBlur={() => window.setTimeout(() => { searchNewRef.current = false; setEditing(false); }, 120)}
             placeholder={aiOn && ai.askInAddressBar ? "Search, enter an address, or start with ask" : "Search or enter an address"}
             aria-label="Address"
             aria-controls="lb-suggest"
@@ -1178,7 +1190,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           now={initial?.now}
           sleeping={sleeping}
           media={audible ? { id: audible.id, title: audible.title || hostOf(audible.url), url: audible.url, muted: audible.muted } : null}
-          onSearch={openAddress}
+          onSearch={openSearch}
           onSpace={(id) => void apply(spaceSwitch(id))}
           onNewSpace={() => void apply(spaceAdd(`Space ${s.spaces.length + 1}`))}
           onNewTab={() => combo("ctrl+t")}
