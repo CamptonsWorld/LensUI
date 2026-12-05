@@ -22,6 +22,8 @@ export interface StripProps {
   onClose(id: string): void;
   onNewTab(): void;
   onSpace(id: string): void;
+  /** A tab dropped before another (null: at the end of the row). */
+  onDrop?(id: string, beforeId: string | null): void;
   /** The left pane is open beside this row: it already has the space switcher, so the row leaves it out. */
   withPane?: boolean;
   /** A list (folder, spaces) opened over the page. */
@@ -46,6 +48,11 @@ export function TabStrip(p: StripProps) {
   const { loose, chips } = stripModel(s);
   const [open, setOpen] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
+  // A full row scrolls (wheel or trackpad) and keeps the open tab in view.
+  const rowRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    rowRef.current?.querySelector<HTMLElement>(".lb-stab.is-active")?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [s.activeTab]);
   const splitIds = new Set((s.splits ?? []).flatMap((x) => [x.left, x.right]));
   const space = s.spaces.find((x) => x.id === s.activeSpace);
   const iconOnly = p.style === "compact";
@@ -88,7 +95,15 @@ export function TabStrip(p: StripProps) {
           ) : null}
         </div>
       ) : null}
-      <div className="lb-strip-tabs" role="tablist" aria-label="Tabs">
+      <div
+        className="lb-strip-tabs"
+        role="tablist"
+        aria-label="Tabs"
+        ref={rowRef}
+        onWheel={(e) => { const el = e.currentTarget; if (el.scrollWidth > el.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) el.scrollLeft += e.deltaY; }}
+        onDragOver={(e) => { if (p.onDrop) e.preventDefault(); }}
+        onDrop={(e) => { const id = e.dataTransfer.getData("text/lens-tab"); if (id && p.onDrop) { e.preventDefault(); p.onDrop(id, null); } }}
+      >
         {loose.map((t, i) => {
           const active = t.id === s.activeTab;
           if (active && p.addressSlot) {
@@ -117,6 +132,11 @@ export function TabStrip(p: StripProps) {
               onKeyDown={(e) => onKey(e, t, i)}
               onDragStart={(e) => { e.dataTransfer.setData("text/lens-tab", t.id); p.onDragTab?.(t.id); }}
               onDragEnd={() => p.onDragTab?.(null)}
+              onDragOver={(e) => { if (p.onDrop) e.preventDefault(); }}
+              onDrop={(e) => {
+                const id = e.dataTransfer.getData("text/lens-tab");
+                if (id && id !== t.id && p.onDrop) { e.preventDefault(); e.stopPropagation(); p.onDrop(id, t.id); }
+              }}
             >
               <Avatar url={t.url} title={t.title} size={14} />
               {compactIcon ? null : <span className="lb-tab-title">{label || hostOf(t.url)}</span>}

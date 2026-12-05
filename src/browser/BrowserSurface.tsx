@@ -1076,6 +1076,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       state={s}
       style={horizontal ? tabStyle : "dynamic"}
       withPane={!horizontal && sideOpen}
+      onDrop={(id, before) => { const d = dropIndex(s, before, null); void apply(tabMove(id, d.index, d.folder)); }}
       addressSlot={geo.merged ? addressBox : undefined}
       ai={aiOn}
       onActivate={(id) => { setStartOpen(false); void apply(tabActivate(id)); }}

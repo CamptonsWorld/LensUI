@@ -173,3 +173,9 @@
 .lb-root .lb-strip-dynamic .lb-strip-chip { height: 30px; font-size: 13px; border-radius: 9px; }
 .lb-root .lb-strip-dynamic .lb-strip-new { width: 30px; height: 30px; border-radius: 9px; }
 .lb-root .lb-strip-dynamic .lb-strip-new svg { width: 17px; height: 17px; }
+
+/* A full tab row scrolls sideways instead of hiding tabs past the edge; tabs keep a readable width. */
+.lb-root .lb-strip-tabs { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; scroll-behavior: smooth; }
+.lb-root .lb-strip-tabs::-webkit-scrollbar { display: none; }
+.lb-root .lb-strip-dynamic .lb-stab { min-width: 120px; }
+@media (prefers-reduced-motion: reduce) { .lb-root .lb-strip-tabs { scroll-behavior: auto; } }
