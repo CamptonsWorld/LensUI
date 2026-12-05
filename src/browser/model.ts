@@ -32,8 +32,10 @@ export function sidebarModel(s: BrowserState): SidebarModel {
 }
 
 /** Where a dragged tab lands: index among the space's tabs, plus target folder. */
-export function dropIndex(s: BrowserState, beforeTabId: string | null, folder: string | null): { index: number; folder: string | null } {
-  const tabs = s.tabs.filter((t) => t.spaceId === s.activeSpace).sort((a, b) => a.order - b.order);
+/** Where a dropped tab goes. `moving` is the dragged tab: the backend lists the space without it,
+ *  so counting it here put a tab dragged rightwards one place past where it was dropped. */
+export function dropIndex(s: BrowserState, beforeTabId: string | null, folder: string | null, moving?: string): { index: number; folder: string | null } {
+  const tabs = s.tabs.filter((t) => t.spaceId === s.activeSpace && t.id !== moving).sort((a, b) => a.order - b.order);
   if (!beforeTabId) return { index: tabs.length, folder };
   const i = tabs.findIndex((t) => t.id === beforeTabId);
   return { index: i < 0 ? tabs.length : i, folder };
@@ -125,4 +127,20 @@ export function relTime(ms: number, now = Date.now()): string {
 export function elapsed(ms: number): string {
   const s = Math.max(0, Math.round(ms / 1000));
   return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`;
+}
+
+/** The open (not archived) tab in the active space showing `url`, ignoring a trailing slash and
+ *  the #part, so a bookmark tile can switch to it instead of opening a second copy. */
+export function openTabFor(s: BrowserState, url: string): string | null {
+  const key = (u: string) => {
+    try {
+      const x = new URL(u.trim());
+      return `${x.protocol}//${x.host}${x.pathname.replace(/\/$/, "")}${x.search}`;
+    } catch {
+      return u.trim();
+    }
+  };
+  const want = key(url);
+  const hit = s.tabs.filter((t) => t.spaceId === s.activeSpace && !t.archivedMs && key(t.url) === want).sort((a, b) => b.lastActiveMs - a.lastActiveMs)[0];
+  return hit?.id ?? null;
 }
