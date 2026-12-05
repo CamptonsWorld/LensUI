@@ -454,6 +454,19 @@ fn lens_inputs_map_to_facts() {
 }
 
 #[test]
+fn launcher_and_desktop_row_files_need_a_path() {
+    let f = LensTargetInput { kind: "fileItem".into(), id: "f".into(), label: "notes.txt".into(), path: Some("C:\\notes.txt".into()), run: None };
+    assert_eq!(f.to_fact().unwrap().kind, LensKind::FileItem);
+    let t = resolve(&Facts { lens: f.to_fact(), ..Default::default() });
+    assert_eq!(t[0].kind, TargetKind::File);
+    assert_eq!(t[0].path.as_deref(), Some("C:\\notes.txt"));
+    let d = LensTargetInput { kind: "folderItem".into(), path: Some("C:\\Work".into()), ..f.clone() };
+    assert_eq!(resolve(&Facts { lens: d.to_fact(), ..Default::default() })[0].kind, TargetKind::Folder);
+    assert!(LensTargetInput { path: None, ..f.clone() }.to_fact().is_none());
+    assert!(LensTargetInput { path: Some(String::new()), ..f }.to_fact().is_none());
+}
+
+#[test]
 fn a_pre_chosen_row_must_look_like_a_row_id() {
     let mut i = LensTargetInput { kind: "dockItem".into(), id: "a".into(), label: "App".into(), path: None, run: Some("summarize".into()) };
     assert_eq!(i.run_id().as_deref(), Some("summarize"));

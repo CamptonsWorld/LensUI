@@ -287,58 +287,7 @@
   color: #ffffff;
 }
 
-/* Context menu */
-@keyframes ln-menu-in {
-  from {
-    opacity: 0;
-    transform: scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-.ln-menu {
-  position: absolute;
-  z-index: 20;
-  width: 208px;
-  padding: 5px;
-  border-radius: 10px;
-  background: var(--lens-surface-solid);
-  border: 1px solid var(--lens-border-strong);
-  box-shadow: var(--lens-shadow-panel);
-  transform-origin: top left;
-  animation: ln-menu-in var(--lens-dur-pop) var(--lens-ease-open);
-}
-
-.ln-menu-title {
-  padding: 6px 9px 5px;
-  font-size: 10.5px;
-  color: var(--lens-fg-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.ln-menu-item {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  width: 100%;
-  padding: 7px 9px;
-  border-radius: 7px;
-  font-size: 12px;
-  font-weight: 600;
-  text-align: left;
-  color: var(--lens-fg);
-  cursor: pointer;
-  transition: background var(--lens-dur-fast) var(--lens-ease-out);
-}
-
-.ln-menu-item:hover {
-  background: rgb(var(--lens-ink) / 0.1);
-}
+/* The right-click menu is LensContextMenu (src/magic/lens-pan.css). */
 
 /* ---- Ranked results while typing (src/search) ---- */
 .ln-results {

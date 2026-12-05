@@ -100,6 +100,9 @@ pub enum LensKind {
     DockItem,
     ShelfItem,
     Notification,
+    /// A file or folder shown in a Lens surface (the launcher, the desktop row). Always has a path.
+    FileItem,
+    FolderItem,
 }
 
 /// Reported by a Lens surface that was right-clicked (the frontend passes it in).
@@ -213,6 +216,8 @@ pub fn resolve(f: &Facts) -> Vec<Target> {
             LensKind::DockItem => TargetKind::DockItem,
             LensKind::ShelfItem => TargetKind::ShelfItem,
             LensKind::Notification => TargetKind::Notification,
+            LensKind::FileItem => TargetKind::File,
+            LensKind::FolderItem => TargetKind::Folder,
         };
         out.push(Target {
             kind,

@@ -1,12 +1,12 @@
-// Pure logic for the "Lens ›" row in Lens's own right-click menus (docs/RIGHTCLICK.md, "Lens in
-// every menu"). The row pans the menu sideways into the Magic actions for the same item; picking
-// one opens the Magic window for that item and runs it there. No React and no Tauri here.
+// Pure logic for the Lens section of Lens's own right-click menus (docs/plans/context-menu.md §5b,
+// docs/RIGHTCLICK.md "Lens in every menu"): the item's Magic rows, shown in place under the Lens
+// mark; picking one opens the Magic window for that item and runs it there. No React or Tauri here.
 import { DEFAULT_PREFS, type MenuPrefs, type UsageCounts } from "../context/actions";
 import { NO_CAPS, rowsFor, type Caps, type Row } from "./model";
 import type { LensTargetInput, MagicConfig, MagicTarget } from "./contract";
 
 /** Lens items a surface may hand to the Magic window (the backend refuses anything else). */
-export type LensItemKind = "dockItem" | "shelfItem" | "notification";
+export type LensItemKind = "dockItem" | "shelfItem" | "notification" | "fileItem" | "folderItem";
 
 export interface LensItem {
   kind: LensItemKind;
@@ -15,10 +15,8 @@ export interface LensItem {
   path?: string | null;
 }
 
-/** Hover this long on the "Lens ›" row before it pans (a pointer passing over it doesn't). */
-export const PAN_INTENT_MS = 160;
-/** Rows shown in the panel; the rest are one "More in Lens…" away (the Magic window). */
-export const PANEL_ROWS = 6;
+/** Rows shown in a menu's Lens section; the rest are one "More in Lens…" away (the Magic window). */
+export const PANEL_ROWS = 4;
 /** A pre-chosen row older than this is ignored (a window that missed the open event and asks
  *  `magic_last` much later must not run something the person picked minutes ago). */
 export const RUN_FRESH_MS = 5000;
@@ -26,8 +24,10 @@ export const RUN_FRESH_MS = 5000;
 /** Mirrors `magic::target::resolve` for a Lens item, so the panel lists the same rows the Magic
  *  window will (and a pre-chosen row id is found there). */
 export function targetFor(item: LensItem): MagicTarget {
+  // A launcher or desktop-row file comes back from the backend as a plain file or folder.
+  const kind = item.kind === "fileItem" ? "file" : item.kind === "folderItem" ? "folder" : item.kind;
   return {
-    kind: item.kind,
+    kind,
     label: item.label.slice(0, 200),
     app: "",
     window: null,
@@ -44,7 +44,7 @@ export function inputFor(item: LensItem, run: string | null = null): LensTargetI
   return { kind: item.kind, id: item.id, label: item.label, path: item.path ?? null, run };
 }
 
-/** The rows in the panel: the Magic window's top rows for this item, capped. */
+/** The rows in the Lens section: the Magic window's top rows for this item, capped. */
 export function panelRows(
   item: LensItem,
   cfg: Pick<MagicConfig, "ai" | "windowActions" | "maxRows" | "learn">,
@@ -69,18 +69,10 @@ export function shouldRun(open: { run?: string | null; via: string; atMs: number
   if (!run || !isRunId(run) || open.via !== "lens") return null;
   if (!(now - open.atMs >= -1000 && now - open.atMs <= RUN_FRESH_MS)) return null;
   const t = open.targets[0];
-  if (!t || (t.kind !== "dockItem" && t.kind !== "shelfItem" && t.kind !== "notification")) return null;
-  return run;
-}
-
-export type PanKey = "pan" | "back" | "none";
-
-/** Keys on the "Lens ›" row pan in; keys inside the panel pan back. */
-export function panKey(key: string, inPanel: boolean, rtl = false): PanKey {
-  const forward = rtl ? "ArrowLeft" : "ArrowRight";
-  const backward = rtl ? "ArrowRight" : "ArrowLeft";
-  if (!inPanel) return key === forward || key === "Enter" || key === " " ? "pan" : "none";
-  return key === backward || key === "Escape" || key === "Backspace" ? "back" : "none";
+  if (!t) return null;
+  const lensItem = t.kind === "dockItem" || t.kind === "shelfItem" || t.kind === "notification";
+  const lensFile = (t.kind === "file" || t.kind === "folder") && t.detail === "lens";
+  return lensItem || lensFile ? run : null;
 }
 
 export interface MenuAt {
@@ -92,7 +84,7 @@ export interface MenuAt {
  * Where a context menu opens and how it was asked for. A right-click opens at the pointer. The
  * Menu key and Shift+F10 also arrive as a `contextmenu` event, but with no pointer behind them:
  * the menu then opens on the item itself and is marked as keyboard-opened, so focus lands on
- * "Lens ›" with a visible ring (docs/features/magic.md, "Magic everywhere via the keyboard").
+ * its first row with a visible ring (docs/features/magic.md, "Magic everywhere via the keyboard").
  */
 export function contextOrigin(e: { button: number; clientX: number; clientY: number }, rect: { left: number; top: number; bottom: number; width: number }): { at: MenuAt; byKeyboard: boolean } {
   const byKeyboard = e.button !== 2;

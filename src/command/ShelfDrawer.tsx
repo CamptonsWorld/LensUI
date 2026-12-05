@@ -188,8 +188,8 @@ export function ShelfDrawer({
               }}
               onDragEnd={() => setDragId(null)}
               onContextMenu={(e) => {
-                // Right-click a Shelf item: its own actions, then "Lens ›" for the Magic actions.
-                // The Menu key and Shift+F10 open the same menu on the item, with "Lens ›" focused.
+                // Right-click a Shelf item: its own actions, then the Lens section with its Lens rows.
+                // The Menu key and Shift+F10 open the same menu on the item, first row focused.
                 e.preventDefault();
                 setMenu({ ...contextOrigin(e.nativeEvent, e.currentTarget.getBoundingClientRect()), item: it });
               }}
