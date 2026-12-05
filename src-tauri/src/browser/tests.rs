@@ -526,6 +526,9 @@ fn typed_file_names_search_and_home_network_uses_http() {
     assert_eq!(classify_address("nas.local", q), Some(Address::Url("http://nas.local".into())));
     assert_eq!(classify_address("8.8.8.8", q), Some(Address::Url("https://8.8.8.8".into())));
     assert_eq!(classify_address("localhost:3000", q), Some(Address::Url("http://localhost:3000".into())));
+}
+
+#[test]
 fn a_new_window_from_a_page_opens_next_to_the_tab_that_asked() {
     let mut s = state();
     let a = s.open_tab("https://a.test", None, None, 1).unwrap();
