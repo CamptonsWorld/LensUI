@@ -132,6 +132,7 @@ function TabRow({ t, active, p, nested }: { t: Tab; active: boolean; p: RowProps
   return (
     <div
       role="tab"
+      data-tab-id={t.id}
       aria-selected={active}
       aria-label={p.stack ? `${label}${sleeping ? ", sleeping" : ""}${mini ? ", in the mini player" : t.audible ? ", playing" : ""}` : undefined}
      
@@ -345,7 +346,7 @@ export function Sidebar(props: Props) {
           </div>
           <div className="lb-folders" aria-label="Folders">
             {m.folders.map(({ folder, tabs }) => (
-              <div key={folder.id} className="lb-folder" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { const id = e.dataTransfer.getData("text/lens-tab"); if (id) { e.stopPropagation(); arm(); props.onDrop(id, null, folder.id); } }}>
+              <div key={folder.id} data-folder-id={folder.id} className="lb-folder" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { const id = e.dataTransfer.getData("text/lens-tab"); if (id) { e.stopPropagation(); arm(); props.onDrop(id, null, folder.id); } }}>
                 <button data-weight="light" className="lb-stile lb-folder-head" aria-expanded={!folder.collapsed} aria-label={`Folder ${folder.name}, ${tabs.length} tabs`} onClick={() => { arm(); p.onToggleFolder(folder.id); }}>
                   <FolderIcon size={15} />
                 </button>
@@ -491,6 +492,7 @@ export function Sidebar(props: Props) {
                 return (
                   <div
                     key={folder.id}
+                    data-folder-id={folder.id}
                     className="lb-folder"
                     onDragOver={(e) => { e.preventDefault(); e.currentTarget.classList.add("is-drop"); }}
                     onDragLeave={(e) => e.currentTarget.classList.remove("is-drop")}

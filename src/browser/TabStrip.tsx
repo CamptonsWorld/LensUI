@@ -120,6 +120,7 @@ export function TabStrip(p: StripProps) {
             <div
               key={t.id}
               role="tab"
+              data-tab-id={t.id}
               aria-selected={active}
               aria-label={`${label}${t.pinned ? ", pinned" : ""}${t.life === "sleeping" ? ", sleeping" : ""}${splitIds.has(t.id) ? ", in split view" : ""}`}
               tabIndex={active ? 0 : -1}

@@ -179,3 +179,37 @@
 .lb-root .lb-strip-tabs::-webkit-scrollbar { display: none; }
 .lb-root .lb-strip-dynamic .lb-stab { min-width: 120px; }
 @media (prefers-reduced-motion: reduce) { .lb-root .lb-strip-tabs { scroll-behavior: auto; } }
+
+/* ---------- Right-click menu on tabs and folders (TabMenu.tsx) ---------- */
+.lb-ctxmenu {
+  position: fixed;
+  z-index: 9000;
+  width: 232px;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--lb-plate, var(--lens-bg-elevated));
+  box-shadow: 0 0 0 1px var(--lb-key-edge, var(--lens-border)), 0 12px 32px rgb(0 0 0 / 0.42);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  animation: lb-tip-in var(--lens-dur-pop, 260ms) var(--lens-ease-open, ease-out);
+}
+.lb-ctxmenu-item {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--lens-fg-strong, var(--lens-fg));
+  cursor: pointer;
+}
+.lb-ctxmenu-item:hover,
+.lb-ctxmenu-item:focus-visible { background: var(--lb-key-hover, var(--lens-bg-hover)); }
+.lb-ctxmenu-item:focus-visible { outline: 2px solid var(--lens-focus-ring); outline-offset: -2px; }
+.lb-ctxmenu-item.is-danger { color: var(--lens-danger, #ef4444); }
+.lb-ctxmenu-rule { height: 1px; margin: 4px 8px; background: var(--lb-key-edge, var(--lens-border)); }
+@media (prefers-reduced-motion: reduce) { .lb-ctxmenu { animation: none; } }

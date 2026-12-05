@@ -14,7 +14,7 @@ import "../style/dither.css";
 import {
   archived as listArchived, bookmarkToggle, browserState, DEFAULT_APPEARANCE, DEFAULT_BROWSER_AI, DEFAULT_SIDEBAR, SIDEBAR_WIDTH, EVT_BROWSER_DOWNLOADS, EVT_BROWSER_STATE, findInPage, folderAdd,
   folderToggle, glance, historyNav, historySearch, navigate, notesGet, notesSet, openBackground, pageEvents, pageRead, pip, reopenClosed, setOverlay,
-  browserAccount, pref, settingsSet, setViewport, type BrowserAccount, setZoom, spaceAdd, spaceLock, spaceSet, spaceSwitch, tabActivate, tabClose, tabDuplicate, tabMove, tabMute, tabPin, tidy, unarchive,
+  browserAccount, pref, settingsSet, setViewport, type BrowserAccount, setZoom, spaceAdd, spaceLock, spaceSet, spaceSwitch, tabActivate, tabClose, tabDuplicate, tabMove, tabMute, tabPin, tabSleep, folderRemove, tidy, unarchive,
   type Appearance, type ArchivedTab, type BrowserAi, type BrowserView, type Download as Dl, type HistoryEntry, type ImportSource, type MenuEvent,
   EVT_BROWSER_PERMISSION, EVT_BROWSER_PERMISSION_DONE, permissionAnswer, permissionForget, permissionsList, permissionsWaiting,
   type PermissionAnswer, type PermissionAsk, type PermissionKind, type SitePermissions,
@@ -45,6 +45,7 @@ import "./Browser.css";
 import "./frameLook.css";
 import "./bolder.css";
 import { HoverTips } from "./HoverTips";
+import { TabMenu, type MenuAction, type MenuTarget } from "./TabMenu";
 import { dragToMove } from "./dragToMove";
 import { isStoreSection, type StoreSectionId } from "../store/sections";
 import { STORE_EVENT, takePendingStore } from "../shell/openStore";
@@ -559,10 +560,12 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const [stackPop, setStackPop] = useState(false);
   // A horizontal strip's folder or space list is open over the page.
   const [stripPop, setStripPop] = useState(false);
+  // Right-click menu on a tab or folder; `cover` hides the page while the menu crosses it.
+  const [ctx, setCtx] = useState<{ at: { x: number; y: number }; target: MenuTarget; cover: boolean } | null>(null);
   // First open (or "Run setup again" in Settings): the setup covers the frame until Done or Skip.
   const [setupDismissed, setSetupDismissed] = useState(false);
   const setupOpen = !setupDismissed && (live ? !!view && view.state.settings.setupSeen === false : !!initial?.setup);
-  const overlay = !!store || inSettings || !!magicAsk || setupOpen || !!dragTab || stripPop || rows.length > 0 || crashed || startOpen || !!nav.error || !!reader || inChat || inSheet || awaiting > 0 || (sideOpen && sidePrefs.mode === "stack" && (stackPop || !!proposal));
+  const overlay = !!ctx?.cover || !!store || inSettings || !!magicAsk || setupOpen || !!dragTab || stripPop || rows.length > 0 || crashed || startOpen || !!nav.error || !!reader || inChat || inSheet || awaiting > 0 || (sideOpen && sidePrefs.mode === "stack" && (stackPop || !!proposal));
   useEffect(() => {
     if (live) void setOverlay(overlay).catch(quiet);
   }, [overlay, live]);
@@ -980,6 +983,45 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     }
   }, [panel, downloads.length]);
 
+  const openMenu = (e: React.MouseEvent) => {
+    if (!s) return;
+    const el = (e.target as Element).closest<HTMLElement>("[data-tab-id], [data-folder-id]");
+    if (!el || (e.target as Element).closest("input, textarea")) return;
+    e.preventDefault();
+    let target: MenuTarget | null = null;
+    if (el.dataset.tabId) {
+      const t = s.tabs.find((x) => x.id === el.dataset.tabId);
+      const others = s.tabs.filter((x) => x.spaceId === s.activeSpace && !x.archivedMs && !x.pinned && x.id !== t?.id).length;
+      if (t) target = { kind: "tab", tab: t, active: t.id === s.activeTab, others };
+    } else if (el.dataset.folderId) {
+      const f = s.folders.find((x) => x.id === el.dataset.folderId);
+      if (f) target = { kind: "folder", id: f.id, name: f.name };
+    }
+    if (!target) return;
+    const page = pageRef.current?.getBoundingClientRect();
+    const cover = !!page && e.clientX + 240 > page.left && e.clientY + 340 > page.top;
+    setCtx({ at: { x: e.clientX, y: e.clientY }, target, cover });
+  };
+  const menuPick = (a: MenuAction) => {
+    const t = ctx?.target;
+    if (!t || !s) return;
+    if (t.kind === "folder") { if (a === "ungroup") void apply(folderRemove(t.id)); return; }
+    const id = t.tab.id;
+    switch (a) {
+      case "duplicate": return void apply(tabDuplicate(id));
+      case "pin": case "unpin": return void apply(tabPin(id, a === "pin"));
+      case "mute": case "unmute": return void apply(tabMute(id, a === "mute"));
+      case "sleep": return void apply(tabSleep(id));
+      case "copy": return void navigator.clipboard.writeText(t.tab.url).then(() => flash("Link copied")).catch(oops("copy the link"));
+      case "reopen": return void apply(reopenClosed());
+      case "close": return void apply(tabClose(id));
+      case "close-others": {
+        const ids = s.tabs.filter((x) => x.spaceId === s.activeSpace && !x.archivedMs && !x.pinned && x.id !== id).map((x) => x.id);
+        return void (async () => { for (const x of ids) await apply(tabClose(x)); })();
+      }
+    }
+  };
+
   if (!view || !s) return <div className="lb-root lb-loading" />;
   const kind = classifyAddress(omni.value);
   const showKind = kind && (kind.kind !== "ask" || (aiOn && ai.askInAddressBar)) ? kind : kind?.kind === "ask" ? { kind: "search" as const, value: kind.value } : kind;
@@ -1180,8 +1222,10 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       className={`lb-root${sideOpen && !horizontal ? "" : " no-side"} lb-${appearance.density}${appearance.scheme === "auto" ? "" : ` lb-scheme-${appearance.scheme}`}${sidePrefs.side === "right" ? " lb-side-right" : ""}${sidePrefs.mode === "stack" ? " lb-side-stack" : ""}${appearance.tabTint ? " lb-tint" : ""}`}
       style={rootStyle}
       data-lb-scheme={appearance.scheme}
+      onContextMenu={openMenu}
     >
       <HoverTips root={rootRef} />
+      {ctx ? <TabMenu at={ctx.at} target={ctx.target} onPick={menuPick} onClose={() => setCtx(null)} /> : null}
       {sideOpen && !horizontal ? (
         <Sidebar
           corner={corner("side")}
