@@ -1,6 +1,6 @@
 # One right-click menu for Lens
 
-> Status: **wave 1 built** (branch `claude/project-thread-5fjqh7`). Owner: thread "Build one smart right-click menu for Lens". Handoff at §8.
+> Status: **wave 1 merged** (PR 72, 2026-12-05); **wave 2 built** (branch `claude/project-thread-5fjqh7`). Owner: thread "Build one smart right-click menu for Lens". Handoff at §8.
 
 ## 1. Campton's ask (2026-12-05)
 
@@ -43,21 +43,32 @@ Left out on purpose: "Open in new window" (Lens Browser is one window with space
 
 ## 5. Across Lens (wave 2)
 
-Lens's own surfaces already share `LensContextMenu` (Shelf items, `src/magic/LensContextMenu.tsx`) and the Dock and desktop have their own menus. Wave 2 gives them the same shape: item rows, a hairline, the Lens section with the mark (in place of "Lens ›" panning), built from one catalogue so the labels, icons and order match the browser. First: text fields in Lens's own windows (Settings search, Ask Lens, Notes) get Cut/Copy/Paste/Select all plus Rewrite, then the Dock, the desktop row and the Shelf.
+Every Lens window now has the same menu, from the same catalogue (`page_menu.js`), so labels, icons and order match the browser:
+
+- **A text field**: Undo · Redo · Cut · Copy · Paste · Select all, then **Lens** › Add to Shelf when text is selected. Password fields: Paste and Select all only.
+- **Selected text**: Copy · Search the web for "…" (opens Lens Browser), then **Lens** › Add to Shelf.
+- **Anywhere else**: nothing fits, so nothing opens. Before, an empty spot in Settings or a flyout showed WebView2's own Back / Refresh / Save as / Print, which don't belong in an app. The dev server (port 1420) keeps WebView2's menu there, for Inspect; Shift+right-click always shows it (spelling suggestions).
+- **Surfaces with their own menu keep it**: the Dock, the launcher, the desktop row, the Shelf, notifications. They cancel the event first, and the shared menu listens in the bubble phase and steps aside.
+
+How: `src/menu/appMenu.ts` (installed by `main.tsx`; measures the click, decides at once, runs the rows), `src/menu/appMenuModel.ts` (the app's rows from `page_menu.js`), `src/menu/AppMenuView.tsx` (loaded on the first right-click; `.lens-ctx-menu` so it wears the Dock's finish, the Lens mark through `LensMark`). Paste reads the clipboard through Lens (`menu_clipboard_text`) only when picked, then fires the field's own paste handling before inserting at the caret.
+
+Left for later: the AI rows (Rewrite, Explain, Translate) in Lens's windows need Lens Magic to accept a piece of text to work on; and moving the Dock, launcher, desktop row and Shelf menus onto this one shape (their "Lens ›" pan becomes the Lens section).
 
 ## 6. Waves
 
 1. (this) Lens Browser: one context-aware menu with the standard rows and the Lens section.
-2. Lens's own windows: the same menu for text fields, Shelf items, Dock icons and the desktop row (§5).
-3. Spelling suggestions inside the Lens menu for text fields (WebView2's spellcheck through `ContextMenuRequested`), so Shift+right-click is never needed.
+2. (built) Lens's own windows: the same menu in text fields and on selected text, and no stray WebView2 menu where nothing fits (§5).
+3. The Dock, launcher, desktop row and Shelf menus in the same shape; AI rows in Lens windows once Lens Magic takes text.
+4. Spelling suggestions inside the Lens menu for text fields (WebView2's spellcheck through `ContextMenuRequested`), so Shift+right-click is never needed.
 
 ## 7. Tests and proof
 
 - `src/__tests__/pageMenu.test.ts`: every kind of click gets the rows that fit and nothing else (unselected text gets the page menu, not Summarise), combinations, password fields, AI off, order.
 - `tools/parity/browser/page-menu.mjs`: the real tab script in Chromium, real right-clicks on text, a selection, a link, an image, a field, a video and empty page; checks the rows and that Copy, Select all, Back and Paste work; screenshots dark and light.
 - Before/after sheet: `docs/screenshots/page-menu-before-after.png`.
+- Wave 2: `src/__tests__/appMenu.test.ts`; `tools/parity/appmenu/shoot.mjs` in the real frontend (a field with and without a selection, Paste, Select all by keyboard, selected text, Esc, empty space opens nothing, the Dock keeps its own menu), dark and light.
 - Not yet run on a real PC: Copy image (Windows decoder), Save link / image into Downloads, Paste.
 
 ## 8. Handoff
 
-Done: wave 1 as above. Open: the real-PC check (§7), waves 2–3.
+Done: waves 1 and 2 as above. Open: the real-PC check (§7), waves 3–4.

@@ -1,0 +1,43 @@
+/* The right-click menu in Lens's own windows (src/menu/AppMenuView.tsx). The plate is
+   .lens-ctx-menu (src/magic/lens-pan.css, the Dock's finish via src/styles/flyoutFinish.css) and
+   the rows are .lens-pan-item, so it matches Lens's other menus; these rules add only its own parts. */
+.lens-ctx-menu.lens-app-menu {
+  width: auto;
+  min-width: 224px;
+  max-width: 300px;
+  max-height: calc(100vh - 12px);
+  overflow: auto;
+  z-index: 2147483000;
+  outline: none;
+  user-select: none;
+}
+
+.lens-app-menu .lens-pan-item {
+  min-height: 28px;
+  cursor: default;
+}
+
+.lens-app-menu .lens-pan-item:disabled {
+  opacity: 0.4;
+}
+
+.lens-app-menu .lens-pan-item svg {
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+
+.lens-app-menu .lens-pan-hint {
+  padding-left: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.lens-app-menu-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px 3px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--lens-fg-secondary, var(--lens-fg));
+}

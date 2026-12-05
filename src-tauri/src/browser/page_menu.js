@@ -17,7 +17,11 @@
   const ELLIPSIS = "\u2026";
   const clip = (s, n) => {
     const t = String(s || "").replace(/\s+/g, " ").trim();
-    return t.length > n ? t.slice(0, n - 1).trimEnd() + ELLIPSIS : t;
+    if (t.length <= n) return t;
+    // Cut at a word when one ends in the second half, so a label never ends mid-word.
+    const cut = t.slice(0, n - 1);
+    const sp = cut.lastIndexOf(" ");
+    return (sp > n / 2 ? cut.slice(0, sp) : cut).trimEnd() + ELLIPSIS;
   };
   const isWeb = (u) => /^https?:\/\//i.test(String(u || ""));
 
@@ -90,7 +94,7 @@
     if (has("selection")) {
       groups.push([
         row("copy", "Copy", "copy", "page", { kbd: "Ctrl+C" }),
-        row("search_web", "Search the web for \u201c" + clip(ctx.selection, 24) + "\u201d", "search", "lens"),
+        row("search_web", "Search the web for \u201c" + clip(ctx.selection, 20) + "\u201d", "search", "lens"),
       ]);
       if (ai) lens.push(row("ask", "Ask about this", "message", "lens"), row("explain", "Explain simply", "book", "lens"), row("translate", "Translate", "languages", "lens"), row("summarise", "Summarise", "sparkles", "lens"));
       lens.push(row("shelf_add", "Add to Shelf", "shelf", "lens"), row("copy_markdown", "Copy as Markdown", "file-text", "lens"));
