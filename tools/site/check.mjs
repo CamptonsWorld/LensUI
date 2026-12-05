@@ -103,7 +103,9 @@ for (const scheme of ["dark", "light"]) {
     for (const w of [375, 768, 1440]) {
       const ctx = await browser.newContext({ viewport: { width: w, height: 900 }, colorScheme: scheme, reducedMotion: "no-preference" });
       // The site defaults to dark; light screenshots pick Light in the notch's saved preference.
-      if (scheme === "light") await ctx.addInitScript(() => localStorage.setItem("lens-site", JSON.stringify({ mode: "light" })));
+      // Init scripts run in every frame, and the sandboxed plugin frames (opaque origin) throw on
+      // localStorage, so the write is guarded: an unguarded one failed every light run of the home page.
+      if (scheme === "light") await ctx.addInitScript(() => { try { localStorage.setItem("lens-site", JSON.stringify({ mode: "light" })); } catch { /* sandboxed frame */ } });
       const page = await ctx.newPage();
       const errs = [];
       let bytes = 0;
