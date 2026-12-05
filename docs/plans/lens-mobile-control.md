@@ -35,7 +35,7 @@ Phone tabs are now **Desk, Chat, Agents, Apps, Remote**. Remote holds Trackpad, 
 
 ## 5. Not yet (next waves)
 
-1. **Real-PC check.** Capture speed and size at 1080p/1440p/4K, DPI scaling (SetCursorPos uses physical pixels; check per-monitor-aware), pointer drawn in the picture, admin windows refusing input. Measure frame time on CAMPTOP.
+1. **Real-PC check** (the full test plan is [`lens-mobile-testing.md`](lens-mobile-testing.md)). Capture speed and size at 1080p/1440p/4K, DPI scaling (SetCursorPos uses physical pixels; check per-monitor-aware), pointer drawn in the picture, admin windows refusing input. Measure frame time on CAMPTOP.
 2. **Other monitors.** Desk shows the main screen only. Add a screen picker when there's more than one.
 3. **Smarter pictures.** Skip unchanged frames (hash), send only changed tiles, or Windows Graphics Capture; lower quality while dragging.
 4. **Lens Chat characters on the phone.** Chats live in the Lens Chat window's storage today (`src/chat/store.ts`); once they move to `%APPDATA%\LensUI\chat\` (Lens Chat wave 2), the phone can list them and talk to Lumina and friends, not only Lens.
