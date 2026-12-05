@@ -82,6 +82,27 @@ function candidates(history: HistoryEntry[], bookmarks: Bookmark[], tabs: Tab[],
   return out;
 }
 
+/** How many most-visited pages the box keeps on hand for instant rows and completion. */
+const POOL_SIZE = 200;
+
+/** The lookup's rows first, then pool pages that match what's typed (by host or title), no repeats. */
+export function mergeHistory(found: HistoryEntry[], pool: HistoryEntry[], text: string): HistoryEntry[] {
+  const q = text.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "");
+  if (!q) return found;
+  const seen = new Set(found.map((h) => h.url));
+  const out = [...found];
+  for (const h of pool) {
+    if (out.length >= 12) break;
+    if (seen.has(h.url)) continue;
+    const u = h.url.toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "");
+    if (u.startsWith(q) || (h.title ?? "").toLowerCase().includes(q)) {
+      seen.add(h.url);
+      out.push(h);
+    }
+  }
+  return out;
+}
+
 export function useOmnibox(o: OmniOptions): Omnibox {
   // Settings › Search › Suggestions off: no history, tabs or bookmarks rows (answers still show).
   const known = o.known !== false;
@@ -100,13 +121,32 @@ export function useOmnibox(o: OmniOptions): Omnibox {
   const shownTail = tail.for === o.text ? tail.tail : "";
   const value = o.text + shownTail;
 
-  // History matching what's typed, as the person types.
+  // A local pool of your most-visited pages, read once when the box opens, so rows and the
+  // inline completion answer on the first keystroke without a round trip (2026-12-05, Campton:
+  // "quicken the assumed search").
+  const [pool, setPool] = useState<HistoryEntry[]>([]);
   useEffect(() => {
     if (!o.live || !o.open) return;
+    let on = true;
+    // No pool just means the first rows wait for the lookup below.
+    historySearch("", POOL_SIZE).then((h) => { if (on) setPool(h); }).catch(quiet);
+    return () => { on = false; };
+  }, [o.open, o.live]);
+
+  // History matching what's typed. Only the answer for the text still in the box is kept: a slow
+  // reply for an earlier keystroke never replaces newer rows.
+  const asked = useRef("");
+  useEffect(() => {
+    if (!o.live || !o.open) return;
+    const q = o.text;
+    asked.current = q;
     // A missed lookup just means fewer rows; the next keystroke asks again.
-    const t = window.setTimeout(() => historySearch(o.text, 8).then(setHistory).catch(quiet), 60);
+    const t = window.setTimeout(() => historySearch(q, 8).then((h) => { if (asked.current === q) setHistory(h); }).catch(quiet), 30);
     return () => window.clearTimeout(t);
   }, [o.text, o.open, o.live]);
+  // The rows' history: the lookup for this text, with pool pages that match filling in until it lands.
+  const known_ = known;
+  const merged = mergeHistory(history, pool, o.text);
 
   // The engine's suggestions: only when turned on, never for an address.
   useEffect(() => {
@@ -124,7 +164,7 @@ export function useOmnibox(o: OmniOptions): Omnibox {
     ? suggestions(value, {
         tabs: known ? o.tabs : [],
         bookmarks: known ? o.bookmarks : [],
-        history: known ? history.filter((h) => !removed.includes(h.url)) : [],
+        history: known_ ? merged.filter((h) => !removed.includes(h.url)) : [],
         activeTab: o.activeTab,
         ask: o.ask,
         engine: engineRows,
@@ -132,16 +172,34 @@ export function useOmnibox(o: OmniOptions): Omnibox {
         now,
       })
     : [];
-  const [sel, setSel] = useState(o.seedSel ?? 0);
+  const [sel, setSelIndex] = useState(o.seedSel ?? 0);
+  // The row picked with the arrow keys, by key: rows arriving late can't move the highlight
+  // onto something else, so Enter does what the box showed.
+  const picked = useRef<string | null>(null);
+  const setSel = (i: number) => { picked.current = rows[i]?.key ?? null; setSelIndex(i); };
   const first = useRef(true);
   useEffect(() => {
     // Parity keeps its seeded highlight on the first draw.
     if (first.current && o.seedSel !== undefined) { first.current = false; return; }
     first.current = false;
-    setSel(defaultRow(rows));
+    picked.current = null;
+    setSelIndex(defaultRow(rows));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, rows.length > 0, rows[0]?.kind]);
-  const active = rows[Math.min(sel, rows.length - 1)];
+  const pickedAt = picked.current ? rows.findIndex((r) => r.key === picked.current) : -1;
+  const at = pickedAt >= 0 ? pickedAt : Math.min(sel, rows.length - 1);
+  const active = rows[at];
+
+  // A completion that only became possible when the lookup landed: offer it now, unless the last
+  // edit was a delete (which never completes).
+  const deletingRef = useRef(false);
+  useEffect(() => {
+    if (!o.open || deletingRef.current || !o.text.trim()) return;
+    if (tail.for === o.text && tail.tail) return;
+    const c = inlineComplete(o.text, candidates(mergeHistory(history, pool, o.text), o.bookmarks, o.tabs, now));
+    if (c && c.length > o.text.length) setTail({ for: o.text, tail: c.slice(o.text.length) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [history, pool]);
 
   // Keep the completed tail selected, so the next letter replaces it.
   useLayoutEffect(() => {
@@ -184,8 +242,8 @@ export function useOmnibox(o: OmniOptions): Omnibox {
       else if (value.trim()) o.onGo(value, newTab);
       return;
     }
-    if (e.key === "ArrowDown" && n) { e.preventDefault(); setSel((sel + 1) % n); return; }
-    if (e.key === "ArrowUp" && n) { e.preventDefault(); setSel((sel - 1 + n) % n); return; }
+    if (e.key === "ArrowDown" && n) { e.preventDefault(); setSel((at + 1) % n); return; }
+    if (e.key === "ArrowUp" && n) { e.preventDefault(); setSel((at - 1 + n) % n); return; }
     if (e.key === "Tab" && !e.shiftKey) {
       // Tab takes the completion; then the highlighted row's address.
       if (accept()) { e.preventDefault(); return; }
@@ -214,14 +272,15 @@ export function useOmnibox(o: OmniOptions): Omnibox {
     const ev = e.nativeEvent as InputEvent;
     // Deleting or composing (IME) never completes; Chrome does the same.
     const deleting = (ev.inputType ?? "").startsWith("delete") || next.length <= o.text.length || !!ev.isComposing;
-    const c = deleting ? "" : inlineComplete(next, candidates(history, o.bookmarks, o.tabs, now));
+    deletingRef.current = deleting;
+    const c = deleting ? "" : inlineComplete(next, candidates(mergeHistory(history, pool, next), o.bookmarks, o.tabs, now));
     setTail({ for: next, tail: c && c.length > next.length ? c.slice(next.length) : "" });
     o.setText(next);
   };
 
   return {
     rows,
-    sel,
+    sel: at,
     setSel,
     active,
     value,
