@@ -361,10 +361,10 @@ export function Sidebar(props: Props) {
           {/* One space: just the Lens mark, and the rest of the row is free to drag the window by.
               The space's name ("From Google Chrome" after an import) shows only once there are two. */}
           <button data-weight="medium" className={`lb-space-btn lb-hspace${s.spaces.length > 1 ? "" : " is-solo"}`} aria-label={`Space: ${space?.name ?? "Space"}. Switch space`} aria-haspopup="menu" aria-expanded={spaceMenu} onClick={() => setSpaceMenu((o) => !o)}>
-            <LensLogo size={18} />
+            <LensLogo size={26} />
             {s.spaces.length > 1 ? (
               <>
-                <span>{space?.name ?? "Space"}</span>
+                <span className="lb-space-name">{spaceLabel(space?.name)}</span>
                 <ChevronDown size={14} className={`lb-dim${spaceMenu ? " is-up" : ""}`} />
               </>
             ) : null}
@@ -587,4 +587,10 @@ function Tile({ url, title, label, active, onClick, onAux }: { url: string; titl
       <Avatar url={url} title={title} size={20} />
     </button>
   );
+}
+
+/** A space's name for the top-left dropdown: an import's "From Google Chrome" reads "Google Chrome". */
+export function spaceLabel(name: string | undefined): string {
+  const n = (name ?? "").trim();
+  return (/^from\s+(.+)$/i.exec(n)?.[1] ?? n) || "Space";
 }

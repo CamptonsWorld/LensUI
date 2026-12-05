@@ -238,6 +238,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const s = view?.state;
   const tab = s?.tabs.find((t) => t.id === s.activeTab) ?? null;
   const url = tab?.url ?? "";
+  const urlRef = useRef(url);
+  urlRef.current = url;
   // While setup is open, the theme and tabs being picked show at once (nothing is saved until Done).
   const [setupLook, setSetupLook] = useState<Appearance | null>(null);
   const appearance: Appearance = { ...DEFAULT_APPEARANCE, ...(s?.settings.appearance ?? {}), ...(setupLook ?? {}) };
@@ -579,12 +581,19 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     }
   }, []);
 
+  // The address box only exists while editing, so focusing it needs the edit state first (the
+  // pane's "Search anything" used to call focus on nothing and did nothing).
+  const openAddress = useCallback(() => {
+    setAddress(urlRef.current);
+    setEditing(true);
+    window.setTimeout(() => addrRef.current?.select(), 0);
+  }, []);
+
   const combo = useCallback(
     (k: string) => {
       switch (k) {
         case "ctrl+l":
-          addrRef.current?.focus();
-          setEditing(true);
+          openAddress();
           break;
         case "ctrl+t":
           setAddress("");
@@ -668,7 +677,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         }
       }
     },
-    [tab, apply, aiOn, s, startOpen, nav.loading, zoomTo, reload, reader, magicAsk]
+    [tab, apply, aiOn, s, startOpen, nav.loading, zoomTo, reload, reader, magicAsk, openAddress]
   );
 
   // Magic snip (hold the right button on a page, drag over anything): run the person's choice.
@@ -1161,7 +1170,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           now={initial?.now}
           sleeping={sleeping}
           media={audible ? { id: audible.id, title: audible.title || hostOf(audible.url), url: audible.url, muted: audible.muted } : null}
-          onSearch={() => addrRef.current?.focus()}
+          onSearch={openAddress}
           onSpace={(id) => void apply(spaceSwitch(id))}
           onNewSpace={() => void apply(spaceAdd(`Space ${s.spaces.length + 1}`))}
           onNewTab={() => combo("ctrl+t")}
