@@ -4,7 +4,7 @@
 import React, { useState } from "react";
 import { Row, Section, StateNote, Toggle } from "../settings/ui/primitives";
 import type { PageProps } from "../settings/pages/common";
-import { MAGIC_FLAGS, MAGIC_LABELS, anyOn, magicFlags, withFlag, type MagicFlag } from "./flags";
+import { MAGIC_FLAGS, MAGIC_LABELS, magicFlags, withFlag, type MagicFlag } from "./flags";
 import { DashboardSurface } from "../dashboard/DashboardSurface";
 import { StudioShell } from "../studio/v2/StudioShell";
 import { MagicStart } from "../magic/start/MagicStart";
@@ -15,8 +15,10 @@ import "./magic-preview.css";
 
 const RISKY: ReadonlySet<MagicFlag> = new Set(["mouse", "startButton"]);
 
-export function shouldShowMagicPreview(config: PageProps["config"]): boolean {
-  return !!config?.tester?.enabled || anyOn(config);
+/** Always: setup and the tour send everyone here to turn on Magic Mouse and widgets, so a page
+ *  that only testers could see left those pointers going nowhere. Everything in it starts off. */
+export function shouldShowMagicPreview(_config: PageProps["config"]): boolean {
+  return true;
 }
 
 export const MagicPreviewSection: React.FC<Pick<PageProps, "config" | "updateConfig" | "section">> = ({ config, updateConfig, section }) => {

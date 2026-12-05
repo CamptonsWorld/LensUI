@@ -305,10 +305,12 @@ export interface UsedSite {
 
 const SHORT_TLDS = new Set(["com", "org", "net", "io", "app", "dev", "co", "ai"]);
 
-/** A host as a short tile name: "github.com" reads "github", "news.ycombinator.com" stays readable. */
+/** A host as a short tile name: "github.com" reads "github", "dashboard.stripe.com" reads "stripe"
+ *  (the full host was cut off on the tile as "dashboard.…"). Unknown endings stay whole: "docs.rs". */
 export function shortHost(host: string): string {
-  const parts = host.split(".");
-  return parts.length >= 2 && SHORT_TLDS.has(parts[parts.length - 1]) ? parts.slice(0, -1).join(".") : host;
+  const parts = host.replace(/^www\./i, "").split(".");
+  if (parts.length < 2 || !SHORT_TLDS.has(parts[parts.length - 1])) return host;
+  return parts[parts.length - 2];
 }
 
 /** The new tab's one row: the sites you visit most, topped up with bookmarks, each site once, hidden

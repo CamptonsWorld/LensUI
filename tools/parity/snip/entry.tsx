@@ -261,7 +261,7 @@ const Gallery: React.FC = () => {
     case "studio-openin":
       return desktop(<div className="snip-root"><Studio {...base} settings={DEFAULT_SNIP_SETTINGS} demo={{ history: hist, popover: "openIn", focus: 9, toast: "Image copied — paste it in Discord with Ctrl+V, then send it yourself." }} /></div>);
     case "studio-frame":
-      return desktop(<div className="snip-root"><Studio {...base} settings={{ ...DEFAULT_SNIP_SETTINGS, beautify: "vivid" }} demo={{ history: hist, focus: 2, toast: "Saved — C:\\Users\\u\\Pictures\\Screenshots\\Lens\\Lens Snip 2026-11-22 at 13.12.04.png" }} /></div>);
+      return desktop(<div className="snip-root"><Studio {...base} settings={{ ...DEFAULT_SNIP_SETTINGS, beautify: "vivid" }} demo={{ history: hist, focus: 2, toast: "Saved as Lens Snip 2026-11-22 at 13.12.04.png" }} /></div>);
     case "pin":
       return desktop(
         <div className="pin-demo" style={{ position: "absolute", left: 760, top: 96, width: 400, height: 253, transform: "translateZ(0)", borderRadius: 8, overflow: "hidden", boxShadow: "0 16px 48px rgba(0,0,0,.5)" }}>

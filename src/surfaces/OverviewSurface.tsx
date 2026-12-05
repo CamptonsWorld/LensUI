@@ -437,7 +437,7 @@ export const OverviewSurface: React.FC = () => {
             </div>
           ) : (
             groups.map((g) => (
-              <section key={g.key} className="ov-group">
+              <section key={g.key} className={`ov-group${g.windows.length === 1 ? " single" : ""}`}>
                 <header className="ov-group-head">
                   <span className="ov-group-icon">
                     {g.icon ? (
