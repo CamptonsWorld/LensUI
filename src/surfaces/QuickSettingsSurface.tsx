@@ -5,7 +5,7 @@ import { FlyoutClose } from "../ui/FlyoutClose";
 import { PowerButtons } from "../ui/PowerButtons";
 import { useStartupBlock } from "../hooks/useStartupBlock";
 import { invoke } from "@tauri-apps/api/core";
-import { hideSurface } from "../failsafe/calls";
+import { hideSurface, logFail } from "../failsafe/calls";
 import { THEME_PACKS, applyThemePack, packSwatch } from "../themes/packs";
 import { chooseTheme } from "../themes/choiceUndo";
 import { listen } from "@tauri-apps/api/event";
@@ -186,10 +186,17 @@ export const QuickSettingsSurface: React.FC = () => {
       }
     };
 
+    // A press inside a flyout the Top Bar opened on hover keeps it open, like one opened by a
+    // click (DESIGN.md §5.0.3); it then closes the usual way, on blur or Escape.
+    const onPress = () =>
+      void invoke("qs_hover_cmd", { phase: "pin" }).catch(logFail("Quick settings", "keep the flyout open"));
+
     window.addEventListener("focus", onFocus);
     window.addEventListener("blur", onBlur);
     window.addEventListener("keydown", onKey);
+    window.addEventListener("pointerdown", onPress, true);
     return () => {
+      window.removeEventListener("pointerdown", onPress, true);
       unlistenTab.then((fn) => fn());
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("blur", onBlur);
