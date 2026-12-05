@@ -103,6 +103,8 @@ const wsStatus = () =>
     : { enabled: false, active: "1", workspaces: [] };
 config.dndSchedule = { enabled: true, ranges: [{ startMin: 1320, endMin: 420, days: [0, 1, 2, 3, 4, 5, 6] }, { startMin: 540, endMin: 720, days: [1, 2, 3, 4, 5] }], autoFullscreen: true };
 const handlers: Record<string, (a: any) => any> = {
+  // The right-click menu's Paste in Lens windows (src/menu/appMenu.ts): tests set window.__lensClipboard.
+  menu_clipboard_text: () => (W as any).__lensClipboard ?? null,
   // The Guide's progress file (src-tauri/src/guide/mod.rs): kept in sessionStorage so a reload acts
   // like a restart, with the same id check as the backend. Nothing saved: an empty file, as before.
   guide_progress_get: () => JSON.parse(sessionStorage.getItem("parity.guide.progress") ?? "null"),
