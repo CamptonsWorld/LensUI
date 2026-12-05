@@ -82,12 +82,14 @@ pub(crate) fn place_window(win: &WebviewWindow, x: i32, y: i32, w: u32, h: u32) 
                 if !place_both(win, x, y, w, h) {
                     fallback_place(win, Placement::Both, x, y, w, h);
                 }
-                // A frameless, layered window rescaled by a scaling change keeps the frame Windows
-                // drew for it on the way: on a 175 % display the Dock showed up as an empty,
-                // Windows 7-style window with Lens's icon over the whole screen. Asking Windows
-                // to measure the frame again drops it (the window has none).
-                refresh_frame(win);
             }
+            // A frameless, layered window rescaled by a scaling change keeps the frame Windows
+            // drew for it on the way: on a 175 % display the Dock showed up as an empty,
+            // Windows 7-style window with Lens's icon over the whole screen. Asking Windows to
+            // measure the frame again drops it (the window has none). Done after every move, not
+            // only after a second pass: a Dock built on the main display could land right on the
+            // first pass and still keep the frame (Campton, 2026-12-05).
+            refresh_frame(win);
         }
     }
     step
@@ -109,7 +111,13 @@ fn fallback_place(win: &WebviewWindow, step: Placement, x: i32, y: i32, w: u32, 
 /// Shows `win` without taking focus from anything; on failure logs and tries once more (B-18).
 /// True when the window is showing afterwards.
 pub(crate) fn show_window(win: &WebviewWindow) -> bool {
-    retry_once(win, "show", || win.show())
+    let shown = retry_once(win, "show", || win.show());
+    // Showing a frameless window that was rescaled while hidden can paint the stale frame
+    // (see `place_window`); measure it again once it is up.
+    if shown {
+        refresh_frame(win);
+    }
+    shown
 }
 
 /// Hides `win`; on failure logs and tries once more, so a pop-out is never left on screen by one
@@ -266,6 +274,22 @@ fn refresh_frame(win: &WebviewWindow) {
 
 #[cfg(not(windows))]
 fn refresh_frame(_win: &WebviewWindow) {}
+
+/// Keeps a frameless window frameless across scaling changes: whenever Windows rescales it (a
+/// move to a display with other scaling, or the display's scaling changed), the frame is
+/// measured again a moment later, after the window library has finished resizing it.
+pub(crate) fn keep_frameless(win: &WebviewWindow) {
+    let me = win.clone();
+    win.on_window_event(move |e| {
+        if let tauri::WindowEvent::ScaleFactorChanged { .. } = e {
+            let w = me.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(120));
+                refresh_frame(&w);
+            });
+        }
+    });
+}
 
 #[cfg(not(windows))]
 fn place_both(_win: &WebviewWindow, _x: i32, _y: i32, _w: u32, _h: u32) -> bool {
