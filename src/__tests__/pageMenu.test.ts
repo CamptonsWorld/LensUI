@@ -47,7 +47,7 @@ describe("selected text", () => {
   const set = menu({ selection: "Lens is a calm desktop for Windows with a dock and a top bar" });
   test("Copy and Search the web, with the words in the label (cut short)", () => {
     expect(ids(set)).toEqual(["copy", "search_web"]);
-    expect(set.groups[0][1].label).toBe("Search the web for “Lens is a calm desktop…”");
+    expect(set.groups[0][1].label).toBe("Search the web for “Lens is a calm…”");
   });
   test("Lens rows about the selection, no page rows", () => {
     expect(lens(set)).toEqual(["ask", "explain", "translate", "summarise", "shelf_add", "copy_markdown"]);
