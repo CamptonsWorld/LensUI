@@ -96,3 +96,4 @@ tools/parity/chat/shots/
 tools/perf/out/
 .claude/worktrees/
 tools/parity/lensmenu/shots/
+.standalone

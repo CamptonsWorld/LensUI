@@ -1,0 +1,84 @@
+name: Standalone repos
+
+# Keeps each part of Lens that also ships as its own repo (standalone/parts.json) in step with main.
+# On pull requests that touch the manifest or the tool: a fast check that every part still collects
+# cleanly (no missing paths, no dangling imports). On pushes to main: rebuilds every live part with
+# tools/standalone/split.mjs and pushes it to its repo as one commit named after the Lens commit.
+#
+# One-time setup by the repo owner (docs/plans/standalone-repos.md, "Your steps"):
+#   1. Create each repo under CamptonsWorld (empty, no README).
+#   2. Make a fine-grained token with Contents: read and write on those repos only, and save it
+#      here as the secret LENS_MIRROR_TOKEN.
+#   3. Set "live": true for the part in standalone/parts.json.
+# Without the secret the mirror job checks and stops; nothing fails.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "src-tauri/src/**"
+      - "extensions/**"
+      - "catalog/**"
+      - "docs/**"
+      - "standalone/**"
+      - "tools/standalone/**"
+      - ".github/workflows/standalone-mirrors.yml"
+  pull_request:
+    paths:
+      - "standalone/**"
+      - "tools/standalone/**"
+      - ".github/workflows/standalone-mirrors.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: standalone-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check every part
+        run: node tools/standalone/split.mjs --check
+      - name: Rebuild and push live parts
+        if: github.event_name != 'pull_request'
+        env:
+          TOKEN: ${{ secrets.LENS_MIRROR_TOKEN }}
+          SUBJECT: ${{ github.event.head_commit.message }}
+        run: |
+          if [ -z "$TOKEN" ]; then echo "LENS_MIRROR_TOKEN not set: nothing pushed."; exit 0; fi
+          # Every live part must type-check on its own before it is pushed.
+          npm install --no-save --no-audit --no-fund --silent
+          git config --global user.name "CamptonsWorld"
+          git config --global user.email "14542623+CamptonsWorld@users.noreply.github.com"
+          short=$(git rev-parse --short HEAD)
+          first=$(printf '%s' "${SUBJECT:-manual sync}" | head -n1)
+          for id in $(node -e 'const c=require("./standalone/parts.json");console.log(Object.entries(c.parts).filter(([,p])=>p.live).map(([k])=>k).join(" "))'); do
+            repo=$(node -e "console.log(require('./standalone/parts.json').parts['$id'].repo)")
+            node tools/standalone/split.mjs --part "$id" --out "$RUNNER_TEMP/build"
+            ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/build/$id/node_modules"
+            (cd "$RUNNER_TEMP/build/$id" && "$GITHUB_WORKSPACE/node_modules/.bin/tsc" --noEmit -p .)
+            rm "$RUNNER_TEMP/build/$id/node_modules"
+            dest="$RUNNER_TEMP/mirror-$id"
+            git clone --quiet "https://x-access-token:${TOKEN}@github.com/${repo}.git" "$dest"
+            cd "$dest"
+            git checkout -B main --quiet
+            find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+            cp -a "$RUNNER_TEMP/build/$id/." .
+            git add -A
+            if git diff --cached --quiet; then echo "$repo: already current"; else
+              git commit --quiet -m "Sync from LensUI@${short}: ${first}" -m "https://github.com/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}"
+              git push --quiet origin main
+              echo "$repo: pushed"
+            fi
+            cd "$GITHUB_WORKSPACE"
+          done
