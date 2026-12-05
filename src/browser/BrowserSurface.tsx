@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import {
-  ArrowLeft, ArrowRight, Bookmark as BookmarkIcon, BookOpen, Captions, ChevronDown, ChevronUp, Download, ExternalLink, Fingerprint, Globe, History as HistoryIcon, Lock,
+  ArrowLeft, ArrowRight, Bookmark as BookmarkIcon, BookOpen, Captions, ChevronDown, ChevronUp, Download, ExternalLink, Fingerprint, History as HistoryIcon, Lock,
   Minus, NotebookPen, PanelLeft, PanelRight, PictureInPicture2, Plus, RotateCw, Search, SlidersHorizontal, Sparkles, Star, X,
 } from "lucide-react";
 import { glideIn, useLingering, type Pose } from "../ui/motion";
@@ -14,7 +14,7 @@ import "../style/dither.css";
 import {
   archived as listArchived, bookmarkToggle, browserState, DEFAULT_APPEARANCE, DEFAULT_BROWSER_AI, DEFAULT_SIDEBAR, SIDEBAR_WIDTH, EVT_BROWSER_DOWNLOADS, EVT_BROWSER_STATE, findInPage, folderAdd,
   folderToggle, glance, historyNav, historySearch, navigate, notesGet, notesSet, openBackground, pageEvents, pageRead, pip, reopenClosed, setOverlay,
-  settingsSet, setViewport, setZoom, spaceAdd, spaceLock, spaceSwitch, tabActivate, tabClose, tabDuplicate, tabMove, tabMute, tabPin, tidy, unarchive,
+  browserAccount, pref, settingsSet, setViewport, type BrowserAccount, setZoom, spaceAdd, spaceLock, spaceSet, spaceSwitch, tabActivate, tabClose, tabDuplicate, tabMove, tabMute, tabPin, tidy, unarchive,
   type Appearance, type ArchivedTab, type BrowserAi, type BrowserView, type Download as Dl, type HistoryEntry, type ImportSource, type MenuEvent,
   EVT_BROWSER_PERMISSION, EVT_BROWSER_PERMISSION_DONE, permissionAnswer, permissionForget, permissionsList, permissionsWaiting,
   type PermissionAnswer, type PermissionAsk, type PermissionKind, type SitePermissions,
@@ -34,7 +34,8 @@ import { CustomisePanel } from "./CustomisePanel";
 import { ImportPanel, type ImportSeed } from "./ImportPanel";
 import { DownloadsPanel, HistoryPanel } from "./Lists";
 import { breadcrumb, classifyAddress, dropIndex, hostOf } from "./model";
-import { cycleTab, IDLE_NAV, navFromStatus, suggestions, tabAt, zoomStep, type NavState, type PageStatus, type Suggestion } from "./nav";
+import { cycleTab, IDLE_NAV, navFromStatus, tabAt, zoomStep, type NavState, type PageStatus } from "./nav";
+import { SearchBox, SuggestList, useOmnibox } from "./SearchBox";
 import { ErrorPage, ReaderPage, StartPage, type ReaderSeed } from "./Pages";
 import { Avatar, Sidebar, type ChatRef } from "./Sidebar";
 import { applyProposal, propose, summarisePrompt, sidebarPrefs, type TabActionKind, type TabProposal } from "./tabAi";
@@ -46,6 +47,8 @@ import { dragToMove } from "./dragToMove";
 import { isStoreSection, type StoreSectionId } from "../store/sections";
 import { STORE_EVENT, takePendingStore } from "../shell/openStore";
 import { StoreBoundary } from "./StoreBoundary";
+import { SettingsPage } from "./settings/SettingsPage";
+import { paneFor, type PaneId } from "./settings/panes";
 import { oops, quiet } from "./oops";
 import { toastBus } from "../ui/toastBus";
 import { magicCapture } from "./api";
@@ -92,6 +95,12 @@ export interface BrowserInitial {
   history?: HistoryEntry[];
   /** Parity: which suggestion row is highlighted. */
   selected?: number;
+  /** Parity: show the address bar's inline completion for `address`. */
+  inline?: boolean;
+  /** Parity: suggestions from the search engine. */
+  engine?: string[];
+  /** Parity: text typed in the new-tab search (its list opens). */
+  startQuery?: string;
   /** Parity: site permission requests waiting, and remembered answers. */
   asks?: PermissionAsk[];
   perms?: SitePermissions;
@@ -105,6 +114,13 @@ export interface BrowserInitial {
   mockPageRight?: React.ReactNode;
   /** Parity: the first-open setup, on this step. */
   setup?: SetupSeed;
+  /** Parity: the settings page, open on this pane (with this search typed). */
+  settingsPane?: PaneId;
+  settingsQuery?: string;
+  /** Parity: what Settings › About shows. */
+  about?: { version: string; engine?: string | null };
+  /** Parity: the profile row's account. */
+  account?: BrowserAccount;
 }
 
 /** Parity: where a split's stand-in page sits (the live app places native webviews instead). */
@@ -132,9 +148,6 @@ function forgetLocal(p: SitePermissions, origin: string, kind: PermissionKind | 
   return next;
 }
 
-const SUGGEST_ICON: Record<Suggestion["kind"], React.ComponentType<{ size?: number; className?: string }>> = {
-  tab: PanelRight, bookmark: Star, history: HistoryIcon, url: Globe, search: Search, ask: Sparkles,
-};
 /** Shortcuts the frame handles itself (the page agent forwards the same set while a page has focus). */
 const FRAME_KEYS = new Set([
   "ctrl+l", "ctrl+t", "ctrl+w", "ctrl+f", "ctrl+j", "ctrl+shift+t", "ctrl+d", "ctrl+shift+k", "ctrl+shift+a", "ctrl+tab", "ctrl+shift+tab", "ctrl+h", "ctrl+r",
@@ -169,11 +182,6 @@ const PAGE_PANELS: PanelDef[] = [
   ["history", "History", HistoryIcon],
   ["downloads", "Downloads", Download],
 ];
-const SETTINGS_PANELS: PanelDef[] = [
-  ["customise", "Make it yours", PanelRight],
-  ["import", "Import", Download],
-  ["ai", "AI", Sparkles],
-];
 
 const TYPEFACES: Record<Appearance["typeface"], string> = {
   lens: "",
@@ -185,13 +193,15 @@ const TYPEFACES: Record<Appearance["typeface"], string> = {
 export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const { config } = useLensState();
   const [view, setView] = useState<BrowserView | null>(initial?.view ?? null);
-  const [panel, setPanel] = useState<Panel>(!initial ? null : initial.panel === undefined ? "ask" : initial.panel);
+  // Make it yours, Import and AI are Settings sections now (settingsAt below), never a panel.
+  const [panel, setPanel] = useState<Panel>(
+    !initial ? null : initial.panel === undefined ? "ask" : initial.panel === "customise" || initial.panel === "import" || initial.panel === "ai" ? null : initial.panel,
+  );
   const [sideOpen, setSideOpen] = useState(true);
   const [proposal, setProposal] = useState<TabProposal | null>(initial?.proposal ?? null);
   const [findSignal, setFindSignal] = useState(0);
   const [address, setAddress] = useState(initial?.address ?? "");
   const [editing, setEditing] = useState(!!initial?.address);
-  const [suggest, setSuggest] = useState<HistoryEntry[]>(initial?.suggestions ?? []);
   const [find, setFind] = useState<string | null>(initial?.find ?? null);
   const [findInfo, setFindInfo] = useState<{ found: boolean; total: number } | null>(initial?.find !== undefined ? { found: (initial.findTotal ?? 0) > 0, total: initial.findTotal ?? 0 } : null);
   const [quick, setQuick] = useState<QuickAsk | null>(null);
@@ -213,10 +223,21 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       return Date.now();
     }
   });
+  // Settings › Downloads › Show downloads when one starts: the ids already listed, to spot a new one.
+  const dlKnown = useRef<Set<number>>(new Set());
+  useEffect(() => {
+    dlKnown.current = new Set(downloads.map((d) => d.id));
+  }, [downloads]);
+  const openOnDownload = useRef(true);
+  // Who you are on this PC (the Windows account's name and picture), for the profile page.
+  const [account, setAccount] = useState<BrowserAccount | null>(initial?.account ?? null);
+  // Settings, full screen: the left pane lists its sections, the page area shows this one (null: closed).
+  const [settingsAt, setSettingsAt] = useState<PaneId | null>(
+    initial?.settingsPane ?? (initial?.panel === "customise" || initial?.panel === "import" || initial?.panel === "ai" ? paneFor(initial.panel) : null),
+  );
   const [recent, setRecent] = useState<HistoryEntry[]>(initial?.history ?? []);
   const [nav, setNav] = useState<NavState>({ ...IDLE_NAV, ...(initial?.nav ?? {}) });
   const [startOpen, setStartOpen] = useState(!!initial?.start);
-  const [sel, setSel] = useState(initial?.selected ?? 0);
   const [arch, setArch] = useState<ArchivedTab[]>([]);
   const [crashed, setCrashed] = useState(false);
   // Reader view: the active page's own text, set by Lens (local; nothing is loaded).
@@ -238,6 +259,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const s = view?.state;
   const tab = s?.tabs.find((t) => t.id === s.activeTab) ?? null;
   const url = tab?.url ?? "";
+  const urlRef = useRef(url);
+  urlRef.current = url;
   // While setup is open, the theme and tabs being picked show at once (nothing is saved until Done).
   const [setupLook, setSetupLook] = useState<Appearance | null>(null);
   const appearance: Appearance = { ...DEFAULT_APPEARANCE, ...(s?.settings.appearance ?? {}), ...(setupLook ?? {}) };
@@ -286,11 +309,36 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const shown: Panel = panel;
   const toastP = useLingering<string>(toast, { enter: { y: 8, opacity: 0 }, exit: { y: 8, opacity: 0 }, enterOptions: { additive: true }, exitOptions: { additive: true } });
 
-  const rows: Suggestion[] =
-    editing && s && address.trim() !== url
-      ? suggestions(address, { tabs: s.tabs.filter((t) => t.spaceId === s.activeSpace), bookmarks: s.bookmarks, history: suggest, activeTab: s.activeTab, ask: aiOn && ai.askInAddressBar })
-      : [];
-  const suggestRef = useEnter<HTMLUListElement>(rows.length > 0);
+  // The address bar's brain (SearchBox.tsx): answers, inline completion, history, tabs, sites.
+  const spaceTabs = s ? s.tabs.filter((t) => t.spaceId === s.activeSpace) : [];
+  const omni = useOmnibox({
+    text: address,
+    setText: setAddress,
+    open: editing && !!s && address.trim() !== url,
+    tabs: spaceTabs,
+    bookmarks: s?.bookmarks ?? [],
+    activeTab: s?.activeTab,
+    ask: aiOn && ai.askInAddressBar,
+    live,
+    known: s ? pref(s.settings, "suggestions") : true,
+    engineOn: !!s?.settings.searchSuggest,
+    now: initial?.now,
+    seedHistory: initial?.suggestions,
+    seedEngine: initial?.engine,
+    seedSel: initial?.selected,
+    seedInline: initial?.inline,
+    inputRef: addrRef,
+    onPick: (r, newTab) => {
+      if (r.kind !== "tab") return void go(r.value, newTab);
+      setEditing(false);
+      setStartOpen(false);
+      void apply(tabActivate(r.value));
+    },
+    onGo: (text, newTab) => void go(text, newTab),
+    onEscape: () => { setEditing(false); if (tab) setStartOpen(false); },
+    onCopied: (text) => flash(`Copied ${text}`),
+  });
+  const rows = omni.rows;
   const findRef = useEnter<HTMLDivElement>(find !== null);
   const tabLive = !!tab && !!view?.live.includes(tab.id);
   // Parity scenes keep their settings in this frame (saveSettings below), so a view from the stand-in
@@ -305,15 +353,31 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     setView({ ...view!, state: { ...s, settings } });
     if (live) void settingsSet(settings).then(setView).catch((e) => flash(String(e)));
   };
+  openOnDownload.current = !!s && pref(s.settings, "downloadsOpenPanel");
+  // Make it yours, Import and AI (the start page, a menu or a shortcut) open Settings on their section.
+  useEffect(() => {
+    if (panel !== "customise" && panel !== "import" && panel !== "ai") return;
+    setSettingsAt(paneFor(panel));
+    setStore(null);
+    setPanel(null);
+  }, [panel]);
 
   // The sidebar's look, and Lens acting on tabs: every plan is shown in the sidebar first and only
   // applied from its Apply button (Summarise changes nothing, it opens the Ask panel).
   const sidePrefs = sidebarPrefs(appearance.sidebar, DEFAULT_SIDEBAR, SIDEBAR_WIDTH);
   const horizontal = appearance.tabsLayout === "horizontal";
-  const inSettings = panel === "customise" || panel === "import" || panel === "ai";
-  // Lists open in the left pane when it is showing in full; settings (and lists without a full left pane)
-  // open as a sheet in the middle. Never a pane on the right.
-  const sideSheet = !!panel && !inSettings && sideOpen && !horizontal && sidePrefs.mode === "full";
+  const inSettings = !!settingsAt;
+  // Settings' sections sit in the left pane when it shows in full; otherwise the page lists them itself.
+  const sideNav = sideOpen && !horizontal && sidePrefs.mode === "full";
+  const openSettings = (at: PaneId | null) => {
+    setChatView(null);
+    setPanel(null);
+    setStore(null);
+    setSettingsAt(at);
+  };
+  // Lists open in the left pane when it is showing in full; lists without a full left pane open as a
+  // sheet in the middle. Never a pane on the right. Settings takes the left pane and the page area.
+  const sideSheet = !!panel && sideOpen && !horizontal && sidePrefs.mode === "full";
   const inSheet = !!panel && !sideSheet;
   const proposeRef = useRef<(k: TabActionKind) => void>(() => {});
   proposeRef.current = (k) => {
@@ -419,9 +483,14 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     if (!live) return;
     browserState().then(setView).catch(quiet);
     const un1 = listen<BrowserView>(EVT_BROWSER_STATE, (e) => setView(e.payload));
-    const un2 = listen<Dl[]>(EVT_BROWSER_DOWNLOADS, (e) => setDownloads(e.payload));
+    const un2 = listen<Dl[]>(EVT_BROWSER_DOWNLOADS, (e) => {
+      const fresh = e.payload.some((d) => d.state === "downloading" && !dlKnown.current.has(d.id));
+      setDownloads(e.payload);
+      if (fresh && openOnDownload.current) setPanel("downloads");
+    });
     permissionsWaiting().then(setAsks).catch(quiet);
     permissionsList().then(setPerms).catch(quiet);
+    browserAccount().then(setAccount).catch(quiet);
     const un3 = listen<PermissionAsk>(EVT_BROWSER_PERMISSION, (e) => setAsks((xs) => [...xs.filter((x) => x.id !== e.payload.id), e.payload]));
     const un4 = listen<{ id: number; reason?: string }>(EVT_BROWSER_PERMISSION_DONE, (e) =>
       setAsks((xs) => {
@@ -491,27 +560,16 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // First open (or "Run setup again" in Settings): the setup covers the frame until Done or Skip.
   const [setupDismissed, setSetupDismissed] = useState(false);
   const setupOpen = !setupDismissed && (live ? !!view && view.state.settings.setupSeen === false : !!initial?.setup);
-  const overlay = !!store || !!magicAsk || setupOpen || !!dragTab || stripPop || rows.length > 0 || crashed || startOpen || !!nav.error || !!reader || inChat || inSheet || awaiting > 0 || (sideOpen && sidePrefs.mode === "stack" && (stackPop || !!proposal));
+  const overlay = !!store || inSettings || !!magicAsk || setupOpen || !!dragTab || stripPop || rows.length > 0 || crashed || startOpen || !!nav.error || !!reader || inChat || inSheet || awaiting > 0 || (sideOpen && sidePrefs.mode === "stack" && (stackPop || !!proposal));
   useEffect(() => {
     if (live) void setOverlay(overlay).catch(quiet);
   }, [overlay, live]);
-
-  useEffect(() => {
-    if (!live || !editing) return;
-    const t = window.setTimeout(() => historySearch(address, 6).then(setSuggest).catch(quiet), 90);
-    return () => window.clearTimeout(t);
-  }, [address, editing, live]);
 
   useEffect(() => {
     if (!live) return;
     if (panel === "history") listArchived().then(setArch).catch(oops("load archived tabs"));
     if (panel === "notes" && url) notesGet(url).then(setNotes).catch(oops("load your notes for this page"));
   }, [panel, live, view, url]);
-
-  // Keep the highlighted suggestion inside the list as it changes.
-  useEffect(() => {
-    if (!initial) setSel(0);
-  }, [address, initial]);
 
   // The new-tab page lists the sites used most.
   const showStart = startOpen || (!!view && !tab);
@@ -579,12 +637,19 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     }
   }, []);
 
+  // The address box only exists while editing, so focusing it needs the edit state first (the
+  // pane's "Search anything" used to call focus on nothing and did nothing).
+  const openAddress = useCallback(() => {
+    setAddress(urlRef.current);
+    setEditing(true);
+    window.setTimeout(() => addrRef.current?.select(), 0);
+  }, []);
+
   const combo = useCallback(
     (k: string) => {
       switch (k) {
         case "ctrl+l":
-          addrRef.current?.focus();
-          setEditing(true);
+          openAddress();
           break;
         case "ctrl+t":
           setAddress("");
@@ -668,7 +733,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         }
       }
     },
-    [tab, apply, aiOn, s, startOpen, nav.loading, zoomTo, reload, reader, magicAsk]
+    [tab, apply, aiOn, s, startOpen, nav.loading, zoomTo, reload, reader, magicAsk, openAddress]
   );
 
   // Magic snip (hold the right button on a page, drag over anything): run the person's choice.
@@ -875,7 +940,6 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const go = async (input: string, newTab = false) => {
     const fresh = newTab || (startOpen && !!tab);
     setEditing(false);
-    setSuggest([]);
     setStartOpen(false);
     if (!live) return;
     setNav((n) => ({ ...n, loading: true, error: "" }));
@@ -903,16 +967,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   }, [panel, downloads.length]);
 
   if (!view || !s) return <div className="lb-root lb-loading" />;
-  const kind = classifyAddress(address);
+  const kind = classifyAddress(omni.value);
   const showKind = kind && (kind.kind !== "ask" || (aiOn && ai.askInAddressBar)) ? kind : kind?.kind === "ask" ? { kind: "search" as const, value: kind.value } : kind;
-  const pick = (r: Suggestion, newTab = false) => {
-    if (r.kind !== "tab") return void go(r.value, newTab);
-    setEditing(false);
-    setSuggest([]);
-    setStartOpen(false);
-    void apply(tabActivate(r.value));
-  };
-  const active = rows[Math.min(sel, rows.length - 1)];
+  const active = omni.active;
   const running = downloads.filter((d) => d.state === "downloading").length;
   // Finished since the Downloads list was last opened: the foot shows its key only for these.
   const unseenDone = downloads.filter((d) => d.state !== "downloading" && d.startedMs > dlSeen).length;
@@ -921,7 +978,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const crumbs = breadcrumb(url);
   const zoom = tab?.zoom ?? 1;
   const pagePanels = PAGE_PANELS.filter(([id]) => (id === "transcript" ? aiOn && ai.transcripts : true));
-  const panelTabs = inSettings ? SETTINGS_PANELS : pagePanels;
+  const panelTabs = pagePanels;
   // Tab position and style decide the top chrome (tabModes.ts); the page's rectangle follows.
   const tabStyle = validStyle(appearance.tabStyle);
   const geo = geometry(horizontal ? "horizontal" : "vertical", tabStyle, appearance.density);
@@ -949,29 +1006,12 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         <>
           <Search size={14} className="lb-dim" />
           <input
-            ref={addrRef}
-            value={address}
-            onChange={(e) => setAddress(e.target.value)}
-            onBlur={() => window.setTimeout(() => { setEditing(false); setSuggest([]); }, 120)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                if (active && sel > 0) pick(active, e.altKey || e.ctrlKey);
-                else void go(address, e.altKey || e.ctrlKey);
-              }
-              if (e.key === "ArrowDown" && rows.length) { e.preventDefault(); setSel((i) => (i + 1) % rows.length); }
-              if (e.key === "ArrowUp" && rows.length) { e.preventDefault(); setSel((i) => (i - 1 + rows.length) % rows.length); }
-              if (e.key === "Tab" && !e.shiftKey && active?.url && sel > 0) { e.preventDefault(); setAddress(active.url); }
-              if (e.key === "Escape") { setEditing(false); setSuggest([]); if (tab) setStartOpen(false); }
-            }}
+            {...omni.inputProps}
+            onBlur={() => window.setTimeout(() => setEditing(false), 120)}
             placeholder={aiOn && ai.askInAddressBar ? "Search, enter an address, or start with ask" : "Search or enter an address"}
             aria-label="Address"
-            role="combobox"
-            aria-expanded={rows.length > 0}
             aria-controls="lb-suggest"
-            aria-autocomplete="list"
-            aria-activedescendant={active ? `lb-sg-${rows.indexOf(active)}` : undefined}
-            autoComplete="off"
-            spellCheck={false}
+            aria-activedescendant={active ? `lb-suggest-${rows.indexOf(active)}` : undefined}
             autoFocus
           />
           {showKind ? <Key k={showKind.kind === "ask" ? "Ask ⏎" : showKind.kind === "url" ? "Go ⏎" : "Search ⏎"} /> : null}
@@ -1010,22 +1050,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           <Star size={14} fill={view.bookmarked ? "currentColor" : "none"} />
         </button>
       ) : null}
-      {rows.length ? (
-        <ul className="lb-suggest" role="listbox" id="lb-suggest" aria-label="Suggestions" ref={suggestRef}>
-          {rows.map((r, i) => {
-            const Icon = SUGGEST_ICON[r.kind];
-            const on = r === active;
-            return (
-              <li data-weight="light" key={r.key} id={`lb-sg-${i}`} role="option" aria-selected={on} className={on ? "is-on" : undefined} onMouseEnter={() => setSel(i)} onMouseDown={(e) => { e.preventDefault(); pick(r, e.ctrlKey || e.metaKey); }}>
-                {r.url && r.kind !== "url" ? <Avatar url={r.url} title={r.title} size={14} /> : <Icon size={14} className="lb-dim" />}
-                <span className="lb-tab-title">{r.title}</span>
-                <span className="lb-mono lb-dim">{r.detail}</span>
-                {on ? <Key k={r.kind === "tab" ? "Switch ⏎" : r.kind === "ask" ? "Ask ⏎" : r.kind === "search" ? "Search ⏎" : "Go ⏎"} /> : null}
-              </li>
-            );
-          })}
-        </ul>
-      ) : null}
+      <SuggestList omni={omni} id="lb-suggest" />
     </div>
   );
 
@@ -1090,32 +1115,17 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           />
         </div>
       ) : null}
-      {shown === "customise" ? (
-        <div className="lb-panel-body lb-scroll-y">
-          <CustomisePanel value={appearance} onChange={(a) => saveSettings({ appearance: a })} />
-        </div>
-      ) : null}
-      {shown === "import" ? (
-        <div className="lb-panel-body lb-scroll-y">
-          <ImportPanel seed={initial?.importSeed} searchUrl={s.settings.searchUrl} onChanged={() => live && void browserState().then(setView).catch(quiet)} />
-        </div>
-      ) : null}
-      {shown === "ai" ? (
-        <div className="lb-panel-body lb-scroll-y">
-          <AiPanel value={ai} onChange={(v) => saveSettings({ ai: v })} status={initial ? initial.aiStatus ?? null : undefined} />
-        </div>
-      ) : null}
     </>
   ) : null;
   const panelHead = (
-    <div className={`lb-panel-head${panelTabs.length > 4 ? " is-tight" : ""}`} role="tablist" aria-label={inSettings ? "Settings" : "Library"}>
+    <div className={`lb-panel-head${panelTabs.length > 4 ? " is-tight" : ""}`} role="tablist" aria-label="Library">
       {panelTabs.map(([id, label, Icon]) => (
         <button data-weight="light" key={id} role="tab" aria-selected={shown === id} aria-label={label} className={`lb-ptab${shown === id ? " is-on" : ""}`} onClick={() => setPanel(id)}>
           <Icon size={13} />
           <span>{label}</span>
         </button>
       ))}
-      <button data-weight="medium" className="lb-icon-btn sm lb-push" aria-label={inSettings ? "Close settings" : "Back to tabs"} onClick={() => setPanel(null)}><X size={13} /></button>
+      <button data-weight="medium" className="lb-icon-btn sm lb-push" aria-label="Back to tabs" onClick={() => setPanel(null)}><X size={13} /></button>
     </div>
   );
 
@@ -1137,6 +1147,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               onOpenUrl={(u) => void go(u, true)}
               floatOk={!front}
               onItems={(items) => { if (live) setChats((list) => upsertChat(list, id, items)); }}
+              engine={ai.engine}
             />
           </div>
         );
@@ -1161,12 +1172,12 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           now={initial?.now}
           sleeping={sleeping}
           media={audible ? { id: audible.id, title: audible.title || hostOf(audible.url), url: audible.url, muted: audible.muted } : null}
-          onSearch={() => addrRef.current?.focus()}
+          onSearch={openAddress}
           onSpace={(id) => void apply(spaceSwitch(id))}
           onNewSpace={() => void apply(spaceAdd(`Space ${s.spaces.length + 1}`))}
           onNewTab={() => combo("ctrl+t")}
           onNewFolder={() => void apply(folderAdd(s.activeSpace, "New folder"))}
-          onActivate={(id) => { setChatView(null); setStore(null); void apply(tabActivate(id)); }}
+          onActivate={(id) => { setChatView(null); setStore(null); setSettingsAt(null); void apply(tabActivate(id)); }}
           onClose={(id) => void apply(tabClose(id))}
           onMute={(id, on) => void apply(tabMute(id, on))}
           onPin={(id, on) => void apply(tabPin(id, on))}
@@ -1185,7 +1196,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
             window.setTimeout(() => rootRef.current?.querySelector<HTMLInputElement>(".lb-chatview .lb-chat-slot:not(.is-away) .lb-compose input")?.focus(), 60);
           }}
           onHome={() => { setChatView(null); setPanel(null); setStartOpen(true); }}
-          onStore={() => { setChatView(null); setPanel(null); setStore((cur) => (cur ? null : "overview")); }}
+          onStore={() => { setChatView(null); setPanel(null); setSettingsAt(null); setStore((cur) => (cur ? null : "overview")); }}
           storeOpen={!!store}
           store={store}
           onStoreSection={setStore}
@@ -1208,7 +1219,11 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           onPopover={setStackPop}
           onDragTab={setDragTab}
           onLock={() => space && void spaceLock(space.id, !space.locked).then(() => browserState().then(setView)).catch((e) => flash(String(e)))}
-          onSettings={() => setPanel(inSettings ? null : "customise")}
+          onSettings={() => openSettings(inSettings && settingsAt !== "you" ? null : "look")}
+          onProfile={() => openSettings(settingsAt === "you" ? null : "you")}
+          settings={sideNav ? settingsAt : null}
+          onSettingsSection={setSettingsAt}
+          onSettingsClose={() => setSettingsAt(null)}
           awaiting={awaiting}
         />
       ) : null}
@@ -1345,8 +1360,37 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               </StoreBoundary>
             </section>
           ) : null}
-          {inSheet ? (
-            // Settings, or a list when there is no full left pane to hold it: a sheet in the middle.
+          {settingsAt ? (
+            // Settings, full screen: its sections in the left pane, the open one here (src/browser/settings).
+            <section className="lb-settingsview" aria-label="Settings">
+              <SettingsPage
+                view={view}
+                live={live}
+                pane={settingsAt}
+                onPane={setSettingsAt}
+                withNav={!sideNav}
+                save={saveSettings}
+                onView={setView}
+                onClose={() => setSettingsAt(null)}
+                flash={flash}
+                currentUrl={tab?.url}
+                perms={perms}
+                onForget={(o, k) => void (live ? permissionForget(o, k).then(setPerms) : Promise.resolve(forgetLocal(perms, o, k)).then(setPerms)).catch((e) => flash(String(e)))}
+                onRunSetup={() => { setSettingsAt(null); setSetupDismissed(false); saveSettings({ setupSeen: false }); }}
+                account={account}
+                onSwitchSpace={(id) => void apply(spaceSwitch(id))}
+                onNewSpace={() => void apply(spaceAdd(`Space ${s.spaces.length + 1}`))}
+                onRenameSpace={(id, name, color) => void apply(spaceSet(id, name, color))}
+                look={<CustomisePanel value={appearance} onChange={(a) => saveSettings({ appearance: a })} />}
+                importer={<ImportPanel seed={initial?.importSeed} searchUrl={s.settings.searchUrl} onChanged={() => live && void browserState().then(setView).catch(quiet)} />}
+                ai={<AiPanel value={ai} onChange={(v) => saveSettings({ ai: v })} status={initial ? initial.aiStatus ?? null : undefined} />}
+                about={initial?.about}
+                query={initial?.settingsQuery}
+              />
+            </section>
+          ) : null}
+          {inSheet && !settingsAt ? (
+            // A list when there is no full left pane to hold it: a sheet in the middle.
             <section className="lb-pagesheet" aria-label={panelTabs.find((p) => p[0] === shown)?.[1]}>
               {panelHead}
               <div className="lb-pagesheet-col">{panelBody}</div>
@@ -1404,6 +1448,22 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
             />
           ) : showStart ? (
             <StartPage
+              searchBox={
+                <SearchBox
+                  className="lb-newtab-search"
+                  tabs={spaceTabs}
+                  bookmarks={s.bookmarks}
+                  activeTab={s.activeTab}
+                  ask={aiOn && ai.askInAddressBar}
+                  live={live}
+                  engineOn={!!s.settings.searchSuggest}
+                  now={initial?.now}
+                  seed={initial?.startQuery ? { text: initial.startQuery, history: initial.suggestions ?? initial.history, engine: initial.engine, inline: initial.inline } : undefined}
+                  onGo={(q, newTab) => void go(q, newTab || !!tab)}
+                  onSwitch={(id) => { setStartOpen(false); void apply(tabActivate(id)); }}
+                  onCopied={(text) => flash(`Copied ${text}`)}
+                />
+              }
               history={recent}
               bookmarks={s.bookmarks}
               closed={s.closed ?? []}
@@ -1416,6 +1476,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               onHistory={() => setPanel("history")}
               backdrop={appearance.backdrop}
               widgets={appearance.newtabWidgets !== false}
+              hidden={appearance.newtabHidden}
+              onHide={(key) => saveSettings({ appearance: { ...appearance, newtabHidden: [...(appearance.newtabHidden ?? []).filter((h) => h !== key), key].slice(-64) } })}
+              onUnhideAll={() => saveSettings({ appearance: { ...appearance, newtabHidden: [] } })}
             />
           ) : shownSplit && !live && area.w > 0 ? (
             // Parity: stand-ins where the core puts the two pages.

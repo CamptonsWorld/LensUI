@@ -149,6 +149,9 @@ pub struct Appearance {
     /// The Dashboard's widgets on the new-tab page (the same list as the desktop). On by default.
     #[serde(default = "yes")]
     pub newtab_widgets: bool,
+    /// Sites hidden from the new tab's "Most used" row, by host ("www." dropped). Missing in settings
+    /// saved before it existed (= none hidden).
+    pub newtab_hidden: Vec<String>,
 }
 
 impl Default for Appearance {
@@ -169,9 +172,13 @@ impl Default for Appearance {
             reader: ReaderPrefs::default(),
             frame: "unified".into(),
             newtab_widgets: true,
+            newtab_hidden: Vec::new(),
         }
     }
 }
+
+/// The most sites the new tab's "Most used" row keeps hidden.
+pub const NEWTAB_HIDDEN_CAP: usize = 64;
 
 /// Window frames for Lens Browser (src/browser/windowFrame.ts FRAMES).
 pub const FRAMES: [&str; 2] = ["unified", "windows"];
@@ -239,11 +246,14 @@ pub struct BrowserAi {
     pub page_summaries: bool,
     pub ask_in_address_bar: bool,
     pub transcripts: bool,
+    /// Which AI answers in Lens Browser: "" follows Lens Magic's choice; "local", "claude",
+    /// "chatgpt" or "gemini" picks one for the browser (src/browser/hookups.ts).
+    pub engine: String,
 }
 
 impl Default for BrowserAi {
     fn default() -> Self {
-        Self { enabled: true, agent_in_new_tabs: false, page_summaries: true, ask_in_address_bar: true, transcripts: true }
+        Self { enabled: true, agent_in_new_tabs: false, page_summaries: true, ask_in_address_bar: true, transcripts: true, engine: String::new() }
     }
 }
 
@@ -335,6 +345,14 @@ pub struct BrowserSettings {
     /// video save, copy, summarise). Its own switch, apart from the Lens right-click menu. On by default.
     #[serde(default = "yes")]
     pub site_buttons: bool,
+    /// Privacy, site defaults, passwords and forms, downloads, start-up and accessibility
+    /// (browser/prefs.rs), flat in the saved file.
+    #[serde(flatten, default)]
+    pub prefs: super::prefs::BrowserPrefs,
+    /// Search suggestions from the search engine as you type in the address bar. Off by
+    /// default: until it is on, nothing typed leaves this PC before Enter (`suggest_endpoint`).
+    #[serde(default)]
+    pub search_suggest: bool,
 }
 
 /// One link rule. `when`: "domain" (the link's host or a subdomain), "contains" (text in the
@@ -426,6 +444,8 @@ impl Default for BrowserSettings {
             magic_hold: true,
             auto_pip: true,
             site_buttons: true,
+            prefs: Default::default(),
+            search_suggest: false,
         }
     }
 }
@@ -579,6 +599,53 @@ fn search(search_url: &str, q: &str) -> String {
     search_url.replace("{q}", &urlencode(q))
 }
 
+/// The suggest address of the person's search engine (`{q}` is what they typed), from the
+/// host of their search address. None for an engine Lens has no suggest address for: then
+/// nothing is sent even with suggestions on.
+pub fn suggest_endpoint(search_url: &str) -> Option<&'static str> {
+    let rest = search_url.split("://").nth(1)?;
+    let host = rest.split(['/', '?', '#']).next()?.to_ascii_lowercase();
+    let host = host.strip_prefix("www.").unwrap_or(&host);
+    Some(match host {
+        "duckduckgo.com" => "https://duckduckgo.com/ac/?q={q}&type=list",
+        "google.com" => "https://suggestqueries.google.com/complete/search?client=firefox&q={q}",
+        "bing.com" => "https://api.bing.com/osjson.aspx?query={q}",
+        "search.brave.com" => "https://search.brave.com/api/suggest?q={q}",
+        "ecosia.org" => "https://ac.ecosia.org/autocomplete?q={q}&type=list",
+        "startpage.com" => "https://www.startpage.com/osuggestions?q={q}",
+        _ => return None,
+    })
+}
+
+/// Only the suggest addresses above may be fetched (and followed on a redirect).
+pub fn suggest_allowed(url: &str) -> bool {
+    const HOSTS: [&str; 6] = ["duckduckgo.com", "suggestqueries.google.com", "api.bing.com", "search.brave.com", "ac.ecosia.org", "www.startpage.com"];
+    url.strip_prefix("https://")
+        .and_then(|r| r.split(['/', '?', '#']).next())
+        .is_some_and(|h| HOSTS.contains(&h.to_ascii_lowercase().as_str()))
+}
+
+/// Search suggestions from a suggest reply. Takes the OpenSearch shape (`["q", ["a", "b"]]`),
+/// a list of `{"phrase": …}` and `{"suggestions": [...]}`; anything else gives nothing.
+pub fn parse_suggestions(body: &str, max: usize) -> Vec<String> {
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(body) else { return vec![] };
+    let text = |x: &serde_json::Value| -> Option<String> {
+        x.as_str().map(str::to_string).or_else(|| ["phrase", "text", "value"].iter().find_map(|k| x.get(*k).and_then(|s| s.as_str()).map(str::to_string)))
+    };
+    let list: Vec<serde_json::Value> = match &v {
+        serde_json::Value::Array(a) if a.len() >= 2 && a[0].is_string() && a[1].is_array() => a[1].as_array().cloned().unwrap_or_default(),
+        serde_json::Value::Array(a) => a.clone(),
+        serde_json::Value::Object(o) => o.get("suggestions").and_then(|s| s.as_array()).cloned().unwrap_or_default(),
+        _ => vec![],
+    };
+    list.iter()
+        .filter_map(text)
+        .map(|s| s.trim().chars().take(200).collect::<String>())
+        .filter(|s| !s.is_empty())
+        .take(max)
+        .collect()
+}
+
 pub fn urlencode(s: &str) -> String {
     let mut out = String::with_capacity(s.len() * 3);
     for b in s.bytes() {
@@ -617,6 +684,23 @@ impl BrowserState {
         let profile = format!("space-{id}");
         self.spaces.push(Space { id: id.clone(), name: clip(name.trim(), 40), icon: None, color: None, profile, locked: false });
         id
+    }
+
+    /// Renames a space and sets its colour (`#rrggbb`, or None for no colour). The profile page
+    /// (Settings › Profile) uses it. A blank name keeps the old one; a colour that isn't `#rrggbb`
+    /// is refused.
+    pub fn set_space(&mut self, id: &str, name: &str, color: Option<&str>) -> Result<(), String> {
+        let color = match color.map(str::trim).filter(|c| !c.is_empty()) {
+            None => None,
+            Some(c) if c.len() == 7 && c.starts_with('#') && c[1..].chars().all(|x| x.is_ascii_hexdigit()) => Some(c.to_ascii_lowercase()),
+            Some(_) => return Err("A space colour is #rrggbb.".into()),
+        };
+        let sp = self.spaces.iter_mut().find(|s| s.id == id).ok_or("Unknown space.")?;
+        if !name.trim().is_empty() {
+            sp.name = clip(name.trim(), 40);
+        }
+        sp.color = color;
+        Ok(())
     }
 
     /// Removes a space and its tabs. The last space can't be removed.
@@ -1205,6 +1289,7 @@ impl BrowserState {
             s.default_zoom = 1.0;
         }
         s.archive_after_days = s.archive_after_days.min(365);
+        s.prefs.repair();
         let mut seen = std::collections::HashSet::new();
         s.blocking_allow = s
             .blocking_allow
@@ -1219,6 +1304,9 @@ impl BrowserState {
         while s.site_zoom.len() > SITE_ZOOM_CAP {
             let Some(first) = s.site_zoom.keys().next().cloned() else { break };
             s.site_zoom.remove(&first);
+        }
+        if !["", "local", "claude", "chatgpt", "gemini"].contains(&s.ai.engine.as_str()) {
+            s.ai.engine = String::new();
         }
         let a = &mut s.appearance;
         let d = Appearance::default();
@@ -1248,6 +1336,14 @@ impl BrowserState {
         if !FRAMES.contains(&a.frame.as_str()) {
             a.frame = d.frame.clone();
         }
+        let mut seen_hidden = std::collections::HashSet::new();
+        a.newtab_hidden = a
+            .newtab_hidden
+            .iter()
+            .map(|h| h.trim().to_ascii_lowercase().trim_start_matches("www.").to_string())
+            .filter(|h| !h.is_empty() && h.len() <= 253 && h.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-' || c == ':') && seen_hidden.insert(h.clone()))
+            .collect();
+        a.newtab_hidden.truncate(NEWTAB_HIDDEN_CAP);
         if a.theme.as_deref().is_some_and(|t| t.len() > 32 || !t.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')) {
             a.theme = None;
         }

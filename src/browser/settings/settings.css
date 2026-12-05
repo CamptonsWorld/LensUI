@@ -1,0 +1,162 @@
+/* Lens Browser settings (src/browser/settings/SettingsPage.tsx), full screen: the sections list in
+   the left pane (SettingsNav, rows like the Lens Store's), the open section in the page card. Type
+   and space instead of boxes; buttons and fields use the shared raised keys and pill inputs
+   (DESIGN.md §4.2). */
+
+/* The page card, over the tab's page (the overlay hides the tab's webview), like .lb-store. */
+.lb-settingsview { position: absolute; inset: 0; z-index: 3; overflow: hidden; background: var(--lb-plate, var(--lens-bg)); }
+
+.lbs {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+  color: var(--lens-fg);
+}
+/* No full left pane (tabs on top, or the icon stack): the page lists the sections itself. */
+.lbs.has-nav { grid-template-columns: 220px minmax(0, 1fr); }
+.lbs.has-nav > .lbs-nav { padding: 16px 10px 12px; border-right: 1px solid var(--lens-border); }
+
+.lbs-nav { display: flex; flex-direction: column; gap: 8px; min-height: 0; flex: 1; }
+.lbs-nav-head { display: flex; align-items: center; height: 28px; padding: 0 10px; }
+.lbs-nav-title { font-size: 15px; font-weight: 700; }
+.lbs-nav-list { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; min-height: 0; padding: 2px; margin: -2px; }
+.lbs-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: none;
+  color: var(--lens-fg);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--lens-dur-fast) var(--lens-ease-out), color var(--lens-dur-fast) var(--lens-ease-out);
+}
+.lbs-nav-item svg { flex-shrink: 0; }
+.lbs-nav-item > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lbs-nav-item:hover { background: rgb(var(--lens-ink) / 0.06); }
+.lbs-nav-item[aria-current="page"] {
+  color: var(--lens-on-accent-fill);
+  background: var(--lens-accent-fill);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 0 0 1px rgb(var(--lens-ink) / 0.06);
+}
+.lbs-nav-item:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring); outline-offset: 2px; }
+
+.lbs-body { position: relative; min-height: 0; overflow-y: auto; scroll-behavior: auto; }
+/* Search and close stay at the top of the page card while the section scrolls under them. */
+.lbs-top {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(680px, 100% - 48px);
+  margin: 0 auto;
+  padding: 14px 0 10px;
+  background: var(--lb-plate, var(--lens-bg));
+}
+.lbs-search { position: relative; display: flex; flex: 1; }
+.lbs-search > svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--lens-fg-muted, var(--lens-fg-secondary)); pointer-events: none; }
+.lbs-search .lens-pill-input { flex: 1; padding-left: 30px; }
+.lbs-close { flex: none; }
+.lbs-col { width: min(680px, 100% - 48px); margin: 0 auto; padding: 8px 0 64px; }
+
+.lbs-pane + .lbs-pane { margin-top: 36px; }
+.lbs-pane-title { margin: 0 0 14px; font-size: 20px; line-height: 28px; font-weight: 700; letter-spacing: -0.01em; }
+.lbs-pane-title.is-sub { font-size: 16px; line-height: 24px; margin-bottom: 6px; }
+.lbs-pane.is-embed > * { padding-left: 0; padding-right: 0; }
+.lbs-group + .lbs-group { margin-top: 26px; }
+.lbs-group-title { margin: 0 0 4px; font-size: 12px; font-weight: 700; color: var(--lens-fg-secondary); }
+
+.lbs-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 52px;
+  padding: 10px 0;
+}
+.lbs-row.is-stack { flex-direction: column; align-items: stretch; gap: 10px; }
+.lbs-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.lbs-row-label { font-size: 13.5px; font-weight: 600; line-height: 20px; }
+.lbs-row-sub { font-size: 12.5px; line-height: 18px; color: var(--lens-fg-secondary); }
+.lbs-row-control { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.lbs-row.is-stack .lbs-row-control { align-items: stretch; }
+
+.lbs-seg { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.lbs-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.lbs-grow { flex: 1; min-width: 180px; }
+.lbs-mono { font-family: var(--font-mono, ui-monospace, monospace); font-variant-numeric: tabular-nums; }
+.lbs-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.lbs-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.lbs-list > li { display: flex; align-items: center; gap: 10px; min-height: 36px; font-size: 13px; }
+.lbs-list-main { flex: 1; min-width: 0; font-weight: 600; }
+.lbs-list-sub { flex: 2; min-width: 0; color: var(--lens-fg-secondary); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; }
+.lbs-list > li:has(.lbs-list-sub) .lbs-list-main { flex: 0 1 auto; }
+.lbs-list-tag { display: inline-flex; align-items: center; gap: 4px; flex: none; padding: 2px 8px; border-radius: 999px; background: rgb(var(--lens-ink) / 0.07); color: var(--lens-fg-secondary); font-size: 11.5px; font-weight: 600; }
+.lbs-list.lbs-mono > li { min-height: 24px; font-size: 12px; color: var(--lens-fg-secondary); }
+
+.lbs-clear { display: flex; flex-direction: column; gap: 6px; }
+.lbs-check { display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; cursor: pointer; }
+.lbs-check input { margin: 3px 0 0; width: 16px; height: 16px; accent-color: var(--lens-accent-ui); flex: none; }
+
+.lbs-none { display: none; margin: 24px 0; color: var(--lens-fg-secondary); font-size: 13px; }
+/* While searching: panes with no matching row drop out, and "No setting matches" shows when all do. */
+.lbs-col.is-search .lbs-group:not(:has(.lbs-row)) { display: none; }
+.lbs-col.is-search .lbs-pane:not(:has(.lbs-row)) { display: none; }
+.lbs-col.is-search:not(:has(.lbs-row)) .lbs-none { display: block; }
+
+/* Profile: who you are, this space's name and colour, and the other spaces. */
+.lbs-me { display: flex; align-items: center; gap: 14px; padding: 4px 0 18px; }
+.lbs-me-pic {
+  width: 52px;
+  height: 52px;
+  flex: none;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 0 0 2px var(--lb-plate, var(--lens-bg)), 0 0 0 4px var(--lbs-space, rgb(var(--lens-ink) / 0.12));
+}
+.lbs-me-pic.is-initials { display: inline-flex; align-items: center; justify-content: center; background: rgb(var(--lens-ink) / 0.1); font-size: 18px; font-weight: 700; }
+.lbs-me-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lbs-me-text b { font-size: 17px; line-height: 24px; font-weight: 700; }
+.lbs-me-text span { font-size: 13px; color: var(--lens-fg-secondary); }
+.lbs-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.lbs-swatch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid rgb(var(--lens-ink) / 0.14);
+  background: var(--lbs-swatch);
+  color: var(--lens-on-accent-fill, var(--lens-fg));
+  cursor: pointer;
+}
+.lbs-swatch.is-none { background: transparent; color: var(--lens-fg); }
+.lbs-swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--lb-plate, var(--lens-bg)), 0 0 0 4px var(--lens-focus-ring); }
+.lbs-swatch:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring); outline-offset: 3px; }
+.lbs-dot { width: 10px; height: 10px; flex: none; border-radius: 50%; background: var(--lbs-space, rgb(var(--lens-ink) / 0.18)); }
+
+/* Import › Passwords: the steps, and what the file holds. */
+.lbs-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; line-height: 18px; color: var(--lens-fg-secondary); }
+.lbs-steps b { color: var(--lens-fg); font-weight: 600; }
+.lbs-note { margin: 0; padding: 10px 12px; border-radius: 10px; background: rgb(var(--lens-ink) / 0.05); font-size: 12.5px; line-height: 18px; color: var(--lens-fg-secondary); }
+.lbs-note b { color: var(--lens-fg); }
+.lbs-note.is-warn { color: var(--lens-fg); }
+
+/* Narrow windows: the sections list folds into a row above the section. */
+@media (max-width: 760px) {
+  .lbs.has-nav { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .lbs.has-nav > .lbs-nav { border-right: 0; border-bottom: 1px solid var(--lens-border); padding: 12px; }
+  .lbs.has-nav .lbs-nav-list { flex-direction: row; overflow-x: auto; overflow-y: hidden; }
+}

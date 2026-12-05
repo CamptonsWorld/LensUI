@@ -6,6 +6,7 @@ import {
 import { cleanValue, ruleLine, RULE_KINDS } from "../browser/linkRules";
 import { SENDS } from "../browser/setupFlow";
 import { SitePermissionsList } from "../browser/SitePermissions";
+import { SEARCH_ENGINES } from "../browser/setupFlow";
 
 const ENGINES: [string, string][] = [
   ["https://duckduckgo.com/?q={q}", "DuckDuckGo"],
@@ -35,7 +36,9 @@ export function BrowserCard() {
     void settingsSet(next).catch((e) => setMsg(String(e)));
   };
   if (!s) return null;
-  const toggle = (on: boolean, label: string, key: keyof BrowserSettings) => (
+  // Lens knows the suggest address of the engines in setup; a custom engine gets nothing.
+  const suggestTo = SEARCH_ENGINES.find((e) => e.url === s.searchUrl)?.name ?? "your search engine, if Lens knows its suggestions";
+  const toggle =(on: boolean, label: string, key: keyof BrowserSettings) => (
     <button type="button" role="switch" aria-checked={on} aria-label={label} className={`cc-toggle ${on ? "on" : ""}`} onClick={() => save({ [key]: !on } as Partial<BrowserSettings>)} />
   );
   return (
@@ -74,10 +77,22 @@ export function BrowserCard() {
         </select>
       </div>
       <div className="cc-row" style={{ marginTop: 12 }}>
-        <div className="cc-label">Search with</div>
+        <div>
+          <div className="cc-label">Search with</div>
+          <div className="cc-desc">For the address bar and the new-tab page. Answers, history and sites come first.</div>
+        </div>
         <select className="cc-input" aria-label="Search engine" value={s.searchUrl} onChange={(e) => save({ searchUrl: e.target.value })}>
           {ENGINES.map(([u, n]) => <option key={u} value={u}>{n}</option>)}
         </select>
+      </div>
+      <div className="cc-row cc-row-gap">
+        <div>
+          <div className="cc-label">Search suggestions as you type</div>
+          <div className="cc-desc">
+            On: what you type in the address bar goes to {suggestTo} as you type. Off: Lens doesn't connect to it until you press Enter. Answers, history and sites work either way.
+          </div>
+        </div>
+        {toggle(!!s.searchSuggest, "Search suggestions as you type", "searchSuggest")}
       </div>
       <div className="cc-row" style={{ marginTop: 12 }}>
         <div>
@@ -163,7 +178,7 @@ export function BrowserCard() {
           {sent ? (
             sent.length ? (
               <ul className="cc-list" aria-label="Sent this session">
-                {sent.slice(0, 20).map((x, i) => <li key={i} className="cc-desc cc-num">{new Date(x.atMs).toLocaleTimeString()} · {x.purpose === "filter_list" ? "filter list" : "site icon"} · {x.host}{x.ok ? "" : " (failed)"}</li>)}
+                {sent.slice(0, 20).map((x, i) => <li key={i} className="cc-desc cc-num">{new Date(x.atMs).toLocaleTimeString()} · {x.purpose === "filter_list" ? "filter list" : x.purpose === "search_suggest" ? "search suggestions" : "site icon"} · {x.host}{x.ok ? "" : " (failed)"}</li>)}
               </ul>
             ) : <div className="cc-desc">Nothing sent yet this session.</div>
           ) : null}

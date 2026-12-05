@@ -65,6 +65,8 @@ export interface Appearance {
   tabTint?: boolean;
   /** The Dashboard's widgets on the new-tab page (on by default). */
   newtabWidgets?: boolean;
+  /** Sites hidden from the new tab's "Most used" row, by host (missing = none). */
+  newtabHidden?: string[];
   /** The vertical tab sidebar (missing in settings saved before it existed). */
   sidebar?: SidebarPrefs;
   /** The reader view's text (missing in settings saved before it existed). */
@@ -106,6 +108,9 @@ export interface BrowserAi {
   pageSummaries: boolean;
   askInAddressBar: boolean;
   transcripts: boolean;
+  /** Which AI answers in Lens Browser: "" follows Lens Magic; else a row of "Use your AI"
+   *  (src/browser/hookups.ts). */
+  engine?: string;
 }
 
 export const DEFAULT_APPEARANCE: Appearance = { scheme: "auto", accent: null, dither: 40, grain: 20, tabsLayout: "vertical", tabStyle: "dynamic", density: "comfortable", typeface: "lens", backdrop: "halo", theme: "lens", tabTint: false, sidebar: DEFAULT_SIDEBAR, reader: DEFAULT_READER, frame: "unified", newtabWidgets: true };
@@ -139,6 +144,80 @@ export interface BrowserSettings {
   setupSeen?: boolean;
   /** "Send links from <app or site> to <space>". */
   linkRules?: LinkRule[];
+  /** Search suggestions from the search engine as you type (off by default: what you type goes to that engine). */
+  searchSuggest?: boolean;
+  // Settings panes (src-tauri/src/browser/prefs.rs). Missing in settings saved before they existed.
+  /** Engine tracking prevention. "strict" also blocks most third-party cookies. */
+  trackingLevel?: TrackingLevel;
+  /** Send Do Not Track and Global Privacy Control. */
+  doNotTrack?: boolean;
+  /** Open http addresses over https (not local ones). */
+  httpsFirst?: boolean;
+  /** Check pages and downloads against the unsafe-site list. */
+  safeBrowsing?: boolean;
+  javascript?: boolean;
+  savePasswords?: boolean;
+  autofill?: boolean;
+  /** "" = the Windows Downloads folder. */
+  downloadFolder?: string;
+  askWhereToSave?: boolean;
+  downloadsOpenPanel?: boolean;
+  startup?: StartupMode;
+  startupPages?: string[];
+  /** Address bar suggestions from history, bookmarks and open tabs. */
+  suggestions?: boolean;
+  pageAccess?: PageAccess;
+  statusBar?: boolean;
+  pinchZoom?: boolean;
+  swipeNav?: boolean;
+  /** Permission kind → "block" (missing = sites ask). */
+  permissionDefaults?: Partial<Record<PermissionKind, "ask" | "block">>;
+}
+
+export type TrackingLevel = "off" | "basic" | "balanced" | "strict";
+export type StartupMode = "continue" | "newtab" | "pages";
+export interface PageAccess {
+  focusRings: boolean;
+  underlineLinks: boolean;
+  calmMotion: boolean;
+}
+
+/** The defaults the Rust side uses for each settings-pane field (prefs.rs `BrowserPrefs::default`). */
+export const PREF_DEFAULTS = {
+  trackingLevel: "balanced" as TrackingLevel,
+  doNotTrack: true,
+  httpsFirst: false,
+  safeBrowsing: true,
+  javascript: true,
+  savePasswords: true,
+  autofill: true,
+  downloadFolder: "",
+  askWhereToSave: false,
+  downloadsOpenPanel: true,
+  startup: "continue" as StartupMode,
+  startupPages: [] as string[],
+  suggestions: true,
+  pageAccess: { focusRings: false, underlineLinks: false, calmMotion: false } as PageAccess,
+  statusBar: true,
+  pinchZoom: true,
+  swipeNav: true,
+};
+
+/** A setting's value, or its default when the saved settings predate it. */
+export function pref<K extends keyof typeof PREF_DEFAULTS>(s: BrowserSettings, k: K): (typeof PREF_DEFAULTS)[K] {
+  const v = (s as unknown as Record<string, unknown>)[k];
+  return (v === undefined || v === null ? PREF_DEFAULTS[k] : v) as (typeof PREF_DEFAULTS)[K];
+}
+
+/** What "Clear browsing data" clears. */
+export interface ClearKinds {
+  history?: boolean;
+  cookies?: boolean;
+  cache?: boolean;
+  downloads?: boolean;
+  passwords?: boolean;
+  autofill?: boolean;
+  permissions?: boolean;
 }
 
 export interface LinkRule {
@@ -353,6 +432,8 @@ export const findInPage = (text: string, back = false) => invoke<{ found: boolea
 export const spaceAdd = (name: string) => invoke<BrowserView>("browser_space_add", { name });
 export const spaceRemove = (id: string) => invoke<BrowserView>("browser_space_remove", { id });
 export const spaceSwitch = (id: string) => invoke<BrowserView>("browser_space_switch", { id });
+/** Settings › Profile: rename a space and set its colour (#rrggbb, or null for none). */
+export const spaceSet = (id: string, name: string, color: string | null) => invoke<BrowserView>("browser_space_set", { id, name, color });
 export const folderAdd = (space: string, name: string) => invoke<BrowserView>("browser_folder_add", { space, name });
 export const folderRemove = (id: string) => invoke<BrowserView>("browser_folder_remove", { id });
 export const folderToggle = (id: string) => invoke<BrowserView>("browser_folder_toggle", { id });
@@ -360,9 +441,19 @@ export const bookmarkToggle = () => invoke<boolean>("browser_bookmark_toggle");
 export const historySearch = (query: string, limit = 20) => invoke<HistoryEntry[]>("browser_history_search", { query, limit });
 export const historyClear = (sinceMs: number) => invoke<void>("browser_history_clear", { sinceMs });
 export const historyRemove = (url: string) => invoke<void>("browser_history_remove", { url });
+/** Search suggestions from the person's engine; empty unless they turned them on (`searchSuggest`). */
+export const searchSuggest = (query: string) => invoke<string[]>("browser_search_suggest", { query });
 /** Clears finished downloads from the list (files stay). With `id`, removes only that one. */
 export const downloadsClear = (id?: number) => invoke<Download[]>("browser_downloads_clear", { id: id ?? null });
 export const settingsSet = (settings: BrowserSettings) => invoke<BrowserView>("browser_settings_set", { settings });
+export const settingsReset = () => invoke<BrowserView>("browser_settings_reset");
+/** Clears browsing data since `sinceMs` (0 = all time); resolves to how many spaces had engine data cleared. */
+export const clearData = (kinds: ClearKinds, sinceMs: number) => invoke<number>("browser_clear_data", { kinds, sinceMs });
+export const pickFolder = (start?: string) => invoke<string | null>("browser_pick_folder", { start: start ?? null });
+export const browserAbout = () => invoke<{ version: string; engine?: string | null }>("browser_about");
+export interface BrowserAccount { name: string; initials: string; picture?: string | null }
+/** The Windows account's name and picture, for the profile row. */
+export const browserAccount = () => invoke<BrowserAccount>("browser_account");
 export const pageRead = <T = PageSnapshot>(op: "snapshot" | "readable" | "status", tab?: string) => invoke<T>("browser_page", { op, tab: tab ?? null });
 export const pageEvents = () => invoke<MenuEvent[]>("browser_events");
 export const agentCheck = (action: PageAction, caps?: Capabilities, url?: string) =>
@@ -454,7 +545,7 @@ export const blockingUpdate = () => invoke<BlockingStatus>("browser_blocking_upd
 export const EVT_BROWSER_ICONS = "lens://browser/icons";
 export const favicons = () => invoke<Record<string, string>>("browser_favicons");
 export const faviconsClear = () => invoke<void>("browser_favicons_clear");
-export interface SentRequest { purpose: "filter_list" | "favicon"; host: string; atMs: number; ok: boolean }
+export interface SentRequest { purpose: "filter_list" | "favicon" | "search_suggest"; host: string; atMs: number; ok: boolean }
 export const sentRequests = () => invoke<SentRequest[]>("browser_sent");
 export const linkRuleAdd = (when: LinkRule["when"], value: string, space: string) => invoke<BrowserView>("browser_link_rule_add", { when, value, space });
 export const linkRuleRemove = (id: string) => invoke<BrowserView>("browser_link_rule_remove", { id });

@@ -53,6 +53,8 @@ pub async fn browser_open(app: AppHandle, url: Option<String>, source: Option<St
                     rt().state.open_tab(&target, None, active.as_deref(), host::now())?;
                 }
             }
+        } else if first_open_this_run() && apply_startup() {
+            // Settings › Start-up: a new tab or chosen pages instead of where you left off.
         } else if rt().state.active_tab.is_none() {
             let t = rt().state.tabs.iter().max_by_key(|t| t.last_active_ms).map(|t| t.id.clone());
             if let Some(t) = t {
@@ -62,6 +64,40 @@ pub async fn browser_open(app: AppHandle, url: Option<String>, source: Option<St
         changed(&app)
     })
     .await
+}
+
+/// True once per run: the first time Lens Browser opens without a link.
+fn first_open_this_run() -> bool {
+    static DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    !DONE.swap(true, std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Settings › Start-up. Returns false for "continue where you left off" (nothing to do here).
+fn apply_startup() -> bool {
+    let (mode, pages) = {
+        let r = rt();
+        (r.state.settings.prefs.startup.clone(), r.state.settings.prefs.startup_pages.clone())
+    };
+    match mode.as_str() {
+        "newtab" => {
+            // No active tab: the frame shows the new-tab page. Your tabs stay in the sidebar.
+            rt().state.active_tab = None;
+            true
+        }
+        "pages" if !pages.is_empty() => {
+            let mut first = None;
+            for u in &pages {
+                if let Ok(id) = rt().state.open_tab(u, None, None, host::now()) {
+                    first.get_or_insert(id);
+                }
+            }
+            if let Some(id) = first {
+                let _ = rt().state.activate(&id, host::now());
+            }
+            true
+        }
+        _ => false,
+    }
 }
 
 /// The program in front when a link arrives from outside (not Lens itself), lower-cased.
@@ -293,6 +329,16 @@ pub async fn browser_space_add(app: AppHandle, name: String) -> Result<BrowserVi
     .await
 }
 
+/// Settings › Profile: rename this space and set its colour.
+#[tauri::command]
+pub async fn browser_space_set(app: AppHandle, id: String, name: String, color: Option<String>) -> Result<BrowserView, String> {
+    blocking(move || {
+        rt().state.set_space(&id, &name, color.as_deref())?;
+        changed(&app)
+    })
+    .await
+}
+
 #[tauri::command]
 pub async fn browser_space_remove(app: AppHandle, id: String) -> Result<BrowserView, String> {
     blocking(move || {
@@ -364,6 +410,33 @@ pub fn browser_history_search(query: String, limit: Option<usize>) -> Vec<Histor
     rt().history.search(&query, host::now(), limit.unwrap_or(20).min(200))
 }
 
+/// Search suggestions for what is typed in the address bar, from the person's search engine.
+/// Sends nothing (and returns nothing) unless they turned "Search suggestions" on, and only to
+/// the engine they picked, through `browser::net` (HTTPS only, no cookies, listed in Settings ›
+/// Lens Browser › Privacy), with a short timeout.
+#[tauri::command]
+pub async fn browser_search_suggest(query: String) -> Result<Vec<String>, String> {
+    let (on, search_url) = {
+        let r = rt();
+        (r.state.settings.search_suggest, r.state.settings.search_url.clone())
+    };
+    let q = query.trim().to_string();
+    if !on || q.chars().count() < 2 || q.len() > 200 {
+        return Ok(vec![]);
+    }
+    let Some(endpoint) = crate::browser::model::suggest_endpoint(&search_url) else { return Ok(vec![]) };
+    let url = endpoint.replace("{q}", &crate::browser::model::urlencode(&q));
+    blocking(move || {
+        use crate::browser::net::{fetch, Purpose};
+        // A slow or failed reply just means no suggestions this keystroke.
+        let Ok(got) = fetch(Purpose::SearchSuggest, &url, crate::browser::model::suggest_allowed, 64 * 1024, Duration::from_millis(1500)) else {
+            return Ok(vec![]);
+        };
+        Ok(crate::browser::model::parse_suggestions(&String::from_utf8_lossy(&got.bytes), 6))
+    })
+    .await
+}
+
 /// Clears history visited at or after `since_ms` (0 = everything).
 #[tauri::command]
 pub fn browser_history_clear(since_ms: u64) -> Result<(), String> {
@@ -411,7 +484,9 @@ pub async fn browser_settings_set(app: AppHandle, settings: BrowserSettings) -> 
             r.state.repair_settings();
             r.state.repair_link_rules();
             crate::browser::blocklist::publish(r.state.settings.block_trackers, &r.state.settings.blocking_allow);
+            crate::browser::prefs::publish(&r.state.settings.prefs);
         }
+        apply_prefs_to_open_tabs();
         // Make it yours › Window: the title bar comes and goes at once (lock released first).
         let (window, unified) = {
             let r = rt();
@@ -428,6 +503,156 @@ pub async fn browser_settings_set(app: AppHandle, settings: BrowserSettings) -> 
         changed(&app)
     })
     .await
+}
+
+/// Hands the engine switches and the Accessibility page style to every open tab. Init scripts
+/// only reach tabs opened later, so the style is also pushed into the pages already showing.
+fn apply_prefs_to_open_tabs() {
+    let prefs = rt().state.settings.prefs.clone();
+    let engine = crate::browser::prefs::EnginePrefs::of(&prefs);
+    let script = crate::browser::prefs::page_access_script(&prefs.page_access);
+    let views: Vec<_> = rt().views.values().cloned().collect();
+    for v in views {
+        crate::browser::prefs::win::apply(&v, engine);
+        let _ = v.eval(&script);
+    }
+}
+
+/// Settings › Privacy › Clear browsing data. Engine data (cookies, cache, saved passwords and
+/// forms) is cleared in every space that has a tab open; Lens's own history, downloads list and
+/// site answers are cleared directly. Returns how many spaces the engine data was cleared in.
+#[tauri::command]
+pub async fn browser_clear_data(app: AppHandle, kinds: crate::browser::prefs::ClearKinds, since_ms: u64) -> Result<usize, String> {
+    blocking(move || {
+        let mut spaces = 0usize;
+        if kinds.engine_any() {
+            let (views, tabs) = {
+                let r = rt();
+                (r.views.clone(), r.state.tabs.clone())
+            };
+            let mut seen = std::collections::HashSet::new();
+            for (tab_id, view) in views {
+                let profile = tabs.iter().find(|t| t.id == tab_id).and_then(|t| rt().state.spaces.iter().find(|s| s.id == t.space_id).map(|s| s.profile.clone()));
+                if let Some(p) = profile {
+                    if seen.insert(p) {
+                        crate::browser::prefs::win::clear(&view, kinds, since_ms);
+                        spaces += 1;
+                    }
+                }
+            }
+        }
+        {
+            let mut r = rt();
+            if kinds.history {
+                r.history.clear_since(since_ms);
+                crate::browser::store::save_history_to(&crate::browser::store::history_path(), &r.history)?;
+            }
+            if kinds.downloads {
+                r.downloads.retain(|d| d.state == "downloading" || d.started_ms < since_ms);
+                host::save_downloads(&r);
+            }
+            if kinds.permissions {
+                r.state.site_permissions.clear();
+                crate::browser::permissions::publish(&r.state.site_permissions);
+                host::save(&r);
+            }
+        }
+        if kinds.downloads {
+            use tauri::Emitter;
+            let _ = app.emit(host::EVT_DOWNLOADS, rt().downloads.clone());
+        }
+        host::emit_state(&app);
+        Ok(spaces)
+    })
+    .await
+}
+
+/// Settings › Reset: every browser setting back to its default. Tabs, spaces, bookmarks,
+/// history, link rules and download rules stay.
+#[tauri::command]
+pub async fn browser_settings_reset(app: AppHandle) -> Result<BrowserView, String> {
+    let fresh = {
+        let r = rt();
+        let old = &r.state.settings;
+        BrowserSettings { setup_seen: true, link_rules: old.link_rules.clone(), download_rules: old.download_rules.clone(), ..BrowserSettings::default() }
+    };
+    browser_settings_set(app, fresh).await
+}
+
+/// Settings › Downloads › Change: Windows' folder picker. Sync, so it runs on the main thread.
+#[tauri::command]
+pub fn browser_pick_folder(start: Option<String>) -> Option<String> {
+    let start = start.filter(|s| !s.trim().is_empty()).map(std::path::PathBuf::from);
+    crate::browser::prefs::dialogs::pick_folder(start.as_deref()).map(|p| p.display().to_string())
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BrowserAbout {
+    pub version: String,
+    pub engine: Option<String>,
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct BrowserAccount {
+    pub name: String,
+    pub initials: String,
+    /// The Windows account picture as a data URL, when Windows has one on disk.
+    pub picture: Option<String>,
+}
+
+/// The profile row at the bottom of the left pane: the Windows account's name and picture.
+/// Read once per run (finding the picture asks Windows who you are).
+#[tauri::command]
+pub async fn browser_account() -> BrowserAccount {
+    static CACHE: std::sync::OnceLock<BrowserAccount> = std::sync::OnceLock::new();
+    if let Some(a) = CACHE.get() {
+        return a.clone();
+    }
+    let a = tauri::async_runtime::spawn_blocking(|| {
+        let info = crate::win_system_modules::account_info();
+        BrowserAccount { name: info.display_name, initials: info.initials, picture: account_picture() }
+    })
+    .await
+    .unwrap_or(BrowserAccount { name: String::new(), initials: "?".into(), picture: None });
+    CACHE.get_or_init(|| a).clone()
+}
+
+/// `C:\Users\Public\AccountPictures\<SID>\…Image192.jpg` (the largest picture Windows keeps).
+fn account_picture() -> Option<String> {
+    let sid = crate::cleaner::win::current_user_sid()?;
+    let public = std::env::var("PUBLIC").unwrap_or_else(|_| "C:\\Users\\Public".into());
+    let dir = std::path::Path::new(&public).join("AccountPictures").join(sid);
+    let mut files: Vec<_> = std::fs::read_dir(dir).ok()?.flatten().map(|e| e.path()).filter(|p| matches!(p.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase).as_deref(), Some("jpg" | "jpeg" | "png"))).collect();
+    files.sort_by_key(|p| std::fs::metadata(p).map(|m| m.len()).unwrap_or(0));
+    let best = files.iter().find(|p| p.to_string_lossy().contains("Image192")).or(files.last())?;
+    let bytes = std::fs::read(best).ok()?;
+    if bytes.len() > 2_000_000 {
+        return None;
+    }
+    let mime = if best.extension().is_some_and(|e| e.eq_ignore_ascii_case("png")) { "image/png" } else { "image/jpeg" };
+    use base64::Engine;
+    Some(format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)))
+}
+
+/// Settings › About: Lens's version and the page engine's.
+#[tauri::command]
+pub fn browser_about(app: AppHandle) -> BrowserAbout {
+    BrowserAbout { version: app.package_info().version.to_string(), engine: engine_version() }
+}
+
+#[cfg(windows)]
+fn engine_version() -> Option<String> {
+    let mut v = windows_core::PWSTR::null();
+    unsafe { webview2_com::Microsoft::Web::WebView2::Win32::GetAvailableCoreWebView2BrowserVersionString(windows_core::PCWSTR::null(), &mut v) }.ok()?;
+    let s = webview2_com::take_pwstr(v);
+    (!s.is_empty()).then_some(s)
+}
+
+#[cfg(not(windows))]
+fn engine_version() -> Option<String> {
+    None
 }
 
 /// Reads the page: `snapshot` (text + interactive elements), `readable` (reader view) or `status`.

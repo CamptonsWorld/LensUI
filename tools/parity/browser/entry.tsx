@@ -3,7 +3,9 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import "../../../src/styles/tokens.css";
 import "../../../src/styles/global.css";
+import "../../../src/styles/raised.css";
 import { BrowserSurface, type BrowserInitial } from "../../../src/browser/BrowserSurface";
+import { SPACE_COLOURS } from "../../../src/browser/settings/SettingsPage";
 import { Key } from "../../../src/browser/ApprovalCard";
 import { ApprovalCard } from "../../../src/approval/ApprovalCard";
 import { toApprovalRequest } from "../../../src/browser/approvalShape";
@@ -414,7 +416,7 @@ const readerSeed = [
 ].join("\n");
 
 const scenes: Record<string, BrowserInitial> = {
-  sidebar: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
+  sidebar: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, account: { name: "Sam Rivera", initials: "SR" } },
   "sidebar-stack": { view: withSidebar({ mode: "stack" }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
   "sidebar-many": { view: withSidebar({ group: "site" }, { tabs: manyTabs, folders: view.state.folders.map((f) => ({ ...f, collapsed: false })) }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
   "sidebar-plan": { view: withState({ tabs: manyTabs }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, proposal: planSeed },
@@ -427,7 +429,25 @@ const scenes: Record<string, BrowserInitial> = {
   // A fresh window on the new tab page: the tabs are there, none is open, the box is empty (the site's default).
   home: { view: withState({ activeTab: null, closed: closedSeed }), panel: null, chats, now: NOW, history: historySeed },
   "newtab-empty": { view: withState({ tabs: [], activeTab: null, bookmarks: [] }, { live: [], bookmarked: false }), panel: null, chats: [], now: NOW, history: [] },
+  // The new tab at 1024×700 with one site hidden from "Most used" (shoot.mjs SIZES).
+  "newtab-small": { view: withState({ closed: closedSeed, settings: { ...view.state.settings, appearance: { ...DEFAULT_APPEARANCE, newtabHidden: ["docs.rs"] } } }), panel: null, chats, mockPage: <MockPage />, now: NOW, start: true, history: historySeed, nav: back },
   suggest: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, address: "har", selected: 1, nav: back, suggestions: [historySeed[0], historySeed[8], hist("https://maps.example/harbor-road", "Harbor Road – Maps", 4000, 1)] },
+  // ---- The search box (docs/plans/search-box.md): instant answers, inline completion, bangs ----
+  "search-place": { view, panel: null, chats, mockPage: <MockPage />, now: NOW, address: "where is peru", nav: back, suggestions: [hist("https://en.wikipedia.org/wiki/Peru", "Peru – Wikipedia", 2880, 2)] },
+  "search-calc": { view, panel: null, chats, mockPage: <MockPage />, now: NOW, address: "(12+4)*3^2 / 8", nav: back, suggestions: [] },
+  "search-units": { view, panel: null, chats, mockPage: <MockPage />, now: NOW, address: "5 km to miles", nav: back, suggestions: [] },
+  "search-inline": {
+    view,
+    panel: null,
+    chats,
+    mockPage: <MockPage />,
+    now: NOW,
+    address: "yo",
+    inline: true,
+    nav: back,
+    suggestions: [hist("https://www.youtube.com/watch?v=oyster-shucking", "How to shuck an oyster – YouTube", 120, 14), hist("https://www.yogajournal.example/poses", "Poses – Yoga Journal", 5760, 2)],
+  },
+  "search-newtab": { view: withState({ closed: closedSeed }), panel: null, chats, now: NOW, start: true, history: historySeed, nav: back, startQuery: "time in tokyo" },
   loading: { view: withState({ tabs: view.state.tabs.map((x) => (x.id === "t3" ? { ...x, zoom: 1.25 } : x)) }, { downloads: downloadsSeed }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: { canBack: true, canForward: true, loading: true }, find: "harbor", findTotal: 6 },
   "error-dns": { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: { canBack: true, error: "ERR_NAME_NOT_RESOLVED" } },
   "error-cert": { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: { canBack: true, error: "ERR_CERT_DATE_INVALID" } },
@@ -483,11 +503,23 @@ const scenes: Record<string, BrowserInitial> = {
     },
   },
   customise: { view, panel: "customise", chats, mockPage: <MockPage />, now: NOW },
+  settings: { view, settingsPane: "look", chats, mockPage: <MockPage />, now: NOW, account: { name: "Sam Rivera", initials: "SR" } },
+  profile: { view: { ...view, state: { ...view.state, spaces: view.state.spaces.map((sp, i) => (i === 0 ? { ...sp, color: SPACE_COLOURS[0] } : i === 2 ? { ...sp, color: SPACE_COLOURS[6] } : sp)) } }, settingsPane: "you", chats, mockPage: <MockPage />, now: NOW, account: { name: "Sam Rivera", initials: "SR" } },
+  "settings-import": { view, settingsPane: "import", chats, mockPage: <MockPage />, now: NOW, importSeed: { sources: importSources } },
+  "settings-horizontal": { view: withAppearance({ tabsLayout: "horizontal" }), settingsPane: "privacy", chats, mockPage: <MockPage />, now: NOW },
+  "settings-privacy": { view, panel: "customise", settingsPane: "privacy", chats, mockPage: <MockPage />, now: NOW },
+  "settings-sites": { view: { ...view, state: { ...view.state, settings: { ...view.state.settings, siteZoom: { "news.example": 1.25 }, permissionDefaults: { notifications: "block" } } } }, panel: "customise", settingsPane: "sites", chats, mockPage: <MockPage />, now: NOW, perms: { "https://meet.example": { camera: true, microphone: true } } },
+  "settings-downloads": { view: { ...view, state: { ...view.state, settings: { ...view.state.settings, downloadRules: [{ ext: "pdf", folder: "C:\\Users\\you\\Documents" }] } } }, panel: "customise", settingsPane: "downloads", chats, mockPage: <MockPage />, now: NOW },
+  "settings-access": { view, panel: "customise", settingsPane: "access", chats, mockPage: <MockPage />, now: NOW },
+  "settings-search": { view, panel: "customise", settingsPane: "you", settingsQuery: "cookies", chats, mockPage: <MockPage />, now: NOW },
+  "settings-about": { view, panel: "customise", settingsPane: "about", about: { version: "0.6.0", engine: "131.0.2903.70" }, chats, mockPage: <MockPage />, now: NOW },
   "newtab-aurora": { view: withAppearance({ scheme: "dark", accent: "#7dd3fc", backdrop: "aurora", theme: "aurora" }), panel: null, chats, now: NOW, start: true, history: historySeed },
   "newtab-paper": { view: withAppearance({ scheme: "light", accent: "#3f3f46", backdrop: "none", theme: "paper", dither: 20, grain: 30 }), panel: null, chats, now: NOW, start: true, history: historySeed },
   "tabs-tint": { view: withAppearance({ tabTint: true }), panel: "customise", chats, mockPage: <MockPage />, now: NOW },
   import: { view, panel: "import", chats, mockPage: <MockPage />, now: NOW, importSeed: { sources: importSources, pick: { browser: "arc", profile: "arc" }, counts: { bookmarks: 412, history: 18_204, openTabs: 0, pinnedTabs: 23, spaces: 3, notes: [] }, progress: { bookmarks: "done", history: "done", spaces: "running" } } },
   ai: { view, panel: "ai", chats, mockPage: <MockPage />, now: NOW, aiStatus: aiStatusMock },
+  // Lens Browser › AI with Gemini picked for the browser, tall enough to show "Let your AI apps use Lens Browser".
+  "ai-hookups": { view: { ...view, state: { ...view.state, settings: { ...view.state.settings, ai: { ...DEFAULT_BROWSER_AI, engine: "gemini" } } } }, panel: "ai", chats, mockPage: <MockPage />, now: NOW, aiStatus: aiStatusMock },
   timeline: { view, panel: "ask", chats, mockPage: <MockPage />, now: NOW, agent: { items: timelineItems, startedAt: NOW - 72_000, actions: 5, running: true, pending: payPending } },
   results: { view, panel: "ask", chats, mockPage: <MockPage />, now: NOW, agent: { items: resultItems, startedAt: NOW - 196_000, actions: 23, running: false } },
   aioff: { view: { ...view, state: { ...view.state, settings: { ...view.state.settings, ai: { ...DEFAULT_BROWSER_AI, enabled: false } } } }, panel: "bookmarks", chats, mockPage: <MockPage />, now: NOW, find: "brunch", findTotal: 0 },

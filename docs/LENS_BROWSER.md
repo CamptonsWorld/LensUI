@@ -105,6 +105,11 @@ this, and nothing else (no telemetry, no history, no page text):
 | Ad and tracker filter lists (EasyList, EasyPrivacy) | easylist.to | Once a week, only while "Lens blocks ads and trackers" is on; a failed download waits 6 hours | Settings › Lens Browser › Lens blocks ads and trackers |
 | Site icons | the site you visited (its `/favicon.ico` or its own icon on the same site) | Once per site, refreshed after 30 days | Settings › Lens Browser › Site icons |
 | Update check | github.com (Lens releases) | As set in Settings › About, for all of Lens | Settings › About |
+| Search suggestions (what you type in the address bar) | the search engine you picked, at its suggest address | As you type, only while "Search suggestions as you type" is on (off by default) | Settings › Lens Browser › Search suggestions as you type |
+
+The search box itself (instant answers for sums, units, times and places, inline completion,
+history, bookmarks, open tabs, well-known sites and `!bangs`) works on this PC with nothing sent.
+How it ranks and what it answers: [plans/search-box.md](plans/search-box.md).
 
 Every request Lens Browser's own code makes goes through one function (`browser/net.rs`): HTTPS
 only, redirects checked, nothing on this PC or the local network, size caps, no cookies. Settings ›
@@ -330,7 +335,7 @@ every button (⏎, Esc, hold ⏎); one light primary button per card.
 
 ## Make it yours
 
-Settings › (gear in the sidebar) › Make it yours: a 2D accent field (x = hue, y = vivid → deep;
+Settings (the gear in the foot of the left pane, full screen) › Appearance, once called Make it yours: a 2D accent field (x = hue, y = vivid → deep;
 arrow keys move it), Auto / Light / Dark, six two-tone presets, Dither and Grain (0–100), tabs
 tab position vertical / horizontal with five horizontal styles (Curved, Joined, Compact, Dynamic, Merged; `src/browser/tabModes.ts`), density compact / comfortable, typeface Lens / System / Mono / Serif,
 Reset, and Customise (opens Lens Theme & Look). Stored in `settings.appearance`.
@@ -363,12 +368,23 @@ After you click **Look inside** and **Allow and count**, Lens reads one profile 
 
 ## AI only if you want it / Free, bring your own model
 
-`settings.ai`: a master switch plus Agent in new tabs, Page summaries, Ask in address bar and
+`settings.ai`: a master switch plus Lens in new tabs, Page summaries, Ask in address bar and
 Transcripts. With the master off: the Ask and Transcript panels, approve pill, the reader view's Summarise
 and Ask buttons (the reader view itself is local and stays), Ask-on-Find, Glance summaries and every AI item in the page's right-click menu are hidden; "ask …"
-in the address bar becomes a web search; and `browser_agent_act` refuses to run. The provider
-row lists what `ai_status` reports (offline commands, local models, Claude, OpenAI-compatible
-endpoints) with no tiers, and links to Settings › AI & Command.
+in the address bar becomes a web search; and `browser_agent_act` refuses to run.
+
+Below it, `AiHookups.tsx` (plan: [plans/browser-ai-hookups.md](plans/browser-ai-hookups.md)):
+
+- **Use your AI**: one row each for Lens (a model on this PC), Claude, ChatGPT and Gemini.
+  `settings.ai.engine` holds the browser's pick (`""` follows Lens Magic); the Ask panel sends it
+  as per-ask overrides (`provider`, `cloud_preset`, `claude_via: "key"`), so the rest of Lens keeps
+  its own pick. Keys go to Lens's sealed store (`ai_set_secret`). Picking a cloud row turns Lens
+  Magic on if it was off and moves Local only to Ask each time, said on the row first.
+- **Let your AI apps use Lens Browser**: Connect Claude Desktop previews the exact entry Lens adds
+  to `claude_desktop_config.json` and writes it (with a backup) only on the second press, then turns
+  on Connections from AI apps. Copy-ready setup for Gemini CLI (`~/.gemini/settings.json`) and
+  Codex (the ChatGPT app reaches only internet MCP servers). The browser tools those apps get are
+  Lens Control's `lens_browser_*` tools, gated by the client's grants and Lens Browser's own rules.
 
 ## Agent run timeline
 
@@ -428,8 +444,9 @@ The feature map, what waits and why, and the real-hardware test list are in
 * Back and forward that are only enabled when there is somewhere to go; a loading mark and Stop.
 * Zoom in, out and reset, remembered per site.
 * Find with previous and next.
-* A new-tab page (most visited, bookmarks, recently closed) and Lens's own page when a site fails
-  to load.
+* A new-tab page: a big Lens orb and wordmark, an inlaid search, one "Most used" row (the sites you
+  visit most, topped up with bookmarks; hide any of them), Reopen chips for closed tabs and the
+  Dashboard's widgets (docs/plans/new-tab.md). Lens's own page when a site fails to load.
 * History with search, days, remove one and clear; downloads that survive a restart.
 * Import item by item, with a receipt so an import can be removed in one step.
 

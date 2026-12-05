@@ -4,6 +4,7 @@ import {
   Pause, Play, Plus, RotateCw, Search, ShieldAlert, Sparkles, Square,
 } from "lucide-react";
 import { useAiRequest } from "../ai/client";
+import { engineRequest } from "./hookups";
 import { shelfAdd } from "../shelf/contract";
 import { agentAct, agentDescribe, DEFAULT_CAPS, focusPage, pageRead, tabActivate, type Capabilities, type PageSnapshot } from "./api";
 import { defaultGroupTitle, iconOf, plainError, stepToAction, summariseVerbs, verbOf, type AgentItem, type PendingOk, type StepIcon } from "./agent";
@@ -66,7 +67,7 @@ const TIMELINE = new Set(["group", "say", "action", "blocked", "flag"]);
 
 /** Ask / agent panel with the run timeline. A goal runs as an agent (gated page actions); a quick
  * ask from the Lens right-click menu just answers about the selection or page. */
-export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, floatOk, onItems }: {
+export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, floatOk, onItems, engine }: {
   seed?: AgentSeed;
   quick?: QuickAsk | null;
   onAwaiting?(n: number): void;
@@ -77,8 +78,13 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
   floatOk?: boolean;
   /** The conversation changed (kept as a chat in the sidebar). */
   onItems?(items: AgentItem[]): void;
+  /** Which AI answers here (BrowserAi.engine): "" follows Lens Magic. */
+  engine?: string;
 }) {
   const ai = useAiRequest();
+  // Read at ask time, so a pick made in Settings applies to the next ask without a re-render chain.
+  const engineRef = useRef(engine);
+  engineRef.current = engine;
   const [items, setItems] = useState<AgentItem[]>(seed?.items ?? []);
   const [pending, setPending] = useState<PendingOk | null>(seed?.pending ?? null);
   const [caps, setCaps] = useState<Capabilities>(seed?.caps ?? DEFAULT_CAPS);
@@ -135,6 +141,7 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
       prompt: agentPrompt(goal.current + notes, snap.elements),
       context: { url: snap.url, page_text: wrapUntrusted(snap.url, snap.text.slice(0, 60000)) },
       allow_tools: false,
+      ...engineRequest(engineRef.current),
     });
   }, [ai]);
 
@@ -262,7 +269,7 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
           /* answer from the selection only */
         }
       }
-      await ai.ask({ prompt: quick.prompt, context: { selection: quick.selection || undefined, url: quick.url, page_text: page || undefined }, allow_tools: false });
+      await ai.ask({ prompt: quick.prompt, context: { selection: quick.selection || undefined, url: quick.url, page_text: page || undefined }, allow_tools: false, ...engineRequest(engineRef.current) });
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quick]);

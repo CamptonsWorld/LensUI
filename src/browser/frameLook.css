@@ -127,3 +127,33 @@
 .lb-newtab-widgets .mwg-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
 .lb-newtab-widgets .mwg-tile { padding: 12px; border-radius: 12px; background: var(--lb-key); box-shadow: var(--lb-key-lift); }
 .lb-newtab-widgets .lb-head-right { text-transform: none; letter-spacing: 0; }
+
+/* ---- Video review 2026-12-04 (wave 1) ---------------------------------------------------- */
+/* Inlaid fields: the address bar, the pane's "Search anything" and (new tab) the centre search
+   share one recessed well. A soft 1.5px edge and a deeper inner shade instead of a pencil line. */
+.lb-root {
+  --lb-well: rgb(0 0 0 / calc(0.3 * var(--lens-shade-k, 1) + 0.02));
+  --lb-well-edge: rgb(var(--lens-ink) / 0.08);
+  --lb-well-shade: inset 0 1px 3px rgb(0 0 0 / calc(0.42 * var(--lens-shade-k, 1))), inset 0 0 0 1.5px var(--lb-well-edge);
+}
+:root[data-scheme="light"] .lb-root { --lb-well: rgb(0 0 0 / 0.06); --lb-well-edge: rgb(0 0 0 / 0.1); --lb-well-shade: inset 0 1px 2px rgb(0 0 0 / 0.08), inset 0 0 0 1.5px var(--lb-well-edge); }
+.lb-root .lb-addr,
+.lb-root .lb-side.is-home .lb-hsearch {
+  border: 0;
+  background: var(--lb-well);
+  box-shadow: var(--lb-well-shade);
+}
+.lb-root .lb-addr.is-editing { box-shadow: var(--lb-well-shade), 0 0 0 1.5px color-mix(in srgb, var(--lens-accent-ui) 70%, transparent); }
+.lb-root .lb-addr input::placeholder,
+.lb-root .lb-side.is-home .lb-hsearch span { color: rgb(var(--lens-ink) / 0.62); font-weight: 500; }
+.lb-root .lb-addr .lb-crumbs { font-weight: 500; }
+.lb-root .lb-side.is-home .lb-hsearch { height: 36px; padding: 0 10px 0 12px; border-radius: 12px; gap: 9px; color: rgb(var(--lens-ink) / 0.62); }
+.lb-root .lb-side.is-home .lb-hsearch:hover { background: color-mix(in srgb, var(--lb-well), rgb(var(--lens-ink)) 4%); }
+.lb-root .lb-side.is-home .lb-hsearch svg { stroke-width: 2.25; }
+
+/* Pinned tiles: same keys, a little more air between them and around the group. */
+.lb-root .lb-side.is-home .lb-htiles { gap: 8px; margin: 2px 0 4px; }
+
+/* The top-left mark: a bigger orb, then the space's name as a quiet dropdown. */
+.lb-root .lb-side.is-home .lb-hspace { gap: 10px; padding: 4px 8px 4px 4px; font-size: 14px; }
+.lb-root .lb-side.is-home .lb-hspace .lb-space-name { font-weight: 600; letter-spacing: -0.005em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -334,10 +334,9 @@ export function ImportPanel({ seed, searchUrl, onChanged }: { seed?: ImportSeed;
       <section className="lb-card lb-never-card">
         <KeyRound size={16} />
         <div>
-          <b>Passwords, cookies and payment cards stay put.</b>
+          <b>Lens never opens another browser's saved passwords, cookies or cards.</b>
           <p className="lb-dim">
-            Use your password manager to bring logins. Lens never opens another browser's saved passwords, cookies or cards, so they can't
-            leak through it.
+            So they can't leak through it. To bring passwords, save them as a file from that browser and pick it under Passwords below.
           </p>
         </div>
       </section>

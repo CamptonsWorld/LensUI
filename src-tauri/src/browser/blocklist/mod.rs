@@ -320,6 +320,12 @@ pub mod win {
                         if let Ok(resp) = unsafe { env.CreateWebResourceResponse(None, 403, &HSTRING::from("Blocked by Lens"), &HSTRING::from("")) } {
                             let _ = unsafe { args.SetResponse(&resp) };
                         }
+                    } else if crate::browser::prefs::dnt_on() {
+                        // Settings › Privacy › Ask sites not to track you: DNT and Global Privacy Control.
+                        if let Ok(h) = unsafe { req.Headers() } {
+                            let _ = unsafe { h.SetHeader(&HSTRING::from("DNT"), &HSTRING::from("1")) };
+                            let _ = unsafe { h.SetHeader(&HSTRING::from("Sec-GPC"), &HSTRING::from("1")) };
+                        }
                     }
                     Ok(())
                 })
