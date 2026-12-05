@@ -148,12 +148,15 @@ export function useOmnibox(o: OmniOptions): Omnibox {
   const known_ = known;
   const merged = mergeHistory(history, pool, o.text);
 
+  const engineAsked = useRef("");
   // The engine's suggestions: only when turned on, never for an address.
   useEffect(() => {
     const q = o.text.trim();
     if (!o.live || !o.open || !o.engineOn || q.length < 2 || classifyAddress(q)?.kind !== "search") return;
     // No suggestions this keystroke is fine; the box works without them.
-    const t = window.setTimeout(() => searchSuggest(q).then((list) => setEngine({ q, list })).catch(quiet), 140);
+    engineAsked.current = q;
+    // The first letters ask at once; after that, a short pause. A reply for older text is dropped.
+    const t = window.setTimeout(() => searchSuggest(q).then((list) => { if (engineAsked.current === q) setEngine({ q, list }); }).catch(quiet), q.length <= 2 ? 0 : 90);
     return () => window.clearTimeout(t);
   }, [o.text, o.open, o.live, o.engineOn]);
 
@@ -235,6 +238,8 @@ export function useOmnibox(o: OmniOptions): Omnibox {
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     const n = rows.length;
+    // Typing in Japanese, Chinese or Korean: Enter, arrows and Tab belong to the input method.
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
     if (e.key === "Enter") {
       e.preventDefault();
       const newTab = e.altKey || e.ctrlKey || e.metaKey;
@@ -271,7 +276,10 @@ export function useOmnibox(o: OmniOptions): Omnibox {
     const next = e.target.value;
     const ev = e.nativeEvent as InputEvent;
     // Deleting or composing (IME) never completes; Chrome does the same.
-    const deleting = (ev.inputType ?? "").startsWith("delete") || next.length <= o.text.length || !!ev.isComposing;
+    // Typing over a selection (the first letter after Ctrl+L) still completes; only deletes, undo
+    // and composing don't.
+    const kind = ev.inputType ?? "";
+    const deleting = kind.startsWith("delete") || kind.startsWith("history") || !!ev.isComposing || (!kind && next.length <= o.text.length) || (kind.startsWith("insert") && kind !== "insertText" && kind !== "insertReplacementText");
     deletingRef.current = deleting;
     const c = deleting ? "" : inlineComplete(next, candidates(mergeHistory(history, pool, next), o.bookmarks, o.tabs, now));
     setTail({ for: next, tail: c && c.length > next.length ? c.slice(next.length) : "" });
@@ -321,7 +329,9 @@ export function SuggestList({ omni, id, className = "" }: { omni: Omnibox; id: s
           id: `${id}-${i}`,
           role: "option" as const,
           "aria-selected": on,
-          onMouseEnter: () => omni.setSel(i),
+          // Only a moving pointer picks a row: a list that opens under a resting pointer never
+          // changes what Enter does.
+          onMouseMove: () => { if (!on) omni.setSel(i); },
           onMouseDown: (e: React.MouseEvent) => { e.preventDefault(); omni.choose(r, e.ctrlKey || e.metaKey); },
         };
         if (r.kind === "answer" && r.answer) {

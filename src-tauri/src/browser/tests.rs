@@ -175,7 +175,7 @@ fn address_bar() {
     assert_eq!(classify_address("example.com", q), Some(Address::Url("https://example.com".into())));
     assert_eq!(classify_address("http://x.test/a b", q), Some(Address::Url("http://x.test/a b".into())));
     assert_eq!(classify_address("localhost:5173", q), Some(Address::Url("http://localhost:5173".into())));
-    assert_eq!(classify_address("192.168.1.1", q), Some(Address::Url("https://192.168.1.1".into())));
+    assert_eq!(classify_address("192.168.1.1", q), Some(Address::Url("http://192.168.1.1".into())));
     assert_eq!(classify_address("rust borrow checker", q), Some(Address::Search("https://duckduckgo.com/?q=rust+borrow+checker".into())));
     assert_eq!(classify_address("ask what's on this page?", q), Some(Address::Ask("what's on this page?".into())));
     assert_eq!(classify_address("? summarise", q), Some(Address::Ask("summarise".into())));
@@ -512,4 +512,18 @@ fn tab_row_is_on_by_default_and_for_old_settings() {
     assert!(old.tab_row);
     let off: super::model::Appearance = serde_json::from_str(r#"{"tabRow":false}"#).unwrap();
     assert!(!off.tab_row);
+}
+
+#[test]
+fn typed_file_names_search_and_home_network_uses_http() {
+    let q = "https://s.example/?q={q}";
+    for t in ["readme.md", "node.js", "notes.txt", "3.14", "v1.2.3"] {
+        assert!(matches!(classify_address(t, q), Some(Address::Search(_))), "{t}");
+    }
+    assert_eq!(classify_address("docs.rs", q), Some(Address::Url("https://docs.rs".into())));
+    assert_eq!(classify_address("192.168.1.1", q), Some(Address::Url("http://192.168.1.1".into())));
+    assert_eq!(classify_address("10.0.0.5:8080/admin", q), Some(Address::Url("http://10.0.0.5:8080/admin".into())));
+    assert_eq!(classify_address("nas.local", q), Some(Address::Url("http://nas.local".into())));
+    assert_eq!(classify_address("8.8.8.8", q), Some(Address::Url("https://8.8.8.8".into())));
+    assert_eq!(classify_address("localhost:3000", q), Some(Address::Url("http://localhost:3000".into())));
 }

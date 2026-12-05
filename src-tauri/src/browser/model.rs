@@ -573,11 +573,47 @@ pub fn classify_address(input: &str, search_url: &str) -> Option<Address> {
             return Some(Address::Search(search(search_url, t)));
         }
     }
-    if !t.contains(' ') && (looks_like_host(&lower) || lower.starts_with("localhost")) {
-        let scheme = if lower.starts_with("localhost") || lower.starts_with("127.") { "http" } else { "https" };
+    if !t.contains(' ') && (looks_like_host(&lower) || is_localhost_prefix(&lower)) {
+        let host = host_of_input(&lower);
+        let scheme = if is_local_host(host) { "http" } else { "https" };
         return Some(Address::Url(format!("{scheme}://{t}")));
     }
     Some(Address::Search(search(search_url, t)))
+}
+
+fn is_localhost_prefix(s: &str) -> bool {
+    s == "localhost" || ["localhost:", "localhost/", "localhost?", "localhost#"].iter().any(|p| s.starts_with(p))
+}
+
+/// The host part of typed input: before any path, query, fragment or port.
+fn host_of_input(s: &str) -> &str {
+    let host = s.split(['/', '?', '#']).next().unwrap_or("");
+    host.rsplit_once(':').filter(|(_, p)| p.chars().all(|c| c.is_ascii_digit())).map(|(h, _)| h).unwrap_or(host)
+}
+
+/// Four numbers, each 0-255 (3.14 and v1.2.3 are not addresses). Mirrors `isIPv4` in model.ts.
+pub fn is_ipv4(host: &str) -> bool {
+    let p: Vec<&str> = host.split('.').collect();
+    p.len() == 4 && p.iter().all(|x| !x.is_empty() && x.len() <= 3 && x.chars().all(|c| c.is_ascii_digit()) && x.parse::<u16>().map(|n| n <= 255).unwrap_or(false))
+}
+
+/// Home network and this PC get http: routers, NAS boxes and dev servers rarely have https.
+pub fn is_local_host(host: &str) -> bool {
+    if host == "localhost" || [".local", ".lan", ".internal", ".home.arpa"].iter().any(|s| host.ends_with(s)) {
+        return true;
+    }
+    if !is_ipv4(host) {
+        return false;
+    }
+    let n: Vec<u16> = host.split('.').filter_map(|x| x.parse().ok()).collect();
+    n[0] == 127 || n[0] == 10 || (n[0] == 192 && n[1] == 168) || (n[0] == 172 && (16..=31).contains(&n[1])) || (n[0] == 169 && n[1] == 254)
+}
+
+/// Bare file names (readme.md, node.js) are searched, not opened. Mirrors `isFileName` in model.ts.
+const FILE_ENDINGS: &[&str] = &["md", "js", "mjs", "ts", "tsx", "jsx", "txt", "json", "py", "css", "html", "htm", "pdf", "png", "jpg", "jpeg", "gif", "svg", "webp", "zip", "exe", "dll", "csv", "log", "yml", "yaml", "toml", "mp3", "mp4", "mov", "docx", "xlsx", "pptx", "bat", "ps1", "ini", "cfg", "lock", "java", "cpp", "go", "rb", "php", "sql"];
+fn is_file_name(host: &str) -> bool {
+    let parts: Vec<&str> = host.split('.').collect();
+    parts.len() == 2 && FILE_ENDINGS.contains(&parts[1])
 }
 
 fn looks_like_host_port(s: &str) -> bool {
@@ -597,7 +633,9 @@ fn looks_like_host(s: &str) -> bool {
     }
     let tld = parts[parts.len() - 1];
     let ok_chars = host.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '.');
-    ok_chars && ((tld.chars().all(|c| c.is_ascii_alphabetic()) && tld.len() >= 2) || parts.iter().all(|p| p.chars().all(|c| c.is_ascii_digit())))
+    // A bare file name with nothing after it is a search; "notes.md/" or "x.md:8080" stays an address.
+    let bare = !s.contains(['/', '?', '#']) && !s.contains(':');
+    ok_chars && ((tld.chars().all(|c| c.is_ascii_alphabetic()) && tld.len() >= 2 && !(bare && is_file_name(host))) || is_ipv4(host))
 }
 
 fn search(search_url: &str, q: &str) -> String {
