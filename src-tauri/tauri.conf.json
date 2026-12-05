@@ -547,6 +547,22 @@
         "create": false
       },
       {
+        "label": "lensmenu",
+        "title": "Lens menu",
+        "url": "index.html?surface=lensmenu",
+        "width": 248,
+        "height": 364,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": false,
+        "shadow": false,
+        "visible": false,
+        "focus": true,
+        "create": false
+      },
+      {
         "label": "dashboard",
         "title": "Lens Dashboard",
         "url": "index.html?surface=dashboard",

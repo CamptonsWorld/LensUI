@@ -143,7 +143,9 @@ Ten rules. When a case isn't covered below, the principle decides it. Each one h
 
 ### 3.8 Where Lens Magic and Lens Browser live
 
-- **Lens Magic has three doors, and only three:** the **Lens orb on the Top Bar**, its **keyboard
+- **Lens Magic has three doors, and only three:** the **Lens orb on the Top Bar** (since
+  2026-12-04 it sits at the far left: a click opens the Dashboard, whose first line is Ask Lens; a
+  right-click opens the Lens menu, which has Ask Lens too; docs/plans/lens-menu.md), its **keyboard
   shortcut**, and **inside Lens Browser**. The Dock never carries a Magic button, sparkle or drop
   target of its own (removed 2026-12-02 at Campton's ask: "It's supposed to just be the orb at the
   top or through a key command or within the browsers"). Ask in the Dock's search field (Tab) and

@@ -1,5 +1,4 @@
-import { LensMagicButton } from "../lensmagic/LensMagicButton";
-import "../lensmagic/lensMagicButton.css";
+import { LensOrbButton } from "../topbar/LensOrbButton";
 import { searchStep, isExpanded, type SearchPhase, type SearchEvent } from "../topbar/searchMachine";
 import { MiniPlayer } from "../music/MiniPlayer";
 import { useMiniPlacement } from "../music/useMiniPlacement";
@@ -44,7 +43,6 @@ import { RemotePill } from "../music/RemotePill";
 import { MobilePill } from "../mobile/MobilePill";
 import "./TopBarSurface.css";
 import { haloAllowed, useTopbarClickThrough } from "../topbar/clickThrough";
-import { TopBarDashboardButton } from "../dashboard/TopBarDashboardButton";
 import { oops } from "../ui/oops";
 import { dockEdgeClasses, dockFinishClasses } from "../dock/finishes";
 import "../dock/finishes.css";
@@ -173,6 +171,8 @@ export const TopBarSurface: React.FC = () => {
     <div className={`topbar-wrapper ${!visible ? "is-hidden" : ""} ${isFloating ? "is-floating" : ""}`}>
       <header ref={barRef} data-guide-id="topbar" className={`topbar ${searchOpen ? "is-search-expanded" : ""} ${dockFinishClasses(config.dock?.finish)} ${dockEdgeClasses(config.dock?.edge)}`} style={{ height: barHeight }}>
       <div className="topbar-left">
+        {/* The Lens orb: click for your Dashboard, right-click for the Lens menu (docs/plans/lens-menu.md). */}
+        <LensOrbButton />
         <button
           type="button"
           className="topbar-icon-btn"
@@ -306,8 +306,6 @@ export const TopBarSurface: React.FC = () => {
       </div>
 
       <div className="topbar-right">
-        {/* Magic Dashboard (renders nothing while magicWaves.dashboard is off; docs/plans/MAGIC_WAVES.md). */}
-        <TopBarDashboardButton config={config} />
         {/* Music mini player (shows only while something plays; docs/MUSIC.md §3). */}
         {musicMini === "topbar" && <MiniPlayer variant="topbar" onOpen={() => invoke("open_surface", { label: "nowplaying" }).catch(logFail("Top Bar", "open Now Playing"))} />}
         {/* "Approve N actions" (shows only when an AI app is waiting; docs/CLAUDE_CONTROL.md §3). */}
@@ -318,8 +316,6 @@ export const TopBarSurface: React.FC = () => {
         <LowSpacePill />
         {/* "Restart to update" (only while a Lens update is available or ready; docs/RELEASING.md). */}
         <UpdatePill />
-        {/* Lens Magic: help and actions for what's on screen (docs/LENS_MAGIC.md). Replaced the "?" in 0.6. */}
-        <LensMagicButton />
         <div
           className={`topbar-search-well ${searchOpen ? "is-open" : ""}`}
           data-opens="palette"

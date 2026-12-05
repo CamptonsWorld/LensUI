@@ -42,11 +42,11 @@ describe("Magic flags", () => {
     expect(block).toContain("mouse_hold_ms: 400");
   });
 
-  test("nothing outside the preview mounts Magic UI, and the Dashboard window only opens with its flag on", () => {
-    // With every flag off nothing new may appear: the entry points are the Tester-only preview
-    // section, the Top Bar button (renders nothing while its flag is off), Command's /dashboard
-    // (offered only when Rust says the flag is on) and the Dashboard surface route, whose window is
-    // built only by open_dashboard, which refuses while the flag is off.
+  test("nothing outside the preview mounts Magic UI, and the Dashboard window is built only when opened", () => {
+    // With every flag off no Magic lane may appear: the entry points are the Tester-only preview
+    // section, Command's /dashboard and the Dashboard surface route. Since docs/plans/lens-menu.md
+    // the Top Bar's Lens orb opens the Dashboard (your apps and widgets) whatever the flags say;
+    // its Magic lanes still show only while magicWaves.dashboard is on (showLanes).
     const src = join(import.meta.dir, "..");
     const users: string[] = [];
     const walk = (dir: string) => {
@@ -66,13 +66,11 @@ describe("Magic flags", () => {
     expect(users.filter((u) => !allowed.has(u.replace(/\\/g, "/")))).toEqual([]);
     const lib = readFileSync(join(import.meta.dir, "../../src-tauri/src/lib.rs"), "utf8");
     expect(lib).not.toMatch(/magic_waves::\w+::\w+\s*,/); // no commands registered from the scaffold
-    // The Dashboard window: built only by show_dashboard (reached only from open_dashboard, after the
-    // flag check) or by on_flag_changed when the flag has just been turned on; nothing at start-up
-    // (setup, watcher, tray) creates or opens it.
+    // The Dashboard window: built only by show_dashboard (reached only from open_dashboard) or by
+    // on_flag_changed when the flag has just been turned on; nothing at start-up (setup, watcher,
+    // tray) creates or opens it.
     const dash = readFileSync(join(import.meta.dir, "../../src-tauri/src/commands/dashboard.rs"), "utf8");
-    const open = dash.slice(dash.indexOf("pub(crate) fn open_dashboard"), dash.indexOf("fn show_dashboard"));
-    expect(open.indexOf("if !enabled(")).toBeGreaterThan(-1);
-    expect(open.indexOf("if !enabled(")).toBeLessThan(open.indexOf("show_dashboard("));
+    expect(readFileSync(join(import.meta.dir, "../dashboard/DashboardWindow.tsx"), "utf8")).toContain("showLanes={flags.dashboard}");
     expect(dash.match(/show_dashboard\(/g)?.length).toBe(2); // the definition and open_dashboard's call
     const calls = [...dash.matchAll(/ensure_window\((app|&a)\)/g)];
     expect(calls.length).toBe(2);

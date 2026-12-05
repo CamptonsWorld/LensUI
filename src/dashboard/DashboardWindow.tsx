@@ -1,8 +1,9 @@
-// The Magic Dashboard window (surface "dashboard"; docs/plans/MAGIC_WAVES.md §4, wave M1).
-// Opened by the Top Bar button or Command, only while magicWaves.dashboard is on. Each open reads
-// Lens's own data once (Messages, Feeds, the calendar, the Shelf, now playing) and builds the
-// lanes and the context strip; nothing is read in between and nothing goes over the network.
-// Closes on ×, Esc, a second press of the button, or when another app takes the focus.
+// The Dashboard window (surface "dashboard"; docs/DASHBOARD.md, docs/plans/lens-menu.md).
+// Opened by a click on the Top Bar's Lens orb, or from Command. On top: Ask Lens, your apps and
+// your widgets (DashboardHome); "Add apps" opens Lens Browser on the Lens Store. While
+// magicWaves.dashboard is on, the Magic lanes sit underneath: each open reads Lens's own data once
+// (Messages, Feeds, the calendar, the Shelf, now playing); nothing goes over the network.
+// Closes on ×, Esc, a second press of the orb, or when another app takes the focus.
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -20,6 +21,14 @@ import { WidgetsLane } from "../widgets/WidgetsLane";
 import { XLane } from "../widgets/XLane";
 import { EMPTY_STORE, WIDGETS_CHANGED, widgetsApi, type WidgetStore } from "../widgets/api";
 import { askText } from "./ask";
+import { DashboardHome } from "./DashboardHome";
+import { homeApps, type HomeApp } from "./home";
+import { CORE_APPS, iconUrl, type CoreAppId } from "../coreapps/registry";
+import { PluginSlot } from "../components/PluginSlot";
+import { PLUGINS_CHANGED_EVENT, type PluginInfo } from "../plugins/types";
+import { installedApps, loadCatalog, openApp } from "../apps/api";
+import { installedIcon } from "../apps/media";
+import { openStoreInBrowser, type StoreSection } from "../shell/openStore";
 import { logFail, quiet, retryOnce } from "../failsafe/calls";
 
 export const OPEN_EVENT = "lens://dashboard-open";
@@ -66,6 +75,59 @@ export function runCardAction(a: CardAction): void {
 }
 
 const hideSoon = (reason: string) => void setTimeout(() => void hide(reason), 60);
+
+/** An installed program's own icon, once Lens has read it (never a letter tile). */
+const StoreIcon: React.FC<{ id: string }> = ({ id }) => {
+  const [src, setSrc] = useState<string | null>(null);
+  useEffect(() => {
+    let on = true;
+    void installedIcon(id).then((v) => on && setSrc(v));
+    return () => {
+      on = false;
+    };
+  }, [id]);
+  return src ? <img src={src} alt="" draggable={false} /> : <span className="mdh-app-blank" />;
+};
+
+const appIcon = (a: HomeApp) => {
+  if (a.kind === "store") return <StoreIcon id={a.id} />;
+  const core = CORE_APPS.find((c) => c.id === a.id);
+  return core ? <img src={iconUrl(core)} alt="" draggable={false} /> : null;
+};
+
+function openHomeApp(a: HomeApp): void {
+  const run = a.kind === "lens" ? openCoreApp(a.id as CoreAppId) : openApp(a.id);
+  void run.catch(logFail("Dashboard", `open ${a.name}`));
+  hideSoon("opened an app");
+}
+
+function addFromStore(section: StoreSection): void {
+  void openStoreInBrowser(section).catch(logFail("Dashboard", "open the Lens Store"));
+  hideSoon("opened the Lens Store");
+}
+
+/** The apps and the widget count, read again on every open. */
+function useHome(seq: number) {
+  const [apps, setApps] = useState<HomeApp[]>(() => homeApps(CORE_APPS, [], {}));
+  const [widgetCount, setWidgetCount] = useState(0);
+  useEffect(() => {
+    let on = true;
+    void Promise.all([loadCatalog(), installedApps()]).then(([catalog, installed]) => {
+      if (on) setApps(homeApps(CORE_APPS, catalog.apps, installed));
+    });
+    const count = () =>
+      invoke<PluginInfo[]>("list_plugins_cmd")
+        .then((l) => on && setWidgetCount((l ?? []).filter((p) => p.enabled && p.manifest?.slot === "widgets").length))
+        .catch(() => on && setWidgetCount(0));
+    void count();
+    const un = listen(PLUGINS_CHANGED_EVENT, () => void count());
+    return () => {
+      on = false;
+      void un.then((f) => f()).catch(quiet);
+    };
+  }, [seq]);
+  return { apps, widgetCount };
+}
 
 /** The empty lanes' buttons. Lanes without one keep a disabled button. */
 const EMPTY_ACTIONS: Partial<Record<LaneId, () => void>> = {
@@ -139,10 +201,7 @@ export const DashboardWindow: React.FC = () => {
     return () => void un.then((f) => f());
   }, [refresh, markOpened]);
 
-  // Turning the flag off closes the window; turning learning off forgets what it learned.
-  useEffect(() => {
-    if (config && !flags.dashboard) void hide("the Magic Dashboard was turned off");
-  }, [config, flags.dashboard]);
+  // Turning learning off forgets what it learned.
   useEffect(() => {
     if (!flags.learn) {
       clearOpens();
@@ -173,9 +232,26 @@ export const DashboardWindow: React.FC = () => {
     };
   }, []);
 
+  const home = useHome(seq);
+
   return (
     <div className="mdb-window" data-seq={seq}>
       <DashboardSurface
+        showLanes={flags.dashboard}
+        home={
+          <DashboardHome
+            apps={home.apps}
+            icon={appIcon}
+            onOpenApp={openHomeApp}
+            onAsk={() => {
+              void invoke("toggle_lens_magic", { anchorX: null }).catch(logFail("Dashboard", "open Lens Magic"));
+              hideSoon("Ask Lens");
+            }}
+            onAddApps={() => addFromStore("apps")}
+            onAddWidgets={() => addFromStore("plugins")}
+            widgets={home.widgetCount > 0 ? <PluginSlot slot="widgets" /> : null}
+          />
+        }
         flags={{ widgets: flags.widgets, learn: flags.learn }}
         layout={layout}
         cards={cards}

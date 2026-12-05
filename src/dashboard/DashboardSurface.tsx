@@ -30,6 +30,10 @@ export interface DashboardProps {
   /** Lanes that draw themselves (Widgets, X); return null to show cards as usual. */
   renderLane?: (lane: LaneId) => React.ReactNode | null;
   onClose?: () => void;
+  /** The home on top (Ask Lens, your apps, your widgets: DashboardHome). */
+  home?: React.ReactNode;
+  /** The Magic lanes and their layouts (magicWaves.dashboard). Default on, as before. */
+  showLanes?: boolean;
 }
 
 export const DashboardSurface = ({
@@ -46,6 +50,8 @@ export const DashboardSurface = ({
   onCardAsk,
   renderLane,
   onClose,
+  home,
+  showLanes = true,
 }: DashboardProps) => {
   const [state, dispatch] = useReducer(reduce, undefined, () => ({ ...initialState({ layout, learn: flags.learn }), opens: flags.learn ? opens ?? {} : {} }));
   useEffect(() => dispatch({ type: "cards", cards: cards ?? [] }), [cards]);
@@ -87,7 +93,7 @@ export const DashboardSurface = ({
           <LensCloud />
         </span>
         <h1 className="mdb-title">Dashboard</h1>
-        <div className="mdb-layouts" role="radiogroup" aria-label="Layout" onKeyDown={onLayoutKey}>
+        {showLanes && <div className="mdb-layouts" role="radiogroup" aria-label="Layout" onKeyDown={onLayoutKey}>
           {LAYOUTS.map((l) => (
             <button
               key={l.id}
@@ -102,7 +108,7 @@ export const DashboardSurface = ({
               {l.label}
             </button>
           ))}
-        </div>
+        </div>}
         {onClose && (
           <button type="button" className="mdb-close" aria-label="Close" onClick={onClose}>
             <X size={14} aria-hidden />
@@ -110,7 +116,9 @@ export const DashboardSurface = ({
         )}
       </header>
       <ContextStrip items={shownStrip} />
-      <div className="mdb-lanes">
+      <div className="mdb-body">
+      {home}
+      {showLanes && <div className="mdb-lanes">
         {lanes.map((l) => (
           <Lane
             key={l.id}
@@ -134,8 +142,9 @@ export const DashboardSurface = ({
             body={renderLane?.(l.id) ?? undefined}
           />
         ))}
+      </div>}
       </div>
-      <footer className="mdb-foot">
+      {showLanes && <footer className="mdb-foot">
         {flags.widgets ? "Everything here comes from Lens on this PC. Widgets fetch only from the sites you approved (see Sources)." : "Everything here comes from Lens on this PC and stays here."}
         {flags.learn ? (
           <>
@@ -145,7 +154,7 @@ export const DashboardSurface = ({
             </button>
           </>
         ) : null}
-      </footer>
+      </footer>}
     </section>
   );
 };
