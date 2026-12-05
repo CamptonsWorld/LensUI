@@ -198,6 +198,25 @@ fn appearance_and_ai_settings_are_repaired() {
     let a = &s.settings.appearance;
     assert_eq!((a.scheme.as_str(), a.accent.clone(), a.dither, a.tabs_layout.as_str()), ("auto", None, 100, "vertical"));
     assert!(!s.settings.ai.enabled, "the AI switch is the user's choice");
+    s.settings.ai.engine = "skynet".into();
+    s.repair_settings();
+    assert_eq!(s.settings.ai.engine, "", "an unknown browser AI follows Lens Magic");
+    s.settings.ai.engine = "gemini".into();
+    s.repair_settings();
+    assert_eq!(s.settings.ai.engine, "gemini");
+}
+
+#[test]
+fn newtab_hidden_sites_are_cleaned_and_capped() {
+    let mut s = state();
+    s.settings.appearance.newtab_hidden = vec!["WWW.Example.com".into(), "example.com".into(), "".into(), "bad host!".into(), "localhost:3000".into()];
+    s.repair_settings();
+    assert_eq!(s.settings.appearance.newtab_hidden, vec!["example.com".to_string(), "localhost:3000".to_string()]);
+    s.settings.appearance.newtab_hidden = (0..100).map(|i| format!("site{i}.com")).collect();
+    s.repair_settings();
+    assert_eq!(s.settings.appearance.newtab_hidden.len(), super::model::NEWTAB_HIDDEN_CAP);
+    let old: super::model::Appearance = serde_json::from_str(r#"{"scheme":"dark"}"#).unwrap();
+    assert!(old.newtab_hidden.is_empty(), "settings saved before the field load with nothing hidden");
 }
 
 #[test]
@@ -437,4 +456,51 @@ fn window_frame_defaults_to_unified_and_is_repaired() {
     assert_eq!(s.settings.appearance.frame, "windows", "the Windows title bar stays when picked");
     let old: super::model::Appearance = serde_json::from_str(r#"{"scheme":"dark"}"#).unwrap();
     assert_eq!(old.frame, "unified", "settings saved before the frame existed get the new default");
+}
+
+#[test]
+fn spaces_take_a_new_name_and_colour() {
+    let mut s = state();
+    let work = s.add_space("Work");
+    s.set_space(&work, "  Client work  ", Some("#3A7BFF")).unwrap();
+    let sp = s.spaces.iter().find(|x| x.id == work).unwrap();
+    assert_eq!(sp.name, "Client work");
+    assert_eq!(sp.color.as_deref(), Some("#3a7bff"));
+    // A blank name keeps the old one; no colour clears it.
+    s.set_space(&work, "   ", None).unwrap();
+    let sp = s.spaces.iter().find(|x| x.id == work).unwrap();
+    assert_eq!(sp.name, "Client work");
+    assert_eq!(sp.color, None);
+    assert!(s.set_space(&work, "x", Some("red")).is_err());
+    assert!(s.set_space(&work, "x", Some("#12345g")).is_err());
+    assert!(s.set_space("nope", "x", None).is_err());
+}
+
+#[test]
+fn search_suggestions_are_off_by_default_and_only_for_known_engines() {
+    assert!(!BrowserSettings::default().search_suggest);
+    let old: BrowserSettings = serde_json::from_value(serde_json::json!({
+        "sleepAfterMin": 15, "maxLiveTabs": 6, "searchUrl": "https://duckduckgo.com/?q={q}",
+        "blockTrackers": true, "lensContextMenu": true, "defaultZoom": 1.0
+    }))
+    .unwrap();
+    assert!(!old.search_suggest, "settings saved before the switch existed keep suggestions off");
+    assert_eq!(suggest_endpoint("https://duckduckgo.com/?q={q}"), Some("https://duckduckgo.com/ac/?q={q}&type=list"));
+    assert!(suggest_endpoint("https://www.google.com/search?q={q}").unwrap().starts_with("https://suggestqueries.google.com/"));
+    assert!(suggest_endpoint("https://search.brave.com/search?q={q}").is_some());
+    assert_eq!(suggest_endpoint("https://intranet.example/search?q={q}"), None);
+    assert_eq!(suggest_endpoint("not a url"), None);
+    assert!(suggest_allowed("https://duckduckgo.com/ac/?q=cats&type=list"));
+    assert!(!suggest_allowed("http://duckduckgo.com/ac/?q=cats"));
+    assert!(!suggest_allowed("https://evil.example/?q=duckduckgo.com"));
+}
+
+#[test]
+fn parses_the_common_suggest_reply_shapes() {
+    assert_eq!(parse_suggestions(r#"["cat", ["cats", "cat videos"]]"#, 6), vec!["cats", "cat videos"]);
+    assert_eq!(parse_suggestions(r#"[{"phrase":"cats"},{"phrase":"cat food"}]"#, 6), vec!["cats", "cat food"]);
+    assert_eq!(parse_suggestions(r#"{"query":"cat","suggestions":["cats"]}"#, 6), vec!["cats"]);
+    assert_eq!(parse_suggestions(r#"["cat", ["a","b","c"]]"#, 2), vec!["a", "b"]);
+    assert!(parse_suggestions("<html>", 6).is_empty());
+    assert!(parse_suggestions(r#"{"error":1}"#, 6).is_empty());
 }

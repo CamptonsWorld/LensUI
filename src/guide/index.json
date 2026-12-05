@@ -4905,7 +4905,7 @@
    "id": "card.ai.browsercard",
    "kind": "card",
    "title": "Lens Browser",
-   "text": "Spaces, vertical tabs, the Lens right-click menu, YouTube transcripts, and Lens on every page to explain, compare or fill things in. It keeps its own sign-ins, separate from your main browser, and nothing syncs. Lens Browser · Sleep tabs after · Tabs awake at most · Search with · Lens blocks ads and trackers · Site icons · Lens right-click menu on pages · Hold right-click for Magic. Browser. Settings › Lens Magic › Lens Browser",
+   "text": "Spaces, vertical tabs, the Lens right-click menu, YouTube transcripts, and Lens on every page to explain, compare or fill things in. It keeps its own sign-ins, separate from your main browser, and nothing syncs. Lens Browser · Sleep tabs after · Tabs awake at most · Search with · Search suggestions as you type · Lens blocks ads and trackers · Site icons · Lens right-click menu on pages. Browser. Settings › Lens Magic › Lens Browser",
    "path": [
     "Settings",
     "Lens Magic",
@@ -4964,7 +4964,7 @@
    "id": "setting.ai.browsercard.search-with",
    "kind": "setting",
    "title": "Search with",
-   "text": "Filters what pages load (scripts, images, frames) with EasyList and EasyPrivacy, downloaded from easylist.to and refreshed weekly, plus Lens's own short list. Only Lens Browser's tabs are affected. Turn it off for one site with the shield in the address bar.",
+   "text": "For the address bar and the new-tab page. Answers, history and sites come first.",
    "path": [
     "Settings",
     "Lens Magic",
@@ -4976,6 +4976,26 @@
     "tab": "ai",
     "card": "BrowserCard",
     "label": "Search with",
+    "section": "browser"
+   },
+   "source": "src/components/BrowserCard.tsx"
+  },
+  {
+   "id": "setting.ai.browsercard.search-suggestions-as-you-type",
+   "kind": "setting",
+   "title": "Search suggestions as you type",
+   "text": "On: what you type in the address bar goes to as you type. Off: Lens doesn't connect to it until you press Enter. Answers, history and sites work either way.",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Lens Browser",
+    "Search suggestions as you type"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "BrowserCard",
+    "label": "Search suggestions as you type",
     "section": "browser"
    },
    "source": "src/components/BrowserCard.tsx"
@@ -11081,7 +11101,7 @@
    "id": "doc.dashboard.0",
    "kind": "doc",
    "title": "Dashboard",
-   "text": "Status: on for everyone since 2026-12-04 (plans/lens-menu.md). A click on the Lens orb at the far left of the Top Bar opens it as a slim panel down the left edge: Ask Lens , Apps (Lens's own apps, then apps from the Lens Store on this PC), Widgets (the plugins you added from the store) and Add apps / Add widgets , which open Lens Browser on the Lens Store. The Magic lanes below are still M2 , off by default ( magicWaves.dashboard ; widgets and X also need magicWaves.widgets ); while that flag is on they sit under the home. Plan and decisions for the lanes: plans/MAGIC WAVES.md. The rest of this page is about the Magic lanes. One slim Lens surface for what matters now: Inbox , Feeds , Today , Shelf , Widgets , X and Now playing , in three layouts ( Glance , Focus , Board ), with a one-line context strip built when it opens.",
+   "text": "Status: Lens Home, since 2026-12-05 (plans/lens-home.md; the orb itself: plans/lens-menu.md). A click on the Lens orb at the far left of the Top Bar opens the Dashboard full screen in frosted Obsidian (Windows acrylic under a dark tint; solid Obsidian when Windows doesn't apply it). A left rail like Lens Browser's holds Ask Lens , Home , Apps , Widgets and Lens Store , with Lens Browser and Settings at the foot. Home shows the time and date, five built-in widgets (Today, Music, Batteries, Notes, Clock), widgets added from the store, and your first apps. Apps lists every app with Find an app . Add apps and Add widgets open the Lens Store right there, inside the Home. The Magic lanes are still M2 , off by default ( magicWaves.dashboard ; widgets and X also need magicWaves.widgets ); while that flag is on they sit at the bottom of Home under \"Today on this PC\". Plan and decisions for the la",
    "path": [
     "Docs",
     "Dashboard"
@@ -11250,7 +11270,7 @@
    "id": "doc.dashboard.10",
    "kind": "doc",
    "title": "Dashboard: Code",
-   "text": "Piece Where --- --- Flags src/magicwaves/flags.ts , Rust config::MagicWavesConfig Model (lanes, layouts, learning, context strip) src/dashboard/store.ts Window, sources, saved layout and counts src/dashboard/DashboardWindow.tsx , sources.ts , memory.ts ; Rust commands/dashboard.rs Command phrases src/dashboard/command.ts Shell src/dashboard/DashboardSurface.tsx , Lane.tsx , ContextStrip.tsx , dashboard.css Top Bar button src/dashboard/TopBarDashboardButton.tsx Widgets src/widgets/format.ts (card subset, feed reader), AdaptiveCard.tsx , gallery.ts , WidgetsLane.tsx , api.ts , widgets.css ; Rust magic waves/widgets.rs (store, rules, fetch), commands/widgets.rs X lane src/widgets/XLane.tsx ; CSP frame-src in tauri.conf.json Ask about this src/dashboard/ask.ts Layout store Rust magic waves/dashboard.rs Tests src/ tests /magicWaves.test.ts , src/ tests /dashboardM1.test.ts , src/ tests /widge",
+   "text": "Piece Where --- --- Flags src/magicwaves/flags.ts , Rust config::MagicWavesConfig Model (lanes, layouts, learning, context strip) src/dashboard/store.ts Window, sources, saved layout and counts src/dashboard/DashboardWindow.tsx , sources.ts , memory.ts ; Rust commands/dashboard.rs Command phrases src/dashboard/command.ts Lens Home (rail, sections, widgets, store) src/dashboard/LensHome.tsx , lensHome.css , home.ts Lanes shell src/dashboard/DashboardSurface.tsx ( embedded inside Lens Home), Lane.tsx , ContextStrip.tsx , dashboard.css Top Bar orb src/topbar/LensOrbButton.tsx Widgets src/widgets/format.ts (card subset, feed reader), AdaptiveCard.tsx , gallery.ts , WidgetsLane.tsx , api.ts , widgets.css ; Rust magic waves/widgets.rs (store, rules, fetch), commands/widgets.rs X lane src/widgets/XLane.tsx ; CSP frame-src in tauri.conf.json Ask about this src/dashboard/ask.ts Layout store Rust ",
    "path": [
     "Docs",
     "Dashboard",
@@ -12227,7 +12247,7 @@
    "id": "doc.lens-browser.4",
    "kind": "doc",
    "title": "Lens Browser: Privacy: what Lens Browser sends",
-   "text": "The pages you open talk to their own sites, as in any browser. Lens Browser itself sends only this, and nothing else (no telemetry, no history, no page text): What To When Turn it off --- --- --- --- Ad and tracker filter lists (EasyList, EasyPrivacy) easylist.to Once a week, only while \"Lens blocks ads and trackers\" is on; a failed download waits 6 hours Settings › Lens Browser › Lens blocks ads and trackers Site icons the site you visited (its /favicon.ico or its own icon on the same site) Once per site, refreshed after 30 days Settings › Lens Browser › Site icons Update check github.com (Lens releases) As set in Settings › About, for all of Lens Settings › About Every request Lens Browser's own code makes goes through one function ( browser/net.rs ): HTTPS only, redirects checked, nothing on this PC or the local network, size caps, no cookies. Settings › Lens Browser › Privacy lists w",
+   "text": "The pages you open talk to their own sites, as in any browser. Lens Browser itself sends only this, and nothing else (no telemetry, no history, no page text): What To When Turn it off --- --- --- --- Ad and tracker filter lists (EasyList, EasyPrivacy) easylist.to Once a week, only while \"Lens blocks ads and trackers\" is on; a failed download waits 6 hours Settings › Lens Browser › Lens blocks ads and trackers Site icons the site you visited (its /favicon.ico or its own icon on the same site) Once per site, refreshed after 30 days Settings › Lens Browser › Site icons Update check github.com (Lens releases) As set in Settings › About, for all of Lens Settings › About Search suggestions (what you type in the address bar) the search engine you picked, at its suggest address As you type, only while \"Search suggestions as you type\" is on (off by default) Settings › Lens Browser › Search sugges",
    "path": [
     "Docs",
     "Lens Browser",
@@ -12431,7 +12451,7 @@
    "id": "doc.lens-browser.17",
    "kind": "doc",
    "title": "Lens Browser: Make it yours",
-   "text": "Settings › (gear in the sidebar) › Make it yours: a 2D accent field (x = hue, y = vivid → deep; arrow keys move it), Auto / Light / Dark, six two-tone presets, Dither and Grain (0–100), tabs tab position vertical / horizontal with five horizontal styles (Curved, Joined, Compact, Dynamic, Merged; src/browser/tabModes.ts ), density compact / comfortable, typeface Lens / System / Mono / Serif, Reset, and Customise (opens Lens Theme & Look). Stored in settings.appearance .",
+   "text": "Settings (the gear in the foot of the left pane, full screen) › Appearance, once called Make it yours: a 2D accent field (x = hue, y = vivid → deep; arrow keys move it), Auto / Light / Dark, six two-tone presets, Dither and Grain (0–100), tabs tab position vertical / horizontal with five horizontal styles (Curved, Joined, Compact, Dynamic, Merged; src/browser/tabModes.ts ), density compact / comfortable, typeface Lens / System / Mono / Serif, Reset, and Customise (opens Lens Theme & Look). Stored in settings.appearance .",
    "path": [
     "Docs",
     "Lens Browser",
@@ -12465,7 +12485,7 @@
    "id": "doc.lens-browser.19",
    "kind": "doc",
    "title": "Lens Browser: AI only if you want it / Free, bring your own model",
-   "text": "settings.ai : a master switch plus Agent in new tabs, Page summaries, Ask in address bar and Transcripts. With the master off: the Ask and Transcript panels, approve pill, the reader view's Summarise and Ask buttons (the reader view itself is local and stays), Ask-on-Find, Glance summaries and every AI item in the page's right-click menu are hidden; \"ask …\" in the address bar becomes a web search; and browser agent act refuses to run. The provider row lists what ai status reports (offline commands, local models, Claude, OpenAI-compatible endpoints) with no tiers, and links to Settings › AI & Command.",
+   "text": "settings.ai : a master switch plus Lens in new tabs, Page summaries, Ask in address bar and Transcripts. With the master off: the Ask and Transcript panels, approve pill, the reader view's Summarise and Ask buttons (the reader view itself is local and stays), Ask-on-Find, Glance summaries and every AI item in the page's right-click menu are hidden; \"ask …\" in the address bar becomes a web search; and browser agent act refuses to run. Below it, AiHookups.tsx (plan: plans/browser-ai-hookups.md): - Use your AI : one row each for Lens (a model on this PC), Claude, ChatGPT and Gemini. settings.ai.engine holds the browser's pick ( \"\" follows Lens Magic); the Ask panel sends it as per-ask overrides ( provider , cloud preset , claude via: \"key\" ), so the rest of Lens keeps its own pick. Keys go to Lens's sealed store ( ai set secret ). Picking a cloud row turns Lens Magic on if it was off and mo",
    "path": [
     "Docs",
     "Lens Browser",
@@ -12533,7 +12553,7 @@
    "id": "doc.lens-browser.23",
    "kind": "doc",
    "title": "Lens Browser: AAA pass",
-   "text": "The feature map, what waits and why, and the real-hardware test list are in BROWSER AAA.md. In short, this pass added: Tab switching by keyboard, duplicate tab, a close button and arrow keys on the horizontal strip. Address suggestions from open tabs, bookmarks, history and search, with arrow keys. Back and forward that are only enabled when there is somewhere to go; a loading mark and Stop. Zoom in, out and reset, remembered per site. Find with previous and next. A new-tab page (most visited, bookmarks, recently closed) and Lens's own page when a site fails to load. History with search, days, remove one and clear; downloads that survive a restart. Import item by item, with a receipt so an import can be removed in one step. New commands: browser tab duplicate , browser history remove , browser downloads clear , browser import items , browser import receipts , browser import undo . browse",
+   "text": "The feature map, what waits and why, and the real-hardware test list are in BROWSER AAA.md. In short, this pass added: Tab switching by keyboard, duplicate tab, a close button and arrow keys on the horizontal strip. Address suggestions from open tabs, bookmarks, history and search, with arrow keys. Back and forward that are only enabled when there is somewhere to go; a loading mark and Stop. Zoom in, out and reset, remembered per site. Find with previous and next. A new-tab page: a big Lens orb and wordmark, an inlaid search, one \"Most used\" row (the sites you visit most, topped up with bookmarks; hide any of them), Reopen chips for closed tabs and the Dashboard's widgets (docs/plans/new-tab.md). Lens's own page when a site fails to load. History with search, days, remove one and clear; downloads that survive a restart. Import item by item, with a receipt so an import can be removed in o",
    "path": [
     "Docs",
     "Lens Browser",
@@ -18596,7 +18616,7 @@
    "id": "doc.network.1",
    "kind": "doc",
    "title": "Every network address in Lens: Lens connects to these",
-   "text": "Host What When --- --- --- accounts.google.com Sign in to YouTube subscriptions (Feeds) Only when you connect YouTube in Feeds accounts.spotify.com Connect Spotify Only when you connect Spotify with your own app ID api.anthropic.com Claude as your AI provider Only with your own key and an AI privacy mode that allows it; sends the prompt and the context shown api.coingecko.com Crypto prices widget Only for a crypto widget you approved api.frankfurter.app Currency rates in Lens Calculator Only when you convert a currency api.github.com Lens Apps release info; GitHub release widget When Lens Apps checks an app, or a GitHub widget you added refreshes api.groq.com Groq as your AI provider (Lens Magic, your own key) Only when you pick it as Lens Magic's AI, add your own key, and the AI privacy mode allows cloud; sends the prompt and the context shown api.mistral.ai Mistral as your AI provider ",
+   "text": "Host What When --- --- --- ac.ecosia.org Search suggestions from your search engine (Lens Browser address bar) Only with Search suggestions as you type turned on in Lens Browser settings (off by default), and only for the engine you picked; what you type in the address bar is sent accounts.google.com Sign in to YouTube subscriptions (Feeds) Only when you connect YouTube in Feeds accounts.spotify.com Connect Spotify Only when you connect Spotify with your own app ID api.anthropic.com Claude as your AI provider Only with your own key and an AI privacy mode that allows it; sends the prompt and the context shown api.bing.com Search suggestions from your search engine (Lens Browser address bar) Only with Search suggestions as you type turned on in Lens Browser settings (off by default), and only for the engine you picked; what you type in the address bar is sent api.coingecko.com Crypto price",
    "path": [
     "Docs",
     "Every network address in Lens",
@@ -18613,7 +18633,7 @@
    "id": "doc.network.2",
    "kind": "doc",
    "title": "Every network address in Lens: Opened only when you click (in your browser or Lens Browser)",
-   "text": "Host What When --- --- --- aistudio.google.com Get a Google Gemini API key When you click app.element.io Messages hub web app When you open it app.slack.com Messages hub web app When you open it bsky.app Bluesky post links When you open a post campton.live Settings › Help & Feedback › About Lens: the founder's website Only when you click the campton.live button camptonsworld.github.io Lens website When you click chat.google.com Messages hub web app When you open it claude.ai Open Claude When you click code.claude.com Connect Claude: Claude Code docs and Anthropic's policy on Claude plans When you click console.anthropic.com Get a Claude API key When you click console.groq.com Get a Groq API key When you click console.mistral.ai Get a Mistral API key When you click developer.spotify.com Make a Spotify app ID When you click discord.com Messages hub web app When you open it duckduckgo.com S",
+   "text": "Host What When --- --- --- aistudio.google.com Get a Google Gemini API key When you click app.element.io Messages hub web app When you open it app.slack.com Messages hub web app When you open it bsky.app Bluesky post links When you open a post campton.live Settings › Help & Feedback › About Lens: the founder's website Only when you click the campton.live button camptonsworld.github.io Lens website When you click chat.google.com Messages hub web app When you open it claude.ai Open Claude When you click code.claude.com Connect Claude: Claude Code docs and Anthropic's policy on Claude plans When you click console.anthropic.com Get a Claude API key When you click console.groq.com Get a Groq API key When you click console.mistral.ai Get a Mistral API key When you click developer.mozilla.org !bang shortcuts in the Lens Browser address bar (\"!yt cats\") Only when you type that bang and press Ent",
    "path": [
     "Docs",
     "Every network address in Lens",

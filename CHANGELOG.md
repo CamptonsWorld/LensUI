@@ -14,6 +14,12 @@ up and migrates `%APPDATA%\LensUI` where it can.
   live from GitHub. New reports are sorted by area as they land, and a dashboard issue is rewritten
   every morning. Nothing is sent until you press a button. In Lens, the bug button at the top right of Settings
   opens Report a problem from any page.
+- **A full-screen Dashboard.** A click on the Lens orb now opens your Dashboard full screen, in
+  frosted Obsidian. The left rail works like Lens Browser's: Ask Lens, Home, Apps, Widgets and the Lens
+  Store, with Lens Browser and Settings at the bottom. Home shows the time, five widgets (Today,
+  Music, Batteries, Notes and a clock) and your apps. Apps lists every app with a search box. Add
+  apps and Add widgets open the Lens Store right inside the Dashboard. Right-click the orb for the same
+  Lens menu as before. Not yet checked on a real PC.
 - **The Lens orb moved to the top left.** Click it for your Dashboard: Ask Lens, your apps and
   your widgets, with Add apps and Add widgets taking you to the Lens Store in Lens Browser.
   Right-click it for the Lens menu: About Lens, Settings, Lens Store, Ask Lens, Force quit, Sleep,

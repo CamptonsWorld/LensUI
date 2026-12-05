@@ -88,7 +88,7 @@ Everything Lens is and can do, written for AI agents: Lens Magic itself, Claude 
 | **Setup** | First run: Make your desktop, Lens Browser welcome | First run; Settings › About & Testing › Setup | `src/setup/` |
 | **Tester Hub** | Testing tools and checklists | Tray or Settings › About & Testing | `src/tester/` |
 | **Desktop pet** (in PR 22, not on main yet) | A pixel pet on the desktop that shows what Lens Magic is doing; five levels Off · Resting · Passive · Lively · Showtime, calms down by itself in full screen, games, meetings, Do Not Disturb and on battery | Settings › Pets; click the pet for its menu (Chat, Pet maker, Ask Lens Magic when it shows Magic). The Pet maker (full screen, six steps, Save the set) and the pet chat (Lens or connected apps) are wave 5 | `src/pets/`, `src/surfaces/PetSurface.tsx`, `src-tauri/src/pets/`, `docs/PETS.md` |
-| **Dashboard** | On | Click the Lens orb at the top left, or `/dashboard`: Ask Lens, your apps, your widgets, Add apps (opens the Lens Store in Lens Browser). The Magic lanes (Inbox, Feeds, Today…) join it behind `magicWaves.dashboard` | `src/dashboard/`, `docs/DASHBOARD.md` |
+| **Dashboard** | On | Click the Lens orb at the top left, or `/dashboard`: a full-screen, frosted Obsidian page with Ask Lens, the time, built-in widgets, every app (Find an app) and the Lens Store inside it. Add apps and Add widgets open the store there. The Magic lanes (Inbox, Feeds, Today…) join Home behind `magicWaves.dashboard` | `src/dashboard/`, `docs/DASHBOARD.md` |
 
 **In progress** (separate threads; check `docs/plans/` before describing them as built): Lens Magic's agent space, a unified Lens Browser layout. Say "coming" only once it has a plan; say "built" only once it's on main.
 
@@ -126,6 +126,8 @@ Settings is one window (`src/surfaces/ControlCenterSurface.tsx`, sidebar `src/se
 - Help & Feedback (`about`): Report a problem, an idea or feedback · Troubleshoot (Export logs, logs folder, self-test) · Updates & crash reports · Setup · Safety net · Back up & restore (with **Remove all Lens changes**) · Tester Hub · About Lens (§7).
 
 Settings has its own search: **Ctrl+F** or **/**, across every page and section and 53 Windows settings pages.
+
+**Lens Browser has its own settings page** (the gear at the bottom of its left pane; `src/browser/settings/`, plan `docs/plans/browser-settings.md`): You and spaces · Look · Import · Search · Privacy (blocking, tracking prevention, Do Not Track and GPC, secure connections, unsafe-site warnings, what is sent, clear browsing data) · Site settings (what sites can ask for, JavaScript, saved answers, zoom per site) · Passwords and forms · Downloads · Start-up · Tabs and memory · Accessibility · Lens on pages · AI · System · Reset · About, with "Search settings" over every row. Settings › Lens Magic › Lens Browser keeps the short list.
 
 ### 4.2 Where settings are stored
 
@@ -261,6 +263,8 @@ Update this page in the same PR when you add or change a surface, a Settings pag
 
 **Abilities log.** One dated line per new thing an agent can do, with the tier it runs in (No AI · this PC · the person's AI) and where it lives. Newest first.
 
+- 2026-12-05: Lens Browser Settings is full screen (the gear: sections in the left pane, the open one in the page). The foot's profile key opens Settings › Profile: rename this space and set its colour with `browser_space_set` (No AI). Passwords from Chrome, Edge or Firefox: send people to Settings › Import › Passwords with the browser's exported passwords file; Lens only counts what is in it for now and never shows or keeps a password. docs/plans/browser-settings.md.
+- 2026-12-04: Lens Browser settings (No AI): every browser setting is a field in `browser_settings_set` (privacy, site defaults, passwords and forms, downloads, start-up, accessibility; `src-tauri/src/browser/prefs.rs`), plus `browser_clear_data`, `browser_settings_reset` and `browser_about`.
 - 2026-12-04: desktop row: turn it on or off with `lens_set` `func.desktopRow`, and pin items with `func.desktopRowPins` (full paths) (No AI). Remove all Lens changes turns it off and shows Windows' icons again. `src/deskrow/`, docs/plans/desktop-row.md.
 - 2026-12-04: Pet lab (Settings › Pets › Open Pet lab: the pet on a display you pick, a map of its floors and walls, every move on a button, in screenshots while open), layers (Free tucks behind the Dock, In front, Over everything), the Lens orb as a roamer, and `lens_pet_do` for one move (No AI; wave 6, docs/plans/pets.md §11).
 - 2026-12-04: the store holds plugins as well as apps. Send people to Lens Apps › Plugins to add a clock, CPU and memory, a focus timer, now playing, a note, world clocks, a countdown or day progress (No AI). An agent never adds or switches a plugin itself: the person presses Add. Writing a plugin: `docs/PLUGINS.md`; listing one in the store: a row in `catalog/plugins/catalog.json`, then `node tools/plugins/build-catalog.mjs`. `src/store/`.

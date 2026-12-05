@@ -37,6 +37,19 @@ const extra: Record<string, (a: any) => any> = {
     { id: "w2", galleryId: "system", title: "This PC", params: {}, hosts: [], addedMs: 0 },
   ] }),
   get_telemetry_cmd: () => ({ cpuUsage: 14, memPercent: 46, memUsedGb: 14.7, memTotalGb: 32, uptimeMinutes: 312 }),
+  // Lens Browser › AI (AiHookups.tsx): Claude Desktop is on this PC, not connected yet; a
+  // Gemini key is saved. ?hook=preview opens the "what Lens adds" step.
+  claude_connect_status: () => ({ serverOn: false, state: { desktopInstalled: true, desktopConnected: false, desktopCurrent: false, codeInstalled: false, codePath: null }, seen: [], presetDesktop: null, presetCode: null }),
+  mcp_install_claude_desktop: (a) => ({
+    path: "C:\\Users\\sen\\AppData\\Roaming\\Claude\\claude_desktop_config.json",
+    exists: true, changed: !a.confirmHash, applied: !!a.confirmHash, backupPath: null, claudeCodeCommand: "", message: "", hash: "h1",
+    diff: '+    "lens-ui": {\n+      "command": "C:\\\\Program Files\\\\Lens UI\\\\lens-ui.exe",\n+      "args": ["--mcp-stdio"]\n+    }',
+  }),
+  ai_cloud_presets: () => [
+    { id: "openai", label: "OpenAI", default_model: "gpt-4o-mini", key_url: "https://platform.openai.com/api-keys", has_key: false },
+    { id: "gemini", label: "Google Gemini", default_model: "gemini-flash-latest", key_url: "https://aistudio.google.com/apikey", has_key: true },
+  ],
+  save_config_patch_cmd: () => ({}),
 };
 
 export async function invoke<T = any>(cmd: string, args?: any): Promise<T> {

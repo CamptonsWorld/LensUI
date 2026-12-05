@@ -141,6 +141,7 @@ pub fn rt() -> MutexGuard<'static, Runtime> {
         let state = store::load_state_from(&store::state_path());
         super::permissions::publish(&state.site_permissions);
         super::blocklist::publish(state.settings.block_trackers, &state.settings.blocking_allow);
+        super::prefs::publish(&state.settings.prefs);
         Mutex::new(Runtime {
             state,
             history: store::load_history_from(&store::history_path()),
@@ -363,6 +364,7 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
     let tab_load = tab_id.clone();
     let app_dl = app.clone();
     let marks_on = rt().state.settings.page_marks;
+    let prefs = rt().state.settings.prefs.clone();
     let mut builder = WebviewBuilder::new(view_label(&tab.id), WebviewUrl::External(url))
         .data_directory(store::profile_dir(profile))
         .initialization_script(page_agent_script());
@@ -374,16 +376,40 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
     if marks_on {
         builder = builder.initialization_script(&marks_bootstrap());
     }
+    // Settings › Privacy: pages can read Global Privacy Control too, not only the header.
+    if prefs.do_not_track {
+        builder = builder.initialization_script(super::prefs::GPC_SCRIPT);
+    }
+    // Settings › Accessibility: focus rings, underlined links, calmer pages.
+    if prefs.page_access.any() {
+        builder = builder.initialization_script(&super::prefs::page_access_script(&prefs.page_access));
+    }
     let typing = app.state::<crate::AppState>().config.lock().unwrap_or_else(|e| e.into_inner()).typing.clone();
     if let Some(script) = autocorrect_bootstrap(&typing) {
         builder = builder.initialization_script(&script);
     }
     let tab_nav = tab_id.clone();
+    let app_nav = app.clone();
+    let label_nav = view_label(&tab.id);
+    let https_first = prefs.https_first;
     let builder = builder
         .on_navigation(move |u| {
             let scheme = u.scheme();
             if !(scheme == "https" || scheme == "http" || scheme == "about") {
                 return false;
+            }
+            // Settings › Privacy › Always use secure connections: http goes over https instead.
+            if https_first {
+                if let Some(secure) = super::prefs::https_upgrade(u.as_str()) {
+                    let app = app_nav.clone();
+                    let label = label_nav.clone();
+                    std::thread::spawn(move || {
+                        if let (Some(view), Ok(to)) = (app.get_webview(&label), secure.parse::<tauri::Url>()) {
+                            let _ = view.navigate(to);
+                        }
+                    });
+                    return false;
+                }
             }
             let ok = !(block_on && filter::is_blocked(u.as_str(), &extra));
             if ok {
@@ -411,12 +437,21 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
         })
         .on_download(move |_view, mut event| {
             if let DownloadEvent::Requested { url, destination } = &mut event {
-                let rules = rt().state.settings.download_rules.clone();
+                let (rules, dl_prefs) = {
+                    let r = rt();
+                    (r.state.settings.download_rules.clone(), r.state.settings.prefs.clone())
+                };
                 let file = destination.file_name().map(|f| f.to_os_string());
-                if let (Some(rule), Some(file)) = (file.as_ref().and_then(|f| super::model::rule_for(&rules, &f.to_string_lossy())), file.as_ref()) {
-                    let dir = std::path::PathBuf::from(&rule.folder);
-                    if dir.is_dir() {
-                        **destination = dir.join(file);
+                let ruled = file.as_ref().and_then(|f| super::model::rule_for(&rules, &f.to_string_lossy())).map(|rule| std::path::PathBuf::from(&rule.folder)).filter(|d| d.is_dir());
+                // A rule wins; then Settings › Downloads' folder; then the engine's (Windows Downloads).
+                if let (Some(dir), Some(file)) = (ruled.or_else(|| super::prefs::download_dir(&dl_prefs)), file.as_ref()) {
+                    **destination = dir.join(file);
+                }
+                // Settings › Downloads › Ask where to save each file.
+                if dl_prefs.ask_where_to_save {
+                    match super::prefs::dialogs::save_as(destination) {
+                        Some(p) => **destination = p,
+                        None => return false,
                     }
                 }
                 let mut r = rt();
@@ -444,6 +479,8 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
         });
     let (pos, size) = if hidden { (LogicalPosition::new(-20000.0, 0.0), LogicalSize::new(vp.w.max(1.0), vp.h.max(1.0))) } else { (LogicalPosition::new(vp.x, vp.y), LogicalSize::new(vp.w.max(1.0), vp.h.max(1.0))) };
     let view = window.add_child(builder, pos, size).map_err(|e| e.to_string())?;
+    // Settings: JavaScript, passwords and forms, pinch and swipe, unsafe-site check, tracking level.
+    super::prefs::win::apply(&view, super::prefs::EnginePrefs::of(&prefs));
     // Camera, microphone, location…: Lens asks under the address bar instead of WebView2's prompt.
     #[cfg(windows)]
     super::permissions::win::attach(app, &view, tab_id.clone());

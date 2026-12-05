@@ -18,8 +18,16 @@ const SCENES = [
   { id: "topbar", surface: "topbar", size: [1280, 44], expect: [".topbar-left > .lob-btn:first-child .lens-cloud"], absent: [".lmg-topbar-btn", ".mdb-topbar-btn"] },
   { id: "menu", surface: "lensmenu", size: [248, 364], expect: ['.lnm [role="menuitem"]', '.lnm-row:has-text("Ask Lens") .lens-cloud', '.lnm-row:has-text("Shut down…")'] },
   { id: "menu-armed", surface: "lensmenu", size: [248, 364], click: '.lnm-row:has-text("Restart…")', expect: ['.lnm-row.is-armed:has-text("Click again to restart")'] },
-  { id: "dashboard", surface: "dashboard", size: [440, 900], expect: [".mdh-ask", ".mdh-app img", '.lens-raised:has-text("Add apps")', '.mdh-empty:has-text("No widgets yet")'], absent: [".mdb-lanes"] },
+  // Lens Home, the full-screen Dashboard (docs/plans/lens-home.md). "glass" lays a desktop behind
+  // it, blurred the way Windows' acrylic does, to show the frosted look; the others are solid.
+  { id: "home", surface: "dashboard", size: [1440, 900], expect: [".lnh-ask", ".lnh-time", '.lnh-widget[data-kind="today"]', ".lnh-app img", '.lens-raised:has-text("Add apps")', ".mdb-close"], absent: [".mdb-lanes"] },
+  { id: "home-glass", surface: "dashboard", size: [1440, 900], glass: true, expect: ['.lnh-window[data-glass="on"]', ".lnh-time"] },
+  { id: "apps", surface: "dashboard", size: [1440, 900], click: '.lnh-tab:has-text("Apps")', expect: ['.lnh-apps.is-big .lnh-app img', ".lnh-find input"] },
+  { id: "widgets", surface: "dashboard", size: [1440, 900], click: '.lnh-tab:has-text("Widgets")', expect: ['.lnh-widget[data-kind="music"]', '.lnh-empty:has-text("No store widgets yet")'] },
+  { id: "store", surface: "dashboard", size: [1440, 900], click: '.lnh-tab:has-text("Lens Store")', wait: 1500, expect: [".lnh-subtab.is-active", ".lnh-store"] },
+  { id: "home-small", surface: "dashboard", size: [1280, 720], expect: [".lnh-time"] },
 ];
+const WALL = `data:image/webp;base64,${(await readFile(join(here, "..", "..", "..", "docs", "media", "looks", "look-meadow.webp"))).toString("base64")}`;
 const T = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml", ".json": "application/json", ".woff2": "font/woff2" };
 const srv = createServer(async (q, r) => {
   const p = normalize(decodeURIComponent(new URL(q.url, "http://x").pathname)).replace(/^([/\\])+/, "");
@@ -41,7 +49,15 @@ for (const preset of PRESETS) {
     pg.on("pageerror", (e) => errors.push(e.message));
     await pg.goto(`${base}/harness.html?surface=${sc.surface}&preset=${preset}`);
     await pg.waitForTimeout(1200);
+    if (sc.glass)
+      await pg.evaluate((wall) => {
+        const d = document.createElement("div");
+        d.style.cssText = `position:fixed;inset:-40px;z-index:-1;background:url(${wall}) center/cover;filter:blur(30px) saturate(1.2)`;
+        document.body.prepend(d);
+        document.querySelector(".lnh-window")?.setAttribute("data-glass", "on");
+      }, WALL);
     if (sc.click) await pg.locator(sc.click).first().click({ timeout: 3000 }).catch((e) => errors.push(`click: ${e.message.slice(0, 80)}`));
+    if (sc.wait) await pg.waitForTimeout(sc.wait);
     await pg.mouse.move(0, 0);
     await pg.waitForTimeout(400);
     for (const sel of sc.expect) if (!(await pg.locator(sel).count())) errors.push(`missing ${sel}`);

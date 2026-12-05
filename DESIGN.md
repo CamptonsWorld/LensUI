@@ -23,7 +23,7 @@
 
 ## 1. Principles
 
-Ten rules. When a case isn't covered below, the principle decides it. Each one has a line that says what it never allows, because that is where bugs and drift come from.
+Eleven rules. When a case isn't covered below, the principle decides it. Each one has a line that says what it never allows, because that is where bugs and drift come from.
 
 **P1. One desktop, one language.** The same row, chip, slider, close button, press and glide everywhere, from the Dock to the smallest Lens app. *Never* a new control style for one feature.
 
@@ -44,6 +44,8 @@ Ten rules. When a case isn't covered below, the principle decides it. Each one h
 **P9. Robust by construction.** One owner for each piece of state, checked against the real window, with timeouts and fallbacks. An event every window hears is filtered by who owns it (§6.4). *Never* two flags that can disagree, or a "should never happen" branch.
 
 **P10. Native on Windows, measured not guessed.** Honour Windows' light/dark, accent, scaling, focus and keys; the Taskbar style sits at Windows proportions. Quality is proved by rigs (parity, goldens, perf, failsafe, real-Windows E2E), not by "looks fine here". *Never* steal focus, fight the OS, or ship a look nobody measured.
+
+**P11. The Lens mark is always hero quality.** Wherever Lens shows its own logo as a mark, it is the website hero's master art (`docs/brand/lens-logo.svg`, drawn by `LensMark`, `src/presence/LensMark.tsx`): silver bezel, rainbow nebula and stars, as vector, at every size and scale (Campton 2026-12-05). *Never* a blurry bitmap, a CSS look-alike or a cheaper redraw standing in for the logo; if the art can't be read at a size, the place gets a bigger mark, not a worse one (§2.4).
 
 ---
 
@@ -80,6 +82,7 @@ Ten rules. When a case isn't covered below, the principle decides it. Each one h
 
 ### 2.4 Lens Magic's mark
 
+- **The logo itself is the hero art (P11).** A brand mark (the Dashboard's rail, a window's corner, About) uses `LensMark`. The live `lens-cloud` orb stays for the animated, interactive orb (the Top Bar button, Lens Magic's face); it must match the hero art's quality at its size.
 - **Lens Magic wears the Lens orb, never a stock AI bubble.** Wherever the UI says "this is Lens Magic" (a panel header, a method tile, an empty state, an intro card) it shows the orb through `LensOrb` (`src/presence/LensOrb.tsx`, the crisp `lens-cloud.css` orb). 24 px and under it takes the small pose by itself; big marks add `is-hero` for the thicker bezel.
 - **No coloured bubble with a white sparkle inside.** No round, gradient-filled disc or tile around a glyph, for Magic or anything else; `magicMark.test.ts` fails on one. A sparkle *glyph* is fine as the icon of a text button ("Suggest folders", "Summarise"), drawn like any other Lucide icon (§2.3).
 - **Done and success states** are a matte disc with the semantic colour on the glyph (emerald check), not a glossy green bubble.
@@ -221,6 +224,7 @@ A subtree that paints its own accent or scheme computes its own tokens and write
 | **Main action** | `.is-primary` | The accent fill (`--lens-accent-fill` / `--lens-on-accent-fill`, monochrome ink by default). One per view. | Same. |
 | **Toggle** | `aria-pressed="true"` or `.is-on` | | Stays pressed in (inner shade, a step darker) with its icon in `--lens-accent-ui`, so on and off read by shape as well as colour. |
 | **Quiet** | `.is-quiet` | No fill at rest; raises on hover. For dense rows of secondary actions (a player bar, a toolbar). | Toggles still show pressed in. |
+| **Pane key** | `.lens-key` | The look of the picked row in a left pane (the Dashboard rail, Lens Browser's sidebar), and the standard for action buttons and tiles inside a page: Get, Add, Update, Turn on, Browse tiles, cards you press. Solid face one step above the surface (`--lens-key-face`), hairline, faint top highlight, 1px lip (`--lens-key-lift`), a 10-12px corner rather than a pill, full-strength bold text (Campton 2026-12-05: "the same design type as the left side pane options"). The store wears it through `src/apps/keys.css`. | The press system sinks it. The one main state (an installed app's Open, a plugin that is on) keeps the accent fill on the same shape. |
 | **Input** | `.lens-pill-input` | The opposite of a button: a dark rounded pill recessed into the surface (inner shadow along the top), 36px / 28px. Text fields, selects and search boxes. | Focus ring only. |
 
 Rules:

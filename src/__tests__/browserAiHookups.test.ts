@@ -1,0 +1,75 @@
+// Lens Browser › AI: "Use your AI" and "Let your AI apps use Lens Browser" (src/browser/hookups.ts).
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { ENGINES, copySteps, desktopStep, engineRequest, isEngine, magicPatch, patchNote, rowState } from "../browser/hookups";
+
+const status = (o: { installed?: boolean; connected?: boolean; current?: boolean; on?: boolean; seen?: boolean }) => ({
+  serverOn: o.on ?? true,
+  state: { desktopInstalled: o.installed ?? true, desktopConnected: o.connected ?? true, desktopCurrent: o.current ?? true, codeInstalled: false, codePath: null },
+  seen: o.seen ? [{ client: "claude-desktop", lastSeenMs: 1 }] : [],
+  presetDesktop: null,
+  presetCode: null,
+}) as any;
+
+describe("Use your AI", () => {
+  test("one row each for Lens, Claude, ChatGPT and Gemini", () => {
+    expect(ENGINES.map((e) => e.name)).toEqual(["Lens", "Claude", "ChatGPT", "Gemini"]);
+  });
+
+  test("the browser's pick becomes per-ask overrides; empty follows Lens Magic", () => {
+    expect(engineRequest("")).toEqual({});
+    expect(engineRequest(undefined)).toEqual({});
+    expect(engineRequest("skynet")).toEqual({});
+    expect(engineRequest("local")).toEqual({ provider: "local" });
+    expect(engineRequest("claude")).toEqual({ provider: "claude", claude_via: "key" });
+    expect(engineRequest("chatgpt")).toEqual({ provider: "cloud", cloud_preset: "openai" });
+    expect(engineRequest("gemini")).toEqual({ provider: "cloud", cloud_preset: "gemini" });
+    expect(isEngine("gemini") && !isEngine("openai")).toBe(true);
+  });
+
+  test("Lens Magic is turned on, and Local only becomes Ask each time for a cloud pick", () => {
+    expect(magicPatch("local", { enabled: true, privacy: "local_only" })).toBeNull();
+    expect(magicPatch("local", { enabled: false, privacy: "local_only" })).toEqual({ enabled: true });
+    expect(magicPatch("gemini", { enabled: true, privacy: "local_only" })).toEqual({ privacy: "ask_each_time" });
+    expect(magicPatch("claude", { enabled: true, privacy: "allow_cloud" })).toBeNull();
+    expect(patchNote(magicPatch("chatgpt", { enabled: false, privacy: "local_only" }))).toBe("This turns on Lens Magic and sets sending pages to Ask each time.");
+    expect(patchNote(null)).toBe("");
+  });
+
+  test("rows say what they need", () => {
+    const [lens, claude, , gemini] = ENGINES;
+    expect(rowState(claude, "claude", {}, false)).toBe("in-use");
+    expect(rowState(claude, "", {}, false)).toBe("needs-key");
+    expect(rowState(gemini, "", { gemini: true }, false)).toBe("ready");
+    expect(rowState(lens, "", {}, false)).toBe("no-model");
+    expect(rowState(lens, "", {}, true)).toBe("ready");
+  });
+});
+
+describe("Let your AI apps use Lens Browser", () => {
+  test("Claude Desktop's step", () => {
+    expect(desktopStep(null).step).toBe("checking");
+    expect(desktopStep(status({ installed: false })).step).toBe("missing");
+    expect(desktopStep(status({ connected: false })).step).toBe("connect");
+    expect(desktopStep(status({ current: false })).step).toBe("fix");
+    expect(desktopStep(status({ on: false })).step).toBe("off");
+    expect(desktopStep(status({ seen: true }))).toEqual({ step: "connected", line: "Connected. Claude has used Lens." });
+  });
+
+  test("copy steps run this copy of Lens's connector", () => {
+    const [gemini, chatgpt] = copySteps('C:\\Lens\\"lens-ui.exe"', ["--mcp-stdio"]);
+    expect(JSON.parse(gemini.text)).toEqual({ mcpServers: { "lens-ui": { command: "C:\\Lens\\lens-ui.exe", args: ["--mcp-stdio"] } } });
+    expect(gemini.where).toContain(".gemini\\settings.json");
+    expect(chatgpt.text).toBe('codex mcp add lens-ui -- "C:\\Lens\\lens-ui.exe" --mcp-stdio');
+  });
+
+  test("the browser's asks carry the pick, and the AI section renders the hookups", () => {
+    const agent = readFileSync("src/browser/AgentPanel.tsx", "utf8");
+    expect(agent.match(/\.\.\.engineRequest\(engineRef\.current\)/g)?.length).toBe(2);
+    expect(readFileSync("src/browser/AiPanel.tsx", "utf8")).toContain("<AiHookups");
+    // Nothing is written to Claude's file without the hash of the file the person was shown.
+    const ui = readFileSync("src/browser/AiHookups.tsx", "utf8");
+    expect(ui).toContain('invoke<Gen.ClaudeConfigPreview>("mcp_install_claude_desktop", { confirmHash: null })');
+    expect(ui).toContain("{ confirmHash: preview.hash }");
+  });
+});

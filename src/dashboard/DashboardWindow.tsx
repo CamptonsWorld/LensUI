@@ -1,8 +1,8 @@
-// The Dashboard window (surface "dashboard"; docs/DASHBOARD.md, docs/plans/lens-menu.md).
-// Opened by a click on the Top Bar's Lens orb, or from Command. On top: Ask Lens, your apps and
-// your widgets (DashboardHome); "Add apps" opens Lens Browser on the Lens Store. While
-// magicWaves.dashboard is on, the Magic lanes sit underneath: each open reads Lens's own data once
-// (Messages, Feeds, the calendar, the Shelf, now playing); nothing goes over the network.
+// The Dashboard window, Lens Home (surface "dashboard"; docs/DASHBOARD.md, docs/plans/lens-home.md).
+// A click on the Top Bar's Lens orb opens it full screen in frosted Obsidian: Ask Lens, widgets,
+// every app and the Lens Store, in one place (LensHome). While magicWaves.dashboard is on, the
+// Magic lanes join the Home page: each open reads Lens's own data once (Messages, Feeds, the
+// calendar, the Shelf, now playing); nothing goes over the network.
 // Closes on ×, Esc, a second press of the orb, or when another app takes the focus.
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -11,6 +11,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useLensState } from "../hooks/useLensState";
 import { magicFlags, withFlag } from "../magicwaves/flags";
 import { editDesktopWidgets } from "../deskwidgets/api";
+import { useTick } from "../deskwidgets/tick";
 import { DashboardSurface } from "./DashboardSurface";
 import { contextStrip, type Card, type LaneId, type LayoutId } from "./store";
 import { loadSnapshot, stripItems, type CalEventLike, type CardAction, type DashCard, type Readers } from "./sources";
@@ -21,15 +22,21 @@ import { WidgetsLane } from "../widgets/WidgetsLane";
 import { XLane } from "../widgets/XLane";
 import { EMPTY_STORE, WIDGETS_CHANGED, widgetsApi, type WidgetStore } from "../widgets/api";
 import { askText } from "./ask";
-import { DashboardHome } from "./DashboardHome";
-import { homeApps, type HomeApp } from "./home";
+import { LensHome } from "./LensHome";
+import { homeApps, type HomeApp, type HomeSection } from "./home";
 import { CORE_APPS, iconUrl, type CoreAppId } from "../coreapps/registry";
 import { PluginSlot } from "../components/PluginSlot";
 import { PLUGINS_CHANGED_EVENT, type PluginInfo } from "../plugins/types";
 import { installedApps, loadCatalog, openApp } from "../apps/api";
 import { installedIcon } from "../apps/media";
-import { openStoreInBrowser, type StoreSection } from "../shell/openStore";
+import type { StoreSectionId } from "../store/sections";
 import { logFail, quiet, retryOnce } from "../failsafe/calls";
+import "./dashboard.css";
+
+const LensAppsLazy = React.lazy(() => import("../apps/LensApps").then((m) => ({ default: m.LensApps })));
+
+/** Whether Windows gave the window its frosted glass (src-tauri/src/commands/dashboard.rs). */
+export const GLASS_EVENT = "lens://dashboard-glass";
 
 export const OPEN_EVENT = "lens://dashboard-open";
 const CALENDAR_KEY = "lens_calendar_events_v1";
@@ -101,9 +108,27 @@ function openHomeApp(a: HomeApp): void {
   hideSoon("opened an app");
 }
 
-function addFromStore(section: StoreSection): void {
-  void openStoreInBrowser(section).catch(logFail("Dashboard", "open the Lens Store"));
-  hideSoon("opened the Lens Store");
+/** If the Lens Store fails to draw, only its page says so; the rest of the Home keeps working. */
+class StoreBoundary extends React.Component<{ children: React.ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(error: unknown) {
+    console.error("[Lens UI] Dashboard: the Lens Store failed to draw:", error);
+  }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div className="lnh-store-fail" role="alert">
+        <h2>The Lens Store didn't open</h2>
+        <p>Everything else here still works.</p>
+        <button type="button" className="lens-raised" data-weight="medium" onClick={() => this.setState({ failed: false })}>
+          Try again
+        </button>
+      </div>
+    );
+  }
 }
 
 /** The apps and the widget count, read again on every open. */
@@ -151,6 +176,18 @@ export const DashboardWindow: React.FC = () => {
   const [opens, setOpens] = useState<Record<string, number>>(() => (flags.learn ? readOpens() : {}));
   const [seq, setSeq] = useState(0);
   const [widgets, setWidgets] = useState<WidgetStore>(EMPTY_STORE);
+  const [section, setSection] = useState<HomeSection>("home");
+  const [storeSection, setStoreSection] = useState<StoreSectionId>("overview");
+  const [glass, setGlass] = useState(false);
+  const now = useTick("minute");
+
+  // Frosted glass when Windows applied it; solid Obsidian otherwise. Asked on load too, in case
+  // the first open's event came before this page was listening.
+  useEffect(() => {
+    void invoke<boolean>("dashboard_glass").then((v) => setGlass(!!v)).catch(quiet);
+    const un = listen<boolean>(GLASS_EVENT, (e) => setGlass(!!e.payload));
+    return () => void un.then((f) => f()).catch(quiet);
+  }, []);
   useEffect(() => {
     if (!flags.widgets) return;
     void widgetsApi.state().then(setWidgets);
@@ -194,6 +231,7 @@ export const DashboardWindow: React.FC = () => {
       // on screen. Recorded on the page for the perf scenario and the E2E.
       const t0 = performance.now();
       markOpened();
+      setSection("home");
       void refresh().then(() =>
         requestAnimationFrame(() => requestAnimationFrame(() => (document.documentElement.dataset.dashboardWarmMs = String(Math.round(performance.now() - t0))))),
       );
@@ -234,61 +272,88 @@ export const DashboardWindow: React.FC = () => {
 
   const home = useHome(seq);
 
-  return (
-    <div className="mdb-window" data-seq={seq}>
-      <DashboardSurface
-        showLanes={flags.dashboard}
-        home={
-          <DashboardHome
-            apps={home.apps}
-            icon={appIcon}
-            onOpenApp={openHomeApp}
-            onAsk={() => {
-              void invoke("toggle_lens_magic", { anchorX: null }).catch(logFail("Dashboard", "open Lens Magic"));
-              hideSoon("Ask Lens");
+  const lanes = flags.dashboard ? (
+    <DashboardSurface
+      embedded
+      showLanes
+      flags={{ widgets: flags.widgets, learn: flags.learn }}
+      layout={layout}
+      cards={cards}
+      strip={strip}
+      opens={opens}
+      onOpensChange={(o) => {
+        if (!flags.learn) return;
+        setOpens(o);
+        writeOpens(o);
+      }}
+      onLayoutChange={(l) => {
+        setLayout(l);
+        writeLayout(l);
+      }}
+      onCardOpen={(c) => runCardAction((c as DashCard).action ?? { kind: "none" })}
+      onEmptyAction={(lane) => EMPTY_ACTIONS[lane]?.()}
+      onCardAsk={(c) => {
+        // Only this card's text goes to Ask, and Ask shows it first: nothing is sent until Enter.
+        void invoke("show_command_cmd", { payload: { layout: "full", mode: "ask", text: askText(c) } }).catch(logFail("Dashboard", "ask Lens Command"));
+        hideSoon("Ask about this");
+      }}
+      renderLane={(lane) =>
+        lane === "widgets" ? (
+          <WidgetsLane
+            listen={listenWidgets}
+            desktop={{
+              on: flags.desktopWidgets,
+              onToggle: (on) => config && void updateConfig(withFlag(config, "desktopWidgets", on)),
+              onEdit: () => {
+                void hide("edit desktop widgets");
+                void editDesktopWidgets();
+              },
             }}
-            onAddApps={() => addFromStore("apps")}
-            onAddWidgets={() => addFromStore("plugins")}
-            widgets={home.widgetCount > 0 ? <PluginSlot slot="widgets" /> : null}
           />
-        }
-        flags={{ widgets: flags.widgets, learn: flags.learn }}
-        layout={layout}
-        cards={cards}
+        ) : lane === "x" ? <XLane fetchOff={widgets.fetchOff} /> : null
+      }
+    />
+  ) : null;
+
+  return (
+    <div className="mdb-window lnh-window" data-seq={seq} data-glass={glass ? "on" : "off"}>
+      <LensHome
+        seq={seq}
+        now={now}
         strip={strip}
-        opens={opens}
-        onOpensChange={(o) => {
-          if (!flags.learn) return;
-          setOpens(o);
-          writeOpens(o);
+        section={section}
+        onSection={setSection}
+        storeSection={storeSection}
+        onStoreSection={setStoreSection}
+        apps={home.apps}
+        icon={appIcon}
+        onOpenApp={openHomeApp}
+        onAsk={() => {
+          void invoke("toggle_lens_magic", { anchorX: null }).catch(logFail("Dashboard", "open Lens Magic"));
+          hideSoon("Ask Lens");
         }}
-        onLayoutChange={(l) => {
-          setLayout(l);
-          writeLayout(l);
+        onSettings={() => {
+          void invoke("open_surface", { label: "settings" }).catch(logFail("Dashboard", "open Settings"));
+          hideSoon("opened Settings");
         }}
-        onCardOpen={(c) => runCardAction((c as DashCard).action ?? { kind: "none" })}
-        onEmptyAction={(lane) => EMPTY_ACTIONS[lane]?.()}
-        onCardAsk={(c) => {
-          // Only this card's text goes to Ask, and Ask shows it first: nothing is sent until Enter.
-          void invoke("show_command_cmd", { payload: { layout: "full", mode: "ask", text: askText(c) } }).catch(logFail("Dashboard", "ask Lens Command"));
-          hideSoon("Ask about this");
+        onBrowser={() => {
+          void invoke("browser_open", { url: null }).catch(logFail("Dashboard", "open Lens Browser"));
+          hideSoon("opened Lens Browser");
         }}
-        renderLane={(lane) =>
-          lane === "widgets" ? (
-            <WidgetsLane
-              listen={listenWidgets}
-              desktop={{
-                on: flags.desktopWidgets,
-                onToggle: (on) => config && void updateConfig(withFlag(config, "desktopWidgets", on)),
-                onEdit: () => {
-                  void hide("edit desktop widgets");
-                  void editDesktopWidgets();
-                },
-              }}
-            />
-          ) : lane === "x" ? <XLane fetchOff={widgets.fetchOff} /> : null
-        }
+        onEditDesktopWidgets={() => {
+          void hide("edit desktop widgets");
+          void editDesktopWidgets();
+        }}
         onClose={() => void hide("×")}
+        pluginWidgets={home.widgetCount > 0 ? <PluginSlot slot="widgets" /> : null}
+        lanes={lanes}
+        store={
+          <StoreBoundary>
+            <React.Suspense fallback={null}>
+              <LensAppsLazy section={storeSection} onSection={setStoreSection} chrome="embedded" />
+            </React.Suspense>
+          </StoreBoundary>
+        }
       />
     </div>
   );

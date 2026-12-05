@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { BrowserState, Tab } from "../browser/api";
-import { cycleTab, errorInfo, fileName, groupByDay, matchScore, navFromStatus, suggestions, tabAt, topSites, zoomStep } from "../browser/nav";
+import { cycleTab, errorInfo, fileName, groupByDay, matchScore, mostUsed, navFromStatus, shortHost, suggestions, tabAt, topSites, zoomStep } from "../browser/nav";
 
 const tab = (id: string, url: string, title: string, o: Partial<Tab> = {}): Tab => ({
   id, spaceId: "s1", url, title, pinned: false, muted: false, audible: false, life: "live", lastActiveMs: 0, order: 0, zoom: 1, scrollY: 0, ...o,
@@ -127,6 +127,29 @@ describe("zoom, history, downloads", () => {
       { url: "https://b.test/", title: "B", lastVisitMs: 1, visits: 6 },
     ]);
     expect(t).toEqual([{ host: "a.test", url: "https://a.test/y", title: "Y", visits: 7 }, { host: "b.test", url: "https://b.test/", title: "B", visits: 6 }]);
+  });
+  test("most used: top sites first, bookmarks fill the row, each site once", () => {
+    const hist = [
+      { url: "https://a.test/", title: "A", lastVisitMs: 1, visits: 9 },
+      { url: "https://github.com/x", title: "GH", lastVisitMs: 1, visits: 4 },
+    ];
+    const marks = [
+      { id: "b1", url: "https://www.a.test/inbox", title: "Mail", createdMs: 0 },
+      { id: "b2", url: "https://c.test/", title: "Calendar", createdMs: 0 },
+      { id: "b3", url: "https://c.test/other", title: "Calendar 2", createdMs: 0 },
+      { id: "b4", url: "https://d.test/", title: "", createdMs: 0 },
+    ];
+    const m = mostUsed(hist, marks);
+    expect(m.map((s) => [s.key, s.name, s.bookmarked])).toEqual([["a.test", "Mail", true], ["github.com", "github", false], ["c.test", "Calendar", true], ["d.test", "d.test", true]]);
+    expect(mostUsed(hist, marks, [], 2).map((s) => s.key)).toEqual(["a.test", "github.com"]);
+  });
+  test("most used: hidden sites stay out and the next one takes the spot", () => {
+    const hist = [1, 2, 3].map((i) => ({ url: `https://s${i}.test/`, title: "", lastVisitMs: 1, visits: 10 - i }));
+    expect(mostUsed(hist, [], ["s1.test"], 2).map((s) => s.key)).toEqual(["s2.test", "s3.test"]);
+    expect(mostUsed([], [], ["x"])).toEqual([]);
+  });
+  test("short host names drop the common endings only", () => {
+    expect([shortHost("github.com"), shortHost("docs.rs"), shortHost("localhost")]).toEqual(["github", "docs.rs", "localhost"]);
   });
   test("file names come from Windows paths and URLs", () => {
     expect(fileName("C:\\Users\\me\\Downloads\\report final.pdf")).toBe("report final.pdf");

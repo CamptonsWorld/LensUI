@@ -116,6 +116,7 @@ src/browser/AiPanel.tsx
 src/browser/ApprovalCard.tsx
 src/browser/BookmarksPanel.tsx
 src/browser/BrowserSetup.tsx
+src/browser/SearchBox.tsx
 src/browser/BrowserSurface.tsx
 src/browser/CustomisePanel.tsx
 src/browser/ImportPanel.tsx
@@ -179,3 +180,8 @@ src/snip/Tip.tsx
 src/snip/studioShapes.tsx
 src/browser/StoreBoundary.tsx
 src/music/LensMusicMark.tsx
+src/browser/AiHookups.tsx
+src/browser/settings/SettingsPage.tsx
+src/browser/settings/SettingsNav.tsx
+src/browser/NewTabSearch.tsx
+src/apps/PicturePicker.tsx

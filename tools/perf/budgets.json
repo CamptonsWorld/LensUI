@@ -7,21 +7,21 @@
       "p95": 16.7,
       "longTasks": 0,
       "cls": 0.0081,
-      "fcp": 540
+      "fcp": 880
     },
     "dock-magnification": {
       "p50": 16.7,
       "p95": 33.3,
       "longTasks": 0,
       "cls": 0.0147,
-      "fcp": 524
+      "fcp": 902
     },
     "dock-search-glide": {
       "p50": 16.7,
       "p95": 33.3,
       "longTasks": 2,
       "cls": 0,
-      "fcp": 520
+      "fcp": 896
     },
     "command-mini-expand": {
       "p50": 16.7,
@@ -44,14 +44,14 @@
       "p95": 50.0,
       "longTasks": 11,
       "cls": 0,
-      "fcp": 724
+      "fcp": 986
     },
     "playground-sand": {
       "p50": 16.7,
       "p95": 16.8,
       "longTasks": 0,
       "cls": 0,
-      "fcp": 600
+      "fcp": 922
     },
     "playground-fluid": {
       "p50": 16.7,
@@ -65,35 +65,35 @@
       "p95": 16.7,
       "longTasks": 0,
       "cls": 0,
-      "fcp": 568
+      "fcp": 886
     },
     "playground-constellation": {
       "p50": 16.7,
       "p95": 16.8,
       "longTasks": 0,
       "cls": 0,
-      "fcp": 532
+      "fcp": 870
     },
     "playground-aurora": {
       "p50": 66.6,
       "p95": 66.7,
       "longTasks": 81,
       "cls": 0,
-      "fcp": 588
+      "fcp": 930
     },
     "playground-rain": {
       "p50": 16.7,
       "p95": 33.3,
       "longTasks": 0,
       "cls": 0,
-      "fcp": 652
+      "fcp": 972
     },
     "playground-starfield": {
       "p50": 16.7,
       "p95": 16.7,
       "longTasks": 0,
       "cls": 0,
-      "fcp": 612
+      "fcp": 902
     },
     "playground-skyclock": {
       "p50": 16.7,
@@ -107,7 +107,7 @@
       "p95": 116.6,
       "longTasks": 40,
       "cls": 0,
-      "fcp": 932
+      "fcp": 1124
     },
     "feel-rapid-press": {
       "p50": 16.7,

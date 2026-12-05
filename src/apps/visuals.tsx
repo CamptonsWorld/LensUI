@@ -3,9 +3,10 @@
 // project has no screenshots, or one fails, the app's own icon sits on a backdrop tinted from it.
 // Installed apps use the icon from their own program file.
 import { ChartLine, CirclePlay, Code, FileText, NotebookPen, Palette, PenTool, Presentation, Sheet, Sparkles, Wrench, type LucideIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { installedIcon, isVideo, useMedia } from "./media";
 import { hueFor } from "./placeholder";
+import { usePicture } from "./pictures";
 import type { CatalogApp } from "./types";
 
 const CATEGORY_GLYPH: Record<string, LucideIcon> = {
@@ -60,6 +61,8 @@ export function AppThumb({ app, live = true, hover = false, large = false, insta
   const shots = app.media.screenshots;
   const loop = app.media.loop;
   const reduced = reducedMotion();
+  // A picture the person chose comes first and stays put (no crossfade, no demo loop over it).
+  const mine = usePicture(app.id);
 
   useEffect(() => {
     const el = ref.current;
@@ -86,8 +89,17 @@ export function AppThumb({ app, live = true, hover = false, large = false, insta
   const showShot = !!shotSrc && !failed[index > 0 && current.status === "ready" ? index : 0];
   const loading = live && visible && shots.length > 0 && first.status === "loading";
 
+  const tint = { ["--la-hue" as any]: hueFor(app.id) } as React.CSSProperties;
+  if (mine) {
+    return (
+      <div ref={ref} className={`la-thumb${large ? " la-thumb-large" : ""}`} style={tint} aria-hidden="true">
+        <div className="la-thumb-backdrop" />
+        <img className="la-thumb-media in" src={mine} alt="" draggable={false} />
+      </div>
+    );
+  }
   return (
-    <div ref={ref} className={`la-thumb${large ? " la-thumb-large" : ""}`} style={{ ["--la-hue" as any]: hueFor(app.id) }} aria-hidden="true">
+    <div ref={ref} className={`la-thumb${large ? " la-thumb-large" : ""}`} style={tint} aria-hidden="true">
       <div className={`la-thumb-backdrop${loading ? " la-shimmer" : ""}`}>
         {!showShot && !loading && <AppIcon app={app} size={large ? 88 : 56} installed={installed} live={live} />}
       </div>

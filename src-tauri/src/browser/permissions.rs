@@ -140,6 +140,28 @@ pub fn publish(saved: &Saved) {
     *saved_slot().lock().unwrap_or_else(|e| e.into_inner()) = saved.clone();
 }
 
+fn blocked_slot() -> &'static Mutex<Vec<String>> {
+    static M: OnceLock<Mutex<Vec<String>>> = OnceLock::new();
+    M.get_or_init(|| Mutex::new(Vec::new()))
+}
+
+/// Publishes the kinds Site settings blocks by default (prefs.rs `permission_defaults`).
+pub fn publish_blocked(kinds: Vec<String>) {
+    *blocked_slot().lock().unwrap_or_else(|e| e.into_inner()) = kinds;
+}
+
+pub fn blocked_copy() -> Vec<String> {
+    blocked_slot().lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+/// A request nobody answered for this site yet is denied when its kind is blocked by default.
+pub fn with_default(outcome: Outcome, kind: Option<&str>, blocked: &[String]) -> Outcome {
+    match (outcome, kind) {
+        (Outcome::Ask, Some(k)) if blocked.iter().any(|b| b == k) => Outcome::Deny,
+        (o, _) => o,
+    }
+}
+
 pub fn saved_copy() -> Saved {
     saved_slot().lock().unwrap_or_else(|e| e.into_inner()).clone()
 }
@@ -265,6 +287,8 @@ pub mod win {
         // The saved answers come from a copy, not the browser runtime lock: this runs on the UI
         // thread, which code holding that lock may be waiting on.
         let outcome = decide(&super::saved_copy(), origin.as_deref(), kind, super::agent_recent(tab_id, now));
+        // Site settings › "Don't let sites ask": no prompt, unless the site was allowed before.
+        let outcome = super::with_default(outcome, kind, &super::blocked_copy());
         match outcome {
             Outcome::Allow => set(&args, true),
             Outcome::Deny => set(&args, false),
@@ -325,6 +349,14 @@ mod tests {
     use super::*;
 
     const O: &str = "https://meet.example";
+
+    #[test]
+    fn blocked_kinds_deny_without_asking_but_keep_saved_allows() {
+        let blocked = vec!["camera".to_string()];
+        assert_eq!(with_default(Outcome::Ask, Some("camera"), &blocked), Outcome::Deny);
+        assert_eq!(with_default(Outcome::Ask, Some("microphone"), &blocked), Outcome::Ask);
+        assert_eq!(with_default(Outcome::Allow, Some("camera"), &blocked), Outcome::Allow);
+    }
 
     #[test]
     fn origins_are_web_only_and_normalised() {

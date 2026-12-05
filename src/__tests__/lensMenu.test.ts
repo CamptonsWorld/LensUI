@@ -106,11 +106,9 @@ describe("Wiring", () => {
   test("the Dashboard always opens; the Magic lanes stay behind their flag", () => {
     const rs = read("src-tauri/src/commands/dashboard.rs");
     expect(rs).not.toContain("open refused");
-    expect(read("src/dashboard/DashboardWindow.tsx")).toContain("showLanes={flags.dashboard}");
+    expect(read("src/dashboard/DashboardWindow.tsx")).toContain("const lanes = flags.dashboard ? (");
   });
-  test("Add apps opens Lens Browser on the store", () => {
-    const w = read("src/dashboard/DashboardWindow.tsx");
-    expect(w).toContain('onAddApps={() => addFromStore("apps")}');
+  test("the Lens menu's store row still opens Lens Browser on the store", () => {
     expect(read("src/shell/openStore.ts")).toContain("emit(STORE_EVENT, { section })");
   });
 });
