@@ -1,0 +1,147 @@
+/* Bigger and bolder (2026-12-05, Campton: "too budged and small and pencily").
+   One pass over the frame: larger icons with a firmer stroke, larger text, taller rows and more
+   room between things. Loads after frameLook.css so it has the last word on sizes; colours stay
+   with frameLook.css. Numbers follow DESIGN.md's 4px grid. */
+
+
+/* Every icon in the frame: a firmer line. Lucide draws 2px at 24px; at 18-20px that reads as a
+   pencil line, so the frame uses 2.25 everywhere and 2.5 in the top row. */
+.lb-root svg.lucide { stroke-width: 2.25; }
+
+/* ---------- Top row ---------- */
+.lb-root .lb-top { gap: 8px; padding: 0 14px; }
+.lb-root .lb-top > .lb-icon-btn { width: 38px; height: 38px; border-radius: 11px; }
+.lb-root .lb-top > .lb-icon-btn svg { width: 20px; height: 20px; stroke-width: 2.5; }
+.lb-root .lb-top .lb-addr { height: 42px; margin: 0 10px; padding: 0 8px 0 16px; border-radius: 14px; gap: 10px; }
+.lb-root .lb-top .lb-addr input,
+.lb-root .lb-top .lb-addr .lb-crumbs { font-size: 15px; line-height: 22px; font-weight: 500; }
+.lb-root .lb-top .lb-addr .lb-av { width: 18px !important; height: 18px !important; }
+.lb-root .lb-addr .lb-icon-btn { width: 32px; height: 32px; border-radius: 9px; }
+.lb-root .lb-addr .lb-icon-btn svg { width: 18px; height: 18px; }
+.lb-root .lb-winbtns .traffic-lights { gap: 10px; }
+.lb-root .lb-winbtns .traffic-btn { width: 14px; height: 14px; }
+
+/* ---------- Left pane ---------- */
+.lb-root .lb-side.is-home { gap: 10px; padding: 10px 10px 8px; }
+.lb-root .lb-side.is-home .lb-side-top { height: 40px; }
+.lb-root .lb-side .lb-hspace { font-size: 16px; font-weight: 650; }
+.lb-root .lb-side-top > .lb-icon-btn { width: 34px; height: 34px; border-radius: 10px; }
+.lb-root .lb-side-top > .lb-icon-btn svg { width: 19px; height: 19px; }
+
+/* Search anything: a taller well with readable text. */
+.lb-root .lb-side.is-home .lb-hsearch { height: 40px; padding: 0 10px 0 12px; gap: 10px; border-radius: 12px; font-size: 14px; }
+.lb-root .lb-side.is-home .lb-hsearch svg { width: 17px; height: 17px; }
+.lb-root .lb-side.is-home .lb-hsearch .lb-kbd { font-size: 11px; }
+
+/* Pinned tiles: taller keys, bigger icons, more room between them. */
+.lb-root .lb-side .lb-htiles { gap: 10px; }
+.lb-root .lb-side .lb-htile { height: 42px; border-radius: 12px; }
+.lb-root .lb-side .lb-htile .lb-av { width: 20px !important; height: 20px !important; font-size: 11px !important; }
+
+/* Section labels (TABS, CHATS): larger and firmer, still quiet. */
+.lb-root .lb-side.is-home .lb-hlabel { height: 32px; margin-top: 8px; font: 650 11.5px/1 var(--lb-mono); letter-spacing: 0.1em; }
+.lb-root .lb-side.is-home .lb-hcount { font-size: 12px; }
+.lb-root .lb-side .lb-hlabel .lb-icon-btn { width: 28px; height: 28px; border-radius: 8px; }
+.lb-root .lb-side .lb-hlabel .lb-icon-btn svg { width: 16px; height: 16px; }
+
+/* Tab, folder and chat rows: 36px tall, 14px text, 18px icons. */
+.lb-root .lb-side.is-home .lb-tab,
+.lb-root .lb-side.is-home .lb-hchat { height: 36px; gap: 10px; padding-left: 8px; font-size: 14px; border-radius: 10px; }
+.lb-root .lb-side.is-home .lb-tab .lb-av { width: 18px !important; height: 18px !important; font-size: 10px !important; }
+.lb-root .lb-side.is-home .lb-tab .lb-icon-btn.sm { width: 26px; height: 26px; border-radius: 8px; }
+.lb-root .lb-side.is-home .lb-tab .lb-icon-btn.sm svg { width: 15px; height: 15px; }
+.lb-root .lb-side.is-home .lb-hchat time,
+.lb-root .lb-side.is-home .lb-hchat .lb-dim { font-size: 12px; }
+.lb-root .lb-side.is-home .lb-folder { margin-top: 8px; padding: 3px; border-radius: 12px; }
+.lb-root .lb-side.is-home .lb-folder-head { min-height: 36px; font-size: 14px; }
+.lb-root .lb-side.is-home .lb-folder-head svg { width: 17px; height: 17px; }
+
+/* Mini player and the foot keys. */
+.lb-root .lb-side .lb-mini-player { min-height: 44px; font-size: 14px; border-radius: 12px; }
+.lb-root .lb-side .lb-mini-player .lb-icon-btn.sm { width: 28px; height: 28px; }
+.lb-root .lb-side .lb-mini-player .lb-icon-btn.sm svg { width: 16px; height: 16px; }
+.lb-root .lb-side-foot.lb-hfoot { gap: 8px; padding-top: 10px; height: 44px; }
+.lb-root .lb-side-foot .lb-foot-btn { width: 40px; height: 40px; border-radius: 12px; }
+.lb-root .lb-side-foot .lb-foot-btn svg { width: 21px; height: 21px; stroke-width: 2.25; }
+.lb-root .lb-side-foot .lb-foot-dot { top: 7px; right: 7px; width: 7px; height: 7px; }
+
+/* Scrollbars in the frame: a slim rounded thumb, no arrow buttons, no track (Campton: the ▼ by
+   the orb at the bottom right read as part of a frame). */
+.lb-root ::-webkit-scrollbar { width: 10px; height: 10px; background: transparent; }
+.lb-root ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+.lb-root ::-webkit-scrollbar-track,
+.lb-root ::-webkit-scrollbar-corner { background: transparent; }
+.lb-root ::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: rgb(var(--lens-ink, 255 255 255) / 0.22) padding-box;
+}
+.lb-root ::-webkit-scrollbar-thumb:hover { background-color: rgb(var(--lens-ink, 255 255 255) / 0.36); }
+
+/* ---------- Settings, full screen ---------- */
+.lb-root .lbs-nav-title { font-size: 18px; }
+.lb-root .lbs-nav-head { height: 36px; }
+.lb-root .lbs-nav-list { gap: 3px; }
+.lb-root .lbs-nav-item { height: 40px; gap: 12px; padding: 0 12px; border-radius: 11px; font-size: 14px; }
+.lb-root .lbs-nav-item svg { width: 18px; height: 18px; }
+.lb-root .lbs-top { padding: 18px 0 12px; }
+.lb-root .lbs-search .lens-pill-input { height: 42px; padding-left: 40px; font-size: 14.5px; }
+.lb-root .lbs-search > svg { left: 15px; width: 17px; height: 17px; }
+.lb-root .lbs-close.lens-raised { width: 42px; height: 42px; }
+.lb-root .lbs-close.lens-raised svg { width: 18px; height: 18px; }
+.lb-root .lbs-pane-title { font-size: 24px; line-height: 32px; margin-bottom: 18px; }
+.lb-root .lbs-pane-title.is-sub { font-size: 18px; line-height: 26px; }
+.lb-root .lbs-group-title { font-size: 13px; margin-bottom: 6px; }
+.lb-root .lbs-row { min-height: 58px; }
+.lb-root .lbs-row-label { font-size: 14.5px; line-height: 22px; }
+.lb-root .lbs-row-sub { font-size: 13px; line-height: 19px; }
+.lb-root .lbs-list > li { min-height: 40px; font-size: 14px; }
+.lb-root .lbs-list-sub { font-size: 13px; }
+.lb-root .lbs-note,
+.lb-root .lbs-steps { font-size: 13px; line-height: 19px; }
+
+/* ---------- New tab ---------- */
+.lb-root .lb-newtab .lb-head { height: 32px; }
+.lb-root .lb-newtab .lb-head,
+.lb-root .lb-newtab .lb-head * { font-size: 12px; }
+.lb-root .lb-tile .lb-plate { width: 56px; height: 56px; border-radius: 16px; }
+.lb-root .lb-tile .lb-plate .lb-av { width: 26px !important; height: 26px !important; font-size: 14px !important; }
+.lb-root .lb-tile-name { font-size: 13px; font-weight: 550; }
+
+/* ---------- Hover tooltips (HoverTips.tsx) ----------
+   A small Obsidian pill: solid, a hairline edge, firm 13px text. It pops in with the spring
+   used for every opening, nudged from the control's side. */
+.lb-hovertip {
+  position: fixed;
+  z-index: 10000;
+  max-width: 320px;
+  padding: 7px 11px;
+  border-radius: 9px;
+  background: #232328; /* the same dark pill on light and dark packs, like the Dock's */
+  color: #fafafa;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12), 0 6px 18px rgb(0 0 0 / 0.38);
+  font: 600 13px/18px var(--lens-font, inherit);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  user-select: none;
+  opacity: 0;
+}
+.lb-hovertip.is-shown {
+  opacity: 1;
+  animation: lb-tip-in var(--lens-dur-pop, 260ms) var(--lens-ease-open, ease-out);
+}
+.lb-hovertip.is-below { --lb-tip-from: translateY(-4px); }
+.lb-hovertip.is-above { --lb-tip-from: translateY(4px); }
+.lb-hovertip.is-right { --lb-tip-from: translateX(-4px); }
+.lb-hovertip.is-left { --lb-tip-from: translateX(4px); }
+@keyframes lb-tip-in {
+  from { opacity: 0; transform: var(--lb-tip-from, none) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lb-hovertip.is-shown { animation: none; }
+}
+@media (forced-colors: active) {
+  .lb-hovertip { border: 1px solid CanvasText; background: Canvas; color: CanvasText; }
+}
