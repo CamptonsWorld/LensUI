@@ -81,9 +81,36 @@ export function classifyAddress(input: string): AddressKind | null {
   if (l === "ask" || l === "/ask" || l === "?") return null;
   for (const p of ["ask ", "/ask ", "? "]) if (l.startsWith(p)) return t.slice(p.length).trim() ? { kind: "ask", value: t.slice(p.length).trim() } : null;
   if (/^https?:\/\//i.test(t)) return { kind: "url", value: t };
-  if (/^localhost(:\d+)?(\/|$)/i.test(t) || /^127\./.test(t)) return { kind: "url", value: `http://${t}` };
-  if (!/\s/.test(t) && (/^([a-z0-9-]+\.)+[a-z]{2,}(:\d+)?([/?#].*)?$/i.test(t) || /^(\d+\.)+\d+(:\d+)?([/?#].*)?$/.test(t))) return { kind: "url", value: `https://${t}` };
+  if (/^localhost(:\d+)?([/?#]|$)/i.test(t)) return { kind: "url", value: `http://${t}` };
+  if (!/\s/.test(t)) {
+    const m = /^([^/?#]+?)(:\d+)?([/?#].*)?$/.exec(t);
+    const host = (m?.[1] ?? "").toLowerCase();
+    const ip = isIPv4(host);
+    const named = /^([a-z0-9-]+\.)+[a-z]{2,}$/i.test(host) && !(isFileName(host) && !m?.[2] && !m?.[3]);
+    if (m && (ip || named)) return { kind: "url", value: `${isLocalHost(host) ? "http" : "https"}://${t}` };
+  }
   return { kind: "search", value: t };
+}
+
+/** Four numbers, each 0-255 (3.14 and v1.2.3 are not addresses). */
+export function isIPv4(host: string): boolean {
+  const p = host.split(".");
+  return p.length === 4 && p.every((x) => /^\d{1,3}$/.test(x) && Number(x) <= 255);
+}
+
+/** Home network and this PC: routers, NAS boxes and dev servers rarely have https. */
+export function isLocalHost(host: string): boolean {
+  if (host === "localhost" || /\.(local|lan|internal|home\.arpa)$/.test(host)) return true;
+  if (!isIPv4(host)) return false;
+  const [a, b] = host.split(".").map(Number);
+  return a === 127 || a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31) || (a === 169 && b === 254);
+}
+
+/** Bare file names (readme.md, node.js, notes.txt) are searched, not opened as sites. */
+const FILE_ENDINGS = new Set(["md", "js", "mjs", "ts", "tsx", "jsx", "txt", "json", "py", "css", "html", "htm", "pdf", "png", "jpg", "jpeg", "gif", "svg", "webp", "zip", "exe", "dll", "csv", "log", "yml", "yaml", "toml", "mp3", "mp4", "mov", "docx", "xlsx", "pptx", "bat", "ps1", "ini", "cfg", "lock", "java", "cpp", "go", "rb", "php", "sql"]);
+export function isFileName(host: string): boolean {
+  const parts = host.split(".");
+  return parts.length === 2 && FILE_ENDINGS.has(parts[1]);
 }
 
 export function relTime(ms: number, now = Date.now()): string {

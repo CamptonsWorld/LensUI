@@ -410,9 +410,9 @@ pub struct Applied {
 }
 
 /// Merges imported data into Lens Browser. Bookmarks keep their folder path; history merges
-/// with existing visits; open tabs land asleep in a new "From <browser>" space; Arc spaces become
+/// with existing visits; open tabs land asleep in a new "Imported" space (never another browser's name); Arc spaces become
 /// Lens spaces with their folders and pinned tabs. Nothing opens until the user clicks it.
-pub fn apply(state: &mut crate::browser::model::BrowserState, history: &mut crate::browser::model::History, data: &Imported, label: &str, now: u64) -> Applied {
+pub fn apply(state: &mut crate::browser::model::BrowserState, history: &mut crate::browser::model::History, data: &Imported, _label: &str, now: u64) -> Applied {
     let mut a = Applied::default();
     for b in &data.bookmarks {
         if state.add_bookmark(&b.url, &b.title, Some(&b.folder), now) {
@@ -445,6 +445,11 @@ pub fn apply(state: &mut crate::browser::model::BrowserState, history: &mut crat
                 None => None,
             };
             if let Some(id) = state.add_sleeping_tab(&space, fid.as_deref(), &t.url, &t.title, t.pinned) {
+                // Brought over now, so Tidy's "not opened in N days" counts from the import, not
+                // from 1970 (they used to be archived out of sight within 30 seconds).
+                if let Some(tab) = state.tab_mut(&id) {
+                    tab.last_active_ms = now;
+                }
                 n += 1;
                 if let Some(g) = t.split {
                     split_tabs.push((g, id));
@@ -464,12 +469,12 @@ pub fn apply(state: &mut crate::browser::model::BrowserState, history: &mut crat
         (n, Some(space))
     };
     if !data.tabs.is_empty() {
-        a.tabs += place(state, &format!("From {label}"), &data.tabs, None, None).0;
+        a.tabs += place(state, "Imported", &data.tabs, None, None).0;
         a.spaces += 1;
     }
     let mut made: Vec<(String, String)> = vec![];
     for s in &data.spaces {
-        let (n, id) = place(state, &format!("{label} · {}", s.name), &s.tabs, s.color.as_deref(), s.icon.as_deref());
+        let (n, id) = place(state, s.name.trim(), &s.tabs, s.color.as_deref(), s.icon.as_deref());
         a.tabs += n;
         a.spaces += 1;
         if let Some(id) = id {
@@ -526,8 +531,8 @@ mod tests {
         assert_eq!(st.bookmarks.iter().find(|b| b.url == "https://b.test/").unwrap().folder.as_deref(), Some("Bookmarks bar / Recipes"));
         assert_eq!(h.entries[0].visits, 9);
         assert_eq!(h.entries[0].last_visit_ms, 10, "an older import doesn't move the last visit back");
-        assert!(st.spaces.iter().any(|s| s.name == "From Arc"));
-        assert!(st.spaces.iter().any(|s| s.name == "Arc · Work"));
+        assert!(st.spaces.iter().any(|s| s.name == "Imported"));
+        assert!(st.spaces.iter().any(|s| s.name == "Work"));
         assert_eq!(st.folders.iter().filter(|f| f.name == "Daily").count(), 1);
         assert!(st.tabs.iter().all(|t| t.life == TabLife::Sleeping));
         assert_eq!(st.active_space, active, "importing doesn't switch spaces");
@@ -545,7 +550,7 @@ mod tests {
         let mut h = History::default();
         let before = receipt::snapshot(&st, &h);
         apply(&mut st, &mut h, &data, "Arc", 100);
-        let work = st.spaces.iter().find(|s| s.name == "Arc · Work").unwrap();
+        let work = st.spaces.iter().find(|s| s.name == "Work").unwrap();
         assert_eq!(work.color.as_deref(), Some("#3366cc"));
         assert_eq!(work.icon.as_deref(), Some("💼"));
         assert_eq!(st.splits.len(), 1);
@@ -555,7 +560,7 @@ mod tests {
         assert!(st.folders.iter().any(|f| f.name == "Projects / Lens"));
         let r = receipt::receipt(&before, &st, &h, "Arc", 100);
         assert_eq!(st.settings.link_rules.len(), 2, "Air Traffic Control rules become link rules");
-        let work_id = st.spaces.iter().find(|s| s.name == "Arc · Work").unwrap().id.clone();
+        let work_id = st.spaces.iter().find(|s| s.name == "Work").unwrap().id.clone();
         assert_eq!(crate::browser::model::route_link(&st.settings.link_rules, "https://api.github.com/x", None), Some(work_id.as_str()));
         receipt::undo(&mut st, &mut h, &r);
         assert!(st.splits.is_empty(), "undo takes the split with its tabs");

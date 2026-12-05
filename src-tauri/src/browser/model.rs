@@ -152,6 +152,10 @@ pub struct Appearance {
     /// Sites hidden from the new tab's "Most used" row, by host ("www." dropped). Missing in settings
     /// saved before it existed (= none hidden).
     pub newtab_hidden: Vec<String>,
+    /// With tabs in the left pane, also a thin row of tabs under the address bar (Campton,
+    /// 2026-12-05: "its row AND left pane"). On by default, also for settings saved before it.
+    #[serde(default = "yes")]
+    pub tab_row: bool,
 }
 
 impl Default for Appearance {
@@ -173,6 +177,7 @@ impl Default for Appearance {
             frame: "unified".into(),
             newtab_widgets: true,
             newtab_hidden: Vec::new(),
+            tab_row: true,
         }
     }
 }
@@ -568,11 +573,47 @@ pub fn classify_address(input: &str, search_url: &str) -> Option<Address> {
             return Some(Address::Search(search(search_url, t)));
         }
     }
-    if !t.contains(' ') && (looks_like_host(&lower) || lower.starts_with("localhost")) {
-        let scheme = if lower.starts_with("localhost") || lower.starts_with("127.") { "http" } else { "https" };
+    if !t.contains(' ') && (looks_like_host(&lower) || is_localhost_prefix(&lower)) {
+        let host = host_of_input(&lower);
+        let scheme = if is_local_host(host) { "http" } else { "https" };
         return Some(Address::Url(format!("{scheme}://{t}")));
     }
     Some(Address::Search(search(search_url, t)))
+}
+
+fn is_localhost_prefix(s: &str) -> bool {
+    s == "localhost" || ["localhost:", "localhost/", "localhost?", "localhost#"].iter().any(|p| s.starts_with(p))
+}
+
+/// The host part of typed input: before any path, query, fragment or port.
+fn host_of_input(s: &str) -> &str {
+    let host = s.split(['/', '?', '#']).next().unwrap_or("");
+    host.rsplit_once(':').filter(|(_, p)| p.chars().all(|c| c.is_ascii_digit())).map(|(h, _)| h).unwrap_or(host)
+}
+
+/// Four numbers, each 0-255 (3.14 and v1.2.3 are not addresses). Mirrors `isIPv4` in model.ts.
+pub fn is_ipv4(host: &str) -> bool {
+    let p: Vec<&str> = host.split('.').collect();
+    p.len() == 4 && p.iter().all(|x| !x.is_empty() && x.len() <= 3 && x.chars().all(|c| c.is_ascii_digit()) && x.parse::<u16>().map(|n| n <= 255).unwrap_or(false))
+}
+
+/// Home network and this PC get http: routers, NAS boxes and dev servers rarely have https.
+pub fn is_local_host(host: &str) -> bool {
+    if host == "localhost" || [".local", ".lan", ".internal", ".home.arpa"].iter().any(|s| host.ends_with(s)) {
+        return true;
+    }
+    if !is_ipv4(host) {
+        return false;
+    }
+    let n: Vec<u16> = host.split('.').filter_map(|x| x.parse().ok()).collect();
+    n[0] == 127 || n[0] == 10 || (n[0] == 192 && n[1] == 168) || (n[0] == 172 && (16..=31).contains(&n[1])) || (n[0] == 169 && n[1] == 254)
+}
+
+/// Bare file names (readme.md, node.js) are searched, not opened. Mirrors `isFileName` in model.ts.
+const FILE_ENDINGS: &[&str] = &["md", "js", "mjs", "ts", "tsx", "jsx", "txt", "json", "py", "css", "html", "htm", "pdf", "png", "jpg", "jpeg", "gif", "svg", "webp", "zip", "exe", "dll", "csv", "log", "yml", "yaml", "toml", "mp3", "mp4", "mov", "docx", "xlsx", "pptx", "bat", "ps1", "ini", "cfg", "lock", "java", "cpp", "go", "rb", "php", "sql"];
+fn is_file_name(host: &str) -> bool {
+    let parts: Vec<&str> = host.split('.').collect();
+    parts.len() == 2 && FILE_ENDINGS.contains(&parts[1])
 }
 
 fn looks_like_host_port(s: &str) -> bool {
@@ -592,7 +633,9 @@ fn looks_like_host(s: &str) -> bool {
     }
     let tld = parts[parts.len() - 1];
     let ok_chars = host.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '.');
-    ok_chars && ((tld.chars().all(|c| c.is_ascii_alphabetic()) && tld.len() >= 2) || parts.iter().all(|p| p.chars().all(|c| c.is_ascii_digit())))
+    // A bare file name with nothing after it is a search; "notes.md/" or "x.md:8080" stays an address.
+    let bare = !s.contains(['/', '?', '#']) && !s.contains(':');
+    ok_chars && ((tld.chars().all(|c| c.is_ascii_alphabetic()) && tld.len() >= 2 && !(bare && is_file_name(host))) || is_ipv4(host))
 }
 
 fn search(search_url: &str, q: &str) -> String {
@@ -662,6 +705,39 @@ pub fn urlencode(s: &str) -> String {
 pub fn is_web_url(url: &str) -> bool {
     let l = url.trim().to_ascii_lowercase();
     (l.starts_with("https://") || l.starts_with("http://")) && url.len() <= MAX_URL
+}
+
+/// While a page loads, the engine reports its address as the title. That is not a title.
+pub fn real_title<'a>(url: &str, title: &'a str) -> Option<&'a str> {
+    let t = title.trim();
+    let bare = url.split_once("://").map_or(url, |(_, rest)| rest);
+    let same = |a: &str| a.trim_end_matches('/') == t.trim_end_matches('/');
+    (!t.is_empty() && !same(url) && !same(bare)).then_some(t)
+}
+
+/// Whether a page's new window opens behind the current tab: Ctrl-click (Shift brings it to the
+/// front, as in other browsers), a window the page opened by itself, or a tab that isn't on screen.
+pub fn opens_behind(ctrl: bool, shift: bool, user_initiated: bool, opener_on_screen: bool) -> bool {
+    !user_initiated || !opener_on_screen || (ctrl && !shift)
+}
+
+/// Links Lens hands to Windows (the mail or phone app the person chose there): mailto and tel
+/// only, of a sane length, and one plain address with no spaces, quotes or control characters.
+pub fn hands_to_windows(url: &str) -> bool {
+    let l = url.to_ascii_lowercase();
+    let rest = l.strip_prefix("mailto:").or_else(|| l.strip_prefix("tel:"));
+    rest.is_some_and(|r| !r.is_empty()) && url.len() <= MAX_URL && !url.chars().any(|c| c.is_control() || c.is_whitespace() || c == '"')
+}
+
+/// At most one event per `gap_ms`: true when `now` is far enough from the last one let through.
+pub fn spaced(last_ms: &std::sync::atomic::AtomicU64, now: u64, gap_ms: u64) -> bool {
+    use std::sync::atomic::Ordering;
+    let last = last_ms.load(Ordering::Relaxed);
+    if last != 0 && now.saturating_sub(last) < gap_ms {
+        return false;
+    }
+    last_ms.store(now.max(1), Ordering::Relaxed);
+    true
 }
 
 pub fn clip(s: &str, max: usize) -> String {
@@ -791,6 +867,44 @@ impl BrowserState {
         Ok(id)
     }
 
+    /// A page asked for a new window (a link with target=_blank, window.open, Ctrl or middle
+    /// click): the page opens as a tab right after the tab that asked, in that tab's space.
+    /// `behind` keeps the person where they are: the new tab waits asleep until they pick it.
+    pub fn open_from_page(&mut self, url: &str, opener: &str, behind: bool, now: u64) -> Result<String, String> {
+        let space = self.tab(opener).map(|t| t.space_id.clone());
+        let (was_tab, was_space) = (self.active_tab.clone(), self.active_space.clone());
+        let id = self.open_tab(url, space.as_deref(), Some(opener), now)?;
+        if behind {
+            self.active_tab = was_tab;
+            self.active_space = was_space;
+            if let Some(t) = self.tab_mut(&id) {
+                t.life = TabLife::Sleeping;
+            }
+        }
+        Ok(id)
+    }
+
+    /// The engine says a live tab now shows `url` with `title` (also after a move inside the
+    /// page, which loads no new document). Returns what changed: (address, title).
+    pub fn page_seen(&mut self, tab_id: &str, url: &str, title: &str) -> (bool, bool) {
+        if !is_web_url(url) {
+            return (false, false);
+        }
+        let Some(tab) = self.tab_mut(tab_id).filter(|t| t.life == TabLife::Live) else { return (false, false) };
+        let moved = tab.url != url;
+        if moved {
+            tab.url = url.to_string();
+        }
+        let named = match real_title(url, title).map(|t| clip(t, MAX_TITLE)) {
+            Some(t) if t != tab.title => {
+                tab.title = t;
+                true
+            }
+            _ => false,
+        };
+        (moved, named)
+    }
+
     /// Opens a copy of a tab right after it (same space and folder) and makes it active.
     pub fn duplicate_tab(&mut self, id: &str, now: u64) -> Result<String, String> {
         let (url, space, title, zoom) = self.tab(id).map(|t| (t.url.clone(), t.space_id.clone(), t.title.clone(), t.zoom)).ok_or("Unknown tab.")?;
@@ -878,7 +992,7 @@ impl BrowserState {
         }
         self.tabs
             .iter()
-            .filter(|t| !t.pinned && t.archived_ms.is_none() && !t.busy && Some(&t.id) != self.active_tab.as_ref() && now.saturating_sub(t.last_active_ms) >= days * 86_400_000)
+            .filter(|t| !t.pinned && t.archived_ms.is_none() && !t.busy && t.last_active_ms > 0 && Some(&t.id) != self.active_tab.as_ref() && now.saturating_sub(t.last_active_ms) >= days * 86_400_000)
             .map(|t| t.id.clone())
             .collect()
     }
@@ -969,6 +1083,7 @@ impl BrowserState {
     pub fn activate(&mut self, id: &str, now: u64) -> Result<bool, String> {
         let t = self.tab_mut(id).ok_or("Unknown tab.")?;
         t.last_active_ms = now;
+        t.archived_ms = None;
         let woke = t.life == TabLife::Sleeping;
         t.life = TabLife::Live;
         let space = t.space_id.clone();
@@ -1055,6 +1170,8 @@ impl BrowserState {
     pub fn mark_sleeping(&mut self, id: &str, scroll_y: Option<f64>) {
         if let Some(t) = self.tab_mut(id) {
             t.life = TabLife::Sleeping;
+            // A page that is closed plays nothing.
+            t.audible = false;
             if let Some(y) = scroll_y {
                 t.scroll_y = y;
             }
@@ -1227,6 +1344,22 @@ impl BrowserState {
         self.bookmarks.iter().any(|b| b.url == url)
     }
 
+    /// The page on screen always has a tab you can see (2026-12-05, Campton: a page was open with
+    /// TABS at 0). The active tab is never archived, and the left pane always shows its space, so
+    /// whatever opened it (a tile, a link, restore, an import, a space switch) it is listed.
+    pub fn settle(&mut self) {
+        let Some(id) = self.active_tab.clone() else { return };
+        let Some(t) = self.tab_mut(&id) else {
+            self.active_tab = None;
+            return;
+        };
+        t.archived_ms = None;
+        let space = t.space_id.clone();
+        if self.spaces.iter().any(|s| s.id == space) {
+            self.active_space = space;
+        }
+    }
+
     /// Fixes up a state loaded from disk: unknown references, missing spaces, sleeping flags.
     /// On start every tab except the active one sleeps (nothing loads until it is opened).
     pub fn repair(&mut self) {
@@ -1242,6 +1375,11 @@ impl BrowserState {
             if t.folder_id.as_ref().is_some_and(|f| !folders.contains(f)) {
                 t.folder_id = None;
             }
+            // Imported tabs that were never opened were archived at once by an old bug: bring
+            // them back (they never had a real "last opened" to age from).
+            if t.last_active_ms == 0 && t.archived_ms.is_some() {
+                t.archived_ms = None;
+            }
             t.audible = false;
             t.badge = None;
             if !(0.25..=5.0).contains(&t.zoom) {
@@ -1254,6 +1392,7 @@ impl BrowserState {
         if self.active_tab.as_ref().is_some_and(|a| !self.tabs.iter().any(|t| &t.id == a)) {
             self.active_tab = None;
         }
+        self.settle();
         let active = self.active_tab.clone();
         for t in self.tabs.iter_mut() {
             t.life = if Some(&t.id) == active.as_ref() { TabLife::Live } else { TabLife::Sleeping };
@@ -1397,6 +1536,20 @@ impl History {
         if self.entries.len() > HISTORY_CAP {
             self.entries.sort_by_key(|e| std::cmp::Reverse(e.last_visit_ms));
             self.entries.truncate(HISTORY_CAP);
+        }
+    }
+
+    /// A page already in history got its title (pages that change inside set it late).
+    /// Returns true if the entry changed. Counts no visit.
+    pub fn retitle(&mut self, url: &str, title: &str) -> bool {
+        let key = url.split('#').next().unwrap_or(url);
+        let title = clip(title, MAX_TITLE);
+        match self.entries.iter_mut().find(|e| e.url == key) {
+            Some(e) if !title.is_empty() && e.title != title => {
+                e.title = title;
+                true
+            }
+            _ => false,
         }
     }
 

@@ -215,7 +215,11 @@ pub fn view_of(r: &Runtime) -> BrowserView {
 }
 
 pub fn emit_state(app: &AppHandle) {
-    let v = view_of(&rt());
+    let v = {
+        let mut r = rt();
+        r.state.settle();
+        view_of(&r)
+    };
     let _ = app.emit(EVT_STATE, v);
 }
 
@@ -412,10 +416,22 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
     let app_nav = app.clone();
     let label_nav = view_label(&tab.id);
     let https_first = prefs.https_first;
+    // Whether the person asked for the new window (page_events notes it on each request).
+    let by_person = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let by_person_new = by_person.clone();
+    let app_new = app.clone();
+    let tab_new = tab_id.clone();
     let builder = builder
+        // target=_blank, window.open, Ctrl or middle click: a Lens tab, never the engine's window.
+        .on_new_window(move |u, _features| {
+            super::page_events::new_window(&app_new, &tab_new, u.as_str(), by_person_new.load(std::sync::atomic::Ordering::Relaxed));
+            tauri::webview::NewWindowResponse::Deny
+        })
         .on_navigation(move |u| {
             let scheme = u.scheme();
             if !(scheme == "https" || scheme == "http" || scheme == "about") {
+                // Mail and phone links open in the app chosen in Windows; the rest are refused.
+                super::page_events::hand_off(u.as_str());
                 return false;
             }
             // Settings › Privacy › Always use secure connections: http goes over https instead.
@@ -510,6 +526,8 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
     super::blocklist::start();
     // Lens Messages: unread badges from the page title of messenger web apps (count only).
     super::titles::attach(app, &view, tab_id.clone());
+    // Moves inside a page, sound starting and stopping, who asked for a new window.
+    super::page_events::attach(app, &view, tab_id.clone(), by_person);
     if (tab.zoom - 1.0).abs() > 0.001 {
         let _ = view.set_zoom(tab.zoom);
     }
@@ -722,6 +740,19 @@ pub fn sleep_tabs(app: &AppHandle, ids: &[String]) {
             }
             continue;
         }
+        // Sound the person can hear keeps a tab awake. The page's word counts here too, in case
+        // the engine's own signal was missed; a muted tab may sleep.
+        let heard = status.as_ref().and_then(|s| s.get("audible")).and_then(Value::as_bool) == Some(true);
+        let keep = match rt().state.tab_mut(&id) {
+            Some(t) => {
+                t.audible = t.audible || heard;
+                t.audible && !t.muted
+            }
+            None => false,
+        };
+        if keep {
+            continue;
+        }
         let scroll = status.and_then(|s| s.get("scrollY").and_then(Value::as_f64));
         let _ = view.close();
         {
@@ -746,6 +777,7 @@ pub fn start_maintenance(app: AppHandle) {
         .name("lens-browser-maint".into())
         .spawn(move || loop {
             std::thread::sleep(Duration::from_secs(30));
+            let mut archived = false;
             let (ids, history) = {
                 let mut r = rt();
                 if r.window.is_none() {
@@ -755,6 +787,7 @@ pub fn start_maintenance(app: AppHandle) {
                     if !archive.is_empty() {
                         r.state.archive(&archive, now());
                         save(&r);
+                        archived = true;
                     }
                     let live: Vec<String> = r.views.keys().cloned().collect();
                     let mut ids: Vec<String> = r.state.sleep_candidates(now()).into_iter().filter(|i| live.contains(i)).collect();
@@ -774,6 +807,10 @@ pub fn start_maintenance(app: AppHandle) {
             super::auto_pip::forget_if_closed(&app);
             if !ids.is_empty() {
                 sleep_tabs(&app, &ids);
+            }
+            // The pane must drop archived tabs now, not on the next unrelated change.
+            if archived {
+                emit_state(&app);
             }
         })
         .ok();

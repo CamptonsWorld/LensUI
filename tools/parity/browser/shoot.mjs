@@ -12,7 +12,7 @@ await mkdir(shots, { recursive: true });
 const { chromium } = await import(process.env.PARITY_PLAYWRIGHT ? pathToFileURL(process.env.PARITY_PLAYWRIGHT).href : "playwright");
 const AAA = ["reader", "newtab", "newtab-empty", "suggest", "loading", "error-dns", "error-cert", "error-offline", "history", "downloads", "downloads-empty", "import-pick"];
 const ONLY = process.env.PARITY_SCENES?.split(",");
-const ALL_SCENES = ["tips-top", "tips-foot", "tips-tile", "sidebar", "sidebar-stack", "sidebar-many", "sidebar-plan", "sidebar-stack-plan", "sidebar-right", "frame", "agent", "approval", "transcript", "address", "customise", "settings", "profile", "settings-import", "settings-horizontal", "settings-privacy", "settings-sites", "settings-downloads", "settings-access", "settings-search", "settings-about", "import", "ai", "ai-hookups", "timeline", "results", "aioff", "horizontal", "locked", "presentation", ...AAA, "split", "split-drop", "shield", "shield-off", "import-arc",
+const ALL_SCENES = ["menu-tab", "tips-top", "tips-foot", "tips-tile", "sidebar", "sidebar-stack", "sidebar-many", "sidebar-plan", "sidebar-stack-plan", "sidebar-right", "frame", "agent", "approval", "transcript", "address", "customise", "settings", "profile", "settings-import", "settings-horizontal", "settings-privacy", "settings-sites", "settings-downloads", "settings-access", "settings-search", "settings-about", "import", "ai", "ai-hookups", "timeline", "results", "aioff", "horizontal", "locked", "presentation", ...AAA, "split", "split-drop", "shield", "shield-off", "import-arc",
   "tabs-vertical", "tabs-curved", "tabs-joined", "tabs-compact", "tabs-dynamic", "tabs-merged", "tabs-customise",
   "setup-welcome", "setup-tour", "setup-tour-colour", "newtab-aurora", "newtab-paper", "newtab-small", "tabs-tint", "setup-import", "setup-look", "setup-look-sidebar", "setup-theme", "setup-theme-light", "setup-privacy", "setup-ai", "setup-done",
   "search-place", "search-calc", "search-units", "search-inline", "search-newtab"];
@@ -47,6 +47,12 @@ for (const preset of PRESETS) {
     await page.waitForTimeout(800);
     // Hover tooltips: rest the pointer on a control and wait for the pill.
     const HOVER = { "tips-top": '[aria-label="Reload"], [aria-label^="Reload"]', "tips-foot": ".lb-side-foot .lb-foot-btn", "tips-tile": ".lb-htile" };
+    if (scene === "menu-tab") {
+      const el = page.locator(".lb-side .lb-tab").nth(1);
+      if (await el.count()) await el.click({ button: "right" });
+      else errors.push("no tab row to right-click");
+      await page.waitForTimeout(500);
+    }
     if (HOVER[scene]) {
       const el = page.locator(HOVER[scene]).first();
       if (await el.count()) await el.hover();

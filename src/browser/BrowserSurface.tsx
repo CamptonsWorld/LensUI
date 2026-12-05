@@ -15,7 +15,7 @@ import "../style/dither.css";
 import {
   archived as listArchived, bookmarkToggle, browserState, DEFAULT_APPEARANCE, DEFAULT_BROWSER_AI, DEFAULT_SIDEBAR, SIDEBAR_WIDTH, EVT_BROWSER_DOWNLOADS, EVT_BROWSER_STATE, findInPage, folderAdd,
   folderToggle, glance, historyNav, historySearch, navigate, notesGet, notesSet, openBackground, pageEvents, pageRead, pip, reopenClosed, setOverlay,
-  browserAccount, pref, settingsSet, setViewport, type BrowserAccount, setZoom, spaceAdd, spaceLock, spaceSet, spaceSwitch, tabActivate, tabClose, tabDuplicate, tabMove, tabMute, tabPin, tidy, unarchive,
+  browserAccount, pref, settingsSet, setViewport, type BrowserAccount, setZoom, spaceAdd, spaceLock, spaceSet, spaceSwitch, tabActivate, tabClose, tabDuplicate, tabMove, tabMute, tabPin, tabSleep, folderRemove, tidy, unarchive,
   type Appearance, type ArchivedTab, type BrowserAi, type BrowserView, type Download as Dl, type HistoryEntry, type ImportSource, type MenuEvent,
   EVT_BROWSER_PERMISSION, EVT_BROWSER_PERMISSION_DONE, permissionAnswer, permissionForget, permissionsList, permissionsWaiting,
   type PermissionAnswer, type PermissionAsk, type PermissionKind, type SitePermissions,
@@ -35,10 +35,10 @@ import { CustomisePanel } from "./CustomisePanel";
 import { ImportPanel, type ImportSeed } from "./ImportPanel";
 import { DownloadsPanel, HistoryPanel } from "./Lists";
 import { breadcrumb, classifyAddress, dropIndex, hostOf } from "./model";
-import { cycleTab, IDLE_NAV, navFromStatus, tabAt, zoomStep, type NavState, type PageStatus } from "./nav";
+import { cycleTab, goesToNewTab, IDLE_NAV, navFromStatus, tabAt, zoomStep, type NavState, type PageStatus } from "./nav";
 import { SearchBox, SuggestList, useOmnibox } from "./SearchBox";
 import { ErrorPage, ReaderPage, StartPage, type ReaderSeed } from "./Pages";
-import { Avatar, Sidebar, type ChatRef } from "./Sidebar";
+import { Avatar, Sidebar, spaceLabel, type ChatRef } from "./Sidebar";
 import { applyProposal, propose, summarisePrompt, sidebarPrefs, type TabActionKind, type TabProposal } from "./tabAi";
 import { TranscriptPanel, type TranscriptSeed } from "./TranscriptPanel";
 import { loadChats, newChatId, saveChats, upsertChat, type StoredChat } from "./chats";
@@ -46,6 +46,7 @@ import "./Browser.css";
 import "./frameLook.css";
 import "./bolder.css";
 import { HoverTips } from "./HoverTips";
+import { TabMenu, type MenuAction, type MenuTarget } from "./TabMenu";
 import { dragToMove } from "./dragToMove";
 import { isStoreSection, type StoreSectionId } from "../store/sections";
 import { STORE_EVENT, takePendingStore } from "../shell/openStore";
@@ -193,6 +194,13 @@ const TYPEFACES: Record<Appearance["typeface"], string> = {
   serif: '"Iowan Old Style", "Palatino Linotype", Georgia, serif',
 };
 
+/** Focuses the new tab page's search box once it has rendered (a few frames at most). */
+function focusStartSearch(tries = 8) {
+  const box = document.querySelector<HTMLInputElement>(".lb-newtab-search input");
+  if (box) { box.focus(); box.select(); return; }
+  if (tries > 0) requestAnimationFrame(() => focusStartSearch(tries - 1));
+}
+
 export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const { config } = useLensState();
   const [view, setView] = useState<BrowserView | null>(initial?.view ?? null);
@@ -338,7 +346,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       setSettingsAt(null); setStore(null); void apply(tabActivate(r.value));
     },
     onGo: (text, newTab) => void go(text, newTab),
-    onEscape: () => { setEditing(false); if (tab) setStartOpen(false); },
+    onEscape: () => { searchNewRef.current = false; setEditing(false); if (tab) setStartOpen(false); },
     onCopied: (text) => flash(`Copied ${text}`),
   });
   const rows = omni.rows;
@@ -561,10 +569,12 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const [stackPop, setStackPop] = useState(false);
   // A horizontal strip's folder or space list is open over the page.
   const [stripPop, setStripPop] = useState(false);
+  // Right-click menu on a tab or folder; `cover` hides the page while the menu crosses it.
+  const [ctx, setCtx] = useState<{ at: { x: number; y: number }; target: MenuTarget; cover: boolean } | null>(null);
   // First open (or "Run setup again" in Settings): the setup covers the frame until Done or Skip.
   const [setupDismissed, setSetupDismissed] = useState(false);
   const setupOpen = !setupDismissed && (live ? !!view && view.state.settings.setupSeen === false : !!initial?.setup);
-  const overlay = !!store || inSettings || !!magicAsk || setupOpen || !!dragTab || stripPop || rows.length > 0 || crashed || startOpen || !!nav.error || !!reader || inChat || inSheet || awaiting > 0 || (sideOpen && sidePrefs.mode === "stack" && (stackPop || !!proposal));
+  const overlay = !!ctx?.cover || !!store || inSettings || !!magicAsk || setupOpen || !!dragTab || stripPop || rows.length > 0 || crashed || startOpen || !!nav.error || !!reader || inChat || inSheet || awaiting > 0 || (sideOpen && sidePrefs.mode === "stack" && (stackPop || !!proposal));
   useEffect(() => {
     if (live) void setOverlay(overlay).catch(quiet);
   }, [overlay, live]);
@@ -644,9 +654,22 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // The address box only exists while editing, so focusing it needs the edit state first (the
   // pane's "Search anything" used to call focus on nothing and did nothing).
   const openAddress = useCallback(() => {
+    searchNewRef.current = false;
     setAddress(urlRef.current);
     setEditing(true);
     window.setTimeout(() => addrRef.current?.select(), 0);
+  }, []);
+  // The pane's "Search anything" starts a new tab, like Ctrl+T; Ctrl+L edits the open page's address.
+  const searchNewRef = useRef(false);
+  // The pane's "Search anything" opens its own search: the new tab page with its big box focused,
+  // not the address bar lit up over the page (2026-12-05, Campton). What you pick opens a tab.
+  const openSearch = useCallback(() => {
+    searchNewRef.current = false;
+    setEditing(false);
+    setSettingsAt(null);
+    setStore(null);
+    setStartOpen(true);
+    focusStartSearch();
   }, []);
 
   const combo = useCallback(
@@ -700,7 +723,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           zoomTo(1);
           break;
         case "ctrl+w":
-          if (tab) void apply(tabClose(tab.id));
+          // With the new tab page up, Ctrl+W closes that page, not the hidden tab underneath.
+          if (startOpen && tab) setStartOpen(false);
+          else if (tab) void apply(tabClose(tab.id));
           break;
         case "ctrl+shift+t":
           void apply(reopenClosed());
@@ -946,8 +971,11 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     return () => window.removeEventListener("keydown", k);
   }, [combo]);
 
+  // The first thing searched or gone to always becomes a tab: with no tab open, from the new tab
+  // page, or from "Search anything" (2026-12-05, Campton).
   const go = async (input: string, newTab = false) => {
-    const fresh = newTab || (startOpen && !!tab);
+    const fresh = goesToNewTab({ newTab, fromSearch: searchNewRef.current, startOpen, hasTab: !!tab });
+    searchNewRef.current = false;
     setEditing(false);
     setStartOpen(false);
     // Settings and the store cover the page now: going somewhere leaves them, or the page loads unseen.
@@ -978,6 +1006,45 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     }
   }, [panel, downloads.length]);
 
+  const openMenu = (e: React.MouseEvent) => {
+    if (!s) return;
+    const el = (e.target as Element).closest<HTMLElement>("[data-tab-id], [data-folder-id]");
+    if (!el || (e.target as Element).closest("input, textarea")) return;
+    e.preventDefault();
+    let target: MenuTarget | null = null;
+    if (el.dataset.tabId) {
+      const t = s.tabs.find((x) => x.id === el.dataset.tabId);
+      const others = s.tabs.filter((x) => x.spaceId === s.activeSpace && !x.archivedMs && !x.pinned && x.id !== t?.id).length;
+      if (t) target = { kind: "tab", tab: t, active: t.id === s.activeTab, others };
+    } else if (el.dataset.folderId) {
+      const f = s.folders.find((x) => x.id === el.dataset.folderId);
+      if (f) target = { kind: "folder", id: f.id, name: f.name };
+    }
+    if (!target) return;
+    const page = pageRef.current?.getBoundingClientRect();
+    const cover = !!page && e.clientX + 240 > page.left && e.clientY + 340 > page.top;
+    setCtx({ at: { x: e.clientX, y: e.clientY }, target, cover });
+  };
+  const menuPick = (a: MenuAction) => {
+    const t = ctx?.target;
+    if (!t || !s) return;
+    if (t.kind === "folder") { if (a === "ungroup") void apply(folderRemove(t.id)); return; }
+    const id = t.tab.id;
+    switch (a) {
+      case "duplicate": return void apply(tabDuplicate(id));
+      case "pin": case "unpin": return void apply(tabPin(id, a === "pin"));
+      case "mute": case "unmute": return void apply(tabMute(id, a === "mute"));
+      case "sleep": return void apply(tabSleep(id));
+      case "copy": return void navigator.clipboard.writeText(t.tab.url).then(() => flash("Link copied")).catch(oops("copy the link"));
+      case "reopen": return void apply(reopenClosed());
+      case "close": return void apply(tabClose(id));
+      case "close-others": {
+        const ids = s.tabs.filter((x) => x.spaceId === s.activeSpace && !x.archivedMs && !x.pinned && x.id !== id).map((x) => x.id);
+        return void (async () => { for (const x of ids) await apply(tabClose(x)); })();
+      }
+    }
+  };
+
   if (!view || !s) return <div className="lb-root lb-loading" />;
   const kind = classifyAddress(omni.value);
   const showKind = kind && (kind.kind !== "ask" || (aiOn && ai.askInAddressBar)) ? kind : kind?.kind === "ask" ? { kind: "search" as const, value: kind.value } : kind;
@@ -993,7 +1060,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const panelTabs = pagePanels;
   // Tab position and style decide the top chrome (tabModes.ts); the page's rectangle follows.
   const tabStyle = validStyle(appearance.tabStyle);
-  const geo = geometry(horizontal ? "horizontal" : "vertical", tabStyle, appearance.density);
+  // The thin row under the address bar shows with the left pane too, unless turned off.
+  const tabRow = !horizontal && appearance.tabRow !== false;
+  const geo = geometry(horizontal ? "horizontal" : "vertical", tabStyle, appearance.density, tabRow);
   const schemeVars = appearance.scheme === "auto" ? {} : SCHEME_TOKENS[appearance.scheme];
   const rootStyle = {
     ...schemeVars,
@@ -1019,7 +1088,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           <Search size={14} className="lb-dim" />
           <input
             {...omni.inputProps}
-            onBlur={() => window.setTimeout(() => setEditing(false), 120)}
+            onBlur={() => window.setTimeout(() => { searchNewRef.current = false; setEditing(false); }, 120)}
             placeholder={aiOn && ai.askInAddressBar ? "Search, enter an address, or start with ask" : "Search or enter an address"}
             aria-label="Address"
             aria-controls="lb-suggest"
@@ -1066,11 +1135,14 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     </div>
   );
 
-  const strip = horizontal ? (
+  const strip = horizontal || tabRow ? (
     <TabStrip
       corner={corner("strip")}
       state={s}
-      style={tabStyle}
+      style={horizontal ? tabStyle : "dynamic"}
+      withPane={!horizontal && sideOpen}
+      fresh={showStart && !inSettings && !store}
+      onDrop={(id, before) => { const d = dropIndex(s, before, null); void apply(tabMove(id, d.index, d.folder)); }}
       addressSlot={geo.merged ? addressBox : undefined}
       ai={aiOn}
       onActivate={(id) => { setStartOpen(false); setSettingsAt(null); setStore(null); void apply(tabActivate(id)); }}
@@ -1174,8 +1246,10 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       className={`lb-root${sideOpen && !horizontal ? "" : " no-side"} lb-${appearance.density}${appearance.scheme === "auto" ? "" : ` lb-scheme-${appearance.scheme}`}${sidePrefs.side === "right" ? " lb-side-right" : ""}${sidePrefs.mode === "stack" ? " lb-side-stack" : ""}${appearance.tabTint ? " lb-tint" : ""}`}
       style={rootStyle}
       data-lb-scheme={appearance.scheme}
+      onContextMenu={openMenu}
     >
       <HoverTips root={rootRef} />
+      {ctx ? <TabMenu at={ctx.at} target={ctx.target} onPick={menuPick} onClose={() => setCtx(null)} /> : null}
       {sideOpen && !horizontal ? (
         <Sidebar
           corner={corner("side")}
@@ -1185,12 +1259,12 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           now={initial?.now}
           sleeping={sleeping}
           media={audible ? { id: audible.id, title: audible.title || hostOf(audible.url), url: audible.url, muted: audible.muted } : null}
-          onSearch={openAddress}
+          onSearch={openSearch}
           onSpace={(id) => void apply(spaceSwitch(id))}
           onNewSpace={() => void apply(spaceAdd(`Space ${s.spaces.length + 1}`))}
           onNewTab={() => combo("ctrl+t")}
           onNewFolder={() => void apply(folderAdd(s.activeSpace, "New folder"))}
-          onActivate={(id) => { setChatView(null); setStore(null); setSettingsAt(null); void apply(tabActivate(id)); }}
+          onActivate={(id) => { setChatView(null); setStore(null); setSettingsAt(null); setStartOpen(false); void apply(tabActivate(id)); }}
           onClose={(id) => void apply(tabClose(id))}
           onMute={(id, on) => void apply(tabMute(id, on))}
           onPin={(id, on) => void apply(tabPin(id, on))}
@@ -1298,7 +1372,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           {nav.loading ? <span className="lb-loadbar" role="status" aria-label="Loading page" /> : null}
         </header>
 
-        {horizontal && geo.rows[1] === "strip" ? strip : null}
+        {(horizontal || tabRow) && geo.rows[1] === "strip" ? strip : null}
 
         {find !== null ? (
           <div className="lb-find" ref={findRef} role="search">
@@ -1422,7 +1496,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           {inChat || inSheet ? null : locked ? (
             <div className="lb-start lens-dither lens-dither-vignette">
               <Lock size={22} />
-              <h1>{space?.name} is locked</h1>
+              <h1>{spaceLabel(space?.name)} is locked</h1>
               <p className="lb-dim">Its tabs stay hidden until you unlock it.</p>
               <button data-weight="heavy" className="lb-btn lb-btn-primary" onClick={() => space && void spaceLock(space.id, false).then((how) => { if (how === "unavailable") flash("Windows Hello isn't set up, so this space only hides its tabs."); return browserState().then(setView); }).catch((e) => flash(String(e)))}>
                 <Fingerprint size={14} /> Unlock with Windows Hello <Key k="⏎" />
