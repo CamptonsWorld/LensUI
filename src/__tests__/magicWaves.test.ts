@@ -70,7 +70,7 @@ describe("Magic flags", () => {
     // on_flag_changed when the flag has just been turned on; nothing at start-up (setup, watcher,
     // tray) creates or opens it.
     const dash = readFileSync(join(import.meta.dir, "../../src-tauri/src/commands/dashboard.rs"), "utf8");
-    expect(readFileSync(join(import.meta.dir, "../dashboard/DashboardWindow.tsx"), "utf8")).toContain("showLanes={flags.dashboard}");
+    expect(readFileSync(join(import.meta.dir, "../dashboard/DashboardWindow.tsx"), "utf8")).toContain("const lanes = flags.dashboard ? (");
     expect(dash.match(/show_dashboard\(/g)?.length).toBe(2); // the definition and open_dashboard's call
     const calls = [...dash.matchAll(/ensure_window\((app|&a)\)/g)];
     expect(calls.length).toBe(2);

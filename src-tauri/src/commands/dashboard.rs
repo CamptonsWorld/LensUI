@@ -1,6 +1,6 @@
-//! The Dashboard window (docs/DASHBOARD.md, docs/plans/lens-menu.md). A slim, full-height panel at
-//! the left edge of the monitor under the pointer, right under the Top Bar's Lens orb, which opens
-//! it. Your apps, your widgets and Ask Lens are always there; the Magic lanes (Inbox, Feeds,
+//! The Dashboard window (docs/DASHBOARD.md, docs/plans/lens-menu.md). Full screen on the monitor
+//! under the pointer, in frosted Obsidian glass (Windows acrylic under a dark tint), opened by the
+//! Top Bar's Lens orb. Your apps, your widgets and Ask Lens are always there; the Magic lanes (Inbox, Feeds,
 //! Today…) join them while `magicWaves.dashboard` is on. The window is built on first open, never
 //! at start-up. Nothing here touches the network.
 use crate::AppState;
@@ -9,20 +9,13 @@ use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State};
 pub(crate) const LABEL: &str = "dashboard";
 /// Sent to the Dashboard window each time it opens, so it rebuilds its lanes and context strip.
 pub(crate) const EVT_OPEN: &str = "lens://dashboard-open";
-/// Panel width in logical pixels.
-pub(crate) const PANEL_W: f64 = 440.0;
-/// Gap from the work area's edges, in logical pixels.
-pub(crate) const MARGIN: f64 = 8.0;
-
-/// Where the panel goes on a monitor's work area (all physical pixels): left edge, under the orb,
-/// full height minus the margins, never wider than the work area.
-pub(crate) fn panel_rect(work: (i32, i32, u32, u32), scale: f64) -> (i32, i32, u32, u32) {
-    let (wx, wy, ww, wh) = work;
-    let scale = if scale.is_finite() && scale > 0.0 { scale } else { 1.0 };
-    let m = (MARGIN * scale).round() as i32;
-    let w = ((PANEL_W * scale).round() as i32).min(ww as i32 - 2 * m).max(1);
-    let h = (wh as i32 - 2 * m).max(1);
-    (wx + m, wy + m, w as u32, h as u32)
+/// Tells the page whether Windows applied the frosted glass (true) or it should paint solid.
+pub(crate) const EVT_GLASS: &str = "lens://dashboard-glass";
+/// Where the Dashboard goes (all physical pixels): the whole monitor, over the Top Bar and the
+/// Dock, like Lens Browser in full screen (Campton 2026-12-05: "an entirely full screen" Dashboard).
+pub(crate) fn screen_rect(monitor: (i32, i32, u32, u32)) -> (i32, i32, u32, u32) {
+    let (x, y, w, h) = monitor;
+    (x, y, w.max(1), h.max(1))
 }
 
 /// Whether the Magic lanes are on (`magicWaves.dashboard`). The Dashboard itself always opens.
@@ -56,10 +49,32 @@ fn place(app: &AppHandle, win: &tauri::WebviewWindow) {
         .and_then(|p| app.monitor_from_point(p.x, p.y).ok().flatten())
         .or_else(|| app.primary_monitor().ok().flatten());
     let Some(m) = monitor else { return };
-    let wa = m.work_area();
-    let (x, y, w, h) = panel_rect((wa.position.x, wa.position.y, wa.size.width, wa.size.height), m.scale_factor());
+    let (x, y, w, h) = screen_rect((m.position().x, m.position().y, m.size().width, m.size().height));
     let _ = win.set_size(PhysicalSize::new(w, h));
     let _ = win.set_position(PhysicalPosition::new(x, y));
+}
+
+/// Frosted glass: Windows blurs what's behind the window (acrylic); the page lays a dark Obsidian
+/// tint over it, so text stays readable on any wallpaper. If Windows refuses (older builds,
+/// transparency effects off), the page's tint is simply more opaque (`data-glass="off"`).
+fn frost(app: &AppHandle, win: &tauri::WebviewWindow) {
+    use tauri::window::{Color, Effect, EffectsBuilder};
+    let ok = win
+        .set_effects(EffectsBuilder::new().effect(Effect::Acrylic).color(Color(10, 10, 13, 96)).build())
+        .is_ok();
+    GLASS.store(ok, std::sync::atomic::Ordering::Relaxed);
+    let _ = app.emit_to(LABEL, EVT_GLASS, ok);
+    if !ok {
+        eprintln!("[Lens UI] dashboard: Windows didn't apply the frosted glass; using the solid tint");
+    }
+}
+
+/// Whether the last open got the frosted glass (the page asks on load, in case it missed the event).
+static GLASS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+#[tauri::command]
+pub(crate) fn dashboard_glass() -> bool {
+    GLASS.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 /// Whether the Dashboard can be opened. Always: it holds your apps and widgets now, and the orb
@@ -90,6 +105,7 @@ fn show_dashboard(app: &AppHandle) -> Result<(), String> {
     }
     let win = ensure_window(app)?;
     place(app, &win);
+    frost(app, &win);
     let _ = app.emit_to(LABEL, EVT_OPEN, ());
     let _ = win.show();
     let _ = win.set_focus();
@@ -205,31 +221,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn panel_sits_at_the_left_edge_full_height() {
-        let (x, y, w, h) = panel_rect((0, 0, 1920, 1040), 1.0);
-        assert_eq!((w, h), (440, 1024));
-        assert_eq!((x, y), (8, 8));
+    fn covers_the_whole_monitor() {
+        assert_eq!(screen_rect((0, 0, 1920, 1080)), (0, 0, 1920, 1080));
+        assert_eq!(screen_rect((1920, -200, 2560, 1440)), (1920, -200, 2560, 1440));
     }
 
     #[test]
-    fn panel_scales_with_dpi_and_respects_the_work_area_origin() {
-        let (x, y, w, h) = panel_rect((1920, 40, 2560, 1400), 1.5);
-        assert_eq!(w, 660);
-        assert_eq!(h, 1400 - 24);
-        assert_eq!(x, 1920 + 12);
-        assert_eq!(y, 40 + 12);
-    }
-
-    #[test]
-    fn panel_never_wider_than_a_small_work_area() {
-        let (x, _, w, _) = panel_rect((0, 0, 300, 600), 1.0);
-        assert_eq!(w, 284);
-        assert_eq!(x, 8);
-    }
-
-    #[test]
-    fn bad_scale_falls_back_to_one() {
-        assert_eq!(panel_rect((0, 0, 1000, 800), 0.0), panel_rect((0, 0, 1000, 800), 1.0));
-        assert_eq!(panel_rect((0, 0, 1000, 800), f64::NAN), panel_rect((0, 0, 1000, 800), 1.0));
+    fn never_zero_sized() {
+        assert_eq!(screen_rect((0, 0, 0, 0)), (0, 0, 1, 1));
     }
 }

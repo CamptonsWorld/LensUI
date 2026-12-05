@@ -30,10 +30,12 @@ export interface DashboardProps {
   /** Lanes that draw themselves (Widgets, X); return null to show cards as usual. */
   renderLane?: (lane: LaneId) => React.ReactNode | null;
   onClose?: () => void;
-  /** The home on top (Ask Lens, your apps, your widgets: DashboardHome). */
+  /** The home on top (the old side panel; Lens Home now draws its own, src/dashboard/LensHome.tsx). */
   home?: React.ReactNode;
   /** The Magic lanes and their layouts (magicWaves.dashboard). Default on, as before. */
   showLanes?: boolean;
+  /** Inside Lens Home: no title, orb, × or context strip of its own (the Home has them). */
+  embedded?: boolean;
 }
 
 export const DashboardSurface = ({
@@ -52,6 +54,7 @@ export const DashboardSurface = ({
   onClose,
   home,
   showLanes = true,
+  embedded = false,
 }: DashboardProps) => {
   const [state, dispatch] = useReducer(reduce, undefined, () => ({ ...initialState({ layout, learn: flags.learn }), opens: flags.learn ? opens ?? {} : {} }));
   useEffect(() => dispatch({ type: "cards", cards: cards ?? [] }), [cards]);
@@ -89,10 +92,10 @@ export const DashboardSurface = ({
   return (
     <section className="mdb" aria-label="Magic Dashboard" data-layout={state.layout}>
       <header className="mdb-head">
-        <span className="mdb-orb" aria-hidden="true">
+        {!embedded && <span className="mdb-orb" aria-hidden="true">
           <LensCloud />
-        </span>
-        <h1 className="mdb-title">Dashboard</h1>
+        </span>}
+        {!embedded && <h1 className="mdb-title">Dashboard</h1>}
         {showLanes && <div className="mdb-layouts" role="radiogroup" aria-label="Layout" onKeyDown={onLayoutKey}>
           {LAYOUTS.map((l) => (
             <button
@@ -109,13 +112,13 @@ export const DashboardSurface = ({
             </button>
           ))}
         </div>}
-        {onClose && (
+        {onClose && !embedded && (
           <button type="button" className="mdb-close" aria-label="Close" onClick={onClose}>
             <X size={14} aria-hidden />
           </button>
         )}
       </header>
-      <ContextStrip items={shownStrip} />
+      {!embedded && <ContextStrip items={shownStrip} />}
       <div className="mdb-body">
       {home}
       {showLanes && <div className="mdb-lanes">
