@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { PowerButtons } from "../ui/PowerButtons";
 import {
   Palette,
   Music,
@@ -238,6 +239,9 @@ export const SettingsNav: React.FC<{
           <Power size={15} strokeWidth={2.1} aria-hidden />
           <span>{t("Quit Lens")}</span>
         </button>
+        {/* Windows power at the bottom left: Sleep, Restart, Shut down, Lock, Sign out (Campton
+            2026-12-05). Restart, Shut down and Sign out need a second click. */}
+        <PowerButtons where="Settings" compact session className="sh-nav-power" onDone={() => void invoke("hide_surface", { label: "settings" }).catch(() => {})} />
       </div>
     </aside>
   );
