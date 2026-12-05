@@ -124,7 +124,7 @@ Add, each pinning a real risk from section 6: wider-than-/24 networks (N4), VPN 
 
 Extend `tools/parity/mobile/e2e.mjs` into a suite. The real Rust server runs in its test build, with two fakes behind feature flags so Linux CI can run it: a capture source that draws a numbered test card (so the test can read which frame it got and where the pointer is) and an AI provider that streams a fixed answer and asks for one approval.
 
-Phones: Playwright's iPhone 15 and Pixel 7 descriptors, each in portrait and landscape, on WebKit (iPhone) and Chromium (Pixel). Four runs, not more: one small Android, one current iPhone.
+Phones: **Android first** (Campton's phone is Android, 2026-12-05). Playwright's Pixel 7 descriptor on Chromium is the main phone and runs every check, in portrait and landscape; Android Chrome is the same engine, so this is close to the real thing. A Galaxy S-class descriptor (smaller width, 360 CSS px) runs the layout and tap-target checks only, to catch a cramped rail. iPhone 15 on WebKit runs pairing, Desk taps and the layout checks only, so iPhone testers aren't forgotten. Five runs, not more.
 
 Checks, each once:
 - Pairs, key leaves the address bar, used QR refused (already there).
@@ -139,7 +139,7 @@ Checks, each once:
 
 ### L2 Network conditions (cloud, nightly when mobile paths changed)
 
-Same suite, Chromium phone only, through Toxiproxy (a TCP proxy that adds latency, jitter, bandwidth caps and cuts, and works with WebSockets) on three profiles: **good home Wi-Fi** (5 ms, 50 Mbit/s), **busy 2.4 GHz** (40 ms ± 20 ms, 8 Mbit/s, 1 % loss), **far room** (120 ms ± 60 ms, 2 Mbit/s, 3 % loss, a 3 s cut every minute). Checks: Desk never backs up (frames in flight stays at one; latency doesn't grow over a 5-minute run), typing arrives complete and in order, the page reconnects after each cut, and fps stays within budget for the profile. Results append to `results/network.csv`.
+Same suite, Pixel 7 on Chromium only, through Toxiproxy (a TCP proxy that adds latency, jitter, bandwidth caps and cuts, and works with WebSockets) on three profiles: **good home Wi-Fi** (5 ms, 50 Mbit/s), **busy 2.4 GHz** (40 ms ± 20 ms, 8 Mbit/s, 1 % loss), **far room** (120 ms ± 60 ms, 2 Mbit/s, 3 % loss, a 3 s cut every minute). Checks: Desk never backs up (frames in flight stays at one; latency doesn't grow over a 5-minute run), typing arrives complete and in order, the page reconnects after each cut, and fps stays within budget for the profile. Results append to `results/network.csv`.
 
 ### L3 Windows, real PC (CAMPTOP, a Remote Control session, no phone needed)
 
@@ -168,7 +168,7 @@ Only what emulation and L3 can't show. A one-page script in `tools/parity/mobile
 11. Battery: note % before and after 15 minutes of Desk. Note when the phone screen dims or locks by itself (no Wake Lock on plain HTTP).
 12. Remote-level: switch the phone to Media, apps and games; Desk, Chat and Agents show the lock note.
 
-Then the same script once on the other platform (if Campton's phone is an iPhone, a friend's Android, or the reverse), steps 1, 3, 6 and 12 only. Before launch, the first 10 to 20 testers get a short version (steps 1, 3, 6) and the feedback zone collects their phone model and result.
+Campton's phone is Android, so L4 runs on it, in Chrome (and once in Samsung Internet if it's a Galaxy, since that's the default browser there). With the phone on USB, `chrome://inspect` on the PC shows the page's console and timings live, so the latency numbers are read straight off, not guessed. Android-specific checks to add to the script: battery saver on (does Desk still stream?), Chrome's "Add to Home screen" shortcut opens the page, the back gesture doesn't leave the page by accident, and Gboard swipe typing and autocorrect come through right in Keys. Then the script once on an iPhone (a friend's or family's), steps 1, 3, 6 and 12 only, because iOS drops the socket in the background. Before launch, the first 10 to 20 testers get a short version (steps 1, 3, 6) and the feedback zone collects their phone model and result.
 
 ### L5 Security (cloud, inside L0 and L1; one review)
 
@@ -180,8 +180,8 @@ Already proved: fragment-only key, rekey on first use, sealed frames with a coun
 |---|---|---|
 | L0, L1, L2 | Nothing from Campton | Yes, all in the cloud |
 | L3 Windows checks | CAMPTOP on, Lens main-channel build, a Remote Control session approved in its thread | Runs on the PC; Campton only approves the session |
-| L4 real phone script | Campton's phone **and** CAMPTOP, about 40 minutes, Campton doing the taps | No, Campton does it; a thread watches the PC side and writes up results |
-| L4 other platform | A second phone (friend or family), 10 minutes | No |
+| L4 real phone script | Campton's Android phone (with a USB cable for `chrome://inspect`) **and** CAMPTOP, about 40 minutes, Campton doing the taps | No, Campton does it; a thread watches the PC side and writes up results |
+| L4 iPhone check | A borrowed iPhone (friend or family), 10 minutes | No |
 | N5 guest Wi-Fi, N3 mesh, N7 VPN | Only if Campton's home has them; otherwise the first testers | No |
 
 ## 10. Waves
@@ -200,7 +200,7 @@ Waves 1 and 2 can run as parallel cloud agents (one on the suite, one on network
 
 - 2026-12-05 (this plan): Desk is held to "picture remote" budgets (150 ms p50), not game-streaming ones. Revisit if wave 3 of the feature (Windows Graphics Capture, changed tiles) lands.
 - 2026-12-05: IPv6-only, CGNAT and Tailscale networks are out of scope for v1 (N15).
-- **Open**: which phone Campton has (decides WebKit vs Chromium as the primary L1 phone and who does the L4 second platform).
+- 2026-12-05 Campton: **Android first.** Pixel 7 on Chromium is the main L1 phone; L4 runs on Campton's Android phone; iPhone gets a short check on a borrowed phone.
 - **Open**: fix N4 (wider subnets) by reading the adapter's real prefix, or keep /24 and explain. Recommended: read the real prefix, still private-only.
 - **Open**: the phone screen sleeps during Desk because Wake Lock needs HTTPS. Keep it (simple, saves battery), add the muted-video keep-awake trick, or plan HTTPS. Recommended: decide after the L4 battery and dimming notes.
 - **Open**: should Lens offer a manual address entry on the phone page for networks where the QR address is wrong? Recommended: yes, small "Type the address" link on the pair screen.
