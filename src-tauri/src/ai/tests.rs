@@ -962,3 +962,18 @@ fn lens_chat_agent_keeps_its_own_ai() {
     AiRequest { cloud_preset: Some("gemini".into()), ..Default::default() }.apply_overrides(&mut cfg, "local");
     assert_eq!(cfg, before, "the cloud preset only applies to cloud asks");
 }
+
+#[test]
+fn browser_ask_can_use_the_claude_key_route() {
+    let mut cfg = AiConfig { claude_via: "app".into(), ..Default::default() };
+    AiRequest { claude_via: Some("key".into()), ..Default::default() }.apply_overrides(&mut cfg, "claude");
+    assert_eq!(cfg.claude_via, "key", "the browser's pick answers in the page");
+
+    let mut cfg = AiConfig { claude_via: "app".into(), ..Default::default() };
+    AiRequest { claude_via: Some("oauth".into()), ..Default::default() }.apply_overrides(&mut cfg, "claude");
+    assert_eq!(cfg.claude_via, "app", "an unknown route is ignored");
+
+    let mut cfg = AiConfig { claude_via: "app".into(), ..Default::default() };
+    AiRequest { claude_via: Some("key".into()), ..Default::default() }.apply_overrides(&mut cfg, "cloud");
+    assert_eq!(cfg.claude_via, "app", "the Claude route only applies to Claude asks");
+}

@@ -488,6 +488,8 @@ const scenes: Record<string, BrowserInitial> = {
   "tabs-tint": { view: withAppearance({ tabTint: true }), panel: "customise", chats, mockPage: <MockPage />, now: NOW },
   import: { view, panel: "import", chats, mockPage: <MockPage />, now: NOW, importSeed: { sources: importSources, pick: { browser: "arc", profile: "arc" }, counts: { bookmarks: 412, history: 18_204, openTabs: 0, pinnedTabs: 23, spaces: 3, notes: [] }, progress: { bookmarks: "done", history: "done", spaces: "running" } } },
   ai: { view, panel: "ai", chats, mockPage: <MockPage />, now: NOW, aiStatus: aiStatusMock },
+  // Lens Browser › AI with Gemini picked for the browser, tall enough to show "Let your AI apps use Lens Browser".
+  "ai-hookups": { view: { ...view, state: { ...view.state, settings: { ...view.state.settings, ai: { ...DEFAULT_BROWSER_AI, engine: "gemini" } } } }, panel: "ai", chats, mockPage: <MockPage />, now: NOW, aiStatus: aiStatusMock },
   timeline: { view, panel: "ask", chats, mockPage: <MockPage />, now: NOW, agent: { items: timelineItems, startedAt: NOW - 72_000, actions: 5, running: true, pending: payPending } },
   results: { view, panel: "ask", chats, mockPage: <MockPage />, now: NOW, agent: { items: resultItems, startedAt: NOW - 196_000, actions: 23, running: false } },
   aioff: { view: { ...view, state: { ...view.state, settings: { ...view.state.settings, ai: { ...DEFAULT_BROWSER_AI, enabled: false } } } }, panel: "bookmarks", chats, mockPage: <MockPage />, now: NOW, find: "brunch", findTotal: 0 },

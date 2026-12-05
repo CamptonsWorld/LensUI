@@ -118,6 +118,9 @@ export interface AiRequest {
   cloud_preset?: string;
   /** The model for this ask; empty = the provider's configured model. */
   model?: string;
+  /** How this ask reaches Claude, over the saved route. Lens Browser passes "key" so a Claude
+   *  answer comes back in the page (src/browser/hookups.ts). */
+  claude_via?: ClaudeVia;
 }
 
 export interface Intent {

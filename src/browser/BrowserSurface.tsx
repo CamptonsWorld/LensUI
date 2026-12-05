@@ -1137,6 +1137,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               onOpenUrl={(u) => void go(u, true)}
               floatOk={!front}
               onItems={(items) => { if (live) setChats((list) => upsertChat(list, id, items)); }}
+              engine={ai.engine}
             />
           </div>
         );

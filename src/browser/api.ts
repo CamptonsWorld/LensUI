@@ -106,6 +106,9 @@ export interface BrowserAi {
   pageSummaries: boolean;
   askInAddressBar: boolean;
   transcripts: boolean;
+  /** Which AI answers in Lens Browser: "" follows Lens Magic; else a row of "Use your AI"
+   *  (src/browser/hookups.ts). */
+  engine?: string;
 }
 
 export const DEFAULT_APPEARANCE: Appearance = { scheme: "auto", accent: null, dither: 40, grain: 20, tabsLayout: "vertical", tabStyle: "dynamic", density: "comfortable", typeface: "lens", backdrop: "halo", theme: "lens", tabTint: false, sidebar: DEFAULT_SIDEBAR, reader: DEFAULT_READER, frame: "unified", newtabWidgets: true };

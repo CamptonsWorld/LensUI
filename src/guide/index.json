@@ -12465,7 +12465,7 @@
    "id": "doc.lens-browser.19",
    "kind": "doc",
    "title": "Lens Browser: AI only if you want it / Free, bring your own model",
-   "text": "settings.ai : a master switch plus Agent in new tabs, Page summaries, Ask in address bar and Transcripts. With the master off: the Ask and Transcript panels, approve pill, the reader view's Summarise and Ask buttons (the reader view itself is local and stays), Ask-on-Find, Glance summaries and every AI item in the page's right-click menu are hidden; \"ask …\" in the address bar becomes a web search; and browser agent act refuses to run. The provider row lists what ai status reports (offline commands, local models, Claude, OpenAI-compatible endpoints) with no tiers, and links to Settings › AI & Command.",
+   "text": "settings.ai : a master switch plus Lens in new tabs, Page summaries, Ask in address bar and Transcripts. With the master off: the Ask and Transcript panels, approve pill, the reader view's Summarise and Ask buttons (the reader view itself is local and stays), Ask-on-Find, Glance summaries and every AI item in the page's right-click menu are hidden; \"ask …\" in the address bar becomes a web search; and browser agent act refuses to run. Below it, AiHookups.tsx (plan: plans/browser-ai-hookups.md): - Use your AI : one row each for Lens (a model on this PC), Claude, ChatGPT and Gemini. settings.ai.engine holds the browser's pick ( \"\" follows Lens Magic); the Ask panel sends it as per-ask overrides ( provider , cloud preset , claude via: \"key\" ), so the rest of Lens keeps its own pick. Keys go to Lens's sealed store ( ai set secret ). Picking a cloud row turns Lens Magic on if it was off and mo",
    "path": [
     "Docs",
     "Lens Browser",
