@@ -5,7 +5,7 @@
 // windows", Campton 2026-12-05). The host passes the data and the actions; nothing here calls Lens.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Globe, House, LayoutGrid, Plus, Search, Settings, Shapes, ShoppingBag, X } from "lucide-react";
-import { LensCloud } from "../presence/LensCloud";
+import { LensMark } from "../presence/LensMark";
 import { glide, swapDirection, swapIn } from "../ui/motion";
 import { WIDGETS } from "../deskwidgets/Widgets";
 import { STORE_SECTIONS, type StoreSectionId } from "../store/sections";
@@ -138,9 +138,7 @@ export const LensHome: React.FC<LensHomeProps> = (p) => {
     <div className="lnh" data-section={p.section}>
       <nav className="lnh-rail" aria-label="Dashboard">
         <div className="lnh-brand">
-          <span className="lnh-orb" aria-hidden="true">
-            <LensCloud />
-          </span>
+          <LensMark size={36} className="lnh-orb" />
           <span className="lnh-word">Lens</span>
         </div>
 

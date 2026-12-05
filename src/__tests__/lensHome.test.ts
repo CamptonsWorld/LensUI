@@ -57,3 +57,13 @@ describe("Lens Home: the window", () => {
     expect(home).not.toMatch(/\binvoke\(/);
   });
 });
+
+describe("Lens Home: the mark (DESIGN.md P11)", () => {
+  test("the rail shows the website hero's art, not the CSS orb", () => {
+    const home = read("src/dashboard/LensHome.tsx");
+    expect(home).toContain("<LensMark size={36}");
+    expect(home).not.toContain("<LensCloud");
+    expect(read("src/presence/LensMark.tsx")).toContain("HERO_URL");
+    expect(read("DESIGN.md")).toContain("**P11. The Lens mark is always hero quality.**");
+  });
+});
