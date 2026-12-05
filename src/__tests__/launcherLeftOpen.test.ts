@@ -65,8 +65,11 @@ describe("B-131: the Launcher left open after a click outside", () => {
 
   test("a Quick Settings press that counts as closing still dismisses the other flyouts", () => {
     const s = read("src-tauri/src/commands/surfaces.rs");
-    const f = s.slice(s.indexOf("fn open_quicksettings_tab_cmd"), s.indexOf("let cfg = state.config", s.indexOf("fn open_quicksettings_tab_cmd")));
-    const early = f.slice(f.indexOf('hidden_just_now("quicksettings")'), f.indexOf("return;"));
+    // The click path lives in `open_quicksettings` (the command and the Top Bar hover share it).
+    const f = s.slice(s.indexOf("fn open_quicksettings("), s.indexOf("let cfg = state.config", s.indexOf("fn open_quicksettings(")));
+    const at = f.indexOf('hidden_just_now("quicksettings")');
+    expect(at).toBeGreaterThan(-1);
+    const early = f.slice(at, f.indexOf("return;", at));
     expect(early).toContain('dismiss_other_surfaces(&app, "quicksettings")');
   });
 });

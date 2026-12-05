@@ -6877,6 +6877,7 @@ export interface LensCommands {
   presence_stop: { args: Record<string, never>; returns: string[] };
   protected_processes_cmd: { args: { processes: string[] }; returns: boolean[] };
   push_notification_cmd: { args: { title: string; body: string; appName: string | null; category: string | null }; returns: null };
+  qs_hover_cmd: { args: { phase: string; tab: string | null; section: string | null }; returns: null };
   quit_lens: { args: Record<string, never>; returns: null };
   read_crash_report_cmd: { args: { name: string }; returns: string };
   read_plugin_entry_cmd: { args: { id: string }; returns: string };

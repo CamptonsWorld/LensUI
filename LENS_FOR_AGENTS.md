@@ -55,7 +55,7 @@ Everything Lens is and can do, written for AI agents: Lens Magic itself, Claude 
 |---|---|---|---|
 | **Dock** | Pins, running apps, 9 styles, 24 finishes, auto-hide, one per display | Always on. Gear opens Settings joined to the Dock | `src/surfaces/DockSurface.tsx`, `src/dock/` |
 | **Top Bar** | The Lens orb at the far left (click: Dashboard; right-click: Lens menu with About Lens, Settings, Lens Store, Force quit, Sleep, Restart, Shut down, Lock, Sign out), clock, modules, notifications bell | Always on (can hide) | `src/surfaces/TopBarSurface.tsx`, `src/topbar/` |
-| **Quick settings** | Wi-Fi, Bluetooth, volume, brightness, night light | Top Bar, or the Dock | `src/quicksettings/` |
+| **Quick settings** | Wi-Fi, Bluetooth, volume, brightness, night light | Top Bar (rest the pointer on Volume or the gear, or click), or the Dock | `src/quicksettings/` |
 | **Notifications, Do not disturb** | Lens's notification centre | Top Bar › bell | `NotificationOverlaySurface.tsx`, `win_notifications.rs` |
 | **Palette / search** | Apps first, files, settings, actions | **Alt+Space** | `CommandPaletteSurface.tsx`, `src/search/` |
 | **Launcher, Overview** | Win-key launcher, Alt+Tab overview | Opt-in: Settings › Windows & Keys | `LauncherSurface.tsx`, `OverviewSurface.tsx`, `win_keyhook.rs` |

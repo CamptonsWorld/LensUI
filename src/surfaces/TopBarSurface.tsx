@@ -43,6 +43,7 @@ import { RemotePill } from "../music/RemotePill";
 import { MobilePill } from "../mobile/MobilePill";
 import "./TopBarSurface.css";
 import { haloAllowed, useTopbarClickThrough } from "../topbar/clickThrough";
+import { hoverOpenHandlers } from "../topbar/hoverOpen";
 import { oops } from "../ui/oops";
 import { dockEdgeClasses, dockFinishClasses } from "../dock/finishes";
 import "../dock/finishes.css";
@@ -68,6 +69,10 @@ export const TopBarSurface: React.FC = () => {
   const barRef = React.useRef<HTMLElement>(null);
   // Click-through: empty parts of the bar pass clicks to the app behind; the halo shows where.
   const halo = useTopbarClickThrough(barRef);
+  // Volume and Quick settings also open when the pointer rests on them (DESIGN.md §5.0.3).
+  const volumeHover = React.useMemo(() => hoverOpenHandlers("audio", "audio"), []);
+  const quickHover = React.useMemo(() => hoverOpenHandlers("quick", "quick"), []);
+  useEffect(() => () => { volumeHover.dispose(); quickHover.dispose(); }, [volumeHover, quickHover]);
   const haloOk = haloAllowed(config?.topBar, winTheme);
   useLayoutEffect(() => {
     const bar = barRef.current;
@@ -437,6 +442,7 @@ export const TopBarSurface: React.FC = () => {
               onClick={() =>
                 invoke("open_quicksettings_tab_cmd", { tab: "audio", section: "audio" })
               }
+              {...volumeHover.props}
               aria-label="Volume and audio mixer"
             >
               <Volume2 size={16} strokeWidth={2.6} />
@@ -449,6 +455,7 @@ export const TopBarSurface: React.FC = () => {
               onClick={() =>
                 invoke("open_quicksettings_tab_cmd", { tab: "quick", section: "quick" })
               }
+              {...quickHover.props}
               aria-label="Quick settings"
             >
               <Settings size={15.5} strokeWidth={2.55} />
