@@ -130,7 +130,8 @@
       ],
       "extra": [
         "docs/PETS.md",
-        "docs/plans/pets.md"
+        "docs/plans/pets.md",
+        "docs/pet.md"
       ]
     },
     "store": {
@@ -140,7 +141,8 @@
       "live": false,
       "ts": [
         "src/store",
-        "src/plugins"
+        "src/plugins",
+        "src/apps"
       ],
       "rust": [
         "win_plugins"
@@ -149,7 +151,8 @@
         "catalog",
         "docs/LENS_APPS.md",
         "docs/PLUGINS.md",
-        "docs/plans/plugins.md"
+        "docs/plans/plugins.md",
+        "plugins"
       ]
     }
   }

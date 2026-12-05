@@ -36,6 +36,7 @@ const SCAN = [
   ["tools/site/pages.mjs", null],
   ["README.md", null],
   ["docs/guide-for-users", /\.md$/],
+  ["standalone", /README\.md$/],
 ];
 const SKIP = [
   /\.test\.tsx?$/,

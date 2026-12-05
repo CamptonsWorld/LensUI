@@ -101,6 +101,14 @@ function collect(id) {
   const rust = (part.rust || []).length ? rustClosure(part.rust, [...(CONFIG.rustSeams || []), ...(part.rustStopAt || [])]) : new Set();
   const files = new Set([...ts.files]);
   for (const m of rust) rustModuleFiles(m).forEach((f) => files.add(f));
+  // Files the Rust pulls in at compile time (include_str!/include_bytes!) come along too.
+  for (const f of [...files].filter((f) => f.endsWith(".rs"))) {
+    const src = fs.readFileSync(path.join(ROOT, f), "utf8");
+    for (const m of src.matchAll(/include_(?:str|bytes)!\(\s*"([^"]+)"\s*\)/g)) {
+      const target = path.normalize(path.join(path.dirname(f), m[1]));
+      if (isFile(target)) files.add(target);
+    }
+  }
   for (const e of part.extra || []) listFiles(e).forEach((f) => files.add(f));
   for (const s of CONFIG.shared || []) if (exists(s)) files.add(s);
   const own = [...files].filter((f) => (part.ts || []).concat((part.rust || []).flatMap(rustModuleFiles)).some((o) => f.startsWith(o)));

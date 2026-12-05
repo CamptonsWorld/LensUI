@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Wave 1 built** on `claude/project-thread-2jrje9`: manifest, split tool, mirror workflow, Lens Browser's two docs. No mirror is live yet: the GitHub repos don't exist. |
+| Status | **Paused by Campton (5 December 2026) until the repos can be created.** Waves 1 and 2 built on `claude/project-thread-2jrje9` (PR 64): manifest, split tool, mirror workflow, top and bottom docs for all 7 parts. No mirror is live: the GitHub repos don't exist yet. |
 | Owner | Campton decides; the thread "Split Lens into standalone repos" keeps this page current |
 | Written | 5 December 2026, on `main` at `74dab0b` |
 | Related | [standalone/parts.json](../../standalone/parts.json), [tools/standalone/split.mjs](../../tools/standalone/split.mjs), [.github/workflows/standalone-mirrors.yml](../../.github/workflows/standalone-mirrors.yml), CAMPTON_PHILOSOPHY.md §12 and §13 ("shared GitHub organisation", open), DESIGN.md §9.6 (frugal CI) |
@@ -51,13 +51,13 @@ Snapshot commits instead of full history: a closure has no single folder history
 
 | Part | Repo | Files in repo | Its own | Carried from Lens | Rust modules | Type-checks on its own |
 |---|---|---:|---:|---:|---:|---|
-| Lens Browser | `lens-browser` | 527 | 78 | 449 | 35 | yes |
-| Lens Music | `lens-music` | 353 | 53 | 300 | 45 | yes |
-| Lens Snip | `lens-snip` | 295 | 40 | 255 | 35 | yes |
+| Lens Browser | `lens-browser` | 528 | 78 | 450 | 35 | yes |
+| Lens Music | `lens-music` | 357 | 53 | 304 | 45 | yes |
+| Lens Snip | `lens-snip` | 298 | 40 | 258 | 35 | yes |
 | Lens Chat | `lens-chat` | 121 | 18 | 103 | 8 | yes |
-| Lens Mobile | `lens-mobile` | 246 | 16 | 230 | 47 | yes |
-| Lens Pets | `lens-pets` | 274 | 34 | 240 | 38 | yes |
-| Lens Apps (store + plugins) | `lens-apps` | 95 | 21 | 74 | 1 | yes |
+| Lens Mobile | `lens-mobile` | 250 | 16 | 234 | 47 | yes |
+| Lens Pets | `lens-pets` | 278 | 34 | 244 | 38 | yes |
+| Lens Apps (store + plugins) | `lens-apps` | 249 | 56 | 193 | 1 | yes |
 
 "Type-checks on its own" means: the built repo, with only its own `package.json` installed, passes `tsc --noEmit` (checked 5 December 2026 for all 7). The workflow repeats that check before every push, so a mirror is never pushed broken.
 
@@ -87,10 +87,10 @@ Snapshot commits instead of full history: a closure has no single folder history
 - `standalone/browser/README.md` and `DOCS.md`.
 - Done when: Campton creates `lens-browser` and the token (§8), `live: true` is set, and the first sync lands.
 
-**Wave 2: docs for the other six** (parallel agents, one per part)
+**Wave 2: docs for the other six** (built 5 December 2026, 3 agents with 2 parts each)
 - Top and bottom docs for Music, Snip, Chat, Mobile, Pets and Lens Apps, each checked by the `lens-voice` agent.
-- The `DOCS.md` file-map check.
-- Each part goes live as its docs merge.
+- Also done: `voice-lint` now scans every standalone README; the split follows Rust `include_str!` files; Lens Apps carries its screens (`src/apps`) and `plugins/`; Lens Pets carries `docs/pet.md`.
+- Still to do: the `DOCS.md` file-map check. Each part goes live once its repo exists.
 
 **Wave 3: Lens Kit and a runnable Lens Browser**
 - Move the shared pieces every part carries (`src/ui`, `src/themes`, `src/i18n`, `src/approval`, `src/components`, `src/ai/client`) behind one `lens-kit` part, so the per-part closures shrink and the shared look has its own repo.
@@ -117,13 +117,14 @@ Then tell the thread. It sets `"live": true` for Lens Browser, runs the workflow
 
 ## 9. Handoff
 
-- **State:** wave 1 on `claude/project-thread-2jrje9`. Nothing pushed to any mirror.
+- **State:** paused by Campton until they can create repos. Waves 1 and 2 are on `claude/project-thread-2jrje9` (PR 64). Nothing pushed to any mirror; every part has `live: false`.
 - **Try it:** `node tools/standalone/split.mjs --report`, then `--part browser --out /tmp/sa` and read `/tmp/sa/browser`.
-- **Next:** wave 2 docs (3 agents, 2 parts each) in progress; Campton's §8 steps, then flip Lens Browser live.
+- **To resume:** Campton does §8 (repos + token) → set `live: true` per part in `standalone/parts.json` → run the Standalone repos workflow by hand once → check each repo. Then wave 3.
+- **Doc drift found while writing wave 2** (fix in Lens, not here): docs/MUSIC.md and docs/SNIP.md command counts are stale; docs/LENS_APPS.md says 51 apps (catalogue has 53); docs/PLUGINS.md still describes a `srcdoc` sandbox and says "Control Center"; `src-tauri/src/mobile/ws.rs` comment points at a `server.rs` that doesn't exist; the comment atop `src/chat/agents.ts` says every character uses the Settings AI (the code gives each its own).
 - **Watch:** a part's closure grows when it imports something new; the report shows it. If a carried file count jumps, look for a new import that should be a seam instead.
 
 ## 10. Proof
 
 - `node tools/standalone/split.mjs --check`: all 7 parts collect, 0 unresolved imports.
-- All 7 built repos pass `tsc --noEmit` with only their own `package.json` installed (5 December 2026, cloud).
+- All 7 built repos pass `tsc --noEmit` with only their own `package.json` installed (5 December 2026, cloud, rechecked after wave 2).
 - Not yet run: the push step (needs the repos and token), the Rust side on its own (wave 3), anything on a real PC.
