@@ -15,6 +15,9 @@ const handlers: Record<string, (a: any) => any> = {
   apps_media: (a) => {
     // Without the local cache (CI), behave like a refused download so the fallbacks render offline.
     if (!__LENS_MEDIA_CACHE__) throw "that media isn't part of this app's entry (no local cache)";
+    // The cache holds files from the projects' repos only; screenshots on a project's own site
+    // (listed in its metainfo) aren't fetched here, so they take the offline fallback.
+    if (!String(a.url).startsWith("https://raw.githubusercontent.com/")) throw "that media isn't part of this app's entry (not cached)";
     return `media/${a.appId}/${encodeURIComponent(String(a.url).split("/").pop() || "")}`;
   },
   apps_installed_icon: () => null,

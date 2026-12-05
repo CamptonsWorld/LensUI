@@ -46,7 +46,7 @@
               { "type": "object", "required": ["method", "url"], "properties": { "method": { "enum": ["officialSite", "web"] }, "url": { "type": "string", "pattern": "^https://" } } }
             ]
           },
-          "media": { "type": "object", "required": ["icon", "screenshots", "loop", "credit", "sourceUrl", "noMedia"], "properties": { "icon": { "type": ["string", "null"], "pattern": "^https://" }, "screenshots": { "type": "array", "items": { "type": "string", "pattern": "^https://" } }, "loop": { "type": ["string", "null"], "pattern": "^https://" }, "credit": { "type": "string" }, "sourceUrl": { "type": "string", "pattern": "^https://" }, "noMedia": { "type": ["string", "null"] }, "iconPlate": { "type": "boolean" } } },
+          "media": { "type": "object", "required": ["icon", "screenshots", "loop", "credit", "sourceUrl", "noMedia"], "properties": { "icon": { "type": ["string", "null"], "pattern": "^https://" }, "screenshots": { "type": "array", "items": { "type": "string", "pattern": "^https://" } }, "loop": { "type": ["string", "null"], "pattern": "^https://" }, "credit": { "type": "string" }, "sourceUrl": { "type": "string", "pattern": "^https://" }, "noMedia": { "type": ["string", "null"] }, "iconPlate": { "type": "boolean" }, "listing": { "type": "string", "pattern": "^https://raw\\.githubusercontent\\.com/[^/]+/[^/]+/[0-9a-f]{40}/" } } },
           "integration": { "type": "object", "required": ["fileTypes", "mcp", "voice"] },
           "recipe": { "type": "array", "items": { "type": "object", "required": ["kind"] } },
           "sources": { "type": "array", "minItems": 1, "items": { "type": "string", "pattern": "^https://" } }

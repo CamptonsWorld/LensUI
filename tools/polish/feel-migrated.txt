@@ -184,3 +184,4 @@ src/browser/AiHookups.tsx
 src/browser/settings/SettingsPage.tsx
 src/browser/settings/SettingsNav.tsx
 src/browser/NewTabSearch.tsx
+src/apps/PicturePicker.tsx

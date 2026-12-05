@@ -34,6 +34,7 @@ import "./apps.css";
 import "./library.css";
 import "./plugins-store.css";
 import "./sections.css";
+import "./keys.css";
 
 /** A section id, or "discover", the Apps tab's name before the sections (deep links keep it). */
 export type AppsView = StoreSectionId | "discover";
