@@ -35,7 +35,7 @@ const server = createServer(async (req, res) => {
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const base = `http://127.0.0.1:${server.address().port}/`;
 
-const PAGES = ["index.html", "docs/", "docs/first-five-minutes.html", "docs/settings-reference.html", "download.html", "test.html"];
+const PAGES = ["index.html", "docs/", "docs/first-five-minutes.html", "docs/settings-reference.html", "download.html", "test.html", "feedback.html"];
 // Extra appearance variants checked on the home page: [label, localStorage "lens-site" value]
 const VARIANTS = [
   ["accent-mint", { mode: "light", accent: "mint" }],

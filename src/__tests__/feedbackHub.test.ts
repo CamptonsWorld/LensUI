@@ -1,0 +1,74 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+
+// The feedback hub (docs/plans/feedback-hub.md): areas, triage labels and the daily digest.
+const lib = createRequire(import.meta.url)("../../tools/feedback/lib.cjs");
+const { areas } = JSON.parse(readFileSync(new URL("../../.github/feedback/areas.json", import.meta.url), "utf8"));
+const form = (f: string) => readFileSync(new URL(`../../.github/ISSUE_TEMPLATE/${f}`, import.meta.url), "utf8");
+const NOW = Date.parse("2026-12-05T13:00:00Z");
+const iso = (hoursAgo: number) => new Date(NOW - hoursAgo * 3600e3).toISOString();
+const issue = (o: Record<string, unknown>) => ({ number: 1, title: "t", body: "", state: "open", labels: [], comments: 0, reactions: { "+1": 0 }, created_at: iso(2), html_url: "https://github.com/CamptonsWorld/LensUI/issues/1", ...o });
+
+describe("feedback hub", () => {
+  test("every issue form offers exactly the areas in areas.json", () => {
+    const labels = areas.map((a: { label: string }) => a.label);
+    for (const f of ["bug_report.yml", "idea.yml", "feedback.yml"]) {
+      const block = form(f).split("id: area")[1].split("  - type:")[0];
+      const opts = [...block.matchAll(/^\s+- (.+)$/gm)].map((m) => m[1].trim());
+      expect(opts).toEqual(labels);
+    }
+    expect(new Set(areas.map((a: { id: string }) => a.id)).size).toBe(areas.length);
+  });
+
+  test("the form's Area answer wins over the words", () => {
+    const body = "### Area\n\nLens Browser\n\n### What happened?\n\nThe dock covers the dock";
+    expect(lib.areaFromForm(body, areas)).toBe("browser");
+    expect(lib.triageLabels(issue({ body, labels: [{ name: "bug" }] }), areas)).toEqual(["area:browser", "needs-triage"]);
+  });
+
+  test("without a form answer the area comes from whole words", () => {
+    expect(lib.areaFromText("Lens Browser tabs freeze", areas)).toBe("browser");
+    expect(lib.areaFromText("the docker thing", areas)).toBeNull();
+    expect(lib.areaFromForm("### Area\n\n_No response_", areas)).toBeNull();
+  });
+
+  test("triage never re-adds needs-triage after an edit, and skips pull requests and labelled issues", () => {
+    const looked = issue({ title: "Dock jumps", labels: [{ name: "bug" }] });
+    expect(lib.triageLabels(looked, areas, { fresh: false })).toEqual(["area:dock"]);
+    expect(lib.triageLabels(issue({ pull_request: {}, labels: [{ name: "bug" }] }), areas)).toEqual([]);
+    expect(lib.triageLabels(issue({ title: "Dock", labels: [{ name: "bug" }, { name: "area:snip" }, { name: "fixing" }] }), areas)).toEqual([]);
+    expect(lib.triageLabels(issue({ title: "Dock" }), areas)).toEqual(["area:dock"]); // not a report: no needs-triage
+  });
+
+  test("the digest counts, ranks a fix round and keeps the board public-only", () => {
+    const issues = [
+      issue({ number: 1, labels: [{ name: "bug" }, { name: "area:dock" }], reactions: { "+1": 5 }, created_at: iso(200) }),
+      issue({ number: 2, labels: [{ name: "bug" }, { name: "needs-triage" }], created_at: iso(3) }),
+      issue({ number: 3, labels: [{ name: "bug" }, { name: "needs-info" }], reactions: { "+1": 50 } }),
+      issue({ number: 4, labels: [{ name: "enhancement" }], reactions: { "+1": 2 } }),
+      issue({ number: 5, labels: [{ name: "bug" }], state: "closed", state_reason: "completed", closed_at: iso(5) }),
+      issue({ number: 6, labels: [{ name: "bug" }], state: "closed", state_reason: "not_planned", closed_at: iso(5) }),
+      issue({ number: 7, labels: [{ name: "dashboard" }, { name: "bug" }] }),
+      issue({ number: 8, pull_request: {}, labels: [{ name: "bug" }] }),
+    ];
+    const d = lib.digest(issues, NOW, areas);
+    expect(d.open).toEqual({ total: 4, bug: 3, enhancement: 1, feedback: 0 });
+    expect(d.nextRound.map((i: { number: number }) => i.number)).toEqual([1, 2]); // needs-info waits
+    expect(d.fixedToday.map((i: { number: number }) => i.number)).toEqual([5]);
+    expect(d.waiting.length).toBe(1);
+    expect(d.nextRound[0].area).toBe("Dock");
+    const md = lib.renderDigest(d);
+    expect(md).toContain("# Feedback dashboard · 2026-12-05");
+    expect(md).toContain("- #1 t (Dock) · 5 👍");
+    expect(Object.keys(lib.board(d)).sort()).toEqual(["date", "fixedWeek", "fixing", "nextRound", "open", "topIdeas", "waiting"]);
+  });
+
+  test("every hub label has a colour and plain words", () => {
+    for (const l of lib.allLabels(areas)) {
+      expect(l.color).toMatch(/^[0-9a-f]{6}$/);
+      expect(l.description.length).toBeGreaterThan(5);
+      expect(l.description.length).toBeLessThanOrEqual(100);
+    }
+  });
+});

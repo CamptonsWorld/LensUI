@@ -2,8 +2,9 @@
 
 **Where:** Settings › Help & Feedback › Report a problem or share an idea. Also: the tray menu
 ("Report a problem…"), `/report` and `/feedback` in Command, and the "Report a problem" button on
-the card a crashed window shows. On the website, every footer has Report a bug and Suggest an idea,
-and the home page ends with the same links under the founder's note.
+the card a crashed window shows. On the website, the [feedback page](https://camptonsworld.github.io/LensUI/feedback.html)
+(in the nav, and every footer's Report a bug and Suggest an idea) writes the same report in the
+browser, looks for a matching issue when asked, and shows what's being fixed.
 
 **What kind:** a switch at the top picks *Something's wrong* (label `bug`), *An idea* (label
 `enhancement`) or *Feedback* (label `feedback`). The kind changes the question, the heading in the
@@ -58,3 +59,13 @@ Troubleshoot section points to both.
 The last section of Help & Feedback shows the version and the founder's line with a campton.live
 button (`src/report/founder.ts`). The website's home page closes with the same line and button
 (`tools/site/pages.mjs`, `FOUNDER_LINE`).
+
+## The feedback hub (website, triage, daily dashboard)
+
+How reports are sorted and shown once they're on GitHub. Plan and waves: [plans/feedback-hub.md](plans/feedback-hub.md).
+
+- **Feedback page** (`feedback.html`, `tools/site/content/feedback.mjs`, `docs/site/js/feedback.js`): the same three kinds, an Area menu, a live preview of the exact issue text, *Open on GitHub* (prefilled issue, nothing sent before), *Find a match* (searches public issues only when pressed) and *Copy*. The board below (Being fixed, Next fix round, Fixed this week, Most-wanted ideas) is a build-time snapshot that refreshes from GitHub's public API on load.
+- **Areas** (`.github/feedback/areas.json`): one list for the three issue forms' Area dropdown, the site's menu and the `area:<id>` labels. `src/__tests__/feedbackHub.test.ts` fails if a form drifts.
+- **Triage** (`.github/workflows/feedback-triage.yml`): on a new issue, adds one `area:` label (from the form's Area, else whole-word keywords) and `needs-triage`. It never removes labels, never comments, and an edit doesn't put `needs-triage` back. Run it by hand with backfill to sort old issues.
+- **Daily dashboard** (`.github/workflows/feedback-digest.yml`, 6:07 AM Phoenix): rewrites the open issue labelled `dashboard` with what came in, what's open, the suggested next fix round (open bugs ranked by 👍, comments and age; `fix-round` locks one in; `needs-info` waits), being fixed, fixed this week and the most-wanted ideas. The daily briefing reads it.
+- **Labels:** `bug`, `enhancement`, `feedback`, `needs-triage`, `needs-info`, `fixing`, `fix-round`, `dashboard`, `area:*`. All logic is in `tools/feedback/lib.cjs` (pure, tested).

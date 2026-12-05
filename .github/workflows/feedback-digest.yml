@@ -1,0 +1,58 @@
+name: Feedback digest
+
+# Every morning: rewrites the "Feedback dashboard" issue (what came in, what's being fixed, the
+# suggested next fix round, most-wanted ideas) and attaches board.json, the same numbers the website's
+# feedback page shows. Lens's daily briefing reads this issue. One small Ubuntu job, about 20 seconds.
+# Logic: tools/feedback/lib.cjs. Plan: docs/plans/feedback-hub.md.
+
+on:
+  schedule:
+    - cron: "7 13 * * *" # 6:07 AM Phoenix, before the 8:40 briefing
+  workflow_dispatch:
+
+permissions:
+  issues: write
+  contents: read
+
+concurrency:
+  group: feedback-digest
+  cancel-in-progress: true
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            tools/feedback
+            .github/feedback
+          sparse-checkout-cone-mode: false
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require("fs");
+            const lib = require(`${process.env.GITHUB_WORKSPACE}/tools/feedback/lib.cjs`);
+            const { areas } = require(`${process.env.GITHUB_WORKSPACE}/.github/feedback/areas.json`);
+            const { owner, repo } = context.repo;
+            const now = Date.now();
+            const open = await github.paginate(github.rest.issues.listForRepo, { owner, repo, state: "open", per_page: 100 });
+            const closed = await github.paginate(github.rest.issues.listForRepo, { owner, repo, state: "closed", since: new Date(now - 8 * 864e5).toISOString(), per_page: 100 });
+            const d = lib.digest([...open, ...closed], now, areas);
+            const body = lib.renderDigest(d);
+            const title = "Feedback dashboard";
+            let dash = open.find((i) => !i.pull_request && (i.labels || []).some((l) => (l.name || l) === "dashboard"));
+            if (dash) await github.rest.issues.update({ owner, repo, issue_number: dash.number, title, body });
+            else {
+              await github.rest.issues.createLabel({ owner, repo, name: "dashboard", ...lib.LABELS.dashboard }).catch(() => {});
+              dash = (await github.rest.issues.create({ owner, repo, title, body, labels: ["dashboard"] })).data;
+              core.notice(`Created the dashboard issue #${dash.number}. Pin it once from its page.`);
+            }
+            fs.writeFileSync("board.json", JSON.stringify(lib.board(d), null, 2));
+            await core.summary.addRaw(body).write();
+      - uses: actions/upload-artifact@v4
+        with:
+          name: feedback-board
+          path: board.json
+          retention-days: 14
