@@ -398,6 +398,10 @@ export interface SearchBoxProps {
   /** The form's class (the new-tab page styles its own box). */
   className?: string;
   autoFocus?: boolean;
+  /** The suggestion list's id (two boxes on screen at once need their own). */
+  listId?: string;
+  /** The suggestion list's class. */
+  listClass?: string;
   /** Parity seeds. */
   seed?: { text?: string; history?: HistoryEntry[]; engine?: string[]; sel?: number; inline?: boolean };
 }
@@ -434,7 +438,7 @@ export function SearchBox(p: SearchBoxProps) {
     onEscape: () => setText(""),
     onCopied: p.onCopied,
   });
-  const listId = "lb-start-suggest";
+  const listId = p.listId ?? "lb-start-suggest";
   return (
     <div className="lb-searchbox">
       <form className={p.className} onSubmit={(e) => e.preventDefault()} role="search">
@@ -452,7 +456,7 @@ export function SearchBox(p: SearchBoxProps) {
         />
         <Key k="⏎" />
       </form>
-      <SuggestList omni={omni} id={listId} className="lb-suggest-start" />
+      <SuggestList omni={omni} id={listId} className={p.listClass ?? "lb-suggest-start"} />
     </div>
   );
 }

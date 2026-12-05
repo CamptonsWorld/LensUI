@@ -69,6 +69,8 @@ export interface Appearance {
   newtabHidden?: string[];
   /** With tabs in the left pane, also a thin row of tabs under the address bar (missing = on). */
   tabRow?: boolean;
+  /** The tab row sits above the address bar instead of under it. */
+  tabRowAbove?: boolean;
   /** The vertical tab sidebar (missing in settings saved before it existed). */
   sidebar?: SidebarPrefs;
   /** The reader view's text (missing in settings saved before it existed). */

@@ -204,13 +204,6 @@ function frameWindow() {
   }
 }
 
-/** Focuses the new tab page's search box once it has rendered (a few frames at most). */
-function focusStartSearch(tries = 8) {
-  const box = document.querySelector<HTMLInputElement>(".lb-newtab-search input");
-  if (box) { box.focus(); box.select(); return; }
-  if (tries > 0) requestAnimationFrame(() => focusStartSearch(tries - 1));
-}
-
 export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const { config } = useLensState();
   const [view, setView] = useState<BrowserView | null>(initial?.view ?? null);
@@ -671,15 +664,13 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   }, []);
   // The pane's "Search anything" starts a new tab, like Ctrl+T; Ctrl+L edits the open page's address.
   const searchNewRef = useRef(false);
-  // The pane's "Search anything" opens its own search: the new tab page with its big box focused,
-  // not the address bar lit up over the page (2026-12-05, Campton). What you pick opens a tab.
+  // The pane's "Search anything" turns into a real box you type in, right where you clicked
+  // (2026-12-05, Campton: it must take typing, not route somewhere else). What you pick opens a tab.
+  const [paneSearch, setPaneSearch] = useState(false);
   const openSearch = useCallback(() => {
     searchNewRef.current = false;
     setEditing(false);
-    setSettingsAt(null);
-    setStore(null);
-    setStartOpen(true);
-    focusStartSearch();
+    setPaneSearch(true);
   }, []);
 
   const combo = useCallback(
@@ -1095,6 +1086,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // The new tab page is up: the address bar is empty, like Chrome's, not the hidden tab's address.
   const blankAddr = showStart && !inSettings && !store;
   const crumbs = blankAddr ? [] : breadcrumb(url);
+  // The site-settings mixer shows only when it has something to say for this page: a choice you
+  // made for the site, a request waiting, or the panel open (2026-12-05, Campton).
+  const siteMatters = siteOpen || Object.keys(s.sitePermissions?.[origin] ?? {}).length > 0 || asks.some((a) => a.origin === origin);
   const zoom = tab?.zoom ?? 1;
   const pagePanels = PAGE_PANELS.filter(([id]) => (id === "transcript" ? aiOn && ai.transcripts : true));
   const panelTabs = pagePanels;
@@ -1102,7 +1096,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const tabStyle = validStyle(appearance.tabStyle);
   // The thin row under the address bar shows with the left pane too, unless turned off.
   const tabRow = !horizontal && appearance.tabRow !== false;
-  const geo = geometry(horizontal ? "horizontal" : "vertical", tabStyle, appearance.density, tabRow);
+  const geo = geometry(horizontal ? "horizontal" : "vertical", tabStyle, appearance.density, tabRow, appearance.tabRowAbove === true);
   const schemeVars = appearance.scheme === "auto" ? {} : SCHEME_TOKENS[appearance.scheme];
   const rootStyle = {
     ...schemeVars,
@@ -1151,7 +1145,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           </span>
         </button>
       )}
-      {!editing && tab && origin && !blankAddr ? (
+      {!editing && tab && origin && !blankAddr && siteMatters ? (
         <button data-weight="medium" className={`lb-icon-btn sm${siteOpen ? " is-on" : ""}`} aria-label={`Site permissions for ${hostOf(url)}`} aria-expanded={siteOpen} onClick={() => setSiteOpen((o) => !o)}>
           <SlidersHorizontal size={13} />
         </button>
@@ -1301,6 +1295,31 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           sleeping={sleeping}
           media={audible ? { id: audible.id, title: audible.title || hostOf(audible.url), url: audible.url, muted: audible.muted } : null}
           onSearch={openSearch}
+          searchBox={paneSearch ? (
+            <div
+              className="lb-hsearch-live"
+              onKeyDown={(e) => { if (e.key === "Escape") setPaneSearch(false); }}
+              onBlur={(e) => { const box = e.currentTarget; window.setTimeout(() => { if (!box.contains(document.activeElement)) setPaneSearch(false); }, 150); }}
+            >
+              <SearchBox
+                className="lb-hsearch lb-hsearch-form"
+                listId="lb-pane-suggest"
+                listClass="lb-suggest-pane"
+                placeholder="Search anything"
+                autoFocus
+                known={pref(s.settings, "suggestions")}
+                tabs={spaceTabs}
+                bookmarks={s.bookmarks}
+                activeTab={s.activeTab}
+                ask={aiOn && ai.askInAddressBar}
+                live={live}
+                engineOn={!!s.settings.searchSuggest}
+                onGo={(q) => { setPaneSearch(false); void go(q, true); }}
+                onSwitch={(id) => { setPaneSearch(false); setStartOpen(false); setSettingsAt(null); setStore(null); void apply(tabActivate(id)); }}
+                onCopied={(text) => flash(`Copied ${text}`)}
+              />
+            </div>
+          ) : undefined}
           onSpace={(id) => void apply(spaceSwitch(id))}
           onNewSpace={() => void apply(spaceAdd(`Space ${s.spaces.length + 1}`))}
           onNewTab={() => combo("ctrl+t")}
@@ -1364,7 +1383,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       ) : null}
 
       <main className="lb-main">
-        {horizontal && geo.rows[0] === "strip" ? strip : null}
+        {(horizontal || tabRow) && geo.rows[0] === "strip" ? strip : null}
         <header className={`lb-top lb-top-${geo.mode}`} data-tauri-drag-region>
           {sideOpen && !horizontal ? null : (
             <button data-weight="medium" className="lb-icon-btn" aria-label="Show sidebar" onClick={() => { setSideOpen(true); if (horizontal) saveSettings({ appearance: { ...appearance, tabsLayout: "vertical" } }); }}>
@@ -1410,7 +1429,10 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               <BookOpen size={15} />
             </button>
           ) : null}
-          <button data-weight="medium" className="lb-icon-btn" aria-label={live && !nav.hasVideo ? "Picture in picture (no video on this page)" : "Picture in picture"} disabled={live && !nav.hasVideo} onClick={() => void pip().then((ok) => { if (!ok) flash("This page doesn't allow picture in picture"); }).catch(oops("start picture in picture"))}><PictureInPicture2 size={15} /></button>
+          {/* Only while the page has a video (2026-12-05, Campton: no picture-in-picture key otherwise). */}
+          {nav.hasVideo ? (
+            <button data-weight="medium" className="lb-icon-btn" aria-label="Picture in picture" onClick={() => void pip().then((ok) => { if (!ok) flash("This page doesn't allow picture in picture"); }).catch(oops("start picture in picture"))}><PictureInPicture2 size={15} /></button>
+          ) : null}
           {aiOn && awaiting ? (
             <button data-weight="medium" className="lb-approve-pill" onClick={() => { setPanel(null); openChat(Object.entries(awaitingBy).find(([, n]) => n > 0)?.[0]); }}>
               <Sparkles size={12} /> Approve {awaiting} action{awaiting > 1 ? "s" : ""} <Key k="Ctrl J" />

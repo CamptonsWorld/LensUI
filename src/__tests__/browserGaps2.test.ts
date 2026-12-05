@@ -41,3 +41,43 @@ describe("tabs", () => {
     expect(surface).toContain("const crumbs = blankAddr ? [] : breadcrumb(url);");
   });
 });
+
+import { geometry } from "../browser/tabModes";
+import { applyDraft, initialDraft, summary } from "../browser/setupFlow";
+describe("Campton's 2026-12-05 night notes", () => {
+  const side = readFileSync("src/browser/Sidebar.tsx", "utf8");
+  const strip = readFileSync("src/browser/TabStrip.tsx", "utf8");
+  const setup = readFileSync("src/browser/BrowserSetup.tsx", "utf8");
+  const host = readFileSync("src-tauri/src/browser/host.rs", "utf8");
+  test("tabs can be dragged (Tauri's file-drop handler is off on the frame's webview)", () => {
+    expect(host).toContain(".disable_drag_drop_handler()");
+  });
+  test("the + sits right after the newest tab, inside the row", () => {
+    const row = strip.slice(strip.indexOf('className="lb-strip-tabs"'), strip.indexOf("{chips.map"));
+    expect(row).toContain("lb-strip-new");
+  });
+  test("the site mixer shows only when it matters, and picture in picture only with a video", () => {
+    expect(surface).toContain("!blankAddr && siteMatters ? (");
+    expect(surface).toMatch(/\{nav\.hasVideo \? \(\s*<button[^>]*aria-label="Picture in picture"/);
+  });
+  test("setup shows the full-fidelity orb, never the flat nebula", () => {
+    expect(setup).not.toMatch(/lb-setup-orb|is-orb"|lb-pv-orb/);
+    expect(setup).toContain('<LensLogo size={112} className="lb-setup-logo" />');
+  });
+  test("the tab row can sit above or under the address bar, or be off, in setup and in the frame", () => {
+    expect(geometry("vertical", "dynamic", "comfortable", true, true).rows).toEqual(["strip", "toolbar"]);
+    expect(geometry("vertical", "dynamic", "comfortable", true).rows).toEqual(["toolbar", "strip"]);
+    const s = { appearance: {}, searchUrl: "x", blockTrackers: true } as never;
+    const d = { ...initialDraft(s), tabRow: "above" as const };
+    const a = applyDraft(s, d).appearance!;
+    expect([a.tabRow, a.tabRowAbove]).toEqual([true, true]);
+    expect(applyDraft(s, { ...d, tabRow: "off" }).appearance!.tabRow).toBe(false);
+    expect(summary(d, s)).toContain("Tabs in the sidebar and a row above the address bar");
+    expect(initialDraft(s).tabRow).toBe("below");
+    expect(surface).toContain('{(horizontal || tabRow) && geo.rows[0] === "strip" ? strip : null}');
+  });
+  test("no Lens Browser wordmark under the orb", () => {
+    expect(readFileSync("src/browser/Pages.tsx", "utf8")).toContain('<h1 className="lb-sr">{title}</h1>');
+    expect(side).toContain("searchBox?: React.ReactNode;");
+  });
+});
