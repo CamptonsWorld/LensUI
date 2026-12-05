@@ -386,6 +386,8 @@ export interface SearchBoxProps {
   ask: boolean;
   live: boolean;
   engineOn: boolean;
+  /** Settings › "Suggestions as you type": off hides history, tabs and bookmarks. */
+  known?: boolean;
   now?: number;
   /** Enter on what was typed, or on an address or search row. */
   onGo(input: string, newTab: boolean): void;
@@ -414,6 +416,7 @@ export function SearchBox(p: SearchBoxProps) {
     tabs: p.tabs,
     bookmarks: p.bookmarks,
     activeTab: p.activeTab,
+    known: p.known,
     ask: p.ask,
     live: p.live,
     engineOn: p.engineOn,

@@ -18,7 +18,7 @@ import { tileName } from "../surfaces/desktop/DrawerHome";
 import { listDesktopItems, openDesktopItem, revealDesktopItem } from "../surfaces/desktop/api";
 import type { DItem } from "../surfaces/desktop/organiseModel";
 import type { LensConfig } from "../types/lens";
-import { countLabel, pinnedItems, pinRects, rowGroups, rowOrigin, setPinned, type RowGroup, type RowKind } from "./model";
+import { countLabel, pinnedItems, pinRects, rowGroups, rowOrigin, setPinned, stalePins, type RowGroup, type RowKind } from "./model";
 import "./deskrow.css";
 
 export const EVT_POINTER = "lens://deskwidgets-pointer";
@@ -68,6 +68,8 @@ export const DeskRow: React.FC<DeskRowProps> = ({ api = deskRowApi, initial }) =
   const [menu, setMenu] = useState<Menu | null>(null);
   const [viewH, setViewH] = useState(window.innerHeight);
   const [shown, setShown] = useState(true);
+  const [fetched, setFetched] = useState(0);
+  const goneOnce = useRef<Set<string>>(new Set());
   const root = useRef<HTMLDivElement>(null);
   const plate = useRef<HTMLDivElement>(null);
   const keyRefs = useRef(new Map<RowKind, HTMLButtonElement>());
@@ -78,6 +80,19 @@ export const DeskRow: React.FC<DeskRowProps> = ({ api = deskRowApi, initial }) =
   const groups = useMemo(() => rowGroups(items, pins), [items, pins]);
   const pinned = useMemo(() => pinnedItems(items, pins), [items, pins]);
   const origin = rowOrigin(config);
+
+  // A pinned file that's gone from the desktop on two lists in a row is let go, so its empty
+  // column doesn't keep widgets pushed right for ever. Two lists, so a sync blip doesn't unpin.
+  useEffect(() => {
+    if (initial || fetched === 0 || items.length === 0 || !config || pins.length === 0) return;
+    const gone = stalePins(items, pins);
+    const twice = gone.filter((p) => goneOnce.current.has(p));
+    goneOnce.current = new Set(gone);
+    if (twice.length === 0) return;
+    const drop = new Set(twice);
+    void updateConfig({ ...config, func: { ...config.func, desktopRowPins: pins.filter((p) => !drop.has(p)) } });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per finished list
+  }, [fetched]);
   const openGroup = groups.find((g) => g.kind.id === open) ?? null;
 
   useEffect(() => {
@@ -89,7 +104,10 @@ export const DeskRow: React.FC<DeskRowProps> = ({ api = deskRowApi, initial }) =
 
   const refresh = useCallback(() => {
     if (initial) return;
-    api.items().then(setItems).catch(quiet); // the next pass tries again
+    api.items().then((list) => {
+      setItems(list);
+      setFetched((n) => n + 1);
+    }).catch(quiet); // the next pass tries again
   }, [api, initial]);
 
   // The desktop list: now, every 5 s while the row can be seen, and whenever a flyout opens.

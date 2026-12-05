@@ -30,5 +30,7 @@ export function friendlyError(raw: string): string {
   const s = String(raw ?? "").replace(/^Error:\s*/i, "").trim();
   if (!s) return "Something went wrong.";
   if (/command .* not found|not allowed|ipc/i.test(s)) return "This needs the Lens desktop app.";
+  // A slip in Lens's own code (a missing value), never a sentence for people.
+  if (/^(TypeError|ReferenceError|SyntaxError|RangeError)\b|Cannot read propert|is not a function|is undefined|is null/i.test(s)) return "Something went wrong. Try again.";
   return s.length > 220 ? `${s.slice(0, 217)}…` : s;
 }

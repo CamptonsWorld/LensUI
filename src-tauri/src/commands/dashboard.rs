@@ -4,7 +4,7 @@
 //! Today…) join them while `magicWaves.dashboard` is on. The window is built on first open, never
 //! at start-up. Nothing here touches the network.
 use crate::AppState;
-use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 pub(crate) const LABEL: &str = "dashboard";
 /// Sent to the Dashboard window each time it opens, so it rebuilds its lanes and context strip.
@@ -50,8 +50,9 @@ fn place(app: &AppHandle, win: &tauri::WebviewWindow) {
         .or_else(|| app.primary_monitor().ok().flatten());
     let Some(m) = monitor else { return };
     let (x, y, w, h) = screen_rect((m.position().x, m.position().y, m.size().width, m.size().height));
-    let _ = win.set_size(PhysicalSize::new(w, h));
-    let _ = win.set_position(PhysicalPosition::new(x, y));
+    // place_window re-checks after Windows rescales a window crossing to a screen with other
+    // scaling (175 % beside 100 %), so the Dashboard still covers the whole screen there.
+    let _ = crate::app::place::place_window(win, x, y, w, h);
 }
 
 /// Frosted glass: Windows blurs what's behind the window (acrylic); the page lays a dark Obsidian

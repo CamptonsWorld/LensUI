@@ -7,7 +7,9 @@ pub(crate) fn list_monitors_cmd() -> Vec<win_monitors::MonitorInfo> {
     win_monitors::list_monitors()
 }
 
-#[tauri::command]
+// Reads every item on both desktops (slow on a big or OneDrive-synced desktop) and the
+// desktop row asks every 5 s: keep it off the main thread.
+#[tauri::command(async)]
 pub(crate) fn list_desktop_items_cmd() -> Vec<DesktopItem> {
     list_desktop_items()
 }

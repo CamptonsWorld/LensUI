@@ -1,5 +1,6 @@
 // The Shelf drawer: named shelves of context items. Tick items to use them as context; drag text
 // or files in; drag items out into other apps; drag to reorder.
+import { friendlyError } from "../coreapps/models/load";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { contextOrigin, LensContextMenu, type MenuAt } from "../magic/LensContextMenu";
 import { removedLine, restoreInput, SHELF_UNDO_MS } from "../shelf/restore";
@@ -108,7 +109,8 @@ export function ShelfDrawer({
         onNotice(`Added to ${info?.name ?? "Shelf"}`);
       }
     } catch (err) {
-      onNotice(String(err), false);
+      // The clipboard refuses when the window isn't focused (NotAllowedError): say that, not the DOMException.
+      onNotice(err instanceof DOMException && err.name === "NotAllowedError" ? "Couldn't copy. Click the window and try again." : friendlyError(String(err)), false);
     }
   };
 
