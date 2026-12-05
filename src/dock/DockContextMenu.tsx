@@ -1,4 +1,4 @@
-// The Dock's right-click menu: an app's menu (windows, window controls, pin, Lens ›), a pinned
+// The Dock's right-click menu: an app's menu (windows, window controls, pin, then the Lens section), a pinned
 // folder's, and the Dock's own (pop-outs, size, edge, previews, lock). Split out of
 // DockSurface.tsx (docs/features/dock.md, quick win 5); the Dock owns the open state and where the
 // menu goes, this file owns the rows. Every row is a menu item with a press weight (DESIGN §5.2),
@@ -32,7 +32,7 @@ import {
 import type { LensConfig, RunningWindow } from "../types/lens";
 import { appLabel, dockDo, dockFail } from "./act";
 import { MENU_ICON_SIZES } from "./advanced";
-import { DockLensPan, DockLensRow } from "./LensMenuHost";
+import { DockLensSection } from "./LensMenuHost";
 import type { DockContextMenu as DockMenu, DockEdge, DockExtras } from "./model";
 import "./DockContextMenu.css";
 
@@ -130,12 +130,7 @@ export function DockContextMenu({
       {!leaving && <div className="dock-ctx-backdrop" onClick={closeMenu} onContextMenu={(e) => { e.preventDefault(); closeMenu(); }} />}
       <div ref={menuRef} inert={leaving} role="menu" aria-label={label} className={`dock-ctx-menu dock-ctx-edge-${edge}`} onKeyDown={onMenuKeyDown} style={style}>
         {menu.kind === "app" && (
-          <DockLensPan
-            id={menu.pinnedApp?.id ?? (menu.windows[0] ? `win-${menu.windows[0].hwnd}` : menu.launchPath)}
-            label={menu.pinnedApp?.name ?? menu.title}
-            path={menu.launchPath || null}
-            onClose={closeMenu}
-          >
+          <>
             {menu.windows.length > 0 ? (
               <>
                 {menu.windows.slice(0, 3).map((w) => (
@@ -211,11 +206,9 @@ export function DockContextMenu({
               onClick={then(() => void dockDo("launch_app_advanced_cmd", { path: menu.launchPath, mode: "admin" }, `open ${name} as administrator`))}
             />
 
-            <DockLensRow />
-
             <Row
               icon={<FolderOpen size={14} strokeWidth={2.4} className="dcm-fixed" />}
-              label="Open file location"
+              label="Show in File Explorer"
               onClick={then(() => void dockDo("launch_app_advanced_cmd", { path: menu.launchPath, mode: "reveal" }, `show where ${name} is`))}
             />
 
@@ -248,7 +241,14 @@ export function DockContextMenu({
                 />
               </>
             )}
-          </DockLensPan>
+
+            <DockLensSection
+              id={menu.pinnedApp?.id ?? (menu.windows[0] ? `win-${menu.windows[0].hwnd}` : menu.launchPath)}
+              label={menu.pinnedApp?.name ?? menu.title}
+              path={menu.launchPath || null}
+              onClose={closeMenu}
+            />
+          </>
         )}
 
         {menu.kind === "folder" && (

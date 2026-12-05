@@ -187,7 +187,7 @@ impl From<target::Target> for MagicTarget {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LensTargetInput {
-    /// "dockItem" | "shelfItem" | "notification"
+    /// "dockItem" | "shelfItem" | "notification" | "fileItem" | "folderItem"
     pub kind: String,
     pub id: String,
     pub label: String,
@@ -212,13 +212,20 @@ impl LensTargetInput {
             "dockItem" => target::LensKind::DockItem,
             "shelfItem" => target::LensKind::ShelfItem,
             "notification" => target::LensKind::Notification,
+            "fileItem" => target::LensKind::FileItem,
+            "folderItem" => target::LensKind::FolderItem,
             _ => return None,
         };
+        let path = self.path.clone().filter(|p| !p.is_empty() && p.len() <= 1024);
+        // A file or folder is nothing without its path.
+        if matches!(kind, target::LensKind::FileItem | target::LensKind::FolderItem) && path.is_none() {
+            return None;
+        }
         Some(target::LensFact {
             kind,
             id: self.id.chars().take(200).collect(),
             label: self.label.chars().take(200).collect(),
-            path: self.path.clone().filter(|p| p.len() <= 1024),
+            path,
         })
     }
 }
