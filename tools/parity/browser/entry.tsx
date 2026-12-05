@@ -3,7 +3,9 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import "../../../src/styles/tokens.css";
 import "../../../src/styles/global.css";
+import "../../../src/styles/raised.css";
 import { BrowserSurface, type BrowserInitial } from "../../../src/browser/BrowserSurface";
+import { SPACE_COLOURS } from "../../../src/browser/settings/SettingsPage";
 import { Key } from "../../../src/browser/ApprovalCard";
 import { ApprovalCard } from "../../../src/approval/ApprovalCard";
 import { toApprovalRequest } from "../../../src/browser/approvalShape";
@@ -414,7 +416,7 @@ const readerSeed = [
 ].join("\n");
 
 const scenes: Record<string, BrowserInitial> = {
-  sidebar: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
+  sidebar: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, account: { name: "Sam Rivera", initials: "SR" } },
   "sidebar-stack": { view: withSidebar({ mode: "stack" }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
   "sidebar-many": { view: withSidebar({ group: "site" }, { tabs: manyTabs, folders: view.state.folders.map((f) => ({ ...f, collapsed: false })) }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
   "sidebar-plan": { view: withState({ tabs: manyTabs }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, proposal: planSeed },
@@ -483,6 +485,16 @@ const scenes: Record<string, BrowserInitial> = {
     },
   },
   customise: { view, panel: "customise", chats, mockPage: <MockPage />, now: NOW },
+  settings: { view, settingsPane: "look", chats, mockPage: <MockPage />, now: NOW, account: { name: "Sam Rivera", initials: "SR" } },
+  profile: { view: { ...view, state: { ...view.state, spaces: view.state.spaces.map((sp, i) => (i === 0 ? { ...sp, color: SPACE_COLOURS[0] } : i === 2 ? { ...sp, color: SPACE_COLOURS[6] } : sp)) } }, settingsPane: "you", chats, mockPage: <MockPage />, now: NOW, account: { name: "Sam Rivera", initials: "SR" } },
+  "settings-import": { view, settingsPane: "import", chats, mockPage: <MockPage />, now: NOW, importSeed: { sources: importSources } },
+  "settings-horizontal": { view: withAppearance({ tabsLayout: "horizontal" }), settingsPane: "privacy", chats, mockPage: <MockPage />, now: NOW },
+  "settings-privacy": { view, panel: "customise", settingsPane: "privacy", chats, mockPage: <MockPage />, now: NOW },
+  "settings-sites": { view: { ...view, state: { ...view.state, settings: { ...view.state.settings, siteZoom: { "news.example": 1.25 }, permissionDefaults: { notifications: "block" } } } }, panel: "customise", settingsPane: "sites", chats, mockPage: <MockPage />, now: NOW, perms: { "https://meet.example": { camera: true, microphone: true } } },
+  "settings-downloads": { view: { ...view, state: { ...view.state, settings: { ...view.state.settings, downloadRules: [{ ext: "pdf", folder: "C:\\Users\\you\\Documents" }] } } }, panel: "customise", settingsPane: "downloads", chats, mockPage: <MockPage />, now: NOW },
+  "settings-access": { view, panel: "customise", settingsPane: "access", chats, mockPage: <MockPage />, now: NOW },
+  "settings-search": { view, panel: "customise", settingsPane: "you", settingsQuery: "cookies", chats, mockPage: <MockPage />, now: NOW },
+  "settings-about": { view, panel: "customise", settingsPane: "about", about: { version: "0.6.0", engine: "131.0.2903.70" }, chats, mockPage: <MockPage />, now: NOW },
   "newtab-aurora": { view: withAppearance({ scheme: "dark", accent: "#7dd3fc", backdrop: "aurora", theme: "aurora" }), panel: null, chats, now: NOW, start: true, history: historySeed },
   "newtab-paper": { view: withAppearance({ scheme: "light", accent: "#3f3f46", backdrop: "none", theme: "paper", dither: 20, grain: 30 }), panel: null, chats, now: NOW, start: true, history: historySeed },
   "tabs-tint": { view: withAppearance({ tabTint: true }), panel: "customise", chats, mockPage: <MockPage />, now: NOW },
