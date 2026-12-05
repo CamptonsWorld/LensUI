@@ -179,3 +179,4 @@ src/snip/Tip.tsx
 src/snip/studioShapes.tsx
 src/browser/StoreBoundary.tsx
 src/music/LensMusicMark.tsx
+src/apps/PicturePicker.tsx

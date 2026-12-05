@@ -55,7 +55,8 @@ export interface AppThumb {
   site: string;
 }
 
-/** Official media, loaded at runtime from the project's own repo (pinned commit). */
+/** Official media, loaded at runtime: from the project's own repo (pinned commit), or the
+ *  screenshots the project lists in its own app listing (`listing`). */
 export interface AppMedia {
   icon: string | null;
   screenshots: string[];
@@ -67,6 +68,9 @@ export interface AppMedia {
   noMedia: string | null;
   /** The icon is drawn for light backgrounds; show it on a light plate. */
   iconPlate: boolean;
+  /** When the screenshots live on the project's own site: the file in its repo, pinned to a
+   *  commit, that lists them (its AppStream metainfo, or its README). */
+  listing?: string;
 }
 
 export interface Catalog {
