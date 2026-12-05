@@ -496,6 +496,7 @@ pub fn run() {
             commands::browser::browser_folder_toggle,
             commands::browser::browser_bookmark_toggle,
             commands::browser::browser_history_search,
+            commands::browser::browser_search_suggest,
             commands::browser::browser_history_clear,
             commands::browser::browser_history_remove,
             commands::browser::browser_downloads,

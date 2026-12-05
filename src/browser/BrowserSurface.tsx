@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import {
-  ArrowLeft, ArrowRight, Bookmark as BookmarkIcon, BookOpen, Captions, ChevronDown, ChevronUp, Download, ExternalLink, Fingerprint, Globe, History as HistoryIcon, Lock,
+  ArrowLeft, ArrowRight, Bookmark as BookmarkIcon, BookOpen, Captions, ChevronDown, ChevronUp, Download, ExternalLink, Fingerprint, History as HistoryIcon, Lock,
   Minus, NotebookPen, PanelLeft, PanelRight, PictureInPicture2, Plus, RotateCw, Search, SlidersHorizontal, Sparkles, Star, X,
 } from "lucide-react";
 import { glideIn, useLingering, type Pose } from "../ui/motion";
@@ -34,7 +34,8 @@ import { CustomisePanel } from "./CustomisePanel";
 import { ImportPanel, type ImportSeed } from "./ImportPanel";
 import { DownloadsPanel, HistoryPanel } from "./Lists";
 import { breadcrumb, classifyAddress, dropIndex, hostOf } from "./model";
-import { cycleTab, IDLE_NAV, navFromStatus, suggestions, tabAt, zoomStep, type NavState, type PageStatus, type Suggestion } from "./nav";
+import { cycleTab, IDLE_NAV, navFromStatus, tabAt, zoomStep, type NavState, type PageStatus } from "./nav";
+import { SearchBox, SuggestList, useOmnibox } from "./SearchBox";
 import { ErrorPage, ReaderPage, StartPage, type ReaderSeed } from "./Pages";
 import { Avatar, Sidebar, type ChatRef } from "./Sidebar";
 import { applyProposal, propose, summarisePrompt, sidebarPrefs, type TabActionKind, type TabProposal } from "./tabAi";
@@ -92,6 +93,12 @@ export interface BrowserInitial {
   history?: HistoryEntry[];
   /** Parity: which suggestion row is highlighted. */
   selected?: number;
+  /** Parity: show the address bar's inline completion for `address`. */
+  inline?: boolean;
+  /** Parity: suggestions from the search engine. */
+  engine?: string[];
+  /** Parity: text typed in the new-tab search (its list opens). */
+  startQuery?: string;
   /** Parity: site permission requests waiting, and remembered answers. */
   asks?: PermissionAsk[];
   perms?: SitePermissions;
@@ -132,9 +139,6 @@ function forgetLocal(p: SitePermissions, origin: string, kind: PermissionKind | 
   return next;
 }
 
-const SUGGEST_ICON: Record<Suggestion["kind"], React.ComponentType<{ size?: number; className?: string }>> = {
-  tab: PanelRight, bookmark: Star, history: HistoryIcon, url: Globe, search: Search, ask: Sparkles,
-};
 /** Shortcuts the frame handles itself (the page agent forwards the same set while a page has focus). */
 const FRAME_KEYS = new Set([
   "ctrl+l", "ctrl+t", "ctrl+w", "ctrl+f", "ctrl+j", "ctrl+shift+t", "ctrl+d", "ctrl+shift+k", "ctrl+shift+a", "ctrl+tab", "ctrl+shift+tab", "ctrl+h", "ctrl+r",
@@ -191,7 +195,6 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const [findSignal, setFindSignal] = useState(0);
   const [address, setAddress] = useState(initial?.address ?? "");
   const [editing, setEditing] = useState(!!initial?.address);
-  const [suggest, setSuggest] = useState<HistoryEntry[]>(initial?.suggestions ?? []);
   const [find, setFind] = useState<string | null>(initial?.find ?? null);
   const [findInfo, setFindInfo] = useState<{ found: boolean; total: number } | null>(initial?.find !== undefined ? { found: (initial.findTotal ?? 0) > 0, total: initial.findTotal ?? 0 } : null);
   const [quick, setQuick] = useState<QuickAsk | null>(null);
@@ -216,7 +219,6 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const [recent, setRecent] = useState<HistoryEntry[]>(initial?.history ?? []);
   const [nav, setNav] = useState<NavState>({ ...IDLE_NAV, ...(initial?.nav ?? {}) });
   const [startOpen, setStartOpen] = useState(!!initial?.start);
-  const [sel, setSel] = useState(initial?.selected ?? 0);
   const [arch, setArch] = useState<ArchivedTab[]>([]);
   const [crashed, setCrashed] = useState(false);
   // Reader view: the active page's own text, set by Lens (local; nothing is loaded).
@@ -286,11 +288,35 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const shown: Panel = panel;
   const toastP = useLingering<string>(toast, { enter: { y: 8, opacity: 0 }, exit: { y: 8, opacity: 0 }, enterOptions: { additive: true }, exitOptions: { additive: true } });
 
-  const rows: Suggestion[] =
-    editing && s && address.trim() !== url
-      ? suggestions(address, { tabs: s.tabs.filter((t) => t.spaceId === s.activeSpace), bookmarks: s.bookmarks, history: suggest, activeTab: s.activeTab, ask: aiOn && ai.askInAddressBar })
-      : [];
-  const suggestRef = useEnter<HTMLUListElement>(rows.length > 0);
+  // The address bar's brain (SearchBox.tsx): answers, inline completion, history, tabs, sites.
+  const spaceTabs = s ? s.tabs.filter((t) => t.spaceId === s.activeSpace) : [];
+  const omni = useOmnibox({
+    text: address,
+    setText: setAddress,
+    open: editing && !!s && address.trim() !== url,
+    tabs: spaceTabs,
+    bookmarks: s?.bookmarks ?? [],
+    activeTab: s?.activeTab,
+    ask: aiOn && ai.askInAddressBar,
+    live,
+    engineOn: !!s?.settings.searchSuggest,
+    now: initial?.now,
+    seedHistory: initial?.suggestions,
+    seedEngine: initial?.engine,
+    seedSel: initial?.selected,
+    seedInline: initial?.inline,
+    inputRef: addrRef,
+    onPick: (r, newTab) => {
+      if (r.kind !== "tab") return void go(r.value, newTab);
+      setEditing(false);
+      setStartOpen(false);
+      void apply(tabActivate(r.value));
+    },
+    onGo: (text, newTab) => void go(text, newTab),
+    onEscape: () => { setEditing(false); if (tab) setStartOpen(false); },
+    onCopied: (text) => flash(`Copied ${text}`),
+  });
+  const rows = omni.rows;
   const findRef = useEnter<HTMLDivElement>(find !== null);
   const tabLive = !!tab && !!view?.live.includes(tab.id);
   // Parity scenes keep their settings in this frame (saveSettings below), so a view from the stand-in
@@ -497,21 +523,10 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   }, [overlay, live]);
 
   useEffect(() => {
-    if (!live || !editing) return;
-    const t = window.setTimeout(() => historySearch(address, 6).then(setSuggest).catch(quiet), 90);
-    return () => window.clearTimeout(t);
-  }, [address, editing, live]);
-
-  useEffect(() => {
     if (!live) return;
     if (panel === "history") listArchived().then(setArch).catch(oops("load archived tabs"));
     if (panel === "notes" && url) notesGet(url).then(setNotes).catch(oops("load your notes for this page"));
   }, [panel, live, view, url]);
-
-  // Keep the highlighted suggestion inside the list as it changes.
-  useEffect(() => {
-    if (!initial) setSel(0);
-  }, [address, initial]);
 
   // The new-tab page lists the sites used most.
   const showStart = startOpen || (!!view && !tab);
@@ -875,7 +890,6 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const go = async (input: string, newTab = false) => {
     const fresh = newTab || (startOpen && !!tab);
     setEditing(false);
-    setSuggest([]);
     setStartOpen(false);
     if (!live) return;
     setNav((n) => ({ ...n, loading: true, error: "" }));
@@ -903,16 +917,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   }, [panel, downloads.length]);
 
   if (!view || !s) return <div className="lb-root lb-loading" />;
-  const kind = classifyAddress(address);
+  const kind = classifyAddress(omni.value);
   const showKind = kind && (kind.kind !== "ask" || (aiOn && ai.askInAddressBar)) ? kind : kind?.kind === "ask" ? { kind: "search" as const, value: kind.value } : kind;
-  const pick = (r: Suggestion, newTab = false) => {
-    if (r.kind !== "tab") return void go(r.value, newTab);
-    setEditing(false);
-    setSuggest([]);
-    setStartOpen(false);
-    void apply(tabActivate(r.value));
-  };
-  const active = rows[Math.min(sel, rows.length - 1)];
+  const active = omni.active;
   const running = downloads.filter((d) => d.state === "downloading").length;
   // Finished since the Downloads list was last opened: the foot shows its key only for these.
   const unseenDone = downloads.filter((d) => d.state !== "downloading" && d.startedMs > dlSeen).length;
@@ -949,29 +956,12 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         <>
           <Search size={14} className="lb-dim" />
           <input
-            ref={addrRef}
-            value={address}
-            onChange={(e) => setAddress(e.target.value)}
-            onBlur={() => window.setTimeout(() => { setEditing(false); setSuggest([]); }, 120)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                if (active && sel > 0) pick(active, e.altKey || e.ctrlKey);
-                else void go(address, e.altKey || e.ctrlKey);
-              }
-              if (e.key === "ArrowDown" && rows.length) { e.preventDefault(); setSel((i) => (i + 1) % rows.length); }
-              if (e.key === "ArrowUp" && rows.length) { e.preventDefault(); setSel((i) => (i - 1 + rows.length) % rows.length); }
-              if (e.key === "Tab" && !e.shiftKey && active?.url && sel > 0) { e.preventDefault(); setAddress(active.url); }
-              if (e.key === "Escape") { setEditing(false); setSuggest([]); if (tab) setStartOpen(false); }
-            }}
+            {...omni.inputProps}
+            onBlur={() => window.setTimeout(() => setEditing(false), 120)}
             placeholder={aiOn && ai.askInAddressBar ? "Search, enter an address, or start with ask" : "Search or enter an address"}
             aria-label="Address"
-            role="combobox"
-            aria-expanded={rows.length > 0}
             aria-controls="lb-suggest"
-            aria-autocomplete="list"
-            aria-activedescendant={active ? `lb-sg-${rows.indexOf(active)}` : undefined}
-            autoComplete="off"
-            spellCheck={false}
+            aria-activedescendant={active ? `lb-suggest-${rows.indexOf(active)}` : undefined}
             autoFocus
           />
           {showKind ? <Key k={showKind.kind === "ask" ? "Ask ⏎" : showKind.kind === "url" ? "Go ⏎" : "Search ⏎"} /> : null}
@@ -1010,22 +1000,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           <Star size={14} fill={view.bookmarked ? "currentColor" : "none"} />
         </button>
       ) : null}
-      {rows.length ? (
-        <ul className="lb-suggest" role="listbox" id="lb-suggest" aria-label="Suggestions" ref={suggestRef}>
-          {rows.map((r, i) => {
-            const Icon = SUGGEST_ICON[r.kind];
-            const on = r === active;
-            return (
-              <li data-weight="light" key={r.key} id={`lb-sg-${i}`} role="option" aria-selected={on} className={on ? "is-on" : undefined} onMouseEnter={() => setSel(i)} onMouseDown={(e) => { e.preventDefault(); pick(r, e.ctrlKey || e.metaKey); }}>
-                {r.url && r.kind !== "url" ? <Avatar url={r.url} title={r.title} size={14} /> : <Icon size={14} className="lb-dim" />}
-                <span className="lb-tab-title">{r.title}</span>
-                <span className="lb-mono lb-dim">{r.detail}</span>
-                {on ? <Key k={r.kind === "tab" ? "Switch ⏎" : r.kind === "ask" ? "Ask ⏎" : r.kind === "search" ? "Search ⏎" : "Go ⏎"} /> : null}
-              </li>
-            );
-          })}
-        </ul>
-      ) : null}
+      <SuggestList omni={omni} id="lb-suggest" />
     </div>
   );
 
@@ -1404,6 +1379,22 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
             />
           ) : showStart ? (
             <StartPage
+              searchBox={
+                <SearchBox
+                  className="lb-compose lb-newtab-search"
+                  tabs={spaceTabs}
+                  bookmarks={s.bookmarks}
+                  activeTab={s.activeTab}
+                  ask={aiOn && ai.askInAddressBar}
+                  live={live}
+                  engineOn={!!s.settings.searchSuggest}
+                  now={initial?.now}
+                  seed={initial?.startQuery ? { text: initial.startQuery, history: initial.suggestions ?? initial.history, engine: initial.engine, inline: initial.inline } : undefined}
+                  onGo={(q, newTab) => void go(q, newTab || !!tab)}
+                  onSwitch={(id) => { setStartOpen(false); void apply(tabActivate(id)); }}
+                  onCopied={(text) => flash(`Copied ${text}`)}
+                />
+              }
               history={recent}
               bookmarks={s.bookmarks}
               closed={s.closed ?? []}

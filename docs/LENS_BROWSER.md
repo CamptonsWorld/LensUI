@@ -105,6 +105,11 @@ this, and nothing else (no telemetry, no history, no page text):
 | Ad and tracker filter lists (EasyList, EasyPrivacy) | easylist.to | Once a week, only while "Lens blocks ads and trackers" is on; a failed download waits 6 hours | Settings › Lens Browser › Lens blocks ads and trackers |
 | Site icons | the site you visited (its `/favicon.ico` or its own icon on the same site) | Once per site, refreshed after 30 days | Settings › Lens Browser › Site icons |
 | Update check | github.com (Lens releases) | As set in Settings › About, for all of Lens | Settings › About |
+| Search suggestions (what you type in the address bar) | the search engine you picked, at its suggest address | As you type, only while "Search suggestions as you type" is on (off by default) | Settings › Lens Browser › Search suggestions as you type |
+
+The search box itself (instant answers for sums, units, times and places, inline completion,
+history, bookmarks, open tabs, well-known sites and `!bangs`) works on this PC with nothing sent.
+How it ranks and what it answers: [plans/search-box.md](plans/search-box.md).
 
 Every request Lens Browser's own code makes goes through one function (`browser/net.rs`): HTTPS
 only, redirects checked, nothing on this PC or the local network, size caps, no cookies. Settings ›

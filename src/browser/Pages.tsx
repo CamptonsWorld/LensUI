@@ -30,6 +30,8 @@ interface StartProps {
   backdrop?: string;
   /** Show the Dashboard's widgets on this page (the same list, kept in step both ways). */
   widgets?: boolean;
+  /** The search box (SearchBox.tsx, the address bar's brain). Without it, a plain box. */
+  searchBox?: React.ReactNode;
 }
 
 // The Dashboard's Widgets lane, loaded only when a new-tab page shows it.
@@ -63,18 +65,20 @@ export function StartPage(p: StartProps) {
     <div className="lb-start lb-newtab lb-glow" role="region" aria-label="New tab" style={{ "--lb-backdrop": backdropCss(p.backdrop) } as React.CSSProperties} data-backdrop={p.backdrop ?? "halo"}>
       <div className="lb-newtab-col">
         <LensBrand />
-        <form
-          className="lb-compose lb-newtab-search"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const q = input.current?.value.trim();
-            if (q) p.onGo(q);
-          }}
-        >
-          <Search size={15} className="lb-dim" />
-          <input ref={input} name="q" placeholder="Search or enter an address" aria-label="Search or enter an address" autoComplete="off" />
-          <Key k="⏎" />
-        </form>
+        {p.searchBox ?? (
+          <form
+            className="lb-compose lb-newtab-search"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const q = input.current?.value.trim();
+              if (q) p.onGo(q);
+            }}
+          >
+            <Search size={15} className="lb-dim" />
+            <input ref={input} name="q" placeholder="Search or enter an address" aria-label="Search or enter an address" autoComplete="off" />
+            <Key k="⏎" />
+          </form>
+        )}
 
         {empty ? (
           <div className="lb-newtab-empty">
