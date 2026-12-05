@@ -87,7 +87,7 @@ export function StartPage(p: StartProps) {
           <div className="lb-newtab-empty">
             <p>Your most used sites will gather here as you browse.</p>
             <div className="lb-newtab-empty-actions">
-              <button data-weight="medium" className="lb-btn lb-btn-sm" onClick={p.onImport}><Download size={13} /> Bring bookmarks from another browser</button>
+              <button data-weight="medium" className="lb-btn lb-btn-sm" onClick={p.onImport}><Download size={13} /> Bring bookmarks over</button>
               {showHidden}
             </div>
           </div>

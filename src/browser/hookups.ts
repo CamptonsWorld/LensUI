@@ -60,9 +60,9 @@ export function magicPatch(engine: EngineId, ai: { enabled: boolean; privacy: Pr
 /** One line under the button, said before anything changes. "" when nothing else changes. */
 export function patchNote(patch: ReturnType<typeof magicPatch>): string {
   if (!patch) return "";
-  if (patch.enabled && patch.privacy) return "This turns on Lens Magic, and Lens asks before it sends a page.";
+  if (patch.enabled && patch.privacy) return "This turns on Lens Magic and sets sending pages to Ask each time.";
   if (patch.enabled) return "This turns on Lens Magic.";
-  return "Lens will ask before it sends a page.";
+  return "This sets sending pages to Ask each time.";
 }
 
 export type RowState = "in-use" | "ready" | "needs-key" | "no-model";

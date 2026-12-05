@@ -551,7 +551,7 @@ export function Sidebar(props: Props) {
           the Lens Store and settings. Downloads appears only while something is downloading or a
           finished file hasn't been looked at yet. */}
       <div className="lb-side-foot lb-hfoot">
-        <FootBtn label={`You: ${space?.name ?? "Space"}. Your profile`} on={props.onProfile ? props.settings === "you" : spaceMenu} onClick={props.onProfile ?? (() => setSpaceMenu((o) => !o))}><CircleUserRound size={17} /></FootBtn>
+        <FootBtn label={`You and your space: ${space?.name ?? "Space"}`} on={props.onProfile ? props.settings === "you" : spaceMenu} onClick={props.onProfile ?? (() => setSpaceMenu((o) => !o))}><CircleUserRound size={17} /></FootBtn>
         <FootBtn label="Start page" on={!!props.atStart} onClick={props.onHome ?? p.onNewTab}><House size={16} />{props.atStart ? <span className="lb-tab-mark is-foot" aria-hidden /> : null}</FootBtn>
         {props.onStore ? <FootBtn label="Lens Store: apps, plugins, games, wallpapers and themes" on={!!props.storeOpen} onClick={props.onStore}><Store size={16} /></FootBtn> : null}
         {props.downloadsWaiting ? (

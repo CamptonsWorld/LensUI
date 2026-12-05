@@ -69,7 +69,7 @@ export function AiHookups({ value, onChange, status }: { value: BrowserAi; onCha
     <>
       <div className="lb-settings-head">
         <h2>Use your AI</h2>
-        <p className="lb-dim">Lens answers in the browser with the model you pick. Keys stay encrypted on this PC.</p>
+        <p className="lb-dim">Lens answers in the browser with the AI you pick.</p>
       </div>
       <section className="lb-card lb-hooks" aria-label="Use your AI">
         {ENGINES.map((e) => {
@@ -102,6 +102,7 @@ export function AiHookups({ value, onChange, status }: { value: BrowserAi; onCha
               {open === e.id && e.key ? (
                 <form className="lb-hook-key" onSubmit={(ev) => { ev.preventDefault(); void use(e); }}>
                   <input className="lb-input" type="password" autoComplete="off" spellCheck={false} aria-label={e.keyName} placeholder={e.keyName} value={key} onChange={(ev) => setKey(ev.target.value)} autoFocus />
+                  <p className="lb-dim lb-hook-note">Keys stay encrypted on this PC.</p>
                   <div className="lb-hook-actions">
                     <button data-weight="light" type="button" className="lb-btn lb-btn-sm" onClick={() => e.keyUrl && openExternal(e.keyUrl)}>
                       Get a key <ExternalLink size={13} />
@@ -224,7 +225,7 @@ function AppsUseLens() {
     <>
       <div className="lb-settings-head">
         <h2>Let your AI apps use Lens Browser</h2>
-        <p className="lb-dim">Claude and other apps can read the page you have open and work in your tabs. Passwords and payments stay yours, and anything that sends or books waits for you.</p>
+        <p className="lb-dim">Claude and other apps can read the page you have open and work in your tabs.</p>
       </div>
       <section className="lb-card lb-hooks" aria-label="Let your AI apps use Lens Browser">
         <div className="lb-hook">
@@ -244,7 +245,7 @@ function AppsUseLens() {
           </div>
           {preview ? (
             <div className="lb-hook-key">
-              <p className="lb-dim lb-hook-note">Lens adds this to Claude's settings file and keeps a backup.</p>
+              <p className="lb-dim lb-hook-note">Lens adds this to Claude's settings file and keeps a backup. Passwords and payments stay yours. Anything that sends or books waits for you.</p>
               <pre className="lb-hook-code" aria-label="What Lens adds">{preview.diff}</pre>
               <p className="lb-mono lb-dim lb-hook-path">{preview.path}</p>
               <div className="lb-hook-actions">

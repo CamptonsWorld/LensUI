@@ -32,7 +32,7 @@ describe("Use your AI", () => {
     expect(magicPatch("local", { enabled: false, privacy: "local_only" })).toEqual({ enabled: true });
     expect(magicPatch("gemini", { enabled: true, privacy: "local_only" })).toEqual({ privacy: "ask_each_time" });
     expect(magicPatch("claude", { enabled: true, privacy: "allow_cloud" })).toBeNull();
-    expect(patchNote(magicPatch("chatgpt", { enabled: false, privacy: "local_only" }))).toBe("This turns on Lens Magic, and Lens asks before it sends a page.");
+    expect(patchNote(magicPatch("chatgpt", { enabled: false, privacy: "local_only" }))).toBe("This turns on Lens Magic and sets sending pages to Ask each time.");
     expect(patchNote(null)).toBe("");
   });
 
