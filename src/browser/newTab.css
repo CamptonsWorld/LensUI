@@ -1,7 +1,8 @@
 /* The new-tab page as one calm dashboard (video review 2026-12-04 18:57, asks 3–6; docs/plans/new-tab.md):
    a bigger orb and a set wordmark, the centre search inlaid like the top address bar, one "Most used"
    row, a quiet way back to closed tabs, and the Dashboard's widgets as a compact grid. The backdrop
-   (themes.ts backdropCss) stays behind it all; Browser.css draws it on .lb-newtab::before. */
+   (themes.ts backdropCss) stays behind it all; Browser.css draws it (halo on the page itself, the
+   others on .lb-newtab::before). */
 
 .lb-start.lb-newtab {
   place-content: start center;
