@@ -9,6 +9,10 @@
 //! the same as before: [`wake`] from the show paths (`glide_show_surface` and the few direct
 //! shows), and, for any other show, a subclass on the window that wakes it on `WM_SHOWWINDOW` or a
 //! `SWP_SHOWWINDOW` move, which Windows sends before the window appears.
+//!
+//! A suspended page runs no script, so it may not hear a settings or theme change. On waking, a
+//! page whose settings or Windows theme changed while it slept is sent the current ones
+//! ([`catch_up`]), so it never opens in the old look. Quit wakes nothing and suspends nothing.
 
 use std::collections::HashSet;
 use std::sync::{Mutex, OnceLock};
@@ -17,10 +21,13 @@ use tauri::AppHandle;
 
 /// Pages that stay built while hidden. Never the Dock, Top Bar, notifications, desktop tab,
 /// wallpaper or anything else that is on screen.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(crate) const SUSPENDABLE: [&str; 6] = ["settings", "palette", "widgets", "quicksettings", "launcher", "overview"];
 
 /// Hidden this long before the page is suspended.
+#[cfg_attr(not(windows), allow(dead_code))]
 const SUSPEND_AFTER: Duration = Duration::from_secs(20);
+#[cfg_attr(not(windows), allow(dead_code))]
 const CHECK_EVERY: Duration = Duration::from_secs(5);
 
 /// Labels whose page has been asked to suspend and not woken since.
@@ -35,7 +42,67 @@ fn woken() -> &'static Mutex<HashSet<String>> {
     SET.get_or_init(|| Mutex::new(HashSet::new()))
 }
 
+/// The app, for [`catch_up`] from the window subclass (which has no handle of its own).
+#[cfg(windows)]
+static APP: OnceLock<AppHandle> = OnceLock::new();
+
+/// What a page had when it was suspended: a hash of the settings and of the Windows theme.
+#[cfg(windows)]
+fn had() -> &'static Mutex<std::collections::HashMap<String, (u64, u64)>> {
+    static MAP: OnceLock<Mutex<std::collections::HashMap<String, (u64, u64)>>> = OnceLock::new();
+    MAP.get_or_init(|| Mutex::new(std::collections::HashMap::new()))
+}
+
+/// A hash of anything that serialises, to tell "changed since" without keeping a copy.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn hash_of<T: serde::Serialize>(value: &T) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    serde_json::to_string(value).unwrap_or_default().hash(&mut h);
+    h.finish()
+}
+
+/// Pure: what a woken page must be sent again, (settings, Windows theme).
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn stale(had: (u64, u64), now: (u64, u64)) -> (bool, bool) {
+    (had.0 != now.0, had.1 != now.1)
+}
+
+/// The settings and Windows theme as they are now, with their hashes.
+#[cfg(windows)]
+fn current(app: &AppHandle) -> Option<(crate::config::LensConfig, crate::win_theme::WindowsThemeInfo, (u64, u64))> {
+    use tauri::Manager;
+    let cfg = app.try_state::<crate::app::AppState>()?.config.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let theme = crate::commands::theme::get_windows_theme();
+    let hashes = (hash_of(&cfg), hash_of(&theme));
+    Some((cfg, theme, hashes))
+}
+
+/// A woken page is sent the settings and Windows theme again when they changed while it slept.
+/// On a thread of its own: never work inside the show.
+#[cfg(windows)]
+fn catch_up(label: &str) {
+    let Some(was) = had().lock().unwrap_or_else(|e| e.into_inner()).remove(label) else { return };
+    let Some(app) = APP.get().cloned() else { return };
+    let label = label.to_string();
+    let _ = std::thread::Builder::new().name("lens-suspend-catch-up".into()).spawn(move || {
+        use tauri::Emitter;
+        let Some((cfg, theme, now)) = current(&app) else { return };
+        let (settings, look) = stale(was, now);
+        if look {
+            let _ = app.emit_to(label.as_str(), "lens://windows-theme", &theme);
+        }
+        if settings {
+            let _ = app.emit_to(label.as_str(), "lens://config-updated", &cfg);
+        }
+        if settings || look {
+            crate::tester::log("info", "suspend", &format!("{label} woke to changed settings; sent again"));
+        }
+    });
+}
+
 /// Whether a hidden page may be suspended now. Pure (tested).
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(crate) fn may_suspend(label: &str, visible: bool, settled: bool, ready: bool, hidden_for: Duration) -> bool {
     SUSPENDABLE.contains(&label) && !visible && settled && ready && hidden_for >= SUSPEND_AFTER
 }
@@ -43,6 +110,9 @@ pub(crate) fn may_suspend(label: &str, visible: bool, settled: bool, ready: bool
 /// Wakes `label`'s page if it was suspended. Call before showing the window: the wake is queued
 /// on the main thread ahead of the show (and of the page's "pre" pose event), in order.
 pub(crate) fn wake(app: &AppHandle, label: &str) {
+    if crate::commands::power::quitting() {
+        return;
+    }
     if !suspended().lock().unwrap_or_else(|e| e.into_inner()).remove(label) {
         return;
     }
@@ -81,8 +151,12 @@ pub(crate) fn start(app: AppHandle) {
                 eprintln!("[Lens UI] DevTools port open (test build): hidden pages are not suspended.");
                 return;
             }
+            let _ = APP.set(app.clone());
             loop {
                 std::thread::sleep(CHECK_EVERY);
+                if crate::commands::power::quitting() {
+                    return; // Quit hides and closes every page itself
+                }
                 for &label in SUSPENDABLE.iter() {
                     let Some(win) = app.get_webview_window(label) else {
                         hidden_since.remove(label);
@@ -112,6 +186,9 @@ pub(crate) fn start(app: AppHandle) {
                         .contains(label);
                     let building = crate::app::setup::lazy_building().lock().unwrap_or_else(|e| e.into_inner()).contains(label);
                     if !building && may_suspend(label, visible, settled, ready, since.elapsed()) {
+                        if let Some((_, _, now)) = current(&app) {
+                            had().lock().unwrap_or_else(|e| e.into_inner()).insert(label.to_string(), now);
+                        }
                         suspended().lock().unwrap_or_else(|e| e.into_inner()).insert(label.to_string());
                         native::suspend(&win, label);
                     }
@@ -194,7 +271,7 @@ mod native {
         let Some((controller, label)) = ASLEEP.with(|m| m.borrow_mut().remove(&(top.0 as isize))) else { return };
         let _ = RemoveWindowSubclass(top, Some(wake_on_show), SUBCLASS_ID);
         suspended().lock().unwrap_or_else(|e| e.into_inner()).remove(&label);
-        woken().lock().unwrap_or_else(|e| e.into_inner()).insert(label);
+        woken().lock().unwrap_or_else(|e| e.into_inner()).insert(label.clone());
         if let Ok(core) = controller.CoreWebView2() {
             if let Ok(c19) = core.cast::<ICoreWebView2_19>() {
                 let _ = c19.SetMemoryUsageTargetLevel(COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL);
@@ -206,6 +283,7 @@ mod native {
         } else {
             let _ = controller.SetIsVisible(true);
         }
+        super::catch_up(&label);
     }
 
     unsafe extern "system" fn wake_on_show(
@@ -224,10 +302,14 @@ mod native {
             }
             _ => false,
         };
-        if showing {
+        // Quit hides and closes the page: nothing to wake then.
+        if showing && !crate::commands::power::quitting() {
             crate::failsafe::guard::ffi_guard("wake-page-on-show", (), || wake_hwnd(hwnd));
         } else if msg == WM_NCDESTROY {
-            ASLEEP.with(|m| m.borrow_mut().remove(&(hwnd.0 as isize)));
+            if let Some((_, label)) = ASLEEP.with(|m| m.borrow_mut().remove(&(hwnd.0 as isize))) {
+                suspended().lock().unwrap_or_else(|e| e.into_inner()).remove(&label);
+                super::had().lock().unwrap_or_else(|e| e.into_inner()).remove(&label);
+            }
             let _ = RemoveWindowSubclass(hwnd, Some(wake_on_show), SUBCLASS_ID);
         }
         DefSubclassProc(hwnd, msg, wparam, lparam)
@@ -251,5 +333,23 @@ mod tests {
         for label in ["dock", "topbar", "notifications", "desktopfolder", "wallpaper", "cursorfx"] {
             assert!(!may_suspend(label, false, true, true, long), "{label} must never be suspended");
         }
+    }
+
+    #[test]
+    fn a_woken_page_is_sent_only_what_changed_while_it_slept() {
+        let a = hash_of(&serde_json::json!({ "theme": "obsidian" }));
+        let b = hash_of(&serde_json::json!({ "theme": "paper" }));
+        assert_ne!(a, b);
+        assert_eq!(a, hash_of(&serde_json::json!({ "theme": "obsidian" })));
+        assert_eq!(stale((a, 1), (a, 1)), (false, false), "nothing changed: nothing is sent");
+        assert_eq!(stale((a, 1), (b, 1)), (true, false));
+        assert_eq!(stale((a, 1), (a, 2)), (false, true));
+    }
+
+    #[test]
+    fn quit_wakes_and_suspends_nothing() {
+        let me = include_str!("suspend.rs");
+        let me = &me[..me.find("#[cfg(test)]").unwrap()];
+        assert_eq!(me.matches("power::quitting()").count(), 3, "wake, the watching loop and the show subclass");
     }
 }

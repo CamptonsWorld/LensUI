@@ -45,10 +45,14 @@ fn failed_icons_are_cached_then_retried() {
     let hit = IconEntry { url: Some("x".into()), at: t0, fails: 0 };
     assert_eq!(cached_icon(Some(&hit), t0 + Duration::from_secs(9999)), Some(Some("x".into())));
     assert_eq!(cached_icon(None, t0), None);
-    let first = IconEntry { url: None, at: t0, fails: 1 };
+    // A passing failure heals within a couple of seconds, as it did before failures were cached.
+    let soon = IconEntry { url: None, at: t0, fails: 1 };
+    assert_eq!(cached_icon(Some(&soon), t0 + Duration::from_secs(1)), Some(None));
+    assert_eq!(cached_icon(Some(&soon), t0 + ICON_RETRY_SOON), None);
+    let first = IconEntry { url: None, at: t0, fails: 3 };
     assert_eq!(cached_icon(Some(&first), t0 + Duration::from_secs(5)), Some(None));
     assert_eq!(cached_icon(Some(&first), t0 + ICON_RETRY_FIRST), None);
-    let later = IconEntry { url: None, at: t0, fails: 3 };
+    let later = IconEntry { url: None, at: t0, fails: 5 };
     assert_eq!(cached_icon(Some(&later), t0 + Duration::from_secs(60)), Some(None));
     assert_eq!(cached_icon(Some(&later), t0 + ICON_RETRY_LATER), None);
 }

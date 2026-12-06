@@ -28,6 +28,7 @@ impl Sleeper {
 }
 
 /// Parks the calling worker until woken (spurious returns are possible; callers re-check).
+#[cfg_attr(not(windows), allow(dead_code))]
 pub fn park() {
     thread::park();
 }

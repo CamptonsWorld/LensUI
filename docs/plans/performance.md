@@ -146,8 +146,8 @@ Pages were sent more than they needed, and some asked the main thread every coup
    - Hidden pages stop listening and read the list again when shown (Tauri only sends an event
      to pages that listen). Each page still reads it once at start, hidden or not, so its first
      show is ready.
-   - Failed icon reads are cached too: retried after 20 s, then every 10 minutes. They used to
-     be read again on every list.
+   - Failed icon reads are cached too: retried twice 2 s apart (a passing failure heals as fast
+     as before), twice 20 s apart, then every 10 minutes. They used to be read again on every list.
    - The push is skipped when nothing a page shows changed (already so; now also counts the key).
    - Settings pages skip event reloads while hidden (`useResource`); the Display page reloaded
      the screen list on every window focus change.
@@ -173,14 +173,16 @@ event for another app's layout change without a hook into every process.
 
 From `architecture-assessment.md` Wave A items 1-3. Nothing looks or moves differently.
 
-- **Reap every first-use window** (`app/setup.rs`, `REAPABLE`, `REAPABLE_QUICK`). Closed after
-  10 min hidden: cleaner, setup, testerhub, studio, petmaker, petchat, petlab, approval,
-  nowplaying, apps, tour, arcade, and edgeshelf while the Edge Shelf is off. Closed after 30 min
-  hidden (quick paths): lensmenu, magicstart, magic, magicsearch, sizeflyout, bubble, dashboard,
-  snip (the editor, never `snip-pin-*`). Never a visible window or one opening, closing or being
-  built. A rebuild of a reaped window waits (up to 1.5 s, off the main thread) for its page to
-  report ready before the open goes on, so the open hears its event and plays its motion on a
-  painted frame. The approval hotkey (presence Esc) now builds the window if needed.
+- **Reap the rarely used first-use windows** (`app/setup.rs`, `REAPABLE`). Closed after 10 min
+  hidden: cleaner, setup, testerhub, studio, petmaker, petchat, petlab, approval, nowplaying, apps,
+  tour, arcade, and edgeshelf while the Edge Shelf is off. Never a visible window or one opening,
+  closing or being built. A rebuild of a reaped window waits (up to 1.5 s, off the main thread) for
+  its page to report ready before the open goes on, so the open hears its event and plays its
+  motion on a painted frame. The approval hotkey (presence Esc) now builds the window if needed.
+- **Kept built, because their open has to be instant** (a rebuild takes about a second, and
+  Magic Start answers the Start key inside a deadline): lensmenu, magicstart, magic, magicsearch,
+  sizeflyout, bubble (the selection bar), dashboard (Lens Home) and snip. Next step for these:
+  suspend them like the pages below, once waking is checked on a real PC.
 - **Not reaped, and why**: command (keeps its conversation across opens by default), lensmagic
   (a routine or agent run can go on while it is hidden), voicehud and conversation (the wake word
   shows them without building them), deskwidgets, lyricsline and gestures (their own loop owns
@@ -194,8 +196,10 @@ From `architecture-assessment.md` Wave A items 1-3. Nothing looks or moves diffe
   `MemoryUsageTargetLevel = Low`, `TrySuspend`. Waking sets Normal, `IsVisible = true` and
   `Resume` before the window shows: from `dismiss_other_surfaces` and `glide_show_surface` (ahead
   of the "pre" pose event), the tray's Settings opens, and for any other show a window subclass
-  that wakes on `WM_SHOWWINDOW` or `SWP_SHOWWINDOW` (sent before the window appears). Never the
-  Dock, Top Bar, notifications, desktop tab or wallpaper. Off in the end-to-end build (DevTools
+  that wakes on `WM_SHOWWINDOW` or `SWP_SHOWWINDOW` (sent before the window appears). A page whose
+  settings or Windows theme changed while it slept is sent the current ones as it wakes (a hash
+  taken at suspend tells; nothing is sent when nothing changed), so it never opens in the old
+  look. Never the Dock, Top Bar, notifications, desktop tab or wallpaper. Off in the end-to-end build (DevTools
   port open), which drives hidden pages over DevTools; check it on a real PC.
 - **Wallpaper only when on**: `wallpaper` is `create: false`. Built in setup (as Tauri did) when a
   Lens wallpaper is on, else by `sync_wallpaper` when it is turned on (on a thread, attached once
@@ -203,6 +207,22 @@ From `architecture-assessment.md` Wave A items 1-3. Nothing looks or moves diffe
 - **Pointer effects first use**: `cursorfx` is `create: false`. Built in setup when an effect is
   on, else when one is turned on (`cursor_fx_set_cmd`); handed to the effects runtime once its
   page is up.
+
+## Wave A: smooth Quit
+
+Built on PR 101's clean exit. The full list is in `architecture-assessment.md` ("Smoother Quit")
+and `holes-pass.md` (Status).
+
+- **Fade, then hide**: Quit sends `lens://leaving`; every page fades on the soft exit
+  (`.lens-leaving`: `--lens-dur-exit`, `--lens-ease-exit`, opacity only, 1 ms with reduced motion).
+  After 170 ms Lens hides every window but the wallpaper, and its tray icon.
+- **One swap**: the steps that don't depend on each other run together (2.5 s limit), then the
+  taskbar and the wallpaper come back one after the other, with nothing of Lens on screen.
+- **Waits off the visible path**: the desktop icons go back on their own thread and are waited for
+  last; hidden pages are closed before `app.exit`; voice stops off the main thread.
+- **Nothing comes back while Lens leaves** (`commands::power::quitting()`): the watcher skips its
+  passes, no surface opens, no window is built, the reaper and the suspend watcher stop, and a
+  suspended page is not woken (it is hidden and closed like the rest).
 
 ## Next waves (not started)
 
@@ -218,7 +238,8 @@ From `architecture-assessment.md` Wave A items 1-3. Nothing looks or moves diffe
   or move flyouts into their own windows. Needs a careful design pass (flicker on grow).
 - **Always-built pages**: done (PR 94 for `voicehud`, `conversation`, `approval`, `nowplaying`,
   `apps`; Wave A for `cursorfx` and `wallpaper`).
-- **Main-thread commands**: 830 sync commands vs 54 async. Next: `open_dock_popout_tab_cmd`
+- **Main-thread commands**: 589 sync commands vs 308 async (an earlier count of 830 vs 54 missed
+  `async fn` commands; see `architecture-assessment.md`). Next: `open_dock_popout_tab_cmd`
   (window build), `save_config_patch_cmd` (keep patch order: a per-app queue, then async).
   `quit_lens` is done: Quit (Settings and the tray) puts things back off the main thread and
   logs each restore step over 200 ms, so the next log names the slow one.

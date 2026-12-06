@@ -74,6 +74,9 @@ fn disable_dwm_transitions(win: &tauri::WebviewWindow) {
 
 pub(crate) fn glide_show_surface(app: &AppHandle, label: &str, focus: bool) {
     use crate::app::surface_state::{self, Step};
+    if crate::commands::power::quitting() {
+        return; // Lens is leaving: nothing opens (a shortcut pressed during Quit)
+    }
     // A show always wins: it takes a new generation, so a hide still in flight (the page's late
     // "exit done", or the fallback timer) can no longer hide this window.
     let Step::Show(generation) = surface_state::request_show(label) else {

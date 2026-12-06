@@ -31,7 +31,10 @@ struct IconEntry {
     fails: u32,
 }
 
-/// First retry after a failed read is soon (a file still being written); later ones are rare.
+/// A failed read is tried again soon twice (an app still starting, a file still being written,
+/// so its icon is there within a couple of seconds as before), then after a while, then rarely.
+#[cfg_attr(not(windows), allow(dead_code))]
+const ICON_RETRY_SOON: Duration = Duration::from_secs(2);
 #[cfg_attr(not(windows), allow(dead_code))]
 const ICON_RETRY_FIRST: Duration = Duration::from_secs(20);
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -45,7 +48,11 @@ fn cached_icon(entry: Option<&IconEntry>, now: Instant) -> Option<Option<String>
     if e.url.is_some() {
         return Some(e.url.clone());
     }
-    let wait = if e.fails <= 1 { ICON_RETRY_FIRST } else { ICON_RETRY_LATER };
+    let wait = match e.fails {
+        0..=2 => ICON_RETRY_SOON,
+        3..=4 => ICON_RETRY_FIRST,
+        _ => ICON_RETRY_LATER,
+    };
     if now.saturating_duration_since(e.at) < wait {
         Some(None)
     } else {
@@ -53,8 +60,10 @@ fn cached_icon(entry: Option<&IconEntry>, now: Instant) -> Option<Option<String>
     }
 }
 
+#[cfg_attr(not(windows), allow(dead_code))]
 static ICON_CACHE: OnceLock<Mutex<HashMap<String, IconEntry>>> = OnceLock::new();
 
+#[cfg_attr(not(windows), allow(dead_code))]
 fn icon_cache() -> &'static Mutex<HashMap<String, IconEntry>> {
     ICON_CACHE.get_or_init(|| Mutex::new(HashMap::new()))
 }

@@ -92,21 +92,20 @@ pub(crate) fn ensure_voice_windows(app: &AppHandle) {
 /// [`build_window_from_config`]). Settings, Search, Quick settings, the widgets, the launcher and
 /// Overview stay built (they are suspended instead, `app::suspend`).
 const REAP_AFTER: Duration = Duration::from_secs(10 * 60);
-/// Windows whose open should feel instant wait longer, so a rebuild is rare.
-const REAP_AFTER_QUICK: Duration = Duration::from_secs(30 * 60);
 /// Rarely used windows, closed after [`REAP_AFTER`] hidden.
+///
+/// Not here, because their open has to be instant and a rebuild takes about a second: the Lens
+/// menu, Magic Start (it answers the Start key), Magic, Magic Search, the size flyout, the
+/// selection bar, Lens Home and Snip. Also not here: Command (keeps its conversation across
+/// opens), Lens Magic (a routine can run while it is hidden), the voice windows (a wake word
+/// shows them without building them), and windows that a loop of their own keeps (desktop
+/// widgets, the lyrics line, the gestures camera).
 const REAPABLE: [&str; 13] = [
     "cleaner", "setup", "testerhub", "studio", "petmaker", "petchat", "petlab",
     "approval", "nowplaying", "apps", "tour", "arcade",
     // Only while the Edge Shelf is off (turning it on builds it again).
     "edgeshelf",
 ];
-/// Quick paths, closed after [`REAP_AFTER_QUICK`] hidden. Not here: Command (keeps its
-/// conversation across opens), Lens Magic (a routine can run while it is hidden), the voice
-/// windows (a wake word shows them without building them), and windows that a loop of their own
-/// keeps (desktop widgets, the lyrics line, the gestures camera).
-const REAPABLE_QUICK: [&str; 8] =
-    ["lensmenu", "magicstart", "magic", "magicsearch", "sizeflyout", "bubble", "dashboard", "snip"];
 
 /// How long `label` may sit hidden before it is closed, or None when it is never closed now.
 fn reap_after(app: &AppHandle, label: &str) -> Option<Duration> {
@@ -120,13 +119,7 @@ fn reap_after(app: &AppHandle, label: &str) -> Option<Duration> {
 
 /// [`reap_after`] without the app: pure (tested).
 pub(crate) fn reap_wait(label: &str, edge_shelf_on: bool) -> Option<Duration> {
-    if REAPABLE_QUICK.contains(&label) {
-        Some(REAP_AFTER_QUICK)
-    } else if REAPABLE.contains(&label) && !(label == "edgeshelf" && edge_shelf_on) {
-        Some(REAP_AFTER)
-    } else {
-        None
-    }
+    (REAPABLE.contains(&label) && !(label == "edgeshelf" && edge_shelf_on)).then_some(REAP_AFTER)
 }
 
 /// Windows closed by the reaper and not built since: their next build waits for the page.
@@ -153,7 +146,10 @@ pub(crate) fn spawn_window_reaper(app: AppHandle) {
         let mut hidden_since: std::collections::HashMap<&'static str, std::time::Instant> = Default::default();
         loop {
             thread::sleep(Duration::from_secs(60));
-            for &label in REAPABLE.iter().chain(REAPABLE_QUICK.iter()) {
+            if crate::commands::power::quitting() {
+                return; // Quit closes every window itself
+            }
+            for &label in REAPABLE.iter() {
                 let Some(win) = app.get_webview_window(label) else {
                     hidden_since.remove(label);
                     continue;
@@ -195,6 +191,9 @@ pub(crate) fn lazy_building() -> &'static Mutex<std::collections::HashSet<String
 /// Builds a window from its tauri.conf.json entry. Safe during `setup`; anywhere else it must run
 /// on a thread that is NOT the main thread (WebView2 creation deadlocks inside sync commands).
 pub(crate) fn build_window_from_config(app: &AppHandle, label: &str) -> Option<tauri::WebviewWindow> {
+    if crate::commands::power::quitting() {
+        return None; // Lens is leaving: nothing new comes on screen
+    }
     let entry = app
         .config()
         .app
@@ -872,9 +871,6 @@ mod tests {
     fn hidden_windows_are_closed_on_their_own_clock() {
         assert_eq!(reap_wait("cleaner", false), Some(REAP_AFTER));
         assert_eq!(reap_wait("approval", false), Some(REAP_AFTER));
-        // Quick paths wait longer, so a rebuild is rare.
-        assert_eq!(reap_wait("lensmenu", false), Some(REAP_AFTER_QUICK));
-        assert_eq!(reap_wait("magic", false), Some(REAP_AFTER_QUICK));
         // The Edge Shelf only while it is off.
         assert_eq!(reap_wait("edgeshelf", false), Some(REAP_AFTER));
         assert_eq!(reap_wait("edgeshelf", true), None);
@@ -883,6 +879,8 @@ mod tests {
             "dock", "topbar", "notifications", "desktopfolder", "wallpaper", "cursorfx", "settings", "palette",
             "widgets", "quicksettings", "launcher", "overview", "command", "lensmagic", "voicehud", "conversation",
             "deskwidgets", "gestures", "lyricsline", "snip-pin-1", "playground-idle",
+            // Their open has to be instant: never rebuilt.
+            "lensmenu", "magicstart", "magic", "magicsearch", "sizeflyout", "bubble", "dashboard", "snip",
         ] {
             assert_eq!(reap_wait(label, false), None, "{label} must not be closed by the reaper");
         }

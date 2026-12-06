@@ -413,7 +413,7 @@ export function useRunningWindows(intervalMs = 900) {
       });
     };
     const stopListening = () => {
-      unlisten?.then((fn) => fn()).catch(() => {});
+      void unlisten?.then((fn) => fn());
       unlisten = null;
     };
     const onVisible = () => {

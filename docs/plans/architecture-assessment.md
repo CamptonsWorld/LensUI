@@ -250,4 +250,25 @@ Expected: 3-5 fewer renderers (300-600 MB), less see-through overdraw on the GPU
 
 ## Status
 
-- 2026-12-06: study written (this file). Nothing built. Waiting on Campton's direction.
+- 2026-12-06: study written (this file).
+- 2026-12-06: **Wave A built** (branch `claude/project-thread-pad9re`, on top of PR 101; details in
+  `performance.md`, the four "Wave A" sections). Items 1, 2, 3, 5, 6 and 7. Item 4 (shared
+  renderer trial) is not started: it needs a PC to measure.
+  - Item 1 is narrower than planned: only rarely used windows are closed (10 min hidden). The
+    Lens menu, Magic Start, Magic, Magic Search, the size flyout, the selection bar, Lens Home and
+    Snip stay built, because their open has to be instant.
+  - Nothing here was run on Windows. It compiles for Windows and the pure logic is tested.
+  - **Needs CAMPTOP**, in this order:
+    1. Quit from Settings and from the tray: Lens fades and is gone in about 170 ms, the taskbar
+       and wallpaper come back once, no window returns. Read `lens.log` for "Quit:" lines.
+    2. Suspended pages: leave Settings, Search, the widgets, Quick settings, the launcher and
+       Overview closed for 30 s, then open each. Same first frame and motion as before; `lens.log`
+       says "page suspended (hidden)". Change the look in Settings, wait 30 s, open the launcher:
+       it must open in the new look.
+    3. Window buttons: no "have not answered" line while idle; buttons follow moves, theme
+       changes and a new window as fast as before.
+    4. Dock and Search icons: every window has its icon on first show, none blinks on focus changes.
+    5. Top Bar media pill: follows play, pause and track changes without the 2 s poll.
+    6. Wallpaper and pointer effects: off at start, turn each on (it appears painted), restart
+       with each on.
+    7. Numbers: Task Manager totals, `msedgewebview2` count at rest and after an hour, idle CPU.
