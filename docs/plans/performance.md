@@ -109,7 +109,7 @@ Check on a PC: lens.log "The window buttons have not answered for" lines (should
 "Not Responding" app shows Windows' own buttons. Main-thread stalls with no command running (seen
 in lens.log) are still open: see next waves.
 
-## Wave 3 (this PR)
+## Wave 3 (PR 103, merged)
 
 1. **Test page loads one stylesheet.** `tools/parity/build.mjs` and `tools/robust/build.mjs`
    linked all 88 CSS files (6.9 MB) into `harness.html`, though `main.css` (1.3 MB) already holds
@@ -126,6 +126,22 @@ in lens.log) are still open: see next waves.
 2. **Extra Docks and the invoker stop asking the main thread** for their screen and client origin
    every pass: `FastWin::fast_current_monitor` (MonitorFromWindow matched against the reused
    display list) and `fast_inner_position` (ClientToScreen).
+
+## Wave 4 (this PR): wallpaper sync off the main thread
+
+Lens main-thread stalls with no command running (lens.log) have one clear source: the wallpaper
+sync. Attaching asks Explorer twice (`SendMessageTimeoutW` to Progman, up to 1 s each) and
+re-parents into Explorer's desktop layer; letting go repaints the Windows wallpaper with
+`SPI_SETDESKWALLPAPER`, which waits for Explorer to decode the picture. It ran on the main thread
+from every wallpaper switch (`run_on_main_thread`), and inside the sync commands
+`set_wallpaper_settings_cmd`, `backdrop_migration_undo` and a Lens-screen change in
+`save_config`. `sync_wallpaper_soon` now runs it on one `lens-wallpaper-sync` thread; requests that
+arrive meanwhile fold into one more run. The watcher's own off-loop sync uses the same thread, so
+two syncs never race.
+
+Note for later: a wallpaper window parented into Explorer shares its input state with Explorer's
+desktop thread (Windows attaches the input queues of a parent and child on different threads), so
+a busy Lens main thread can be felt on the desktop and the other way round. Worth a PC test.
 
 ## Next waves (not started)
 

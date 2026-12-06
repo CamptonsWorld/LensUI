@@ -125,6 +125,36 @@ fn attach_extra(win: &tauri::WebviewWindow, rect: win_wallpaper::Rect) {
     let _ = (win, rect);
 }
 
+/// [`sync_wallpaper`] on Lens's wallpaper thread, never the caller's. Attaching asks Explorer
+/// (two messages with a second's timeout each, then re-parenting into Explorer's desktop layer)
+/// and letting go repaints the Windows wallpaper (SPI_SETDESKWALLPAPER, which waits for Explorer
+/// to decode the picture). Run from a sync command or `run_on_main_thread`, that held the main
+/// thread, and every Lens window froze with it. Requests that arrive while one runs fold into one
+/// more run, so the last settings always win.
+pub(crate) fn sync_wallpaper_soon(app: &AppHandle) {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{mpsc, Mutex, OnceLock};
+    static TX: OnceLock<Mutex<mpsc::Sender<AppHandle>>> = OnceLock::new();
+    static QUEUED: AtomicBool = AtomicBool::new(false);
+    if QUEUED.swap(true, Ordering::SeqCst) {
+        return; // a run is already queued and will read the newest settings
+    }
+    let tx = TX.get_or_init(|| {
+        let (tx, rx) = mpsc::channel::<AppHandle>();
+        let _ = std::thread::Builder::new().name("lens-wallpaper-sync".into()).spawn(move || {
+            while let Ok(app) = rx.recv() {
+                QUEUED.store(false, Ordering::SeqCst);
+                crate::failsafe::guard::ffi_guard("wallpaper.sync", (), || sync_wallpaper(&app));
+            }
+        });
+        Mutex::new(tx)
+    });
+    let sent = tx.lock().map(|t| t.send(app.clone()).is_ok()).unwrap_or(false);
+    if !sent {
+        QUEUED.store(false, Ordering::SeqCst);
+    }
+}
+
 pub(crate) fn sync_wallpaper(app: &AppHandle) {
     let state = win_wallpaper::current_state();
     let Some(win) = app.get_webview_window("wallpaper") else {
@@ -232,7 +262,7 @@ pub(crate) fn set_wallpaper_settings_cmd(
     settings: win_wallpaper::WallpaperSettings,
 ) -> Result<win_wallpaper::WallpaperState, String> {
     win_wallpaper::save_settings(settings)?;
-    sync_wallpaper(&app);
+    sync_wallpaper_soon(&app);
     Ok(win_wallpaper::current_state())
 }
 
@@ -251,7 +281,7 @@ pub(crate) fn backdrop_migration_can_undo() -> bool {
 #[tauri::command]
 pub(crate) fn backdrop_migration_undo(app: AppHandle) -> Result<String, String> {
     let pack = crate::backdrop_migration::undo()?;
-    sync_wallpaper(&app);
+    sync_wallpaper_soon(&app);
     Ok(pack)
 }
 
