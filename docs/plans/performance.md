@@ -75,7 +75,14 @@ How to check on a PC: lens.log should no longer show those commands holding the 
 "Placing the Dock and bars is taking long" should be rare. Task Manager: CPU at rest with the
 galaxy on, and the number of `msedgewebview2.exe` processes after an hour of normal use.
 
-## Freeze failsafe: window buttons never block closing
+## Wave 2 (PR 94, merged)
+
+- `voicehud` and `conversation` are built at start-up only when voice is on (and on first use of
+  voice); `approval`, `nowplaying` and `apps` are first use. Start-up pages 17 -> 12 (20 before
+  wave 1).
+- The watcher logs "dock menu open" only when the menu state changes.
+
+## Freeze failsafe (PR 97, merged): window buttons never block closing
 
 Campton, 2026-12-06: "Sometimes the lens freezes and it removes the window icons and causes a
 loading wheel, so it blocks my ability to close anything." Lens's buttons on other apps' title
@@ -102,6 +109,24 @@ Check on a PC: lens.log "The window buttons have not answered for" lines (should
 "Not Responding" app shows Windows' own buttons. Main-thread stalls with no command running (seen
 in lens.log) are still open: see next waves.
 
+## Wave 3 (this PR)
+
+1. **Test page loads one stylesheet.** `tools/parity/build.mjs` and `tools/robust/build.mjs`
+   linked all 88 CSS files (6.9 MB) into `harness.html`, though `main.css` (1.3 MB) already holds
+   every rule of the other 87. Linking `main.css` alone changed 9 visual goldens (Now Playing,
+   Settings vivid accent): later copies in the surface files decided some ties. So
+   `tools/robust/harness-css.mjs` writes one `harness.css` with the same cascade: every top-level
+   block in link order, keeping only the last copy of a repeated block (an earlier identical copy
+   can never beat its later twin). Renders match the old page pixel for pixel. Local first
+   paint, 4x CPU throttle, before -> after: Dock hover 1228 -> 700 ms, Dock magnification
+   1192 -> 796 ms, Settings tabs 1656 -> 816 ms, pop-out grow 1440 -> 952 ms. Most of the Dock's
+   520 -> 890 ms baseline jump was this, not the Dock (found by the holes-pass thread). Baselines
+   get re-set from the CI runner's numbers. The real app (Vite) is different again: a small
+   `index.css` plus each surface's own file.
+2. **Extra Docks and the invoker stop asking the main thread** for their screen and client origin
+   every pass: `FastWin::fast_current_monitor` (MonitorFromWindow matched against the reused
+   display list) and `fast_inner_position` (ClientToScreen).
+
 ## Next waves (not started)
 
 - **Galaxy wallpaper cost** (code still on the PC-only branch `space-scene-live`; see
@@ -114,8 +139,8 @@ in lens.log) are still open: see next waves.
 - **See-through windows**: the Dock window is a full-width strip ~760 px deep (room for
   flyouts), always on top of a moving wallpaper. Shrink it to the pill when no flyout is open,
   or move flyouts into their own windows. Needs a careful design pass (flicker on grow).
-- **Always-built pages**: `voicehud`, `conversation`, `approval`, `nowplaying`, `apps` and
-  `cursorfx` are built at start-up even when their features are off. Make each first-use.
+- **Always-built pages** (rest): `cursorfx` is built at start-up even when its features are off
+  (the spotlight hotkey needs it built on the key press first).
 - **Main-thread commands**: 830 sync commands vs 54 async. Next: `open_dock_popout_tab_cmd`
   (window build), `save_config_patch_cmd` (keep patch order: a per-app queue, then async),
   `quit_lens` (exit path).
@@ -123,10 +148,8 @@ in lens.log) are still open: see next waves.
   window call or task. While the main thread is held, the watcher's click-through change on the
   Dock/Top Bar (`SetWindowLongPtrW` from the watcher thread) waits for it too, so the see-through
   part of the Dock can keep taking clicks until it is free.
-- **Watcher log spam**: "dock menu open" logged every 8 passes for as long as a menu is
-  stuck open (4,000 lines in Campton's log). Log on change only, and find why the menu stayed
-  "open".
-- **Dock first paint** grew ~520 → ~890 ms (perf fcp baseline, PR 67). Profile the Dock bundle.
+- **Dock menu stuck "open"**: the log spam is fixed (wave 2); find why the watcher thought a
+  Dock menu stayed open (4,000 lines in Campton's log).
 - **Desktop row and tab polling**: replace the 5 s poll with a folder watcher event.
 
 ## Tools
