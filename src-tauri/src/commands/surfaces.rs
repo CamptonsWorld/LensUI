@@ -1,5 +1,6 @@
 //! Surface (window) commands: open / hide / toggle, Top Bar, palette, desktop folder.
 
+use crate::app::fastwin::FastWin as _;
 use crate::*;
 
 #[tauri::command]
@@ -57,7 +58,7 @@ pub(crate) fn desktop_folder_layout_cmd() -> crate::app::desktop_folder::Desktop
 fn disable_dwm_transitions(win: &tauri::WebviewWindow) {
     use windows::Win32::Foundation::{BOOL, HWND};
     use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_TRANSITIONS_FORCEDISABLED};
-    if let Ok(raw) = win.hwnd() {
+    if let Ok(raw) = win.fast_hwnd() {
         let on = BOOL(1);
         unsafe {
             let _ = DwmSetWindowAttribute(
@@ -100,7 +101,7 @@ pub(crate) fn glide_show_surface(app: &AppHandle, label: &str, focus: bool) {
         } else {
             #[cfg(windows)]
             {
-                if let Ok(raw) = win.hwnd() {
+                if let Ok(raw) = win.fast_hwnd() {
                     use windows::Win32::Foundation::HWND;
                     use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_SHOWNOACTIVATE};
                     unsafe {
@@ -191,7 +192,7 @@ pub(crate) fn glide_hide_surface(app: &AppHandle, label: &str) {
     let Some(win) = app.get_webview_window(label) else {
         return;
     };
-    let visible = win.is_visible().unwrap_or(false);
+    let visible = win.fast_is_visible().unwrap_or(false);
     if visible {
         note_hidden(label);
     }
@@ -232,7 +233,7 @@ fn finish_hide(app: &AppHandle, label: &str, generation: u64) {
 pub(crate) fn hide_window_really(w: &tauri::WebviewWindow) {
     let _ = w.hide();
     #[cfg(windows)]
-    if let Ok(raw) = w.hwnd() {
+    if let Ok(raw) = w.fast_hwnd() {
         use windows::Win32::Foundation::HWND;
         use windows::Win32::UI::WindowsAndMessaging::{IsWindowVisible, ShowWindow, SW_HIDE};
         unsafe {
@@ -304,7 +305,7 @@ pub(crate) fn place_surface_cmd(app: AppHandle, label: String, x: f64, y: f64, w
     let Some(win) = app.get_webview_window(&label) else {
         return;
     };
-    let scale = win.scale_factor().unwrap_or(1.0);
+    let scale = win.fast_scale_factor().unwrap_or(1.0);
     let px = |v: f64| (v * scale).round();
     crate::app::place::place_window(&win, px(x) as i32, px(y) as i32, px(w).max(1.0) as u32, px(h).max(1.0) as u32);
 }
@@ -325,7 +326,7 @@ pub(crate) fn set_desktop_folder_expanded_cmd(app: AppHandle, expanded: bool, wi
             let _ = win.set_focus();
         } else {
             #[cfg(windows)]
-            if let Ok(raw) = win.hwnd() {
+            if let Ok(raw) = win.fast_hwnd() {
                 use windows::Win32::Foundation::HWND;
                 use windows::Win32::UI::WindowsAndMessaging::{
                     SetWindowPos, HWND_BOTTOM, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
@@ -384,7 +385,7 @@ pub(crate) fn sync_topbar_search_cmd(app: AppHandle, state: State<AppState>, que
         let _ = app.emit("lens://topbar-search-open", false);
         return;
     }
-    let was_visible = win.is_visible().unwrap_or(false) && !win.is_minimized().unwrap_or(false);
+    let was_visible = win.fast_is_visible().unwrap_or(false) && !win.fast_is_minimized().unwrap_or(false);
     if !was_visible {
         dismiss_other_surfaces(&app, "palette");
         let cfg = state.config.lock().unwrap_or_else(|e| e.into_inner()).clone();
@@ -421,8 +422,8 @@ pub(crate) fn toggle_palette_anchored(app: AppHandle, state: State<AppState>, an
     }) else {
         return;
     };
-    let visible = win.is_visible().unwrap_or(false);
-    let minimized = win.is_minimized().unwrap_or(false);
+    let visible = win.fast_is_visible().unwrap_or(false);
+    let minimized = win.fast_is_minimized().unwrap_or(false);
     if visible && !minimized {
         let _ = win.hide();
         let _ = app.emit("lens://dock-search-open", false);
@@ -495,7 +496,7 @@ pub(crate) fn toggle_palette_anchored(app: AppHandle, state: State<AppState>, an
         // Show popup WITHOUT stealing focus from the Dock's expanding-glide search bar!
         #[cfg(windows)]
         {
-            if let Ok(raw) = win.hwnd() {
+            if let Ok(raw) = win.fast_hwnd() {
                 use windows::Win32::Foundation::HWND;
                 use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_SHOWNOACTIVATE};
                 unsafe {
@@ -558,13 +559,13 @@ pub(crate) fn qs_hover_should_close(on_button: bool, over_flyout: bool, outside_
 fn another_flyout_open(app: &AppHandle) -> bool {
     ["palette", "widgets", "settings", "launcher", "overview"].iter().any(|l| {
         app.get_webview_window(l)
-            .map(|w| w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false))
+            .map(|w| w.fast_is_visible().unwrap_or(false) && !w.fast_is_minimized().unwrap_or(false))
             .unwrap_or(false)
     })
 }
 
 fn cursor_over(app: &AppHandle, win: &tauri::WebviewWindow) -> bool {
-    let (Ok(c), Ok(p), Ok(sz)) = (app.cursor_position(), win.outer_position(), win.outer_size()) else {
+    let (Ok(c), Ok(p), Ok(sz)) = (app.cursor_position(), win.fast_outer_position(), win.fast_outer_size()) else {
         return false;
     };
     c.x >= p.x as f64 && c.y >= p.y as f64 && c.x < (p.x + sz.width as i32) as f64 && c.y < (p.y + sz.height as i32) as f64
@@ -592,7 +593,7 @@ fn qs_hover_watch(app: &AppHandle) {
                 h.on_button
             };
             let Some(qs) = app.get_webview_window("quicksettings") else { return };
-            if !qs.is_visible().unwrap_or(false) || qs.is_minimized().unwrap_or(false) {
+            if !qs.fast_is_visible().unwrap_or(false) || qs.fast_is_minimized().unwrap_or(false) {
                 qs_hover_state().active = false;
                 return;
             }
@@ -683,7 +684,7 @@ fn open_quicksettings(
         let st = a.state::<AppState>();
         open_quicksettings(a.clone(), st, retry_tab, retry_section, Some(retry_anchor), hover)
     }) {
-        let qs_open_now = qs.is_visible().unwrap_or(false) && !qs.is_minimized().unwrap_or(false);
+        let qs_open_now = qs.fast_is_visible().unwrap_or(false) && !qs.fast_is_minimized().unwrap_or(false);
         if hover {
             if qs_open_now {
                 // Already open (by hover or by a click): resting on the other button switches
@@ -716,7 +717,7 @@ fn open_quicksettings(
         // A press on the button of an open panel closes it (any anchor): same tab → close, another
         // tab → switch to it. A press right after the panel hid itself on blur (the same click)
         // also counts as closing it, so it doesn't come straight back.
-        let qs_open = qs.is_visible().unwrap_or(false) && !qs.is_minimized().unwrap_or(false);
+        let qs_open = qs.fast_is_visible().unwrap_or(false) && !qs.fast_is_minimized().unwrap_or(false);
         let same_tab = {
             let mut last = QS_LAST_TAB.lock().unwrap_or_else(|e| e.into_inner());
             let same = last.as_deref() == Some(tab.as_str());
@@ -817,7 +818,7 @@ pub(crate) fn surface_alive_cmd(label: String) {
 #[tauri::command]
 pub(crate) fn is_surface_visible_cmd(app: AppHandle, label: String) -> bool {
     app.get_webview_window(&label)
-        .map(|w| w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false))
+        .map(|w| w.fast_is_visible().unwrap_or(false) && !w.fast_is_minimized().unwrap_or(false))
         .unwrap_or(false)
 }
 
@@ -825,8 +826,8 @@ pub(crate) fn is_surface_visible_cmd(app: AppHandle, label: String) -> bool {
 pub(crate) fn toggle_surface(app: AppHandle, label: String) {
     let retry_label = label.clone();
     if let Some(win) = ensure_window(&app, &label, move |a| toggle_surface(a, retry_label)) {
-        let visible = win.is_visible().unwrap_or(false);
-        let minimized = win.is_minimized().unwrap_or(false);
+        let visible = win.fast_is_visible().unwrap_or(false);
+        let minimized = win.fast_is_minimized().unwrap_or(false);
         if visible && !minimized {
             if label == "settings" {
                 let _ = app.emit("lens://settings-open", false);
@@ -869,7 +870,7 @@ pub(crate) fn open_dock_popout_tab_cmd(app: AppHandle, state: State<AppState>, t
         return;
     };
     // The gear's own click hid Settings on blur a moment ago: that click meant "close".
-    let shown = win.is_visible().unwrap_or(false) && !win.is_minimized().unwrap_or(false);
+    let shown = win.fast_is_visible().unwrap_or(false) && !win.fast_is_minimized().unwrap_or(false);
     if !shown && hidden_just_now("settings") {
         let _ = app.emit("lens://settings-open", false);
         return;
@@ -882,7 +883,7 @@ pub(crate) fn open_dock_popout_tab_cmd(app: AppHandle, state: State<AppState>, t
     let _ = app.emit("lens://settings-open", true);
     let _ = app.emit("lens://settings-tab", &tab);
 
-    if !win.is_visible().unwrap_or(false) || win.is_minimized().unwrap_or(false) {
+    if !win.fast_is_visible().unwrap_or(false) || win.fast_is_minimized().unwrap_or(false) {
         glide_show_surface(&app, "settings", true);
     } else {
         let _ = win.set_focus();
@@ -897,8 +898,8 @@ pub(crate) fn toggle_settings_docked(app: AppHandle, state: State<AppState>) {
     }) else {
         return;
     };
-    let visible = win.is_visible().unwrap_or(false);
-    let minimized = win.is_minimized().unwrap_or(false);
+    let visible = win.fast_is_visible().unwrap_or(false);
+    let minimized = win.fast_is_minimized().unwrap_or(false);
     if visible && !minimized {
         let _ = app.emit("lens://settings-open", false);
         glide_hide_surface(&app, "settings");

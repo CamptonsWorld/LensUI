@@ -6,6 +6,7 @@
 //! repaint. `place_window` does nothing when the window is already there, one call when only the
 //! size or only the place changed, and a single `SetWindowPos` when both did.
 
+use crate::app::fastwin::FastWin as _;
 use tauri::{PhysicalPosition, PhysicalSize, WebviewWindow};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -53,8 +54,8 @@ pub(crate) fn needs_second_pass(
 /// where it was sent (a scaling change between monitors resized it; B-62). It is never retried
 /// more than once, so a window Windows refuses to place can't make this spin.
 pub(crate) fn place_window(win: &WebviewWindow, x: i32, y: i32, w: u32, h: u32) -> Placement {
-    let pos = win.outer_position().ok().map(|p| (p.x, p.y));
-    let size = win.inner_size().ok().map(|s| (s.width, s.height));
+    let pos = win.fast_outer_position().ok().map(|p| (p.x, p.y));
+    let size = win.fast_inner_size().ok().map(|s| (s.width, s.height));
     let step = plan(pos, size, (x, y), (w, h));
     match step {
         Placement::Unchanged => {}
@@ -70,8 +71,8 @@ pub(crate) fn place_window(win: &WebviewWindow, x: i32, y: i32, w: u32, h: u32) 
                 fallback_place(win, step, x, y, w, h);
                 return step;
             }
-            let now_pos = win.outer_position().ok().map(|p| (p.x, p.y));
-            let now_size = win.inner_size().ok().map(|s| (s.width, s.height));
+            let now_pos = win.fast_outer_position().ok().map(|p| (p.x, p.y));
+            let now_size = win.fast_inner_size().ok().map(|s| (s.width, s.height));
             if needs_second_pass((x, y), (w, h), now_pos, now_size) {
                 if log_allowed() {
                     eprintln!(
@@ -159,7 +160,7 @@ pub(crate) fn click_through_style(ex: u32, ignore: bool) -> u32 {
 fn apply_click_through(win: &WebviewWindow, ignore: bool) -> tauri::Result<()> {
     use windows::Win32::Foundation::{GetLastError, SetLastError, HWND, WIN32_ERROR};
     use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE};
-    let raw = win.hwnd()?;
+    let raw = win.fast_hwnd()?;
     let hwnd = HWND(raw.0 as *mut _);
     unsafe {
         let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
@@ -222,14 +223,14 @@ fn place_both(win: &WebviewWindow, x: i32, y: i32, w: u32, h: u32) -> bool {
     use windows::Win32::UI::WindowsAndMessaging::{
         SetWindowPos, HWND_TOP, SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_NOZORDER,
     };
-    if win.is_minimized().unwrap_or(false) {
+    if win.fast_is_minimized().unwrap_or(false) {
         return false;
     }
-    let Ok(raw) = win.hwnd() else {
+    let Ok(raw) = win.fast_hwnd() else {
         return false;
     };
     // Lens's windows have no frame, but the frame is measured here, not assumed.
-    let (frame_w, frame_h) = match (win.outer_size(), win.inner_size()) {
+    let (frame_w, frame_h) = match (win.fast_outer_size(), win.fast_inner_size()) {
         (Ok(outer), Ok(inner)) => (
             outer.width.saturating_sub(inner.width) as i32,
             outer.height.saturating_sub(inner.height) as i32,
@@ -258,7 +259,7 @@ fn refresh_frame(win: &WebviewWindow) {
     use windows::Win32::UI::WindowsAndMessaging::{
         SetWindowPos, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER,
     };
-    let Ok(raw) = win.hwnd() else { return };
+    let Ok(raw) = win.fast_hwnd() else { return };
     unsafe {
         let _ = SetWindowPos(
             HWND(raw.0 as *mut _),

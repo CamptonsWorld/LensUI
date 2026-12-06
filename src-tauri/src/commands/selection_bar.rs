@@ -14,6 +14,7 @@
 // Most of the window work is Windows-only; the pure parts are compiled (and tested) everywhere.
 #![cfg_attr(not(windows), allow(dead_code, unused_imports))]
 
+use crate::app::fastwin::FastWin as _;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 
@@ -253,7 +254,7 @@ pub(crate) fn show_no_activate(win: &tauri::WebviewWindow, x: i32, y: i32, w: i3
         GetWindowLongPtrW, SetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, HWND_TOPMOST, SWP_NOACTIVATE, SWP_SHOWWINDOW, WS_EX_NOACTIVATE,
         WS_EX_TOOLWINDOW,
     };
-    let Ok(raw) = win.hwnd() else { return false };
+    let Ok(raw) = win.fast_hwnd() else { return false };
     let hwnd = HWND(raw.0 as *mut _);
     unsafe {
         let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
@@ -269,7 +270,7 @@ pub(crate) fn show_no_activate(win: &tauri::WebviewWindow, x: i32, y: i32, w: i3
 fn hide_native(win: &tauri::WebviewWindow) {
     use windows::Win32::Foundation::HWND;
     use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_HIDE};
-    if let Ok(raw) = win.hwnd() {
+    if let Ok(raw) = win.fast_hwnd() {
         unsafe {
             let _ = ShowWindow(HWND(raw.0 as *mut _), SW_HIDE);
         }
@@ -281,7 +282,7 @@ pub(crate) fn hide(app: &AppHandle, reason: &str) {
     #[cfg(windows)]
     crate::clip::uia::bar_hidden();
     if let Some(w) = app.get_webview_window(LABEL) {
-        if w.is_visible().unwrap_or(false) {
+        if w.fast_is_visible().unwrap_or(false) {
             eprintln!("[Lens UI] selection bar: hidden ({reason})");
             // Shown natively (without activation), so it is hidden natively too: the window
             // library never saw it become visible and would treat its own hide as a no-op.

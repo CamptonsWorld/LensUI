@@ -14,6 +14,7 @@
 //! these pages sends a heartbeat, and a page that misses it and does not answer a direct probe
 //! is reloaded the same way, visible or hidden (see "Liveness" below).
 
+use crate::app::fastwin::FastWin as _;
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
@@ -193,7 +194,7 @@ fn reveal(app: &AppHandle, took: Duration) {
     std::thread::spawn(move || {
         let t0 = std::time::Instant::now();
         while t0.elapsed() < Duration::from_secs(5) {
-            if dock.as_ref().map_or(true, |d| d.is_visible().unwrap_or(false)) {
+            if dock.as_ref().map_or(true, |d| d.fast_is_visible().unwrap_or(false)) {
                 break;
             }
             std::thread::sleep(Duration::from_millis(50));

@@ -6,6 +6,7 @@
 //! Together they answer "was the native window shown, moved or resized while the page was
 //! animating?". Nothing runs and nothing is stored when no session is active; nothing is uploaded.
 
+use crate::app::fastwin::FastWin as _;
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
@@ -257,7 +258,7 @@ fn window_handles(app: &tauri::AppHandle) -> Vec<(String, isize)> {
     let mut out = Vec::new();
     for (label, _win) in app.webview_windows() {
         #[cfg(windows)]
-        if let Ok(h) = _win.hwnd() {
+        if let Ok(h) = _win.fast_hwnd() {
             out.push((label.clone(), h.0 as isize));
         }
         #[cfg(not(windows))]

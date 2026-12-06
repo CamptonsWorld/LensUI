@@ -2,6 +2,7 @@
 //! A small card at the top-left corner, just under the orb, with About Lens, Settings, the Lens
 //! Store, Force quit and the power actions. The window (`lensmenu`) is built on first open from
 //! its tauri.conf.json entry and closes on a pick, Esc, a click elsewhere or a second right-click.
+use crate::app::fastwin::FastWin as _;
 use crate::AppState;
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -45,7 +46,7 @@ fn place(app: &AppHandle, win: &tauri::WebviewWindow, anchor_x: Option<i32>) {
 }
 
 fn is_showing(app: &AppHandle) -> bool {
-    app.get_webview_window(LABEL).map(|w| w.is_visible().unwrap_or(false)).unwrap_or(false)
+    app.get_webview_window(LABEL).map(|w| w.fast_is_visible().unwrap_or(false)).unwrap_or(false)
 }
 
 fn show(app: &AppHandle, anchor_x: Option<i32>) -> Result<(), String> {

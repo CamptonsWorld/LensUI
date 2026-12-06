@@ -7,6 +7,7 @@
 //!   applies that with the Dock's window as the reference, and the "Over everything" layer re-raises the pet.
 //! - **Moves on demand:** `pet_do` (and MCP `lens_pet_do`) sends one of the known moves to the pet windows.
 
+use crate::app::fastwin::FastWin as _;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -132,7 +133,7 @@ fn state_of(app: &AppHandle) -> LabState {
 fn place_panel(app: &AppHandle, display: usize) {
     let (list, _) = super::win::display_list(app);
     let (Some(d), Some(win)) = (list.get(display), app.get_webview_window(LAB_LABEL)) else { return };
-    let Ok(size) = win.outer_size() else { return };
+    let Ok(size) = win.fast_outer_size() else { return };
     let (wx, wy, ww, wh) = d.work;
     let x = wx + (ww as i32 - size.width as i32) * 3 / 4;
     let y = wy + (wh as i32 - size.height as i32) / 3;
