@@ -92,8 +92,8 @@ pub(crate) fn build_tray(app: &tauri::App) -> tauri::Result<()> {
             #[cfg(feature = "admin")]
             crate::mission::TRAY_ID => crate::mission::open(app),
             "quit" => {
-                crate::commands::power::restore_before_exit(app);
-                app.exit(0);
+                // Off the main thread: putting things back takes seconds.
+                crate::commands::power::quit_in_background(app);
             }
             _ => {}
         })

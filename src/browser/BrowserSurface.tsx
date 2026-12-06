@@ -17,8 +17,8 @@ import {
   folderToggle, glance, historyNav, historySearch, navigate, notesGet, notesSet, openBackground, pageEvents, pageRead, pageStill, passwordsFill, passwordsFor, passwordsImport, passwordsRemove, pip, reopenClosed, setOverlay,
   browserAccount, pref, settingsSet, setViewport, type BrowserAccount, setZoom, spaceAdd, spaceLock, spaceSet, spaceSwitch, tabActivate, tabClose, tabDuplicate, tabMove, tabMute, tabPin, tabSleep, folderRemove, tidy, unarchive,
   type Appearance, type ArchivedTab, type BrowserAi, type BrowserView, type Download as Dl, type HistoryEntry, type ImportSource, type MenuEvent,
-  EVT_BROWSER_PERMISSION, EVT_BROWSER_PERMISSION_DONE, permissionAnswer, permissionForget, permissionsList, permissionsWaiting,
-  type PermissionAnswer, type PermissionAsk, type PermissionKind, type SitePermissions,
+  EVT_BROWSER_INSECURE, EVT_BROWSER_PERMISSION, EVT_BROWSER_PERMISSION_DONE, insecureAnswer, insecureWaiting, permissionAnswer, permissionForget, permissionsList, permissionsWaiting,
+  type InsecureOffer, type PermissionAnswer, type PermissionAsk, type PermissionKind, type SitePermissions,
   split as splitCmd, shield as shieldCmd, shieldAllow, type Shield, importRun,
 } from "./api";
 import { ShieldButton, SplitDivider, SplitDropZone, SplitPill } from "./SplitView";
@@ -26,7 +26,7 @@ import { clampRatio, pairFor, splitOf, splitRects, type Rect } from "./split";
 import { TabStrip } from "./TabStrip";
 import { BrowserSetup, type SetupSeed } from "./BrowserSetup";
 import { cssVars, geometry, validStyle } from "./tabModes";
-import { askFor, lateFor, PermissionBar, PermissionTimedOut, SiteStrip } from "./SitePermissions";
+import { askFor, InsecureBar, lateFor, PermissionBar, PermissionTimedOut, SiteStrip } from "./SitePermissions";
 import { AgentPanel, type AgentSeed, type QuickAsk } from "./AgentPanel";
 import { AiPanel } from "./AiPanel";
 import { Key } from "./ApprovalCard";
@@ -96,6 +96,8 @@ export interface BrowserInitial {
   start?: boolean;
   /** Parity: a permission request that timed out unanswered. */
   late?: PermissionAsk[];
+  /** Parity: sites with no secure connection, waiting on the bar. */
+  insecure?: InsecureOffer[];
   /** Parity: the reader view, open on this text. */
   reader?: ReaderSeed;
   /** Parity: history for the start page and the History panel. */
@@ -309,7 +311,14 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const ask = askFor(asks, tab?.id);
   // Requests that timed out unanswered (Lens blocked them): said once on their tab.
   const [late, setLate] = useState<PermissionAsk[]>(initial?.late ?? []);
-  const lateAsk = ask ? undefined : lateFor(late, tab?.id);
+  // "Always use secure connections" met a site without one: stay, or open it anyway.
+  const [insecure, setInsecure] = useState<InsecureOffer[]>(initial?.insecure ?? []);
+  const insecureOffer = ask ? undefined : insecure.find((o) => o.tab === tab?.id);
+  const answerInsecure = (o: InsecureOffer, open: boolean) => {
+    setInsecure((xs) => xs.filter((x) => x.tab !== o.tab));
+    if (live) void insecureAnswer(o.tab, open).catch((e) => flash(String(e)));
+  };
+  const lateAsk = ask || insecureOffer ? undefined : lateFor(late, tab?.id);
   const answer = (a: PermissionAsk, how: PermissionAnswer) => {
     setAsks((xs) => xs.filter((x) => x.id !== a.id));
     if (how !== "once") setPerms((p) => ({ ...p, [a.origin]: { ...(p[a.origin] ?? {}), [a.kind]: how === "site" } }));
@@ -519,6 +528,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     });
     permissionsWaiting().then(setAsks).catch(quiet);
     permissionsList().then(setPerms).catch(quiet);
+    insecureWaiting().then(setInsecure).catch(quiet);
+    const un6 = listen<InsecureOffer[]>(EVT_BROWSER_INSECURE, (e) => setInsecure(e.payload));
     browserAccount().then(setAccount).catch(quiet);
     const un3 = listen<PermissionAsk>(EVT_BROWSER_PERMISSION, (e) => setAsks((xs) => [...xs.filter((x) => x.id !== e.payload.id), e.payload]));
     const un4 = listen<{ id: number; reason?: string }>(EVT_BROWSER_PERMISSION_DONE, (e) =>
@@ -541,6 +552,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       un3.then((u) => u());
       un4.then((u) => u());
       un5.then((u) => u());
+      un6.then((u) => u());
     };
   }, [live]);
 
@@ -1607,6 +1619,10 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         {ask ? (
           <div onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); answer(ask, "block"); } }}>
             <PermissionBar ask={ask} more={asks.length - 1} onAnswer={(a) => answer(ask, a)} />
+          </div>
+        ) : insecureOffer ? (
+          <div onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); answerInsecure(insecureOffer, false); } }}>
+            <InsecureBar offer={insecureOffer} onAnswer={(open) => answerInsecure(insecureOffer, open)} />
           </div>
         ) : lateAsk ? (
           <div onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); setLate((l) => l.filter((x) => x.id !== lateAsk.id)); } }}>
