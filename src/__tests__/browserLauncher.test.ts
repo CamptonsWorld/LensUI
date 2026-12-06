@@ -5,13 +5,15 @@ import { launcherAt, launcherItems } from "../browser/NewLauncher";
 
 describe("launcherItems", () => {
   test("everything with Lens on and a page open", () => {
-    expect(launcherItems({ ai: true, hasTab: true, store: true }).map((i) => i.id)).toEqual(["tab", "chat", "split", "note", "folder", "space", "reopen", "paste", "store"]);
+    expect(launcherItems({ ai: true, hasTab: true, store: true }).map((i) => i.id)).toEqual(["tab", "chat", "paste", "reopen", "note", "split", "reader", "folder", "space", "find", "store"]);
   });
   test("no Lens chat with Lens off, no split without a page", () => {
     const ids = launcherItems({ ai: false, hasTab: false, store: false }).map((i) => i.id);
     expect(ids).not.toContain("chat");
     expect(ids).not.toContain("split");
     expect(ids).not.toContain("store");
+    expect(ids).not.toContain("reader");
+    expect(ids).not.toContain("note");
     expect(ids[0]).toBe("tab");
   });
 });
@@ -30,4 +32,12 @@ describe("launcherAt", () => {
 
 test("with a split open, the item closes it", () => {
   expect(launcherItems({ ai: false, hasTab: true, store: false, split: true }).find((i) => i.id === "split")?.label).toBe("Close split view");
+});
+
+test("your apps: up to five, pinned tabs keep their tab", () => {
+  const apps = Array.from({ length: 7 }, (_, i) => ({ title: `App ${i}`, url: `https://a${i}.example`, tabId: i === 0 ? "t0" : undefined }));
+  const rows = launcherItems({ ai: false, hasTab: false, store: true, apps }).filter((i) => i.id === "app");
+  expect(rows.length).toBe(5);
+  expect(rows[0].tabId).toBe("t0");
+  expect(new Set(rows.map((r) => r.key)).size).toBe(5);
 });

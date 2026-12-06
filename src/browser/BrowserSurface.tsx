@@ -30,7 +30,7 @@ import { addressInPane, frameBox, frameVars, layoutOf } from "./layout";
 import { newTabOf } from "./newTabPrefs";
 import { lookClasses, lookOf, lookVars } from "./look";
 import { youOf } from "./you";
-import { launcherAt, launcherItems, NewLauncher, type LaunchId } from "./NewLauncher";
+import { launchApps, launcherAt, launcherItems, NewLauncher, type LaunchItem } from "./NewLauncher";
 import { PaneGrip } from "../ui/PaneGrip";
 import { askFor, lateFor, PermissionBar, PermissionTimedOut, SiteStrip } from "./SitePermissions";
 import { AgentPanel, type AgentSeed, type QuickAsk } from "./AgentPanel";
@@ -1146,33 +1146,43 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
 
   if (!view || !s) return <div className="lb-root lb-loading" />;
   const closeLauncher = () => setLauncher(null);
+  const launchList = launcherItems({ ai: aiOn, hasTab: !!tab, store: true, split: !!(tab && splitOf(s, tab.id)), apps: launchApps(s) });
   const openLauncher = (el: HTMLElement) => {
     const r = el.getBoundingClientRect();
-    setLauncher(launcherAt(r, window.innerWidth, window.innerHeight));
+    // About 37 px a row, 9 px a group line, 20 for the "Your apps" heading, 14 of padding.
+    const groups = new Set(launchList.map((i) => i.group)).size;
+    const h = launchList.length * 37 + (groups - 1) * 9 + (launchList.some((i) => i.id === "app") ? 20 : 0) + 14;
+    setLauncher(launcherAt(r, window.innerWidth, window.innerHeight, 260, Math.min(h, window.innerHeight - 16)));
   };
-  const pickLaunch = (id: LaunchId) => {
+  const pickLaunch = (it: LaunchItem) => {
     setLauncher(null);
-    switch (id) {
+    switch (it.id) {
       case "tab": return combo("ctrl+t");
       case "chat":
         setPanel(null);
         setChatView(newChatId());
         window.setTimeout(() => rootRef.current?.querySelector<HTMLInputElement>(".lb-chatview .lb-chat-slot:not(.is-away) .lb-compose input")?.focus(), 60);
         return;
-      case "split": return combo("ctrl+shift+s");
-      case "note": setChatView(null); setPanel("notes"); return;
-      case "folder": return void apply(folderAdd(s.activeSpace, "New folder"));
-      case "space": return void apply(spaceAdd(`Space ${s.spaces.length + 1}`));
-      case "reopen": return void apply(reopenClosed());
       case "paste":
         return void navigator.clipboard.readText().then((t) => {
           const v = t.trim();
           if (v) void go(v, true);
           else flash("Copy a link first");
         }).catch(oops("read what you copied"));
+      case "reopen": return void apply(reopenClosed());
+      case "note": setChatView(null); setPanel("notes"); return;
+      case "split": return combo("ctrl+shift+s");
+      case "reader": return void toggleReader();
+      case "folder": return void apply(folderAdd(s.activeSpace, "New folder"));
+      case "space": return void apply(spaceAdd(`Space ${s.spaces.length + 1}`));
+      case "app":
+        if (it.tabId) { setStartOpen(false); setSettingsAt(null); setStore(null); return void apply(tabActivate(it.tabId)); }
+        return void (it.url ? go(it.url, true) : undefined);
+      case "find": return combo("ctrl+shift+a");
       case "store": setChatView(null); setPanel(null); setSettingsAt(null); setStore("overview"); return;
     }
   };
+
   const kind = classifyAddress(omni.value);
   const showKind = kind && (kind.kind !== "ask" || (aiOn && ai.askInAddressBar)) ? kind : kind?.kind === "ask" ? { kind: "search" as const, value: kind.value } : kind;
   const active = omni.active;
@@ -1833,7 +1843,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         </div>
       ) : null}
       {launcher ? (
-        <NewLauncher at={launcher} items={launcherItems({ ai: aiOn, hasTab: !!tab, store: true, split: !!(tab && splitOf(s, tab.id)) })} onPick={pickLaunch} onClose={closeLauncher} />
+        <NewLauncher at={launcher} items={launchList} onPick={pickLaunch} onClose={closeLauncher} appIcon={(u, t) => <Avatar url={u} title={t} size={16} />} />
       ) : null}
       {magicAsk ? (
         <div className="lb-magic-ask" role="dialog" aria-label="Magic snip needs your OK">
