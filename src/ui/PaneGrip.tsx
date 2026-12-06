@@ -53,6 +53,7 @@ export function PaneGrip({ width, range, edge = "right", onLive, onDone, onReset
       role="separator"
       aria-orientation="vertical"
       aria-label={label}
+      aria-description="Drag, or use the arrow keys. Double-click for the usual width."
       aria-valuenow={width}
       aria-valuemin={range.min}
       aria-valuemax={range.max}

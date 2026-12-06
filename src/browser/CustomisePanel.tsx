@@ -200,7 +200,7 @@ export function CustomisePanel({ value, onChange }: { value: Appearance; onChang
           </button>
         </footer>
       </section>
-      <p className="lb-hint">Pick a theme and a layout, then change anything: accent, backdrop, the new tab, tabs, the pane, density and type. Don't like the dither? Slide it to 0.</p>
+      <p className="lb-hint">Pick a theme and a layout, then change anything you like. Don't like the dither? Slide it to 0.</p>
     </div>
   );
 }

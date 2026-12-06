@@ -37,7 +37,7 @@ function Range({ label, value, min, max, unit = "px", onChange }: { label: strin
 function Switch({ label, on, onChange, hint }: { label: string; on: boolean; onChange(v: boolean): void; hint?: string }) {
   return (
     <label className="lb-make-toggle">
-      <span>{label}{hint ? <small className="lb-dim"> {hint}</small> : null}</span>
+      <span className="lb-switch-text">{label}{hint ? <small className="lb-dim">{hint}</small> : null}</span>
       <Toggle on={on} label={label} onChange={onChange} />
     </label>
   );
@@ -82,9 +82,9 @@ export function LayoutSection({ value, onChange }: { value: Appearance; onChange
       </div>
       {current === "custom" ? <p className="lb-hint lb-layout-custom">Your own layout. Pick a preset to start again from one.</p> : null}
       <div className="lb-make-toggles">
-        <Switch label="Address in the pane" hint={vertical ? undefined : "(with side tabs)"} on={l.addressInSidebar} onChange={(addressInSidebar) => set({ addressInSidebar })} />
+        <Switch label="Address in the pane" hint={vertical ? undefined : "with side tabs"} on={l.addressInSidebar} onChange={(addressInSidebar) => set({ addressInSidebar })} />
         <Switch label="Frame around the page" on={l.pageFrame} onChange={(pageFrame) => set({ pageFrame })} />
-        <Switch label="+ opens a menu" hint="(tab, folder, space, chat)" on={l.newMenu} onChange={(newMenu) => set({ newMenu })} />
+        <Switch label="New button opens a menu" hint="tab, folder, space or chat" on={l.newMenu} onChange={(newMenu) => set({ newMenu })} />
       </div>
       {l.pageFrame ? (
         <>
@@ -94,12 +94,12 @@ export function LayoutSection({ value, onChange }: { value: Appearance; onChange
       ) : null}
       {l.addressInSidebar ? (
         <div className="lb-make-row">
-          <span className="lb-label">Window keys</span>
-          <Seg label="Window keys in the pane" value={l.lights} onChange={(lights) => set({ lights })} options={[["start", "Left"], ["end", "Right"]]} />
+          <span className="lb-label">Window buttons</span>
+          <Seg label="Window buttons in the pane" value={l.lights} onChange={(lights) => set({ lights })} options={[["start", "Left"], ["end", "Right"]]} />
         </div>
       ) : null}
       <div className="lb-make-toggles">
-        <Switch label="Every control" hint="(each key and part on its own)" on={l.advanced} onChange={(advanced) => set({ advanced })} />
+        <Switch label="Every control" hint="each button on its own" on={l.advanced} onChange={(advanced) => set({ advanced })} />
       </div>
       {l.advanced ? (
         <div className="lb-make-toggles lb-advanced" role="group" aria-label="Every control">
@@ -107,9 +107,9 @@ export function LayoutSection({ value, onChange }: { value: Appearance; onChange
           <Switch label="Forward" on={l.showForward} onChange={(showForward) => set({ showForward })} />
           <Switch label="Reload" on={l.showReload} onChange={(showReload) => set({ showReload })} />
           <Switch label="Bookmark star" on={l.showBookmark} onChange={(showBookmark) => set({ showBookmark })} />
-          <Switch label="Reader view key" on={l.showReader} onChange={(showReader) => set({ showReader })} />
+          <Switch label="Reader view button" on={l.showReader} onChange={(showReader) => set({ showReader })} />
           <Switch label="App tiles in the pane" on={l.showTiles} onChange={(showTiles) => set({ showTiles })} />
-          <Switch label="Keys at the foot of the pane" on={l.showFoot} onChange={(showFoot) => set({ showFoot })} />
+          <Switch label="Buttons at the foot of the pane" on={l.showFoot} onChange={(showFoot) => set({ showFoot })} />
         </div>
       ) : null}
     </div>
@@ -205,8 +205,8 @@ export function LookSection({ value, onChange }: { value: Appearance; onChange(a
           );
         })}
       </ul>
-      {any ? <button data-weight="medium" className="lb-btn lb-btn-sm lb-btn-ghost lb-colors-reset" onClick={() => set({ colors: {} })}>Use the theme's colours</button> : null}
-      <div className="lb-make-row"><span className="lb-label">Keys</span><Seg label="Key style" value={l.keys} onChange={(keys) => set({ keys })} options={[["raised", "Raised"], ["flat", "Flat"]]} /></div>
+      {any ? <button data-weight="medium" className="lb-btn lb-btn-sm lb-btn-ghost lb-colors-reset" onClick={() => set({ colors: {} })}>Use theme colours</button> : null}
+      <div className="lb-make-row"><span className="lb-label">Buttons</span><Seg label="Button style" value={l.keys} onChange={(keys) => set({ keys })} options={[["raised", "Raised"], ["flat", "Flat"]]} /></div>
       <div className="lb-make-row"><span className="lb-label">Lines</span><Seg label="Line weight" value={l.borders} onChange={(borders) => set({ borders })} options={[["hairline", "Fine"], ["bold", "Strong"], ["none", "None"]]} /></div>
     </div>
   );

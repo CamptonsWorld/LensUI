@@ -105,7 +105,7 @@ export const PRESETS: Preset[] = [
   {
     id: "lens",
     label: "Lens",
-    line: "Tabs in the pane, and a thin row of them under the address bar.",
+    line: "Tabs in the pane, plus a slim row under the address bar.",
     patch: { tabsLayout: "vertical", tabRow: true, tabRowAbove: false, density: "comfortable", sidebar: { mode: "full" }, layout: { addressInSidebar: false, pageFrame: false, newMenu: false, lights: "end" } },
   },
   {

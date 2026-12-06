@@ -80,6 +80,21 @@ greeting) and **Note** (a sticky note kept on this PC, `localStorage`).
 5. `.lenstheme` files across Lens, Your themes, store sharing.
 6. Fable assessment, polish, suggestions.
 
+## Also in this batch
+
+- **Drag to size panes** (Campton, 2026-12-06): one grip, `src/ui/PaneGrip.tsx` (drag, arrow keys,
+  double-click for the usual width). On the Lens Browser pane (saved in `sidebar.width`), the
+  browser Settings list, and Lens Music's library and queue (kept per PC in browser storage).
+  Next candidates: Lens Chat's list, Lens Apps' left rail, the Agent Space.
+- **Lens Browser pinned on fresh installs**: already true (config.rs default pins start with
+  `browser_pin()`; v5→v6 migration adds it once for older installs; unpinning sticks). No change.
+
 ## Status
 
-- 2026-12-06: plan written; waves 1–3 in progress on `claude/project-thread-r9sykt` (stacked on PR 81).
+- 2026-12-06: waves 1–5 built on `claude/project-thread-r9sykt` (stacked on PR 81). Parity scenes
+  `layout-*` and `newtab-custom`; tests `browserLayout`, `browserNewTabPrefs`, `browserLook`,
+  `paneGrip`, Rust `layout_and_new_tab_*`, `look_keeps_only_*`. Not checked on a real PC: the
+  framed page's native rectangle, the address dropdown from the pane, drag-sizing over a live page.
+- Sharing to the Lens Store: the store's Themes section only opens Settings today (plugins.md
+  decision 2026-12-04). Listing a person's own `.lenstheme` there needs a submission flow; parked
+  for the store thread.

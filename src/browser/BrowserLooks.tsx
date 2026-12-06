@@ -54,7 +54,7 @@ export function BrowserLooks({ value, onChange }: { value: Appearance; onChange(
       setNote(`Saved “${n}”. It's with your Lens themes too.`);
       void refresh();
     } catch (e) {
-      setNote(`Couldn't save “${n}”: ${String(e)}`);
+      setNote(`Couldn't save “${n}”. Try another name. (${String(e)})`);
     }
   };
 
@@ -71,7 +71,7 @@ export function BrowserLooks({ value, onChange }: { value: Appearance; onChange(
 
   const share = (n: string, file: unknown) =>
     void invoke<string | null>("save_lenstheme_dialog_cmd", { suggestedName: n, content: JSON.stringify(file, null, 2) })
-      .then((path) => path && setNote(`Saved a copy to ${path}. Send it to anyone with Lens; they add it in Lens themes.`))
+      .then((path) => path && setNote(`Saved a copy to ${path}. Send it to anyone with Lens. They add it in Lens themes.`))
       .catch(oops("save a copy of the look"));
 
   return (
@@ -99,7 +99,7 @@ export function BrowserLooks({ value, onChange }: { value: Appearance; onChange(
           ))}
         </ul>
       ) : (
-        <p className="lb-hint">Looks you save show here, with any theme file that has a browser look.</p>
+        <p className="lb-hint">Looks you save show up here.</p>
       )}
       <button data-weight="light" className="lb-chip lb-looks-folder" onClick={() => void invoke("open_themes_folder_cmd").catch(oops("open the themes folder"))}><FolderOpen size={12} /> Themes folder</button>
     </div>
