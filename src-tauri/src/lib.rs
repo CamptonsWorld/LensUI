@@ -204,6 +204,12 @@ pub fn run() {
         std::process::exit(code);
     }
 
+    // One Lens shell per session: a second copy (Start with Windows after a manual start, a
+    // second click on the shortcut) hands over to the running Lens and exits (app/single_shell.rs).
+    if let Some(code) = app::single_shell::early_exit_code() {
+        std::process::exit(code);
+    }
+
     // Must be first: counts this shell boot before anything that could crash.
     let shell_startup = win_shell::shell_startup();
     let running_as_shell = shell_startup == win_shell::ShellStartup::Shell;
@@ -288,6 +294,12 @@ pub fn run() {
     let bg_topbar_search_open = topbar_search_open_state.clone();
 
     tauri::Builder::default()
+        // A destroyed window's remembered handle goes with it (app::fastwin).
+        .on_window_event(|w, e| {
+            if matches!(e, tauri::WindowEvent::Destroyed) {
+                crate::app::fastwin::forget(w.label());
+            }
+        })
         // One renderer watchdog for every webview, including windows created later (B-31).
         .on_page_load(|webview, payload| {
             crate::app::renderer::watch(webview);
@@ -510,6 +522,14 @@ pub fn run() {
             commands::browser::browser_settings_reset,
             commands::browser::browser_clear_data,
             commands::browser::browser_pick_folder,
+            commands::browser::browser_passwords_pick,
+            commands::browser::browser_passwords_import,
+            commands::browser::browser_passwords_summary,
+            commands::browser::browser_passwords_preview,
+            commands::browser::browser_passwords_for,
+            commands::browser::browser_passwords_fill,
+            commands::browser::browser_passwords_remove,
+            commands::browser::browser_passwords_clear,
             commands::browser::browser_about,
             commands::browser::browser_account,
             commands::browser::browser_page,
@@ -1097,6 +1117,8 @@ pub fn run() {
             commands::dashboard::dashboard_blurred,
             commands::lens_menu::toggle_lens_menu,
             commands::lens_menu::lens_menu_hide,
+            commands::guide_tour::tour_show,
+            commands::guide_tour::tour_hide,
             commands::mobile::mobile_status,
             commands::mobile::mobile_set_on,
             commands::mobile::mobile_pair,

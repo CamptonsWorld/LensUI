@@ -1115,6 +1115,7 @@ export const DockSurface: React.FC = () => {
 
       <nav
         ref={pillRef}
+        data-guide-frame
         className={`dock-pill ${locked ? "is-locked" : ""} ${!dockVisible ? "is-hidden" : ""} ${fusedTop || fusedNow ? "is-fused-top" : ""} ${dockSearchOpen ? "is-expanded-launcher" : ""} ${ctxMenu ? "is-menu-open" : ""}`}
         aria-label="Dock"
         data-finding={dockKeys.find ? "" : undefined}
@@ -1480,6 +1481,7 @@ export const DockSurface: React.FC = () => {
             aria-label="Settings"
             data-weight="medium"
             data-opens="settings"
+            data-guide-id="dock.settings"
             aria-expanded={settingsHere && activeSettingsTab !== "monitor"}
             className={`dock-item ${settingsHere && activeSettingsTab !== "monitor" ? "is-running" : ""} ${launchingId === "settings" ? "is-launching" : ""}`}
             onClick={() => {

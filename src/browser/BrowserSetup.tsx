@@ -7,13 +7,13 @@
 // direction of travel; both are instant with reduced motion (src/ui/motion handles that).
 import { LensLogo } from "./LensLogo";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Bot, Brain, Check, CloudSun, Compass, Download, Globe, MousePointerClick, NotebookPen, Palette, Plus, RotateCw, Search, ShieldCheck, Sparkles, Star, UtensilsCrossed } from "lucide-react";
+import { ArrowLeft, ArrowRight, Bot, Brain, Check, CloudSun, Compass, Download, Globe, KeyRound, MousePointerClick, NotebookPen, Palette, Plus, RotateCw, Search, ShieldCheck, Sparkles, Star, UtensilsCrossed } from "lucide-react";
 import { TrafficLights } from "../components/TrafficLights";
 import { useIcon } from "./icons";
 import { LensCloud } from "../presence/LensCloud";
 import { glideIn, staggerIn } from "../ui/motion";
-import { defaultBrowserStatus, importDetect, importPreview, makeDefaultBrowser, type Appearance, type BrowserSettings, type DefaultBrowserStatus, type ImportCounts, type ImportSource } from "./api";
-import { applyDraft, initialDraft, previewAppearance, SEARCH_ENGINES, SENDS, skipSettings, stepAfter, STEPS, summary, TOUR, type SetupDraft, type SetupStep, type TabRowPlace } from "./setupFlow";
+import { defaultBrowserStatus, importDetect, importPreview, makeDefaultBrowser, passwordsPick, passwordsPreview, type PasswordsImported, type Appearance, type BrowserSettings, type DefaultBrowserStatus, type ImportCounts, type ImportSource } from "./api";
+import { applyDraft, initialDraft, PASSWORD_EXPORTS, previewAppearance, SEARCH_ENGINES, SENDS, skipSettings, stepAfter, STEPS, summary, TOUR, type SetupDraft, type SetupStep, type TabRowPlace } from "./setupFlow";
 import { ModeThumb, ThemeGallery } from "./CustomisePanel";
 import { TAB_STYLES, type TabStyle } from "./tabModes";
 import { backdropCss } from "./themes";
@@ -28,6 +28,8 @@ export interface SetupSeed {
   /** Open on a tour slide (parity scenes). */
   tour?: number;
   defaultStatus?: DefaultBrowserStatus;
+  /** Counts for a picked passwords file (parity scenes). */
+  passwords?: PasswordsImported;
 }
 
 const TOUR_ICONS: Record<string, React.ReactNode> = {
@@ -173,7 +175,7 @@ export function BrowserSetup({ settings, seed, live, buttons, onPreview, onFinis
   buttons?: React.ReactNode;
   /** The look to show while setup is open (the picked theme); null when it closes. */
   onPreview?(a: Appearance | null): void;
-  onFinish(next: BrowserSettings, importFrom: SetupDraft["importFrom"]): void;
+  onFinish(next: BrowserSettings, importFrom: SetupDraft["importFrom"], passwordsFile?: SetupDraft["passwordsFile"]): void;
 }) {
   const [step, setStep] = useState<SetupStep>(seed?.step ?? "welcome");
   const [draft, setDraft] = useState<SetupDraft>({ ...initialDraft(settings), ...(seed?.draft ?? {}) });
@@ -192,7 +194,28 @@ export function BrowserSetup({ settings, seed, live, buttons, onPreview, onFinis
     dir.current = d;
     setStep((s) => stepAfter(s, d));
   };
-  const done = () => onFinish(applyDraft(settings, draft), draft.importFrom);
+  const done = () => onFinish(applyDraft(settings, draft), draft.importFrom, draft.passwordsFile);
+  // A picked passwords file: its counts (read by the backend, nothing kept until Done).
+  const [pw, setPw] = useState<PasswordsImported | null>(seed?.passwords ?? null);
+  const [pwError, setPwError] = useState("");
+  const pickPasswords = () => {
+    if (!live) return;
+    setPwError("");
+    void passwordsPick()
+      .then((path) => {
+        if (!path) return;
+        const name = path.split(/[\\/]/).pop() || path;
+        return passwordsPreview(path).then((c) => {
+          setPw(c);
+          set({ passwordsFile: { path, name } });
+        });
+      })
+      .catch((e) => {
+        setPw(null);
+        set({ passwordsFile: null });
+        setPwError(String(e));
+      });
+  };
   const skip = () => onFinish(skipSettings(settings), null);
 
   // The picked theme colours everything at once; the frame goes back to the saved look on close.
@@ -316,7 +339,7 @@ export function BrowserSetup({ settings, seed, live, buttons, onPreview, onFinis
           <div className="lb-setup-col">
             <span className="lb-setup-icon" aria-hidden data-reveal><Download size={26} /></span>
             {h1(TITLES.import)}
-            <p className="lb-setup-lead" data-reveal>Bookmarks, history and tabs from the browser you use now. Passwords stay where they are.</p>
+            <p className="lb-setup-lead" data-reveal>Bookmarks, history, tabs and passwords from the browser you use now.</p>
             <div className="lb-setup-options" role="radiogroup" aria-label="Import from" data-reveal>
               <button role="radio" aria-checked={!draft.importFrom} data-weight="medium" className="lb-setup-option" onClick={() => { set({ importFrom: null }); setCounts(null); }}>
                 <span className="lb-setup-option-mark" aria-hidden><Sparkles size={18} /></span>
@@ -339,6 +362,30 @@ export function BrowserSetup({ settings, seed, live, buttons, onPreview, onFinis
                     : `Lens reads ${draft.importFrom.label}'s bookmarks, history and tabs when you press Done.`
                 : ""}
             </p>
+            <div className="lb-setup-pw" data-reveal>
+              <span className="lb-setup-option-mark" aria-hidden><KeyRound size={18} /></span>
+              <div className="lb-setup-pw-text">
+                <b>Your passwords</b>
+                <span>
+                  {draft.passwordsFile && pw
+                    ? `${pw.added.toLocaleString()} ${pw.added === 1 ? "password" : "passwords"} for ${pw.sites.toLocaleString()} ${pw.sites === 1 ? "site" : "sites"} from ${pw.source}. Lens locks them to your Windows account when you press Done.`
+                    : "Save them as a file in your browser or password manager, then add the file here."}
+                </span>
+              </div>
+              <button className="lb-btn" data-weight="medium" onClick={pickPasswords}>{draft.passwordsFile ? "Change file" : "Add passwords file"}</button>
+              {draft.passwordsFile ? (
+                <button className="lb-btn lb-btn-ghost" data-weight="light" onClick={() => { set({ passwordsFile: null }); setPw(null); }}>Leave out</button>
+              ) : null}
+            </div>
+            {pwError ? <p className="lb-setup-sub is-warn" role="status">{pwError}</p> : null}
+            {!draft.passwordsFile ? (
+              <details className="lb-setup-pw-how" data-reveal>
+                <summary>Where do I find the file?</summary>
+                <ul>{PASSWORD_EXPORTS.map((x) => <li key={x.app}><b>{x.app}:</b> {x.where}</li>)}</ul>
+              </details>
+            ) : (
+              <p className="lb-setup-sub" data-reveal>Delete the file once you're done: anyone who opens it can read your passwords.</p>
+            )}
           </div>
         ) : null}
 

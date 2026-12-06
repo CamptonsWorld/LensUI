@@ -392,7 +392,7 @@ export const TopBarSurface: React.FC = () => {
         {(config?.mobile?.enabled || config?.gestures?.enabled) && <MobilePill gestures={config?.gestures} />}
         {!systemInDock && (
           <>
-          <div className="topbar-utility-group">
+          <div className="topbar-utility-group" data-guide-id="topbar.quick">
             <PluginSlot slot="topbar-right" />
             <TrayStrip enabled={config?.func.trayHost ?? false} />
             {!(config?.func.trayHost ?? false) && (

@@ -1,5 +1,6 @@
 //! Startup: building windows (eagerly or on demand) and the body of `Builder::setup`.
 
+use crate::app::fastwin::FastWin as _;
 use crate::*;
 use std::sync::atomic::AtomicBool;
 
@@ -11,7 +12,7 @@ pub(crate) fn apply_win11_obsidian_backdrop(window: &tauri::WebviewWindow, _acry
         DWMWCP_DONOTROUND,
     };
 
-    if let Ok(raw_hwnd) = window.hwnd() {
+    if let Ok(raw_hwnd) = window.fast_hwnd() {
         let hwnd = HWND(raw_hwnd.0 as *mut _);
         unsafe {
             let dark: i32 = 1;
@@ -56,6 +57,46 @@ pub(crate) const LAZY_LABELS: [&str; 14] = [
     "petchat",
     "petlab",
 ];
+
+/// Lazy windows never built at start-up, only when first opened: Lens Command and Cleaner, the
+/// tester hub, Lens Studio and the three pet windows (most people never open the Pet maker or
+/// the Pet lab, and a pet's chat opens on its first talk).
+const FIRST_USE_ONLY: [&str; 7] = ["command", "cleaner", "testerhub", "studio", "petmaker", "petchat", "petlab"];
+
+/// Lazy windows that are closed again after sitting hidden this long. Their page and renderer are
+/// freed; the next open builds them again through `ensure_window` (about a second). The windows
+/// people open many times an hour (Settings, Search, Quick settings, the launcher) are kept.
+const REAP_AFTER: Duration = Duration::from_secs(10 * 60);
+const REAPABLE: [&str; 7] = ["cleaner", "setup", "testerhub", "studio", "petmaker", "petchat", "petlab"];
+
+/// Closes rarely used windows that have been hidden for [`REAP_AFTER`] (see [`REAPABLE`]).
+pub(crate) fn spawn_window_reaper(app: AppHandle) {
+    thread::spawn(move || {
+        use crate::app::fastwin::FastWin as _;
+        let mut hidden_since: std::collections::HashMap<&'static str, std::time::Instant> = Default::default();
+        loop {
+            thread::sleep(Duration::from_secs(60));
+            for &label in REAPABLE.iter() {
+                let Some(win) = app.get_webview_window(label) else {
+                    hidden_since.remove(label);
+                    continue;
+                };
+                let building = lazy_building().lock().unwrap_or_else(|e| e.into_inner()).contains(label);
+                if building || win.fast_is_visible().unwrap_or(true) {
+                    hidden_since.remove(label);
+                    continue;
+                }
+                let since = *hidden_since.entry(label).or_insert_with(std::time::Instant::now);
+                if since.elapsed() >= REAP_AFTER {
+                    hidden_since.remove(label);
+                    surface_ready_set().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
+                    eprintln!("[Lens UI] The {label} window was hidden for {} min; closed to free its memory (it opens again on use).", REAP_AFTER.as_secs() / 60);
+                    let _ = win.destroy();
+                }
+            }
+        }
+    });
+}
 
 /// Labels `run_setup` is building right now (a subset of `lazy_building`).
 fn setup_building() -> &'static Mutex<std::collections::HashSet<String>> {
@@ -349,16 +390,14 @@ pub(crate) fn run_setup(
                 let swapping = std::env::var_os(crate::source_update::SWAP_READY_ENV).is_some();
                 return !swapping && crate::commands::setup_flow::setup_due(&initial_config);
             }
-            // Lens Command and Lens Cleaner are always built on first use.
-            label != "command"
-                && label != "cleaner"
-                && label != "testerhub"
-                && label != "studio"
-                && !initial_config.func.lazy_windows
+            // Rarely used windows are always built on first use: each one is a WebView2 page
+            // (a renderer process and 50-150 MB) that sat hidden all day otherwise.
+            !FIRST_USE_ONLY.contains(&label) && !initial_config.func.lazy_windows
         })
         .collect();
     let lazy_handle = handle.clone();
     thread::spawn(move || build_lazy_windows(&lazy_handle, &lazy));
+    spawn_window_reaper(handle.clone());
 
     // Apply initial taskbar preference (OFF by default). The native desktop icons stay where they
     // are: Lens only shows its Desktop tab, and the icons are tucked away only when the person
@@ -515,6 +554,20 @@ pub(crate) fn run_setup(
             &win_wallpaper::current_state(),
             reason.is_some(),
         );
+    }, {
+        let wp = handle.clone();
+        move |label: &str, reason: Option<&'static str>| {
+            // Another screen's wallpaper pauses for what covers its own screen.
+            let _ = wp.emit_to(label, "lens://wallpaper-pause-screen", reason);
+        }
+    }, {
+        let wp = handle.clone();
+        move || {
+            wp.webview_windows()
+                .into_keys()
+                .filter(|l| l.starts_with(crate::commands::wallpaper::EXTRA_PREFIX))
+                .collect()
+        }
     });
 
     // File index for search: first build after 8 s, refresh every 15 min, cancellable

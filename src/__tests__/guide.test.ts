@@ -118,11 +118,11 @@ describe("search", () => {
 });
 
 describe("lessons", () => {
-  test("ships the 13 lessons and 2 tours, each parseable, unique and with real steps", () => {
+  test("ships the 13 lessons and 3 tours, each parseable, unique and with real steps", () => {
     expect(fresh.lessons.filter((l) => !l.tour).length).toBe(13);
-    expect(fresh.lessons.filter((l) => l.tour).length).toBe(2);
+    expect(fresh.lessons.filter((l) => l.tour).length).toBe(3);
     const ids = new Set(fresh.lessons.map((l) => l.id));
-    expect(ids.size).toBe(15);
+    expect(ids.size).toBe(16);
     for (const id of ["first-five-minutes", "make-it-yours", "windows-like-a-pro", "living-desktop", "command-and-shelf", "right-click-everything", "voice-control", "browser-and-approvals", "ai-privacy", "undo-anything", "keyboard-map", "free-up-space", "phone-and-gestures"]) expect(ids.has(id)).toBe(true);
     for (const l of fresh.lessons) {
       expect(l.steps.length).toBeGreaterThanOrEqual(3);

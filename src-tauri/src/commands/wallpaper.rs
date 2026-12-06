@@ -1,5 +1,6 @@
 //! Live wallpaper commands.
 
+use crate::app::fastwin::FastWin as _;
 use crate::*;
 
 // ===== Wallpaper engine =====
@@ -73,7 +74,7 @@ pub(crate) fn sync_extra_wallpapers(app: &AppHandle) {
     for (label, win) in app.webview_windows() {
         if is_extra_wallpaper(&label) && !wanted.contains(&label) {
             #[cfg(windows)]
-            if let Ok(raw) = win.hwnd() {
+            if let Ok(raw) = win.fast_hwnd() {
                 win_wallpaper::detach_extra_window(raw.0 as isize);
             }
             let _ = win.destroy();
@@ -114,7 +115,7 @@ pub(crate) fn sync_extra_wallpapers(app: &AppHandle) {
 
 fn attach_extra(win: &tauri::WebviewWindow, rect: win_wallpaper::Rect) {
     #[cfg(windows)]
-    if let Ok(raw) = win.hwnd() {
+    if let Ok(raw) = win.fast_hwnd() {
         let r = win_wallpaper::attach_extra_window(raw.0 as isize, rect);
         if !r.attached {
             crate::tester::log("warn", "wallpaper", &format!("attach {} failed: {}", win.label(), r.detail));
@@ -134,7 +135,7 @@ pub(crate) fn sync_wallpaper(app: &AppHandle) {
         if let Ok(Some(mon)) = lens_monitor(app, &cfg.func.target_monitor) {
             let rect = rect_of(&mon);
             #[cfg(windows)]
-            if let Ok(raw) = win.hwnd() {
+            if let Ok(raw) = win.fast_hwnd() {
                 let r = win_wallpaper::attach_wallpaper_window(raw.0 as isize, rect);
                 eprintln!("[Lens Wallpaper] attach: {:?}", r);
                 if !r.attached {

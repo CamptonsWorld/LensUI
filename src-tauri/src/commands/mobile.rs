@@ -2,6 +2,7 @@
 //! feature here is off by default; nothing is served, opened or watched until the person turns
 //! it on in Settings › Lens Mobile.
 
+use crate::app::fastwin::FastWin as _;
 use crate::mobile::{self, MobileInfo};
 use crate::AppState;
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -139,7 +140,7 @@ pub(crate) fn arcade_close(app: AppHandle) {
 // ------------------------------------------------------------------------------- gestures
 
 fn arcade_open(app: &AppHandle) -> bool {
-    app.get_webview_window(ARCADE).and_then(|w| w.is_visible().ok()).unwrap_or(false)
+    app.get_webview_window(ARCADE).and_then(|w| w.fast_is_visible().ok()).unwrap_or(false)
 }
 
 static PRACTICE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);

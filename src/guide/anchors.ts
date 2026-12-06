@@ -14,6 +14,8 @@ export const GUIDE_ANCHORS: Record<string, string> = {
   guide: "The Guide drawer",
   "settings.help": "The Control Center's ? button that opens the Guide",
   "settings.report": "The bug button beside it that opens Help & Feedback › Report a problem",
+  "topbar.quick": "The Top Bar's right side: notifications, Wi-Fi, volume and the Quick settings gear",
+  "dock.settings": "The Settings gear on the Dock",
   "dashboard.ask": "Ask Lens on the Dashboard's Home",
   "dashboard.widgets": "The Dashboard's Widgets section",
   "dashboard.apps": "The Dashboard's Apps section",
