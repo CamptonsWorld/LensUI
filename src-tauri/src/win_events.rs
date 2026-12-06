@@ -1,13 +1,13 @@
 #![cfg(windows)]
 //! Out-of-process window event tracker.
 //!
-//! Replaces two older mechanisms with one set of WinEvent hooks:
+//! Replaces two older mechanisms with WinEvents:
 //!   1. the Dock / Top Bar polling `get_running_windows` every 900 ms, and
 //!   2. the injected `lens_dwm_hook.dll`, which was loaded into every process just to
 //!      restyle new windows.
 //!
-//! Nothing here runs inside other applications. Windows delivers the events to this
-//! thread's message loop (WINEVENT_OUTOFCONTEXT).
+//! The hooks themselves belong to the one window-state thread (window_store.rs); this module
+//! subscribes to the events it used to hook. Nothing here runs inside other applications.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -15,23 +15,26 @@ use std::sync::{Mutex, OnceLock};
 use std::thread;
 use std::time::Duration;
 use windows::Win32::Foundation::HWND;
-use windows::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
+use crate::window_store::{
+    Kind, RawEvent, EVENT_OBJECT_DESTROY, EVENT_OBJECT_SHOW, EVENT_OBJECT_UNCLOAKED, EVENT_SYSTEM_FOREGROUND,
+};
 use windows::Win32::UI::WindowsAndMessaging::{
-    DispatchMessageW, GetAncestor, GetMessageW, GetWindowLongW, GetWindowThreadProcessId,
-    TranslateMessage, GA_ROOT,
-    GWL_EXSTYLE, MSG, OBJID_WINDOW, WINEVENT_OUTOFCONTEXT, WS_EX_TOOLWINDOW,
+    GetAncestor, GetWindowLongW, GetWindowThreadProcessId, GA_ROOT, GWL_EXSTYLE, OBJID_WINDOW, WS_EX_TOOLWINDOW,
 };
 
-// WinEvent ids (winuser.h)
-const EVENT_SYSTEM_FOREGROUND: u32 = 0x0003;
-const EVENT_SYSTEM_MINIMIZESTART: u32 = 0x0016;
-const EVENT_SYSTEM_MINIMIZEEND: u32 = 0x0017;
-const EVENT_OBJECT_DESTROY: u32 = 0x8001;
-const EVENT_OBJECT_SHOW: u32 = 0x8002;
-const EVENT_OBJECT_HIDE: u32 = 0x8003;
-const EVENT_OBJECT_NAMECHANGE: u32 = 0x800C;
-const EVENT_OBJECT_CLOAKED: u32 = 0x8017;
-const EVENT_OBJECT_UNCLOAKED: u32 = 0x8018;
+/// The events the tracker used to hook itself: focus, minimise, destroy / show / hide, title,
+/// cloak. (Not moves or location changes: the window list doesn't change with those.)
+const TRACKER_EVENTS: u32 = crate::window_store::mask(&[
+    Kind::Foreground,
+    Kind::MinimizeStart,
+    Kind::MinimizeEnd,
+    Kind::Destroy,
+    Kind::Show,
+    Kind::Hide,
+    Kind::Name,
+    Kind::Cloaked,
+    Kind::Uncloaked,
+]);
 
 static TRACKER_STARTED: AtomicBool = AtomicBool::new(false);
 static WINDOWS_DIRTY: AtomicBool = AtomicBool::new(false);
@@ -95,28 +98,15 @@ unsafe fn is_own_window(hwnd: HWND) -> bool {
     pid == std::process::id()
 }
 
-unsafe extern "system" fn window_event_cb(
-    _hook: HWINEVENTHOOK,
-    event: u32,
-    hwnd: HWND,
-    id_object: i32,
-    _id_child: i32,
-    _thread: u32,
-    _time: u32,
-) {
+/// On the window-state thread, for every event in `TRACKER_EVENTS` (window_store.rs).
+fn on_window_event(ev: RawEvent) {
     // A panic must not cross into Windows (docs/FAILSAFE.md §3).
-    crate::failsafe::guard::ffi_guard("events.window_event_cb", (), || window_event_cb_guarded(_hook, event, hwnd, id_object, _id_child, _thread, _time))
+    crate::failsafe::guard::ffi_guard("events.window_event_cb", (), || unsafe {
+        window_event_cb_guarded(ev.event, HWND(ev.hwnd as *mut _), ev.id_object)
+    })
 }
 
-unsafe fn window_event_cb_guarded(
-    _hook: HWINEVENTHOOK,
-    event: u32,
-    hwnd: HWND,
-    id_object: i32,
-    _id_child: i32,
-    _thread: u32,
-    _time: u32,
-) {
+unsafe fn window_event_cb_guarded(event: u32, hwnd: HWND, id_object: i32) {
     if id_object != OBJID_WINDOW.0 || hwnd.0.is_null() {
         return;
     }
@@ -172,45 +162,9 @@ where
     let _ = STYLE_QUEUE.set(Mutex::new(tx));
     thread::spawn(move || run_style_worker(rx));
 
-    // Hook thread: owns the hooks and the message loop they are delivered on.
-    thread::spawn(|| unsafe {
-        let ranges: [(u32, u32); 5] = [
-            (EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND),
-            (EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND),
-            (EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE),
-            (EVENT_OBJECT_NAMECHANGE, EVENT_OBJECT_NAMECHANGE),
-            (EVENT_OBJECT_CLOAKED, EVENT_OBJECT_UNCLOAKED),
-        ];
-        let mut hooks: Vec<HWINEVENTHOOK> = Vec::new();
-        for (lo, hi) in ranges {
-            let hook = SetWinEventHook(
-                lo,
-                hi,
-                None,
-                Some(window_event_cb),
-                0,
-                0,
-                WINEVENT_OUTOFCONTEXT,
-            );
-            if !hook.is_invalid() {
-                hooks.push(hook);
-            }
-        }
-        if hooks.is_empty() {
-            eprintln!("[Lens Events] SetWinEventHook failed; surfaces fall back to polling.");
-            return;
-        }
-        eprintln!("[Lens Events] Window event tracker active ({} hooks).", hooks.len());
-
-        let mut msg = MSG::default();
-        while GetMessageW(&mut msg, None, 0, 0).as_bool() {
-            let _ = TranslateMessage(&msg);
-            DispatchMessageW(&msg);
-        }
-        for hook in hooks {
-            let _ = UnhookWinEvent(hook);
-        }
-    });
+    // The window-state thread owns the hooks; the tracker hears the same events it used to hook.
+    crate::window_store::subscribe_inline(TRACKER_EVENTS, on_window_event);
+    crate::window_store::start();
 
     // Debounce thread: collapses bursts of events into one notification.
     // Sleeps until an event marks the windows dirty, then waits 120 ms for the rest of the burst.
@@ -221,6 +175,7 @@ where
             while !WINDOWS_DIRTY.load(Ordering::Relaxed) {
                 crate::wake::park();
             }
+            crate::perf_counters::bump(crate::perf_counters::Counter::WindowList);
             thread::sleep(Duration::from_millis(120));
             if WINDOWS_DIRTY.swap(false, Ordering::Relaxed) {
                 on_change();

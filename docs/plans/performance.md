@@ -128,7 +128,8 @@ is work, with the same delays once it arrives. Nothing on screen changes.
 - **HTTP**: plain sites share one lazily built blocking client (`http.rs`) with per-request
   timeouts. Sites with their own redirect rule, proxy or user agent keep theirs.
 
-Still polling, not changed here: the watcher's display check (2 s, `app/watcher.rs`), hot
+Still polling, not changed here: the watcher's display check (2 s, `app/watcher.rs`; now also on
+display events, see Wave B), hot
 corners' monitor list (2 s, only while hot corners are on), pets' placement (2 s, only while pets
 are on), the caption watchdog (250 ms) and the input watchdog (250 ms while something claims
 input).
@@ -223,6 +224,64 @@ and `holes-pass.md` (Status).
 - **Nothing comes back while Lens leaves** (`commands::power::quitting()`): the watcher skips its
   passes, no surface opens, no window is built, the reaper and the suspend watcher stop, and a
   suspended page is not woken (it is hidden and closed like the rest).
+
+## Wave B: one window-state core
+
+Three WinEvent hook sets ran on three threads (window list, tiler, window buttons engine), and the
+65 ms watcher enumerated every window on every pass for overlap. Now one thread keeps the window
+state and the others read it. Nothing on screen changes: same auto-hide delays, reveal latency,
+click-through and overlap hysteresis (`extra_docks::Steady`, PR 101).
+
+- **One hook thread** (`window_store.rs`, thread `lens-window-store`): foreground, move/size
+  start and end, minimise start and end, destroy/show/hide, title and cloak changes, for every
+  top-level window. It keeps a store (rect, display, visible, cloaked, minimised, title, class,
+  process) updated from the events, enumerates once at start and every 15 s as a safety net, and
+  hands snapshots out as a shared copy rebuilt only after a change. Create events are not hooked:
+  a window only matters once it is shown, and menus and tooltips are created all the time.
+- **Typed fan-out**: the window list (`win_events.rs`) gets its events inline as before (it only
+  marks the list dirty and queues styling); the tiler and workspaces (`win_tiler.rs`) get theirs on
+  a channel on their own thread, so a slow re-tile never holds up the store. Location changes are
+  hooked only while tiling is on, or for the parked watcher (below): every pointer move fires one.
+- **Window buttons engine keeps its own hooks** (`win_caption_engine.rs`): its overlays follow
+  windows frame by frame and it has its own watchdog (PR 97). Moving them is the next step, after a
+  PC trace with the wake-up counters below.
+- **Overlap without EnumWindows** (`app/watcher.rs` `collect_overlap_rects`, also used by pets and
+  desktop widgets): candidates (titled, not tool, not Lens) come from the store; for each one,
+  visible, minimised, style, cloak and frame are read live, the same reads the old pass made per
+  window. Maximising, Win+arrow snapping and apps moving themselves only send location changes,
+  which are not hooked while the pointer moves, hence the live read. About 10-20 windows instead
+  of every top-level window (hundreds), and no title reads.
+- **Toast window**: the store knows the "New notification" CoreWindow; no `FindWindowW` per pass.
+- **Displays**: the store's hidden window hears `WM_DISPLAYCHANGE`, `WM_DPICHANGED` and
+  `WM_SETTINGCHANGE` (work area). The display list (`app/fastwin.rs`) is re-read at once on one of
+  those and otherwise reused for 2 s (was 750 ms); the extra Docks re-sync at once on a change
+  (the 2 s check stays as a safety net, and is cheap).
+- **Settings snapshot**: the watcher keeps one shared copy of the settings (`CfgCache`), re-read
+  when a save announces itself (`lens://config-updated`) and at least once a second, instead of a
+  whole `LensConfig` clone every pass. When the config owner moves to an `ArcSwap` snapshot, the
+  cache reads that instead.
+- **Watcher pacing**: the pass still runs every 65 ms while anything can change on its own: the
+  pointer moving or within a quarter of the display of any edge (at least 240 px), a flyout,
+  menu, hover card, Settings, Search or the Launcher open, any reveal, leave, idle or uncover
+  delay running, the Dock sliding or resizing, an app asking for attention. Otherwise it parks
+  for up to 250 ms and is woken by a window event, the first move of the pointer, caret or any
+  window (a one-shot location hook, out again after the first event), a display change, a
+  settings save or an attention request. It never runs faster than 65 ms. The "every ~2 s" checks
+  count the passes a park stood for, so they keep their timing.
+- **Wake-up counters** (`perf_counters.rs`): watcher, window store, window list, tiler, window
+  buttons engine and stall supervisor. Written to lens.log as `[Lens Perf] wake-ups: ...` every
+  60 s (and to the Tester log at debug level), and listed in the Tester's environment report
+  ("Wake-ups since Lens started"), so a PC trace can compare builds.
+
+Expected (from code, to confirm with the counters on CAMPTOP): with tiling or workspaces on, 14
+hook ranges on 3 threads become 10 on 2 (the caption engine's 3 included); with both off, the store
+replaces the window list's hooks (one more range, move/size, which is rare). No EnumWindows in the
+watcher, no per-pass config clone, the display list read on change, and the watcher at about 4
+passes a second instead of 15 while the pointer rests away from the bars.
+
+Still to do: move the caption engine's hooks to the store (it would then also feed the store
+its location changes); build the Dock window list from the store (it still enumerates, on events
+only, to keep the Z-order the Dock shows); `MonitorFromWindow` in extra Docks (PR 103 area).
 
 ## Next waves (not started)
 

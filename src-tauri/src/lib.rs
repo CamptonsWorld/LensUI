@@ -21,6 +21,8 @@ mod wake;
 mod http;
 #[cfg(windows)]
 mod win_events;
+mod window_store;
+mod perf_counters;
 mod win_focus_dim;
 mod win_hook_guard;
 mod win_folders;
