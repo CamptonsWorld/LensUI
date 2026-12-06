@@ -40,6 +40,11 @@ fn bypassed() -> bool {
     std::env::var("LENS_ALLOW_SECOND_SHELL").map(|v| v == "1").unwrap_or(false)
 }
 
+/// This Lens was started by a running Lens to replace it (Restart, Restart to update).
+fn swapping_in() -> bool {
+    std::env::var_os(crate::source_update::SWAP_FROM_PID_ENV).is_some()
+}
+
 fn started_by_windows() -> bool {
     std::env::args().skip(1).any(|a| a.eq_ignore_ascii_case("--autostart"))
 }
@@ -74,6 +79,22 @@ fn claim() -> bool {
         return true;
     };
     let existed = unsafe { GetLastError() } == ERROR_ALREADY_EXISTS;
+    if existed && swapping_in() {
+        // Restart and Restart to update start this Lens while the old one is still up: the old
+        // one waits for this one to be ready before it exits (source_update::restart_into_build).
+        // Start now and take the mutex over in the background once the old Lens has gone.
+        let raw = handle.0 as isize;
+        std::thread::spawn(move || {
+            let h = windows::Win32::Foundation::HANDLE(raw as *mut _);
+            let _ = unsafe { WaitForSingleObject(h, windows::Win32::System::Threading::INFINITE) };
+            // A mutex belongs to the thread that took it, and is let go when that thread ends:
+            // this one stays (parked) for the life of Lens.
+            loop {
+                std::thread::park();
+            }
+        });
+        return true;
+    }
     let owned = if existed {
         // Another shell made it: wait for it to close (a restart), or give up.
         let r = unsafe { WaitForSingleObject(handle, HANDOVER_WAIT_MS) };
