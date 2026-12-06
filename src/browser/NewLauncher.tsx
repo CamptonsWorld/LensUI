@@ -16,11 +16,11 @@ export interface LaunchItem {
 }
 
 /** What the window offers right now: Lens chat only with Lens on, a split only with a page open. */
-export function launcherItems(o: { ai: boolean; hasTab: boolean; store: boolean }): LaunchItem[] {
+export function launcherItems(o: { ai: boolean; hasTab: boolean; store: boolean; split?: boolean }): LaunchItem[] {
   const all: (LaunchItem | false)[] = [
     { id: "tab", label: "New tab", line: "A blank page to search or type an address", keys: "Ctrl T" },
-    o.ai && { id: "chat", label: "Chat with Lens", line: "Ask anything, about this page or not", keys: "Ctrl Shift L" },
-    o.hasTab && { id: "split", label: "Split view", line: "This page beside your last one", keys: "Ctrl Shift S" },
+    o.ai && { id: "chat", label: "Chat with Lens", line: "A new chat: ask anything, about this page or not" },
+    o.hasTab && (o.split ? { id: "split", label: "Close split view", line: "Back to one page", keys: "Ctrl Shift S" } : { id: "split", label: "Split view", line: "This page beside your last one", keys: "Ctrl Shift S" }),
     { id: "note", label: "Note", line: "Jot something down beside your tabs" },
     { id: "folder", label: "Folder", line: "Group tabs in this space" },
     { id: "space", label: "Space", line: "A fresh set of tabs for something else" },
@@ -66,7 +66,11 @@ export function useHold(onHold: (el: HTMLElement) => void) {
         onHold(el);
       }, HOLD_MS);
     },
-    onPointerUp: stop,
+    onPointerUp: () => {
+      stop();
+      // A hold released off the button fires no click: forget it, so the next Enter still works.
+      window.setTimeout(() => (held.current = false), 0);
+    },
     onPointerLeave: stop,
     onPointerCancel: stop,
     onClickCapture: (e: React.MouseEvent) => {
@@ -77,6 +81,7 @@ export function useHold(onHold: (el: HTMLElement) => void) {
     },
     onContextMenu: (e: React.MouseEvent<HTMLElement>) => {
       e.preventDefault();
+      e.stopPropagation();
       stop();
       onHold(e.currentTarget);
     },
@@ -101,9 +106,15 @@ export function NewLauncher({ at, items, onPick, onClose }: { at: { x: number; y
     const away = (e: PointerEvent) => {
       if (!box.current?.contains(e.target as Node)) close.current();
     };
+    // Escape closes it wherever focus is (the page is hidden while it's open).
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") close.current();
+    };
     window.addEventListener("pointerdown", away, true);
+    window.addEventListener("keydown", esc);
     return () => {
       window.removeEventListener("pointerdown", away, true);
+      window.removeEventListener("keydown", esc);
       // Back to the + that opened it, unless the pick moved focus somewhere on purpose.
       if (back && (document.activeElement === document.body || !document.activeElement)) back.focus();
     };
@@ -114,17 +125,32 @@ export function NewLauncher({ at, items, onPick, onClose }: { at: { x: number; y
       onClose();
       return;
     }
-    // Arrows move through the grid: left and right by one, up and down by a row of three.
-    const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 3, ArrowUp: -3 }[e.key];
-    if (!step) return;
-    e.preventDefault();
+    // Arrows move through the grid (left and right by one, up and down within the column);
+    // Home and End go to the first and last.
     const els = [...e.currentTarget.querySelectorAll<HTMLElement>("[role=menuitem]")];
     const i = els.indexOf(document.activeElement as HTMLElement);
-    const j = i < 0 ? 0 : Math.min(els.length - 1, Math.max(0, i + step));
+    let j: number | null = null;
+    if (e.key === "Home") j = 0;
+    else if (e.key === "End") j = els.length - 1;
+    else {
+      const step = ({ ArrowRight: 1, ArrowLeft: -1, ArrowDown: 3, ArrowUp: -3 } as Record<string, number>)[e.key];
+      if (!step) return;
+      j = i < 0 ? 0 : i + step;
+      if (j < 0 || j >= els.length) j = i;
+    }
+    e.preventDefault();
     els[j]?.focus();
   };
   return (
-    <div ref={box} className="lb-launch" role="menu" aria-label="Start something new" style={{ left: at.x, top: at.y }} onKeyDown={keys}>
+    <div
+      ref={box}
+      className="lb-launch"
+      role="menu"
+      aria-label="Start something new"
+      style={{ left: at.x, top: at.y }}
+      onKeyDown={keys}
+      onBlur={(e) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) close.current(); }}
+    >
       <p className="lb-launch-head">Start something new</p>
       <div className="lb-launch-grid">
         {items.map((it) => (
@@ -135,7 +161,7 @@ export function NewLauncher({ at, items, onPick, onClose }: { at: { x: number; y
           </button>
         ))}
       </div>
-      <p className="lb-launch-foot">Tap + for a new tab. Hold it, or right-click it, for this.</p>
+      <p className="lb-launch-foot">Click + for a new tab. Hold it or right-click it to see all of these.</p>
     </div>
   );
 }

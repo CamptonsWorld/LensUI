@@ -200,7 +200,10 @@
 .lb-you-pic.is-icon { color: var(--lens-fg-muted); }
 .lb-root .lb-side.is-home .lb-hspace.is-you { position: relative; gap: 4px; padding: 4px 6px 4px 4px; }
 .lb-you-dot { position: absolute; left: 24px; top: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--lens-accent-ui); box-shadow: 0 0 0 2px var(--lb-plate, var(--lens-bg-base)); }
-.lb-you-menu { min-width: 236px; }
+/* The You menu spans the pane under its top row, so it never runs past the pane's edge (where the
+   native page would cover it), whichever side the pane is on. */
+.lb-side.is-home .lb-hspace-wrap:has(> .lb-you-menu) { position: static; }
+.lb-side.is-home .lb-you-menu { top: 46px; left: 8px; right: 8px; min-width: 0; max-height: calc(100% - 56px); overflow-y: auto; }
 .lb-side.is-home .lb-you-menu button.lb-you-head { height: auto; min-height: 48px; padding: 6px 8px; gap: 10px; }
 .lb-you-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .lb-you-text .lb-tab-title { color: var(--lens-fg-strong, var(--lens-fg)); font-weight: 600; }
@@ -211,7 +214,7 @@
 
 /* ---- Hold + : start something new (NewLauncher.tsx) ---- */
 .lb-launch {
-  position: fixed; z-index: 60; width: 360px; max-width: calc(100vw - 16px); padding: 12px; box-sizing: border-box;
+  position: fixed; z-index: 60; width: 360px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow-y: auto; padding: 12px; box-sizing: border-box;
   border-radius: 14px; border: 1px solid var(--lens-border-strong);
   background: linear-gradient(var(--lens-bg-elevated), var(--lens-bg-elevated)), var(--lens-pack-base, var(--lens-surface-solid, #09090b));
   box-shadow: 0 16px 40px rgb(0 0 0 / 0.4); color: var(--lens-fg);
@@ -231,3 +234,6 @@
 .lb-launch-label { font-size: 12.5px; line-height: 16px; font-weight: 550; }
 .lb-launch-item .lb-kbd { font-size: 10px; opacity: 0.7; }
 .lb-launch-foot { margin: 10px 4px 0; font-size: 11.5px; color: var(--lens-fg-muted); }
+.lb-mini-go { all: unset; flex: 1 1 auto; min-width: 0; cursor: default; border-radius: 6px; }
+.lb-mini-go:hover { color: var(--lens-fg-strong, var(--lens-fg)); }
+.lb-mini-go:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring, var(--lens-accent-ui)); outline-offset: 2px; }

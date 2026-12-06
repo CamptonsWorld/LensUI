@@ -1152,7 +1152,11 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     setLauncher(null);
     switch (id) {
       case "tab": return combo("ctrl+t");
-      case "chat": setPanel(null); setChatView(newChatId()); return;
+      case "chat":
+        setPanel(null);
+        setChatView(newChatId());
+        window.setTimeout(() => rootRef.current?.querySelector<HTMLInputElement>(".lb-chatview .lb-chat-slot:not(.is-away) .lb-compose input")?.focus(), 60);
+        return;
       case "split": return combo("ctrl+shift+s");
       case "note": setChatView(null); setPanel("notes"); return;
       case "folder": return void apply(folderAdd(s.activeSpace, "New folder"));
@@ -1211,7 +1215,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // Now playing in the pane: any other tab making sound (a YouTube video, music), this space's first.
   const playing = s.tabs.filter((t) => t.audible && t.id !== s.activeTab);
   const you = youOf(account);
-  const audible = playing.find((t) => t.spaceId === s.activeSpace) ?? playing[0];
+  // Never a tab from a locked space: its title would show in the pane.
+  const audible = playing.find((t) => t.spaceId === s.activeSpace) ?? playing.find((t) => !s.spaces.find((sp) => sp.id === t.spaceId)?.locked);
 
   // The address box: in the toolbar, or (merged tabs) in place of the open tab.
   const addressBox = (
@@ -1824,7 +1829,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         </div>
       ) : null}
       {launcher ? (
-        <NewLauncher at={launcher} items={launcherItems({ ai: aiOn, hasTab: !!tab, store: true })} onPick={pickLaunch} onClose={closeLauncher} />
+        <NewLauncher at={launcher} items={launcherItems({ ai: aiOn, hasTab: !!tab, store: true, split: !!(tab && splitOf(s, tab.id)) })} onPick={pickLaunch} onClose={closeLauncher} />
       ) : null}
       {magicAsk ? (
         <div className="lb-magic-ask" role="dialog" aria-label="Magic snip needs your OK">

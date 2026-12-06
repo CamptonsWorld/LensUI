@@ -163,7 +163,7 @@ export function TabStrip(p: StripProps) {
           </div>
         ) : null}
         {/* Right after the newest tab, like Chrome's, not at the far end of the row. */}
-        <button className="lb-icon-btn sm lb-strip-new" data-weight="medium" aria-label={p.onNewHold ? "New tab (Ctrl+T). Hold for more" : "New tab (Ctrl+T)"} aria-haspopup={p.onNewHold ? "menu" : undefined} onClick={p.onNewTab} {...hold}><Plus size={13} /></button>
+        <button className="lb-icon-btn sm lb-strip-new" data-weight="medium" aria-label={p.onNewHold ? "New tab (Ctrl+T). Hold or right-click for more" : "New tab (Ctrl+T)"} onClick={p.onNewTab} {...hold}><Plus size={13} /></button>
       </div>
       {chips.map(({ folder, tabs }) => (
         <div key={folder.id} className="lb-strip-pop-wrap">

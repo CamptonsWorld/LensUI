@@ -27,3 +27,7 @@ describe("launcherAt", () => {
     expect(launcherAt({ left: 10, right: 30, top: 860, bottom: 884 }, 1440, 900).y).toBe(860 - 420 - 6);
   });
 });
+
+test("with a split open, the item closes it", () => {
+  expect(launcherItems({ ai: false, hasTab: true, store: false, split: true }).find((i) => i.id === "split")?.label).toBe("Close split view");
+});

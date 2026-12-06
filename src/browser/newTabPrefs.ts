@@ -40,7 +40,6 @@ export interface NewTabPrefs {
 export const TILES = { min: 4, max: 16 } as const;
 export const MARK = { min: 48, max: 220 } as const;
 
-/** Clock and Note sit between the search and Most used; everything Lens showed before stays. */
 // Campton 2026-12-05: Clock, Note and the widgets sit below the shortcuts (Most used, Recently closed).
 export const DEFAULT_ORDER: SectionId[] = ["mark", "search", "used", "closed", "clock", "note", "widgets"];
 

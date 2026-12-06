@@ -334,6 +334,8 @@ export function Sidebar(props: Props) {
   const plusRef = useRef<HTMLButtonElement>(null);
   const top = props.paneTop;
   const youBadge = props.badge !== "lens";
+  // The menu carries the foot's keys whenever the foot is hidden, whichever mark sits on top.
+  const fullMenu = youBadge || props.showFoot === false;
   const holdFns = useHold((el) => props.onNewHold?.(el));
   const hold = props.onNewHold ? holdFns : {};
   const storeBadges = useStoreBadges();
@@ -427,18 +429,18 @@ export function Sidebar(props: Props) {
             data-weight="medium"
             ref={youRef}
             className={`lb-space-btn lb-hspace${youBadge ? " is-you" : ""}${youBadge || s.spaces.length > 1 ? "" : " is-solo"}`}
-            aria-label={youBadge ? `${props.you?.name ?? "You"}: your menu${props.downloadsWaiting ? `, ${props.downloadsWaiting} new downloads` : ""}` : `Space: ${spaceLabel(space?.name)}. Switch space`}
+            aria-label={youBadge ? `${props.you?.name ?? "You"}: your menu${props.downloadsWaiting ? `, ${props.downloadsWaiting} new ${props.downloadsWaiting === 1 ? "download" : "downloads"}` : ""}` : `Space: ${spaceLabel(space?.name)}. Switch space`}
             aria-haspopup="menu"
             aria-expanded={spaceMenu}
             onClick={() => setSpaceMenu((o) => !o)}
           >
             {youBadge ? <YouPic you={props.you} size={26} /> : <LensLogo size={26} />}
             {youBadge && props.downloadsWaiting ? <span className="lb-you-dot" aria-hidden /> : null}
-            {youBadge || s.spaces.length > 1 ? <ChevronDown size={14} className={`lb-dim${spaceMenu ? " is-up" : ""}`} /> : null}
+            {fullMenu || s.spaces.length > 1 ? <ChevronDown size={14} className={`lb-dim${spaceMenu ? " is-up" : ""}`} /> : null}
           </button>
           {spaceMenu ? (
             <div
-              className={`lb-space-menu${youBadge ? " lb-you-menu" : ""}`}
+              className={`lb-space-menu${fullMenu ? " lb-you-menu" : ""}`}
               role="menu"
               aria-label={youBadge ? "You" : "Spaces"}
               onKeyDown={(e) => menuKeys(e, () => setSpaceMenu(false), youRef.current)}
@@ -469,7 +471,7 @@ export function Sidebar(props: Props) {
               {p.onLock ? (
                 <button data-weight="light" role="menuitem" onClick={() => { setSpaceMenu(false); p.onLock!(); }}>{space?.locked ? <LockOpen size={13} /> : <Lock size={13} />} {space?.locked ? "Unlock this space" : "Lock this space"}</button>
               ) : null}
-              {youBadge ? (
+              {fullMenu ? (
                 <>
                   <div className="lb-rule" role="separator" />
                   <button data-weight="light" role="menuitem" onClick={() => { setSpaceMenu(false); (props.onHome ?? p.onNewTab)(); }}><House size={13} /> Start page</button>
@@ -603,7 +605,7 @@ export function Sidebar(props: Props) {
                     ) : null}
                   </span>
                 ) : (
-                  <button data-weight="medium" className="lb-icon-btn sm" aria-label={props.onNewHold ? "New tab. Hold for more" : "New tab"} aria-haspopup={props.onNewHold ? "menu" : undefined} onClick={p.onNewTab} {...hold}><Plus size={14} /></button>
+                  <button data-weight="medium" className="lb-icon-btn sm" aria-label={props.onNewHold ? "New tab. Hold or right-click for more" : "New tab"} onClick={p.onNewTab} {...hold}><Plus size={14} /></button>
                 )}
               </div>
               {libOpen && props.sheet ? (
@@ -684,7 +686,7 @@ export function Sidebar(props: Props) {
       {prefs.showMedia && props.media ? (
         <div className="lb-mini-player" aria-label="Playing">
           <Avatar url={props.media.url} title={props.media.title} size={16} />
-          <span className="lb-tab-title">{props.media.title}</span>
+          <button data-weight="light" className="lb-mini-go lb-tab-title" aria-label={`Go to ${props.media.title}`} onClick={() => p.onActivate(props.media!.id)}>{props.media.title}</button>
           <button data-weight="medium" className="lb-icon-btn sm" aria-label="Play or pause" onClick={() => void mediaCmd(props.media!.id, "toggle").catch(oops("play or pause"))}><Pause size={12} /></button>
           <button data-weight="medium" className="lb-icon-btn sm" aria-label={props.media.muted ? "Unmute" : "Mute"} onClick={() => props.onMute(props.media!.id, !props.media!.muted)}>{props.media.muted ? <VolumeX size={12} /> : <Volume2 size={12} />}</button>
         </div>
