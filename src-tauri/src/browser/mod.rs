@@ -24,6 +24,7 @@ pub mod gating;
 pub mod host;
 pub mod icons;
 pub mod import;
+pub mod learn;
 pub mod media_dl;
 pub mod model;
 pub mod net;

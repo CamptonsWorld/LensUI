@@ -181,6 +181,25 @@ Copy as Markdown · Copy into context · Transcribe video · YouTube transcript 
 Items adapt to what you clicked. Shift+right-click (or a text field) shows the page's own menu.
 The menu can be turned off in Settings.
 
+## Languages: learn while you browse, translate pages
+
+Settings › Languages (`src/browser/settings/SettingsPage.tsx` `LanguagesPane`, prefs `learn` in
+`src-tauri/src/browser/learn.rs`, plan `docs/plans/language-learning.md`).
+
+- **Learn words while you browse.** On English pages a few words switch to the language you're
+  learning (11 languages, three levels, A few / Some / Lots) from a built-in starter list
+  (`tools/learn/glossary.json`, built into `learn_words.js`), so it works with no model and offline.
+  Words change in place (no elements wrapped, so React sites keep working) and are marked with a
+  highlight. Point at one: the card shows the English, Hear it (a Windows voice), Save and I know it.
+  A click flips the word back.
+- **Translate pages.** A page in another language gets a small note (Never, Offer, Always). In place
+  swaps the text; side by side adds each paragraph's translation underneath. The page engine's own
+  translator is used when WebView2 has one; otherwise Lens Magic, a local model first. Show original
+  undoes it. The right-click "Translate page" does the same.
+- **Your words.** Saved words list in Settings with Save as CSV (Anki and Quizlet import it).
+- Nothing is sent anywhere for word swaps. Whole-page translation sends the page's text only to the
+  AI picked in Lens Magic; a cloud AI set to "Ask each time" is never used for it.
+
 ## YouTube transcripts
 
 The page agent reads the caption track list the YouTube player itself loaded

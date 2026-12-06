@@ -533,6 +533,7 @@ pub fn run() {
             commands::browser::browser_about,
             commands::browser::browser_account,
             commands::browser::browser_page,
+            commands::browser::browser_learn,
             commands::browser::browser_events,
             commands::browser::browser_agent_check,
             commands::browser::browser_agent_describe,

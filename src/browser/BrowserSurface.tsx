@@ -19,7 +19,7 @@ import {
   type Appearance, type ArchivedTab, type BrowserAi, type BrowserView, type Download as Dl, type HistoryEntry, type ImportSource, type MenuEvent,
   EVT_BROWSER_PERMISSION, EVT_BROWSER_PERMISSION_DONE, permissionAnswer, permissionForget, permissionsList, permissionsWaiting,
   type PermissionAnswer, type PermissionAsk, type PermissionKind, type SitePermissions,
-  split as splitCmd, shield as shieldCmd, shieldAllow, type Shield, importRun,
+  split as splitCmd, shield as shieldCmd, shieldAllow, type Shield, importRun, learnSend, type BrowserSettings,
 } from "./api";
 import { ShieldButton, SplitDivider, SplitDropZone, SplitPill } from "./SplitView";
 import { clampRatio, pairFor, splitOf, splitRects, type Rect } from "./split";
@@ -59,6 +59,10 @@ import { toastBus } from "../ui/toastBus";
 import { magicCapture } from "./api";
 import { askSummary, gateFor, isMagicEvent, planFor, type MagicEvent, type MagicPlan } from "./magicSnip";
 import { isSiteAction, runSiteAction } from "./siteActions";
+import { isLearnEvent, runLearnEvent, type LearnDeps } from "./learn";
+import { askText } from "../ai/askText";
+// Language learning's prompt and reply format, shared with the page script (attaches LensLearn).
+import "../../src-tauri/src/browser/learn_logic.js";
 import { safetyCheck } from "../agentsafe/contract";
 import { snipAnalyze, snipExport } from "../snip/api";
 import { ApprovalCard, requestForProposal, type ApprovalRequest } from "../approval";
@@ -382,6 +386,13 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     if (live) void settingsSet(settings).then(setView).catch((e) => flash(String(e)));
   };
   openOnDownload.current = !!s && pref(s.settings, "downloadsOpenPanel");
+  // Language learning acts from the page-event loop, which outlives a render: it reads these.
+  const settingsRef = useRef(s?.settings);
+  settingsRef.current = s?.settings;
+  const saveRef = useRef(saveSettings);
+  saveRef.current = saveSettings;
+  const learnTab = useRef<string | null>(null);
+  learnTab.current = tab?.id ?? null;
   // Make it yours, Import and AI (the start page, a menu or a shortcut) open Settings on their section.
   useEffect(() => {
     if (panel !== "customise" && panel !== "import" && panel !== "ai") return;
@@ -942,6 +953,19 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       if (ev.action === "key") return combo((ev as MenuEvent & { key: string }).key);
       if (isMagicEvent(ev)) return runMagic(ev);
       if (ev.action === "glance") return void openGlance(ev.linkUrl);
+      // Settings › Languages: words saved or known on a page, and page translations (learn.ts).
+      if (isLearnEvent(ev)) {
+        const from = learnTab.current;
+        return void runLearnEvent(ev, {
+          learn: () => pref(settingsRef.current ?? ({} as BrowserSettings), "learn"),
+          save: (learn) => saveRef.current({ learn }),
+          ask: (prompt) => askText(prompt, { reason: "to translate pages" }),
+          reply: (r) => learnSend({ tab: from, reply: r }),
+          flash,
+          now: () => Date.now(),
+          logic: (globalThis as unknown as { LensLearn: LearnDeps["logic"] }).LensLearn,
+        });
+      }
       // The right-click menu's rows that need Lens (pageMenu.ts, docs/plans/context-menu.md).
       if (isPageMenuEvent(ev)) {
         const openTab = (u: string) => void navigate(u, true).then((r) => r.view && setView(r.view)).catch((e) => flash(String(e)));
@@ -985,6 +1009,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         return;
       }
       const sel = ev.selection?.trim();
+      // "Translate page" turns the page itself into your language (Settings › Languages), in place.
+      if (ev.action === "translate" && !sel) return void learnSend({ tab: learnTab.current, act: "translate" }).catch((e) => flash(String(e)));
       if (QUICK[ev.action]) {
         if (!aiOn) return;
         setPanel("ask");

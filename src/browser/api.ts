@@ -176,6 +176,8 @@ export interface BrowserSettings {
   swipeNav?: boolean;
   /** Permission kind → "block" (missing = sites ask). */
   permissionDefaults?: Partial<Record<PermissionKind, "ask" | "block">>;
+  /** Settings › Languages: learning words while you browse, and translating pages. */
+  learn?: LearnPrefs;
 }
 
 export type TrackingLevel = "off" | "basic" | "balanced" | "strict";
@@ -187,6 +189,38 @@ export interface PageAccess {
 }
 
 /** The defaults the Rust side uses for each settings-pane field (prefs.rs `BrowserPrefs::default`). */
+/** A word saved from a page's card (Settings › Languages › Your words). */
+export interface SavedWord {
+  word: string;
+  tr: string;
+  lang: string;
+  url: string;
+  at: number;
+}
+
+/** Settings › Languages (src-tauri/src/browser/learn.rs, docs/plans/language-learning.md). */
+export interface LearnPrefs {
+  on: boolean;
+  lang: string;
+  level: 1 | 2 | 3;
+  density: "few" | "some" | "lots";
+  look: "underline" | "tint" | "plain";
+  speak: boolean;
+  skipSites: string[];
+  known: string[];
+  saved: SavedWord[];
+  translate: "off" | "offer" | "always";
+  to: string;
+  layout: "replace" | "side";
+  neverLangs: string[];
+  engine: "auto" | "device" | "magic";
+}
+
+export const LEARN_DEFAULTS: LearnPrefs = {
+  on: false, lang: "es", level: 1, density: "some", look: "underline", speak: true, skipSites: [], known: [], saved: [],
+  translate: "offer", to: "", layout: "replace", neverLangs: [], engine: "auto",
+};
+
 export const PREF_DEFAULTS = {
   trackingLevel: "balanced" as TrackingLevel,
   doNotTrack: true,
@@ -205,6 +239,7 @@ export const PREF_DEFAULTS = {
   statusBar: true,
   pinchZoom: true,
   swipeNav: true,
+  learn: LEARN_DEFAULTS,
 };
 
 /** A setting's value, or its default when the saved settings predate it. */
@@ -478,6 +513,9 @@ export const browserAccount = () => invoke<BrowserAccount>("browser_account");
 export const pageStill = () => invoke<string | null>("browser_page_still");
 export const pageRead = <T = PageSnapshot>(op: "snapshot" | "readable" | "status", tab?: string) => invoke<T>("browser_page", { op, tab: tab ?? null });
 export const pageEvents = () => invoke<MenuEvent[]>("browser_events");
+/** Language learning: a translation for the page that asked, or "translate" / "original". */
+export const learnSend = (p: { tab?: string | null; reply?: unknown; act?: "translate" | "original" }) =>
+  invoke<void>("browser_learn", { tab: p.tab ?? null, reply: p.reply ?? null, act: p.act ?? null });
 export const agentCheck = (action: PageAction, caps?: Capabilities, url?: string) =>
   invoke<Decision>("browser_agent_check", { action, caps: caps ?? null, url: url ?? null });
 export const agentDescribe = (element: number, tab?: string) => invoke<ElementDescription>("browser_agent_describe", { element, tab: tab ?? null });

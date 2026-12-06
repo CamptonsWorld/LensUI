@@ -1213,6 +1213,48 @@
     },
   });
 
+  // ---- Language learning (learn_page.js, injected right after the site buttons) ----
+  // The same one-time hand-off as the site buttons. Settings › Languages arrive with the "menu" op
+  // (`learn`); translations Lens Magic made come back with the "learn" op. Only the kinds below
+  // can be queued, and Lens checks each again (src/browser/learn.ts).
+  const LEARN_KINDS = ["learn_translate", "learn_save", "learn_known", "learn_never"];
+  let learnSettings = { on: false, translate: "off" };
+  let learnListener = null;
+  let learnInbox = null;
+  let learnStatus = null;
+  let learnAct = null;
+  let learnPortTaken = false;
+  const learnPort = Object.freeze({
+    push(kind, payload) {
+      if (!LEARN_KINDS.includes(kind)) return;
+      let body = "";
+      try { body = JSONs(payload || {}); } catch (_) { return; }
+      if (body.length > 20000) return;
+      events.push({ action: kind, selection: body, linkUrl: "", imageUrl: "", hasVideo: false, isYouTube: false, url: location.href, title: D.title, videoTime: null, at: Date.now() });
+      if (events.length > 20) events.shift();
+    },
+    settings: () => learnSettings,
+    listen(fn) { learnListener = typeof fn === "function" ? fn : null; },
+    inbox(fn) { learnInbox = typeof fn === "function" ? fn : null; },
+    status(fn) { learnStatus = typeof fn === "function" ? fn : null; },
+    act(fn) { learnAct = typeof fn === "function" ? fn : null; },
+  });
+  Object.defineProperty(W, "__lensLearnPort", {
+    configurable: true,
+    enumerable: false,
+    get() {
+      delete W.__lensLearnPort;
+      if (learnPortTaken) return undefined;
+      learnPortTaken = true;
+      return learnPort;
+    },
+  });
+  const setLearn = (s) => {
+    if (!s || typeof s !== "object") return;
+    learnSettings = s;
+    if (learnListener) { try { learnListener(s); } catch (_) {} }
+  };
+
   const handlers = {
     snapshot: () => snapshot(),
     compact: (c) => compact(c.max),
@@ -1244,8 +1286,18 @@
       magicAi = c.ai !== false; magicTranscripts = c.transcripts !== false;
       siteOn = typeof c.site === "boolean" ? c.site : menuEnabled; videoSaves = c.videoSaves === true;
       if (siteListener) { try { siteListener(); } catch (_) {} }
+      if (c.learn) setLearn(c.learn);
       return { ok: true };
     },
+    // Language learning: a translation Lens Magic made (`reply`), or a page action from the frame
+    // and the parity check ("translate", "original", "card").
+    learn: (c) => {
+      if (c.settings) setLearn(c.settings);
+      if (c.reply && learnInbox) { try { learnInbox(c.reply); } catch (_) {} }
+      if (typeof c.act === "string" && learnAct) { try { learnAct(c.act); } catch (_) {} }
+      return { ok: true };
+    },
+    learnStatus: () => (learnStatus ? learnStatus() : { loaded: false }),
     // What the flyout shows right now (Lens's E2E and the parity check; the flyout's shadow root is closed).
     magicStatus: () => {
       const ov = magicRoot && magicRoot.querySelector(".ov");

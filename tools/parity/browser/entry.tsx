@@ -11,7 +11,7 @@ import { ApprovalCard } from "../../../src/approval/ApprovalCard";
 import { toApprovalRequest } from "../../../src/browser/approvalShape";
 import { CustomisePanel } from "../../../src/browser/CustomisePanel";
 import { AiPanel } from "../../../src/browser/AiPanel";
-import { DEFAULT_APPEARANCE, DEFAULT_BROWSER_AI } from "../../../src/browser/api";
+import { DEFAULT_APPEARANCE, DEFAULT_BROWSER_AI, LEARN_DEFAULTS } from "../../../src/browser/api";
 import { applyDither } from "../../../src/style/dither";
 import "../../../src/style/dither.css";
 import "../../../src/browser/Browser.css";
@@ -518,6 +518,14 @@ const scenes: Record<string, BrowserInitial> = {
   "settings-sites": { view: { ...view, state: { ...view.state, settings: { ...view.state.settings, siteZoom: { "news.example": 1.25 }, permissionDefaults: { notifications: "block" } } } }, panel: "customise", settingsPane: "sites", chats, mockPage: <MockPage />, now: NOW, perms: { "https://meet.example": { camera: true, microphone: true } } },
   "settings-downloads": { view: { ...view, state: { ...view.state, settings: { ...view.state.settings, downloadRules: [{ ext: "pdf", folder: "C:\\Users\\you\\Documents" }] } } }, panel: "customise", settingsPane: "downloads", chats, mockPage: <MockPage />, now: NOW },
   "settings-access": { view, panel: "customise", settingsPane: "access", chats, mockPage: <MockPage />, now: NOW },
+  "settings-languages": {
+    view: { ...view, state: { ...view.state, settings: { ...view.state.settings, learn: { ...LEARN_DEFAULTS, on: true, lang: "es", level: 2, known: ["es:water", "es:house"], skipSites: ["mail.example.com"], saved: [
+      { word: "river", tr: "río", lang: "es", url: "https://news.example/walk", at: 1 },
+      { word: "morning", tr: "mañana", lang: "es", url: "https://news.example/walk", at: 2 },
+      { word: "market", tr: "mercado", lang: "es", url: "https://news.example/walk", at: 3 },
+    ] } } } },
+    panel: "customise", settingsPane: "languages", chats, mockPage: <MockPage />, now: NOW,
+  },
   "settings-search": { view, panel: "customise", settingsPane: "you", settingsQuery: "cookies", chats, mockPage: <MockPage />, now: NOW },
   "settings-about": { view, panel: "customise", settingsPane: "about", about: { version: "0.6.0", engine: "131.0.2903.70" }, chats, mockPage: <MockPage />, now: NOW },
   "newtab-aurora": { view: withAppearance({ scheme: "dark", accent: "#7dd3fc", backdrop: "aurora", theme: "aurora" }), panel: null, chats, now: NOW, start: true, history: historySeed },

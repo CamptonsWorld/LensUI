@@ -785,6 +785,28 @@ pub async fn browser_page(op: String, tab: Option<String>) -> Result<Value, Stri
     .await
 }
 
+/// Language learning (docs/plans/language-learning.md): hands a page a translation Lens Magic made
+/// (`reply`: { id, texts } or { id, error }) or a page action ("translate", "original"). Only those
+/// two keys go through, sized down, to the tab that asked (or the open one).
+#[tauri::command]
+pub async fn browser_learn(tab: Option<String>, reply: Option<Value>, act: Option<String>) -> Result<(), String> {
+    blocking(move || {
+        let (_, view) = host::view_for(tab.as_deref())?;
+        let mut op = json!({ "op": "learn" });
+        if let Some(r) = reply {
+            if r.to_string().len() > 200_000 {
+                return Err("That translation is too long for one page update.".into());
+            }
+            op["reply"] = r;
+        }
+        if let Some(a) = act.filter(|a| matches!(a.as_str(), "translate" | "original")) {
+            op["act"] = Value::String(a);
+        }
+        host::eval_op(&view, op, Duration::from_secs(3)).map(|_| ())
+    })
+    .await
+}
+
 /// Context-menu choices made inside the active page since the last call.
 #[tauri::command]
 pub async fn browser_events(app: AppHandle) -> Result<Value, String> {
@@ -1165,7 +1187,7 @@ pub async fn browser_page_still() -> Result<Option<String>, String> {
 }
 
 /// Saves text files (a YouTube transcript as .txt and .srt) into Downloads and lists them with
-/// the downloads. `files` = [ext, text] pairs; only .txt, .srt and .md. Returns the paths.
+/// the downloads. `files` = [ext, text] pairs; only .txt, .srt, .md and .csv (saved words). Returns the paths.
 #[tauri::command]
 pub async fn browser_save_texts(app: AppHandle, stem: String, url: String, files: Vec<(String, String)>) -> Result<Vec<String>, String> {
     blocking(move || {

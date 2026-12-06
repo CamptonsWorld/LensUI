@@ -142,7 +142,7 @@ pub fn write_texts(dir: &Path, stem: &str, files: &[(String, String)]) -> Result
     let mut out = Vec::new();
     for (ext, text) in files.iter().take(4) {
         let ext = ext.trim_start_matches('.').to_ascii_lowercase();
-        if !matches!(ext.as_str(), "txt" | "srt" | "md") {
+        if !matches!(ext.as_str(), "txt" | "srt" | "md" | "csv") {
             return Err(format!("Lens doesn't save .{ext} files here."));
         }
         if text.len() > 20_000_000 {
