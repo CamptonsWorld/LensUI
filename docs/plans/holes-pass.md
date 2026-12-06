@@ -58,4 +58,11 @@ lag thread; item 2 is a merge.
 
 ## Status
 
-- 2026-12-06: assessment written; wave 1 started.
+- 2026-12-06: assessment written; wave 1 done in one PR (branch claude/project-thread-s5kye2):
+  - Item 3 clean exit: quit_lens async, tray Quit on its own thread, RunEvent::Exit no longer repeats the restore, slow restore steps logged, new guardian/session.rs puts things back on sign-out/shut down/restart, console close marks clean, journal write retried. Root cause by code reading: no WM_ENDSESSION handling, power buttons don't mark clean, dev launch bat and build script force-kill Lens. power_action_cmd left alone.
+  - Item 4 side-display Dock: crossing to a display with other scaling made WM_DPICHANGED resize the Dock (1.75x on the 175 % side screen); place_window now hops in two planned steps. Overlap flapping: global attention (flashing app) held every Dock out for 5 s per request; now once per 60 s, and uncovered counts only after 250 ms clear. One rule (extra_docks::Steady) for main and extra Docks. The log shows both Docks "held out" together while covered, which fits.
+  - Item 5 flyout open-click race: outside_click::gate arms only after the flyout is up 250 ms with no button down; Search, Quick settings, Launcher, Dock Settings and Dock menus.
+  - Item 6 browser: https upgrade tried once per tab, a bar asks "Open anyway / Stay here" (browser/secure.rs); Save as dialog runs after a WebView2 deferral (browser/save_ask.rs).
+  - Item 7 Dock first paint: Magic apply bridge, Ask panel, plug-in slot, music card and the Backdrop Lab notice load after first paint (Dock JS before paint 955 to 716 KB). Most of the 520 to 890 ms baseline jump is the harness linking all 88 CSS files on top of main.css (~480 ms); fix belongs to the perf tooling owner (tools/robust/build.mjs, tools/parity/build.mjs).
+  - Needs CAMPTOP: every item; Windows-only code was reviewed but not compiled here.
+- Next: items 8-10, Fable chunks B2..E3, useLensState living-sky import, CoachMark/Tour lazy, vite chunk merging.
