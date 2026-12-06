@@ -117,8 +117,9 @@ in lens.log) are still open: see next waves.
 - **Always-built pages**: `voicehud`, `conversation`, `approval`, `nowplaying`, `apps` and
   `cursorfx` are built at start-up even when their features are off. Make each first-use.
 - **Main-thread commands**: 830 sync commands vs 54 async. Next: `open_dock_popout_tab_cmd`
-  (window build), `save_config_patch_cmd` (keep patch order: a per-app queue, then async),
-  `quit_lens` (exit path).
+  (window build), `save_config_patch_cmd` (keep patch order: a per-app queue, then async).
+  `quit_lens` is done: Quit (Settings and the tray) puts things back off the main thread and
+  logs each restore step over 200 ms, so the next log names the slow one.
 - **Main thread held with no command running** (lens.log "no Lens command is running"): find the
   window call or task. While the main thread is held, the watcher's click-through change on the
   Dock/Top Bar (`SetWindowLongPtrW` from the watcher thread) waits for it too, so the see-through

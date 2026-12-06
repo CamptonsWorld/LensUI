@@ -48,11 +48,38 @@ pub(crate) fn needs_second_pass(
     actual_pos != Some(target_pos) || actual_size != Some(target_size)
 }
 
+/// Pure: the size to ask for on the first step of a move onto a display with other scaling, or
+/// None when the scaling is the same (or unknown) and one step is enough.
+///
+/// Windows rescales a window that crosses to a display with other scaling (see
+/// `needs_second_pass`): sent straight to its target, a Dock built on a 100 % display and moved to
+/// a 175 % one arrived 1.75 times too big (4480 px wide on a 2560 px display, so it reached across
+/// the display next to it) and was then placed again, which showed as a jump. So the move is two
+/// planned steps: first to the target corner at a size that the rescale turns into the target
+/// size, then the exact rect once the window has the new scaling.
+///
+/// Going to a display with less scaling the rescale shrinks the window, and asking for more to
+/// make up for it would reach onto the neighbouring displays (Windows picks a window's scaling by
+/// where most of it is), so the first step asks for the target size and the window is briefly
+/// smaller, never larger.
+pub(crate) fn hop_size(target: (u32, u32), from_scale: f64, to_scale: f64) -> Option<(u32, u32)> {
+    if !(from_scale > 0.0 && to_scale > 0.0) || (from_scale - to_scale).abs() < 0.005 {
+        return None;
+    }
+    let k = from_scale / to_scale;
+    if k >= 1.0 {
+        return Some(target);
+    }
+    let part = |v: u32| ((v as f64 * k).round() as u32).max(1);
+    Some((part(target.0), part(target.1)))
+}
+
 /// Put `win` at (`x`, `y`) with a `w` × `h` content area, all in physical pixels.
 ///
-/// A move is checked once it is done and applied a second time when the window did not land
-/// where it was sent (a scaling change between monitors resized it; B-62). It is never retried
-/// more than once, so a window Windows refuses to place can't make this spin.
+/// A move onto a display with other scaling is done in two planned steps (`hop_size`). Any move
+/// is checked once it is done and applied once more when the window did not land where it was
+/// sent (B-62). It is never retried more than once, so a window Windows refuses to place can't
+/// make this spin.
 pub(crate) fn place_window(win: &WebviewWindow, x: i32, y: i32, w: u32, h: u32) -> Placement {
     let pos = win.fast_outer_position().ok().map(|p| (p.x, p.y));
     let size = win.fast_inner_size().ok().map(|s| (s.width, s.height));
@@ -67,7 +94,15 @@ pub(crate) fn place_window(win: &WebviewWindow, x: i32, y: i32, w: u32, h: u32) 
         }
         Placement::MoveOnly | Placement::Both => {
             // One synchronous native call (also for a plain move), so the result can be checked.
-            let native = place_both(win, x, y, w, h);
+            // Crossing to a display with other scaling: step onto it first, then place exactly.
+            let hop = match (win.fast_scale_factor().ok(), scale_at(x, y, w, h)) {
+                (Some(from), Some(to)) => hop_size((w, h), from, to),
+                _ => None,
+            };
+            let native = match hop {
+                Some((hw, hh)) => place_both(win, x, y, hw, hh) && place_both(win, x, y, w, h),
+                None => place_both(win, x, y, w, h),
+            };
             if !native {
                 fallback_place(win, step, x, y, w, h);
                 return step;
@@ -252,6 +287,30 @@ fn place_both(win: &WebviewWindow, x: i32, y: i32, w: u32, h: u32) -> bool {
     }
 }
 
+/// The scaling of the display a window placed at this rect (physical px) would be on, read from
+/// Windows on the calling thread. None when Windows won't say (and off Windows).
+#[cfg(windows)]
+fn scale_at(x: i32, y: i32, w: u32, h: u32) -> Option<f64> {
+    use windows::Win32::Foundation::RECT;
+    use windows::Win32::Graphics::Gdi::{MonitorFromRect, MONITOR_DEFAULTTONEAREST};
+    use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
+    let rect = RECT { left: x, top: y, right: x.saturating_add(w as i32), bottom: y.saturating_add(h as i32) };
+    let (mut dx, mut dy) = (0u32, 0u32);
+    unsafe {
+        let mon = MonitorFromRect(&rect, MONITOR_DEFAULTTONEAREST);
+        if mon.is_invalid() {
+            return None;
+        }
+        GetDpiForMonitor(mon, MDT_EFFECTIVE_DPI, &mut dx, &mut dy).ok()?;
+    }
+    (dx > 0).then(|| dx as f64 / 96.0)
+}
+
+#[cfg(not(windows))]
+fn scale_at(_x: i32, _y: i32, _w: u32, _h: u32) -> Option<f64> {
+    None
+}
+
 /// Makes Windows recompute and redraw `win`'s frame (`SWP_FRAMECHANGED`) without moving, sizing,
 /// raising or activating it.
 #[cfg(windows)]
@@ -340,6 +399,35 @@ mod tests {
         assert!(needs_second_pass((0, 0), (10, 10), Some((0, 0)), Some((15, 15))));
         // A window that could not be read is placed again (once).
         assert!(needs_second_pass((0, 0), (10, 10), None, None));
+    }
+
+    #[test]
+    fn a_move_onto_a_display_with_other_scaling_arrives_at_the_target_size() {
+        // What Windows does to a window that crosses: its size times new / old scaling.
+        let rescaled = |(w, h): (u32, u32), from: f64, to: f64| ((w as f64 * to / from).round() as i64, (h as f64 * to / from).round() as i64);
+        let near = |got: (i64, i64), want: (u32, u32)| (got.0 - want.0 as i64).abs() <= 2 && (got.1 - want.1 as i64).abs() <= 2;
+        // Campton's side display at (-2560, -517), 175 %; the Dock is built on the 100 % main one.
+        let target = (2560, 1330);
+        let hop = hop_size(target, 1.0, 1.75).expect("other scaling: two steps");
+        assert_eq!(hop, (1463, 760));
+        assert!(near(rescaled(hop, 1.0, 1.75), target), "arrives at the target size, not 4480 px wide");
+        // Sent straight there (the old way) it arrived 1.75 times too big.
+        assert_eq!(rescaled(target, 1.0, 1.75), (4480, 2328));
+        // Other mixes: 125 % to 150 %, 100 % to 250 %, 150 % to 175 %.
+        for (from, to) in [(1.25, 1.5), (1.0, 2.5), (1.5, 1.75)] {
+            let hop = hop_size((3840, 1140), from, to).unwrap();
+            assert!(near(rescaled(hop, from, to), (3840, 1140)), "{from} -> {to}");
+        }
+        // To a display with less scaling the first step never asks for more than the target, so
+        // the window can't reach across the displays next to it.
+        assert_eq!(hop_size((1920, 760), 1.75, 1.0), Some((1920, 760)));
+        // Same scaling (also a display at negative coordinates), or scaling unknown: one step.
+        assert_eq!(hop_size((1920, 760), 1.0, 1.0), None);
+        assert_eq!(hop_size((1920, 760), 1.5, 1.5004), None);
+        assert_eq!(hop_size((1920, 760), 0.0, 1.5), None);
+        assert_eq!(hop_size((1920, 760), 1.0, f64::NAN), None);
+        // A sliver never becomes nothing.
+        assert_eq!(hop_size((1, 1), 1.0, 2.5), Some((1, 1)));
     }
 
     #[test]

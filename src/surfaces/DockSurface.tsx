@@ -1,18 +1,14 @@
-import React, { useEffect, useRef, useState, useLayoutEffect } from "react";
+import React, { Suspense, lazy, useEffect, useRef, useState, useLayoutEffect } from "react";
 import "../dock/islands/islands.css";
 import { screenPoint } from "../ui/screenPoint";
 import "../dock/finishes.css";
 import { dockFinishClasses, dockEdgeClasses } from "../dock/finishes";
 import { useUnifiedSearch } from "../search/useUnifiedSearch";
 import { TabHint, acceptTab } from "../search/TabHint";
-import { PluginSlot } from "../components/PluginSlot";
 import { McpBridge } from "../components/McpBridge";
-import { AiApplyBridge } from "../components/AiApplyBridge";
-import { AskDockPopover, AskModeToggle, useAskMode } from "../dock/ai/AskDock";
+import { AskDockPopover, AskModeToggle, preloadAskPanel, useAskMode } from "../dock/ai/AskDock";
 import { SuggestedApps, recordDockLaunch } from "../dock/ai/SuggestedApps";
 import { VoiceDockView, DockMicButton, useVoiceDock } from "../dock/voice/VoiceDock";
-import { MiniPlayer } from "../music/MiniPlayer";
-import { DockMusicCard } from "../music/DockMusicCard";
 import { useMiniPlacement } from "../music/useMiniPlacement";
 import type { DockStyleId as VoiceDockStyle, Edge as VoiceEdge } from "../dock/voice/dockMorph";
 import "../dock/ai/aiDock.css";
@@ -28,6 +24,7 @@ import { attentionFor, useAttention } from "../dock/attention";
 import { FlyoutClose } from "../ui/FlyoutClose";
 import { Search, Activity, AppWindow, Settings, LayoutGrid } from "lucide-react";
 import { useLensState, useRunningWindows } from "../hooks/useLensState";
+import { useAfterFirstPaint } from "../hooks/useAfterFirstPaint";
 import type { InstalledApp, RunningWindow } from "../types/lens";
 import "./CommandPaletteSurface.css";
 import { useThemeSchedule } from "../themes/schedule";
@@ -88,12 +85,29 @@ import { DOCK_RESULT_LIMIT, browseResults, homeRows } from "../dock/searchItems"
 import { hideSurface, logFail, quiet, retryOnce, setDockMenuOpen } from "../failsafe/calls";
 
 
+// Parts the Dock's first frame never draws load after it, so start-up paints sooner (tools/perf):
+// the Lens Magic apply bridge (it draws nothing, and brings the Settings index and Backdrop Lab's
+// engine with it), plug-in icons, and the music player and card.
+const AiApplyBridge = lazy(() => import("../components/AiApplyBridge").then((m) => ({ default: m.AiApplyBridge })));
+const PluginSlot = lazy(() => import("../components/PluginSlot").then((m) => ({ default: m.PluginSlot })));
+const MiniPlayer = lazy(() => import("../music/MiniPlayer").then((m) => ({ default: m.MiniPlayer })));
+const loadMusicCard = () => import("../music/DockMusicCard");
+const DockMusicCard = lazy(() => loadMusicCard().then((m) => ({ default: m.DockMusicCard })));
+
 export const DockSurface: React.FC = () => {
   const { config, updateConfig } = useLensState();
+  const painted = useAfterFirstPaint();
   // Ask in the Dock's search field and suggested apps (off until AI is turned on). The Dock has
   // no Lens Magic button of its own (DESIGN.md §3.8).
   const aiOn = !!config?.ai?.enabled;
   const askMode = useAskMode(aiOn);
+  // Fetched right after the first frame, so the music card and the answer panel are there by the
+  // time anyone can reach them.
+  useEffect(() => {
+    if (!painted) return;
+    loadMusicCard().catch(quiet);
+    if (aiOn) preloadAskPanel();
+  }, [painted, aiOn]);
   const [askPrompt, setAskPrompt] = useState<string | null>(null);
   const [askCtx, setAskCtx] = useState<AiContext | undefined>(undefined);
   // Day/night theme schedule runs from the Dock only, so exactly one window applies it.
@@ -1034,7 +1048,11 @@ export const DockSurface: React.FC = () => {
       }}
     >
       <McpBridge config={config} updateConfig={updateConfig} />
-      <AiApplyBridge config={config} updateConfig={updateConfig} />
+      {painted && (
+        <Suspense fallback={null}>
+          <AiApplyBridge config={config} updateConfig={updateConfig} />
+        </Suspense>
+      )}
       {shownMenu && menuLinger.mounted && (
         <DockContextMenu
           menu={shownMenu}
@@ -1109,7 +1127,11 @@ export const DockSurface: React.FC = () => {
             );
           }}
           onBack={closeCard}
-          musicCard={<DockMusicCard edge={edge} fallbackTitle={shownCard.windows[0]?.title || "Spotify"} />}
+          musicCard={
+            <Suspense fallback={null}>
+              <DockMusicCard edge={edge} fallbackTitle={shownCard.windows[0]?.title || "Spotify"} />
+            </Suspense>
+          }
         />
       )}
 
@@ -1445,7 +1467,11 @@ export const DockSurface: React.FC = () => {
         <div className="dock-divider" data-reflow-key="tail-divider" />
 
         {/* Plug-in icons, then System and tasks and the Settings gear. */}
-        <PluginSlot slot="dock" />
+        {painted && (
+          <Suspense fallback={null}>
+            <PluginSlot slot="dock" />
+          </Suspense>
+        )}
 
         <div className="dock-item-wrap">
           <span className="dock-tooltip">System and tasks</span>
@@ -1517,7 +1543,9 @@ export const DockSurface: React.FC = () => {
         )}
         </div>
         {musicMini === "dock" && (
-          <MiniPlayer variant="dock" onOpen={() => invoke("open_surface", { label: "nowplaying" }).catch(dockFail("open Now Playing"))} />
+          <Suspense fallback={null}>
+            <MiniPlayer variant="dock" onOpen={() => invoke("open_surface", { label: "nowplaying" }).catch(dockFail("open Now Playing"))} />
+          </Suspense>
         )}
         {voiceDock.enabled && (
           <>
