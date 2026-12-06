@@ -82,7 +82,7 @@ Eleven rules. When a case isn't covered below, the principle decides it. Each on
 
 ### 2.4 Lens Magic's mark
 
-- **The logo itself is the hero art (P11).** A brand mark (the Dashboard's rail, a window's corner, About) uses `LensMark`. The live `lens-cloud` orb stays for the animated, interactive orb (the Top Bar button, Lens Magic's face); it must match the hero art's quality at its size.
+- **The logo itself is the hero art (P11).** A brand mark (the Top Bar's orb button, the Dashboard's rail, a window's corner, About) uses `LensMark`; the Top Bar orb switched to it on 2026-12-06 because the live orb looked off beside the hero art (Campton). The live `lens-cloud` orb stays only where the orb is Lens Magic's animated face (Lens Magic's header and presence); it must match the hero art's quality at its size.
 - **Always the full-fidelity orb, never a low snapshot (2026-12-05, Campton).** Every place the Lens orb appears as a picture (setup, a welcome, a tour, a preview, a new tab page, a store card) shows the full hero art at its real resolution (`LensLogo` above 48 px draws `docs/brand/lens-logo.svg`; `LensMark` elsewhere), never a flat `lens-cloud` stand-in, a downscaled bitmap or a cropped screenshot. A small preview of a screen uses the same vector mark at its small size.
 - **Lens Magic wears the Lens orb, never a stock AI bubble.** Wherever the UI says "this is Lens Magic" (a panel header, a method tile, an empty state, an intro card) it shows the orb through `LensOrb` (`src/presence/LensOrb.tsx`, the crisp `lens-cloud.css` orb). 24 px and under it takes the small pose by itself; big marks add `is-hero` for the thicker bezel.
 - **No coloured bubble with a white sparkle inside.** No round, gradient-filled disc or tile around a glyph, for Magic or anything else; `magicMark.test.ts` fails on one. A sparkle *glyph* is fine as the icon of a text button ("Suggest folders", "Summarise"), drawn like any other Lucide icon (§2.3).
@@ -148,8 +148,8 @@ Eleven rules. When a case isn't covered below, the principle decides it. Each on
 ### 3.8 Where Lens Magic and Lens Browser live
 
 - **Lens Magic has three doors, and only three:** the **Lens orb on the Top Bar** (since
-  2026-12-04 it sits at the far left: a click opens the Dashboard, whose first line is Ask Lens; a
-  right-click opens the Lens menu, which has Ask Lens too; docs/plans/lens-menu.md), its **keyboard
+  2026-12-04 it sits at the far left: a click opens Lens Browser, where Magic lives; a right-click
+  opens the Lens menu, which has Ask Lens; docs/plans/lens-menu.md), its **keyboard
   shortcut**, and **inside Lens Browser**. The Dock never carries a Magic button, sparkle or drop
   target of its own (removed 2026-12-02 at Campton's ask: "It's supposed to just be the orb at the
   top or through a key command or within the browsers"). Ask in the Dock's search field (Tab) and
@@ -158,7 +158,13 @@ Eleven rules. When a case isn't covered below, the principle decides it. Each on
   The one named exception (Campton, 2026-12-03): when a desktop pet is set to show what Lens Magic
   is doing, the pet's own click menu offers **Ask Lens Magic** (`docs/PETS.md`, `docs/plans/pets.md` D1).
   The pet is Magic's body, not a button on the Dock.
+- **Lens Browser is Lens's core surface, and the orb opens it** (Campton, 2026-12-06): a click on
+  the Lens orb opens Lens Browser whether or not it is Windows' default browser, and its new tab
+  page carries the widgets. Home (the Dashboard) stays one setting away: Control Center ›
+  **Orb opens Home** (`topBar.orbOpensHome`, off by default) makes the click open Home instead.
+  A right-click on the orb always opens the Lens menu.
 - **Lens Browser is one click away from the first minute:**
+  - the **Lens orb** on the Top Bar (above);
   - a **Dock pin** (`lens-surface:browser`, `src/dock/browserPin.ts`, `coreapps::BROWSER_PIN`),
     first in the row on new installs, and added once to existing Docks by the config v6 migration
     (`win_backup.rs`). It is an ordinary pin: it can be moved or unpinned, and an unpinned one never

@@ -414,6 +414,11 @@ pub struct TopBarConfig {
     /// Lens Home (the orb's Dashboard) over the whole screen. Off: it flies out of the orb as a
     /// large panel under the Top Bar, leaving the Dock and the rest of the screen in view.
     pub home_full_screen: bool,
+    /// What a click on the Lens orb opens. Off (the default): Lens Browser, Lens's core surface,
+    /// whether or not it is Windows' default browser (Campton 2026-12-06). On: Lens Home, the
+    /// Dashboard. A right-click always opens the Lens menu.
+    #[serde(default)]
+    pub orb_opens_home: bool,
 }
 
 impl Default for TopBarConfig {
@@ -428,6 +433,7 @@ impl Default for TopBarConfig {
             show_media_controls: true,
             pointer_halo: true,
             home_full_screen: false,
+            orb_opens_home: false,
         }
     }
 }
