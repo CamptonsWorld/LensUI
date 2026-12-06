@@ -65,7 +65,8 @@ describe("Let your AI apps use Lens Browser", () => {
 
   test("the browser's asks carry the pick, and the AI section renders the hookups", () => {
     const agent = readFileSync("src/browser/AgentPanel.tsx", "utf8");
-    expect(agent.match(/\.\.\.engineRequest\(engineRef\.current\)/g)?.length).toBe(2);
+    // Page task, right-click ask, chat answer and /organise.
+    expect(agent.match(/\.\.\.engineRequest\(engineRef\.current\)/g)?.length).toBe(4);
     expect(readFileSync("src/browser/AiPanel.tsx", "utf8")).toContain("<AiHookups");
     // Nothing is written to Claude's file without the hash of the file the person was shown.
     const ui = readFileSync("src/browser/AiHookups.tsx", "utf8");

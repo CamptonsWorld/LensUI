@@ -1,12 +1,20 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
-  ArrowUp, BookmarkPlus, BookOpen, ChevronDown, ChevronRight, Copy, CornerDownRight, Globe, Hand, Keyboard, Layers, Loader, MousePointerClick, Mic, MoveVertical,
-  Pause, Play, Plus, RotateCw, Search, ShieldAlert, Sparkles, Square,
+  BookmarkPlus, BookOpen, Copy, CornerDownRight, FolderPlus, Globe, Hand, Keyboard, Layers, MousePointerClick, MoveVertical,
+  RotateCw, Search, ShieldAlert,
 } from "lucide-react";
 import { useAiRequest } from "../ai/client";
+import { MarkdownLite } from "../ai/MarkdownLite";
 import { engineRequest } from "./hookups";
 import { shelfAdd } from "../shelf/contract";
-import { agentAct, agentDescribe, DEFAULT_CAPS, focusPage, pageRead, tabActivate, type Capabilities, type PageSnapshot } from "./api";
+import { agentAct, agentDescribe, DEFAULT_CAPS, focusPage, historySearch, pageRead, tabActivate, type Capabilities, type HistoryEntry, type PageSnapshot, type Tab } from "./api";
+import type { TabProposal } from "./tabAi";
+import { AskComposer, type ComposerSend } from "./ask/AskComposer";
+import { historyContext, historyQuery, tabRef, tabsContext, type MentionRef, type TabRead } from "./ask/mentions";
+import { allSkills, loadSkills, parseSkill, removeSkill, saveSkill, saveSkills, skillPrompt, type Skill } from "./ask/skills";
+import { addNote, loadNotes, notesPreamble, rememberText, removeNote, saveNotes, type LensNote } from "./ask/notes";
+import { answerPrompt, conversation, dequeue, enqueue, isQuestion, toFront, unqueue, type Queued } from "./ask/converse";
+import { organisable, organisePrompt, parseOrganise } from "./ask/organise";
 import { defaultGroupTitle, iconOf, plainError, stepToAction, summariseVerbs, verbOf, type AgentItem, type PendingOk, type StepIcon } from "./agent";
 import { Key, TaskCan } from "./ApprovalCard";
 import { ApprovalCard } from "../approval/ApprovalCard";
@@ -63,11 +71,14 @@ const ICONS: Record<StepIcon, React.ReactNode> = {
   read: <BookOpen size={14} />,
 };
 
+/** A short line from Lens itself (a note kept, a plan's question): no Copy or Shelf. */
+const NOTE = "lens-note";
+
 const TIMELINE = new Set(["group", "say", "action", "blocked", "flag"]);
 
 /** Ask / agent panel with the run timeline. A goal runs as an agent (gated page actions); a quick
  * ask from the Lens right-click menu just answers about the selection or page. */
-export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, floatOk, onItems, engine }: {
+export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, floatOk, onItems, engine, tabs = [], onApplyTabPlan }: {
   seed?: AgentSeed;
   quick?: QuickAsk | null;
   onAwaiting?(n: number): void;
@@ -80,6 +91,10 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
   onItems?(items: AgentItem[]): void;
   /** Which AI answers here (BrowserAi.engine): "" follows Lens Magic. */
   engine?: string;
+  /** This space's tabs, for `@` and the skills that work across tabs. */
+  tabs?: Tab[];
+  /** Applies a folder plan from /organise (same path as the sidebar's Group by site). */
+  onApplyTabPlan?(plan: TabProposal): Promise<void> | void;
 }) {
   const ai = useAiRequest();
   // Read at ask time, so a pick made in Settings applies to the next ask without a re-render chain.
@@ -92,13 +107,20 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
   const [startedAt, setStartedAt] = useState<number | null>(seed?.startedAt ?? null);
   const [actions, setActions] = useState(seed?.actions ?? 0);
   const [collapsed, setCollapsed] = useState(!!seed?.collapsed);
-  const [input, setInput] = useState("");
+  const [customSkills, setCustomSkills] = useState<Skill[]>(() => loadSkills());
+  const [notes, setNotes] = useState<LensNote[]>(() => loadNotes());
+  const [queued, setQueued] = useState<Queued[]>([]);
+  const [plan, setPlan] = useState<TabProposal | null>(null);
+  const skills = allSkills(customSkills);
+  const notesRef = useRef(notes);
+  notesRef.current = notes;
+  const organiseTabs = useRef<Tab[]>([]);
   const [, setTick] = useState(0);
   const goal = useRef("");
   const turn = useRef(0);
   const queue = useRef<PlanStep[]>([]);
   const group = useRef<string | null>(null);
-  const mode = useRef<"agent" | "quick">("agent");
+  const mode = useRef<"agent" | "quick" | "organise">("agent");
   const approveResolve = useRef<((ok: boolean) => void) | null>(null);
   const flagged = useRef(false);
   const paused = useRef(false);
@@ -137,8 +159,9 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
       push({ kind: "flag", key: key(), excerpts: flags.map((f) => f.excerpt), at: Date.now() });
     }
     const notes = steer.current.length ? `\nThe user added while you worked: ${steer.current.join(" / ")}` : "";
+    const kept = notesPreamble(notesRef.current);
     await ai.ask({
-      prompt: agentPrompt(goal.current + notes, snap.elements),
+      prompt: agentPrompt(goal.current + notes + (kept ? `\n${kept}` : ""), snap.elements),
       context: { url: snap.url, page_text: wrapUntrusted(snap.url, snap.text.slice(0, 60000)) },
       allow_tools: false,
       ...engineRequest(engineRef.current),
@@ -217,6 +240,13 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
       setRunning(false);
       return;
     }
+    if (mode.current === "organise") {
+      const next = parseOrganise(ai.text, organiseTabs.current);
+      setPlan(next);
+      if (!next) push({ kind: "answer", key: key(), provider: NOTE, text: "Lens couldn't find folders that fit these tabs. Try again, or say how you'd like them grouped.", at: Date.now() });
+      setRunning(false);
+      return;
+    }
     const plan = parsePlan(ai.text);
     const host = hostOf(acting?.url ?? "");
     if (plan.steps.length) {
@@ -253,6 +283,137 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
     void runTurn();
   };
 
+  // ---------- Chat with your tabs (docs/plans/dia-parity.md) ----------
+
+  /** Reads each tab's text; a sleeping tab isn't woken (title and address only). */
+  const readTabs = async (refs: Extract<MentionRef, { kind: "tab" }>[]): Promise<TabRead[]> =>
+    Promise.all(
+      refs.map(async (ref) => {
+        if (ref.asleep) return { ref, text: null };
+        try {
+          const r = await pageRead<{ text: string; url: string }>("readable", ref.id);
+          return { ref, text: r.text || null };
+        } catch {
+          return { ref, text: null };
+        }
+      }),
+    );
+
+  /** History for `@history`: each word searched on its own (the search matches whole phrases). */
+  const readHistory = async (ask: string): Promise<HistoryEntry[]> => {
+    const words = historyQuery(ask).split(" ").filter(Boolean);
+    const lists = await Promise.all((words.length ? words : [""]).map((w) => historySearch(w, 40).catch(() => [] as HistoryEntry[])));
+    const by = new Map<string, HistoryEntry>();
+    for (const e of lists.flat()) by.set(e.url, e);
+    return [...by.values()];
+  };
+
+  /** Answers a question (or a skill, or an ask with `@` tabs) with the conversation so far. */
+  const answer = async (shown: string, ask: string, tabRefs: Extract<MentionRef, { kind: "tab" }>[], history: boolean) => {
+    const before = conversation(items);
+    mode.current = "quick";
+    setRunning(true);
+    setPlan(null);
+    push({ kind: "user", key: key(), text: shown, at: Date.now() });
+    let pageText = "";
+    let url: string | undefined;
+    if (tabRefs.length === 1) {
+      const [r] = await readTabs(tabRefs);
+      url = r.ref.url;
+      pageText = r.text ? wrapUntrusted(r.ref.url, r.text.slice(0, 60000)) : tabsContext([r]);
+    } else if (tabRefs.length > 1) pageText = tabsContext(await readTabs(tabRefs));
+    if (history) {
+      const h = historyContext(await readHistory(ask));
+      pageText = [pageText, wrapUntrusted("the person's browsing history", h)].filter(Boolean).join("\n\n");
+    }
+    await ai.ask({
+      prompt: answerPrompt({ ask, history: before, notes: notesPreamble(notesRef.current), tabs: tabRefs.length }),
+      context: { url, page_text: pageText || undefined },
+      allow_tools: false,
+      ...engineRequest(engineRef.current),
+    });
+  };
+
+  /** What a send from the composer does: remember, a skill, an answer, or a task on the page. */
+  const send = (s: ComposerSend) => {
+    const text = s.text.trim();
+    if (!text) return;
+    if (running && mode.current === "agent") {
+      steer.current.push(text.slice(0, 300));
+      push({ kind: "user", key: key(), text: `Steer: ${text}`, at: Date.now() });
+      return;
+    }
+    if (running) {
+      setQueued((q) => enqueue(q, text));
+      return;
+    }
+    const note = rememberText(text);
+    if (note) {
+      setNotes((n) => {
+        const next = addNote(n, note);
+        saveNotes(next);
+        return next;
+      });
+      push({ kind: "user", key: key(), text, at: Date.now() });
+      push({ kind: "answer", key: key(), provider: NOTE, text: `Added to your notes for Lens: “${note}”. Type /notes to see or delete them.`, at: Date.now() });
+      return;
+    }
+    const sk = parseSkill(text, skills);
+    const active = acting?.tabId ? tabs.find((t) => t.id === acting.tabId) : undefined;
+    let tabRefs = s.refs.filter((r): r is Extract<MentionRef, { kind: "tab" }> => r.kind === "tab");
+    const history = s.refs.some((r) => r.kind === "history");
+    if (sk?.skill.organise) {
+      const list = organisable(tabs);
+      push({ kind: "user", key: key(), text, at: Date.now() });
+      if (list.length < 2) {
+        push({ kind: "answer", key: key(), provider: NOTE, text: "There aren't enough loose tabs in this space to sort into folders.", at: Date.now() });
+        return;
+      }
+      organiseTabs.current = list;
+      mode.current = "organise";
+      setRunning(true);
+      setPlan(null);
+      void ai.ask({ prompt: organisePrompt(list, sk.rest), context: {}, allow_tools: false, ...engineRequest(engineRef.current) });
+      return;
+    }
+    if (sk?.skill.allTabs && !tabRefs.length) {
+      tabRefs = tabs
+        .filter((t) => !t.archivedMs && /^https?:/i.test(t.url))
+        .sort((a, b) => b.lastActiveMs - a.lastActiveMs)
+        .slice(0, 8)
+        .map((t) => tabRef(t) as Extract<MentionRef, { kind: "tab" }>);
+    } else if (s.page && active && !tabRefs.some((r) => r.id === active.id)) {
+      tabRefs = [tabRef(active) as Extract<MentionRef, { kind: "tab" }>, ...tabRefs];
+    }
+    const names = [...tabRefs.map((r) => r.title), ...(history ? ["History"] : [])];
+    const extra = s.refs.length || sk ? names : [];
+    const shown = extra.length ? `${text}\n${extra.map((n) => `@${n.length > 40 ? `${n.slice(0, 39)}…` : n}`).join("  ")}` : text;
+    if (sk) {
+      const lang = (() => {
+        try {
+          return new Intl.DisplayNames(["en"], { type: "language" }).of(navigator.language) || "English";
+        } catch {
+          return "English";
+        }
+      })();
+      void answer(shown, skillPrompt(sk.skill, sk.rest, lang), tabRefs, history);
+      return;
+    }
+    // A task goes to the page agent when the open page is in the ask and nothing else is.
+    const pageOnly = s.page && !!active && !s.refs.length;
+    if (pageOnly && !isQuestion(text)) return startGoal(text);
+    void answer(shown, text, tabRefs, history);
+  };
+
+  // A message sent while an answer was coming goes next, once it's done.
+  useEffect(() => {
+    if (running || !queued.length) return;
+    const [next, rest] = dequeue(queued);
+    setQueued(rest);
+    if (next) send({ text: next.text, refs: [], page: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [running, queued]);
+
   // Right-click "Ask / Summarise / Explain …" from the page.
   useEffect(() => {
     if (!quick) return;
@@ -269,7 +430,8 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
           /* answer from the selection only */
         }
       }
-      await ai.ask({ prompt: quick.prompt, context: { selection: quick.selection || undefined, url: quick.url, page_text: page || undefined }, allow_tools: false, ...engineRequest(engineRef.current) });
+      const kept = notesPreamble(notesRef.current);
+      await ai.ask({ prompt: kept ? `${kept}\n\n${quick.prompt}` : quick.prompt, context: { selection: quick.selection || undefined, url: quick.url, page_text: page || undefined }, allow_tools: false, ...engineRequest(engineRef.current) });
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quick]);
@@ -339,11 +501,11 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
       case "answer":
         return (
           <div className="lb-msg lb-msg-answer">
-            <div className="lb-answer-text">{it.text}</div>
-            <div className="lb-answer-actions">
+            <div className="lb-answer-text"><MarkdownLite text={it.text} onCopy={(t) => void navigator.clipboard?.writeText(t).catch(oops("copy that"))} onOpenLink={onOpenUrl} /></div>
+            {it.provider === NOTE ? null : <div className="lb-answer-actions">
               <button data-weight="light" className="lb-chip" onClick={() => navigator.clipboard?.writeText(it.text).catch(oops("copy that"))}><Copy size={12} /> Copy <Key k="C" /></button>
               <button data-weight="light" className="lb-chip" onClick={() => void shelfAdd({ kind: "answer", title: it.text.slice(0, 60), text: it.text }).catch(oops("add that to the Shelf"))}><BookmarkPlus size={12} /> Add to Shelf <Key k="S" /></button>
-            </div>
+            </div>}
           </div>
         );
       case "result":
@@ -379,8 +541,8 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
       <div className="lb-thread" aria-live="polite">
         {items.length === 0 && !pending ? (
           <div className="lb-empty lens-dither lens-dither-vignette">
-            <p>Ask about this page, or give me a task and I'll work on the page with you.</p>
-            <p className="lb-dim">I stop and ask before anything that submits, books or sends. Paying is off unless you switch it on for a task, and signing in is always yours.</p>
+            <p>Ask about this page, compare your tabs, or hand Lens a task.</p>
+            <p className="lb-dim">Type @ to add tabs or your history, and / for skills.</p>
           </div>
         ) : null}
         {segments(items).map((seg, si, all) => {
@@ -461,31 +623,81 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
 
         <SafetyFlagBanners sources={["browser"]} />
 
-        {running && ai.status === "running" && ai.text && mode.current === "quick" ? <div className="lb-msg lb-msg-answer">{ai.text}</div> : null}
+        {running && ai.status === "running" && ai.text && mode.current === "quick" ? <div className="lb-msg lb-msg-answer"><div className="lb-answer-text"><MarkdownLite text={ai.text} /></div></div> : null}
+
+        {plan ? (
+          <div className="lb-ask-plan" role="group" aria-label="Folders Lens suggests">
+            <b><FolderPlus size={13} /> {plan.title}</b>
+            <ul>
+              {plan.lines.map((l) => (
+                <li key={l.id}><span>{l.text}</span><span className="lb-dim">{l.detail}</span></li>
+              ))}
+            </ul>
+            <div className="lb-ask-row">
+              <button data-weight="light" className="lb-chip" onClick={() => setPlan(null)}>Not now</button>
+              <button
+                data-weight="heavy"
+                className="lb-chip"
+                disabled={!onApplyTabPlan}
+                onClick={() => {
+                  const p = plan;
+                  setPlan(null);
+                  void Promise.resolve(onApplyTabPlan?.(p)).catch(oops("make those folders"));
+                }}
+              >
+                Apply
+              </button>
+            </div>
+          </div>
+        ) : null}
       </div>
 
       <TaskCan caps={caps} onChange={setCaps} />
 
-      <form
-        className="lb-compose"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (running && mode.current === "agent" && input.trim()) {
-            steer.current.push(input.trim().slice(0, 300));
-            push({ kind: "user", key: key(), text: `Steer: ${input.trim()}`, at: Date.now() });
-          } else startGoal(input);
-          setInput("");
+      <AskComposer
+        tabs={tabs}
+        activeTab={acting?.tabId ? tabs.find((x) => x.id === acting.tabId) ?? null : null}
+        skills={skills}
+        notes={notes}
+        queue={queued}
+        running={running}
+        steering={running && mode.current === "agent"}
+        onSend={send}
+        onStop={stop}
+        onSendNow={(id) => {
+          setQueued((q) => toFront(q, id));
+          stop();
         }}
-      >
-        <button data-weight="medium" type="button" className="lb-icon-btn" aria-label="Attach"><Plus size={16} /></button>
-        <input value={input} onChange={(e) => setInput(e.target.value)} placeholder={running ? "Steer: tell Ask what to change…" : "Ask, or give me a task on this page…"} aria-label="Ask Lens" />
-        <button data-weight="medium" type="button" className="lb-icon-btn" aria-label="Voice"><Mic size={16} /></button>
-        {running && !input.trim() ? (
-          <button data-weight="heavy" type="button" className="lb-send" aria-label="Stop" onClick={stop}><Square size={12} /></button>
-        ) : (
-          <button data-weight="heavy" type="submit" className="lb-send" aria-label={running ? "Steer" : "Send"} disabled={!input.trim()}><ArrowUp size={16} /></button>
-        )}
-      </form>
+        onUnqueue={(id) => setQueued((q) => unqueue(q, id))}
+        onSaveSkill={(sk, was) =>
+          setCustomSkills((list) => {
+            const next = saveSkill(list, sk, was);
+            saveSkills(next);
+            return next;
+          })
+        }
+        onRemoveSkill={(slash) =>
+          setCustomSkills((list) => {
+            const next = removeSkill(list, slash);
+            saveSkills(next);
+            return next;
+          })
+        }
+        onAddNote={(text) =>
+          setNotes((list) => {
+            const next = addNote(list, text);
+            saveNotes(next);
+            return next;
+          })
+        }
+        onRemoveNote={(id) =>
+          setNotes((list) => {
+            const next = removeNote(list, id);
+            saveNotes(next);
+            return next;
+          })
+        }
+      />
     </div>
   );
 }

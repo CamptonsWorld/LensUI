@@ -1,7 +1,7 @@
 /**
  * Small, safe Markdown renderer for AI answers. Builds React elements (never innerHTML), so model output
  * can't inject markup. Supports: paragraphs, # headings, bullet and numbered lists, "- [ ]" tasks,
- * fenced code blocks (with a copy button), `inline code`, **bold**, *italic* and [links](url).
+ * fenced code blocks (with a copy button), pipe tables, `inline code`, **bold**, *italic* and [links](url).
  * Unfinished constructs while streaming (an open ``` fence) render as code so text doesn't jump.
  */
 import React from "react";
@@ -11,7 +11,12 @@ export type MdBlock =
   | { t: "h"; level: number; text: string }
   | { t: "ul"; items: { text: string; task?: boolean; done?: boolean }[] }
   | { t: "ol"; items: string[] }
-  | { t: "code"; lang: string; text: string; open: boolean };
+  | { t: "code"; lang: string; text: string; open: boolean }
+  | { t: "table"; head: string[]; rows: string[][] };
+
+/** "| a | b |" → ["a", "b"]. */
+const cells = (line: string) => line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+const isTableSep = (line: string | undefined) => !!line && /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(line);
 
 /** Pure parser, exported for tests. */
 export function parseBlocks(src: string): MdBlock[] {
@@ -36,6 +41,17 @@ export function parseBlocks(src: string): MdBlock[] {
     }
     if (!line.trim()) {
       flush();
+      continue;
+    }
+    // A pipe table: a header row, then a |---|---| row, then body rows that start with "|".
+    if (line.includes("|") && isTableSep(lines[i + 1])) {
+      flush();
+      const head = cells(line);
+      const rows: string[][] = [];
+      let j = i + 2;
+      while (j < lines.length && lines[j].trim().startsWith("|")) rows.push(cells(lines[j++]).slice(0, head.length));
+      out.push({ t: "table", head, rows });
+      i = j - 1;
       continue;
     }
     const h = line.match(/^(#{1,4})\s+(.*)$/);
@@ -139,6 +155,21 @@ export const MarkdownLite: React.FC<{
                 <li key={j}><InlineText s={it} onOpenLink={onOpenLink} /></li>
               ))}
             </ol>
+          );
+        if (b.t === "table")
+          return (
+            <div key={i} className="md-table-wrap">
+              <table className="md-table">
+                <thead>
+                  <tr>{b.head.map((c, j) => <th key={j}><InlineText s={c} onOpenLink={onOpenLink} /></th>)}</tr>
+                </thead>
+                <tbody>
+                  {b.rows.map((r, j) => (
+                    <tr key={j}>{b.head.map((_, k) => <td key={k}><InlineText s={r[k] ?? ""} onOpenLink={onOpenLink} /></td>)}</tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           );
         return (
           <div key={i} className="md-pre">
