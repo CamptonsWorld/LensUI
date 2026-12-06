@@ -277,10 +277,6 @@ html.lm-desk-page, html.lm-desk-page body, html.lm-desk-page #root { background:
 
 /* The play button: a raised accent key inside a thin ring that fills with the song's progress. */
 .lm-play-ring { position: relative; display: inline-grid; place-items: center; width: 60px; height: 60px; margin: 0 6px; }
-.lm-play-ring-svg { position: absolute; inset: 0; width: 100%; height: 100%; rotate: -90deg; }
-.lm-ring-track, .lm-ring-fill { fill: none; stroke-width: 3; }
-.lm-ring-track { stroke: rgb(255 255 255 / 0.16); }
-.lm-ring-fill { stroke: var(--lens-accent-ui); stroke-linecap: round; }
 .lm-play.lens-raised { position: relative; width: 46px; height: 46px; }
 .lm-play-glyph { translate: 1px 0; }
 

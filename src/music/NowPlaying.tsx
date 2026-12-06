@@ -849,12 +849,7 @@ const PlayerBar: React.FC<{
         <div className="lm-transport">
           <button type="button" data-weight="medium" className="lm-bar-btn" aria-label="Shuffle" aria-pressed={!!now.shuffle} disabled={!now.controls.shuffle} onClick={() => music.control("shuffle", now.shuffle ? 0 : 1)}><Shuffle size={16} /></button>
           <button type="button" data-weight="medium" className="lm-bar-btn" aria-label="Previous" disabled={!now.controls.prev} onClick={() => music.control("prev")}><SkipBack size={17} fill="currentColor" /></button>
-          {/* The play button wears the song's progress as a ring, so where you are is part of it. */}
           <span className="lm-play-ring" data-playing={playing ? "" : undefined}>
-            <svg className="lm-play-ring-svg" viewBox="0 0 60 60" aria-hidden="true">
-              <circle className="lm-ring-track" cx="30" cy="30" r="28" />
-              <circle className="lm-ring-fill" cx="30" cy="30" r="28" pathLength={100} strokeDasharray="100 100" strokeDashoffset={100 - pct} />
-            </svg>
             <button type="button" data-weight="heavy" className="lens-raised is-icon is-primary lm-play" aria-label={playing ? "Pause" : "Play"} disabled={!(playing ? now.controls.pause : now.controls.play)} onClick={() => music.control("play_pause")}>
               {playing ? <Pause size={18} fill="currentColor" strokeWidth={2} /> : <Play size={18} fill="currentColor" strokeWidth={2} className="lm-play-glyph" />}
             </button>

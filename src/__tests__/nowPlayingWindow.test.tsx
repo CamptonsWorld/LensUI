@@ -93,11 +93,11 @@ describe("Lens Music window", () => {
     expect(html).not.toContain(">Playlists<");
   });
 
-  test("Like works for every player and the play button wears the progress ring", () => {
+  test("Like works for every player and the play key has no progress ring", () => {
     const html = render(now);
     expect(html).toContain('aria-label="Like"');
     expect(html).toContain("> Add to Shelf</button>");
-    expect(html).toContain('stroke-dashoffset="70"');
+    expect(html).not.toContain("lm-play-ring-svg"); // Campton 2026-12-06: no ring around play
   });
 
   test("with two apps playing, the rail lists them once and the title bar has no picker", () => {
