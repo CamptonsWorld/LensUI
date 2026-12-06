@@ -5600,7 +5600,7 @@
    "id": "card.music.musiccard",
    "kind": "card",
    "title": "Mini player",
-   "text": "Hover Spotify in the Dock. These work even with Music off. Mini player · Now Playing window · Spotify · Spotify theme for Spicetify (optional) · Music · Sound glow · Level meter · Media controls in the Top Bar. Music",
+   "text": "Lens Music works with Spotify as it is: play, pause, skip, seek, Like and the songs you've played, with nothing to set up. Mini player · Now Playing window · Spotify · Spotify theme for Spicetify (optional) · Music · Visualizer · App name · Side of the Dock. Music",
    "path": [
     "Settings",
     "Music",
@@ -5687,6 +5687,82 @@
     "tab": "music",
     "card": "MusicCard",
     "label": "Music"
+   },
+   "source": "src/components/MusicCard.tsx"
+  },
+  {
+   "id": "setting.music.musiccard.visualizer",
+   "kind": "setting",
+   "title": "Visualizer",
+   "text": "Small bars beside the title that move with the sound.",
+   "path": [
+    "Settings",
+    "Music",
+    "Mini player",
+    "Visualizer"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "music",
+    "card": "MusicCard",
+    "label": "Visualizer"
+   },
+   "source": "src/components/MusicCard.tsx"
+  },
+  {
+   "id": "setting.music.musiccard.app-name",
+   "kind": "setting",
+   "title": "App name",
+   "text": "Show Spotify, Edge or whichever app is playing, next to the title.",
+   "path": [
+    "Settings",
+    "Music",
+    "Mini player",
+    "App name"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "music",
+    "card": "MusicCard",
+    "label": "App name"
+   },
+   "source": "src/components/MusicCard.tsx"
+  },
+  {
+   "id": "setting.music.musiccard.side-of-the-dock",
+   "kind": "setting",
+   "title": "Side of the Dock",
+   "text": "Where the mini player sits: left or right.",
+   "path": [
+    "Settings",
+    "Music",
+    "Mini player",
+    "Side of the Dock"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "music",
+    "card": "MusicCard",
+    "label": "Side of the Dock"
+   },
+   "source": "src/components/MusicCard.tsx"
+  },
+  {
+   "id": "setting.music.musiccard.volume-per-notch",
+   "kind": "setting",
+   "title": "Volume per notch",
+   "text": "How far one scroll, or one tap of Volume down or up, moves the volume.",
+   "path": [
+    "Settings",
+    "Music",
+    "Mini player",
+    "Volume per notch"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "music",
+    "card": "MusicCard",
+    "label": "Volume per notch"
    },
    "source": "src/components/MusicCard.tsx"
   },
@@ -13617,7 +13693,7 @@
    "id": "doc.music.8",
    "kind": "doc",
    "title": "Lens Music: 3. Mini player — Dock (DockSurface.tsx) and Top Bar (TopBarSurface.tsx)",
-   "text": "At rest the pill shows artwork, the scrolling title, the app it plays in, play/pause and next, with the progress along the bottom. Pointed at or focused , the app name crossfades into Previous and Like (the pill keeps its size) and a seek bar appears. Scroll on it to change the volume by 4 points a notch ( set volume cmd ); the level shows in the slot for 1.2 s. The gallery draws the pointed-at state with hover . Read musicConfig once with music.config() and refresh it on lens://music/now or when Settings saves. The existing Top Bar media controls ( win media.rs , topBar.showMediaControls ) can stay as they are; when Lens Music is enabled the Top Bar should hide its old media controls to avoid showing two.",
+   "text": "The pill never changes size, so it can't be clipped by the Dock or Top Bar window. Its slot shows one of four faces: - At rest : artwork, the scrolling title, small visualizer bars that move with the sound ( music glow level , polled every 70 ms only while playing, visible and motion allowed), the app it plays in, play/pause and next, with the progress along the bottom. - Pointed at or focused : Previous, Like, Volume down, a volume meter, Volume up, Mini player settings (the gear) and Hide until the next song. - Settings (the gear): Move to the Top Bar or to the Dock ( music.setConfig({ miniPlayer }) ), which end of the Dock it sits at, Visualizer on or off, the app's name on or off, and All Lens Music settings (opens Settings › Music). - Volume : scroll on the pill, or press − / +, to change the volume by one notch ( set volume cmd ); the level shows for 1.2 s. How it looks (visualizer",
    "path": [
     "Docs",
     "Lens Music",

@@ -109,7 +109,14 @@ import { MiniPlayer } from "../music/MiniPlayer";
 // Top Bar, in the centre/left utility group, when musicConfig.miniPlayer === "topbar":
 <MiniPlayer variant="topbar" onOpen={() => invoke("open_surface", { label: "nowplaying" })} />
 ```
-**At rest** the pill shows artwork, the scrolling title, the app it plays in, play/pause and next, with the progress along the bottom. **Pointed at or focused**, the app name crossfades into Previous and Like (the pill keeps its size) and a seek bar appears. **Scroll** on it to change the volume by 4 points a notch (`set_volume_cmd`); the level shows in the slot for 1.2 s. The gallery draws the pointed-at state with `hover`.
+The pill never changes size, so it can't be clipped by the Dock or Top Bar window. Its slot shows one of four faces:
+
+- **At rest**: artwork, the scrolling title, small visualizer bars that move with the sound (`music_glow_level`, polled every 70 ms only while playing, visible and motion allowed), the app it plays in, play/pause and next, with the progress along the bottom.
+- **Pointed at or focused**: Previous, Like, Volume down, a volume meter, Volume up, Mini player settings (the gear) and Hide until the next song.
+- **Settings** (the gear): Move to the Top Bar or to the Dock (`music.setConfig({ miniPlayer })`), which end of the Dock it sits at, Visualizer on or off, the app's name on or off, and All Lens Music settings (opens Settings › Music).
+- **Volume**: scroll on the pill, or press − / +, to change the volume by one notch (`set_volume_cmd`); the level shows for 1.2 s.
+
+How it looks (visualizer, app name, Dock end, points per notch: 2, 4, 5 or 10) is kept in `src/music/miniPrefs.ts` (localStorage `lens.music.mini`, shared live by every Lens window), and the same rows are in Settings › Music under Mini player. Where it lives stays in `MusicConfig.miniPlayer`. The gallery draws the pointed-at face with `hover` and the settings face with `face="settings"`.
 
 Read `musicConfig` once with `music.config()` and refresh it on `lens://music/now` or when Settings saves. The existing Top Bar media controls (`win_media.rs`, `topBar.showMediaControls`) can stay as they are; when Lens Music is enabled the Top Bar should hide its old media controls to avoid showing two.
 

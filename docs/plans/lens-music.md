@@ -58,6 +58,12 @@ What the reference shows that Lens Music can't, and why: the album's full track 
 
 Campton: "It should exactly match the screenshot I sent." Side by side, the gaps closed: no title bar row (window buttons over the right column, the mark at the rail's foot), toolbar keys grouped in dark pills, the song list as the default (album-style rows with a dot, number, stacked meta and a "…" menu), Add to Shelf and "…" beside Play and Shuffle, chips with icons, Shuffle/Repeat and a song count above Now playing, and Playing next with a "From" line.
 
+## Wave 2c: the mini pill (2026-12-06)
+
+Campton, on the Dock pill: "have more hover over options… tabs where people can close this out, adjust the volume up notches and down notches… a visualizer within this small dock icon and the ability to move it from the bottom dock to the top dock… within the settings wheel… juicy in design… add our button feel."
+
+Done: a deeper pill with raised keys; visualizer bars beside the title; a hover face (Previous, Like, Volume − / meter / +, the gear, Hide until the next song); a settings face behind the gear (move to the Top Bar or Dock, left or right end of the Dock, visualizer, app name, All Lens Music settings); points per notch (2, 4, 5, 10). The same rows sit in Settings › Music. The raised feel now covers the player bar keys and the stage toolbar too. A pop-out wider than the pill would be clipped by the Dock window, so the extra controls are faces inside the pill instead.
+
 ## Waves and agents
 
 Each wave is one PR, sized for one or two agents working in parallel on files that don't overlap. Every wave runs the voice check and parity screenshots, and gets the `ready` label before it merges.
