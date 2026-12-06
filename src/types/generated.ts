@@ -2381,6 +2381,8 @@ export interface LayoutPrefs {
   showReader: boolean;
   showTiles: boolean;
   showFoot: boolean;
+  /** The top left of the pane: "you" (your picture, opens the You menu) or "lens" (the Lens mark). */
+  badge: string;
   advanced: boolean;
 }
 
