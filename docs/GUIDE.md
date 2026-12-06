@@ -144,7 +144,7 @@ root:
 | `dock` | `DockSurface.tsx` root |
 | `dock.search` | Dock search / Ask field |
 | `topbar` | `TopBarSurface.tsx` root |
-| `topbar.orb` | The Lens orb at the far left of the top bar: click opens the Dashboard (Ask Lens, your apps and widgets), right-click opens the Lens menu (docs/plans/lens-menu.md) |
+| `topbar.orb` | The Lens orb at the far left of the top bar: click opens Lens Browser (or Home, the Dashboard, with Control Center › Orb opens Home), right-click opens the Lens menu (docs/plans/lens-menu.md) |
 | `palette` | `CommandPaletteSurface.tsx` input |
 | `command` | `src/command/CommandSurface.tsx` input |
 | `mini` | Mini root in `CommandSurface` when `layout === "mini"` |

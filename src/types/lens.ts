@@ -183,6 +183,8 @@ export interface TopBarConfig {
   pointerHalo?: boolean;
   /** Lens Home over the whole screen; missing/false = the panel that flies out of the orb. */
   homeFullScreen?: boolean;
+  /** A click on the Lens orb opens Home instead of Lens Browser. */
+  orbOpensHome?: boolean;
 }
 
 export interface MediaNowPlaying {
