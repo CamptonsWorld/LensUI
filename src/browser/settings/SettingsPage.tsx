@@ -21,8 +21,8 @@ import { hslHex } from "../CustomisePanel";
 import { SettingsNav } from "./SettingsNav";
 import { MAX_CSV_BYTES, SOURCE_LABEL, summarisePasswordsCsv, type CsvSummary } from "./passwordsCsv";
 import {
-  ARCHIVE_AFTER, AWAKE_AT_MOST, CLEAR_RANGES, ENGINES, PANES, PERMISSION_LABELS, SLEEP_AFTER, STARTUP, TRACKING, ZOOMS,
-  cleanExt, customEngine, daysLabel, matches, minutesLabel, rangeStart, startupUrl, type PaneId, type Patch,
+  ARCHIVE_AFTER, AWAKE_AT_MOST, CLEAR_RANGES, ENGINES, EXTRAS, PANES, PERMISSION_LABELS, SLEEP_AFTER, STARTUP, TRACKING, ZOOMS,
+  cleanExt, customEngine, daysLabel, matches, minutesLabel, rangeStart, startupUrl, type Extra, type PaneId, type Patch,
 } from "./panes";
 import "./settings.css";
 
@@ -154,6 +154,7 @@ export function SettingsPage(p: SettingsPageProps) {
     tabs: <TabsPane {...p} />,
     access: <AccessPane s={s} save={p.save} />,
     pages: <PagesPane s={s} save={p.save} />,
+    extras: <ExtrasPane s={s} save={p.save} />,
     ai: <EmbedPane id="ai" searching={searching} onOpen={() => pick("ai")}>{p.ai}</EmbedPane>,
     system: <SystemPane live={p.live} />,
     reset: <ResetPane {...p} />,
@@ -771,6 +772,33 @@ function PagesPane({ s, save }: { s: BrowserSettings; save(p: Patch): void }) {
         <Row label="Lens buttons on pages" sub="A small Lens orb beside videos, images, code and downloads. Applies to tabs opened after you turn it on." words="page marks orb">
           <Toggle label="Lens buttons on pages" on={!!s.pageMarks} onChange={(on) => save({ pageMarks: on })} />
         </Row>
+      </Group>
+    </Pane>
+  );
+}
+
+// ---- Extras ------------------------------------------------------------------------------------
+// What people install add-ons for in other browsers, built into Lens (docs/plans/browser-extras.md).
+
+function ExtrasPane({ s, save }: { s: BrowserSettings; save(p: Patch): void }) {
+  const on = (k: NonNullable<Extra["setting"]>) => (k === "blockTrackers" ? s.blockTrackers : s[k] !== false);
+  const ready = EXTRAS.filter((x) => x.setting);
+  const coming = EXTRAS.filter((x) => !x.setting);
+  return (
+    <Pane id="extras">
+      <Group title="Built in">
+        {ready.map((x) => (
+          <Row key={x.id} label={x.label} sub={`${x.line} Instead of ${x.like}.`} words={x.like}>
+            <Toggle label={x.label} on={on(x.setting!)} onChange={(v) => save({ [x.setting!]: v } as Patch)} />
+          </Row>
+        ))}
+      </Group>
+      <Group title="Coming next">
+        {coming.map((x) => (
+          <Row key={x.id} label={x.label} sub={`${x.line}${x.sends ? ` ${x.sends}, so it starts off.` : ""} Instead of ${x.like}.`} words={x.like}>
+            <span className="lbs-list-tag">Coming</span>
+          </Row>
+        ))}
       </Group>
     </Pane>
   );

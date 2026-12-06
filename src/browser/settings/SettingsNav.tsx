@@ -3,13 +3,13 @@
 // is no full left pane (docs/plans/browser-settings.md).
 import React from "react";
 import {
-  Accessibility, AppWindow, ArrowDownToLine, ChevronLeft, CircleUserRound, Info, KeyRound, LayoutGrid, MousePointerClick, Palette, Play, RotateCcw, Search, Shield, SlidersHorizontal, Sparkles,
+  Accessibility, AppWindow, ArrowDownToLine, Blocks, ChevronLeft, CircleUserRound, Info, KeyRound, LayoutGrid, MousePointerClick, Palette, Play, RotateCcw, Search, Shield, SlidersHorizontal, Sparkles,
 } from "lucide-react";
 import { PANES, type PaneId } from "./panes";
 
 export const PANE_ICONS: Record<PaneId, React.ComponentType<{ size?: number }>> = {
   you: CircleUserRound, look: Palette, import: ArrowDownToLine, search: Search, privacy: Shield, sites: SlidersHorizontal, passwords: KeyRound, downloads: ArrowDownToLine,
-  startup: Play, tabs: LayoutGrid, access: Accessibility, pages: MousePointerClick, ai: Sparkles, system: AppWindow, reset: RotateCcw, about: Info,
+  startup: Play, tabs: LayoutGrid, access: Accessibility, pages: MousePointerClick, extras: Blocks, ai: Sparkles, system: AppWindow, reset: RotateCcw, about: Info,
 };
 
 /** Arrow keys move between sections, the way the store's list does. */

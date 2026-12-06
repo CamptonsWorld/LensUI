@@ -525,6 +525,7 @@ const scenes: Record<string, BrowserInitial> = {
   "settings-downloads": { view: { ...view, state: { ...view.state, settings: { ...view.state.settings, downloadRules: [{ ext: "pdf", folder: "C:\\Users\\you\\Documents" }] } } }, panel: "customise", settingsPane: "downloads", chats, mockPage: <MockPage />, now: NOW },
   "settings-access": { view, panel: "customise", settingsPane: "access", chats, mockPage: <MockPage />, now: NOW },
   "settings-search": { view, panel: "customise", settingsPane: "you", settingsQuery: "cookies", chats, mockPage: <MockPage />, now: NOW },
+  "settings-extras": { view, panel: "customise", settingsPane: "extras", chats, mockPage: <MockPage />, now: NOW },
   "settings-about": { view, panel: "customise", settingsPane: "about", about: { version: "0.6.0", engine: "131.0.2903.70" }, chats, mockPage: <MockPage />, now: NOW },
   "newtab-aurora": { view: withAppearance({ scheme: "dark", accent: "#7dd3fc", backdrop: "aurora", theme: "aurora" }), panel: null, chats, now: NOW, start: true, history: historySeed },
   "newtab-paper": { view: withAppearance({ scheme: "light", accent: "#3f3f46", backdrop: "none", theme: "paper", dither: 20, grain: 30 }), panel: null, chats, now: NOW, start: true, history: historySeed },

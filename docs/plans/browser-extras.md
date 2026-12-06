@@ -2,7 +2,7 @@
 
 Campton, 2026-12-06: "We need sort of a browser-wide, experience-wide set of plugins or
 extensions that the user would expect or usually has as default for their other browsers and…"
-(the message was cut off here; the rest is an open question below).
+(Campton, later: the trailing "and" was a typo; nothing more was meant.)
 
 This builds on `docs/plans/browser-features.md` (the ranked list and waves) and
 `docs/plans/plugins.md` (the one store). It doesn't repeat their research; it decides how the set
@@ -44,8 +44,14 @@ turned on (yt-dlp + terms notice), never DRM, the short chosen list of outside e
 3. SponsorBlock and dislikes behind their switches, listed in the privacy table.
 4. Outside extensions (WebView2 `AddBrowserExtension`, unpacked), drawn with Lens's own button.
 
+## Built (2026-12-06, PR 98)
+
+Step 1: Settings › Extras (`ExtrasPane` in `settings/SettingsPage.tsx`, list `EXTRAS` in
+`settings/panes.ts`). Three working switches: ad and tracker blocking, the pop-out and post buttons
+(`siteButtons`, which had no switch before) and the mini player. Everything else shows "Coming",
+and anything that sends data says so. Parity scene `settings-extras`.
+
 ## Open
 
-- What came after "…default for their other browsers and" in Campton's message.
 - Whether Extras lives in Settings only, or also as a shelf in Lens Apps (recommended: both,
   the store row just opens the settings section).

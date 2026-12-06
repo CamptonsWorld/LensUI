@@ -24,3 +24,14 @@ describe("new tab space", () => {
     expect(newTabOf({ newtab: { space: false } }).space).toBe(false);
   });
 });
+
+import { EXTRAS, PANES } from "../browser/settings/panes";
+describe("extras", () => {
+  test("Extras is a settings section, and only working extras get a switch", () => {
+    expect(PANES.some((p) => p.id === "extras")).toBe(true);
+    expect(EXTRAS.filter((x) => x.setting).map((x) => x.setting)).toEqual(["blockTrackers", "siteButtons", "autoPip"]);
+  });
+  test("anything that sends data says what it sends", () => {
+    for (const id of ["sponsors", "dislikes"]) expect(EXTRAS.find((x) => x.id === id)?.sends).toBeTruthy();
+  });
+});
