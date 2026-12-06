@@ -35,7 +35,7 @@ const server = createServer(async (req, res) => {
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const base = `http://127.0.0.1:${server.address().port}/`;
 
-const PAGES = ["index.html", "docs/", "docs/first-five-minutes.html", "docs/settings-reference.html", "download.html", "test.html"];
+const PAGES = ["index.html", "docs/", "docs/first-five-minutes.html", "docs/settings-reference.html", "download.html", "test.html", "feedback.html"];
 // Extra appearance variants checked on the home page: [label, localStorage "lens-site" value]
 const VARIANTS = [
   ["accent-mint", { mode: "light", accent: "mint" }],
@@ -103,7 +103,12 @@ for (const scheme of ["dark", "light"]) {
     for (const w of [375, 768, 1440]) {
       const ctx = await browser.newContext({ viewport: { width: w, height: 900 }, colorScheme: scheme, reducedMotion: "no-preference" });
       // The site defaults to dark; light screenshots pick Light in the notch's saved preference.
-      if (scheme === "light") await ctx.addInitScript(() => localStorage.setItem("lens-site", JSON.stringify({ mode: "light" })));
+      // Init scripts run in every frame, and the sandboxed plugin frames (opaque origin) throw on
+      // localStorage, so the write is guarded: an unguarded one failed every light run of the home page.
+      if (scheme === "light") await ctx.addInitScript(() => { try { localStorage.setItem("lens-site", JSON.stringify({ mode: "light" })); } catch { /* sandboxed frame */ } });
+      // The feedback page's live board asks GitHub's public API; answer it here so a shared runner's
+      // rate limit (60 an hour per IP) can't fail the check. The page keeps its snapshot on any error.
+      await ctx.route("https://api.github.com/**", (r) => r.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
       const page = await ctx.newPage();
       const errs = [];
       let bytes = 0;

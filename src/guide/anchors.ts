@@ -13,6 +13,7 @@ export const GUIDE_ANCHORS: Record<string, string> = {
   browser: "Browser frame (Lens Browser window, or the extension side panel)",
   guide: "The Guide drawer",
   "settings.help": "The Control Center's ? button that opens the Guide",
+  "settings.report": "The bug button beside it that opens Help & Feedback › Report a problem",
   "dashboard.ask": "Ask Lens on the Dashboard's Home",
   "dashboard.widgets": "The Dashboard's Widgets section",
   "dashboard.apps": "The Dashboard's Apps section",

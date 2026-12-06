@@ -2840,7 +2840,7 @@
    "id": "setting.ai.connectionscard.browser-extension",
    "kind": "setting",
    "title": "Browser extension",
-   "text": "Adds a Lens right-click menu and side panel to your browser.",
+   "text": "Connect your browser for a Lens right-click menu and side panel.",
    "path": [
     "Settings",
     "Lens Magic",
@@ -14919,7 +14919,7 @@
    "id": "doc.reporting.0",
    "kind": "doc",
    "title": "Reporting a problem, sharing an idea, exporting logs",
-   "text": "Where: Settings › Help & Feedback › Report a problem or share an idea. Also: the tray menu (\"Report a problem…\"), /report and /feedback in Command, and the \"Report a problem\" button on the card a crashed window shows. On the website, every footer has Report a bug and Suggest an idea, and the home page ends with the same links under the founder's note. What kind: a switch at the top picks Something's wrong (label bug ), An idea (label enhancement ) or Feedback (label feedback ). The kind changes the question, the heading in the report, the issue label and the attachment defaults: an idea or feedback attaches only the versions. report::kind info maps it; anything unknown is a problem report. What the person fills in: what happened, the idea or the feedback (required, a few words) and, for a problem, optionally the steps. What can be attached (each a switch, defaults in brackets): Attachmen",
+   "text": "Where: Settings › Help & Feedback › Report a problem or share an idea, one press away from any Settings page through the bug button at the top right (beside the Guide's ?). Also: the tray menu (\"Report a problem…\"), /report and /feedback in Command, and the \"Report a problem\" button on the card a crashed window shows. On the website, the feedback page (in the nav, and every footer's Report a bug and Suggest an idea) writes the same report in the browser, looks for a matching issue when asked, and shows what's being fixed. What kind: a switch at the top picks Something's wrong (label bug ), An idea (label enhancement ) or Feedback (label feedback ). The kind changes the question, the heading in the report, the issue label and the attachment defaults: an idea or feedback attaches only the versions. report::kind info maps it; anything unknown is a problem report. What the person fills in: w",
    "path": [
     "Docs",
     "Reporting a problem, sharing an idea, exporting logs"
@@ -14962,6 +14962,23 @@
     "surface": "doc",
     "doc": "docs/REPORTING.md",
     "heading": "About Lens"
+   },
+   "source": "docs/REPORTING.md"
+  },
+  {
+   "id": "doc.reporting.3",
+   "kind": "doc",
+   "title": "Reporting a problem, sharing an idea, exporting logs: The feedback hub (website, triage, daily dashboard)",
+   "text": "How reports are sorted and shown once they're on GitHub. Plan and waves: plans/feedback-hub.md. - Feedback page ( feedback.html , tools/site/content/feedback.mjs , docs/site/js/feedback.js ): Bug or Idea, one box, and Send on GitHub (a prefilled issue; nothing is sent before). \"What gets sent\" shows the exact text. \"Lately\" below lists what's being fixed and fixed this week; it's a build-time snapshot that refreshes from GitHub's public API on load. - Claude's verdict : Claude labels every new report approved or declined with a one-line reason, and tells the sender. Campton agrees or overrules in Mission Control › Feedback ( docs/MISSION CONTROL.md ). - Areas ( .github/feedback/areas.json ): one list for the three issue forms' Area dropdown, the site's menu and the area:<id labels. src/ tests /feedbackHub.test.ts fails if a form drifts. - Triage ( .github/workflows/feedback-triage.yml ):",
+   "path": [
+    "Docs",
+    "Reporting a problem, sharing an idea, exporting logs",
+    "The feedback hub (website, triage, daily dashboard)"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/REPORTING.md",
+    "heading": "The feedback hub (website, triage, daily dashboard)"
    },
    "source": "docs/REPORTING.md"
   },
