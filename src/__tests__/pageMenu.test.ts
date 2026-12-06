@@ -56,7 +56,7 @@ describe("selected text", () => {
   });
   test("selected text inside a link adds the link rows after", () => {
     const s = menu({ selection: "the guide", link: { url: "https://lens.example/guide", text: "the guide" } });
-    expect(ids(s)).toEqual(["copy", "search_web", "open_link_tab", "copy_link", "save_link"]);
+    expect(ids(s)).toEqual(["copy", "search_web", "open_link_tab", "open_link_split", "copy_link", "save_link"]);
     expect(lens(s)).toContain("glance");
     expect(lens(s)).not.toContain("shelf_link");
   });
@@ -64,9 +64,9 @@ describe("selected text", () => {
 
 describe("a link", () => {
   const set = menu({ link: { url: "https://lens.example/guide", text: "Guide" } });
-  test("Open in new tab, Copy link address, Save link as", () => {
-    expect(ids(set)).toEqual(["open_link_tab", "copy_link", "save_link"]);
-    expect(set.groups[0].map((r: any) => r.label)).toEqual(["Open link in new tab", "Copy link address", "Save link as…"]);
+  test("Open in new tab, Open in split view, Copy link address, Save link as", () => {
+    expect(ids(set)).toEqual(["open_link_tab", "open_link_split", "copy_link", "save_link"]);
+    expect(set.groups[0].map((r: any) => r.label)).toEqual(["Open link in new tab", "Open link in split view", "Copy link address", "Save link as…"]);
   });
   test("Lens: Peek at link and Add link to Shelf, no page AI rows", () => {
     expect(lens(set)).toEqual(["glance", "shelf_link"]);
@@ -211,5 +211,73 @@ describe("Lens's side", () => {
   test("the menu logic stays ASCII (the parity harness inlines it without a charset)", () => {
     const src = readFileSync(join(import.meta.dir, "../../src-tauri/src/browser/page_menu.js"), "utf8");
     expect(/^[\x00-\x7f]*$/.test(src)).toBe(true);
+  });
+});
+
+// Find and share (docs/plans/find-and-share.md): Copy link to highlight, Open link in split view,
+// QR code for this page, and Paste and go in Lens Browser's address bar.
+describe("find and share rows", () => {
+  const WEB = "https://lens.example/guide";
+  test("selected text on a web page: Copy, Copy link to highlight, Search the web", () => {
+    const set = menu({ selection: "a calm desktop", url: WEB });
+    expect(ids(set)).toEqual(["copy", "copy_link_highlight", "search_web"]);
+    const r = set.groups[0][1];
+    expect(r.label).toBe("Copy link to highlight");
+    expect(r.run).toBe("page");
+  });
+  test("no highlight link where there's no web address to link to (Lens's own windows, file pages)", () => {
+    expect(ids(menu({ selection: "x" }))).not.toContain("copy_link_highlight");
+    expect(ids(menu({ selection: "x", url: "file:///C:/notes.html" }))).not.toContain("copy_link_highlight");
+  });
+  test("the page menu on a web page offers its QR code after Copy page link", () => {
+    const set = menu({ url: WEB });
+    expect(set.groups[1].map((r: any) => r.id)).toEqual(["find", "print", "copy_page_link", "qr_code"]);
+    expect(set.groups[1][3].label).toBe("QR code for this page");
+    expect(set.groups[1][3].run).toBe("lens");
+    expect(set.groups[1].find((r: any) => r.id === "print").kbd).toBe("Ctrl+P");
+    expect(all(menu({ url: "about:blank" }))).not.toContain("qr_code");
+  });
+  test("Open link in split view only for web links", () => {
+    expect(ids(menu({ link: { url: "mailto:hi@lens.example" } }))).not.toContain("open_link_split");
+    expect(ids(menu({ link: { url: WEB } }))).toContain("open_link_split");
+  });
+  test("Paste and go, or Paste and search, after Paste when the address bar asks for it", () => {
+    const go = menu({ field: { pasteGo: "go" } });
+    expect(go.groups[1].map((r: any) => r.id)).toEqual(["cut", "copy", "paste", "paste_go", "select_all"]);
+    expect(go.groups[1][3].label).toBe("Paste and go");
+    expect(go.groups[1][3].kbd).toBe("Ctrl+Shift+V");
+    expect(menu({ field: { pasteGo: "search" } }).groups[1][3].label).toBe("Paste and search");
+  });
+  test("no Paste and go on an ordinary field, a password field or a read-only one", () => {
+    expect(ids(menu({ field: {} }))).not.toContain("paste_go");
+    expect(ids(menu({ field: { pasteGo: "go", password: true } }))).not.toContain("paste_go");
+    expect(ids(menu({ field: { pasteGo: "go", readOnly: true } }))).not.toContain("paste_go");
+    expect(ids(menu({ field: { pasteGo: "anything" } }))).not.toContain("paste_go");
+  });
+  test("the new icons are drawn by the page agent, and it runs Copy link to highlight itself", () => {
+    const agent = readFileSync(join(import.meta.dir, "../../src-tauri/src/browser/page_agent.js"), "utf8");
+    for (const name of ["highlight", "split", "qr"]) expect(agent.includes(`    ${name}: '`)).toBe(true);
+    expect(agent).toContain('case "copy_link_highlight":');
+  });
+  test("Lens runs Open link in split view, the QR code and the copied note", async () => {
+    const calls: string[] = [];
+    const deps = {
+      openTab: (u: string) => calls.push(`tab ${u}`),
+      openSplit: (u: string) => calls.push(`split ${u}`),
+      showQr: (u: string, t: string) => calls.push(`qr ${u} ${t}`),
+      flash: (m: string) => calls.push(`flash ${m}`),
+      shelfAdd: async () => "",
+    };
+    const ev = (action: string, extra: any = {}) => ({ action, selection: "", linkUrl: "", imageUrl: "", hasVideo: false, isYouTube: false, url: WEB, title: "Guide", videoTime: null, at: 1, ...extra });
+    expect(await runPageMenu(ev("open_link_split", { linkUrl: "https://lens.example/b" }), deps)).toBe(true);
+    expect(await runPageMenu(ev("open_link_split", { linkUrl: "javascript:alert(1)" }), deps)).toBe(true);
+    expect(await runPageMenu(ev("qr_code"), deps)).toBe(true);
+    expect(await runPageMenu(ev("qr_code", { url: "about:blank" }), deps)).toBe(true);
+    expect(await runPageMenu(ev("copied_highlight"), deps)).toBe(true);
+    expect(calls).toEqual(["split https://lens.example/b", `qr ${WEB} Guide`, "flash Link to highlight copied."]);
+    // Without a split handler, the link still opens (in a new tab).
+    const tabOnly: string[] = [];
+    await runPageMenu(ev("open_link_split", { linkUrl: "https://lens.example/c" }), { ...deps, openSplit: undefined, openTab: (u: string) => tabOnly.push(u) });
+    expect(tabOnly).toEqual(["https://lens.example/c"]);
   });
 });

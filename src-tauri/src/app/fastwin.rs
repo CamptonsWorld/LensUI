@@ -19,7 +19,8 @@ use tauri::{PhysicalPosition, PhysicalSize, WebviewWindow};
 mod imp {
     use std::collections::HashMap;
     use std::sync::{Mutex, OnceLock};
-    use windows::Win32::Foundation::{HWND, RECT};
+    use windows::Win32::Foundation::{HWND, POINT, RECT};
+    use windows::Win32::Graphics::Gdi::{ClientToScreen, GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST};
     use windows::Win32::UI::HiDpi::GetDpiForWindow;
     use windows::Win32::UI::WindowsAndMessaging::{
         GetClientRect, GetWindowRect, GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible,
@@ -72,6 +73,19 @@ mod imp {
         unsafe { GetClientRect(h, &mut r) }.ok().map(|_| r)
     }
 
+    /// The client area's top-left on screen.
+    pub(super) fn client_origin(h: HWND) -> Option<(i32, i32)> {
+        let mut p = POINT { x: 0, y: 0 };
+        unsafe { ClientToScreen(h, &mut p) }.as_bool().then_some((p.x, p.y))
+    }
+
+    /// The top-left of the screen the window is mostly on (Windows' own choice, nearest if none).
+    pub(super) fn monitor_origin(h: HWND) -> Option<(i32, i32)> {
+        let hmon = unsafe { MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST) };
+        let mut mi = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+        unsafe { GetMonitorInfoW(hmon, &mut mi) }.as_bool().then_some((mi.rcMonitor.left, mi.rcMonitor.top))
+    }
+
     pub(super) fn visible(h: HWND) -> bool {
         unsafe { IsWindowVisible(h) }.as_bool()
     }
@@ -107,6 +121,10 @@ pub(crate) trait FastWin {
     fn fast_is_visible(&self) -> tauri::Result<bool>;
     fn fast_is_minimized(&self) -> tauri::Result<bool>;
     fn fast_scale_factor(&self) -> tauri::Result<f64>;
+    fn fast_inner_position(&self) -> tauri::Result<PhysicalPosition<i32>>;
+    /// `current_monitor()`: the screen from the display list (reused for [`MONITORS_FOR`]) whose
+    /// top-left matches the one Windows says the window is on.
+    fn fast_current_monitor(&self) -> tauri::Result<Option<tauri::window::Monitor>>;
 }
 
 /// The handle type `fast_hwnd` returns: the same HWND Tauri's `hwnd()` gives on Windows.
@@ -146,6 +164,20 @@ impl FastWin for WebviewWindow {
             None => self.scale_factor(),
         }
     }
+    fn fast_inner_position(&self) -> tauri::Result<PhysicalPosition<i32>> {
+        let (x, y) = imp::client_origin(imp::hwnd(self)?).ok_or_else(failed)?;
+        Ok(PhysicalPosition::new(x, y))
+    }
+    fn fast_current_monitor(&self) -> tauri::Result<Option<tauri::window::Monitor>> {
+        use tauri::Manager as _;
+        let Some((x, y)) = imp::monitor_origin(imp::hwnd(self)?) else { return self.current_monitor() };
+        let all = monitors(self.app_handle())?;
+        match all.into_iter().find(|m| m.position().x == x && m.position().y == y) {
+            Some(m) => Ok(Some(m)),
+            // A screen the reused list doesn't have yet (just plugged in): ask Tauri.
+            None => self.current_monitor(),
+        }
+    }
 }
 
 #[cfg(not(windows))]
@@ -170,6 +202,12 @@ impl FastWin for WebviewWindow {
     }
     fn fast_scale_factor(&self) -> tauri::Result<f64> {
         self.scale_factor()
+    }
+    fn fast_inner_position(&self) -> tauri::Result<PhysicalPosition<i32>> {
+        self.inner_position()
+    }
+    fn fast_current_monitor(&self) -> tauri::Result<Option<tauri::window::Monitor>> {
+        self.current_monitor()
     }
 }
 

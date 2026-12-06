@@ -1,7 +1,8 @@
 // Lens Browser's right-click menu, Lens's side (docs/plans/context-menu.md). The page draws the
 // menu (src-tauri/src/browser/page_menu.js + page_agent.js) and runs what a page can run itself;
 // the rows here need Lens: new tabs, Search the web, Save link / image into Downloads, Copy image,
-// Paste, and the Shelf rows for a link or an image. The AI rows keep their old route (QUICK in
+// Paste, the Shelf rows for a link or an image, Open link in split view and the QR code for this
+// page (docs/plans/find-and-share.md). The AI rows keep their old route (QUICK in
 // BrowserSurface). Back, Forward, Reload and Find arrive as "key" events, Peek at link as "glance".
 import { invoke } from "@tauri-apps/api/core";
 import type { ShelfItemInput } from "../shelf/contract";
@@ -20,6 +21,9 @@ export const PAGE_MENU_ACTIONS = [
   "copy_image",
   "shelf_link",
   "shelf_image",
+  "open_link_split",
+  "qr_code",
+  "copied_highlight",
 ] as const;
 export type PageMenuAction = (typeof PAGE_MENU_ACTIONS)[number];
 
@@ -32,6 +36,10 @@ export interface PageMenuDeps {
   shelfAdd: (item: ShelfItemInput) => Promise<unknown>;
   /** The search engine, `{q}` for the words. */
   searchUrl?: string;
+  /** Opens a web address in a new tab beside the open page (split view). */
+  openSplit?: (url: string) => void;
+  /** Shows the QR code for a page (QrPopover). */
+  showQr?: (url: string, title: string) => void;
 }
 
 const web = (u: string) => /^https?:\/\//i.test(u);
@@ -79,6 +87,16 @@ export async function runPageMenu(ev: MenuEvent, deps: PageMenuDeps): Promise<bo
       await deps
         .shelfAdd({ kind: "text", title: (ev.linkText || ev.linkUrl).slice(0, 80), text: ev.linkUrl, url: ev.linkUrl, source_app: "Lens Browser" })
         .then(() => deps.flash("Link added to Shelf."), fail("add that link"));
+      return true;
+    case "open_link_split":
+      if (web(ev.linkUrl)) (deps.openSplit ?? deps.openTab)(ev.linkUrl);
+      return true;
+    case "qr_code":
+      if (web(ev.url)) deps.showQr?.(ev.url, ev.title);
+      return true;
+    case "copied_highlight":
+      // The page already put the link on the clipboard, inside the click.
+      deps.flash("Link to highlight copied.");
       return true;
     case "shelf_image":
       await deps
