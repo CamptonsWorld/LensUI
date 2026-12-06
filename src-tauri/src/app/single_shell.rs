@@ -81,8 +81,9 @@ fn claim() -> bool {
     } else {
         true
     };
-    // Held until this process ends; Windows releases it then, even after a crash.
-    std::mem::forget(handle);
+    // The handle is never closed: the mutex is held until this process ends, and Windows
+    // releases it then, even after a crash.
+    let _ = handle;
     owned
 }
 
