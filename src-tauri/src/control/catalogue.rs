@@ -69,6 +69,10 @@ pub const RULES: &[Rule] = &[
     r("appSummon", "Summon keys", C::ChangeSettings, K),
     r("dndSchedule", "Do Not Disturb", C::QuickSettings, L),
     r("command", "Command & Shelf", C::ChangeSettings, L),
+    // What rides along with an ask (clipboard, the page, the window) and which AI answers it
+    // decide what leaves the person's hands, so an AI app changing them always asks first.
+    r("command.autoAttach", "Command & Shelf", C::ChangeSettings, K),
+    r("command.providers", "Command & Shelf", C::ChangeSettings, K),
     r("typing", "Typing", C::ChangeSettings, L),
     // Lens Mobile and camera gestures: an AI may tune them, but never switch on remote control or
     // the camera, or widen what a phone may do. `gestures.map` stays tunable: Rust checks every

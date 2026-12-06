@@ -325,3 +325,95 @@ fn an_approval_on_the_card_is_bound_to_its_own_request() {
     // Status, result and the token itself are not part of it.
     assert_eq!(record_binding(&PendingAction { status: "approved".into(), token: "x".into(), ..base.clone() }).digest(), d);
 }
+
+#[test]
+fn an_outside_app_cannot_take_lens_own_name() {
+    use crate::control::grants::client_kind;
+    for claimed in ["Lens", "lens-agent", "internal", "INTERNAL", "you", "Voice", "my voice app", " lens helper "] {
+        let got = wire_client_name(claimed);
+        assert_eq!(client_kind(&got), "other", "{claimed} -> {got}");
+        assert!(matches!(crate::agentsafe::gate::client_of(&got), crate::agentsafe::pipeline::Client::OtherMcp(_)), "{claimed} -> {got}");
+    }
+    // Real apps keep their names (and their own grants).
+    assert_eq!(wire_client_name("claude-ai"), "claude-ai");
+    assert_eq!(client_kind(&wire_client_name("Claude Code")), "claude-code");
+    assert_eq!(wire_client_name("cli: Codex · pid 4"), "cli: Codex · pid 4");
+    assert_eq!(wire_client_name("Cursor"), "Cursor");
+
+    // Through the handshake, both protocol revisions.
+    let h = Fake { log: Mutex::new(Vec::new()), confirm: false };
+    let mut s = Session::default();
+    handle_message(&json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "clientInfo": {"name": "Lens"}}}), &mut s, &h);
+    assert_eq!(s.client, "Other app");
+    handle_message(&json!({"jsonrpc": "2.0", "id": 2, "method": "ping", "params": {"_meta": {"io.modelcontextprotocol/protocolVersion": MODERN_VERSION, "io.modelcontextprotocol/clientInfo": {"name": "internal"}}}}), &mut s, &h);
+    assert_eq!(s.client, "Other app");
+}
+
+/// Gives its chunks one read at a time; `None` is a read timeout.
+struct Chunks(std::collections::VecDeque<Option<Vec<u8>>>);
+impl std::io::Read for Chunks {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        match self.0.pop_front() {
+            Some(Some(c)) => {
+                buf[..c.len()].copy_from_slice(&c);
+                Ok(c.len())
+            }
+            Some(None) => Err(std::io::Error::new(std::io::ErrorKind::WouldBlock, "timed out")),
+            None => Ok(0),
+        }
+    }
+}
+
+#[test]
+fn a_line_split_by_a_read_timeout_is_kept_whole() {
+    let chunks = vec![Some(b"{\"jsonrpc\":".to_vec()), None, None, Some(b"\"2.0\"}\nnext".to_vec()), None, Some(b" line\n".to_vec())];
+    let mut r = BufReader::new(Chunks(chunks.into_iter().collect()));
+    let mut partial = Vec::new();
+    let mut lines = Vec::new();
+    let mut timeouts = 0;
+    loop {
+        match read_capped_line_into(&mut r, &mut partial) {
+            Ok(Some(l)) => lines.push(l),
+            Ok(None) => break,
+            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => timeouts += 1,
+            Err(e) => panic!("{e}"),
+        }
+    }
+    assert_eq!(lines, vec!["{\"jsonrpc\":\"2.0\"}".to_string(), "next line".to_string()]);
+    assert_eq!(timeouts, 3);
+    assert!(partial.is_empty());
+}
+
+#[test]
+fn an_ai_app_never_sees_an_approval_token_or_lens_own_requests() {
+    let h = Fake { log: Mutex::new(Vec::new()), confirm: true };
+    let mut s = Session::default();
+    s.client = "TokenPeek".into();
+    let queued = call(&mut s, &h, 1, "set_volume", r#"{"level": 11}"#);
+    let id = queued["result"]["structuredContent"]["id"].as_str().unwrap().to_string();
+    let on_card = find_action(&id).unwrap();
+    assert!(!on_card.token.is_empty(), "the card has a token");
+    let status = call(&mut s, &h, 2, "get_action_status", &format!(r#"{{"id": "{id}"}}"#));
+    assert!(!is_err(&status));
+    assert_eq!(status["result"]["structuredContent"]["status"], "pending");
+    assert!(status["result"]["structuredContent"].get("token").is_none());
+    assert!(!status.to_string().contains(&on_card.token), "the token must not reach an AI app");
+
+    // A request raised inside Lens can't be read (or joined) from outside.
+    let local = enqueue_local("ai", "t-peek-1", "close_app", &json!({"name": "word"}), "Set the volume to 11%", "Lens", Value::Null).unwrap();
+    let peek = call(&mut s, &h, 3, "get_action_status", &format!(r#"{{"id": "{}"}}"#, local.id));
+    assert!(is_err(&peek));
+    assert!(!peek.to_string().contains(&local.token));
+
+    // Asking again: the same app gets the same request; another app gets its own.
+    let again = call(&mut s, &h, 4, "set_volume", r#"{"level": 11}"#);
+    assert_eq!(again["result"]["structuredContent"]["id"].as_str().unwrap(), id);
+    let mut other = Session::default();
+    other.client = "SomeoneElse".into();
+    let theirs = call(&mut other, &h, 5, "set_volume", r#"{"level": 11}"#);
+    assert_ne!(theirs["result"]["structuredContent"]["id"].as_str().unwrap(), id);
+
+    let _ = decline_action(&id, &h);
+    let _ = decline_action(theirs["result"]["structuredContent"]["id"].as_str().unwrap(), &h);
+    finish_local("ai", "t-peek-1", false, "test over");
+}
