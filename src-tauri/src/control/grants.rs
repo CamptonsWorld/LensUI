@@ -31,10 +31,38 @@ impl Level {
 
 pub const CLIENTS: [&str; 5] = ["claude-desktop", "claude-code", "internal", "voice", "other"];
 
-/// Maps an MCP `clientInfo.name` (or an internal source) to a client kind.
+/// An app that connected without a token Lens gave out. It has no row of its own: it gets the
+/// defaults, nothing saved, and its name ends with [`UNVERIFIED_MARK`].
+pub const UNVERIFIED: &str = "unverified";
+pub const UNVERIFIED_MARK: &str = "(unverified)";
+
+/// The kinds a connected app's token can be for.
+pub const APP_KINDS: [&str; 3] = ["claude-desktop", "claude-code", "other"];
+
+/// One connected AI app. Lens makes the token when the person connects the app; the app's own
+/// config holds it and the bridge shows it on every connection. Grants are saved under `id`,
+/// so they belong to whoever holds the token, not to whoever uses the app's name.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppRecord {
+    pub id: String,
+    pub kind: String,
+    pub token: String,
+    pub created_ms: u64,
+    /// The grants saved under the kind's name (before tokens) were moved to `id` on the app's
+    /// first connection.
+    #[serde(default)]
+    pub carried: bool,
+}
+
+/// Maps a client name to a client kind. Names from outside come through
+/// `win_mcp::Session::wire_name`, which only gives a Claude name to a connection that showed
+/// that app's token.
 pub fn client_kind(name: &str) -> &'static str {
     let n = name.to_lowercase();
-    if n == "internal" || n.starts_with("lens") {
+    if n.trim_end().ends_with(UNVERIFIED_MARK) {
+        UNVERIFIED
+    } else if n == "internal" || n.starts_with("lens") {
         "internal"
     } else if n.contains("voice") {
         "voice"
@@ -53,6 +81,7 @@ pub fn client_label(kind: &str) -> &'static str {
         "claude-code" => "Claude Code",
         "internal" => "Lens assistant",
         "voice" => "Voice",
+        UNVERIFIED => "An unverified app",
         _ => "Other AI apps",
     }
 }
@@ -256,7 +285,12 @@ pub struct Grants {
     /// Same shape, "for this session" (not saved).
     #[serde(skip)]
     pub session: BTreeMap<String, BTreeMap<String, Level>>,
+    /// Connected AI apps and their tokens (one per kind). Never part of a view.
+    #[serde(default)]
+    pub apps: Vec<AppRecord>,
 }
+
+const NOT_VERIFIED: &str = "Lens can't verify that app, so it keeps the standard permissions. Connect it from Lens to change them.";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Decision {
@@ -266,16 +300,93 @@ pub enum Decision {
 }
 
 impl Grants {
+    /// Where a client's grants are kept: the connected app's id once it has connected with its
+    /// token, the kind's name before that (and for Lens's own assistant and voice).
+    fn key(&self, client: &str) -> String {
+        let kind = client_kind(client);
+        self.apps.iter().find(|a| a.kind == kind && a.carried).map(|a| a.id.clone()).unwrap_or_else(|| kind.to_string())
+    }
+
+    /// The token for a kind of app, made on first use. `fresh` gives 64 random hex digits.
+    pub fn token_for(&mut self, kind: &str, now: u64, fresh: &dyn Fn() -> Result<String, String>) -> Result<String, String> {
+        if !APP_KINDS.contains(&kind) {
+            return Err("Unknown kind of app.".into());
+        }
+        if let Some(a) = self.apps.iter().find(|a| a.kind == kind) {
+            return Ok(a.token.clone());
+        }
+        let (token, id) = (fresh()?, fresh()?);
+        if token.len() < 32 || id.len() < 10 {
+            return Err("Couldn't make a token.".into());
+        }
+        self.apps.push(AppRecord { id: format!("app-{}", &id[..10]), kind: kind.to_string(), token: token.clone(), created_ms: now, carried: false });
+        Ok(token)
+    }
+
+    pub fn token_of(&self, kind: &str) -> Option<String> {
+        self.apps.iter().find(|a| a.kind == kind).map(|a| a.token.clone())
+    }
+
+    /// The connected app a token belongs to: (id, kind). Every record is compared in full.
+    pub fn app_for_token(&self, token: &str) -> Option<(String, String)> {
+        let mut found = None;
+        for a in &self.apps {
+            if crate::win_mcp::token_eq(&a.token, token) {
+                found = Some((a.id.clone(), a.kind.clone()));
+            }
+        }
+        found
+    }
+
+    /// An app connected with its token. The first time, the grants and trusts saved under the
+    /// kind's name move to the app's id. Returns true when something changed (save then).
+    pub fn connected(&mut self, id: &str) -> bool {
+        let Some(a) = self.apps.iter_mut().find(|a| a.id == id && !a.carried) else { return false };
+        a.carried = true;
+        let kind = a.kind.clone();
+        if let Some(m) = self.saved.remove(&kind) {
+            self.saved.insert(id.to_string(), m);
+        }
+        if let Some(m) = self.session.remove(&kind) {
+            self.session.insert(id.to_string(), m);
+        }
+        for t in self.trusts.iter_mut().chain(self.run_trusts.iter_mut()).filter(|t| t.client == kind) {
+            t.client = id.to_string();
+        }
+        true
+    }
+
+    /// The person disconnected a kind of app: its token stops working. Their choices go back
+    /// under the kind's name, where only a token Lens gives out next can reach them.
+    pub fn forget_app(&mut self, kind: &str) -> bool {
+        let Some(i) = self.apps.iter().position(|a| a.kind == kind) else { return false };
+        let a = self.apps.remove(i);
+        if let Some(m) = self.saved.remove(&a.id) {
+            self.saved.insert(a.kind.clone(), m);
+        }
+        self.session.remove(&a.id);
+        self.run_trusts.retain(|t| t.client != a.id);
+        for t in self.trusts.iter_mut().filter(|t| t.client == a.id) {
+            t.client = a.kind.clone();
+        }
+        true
+    }
+
     pub fn level(&self, client: &str, cap: Capability) -> Level {
         if cap == Capability::Destructive {
             return Level::Blocked;
         }
         let kind = client_kind(client);
+        if kind == UNVERIFIED {
+            // Nothing saved applies to an app Lens can't tell apart from any other.
+            return default_level("other", cap);
+        }
+        let key = self.key(client);
         let l = self
             .session
-            .get(kind)
+            .get(&key)
             .and_then(|m| m.get(cap.id()))
-            .or_else(|| self.saved.get(kind).and_then(|m| m.get(cap.id())))
+            .or_else(|| self.saved.get(&key).and_then(|m| m.get(cap.id())))
             .copied()
             .unwrap_or_else(|| default_level(kind, cap));
         if cap.always_asks() && l == Level::Allowed {
@@ -293,19 +404,26 @@ impl Grants {
         if cap.always_asks() && level == Level::Allowed {
             return Err(format!("\"{}\" always asks first.", cap.label()));
         }
-        let kind = client_kind(client).to_string();
+        if client_kind(client) == UNVERIFIED {
+            return Err(NOT_VERIFIED.into());
+        }
+        let key = self.key(client);
         let map = if session { &mut self.session } else { &mut self.saved };
-        map.entry(kind).or_default().insert(cap.id().to_string(), level);
+        map.entry(key).or_default().insert(cap.id().to_string(), level);
         Ok(())
     }
 
     /// Saves every capability of `client` at the preset's level (replacing hand-picked grants,
     /// including session ones, so the preset is what actually applies).
     pub fn apply_preset(&mut self, client: &str, preset: Preset) {
-        let kind = client_kind(client).to_string();
-        self.session.remove(&kind);
-        let map: BTreeMap<String, Level> = Capability::ALL.iter().map(|c| (c.id().to_string(), preset.level(&kind, *c))).collect();
-        self.saved.insert(kind, map);
+        let kind = client_kind(client);
+        if kind == UNVERIFIED {
+            return;
+        }
+        let key = self.key(client);
+        self.session.remove(&key);
+        let map: BTreeMap<String, Level> = Capability::ALL.iter().map(|c| (c.id().to_string(), preset.level(kind, *c))).collect();
+        self.saved.insert(key, map);
     }
 
     /// The preset whose levels match this client's effective grants, or `None` (Custom).
@@ -316,9 +434,9 @@ impl Grants {
 
     /// Forgets every grant for a client (back to defaults).
     pub fn revoke(&mut self, client: &str) {
-        let kind = client_kind(client);
-        self.saved.remove(kind);
-        self.session.remove(kind);
+        let key = self.key(client);
+        self.saved.remove(&key);
+        self.session.remove(&key);
     }
 
     /// Adds a site/task trust. Refused for send, pay, delete and destructive.
@@ -326,9 +444,12 @@ impl Grants {
         if !cap.trustable() {
             return Err(format!("\"{}\" always asks each time.", cap.label()));
         }
+        if client_kind(client) == UNVERIFIED {
+            return Err(NOT_VERIFIED.into());
+        }
         let t = SiteTrust {
             id: format!("trust-{}-{}", now % 1_000_000_000, self.trusts.len() + self.run_trusts.len() + 1),
-            client: client_kind(client).to_string(),
+            client: self.key(client),
             capability: cap,
             site: site_of(site),
             label: crate::win_mcp::clean_text(label, 120),
@@ -363,11 +484,14 @@ impl Grants {
         if !cap.trustable() {
             return false;
         }
-        let kind = client_kind(client);
+        if client_kind(client) == UNVERIFIED {
+            return false;
+        }
+        let key = self.key(client);
         let host = site.map(site_of).unwrap_or_default();
         self.active_trusts(now)
             .iter()
-            .any(|t| t.client == kind && t.capability == cap && (t.site.is_empty() || (!host.is_empty() && site_matches(&t.site, &host))))
+            .any(|t| t.client == key && t.capability == cap && (t.site.is_empty() || (!host.is_empty() && site_matches(&t.site, &host))))
     }
 
     /// Like [`Grants::decide`], with site trusts: an Ask-first capability trusted for this site
@@ -389,7 +513,11 @@ impl Grants {
         }
         for c in caps {
             if self.level(client, *c) == Level::Blocked {
-                return Decision::Block(format!("\"{}\" is blocked for {}.", c.label(), client_label(client_kind(client))));
+                let who = match client_kind(client) {
+                    UNVERIFIED => "apps Lens can't verify",
+                    k => client_label(k),
+                };
+                return Decision::Block(format!("\"{}\" is blocked for {}.", c.label(), who));
             }
         }
         if risk == Risk::Confirm || caps.iter().any(|c| self.level(client, *c) == Level::Ask) {
@@ -427,7 +555,18 @@ impl Grants {
 
     /// Grants, trusts and memory policy for the Permissions card.
     pub fn to_full_view(&self, now: u64) -> Value {
-        json!({ "clients": self.to_view(), "trusts": self.active_trusts(now), "memory": self.memory })
+        // A trust kept under a connected app's id is shown under the app's kind, as before.
+        let trusts: Vec<SiteTrust> = self
+            .active_trusts(now)
+            .into_iter()
+            .map(|mut t| {
+                if let Some(a) = self.apps.iter().find(|a| a.id == t.client) {
+                    t.client = a.kind.clone();
+                }
+                t
+            })
+            .collect();
+        json!({ "clients": self.to_view(), "trusts": trusts, "memory": self.memory })
     }
 
     pub fn load(path: &Path) -> Grants {
@@ -440,6 +579,15 @@ impl Grants {
                     m.remove(Capability::Destructive.id());
                 }
                 g.trusts.retain(|t| t.capability.trustable());
+                // One well-formed record per kind; anything else in a hand-edited file is dropped.
+                let mut kinds = Vec::new();
+                g.apps.retain(|a| {
+                    let ok = APP_KINDS.contains(&a.kind.as_str()) && a.token.len() >= 32 && a.id.starts_with("app-") && !kinds.contains(&a.kind);
+                    if ok {
+                        kinds.push(a.kind.clone());
+                    }
+                    ok
+                });
                 g
             })
             .unwrap_or_default()
@@ -500,5 +648,134 @@ mod preset_tests {
         assert_eq!(g.preset_of("claude-desktop"), None);
         // Other clients are untouched.
         assert_eq!(g.preset_of("claude-code"), Some(Preset::AskBeforeChanges));
+    }
+}
+
+#[cfg(test)]
+mod app_tests {
+    use super::*;
+    use std::cell::Cell;
+
+    fn fresh() -> impl Fn() -> Result<String, String> {
+        let n = Cell::new(0u8);
+        move || {
+            n.set(n.get() + 1);
+            Ok(format!("{:02x}", n.get()).repeat(32))
+        }
+    }
+
+    #[test]
+    fn a_token_is_made_once_per_kind_and_only_for_app_kinds() {
+        let mut g = Grants::default();
+        let f = fresh();
+        let t = g.token_for("claude-desktop", 1, &f).unwrap();
+        assert_eq!(t.len(), 64);
+        assert_eq!(g.token_for("claude-desktop", 2, &f).unwrap(), t, "the same token until the app is disconnected");
+        let code = g.token_for("claude-code", 3, &f).unwrap();
+        assert_ne!(code, t);
+        assert_eq!(g.apps.len(), 2);
+        assert!(g.apps.iter().all(|a| a.id.starts_with("app-") && !a.carried));
+        for kind in ["internal", "voice", "unverified", "", "Claude Desktop"] {
+            assert!(g.token_for(kind, 4, &f).is_err(), "{kind}");
+        }
+        assert_eq!(g.app_for_token(&t).unwrap().1, "claude-desktop");
+        assert_eq!(g.app_for_token(&code).unwrap().1, "claude-code");
+        for bad in ["", "nope", &t[..63], &format!("{t}0")] {
+            assert!(g.app_for_token(bad).is_none(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn grants_saved_by_name_move_to_the_token_once() {
+        let mut g = Grants::default();
+        g.apply_preset("claude-desktop", Preset::TrustedWithUndo);
+        g.set("claude-desktop", Capability::LaunchApps, Level::Allowed, true).unwrap();
+        g.trust("claude-desktop", Capability::TypeText, "reserve.example", "fill fields", TrustSpan::Always, 10).unwrap();
+        let t = g.token_for("claude-desktop", 20, &fresh()).unwrap();
+        // Issued, not yet connected: still under the name, so Settings shows the same thing.
+        assert!(g.saved.contains_key("claude-desktop"));
+        let (id, kind) = g.app_for_token(&t).unwrap();
+        assert_eq!(kind, "claude-desktop");
+        assert!(g.connected(&id), "first connection carries the grants over");
+        assert!(!g.connected(&id), "only once");
+        assert!(!g.saved.contains_key("claude-desktop") && g.saved.contains_key(&id));
+        assert!(g.session.contains_key(&id));
+        assert_eq!(g.trusts[0].client, id);
+        // Same answers as before for the verified app, and Settings edits land on the id.
+        assert_eq!(g.preset_of("Claude Desktop"), Some(Preset::TrustedWithUndo));
+        assert_eq!(g.decide_at("Claude Desktop", &[Capability::TypeText], Risk::Low, Some("https://reserve.example/x"), 30), Decision::Run);
+        g.set("claude-desktop", Capability::ChangeLook, Level::Blocked, false).unwrap();
+        assert_eq!(g.saved[&id]["change_look"], Level::Blocked);
+        assert!(!g.saved.contains_key("claude-desktop"));
+        // The view names the kind, never the id or the token.
+        let view = g.to_full_view(30).to_string();
+        assert!(view.contains("\"client\":\"claude-desktop\"") && !view.contains(&id) && !view.contains(&t));
+        // Other kinds are untouched.
+        assert_eq!(g.preset_of("claude-code"), Some(Preset::AskBeforeChanges));
+    }
+
+    #[test]
+    fn an_app_without_the_token_gets_nothing_of_the_named_app() {
+        let mut g = Grants::default();
+        let t = g.token_for("claude-code", 1, &fresh()).unwrap();
+        let id = g.app_for_token(&t).unwrap().0;
+        g.connected(&id);
+        g.apply_preset("claude-code", Preset::TrustedWithUndo);
+        g.apply_preset("other", Preset::TrustedWithUndo);
+        g.trust("claude-code", Capability::Browse, "", "open pages", TrustSpan::Always, 5).unwrap();
+        assert_eq!(g.level("Claude Code", Capability::ChangeLook), Level::Allowed);
+        // What win_mcp names a connection that showed no token, whatever it called itself.
+        for spoof in ["Other app (unverified)", "Cursor (unverified)", "claude-code (unverified)", "Claude Code (Unverified) "] {
+            assert_eq!(client_kind(spoof), UNVERIFIED, "{spoof}");
+            for c in Capability::ALL {
+                assert_eq!(g.level(spoof, c), Grants::default().level("other", c), "{spoof} {c:?}");
+            }
+            assert_eq!(g.decide_at(spoof, &[Capability::Browse], Risk::Low, Some("https://a.example"), 6), Decision::Ask);
+            assert!(g.set(spoof, Capability::ChangeLook, Level::Allowed, true).is_err());
+            assert!(g.trust(spoof, Capability::Browse, "", "x", TrustSpan::Run, 7).is_err());
+            let before = g.clone();
+            g.apply_preset(spoof, Preset::TrustedWithUndo);
+            g.revoke(spoof);
+            assert_eq!(g, before, "{spoof}");
+        }
+    }
+
+    #[test]
+    fn disconnecting_ends_the_token_and_keeps_the_choices_for_the_next_one() {
+        let mut g = Grants::default();
+        let f = fresh();
+        let t = g.token_for("claude-desktop", 1, &f).unwrap();
+        let id = g.app_for_token(&t).unwrap().0;
+        g.connected(&id);
+        g.apply_preset("claude-desktop", Preset::LookOnly);
+        assert!(g.forget_app("claude-desktop"));
+        assert!(g.app_for_token(&t).is_none(), "the old token no longer opens anything");
+        assert!(g.saved.contains_key("claude-desktop") && !g.saved.contains_key(&id));
+        let t2 = g.token_for("claude-desktop", 2, &f).unwrap();
+        assert_ne!(t2, t);
+        let id2 = g.app_for_token(&t2).unwrap().0;
+        assert!(g.connected(&id2));
+        assert_eq!(g.preset_of("Claude Desktop"), Some(Preset::LookOnly));
+    }
+
+    #[test]
+    fn the_file_keeps_tokens_and_drops_malformed_records() {
+        let dir = std::env::temp_dir().join(format!("lens-grants-apps-{}", std::process::id()));
+        let path = dir.join("grants.json");
+        let mut g = Grants::default();
+        let t = g.token_for("other", 1, &fresh()).unwrap();
+        g.apps.push(AppRecord { id: "app-dup".into(), kind: "other".into(), token: "f".repeat(64), created_ms: 2, carried: true });
+        g.apps.push(AppRecord { id: "app-x".into(), kind: "internal".into(), token: "e".repeat(64), created_ms: 2, carried: true });
+        g.apps.push(AppRecord { id: "app-y".into(), kind: "claude-code".into(), token: "short".into(), created_ms: 2, carried: true });
+        g.save(&path).unwrap();
+        let back = Grants::load(&path);
+        assert_eq!(back.apps.len(), 1);
+        assert_eq!(back.token_of("other").as_deref(), Some(t.as_str()));
+        // A grants file from before tokens loads as it did.
+        std::fs::write(&path, r#"{"saved":{"claude-desktop":{"change_look":"allowed"}}}"#).unwrap();
+        let old = Grants::load(&path);
+        assert!(old.apps.is_empty());
+        assert_eq!(old.level("claude-desktop", Capability::ChangeLook), Level::Allowed);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

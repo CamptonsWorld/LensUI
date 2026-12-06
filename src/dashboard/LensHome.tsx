@@ -4,9 +4,9 @@
 // is one component so Lens Browser's new tab can show the same Home ("One shared Home, two
 // windows", Campton 2026-12-05). The host passes the data and the actions; nothing here calls Lens.
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Globe, House, LayoutGrid, Plus, Search, Settings, Shapes, ShoppingBag, X } from "lucide-react";
+import { ArrowUp, Globe, House, LayoutGrid, Plus, Search, Settings, Shapes, ShoppingBag, X } from "lucide-react";
 import { LensMark } from "../presence/LensMark";
-import { glide, swapDirection, swapIn } from "../ui/motion";
+import { staggerIn, swapDirection, swapIn } from "../ui/motion";
 import { WIDGETS } from "../deskwidgets/Widgets";
 import { STORE_SECTIONS, type StoreSectionId } from "../store/sections";
 import { ContextStrip } from "./ContextStrip";
@@ -100,9 +100,9 @@ export const LensHome: React.FC<LensHomeProps> = (p) => {
     if (from !== to) swapIn(main.current, swapDirection(from, to));
   }, [p.section]);
 
-  // Each open, the page rises in once (nothing remounts, so widgets keep their state).
+  // Each open, the cards rise in one after another (nothing remounts, so widgets keep their state).
   useEffect(() => {
-    if (p.seq) glide(main.current, { y: 8, opacity: 0 }, { y: 0, opacity: 1 }, { duration: "base" });
+    if (p.seq && main.current) staggerIn(main.current.querySelectorAll("[data-enter]"), { y: 10, opacity: 0 });
   }, [p.seq]);
 
   const go = (s: HomeSection) => p.onSection(s);
@@ -136,16 +136,11 @@ export const LensHome: React.FC<LensHomeProps> = (p) => {
 
   return (
     <div className="lnh" data-section={p.section}>
-      <nav className="lnh-rail" aria-label="Dashboard">
+      <nav className="lnh-rail" aria-label="Dashboard" data-guide-id="dashboard.rail">
         <div className="lnh-brand">
           <LensMark size={36} className="lnh-orb" />
           <span className="lnh-word">Lens</span>
         </div>
-
-        <button type="button" className="lens-pill-input lnh-ask mdh-ask" onClick={p.onAsk} aria-label="Ask Lens">
-          <Search size={15} strokeWidth={2.4} aria-hidden="true" />
-          <span>Ask Lens</span>
-        </button>
 
         <div className="lnh-nav" role="tablist" aria-orientation="vertical" onKeyDown={onRailKey}>
           {HOME_SECTIONS.map((s) => {
@@ -188,7 +183,7 @@ export const LensHome: React.FC<LensHomeProps> = (p) => {
           </div>
         )}
 
-        <div className="lnh-foot">
+        <div className="lnh-foot" data-guide-id="dashboard.foot">
           <button type="button" className="lnh-tab" data-weight="medium" onClick={p.onBrowser}>
             <Globe size={17} strokeWidth={2.3} aria-hidden={true} />
             <span>Lens Browser</span>
@@ -202,26 +197,41 @@ export const LensHome: React.FC<LensHomeProps> = (p) => {
 
       <main ref={main} className="lnh-main" aria-labelledby="lnh-title">
         {p.onClose && (
-          <button type="button" className="lens-raised lnh-close mdb-close" data-weight="medium" aria-label="Close the Dashboard" onClick={p.onClose}>
-            <X size={16} strokeWidth={2.6} aria-hidden="true" />
-          </button>
+          <div className="lnh-close-dock">
+            <button type="button" className="lens-raised lnh-close mdb-close" data-weight="medium" aria-label="Close the Dashboard" onClick={p.onClose}>
+              <X size={16} strokeWidth={2.6} aria-hidden="true" />
+            </button>
+          </div>
         )}
 
         {p.section === "home" && (
-          <div className="lnh-page">
-            <header className="lnh-hero">
-              <h1 id="lnh-title" className="lnh-time">{heroTime(p.now)}</h1>
-              <p className="lnh-date">{heroDate(p.now)}</p>
-              <ContextStrip items={p.strip ?? []} />
+          <div className="lnh-page lnh-home">
+            <header className="lnh-hero lnh-card" data-enter="">
+              <span className="lnh-hero-light" aria-hidden="true" />
+              <div className="lnh-hero-when">
+                <h1 id="lnh-title" className="lnh-time">{heroTime(p.now)}</h1>
+                <span className="lnh-hero-rule" aria-hidden="true" />
+                <div className="lnh-hero-lines">
+                  <p className="lnh-date">{heroDate(p.now)}</p>
+                  <ContextStrip items={p.strip ?? []} />
+                </div>
+              </div>
+              <button type="button" className="lens-pill-input lnh-ask mdh-ask" data-guide-id="dashboard.ask" onClick={p.onAsk} aria-label="Ask Lens">
+                <Search size={16} strokeWidth={2.4} aria-hidden="true" />
+                <span className="lnh-ask-text">Ask Lens anything</span>
+                <span className="lnh-ask-go" aria-hidden="true">
+                  <ArrowUp size={15} strokeWidth={2.8} />
+                </span>
+              </button>
             </header>
 
-            <section className="lnh-section" aria-labelledby="lnh-h-widgets">
+            <section className="lnh-section" aria-labelledby="lnh-h-widgets" data-enter="" data-guide-id="dashboard.widgets">
               <Head id="lnh-h-widgets" title="Widgets">{addWidgets}</Head>
               <WidgetGrid preview={p.preview} />
               {p.pluginWidgets && <div className="lnh-plugins">{p.pluginWidgets}</div>}
             </section>
 
-            <section className="lnh-section" aria-labelledby="lnh-h-apps">
+            <section className="lnh-section lnh-card lnh-apps-card" aria-labelledby="lnh-h-apps" data-enter="" data-guide-id="dashboard.apps">
               <Head id="lnh-h-apps" title="Apps">
                 {p.apps.length > HOME_APPS_SHOWN && (
                   <button type="button" className="lens-raised is-small" data-weight="light" onClick={() => go("apps")}>
@@ -234,7 +244,7 @@ export const LensHome: React.FC<LensHomeProps> = (p) => {
             </section>
 
             {p.lanes && (
-              <section className="lnh-section lnh-lanes" aria-labelledby="lnh-h-today">
+              <section className="lnh-section lnh-lanes" aria-labelledby="lnh-h-today" data-enter="">
                 <Head id="lnh-h-today" title="Today on this PC" />
                 {p.lanes}
               </section>

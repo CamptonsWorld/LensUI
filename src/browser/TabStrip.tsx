@@ -3,13 +3,16 @@
 // between tabs (roving focus), Enter or Space opens, Delete closes. Folders are a chip that opens
 // a list; the active space is a chip too. While a list is open the page hides (onPopover), since
 // the native page draws above the frame.
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useHold } from "./NewLauncher";
+import { dragFromBare, isBareTabSpace } from "./bareDrag";
 import { ChevronDown, Columns2, Folder as FolderIcon, Plus, X } from "lucide-react";
 import type { BrowserState, Tab } from "./api";
 import { avatar, hostOf, tabLabel } from "./model";
 import { Avatar, spaceLabel } from "./Sidebar";
 import { stripKey, type TabStyle } from "./tabModes";
+import { domOrder, pickHow } from "./tabSelect";
+import { volumeMark } from "./tabTools";
 
 export interface StripProps {
   /** Drawn last in the strip: the window's traffic lights when the strip is the top row. */
@@ -35,6 +38,10 @@ export interface StripProps {
   onPopover?(open: boolean): void;
   /** A tab started (id) or stopped (null) being dragged (split view drop zones). */
   onDragTab?(id: string | null): void;
+  /** Tabs picked with Ctrl+click or Shift+click (docs/plans/tab-tools.md). */
+  picked?: string[];
+  /** Ctrl+click (toggle) or Shift+click (range) on a tab; `order` is the tabs as drawn. */
+  onPick?(id: string, how: "toggle" | "range", order: string[]): void;
 }
 
 /** Tabs of the active space in strip order: pinned first, loose tabs, then folder chips. */
@@ -55,6 +62,7 @@ export function TabStrip(p: StripProps) {
   const ref = useRef<HTMLDivElement>(null);
   const holdFns = useHold((el) => p.onNewHold?.(el));
   const hold = p.onNewHold ? holdFns : {};
+  const bareDrag = useMemo(() => dragFromBare(isBareTabSpace), []);
   // A full row scrolls (wheel or trackpad) and keeps the open tab in view.
   const rowRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -82,7 +90,7 @@ export function TabStrip(p: StripProps) {
   };
 
   return (
-    <div className={`lb-strip lb-strip-${p.style}`} ref={ref} data-tauri-drag-region={p.style === "curved" || p.style === "joined" ? true : undefined}>
+    <div className={`lb-strip lb-strip-${p.style}`} ref={ref} data-tauri-drag-region={p.style === "curved" || p.style === "joined" ? true : undefined} {...bareDrag}>
       {s.spaces.length > 1 && !p.withPane ? (
         <div className="lb-strip-pop-wrap">
           <button className="lb-strip-chip" data-weight="light" aria-haspopup="menu" aria-expanded={open === "spaces"} aria-label={`Space: ${spaceLabel(space?.name)}. Switch space`} onClick={() => setOpen(open === "spaces" ? null : "spaces")}>
@@ -123,19 +131,26 @@ export function TabStrip(p: StripProps) {
           }
           const label = tabLabel(t);
           const compactIcon = (iconOnly || t.pinned) && !active;
+          const picked = !!p.picked?.includes(t.id);
+          const vol = volumeMark(t);
           return (
             <div
               key={t.id}
               role="tab"
               data-tab-id={t.id}
               aria-selected={active}
-              aria-label={`${label}${t.pinned ? ", pinned" : ""}${t.life === "sleeping" ? ", sleeping" : ""}${splitIds.has(t.id) ? ", in split view" : ""}`}
+              aria-label={`${label}${picked ? ", selected" : ""}${t.pinned ? ", pinned" : ""}${t.life === "sleeping" ? ", sleeping" : ""}${splitIds.has(t.id) ? ", in split view" : ""}${vol ? `, volume ${vol}` : ""}`}
+              data-picked={picked || undefined}
               tabIndex={active ? 0 : -1}
               draggable
               data-weight="light"
               style={{ "--lb-tab-hue": avatar(t.url, t.title).hue } as React.CSSProperties}
-              className={`lb-stab${active ? " is-active" : ""}${t.life === "sleeping" ? " is-sleeping" : ""}${compactIcon ? " is-icon" : ""}${t.pinned ? " is-pinned" : ""}${splitIds.has(t.id) ? " is-split" : ""}`}
-              onClick={() => p.onActivate(t.id)}
+              className={`lb-stab${active ? " is-active" : ""}${picked ? " is-picked" : ""}${t.life === "sleeping" ? " is-sleeping" : ""}${compactIcon ? " is-icon" : ""}${t.pinned ? " is-pinned" : ""}${splitIds.has(t.id) ? " is-split" : ""}`}
+              onClick={(e) => {
+                const how = pickHow(e);
+                if (how !== "plain" && p.onPick) { e.preventDefault(); p.onPick(t.id, how, domOrder(rowRef.current)); return; }
+                p.onActivate(t.id);
+              }}
               onAuxClick={(e) => e.button === 1 && p.onClose(t.id)}
               onKeyDown={(e) => onKey(e, t, i)}
               onDragStart={(e) => { e.dataTransfer.setData("text/lens-tab", t.id); p.onDragTab?.(t.id); }}
@@ -149,6 +164,7 @@ export function TabStrip(p: StripProps) {
               <Avatar url={t.url} title={t.title} size={14} />
               {compactIcon ? null : <span className="lb-tab-title">{label || hostOf(t.url)}</span>}
               {splitIds.has(t.id) && !compactIcon ? <Columns2 size={11} className="lb-dim" aria-hidden /> : null}
+              {vol && !compactIcon ? <span className="lb-tab-vol lb-mono" aria-hidden>{vol}</span> : null}
               {t.badge === "approve" && p.ai && !compactIcon ? <span className="lb-pill">approve</span> : null}
               {compactIcon || t.pinned ? null : (
                 <button className="lb-icon-btn sm lb-tab-x" data-weight="medium" tabIndex={-1} aria-label={`Close ${label}`} onClick={(e) => { e.stopPropagation(); p.onClose(t.id); }}><X size={11} /></button>

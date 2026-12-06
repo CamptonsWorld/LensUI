@@ -220,8 +220,10 @@ See `scripts/ai/README.md` for `lens-ask.ps1` (pipe text in), the AutoHotkey v2 
 **Claude Desktop.** Settings › Connections › *Connect Claude Desktop…* finds the config file. It tries `%APPDATA%\Claude\claude_desktop_config.json`, or the Store install's `…\Packages\Claude_*\LocalCache\Roaming\Claude\…`. It then shows a diff of the one change:
 
 ```json
-"lens-ui": { "args": ["--mcp-stdio"], "command": "C:\\…\\lens-ui.exe" }
+"lens-ui": { "args": ["--mcp-stdio", "--app", "<token>"], "command": "C:\\…\\lens-ui.exe" }
 ```
+
+The token is Claude Desktop's own: Lens makes it on the first Connect, and what Claude Desktop may do follows it (docs/MCP.md, "One token per app"). An entry from before tokens shows **Fix** on the card; press it once.
 
 The edit is surgical:
 
@@ -234,8 +236,10 @@ The edit is surgical:
 **Claude Code.** The card shows a ready-to-copy command:
 
 ```
-claude mcp add --scope user lens-ui -- "C:\…\lens-ui.exe" --mcp-stdio
+claude mcp add --scope user lens-ui -- "C:\…\lens-ui.exe" --mcp-stdio --app <token>
 ```
+
+Connect runs it for you (it takes out an older entry first, so pressing it again is how an old connection gets its token).
 
 Claude can only reach Lens while **AI Apps › Allow AI apps to connect** is on. That is the existing MCP server and its own approval rules.
 

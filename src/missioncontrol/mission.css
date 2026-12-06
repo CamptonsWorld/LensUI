@@ -992,3 +992,42 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ── Feedback: Claude's verdicts, agree or overrule (pages/Bugs.tsx, model/verdict.ts) ─────── */
+.mc-count {
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 5px;
+  font-size: 10px;
+  background: rgb(var(--lens-ink) / 0.1);
+}
+.mc-fb-empty {
+  padding: 32px 4px;
+}
+.mc-fb-body {
+  white-space: pre-wrap;
+  color: var(--lens-fg-secondary);
+}
+.mc-fb-verdict {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--lens-border);
+  background: rgb(var(--lens-ink) / 0.04);
+}
+.mc-fb-verdict.is-approved {
+  border-color: color-mix(in srgb, var(--lens-positive) 35%, transparent);
+}
+.mc-fb-verdict.is-declined {
+  border-color: color-mix(in srgb, var(--lens-danger) 35%, transparent);
+}
+.mc-fb-verdict-h {
+  margin: 0 0 4px;
+  font-weight: 600;
+  color: var(--lens-fg);
+}
+.mc-fb .mc-link {
+  display: inline-block;
+  margin-top: 12px;
+  color: var(--lens-link);
+}

@@ -1,14 +1,15 @@
 //! Theme, config, window-rule, folder-icon and .lenstheme commands.
 
+use crate::app::fastwin::FastWin as _;
 use crate::*;
 
 #[tauri::command]
-pub(crate) fn get_config(state: State<AppState>) -> LensConfig {
-    let mut guard = state.config.lock().unwrap_or_else(|e| e.into_inner());
-    if config::merge_windows_taskbar_pins(&mut guard) {
-        let _ = save_config(&guard);
+pub(crate) fn get_config() -> LensConfig {
+    if let Some(merged) = config::update_if(config::merge_windows_taskbar_pins) {
+        config::queue_config_save(merged.clone());
+        return (*merged).clone();
     }
-    guard.clone()
+    (*config::snapshot()).clone()
 }
 
 /// Applies the theme to Windows. Queued and coalesced (see `app::theme_apply`): window frames update
@@ -126,14 +127,20 @@ pub(crate) fn apply_system_wide(cfg: &LensConfig, write_win_accent: bool, epoch:
     }
 }
 
+/// Saves the whole settings. Applies them in memory and to Lens at once; the disk write follows
+/// on the save thread (config_store), so the window that saved never waits on the disk.
 #[tauri::command]
-pub(crate) fn save_config_cmd(
-    app: AppHandle,
-    state: State<AppState>,
-    new_config: LensConfig,
-) -> Result<(), String> {
+pub(crate) fn save_config_cmd(app: AppHandle, new_config: LensConfig) -> Result<(), String> {
+    apply_config(&app, new_config);
+    Ok(())
+}
+
+/// What a settings save changes: Lens follows the new values, the snapshot is published, the
+/// write is queued and every window hears `lens://config-updated`. Returns the saved settings.
+pub(crate) fn apply_config(app: &AppHandle, new_config: LensConfig) -> std::sync::Arc<LensConfig> {
+    let app = app.clone();
     let mut new_config = new_config;
-    let prev_config = state.config.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let prev_config = config::snapshot();
     // Development builds can't start with Windows (B-21): keep the switch off and say why.
     let startup_blocked = if new_config.func.run_on_startup && !prev_config.func.run_on_startup {
         crate::app::autostart_guard::startup_block_reason()
@@ -153,7 +160,6 @@ pub(crate) fn save_config_cmd(
     {
         new_config.dock.pins_user_ordered = true;
     }
-    save_config(&new_config)?;
     crate::app::integration::on_config_saved(&app, &prev_config, &new_config);
     crate::commands::dashboard::on_flag_changed(&app, prev_config.magic_waves.dashboard, new_config.magic_waves.dashboard);
     crate::commands::desktop_widgets::on_flag_changed(&app, prev_config.magic_waves.desktop_widgets, new_config.magic_waves.desktop_widgets);
@@ -233,7 +239,7 @@ pub(crate) fn save_config_cmd(
         crate::commands::shell::sync_app_summon(&app, &new_config.app_summon);
     }
     if prev_config.func.target_monitor != new_config.func.target_monitor {
-        sync_wallpaper(&app);
+        crate::commands::wallpaper::sync_wallpaper_soon(&app);
     }
     if prev_config.mcp.enabled != new_config.mcp.enabled {
         sync_mcp_server(&app, new_config.mcp.enabled);
@@ -264,12 +270,10 @@ pub(crate) fn save_config_cmd(
         win_caption_engine::set_caption_engine_config(&new_config.window_controls, new_config.theme.border_radius);
     }
 
-    {
-        let mut guard = state.config.lock().unwrap_or_else(|e| e.into_inner());
-        *guard = new_config.clone();
-    }
-    let _ = app.emit("lens://config-updated", &new_config);
-    Ok(())
+    let saved = config::replace(new_config);
+    config::queue_config_save(saved.clone());
+    let _ = app.emit("lens://config-updated", &*saved);
+    saved
 }
 
 /// Saves one window's changes to the settings: `patch` holds only the fields that window changed
@@ -278,21 +282,17 @@ pub(crate) fn save_config_cmd(
 #[tauri::command]
 pub(crate) fn save_config_patch_cmd(
     app: AppHandle,
-    state: State<AppState>,
     patch: serde_json::Value,
 ) -> Result<LensConfig, String> {
-    let current = state.config.lock().unwrap_or_else(|e| e.into_inner()).clone();
-    let next = config::apply_patch(&current, &patch)?;
-    save_config_cmd(app, state.clone(), next)?;
-    let saved = state.config.lock().unwrap_or_else(|e| e.into_inner()).clone();
-    Ok(saved)
+    let next = config::apply_patch(&config::snapshot(), &patch)?;
+    Ok((*apply_config(&app, next)).clone())
 }
 
 /// The experimental in-app styling hook: whether its switch is on and whether it is installed
 /// right now (it is kept out while a protected game or a fullscreen app is running).
 #[tauri::command]
-pub(crate) fn legacy_hook_status(state: State<AppState>) -> serde_json::Value {
-    let wanted = state.config.lock().unwrap_or_else(|e| e.into_inner()).func.injected_hook;
+pub(crate) fn legacy_hook_status() -> serde_json::Value {
+    let wanted = config::snapshot().func.injected_hook;
     serde_json::json!({ "wanted": wanted, "installed": win_dwm_engine::hook_installed() })
 }
 
@@ -304,12 +304,17 @@ pub(crate) fn get_windows_theme() -> WindowsThemeInfo {
 // Off the main thread: it tells every open window the colours changed and waits for them (Fable pass A1).
 #[tauri::command(async)]
 pub(crate) fn set_windows_titlebar_accent_cmd(enabled: bool) -> Result<(), String> {
-    set_windows_native_titlebar_accent(enabled)
+    crate::blocking::block_here(|| {
+        set_windows_native_titlebar_accent(enabled)
+    })
 }
 
-#[tauri::command]
+// Off the main thread: it looks for files on disk, and one slow look held every Lens window for 21 s.
+#[tauri::command(async)]
 pub(crate) fn get_windhawk_status_cmd() -> WindhawkStatus {
-    get_windhawk_status()
+    crate::blocking::block_here(|| {
+        get_windhawk_status()
+    })
 }
 
 #[tauri::command]
@@ -337,123 +342,131 @@ pub(crate) fn sync_windhawk_mod_cmd(
 #[tauri::command(async)]
 pub(crate) fn apply_folder_theme_cmd(
     app: AppHandle,
-    state: State<AppState>,
     folder_path: String,
     theme: String,
     accent_hex: String,
 ) -> Result<(), String> {
-    apply_folder_theme(&folder_path, &theme, &accent_hex)?;
-    let mut cfg = state.config.lock().unwrap_or_else(|e| e.into_inner()).clone();
-    cfg.styled_folders
-        .retain(|r| !r.path.eq_ignore_ascii_case(&folder_path));
-    cfg.styled_folders.push(config::StyledFolderRecord {
-        path: folder_path,
-        theme,
-    });
-    save_config(&cfg)?;
-    *state.config.lock().unwrap_or_else(|e| e.into_inner()) = cfg.clone();
-    let _ = app.emit("lens://config-updated", &cfg);
-    Ok(())
+    crate::blocking::block_here(|| {
+        apply_folder_theme(&folder_path, &theme, &accent_hex)?;
+        let mut cfg = (*config::snapshot()).clone();
+        cfg.styled_folders
+            .retain(|r| !r.path.eq_ignore_ascii_case(&folder_path));
+        cfg.styled_folders.push(config::StyledFolderRecord {
+            path: folder_path,
+            theme,
+        });
+        let cfg = config::replace(cfg);
+        config::queue_config_save(cfg.clone());
+        let _ = app.emit("lens://config-updated", &*cfg);
+        Ok(())
+    })
 }
 
 // Off the main thread: this waits on other programs or the disk (Fable pass A1).
 #[tauri::command(async)]
 pub(crate) fn revert_folder_theme_cmd(
     app: AppHandle,
-    state: State<AppState>,
     folder_path: String,
 ) -> Result<(), String> {
-    revert_folder_theme(&folder_path)?;
-    let mut cfg = state.config.lock().unwrap_or_else(|e| e.into_inner()).clone();
-    cfg.styled_folders
-        .retain(|r| !r.path.eq_ignore_ascii_case(&folder_path));
-    save_config(&cfg)?;
-    *state.config.lock().unwrap_or_else(|e| e.into_inner()) = cfg.clone();
-    let _ = app.emit("lens://config-updated", &cfg);
-    Ok(())
+    crate::blocking::block_here(|| {
+        revert_folder_theme(&folder_path)?;
+        let mut cfg = (*config::snapshot()).clone();
+        cfg.styled_folders
+            .retain(|r| !r.path.eq_ignore_ascii_case(&folder_path));
+        let cfg = config::replace(cfg);
+        config::queue_config_save(cfg.clone());
+        let _ = app.emit("lens://config-updated", &*cfg);
+        Ok(())
+    })
 }
 
 // Off the main thread: this waits on other programs or the disk (Fable pass A1).
 #[tauri::command(async)]
 pub(crate) fn apply_global_folder_theme_cmd(
     app: AppHandle,
-    state: State<AppState>,
     theme: String,
     accent_hex: String,
 ) -> Result<(), String> {
-    apply_global_explorer_folder_theme(&theme, &accent_hex)?;
-    let mut cfg = state.config.lock().unwrap_or_else(|e| e.into_inner()).clone();
-    cfg.folder_style.theme = theme;
-    cfg.folder_style.global_explorer_override = true;
-    save_config(&cfg)?;
-    *state.config.lock().unwrap_or_else(|e| e.into_inner()) = cfg.clone();
-    let _ = app.emit("lens://config-updated", &cfg);
-    Ok(())
+    crate::blocking::block_here(|| {
+        apply_global_explorer_folder_theme(&theme, &accent_hex)?;
+        let mut cfg = (*config::snapshot()).clone();
+        cfg.folder_style.theme = theme;
+        cfg.folder_style.global_explorer_override = true;
+        let cfg = config::replace(cfg);
+        config::queue_config_save(cfg.clone());
+        let _ = app.emit("lens://config-updated", &*cfg);
+        Ok(())
+    })
 }
 
 // Off the main thread: this waits on other programs or the disk (Fable pass A1).
 #[tauri::command(async)]
 pub(crate) fn revert_global_folder_theme_cmd(
     app: AppHandle,
-    state: State<AppState>,
 ) -> Result<(), String> {
-    revert_global_explorer_folder_theme()?;
-    let mut cfg = state.config.lock().unwrap_or_else(|e| e.into_inner()).clone();
-    cfg.folder_style.global_explorer_override = false;
-    save_config(&cfg)?;
-    *state.config.lock().unwrap_or_else(|e| e.into_inner()) = cfg.clone();
-    let _ = app.emit("lens://config-updated", &cfg);
-    Ok(())
+    crate::blocking::block_here(|| {
+        revert_global_explorer_folder_theme()?;
+        let mut cfg = (*config::snapshot()).clone();
+        cfg.folder_style.global_explorer_override = false;
+        let cfg = config::replace(cfg);
+        config::queue_config_save(cfg.clone());
+        let _ = app.emit("lens://config-updated", &*cfg);
+        Ok(())
+    })
 }
 
 // Off the main thread: this waits on other programs or the disk (Fable pass A1).
 #[tauri::command(async)]
 pub(crate) fn apply_all_user_folders_cmd(
     app: AppHandle,
-    state: State<AppState>,
     theme: String,
     accent_hex: String,
 ) -> Result<usize, String> {
-    let folders = user_core_folders();
-    let mut cfg = state.config.lock().unwrap_or_else(|e| e.into_inner()).clone();
-    let mut count = 0;
-    for folder in folders {
-        if apply_folder_theme(&folder, &theme, &accent_hex).is_ok() {
-            cfg.styled_folders
-                .retain(|r| !r.path.eq_ignore_ascii_case(&folder));
-            cfg.styled_folders.push(config::StyledFolderRecord {
-                path: folder,
-                theme: theme.clone(),
-            });
-            count += 1;
+    crate::blocking::block_here(|| {
+        let folders = user_core_folders();
+        let mut cfg = (*config::snapshot()).clone();
+        let mut count = 0;
+        for folder in folders {
+            if apply_folder_theme(&folder, &theme, &accent_hex).is_ok() {
+                cfg.styled_folders
+                    .retain(|r| !r.path.eq_ignore_ascii_case(&folder));
+                cfg.styled_folders.push(config::StyledFolderRecord {
+                    path: folder,
+                    theme: theme.clone(),
+                });
+                count += 1;
+            }
         }
-    }
-    save_config(&cfg)?;
-    *state.config.lock().unwrap_or_else(|e| e.into_inner()) = cfg.clone();
-    let _ = app.emit("lens://config-updated", &cfg);
-    Ok(count)
+        let cfg = config::replace(cfg);
+        config::queue_config_save(cfg.clone());
+        let _ = app.emit("lens://config-updated", &*cfg);
+        Ok(count)
+    })
 }
 
 // Off the main thread: this waits on other programs or the disk (Fable pass A1).
 #[tauri::command(async)]
 pub(crate) fn revert_all_user_folders_cmd(
     app: AppHandle,
-    state: State<AppState>,
 ) -> Result<(), String> {
-    let mut cfg = state.config.lock().unwrap_or_else(|e| e.into_inner()).clone();
-    for rec in &cfg.styled_folders {
-        let _ = revert_folder_theme(&rec.path);
-    }
-    cfg.styled_folders.clear();
-    save_config(&cfg)?;
-    *state.config.lock().unwrap_or_else(|e| e.into_inner()) = cfg.clone();
-    let _ = app.emit("lens://config-updated", &cfg);
-    Ok(())
+    crate::blocking::block_here(|| {
+        let mut cfg = (*config::snapshot()).clone();
+        for rec in &cfg.styled_folders {
+            let _ = revert_folder_theme(&rec.path);
+        }
+        cfg.styled_folders.clear();
+        let cfg = config::replace(cfg);
+        config::queue_config_save(cfg.clone());
+        let _ = app.emit("lens://config-updated", &*cfg);
+        Ok(())
+    })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn list_theme_files_cmd() -> Vec<win_themes::ThemeFileInfo> {
-    win_themes::list_theme_files()
+    crate::blocking::block_here(|| {
+        win_themes::list_theme_files()
+    })
 }
 
 #[tauri::command]
@@ -498,7 +511,7 @@ pub(crate) async fn save_lenstheme_dialog_cmd(
     #[cfg(windows)]
     let owner = app
         .get_webview_window("settings")
-        .and_then(|w| w.hwnd().ok())
+        .and_then(|w| w.fast_hwnd().ok())
         .map(|h| h.0 as isize)
         .unwrap_or(0);
     #[cfg(not(windows))]

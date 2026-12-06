@@ -4,7 +4,7 @@ import type { BrowserSettings, PermissionKind, StartupMode, TrackingLevel } from
 
 export type PaneId =
   | "you" | "look" | "import" | "search" | "privacy" | "sites" | "passwords" | "downloads"
-  | "startup" | "tabs" | "access" | "pages" | "extras" | "ai" | "system" | "reset" | "about";
+  | "startup" | "tabs" | "access" | "languages" | "pages" | "extras" | "ai" | "system" | "reset" | "about";
 
 export interface Pane {
   id: PaneId;
@@ -25,6 +25,7 @@ export const PANES: Pane[] = [
   { id: "startup", label: "Start-up", words: "start open pages continue new tab launch" },
   { id: "tabs", label: "Tabs and memory", words: "sleep memory performance archive mini player picture links rules" },
   { id: "access", label: "Accessibility", words: "zoom text size focus outline underline links motion animation status pinch swipe touch" },
+  { id: "languages", label: "Languages", words: "language learn learning translate translation foreign words vocabulary study spanish french german italian portuguese japanese korean chinese anki" },
   { id: "pages", label: "Lens on pages", words: "right-click menu magic snip hold buttons" },
   { id: "extras", label: "Extras", words: "extensions add-ons plugins ad blocker ublock picture in picture pip pop out mini player sponsorblock dislikes speed dark reader cookie banners bitwarden" },
   { id: "ai", label: "AI", words: "ai model summaries transcripts ask" },
@@ -145,6 +146,44 @@ export function cleanExt(input: string): string | null {
 
 /** A patch that changes one setting, typed against BrowserSettings. */
 export type Patch = Partial<BrowserSettings>;
+
+/** Settings › Languages: what each choice is called (docs/plans/language-learning.md). */
+export const LEARN_LANGS: [string, string][] = [
+  ["es", "Spanish"], ["fr", "French"], ["de", "German"], ["it", "Italian"], ["pt", "Portuguese"], ["nl", "Dutch"],
+  ["pl", "Polish"], ["tr", "Turkish"], ["ja", "Japanese"], ["ko", "Korean"], ["zh", "Chinese"],
+];
+export const TO_LANGS: [string, string][] = [["", "Your Windows language"], ["en", "English"], ...LEARN_LANGS];
+export const LEARN_LEVELS: { id: "1" | "2" | "3"; label: string }[] = [
+  { id: "1", label: "First words" }, { id: "2", label: "Everyday" }, { id: "3", label: "Stretch" },
+];
+export const LEARN_DENSITY: { id: "few" | "some" | "lots"; label: string }[] = [
+  { id: "few", label: "A few" }, { id: "some", label: "Some" }, { id: "lots", label: "Lots" },
+];
+export const LEARN_LOOKS: { id: "underline" | "tint" | "plain"; label: string }[] = [
+  { id: "underline", label: "Underline" }, { id: "tint", label: "Tint" }, { id: "plain", label: "Nothing" },
+];
+export const TRANSLATE_MODES: { id: "off" | "offer" | "always"; label: string }[] = [
+  { id: "off", label: "Never" }, { id: "offer", label: "Offer" }, { id: "always", label: "Always" },
+];
+export const TRANSLATE_LAYOUTS: { id: "replace" | "side"; label: string }[] = [
+  { id: "replace", label: "In place" }, { id: "side", label: "Side by side" },
+];
+export const TRANSLATE_ENGINES: { id: "auto" | "device" | "magic"; label: string }[] = [
+  { id: "auto", label: "Best available" }, { id: "device", label: "This PC only" }, { id: "magic", label: "Lens Magic" },
+];
+
+/** A site someone typed for "Not on these sites", as the host Lens keeps, or null. */
+export function learnSite(input: string): string | null {
+  let t = input.trim().toLowerCase();
+  if (!t) return null;
+  try {
+    if (/^https?:\/\//.test(t)) t = new URL(t).hostname;
+  } catch {
+    return null;
+  }
+  t = t.replace(/^www\./, "").replace(/\/.*$/, "");
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(t) ? t : null;
+}
 
 /** The add-ons people install in other browsers, as Lens's own extras (docs/plans/browser-extras.md).
  *  `setting` = a switch that works today; without it the row says it's coming. */

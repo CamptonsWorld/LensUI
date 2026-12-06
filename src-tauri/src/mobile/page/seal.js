@@ -149,6 +149,27 @@
     return plain ? { counter: counter, plain: plain } : null;
   }
 
+  // The key one connection seals with: 32 bytes of keystream under the stored key and the PC's
+  // challenge, then again under that and this phone's own random value. Counters start at 0 on
+  // every connection, so the stored key itself must never seal a frame (that would repeat
+  // key and nonce pairs). Same as session_key in src-tauri/src/mobile/seal.rs.
+  function sessionKey(deviceKey, challenge, phoneNonce) {
+    var zeros = new Uint8Array(32);
+    var n = new Uint8Array(12);
+    n[0] = 2;
+    n.set(challenge.subarray(0, 11), 1);
+    var mid = chacha20(deviceKey, 1, n, zeros);
+    n[0] = 3;
+    n.set(phoneNonce.subarray(0, 11), 1);
+    return chacha20(mid, 1, n, zeros);
+  }
+
+  function toHex(b) {
+    var s = "";
+    for (var i = 0; i < b.length; i++) s += (b[i] < 16 ? "0" : "") + b[i].toString(16);
+    return s;
+  }
+
   function fromB64url(s) {
     s = String(s).replace(/-/g, "+").replace(/_/g, "/");
     while (s.length % 4) s += "=";
@@ -164,7 +185,7 @@
     return out;
   }
 
-  var api = { seal: seal, open: open, chacha20: chacha20, poly1305: poly1305, block: block, frame: frame, unframe: unframe, nonceFor: nonceFor, fromB64url: fromB64url, fromHex: fromHex };
+  var api = { seal: seal, open: open, chacha20: chacha20, poly1305: poly1305, block: block, frame: frame, unframe: unframe, nonceFor: nonceFor, fromB64url: fromB64url, fromHex: fromHex, toHex: toHex, sessionKey: sessionKey };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.LensSeal = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -24,12 +24,16 @@ pub mod gating;
 pub mod host;
 pub mod icons;
 pub mod import;
+pub mod learn;
 pub mod media_dl;
 pub mod model;
 pub mod net;
 pub mod page_events;
+pub mod passwords;
 pub mod permissions;
 pub mod prefs;
+pub mod save_ask;
+pub mod secure;
 pub mod store;
 pub mod titles;
 

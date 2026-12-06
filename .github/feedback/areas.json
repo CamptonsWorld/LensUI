@@ -1,0 +1,23 @@
+{
+  "_doc": "The parts of Lens a report can be about. One list for the issue forms' Area dropdown, the website's feedback page and the triage workflow (label area:<id>). tools/feedback/lib.cjs reads it; src/__tests__/feedbackHub.test.ts checks the forms match. Keywords are lower-case and matched as whole words when the form's Area is missing.",
+  "areas": [
+    { "id": "dock", "label": "Dock", "keywords": ["dock", "magnify", "magnification", "pinned app", "dock icon"] },
+    { "id": "top-bar", "label": "Top Bar", "keywords": ["top bar", "topbar", "menu bar", "clock", "tray"] },
+    { "id": "magic", "label": "Lens Magic", "keywords": ["lens magic", "magic", "orb", "ask lens", "ai", "model", "ollama"] },
+    { "id": "browser", "label": "Lens Browser", "keywords": ["lens browser", "browser", "tab", "tabs", "page", "webview", "bookmark", "extension"] },
+    { "id": "music", "label": "Lens Music", "keywords": ["lens music", "music", "spotify", "lyrics", "player", "playlist"] },
+    { "id": "snip", "label": "Snip", "keywords": ["snip", "screenshot", "print screen", "capture"] },
+    { "id": "settings", "label": "Settings", "keywords": ["settings", "setting", "preferences"] },
+    { "id": "setup", "label": "Setup", "keywords": ["setup", "first run", "onboarding", "welcome"] },
+    { "id": "themes", "label": "Themes and looks", "keywords": ["theme", "themes", "look", "accent", "colour", "color", "finish", "dark mode", "light mode"] },
+    { "id": "desktop", "label": "Desktop and wallpaper", "keywords": ["desktop", "wallpaper", "backdrop", "icons", "desktop row", "drawer", "scene"] },
+    { "id": "apps", "label": "Lens Apps and plugins", "keywords": ["lens apps", "app store", "store", "plugin", "plugins"] },
+    { "id": "mobile", "label": "Lens Mobile", "keywords": ["lens mobile", "phone", "mobile", "iphone", "android"] },
+    { "id": "pets", "label": "Pets", "keywords": ["pet", "pets", "pet lab"] },
+    { "id": "voice", "label": "Voice", "keywords": ["voice", "wake word", "microphone", "mic", "transcribe", "whisper"] },
+    { "id": "chat", "label": "Lens Chat", "keywords": ["lens chat", "chat", "character", "messages"] },
+    { "id": "install", "label": "Install and updates", "keywords": ["install", "installer", "update", "updates", "uninstall", "smartscreen", "setup.exe"] },
+    { "id": "website", "label": "Website", "keywords": ["website", "site", "docs page", "lensdesktop.com"] },
+    { "id": "other", "label": "Something else", "keywords": [] }
+  ]
+}

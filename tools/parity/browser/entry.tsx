@@ -11,7 +11,7 @@ import { ApprovalCard } from "../../../src/approval/ApprovalCard";
 import { toApprovalRequest } from "../../../src/browser/approvalShape";
 import { CustomisePanel } from "../../../src/browser/CustomisePanel";
 import { AiPanel } from "../../../src/browser/AiPanel";
-import { DEFAULT_APPEARANCE, DEFAULT_BROWSER_AI } from "../../../src/browser/api";
+import { DEFAULT_APPEARANCE, DEFAULT_BROWSER_AI, LEARN_DEFAULTS } from "../../../src/browser/api";
 import { applyDither } from "../../../src/style/dither";
 import "../../../src/style/dither.css";
 import "../../../src/browser/Browser.css";
@@ -72,6 +72,9 @@ const view: BrowserView = {
     nextId: 20,
   },
 };
+// The website keeps the pane it has shown so far (the Lens mark at the top, the foot keys) until the
+// milestone site refresh moves it to the You menu; the site's checks and screenshots read those.
+const SITE_LAYOUT = { ...DEFAULT_APPEARANCE.layout, badge: "lens", showFoot: true };
 // The website (?site=1): a clean sidebar. Lens's own apps as tabs in one "Lens" folder, the page the AI
 // is working on, and nothing else (no sample tabs, pinned sites, folders or media row).
 if (p.get("site") === "1") {
@@ -84,7 +87,7 @@ if (p.get("site") === "1") {
   ];
   view.state.bookmarks = [];
   // A roomier sidebar, without the sample chats list, so the tabs and Lens's apps read at a glance.
-  view.state.settings = { ...view.state.settings, appearance: { ...DEFAULT_APPEARANCE, sidebar: { ...DEFAULT_SIDEBAR, width: 284, showChats: false } } } as any;
+  view.state.settings = { ...view.state.settings, appearance: { ...DEFAULT_APPEARANCE, layout: SITE_LAYOUT, sidebar: { ...DEFAULT_SIDEBAR, width: 284, showChats: false } } } as any;
   view.live = ["t3", "l-music"];
   // Lens's own app icons, handed over as data URLs the way the core hands over site icons.
   void Promise.all(LENS.map(([id]) => fetch(icon(id)).then((r) => r.text()).then((svg) => [id, `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svg)))}`] as const).catch(() => null)))
@@ -115,7 +118,7 @@ if (lensHome) {
   ];
   view.state.bookmarks = [];
   view.state.activeTab = null;
-  view.state.settings = { ...view.state.settings, appearance: { ...DEFAULT_APPEARANCE, sidebar: { ...DEFAULT_SIDEBAR, width: 232 } } } as any;
+  view.state.settings = { ...view.state.settings, appearance: { ...DEFAULT_APPEARANCE, layout: SITE_LAYOUT, sidebar: { ...DEFAULT_SIDEBAR, width: 232 } } } as any;
   view.live = ["p-5", "h1"];
   const data = (svg: string) => `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svg)))}`;
   const hosts = [...new Set(view.state.tabs.map((x) => new URL(x.url).host))];
@@ -376,6 +379,8 @@ const importItemsSeed = {
 };
 const receiptsSeed = [{ id: "imp-1", label: "Microsoft Edge", atMs: NOW - 2 * 86_400_000, bookmarks: 86, tabs: 12, spaces: 1, history: 4210, searchChanged: true }];
 const back = { canBack: true };
+// Tab tools: a louder tab (150%) and a renamed one.
+const toolsView = withState({ tabs: view.state.tabs.map((x) => (x.id === "t1" ? { ...x, volume: 150 } : x.id === "t2" ? { ...x, customTitle: "HN, read later" } : x)) });
 
 // ---- Sidebar ----
 const withSidebar = (sb: Partial<SidebarPrefs>, patch: Partial<BrowserView["state"]> = {}): BrowserView =>
@@ -416,17 +421,47 @@ const readerSeed = [
   "Ice, a wedge of lemon, and nothing that shouts. A mignonette is shallot, vinegar and pepper; make it an hour ahead so it settles.",
 ].join("\n");
 
+// The command palette, the shortcuts list and the Ctrl+Tab cycler (docs/plans/command-palette.md).
+const paletteView = withState({
+  closed: closedSeed,
+  tabs: [...view.state.tabs, t("hs1", "https://maps.example/harbour-walk", "Harbour walk route – Maps", { spaceId: "s2", order: 0 })],
+});
+const recentSeed = ["t3", "t9", "t1", "t8", "t5", "t2", "t10"];
 const scenes: Record<string, BrowserInitial> = {
+  palette: { view: paletteView, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, palette: "", history: historySeed, recent: recentSeed },
+  "palette-search": { view: paletteView, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, palette: "har", history: historySeed, recent: recentSeed },
+  "palette-actions": { view: paletteView, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, palette: "> ", history: historySeed, recent: recentSeed },
+  shortcuts: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, shortcuts: true },
+  cycler: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, cycler: 2, recent: recentSeed },
   sidebar: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, account: { name: "Sam Rivera", initials: "SR" } },
   // The collapsed pane's hover preview: shoot.mjs hides the pane, then rests on Show sidebar.
   peek: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
   // The address bar just clicked: the drop-down lists places at once (shoot.mjs clicks it).
+  // Saved sign-ins for this site: the key in the address bar opens the list (2026-12-06).
+  signins: { view, panel: "signins", chats, mockPage: <MockPage />, now: NOW, nav: { ...back, hasLogin: true }, signins: ["sam@harborvine.test", "orders@harborvine.test"] },
   "addr-open": { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, suggestions: historySeed },
   "sidebar-stack": { view: withSidebar({ mode: "stack" }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
   "sidebar-many": { view: withSidebar({ group: "site" }, { tabs: manyTabs, folders: view.state.folders.map((f) => ({ ...f, collapsed: false })) }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
   "sidebar-plan": { view: withState({ tabs: manyTabs }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, proposal: planSeed },
   "sidebar-stack-plan": { view: withSidebar({ mode: "stack" }, { tabs: manyTabs }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, proposal: planSeed },
   "sidebar-right": { view: withSidebar({ side: "right", width: 300 }), panel: "ask", chats, mockPage: <MockPage />, now: NOW, agent: { items: [], startedAt: NOW, actions: 0, running: false } },
+  // ---- Tab tools (docs/plans/tab-tools.md): picked tabs, the fuller tab menu, Read aloud ----
+  // shoot.mjs right-clicks a picked tab (one menu for all three), or a lone tab (the fuller menu),
+  // and opens Move to space ▸ and Rename tab in place. Payments plays louder (the 150% mark).
+  "tabs-picked": { view: toolsView, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, picked: ["t1", "t2", "t9"] },
+  "tab-menu-full": { view: toolsView, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
+  "tab-menu-space": { view: toolsView, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
+  "tab-menu-rename": { view: toolsView, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
+  "read-aloud": {
+    view: toolsView, panel: null, chats, now: NOW, nav: back,
+    reader: { tabId: "t3", url: "https://harborandvine.example/journal/oysters", title: "A short guide to oysters", text: readerSeed },
+    readAloud: { status: "playing", kind: "reader", title: "A short guide to oysters", index: 2, total: 14, rate: 1.25, voice: "aria", lang: "en-US" },
+    voices: [
+      { voiceURI: "aria", name: "Microsoft Aria Online (Natural) - English (United States)", lang: "en-US" },
+      { voiceURI: "guy", name: "Microsoft Guy Online (Natural) - English (United States)", lang: "en-US" },
+      { voiceURI: "david", name: "Microsoft David - English (United States)", lang: "en-US" },
+    ],
+  },
   // ---- Reader view (local; text only) ----
   reader: { view, panel: null, chats, now: NOW, nav: back, reader: { tabId: "t3", url: "https://harborandvine.example/journal/oysters", title: "A short guide to oysters", text: readerSeed } },
   // ---- AAA pass ----
@@ -454,6 +489,10 @@ const scenes: Record<string, BrowserInitial> = {
   },
   "search-newtab": { view: withState({ closed: closedSeed }), panel: null, chats, now: NOW, start: true, history: historySeed, nav: back, startQuery: "time in tokyo" },
   loading: { view: withState({ tabs: view.state.tabs.map((x) => (x.id === "t3" ? { ...x, zoom: 1.25 } : x)) }, { downloads: downloadsSeed }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: { canBack: true, canForward: true, loading: true }, find: "harbor", findTotal: 6 },
+  // ---- Find and share (docs/plans/find-and-share.md): the find bar's count, nothing found with Lens on, the QR pop-out ----
+  find: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, find: "harbor", findTotal: 12, findIndex: 3 },
+  "find-none": { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, find: "brunch menu", findTotal: 0 },
+  qr: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, qr: { url: "https://tables.example/harbor-and-vine?party=4&day=fri", title: "Harbor & Vine – Tables" } },
   "error-dns": { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: { canBack: true, error: "ERR_NAME_NOT_RESOLVED" } },
   "error-cert": { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: { canBack: true, error: "ERR_CERT_DATE_INVALID" } },
   "error-offline": { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: { error: "ERR_INTERNET_DISCONNECTED" } },
@@ -479,6 +518,8 @@ const scenes: Record<string, BrowserInitial> = {
   "launcher": { view: withAppearance({ ...DEFAULT_APPEARANCE, tabsLayout: "horizontal", tabStyle: "curved" }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
   "you-menu": { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, account: { name: "Sam Rivera", initials: "SR" } },
   "layout-sidebar-plus": { view: withAppearance(applyPreset(DEFAULT_APPEARANCE, "sidebar", DEFAULT_SIDEBAR)), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
+  // The foot keys are off by default now (they live in the You menu); this scene turns them on.
+  "tips-foot": { view: withAppearance({ layout: { ...DEFAULT_APPEARANCE.layout, showFoot: true } }), chats, mockPage: <MockPage />, now: NOW, nav: back },
   "layout-customise": { view: withAppearance({ ...applyPreset(DEFAULT_APPEARANCE, "sidebar", DEFAULT_SIDEBAR), layout: { ...applyPreset(DEFAULT_APPEARANCE, "sidebar", DEFAULT_SIDEBAR).layout, advanced: true } }), panel: "customise", chats, mockPage: <MockPage />, now: NOW, nav: back },
   "newtab-look": { view: withState({ closed: closedSeed }), panel: null, chats, mockPage: <MockPage />, now: NOW, start: true, history: historySeed, nav: back, lookOpen: true },
   "newtab-custom": { view: withState({ closed: closedSeed }), panel: null, chats, mockPage: <MockPage />, now: NOW, start: true, history: historySeed, nav: back, noteSeed: "Call the bakery about Saturday\nRenew library books" },
@@ -487,6 +528,7 @@ const scenes: Record<string, BrowserInitial> = {
   "setup-welcome": { view: setupView, panel: null, chats: [], now: NOW, setup: { step: "welcome" } },
   "setup-tour": { view: setupView, panel: null, chats: [], now: NOW, setup: { step: "welcome", tour: 0 } },
   "setup-tour-colour": { view: setupView, panel: null, chats: [], now: NOW, setup: { step: "welcome", tour: 4 } },
+  "setup-passwords": { view: setupView, panel: null, chats: [], now: NOW, setup: { step: "import", sources: importSources, draft: { importFrom: { browser: "arc", profile: "arc", label: "Arc" }, passwordsFile: { path: "C:\\Users\\you\\Downloads\\bitwarden_export.csv", name: "bitwarden_export.csv" } }, counts: { bookmarks: 412, history: 18_204, openTabs: 0, pinnedTabs: 23, spaces: 3, notes: [] }, passwords: { source: "Bitwarden", added: 214, updated: 0, skipped: 6, total: 214, sites: 187 } } },
   "setup-import": { view: setupView, panel: null, chats: [], now: NOW, setup: { step: "import", sources: importSources, draft: { importFrom: { browser: "arc", profile: "arc", label: "Arc" } }, counts: { bookmarks: 412, history: 18_204, openTabs: 0, pinnedTabs: 23, spaces: 3, notes: [] } } },
   "setup-look": { view: setupView, panel: null, chats: [], now: NOW, setup: { step: "look", draft: { tabsLayout: "horizontal", tabStyle: "compact" } } },
   "setup-look-sidebar": { view: setupView, panel: null, chats: [], now: NOW, setup: { step: "look" } },
@@ -524,6 +566,14 @@ const scenes: Record<string, BrowserInitial> = {
   "settings-sites": { view: { ...view, state: { ...view.state, settings: { ...view.state.settings, siteZoom: { "news.example": 1.25 }, permissionDefaults: { notifications: "block" } } } }, panel: "customise", settingsPane: "sites", chats, mockPage: <MockPage />, now: NOW, perms: { "https://meet.example": { camera: true, microphone: true } } },
   "settings-downloads": { view: { ...view, state: { ...view.state, settings: { ...view.state.settings, downloadRules: [{ ext: "pdf", folder: "C:\\Users\\you\\Documents" }] } } }, panel: "customise", settingsPane: "downloads", chats, mockPage: <MockPage />, now: NOW },
   "settings-access": { view, panel: "customise", settingsPane: "access", chats, mockPage: <MockPage />, now: NOW },
+  "settings-languages": {
+    view: { ...view, state: { ...view.state, settings: { ...view.state.settings, learn: { ...LEARN_DEFAULTS, on: true, lang: "es", level: 2, known: ["es:water", "es:house"], skipSites: ["mail.example.com"], saved: [
+      { word: "river", tr: "río", lang: "es", url: "https://news.example/walk", at: 1 },
+      { word: "morning", tr: "mañana", lang: "es", url: "https://news.example/walk", at: 2 },
+      { word: "market", tr: "mercado", lang: "es", url: "https://news.example/walk", at: 3 },
+    ] } } } },
+    panel: "customise", settingsPane: "languages", chats, mockPage: <MockPage />, now: NOW,
+  },
   "settings-search": { view, panel: "customise", settingsPane: "you", settingsQuery: "cookies", chats, mockPage: <MockPage />, now: NOW },
   "settings-extras": { view, panel: "customise", settingsPane: "extras", chats, mockPage: <MockPage />, now: NOW },
   "settings-about": { view, panel: "customise", settingsPane: "about", about: { version: "0.6.0", engine: "131.0.2903.70" }, chats, mockPage: <MockPage />, now: NOW },

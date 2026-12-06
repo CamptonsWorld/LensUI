@@ -13,6 +13,7 @@ export interface PageStatus {
   ready?: string;
   error?: string;
   hasVideo?: boolean;
+  hasLogin?: boolean;
   /** Something on the page is playing (audio or video, muted or not). */
   playing?: boolean;
   url?: string;
@@ -25,11 +26,13 @@ export interface NavState {
   /** Chromium net error code ("ERR_NAME_NOT_RESOLVED"), or "" when the page loaded. */
   error: string;
   hasVideo: boolean;
+  /** The page shows a password box (the key button appears when Lens has a sign-in for it). */
+  hasLogin: boolean;
   /** A video on the page is playing right now: the toolbar's picture-in-picture key shows. */
   videoPlaying: boolean;
 }
 
-export const IDLE_NAV: NavState = { canBack: false, canForward: false, loading: false, error: "", hasVideo: false, videoPlaying: false };
+export const IDLE_NAV: NavState = { canBack: false, canForward: false, loading: false, error: "", hasVideo: false, hasLogin: false, videoPlaying: false };
 
 export function navFromStatus(s: PageStatus | null | undefined): NavState {
   if (!s) return IDLE_NAV;
@@ -40,6 +43,7 @@ export function navFromStatus(s: PageStatus | null | undefined): NavState {
     loading: !error && !!s.ready && s.ready !== "complete",
     error,
     hasVideo: !!s.hasVideo,
+    hasLogin: !!s.hasLogin,
     videoPlaying: !!s.hasVideo && !!s.playing,
   };
 }

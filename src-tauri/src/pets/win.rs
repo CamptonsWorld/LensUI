@@ -10,6 +10,7 @@
 //! The loop waits for the Dock and Top Bar before it builds anything (DESIGN.md §9.1) and never
 //! runs on the main thread; no command waits on it.
 
+use crate::app::fastwin::FastWin as _;
 use super::{env, PetEnv, PetWorldFacts};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -18,6 +19,8 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, WebviewWindowBuilder};
 
 static RUNNING: AtomicBool = AtomicBool::new(false);
+/// Wakes the loop while the pets are hidden (it otherwise sleeps until its next 1 s / 2 s check).
+static PETS_WAKE: crate::wake::Sleeper = crate::wake::Sleeper::new();
 static LAST_ENV: Mutex<Option<PetEnv>> = Mutex::new(None);
 static LAST_WORLD: Mutex<Option<HashMap<String, PetWorldFacts>>> = Mutex::new(None);
 /// One build at a time.
@@ -42,6 +45,7 @@ pub fn sync(app: &AppHandle) {
         ensure_running(app.clone());
     }
     // Put away: the loop sees it within one pass and closes the windows.
+    PETS_WAKE.wake();
 }
 
 fn ensure_running(app: AppHandle) {
@@ -120,9 +124,9 @@ pub fn display_list(app: &AppHandle) -> (Vec<super::Display>, usize) {
 
 /// Displays in physical px, and the index of Lens's own.
 fn displays(app: &AppHandle) -> (Vec<super::Display>, usize) {
-    let list: Vec<tauri::window::Monitor> = app.available_monitors().unwrap_or_default();
+    let list: Vec<tauri::window::Monitor> = crate::app::fastwin::monitors(app).unwrap_or_default();
     let pref = crate::app::watcher::lens_monitor_pref(app);
-    let home = crate::app::watcher::lens_monitor(app, &pref).ok().flatten().or_else(|| app.primary_monitor().ok().flatten());
+    let home = crate::app::watcher::lens_monitor(app, &pref).ok().flatten().or_else(|| crate::app::fastwin::primary_monitor(app).ok().flatten());
     let main = home
         .and_then(|h| list.iter().position(|m| m.position().x == h.position().x && m.position().y == h.position().y))
         .unwrap_or(0);
@@ -145,13 +149,13 @@ fn displays(app: &AppHandle) -> (Vec<super::Display>, usize) {
 
 /// The Dock pill and the Top Bar on screen, when they are showing.
 fn bars(app: &AppHandle) -> (Option<super::ScreenRect>, Option<super::ScreenRect>) {
-    let dock = app.get_webview_window("dock").filter(|w| w.is_visible().unwrap_or(false)).and_then(|w| {
-        let p = w.outer_position().ok()?;
-        super::pill_on_screen((p.x, p.y), crate::win_previews::pill_rect_css(), w.scale_factor().unwrap_or(1.0))
+    let dock = app.get_webview_window("dock").filter(|w| w.fast_is_visible().unwrap_or(false)).and_then(|w| {
+        let p = w.fast_outer_position().ok()?;
+        super::pill_on_screen((p.x, p.y), crate::win_previews::pill_rect_css(), w.fast_scale_factor().unwrap_or(1.0))
     });
-    let top = app.get_webview_window("topbar").filter(|w| w.is_visible().unwrap_or(false)).and_then(|w| {
-        let p = w.outer_position().ok()?;
-        let s = w.outer_size().ok()?;
+    let top = app.get_webview_window("topbar").filter(|w| w.fast_is_visible().unwrap_or(false)).and_then(|w| {
+        let p = w.fast_outer_position().ok()?;
+        let s = w.fast_outer_size().ok()?;
         Some((p.x, p.y, p.x + s.width as i32, p.y + s.height as i32))
     });
     (dock, top)
@@ -175,6 +179,7 @@ fn run(app: &AppHandle) {
     let mut last_env_emit: Option<Instant> = None;
     let mut last_world: Option<Instant> = None;
     let mut last_down = false;
+    PETS_WAKE.register();
 
     loop {
         let cfg = super::current(app);
@@ -187,7 +192,7 @@ fn run(app: &AppHandle) {
             last_place = Some(Instant::now());
             let (list, main) = displays(app);
             // The Pet lab closed some other way (its window is gone or hidden): leave lab mode.
-            if super::lab::lab().is_some() && !app.get_webview_window(super::lab::LAB_LABEL).map(|w| w.is_visible().unwrap_or(false)).unwrap_or(false) {
+            if super::lab::lab().is_some() && !app.get_webview_window(super::lab::LAB_LABEL).map(|w| w.fast_is_visible().unwrap_or(false)).unwrap_or(false) {
                 super::lab::pet_lab_close(app.clone());
             }
             let lab = super::lab::lab();
@@ -252,8 +257,8 @@ fn run(app: &AppHandle) {
             let mut rects = if cfg.walk_on.windows { env::app_windows() } else { Vec::new() };
             // The Pet lab's own panel is furniture too (Lens's windows are left out of the list otherwise).
             if super::lab::lab().is_some() {
-                if let Some(w) = app.get_webview_window(super::lab::LAB_LABEL).filter(|w| w.is_visible().unwrap_or(false)) {
-                    if let (Ok(p), Ok(z)) = (w.outer_position(), w.outer_size()) {
+                if let Some(w) = app.get_webview_window(super::lab::LAB_LABEL).filter(|w| w.fast_is_visible().unwrap_or(false)) {
+                    if let (Ok(p), Ok(z)) = (w.fast_outer_position(), w.fast_outer_size()) {
                         rects.push((p.x, p.y, p.x + z.width as i32, p.y + z.height as i32));
                     }
                 }
@@ -296,7 +301,16 @@ fn run(app: &AppHandle) {
                 }
             }
         }
-        std::thread::sleep(Duration::from_millis(if shown && any_pet { 33 } else { 250 }));
+        if shown {
+            std::thread::sleep(Duration::from_millis(if any_pet { 33 } else { 250 }));
+        } else {
+            // Hidden: only the environment (1 s) and placement (2 s) checks run, so sleep until
+            // the next one is due; a settings change wakes it sooner.
+            let left = |t: &Option<Instant>, every: Duration| t.map(|t| every.saturating_sub(t.elapsed())).unwrap_or_default();
+            let wait = left(&last_env, Duration::from_secs(1)).min(left(&last_place, Duration::from_secs(2))).max(Duration::from_millis(250));
+            std::thread::park_timeout(wait);
+            crate::perf_counters::bump(crate::perf_counters::Counter::IdleWorkers);
+        }
     }
 }
 
@@ -315,14 +329,14 @@ pub fn apply_layer(app: &AppHandle, pet: &tauri::WebviewWindow, layer: crate::co
 
 /// The Dock window on the pet window's display (`dock` or a per-display `dock-*`).
 fn dock_on_same_display(app: &AppHandle, pet: &tauri::WebviewWindow) -> Option<tauri::WebviewWindow> {
-    let p = pet.outer_position().ok()?;
-    let s = pet.outer_size().ok()?;
+    let p = pet.fast_outer_position().ok()?;
+    let s = pet.fast_outer_size().ok()?;
     let inside = |x: i32, y: i32| x >= p.x && y >= p.y && x < p.x + s.width as i32 && y < p.y + s.height as i32;
     app.webview_windows()
         .into_iter()
-        .filter(|(l, w)| (l == "dock" || l.starts_with("dock-")) && w.is_visible().unwrap_or(false))
+        .filter(|(l, w)| (l == "dock" || l.starts_with("dock-")) && w.fast_is_visible().unwrap_or(false))
         .map(|(_, w)| w)
-        .find(|w| w.outer_position().ok().zip(w.outer_size().ok()).map(|(q, z)| inside(q.x + z.width as i32 / 2, q.y + z.height as i32 / 2)).unwrap_or(false))
+        .find(|w| w.fast_outer_position().ok().zip(w.fast_outer_size().ok()).map(|(q, z)| inside(q.x + z.width as i32 / 2, q.y + z.height as i32 / 2)).unwrap_or(false))
 }
 
 #[cfg(windows)]
@@ -382,7 +396,7 @@ mod platform {
     }
 
     fn hwnd(w: &tauri::WebviewWindow) -> Option<HWND> {
-        w.hwnd().ok().map(|h| HWND(h.0 as *mut c_void))
+        crate::app::fastwin::FastWin::fast_hwnd(w).ok().map(|h| HWND(h.0 as *mut c_void))
     }
 
     /// Never activated, no Alt+Tab or taskbar button, and left out of every screenshot, recording

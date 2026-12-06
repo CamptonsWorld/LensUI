@@ -31,6 +31,8 @@ import { installedApps, loadCatalog, openApp } from "../apps/api";
 import { installedIcon } from "../apps/media";
 import type { StoreSectionId } from "../store/sections";
 import { logFail, quiet, retryOnce } from "../failsafe/calls";
+import { Hint } from "../ui/Hint";
+import { startTour, TOUR_EVENT, type TourState } from "../guide/tour";
 import "./dashboard.css";
 
 const LensAppsLazy = React.lazy(() => import("../apps/LensApps").then((m) => ({ default: m.LensApps })));
@@ -185,6 +187,23 @@ export const DashboardWindow: React.FC = () => {
   const [seq, setSeq] = useState(0);
   const [widgets, setWidgets] = useState<WidgetStore>(EMPTY_STORE);
   const [section, setSection] = useState<HomeSection>("home");
+  const [touring, setTouring] = useState(false);
+  // The Dashboard tour points at Home, so a tour starting here brings Home up first; the tour's
+  // first-time offer steps aside while a tour runs.
+  useEffect(() => {
+    const onTour = (s: TourState | null | undefined) => {
+      if (s?.surface !== "dashboard") return;
+      setTouring(s.index >= 0);
+      if (s.index === 0) setSection("home");
+    };
+    const local = (e: Event) => onTour((e as CustomEvent<TourState>).detail);
+    window.addEventListener(TOUR_EVENT, local);
+    const un = listen<TourState>(TOUR_EVENT, (e) => onTour(e.payload));
+    return () => {
+      window.removeEventListener(TOUR_EVENT, local);
+      void un.then((f) => f()).catch(quiet);
+    };
+  }, []);
   const [storeSection, setStoreSection] = useState<StoreSectionId>("overview");
   const [glass, setGlass] = useState(false);
   const [size, setSize] = useState<HomeSize>("panel");
@@ -376,6 +395,24 @@ export const DashboardWindow: React.FC = () => {
           </StoreBoundary>
         }
       />
+      {section === "home" && !touring && (
+        <div className="lnh-tour-hint">
+          <Hint
+            id="dashboard-tour"
+            title="New to the Dashboard?"
+            action={{
+              label: "Take the tour",
+              onClick: () =>
+                void import("../guide/indexData")
+                  .then((m) => m.GUIDE_INDEX.lessons.find((l) => l.id === "dashboard-tour"))
+                  .then((l) => l && startTour(l))
+                  .catch(logFail("Dashboard", "start the tour")),
+            }}
+          >
+            Five stops, about a minute.
+          </Hint>
+        </div>
+      )}
     </div>
   );
 };

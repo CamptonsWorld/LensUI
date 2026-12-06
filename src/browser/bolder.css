@@ -19,6 +19,10 @@
 .lb-root .lb-top .lb-addr .lb-av { width: 18px !important; height: 18px !important; }
 .lb-root .lb-addr .lb-icon-btn { width: 32px; height: 32px; border-radius: 9px; }
 .lb-root .lb-addr .lb-icon-btn svg { width: 16px; height: 16px; }
+/* Keys at the end of the bar sit as a pair, not spread apart (2026-12-06, Campton): the bar keeps
+   its padding, the keys close up to a 2px gap, and the shield's count tucks onto its icon's corner. */
+.lb-root .lb-addr .lb-icon-btn + .lb-icon-btn { margin-left: -6px; }
+.lb-root .lb-addr .lb-shield-n { right: auto; bottom: auto; left: calc(50% + 2px); top: calc(50% + 1px); }
 /* Window buttons at the usual 12px (2026-12-05, Campton: 14px was too big and sat off line). The
    frame's raised-key button rules must not reach them: no padding, border, lift or min size. */
 .lb-root .lb-winbtns { height: 34px; align-self: center; }
@@ -276,9 +280,43 @@
 }
 .lb-root .lb-peek > .lb-side { flex: 1; min-width: 0; background: transparent; }
 .lb-root .lb-page > .lb-peek-still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; z-index: 0; }
+/* Leaving, it slides back the way it came on the soft close curve: it never snaps away. A
+   transition, so hovering back while it goes reverses it from where it is; the delay is the
+   grace that lets the pointer cross from the key into the pane. */
+.lb-root .lb-peek { transition: opacity var(--lens-dur-close, 200ms) var(--lens-ease-close, ease-in), transform var(--lens-dur-close, 200ms) var(--lens-ease-close, ease-in); }
+.lb-root .lb-peek.is-leaving { opacity: 0; transform: translateX(-16px); transition-delay: 260ms; }
 @keyframes lb-peek-in { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .lb-root .lb-peek { animation: none; } }
 
 /* The address bar's drop-down is opaque: nothing from behind shows through its rows. */
 .lb-root .lb-addr .lb-suggest,
 .lb-root .lb-suggest.lb-suggest-pane { background: linear-gradient(var(--lb-key), var(--lb-key)), linear-gradient(var(--lb-plate), var(--lb-plate)), linear-gradient(var(--lb-plate), var(--lb-plate)), var(--lb-plate); }
+
+/* Setup's import step: bring passwords over from a file (browser/passwords.rs seals them). */
+.lb-setup-pw {
+  display: flex; align-items: center; gap: 12px; width: min(560px, 100%); margin: 10px auto 0; padding: 4px 0; text-align: left;
+}
+.lb-setup-pw .lb-setup-option-mark { flex: none; margin: 0; }
+.lb-setup-pw-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.lb-setup-pw-text > span { color: var(--lens-fg-muted); font-size: 12px; line-height: 17px; }
+.lb-setup-pw .lb-btn { flex: none; }
+.lb-setup-pw-how { width: min(560px, 100%); margin: 0 auto; color: var(--lens-fg-muted); font-size: 12px; line-height: 19px; text-align: left; }
+.lb-setup-pw-how > summary { cursor: default; width: max-content; margin-left: 48px; color: var(--lens-fg-muted); text-decoration: underline; text-underline-offset: 3px; }
+.lb-setup-pw-how > summary:hover { color: var(--lens-fg); }
+.lb-setup-pw-how ul { margin: 6px 0 0 48px; padding: 0 0 0 16px; }
+.lb-setup-pw-how b { color: var(--lens-fg); font-weight: 600; }
+.lb-setup-sub.is-warn { color: var(--lens-danger); }
+
+/* The key in the address bar and its list of saved sign-ins for this site. */
+.lb-root .lb-panel-title { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--lens-fg); }
+.lb-root .lb-signin-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.lb-root .lb-signin-row { display: flex; align-items: center; gap: 4px; }
+.lb-root .lb-signin {
+  display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; height: 34px; padding: 0 10px; border-radius: 9px;
+  background: transparent; border: 0; color: var(--lens-fg); font: inherit; font-size: 13px; text-align: left; cursor: default;
+  transition: background-color var(--lens-dur-fast) var(--lens-ease-out);
+}
+.lb-root .lb-signin-forget { flex: none; height: 30px; padding: 0 10px; font-size: 12px; }
+.lb-root .lb-signin > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-root .lb-signin:hover { background: var(--lens-bg-hover); }
+.lb-root .lb-signin:focus-visible { box-shadow: 0 0 0 1px var(--lens-focus-ring); }
