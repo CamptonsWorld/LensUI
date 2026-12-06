@@ -38,15 +38,50 @@ impl Default for MediaNowPlaying {
     }
 }
 
+static APP: std::sync::OnceLock<tauri::AppHandle> = std::sync::OnceLock::new();
+
+/// Lets the media thread push changes (`lens://media-now`). Set by the first page that asks.
+pub fn set_app(app: &tauri::AppHandle) {
+    let _ = APP.set(app.clone());
+}
+
+/// What a push is about: the track, its art and play state. The position moves on its own, so
+/// it never causes a push (pages that show it ask with `get_media_now_playing_cmd`).
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn push_sig(n: &MediaNowPlaying) -> String {
+    format!(
+        "{}|{}|{}\u{1f}{}\u{1f}{}\u{1f}{}|{}|{}|{}",
+        n.has_session as u8,
+        n.is_playing as u8,
+        n.source_app,
+        n.title,
+        n.artist,
+        n.album,
+        n.thumbnail_data_url.as_ref().map_or(0, |u| u.len()),
+        n.duration_ms,
+        n.can_seek as u8
+    )
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+fn push(n: &MediaNowPlaying) {
+    use tauri::Emitter;
+    if let Some(app) = APP.get() {
+        let _ = app.emit("lens://media-now", n);
+    }
+}
+
 /// Lens talks to Windows' media controls from ONE background thread that keeps a single
 /// `GlobalSystemMediaTransportControlsSessionManager` alive (it used to be re-created on every
 /// 2-second poll), and only re-reads album art when the track changes.
 #[cfg(windows)]
 mod worker {
     use super::MediaNowPlaying;
-    use std::sync::mpsc::{channel, Receiver, Sender};
+    use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
     use std::sync::{Mutex, OnceLock};
     use std::time::Duration;
+    use windows::core::RuntimeType;
+    use windows::Foundation::TypedEventHandler;
     use windows::Media::Control::{
         GlobalSystemMediaTransportControlsSession, GlobalSystemMediaTransportControlsSessionManager,
     };
@@ -54,6 +89,10 @@ mod worker {
     pub enum Req {
         Now(Sender<MediaNowPlaying>),
         Control(String, Option<f64>, Sender<bool>),
+        /// Windows said something changed (current session, track, play state).
+        Dirty,
+        /// The session list changed: watch the new sessions too.
+        Resubscribe,
     }
 
     fn sender() -> Sender<Req> {
@@ -94,26 +133,122 @@ mod worker {
         url: Option<String>,
     }
 
+    /// Windows' change events for the manager and each session; `clear` unsubscribes.
+    #[derive(Default)]
+    struct Watch {
+        undo: Vec<Box<dyn FnOnce()>>,
+    }
+
+    fn ping<S: RuntimeType + 'static, A: RuntimeType + 'static>(make: fn() -> Req) -> TypedEventHandler<S, A> {
+        let tx = sender();
+        TypedEventHandler::new(move |_, _| {
+            let _ = tx.send(make());
+            Ok(())
+        })
+    }
+
+    impl Watch {
+        fn clear(&mut self) {
+            for f in self.undo.drain(..) {
+                f();
+            }
+        }
+
+        fn sessions(&mut self, m: &GlobalSystemMediaTransportControlsSessionManager) {
+            self.clear();
+            if let Ok(tok) = m.SessionsChanged(&ping(|| Req::Resubscribe)) {
+                let m2 = m.clone();
+                self.undo.push(Box::new(move || {
+                    let _ = m2.RemoveSessionsChanged(tok);
+                }));
+            }
+            if let Ok(tok) = m.CurrentSessionChanged(&ping(|| Req::Dirty)) {
+                let m2 = m.clone();
+                self.undo.push(Box::new(move || {
+                    let _ = m2.RemoveCurrentSessionChanged(tok);
+                }));
+            }
+            let Ok(list) = m.GetSessions() else { return };
+            for i in 0..list.Size().unwrap_or(0) {
+                let Ok(s) = list.GetAt(i) else { continue };
+                if let Ok(tok) = s.MediaPropertiesChanged(&ping(|| Req::Dirty)) {
+                    let s2 = s.clone();
+                    self.undo.push(Box::new(move || {
+                        let _ = s2.RemoveMediaPropertiesChanged(tok);
+                    }));
+                }
+                if let Ok(tok) = s.PlaybackInfoChanged(&ping(|| Req::Dirty)) {
+                    let s2 = s.clone();
+                    self.undo.push(Box::new(move || {
+                        let _ = s2.RemovePlaybackInfoChanged(tok);
+                    }));
+                }
+            }
+        }
+    }
+
+    /// Album art can arrive a moment after the track: look again a few times.
+    const ART_RECHECKS: u8 = 4;
+    const ART_RECHECK_EVERY: Duration = Duration::from_millis(1500);
+
     fn run(rx: Receiver<Req>) {
         let mut manager: Option<GlobalSystemMediaTransportControlsSessionManager> = None;
         let mut thumbs = ThumbCache {
             key: String::new(),
             url: None,
         };
-        while let Ok(req) = rx.recv() {
+        let mut watch = Watch::default();
+        let mut last_sent = String::new();
+        let mut rechecks: u8 = 0;
+        loop {
+            let req = if rechecks > 0 {
+                match rx.recv_timeout(ART_RECHECK_EVERY) {
+                    Ok(r) => r,
+                    Err(RecvTimeoutError::Timeout) => {
+                        rechecks -= 1;
+                        Req::Dirty
+                    }
+                    Err(RecvTimeoutError::Disconnected) => break,
+                }
+            } else {
+                match rx.recv() {
+                    Ok(r) => r,
+                    Err(_) => break,
+                }
+            };
             if manager.is_none() {
                 manager = GlobalSystemMediaTransportControlsSessionManager::RequestAsync()
                     .and_then(|op| op.get())
                     .ok();
+                if let Some(m) = &manager {
+                    watch.sessions(m);
+                }
             }
             // A manager whose session list can no longer be read is stale (media service
             // restarted): drop it so the next request creates a fresh one.
             if let Some(m) = &manager {
                 if m.GetSessions().is_err() {
                     manager = None;
+                    watch.clear();
                 }
             }
             match req {
+                Req::Dirty | Req::Resubscribe => {
+                    if let (Req::Resubscribe, Some(m)) = (&req, &manager) {
+                        watch.sessions(m);
+                    }
+                    let out = manager
+                        .as_ref()
+                        .and_then(pick_session)
+                        .map(|s| read_session(&s, &mut thumbs))
+                        .unwrap_or_default();
+                    let sig = super::push_sig(&out);
+                    if sig != last_sent {
+                        last_sent = sig;
+                        rechecks = if out.has_session && out.thumbnail_data_url.is_none() { ART_RECHECKS } else { 0 };
+                        super::push(&out);
+                    }
+                }
                 Req::Now(reply) => {
                     let out = manager
                         .as_ref()
@@ -348,3 +483,19 @@ pub fn media_control_action(action: &str, value: Option<f64>) {
 
 #[cfg(not(windows))]
 pub fn media_control_action(_action: &str, _value: Option<f64>) {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn push_sig_ignores_the_moving_position() {
+        let a = MediaNowPlaying { has_session: true, title: "Song".into(), position_ms: 10, updated_ms: 1, ..Default::default() };
+        let b = MediaNowPlaying { position_ms: 9000, updated_ms: 2, ..a.clone() };
+        assert_eq!(push_sig(&a), push_sig(&b));
+        let paused = MediaNowPlaying { is_playing: true, ..a.clone() };
+        assert_ne!(push_sig(&a), push_sig(&paused));
+        let art = MediaNowPlaying { thumbnail_data_url: Some("data:x".into()), ..a.clone() };
+        assert_ne!(push_sig(&a), push_sig(&art));
+    }
+}

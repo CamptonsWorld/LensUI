@@ -636,6 +636,8 @@ export const DockSurface: React.FC = () => {
     };
     document.addEventListener("pointerdown", onOutside, true);
     // Settings' real visibility wins over what the page last heard (a missed event, a crash).
+    // lens://settings-open carries every change; this slow check (async, no main thread) only
+    // repairs a missed one.
     const reconcile = window.setInterval(() => {
       if (document.hidden) return;
       invoke<boolean>("is_surface_visible_cmd", { label: "settings" })
@@ -643,7 +645,7 @@ export const DockSurface: React.FC = () => {
           if (typeof vis === "boolean" && vis !== settingsOpenRawRef.current) setSettingsOpen(vis);
         })
         .catch(quiet);
-    }, 1500);
+    }, 3000);
     window.addEventListener("keydown", onKey);
     window.addEventListener("blur", onBlur);
     return () => {

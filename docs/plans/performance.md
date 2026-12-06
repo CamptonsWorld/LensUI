@@ -102,6 +102,44 @@ Check on a PC: lens.log "The window buttons have not answered for" lines (should
 "Not Responding" app shows Windows' own buttons. Main-thread stalls with no command running (seen
 in lens.log) are still open: see next waves.
 
+## Wave A: less IPC
+
+Pages were sent more than they needed, and some asked the main thread every couple of seconds.
+
+1. **Window list by icon key.** `lens://windows-changed` used to carry every window's 48 px icon
+   as a PNG data URL, on every focus or title change (up to ~8 a second), to every page with a
+   listener, hidden ones included. Now each window carries `iconKey` (a hash of the exe path,
+   icon 0) and no icon. A page fetches new keys once (`get_window_icons_cmd`) and keeps them in
+   one cache per page (`src/hooks/windowIcons.ts`); a list waits for its new icons before it is
+   shown, so no window appears without its icon, and re-renders never blink. Pages read the list
+   with `get_window_list_cmd`; `get_running_windows` (full icons) stays for one-off callers.
+   - Hidden pages stop listening and read the list again when shown (Tauri only sends an event
+     to pages that listen). Each page still reads it once at start, hidden or not, so its first
+     show is ready.
+   - Failed icon reads are cached too: retried after 20 s, then every 10 minutes. They used to
+     be read again on every list.
+   - The push is skipped when nothing a page shows changed (already so; now also counts the key).
+   - Settings pages skip event reloads while hidden (`useResource`); the Display page reloaded
+     the screen list on every window focus change.
+2. **Top Bar media pill is pushed.** The 2 s `get_media_now_playing_cmd` poll is gone. The media
+   thread (`win_media.rs`) now listens to Windows' media events (session list, track, play
+   state) and sends `lens://media-now` when the pill would change; the position never causes a
+   push. Album art that arrives late is looked for again 4 times, 1.5 s apart. A 15 s ask
+   remains as a safety net. (Lens Music's own `lens://music/now` only runs when Music is on, and
+   the pill only shows when Music's mini player is not, so it could not be the source.)
+3. **Polled getters off the main thread.** `get_keyboard_layouts_cmd` (every Top Bar and Dock,
+   every 2.5 s), `is_surface_visible_cmd` (Dock, now every 3 s, was 1.5 s; the event carries
+   every change) and `get_desktop_icons_hidden_cmd` (desktop tab, 5 s) are async. A sync command
+   waits for the main thread. `usePolled` keeps the old state when the answer is the same, so
+   these polls cost no render.
+4. **Always-on polls, checked.** Desktop tab's 5 s list skips while hidden and reads again when
+   shown. Already paused while hidden or slow: Dock pill report, badges (60 s, plus event), desk
+   row (only while shown), battery (60 s), Top Bar hit rects (sent only on change), wallpaper
+   tick (60 s), heartbeats (failsafe, left alone).
+
+Not done: the keyboard layout chip still polls (2.5 s, visible pages only). Windows has no cheap
+event for another app's layout change without a hook into every process.
+
 ## Next waves (not started)
 
 - **Galaxy wallpaper cost** (code still on the PC-only branch `space-scene-live`; see

@@ -22,8 +22,9 @@ pub(crate) fn set_desktop_icons_hidden_cmd(hide: bool) -> bool {
     is_desktop_icons_hidden()
 }
 
+// Async so the desktop tab's poll never waits on the main thread (it reads one flag).
 #[tauri::command]
-pub(crate) fn get_desktop_icons_hidden_cmd() -> bool {
+pub(crate) async fn get_desktop_icons_hidden_cmd() -> bool {
     is_desktop_icons_hidden()
 }
 
@@ -815,8 +816,9 @@ pub(crate) fn surface_alive_cmd(label: String) {
     crate::app::loadguard::beat(&label);
 }
 
+// Async: the Dock asks every few seconds, and the answer needs no main thread (FastWin).
 #[tauri::command]
-pub(crate) fn is_surface_visible_cmd(app: AppHandle, label: String) -> bool {
+pub(crate) async fn is_surface_visible_cmd(app: AppHandle, label: String) -> bool {
     app.get_webview_window(&label)
         .map(|w| w.fast_is_visible().unwrap_or(false) && !w.fast_is_minimized().unwrap_or(false))
         .unwrap_or(false)
