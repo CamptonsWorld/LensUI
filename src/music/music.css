@@ -463,3 +463,70 @@ html.lm-desk-page, html.lm-desk-page body, html.lm-desk-page #root { background:
   .lm-bar-song, .lm-vol, .lm-dim { display: none; }
   .lm-bar-row { grid-template-columns: auto 1fr; }
 }
+
+/* ==== Wave 2b: exact match to the reference (2026-12-06). No title bar row: the window buttons sit
+   over the right column, the Lens Music mark at the rail's foot, and every part starts at the top. */
+.lm-np { grid-template-rows: minmax(0, 1fr); padding-top: 0; }
+.lm-np > .lm-titlebar { position: absolute; top: 0; right: 0; z-index: 6; width: 312px; height: 44px; padding: 0 14px; border: 0; background: transparent; justify-content: flex-end; }
+.lm-np.lm-no-queue > .lm-titlebar, .lm-np.lm-mode-compact > .lm-titlebar { width: 100%; justify-content: flex-start; pointer-events: none; }
+.lm-np.lm-no-queue > .lm-titlebar > *, .lm-np.lm-mode-compact > .lm-titlebar > * { pointer-events: auto; }
+.lm-np.lm-no-queue > .lm-titlebar .lm-spacer, .lm-np.lm-mode-compact > .lm-titlebar .lm-spacer { pointer-events: none; }
+.lm-np.lm-no-queue .lm-main, .lm-np.lm-mode-compact .lm-main { margin-top: 44px; }
+.lm-np.lm-empty > .lm-titlebar { width: 100%; justify-content: flex-start; }
+.lm-rail, .lm-main, .lm-queue { grid-row: 1; }
+.lm-rail { padding-top: 14px; }
+.lm-main { margin-top: 12px; }
+.lm-queue { padding-top: 44px; }
+
+/* rail */
+.lm-rail-section { display: flex; align-items: center; justify-content: space-between; padding: 12px 10px 4px; font-size: 11.5px; }
+.lm-rail-brand { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding: 8px 10px; border-radius: 12px; background: rgb(255 255 255 / 0.06); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05); font-size: 13px; font-weight: 800; letter-spacing: -0.01em; user-select: none; }
+.lm-rail-brand .lm-mark { border-radius: 6px; }
+
+/* toolbar groups: round keys in one dark pill, as in the reference */
+.lm-stage-tools { padding: 12px 14px 0; position: relative; z-index: 4; }
+.lm-tool-group { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: 999px; background: rgb(0 0 0 / 0.32); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1); }
+.lm-tool { width: 30px; height: 30px; display: inline-grid; place-items: center; border: 0; border-radius: 999px; background: transparent; color: var(--lm-ink); cursor: pointer; transition: background-color var(--lens-dur-fast) var(--lens-ease-out); }
+.lm-tool:hover:not(:disabled) { background: rgb(255 255 255 / 0.12); }
+.lm-tool[aria-pressed="true"] { background: rgb(255 255 255 / 0.14); color: var(--lens-accent-ui); }
+.lm-tool:disabled { opacity: 0.4; cursor: default; }
+.lm-tool:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring); outline-offset: 1px; }
+.lm-tool.is-bare { width: 28px; height: 28px; }
+.lm-menu button { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.lm-menu-down { z-index: 20; }
+
+/* hero: title sits at the foot of the cover; the tinted Add and … on the right */
+.lm-hero { padding: 0 28px 18px; }
+.lm-title { font-size: clamp(26px, 2.6vw, 36px); }
+.lm-chip { gap: 5px; }
+.lm-actions { margin-top: 8px; }
+.lm-pill.lens-raised.is-tint, .lm-pill-round.is-tint { background: color-mix(in srgb, var(--lens-accent-ui) 72%, #fff 0%); color: var(--lm-on-accent, #111); }
+.lm-pill.lens-raised.is-tint { min-width: 92px; }
+.lm-pill-round.lens-raised { width: 36px; height: 36px; border-radius: 999px; }
+
+/* song list: dot, number, title, then the stacked meta, length and … */
+.lm-list { padding: 0 22px; }
+.lm-list-head { padding: 0 6px 6px; }
+.lm-row { grid-template-columns: 10px 22px minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 120px) 44px 28px; gap: 12px; min-height: 44px; padding: 0 6px 0 12px; }
+.lm-row-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--lm-ink); }
+.lm-row-meta { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.1; min-width: 0; text-align: right; }
+.lm-row-meta b { font-size: 12px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.lm-row-meta span { font-size: 10.5px; font-weight: 700; color: var(--lm-ink-2); white-space: nowrap; }
+.lm-row .lm-menu { right: 0; top: calc(100% + 2px); bottom: auto; }
+
+/* right column header: pill controls, then Now playing and what's next */
+.lm-q-pills { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 2px 4px 10px; }
+.lm-count-pill { height: 30px; display: inline-flex; align-items: center; padding: 0 14px; border-radius: 999px; background: rgb(255 255 255 / 0.08); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1); font-size: 12.5px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.lm-q-count { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; background: rgb(255 255 255 / 0.08); }
+.lm-q-head.is-next { padding-bottom: 0; }
+.lm-q-from { padding: 0 6px 8px; font-size: 12px; font-weight: 600; color: var(--lm-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lm-q-foot { justify-content: center; }
+.lm-ends.lens-raised { height: 30px; background: rgb(255 255 255 / 0.08); }
+
+@media (max-width: 1180px) {
+  .lm-np > .lm-titlebar { width: 100%; justify-content: flex-end; pointer-events: none; }
+  .lm-np > .lm-titlebar > * { pointer-events: auto; }
+  .lm-np .lm-main { margin-top: 44px; }
+  .lm-row { grid-template-columns: 10px 22px minmax(0, 1.6fr) minmax(0, 1fr) 44px 28px; }
+  .lm-row-meta { display: none; }
+}

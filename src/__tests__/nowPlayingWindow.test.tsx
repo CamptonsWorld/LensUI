@@ -73,11 +73,12 @@ describe("Lens Music window", () => {
     expect(html).toContain("> Pause</button>");
   });
 
-  test("one play button, one shuffle, one repeat", () => {
+  test("play and shuffle: the hero pills and the bar, as in the reference; repeat once on the bar and once in the column", () => {
     const html = render(now);
     expect(count(html, 'aria-label="Pause"')).toBe(1);
-    expect(count(html, 'aria-label="Shuffle"')).toBe(1);
-    expect(count(html, 'aria-label="Repeat: off"')).toBe(1);
+    expect(count(html, "> Pause</button>")).toBe(1);
+    expect(count(html, "> Shuffle</button>")).toBe(1);
+    expect(count(html, 'aria-label="Repeat: off"')).toBe(2);
   });
 
   test("never asks for a Spotify developer app: your own songs instead of a setup card", () => {
@@ -94,7 +95,8 @@ describe("Lens Music window", () => {
 
   test("Like works for every player and the play button wears the progress ring", () => {
     const html = render(now);
-    expect(html).toContain("> Like</button>");
+    expect(html).toContain('aria-label="Like"');
+    expect(html).toContain("> Add to Shelf</button>");
     expect(html).toContain('stroke-dashoffset="70"');
   });
 

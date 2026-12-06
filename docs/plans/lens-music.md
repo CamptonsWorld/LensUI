@@ -54,6 +54,10 @@ Campton sent a reference player and asked for "visual parity… be relentless…
 
 What the reference shows that Lens Music can't, and why: the album's full track list, BPM and key. Windows' media controls share only the song that is playing, so the stage lists your own songs (Played before, Liked) instead, and Playing Next needs Spotify's library.
 
+## Wave 2b: exact match (2026-12-06)
+
+Campton: "It should exactly match the screenshot I sent." Side by side, the gaps closed: no title bar row (window buttons over the right column, the mark at the rail's foot), toolbar keys grouped in dark pills, the song list as the default (album-style rows with a dot, number, stacked meta and a "…" menu), Add to Shelf and "…" beside Play and Shuffle, chips with icons, Shuffle/Repeat and a song count above Now playing, and Playing next with a "From" line.
+
 ## Waves and agents
 
 Each wave is one PR, sized for one or two agents working in parallel on files that don't overlap. Every wave runs the voice check and parity screenshots, and gets the `ready` label before it merges.
