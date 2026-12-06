@@ -208,8 +208,6 @@ pub const FIELDS: &[(&str, &str, &str, &str)] = &[
     ("topBar.autoHide", "Top bar auto-hide", "When the top bar hides.", r#"{"enum":["overlap","never","always"]}"#),
     ("topBar.height", "Top bar height", "Height of the top bar in pixels.", r#"{"minimum":24,"maximum":64}"#),
     ("topBar.pointerHalo", "Pointer halo", "A see-through ring at the pointer where clicks pass through the top bar. Never shown while Windows' transparency effects are off.", "{}"),
-    ("topBar.orbOpensHome", "Orb opens Home", "Whether a click on the Lens orb opens Home (the Dashboard) instead of Lens Browser. Off by default: the orb opens Lens Browser.", "{}"),
-    ("topBar.homeFullScreen", "Full-screen Home", "Whether the Lens orb opens Home over the whole screen. Off: a large panel under the top bar, with the Dock still in view.", "{}"),
     ("windowControls.style", "Window button style", "The look of window buttons, in Lens windows and over other apps: classic, soft, small dots or pills.", r#"{"enum":["traffic-classic","traffic-muted","minimal-dots","accent-pills"]}"#),
     ("settingsMode", "Settings detail", "Simple shows the core settings with previews; Advanced shows every option.", r#"{"enum":["","simple","advanced"]}"#),
     ("windowControls.order", "Window button order", "Order of the window buttons.", r#"{"enum":["yellow-green-red","green-yellow-red","red-yellow-green"]}"#),

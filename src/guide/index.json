@@ -6159,42 +6159,6 @@
    "source": "src/surfaces/ControlCenterSurface.tsx"
   },
   {
-   "id": "setting.dock.inline.orb-opens-home",
-   "kind": "setting",
-   "title": "Orb opens Home",
-   "text": "",
-   "path": [
-    "Settings",
-    "Dock & Bar",
-    "Top Bar",
-    "Orb opens Home"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "dock",
-    "label": "Orb opens Home"
-   },
-   "source": "src/surfaces/ControlCenterSurface.tsx"
-  },
-  {
-   "id": "setting.dock.inline.full-screen-home",
-   "kind": "setting",
-   "title": "Full-screen Home",
-   "text": "",
-   "path": [
-    "Settings",
-    "Dock & Bar",
-    "Top Bar",
-    "Full-screen Home"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "dock",
-    "label": "Full-screen Home"
-   },
-   "source": "src/surfaces/ControlCenterSurface.tsx"
-  },
-  {
    "id": "setting.sessions.inline.choose-a-folder-theme",
    "kind": "setting",
    "title": "Choose a folder theme",
@@ -11137,7 +11101,7 @@
    "id": "doc.dashboard.0",
    "kind": "doc",
    "title": "Dashboard",
-   "text": "Status: Lens Home, since 2026-12-05 (plans/lens-home.md; the orb itself: plans/lens-menu.md). Since 2026-12-06 a click on the Lens orb opens Lens Browser, Lens's core surface; turn on Control Center › Orb opens Home to have it open the Dashboard instead, as a panel under the Top Bar (or full screen , with Full-screen Home) in frosted Obsidian (Windows acrylic under a dark tint; solid Obsidian when Windows doesn't apply it). A left rail like Lens Browser's holds Ask Lens , Home , Apps , Widgets and Lens Store , with Lens Browser and Settings at the foot. Home shows the time and date, five built-in widgets (Today, Music, Batteries, Notes, Clock), widgets added from the store, and your first apps. Apps lists every app with Find an app . Add apps and Add widgets open the Lens Store right there, inside the Home. The Magic lanes are still M2 , off by default ( magicWaves.dashboard ; widgets an",
+   "text": "Status: Retired as a window, 2026-12-06 (Campton). Home lives on Lens Browser's new tab now. open dashboard and toggle dashboard open Lens Browser on its new tab, so Magic Start's Dashboard, Command's /dashboard and the desktop widgets all land there; the window below is never built, and the Orb opens Home and Full-screen Home switches are gone. The window's code stays for one release and is removed in a follow-up. The rest of this page describes the retired window. Was: Lens Home, since 2026-12-05 (plans/lens-home.md; the orb itself: plans/lens-menu.md). Since 2026-12-06 a click on the Lens orb opens Lens Browser, Lens's core surface; turn on Control Center › Orb opens Home to have it open the Dashboard instead, as a panel under the Top Bar (or full screen , with Full-screen Home) in frosted Obsidian (Windows acrylic under a dark tint; solid Obsidian when Windows doesn't apply it). A le",
    "path": [
     "Docs",
     "Dashboard"
@@ -19002,7 +18966,7 @@
    "id": "feature.dashboard",
    "kind": "feature",
    "title": "Dashboard",
-   "text": "A full-screen home with Ask Lens, the time, your widgets, every app and the Lens Store. Type /dashboard in Lens Command. Or turn on Orb opens Home in Settings, then click the Lens orb.",
+   "text": "Home lives on Lens Browser's new tab now: search, your widgets and your sites. The old Dashboard window is retired. Click the Lens orb and open a new tab. /dashboard in Lens Command and Dashboard in Magic Start open it too.",
    "path": [
     "Lens",
     "Dashboard"
@@ -19614,22 +19578,6 @@
    "source": "guide/features.json"
   },
   {
-   "id": "lesson.dashboard-tour",
-   "kind": "lesson",
-   "title": "A tour of your Dashboard",
-   "text": "Ask Lens, widgets, apps and the Lens Store. Ask Lens anything. Your widgets. Your apps. Everything on one rail. Lens Browser and Settings",
-   "path": [
-    "Guide",
-    "Tours",
-    "A tour of your Dashboard"
-   ],
-   "target": {
-    "surface": "lesson",
-    "lesson": "dashboard-tour"
-   },
-   "source": "guide/00-dashboard-tour.md"
-  },
-  {
    "id": "lesson.desktop-tour",
    "kind": "lesson",
    "title": "A tour of your desktop",
@@ -19871,49 +19819,6 @@
   }
  ],
  "lessons": [
-  {
-   "id": "dashboard-tour",
-   "title": "A tour of your Dashboard",
-   "summary": "Ask Lens, widgets, apps and the Lens Store.",
-   "minutes": 1,
-   "order": 99,
-   "requires": null,
-   "requiresNote": null,
-   "tour": "dashboard",
-   "steps": [
-    {
-     "n": 1,
-     "title": "Ask Lens anything",
-     "text": "Type a question or a job, like \"tidy my desktop\" or \"what's using my space?\". Lens answers here or opens the right place.",
-     "anchor": "dashboard.ask"
-    },
-    {
-     "n": 2,
-     "title": "Your widgets",
-     "text": "Today, now playing, the clock, notes and more. Add widgets brings in others from the Lens Store.",
-     "anchor": "dashboard.widgets"
-    },
-    {
-     "n": 3,
-     "title": "Your apps",
-     "text": "The apps you open most, with their own icons. All apps shows the rest, and Find an app searches them.",
-     "anchor": "dashboard.apps"
-    },
-    {
-     "n": 4,
-     "title": "Everything on one rail",
-     "text": "Home, Apps, Widgets and the Lens Store. The store has apps, plugins, games, wallpapers and themes.",
-     "anchor": "dashboard.rail"
-    },
-    {
-     "n": 5,
-     "title": "Lens Browser and Settings",
-     "text": "Both sit at the foot of the rail, one click away from anywhere here.",
-     "anchor": "dashboard.foot"
-    }
-   ],
-   "source": "guide/00-dashboard-tour.md"
-  },
   {
    "id": "desktop-tour",
    "title": "A tour of your desktop",

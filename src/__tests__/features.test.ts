@@ -59,8 +59,8 @@ describe("tours", () => {
   const idx = buildIndex(ROOT);
   const tours: Lesson[] = idx.lessons.filter((l: Lesson) => l.tour);
 
-  test("the desktop, Dashboard and Settings tours exist, 3 to 6 steps each, every step with an anchor", () => {
-    expect(tours.map((t) => t.id).sort()).toEqual(["dashboard-tour", "desktop-tour", "settings-tour"]);
+  test("the desktop and Settings tours exist (the Dashboard's retired with its window), 3 to 6 steps each, every step with an anchor", () => {
+    expect(tours.map((t) => t.id).sort()).toEqual(["desktop-tour", "settings-tour"]);
     for (const t of tours) {
       expect(t.steps.length).toBeGreaterThanOrEqual(3);
       expect(t.steps.length).toBeLessThanOrEqual(6);

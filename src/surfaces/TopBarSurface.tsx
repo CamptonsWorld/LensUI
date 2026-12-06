@@ -177,7 +177,7 @@ export const TopBarSurface: React.FC = () => {
       <header ref={barRef} data-guide-id="topbar" className={`topbar ${searchOpen ? "is-search-expanded" : ""} ${dockFinishClasses(config.dock?.finish)} ${dockEdgeClasses(config.dock?.edge)}`} style={{ height: barHeight }}>
       <div className="topbar-left">
         {/* The Lens orb: click for Lens Browser (or Home), right-click for the Lens menu (docs/plans/lens-menu.md). */}
-        <LensOrbButton opensHome={!!config.topBar?.orbOpensHome} />
+        <LensOrbButton />
         <button
           type="button"
           className="topbar-icon-btn"
