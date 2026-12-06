@@ -114,12 +114,28 @@
 .lb-newtab-used.is-large .lb-tiles { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
 
 /* ---------- Clock and Note ---------- */
-.lb-nt-clock { display: grid; justify-items: center; gap: 2px; text-align: center; }
-.lb-nt-time { font: 600 44px/1.05 var(--font-sans, var(--lens-font)); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; color: var(--lens-fg); }
-.lb-nt-clock.is-small .lb-nt-time { font-size: 28px; }
-.lb-nt-clock.is-large .lb-nt-time { font-size: 72px; }
-.lb-nt-suffix { margin-left: 6px; font-size: .36em; font-weight: 600; letter-spacing: .04em; color: var(--lens-fg-muted); }
-.lb-nt-date { margin: 0; font-size: 13px; color: var(--lens-fg-secondary); }
+/* The clock is set like the Lens wordmark (the brand face, heavy and tight; the suffix a step
+   quieter, like "Browser" beside "Lens") on the same quiet panel as Most used, with the greeting
+   and date beside it. Matte: no glow, no gradient. */
+.lb-nt-clock {
+  display: flex; align-items: center; justify-content: center; gap: 18px; padding: 16px 22px;
+  border-radius: 18px; background: rgb(var(--nt-ink, 255 255 255) / 0.035); box-shadow: inset 0 0 0 1px rgb(var(--nt-ink, 255 255 255) / 0.07);
+}
+.lb-nt-time {
+  display: inline-flex; align-items: baseline; font-family: var(--font-sans, var(--lens-font)); font-size: 46px; line-height: 1; font-weight: 800;
+  letter-spacing: -0.035em; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--lens-fg-strong, var(--lens-fg));
+}
+.lb-nt-clock.is-small { gap: 14px; padding: 12px 18px; }
+.lb-nt-clock.is-small .lb-nt-time { font-size: 30px; }
+.lb-nt-clock.is-large .lb-nt-time { font-size: 76px; }
+.lb-nt-suffix {
+  margin-left: 0.18em; font-size: 0.42em; font-weight: 700; letter-spacing: -0.01em;
+  color: color-mix(in srgb, var(--lens-fg-strong, var(--lens-fg)) 58%, var(--lens-bg-base, #09090b));
+}
+.lb-nt-date { margin: 0; display: flex; flex-direction: column; gap: 3px; min-width: 0; padding-left: 18px; border-left: 1px solid rgb(var(--nt-ink, 255 255 255) / 0.1); text-align: left; }
+.lb-nt-hello { font: 700 15px/1.2 var(--font-sans, var(--lens-font)); letter-spacing: -0.01em; color: var(--lens-fg-strong, var(--lens-fg)); }
+.lb-nt-day { font-size: 13px; line-height: 1.3; color: var(--lens-fg-muted); white-space: nowrap; }
+@container (max-width: 420px) { .lb-nt-clock { flex-direction: column; gap: 8px; } .lb-nt-date { padding-left: 0; border-left: 0; text-align: center; align-items: center; } }
 .lb-nt-note { border-radius: 14px; border: 1px solid var(--lens-border); background: var(--nt-tint); padding: 2px; }
 .lb-nt-note-area {
   all: unset; box-sizing: border-box; display: block; width: 100%; min-height: 76px; max-height: 240px; padding: 12px 14px;

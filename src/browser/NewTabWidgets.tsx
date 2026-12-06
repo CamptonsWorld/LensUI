@@ -29,9 +29,8 @@ export function ClockWidget({ prefs, now }: { prefs: NewTabPrefs; now?: number }
       </time>
       {prefs.clockDate || prefs.clockGreeting ? (
         <p className="lb-nt-date">
-          {prefs.clockGreeting ? <span>{greeting(t.getHours())}</span> : null}
-          {prefs.clockGreeting && prefs.clockDate ? <span aria-hidden> · </span> : null}
-          {prefs.clockDate ? <span>{date}</span> : null}
+          {prefs.clockGreeting ? <span className="lb-nt-hello">{greeting(t.getHours())}</span> : null}
+          {prefs.clockDate ? <span className="lb-nt-day">{date}</span> : null}
         </p>
       ) : null}
     </section>
