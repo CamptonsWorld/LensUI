@@ -16,12 +16,12 @@ async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> 
     tauri::async_runtime::spawn_blocking(f).await.map_err(|e| e.to_string())
 }
 
-/// Re-syncs the wallpaper host on the main thread (it re-parents a window) and tells the picker.
+/// Re-syncs the wallpaper host on the wallpaper thread (it asks Explorer, which can be slow) and
+/// tells the picker.
 fn show(app: &AppHandle, switched: &Switched) {
     // The fade length goes out first, so the surface knows it before the new picture arrives.
     let _ = app.emit("lens://wallpapers-switched", switched.clone());
-    let handle = app.clone();
-    let _ = app.run_on_main_thread(move || crate::commands::wallpaper::sync_wallpaper(&handle));
+    crate::commands::wallpaper::sync_wallpaper_soon(app);
 }
 
 fn note_hour(hour: u32) -> u32 {
