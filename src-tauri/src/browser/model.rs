@@ -156,6 +156,9 @@ pub struct Appearance {
     /// 2026-12-05: "its row AND left pane"). On by default, also for settings saved before it.
     #[serde(default = "yes")]
     pub tab_row: bool,
+    /// The tab row sits above the address bar instead of under it (setup and Make it yours).
+    #[serde(default)]
+    pub tab_row_above: bool,
 }
 
 impl Default for Appearance {
@@ -178,6 +181,7 @@ impl Default for Appearance {
             newtab_widgets: true,
             newtab_hidden: Vec::new(),
             tab_row: true,
+            tab_row_above: false,
         }
     }
 }

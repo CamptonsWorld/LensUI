@@ -25,6 +25,8 @@ const enterHint = (r: Suggestion) =>
   r.kind === "tab" ? "Switch ⏎" : r.kind === "ask" ? "Ask ⏎" : r.kind === "search" || r.kind === "engine" ? "Search ⏎" : r.kind === "answer" ? (r.answer?.copy ? "Copy ⏎" : "Map ⏎") : "Go ⏎";
 
 export interface OmniOptions {
+  /** The open page's address: while the box still shows it, the drop-down lists places. */
+  current?: string;
   /** History, bookmarks and open tabs as rows (Settings › Search › Suggestions; on when missing). */
   known?: boolean;
   /** What the person typed (the completed tail is extra, kept here). */
@@ -163,8 +165,11 @@ export function useOmnibox(o: OmniOptions): Omnibox {
   const typed = o.text.trim().toLowerCase();
   // Keep the last answer while the next one is on its way, if it still fits what's typed.
   const engineRows = o.engineOn && typed.startsWith(engine.q.trim().toLowerCase()) ? engine.list : [];
+  // Just opened, nothing typed (or still this page's address): the drop-down lists places at once.
+  const zero = !o.text.trim() || (!!o.current && o.text.trim() === o.current);
   const rows: Suggestion[] = o.open
     ? suggestions(value, {
+        zero,
         tabs: known ? o.tabs : [],
         bookmarks: known ? o.bookmarks : [],
         history: known_ ? merged.filter((h) => !removed.includes(h.url)) : [],
@@ -186,9 +191,10 @@ export function useOmnibox(o: OmniOptions): Omnibox {
     if (first.current && o.seedSel !== undefined) { first.current = false; return; }
     first.current = false;
     picked.current = null;
-    setSelIndex(defaultRow(rows));
+    // Nothing is highlighted in the drop-down until you move to a row, so Enter keeps its meaning.
+    setSelIndex(zero ? -1 : defaultRow(rows));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value, rows.length > 0, rows[0]?.kind]);
+  }, [value, zero, rows.length > 0, rows[0]?.kind]);
   const pickedAt = picked.current ? rows.findIndex((r) => r.key === picked.current) : -1;
   const at = pickedAt >= 0 ? pickedAt : Math.min(sel, rows.length - 1);
   const active = rows[at];
@@ -197,7 +203,7 @@ export function useOmnibox(o: OmniOptions): Omnibox {
   // edit was a delete (which never completes).
   const deletingRef = useRef(false);
   useEffect(() => {
-    if (!o.open || deletingRef.current || !o.text.trim()) return;
+    if (!o.open || deletingRef.current || zero || !o.text.trim()) return;
     if (tail.for === o.text && tail.tail) return;
     const c = inlineComplete(o.text, candidates(mergeHistory(history, pool, o.text), o.bookmarks, o.tabs, now));
     if (c && c.length > o.text.length) setTail({ for: o.text, tail: c.slice(o.text.length) });
@@ -398,6 +404,10 @@ export interface SearchBoxProps {
   /** The form's class (the new-tab page styles its own box). */
   className?: string;
   autoFocus?: boolean;
+  /** The suggestion list's id (two boxes on screen at once need their own). */
+  listId?: string;
+  /** The suggestion list's class. */
+  listClass?: string;
   /** Parity seeds. */
   seed?: { text?: string; history?: HistoryEntry[]; engine?: string[]; sel?: number; inline?: boolean };
 }
@@ -412,7 +422,7 @@ export function SearchBox(p: SearchBoxProps) {
   const omni = useOmnibox({
     text,
     setText,
-    open: focused && !!text.trim(),
+    open: focused,
     tabs: p.tabs,
     bookmarks: p.bookmarks,
     activeTab: p.activeTab,
@@ -434,7 +444,7 @@ export function SearchBox(p: SearchBoxProps) {
     onEscape: () => setText(""),
     onCopied: p.onCopied,
   });
-  const listId = "lb-start-suggest";
+  const listId = p.listId ?? "lb-start-suggest";
   return (
     <div className="lb-searchbox">
       <form className={p.className} onSubmit={(e) => e.preventDefault()} role="search">
@@ -452,7 +462,7 @@ export function SearchBox(p: SearchBoxProps) {
         />
         <Key k="⏎" />
       </form>
-      <SuggestList omni={omni} id={listId} className="lb-suggest-start" />
+      <SuggestList omni={omni} id={listId} className={p.listClass ?? "lb-suggest-start"} />
     </div>
   );
 }

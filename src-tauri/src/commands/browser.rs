@@ -1028,6 +1028,25 @@ pub async fn browser_magic_capture(app: AppHandle, rect: PageRect, dpr: f64, act
     .await
 }
 
+/// A still of the open page (a small PNG data URL), taken just before the left pane's hover
+/// preview hides the live page, so the preview floats over a page that doesn't move. Kept nowhere.
+#[tauri::command]
+pub async fn browser_page_still() -> Result<Option<String>, String> {
+    blocking(move || {
+        let Ok((_, view)) = host::view_for(None) else { return Ok(None) };
+        let window = rt().window.clone().ok_or("Lens Browser isn't open.")?;
+        let inner = window.inner_position().map_err(|e| e.to_string())?;
+        let pos = view.position().map_err(|e| e.to_string())?;
+        let size = view.size().map_err(|e| e.to_string())?;
+        if size.width < 2 || size.height < 2 {
+            return Ok(None);
+        }
+        let r = crate::snip::geom::Rect::new(inner.x + pos.x, inner.y + pos.y, size.width as i32, size.height as i32);
+        crate::commands::snip::still_of_region(r, 1600).map(Some)
+    })
+    .await
+}
+
 /// Saves text files (a YouTube transcript as .txt and .srt) into Downloads and lists them with
 /// the downloads. `files` = [ext, text] pairs; only .txt, .srt and .md. Returns the paths.
 #[tauri::command]

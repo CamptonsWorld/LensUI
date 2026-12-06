@@ -69,6 +69,8 @@ export interface Appearance {
   newtabHidden?: string[];
   /** With tabs in the left pane, also a thin row of tabs under the address bar (missing = on). */
   tabRow?: boolean;
+  /** The tab row sits above the address bar instead of under it. */
+  tabRowAbove?: boolean;
   /** The vertical tab sidebar (missing in settings saved before it existed). */
   sidebar?: SidebarPrefs;
   /** The reader view's text (missing in settings saved before it existed). */
@@ -456,6 +458,8 @@ export const browserAbout = () => invoke<{ version: string; engine?: string | nu
 export interface BrowserAccount { name: string; initials: string; picture?: string | null }
 /** The Windows account's name and picture, for the profile row. */
 export const browserAccount = () => invoke<BrowserAccount>("browser_account");
+/** A still of the open page (PNG data URL) for the pane's hover preview; null with no page. */
+export const pageStill = () => invoke<string | null>("browser_page_still");
 export const pageRead = <T = PageSnapshot>(op: "snapshot" | "readable" | "status", tab?: string) => invoke<T>("browser_page", { op, tab: tab ?? null });
 export const pageEvents = () => invoke<MenuEvent[]>("browser_events");
 export const agentCheck = (action: PageAction, caps?: Capabilities, url?: string) =>

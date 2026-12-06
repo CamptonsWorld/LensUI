@@ -3,7 +3,7 @@
 // Lens index and every citation is checked against it.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { ArrowLeft, BookOpen, Check, ChevronRight, Compass, Lightbulb, Search, Sparkles, X } from "lucide-react";
+import { ArrowLeft, BookOpen, Check, ChevronRight, Compass, Lightbulb, Play, Search, Sparkles, X } from "lucide-react";
 import { useAiRequest } from "../ai/client";
 import { answerOffline, buildGroundedPrompt, parseCitations, whereOf, type OfflineAnswer } from "./answer";
 import { GUIDE_EVENTS, guideEvent, showMe } from "./coach";
@@ -13,6 +13,7 @@ import { currentStep, lessonPercent, loadProgress, markStep, resetLesson, skipSt
 import { didYouKnow, suggestedQuestions, tipOfTheDay, type Tip } from "./tips";
 import type { GuideEntry, GuideIndex, GuideProgress, GuideState, Lesson } from "./types";
 import { EMPTY_PROGRESS } from "./types";
+import { startTour } from "./tour";
 import "./guide.css";
 import { fillStyle } from "../ui/motion";
 
@@ -76,6 +77,18 @@ export const GuidePanel: React.FC<GuidePanelProps> = (props) => {
     setProgress(fn);
     updateProgress(fn).then(setProgress).catch(oops("save your Guide progress"));
   }, []);
+
+  // A tour plays on its own surface (tour.ts); the Guide steps aside so the lit area shows.
+  const openLesson = useCallback(
+    (id: string) => {
+      const l = index?.lessons.find((x) => x.id === id);
+      if (l?.tour) {
+        onClose?.();
+        void startTour(l);
+      } else setView({ kind: "lesson", id });
+    },
+    [index, onClose]
+  );
 
   // Lesson checks: guide events, the Settings tab, and "open guide" requests.
   useEffect(() => {
@@ -182,7 +195,7 @@ export const GuidePanel: React.FC<GuidePanelProps> = (props) => {
               setQuery(q);
               submit(q);
             }}
-            onLesson={(id) => setView({ kind: "lesson", id })}
+            onLesson={openLesson}
             onDismissTip={(id) => update((p) => ({ ...p, dismissedTips: [...new Set([...p.dismissedTips, id])] }))}
           />
         )}
@@ -194,7 +207,7 @@ export const GuidePanel: React.FC<GuidePanelProps> = (props) => {
             aiEnabled={aiEnabled}
             app={context.app}
             initialAnswer={props.initialAnswer}
-            onLesson={(id) => setView({ kind: "lesson", id })}
+            onLesson={openLesson}
           />
         )}
         {view.kind === "lesson" && (
@@ -227,9 +240,35 @@ const Home: React.FC<{
     const rest = didYouKnow(config, progress, index, 2);
     return today ? [today, ...rest.filter((t) => t.id !== today.id)].slice(0, 2) : rest;
   }, [config, progress, index]);
-  const lessons = [...index.lessons].sort((a, b) => a.order - b.order);
+  const lessons = [...index.lessons].filter((l) => !l.tour).sort((a, b) => a.order - b.order);
+  const tours = index.lessons.filter((l) => l.tour);
   return (
     <>
+      {tours.length > 0 && (
+        <section className="guide-section" aria-label="Tours">
+          <div className="guide-eyebrow">Tours</div>
+          <ul className="guide-lessons">
+            {tours.map((l) => {
+              const seen = progress.completed.includes(l.id);
+              return (
+                <li key={l.id}>
+                  <button type="button" data-weight="light" className="guide-lesson-row guide-tour-row" onClick={() => onLesson(l.id)} aria-label={`${l.title}, tour${seen ? ", seen" : ""}`}>
+                    <span className={`guide-ring ${seen ? "done" : ""}`} style={NOT_STARTED} aria-hidden="true">
+                      {seen ? <Check size={11} strokeWidth={3} /> : <Play size={9} strokeWidth={3} />}
+                    </span>
+                    <span className="guide-lesson-text">
+                      <span className="guide-lesson-title">{l.title}</span>
+                      <span className="guide-lesson-sub">{`${l.steps.length} steps · ${l.summary}`}</span>
+                    </span>
+                    <ChevronRight size={14} strokeWidth={2.2} aria-hidden="true" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
       <section className="guide-section" aria-label="Suggested questions">
         <div className="guide-eyebrow">Ask about</div>
         <div className="guide-suggest">
@@ -284,6 +323,9 @@ const Home: React.FC<{
   );
 };
 
+/** A tour's ring is empty until it's seen; `.done` fills it. */
+const NOT_STARTED = { "--pct": "0%" } as React.CSSProperties;
+
 const TipCard: React.FC<{ tip: Tip; index: GuideIndex; onDismiss: () => void }> = ({ tip, index, onDismiss }) => {
   const entry = index.entries.find((e) => e.id === tip.entry);
   return (
@@ -331,7 +373,7 @@ const ResultCard: React.FC<{ entry: GuideEntry; onLesson: (id: string) => void; 
           )}
           {isLesson && entry.target?.lesson && (
             <button type="button" className="cc-btn-ghost guide-show" onClick={() => onLesson(entry.target!.lesson!)}>
-              Start lesson
+              {entry.path[1] === "Tours" ? "Start tour" : "Start lesson"}
             </button>
           )}
         </div>
@@ -345,6 +387,7 @@ const KIND_LABEL: Record<string, string> = {
   card: "Settings card",
   tab: "Settings tab",
   lesson: "Lesson",
+  feature: "Feature",
   command: "Command",
   pack: "Theme",
   "dock-style": "Dock style",

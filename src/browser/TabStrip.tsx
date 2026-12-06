@@ -157,6 +157,8 @@ export function TabStrip(p: StripProps) {
             <span className="lb-tab-title">New tab</span>
           </div>
         ) : null}
+        {/* Right after the newest tab, like Chrome's, not at the far end of the row. */}
+        <button className="lb-icon-btn sm lb-strip-new" data-weight="medium" aria-label="New tab (Ctrl+T)" onClick={p.onNewTab}><Plus size={13} /></button>
       </div>
       {chips.map(({ folder, tabs }) => (
         <div key={folder.id} className="lb-strip-pop-wrap">
@@ -178,7 +180,6 @@ export function TabStrip(p: StripProps) {
           ) : null}
         </div>
       ))}
-      <button className="lb-icon-btn sm lb-strip-new" data-weight="medium" aria-label="New tab (Ctrl+T)" onClick={p.onNewTab}><Plus size={13} /></button>
       {p.corner}
     </div>
   );

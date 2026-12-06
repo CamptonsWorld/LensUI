@@ -58,14 +58,14 @@ const STRIP = { comfortable: 40, compact: 34 } as const;
 /** Curved tabs need a little more room for their feet. */
 const CURVED_EXTRA = 4;
 
-export function geometry(position: TabPosition, style: TabStyle, density: Density = "comfortable", tabRow = false): Geometry {
+export function geometry(position: TabPosition, style: TabStyle, density: Density = "comfortable", tabRow = false, rowAbove = false): Geometry {
   const toolbarH = TOOLBAR[density] ?? TOOLBAR.comfortable;
   const strip = STRIP[density] ?? STRIP.comfortable;
   const base = { toolbarH, inline: false, merged: false, iconTabs: false };
   // Tabs in the left pane, and (by default) the same tabs in a thin row under the address bar.
   if (position !== "horizontal") {
     return tabRow
-      ? { ...base, mode: "vertical", rows: ["toolbar", "strip"], stripH: strip, chromeH: toolbarH + strip }
+      ? { ...base, mode: "vertical", rows: rowAbove ? ["strip", "toolbar"] : ["toolbar", "strip"], stripH: strip, chromeH: toolbarH + strip }
       : { ...base, mode: "vertical", rows: ["toolbar"], stripH: 0, chromeH: toolbarH };
   }
   switch (validStyle(style)) {

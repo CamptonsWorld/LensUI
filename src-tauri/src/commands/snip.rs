@@ -669,6 +669,21 @@ pub(crate) fn capture_into_studio(app: &AppHandle, r: Rect, source: Option<(Stri
 /// run one Snip action themselves (Lens Browser's Magic snip: copy, Shelf, pin, OCR). `source`
 /// names where it came from (app, title); `None` uses the foreground window. The pointer is left
 /// out of the picture.
+/// A quick still of a screen area as a small PNG data URL, kept nowhere (no Snip history): Lens
+/// Browser shows it behind the left pane's hover preview while the live page is hidden.
+pub(crate) fn still_of_region(r: Rect, max: u32) -> Result<String, String> {
+    let mons = monitors();
+    if mons.is_empty() {
+        return Err("No display found.".into());
+    }
+    let region = geom::clamp(&r, &geom::virtual_bounds(&mons));
+    if region.w < 2 || region.h < 2 {
+        return Err("The region is off screen.".into());
+    }
+    let img = image::thumbnail(&capture(&region, false)?, max);
+    Ok(image::data_url(&image::encode_png(&img, true)?))
+}
+
 pub(crate) fn capture_region(r: Rect, source: Option<(String, String)>) -> Result<SnipInfo, String> {
     let fg = foreground();
     let mons = monitors();

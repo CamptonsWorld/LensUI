@@ -48,3 +48,9 @@ Next (ranked by the Fable pass):
 Done: Ctrl+J opens Downloads (Lens chat moved to Ctrl+Shift+L); Ctrl+PgUp/PgDn, Alt+D, F6, F11, Ctrl+Shift+R/Ctrl+F5, Ctrl+Shift+Delete work in the frame and on pages; a bookmark tile switches to its page when it is already open; a tab dragged to the right lands where it was dropped (the old index counted the dragged tab itself); the address bar is empty while the new tab page is up.
 
 Still open: Ctrl+P (needs WebView2 print), F3/Ctrl+G find next, Ctrl+N (one window today), a pinned tile keeping its pinned address, Glance and split marks, then find in page, page right-click basics, delete a space, back/forward across sleep.
+
+## 2026-12-05 late night: Campton's notes from the PC (batch 3)
+
+Done: tabs drag into folders, reorder and split again (Tauri's file-drop handler on the frame's webview was eating HTML drag and drop on Windows); "Search anything" is a real box in the pane; the Library slides down under its button instead of replacing the pane; no "Lens Browser" wordmark under the orb; setup uses the full-fidelity orb (DESIGN.md §2.4 rule); the + sits right after the newest tab; the site mixer shows only when the site has choices or a request; picture in picture shows only while a video plays; window buttons back to 12px and centred; setup and Make it yours offer the tab row under, above or off, and setup's preview draws what the frame really does.
+
+Check on the PC: dragging a tab into a folder and between tabs; F11; the Library drawer with many bookmarks.

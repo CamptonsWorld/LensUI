@@ -143,7 +143,7 @@ export function CustomisePanel({ value, onChange }: { value: Appearance; onChang
         {a.tabsLayout !== "horizontal" ? (
           <div className="lb-make-row">
             <span className="lb-label">Tab row</span>
-            <Toggle on={a.tabRow !== false} label="Also show your tabs in a row under the address bar" onChange={(tabRow) => set({ tabRow })} />
+            <Seg label="Tab row" value={a.tabRow === false ? "off" : a.tabRowAbove ? "above" : "below"} onChange={(v) => set({ tabRow: v !== "off", tabRowAbove: v === "above" })} options={[["below", "Under the address bar"], ["above", "Above it"], ["off", "Off"]]} />
           </div>
         ) : null}
         <div className="lb-make-row">

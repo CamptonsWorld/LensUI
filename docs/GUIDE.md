@@ -39,6 +39,13 @@ it can also answer in plain sentences, but only from Lens's own help text.
 - **Tips for this app.** When AI is on and a third-party app is focused, "Tips for <app>" sends
   only the app's name. It uses the local model by default.
 
+## Tours and the feature list
+
+- **Tours.** A lesson with `tour: <surface>` in its front matter (for example `guide/00-dashboard-tour.md`) plays as a spotlight: the window dims, one area stays lit and clickable, and a card explains it with Skip tour, Back and Next. Esc skips. Every step needs an `anchor:`. Start one from the Guide's Tours list, a search result, or its one-time Hint. Code: `src/guide/tour.ts`, `src/guide/TourLayer.tsx`.
+- **Feature list.** `guide/features.json` names every Lens feature, what it gives people and how they open it. `node tools/guide/features.mjs` writes the feature map Lens Magic reads (`src-tauri/src/ai/feature_map.md`), and the Guide gets a Feature card for each. `--check` (also a bun test) fails when a surface, Settings page, anchor, core app or `lens_*` tool isn't in the list, or a lesson points at something that's gone. `--audit` lists features with no anchor or no lesson.
+
+Plan: `docs/plans/guide-and-tutorial.md`.
+
 ## How it's built
 
 | Piece | File |

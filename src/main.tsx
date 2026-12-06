@@ -1,5 +1,6 @@
 import React, { Suspense, lazy } from "react";
 import { CoachMarkLayer } from "./guide/CoachMarkLayer";
+import { TourLayer } from "./guide/TourLayer";
 import ReactDOM from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
 import "./styles/tokens.css";
@@ -207,6 +208,8 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
       <Suspense fallback={null}>
         {/* Guide "Show me" highlights work on every surface (docs/GUIDE.md §3). */}
         <CoachMarkLayer />
+        {/* Tours: dim, one lit area, a card (docs/plans/guide-and-tutorial.md). */}
+        <TourLayer surface={surfaceName} />
       </Suspense>
     </QuietBoundary>
     {withTwin ? (
