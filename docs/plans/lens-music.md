@@ -62,7 +62,7 @@ Campton: "It should exactly match the screenshot I sent." Side by side, the gaps
 
 Campton, on the Dock pill: "have more hover over options… tabs where people can close this out, adjust the volume up notches and down notches… a visualizer within this small dock icon and the ability to move it from the bottom dock to the top dock… within the settings wheel… juicy in design… add our button feel."
 
-Done: a deeper pill with raised keys; visualizer bars beside the title; a hover face (Previous, Like, Volume − / meter / +, the gear, Hide until the next song); a settings face behind the gear (move to the Top Bar or Dock, left or right end of the Dock, visualizer, app name, All Lens Music settings); points per notch (2, 4, 5, 10). The same rows sit in Settings › Music. The raised feel now covers the player bar keys and the stage toolbar too. A pop-out wider than the pill would be clipped by the Dock window, so the extra controls are faces inside the pill instead.
+Done: a deeper pill sunk into the bar like the Top Bar search well, with flat keys inside; visualizer bars beside the title; a hover face (Previous, Like, Volume − / meter / +, the gear, Hide until the next song); a settings face behind the gear (move to the Top Bar or Dock, left or right end of the Dock, visualizer, app name, All Lens Music settings); points per notch (2, 4, 5, 10). The same rows sit in Settings › Music. The raised feel now covers the player bar keys and the stage toolbar too. A pop-out wider than the pill would be clipped by the Dock window, so the extra controls are faces inside the pill instead.
 
 ## Waves and agents
 
