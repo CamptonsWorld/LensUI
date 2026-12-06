@@ -112,7 +112,7 @@ pub const READ_EVERY_TICKS: u32 = 3;
 
 /// Whether the frame-rate check should still run.
 /// The window buttons engine not coming back to its message loop this long counts as stuck (its
-/// timer wakes it every 220 ms when idle, so a healthy engine is never near this).
+/// heartbeat timer wakes it every 400 ms when idle, so a healthy engine is never near this).
 pub const STALL_MS: u64 = 1_500;
 
 /// Has the engine been away long enough for its buttons to step aside? (`beat` 0: not started.)

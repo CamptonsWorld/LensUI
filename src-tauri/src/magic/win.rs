@@ -61,6 +61,8 @@ type Opener = Box<dyn Fn(i32, i32) + Send + Sync>;
 static OPENER: OnceLock<Opener> = OnceLock::new();
 static WORK: OnceLock<Mutex<Option<mpsc::Sender<(i32, i32)>>>> = OnceLock::new();
 
+static TICK_WAKE: crate::wake::Sleeper = crate::wake::Sleeper::new();
+
 fn machine() -> &'static Mutex<Machine> {
     MACHINE.get_or_init(|| Mutex::new(Machine::new(TriggerMode::CtrlAltRight, false, 350)))
 }
@@ -206,7 +208,8 @@ pub fn input_mouse(e: &MouseEvent) -> bool {
         return false;
     }
     let injected = e.injected();
-    let fresh_down = m.is_idle() && matches!(ev, Ev::Down(_)) && !injected;
+    let was_idle = m.is_idle();
+    let fresh_down = was_idle && matches!(ev, Ev::Down(_)) && !injected;
     let mods = if fresh_down { mods_now() } else { Mods::default() };
     let pt = POINT { x: e.x, y: e.y };
     let gate_ok = !(fresh_down && combo_matches(m.mode, mods)) || unsafe { eligible_at(pt) };
@@ -214,6 +217,9 @@ pub fn input_mouse(e: &MouseEvent) -> bool {
         return false;
     }
     let out = m.step(Input { ev, t_ms: now_ms(), x: e.x, y: e.y, mods, injected });
+    if was_idle && !m.is_idle() {
+        TICK_WAKE.wake();
+    }
     match out {
         Out::SwallowOpen { x, y } | Out::Open { x, y } => request_open(x, y),
         Out::ReplayClick { .. } => replay_right(true),
@@ -253,7 +259,10 @@ fn start_helpers() {
             }
         }
     });
-    let _ = std::thread::Builder::new().name("lens-magic-tick".into()).spawn(|| loop {
+    // Ticks every 25 ms while a gesture is under way; sleeps while idle (the hook wakes it).
+    let _ = std::thread::Builder::new().name("lens-magic-tick".into()).spawn(|| {
+        TICK_WAKE.register();
+        loop {
         let busy = machine().lock().map(|m| !m.is_idle()).unwrap_or(false);
         if busy {
             std::thread::sleep(Duration::from_millis(25));
@@ -264,7 +273,8 @@ fn start_helpers() {
                 request_open(x, y);
             }
         } else {
-            std::thread::sleep(Duration::from_millis(150));
+            crate::wake::park();
+        }
         }
     });
 }

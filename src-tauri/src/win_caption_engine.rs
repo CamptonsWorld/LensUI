@@ -318,6 +318,10 @@ thread_local! {
     /// Round-robin cursor: one settled window is re-read per tick, so a caption that changes
     /// later (a theme switch, an app repainting) is caught within a few seconds.
     static RR: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// When the last round-robin re-read was asked (`RR_EVERY_MS` apart).
+    static LAST_RR: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    /// When the timed follow-up sync (`DUE_TIMER_ID`) is set to fire (0: not set).
+    static DUE_AT: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
     /// The native caption buttons' size per window, keyed by the window's size and DPI (probing
     /// asks the window a few dozen questions, so it runs once per size, not on every tick).
     static PROBES: RefCell<HashMap<isize, (i32, i32, u32, Option<(i32, i32)>)>> = RefCell::new(HashMap::new());
@@ -1420,6 +1424,61 @@ unsafe fn force_read(keys: &[isize], settle_ms: u64) {
 
 /// The frame-rate check (`caption_track::FAST_TICK_MS`) runs while anything changed recently.
 const FAST_TIMER_ID: usize = 3;
+/// Heartbeat only: wakes the loop so the watchdog sees it alive. No sync.
+const HEARTBEAT_TIMER_ID: usize = 1;
+const HEARTBEAT_MS: u32 = 400;
+/// One sync when the next timed read is due (a settle, follow or backoff read), else a safety
+/// resync. Syncs otherwise run on window events.
+const DUE_TIMER_ID: usize = 4;
+/// Never sooner than this after a sync (the old fixed period), never later than the safety resync.
+const DUE_MIN_MS: u64 = 220;
+const SAFETY_SYNC_MS: u64 = 2_000;
+/// One settled window is re-read about this often (`RR`).
+const RR_EVERY_MS: u64 = 880;
+
+/// When the next read some slot waits for becomes possible (mirrors the read conditions in
+/// `sync_all_windows`). Blocked slots wait for an event (the window above moves or closes).
+fn next_due(now: u64) -> u64 {
+    let mut due = now + SAFETY_SYNC_MS;
+    SLOTS.with(|s| {
+        for sl in s.borrow().values() {
+            if sl.blocked {
+                continue;
+            }
+            let after_move = if sl.moved_ms == 0 { 0 } else { sl.moved_ms + track::READ_STILL_MS };
+            let base = sl.quiet_until_ms.max(after_move);
+            if !sl.shown {
+                due = due.min(base.max(sl.next_read_ms).max(sl.hidden_ms + HIDDEN_SETTLE_MS));
+            }
+            if sl.settle_until_ms > now {
+                let t = base.max(sl.last_read_ms + READ_GAP_MS);
+                if t < sl.settle_until_ms {
+                    due = due.min(t);
+                }
+            }
+            if sl.sampled && sl.shown {
+                due = due.min(base.max(sl.last_read_ms + track::follow_gap_ms(now.saturating_sub(sl.follow_from_ms))));
+            }
+        }
+    });
+    due
+}
+
+/// Sets the follow-up sync after a sync: when the next timed read is due, at least `DUE_MIN_MS`
+/// and at most `SAFETY_SYNC_MS` away.
+unsafe fn schedule_due(now: u64) {
+    let at = next_due(now).clamp(now + DUE_MIN_MS, now + SAFETY_SYNC_MS);
+    let old = DUE_AT.with(|d| d.get());
+    if old != 0 && old.abs_diff(at) < 16 {
+        return;
+    }
+    let mgr = HWND(MANAGER_HWND.load(Ordering::Relaxed) as *mut _);
+    if !mgr.0.is_null() && SetTimer(mgr, DUE_TIMER_ID, (at - now) as u32, None) != 0 {
+        DUE_AT.with(|d| d.set(at));
+    } else {
+        DUE_AT.with(|d| d.set(0));
+    }
+}
 
 /// Something moved, hid or restacked: check every window each frame for a little while.
 unsafe fn mark_change() {
@@ -1640,6 +1699,11 @@ struct Plan {
 unsafe fn sync_all_windows(mode: Resample) {
     if !ENGINE_ENABLED.load(Ordering::Relaxed) {
         clear_all_slots();
+        // Off: no timed syncs (a settings change posts WM_APP_SYNC).
+        let mgr = HWND(MANAGER_HWND.load(Ordering::Relaxed) as *mut _);
+        if !mgr.0.is_null() && DUE_AT.with(|d| d.replace(0)) != 0 {
+            let _ = KillTimer(mgr, DUE_TIMER_ID);
+        }
         return;
     }
 
@@ -1687,13 +1751,14 @@ unsafe fn sync_all_windows(mode: Resample) {
 
     // Now and then one settled window is re-read (about once a second), so a caption that changes
     // later (a theme switch, an app repainting) is caught.
-    let rr_key = if mode == Resample::Settling && !targets.is_empty() {
+    let rr_key = if mode == Resample::Settling && !targets.is_empty() && now >= LAST_RR.with(|c| c.get()) + RR_EVERY_MS {
+        LAST_RR.with(|c| c.set(now));
         let n = RR.with(|c| {
             let v = c.get().wrapping_add(1);
             c.set(v);
             v
         });
-        n.is_multiple_of(4).then(|| targets[(n / 4) % targets.len()].hwnd.0 as isize)
+        Some(targets[n % targets.len()].hwnd.0 as isize)
     } else {
         None
     };
@@ -2120,6 +2185,7 @@ unsafe fn sync_all_windows(mode: Resample) {
     if !asks.is_empty() {
         dispatch_reads(asks, now);
     }
+    schedule_due(now_ms());
     PHASES.with(|p| p.set((enum_ms, read_ms, t_apply.elapsed().as_millis() as u32, n_targets, n_reads)));
 }
 
@@ -2132,6 +2198,7 @@ unsafe extern "system" fn win_event_cb(
     _thread: u32,
     _time: u32,
 ) {
+    crate::perf_counters::bump(crate::perf_counters::Counter::CaptionEngine);
     // A panic must not cross into Windows (docs/FAILSAFE.md §3).
     crate::failsafe::guard::ffi_guard("caption_engine.win_event_cb", (), || win_event_cb_guarded(_hook, event, hwnd, id_object, _id_child, _thread, _time))
 }
@@ -2386,6 +2453,10 @@ unsafe fn manager_wnd_proc_guarded(
             }
             LRESULT(0)
         }
+        WM_TIMER if wparam.0 == HEARTBEAT_TIMER_ID => {
+            // Only a heartbeat: coming back to the loop is what the watchdog watches.
+            LRESULT(0)
+        }
         WM_TIMER => {
             doing(DOING_SYNC);
             if wparam.0 == 2 {
@@ -2394,6 +2465,10 @@ unsafe fn manager_wnd_proc_guarded(
                 // title bar is read on this sync).
                 timed_sync(Resample::Settling, "still");
             } else {
+                if wparam.0 == DUE_TIMER_ID {
+                    let _ = KillTimer(hwnd, DUE_TIMER_ID);
+                    DUE_AT.with(|d| d.set(0));
+                }
                 timed_sync(Resample::Settling, "periodic");
             }
             LRESULT(0)
@@ -2700,8 +2775,11 @@ pub fn start_caption_engine() {
             WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
         );
         let _ = EVENT_OBJECT_SHOW;
+        // These hooks stay here rather than on the shared window-state thread (window_store.rs):
+        // the overlays follow their windows frame by frame, and this thread has its own watchdog
+        // (PR 97). Moving them is a separate step, measured on a PC first.
 
-        SetTimer(mgr_hwnd, 1, 220, None);
+        SetTimer(mgr_hwnd, HEARTBEAT_TIMER_ID, HEARTBEAT_MS, None);
         ENGINE_BEAT.store(now_ms().max(1), Ordering::Relaxed);
         start_watchdog();
         doing(DOING_SYNC);
@@ -2716,6 +2794,7 @@ pub fn start_caption_engine() {
             }
             // Back from waiting: the heartbeat counts from here, so a quiet wait is never "stuck".
             ENGINE_BEAT.store(now_ms().max(1), Ordering::Relaxed);
+            crate::perf_counters::bump(crate::perf_counters::Counter::CaptionEngine);
             let _ = TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }

@@ -52,13 +52,8 @@ pub fn valid_key(s: &str) -> bool {
 }
 
 fn call(params: Vec<(String, String)>) -> Result<serde_json::Value, String> {
-    let client = reqwest::blocking::Client::builder()
-        .timeout(Duration::from_secs(8))
-        .https_only(true)
-        .user_agent(format!("LensUI/{}", env!("CARGO_PKG_VERSION")))
-        .build()
-        .map_err(|_| "network unavailable".to_string())?;
-    let resp = client.post(API).form(&params).send().map_err(|_| "Last.fm didn't answer.".to_string())?;
+    let client = crate::http::lens_https()?;
+    let resp = client.post(API).timeout(Duration::from_secs(8)).form(&params).send().map_err(|_| "Last.fm didn't answer.".to_string())?;
     let v: serde_json::Value = serde_json::from_str(&resp.text().unwrap_or_default()).map_err(|_| "Last.fm sent an answer Lens couldn't read.".to_string())?;
     if let Some(msg) = v.get("message").and_then(|m| m.as_str()).filter(|_| v.get("error").is_some()) {
         return Err(format!("Last.fm: {}", msg));

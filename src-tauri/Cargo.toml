@@ -21,6 +21,9 @@ admin = []
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
+# Puts the app manifest in the unit-test program too (build.rs). Already in the tree through
+# tauri-build (same version), so nothing new is downloaded.
+embed-resource = "3"
 
 [dependencies]
 tauri = { version = "2", features = ["tray-icon", "image-png", "protocol-asset", "unstable"] }
@@ -36,6 +39,9 @@ reqwest = { version = "0.12", default-features = false, features = ["blocking", 
 # Lens Mobile: ChaCha20-Poly1305 for the sealed phone link and SHA-1 for the WebSocket handshake.
 # Already in the tree through rustls (same version), so nothing new is downloaded or linked.
 ring = "0.17"
+# Slow command bodies hand their async worker over while they block (crate::blocking). Already in
+# the tree through Tauri (same version and features), so nothing new is downloaded or linked.
+tokio = { version = "1", features = ["rt-multi-thread"] }
 jpeg-encoder = "0.6"
 
 [target.'cfg(windows)'.dependencies]
@@ -96,7 +102,7 @@ windows = { version = "0.58", features = [
 panic = "unwind"
 codegen-units = 1
 lto = true
-opt-level = "s"
+opt-level = 3
 strip = true
 
 # Property-based tests (src/tests/robustness, docs/TESTING.md). Not linked into the app.

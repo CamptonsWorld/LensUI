@@ -20,6 +20,7 @@ use plan::{Display, Journal, Rect};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
@@ -147,9 +148,8 @@ impl Bars {
     }
 }
 
-fn wanted(app: &AppHandle) -> (bool, bool) {
-    let st = app.state::<crate::AppState>();
-    let cfg = st.config.lock().unwrap_or_else(|e| e.into_inner());
+fn wanted(_app: &AppHandle) -> (bool, bool) {
+    let cfg = crate::config::snapshot();
     (cfg.func.keep_icons_clear, cfg.top_bar.enabled)
 }
 
@@ -268,11 +268,47 @@ pub fn put_back_for_exit(wait: Duration) {
     if crate::win_taskbar::held_for_update() {
         return;
     }
+    if EARLY_STARTED.load(Ordering::SeqCst) {
+        return; // Quit started it early and waits for it at the very end
+    }
     let Some(tx) = ASK.get() else { return };
     let (reply_tx, reply_rx) = channel();
     if tx.lock().unwrap_or_else(|e| e.into_inner()).send(Ask::PutBack(reply_tx)).is_ok() {
         let _ = reply_rx.recv_timeout(wait);
     }
+}
+
+/// Set by `start_put_back_for_exit`: the put-back is under way and `put_back_for_exit` does not
+/// wait for it on the visible path.
+static EARLY_STARTED: AtomicBool = AtomicBool::new(false);
+/// The reply of the put-back Quit started early.
+static EARLY_REPLY: Mutex<Option<Receiver<usize>>> = Mutex::new(None);
+
+/// Quit: start putting the icons back now, on the icon-room thread, without waiting. Lens is
+/// already hidden; `finish_put_back_for_exit` waits for it just before the process ends.
+pub fn start_put_back_for_exit() {
+    if crate::win_taskbar::held_for_update() {
+        return;
+    }
+    let Some(tx) = ASK.get() else { return };
+    if EARLY_STARTED.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let (reply_tx, reply_rx) = channel();
+    if tx.lock().unwrap_or_else(|e| e.into_inner()).send(Ask::PutBack(reply_tx)).is_ok() {
+        *EARLY_REPLY.lock().unwrap_or_else(|e| e.into_inner()) = Some(reply_rx);
+    }
+}
+
+/// Waits, until `deadline`, for the put-back `start_put_back_for_exit` began. False only when it
+/// was still running at the deadline.
+pub fn finish_put_back_for_exit(deadline: Instant) -> bool {
+    let reply = EARLY_REPLY.lock().unwrap_or_else(|e| e.into_inner()).take();
+    let Some(reply) = reply else { return true };
+    !matches!(
+        reply.recv_timeout(deadline.saturating_duration_since(Instant::now())),
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+    )
 }
 
 #[tauri::command]

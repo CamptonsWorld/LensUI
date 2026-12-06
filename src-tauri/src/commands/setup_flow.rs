@@ -3,10 +3,8 @@
 //! writer) or the existing commands, so Remove all covers it.
 
 use serde::Serialize;
-use tauri::State;
 
 use crate::config::LensConfig;
-use crate::app::AppState;
 
 /// The version this build reports (the same one the updater and the About page use).
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -41,8 +39,8 @@ pub fn setup_due(cfg: &LensConfig) -> bool {
 }
 
 #[tauri::command]
-pub(crate) fn setup_status_cmd(state: State<AppState>) -> SetupStatus {
-    let cfg = state.config.lock().unwrap_or_else(|e| e.into_inner());
+pub(crate) fn setup_status_cmd() -> SetupStatus {
+    let cfg = crate::config::snapshot();
     SetupStatus {
         version: VERSION.to_string(),
         seen_version: cfg.setup_seen_version.clone(),

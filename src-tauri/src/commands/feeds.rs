@@ -6,9 +6,7 @@ use tauri::{AppHandle, Emitter};
 
 use crate::feeds::{self, api, approval::Draft, digest, merge, model::Source, oauth, rss, vault::Vault, FeedsSettings, SourceCfg, TimelineDto};
 
-fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> impl std::future::Future<Output = Result<T, String>> {
-    async move { tauri::async_runtime::spawn_blocking(f).await.map_err(|e| e.to_string())? }
-}
+use crate::blocking::run_blocking_res as blocking;
 
 fn lock() -> Result<std::sync::MutexGuard<'static, feeds::State>, String> {
     feeds::state().lock().map_err(|_| "Feeds are busy, try again.".to_string())

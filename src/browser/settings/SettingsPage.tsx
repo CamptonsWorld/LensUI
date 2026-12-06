@@ -8,7 +8,7 @@ import {
   Check, Lock, Plus, Search, Trash2, X,
 } from "lucide-react";
 import {
-  blockingStatus, blockingUpdate, browserAbout, clearData, defaultBrowserStatus, faviconsClear, linkRuleAdd, linkRuleRemove, makeDefaultBrowser, passwordsClear, passwordsImport, passwordsPick, passwordsSummary, pickFolder, pref, sentRequests, settingsReset,
+  blockingStatus, blockingUpdate, browserAbout, saveTexts, clearData, defaultBrowserStatus, faviconsClear, linkRuleAdd, linkRuleRemove, makeDefaultBrowser, passwordsClear, passwordsImport, passwordsPick, passwordsSummary, pickFolder, pref, sentRequests, settingsReset,
   PERMISSION_KINDS, type BlockingStatus, type BrowserAccount, type BrowserSettings, type BrowserView, type ClearKinds, type DefaultBrowserStatus, type LinkRule, type PasswordsImported, type PasswordsSummary, type PermissionKind, type SentRequest, type SitePermissions,
 } from "../api";
 import { Toggle } from "../AiPanel";
@@ -22,7 +22,9 @@ import { SettingsNav } from "./SettingsNav";
 import {
   ARCHIVE_AFTER, AWAKE_AT_MOST, CLEAR_RANGES, ENGINES, PANES, PERMISSION_LABELS, SLEEP_AFTER, STARTUP, TRACKING, ZOOMS,
   cleanExt, customEngine, daysLabel, matches, minutesLabel, rangeStart, startupUrl, type PaneId, type Patch,
+  LEARN_DENSITY, LEARN_LANGS, LEARN_LEVELS, LEARN_LOOKS, TO_LANGS, TRANSLATE_ENGINES, TRANSLATE_LAYOUTS, TRANSLATE_MODES, learnSite,
 } from "./panes";
+import { languageName, learnCsv } from "../learn";
 import "./settings.css";
 
 export interface SettingsPageProps {
@@ -152,6 +154,7 @@ export function SettingsPage(p: SettingsPageProps) {
     startup: <StartupPane {...p} />,
     tabs: <TabsPane {...p} />,
     access: <AccessPane s={s} save={p.save} />,
+    languages: <LanguagesPane s={s} save={p.save} live={p.live} flash={p.flash} />,
     pages: <PagesPane s={s} save={p.save} />,
     ai: <EmbedPane id="ai" searching={searching} onOpen={() => pick("ai")}>{p.ai}</EmbedPane>,
     system: <SystemPane live={p.live} />,
@@ -774,6 +777,119 @@ function AccessPane({ s, save }: { s: BrowserSettings; save(p: Patch): void }) {
         </Row>
         <Row label="Swipe to go back" sub="Swipe sideways to go back or forward." words="touch gesture navigation">
           <Toggle label="Swipe to go back" on={pref(s, "swipeNav")} onChange={(on) => save({ swipeNav: on })} />
+        </Row>
+      </Group>
+    </Pane>
+  );
+}
+
+// ---- Languages ---------------------------------------------------------------------------------
+
+function LanguagesPane({ s, save, live, flash }: { s: BrowserSettings; save(p: Patch): void; live: boolean; flash(m: string): void }) {
+  const l = pref(s, "learn");
+  const set = (patch: Partial<typeof l>) => save({ learn: { ...l, ...patch } });
+  const [site, setSite] = useState("");
+  const [showAll, setShowAll] = useState(false);
+  const learning = LEARN_LANGS.find(([c]) => c === l.lang)?.[1] ?? "Spanish";
+  const known = l.known.filter((k) => k.startsWith(`${l.lang}:`)).length;
+  const words = [...l.saved].reverse();
+  const shown = showAll ? words : words.slice(0, 8);
+  const addSite = () => {
+    const h = learnSite(site);
+    if (!h) return flash("Type a site like example.com");
+    if (!l.skipSites.includes(h)) set({ skipSites: [...l.skipSites, h] });
+    setSite("");
+  };
+  return (
+    <Pane id="languages">
+      <Group title="Learn a language">
+        <Row label="Learn words while you browse" sub={`A few words on English pages switch to ${learning}. Point at one for the English, or click it to flip it back. Alt+Shift+L steps through them.`} words="toucan swap immersion vocabulary keyboard shortcut">
+          <Toggle label="Learn words while you browse" on={l.on} onChange={(on) => set({ on })} />
+        </Row>
+        <Row label="I'm learning" words="language target">
+          <Pick label="I'm learning" value={l.lang} options={LEARN_LANGS} onChange={(lang) => set({ lang })} />
+        </Row>
+        {l.on ? (
+          <>
+            <Row label="Level" sub="First words are things around you. Everyday adds places, weather and people. Stretch adds ideas." words="difficulty beginner">
+              <Seg label="Level" value={String(l.level) as "1" | "2" | "3"} options={LEARN_LEVELS} onChange={(v) => set({ level: Number(v) as 1 | 2 | 3 })} />
+            </Row>
+            <Row label="How many words" sub="About one word in 70, 35 or 16, never two close together." words="density amount">
+              <Seg label="How many words" value={l.density} options={LEARN_DENSITY} onChange={(density) => set({ density })} />
+            </Row>
+            <Row label="Mark switched words" words="highlight underline colour">
+              <Seg label="Mark switched words" value={l.look} options={LEARN_LOOKS} onChange={(look) => set({ look })} />
+            </Row>
+            <Row label="Hear it" sub="The card reads a word aloud with a Windows voice, when Windows has one for the language." words="pronunciation audio speak voice">
+              <Toggle label="Hear it" on={l.speak} onChange={(speak) => set({ speak })} />
+            </Row>
+          </>
+        ) : null}
+      </Group>
+      <Group title="Your words">
+        <Row label="Saved words" sub={words.length ? `${words.length} saved. Save as CSV makes a file Anki, Quizlet and spreadsheets open.` : "Save a word from its card and it shows here."} words="saved list flashcards export anki csv" stack={words.length > 0}>
+          {words.length ? (
+            <>
+              <ul className="lbs-list" aria-label="Saved words">
+                {shown.map((w) => (
+                  <li key={`${w.lang}:${w.word}`}>
+                    <span className="lbs-list-main" lang={w.lang}>{w.tr}</span>
+                    <span className="lbs-list-sub">{w.word}</span>
+                    <span className="lbs-list-tag">{LEARN_LANGS.find(([c]) => c === w.lang)?.[1] ?? w.lang}</span>
+                    <Btn label={`Remove ${w.tr}`} onClick={() => set({ saved: l.saved.filter((x) => !(x.lang === w.lang && x.word === w.word)) })}><Trash2 size={13} /></Btn>
+                  </li>
+                ))}
+              </ul>
+              <div className="lbs-inline">
+                {words.length > 8 ? <Btn onClick={() => setShowAll(!showAll)}>{showAll ? "Show fewer" : `Show all ${words.length}`}</Btn> : null}
+                <Btn onClick={() => {
+                  if (!live) return;
+                  // The mark at the start tells Excel the file is UTF-8, so accents and Japanese open right.
+                  void saveTexts("Lens words", "", [["csv", `\ufeff${learnCsv(l.saved)}`]]).then(() => flash(`${l.saved.length} ${l.saved.length === 1 ? "word" : "words"} saved to Downloads as a CSV file`)).catch((e) => flash(String(e)));
+                }}>Save as CSV</Btn>
+              </div>
+            </>
+          ) : null}
+        </Row>
+        <Row label="Words you know" sub={known ? `${known} ${learning} ${known === 1 ? "word stays" : "words stay"} in English because you know ${known === 1 ? "it" : "them"}.` : "Words you mark \u201cI know it\u201d stay in English."} words="known learnt reset">
+          {known ? <Btn onClick={() => set({ known: l.known.filter((k) => !k.startsWith(`${l.lang}:`)) })}>Learn them again</Btn> : null}
+        </Row>
+      </Group>
+      <Group title="Translate pages">
+        <Row label="Pages in other languages" sub="Offer adds a small note on the page. Always translates when the page opens." words="translate translation foreign auto">
+          <Seg label="Pages in other languages" value={l.translate} options={TRANSLATE_MODES} onChange={(translate) => set({ translate })} />
+        </Row>
+        <Row label="Translate into" words="target my language">
+          <Pick label="Translate into" value={l.to} options={TO_LANGS} onChange={(to) => set({ to })} />
+        </Row>
+        <Row label="Show translations" sub="In place swaps the words. Side by side keeps each paragraph and adds its translation underneath." words="bilingual parallel layout">
+          <Seg label="Show translations" value={l.layout} options={TRANSLATE_LAYOUTS} onChange={(layout) => set({ layout })} />
+        </Row>
+        <Row label="Who translates" sub="This PC only keeps pages on this PC, and needs a translator few PCs have yet. Lens Magic uses the AI you picked, a local one first." words="engine model on device local privacy offline">
+          <Seg label="Who translates" value={l.engine} options={TRANSLATE_ENGINES} onChange={(engine) => set({ engine })} />
+        </Row>
+        {l.neverLangs.length ? (
+          <Row label="Never offered" sub={l.neverLangs.map((c) => languageName(c) || c).join(", ")} words="never languages">
+            <Btn onClick={() => set({ neverLangs: [] })}>Offer again</Btn>
+          </Row>
+        ) : null}
+      </Group>
+      <Group title="Sites">
+        <Row label="Not on these sites" sub={l.skipSites.length ? "Nothing switches or translates here." : "Words switch and pages translate everywhere. Add a site to leave it alone."} words="skip exclude pause site" stack>
+          {l.skipSites.length ? (
+            <ul className="lbs-list" aria-label="Sites left alone">
+              {l.skipSites.map((h) => (
+                <li key={h}>
+                  <span className="lbs-list-main">{h}</span>
+                  <Btn label={`Remove ${h}`} onClick={() => set({ skipSites: l.skipSites.filter((x) => x !== h) })}>Remove</Btn>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <div className="lbs-inline">
+            <input className="lens-pill-input is-small" placeholder="example.com" aria-label="Site to leave alone" value={site} onChange={(e) => setSite(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addSite()} />
+            <Btn onClick={addSite} label="Add site"><Plus size={13} /> Add</Btn>
+          </div>
         </Row>
       </Group>
     </Pane>

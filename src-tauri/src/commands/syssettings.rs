@@ -3,9 +3,7 @@
 
 use crate::syssettings;
 
-fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> impl std::future::Future<Output = Result<T, String>> {
-    async move { tauri::async_runtime::spawn_blocking(f).await.map_err(|e| e.to_string()) }
-}
+use crate::blocking::run_blocking as blocking;
 
 #[tauri::command]
 pub(crate) async fn sys_startup_list_cmd() -> Result<Vec<syssettings::StartupEntry>, String> {

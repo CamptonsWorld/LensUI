@@ -8,7 +8,7 @@ const base = (over: Partial<Gen.ClaudeConnectStatus> = {}, state: Partial<Gen.Cl
   presetDesktop: "ask_before_changes",
   presetCode: "ask_before_changes",
   ...over,
-  state: { desktopInstalled: true, desktopConnected: true, desktopCurrent: true, codeInstalled: true, codePath: "C:\\x\\claude.exe", ...state },
+  state: { desktopInstalled: true, desktopConnected: true, desktopCurrent: true, codeInstalled: true, codePath: "C:\\x\\claude.exe", codeConnected: true, codeCurrent: true, ...state },
 });
 
 describe("Connect Claude card", () => {
@@ -19,6 +19,9 @@ describe("Connect Claude card", () => {
     expect(clientLine("claude-desktop", base({}, { desktopCurrent: false })).state).toBe("fix");
     expect(clientLine("claude-desktop", base({ serverOn: false })).state).toBe("off");
     expect(clientLine("claude-code", base({}, { codeInstalled: false })).state).toBe("missing");
+    // Connected before each app had its own key: one press on Fix connects it again.
+    expect(clientLine("claude-code", base({}, { codeCurrent: false })).state).toBe("fix");
+    expect(clientLine("claude-code", base({}, { codeConnected: false, codeCurrent: false })).state).toBe("connected");
   });
 
   test("connected shows when Claude last used Lens", () => {

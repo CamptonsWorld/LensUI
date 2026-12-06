@@ -131,7 +131,7 @@ pub fn downloads_dir(app: &tauri::AppHandle) -> PathBuf {
         .unwrap_or_else(std::env::temp_dir)
 }
 
-/// Writes text files (`(ext, text)`, .txt/.srt/.md only) into `dir` as `stem.ext`, never over an
+/// Writes text files (`(ext, text)`, .txt/.srt/.md/.svg only; .svg for a page's QR code) into `dir` as `stem.ext`, never over an
 /// existing file. Returns the paths written.
 pub fn write_texts(dir: &Path, stem: &str, files: &[(String, String)]) -> Result<Vec<PathBuf>, String> {
     std::fs::create_dir_all(dir).map_err(|e| {
@@ -142,7 +142,7 @@ pub fn write_texts(dir: &Path, stem: &str, files: &[(String, String)]) -> Result
     let mut out = Vec::new();
     for (ext, text) in files.iter().take(4) {
         let ext = ext.trim_start_matches('.').to_ascii_lowercase();
-        if !matches!(ext.as_str(), "txt" | "srt" | "md") {
+        if !matches!(ext.as_str(), "txt" | "srt" | "md" | "csv" | "svg") {
             return Err(format!("Lens doesn't save .{ext} files here."));
         }
         if text.len() > 20_000_000 {
@@ -315,6 +315,7 @@ mod tests {
         assert_ne!(a[0], b[0], "a second save gets its own name");
         assert!(write_texts(&dir, "..\\..\\evil", &files).unwrap().iter().all(|p| crate::media::paths::is_within(&dir, p)));
         assert!(write_texts(&dir, "x", &[("exe".into(), "MZ".into())]).is_err());
+        assert!(write_texts(&dir, "QR code example.com", &[("svg".into(), "<svg/>".into())]).is_ok());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

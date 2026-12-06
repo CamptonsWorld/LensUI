@@ -9955,7 +9955,7 @@
    "id": "doc.browser-bridge.9",
    "kind": "doc",
    "title": "Lens bridges: browser, right-click, links, scripts and Claude: Connect to Claude",
-   "text": "Claude Desktop. Settings › Connections › Connect Claude Desktop… finds the config file. It tries %APPDATA%\\Claude\\claude desktop config.json , or the Store install's …\\Packages\\Claude \\LocalCache\\Roaming\\Claude\\… . It then shows a diff of the one change: The edit is surgical: - Lens edits only the mcpServers[\"lens-ui\"] member. Your other servers, key order and spacing stay byte-for-byte the same. - Lens re-parses the result and refuses to write if anything else would change. - Confirm works only with the hash of the file you previewed, so a file changed in between isn't clobbered. - A claude desktop config.json.lens-backup-<ms copy is kept. - Disconnect… removes the entry the same way. Claude Code. The card shows a ready-to-copy command: Claude can only reach Lens while AI Apps › Allow AI apps to connect is on. That is the existing MCP server and its own approval rules.",
+   "text": "Claude Desktop. Settings › Connections › Connect Claude Desktop… finds the config file. It tries %APPDATA%\\Claude\\claude desktop config.json , or the Store install's …\\Packages\\Claude \\LocalCache\\Roaming\\Claude\\… . It then shows a diff of the one change: The token is Claude Desktop's own: Lens makes it on the first Connect, and what Claude Desktop may do follows it (docs/MCP.md, \"One token per app\"). An entry from before tokens shows Fix on the card; press it once. The edit is surgical: - Lens edits only the mcpServers[\"lens-ui\"] member. Your other servers, key order and spacing stay byte-for-byte the same. - Lens re-parses the result and refuses to write if anything else would change. - Confirm works only with the hash of the file you previewed, so a file changed in between isn't clobbered. - A claude desktop config.json.lens-backup-<ms copy is kept. - Disconnect… removes the entry the ",
    "path": [
     "Docs",
     "Lens bridges: browser, right-click, links, scripts and Claude",
@@ -12385,6 +12385,23 @@
   {
    "id": "doc.lens-browser.9",
    "kind": "doc",
+   "title": "Lens Browser: Languages: learn while you browse, translate pages",
+   "text": "Settings › Languages ( src/browser/settings/SettingsPage.tsx LanguagesPane , prefs learn in src-tauri/src/browser/learn.rs , plan docs/plans/language-learning.md ). - Learn words while you browse. On English pages a few words switch to the language you're learning (11 languages, three levels, A few / Some / Lots) from a built-in starter list ( tools/learn/glossary.json ; a page gets only the language you are learning), so it works with no model and offline. Alt+Shift+L steps through switched words and opens the card from the keyboard. Words change in place (no elements wrapped, so React sites keep working) and are marked with a highlight. Point at one: the card shows the English, Hear it (a Windows voice), Save and I know it. A click flips the word back. - Translate pages. A page in another language gets a small note (Never, Offer, Always). In place swaps the text; side by side adds each",
+   "path": [
+    "Docs",
+    "Lens Browser",
+    "Languages: learn while you browse, translate pages"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/LENS_BROWSER.md",
+    "heading": "Languages: learn while you browse, translate pages"
+   },
+   "source": "docs/LENS_BROWSER.md"
+  },
+  {
+   "id": "doc.lens-browser.10",
+   "kind": "doc",
    "title": "Lens Browser: YouTube transcripts",
    "text": "The page agent reads the caption track list the YouTube player itself loaded ( movie player.getPlayerResponse() or ytInitialPlayerResponse ) and fetches that track as json3 from the page (same origin). Tracks hosted anywhere but youtube.com are refused. The panel shows timestamped lines (click to seek), a find box, Summarise / Ask about it / Add to Shelf, and saves .txt , .srt or .md . With no captions it offers local whisper transcription through the existing transcribe url (needs yt-dlp set up by you, with a note about the site's terms).",
    "path": [
@@ -12400,7 +12417,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.10",
+   "id": "doc.lens-browser.11",
    "kind": "doc",
    "title": "Lens Browser: Site buttons (YouTube, X, Reddit)",
    "text": "Small matte bars, drawn in closed shadow roots by src-tauri/src/browser/site actions.js (part of the tab script, after the page agent and the marks' pure logic, which decides the buttons: LensMarks.siteButtons ). YouTube watch and Shorts: bottom right of the player, above its controls, fading with them. Save transcript (the captions job above, saved as Title [id].txt and .srt into Downloads and listed in Lens's downloads) · Download video · Summarise (the transcript goes to Ask; AI on only) · Picture in picture (in the page). Posts on X and Reddit: on hover, at the post's top right, left of the post's own buttons. Copy post (text and link, copied in the page) · Summarise (AI on only) · Download video (only on a post with a video). Clicks queue in the page agent's event queue ( yt transcript download , yt summarize , media download , post copy , post summarize ) through a one-time port th",
@@ -12417,7 +12434,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.11",
+   "id": "doc.lens-browser.12",
    "kind": "doc",
    "title": "Lens Browser: Commands",
    "text": "browser open(url?) , browser state , browser set viewport , browser set overlay , browser navigate(input, newTab) , browser tab {activate,close,move,pin,mute,sleep} , browser history nav(back forward reload) , browser zoom , browser find , browser space {add,remove,switch} , browser folder {add,remove,toggle} , browser bookmark toggle , browser history {search,clear} , browser downloads , browser download reveal , browser settings set , browser page(snapshot readable status) , browser events , browser agent {check,describe,act} , browser untrusted , browser captions , browser seek , browser pip . Events: lens://browser/state , lens://browser/downloads .",
@@ -12434,7 +12451,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.12",
+   "id": "doc.lens-browser.13",
    "kind": "doc",
    "title": "Lens Browser: Shared-file edits made on this branch",
    "text": "File Change --- --- src-tauri/Cargo.toml tauri gains the unstable feature (multi-webview). src-tauri/src/lib.rs mod browser; and 35 commands::browser:: registrations. src-tauri/src/commands/mod.rs pub(crate) mod browser; src-tauri/capabilities/browser.json New: capability for the browser-ui webview only. src/main.tsx browser surface route. .github/workflows/build.yml Parity job renders Lens Browser and runs the page-agent smoke test. .gitignore tools/parity/browser/{out,shots}/",
@@ -12451,7 +12468,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.14",
+   "id": "doc.lens-browser.15",
    "kind": "doc",
    "title": "Lens Browser: Native WebView2 extras (next step, `browser-native` feature)",
    "text": "Using Webview::with webview → controller().CoreWebView2() with webview2-com pinned to the version Tauri uses: ICoreWebView2Profile3::put PreferredTrackingPreventionLevel(STRICT) per space profile. ICoreWebView2 19::put MemoryUsageTargetLevel(LOW) for hidden live tabs, TrySuspend before sleeping instead of closing, Resume on activate. ICoreWebView2::CapturePreview → cropped PNG of the target element for the approval card. add ContextMenuRequested to put Lens items into the native menu (and drop the in-page one). add WebResourceRequested for a real sub-resource filter list. ICoreWebView2Controller::add AcceleratorKeyPressed so Ctrl+L/T/W/F/J work while a page has focus. ICoreWebView2 8::put IsMuted for true per-tab mute and IsDocumentPlayingAudio for the speaker badge.",
@@ -12468,7 +12485,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.15",
+   "id": "doc.lens-browser.16",
    "kind": "doc",
    "title": "Lens Browser: Research notes",
    "text": "Tauri 2.12: Webview exposes eval with callback , set bounds , with webview , hide/show , set zoom , navigate , reload ; the builder and add child sit behind the unstable feature (docs.rs: tauri::webview::Webview). WebView2: one environment per app is recommended; each extra user-data folder adds processes; MemoryUsageTargetLevel = Low and TrySuspend cut memory for hidden views (WebView2 performance). Tracking prevention is a per-profile level (ICoreWebView2Profile3). Extensions are supported unpacked only (ICoreWebView2Profile7). Agent approvals elsewhere: Perplexity's Comet stops for approval before logging in or buying, handles small steps on its own, and shows where it clicks with a stop button (Comet Assistant puts you in control). Lens goes further: payments and sign-ins are never done by the agent at all, and the rules run on the live element, not the model's description. Vertical ",
@@ -12485,7 +12502,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.16",
+   "id": "doc.lens-browser.17",
    "kind": "doc",
    "title": "Lens Browser: Style direction (v2)",
    "text": "Near-black canvas; the dither material (docs/DITHER.md) on backdrops and empty states only; cards with 1 px borders and 12–16 px radius; monospace for domains, timings, counts and captions (\"captured 3s ago\", \"Working · 1m 12s · 5 actions\"); small coloured status dots; a key chip on every button (⏎, Esc, hold ⏎); one light primary button per card.",
@@ -12502,7 +12519,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.17",
+   "id": "doc.lens-browser.18",
    "kind": "doc",
    "title": "Lens Browser: Make it yours",
    "text": "Settings (the gear in the foot of the left pane, full screen) › Appearance, once called Make it yours: a 2D accent field (x = hue, y = vivid → deep; arrow keys move it), Auto / Light / Dark, six two-tone presets, Dither and Grain (0–100), tabs tab position vertical / horizontal with five horizontal styles (Curved, Joined, Compact, Dynamic, Merged; src/browser/tabModes.ts ), density compact / comfortable, typeface Lens / System / Mono / Serif, Reset, and Customise (opens Lens Theme & Look). Stored in settings.appearance .",
@@ -12519,7 +12536,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.18",
+   "id": "doc.lens-browser.19",
    "kind": "doc",
    "title": "Lens Browser: Bring everything with you (import)",
    "text": "Chrome, Edge, Brave, Vivaldi, Opera / Opera GX, Firefox and Arc. detect() only checks folders. After you click Look inside and Allow and count , Lens reads one profile and shows counts; Import then runs step by step with a progress checklist. What Chromium browsers Firefox Arc --- --- --- --- Bookmarks (with folders) Bookmarks JSON places.sqlite (moz bookmarks) its Chromium profile History History (SQLite) places.sqlite (moz places) its Chromium profile Open + pinned tabs newest Sessions/Session (SNSS) sessionstore-backups/recovery.jsonlz4 — Spaces, pinned tabs, folders — — StorableSidebar.json SQLite is read by a small built-in reader ( import/sqlite.rs : b-tree pages, overflow, record types, row-id aliases); -wal files are not read, so a browser that's still open may lose the last few minutes of history. A file the browser holds locked gets \"Close X and try again\". mozLz4 is decoded by",
@@ -12536,7 +12553,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.19",
+   "id": "doc.lens-browser.20",
    "kind": "doc",
    "title": "Lens Browser: AI only if you want it / Free, bring your own model",
    "text": "settings.ai : a master switch plus Lens in new tabs, Page summaries, Ask in address bar and Transcripts. With the master off: the Ask and Transcript panels, approve pill, the reader view's Summarise and Ask buttons (the reader view itself is local and stays), Ask-on-Find, Glance summaries and every AI item in the page's right-click menu are hidden; \"ask …\" in the address bar becomes a web search; and browser agent act refuses to run. Below it, AiHookups.tsx (plan: plans/browser-ai-hookups.md): - Use your AI : one row each for Lens (a model on this PC), Claude, ChatGPT and Gemini. settings.ai.engine holds the browser's pick ( \"\" follows Lens Magic); the Ask panel sends it as per-ask overrides ( provider , cloud preset , claude via: \"key\" ), so the rest of Lens keeps its own pick. Keys go to Lens's sealed store ( ai set secret ). Picking a cloud row turns Lens Magic on if it was off and mo",
@@ -12553,7 +12570,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.20",
+   "id": "doc.lens-browser.21",
    "kind": "doc",
    "title": "Lens Browser: Agent run timeline",
    "text": "\"Working · 1m 12s ▾ · N actions\" (collapses the steps), Pause / Take over while running, grouped steps with an icon, a monospace sub-caption (\"search · sort · open ×6 · kept 3\") and a one-line why, a jump-to-tab chip, plain errors with Retry, an \"Acting in 1 tab\" card (\"+N kept, idle\"), \"Waiting for your OK to … · now\", then the approval card. Typing while a run is going steers it (the note joins the next turn's goal). Results render as cards: a comparison table with \"My pick\", a dithered map with numbered pins (no map tiles), and a place card with Add to calendar (downloads an .ics ) and Directions (an OpenStreetMap link).",
@@ -12570,7 +12587,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.21",
+   "id": "doc.lens-browser.22",
    "kind": "doc",
    "title": "Lens Browser: Approval cards",
    "text": "src/browser/approvalShape.ts builds a card model in the same shape as the shared approval model on feature/claude-control ( ApprovalRequest / ApprovalPreview , origin browser , kind element ), with four layouts: click/booking (element replica, details, \"I'll click this · captured 3s ago\"), delete (counts, \"Review all N\", Bin = undo, no hold), payment (amount in mono, card shown as last four only, warnings, always hold), send (TO recipient and the exact words, \"Don't send\"). When both branches merge, import the types from src/approval/model and delete the local copies. Payments are blocked by default. In \"This task can\", Pay or buy can be switched to \"Ask first\" for the current task by holding its chip; the agent then stops at the payment card and needs a hold to pay. Card numbers are never typed (field checks plus a Luhn check), with or without that switch, and sign-ins stay blocked.",
@@ -12587,7 +12604,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.22",
+   "id": "doc.lens-browser.23",
    "kind": "doc",
    "title": "Lens Browser: Delta items (docs/research/BROWSER_DELTA.md)",
    "text": "Item Status --- --- Steer, pause, take over Done (pause stops before the next step; take over focuses the page; steer adds a note). Glance link previews Done: Alt+click (or long-press) a link → a preview fills the content area with \"Open as tab ⏎ / Close Esc\"; optional ≤5 s local summary (provider local ). Tidy and auto-archive Done: Tidy (sidebar Lens row or Ctrl+Shift+K) shows its plan first (which tabs close, which archive) and changes nothing until Apply; it closes duplicates and archives tabs not opened today; tabs not opened for archiveAfterDays (default 14) auto-archive; archived tabs are listed and searchable in History and come back with a click. Space lock with Windows Hello Done: UserConsentVerifier ; if Hello isn't set up the space is hidden-only and unlocks on an explicit click. Needs real-hardware testing; the Hello prompt may open behind the window without the HWND interop",
@@ -12604,7 +12621,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.23",
+   "id": "doc.lens-browser.24",
    "kind": "doc",
    "title": "Lens Browser: AAA pass",
    "text": "The feature map, what waits and why, and the real-hardware test list are in BROWSER AAA.md. In short, this pass added: Tab switching by keyboard, duplicate tab, a close button and arrow keys on the horizontal strip. Address suggestions from open tabs, bookmarks, history and search, with arrow keys. Back and forward that are only enabled when there is somewhere to go; a loading mark and Stop. Zoom in, out and reset, remembered per site. Find with previous and next. A new-tab page: a big Lens orb and wordmark, an inlaid search, one \"Most used\" row (the sites you visit most, topped up with bookmarks; hide any of them), Reopen chips for closed tabs and the Dashboard's widgets (docs/plans/new-tab.md). Lens's own page when a site fails to load. History with search, days, remove one and clear; downloads that survive a restart. Import item by item, with a receipt so an import can be removed in o",
@@ -13163,7 +13180,7 @@
    "id": "doc.mcp.1",
    "kind": "doc",
    "title": "Lens as an MCP server: How it works",
-   "text": "The AI app launches lens-ui.exe --mcp-stdio . With that flag Lens does not start the shell; the process is a thin bridge that forwards each JSON-RPC line to the running Lens and exits when stdin closes. While MCP is switched on, Lens listens on 127.0.0.1 on a random port and writes the port plus a random 256-bit token to %APPDATA%\\LensUI\\mcp-endpoint.json . Every connection must present the token first. Switching MCP off (or quitting) closes the port and deletes the file. If Lens is not running or MCP is off, the bridge still answers (so the AI app doesn't hang): every tool returns \"Lens isn't running, or its MCP server is switched off\". Why stdio + loopback instead of only HTTP: stdio is what every MCP client supports for local servers and needs no new crates; the loopback hop is plain std::net with no async runtime. All protocol logic is in src-tauri/src/win mcp.rs .",
+   "text": "The AI app launches lens-ui.exe --mcp-stdio . With that flag Lens does not start the shell; the process is a thin bridge that forwards each JSON-RPC line to the running Lens and exits when stdin closes. While MCP is switched on, Lens listens on 127.0.0.1 on a random port and writes the port plus a random 256-bit token to %APPDATA%\\LensUI\\mcp-endpoint.json . Every connection must present the token first. Switching MCP off (or quitting) closes the port and deletes the file. Each connected app has its own token (see \"One token per app\" below). The bridge is started with --app <token and shows it to Lens; Lens names the connection from the token, not from the name it gives. The bridge sends each request once. If Lens takes longer than 90 seconds, or the connection closes after the request went out, the app gets JSON-RPC error -32001 (\"… was not sent again …\", data.resent: false ). It should ",
    "path": [
     "Docs",
     "Lens as an MCP server",
@@ -13264,6 +13281,23 @@
   {
    "id": "doc.mcp.7",
    "kind": "doc",
+   "title": "Lens as an MCP server: One token per app",
+   "text": "Permissions (\"This task can\", the three presets, site trusts) belong to a token, not to a name. Lens makes one token for Claude Desktop, one for Claude Code and one for other AI apps, the first time you connect each. Connect writes it into that app's own config ( --app <token after --mcp-stdio ). The terminal command ( lens-ui.exe --cli ) reads it from the LENS APP TOKEN environment variable. A connection that shows Claude Desktop's token is Claude Desktop, whatever it calls itself. A connection with no token is an unverified app : it gets the standard permissions (reading runs, every change asks first), nothing you saved applies to it, and the approval card says it is unverified. Connected before this change? Open Settings › Lens Magic and press Fix next to Claude Desktop and Claude Code, once. Restart Claude Desktop afterwards. For another AI app, copy the setup from Settings again. Yo",
+   "path": [
+    "Docs",
+    "Lens as an MCP server",
+    "One token per app"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/MCP.md",
+    "heading": "One token per app"
+   },
+   "source": "docs/MCP.md"
+  },
+  {
+   "id": "doc.mcp.8",
+   "kind": "doc",
    "title": "Lens as an MCP server: Windows 11 agent registry (not wired yet)",
    "text": "Windows 11 (build 26220.7262+, pre-release) has an On-device Agent Registry; local servers are added with odr.exe mcp add <mcpb-manifest.json , and unpackaged apps are expected to ship an MCP bundle (MCPB) manifest (Microsoft docs). Lens does not register itself yet. A manifest would point its stdio command at lens-ui.exe with --mcp-stdio ; check the MCPB schema (github.com/anthropics/mcpb) before shipping one — not verified here.",
    "path": [
@@ -13279,7 +13313,7 @@
    "source": "docs/MCP.md"
   },
   {
-   "id": "doc.mcp.8",
+   "id": "doc.mcp.9",
    "kind": "doc",
    "title": "Lens as an MCP server: Known limits",
    "text": "apply theme pack is applied by the Dock window (theme packs live in the frontend); if the Dock window isn't running the call reports success but nothing changes. search for apps is a simple name match; the Launcher's fuzzy ranking runs in the frontend. Night light toggling reads Lens' own night-light state, not Windows' built-in Night light.",
@@ -13518,7 +13552,7 @@
    "id": "doc.mobile.4",
    "kind": "doc",
    "title": "Lens Mobile: Security",
-   "text": "The phone and PC talk over a sealed link, so someone else on the same Wi-Fi can't read or forge commands. - Pairing secret. The QR code holds http://<ip :43121/#p=<id .<key . The key is in the URL fragment, which browsers never send over the network. The page removes it from the address bar straight away. - New key on first use. The first connection gives the phone a fresh key of its own, so the QR code (or a photo of it) is useless afterwards. A phone with a stale or unknown key is refused. - Sealed messages. After a random challenge from the PC, every message both ways is ChaCha20-Poly1305 encrypted and authenticated, with the challenge as associated data and a counter that must keep increasing (no replays). PC side: ring ; phone side: src-tauri/src/mobile/page/seal.js (cross-checked by test vectors in Rust and TypeScript). - Who may connect. Only private IPv4 addresses on the PC's own",
+   "text": "The phone and PC talk over a sealed link, so someone else on the same Wi-Fi can't read or forge commands. - Pairing secret. The QR code holds http://<ip :43121/#p=<id .<key . The key is in the URL fragment, which browsers never send over the network. The page removes it from the address bar straight away. - New key on first use. The first connection gives the phone a fresh key of its own, so the QR code (or a photo of it) is useless afterwards. A phone with a stale or unknown key is refused. - Sealed messages. Each connection gets its own key, made from the phone's stored key, a random challenge from the PC and a random value from the phone, so no two connections ever seal with the same key. Every message both ways is ChaCha20-Poly1305 encrypted and authenticated with it, with the challenge as associated data and a counter that must keep increasing (no replays). PC side: ring ; phone sid",
    "path": [
     "Docs",
     "Lens Mobile",
@@ -19283,6 +19317,81 @@
    "target": {
     "surface": "browser",
     "anchor": "browser"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.browser-tab-tools",
+   "kind": "feature",
+   "title": "Tab tools in Lens Browser",
+   "text": "Pick several tabs with Ctrl or Shift, rename a tab, save tabs as a folder, reload every few minutes, and set a tab's volume up to 300 %. Right-click a tab in the left pane or the tab row. Ctrl+click or Shift+click to pick several.",
+   "path": [
+    "Lens",
+    "Tab tools in Lens Browser"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/plans/tab-tools.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.browser-read-aloud",
+   "kind": "feature",
+   "title": "Read aloud in Lens Browser",
+   "text": "Lens reads the page or reader view out loud, lights the sentence, and lets you pause, change speed and pick a Windows voice. Right-click the open tab, then Read aloud. Or Ctrl+Shift+U, or Read aloud in the reader view.",
+   "path": [
+    "Lens",
+    "Read aloud in Lens Browser"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/plans/tab-tools.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.browser-find-share",
+   "kind": "feature",
+   "title": "Find and share",
+   "text": "Find on a page with every match marked, copy a link to a highlight, open a link in split view, a page's QR code, and paste and go. Ctrl+F on a page, or right-click selected text, a link, the page or the address bar.",
+   "path": [
+    "Lens",
+    "Find and share"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/plans/find-and-share.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.browser-languages",
+   "kind": "feature",
+   "title": "Languages in Lens Browser",
+   "text": "Learn a language as you browse: words switch in place, hear or save them. Pages in other languages translate in place or side by side. Lens Browser › Settings (the gear) › Languages.",
+   "path": [
+    "Lens",
+    "Languages in Lens Browser"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/LENS_BROWSER.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.browser-palette",
+   "kind": "feature",
+   "title": "Browser command palette",
+   "text": "Ctrl+K finds any tab, bookmark, page or action in Lens Browser; Ctrl+/ lists its shortcuts; Ctrl+Tab goes to the last used tab. Ctrl+K or Ctrl+E in Lens Browser.",
+   "path": [
+    "Lens",
+    "Browser command palette"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/plans/command-palette.md"
    },
    "source": "guide/features.json"
   },
