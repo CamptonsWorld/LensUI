@@ -162,7 +162,10 @@ Eleven rules. When a case isn't covered below, the principle decides it. Each on
   the Lens orb opens Lens Browser whether or not it is Windows' default browser, and its new tab
   page carries the widgets. Home (the Dashboard) stays one setting away: Control Center ›
   **Orb opens Home** (`topBar.orbOpensHome`, off by default) makes the click open Home instead.
-  A right-click on the orb always opens the Lens menu.
+  A second click on the orb, with Lens Browser in front, sucks it back into the orb (its clip
+  shrinks to a dot at the orb, speeding up as it goes; tabs kept), and the next click brings it
+  out of the orb the same way: it leaves the way it came (Campton, 2026-12-06,
+  `src-tauri/src/browser/orb_motion.rs`). A right-click on the orb always opens the Lens menu.
 - **Lens Browser is one click away from the first minute:**
   - the **Lens orb** on the Top Bar (above);
   - a **Dock pin** (`lens-surface:browser`, `src/dock/browserPin.ts`, `coreapps::BROWSER_PIN`),

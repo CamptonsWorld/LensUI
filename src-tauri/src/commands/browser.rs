@@ -64,6 +64,29 @@ pub async fn browser_open(app: AppHandle, url: Option<String>, source: Option<St
     .await
 }
 
+/// The Top Bar orb's click (Campton 2026-12-06): with Lens Browser in front, it goes back into the
+/// orb (hidden, tabs kept); otherwise it opens, coming out of the orb when it was hidden. `orb_x`,
+/// `orb_y` are the orb's centre in physical screen pixels. Returns whether it will be showing.
+#[tauri::command]
+pub async fn browser_orb_toggle(app: AppHandle, orb_x: Option<i32>, orb_y: Option<i32>) -> Result<bool, String> {
+    use crate::browser::orb_motion;
+    let orb = orb_x.zip(orb_y);
+    let win = rt().window.clone();
+    if let Some(w) = win.clone().filter(orb_motion::in_front) {
+        orb_motion::suck_in(w, orb);
+        return Ok(false);
+    }
+    let hidden = win.filter(|w| !w.is_visible().unwrap_or(true));
+    if let Some(w) = &hidden {
+        orb_motion::prepare_out(w, orb);
+    }
+    browser_open(app, None, None).await?;
+    if let Some(w) = hidden {
+        orb_motion::come_out(w, orb);
+    }
+    Ok(true)
+}
+
 /// True once per run: the first time Lens Browser opens without a link.
 fn first_open_this_run() -> bool {
     static DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
