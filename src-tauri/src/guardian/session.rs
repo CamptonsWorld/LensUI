@@ -79,19 +79,9 @@ mod win {
         class_name: *const u16,
     }
 
-    #[repr(C)]
-    #[derive(Default)]
-    #[allow(dead_code)]
-    struct Msg {
-        hwnd: isize,
-        message: u32,
-        wparam: usize,
-        lparam: isize,
-        time: u32,
-        pt_x: i32,
-        pt_y: i32,
-        private: u32,
-    }
+    // MSG and the message-loop calls come from crate::ffi: a second extern declaration of the
+    // same user32 function with its own MSG type trips `clashing_extern_declarations`.
+    use crate::ffi::{DispatchMessageW, GetMessageW, Msg};
 
     #[link(name = "user32")]
     extern "system" {
@@ -114,10 +104,6 @@ mod win {
         ) -> isize;
         #[link_name = "DefWindowProcW"]
         fn session_DefWindowProcW(hwnd: isize, msg: u32, wparam: usize, lparam: isize) -> isize;
-        #[link_name = "GetMessageW"]
-        fn session_GetMessageW(msg: *mut Msg, hwnd: isize, min: u32, max: u32) -> i32;
-        #[link_name = "DispatchMessageW"]
-        fn session_DispatchMessageW(msg: *const Msg) -> isize;
     }
     #[link(name = "kernel32")]
     extern "system" {
@@ -176,8 +162,8 @@ mod win {
                 return;
             }
             let mut msg = Msg::default();
-            while session_GetMessageW(&mut msg, 0, 0, 0) > 0 {
-                session_DispatchMessageW(&msg);
+            while GetMessageW(&mut msg, 0, 0, 0) > 0 {
+                DispatchMessageW(&msg);
             }
         }
     }
