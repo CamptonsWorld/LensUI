@@ -497,7 +497,7 @@ const Rail: React.FC<{
     <aside className="lm-rail" aria-label="Your music">
       <label className="lm-search">
         <Search size={14} aria-hidden />
-        <input className="lens-pill-input is-small" type="search" placeholder="Search your songs" aria-label="Search your songs" value={query} onChange={(e) => onQuery(e.target.value)} />
+        <input className="lens-pill-input is-small" type="search" placeholder="Search" aria-label="Search your songs" value={query} onChange={(e) => onQuery(e.target.value)} />
       </label>
       <div className="lm-rail-section">Your music <ChevronDown size={13} aria-hidden /></div>
       <nav className="lm-nav" aria-label="Show">

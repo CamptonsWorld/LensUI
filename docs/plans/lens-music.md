@@ -64,6 +64,10 @@ Campton, on the Dock pill: "have more hover over options… tabs where people ca
 
 Done: a deeper pill sunk into the bar like the Top Bar search well, with flat keys inside; visualizer bars beside the title; a hover face (Previous, Like, Volume − / meter / +, the gear, Hide until the next song); a settings face behind the gear (move to the Top Bar or Dock, left or right end of the Dock, visualizer, app name, All Lens Music settings); points per notch (2, 4, 5, 10). The same rows sit in Settings › Music. The raised feel now covers the player bar keys and the stage toolbar too. A pop-out wider than the pill would be clipped by the Dock window, so the extra controls are faces inside the pill instead.
 
+## Wave 2d: overlay match (2026-12-06)
+
+Campton: "continue to match the exact placements and functions and sizes of everything, use this image as a transparent overlay." The reference is laid over our window at 50% (1342 × 619) and every box was re-measured: a 142px rail with 24px rows, the stage at 142–1083, a 242px cover, the hero text sitting on the cover's foot, 25px pills, 33px song rows, a 63px player bar with a 354px song card, and the Now playing column at 259px with 40px rows. The progress ring around the play key is gone (Campton), and the mini pill now sits sunk into the bar like the Top Bar search well.
+
 ## Waves and agents
 
 Each wave is one PR, sized for one or two agents working in parallel on files that don't overlap. Every wave runs the voice check and parity screenshots, and gets the `ready` label before it merges.

@@ -622,3 +622,124 @@ html.lm-desk-page, html.lm-desk-page body, html.lm-desk-page #root { background:
 .lm-mini-viz.is-on i:nth-child(3) { transform: scaleY(0.65); }
 .lm-mini-viz.is-on i:nth-child(4) { transform: scaleY(0.8); }
 .lm-mini:hover .lm-mini-progress, .lm-mini:focus-within .lm-mini-progress { opacity: 1; }
+
+/* ==== Wave 2d: overlay geometry (2026-12-06, Campton: "match the exact placements and functions
+   and sizes of everything, use this image as a transparent overlay"). Every box below was measured
+   against the reference at 1342 × 619 with the reference laid over our window at 50%. */
+.lm-np.lm-mode-expanded:not(.lm-empty) { grid-template-columns: 142px minmax(0, 1fr) 259px; gap: 0; padding: 0; }
+.lm-np.lm-mode-expanded.lm-no-queue:not(.lm-empty) { grid-template-columns: 142px minmax(0, 1fr); }
+.lm-np.lm-mode-expanded.lm-no-queue .lm-main { margin-right: 12px; }
+.lm-np.lm-mode-expanded.lm-no-rail .lm-main { margin-left: 12px; }
+.lm-np.lm-mode-expanded > .lm-titlebar { width: 259px; height: 46px; padding: 0 12px; }
+
+/* rail: search 12–133 × 21–43, rows every 24px from 65 */
+.lm-np.lm-mode-expanded .lm-rail { padding: 21px 9px 12px 12px; gap: 0; }
+.lm-np.lm-mode-expanded .lm-search .lens-pill-input { height: 22px; font-size: 11px; }
+.lm-np.lm-mode-expanded .lm-search { margin-bottom: 10px; }
+.lm-np.lm-mode-expanded .lm-nav-item { height: 24px; gap: 8px; padding: 0 6px; border-radius: 7px; font-size: 11px; }
+.lm-np.lm-mode-expanded .lm-nav-item svg { width: 13px; height: 13px; }
+.lm-np.lm-mode-expanded .lm-rail-section { padding: 9px 6px 3px 5px; font-size: 9.5px; }
+.lm-np.lm-mode-expanded .lm-rail-brand { padding: 5px 6px; border-radius: 10px; font-size: 11px; }
+
+/* stage: 142–1083 × 17–597, toolbar keys 26px at y 23 */
+.lm-np.lm-mode-expanded .lm-main { margin: 17px 0 22px; border-radius: 10px; }
+.lm-np.lm-mode-expanded .lm-stage-tools { height: 40px; padding: 6px 7px 0 8px; gap: 4px; }
+.lm-np.lm-mode-expanded .lm-tool { width: 26px; height: 26px; }
+.lm-np.lm-mode-expanded .lm-tool svg { width: 13px; height: 13px; }
+
+/* hero: art 175–417 × 64–305 (242²), text block bottom-aligned at 437 */
+.lm-np.lm-mode-expanded .lm-hero { gap: 20px; padding: 7px 32px 0 33px; align-items: flex-end; }
+.lm-np.lm-mode-expanded .lm-art { width: 242px; height: 242px; border-radius: 10px; }
+.lm-np.lm-mode-expanded .lm-hero-text { gap: 0; }
+.lm-np.lm-mode-expanded .lm-title { font-size: 28px; line-height: 1.15; letter-spacing: -0.01em; -webkit-line-clamp: 1; }
+.lm-np.lm-mode-expanded .lm-artists { margin-top: 10px; height: 20px; gap: 8px; font-size: 12.5px; }
+.lm-np.lm-mode-expanded .lm-avatar { width: 20px; height: 20px; font-size: 8px; }
+.lm-np.lm-mode-expanded .lm-chips { margin-top: 9px; gap: 5px; flex-wrap: nowrap; overflow: hidden; }
+.lm-np.lm-mode-expanded .lm-chip { height: 15px; padding: 0 6px; gap: 3px; font-size: 9px; }
+.lm-np.lm-mode-expanded .lm-chip svg { width: 9px; height: 9px; }
+.lm-np.lm-mode-expanded .lm-actions { margin-top: 12px; height: 25px; gap: 7px; }
+.lm-np.lm-mode-expanded .lm-pill { width: 97px; height: 25px; padding: 0 10px; gap: 8px; font-size: 11px; }
+.lm-np.lm-mode-expanded .lm-pill.is-tint { width: auto; padding: 0 12px; }
+.lm-np.lm-mode-expanded .lm-pill svg { width: 13px; height: 13px; }
+.lm-np.lm-mode-expanded .lm-pill-round { width: 35px; height: 25px; border-radius: 999px; }
+
+/* song list: search icon at y 348, rows 175–1051 from y 366, 33px tall every 35px */
+.lm-np.lm-mode-expanded .lm-list { padding: 0 32px 0 33px; margin-top: 31px; }
+.lm-np.lm-mode-expanded .lm-list-head { height: 18px; padding: 0 0 0 1px; margin-bottom: 0; }
+.lm-np.lm-mode-expanded .lm-list-head .lm-tool { width: 18px; height: 18px; }
+.lm-np.lm-mode-expanded .lm-list-rows { gap: 2px; padding-bottom: 96px; }
+.lm-np.lm-mode-expanded .lm-row { min-height: 33px; margin-left: -20px; padding: 0 8px 0 0; gap: 8px; border-radius: 6px; font-size: 11px;
+  grid-template-columns: 20px 18px minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 110px) 40px 28px; background: transparent; }
+.lm-np.lm-mode-expanded .lm-row > :not(.lm-row-dot) { position: relative; }
+.lm-np.lm-mode-expanded .lm-row::before { content: ""; position: absolute; inset: 0 0 0 20px; border-radius: 6px; background: var(--lm-row); pointer-events: none; }
+.lm-np.lm-mode-expanded .lm-row { position: relative; }
+.lm-np.lm-mode-expanded .lm-row-i { font-size: 10px; }
+.lm-np.lm-mode-expanded .lm-row-dur { font-size: 10.5px; }
+.lm-np.lm-mode-expanded .lm-row-meta { font-size: 10px; }
+
+/* player bar: 170–1055 × 527–590, scrub line at y 540, keys on y 571, song card 453–807 */
+.lm-np.lm-mode-expanded .lm-bar { left: 28px; right: 28px; bottom: 7px; height: 63px; gap: 2px; padding: 5px 14px 6px 20px; border-radius: 12px; }
+.lm-np.lm-mode-expanded .lm-scrub { height: 16px; gap: 10px; }
+.lm-np.lm-mode-expanded .lm-time { font-size: 9.5px; }
+.lm-np.lm-mode-expanded .lm-bar-row { grid-template-columns: 1fr minmax(0, 354px) 1fr; gap: 12px; }
+.lm-np.lm-mode-expanded .lm-transport { gap: 0; }
+.lm-np.lm-mode-expanded .lm-bar-btn { width: 22px; height: 22px; }
+.lm-np.lm-mode-expanded .lm-bar-btn svg { width: 14px; height: 14px; }
+.lm-np.lm-mode-expanded .lm-play-ring { width: 24px; height: 24px; margin: 0; }
+.lm-np.lm-mode-expanded .lm-play { width: 24px; height: 24px; }
+.lm-np.lm-mode-expanded .lm-play svg { width: 14px; height: 14px; }
+.lm-np.lm-mode-expanded .lm-bar-sep { margin: 0 6px; }
+.lm-np.lm-mode-expanded .lm-bar-song { height: 29px; padding: 0 8px 0 2px; gap: 8px; border-radius: 6px; }
+.lm-np.lm-mode-expanded .lm-bar-art { width: 25px; height: 25px; border-radius: 4px; }
+.lm-np.lm-mode-expanded .lm-bar-name { font-size: 10.5px; }
+.lm-np.lm-mode-expanded .lm-bar-sub { font-size: 9.5px; }
+.lm-np.lm-mode-expanded .lm-bar-right { justify-content: flex-end; gap: 8px; }
+.lm-np.lm-mode-expanded .lm-vol { max-width: 54px; }
+
+/* Now playing column: 1090–1330; pills at y 52 (21px), rows every 40px from 222 (27px art) */
+.lm-np.lm-mode-expanded .lm-queue { padding: 52px 12px 10px 7px; gap: 0; }
+.lm-np.lm-mode-expanded .lm-q-pills { height: 21px; gap: 6px; justify-content: center; margin-bottom: 14px; }
+.lm-np.lm-mode-expanded .lm-q-pills .lm-tool { width: 24px; height: 21px; }
+.lm-np.lm-mode-expanded .lm-q-pills .lm-tool svg { width: 12px; height: 12px; }
+.lm-np.lm-mode-expanded .lm-count-pill { height: 21px; padding: 0 9px; font-size: 10px; }
+.lm-np.lm-mode-expanded .lm-q-head { min-height: 20px; padding: 0 2px 0 5px; }
+.lm-np.lm-mode-expanded .lm-q-title { font-size: 12px; }
+.lm-np.lm-mode-expanded .lm-q-count { font-size: 9.5px; }
+.lm-np.lm-mode-expanded .lm-q-row { min-height: 38px; gap: 12px; padding: 0 6px 0 5px; border-radius: 4px; }
+.lm-np.lm-mode-expanded .lm-q-row.is-now { margin: 2px 0 26px; }
+.lm-np.lm-mode-expanded .lm-q-art { width: 26px; height: 26px; border-radius: 3px; }
+.lm-np.lm-mode-expanded .lm-q-name { font-size: 10px; }
+.lm-np.lm-mode-expanded .lm-q-sub { font-size: 9.5px; }
+.lm-np.lm-mode-expanded .lm-q-head.is-next { margin-top: 0; }
+.lm-np.lm-mode-expanded .lm-q-from { padding: 0 5px; margin-bottom: 14px; font-size: 10px; }
+.lm-np.lm-mode-expanded .lm-q-list .lm-q-row { min-height: 40px; }
+.lm-np.lm-mode-expanded .lm-ends { height: 21px; padding: 0 10px; font-size: 9.5px; }
+.lm-np.lm-mode-expanded .lm-q-foot { position: absolute; left: 47px; bottom: 32px; }
+.lm-np.lm-mode-expanded .lm-queue { position: relative; }
+/* second overlay pass */
+.lm-np.lm-mode-expanded .lm-search + .lm-rail-section { display: none; }
+.lm-np.lm-mode-expanded .lm-list-head { margin-bottom: 9px; }
+.lm-np.lm-mode-expanded .lm-bar { padding: 7px 14px 4px 30px; }
+.lm-np.lm-mode-expanded .lm-bar-row { grid-template-columns: 240px 354px minmax(0, 1fr); }
+.lm-np.lm-mode-expanded .lm-scrub { margin-left: -10px; }
+.lm-np.lm-mode-expanded .lm-q-from { margin-bottom: 4px; }
+.lm-np.lm-mode-expanded .lm-q-list .lm-q-row { gap: 6px; }
+.lm-np.lm-mode-expanded .lm-q-foot { left: 54px; }
+.lm-np.lm-mode-expanded > .lm-titlebar { height: 56px; }
+.lm-np.lm-mode-expanded .lm-q-list { gap: 0; }
+.lm-np.lm-mode-expanded .lm-nav-item { font-size: 10.5px; }
+.lm-np.lm-mode-expanded .lm-search .lens-pill-input { font-size: 10px; padding: 0 22px 0 10px; }
+/* Narrow windows drop the Now playing column (and the rail below 860px), as before. */
+@media (max-width: 1180px) {
+  .lm-np.lm-mode-expanded:not(.lm-empty) { grid-template-columns: 142px minmax(0, 1fr); }
+  .lm-np.lm-mode-expanded:not(.lm-empty) .lm-main { margin-right: 12px; }
+  .lm-np.lm-mode-expanded .lm-bar-row { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .lm-np.lm-mode-expanded .lm-bar-right .lm-vol { display: none; }
+}
+@media (max-width: 860px) {
+  .lm-np.lm-mode-expanded:not(.lm-empty) { grid-template-columns: minmax(0, 1fr); }
+  .lm-np.lm-mode-expanded:not(.lm-empty) .lm-main { margin-left: 12px; }
+}
+@media (max-width: 1180px) {
+  .lm-np.lm-mode-expanded:not(.lm-empty) .lm-main { margin-top: 46px; }
+}
