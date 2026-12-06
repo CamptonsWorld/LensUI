@@ -17,6 +17,8 @@ mod caption_track;
 mod caption_rules;
 mod win_caption_engine;
 mod win_dwm_engine;
+mod wake;
+mod http;
 #[cfg(windows)]
 mod win_events;
 mod win_focus_dim;
@@ -553,6 +555,8 @@ pub fn run() {
             commands::browser::browser_agent_act,
             commands::browser::browser_permission_answer,
             commands::browser::browser_permissions_waiting,
+            commands::browser::browser_insecure_waiting,
+            commands::browser::browser_insecure_answer,
             commands::browser::browser_permissions_list,
             commands::browser::browser_permission_forget,
             commands::browser::browser_untrusted,
@@ -676,6 +680,8 @@ pub fn run() {
             commands::theme::get_windows_theme,
             commands::theme::legacy_hook_status,
             commands::dock::get_running_windows,
+            commands::dock::get_window_list_cmd,
+            commands::dock::get_window_icons_cmd,
             attention::get_dock_attention,
             commands::dock::get_icon_for_path,
             commands::dock::get_shell_icon,
@@ -1305,14 +1311,27 @@ pub fn run() {
             if let tauri::RunEvent::Exit = event {
                 // A clean exit is never a failed start.
                 crate::app::safe_start::mark_started();
-                crate::app::integration::shutdown(Some(_app_handle));
-                voice::shutdown();
-                win_dwm_engine::revert_dwm_theme();
-                win_taskbar::restore_taskbar_for_exit();
+                // Quit, the tray's Quit and "Restart to update" put everything back off the
+                // main thread before they ask to exit: not a second time here, on it.
+                let restored = commands::power::restored_before_exit();
+                if !restored {
+                    crate::app::integration::shutdown(Some(_app_handle));
+                    // Quit stops voice off this thread, with the rest of the restore.
+                    voice::shutdown();
+                    // Handing over to an updated Lens: its windows keep their styling, as in
+                    // `restore_before_exit`.
+                    if !win_taskbar::held_for_update() {
+                        win_dwm_engine::revert_dwm_theme();
+                    }
+                    win_taskbar::restore_taskbar_for_exit();
+                }
                 // The taskbar is back, so the guardian has nothing to restore. Exits that do not
                 // pass through `restore_before_exit` used to leave it thinking Lens had crashed.
-                // (Ignored during an update swap, like everywhere else.)
-                crate::guardian::mark_clean();
+                // (Ignored during an update swap, like everywhere else.) A restore that gave up
+                // on a stuck step leaves the journal as it is, so the guardian finishes that step.
+                if !commands::power::restore_left_something() {
+                    crate::guardian::mark_clean();
+                }
             }
         });
 }

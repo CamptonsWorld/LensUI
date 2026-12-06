@@ -35,6 +35,7 @@ const EVENT_OBJECT_UNCLOAKED: u32 = 0x8018;
 
 static TRACKER_STARTED: AtomicBool = AtomicBool::new(false);
 static WINDOWS_DIRTY: AtomicBool = AtomicBool::new(false);
+static DIRTY_WAKE: crate::wake::Sleeper = crate::wake::Sleeper::new();
 
 /// Windows waiting to be styled by the styling thread.
 ///
@@ -150,6 +151,7 @@ unsafe fn window_event_cb_guarded(
         }
     }
     WINDOWS_DIRTY.store(true, Ordering::Relaxed);
+    DIRTY_WAKE.wake();
 }
 
 /// Starts the tracker once. `on_change` runs on a background thread, at most about eight
@@ -211,9 +213,14 @@ where
     });
 
     // Debounce thread: collapses bursts of events into one notification.
+    // Sleeps until an event marks the windows dirty, then waits 120 ms for the rest of the burst.
     thread::spawn(move || {
+        DIRTY_WAKE.register();
         WINDOWS_DIRTY.store(true, Ordering::Relaxed);
         loop {
+            while !WINDOWS_DIRTY.load(Ordering::Relaxed) {
+                crate::wake::park();
+            }
             thread::sleep(Duration::from_millis(120));
             if WINDOWS_DIRTY.swap(false, Ordering::Relaxed) {
                 on_change();

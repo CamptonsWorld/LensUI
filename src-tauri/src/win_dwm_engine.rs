@@ -22,6 +22,8 @@ static VERSION_COUNTER: AtomicU32 = AtomicU32::new(1);
 static ENGINE_STARTED: AtomicBool = AtomicBool::new(false);
 static REFRESH_WORKER_STARTED: AtomicBool = AtomicBool::new(false);
 static REFRESH_PENDING: AtomicBool = AtomicBool::new(false);
+#[cfg(windows)]
+static REFRESH_WAKE: crate::wake::Sleeper = crate::wake::Sleeper::new();
 static CURRENT_ALPHA: AtomicU8 = AtomicU8::new(255);
 static CURRENT_CAPTION_BGR: AtomicU32 = AtomicU32::new(0x000F_0C0C);
 static CURRENT_BORDER_BGR: AtomicU32 = AtomicU32::new(0x002C_2727);
@@ -518,15 +520,23 @@ pub fn refresh_all_windows() {}
 pub fn refresh_all_windows() {
     REFRESH_PENDING.store(true, Ordering::SeqCst);
     ensure_refresh_worker();
+    REFRESH_WAKE.wake();
 }
 
 #[cfg(windows)]
 fn ensure_refresh_worker() {
     if !REFRESH_WORKER_STARTED.swap(true, Ordering::SeqCst) {
-        thread::spawn(|| loop {
-            thread::sleep(std::time::Duration::from_millis(75));
-            if REFRESH_PENDING.swap(false, Ordering::SeqCst) {
-                broadcast_refresh();
+        // Sleeps until asked, then waits 75 ms so a burst of changes is one refresh.
+        thread::spawn(|| {
+            REFRESH_WAKE.register();
+            loop {
+                while !REFRESH_PENDING.load(Ordering::SeqCst) {
+                    crate::wake::park();
+                }
+                thread::sleep(std::time::Duration::from_millis(75));
+                if REFRESH_PENDING.swap(false, Ordering::SeqCst) {
+                    broadcast_refresh();
+                }
             }
         });
     }

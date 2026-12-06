@@ -6,11 +6,19 @@
  *
  * DockSurface integration: docs/AI_SURFACES.md §3a.
  */
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { Search, Sparkles } from "lucide-react";
-import { AskPanel } from "../../ai/AskPanel";
 import type { AiContext, AiStatus } from "../../ai/surfaceApi";
+import { quiet } from "../../failsafe/calls";
 import "./aiDock.css";
+
+// The answer panel (with approvals and the AI client) loads on first use, not with the Dock.
+const loadAskPanel = () => import("../../ai/AskPanel");
+const AskPanel = lazy(() => loadAskPanel().then((m) => ({ default: m.AskPanel })));
+/** Fetch the answer panel ahead of the first question, so the popover opens whole. */
+export function preloadAskPanel(): void {
+  loadAskPanel().catch(quiet);
+}
 
 export type DockFieldMode = "search" | "ask";
 
@@ -170,19 +178,22 @@ export const AskDockPopover: React.FC<AskDockPopoverProps> = ({
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div ref={ref} className={`ai-dock-pop edge-${edge}`} role="dialog" aria-label="AI answer">
-      <AskPanel
-        key={prompt}
-        compact
-        status={status}
-        initialPrompt={prompt}
-        initialContext={context}
-        initialShelfIds={shelfIds}
-        autoSend
-        onClose={onClose}
-        onOpenSettings={onOpenSettings}
-        onContinueInClaude={onContinueInClaude}
-      />
-    </div>
+    // Nothing shows until the panel is here, so the card never opens empty.
+    <Suspense fallback={null}>
+      <div ref={ref} className={`ai-dock-pop edge-${edge}`} role="dialog" aria-label="AI answer">
+        <AskPanel
+          key={prompt}
+          compact
+          status={status}
+          initialPrompt={prompt}
+          initialContext={context}
+          initialShelfIds={shelfIds}
+          autoSend
+          onClose={onClose}
+          onOpenSettings={onOpenSettings}
+          onContinueInClaude={onContinueInClaude}
+        />
+      </div>
+    </Suspense>
   );
 };

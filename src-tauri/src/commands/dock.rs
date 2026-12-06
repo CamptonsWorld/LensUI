@@ -84,6 +84,31 @@ pub(crate) async fn get_running_windows() -> Vec<RunningWindow> {
         .unwrap_or_default()
 }
 
+/// The window list with icons by key (`iconKey`), what `lens://windows-changed` carries. Pages
+/// fetch each key's icon once with `get_window_icons_cmd`.
+#[tauri::command]
+pub(crate) async fn get_window_list_cmd() -> Vec<RunningWindow> {
+    tauri::async_runtime::spawn_blocking(crate::win_windows::list_running_windows_keyed)
+        .await
+        .unwrap_or_default()
+}
+
+/// Icons for window icon keys, as PNG data URLs (null for a key Lens no longer knows).
+#[tauri::command]
+pub(crate) async fn get_window_icons_cmd(keys: Vec<String>) -> std::collections::HashMap<String, Option<String>> {
+    tauri::async_runtime::spawn_blocking(move || {
+        keys.into_iter()
+            .take(256)
+            .map(|k| {
+                let icon = crate::win_windows::icon_for_key(&k);
+                (k, icon)
+            })
+            .collect()
+    })
+    .await
+    .unwrap_or_default()
+}
+
 #[tauri::command]
 pub(crate) async fn get_icon_for_path(path: String) -> Option<String> {
     if let Some(icon) = crate::commands::coreapps::pin_icon(&path) {

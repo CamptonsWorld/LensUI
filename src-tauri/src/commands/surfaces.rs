@@ -22,8 +22,9 @@ pub(crate) fn set_desktop_icons_hidden_cmd(hide: bool) -> bool {
     is_desktop_icons_hidden()
 }
 
+// Async so the desktop tab's poll never waits on the main thread (it reads one flag).
 #[tauri::command]
-pub(crate) fn get_desktop_icons_hidden_cmd() -> bool {
+pub(crate) async fn get_desktop_icons_hidden_cmd() -> bool {
     is_desktop_icons_hidden()
 }
 
@@ -73,11 +74,16 @@ fn disable_dwm_transitions(win: &tauri::WebviewWindow) {
 
 pub(crate) fn glide_show_surface(app: &AppHandle, label: &str, focus: bool) {
     use crate::app::surface_state::{self, Step};
+    if crate::commands::power::quitting() {
+        return; // Lens is leaving: nothing opens (a shortcut pressed during Quit)
+    }
     // A show always wins: it takes a new generation, so a hide still in flight (the page's late
     // "exit done", or the fallback timer) can no longer hide this window.
     let Step::Show(generation) = surface_state::request_show(label) else {
         return;
     };
+    // A page suspended while hidden wakes first, so it hears "pre" and its first frame is fresh.
+    crate::app::suspend::wake(app, label);
     // Put the page in its start pose before the window appears, so the first visible frame is
     // never the old open (or closed) pose snapping into place.
     let _ = app.emit(
@@ -271,6 +277,8 @@ pub(crate) fn surface_exit_done_cmd(app: AppHandle, label: String, generation: u
 }
 
 pub(crate) fn dismiss_other_surfaces(app: &AppHandle, keep: &str) {
+    // The surface about to open wakes first if it was suspended, before any event is sent to it.
+    crate::app::suspend::wake(app, keep);
     for other in ["palette", "quicksettings", "widgets", "settings", "launcher", "overview"] {
         if other != keep {
             glide_hide_surface(app, other);
@@ -815,8 +823,9 @@ pub(crate) fn surface_alive_cmd(label: String) {
     crate::app::loadguard::beat(&label);
 }
 
+// Async: the Dock asks every few seconds, and the answer needs no main thread (FastWin).
 #[tauri::command]
-pub(crate) fn is_surface_visible_cmd(app: AppHandle, label: String) -> bool {
+pub(crate) async fn is_surface_visible_cmd(app: AppHandle, label: String) -> bool {
     app.get_webview_window(&label)
         .map(|w| w.fast_is_visible().unwrap_or(false) && !w.fast_is_minimized().unwrap_or(false))
         .unwrap_or(false)

@@ -1848,6 +1848,26 @@ pub fn browser_permission_answer(app: AppHandle, id: u64, answer: String) -> Res
     Ok(())
 }
 
+// ---- Always use secure connections: a site with no working https ----
+
+/// Sites waiting on the bar's answer (for a browser window that opens after they arrived).
+#[tauri::command]
+pub fn browser_insecure_waiting() -> Vec<crate::browser::secure::InsecureOffer> {
+    crate::browser::secure::waiting()
+}
+
+/// Answers the bar: `open` goes to the site without a secure connection (and stops asking about
+/// that site until Lens closes); otherwise the tab stays where it is.
+#[tauri::command]
+pub async fn browser_insecure_answer(app: AppHandle, tab: String, open: bool) -> Result<(), String> {
+    blocking(move || {
+        let Some(url) = crate::browser::secure::answer(&app, &tab, open) else { return Ok(()) };
+        let (_, view) = host::view_for(Some(&tab))?;
+        view.navigate(url.parse().map_err(|_| "That address isn't a valid URL.".to_string())?).map_err(|e| e.to_string())
+    })
+    .await
+}
+
 /// Requests still waiting for an answer (for a browser window that opens after they arrived).
 #[tauri::command]
 pub fn browser_permissions_waiting() -> Vec<crate::browser::permissions::PermissionAsk> {

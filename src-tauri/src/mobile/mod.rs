@@ -218,7 +218,7 @@ fn start_core(level: &str) -> Result<MobileInfo, String> {
         .or_else(|_| std::net::TcpListener::bind((local, 0)))
         .map_err(|_| "Couldn't open a port for Lens Mobile.".to_string())?;
     let port = listener.local_addr().map(|a| a.port()).unwrap_or(DEFAULT_PORT);
-    listener.set_nonblocking(true).map_err(|e| e.to_string())?;
+    // Blocking accept: the thread sleeps until a phone connects; stop() wakes it.
     if let Ok(mut g) = HUB.lock() {
         *g = Some(Hub { local, port, pending: None, store: devices::load(), conns: Vec::new(), level: Level::parse(level), limiter: RateLimiter::default() });
     }
@@ -232,11 +232,11 @@ fn start_core(level: &str) -> Result<MobileInfo, String> {
         .spawn(move || {
             while !STOP.load(Ordering::SeqCst) {
                 match listener.accept() {
+                    Ok(_) if STOP.load(Ordering::SeqCst) => break,
                     Ok((stream, peer)) => {
                         let ip = peer.ip();
                         let _ = std::thread::Builder::new().name("lens-mobile-conn".into()).spawn(move || serve(stream, ip));
                     }
-                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => std::thread::sleep(Duration::from_millis(120)),
                     Err(_) => std::thread::sleep(Duration::from_millis(500)),
                 }
             }
@@ -255,11 +255,15 @@ fn start_core(level: &str) -> Result<MobileInfo, String> {
 /// Stops serving; every phone is disconnected (their held buttons are released).
 pub fn stop() {
     STOP.store(true, Ordering::SeqCst);
-    hub(|h| {
+    let addr = hub(|h| {
         for c in &h.conns {
             let _ = c.tx.send(r#"{"t":"bye","text":"Lens Mobile was turned off on your PC"}"#.into());
         }
+        std::net::SocketAddr::from((h.local, h.port))
     });
+    if let Some(addr) = addr {
+        crate::wake::nudge_listener(addr);
+    }
 }
 
 /// A new QR code (replaces any waiting one).

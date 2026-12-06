@@ -454,6 +454,15 @@ export type PermissionAnswer = "once" | "site" | "block";
 export const permissionAnswer = (id: number, answer: PermissionAnswer) => invoke<void>("browser_permission_answer", { id, answer });
 export const permissionsWaiting = () => invoke<PermissionAsk[]>("browser_permissions_waiting");
 export const permissionsList = () => invoke<SitePermissions>("browser_permissions_list");
+/** A site with no working secure connection, waiting on the bar (see browser/secure.rs). */
+export const EVT_BROWSER_INSECURE = "lens://browser/insecure";
+export interface InsecureOffer {
+  tab: string;
+  host: string;
+  url: string;
+}
+export const insecureWaiting = () => invoke<InsecureOffer[]>("browser_insecure_waiting");
+export const insecureAnswer = (tab: string, open: boolean) => invoke<void>("browser_insecure_answer", { tab, open });
 export const permissionForget = (origin: string, kind: PermissionKind | null) => invoke<SitePermissions>("browser_permission_forget", { origin, kind });
 
 export const browserOpen = (url?: string) => invoke<BrowserView>("browser_open", { url: url ?? null });

@@ -1022,6 +1022,7 @@ static WORK_AREA: std::sync::OnceLock<WorkAreaFn> = std::sync::OnceLock::new();
 static ON_STATUS: std::sync::OnceLock<StatusFn> = std::sync::OnceLock::new();
 static TILING_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static TILE_DIRTY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static TILE_WAKE: crate::wake::Sleeper = crate::wake::Sleeper::new();
 static EVENT_THREAD_STARTED: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
@@ -1108,6 +1109,7 @@ fn emit_status() {
 /// Marks the desktop as changed; the worker re-tiles shortly after.
 pub fn request_retile() {
     TILE_DIRTY.store(true, std::sync::atomic::Ordering::SeqCst);
+    TILE_WAKE.wake();
 }
 
 /// Applies saved settings. Turning tiling on starts the event thread (once); turning it off
@@ -1136,7 +1138,29 @@ pub fn apply_tiling_config(cfg: TilingConfig) {
         ensure_event_thread();
         request_retile();
     }
+    sync_location_hook();
     emit_status();
+}
+
+/// The event thread's id (0 until its queue exists).
+#[cfg(windows)]
+static EVENT_TID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+/// Thread message: put the location hook in or take it out to match `TILING_ON`.
+#[cfg(windows)]
+const WM_TILER_HOOKS: u32 = 0x8000 + 0x51;
+
+/// Every window move in the system reaches the tiler's location hook, so it is only in while
+/// tiling is on (workspaces need just show and destroy).
+fn sync_location_hook() {
+    #[cfg(windows)]
+    {
+        let tid = EVENT_TID.load(std::sync::atomic::Ordering::SeqCst);
+        if tid != 0 {
+            unsafe {
+                ffi::PostThreadMessageW(tid, WM_TILER_HOOKS, 0, 0);
+            }
+        }
+    }
 }
 
 /// Keyboard / palette actions for the automatic tiler. Returns None when the action is not
@@ -1300,6 +1324,9 @@ pub(crate) mod ffi {
             tid: u32,
             flags: u32,
         ) -> isize;
+        pub fn UnhookWinEvent(hook: isize) -> i32;
+        pub fn PostThreadMessageW(tid: u32, msg: u32, w: usize, l: isize) -> i32;
+        pub fn PeekMessageW(msg: *mut Msg, hwnd: isize, min: u32, max: u32, remove: u32) -> i32;
     }
     #[link(name = "dwmapi")]
     extern "system" {
@@ -1320,6 +1347,7 @@ pub(crate) mod ffi {
             size: *mut u32,
         ) -> i32;
         pub fn CloseHandle(h: isize) -> i32;
+        pub fn GetCurrentThreadId() -> u32;
     }
 
     pub const GA_ROOT: u32 = 2;
@@ -1838,7 +1866,7 @@ pub fn ensure_event_thread() {
     #[cfg(windows)]
     {
         std::thread::spawn(|| unsafe {
-            let ranges: [(u32, u32); 6] = [
+            let ranges: [(u32, u32); 5] = [
                 (ffi::EVENT_SYSTEM_FOREGROUND, ffi::EVENT_SYSTEM_FOREGROUND),
                 (
                     ffi::EVENT_SYSTEM_MOVESIZESTART,
@@ -1849,10 +1877,6 @@ pub fn ensure_event_thread() {
                     ffi::EVENT_SYSTEM_MINIMIZEEND,
                 ),
                 (ffi::EVENT_OBJECT_DESTROY, ffi::EVENT_OBJECT_HIDE),
-                (
-                    ffi::EVENT_OBJECT_LOCATIONCHANGE,
-                    ffi::EVENT_OBJECT_LOCATIONCHANGE,
-                ),
                 (ffi::EVENT_OBJECT_CLOAKED, ffi::EVENT_OBJECT_UNCLOAKED),
             ];
             let mut hooked = 0;
@@ -1865,15 +1889,48 @@ pub fn ensure_event_thread() {
             }
             eprintln!("[Lens Tiling] Event thread active ({} hooks).", hooked);
             let mut msg = ffi::Msg::default();
+            // Make the queue, then publish the id so the location hook can be switched from outside.
+            ffi::PeekMessageW(&mut msg, 0, 0, 0, 0);
+            EVENT_TID.store(ffi::GetCurrentThreadId(), Ordering::SeqCst);
+            let mut loc_hook: isize = 0;
+            let sync_loc = |loc_hook: &mut isize| {
+                let want = is_auto_tiling();
+                if want && *loc_hook == 0 {
+                    *loc_hook = ffi::SetWinEventHook(
+                        ffi::EVENT_OBJECT_LOCATIONCHANGE,
+                        ffi::EVENT_OBJECT_LOCATIONCHANGE,
+                        0,
+                        tiler_event_cb,
+                        0,
+                        0,
+                        ffi::WINEVENT_OUTOFCONTEXT,
+                    );
+                } else if !want && *loc_hook != 0 {
+                    ffi::UnhookWinEvent(*loc_hook);
+                    *loc_hook = 0;
+                }
+            };
+            sync_loc(&mut loc_hook);
             while ffi::GetMessageW(&mut msg, 0, 0, 0) > 0 {
+                if msg.hwnd == 0 && msg.message == WM_TILER_HOOKS {
+                    sync_loc(&mut loc_hook);
+                    continue;
+                }
                 ffi::TranslateMessage(&msg);
                 ffi::DispatchMessageW(&msg);
             }
         });
-        std::thread::spawn(|| loop {
-            std::thread::sleep(std::time::Duration::from_millis(50));
-            if TILE_DIRTY.swap(false, Ordering::SeqCst) {
-                retile_now();
+        // Sleeps until a re-tile is asked, then waits 50 ms so a burst is one re-tile.
+        std::thread::spawn(|| {
+            TILE_WAKE.register();
+            loop {
+                while !TILE_DIRTY.load(Ordering::SeqCst) {
+                    crate::wake::park();
+                }
+                std::thread::sleep(std::time::Duration::from_millis(50));
+                if TILE_DIRTY.swap(false, Ordering::SeqCst) {
+                    retile_now();
+                }
             }
         });
     }

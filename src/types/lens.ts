@@ -259,7 +259,10 @@ export interface RunningWindow {
   isFocused: boolean;
   isMinimized: boolean;
   isMaximized: boolean;
+  /** Inline icon; pages using useRunningWindows get it filled in from `iconKey`. */
   iconDataUrl?: string | null;
+  /** Names the icon in the keyed list (`lens://windows-changed`, `get_window_list_cmd`). */
+  iconKey?: string | null;
 }
 
 export type FolderEntry = Gen.FolderEntry;

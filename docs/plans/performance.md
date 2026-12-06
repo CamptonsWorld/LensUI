@@ -109,6 +109,128 @@ Check on a PC: lens.log "The window buttons have not answered for" lines (should
 "Not Responding" app shows Windows' own buttons. Main-thread stalls with no command running (seen
 in lens.log) are still open: see next waves.
 
+## Wave A: backend wake-ups
+
+Idle Lens kept many Rust threads waking on timers with nothing to do. Now they sleep until there
+is work, with the same delays once it arrives. Nothing on screen changes.
+
+- **Window buttons engine** (`win_caption_engine.rs`): the full sync no longer runs every 220 ms.
+  It runs on window events (as before, coalesced), when the next timed read is due (settle,
+  follow and backoff reads, at least 220 ms after a sync), and as a safety resync every 2 s. A
+  400 ms heartbeat timer only wakes the loop for the watchdog (it does no sync); the 1.5 s stall
+  threshold keeps a wide margin. The 16 ms burst while windows move is unchanged. The
+  round-robin re-read of one settled window is now time-based (about once a second, riding on
+  the next sync).
+- **Dirty-flag workers park** (`wake.rs`, `Sleeper`): DWM refresh (75 ms), re-tile (50 ms), window
+  events (120 ms) wait for work and then keep their debounce. The keyhook watchdog parks while
+  neither Win nor Alt+Tab is wanted and nothing waits for an answer; the input watchdog parks
+  while nothing claims input; the Magic ticker parks while no gesture is under way; hot corners
+  park while off and copy their settings only when they change; hidden pets sleep until their
+  next 1 s / 2 s check.
+- **Tiler location hook** is only in while tiling is on (workspaces keep show and destroy).
+- **Servers** (bridge, MCP, Lens Mobile, Lens Remote) block in `accept()`; stopping wakes them with
+  one connection to themselves. Lens Remote's idle stop has its own timer thread that sleeps
+  until the limit.
+- **Release build** uses `opt-level = 3` (was `"s"`); the DWM hook DLL keeps its own size profile.
+- **HTTP**: plain sites share one lazily built blocking client (`http.rs`) with per-request
+  timeouts. Sites with their own redirect rule, proxy or user agent keep theirs.
+
+Still polling, not changed here: the watcher's display check (2 s, `app/watcher.rs`), hot
+corners' monitor list (2 s, only while hot corners are on), pets' placement (2 s, only while pets
+are on), the caption watchdog (250 ms) and the input watchdog (250 ms while something claims
+input).
+## Wave A: less IPC
+
+Pages were sent more than they needed, and some asked the main thread every couple of seconds.
+
+1. **Window list by icon key.** `lens://windows-changed` used to carry every window's 48 px icon
+   as a PNG data URL, on every focus or title change (up to ~8 a second), to every page with a
+   listener, hidden ones included. Now each window carries `iconKey` (a hash of the exe path,
+   icon 0) and no icon. A page fetches new keys once (`get_window_icons_cmd`) and keeps them in
+   one cache per page (`src/hooks/windowIcons.ts`); a list waits for its new icons before it is
+   shown, so no window appears without its icon, and re-renders never blink. Pages read the list
+   with `get_window_list_cmd`; `get_running_windows` (full icons) stays for one-off callers.
+   - Hidden pages stop listening and read the list again when shown (Tauri only sends an event
+     to pages that listen). Each page still reads it once at start, hidden or not, so its first
+     show is ready.
+   - Failed icon reads are cached too: retried twice 2 s apart (a passing failure heals as fast
+     as before), twice 20 s apart, then every 10 minutes. They used to be read again on every list.
+   - The push is skipped when nothing a page shows changed (already so; now also counts the key).
+   - Settings pages skip event reloads while hidden (`useResource`); the Display page reloaded
+     the screen list on every window focus change.
+2. **Top Bar media pill is pushed.** The 2 s `get_media_now_playing_cmd` poll is gone. The media
+   thread (`win_media.rs`) now listens to Windows' media events (session list, track, play
+   state) and sends `lens://media-now` when the pill would change; the position never causes a
+   push. Album art that arrives late is looked for again 4 times, 1.5 s apart. A 15 s ask
+   remains as a safety net. (Lens Music's own `lens://music/now` only runs when Music is on, and
+   the pill only shows when Music's mini player is not, so it could not be the source.)
+3. **Polled getters off the main thread.** `get_keyboard_layouts_cmd` (every Top Bar and Dock,
+   every 2.5 s), `is_surface_visible_cmd` (Dock, now every 3 s, was 1.5 s; the event carries
+   every change) and `get_desktop_icons_hidden_cmd` (desktop tab, 5 s) are async. A sync command
+   waits for the main thread. `usePolled` keeps the old state when the answer is the same, so
+   these polls cost no render.
+4. **Always-on polls, checked.** Desktop tab's 5 s list skips while hidden and reads again when
+   shown. Already paused while hidden or slow: Dock pill report, badges (60 s, plus event), desk
+   row (only while shown), battery (60 s), Top Bar hit rects (sent only on change), wallpaper
+   tick (60 s), heartbeats (failsafe, left alone).
+
+Not done: the keyboard layout chip still polls (2.5 s, visible pages only). Windows has no cheap
+event for another app's layout change without a hook into every process.
+## Wave A: fewer live pages
+
+From `architecture-assessment.md` Wave A items 1-3. Nothing looks or moves differently.
+
+- **Reap the rarely used first-use windows** (`app/setup.rs`, `REAPABLE`). Closed after 10 min
+  hidden: cleaner, setup, testerhub, studio, petmaker, petchat, petlab, approval, nowplaying, apps,
+  tour, arcade, and edgeshelf while the Edge Shelf is off. Never a visible window or one opening,
+  closing or being built. A rebuild of a reaped window waits (up to 1.5 s, off the main thread) for
+  its page to report ready before the open goes on, so the open hears its event and plays its
+  motion on a painted frame. The approval hotkey (presence Esc) now builds the window if needed.
+- **Kept built, because their open has to be instant** (a rebuild takes about a second, and
+  Magic Start answers the Start key inside a deadline): lensmenu, magicstart, magic, magicsearch,
+  sizeflyout, bubble (the selection bar), dashboard (Lens Home) and snip. Next step for these:
+  suspend them like the pages below, once waking is checked on a real PC.
+- **Not reaped, and why**: command (keeps its conversation across opens by default), lensmagic
+  (a routine or agent run can go on while it is hidden), voicehud and conversation (the wake word
+  shows them without building them), deskwidgets, lyricsline and gestures (their own loop owns
+  the window and would rebuild it at once; they already close when switched off), presence and
+  presencebar (built in code and shown at once, no ready wait on that path), coreapp windows
+  (closing one already destroys it; Clipboard hides but has no per-window ready signal),
+  playground-idle (built on the main thread and shown unpainted, not see-through).
+- **Suspend what stays built** (`app/suspend.rs`, Windows only). Settings, palette, widgets,
+  quicksettings, launcher and overview, after 20 s hidden (and settled, and loaded): WebView2
+  controller `IsVisible = false` (wry does not do this on window hide; checked in wry 0.57.3),
+  `MemoryUsageTargetLevel = Low`, `TrySuspend`. Waking sets Normal, `IsVisible = true` and
+  `Resume` before the window shows: from `dismiss_other_surfaces` and `glide_show_surface` (ahead
+  of the "pre" pose event), the tray's Settings opens, and for any other show a window subclass
+  that wakes on `WM_SHOWWINDOW` or `SWP_SHOWWINDOW` (sent before the window appears). A page whose
+  settings or Windows theme changed while it slept is sent the current ones as it wakes (a hash
+  taken at suspend tells; nothing is sent when nothing changed), so it never opens in the old
+  look. Never the Dock, Top Bar, notifications, desktop tab or wallpaper. Off in the end-to-end build (DevTools
+  port open), which drives hidden pages over DevTools; check it on a real PC.
+- **Wallpaper only when on**: `wallpaper` is `create: false`. Built in setup (as Tauri did) when a
+  Lens wallpaper is on, else by `sync_wallpaper` when it is turned on (on a thread, attached once
+  its page is up).
+- **Pointer effects first use**: `cursorfx` is `create: false`. Built in setup when an effect is
+  on, else when one is turned on (`cursor_fx_set_cmd`); handed to the effects runtime once its
+  page is up.
+
+## Wave A: smooth Quit
+
+Built on PR 101's clean exit. The full list is in `architecture-assessment.md` ("Smoother Quit")
+and `holes-pass.md` (Status).
+
+- **Fade, then hide**: Quit sends `lens://leaving`; every page fades on the soft exit
+  (`.lens-leaving`: `--lens-dur-exit`, `--lens-ease-exit`, opacity only, 1 ms with reduced motion).
+  After 170 ms Lens hides every window but the wallpaper, and its tray icon.
+- **One swap**: the steps that don't depend on each other run together (2.5 s limit), then the
+  taskbar and the wallpaper come back one after the other, with nothing of Lens on screen.
+- **Waits off the visible path**: the desktop icons go back on their own thread and are waited for
+  last; hidden pages are closed before `app.exit`; voice stops off the main thread.
+- **Nothing comes back while Lens leaves** (`commands::power::quitting()`): the watcher skips its
+  passes, no surface opens, no window is built, the reaper and the suspend watcher stop, and a
+  suspended page is not woken (it is hidden and closed like the rest).
+
 ## Wave 3 (PR 103, merged)
 
 1. **Test page loads one stylesheet.** `tools/parity/build.mjs` and `tools/robust/build.mjs`
@@ -155,6 +277,14 @@ a busy Lens main thread can be felt on the desktop and the other way round. Wort
 - **See-through windows**: the Dock window is a full-width strip ~760 px deep (room for
   flyouts), always on top of a moving wallpaper. Shrink it to the pill when no flyout is open,
   or move flyouts into their own windows. Needs a careful design pass (flicker on grow).
+- **Always-built pages**: done (PR 94 for `voicehud`, `conversation`, `approval`, `nowplaying`,
+  `apps`; Wave A for `cursorfx` and `wallpaper`).
+- **Main-thread commands**: 589 sync commands vs 308 async (an earlier count of 830 vs 54 missed
+  `async fn` commands; see `architecture-assessment.md`). Next: `open_dock_popout_tab_cmd`
+  (window build), `save_config_patch_cmd` (keep patch order: a per-app queue, then async).
+  `quit_lens` is done: Quit (Settings and the tray) puts things back off the main thread and
+  logs each restore step over 200 ms, so the next log names the slow one.
+
 - **Always-built pages** (rest): `cursorfx` is built at start-up even when its features are off
   (the spotlight hotkey needs it built on the key press first).
 - **Main-thread commands**: 830 sync commands vs 54 async. Next: `open_dock_popout_tab_cmd`

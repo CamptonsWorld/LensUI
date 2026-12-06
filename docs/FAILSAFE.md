@@ -346,7 +346,7 @@ five per run). `LENS_NO_GUARDIAN=1` starts Lens without one (debugging only).
 
 | Journal says | Guardian does |
 |---|---|
-| `clean` (Quit and Restart to update put everything back) | Nothing; logs "quit cleanly" |
+| `clean` (Quit, Restart to update, and the end of the Windows session put everything back) | Nothing; logs "quit cleanly" |
 | `handover` to the updated Lens, which is running | Nothing: the new Lens keeps the taskbar hidden, so it never flashes |
 | `handover`, but the new Lens is gone too | Everything below |
 | `running` (killed, crashed, frozen and closed) | Shows the taskbar and takes it out of auto-hide, shows the desktop icons, makes every see-through window opaque, resets recoloured title bars, borders and corners, unpins windows Lens pinned, restores windows Lens minimised for a workspace, re-applies the Windows wallpaper and tells apps the taskbar is back so their tray icons return |
@@ -356,6 +356,23 @@ The taskbar and icons are left alone when another running Lens (the updated one,
 them hidden. Each call into another app's window is asynchronous or skipped for a window that is
 not responding, so a frozen app cannot freeze the guardian. What it did goes to
 `%APPDATA%\LensUI\logs\guardian.log`.
+
+**Sign-out, shut down, restart.** Windows runs none of Lens's exit paths then: it tells every
+top-level window the session is ending and ends the process. Lens keeps one hidden window on its
+own thread to hear that (`guardian/session.rs`). It always agrees to the shut down, and when the
+session really ends it shows the taskbar first, then lets go of hooks, the wallpaper and other
+apps' windows with calls that cannot hang (`commands::power::restore_for_session_end`), and marks
+the journal `clean`. If Explorer is already gone the journal stays as it is and the sign-in entry
+below repairs the taskbar. Closing the console of a development build runs the same restore.
+Lens's own Quit runs off the main thread and logs every restore step that takes over 200 ms
+("Putting things back on exit: … took N ms"). It fades every Lens window out together (150 ms,
+`lens://leaving`), hides them and the tray icon, and only then puts things back: the steps that
+don't depend on each other run at the same time (hooks, voice, the MCP server, previews, Alt-drag,
+workspace windows, the tray host), the window styling is reverted meanwhile, and once they are done
+the taskbar and the wallpaper come back together, then Explorer if Lens was the shell. A step still
+running after 2.5 s is left: the journal is then not marked `clean`, so the guardian finishes it
+once Lens has gone. The desktop icons go back on their own thread while Lens is already hidden;
+Lens waits for them (at most 2.5 s from the click) and tears its hidden pages down before it exits.
 
 **When Lens freezes.** The guardian checks Lens's UI thread every second or two: one of its
 windows reported hung by Windows (`IsHungAppWindow`), or a ping (`WM_NULL`) that goes unanswered

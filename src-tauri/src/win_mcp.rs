@@ -1328,8 +1328,8 @@ pub fn start_server(host: Arc<dyn McpHost>) -> Result<McpStatus, String> {
     if RUNNING.load(Ordering::SeqCst) {
         return Ok(status());
     }
+    // Blocking accept: the thread sleeps until a client connects; stop_server wakes it.
     let listener = TcpListener::bind(("127.0.0.1", 0)).map_err(|e| e.to_string())?;
-    listener.set_nonblocking(true).map_err(|e| e.to_string())?;
     let port = listener.local_addr().map_err(|e| e.to_string())?.port();
     let token = random_token()?;
     let _ = fs::create_dir_all(lens_dir());
@@ -1346,7 +1346,11 @@ pub fn start_server(host: Arc<dyn McpHost>) -> Result<McpStatus, String> {
         while RUNNING.load(Ordering::SeqCst) && GENERATION.load(Ordering::SeqCst) == gen {
             match listener.accept() {
                 Ok((stream, addr)) => {
-                    if !addr.ip().is_loopback() || CONNECTIONS.load(Ordering::SeqCst) >= MAX_CONNECTIONS {
+                    if !addr.ip().is_loopback()
+                        || CONNECTIONS.load(Ordering::SeqCst) >= MAX_CONNECTIONS
+                        || !RUNNING.load(Ordering::SeqCst)
+                        || GENERATION.load(Ordering::SeqCst) != gen
+                    {
                         continue;
                     }
                     let host = host.clone();
@@ -1356,9 +1360,6 @@ pub fn start_server(host: Arc<dyn McpHost>) -> Result<McpStatus, String> {
                         let _ = serve_connection(stream, &token, host.as_ref(), gen);
                         CONNECTIONS.fetch_sub(1, Ordering::SeqCst);
                     });
-                }
-                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
-                    std::thread::sleep(Duration::from_millis(120));
                 }
                 Err(_) => std::thread::sleep(Duration::from_millis(500)),
             }
@@ -1371,8 +1372,9 @@ pub fn start_server(host: Arc<dyn McpHost>) -> Result<McpStatus, String> {
 pub fn stop_server() {
     if RUNNING.swap(false, Ordering::SeqCst) {
         GENERATION.fetch_add(1, Ordering::SeqCst);
-        PORT.store(0, Ordering::SeqCst);
+        let port = PORT.swap(0, Ordering::SeqCst) as u16;
         let _ = fs::remove_file(endpoint_path());
+        crate::wake::nudge_listener((std::net::Ipv4Addr::LOCALHOST, port).into());
         eprintln!("[Lens MCP] Stopped.");
     }
 }
