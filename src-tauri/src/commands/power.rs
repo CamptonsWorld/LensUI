@@ -392,7 +392,9 @@ mod quit_tests {
         // quit_lens held the main thread for up to 5.4 s (every Lens window froze). The command
         // is async, the tray's Quit hands over to a thread, and RunEvent::Exit does not repeat
         // the restore on the main thread once it is done.
-        let me = include_str!("power.rs");
+        // Windows checkouts may have CRLF line ends, so compare with them taken out.
+        let me = include_str!("power.rs").replace("\r\n", "\n");
+        let me = me.as_str();
         assert!(me.contains("#[tauri::command(async)]\npub(crate) fn quit_lens(app: AppHandle)"));
         let tray = include_str!("../app/tray.rs");
         let quit = &tray[tray.find("\"quit\" =>").unwrap()..];
