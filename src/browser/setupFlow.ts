@@ -40,6 +40,9 @@ export interface SetupDraft {
   aiEnabled: boolean;
   /** A stock theme (src/browser/themes.ts). */
   theme: string;
+  /** A passwords file picked on the import step (Chrome, Edge, Firefox, Bitwarden, 1Password…),
+   *  sealed into Lens on Done. Only its path and name: the file is read by the backend. */
+  passwordsFile: { path: string; name: string } | null;
 }
 
 export function initialDraft(s: BrowserSettings): SetupDraft {
@@ -53,6 +56,7 @@ export function initialDraft(s: BrowserSettings): SetupDraft {
     searchUrl: s.searchUrl,
     aiEnabled: { ...DEFAULT_BROWSER_AI, ...(s.ai ?? {}) }.enabled,
     theme: a.theme && STOCK_THEMES.some((t) => t.id === a.theme) ? a.theme : "lens",
+    passwordsFile: null,
   };
 }
 
@@ -84,6 +88,7 @@ export function summary(d: SetupDraft, original: BrowserSettings): string[] {
   const style = d.tabsLayout === "vertical" ? (d.tabRow === "off" ? "Tabs in the sidebar" : `Tabs in the sidebar and a row ${d.tabRow === "above" ? "above" : "under"} the address bar`) : `Tabs on top, ${d.tabStyle} style`;
   return [
     d.importFrom ? `Bring over bookmarks, history and tabs from ${d.importFrom.label} (you can remove the import in one step)` : "Nothing imported",
+    ...(d.passwordsFile ? [`Bring over your passwords from ${d.passwordsFile.name}, locked to your Windows account`] : []),
     style,
     `${STOCK_THEMES.find((t) => t.id === d.theme)?.label ?? "Lens"} theme`,
     d.blockTrackers ? "Lens blocks ads and trackers" : "Ads and trackers are not blocked",
@@ -99,6 +104,15 @@ export function stepAfter(step: SetupStep, dir: 1 | -1): SetupStep {
 }
 
 /** What Lens Browser sends on its own (shown on the privacy step and in Settings). */
+/** Where each app saves its passwords file. Shown on the import step and in Settings › Import. */
+export const PASSWORD_EXPORTS: { app: string; where: string }[] = [
+  { app: "Chrome", where: "Settings › Passwords and autofill › Google Password Manager › Settings › Download file" },
+  { app: "Edge", where: "Settings › Passwords › the ⋯ menu › Export passwords" },
+  { app: "Firefox", where: "Passwords › the ⋯ menu › Export passwords" },
+  { app: "Safari", where: "File › Export › Passwords" },
+  { app: "Bitwarden, 1Password, LastPass, Proton Pass, Dashlane", where: "Export your vault as a .csv file" },
+];
+
 export const SENDS: { what: string; to: string; when: string }[] = [
   { what: "Ad and tracker lists (EasyList, EasyPrivacy)", to: "easylist.to", when: "Once a week, only while blocking is on" },
   { what: "Site icons", to: "the site you visited", when: "Once per site, refreshed monthly; off with Site icons" },

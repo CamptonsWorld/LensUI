@@ -419,6 +419,8 @@
       favicon: icon ? icon.href : "",
       audible: media().some((m) => !m.paused && !m.muted && m.volume > 0),
       hasVideo: !!D.querySelector("video"),
+      // A sign-in box is showing: Lens shows its key button when it has a saved sign-in here.
+      hasLogin: pageHasPassword(),
       scrollY: W.scrollY,
       isYouTube: /(^|\.)youtube\.com$/.test(location.hostname) && location.pathname === "/watch",
       busy: busy(),
