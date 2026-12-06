@@ -71,8 +71,8 @@ export const SavedThemesCard: React.FC<Props> = ({ config, onUpdateConfig }) => 
       await onUpdateConfig(importLensTheme(config, parsed));
       const live = await applyThemeFileBackdrop(parsed).catch(() => false);
       // A browser look in the file goes to Lens Browser's own settings.
-      const browser = parsed?.browser ? await applyBrowserLook(parsed.browser).then(() => true, () => false) : false;
-      setStatus(`Applied “${file.name}”${live ? " with its live backdrop" : ""}${browser ? " and its Lens Browser look" : ""}.`);
+      const browser = parsed?.browser ? await applyBrowserLook(parsed.browser).then(() => "on", () => "failed") : "none";
+      setStatus(`Applied “${file.name}”${live ? " with its live backdrop" : ""}${browser === "on" ? " and its Lens Browser look" : ""}.${browser === "failed" ? " Its Lens Browser look didn't go on; open Lens Browser and try again." : ""}`);
     } catch (e) {
       setStatus(`Couldn't apply "${file.name}": ${e instanceof Error ? e.message : String(e)}`);
     }

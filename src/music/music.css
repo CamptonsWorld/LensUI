@@ -385,8 +385,9 @@ html.lm-desk-page, html.lm-desk-page body, html.lm-desk-page #root { background:
 .lm-dev-details > summary { cursor: pointer; list-style-position: inside; }
 .lm-dev-details[open] > summary { margin-bottom: 6px; }
 
-/* Drag the library's or the queue's edge to size it (src/ui/PaneGrip.tsx). The grips are grid items
-   on the same row as the panes, reaching into the gap, so they never take room from either. */
-.lm-np > .lens-pane-grip { position: relative; grid-row: 2 / 3; top: auto; bottom: auto; left: auto; right: auto; height: 100%; }
-.lm-np > .lm-grip-side { grid-column: 1 / 2; justify-self: end; margin-right: -10px; }
-.lm-np > .lm-grip-queue { grid-column: -2 / -1; justify-self: start; margin-left: -10px; }
+/* Drag the library's or the queue's edge to size it (src/ui/PaneGrip.tsx). The grips are absolutely
+   placed in the panes' grid cells, so they take no cell of their own (auto-placed panes would move
+   past them) and sit centred in the gap. */
+.lm-np > .lens-pane-grip { position: absolute; grid-row: 2 / 3; top: 0; bottom: 0; left: auto; right: auto; }
+.lm-np > .lm-grip-side { grid-column: 1 / 2; right: -10px; }
+.lm-np > .lm-grip-queue { grid-column: -2 / -1; left: -10px; }

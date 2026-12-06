@@ -27,6 +27,7 @@
 .lb-side-addr .lb-addr { flex: none; width: 100%; min-width: 0; box-sizing: border-box; }
 /* Suggestions get room to read: wider than the pane, over the page (the page hides meanwhile). */
 .lb-side-addr .lb-suggest { right: auto; width: min(560px, calc(100vw - 32px)); }
+.lb-side-right .lb-side-addr .lb-suggest { left: auto; right: 0; }
 .lb-side-addr .lb-loadbar { position: absolute; left: 10px; right: 10px; top: 31px; }
 .lb-side-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .lb-side-tools:empty { display: none; }
@@ -34,7 +35,7 @@
 
 /* ---------- The + menu ---------- */
 .lb-plus-wrap { position: relative; display: inline-flex; }
-.lb-plus-menu { left: auto; right: 0; min-width: 210px; }
+.lb-plus-menu { left: auto; right: 0; min-width: min(210px, calc(var(--lb-side, 240px) - 16px)); }
 .lb-plus-menu .lb-kbd { opacity: .7; }
 .lb-side.is-home .lb-hlabel .lb-plus-menu button { font: 13px/1 var(--lens-font, var(--font-sans)); letter-spacing: normal; text-transform: none; color: var(--lens-fg-secondary); }
 .lb-side.is-home .lb-hlabel .lb-plus-menu button:hover { color: var(--lens-fg); }
@@ -149,7 +150,8 @@
 
 /* ---------- Your colours and key style (look.ts) ---------- */
 /* Flat keys: the raised matte keys lose their lift and keep a hairline. */
-.lb-root.lb-keys-flat [data-weight] { box-shadow: none !important; }
+/* Flat buttons lose their raised edge, never a focus ring or a picked state. */
+.lb-root.lb-keys-flat [data-weight]:not(:focus-visible):not([aria-checked="true"]):not([aria-pressed="true"]) { box-shadow: none !important; }
 .lb-root.lb-keys-flat .lb-icon-btn, .lb-root.lb-keys-flat .lb-btn { background-image: none; }
 /* No borders: panes and cards separate by colour alone. */
 .lb-root.lb-borders-none { --lens-border: transparent; }

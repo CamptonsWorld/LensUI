@@ -47,6 +47,8 @@ interface GripProps {
 
 export function PaneGrip({ width, range, edge = "right", onLive, onDone, onReset, label, className }: GripProps) {
   const drag = useRef<{ x: number; w: number; last: number } | null>(null);
+  // One redraw per frame while dragging: a pane beside a native page re-lays that page on each one.
+  const frame = useRef(0);
   const [active, setActive] = useState(false);
   return (
     <div
@@ -70,10 +72,13 @@ export function PaneGrip({ width, range, edge = "right", onLive, onDone, onReset
         const d = drag.current;
         if (!d) return;
         const w = dragWidth(d.w, e.clientX - d.x, edge, range);
-        if (w !== d.last) {
-          d.last = w;
-          onLive(w);
-        }
+        if (w === d.last) return;
+        d.last = w;
+        if (frame.current) return;
+        frame.current = requestAnimationFrame(() => {
+          frame.current = 0;
+          if (drag.current) onLive(drag.current.last);
+        });
       }}
       onPointerUp={() => {
         const d = drag.current;
@@ -87,6 +92,14 @@ export function PaneGrip({ width, range, edge = "right", onLive, onDone, onReset
         setActive(false);
         if (d) onLive(d.w);
       }}
+      onLostPointerCapture={() => {
+        // The window lost the pointer mid-drag (Alt+Tab, a native page took it): keep where it got to.
+        const d = drag.current;
+        if (!d) return;
+        drag.current = null;
+        setActive(false);
+        if (d.last !== d.w) onDone(d.last);
+      }}
       onDoubleClick={onReset}
       onKeyDown={(e) => {
         const w = keyWidth(width, e.key, e.shiftKey, edge, range);
@@ -99,21 +112,27 @@ export function PaneGrip({ width, range, edge = "right", onLive, onDone, onReset
   );
 }
 
-function readWidth(key: string, d: number, r: PaneRange): number {
+function readWidth(key: string, r: PaneRange): number | null {
   try {
     const v = Number(window.localStorage.getItem(`lens.pane.${key}`));
-    return Number.isFinite(v) && v > 0 ? clampWidth(v, r) : d;
+    return Number.isFinite(v) && v > 0 ? clampWidth(v, r) : null;
   } catch {
-    return d;
+    return null;
   }
 }
 
-/** A pane width kept on this PC: [width, grip props]. Spread the props on a PaneGrip. */
+/**
+ * A pane width kept on this PC: [width, grip props]. Spread the props on a PaneGrip. Until the pane
+ * is dragged the width follows `d`, so a pane whose usual width changes with the view stays right.
+ */
 export function usePaneWidth(key: string, d: number, range: PaneRange) {
-  const [width, setWidth] = useState(() => readWidth(key, d, range));
+  const [stored, setStored] = useState<number | null>(() => readWidth(key, range));
+  const [live, setLive] = useState<number | null>(null);
+  const width = live ?? stored ?? d;
   const save = useCallback(
     (w: number) => {
-      setWidth(w);
+      setLive(null);
+      setStored(w);
       try {
         window.localStorage.setItem(`lens.pane.${key}`, String(w));
       } catch {
@@ -123,12 +142,13 @@ export function usePaneWidth(key: string, d: number, range: PaneRange) {
     [key],
   );
   const reset = useCallback(() => {
-    setWidth(d);
+    setLive(null);
+    setStored(null);
     try {
       window.localStorage.removeItem(`lens.pane.${key}`);
     } catch {
       // Nothing saved to forget.
     }
-  }, [key, d]);
-  return [width, { width, range, onLive: setWidth, onDone: save, onReset: reset }] as const;
+  }, [key]);
+  return [width, { width, range, onLive: setLive, onDone: save, onReset: reset }] as const;
 }

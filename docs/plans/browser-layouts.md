@@ -91,6 +91,7 @@ greeting) and **Note** (a sticky note kept on this PC, `localStorage`).
 
 ## Status
 
+- 2026-12-06: review pass done; fixes and the next wave are in [browser-layouts-assessment.md](browser-layouts-assessment.md).
 - 2026-12-06: waves 1–5 built on `claude/project-thread-r9sykt` (stacked on PR 81). Parity scenes
   `layout-*` and `newtab-custom`; tests `browserLayout`, `browserNewTabPrefs`, `browserLook`,
   `paneGrip`, Rust `layout_and_new_tab_*`, `look_keeps_only_*`. Not checked on a real PC: the

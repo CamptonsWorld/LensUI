@@ -40,9 +40,47 @@ export function lookOf(a: Pick<Appearance, "look"> | null | undefined): LookPref
 }
 
 /** CSS variables for your colours (written on the browser root). */
+/** Contrast ratio of two #rrggbb colours (WCAG), or null when either isn't one. */
+export function contrast(a: string, b: string): number | null {
+  const lum = (h: string) => {
+    const m = /^#([0-9a-f]{6})$/i.exec(h.trim());
+    if (!m) return null;
+    const [r, g, bl] = [0, 2, 4].map((i) => {
+      const c = parseInt(m[1].slice(i, i + 2), 16) / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const x = lum(a);
+  const y = lum(b);
+  if (x === null || y === null) return null;
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+
+/** Text and quiet text below this on the page colour would be hard to read, so they're left out. */
+export const MIN_TEXT_CONTRAST = 3;
+
 export function lookVars(l: LookPrefs): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const k of COLOR_KEYS) if (l.colors[k.id]) out[k.token] = l.colors[k.id]!;
+  const c = l.colors;
+  for (const k of COLOR_KEYS) {
+    const v = c[k.id];
+    if (!v) continue;
+    // Words you can't read would hide the very control that undoes them: keep the theme's.
+    if ((k.id === "text" || k.id === "quiet") && c.page) {
+      const r = contrast(v, c.page);
+      if (r !== null && r < MIN_TEXT_CONTRAST) continue;
+    }
+    if (k.id === "lines") {
+      // The Lines style decides first: none hides them, bold colours the strong line instead.
+      if (l.borders === "none") continue;
+      if (l.borders === "bold") {
+        out["--lens-border-strong"] = v;
+        continue;
+      }
+    }
+    out[k.token] = v;
+  }
   return out;
 }
 

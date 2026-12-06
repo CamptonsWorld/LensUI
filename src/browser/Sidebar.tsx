@@ -301,6 +301,7 @@ export function Sidebar(props: Props) {
   const duplicates = duplicateTabs(s).length;
   const [spaceMenu, setSpaceMenu] = useState(false);
   const [plusMenu, setPlusMenu] = useState(false);
+  const plusRef = useRef<HTMLButtonElement>(null);
   const top = props.paneTop;
   const storeBadges = useStoreBadges();
 
@@ -512,9 +513,21 @@ export function Sidebar(props: Props) {
                 <button data-weight="medium" className={`lb-icon-btn sm${props.panel === "bookmarks" || props.panel === "history" || props.panel === "notes" ? " is-on" : ""}`} aria-label="Library: bookmarks, history and notes" onClick={() => props.onPanel?.("bookmarks")}><Briefcase size={13} /></button>
                 {props.newMenu ? (
                   <span className="lb-plus-wrap">
-                    <button data-weight="medium" className={`lb-icon-btn sm${plusMenu ? " is-on" : ""}`} aria-label="New" aria-haspopup="menu" aria-expanded={plusMenu} onClick={() => setPlusMenu((o) => !o)}><Plus size={14} /></button>
+                    <button data-weight="medium" ref={plusRef} className={`lb-icon-btn sm${plusMenu ? " is-on" : ""}`} aria-label="New" aria-haspopup="menu" aria-expanded={plusMenu} onClick={() => setPlusMenu((o) => !o)}><Plus size={14} /></button>
                     {plusMenu ? (
-                      <div className="lb-space-menu lb-plus-menu" role="menu" aria-label="New" onKeyDown={(e) => e.key === "Escape" && setPlusMenu(false)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setPlusMenu(false); }}>
+                      <div className="lb-space-menu lb-plus-menu" role="menu" aria-label="New" onKeyDown={(e) => {
+                          if (e.key === "Escape") {
+                            setPlusMenu(false);
+                            plusRef.current?.focus();
+                            return;
+                          }
+                          // Up and Down move through the rows, wrapping at the ends.
+                          if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+                          e.preventDefault();
+                          const items = [...e.currentTarget.querySelectorAll<HTMLElement>("[role=menuitem]")];
+                          const at = items.indexOf(document.activeElement as HTMLElement);
+                          items[(at + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
+                        }} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setPlusMenu(false); }}>
                         <button data-weight="light" role="menuitem" autoFocus onClick={() => { setPlusMenu(false); p.onNewTab(); }}><Plus size={13} /> New tab <kbd className="lb-kbd lb-push">Ctrl T</kbd></button>
                         <button data-weight="light" role="menuitem" onClick={() => { setPlusMenu(false); props.onNewFolder(); }}><FolderPlus size={13} /> New folder</button>
                         <button data-weight="light" role="menuitem" onClick={() => { setPlusMenu(false); p.onNewSpace(); }}><Columns2 size={13} /> New space</button>

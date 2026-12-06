@@ -2,7 +2,7 @@
 // (docs/plans/browser-layouts.md).
 import { describe, expect, test } from "bun:test";
 import { DEFAULT_APPEARANCE, type Appearance } from "../browser/api";
-import { DEFAULT_LOOK, lookClasses, lookOf, lookVars } from "../browser/look";
+import { contrast, DEFAULT_LOOK, lookClasses, lookOf, lookVars } from "../browser/look";
 import { browserFromPart, browserPart } from "../browser/lookFile";
 import { applyPreset, layoutOf } from "../browser/layout";
 import { DEFAULT_SIDEBAR } from "../browser/api";
@@ -76,5 +76,22 @@ describe("theme files carry a Dock and a browser look", () => {
     expect(importLensTheme(cfg, { lenstheme: 1, name: "b", browser: {} })).toEqual(cfg);
     expect(importLensTheme(cfg, { lenstheme: 1, name: "d", dock: { finish: "glass" } }).dock.finish).toBe("glass");
     expect(() => importLensTheme(cfg, { lenstheme: 1, name: "x" })).toThrow();
+  });
+});
+
+describe("look colours stay readable (Fable pass)", () => {
+  test("text too close to the page colour is left out, readable text stays", () => {
+    const base = lookOf({ look: { colors: { page: "#101010", text: "#141414" } } } as never);
+    expect(lookVars(base)["--lens-fg"]).toBeUndefined();
+    const ok = lookOf({ look: { colors: { page: "#101010", text: "#f0f0f0" } } } as never);
+    expect(lookVars(ok)["--lens-fg"]).toBe("#f0f0f0");
+    expect(contrast("#000000", "#ffffff")).toBeCloseTo(21, 0);
+  });
+  test("the Lines style wins over a Lines colour", () => {
+    const none = lookOf({ look: { colors: { lines: "#ff0000" }, borders: "none" } } as never);
+    expect(lookVars(none)["--lens-border"]).toBeUndefined();
+    const bold = lookOf({ look: { colors: { lines: "#ff0000" }, borders: "bold" } } as never);
+    expect(lookVars(bold)["--lens-border-strong"]).toBe("#ff0000");
+    expect(lookVars(bold)["--lens-border"]).toBeUndefined();
   });
 });

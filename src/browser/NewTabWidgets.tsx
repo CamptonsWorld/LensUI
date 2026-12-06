@@ -51,17 +51,25 @@ function readNote(): string {
 /** A sticky note that stays on this PC (browser storage), saved as you type. */
 export function NoteWidget({ prefs, seed }: { prefs: NewTabPrefs; seed?: string }) {
   const [text, setText] = useState(() => seed ?? readNote());
+  // Another Lens window changed the note: show its words here too.
   useEffect(() => {
     if (seed !== undefined) return;
-    const id = window.setTimeout(() => {
-      try {
-        window.localStorage.setItem(NOTE_KEY, text);
-      } catch {
-        // Storage off: the note lasts for this page only.
-      }
-    }, 300);
-    return () => window.clearTimeout(id);
-  }, [text, seed]);
+    const onStore = (e: StorageEvent) => {
+      if (e.key === NOTE_KEY) setText(e.newValue ?? "");
+    };
+    window.addEventListener("storage", onStore);
+    return () => window.removeEventListener("storage", onStore);
+  }, [seed]);
+  // Saved on every keystroke (a short note is cheap to write), so leaving the page never drops words.
+  const change = (v: string) => {
+    setText(v);
+    if (seed !== undefined) return;
+    try {
+      window.localStorage.setItem(NOTE_KEY, v);
+    } catch {
+      // Storage off: the note lasts for this page only.
+    }
+  };
   return (
     <section className={`lb-nt-note t-${prefs.noteTint}`} aria-label="Note">
       <textarea
@@ -70,7 +78,7 @@ export function NoteWidget({ prefs, seed }: { prefs: NewTabPrefs; seed?: string 
         placeholder="Jot something down. It stays on this PC."
         aria-label="Note"
         spellCheck
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => change(e.target.value)}
       />
     </section>
   );

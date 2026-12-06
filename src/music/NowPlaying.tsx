@@ -243,10 +243,12 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
   const accentVars = useScopedAccent(tintLook(tint, heroBgs, "dark"), tintInk(tint));
   // The library and the queue can be sized by dragging their edges (kept on this PC).
   const [sideW, sideGrip] = usePaneWidth("music-library", 240, { min: 180, max: 380 });
-  const [queueW, queueGrip] = usePaneWidth("music-queue", 300, { min: 240, max: 460 });
+  // The queue is 320 px wide when there is no library beside it (music.css), 300 px otherwise.
+  const queueDefault = caps.library ? 300 : 320;
+  const [queueW, queueGrip] = usePaneWidth("music-queue", queueDefault, { min: 240, max: 460 });
   const rootStyle = {
     ...(sideW !== 240 ? { ["--lm-side-w" as string]: `${sideW}px` } : {}),
-    ...(queueW !== 300 ? { ["--lm-queue-w" as string]: `${queueW}px` } : {}),
+    ...(queueW !== queueDefault ? { ["--lm-queue-w" as string]: `${queueW}px` } : {}),
     ["--lm-hero" as string]: hero,
     ["--lens-accent" as string]: tint.accent,
     ["--lm-on-accent" as string]: tint.onAccent,

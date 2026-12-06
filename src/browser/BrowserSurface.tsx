@@ -1422,7 +1422,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               onReset={() => { setLiveSide(null); saveSettings({ appearance: { ...appearance, sidebar: { ...sidePrefs, width: DEFAULT_SIDEBAR.width } } }); }}
             />
           ) : undefined}
-          paneTop={inPane ? { keys: navKeys, address: addressBox, tools: extras, loading: nav.loading, lightsStart: lay.lights === "start" } : undefined}
+          paneTop={inPane ? { keys: navKeys, address: addressBox, tools: extras, loading: nav.loading, lightsStart: lay.lights === "start" && sidePrefs.side !== "right" } : undefined}
           newMenu={lay.newMenu}
           showTiles={lay.showTiles}
           showFoot={lay.showFoot}

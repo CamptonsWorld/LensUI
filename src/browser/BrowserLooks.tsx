@@ -48,10 +48,19 @@ export function BrowserLooks({ value, onChange }: { value: Appearance; onChange(
   const save = async () => {
     const n = name.trim();
     if (!n) return;
+    // A theme with this name already (a desktop theme, say): add the browser part to it, never replace it.
+    let existing: Record<string, unknown> | null = null;
     try {
-      await invoke("save_theme_file_cmd", { name: n, json: JSON.stringify(fileFor(n), null, 2) });
+      const old = JSON.parse(await invoke<string>("read_theme_file_cmd", { name: n }));
+      if (old && typeof old === "object" && !Array.isArray(old)) existing = old;
+    } catch {
+      // No file by that name yet.
+    }
+    try {
+      const file = existing ? { ...existing, ...fileFor(n), name: (existing.name as string) || n } : fileFor(n);
+      await invoke("save_theme_file_cmd", { name: n, json: JSON.stringify(file, null, 2) });
       setName("");
-      setNote(`Saved “${n}”. It's with your Lens themes too.`);
+      setNote(existing ? `Added this look to your theme “${n}”. Its other parts are as they were.` : `Saved “${n}”. It's with your Lens themes too.`);
       void refresh();
     } catch (e) {
       setNote(`Couldn't save “${n}”. Try another name. (${String(e)})`);
