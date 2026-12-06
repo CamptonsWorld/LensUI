@@ -42,6 +42,17 @@ export interface AudioDeviceList {
   canSwitch: boolean;
 }
 
+/** Same answer as last time (small JSON states only). */
+export function samePolled(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (a === null || b === null || typeof a !== "object" || typeof b !== "object") return false;
+  try {
+    return JSON.stringify(a) === JSON.stringify(b);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Polls a backend command while the window is visible. Returns [data, refresh, error].
  * `intervalMs` of 0 means "load once" (plus refresh on window focus).
@@ -56,7 +67,8 @@ export function usePolled<T>(cmd: string, args: Record<string, unknown> | undefi
   const refresh = useCallback(() => {
     return invoke<T>(cmd, argsRef.current ?? {})
       .then((v) => {
-        setData(v);
+        // An unchanged answer keeps the old object, so a poll costs no render.
+        setData((cur) => (samePolled(cur, v) ? cur : v));
         setError(null);
         return v;
       })

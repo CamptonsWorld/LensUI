@@ -22,6 +22,11 @@ What Lens can do, and where people find it. Use these names exactly. Send people
 - Voice: Local dictation and voice commands; push-to-talk on Right Ctrl. Open: Off by default: Settings › Lens Magic › Voice.
 - Lens Snip: Snip any part of the screen, mark it up, copy or save it; can replace Snipping Tool. Open: Ctrl+Alt+X, or a one-key snip you pick (Home, End, Print Screen).
 - Lens Browser: A calm browser that's part of your desktop: Lens home, mini player, site buttons, and Ask Lens about any page. Open: The first Dock pin, the Start menu or the desktop shortcut.
+- Tab tools in Lens Browser: Pick several tabs with Ctrl or Shift, rename a tab, save tabs as a folder, reload every few minutes, and set a tab's volume up to 300 %. Open: Right-click a tab in the left pane or the tab row. Ctrl+click or Shift+click to pick several.
+- Read aloud in Lens Browser: Lens reads the page or reader view out loud, lights the sentence, and lets you pause, change speed and pick a Windows voice. Open: Right-click the open tab, then Read aloud. Or Ctrl+Shift+U, or Read aloud in the reader view.
+- Find and share: Find on a page with every match marked, copy a link to a highlight, open a link in split view, a page's QR code, and paste and go. Open: Ctrl+F on a page, or right-click selected text, a link, the page or the address bar.
+- Languages in Lens Browser: Learn a language as you browse: words switch in place, hear or save them. Pages in other languages translate in place or side by side. Open: Lens Browser › Settings (the gear) › Languages.
+- Browser command palette: Ctrl+K finds any tab, bookmark, page or action in Lens Browser; Ctrl+/ lists its shortcuts; Ctrl+Tab goes to the last used tab. Open: Ctrl+K or Ctrl+E in Lens Browser.
 - Widgets: A widget drawer, plus desk widgets such as the calendar clock at the top left. Open: Ctrl+Alt+W, or the Dashboard's Widgets.
 - Desktop drawer, Organise: Your desktop items by type or group, and a one-tap tidy with a preview and Undo. Open: The tab on the desktop.
 - Desktop row: Your desktop as one row at the top left: Folders, Apps, Images, Documents, Other. No file moves. Open: Off by default: setup › Make your desktop, the Desktop drawer, or Organise.
@@ -43,5 +48,6 @@ What Lens can do, and where people find it. Use these names exactly. Send people
 - Core apps: Monitor, Startup, Timer, Calculator, Color, Notes, Power, Network and Clipboard, built in. Open: Lens Command, the Dashboard's Apps, or voice.
 - Updates: Restart to update when a new build is ready, and pick your update channel. Open: The Update pill in the Top Bar, or Settings › Update.
 - Help & Feedback: Report a bug, send feedback, export logs and remove all Lens changes. Open: Settings › Help & Feedback, or /report in Lens Command.
+- Start Lens?: When Lens starts with Windows, a small card in your Dock finish asks first: Start Lens or Not now. Nothing changes until you choose. Open: Signing in to Windows with Start with Windows on. Turn it off with the card's Start without asking next time, or Settings › Start with Windows.
 - Setup: The first run: Make your desktop, one idea per screen, Skip always there. Open: The first time Lens starts, or Settings › Help & Feedback › Setup.
 - Tester Hub: What's new, a test checklist, a session log and a report with personal details removed. Open: The tray, or Settings › Help & Feedback.

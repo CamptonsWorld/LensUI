@@ -35,8 +35,8 @@ pub fn init(app: &AppHandle) {
         crate::clip::win::ensure_started();
     }
     migrate_policy_file(app);
-    if let Some(state) = app.try_state::<crate::AppState>() {
-        let cfg = state.config.lock().map(|c| c.clone()).unwrap_or_default();
+    if app.try_state::<crate::AppState>().is_some() {
+        let cfg = crate::config::snapshot();
         crate::commands::selection_bar::apply(app, &cfg);
     } else {
         apply_policy(app);
@@ -293,7 +293,7 @@ pub fn load_policy() -> SelectionPolicy {
 /// Once, at start-up: an old selection.json becomes version 2 (see `selection_rules::migrate`).
 /// Someone who had the bubble on keeps the feature: `selectionBar.enabled` is turned on through
 /// the one settings writer. Nobody else sees anything change; the bar stays off.
-pub fn migrate_policy_file(app: &AppHandle) {
+pub fn migrate_policy_file(_app: &AppHandle) {
     let Some(old) = read_policy_file() else { return };
     if old.version >= crate::clip::selection_rules::POLICY_VERSION {
         return;
@@ -304,17 +304,13 @@ pub fn migrate_policy_file(app: &AppHandle) {
         return;
     }
     if was_on {
-        let state = app.state::<crate::AppState>();
-        let next = {
-            let mut cfg = state.config.lock().unwrap_or_else(|e| e.into_inner());
-            if cfg.selection_bar.enabled {
-                return;
-            }
+        let turned_on = crate::config::update_if(|cfg| {
+            let off = !cfg.selection_bar.enabled;
             cfg.selection_bar.enabled = true;
-            cfg.clone()
-        };
-        if let Err(e) = crate::config::save_config(&next) {
-            eprintln!("[Lens UI] selection policy: couldn't keep the selection bar on: {e}");
+            off
+        });
+        if let Some(next) = turned_on {
+            crate::config::queue_config_save(next);
         }
     }
 }
@@ -372,21 +368,23 @@ pub struct SelectionRead {
 // Off the main thread: this waits on other programs or the disk (Fable pass A1).
 #[tauri::command(async)]
 pub(crate) fn selection_read() -> SelectionRead {
-    #[cfg(windows)]
-    {
-        let excluded = service::with(|_, s| s.excluded_apps.clone());
-        match crate::clip::uia::read_selection(&load_policy(), &excluded, crate::clip::selection_rules::Trigger::Request) {
-            Ok((text, fg)) => SelectionRead { text: Some(text), app: fg.process, category: fg.category, refusal: None },
-            Err(r) => {
-                let fg = crate::clip::uia::foreground().unwrap_or_default();
-                SelectionRead { text: None, app: fg.process, category: fg.category, refusal: Some(r) }
+    crate::blocking::block_here(|| {
+        #[cfg(windows)]
+        {
+            let excluded = service::with(|_, s| s.excluded_apps.clone());
+            match crate::clip::uia::read_selection(&load_policy(), &excluded, crate::clip::selection_rules::Trigger::Request) {
+                Ok((text, fg)) => SelectionRead { text: Some(text), app: fg.process, category: fg.category, refusal: None },
+                Err(r) => {
+                    let fg = crate::clip::uia::foreground().unwrap_or_default();
+                    SelectionRead { text: None, app: fg.process, category: fg.category, refusal: Some(r) }
+                }
             }
         }
-    }
-    #[cfg(not(windows))]
-    {
-        SelectionRead { text: None, app: String::new(), category: "other".into(), refusal: Some(Refusal::Off) }
-    }
+        #[cfg(not(windows))]
+        {
+            SelectionRead { text: None, app: String::new(), category: "other".into(), refusal: Some(Refusal::Off) }
+        }
+    })
 }
 
 /// The selection the bubble found, once (expires after a minute).
@@ -406,28 +404,30 @@ pub(crate) fn selection_take() -> Option<SelectionRead> {
 // Off the main thread: this waits on other programs or the disk (Fable pass A1).
 #[tauri::command(async)]
 pub(crate) fn selection_to_shelf(app: AppHandle, shelf: Option<String>) -> Result<String, String> {
-    let read = selection_read();
-    let Some(text) = read.text else {
-        return Err(match read.refusal {
-            Some(Refusal::Off) => "Turn on the selection bar in Settings › Lens Magic › Selection bar.".into(),
-            Some(Refusal::Password) => "Password fields are never read.".into(),
-            Some(Refusal::NotInList) | Some(Refusal::InDenyList) => "Lens doesn't read selections in this app (see the app list).".into(),
-            _ => "Couldn't read a selection here. Copy it and use the Shelf instead.".into(),
-        });
-    };
-    let input = ShelfItemInput {
-        kind: Some(ShelfKind::Selection),
-        text: Some(text),
-        source_app: Some(read.app).filter(|a| !a.is_empty()),
-        ..Default::default()
-    };
-    let id = shelf_service::with(|db| {
-        let r = db.add(input, shelf.as_deref(), service::now_ms());
-        let ok = r.is_ok();
-        (r, ok)
-    })?;
-    super::shelf::emit_changed(&app, shelf.as_deref());
-    Ok(id)
+    crate::blocking::block_here(|| {
+        let read = selection_read();
+        let Some(text) = read.text else {
+            return Err(match read.refusal {
+                Some(Refusal::Off) => "Turn on the selection bar in Settings › Lens Magic › Selection bar.".into(),
+                Some(Refusal::Password) => "Password fields are never read.".into(),
+                Some(Refusal::NotInList) | Some(Refusal::InDenyList) => "Lens doesn't read selections in this app (see the app list).".into(),
+                _ => "Couldn't read a selection here. Copy it and use the Shelf instead.".into(),
+            });
+        };
+        let input = ShelfItemInput {
+            kind: Some(ShelfKind::Selection),
+            text: Some(text),
+            source_app: Some(read.app).filter(|a| !a.is_empty()),
+            ..Default::default()
+        };
+        let id = shelf_service::with(|db| {
+            let r = db.add(input, shelf.as_deref(), service::now_ms());
+            let ok = r.is_ok();
+            (r, ok)
+        })?;
+        super::shelf::emit_changed(&app, shelf.as_deref());
+        Ok(id)
+    })
 }
 
 #[derive(Debug, Clone, Serialize)]

@@ -309,17 +309,19 @@ pub(crate) fn selection_bar_hide(app: AppHandle, reason: Option<String>) {
 // Off the main thread: this waits on other programs or the disk (Fable pass A1).
 #[tauri::command(async)]
 pub(crate) fn selection_bar_paste_preview() -> Option<String> {
-    #[cfg(windows)]
-    {
-        if !session().is_some_and(|s| s.show.paste_preview) || !crate::clip::uia::bar_visible() {
-            return None;
+    crate::blocking::block_here(|| {
+        #[cfg(windows)]
+        {
+            if !session().is_some_and(|s| s.show.paste_preview) || !crate::clip::uia::bar_visible() {
+                return None;
+            }
+            crate::clip::win::clipboard_preview(60)
         }
-        crate::clip::win::clipboard_preview(60)
-    }
-    #[cfg(not(windows))]
-    {
-        None
-    }
+        #[cfg(not(windows))]
+        {
+            None
+        }
+    })
 }
 
 /// Pure: what a backend action does, for the actions the backend runs itself.

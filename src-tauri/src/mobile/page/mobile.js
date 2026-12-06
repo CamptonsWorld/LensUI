@@ -3,8 +3,9 @@
 //
 // Protocol (src-tauri/src/mobile/mod.rs): the QR code opens http://<pc>:<port>/#p=<id>.<key>.
 // The key stays on this phone (the fragment is never sent). The page opens a WebSocket to
-// /ws?d=<id>; Lens sends a fresh challenge; every message after that is a sealed frame
-// (seal.js) bound to that challenge, with a counter that only goes up.
+// /ws?d=<id>&n=<random>; Lens sends a fresh challenge; every message after that is a sealed
+// frame (seal.js) under a key made for this connection (S.sessionKey), bound to that challenge,
+// with a counter that only goes up.
 (function () {
   "use strict";
   var S = window.LensSeal;
@@ -16,6 +17,8 @@
 
   var dev = null;          // { id, key (b64url) }
   var key = null;          // Uint8Array(32)
+  var skey = null;         // this connection's key (S.sessionKey), set when the challenge arrives
+  var pn = null;           // this connection's random value, sent with the socket address
   var ws = null;
   var aad = null;
   var sendCtr = 0;
@@ -81,8 +84,12 @@
     setConn("wait", retry ? "Reconnecting" : "Connecting");
     ready = false;
     key = S.fromB64url(dev.key);
+    skey = null;
+    aad = null;
+    pn = new Uint8Array(16);
     try {
-      ws = new WebSocket("ws://" + location.host + "/ws?d=" + dev.id);
+      crypto.getRandomValues(pn);
+      ws = new WebSocket("ws://" + location.host + "/ws?d=" + dev.id + "&n=" + S.toHex(pn));
     } catch (e) {
       return later();
     }
@@ -91,7 +98,10 @@
       if (typeof ev.data === "string") {
         var m = JSON.parse(ev.data);
         if (m.t === "challenge") {
+          // One challenge per connection: a second one would restart the counters under the same key.
+          if (skey || !/^[0-9a-f]{32}$/.test(m.c)) return;
           aad = S.fromHex(m.c);
+          skey = S.sessionKey(key, aad, pn);
           sendCtr = 0;
           recvCtr = -1;
           $("pcname").textContent = m.pc || "Your PC";
@@ -101,7 +111,8 @@
         }
         return;
       }
-      var got = S.unframe(key, 1, new Uint8Array(ev.data), aad);
+      if (!skey) return;
+      var got = S.unframe(skey, 1, new Uint8Array(ev.data), aad);
       if (!got || got.counter <= recvCtr) return;
       recvCtr = got.counter;
       var msg;
@@ -143,8 +154,8 @@
   }
 
   function send(obj) {
-    if (!ws || ws.readyState !== 1 || !aad) return false;
-    var f = S.frame(key, 0, sendCtr++, enc.encode(JSON.stringify(obj)), aad);
+    if (!ws || ws.readyState !== 1 || !aad || !skey) return false;
+    var f = S.frame(skey, 0, sendCtr++, enc.encode(JSON.stringify(obj)), aad);
     ws.send(f);
     return true;
   }

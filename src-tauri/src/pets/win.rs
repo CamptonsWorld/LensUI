@@ -19,6 +19,8 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, WebviewWindowBuilder};
 
 static RUNNING: AtomicBool = AtomicBool::new(false);
+/// Wakes the loop while the pets are hidden (it otherwise sleeps until its next 1 s / 2 s check).
+static PETS_WAKE: crate::wake::Sleeper = crate::wake::Sleeper::new();
 static LAST_ENV: Mutex<Option<PetEnv>> = Mutex::new(None);
 static LAST_WORLD: Mutex<Option<HashMap<String, PetWorldFacts>>> = Mutex::new(None);
 /// One build at a time.
@@ -43,6 +45,7 @@ pub fn sync(app: &AppHandle) {
         ensure_running(app.clone());
     }
     // Put away: the loop sees it within one pass and closes the windows.
+    PETS_WAKE.wake();
 }
 
 fn ensure_running(app: AppHandle) {
@@ -176,6 +179,7 @@ fn run(app: &AppHandle) {
     let mut last_env_emit: Option<Instant> = None;
     let mut last_world: Option<Instant> = None;
     let mut last_down = false;
+    PETS_WAKE.register();
 
     loop {
         let cfg = super::current(app);
@@ -297,7 +301,16 @@ fn run(app: &AppHandle) {
                 }
             }
         }
-        std::thread::sleep(Duration::from_millis(if shown && any_pet { 33 } else { 250 }));
+        if shown {
+            std::thread::sleep(Duration::from_millis(if any_pet { 33 } else { 250 }));
+        } else {
+            // Hidden: only the environment (1 s) and placement (2 s) checks run, so sleep until
+            // the next one is due; a settings change wakes it sooner.
+            let left = |t: &Option<Instant>, every: Duration| t.map(|t| every.saturating_sub(t.elapsed())).unwrap_or_default();
+            let wait = left(&last_env, Duration::from_secs(1)).min(left(&last_place, Duration::from_secs(2))).max(Duration::from_millis(250));
+            std::thread::park_timeout(wait);
+            crate::perf_counters::bump(crate::perf_counters::Counter::IdleWorkers);
+        }
     }
 }
 

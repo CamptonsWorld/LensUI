@@ -181,12 +181,12 @@ pub(crate) fn magic_search_layout(app: AppHandle, side: bool) {
 /// Web results for a query, from the sources in `crate::magic_search`. Only with "Web results"
 /// on; each source reports how it went, so the panel can list every one.
 #[tauri::command]
-pub(crate) async fn magic_search_web(app: AppHandle, query: String) -> Result<WebAnswer, String> {
+pub(crate) async fn magic_search_web(query: String) -> Result<WebAnswer, String> {
     let q = ms::clean_query(&query).ok_or("There's nothing to search for.")?;
     if cfg!(debug_assertions) && std::env::var("LENS_MAGIC_SEARCH_STUB").as_deref() == Ok("1") {
         return Ok(ms::stub_answer(&q));
     }
-    let on = app.state::<crate::AppState>().config.lock().map(|c| c.selection_bar.web_results).unwrap_or(false);
+    let on = crate::config::snapshot().selection_bar.web_results;
     let search_url = crate::browser::host::rt().state.settings.search_url.clone();
     let (engine_name, readable) = ms::engine_of(&search_url);
     let engine_url = search_url.replace("{q}", &ms::urlencode(&q));

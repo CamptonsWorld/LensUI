@@ -888,7 +888,13 @@ const SCENARIOS = [
     async run(s) {
       const dock = surfaces(s).dock;
       // The old Dashboard window is retired (Campton 2026-12-06): Home is Lens Browser's new tab.
-      const brVisible = () => invoke(dock, "is_surface_visible_cmd", { label: "browser" }).catch(() => false);
+      // Lens Browser is a multi-webview window, not a webview window, so is_surface_visible_cmd
+      // can't see it: ask Windows through the browser's own page.
+      const brVisible = async () => {
+        const br = surfaces(s).browser;
+        if (!br) return false;
+        return (await br.evaluate(() => window.__TAURI_INTERNALS__.invoke("plugin:window|is_visible", { label: "browser" }).catch(() => false)).catch(() => false)) === true;
+      };
       const waitHome = async (what, ms = 30000) => {
         const t0 = Date.now();
         let tab;

@@ -26,7 +26,7 @@ use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, Manager};
 
 pub(crate) const LABEL: &str = "deskwidgets";
 /// Sent to the host page: edit mode on (true) or off (false).
@@ -89,14 +89,14 @@ pub(crate) struct DeskState {
 /// Desktop widgets are on (the widget commands need this).
 fn widgets_on(app: &AppHandle) -> bool {
     app.try_state::<AppState>()
-        .and_then(|s| s.config.lock().ok().map(|c| c.magic_waves.desktop_widgets))
+        .map(|_| crate::config::snapshot().magic_waves.desktop_widgets)
         .unwrap_or(false)
 }
 
 /// The desktop row is on.
 fn row_on(app: &AppHandle) -> bool {
     app.try_state::<AppState>()
-        .and_then(|s| s.config.lock().ok().map(|c| c.func.desktop_row))
+        .map(|_| crate::config::snapshot().func.desktop_row)
         .unwrap_or(false)
 }
 
@@ -141,8 +141,8 @@ fn emit_state(app: &AppHandle) {
 
 /// Whether desktop widgets are on (Settings, the Dashboard and Command use it).
 #[tauri::command]
-pub(crate) fn desktop_widgets_available(state: State<AppState>) -> bool {
-    state.config.lock().map(|c| c.magic_waves.desktop_widgets).unwrap_or(false)
+pub(crate) fn desktop_widgets_available() -> bool {
+    crate::config::snapshot().magic_waves.desktop_widgets
 }
 
 /// This monitor's widgets (the defaults the first time).
@@ -315,7 +315,7 @@ fn ensure_window(app: &AppHandle) -> Option<tauri::WebviewWindow> {
 fn target(app: &AppHandle) -> Option<((i32, i32, u32, u32), f64, String)> {
     let pref = app
         .try_state::<AppState>()
-        .and_then(|s| s.config.lock().ok().map(|c| c.func.target_monitor.clone()))
+        .map(|_| crate::config::snapshot().func.target_monitor.clone())
         .unwrap_or_else(|| "primary".into());
     let m = crate::app::watcher::lens_monitor(app, &pref)
         .ok()

@@ -7,7 +7,6 @@ import { useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { Notice } from "../types/generated";
-import { deliverBackdropNotice } from "../studio/backdrop/migration";
 
 export const FAILSAFE_CATEGORY = "failsafe";
 
@@ -33,7 +32,10 @@ export function FailsafeNotices(): null {
     const first = window.setTimeout(() => {
       void deliver();
       // 0.6: say once that live wallpapers moved to Backdrop Lab (docs/plans/backdrops-0.6.md).
-      deliverBackdropNotice().catch((e) => console.warn("[lens] backdrop notice", e));
+      // Loaded here, not with the window: it brings Backdrop Lab's looks, which no first frame needs.
+      import("../studio/backdrop/migration")
+        .then((m) => m.deliverBackdropNotice())
+        .catch((e) => console.warn("[lens] backdrop notice", e));
     }, 2500);
     const unlisten = listen("lens://failsafe-notice", () => void deliver());
     return () => {

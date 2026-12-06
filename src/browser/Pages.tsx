@@ -4,7 +4,7 @@ import React, { Suspense, useLayoutEffect, useMemo, useRef } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { WIDGETS_CHANGED, type WidgetStore } from "../widgets/api";
 import { quiet } from "./oops";
-import { CloudOff, Download, Eye, History as HistoryIcon, Minus, Plus, RotateCw, Search, ShieldAlert, Sparkles, TriangleAlert, Undo2, X } from "lucide-react";
+import { AudioLines, CloudOff, Download, Eye, History as HistoryIcon, Minus, Plus, RotateCw, Search, ShieldAlert, Sparkles, TriangleAlert, Undo2, X } from "lucide-react";
 import { glideIn } from "../ui/motion";
 import type { Bookmark, HistoryEntry, ReaderPrefs, Tab } from "./api";
 import { READER_SIZE, clampReader, parseReadable, readerWorthIt, readingLabel, stepSize, type Inline } from "./reader";
@@ -209,6 +209,10 @@ interface ReaderProps {
   /** Side actions: the AI panel summarises, or opens for a question about, this page. */
   onSummarise(): void;
   onAsk(): void;
+  /** Read aloud (docs/plans/tab-tools.md); missing when speech isn't available. */
+  onReadAloud?(): void;
+  /** Lens is reading this view out loud. */
+  reading?: boolean;
 }
 
 const inline = (parts: Inline[], onGo: (url: string) => void) =>
@@ -259,10 +263,13 @@ export function ReaderPage(p: ReaderProps) {
             <button data-weight="light" role="radio" aria-checked={prefs.face === "serif"} className={`lb-chip${prefs.face === "serif" ? " is-on" : ""}`} onClick={() => p.onPrefs({ ...prefs, face: "serif" })}>Serif</button>
             <button data-weight="light" role="radio" aria-checked={prefs.face === "sans"} className={`lb-chip${prefs.face === "sans" ? " is-on" : ""}`} onClick={() => p.onPrefs({ ...prefs, face: "sans" })}>Sans</button>
           </span>
+          {p.onReadAloud && doc.words ? (
+            <button data-weight="light" className={`lb-chip${p.reading ? " is-on" : ""}`} aria-pressed={!!p.reading} onClick={p.onReadAloud}><AudioLines size={12} /> {p.reading ? "Pause" : "Read aloud"}</button>
+          ) : null}
           {p.ask && doc.words ? (
             <>
               <button data-weight="light" className="lb-chip" onClick={p.onSummarise}><Sparkles size={12} /> Summarise</button>
-              <button data-weight="light" className="lb-chip" onClick={p.onAsk}>Ask <Key k="Ctrl J" /></button>
+              <button data-weight="light" className="lb-chip" onClick={p.onAsk}>Ask <Key k="Ctrl+Shift+L" /></button>
             </>
           ) : null}
           <button data-weight="light" className="lb-chip" onClick={p.onClose}><X size={12} /> Close <Key k="Esc" /></button>

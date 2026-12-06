@@ -6,6 +6,13 @@ fn m(l: i32, t: i32, r: i32, b: i32) -> MonRect {
 }
 
 #[test]
+fn show_desktop_brings_the_front_window_back_on_top() {
+    // Minimised front (1) to back (3); the last one restored lands on top.
+    assert_eq!(restore_order(vec![1, 2, 3]), vec![3, 2, 1]);
+    assert!(restore_order(Vec::new()).is_empty());
+}
+
+#[test]
 fn single_monitor_corners() {
     let mons = [m(0, 0, 1920, 1080)];
     assert_eq!(corner_at(&mons, 0, 0, 3, true, 0), Some((0, Corner::TopLeft)));

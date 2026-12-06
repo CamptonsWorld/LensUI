@@ -1277,6 +1277,25 @@ export const ControlCenterSurface: React.FC = () => {
                   />
                 </div>
 
+                {config.func.runOnStartup ? (
+                  <div className="cc-row">
+                    <div>
+                      <div className="cc-label">Ask before starting Lens</div>
+                      <div className="cc-desc">A small card asks at sign-in. Not now leaves Windows as it is.</div>
+                    </div>
+                    <button data-weight="light"
+                      type="button"
+                      role="switch" aria-checked={config.func.askOnStartup !== false} aria-label="Ask before starting Lens" className={`cc-toggle ${config.func.askOnStartup !== false ? "on" : ""}`}
+                      onClick={() =>
+                        updateConfig({
+                          ...config,
+                          func: { ...config.func, askOnStartup: config.func.askOnStartup === false },
+                        })
+                      }
+                    />
+                  </div>
+                ) : null}
+
                 <div className="cc-row">
                   <div>
                     <div className="cc-label">Legacy in-app window styling (experimental)</div>

@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+pub use crate::config_store::{config_version, flush_saves, queue_config_save, queue_file_save, replace, snapshot, update_if, update_snapshot};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -228,6 +229,10 @@ fn default_dock_position() -> String {
 pub struct FuncConfig {
     pub hide_native_taskbar: bool, // OFF by default
     pub run_on_startup: bool,      // OFF by default: the person turns it on (setup wizard, Quick settings)
+    /// A "Start with Windows" launch asks "Start Lens?" before it takes over the desktop
+    /// (app::start_ask). On by default; the card's "Start without asking" or Settings turns it off.
+    #[serde(default = "default_true")]
+    pub ask_on_startup: bool,
     pub palette_hotkey: String,
     pub widgets_hotkey: String,
     pub gaming_pause: bool,
@@ -627,6 +632,7 @@ impl Default for LensConfig {
             func: FuncConfig {
                 hide_native_taskbar: true,
                 run_on_startup: false,
+                ask_on_startup: true,
                 palette_hotkey: "Alt+Space".into(),
                 // Ctrl+Alt+W, not Alt+W: Alt+W opens the Window menu in many apps.
                 widgets_hotkey: "Ctrl+Alt+W".into(),

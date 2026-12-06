@@ -111,6 +111,15 @@ pub const FAST_TICK_MS: u32 = 16;
 pub const READ_EVERY_TICKS: u32 = 3;
 
 /// Whether the frame-rate check should still run.
+/// The window buttons engine not coming back to its message loop this long counts as stuck (its
+/// heartbeat timer wakes it every 400 ms when idle, so a healthy engine is never near this).
+pub const STALL_MS: u64 = 1_500;
+
+/// Has the engine been away long enough for its buttons to step aside? (`beat` 0: not started.)
+pub fn engine_stuck(beat: u64, now: u64) -> bool {
+    beat != 0 && now.saturating_sub(beat) >= STALL_MS
+}
+
 pub fn burst_active(last_change_ms: u64, now_ms: u64) -> bool {
     now_ms.saturating_sub(last_change_ms) < BURST_MS
 }
@@ -325,6 +334,15 @@ pub fn known_matches(known: u32, rows: &[u32]) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn engine_is_stuck_only_after_the_stall_time() {
+        assert!(!super::engine_stuck(0, 99_999), "not started");
+        assert!(!super::engine_stuck(1_000, 1_000 + 220), "a timer tick apart");
+        assert!(!super::engine_stuck(1_000, 1_000 + super::STALL_MS - 1));
+        assert!(super::engine_stuck(1_000, 1_000 + super::STALL_MS));
+        assert!(!super::engine_stuck(5_000, 4_000), "clock read before the beat");
+    }
+
     use super::*;
 
     fn g(l: i32, t: i32, r: i32, b: i32) -> Geo {

@@ -1,21 +1,66 @@
 import { describe, expect, test } from "bun:test";
-import { menuItems, menuSpot } from "../browser/TabMenu";
+import { menuHeight, menuItems, menuSpot, NEW_FOLDER } from "../browser/TabMenu";
 
 const tab = (o: object = {}) => ({ id: "t1", url: "https://a.example/", title: "A", pinned: false, muted: false, life: "live", ...o }) as never;
+const ids = (t: object) => menuItems(t as never).filter(Boolean).map((i) => i!.id);
 
 describe("tab and folder menus", () => {
   test("a background tab offers sleep and close others; the open one doesn't sleep", () => {
-    const ids = (t: object) => menuItems(t as never).filter(Boolean).map((i) => i!.id);
-    expect(ids({ kind: "tab", tab: tab(), active: false, others: 3 })).toEqual(["duplicate", "pin", "mute", "sleep", "copy", "reopen", "close-others", "close"]);
-    expect(ids({ kind: "tab", tab: tab({ pinned: true, muted: true }), active: true, others: 0 })).toEqual(["duplicate", "unpin", "unmute", "copy", "reopen", "close"]);
+    expect(ids({ kind: "tab", tab: tab(), active: false, others: 3 })).toEqual(["rename", "reload", "new-below", "duplicate", "pin", "mute", "volume", "sleep", "reload-every", "to-folder", "bookmark", "copy", "reopen", "close-others", "close"]);
+    expect(ids({ kind: "tab", tab: tab({ pinned: true, muted: true }), active: true, others: 0 })).toEqual(["rename", "reload", "new-below", "duplicate", "unpin", "unmute", "volume", "reload-every", "to-folder", "bookmark", "copy", "reopen", "close"]);
   });
-  test("a folder can be removed and keeps its tabs", () => {
+  test("the fuller menu: spaces, partners, read aloud, save all and close below only when they apply", () => {
+    const full = ids({
+      kind: "tab", tab: tab(), active: true, others: 4, below: 2, canRead: true, spaceTabs: 5, saveName: "Saved tabs",
+      spaces: [{ id: "s2", name: "Home" }], folders: [{ id: "f1", name: "Errands" }], partners: [{ id: "t2", name: "B" }],
+    });
+    expect(full).toEqual(["rename", "reload", "new-below", "duplicate", "pin", "mute", "volume", "reload-every", "read-aloud", "to-space", "to-folder", "split-with", "bookmark", "copy", "save-space", "reopen", "close-below", "close-others", "close"]);
+  });
+  test("▸ rows carry their choices: Reload every ticks the one that's on, Add to folder ends with New folder", () => {
+    const items = menuItems({ kind: "tab", tab: tab({ folderId: "f1" }), active: false, others: 0, reloadEvery: 15, folders: [{ id: "f1", name: "Errands" }, { id: "f2", name: "Daily" }] } as never);
+    const every = items.find((i) => i?.id === "reload-every")!;
+    expect(every.sub!.map((s) => [s.label, !!s.checked])).toEqual([["5 min", false], ["15 min", true], ["1 h", false], ["Off", false]]);
+    const folder = items.find((i) => i?.id === "to-folder")!;
+    expect(folder.sub!.map((s) => s.value)).toEqual(["f2", NEW_FOLDER]);
+  });
+  test("rename opens a field with the custom name, and says how to get the page's title back", () => {
+    const r = menuItems({ kind: "tab", tab: tab({ customTitle: "Taxes" }), active: false, others: 0 } as never).find((i) => i?.id === "rename")!;
+    expect(r.field!.value).toBe("Taxes");
+    expect(r.field!.placeholder).toBe("A");
+    expect(r.field!.hint).toContain("page's title");
+  });
+  test("the volume row is a slider at the tab's volume", () => {
+    const v = menuItems({ kind: "tab", tab: tab({ volume: 150 }), active: false, others: 0 } as never).find((i) => i?.id === "volume")!;
+    expect(v.slider).toEqual({ value: 150, min: 0, max: 300, step: 10 });
+  });
+  test("several picked tabs: one menu for all of them, side by side only for exactly two", () => {
+    const two = { kind: "tabs", tabs: [tab(), tab({ id: "t2", pinned: true })], active: "t1", spaces: [{ id: "s2", name: "Home" }] };
+    expect(ids(two)).toEqual(["heading", "pin", "mute", "sleep", "bookmark", "to-space", "to-folder", "split-with", "save-folder", "close"]);
+    const items = menuItems(two as never);
+    expect(items[0]!.label).toBe("2 tabs selected");
+    expect(items.find((i) => i?.id === "close")!.label).toBe("Close 2 tabs");
+    const three = { kind: "tabs", tabs: [tab({ pinned: true, muted: true }), tab({ id: "t2", pinned: true, muted: true }), tab({ id: "t3", pinned: true, muted: true, life: "sleeping" })], active: "t1" };
+    expect(ids(three)).toEqual(["heading", "unpin", "unmute", "sleep", "bookmark", "to-folder", "save-folder", "close"]);
+  });
+  test("a folder can be removed and keeps its tabs; a saved one offers its tabs back", () => {
     const [it] = menuItems({ kind: "folder", id: "f", name: "Errands" });
     expect(it!.id).toBe("ungroup");
     expect(it!.label).toContain("keeps its tabs");
+    expect(ids({ kind: "folder", id: "f", name: "Research", saved: 6 })).toEqual(["reopen-folder", "ungroup"]);
+  });
+  test("menu words are sentence case, with no exclamation marks or em dashes", () => {
+    const all = menuItems({ kind: "tab", tab: tab(), active: true, others: 4, below: 2, canRead: true, spaceTabs: 5, spaces: [{ id: "s2", name: "Home" }], partners: [{ id: "t2", name: "B" }] } as never)
+      .concat(menuItems({ kind: "tabs", tabs: [tab(), tab({ id: "t2" })] } as never))
+      .filter(Boolean)
+      .flatMap((i) => [i!.label, ...(i!.sub ?? []).map((s) => s.label), i!.field?.hint ?? ""]);
+    for (const l of all) {
+      expect(l).not.toMatch(/[!—]/);
+      if (l) expect(l[0]).toBe(l[0].toUpperCase());
+    }
   });
   test("the menu flips and stays inside the window", () => {
     expect(menuSpot(100, 100, 300, { w: 1440, h: 860 })).toEqual({ x: 100, y: 100 });
-    expect(menuSpot(1400, 800, 300, { w: 1440, h: 860 })).toEqual({ x: 1168, y: 552 });
+    expect(menuSpot(1400, 800, 300, { w: 1440, h: 860 })).toEqual({ x: 1152, y: 552 });
+    expect(menuHeight([{ id: "pin", label: "Pin" }, null, { id: "volume", label: "Volume", slider: { value: 100, min: 0, max: 300, step: 10 } }])).toBe(12 + 34 + 9 + 44);
   });
 });

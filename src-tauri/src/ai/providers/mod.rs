@@ -174,7 +174,6 @@ impl Transport for HttpTransport {
         timeout: Duration,
         on_line: &mut dyn FnMut(&str) -> bool,
     ) -> Result<(), String> {
-        use std::io::BufRead;
         let mut rb = Self::client(timeout)?.post(url).body(body.to_string());
         for (k, v) in headers {
             rb = rb.header(k.as_str(), v.as_str());
@@ -185,18 +184,37 @@ impl Transport for HttpTransport {
             let text = resp.text().unwrap_or_default();
             return Err(http_error_message(status, &text));
         }
-        let mut reader = std::io::BufReader::new(resp);
-        let mut line = String::new();
-        loop {
+        read_stream_lines(std::io::BufReader::new(resp), on_line)
+    }
+}
+
+/// Feeds a streamed body to `on_line`, one line at a time, until it ends or `on_line` returns
+/// false. A line is never held past `MAX_LINE` bytes (a server that sends no line breaks can't
+/// fill memory), and bytes that aren't UTF-8 are replaced, not treated as a dropped connection.
+fn read_stream_lines<R: std::io::BufRead>(mut reader: R, on_line: &mut dyn FnMut(&str) -> bool) -> Result<(), String> {
+    let mut line: Vec<u8> = Vec::new();
+    loop {
+        let buf = reader.fill_buf().map_err(|_| "The AI stream was interrupted.".to_string())?;
+        if buf.is_empty() {
+            // The last line may come without a line break.
+            if !line.is_empty() {
+                on_line(String::from_utf8_lossy(&line).trim_end_matches('\r'));
+            }
+            return Ok(());
+        }
+        let (take, ended) = match buf.iter().position(|b| *b == b'\n') {
+            Some(pos) => (pos + 1, true),
+            None => (buf.len(), false),
+        };
+        line.extend_from_slice(&buf[..take]);
+        reader.consume(take);
+        if line.len() > MAX_LINE {
+            return Err("The AI service sent an unexpectedly large response.".into());
+        }
+        if ended {
+            let go = on_line(String::from_utf8_lossy(&line).trim_end_matches(['\n', '\r']));
             line.clear();
-            let n = reader.read_line(&mut line).map_err(|_| "The AI stream was interrupted.".to_string())?;
-            if n == 0 {
-                return Ok(());
-            }
-            if line.len() > MAX_LINE {
-                return Err("The AI service sent an unexpectedly large response.".into());
-            }
-            if !on_line(line.trim_end_matches(['\n', '\r'])) {
+            if !go {
                 return Ok(());
             }
         }
@@ -257,6 +275,39 @@ pub mod mock {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stream_lines_are_capped_and_tolerant() {
+        let lines = |body: &[u8]| {
+            let mut got = Vec::new();
+            let r = read_stream_lines(std::io::BufReader::with_capacity(7, body), &mut |l| {
+                got.push(l.to_string());
+                l != "stop"
+            });
+            (r, got)
+        };
+        // Line breaks of both kinds, a last line with none, and stopping early.
+        assert_eq!(lines(b"data: a\r\n\ndata: b").1, vec!["data: a", "", "data: b"]);
+        assert_eq!(lines(b"one\nstop\nnever").1, vec!["one", "stop"]);
+        // Bytes that aren't UTF-8 don't end the stream.
+        let (r, got) = lines(b"ok\n\xff\xfe\nafter\n");
+        assert!(r.is_ok());
+        assert_eq!(got.len(), 3);
+        assert_eq!(got[2], "after");
+        // No line break at all: refused once it passes the cap, without reading the rest.
+        struct Endless(usize);
+        impl std::io::Read for Endless {
+            fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+                self.0 += buf.len();
+                buf.fill(b'x');
+                Ok(buf.len())
+            }
+        }
+        let mut src = Endless(0);
+        let r = read_stream_lines(std::io::BufReader::new(&mut src), &mut |_| true);
+        assert!(r.unwrap_err().contains("unexpectedly large"));
+        assert!(src.0 <= MAX_LINE + 64 * 1024, "read {} bytes", src.0);
+    }
 
     #[test]
     fn error_messages_are_plain_and_keyless() {
