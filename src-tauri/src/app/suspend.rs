@@ -294,6 +294,14 @@ mod native {
         _id: usize,
         _data: usize,
     ) -> LRESULT {
+        crate::failsafe::guard::ffi_guard_else(
+            "suspend.wake_on_show",
+            || unsafe { DefSubclassProc(hwnd, msg, wparam, lparam) },
+            || unsafe { wake_on_show_guarded(hwnd, msg, wparam, lparam) },
+        )
+    }
+
+    unsafe fn wake_on_show_guarded(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
         let showing = match msg {
             WM_SHOWWINDOW => wparam.0 != 0,
             WM_WINDOWPOSCHANGING => {
@@ -304,7 +312,7 @@ mod native {
         };
         // Quit hides and closes the page: nothing to wake then.
         if showing && !crate::commands::power::quitting() {
-            crate::failsafe::guard::ffi_guard("wake-page-on-show", (), || wake_hwnd(hwnd));
+            wake_hwnd(hwnd);
         } else if msg == WM_NCDESTROY {
             if let Some((_, label)) = ASLEEP.with(|m| m.borrow_mut().remove(&(hwnd.0 as isize))) {
                 suspended().lock().unwrap_or_else(|e| e.into_inner()).remove(&label);
