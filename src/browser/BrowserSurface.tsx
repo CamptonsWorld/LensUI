@@ -26,6 +26,12 @@ import { clampRatio, pairFor, splitOf, splitRects, type Rect } from "./split";
 import { TabStrip } from "./TabStrip";
 import { BrowserSetup, type SetupSeed } from "./BrowserSetup";
 import { cssVars, geometry, validStyle } from "./tabModes";
+import { addressInPane, frameBox, frameVars, layoutOf } from "./layout";
+import { newTabOf } from "./newTabPrefs";
+import { lookClasses, lookOf, lookVars } from "./look";
+import { youOf } from "./you";
+import { installedLaunchApps, launchApps, launcherAt, launcherItems, NewLauncher, type LaunchApp, type LaunchItem } from "./NewLauncher";
+import { PaneGrip } from "../ui/PaneGrip";
 import { askFor, lateFor, PermissionBar, PermissionTimedOut, SiteStrip } from "./SitePermissions";
 import { AgentPanel, type AgentSeed, type QuickAsk } from "./AgentPanel";
 import { AiPanel } from "./AiPanel";
@@ -45,6 +51,7 @@ import { loadChats, newChatId, saveChats, upsertChat, type StoredChat } from "./
 import "./Browser.css";
 import "./frameLook.css";
 import "./bolder.css";
+import "./layout.css";
 import { HoverTips } from "./HoverTips";
 import { TabMenu, type MenuAction, type MenuTarget } from "./TabMenu";
 import { dragToMove } from "./dragToMove";
@@ -93,6 +100,10 @@ export interface BrowserInitial {
   /** Parity: toolbar state (back/forward, loading, a load error) the live app reads from the page. */
   nav?: Partial<NavState>;
   /** Parity: show the new-tab page. */
+  /** A fixed new-tab note (parity screenshots). */
+  noteSeed?: string;
+  /** Parity: the weather the new tab's clock shows. */
+  weatherSeed?: import("./NewTabWidgets").TabWeather | null;
   start?: boolean;
   /** Parity: a permission request that timed out unanswered. */
   late?: PermissionAsk[];
@@ -264,6 +275,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // The collapsed pane's hover preview (see peekSoon below).
   const [peek, setPeek] = useState(false);
   const [peekStill, setPeekStill] = useState<string | null>(null);
+  // The floating pane slides back out the way it came when the pointer leaves (2026-12-06, Campton:
+  // slide hide, never snap away). It stays mounted while that runs.
+  const [peekLeaving, setPeekLeaving] = useState(false);
   // The address bar's drop-down hides the live page (a native view above the frame), so a still of
   // the page stands in behind it. undefined: not ready yet (the drop-down waits, at most 160 ms).
   const [addrStill, setAddrStill] = useState<string | null | undefined>(undefined);
@@ -394,6 +408,13 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // applied from its Apply button (Summarise changes nothing, it opens the Ask panel).
   const sidePrefs = sidebarPrefs(appearance.sidebar, DEFAULT_SIDEBAR, SIDEBAR_WIDTH);
   const horizontal = appearance.tabsLayout === "horizontal";
+  // Layout parts (layout.ts): the page frame and the address in the pane.
+  const lay = layoutOf(appearance);
+  const frame = frameBox(lay);
+  const frameInset = frame?.inset ?? 0;
+  const look = lookOf(appearance);
+  // The pane's width while its edge is being dragged (saved to the sidebar prefs on release).
+  const [liveSide, setLiveSide] = useState<number | null>(null);
   const inSettings = !!settingsAt;
   // Settings' sections sit in the left pane when it shows in full; otherwise the page lists them itself.
   const sideNav = sideOpen && !horizontal && sidePrefs.mode === "full";
@@ -554,21 +575,25 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     if (!live || !pageRef.current) return;
     const el = pageRef.current;
     const send = () => {
+      // A framed page: the native page sits inside the frame's border and clear of its corners.
+      const k = frameInset;
       const r = el.getBoundingClientRect();
-      setArea({ x: r.left, y: r.top, w: r.width, h: r.height });
-      void setViewport(r.left, r.top, r.width, r.height).catch(quiet);
+      const b = { x: r.left + k, y: r.top + k, w: Math.max(1, r.width - 2 * k), h: Math.max(1, r.height - 2 * k) };
+      setArea(b);
+      void setViewport(b.x, b.y, b.w, b.h).catch(quiet);
     };
     const ro = new ResizeObserver(send);
     ro.observe(el);
     send();
     return () => ro.disconnect();
-  }, [live, sideSheet, sideOpen, find, view?.glance, appearance.tabsLayout, appearance.tabStyle, appearance.density, glanceSummary, sidePrefs.side, sidePrefs.mode, sidePrefs.width]);
+  }, [live, sideSheet, sideOpen, find, view?.glance, appearance.tabsLayout, appearance.tabStyle, appearance.density, glanceSummary, sidePrefs.side, sidePrefs.mode, sidePrefs.width, frameInset, lay.addressInSidebar, appearance.tabRow, appearance.tabRowAbove]);
 
   useLayoutEffect(() => {
     if (live || !pageRef.current) return;
+    const k = frameInset;
     const r = pageRef.current.getBoundingClientRect();
-    setArea({ x: r.left, y: r.top, w: r.width, h: r.height });
-  }, [live, sideSheet, sideOpen]);
+    setArea({ x: r.left + k, y: r.top + k, w: Math.max(1, r.width - 2 * k), h: Math.max(1, r.height - 2 * k) });
+  }, [live, sideSheet, sideOpen, frameInset, lay.addressInSidebar]);
 
   // The shield's count, while a page is showing.
   useEffect(() => {
@@ -605,12 +630,16 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const [stackPop, setStackPop] = useState(false);
   // A horizontal strip's folder or space list is open over the page.
   const [stripPop, setStripPop] = useState(false);
+  // Hold + : the window of things to start (NewLauncher.tsx), at this spot.
+  const [launcher, setLauncher] = useState<{ x: number; y: number } | null>(null);
+  // Store apps Lens installed, for the list's "Your apps" (loaded the first time it opens).
+  const [installedApps, setInstalledApps] = useState<LaunchApp[] | null>(null);
   // Right-click menu on a tab or folder; `cover` hides the page while the menu crosses it.
   const [ctx, setCtx] = useState<{ at: { x: number; y: number }; target: MenuTarget; cover: boolean } | null>(null);
   // First open (or "Run setup again" in Settings): the setup covers the frame until Done or Skip.
   const [setupDismissed, setSetupDismissed] = useState(false);
   const setupOpen = !setupDismissed && (live ? !!view && view.state.settings.setupSeen === false : !!initial?.setup);
-  const overlay = peek || !!ctx?.cover || !!store || inSettings || !!magicAsk || setupOpen || !!dragTab || stripPop || rows.length > 0 || crashed || startOpen || !!nav.error || !!reader || inChat || inSheet || awaiting > 0 || (sideOpen && sidePrefs.mode === "stack" && (stackPop || !!proposal));
+  const overlay = peek || !!launcher || !!ctx?.cover || !!store || inSettings || !!magicAsk || setupOpen || !!dragTab || stripPop || rows.length > 0 || crashed || startOpen || !!nav.error || !!reader || inChat || inSheet || awaiting > 0 || (sideOpen && sidePrefs.mode === "stack" && (stackPop || !!proposal));
   useEffect(() => {
     if (live) void setOverlay(overlay).catch(quiet);
   }, [overlay, live]);
@@ -707,21 +736,31 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const peekTimer = useRef<number | undefined>(undefined);
   const peekSoon = useCallback(() => {
     window.clearTimeout(peekTimer.current);
+    // Back on the key while it slides away: it comes straight back from where it is.
+    if (peek) { setPeekLeaving(false); return; }
     peekTimer.current = window.setTimeout(() => {
       const show = (still: string | null) => { setPeekStill(still); setPeek(true); };
       if (!live) return show(null);
       void pageStill().then(show).catch(() => show(null));
     }, 140);
-  }, [live]);
-  const peekCancel = useCallback(() => {
-    window.clearTimeout(peekTimer.current);
-    peekTimer.current = window.setTimeout(() => { setPeek(false); setPeekStill(null); }, 260);
-  }, []);
+  }, [live, peek]);
+
   const peekEnd = useCallback(() => {
     window.clearTimeout(peekTimer.current);
+    setPeekLeaving(false);
     setPeek(false);
     setPeekStill(null);
   }, []);
+  // Off the key and the pane: it starts sliding out after a short grace (a CSS delay, so coming
+  // back in time cancels it), and goes once the slide ends.
+  const peekCancel = useCallback(() => {
+    window.clearTimeout(peekTimer.current);
+    if (peek) setPeekLeaving(true);
+  }, [peek]);
+  // The slide out has finished: now it goes (and the live page returns).
+  const peekGone = useCallback((e: React.TransitionEvent) => {
+    if (e.target === e.currentTarget && e.propertyName === "opacity" && e.currentTarget.classList.contains("is-leaving")) peekEnd();
+  }, [peekEnd]);
   useEffect(() => {
     if (!editing) { setAddrStill(undefined); return; }
     if (!live || !tab) { setAddrStill(null); return; }
@@ -734,7 +773,17 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   }, [editing]);
   const peekWrap = (pane: React.ReactNode) =>
     sideOpen ? pane : (
-      <div className="lb-peek" role="presentation" onPointerEnter={() => window.clearTimeout(peekTimer.current)} onPointerLeave={peekCancel} onClickCapture={() => { peekEnd(); setSideOpen(true); }}>
+      // Everything in the floating pane clicks as it does when docked; its top key docks it.
+      <div
+        className={peekLeaving ? "lb-peek is-leaving" : "lb-peek"}
+        role="presentation"
+        onPointerEnter={() => { window.clearTimeout(peekTimer.current); setPeekLeaving(false); }}
+        onTransitionEnd={peekGone}
+        onPointerLeave={peekCancel}
+        // Going to a tab or a site puts the floating pane away, so the page you picked shows (the
+        // page behind is only a still while it floats). Menus and the rest keep it up.
+        onClick={(e) => { if ((e.target as HTMLElement).closest(".lb-tab, .lb-htile, .lb-mini-go")) peekEnd(); }}
+      >
         {pane}
       </div>
     );
@@ -1146,6 +1195,52 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   };
 
   if (!view || !s) return <div className="lb-root lb-loading" />;
+  const closeLauncher = () => setLauncher(null);
+  const launchList = launcherItems({ ai: aiOn, hasTab: !!tab, store: true, split: !!(tab && splitOf(s, tab.id)), apps: launchApps(s, installedApps ?? []) });
+  const openLauncher = (el: HTMLElement) => {
+    const r = el.getBoundingClientRect();
+    // About 37 px a row, 9 px a group line, 20 for the "Your apps" heading, 14 of padding.
+    const groups = new Set(launchList.map((i) => i.group)).size;
+    const h = launchList.length * 37 + (groups - 1) * 9 + (launchList.some((i) => i.id === "app") ? 20 : 0) + 14;
+    setLauncher(launcherAt(r, window.innerWidth, window.innerHeight, 260, Math.min(h, window.innerHeight - 16)));
+    if (installedApps === null) {
+      // Loaded on demand so the store's catalogue stays out of the browser's first paint.
+      void import("../apps/api")
+        .then(async (api) => installedLaunchApps(await api.lensInstalled(), await api.loadCatalog()))
+        .then(setInstalledApps)
+        .catch(quiet);
+    }
+  };
+  const pickLaunch = (it: LaunchItem) => {
+    setLauncher(null);
+    switch (it.id) {
+      case "tab": return combo("ctrl+t");
+      case "chat":
+        setPanel(null);
+        setChatView(newChatId());
+        window.setTimeout(() => rootRef.current?.querySelector<HTMLInputElement>(".lb-chatview .lb-chat-slot:not(.is-away) .lb-compose input")?.focus(), 60);
+        return;
+      case "paste":
+        return void navigator.clipboard.readText().then((t) => {
+          const v = t.trim();
+          if (v) void go(v, true);
+          else flash("Copy a link first");
+        }).catch(oops("read what you copied"));
+      case "reopen": return void apply(reopenClosed());
+      case "note": setChatView(null); setPanel("notes"); return;
+      case "split": return combo("ctrl+shift+s");
+      case "reader": return void toggleReader();
+      case "folder": return void apply(folderAdd(s.activeSpace, "New folder"));
+      case "space": return void apply(spaceAdd(`Space ${s.spaces.length + 1}`));
+      case "app":
+        if (it.appId && it.window) return void import("../apps/api").then((api) => api.openApp(it.appId!)).catch(oops("open the app"));
+        if (it.tabId) { setStartOpen(false); setSettingsAt(null); setStore(null); return void apply(tabActivate(it.tabId)); }
+        return void (it.url ? go(it.url, true) : undefined);
+      case "find": return combo("ctrl+shift+a");
+      case "store": setChatView(null); setPanel(null); setSettingsAt(null); setStore("overview"); return;
+    }
+  };
+
   const kind = classifyAddress(omni.value);
   const showKind = kind && (kind.kind !== "ask" || (aiOn && ai.askInAddressBar)) ? kind : kind?.kind === "ask" ? { kind: "search" as const, value: kind.value } : kind;
   const active = omni.active;
@@ -1175,15 +1270,23 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     // The browser's own accent and scheme feed the accent tokens; never the raw --lens-accent.
     ...accentVars,
     ...(TYPEFACES[appearance.typeface] ? { "--lens-font": TYPEFACES[appearance.typeface] } : {}),
-    "--lb-side": `${sidePrefs.mode === "stack" ? 56 : sidePrefs.width}px`,
+    "--lb-side": `${sidePrefs.mode === "stack" ? 56 : liveSide ?? sidePrefs.width}px`,
     ...cssVars(geo),
+    ...frameVars(lay),
+    ...lookVars(look),
   } as React.CSSProperties;
+  // The address, keys and window buttons at the top of the left pane (no top row while it's open).
+  const inPane = addressInPane(appearance, { sideOpen, horizontal, stack: sidePrefs.mode === "stack" });
   // The window frame: Lens's traffic lights at the start of whichever row owns the top-left corner.
-  const host = buttonsHost({ frame: frameOf(appearance), sideOpen, horizontal, sideMode: sidePrefs.mode, side: sidePrefs.side, firstRow: geo.rows[0] });
+  const host = buttonsHost({ frame: frameOf(appearance), sideOpen, horizontal, sideMode: sidePrefs.mode, side: sidePrefs.side, firstRow: geo.rows[0], paneTop: inPane });
   const winButtons = <WindowButtons styleVariant={config?.windowControls?.style} order={config?.windowControls?.order} />;
   const corner = (where: typeof host) => (host === where ? winButtons : null);
   const sleeping = s.tabs.filter((t) => t.life === "sleeping" && !t.archivedMs).length;
-  const audible = s.tabs.find((t) => t.audible && t.spaceId === s.activeSpace && t.id !== s.activeTab);
+  // Now playing in the pane: any other tab making sound (a YouTube video, music), this space's first.
+  const playing = s.tabs.filter((t) => t.audible && t.id !== s.activeTab);
+  const you = youOf(account);
+  // Never a tab from a locked space: its title would show in the pane.
+  const audible = playing.find((t) => t.spaceId === s.activeSpace) ?? playing.find((t) => !s.spaces.find((sp) => sp.id === t.spaceId)?.locked);
 
   // The address box: in the toolbar, or (merged tabs) in place of the open tab.
   const addressBox = (
@@ -1242,13 +1345,68 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           <KeyRound size={14} />
         </button>
       ) : null}
-      {!editing && tab && !blankAddr ? (
+      {!editing && tab && !blankAddr && lay.showBookmark ? (
         <button data-weight="medium" className={`lb-icon-btn sm${view.bookmarked ? " is-on" : ""}`} aria-label={view.bookmarked ? "Remove bookmark" : "Bookmark"} onClick={() => combo("ctrl+d")}>
           <Star size={14} fill={view.bookmarked ? "currentColor" : "none"} />
         </button>
       ) : null}
       <SuggestList omni={omni} id="lb-suggest" />
     </div>
+  );
+
+  // Back, forward and reload, each one its own switch (Make it yours › Layout › Advanced).
+  const navKeys = (
+    <>
+      {lay.showBack ? <button data-weight="medium" className="lb-icon-btn" aria-label="Back" disabled={!nav.canBack} onClick={() => combo("alt+left")}><ArrowLeft size={16} /></button> : null}
+      {lay.showForward ? <button data-weight="medium" className="lb-icon-btn" aria-label="Forward" disabled={!nav.canForward} onClick={() => combo("alt+right")}><ArrowRight size={16} /></button> : null}
+      {!lay.showReload ? null : nav.loading ? (
+        <button data-weight="medium" className="lb-icon-btn" aria-label="Stop loading" onClick={() => combo("esc")}><X size={15} /></button>
+      ) : (
+        <button data-weight="medium" className="lb-icon-btn" aria-label="Reload" disabled={!tab} onClick={reload}><RotateCw size={15} /></button>
+      )}
+    </>
+  );
+  // Zoom, downloads, split, reader, picture in picture and approvals: only while they apply.
+  const extras = (
+    <>
+      {Math.abs(zoom - 1) > 0.01 ? (
+        <span className="lb-zoom" role="group" aria-label="Zoom">
+          <button data-weight="medium" className="lb-icon-btn sm" aria-label="Zoom out" onClick={() => zoomTo(zoomStep(zoom, -1))}><Minus size={12} /></button>
+          <button data-weight="medium" className="lb-zoom-val lb-mono" aria-label={`Zoom ${zoomPct}%. Reset to 100%`} onClick={() => zoomTo(1)}>{zoomPct}%</button>
+          <button data-weight="medium" className="lb-icon-btn sm" aria-label="Zoom in" onClick={() => zoomTo(zoomStep(zoom, 1))}><Plus size={12} /></button>
+        </span>
+      ) : null}
+      {downloads.length ? (
+        <button data-weight="medium" className={`lb-icon-btn lb-tray${panel === "downloads" ? " is-on" : ""}`} aria-label={running ? `Downloads: ${running} running` : "Downloads"} onClick={() => setPanel(panel === "downloads" ? null : "downloads")}>
+          <Download size={15} />
+          {running ? <span className="lb-tray-n" aria-hidden>{running}</span> : null}
+        </button>
+      ) : null}
+      {tab && shownSplit ? (
+        <SplitPill
+          split={shownSplit}
+          tabs={s.tabs}
+          active={tab.id}
+          onActivate={(id) => void apply(tabActivate(id))}
+          onSwap={() => void apply(splitCmd("swap", { tab: tab.id }))}
+          onClose={() => void apply(splitCmd("close", { tab: tab.id }))}
+        />
+      ) : null}
+      {tab && !showStart && lay.showReader ? (
+        <button data-weight="medium" className={`lb-icon-btn${reader ? " is-on" : ""}`} aria-label={reader ? "Close reader view" : "Reader view"} aria-pressed={!!reader} onClick={() => void toggleReader()}>
+          <BookOpen size={15} />
+        </button>
+      ) : null}
+      {/* Only while the page has a video (2026-12-05, Campton: no picture-in-picture key otherwise). */}
+      {nav.hasVideo ? (
+        <button data-weight="medium" className="lb-icon-btn" aria-label="Picture in picture" onClick={() => void pip().then((ok) => { if (!ok) flash("This page doesn't allow picture in picture"); }).catch(oops("start picture in picture"))}><PictureInPicture2 size={15} /></button>
+      ) : null}
+      {aiOn && awaiting ? (
+        <button data-weight="medium" className="lb-approve-pill" onClick={() => { setPanel(null); openChat(Object.entries(awaitingBy).find(([, n]) => n > 0)?.[0]); }}>
+          <Sparkles size={12} /> Approve {awaiting} action{awaiting > 1 ? "s" : ""} <Key k="Ctrl J" />
+        </button>
+      ) : null}
+    </>
   );
 
   const strip = horizontal || tabRow ? (
@@ -1264,6 +1422,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       onActivate={(id) => { setStartOpen(false); setSettingsAt(null); setStore(null); void apply(tabActivate(id)); }}
       onClose={(id) => void apply(tabClose(id))}
       onNewTab={() => combo("ctrl+t")}
+      onNewHold={openLauncher}
       onSpace={(id) => void apply(spaceSwitch(id))}
       onPopover={setStripPop}
       onDragTab={setDragTab}
@@ -1392,7 +1551,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     <div
       ref={rootRef}
       data-guide-id="browser"
-      className={`lb-root${sideOpen && !horizontal ? "" : " no-side"} lb-${appearance.density}${appearance.scheme === "auto" ? "" : ` lb-scheme-${appearance.scheme}`}${sidePrefs.side === "right" ? " lb-side-right" : ""}${sidePrefs.mode === "stack" ? " lb-side-stack" : ""}${appearance.tabTint ? " lb-tint" : ""}`}
+      className={`lb-root${sideOpen && !horizontal ? "" : " no-side"} lb-${appearance.density}${appearance.scheme === "auto" ? "" : ` lb-scheme-${appearance.scheme}`}${sidePrefs.side === "right" ? " lb-side-right" : ""}${sidePrefs.mode === "stack" ? " lb-side-stack" : ""}${appearance.tabTint ? " lb-tint" : ""}${frame ? " lb-framed" : ""}${lookClasses(look)}${inPane ? " lb-pane-top" : ""}`}
       style={rootStyle}
       data-lb-scheme={appearance.scheme}
       onContextMenu={openMenu}
@@ -1401,7 +1560,28 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       {ctx ? <TabMenu at={ctx.at} target={ctx.target} onPick={menuPick} onClose={() => setCtx(null)} /> : null}
       {(sideOpen || peek) && !horizontal ? peekWrap(
         <Sidebar
+          peeking={!sideOpen}
+          onKeepOpen={() => { peekEnd(); setSideOpen(true); }}
           corner={corner("side")}
+          grip={sideOpen && sidePrefs.mode === "full" ? (
+            <PaneGrip
+              label="Pane width"
+              width={liveSide ?? sidePrefs.width}
+              range={SIDEBAR_WIDTH}
+              edge={sidePrefs.side === "right" ? "left" : "right"}
+              onLive={setLiveSide}
+              onDone={(width) => { setLiveSide(null); saveSettings({ appearance: { ...appearance, sidebar: { ...sidePrefs, width } } }); }}
+              onReset={() => { setLiveSide(null); saveSettings({ appearance: { ...appearance, sidebar: { ...sidePrefs, width: DEFAULT_SIDEBAR.width } } }); }}
+            />
+          ) : undefined}
+          paneTop={inPane ? { keys: navKeys, address: addressBox, tools: extras, loading: nav.loading, lightsStart: lay.lights === "start" && sidePrefs.side !== "right" } : undefined}
+          newMenu={lay.newMenu}
+          showTiles={lay.showTiles}
+          showFoot={lay.showFoot}
+          badge={lay.badge}
+          badgeLabel={lay.badgeLabel}
+          onNewHold={openLauncher}
+          you={you}
           view={view}
           chats={aiOn ? chats : []}
           activeChat={inChat ? chatView : null}
@@ -1496,65 +1676,26 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         />
       ) : null}
 
-      <main className="lb-main">
+      {/* Framed, the gap around the page drags the window like the top row does. */}
+      <main className="lb-main" data-tauri-drag-region={frame ? true : undefined}>
         {(horizontal || tabRow) && geo.rows[0] === "strip" ? strip : null}
+        {inPane ? null : (
         <header className={`lb-top lb-top-${geo.mode}`} data-tauri-drag-region>
           {sideOpen && !horizontal ? null : (
             <button data-weight="medium" className="lb-icon-btn" aria-label="Show sidebar" onPointerEnter={() => { if (!horizontal) peekSoon(); }} onPointerLeave={peekCancel} onClick={() => { peekEnd(); setSideOpen(true); if (horizontal) saveSettings({ appearance: { ...appearance, tabsLayout: "vertical" } }); }}>
               <PanelLeft size={16} />
             </button>
           )}
-          <button data-weight="medium" className="lb-icon-btn" aria-label="Back" disabled={!nav.canBack} onClick={() => combo("alt+left")}><ArrowLeft size={16} /></button>
-          <button data-weight="medium" className="lb-icon-btn" aria-label="Forward" disabled={!nav.canForward} onClick={() => combo("alt+right")}><ArrowRight size={16} /></button>
-          {nav.loading ? (
-            <button data-weight="medium" className="lb-icon-btn" aria-label="Stop loading" onClick={() => combo("esc")}><X size={15} /></button>
-          ) : (
-            <button data-weight="medium" className="lb-icon-btn" aria-label="Reload" disabled={!tab} onClick={reload}><RotateCw size={15} /></button>
-          )}
+          {navKeys}
 
           {geo.merged ? null : addressBox}
           {geo.inline ? strip : null}
 
-          {Math.abs(zoom - 1) > 0.01 ? (
-            <span className="lb-zoom" role="group" aria-label="Zoom">
-              <button data-weight="medium" className="lb-icon-btn sm" aria-label="Zoom out" onClick={() => zoomTo(zoomStep(zoom, -1))}><Minus size={12} /></button>
-              <button data-weight="medium" className="lb-zoom-val lb-mono" aria-label={`Zoom ${zoomPct}%. Reset to 100%`} onClick={() => zoomTo(1)}>{zoomPct}%</button>
-              <button data-weight="medium" className="lb-icon-btn sm" aria-label="Zoom in" onClick={() => zoomTo(zoomStep(zoom, 1))}><Plus size={12} /></button>
-            </span>
-          ) : null}
-          {downloads.length ? (
-            <button data-weight="medium" className={`lb-icon-btn lb-tray${panel === "downloads" ? " is-on" : ""}`} aria-label={running ? `Downloads: ${running} running` : "Downloads"} onClick={() => setPanel(panel === "downloads" ? null : "downloads")}>
-              <Download size={15} />
-              {running ? <span className="lb-tray-n" aria-hidden>{running}</span> : null}
-            </button>
-          ) : null}
-          {tab && shownSplit ? (
-            <SplitPill
-              split={shownSplit}
-              tabs={s.tabs}
-              active={tab.id}
-              onActivate={(id) => void apply(tabActivate(id))}
-              onSwap={() => void apply(splitCmd("swap", { tab: tab.id }))}
-              onClose={() => void apply(splitCmd("close", { tab: tab.id }))}
-            />
-          ) : null}
-          {tab && !showStart ? (
-            <button data-weight="medium" className={`lb-icon-btn${reader ? " is-on" : ""}`} aria-label={reader ? "Close reader view" : "Reader view"} aria-pressed={!!reader} onClick={() => void toggleReader()}>
-              <BookOpen size={15} />
-            </button>
-          ) : null}
-          {/* Only while the page has a video (2026-12-05, Campton: no picture-in-picture key otherwise). */}
-          {nav.hasVideo ? (
-            <button data-weight="medium" className="lb-icon-btn" aria-label="Picture in picture" onClick={() => void pip().then((ok) => { if (!ok) flash("This page doesn't allow picture in picture"); }).catch(oops("start picture in picture"))}><PictureInPicture2 size={15} /></button>
-          ) : null}
-          {aiOn && awaiting ? (
-            <button data-weight="medium" className="lb-approve-pill" onClick={() => { setPanel(null); openChat(Object.entries(awaitingBy).find(([, n]) => n > 0)?.[0]); }}>
-              <Sparkles size={12} /> Approve {awaiting} action{awaiting > 1 ? "s" : ""} <Key k="Ctrl J" />
-            </button>
-          ) : null}
+          {extras}
           {corner("top")}
           {nav.loading ? <span className="lb-loadbar" role="status" aria-label="Loading page" /> : null}
         </header>
+        )}
 
         {(horizontal || tabRow) && geo.rows[1] === "strip" ? strip : null}
 
@@ -1749,6 +1890,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               onHistory={() => setPanel("history")}
               backdrop={appearance.backdrop}
               widgets={appearance.newtabWidgets !== false}
+              prefs={newTabOf(appearance)}
+              noteSeed={initial?.noteSeed}
+              weatherSeed={initial?.weatherSeed}
               hidden={appearance.newtabHidden}
               onHide={(key) => saveSettings({ appearance: { ...appearance, newtabHidden: [...(appearance.newtabHidden ?? []).filter((h) => h !== key), key].slice(-64) } })}
               onUnhideAll={() => saveSettings({ appearance: { ...appearance, newtabHidden: [] } })}
@@ -1800,6 +1944,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           {toastP.value}
           {toastAction && toastAction.text === toastP.value ? <button data-weight="medium" className="lb-toast-act" onClick={() => { toastAction.onClick(); setToast(null); }}>{toastAction.label}</button> : null}
         </div>
+      ) : null}
+      {launcher ? (
+        <NewLauncher at={launcher} items={launchList} onPick={pickLaunch} onClose={closeLauncher} appIcon={(u, t) => <Avatar url={u} title={t} size={16} />} />
       ) : null}
       {magicAsk ? (
         <div className="lb-magic-ask" role="dialog" aria-label="Magic snip needs your OK">

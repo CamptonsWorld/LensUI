@@ -664,3 +664,50 @@ fn imported_tabs_are_not_archived_on_arrival() {
     s.activate(&id, 10).unwrap();
     assert!(s.tab(&id).unwrap().archived_ms.is_none());
 }
+
+#[test]
+fn layout_and_new_tab_default_to_todays_look_and_clean_odd_values() {
+    let d = super::model::Appearance::default();
+    assert_eq!(d.layout.preset, "lens");
+    assert!(!d.layout.address_in_sidebar && !d.layout.page_frame);
+    assert_eq!(d.newtab.order.len(), 7);
+    let old: super::model::Appearance = serde_json::from_str(r#"{"scheme":"dark"}"#).unwrap();
+    assert_eq!(old.layout, super::model::LayoutPrefs::default());
+    let mut s = super::model::BrowserState::default();
+    s.settings.appearance.layout.preset = "bogus".into();
+    s.settings.appearance.layout.frame_gap = 99;
+    s.settings.appearance.layout.lights = "middle".into();
+    s.settings.appearance.layout.badge = "hat".into();
+    s.settings.appearance.layout.badge_label = "shoe".into();
+    s.settings.appearance.newtab.order = vec!["clock".into(), "clock".into(), "nope".into(), "used".into()];
+    s.settings.appearance.newtab.tiles = 99;
+    s.settings.appearance.newtab.note_tint = "neon".into();
+    s.repair();
+    let a = &s.settings.appearance;
+    assert_eq!(a.layout.preset, "lens");
+    assert_eq!(a.layout.frame_gap, super::model::FRAME_PX_MAX);
+    assert_eq!(a.layout.lights, "end");
+    assert_eq!(a.layout.badge, "you");
+    assert_eq!(a.layout.badge_label, "space");
+    assert!(!a.layout.show_foot, "the foot keys live in the You menu by default");
+    assert_eq!(a.newtab.order, vec!["clock".to_string(), "used".to_string()]);
+    assert_eq!(a.newtab.tiles, 16);
+    assert_eq!(a.newtab.note_tint, "plain");
+}
+
+#[test]
+fn look_keeps_only_real_colours_and_known_styles() {
+    let mut s = super::model::BrowserState::default();
+    let lk = &mut s.settings.appearance.look;
+    lk.colors.insert("frame".into(), "#112233".into());
+    lk.colors.insert("page".into(), "red".into());
+    lk.colors.insert("bogus".into(), "#000000".into());
+    lk.keys = "wobbly".into();
+    lk.borders = "bold".into();
+    s.repair();
+    let lk = &s.settings.appearance.look;
+    assert_eq!(lk.colors.len(), 1);
+    assert_eq!(lk.colors.get("frame").map(String::as_str), Some("#112233"));
+    assert_eq!(lk.keys, "raised");
+    assert_eq!(lk.borders, "bold");
+}

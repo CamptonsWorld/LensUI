@@ -15,7 +15,8 @@ const ONLY = process.env.PARITY_SCENES?.split(",");
 const ALL_SCENES = ["menu-tab", "tips-top", "tips-foot", "tips-tile", "sidebar", "sidebar-stack", "sidebar-many", "sidebar-plan", "sidebar-stack-plan", "sidebar-right", "frame", "agent", "approval", "transcript", "address", "customise", "settings", "profile", "settings-import", "settings-horizontal", "settings-privacy", "settings-sites", "settings-downloads", "settings-access", "settings-search", "settings-about", "import", "ai", "ai-hookups", "timeline", "results", "aioff", "horizontal", "locked", "presentation", ...AAA, "split", "split-drop", "shield", "shield-off", "import-arc",
   "tabs-vertical", "tabs-curved", "tabs-joined", "tabs-compact", "tabs-dynamic", "tabs-merged", "tabs-customise",
   "setup-welcome", "setup-tour", "setup-tour-colour", "newtab-aurora", "newtab-paper", "newtab-small", "tabs-tint", "setup-import", "setup-look", "setup-look-sidebar", "setup-theme", "setup-theme-light", "setup-privacy", "setup-ai", "setup-done",
-  "search-place", "search-calc", "search-units", "search-inline", "search-newtab", "peek", "addr-open", "setup-passwords", "signins"];
+  "search-place", "search-calc", "search-units", "search-inline", "search-newtab", "peek", "peek-leave", "addr-open",
+  "layout-lens", "layout-top", "layout-side", "layout-sidebar", "layout-compact", "layout-rail", "layout-sidebar-plus", "layout-customise", "newtab-custom", "you-menu", "launcher", "setup-passwords", "signins"];
 const SCENES = ONLY ? ALL_SCENES.filter((s) => ONLY.includes(s)) : ALL_SCENES;
 const SIZES = { presentation: [1440, 1720], "ai-hookups": [1440, 1560] };
 const PRESETS = (process.env.PARITY_PRESETS || "obsidian,alabaster-daylight").split(",");
@@ -47,6 +48,33 @@ for (const preset of PRESETS) {
     await page.waitForTimeout(800);
     // Hover tooltips: rest the pointer on a control and wait for the pill.
     const HOVER = { "tips-top": '[aria-label="Reload"], [aria-label^="Reload"]', "tips-foot": ".lb-side-foot .lb-foot-btn", "tips-tile": ".lb-htile" };
+    if (scene === "layout-sidebar-plus") {
+      await page.locator('.lb-side [aria-label="New"]').first().click();
+      await page.waitForTimeout(300);
+      if (!(await page.locator(".lb-plus-menu").count())) errors.push("the + menu did not open");
+    }
+    if (scene === "launcher") {
+      const plus = page.locator(".lb-strip-new").first();
+      const b = await plus.boundingBox();
+      if (!b) errors.push("no + in the tab row");
+      else {
+        await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+        await page.mouse.down();
+        await page.waitForTimeout(600);
+        await page.mouse.up();
+        await page.waitForTimeout(300);
+        if (!(await page.locator(".lb-launch").count())) errors.push("holding + did not open Start something new");
+        const tabsBefore = await page.locator(".lb-stab").count();
+        if (tabsBefore < 1) errors.push("tab row empty");
+      }
+    }
+    if (scene === "you-menu") {
+      await page.locator(".lb-side .lb-hspace.is-you").first().click();
+      await page.waitForTimeout(300);
+      if (!(await page.locator(".lb-you-menu").count())) errors.push("the You menu did not open");
+      if (!(await page.locator(".lb-you-menu", { hasText: "Settings" }).count())) errors.push("no Settings in the You menu");
+    }
+    if (scene === "layout-sidebar" && !(await page.locator(".lb-side .lb-side-addr .lb-addr").count())) errors.push("no address in the pane");
     if (scene === "addr-open") {
       await page.locator(".lb-addr-view").first().click();
       await page.waitForTimeout(500);
@@ -58,6 +86,27 @@ for (const preset of PRESETS) {
       await page.locator('[aria-label="Show sidebar"]').first().hover();
       await page.waitForTimeout(700);
       if (!(await page.locator(".lb-peek").count())) errors.push("no hover preview of the pane");
+      if (!(await page.locator('.lb-peek [aria-label="Keep the pane open"]').count())) errors.push("no Keep the pane open key in the floating pane");
+      // A click inside (the You button) must act, not dock the pane.
+      const you = page.locator(".lb-peek .lb-hspace").first();
+      if (await you.count()) {
+        await you.click();
+        await page.waitForTimeout(250);
+        if (!(await page.locator(".lb-peek .lb-space-menu").count())) errors.push("a click in the floating pane did not reach its button");
+      }
+    }
+    if (scene === "peek-leave") {
+      // Leaving, the floating pane slides out (never snaps away), then goes.
+      await page.locator('[aria-label="Hide sidebar"]').first().click();
+      await page.waitForTimeout(300);
+      await page.locator('[aria-label="Show sidebar"]').first().hover();
+      await page.waitForTimeout(700);
+      await page.mouse.move(900, 500);
+      await page.waitForTimeout(330);
+      if (!(await page.locator(".lb-peek.is-leaving").count())) errors.push("the floating pane did not slide out when the pointer left");
+      await page.screenshot({ path: new URL(`./shots/obsidian-peek-leave-mid.png`, import.meta.url).pathname });
+      await page.waitForTimeout(600);
+      if (await page.locator(".lb-peek").count()) errors.push("the floating pane stayed after sliding out");
     }
     if (scene === "menu-tab") {
       const el = page.locator(".lb-side .lb-tab").nth(1);

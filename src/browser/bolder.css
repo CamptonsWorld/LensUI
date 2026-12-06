@@ -19,6 +19,10 @@
 .lb-root .lb-top .lb-addr .lb-av { width: 18px !important; height: 18px !important; }
 .lb-root .lb-addr .lb-icon-btn { width: 32px; height: 32px; border-radius: 9px; }
 .lb-root .lb-addr .lb-icon-btn svg { width: 16px; height: 16px; }
+/* Keys at the end of the bar sit as a pair, not spread apart (2026-12-06, Campton): the bar keeps
+   its padding, the keys close up to a 2px gap, and the shield's count tucks onto its icon's corner. */
+.lb-root .lb-addr .lb-icon-btn + .lb-icon-btn { margin-left: -6px; }
+.lb-root .lb-addr .lb-shield-n { right: auto; bottom: auto; left: calc(50% + 2px); top: calc(50% + 1px); }
 /* Window buttons at the usual 12px (2026-12-05, Campton: 14px was too big and sat off line). The
    frame's raised-key button rules must not reach them: no padding, border, lift or min size. */
 .lb-root .lb-winbtns { height: 34px; align-self: center; }
@@ -276,6 +280,11 @@
 }
 .lb-root .lb-peek > .lb-side { flex: 1; min-width: 0; background: transparent; }
 .lb-root .lb-page > .lb-peek-still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; z-index: 0; }
+/* Leaving, it slides back the way it came on the soft close curve: it never snaps away. A
+   transition, so hovering back while it goes reverses it from where it is; the delay is the
+   grace that lets the pointer cross from the key into the pane. */
+.lb-root .lb-peek { transition: opacity var(--lens-dur-close, 200ms) var(--lens-ease-close, ease-in), transform var(--lens-dur-close, 200ms) var(--lens-ease-close, ease-in); }
+.lb-root .lb-peek.is-leaving { opacity: 0; transform: translateX(-16px); transition-delay: 260ms; }
 @keyframes lb-peek-in { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .lb-root .lb-peek { animation: none; } }
 

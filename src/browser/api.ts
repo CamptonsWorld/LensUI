@@ -1,5 +1,8 @@
 // Typed wrappers for the Lens Browser commands (src-tauri/src/commands/browser.rs).
 import { invoke } from "@tauri-apps/api/core";
+import type { LayoutPrefs } from "./layout";
+import type { NewTabPrefs } from "./newTabPrefs";
+import type { LookPrefs } from "./look";
 
 export type TabLife = "live" | "sleeping";
 
@@ -78,6 +81,12 @@ export interface Appearance {
   /** The window frame (src/browser/windowFrame.ts): Lens's traffic lights in one top row, or the
    * Windows title bar. Missing in settings saved before it existed (= "unified"). */
   frame?: "unified" | "windows";
+  /** Layout presets and parts (src/browser/layout.ts); missing = today's layout. */
+  layout?: Partial<LayoutPrefs>;
+  /** The new tab page's sections and widgets (src/browser/newTabPrefs.ts); missing = today's page. */
+  newtab?: Partial<NewTabPrefs>;
+  /** Your colours, key style and lines (src/browser/look.ts); missing = the theme's own. */
+  look?: Partial<LookPrefs>;
 }
 
 export interface ReaderPrefs {

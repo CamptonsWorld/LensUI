@@ -159,6 +159,132 @@ pub struct Appearance {
     /// The tab row sits above the address bar instead of under it (setup and Make it yours).
     #[serde(default)]
     pub tab_row_above: bool,
+    /// Layout presets and parts (src/browser/layout.ts). Defaults are today's layout.
+    pub layout: LayoutPrefs,
+    /// The new tab page's sections and widgets (src/browser/newTabPrefs.ts).
+    pub newtab: NewTabPrefs,
+    /// Your colours, key style and lines (src/browser/look.ts).
+    pub look: LookPrefs,
+}
+
+/// Lens Browser colours and styles (Make it yours › Colours and style). Mirrors src/browser/look.ts.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct LookPrefs {
+    /// "frame" | "page" | "raised" | "text" | "quiet" | "lines" -> "#rrggbb"
+    pub colors: std::collections::BTreeMap<String, String>,
+    /// "raised" | "flat"
+    pub keys: String,
+    /// "hairline" | "none" | "bold"
+    pub borders: String,
+}
+
+impl Default for LookPrefs {
+    fn default() -> Self {
+        Self { colors: std::collections::BTreeMap::new(), keys: "raised".into(), borders: "hairline".into() }
+    }
+}
+
+pub const LOOK_COLORS: [&str; 6] = ["frame", "page", "raised", "text", "quiet", "lines"];
+
+/// Layout parts (Make it yours › Layout). Mirrors src/browser/layout.ts DEFAULT_LAYOUT.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct LayoutPrefs {
+    /// "lens" | "top" | "side" | "sidebar" | "compact" | "rail" | "custom"
+    pub preset: String,
+    pub address_in_sidebar: bool,
+    pub page_frame: bool,
+    pub frame_gap: u8,
+    pub frame_radius: u8,
+    /// "start" | "end"
+    pub lights: String,
+    pub new_menu: bool,
+    pub show_back: bool,
+    pub show_forward: bool,
+    pub show_reload: bool,
+    pub show_bookmark: bool,
+    pub show_reader: bool,
+    pub show_tiles: bool,
+    pub show_foot: bool,
+    /// The top left of the pane: "you" (your picture, opens the You menu) or "lens" (the Lens mark).
+    pub badge: String,
+    /// The words beside the picture: "space" (default), "name" or "none".
+    pub badge_label: String,
+    pub advanced: bool,
+}
+
+impl Default for LayoutPrefs {
+    fn default() -> Self {
+        Self {
+            preset: "lens".into(),
+            address_in_sidebar: false,
+            page_frame: false,
+            frame_gap: 8,
+            frame_radius: 10,
+            lights: "end".into(),
+            new_menu: false,
+            show_back: true,
+            show_forward: true,
+            show_reload: true,
+            show_bookmark: true,
+            show_reader: true,
+            show_tiles: true,
+            show_foot: false,
+            badge: "you".into(),
+            badge_label: "space".into(),
+            advanced: false,
+        }
+    }
+}
+
+pub const LAYOUT_PRESETS: [&str; 7] = ["lens", "top", "side", "sidebar", "compact", "rail", "custom"];
+pub const FRAME_PX_MAX: u8 = 20;
+
+/// The new tab page (Make it yours › New tab). Mirrors src/browser/newTabPrefs.ts DEFAULT_NEWTAB.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct NewTabPrefs {
+    /// Sections top to bottom; one not listed is hidden.
+    pub order: Vec<String>,
+    pub width: String,
+    pub align: String,
+    pub tiles: u8,
+    pub tile_size: String,
+    pub mark_size: u16,
+    pub clock24: bool,
+    pub clock_seconds: bool,
+    pub clock_date: bool,
+    pub clock_greeting: bool,
+    pub clock_size: String,
+    /// A small clock face beside the time.
+    pub clock_face: bool,
+    /// The weather beside the greeting (from the Dashboard's Weather widget, once added there).
+    pub clock_weather: bool,
+    pub note_tint: String,
+}
+
+pub const NEWTAB_SECTIONS: [&str; 7] = ["mark", "search", "used", "closed", "clock", "note", "widgets"];
+
+impl Default for NewTabPrefs {
+    fn default() -> Self {
+        Self {
+            order: NEWTAB_SECTIONS.iter().map(|s| s.to_string()).collect(),
+            width: "medium".into(),
+            align: "top".into(),
+            tiles: 8,
+            tile_size: "medium".into(),
+            mark_size: 160,
+            clock24: false,
+            clock_seconds: false,
+            clock_date: true,
+            clock_greeting: true,
+            clock_size: "medium".into(),
+            clock_face: true,
+            clock_weather: true,
+            note_tint: "plain".into(),
+        }
+    }
 }
 
 impl Default for Appearance {
@@ -182,6 +308,9 @@ impl Default for Appearance {
             newtab_hidden: Vec::new(),
             tab_row: true,
             tab_row_above: false,
+            layout: LayoutPrefs::default(),
+            newtab: NewTabPrefs::default(),
+            look: LookPrefs::default(),
         }
     }
 }
@@ -193,7 +322,7 @@ pub const NEWTAB_HIDDEN_CAP: usize = 64;
 pub const FRAMES: [&str; 2] = ["unified", "windows"];
 
 /// New-tab backdrops (src/browser/themes.ts BACKDROPS; a test keeps the two lists equal).
-pub const BACKDROPS: [&str; 9] = ["none", "halo", "aurora", "dusk", "ocean", "forest", "ember", "spectrum", "grid"];
+pub const BACKDROPS: [&str; 12] = ["none", "halo", "aurora", "dusk", "ocean", "forest", "ember", "spectrum", "grid", "drift", "tide", "glow"];
 
 pub const READER_SIZE_MIN: u8 = 14;
 pub const READER_SIZE_MAX: u8 = 26;
@@ -1501,6 +1630,51 @@ impl BrowserState {
         }
         if !["time", "site", "none"].contains(&sb.group.as_str()) {
             sb.group = sd.group;
+        }
+        let ly = &mut a.layout;
+        let lyd = LayoutPrefs::default();
+        if !LAYOUT_PRESETS.contains(&ly.preset.as_str()) {
+            ly.preset = lyd.preset;
+        }
+        if !["start", "end"].contains(&ly.lights.as_str()) {
+            ly.lights = lyd.lights;
+        }
+        if !["you", "lens"].contains(&ly.badge.as_str()) {
+            ly.badge = lyd.badge;
+        }
+        if !["space", "name", "none"].contains(&ly.badge_label.as_str()) {
+            ly.badge_label = lyd.badge_label;
+        }
+        ly.frame_gap = ly.frame_gap.min(FRAME_PX_MAX);
+        ly.frame_radius = ly.frame_radius.min(FRAME_PX_MAX);
+        let nt = &mut a.newtab;
+        let ntd = NewTabPrefs::default();
+        let mut seen_sec = std::collections::HashSet::new();
+        nt.order.retain(|x| NEWTAB_SECTIONS.contains(&x.as_str()) && seen_sec.insert(x.clone()));
+        if !["narrow", "medium", "wide"].contains(&nt.width.as_str()) {
+            nt.width = ntd.width;
+        }
+        if !["center", "top"].contains(&nt.align.as_str()) {
+            nt.align = ntd.align;
+        }
+        nt.tiles = nt.tiles.clamp(4, 16);
+        nt.mark_size = nt.mark_size.clamp(48, 220);
+        if !["small", "medium", "large"].contains(&nt.tile_size.as_str()) {
+            nt.tile_size = ntd.tile_size;
+        }
+        if !["small", "medium", "large"].contains(&nt.clock_size.as_str()) {
+            nt.clock_size = ntd.clock_size.clone();
+        }
+        if !["plain", "yellow", "green", "blue", "pink", "violet"].contains(&nt.note_tint.as_str()) {
+            nt.note_tint = ntd.note_tint;
+        }
+        let lk = &mut a.look;
+        lk.colors.retain(|k, v| LOOK_COLORS.contains(&k.as_str()) && valid_hex(v));
+        if !["raised", "flat"].contains(&lk.keys.as_str()) {
+            lk.keys = "raised".into();
+        }
+        if !["hairline", "none", "bold"].contains(&lk.borders.as_str()) {
+            lk.borders = "hairline".into();
         }
         let rd = &mut a.reader;
         let rdd = ReaderPrefs::default();
