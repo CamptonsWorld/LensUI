@@ -6285,6 +6285,24 @@
    "source": "src/surfaces/ControlCenterSurface.tsx"
   },
   {
+   "id": "setting.system.inline.ask-before-starting-lens",
+   "kind": "setting",
+   "title": "Ask before starting Lens",
+   "text": "A small card asks at sign-in. Not now leaves Windows as it is.",
+   "path": [
+    "Settings",
+    "Windows & Keys",
+    "Windows integration & shortcuts",
+    "Ask before starting Lens"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "system",
+    "label": "Ask before starting Lens"
+   },
+   "source": "src/surfaces/ControlCenterSurface.tsx"
+  },
+  {
    "id": "setting.system.inline.legacy-in-app-window-styling-experimental",
    "kind": "setting",
    "title": "Legacy in-app window styling (experimental)",
@@ -19672,6 +19690,21 @@
    "target": {
     "surface": "settings",
     "tab": "about"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.startask",
+   "kind": "feature",
+   "title": "Start Lens?",
+   "text": "When Lens starts with Windows, a small card in your Dock finish asks first: Start Lens or Not now. Nothing changes until you choose. Signing in to Windows with Start with Windows on. Turn it off with the card's Start without asking next time, or Settings › Start with Windows.",
+   "path": [
+    "Lens",
+    "Start Lens?"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/plans/start-ask.md"
    },
    "source": "guide/features.json"
   },

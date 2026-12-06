@@ -91,6 +91,7 @@ Everything Lens is and can do, written for AI agents: Lens Magic itself, Claude 
 | **Core apps** | Monitor, Timer, Calculator, Color, Notes, Power, Network, Clipboard, Startup | Command or voice | `src/coreapps/` |
 | **Lens at work** | Shows the AI acting on screen; **Esc** or **Ctrl+Alt+Pause** stops it | Appears while Lens acts | `src/presence/` |
 | **Approval card** | The one "Needs your OK" card | Appears when an action needs it | `src/approval/` |
+| **Start Lens?** | A card in the Dock's finish that asks before Lens takes over the desktop at sign-in: Start Lens or Not now | Signing in with Start with Windows on, while `func.askOnStartup` is on (default) | `src/startask/`, `src-tauri/src/app/start_ask.rs` |
 | **Setup** | First run: Make your desktop, Lens Browser welcome | First run; Settings › About & Testing › Setup | `src/setup/` |
 | **Tester Hub** | Testing tools and checklists | Tray or Settings › About & Testing | `src/tester/` |
 | **Desktop pet** | A pixel pet on the desktop that shows what Lens Magic is doing; five levels Off · Resting · Passive · Lively · Showtime, calms down by itself in full screen, games, meetings, Do Not Disturb and on battery | Settings › Pets; click the pet for its menu (Chat, Pet maker, Ask Lens Magic when it shows Magic). The Pet maker (full screen, six steps, Save the set) and the pet chat (Lens or connected apps) are wave 5 | `src/pets/`, `src/surfaces/PetSurface.tsx`, `src-tauri/src/pets/`, `docs/PETS.md` |
