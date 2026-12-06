@@ -461,6 +461,9 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
             super::page_events::new_window(&app_new, &tab_new, u.as_str(), by_person_new.load(std::sync::atomic::Ordering::Relaxed));
             tauri::webview::NewWindowResponse::Deny
         })
+        // Lens's own app answers in every webview: inside a tab (a frame, a script, a fetch) it
+        // gets an empty 403, so a page can't put Lens inside itself. Navigation is refused below.
+        .on_web_resource_request(|_request, response| filter::refuse_lens_app(response))
         .on_navigation(move |u| {
             let scheme = u.scheme();
             if !(scheme == "https" || scheme == "http" || scheme == "about") {

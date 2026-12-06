@@ -83,6 +83,8 @@ export function routeState(route: ClaudeVia, s: Gen.ClaudeConnectStatus | null, 
   } else {
     if (!st.codeInstalled) return { step: "install", line: "Claude Code isn't installed (no claude command)", action: "How to get Claude Code" };
     const seen = s.seen.some((c) => c.client === "claude-code");
+    // Connected before each app had its own key, or Lens moved: connecting again fixes it.
+    if (st.codeConnected && !st.codeCurrent && !justConnected) return { step: "fix", line: "This connection is out of date", action: "Fix and use Claude Code" };
     if (!seen && !justConnected && !s.serverOn) return { step: "connect", line: "Installed · not connected to Lens yet", action: "Connect and use Claude Code" };
   }
   if (!s.serverOn) return { step: "connect", line: "Connected, but Lens's connector is off", action: route === "app" ? "Turn on and use Claude app" : "Turn on and use Claude Code" };

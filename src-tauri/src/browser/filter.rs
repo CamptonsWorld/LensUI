@@ -64,6 +64,20 @@ pub fn is_lens_host(host: &str) -> bool {
     LENS_HOSTS.iter().any(|l| h == *l)
 }
 
+/// A tab asked for one of Lens's own app files (a frame, script or fetch inside a web page).
+/// Tauri has already built the answer; this empties it, so nothing of Lens loads inside a page.
+pub fn refuse_lens_app(response: &mut tauri::http::Response<std::borrow::Cow<'static, [u8]>>) {
+    *response.status_mut() = tauri::http::StatusCode::FORBIDDEN;
+    response.headers_mut().clear();
+    *response.body_mut() = std::borrow::Cow::Borrowed(&[]);
+}
+
+/// Tab webviews are labelled `tab-<id>` (browser/host.rs). No Lens page lives in one, so a
+/// command that arrives from one is a web page (or Lens framed inside it) and is refused.
+pub fn is_tab_webview(label: &str) -> bool {
+    label.starts_with("tab-")
+}
+
 /// True if the built-in list (plus the user's extra rules) blocks this URL.
 pub fn is_blocked(url: &str, extra: &[String]) -> bool {
     let Some(host) = host_of(url) else { return false };
@@ -73,6 +87,36 @@ pub fn is_blocked(url: &str, extra: &[String]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lens_app_files_are_emptied_for_tabs() {
+        let mut r = tauri::http::Response::builder()
+            .status(200)
+            .header("Content-Type", "text/html")
+            .header("Content-Security-Policy", "default-src 'self'")
+            .body(std::borrow::Cow::Borrowed(&b"<html>Lens settings</html>"[..]))
+            .unwrap();
+        refuse_lens_app(&mut r);
+        assert_eq!(r.status(), 403);
+        assert!(r.headers().is_empty() && r.body().is_empty());
+    }
+
+    #[test]
+    fn only_tab_webviews_are_tabs() {
+        assert!(is_tab_webview("tab-t12"));
+        for l in ["browser-ui", "settings", "main", "dock", "tabs", "Tab-1"] {
+            assert!(!is_tab_webview(l), "{l}");
+        }
+    }
+
+    /// No page but Lens's own may frame Lens (clickjacking): the header Tauri sends says so.
+    #[test]
+    fn lens_pages_cannot_be_framed_by_other_sites() {
+        let conf: serde_json::Value = serde_json::from_str(include_str!("../../tauri.conf.json")).unwrap();
+        for key in ["csp", "devCsp"] {
+            assert_eq!(conf["app"]["security"][key]["frame-ancestors"], "'self'", "{key}");
+        }
+    }
 
     #[test]
     fn hosts() {

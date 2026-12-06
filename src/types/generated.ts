@@ -1003,11 +1003,18 @@ export interface ClaudeConnectState {
   desktopInstalled: boolean;
   /** Lens is in Claude Desktop's config. */
   desktopConnected: boolean;
-  /** …and it points at this copy of Lens (false after Lens moved: offer Fix). */
+  /**
+   * …and it points at this copy of Lens with Claude Desktop's token (false after Lens moved,
+   * or for an entry made before tokens: offer Fix).
+   */
   desktopCurrent: boolean;
   /** `claude` (Claude Code) found on PATH. */
   codeInstalled: boolean;
   codePath: string | null;
+  /** Lens is in Claude Code's own list (`~/.claude.json`, user scope). */
+  codeConnected: boolean;
+  /** …and that entry points at this copy of Lens with Claude Code's token. */
+  codeCurrent: boolean;
 }
 
 /**

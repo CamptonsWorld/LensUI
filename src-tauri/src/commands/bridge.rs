@@ -299,21 +299,34 @@ pub(crate) fn bridge_record_done(id: String, ok: bool, text: Option<String>, err
 
 #[tauri::command]
 pub(crate) async fn mcp_install_claude_desktop(confirm_hash: Option<String>) -> Result<claude_config::ClaudeConfigPreview, String> {
-    tauri::async_runtime::spawn_blocking(move || claude_config::run(true, &bridge::exe_path(), confirm_hash.as_deref()))
-        .await
-        .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || {
+        // Claude Desktop's own token goes into its entry; its permissions follow that token.
+        let desktop = crate::control::lens::app_token("claude-desktop")?;
+        let code = crate::control::lens::app_token("claude-code")?;
+        claude_config::run(true, &bridge::exe_path(), (Some(&desktop), Some(&code)), confirm_hash.as_deref())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
 pub(crate) async fn mcp_uninstall_claude_desktop(confirm_hash: Option<String>) -> Result<claude_config::ClaudeConfigPreview, String> {
-    tauri::async_runtime::spawn_blocking(move || claude_config::run(false, &bridge::exe_path(), confirm_hash.as_deref()))
-        .await
-        .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || {
+        let code = crate::control::lens::app_token_peek("claude-code");
+        let p = claude_config::run(false, &bridge::exe_path(), (None, code.as_deref()), confirm_hash.as_deref())?;
+        if p.applied {
+            // Disconnected: the token Claude Desktop held stops working.
+            crate::control::lens::forget_app("claude-desktop");
+        }
+        Ok(p)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
 pub(crate) fn claude_code_command() -> String {
-    claude_config::claude_code_command(&bridge::exe_path())
+    claude_config::claude_code_command(&bridge::exe_path(), crate::control::lens::app_token("claude-code").ok().as_deref())
 }
 
 /// One client on the Connect Claude card.
@@ -341,7 +354,7 @@ pub struct ClaudeConnectStatus {
 #[tauri::command]
 pub(crate) async fn claude_connect_status() -> Result<ClaudeConnectStatus, String> {
     let server_on = crate::config::snapshot().mcp.enabled;
-    let state = tauri::async_runtime::spawn_blocking(|| claude_config::connect_state(&bridge::exe_path())).await.map_err(|e| e.to_string())?;
+    let state = tauri::async_runtime::spawn_blocking(|| claude_config::connect_state(&bridge::exe_path(), crate::control::lens::app_token_peek("claude-desktop").as_deref(), crate::control::lens::app_token_peek("claude-code").as_deref())).await.map_err(|e| e.to_string())?;
     let g = crate::control::lens::grants().lock().unwrap_or_else(|e| e.into_inner()).clone();
     Ok(ClaudeConnectStatus {
         server_on,
@@ -356,7 +369,19 @@ pub(crate) async fn claude_connect_status() -> Result<ClaudeConnectStatus, Strin
 /// what Claude Code printed so the card can show it.
 #[tauri::command]
 pub(crate) async fn claude_code_connect(install: bool) -> Result<String, String> {
-    tauri::async_runtime::spawn_blocking(move || claude_config::run_claude_code(install, &bridge::exe_path())).await.map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || {
+        if install {
+            let token = crate::control::lens::app_token("claude-code")?;
+            claude_config::run_claude_code(true, &bridge::exe_path(), Some(&token))
+        } else {
+            let out = claude_config::run_claude_code(false, &bridge::exe_path(), None)?;
+            // Disconnected: the token Claude Code held stops working.
+            crate::control::lens::forget_app("claude-code");
+            Ok(out)
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// "What Claude may do": applies one of the three presets to a client's grants (saved).

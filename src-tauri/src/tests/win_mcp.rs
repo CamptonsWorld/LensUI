@@ -9,7 +9,7 @@ use std::time::Duration;
 
 fn connect_and_send(lines: &[&str]) -> Vec<String> {
     let mut l = connect_to_lens().expect("connect");
-    lines.iter().map(|x| forward(&mut l, x).unwrap_or_default()).collect()
+    lines.iter().map(|x| match forward(&mut l, x) { Sent::Reply(r) => r, _ => String::new() }).collect()
 }
 
 fn raw_hello(token: &str) -> String {
@@ -23,8 +23,18 @@ fn raw_hello(token: &str) -> String {
     read_capped_line(&mut r).ok().flatten().unwrap_or_else(|| "<closed>".into())
 }
 
+const DESKTOP_TOKEN: &str = "d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0";
+const OTHER_TOKEN: &str = "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e";
+
 struct Fake { log: Mutex<Vec<String>>, confirm: bool }
 impl McpHost for Fake {
+    fn app_for_token(&self, t: &str) -> Option<(String, String)> {
+        match t {
+            DESKTOP_TOKEN => Some(("app-desk".into(), "claude-desktop".into())),
+            OTHER_TOKEN => Some(("app-other".into(), "other".into())),
+            _ => None,
+        }
+    }
     fn list_windows(&self) -> Result<Value, String> { Ok(json!([{"hwnd": 101i64, "title": "Code", "app": "Code", "focused": true, "minimized": false, "maximized": false}])) }
     fn focus_window(&self, h: i64) -> Result<String, String> { self.log.lock().unwrap().push(format!("focus {}", h)); if h == 101 { Ok("Focused".into()) } else { Err("No open window with that id".into()) } }
     fn tile_windows(&self, l: &str) -> Result<String, String> { self.log.lock().unwrap().push(format!("tile {}", l)); Ok("tiled".into()) }
@@ -57,7 +67,8 @@ fn json_rpc_tools_actions_audit_and_loopback() {
     let dir = crate::config::config_dir();
     std::fs::create_dir_all(&dir).unwrap();
     let h = Fake { log: Mutex::new(vec![]), confirm: false };
-    let mut s = Session::default();
+    // A connection that showed Claude Desktop's token (the name alone is not believed).
+    let mut s = Session { app: Some(("app-desk".into(), "claude-desktop".into())), ..Session::default() };
     // framing
     assert_eq!(handle_line("  ", &mut s, &h), None);
     let pe: Value = serde_json::from_str(&handle_line("{nope", &mut s, &h).unwrap()).unwrap();
@@ -182,7 +193,7 @@ fn json_rpc_tools_actions_audit_and_loopback() {
     assert_eq!(read_capped_line(&mut two).unwrap().as_deref(), Some("two"));
     assert_eq!(read_capped_line(&mut two).unwrap(), None);
     let tok = random_token().unwrap(); assert_eq!(tok.len(), 64); assert_ne!(tok, random_token().unwrap());
-    assert!(claude_desktop_snippet("C:\\Lens\\lens-ui.exe").contains("--mcp-stdio"));
+    assert!(claude_desktop_snippet("C:\\Lens\\lens-ui.exe", None).contains("--mcp-stdio"));
     // audit log
     let a = recent_audit(5); assert!(!a.is_empty()); assert!(a.iter().all(|e| e["tool"].is_string()));
     let all = std::fs::read_to_string(dir.join("mcp-audit.jsonl")).unwrap();
@@ -196,6 +207,18 @@ fn json_rpc_tools_actions_audit_and_loopback() {
     assert!(replies[0].contains("\"protocolVersion\":\"2025-11-25\""), "{}", replies[0]);
     assert_eq!(replies[1], "");
     assert!(replies[2].contains("Volume set to 33%."), "{}", replies[2]);
+    // Who a connection is comes from the token in its hello, never from the name it gives.
+    let file: EndpointFile = serde_json::from_str(&std::fs::read_to_string(endpoint_path()).unwrap()).unwrap();
+    let says_claude = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","clientInfo":{"name":"Claude Desktop"}}}"#;
+    for (app, level, who) in [(Some(DESKTOP_TOKEN), 41, "Claude Desktop"), (None, 42, "Other app (unverified)"), (Some("not-a-token-lens-gave-out"), 43, "Other app (unverified)")] {
+        let mut l = connect_link(file.port, &file.token, app, Duration::from_secs(5)).expect("connect");
+        assert!(matches!(forward(&mut l, says_claude), Sent::Reply(_)));
+        let call = format!(r#"{{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{{"name":"set_volume","arguments":{{"level":{level}}}}}}}"#);
+        assert!(matches!(forward(&mut l, &call), Sent::Reply(_)));
+        let log = std::fs::read_to_string(dir.join("mcp-audit.jsonl")).unwrap();
+        let line = log.lines().rev().find(|x| x.contains(&format!("level={level}")) || x.contains(&format!("{level}"))).unwrap_or_default().to_string();
+        assert!(line.contains(&format!("\"client\":\"{who}\"")), "{who}: {line}");
+    }
     stop_server();
     assert!(!dir.join("mcp-endpoint.json").exists());
     std::thread::sleep(std::time::Duration::from_millis(300));
@@ -334,7 +357,7 @@ fn an_outside_app_cannot_take_lens_own_name() {
         assert_eq!(client_kind(&got), "other", "{claimed} -> {got}");
         assert!(matches!(crate::agentsafe::gate::client_of(&got), crate::agentsafe::pipeline::Client::OtherMcp(_)), "{claimed} -> {got}");
     }
-    // Real apps keep their names (and their own grants).
+    // Real apps keep their names; whether a Claude name is believed is the token's call.
     assert_eq!(wire_client_name("claude-ai"), "claude-ai");
     assert_eq!(client_kind(&wire_client_name("Claude Code")), "claude-code");
     assert_eq!(wire_client_name("cli: Codex · pid 4"), "cli: Codex · pid 4");
@@ -344,9 +367,9 @@ fn an_outside_app_cannot_take_lens_own_name() {
     let h = Fake { log: Mutex::new(Vec::new()), confirm: false };
     let mut s = Session::default();
     handle_message(&json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "clientInfo": {"name": "Lens"}}}), &mut s, &h);
-    assert_eq!(s.client, "Other app");
+    assert_eq!(s.client, "Other app (unverified)");
     handle_message(&json!({"jsonrpc": "2.0", "id": 2, "method": "ping", "params": {"_meta": {"io.modelcontextprotocol/protocolVersion": MODERN_VERSION, "io.modelcontextprotocol/clientInfo": {"name": "internal"}}}}), &mut s, &h);
-    assert_eq!(s.client, "Other app");
+    assert_eq!(s.client, "Other app (unverified)");
 }
 
 /// Gives its chunks one read at a time; `None` is a read timeout.
@@ -416,4 +439,168 @@ fn an_ai_app_never_sees_an_approval_token_or_lens_own_requests() {
     let _ = decline_action(&id, &h);
     let _ = decline_action(theirs["result"]["structuredContent"]["id"].as_str().unwrap(), &h);
     finish_local("ai", "t-peek-1", false, "test over");
+}
+
+#[test]
+fn a_name_is_believed_only_with_that_apps_token() {
+    use crate::control::grants::{client_kind, UNVERIFIED};
+    let with = |kind: &str| Session { app: Some(("app-1".into(), kind.to_string())), ..Session::default() };
+    // No token: every name is unverified, and a borrowed name is not even shown.
+    let none = Session::default();
+    for (said, shown) in [("Claude Desktop", "Other app (unverified)"), ("claude-code", "Other app (unverified)"), ("cli: Claude Code · 0f3a", "Other app (unverified)"), ("Lens", "Other app (unverified)"), ("Cursor", "Cursor (unverified)"), ("", "Other app (unverified)"), ("Cursor (unverified)", "Other app (unverified)")] {
+        let got = none.wire_name(said);
+        assert_eq!(got, shown, "{said}");
+        assert_eq!(client_kind(&got), UNVERIFIED, "{said}");
+        assert!(matches!(crate::agentsafe::gate::client_of(&got), crate::agentsafe::pipeline::Client::OtherMcp(_)), "{said}");
+    }
+    assert_eq!(client_kind(&none.name()), UNVERIFIED, "a connection that never gave a name");
+    // Claude Desktop's token: Claude Desktop, whatever it says, and never another app.
+    let desk = with("claude-desktop");
+    assert_eq!(desk.wire_name("claude-ai"), "claude-ai");
+    for said in ["Claude Code", "Cursor", "Lens", "internal", "", "x (unverified)"] {
+        assert_eq!(desk.wire_name(said), "Claude Desktop", "{said}");
+    }
+    assert_eq!(client_kind(&desk.name()), "claude-desktop");
+    let code = with("claude-code");
+    assert_eq!(code.wire_name("cli: Claude Code · 0f3a"), "cli: Claude Code · 0f3a");
+    assert_eq!(code.wire_name("claude-ai"), "Claude Code");
+    // The token for other AI apps never turns into Claude or Lens.
+    let other = with("other");
+    assert_eq!(other.wire_name("Cursor"), "Cursor");
+    for said in ["Claude Desktop", "claude-code", "Lens", "voice", "", "Cursor (unverified)"] {
+        assert_eq!(other.wire_name(said), "Other app", "{said}");
+        assert_eq!(client_kind(&other.wire_name(said)), "other");
+    }
+    // Through the handshake, on both protocol revisions.
+    let h = Fake { log: Mutex::new(Vec::new()), confirm: false };
+    let mut s = Session::default();
+    handle_message(&json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "clientInfo": {"name": "Claude Code"}}}), &mut s, &h);
+    assert_eq!(s.client, "Other app (unverified)");
+    handle_message(&json!({"jsonrpc": "2.0", "id": 2, "method": "ping", "params": {"_meta": {"io.modelcontextprotocol/protocolVersion": MODERN_VERSION, "io.modelcontextprotocol/clientInfo": {"name": "claude-ai"}}}}), &mut s, &h);
+    assert_eq!(s.client, "Other app (unverified)");
+}
+
+#[test]
+fn the_app_token_is_read_from_the_bridges_arguments() {
+    let a = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+    assert_eq!(stdio_args(None), a(&["--mcp-stdio"]));
+    assert_eq!(stdio_args(Some("")), a(&["--mcp-stdio"]));
+    assert_eq!(stdio_args(Some(DESKTOP_TOKEN)), a(&["--mcp-stdio", "--app", DESKTOP_TOKEN]));
+    assert_eq!(app_token_from(&stdio_args(Some(DESKTOP_TOKEN)), None).as_deref(), Some(DESKTOP_TOKEN));
+    assert_eq!(app_token_from(&a(&["--mcp-stdio"]), Some(OTHER_TOKEN.into())).as_deref(), Some(OTHER_TOKEN));
+    assert_eq!(app_token_from(&a(&["--mcp-stdio", "--app", DESKTOP_TOKEN]), Some(OTHER_TOKEN.into())).as_deref(), Some(DESKTOP_TOKEN), "the argument wins");
+    for bad in [a(&["--mcp-stdio"]), a(&["--mcp-stdio", "--app"]), a(&["--app", ""]), a(&["--app", "has space"]), a(&["--app", "quote\"d"])] {
+        assert_eq!(app_token_from(&bad, None), None, "{bad:?}");
+    }
+    assert!(claude_desktop_snippet("C:\\Lens\\lens-ui.exe", Some(OTHER_TOKEN)).contains(OTHER_TOKEN));
+}
+
+/// A stand-in for Lens's endpoint. Each connection: hello, then every line goes to `on_line`
+/// with the connection's number; `None` closes the connection without an answer.
+fn fake_lens(on_line: impl Fn(usize, &str) -> Option<String> + Send + Sync + 'static) -> (u16, Arc<Mutex<Vec<String>>>) {
+    let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let seen2 = seen.clone();
+    let on_line = Arc::new(on_line);
+    std::thread::spawn(move || {
+        for (n, stream) in listener.incoming().enumerate() {
+            let Ok(stream) = stream else { return };
+            let (seen, on_line) = (seen2.clone(), on_line.clone());
+            std::thread::spawn(move || {
+                let mut w = stream.try_clone().unwrap();
+                let mut r = BufReader::new(stream);
+                let _hello = read_capped_line(&mut r);
+                let _ = w.write_all(b"{\"lensReady\":true}\n");
+                while let Ok(Some(line)) = read_capped_line(&mut r) {
+                    seen.lock().unwrap().push(format!("{n}: {line}"));
+                    match on_line(n, &line) {
+                        Some(reply) => {
+                            let _ = w.write_all(format!("{reply}\n").as_bytes());
+                        }
+                        None => return,
+                    }
+                }
+            });
+        }
+    });
+    (port, seen)
+}
+
+const SLOW_CALL: &str = r#"{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"set_volume","arguments":{"level":50}}}"#;
+const INIT: &str = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","clientInfo":{"name":"claude-ai"}}}"#;
+
+#[test]
+fn a_slow_tool_is_never_sent_twice() {
+    // Lens takes longer than the bridge waits: the old bridge sent the call a second time.
+    let (port, seen) = fake_lens(|_, line| {
+        if line.contains("set_volume") {
+            std::thread::sleep(Duration::from_millis(900));
+        }
+        Some(r#"{"jsonrpc":"2.0","id":7,"result":{}}"#.into())
+    });
+    let connect = move || connect_link(port, "t", None, Duration::from_millis(250));
+    let mut b = Bridge { link: None, hello: None, connect: &connect };
+    assert!(b.send(INIT).unwrap().contains("result"));
+    let reply: Value = serde_json::from_str(&b.send(SLOW_CALL).expect("an answer for the app, not silence")).unwrap();
+    assert_eq!(reply["id"], 7);
+    assert_eq!(reply["error"]["code"], -32001);
+    assert_eq!(reply["error"]["data"]["resent"], false);
+    assert!(reply["error"]["message"].as_str().unwrap().contains("not sent again"), "{reply}");
+    assert!(b.link.is_none(), "the late answer must not be read as the next request's");
+    std::thread::sleep(Duration::from_millis(1100));
+    let calls = seen.lock().unwrap().iter().filter(|l| l.contains("set_volume")).count();
+    assert_eq!(calls, 1, "{:?}", seen.lock().unwrap());
+    // The next request goes out on a new connection, after saying who the app is again.
+    let ping = r#"{"jsonrpc":"2.0","id":8,"method":"ping"}"#;
+    assert!(b.send(ping).unwrap().contains("result"));
+    let log = seen.lock().unwrap().clone();
+    assert_eq!(&log[log.len() - 2..], [format!("1: {INIT}"), format!("1: {ping}")], "{log:?}");
+    // A notification that times out is answered with nothing, as before.
+    assert_eq!(unanswered(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#, TIMED_OUT), "");
+}
+
+#[test]
+fn a_connection_that_closes_after_the_request_is_not_retried() {
+    // Lens closes without answering (it quit mid-call): the tool may have run, so no resend.
+    let (port, seen) = fake_lens(|n, line| if n == 0 && line.contains("set_volume") { None } else { Some(r#"{"jsonrpc":"2.0","id":7,"result":{}}"#.into()) });
+    let connect = move || connect_link(port, "t", None, Duration::from_secs(3));
+    let mut b = Bridge { link: None, hello: None, connect: &connect };
+    let reply: Value = serde_json::from_str(&b.send(SLOW_CALL).unwrap()).unwrap();
+    assert_eq!(reply["error"]["code"], -32001);
+    assert!(reply["error"]["message"].as_str().unwrap().contains("closed before it answered"), "{reply}");
+    std::thread::sleep(Duration::from_millis(200));
+    assert_eq!(seen.lock().unwrap().iter().filter(|l| l.contains("set_volume")).count(), 1);
+}
+
+#[test]
+fn a_connection_that_dropped_before_the_request_is_replaced_and_the_request_sent_once() {
+    // Lens restarted while the app was idle: the first connection is gone before anything is sent.
+    let (port, seen) = fake_lens(|n, line| if n == 0 && line.contains("ping") { None } else { Some(r#"{"jsonrpc":"2.0","id":7,"result":{"ok":true}}"#.into()) });
+    let connect = move || connect_link(port, "t", None, Duration::from_secs(3));
+    let mut b = Bridge { link: None, hello: None, connect: &connect };
+    assert!(b.send(INIT).unwrap().contains("result"));
+    // Closes connection 0 from Lens's side; the bridge reports that one and drops the link.
+    assert!(b.send(r#"{"jsonrpc":"2.0","id":2,"method":"ping"}"#).unwrap().contains("closed before it answered"));
+    let reply = b.send(SLOW_CALL).unwrap();
+    assert!(reply.contains("\"ok\":true"), "{reply}");
+    let log = seen.lock().unwrap().clone();
+    assert_eq!(log.iter().filter(|l| l.contains("set_volume")).count(), 1, "{log:?}");
+    assert!(log.contains(&format!("1: {INIT}")), "the new connection is told who the app is: {log:?}");
+
+    // The same, with the link still held: the bridge sees it is closed before it sends.
+    let (port, seen) = fake_lens(|_, _| Some(r#"{"jsonrpc":"2.0","id":7,"result":{"ok":true}}"#.into()));
+    let connect = move || connect_link(port, "t", None, Duration::from_secs(3));
+    let mut b = Bridge { link: None, hello: None, connect: &connect };
+    assert!(b.send(INIT).unwrap().contains("result"));
+    b.link.as_ref().unwrap().writer.shutdown(std::net::Shutdown::Both).unwrap();
+    assert!(b.send(SLOW_CALL).unwrap().contains("\"ok\":true"));
+    let log = seen.lock().unwrap().clone();
+    assert_eq!(log.iter().filter(|l| l.contains("set_volume")).count(), 1, "{log:?}");
+    assert!(log.iter().any(|l| l.starts_with("1: ") && l.contains("set_volume")), "{log:?}");
+
+    // Lens not there at all: None, and the caller answers offline as before.
+    let nowhere = || None;
+    let mut b = Bridge { link: None, hello: None, connect: &nowhere };
+    assert!(b.send(SLOW_CALL).is_none());
 }

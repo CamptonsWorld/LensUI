@@ -312,6 +312,15 @@ pub mod win {
                     if !(url.starts_with("https://") || url.starts_with("http://") || url.starts_with("wss://") || url.starts_with("ws://")) {
                         return Ok(());
                     }
+                    // Lens's own files and IPC (asset.localhost, ipc.localhost, tauri.localhost) are
+                    // not for web pages. The engine's own answer may still land after this one
+                    // (docs/audit/browser.md, Found 1), so the app and commands are refused elsewhere too.
+                    if crate::browser::filter::is_lens_internal(&url) {
+                        if let Ok(resp) = unsafe { env.CreateWebResourceResponse(None, 403, &HSTRING::from("Blocked by Lens"), &HSTRING::from("")) } {
+                            let _ = unsafe { args.SetResponse(&resp) };
+                        }
+                        return Ok(());
+                    }
                     let mut ctx = COREWEBVIEW2_WEB_RESOURCE_CONTEXT::default();
                     let _ = unsafe { args.ResourceContext(&mut ctx) };
                     let Some(kind) = kind_of(ctx) else { return Ok(()) };

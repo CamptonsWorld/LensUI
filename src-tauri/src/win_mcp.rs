@@ -94,6 +94,10 @@ pub trait McpHost: Send + Sync {
     fn run_control(&self, _client: &str, _tool: &str, _args: &Value) -> Result<(String, Option<Value>), String> {
         Err(OFFLINE.into())
     }
+    /// The connected app a token belongs to, as (id, kind); None for a token Lens never gave out.
+    fn app_for_token(&self, _token: &str) -> Option<(String, String)> {
+        None
+    }
     fn resources(&self) -> Vec<Value> {
         Vec::new()
     }
@@ -900,10 +904,37 @@ pub fn complete_action(id: &str, ok: bool, message: &str, host: &dyn McpHost) ->
 pub struct Session {
     pub client: String,
     pub legacy_version: Option<String>,
+    /// The connected app this connection proved to be with its token: (id, kind). None for a
+    /// connection that showed no token Lens gave out, whatever name it uses.
+    pub app: Option<(String, String)>,
     calls: VecDeque<Instant>,
 }
 
 impl Session {
+    /// The name Lens uses for this connection (the card, the log, grants). A connection that
+    /// showed an app's token is that kind of app; any other is marked unverified and gets the
+    /// standard permissions, never a named app's.
+    pub fn wire_name(&self, raw: &str) -> String {
+        use crate::control::grants::{client_kind, client_label, UNVERIFIED_MARK};
+        let given = wire_client_name(raw);
+        let plain = |n: String| if n.trim().is_empty() || client_kind(&n) != "other" { "Other app".to_string() } else { n };
+        match self.app.as_ref().map(|a| a.1.as_str()) {
+            Some("other") => plain(given),
+            Some(kind) if client_kind(&given) == kind => given,
+            Some(kind) => client_label(kind).to_string(),
+            None => format!("{} {}", plain(given), UNVERIFIED_MARK),
+        }
+    }
+
+    /// [`Session::client`], or what a connection that never gave a name is called.
+    fn name(&self) -> String {
+        if self.client.is_empty() {
+            self.wire_name("")
+        } else {
+            self.client.clone()
+        }
+    }
+
     fn allow_call(&mut self, now: Instant) -> bool {
         while let Some(t) = self.calls.front() {
             if now.duration_since(*t) > RATE_WINDOW {
@@ -994,7 +1025,7 @@ pub fn handle_message(msg: &Value, sess: &mut Session, host: &dyn McpHost) -> Op
             .and_then(|c| c.get("name"))
             .and_then(Value::as_str)
         {
-            sess.client = wire_client_name(name);
+            sess.client = sess.wire_name(name);
             note_client(&sess.client);
         }
     }
@@ -1009,7 +1040,7 @@ pub fn handle_message(msg: &Value, sess: &mut Session, host: &dyn McpHost) -> Op
                 .unwrap_or(LEGACY_VERSIONS[0]);
             sess.legacy_version = Some(chosen.to_string());
             if let Some(name) = params.get("clientInfo").and_then(|c| c.get("name")).and_then(Value::as_str) {
-                sess.client = wire_client_name(name);
+                sess.client = sess.wire_name(name);
                 note_client(&sess.client);
             }
             Some(rpc_result(
@@ -1039,7 +1070,7 @@ pub fn handle_message(msg: &Value, sess: &mut Session, host: &dyn McpHost) -> Op
             let name = params.get("name").and_then(Value::as_str).unwrap_or("");
             let args = params.get("arguments").cloned().unwrap_or(Value::Null);
             let started = Instant::now();
-            let client = if sess.client.is_empty() { "unknown client".to_string() } else { sess.client.clone() };
+            let client = sess.name();
             if !sess.allow_call(started) {
                 append_audit(&audit_line(&client, name, "rate-limited", false, "", 0));
                 return Some(rpc_result(
@@ -1124,7 +1155,7 @@ pub fn handle_message(msg: &Value, sess: &mut Session, host: &dyn McpHost) -> Op
             if uri.is_empty() || uri.len() > 200 {
                 return Some(rpc_error(id, -32602, "uri is required", None));
             }
-            let client = if sess.client.is_empty() { "unknown client".to_string() } else { sess.client.clone() };
+            let client = sess.name();
             if !sess.allow_call(Instant::now()) {
                 return Some(rpc_error(id, -32000, "Too many requests; wait a minute.", None));
             }
@@ -1138,10 +1169,11 @@ pub fn handle_message(msg: &Value, sess: &mut Session, host: &dyn McpHost) -> Op
     }
 }
 
-/// The name an app gave in its handshake, as Lens keys grants and safety checks by it. An app
-/// connecting from outside can call itself anything, so a name that would read as Lens's own
-/// assistant or voice ("Lens…", "internal", "you", "…voice…") is not taken: those two may read
-/// pages an outside app may not, and have looser defaults.
+/// The name an app gave in its handshake, cleaned. An app connecting from outside can call
+/// itself anything, so a name that would read as Lens's own assistant or voice ("Lens…",
+/// "internal", "you", "…voice…") is not taken: those two may read pages an outside app may
+/// not, and have looser defaults. Whether a Claude name is believed is [`Session::wire_name`]'s
+/// call: only with that app's token.
 pub fn wire_client_name(raw: &str) -> String {
     use crate::agentsafe::pipeline::Client;
     let name = clean_text(raw, 60);
@@ -1344,22 +1376,58 @@ fn exe_command() -> String {
         .unwrap_or_else(|_| "lens-ui.exe".into())
 }
 
-pub fn claude_desktop_snippet(command: &str) -> String {
+/// The argument that carries a connected app's token to the bridge (`--mcp-stdio --app <token>`).
+pub const APP_FLAG: &str = "--app";
+/// The same token from the environment, for the terminal command (`lens-ui.exe --cli`).
+pub const APP_ENV: &str = "LENS_APP_TOKEN";
+
+/// What an AI app launches the bridge with. With a token the connection is that connected app;
+/// without one it is unverified.
+pub fn stdio_args(app_token: Option<&str>) -> Vec<String> {
+    let mut v = vec![STDIO_FLAG.to_string()];
+    if let Some(t) = app_token.filter(|t| !t.is_empty()) {
+        v.push(APP_FLAG.into());
+        v.push(t.to_string());
+    }
+    v
+}
+
+/// The token this process was started with: `--app <token>`, else `LENS_APP_TOKEN`.
+pub fn app_token_from(args: &[String], env: Option<String>) -> Option<String> {
+    args.iter()
+        .position(|a| a == APP_FLAG)
+        .and_then(|i| args.get(i + 1).cloned())
+        .or(env)
+        .map(|t| t.trim().to_string())
+        .filter(|t| !t.is_empty() && t.len() <= 200 && t.chars().all(|c| c.is_ascii_alphanumeric()))
+}
+
+fn own_app_token() -> Option<String> {
+    app_token_from(&std::env::args().skip(1).collect::<Vec<_>>(), std::env::var(APP_ENV).ok())
+}
+
+pub fn claude_desktop_snippet(command: &str, app_token: Option<&str>) -> String {
     serde_json::to_string_pretty(&json!({
-        "mcpServers": { SERVER_NAME: { "command": command, "args": [STDIO_FLAG] } }
+        "mcpServers": { SERVER_NAME: { "command": command, "args": stdio_args(app_token) } }
     }))
     .unwrap_or_default()
 }
 
 pub fn status() -> McpStatus {
+    status_with(None)
+}
+
+/// [`status`] for the Settings cards: the command and snippet carry the token for "Other AI
+/// apps", so an app set up from them connects as a connected app.
+pub fn status_with(app_token: Option<&str>) -> McpStatus {
     let command = exe_command();
     McpStatus {
         running: RUNNING.load(Ordering::SeqCst),
         port: PORT.load(Ordering::SeqCst) as u16,
         connections: CONNECTIONS.load(Ordering::SeqCst),
-        claude_desktop_snippet: claude_desktop_snippet(&command),
+        claude_desktop_snippet: claude_desktop_snippet(&command, app_token),
         command,
-        args: vec![STDIO_FLAG.into()],
+        args: stdio_args(app_token),
         endpoint_file: endpoint_path().to_string_lossy().to_string(),
     }
 }
@@ -1433,18 +1501,16 @@ fn serve_connection(stream: TcpStream, token: &str, host: &dyn McpHost, gen: u64
     stream.set_read_timeout(Some(Duration::from_secs(5)))?;
     let mut writer = stream.try_clone()?;
     let mut reader = BufReader::new(stream);
-    // First line must be {"lensToken":"..."}.
-    let hello = read_capped_line(&mut reader)?.unwrap_or_default();
-    let presented = serde_json::from_str::<Value>(&hello)
-        .ok()
-        .and_then(|v| v.get("lensToken").and_then(Value::as_str).map(str::to_string))
-        .unwrap_or_default();
-    if !token_eq(&presented, token) {
+    // First line must be {"lensToken":"..."}; "appToken" says which connected app this is.
+    let hello = serde_json::from_str::<Value>(&read_capped_line(&mut reader)?.unwrap_or_default()).unwrap_or(Value::Null);
+    let presented = hello.get("lensToken").and_then(Value::as_str).unwrap_or_default();
+    if !token_eq(presented, token) {
         return Ok(());
     }
+    let mut sess = Session::default();
+    sess.app = hello.get("appToken").and_then(Value::as_str).filter(|t| !t.is_empty() && t.len() <= 200).and_then(|t| host.app_for_token(t));
     writer.write_all(b"{\"lensReady\":true}\n")?;
     reader.get_ref().set_read_timeout(Some(Duration::from_secs(1)))?;
-    let mut sess = Session::default();
     // A line that is still arriving when the 1 s read times out is kept and finished next time.
     let mut partial: Vec<u8> = Vec::new();
     loop {
@@ -1478,16 +1544,25 @@ struct Link {
     writer: TcpStream,
 }
 
+/// How long the bridge waits for Lens to answer one request.
+const REPLY_TIMEOUT: Duration = Duration::from_secs(90);
+
 fn connect_to_lens() -> Option<Link> {
     let file: EndpointFile = serde_json::from_str(&fs::read_to_string(endpoint_path()).ok()?).ok()?;
-    let addr = std::net::SocketAddr::from(([127, 0, 0, 1], file.port));
+    connect_link(file.port, &file.token, own_app_token().as_deref(), REPLY_TIMEOUT)
+}
+
+fn connect_link(port: u16, token: &str, app_token: Option<&str>, reply_timeout: Duration) -> Option<Link> {
+    let addr = std::net::SocketAddr::from(([127, 0, 0, 1], port));
     let stream = TcpStream::connect_timeout(&addr, Duration::from_millis(800)).ok()?;
-    stream.set_read_timeout(Some(Duration::from_secs(90))).ok()?;
+    stream.set_read_timeout(Some(reply_timeout)).ok()?;
     let mut writer = stream.try_clone().ok()?;
     let mut reader = BufReader::new(stream);
-    writer
-        .write_all(format!("{}\n", json!({ "lensToken": file.token })).as_bytes())
-        .ok()?;
+    let mut hello = json!({ "lensToken": token });
+    if let Some(t) = app_token {
+        hello["appToken"] = json!(t);
+    }
+    writer.write_all(format!("{hello}\n").as_bytes()).ok()?;
     let ready = read_capped_line(&mut reader).ok()??;
     if !ready.contains("lensReady") {
         return None;
@@ -1495,10 +1570,40 @@ fn connect_to_lens() -> Option<Link> {
     Some(Link { reader, writer })
 }
 
-fn forward(link: &mut Link, line: &str) -> Option<String> {
-    link.writer.write_all(line.as_bytes()).ok()?;
-    link.writer.write_all(b"\n").ok()?;
-    read_capped_line(&mut link.reader).ok()?
+/// What became of one request line.
+#[derive(Debug, PartialEq)]
+enum Sent {
+    Reply(String),
+    /// The line never left whole, so Lens cannot have acted on it. Safe to send again.
+    NotSent,
+    /// Sent, and Lens is still working on it.
+    TimedOut,
+    /// Sent, then the connection closed before an answer came.
+    Dropped,
+}
+
+fn forward(link: &mut Link, line: &str) -> Sent {
+    // One write, newline included: a line cut short is not valid JSON, so it can't run.
+    if link.writer.write_all(format!("{line}\n").as_bytes()).is_err() {
+        return Sent::NotSent;
+    }
+    match read_capped_line(&mut link.reader) {
+        Ok(Some(reply)) => Sent::Reply(reply),
+        Ok(None) => Sent::Dropped,
+        Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => Sent::TimedOut,
+        Err(_) => Sent::Dropped,
+    }
+}
+
+/// Is the connection still open with nothing waiting on it? Lens closing (a restart) shows up
+/// here, before a request is sent, so the request can go to the new Lens instead.
+fn link_idle(link: &Link) -> bool {
+    let s = link.reader.get_ref();
+    if !link.reader.buffer().is_empty() || s.set_nonblocking(true).is_err() {
+        return false;
+    }
+    let idle = matches!(s.peek(&mut [0u8; 1]), Err(e) if e.kind() == std::io::ErrorKind::WouldBlock);
+    s.set_nonblocking(false).is_ok() && idle
 }
 
 /// A connection for `lens-ui.exe --cli` (agent_cli.rs): same endpoint, token and rules as the
@@ -1507,12 +1612,79 @@ pub struct CliLink(Link);
 
 impl CliLink {
     pub fn call(&mut self, line: &str) -> Option<String> {
-        forward(&mut self.0, line)
+        match forward(&mut self.0, line) {
+            Sent::Reply(r) => Some(r),
+            _ => None,
+        }
     }
 }
 
 pub fn cli_link() -> Option<CliLink> {
     connect_to_lens().map(CliLink)
+}
+
+const TIMED_OUT: &str = "Lens didn't answer in time. The request was not sent again, so it may still be running or may have finished. Check before you try again.";
+const DROPPED: &str = "The connection to Lens closed before it answered. The request was not sent again, so it may or may not have run. Check before you try again.";
+
+/// The JSON-RPC error for a request Lens never answered ("" for a notification).
+fn unanswered(line: &str, message: &str) -> String {
+    match serde_json::from_str::<Value>(line).ok().and_then(|v| v.get("id").cloned()).filter(|id| !id.is_null()) {
+        Some(id) => rpc_error(id, -32001, message, Some(json!({ "resent": false }))).to_string(),
+        None => String::new(),
+    }
+}
+
+/// The bridge's side of one connection to Lens: sends each request once.
+struct Bridge<'a> {
+    link: Option<Link>,
+    /// The app's `initialize` line, said again to a new connection so Lens knows the app's name.
+    hello: Option<String>,
+    connect: &'a dyn Fn() -> Option<Link>,
+}
+
+impl Bridge<'_> {
+    fn open(&mut self, line: &str) {
+        self.link = (self.connect)();
+        if let (Some(l), Some(h)) = (self.link.as_mut(), self.hello.as_ref()) {
+            if h != line && !matches!(forward(l, h), Sent::Reply(_)) {
+                self.link = None;
+            }
+        }
+    }
+
+    /// Lens's answer to one line, or None when Lens can't be reached (the caller answers
+    /// offline). A request is sent again only when it never left; after a timeout or a closed
+    /// connection the app gets an error and the request is not repeated.
+    fn send(&mut self, line: &str) -> Option<String> {
+        if !self.link.as_ref().is_some_and(link_idle) {
+            self.open(line);
+        }
+        let mut sent = forward(self.link.as_mut()?, line);
+        if sent == Sent::NotSent {
+            self.open(line);
+            sent = forward(self.link.as_mut()?, line);
+        }
+        let reply = match sent {
+            Sent::Reply(r) => r,
+            Sent::NotSent => {
+                self.link = None;
+                return None;
+            }
+            // The late answer would be read as the next request's: start over on a new connection.
+            Sent::TimedOut => {
+                self.link = None;
+                unanswered(line, TIMED_OUT)
+            }
+            Sent::Dropped => {
+                self.link = None;
+                unanswered(line, DROPPED)
+            }
+        };
+        if serde_json::from_str::<Value>(line).ok().and_then(|v| v.get("method").and_then(Value::as_str).map(|m| m == "initialize")).unwrap_or(false) {
+            self.hello = Some(line.to_string());
+        }
+        Some(reply)
+    }
 }
 
 /// Runs until stdin closes. stdout carries only JSON-RPC; diagnostics go to stderr.
@@ -1521,7 +1693,7 @@ pub fn run_stdio_bridge() -> i32 {
     let mut input = stdin.lock();
     let stdout = std::io::stdout();
     let mut out = stdout.lock();
-    let mut link: Option<Link> = None;
+    let mut bridge = Bridge { link: None, hello: None, connect: &connect_to_lens };
     let mut offline_sess = Session::default();
     loop {
         let line = match read_capped_line(&mut input) {
@@ -1535,21 +1707,9 @@ pub fn run_stdio_bridge() -> i32 {
         if line.trim().is_empty() {
             continue;
         }
-        if link.is_none() {
-            link = connect_to_lens();
-        }
-        let mut reply = link.as_mut().and_then(|l| forward(l, &line));
-        if reply.is_none() && link.is_some() {
-            // Lens restarted or the connection dropped: reconnect once and retry.
-            link = connect_to_lens();
-            reply = link.as_mut().and_then(|l| forward(l, &line));
-        }
-        let reply = match reply {
+        let reply = match bridge.send(line.trim()) {
             Some(r) => r,
-            None => {
-                link = None;
-                handle_line(&line, &mut offline_sess, &OfflineHost).unwrap_or_default()
-            }
+            None => handle_line(&line, &mut offline_sess, &OfflineHost).unwrap_or_default(),
         };
         if !reply.trim().is_empty() {
             if writeln!(out, "{}", reply.trim()).and_then(|_| out.flush()).is_err() {
@@ -1701,6 +1861,10 @@ pub mod lens_host {
 
         fn run_control(&self, client: &str, tool: &str, args: &Value) -> Result<(String, Option<Value>), String> {
             crate::control::lens::run(&self.app, client, tool, args, "ran").map(|o| (o.text, o.structured))
+        }
+
+        fn app_for_token(&self, token: &str) -> Option<(String, String)> {
+            crate::control::lens::app_connected(token)
         }
 
         fn resources(&self) -> Vec<Value> {

@@ -18,7 +18,7 @@ Ranked by what a person loses without it, then by cost. Days are agent-days, fro
 
 | # | What | Area | Why first | Days |
 |---|---|---|---|---|
-| 1 | **Per-app identity for AI apps** (one token per connected app, grants keyed by it) | AI, S1 | Today a grant follows the name an app gives itself, so "This task can" is advisory between AI apps. | 2 |
+| 1 | ~~Per-app identity for AI apps~~ **Done** (see "Security: fixed after the decision") | AI, S1 | Each connected app has its own token; grants follow the token. | done |
 | 2 | **Engine crash and hang recovery** in Lens Browser (`ProcessFailed`, auto reload, a plain message) | Browser 1 | A dying browser process takes every tab in the space with no word. | 1 |
 | 3 | **A real-PC shell soak in CI** (kill Explorer, kill Lens, hang Lens, unplug a display, change scale, sleep, sign out; then check the taskbar, wallpaper, icons and auto-hide) | Shell 2 | The guardian has unit tests and no end-to-end proof. It would have caught most of the shell fixes. | 4 |
 | 4 | **Stop that really stops** an AI answer, with idle timeouts | AI 2 | Stop does nothing while a model loads or thinks; the model keeps the GPU. | 1 to 1.5 |
@@ -39,18 +39,25 @@ net only.
 
 ## Security: needs Campton's decision
 
-None of these is fixed. Each changes what a person or an AI app sees, or costs something, so
-each needs a call.
+Each changes what a person or an AI app sees, or costs something, so each needs a call. Three
+were decided ("fix the safe three now") and are in the next section.
 
 | # | What | The choice | Days |
 |---|---|---|---|
-| AI S1 | Grants follow the name an AI app gives itself. An app that says it is "Claude Code" gets Claude Code's grants. (It can no longer say it is Lens.) | (a) Accept, and say on the Connect card that grants are per name. (b) One token per connected app, grants keyed by token: the clean one. (c) Key grants by the program's path on Windows. | (b) 2 |
 | AI S2 | Lens Mobile's page loads over plain HTTP. Someone who controls the Wi-Fi during that load can swap the page and then holds the key. | HTTPS with a self-made certificate pinned through the QR code, or a small native app. How much friction on the phone is fine? | 3 to 4 |
 | AI S3 | A phone at "Everything" can approve any waiting request, AI apps' included. | Add "Phones may answer approvals", off by default? | 0.5 |
 | AI S4 | A saved offline page can still load pictures, styles and fonts from the web when opened, so its owner learns when it was read. | Tighten the saved page's rules (breaks archives whose pictures weren't saved inside), or keep as is and say so. | about 1 (not sized in the audit) |
-| AI S5 | The stdio bridge resends a tool call after a 90 s timeout, so a slow tool can run twice. | Answer with an error on a timeout and retry only when the connection dropped. Changes what the AI app sees. | about 0.5 (the audit says small) |
-| Browser 1 | A web page can still frame or fetch Lens's own app (`tauri.localhost`, `asset.localhost`) inside itself. Framed, Lens's pages run with every command (clickjacking). | Add `frame-ancestors 'self'` to the CSP in `tauri.conf.json` (small, needs a PC check that no Lens page frames another), then refuse Lens's own hosts for tab webviews (needs a small wry/Tauri patch or a check of the calling page in the commands that matter). | 1 plus a PC check |
 | Browser 2 | "Check for unsafe sites" may do nothing: the engine starts with SmartScreen switched off. | Turn SmartScreen back on for tabs when the switch is on. Measure the cost per page load on a PC first; if it is high, pick between speed and the check, or change the switch's words. | 0.5 |
 
-Suggested order: Browser 1 (`frame-ancestors`) and AI S5 are small and safe; AI S1 (b) next; then
-AI S3; AI S2 and Browser 2 after a PC measurement; AI S4 last.
+Suggested order: AI S3; AI S2 and Browser 2 after a PC measurement; AI S4 last.
+
+## Security: fixed after the decision
+
+Campton's call: fix the safe three now. Details and tests are in [`ai.md`](ai.md) and
+[`browser.md`](browser.md).
+
+| # | What changed | What the person does |
+|---|---|---|
+| Browser 1 | No page but Lens's own can frame Lens (`frame-ancestors 'self'`). Inside a tab, Lens's app answers with an empty 403, and nothing in a tab can run a Lens command. One part is left: a page that guesses the full path can still load a file from `asset.localhost` (wallpapers, plug-in frames, app media). That needs a small wry patch or a PC check of the request hook. | Nothing. |
+| AI S5 | The stdio bridge sends each request once. On a 90 s timeout, or when the connection closes after the request went out, the AI app gets a JSON-RPC error that says it was not sent again. It sends again only when the request never left. | Nothing. An AI app may now see an error where it used to wait; the tool no longer runs twice. |
+| AI S1 (b) | Each connected app has its own token, written into its config by Connect. Grants are saved under the token, not the name. An app with no token is "An unverified app": standard permissions, asked every time, nothing remembered. Grants saved by name move to the token on the app's first connection. | Open Settings › Lens Magic and press **Fix** (or Connect) for Claude Desktop and Claude Code once, then restart Claude Desktop. Other AI apps: copy the setup from Settings again. Until then they still work, as unverified apps that ask first. |

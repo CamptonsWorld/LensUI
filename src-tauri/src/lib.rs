@@ -1300,6 +1300,12 @@ pub fn run() {
         ]);
         move |invoke: tauri::ipc::Invoke<tauri::Wry>| {
             // Sync commands run inside this call, on the main thread: time them (app::mainwatch).
+            // A tab holds web pages, never Lens: nothing in one may run a command, not even
+            // Lens's own app framed inside a page (browser/filter.rs).
+            if browser::filter::is_tab_webview(invoke.message.webview().label()) {
+                invoke.resolver.reject("Web pages can't use Lens commands.");
+                return true;
+            }
             let _main = crate::app::mainwatch::command_started(invoke.message.command());
             #[cfg(feature = "admin")]
             if invoke.message.command().starts_with("mc_") {

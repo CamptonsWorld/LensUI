@@ -108,6 +108,43 @@ pub fn set_memory(policy: MemoryPolicy) -> Result<MemoryPolicy, String> {
     Ok(clean)
 }
 
+/// The token a kind of AI app connects with ("claude-desktop", "claude-code", "other"), made
+/// and saved the first time it is asked for. The Connect flows write it into the app's config.
+pub fn app_token(kind: &str) -> Result<String, String> {
+    let mut g = grants().lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(t) = g.token_of(kind) {
+        return Ok(t);
+    }
+    let t = g.token_for(kind, crate::win_mcp::now_ms(), &crate::win_mcp::random_token)?;
+    g.save(&grants_path())?;
+    Ok(t)
+}
+
+/// The token for a kind of app if one was ever made (never makes one).
+pub fn app_token_peek(kind: &str) -> Option<String> {
+    grants().lock().unwrap_or_else(|e| e.into_inner()).token_of(kind)
+}
+
+/// A connection showed a token: the connected app's (id, kind), or None for a token Lens never
+/// gave out. On an app's first connection the grants saved under its name become its own.
+pub fn app_connected(token: &str) -> Option<(String, String)> {
+    let mut g = grants().lock().unwrap_or_else(|e| e.into_inner());
+    let found = g.app_for_token(token)?;
+    if g.connected(&found.0) {
+        let _ = g.save(&grants_path());
+        log(super::grants::client_label(&found.1), "connect", "Connected with its own token; its permissions now follow the token", "connected", None);
+    }
+    Some(found)
+}
+
+/// The person took Lens out of a kind of app: its token stops working.
+pub fn forget_app(kind: &str) {
+    let mut g = grants().lock().unwrap_or_else(|e| e.into_inner());
+    if g.forget_app(kind) {
+        let _ = g.save(&grants_path());
+    }
+}
+
 pub fn revoke(client: &str) -> Result<(), String> {
     let mut g = grants().lock().unwrap_or_else(|e| e.into_inner());
     g.revoke(client);
@@ -539,6 +576,17 @@ pub fn run_internal(app: &AppHandle, client: &str, tool: &str, args: &Value) -> 
     }
 }
 
+/// The card for an app Lens can't verify: no green "known source" dot, and nothing to remember
+/// (a trust or a session grant would be open to any other app without a token).
+pub fn unverified_card(pv: &mut Value) {
+    if let Some(o) = pv.as_object_mut() {
+        o.remove("similar");
+        if o.get("tone").and_then(Value::as_str) != Some("danger") {
+            o.insert("tone".into(), json!("neutral"));
+        }
+    }
+}
+
 /// The card's data for a pending call: the assessment preview plus the "This task can" list.
 pub fn preview(app: &AppHandle, client: &str, tool: &str, args: &Value) -> Result<Value, String> {
     let (caps, mut pv) = if tools::is_control_tool(tool) {
@@ -564,7 +612,11 @@ pub fn preview(app: &AppHandle, client: &str, tool: &str, args: &Value) -> Resul
     };
     let g = grants().lock().unwrap_or_else(|e| e.into_inner());
     pv["taskList"] = g.task_list(client, &caps);
-    pv["source"] = json!({ "client": client, "kind": super::grants::client_kind(client), "label": super::grants::client_label(super::grants::client_kind(client)) });
+    let kind = super::grants::client_kind(client);
+    pv["source"] = json!({ "client": client, "kind": kind, "label": super::grants::client_label(kind) });
+    if kind == super::grants::UNVERIFIED {
+        unverified_card(&mut pv);
+    }
     Ok(pv)
 }
 
