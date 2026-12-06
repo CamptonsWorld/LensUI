@@ -1,5 +1,7 @@
 // Parity mock for Lens Browser: base harness mock plus browser and AI commands.
 import { invoke as baseInvoke } from "../mock/core";
+// The Lens Store opens inside the browser: its commands answer with the apps harness's sample data.
+import { invoke as appsInvoke } from "../apps/mockCore";
 export { convertFileSrc, isTauri } from "../mock/core";
 
 const extra: Record<string, (a: any) => any> = {
@@ -29,6 +31,25 @@ const extra: Record<string, (a: any) => any> = {
   browser_favicons_fetch: () => undefined,
   browser_blocking_status: () => ({ on: true, rules: 61_204, skipped: 9_870, updating: false, lists: [] }),
   browser_sent: () => [],
+  // The new-tab page shows the Dashboard's widgets (local ones: no fetches in the harness).
+  widgets_state: () => ({ fetchOff: false, widgets: [
+    { id: "w1", galleryId: "clocks", title: "World clocks", params: { zones: "Europe/London,America/New_York,Asia/Tokyo" }, hosts: [], addedMs: 0 },
+    { id: "w2", galleryId: "system", title: "This PC", params: {}, hosts: [], addedMs: 0 },
+  ] }),
+  get_telemetry_cmd: () => ({ cpuUsage: 14, memPercent: 46, memUsedGb: 14.7, memTotalGb: 32, uptimeMinutes: 312 }),
+  // Lens Browser › AI (AiHookups.tsx): Claude Desktop is on this PC, not connected yet; a
+  // Gemini key is saved. ?hook=preview opens the "what Lens adds" step.
+  claude_connect_status: () => ({ serverOn: false, state: { desktopInstalled: true, desktopConnected: false, desktopCurrent: false, codeInstalled: false, codePath: null }, seen: [], presetDesktop: null, presetCode: null }),
+  mcp_install_claude_desktop: (a) => ({
+    path: "C:\\Users\\sen\\AppData\\Roaming\\Claude\\claude_desktop_config.json",
+    exists: true, changed: !a.confirmHash, applied: !!a.confirmHash, backupPath: null, claudeCodeCommand: "", message: "", hash: "h1",
+    diff: '+    "lens-ui": {\n+      "command": "C:\\\\Program Files\\\\Lens UI\\\\lens-ui.exe",\n+      "args": ["--mcp-stdio"]\n+    }',
+  }),
+  ai_cloud_presets: () => [
+    { id: "openai", label: "OpenAI", default_model: "gpt-4o-mini", key_url: "https://platform.openai.com/api-keys", has_key: false },
+    { id: "gemini", label: "Google Gemini", default_model: "gemini-flash-latest", key_url: "https://aistudio.google.com/apikey", has_key: true },
+  ],
+  save_config_patch_cmd: () => ({}),
 };
 
 export async function invoke<T = any>(cmd: string, args?: any): Promise<T> {
@@ -36,5 +57,5 @@ export async function invoke<T = any>(cmd: string, args?: any): Promise<T> {
   const scene = (globalThis as any).__lensMock?.[cmd];
   if (scene) return (await scene(args ?? {})) as T;
   if (extra[cmd]) return (await extra[cmd](args ?? {})) as T;
-  return baseInvoke<T>(cmd, args);
+  return (await appsInvoke(cmd, args)) as T;
 }

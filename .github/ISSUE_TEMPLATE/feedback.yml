@@ -1,0 +1,44 @@
+name: Share feedback
+description: Something you love, miss or found confusing. No bug, no idea needed. Lens › Settings › Help & Feedback fills this in for you.
+labels: ["feedback"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for telling us how Lens feels to use. Every note is read, and it shapes what gets fixed next. You can also send this from **Settings › Help & Feedback** in Lens, or from the [feedback page](https://camptonsworld.github.io/LensUI/feedback.html).
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Which part of Lens is it about? A best guess is fine.
+      options:
+        - Dock
+        - Top Bar
+        - Lens Magic
+        - Lens Browser
+        - Lens Music
+        - Snip
+        - Settings
+        - Setup
+        - Themes and looks
+        - Desktop and wallpaper
+        - Lens Apps and plugins
+        - Lens Mobile
+        - Pets
+        - Voice
+        - Lens Chat
+        - Install and updates
+        - Website
+        - Something else
+  - type: textarea
+    id: feedback
+    attributes:
+      label: Your feedback
+      description: What you love, what you miss, or what made you stop and think. A sentence is plenty.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Lens and Windows versions (optional)
+      description: Settings › Help & Feedback shows both. For example, Lens 0.6.0, Windows 11 26100.

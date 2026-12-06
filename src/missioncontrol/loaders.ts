@@ -44,6 +44,11 @@ export const L = {
   pages: () => gh<{ status?: string; created_at?: string; commit?: string }>(`${R}/pages/builds/latest`),
   releases: () => gh<{ tag_name: string; name: string; published_at: string; prerelease: boolean; draft: boolean; html_url: string; assets: { name: string }[] }[]>(`${R}/releases?per_page=10`),
   repo: () => gh<{ stargazers_count: number; open_issues_count: number; forks_count: number }>(R),
+  /** Every open issue plus the last 30 closed: the Feedback queue sorts them (model/verdict.ts). */
+  feedback: async () => {
+    const [a, b] = await Promise.all([gh<Issue[]>(`${R}/issues?state=open&per_page=100`), gh<Issue[]>(`${R}/issues?state=closed&per_page=30`)]);
+    return { issues: [...(Array.isArray(a.data) ? a.data : []), ...(Array.isArray(b.data) ? b.data : [])], offline: a.offline || b.offline };
+  },
   /** Issues labelled tester-report or bug (labels= is AND on GitHub, so one call each). */
   issues: async () => {
     const [a, b] = await Promise.all([gh<Issue[]>(`${R}/issues?state=all&labels=tester-report&per_page=100`), gh<Issue[]>(`${R}/issues?state=all&labels=bug&per_page=100`)]);

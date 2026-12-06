@@ -125,6 +125,23 @@ const branches: BranchInfo[] = [
 
 const mainChecks = { total_count: 6, check_runs: [...GREEN, check(7, "Pages", "success")] };
 
+// Feedback queue sample: Claude's verdicts on new reports (model/verdict.ts).
+const FEEDBACK_ISSUES = [
+  { number: 214, title: "Lens Browser crashes when I drag a tab to my second screen", state: "open", labels: [{ name: "bug" }, { name: "approved" }, { name: "sev:high" }, { name: "area:browser" }], html_url: "", created_at: "2026-12-05T17:02:00Z", body: "### What happened?\n\nDragging any tab to my right monitor closes the whole browser. Happens every time." },
+  { number: 213, title: "Add crypto price ticker to the Top Bar with ads to support Lens", state: "open", labels: [{ name: "enhancement" }, { name: "declined" }, { name: "area:top-bar" }], html_url: "", created_at: "2026-12-05T16:40:00Z", body: "### What would you like?\n\nA ticker with sponsored coins." },
+  { number: 212, title: "Let me pin a folder to the Dock and open it like a stack", state: "open", labels: [{ name: "enhancement" }, { name: "approved" }, { name: "area:dock" }], html_url: "", created_at: "2026-12-05T15:10:00Z", body: "### What would you like?\n\nLike the Mac's stacks, for Downloads." },
+  { number: 211, title: "Dock icons blurry at 125 % scaling", state: "open", labels: [{ name: "bug" }, { name: "declined" }, { name: "possible-duplicate" }, { name: "area:dock" }, { name: "sev:low" }], html_url: "", created_at: "2026-12-05T14:00:00Z", body: "### What happened?\n\nIcons look soft on my laptop." },
+  { number: 210, title: "Music lyrics stop scrolling after a song change", state: "open", labels: [{ name: "bug" }], html_url: "", created_at: "2026-12-05T19:41:00Z", body: "" },
+  { number: 205, title: "Snip doesn't open on Home key with a German keyboard", state: "open", labels: [{ name: "bug" }, { name: "approved" }, { name: "fix-round" }, { name: "sev:medium" }, { name: "area:snip" }], html_url: "", created_at: "2026-12-04T10:00:00Z", body: "" },
+];
+const note = (verdict: string, reason: string, text: string) => [{ body: `${text}\n\n<!-- lens-verdict: ${verdict}: ${reason} -->\n<!-- lens-triage-note -->` }];
+const FEEDBACK_NOTES: Record<number, { body: string }[]> = {
+  214: note("approved", "a crash with clear steps", "Thanks for this. Sorted as Lens Browser bug, high: it closes the whole browser."),
+  213: note("declined", "Lens has no ads, and a ticker that phones home breaks the no-telemetry promise", "Thanks for the idea. Lens stays ad-free and sends nothing by itself, so this one doesn't fit."),
+  212: note("approved", "fits the Dock and the Desktop row plan", "Thanks for this. Sorted as Dock idea."),
+  211: note("declined", "same as #198, which is being fixed", "Thanks for this. It looks like #198, so a 👍 there moves it up the fix round."),
+};
+
 function ghMock(path: string): unknown {
   if (path.includes("/commits/main/check-runs")) return mainChecks;
   if (path.includes("/pages/builds/latest")) return { status: "built", created_at: "2026-11-26T15:00:00Z", commit: SHA(1) };
@@ -132,6 +149,8 @@ function ghMock(path: string): unknown {
     { tag_name: "v0.3.0", name: "Lens 0.3.0", published_at: "2026-11-24T18:00:00Z", prerelease: false, draft: false, html_url: "", assets: [{ name: "latest.json" }, { name: "Lens_0.3.0_x64-setup.exe" }] },
     { tag_name: "v0.3.0-beta.2", name: "Lens 0.3.0 beta 2", published_at: "2026-11-20T18:00:00Z", prerelease: true, draft: false, html_url: "", assets: [{ name: "latest.json" }] },
   ];
+  if (/\/issues\/\d+\/comments/.test(path)) return FEEDBACK_NOTES[Number(/issues\/(\d+)/.exec(path)![1])] ?? [];
+  if (path.includes("/issues?state=open") || path.includes("/issues?state=closed")) return FEEDBACK_ISSUES.filter((i) => path.includes(`state=${i.state}`));
   if (path.includes("/issues")) return [
     { number: 131, title: "Dock disappears after sleep on a laptop with two monitors", state: "open", labels: [{ name: "tester-report" }, { name: "high" }], html_url: "", updated_at: "2026-11-26T10:00:00Z", body: "Steps: close the lid with an external monitor…" },
     { number: 129, title: "Settings › Music: Dock music pop-out switch label overlaps on 125 %", state: "open", labels: [{ name: "bug" }, { name: "low" }], html_url: "", updated_at: "2026-11-25T10:00:00Z", body: "" },

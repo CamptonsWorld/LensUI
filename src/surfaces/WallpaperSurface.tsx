@@ -131,7 +131,13 @@ export const WallpaperSurface: React.FC = () => {
   useEffect(() => {
     refresh();
     const un1 = listen("lens://wallpaper-changed", () => refresh());
-    const un2 = listen<string | null>("lens://wallpaper-pause", (e) => setPaused(e.payload ?? null));
+    // The main screen follows the main pause; another screen's wallpaper pauses for what covers
+    // its own screen (lens://wallpaper-pause-screen, sent to this window only).
+    const un2 = isMain
+      ? listen<string | null>("lens://wallpaper-pause", (e) => setPaused(e.payload ?? null))
+      : listen<string | null>("lens://wallpaper-pause-screen", (e) => setPaused(e.payload ?? null), {
+          target: { kind: "Window", label },
+        });
     const un3 = listen<{ crossfadeMs?: number }>("lens://wallpapers-switched", (e) => {
       // At least 1 ms, so the fade always ends with a transitionend (which drops the old picture).
       fadeMs.current = Math.max(1, Math.min(4000, Number(e.payload?.crossfadeMs ?? 420)));

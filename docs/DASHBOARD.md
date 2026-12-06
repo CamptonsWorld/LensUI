@@ -1,16 +1,18 @@
-# Magic Dashboard
+# Dashboard
 
-> Status: **M2: widgets, the X lane, connect flows and Ask about this**, off by default (`magicWaves.dashboard`; widgets and X also need `magicWaves.widgets`). Plan and decisions: [plans/MAGIC_WAVES.md](plans/MAGIC_WAVES.md).
+> Status: **Lens Home, since 2026-12-05** ([plans/lens-home.md](plans/lens-home.md); the orb itself: [plans/lens-menu.md](plans/lens-menu.md)). A click on the Lens orb at the far left of the Top Bar opens the Dashboard **full screen in frosted Obsidian** (Windows acrylic under a dark tint; solid Obsidian when Windows doesn't apply it). A left rail like Lens Browser's holds **Ask Lens**, **Home**, **Apps**, **Widgets** and **Lens Store**, with **Lens Browser** and **Settings** at the foot. Home shows the time and date, five built-in widgets (Today, Music, Batteries, Notes, Clock), widgets added from the store, and your first apps. Apps lists every app with **Find an app**. **Add apps** and **Add widgets** open the Lens Store right there, inside the Home. The Magic lanes are still **M2**, off by default (`magicWaves.dashboard`; widgets and X also need `magicWaves.widgets`); while that flag is on they sit at the bottom of Home under "Today on this PC". Plan and decisions for the lanes: [plans/MAGIC_WAVES.md](plans/MAGIC_WAVES.md).
+
+The rest of this page is about the Magic lanes.
 
 One slim Lens surface for what matters now: **Inbox**, **Feeds**, **Today**, **Shelf**, **Widgets**, **X** and **Now playing**, in three layouts (**Glance**, **Focus**, **Board**), with a one-line context strip built when it opens.
 
 ## How it opens
-- The Top Bar's Dashboard button (only while `magicWaves.dashboard` is on). It calls `toggle_dashboard`, so a second press closes it.
-- Command: "dashboard", "open dashboard" or `/dashboard` (offered only while the flag is on).
-- Rust refuses `open_dashboard` while the flag is off, and never builds the window at start-up.
+- A click on the Top Bar's Lens orb (far left). It calls `toggle_dashboard`, so a second press closes it.
+- Command: "dashboard", "open dashboard" or `/dashboard`.
+- Rust never builds the window at start-up; the lanes show only while `magicWaves.dashboard` is on.
 
 ## How it closes
-Esc, the ×, a second press of the button, clicking another window (it hides on blur like the pop-outs), or turning the flag off.
+Esc, the ×, a second press of the orb, or clicking another window (it hides on blur like the pop-outs).
 
 ## Lanes in M1
 All from Lens's own data, read when the window opens; no network calls.
@@ -75,13 +77,14 @@ Warm open (Lens says "open" → lanes rebuilt and painted) is budgeted at **< 15
 | Model (lanes, layouts, learning, context strip) | `src/dashboard/store.ts` |
 | Window, sources, saved layout and counts | `src/dashboard/DashboardWindow.tsx`, `sources.ts`, `memory.ts`; Rust `commands/dashboard.rs` |
 | Command phrases | `src/dashboard/command.ts` |
-| Shell | `src/dashboard/DashboardSurface.tsx`, `Lane.tsx`, `ContextStrip.tsx`, `dashboard.css` |
-| Top Bar button | `src/dashboard/TopBarDashboardButton.tsx` |
+| Lens Home (rail, sections, widgets, store) | `src/dashboard/LensHome.tsx`, `lensHome.css`, `home.ts` |
+| Lanes shell | `src/dashboard/DashboardSurface.tsx` (`embedded` inside Lens Home), `Lane.tsx`, `ContextStrip.tsx`, `dashboard.css` |
+| Top Bar orb | `src/topbar/LensOrbButton.tsx` |
 | Widgets | `src/widgets/format.ts` (card subset, feed reader), `AdaptiveCard.tsx`, `gallery.ts`, `WidgetsLane.tsx`, `api.ts`, `widgets.css`; Rust `magic_waves/widgets.rs` (store, rules, fetch), `commands/widgets.rs` |
 | X lane | `src/widgets/XLane.tsx`; CSP `frame-src` in `tauri.conf.json` |
 | Ask about this | `src/dashboard/ask.ts` |
 | Layout store | Rust `magic_waves/dashboard.rs` |
-| Tests | `src/__tests__/magicWaves.test.ts`, `src/__tests__/dashboardM1.test.ts`, `src/__tests__/widgets.test.ts`, E2E `magic-dashboard` and `magic-widgets`, perf `dashboard-warm-open`, `src-tauri/src/magic_waves/tests.rs`, `tools/parity/magicwaves/shoot.mjs` |
+| Tests | `src/__tests__/lensHome.test.ts`, `src/__tests__/magicWaves.test.ts`, `src/__tests__/dashboardM1.test.ts`, `src/__tests__/widgets.test.ts`, E2E `magic-dashboard` and `magic-widgets`, perf `dashboard-warm-open`, `src-tauri/src/magic_waves/tests.rs`, `tools/parity/magicwaves/shoot.mjs`, `tools/parity/lensmenu/shoot.mjs` |
 
 ## Next
 - A DNS resolver that refuses private addresses before connecting (today a private answer is discarded after the fact).

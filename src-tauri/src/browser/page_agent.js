@@ -15,6 +15,9 @@
   const inputSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
   const areaSetter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
   const selectSetter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set;
+  const natCreate = Document.prototype.createElement;
+  const natAppend = Node.prototype.appendChild;
+  const textSetter = Object.getOwnPropertyDescriptor(Node.prototype, "textContent").set;
   const TEXT_CAP = 200000;
   const refs = new Map(); // ref number → element (rebuilt by each snapshot)
   const jobs = new Map(); // async jobs (captions) → result
@@ -338,10 +341,20 @@
   const LENS_KEYS = {
     "ctrl+l": 1, "ctrl+t": 1, "ctrl+w": 1, "ctrl+f": 1, "ctrl+j": 1, "ctrl+shift+t": 1, "ctrl+shift+k": 1, "ctrl+shift+a": 1, "ctrl+d": 1,
     "ctrl+tab": 1, "ctrl+shift+tab": 1, "ctrl+h": 1, "ctrl+=": 1, "ctrl++": 1, "ctrl+shift++": 1, "ctrl+-": 1, "ctrl+0": 1,
-    "ctrl+shift+s": 1, "ctrl+shift+x": 1,
+    "ctrl+shift+s": 1, "ctrl+shift+x": 1, "ctrl+shift+l": 1,
+    "ctrl+pageup": 1, "ctrl+pagedown": 1, "ctrl+shift+delete": 1,
     "ctrl+1": 1, "ctrl+2": 1, "ctrl+3": 1, "ctrl+4": 1, "ctrl+5": 1, "ctrl+6": 1, "ctrl+7": 1, "ctrl+8": 1, "ctrl+9": 1,
   };
+  // Keys Chrome handles outside the page: F6 and Alt+D (address bar), F11 (full screen).
+  const PLAIN_KEYS = { F6: "f6", F11: "f11" };
   addEventListener("keydown", (e) => {
+    const plain = !e.ctrlKey && !e.metaKey && !e.shiftKey && (e.altKey ? ((e.key || "").toLowerCase() === "d" ? "alt+d" : "") : (PLAIN_KEYS[e.key] || ""));
+    if (plain) {
+      e.preventDefault();
+      e.stopPropagation();
+      events.push({ action: "key", key: plain, selection: "", linkUrl: "", imageUrl: "", hasVideo: false, isYouTube: false, url: location.href, title: D.title, videoTime: null, at: Date.now() });
+      return;
+    }
     if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
     const combo = `ctrl+${e.shiftKey ? "shift+" : ""}${(e.key || "").toLowerCase()}`;
     if (!LENS_KEYS[combo]) return;
@@ -406,6 +419,8 @@
       favicon: icon ? icon.href : "",
       audible: media().some((m) => !m.paused && !m.muted && m.volume > 0),
       hasVideo: !!D.querySelector("video"),
+      // A sign-in box is showing: Lens shows its key button when it has a saved sign-in here.
+      hasLogin: pageHasPassword(),
       scrollY: W.scrollY,
       isYouTube: /(^|\.)youtube\.com$/.test(location.hostname) && location.pathname === "/watch",
       busy: busy(),
@@ -414,56 +429,259 @@
     };
   }
 
-  // ---- Lens context menu (Shift+right-click always shows the page's own menu) ----
+  // ---- Lens context menu (docs/plans/context-menu.md) ----
+  // One menu: the standard rows for what was clicked (a link, an image, selected text, a text
+  // field, a video, or the page), then the Lens section under the Lens mark. Which rows fit is
+  // page_menu.js; this part measures the click, draws the menu and runs the rows a page can run
+  // itself. Shift+right-click always shows the page's own menu, and a site that draws its own
+  // menu (it cancels the event) keeps it.
+  const PM = W.LensPageMenu || null;
+  const LENS_MARK = "" /*__LENS_MARK__*/;
   let menuEnabled = true;
   let aiItems = true;
   let transcriptItems = true;
-  const AI_IDS = ["ask", "summarise", "explain", "translate", "rewrite", "extract", "transcribe", "context_add"];
-  const ITEMS = [
-    ["ask", "Ask about this"], ["summarise", "Summarise"], ["explain", "Explain simply"], ["translate", "Translate"],
-    ["rewrite", "Rewrite"], ["extract", "Extract…"], ["-"], ["shelf_add", "Add to Shelf"], ["copy_markdown", "Copy as Markdown"],
-    ["context_add", "Copy into context"], ["-"], ["transcribe", "Transcribe video"], ["yt_transcript", "YouTube transcript"], ["pip", "Picture in picture"],
-  ];
-  function closeMenu() { if (menuHost) { menuHost.remove(); menuHost = null; } }
+  let menuCtx = null; // what the open menu was opened on (for its rows and for Paste)
+  const SPRING = "linear(0, 0.019, 0.067, 0.134, 0.214, 0.298, 0.384, 0.467, 0.546, 0.618, 0.684, 0.742, 0.793, 0.837, 0.874, 0.906, 0.931, 0.952, 0.969, 0.982, 0.992, 1, 1.005, 1.009, 1.011, 1.012, 1.013, 1.013, 1.012, 1.011, 1.01, 1.009, 1.008, 1.007, 1.006, 1.005, 1.004, 1.004, 1.003, 1.002, 1)";
+  const TEXT_INPUTS = /^(text|search|email|url|tel|password|number)$/i;
+  function pushEvent(ev) {
+    events.push(Object.assign({ selection: "", linkUrl: "", imageUrl: "", hasVideo: false, isYouTube: status().isYouTube, url: location.href, title: D.title, videoTime: null, at: Date.now() }, ev));
+    if (events.length > 20) events.shift();
+  }
+  function closeMenu(soft) {
+    const host = menuHost;
+    if (!host) return;
+    menuHost = null;
+    const m = host.__m;
+    // Close: 150 ms on the soft exit curve (mirrors --lens-dur-exit / --lens-ease-exit; the page
+    // can't read Lens's tokens). A closing menu is already gone for the pointer: a click on its fading spot reaches the page.
+    host.style.pointerEvents = "none";
+    if (soft && m && m.animate && !reduceMotion()) {
+      const a = m.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(.98)" }], { duration: 150, easing: "cubic-bezier(0.4, 0, 0.2, 1)", fill: "forwards" });
+      a.onfinish = () => host.remove();
+      setTimeout(() => host.remove(), 260);
+    } else host.remove();
+  }
+  function fieldOf(t) {
+    if (!t || t.nodeType !== 1) return null;
+    if (t.tagName === "TEXTAREA") return t;
+    if (t.tagName === "INPUT" && TEXT_INPUTS.test(t.type || "text")) return t;
+    if (t.isContentEditable) {
+      let el = t;
+      while (el.parentElement && el.parentElement.isContentEditable) el = el.parentElement;
+      return el;
+    }
+    return null;
+  }
+  // Was the click on the selected text? Only then is the menu about the selection.
+  function onSelection(x, y) {
+    const sel = W.getSelection ? W.getSelection() : null;
+    if (!sel || sel.isCollapsed || !sel.rangeCount) return false;
+    for (let i = 0; i < sel.rangeCount; i++) {
+      const rects = sel.getRangeAt(i).getClientRects();
+      for (const r of rects) if (x >= r.left - 2 && x <= r.right + 2 && y >= r.top - 2 && y <= r.bottom + 2) return true;
+    }
+    return false;
+  }
+  function measure(e) {
+    const path = e.composedPath ? e.composedPath() : [];
+    const t = (path[0] && path[0].nodeType === 1 ? path[0] : e.target) || D.body;
+    let x = e.clientX, y = e.clientY;
+    if (!x && !y && t.getBoundingClientRect) { const b = t.getBoundingClientRect(); x = Math.max(4, b.left + 8); y = Math.max(4, b.top + Math.min(b.height, 24)); }
+    const field = fieldOf(t);
+    let fieldFacts = null, selection = "", range = null;
+    if (field) {
+      const isInput = field.tagName === "INPUT" || field.tagName === "TEXTAREA";
+      let has = false, start = 0, end = 0;
+      if (isInput) { try { start = field.selectionStart || 0; end = field.selectionEnd || 0; has = end > start; } catch (_) {} if (has) selection = String(field.value).slice(start, end); }
+      else { const s = W.getSelection(); has = !!(s && !s.isCollapsed && field.contains(s.anchorNode)); if (has) { selection = String(s); range = s.getRangeAt(0).cloneRange(); } }
+      fieldFacts = { password: field.tagName === "INPUT" && /^password$/i.test(field.type), readOnly: !!(field.readOnly || field.disabled), hasSelection: has };
+      menuCtx = { field, isInput, start, end, range };
+    } else {
+      menuCtx = { field: null };
+      if (onSelection(x, y)) { const s = W.getSelection(); selection = String(s); range = s.getRangeAt(0).cloneRange(); menuCtx.range = range; }
+    }
+    const link = t.closest ? t.closest("a[href],area[href]") : null;
+    const img = t.closest ? t.closest("img") : null;
+    let vid = t.closest ? t.closest("video") : null;
+    if (!vid && D.elementsFromPoint) vid = D.elementsFromPoint(x, y).find((el) => el.tagName === "VIDEO") || null;
+    const nav = W.navigation;
+    const facts = {
+      selection: clip(selection, 20000),
+      link: link ? { url: link.href, text: clip((link.innerText || link.textContent || "").trim(), 200) } : null,
+      image: img ? { src: img.currentSrc || img.src, alt: img.alt || "" } : null,
+      video: vid ? { paused: vid.paused, muted: vid.muted, loop: vid.loop } : null,
+      field: fieldFacts,
+      canBack: nav && typeof nav.canGoBack === "boolean" ? nav.canGoBack : history.length > 1,
+      canForward: nav && typeof nav.canGoForward === "boolean" ? nav.canGoForward : false,
+      isYouTube: status().isYouTube,
+    };
+    menuCtx.vid = vid; menuCtx.x = x; menuCtx.y = y;
+    return { facts, x, y };
+  }
+  // Puts text on the clipboard from the page, inside the click that asked for it.
+  function copyText(text) {
+    const ta = natCreate.call(D, "textarea");
+    ta.value = String(text);
+    ta.setAttribute("readonly", "");
+    ta.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0";
+    const keep = D.activeElement;
+    natAppend.call(D.documentElement, ta);
+    ta.select();
+    let ok = false;
+    try { ok = D.execCommand("copy"); } catch (_) {}
+    ta.remove();
+    if (keep && keep.focus) try { keep.focus({ preventScroll: true }); } catch (_) {}
+    if (!ok && navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(String(text)).catch(() => {});
+  }
+  // Puts the field (and its selection) back the way it was when the menu opened.
+  function restoreField() {
+    const c = menuCtx;
+    if (!c || !c.field || !c.field.isConnected) return null;
+    try { c.field.focus({ preventScroll: true }); } catch (_) {}
+    if (c.isInput) { try { c.field.setSelectionRange(c.start, c.end); } catch (_) {} }
+    else if (c.range) { const s = W.getSelection(); s.removeAllRanges(); s.addRange(c.range); }
+    return c.field;
+  }
+  function restoreSelection() {
+    const c = menuCtx;
+    if (c && c.range) { const s = W.getSelection(); s.removeAllRanges(); s.addRange(c.range); }
+  }
+  // Paste: Lens reads the clipboard and hands the text back here (op "paste"). The page's own
+  // paste handling runs first; if it doesn't take it, the text goes in at the remembered caret.
+  function pasteText(text) {
+    const el = restoreField();
+    if (!el) return { ok: false };
+    let taken = false;
+    try {
+      const dt = new DataTransfer();
+      dt.setData("text/plain", String(text));
+      const ev = new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true, composed: true });
+      taken = !el.dispatchEvent(ev);
+    } catch (_) {}
+    if (!taken) {
+      let ok = false;
+      try { ok = D.execCommand("insertText", false, String(text)); } catch (_) {}
+      if (!ok && menuCtx.isInput) { const v = el.value; el.value = v.slice(0, menuCtx.start) + text + v.slice(menuCtx.end); el.dispatchEvent(new Event("input", { bubbles: true })); }
+    }
+    return { ok: true };
+  }
+  function runRow(r, ctx) {
+    const c = menuCtx || {};
+    const vid = c.vid;
+    switch (r.id) {
+      case "copy": if (c.field) { restoreField(); D.execCommand("copy"); } else { restoreSelection(); if (!D.execCommand("copy")) copyText(ctx.selection); } return;
+      case "cut": restoreField(); D.execCommand("cut"); return;
+      case "undo": restoreField(); D.execCommand("undo"); return;
+      case "redo": restoreField(); D.execCommand("redo"); return;
+      case "select_all": {
+        const el = restoreField();
+        if (el && c.isInput) el.select();
+        else if (el) { const s = W.getSelection(); s.selectAllChildren(el); }
+        else { const s = W.getSelection(); if (D.body) s.selectAllChildren(D.body); }
+        return;
+      }
+      case "copy_link": copyText(ctx.link.url); return;
+      case "copy_image_url": copyText(ctx.image.src); return;
+      case "copy_page_link": copyText(location.href); return;
+      case "print": setTimeout(() => W.print(), 0); return;
+      case "video_play": if (vid) { if (vid.paused) vid.play().catch(() => {}); else vid.pause(); } return;
+      case "video_mute": if (vid) vid.muted = !vid.muted; return;
+      case "video_loop": if (vid) vid.loop = !vid.loop; return;
+      case "pip": if (vid && vid.requestPictureInPicture) vid.requestPictureInPicture().catch(() => {}); return;
+      case "back": pushEvent({ action: "key", key: "alt+left" }); return;
+      case "forward": pushEvent({ action: "key", key: "alt+right" }); return;
+      case "reload": pushEvent({ action: "key", key: "ctrl+r" }); return;
+      case "find": pushEvent({ action: "key", key: "ctrl+f" }); return;
+    }
+    // Lens's rows. The AI rows keep the old ids and fields (the Ask panel's quick prompts).
+    pushEvent({
+      action: r.id,
+      selection: ctx.selection,
+      linkUrl: ctx.link ? ctx.link.url : "",
+      imageUrl: ctx.image ? ctx.image.src : "",
+      hasVideo: !!vid,
+      linkText: ctx.link ? ctx.link.text : "",
+      imageAlt: ctx.image ? ctx.image.alt : "",
+      videoTime: vid ? vid.currentTime : null,
+    });
+  }
+  const menuIcon = (name) => `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[name] || ""}</svg>`;
   function openMenu(e) {
     closeMenu();
-    const selection = clip(String(W.getSelection ? W.getSelection() : ""), 20000);
-    const t = e.target;
-    const link = t.closest && t.closest("a[href]");
-    const img = t.closest && t.closest("img");
-    const vid = (t.closest && t.closest("video")) || D.querySelector("video");
-    const ctx = { selection, linkUrl: link ? link.href : "", imageUrl: img ? img.src : "", hasVideo: !!vid, isYouTube: status().isYouTube };
+    if (!PM) return;
+    const { facts, x, y } = measure(e);
+    const ctx = PM.read(Object.assign({ url: location.href, title: D.title }, facts));
+    const set = PM.build(ctx, { ai: aiItems, transcripts: transcriptItems });
+    const rowHtml = (r) => `<button role="menuitem" data-id="${r.id}"${r.disabled ? " disabled aria-disabled=\"true\"" : ""}>${menuIcon(r.icon)}<span class="l">${esc(r.label)}</span>${r.kbd ? `<span class="kb">${esc(r.kbd)}</span>` : ""}</button>`;
+    const groupsHtml = set.groups.map((g) => g.map(rowHtml).join("")).join('<div class="sep" role="separator"></div>');
+    const lensHtml = set.lens.length
+      ? `${set.groups.length ? '<div class="sep" role="separator"></div>' : ""}<div class="lh" role="presentation">${LENS_MARK ? `<img class="mk" src="${LENS_MARK}" width="18" height="18" alt="">` : ""}<span>Lens</span></div>${set.lens.map(rowHtml).join("")}`
+      : "";
     menuHost = D.createElement("lens-menu");
     const root = menuHost.attachShadow({ mode: "closed" });
-    const items = ITEMS.filter(([id]) => (id === "pip" || id === "transcribe" ? ctx.hasVideo : id === "yt_transcript" ? ctx.isYouTube && transcriptItems : true))
-      .filter(([id]) => aiItems || !AI_IDS.includes(id))
-      .filter((it, i, all) => it[0] !== "-" || (i > 0 && all[i - 1][0] !== "-" && i < all.length - 1));
     root.innerHTML = `<style>
       :host{all:initial}
-      .m{position:fixed;z-index:2147483647;min-width:208px;padding:4px;border-radius:10px;background:var(--b,#141416);color:var(--f,#ededed);
-         border:1px solid rgba(255,255,255,.12);box-shadow:0 12px 32px rgba(0,0,0,.38);font:13px/20px "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
-      button{all:unset;display:block;box-sizing:border-box;width:100%;padding:4px 10px;border-radius:6px;cursor:default}
-      button:hover,button:focus{background:rgba(255,255,255,.08)} hr{border:0;border-top:1px solid rgba(255,255,255,.1);margin:4px 2px}
-      .h{padding:2px 10px 4px;font:11px/16px ui-monospace,Consolas,monospace;opacity:.6}
-    </style><div class="m" role="menu"><div class="h">Lens${ctx.selection ? " · selection" : link ? " · link" : ""}</div>${items
-      .map(([id, label]) => (id === "-" ? "<hr>" : `<button role="menuitem" data-id="${id}">${label}</button>`)).join("")}</div>`;
+      .m{position:fixed;z-index:2147483647;box-sizing:border-box;min-width:224px;max-width:300px;max-height:calc(100vh - 12px);overflow:auto;padding:5px;border-radius:12px;
+         background:#0b0b0e;color:#fafafa;border:1px solid rgba(255,255,255,.14);box-shadow:0 14px 36px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.04);
+         font:600 12px/16px "Segoe UI Variable Text","Segoe UI",Arial,system-ui,sans-serif;cursor:default;outline:none;scrollbar-width:thin;user-select:none}
+      button{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:9px;width:100%;min-height:28px;padding:6px 8px;border-radius:7px;cursor:default;transition:background-color 140ms cubic-bezier(0.22,1,0.36,1)}
+      button:hover:not([disabled]),button:focus-visible{background:rgba(255,255,255,.09)}
+      button:focus-visible{outline:2px solid rgba(250,250,250,.55);outline-offset:-2px}
+      button[disabled]{opacity:.4}
+      button svg{flex:none;opacity:.85}
+      .l{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .kb{flex:none;padding-left:14px;font:600 10px/14px ui-monospace,"Cascadia Mono",Consolas,monospace;color:#a1a1aa;font-variant-numeric:tabular-nums}
+      .sep{height:1px;background:rgba(255,255,255,.08);margin:4px 4px}
+      .lh{display:flex;align-items:center;gap:8px;padding:5px 8px 3px;font-size:11px;font-weight:700;letter-spacing:.04em;color:#d4d4d8}
+      .mk{flex:none;width:18px;height:18px;display:block}
+      @media (prefers-color-scheme: light){
+        .m{background:#fafafa;color:#09090b;border-color:rgba(9,9,11,.14);box-shadow:0 14px 36px rgba(0,0,0,.16),inset 0 1px 0 rgba(255,255,255,.7)}
+        button:hover:not([disabled]),button:focus-visible{background:rgba(9,9,11,.07)} button:focus-visible{outline-color:rgba(9,9,11,.5)}
+        .sep{background:rgba(9,9,11,.1)} .kb{color:#71717a} .lh{color:#3f3f46}
+      }
+    </style><div class="m" role="menu" tabindex="-1" aria-label="${esc(set.title)}">${groupsHtml}${lensHtml}</div>`;
     const m = root.querySelector(".m");
+    menuHost.__m = m;
     D.documentElement.appendChild(menuHost);
-    const w = 220, h = items.length * 28 + 32;
-    m.style.left = `${Math.max(4, Math.min(e.clientX, innerWidth - w - 4))}px`;
-    m.style.top = `${Math.max(4, Math.min(e.clientY, innerHeight - h - 4))}px`;
-    root.addEventListener("click", (ev) => {
-      const b = ev.target.closest && ev.target.closest("button");
-      if (!b) return;
-      const id = b.dataset.id;
-      closeMenu();
-      if (id === "pip" && vid) { vid.requestPictureInPicture && vid.requestPictureInPicture().catch(() => {}); return; }
-      events.push({ action: id, ...ctx, url: location.href, title: D.title, videoTime: vid ? vid.currentTime : null, at: Date.now() });
-      if (events.length > 20) events.shift();
+    // Down-right of the pointer when it fits, flipped at the edges, always inside the page.
+    const b = m.getBoundingClientRect();
+    const left = x + b.width + 6 > innerWidth ? Math.max(6, x - b.width) : x;
+    const top = y + b.height + 6 > innerHeight ? Math.max(6, y - b.height) : y;
+    m.style.left = `${Math.max(6, Math.min(left, innerWidth - b.width - 6))}px`;
+    m.style.top = `${Math.max(6, Math.min(top, innerHeight - b.height - 6))}px`;
+    menuStats.rect = { x: parseFloat(m.style.left), y: parseFloat(m.style.top), w: b.width, h: b.height };
+    const fromLeft = left >= x - 1, fromTop = top >= y - 1;
+    m.style.transformOrigin = `${fromLeft ? "left" : "right"} ${fromTop ? "top" : "bottom"}`;
+    if (m.animate && !reduceMotion()) {
+      m.animate([{ opacity: 0, transform: `translate(${fromLeft ? -6 : 6}px, ${fromTop ? -6 : 6}px) scale(.96)` }, { opacity: 1, transform: "none" }], { duration: 260, easing: SPRING });
+    }
+    // Keep the page's selection and focus while the pointer is on the menu.
+    m.addEventListener("mousedown", (ev) => ev.preventDefault());
+    m.addEventListener("contextmenu", (ev) => { ev.preventDefault(); ev.stopPropagation(); });
+    const rows = [...set.groups.flat(), ...set.lens];
+    m.addEventListener("click", (ev) => {
+      const btn = ev.target.closest && ev.target.closest("button");
+      if (!btn || btn.disabled) return;
+      const r = rows.find((it) => it.id === btn.dataset.id);
+      closeMenu(true);
+      if (r) runRow(r, ctx);
     });
-    const first = root.querySelector("button");
-    first && first.focus();
+    m.addEventListener("keydown", (ev) => {
+      const list = [...m.querySelectorAll("button:not([disabled])")];
+      const i = list.indexOf(root.activeElement);
+      let n = -1;
+      if (ev.key === "ArrowDown") n = i < 0 ? 0 : (i + 1) % list.length;
+      else if (ev.key === "ArrowUp") n = i < 0 ? list.length - 1 : (i - 1 + list.length) % list.length;
+      else if (ev.key === "Home") n = 0;
+      else if (ev.key === "End") n = list.length - 1;
+      else if (ev.key === "Tab") { ev.preventDefault(); n = ev.shiftKey ? (i - 1 + list.length) % list.length : (i + 1) % list.length; }
+      if (n >= 0 && list[n]) { ev.preventDefault(); list[n].focus(); }
+    });
+    const byKey = !e.clientX && !e.clientY;
+    try { (byKey ? m.querySelector("button:not([disabled])") || m : m).focus({ preventScroll: true }); } catch (_) {}
+    menuStats.opened++; menuStats.last = { title: set.title, groups: set.groups.map((g) => g.map((r) => r.id)), lens: set.lens.map((r) => r.id), labels: rows.map((r) => r.label) };
   }
+  const menuStats = { opened: 0, last: null, rect: null };
   // ---- Magic snip: hold the right button, then drag over anything (magic_snip.js) ----
   // Hold and let go = Magic on the thing under the pointer; hold and drag = an area. A quick
   // right-click is untouched. The flyout's choice goes to Lens through the same queue as the
@@ -514,6 +732,20 @@
     captions: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 13h3M14 13h3M7 16h10"/>',
     pip: '<rect x="2" y="4" width="20" height="16" rx="2"/><rect x="12" y="11" width="8" height="6" rx="1"/>',
     volume: '<path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>',
+    // The right-click menu's own rows (Lucide).
+    undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+    redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
+    clipboard: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>',
+    select: '<path d="M5 3a2 2 0 0 0-2 2M19 3a2 2 0 0 1 2 2M21 19a2 2 0 0 1-2 2M5 21a2 2 0 0 1-2-2M9 3h1M9 21h1M14 3h1M14 21h1M3 9v1M21 9v1M3 14v1M21 14v1"/>',
+    pen: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+    play: '<path d="M6 4l14 8-14 8z"/>',
+    pause: '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>',
+    mute: '<path d="M11 5 6 9H2v6h4l5 4z"/><path d="m22 9-6 6M16 9l6 6"/>',
+    repeat: '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
+    "arrow-left": '<path d="M19 12H5M12 19l-7-7 7-7"/>',
+    "arrow-right": '<path d="M5 12h14M12 5l7 7-7 7"/>',
+    reload: '<path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/>',
+    printer: '<path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8" rx="1"/>',
   };
   const icon = (n) => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n] || IC.sparkles}</svg>`;
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -766,7 +998,7 @@
       : set.kind === "video" ? D.title
       : set.kind === "code" && sense.code ? sense.code.text.split("\n").find((l) => l.trim()) || ""
       : sense.text.replace(/\s+/g, " ");
-    const row = (r, i) => `<button role="menuitem" data-id="${r.id}" data-i="${i}">${icon(r.icon)}<span class="l">${esc(r.label)}</span><span class="kb">${r.key}</span></button>`;
+    const row = (r, i) => `<button role="menuitem" data-id="${r.id}" data-i="${i}">${menuIcon(r.icon)}<span class="l">${esc(r.label)}</span><span class="kb">${r.key}</span></button>`;
     const f = D.createElement("div");
     f.className = "f";
     f.setAttribute("role", "menu");
@@ -902,29 +1134,30 @@
       swallowUntil = 0;
       return;
     }
-    // Menu sent on press (Linux, macOS) while a hold may still start: hold it until we know.
-    if (gs && gs.phase === "pressed" && menuEnabled) {
-      const t = e.target;
-      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA)$/.test(t.tagName))) return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      deferredMenu = { clientX: e.clientX, clientY: e.clientY, target: e.target };
-    }
+    // A menu sent on press (Linux, macOS) while a hold may still start waits for the release: the
+    // window's bubble listener below holds it (after the site had its chance to draw its own).
   }, true);
   addEventListener("keydown", (e) => { if (e.key === "Escape" && (magicHost || (gs && gs.phase !== "idle"))) magicCancel(); }, true);
   addEventListener("blur", () => { if (gs && gs.phase !== "idle" && gs.phase !== "passthrough") magicCancel(); });
   addEventListener("scroll", () => { if (magicArea) magicClose(); }, { passive: true });
 
+  // Bubble phase on the window: a site that draws its own menu (Docs, Figma, a game) cancels the
+  // event first, and keeps its menu.
   addEventListener("contextmenu", (e) => {
-    if (!menuEnabled || e.shiftKey) return;
-    const t = e.target;
-    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA)$/.test(t.tagName))) return; // keep spellcheck/paste menus
+    if (!menuEnabled || e.shiftKey || e.defaultPrevented) return;
     e.preventDefault();
+    if (MS && magicOn && gs && gs.phase === "pressed") {
+      const path = e.composedPath ? e.composedPath() : [];
+      deferredMenu = { clientX: e.clientX, clientY: e.clientY, target: (path[0] && path[0].nodeType === 1 ? path[0] : e.target) };
+      return;
+    }
     openMenu(e);
-  }, true);
+  });
   addEventListener("mousedown", (e) => { if (menuHost && !e.composedPath().includes(menuHost)) closeMenu(); }, true);
-  addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); }, true);
-  addEventListener("scroll", closeMenu, { passive: true });
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && menuHost) { e.preventDefault(); closeMenu(true); } }, true);
+  addEventListener("blur", () => closeMenu());
+  addEventListener("resize", () => closeMenu());
+  addEventListener("scroll", () => closeMenu(), { passive: true });
 
   function find(text, back) {
     if (!text) return { ok: true, found: false };
@@ -947,6 +1180,39 @@
     writable: false, configurable: false, enumerable: false,
   });
 
+  // ---- Site buttons (site_actions.js, injected right after this script) ----
+  // One hand-off: site_actions.js takes the port in the same script run, before any page script
+  // exists, and the property is gone after that first read. Only the site-button ids below can be
+  // queued through it, and Lens checks every one again before acting.
+  const SITE_IDS = ["yt_transcript_download", "yt_summarize", "media_download", "post_copy", "post_summarize"];
+  let siteOn = true;
+  let videoSaves = false;
+  let siteListener = null;
+  let siteStatus = null;
+  let sitePortTaken = false;
+  const sitePort = Object.freeze({
+    push(id, ctx) {
+      if (!SITE_IDS.includes(id)) return;
+      const c = ctx || {};
+      const vid = D.querySelector("video");
+      events.push({ action: id, selection: clip(String(c.text || ""), 20000), linkUrl: clip(String(c.url || ""), 2000), imageUrl: "", hasVideo: !!c.hasVideo, isYouTube: /(^|\.)youtube\.com$/.test(location.hostname), url: location.href, title: D.title, videoTime: vid ? vid.currentTime : null, copied: !!c.copied, at: Date.now() });
+      if (events.length > 20) events.shift();
+    },
+    settings: () => ({ on: siteOn, ai: aiItems, videoSaves }),
+    listen(fn) { siteListener = typeof fn === "function" ? fn : null; },
+    status(fn) { siteStatus = typeof fn === "function" ? fn : null; },
+  });
+  Object.defineProperty(W, "__lensSitePort", {
+    configurable: true,
+    enumerable: false,
+    get() {
+      delete W.__lensSitePort;
+      if (sitePortTaken) return undefined;
+      sitePortTaken = true;
+      return sitePort;
+    },
+  });
+
   const handlers = {
     snapshot: () => snapshot(),
     compact: (c) => compact(c.max),
@@ -965,6 +1231,9 @@
       if (c.action === "toggle") { if (m.paused) m.play().catch(() => {}); else m.pause(); }
       return { ok: true, playing: !m.paused, title: D.title };
     },
+    paste: (c) => pasteText(clip(String(c.text || ""), 1000000)),
+    // What the right-click menu showed last (the parity check; its shadow root is closed).
+    menuStatus: () => ({ on: menuEnabled, open: !!menuHost, ...menuStats }),
     pip: () => { const v = D.querySelector("video"); if (!v || !v.requestPictureInPicture) return { ok: false }; v.requestPictureInPicture().catch(() => {}); return { ok: true }; },
     pipState: () => ({ ok: true, on: !!D.pictureInPictureElement }),
     find: (c) => find(c.text, c.back),
@@ -973,6 +1242,8 @@
       if (typeof c.magic === "boolean") { magicOn = c.magic; if (!magicOn) magicCancel(); }
       if (c.holdMs) magicHoldMs = Math.max(200, Math.min(1200, Number(c.holdMs) || 400));
       magicAi = c.ai !== false; magicTranscripts = c.transcripts !== false;
+      siteOn = typeof c.site === "boolean" ? c.site : menuEnabled; videoSaves = c.videoSaves === true;
+      if (siteListener) { try { siteListener(); } catch (_) {} }
       return { ok: true };
     },
     // What the flyout shows right now (Lens's E2E and the parity check; the flyout's shadow root is closed).
@@ -980,10 +1251,36 @@
       const ov = magicRoot && magicRoot.querySelector(".ov");
       return { on: magicOn && !!MS, holdMs: magicHoldMs, phase: gs ? gs.phase : "off", armed: !!magicHost, open: !!magicArea, cursor: ov ? getComputedStyle(ov).cursor : "", area: magicArea, flyout: magicArea ? magicSet : null, ...magicStats };
     },
+    // What the site buttons show right now (the parity check; their shadow root is closed).
+    siteStatus: () => (siteStatus ? siteStatus() : { loaded: false }),
     scrollTo: (c) => { W.scrollTo(0, Number(c.y) || 0); return { ok: true }; },
     back: () => { history.back(); return { ok: true }; },
     forward: () => { history.forward(); return { ok: true }; },
     stop: () => { W.stop(); return { ok: true }; },
+  };
+
+  // Ad blocking's element hiding: Lens sends the page's selectors as one style sheet (op
+  // "cosmetic") when the document starts and checks again when it has loaded. A shadow root can't
+  // style the page, so this is a plain <style> on <html>, put back if the page rebuilds its DOM.
+  let adCss = "";
+  let adStyle = null;
+  const placeAdStyle = () => {
+    const root = D.documentElement;
+    if (!adCss) {
+      if (adStyle && adStyle.parentNode) adStyle.parentNode.removeChild(adStyle);
+      return false;
+    }
+    if (!root) return false;
+    if (!adStyle) adStyle = natCreate.call(D, "style");
+    if (adStyle.textContent !== adCss) textSetter.call(adStyle, adCss);
+    if (adStyle.parentNode !== root) natAppend.call(root, adStyle);
+    return true;
+  };
+  D.addEventListener("DOMContentLoaded", placeAdStyle, true);
+  W.addEventListener("load", placeAdStyle, true);
+  handlers.cosmetic = (c) => {
+    if (typeof c.css === "string") adCss = clip(c.css, 4000000);
+    return { on: placeAdStyle() };
   };
 
   const agent = Object.freeze({

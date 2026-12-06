@@ -2840,7 +2840,7 @@
    "id": "setting.ai.connectionscard.browser-extension",
    "kind": "setting",
    "title": "Browser extension",
-   "text": "Adds a Lens right-click menu and side panel to your browser.",
+   "text": "Connect your browser for a Lens right-click menu and side panel.",
    "path": [
     "Settings",
     "Lens Magic",
@@ -2940,7 +2940,7 @@
    "id": "card.ai.transcriptioncard",
    "kind": "card",
    "title": "Transcription",
-   "text": "Turns audio and video into text on this PC with whisper.cpp. Nothing is uploaded. Transcription · Your tools · Save next to the original file · Transcribe web links · Live captions (experimental) · Transcribe a file. Transcription",
+   "text": "Turns audio and video into text on this PC with whisper.cpp. Nothing is uploaded. Transcription · Your tools · Save next to the original file · Download videos with yt-dlp · Live captions (experimental) · Transcribe a file. Transcription",
    "path": [
     "Settings",
     "Lens Magic",
@@ -2996,21 +2996,21 @@
    "source": "src/media/TranscriptionCard.tsx"
   },
   {
-   "id": "setting.ai.transcriptioncard.transcribe-web-links",
+   "id": "setting.ai.transcriptioncard.download-videos-with-yt-dlp",
    "kind": "setting",
-   "title": "Transcribe web links",
-   "text": "Uses yt-dlp, if you've installed it. Many sites' terms don't allow downloading; only use this where you're allowed to.",
+   "title": "Download videos with yt-dlp",
+   "text": "Lets Lens Browser download videos and transcribe web links. Needs yt-dlp installed. Many sites' terms don't allow downloading, so use it only where you're allowed. Lens never saves protected (DRM) video.",
    "path": [
     "Settings",
     "Lens Magic",
     "Transcription",
-    "Transcribe web links"
+    "Download videos with yt-dlp"
    ],
    "target": {
     "surface": "settings",
     "tab": "ai",
     "card": "TranscriptionCard",
-    "label": "Transcribe web links",
+    "label": "Download videos with yt-dlp",
     "section": "transcription"
    },
    "source": "src/media/TranscriptionCard.tsx"
@@ -4905,7 +4905,7 @@
    "id": "card.ai.browsercard",
    "kind": "card",
    "title": "Lens Browser",
-   "text": "Spaces, vertical tabs, the Lens right-click menu, YouTube transcripts, and Lens on every page to explain, compare or fill things in. It keeps its own sign-ins, separate from your main browser, and nothing syncs. Lens Browser · Sleep tabs after · Tabs awake at most · Search with · Lens blocks ads and trackers · Site icons · Lens right-click menu on pages · Hold right-click for Magic. Browser. Settings › Lens Magic › Lens Browser",
+   "text": "Spaces, vertical tabs, the Lens right-click menu, YouTube transcripts, and Lens on every page to explain, compare or fill things in. It keeps its own sign-ins, separate from your main browser, and nothing syncs. Lens Browser · Sleep tabs after · Tabs awake at most · Search with · Search suggestions as you type · Lens blocks ads and trackers · Site icons · Lens right-click menu on pages. Browser. Settings › Lens Magic › Lens Browser",
    "path": [
     "Settings",
     "Lens Magic",
@@ -4964,7 +4964,7 @@
    "id": "setting.ai.browsercard.search-with",
    "kind": "setting",
    "title": "Search with",
-   "text": "Filters what pages load (scripts, images, frames) with EasyList and EasyPrivacy, downloaded from easylist.to and refreshed weekly, plus Lens's own short list. Only Lens Browser's tabs are affected. Turn it off for one site with the shield in the address bar.",
+   "text": "For the address bar and the new-tab page. Answers, history and sites come first.",
    "path": [
     "Settings",
     "Lens Magic",
@@ -4976,6 +4976,26 @@
     "tab": "ai",
     "card": "BrowserCard",
     "label": "Search with",
+    "section": "browser"
+   },
+   "source": "src/components/BrowserCard.tsx"
+  },
+  {
+   "id": "setting.ai.browsercard.search-suggestions-as-you-type",
+   "kind": "setting",
+   "title": "Search suggestions as you type",
+   "text": "On: what you type in the address bar goes to as you type. Off: Lens doesn't connect to it until you press Enter. Answers, history and sites work either way.",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Lens Browser",
+    "Search suggestions as you type"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "BrowserCard",
+    "label": "Search suggestions as you type",
     "section": "browser"
    },
    "source": "src/components/BrowserCard.tsx"
@@ -5076,6 +5096,26 @@
     "tab": "ai",
     "card": "BrowserCard",
     "label": "Mini player when you switch tabs",
+    "section": "browser"
+   },
+   "source": "src/components/BrowserCard.tsx"
+  },
+  {
+   "id": "setting.ai.browsercard.site-buttons-on-youtube-x-and-reddit",
+   "kind": "setting",
+   "title": "Site buttons on YouTube, X and Reddit",
+   "text": "A small bar on YouTube's player and on posts: save the transcript, save the video, copy or summarise. Works in open tabs right away.",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Lens Browser",
+    "Site buttons on YouTube, X and Reddit"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "BrowserCard",
+    "label": "Site buttons on YouTube, X and Reddit",
     "section": "browser"
    },
    "source": "src/components/BrowserCard.tsx"
@@ -6115,6 +6155,24 @@
     "surface": "settings",
     "tab": "dock",
     "label": "Pointer halo"
+   },
+   "source": "src/surfaces/ControlCenterSurface.tsx"
+  },
+  {
+   "id": "setting.dock.inline.full-screen-home",
+   "kind": "setting",
+   "title": "Full-screen Home",
+   "text": "",
+   "path": [
+    "Settings",
+    "Dock & Bar",
+    "Top Bar",
+    "Full-screen Home"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "dock",
+    "label": "Full-screen Home"
    },
    "source": "src/surfaces/ControlCenterSurface.tsx"
   },
@@ -11060,27 +11118,27 @@
   {
    "id": "doc.dashboard.0",
    "kind": "doc",
-   "title": "Magic Dashboard",
-   "text": "Status: M2: widgets, the X lane, connect flows and Ask about this , off by default ( magicWaves.dashboard ; widgets and X also need magicWaves.widgets ). Plan and decisions: plans/MAGIC WAVES.md. One slim Lens surface for what matters now: Inbox , Feeds , Today , Shelf , Widgets , X and Now playing , in three layouts ( Glance , Focus , Board ), with a one-line context strip built when it opens.",
+   "title": "Dashboard",
+   "text": "Status: Lens Home, since 2026-12-05 (plans/lens-home.md; the orb itself: plans/lens-menu.md). A click on the Lens orb at the far left of the Top Bar opens the Dashboard full screen in frosted Obsidian (Windows acrylic under a dark tint; solid Obsidian when Windows doesn't apply it). A left rail like Lens Browser's holds Ask Lens , Home , Apps , Widgets and Lens Store , with Lens Browser and Settings at the foot. Home shows the time and date, five built-in widgets (Today, Music, Batteries, Notes, Clock), widgets added from the store, and your first apps. Apps lists every app with Find an app . Add apps and Add widgets open the Lens Store right there, inside the Home. The Magic lanes are still M2 , off by default ( magicWaves.dashboard ; widgets and X also need magicWaves.widgets ); while that flag is on they sit at the bottom of Home under \"Today on this PC\". Plan and decisions for the la",
    "path": [
     "Docs",
-    "Magic Dashboard"
+    "Dashboard"
    ],
    "target": {
     "surface": "doc",
     "doc": "docs/DASHBOARD.md",
-    "heading": "Magic Dashboard"
+    "heading": "Dashboard"
    },
    "source": "docs/DASHBOARD.md"
   },
   {
    "id": "doc.dashboard.1",
    "kind": "doc",
-   "title": "Magic Dashboard: How it opens",
-   "text": "- The Top Bar's Dashboard button (only while magicWaves.dashboard is on). It calls toggle dashboard , so a second press closes it. - Command: \"dashboard\", \"open dashboard\" or /dashboard (offered only while the flag is on). - Rust refuses open dashboard while the flag is off, and never builds the window at start-up.",
+   "title": "Dashboard: How it opens",
+   "text": "- A click on the Top Bar's Lens orb (far left). It calls toggle dashboard , so a second press closes it. - Command: \"dashboard\", \"open dashboard\" or /dashboard . - Rust never builds the window at start-up; the lanes show only while magicWaves.dashboard is on.",
    "path": [
     "Docs",
-    "Magic Dashboard",
+    "Dashboard",
     "How it opens"
    ],
    "target": {
@@ -11093,11 +11151,11 @@
   {
    "id": "doc.dashboard.2",
    "kind": "doc",
-   "title": "Magic Dashboard: How it closes",
-   "text": "Esc, the ×, a second press of the button, clicking another window (it hides on blur like the pop-outs), or turning the flag off.",
+   "title": "Dashboard: How it closes",
+   "text": "Esc, the ×, a second press of the orb, or clicking another window (it hides on blur like the pop-outs).",
    "path": [
     "Docs",
-    "Magic Dashboard",
+    "Dashboard",
     "How it closes"
    ],
    "target": {
@@ -11110,11 +11168,11 @@
   {
    "id": "doc.dashboard.3",
    "kind": "doc",
-   "title": "Magic Dashboard: Lanes in M1",
+   "title": "Dashboard: Lanes in M1",
    "text": "All from Lens's own data, read when the window opens; no network calls. - Inbox : unread Lens Messages conversations ( messages inbox ). - Feeds : the cached Feeds timeline ( feeds timeline ; feeds refresh is never called). - Today : today's open items from the Lens calendar. - Shelf : pinned first, then newest. - Now playing : the current media session; the card plays or pauses. - Widgets (M2, needs magicWaves.widgets ): see below. - X (M2, needs magicWaves.widgets ): see below. Empty lanes say so and offer a button to the place you'd fill them: Inbox → Lens Messages setup, Feeds → Lens Feeds, Today → the Lens calendar.",
    "path": [
     "Docs",
-    "Magic Dashboard",
+    "Dashboard",
     "Lanes in M1"
    ],
    "target": {
@@ -11127,11 +11185,11 @@
   {
    "id": "doc.dashboard.4",
    "kind": "doc",
-   "title": "Magic Dashboard: Ask about this (M2)",
+   "title": "Dashboard: Ask about this (M2)",
    "text": "Each card has an Ask button. It opens Command in Ask with only that card's words in the box (source, title, detail; nothing else from the Dashboard). Nothing is sent until you press Enter, so you see exactly what goes out first.",
    "path": [
     "Docs",
-    "Magic Dashboard",
+    "Dashboard",
     "Ask about this (M2)"
    ],
    "target": {
@@ -11144,11 +11202,11 @@
   {
    "id": "doc.dashboard.5",
    "kind": "doc",
-   "title": "Magic Dashboard: Widgets (M2)",
+   "title": "Dashboard: Widgets (M2)",
    "text": "The Widgets lane holds widgets from a curated gallery. Each widget is data, not code: Lens fetches what it needs and turns it into an Adaptive Card from a small, safe subset (text, facts, containers, columns, links). Links open in Lens Browser. Widget Fetches from Notes --- --- --- Weather api.open-meteo.com Free, no key. Latitude and longitude, °C or °F. News feed the feed's own site RSS or Atom, https only. GitHub release api.github.com Latest release of one public repository. Crypto prices api.coingecko.com Public endpoint, no key. World clocks nothing Your PC's clock and time zones. This PC nothing Lens's own processor, memory and uptime readings. Add: Add a widget → pick one → settings → a consent screen that lists every site Lens will fetch from, how often, and that the widget never gets network access itself → Allow and add . Reorder with the arrows; remove with ×. Sources lists e",
    "path": [
     "Docs",
-    "Magic Dashboard",
+    "Dashboard",
     "Widgets (M2)"
    ],
    "target": {
@@ -11161,11 +11219,11 @@
   {
    "id": "doc.dashboard.6",
    "kind": "doc",
-   "title": "Magic Dashboard: Desktop widgets",
+   "title": "Dashboard: Desktop widgets",
    "text": "The Widgets lane's header has a Desktop widgets switch ( magicWaves.desktopWidgets ) and, while it's on, Edit widgets… , which closes the Dashboard and opens the widget gallery on the desktop. A Weather or other gallery widget you added here can also sit on the desktop: it is the same widget with the same approved sites, fetched by Lens under the rules above while it is on screen ( widgets fetch is allowed while magicWaves.widgets is on and either the Dashboard or desktop widgets is on). See features/desktop-widgets.md.",
    "path": [
     "Docs",
-    "Magic Dashboard",
+    "Dashboard",
     "Desktop widgets"
    ],
    "target": {
@@ -11178,11 +11236,11 @@
   {
    "id": "doc.dashboard.7",
    "kind": "doc",
-   "title": "Magic Dashboard: X (M2)",
+   "title": "Dashboard: X (M2)",
    "text": "Embed-only, by owner decision. With your OK and a handle, the lane shows X's own public timeline embed ( syndication.twitter.com ) in an isolated, sandboxed frame; Open X opens the X web app in Lens Browser with your own sign-in. No API key, no scraping; Lens stores only the handle, on this PC, and hides the embed while widget fetching is off.",
    "path": [
     "Docs",
-    "Magic Dashboard",
+    "Dashboard",
     "X (M2)"
    ],
    "target": {
@@ -11195,11 +11253,11 @@
   {
    "id": "doc.dashboard.8",
    "kind": "doc",
-   "title": "Magic Dashboard: Speed",
+   "title": "Dashboard: Speed",
    "text": "Warm open (Lens says \"open\" → lanes rebuilt and painted) is budgeted at < 150 ms : tools/perf/run.mjs scenario dashboard-warm-open fails above that, and the magic-widgets E2E logs the real-window number. - No Dock icon and no new hotkey (owner decision).",
    "path": [
     "Docs",
-    "Magic Dashboard",
+    "Dashboard",
     "Speed"
    ],
    "target": {
@@ -11212,11 +11270,11 @@
   {
    "id": "doc.dashboard.9",
    "kind": "doc",
-   "title": "Magic Dashboard: Privacy",
+   "title": "Dashboard: Privacy",
    "text": "- Everything stays on this PC. Nothing is captured in the background; the context strip is built from Lens's own data at the moment the Dashboard opens. - Each source connects only after you choose it, and can be disconnected. - X/Twitter: official embeds and the web app with your own sign-in only. No API key, no scraping. - Widgets never get network access. Lens fetches their data only from hosts you approved for that widget, and only while the Dashboard (or that widget on your desktop) is showing. - Learned ordering ( magicWaves.learn ) is off by default; moved cards say why (\"Why this is here\"); turning it off forgets what it learned.",
    "path": [
     "Docs",
-    "Magic Dashboard",
+    "Dashboard",
     "Privacy"
    ],
    "target": {
@@ -11229,11 +11287,11 @@
   {
    "id": "doc.dashboard.10",
    "kind": "doc",
-   "title": "Magic Dashboard: Code",
-   "text": "Piece Where --- --- Flags src/magicwaves/flags.ts , Rust config::MagicWavesConfig Model (lanes, layouts, learning, context strip) src/dashboard/store.ts Window, sources, saved layout and counts src/dashboard/DashboardWindow.tsx , sources.ts , memory.ts ; Rust commands/dashboard.rs Command phrases src/dashboard/command.ts Shell src/dashboard/DashboardSurface.tsx , Lane.tsx , ContextStrip.tsx , dashboard.css Top Bar button src/dashboard/TopBarDashboardButton.tsx Widgets src/widgets/format.ts (card subset, feed reader), AdaptiveCard.tsx , gallery.ts , WidgetsLane.tsx , api.ts , widgets.css ; Rust magic waves/widgets.rs (store, rules, fetch), commands/widgets.rs X lane src/widgets/XLane.tsx ; CSP frame-src in tauri.conf.json Ask about this src/dashboard/ask.ts Layout store Rust magic waves/dashboard.rs Tests src/ tests /magicWaves.test.ts , src/ tests /dashboardM1.test.ts , src/ tests /widge",
+   "title": "Dashboard: Code",
+   "text": "Piece Where --- --- Flags src/magicwaves/flags.ts , Rust config::MagicWavesConfig Model (lanes, layouts, learning, context strip) src/dashboard/store.ts Window, sources, saved layout and counts src/dashboard/DashboardWindow.tsx , sources.ts , memory.ts ; Rust commands/dashboard.rs Command phrases src/dashboard/command.ts Lens Home (rail, sections, widgets, store) src/dashboard/LensHome.tsx , lensHome.css , home.ts Lanes shell src/dashboard/DashboardSurface.tsx ( embedded inside Lens Home), Lane.tsx , ContextStrip.tsx , dashboard.css Top Bar orb src/topbar/LensOrbButton.tsx Widgets src/widgets/format.ts (card subset, feed reader), AdaptiveCard.tsx , gallery.ts , WidgetsLane.tsx , api.ts , widgets.css ; Rust magic waves/widgets.rs (store, rules, fetch), commands/widgets.rs X lane src/widgets/XLane.tsx ; CSP frame-src in tauri.conf.json Ask about this src/dashboard/ask.ts Layout store Rust ",
    "path": [
     "Docs",
-    "Magic Dashboard",
+    "Dashboard",
     "Code"
    ],
    "target": {
@@ -11246,11 +11304,11 @@
   {
    "id": "doc.dashboard.11",
    "kind": "doc",
-   "title": "Magic Dashboard: Next",
+   "title": "Dashboard: Next",
    "text": "- A DNS resolver that refuses private addresses before connecting (today a private answer is discarded after the fact). - Remote images in cards through Lens (fetched under the same rules). - Today from calendar connectors; per-widget size options.",
    "path": [
     "Docs",
-    "Magic Dashboard",
+    "Dashboard",
     "Next"
    ],
    "target": {
@@ -12173,7 +12231,7 @@
    "id": "doc.lens-browser.2",
    "kind": "doc",
    "title": "Lens Browser: Honest limits",
-   "text": "Overlays. Child webviews always draw above the UI webview, so Lens menus can't float over a page. The address suggestions hide the page while open ( browser set overlay ); everything else sits in the sidebar, top bar or side panel by design. Keyboard shortcuts (Ctrl+L, Ctrl+T, Ctrl+W, Ctrl+F, Ctrl+J) work when the Lens frame has focus. While a page has focus, the page gets the keys. Fixing that needs WebView2's AcceleratorKeyPressed (see \"Native WebView2 extras\"). Content blocking (\"Lens blocks ads and trackers\", on by default): every request a page makes goes through WebView2's WebResourceRequested and Lens's own matcher ( browser/blocklist/ ) with EasyList and EasyPrivacy (downloaded weekly from easylist.to, credited in THIRD PARTY NOTICES) plus the built-in host list, which also still stops top-level navigations. Cosmetic rules (hiding page elements), regex and redirect rules are not ",
+   "text": "Overlays. Child webviews always draw above the UI webview, so Lens menus can't float over a page. The address suggestions hide the page while open ( browser set overlay ); everything else sits in the sidebar, top bar or side panel by design. Keyboard shortcuts (Ctrl+L, Ctrl+T, Ctrl+W, Ctrl+F, Ctrl+J) work when the Lens frame has focus. While a page has focus, the page gets the keys. Fixing that needs WebView2's AcceleratorKeyPressed (see \"Native WebView2 extras\"). Content blocking (\"Lens blocks ads and trackers\", on by default): every request a page makes goes through WebView2's WebResourceRequested and Lens's own matcher ( browser/blocklist/ ) with EasyList and EasyPrivacy (downloaded weekly from easylist.to, credited in THIRD PARTY NOTICES) plus the built-in host list, which also still stops top-level navigations. The same lists' element hiding rules ( ##selector , per site or for ever",
    "path": [
     "Docs",
     "Lens Browser",
@@ -12207,7 +12265,7 @@
    "id": "doc.lens-browser.4",
    "kind": "doc",
    "title": "Lens Browser: Privacy: what Lens Browser sends",
-   "text": "The pages you open talk to their own sites, as in any browser. Lens Browser itself sends only this, and nothing else (no telemetry, no history, no page text): What To When Turn it off --- --- --- --- Ad and tracker filter lists (EasyList, EasyPrivacy) easylist.to Once a week, only while \"Lens blocks ads and trackers\" is on; a failed download waits 6 hours Settings › Lens Browser › Lens blocks ads and trackers Site icons the site you visited (its /favicon.ico or its own icon on the same site) Once per site, refreshed after 30 days Settings › Lens Browser › Site icons Update check github.com (Lens releases) As set in Settings › About, for all of Lens Settings › About Every request Lens Browser's own code makes goes through one function ( browser/net.rs ): HTTPS only, redirects checked, nothing on this PC or the local network, size caps, no cookies. Settings › Lens Browser › Privacy lists w",
+   "text": "The pages you open talk to their own sites, as in any browser. Lens Browser itself sends only this, and nothing else (no telemetry, no history, no page text): What To When Turn it off --- --- --- --- Ad and tracker filter lists (EasyList, EasyPrivacy) easylist.to Once a week, only while \"Lens blocks ads and trackers\" is on; a failed download waits 6 hours Settings › Lens Browser › Lens blocks ads and trackers Site icons the site you visited (its /favicon.ico or its own icon on the same site) Once per site, refreshed after 30 days Settings › Lens Browser › Site icons Update check github.com (Lens releases) As set in Settings › About, for all of Lens Settings › About Search suggestions (what you type in the address bar) the search engine you picked, at its suggest address As you type, only while \"Search suggestions as you type\" is on (off by default) Settings › Lens Browser › Search sugges",
    "path": [
     "Docs",
     "Lens Browser",
@@ -12308,6 +12366,23 @@
   {
    "id": "doc.lens-browser.10",
    "kind": "doc",
+   "title": "Lens Browser: Site buttons (YouTube, X, Reddit)",
+   "text": "Small matte bars, drawn in closed shadow roots by src-tauri/src/browser/site actions.js (part of the tab script, after the page agent and the marks' pure logic, which decides the buttons: LensMarks.siteButtons ). YouTube watch and Shorts: bottom right of the player, above its controls, fading with them. Save transcript (the captions job above, saved as Title [id].txt and .srt into Downloads and listed in Lens's downloads) · Download video · Summarise (the transcript goes to Ask; AI on only) · Picture in picture (in the page). Posts on X and Reddit: on hover, at the post's top right, left of the post's own buttons. Copy post (text and link, copied in the page) · Summarise (AI on only) · Download video (only on a post with a video). Clicks queue in the page agent's event queue ( yt transcript download , yt summarize , media download , post copy , post summarize ) through a one-time port th",
+   "path": [
+    "Docs",
+    "Lens Browser",
+    "Site buttons (YouTube, X, Reddit)"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/LENS_BROWSER.md",
+    "heading": "Site buttons (YouTube, X, Reddit)"
+   },
+   "source": "docs/LENS_BROWSER.md"
+  },
+  {
+   "id": "doc.lens-browser.11",
+   "kind": "doc",
    "title": "Lens Browser: Commands",
    "text": "browser open(url?) , browser state , browser set viewport , browser set overlay , browser navigate(input, newTab) , browser tab {activate,close,move,pin,mute,sleep} , browser history nav(back forward reload) , browser zoom , browser find , browser space {add,remove,switch} , browser folder {add,remove,toggle} , browser bookmark toggle , browser history {search,clear} , browser downloads , browser download reveal , browser settings set , browser page(snapshot readable status) , browser events , browser agent {check,describe,act} , browser untrusted , browser captions , browser seek , browser pip . Events: lens://browser/state , lens://browser/downloads .",
    "path": [
@@ -12323,7 +12398,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.11",
+   "id": "doc.lens-browser.12",
    "kind": "doc",
    "title": "Lens Browser: Shared-file edits made on this branch",
    "text": "File Change --- --- src-tauri/Cargo.toml tauri gains the unstable feature (multi-webview). src-tauri/src/lib.rs mod browser; and 35 commands::browser:: registrations. src-tauri/src/commands/mod.rs pub(crate) mod browser; src-tauri/capabilities/browser.json New: capability for the browser-ui webview only. src/main.tsx browser surface route. .github/workflows/build.yml Parity job renders Lens Browser and runs the page-agent smoke test. .gitignore tools/parity/browser/{out,shots}/",
@@ -12340,7 +12415,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.13",
+   "id": "doc.lens-browser.14",
    "kind": "doc",
    "title": "Lens Browser: Native WebView2 extras (next step, `browser-native` feature)",
    "text": "Using Webview::with webview → controller().CoreWebView2() with webview2-com pinned to the version Tauri uses: ICoreWebView2Profile3::put PreferredTrackingPreventionLevel(STRICT) per space profile. ICoreWebView2 19::put MemoryUsageTargetLevel(LOW) for hidden live tabs, TrySuspend before sleeping instead of closing, Resume on activate. ICoreWebView2::CapturePreview → cropped PNG of the target element for the approval card. add ContextMenuRequested to put Lens items into the native menu (and drop the in-page one). add WebResourceRequested for a real sub-resource filter list. ICoreWebView2Controller::add AcceleratorKeyPressed so Ctrl+L/T/W/F/J work while a page has focus. ICoreWebView2 8::put IsMuted for true per-tab mute and IsDocumentPlayingAudio for the speaker badge.",
@@ -12357,7 +12432,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.14",
+   "id": "doc.lens-browser.15",
    "kind": "doc",
    "title": "Lens Browser: Research notes",
    "text": "Tauri 2.12: Webview exposes eval with callback , set bounds , with webview , hide/show , set zoom , navigate , reload ; the builder and add child sit behind the unstable feature (docs.rs: tauri::webview::Webview). WebView2: one environment per app is recommended; each extra user-data folder adds processes; MemoryUsageTargetLevel = Low and TrySuspend cut memory for hidden views (WebView2 performance). Tracking prevention is a per-profile level (ICoreWebView2Profile3). Extensions are supported unpacked only (ICoreWebView2Profile7). Agent approvals elsewhere: Perplexity's Comet stops for approval before logging in or buying, handles small steps on its own, and shows where it clicks with a stop button (Comet Assistant puts you in control). Lens goes further: payments and sign-ins are never done by the agent at all, and the rules run on the live element, not the model's description. Vertical ",
@@ -12374,7 +12449,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.15",
+   "id": "doc.lens-browser.16",
    "kind": "doc",
    "title": "Lens Browser: Style direction (v2)",
    "text": "Near-black canvas; the dither material (docs/DITHER.md) on backdrops and empty states only; cards with 1 px borders and 12–16 px radius; monospace for domains, timings, counts and captions (\"captured 3s ago\", \"Working · 1m 12s · 5 actions\"); small coloured status dots; a key chip on every button (⏎, Esc, hold ⏎); one light primary button per card.",
@@ -12391,10 +12466,10 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.16",
+   "id": "doc.lens-browser.17",
    "kind": "doc",
    "title": "Lens Browser: Make it yours",
-   "text": "Settings › (gear in the sidebar) › Make it yours: a 2D accent field (x = hue, y = vivid → deep; arrow keys move it), Auto / Light / Dark, six two-tone presets, Dither and Grain (0–100), tabs tab position vertical / horizontal with five horizontal styles (Curved, Joined, Compact, Dynamic, Merged; src/browser/tabModes.ts ), density compact / comfortable, typeface Lens / System / Mono / Serif, Reset, and Customise (opens Lens Theme & Look). Stored in settings.appearance .",
+   "text": "Settings (the gear in the foot of the left pane, full screen) › Appearance, once called Make it yours: a 2D accent field (x = hue, y = vivid → deep; arrow keys move it), Auto / Light / Dark, six two-tone presets, Dither and Grain (0–100), tabs tab position vertical / horizontal with five horizontal styles (Curved, Joined, Compact, Dynamic, Merged; src/browser/tabModes.ts ), density compact / comfortable, typeface Lens / System / Mono / Serif, Reset, and Customise (opens Lens Theme & Look). Stored in settings.appearance .",
    "path": [
     "Docs",
     "Lens Browser",
@@ -12408,7 +12483,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.17",
+   "id": "doc.lens-browser.18",
    "kind": "doc",
    "title": "Lens Browser: Bring everything with you (import)",
    "text": "Chrome, Edge, Brave, Vivaldi, Opera / Opera GX, Firefox and Arc. detect() only checks folders. After you click Look inside and Allow and count , Lens reads one profile and shows counts; Import then runs step by step with a progress checklist. What Chromium browsers Firefox Arc --- --- --- --- Bookmarks (with folders) Bookmarks JSON places.sqlite (moz bookmarks) its Chromium profile History History (SQLite) places.sqlite (moz places) its Chromium profile Open + pinned tabs newest Sessions/Session (SNSS) sessionstore-backups/recovery.jsonlz4 — Spaces, pinned tabs, folders — — StorableSidebar.json SQLite is read by a small built-in reader ( import/sqlite.rs : b-tree pages, overflow, record types, row-id aliases); -wal files are not read, so a browser that's still open may lose the last few minutes of history. A file the browser holds locked gets \"Close X and try again\". mozLz4 is decoded by",
@@ -12425,10 +12500,10 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.18",
+   "id": "doc.lens-browser.19",
    "kind": "doc",
    "title": "Lens Browser: AI only if you want it / Free, bring your own model",
-   "text": "settings.ai : a master switch plus Agent in new tabs, Page summaries, Ask in address bar and Transcripts. With the master off: the Ask and Transcript panels, approve pill, the reader view's Summarise and Ask buttons (the reader view itself is local and stays), Ask-on-Find, Glance summaries and every AI item in the page's right-click menu are hidden; \"ask …\" in the address bar becomes a web search; and browser agent act refuses to run. The provider row lists what ai status reports (offline commands, local models, Claude, OpenAI-compatible endpoints) with no tiers, and links to Settings › AI & Command.",
+   "text": "settings.ai : a master switch plus Lens in new tabs, Page summaries, Ask in address bar and Transcripts. With the master off: the Ask and Transcript panels, approve pill, the reader view's Summarise and Ask buttons (the reader view itself is local and stays), Ask-on-Find, Glance summaries and every AI item in the page's right-click menu are hidden; \"ask …\" in the address bar becomes a web search; and browser agent act refuses to run. Below it, AiHookups.tsx (plan: plans/browser-ai-hookups.md): - Use your AI : one row each for Lens (a model on this PC), Claude, ChatGPT and Gemini. settings.ai.engine holds the browser's pick ( \"\" follows Lens Magic); the Ask panel sends it as per-ask overrides ( provider , cloud preset , claude via: \"key\" ), so the rest of Lens keeps its own pick. Keys go to Lens's sealed store ( ai set secret ). Picking a cloud row turns Lens Magic on if it was off and mo",
    "path": [
     "Docs",
     "Lens Browser",
@@ -12442,7 +12517,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.19",
+   "id": "doc.lens-browser.20",
    "kind": "doc",
    "title": "Lens Browser: Agent run timeline",
    "text": "\"Working · 1m 12s ▾ · N actions\" (collapses the steps), Pause / Take over while running, grouped steps with an icon, a monospace sub-caption (\"search · sort · open ×6 · kept 3\") and a one-line why, a jump-to-tab chip, plain errors with Retry, an \"Acting in 1 tab\" card (\"+N kept, idle\"), \"Waiting for your OK to … · now\", then the approval card. Typing while a run is going steers it (the note joins the next turn's goal). Results render as cards: a comparison table with \"My pick\", a dithered map with numbered pins (no map tiles), and a place card with Add to calendar (downloads an .ics ) and Directions (an OpenStreetMap link).",
@@ -12459,7 +12534,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.20",
+   "id": "doc.lens-browser.21",
    "kind": "doc",
    "title": "Lens Browser: Approval cards",
    "text": "src/browser/approvalShape.ts builds a card model in the same shape as the shared approval model on feature/claude-control ( ApprovalRequest / ApprovalPreview , origin browser , kind element ), with four layouts: click/booking (element replica, details, \"I'll click this · captured 3s ago\"), delete (counts, \"Review all N\", Bin = undo, no hold), payment (amount in mono, card shown as last four only, warnings, always hold), send (TO recipient and the exact words, \"Don't send\"). When both branches merge, import the types from src/approval/model and delete the local copies. Payments are blocked by default. In \"This task can\", Pay or buy can be switched to \"Ask first\" for the current task by holding its chip; the agent then stops at the payment card and needs a hold to pay. Card numbers are never typed (field checks plus a Luhn check), with or without that switch, and sign-ins stay blocked.",
@@ -12476,7 +12551,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.21",
+   "id": "doc.lens-browser.22",
    "kind": "doc",
    "title": "Lens Browser: Delta items (docs/research/BROWSER_DELTA.md)",
    "text": "Item Status --- --- Steer, pause, take over Done (pause stops before the next step; take over focuses the page; steer adds a note). Glance link previews Done: Alt+click (or long-press) a link → a preview fills the content area with \"Open as tab ⏎ / Close Esc\"; optional ≤5 s local summary (provider local ). Tidy and auto-archive Done: Tidy (sidebar Lens row or Ctrl+Shift+K) shows its plan first (which tabs close, which archive) and changes nothing until Apply; it closes duplicates and archives tabs not opened today; tabs not opened for archiveAfterDays (default 14) auto-archive; archived tabs are listed and searchable in History and come back with a click. Space lock with Windows Hello Done: UserConsentVerifier ; if Hello isn't set up the space is hidden-only and unlocks on an explicit click. Needs real-hardware testing; the Hello prompt may open behind the window without the HWND interop",
@@ -12493,10 +12568,10 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.22",
+   "id": "doc.lens-browser.23",
    "kind": "doc",
    "title": "Lens Browser: AAA pass",
-   "text": "The feature map, what waits and why, and the real-hardware test list are in BROWSER AAA.md. In short, this pass added: Tab switching by keyboard, duplicate tab, a close button and arrow keys on the horizontal strip. Address suggestions from open tabs, bookmarks, history and search, with arrow keys. Back and forward that are only enabled when there is somewhere to go; a loading mark and Stop. Zoom in, out and reset, remembered per site. Find with previous and next. A new-tab page (most visited, bookmarks, recently closed) and Lens's own page when a site fails to load. History with search, days, remove one and clear; downloads that survive a restart. Import item by item, with a receipt so an import can be removed in one step. New commands: browser tab duplicate , browser history remove , browser downloads clear , browser import items , browser import receipts , browser import undo . browse",
+   "text": "The feature map, what waits and why, and the real-hardware test list are in BROWSER AAA.md. In short, this pass added: Tab switching by keyboard, duplicate tab, a close button and arrow keys on the horizontal strip. Address suggestions from open tabs, bookmarks, history and search, with arrow keys. Back and forward that are only enabled when there is somewhere to go; a loading mark and Stop. Zoom in, out and reset, remembered per site. Find with previous and next. A new-tab page: a big Lens orb and wordmark, an inlaid search, one \"Most used\" row (the sites you visit most, topped up with bookmarks; hide any of them), Reopen chips for closed tabs and the Dashboard's widgets (docs/plans/new-tab.md). Lens's own page when a site fails to load. History with search, days, remove one and clear; downloads that survive a restart. Import item by item, with a receipt so an import can be removed in o",
    "path": [
     "Docs",
     "Lens Browser",
@@ -14844,7 +14919,7 @@
    "id": "doc.reporting.0",
    "kind": "doc",
    "title": "Reporting a problem, sharing an idea, exporting logs",
-   "text": "Where: Settings › Help & Feedback › Report a problem or share an idea. Also: the tray menu (\"Report a problem…\"), /report and /feedback in Command, and the \"Report a problem\" button on the card a crashed window shows. On the website, every footer has Report a bug and Suggest an idea, and the home page ends with the same links under the founder's note. What kind: a switch at the top picks Something's wrong (label bug ), An idea (label enhancement ) or Feedback (label feedback ). The kind changes the question, the heading in the report, the issue label and the attachment defaults: an idea or feedback attaches only the versions. report::kind info maps it; anything unknown is a problem report. What the person fills in: what happened, the idea or the feedback (required, a few words) and, for a problem, optionally the steps. What can be attached (each a switch, defaults in brackets): Attachmen",
+   "text": "Where: Settings › Help & Feedback › Report a problem or share an idea, one press away from any Settings page through the bug button at the top right (beside the Guide's ?). Also: the tray menu (\"Report a problem…\"), /report and /feedback in Command, and the \"Report a problem\" button on the card a crashed window shows. On the website, the feedback page (in the nav, and every footer's Report a bug and Suggest an idea) writes the same report in the browser, looks for a matching issue when asked, and shows what's being fixed. What kind: a switch at the top picks Something's wrong (label bug ), An idea (label enhancement ) or Feedback (label feedback ). The kind changes the question, the heading in the report, the issue label and the attachment defaults: an idea or feedback attaches only the versions. report::kind info maps it; anything unknown is a problem report. What the person fills in: w",
    "path": [
     "Docs",
     "Reporting a problem, sharing an idea, exporting logs"
@@ -14887,6 +14962,23 @@
     "surface": "doc",
     "doc": "docs/REPORTING.md",
     "heading": "About Lens"
+   },
+   "source": "docs/REPORTING.md"
+  },
+  {
+   "id": "doc.reporting.3",
+   "kind": "doc",
+   "title": "Reporting a problem, sharing an idea, exporting logs: The feedback hub (website, triage, daily dashboard)",
+   "text": "How reports are sorted and shown once they're on GitHub. Plan and waves: plans/feedback-hub.md. - Feedback page ( feedback.html , tools/site/content/feedback.mjs , docs/site/js/feedback.js ): Bug or Idea, one box, and Send on GitHub (a prefilled issue; nothing is sent before). \"What gets sent\" shows the exact text. \"Lately\" below lists what's being fixed and fixed this week; it's a build-time snapshot that refreshes from GitHub's public API on load. - Claude's verdict : Claude labels every new report approved or declined with a one-line reason, and tells the sender. Campton agrees or overrules in Mission Control › Feedback ( docs/MISSION CONTROL.md ). - Areas ( .github/feedback/areas.json ): one list for the three issue forms' Area dropdown, the site's menu and the area:<id labels. src/ tests /feedbackHub.test.ts fails if a form drifts. - Triage ( .github/workflows/feedback-triage.yml ):",
+   "path": [
+    "Docs",
+    "Reporting a problem, sharing an idea, exporting logs",
+    "The feedback hub (website, triage, daily dashboard)"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/REPORTING.md",
+    "heading": "The feedback hub (website, triage, daily dashboard)"
    },
    "source": "docs/REPORTING.md"
   },
@@ -18542,7 +18634,7 @@
    "id": "doc.network.1",
    "kind": "doc",
    "title": "Every network address in Lens: Lens connects to these",
-   "text": "Host What When --- --- --- accounts.google.com Sign in to YouTube subscriptions (Feeds) Only when you connect YouTube in Feeds accounts.spotify.com Connect Spotify Only when you connect Spotify with your own app ID api.anthropic.com Claude as your AI provider Only with your own key and an AI privacy mode that allows it; sends the prompt and the context shown api.coingecko.com Crypto prices widget Only for a crypto widget you approved api.frankfurter.app Currency rates in Lens Calculator Only when you convert a currency api.github.com Lens Apps release info; GitHub release widget When Lens Apps checks an app, or a GitHub widget you added refreshes api.groq.com Groq as your AI provider (Lens Magic, your own key) Only when you pick it as Lens Magic's AI, add your own key, and the AI privacy mode allows cloud; sends the prompt and the context shown api.mistral.ai Mistral as your AI provider ",
+   "text": "Host What When --- --- --- ac.ecosia.org Search suggestions from your search engine (Lens Browser address bar) Only with Search suggestions as you type turned on in Lens Browser settings (off by default), and only for the engine you picked; what you type in the address bar is sent accounts.google.com Sign in to YouTube subscriptions (Feeds) Only when you connect YouTube in Feeds accounts.spotify.com Connect Spotify Only when you connect Spotify with your own app ID api.anthropic.com Claude as your AI provider Only with your own key and an AI privacy mode that allows it; sends the prompt and the context shown api.bing.com Search suggestions from your search engine (Lens Browser address bar) Only with Search suggestions as you type turned on in Lens Browser settings (off by default), and only for the engine you picked; what you type in the address bar is sent api.coingecko.com Crypto price",
    "path": [
     "Docs",
     "Every network address in Lens",
@@ -18559,7 +18651,7 @@
    "id": "doc.network.2",
    "kind": "doc",
    "title": "Every network address in Lens: Opened only when you click (in your browser or Lens Browser)",
-   "text": "Host What When --- --- --- aistudio.google.com Get a Google Gemini API key When you click app.element.io Messages hub web app When you open it app.slack.com Messages hub web app When you open it bsky.app Bluesky post links When you open a post campton.live Settings › Help & Feedback › About Lens: the founder's website Only when you click the campton.live button camptonsworld.github.io Lens website When you click chat.google.com Messages hub web app When you open it claude.ai Open Claude When you click code.claude.com Connect Claude: Claude Code docs and Anthropic's policy on Claude plans When you click console.anthropic.com Get a Claude API key When you click console.groq.com Get a Groq API key When you click console.mistral.ai Get a Mistral API key When you click developer.spotify.com Make a Spotify app ID When you click discord.com Messages hub web app When you open it duckduckgo.com S",
+   "text": "Host What When --- --- --- aistudio.google.com Get a Google Gemini API key When you click app.element.io Messages hub web app When you open it app.slack.com Messages hub web app When you open it bsky.app Bluesky post links When you open a post campton.live Settings › Help & Feedback › About Lens: the founder's website Only when you click the campton.live button camptonsworld.github.io Lens website When you click chat.google.com Messages hub web app When you open it claude.ai Open Claude When you click code.claude.com Connect Claude: Claude Code docs and Anthropic's policy on Claude plans When you click console.anthropic.com Get a Claude API key When you click console.groq.com Get a Groq API key When you click console.mistral.ai Get a Mistral API key When you click developer.mozilla.org !bang shortcuts in the Lens Browser address bar (\"!yt cats\") Only when you type that bang and press Ent",
    "path": [
     "Docs",
     "Every network address in Lens",
@@ -18844,6 +18936,714 @@
    "source": "docs/pet.md"
   },
   {
+   "id": "feature.dock",
+   "kind": "feature",
+   "title": "Dock",
+   "text": "Your pinned and running apps along one edge, one per display, in 9 styles and 24 finishes. Always on. Its gear opens Settings joined to the Dock.",
+   "path": [
+    "Lens",
+    "Dock"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "dock"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.topbar",
+   "kind": "feature",
+   "title": "Top Bar",
+   "text": "The Lens orb, the clock, your modules and the notifications bell across the top. Always on (you can hide it in Settings › Dock & Bar).",
+   "path": [
+    "Lens",
+    "Top Bar"
+   ],
+   "target": {
+    "surface": "topbar",
+    "anchor": "topbar"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.orb",
+   "kind": "feature",
+   "title": "Lens orb",
+   "text": "Click it for Lens Browser, right-click it for the Lens menu. Far left of the Top Bar.",
+   "path": [
+    "Lens",
+    "Lens orb"
+   ],
+   "target": {
+    "surface": "topbar",
+    "anchor": "topbar.orb"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.dashboard",
+   "kind": "feature",
+   "title": "Dashboard",
+   "text": "A full-screen home with Ask Lens, the time, your widgets, every app and the Lens Store. Type /dashboard in Lens Command. Or turn on Orb opens Home in Settings, then click the Lens orb.",
+   "path": [
+    "Lens",
+    "Dashboard"
+   ],
+   "target": {
+    "surface": "dashboard",
+    "anchor": "dashboard.ask"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.lensmenu",
+   "kind": "feature",
+   "title": "Lens menu",
+   "text": "About Lens, Settings, Lens Store, Force quit, Sleep, Restart, Shut down, Lock and Sign out. Right-click the Lens orb.",
+   "path": [
+    "Lens",
+    "Lens menu"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/DASHBOARD.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.quicksettings",
+   "kind": "feature",
+   "title": "Quick settings",
+   "text": "Wi-Fi, Bluetooth, volume, brightness and night light in one pop-out. Rest the pointer on Volume or the gear in the Top Bar, or click them.",
+   "path": [
+    "Lens",
+    "Quick settings"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "quick"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.notifications",
+   "kind": "feature",
+   "title": "Notifications",
+   "text": "Lens's notification centre and Do not disturb. The bell in the Top Bar.",
+   "path": [
+    "Lens",
+    "Notifications"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "focus"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.settings",
+   "kind": "feature",
+   "title": "Settings",
+   "text": "Every Lens option in one window, grouped in pages on the left, with a search box. The Dock's gear, the Lens menu, or the Top Bar gear.",
+   "path": [
+    "Lens",
+    "Settings"
+   ],
+   "target": {
+    "surface": "settings",
+    "anchor": "settings.help"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.windows-settings",
+   "kind": "feature",
+   "title": "Windows settings pages",
+   "text": "Display, sound, network, power, apps, time, accessibility, gaming and tasks, the Windows options you use most, inside Settings. Settings, the System group.",
+   "path": [
+    "Lens",
+    "Windows settings pages"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "display"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.guide",
+   "kind": "feature",
+   "title": "Guide",
+   "text": "Ask how to do anything. Show me opens the place and points at the control; lessons and tours walk you through. The ? at the top of Settings.",
+   "path": [
+    "Lens",
+    "Guide"
+   ],
+   "target": {
+    "surface": "guide",
+    "anchor": "guide"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.palette",
+   "kind": "feature",
+   "title": "Palette",
+   "text": "Search that finds apps first, then files, settings and actions. Alt+Space.",
+   "path": [
+    "Lens",
+    "Palette"
+   ],
+   "target": {
+    "surface": "palette",
+    "anchor": "palette"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.launcher",
+   "kind": "feature",
+   "title": "Launcher, Overview",
+   "text": "A Win-key launcher and an Alt+Tab overview of your windows. Turn them on in Settings › Windows & Keys.",
+   "path": [
+    "Lens",
+    "Launcher, Overview"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/features/windows-styling.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.command",
+   "kind": "feature",
+   "title": "Lens Command",
+   "text": "Type what you want done: open apps, change settings, /report, /feedback, /backdrop, /wallpaper, /dashboard. Ctrl+Alt+Space (turn it on in Settings › Windows & Keys).",
+   "path": [
+    "Lens",
+    "Lens Command"
+   ],
+   "target": {
+    "surface": "command",
+    "anchor": "command"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.shelf",
+   "kind": "feature",
+   "title": "Shelf",
+   "text": "Clipboard history and a drop shelf on the screen edge. Inside Lens Command, or the tab on the screen edge.",
+   "path": [
+    "Lens",
+    "Shelf"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/SHELF.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.lensmagic",
+   "kind": "feature",
+   "title": "Lens Magic",
+   "text": "Ask Lens anything, run routines and skills, and make your desktop with any model, local by default. Ask Lens on the Dashboard, the Lens menu, its shortcut, or Lens Browser.",
+   "path": [
+    "Lens",
+    "Lens Magic"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.magicmenu",
+   "kind": "feature",
+   "title": "Magic menu",
+   "text": "Lens Magic for whatever is under the pointer. Ctrl+Alt+Q.",
+   "path": [
+    "Lens",
+    "Magic menu"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/MAGIC.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.selectionbar",
+   "kind": "feature",
+   "title": "Selection bar, Magic Search",
+   "text": "Actions on text you select: explain, rewrite, search. Off by default: Settings › Lens Magic › Selection bar.",
+   "path": [
+    "Lens",
+    "Selection bar, Magic Search"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/MAGIC.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.magicstart",
+   "kind": "feature",
+   "title": "Magic Start",
+   "text": "A Start button that opens Lens Magic first. Off by default: Settings › Lens Magic.",
+   "path": [
+    "Lens",
+    "Magic Start"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/LENS_MAGIC.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.voice",
+   "kind": "feature",
+   "title": "Voice",
+   "text": "Local dictation and voice commands; push-to-talk on Right Ctrl. Off by default: Settings › Lens Magic › Voice.",
+   "path": [
+    "Lens",
+    "Voice"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/VOICE.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.snip",
+   "kind": "feature",
+   "title": "Lens Snip",
+   "text": "Snip any part of the screen, mark it up, copy or save it; can replace Snipping Tool. Ctrl+Alt+X, or a one-key snip you pick (Home, End, Print Screen).",
+   "path": [
+    "Lens",
+    "Lens Snip"
+   ],
+   "target": {
+    "surface": "settings",
+    "anchor": "snip-card"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.browser",
+   "kind": "feature",
+   "title": "Lens Browser",
+   "text": "A calm browser that's part of your desktop: Lens home, mini player, site buttons, and Ask Lens about any page. The first Dock pin, the Start menu or the desktop shortcut.",
+   "path": [
+    "Lens",
+    "Lens Browser"
+   ],
+   "target": {
+    "surface": "browser",
+    "anchor": "browser"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.widgets",
+   "kind": "feature",
+   "title": "Widgets",
+   "text": "A widget drawer, plus desk widgets such as the calendar clock at the top left. Ctrl+Alt+W, or the Dashboard's Widgets.",
+   "path": [
+    "Lens",
+    "Widgets"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/features/desktop-widgets.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.desktop",
+   "kind": "feature",
+   "title": "Desktop drawer, Organise",
+   "text": "Your desktop items by type or group, and a one-tap tidy with a preview and Undo. The tab on the desktop.",
+   "path": [
+    "Lens",
+    "Desktop drawer, Organise"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "sessions"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.deskrow",
+   "kind": "feature",
+   "title": "Desktop row",
+   "text": "Your desktop as one row at the top left: Folders, Apps, Images, Documents, Other. No file moves. Off by default: setup › Make your desktop, the Desktop drawer, or Organise.",
+   "path": [
+    "Lens",
+    "Desktop row"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/features/desktop-organise.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.themes",
+   "kind": "feature",
+   "title": "Themes",
+   "text": "21 theme packs, theme looks, accents and a day and night schedule. Settings › Appearance.",
+   "path": [
+    "Lens",
+    "Themes"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "theme"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.backdrop",
+   "kind": "feature",
+   "title": "Backdrop Lab",
+   "text": "The one animated desktop, with presets you can tune. Settings › Appearance › Creator, or /backdrop.",
+   "path": [
+    "Lens",
+    "Backdrop Lab"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/BACKDROP_LAB.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.wallpaper",
+   "kind": "feature",
+   "title": "Wallpaper",
+   "text": "Pictures on every screen, and a switcher. Settings › Appearance › Customise, or /wallpaper.",
+   "path": [
+    "Lens",
+    "Wallpaper"
+   ],
+   "target": {
+    "surface": "wallpaper",
+    "anchor": "wallpaper"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.pointers",
+   "kind": "feature",
+   "title": "Pointers",
+   "text": "Cursor sets and a pointer spotlight (Ctrl+Shift+F8). Settings › Appearance › Mouse pointer.",
+   "path": [
+    "Lens",
+    "Pointers"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/CURSORS.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.windowstyling",
+   "kind": "feature",
+   "title": "Window styling",
+   "text": "Window buttons, focus dim, borders and per-app rules; hold the green button to size a window. Settings › Windows & Keys › Window styling.",
+   "path": [
+    "Lens",
+    "Window styling"
+   ],
+   "target": {
+    "surface": "settings",
+    "anchor": "window-apps-card"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.windows",
+   "kind": "feature",
+   "title": "Tiling, workspaces, Alt+drag, hot corners, summon keys",
+   "text": "Snap, tile and move windows, switch workspaces, and summon apps by key. Settings › Windows & Keys.",
+   "path": [
+    "Lens",
+    "Tiling, workspaces, Alt+drag, hot corners, summon keys"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "system"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.music",
+   "kind": "feature",
+   "title": "Lens Music",
+   "text": "Now playing, lyrics, Spotify and an equaliser. Settings › Music, or the now playing window.",
+   "path": [
+    "Lens",
+    "Lens Music"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "music"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.chat",
+   "kind": "feature",
+   "title": "Lens Chat",
+   "text": "Talk to people and to your own named characters, each with a face and personality. Launcher › Lens Chat.",
+   "path": [
+    "Lens",
+    "Lens Chat"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/LENS_CHAT_AGENTS.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.feeds",
+   "kind": "feature",
+   "title": "Feeds",
+   "text": "The sites and channels you follow, in one calm reader. Launcher › Feeds, or the Dashboard.",
+   "path": [
+    "Lens",
+    "Feeds"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/FEEDS.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.mobile",
+   "kind": "feature",
+   "title": "Lens Mobile",
+   "text": "Your PC from your phone by QR: live desktop, chat with Lens, and a remote. Settings › Lens Mobile.",
+   "path": [
+    "Lens",
+    "Lens Mobile"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "mobile"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.gestures",
+   "kind": "feature",
+   "title": "Camera gestures",
+   "text": "Open palm wakes, swipe for desktops, pinch to play, pinch and slide for volume, point to ask Lens. Off by default: Settings › Lens Mobile › Camera gestures.",
+   "path": [
+    "Lens",
+    "Camera gestures"
+   ],
+   "target": {
+    "surface": "settings",
+    "anchor": "mobile.gestures"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.arcade",
+   "kind": "feature",
+   "title": "Lens Arcade",
+   "text": "Three small games. Settings › Lens Mobile, or Lens Apps › Games.",
+   "path": [
+    "Lens",
+    "Lens Arcade"
+   ],
+   "target": {
+    "surface": "settings",
+    "anchor": "mobile.arcade"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.pets",
+   "kind": "feature",
+   "title": "Desktop pet",
+   "text": "A pixel pet on your desktop that shows what Lens Magic is doing; make your own in the Pet maker. Settings › Pets; click the pet for its menu.",
+   "path": [
+    "Lens",
+    "Desktop pet"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "pets"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.store",
+   "kind": "feature",
+   "title": "Lens Apps",
+   "text": "The Lens Store: apps for your PC, plugins for Lens, games, wallpapers, themes and your library. Settings › Lens Apps, the Dashboard's Store, or Lens Browser.",
+   "path": [
+    "Lens",
+    "Lens Apps"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "store"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.cleaner",
+   "kind": "feature",
+   "title": "Lens Cleaner",
+   "text": "Free up space: moves clutter to the Recycle Bin, never deletes outright. Settings › Storage.",
+   "path": [
+    "Lens",
+    "Lens Cleaner"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "storage"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.coreapps",
+   "kind": "feature",
+   "title": "Core apps",
+   "text": "Monitor, Startup, Timer, Calculator, Color, Notes, Power, Network and Clipboard, built in. Lens Command, the Dashboard's Apps, or voice.",
+   "path": [
+    "Lens",
+    "Core apps"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/CORE_APPS.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.updates",
+   "kind": "feature",
+   "title": "Updates",
+   "text": "Restart to update when a new build is ready, and pick your update channel. The Update pill in the Top Bar, or Settings › Update.",
+   "path": [
+    "Lens",
+    "Updates"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "update"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.help",
+   "kind": "feature",
+   "title": "Help & Feedback",
+   "text": "Report a bug, send feedback, export logs and remove all Lens changes. Settings › Help & Feedback, or /report in Lens Command.",
+   "path": [
+    "Lens",
+    "Help & Feedback"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "about"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.setup",
+   "kind": "feature",
+   "title": "Setup",
+   "text": "The first run: Make your desktop, one idea per screen, Skip always there. The first time Lens starts, or Settings › Help & Feedback › Setup.",
+   "path": [
+    "Lens",
+    "Setup"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/SETUP.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.testerhub",
+   "kind": "feature",
+   "title": "Tester Hub",
+   "text": "What's new, a test checklist, a session log and a report with personal details removed. The tray, or Settings › Help & Feedback.",
+   "path": [
+    "Lens",
+    "Tester Hub"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/TESTER_HUB.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "lesson.dashboard-tour",
+   "kind": "lesson",
+   "title": "A tour of your Dashboard",
+   "text": "Ask Lens, widgets, apps and the Lens Store. Ask Lens anything. Your widgets. Your apps. Everything on one rail. Lens Browser and Settings",
+   "path": [
+    "Guide",
+    "Tours",
+    "A tour of your Dashboard"
+   ],
+   "target": {
+    "surface": "lesson",
+    "lesson": "dashboard-tour"
+   },
+   "source": "guide/00-dashboard-tour.md"
+  },
+  {
+   "id": "lesson.desktop-tour",
+   "kind": "lesson",
+   "title": "A tour of your desktop",
+   "text": "The Lens orb, Quick settings, the Dock and Settings. The Lens orb. Quick settings. Your Dock. Search from the Dock. Settings",
+   "path": [
+    "Guide",
+    "Tours",
+    "A tour of your desktop"
+   ],
+   "target": {
+    "surface": "lesson",
+    "lesson": "desktop-tour"
+   },
+   "source": "guide/00-desktop-tour.md"
+  },
+  {
+   "id": "lesson.settings-tour",
+   "kind": "lesson",
+   "title": "A tour of Settings",
+   "text": "Where the main pages are, and how to ask the Guide. Quick settings first. Make it yours. The Dock and Top Bar. Lens Magic. Ask the Guide",
+   "path": [
+    "Guide",
+    "Tours",
+    "A tour of Settings"
+   ],
+   "target": {
+    "surface": "lesson",
+    "lesson": "settings-tour"
+   },
+   "source": "guide/00-settings-tour.md"
+  },
+  {
    "id": "lesson.first-five-minutes",
    "kind": "lesson",
    "title": "First 5 minutes with Lens",
@@ -19054,6 +19854,135 @@
  ],
  "lessons": [
   {
+   "id": "dashboard-tour",
+   "title": "A tour of your Dashboard",
+   "summary": "Ask Lens, widgets, apps and the Lens Store.",
+   "minutes": 1,
+   "order": 99,
+   "requires": null,
+   "requiresNote": null,
+   "tour": "dashboard",
+   "steps": [
+    {
+     "n": 1,
+     "title": "Ask Lens anything",
+     "text": "Type a question or a job, like \"tidy my desktop\" or \"what's using my space?\". Lens answers here or opens the right place.",
+     "anchor": "dashboard.ask"
+    },
+    {
+     "n": 2,
+     "title": "Your widgets",
+     "text": "Today, now playing, the clock, notes and more. Add widgets brings in others from the Lens Store.",
+     "anchor": "dashboard.widgets"
+    },
+    {
+     "n": 3,
+     "title": "Your apps",
+     "text": "The apps you open most, with their own icons. All apps shows the rest, and Find an app searches them.",
+     "anchor": "dashboard.apps"
+    },
+    {
+     "n": 4,
+     "title": "Everything on one rail",
+     "text": "Home, Apps, Widgets and the Lens Store. The store has apps, plugins, games, wallpapers and themes.",
+     "anchor": "dashboard.rail"
+    },
+    {
+     "n": 5,
+     "title": "Lens Browser and Settings",
+     "text": "Both sit at the foot of the rail, one click away from anywhere here.",
+     "anchor": "dashboard.foot"
+    }
+   ],
+   "source": "guide/00-dashboard-tour.md"
+  },
+  {
+   "id": "desktop-tour",
+   "title": "A tour of your desktop",
+   "summary": "The Lens orb, Quick settings, the Dock and Settings.",
+   "minutes": 1,
+   "order": 99,
+   "requires": null,
+   "requiresNote": null,
+   "tour": "desktop",
+   "steps": [
+    {
+     "n": 1,
+     "title": "The Lens orb",
+     "text": "Click it for Lens Browser. Right-click it for the Lens menu: Settings, the Lens Store, Sleep, Restart and more.",
+     "anchor": "topbar.orb"
+    },
+    {
+     "n": 2,
+     "title": "Quick settings",
+     "text": "Notifications, Wi-Fi and volume. Rest the pointer on Volume or the gear and Quick settings opens.",
+     "anchor": "topbar.quick"
+    },
+    {
+     "n": 3,
+     "title": "Your Dock",
+     "text": "Your apps, pinned and running. Right-click an app for more, and drag to reorder.",
+     "anchor": "dock"
+    },
+    {
+     "n": 4,
+     "title": "Search from the Dock",
+     "text": "Type an app, a file or a question. Alt+Space opens the same search from anywhere.",
+     "anchor": "dock.search"
+    },
+    {
+     "n": 5,
+     "title": "Settings",
+     "text": "Every option lives here. The ? at the top opens the Guide. Ask it how to do anything.",
+     "anchor": "dock.settings"
+    }
+   ],
+   "source": "guide/00-desktop-tour.md"
+  },
+  {
+   "id": "settings-tour",
+   "title": "A tour of Settings",
+   "summary": "Where the main pages are, and how to ask the Guide.",
+   "minutes": 1,
+   "order": 99,
+   "requires": null,
+   "requiresNote": null,
+   "tour": "settings",
+   "steps": [
+    {
+     "n": 1,
+     "title": "Quick settings first",
+     "text": "Wi-Fi, sound, brightness and the switches you reach for most.",
+     "anchor": "settings.nav.quick"
+    },
+    {
+     "n": 2,
+     "title": "Make it yours",
+     "text": "Themes, accents, wallpaper and the mouse pointer.",
+     "anchor": "settings.nav.appearance"
+    },
+    {
+     "n": 3,
+     "title": "The Dock and Top Bar",
+     "text": "Style, finish, size and what shows in the Top Bar.",
+     "anchor": "settings.nav.dock"
+    },
+    {
+     "n": 4,
+     "title": "Lens Magic",
+     "text": "Pick the AI Lens uses, on this PC or in the cloud.",
+     "anchor": "settings.nav.ai"
+    },
+    {
+     "n": 5,
+     "title": "Ask the Guide",
+     "text": "Ask how to do anything. Show me opens the place and points at the control.",
+     "anchor": "settings.help"
+    }
+   ],
+   "source": "guide/00-settings-tour.md"
+  },
+  {
    "id": "first-five-minutes",
    "title": "First 5 minutes with Lens",
    "summary": "Find your way around: Settings, the dock, the top bar and how to get back to normal Windows.",
@@ -19061,6 +19990,7 @@
    "order": 1,
    "requires": null,
    "requiresNote": null,
+   "tour": null,
    "steps": [
     {
      "n": 1,
@@ -19127,6 +20057,7 @@
    "order": 2,
    "requires": null,
    "requiresNote": null,
+   "tour": null,
    "steps": [
     {
      "n": 1,
@@ -19186,6 +20117,7 @@
    "order": 3,
    "requires": null,
    "requiresNote": null,
+   "tour": null,
    "steps": [
     {
      "n": 1,
@@ -19253,6 +20185,7 @@
    "order": 4,
    "requires": null,
    "requiresNote": null,
+   "tour": null,
    "steps": [
     {
      "n": 1,
@@ -19292,6 +20225,7 @@
    "order": 5,
    "requires": null,
    "requiresNote": null,
+   "tour": null,
    "steps": [
     {
      "n": 1,
@@ -19355,6 +20289,7 @@
    "order": 6,
    "requires": null,
    "requiresNote": null,
+   "tour": null,
    "steps": [
     {
      "n": 1,
@@ -19395,6 +20330,7 @@
    "order": 7,
    "requires": "config.voice exists",
    "requiresNote": "Voice control isn't in this build yet. This lesson unlocks when it lands.",
+   "tour": null,
    "steps": [
     {
      "n": 1,
@@ -19431,6 +20367,7 @@
    "order": 8,
    "requires": null,
    "requiresNote": null,
+   "tour": null,
    "steps": [
     {
      "n": 1,
@@ -19491,6 +20428,7 @@
    "order": 9,
    "requires": null,
    "requiresNote": null,
+   "tour": null,
    "steps": [
     {
      "n": 1,
@@ -19545,6 +20483,7 @@
    "order": 10,
    "requires": null,
    "requiresNote": null,
+   "tour": null,
    "steps": [
     {
      "n": 1,
@@ -19588,6 +20527,7 @@
    "order": 11,
    "requires": null,
    "requiresNote": null,
+   "tour": null,
    "steps": [
     {
      "n": 1,
@@ -19649,6 +20589,7 @@
    "order": 12,
    "requires": null,
    "requiresNote": null,
+   "tour": null,
    "steps": [
     {
      "n": 1,
@@ -19711,6 +20652,7 @@
    "order": 13,
    "requires": "config.mobile exists",
    "requiresNote": "Lens Mobile isn't in this build yet. This lesson unlocks when it lands.",
+   "tour": null,
    "steps": [
     {
      "n": 1,

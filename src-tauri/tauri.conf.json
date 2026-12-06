@@ -395,6 +395,7 @@
       },
       {
         "label": "voicehud",
+        "create": false,
         "url": "index.html?surface=voicehud",
         "transparent": true,
         "decorations": false,
@@ -409,6 +410,7 @@
       },
       {
         "label": "conversation",
+        "create": false,
         "url": "index.html?surface=conversation",
         "title": "Lens",
         "transparent": true,
@@ -423,6 +425,7 @@
       },
       {
         "label": "approval",
+        "create": false,
         "url": "index.html?surface=approval",
         "title": "Lens: Needs your OK",
         "width": 520,
@@ -438,6 +441,7 @@
       },
       {
         "label": "nowplaying",
+        "create": false,
         "url": "index.html?surface=nowplaying",
         "title": "Now Playing",
         "width": 1280,
@@ -452,6 +456,7 @@
       },
       {
         "label": "apps",
+        "create": false,
         "url": "index.html?surface=apps",
         "title": "Lens Apps",
         "width": 1040,
@@ -547,11 +552,27 @@
         "create": false
       },
       {
+        "label": "lensmenu",
+        "title": "Lens menu",
+        "url": "index.html?surface=lensmenu",
+        "width": 248,
+        "height": 364,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": false,
+        "shadow": false,
+        "visible": false,
+        "focus": true,
+        "create": false
+      },
+      {
         "label": "dashboard",
         "title": "Lens Dashboard",
         "url": "index.html?surface=dashboard",
-        "width": 440,
-        "height": 720,
+        "width": 1440,
+        "height": 900,
         "decorations": false,
         "transparent": true,
         "alwaysOnTop": true,
@@ -610,6 +631,22 @@
         "shadow": false,
         "visible": false,
         "focus": false,
+        "create": false
+      },
+      {
+        "label": "tour",
+        "title": "Lens tour",
+        "url": "index.html?surface=tour",
+        "width": 1280,
+        "height": 720,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": false,
+        "shadow": false,
+        "visible": false,
+        "focus": true,
         "create": false
       },
       {

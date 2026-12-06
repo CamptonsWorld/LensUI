@@ -3,6 +3,8 @@
 pub(crate) mod theme;
 pub(crate) mod thumbdesk;
 pub(crate) mod dashboard;
+pub(crate) mod lens_menu;
+pub(crate) mod guide_tour;
 pub(crate) mod mobile;
 pub(crate) mod desktop_widgets;
 pub(crate) mod desktop_organise;
@@ -27,6 +29,7 @@ pub(crate) mod rules;
 pub(crate) mod ai;
 pub(crate) mod bridge;
 pub(crate) mod browser;
+pub(crate) mod browser_menu;
 pub(crate) mod feeds;
 pub(crate) mod messages;
 pub(crate) mod media;

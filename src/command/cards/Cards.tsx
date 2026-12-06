@@ -131,8 +131,8 @@ export function ThreadCard({ item, h, latest }: { item: ThreadItem; h: CardHandl
           <dl className="ct-args">
             {Object.entries(p.args).slice(0, 4).map(([k, v]) => (
               <React.Fragment key={k}>
-                <dt>{k}</dt>
-                <dd>{typeof v === "string" ? v : JSON.stringify(v)}</dd>
+                <dt>{argLabel(k)}</dt>
+                <dd>{argValue(v)}</dd>
               </React.Fragment>
             ))}
           </dl>
@@ -208,4 +208,18 @@ export function ThreadCard({ item, h, latest }: { item: ThreadItem; h: CardHandl
       );
     }
   }
+}
+
+/** "hide_dock_badges" → "Hide dock badges", "dnd" → "Do not disturb": names people read on the card. */
+export function argLabel(key: string): string {
+  if (/^dnd$/i.test(key)) return "Do not disturb";
+  const words = key.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").trim().toLowerCase();
+  return words ? words[0].toUpperCase() + words.slice(1) : key;
+}
+
+/** true/false read as Yes/No; anything else as itself. */
+export function argValue(v: unknown): string {
+  if (typeof v === "string") return v;
+  if (typeof v === "boolean") return v ? "Yes" : "No";
+  return JSON.stringify(v);
 }

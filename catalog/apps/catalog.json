@@ -1538,12 +1538,17 @@
       },
       "media": {
         "icon": "https://raw.githubusercontent.com/toeverything/AFFiNE/577ae12b51a9d617c7e82b7265baf7eaf67dd21c/packages/frontend/apps/electron/resources/icons/icon_beta_512x512.png",
-        "screenshots": [],
+        "screenshots": [
+          "https://affine.pro/overview/Write.jpg",
+          "https://affine.pro/overview/Draw.jpg",
+          "https://affine.pro/overview/Plan.jpg"
+        ],
         "loop": null,
-        "credit": "github.com/toeverything/AFFiNE",
+        "credit": "affine.pro",
         "sourceUrl": "https://github.com/toeverything/AFFiNE",
-        "noMedia": "Screenshots live on affine.pro, not in the repo; Lens shows the icon on a tinted backdrop.",
-        "iconPlate": false
+        "noMedia": null,
+        "iconPlate": false,
+        "listing": "https://raw.githubusercontent.com/toeverything/AFFiNE/6a1f61acc90ef501059d00257b92617a48132519/packages/frontend/apps/electron/resources/affine.metainfo.xml"
       },
       "integration": {
         "fileTypes": [
@@ -1610,11 +1615,13 @@
       },
       "media": {
         "icon": "https://raw.githubusercontent.com/AppFlowy-IO/AppFlowy/8fcee27d9bd93aad4ee0191d5d8d915d6a9a4e93/frontend/appflowy_flutter/android/app/src/main/ic_launcher-playstore.png",
-        "screenshots": [],
+        "screenshots": [
+          "https://raw.githubusercontent.com/AppFlowy-IO/AppFlowy/8fcee27d9bd93aad4ee0191d5d8d915d6a9a4e93/doc/imgs/welcome.png"
+        ],
         "loop": null,
         "credit": "github.com/AppFlowy-IO/AppFlowy",
         "sourceUrl": "https://github.com/AppFlowy-IO/AppFlowy",
-        "noMedia": "Screenshots live on appflowy.com, not in the repo; Lens shows the icon on a tinted backdrop.",
+        "noMedia": null,
         "iconPlate": false
       },
       "integration": {
@@ -1768,12 +1775,17 @@
       },
       "media": {
         "icon": "https://raw.githubusercontent.com/LibreOffice/core/1e7013b89993be78a2e853b6247ea365a4d150b0/sysui/desktop/icons/hicolor/512x512/apps/main.png",
-        "screenshots": [],
+        "screenshots": [
+          "https://hub.libreoffice.org/screenshots/writer-01.png",
+          "https://hub.libreoffice.org/screenshots/calc-01.png",
+          "https://hub.libreoffice.org/screenshots/impress-01.png"
+        ],
         "loop": null,
-        "credit": "github.com/LibreOffice/core",
+        "credit": "hub.libreoffice.org",
         "sourceUrl": "https://github.com/LibreOffice/core",
-        "noMedia": "Screenshots live on www.libreoffice.org, not in the repo; Lens shows the icon on a tinted backdrop.",
-        "iconPlate": false
+        "noMedia": null,
+        "iconPlate": false,
+        "listing": "https://raw.githubusercontent.com/LibreOffice/core/d5c36526e8cd74b16bcb9964d3ecd69d13b9e32a/sysui/desktop/appstream-appdata/libreoffice-writer.appdata.xml"
       },
       "integration": {
         "fileTypes": [
@@ -1919,12 +1931,17 @@
       },
       "media": {
         "icon": "https://raw.githubusercontent.com/KDE/krita/97e66843f3b4742ddddd020c8824be980f03f6d6/krita/pics/branding/default/512-apps-krita.png",
-        "screenshots": [],
+        "screenshots": [
+          "https://cdn.kde.org/screenshots/krita/welcomepage.png",
+          "https://cdn.kde.org/screenshots/krita/brush_editor.png",
+          "https://cdn.kde.org/screenshots/krita/animation.png"
+        ],
         "loop": null,
-        "credit": "github.com/KDE/krita",
+        "credit": "cdn.kde.org",
         "sourceUrl": "https://github.com/KDE/krita",
-        "noMedia": "Screenshots live on krita.org, not in the repo; Lens shows the icon on a tinted backdrop.",
-        "iconPlate": false
+        "noMedia": null,
+        "iconPlate": false,
+        "listing": "https://raw.githubusercontent.com/KDE/krita/4422e28d6c2034bb6fe9d6af5ddb57058e15eb58/krita/org.kde.krita.appdata.xml"
       },
       "integration": {
         "fileTypes": [
@@ -2070,12 +2087,17 @@
       },
       "media": {
         "icon": "https://raw.githubusercontent.com/blender/blender/20a0565aa86c7ba6ab1e9537675a0cd8529337ef/release/freedesktop/icons/scalable/apps/blender.svg",
-        "screenshots": [],
+        "screenshots": [
+          "https://download.blender.org/demo/screenshots/blender_screenshot_1.jpg",
+          "https://download.blender.org/demo/screenshots/blender_screenshot_2.jpg",
+          "https://download.blender.org/demo/screenshots/blender_screenshot_3.jpg"
+        ],
         "loop": null,
-        "credit": "github.com/blender/blender",
+        "credit": "download.blender.org",
         "sourceUrl": "https://github.com/blender/blender",
-        "noMedia": "Screenshots live on www.blender.org, not in the repo; Lens shows the icon on a tinted backdrop.",
-        "iconPlate": false
+        "noMedia": null,
+        "iconPlate": false,
+        "listing": "https://raw.githubusercontent.com/blender/blender/11c62232b478e25363b1a8a4246ec718fedbd78a/release/freedesktop/org.blender.Blender.metainfo.xml"
       },
       "integration": {
         "fileTypes": [
@@ -2146,12 +2168,17 @@
       },
       "media": {
         "icon": "https://raw.githubusercontent.com/KDE/kdenlive/05d605f56175a86109c59a4d390d060d863bdcfe/data/icons/512-apps-kdenlive.png",
-        "screenshots": [],
+        "screenshots": [
+          "https://cdn.kde.org/screenshots/kdenlive/k1.png",
+          "https://cdn.kde.org/screenshots/kdenlive/k2.png",
+          "https://cdn.kde.org/screenshots/kdenlive/k4.png"
+        ],
         "loop": null,
-        "credit": "github.com/KDE/kdenlive",
+        "credit": "cdn.kde.org",
         "sourceUrl": "https://github.com/KDE/kdenlive",
-        "noMedia": "Screenshots live on kdenlive.org, not in the repo; Lens shows the icon on a tinted backdrop.",
-        "iconPlate": false
+        "noMedia": null,
+        "iconPlate": false,
+        "listing": "https://raw.githubusercontent.com/KDE/kdenlive/db79bc71c6a7a82f3a8ffe08269abf9be1170190/data/org.kde.kdenlive.appdata.xml"
       },
       "integration": {
         "fileTypes": [
@@ -2220,12 +2247,17 @@
       },
       "media": {
         "icon": "https://raw.githubusercontent.com/mltframework/shotcut/2eba56a72af3b7806876f2a2956cfff789db1468/icons/shotcut-logo-320x320.png",
-        "screenshots": [],
+        "screenshots": [
+          "https://www.shotcut.org/assets/img/editing-group.jpg",
+          "https://www.shotcut.org/assets/img/waveforms.png",
+          "https://www.shotcut.org/assets/img/shotcut_mac_monitor.png"
+        ],
         "loop": null,
-        "credit": "github.com/mltframework/shotcut",
+        "credit": "shotcut.org",
         "sourceUrl": "https://github.com/mltframework/shotcut",
-        "noMedia": "Screenshots live on shotcut.org, not in the repo; Lens shows the icon on a tinted backdrop.",
-        "iconPlate": false
+        "noMedia": null,
+        "iconPlate": false,
+        "listing": "https://raw.githubusercontent.com/mltframework/shotcut/bdf31cfb8684b77ac07185d523d9ca51cfd89403/packaging/linux/org.shotcut.Shotcut.metainfo.xml.in"
       },
       "integration": {
         "fileTypes": [
@@ -2296,12 +2328,15 @@
       },
       "media": {
         "icon": "https://raw.githubusercontent.com/obsproject/obs-studio/0c790bd0151fb9f574867e025ecf57e6eedc58e2/frontend/cmake/linux/icons/obs-logo-512.png",
-        "screenshots": [],
+        "screenshots": [
+          "https://obsproject.com/assets/images/OBSDemoApp301Flathub.png"
+        ],
         "loop": null,
-        "credit": "github.com/obsproject/obs-studio",
+        "credit": "obsproject.com",
         "sourceUrl": "https://github.com/obsproject/obs-studio",
-        "noMedia": "Screenshots live on obsproject.com, not in the repo; Lens shows the icon on a tinted backdrop.",
-        "iconPlate": false
+        "noMedia": null,
+        "iconPlate": false,
+        "listing": "https://raw.githubusercontent.com/obsproject/obs-studio/d6101e1a8a38447f10eddc434c30f347ea827452/frontend/cmake/linux/com.obsproject.Studio.metainfo.xml.in"
       },
       "integration": {
         "fileTypes": [],
@@ -2436,12 +2471,17 @@
       },
       "media": {
         "icon": "https://raw.githubusercontent.com/darktable-org/darktable/679d594f5d93cde043703ba8ff26873d0e475905/data/pixmaps/dt_logo_128x128.png",
-        "screenshots": [],
+        "screenshots": [
+          "https://www.darktable.org/images/darktable-appdata-lighttable.jpg",
+          "https://www.darktable.org/images/darktable-appdata-darkroom1.jpg",
+          "https://www.darktable.org/images/darktable-appdata-map.jpg"
+        ],
         "loop": null,
-        "credit": "github.com/darktable-org/darktable",
+        "credit": "darktable.org",
         "sourceUrl": "https://github.com/darktable-org/darktable",
-        "noMedia": "Screenshots live on www.darktable.org, not in the repo; Lens shows the icon on a tinted backdrop.",
-        "iconPlate": false
+        "noMedia": null,
+        "iconPlate": false,
+        "listing": "https://raw.githubusercontent.com/darktable-org/darktable/c4662935333b84aa0f0bca6c0c520031c160636e/data/org.darktable.darktable.appdata.xml.in"
       },
       "integration": {
         "fileTypes": [
@@ -2512,12 +2552,16 @@
       },
       "media": {
         "icon": null,
-        "screenshots": [],
+        "screenshots": [
+          "https://user-images.githubusercontent.com/17899797/226108480-722b770e-6313-40d7-84f2-26bebb55a281.png",
+          "https://user-images.githubusercontent.com/17899797/228031796-ced0e452-fcee-4ae9-92da-b9287764ff25.png"
+        ],
         "loop": null,
-        "credit": "github.com/typst/typst",
+        "credit": "typst",
         "sourceUrl": "https://github.com/typst/typst",
         "noMedia": "The repo ships no app icon or screenshots; the logo lives on typst.app.",
-        "iconPlate": false
+        "iconPlate": false,
+        "listing": "https://raw.githubusercontent.com/typst/typst/695ff9bbe3b5f24a28e57d147338c1cfc6f967b2/README.md"
       },
       "integration": {
         "fileTypes": [
@@ -3002,12 +3046,17 @@
       },
       "media": {
         "icon": "https://raw.githubusercontent.com/zed-industries/zed/f126950f9d3b62666f97437ae5d4ccac2272c4db/crates/zed/resources/app-icon.png",
-        "screenshots": [],
+        "screenshots": [
+          "https://zed.dev/img/flatpak/flatpak-1.png",
+          "https://zed.dev/img/flatpak/flatpak-2.png",
+          "https://zed.dev/img/flatpak/flatpak-3.png"
+        ],
         "loop": null,
-        "credit": "github.com/zed-industries/zed",
+        "credit": "zed.dev",
         "sourceUrl": "https://github.com/zed-industries/zed",
-        "noMedia": "Screenshots live on zed.dev, not in the repo; Lens shows the icon on a tinted backdrop.",
-        "iconPlate": false
+        "noMedia": null,
+        "iconPlate": false,
+        "listing": "https://raw.githubusercontent.com/zed-industries/zed/c486b4eb19163ba5718b8062cf1b2926adb55fec/crates/zed/resources/flatpak/zed.metainfo.xml.in"
       },
       "integration": {
         "fileTypes": [
@@ -3078,12 +3127,15 @@
       },
       "media": {
         "icon": "https://raw.githubusercontent.com/VSCodium/vscodium/ca7f7b44b5e5c3faa663f6cdc043998f71936653/src/stable/resources/server/code-512.png",
-        "screenshots": [],
+        "screenshots": [
+          "https://www.vscodium.com/img/vscodium.png"
+        ],
         "loop": null,
-        "credit": "github.com/VSCodium/vscodium",
+        "credit": "vscodium.com",
         "sourceUrl": "https://github.com/VSCodium/vscodium",
-        "noMedia": "Screenshots live on vscodium.com, not in the repo; Lens shows the icon on a tinted backdrop.",
-        "iconPlate": false
+        "noMedia": null,
+        "iconPlate": false,
+        "listing": "https://raw.githubusercontent.com/VSCodium/vscodium/822731d026fbdad499a488542b56c96c08e9e68d/src/stable/resources/linux/code.appdata.xml"
       },
       "integration": {
         "fileTypes": [
@@ -3156,12 +3208,16 @@
       },
       "media": {
         "icon": "https://raw.githubusercontent.com/videolan/vlc/391a3bf87302769a3e45143b8a2f9961be45db0e/share/icons/256x256/vlc.png",
-        "screenshots": [],
+        "screenshots": [
+          "https://images.videolan.org/vlc/screenshots/2.0.0/vlc-2.0-poney.jpg",
+          "https://images.videolan.org/vlc/screenshots/2.0.0/vlc-2.0-gnome3-open.jpg"
+        ],
         "loop": null,
-        "credit": "github.com/videolan/vlc",
+        "credit": "images.videolan.org",
         "sourceUrl": "https://github.com/videolan/vlc",
-        "noMedia": "Screenshots live on www.videolan.org, not in the repo; Lens shows the icon on a tinted backdrop.",
-        "iconPlate": false
+        "noMedia": null,
+        "iconPlate": false,
+        "listing": "https://raw.githubusercontent.com/videolan/vlc/fc486fdfb29868409231cd4647368b956879da18/share/org.videolan.vlc.appdata.xml.in.in"
       },
       "integration": {
         "fileTypes": [
@@ -3234,12 +3290,17 @@
       },
       "media": {
         "icon": "https://raw.githubusercontent.com/HandBrake/HandBrake/bf63cdcf3b23dd3958bece421607ae6673f39add/gtk/icons/256x256/apps/fr.handbrake.ghb.png",
-        "screenshots": [],
+        "screenshots": [
+          "https://handbrake.github.io/flatpak/HandBrake_Summary_linux.png",
+          "https://handbrake.github.io/flatpak/HandBrake_Video_linux.png",
+          "https://handbrake.github.io/flatpak/HandBrake_Audio_linux.png"
+        ],
         "loop": null,
-        "credit": "github.com/HandBrake/HandBrake",
+        "credit": "handbrake.github.io",
         "sourceUrl": "https://github.com/HandBrake/HandBrake",
-        "noMedia": "Screenshots live on handbrake.fr, not in the repo; Lens shows the icon on a tinted backdrop.",
-        "iconPlate": false
+        "noMedia": null,
+        "iconPlate": false,
+        "listing": "https://raw.githubusercontent.com/HandBrake/HandBrake/6be491c5c77e4e169e2bd6c6492b06e8b61cc229/gtk/data/fr.handbrake.ghb.metainfo.xml.in.in"
       },
       "integration": {
         "fileTypes": [
@@ -3436,12 +3497,15 @@
       },
       "media": {
         "icon": "https://raw.githubusercontent.com/ShareX/ShareX/099bcb60a1c4af514f8b8b936a870492744e98fd/ShareX.HelpersLib/Resources/ShareX_Logo.png",
-        "screenshots": [],
+        "screenshots": [
+          "https://getsharex.com/img/ShareX_Screenshot.png"
+        ],
         "loop": null,
-        "credit": "github.com/ShareX/ShareX",
+        "credit": "getsharex.com",
         "sourceUrl": "https://github.com/ShareX/ShareX",
-        "noMedia": "Screenshots live on getsharex.com, not in the repo; Lens shows the icon on a tinted backdrop.",
-        "iconPlate": false
+        "noMedia": null,
+        "iconPlate": false,
+        "listing": "https://raw.githubusercontent.com/ShareX/ShareX/9a806cad31da045b8d474f406a2ddc20280a86df/README.md"
       },
       "integration": {
         "fileTypes": [],
@@ -3498,12 +3562,15 @@
       },
       "media": {
         "icon": "https://raw.githubusercontent.com/Flow-Launcher/Flow.Launcher/58b799721a343811d8c42046cb2b4d63de1b3da6/Artworks/Logo/logo512.png",
-        "screenshots": [],
+        "screenshots": [
+          "https://user-images.githubusercontent.com/6903107/207168016-85d0dd16-1f3b-4d42-9d37-0e0d5a596ead.png"
+        ],
         "loop": null,
-        "credit": "github.com/Flow-Launcher/Flow.Launcher",
+        "credit": "Flow Launcher",
         "sourceUrl": "https://github.com/Flow-Launcher/Flow.Launcher",
-        "noMedia": "Screenshots live on www.flowlauncher.com, not in the repo; Lens shows the icon on a tinted backdrop.",
-        "iconPlate": false
+        "noMedia": null,
+        "iconPlate": false,
+        "listing": "https://raw.githubusercontent.com/Flow-Launcher/Flow.Launcher/b380c65e7c86e007dfd5521aef0ab6d2c5edba08/README.md"
       },
       "integration": {
         "fileTypes": [],

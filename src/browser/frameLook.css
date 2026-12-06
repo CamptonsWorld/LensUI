@@ -1,0 +1,158 @@
+/* Lens Browser's frame in the Dock's matte Obsidian (2026-12-04, Campton): the sidebar and top row
+   use the same plate colour as the default Matte Dock (src/dock/finishes.css .df-matte), so the
+   browser and the Dock read as one material. The page area stays the site's own.
+
+   Raised keys use a solid face one step lighter than the plate, a hairline, a faint top highlight
+   and a 1 px lip below (DESIGN.md §2.1: depth from a highlight and a hairline, never glare). Kept in its own file
+   so the frame colour has one owner; it loads after Browser.css. */
+.lb-root {
+  --lb-plate: color-mix(in srgb, var(--lens-pack-elevated, #141418), rgb(var(--lens-ink, 255 255 255)) 6%);
+  --lb-key: color-mix(in srgb, var(--lb-plate), rgb(var(--lens-ink, 255 255 255)) 7%);
+  --lb-key-hover: color-mix(in srgb, var(--lb-plate), rgb(var(--lens-ink, 255 255 255)) 12%);
+  --lb-key-edge: rgb(var(--lens-ink, 255 255 255) / 0.1);
+  --lb-key-lift: inset 0 1px 0 rgb(255 255 255 / calc(0.06 + 0.04 * (1 - var(--lens-shade-k, 1)))), 0 1px 0 rgb(0 0 0 / calc(0.45 * var(--lens-shade-k, 1) + 0.06));
+  background: var(--lb-plate);
+}
+.lb-root .lb-side,
+.lb-root .lb-top { background: var(--lb-plate); }
+
+/* One seamless frame (2026-12-04, Campton's reference): the sidebar and the top row are one
+   plate with no seam between them; the page sits inside it as a rounded card. Top-row icons stay
+   bare, the full-strength ink and a heavier stroke, so they read as part of the frame. */
+.lb-root .lb-side { border-right: 0; }
+.lb-root .lb-top { border-bottom: 0; }
+/* Room to breathe (Campton's reference): a taller top row and a roomier address pill. */
+.lb-root { --lb-top: 56px; }
+.lb-root .lb-top .lb-addr { height: 34px; margin: 0 12px; padding: 0 6px 0 14px; border-radius: 12px; font-size: 14px; }
+.lb-root .lb-top .lb-addr input { font-size: 14px; }
+.lb-root .lb-top { gap: 6px; padding: 0 12px; }
+/* The page runs to the window's bottom and right edges (2026-12-05, Campton: no frame along the
+   bottom or the right). Only the corner beside the pane is rounded, and no hairline is drawn. */
+.lb-root .lb-page { margin: 0; border-radius: 0; box-shadow: none; }
+.lb-root:not(.no-side) .lb-page { border-top-left-radius: 12px; }
+.lb-root:not(.no-side).lb-side-right .lb-page { border-top-left-radius: 0; border-top-right-radius: 12px; }
+.lb-top > .lb-icon-btn { color: var(--lens-fg-strong, var(--lens-fg)); }
+.lb-top > .lb-icon-btn svg { stroke-width: 2.25; }
+.lb-top > .lb-icon-btn:disabled { opacity: 0.4; }
+
+/* Pinned tiles are firm keys: an opaque face washed by the icon's colour, a hairline, a faint top
+   highlight and a 1 px lip; pressing sinks them. */
+.lb-side .lb-htile {
+  background: color-mix(in srgb, var(--lb-tint) 14%, var(--lb-key));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--lb-tint) 24%, var(--lb-key-edge)), var(--lb-key-lift);
+  transition: background var(--lens-dur-fast, 120ms) var(--lens-ease-out, ease-out), transform var(--lens-dur-fast, 120ms) var(--lens-ease-out, ease-out);
+}
+.lb-side .lb-htile:hover { background: color-mix(in srgb, var(--lb-tint) 20%, var(--lb-key-hover)); }
+.lb-side .lb-htile.is-active { box-shadow: 0 0 0 1px color-mix(in srgb, var(--lb-tint) 50%, var(--lb-key-edge)), var(--lb-key-lift); }
+
+/* No bar at the left edge of the selected tab (Campton): the raised row is enough. */
+.lb-root .lb-side .lb-tab.is-active::before,
+.lb-root .lb-side .lb-hchat.is-active::before { display: none; }
+.lb-root .lb-side .lb-tab.is-active {
+  background: var(--lb-key);
+  box-shadow: 0 0 0 1px var(--lb-key-edge), var(--lb-key-lift);
+}
+
+/* One space: the Lens mark alone, the rest of the row is the window's grab area. */
+.lb-side.is-home .lb-hspace.is-solo { padding: 4px; gap: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .lb-side .lb-htile { transition: none; }
+}
+
+/* 2026-12-04, Campton: the pane's text was still grey. Names of tabs, chats and folders use the
+   pack's full-strength ink (white on dark, black on light); only times and counts stay a step down.
+   PR 49's footKeys.css does the same for the foot; this covers the whole pane in every layout. */
+.lb-root .lb-side {
+  --lens-fg: var(--lens-fg-strong, rgb(var(--lens-ink, 255 255 255)));
+  --lens-fg-secondary: var(--lens-fg);
+  --lens-fg-muted: color-mix(in srgb, var(--lens-fg) 78%, transparent);
+}
+.lb-root .lb-side .lb-tab-mark:not(.is-foot) { display: none; }
+/* Sleeping tabs stay readable: a small step down, not grey. */
+.lb-root .lb-side .lb-tab.is-sleeping .lb-tab-title { opacity: 0.82; }
+
+/* The foot: profile, home, store and settings as bare white icons, no plates (Campton: "outside the
+   bubbles"). Hover or the open one sits in a pressed-in well: darker than the plate, with a soft
+   inner shadow at the top. A dot on Downloads when it shows. */
+.lb-root .lb-side-foot.lb-hfoot { gap: 6px; padding-top: 8px; }
+.lb-root .lb-side-foot .lb-foot-btn {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  color: var(--lens-fg-strong, var(--lens-fg));
+  background: transparent;
+  box-shadow: none;
+}
+.lb-root .lb-side-foot .lb-foot-btn svg { stroke-width: 2.25; }
+.lb-root .lb-side-foot .lb-foot-btn:hover,
+.lb-root .lb-side-foot .lb-foot-btn.is-on {
+  background: color-mix(in srgb, var(--lb-plate), rgb(0 0 0) calc(28% * var(--lens-shade-k, 1) + 4%));
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / calc(0.45 * var(--lens-shade-k, 1) + 0.06)), inset 0 0 0 1px rgb(0 0 0 / calc(0.25 * var(--lens-shade-k, 1)));
+}
+.lb-foot-dot { position: absolute; top: 6px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--lens-accent-ui); }
+
+/* The Lens Store inside the browser: sections in the left pane, the store in the page card. */
+.lb-store { position: absolute; inset: 0; z-index: 3; overflow: auto; padding: 16px 20px; background: var(--lb-plate); }
+.lb-side-store { display: flex; flex-direction: column; gap: 6px; min-height: 0; flex: 1; animation: lb-pane-in var(--lens-dur-open, 360ms) var(--lens-ease-open, ease-out); }
+.lb-side-store .la-nav { background: transparent; border: 0; padding: 0; width: auto; }
+/* Drawn here, not with .lens-raised: it sits on the pane plate (--lb-plate), so its key colours follow the browser look, not the shell. */
+.lb-store-back {
+  all: unset;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px 0 6px;
+  border-radius: 10px;
+  font-weight: 600;
+  color: var(--lens-fg-strong, var(--lens-fg));
+  background: var(--lb-key);
+  box-shadow: 0 0 0 1px var(--lb-key-edge), var(--lb-key-lift);
+  align-self: flex-start;
+}
+.lb-store-back:hover { background: var(--lb-key-hover); }
+.lb-store-back:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring); outline-offset: 1px; }
+@keyframes lb-pane-in { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .lb-side-store { animation: none; } }
+.lb-store-fail { display: flex; gap: 8px; justify-content: center; }
+
+/* The pane's top row lines up with the top bar: same height, same centre line, 12 px cushion. */
+.lb-root .lb-side { padding-top: 0; padding-left: 10px; padding-right: 10px; }
+.lb-root .lb-side .lb-side-top { height: var(--lb-top); flex: none; padding: 0 2px; }
+
+/* New-tab widgets: the Dashboard's list as a grid of raised cards, so a few widgets read at a glance. */
+.lb-newtab-widgets .mwg-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+.lb-newtab-widgets .mwg-tile { padding: 12px; border-radius: 12px; background: var(--lb-key); box-shadow: var(--lb-key-lift); }
+.lb-newtab-widgets .lb-head-right { text-transform: none; letter-spacing: 0; }
+
+/* ---- Video review 2026-12-04 (wave 1) ---------------------------------------------------- */
+/* Inlaid fields: the address bar, the pane's "Search anything" and (new tab) the centre search
+   share one recessed well. A soft 1.5px edge and a deeper inner shade instead of a pencil line. */
+.lb-root {
+  --lb-well: rgb(0 0 0 / calc(0.3 * var(--lens-shade-k, 1) + 0.02));
+  --lb-well-edge: rgb(var(--lens-ink) / 0.08);
+  --lb-well-shade: inset 0 1px 3px rgb(0 0 0 / calc(0.42 * var(--lens-shade-k, 1))), inset 0 0 0 1.5px var(--lb-well-edge);
+}
+:root[data-scheme="light"] .lb-root { --lb-well: rgb(0 0 0 / 0.06); --lb-well-edge: rgb(0 0 0 / 0.1); --lb-well-shade: inset 0 1px 2px rgb(0 0 0 / 0.08), inset 0 0 0 1.5px var(--lb-well-edge); }
+.lb-root .lb-addr,
+.lb-root .lb-side.is-home .lb-hsearch {
+  border: 0;
+  background: var(--lb-well);
+  box-shadow: var(--lb-well-shade);
+}
+.lb-root .lb-addr.is-editing { box-shadow: var(--lb-well-shade), 0 0 0 1.5px color-mix(in srgb, var(--lens-accent-ui) 70%, transparent); }
+.lb-root .lb-addr input::placeholder,
+.lb-root .lb-side.is-home .lb-hsearch span { color: rgb(var(--lens-ink) / 0.62); font-weight: 500; }
+.lb-root .lb-addr .lb-crumbs { font-weight: 500; }
+.lb-root .lb-side.is-home .lb-hsearch { height: 36px; padding: 0 10px 0 12px; border-radius: 12px; gap: 9px; color: rgb(var(--lens-ink) / 0.62); }
+.lb-root .lb-side.is-home .lb-hsearch:hover { background: color-mix(in srgb, var(--lb-well), rgb(var(--lens-ink)) 4%); }
+.lb-root .lb-side.is-home .lb-hsearch svg { stroke-width: 2.25; }
+
+/* Pinned tiles: same keys, a little more air between them and around the group. */
+.lb-root .lb-side.is-home .lb-htiles { gap: 8px; margin: 2px 0 4px; }
+
+/* The top-left mark: a bigger orb, then the space's name as a quiet dropdown. */
+.lb-root .lb-side.is-home .lb-hspace { gap: 10px; padding: 4px 8px 4px 4px; font-size: 14px; }
+.lb-root .lb-side.is-home .lb-hspace .lb-space-name { font-weight: 600; letter-spacing: -0.005em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

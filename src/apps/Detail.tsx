@@ -4,6 +4,8 @@ import { useEffect, useRef, type CSSProperties } from "react";
 import { oops } from "../ui/oops";
 import { openLink } from "./api";
 import { Gallery } from "./Gallery";
+import { PicturePicker } from "./PicturePicker";
+import { usePicture } from "./pictures";
 import { creditFor, licenceInfo, NOT_AFFILIATED } from "./licence";
 import { LicenceChip, Pill } from "./pieces";
 import type { Catalog, CatalogApp } from "./types";
@@ -52,6 +54,7 @@ export function Detail({
   const via = app.install.method === "via" ? catalog.apps.find((a) => a.id === (app.install as { via: string }).via) : null;
   const licence = licenceInfo(app);
   const credit = creditFor(app);
+  const mine = usePicture(app.id);
 
   // The page takes focus when it opens, so Esc and Tab start here (the card that opened it is gone).
   useEffect(() => {
@@ -110,6 +113,7 @@ export function Detail({
         </div>
       </div>
       <Gallery app={app} live={live} start={shot} />
+      <PicturePicker app={app} />
       <div className="la-detail-grid">
         <section className="la-section">
           <div className="la-label">Why we picked it</div>
@@ -164,7 +168,8 @@ export function Detail({
           </dl>
           <p className="la-licence-plain">{licence.plain}</p>
           {licence.caveat && <p className="la-fine la-licence-caveat">{licence.caveat}</p>}
-          <div className="la-fine">{credit.media}</div>
+          {/* With no screenshots the picture note above already says so; one note, not two. */}
+          {!(app.media.noMedia && !mine && app.media.screenshots.length === 0 && !app.media.loop) && <div className="la-fine">{credit.media}</div>}
           <div className="la-fine">{NOT_AFFILIATED}</div>
         </section>
       </div>

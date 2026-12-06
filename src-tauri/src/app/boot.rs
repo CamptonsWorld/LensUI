@@ -17,6 +17,7 @@
 //! not taken over yet: a fast start shows no bar at all. A bar that did come up stays long enough
 //! to be read ([`hold_before_reveal`]), then fills and fades as the Dock appears.
 
+use crate::app::fastwin::FastWin as _;
 use std::sync::atomic::AtomicIsize;
 #[cfg(windows)]
 use std::sync::atomic::Ordering;
@@ -100,7 +101,7 @@ pub(crate) fn show(app: &AppHandle) {
         Ok(win) => {
             crate::app::place::set_click_through(&win, true);
             #[cfg(windows)]
-            if let Ok(h) = win.hwnd() {
+            if let Ok(h) = win.fast_hwnd() {
                 HWND_RAW.store(h.0 as isize, Ordering::SeqCst);
             }
         }

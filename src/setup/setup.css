@@ -65,7 +65,8 @@
   max-width: min(1680px, 100%);
   width: 100%;
   margin: 0 auto;
-  justify-content: center;
+  /* No justify-content: center here: on a scrolling stage it cuts off the top of a tall step.
+     .wiz-slide centres itself with margin: auto 0. */
 }
 .wiz-slide {
   display: flex;

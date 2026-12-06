@@ -172,3 +172,27 @@ select.lens-pill-input option {
     border: 1px solid ButtonText;
   }
 }
+
+/* Pane keys (DESIGN.md §4.2, Campton 2026-12-05): the look of a picked row in a left pane (the
+   Dashboard rail, Lens Browser's sidebar), used for every action button inside a page too: the
+   store's Get and Add, its Browse tiles. A solid face one step above the surface, a hairline, a
+   faint top highlight and a 1 px lip, a 10-12 px corner (not a pill), full-strength text. */
+:root {
+  --lens-key-face: color-mix(in srgb, var(--lens-bg-elevated, #18181b), rgb(var(--lens-ink, 255 255 255)) 9%);
+  --lens-key-face-hover: color-mix(in srgb, var(--lens-bg-elevated, #18181b), rgb(var(--lens-ink, 255 255 255)) 14%);
+  --lens-key-edge: rgb(var(--lens-ink, 255 255 255) / 0.11);
+  --lens-key-lift: inset 0 1px 0 rgb(255 255 255 / calc(0.06 + 0.04 * (1 - var(--lens-shade-k, 1)))), 0 1px 0 rgb(0 0 0 / calc(0.45 * var(--lens-shade-k, 1) + 0.06));
+}
+.lens-key {
+  border: 0;
+  border-radius: 12px;
+  background: var(--lens-key-face);
+  box-shadow: 0 0 0 1px var(--lens-key-edge), var(--lens-key-lift);
+  color: var(--lens-fg-strong, var(--lens-fg));
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color var(--lens-dur-fast) var(--lens-ease-out);
+}
+.lens-key:hover:not(:disabled) {
+  background: var(--lens-key-face-hover);
+}

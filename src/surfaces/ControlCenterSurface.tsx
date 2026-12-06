@@ -72,6 +72,7 @@ import {
   Minus,
   MessageSquare,
   FlaskConical,
+  Bug,
 } from "lucide-react";
 import { useLensState, useRunningWindows, useSurfaceGlide } from "../hooks/useLensState";
 import { TrafficLights } from "../components/TrafficLights";
@@ -401,6 +402,11 @@ export const ControlCenterSurface: React.FC = () => {
               <div className="sh-pagehead-desc">{tr(pageDef.description)}</div>
             </div>
             {pageDef.winUri && <WinLink uri={pageDef.winUri} label="Windows Settings" compact />}
+            {/* Report a problem from anywhere in Settings: the bug opens Help & Feedback's report sheet
+                (the same place as /report, the tray and the website's feedback page). */}
+            <button data-weight="light" type="button" className="cc-chip sh-help sh-report" data-guide-id="settings.report" aria-label="Report a problem" data-tip="Report a problem" data-tip-pos="below" onClick={() => setTab("about#report")}>
+              <Bug size={14} strokeWidth={2} aria-hidden="true" />
+            </button>
             <button data-weight="light" type="button" className="cc-chip sh-help" data-guide-id="settings.help" aria-label="Guide" onClick={() => void openGuide()}>
               ?
             </button>
@@ -895,6 +901,30 @@ export const ControlCenterSurface: React.FC = () => {
                       updateConfig({
                         ...config,
                         topBar: { ...(config.topBar ?? { enabled: true, autoHide: "overlap", revealDelayMs: 100, hideDelayMs: 350, height: 34, floating: false }), pointerHalo: config.topBar?.pointerHalo === false },
+                      })
+                    }
+                  />
+                </div>
+
+                <div className="cc-row">
+                  <div>
+                    <div className="cc-label">Full-screen Home</div>
+                    <div className="cc-desc">
+                      {config.topBar?.homeFullScreen
+                        ? "The Lens orb opens Home over the whole screen."
+                        : "The Lens orb opens Home as a large panel under the Top Bar, with the Dock still in view."}
+                    </div>
+                  </div>
+                  <button data-weight="light"
+                    type="button"
+                    role="switch"
+                    aria-checked={!!config.topBar?.homeFullScreen}
+                    aria-label="Full-screen Home"
+                    className={`cc-toggle ${config.topBar?.homeFullScreen ? "on" : ""}`}
+                    onClick={() =>
+                      updateConfig({
+                        ...config,
+                        topBar: { ...(config.topBar ?? { enabled: true, autoHide: "overlap", revealDelayMs: 100, hideDelayMs: 350, height: 34, floating: false, showMediaControls: true, pointerHalo: true }), homeFullScreen: !config.topBar?.homeFullScreen },
                       })
                     }
                   />

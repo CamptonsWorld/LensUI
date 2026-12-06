@@ -204,6 +204,12 @@ pub fn run() {
         std::process::exit(code);
     }
 
+    // One Lens shell per session: a second copy (Start with Windows after a manual start, a
+    // second click on the shortcut) hands over to the running Lens and exits (app/single_shell.rs).
+    if let Some(code) = app::single_shell::early_exit_code() {
+        std::process::exit(code);
+    }
+
     // Must be first: counts this shell boot before anything that could crash.
     let shell_startup = win_shell::shell_startup();
     let running_as_shell = shell_startup == win_shell::ShellStartup::Shell;
@@ -288,6 +294,12 @@ pub fn run() {
     let bg_topbar_search_open = topbar_search_open_state.clone();
 
     tauri::Builder::default()
+        // A destroyed window's remembered handle goes with it (app::fastwin).
+        .on_window_event(|w, e| {
+            if matches!(e, tauri::WindowEvent::Destroyed) {
+                crate::app::fastwin::forget(w.label());
+            }
+        })
         // One renderer watchdog for every webview, including windows created later (B-31).
         .on_page_load(|webview, payload| {
             crate::app::renderer::watch(webview);
@@ -478,6 +490,10 @@ pub fn run() {
             commands::browser::browser_set_viewport,
             commands::browser::browser_set_overlay,
             commands::browser::browser_navigate,
+            commands::browser_menu::browser_save_url,
+            commands::browser_menu::browser_copy_image,
+            commands::browser_menu::browser_paste,
+            commands::browser_menu::menu_clipboard_text,
             commands::browser::browser_tab_activate,
             commands::browser::browser_tab_close,
             commands::browser::browser_tab_move,
@@ -491,16 +507,31 @@ pub fn run() {
             commands::browser::browser_space_add,
             commands::browser::browser_space_remove,
             commands::browser::browser_space_switch,
+            commands::browser::browser_space_set,
             commands::browser::browser_folder_add,
             commands::browser::browser_folder_remove,
             commands::browser::browser_folder_toggle,
             commands::browser::browser_bookmark_toggle,
             commands::browser::browser_history_search,
+            commands::browser::browser_search_suggest,
             commands::browser::browser_history_clear,
             commands::browser::browser_history_remove,
             commands::browser::browser_downloads,
             commands::browser::browser_downloads_clear,
             commands::browser::browser_settings_set,
+            commands::browser::browser_settings_reset,
+            commands::browser::browser_clear_data,
+            commands::browser::browser_pick_folder,
+            commands::browser::browser_passwords_pick,
+            commands::browser::browser_passwords_import,
+            commands::browser::browser_passwords_summary,
+            commands::browser::browser_passwords_preview,
+            commands::browser::browser_passwords_for,
+            commands::browser::browser_passwords_fill,
+            commands::browser::browser_passwords_remove,
+            commands::browser::browser_passwords_clear,
+            commands::browser::browser_about,
+            commands::browser::browser_account,
             commands::browser::browser_page,
             commands::browser::browser_events,
             commands::browser::browser_agent_check,
@@ -515,7 +546,10 @@ pub fn run() {
             commands::browser::browser_seek,
             commands::browser::browser_pip,
             commands::browser::browser_magic_capture,
+            commands::browser::browser_page_still,
             commands::browser::browser_download_reveal,
+            commands::browser::browser_save_texts,
+            commands::browser::browser_media_download,
             commands::browser::browser_import_detect,
             commands::browser::browser_import_preview,
             commands::browser::browser_import_run,
@@ -701,6 +735,7 @@ pub fn run() {
             commands::surfaces::set_settings_content_height_cmd,
             commands::notifications::push_notification_cmd,
             commands::surfaces::open_quicksettings_tab_cmd,
+            commands::surfaces::qs_hover_cmd,
             commands::surfaces::is_surface_visible_cmd,
             commands::surfaces::toggle_surface,
             commands::surfaces::open_surface,
@@ -1077,6 +1112,13 @@ pub fn run() {
             commands::dashboard::open_dashboard,
             commands::dashboard::toggle_dashboard,
             commands::dashboard::dashboard_hide,
+            commands::dashboard::dashboard_glass,
+            commands::dashboard::dashboard_size,
+            commands::dashboard::dashboard_blurred,
+            commands::lens_menu::toggle_lens_menu,
+            commands::lens_menu::lens_menu_hide,
+            commands::guide_tour::tour_show,
+            commands::guide_tour::tour_hide,
             commands::mobile::mobile_status,
             commands::mobile::mobile_set_on,
             commands::mobile::mobile_pair,

@@ -2,7 +2,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { POWER_ARM_MS, POWER_BUTTONS, needsConfirm } from "../ui/PowerButtons";
+import { POWER_ARM_MS, POWER_BUTTONS, SESSION_BUTTONS, needsConfirm } from "../ui/PowerButtons";
 
 const root = join(import.meta.dir, "../..");
 const read = (p: string) => readFileSync(join(root, p), "utf8");
@@ -11,6 +11,13 @@ describe("power buttons", () => {
   test("offers Sleep, Restart and Shut down, in that order", () => {
     expect(POWER_BUTTONS.map((p) => p.id)).toEqual(["sleep", "restart", "shutdown"]);
     expect(POWER_BUTTONS.map((p) => p.label)).toEqual(["Sleep", "Restart", "Shut down"]);
+  });
+
+  test("the Settings rail adds Lock and Sign out; Sign out asks first, Lock does not", () => {
+    expect(SESSION_BUTTONS.map((p) => p.id)).toEqual(["lock", "signout"]);
+    expect(needsConfirm("signout")).toBe(true);
+    expect(needsConfirm("lock")).toBe(false);
+    expect(read("src/settings/SettingsNav.tsx")).toMatch(/<PowerButtons[^>]*\bsession\b/);
   });
 
   test("Restart and Shut down need a second click; Sleep does not", () => {
@@ -29,7 +36,7 @@ describe("power buttons", () => {
   });
 
   test("the top bar Search, the Dock search, Quick Settings and the Dock gear's Settings all show them", () => {
-    for (const f of ["src/surfaces/CommandPaletteSurface.tsx", "src/dock/DockSearchDrawer.tsx", "src/surfaces/QuickSettingsSurface.tsx", "src/settings/pages/QuickPage.tsx"]) {
+    for (const f of ["src/surfaces/CommandPaletteSurface.tsx", "src/dock/DockSearchDrawer.tsx", "src/surfaces/QuickSettingsSurface.tsx", "src/settings/SettingsNav.tsx"]) {
       expect(read(f)).toContain("<PowerButtons");
     }
   });

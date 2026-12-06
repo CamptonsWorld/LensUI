@@ -1,5 +1,4 @@
-import { LensMagicButton } from "../lensmagic/LensMagicButton";
-import "../lensmagic/lensMagicButton.css";
+import { LensOrbButton } from "../topbar/LensOrbButton";
 import { searchStep, isExpanded, type SearchPhase, type SearchEvent } from "../topbar/searchMachine";
 import { MiniPlayer } from "../music/MiniPlayer";
 import { useMiniPlacement } from "../music/useMiniPlacement";
@@ -44,7 +43,7 @@ import { RemotePill } from "../music/RemotePill";
 import { MobilePill } from "../mobile/MobilePill";
 import "./TopBarSurface.css";
 import { haloAllowed, useTopbarClickThrough } from "../topbar/clickThrough";
-import { TopBarDashboardButton } from "../dashboard/TopBarDashboardButton";
+import { hoverOpenHandlers } from "../topbar/hoverOpen";
 import { oops } from "../ui/oops";
 import { dockEdgeClasses, dockFinishClasses } from "../dock/finishes";
 import "../dock/finishes.css";
@@ -70,6 +69,10 @@ export const TopBarSurface: React.FC = () => {
   const barRef = React.useRef<HTMLElement>(null);
   // Click-through: empty parts of the bar pass clicks to the app behind; the halo shows where.
   const halo = useTopbarClickThrough(barRef);
+  // Volume and Quick settings also open when the pointer rests on them (DESIGN.md §5.0.3).
+  const volumeHover = React.useMemo(() => hoverOpenHandlers("audio", "audio"), []);
+  const quickHover = React.useMemo(() => hoverOpenHandlers("quick", "quick"), []);
+  useEffect(() => () => { volumeHover.dispose(); quickHover.dispose(); }, [volumeHover, quickHover]);
   const haloOk = haloAllowed(config?.topBar, winTheme);
   useLayoutEffect(() => {
     const bar = barRef.current;
@@ -173,6 +176,8 @@ export const TopBarSurface: React.FC = () => {
     <div className={`topbar-wrapper ${!visible ? "is-hidden" : ""} ${isFloating ? "is-floating" : ""}`}>
       <header ref={barRef} data-guide-id="topbar" className={`topbar ${searchOpen ? "is-search-expanded" : ""} ${dockFinishClasses(config.dock?.finish)} ${dockEdgeClasses(config.dock?.edge)}`} style={{ height: barHeight }}>
       <div className="topbar-left">
+        {/* The Lens orb: click for your Dashboard, right-click for the Lens menu (docs/plans/lens-menu.md). */}
+        <LensOrbButton />
         <button
           type="button"
           className="topbar-icon-btn"
@@ -306,8 +311,6 @@ export const TopBarSurface: React.FC = () => {
       </div>
 
       <div className="topbar-right">
-        {/* Magic Dashboard (renders nothing while magicWaves.dashboard is off; docs/plans/MAGIC_WAVES.md). */}
-        <TopBarDashboardButton config={config} />
         {/* Music mini player (shows only while something plays; docs/MUSIC.md §3). */}
         {musicMini === "topbar" && <MiniPlayer variant="topbar" onOpen={() => invoke("open_surface", { label: "nowplaying" }).catch(logFail("Top Bar", "open Now Playing"))} />}
         {/* "Approve N actions" (shows only when an AI app is waiting; docs/CLAUDE_CONTROL.md §3). */}
@@ -318,8 +321,6 @@ export const TopBarSurface: React.FC = () => {
         <LowSpacePill />
         {/* "Restart to update" (only while a Lens update is available or ready; docs/RELEASING.md). */}
         <UpdatePill />
-        {/* Lens Magic: help and actions for what's on screen (docs/LENS_MAGIC.md). Replaced the "?" in 0.6. */}
-        <LensMagicButton />
         <div
           className={`topbar-search-well ${searchOpen ? "is-open" : ""}`}
           data-opens="palette"
@@ -391,7 +392,7 @@ export const TopBarSurface: React.FC = () => {
         {(config?.mobile?.enabled || config?.gestures?.enabled) && <MobilePill gestures={config?.gestures} />}
         {!systemInDock && (
           <>
-          <div className="topbar-utility-group">
+          <div className="topbar-utility-group" data-guide-id="topbar.quick">
             <PluginSlot slot="topbar-right" />
             <TrayStrip enabled={config?.func.trayHost ?? false} />
             {!(config?.func.trayHost ?? false) && (
@@ -441,6 +442,7 @@ export const TopBarSurface: React.FC = () => {
               onClick={() =>
                 invoke("open_quicksettings_tab_cmd", { tab: "audio", section: "audio" })
               }
+              {...volumeHover.props}
               aria-label="Volume and audio mixer"
             >
               <Volume2 size={16} strokeWidth={2.6} />
@@ -453,6 +455,7 @@ export const TopBarSurface: React.FC = () => {
               onClick={() =>
                 invoke("open_quicksettings_tab_cmd", { tab: "quick", section: "quick" })
               }
+              {...quickHover.props}
               aria-label="Quick settings"
             >
               <Settings size={15.5} strokeWidth={2.55} />

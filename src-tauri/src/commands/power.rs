@@ -7,7 +7,7 @@ use crate::*;
 /// (LockWorkStation, SetSuspendState, ExitWindowsEx). No shutdown.exe, rundll32 or registry.
 /// Every surface asks for a second click before restart, shut down and sign out. ExitWindowsEx
 /// is not forced, so apps with unsaved work still get to ask the user first.
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn power_action_cmd(action: String) -> Result<(), String> {
     let action = parse_power_action(&action)?;
     #[cfg(windows)]

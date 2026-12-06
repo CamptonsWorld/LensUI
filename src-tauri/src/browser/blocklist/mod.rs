@@ -5,6 +5,8 @@
 //! * here    — the live engine, the cache under `%APPDATA%\LensUI\browser\filters\`, the weekly
 //!   refresh through `browser::net`, per-tab blocked counters, the per-site allow list, and (on
 //!   Windows) the WebView2 `WebResourceRequested` handler.
+//! * element hiding — `cosmetic_for(url)` builds the page's style sheet from the same lists;
+//!   `host` hands it to the page agent's `cosmetic` op when a page starts and again when it loads.
 //!
 //! The handler runs on the UI thread for every request a page makes, so it never takes the
 //! browser runtime lock: it reads an `Arc<Engine>` and small snapshots kept here.
@@ -85,6 +87,22 @@ pub fn should_block(tab: &str, url: &str, kind: Kind) -> Option<String> {
         }
     }
     Some(hit)
+}
+
+/// The style sheet that hides ad elements on the page at `url`, under the same rules as
+/// `should_block`: `None` when blocking is off, the person allowed this site, or nothing applies.
+pub fn cosmetic_for(url: &str) -> Option<String> {
+    let l = live();
+    if !l.on.load(Ordering::Relaxed) {
+        return None;
+    }
+    let host = super::filter::host_of(url)?;
+    if l.allowed.read().map(|a| a.contains(&site_for(&host))).unwrap_or(true) {
+        return None;
+    }
+    let engine = l.engine.read().ok()?.clone();
+    let css = engine.cosmetic_css(&host);
+    (!css.is_empty()).then_some(css)
 }
 
 /// A tab started loading a new top-level page: remember its host, reset its counter.
@@ -302,6 +320,12 @@ pub mod win {
                         if let Ok(resp) = unsafe { env.CreateWebResourceResponse(None, 403, &HSTRING::from("Blocked by Lens"), &HSTRING::from("")) } {
                             let _ = unsafe { args.SetResponse(&resp) };
                         }
+                    } else if crate::browser::prefs::dnt_on() {
+                        // Settings › Privacy › Ask sites not to track you: DNT and Global Privacy Control.
+                        if let Ok(h) = unsafe { req.Headers() } {
+                            let _ = unsafe { h.SetHeader(&HSTRING::from("DNT"), &HSTRING::from("1")) };
+                            let _ = unsafe { h.SetHeader(&HSTRING::from("Sec-GPC"), &HSTRING::from("1")) };
+                        }
                     }
                     Ok(())
                 })
@@ -331,6 +355,14 @@ mod tests {
         page_started("bt1", "https://other.example/");
         assert_eq!(blocked_on("bt1"), 0, "a new page starts at zero");
         assert!(should_block("unknown-tab", "https://ad.doubleclick.net/x.js", Kind::Script).is_none(), "no page known: never guess");
+        // Element hiding follows the same switch and allow list (here in one test: `live()` is shared).
+        assert!(cosmetic_for("https://www.youtube.com/watch?v=x").is_some_and(|c| c.contains("ytd-ad-slot-renderer")));
+        assert!(cosmetic_for("about:blank").is_none());
+        publish(true, &["youtube.com".into()]);
+        assert!(cosmetic_for("https://www.youtube.com/watch?v=x").is_none(), "allowed on this site");
+        publish(false, &[]);
+        assert!(cosmetic_for("https://www.youtube.com/watch?v=x").is_none(), "switched off");
+        publish(true, &[]);
         tab_gone("bt1");
         assert_eq!(blocked_on("bt1"), 0);
     }

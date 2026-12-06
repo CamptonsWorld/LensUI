@@ -27,6 +27,17 @@ pub const PAGE_AGENT: &str = include_str!("page_agent.js");
 /// The pure Magic snip logic the page agent draws from (gesture, what an area is, its actions).
 pub const MAGIC_SNIP_LOGIC: &str = include_str!("magic_snip.js");
 const CURSOR_SLOT: &str = "[] /*__LENS_MAGIC_CURSORS__*/";
+/// Which right-click menu rows fit what was clicked (docs/plans/context-menu.md).
+pub const PAGE_MENU_LOGIC: &str = include_str!("page_menu.js");
+/// The Lens mark at the head of the menu's Lens section: the hero master art, as vector (DESIGN.md P11).
+const LENS_MARK_SVG: &str = include_str!("../../../docs/brand/lens-logo.svg");
+const MARK_SLOT: &str = "\"\" /*__LENS_MARK__*/";
+
+/// The Lens mark as a data URL the page menu can draw (`<img src>`), base64 so no character in the
+/// art can end the string.
+pub fn lens_mark_url() -> String {
+    format!("data:image/svg+xml;base64,{}", crate::win_cursors::base64(LENS_MARK_SVG.as_bytes()))
+}
 
 /// CSS `cursor` values for the Magic pointer, one per animation frame: the same pixels Windows
 /// shows for Magic Mouse (`cursor_art`), at 1x and 2x so it stays crisp on high-DPI screens.
@@ -48,13 +59,20 @@ pub fn magic_cursor_css(frames: usize) -> Vec<String> {
         .collect()
 }
 
-/// The script injected into every tab: the Magic snip logic, then the page agent with the Magic
-/// pointer frames filled in. Built once.
+/// The site buttons on YouTube, X and Reddit (site_actions.js). They draw from the marks' pure
+/// logic and queue their clicks through the page agent's one-time port.
+pub const SITE_ACTIONS: &str = include_str!("site_actions.js");
+
+/// The script injected into every tab: the Magic snip and right-click menu logic, the page agent with the Magic
+/// pointer frames filled in, then the shared marks logic and the site buttons. One script, so the
+/// site buttons take the page agent's port before any page script can run. Built once.
 pub fn page_agent_script() -> &'static str {
     static S: OnceLock<String> = OnceLock::new();
     S.get_or_init(|| {
         let cursors = serde_json::to_string(&magic_cursor_css(4)).unwrap_or_else(|_| "[]".into());
-        format!("{MAGIC_SNIP_LOGIC}\n{}", PAGE_AGENT.replacen(CURSOR_SLOT, &cursors, 1))
+        let mark = serde_json::to_string(&lens_mark_url()).unwrap_or_else(|_| "\"\"".into());
+        let agent = PAGE_AGENT.replacen(CURSOR_SLOT, &cursors, 1).replacen(MARK_SLOT, &mark, 1);
+        format!("{MAGIC_SNIP_LOGIC}\n{PAGE_MENU_LOGIC}\n{agent}\n{MARKS_LOGIC}\n{SITE_ACTIONS}")
     })
 }
 /// In-page Lens marks: the same scripts the browser extension uses, with Lens Browser's host
@@ -99,6 +117,12 @@ pub struct Download {
     pub path: Option<String>,
     pub state: String,
     pub started_ms: u64,
+    /// 0.0–1.0 while Lens knows how far along it is (video saves through yt-dlp).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub progress: Option<f64>,
+    /// Why it failed, when the tool said.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
 }
 
 pub struct Runtime {
@@ -130,6 +154,7 @@ pub fn rt() -> MutexGuard<'static, Runtime> {
         let state = store::load_state_from(&store::state_path());
         super::permissions::publish(&state.site_permissions);
         super::blocklist::publish(state.settings.block_trackers, &state.settings.blocking_allow);
+        super::prefs::publish(&state.settings.prefs);
         Mutex::new(Runtime {
             state,
             history: store::load_history_from(&store::history_path()),
@@ -190,12 +215,46 @@ pub fn view_of(r: &Runtime) -> BrowserView {
 }
 
 pub fn emit_state(app: &AppHandle) {
-    let v = view_of(&rt());
+    let v = {
+        let mut r = rt();
+        r.state.settle();
+        view_of(&r)
+    };
     let _ = app.emit(EVT_STATE, v);
 }
 
 pub fn save(r: &Runtime) {
     let _ = store::save_state_to(&store::state_path(), &r.state);
+}
+
+/// Adds a download Lens itself runs (a saved transcript, a video through yt-dlp) to the list.
+/// `path` = Some(..) for a file already written (listed as done); None while it is running.
+pub fn download_add(app: &AppHandle, url: &str, path: Option<String>) -> u64 {
+    let mut r = rt();
+    let id = r.next_download;
+    r.next_download += 1;
+    let state = if path.is_some() { "done" } else { "downloading" };
+    r.downloads.insert(0, Download { id, url: url.to_string(), path, state: state.into(), started_ms: now(), progress: None, error: None });
+    r.downloads.truncate(50);
+    save_downloads(&r);
+    let list = r.downloads.clone();
+    drop(r);
+    let _ = app.emit(EVT_DOWNLOADS, list);
+    id
+}
+
+/// Changes one download in the list and tells the UI.
+pub fn download_update(app: &AppHandle, id: u64, f: impl FnOnce(&mut Download)) {
+    let mut r = rt();
+    let Some(d) = r.downloads.iter_mut().find(|d| d.id == id) else { return };
+    f(d);
+    // Progress ticks aren't worth a disk write; state changes are.
+    if r.downloads.iter().find(|d| d.id == id).is_some_and(|d| d.state != "downloading") {
+        save_downloads(&r);
+    }
+    let list = r.downloads.clone();
+    drop(r);
+    let _ = app.emit(EVT_DOWNLOADS, list);
 }
 
 /// Writes the downloads list so it is still there after a restart.
@@ -218,25 +277,34 @@ pub fn open_frame(app: &AppHandle) -> Result<Window, String> {
         .title("Lens Browser")
         .inner_size(1280.0, 820.0)
         .min_inner_size(720.0, 480.0)
+        // Hidden until its UI is inside and the frame is set: shown at once, Windows draws an
+        // empty framed window (Lens icon, nothing in it) that stayed for good when the UI failed.
+        .visible(false)
         .build()
         .map_err(|e| e.to_string())?;
     let scale = window.scale_factor().unwrap_or(1.0);
     let size = window.inner_size().map_err(|e| e.to_string())?.to_logical::<f64>(scale);
-    let mut ui = WebviewBuilder::new(UI_LABEL, WebviewUrl::App("index.html?surface=browser".into())).auto_resize();
+    // Tauri's own file-drop handler swallows HTML drag and drop on Windows (WebView2), so tabs could
+    // not be dragged into folders, reordered or split. The frame uses the web's drag events instead.
+    let mut ui = WebviewBuilder::new(UI_LABEL, WebviewUrl::App("index.html?surface=browser".into())).auto_resize().disable_drag_drop_handler();
     // The frame UI shares Lens's WebView2 environment (default data folder), so it must use the
     // same browser arguments as Lens's own windows: WebView2 refuses a second environment on one
     // folder with different arguments (0x8007139F). Test builds add a DevTools port there.
     if let Some(args) = app.config().app.windows.iter().find_map(|w| w.additional_browser_args.clone()) {
         ui = ui.additional_browser_args(&args);
     }
-    window
-        .add_child(ui, LogicalPosition::new(0.0, 0.0), LogicalSize::new(size.width, size.height))
-        .map_err(|e| e.to_string())?;
+    if let Err(e) = window.add_child(ui, LogicalPosition::new(0.0, 0.0), LogicalSize::new(size.width, size.height)) {
+        eprintln!("[Lens UI] browser: the window's page didn't start: {e}");
+        let _ = window.destroy();
+        return Err(e.to_string());
+    }
     // The frame (Make it yours › Window): Lens's own buttons in the top row by default. Turned
     // off after the UI webview exists, because Tauri only adds the resize borders of a frameless
     // window when its decorations change (or with a window-content webview, which this isn't).
     let unified = rt().state.settings.appearance.frame != "windows";
     apply_frame(&window, unified);
+    let _ = window.show();
+    let _ = window.set_focus();
     let app2 = app.clone();
     window.on_window_event(move |e| {
         if matches!(e, WindowEvent::Destroyed) {
@@ -301,6 +369,14 @@ fn on_frame_closed(app: &AppHandle) {
 // ---------------------------------------------------------------------------------------------
 // Tab webviews
 
+/// WebView2's switches for tab pages when `LENS_BENCH_CDP` names a port: the engine's usual ones
+/// (what Tauri passes when nothing is set) plus a DevTools port. None otherwise, so ordinary runs
+/// keep Tauri's defaults byte for byte.
+pub fn bench_browser_args(port: Option<&str>) -> Option<String> {
+    let port: u16 = port?.trim().parse().ok().filter(|p| *p >= 1024)?;
+    Some(format!("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port={port}"))
+}
+
 fn view_label(tab_id: &str) -> String {
     format!("tab-{tab_id}")
 }
@@ -314,22 +390,64 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
     let tab_load = tab_id.clone();
     let app_dl = app.clone();
     let marks_on = rt().state.settings.page_marks;
+    let prefs = rt().state.settings.prefs.clone();
     let mut builder = WebviewBuilder::new(view_label(&tab.id), WebviewUrl::External(url))
         .data_directory(store::profile_dir(profile))
         .initialization_script(page_agent_script());
+    // The head-to-head test against Chrome (tools/perf/vs-chrome.mjs) reads pages over the
+    // DevTools protocol, the same way it reads Chrome. Only when Lens was started for it.
+    if let Some(args) = bench_browser_args(std::env::var("LENS_BENCH_CDP").ok().as_deref()) {
+        builder = builder.additional_browser_args(&args);
+    }
     if marks_on {
         builder = builder.initialization_script(&marks_bootstrap());
+    }
+    // Settings › Privacy: pages can read Global Privacy Control too, not only the header.
+    if prefs.do_not_track {
+        builder = builder.initialization_script(super::prefs::GPC_SCRIPT);
+    }
+    // Settings › Accessibility: focus rings, underlined links, calmer pages.
+    if prefs.page_access.any() {
+        builder = builder.initialization_script(&super::prefs::page_access_script(&prefs.page_access));
     }
     let typing = app.state::<crate::AppState>().config.lock().unwrap_or_else(|e| e.into_inner()).typing.clone();
     if let Some(script) = autocorrect_bootstrap(&typing) {
         builder = builder.initialization_script(&script);
     }
     let tab_nav = tab_id.clone();
+    let app_nav = app.clone();
+    let label_nav = view_label(&tab.id);
+    let https_first = prefs.https_first;
+    // Whether the person asked for the new window (page_events notes it on each request).
+    let by_person = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let by_person_new = by_person.clone();
+    let app_new = app.clone();
+    let tab_new = tab_id.clone();
     let builder = builder
+        // target=_blank, window.open, Ctrl or middle click: a Lens tab, never the engine's window.
+        .on_new_window(move |u, _features| {
+            super::page_events::new_window(&app_new, &tab_new, u.as_str(), by_person_new.load(std::sync::atomic::Ordering::Relaxed));
+            tauri::webview::NewWindowResponse::Deny
+        })
         .on_navigation(move |u| {
             let scheme = u.scheme();
             if !(scheme == "https" || scheme == "http" || scheme == "about") {
+                // Mail and phone links open in the app chosen in Windows; the rest are refused.
+                super::page_events::hand_off(u.as_str());
                 return false;
+            }
+            // Settings › Privacy › Always use secure connections: http goes over https instead.
+            if https_first {
+                if let Some(secure) = super::prefs::https_upgrade(u.as_str()) {
+                    let app = app_nav.clone();
+                    let label = label_nav.clone();
+                    std::thread::spawn(move || {
+                        if let (Some(view), Ok(to)) = (app.get_webview(&label), secure.parse::<tauri::Url>()) {
+                            let _ = view.navigate(to);
+                        }
+                    });
+                    return false;
+                }
             }
             let ok = !(block_on && filter::is_blocked(u.as_str(), &extra));
             if ok {
@@ -338,8 +456,17 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
             }
             ok
         })
-        .on_page_load(move |view, payload| {
-            if matches!(payload.event(), PageLoadEvent::Finished) {
+        .on_page_load(move |view, payload| match payload.event() {
+            // A new document (WebView2 ContentLoading): hide ad boxes before the page paints much.
+            PageLoadEvent::Started => {
+                let url = payload.url().to_string();
+                std::thread::spawn(move || {
+                    if let Some(css) = super::blocklist::cosmetic_for(&url) {
+                        let _ = eval_op(&view, json!({ "op": "cosmetic", "css": css }), Duration::from_secs(2));
+                    }
+                });
+            }
+            PageLoadEvent::Finished => {
                 let url = payload.url().to_string();
                 let app = app_load.clone();
                 let tab = tab_load.clone();
@@ -348,19 +475,28 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
         })
         .on_download(move |_view, mut event| {
             if let DownloadEvent::Requested { url, destination } = &mut event {
-                let rules = rt().state.settings.download_rules.clone();
+                let (rules, dl_prefs) = {
+                    let r = rt();
+                    (r.state.settings.download_rules.clone(), r.state.settings.prefs.clone())
+                };
                 let file = destination.file_name().map(|f| f.to_os_string());
-                if let (Some(rule), Some(file)) = (file.as_ref().and_then(|f| super::model::rule_for(&rules, &f.to_string_lossy())), file.as_ref()) {
-                    let dir = std::path::PathBuf::from(&rule.folder);
-                    if dir.is_dir() {
-                        **destination = dir.join(file);
+                let ruled = file.as_ref().and_then(|f| super::model::rule_for(&rules, &f.to_string_lossy())).map(|rule| std::path::PathBuf::from(&rule.folder)).filter(|d| d.is_dir());
+                // A rule wins; then Settings › Downloads' folder; then the engine's (Windows Downloads).
+                if let (Some(dir), Some(file)) = (ruled.or_else(|| super::prefs::download_dir(&dl_prefs)), file.as_ref()) {
+                    **destination = dir.join(file);
+                }
+                // Settings › Downloads › Ask where to save each file.
+                if dl_prefs.ask_where_to_save {
+                    match super::prefs::dialogs::save_as(destination) {
+                        Some(p) => **destination = p,
+                        None => return false,
                     }
                 }
                 let mut r = rt();
                 let id = r.next_download;
                 r.next_download += 1;
                 let path = Some(destination.display().to_string());
-                r.downloads.insert(0, Download { id, url: url.to_string(), path, state: "downloading".into(), started_ms: now() });
+                r.downloads.insert(0, Download { id, url: url.to_string(), path, state: "downloading".into(), started_ms: now(), progress: None, error: None });
                 r.downloads.truncate(50);
                 save_downloads(&r);
                 drop(r);
@@ -381,6 +517,8 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
         });
     let (pos, size) = if hidden { (LogicalPosition::new(-20000.0, 0.0), LogicalSize::new(vp.w.max(1.0), vp.h.max(1.0))) } else { (LogicalPosition::new(vp.x, vp.y), LogicalSize::new(vp.w.max(1.0), vp.h.max(1.0))) };
     let view = window.add_child(builder, pos, size).map_err(|e| e.to_string())?;
+    // Settings: JavaScript, passwords and forms, pinch and swipe, unsafe-site check, tracking level.
+    super::prefs::win::apply(&view, super::prefs::EnginePrefs::of(&prefs));
     // Camera, microphone, location…: Lens asks under the address bar instead of WebView2's prompt.
     #[cfg(windows)]
     super::permissions::win::attach(app, &view, tab_id.clone());
@@ -390,6 +528,8 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
     super::blocklist::start();
     // Lens Messages: unread badges from the page title of messenger web apps (count only).
     super::titles::attach(app, &view, tab_id.clone());
+    // Moves inside a page, sound starting and stopping, who asked for a new window.
+    super::page_events::attach(app, &view, tab_id.clone(), by_person);
     if (tab.zoom - 1.0).abs() > 0.001 {
         let _ = view.set_zoom(tab.zoom);
     }
@@ -399,6 +539,13 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
 
 fn after_load(app: &AppHandle, tab_id: &str, url: &str, view: Webview) {
     let _ = eval_op(&view, menu_op(), Duration::from_secs(2));
+    // Element hiding, if the early injection at page start didn't take.
+    let hiding = eval_op(&view, json!({ "op": "cosmetic" }), Duration::from_secs(2)).ok().and_then(|v| v.get("on").and_then(Value::as_bool)).unwrap_or(false);
+    if !hiding {
+        if let Some(css) = super::blocklist::cosmetic_for(url) {
+            let _ = eval_op(&view, json!({ "op": "cosmetic", "css": css }), Duration::from_secs(2));
+        }
+    }
     let status = eval_op(&view, json!({ "op": "status" }), Duration::from_secs(2)).unwrap_or(Value::Null);
     let title = status.get("title").and_then(Value::as_str).unwrap_or("").to_string();
     let favicon = status.get("favicon").and_then(Value::as_str).filter(|f| f.starts_with("https://") || f.starts_with("http://")).map(str::to_string);
@@ -453,7 +600,10 @@ pub fn menu_op() -> Value {
     let s = &r.state.settings;
     // Magic snip uses Magic Mouse's hold time, so one setting covers both gestures.
     let hold = crate::magic_waves::mouse::hold_ms(crate::config::load_config().magic_waves.mouse_hold_ms);
-    json!({ "op": "menu", "on": s.lens_context_menu, "ai": s.ai.enabled, "transcripts": s.ai.enabled && s.ai.transcripts, "magic": s.magic_hold, "holdMs": hold })
+    // YouTube's Download button shows only once the person has read the note about sites' terms
+    // in Settings › Transcription (the same switch yt-dlp link transcription uses).
+    let video_saves = super::media_dl::saves_allowed(&crate::media::setup::load_settings());
+    json!({ "op": "menu", "on": s.lens_context_menu, "ai": s.ai.enabled, "transcripts": s.ai.enabled && s.ai.transcripts, "magic": s.magic_hold, "holdMs": hold, "site": s.site_buttons, "videoSaves": video_saves })
 }
 
 /// Where each visible tab goes: the active tab fills the content area, or the active split's
@@ -469,13 +619,40 @@ pub fn placements(state: &BrowserState, vp: Viewport) -> Vec<(String, Viewport)>
     }
 }
 
+/// One layout at a time. Two passes used to overlap (the address bar's Enter and the new-tab
+/// page closing both ask for one): the second tried to create the same tab's webview again,
+/// failed on the duplicate label and returned early, and the first then hid the new page with the
+/// overlay flag it had read before it started. The page loaded but stayed invisible until the
+/// next tab switch. Every caller runs off the main thread, so waiting here never blocks a webview
+/// callback.
+static LAYOUT: Mutex<()> = Mutex::new(());
+
+/// What a layout pass places, read fresh from the runtime.
+struct Plan {
+    window: Window,
+    vp: Viewport,
+    overlay: bool,
+    locked: bool,
+    place: Vec<(String, Viewport)>,
+}
+
+fn plan() -> Option<Plan> {
+    let r = rt();
+    let window = r.window.clone()?;
+    let locked = r.state.spaces.iter().any(|s| s.id == r.state.active_space && s.locked && !r.unlocked.contains(&s.id));
+    Some(Plan { window, vp: r.viewport, overlay: r.overlay, locked, place: placements(&r.state, r.viewport) })
+}
+
 /// Shows the active tab (or the active split) in the content area and hides the others.
 pub fn layout(app: &AppHandle) -> Result<(), String> {
-    let (window, vp, overlay, place, need_spawn) = {
+    let _one = LAYOUT.lock().unwrap_or_else(|e| e.into_inner());
+    let Some(first) = plan() else { return Ok(()) };
+    // 1. Create the webviews the placement needs. Creating one waits for WebView2 (tens to
+    //    hundreds of ms), so the frame UI may change the overlay or the area meanwhile.
+    let need_spawn: Vec<(Tab, String)> = {
         let r = rt();
-        let Some(w) = r.window.clone() else { return Ok(()) };
-        let place = placements(&r.state, r.viewport);
-        let need: Vec<(Tab, String)> = place
+        first
+            .place
             .iter()
             .filter(|(id, _)| !r.views.contains_key(id))
             .filter_map(|(id, _)| r.state.tab(id).cloned())
@@ -483,18 +660,29 @@ pub fn layout(app: &AppHandle) -> Result<(), String> {
                 let profile = r.state.spaces.iter().find(|s| s.id == t.space_id).map(|s| s.profile.clone()).unwrap_or_else(|| "default".into());
                 (t, profile)
             })
-            .collect();
-        (w, r.viewport, r.overlay, place, need)
+            .collect()
     };
+    let mut spawn_err = None;
     for (tab, profile) in need_spawn {
-        let at = place.iter().find(|(id, _)| *id == tab.id).map(|(_, v)| *v).unwrap_or(vp);
-        let view = spawn_view(app, &window, &tab, &profile, at, overlay)?;
-        let mut r = rt();
-        r.views.insert(tab.id.clone(), view);
-        if let Some(t) = r.state.tab_mut(&tab.id) {
-            t.life = TabLife::Live;
+        let at = first.place.iter().find(|(id, _)| *id == tab.id).map(|(_, v)| *v).unwrap_or(first.vp);
+        let hidden = rt().overlay || first.locked;
+        let started = std::time::Instant::now();
+        match spawn_view(app, &first.window, &tab, &profile, at, hidden) {
+            Ok(view) => {
+                // New-tab cost Lens adds before the engine starts loading (docs/BENCHMARKS.md).
+                eprintln!("[Lens UI] browser: tab {} webview ready in {} ms", tab.id, started.elapsed().as_millis());
+                let mut r = rt();
+                r.views.insert(tab.id.clone(), view);
+                if let Some(t) = r.state.tab_mut(&tab.id) {
+                    t.life = TabLife::Live;
+                }
+            }
+            // One page that can't open (a bad address) must not leave the others misplaced.
+            Err(e) => spawn_err = Some(e),
         }
     }
+    // 2. Place everything from the state as it is now, not as it was before step 1.
+    let Some(Plan { vp, overlay, locked, place, .. }) = plan() else { return Ok(()) };
     let views = rt().views.clone();
     // A tab switch: the tab you left may pop its video out, the one you came back to takes it home.
     let (left, back) = {
@@ -509,11 +697,7 @@ pub fn layout(app: &AppHandle) -> Result<(), String> {
         // Before the views are hidden, so the page is still on screen when it asks.
         super::auto_pip::on_switch(app, left, back);
     }
-    let (glance, locked) = {
-        let r = rt();
-        let locked = r.state.spaces.iter().any(|s| s.id == r.state.active_space && s.locked && !r.unlocked.contains(&s.id));
-        (r.glance.as_ref().map(|(_, v)| v.clone()), locked)
-    };
+    let glance = rt().glance.as_ref().map(|(_, v)| v.clone());
     if let Some(g) = &glance {
         if overlay || locked {
             let _ = g.hide();
@@ -536,7 +720,7 @@ pub fn layout(app: &AppHandle) -> Result<(), String> {
             }
         }
     }
-    Ok(())
+    spawn_err.map_or(Ok(()), Err)
 }
 
 /// Closes the webviews of tabs that should sleep (keeps URL, title, zoom and scroll).
@@ -556,6 +740,19 @@ pub fn sleep_tabs(app: &AppHandle, ids: &[String]) {
             if let Some(t) = rt().state.tab_mut(&id) {
                 t.busy = true;
             }
+            continue;
+        }
+        // Sound the person can hear keeps a tab awake. The page's word counts here too, in case
+        // the engine's own signal was missed; a muted tab may sleep.
+        let heard = status.as_ref().and_then(|s| s.get("audible")).and_then(Value::as_bool) == Some(true);
+        let keep = match rt().state.tab_mut(&id) {
+            Some(t) => {
+                t.audible = t.audible || heard;
+                t.audible && !t.muted
+            }
+            None => false,
+        };
+        if keep {
             continue;
         }
         let scroll = status.and_then(|s| s.get("scrollY").and_then(Value::as_f64));
@@ -582,6 +779,7 @@ pub fn start_maintenance(app: AppHandle) {
         .name("lens-browser-maint".into())
         .spawn(move || loop {
             std::thread::sleep(Duration::from_secs(30));
+            let mut archived = false;
             let (ids, history) = {
                 let mut r = rt();
                 if r.window.is_none() {
@@ -591,6 +789,7 @@ pub fn start_maintenance(app: AppHandle) {
                     if !archive.is_empty() {
                         r.state.archive(&archive, now());
                         save(&r);
+                        archived = true;
                     }
                     let live: Vec<String> = r.views.keys().cloned().collect();
                     let mut ids: Vec<String> = r.state.sleep_candidates(now()).into_iter().filter(|i| live.contains(i)).collect();
@@ -610,6 +809,10 @@ pub fn start_maintenance(app: AppHandle) {
             super::auto_pip::forget_if_closed(&app);
             if !ids.is_empty() {
                 sleep_tabs(&app, &ids);
+            }
+            // The pane must drop archived tabs now, not on the next unrelated change.
+            if archived {
+                emit_state(&app);
             }
         })
         .ok();
@@ -783,6 +986,17 @@ mod tests {
         assert!(b.contains("__lensMarksLoaded"));
         assert!(PAGE_AGENT.contains("__lensMarkEvent"));
         assert!(!super::super::model::BrowserSettings::default().page_marks, "off until the person turns it on");
+        assert!(super::super::model::BrowserSettings::default().site_buttons, "site buttons are on until the person turns them off");
+    }
+
+    #[test]
+    fn bench_port_only_when_asked() {
+        assert_eq!(bench_browser_args(None), None);
+        assert_eq!(bench_browser_args(Some("")), None);
+        assert_eq!(bench_browser_args(Some("80")), None, "privileged ports are refused");
+        assert_eq!(bench_browser_args(Some("x")), None);
+        let a = bench_browser_args(Some("9340")).unwrap();
+        assert!(a.ends_with("--remote-debugging-port=9340") && a.contains("msSmartScreenProtection"));
     }
 
     #[test]
@@ -814,6 +1028,15 @@ mod tests {
         // Activating the right side keeps the same arrangement.
         st.activate(&b, 4).unwrap();
         assert_eq!(placements(&st, vp)[0].0, a);
+    }
+
+    #[test]
+    fn site_buttons_ride_in_the_page_agent_script() {
+        assert!(SITE_ACTIONS.contains("window.__lensSitePort"));
+        assert!(SITE_ACTIONS.contains("{ mode: \"closed\" }"));
+        assert!(!SITE_ACTIONS.contains("title="), "tooltips are pills, never native titles");
+        assert!(PAGE_AGENT.contains("delete W.__lensSitePort"));
+        assert!(MARKS_LOGIC.contains("siteButtons"));
     }
 
     #[test]

@@ -85,6 +85,19 @@ export function toText(cues: Cue[]): string {
   return cues.map((c) => c.text).join(" ").replace(/\s+/g, " ").trim();
 }
 
+/** The files "Save transcript" writes: `Title [id].txt` (title, link, then the text) and the
+ * matching `.srt`, named like a video yt-dlp saves so players pick the captions up. */
+export function transcriptFiles(
+  video: { id?: string; title?: string } | null | undefined,
+  cues: Cue[],
+  meta: { title?: string; url?: string } = {}
+): { stem: string; files: [string, string][] } {
+  const title = (video?.title || meta.title || "").replace(/ - YouTube$/, "").trim() || "YouTube transcript";
+  const stem = video?.id ? `${title} [${video.id}]` : title;
+  const head = [title, meta.url || ""].filter(Boolean).join("\n");
+  return { stem, files: [["txt", `${head}\n\n${toText(cues)}\n`], ["srt", toSrt(cues)]] };
+}
+
 /** Markdown with a timestamp per paragraph (paragraphs break on pauses or every ~45 s). */
 export function toMarkdown(cues: Cue[], meta: { title?: string; url?: string; author?: string } = {}): string {
   const head = [`# ${meta.title || "Transcript"}`, meta.author ? `*${meta.author}*` : "", meta.url ? `<${meta.url}>` : ""].filter(Boolean).join("\n\n");

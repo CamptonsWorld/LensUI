@@ -12,11 +12,12 @@ await mkdir(shots, { recursive: true });
 const { chromium } = await import(process.env.PARITY_PLAYWRIGHT ? pathToFileURL(process.env.PARITY_PLAYWRIGHT).href : "playwright");
 const AAA = ["reader", "newtab", "newtab-empty", "suggest", "loading", "error-dns", "error-cert", "error-offline", "history", "downloads", "downloads-empty", "import-pick"];
 const ONLY = process.env.PARITY_SCENES?.split(",");
-const ALL_SCENES = ["sidebar", "sidebar-stack", "sidebar-many", "sidebar-plan", "sidebar-stack-plan", "sidebar-right", "frame", "agent", "approval", "transcript", "address", "customise", "import", "ai", "timeline", "results", "aioff", "horizontal", "locked", "presentation", ...AAA, "split", "split-drop", "shield", "shield-off", "import-arc",
+const ALL_SCENES = ["menu-tab", "tips-top", "tips-foot", "tips-tile", "sidebar", "sidebar-stack", "sidebar-many", "sidebar-plan", "sidebar-stack-plan", "sidebar-right", "frame", "agent", "approval", "transcript", "address", "customise", "settings", "profile", "settings-import", "settings-horizontal", "settings-privacy", "settings-sites", "settings-downloads", "settings-access", "settings-search", "settings-about", "import", "ai", "ai-hookups", "timeline", "results", "aioff", "horizontal", "locked", "presentation", ...AAA, "split", "split-drop", "shield", "shield-off", "import-arc",
   "tabs-vertical", "tabs-curved", "tabs-joined", "tabs-compact", "tabs-dynamic", "tabs-merged", "tabs-customise",
-  "setup-welcome", "setup-tour", "setup-tour-colour", "newtab-aurora", "newtab-paper", "tabs-tint", "setup-import", "setup-look", "setup-look-sidebar", "setup-theme", "setup-theme-light", "setup-privacy", "setup-ai", "setup-done"];
+  "setup-welcome", "setup-tour", "setup-tour-colour", "newtab-aurora", "newtab-paper", "newtab-small", "tabs-tint", "setup-import", "setup-look", "setup-look-sidebar", "setup-theme", "setup-theme-light", "setup-privacy", "setup-ai", "setup-done",
+  "search-place", "search-calc", "search-units", "search-inline", "search-newtab", "peek", "addr-open", "setup-passwords", "signins"];
 const SCENES = ONLY ? ALL_SCENES.filter((s) => ONLY.includes(s)) : ALL_SCENES;
-const SIZES = { presentation: [1440, 1720] };
+const SIZES = { presentation: [1440, 1720], "ai-hookups": [1440, 1560] };
 const PRESETS = (process.env.PARITY_PRESETS || "obsidian,alabaster-daylight").split(",");
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png" };
 
@@ -44,6 +45,32 @@ for (const preset of PRESETS) {
     page.on("console", (m) => m.type() === "error" && !/favicon/.test(m.text()) && errors.push(`console: ${m.text().slice(0, 200)}`));
     await page.goto(`${base}/out/harness.html?scene=${scene}&preset=${preset}`);
     await page.waitForTimeout(800);
+    // Hover tooltips: rest the pointer on a control and wait for the pill.
+    const HOVER = { "tips-top": '[aria-label="Reload"], [aria-label^="Reload"]', "tips-foot": ".lb-side-foot .lb-foot-btn", "tips-tile": ".lb-htile" };
+    if (scene === "addr-open") {
+      await page.locator(".lb-addr-view").first().click();
+      await page.waitForTimeout(500);
+      if (!(await page.locator("#lb-suggest [role='option'], #lb-suggest li").count())) errors.push("no drop-down when the address bar was clicked");
+    }
+    if (scene === "peek") {
+      await page.locator('[aria-label="Hide sidebar"]').first().click();
+      await page.waitForTimeout(300);
+      await page.locator('[aria-label="Show sidebar"]').first().hover();
+      await page.waitForTimeout(700);
+      if (!(await page.locator(".lb-peek").count())) errors.push("no hover preview of the pane");
+    }
+    if (scene === "menu-tab") {
+      const el = page.locator(".lb-side .lb-tab").nth(1);
+      if (await el.count()) await el.click({ button: "right" });
+      else errors.push("no tab row to right-click");
+      await page.waitForTimeout(500);
+    }
+    if (HOVER[scene]) {
+      const el = page.locator(HOVER[scene]).first();
+      if (await el.count()) await el.hover();
+      else errors.push(`no control for ${scene}`);
+      await page.waitForTimeout(900);
+    }
     const name = `${preset}-${scene}.png`;
     await page.screenshot({ path: join(shots, name) });
     report.push({ preset, scene, ok: errors.length === 0, errors, file: name });
@@ -141,6 +168,63 @@ const check = (name, ok, detail = "") => { checks.push({ name, ok, detail }); co
   check("refuses caption tracks hosted off YouTube", k && k.error === "bad_track", JSON.stringify(k));
   const st = await run(200, { op: "status" });
   check("status recognises a watch page", st.data.isYouTube === true && st.data.hasVideo === true);
+  await ctx.close();
+}
+
+{
+  // Site buttons (site_actions.js) on a YouTube-like player and an X-like post. Their shadow roots
+  // are closed, so the check reads the agent's siteStatus and clicks at the buttons' centres.
+  const agentJs = await readFile(join(out, "page_agent.js"), "utf8");
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const html = (body) => `<!DOCTYPE html><html><head><script>${agentJs}</script><script>window.__portSeen = String(window.__lensSitePort) + "/" + typeof window.LensMarks;</script></head><body style="margin:0;font:14px system-ui">${body}</body></html>`;
+  await ctx.route("https://www.youtube.com/**", (route) => route.fulfill({ status: 200, contentType: "text/html",
+    body: html(`<div id="movie_player" class="html5-video-player" style="position:relative;width:960px;height:540px;background:#000"><video style="width:100%;height:100%"></video></div><script>document.getElementById("movie_player").addEventListener("click", () => { window.__playerClicked = true; });</script>`) }));
+  await ctx.route("https://x.com/**", (route) => route.fulfill({ status: 200, contentType: "text/html",
+    body: html(`<main style="width:600px;margin:40px auto">${[1, 2].map((i) => `<article data-testid="tweet" style="display:block;position:relative;height:300px;border-bottom:1px solid #ccc"><button aria-label="More" data-testid="caret" style="position:absolute;right:8px;top:8px;width:30px;height:30px">…</button><a href="/lens/status/${i}0"><time datetime="2026-12-01">1h</time></a><div data-testid="tweetText">Post number ${i}</div>${i === 1 ? '<div data-testid="videoPlayer"><video></video></div>' : ""}</article>`).join("")}</main><script>document.querySelector("article").addEventListener("click", () => { window.__postOpened = true; });</script>`) }));
+  const page = await ctx.newPage();
+  const errs = [];
+  page.on("pageerror", (e) => errs.push(e.message));
+  const run = (nonce, cmd) => page.evaluate(([n, c]) => JSON.parse(window.__lensAgent.run(n, JSON.stringify(c))), [nonce, cmd]);
+  const status = async (n) => (await run(n, { op: "siteStatus" })).data;
+  await page.goto("https://www.youtube.com/watch?v=x");
+  await page.waitForTimeout(200);
+  check("site buttons: the page can't take the port or the shared logic", (await page.evaluate(() => window.__portSeen)) === "undefined/undefined" && (await page.evaluate(() => window.__lensSitePort)) === undefined);
+  let st = await status(1);
+  const ytIds = (st.youtube?.buttons || []).map((b) => b.id).join(",");
+  check("site buttons: YouTube bar shows Save transcript, Summarise, Picture in picture", st.youtube?.shown && ytIds === "yt_transcript_download,yt_summarize,pip", JSON.stringify(st).slice(0, 200));
+  await run(2, { op: "menu", on: true, ai: false, videoSaves: true });
+  await page.waitForTimeout(100);
+  st = await status(3);
+  check("site buttons: Download after the terms note, no Summarise with AI off", (st.youtube?.buttons || []).map((b) => b.id).join(",") === "yt_transcript_download,media_download,pip", JSON.stringify(st.youtube));
+  const tr = st.youtube.buttons.find((b) => b.id === "yt_transcript_download");
+  await page.mouse.move(tr.x, tr.y);
+  await page.mouse.click(tr.x, tr.y);
+  let evs = (await run(4, { op: "events" })).data;
+  check("site buttons: a click is queued for Lens, and the player doesn't see it", evs.some((e) => e.action === "yt_transcript_download" && e.linkUrl === "https://www.youtube.com/watch?v=x") && !(await page.evaluate(() => window.__playerClicked)), JSON.stringify(evs).slice(0, 200));
+  await run(5, { op: "menu", on: false });
+  await page.waitForTimeout(100);
+  check("site buttons: off with the Lens menu", !(await status(6)).youtube?.shown);
+
+  await page.goto("https://x.com/home");
+  await page.waitForTimeout(150);
+  await page.hover('[data-testid="tweetText"]');
+  await page.waitForTimeout(150);
+  st = await status(7);
+  const postIds = (st.post?.buttons || []).map((b) => b.id).join(",");
+  check("site buttons: hovering a post with a video shows Copy, Summarise, Download", postIds === "post_copy,post_summarize,media_download", JSON.stringify(st).slice(0, 200));
+  const caret = await page.locator('[data-testid="caret"]').first().boundingBox();
+  const right = Math.max(...(st.post?.buttons || []).map((b) => b.x + 15));
+  check("site buttons: the post bar sits left of the post's own ⋯ button", caret && right <= caret.x + 1, `${right} vs ${caret && caret.x}`);
+  const sum = st.post.buttons.find((b) => b.id === "post_summarize");
+  await page.mouse.move(sum.x, sum.y);
+  await page.mouse.click(sum.x, sum.y);
+  evs = (await run(8, { op: "events" })).data;
+  check("site buttons: Summarise queues the post's text and link", evs.some((e) => e.action === "post_summarize" && e.selection === "Post number 1" && e.linkUrl === "https://x.com/lens/status/10") && !(await page.evaluate(() => window.__postOpened)), JSON.stringify(evs).slice(0, 240));
+  await page.hover("article:nth-of-type(2) [data-testid=tweetText]");
+  await page.waitForTimeout(150);
+  st = await status(9);
+  check("site buttons: no Download on a post without a video", (st.post?.buttons || []).map((b) => b.id).join(",") === "post_copy,post_summarize", JSON.stringify(st.post));
+  check("site buttons: no page errors", errs.length === 0, errs.join(" | "));
   await ctx.close();
 }
 

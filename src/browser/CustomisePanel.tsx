@@ -128,6 +128,10 @@ export function CustomisePanel({ value, onChange }: { value: Appearance; onChang
           <span className="lb-label">New tab</span>
           <BackdropPicker value={a.backdrop ?? "halo"} onChange={(backdrop) => set({ backdrop })} />
         </div>
+        <div className="lb-make-row">
+          <span className="lb-label">Widgets</span>
+          <Toggle on={a.newtabWidgets !== false} label="Show your Dashboard widgets on the new tab page" onChange={(newtabWidgets) => set({ newtabWidgets })} />
+        </div>
         <Slider label="Dither" value={a.dither} onChange={(dither) => set({ dither })} dithered />
         <Slider label="Grain" value={a.grain} onChange={(grain) => set({ grain })} />
         <div className="lb-rule" />
@@ -136,6 +140,12 @@ export function CustomisePanel({ value, onChange }: { value: Appearance; onChang
           <Seg label="Tab position" value={a.tabsLayout} onChange={(tabsLayout) => set({ tabsLayout })} options={[["vertical", "Vertical"], ["horizontal", "Horizontal"]]} />
         </div>
         <TabModePicker value={a.tabsLayout === "horizontal" ? validStyle(a.tabStyle) : "vertical"} onChange={(m) => set(m === "vertical" ? { tabsLayout: "vertical" } : { tabsLayout: "horizontal", tabStyle: m })} />
+        {a.tabsLayout !== "horizontal" ? (
+          <div className="lb-make-row">
+            <span className="lb-label">Tab row</span>
+            <Seg label="Tab row" value={a.tabRow === false ? "off" : a.tabRowAbove ? "above" : "below"} onChange={(v) => set({ tabRow: v !== "off", tabRowAbove: v === "above" })} options={[["below", "Under the address bar"], ["above", "Above it"], ["off", "Off"]]} />
+          </div>
+        ) : null}
         <div className="lb-make-row">
           <span className="lb-label">Window</span>
           <Seg label="Window frame" value={a.frame ?? "unified"} onChange={(frame) => set({ frame })} options={[["unified", "Lens buttons"], ["windows", "Windows title bar"]]} />

@@ -1,0 +1,151 @@
+diff --git a/src/browser/BrowserSurface.tsx b/src/browser/BrowserSurface.tsx
+index 33e8648..f97328b 100644
+--- a/src/browser/BrowserSurface.tsx
++++ b/src/browser/BrowserSurface.tsx
+@@ -1419,6 +1419,11 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
+               hidden={appearance.newtabHidden}
+               onHide={(key) => saveSettings({ appearance: { ...appearance, newtabHidden: [...(appearance.newtabHidden ?? []).filter((h) => h !== key), key].slice(-64) } })}
+               onUnhideAll={() => saveSettings({ appearance: { ...appearance, newtabHidden: [] } })}
++              home={{
++                onStore: (section) => { setChatView(null); setPanel(null); setStore(section); },
++                onAsk: () => setPanel("ask"),
++                onSettings: () => setPanel("customise"),
++              }}
+             />
+           ) : shownSplit && !live && area.w > 0 ? (
+             // Parity: stand-ins where the core puts the two pages.
+diff --git a/src/browser/NewTabHome.tsx b/src/browser/NewTabHome.tsx
+new file mode 100644
+index 0000000..80026c1
+--- /dev/null
++++ b/src/browser/NewTabHome.tsx
+@@ -0,0 +1,52 @@
++// The new tab's lower half as Lens Home, the same Home as the full-screen Dashboard
++// (docs/plans/lens-home.md §2, docs/plans/new-tab.md wave 2). The orb, wordmark and search above it
++// stay the browser's own. LensHome never calls Lens; this adapter feeds it browser data:
++// the "Most used" sites as its apps, the Dashboard's widgets lane as its store widgets, and the
++// Lens Store section opening the browser's own store pane (BrowserSurface setStore).
++import React, { Suspense, useState } from "react";
++import { LensHome } from "../dashboard/LensHome";
++import type { HomeApp, HomeSection } from "../dashboard/home";
++import type { StoreSectionId } from "../store/sections";
++import type { UsedSite } from "./nav";
++import { SiteIcon } from "./Sidebar";
++import "./newTabHome.css";
++
++export interface NewTabHomeProps {
++  sites: UsedSite[];
++  now?: number;
++  onGo(url: string): void;
++  /** Opens the browser's store pane on a section (BrowserSurface: setStore). */
++  onStore(section: StoreSectionId): void;
++  onAsk(): void;
++  onSettings(): void;
++  /** The Dashboard's widgets lane, or null when Appearance turns it off. */
++  widgets: React.ReactNode | null;
++}
++
++/** A site as one of the Home's apps. HomeApp has no "site" kind yet, so the URL rides in `id`. */
++const asApp = (s: UsedSite): HomeApp => ({ key: `site:${s.key}`, name: s.name, kind: "lens", id: s.url });
++
++export function NewTabHome(p: NewTabHomeProps) {
++  const [section, setSection] = useState<HomeSection>("home");
++  const [storeSection, setStoreSection] = useState<StoreSectionId>("overview");
++  const toStore = (s: StoreSectionId) => p.onStore(s);
++  return (
++    <div className="lb-newtab-home">
++      <LensHome
++        section={section}
++        onSection={(s) => (s === "store" ? toStore(storeSection) : setSection(s))}
++        storeSection={storeSection}
++        onStoreSection={(s) => { setStoreSection(s); toStore(s); }}
++        apps={p.sites.map(asApp)}
++        icon={(a) => <SiteIcon url={a.id} title={a.name} size={26} />}
++        onOpenApp={(a) => p.onGo(a.id)}
++        onAsk={p.onAsk}
++        onSettings={p.onSettings}
++        onBrowser={() => setSection("home")}
++        pluginWidgets={p.widgets ? <Suspense fallback={null}>{p.widgets}</Suspense> : null}
++        store={null}
++        now={new Date(p.now ?? Date.now())}
++      />
++    </div>
++  );
++}
+diff --git a/src/browser/Pages.tsx b/src/browser/Pages.tsx
+index aa4c5f5..baf9aad 100644
+--- a/src/browser/Pages.tsx
++++ b/src/browser/Pages.tsx
+@@ -12,6 +12,8 @@ import { Key } from "./ApprovalCard";
+ import { hostOf, relTime } from "./model";
+ import { errorInfo, mostUsed } from "./nav";
+ import { NewTabSearch } from "./NewTabSearch";
++import { NewTabHome } from "./NewTabHome";
++import type { StoreSectionId } from "../store/sections";
+ import "./newTab.css";
+ import { Avatar, SiteIcon } from "./Sidebar";
+ import { LensLogo } from "./LensLogo";
+@@ -36,6 +38,8 @@ interface StartProps {
+   hidden?: string[];
+   onHide?(key: string): void;
+   onUnhideAll?(): void;
++  /** Show Lens Home (the Dashboard's Home) below the search instead of the trimmed dashboard. */
++  home?: { onStore(section: StoreSectionId): void; onAsk(): void; onSettings(): void };
+ }
+ 
+ // The Dashboard's Widgets lane, loaded only when a new-tab page shows it.
+@@ -81,6 +85,18 @@ export function StartPage(p: StartProps) {
+           <NewTabSearch onGo={p.onGo} />
+         </header>
+ 
++        {p.home ? (
++          <NewTabHome
++            sites={sites}
++            now={p.now}
++            onGo={p.onGo}
++            onStore={p.home.onStore}
++            onAsk={p.home.onAsk}
++            onSettings={p.home.onSettings}
++            widgets={p.widgets ? <WidgetsLaneLazy listen={listenWidgets} /> : null}
++          />
++        ) : (
++          <>
+         {empty ? (
+           <div className="lb-newtab-empty">
+             <p>Your most used sites will gather here as you browse.</p>
+@@ -138,6 +154,8 @@ export function StartPage(p: StartProps) {
+             </Suspense>
+           </section>
+         ) : null}
++          </>
++        )}
+       </div>
+     </div>
+   );
+diff --git a/src/browser/newTabHome.css b/src/browser/newTabHome.css
+new file mode 100644
+index 0000000..1a96b6c
+--- /dev/null
++++ b/src/browser/newTabHome.css
+@@ -0,0 +1,21 @@
++/* Lens Home inside the new tab (NewTabHome.tsx). The browser keeps its own left pane and its own
++   mark and search at the top, so the Home's rail and big clock stay out, and the Home's keys and
++   cards take the browser frame's colours (frameLook.css) instead of the Dashboard window's. */
++.lb-newtab-home {
++  --lnh-plate: var(--lb-plate);
++  --lnh-key: var(--lb-key);
++  --lnh-key-hover: var(--lb-key-hover);
++  --lnh-edge: var(--lb-key-edge);
++  --lnh-lift: var(--lb-key-lift);
++  --lnh-card: color-mix(in srgb, var(--lb-key) 88%, transparent);
++  text-align: left;
++}
++.lb-newtab-home .lnh { display: block; height: auto; }
++.lb-newtab-home .lnh-rail,
++.lb-newtab-home .lnh-hero { display: none; }
++.lb-newtab-home .lnh-main { overflow: visible; scrollbar-gutter: auto; }
++.lb-newtab-home .lnh-page { gap: 24px; max-width: none; padding: 0; }
++.lb-newtab-home .lnh-head h2 { font-size: 15px; }
++/* The Home's five 152 px cells need 824 px; narrower new tabs wrap them. */
++.lb-newtab-home .lnh-widgets { grid-template-columns: repeat(auto-fill, 152px); justify-content: center; }
++.lb-start.lb-newtab:has(.lb-newtab-home) { grid-template-columns: minmax(0, 840px); }

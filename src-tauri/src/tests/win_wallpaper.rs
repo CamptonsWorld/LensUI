@@ -148,3 +148,11 @@ fn each_screen_shows_what_was_picked_for_it() {
     assert_eq!(gone.settings.scene, "backdrop");
     assert!(should_attach(&gone));
 }
+
+#[test]
+fn other_screens_labels_give_their_screen_origin() {
+    assert_eq!(screen_origin_of_label("wallpaper-1920_0"), Some((1920, 0)));
+    assert_eq!(screen_origin_of_label("wallpaper-m2560_m517"), Some((-2560, -517)));
+    assert_eq!(screen_origin_of_label("wallpaper"), None);
+    assert_eq!(screen_origin_of_label("wallpaper-x_1"), None);
+}

@@ -209,6 +209,12 @@ jobs:
       - name: Magic snip in a real Chromium (hold right-click, drag, does the flyout make sense)
         run: node tools/parity/browser/magic-snip.mjs
 
+      - name: Right-click menu in a real Chromium (the rows fit what was clicked; Copy, Paste, Select all work)
+        run: node tools/parity/browser/page-menu.mjs && MENU_SCHEME=light node tools/parity/browser/page-menu.mjs
+
+      - name: Right-click menu in Lens's own windows (fields, selected text, nothing where nothing fits)
+        run: node tools/parity/appmenu/shoot.mjs
+
       - name: Render Lens Snip scenes
         run: node tools/parity/snip/build.mjs && node tools/parity/snip/shoot.mjs
 

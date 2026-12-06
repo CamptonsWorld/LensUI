@@ -884,7 +884,7 @@ const SCENARIOS = [
   },
   {
     id: "magic-dashboard",
-    title: "Magic Dashboard: off by default, opens from Command when on, shows its lanes, closes every way",
+    title: "Dashboard: always opens (the Lens orb), Magic lanes only with their flag, opens from Command, closes every way; the Lens menu opens and hides",
     async run(s) {
       const dock = surfaces(s).dock;
       const visible = () => invoke(dock, "is_surface_visible_cmd", { label: "dashboard" });
@@ -896,11 +896,10 @@ const SCENARIOS = [
         }
         throw new Error(`${what}: expected the Dashboard to be ${want ? "showing" : "hidden"}`);
       };
-      // Off by default: nothing offered, opening refuses, no window.
-      if (await invoke(dock, "dashboard_available")) throw new Error("the Dashboard is available with its flag off");
-      const refused = await invoke(dock, "open_dashboard").then(() => false, () => true);
-      if (!refused) throw new Error("open_dashboard opened with the flag off");
-      if (surfaces(s).dashboard) throw new Error("a Dashboard window exists with the flag off");
+      // Since docs/plans/lens-menu.md the Dashboard always opens (the Top Bar's Lens orb), but its
+      // window is never built at start-up; the Magic lanes wait for magicWaves.dashboard.
+      if (!(await invoke(dock, "dashboard_available"))) throw new Error("the Dashboard isn't available");
+      if (surfaces(s).dashboard) throw new Error("a Dashboard window was built at start-up");
 
       await updateConfig(dock, (c) => {
         c.magicWaves = { ...(c.magicWaves || {}), dashboard: true };
@@ -949,6 +948,12 @@ const SCENARIOS = [
       if (!(await visible())) throw new Error("the Dashboard closed itself right after opening from Command");
       const lanes = await dash.evaluate(() => [...document.querySelectorAll(".mdb-lane")].map((l) => l.getAttribute("data-lane")));
       for (const want of ["today", "inbox", "shelf", "nowplaying"]) if (!lanes.includes(want)) throw new Error(`Glance is missing the ${want} lane (has ${lanes.join(", ")})`);
+      // Lens Home flies out of the orb as a panel under the Top Bar (topBar.homeFullScreen off,
+      // docs/plans/lens-home.md): at the top left, at most 1180×800, inside the screen.
+      const fit = await dash.evaluate(() => ({ w: window.innerWidth, h: window.innerHeight, x: window.screenX - screen.availLeft, y: window.screenY - screen.availTop, sw: screen.width, sh: screen.height, size: document.querySelector(".lnh-window")?.getAttribute("data-size"), glass: document.querySelector(".lnh-window")?.getAttribute("data-glass") }));
+      if (fit.size !== "panel") throw new Error(`Lens Home isn't laid out as the panel (data-size=${fit.size})`);
+      if (fit.w > 1182 || fit.h > 802 || fit.w < 300 || fit.h < 200 || fit.w > fit.sw || fit.h > fit.sh) throw new Error(`the Home panel is ${fit.w}x${fit.h} on a ${fit.sw}x${fit.sh} screen`);
+      console.log(`note  magic-dashboard: panel ${fit.w}x${fit.h} at ${fit.x},${fit.y} on ${fit.sw}x${fit.sh}, glass ${fit.glass}`);
       await shot(dash, "magic-dashboard");
 
       // Esc closes it.
@@ -980,14 +985,29 @@ const SCENARIOS = [
       }
       await invoke(dock, "dashboard_hide", { reason: "test reset" }).catch(() => {});
 
-      // Turning the flag off: hidden, and opening refuses again.
-      await invoke(dock, "open_dashboard");
-      await waitVisible(true, "before turning it off");
+      // Turning the flag off: the Dashboard still opens with Ask Lens, apps and widgets, no lanes.
       await updateConfig(dock, (c) => {
         c.magicWaves = { ...(c.magicWaves || {}), dashboard: false };
       });
-      await waitVisible(false, "after turning the flag off");
-      if (!(await invoke(dock, "open_dashboard").then(() => false, () => true))) throw new Error("open_dashboard opened after the flag was turned off");
+      await sleep(600);
+      await invoke(dock, "open_dashboard");
+      await waitVisible(true, "with the lanes off");
+      await dash.waitForSelector(".mdh-ask", { timeout: 8000 });
+      await dash.waitForFunction(() => document.querySelectorAll(".mdb-lane").length === 0, null, { timeout: 8000 });
+      await invoke(dock, "dashboard_hide", { reason: "test reset" }).catch(() => {});
+
+      // The Lens menu (right-click on the orb): opens with its rows, a second toggle hides it.
+      const menuVisible = () => invoke(dock, "is_surface_visible_cmd", { label: "lensmenu" });
+      await invoke(dock, "toggle_lens_menu", { anchorX: null });
+      const menu = await waitForSurface(s, "lensmenu");
+      await menu.waitForSelector('.lnm [role="menuitem"][data-id="shutdown"]', { timeout: 8000 });
+      const t0 = Date.now();
+      while (!(await menuVisible()) && Date.now() - t0 < 4000) await sleep(100);
+      if (!(await menuVisible())) throw new Error("the Lens menu didn't show");
+      await invoke(dock, "toggle_lens_menu", { anchorX: null });
+      const t1 = Date.now();
+      while ((await menuVisible()) && Date.now() - t1 < 4000) await sleep(100);
+      if (await menuVisible()) throw new Error("a second toggle didn't hide the Lens menu");
       const errs = take();
       if (errs.length) throw new Error(errs.join("\n"));
     },

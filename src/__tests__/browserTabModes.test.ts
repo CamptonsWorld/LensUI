@@ -11,9 +11,9 @@ describe("tab mode geometry", () => {
     const g = geometry("vertical", "curved");
     expect(g.mode).toBe("vertical");
     expect(g.rows).toEqual(["toolbar"]);
-    expect(g.chromeH).toBe(48);
-    expect(contentRect({ w: 1280, h: 820 }, g, { side: 248 })).toEqual({ x: 248, y: 48, w: 1032, h: 772 });
-    expect(contentRect({ w: 1280, h: 820 }, g, { side: 248, sideRight: true, panel: 384 })).toEqual({ x: 0, y: 48, w: 648, h: 772 });
+    expect(g.chromeH).toBe(56);
+    expect(contentRect({ w: 1280, h: 820 }, g, { side: 248 })).toEqual({ x: 248, y: 56, w: 1032, h: 764 });
+    expect(contentRect({ w: 1280, h: 820 }, g, { side: 248, sideRight: true, panel: 384 })).toEqual({ x: 0, y: 56, w: 648, h: 764 });
   });
   test("each horizontal style has its rows in order and no sidebar", () => {
     const rows = Object.fromEntries(STYLES.map((s) => [s, geometry("horizontal", s).rows]));
@@ -45,8 +45,8 @@ describe("tab mode geometry", () => {
     expect(snap(10.3, 0)).toBe(10);
   });
   test("css variables match the geometry; unknown styles fall back", () => {
-    expect(cssVars(geometry("horizontal", "dynamic"))).toEqual({ "--lb-top": "48px", "--lb-strip": "36px" });
-    expect(cssVars(geometry("horizontal", "compact"))).toEqual({ "--lb-top": "48px", "--lb-strip": "0px" });
+    expect(cssVars(geometry("horizontal", "dynamic"))).toEqual({ "--lb-top": "56px", "--lb-strip": "40px" });
+    expect(cssVars(geometry("horizontal", "compact"))).toEqual({ "--lb-top": "56px", "--lb-strip": "0px" });
     expect(validStyle("wavy")).toBe("dynamic");
     expect(validStyle(undefined)).toBe("dynamic");
   });
@@ -73,5 +73,15 @@ describe("strip model", () => {
     const m = stripModel(s);
     expect(m.loose.map((t) => t.id)).toEqual(["b", "a", "d"]);
     expect(m.chips.map((c) => [c.folder.name, c.tabs.map((t) => t.id)])).toEqual([["Errands", ["c", "d"]]]);
+  });
+});
+
+describe("tabs in the left pane and a thin row (2026-12-05)", () => {
+  test("the row adds one strip under the toolbar, with the pane still vertical", () => {
+    const g = geometry("vertical", "dynamic", "comfortable", true);
+    expect(g.mode).toBe("vertical");
+    expect(g.rows).toEqual(["toolbar", "strip"]);
+    expect(g.chromeH).toBe(56 + 40);
+    expect(geometry("vertical", "dynamic").rows).toEqual(["toolbar"]);
   });
 });

@@ -30,6 +30,12 @@ export interface DashboardProps {
   /** Lanes that draw themselves (Widgets, X); return null to show cards as usual. */
   renderLane?: (lane: LaneId) => React.ReactNode | null;
   onClose?: () => void;
+  /** The home on top (the old side panel; Lens Home now draws its own, src/dashboard/LensHome.tsx). */
+  home?: React.ReactNode;
+  /** The Magic lanes and their layouts (magicWaves.dashboard). Default on, as before. */
+  showLanes?: boolean;
+  /** Inside Lens Home: no title, orb, × or context strip of its own (the Home has them). */
+  embedded?: boolean;
 }
 
 export const DashboardSurface = ({
@@ -46,6 +52,9 @@ export const DashboardSurface = ({
   onCardAsk,
   renderLane,
   onClose,
+  home,
+  showLanes = true,
+  embedded = false,
 }: DashboardProps) => {
   const [state, dispatch] = useReducer(reduce, undefined, () => ({ ...initialState({ layout, learn: flags.learn }), opens: flags.learn ? opens ?? {} : {} }));
   useEffect(() => dispatch({ type: "cards", cards: cards ?? [] }), [cards]);
@@ -83,11 +92,11 @@ export const DashboardSurface = ({
   return (
     <section className="mdb" aria-label="Magic Dashboard" data-layout={state.layout}>
       <header className="mdb-head">
-        <span className="mdb-orb" aria-hidden="true">
+        {!embedded && <span className="mdb-orb" aria-hidden="true">
           <LensCloud />
-        </span>
-        <h1 className="mdb-title">Dashboard</h1>
-        <div className="mdb-layouts" role="radiogroup" aria-label="Layout" onKeyDown={onLayoutKey}>
+        </span>}
+        {!embedded && <h1 className="mdb-title">Dashboard</h1>}
+        {showLanes && <div className="mdb-layouts" role="radiogroup" aria-label="Layout" onKeyDown={onLayoutKey}>
           {LAYOUTS.map((l) => (
             <button
               key={l.id}
@@ -102,15 +111,17 @@ export const DashboardSurface = ({
               {l.label}
             </button>
           ))}
-        </div>
-        {onClose && (
+        </div>}
+        {onClose && !embedded && (
           <button type="button" className="mdb-close" aria-label="Close" onClick={onClose}>
             <X size={14} aria-hidden />
           </button>
         )}
       </header>
-      <ContextStrip items={shownStrip} />
-      <div className="mdb-lanes">
+      {!embedded && <ContextStrip items={shownStrip} />}
+      <div className="mdb-body">
+      {home}
+      {showLanes && <div className="mdb-lanes">
         {lanes.map((l) => (
           <Lane
             key={l.id}
@@ -134,8 +145,9 @@ export const DashboardSurface = ({
             body={renderLane?.(l.id) ?? undefined}
           />
         ))}
+      </div>}
       </div>
-      <footer className="mdb-foot">
+      {showLanes && <footer className="mdb-foot">
         {flags.widgets ? "Everything here comes from Lens on this PC. Widgets fetch only from the sites you approved (see Sources)." : "Everything here comes from Lens on this PC and stays here."}
         {flags.learn ? (
           <>
@@ -145,7 +157,7 @@ export const DashboardSurface = ({
             </button>
           </>
         ) : null}
-      </footer>
+      </footer>}
     </section>
   );
 };

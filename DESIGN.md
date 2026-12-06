@@ -23,7 +23,7 @@
 
 ## 1. Principles
 
-Ten rules. When a case isn't covered below, the principle decides it. Each one has a line that says what it never allows, because that is where bugs and drift come from.
+Eleven rules. When a case isn't covered below, the principle decides it. Each one has a line that says what it never allows, because that is where bugs and drift come from.
 
 **P1. One desktop, one language.** The same row, chip, slider, close button, press and glide everywhere, from the Dock to the smallest Lens app. *Never* a new control style for one feature.
 
@@ -44,6 +44,8 @@ Ten rules. When a case isn't covered below, the principle decides it. Each one h
 **P9. Robust by construction.** One owner for each piece of state, checked against the real window, with timeouts and fallbacks. An event every window hears is filtered by who owns it (§6.4). *Never* two flags that can disagree, or a "should never happen" branch.
 
 **P10. Native on Windows, measured not guessed.** Honour Windows' light/dark, accent, scaling, focus and keys; the Taskbar style sits at Windows proportions. Quality is proved by rigs (parity, goldens, perf, failsafe, real-Windows E2E), not by "looks fine here". *Never* steal focus, fight the OS, or ship a look nobody measured.
+
+**P11. The Lens mark is always hero quality.** Wherever Lens shows its own logo as a mark, it is the website hero's master art (`docs/brand/lens-logo.svg`, drawn by `LensMark`, `src/presence/LensMark.tsx`): silver bezel, rainbow nebula and stars, as vector, at every size and scale (Campton 2026-12-05). *Never* a blurry bitmap, a CSS look-alike or a cheaper redraw standing in for the logo; if the art can't be read at a size, the place gets a bigger mark, not a worse one (§2.4).
 
 ---
 
@@ -80,6 +82,8 @@ Ten rules. When a case isn't covered below, the principle decides it. Each one h
 
 ### 2.4 Lens Magic's mark
 
+- **The logo itself is the hero art (P11).** A brand mark (the Dashboard's rail, a window's corner, About) uses `LensMark`. The live `lens-cloud` orb stays for the animated, interactive orb (the Top Bar button, Lens Magic's face); it must match the hero art's quality at its size.
+- **Always the full-fidelity orb, never a low snapshot (2026-12-05, Campton).** Every place the Lens orb appears as a picture (setup, a welcome, a tour, a preview, a new tab page, a store card) shows the full hero art at its real resolution (`LensLogo` above 48 px draws `docs/brand/lens-logo.svg`; `LensMark` elsewhere), never a flat `lens-cloud` stand-in, a downscaled bitmap or a cropped screenshot. A small preview of a screen uses the same vector mark at its small size.
 - **Lens Magic wears the Lens orb, never a stock AI bubble.** Wherever the UI says "this is Lens Magic" (a panel header, a method tile, an empty state, an intro card) it shows the orb through `LensOrb` (`src/presence/LensOrb.tsx`, the crisp `lens-cloud.css` orb). 24 px and under it takes the small pose by itself; big marks add `is-hero` for the thicker bezel.
 - **No coloured bubble with a white sparkle inside.** No round, gradient-filled disc or tile around a glyph, for Magic or anything else; `magicMark.test.ts` fails on one. A sparkle *glyph* is fine as the icon of a text button ("Suggest folders", "Summarise"), drawn like any other Lucide icon (§2.3).
 - **Done and success states** are a matte disc with the semantic colour on the glyph (emerald check), not a glossy green bubble.
@@ -143,7 +147,9 @@ Ten rules. When a case isn't covered below, the principle decides it. Each one h
 
 ### 3.8 Where Lens Magic and Lens Browser live
 
-- **Lens Magic has three doors, and only three:** the **Lens orb on the Top Bar**, its **keyboard
+- **Lens Magic has three doors, and only three:** the **Lens orb on the Top Bar** (since
+  2026-12-04 it sits at the far left: a click opens the Dashboard, whose first line is Ask Lens; a
+  right-click opens the Lens menu, which has Ask Lens too; docs/plans/lens-menu.md), its **keyboard
   shortcut**, and **inside Lens Browser**. The Dock never carries a Magic button, sparkle or drop
   target of its own (removed 2026-12-02 at Campton's ask: "It's supposed to just be the orb at the
   top or through a key command or within the browsers"). Ask in the Dock's search field (Tab) and
@@ -219,6 +225,7 @@ A subtree that paints its own accent or scheme computes its own tokens and write
 | **Main action** | `.is-primary` | The accent fill (`--lens-accent-fill` / `--lens-on-accent-fill`, monochrome ink by default). One per view. | Same. |
 | **Toggle** | `aria-pressed="true"` or `.is-on` | | Stays pressed in (inner shade, a step darker) with its icon in `--lens-accent-ui`, so on and off read by shape as well as colour. |
 | **Quiet** | `.is-quiet` | No fill at rest; raises on hover. For dense rows of secondary actions (a player bar, a toolbar). | Toggles still show pressed in. |
+| **Pane key** | `.lens-key` | The look of the picked row in a left pane (the Dashboard rail, Lens Browser's sidebar), and the standard for action buttons and tiles inside a page: Get, Add, Update, Turn on, Browse tiles, cards you press. Solid face one step above the surface (`--lens-key-face`), hairline, faint top highlight, 1px lip (`--lens-key-lift`), a 10-12px corner rather than a pill, full-strength bold text (Campton 2026-12-05: "the same design type as the left side pane options"). The store wears it through `src/apps/keys.css`. | The press system sinks it. The one main state (an installed app's Open, a plugin that is on) keeps the accent fill on the same shape. |
 | **Input** | `.lens-pill-input` | The opposite of a button: a dark rounded pill recessed into the surface (inner shadow along the top), 36px / 28px. Text fields, selects and search boxes. | Focus ring only. |
 
 Rules:
@@ -269,6 +276,16 @@ Settings (from the gear, or anywhere, when it joins the Dock) and the Dock's sea
 - **Where.** Settings: `data-shelf="<dock edge>"` on its root, CSS in `src/styles/global.css` › Shelf (the Taskbar style still opens Settings like the Start menu, growing from its button). Search: `src/dock/shelf.ts` (`shelfOpen` / `shelfClose`), run from `DockSurface.tsx`. Docks on the top, left and right edges rise the same way, away from their edge.
 - **The Dock never changes for a pop-out.** The search field lives at the top of the shelf, not in the Dock row; the search glass stays a normal Dock icon and lights while search is open. At the joint nothing fades: the Dock's fill, its joined border, its top highlight and its joined corners change in the frame the pop-out appears, and the Dock holds the joint until Settings has folded away (then its corners round softly). Anything that faded there showed as a light seam mid-animation.
 - **Checked by** `tools/robust/dock-layout.mjs` (every style and edge: opening search moves no icon and doesn't resize the Dock, the field sits in the shelf, no seam at the join), `tools/robust/dock-seam-motion.mjs` (every frame, slowed 10×, while opening, closing and toggling fast: no seam) and `src/__tests__/dockShelf.test.ts`.
+
+### 5.0.3 Top Bar Volume and Quick settings open on hover
+
+Resting the pointer on the Top Bar's Volume or gear button opens its flyout without a click (Campton, 2026-12-05). Passing over them on the way somewhere else never opens anything.
+
+- **Intent, then open.** The pointer has to stay on the button for 350 ms and be nearly still (under 7 px of movement per 100 ms check). Then the flyout opens on its usual glide (`--lens-ease-open`, `--lens-dur-open`), without taking focus from the app in front. Mouse only: pen and touch open by tap.
+- **Close when you leave.** It closes once the pointer has been off both the button and the flyout for 300 ms, on `--lens-ease-close` over `--lens-dur-close`. Moving from the button down into the flyout, or between Volume and the gear (which switches the tab in place), keeps it open.
+- **Using it pins it.** A press inside the flyout, or a click on its button, keeps it open like one opened by a click; it then closes the usual way (click away, Escape, or click the button again).
+- **Never over something else.** A hover doesn't open the flyout while Search, the Launcher, Settings, Widgets or Overview is open.
+- **Where.** The intent check is `src/topbar/hoverOpen.ts`; Lens Core's `qs_hover_cmd` (`commands/surfaces.rs`) opens it and watches the real cursor to close it, since the flyout is its own window. Checked by `src/__tests__/topbarHoverOpen.test.ts` and the Rust tests beside `qs_hover_should_close`.
 
 ### 5.0.1 Other motion tokens
 

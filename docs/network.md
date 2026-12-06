@@ -12,9 +12,11 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 
 | Host | What | When |
 |---|---|---|
+| `ac.ecosia.org` | Search suggestions from your search engine (Lens Browser address bar) | Only with Search suggestions as you type turned on in Lens Browser settings (off by default), and only for the engine you picked; what you type in the address bar is sent |
 | `accounts.google.com` | Sign in to YouTube subscriptions (Feeds) | Only when you connect YouTube in Feeds |
 | `accounts.spotify.com` | Connect Spotify | Only when you connect Spotify with your own app ID |
 | `api.anthropic.com` | Claude as your AI provider | Only with your own key and an AI privacy mode that allows it; sends the prompt and the context shown |
+| `api.bing.com` | Search suggestions from your search engine (Lens Browser address bar) | Only with Search suggestions as you type turned on in Lens Browser settings (off by default), and only for the engine you picked; what you type in the address bar is sent |
 | `api.coingecko.com` | Crypto prices widget | Only for a crypto widget you approved |
 | `api.frankfurter.app` | Currency rates in Lens Calculator | Only when you convert a currency |
 | `api.github.com` | Lens Apps release info; GitHub release widget | When Lens Apps checks an app, or a GitHub widget you added refreshes |
@@ -25,6 +27,7 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 | `api.spotify.com` | Spotify playback and info | Only while Spotify is connected |
 | `api.x.com` | X feed (Feeds) | Only while X is connected in Feeds |
 | `bsky.social` | Bluesky feed (Feeds) | Only while Bluesky is connected in Feeds |
+| `duckduckgo.com` | Search engine choice in Lens Browser; its search suggestions when turned on | Opened when you search with it chosen. Lens contacts it only with Search suggestions as you type turned on (off by default); what you type in the address bar is sent |
 | `easylist.to` | Lens Browser ad and tracker filter lists | Weekly while ad blocking is on (on by default) |
 | `en.wikipedia.org` | Magic Search Wikipedia results | Only when you run a Magic Search; the search text is sent |
 | `fsn1-speed.hetzner.com` | Network speed test | Only when you run a speed test and pick this server |
@@ -40,11 +43,14 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 | `platform.twitter.com` | X timeline embed (Dashboard X lane) | Only after you OK the X lane (Magic Dashboard, off by default) |
 | `proof.ovh.net` | Network speed test | Only when you run a speed test and pick this server |
 | `raw.githubusercontent.com` | Lens Apps screenshots and icons | When you open Lens Apps |
+| `search.brave.com` | Search engine choice in Lens Browser; its search suggestions when turned on | Opened when you search with it chosen. Lens contacts it only with Search suggestions as you type turned on (off by default); what you type in the address bar is sent |
 | `speed.cloudflare.com` | Network speed test | Only when you run a speed test and pick this server |
+| `suggestqueries.google.com` | Search suggestions from your search engine (Lens Browser address bar) | Only with Search suggestions as you type turned on in Lens Browser settings (off by default), and only for the engine you picked; what you type in the address bar is sent |
 | `syndication.twitter.com` | X timeline embed (Dashboard X lane) | Only after you OK the X lane (Magic Dashboard, off by default) |
 | `ws.audioscrobbler.com` | Last.fm scrobbling | Only while Last.fm is connected (off by default) |
 | `www.googleapis.com` | YouTube subscriptions (Feeds) | Only while YouTube is connected in Feeds |
 | `www.reddit.com` | Reddit sign-in (Feeds) | Only when you connect Reddit in Feeds |
+| `www.startpage.com` | Search engine choice in Lens Browser; its search suggestions when turned on | Opened when you search with it chosen. Lens contacts it only with Search suggestions as you type turned on (off by default); what you type in the address bar is sent |
 | `www.youtube.com` | YouTube channel feeds | Only for channels you add to Feeds |
 
 ## Opened only when you click (in your browser or Lens Browser)
@@ -63,29 +69,49 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 | `console.anthropic.com` | Get a Claude API key | When you click |
 | `console.groq.com` | Get a Groq API key | When you click |
 | `console.mistral.ai` | Get a Mistral API key | When you click |
+| `developer.mozilla.org` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `developer.spotify.com` | Make a Spotify app ID | When you click |
 | `discord.com` | Messages hub web app | When you open it |
-| `duckduckgo.com` | Search engine choice in Lens Browser | When you search in Lens Browser with it chosen |
+| `hn.algolia.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
+| `images.google.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
+| `kagi.com` | Search engine choice and !bang shortcuts in Lens Browser | When you search with it chosen, or type its bang and press Enter |
 | `lens.google.com` | Find similar in Lens Browser's Magic snip (opens Google Lens with the picture's address) | When you choose Find similar on a picture |
 | `mail.google.com` | Messages hub web app | When you open it |
 | `messages.google.com` | Messages hub web app | When you open it |
+| `news.google.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
+| `news.ycombinator.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
+| `ollama.com` | Get Ollama for a model on this PC (Lens Browser › AI) | When you click |
+| `open.spotify.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `orionopenwow.github.io` | ThumbDesk website (Settings › Gaming, Use a controller) | When you click |
 | `outlook.live.com` | Messages hub web app | When you open it |
 | `platform.openai.com` | Get a OpenAI API key | When you click |
-| `search.brave.com` | Search engine choice in Lens Browser | When you search with it chosen |
 | `sourceforge.net` | Equalizer APO download page | When you click |
+| `stackoverflow.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `teams.microsoft.com` | Messages hub web app | When you open it |
+| `translate.google.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `web.telegram.org` | Messages hub web app | When you open it |
 | `web.whatsapp.com` | Messages hub web app | When you open it |
+| `wiki.archlinux.org` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
+| `www.amazon.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `www.bing.com` | Search engine choice in Lens Browser | When you search with it chosen |
+| `www.ebay.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `www.ecosia.org` | Search engine choice in Lens Browser | When you search with it chosen |
+| `www.goodreads.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `www.google.com` | Search engine choice; the search box's web row | When you search the web |
+| `www.imdb.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `www.instagram.com` | Messages hub web app | When you open it |
 | `www.last.fm` | Last.fm sign-in page | When you connect Last.fm |
 | `www.linkedin.com` | Messages hub web app | When you open it |
+| `www.merriam-webster.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `www.messenger.com` | Messages hub web app | When you open it |
-| `www.openstreetmap.org` | Show a place on a map (Lens Browser) | When you click a map link |
-| `www.startpage.com` | Search engine choice in Lens Browser | When you search with it chosen |
+| `www.npmjs.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
+| `www.openstreetmap.org` | Show a place on a map (Lens Browser, and Open map on a place answer in the search box) | When you click a map link or Open map |
+| `www.perplexity.ai` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
+| `www.pinterest.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
+| `www.thesaurus.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
+| `www.tiktok.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
+| `www.urbandictionary.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
+| `www.wolframalpha.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `x.com` | X post links and Open X | When you click |
 
 ## Links in text

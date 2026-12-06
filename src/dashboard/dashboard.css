@@ -71,3 +71,56 @@
 .mdb-card-ask:hover, .mdb-card-dismiss:hover { background: rgb(var(--lens-ink) / 0.08); color: var(--lens-fg); }
 .mdb-card-ask:focus-visible { outline: 2px solid var(--lens-accent); outline-offset: 1px; }
 .mdb-lane-body { min-width: 0; }
+
+/* The home (docs/plans/lens-menu.md §4): Ask Lens, your apps, your widgets. Type and space, no
+   boxes; full-strength text; buttons are raised keys and Ask is a recessed pill (DESIGN.md §4.2). */
+.mdb-title { flex: 1; }
+.mdb-body { display: flex; flex-direction: column; gap: 18px; flex: 1; min-height: 0; overflow: auto; }
+.mdb-window .mdb-body .mdb-lanes { flex: none; overflow: visible; }
+.mdh { display: flex; flex-direction: column; gap: 18px; }
+.mdh-ask {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 40px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--lens-fg);
+  text-align: left;
+  cursor: text;
+}
+.mdh-section { display: flex; flex-direction: column; gap: 10px; }
+.mdh-head { display: flex; align-items: center; gap: 10px; }
+.mdh-head h2 { flex: 1; margin: 0; font-size: 13px; font-weight: 700; color: var(--lens-fg); }
+.mdh-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.mdh-app {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--lens-fg);
+  font: inherit;
+  cursor: pointer;
+}
+.mdh-app:hover,
+.mdh-app:focus-visible {
+  background: color-mix(in srgb, rgb(var(--lens-ink)) 9%, var(--lens-bg-elevated, #18181b));
+  border-color: rgb(var(--lens-ink) / 0.12);
+  box-shadow: inset 0 1px 0 rgb(var(--lens-ink) / 0.09), 0 1px 0 rgb(0 0 0 / calc(0.5 * var(--lens-shade-k, 1)));
+  outline: none;
+}
+.mdh-app:focus-visible { border-color: var(--lens-accent); }
+.mdh-app-icon { display: grid; place-items: center; width: 40px; height: 40px; }
+.mdh-app-icon img { width: 40px; height: 40px; object-fit: contain; }
+.mdh-app-blank { width: 34px; height: 34px; border-radius: 10px; background: rgb(var(--lens-ink) / 0.08); }
+.mdh-app-name { max-width: 100%; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mdh-empty { margin: 0; font-size: 12.5px; font-weight: 600; color: var(--lens-fg); }
+.mdh .lens-plugin-slot--widgets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }

@@ -75,3 +75,25 @@ Read honestly:
   ad-heavy pages needs the network and is not in the CI set.
 * Not yet measured on a real PC; the targets in docs/LENS_BROWSER.md (≤ 180 MB with one tab,
   ≤ 220 MB with 10 tabs and 9 asleep) remain targets until it is.
+
+## Against Chrome (on a real PC)
+
+CI can't drive Chrome and Lens side by side, so this comparison runs on a person's PC with
+`tools/perf/vs-chrome.mjs`. Both browsers are read the same way, over the Chrome DevTools
+protocol: Lens opens a DevTools port on Lens Browser's pages only when started with
+`LENS_BENCH_CDP=<port>`.
+
+* **Speed:** per site, TTFB (`responseStart`), FCP, LCP, DOMContentLoaded, load, CLS and the wall
+  time from "go" to the load event. Cold runs turn the page's HTTP cache off
+  (`Network.setCacheDisabled`, nothing is cleared, sign-ins stay); warm runs are the second visit.
+  Runs alternate Chrome, Lens, Lens, Chrome so network drift hits both. Medians per site; the
+  headline is the geometric mean of the Lens ÷ Chrome ratios (below 1.00 means Lens is faster).
+  Sites: a fixed local page (no network) plus eight public pages that need no sign-in.
+* **Visual fidelity:** the local page, a Wikipedia article and an MDN page at 1280x800, scale 1,
+  screenshotted in both; the share of pixels that differ (pixelmatch, threshold 0.1).
+* **Features:** codecs, DRM, WebGPU, WebAuthn and 30 other platform checks, side by side.
+* **Not visible to pages:** the time Lens takes to create a new tab's webview before the engine
+  starts. Lens logs it as `browser: tab … webview ready in N ms` in `lens.log`.
+
+Run it once per change that could move the numbers, and keep the report (`tools/perf/out/`); don't
+rerun when the data is current.

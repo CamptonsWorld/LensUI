@@ -12,6 +12,7 @@
 //! Events: `pet://chat` ([`PetChatMessage`]) for every new message, to every window; `pet://say` (the
 //! bubble line, a string) to the pet windows when a connected app speaks.
 
+use crate::app::fastwin::FastWin as _;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::{Condvar, Mutex, OnceLock};
@@ -295,6 +296,14 @@ pub(crate) fn pet_chat_open(app: AppHandle, state: tauri::State<crate::app::AppS
             *anchor().lock().unwrap_or_else(|e| e.into_inner()) = Some((x, y));
         }
     }
+    // Built on first use (and closed again after a long rest): build it, then open it beside the pet.
+    if app.get_webview_window("petchat").is_none() {
+        let _ = crate::app::setup::ensure_window(&app, "petchat", move |a| {
+            let st = a.state::<crate::app::AppState>();
+            pet_chat_open(a.clone(), st, x, y);
+        });
+        return;
+    }
     let at = *anchor().lock().unwrap_or_else(|e| e.into_inner());
     crate::commands::surfaces::open_surface(app.clone(), state, "petchat".into());
     if let (Some((x, y)), Some(win)) = (at, app.get_webview_window("petchat")) {
@@ -313,7 +322,7 @@ pub(crate) fn pet_chat_anchor(window: tauri::WebviewWindow) {
 
 /// Above the pet when there is room, else below it; kept inside the monitor's work area.
 fn place_beside(win: &tauri::WebviewWindow, x: f64, y: f64) {
-    let Ok(size) = win.outer_size() else { return };
+    let Ok(size) = win.fast_outer_size() else { return };
     let mon = win
         .available_monitors()
         .ok()

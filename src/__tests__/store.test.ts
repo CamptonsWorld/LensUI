@@ -194,12 +194,14 @@ describe("installFiles and sideloaded", () => {
   test("installFiles has nothing to write for a plugin without bundled files", () => {
     expect(installFiles(plugin({ html: undefined }))).toEqual([]);
   });
-  test("sideloaded lists only unknown plugins with a readable manifest, marked as from a file", () => {
+  test("sideloaded lists unknown plugins, broken ones too (so they can be removed), marked as from a file", () => {
     const out = sideloaded(
       [info("clock"), info("mine", { manifest: manifest({ id: "mine", author: "", slot: "topbar-left", description: "Mine." }) }), info("gone", { manifest: null })],
       catalog,
     );
-    expect(out.map((p) => p.id)).toEqual(["mine"]);
+    expect(out.map((p) => p.id)).toEqual(["mine", "gone"]);
+    expect(out[1]).toMatchObject({ trust: "file", category: "yours", manifest: { id: "gone", name: "gone", permissions: [] } });
+    expect(pluginStatus("gone", [info("gone", { manifest: null })])).toBe("broken");
     expect(out[0]).toMatchObject({ trust: "file", maker: "Unknown", category: "yours", size: "small", tagline: "Mine.", icon: "plugin", dir: "C:\\plugins\\mine" });
     expect(out[0].html).toBeUndefined();
     const wide = sideloaded([info("w")], catalog);

@@ -9,6 +9,7 @@
 
 #![cfg_attr(not(windows), allow(dead_code, unused_imports))]
 
+use crate::app::fastwin::FastWin as _;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 
@@ -166,7 +167,7 @@ pub(crate) fn magic_search_hide(app: AppHandle) {
 #[tauri::command]
 pub(crate) fn magic_search_layout(app: AppHandle, side: bool) {
     let Some(win) = app.get_webview_window(LABEL) else { return };
-    let pos = win.outer_position().map(|p| (p.x, p.y)).unwrap_or((0, 0));
+    let pos = win.fast_outer_position().map(|p| (p.x, p.y)).unwrap_or((0, 0));
     let (work, scale) = work_at(&app, pos);
     if side {
         let w = (SIDE_W * scale).round() as i32;

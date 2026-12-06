@@ -5,10 +5,13 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { isVideo, useMedia } from "./media";
 import { hueFor } from "./placeholder";
+import { usePicture } from "./pictures";
 import type { CatalogApp } from "./types";
 import { AppIcon } from "./visuals";
 
 const ADVANCE_MS = 4200;
+/** Stands for the person's own picture in the list of slides. */
+const MINE = "lens:picture";
 
 function reducedMotion(): boolean {
   try {
@@ -25,7 +28,10 @@ export function stepIndex(index: number, by: number, count: number): number {
 }
 
 export function Gallery({ app, live = true, start = 0 }: { app: CatalogApp; live?: boolean; start?: number }) {
-  const items = app.media.loop ? [...app.media.screenshots, app.media.loop] : app.media.screenshots;
+  // The person's own picture, when they chose one, is the first slide.
+  const mine = usePicture(app.id);
+  const official = app.media.loop ? [...app.media.screenshots, app.media.loop] : app.media.screenshots;
+  const items = mine ? [MINE, ...official] : official;
   const count = items.length;
   const [index, setIndex] = useState(stepIndex(start, 0, count));
   // +1 forward, -1 back: the new image arrives from that side.
@@ -34,7 +40,8 @@ export function Gallery({ app, live = true, start = 0 }: { app: CatalogApp; live
   const [failed, setFailed] = useState<Record<number, boolean>>({});
   const box = useRef<HTMLDivElement>(null);
   const url = items[index] ?? null;
-  const media = useMedia(app.id, url, live);
+  const fetched = useMedia(app.id, url === MINE ? null : url, live);
+  const media = url === MINE && mine ? { src: mine, status: "ready" as const } : fetched;
 
   useEffect(() => {
     setIndex(stepIndex(start, 0, count));
@@ -69,7 +76,7 @@ export function Gallery({ app, live = true, start = 0 }: { app: CatalogApp; live
   };
   const ready = media.status === "ready" && !failed[index];
   const loading = live && media.status === "loading";
-  const what = url && isVideo(url) ? "Demo" : "Screenshot";
+  const what = url === MINE ? "Picture" : url && isVideo(url) ? "Demo" : "Screenshot";
   // The backdrop behind a missing or loading image is tinted from the app's id.
   const tint = { ["--la-hue"]: hueFor(app.id) } as CSSProperties;
   return (
@@ -86,14 +93,14 @@ export function Gallery({ app, live = true, start = 0 }: { app: CatalogApp; live
       <div className={`la-shots-stage${loading ? " la-shimmer" : ""}`}>
         {!ready && !loading && <AppIcon app={app} size={88} live={live} />}
         {ready &&
-          (isVideo(url!) ? (
+          (url !== MINE && isVideo(url!) ? (
             <video key={media.src} className={`la-shot ${dir > 0 ? "from-right" : "from-left"}`} src={media.src!} muted loop playsInline autoPlay aria-label={`${app.name} demo`} />
           ) : (
             <img
               key={media.src}
               className={`la-shot ${dir > 0 ? "from-right" : "from-left"}`}
               src={media.src!}
-              alt={`${app.name}, screenshot ${index + 1} of ${count}`}
+              alt={url === MINE ? `${app.name}, your picture` : `${app.name}, screenshot ${index + 1} of ${count}`}
               draggable={false}
               onError={() => setFailed((f) => ({ ...f, [index]: true }))}
             />
@@ -111,7 +118,7 @@ export function Gallery({ app, live = true, start = 0 }: { app: CatalogApp; live
       )}
       <div className="la-shots-foot">
         <span className="la-shots-credit la-mono">
-          {what} from {app.media.credit}
+          {url === MINE ? "Your picture, kept on this PC" : `${what} from ${app.media.credit}`}
         </span>
         {count > 1 && (
           <span className="la-shots-dots">

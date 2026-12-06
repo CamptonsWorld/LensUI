@@ -47,9 +47,17 @@ Lens Browser window ("browser")                    one native window
 * **Content blocking** ("Lens blocks ads and trackers", on by default): every request a page makes
   goes through WebView2's `WebResourceRequested` and Lens's own matcher (`browser/blocklist/`) with
   EasyList and EasyPrivacy (downloaded weekly from easylist.to, credited in THIRD_PARTY_NOTICES)
-  plus the built-in host list, which also still stops top-level navigations. Cosmetic rules (hiding
-  page elements), regex and redirect rules are not supported, so some empty ad boxes stay visible.
-  The handler runs on the UI thread; its cost is measured in docs/BENCHMARKS.md once run on Windows.
+  plus the built-in host list, which also still stops top-level navigations. The same lists' element
+  hiding rules (`##selector`, per site or for every site, with `#@#` exceptions) hide the empty ad
+  boxes: Lens builds one style sheet per page and the page agent's `cosmetic` op puts it on `<html>`
+  when the page starts loading, checked again when it has loaded. On youtube.com a short built-in
+  list also hides the ad slots (feed, sidebar and banner ads; the player itself is left alone). It
+  keeps the first 6,000 generic selectors and 80,000 site ones, and groups selectors 500 to a rule
+  so one bad selector can't undo the rest. Sites the person allowed, and the switch being off, get
+  no hiding at all. Extended rules (`#?#`, `#$#`, `#%#`, `:has-text()`), HTML filters (`$$`),
+  regex and redirect rules are not supported, so some boxes can still show, and an ad that loads
+  before the style sheet arrives can flash briefly. Not yet tested on a real PC. The handler runs on
+  the UI thread; its cost is measured in docs/BENCHMARKS.md once run on Windows.
 * **Split view**: two tabs side by side. Drag a tab onto the page, or Ctrl+Shift+S; Ctrl+Shift+X
   swaps. The pages are two native webviews; the frame draws the divider in the gap between them.
 * **The approval card shows a drawing, not a screenshot.** Lens Browser asks with the shared
@@ -97,6 +105,11 @@ this, and nothing else (no telemetry, no history, no page text):
 | Ad and tracker filter lists (EasyList, EasyPrivacy) | easylist.to | Once a week, only while "Lens blocks ads and trackers" is on; a failed download waits 6 hours | Settings › Lens Browser › Lens blocks ads and trackers |
 | Site icons | the site you visited (its `/favicon.ico` or its own icon on the same site) | Once per site, refreshed after 30 days | Settings › Lens Browser › Site icons |
 | Update check | github.com (Lens releases) | As set in Settings › About, for all of Lens | Settings › About |
+| Search suggestions (what you type in the address bar) | the search engine you picked, at its suggest address | As you type, only while "Search suggestions as you type" is on (off by default) | Settings › Lens Browser › Search suggestions as you type |
+
+The search box itself (instant answers for sums, units, times and places, inline completion,
+history, bookmarks, open tabs, well-known sites and `!bangs`) works on this PC with nothing sent.
+How it ranks and what it answers: [plans/search-box.md](plans/search-box.md).
 
 Every request Lens Browser's own code makes goes through one function (`browser/net.rs`): HTTPS
 only, redirects checked, nothing on this PC or the local network, size caps, no cookies. Settings ›
@@ -176,6 +189,31 @@ from the page (same origin). Tracks hosted anywhere but youtube.com are refused.
 timestamped lines (click to seek), a find box, Summarise / Ask about it / Add to Shelf, and saves
 `.txt`, `.srt` or `.md`. With no captions it offers local whisper transcription through the
 existing `transcribe_url` (needs yt-dlp set up by you, with a note about the site's terms).
+
+## Site buttons (YouTube, X, Reddit)
+
+Small matte bars, drawn in closed shadow roots by `src-tauri/src/browser/site_actions.js` (part of
+the tab script, after the page agent and the marks' pure logic, which decides the buttons:
+`LensMarks.siteButtons`).
+
+* **YouTube watch and Shorts:** bottom right of the player, above its controls, fading with them.
+  Save transcript (the captions job above, saved as `Title [id].txt` and `.srt` into Downloads and
+  listed in Lens's downloads) · Download video · Summarise (the transcript goes to Ask; AI on only)
+  · Picture in picture (in the page).
+* **Posts on X and Reddit:** on hover, at the post's top right, left of the post's own buttons.
+  Copy post (text and link, copied in the page) · Summarise (AI on only) · Download video (only on
+  a post with a video).
+* Clicks queue in the page agent's event queue (`yt_transcript_download`, `yt_summarize`,
+  `media_download`, `post_copy`, `post_summarize`) through a one-time port the page can't reach;
+  `src/browser/siteActions.ts` handles them. The marks' post menu gets the same "Download video"
+  (`mark:save-video`). The bars have their own switch, "Site buttons on YouTube, X and Reddit" in Lens Browser's settings, on by default.
+* **Download video** (`browser/media_dl.rs`) runs yt-dlp: the one Settings › Transcription points
+  at, or yt-dlp on PATH, or `%LOCALAPPDATA%\Lens UI\tools\yt-dlp.exe`. Lens never downloads it;
+  without it the toast offers "Set up video downloads" (yt-dlp's install page in a tab). Saves are
+  off until you've read the note about sites' terms in Settings › Transcription (YouTube's button
+  only shows after that), never run on DRM streaming sites, accept only the http(s) address of the
+  open page's site, pass it as one argument after `--` with `--ignore-config --no-playlist`, and
+  write `Downloads\<title> [<id>].<ext>` with progress in the downloads list.
 
 ## Commands
 
@@ -297,7 +335,7 @@ every button (⏎, Esc, hold ⏎); one light primary button per card.
 
 ## Make it yours
 
-Settings › (gear in the sidebar) › Make it yours: a 2D accent field (x = hue, y = vivid → deep;
+Settings (the gear in the foot of the left pane, full screen) › Appearance, once called Make it yours: a 2D accent field (x = hue, y = vivid → deep;
 arrow keys move it), Auto / Light / Dark, six two-tone presets, Dither and Grain (0–100), tabs
 tab position vertical / horizontal with five horizontal styles (Curved, Joined, Compact, Dynamic, Merged; `src/browser/tabModes.ts`), density compact / comfortable, typeface Lens / System / Mono / Serif,
 Reset, and Customise (opens Lens Theme & Look). Stored in `settings.appearance`.
@@ -330,12 +368,23 @@ After you click **Look inside** and **Allow and count**, Lens reads one profile 
 
 ## AI only if you want it / Free, bring your own model
 
-`settings.ai`: a master switch plus Agent in new tabs, Page summaries, Ask in address bar and
+`settings.ai`: a master switch plus Lens in new tabs, Page summaries, Ask in address bar and
 Transcripts. With the master off: the Ask and Transcript panels, approve pill, the reader view's Summarise
 and Ask buttons (the reader view itself is local and stays), Ask-on-Find, Glance summaries and every AI item in the page's right-click menu are hidden; "ask …"
-in the address bar becomes a web search; and `browser_agent_act` refuses to run. The provider
-row lists what `ai_status` reports (offline commands, local models, Claude, OpenAI-compatible
-endpoints) with no tiers, and links to Settings › AI & Command.
+in the address bar becomes a web search; and `browser_agent_act` refuses to run.
+
+Below it, `AiHookups.tsx` (plan: [plans/browser-ai-hookups.md](plans/browser-ai-hookups.md)):
+
+- **Use your AI**: one row each for Lens (a model on this PC), Claude, ChatGPT and Gemini.
+  `settings.ai.engine` holds the browser's pick (`""` follows Lens Magic); the Ask panel sends it
+  as per-ask overrides (`provider`, `cloud_preset`, `claude_via: "key"`), so the rest of Lens keeps
+  its own pick. Keys go to Lens's sealed store (`ai_set_secret`). Picking a cloud row turns Lens
+  Magic on if it was off and moves Local only to Ask each time, said on the row first.
+- **Let your AI apps use Lens Browser**: Connect Claude Desktop previews the exact entry Lens adds
+  to `claude_desktop_config.json` and writes it (with a backup) only on the second press, then turns
+  on Connections from AI apps. Copy-ready setup for Gemini CLI (`~/.gemini/settings.json`) and
+  Codex (the ChatGPT app reaches only internet MCP servers). The browser tools those apps get are
+  Lens Control's `lens_browser_*` tools, gated by the client's grants and Lens Browser's own rules.
 
 ## Agent run timeline
 
@@ -395,8 +444,9 @@ The feature map, what waits and why, and the real-hardware test list are in
 * Back and forward that are only enabled when there is somewhere to go; a loading mark and Stop.
 * Zoom in, out and reset, remembered per site.
 * Find with previous and next.
-* A new-tab page (most visited, bookmarks, recently closed) and Lens's own page when a site fails
-  to load.
+* A new-tab page: a big Lens orb and wordmark, an inlaid search, one "Most used" row (the sites you
+  visit most, topped up with bookmarks; hide any of them), Reopen chips for closed tabs and the
+  Dashboard's widgets (docs/plans/new-tab.md). Lens's own page when a site fails to load.
 * History with search, days, remove one and clear; downloads that survive a restart.
 * Import item by item, with a receipt so an import can be removed in one step.
 

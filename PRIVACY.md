@@ -65,6 +65,7 @@ adds a host that isn't listed there. In short:
 | Ad and tracker blocking in Lens Browser | `easylist.to` | Weekly while blocking is on (on by default), once you've opened Lens Browser | Nothing beyond the request |
 | Websites you open in Lens Browser | the site, and its icon from the same site | When you open them | What any browser sends |
 | Magic Search | `html.duckduckgo.com`, `en.wikipedia.org` | Only when you run a Magic Search | The search text |
+| Search suggestions in Lens Browser | the engine you picked: `duckduckgo.com`, `suggestqueries.google.com`, `api.bing.com`, `search.brave.com`, `ac.ecosia.org` or `www.startpage.com` | Only while Search suggestions as you type is on (off by default). Answers, history and site suggestions stay on this PC | What you type in the address bar |
 | Synced lyrics | `lrclib.net` | While synced lyrics are on (off by default) | Song title, artist, album, length |
 | Spotify | `accounts.spotify.com`, `api.spotify.com` | Only while you've connected Spotify | What Spotify needs to control playback |
 | Last.fm | `ws.audioscrobbler.com` | Only while connected (off by default) | What you listen to |

@@ -8,6 +8,23 @@ up and migrates `%APPDATA%\LensUI` where it can.
 ## [Unreleased]
 
 ### Added
+- **A feedback page on the website.** Pick Bug or Idea, write a sentence, send it. Lens
+  reads it within a minute, sorts it and replies on the issue. Below the box,
+  see what's being fixed lately, live from GitHub. Nothing is sent until you press Send. In Lens, the
+  bug button at the top right of Settings opens Report a problem from any page.
+- **Feedback in Mission Control** (dev build). Every report Lens said yes or no to, with its
+  reason. Agree or overrule: a yes puts a bug on the fix round or an idea on the plan.
+- **A full-screen Dashboard.** A click on the Lens orb now opens your Dashboard full screen, in
+  frosted Obsidian. The left rail works like Lens Browser's: Ask Lens, Home, Apps, Widgets and the Lens
+  Store, with Lens Browser and Settings at the bottom. Home shows the time, five widgets (Today,
+  Music, Batteries, Notes and a clock) and your apps. Apps lists every app with a search box. Add
+  apps and Add widgets open the Lens Store right inside the Dashboard. Right-click the orb for the same
+  Lens menu as before. Not yet checked on a real PC.
+- **The Lens orb moved to the top left.** Click it for your Dashboard: Ask Lens, your apps and
+  your widgets, with Add apps and Add widgets taking you to the Lens Store in Lens Browser.
+  Right-click it for the Lens menu: About Lens, Settings, Lens Store, Ask Lens, Force quit, Sleep,
+  Restart, Shut down, Lock and Sign out. Restart, Shut down and Sign out ask for a second click.
+  Not yet checked on a real PC.
 - **Plugins in Lens Apps.** Lens Apps now has a left rail with seven sections: Overview, Apps,
   Plugins, Games, Wallpapers, Themes and Library. Plugins are small additions to Lens for the Top
   Bar, the Dock and the Widget Drawer. Eight made by Campton are ready to add: Clock, CPU & Memory,
@@ -44,6 +61,13 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **About Lens** shows the version and a line from Campton, who makes Lens, with a link to campton.live. The website's home page now ends with the same line and link, and every page's footer has Report a bug and Suggest an idea links.
 
 ### Fixed
+- Lens Browser no longer leaves an empty window when its page fails to start, and wallpapers on other screens never show an old-style frame.
+- The Dashboard fills the whole screen on a display with different scaling.
+- The desktop row stays smooth on a big desktop and lets go of pinned files you've deleted.
+- Broken plugins added from a file show in the store, so you can remove them.
+- Going to a page or switching tabs leaves Lens Browser's Settings; the new-tab search follows "Suggestions as you type"; video saves use your chosen Downloads folder.
+- Setup's "Make your desktop" step shows its heading again.
+- Notes, Cleaner and the Shelf show plain words instead of raw errors, and approval cards say "Do not disturb: Yes", not "dnd true".
 - **Your wallpaper and settings survive updates.** A wallpaper picked in a newer or test build no
   longer leaves an empty desktop in another one. Lens shows your last wallpaper instead. Going back
   to an older Lens keeps every setting a newer one saved. One damaged setting resets only itself, a

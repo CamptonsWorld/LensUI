@@ -39,7 +39,8 @@ pub const PRESETS: [Preset; 5] = [
         label: "Google Gemini",
         base_url: "https://generativelanguage.googleapis.com/v1beta/openai",
         host: "generativelanguage.googleapis.com",
-        default_model: "gemini-2.5-flash",
+        // Google's alias for its newest Flash model, so retired versions never break the default.
+        default_model: "gemini-flash-latest",
         key_url: "https://aistudio.google.com/apikey",
     },
     Preset {

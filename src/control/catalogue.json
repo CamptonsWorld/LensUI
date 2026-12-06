@@ -89,7 +89,7 @@
     "Testing": 1,
     "Theme": 16,
     "Theme schedule": 1,
-    "Top bar": 8,
+    "Top bar": 9,
     "Typing": 1,
     "Wallpaper & Playground": 21,
     "Widgets": 2,
@@ -97,7 +97,7 @@
     "Window styling": 9,
     "Workspaces & tiling": 10
   },
-  "count": 267,
+  "count": 268,
   "entries": [
     {
       "capability": "change_settings",
@@ -3683,6 +3683,21 @@
       "risk": "low",
       "schema": {
         "type": "integer"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_look",
+      "category": "Top bar",
+      "default": false,
+      "description": "Whether the Lens orb opens Home over the whole screen. Off: a large panel under the top bar, with the Dock still in view.",
+      "example": "{\"args\":{\"changes\":{\"topBar.homeFullScreen\":true}},\"tool\":\"lens_set\"}",
+      "label": "Full-screen Home",
+      "path": "topBar.homeFullScreen",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "type": "boolean"
       },
       "store": "config"
     },

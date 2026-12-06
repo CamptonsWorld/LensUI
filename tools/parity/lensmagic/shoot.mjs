@@ -53,13 +53,13 @@ for (const preset of PRESETS) {
     console.log(`${errors.length ? "FAIL" : "ok  "} ${preset} ${sc.id}${errors.length ? " " + errors.join(" | ") : ""}`);
     await pg.close();
   }
-  // The Top Bar's right end with the orb.
+  // The Top Bar with the Lens orb at its far left (docs/plans/lens-menu.md).
   const pg = await browser.newPage({ viewport: { width: 1280, height: 60 }, deviceScaleFactor: scale });
   const errors = [];
   pg.on("pageerror", (e) => errors.push(e.message));
   await pg.goto(`${base}/harness.html?surface=topbar&preset=${preset}`);
   await pg.waitForTimeout(900);
-  if (!(await pg.locator(".lmg-topbar-btn .lens-cloud").count())) errors.push("missing the Lens Magic orb");
+  if (!(await pg.locator(".lob-btn .lens-cloud").count())) errors.push("missing the Lens orb");
   await pg.screenshot({ path: join(shots, `${preset}-topbar.png`) });
   report.push({ preset, scene: "topbar", ok: !errors.length, errors });
   console.log(`${errors.length ? "FAIL" : "ok  "} ${preset} topbar${errors.length ? " " + errors.join(" | ") : ""}`);

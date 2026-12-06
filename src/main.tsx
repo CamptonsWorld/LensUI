@@ -1,5 +1,6 @@
 import React, { Suspense, lazy } from "react";
 import { CoachMarkLayer } from "./guide/CoachMarkLayer";
+import { TourLayer } from "./guide/TourLayer";
 import ReactDOM from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
 import "./styles/tokens.css";
@@ -17,6 +18,7 @@ import { FailsafeNotices } from "./failsafe/FailsafeNotices";
 import { installPress } from "./ui/press";
 import { installOriginBeacon } from "./ui/motion/origin";
 import { installAutocorrect } from "./autocorrect/live";
+import { installAppMenu } from "./menu/appMenu";
 import { installCloudFeel } from "./presence/cloudFeel";
 import { toastBus } from "./ui/toastBus";
 
@@ -75,8 +77,10 @@ const surfaces: Record<string, React.LazyExoticComponent<React.ComponentType>> =
   snip: lazy(() => import("./snip/SnipSurface").then((m) => ({ default: m.SnipSurface }))),
   // Magic right-click window at the pointer (docs/MAGIC.md).
   magic: lazy(() => import("./magic/MagicSurface").then((m) => ({ default: m.MagicSurface }))),
-  // Magic Dashboard (docs/plans/MAGIC_WAVES.md; only opened while magicWaves.dashboard is on).
+  // The Dashboard: the Top Bar's Lens orb opens it (docs/DASHBOARD.md).
   dashboard: lazy(() => import("./dashboard/DashboardWindow").then((m) => ({ default: m.DashboardWindow }))),
+  // The Lens menu: right-click on the Top Bar's Lens orb (docs/plans/lens-menu.md).
+  lensmenu: lazy(() => import("./lensmenu/LensMenu").then((m) => ({ default: m.LensMenu }))),
   // Desktop widgets host (only built while magicWaves.desktopWidgets is on; docs/features/desktop-widgets.md).
   deskwidgets: lazy(() => import("./deskwidgets/DeskWidgetsSurface").then((m) => ({ default: m.DeskWidgetsWindow }))),
   // Magic Start (wave M4; only opened while magicWaves.startButton is on).
@@ -115,6 +119,8 @@ const surfaces: Record<string, React.LazyExoticComponent<React.ComponentType>> =
   conversation: lazy(() =>
     import("./surfaces/ConversationSurface").then((m) => ({ default: m.ConversationSurface }))
   ),
+  // The full-screen tour window: desktop tours dim the whole display (docs/plans/guide-and-tutorial.md).
+  tour: lazy(() => import("./guide/TourHostSurface").then((m) => ({ default: m.TourHostSurface }))),
   // Test-only: Lens's app-icon sheet for the visual suite (src/icons/lensApps.ts).
   iconsheet: lazy(() => import("./icons/IconSheetSurface").then((m) => ({ default: m.IconSheetSurface }))),
   // Test-only: the Lens orb at every size, for the visual suite (src/styles/lens-cloud.css).
@@ -152,6 +158,9 @@ installOriginBeacon();
 installCloudFeel();
 // Autocorrect like Word's in every text box Lens draws (docs/plans/qa-languages-autocorrect.md §3).
 installAutocorrect();
+// The right-click menu in text fields and on selected text; nothing where nothing fits
+// (docs/plans/context-menu.md). The dev server (port 1420) keeps WebView2's menu there, for Inspect.
+installAppMenu({ nativeElsewhere: window.location.port === "1420" });
 // Errors you can see (gaps-0.6 G2): windows without their own toast area (Top Bar, Command,
 // overlays) hand a failure to Lens notifications instead of dropping it.
 toastBus.setOrphanHandler((text) => {
@@ -161,7 +170,7 @@ toastBus.setOrphanHandler((text) => {
 import("./smooth/probe").then((m) => m.installSmoothProbe(surfaceName)).catch(() => {});
 // "Lens at work" in-app twin (docs/PRESENCE.md): not on the overlay windows themselves.
 const PresenceTwin = lazy(() => import("./presence/PresenceTwin").then((m) => ({ default: m.PresenceTwin })));
-const withTwin = !["presence", "presencebar", "lyricsline", "deskwidgets", "pet"].includes(surfaceName);
+const withTwin = !["presence", "presencebar", "lyricsline", "deskwidgets", "pet", "tour"].includes(surfaceName);
 
 // Rendered after <Surface/>, so its effect runs after the surface's own effects have issued their
 // listen() calls. Windows built on first use wait for this before their opening command is replayed.
@@ -201,6 +210,8 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
       <Suspense fallback={null}>
         {/* Guide "Show me" highlights work on every surface (docs/GUIDE.md §3). */}
         <CoachMarkLayer />
+        {/* Tours: dim, one lit area, a card (docs/plans/guide-and-tutorial.md). */}
+        <TourLayer surface={surfaceName} />
       </Suspense>
     </QuietBoundary>
     {withTwin ? (

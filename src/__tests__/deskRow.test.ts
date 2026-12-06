@@ -1,7 +1,7 @@
 // The desktop row (docs/plans/desktop-row.md): what goes in which kind, pins, and where it sits.
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { countLabel, pinnedItems, pinRects, rowGroups, rowKindOf, rowOrigin, ROW_KINDS, setPinned } from "../deskrow/model";
+import { countLabel, pinnedItems, pinRects, rowGroups, rowKindOf, rowOrigin, ROW_KINDS, setPinned, stalePins } from "../deskrow/model";
 import { applyChoices, describeChoices } from "../setup/flow";
 import type { DItem } from "../surfaces/desktop/organiseModel";
 
@@ -52,6 +52,11 @@ describe("desktop row kinds", () => {
     expect(pinnedItems(desk, pins).map((i) => i.name)).toEqual(["Holiday.jpg", "Projects"]);
     // A pin whose file has gone is simply not drawn.
     expect(pinnedItems(desk, ["C:\\gone.txt"])).toEqual([]);
+  });
+
+  test("pins whose file has gone are found, whatever their case", () => {
+    expect(stalePins(desk, [desk[0].path.toUpperCase(), "C:\\gone.txt"])).toEqual(["C:\\gone.txt"]);
+    expect(stalePins(desk, [])).toEqual([]);
   });
 
   test("pinning never duplicates and putting back removes it", () => {
