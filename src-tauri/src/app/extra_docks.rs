@@ -546,7 +546,7 @@ pub(crate) fn tick(
                 dock_focused: focused,
                 cursor_over_pill: over_pill,
                 cursor_over_dock_window: on_flyout,
-                click_outside: !on_flyout && !over_pill && clicked,
+                click_outside: menu_open && crate::app::outside_click::fresh_click(&label, true, None) && clicked && !on_flyout && !over_pill,
                 foreground_other_app: foreground_is_other_app(),
                 foreground_changed: changed,
                 settings_visible: settings_vis && settings_host == label,

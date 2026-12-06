@@ -555,6 +555,7 @@ pub(crate) fn spawn_watcher(
             // passes, which the sampled bit above can miss, still closes the flyout.
             let presses = crate::app::outside_click::since(&mut presses_seen);
             let clicked = clicked || presses.any;
+            crate::app::outside_click::pass(clicked, presses.any, mouse_button_held_this_pass());
 
             // One bad pass (a panic anywhere below) is caught and recorded, and the next pass runs:
             // a panic here used to end the whole process, taking the Dock, the Top Bar and their
@@ -664,6 +665,8 @@ pub(crate) fn spawn_watcher(
                         // (first-run setup runs in it), and docked Settings has its own rule below.
                         crate::app::outside_click::want(palette_vis_now || up("launcher") || up("quicksettings"));
                     }
+                    // Never the click that opened Search (app/outside_click.rs, `gate`).
+                    let search_click = crate::app::outside_click::fresh_click("palette", palette_vis_now, crate::commands::surfaces::shown_for_ms("palette"));
 
                     // Launcher: it closes itself on blur, but it only gets a blur if its page had
                     // the focus. A Launcher Windows refused to bring forward (B-128), or one whose
@@ -708,7 +711,8 @@ pub(crate) fn spawn_watcher(
                         }
                     }
                     let lost_focus = launcher_settled && launcher_lost_foreground(fg_now, launcher_hwnd, launcher_fg_baseline);
-                    if (clicked || lost_focus) && launcher_settled {
+                    let launcher_click = crate::app::outside_click::fresh_click("launcher", launcher_up, crate::commands::surfaces::shown_for_ms("launcher"));
+                    if (launcher_click || lost_focus) && launcher_settled {
                         if let Some(lau) = watcher_handle.get_webview_window("launcher") {
                             let inside = match (lau.fast_outer_position(), lau.fast_outer_size(), cursor) {
                                 (Ok(p), Ok(sz), Some((cx, cy))) => {
@@ -796,7 +800,7 @@ pub(crate) fn spawn_watcher(
                             let pal_focused = pal.as_ref().map(is_foreground).unwrap_or(false);
                             let bar_focused = is_foreground(&topbar_win);
                                 let pointer_in = pal.as_ref().map(in_rect).unwrap_or(false) || in_rect(&topbar_win);
-                                let click_outside = clicked && search_click_outside(
+                                let click_outside = search_click && search_click_outside(
                                     presses.at.or(cursor),
                                     pal.as_ref().and_then(crate::app::outside_click::rect_of),
                                     crate::app::outside_click::rect_of(&topbar_win),
@@ -844,7 +848,7 @@ pub(crate) fn spawn_watcher(
                                 let pointer_on = qs.as_ref().map(over).unwrap_or(false) || cursor_inside_bar;
                                 active_within(focused || pointer_on, &mut qs_idle_since, Instant::now(), popout_delays(&cfg.func.popout_close_delay).0)
                             };
-                            let qs_click_out = qs_vis
+                            let qs_click_out = crate::app::outside_click::fresh_click("quicksettings", qs_vis, crate::commands::surfaces::shown_for_ms("quicksettings"))
                                 && search_click_outside(
                                     if clicked { presses.at.or(cursor) } else { None },
                                     watcher_handle.get_webview_window("quicksettings").as_ref().and_then(crate::app::outside_click::rect_of),
@@ -1260,7 +1264,7 @@ pub(crate) fn spawn_watcher(
                                     palette_focused: is_foreground(&pal),
                                     bar_focused: false,
                                     pointer_inside: pointer_in || cursor_over_pill,
-                                    click_outside: !pointer_in && !cursor_over_pill && clicked,
+                                    click_outside: !pointer_in && !cursor_over_pill && search_click,
                                 },
                                 &mut search_idle_since,
                                 Instant::now(),
@@ -1289,7 +1293,7 @@ pub(crate) fn spawn_watcher(
                             settings_hovered: settings_hovered && settings_on_main_dock,
                             settings_docked: settings_docked && settings_on_main_dock,
                             palette_visible: palette_in_use,
-                        click_outside: !cursor_over_dock_window && !cursor_over_pill && clicked,
+                        click_outside: crate::app::outside_click::fresh_click("dock-menu", menu_open, None) && !cursor_over_dock_window && !cursor_over_pill,
                         foreground_other_app: foreground_is_other_app(),
                         foreground_changed,
                         }, &mut menu_idle_since, &mut settings_unfocused_since);
@@ -1330,7 +1334,7 @@ pub(crate) fn spawn_watcher(
                             let cursor_over_pill = cursor_over_pill || over_host_pill;
                             let in_use = settings_focused || pointer_on_settings || cursor_over_pill || cursor_over_dock_window;
                             let at = presses.at.or(cursor);
-                            let click_out = clicked
+                            let click_out = crate::app::outside_click::fresh_click("settings", true, crate::commands::surfaces::shown_for_ms("settings"))
                                 && !cursor_over_pill
                                 && !cursor_over_dock_window
                                 && crate::app::outside_click::closes(
