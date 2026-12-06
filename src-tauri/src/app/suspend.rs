@@ -229,6 +229,8 @@ mod native {
     type RemoveFn = unsafe extern "system" fn(HWND, Option<SubclassProc>, usize) -> i32;
     type DefFn = unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM) -> LRESULT;
 
+    type RawFn = unsafe extern "system" fn() -> isize;
+
     struct Comctl {
         set: SetFn,
         remove: RemoveFn,
@@ -245,9 +247,9 @@ mod native {
             let remove = GetProcAddress(lib, s!("RemoveWindowSubclass"))?;
             let def = GetProcAddress(lib, s!("DefSubclassProc"))?;
             Some(Comctl {
-                set: std::mem::transmute::<_, SetFn>(set),
-                remove: std::mem::transmute::<_, RemoveFn>(remove),
-                def: std::mem::transmute::<_, DefFn>(def),
+                set: std::mem::transmute::<RawFn, SetFn>(set),
+                remove: std::mem::transmute::<RawFn, RemoveFn>(remove),
+                def: std::mem::transmute::<RawFn, DefFn>(def),
             })
         })
         .as_ref()
