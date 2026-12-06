@@ -160,12 +160,14 @@ Eleven rules. When a case isn't covered below, the principle decides it. Each on
   The pet is Magic's body, not a button on the Dock.
 - **Lens Browser is Lens's core surface, and the orb opens it** (Campton, 2026-12-06): a click on
   the Lens orb opens Lens Browser whether or not it is Windows' default browser, and its new tab
-  page carries the widgets. Home (the Dashboard) stays one setting away: Control Center ›
-  **Orb opens Home** (`topBar.orbOpensHome`, off by default) makes the click open Home instead.
-  A second click on the orb, with Lens Browser in front, sucks it back into the orb (its clip
-  shrinks to a dot at the orb, speeding up as it goes; tabs kept), and the next click brings it
-  out of the orb the same way: it leaves the way it came (Campton, 2026-12-06,
-  `src-tauri/src/browser/orb_motion.rs`). A right-click on the orb always opens the Lens menu.
+  page carries the widgets. **Home is Lens Browser's new tab; the old Dashboard window is
+  retired** (Campton, 2026-12-06): every way that used to open the Dashboard (Magic Start,
+  Command's `/dashboard`, the desktop widgets) opens Lens Browser on its new tab instead, and no
+  setting brings the old window back. A second click on the orb, with Lens Browser in front,
+  sucks it back into the orb (its clip shrinks to a dot at the orb, speeding up as it goes; tabs
+  kept), and the next click brings it out of the orb the same way: it leaves the way it came
+  (Campton, 2026-12-06, `src-tauri/src/browser/orb_motion.rs`). A right-click on the orb always
+  opens the Lens menu.
 - **Lens Browser is one click away from the first minute:**
   - the **Lens orb** on the Top Bar (above);
   - a **Dock pin** (`lens-surface:browser`, `src/dock/browserPin.ts`, `coreapps::BROWSER_PIN`),

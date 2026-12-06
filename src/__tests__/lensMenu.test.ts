@@ -85,11 +85,11 @@ describe("Wiring", () => {
     expect(bar).not.toContain("<LensMagicButton />");
     expect(bar).not.toContain("<TopBarDashboardButton");
   });
-  test("click opens Lens Browser (Home when picked), right-click the Lens menu", () => {
+  test("click opens Lens Browser, right-click the Lens menu", () => {
     const orb = read("src/topbar/LensOrbButton.tsx");
     expect(orb).toContain('invoke("browser_orb_toggle", { orbX: p?.x ?? null, orbY: p?.y ?? null })');
-    expect(orb).toContain('invoke("toggle_dashboard")');
-    expect(orb).toContain("onClick={() => void orbClick(opensHome, ref.current)}");
+    expect(orb).not.toContain("toggle_dashboard");
+    expect(orb).toContain("onClick={() => void orbClick(ref.current)}");
     expect(orb).toContain("onContextMenu");
     expect(orb).toContain('invoke("toggle_lens_menu", { anchorX })');
   });

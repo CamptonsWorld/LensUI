@@ -1,7 +1,7 @@
 // The Lens orb at the far left of the Top Bar (docs/plans/lens-menu.md). A click opens Lens
 // Browser, Lens's core surface, whether or not it is Windows' default browser (Campton
-// 2026-12-06), and a second click, with Lens Browser in front, sucks it back into the orb; with
-// topBar.orbOpensHome on it opens Home (the Dashboard) instead. A right-click
+// 2026-12-06), and a second click, with Lens Browser in front, sucks it back into the orb. The
+// old Dashboard window is retired: Home lives in Lens Browser's new tab. A right-click
 // opens the Lens menu (About Lens, Settings, Lens Store, Force quit, Sleep, Restart, Shut down,
 // Lock); a second press closes it.
 import React, { useRef } from "react";
@@ -24,17 +24,15 @@ function centre(el: HTMLElement | null): Promise<{ x: number; y: number } | null
 }
 
 /** What a click on the orb does: opens Lens Browser, or, when it's already in front, sucks it
- *  back into the orb (Campton 2026-12-06), and the next click brings it out again. Home instead
- *  when the person picked it. */
-export function orbClick(opensHome: boolean, el: HTMLElement | null = null): Promise<unknown> {
-  if (opensHome) return invoke("toggle_dashboard").catch(logFail("Top Bar", "open the Dashboard"));
+ *  back into the orb (Campton 2026-12-06), and the next click brings it out again. */
+export function orbClick(el: HTMLElement | null = null): Promise<unknown> {
   return centre(el)
     .catch(() => null)
     .then((p) => invoke("browser_orb_toggle", { orbX: p?.x ?? null, orbY: p?.y ?? null }))
     .catch(logFail("Top Bar", "open Lens Browser"));
 }
 
-export const LensOrbButton: React.FC<{ opensHome?: boolean }> = ({ opensHome = false }) => {
+export const LensOrbButton: React.FC = () => {
   const ref = useRef<HTMLButtonElement>(null);
   return (
     <button
@@ -42,9 +40,9 @@ export const LensOrbButton: React.FC<{ opensHome?: boolean }> = ({ opensHome = f
       type="button"
       className="topbar-icon-btn lob-btn"
       data-guide-id="topbar.orb"
-      aria-label={`${opensHome ? "Open Home" : "Open Lens Browser"}. Right-click for the Lens menu`}
+      aria-label="Open Lens Browser. Right-click for the Lens menu"
       aria-haspopup="menu"
-      onClick={() => void orbClick(opensHome, ref.current)}
+      onClick={() => void orbClick(ref.current)}
       onContextMenu={(e) => {
         e.preventDefault();
         void leftEdge(ref.current)
