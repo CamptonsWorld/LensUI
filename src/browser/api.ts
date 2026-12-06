@@ -37,6 +37,10 @@ export interface Tab {
   badge?: string | null;
   archivedMs?: number | null;
   busy?: boolean;
+  /** A name the person gave the tab (Rename tab); missing or null shows the page's title. */
+  customTitle?: string | null;
+  /** The tab's volume in percent, 0–300 (missing = 100). */
+  volume?: number;
 }
 
 export interface Bookmark {
@@ -465,9 +469,34 @@ export const tabPin = (id: string, on: boolean) => invoke<BrowserView>("browser_
 export const tabMute = (id: string, on: boolean) => invoke<BrowserView>("browser_tab_mute", { id, on });
 export const tabSleep = (id: string) => invoke<BrowserView>("browser_tab_sleep", { id });
 export const tabDuplicate = (id: string) => invoke<BrowserView>("browser_tab_duplicate", { id });
+// Tab tools (docs/plans/tab-tools.md).
+/** Rename tab; an empty name (or null) shows the page's own title again. */
+export const tabRename = (id: string, name: string | null) => invoke<BrowserView>("browser_tab_rename", { id, name });
+/** Reloads one tab; false when it's asleep (it stays asleep). */
+export const tabReload = (id: string) => invoke<boolean>("browser_tab_reload", { id });
+/** The tab's volume, 0–300 %. */
+export const tabVolume = (id: string, volume: number) => invoke<BrowserView>("browser_tab_volume", { id, volume });
+export const tabsToSpace = (ids: string[], space: string) => invoke<BrowserView>("browser_tabs_to_space", { ids, space });
+/** Bookmarks the tabs' pages; resolves to how many were new. */
+export const tabsBookmark = (ids: string[]) => invoke<number>("browser_tabs_bookmark", { ids });
+/** "Save as a folder and close": a new folder of archived tabs, in one step. */
+export const tabsSaveFolder = (ids: string[], name: string) => invoke<{ view: BrowserView; folder: string; saved: number }>("browser_tabs_save_folder", { ids, name });
+/** Brings a saved folder's tabs back into the pane, asleep. */
+export const folderReopen = (id: string) => invoke<BrowserView>("browser_folder_reopen", { id });
+/** Read aloud's page side (src-tauri/src/browser/page_agent.js readPrep / readMark / readClear). */
+export const readAloudPage = <T = unknown>(op: "readPrep" | "readMark" | "readClear", o: { tab?: string; block?: number; start?: number; end?: number } = {}) =>
+  invoke<T>("browser_read_aloud", { op, tab: o.tab ?? null, block: o.block ?? null, start: o.start ?? null, end: o.end ?? null });
 export const historyNav = (action: "back" | "forward" | "reload" | "stop") => invoke<void>("browser_history_nav", { action });
 export const setZoom = (zoom: number) => invoke<number>("browser_zoom", { zoom });
-export const findInPage = (text: string, back = false) => invoke<{ found: boolean; total: number }>("browser_find", { text, back });
+/** Find in page: `index` is 1-based (0 with no match); `capped` when there were more than 1000. */
+export interface FindResult { found: boolean; total: number; index?: number; capped?: boolean }
+/** Refines the highlights for `text`, or with `step` moves to the next (`back`: previous) match. */
+export const findInPage = (text: string, o: { back?: boolean; step?: boolean; matchCase?: boolean } = {}) =>
+  invoke<FindResult>("browser_find", { text, back: !!o.back, step: !!o.step, matchCase: !!o.matchCase, clear: null, select: null });
+/** Closes find: the highlights go, and the current match stays selected (Ctrl+C copies it). */
+export const findClear = () => invoke<FindResult>("browser_find", { text: "", back: false, step: null, matchCase: null, clear: true, select: true });
+/** Ctrl+P from the frame: the open page prints. */
+export const printPage = () => invoke<null>("browser_print");
 export const spaceAdd = (name: string) => invoke<BrowserView>("browser_space_add", { name });
 export const spaceRemove = (id: string) => invoke<BrowserView>("browser_space_remove", { id });
 export const spaceSwitch = (id: string) => invoke<BrowserView>("browser_space_switch", { id });

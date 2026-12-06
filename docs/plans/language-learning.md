@@ -144,6 +144,10 @@ Magic local model translating a long page.
 
 ## Next waves
 
+0. **Lighter tab script**: the tab script is about 281 KB with Languages, find and tab tools (budget 290 KB in
+   `browser/tests.rs`). Compact the scripts when `page_agent_script` composes them (comments and indentation are
+   about 40 KB), and inject `learn_page.js` only once Languages turns something on.
+
 1. **Bergamot on this PC** (research's top recommendation): native engine in Rust, models
    downloaded per language pair on demand (about 17 MB each), fastText detection, and word swaps on
    non-English pages and beyond the starter list (context-aware words).

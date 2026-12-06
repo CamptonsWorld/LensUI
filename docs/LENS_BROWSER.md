@@ -188,7 +188,8 @@ Settings › Languages (`src/browser/settings/SettingsPage.tsx` `LanguagesPane`,
 
 - **Learn words while you browse.** On English pages a few words switch to the language you're
   learning (11 languages, three levels, A few / Some / Lots) from a built-in starter list
-  (`tools/learn/glossary.json`, built into `learn_words.js`), so it works with no model and offline.
+  (`tools/learn/glossary.json`; a page gets only the language you are learning), so it works with no model and offline.
+  Alt+Shift+L steps through switched words and opens the card from the keyboard.
   Words change in place (no elements wrapped, so React sites keep working) and are marked with a
   highlight. Point at one: the card shows the English, Hear it (a Windows voice), Save and I know it.
   A click flips the word back.

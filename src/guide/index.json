@@ -12350,7 +12350,7 @@
    "id": "doc.lens-browser.9",
    "kind": "doc",
    "title": "Lens Browser: Languages: learn while you browse, translate pages",
-   "text": "Settings › Languages ( src/browser/settings/SettingsPage.tsx LanguagesPane , prefs learn in src-tauri/src/browser/learn.rs , plan docs/plans/language-learning.md ). - Learn words while you browse. On English pages a few words switch to the language you're learning (11 languages, three levels, A few / Some / Lots) from a built-in starter list ( tools/learn/glossary.json , built into learn words.js ), so it works with no model and offline. Words change in place (no elements wrapped, so React sites keep working) and are marked with a highlight. Point at one: the card shows the English, Hear it (a Windows voice), Save and I know it. A click flips the word back. - Translate pages. A page in another language gets a small note (Never, Offer, Always). In place swaps the text; side by side adds each paragraph's translation underneath. The page engine's own translator is used when WebView2 has one",
+   "text": "Settings › Languages ( src/browser/settings/SettingsPage.tsx LanguagesPane , prefs learn in src-tauri/src/browser/learn.rs , plan docs/plans/language-learning.md ). - Learn words while you browse. On English pages a few words switch to the language you're learning (11 languages, three levels, A few / Some / Lots) from a built-in starter list ( tools/learn/glossary.json ; a page gets only the language you are learning), so it works with no model and offline. Alt+Shift+L steps through switched words and opens the card from the keyboard. Words change in place (no elements wrapped, so React sites keep working) and are marked with a highlight. Point at one: the card shows the English, Hear it (a Windows voice), Save and I know it. A click flips the word back. - Translate pages. A page in another language gets a small note (Never, Offer, Always). In place swaps the text; side by side adds each",
    "path": [
     "Docs",
     "Lens Browser",
@@ -19264,6 +19264,51 @@
    "target": {
     "surface": "browser",
     "anchor": "browser"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.browser-tab-tools",
+   "kind": "feature",
+   "title": "Tab tools in Lens Browser",
+   "text": "Pick several tabs with Ctrl or Shift, rename a tab, save tabs as a folder, reload every few minutes, and set a tab's volume up to 300 %. Right-click a tab in the left pane or the tab row. Ctrl+click or Shift+click to pick several.",
+   "path": [
+    "Lens",
+    "Tab tools in Lens Browser"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/plans/tab-tools.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.browser-read-aloud",
+   "kind": "feature",
+   "title": "Read aloud in Lens Browser",
+   "text": "Lens reads the page or reader view out loud, lights the sentence, and lets you pause, change speed and pick a Windows voice. Right-click the open tab, then Read aloud. Or Ctrl+Shift+U, or Read aloud in the reader view.",
+   "path": [
+    "Lens",
+    "Read aloud in Lens Browser"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/plans/tab-tools.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.browser-find-share",
+   "kind": "feature",
+   "title": "Find and share",
+   "text": "Find on a page with every match marked, copy a link to a highlight, open a link in split view, a page's QR code, and paste and go. Ctrl+F on a page, or right-click selected text, a link, the page or the address bar.",
+   "path": [
+    "Lens",
+    "Find and share"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/plans/find-and-share.md"
    },
    "source": "guide/features.json"
   },

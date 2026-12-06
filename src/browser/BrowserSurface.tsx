@@ -13,15 +13,19 @@ import { isPageMenuEvent, runPageMenu } from "./pageMenu";
 import { applyDither } from "../style/dither";
 import "../style/dither.css";
 import {
-  archived as listArchived, bookmarkToggle, browserState, DEFAULT_APPEARANCE, DEFAULT_BROWSER_AI, DEFAULT_SIDEBAR, SIDEBAR_WIDTH, EVT_BROWSER_DOWNLOADS, EVT_BROWSER_STATE, findInPage, folderAdd,
+  archived as listArchived, bookmarkToggle, browserState, DEFAULT_APPEARANCE, DEFAULT_BROWSER_AI, DEFAULT_SIDEBAR, SIDEBAR_WIDTH, EVT_BROWSER_DOWNLOADS, EVT_BROWSER_STATE, folderAdd, printPage,
   folderToggle, glance, historyNav, historySearch, navigate, notesGet, notesSet, openBackground, pageEvents, pageRead, pageStill, passwordsFill, passwordsFor, passwordsImport, passwordsRemove, pip, reopenClosed, setOverlay,
   browserAccount, pref, settingsSet, setViewport, type BrowserAccount, setZoom, spaceAdd, spaceLock, spaceSet, spaceSwitch, tabActivate, tabClose, tabDuplicate, tabMove, tabMute, tabPin, tabSleep, folderRemove, tidy, unarchive,
   type Appearance, type ArchivedTab, type BrowserAi, type BrowserView, type Download as Dl, type HistoryEntry, type ImportSource, type MenuEvent,
   EVT_BROWSER_PERMISSION, EVT_BROWSER_PERMISSION_DONE, permissionAnswer, permissionForget, permissionsList, permissionsWaiting,
   type PermissionAnswer, type PermissionAsk, type PermissionKind, type SitePermissions,
   split as splitCmd, shield as shieldCmd, shieldAllow, type Shield, importRun, learnSend, type BrowserSettings,
+  bookmarkRemove, folderReopen, readAloudPage, tabRename, tabReload, tabsBookmark, tabsSaveFolder, tabsToSpace, tabVolume,
 } from "./api";
 import { ShieldButton, SplitDivider, SplitDropZone, SplitPill } from "./SplitView";
+import { FindBar, useFinder } from "./FindBar";
+import { openAddressMenu, pasteAndGoKey } from "./addressMenu";
+import { QrPopover } from "./QrPopover";
 import { clampRatio, pairFor, splitOf, splitRects, type Rect } from "./split";
 import { TabStrip } from "./TabStrip";
 import { BrowserSetup, type SetupSeed } from "./BrowserSetup";
@@ -34,7 +38,7 @@ import { BookmarksPanel } from "./BookmarksPanel";
 import { CustomisePanel } from "./CustomisePanel";
 import { ImportPanel, type ImportSeed } from "./ImportPanel";
 import { DownloadsPanel, HistoryPanel } from "./Lists";
-import { breadcrumb, classifyAddress, dropIndex, hostOf, openTabFor } from "./model";
+import { breadcrumb, classifyAddress, dropIndex, hostOf, openTabFor, tabLabel } from "./model";
 import { cycleTab, goesToNewTab, IDLE_NAV, navFromStatus, tabAt, zoomStep, type NavState, type PageStatus } from "./nav";
 import { CommandPalette, performOutcome, ShortcutsList, TabCycler } from "./CommandPalette";
 import { commandCtx } from "./commands";
@@ -49,7 +53,12 @@ import "./Browser.css";
 import "./frameLook.css";
 import "./bolder.css";
 import { HoverTips } from "./HoverTips";
-import { TabMenu, type MenuAction, type MenuTarget } from "./TabMenu";
+import { NEW_FOLDER, TabMenu, type MenuAction, type MenuTarget } from "./TabMenu";
+import { inSpaceOrder, isMulti, NO_SELECTION, pruneSelection, rangeTo, toggleTab, type TabSelection } from "./tabSelect";
+import { clampVolume, dueReloads, savedFolderName, savedIn, setReloadEvery, spaceTabIds, splitPartners, tabsBelow, type ReloadTimers } from "./tabTools";
+import { ReadAloudBar, useReadAloud } from "./ReadAloudBar";
+import { readerSource, textSource, type ReadSource, type ReadState, type VoiceLike } from "./readAloud";
+import "./tabTools.css";
 import { dragToMove } from "./dragToMove";
 import { isStoreSection, type StoreSectionId } from "../store/sections";
 import { STORE_EVENT, takePendingStore } from "../shell/openStore";
@@ -94,6 +103,10 @@ export interface BrowserInitial {
   suggestions?: HistoryEntry[];
   find?: string;
   findTotal?: number;
+  /** Parity: which match is current (1-based). */
+  findIndex?: number;
+  /** Parity: the QR code popover, open on this page. */
+  qr?: { url: string; title: string };
   glanceSummary?: string;
   /** Parity: user names saved for this site (the key button and its list). */
   signins?: string[];
@@ -142,6 +155,12 @@ export interface BrowserInitial {
   /** Parity: the Ctrl+Tab cycler, on this row; `recent` is the last-used order. */
   cycler?: number;
   recent?: string[];
+  /** Parity: tabs already picked (Ctrl+click), and a tab menu open at a spot (on a ▸ row's choices). */
+  picked?: string[];
+  menu?: { tab: string; at: { x: number; y: number }; open?: MenuAction };
+  /** Parity: Read aloud already playing (with these voices), lighting this sentence in the reader view. */
+  readAloud?: Partial<ReadState>;
+  voices?: VoiceLike[];
 }
 
 /** Parity: where a split's stand-in page sits (the live app places native webviews instead). */
@@ -172,7 +191,8 @@ function forgetLocal(p: SitePermissions, origin: string, kind: PermissionKind | 
 /** Shortcuts the frame handles itself (the page agent forwards the same set while a page has focus). */
 const FRAME_KEYS = new Set([
   "ctrl+l", "ctrl+t", "ctrl+w", "ctrl+f", "ctrl+j", "ctrl+shift+t", "ctrl+d", "ctrl+shift+k", "ctrl+shift+a", "ctrl+tab", "ctrl+shift+tab", "ctrl+h", "ctrl+r",
-  "ctrl+shift+s", "ctrl+shift+x", "ctrl+shift+l", "ctrl+shift+r", "ctrl+pageup", "ctrl+pagedown", "ctrl+shift+delete", "ctrl+k", "ctrl+e", "ctrl+/",
+  "ctrl+shift+s", "ctrl+shift+x", "ctrl+shift+l", "ctrl+shift+u", "ctrl+shift+r", "ctrl+pageup", "ctrl+pagedown", "ctrl+shift+delete", "ctrl+k", "ctrl+e", "ctrl+/",
+  "ctrl+g", "ctrl+shift+g", "ctrl+p",
   "ctrl+=", "ctrl++", "ctrl+shift++", "ctrl+shift+=", "ctrl+-", "ctrl+shift+_", "ctrl+0", "ctrl+1", "ctrl+2", "ctrl+3", "ctrl+4", "ctrl+5", "ctrl+6", "ctrl+7", "ctrl+8", "ctrl+9",
 ]);
 
@@ -232,8 +252,15 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const [findSignal, setFindSignal] = useState(0);
   const [address, setAddress] = useState(initial?.address ?? "");
   const [editing, setEditing] = useState(!!initial?.address);
-  const [find, setFind] = useState<string | null>(initial?.find ?? null);
-  const [findInfo, setFindInfo] = useState<{ found: boolean; total: number } | null>(initial?.find !== undefined ? { found: (initial.findTotal ?? 0) > 0, total: initial.findTotal ?? 0 } : null);
+  // Find in page (FindBar.tsx; docs/plans/find-and-share.md).
+  const finder = useFinder({ live: !initial, seed: initial?.find !== undefined ? { text: initial.find, total: initial.findTotal, index: initial.findIndex } : undefined, onError: oops("search the page") });
+  const find = finder.query;
+  // "QR code for this page" (QrPopover.tsx): the page hides under it, a still of it stands in.
+  const [qr, setQr] = useState<{ url: string; title: string } | null>(initial?.qr ?? null);
+  const [qrStill, setQrStill] = useState<string | null>(null);
+  // The address box's right-click menu (addressMenu.ts) is drawn below the bar, over the page.
+  const [addrMenu, setAddrMenu] = useState(false);
+  const addrMenuRef = useRef(false);
   const [quick, setQuick] = useState<QuickAsk | null>(null);
   // "Needs your OK", per open chat (a chat keeps running while another one, or a page, is in front).
   const [awaitingBy, setAwaitingBy] = useState<Record<string, number>>({});
@@ -312,6 +339,13 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
 
   const s = view?.state;
   const tab = s?.tabs.find((t) => t.id === s.activeTab) ?? null;
+  // Another tab, or another page in this one: the find bar closes (the old page's highlights went with it).
+  const findOn = useRef(`${tab?.id}|${tab?.url}`);
+  const hideFind = finder.hide;
+  useEffect(() => {
+    const now = `${tab?.id}|${tab?.url}`;
+    if (findOn.current !== now) { findOn.current = now; hideFind(); }
+  }, [tab?.id, tab?.url, hideFind]);
   const url = tab?.url ?? "";
   const urlRef = useRef(url);
   urlRef.current = url;
@@ -395,7 +429,6 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     onCopied: (text) => flash(`Copied ${text}`),
   });
   const rows = omni.rows;
-  const findRef = useEnter<HTMLDivElement>(find !== null);
   const tabLive = !!tab && !!view?.live.includes(tab.id);
   // Parity scenes keep their settings in this frame (saveSettings below), so a view from the stand-in
   // core keeps the look picked here; a scene with no stand-in for a command answers nothing.
@@ -409,6 +442,93 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     setView({ ...view!, state: { ...s, settings } });
     if (live) void settingsSet(settings).then(setView).catch((e) => flash(String(e)));
   };
+  // ---- Tab tools (docs/plans/tab-tools.md): several tabs picked, Reload every…, Read aloud ----
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  const [picked, setPicked] = useState<TabSelection>(initial?.picked?.length ? { ids: initial.picked, anchor: initial.picked[initial.picked.length - 1] } : NO_SELECTION);
+  const spaceIdsKey = s ? s.tabs.filter((t) => t.spaceId === s.activeSpace && !t.archivedMs).map((t) => t.id).join(",") : "";
+  useEffect(() => setPicked((p) => pruneSelection(p, spaceIdsKey.split(","))), [spaceIdsKey]);
+  const onPick = (id: string, how: "toggle" | "range", order: string[]) => setPicked((p) => (how === "toggle" ? toggleTab(p, id, s?.activeTab) : rangeTo(p, id, order, s?.activeTab)));
+  const unpick = () => setPicked(NO_SELECTION);
+  /** The tabs a drag moves: the whole selection when the dragged tab is in it. */
+  const dragged = (id: string, before: string | null) => (s && isMulti(picked) && picked.ids.includes(id) ? inSpaceOrder(s.tabs, picked.ids).map((t) => t.id).filter((x) => x !== before) : [id]);
+  /** Moves tabs one after another, each placed before `before` (or at the end), in order. */
+  const moveAll = async (ids: string[], before: string | null, folder: string | null) => {
+    let cur = viewRef.current?.state;
+    for (const id of ids) {
+      if (!cur) return;
+      const d = dropIndex(cur, before, folder, id);
+      try {
+        const v = await tabMove(id, d.index, d.folder);
+        if (v) { setView(v); cur = v.state; }
+      } catch (e) {
+        return flash(String(e));
+      }
+    }
+  };
+  // Reload every…: one frame timer for every tab that has one (this session only).
+  const [reloadTimers, setReloadTimers] = useState<ReloadTimers>({});
+  const timersRef = useRef(reloadTimers);
+  timersRef.current = reloadTimers;
+  const anyTimer = Object.keys(reloadTimers).length > 0;
+  useEffect(() => {
+    if (!live || !anyTimer) return;
+    const id = window.setInterval(() => {
+      const v = viewRef.current;
+      if (!v) return;
+      const { reload, timers } = dueReloads(timersRef.current, v.state.tabs, v.live, Date.now());
+      if (JSON.stringify(timers) !== JSON.stringify(timersRef.current)) setReloadTimers(timers);
+      for (const t of reload) void tabReload(t).catch(quiet);
+    }, 15_000);
+    return () => window.clearInterval(id);
+  }, [live, anyTimer]);
+  const ra = useReadAloud(initial?.readAloud, initial?.voices);
+  /** Read aloud: the reader view when it's open, else the page (from the selection, if any). */
+  const startReading = async (tabId?: string) => {
+    if (!ra.available) return flash("Read aloud isn't available on this PC");
+    const root = reader ? rootRef.current?.querySelector(".lb-reader") : null;
+    if (root && reader) {
+      if (!ra.start(readerSource(root, { title: reader.title, lang: navigator.language }))) flash("Lens couldn't find any text to read here");
+      return;
+    }
+    const id = tabId ?? tab?.id;
+    if (!live || !id) return;
+    try {
+      const prep = await readAloudPage<{ blocks: string[]; start: { block: number; offset: number }; lang: string; title: string }>("readPrep", { tab: id });
+      const src: ReadSource = {
+        kind: "page",
+        title: prep.title || tab?.title || "",
+        lang: prep.lang || navigator.language,
+        blocks: prep.blocks,
+        start: prep.start,
+        mark: (x) => void readAloudPage("readMark", { tab: id, block: x.block, start: x.start, end: x.end }).catch(quiet),
+        clear: () => void readAloudPage("readClear", { tab: id }).catch(quiet),
+      };
+      if (!ra.start(src)) flash("Lens couldn't find any text to read on this page");
+    } catch (e) {
+      flash(String(e));
+    }
+  };
+  const startReadingRef = useRef(startReading);
+  startReadingRef.current = startReading;
+  // Closing the reader view ends reading it.
+  useEffect(() => {
+    if (!reader && ra.state.kind === "reader" && live) ra.stop();
+  }, [reader, ra, live]);
+  // Parity: light the sentence the seed says is being read, in the reader view.
+  useEffect(() => {
+    if (live || !initial?.readAloud || !initial.reader) return;
+    const id = window.setTimeout(() => {
+      const root = rootRef.current?.querySelector(".lb-reader");
+      if (!root) return;
+      const src = readerSource(root, { title: initial.reader!.title, lang: "en" });
+      const block = Math.min(src.blocks.length - 1, 3);
+      const text = src.blocks[block] ?? "";
+      const end = text.search(/[.!?](\s|$)/);
+      src.mark({ block, start: 0, end: end > 0 ? end + 1 : text.length, text });
+    }, 300);
+    return () => window.clearTimeout(id);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   openOnDownload.current = !!s && pref(s.settings, "downloadsOpenPanel");
   // Language learning acts from the page-event loop, which outlives a render: it reads these.
   const settingsRef = useRef(s?.settings);
@@ -645,10 +765,17 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // First open (or "Run setup again" in Settings): the setup covers the frame until Done or Skip.
   const [setupDismissed, setSetupDismissed] = useState(false);
   const setupOpen = !setupDismissed && (live ? !!view && view.state.settings.setupSeen === false : !!initial?.setup);
-  const overlay = peek || palette || keysOpen || !!cyc?.shown || !!ctx?.cover || !!store || inSettings || !!magicAsk || setupOpen || !!dragTab || stripPop || rows.length > 0 || crashed || startOpen || !!nav.error || !!reader || inChat || inSheet || awaiting > 0 || (sideOpen && sidePrefs.mode === "stack" && (stackPop || !!proposal));
+  const overlay = peek || !!qr || addrMenu || palette || keysOpen || !!cyc?.shown || !!ctx?.cover || !!store || inSettings || !!magicAsk || setupOpen || !!dragTab || stripPop || rows.length > 0 || crashed || startOpen || !!nav.error || !!reader || inChat || inSheet || awaiting > 0 || (sideOpen && sidePrefs.mode === "stack" && (stackPop || !!proposal));
   useEffect(() => {
     if (live) void setOverlay(overlay).catch(quiet);
   }, [overlay, live]);
+  // The QR code pop-out floats over the page, so a still of the page stands in while it shows.
+  useEffect(() => {
+    if (!qr || !live) { setQrStill(null); return; }
+    let on = true;
+    void pageStill().then((v) => { if (on) setQrStill(v); }).catch(quiet);
+    return () => { on = false; };
+  }, [qr, live]);
 
   useEffect(() => {
     if (!live) return;
@@ -880,6 +1007,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           break;
         case "esc":
           if (cycRef.current) return cycleEnd(false);
+          // Picked tabs let go first, then reading stops, then the rest.
+          if (picked.ids.length) { setPicked(NO_SELECTION); break; }
+          if (ra.state.status !== "idle") { ra.stop(); break; }
           window.speechSynthesis?.cancel();
           if (magicAsk) setMagicAsk(null);
           else if (reader) setReader(null);
@@ -908,7 +1038,18 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           void apply(reopenClosed());
           break;
         case "ctrl+f":
-          setFind("");
+          finder.open();
+          break;
+        case "f3":
+        case "ctrl+g":
+          finder.step(false);
+          break;
+        case "shift+f3":
+        case "ctrl+shift+g":
+          finder.step(true);
+          break;
+        case "ctrl+p":
+          if (tab && live) void printPage().catch(oops("print this page"));
           break;
         case "ctrl+d":
           void bookmarkToggle().then((on) => flash(on ? "Bookmarked" : "Bookmark removed")).catch(oops("change the bookmark"));
@@ -936,6 +1077,11 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         case "ctrl+shift+x":
           if (tab && splitOf(s, tab.id)) void apply(splitCmd("swap", { tab: tab.id }));
           break;
+        case "ctrl+shift+u":
+          // Read aloud, as in Edge: starts, or pauses and goes on.
+          if (ra.state.status === "idle") void startReadingRef.current();
+          else ra.toggle();
+          break;
         default: {
           const n = /^ctrl\+([1-9])$/.exec(k);
           const id = n && s ? tabAt(s, Number(n[1])) : null;
@@ -943,7 +1089,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         }
       }
     },
-    [tab, apply, aiOn, s, startOpen, nav.loading, zoomTo, reload, reader, magicAsk, openAddress, cycle, cycleEnd]
+    [tab, apply, aiOn, s, startOpen, nav.loading, zoomTo, reload, reader, magicAsk, openAddress, cycle, cycleEnd, finder, live, picked, ra]
   );
 
   // Magic snip (hold the right button on a page, drag over anything): run the person's choice.
@@ -987,20 +1133,17 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           else flash("Turn on transcripts in Lens Browser's AI settings");
           return;
         case "speak": {
-          const synth = window.speechSynthesis;
-          if (!synth) return flash("Read aloud isn't available here");
-          synth.cancel();
-          const u = new SpeechSynthesisUtterance(plan.text);
-          if (ev.magic.lang) u.lang = ev.magic.lang;
-          synth.speak(u);
-          return flash("Reading aloud. Press Esc in Lens Browser to stop.");
+          // The player in the toolbar takes it: pause, speed and voice, Esc to stop.
+          if (!ra.available) return flash("Read aloud isn't available on this PC");
+          ra.start(textSource(plan.text, ev.magic.lang || navigator.language));
+          return;
         }
         case "page":
         case "none":
           return flash(plan.toast);
       }
     },
-    [aiOn, ai.transcripts, openGlance]
+    [aiOn, ai.transcripts, openGlance, ra]
   );
 
   const runMagic = useCallback(
@@ -1051,7 +1194,18 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       // The right-click menu's rows that need Lens (pageMenu.ts, docs/plans/context-menu.md).
       if (isPageMenuEvent(ev)) {
         const openTab = (u: string) => void navigate(u, true).then((r) => r.view && setView(r.view)).catch((e) => flash(String(e)));
-        return void runPageMenu(ev, { openTab, flash, shelfAdd, searchUrl: s?.settings.searchUrl });
+        // Open link in split view: a new tab in the background, then beside this one (split.ts).
+        const openSplit = (u: string) => {
+          if (!tab || !s) return openTab(u);
+          const had = new Set(s.tabs.map((t) => t.id));
+          void openBackground(u)
+            .then((v) => {
+              const fresh = v.state.tabs.find((t) => !had.has(t.id));
+              return fresh ? apply(splitCmd("with", { tab: tab.id, other: fresh.id })) : setView(v);
+            })
+            .catch((e) => flash(String(e)));
+        };
+        return void runPageMenu(ev, { openTab, openSplit, showQr: (u, title) => setQr({ url: u, title }), flash, shelfAdd, searchUrl: s?.settings.searchUrl });
       }
       // Site buttons on YouTube, X and Reddit, and the marks' "Download video" (siteActions.ts).
       if (isSiteAction(ev)) {
@@ -1123,7 +1277,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           return;
       }
     },
-    [combo, openGlance, aiOn, ai.transcripts, runMagic, s?.settings.searchUrl]
+    [combo, openGlance, aiOn, ai.transcripts, runMagic, s, tab, apply]
   );
 
   // Collect Lens right-click choices and shortcuts from the active page. Repeated failures from a
@@ -1158,6 +1312,10 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       if (e.key === "F6" || e.key === "F11") {
         e.preventDefault();
         return combo(e.key.toLowerCase());
+      }
+      if (e.key === "F3" && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        e.preventDefault();
+        return combo(e.shiftKey ? "shift+f3" : "f3");
       }
       if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === "d" || e.key === "D")) {
         e.preventDefault();
@@ -1228,37 +1386,139 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     const el = (e.target as Element).closest<HTMLElement>("[data-tab-id], [data-folder-id]");
     if (!el || (e.target as Element).closest("input, textarea")) return;
     e.preventDefault();
-    let target: MenuTarget | null = null;
-    if (el.dataset.tabId) {
-      const t = s.tabs.find((x) => x.id === el.dataset.tabId);
-      const others = s.tabs.filter((x) => x.spaceId === s.activeSpace && !x.archivedMs && !x.pinned && x.id !== t?.id).length;
-      if (t) target = { kind: "tab", tab: t, active: t.id === s.activeTab, others };
-    } else if (el.dataset.folderId) {
-      const f = s.folders.find((x) => x.id === el.dataset.folderId);
-      if (f) target = { kind: "folder", id: f.id, name: f.name };
-    }
+    const target = el.dataset.tabId ? tabMenuTarget(el.dataset.tabId) : el.dataset.folderId ? folderMenuTarget(el.dataset.folderId) : null;
     if (!target) return;
+    // A right-click outside the picked tabs lets them go, like Chrome.
+    if (target.kind === "tab" && picked.ids.length) unpick();
     const page = pageRef.current?.getBoundingClientRect();
-    const cover = !!page && e.clientX + 240 > page.left && e.clientY + 340 > page.top;
+    // The menu is tall now: it covers the page whenever it reaches across into it.
+    const cover = !!page && e.clientX + 256 > page.left;
     setCtx({ at: { x: e.clientX, y: e.clientY }, target, cover });
   };
-  const menuPick = (a: MenuAction) => {
+  /** The tab menu for `id`: the picked tabs' menu when it's one of several picked. */
+  function tabMenuTarget(id: string): MenuTarget | null {
+    if (!s) return null;
+    const t = s.tabs.find((x) => x.id === id);
+    if (!t) return null;
+    const spaceTabs = s.tabs.filter((x) => x.spaceId === t.spaceId && !x.archivedMs);
+    const spaces = s.spaces.filter((x) => x.id !== t.spaceId).map((x) => ({ id: x.id, name: spaceLabel(x.name) }));
+    const folders = s.folders.filter((f) => f.spaceId === t.spaceId).map((f) => ({ id: f.id, name: f.name }));
+    const taken = s.folders.map((f) => f.name);
+    if (isMulti(picked) && picked.ids.includes(id)) {
+      const tabs = inSpaceOrder(spaceTabs, picked.ids);
+      return { kind: "tabs", tabs, active: s.activeTab, spaces, folders, saveName: savedFolderName(tabs, taken) };
+    }
+    const others = spaceTabs.filter((x) => !x.pinned && x.id !== id).length;
+    return {
+      kind: "tab", tab: t, active: t.id === s.activeTab, others,
+      below: tabsBelow(s, id).length,
+      spaces, folders,
+      partners: splitPartners(s, id).map((x) => ({ id: x.id, name: tabLabel(x) })),
+      reloadEvery: reloadTimers[id]?.every ?? 0,
+      bookmarked: s.bookmarks.some((b) => b.url === t.url),
+      canRead: t.id === s.activeTab && ra.available,
+      spaceTabs: spaceTabs.length,
+      saveName: savedFolderName(spaceTabs, taken),
+    };
+  }
+  function folderMenuTarget(id: string): MenuTarget | null {
+    const f = s?.folders.find((x) => x.id === id);
+    return f && s ? { kind: "folder", id: f.id, name: f.name, saved: savedIn(s, f.id).length } : null;
+  }
+  // Parity: a tab menu already open.
+  useEffect(() => {
+    const m = initial?.menu;
+    const target = m ? tabMenuTarget(m.tab) : null;
+    if (m && target) setCtx({ at: m.at, target, cover: false });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** "Save as a folder and close": one step, with Undo on the toast. */
+  const saveAsFolder = async (ids: string[], name: string) => {
+    unpick();
+    if (!live) return;
+    try {
+      const r = await tabsSaveFolder(ids, name.trim() || "Saved tabs");
+      setView(r.view);
+      const called = r.view.state.folders.find((f) => f.id === r.folder)?.name ?? name;
+      const undo = () => void folderReopen(r.folder).then(() => apply(folderRemove(r.folder))).catch(oops("bring those tabs back"));
+      toastBus.show(`${r.saved} ${r.saved === 1 ? "tab" : "tabs"} saved to “${called}”.`, { kind: "info", action: { label: "Undo", onClick: undo } });
+    } catch (e) {
+      flash(String(e));
+    }
+  };
+  const menuPick = (a: MenuAction, value?: string) => {
     const t = ctx?.target;
     if (!t || !s) return;
-    if (t.kind === "folder") { if (a === "ungroup") void apply(folderRemove(t.id)); return; }
-    const id = t.tab.id;
+    if (t.kind === "folder") {
+      if (a === "ungroup") void apply(folderRemove(t.id));
+      if (a === "reopen-folder") void apply(folderReopen(t.id));
+      return;
+    }
+    const ids = t.kind === "tabs" ? t.tabs.map((x) => x.id) : [t.tab.id];
+    const one = t.kind === "tab" ? t.tab : null;
+    const n = ids.length;
+    const each = (f: (id: string) => Promise<BrowserView>, which = ids) => void (async () => { for (const x of which) await apply(f(x)); })();
     switch (a) {
-      case "duplicate": return void apply(tabDuplicate(id));
-      case "pin": case "unpin": return void apply(tabPin(id, a === "pin"));
-      case "mute": case "unmute": return void apply(tabMute(id, a === "mute"));
-      case "sleep": return void apply(tabSleep(id));
-      case "copy": return void navigator.clipboard.writeText(t.tab.url).then(() => flash("Link copied")).catch(oops("copy the link"));
+      case "duplicate": return one ? void apply(tabDuplicate(one.id)) : undefined;
+      case "pin": case "unpin": return each((x) => tabPin(x, a === "pin"));
+      case "mute": case "unmute": return each((x) => tabMute(x, a === "mute"));
+      case "sleep": return each(tabSleep, ids.filter((x) => x !== s.activeTab));
+      case "copy": return one ? void navigator.clipboard.writeText(one.url).then(() => flash("Link copied")).catch(oops("copy the link")) : undefined;
       case "reopen": return void apply(reopenClosed());
-      case "close": return void apply(tabClose(id));
-      case "close-others": {
-        const ids = s.tabs.filter((x) => x.spaceId === s.activeSpace && !x.archivedMs && !x.pinned && x.id !== id).map((x) => x.id);
-        return void (async () => { for (const x of ids) await apply(tabClose(x)); })();
+      case "close": unpick(); return each(tabClose);
+      case "close-others": return each(tabClose, s.tabs.filter((x) => x.spaceId === s.activeSpace && !x.archivedMs && !x.pinned && x.id !== one?.id).map((x) => x.id));
+      case "close-below": return one ? each(tabClose, tabsBelow(s, one.id)) : undefined;
+      case "rename": return one ? void apply(tabRename(one.id, value?.trim() || null)) : undefined;
+      case "reload":
+        if (!one) return;
+        if (one.id === s.activeTab) return reload();
+        return void tabReload(one.id).then((ok) => { if (!ok) flash("That tab is asleep. It loads fresh when you open it."); }).catch(oops("reload that tab"));
+      case "new-below":
+        // The new tab page opens; whatever you go to from it lands right below this tab.
+        if (!one) return;
+        setStartOpen(false); setSettingsAt(null); setStore(null);
+        return void apply(tabActivate(one.id)).then(() => combo("ctrl+t"));
+      case "volume": return one ? void apply(tabVolume(one.id, clampVolume(value))) : undefined;
+      case "reload-every": {
+        if (!one) return;
+        const min = Number(value) || 0;
+        setReloadTimers((r) => setReloadEvery(r, one.id, min, Date.now()));
+        return flash(min ? `Reloads every ${min === 60 ? "hour" : `${min} minutes`} while Lens Browser is open` : "Stopped reloading this tab");
       }
+      case "read-aloud": return one ? void startReading(one.id) : undefined;
+      case "to-space": {
+        if (!value) return;
+        unpick();
+        const name = spaceLabel(s.spaces.find((x) => x.id === value)?.name);
+        return void apply(tabsToSpace(ids, value)).then(() => flash(`Moved ${n} ${n === 1 ? "tab" : "tabs"} to ${name}`));
+      }
+      case "to-folder":
+        return void (async () => {
+          let folder = value ?? null;
+          if (folder === NEW_FOLDER) {
+            const before = new Set(s.folders.map((f) => f.id));
+            const v = await folderAdd(s.activeSpace, "New folder").catch((e) => { flash(String(e)); return null; });
+            if (!v) return;
+            setView(v);
+            viewRef.current = v;
+            folder = v.state.folders.find((f) => !before.has(f.id))?.id ?? null;
+          }
+          if (folder) await moveAll(ids, null, folder);
+          unpick();
+        })();
+      case "split-with": {
+        const pair = one ? [one.id, value] : ids.length === 2 ? ids : null;
+        if (!pair?.[0] || !pair[1]) return;
+        unpick();
+        return void apply(splitCmd("with", { tab: pair[0], other: pair[1] }));
+      }
+      case "bookmark": {
+        const mark = one && s.bookmarks.find((b) => b.url === one.url);
+        if (mark) return void apply(bookmarkRemove(mark.id)).then(() => flash("Bookmark removed"));
+        return void tabsBookmark(ids).then((added) => { flash(added ? `Bookmarked ${added} ${added === 1 ? "page" : "pages"}` : "Already bookmarked"); return browserState().then(setView); }).catch(oops("bookmark those tabs"));
+      }
+      case "save-folder": return void saveAsFolder(ids, value ?? "");
+      case "save-space": return void saveAsFolder(spaceTabIds(s), value ?? "");
     }
   };
 
@@ -1270,7 +1530,6 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // Finished since the Downloads list was last opened: the foot shows its key only for these.
   const unseenDone = downloads.filter((d) => d.state !== "downloading" && d.startedMs > dlSeen).length;
   const zoomPct = Math.round((tab?.zoom ?? 1) * 100);
-  const findStep = (back: boolean) => find && void findInPage(find, back).then(setFindInfo).catch(oops("search the page"));
   // The new tab page is up: the address bar is empty, like Chrome's, not the hidden tab's address.
   const blankAddr = showStart && !inSettings && !store;
   const crumbs = blankAddr ? [] : breadcrumb(url);
@@ -1325,7 +1584,19 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           <Search size={14} className="lb-dim" />
           <input
             {...omni.inputProps}
-            onBlur={() => window.setTimeout(() => { searchNewRef.current = false; setEditing(false); }, 120)}
+            onKeyDown={(e) => { if (!pasteAndGoKey(e, (t) => void go(t))) omni.inputProps.onKeyDown?.(e); }}
+            onContextMenu={(e) =>
+              openAddressMenu(e, {
+                go: (t) => void go(t),
+                onOpen: (on) => {
+                  addrMenuRef.current = on;
+                  setAddrMenu(on);
+                  // Closed by a click elsewhere: stop editing, as a blur would have.
+                  if (!on) window.setTimeout(() => { if (!addrMenuRef.current && document.activeElement !== addrRef.current) { searchNewRef.current = false; setEditing(false); } }, 150);
+                },
+              })
+            }
+            onBlur={() => window.setTimeout(() => { if (addrMenuRef.current) return; searchNewRef.current = false; setEditing(false); }, 120)}
             placeholder={aiOn && ai.askInAddressBar ? "Search, enter an address, or start with ask" : "Search or enter an address"}
             aria-label="Address"
             aria-controls="lb-suggest"
@@ -1390,10 +1661,12 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       style={horizontal ? tabStyle : "dynamic"}
       withPane={!horizontal && sideOpen}
       fresh={showStart && !inSettings && !store}
-      onDrop={(id, before) => { const d = dropIndex(s, before, null, id); void apply(tabMove(id, d.index, d.folder)); }}
+      onDrop={(id, before) => void moveAll(dragged(id, before), before, null)}
+      picked={picked.ids}
+      onPick={onPick}
       addressSlot={geo.merged ? addressBox : undefined}
       ai={aiOn}
-      onActivate={(id) => { setStartOpen(false); setSettingsAt(null); setStore(null); void apply(tabActivate(id)); }}
+      onActivate={(id) => { unpick(); setStartOpen(false); setSettingsAt(null); setStore(null); void apply(tabActivate(id)); }}
       onClose={(id) => void apply(tabClose(id))}
       onNewTab={() => combo("ctrl+t")}
       onSpace={(id) => void apply(spaceSwitch(id))}
@@ -1570,7 +1843,10 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           onNewSpace={() => void apply(spaceAdd(`Space ${s.spaces.length + 1}`))}
           onNewTab={() => combo("ctrl+t")}
           onNewFolder={() => void apply(folderAdd(s.activeSpace, "New folder"))}
-          onActivate={(id) => { setChatView(null); setStore(null); setSettingsAt(null); setStartOpen(false); void apply(tabActivate(id)); }}
+          onActivate={(id) => { unpick(); setChatView(null); setStore(null); setSettingsAt(null); setStartOpen(false); void apply(tabActivate(id)); }}
+          picked={picked.ids}
+          onPick={onPick}
+          onReopenFolder={(id) => void apply(folderReopen(id))}
           onClose={(id) => void apply(tabClose(id))}
           onMute={(id, on) => void apply(tabMute(id, on))}
           onPin={(id, on) => void apply(tabPin(id, on))}
@@ -1578,8 +1854,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           loading={nav.loading}
           onToggleFolder={(id) => void apply(folderToggle(id))}
           onDrop={(id, before, folder) => {
-            const d = dropIndex(s, before, folder, id);
-            void apply(tabMove(id, d.index, d.folder));
+            void moveAll(dragged(id, before), before, folder);
           }}
           onOpenUrl={(u, bg) => {
             if (bg) return void apply(openBackground(u));
@@ -1654,6 +1929,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               <button data-weight="medium" className="lb-icon-btn sm" aria-label="Zoom in" onClick={() => zoomTo(zoomStep(zoom, 1))}><Plus size={12} /></button>
             </span>
           ) : null}
+          <ReadAloudBar ra={ra} />
           {downloads.length ? (
             <button data-weight="medium" className={`lb-icon-btn lb-tray${panel === "downloads" ? " is-on" : ""}`} aria-label={running ? `Downloads: ${running} running` : "Downloads"} onClick={() => setPanel(panel === "downloads" ? null : "downloads")}>
               <Download size={15} />
@@ -1690,37 +1966,11 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
 
         {(horizontal || tabRow) && geo.rows[1] === "strip" ? strip : null}
 
-        {find !== null ? (
-          <div className="lb-find" ref={findRef} role="search">
-            <Search size={14} className="lb-dim" />
-            <input
-              autoFocus
-              value={find}
-              placeholder="Find on page"
-              aria-label="Find on page"
-              onChange={(e) => { setFind(e.target.value); void findInPage(e.target.value).then(setFindInfo).catch(oops("search the page")); }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") findStep(e.shiftKey);
-                if (e.key === "Escape") { setFind(null); setFindInfo(null); }
-              }}
-            />
-            {find && findInfo && findInfo.total === 0 ? (
-              <>
-                <span className="lb-mono lb-dim">no matches</span>
-                {aiOn ? (
-                  <button data-weight="light" className="lb-chip" onClick={() => { setPanel("ask"); setQuick({ prompt: `This page doesn't contain the words "${find}". Answer what I'm looking for from the page: ${find}`, url, page: true }); }}>
-                    <Sparkles size={12} /> Ask about this page <Key k="⏎" />
-                  </button>
-                ) : null}
-              </>
-            ) : (
-              <span className="lb-mono lb-dim" aria-live="polite">{find && findInfo ? `${findInfo.total} found` : ""}</span>
-            )}
-            <button data-weight="medium" className="lb-icon-btn sm" aria-label="Previous match" disabled={!find || !findInfo?.total} onClick={() => findStep(true)}><ChevronUp size={13} /></button>
-            <button data-weight="medium" className="lb-icon-btn sm" aria-label="Next match" disabled={!find || !findInfo?.total} onClick={() => findStep(false)}><ChevronDown size={13} /></button>
-            <button data-weight="medium" className="lb-icon-btn sm" aria-label="Close find" onClick={() => { setFind(null); setFindInfo(null); }}><X size={12} /></button>
-          </div>
-        ) : null}
+        <FindBar
+          finder={finder}
+          aiOn={aiOn}
+          onAsk={(q) => { setPanel("ask"); setQuick({ prompt: `This page doesn't contain the words "${q}". Answer what I'm looking for from the page: ${q}`, url, page: true }); }}
+        />
 
         {view.glance ? (
           <div className="lb-glance-bar">
@@ -1754,7 +2004,13 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         ) : null}
 
         <div className="lb-page" ref={pageRef}>
-          {peek && peekStill ? <img className="lb-peek-still" src={peekStill} alt="" aria-hidden draggable={false} /> : !peek && rows.length > 0 && addrStill ? <img className="lb-peek-still" src={addrStill} alt="" aria-hidden draggable={false} /> : covered && overStill ? <img className="lb-peek-still" src={overStill} alt="" aria-hidden draggable={false} /> : null}
+          {qr ? (
+            <>
+              {qrStill ? <img className="lb-peek-still" src={qrStill} alt="" aria-hidden draggable={false} /> : null}
+              <QrPopover url={qr.url} title={qr.title} live={live} flash={flash} onClose={() => setQr(null)} />
+            </>
+          ) : null}
+          {peek && peekStill ? <img className="lb-peek-still" src={peekStill} alt="" aria-hidden draggable={false} /> : !peek && (rows.length > 0 || addrMenu) && addrStill ? <img className="lb-peek-still" src={addrStill} alt="" aria-hidden draggable={false} /> : covered && overStill ? <img className="lb-peek-still" src={overStill} alt="" aria-hidden draggable={false} /> : null}
           {store ? (
             <section className="lb-store" aria-label="Lens Store">
               <StoreBoundary onBack={() => setStore(null)}>
@@ -1849,6 +2105,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               onGo={(u) => { setReader(null); void go(u, false); }}
               onSummarise={() => { setPanel("ask"); setQuick({ prompt: QUICK.summarise, url: reader.url, page: true }); }}
               onAsk={() => setPanel("ask")}
+              onReadAloud={ra.available ? () => (ra.state.kind === "reader" ? ra.toggle() : void startReading()) : undefined}
+              reading={ra.state.kind === "reader" && ra.state.status === "playing"}
             />
           ) : showStart ? (
             <StartPage

@@ -269,6 +269,119 @@ pub async fn browser_tab_sleep(app: AppHandle, id: String) -> Result<BrowserView
     .await
 }
 
+// ---- Tab tools (docs/plans/tab-tools.md): rename, reload one tab, volume, many tabs at once ----
+
+/// Rename tab. An empty or missing name shows the page's own title again.
+#[tauri::command]
+pub async fn browser_tab_rename(app: AppHandle, id: String, name: Option<String>) -> Result<BrowserView, String> {
+    blocking(move || {
+        rt().state.rename_tab(&id, name.as_deref())?;
+        changed(&app)
+    })
+    .await
+}
+
+/// Reloads one tab (the tab menu's Reload, and Reload every…). A sleeping tab is left asleep.
+#[tauri::command]
+pub async fn browser_tab_reload(id: String) -> Result<bool, String> {
+    blocking(move || match host::view_for(Some(&id)) {
+        Ok((_, view)) => view.reload().map(|_| true).map_err(|e| e.to_string()),
+        Err(_) => Ok(false),
+    })
+    .await
+}
+
+/// Sets a tab's volume, 0–300 %. Above 100 the page routes its sound through a gain stage.
+#[tauri::command]
+pub async fn browser_tab_volume(app: AppHandle, id: String, volume: u16) -> Result<BrowserView, String> {
+    blocking(move || {
+        let kept = rt().state.set_volume(&id, volume)?;
+        if let Ok((_, view)) = host::view_for(Some(&id)) {
+            let _ = host::eval_op(&view, json!({ "op": "volume", "pct": kept }), Duration::from_secs(2));
+        }
+        host::save(&rt());
+        host::emit_state(&app);
+        Ok(host::view_of(&rt()))
+    })
+    .await
+}
+
+/// Moves tabs to another space. Each sleeps first: a space has its own sign-ins, so the page
+/// wakes in its new space's profile.
+#[tauri::command]
+pub async fn browser_tabs_to_space(app: AppHandle, ids: Vec<String>, space: String) -> Result<BrowserView, String> {
+    blocking(move || {
+        let moved = rt().state.move_to_space(&ids, &space)?;
+        for id in &moved {
+            host::close_view(id);
+        }
+        changed(&app)
+    })
+    .await
+}
+
+/// Bookmarks several tabs at once. Returns how many were new.
+#[tauri::command]
+pub async fn browser_tabs_bookmark(app: AppHandle, ids: Vec<String>) -> Result<usize, String> {
+    blocking(move || {
+        let n = rt().state.bookmark_tabs(&ids, host::now());
+        host::save(&rt());
+        host::emit_state(&app);
+        Ok(n)
+    })
+    .await
+}
+
+#[derive(Serialize)]
+pub struct SavedFolder {
+    view: BrowserView,
+    folder: String,
+    saved: usize,
+}
+
+/// "Save as a folder and close": the tabs go into a new folder, archived, in one step.
+#[tauri::command]
+pub async fn browser_tabs_save_folder(app: AppHandle, ids: Vec<String>, name: String) -> Result<SavedFolder, String> {
+    blocking(move || {
+        let (folder, saved) = {
+            let mut r = rt();
+            let space = ids.iter().find_map(|id| r.state.tab(id).map(|t| t.space_id.clone())).ok_or("No tabs to save.")?;
+            r.state.save_as_folder(&space, &name, &ids, host::now())?
+        };
+        for id in &ids {
+            host::close_view(id);
+        }
+        let view = changed(&app)?;
+        Ok(SavedFolder { view, folder, saved })
+    })
+    .await
+}
+
+/// Brings a saved folder's tabs back into the pane, asleep.
+#[tauri::command]
+pub async fn browser_folder_reopen(app: AppHandle, id: String) -> Result<BrowserView, String> {
+    blocking(move || {
+        rt().state.reopen_folder(&id);
+        changed(&app)
+    })
+    .await
+}
+
+/// Read aloud's page side: `readPrep` lists the readable blocks (from the selection when there
+/// is one), `readMark` highlights one sentence with the CSS Custom Highlight API, `readClear`
+/// removes it. Nothing in the page's DOM is changed.
+#[tauri::command]
+pub async fn browser_read_aloud(op: String, tab: Option<String>, block: Option<u32>, start: Option<u32>, end: Option<u32>) -> Result<Value, String> {
+    blocking(move || {
+        if !matches!(op.as_str(), "readPrep" | "readMark" | "readClear") {
+            return Err("Unknown read aloud step.".into());
+        }
+        let (_, view) = host::view_for(tab.as_deref())?;
+        host::eval_op(&view, json!({ "op": op, "block": block, "start": start, "end": end }), Duration::from_secs(4))
+    })
+    .await
+}
+
 /// back | forward | reload | stop
 #[tauri::command]
 pub async fn browser_history_nav(app: AppHandle, action: String) -> Result<(), String> {
@@ -310,11 +423,41 @@ pub async fn browser_zoom(app: AppHandle, zoom: f64) -> Result<f64, String> {
     .await
 }
 
+/// Find in page (page_find.js + page_agent.js `find`): highlights every match and returns
+/// `{ found, total, index, capped }`. `step` moves to the next (or, with `back`, previous) match;
+/// without it the query is refined. `clear` removes the highlights (`select` leaves the current
+/// match selected).
 #[tauri::command]
-pub async fn browser_find(text: String, back: bool) -> Result<Value, String> {
+pub async fn browser_find(
+    text: String,
+    back: bool,
+    step: Option<bool>,
+    match_case: Option<bool>,
+    clear: Option<bool>,
+    select: Option<bool>,
+) -> Result<Value, String> {
     blocking(move || {
         let (_, view) = host::view_for(None)?;
-        host::eval_op(&view, json!({ "op": "find", "text": text.chars().take(200).collect::<String>(), "back": back }), Duration::from_secs(2))
+        let op = json!({
+            "op": "find",
+            "text": text.chars().take(200).collect::<String>(),
+            "back": back,
+            "step": step.unwrap_or(false),
+            "matchCase": match_case.unwrap_or(false),
+            "clear": clear.unwrap_or(false),
+            "select": select.unwrap_or(false),
+        });
+        host::eval_op(&view, op, Duration::from_secs(2))
+    })
+    .await
+}
+
+/// Ctrl+P while Lens's frame has the focus: the page prints (WebView2 shows its print preview).
+#[tauri::command]
+pub async fn browser_print() -> Result<(), String> {
+    blocking(move || {
+        let (_, view) = host::view_for(None)?;
+        host::eval_op(&view, json!({ "op": "print" }), Duration::from_secs(2)).map(|_| ())
     })
     .await
 }
@@ -1189,7 +1332,7 @@ pub async fn browser_page_still() -> Result<Option<String>, String> {
 }
 
 /// Saves text files (a YouTube transcript as .txt and .srt) into Downloads and lists them with
-/// the downloads. `files` = [ext, text] pairs; only .txt, .srt, .md and .csv (saved words). Returns the paths.
+/// the downloads. `files` = [ext, text] pairs; only .txt, .srt, .md, .csv (saved words) and .svg (a QR code). Returns the paths.
 #[tauri::command]
 pub async fn browser_save_texts(app: AppHandle, stem: String, url: String, files: Vec<(String, String)>) -> Result<Vec<String>, String> {
     blocking(move || {
