@@ -151,7 +151,7 @@ export function runLearnEvent(ev: MenuEvent, d: LearnDeps): Promise<void> {
       if (!out) out = d.logic.parseReply(await d.ask(d.logic.prompt(ask.texts, ask.from, ask.to)), ask.texts.length);
       // A reply stays in proportion to what was asked, so one page update never grows without limit.
       if (out) out = out.map((t, i) => t.slice(0, Math.max(200, ask.texts[i].length * 4)));
-      await d.reply(out ? { id: ask.id, texts: out } : { id: ask.id, error: "The translation came back in pieces. Try a larger model in Settings › Lens Magic." });
+      await d.reply(out ? { id: ask.id, texts: out } : { id: ask.id, error: "That translation didn't come back whole. Try a bigger model in Settings › Lens Magic." });
     } catch (e) {
       // The tab that asked may be gone by now (closed or moved on): then there is nobody to tell.
       await d.reply({ id: ask.id, error: e instanceof Error ? e.message : String(e) }).catch(quiet);

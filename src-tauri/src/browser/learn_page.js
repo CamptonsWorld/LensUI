@@ -8,14 +8,14 @@
 // range, no element added) and found under the pointer with caretRangeFromPoint. The card, the
 // page pill and the side-by-side lines are Lens's own UI in closed shadow roots.
 //
-// Classic script, ASCII only (\u escapes). Pure decisions live in learn_logic.js (LensLearn) and
-// the starter word list in learn_words.js (LensLearnWords).
+// Classic script, ASCII only (\u escapes). Pure decisions live in learn_logic.js (LensLearn). The
+// starter words don't ride on every page: the ones for the language being learnt arrive with the
+// settings (`words`, learn.rs `page_words`) when learning is on.
 (() => {
   if (window.top !== window) return;
   const W = window;
   const D = document;
   const L = W.LensLearn;
-  const WORDS = W.LensLearnWords;
   // The page agent hands its learn port over exactly once.
   let port;
   try { port = W.__lensLearnPort; } catch (_) { port = undefined; }
@@ -50,6 +50,8 @@
 
   const OFF = { on: false, translate: "off" };
   let S = OFF;
+  /** The starter words Lens sent for the language being learnt, or null. */
+  let WORDS = null;
   const stats = { swaps: 0, mode: "", pageLang: "", translated: 0, pill: "", card: null, engine: "", error: "" };
 
   // ---- Which text Lens may touch --------------------------------------------------------------------
@@ -615,7 +617,7 @@
       for (let i = 0; i < texts.length; i++) out[i] = L.keepSpaces(texts[i], await dev.translate(texts[i].trim()));
       return out;
     }
-    if (S.engine === "device") throw new Error("This PC can't translate pages by itself yet. Pick Lens Magic in Settings \u203a Languages.");
+    if (S.engine === "device") throw new Error("This PC can't translate whole pages yet. Pick Lens Magic in Settings \u203a Languages.");
     if (!S.magic) throw new Error("Turn on Lens Magic to translate pages.");
     stats.engine = "magic";
     for (const batch of L.batches(texts)) {
@@ -981,6 +983,7 @@
   function apply(next) {
     const before = S;
     S = Object.assign({}, OFF, next || {});
+    WORDS = S.words && typeof S.words === "object" && S.words.words && Array.isArray(S.words.langs) ? S.words : null;
     const wordsChanged = wordSig(before) !== wordSig(S);
     const pageChanged = pageSig(before) !== pageSig(S);
     if (wordsChanged) {

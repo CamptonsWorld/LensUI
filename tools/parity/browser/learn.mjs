@@ -19,7 +19,17 @@ const scheme = process.env.LEARN_SCHEME === "light" ? "light" : "dark";
 // language learning count only with it. This is the stand-in.
 const KEY = "parity-learn-key";
 const read = (f) => readFile(join(src, f), "utf8");
-const tabScript = [await read("magic_snip.js"), await read("page_menu.js"), (await read("page_agent.js")).replace('"" /*__LENS_MARK__*/', '""').replace('"" /*__LENS_LEARN_KEY__*/', JSON.stringify(KEY)), await read("learn_logic.js"), await read("learn_words.js"), await read("learn_page.js")].join("\n");
+const tabScript = [await read("magic_snip.js"), await read("page_menu.js"), (await read("page_agent.js")).replace('"" /*__LENS_MARK__*/', '""').replace('"" /*__LENS_LEARN_KEY__*/', JSON.stringify(KEY)), await read("learn_logic.js"), await read("learn_page.js")].join("\n");
+// The word list isn't in the tab script: Lens sends one language of it with the settings
+// (learn.rs `page_words`). The same cut, made here from the built list.
+await import(pathToFileURL(join(src, "learn_words.js")).href);
+const wordsFor = (lang, level) => {
+  const all = globalThis.LensLearnWords;
+  const i = all.langs.indexOf(lang);
+  const words = {};
+  for (const [en, row] of Object.entries(all.words)) if (row[0] <= level && String(row[i + 1]).toLowerCase() !== en) words[en] = [row[0], row[i + 1]];
+  return { langs: [lang], guard: all.guard.filter((w) => w in words), words };
+};
 
 const bg = scheme === "light" ? "#ffffff" : "#18181b", fg = scheme === "light" ? "#18181b" : "#e4e4e7";
 const STYLE = `<style>body{margin:0;background:${bg};color:${fg};font:17px/1.65 Georgia,serif}main{max-width:640px;margin:36px auto;padding:0 24px}h1{font:700 30px/1.2 Arial,sans-serif;margin:0 0 14px}p{margin:0 0 16px}code{font:14px Consolas,monospace}</style>`;
@@ -56,13 +66,13 @@ page.on("pageerror", (e) => errors.push(e.message));
 let nonce = 1;
 const raw = async (cmd) => JSON.parse(await page.evaluate(([n, c]) => window.__lensAgent.run(n, JSON.stringify(c)), [nonce++, cmd])).data;
 // As Lens sends them: with the key.
-const agent = (cmd) => raw(cmd.op === "menu" ? { ...cmd, learnKey: KEY } : cmd.op === "learn" ? { ...cmd, key: KEY } : cmd);
+const agent = (cmd) => raw(cmd.op === "menu" ? { ...cmd, learnKey: KEY, learn: cmd.learn && { ...cmd.learn, words: cmd.learn.on ? cmd.learn.words : null } } : cmd.op === "learn" ? { ...cmd, key: KEY } : cmd);
 const checks = [];
 const check = (name, ok, detail = "") => {
   checks.push({ name, ok });
   console.log(`${ok ? "ok  " : "FAIL"} learn: ${name}${ok ? "" : ` (${detail})`}`);
 };
-const SETTINGS = { on: true, lang: "es", level: 2, density: "lots", look: "underline", speak: true, skipSites: [], known: [], saved: [], translate: "offer", to: "en", layout: "replace", neverLangs: [], engine: "magic", magic: true, accent: "#8b7cf6" };
+const SETTINGS = { words: wordsFor("es", 2), on: true, lang: "es", level: 2, density: "lots", look: "underline", speak: true, skipSites: [], known: [], saved: [], translate: "offer", to: "en", layout: "replace", neverLangs: [], engine: "magic", magic: true, accent: "#8b7cf6" };
 const settle = (ms = 500) => page.waitForTimeout(ms);
 
 // 1. Off by default: nothing changes.

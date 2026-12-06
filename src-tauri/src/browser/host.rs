@@ -66,10 +66,10 @@ pub fn magic_cursor_css(frames: usize) -> Vec<String> {
 /// logic and queue their clicks through the page agent's one-time port.
 pub const SITE_ACTIONS: &str = include_str!("site_actions.js");
 
-/// Language learning (docs/plans/language-learning.md): the pure logic, the starter word list
-/// (built by tools/learn/build.mjs) and the page part, which takes the agent's learn port.
+/// Language learning (docs/plans/language-learning.md): the pure logic and the page part, which
+/// takes the agent's learn port. The starter word list doesn't ride on every page: the words of
+/// the language being learnt arrive with the settings when learning is on (learn.rs `page_words`).
 pub const LEARN_LOGIC: &str = include_str!("learn_logic.js");
-pub const LEARN_WORDS: &str = include_str!("learn_words.js");
 pub const LEARN_PAGE: &str = include_str!("learn_page.js");
 
 /// The script injected into every tab: the Magic snip and right-click menu logic, the page agent with the Magic
@@ -82,7 +82,7 @@ pub fn page_agent_script() -> &'static str {
         let mark = serde_json::to_string(&lens_mark_url()).unwrap_or_else(|_| "\"\"".into());
         let learn_key = serde_json::to_string(super::learn::page_key()).unwrap_or_else(|_| "\"\"".into());
         let agent = PAGE_AGENT.replacen(CURSOR_SLOT, &cursors, 1).replacen(MARK_SLOT, &mark, 1).replacen(LEARN_KEY_SLOT, &learn_key, 1);
-        format!("{MAGIC_SNIP_LOGIC}\n{PAGE_MENU_LOGIC}\n{agent}\n{MARKS_LOGIC}\n{SITE_ACTIONS}\n{LEARN_LOGIC}\n{LEARN_WORDS}\n{LEARN_PAGE}")
+        format!("{MAGIC_SNIP_LOGIC}\n{PAGE_MENU_LOGIC}\n{agent}\n{MARKS_LOGIC}\n{SITE_ACTIONS}\n{LEARN_LOGIC}\n{LEARN_PAGE}")
     })
 }
 /// In-page Lens marks: the same scripts the browser extension uses, with Lens Browser's host

@@ -807,7 +807,7 @@ function LanguagesPane({ s, save, live, flash }: { s: BrowserSettings; save(p: P
         </Row>
         {l.on ? (
           <>
-            <Row label="Level" sub="First words are everyday nouns. Stretch adds harder ones." words="difficulty beginner">
+            <Row label="Level" sub="First words are things around you. Everyday adds places, weather and people. Stretch adds ideas." words="difficulty beginner">
               <Seg label="Level" value={String(l.level) as "1" | "2" | "3"} options={LEARN_LEVELS} onChange={(v) => set({ level: Number(v) as 1 | 2 | 3 })} />
             </Row>
             <Row label="How many words" sub="About one word in 70, 35 or 16, never two close together." words="density amount">
@@ -852,7 +852,7 @@ function LanguagesPane({ s, save, live, flash }: { s: BrowserSettings; save(p: P
         </Row>
       </Group>
       <Group title="Translate pages">
-        <Row label="Pages in other languages" sub="Offer puts a small note on the page. Always translates as soon as the page opens." words="translate translation foreign auto">
+        <Row label="Pages in other languages" sub="Offer adds a small note on the page. Always translates when the page opens." words="translate translation foreign auto">
           <Seg label="Pages in other languages" value={l.translate} options={TRANSLATE_MODES} onChange={(translate) => set({ translate })} />
         </Row>
         <Row label="Translate into" words="target my language">
@@ -861,7 +861,7 @@ function LanguagesPane({ s, save, live, flash }: { s: BrowserSettings; save(p: P
         <Row label="Show translations" sub="In place swaps the words. Side by side keeps each paragraph and adds its translation underneath." words="bilingual parallel layout">
           <Seg label="Show translations" value={l.layout} options={TRANSLATE_LAYOUTS} onChange={(layout) => set({ layout })} />
         </Row>
-        <Row label="Who translates" sub="Lens Magic uses a local model when one is running, otherwise the AI you picked in Settings › Lens Magic. This PC only needs a translator built into Windows, which few PCs have yet." words="engine model on device local privacy offline">
+        <Row label="Who translates" sub="This PC only keeps pages on this PC, and needs a translator few PCs have yet. Lens Magic uses the AI you picked, a local one first." words="engine model on device local privacy offline">
           <Seg label="Who translates" value={l.engine} options={TRANSLATE_ENGINES} onChange={(engine) => set({ engine })} />
         </Row>
         {l.neverLangs.length ? (

@@ -1,7 +1,7 @@
 //! Settings › Languages in Lens Browser: learning a language while you browse, and translating
 //! pages (docs/plans/language-learning.md). The settings sit inside the browser prefs as `learn`;
-//! the page side is `learn_logic.js`, `learn_words.js` and `learn_page.js`, handed these settings
-//! with the "menu" op (`host::menu_op`).
+//! the page side is `learn_logic.js` and `learn_page.js`, handed these settings with the "menu" op
+//! (`host::menu_op`), and with them the starter words of the language being learnt.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -103,6 +103,35 @@ fn valid_lang(s: &str) -> bool {
     (2..=3).contains(&s.len()) && s.chars().all(|c| c.is_ascii_lowercase())
 }
 
+/// The starter word list, as written (tools/learn/glossary.json). Pages never get all of it.
+const GLOSSARY: &str = include_str!("../../../tools/learn/glossary.json");
+
+/// The words a page needs for one language at one level, in the shape `learn_logic.js` reads
+/// (`{ langs: [lang], guard: [..], words: { english: [tier, translation] } }`): about 4 KB
+/// instead of every language on every page. Words spelled the same in both languages are left
+/// out (they never switch). `Null` for a language the list doesn't have.
+pub fn page_words(lang: &str, level: u8) -> Value {
+    static ALL: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
+    let all = ALL.get_or_init(|| serde_json::from_str(GLOSSARY).unwrap_or(Value::Null));
+    let Some(col) = all["langs"].as_array().and_then(|l| l.iter().position(|x| x.as_str() == Some(lang))) else {
+        return Value::Null;
+    };
+    let mut words = serde_json::Map::new();
+    for tier in 1..=level.clamp(1, 3) {
+        let Some(rows) = all["words"][tier.to_string()].as_object() else { continue };
+        for (en, row) in rows {
+            match row[col].as_str() {
+                Some(tr) if !tr.is_empty() && tr.to_lowercase() != *en => {
+                    words.insert(en.clone(), json!([tier, tr]));
+                }
+                _ => {}
+            }
+        }
+    }
+    let guard: Vec<&Value> = all["guard"].as_array().map(|g| g.iter().filter(|w| w.as_str().is_some_and(|w| words.contains_key(w))).collect()).unwrap_or_default();
+    json!({ "langs": [lang], "guard": guard, "words": words })
+}
+
 fn valid_host(s: &str) -> bool {
     !s.is_empty() && s.len() <= 253 && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-') && s.contains('.')
 }
@@ -161,7 +190,8 @@ impl LearnPrefs {
 /// What the page script gets: the settings, whether Lens Magic can translate, and the accent for
 /// the underline. Every tab gets this on every settings change, so the word lists are cut to what
 /// a page can use: only the language being learnt, only while learning is on, and never the pages
-/// words were saved from.
+/// words were saved from. The starter words for that language and level come along the same way
+/// (`words`), so no page carries the whole list.
 pub fn page_settings(p: &LearnPrefs, magic: bool, accent: Option<&str>) -> Value {
     let saved: Vec<Value> = p.saved.iter().filter(|w| p.on && w.lang == p.lang).map(|w| json!({ "word": w.word, "lang": w.lang })).collect();
     let known: Vec<&String> = p.known.iter().filter(|k| p.on && k.split_once(':').is_some_and(|(l, _)| l == p.lang)).collect();
@@ -174,6 +204,7 @@ pub fn page_settings(p: &LearnPrefs, magic: bool, accent: Option<&str>) -> Value
         "speak": p.speak,
         "skipSites": p.skip_sites,
         "known": known,
+        "words": if p.on { page_words(&p.lang, p.level) } else { Value::Null },
         "saved": saved,
         "translate": p.translate,
         "to": p.to,
@@ -253,6 +284,27 @@ mod tests {
         let off = page_settings(&LearnPrefs { on: false, ..p }, false, None);
         assert_eq!(off["known"], json!([]));
         assert_eq!(off["saved"], json!([]));
+    }
+
+    #[test]
+    fn pages_get_the_starter_words_of_one_language_and_level() {
+        let one = page_words("es", 1);
+        assert_eq!(one["langs"], json!(["es"]));
+        assert_eq!(one["words"]["water"], json!([1, "agua"]));
+        assert!(one["words"].get("garden").is_none(), "an everyday word waits for its level");
+        assert_eq!(page_words("es", 2)["words"]["garden"], json!([2, "jard\u{ed}n"]));
+        // Spelled the same in Dutch: never switches, so never sent.
+        assert!(page_words("nl", 3)["words"].get("water").is_none());
+        // Verbs-too words come along only when the word itself does.
+        assert!(one["guard"].as_array().unwrap().contains(&json!("book")));
+        assert!(!one["guard"].as_array().unwrap().contains(&json!("train")));
+        assert_eq!(page_words("xx", 1), Value::Null);
+        let all = page_words("ja", 3);
+        assert!(all["words"].as_object().unwrap().len() >= 120);
+        assert!(all.to_string().len() < 8_000, "one language stays small: {}", all.to_string().len());
+        // Off: no words at all.
+        assert_eq!(page_settings(&LearnPrefs::default(), false, None)["words"], Value::Null);
+        assert_eq!(page_settings(&LearnPrefs { on: true, ..Default::default() }, false, None)["words"]["words"]["water"], json!([1, "agua"]));
     }
 
     #[test]

@@ -82,7 +82,8 @@ Settings › Languages, between Accessibility and Lens on pages. No toolbar butt
 |---|---|
 | Starter word list (source) and its build | `tools/learn/glossary.json`, `tools/learn/build.mjs` (`--check` for CI) |
 | Pure logic: tokenising, picking, case, language detection, prompt/reply, CSV | `src-tauri/src/browser/learn_logic.js` (`LensLearn`) |
-| Built word list | `src-tauri/src/browser/learn_words.js` (`LensLearnWords`) |
+| Built word list (tests and the real-browser check) | `src-tauri/src/browser/learn_words.js` (`LensLearnWords`) |
+| The words a page gets: one language, up to its level, with the settings | `page_words` in `src-tauri/src/browser/learn.rs` |
 | Page side: swaps, highlight, card, note, whole-page translation | `src-tauri/src/browser/learn_page.js` |
 | One-time learn port, `learn` and `learnStatus` ops | `src-tauri/src/browser/page_agent.js` |
 | Settings struct, repair, what the page gets | `src-tauri/src/browser/learn.rs`, field `learn` in `prefs.rs` |
@@ -211,14 +212,18 @@ A quality pass over wave 1: no new features, the in-place design kept.
 
 **Settings › Languages**
 - Level, How many words, Mark switched words and Hear it show once learning is on. Who translates
-  says plainly that This PC only needs a translator few PCs have yet. Words you know counts in the
+  says plainly that This PC only needs a translator few PCs have yet, and Level says what each step adds. Words you know counts in the
   singular too and its key is "Learn them again". The CSV opens right in Excel (UTF-8 mark).
 
 **Left as it is**
-- The tab script is now about 274 KB with language learning in it; `browser::tests` keeps it under
-  200 KB (`magic_snip_tab_script_carries_the_logic_and_the_magic_pointer`), and wave 1 already
-  crossed that at about 252 KB. Raising the limit or loading the learn scripts only when
-  Settings › Languages turns something on is a decision for the owner, outside this pass's files.
+- The tab script's size. The word list no longer rides on every page (19.6 KB saved): Lens sends
+  the words of the language being learnt, up to the level, with the settings when learning is on
+  (about 4 KB, `learn::page_words`). Language learning's share of the tab script is now 64.3 KB
+  (`learn_logic.js` 16.2 KB, `learn_page.js` 48.1 KB). That alone doesn't bring the whole script
+  under the limit in `browser::tests`
+  (`magic_snip_tab_script_carries_the_logic_and_the_magic_pointer`); the next steps are dropping
+  comments and indentation when the script is put together, or loading `learn_page.js` only when
+  Settings › Languages turns something on. Both reach past this pass's files.
 - `askText` borrows the lyric translator's wording when no AI is ready ("Lens AI", "the built-in
   assistant", `src/music/translate.ts`): worth one shared, Lens-voiced message.
 - The CSV keeps its heading row, which Anki imports as a card unless told to skip it.

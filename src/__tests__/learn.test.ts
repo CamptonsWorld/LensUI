@@ -40,6 +40,21 @@ describe("the starter word list", () => {
   test("tab scripts stay ASCII", () => {
     for (const f of ["learn_words.js", "learn_logic.js", "learn_page.js"]) expect(/[^\x00-\x7f]/.test(src(f))).toBe(false);
   });
+  test("one language's slice, as pages get it, picks the same words as the whole list", () => {
+    // What learn.rs `page_words` sends: { langs: [lang], guard, words: { en: [tier, tr] } }.
+    const slice = (lang: string, level: number) => {
+      const i = W.langs.indexOf(lang);
+      const words: Record<string, unknown[]> = {};
+      for (const [en, row] of Object.entries(W.words) as [string, unknown[]][]) if ((row[0] as number) <= level && String(row[i + 1]).toLowerCase() !== en) words[en] = [row[0], row[i + 1]];
+      return { langs: [lang], guard: W.guard.filter((w: string) => w in words), words };
+    };
+    const text = "I read the book on a train by the water. Every morning the sun is in the sky near the garden and the house of my friend.";
+    for (const [lang, level] of [["es", 1], ["nl", 2], ["ja", 3]] as [string, number][]) {
+      const opts = { lang, level, density: "lots", seed: "/s" };
+      expect(L.pick(L.tokenize(text), { ...opts, words: slice(lang, level) })).toEqual(L.pick(L.tokenize(text), { ...opts, words: W }));
+    }
+    expect(JSON.stringify(slice("ja", 3)).length).toBeLessThan(8000);
+  });
   test("lookup respects level and skips words spelled the same", () => {
     expect(L.lookup(W, "water", "es", 1)).toBe("agua");
     expect(L.lookup(W, "Water", "ja", 1)).toBe("水");
@@ -235,6 +250,10 @@ describe("Settings › Languages", () => {
     expect(agent).toContain("if (!learnKeyed(c.key)) return { ok: false };");
     expect(src("host.rs")).toContain("replacen(LEARN_KEY_SLOT, &learn_key, 1)");
     expect(src("host.rs")).toContain('"learnKey": super::learn::page_key()');
-    expect(src("host.rs")).toContain("{LEARN_LOGIC}\\n{LEARN_WORDS}\\n{LEARN_PAGE}");
+    expect(src("host.rs")).toContain("{SITE_ACTIONS}\\n{LEARN_LOGIC}\\n{LEARN_PAGE}");
+    // The word list doesn't ride on every page: one language arrives with the settings.
+    expect(src("host.rs")).not.toContain("LEARN_WORDS");
+    expect(src("learn_page.js")).not.toContain("LensLearnWords");
+    expect(src("learn.rs")).toContain('"words": if p.on { page_words(&p.lang, p.level) } else { Value::Null },');
   });
 });
