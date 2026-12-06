@@ -4,6 +4,7 @@
 // a list; the active space is a chip too. While a list is open the page hides (onPopover), since
 // the native page draws above the frame.
 import React, { useEffect, useRef, useState } from "react";
+import { useHold } from "./NewLauncher";
 import { ChevronDown, Columns2, Folder as FolderIcon, Plus, X } from "lucide-react";
 import type { BrowserState, Tab } from "./api";
 import { avatar, hostOf, tabLabel } from "./model";
@@ -21,6 +22,8 @@ export interface StripProps {
   onActivate(id: string): void;
   onClose(id: string): void;
   onNewTab(): void;
+  /** Hold (or right-click) +: the window of things to start (NewLauncher.tsx). */
+  onNewHold?(el: HTMLElement): void;
   onSpace(id: string): void;
   /** A tab dropped before another (null: at the end of the row). */
   onDrop?(id: string, beforeId: string | null): void;
@@ -50,6 +53,8 @@ export function TabStrip(p: StripProps) {
   const { loose, chips } = stripModel(s);
   const [open, setOpen] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
+  const holdFns = useHold((el) => p.onNewHold?.(el));
+  const hold = p.onNewHold ? holdFns : {};
   // A full row scrolls (wheel or trackpad) and keeps the open tab in view.
   const rowRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -158,7 +163,7 @@ export function TabStrip(p: StripProps) {
           </div>
         ) : null}
         {/* Right after the newest tab, like Chrome's, not at the far end of the row. */}
-        <button className="lb-icon-btn sm lb-strip-new" data-weight="medium" aria-label="New tab (Ctrl+T)" onClick={p.onNewTab}><Plus size={13} /></button>
+        <button className="lb-icon-btn sm lb-strip-new" data-weight="medium" aria-label={p.onNewHold ? "New tab (Ctrl+T). Hold for more" : "New tab (Ctrl+T)"} aria-haspopup={p.onNewHold ? "menu" : undefined} onClick={p.onNewTab} {...hold}><Plus size={13} /></button>
       </div>
       {chips.map(({ folder, tabs }) => (
         <div key={folder.id} className="lb-strip-pop-wrap">

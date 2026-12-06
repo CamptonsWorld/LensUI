@@ -208,3 +208,26 @@
 .lb-you-menu .lb-hcount { font-size: 11px; }
 /* The You menu stands over your tabs: solid, so nothing shows through whatever the pack's glass. */
 .lb-you-menu { background: linear-gradient(var(--lens-bg-elevated), var(--lens-bg-elevated)), var(--lens-pack-base, var(--lens-surface-solid, #09090b)); box-shadow: 0 12px 32px rgb(0 0 0 / 0.35); }
+
+/* ---- Hold + : start something new (NewLauncher.tsx) ---- */
+.lb-launch {
+  position: fixed; z-index: 60; width: 360px; max-width: calc(100vw - 16px); padding: 12px; box-sizing: border-box;
+  border-radius: 14px; border: 1px solid var(--lens-border-strong);
+  background: linear-gradient(var(--lens-bg-elevated), var(--lens-bg-elevated)), var(--lens-pack-base, var(--lens-surface-solid, #09090b));
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.4); color: var(--lens-fg);
+  animation: lb-launch-in var(--lens-dur-pop) var(--lens-ease-open) both;
+}
+@keyframes lb-launch-in { from { opacity: 0; transform: translateY(-4px) scale(0.98); } }
+@media (prefers-reduced-motion: reduce) { .lb-launch { animation: none; } }
+.lb-launch-head { margin: 2px 4px 10px; font-size: 13px; font-weight: 600; color: var(--lens-fg-strong, var(--lens-fg)); }
+.lb-launch-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.lb-launch-item {
+  all: unset; box-sizing: border-box; display: grid; justify-items: center; align-content: start; gap: 6px; min-height: 92px; padding: 12px 6px 8px;
+  border-radius: 10px; text-align: center; cursor: default; color: var(--lens-fg-secondary);
+}
+.lb-launch-item:hover, .lb-launch-item:focus-visible { background: var(--lens-bg-hover); color: var(--lens-fg); }
+.lb-launch-item:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring, var(--lens-accent-ui)); outline-offset: -2px; }
+.lb-launch-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--lens-bg-base); border: 1px solid var(--lens-border); color: var(--lens-fg); }
+.lb-launch-label { font-size: 12.5px; line-height: 16px; font-weight: 550; }
+.lb-launch-item .lb-kbd { font-size: 10px; opacity: 0.7; }
+.lb-launch-foot { margin: 10px 4px 0; font-size: 11.5px; color: var(--lens-fg-muted); }

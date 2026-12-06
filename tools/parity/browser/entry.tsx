@@ -476,6 +476,7 @@ const scenes: Record<string, BrowserInitial> = {
   "tabs-merged": { view: withAppearance({ tabsLayout: "horizontal", tabStyle: "merged" }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
   // Layout presets (docs/plans/browser-layouts.md), each through applyPreset as Make it yours does it.
   ...Object.fromEntries(PRESETS.map((p) => [`layout-${p.id}`, { view: withAppearance(applyPreset(DEFAULT_APPEARANCE, p.id, DEFAULT_SIDEBAR)), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back }])),
+  "launcher": { view: withAppearance({ ...DEFAULT_APPEARANCE, tabsLayout: "horizontal", tabStyle: "curved" }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
   "you-menu": { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, account: { name: "Sam Rivera", initials: "SR" } },
   "layout-sidebar-plus": { view: withAppearance(applyPreset(DEFAULT_APPEARANCE, "sidebar", DEFAULT_SIDEBAR)), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
   "layout-customise": { view: withAppearance({ ...applyPreset(DEFAULT_APPEARANCE, "sidebar", DEFAULT_SIDEBAR), layout: { ...applyPreset(DEFAULT_APPEARANCE, "sidebar", DEFAULT_SIDEBAR).layout, advanced: true } }), panel: "customise", chats, mockPage: <MockPage />, now: NOW, nav: back },

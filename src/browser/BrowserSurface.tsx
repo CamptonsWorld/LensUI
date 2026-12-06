@@ -30,6 +30,7 @@ import { addressInPane, frameBox, frameVars, layoutOf } from "./layout";
 import { newTabOf } from "./newTabPrefs";
 import { lookClasses, lookOf, lookVars } from "./look";
 import { youOf } from "./you";
+import { launcherAt, launcherItems, NewLauncher, type LaunchId } from "./NewLauncher";
 import { PaneGrip } from "../ui/PaneGrip";
 import { askFor, lateFor, PermissionBar, PermissionTimedOut, SiteStrip } from "./SitePermissions";
 import { AgentPanel, type AgentSeed, type QuickAsk } from "./AgentPanel";
@@ -599,12 +600,14 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const [stackPop, setStackPop] = useState(false);
   // A horizontal strip's folder or space list is open over the page.
   const [stripPop, setStripPop] = useState(false);
+  // Hold + : the window of things to start (NewLauncher.tsx), at this spot.
+  const [launcher, setLauncher] = useState<{ x: number; y: number } | null>(null);
   // Right-click menu on a tab or folder; `cover` hides the page while the menu crosses it.
   const [ctx, setCtx] = useState<{ at: { x: number; y: number }; target: MenuTarget; cover: boolean } | null>(null);
   // First open (or "Run setup again" in Settings): the setup covers the frame until Done or Skip.
   const [setupDismissed, setSetupDismissed] = useState(false);
   const setupOpen = !setupDismissed && (live ? !!view && view.state.settings.setupSeen === false : !!initial?.setup);
-  const overlay = peek || !!ctx?.cover || !!store || inSettings || !!magicAsk || setupOpen || !!dragTab || stripPop || rows.length > 0 || crashed || startOpen || !!nav.error || !!reader || inChat || inSheet || awaiting > 0 || (sideOpen && sidePrefs.mode === "stack" && (stackPop || !!proposal));
+  const overlay = peek || !!launcher || !!ctx?.cover || !!store || inSettings || !!magicAsk || setupOpen || !!dragTab || stripPop || rows.length > 0 || crashed || startOpen || !!nav.error || !!reader || inChat || inSheet || awaiting > 0 || (sideOpen && sidePrefs.mode === "stack" && (stackPop || !!proposal));
   useEffect(() => {
     if (live) void setOverlay(overlay).catch(quiet);
   }, [overlay, live]);
@@ -1140,6 +1143,30 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   };
 
   if (!view || !s) return <div className="lb-root lb-loading" />;
+  const closeLauncher = () => setLauncher(null);
+  const openLauncher = (el: HTMLElement) => {
+    const r = el.getBoundingClientRect();
+    setLauncher(launcherAt(r, window.innerWidth, window.innerHeight));
+  };
+  const pickLaunch = (id: LaunchId) => {
+    setLauncher(null);
+    switch (id) {
+      case "tab": return combo("ctrl+t");
+      case "chat": setPanel(null); setChatView(newChatId()); return;
+      case "split": return combo("ctrl+shift+s");
+      case "note": setChatView(null); setPanel("notes"); return;
+      case "folder": return void apply(folderAdd(s.activeSpace, "New folder"));
+      case "space": return void apply(spaceAdd(`Space ${s.spaces.length + 1}`));
+      case "reopen": return void apply(reopenClosed());
+      case "paste":
+        return void navigator.clipboard.readText().then((t) => {
+          const v = t.trim();
+          if (v) void go(v, true);
+          else flash("Copy a link first");
+        }).catch(oops("read what you copied"));
+      case "store": setChatView(null); setPanel(null); setSettingsAt(null); setStore("overview"); return;
+    }
+  };
   const kind = classifyAddress(omni.value);
   const showKind = kind && (kind.kind !== "ask" || (aiOn && ai.askInAddressBar)) ? kind : kind?.kind === "ask" ? { kind: "search" as const, value: kind.value } : kind;
   const active = omni.active;
@@ -1310,6 +1337,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       onActivate={(id) => { setStartOpen(false); setSettingsAt(null); setStore(null); void apply(tabActivate(id)); }}
       onClose={(id) => void apply(tabClose(id))}
       onNewTab={() => combo("ctrl+t")}
+      onNewHold={openLauncher}
       onSpace={(id) => void apply(spaceSwitch(id))}
       onPopover={setStripPop}
       onDragTab={setDragTab}
@@ -1431,6 +1459,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           showTiles={lay.showTiles}
           showFoot={lay.showFoot}
           badge={lay.badge}
+          onNewHold={openLauncher}
           you={you}
           view={view}
           chats={aiOn ? chats : []}
@@ -1793,6 +1822,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           {toastP.value}
           {toastAction && toastAction.text === toastP.value ? <button data-weight="medium" className="lb-toast-act" onClick={() => { toastAction.onClick(); setToast(null); }}>{toastAction.label}</button> : null}
         </div>
+      ) : null}
+      {launcher ? (
+        <NewLauncher at={launcher} items={launcherItems({ ai: aiOn, hasTab: !!tab, store: true })} onPick={pickLaunch} onClose={closeLauncher} />
       ) : null}
       {magicAsk ? (
         <div className="lb-magic-ask" role="dialog" aria-label="Magic snip needs your OK">

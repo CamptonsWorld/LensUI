@@ -16,7 +16,7 @@ const ALL_SCENES = ["menu-tab", "tips-top", "tips-foot", "tips-tile", "sidebar",
   "tabs-vertical", "tabs-curved", "tabs-joined", "tabs-compact", "tabs-dynamic", "tabs-merged", "tabs-customise",
   "setup-welcome", "setup-tour", "setup-tour-colour", "newtab-aurora", "newtab-paper", "newtab-small", "tabs-tint", "setup-import", "setup-look", "setup-look-sidebar", "setup-theme", "setup-theme-light", "setup-privacy", "setup-ai", "setup-done",
   "search-place", "search-calc", "search-units", "search-inline", "search-newtab", "peek", "addr-open",
-  "layout-lens", "layout-top", "layout-side", "layout-sidebar", "layout-compact", "layout-rail", "layout-sidebar-plus", "layout-customise", "newtab-custom", "you-menu"];
+  "layout-lens", "layout-top", "layout-side", "layout-sidebar", "layout-compact", "layout-rail", "layout-sidebar-plus", "layout-customise", "newtab-custom", "you-menu", "launcher"];
 const SCENES = ONLY ? ALL_SCENES.filter((s) => ONLY.includes(s)) : ALL_SCENES;
 const SIZES = { presentation: [1440, 1720], "ai-hookups": [1440, 1560] };
 const PRESETS = (process.env.PARITY_PRESETS || "obsidian,alabaster-daylight").split(",");
@@ -52,6 +52,21 @@ for (const preset of PRESETS) {
       await page.locator('.lb-side [aria-label="New"]').first().click();
       await page.waitForTimeout(300);
       if (!(await page.locator(".lb-plus-menu").count())) errors.push("the + menu did not open");
+    }
+    if (scene === "launcher") {
+      const plus = page.locator(".lb-strip-new").first();
+      const b = await plus.boundingBox();
+      if (!b) errors.push("no + in the tab row");
+      else {
+        await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+        await page.mouse.down();
+        await page.waitForTimeout(600);
+        await page.mouse.up();
+        await page.waitForTimeout(300);
+        if (!(await page.locator(".lb-launch").count())) errors.push("holding + did not open Start something new");
+        const tabsBefore = await page.locator(".lb-stab").count();
+        if (tabsBefore < 1) errors.push("tab row empty");
+      }
     }
     if (scene === "you-menu") {
       await page.locator(".lb-side .lb-hspace.is-you").first().click();

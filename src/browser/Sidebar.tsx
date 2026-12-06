@@ -6,6 +6,7 @@ import {
 import { LensCloud } from "../presence/LensCloud";
 import { LensLogo } from "./LensLogo";
 import type { You } from "./you";
+import { useHold } from "./NewLauncher";
 import { StoreNav } from "../store/StoreNav";
 import { useStoreBadges, type StoreSectionId } from "../store/sections";
 import { SettingsNav } from "./settings/SettingsNav";
@@ -37,6 +38,8 @@ interface Props {
   showTiles?: boolean;
   /** The foot keys (default on). */
   showFoot?: boolean;
+  /** Hold (or right-click) a + : the window of things to start (NewLauncher.tsx). */
+  onNewHold?(el: HTMLElement): void;
   /** The top left of the pane: your picture (opens the You menu) or the Lens mark. */
   badge?: "you" | "lens";
   /** Who you are, for that picture (src/browser/you.ts; Lens ID later). */
@@ -331,6 +334,8 @@ export function Sidebar(props: Props) {
   const plusRef = useRef<HTMLButtonElement>(null);
   const top = props.paneTop;
   const youBadge = props.badge !== "lens";
+  const holdFns = useHold((el) => props.onNewHold?.(el));
+  const hold = props.onNewHold ? holdFns : {};
   const storeBadges = useStoreBadges();
 
   const layoutKey = [...m.pinned, ...m.folders.flatMap((f) => [{ id: `${f.folder.id}:${f.folder.collapsed}` }, ...f.tabs]), ...m.loose].map((t) => t.id).join(",") + `|${prefs.group}|${q}`;
@@ -598,7 +603,7 @@ export function Sidebar(props: Props) {
                     ) : null}
                   </span>
                 ) : (
-                  <button data-weight="medium" className="lb-icon-btn sm" aria-label="New tab" onClick={p.onNewTab}><Plus size={14} /></button>
+                  <button data-weight="medium" className="lb-icon-btn sm" aria-label={props.onNewHold ? "New tab. Hold for more" : "New tab"} aria-haspopup={props.onNewHold ? "menu" : undefined} onClick={p.onNewTab} {...hold}><Plus size={14} /></button>
                 )}
               </div>
               {libOpen && props.sheet ? (
