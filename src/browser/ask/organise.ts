@@ -51,7 +51,7 @@ export function parseOrganise(reply: string, tabs: Tab[]): TabProposal | null {
   const count = folders.reduce((n, f) => n + f.tabs.length, 0);
   return {
     kind: "group-site",
-    title: `Put ${count} tab${count === 1 ? "" : "s"} into ${folders.length} folder${folders.length === 1 ? "" : "s"}`,
+    title: `Sort ${count} tab${count === 1 ? "" : "s"} into ${folders.length} folder${folders.length === 1 ? "" : "s"}`,
     lines: folders.map((f) => ({ id: f.name, text: f.name, detail: `${f.tabs.length} tab${f.tabs.length === 1 ? "" : "s"}` })),
     close: [],
     archive: [],

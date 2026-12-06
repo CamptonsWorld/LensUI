@@ -20,15 +20,15 @@ export interface Skill {
 }
 
 export const BUILT_IN_SKILLS: readonly Skill[] = [
-  { slash: "summarise", name: "Summarise", sub: "A one-line TL;DR, then the key points", prompt: "Summarise this: a one-line TL;DR, then the key points as a short list.", builtIn: true },
-  { slash: "compare", name: "Compare tabs", sub: "Side by side, as a table, with a pick", prompt: "Compare these tabs side by side as a Markdown table with the points that matter most, then say which one you'd pick and why in one line.", builtIn: true, allTabs: true },
+  { slash: "summarise", name: "Summarise", sub: "One line, then the key points", prompt: "Summarise this: a one-line TL;DR, then the key points as a short list.", builtIn: true },
+  { slash: "compare", name: "Compare tabs", sub: "Side by side, with a pick", prompt: "Compare these tabs side by side as a Markdown table with the points that matter most, then say which one you'd pick and why in one line.", builtIn: true, allTabs: true },
   { slash: "explain", name: "Explain", sub: "In plain words, with one example", prompt: "Explain this in plain words, with one example.", builtIn: true },
-  { slash: "keypoints", name: "Key facts", sub: "Names, numbers, dates and prices", prompt: "Pull out the key facts: names, numbers, dates, prices and deadlines, as a short list.", builtIn: true },
+  { slash: "facts", name: "Key facts", sub: "Names, numbers, dates and prices", prompt: "Pull out the key facts: names, numbers, dates, prices and deadlines, as a short list.", builtIn: true },
   { slash: "todo", name: "To-dos", sub: "Every action and date, as a checklist", prompt: "List every action I need to take and every date or deadline, as a Markdown checklist.", builtIn: true },
   { slash: "reply", name: "Draft a reply", sub: "A short, friendly reply to this", prompt: "Draft a short, friendly reply to this, ready to paste. Keep my voice plain and direct.", builtIn: true },
   { slash: "translate", name: "Translate", sub: "Into your language", prompt: "Translate this into {lang}. Keep the formatting.", builtIn: true },
-  { slash: "organise", name: "Organise tabs", sub: "Folders for this space's tabs, shown first", prompt: "Group my open tabs into a few folders by topic.", builtIn: true, allTabs: true, organise: true },
-  { slash: "export", name: "Export tabs", sub: "This space's tabs as a Markdown list, no AI", prompt: "", builtIn: true, local: "export" },
+  { slash: "organise", name: "Organise tabs", sub: "Suggests folders. Nothing moves until you say", prompt: "Group my open tabs into a few folders by topic.", builtIn: true, allTabs: true, organise: true },
+  { slash: "export", name: "Export tabs", sub: "Your tabs as a list. Stays on this PC", prompt: "", builtIn: true, local: "export" },
 ];
 
 export const MAX_SKILLS = 40;

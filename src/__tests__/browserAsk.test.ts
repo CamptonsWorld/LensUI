@@ -165,7 +165,7 @@ describe("/organise", () => {
     const o = organisable(tabs);
     const plan = parseOrganise('Sure! {"folders":[{"name":"Work","tabs":[1,3,9]},{"name":"Again","tabs":[1]},{"name":"Fun","tabs":[2]}]}', o)!;
     expect(plan.folders).toEqual([{ name: "Work", tabs: ["a", "d"] }, { name: "Fun", tabs: ["b"] }]);
-    expect(plan.title).toBe("Put 3 tabs into 2 folders");
+    expect(plan.title).toBe("Sort 3 tabs into 2 folders");
     expect(parseOrganise("no json", o)).toBeNull();
     expect(parseOrganise('{"folders":[]}', o)).toBeNull();
   });

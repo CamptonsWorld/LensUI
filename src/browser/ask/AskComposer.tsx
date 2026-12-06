@@ -2,7 +2,7 @@
 // lists, the queue, and the sheets for your skills and Notes for Lens. AgentPanel owns what a send
 // does; this owns typing. Study plan: docs/plans/dia-parity.md.
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUp, AtSign, BookText, FileText, Paperclip, History as HistoryIcon, Mic, NotebookPen, Pencil, Plus, Send, Square, Trash2, X } from "lucide-react";
+import { ArrowUp, AtSign, BookText, FileText, Globe, Paperclip, History as HistoryIcon, NotebookPen, Pencil, Plus, Send, Square, Trash2, X } from "lucide-react";
 import type { Tab } from "../api";
 import { hostOf, tabLabel } from "../model";
 import { addRef, FILE_ACCEPT, FILE_MAX, mentionQuery, readableFile, mentionRows, removeToken, slashQuery, tabRef, type MentionRef, type MentionRow } from "./mentions";
@@ -49,6 +49,7 @@ export function AskComposer(p: {
   const inputRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [fileNote, setFileNote] = useState("");
+  const [deleted, setDeleted] = useState<LensNote | null>(null);
 
   /** Reads picked files as text in the frame (nothing is uploaded); other kinds get a plain line. */
   const attach = async (list: FileList | null) => {
@@ -66,7 +67,7 @@ export function AskComposer(p: {
         skipped.push(f.name);
       }
     }
-    setFileNote(skipped.length ? `Lens reads text files here for now (.txt, .md, .csv, .json, .html). Left out: ${skipped.join(", ")}.` : "");
+    setFileNote(skipped.length ? `Lens can read .txt, .md, .csv, .json and .html files. Left out: ${skipped.join(", ")}.` : "");
     focus();
   };
 
@@ -199,21 +200,27 @@ export function AskComposer(p: {
         <div className="lb-ask-sheet" role="dialog" aria-label="Notes for Lens">
           <div className="lb-ask-sheet-head">
             <b>Notes for Lens</b>
-            <button data-weight="light" className="lb-icon-btn sm" aria-label="Close" onClick={() => setSheet(null)}><X size={14} /></button>
+            <button data-weight="light" className="lb-icon-btn sm" aria-label="Close Notes for Lens" onClick={() => setSheet(null)}><X size={14} /></button>
           </div>
-          <p className="lb-dim">Lens keeps these in mind in every chat here. You write them, and they stay on this PC.</p>
+          <p className="lb-dim">Lens keeps these in mind in every chat here. They stay on this PC and go only to the AI you picked.</p>
           {p.notes.length ? (
             <ul className="lb-ask-notes">
               {p.notes.map((n) => (
                 <li key={n.id}>
                   <span>{n.text}</span>
-                  <button data-weight="light" className="lb-icon-btn sm" aria-label={`Delete “${n.text}”`} onClick={() => p.onRemoveNote(n.id)}><Trash2 size={12} /></button>
+                  <button data-weight="light" className="lb-icon-btn sm" aria-label={`Delete “${n.text}”`} onClick={() => { p.onRemoveNote(n.id); setDeleted(n); }}><Trash2 size={12} /></button>
                 </li>
               ))}
             </ul>
           ) : (
             <p className="lb-dim">No notes yet. Try “I'm vegetarian” or “Prices in euros”.</p>
           )}
+          {deleted ? (
+            <p className="lb-ask-row lb-dim" role="status">
+              Note deleted.
+              <button data-weight="light" className="lb-chip" onClick={() => { p.onAddNote(deleted.text); setDeleted(null); }}>Undo</button>
+            </p>
+          ) : null}
           <form
             className="lb-ask-row"
             onSubmit={(e) => {
@@ -232,15 +239,15 @@ export function AskComposer(p: {
         <div className="lb-ask-sheet" role="dialog" aria-label={editing.was ? "Edit skill" : "New skill"}>
           <div className="lb-ask-sheet-head">
             <b>{editing.was ? "Edit skill" : "New skill"}</b>
-            <button data-weight="light" className="lb-icon-btn sm" aria-label="Close" onClick={() => setSheet(null)}><X size={14} /></button>
+            <button data-weight="light" className="lb-icon-btn sm" aria-label="Close skill" onClick={() => setSheet(null)}><X size={14} /></button>
           </div>
           <label className="lb-ask-field">
             <span>Name</span>
             <input value={editing.name} maxLength={40} autoFocus onChange={(e) => setSheet({ ...editing, name: e.target.value })} placeholder="Weekly recap" />
           </label>
           <label className="lb-ask-field">
-            <span>What Lens does</span>
-            <textarea value={editing.prompt} maxLength={2000} rows={3} onChange={(e) => setSheet({ ...editing, prompt: e.target.value })} placeholder="Sum up these tabs as a short note I can send my team." />
+            <span>Ask</span>
+            <textarea value={editing.prompt} maxLength={2000} rows={3} onChange={(e) => setSheet({ ...editing, prompt: e.target.value })} placeholder="Sum up these tabs as a note for my team." />
           </label>
           <div className="lb-ask-row">
             <span className="lb-dim lb-mono">{draftSkill ? `/${draftSkill.slash}` : ""}</span>
@@ -261,13 +268,13 @@ export function AskComposer(p: {
                     <>
                       <TabMark tab={r.tab} />
                       <span className="lb-ask-list-name">{tabLabel(r.tab)}</span>
-                      <span className="lb-dim lb-ask-list-sub">{r.tab.id === active?.id ? "this page" : r.tab.life === "sleeping" ? "asleep" : hostOf(r.tab.url)}</span>
+                      <span className="lb-dim lb-ask-list-sub">{r.tab.id === active?.id ? "This page" : r.tab.life === "sleeping" ? "Asleep" : hostOf(r.tab.url)}</span>
                     </>
                   ) : (
                     <>
                       <span className="lb-ask-mark"><HistoryIcon size={13} /></span>
                       <span className="lb-ask-list-name">History</span>
-                      <span className="lb-dim lb-ask-list-sub">pages you've visited</span>
+                      <span className="lb-dim lb-ask-list-sub">Pages you've visited</span>
                     </>
                   )}
                 </li>
@@ -276,7 +283,7 @@ export function AskComposer(p: {
                 <li key={r.kind === "skill" ? r.skill.slash : r.kind} role="option" aria-selected={i === index} className={i === index ? "is-on" : ""} onMouseDown={(e) => { e.preventDefault(); pick(i); }} onMouseEnter={() => setIndex(i)}>
                   {r.kind === "skill" ? (
                     <>
-                      <span className="lb-ask-mark lb-mono">/</span>
+                      <span className="lb-ask-mark"><BookText size={13} /></span>
                       <span className="lb-ask-list-name">{r.skill.name}</span>
                       <span className="lb-dim lb-ask-list-sub">{r.skill.sub}</span>
                       {!r.skill.builtIn ? (
@@ -294,13 +301,13 @@ export function AskComposer(p: {
                     <>
                       <span className="lb-ask-mark"><Plus size={13} /></span>
                       <span className="lb-ask-list-name">New skill</span>
-                      <span className="lb-dim lb-ask-list-sub">save an ask you use often</span>
+                      <span className="lb-dim lb-ask-list-sub">Save an ask you use often</span>
                     </>
                   ) : (
                     <>
                       <span className="lb-ask-mark"><NotebookPen size={13} /></span>
                       <span className="lb-ask-list-name">Notes for Lens</span>
-                      <span className="lb-dim lb-ask-list-sub">{p.notes.length ? `${p.notes.length} note${p.notes.length === 1 ? "" : "s"}` : "things Lens keeps in mind"}</span>
+                      <span className="lb-dim lb-ask-list-sub">{p.notes.length ? `${p.notes.length} note${p.notes.length === 1 ? "" : "s"}` : "Things Lens keeps in mind"}</span>
                     </>
                   )}
                 </li>
@@ -319,9 +326,9 @@ export function AskComposer(p: {
           ) : null}
           {refs.map((r) => (
             <span key={r.kind === "tab" ? r.id : r.kind === "file" ? `f:${r.name}` : "history"} className={`lb-ask-chip${r.kind === "tab" && r.asleep ? " is-asleep" : ""}`}>
-              {r.kind === "tab" ? <span className="lb-ask-mark sm">{initial(r.title)}</span> : r.kind === "file" ? <FileText size={12} /> : <HistoryIcon size={12} />}
+              {r.kind === "tab" ? <span className="lb-ask-mark sm"><Globe size={11} /></span> : r.kind === "file" ? <FileText size={12} /> : <HistoryIcon size={12} />}
               <span className="lb-ask-chip-name">{refName(r)}</span>
-              {r.kind === "tab" && r.asleep ? <span className="lb-dim">asleep</span> : null}
+              {r.kind === "tab" && r.asleep ? <span className="lb-dim">Asleep</span> : null}
               <button aria-label={`Leave ${refName(r)} out`} onClick={() => setRefs((x) => x.filter((y) => y !== r))}><X size={11} /></button>
             </span>
           ))}
@@ -350,16 +357,15 @@ export function AskComposer(p: {
           }}
           onKeyDown={onKey}
           onBlur={() => window.setTimeout(() => setPicker(null), 120)}
-          placeholder={p.steering ? "Tell Lens what to change…" : p.running ? "Ask next, it waits its turn…" : "Ask, @ a tab, / for skills, or hand Lens a task…"}
+          placeholder={p.steering ? "Tell Lens what to change…" : p.running ? "Ask next. Lens answers after this one." : "Ask Lens anything, or type @ or /"}
           aria-label="Ask Lens"
           aria-autocomplete="list"
           aria-expanded={!!picker && rows.length > 0}
         />
-        <button data-weight="medium" type="button" className="lb-icon-btn" aria-label="Voice"><Mic size={16} /></button>
         {p.running && !input.trim() ? (
-          <button data-weight="heavy" type="button" className="lb-send" aria-label="Stop" onClick={p.onStop}><Square size={12} /></button>
+          <button data-weight="heavy" type="button" className="lb-send" aria-label="Stop" title="Stop" onClick={p.onStop}><Square size={12} /></button>
         ) : (
-          <button data-weight="heavy" type="submit" className="lb-send" aria-label={p.steering ? "Steer" : p.running ? "Queue" : "Send"} disabled={!input.trim()}><ArrowUp size={16} /></button>
+          <button data-weight="heavy" type="submit" className="lb-send" aria-label={p.steering ? "Send a change" : p.running ? "Queue" : "Send"} title={p.steering ? "Send a change" : p.running ? "Queue" : "Send"} disabled={!input.trim()}><ArrowUp size={16} /></button>
         )}
       </form>
     </div>
@@ -370,9 +376,8 @@ export function AskComposer(p: {
 function TabMark({ tab }: { tab: Tab }) {
   const [broken, setBroken] = useState(false);
   if (tab.favicon && !broken) return <img className="lb-ask-mark sm" src={tab.favicon} alt="" onError={() => setBroken(true)} />;
-  return <span className="lb-ask-mark sm">{initial(tabLabel(tab))}</span>;
+  return <span className="lb-ask-mark sm"><Globe size={11} /></span>;
 }
 
-const initial = (name: string) => (name.trim().match(/[\p{L}\p{N}]/u)?.[0] ?? "•").toUpperCase();
 
 const refName = (r: MentionRef) => (r.kind === "tab" ? r.title : r.kind === "file" ? r.name : "History");

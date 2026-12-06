@@ -361,7 +361,7 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
         return next;
       });
       push({ kind: "user", key: key(), text, at: Date.now() });
-      push({ kind: "answer", key: key(), provider: NOTE, text: `Added to your notes for Lens: “${note}”. Type /notes to see or delete them.`, at: Date.now() });
+      push({ kind: "answer", key: key(), provider: NOTE, text: `Added to Notes for Lens: “${note}”. Type /notes to see or delete it.`, at: Date.now() });
       return;
     }
     const sk = parseSkill(text, skills);
@@ -372,14 +372,14 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
     if (sk?.skill.local === "export") {
       push({ kind: "user", key: key(), text, at: Date.now() });
       const md = tabsMarkdown(tabs, folders);
-      push({ kind: "answer", key: key(), provider: md ? undefined : NOTE, text: md || "There are no open web pages in this space to export.", at: Date.now() });
+      push({ kind: "answer", key: key(), provider: md ? undefined : NOTE, text: md || "No open web pages to export.", at: Date.now() });
       return;
     }
     if (sk?.skill.organise) {
       const list = organisable(tabs);
       push({ kind: "user", key: key(), text, at: Date.now() });
       if (list.length < 2) {
-        push({ kind: "answer", key: key(), provider: NOTE, text: "There aren't enough loose tabs in this space to sort into folders.", at: Date.now() });
+        push({ kind: "answer", key: key(), provider: NOTE, text: "You don't have enough loose tabs to sort into folders.", at: Date.now() });
         return;
       }
       organiseTabs.current = list;
@@ -556,7 +556,7 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
         {items.length === 0 && !pending ? (
           <div className="lb-empty lens-dither lens-dither-vignette">
             <p>Ask about this page, compare your tabs, or hand Lens a task.</p>
-            <p className="lb-dim">Type @ to add tabs or your history, and / for skills.</p>
+            <p className="lb-dim">Type @ for tabs or history, / for skills.</p>
           </div>
         ) : null}
         {segments(items).map((seg, si, all) => {
@@ -659,7 +659,7 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
                   void Promise.resolve(onApplyTabPlan?.(p)).catch(oops("make those folders"));
                 }}
               >
-                Apply
+                Make folders
               </button>
             </div>
           </div>

@@ -1,6 +1,6 @@
 # Lens Browser and Dia: study plan
 
-Status: building wave 1 · Owner thread: "Match Dia browser's features in Lens Browser" (branch `claude/project-thread-ywylye`)
+Status: waves 1–2 built, Fable pass done, in review (not yet tried on a real PC) · Owner thread: "Match Dia browser's features in Lens Browser" (branch `claude/project-thread-ywylye`)
 
 ## The ask
 
@@ -61,7 +61,7 @@ What matters:
 - **A budget.** Mentioned tabs share the same 60,000-character page budget a single page had, split evenly, so a local model isn't flooded.
 - **Notes for Lens, not memory.** Nothing is learned. You add a note (or say "remember that …" and press Keep), you see every note, you delete any. Notes stay in the frame's storage on this PC. No "gets to know you" copy (VOICE §3.2 rule 7).
 - **Skills are plain text you own**, kept on this PC, never synced.
-- **Tab organising is a plan first.** `/organise` asks the model for folders, shows the plan in the chat, and nothing moves until Apply (same path as the sidebar's Group by site).
+- **Tab organising is a plan first.** `/organise` asks the model for folders, shows the plan in the chat, and nothing moves until Make folders (same path as the sidebar's Group by site).
 - **Questions answer, tasks act.** A question (or any ask with `@` tabs, a skill or `@history`) gets an answer with the conversation so far. A task still goes to the gated page agent.
 
 ## Design
@@ -72,17 +72,38 @@ What matters:
 
 ## Waves
 
-**Wave 1: chat with your tabs** (this PR)
+**Wave 1: chat with your tabs** ✓ built
 - `src/browser/ask/` pure modules, unit-tested: `mentions.ts` (`@` parsing, ranking, context building with per-tab budget), `skills.ts` (built-ins, custom skills, `/` parsing), `notes.ts` (Notes for Lens, "remember" command), `queue.ts`, `route.ts` (question vs task), `organise.ts` (model reply → tab plan).
 - `AgentPanel.tsx`: chips, pickers, queue, answer mode with conversation, skills editor, notes sheet, organise plan card.
 - `BrowserSurface.tsx`: passes the space's tabs and an apply hook (minimal lines; PR 81 touches this file).
 - Done when: unit tests pass, type check clean, voice lint clean, parity screenshot before/after.
 
-**Wave 2: files, export, writing**
-- Attach text/Markdown files; then PDFs via a Rust extractor. Save page as PDF. Export tabs and chats to Markdown. Search chats. Write in any text field. Esc closes an empty new tab.
+**Wave 2: files and export** ✓ built
+- Attach text files (paperclip: .txt, .md, .csv, .json, .html, read in the frame, 200,000 characters each, sharing the page budget). `/export` writes this space's tabs as Markdown (No AI). Answers render Markdown (tables added to `src/ai/MarkdownLite.tsx`) and save as Markdown into Downloads (`browser_save_texts`).
 
-**Wave 3: Fable pass**
-- Read the whole chat path again for correctness, speed and copy; suggestions list.
+**Wave 3: Fable pass** ✓ done (see below)
+
+**Later (not built):** PDFs and images as attachments (needs a Rust text extractor / vision model check), save the page as PDF (WebView2 PrintToPdf), search old chats (Sidebar.tsx, after PR 81 lands), write in any text field and put the result back (page_agent.js + the right-click thread), Esc closes an empty new tab, voice in the composer (the mic is still a placeholder).
+
+## Fable pass (2026-12-06)
+
+Read the whole chat path again after waves 1–2. Fixed in this PR:
+- "Send now" could let the stopped answer's late events land in the next one: it now keeps the text written so far as an answer and resets the request before sending.
+- A note kept or a "no folders" line rendered as an empty Agent Space run (any `say` makes a run): these lines are now plain Lens lines without Copy/Shelf.
+- Answers showed raw Markdown (`**bold**`, pipe tables): they now render with MarkdownLite, links open in a new tab.
+- The hidden file input showed as "Choose Files" because `.lb-compose input { all: unset }` beat the `hidden` attribute.
+- Tab marks used the site's first letter ("D" for dashboard.stripe…); they now use the tab's name, like the left pane.
+- The empty state's safety paragraph moved out (VOICE §3.2 rule 3: said once, on the approval card); it now says what you can do.
+- The `/` list showed only 8 of 11 rows; it is taller now.
+
+Suggestions (ranked):
+1. **Search old chats** in the left pane's Chats (Dia has it; small once PR 81 merges).
+2. **PDF attachments** via a small Rust extractor (pdf-extract crate, MIT/Apache) so contracts and receipts work offline.
+3. **Save page as PDF** with WebView2 PrintToPdf (also unblocks Ctrl+P).
+4. **Write anywhere:** right-click in a text field › Rewrite / Fix / Shorter, and Lens puts the result back (a gated `type` action on the focused field).
+5. **Skill sharing** through the Lens store as plain text files, once plugins wave 3 (signed registry) lands.
+6. **Per-skill model**, so a quick local model handles Summarise and a cloud one handles Compare.
+7. **Chat-driven tab actions beyond folders** (close, pin, sleep by description), each as a plan with Apply, reusing `TabProposal`.
 
 ## Decisions
 
@@ -91,5 +112,7 @@ What matters:
 
 ## Proof
 
-- Unit tests: `src/__tests__/browserAsk.test.ts`.
-- Not yet tried on a real PC.
+- Unit tests: `src/__tests__/browserAsk.test.ts` (21 tests: parsing, ranking, budget, untrusted wrapping, skills, notes, routing, queue, organise parsing, files, export, Markdown tables).
+- Type check clean, voice lint clean, all `src/__tests__` pass.
+- Screenshots (parity harness, `?ask=1` mock answers): `/mnt/project-files/dia-parity/shots/`.
+- Not yet tried on a real PC: reading other tabs through WebView2, History search, Downloads save, file picker.

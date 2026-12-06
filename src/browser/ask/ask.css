@@ -38,13 +38,13 @@
 .lb-ask-queue { list-style: none; margin: 0 12px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .lb-ask-queue li {
   display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 10px; border-radius: 10px;
-  border: 1px dashed var(--lens-border-strong); background: var(--lens-bg-surface); font-size: 13px;
+  background: var(--lens-bg-surface); font-size: 13px;
 }
 .lb-ask-queue-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--lens-fg-secondary); }
 
 .lb-ask-sheet {
   display: flex; flex-direction: column; gap: 8px; margin: 0 12px; padding: 12px;
-  border-radius: 14px; border: 1px solid var(--lens-border-strong); background: var(--lens-bg-elevated); font-size: 13px;
+  border-radius: 14px; background: var(--lens-bg-elevated); font-size: 13px;
 }
 .lb-ask-sheet p { margin: 0; }
 .lb-ask-sheet-head { display: flex; align-items: center; justify-content: space-between; }
@@ -66,7 +66,7 @@
 /* The tab plan /organise suggests, shown before anything moves. */
 .lb-ask-plan {
   display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 14px;
-  border: 1px solid var(--lens-border-strong); background: var(--lens-bg-elevated); font-size: 13px;
+  background: var(--lens-bg-elevated); font-size: 13px;
 }
 .lb-ask-plan ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .lb-ask-plan li { display: flex; justify-content: space-between; gap: 8px; }
@@ -89,6 +89,11 @@
 .lb-answer-text .md-table th { background: var(--lens-bg-hover); font-weight: 650; }
 .lb-answer-text .md-link { all: unset; color: var(--lens-accent-ui); text-decoration: underline; cursor: pointer; }
 
+/* Lists, sheets and the plan open from the composer (DESIGN §5.0: spring open). */
+@keyframes lb-ask-open { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.lb-ask-list, .lb-ask-sheet, .lb-ask-plan, .lb-ask-queue li { animation: lb-ask-open var(--lens-dur-open) var(--lens-ease-open) both; }
+
 @media (prefers-reduced-motion: reduce) {
   .lb-ask-chip button { transition: none; }
+  .lb-ask-list, .lb-ask-sheet, .lb-ask-plan, .lb-ask-queue li { animation: none; }
 }
