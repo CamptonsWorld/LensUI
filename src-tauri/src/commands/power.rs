@@ -290,6 +290,8 @@ pub(crate) const FADE: Duration = Duration::from_millis(170);
 pub(crate) const TOGETHER_LIMIT: Duration = Duration::from_millis(2500);
 /// How long Quit waits for queued settings saves, inside [`TOGETHER_LIMIT`].
 const SAVES_LIMIT: Duration = Duration::from_millis(2000);
+/// The second, short wait at the end of the restore, for a save a restore step asked for.
+const LATE_SAVES_LIMIT: Duration = Duration::from_millis(300);
 /// The longest the desktop icons may take to go back, counted from the start of Quit. Lens is
 /// already hidden by then: this wait is never seen.
 pub(crate) const ICONS_LIMIT: Duration = Duration::from_millis(2500);
@@ -519,6 +521,9 @@ pub(crate) fn restore_before_exit(app: &AppHandle) {
     timed_step(IN_TURN_STEPS[2], win_wallpaper::detach_wallpaper_window);
     // If Lens is the shell: bring Explorer back.
     timed_step(IN_TURN_STEPS[3], win_shell::on_quit_restore_desktop);
+    // A step above may have asked for one more save after the first wait began. Returns at once
+    // when nothing is queued.
+    crate::config::flush_saves(LATE_SAVES_LIMIT);
     RESTORED.store(true, Ordering::SeqCst);
     // A step that was still running may have finished while the taskbar came back.
     let stuck = if stuck.is_empty() { stuck } else { together.wait_until(std::time::Instant::now()) };

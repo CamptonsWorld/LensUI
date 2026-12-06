@@ -22,11 +22,16 @@ pub(crate) enum Counter {
     CaptionEngine,
     /// The watcher's stall supervisor (app/watcher.rs): one per check.
     StallSupervisor,
+    /// The other workers that sleep until there is work (`wake::park`: the key and input
+    /// watchers, Lens Magic's ticker, the styling refresh, hot corners, pets), together: one per
+    /// wake. The window list and the tiler count their own.
+    IdleWorkers,
 }
 
-const NAMES: [&str; 6] = ["watcher", "window-store", "window-list", "tiler", "caption-engine", "stall-supervisor"];
+const NAMES: [&str; 7] = ["watcher", "window-store", "window-list", "tiler", "caption-engine", "stall-supervisor", "idle-workers"];
 
-static COUNTS: [AtomicU64; 6] = [
+static COUNTS: [AtomicU64; 7] = [
+    AtomicU64::new(0),
     AtomicU64::new(0),
     AtomicU64::new(0),
     AtomicU64::new(0),
@@ -88,6 +93,13 @@ mod tests {
     fn the_first_line_counts_from_zero() {
         let now = vec![("watcher", 60)];
         assert_eq!(line(&[], &now, 0.0), "watcher 60 (60.0/s)");
+    }
+
+    #[test]
+    fn every_counter_has_a_name() {
+        assert_eq!(NAMES[Counter::IdleWorkers as usize], "idle-workers");
+        assert_eq!(NAMES[Counter::StallSupervisor as usize], "stall-supervisor");
+        assert_eq!(totals().len(), COUNTS.len());
     }
 
     #[test]

@@ -309,6 +309,7 @@ fn run(app: &AppHandle) {
             let left = |t: &Option<Instant>, every: Duration| t.map(|t| every.saturating_sub(t.elapsed())).unwrap_or_default();
             let wait = left(&last_env, Duration::from_secs(1)).min(left(&last_place, Duration::from_secs(2))).max(Duration::from_millis(250));
             std::thread::park_timeout(wait);
+            crate::perf_counters::bump(crate::perf_counters::Counter::IdleWorkers);
         }
     }
 }

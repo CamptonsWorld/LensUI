@@ -448,7 +448,6 @@ pub(crate) fn run_setup(
     app: &mut tauri::App,
     initial_config: LensConfig,
     running_as_shell: bool,
-    bg_config: Arc<Mutex<LensConfig>>,
     bg_dock_pill_width: Arc<Mutex<f64>>,
     bg_dock_menu_open: Arc<Mutex<bool>>,
     bg_topbar_visible: Arc<AtomicBool>,
@@ -677,12 +676,10 @@ pub(crate) fn run_setup(
         }
     }, {
         // Explorer restarted and took the wallpaper window with it: build and attach it again.
-        // On its own thread: finding the desktop layer can wait on Explorer.
+        // On the wallpaper thread (finding the desktop layer can wait on Explorer), in turn with
+        // any other wallpaper change.
         let wp = handle.clone();
-        move || {
-            let h = wp.clone();
-            std::thread::spawn(move || sync_wallpaper(&h));
-        }
+        move || crate::commands::wallpaper::sync_wallpaper_soon(&wp)
     });
 
     // File index for search: first build after 8 s, refresh every 15 min, cancellable
@@ -862,7 +859,6 @@ pub(crate) fn run_setup(
     // Background thread: theme sync, Top Bar / Dock auto-hide, click-through, desktop tab.
     crate::app::watcher::spawn_watcher(
         handle.clone(),
-        bg_config,
         bg_dock_pill_width,
         bg_dock_menu_open,
         bg_topbar_visible,

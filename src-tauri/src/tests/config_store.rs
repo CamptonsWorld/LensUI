@@ -101,7 +101,7 @@ fn every_change_moves_the_version_and_the_snapshot_follows() {
 #[test]
 fn settings_change_only_through_the_store() {
     // A change made straight on `AppState.config` would leave the snapshot behind. Reads go
-    // through `config::snapshot()`; the watcher still reads its own handle (read only).
+    // through `config::snapshot()` everywhere, the watcher included.
     fn walk(dir: &std::path::Path, out: &mut Vec<(String, String)>) {
         for e in std::fs::read_dir(dir).unwrap().flatten() {
             let p = e.path();
@@ -122,17 +122,14 @@ fn settings_change_only_through_the_store() {
         if path.ends_with("/config_store.rs") {
             continue;
         }
-        let watcher = path.ends_with("/app/watcher.rs");
         for (n, line) in text.lines().enumerate() {
             let code = line.split("//").next().unwrap_or("");
             // Other modules' own settings (`config_slot()`, `config_cell()`, ...) are not these.
-            if !code.contains(".config.lock()") && !code.contains("bg_config.lock()") {
+            // `state.config`: a handle to the lock taken out of `AppState` to lock later.
+            if !code.contains(".config.lock()") && !code.contains("state.config") {
                 continue;
             }
-            let writes = code.contains("let mut ") || code.trim_start().starts_with('*');
-            if writes || !watcher {
-                offenders.push(format!("{path}:{}: {}", n + 1, line.trim()));
-            }
+            offenders.push(format!("{path}:{}: {}", n + 1, line.trim()));
         }
     }
     assert!(offenders.is_empty(), "change settings with config::update_snapshot / update_if / replace, read them with config::snapshot():\n{}", offenders.join("\n"));

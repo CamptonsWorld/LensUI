@@ -109,6 +109,40 @@ Check on a PC: lens.log "The window buttons have not answered for" lines (should
 "Not Responding" app shows Windows' own buttons. Main-thread stalls with no command running (seen
 in lens.log) are still open: see next waves.
 
+## Wave 3 (PR 103, merged)
+
+1. **Test page loads one stylesheet.** `tools/parity/build.mjs` and `tools/robust/build.mjs`
+   linked all 88 CSS files (6.9 MB) into `harness.html`, though `main.css` (1.3 MB) already holds
+   every rule of the other 87. Linking `main.css` alone changed 9 visual goldens (Now Playing,
+   Settings vivid accent): later copies in the surface files decided some ties. So
+   `tools/robust/harness-css.mjs` writes one `harness.css` with the same cascade: every top-level
+   block in link order, keeping only the last copy of a repeated block (an earlier identical copy
+   can never beat its later twin). Renders match the old page pixel for pixel. Local first
+   paint, 4x CPU throttle, before -> after: Dock hover 1228 -> 700 ms, Dock magnification
+   1192 -> 796 ms, Settings tabs 1656 -> 816 ms, pop-out grow 1440 -> 952 ms. Most of the Dock's
+   520 -> 890 ms baseline jump was this, not the Dock (found by the holes-pass thread). Baselines
+   get re-set from the CI runner's numbers. The real app (Vite) is different again: a small
+   `index.css` plus each surface's own file.
+2. **Extra Docks and the invoker stop asking the main thread** for their screen and client origin
+   every pass: `FastWin::fast_current_monitor` (MonitorFromWindow matched against the reused
+   display list) and `fast_inner_position` (ClientToScreen).
+
+## Wave 4 (PR 106, merged): wallpaper sync off the main thread
+
+Lens main-thread stalls with no command running (lens.log) have one clear source: the wallpaper
+sync. Attaching asks Explorer twice (`SendMessageTimeoutW` to Progman, up to 1 s each) and
+re-parents into Explorer's desktop layer; letting go repaints the Windows wallpaper with
+`SPI_SETDESKWALLPAPER`, which waits for Explorer to decode the picture. It ran on the main thread
+from every wallpaper switch (`run_on_main_thread`), and inside the sync commands
+`set_wallpaper_settings_cmd`, `backdrop_migration_undo` and a Lens-screen change in
+`save_config`. `sync_wallpaper_soon` now runs it on one `lens-wallpaper-sync` thread; requests that
+arrive meanwhile fold into one more run. The watcher's own off-loop sync uses the same thread, so
+two syncs never race.
+
+Note for later: a wallpaper window parented into Explorer shares its input state with Explorer's
+desktop thread (Windows attaches the input queues of a parent and child on different threads), so
+a busy Lens main thread can be felt on the desktop and the other way round. Worth a PC test.
+
 ## Wave A: backend wake-ups
 
 Idle Lens kept many Rust threads waking on timers with nothing to do. Now they sleep until there
@@ -140,6 +174,7 @@ display events, see Wave B), hot
 corners' monitor list (2 s, only while hot corners are on), pets' placement (2 s, only while pets
 are on), the caption watchdog (250 ms) and the input watchdog (250 ms while something claims
 input).
+
 ## Wave A: less IPC
 
 Pages were sent more than they needed, and some asked the main thread every couple of seconds.
@@ -177,6 +212,7 @@ Pages were sent more than they needed, and some asked the main thread every coup
 
 Not done: the keyboard layout chip still polls (2.5 s, visible pages only). Windows has no cheap
 event for another app's layout change without a hook into every process.
+
 ## Wave A: fewer live pages
 
 From `architecture-assessment.md` Wave A items 1-3. Nothing looks or moves differently.
@@ -263,10 +299,9 @@ click-through and overlap hysteresis (`extra_docks::Steady`, PR 101).
   `WM_SETTINGCHANGE` (work area). The display list (`app/fastwin.rs`) is re-read at once on one of
   those and otherwise reused for 2 s (was 750 ms); the extra Docks re-sync at once on a change
   (the 2 s check stays as a safety net, and is cheap).
-- **Settings snapshot**: the watcher keeps one shared copy of the settings (`CfgCache`), re-read
-  when a save announces itself (`lens://config-updated`) and at least once a second, instead of a
-  whole `LensConfig` clone every pass. When the config owner moves to an `ArcSwap` snapshot, the
-  cache reads that instead.
+- **Settings snapshot**: the watcher keeps the shared settings snapshot (`CfgCache` over
+  `config::snapshot()`), taken again only when `config::config_version()` moves, instead of a
+  whole `LensConfig` clone every pass. It never locks the settings.
 - **Watcher pacing**: the pass still runs every 65 ms while anything can change on its own: the
   pointer moving or within a quarter of the display of any edge (at least 240 px), a flyout,
   menu, hover card, Settings, Search or the Launcher open, any reveal, leave, idle or uncover
@@ -276,7 +311,9 @@ click-through and overlap hysteresis (`extra_docks::Steady`, PR 101).
   settings save or an attention request. It never runs faster than 65 ms. The "every ~2 s" checks
   count the passes a park stood for, so they keep their timing.
 - **Wake-up counters** (`perf_counters.rs`): watcher, window store, window list, tiler, window
-  buttons engine and stall supervisor. Written to lens.log as `[Lens Perf] wake-ups: ...` every
+  buttons engine, stall supervisor, and the other workers that sleep until there is work (Wave A:
+  key and input watchers, Lens Magic's ticker, styling refresh, hot corners, pets) as one
+  `idle-workers` count. Written to lens.log as `[Lens Perf] wake-ups: ...` every
   60 s (and to the Tester log at debug level), and listed in the Tester's environment report
   ("Wake-ups since Lens started"), so a PC trace can compare builds.
 
@@ -307,9 +344,8 @@ windows, same timings, same events.
     (`load_config()` in gestures, mobile, the bridge theme, the browser menu) read the snapshot
     instead.
   - The suspend catch-up compares the version number instead of hashing the whole settings.
-  - Left for the window-state work: `app/watcher.rs` still clones the whole config every 65 ms
-    pass (`bg_config`, line 580). It can switch to `config::snapshot()` (or cache on
-    `config_version()`) with no other change.
+  - The watcher reads the snapshot too and keeps it until `config_version()` moves (see "Wave B:
+    one window-state core"); the scan covers it like every other file.
 - **Settings saves on one save thread**. `save_config_cmd`, `save_config_patch_cmd`,
   `ai_set_config`, `magic_set_config`, `set_dnd_schedule_cmd`, the folder-theme commands,
   `get_config`'s pin merge, "Start Lens?" and the selection-bar migration apply the change in
@@ -323,6 +359,8 @@ windows, same timings, same events.
   - Flushed before Lens goes: a step of Quit's parallel restore (2 s, inside the 2.5 s limit), the
     session-end restore (sign-out, shut down, 0.8 s, after the taskbar) and `RunEvent::Exit`.
     Also before a backup export, a restore and Remove all, so nothing queued lands on top.
+  - Quit waits for queued saves with the other restore steps (up to 2 s), and once more, briefly,
+    after the last step for a save a step asked for. Sign-out waits up to 800 ms.
   - `lens://config-updated` still carries the whole settings: 10 front-end files read it whole.
     It is serialised once per change; the save's serde passes moved to the save thread.
   - Still on the main thread in `save_config_cmd`: what Lens does about the change (placing the
@@ -355,35 +393,6 @@ windows, same timings, same events.
   inline on async workers before). The update checks use the async updater.
 - **Counts** (`#[tauri::command]` outside tests): 903 commands. Before: 588 sync, 58
   `(async)` sync fns, 257 `async fn`. Now: **573 sync, 73 `(async)`, 257 `async fn`**.
-## Wave 3 (PR 103, merged)
-1. **Test page loads one stylesheet.** `tools/parity/build.mjs` and `tools/robust/build.mjs`
-   linked all 88 CSS files (6.9 MB) into `harness.html`, though `main.css` (1.3 MB) already holds
-   every rule of the other 87. Linking `main.css` alone changed 9 visual goldens (Now Playing,
-   Settings vivid accent): later copies in the surface files decided some ties. So
-   `tools/robust/harness-css.mjs` writes one `harness.css` with the same cascade: every top-level
-   block in link order, keeping only the last copy of a repeated block (an earlier identical copy
-   can never beat its later twin). Renders match the old page pixel for pixel. Local first
-   paint, 4x CPU throttle, before -> after: Dock hover 1228 -> 700 ms, Dock magnification
-   1192 -> 796 ms, Settings tabs 1656 -> 816 ms, pop-out grow 1440 -> 952 ms. Most of the Dock's
-   520 -> 890 ms baseline jump was this, not the Dock (found by the holes-pass thread). Baselines
-   get re-set from the CI runner's numbers. The real app (Vite) is different again: a small
-   `index.css` plus each surface's own file.
-2. **Extra Docks and the invoker stop asking the main thread** for their screen and client origin
-   every pass: `FastWin::fast_current_monitor` (MonitorFromWindow matched against the reused
-   display list) and `fast_inner_position` (ClientToScreen).
-## Wave 4 (this PR): wallpaper sync off the main thread
-Lens main-thread stalls with no command running (lens.log) have one clear source: the wallpaper
-sync. Attaching asks Explorer twice (`SendMessageTimeoutW` to Progman, up to 1 s each) and
-re-parents into Explorer's desktop layer; letting go repaints the Windows wallpaper with
-`SPI_SETDESKWALLPAPER`, which waits for Explorer to decode the picture. It ran on the main thread
-from every wallpaper switch (`run_on_main_thread`), and inside the sync commands
-`set_wallpaper_settings_cmd`, `backdrop_migration_undo` and a Lens-screen change in
-`save_config`. `sync_wallpaper_soon` now runs it on one `lens-wallpaper-sync` thread; requests that
-arrive meanwhile fold into one more run. The watcher's own off-loop sync uses the same thread, so
-two syncs never race.
-Note for later: a wallpaper window parented into Explorer shares its input state with Explorer's
-desktop thread (Windows attaches the input queues of a parent and child on different threads), so
-a busy Lens main thread can be felt on the desktop and the other way round. Worth a PC test.
 
 ## Next waves (not started)
 
@@ -401,19 +410,7 @@ a busy Lens main thread can be felt on the desktop and the other way round. Wort
   `apps`; Wave A for `cursorfx` and `wallpaper`).
 - **Main-thread commands**: 573 sync, 330 async after Wave B (see "Wave B: config and commands"
   for what moved). `save_config_patch_cmd` no longer touches the disk and `quit_lens` puts things
-  back off the main thread. Next: let the mainwatch log name the next slow sync command, and move
-  the watcher to `config::snapshot()` with the window-state work.
-- **Main-thread commands**: 589 sync commands vs 308 async (an earlier count of 830 vs 54 missed
-  `async fn` commands; see `architecture-assessment.md`). Next: `open_dock_popout_tab_cmd`
-  (window build), `save_config_patch_cmd` (keep patch order: a per-app queue, then async).
-  `quit_lens` is done: Quit (Settings and the tray) puts things back off the main thread and
-  logs each restore step over 200 ms, so the next log names the slow one.
-
-- **Always-built pages** (rest): `cursorfx` is built at start-up even when its features are off
-  (the spotlight hotkey needs it built on the key press first).
-- **Main-thread commands**: 830 sync commands vs 54 async. Next: `open_dock_popout_tab_cmd`
-  (window build), `save_config_patch_cmd` (keep patch order: a per-app queue, then async),
-  `quit_lens` (exit path).
+  back off the main thread. Next: let the mainwatch log name the next slow sync command.
 - **Main thread held with no command running** (lens.log "no Lens command is running"): find the
   window call or task. While the main thread is held, the watcher's click-through change on the
   Dock/Top Bar (`SetWindowLongPtrW` from the watcher thread) waits for it too, so the see-through

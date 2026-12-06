@@ -173,7 +173,7 @@ where
         WINDOWS_DIRTY.store(true, Ordering::Relaxed);
         loop {
             while !WINDOWS_DIRTY.load(Ordering::Relaxed) {
-                crate::wake::park();
+                thread::park(); // counted below, as the window list
             }
             crate::perf_counters::bump(crate::perf_counters::Counter::WindowList);
             thread::sleep(Duration::from_millis(120));

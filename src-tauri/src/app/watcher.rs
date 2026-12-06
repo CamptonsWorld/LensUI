@@ -28,11 +28,8 @@ pub(crate) fn lens_monitor(app: &AppHandle, preference: &str) -> tauri::Result<O
 
 
 /// Current `func.targetMonitor`, for call sites that have no config in hand.
-/// Never call while holding the config lock.
-pub(crate) fn lens_monitor_pref(app: &AppHandle) -> String {
-    app.try_state::<AppState>()
-        .map(|s| s.config.lock().unwrap_or_else(|e| e.into_inner()).func.target_monitor.clone())
-        .unwrap_or_default()
+pub(crate) fn lens_monitor_pref(_app: &AppHandle) -> String {
+    crate::config::snapshot().func.target_monitor.clone()
 }
 
 /// Where the Dock window belongs, in physical px `(x, y, w, h)`: a see-through strip along the
@@ -471,7 +468,6 @@ pub(crate) fn enum_overlap_rects() -> Vec<OverlapRect> {
 /// and the desktop-folder tab. Runs for the life of the process.
 pub(crate) fn spawn_watcher(
     watcher_handle: AppHandle,
-    bg_config: Arc<Mutex<LensConfig>>,
     bg_dock_pill_width: Arc<Mutex<f64>>,
     bg_dock_menu_open: Arc<Mutex<bool>>,
     bg_topbar_visible: Arc<AtomicBool>,
@@ -546,8 +542,9 @@ pub(crate) fn spawn_watcher(
         WATCHER_WAKE.register();
         {
             use tauri::Listener;
-            // Every settings save announces itself with this event: the watcher's copy follows.
-            watcher_handle.listen_any("lens://config-updated", |_| config_changed());
+            // Every settings save announces itself with this event: a parked watcher runs a pass
+            // now (the settings themselves are followed by `config::config_version`).
+            watcher_handle.listen_any("lens://config-updated", |_| nudge());
         }
         let mut cfg_cache = CfgCache::new();
         let mut prev_tick: u64;
@@ -627,7 +624,7 @@ pub(crate) fn spawn_watcher(
                     }
                 }
 
-                let cfg_shared = cfg_cache.read(&bg_config);
+                let cfg_shared = cfg_cache.read();
                 let cfg: &LensConfig = &cfg_shared;
 
                 // Continuously enforce native Windows taskbar hide when enabled
@@ -1721,7 +1718,6 @@ pub(crate) const POINTER_STILL_MS: u128 = 250;
 
 static WATCHER_WAKE: crate::wake::Sleeper = crate::wake::Sleeper::new();
 static CHANGE_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-static CONFIG_EPOCH: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// Something the watcher decides on may have changed: a parked watcher runs a pass now.
 pub(crate) fn nudge() {
@@ -1733,43 +1729,31 @@ fn change_seq() -> u64 {
     CHANGE_SEQ.load(std::sync::atomic::Ordering::SeqCst)
 }
 
-/// The settings changed: the next pass reads them again (and runs now if parked).
-pub(crate) fn config_changed() {
-    CONFIG_EPOCH.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-    nudge();
-}
-
-/// The watcher's copy of the settings: one shared snapshot reused from pass to pass instead of a
-/// whole `LensConfig` clone every 65 ms. Re-read when a save announces itself
-/// (`lens://config-updated`, see `config_changed`) and, as a safety net for a change that
-/// doesn't, at least every `CONFIG_REREAD_MS`.
+/// The watcher's copy of the settings: the shared snapshot (`config::snapshot`), kept from pass
+/// to pass and taken again only when `config::config_version` moves. No lock on the settings,
+/// no copy.
 pub(crate) struct CfgCache {
-    epoch: u64,
-    at: std::time::Instant,
+    version: u64,
     cfg: Option<Arc<LensConfig>>,
-}
-
-pub(crate) const CONFIG_REREAD_MS: u128 = 1000;
-
-/// Pure: must the cached settings be read again?
-pub(crate) fn config_stale(have: bool, cached_epoch: u64, epoch: u64, age_ms: u128) -> bool {
-    !have || cached_epoch != epoch || age_ms >= CONFIG_REREAD_MS
 }
 
 impl CfgCache {
     pub(crate) fn new() -> Self {
-        CfgCache { epoch: 0, at: std::time::Instant::now(), cfg: None }
+        CfgCache { version: 0, cfg: None }
     }
 
-    pub(crate) fn read(&mut self, shared: &Mutex<LensConfig>) -> Arc<LensConfig> {
-        let epoch = CONFIG_EPOCH.load(std::sync::atomic::Ordering::SeqCst);
-        if config_stale(self.cfg.is_some(), self.epoch, epoch, self.at.elapsed().as_millis()) {
-            let fresh = shared.lock().unwrap_or_else(|e| e.into_inner()).clone();
-            self.cfg = Some(Arc::new(fresh));
-            self.epoch = epoch;
-            self.at = std::time::Instant::now();
+    pub(crate) fn read(&mut self) -> Arc<LensConfig> {
+        // The number first: a change that lands between the two reads is picked up next pass.
+        let version = crate::config::config_version();
+        match &self.cfg {
+            Some(cfg) if self.version == version => cfg.clone(),
+            _ => {
+                let fresh = crate::config::snapshot();
+                self.cfg = Some(fresh.clone());
+                self.version = version;
+                fresh
+            }
         }
-        self.cfg.clone().unwrap_or_default()
     }
 }
 
@@ -1879,23 +1863,18 @@ mod pacing_tests {
     }
 
     #[test]
-    fn settings_are_reread_on_a_save_or_after_a_while() {
-        assert!(config_stale(false, 0, 0, 0));
-        assert!(!config_stale(true, 3, 3, 10));
-        assert!(config_stale(true, 3, 4, 10));
-        assert!(config_stale(true, 3, 3, CONFIG_REREAD_MS));
-    }
-
-    #[test]
-    fn the_cached_settings_follow_a_save() {
-        let shared = Mutex::new(LensConfig::default());
+    fn the_cached_settings_follow_a_change() {
         let mut cache = CfgCache::new();
-        let a = cache.read(&shared);
-        let b = cache.read(&shared);
-        assert!(Arc::ptr_eq(&a, &b));
-        shared.lock().unwrap().top_bar.hide_delay_ms = 4321;
-        config_changed();
-        assert_eq!(cache.read(&shared).top_bar.hide_delay_ms, 4321);
+        let a = cache.read();
+        let b = cache.read();
+        // Other tests may change the settings between the two reads; when none did, no copy.
+        if Arc::ptr_eq(&a, &crate::config::snapshot()) {
+            assert!(Arc::ptr_eq(&a, &b));
+        }
+        // A change (here one that alters nothing, so tests running beside this one see the same
+        // settings) publishes a new snapshot, and the next read takes it.
+        crate::config::update_snapshot(|_| {});
+        assert!(!Arc::ptr_eq(&a, &cache.read()));
     }
 }
 
@@ -1974,11 +1953,8 @@ mod stall_tests {
 
 /// Auto-closing a pop-out is never done while the pointer button is held (a drag that left the
 /// panel) or when the person turned it off.
-fn popout_may_auto_close(app: &AppHandle, _label: &str) -> bool {
-    let on = app
-        .try_state::<AppState>()
-        .map(|s| s.config.lock().unwrap_or_else(|e| e.into_inner()).func.auto_close_popouts)
-        .unwrap_or(true);
+fn popout_may_auto_close(_app: &AppHandle, _label: &str) -> bool {
+    let on = crate::config::snapshot().func.auto_close_popouts;
     // The button state this watcher pass sampled. Calling GetAsyncKeyState again here cleared
     // every button's "pressed since the last check" bit in the middle of a pass, so a click that
     // landed between the pass's own sample and this call was lost to the next pass's

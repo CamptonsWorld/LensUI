@@ -294,7 +294,6 @@ pub fn run() {
     let topbar_visible_state = Arc::new(std::sync::atomic::AtomicBool::new(true));
     let topbar_search_open_state = Arc::new(std::sync::atomic::AtomicBool::new(false));
 
-    let bg_config = shared_config.clone();
     let bg_dock_pill_width = dock_pill_width.clone();
     let bg_dock_menu_open = dock_menu_open.clone();
     let bg_topbar_visible = topbar_visible_state.clone();
@@ -354,7 +353,6 @@ pub fn run() {
                 app,
                 initial_config,
                 running_as_shell,
-                bg_config,
                 bg_dock_pill_width,
                 bg_dock_menu_open,
                 bg_topbar_visible,

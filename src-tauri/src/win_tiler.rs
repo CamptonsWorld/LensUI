@@ -1859,7 +1859,7 @@ pub fn ensure_event_thread() {
             TILE_WAKE.register();
             loop {
                 while !TILE_DIRTY.load(Ordering::SeqCst) {
-                    crate::wake::park();
+                    std::thread::park(); // counted below, as the tiler
                 }
                 crate::perf_counters::bump(crate::perf_counters::Counter::Tiler);
                 std::thread::sleep(std::time::Duration::from_millis(50));

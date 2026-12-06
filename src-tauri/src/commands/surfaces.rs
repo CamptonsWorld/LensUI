@@ -1001,9 +1001,8 @@ pub(crate) static TASKBAR_PEEK_GEN: std::sync::atomic::AtomicU64 = std::sync::at
 
 /// Temporarily shows the native Windows taskbar (for its system tray), then hides it again.
 #[tauri::command]
-pub(crate) fn peek_native_taskbar_cmd(state: State<AppState>, seconds: u64) {
+pub(crate) fn peek_native_taskbar_cmd(seconds: u64) {
     use std::sync::atomic::Ordering;
-    let cfg = state.config.clone();
     let gen = TASKBAR_PEEK_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     let shown_for = Duration::from_secs(seconds.clamp(2, 30));
     // Held a little past the timer, so the watcher (which hides a taskbar it finds visible)
@@ -1015,7 +1014,7 @@ pub(crate) fn peek_native_taskbar_cmd(state: State<AppState>, seconds: u64) {
         // Only the most recent peek re-hides, and only if the user still wants the taskbar hidden.
         if TASKBAR_PEEK_GEN.load(Ordering::SeqCst) == gen {
             crate::win_taskbar::end_peek();
-            if cfg.lock().unwrap_or_else(|e| e.into_inner()).func.hide_native_taskbar {
+            if crate::config::snapshot().func.hide_native_taskbar {
                 set_native_taskbar_hidden(true);
             }
         }
