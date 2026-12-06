@@ -224,13 +224,8 @@ fn head_size(url: &str) -> Option<u64> {
     if !apps::catalog::is_https_url(url) {
         return None;
     }
-    let c = reqwest::blocking::Client::builder()
-        .user_agent(concat!("LensUI/", env!("CARGO_PKG_VERSION")))
-        .timeout(std::time::Duration::from_secs(6))
-        .https_only(true)
-        .build()
-        .ok()?;
-    let r = c.head(url).send().ok()?;
+    let c = crate::http::lens_https().ok()?;
+    let r = c.head(url).timeout(std::time::Duration::from_secs(6)).send().ok()?;
     r.headers().get("content-length")?.to_str().ok()?.parse().ok()
 }
 

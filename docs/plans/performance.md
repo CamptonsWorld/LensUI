@@ -102,6 +102,37 @@ Check on a PC: lens.log "The window buttons have not answered for" lines (should
 "Not Responding" app shows Windows' own buttons. Main-thread stalls with no command running (seen
 in lens.log) are still open: see next waves.
 
+## Wave A: backend wake-ups
+
+Idle Lens kept many Rust threads waking on timers with nothing to do. Now they sleep until there
+is work, with the same delays once it arrives. Nothing on screen changes.
+
+- **Window buttons engine** (`win_caption_engine.rs`): the full sync no longer runs every 220 ms.
+  It runs on window events (as before, coalesced), when the next timed read is due (settle,
+  follow and backoff reads, at least 220 ms after a sync), and as a safety resync every 2 s. A
+  400 ms heartbeat timer only wakes the loop for the watchdog (it does no sync); the 1.5 s stall
+  threshold keeps a wide margin. The 16 ms burst while windows move is unchanged. The
+  round-robin re-read of one settled window is now time-based (about once a second, riding on
+  the next sync).
+- **Dirty-flag workers park** (`wake.rs`, `Sleeper`): DWM refresh (75 ms), re-tile (50 ms), window
+  events (120 ms) wait for work and then keep their debounce. The keyhook watchdog parks while
+  neither Win nor Alt+Tab is wanted and nothing waits for an answer; the input watchdog parks
+  while nothing claims input; the Magic ticker parks while no gesture is under way; hot corners
+  park while off and copy their settings only when they change; hidden pets sleep until their
+  next 1 s / 2 s check.
+- **Tiler location hook** is only in while tiling is on (workspaces keep show and destroy).
+- **Servers** (bridge, MCP, Lens Mobile, Lens Remote) block in `accept()`; stopping wakes them with
+  one connection to themselves. Lens Remote's idle stop has its own timer thread that sleeps
+  until the limit.
+- **Release build** uses `opt-level = 3` (was `"s"`); the DWM hook DLL keeps its own size profile.
+- **HTTP**: plain sites share one lazily built blocking client (`http.rs`) with per-request
+  timeouts. Sites with their own redirect rule, proxy or user agent keep theirs.
+
+Still polling, not changed here: the watcher's display check (2 s, `app/watcher.rs`), hot
+corners' monitor list (2 s, only while hot corners are on), pets' placement (2 s, only while pets
+are on), the caption watchdog (250 ms) and the input watchdog (250 ms while something claims
+input).
+
 ## Next waves (not started)
 
 - **Galaxy wallpaper cost** (code still on the PC-only branch `space-scene-live`; see

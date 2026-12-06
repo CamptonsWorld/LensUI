@@ -96,7 +96,7 @@ windows = { version = "0.58", features = [
 panic = "unwind"
 codegen-units = 1
 lto = true
-opt-level = "s"
+opt-level = 3
 strip = true
 
 # Property-based tests (src/tests/robustness, docs/TESTING.md). Not linked into the app.
