@@ -1,13 +1,14 @@
-// Lens Now Playing: big artwork hero, synced lyrics, a queue (Spotify, when connected) or
-// "Recently played in Lens", and a floating player bar — over a frosted, artwork-tinted
-// background. Works with any app that publishes a Windows media session. docs/MUSIC.md.
+// Lens Now Playing: a rail (search, Lyrics / Played before / Liked, the apps playing), an
+// artwork-tinted stage (big cover, Play and Shuffle, then lyrics or a song list) with the player bar
+// floating at its foot, and a right column (Now Playing, then Playing Next or Played before).
+// Works with any app that publishes a Windows media session. docs/MUSIC.md.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { TrafficLights } from "../components/TrafficLights";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import {
-  Bookmark, Copy, Disc3, Expand, History, Heart, Languages, ListMusic, Maximize2, Minimize2, Moon, Mic2, Pause, Play, Repeat, Repeat1,
-  Shuffle, SkipBack, SkipForward, Speaker, Volume2,
+  Copy, Disc3, Expand, History, Heart, Languages, ListMusic, Maximize2, Minimize2, Moon, Mic2, PanelLeft, Pause, Play, Plus, Repeat, Repeat1,
+  Search, Shuffle, SkipBack, SkipForward, Speaker, Volume2,
 } from "lucide-react";
 import { ProposalApproval } from "../approval/LocalApproval";
 import { ImmersiveView, type ImmersiveFrom, type Rect } from "./Immersive";
@@ -22,7 +23,7 @@ import {
 } from "./model";
 import { placeholderArt, samplePalette } from "./art";
 import { LensMusicMark } from "./LensMusicMark";
-import { isLiked, toggleLike, useLikes } from "./localLikes";
+import { isLiked, toggleLike, useLikes, type LikedSong } from "./localLikes";
 import "./music.css";
 import { oops, quiet } from "../ui/oops";
 
@@ -84,7 +85,10 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
   const [queue, setQueue] = useState<Queue | null>(null);
   const [playlists, setPlaylists] = useState<PlaylistItem[]>([]);
   const [spotify, setSpotify] = useState(false);
-  const [showLyrics, setShowLyrics] = useState(true);
+  // What the stage shows under the hero: the lyrics, or one of your song lists.
+  const [view, setStageView] = useState<StageView>("lyrics");
+  const [query, setQuery] = useState("");
+  const [showRail, setShowRail] = useState(true);
   const [showQueue, setShowQueue] = useState(true);
   const [sleepOpen, setSleepOpen] = useState(false);
   const [volume, setVolume] = useState<number | null>(null);
@@ -98,7 +102,7 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
   const rootRef = useRef<HTMLDivElement>(null);
   // This song's own lyric nudge (saved per song), on top of the global Timing offset.
   const [songOffset, setSongOffset] = useState(0);
-  const [view, setView] = useState<LyricsView>("original");
+  const [lyricView, setView] = useState<LyricsView>("original");
   useEffect(() => {
     if (cfg?.lyricsView === "original" || cfg?.lyricsView === "translated" || cfg?.lyricsView === "both") setView(cfg.lyricsView);
   }, [cfg?.lyricsView]);
@@ -223,7 +227,7 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
       else if (e.key === "ArrowLeft" && now?.controls.seek) music.control("seek", Math.max(0, position - 5000));
       else if (e.key.toLowerCase() === "n") music.control("next");
       else if (e.key.toLowerCase() === "p") music.control("prev");
-      else if (e.key.toLowerCase() === "l") setShowLyrics((v) => !v);
+      else if (e.key.toLowerCase() === "l") setStageView((v) => (v === "lyrics" ? "history" : "lyrics"));
       else if (e.key.toLowerCase() === "q") setShowQueue((v) => !v);
       else if (e.key.toLowerCase() === "f") changeMode(mode === "fullscreen" ? "expanded" : "fullscreen");
       else if (e.key === "Escape") mode === "fullscreen" ? changeMode("expanded") : onClose?.();
@@ -260,7 +264,7 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
   const heart = !!now && (isLiked(likes, now.title, now.artist) || liked);
 
   const titleBar = (
-    <TitleBar now={now} onClose={onClose} onMinimize={onMinimize} onMaximize={onMaximize} controls={windowControls} />
+    <TitleBar now={now} onClose={onClose} onMinimize={onMinimize} onMaximize={onMaximize} controls={windowControls} picker={mode === "compact"} />
   );
   const enableLyrics = () => {
     if (!cfg || fixed) return;
@@ -284,7 +288,7 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
         songOffsetMs={songOffset}
         onNudge={nudge}
         translated={translated}
-        view={view}
+        view={lyricView}
         onView={changeView}
         accent={immTint.accent}
         onAccent={immTint.onAccent}
@@ -339,49 +343,74 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
     );
   }
 
-  return (
-    <div ref={rootRef} className={`lm-np lm-mode-${mode} ${showQueue ? "" : "lm-no-queue"} ${caps.library ? "" : "lm-no-side"}`} style={rootStyle} data-tint={tint.fromArt ? "art" : "theme"}>
-      {titleBar}
-      <div className="lm-backdrop" aria-hidden>
-        <div className="lm-hero-wash" />
-        {cfg?.dither !== false && <div className="lm-dither" />}
-      </div>
+  const like = () => {
+    const on = toggleLike({ title: now.title, artist: now.artist, source: now.sourceLabel });
+    // With Spotify's API connected the heart also saves to Liked Songs there.
+    if (likeUri) music.spotifySave(likeUri, on).then(() => (setLiked(on), setProblem(null))).catch((e) => setProblem(`Couldn't ${on ? "save this to" : "remove this from"} Liked Songs on Spotify: ${connectError(e)}`));
+  };
+  const pickView = (v: StageView) => setStageView(v);
+  const search = (q: string) => {
+    setQuery(q);
+    if (q && view === "lyrics") setStageView("history");
+  };
+  const chips = [now.sourceLabel, sub || now.album, dur > 0 ? formatTime(dur) : ""].filter(Boolean);
 
-      {mode === "expanded" && caps.library && <Sidebar now={now} history={history} playlists={playlists} spotify={caps.library} />}
+  return (
+    <div ref={rootRef} className={`lm-np lm-mode-${mode} ${showQueue ? "" : "lm-no-queue"} ${showRail ? "" : "lm-no-rail"}`} style={rootStyle} data-tint={tint.fromArt ? "art" : "theme"}>
+      {titleBar}
+      <div className="lm-backdrop" aria-hidden />
+
+      {mode !== "compact" && (
+        <Rail now={now} view={view} onView={pickView} query={query} onQuery={search} likes={likes.length} plays={(history ?? []).filter((h, i) => !(i === 0 && h.title === now.title)).length}
+          playlists={caps.library ? playlists : []} />
+      )}
 
       <main className="lm-main">
+        <div className="lm-stage-bg" aria-hidden>
+          <div className="lm-hero-wash" />
+          {cfg?.dither !== false && <div className="lm-dither" />}
+        </div>
+        <div className="lm-stage-tools">
+          {mode !== "compact" && (
+            <button type="button" data-weight="medium" className="lens-raised is-icon is-small is-quiet" aria-label="Sidebar" aria-pressed={showRail} onClick={() => setShowRail(!showRail)}><PanelLeft size={15} /></button>
+          )}
+          <span className="lm-spacer" />
+          <button type="button" data-weight="medium" className="lens-raised is-icon is-small is-quiet" aria-label="Add to Shelf" onClick={() => addToShelf(now)}><Plus size={16} /></button>
+          <button type="button" data-weight="medium" className="lens-raised is-icon is-small is-quiet" aria-label={copied ? "Copied" : "Copy song"} onClick={() => navigator.clipboard?.writeText(songText(now)).then(() => setCopied(true)).catch(oops("copy it"))}><Copy size={15} /></button>
+          <span className="lm-tools-sep" aria-hidden />
+          <button type="button" data-weight="medium" className="lens-raised is-icon is-small is-quiet" aria-label="Mini player" aria-pressed={mode === "compact"} onClick={() => changeMode(mode === "compact" ? "expanded" : "compact")}><Minimize2 size={15} /></button>
+          <button type="button" data-weight="medium" className="lens-raised is-icon is-small is-quiet" aria-label="Full screen" aria-pressed={mode === "fullscreen"} onClick={() => changeMode(mode === "fullscreen" ? "expanded" : "fullscreen")}><Maximize2 size={15} /></button>
+          {mode !== "compact" && (
+            <button type="button" data-weight="medium" className="lens-raised is-icon is-small is-quiet" aria-label={caps.queue ? "Playing next" : "Played before"} aria-pressed={showQueue} onClick={() => setShowQueue(!showQueue)}><ListMusic size={15} /></button>
+          )}
+        </div>
+
         <header className="lm-hero">
           <img className="lm-art" src={art} alt={`Artwork for ${now.title}`} />
           <div className="lm-hero-text">
             <h1 className="lm-title">{main || "Untitled"}</h1>
-            {sub && <div className="lm-subtitle">{sub}</div>}
             {artists.length > 0 && (
               <div className="lm-artists">
                 <span className="lm-avatars" aria-hidden>
-                  {artists.slice(0, 4).map((a) => <span key={a} className="lm-avatar">{initials(a)}</span>)}
+                  {artists.slice(0, 3).map((a) => <span key={a} className="lm-avatar">{initials(a)}</span>)}
                 </span>
                 <span className="lm-artist-line">{artists.join(", ").replace(/, ([^,]*)$/, " & $1")}</span>
               </div>
             )}
-            {lyrics?.found && (
-              <div className="lm-chips">
-                <span className="lm-chip"><Mic2 size={12} aria-hidden />{lyrics.synced ? "Synced lyrics" : "Lyrics"}</span>
-              </div>
-            )}
+            <div className="lm-chips">
+              {chips.map((c) => <span key={c} className="lm-chip">{c}</span>)}
+              {lyrics?.found && <span className="lm-chip"><Mic2 size={11} aria-hidden />{lyrics.synced ? "Synced lyrics" : "Lyrics"}</span>}
+            </div>
             <div className="lm-actions">
-              <button type="button" data-weight="medium" className="lens-raised" aria-pressed={heart}
-                onClick={() => {
-                  const on = toggleLike({ title: now.title, artist: now.artist, source: now.sourceLabel });
-                  // With Spotify's API connected the heart also saves to Liked Songs there.
-                  if (likeUri) music.spotifySave(likeUri, on).then(() => (setLiked(on), setProblem(null))).catch((e) => setProblem(`Couldn't ${on ? "save this to" : "remove this from"} Liked Songs on Spotify: ${connectError(e)}`));
-                }}>
+              <button type="button" data-weight="heavy" className="lens-raised is-primary lm-pill" disabled={!(playing ? now.controls.pause : now.controls.play)} onClick={() => music.control("play_pause")}>
+                {playing ? <Pause size={15} fill="currentColor" aria-hidden /> : <Play size={15} fill="currentColor" aria-hidden />} {playing ? "Pause" : "Play"}
+              </button>
+              <button type="button" data-weight="medium" className="lens-raised is-primary lm-pill" aria-pressed={!!now.shuffle} disabled={!now.controls.shuffle} onClick={() => music.control("shuffle", now.shuffle ? 0 : 1)}>
+                <Shuffle size={15} aria-hidden /> Shuffle
+              </button>
+              <span className="lm-spacer" />
+              <button type="button" data-weight="medium" className="lens-raised lm-pill" aria-pressed={heart} onClick={like}>
                 <Heart size={15} fill={heart ? "currentColor" : "none"} aria-hidden /> {heart ? "Liked" : "Like"}
-              </button>
-              <button type="button" data-weight="medium" className="lens-raised" onClick={() => addToShelf(now)}>
-                <Bookmark size={15} aria-hidden /> Add to Shelf
-              </button>
-              <button type="button" data-weight="medium" className="lens-raised" onClick={() => navigator.clipboard?.writeText(songText(now)).then(() => setCopied(true)).catch(oops("copy it"))}>
-                <Copy size={15} aria-hidden /> {copied ? "Copied" : "Copy song"}
               </button>
             </div>
             {caps.note && <div className="lm-note">{caps.note}</div>}
@@ -389,24 +418,28 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
           </div>
         </header>
 
-        {showLyrics && (
+        {view === "lyrics" ? (
           <Lyrics result={lyrics} position={position} offset={totalOffset} canSeek={now.controls.seek} enabled={!!cfg?.lyrics} onEnable={fixed ? undefined : enableLyrics}
             songOffset={songOffset} onNudge={nudge} onResetNudge={resetNudge}
-            translateOn={!!cfg?.lyricsTranslate} translation={translation} translated={translated} view={view} onView={changeView} />
+            translateOn={!!cfg?.lyricsTranslate} translation={translation} translated={translated} view={lyricView} onView={changeView} />
+        ) : (
+          <SongList kind={view} now={now} history={history} likes={likes} query={query} onClear={() => setQuery("")} />
         )}
+
+        <PlayerBar now={now} position={position} volume={volume} setVolume={setVolume}
+          lyricsShown={view === "lyrics"} onLyrics={() => setStageView(view === "lyrics" ? "history" : "lyrics")} art={art}
+          liked={heart} onLike={like} onImmersive={openImmersive} />
       </main>
 
       {showQueue && mode !== "compact" && (
-        <QueuePanel now={now} position={position} queue={queue} history={history} connected={caps.queue}
+        <QueuePanel now={now} art={art} position={position} queue={queue} history={history} connected={caps.queue} likes={view === "history" ? likes : null}
           sleepOpen={sleepOpen} setSleepOpen={setSleepOpen} />
       )}
-
-      <PlayerBar now={now} position={position} mode={mode} onMode={changeMode} volume={volume} setVolume={setVolume}
-        showLyrics={showLyrics} setShowLyrics={setShowLyrics} showQueue={showQueue} setShowQueue={setShowQueue} hasQueue={caps.queue}
-        onImmersive={openImmersive} />
     </div>
   );
 };
+
+type StageView = "lyrics" | "history" | "liked";
 
 function songText(n: NP): string {
   return [n.title, n.artist].filter(Boolean).join(" — ");
@@ -427,33 +460,89 @@ const Bars: React.FC = () => (
   <span className="lm-bars" aria-label="Playing"><i /><i /><i /></span>
 );
 
-/** Library: playlists (Spotify) and what played before this song. The playing song itself lives in
- *  the hero, and the app it plays in is picked in the title bar, so neither repeats here. */
-const Sidebar: React.FC<{ now: NP; history: Played[]; playlists: PlaylistItem[]; spotify: boolean }> = ({ now, history, playlists, spotify }) => {
-  const recents = history.filter((h, i) => !(i === 0 && h.title === now.title)).slice(0, 8);
+/** The rail: search your songs, what the stage shows (Lyrics, Played before, Liked), the apps
+ *  playing right now (pick one to control it) and, with Spotify's library, your playlists. */
+const Rail: React.FC<{
+  now: NP; view: StageView; onView: (v: StageView) => void; query: string; onQuery: (q: string) => void; likes: number; plays: number; playlists: PlaylistItem[];
+}> = ({ now, view, onView, query, onQuery, likes, plays, playlists }) => {
+  const nav: [StageView, React.ReactNode, string, number | null][] = [
+    ["lyrics", <Mic2 size={16} aria-hidden />, "Lyrics", null],
+    ["history", <History size={16} aria-hidden />, "Played before", plays],
+    ["liked", <Heart size={16} aria-hidden />, "Liked", likes],
+  ];
   return (
-    <aside className="lm-side" aria-label="Library">
-      <div className="lm-side-head">Library</div>
-      {spotify && playlists.length > 0 && (
+    <aside className="lm-rail" aria-label="Your music">
+      <label className="lm-search">
+        <Search size={14} aria-hidden />
+        <input className="lens-pill-input is-small" type="search" placeholder="Search your songs" aria-label="Search your songs" value={query} onChange={(e) => onQuery(e.target.value)} />
+      </label>
+      <nav className="lm-nav" aria-label="Show">
+        {nav.map(([id, icon, label, n]) => (
+          <button key={id} type="button" data-weight="light" className="lm-nav-item" aria-current={view === id ? "page" : undefined} onClick={() => onView(id)}>
+            {icon}<span className="lm-nav-label">{label}</span>{n !== null && n > 0 && <span className="lm-nav-n">{n}</span>}
+          </button>
+        ))}
+      </nav>
+      <div className="lm-rail-section">Playing in</div>
+      <div className="lm-nav" role="radiogroup" aria-label="Playing in">
+        {now.sessions.map((x) => (
+          <button key={x.id} type="button" role="radio" aria-checked={x.id === now.sessionId} data-weight="light" className="lm-nav-item" onClick={() => music.selectSession(x.id)}>
+            <Disc3 size={16} aria-hidden /><span className="lm-nav-label">{x.label}</span>{x.playing && <Bars />}
+          </button>
+        ))}
+      </div>
+      {playlists.length > 0 && (
         <>
-          <div className="lm-side-section">Playlists <span className="lm-count">{playlists.length}</span></div>
-          {playlists.slice(0, 12).map((p) => (
-            <div key={p.uri} className="lm-side-row">
-              {p.image ? <img className="lm-side-thumb" src={p.image} alt="" /> : <span className="lm-side-thumb"><ListMusic size={14} aria-hidden /></span>}
-              <span className="lm-side-text"><span className="lm-side-title">{p.name}</span><span className="lm-side-sub">Playlist · {p.count}</span></span>
-            </div>
-          ))}
+          <div className="lm-rail-section">Playlists</div>
+          <div className="lm-nav">
+            {playlists.slice(0, 12).map((pl) => (
+              <div key={pl.uri} className="lm-nav-item is-static">
+                <ListMusic size={16} aria-hidden /><span className="lm-nav-label">{pl.name}</span><span className="lm-nav-n">{pl.count}</span>
+              </div>
+            ))}
+          </div>
         </>
       )}
-      <div className="lm-side-section">Played before <span className="lm-count">{recents.length}</span></div>
-      {recents.map((h) => (
-        <div key={`${h.title}-${h.atMs}`} className="lm-side-row">
-          <img className="lm-side-thumb" src={placeholderArt(h.title + h.artist, 64)} alt="" />
-          <span className="lm-side-text"><span className="lm-side-title">{h.title}</span><span className="lm-side-sub">{h.artist || h.sourceLabel}</span></span>
-        </div>
-      ))}
-      {recents.length === 0 && <div className="lm-side-empty">Songs you play on this PC show up here.</div>}
     </aside>
+  );
+};
+
+/** The stage's song list: everything played on this PC, or what you liked. The song playing now is
+ *  in the hero, so Played before leaves it out. */
+const SongList: React.FC<{ kind: "history" | "liked"; now: NP; history: Played[]; likes: LikedSong[]; query: string; onClear: () => void }> = ({ kind, now, history, likes, query, onClear }) => {
+  const q = query.trim().toLowerCase();
+  const rows: { key: string; title: string; artist: string; album: string; source: string; dur: number }[] = kind === "history"
+    ? (history ?? []).filter((h, i) => !(i === 0 && h.title === now.title)).map((h) => ({ key: `${h.title}-${h.atMs}`, title: h.title, artist: h.artist, album: h.album, source: h.sourceLabel, dur: h.durationMs }))
+    : likes.map((h) => ({ key: `${h.title}-${h.at}`, title: h.title, artist: h.artist, album: "", source: h.source, dur: 0 }));
+  const shown = q ? rows.filter((r) => `${r.title} ${r.artist} ${r.album}`.toLowerCase().includes(q)) : rows;
+  const liked = useLikes();
+  return (
+    <section className="lm-list" aria-label={kind === "history" ? "Played before" : "Liked"}>
+      <div className="lm-list-head">
+        <span className="lm-list-title">{kind === "history" ? "Played before" : "Liked"}</span>
+        <span className="lm-list-n">{q ? `${shown.length} of ${rows.length}` : rows.length}</span>
+        <span className="lm-spacer" />
+        {q && <button type="button" data-weight="light" className="lens-raised is-small is-quiet" onClick={onClear}>Clear search</button>}
+      </div>
+      <div className="lm-list-rows" role="list">
+        {shown.map((r, i) => (
+          <div key={r.key} role="listitem" className="lm-row">
+            <span className="lm-row-i lm-mono">{i + 1}</span>
+            <img className="lm-row-art" src={placeholderArt(r.title + r.artist, 64)} alt="" />
+            <span className="lm-row-title">{r.title}{(kind === "liked" || isLiked(liked, r.title, r.artist)) && <Heart size={12} fill="currentColor" className="lm-row-heart" aria-label="Liked" />}</span>
+            <span className="lm-row-artist">{r.artist}</span>
+            <span className="lm-row-album">{r.album}</span>
+            <span className="lm-row-src">{r.source}</span>
+            <span className="lm-row-dur lm-mono">{r.dur > 0 ? formatTime(r.dur) : ""}</span>
+          </div>
+        ))}
+        {shown.length === 0 && (
+          <div className="lm-q-empty">
+            {q ? `Nothing here matches "${query.trim()}".` : kind === "history" ? "Songs you play on this PC show up here." : "No liked songs yet. Press Like on a song and it's kept here, on this PC."}
+          </div>
+        )}
+      </div>
+    </section>
   );
 };
 
@@ -461,10 +550,11 @@ const Sidebar: React.FC<{ now: NP; history: Played[]; playlists: PlaylistItem[];
  *  traffic lights close, minimise and zoom, as on every Lens window (DESIGN.md §3.5). With more
  *  than one app playing, the source picker sits here so it's in one place. */
 const TitleBar: React.FC<{
-  now: NP | null; onClose?: () => void; onMinimize?: () => void; onMaximize?: () => void; controls?: { style?: string; order?: string };
-}> = ({ now, onClose, onMinimize, onMaximize, controls }) => {
+  now: NP | null; onClose?: () => void; onMinimize?: () => void; onMaximize?: () => void; controls?: { style?: string; order?: string }; picker?: boolean;
+}> = ({ now, onClose, onMinimize, onMaximize, controls, picker }) => {
   const order = controls?.order === "green-yellow-red" || controls?.order === "red-yellow-green" ? controls.order : "yellow-green-red";
-  const many = !!now?.hasSession && now.sessions.length > 1;
+  // The rail lists the apps playing; without the rail (compact) the picker sits here instead.
+  const many = !!picker && !!now?.hasSession && now.sessions.length > 1;
   return (
     <div className="lm-titlebar" data-tauri-drag-region>
       <span className="lm-tb-name" data-tauri-drag-region><LensMusicMark size={18} /> Lens Music</span>
@@ -599,91 +689,71 @@ const lineStyle = (i: number, cur: number): React.CSSProperties => ({ opacity: l
 
 // ------------------------------------------------------------------------------ queue
 
-/** What plays next. The playing song is in the hero and shuffle / repeat are on the player bar, so
- *  neither repeats here. Without a real queue it says why, offers Connect Spotify once, and (when the
- *  Library is hidden) shows what played before. */
+/** The right column: the song playing now, then what plays next (Spotify's queue, when its library
+ *  is connected) or what played before it, and when it all ends, with the sleep timer. */
 const QueuePanel: React.FC<{
-  now: NP; position: number; queue: Queue | null; history: Played[]; connected: boolean; sleepOpen: boolean; setSleepOpen: (v: boolean) => void;
-}> = ({ now, position, queue, history, connected, sleepOpen, setSleepOpen }) => {
+  now: NP; art: string; position: number; queue: Queue | null; history: Played[]; connected: boolean; sleepOpen: boolean; setSleepOpen: (v: boolean) => void;
+  /** Set while the stage lists Played before: this column shows Liked then, so nothing shows twice. */
+  likes: LikedSong[] | null;
+}> = ({ now, art, position, queue, history, connected, sleepOpen, setSleepOpen, likes }) => {
   const remainingTrack = Math.max(0, now.durationMs - position);
   const items = connected && queue ? queue.items : [];
   const total = connected ? queueRemaining(remainingTrack, items) : remainingTrack;
   const sleepLabel = now.sleepEndOfTrack ? "Pauses at the end of this song" : now.sleepAtMs ? `Pauses at ${new Date(now.sleepAtMs).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "";
-  const recents = history.filter((h, i) => !(i === 0 && h.title === now.title)).slice(0, 12);
-  const likes = useLikes();
-  const [tab, setTab] = useState<"before" | "liked">("before");
+  const recents = (history ?? []).filter((h, i) => !(i === 0 && h.title === now.title)).slice(0, 12);
+  const showLiked = !connected && !!likes;
+  const rows = showLiked
+    ? likes!.slice(0, 12).map((h) => ({ key: `${h.title}-${h.at}`, art: placeholderArt(h.title + h.artist, 96), title: h.title, sub: [h.artist, h.source].filter(Boolean).join(" – "), explicit: false }))
+    : connected
+    ? items.map((t, i) => ({ key: `${t.uri}-${i}`, art: t.image || placeholderArt(t.uri, 96), title: t.title, sub: [t.artists, t.album].filter(Boolean).join(" – "), explicit: t.explicit }))
+    : recents.map((h) => ({ key: `${h.title}-${h.atMs}`, art: placeholderArt(h.title + h.artist, 96), title: h.title, sub: [h.artist, h.album || h.sourceLabel].filter(Boolean).join(" – "), explicit: false }));
   return (
-    <aside className="lm-queue" aria-label={connected ? "Up next" : "Your songs"}>
-      {connected ? (
-        <div className="lm-q-head">
-          <span className="lm-q-title">Up next</span>
-          <span className="lm-q-count">{items.length} from Spotify</span>
-        </div>
-      ) : (
-        <div className="lm-q-tabs" role="tablist" aria-label="Your songs">
-          <button type="button" role="tab" data-weight="light" aria-selected={tab === "before"} className="lm-q-tab" onClick={() => setTab("before")}>Played before</button>
-          <button type="button" role="tab" data-weight="light" aria-selected={tab === "liked"} className="lm-q-tab" onClick={() => setTab("liked")}>Liked <span className="lm-q-tab-n">{likes.length}</span></button>
-        </div>
-      )}
+    <aside className="lm-queue" aria-label={connected ? "Playing next" : "Played before"}>
+      <div className="lm-q-head"><span className="lm-q-title">Now playing</span></div>
+      <div className="lm-q-row is-now">
+        <img className="lm-q-art" src={art} alt="" />
+        <span className="lm-q-text">
+          <span className="lm-q-name">{now.title}</span>
+          <span className="lm-q-sub">{[now.artist, now.album].filter(Boolean).join(" – ")}</span>
+        </span>
+        {now.status === "playing" && <Bars />}
+      </div>
 
-      {connected ? (
-        <div className="lm-q-list">
-          {items.length === 0 && <div className="lm-q-empty">Nothing queued. Spotify's AutoPlay picks the next song when this one ends.</div>}
-          {items.map((t, i) => (
-            <div key={`${t.uri}-${i}`} className="lm-q-row">
-              {t.image ? <img className="lm-q-art" src={t.image} alt="" /> : <img className="lm-q-art" src={placeholderArt(t.uri, 96)} alt="" />}
-              <span className="lm-q-text">
-                <span className="lm-q-name">{t.title}{t.explicit && <span className="lm-explicit" aria-label="Explicit">E</span>}</span>
-                <span className="lm-q-sub">{[t.artists, t.album].filter(Boolean).join(" – ")}</span>
-              </span>
-              <span className="lm-q-dur lm-mono">{formatTime(t.durationMs)}</span>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div className="lm-q-list" role="tabpanel">
-          {tab === "liked" ? (
-            <>
-              {likes.slice(0, 60).map((h) => (
-                <div key={`${h.title}-${h.at}`} className="lm-q-row">
-                  <img className="lm-q-art" src={placeholderArt(h.title + h.artist, 96)} alt="" />
-                  <span className="lm-q-text"><span className="lm-q-name">{h.title}</span><span className="lm-q-sub">{[h.artist, h.source].filter(Boolean).join(" · ")}</span></span>
-                </div>
-              ))}
-              {likes.length === 0 && <div className="lm-q-empty">No liked songs yet. Press Like on a song and it's kept here, on this PC.</div>}
-            </>
-          ) : (
-          <div className="lm-q-recents">
-            {recents.map((h) => (
-              <div key={`${h.title}-${h.atMs}`} className="lm-q-row">
-                <img className="lm-q-art" src={placeholderArt(h.title + h.artist, 96)} alt="" />
-                <span className="lm-q-text"><span className="lm-q-name">{h.title}</span><span className="lm-q-sub">{[h.artist, h.sourceLabel].filter(Boolean).join(" · ")}</span></span>
-              </div>
-            ))}
-            {recents.length === 0 && <div className="lm-q-empty">Songs you play on this PC show up here.</div>}
+      <div className="lm-q-head is-next">
+        <span className="lm-q-title">{connected ? "Playing next" : showLiked ? "Liked" : "Played before"}</span>
+        <span className="lm-q-count">{connected ? `${items.length} from Spotify` : "On this PC"}</span>
+      </div>
+      <div className="lm-q-list">
+        {rows.map((r, i) => (
+          <div key={r.key} className="lm-q-row">
+            <span className="lm-q-i lm-mono">{i + 1}</span>
+            <img className="lm-q-art" src={r.art} alt="" />
+            <span className="lm-q-text">
+              <span className="lm-q-name">{r.title}{r.explicit && <span className="lm-explicit" aria-label="Explicit">E</span>}</span>
+              <span className="lm-q-sub">{r.sub}</span>
+            </span>
           </div>
-          )}
-        </div>
-      )}
+        ))}
+        {rows.length === 0 && (
+          <div className="lm-q-empty">{connected ? "Nothing queued. Spotify's AutoPlay picks the next song when this one ends." : showLiked ? "No liked songs yet. Press Like on a song and it's kept here, on this PC." : "Songs you play on this PC show up here."}</div>
+        )}
+      </div>
 
       <div className="lm-q-foot">
-        <span className="lm-q-ends">
-          {now.durationMs > 0 && <span className="lm-mono">{endTimeLabel(total, new Date())}</span>}
-          {sleepLabel && <span className="lm-q-sleep">{sleepLabel}</span>}
-        </span>
-        <span className="lm-spacer" />
         <div className="lm-menu-wrap">
-          <button type="button" data-weight="medium" className={`lens-raised is-small ${sleepLabel ? "is-on" : ""}`} aria-expanded={sleepOpen} aria-haspopup="menu" onClick={() => setSleepOpen(!sleepOpen)}>
-            <Moon size={13} aria-hidden /> Sleep timer
+          <button type="button" data-weight="medium" className={`lens-raised is-small lm-ends ${sleepLabel ? "is-on" : ""}`} aria-expanded={sleepOpen} aria-haspopup="menu" aria-label="Sleep timer" onClick={() => setSleepOpen(!sleepOpen)}>
+            {now.durationMs > 0 && <span className="lm-mono">{endTimeLabel(total, new Date())}</span>}
+            <Moon size={13} aria-hidden />
           </button>
           {sleepOpen && (
-            <div className="lm-menu" role="menu">
+            <div className="lm-menu lm-menu-left" role="menu">
               {SLEEP_CHOICES.map((c) => (
                 <button key={c.label} type="button" role="menuitem" data-weight="light" onClick={() => (music.sleep(c.minutes, !!c.end), setSleepOpen(false))}>{c.label}</button>
               ))}
             </div>
           )}
         </div>
+        {sleepLabel && <span className="lm-q-sleep">{sleepLabel}</span>}
       </div>
     </aside>
   );
@@ -691,12 +761,13 @@ const QueuePanel: React.FC<{
 
 // ------------------------------------------------------------------------------ player bar
 
-/** The player bar: what to show on the left, the transport in the middle, sound and window size on
- *  the right. The song's name is in the hero above, so the bar doesn't repeat it. */
+/** The player bar floats at the foot of the stage: the seek line on top; the transport, Like and
+ *  Lyrics on the left; the song in the middle; sound and Immersive on the right. Window size (mini
+ *  player, full screen) is on the stage's toolbar. */
 const PlayerBar: React.FC<{
-  now: NP; position: number; mode: NowPlayingMode; onMode: (m: NowPlayingMode) => void; volume: number | null; setVolume: (v: number) => void;
-  showLyrics: boolean; setShowLyrics: (v: boolean) => void; showQueue: boolean; setShowQueue: (v: boolean) => void; hasQueue: boolean; onImmersive: () => void;
-}> = ({ now, position, mode, onMode, volume, setVolume, showLyrics, setShowLyrics, showQueue, setShowQueue, hasQueue, onImmersive }) => {
+  now: NP; position: number; volume: number | null; setVolume: (v: number) => void;
+  lyricsShown: boolean; onLyrics: () => void; art: string; liked: boolean; onLike: () => void; onImmersive: () => void;
+}> = ({ now, position, volume, setVolume, lyricsShown, onLyrics, art, liked, onLike, onImmersive }) => {
   const playing = now.status === "playing";
   const dur = now.durationMs;
   const pct = dur > 0 ? Math.min(100, (position / dur) * 100) : 0;
@@ -705,16 +776,17 @@ const PlayerBar: React.FC<{
   const repeatLabel = repeat === "track" ? "Repeat: this song" : repeat === "list" ? "Repeat: all" : "Repeat: off";
   return (
     <div className="lm-bar" role="region" aria-label="Player">
+      <div className="lm-scrub">
+        <span className="lm-mono lm-time">{formatTime(position)}</span>
+        <input type="range" min={0} max={Math.max(1, dur)} value={Math.min(position, dur)} disabled={!now.controls.seek || dur <= 0}
+          aria-label="Seek" style={{ ["--lm-pct" as string]: `${pct}%` }}
+          onChange={(e) => music.control("seek", Number(e.target.value))} />
+        <span className="lm-mono lm-time">-{formatTime(Math.max(0, dur - position))}</span>
+      </div>
       <div className="lm-bar-row">
-        <div className="lm-bar-left">
-          <button type="button" data-weight="medium" className="lens-raised is-small is-quiet" aria-pressed={showLyrics} onClick={() => setShowLyrics(!showLyrics)}><Mic2 size={14} aria-hidden /> Lyrics</button>
-          {mode !== "compact" && (
-            <button type="button" data-weight="medium" className="lens-raised is-small is-quiet" aria-pressed={showQueue} onClick={() => setShowQueue(!showQueue)}>{hasQueue ? <><ListMusic size={14} aria-hidden /> Up next</> : <><History size={14} aria-hidden /> Your songs</>}</button>
-          )}
-        </div>
         <div className="lm-transport">
-          <button type="button" data-weight="medium" className="lens-raised is-icon is-quiet" aria-label="Shuffle" aria-pressed={!!now.shuffle} disabled={!now.controls.shuffle} onClick={() => music.control("shuffle", now.shuffle ? 0 : 1)}><Shuffle size={16} /></button>
-          <button type="button" data-weight="medium" className="lens-raised is-icon" aria-label="Previous" disabled={!now.controls.prev} onClick={() => music.control("prev")}><SkipBack size={17} /></button>
+          <button type="button" data-weight="medium" className="lm-bar-btn" aria-label="Shuffle" aria-pressed={!!now.shuffle} disabled={!now.controls.shuffle} onClick={() => music.control("shuffle", now.shuffle ? 0 : 1)}><Shuffle size={16} /></button>
+          <button type="button" data-weight="medium" className="lm-bar-btn" aria-label="Previous" disabled={!now.controls.prev} onClick={() => music.control("prev")}><SkipBack size={17} fill="currentColor" /></button>
           {/* The play button wears the song's progress as a ring, so where you are is part of it. */}
           <span className="lm-play-ring" data-playing={playing ? "" : undefined}>
             <svg className="lm-play-ring-svg" viewBox="0 0 60 60" aria-hidden="true">
@@ -722,13 +794,23 @@ const PlayerBar: React.FC<{
               <circle className="lm-ring-fill" cx="30" cy="30" r="28" pathLength={100} strokeDasharray="100 100" strokeDashoffset={100 - pct} />
             </svg>
             <button type="button" data-weight="heavy" className="lens-raised is-icon is-primary lm-play" aria-label={playing ? "Pause" : "Play"} disabled={!(playing ? now.controls.pause : now.controls.play)} onClick={() => music.control("play_pause")}>
-              {playing ? <Pause size={22} fill="currentColor" strokeWidth={2} /> : <Play size={22} fill="currentColor" strokeWidth={2} className="lm-play-glyph" />}
+              {playing ? <Pause size={18} fill="currentColor" strokeWidth={2} /> : <Play size={18} fill="currentColor" strokeWidth={2} className="lm-play-glyph" />}
             </button>
           </span>
-          <button type="button" data-weight="medium" className="lens-raised is-icon" aria-label="Next" disabled={!now.controls.next} onClick={() => music.control("next")}><SkipForward size={17} /></button>
-          <button type="button" data-weight="medium" className="lens-raised is-icon is-quiet" aria-label={repeatLabel} aria-pressed={repeat !== "none"} disabled={!now.controls.repeat} onClick={() => music.control("repeat", nextRepeat)}>
+          <button type="button" data-weight="medium" className="lm-bar-btn" aria-label="Next" disabled={!now.controls.next} onClick={() => music.control("next")}><SkipForward size={17} fill="currentColor" /></button>
+          <button type="button" data-weight="medium" className="lm-bar-btn" aria-label={repeatLabel} aria-pressed={repeat !== "none"} disabled={!now.controls.repeat} onClick={() => music.control("repeat", nextRepeat)}>
             {repeat === "track" ? <Repeat1 size={16} /> : <Repeat size={16} />}
           </button>
+          <span className="lm-bar-sep" aria-hidden />
+          <button type="button" data-weight="medium" className="lm-bar-btn" aria-label={liked ? "Unlike" : "Like"} aria-pressed={liked} onClick={onLike}><Heart size={16} fill={liked ? "currentColor" : "none"} /></button>
+          <button type="button" data-weight="medium" className="lm-bar-btn" aria-label="Lyrics" aria-pressed={lyricsShown} onClick={onLyrics}><Mic2 size={16} /></button>
+        </div>
+        <div className="lm-bar-song">
+          <img className="lm-bar-art" src={art} alt="" />
+          <span className="lm-bar-text">
+            <span className="lm-bar-name">{now.title}</span>
+            <span className="lm-bar-sub">{[now.album, now.artist].filter(Boolean).join(" – ")}</span>
+          </span>
         </div>
         <div className="lm-bar-right">
           <Volume2 size={16} aria-hidden className="lm-dim" />
@@ -737,21 +819,11 @@ const PlayerBar: React.FC<{
             onChange={(e) => {
               const v = Number(e.target.value);
               setVolume(v);
-              invoke("set_volume_cmd", { level: v }).catch(() => {});
+              invoke("set_volume_cmd", { level: v }).catch(quiet); // the next change tries again
             }} />
-          <button type="button" data-weight="medium" className="lens-raised is-icon is-small is-quiet" aria-label="Sound output" onClick={() => invoke("open_windows_setting_cmd", { uri: "ms-settings:sound" }).catch(oops("open Sound settings"))}><Speaker size={15} /></button>
-          <span className="lm-bar-sep" aria-hidden />
-          <button type="button" data-weight="medium" className="lens-raised is-icon is-small is-quiet" aria-label="Mini player" aria-pressed={mode === "compact"} onClick={() => onMode(mode === "compact" ? "expanded" : "compact")}><Minimize2 size={15} /></button>
-          <button type="button" data-weight="medium" className="lens-raised is-icon is-small is-quiet" aria-label="Full screen" aria-pressed={mode === "fullscreen"} onClick={() => onMode(mode === "fullscreen" ? "expanded" : "fullscreen")}><Maximize2 size={15} /></button>
-          <button type="button" data-weight="medium" className="lens-raised is-icon is-small is-quiet" aria-label="Immersive (F11)" onClick={onImmersive}><Expand size={15} /></button>
+          <button type="button" data-weight="medium" className="lm-bar-btn" aria-label="Sound output" onClick={() => invoke("open_windows_setting_cmd", { uri: "ms-settings:sound" }).catch(oops("open Sound settings"))}><Speaker size={15} /></button>
+          <button type="button" data-weight="medium" className="lm-bar-btn" aria-label="Immersive (F11)" onClick={onImmersive}><Expand size={15} /></button>
         </div>
-      </div>
-      <div className="lm-scrub">
-        <span className="lm-mono lm-time">{formatTime(position)}</span>
-        <input type="range" min={0} max={Math.max(1, dur)} value={Math.min(position, dur)} disabled={!now.controls.seek || dur <= 0}
-          aria-label="Seek" style={{ ["--lm-pct" as string]: `${pct}%` }}
-          onChange={(e) => music.control("seek", Number(e.target.value))} />
-        <span className="lm-mono lm-time">-{formatTime(Math.max(0, dur - position))}</span>
       </div>
     </div>
   );
