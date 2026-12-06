@@ -161,6 +161,7 @@ mod live {
     fn snapshot(l: &Live) -> Journal {
         let mut j = l.journal.clone();
         j.taskbar_hidden = crate::win_taskbar::taskbar_hidden_by_lens();
+        j.taskbar_autohide = crate::win_taskbar::user_autohide();
         j.desktop_icons_hidden = crate::win_taskbar::is_desktop_icons_hidden();
         let (layered, styled) = crate::win_dwm_engine::tracked_windows();
         j.layered = journal::tidy(layered);
@@ -338,6 +339,10 @@ pub fn start() {
         let inherited = std::env::var(crate::source_update::SWAP_FROM_PID_ENV).ok().and_then(|p| p.parse::<u32>().ok()).and_then(read_journal);
         if let Some(prev) = &inherited {
             j.inherit_from(prev);
+            // The taskbar is handed over hidden: what the person had is only in the journal.
+            if prev.taskbar_autohide {
+                crate::win_taskbar::note_user_autohide(true);
+            }
         }
         let l = live::Live { journal: j, inherited, started: Instant::now(), signin_entry: false, written: false };
         *live::live().0.lock().unwrap_or_else(|e| e.into_inner()) = Some(l);
@@ -576,10 +581,12 @@ fn run_signin_restore() -> i32 {
         std::thread::sleep(std::time::Duration::from_millis(500));
     }
     let own = std::process::id();
+    // Read before the sweep removes the journals: the person's own auto-hide stays on.
+    let keep_autohide = read_all().iter().any(|j| j.taskbar_autohide);
     let n = sweep(own);
     let all = read_all();
     if !journal::live_lens_hides_taskbar(&all, own, &|p, c| win::alive(p, c)) {
-        win::show_taskbar(0);
+        win::show_taskbar(0, keep_autohide);
     }
     log(&format!("sign-in restore: taskbar shown, {n} journal(s) handled"));
     0
