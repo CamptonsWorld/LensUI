@@ -5,6 +5,7 @@
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join, basename, dirname } from "node:path";
 import { parseLesson } from "./lessons.mjs";
+import { featureEntries } from "./features.mjs";
 
 export const INDEX_VERSION = 1;
 
@@ -75,6 +76,12 @@ const LABEL_CLASSES = [
 const PAGE_TO_LEGACY = { appearance: "theme", keys: "system", desktop: "sessions", tasks: "monitor" };
 const legacy = (id) => PAGE_TO_LEGACY[id] ?? id;
 const REGISTRY = "src/settings/registry.ts";
+/** Settings page ids as the app uses them (`settings.nav.<id>` anchors, deep links), before the
+ *  legacy tab names the index keeps. */
+export function pageIds(root) {
+  if (!exists(root, REGISTRY)) return extractTabs(root).map((t) => t.id);
+  return [...read(root, REGISTRY).matchAll(/\{\s*id:\s*"([a-z-]+)",\s*group:\s*"[a-z]+",\s*label:/g)].map((m) => m[1]);
+}
 export function extractTabs(root) {
   const out = [];
   if (exists(root, REGISTRY)) {
@@ -607,12 +614,13 @@ export function buildIndex(root) {
     ...extractHotkeys(root),
     ...extractDocs(root),
     ...optionalCatalogues(root),
+    ...(exists(root, "guide/features.json") ? featureEntries(root) : []),
     ...lessons.map((l) => ({
       id: `lesson.${l.id}`,
       kind: "lesson",
       title: l.title,
       text: `${l.summary} ${l.steps.map((s) => s.title).join(". ")}`,
-      path: ["Guide", "Lessons", l.title],
+      path: ["Guide", l.tour ? "Tours" : "Lessons", l.title],
       target: { surface: "lesson", lesson: l.id },
       source: l.source,
     })),

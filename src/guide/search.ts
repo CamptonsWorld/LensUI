@@ -137,6 +137,8 @@ const KIND_BOOST: Record<GuideKind, number> = {
   scene: 1.0,
   hotkey: 0.95,
   doc: 0.8,
+  // "What is the Dashboard?" answers with the feature card first (guide/features.json).
+  feature: 1.2,
 };
 
 interface Doc {
