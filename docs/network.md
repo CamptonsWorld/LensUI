@@ -72,6 +72,7 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 | `developer.mozilla.org` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `developer.spotify.com` | Make a Spotify app ID | When you click |
 | `discord.com` | Messages hub web app | When you open it |
+| `gemini.google.com` | Lens Browser + menu: Ask with Gemini (opens Gemini in a tab, signed in as you) | When you click |
 | `hn.algolia.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `images.google.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `kagi.com` | Search engine choice and !bang shortcuts in Lens Browser | When you search with it chosen, or type its bang and press Enter |

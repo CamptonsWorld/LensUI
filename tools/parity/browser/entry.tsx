@@ -17,6 +17,7 @@ import "../../../src/style/dither.css";
 import "../../../src/browser/Browser.css";
 import { DEFAULT_APPEARANCE, DEFAULT_SIDEBAR, type BrowserView, type SidebarPrefs, type Tab } from "../../../src/browser/api";
 import { propose } from "../../../src/browser/tabAi";
+import type { Doc } from "../../../src/browser/workspace";
 import type { AgentItem, PendingOk } from "../../../src/browser/agent";
 import { SitePage } from "./sitePage";
 import { SiteIcon } from "../../../src/browser/Sidebar";
@@ -415,7 +416,33 @@ const readerSeed = [
   "Ice, a wedge of lemon, and nothing that shouts. A mignonette is shallot, vinegar and pepper; make it an hour ahead so it settles.",
 ].join("\n");
 
+// ---- Lens docs and the foot's "+" (docs/plans/browser-workspace.md) ----
+const docSeed: Doc[] = [
+  {
+    id: "d1", title: "Dinner party plan", created: NOW - 86400000, at: NOW - 600000,
+    blocks: [
+      { id: "b1", kind: "callout", text: "Saturday at 7. Eight people, two vegetarian." },
+      { id: "b2", kind: "h2", text: "Menu" },
+      { id: "b3", kind: "bullet", text: "Oysters with mignonette" },
+      { id: "b4", kind: "bullet", text: "Roast squash, brown butter, sage" },
+      { id: "b5", kind: "bullet", text: "Lemon tart" },
+      { id: "b6", kind: "h2", text: "To do" },
+      { id: "b7", kind: "todo", text: "Book the oysters at Harbor & Vine", done: true },
+      { id: "b8", kind: "todo", text: "Pick up wine on Friday", done: false },
+      { id: "b9", kind: "todo", text: "Borrow four chairs", done: false },
+      { id: "b10", kind: "divider", text: "" },
+      { id: "b11", kind: "quote", text: "Keep it simple: one great dish, the rest easy." },
+    ],
+  },
+  { id: "d2", title: "Groceries", created: NOW - 2 * 86400000, at: NOW - 3 * 3600000, blocks: [{ id: "g1", kind: "todo", text: "Lemons", done: true }, { id: "g2", kind: "todo", text: "Sage", done: false }, { id: "g3", kind: "todo", text: "Butter", done: false }] },
+  { id: "d3", title: "Reading notes", created: NOW - 5 * 86400000, at: NOW - 4 * 86400000, blocks: [{ id: "r1", kind: "text", text: "Oysters are best in months with an R." }] },
+];
+
 const scenes: Record<string, BrowserInitial> = {
+  make: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, docs: docSeed, makeOpen: true },
+  doc: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, docs: docSeed, docOpen: "d1" },
+  "doc-outline": { view: withSidebar({ width: 232 }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, docs: docSeed.map((d) => (d.id === "d1" ? { ...d, zoom: 0.75 } : d)), docOpen: "d1" },
+  "doc-empty": { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, docs: [{ id: "e1", title: "", created: NOW, at: NOW, blocks: [{ id: "x", kind: "text", text: "" }] }], docOpen: "e1" },
   sidebar: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, account: { name: "Sam Rivera", initials: "SR" } },
   "sidebar-stack": { view: withSidebar({ mode: "stack" }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
   "sidebar-many": { view: withSidebar({ group: "site" }, { tabs: manyTabs, folders: view.state.folders.map((f) => ({ ...f, collapsed: false })) }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
