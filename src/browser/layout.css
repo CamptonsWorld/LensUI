@@ -219,37 +219,44 @@
 /* The You menu spans the pane under its top row, so it never runs past the pane's edge (where the
    native page would cover it), whichever side the pane is on. */
 .lb-side.is-home .lb-hspace-wrap:has(> .lb-you-menu) { position: static; }
-.lb-side.is-home .lb-you-menu { top: 46px; left: 8px; right: 8px; min-width: 0; max-height: calc(100% - 56px); overflow-y: auto; }
-.lb-side.is-home .lb-you-menu button.lb-you-head { height: auto; min-height: 48px; padding: 6px 8px; gap: 10px; }
-.lb-you-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.lb-you-text .lb-tab-title { color: var(--lens-fg-strong, var(--lens-fg)); font-weight: 600; }
-.lb-you-text small { font-size: 12px; }
+.lb-side.is-home .lb-you-menu { top: 44px; left: 8px; right: 8px; min-width: 0; max-height: calc(100% - 56px); overflow-y: auto; }
+/* Slim (2026-12-05, Campton): a one-line heading, 28 px rows, and the current space marked with a
+   check on the right instead of a bracket down its left edge. */
+.lb-side.is-home .lb-you-menu button.lb-you-head { height: 34px; padding: 0 6px; gap: 8px; }
+.lb-you-name { color: var(--lens-fg-strong, var(--lens-fg)); font-weight: 600; }
+.lb-side.is-home .lb-you-menu button { height: 28px; }
+.lb-side.is-home .lb-you-menu button.is-on { box-shadow: none; }
+.lb-you-check { margin-left: auto; flex: none; color: var(--lens-fg); }
 .lb-you-menu .lb-hcount { font-size: 11px; }
 /* The You menu stands over your tabs: solid, so nothing shows through whatever the pack's glass. */
 .lb-you-menu { background: linear-gradient(var(--lens-bg-elevated), var(--lens-bg-elevated)), var(--lens-pack-base, var(--lens-surface-solid, #09090b)); box-shadow: 0 12px 32px rgb(0 0 0 / 0.35); }
 
-/* ---- Hold + : start something new (NewLauncher.tsx) ---- */
+/* ---- Hold + : start something new (NewLauncher.tsx) ----
+   A tight list menu, one row per thing (2026-12-05, Campton: "a tight list, friendly Android-like
+   flyout", not a grid of bubbles): icon, label, shortcut, thin lines between groups. */
 .lb-launch {
-  position: fixed; z-index: 60; width: 360px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow-y: auto; padding: 12px; box-sizing: border-box;
+  position: fixed; z-index: 60; width: 260px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow-y: auto;
+  padding: 6px; box-sizing: border-box; display: grid; gap: 1px;
   border-radius: 14px; border: 1px solid var(--lens-border-strong);
   background: linear-gradient(var(--lens-bg-elevated), var(--lens-bg-elevated)), var(--lens-pack-base, var(--lens-surface-solid, #09090b));
   box-shadow: 0 16px 40px rgb(0 0 0 / 0.4); color: var(--lens-fg);
+  transform-origin: top left;
   animation: lb-launch-in var(--lens-dur-pop) var(--lens-ease-open) both;
 }
-@keyframes lb-launch-in { from { opacity: 0; transform: translateY(-4px) scale(0.98); } }
+@keyframes lb-launch-in { from { opacity: 0; transform: translateY(-4px) scale(0.97); } }
 @media (prefers-reduced-motion: reduce) { .lb-launch { animation: none; } }
-.lb-launch-head { margin: 2px 4px 10px; font-size: 13px; font-weight: 600; color: var(--lens-fg-strong, var(--lens-fg)); }
-.lb-launch-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .lb-launch-item {
-  all: unset; box-sizing: border-box; display: grid; justify-items: center; align-content: start; gap: 6px; min-height: 92px; padding: 12px 6px 8px;
-  border-radius: 10px; text-align: center; cursor: default; color: var(--lens-fg-secondary);
+  all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; height: 36px; padding: 0 10px;
+  border-radius: 9px; cursor: default; font-size: 13px; color: var(--lens-fg-secondary);
 }
 .lb-launch-item:hover, .lb-launch-item:focus-visible { background: var(--lens-bg-hover); color: var(--lens-fg); }
 .lb-launch-item:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring, var(--lens-accent-ui)); outline-offset: -2px; }
-.lb-launch-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--lens-bg-base); border: 1px solid var(--lens-border); color: var(--lens-fg); }
-.lb-launch-label { font-size: 12.5px; line-height: 16px; font-weight: 550; }
-.lb-launch-item .lb-kbd { font-size: 10px; opacity: 0.7; }
-.lb-launch-foot { margin: 10px 4px 0; font-size: 11.5px; color: var(--lens-fg-muted); }
+.lb-launch-icon { flex: none; display: grid; place-items: center; width: 16px; color: var(--lens-fg); opacity: 0.9; }
+.lb-launch-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-launch-item .lb-kbd { flex: none; font-size: 10.5px; opacity: 0.6; }
+.lb-launch-rule { height: 1px; margin: 4px 8px; background: var(--lens-border); }
 .lb-mini-go { all: unset; flex: 1 1 auto; min-width: 0; cursor: default; border-radius: 6px; }
 .lb-mini-go:hover { color: var(--lens-fg-strong, var(--lens-fg)); }
 .lb-mini-go:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring, var(--lens-accent-ui)); outline-offset: 2px; }
+.lb-you-label { min-width: 0; max-width: 132px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; font-weight: 600; color: var(--lens-fg-strong, var(--lens-fg)); margin-left: 4px; }
+.lb-pane-top .lb-you-label { display: none; }

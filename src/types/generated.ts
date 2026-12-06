@@ -2383,6 +2383,8 @@ export interface LayoutPrefs {
   showFoot: boolean;
   /** The top left of the pane: "you" (your picture, opens the You menu) or "lens" (the Lens mark). */
   badge: string;
+  /** The words beside the picture: "space" (default), "name" or "none". */
+  badgeLabel: string;
   advanced: boolean;
 }
 

@@ -33,6 +33,8 @@ export interface LayoutPrefs {
   showFoot: boolean;
   /** The top left of the pane: your picture (opens the You menu) or the Lens mark. */
   badge: "you" | "lens";
+  /** The words beside that picture: the space you're in (default), your name, or nothing. */
+  badgeLabel: "space" | "name" | "none";
   /** Shows every control in Make it yours. */
   advanced: boolean;
 }
@@ -56,6 +58,7 @@ export const DEFAULT_LAYOUT: LayoutPrefs = {
   showTiles: true,
   showFoot: false,
   badge: "you",
+  badgeLabel: "space",
   advanced: false,
 };
 
@@ -84,6 +87,7 @@ export function layoutOf(a: Pick<Appearance, "layout"> | null | undefined): Layo
     showTiles: bool(l.showTiles, d.showTiles),
     showFoot: bool(l.showFoot, d.showFoot),
     badge: l.badge === "lens" ? "lens" : "you",
+    badgeLabel: l.badgeLabel === "name" || l.badgeLabel === "none" ? l.badgeLabel : "space",
     advanced: bool(l.advanced, d.advanced),
   };
 }

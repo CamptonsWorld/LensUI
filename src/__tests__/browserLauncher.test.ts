@@ -21,10 +21,10 @@ describe("launcherAt", () => {
     expect(launcherAt({ left: 100, right: 124, top: 60, bottom: 84 }, 1440, 900)).toEqual({ x: 100, y: 90 });
   });
   test("kept inside the window at the right edge", () => {
-    expect(launcherAt({ left: 1420, right: 1440, top: 60, bottom: 84 }, 1440, 900).x).toBe(1440 - 360 - 8);
+    expect(launcherAt({ left: 1420, right: 1440, top: 60, bottom: 84 }, 1440, 900).x).toBe(1440 - 260 - 8);
   });
   test("above the button when there's no room below", () => {
-    expect(launcherAt({ left: 10, right: 30, top: 860, bottom: 884 }, 1440, 900).y).toBe(860 - 420 - 6);
+    expect(launcherAt({ left: 10, right: 30, top: 860, bottom: 884 }, 1440, 900).y).toBe(860 - 380 - 6);
   });
 });
 

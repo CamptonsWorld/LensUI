@@ -1464,6 +1464,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           showTiles={lay.showTiles}
           showFoot={lay.showFoot}
           badge={lay.badge}
+          badgeLabel={lay.badgeLabel}
           onNewHold={openLauncher}
           you={you}
           view={view}

@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  Bookmark, Briefcase, ChevronDown, History, StickyNote, ChevronLeft, CircleUserRound, ChevronsLeft, ChevronsRight, ChevronUp, Columns2, Copy, Download, Folder as FolderIcon, FolderPlus, House, ListFilter, Loader2, Lock, LockOpen, MoonStar,
+  Bookmark, Briefcase, Check, ChevronDown, History, StickyNote, ChevronLeft, CircleUserRound, ChevronsLeft, ChevronsRight, ChevronUp, Columns2, Copy, Download, Folder as FolderIcon, FolderPlus, House, ListFilter, Loader2, Lock, LockOpen, MoonStar,
   PanelLeft, Pause, PictureInPicture2, Pin, PinOff, Plus, Search, Settings, SquarePen, Store, Volume2, VolumeX, X,
 } from "lucide-react";
 import { LensCloud } from "../presence/LensCloud";
@@ -42,6 +42,8 @@ interface Props {
   onNewHold?(el: HTMLElement): void;
   /** The top left of the pane: your picture (opens the You menu) or the Lens mark. */
   badge?: "you" | "lens";
+  /** The words beside your picture: the space, your name, or nothing. */
+  badgeLabel?: "space" | "name" | "none";
   /** Who you are, for that picture (src/browser/you.ts; Lens ID later). */
   you?: You;
   view: BrowserView;
@@ -435,6 +437,9 @@ export function Sidebar(props: Props) {
             onClick={() => setSpaceMenu((o) => !o)}
           >
             {youBadge ? <YouPic you={props.you} size={26} /> : <LensLogo size={26} />}
+            {youBadge && props.badgeLabel !== "none" ? (
+              <span className="lb-space-name lb-you-label">{props.badgeLabel === "name" ? (props.you?.name ?? "You") : spaceLabel(space?.name)}</span>
+            ) : null}
             {youBadge && props.downloadsWaiting ? <span className="lb-you-dot" aria-hidden /> : null}
             {fullMenu || s.spaces.length > 1 ? <ChevronDown size={14} className={`lb-dim${spaceMenu ? " is-up" : ""}`} /> : null}
           </button>
@@ -448,11 +453,8 @@ export function Sidebar(props: Props) {
             >
               {youBadge ? (
                 <button data-weight="light" role="menuitem" className="lb-you-head" autoFocus onClick={() => { setSpaceMenu(false); props.onProfile?.(); }}>
-                  <YouPic you={props.you} size={36} />
-                  <span className="lb-you-text">
-                    <span className="lb-tab-title">{props.you?.name ?? "You"}</span>
-                    <small className="lb-dim">{s.spaces.length > 1 ? spaceLabel(space?.name) : "Your profile"}</small>
-                  </span>
+                  <YouPic you={props.you} size={26} />
+                  <span className="lb-tab-title lb-you-name">{props.you?.name ?? "You"}</span>
                 </button>
               ) : null}
               {!youBadge || s.spaces.length > 1 ? (
@@ -462,6 +464,7 @@ export function Sidebar(props: Props) {
                     <button data-weight="light" key={sp.id} role="menuitemradio" aria-checked={sp.id === s.activeSpace} autoFocus={!youBadge && i === 0} className={sp.id === s.activeSpace ? "is-on" : ""} onClick={() => { setSpaceMenu(false); p.onSpace(sp.id); }}>
                       <span className="lb-tab-title">{spaceLabel(sp.name)}</span>
                       {sp.locked ? <Lock size={12} className="lb-dim" aria-label="Locked" /> : null}
+                      {youBadge && sp.id === s.activeSpace ? <Check size={13} className="lb-you-check" aria-hidden /> : null}
                     </button>
                   ))}
                 </>

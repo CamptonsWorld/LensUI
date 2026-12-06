@@ -209,6 +209,8 @@ pub struct LayoutPrefs {
     pub show_foot: bool,
     /// The top left of the pane: "you" (your picture, opens the You menu) or "lens" (the Lens mark).
     pub badge: String,
+    /// The words beside the picture: "space" (default), "name" or "none".
+    pub badge_label: String,
     pub advanced: bool,
 }
 
@@ -230,6 +232,7 @@ impl Default for LayoutPrefs {
             show_tiles: true,
             show_foot: false,
             badge: "you".into(),
+            badge_label: "space".into(),
             advanced: false,
         }
     }
@@ -1632,6 +1635,9 @@ impl BrowserState {
         }
         if !["you", "lens"].contains(&ly.badge.as_str()) {
             ly.badge = lyd.badge;
+        }
+        if !["space", "name", "none"].contains(&ly.badge_label.as_str()) {
+            ly.badge_label = lyd.badge_label;
         }
         ly.frame_gap = ly.frame_gap.min(FRAME_PX_MAX);
         ly.frame_radius = ly.frame_radius.min(FRAME_PX_MAX);
