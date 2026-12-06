@@ -28,6 +28,7 @@ import { BrowserSetup, type SetupSeed } from "./BrowserSetup";
 import { cssVars, geometry, validStyle } from "./tabModes";
 import { addressInPane, frameBox, frameVars, layoutOf } from "./layout";
 import { newTabOf } from "./newTabPrefs";
+import { lookClasses, lookOf, lookVars } from "./look";
 import { PaneGrip } from "../ui/PaneGrip";
 import { askFor, lateFor, PermissionBar, PermissionTimedOut, SiteStrip } from "./SitePermissions";
 import { AgentPanel, type AgentSeed, type QuickAsk } from "./AgentPanel";
@@ -398,6 +399,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const lay = layoutOf(appearance);
   const frame = frameBox(lay);
   const frameInset = frame?.inset ?? 0;
+  const look = lookOf(appearance);
   // The pane's width while its edge is being dragged (saved to the sidebar prefs on release).
   const [liveSide, setLiveSide] = useState<number | null>(null);
   const inSettings = !!settingsAt;
@@ -1169,6 +1171,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     "--lb-side": `${sidePrefs.mode === "stack" ? 56 : liveSide ?? sidePrefs.width}px`,
     ...cssVars(geo),
     ...frameVars(lay),
+    ...lookVars(look),
   } as React.CSSProperties;
   // The address, keys and window buttons at the top of the left pane (no top row while it's open).
   const inPane = addressInPane(appearance, { sideOpen, horizontal, stack: sidePrefs.mode === "stack" });
@@ -1398,7 +1401,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     <div
       ref={rootRef}
       data-guide-id="browser"
-      className={`lb-root${sideOpen && !horizontal ? "" : " no-side"} lb-${appearance.density}${appearance.scheme === "auto" ? "" : ` lb-scheme-${appearance.scheme}`}${sidePrefs.side === "right" ? " lb-side-right" : ""}${sidePrefs.mode === "stack" ? " lb-side-stack" : ""}${appearance.tabTint ? " lb-tint" : ""}${frame ? " lb-framed" : ""}${inPane ? " lb-pane-top" : ""}`}
+      className={`lb-root${sideOpen && !horizontal ? "" : " no-side"} lb-${appearance.density}${appearance.scheme === "auto" ? "" : ` lb-scheme-${appearance.scheme}`}${sidePrefs.side === "right" ? " lb-side-right" : ""}${sidePrefs.mode === "stack" ? " lb-side-stack" : ""}${appearance.tabTint ? " lb-tint" : ""}${frame ? " lb-framed" : ""}${lookClasses(look)}${inPane ? " lb-pane-top" : ""}`}
       style={rootStyle}
       data-lb-scheme={appearance.scheme}
       onContextMenu={openMenu}

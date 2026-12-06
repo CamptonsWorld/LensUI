@@ -163,7 +163,29 @@ pub struct Appearance {
     pub layout: LayoutPrefs,
     /// The new tab page's sections and widgets (src/browser/newTabPrefs.ts).
     pub newtab: NewTabPrefs,
+    /// Your colours, key style and lines (src/browser/look.ts).
+    pub look: LookPrefs,
 }
+
+/// Lens Browser colours and styles (Make it yours › Colours and style). Mirrors src/browser/look.ts.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct LookPrefs {
+    /// "frame" | "page" | "raised" | "text" | "quiet" | "lines" -> "#rrggbb"
+    pub colors: std::collections::BTreeMap<String, String>,
+    /// "raised" | "flat"
+    pub keys: String,
+    /// "hairline" | "none" | "bold"
+    pub borders: String,
+}
+
+impl Default for LookPrefs {
+    fn default() -> Self {
+        Self { colors: std::collections::BTreeMap::new(), keys: "raised".into(), borders: "hairline".into() }
+    }
+}
+
+pub const LOOK_COLORS: [&str; 6] = ["frame", "page", "raised", "text", "quiet", "lines"];
 
 /// Layout parts (Make it yours › Layout). Mirrors src/browser/layout.ts DEFAULT_LAYOUT.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -276,6 +298,7 @@ impl Default for Appearance {
             tab_row_above: false,
             layout: LayoutPrefs::default(),
             newtab: NewTabPrefs::default(),
+            look: LookPrefs::default(),
         }
     }
 }
@@ -287,7 +310,7 @@ pub const NEWTAB_HIDDEN_CAP: usize = 64;
 pub const FRAMES: [&str; 2] = ["unified", "windows"];
 
 /// New-tab backdrops (src/browser/themes.ts BACKDROPS; a test keeps the two lists equal).
-pub const BACKDROPS: [&str; 9] = ["none", "halo", "aurora", "dusk", "ocean", "forest", "ember", "spectrum", "grid"];
+pub const BACKDROPS: [&str; 12] = ["none", "halo", "aurora", "dusk", "ocean", "forest", "ember", "spectrum", "grid", "drift", "tide", "glow"];
 
 pub const READER_SIZE_MIN: u8 = 14;
 pub const READER_SIZE_MAX: u8 = 26;
@@ -1626,6 +1649,14 @@ impl BrowserState {
         }
         if !["plain", "yellow", "green", "blue", "pink", "violet"].contains(&nt.note_tint.as_str()) {
             nt.note_tint = ntd.note_tint;
+        }
+        let lk = &mut a.look;
+        lk.colors.retain(|k, v| LOOK_COLORS.contains(&k.as_str()) && valid_hex(v));
+        if !["raised", "flat"].contains(&lk.keys.as_str()) {
+            lk.keys = "raised".into();
+        }
+        if !["hairline", "none", "bold"].contains(&lk.borders.as_str()) {
+            lk.borders = "hairline".into();
         }
         let rd = &mut a.reader;
         let rdd = ReaderPrefs::default();

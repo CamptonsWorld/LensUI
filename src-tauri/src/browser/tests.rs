@@ -689,3 +689,20 @@ fn layout_and_new_tab_default_to_todays_look_and_clean_odd_values() {
     assert_eq!(a.newtab.tiles, 16);
     assert_eq!(a.newtab.note_tint, "yellow");
 }
+
+#[test]
+fn look_keeps_only_real_colours_and_known_styles() {
+    let mut s = super::model::BrowserState::default();
+    let lk = &mut s.settings.appearance.look;
+    lk.colors.insert("frame".into(), "#112233".into());
+    lk.colors.insert("page".into(), "red".into());
+    lk.colors.insert("bogus".into(), "#000000".into());
+    lk.keys = "wobbly".into();
+    lk.borders = "bold".into();
+    s.repair();
+    let lk = &s.settings.appearance.look;
+    assert_eq!(lk.colors.len(), 1);
+    assert_eq!(lk.colors.get("frame").map(String::as_str), Some("#112233"));
+    assert_eq!(lk.keys, "raised");
+    assert_eq!(lk.borders, "bold");
+}

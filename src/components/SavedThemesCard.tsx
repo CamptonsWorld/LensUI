@@ -4,6 +4,15 @@ import type { LensConfig } from "../types/lens";
 import { exportLensTheme, exportLensThemeAsCustomPack, importLensTheme } from "../themes/lenstheme";
 import { applyThemeFileBackdrop } from "../studio/backdrop/apply";
 import { oops } from "../ui/oops";
+import { browserState, DEFAULT_APPEARANCE, settingsSet } from "../browser/api";
+import { browserFromPart, browserPart } from "../browser/lookFile";
+
+/** Puts a theme file's browser look on Lens Browser, keeping what's personal (lookFile.ts). */
+async function applyBrowserLook(part: unknown): Promise<void> {
+  const view = await browserState();
+  const cur = { ...DEFAULT_APPEARANCE, ...(view.state.settings.appearance ?? {}) };
+  await settingsSet({ ...view.state.settings, appearance: browserFromPart(part, cur) });
+}
 
 interface ThemeFileInfo {
   name: string;
@@ -43,7 +52,9 @@ export const SavedThemesCard: React.FC<Props> = ({ config, onUpdateConfig }) => 
       const file = base
         ? exportLensThemeAsCustomPack(config, trimmed, { label: trimmed, base })
         : exportLensTheme(config, trimmed);
-      await invoke("save_theme_file_cmd", { name: trimmed, json: JSON.stringify(file) });
+      // The whole look travels: desktop, Dock and (when Lens Browser has settings) the browser.
+      const browser = await browserState().then((v) => browserPart({ ...DEFAULT_APPEARANCE, ...(v.state.settings.appearance ?? {}) }), () => null);
+      await invoke("save_theme_file_cmd", { name: trimmed, json: JSON.stringify(browser ? { ...file, browser } : file) });
       setStatus(base ? `Saved "${trimmed}" as your own pack. Press Apply to use it.` : `Saved "${trimmed}".`);
       setName("");
       setSurface("");
@@ -59,7 +70,9 @@ export const SavedThemesCard: React.FC<Props> = ({ config, onUpdateConfig }) => 
       const parsed = JSON.parse(raw);
       await onUpdateConfig(importLensTheme(config, parsed));
       const live = await applyThemeFileBackdrop(parsed).catch(() => false);
-      setStatus(live ? `Applied "${file.name}" with its live backdrop.` : `Applied "${file.name}".`);
+      // A browser look in the file goes to Lens Browser's own settings.
+      const browser = parsed?.browser ? await applyBrowserLook(parsed.browser).then(() => true, () => false) : false;
+      setStatus(`Applied "${file.name}"${live ? " with its live backdrop" : ""}${browser ? " and its Lens Browser look" : ""}.`);
     } catch (e) {
       setStatus(`Couldn't apply "${file.name}": ${e instanceof Error ? e.message : String(e)}`);
     }

@@ -10,7 +10,8 @@ import { applyThemePack, customPackDefinition, packById, registerCustomPack } fr
 export interface LensThemeFile {
   lenstheme: 1;
   name: string;
-  theme: {
+  /** The desktop look. A file may carry only other parts (a Dock, a browser look) and leave it out. */
+  theme?: {
     preset: string;
     accentMode: string;
     customAccent: string;
@@ -37,9 +38,57 @@ export interface LensThemeFile {
   pack?: Record<string, unknown>;
   /** Optional Backdrop Lab code ("LBG1.…"): the living wallpaper made with this theme (docs/BACKDROP_LAB.md). */
   backdrop?: string;
+  /** The Dock's shape and material (no pins, no position): see dockPart. */
+  dock?: DockPart;
+  /** A Lens Browser look (src/browser/lookFile.ts): applied through the browser's own settings. */
+  browser?: Record<string, unknown>;
 }
 
-export function exportLensTheme(config: LensConfig, name: string): LensThemeFile {
+/** A theme file made from the desktop: it always has the desktop part. */
+export type DesktopThemeFile = LensThemeFile & { theme: NonNullable<LensThemeFile["theme"]> };
+
+/** What a theme file carries, for its card ("Desktop · Dock · Browser"). */
+export function themeParts(raw: unknown): ("desktop" | "dock" | "browser" | "wallpaper")[] {
+  if (!isObj(raw)) return [];
+  const out: ("desktop" | "dock" | "browser" | "wallpaper")[] = [];
+  if (isObj(raw.theme)) out.push("desktop");
+  if (isObj(raw.dock)) out.push("dock");
+  if (isObj(raw.browser)) out.push("browser");
+  if (typeof raw.backdrop === "string") out.push("wallpaper");
+  return out;
+}
+
+export interface DockPart {
+  style?: string;
+  finish?: string;
+  edge?: string;
+  alignment?: string;
+  iconSize?: number;
+  magnification?: string;
+  magnificationRange?: number;
+  iconSpacing?: string;
+  indicator?: string;
+  showLabels?: boolean;
+}
+
+/** The Dock's look from a config: shape and material only, never pins or which edge it sits on. */
+export function dockPart(config: LensConfig): DockPart {
+  const d = config.dock;
+  return {
+    style: d.style,
+    finish: d.finish,
+    edge: d.edge,
+    alignment: d.alignment,
+    iconSize: d.iconSize,
+    magnification: d.magnification,
+    magnificationRange: d.magnificationRange,
+    iconSpacing: d.iconSpacing,
+    indicator: d.indicator,
+    showLabels: d.showLabels,
+  };
+}
+
+export function exportLensTheme(config: LensConfig, name: string): DesktopThemeFile {
   const t = config.theme;
   return {
     lenstheme: 1,
@@ -64,6 +113,7 @@ export function exportLensTheme(config: LensConfig, name: string): LensThemeFile
       frameBorderEnabled: config.windowControls.frameBorderEnabled,
     },
     folderTheme: config.folderStyle?.theme,
+    dock: dockPart(config),
     // If the active look is a custom pack, carry its definition so the file works anywhere.
     ...(packById(t.preset)?.tier === "Custom"
       ? { pack: customPackDefinition(packById(t.preset)!) }
@@ -80,7 +130,7 @@ export function exportLensThemeAsCustomPack(
   config: LensConfig,
   name: string,
   packDef: Record<string, unknown>
-): LensThemeFile {
+): DesktopThemeFile {
   const accent =
     config.theme.accentMode === "custom" ? config.theme.customAccent : "#FAFAFA";
   const pack = registerCustomPack({
@@ -122,9 +172,11 @@ function hex(v: unknown, fallback: string): string {
 
 /** Returns a new config with the theme file applied. Throws if the file is not a .lenstheme. */
 export function importLensTheme(config: LensConfig, raw: unknown): LensConfig {
-  if (!isObj(raw) || raw.lenstheme !== 1 || !isObj(raw.theme)) {
+  if (!isObj(raw) || raw.lenstheme !== 1 || !(isObj(raw.theme) || isObj(raw.dock) || isObj(raw.browser))) {
     throw new Error("Not a Lens theme file.");
   }
+  // A file with no desktop part (only a Dock or a browser look) leaves the desktop as it is.
+  if (!isObj(raw.theme)) return applyDockPart(config, raw.dock);
   const t = raw.theme;
   // A custom pack travels with the file. Register it first so its "custom-…" id resolves,
   // and start from the pack's own defaults; the explicit fields below then override them.
@@ -152,6 +204,7 @@ export function importLensTheme(config: LensConfig, raw: unknown): LensConfig {
       uiScale: Math.round(num(t.uiScale, 80, 130, cur.uiScale ?? 100)),
     },
   };
+  Object.assign(next, { dock: applyDockPart(next, raw.dock).dock });
   if (isObj(raw.iconStyle)) {
     next.iconStyle = {
       theme: ident(raw.iconStyle.theme, config.iconStyle?.theme ?? "obsidian-squircle"),
@@ -183,4 +236,26 @@ export function importLensTheme(config: LensConfig, raw: unknown): LensConfig {
     };
   }
   return next;
+}
+
+/** The config with a file's Dock part applied (checked field by field; anything odd is skipped). */
+export function applyDockPart(config: LensConfig, raw: unknown): LensConfig {
+  if (!isObj(raw)) return config;
+  const d = config.dock;
+  return {
+    ...config,
+    dock: {
+      ...d,
+      style: ident(raw.style, d.style ?? "floating"),
+      finish: ident(raw.finish, d.finish ?? "matte"),
+      edge: ident(raw.edge, d.edge ?? "none"),
+      alignment: ident(raw.alignment, d.alignment ?? "center"),
+      iconSize: Math.round(num(raw.iconSize, 24, 96, d.iconSize)),
+      magnification: ident(raw.magnification, d.magnification ?? "off"),
+      magnificationRange: Math.round(num(raw.magnificationRange, 1, 4, d.magnificationRange ?? 2)),
+      iconSpacing: ident(raw.iconSpacing, d.iconSpacing ?? "normal"),
+      indicator: ident(raw.indicator, d.indicator ?? "line"),
+      showLabels: typeof raw.showLabels === "boolean" ? raw.showLabels : d.showLabels,
+    },
+  };
 }

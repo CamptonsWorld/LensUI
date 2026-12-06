@@ -2,10 +2,11 @@
 // own switch, deeper switches behind "Every control", and the new tab page's sections and widgets.
 // Plan: docs/plans/browser-layouts.md. Models: layout.ts, newTabPrefs.ts.
 import React from "react";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronUp, RotateCcw } from "lucide-react";
 import { DEFAULT_SIDEBAR, type Appearance } from "./api";
 import { Toggle } from "./AiPanel";
 import { applyPreset, FRAME_GAP, FRAME_RADIUS, layoutOf, matchingPreset, PRESETS, setLayout, type LayoutPrefs, type PresetId } from "./layout";
+import { COLOR_KEYS, lookOf, type LookPrefs } from "./look";
 import { MARK, moveSection, newTabOf, SECTIONS, TILES, toggleSection, type NewTabPrefs, type SectionId } from "./newTabPrefs";
 
 function Seg<T extends string>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange(v: T): void; label: string }) {
@@ -172,6 +173,41 @@ export function NewTabSection({ value, onChange }: { value: Appearance; onChange
           </div>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/** Colours and style: any surface colour of the browser, flat or raised keys, line weight. */
+export function LookSection({ value, onChange }: { value: Appearance; onChange(a: Appearance): void }) {
+  const l = lookOf(value);
+  const set = (patch: Partial<LookPrefs>) => onChange({ ...value, look: { ...l, ...patch } });
+  const setColor = (id: string, hex: string | null) => {
+    const colors = { ...l.colors } as Record<string, string>;
+    if (hex) colors[id] = hex;
+    else delete colors[id];
+    set({ colors });
+  };
+  const any = Object.keys(l.colors).length > 0;
+  return (
+    <div className="lb-look">
+      <ul className="lb-colors" aria-label="Your colours">
+        {COLOR_KEYS.map((k) => {
+          const v = l.colors[k.id];
+          return (
+            <li key={k.id} className="lb-color-row">
+              {/* Your colour shows in the native picker; until you pick one, the swatch shows the theme's. */}
+              <label className={`lb-color-swatch k-${k.id}${v ? "" : " is-theme"}`}>
+                <input type="color" value={v ?? "#808080"} aria-label={`${k.label} colour`} onChange={(e) => setColor(k.id, e.target.value)} />
+              </label>
+              <span className="lb-color-name">{k.label}<small className="lb-dim">{v ? v.toUpperCase() : "From the theme"}</small></span>
+              {v ? <button data-weight="medium" className="lb-icon-btn sm" aria-label={`${k.label}: back to the theme's colour`} onClick={() => setColor(k.id, null)}><RotateCcw size={12} /></button> : null}
+            </li>
+          );
+        })}
+      </ul>
+      {any ? <button data-weight="medium" className="lb-btn lb-btn-sm lb-btn-ghost lb-colors-reset" onClick={() => set({ colors: {} })}>Use the theme's colours</button> : null}
+      <div className="lb-make-row"><span className="lb-label">Keys</span><Seg label="Key style" value={l.keys} onChange={(keys) => set({ keys })} options={[["raised", "Raised"], ["flat", "Flat"]]} /></div>
+      <div className="lb-make-row"><span className="lb-label">Lines</span><Seg label="Line weight" value={l.borders} onChange={(borders) => set({ borders })} options={[["hairline", "Fine"], ["bold", "Strong"], ["none", "None"]]} /></div>
     </div>
   );
 }

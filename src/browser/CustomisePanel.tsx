@@ -7,7 +7,8 @@ import { sidebarPrefs } from "./tabAi";
 import { Key } from "./ApprovalCard";
 import { oops } from "./oops";
 import { TAB_STYLES, validStyle, type TabStyle } from "./tabModes";
-import { LayoutSection, NewTabSection } from "./LayoutPanel";
+import { LayoutSection, LookSection, NewTabSection } from "./LayoutPanel";
+import { BrowserLooks } from "./BrowserLooks";
 import { applyTheme, BACKDROPS, matchingTheme, STOCK_THEMES, type StockTheme } from "./themes";
 
 /** hsl → #rrggbb */
@@ -130,6 +131,8 @@ export function CustomisePanel({ value, onChange }: { value: Appearance; onChang
           <BackdropPicker value={a.backdrop ?? "halo"} onChange={(backdrop) => set({ backdrop })} />
         </div>
         <NewTabSection value={a} onChange={onChange} />
+        <div className="lb-make-row lb-make-head"><span className="lb-label">Colours</span></div>
+        <LookSection value={a} onChange={onChange} />
         <Slider label="Dither" value={a.dither} onChange={(dither) => set({ dither })} dithered />
         <Slider label="Grain" value={a.grain} onChange={(grain) => set({ grain })} />
         <div className="lb-rule" />
@@ -187,6 +190,9 @@ export function CustomisePanel({ value, onChange }: { value: Appearance; onChang
             </label>
           ))}
         </div>
+        <div className="lb-rule" />
+        <div className="lb-make-row lb-make-head"><span className="lb-label">Your looks</span></div>
+        <BrowserLooks value={a} onChange={onChange} />
         <footer className="lb-make-foot">
           <button data-weight="medium" className="lb-btn lb-btn-sm lb-btn-ghost" onClick={() => onChange(DEFAULT_APPEARANCE)}>Reset <Key k="R" /></button>
           <button data-weight="heavy" className="lb-btn lb-btn-sm lb-btn-primary" onClick={() => void invoke("open_dock_popout_tab_cmd", { tab: "theme" }).catch(oops("open Lens themes"))}>

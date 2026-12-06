@@ -2,6 +2,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { LayoutPrefs } from "./layout";
 import type { NewTabPrefs } from "./newTabPrefs";
+import type { LookPrefs } from "./look";
 
 export type TabLife = "live" | "sleeping";
 
@@ -84,6 +85,8 @@ export interface Appearance {
   layout?: Partial<LayoutPrefs>;
   /** The new tab page's sections and widgets (src/browser/newTabPrefs.ts); missing = today's page. */
   newtab?: Partial<NewTabPrefs>;
+  /** Your colours, key style and lines (src/browser/look.ts); missing = the theme's own. */
+  look?: Partial<LookPrefs>;
 }
 
 export interface ReaderPrefs {
