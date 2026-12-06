@@ -504,6 +504,7 @@ pub fn run() {
             commands::browser::browser_history_nav,
             commands::browser::browser_zoom,
             commands::browser::browser_find,
+            commands::browser::browser_print,
             commands::browser::browser_space_add,
             commands::browser::browser_space_remove,
             commands::browser::browser_space_switch,

@@ -23,11 +23,11 @@ export interface AppMenu {
 export interface AppFacts {
   /** The selected text (in the field, or on the page when the click was on it). */
   selection: string;
-  field: { password: boolean; readOnly: boolean; hasSelection: boolean } | null;
+  field: { password: boolean; readOnly: boolean; hasSelection: boolean; pasteGo?: "go" | "search" | null } | null;
 }
 
 /** Rows Lens's windows can run (appMenu.ts runRow). */
-export const APP_ROWS = ["undo", "redo", "cut", "copy", "paste", "select_all", "search_web"] as const;
+export const APP_ROWS = ["undo", "redo", "cut", "copy", "paste", "paste_go", "select_all", "search_web"] as const;
 export const APP_LENS_ROWS = ["shelf_add"] as const;
 
 const PM = (globalThis as any).LensPageMenu as {

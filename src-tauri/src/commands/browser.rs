@@ -310,11 +310,41 @@ pub async fn browser_zoom(app: AppHandle, zoom: f64) -> Result<f64, String> {
     .await
 }
 
+/// Find in page (page_find.js + page_agent.js `find`): highlights every match and returns
+/// `{ found, total, index, capped }`. `step` moves to the next (or, with `back`, previous) match;
+/// without it the query is refined. `clear` removes the highlights (`select` leaves the current
+/// match selected).
 #[tauri::command]
-pub async fn browser_find(text: String, back: bool) -> Result<Value, String> {
+pub async fn browser_find(
+    text: String,
+    back: bool,
+    step: Option<bool>,
+    match_case: Option<bool>,
+    clear: Option<bool>,
+    select: Option<bool>,
+) -> Result<Value, String> {
     blocking(move || {
         let (_, view) = host::view_for(None)?;
-        host::eval_op(&view, json!({ "op": "find", "text": text.chars().take(200).collect::<String>(), "back": back }), Duration::from_secs(2))
+        let op = json!({
+            "op": "find",
+            "text": text.chars().take(200).collect::<String>(),
+            "back": back,
+            "step": step.unwrap_or(false),
+            "matchCase": match_case.unwrap_or(false),
+            "clear": clear.unwrap_or(false),
+            "select": select.unwrap_or(false),
+        });
+        host::eval_op(&view, op, Duration::from_secs(2))
+    })
+    .await
+}
+
+/// Ctrl+P while Lens's frame has the focus: the page prints (WebView2 shows its print preview).
+#[tauri::command]
+pub async fn browser_print() -> Result<(), String> {
+    blocking(move || {
+        let (_, view) = host::view_for(None)?;
+        host::eval_op(&view, json!({ "op": "print" }), Duration::from_secs(2)).map(|_| ())
     })
     .await
 }
@@ -1165,7 +1195,7 @@ pub async fn browser_page_still() -> Result<Option<String>, String> {
 }
 
 /// Saves text files (a YouTube transcript as .txt and .srt) into Downloads and lists them with
-/// the downloads. `files` = [ext, text] pairs; only .txt, .srt and .md. Returns the paths.
+/// the downloads. `files` = [ext, text] pairs; only .txt, .srt, .md and .svg (a QR code). Returns the paths.
 #[tauri::command]
 pub async fn browser_save_texts(app: AppHandle, stem: String, url: String, files: Vec<(String, String)>) -> Result<Vec<String>, String> {
     blocking(move || {

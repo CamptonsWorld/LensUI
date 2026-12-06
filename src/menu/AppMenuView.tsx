@@ -144,8 +144,15 @@ function close(soft: boolean) {
   } else done();
 }
 
+/** What a caller with its own rows passes: `run` handles those rows by id (Lens Browser's address
+ *  bar: Paste and go), `onClose` hears when the menu goes, whether a row was picked or not. */
+export interface AppMenuOptions {
+  run?: Record<string, () => void>;
+  onClose?: () => void;
+}
+
 /** Opens the menu at (x, y). Returns once it is drawn. */
-export function openAppMenu(menu: AppMenu, target: MenuTarget, text: string, x: number, y: number, byKey: boolean): void {
+export function openAppMenu(menu: AppMenu, target: MenuTarget, text: string, x: number, y: number, byKey: boolean, opts: AppMenuOptions = {}): void {
   if (!host) {
     host = document.createElement("div");
     host.className = "lens-app-menu-host";
@@ -156,10 +163,14 @@ export function openAppMenu(menu: AppMenu, target: MenuTarget, text: string, x: 
   const before = document.activeElement as HTMLElement | null;
   const onClose = () => {
     close(true);
+    opts.onClose?.();
     if (before && before.isConnected && (document.activeElement === document.body || !document.activeElement)) before.focus({ preventScroll: true });
   };
   const onPick = (r: MenuRow) => {
     close(true);
+    opts.onClose?.();
+    const own = opts.run?.[r.id];
+    if (own) return own();
     void runRow(r, target, text, { flash: (msg) => toastBus.show(msg) });
   };
   root!.render(<MenuView key={Date.now()} menu={menu} at={{ x, y }} byKey={byKey} onPick={onPick} onClose={onClose} />);

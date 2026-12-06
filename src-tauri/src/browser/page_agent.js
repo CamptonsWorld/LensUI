@@ -341,12 +341,16 @@
   const LENS_KEYS = {
     "ctrl+l": 1, "ctrl+t": 1, "ctrl+w": 1, "ctrl+f": 1, "ctrl+j": 1, "ctrl+shift+t": 1, "ctrl+shift+k": 1, "ctrl+shift+a": 1, "ctrl+d": 1,
     "ctrl+tab": 1, "ctrl+shift+tab": 1, "ctrl+h": 1, "ctrl+=": 1, "ctrl++": 1, "ctrl+shift++": 1, "ctrl+-": 1, "ctrl+0": 1,
-    "ctrl+shift+s": 1, "ctrl+shift+x": 1, "ctrl+shift+l": 1,
+    "ctrl+shift+s": 1, "ctrl+shift+x": 1, "ctrl+shift+l": 1, "ctrl+g": 1, "ctrl+shift+g": 1,
     "ctrl+pageup": 1, "ctrl+pagedown": 1, "ctrl+shift+delete": 1,
     "ctrl+1": 1, "ctrl+2": 1, "ctrl+3": 1, "ctrl+4": 1, "ctrl+5": 1, "ctrl+6": 1, "ctrl+7": 1, "ctrl+8": 1, "ctrl+9": 1,
   };
   // Keys Chrome handles outside the page: F6 and Alt+D (address bar), F11 (full screen).
   const PLAIN_KEYS = { F6: "f6", F11: "f11" };
+  const pushKey = (key) => {
+    events.push({ action: "key", key, selection: "", linkUrl: "", imageUrl: "", hasVideo: false, isYouTube: false, url: location.href, title: D.title, videoTime: null, at: Date.now() });
+    if (events.length > 20) events.shift();
+  };
   addEventListener("keydown", (e) => {
     const plain = !e.ctrlKey && !e.metaKey && !e.shiftKey && (e.altKey ? ((e.key || "").toLowerCase() === "d" ? "alt+d" : "") : (PLAIN_KEYS[e.key] || ""));
     if (plain) {
@@ -355,8 +359,17 @@
       events.push({ action: "key", key: plain, selection: "", linkUrl: "", imageUrl: "", hasVideo: false, isYouTube: false, url: location.href, title: D.title, videoTime: null, at: Date.now() });
       return;
     }
+    // F3 and Shift+F3: the next and previous match while Lens's find bar is open (Chrome's keys).
+    if (e.key === "F3" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      e.stopPropagation();
+      pushKey(e.shiftKey ? "shift+f3" : "f3");
+      return;
+    }
     if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
     const combo = `ctrl+${e.shiftKey ? "shift+" : ""}${(e.key || "").toLowerCase()}`;
+    // Ctrl+P prints here and now (WebView2 shows its print preview); Lens doesn't need to hear it.
+    if (combo === "ctrl+p") { e.preventDefault(); e.stopPropagation(); setTimeout(() => W.print(), 0); return; }
     if (!LENS_KEYS[combo]) return;
     e.preventDefault();
     e.stopPropagation();
@@ -565,6 +578,34 @@
     }
     return { ok: true };
   }
+  // What "Copy link to highlight" needs: the words around the selection inside its own block (a
+  // text fragment's prefix and suffix must sit in the same block as the words) and the page's
+  // visible text, so page_menu.js can add just enough context to make the link unique.
+  function fragmentFacts(range, selection) {
+    const out = { url: location.href, text: selection, before: "", after: "", page: "" };
+    if (!range) return out;
+    const blockOf = (node) => {
+      for (let e = node.nodeType === 1 ? node : node.parentElement; e && e !== D.body; e = e.parentElement) {
+        if (!/^(inline|inline-block|contents)$/.test(getComputedStyle(e).display)) return e;
+      }
+      return D.body;
+    };
+    try {
+      out.text = String(range.toString() || selection);
+      const b1 = blockOf(range.startContainer);
+      const pre = D.createRange();
+      pre.selectNodeContents(b1);
+      pre.setEnd(range.startContainer, range.startOffset);
+      out.before = pre.toString().slice(-300);
+      const b2 = blockOf(range.endContainer);
+      const post = D.createRange();
+      post.selectNodeContents(b2);
+      post.setStart(range.endContainer, range.endOffset);
+      out.after = post.toString().slice(0, 300);
+    } catch (_) {}
+    out.page = D.body ? clip(D.body.innerText || "", 400000) : "";
+    return out;
+  }
   function runRow(r, ctx) {
     const c = menuCtx || {};
     const vid = c.vid;
@@ -583,6 +624,11 @@
       case "copy_link": copyText(ctx.link.url); return;
       case "copy_image_url": copyText(ctx.image.src); return;
       case "copy_page_link": copyText(location.href); return;
+      case "copy_link_highlight": {
+        const f = PM && PM.textFragment(fragmentFacts(c.range, ctx.selection));
+        if (f) { copyText(f.url); pushEvent({ action: "copied_highlight", linkUrl: f.url }); }
+        return;
+      }
       case "print": setTimeout(() => W.print(), 0); return;
       case "video_play": if (vid) { if (vid.paused) vid.play().catch(() => {}); else vid.pause(); } return;
       case "video_mute": if (vid) vid.muted = !vid.muted; return;
@@ -745,6 +791,10 @@
     "arrow-left": '<path d="M19 12H5M12 19l-7-7 7-7"/>',
     "arrow-right": '<path d="M5 12h14M12 5l7 7-7 7"/>',
     reload: '<path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/>',
+    // Lucide highlighter, columns-2 and qr-code (docs/plans/find-and-share.md).
+    highlight: '<path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/>',
+    split: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 3v18"/>',
+    qr: '<rect x="3" y="3" width="5" height="5" rx="1"/><rect x="16" y="3" width="5" height="5" rx="1"/><rect x="3" y="16" width="5" height="5" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3M21 21v.01M12 7v3a2 2 0 0 1-2 2H7M3 12h.01M12 3h.01M12 16v.01M16 12h1M21 12v.01M12 21v-1"/>',
     printer: '<path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8" rx="1"/>',
   };
   const icon = (n) => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n] || IC.sparkles}</svg>`;
@@ -1159,11 +1209,167 @@
   addEventListener("resize", () => closeMenu());
   addEventListener("scroll", () => closeMenu(), { passive: true });
 
-  function find(text, back) {
-    if (!text) return { ok: true, found: false };
-    const found = W.find ? W.find(String(text), false, !!back, true, false, false, false) : false;
-    const total = D.body ? (D.body.innerText.toLowerCase().split(String(text).toLowerCase()).length - 1) : 0;
-    return { ok: true, found, total };
+  // ---- Find in page (page_find.js is the matcher; docs/plans/find-and-share.md) ----
+  // Every match is painted with the CSS Custom Highlight API (::highlight), so nothing is added
+  // to the page's DOM and React pages never notice. The current match is a second, stronger
+  // highlight and is scrolled into view. The text is walked again only when the query, the case
+  // or the page changed.
+  const PF = W.LensPageFind || null;
+  const HL = typeof CSS !== "undefined" && CSS.highlights && typeof W.Highlight === "function";
+  const findState = { q: "", matchCase: false, ranges: [], index: -1, capped: false, stale: true };
+  let findStyle = null;
+  let findWatch = null;
+  const SKIP_TEXT = /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|TEXTAREA|SELECT|OPTION|SVG|CANVAS|IFRAME|OBJECT|HEAD|TITLE|LENS-MENU)$/;
+  const INLINE = /^(inline|inline-block|inline-flex|inline-grid|contents|ruby|ruby-text)$/;
+  function findStyles() {
+    if (findStyle && findStyle.isConnected) return;
+    findStyle = natCreate.call(D, "style");
+    // Chrome's own find colours, so the page reads the same in Lens.
+    textSetter.call(findStyle, "::highlight(lens-find){background-color:rgba(255,213,0,.55);color:inherit}::highlight(lens-find-current){background-color:#ff9632;color:#000}");
+    if (D.documentElement) natAppend.call(D.documentElement, findStyle);
+  }
+  function findWalk() {
+    // Text nodes in reading order, null where a block starts or ends, hidden ones left out.
+    const chunks = [];
+    const nodes = [];
+    if (!D.body) return { chunks, nodes };
+    const shown = new Map();
+    const isShown = (el) => {
+      if (shown.has(el)) return shown.get(el);
+      let ok = true;
+      if (el.checkVisibility) ok = el.checkVisibility({ checkVisibilityCSS: true });
+      else { const cs = getComputedStyle(el); ok = cs.display !== "none" && cs.visibility !== "hidden"; }
+      shown.set(el, ok);
+      return ok;
+    };
+    const blockOf = (el) => {
+      for (let e = el; e && e !== D.body; e = e.parentElement) {
+        if (!INLINE.test(getComputedStyle(e).display)) return e;
+      }
+      return D.body;
+    };
+    const tw = D.createTreeWalker(D.body, NodeFilter.SHOW_TEXT, {
+      acceptNode(n) {
+        const p = n.parentElement;
+        if (!p || !n.nodeValue || !/\S/.test(n.nodeValue)) return NodeFilter.FILTER_REJECT;
+        for (let e = p; e && e !== D.body; e = e.parentElement) if (SKIP_TEXT.test(e.tagName.toUpperCase())) return NodeFilter.FILTER_REJECT;
+        return isShown(p) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      },
+    });
+    let block = null;
+    let n;
+    let count = 0;
+    while ((n = tw.nextNode()) && count < 60000) {
+      const b = blockOf(n.parentElement);
+      if (block && b !== block) { chunks.push(null); nodes.push(null); }
+      block = b;
+      chunks.push(n.nodeValue);
+      nodes.push(n);
+      count++;
+    }
+    return { chunks, nodes };
+  }
+  function findPaint() {
+    if (!HL) return;
+    findStyles();
+    CSS.highlights.set("lens-find", new W.Highlight(...findState.ranges));
+    const cur = findState.ranges[findState.index];
+    const h = cur ? new W.Highlight(cur) : new W.Highlight();
+    h.priority = 1;
+    CSS.highlights.set("lens-find-current", h);
+  }
+  function findClear() {
+    if (HL) { CSS.highlights.delete("lens-find"); CSS.highlights.delete("lens-find-current"); }
+    if (findWatch) { findWatch.disconnect(); findWatch = null; }
+    findState.q = ""; findState.ranges = []; findState.index = -1; findState.capped = false; findState.stale = true;
+  }
+  function findReveal(r) {
+    if (!r) return;
+    const box = r.getBoundingClientRect();
+    const inView = box.height > 0 && box.top >= 0 && box.bottom <= innerHeight && box.left >= 0 && box.right <= innerWidth;
+    if (inView) return;
+    const el = r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentElement;
+    // Instant, like every browser's find: a long smooth scroll per keystroke would lag behind.
+    if (el && el.scrollIntoView) el.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+  }
+  function findRun(text) {
+    const { chunks, nodes } = findWalk();
+    const res = PF ? PF.search(chunks, text, { matchCase: findState.matchCase }) : { matches: [], capped: false };
+    const ranges = [];
+    for (const m of res.matches) {
+      try {
+        const r = new Range();
+        r.setStart(nodes[m.start[0]], m.start[1]);
+        r.setEnd(nodes[m.end[0]], m.end[1]);
+        ranges.push(r);
+      } catch (_) {}
+    }
+    findState.ranges = ranges;
+    findState.capped = res.capped;
+    findState.stale = false;
+    // The page changing under an open find bar makes the next step walk the text again.
+    if (!findWatch && D.body && W.MutationObserver) {
+      findWatch = new MutationObserver(() => { findState.stale = true; });
+      findWatch.observe(D.body, { childList: true, subtree: true, characterData: true });
+    }
+  }
+  // The first match at or below the top of the window, so typing doesn't jump back up the page.
+  function findFirstInView() {
+    for (let i = 0; i < findState.ranges.length; i++) {
+      const b = findState.ranges[i].getBoundingClientRect();
+      if (b.bottom >= 0 && (b.width || b.height)) return i;
+    }
+    return findState.ranges.length ? 0 : -1;
+  }
+  /**
+   * c: { text, back, step (move to the next or previous match), matchCase, clear, select }.
+   * Without `step` it refines: walks the text for the new query and picks the first match in view.
+   * `clear` removes every highlight; with `select` the current match is left selected (Ctrl+C copies it).
+   */
+  function find(c) {
+    if (c.clear) {
+      const cur = findState.ranges[findState.index];
+      if (c.select && cur) { try { const s = W.getSelection(); s.removeAllRanges(); s.addRange(cur); } catch (_) {} }
+      findClear();
+      return { ok: true, found: false, total: 0, index: 0 };
+    }
+    const text = clip(String(c.text || ""), 200);
+    const matchCase = !!c.matchCase;
+    if (!text.trim()) { findClear(); return { ok: true, found: false, total: 0, index: 0 }; }
+    const same = text === findState.q && matchCase === findState.matchCase;
+    findState.matchCase = matchCase;
+    if (!HL) {
+      // No highlight API (very old engines): the browser's own find, one match at a time.
+      const found = W.find ? W.find(text, matchCase, !!c.back, true, false, false, false) : false;
+      findState.q = text;
+      return { ok: true, found, total: found ? 1 : 0, index: found ? 1 : 0 };
+    }
+    if (c.step && same && findState.ranges.length) {
+      if (findState.stale) {
+        const was = findState.ranges[findState.index];
+        findRun(text);
+        // Carry on from the match you were on, even though the page changed around it.
+        let near = -1, kept = false;
+        if (was) {
+          for (let i = 0; i < findState.ranges.length; i++) {
+            let cmp;
+            try { cmp = findState.ranges[i].compareBoundaryPoints(Range.START_TO_START, was); } catch (_) { break; }
+            if (cmp >= 0) { near = i; kept = cmp === 0; break; }
+          }
+        }
+        if (near < 0) findState.index = c.back ? 0 : findState.ranges.length - 1;
+        else findState.index = c.back || kept ? near : near - 1;
+      }
+      findState.index = PF.step(findState.index, findState.ranges.length, !!c.back);
+    } else {
+      findState.q = text;
+      findRun(text);
+      findState.index = findFirstInView();
+    }
+    findPaint();
+    findReveal(findState.ranges[findState.index]);
+    const total = findState.ranges.length;
+    return { ok: true, found: total > 0, total, index: total ? findState.index + 1 : 0, capped: findState.capped };
   }
 
   // In-page Lens marks hand their choice to Lens through the same queue as the right-click menu.
@@ -1236,7 +1442,9 @@
     menuStatus: () => ({ on: menuEnabled, open: !!menuHost, ...menuStats }),
     pip: () => { const v = D.querySelector("video"); if (!v || !v.requestPictureInPicture) return { ok: false }; v.requestPictureInPicture().catch(() => {}); return { ok: true }; },
     pipState: () => ({ ok: true, on: !!D.pictureInPictureElement }),
-    find: (c) => find(c.text, c.back),
+    find: (c) => find(c),
+    // Ctrl+P from the frame (the page handles its own Ctrl+P in the key listener above).
+    print: () => { setTimeout(() => W.print(), 0); return { ok: true }; },
     menu: (c) => {
       menuEnabled = !!c.on; aiItems = c.ai !== false; transcriptItems = c.transcripts !== false; if (!menuEnabled) closeMenu();
       if (typeof c.magic === "boolean") { magicOn = c.magic; if (!magicOn) magicCancel(); }

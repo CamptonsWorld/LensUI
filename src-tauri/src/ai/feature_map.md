@@ -22,6 +22,7 @@ What Lens can do, and where people find it. Use these names exactly. Send people
 - Voice: Local dictation and voice commands; push-to-talk on Right Ctrl. Open: Off by default: Settings › Lens Magic › Voice.
 - Lens Snip: Snip any part of the screen, mark it up, copy or save it; can replace Snipping Tool. Open: Ctrl+Alt+X, or a one-key snip you pick (Home, End, Print Screen).
 - Lens Browser: A calm browser that's part of your desktop: Lens home, mini player, site buttons, and Ask Lens about any page. Open: The first Dock pin, the Start menu or the desktop shortcut.
+- Find and share: Find on a page with every match marked, copy a link to a highlight, open a link in split view, a page's QR code, and paste and go. Open: Ctrl+F on a page, or right-click selected text, a link, the page or the address bar.
 - Widgets: A widget drawer, plus desk widgets such as the calendar clock at the top left. Open: Ctrl+Alt+W, or the Dashboard's Widgets.
 - Desktop drawer, Organise: Your desktop items by type or group, and a one-tap tidy with a preview and Undo. Open: The tab on the desktop.
 - Desktop row: Your desktop as one row at the top left: Folders, Apps, Images, Documents, Other. No file moves. Open: Off by default: setup › Make your desktop, the Desktop drawer, or Organise.

@@ -13,7 +13,7 @@ import { isPageMenuEvent, runPageMenu } from "./pageMenu";
 import { applyDither } from "../style/dither";
 import "../style/dither.css";
 import {
-  archived as listArchived, bookmarkToggle, browserState, DEFAULT_APPEARANCE, DEFAULT_BROWSER_AI, DEFAULT_SIDEBAR, SIDEBAR_WIDTH, EVT_BROWSER_DOWNLOADS, EVT_BROWSER_STATE, findInPage, folderAdd,
+  archived as listArchived, bookmarkToggle, browserState, DEFAULT_APPEARANCE, DEFAULT_BROWSER_AI, DEFAULT_SIDEBAR, SIDEBAR_WIDTH, EVT_BROWSER_DOWNLOADS, EVT_BROWSER_STATE, folderAdd, printPage,
   folderToggle, glance, historyNav, historySearch, navigate, notesGet, notesSet, openBackground, pageEvents, pageRead, pageStill, passwordsFill, passwordsFor, passwordsImport, passwordsRemove, pip, reopenClosed, setOverlay,
   browserAccount, pref, settingsSet, setViewport, type BrowserAccount, setZoom, spaceAdd, spaceLock, spaceSet, spaceSwitch, tabActivate, tabClose, tabDuplicate, tabMove, tabMute, tabPin, tabSleep, folderRemove, tidy, unarchive,
   type Appearance, type ArchivedTab, type BrowserAi, type BrowserView, type Download as Dl, type HistoryEntry, type ImportSource, type MenuEvent,
@@ -22,6 +22,9 @@ import {
   split as splitCmd, shield as shieldCmd, shieldAllow, type Shield, importRun,
 } from "./api";
 import { ShieldButton, SplitDivider, SplitDropZone, SplitPill } from "./SplitView";
+import { FindBar, useFinder } from "./FindBar";
+import { openAddressMenu, pasteAndGoKey } from "./addressMenu";
+import { QrPopover } from "./QrPopover";
 import { clampRatio, pairFor, splitOf, splitRects, type Rect } from "./split";
 import { TabStrip } from "./TabStrip";
 import { BrowserSetup, type SetupSeed } from "./BrowserSetup";
@@ -87,6 +90,10 @@ export interface BrowserInitial {
   suggestions?: HistoryEntry[];
   find?: string;
   findTotal?: number;
+  /** Parity: which match is current (1-based). */
+  findIndex?: number;
+  /** Parity: the QR code popover, open on this page. */
+  qr?: { url: string; title: string };
   glanceSummary?: string;
   /** Parity: user names saved for this site (the key button and its list). */
   signins?: string[];
@@ -159,6 +166,7 @@ function forgetLocal(p: SitePermissions, origin: string, kind: PermissionKind | 
 const FRAME_KEYS = new Set([
   "ctrl+l", "ctrl+t", "ctrl+w", "ctrl+f", "ctrl+j", "ctrl+shift+t", "ctrl+d", "ctrl+shift+k", "ctrl+shift+a", "ctrl+tab", "ctrl+shift+tab", "ctrl+h", "ctrl+r",
   "ctrl+shift+s", "ctrl+shift+x", "ctrl+shift+l", "ctrl+shift+r", "ctrl+pageup", "ctrl+pagedown", "ctrl+shift+delete",
+  "ctrl+g", "ctrl+shift+g", "ctrl+p",
   "ctrl+=", "ctrl++", "ctrl+shift++", "ctrl+shift+=", "ctrl+-", "ctrl+shift+_", "ctrl+0", "ctrl+1", "ctrl+2", "ctrl+3", "ctrl+4", "ctrl+5", "ctrl+6", "ctrl+7", "ctrl+8", "ctrl+9",
 ]);
 
@@ -218,8 +226,15 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const [findSignal, setFindSignal] = useState(0);
   const [address, setAddress] = useState(initial?.address ?? "");
   const [editing, setEditing] = useState(!!initial?.address);
-  const [find, setFind] = useState<string | null>(initial?.find ?? null);
-  const [findInfo, setFindInfo] = useState<{ found: boolean; total: number } | null>(initial?.find !== undefined ? { found: (initial.findTotal ?? 0) > 0, total: initial.findTotal ?? 0 } : null);
+  // Find in page (FindBar.tsx; docs/plans/find-and-share.md).
+  const finder = useFinder({ live: !initial, seed: initial?.find !== undefined ? { text: initial.find, total: initial.findTotal, index: initial.findIndex } : undefined, onError: oops("search the page") });
+  const find = finder.query;
+  // "QR code for this page" (QrPopover.tsx): the page hides under it, a still of it stands in.
+  const [qr, setQr] = useState<{ url: string; title: string } | null>(initial?.qr ?? null);
+  const [qrStill, setQrStill] = useState<string | null>(null);
+  // The address box's right-click menu (addressMenu.ts) is drawn below the bar, over the page.
+  const [addrMenu, setAddrMenu] = useState(false);
+  const addrMenuRef = useRef(false);
   const [quick, setQuick] = useState<QuickAsk | null>(null);
   // "Needs your OK", per open chat (a chat keeps running while another one, or a page, is in front).
   const [awaitingBy, setAwaitingBy] = useState<Record<string, number>>({});
@@ -284,6 +299,13 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
 
   const s = view?.state;
   const tab = s?.tabs.find((t) => t.id === s.activeTab) ?? null;
+  // Another tab, or another page in this one: the find bar closes (the old page's highlights went with it).
+  const findOn = useRef(`${tab?.id}|${tab?.url}`);
+  const hideFind = finder.hide;
+  useEffect(() => {
+    const now = `${tab?.id}|${tab?.url}`;
+    if (findOn.current !== now) { findOn.current = now; hideFind(); }
+  }, [tab?.id, tab?.url, hideFind]);
   const url = tab?.url ?? "";
   const urlRef = useRef(url);
   urlRef.current = url;
@@ -367,7 +389,6 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     onCopied: (text) => flash(`Copied ${text}`),
   });
   const rows = omni.rows;
-  const findRef = useEnter<HTMLDivElement>(find !== null);
   const tabLive = !!tab && !!view?.live.includes(tab.id);
   // Parity scenes keep their settings in this frame (saveSettings below), so a view from the stand-in
   // core keeps the look picked here; a scene with no stand-in for a command answers nothing.
@@ -610,10 +631,17 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // First open (or "Run setup again" in Settings): the setup covers the frame until Done or Skip.
   const [setupDismissed, setSetupDismissed] = useState(false);
   const setupOpen = !setupDismissed && (live ? !!view && view.state.settings.setupSeen === false : !!initial?.setup);
-  const overlay = peek || !!ctx?.cover || !!store || inSettings || !!magicAsk || setupOpen || !!dragTab || stripPop || rows.length > 0 || crashed || startOpen || !!nav.error || !!reader || inChat || inSheet || awaiting > 0 || (sideOpen && sidePrefs.mode === "stack" && (stackPop || !!proposal));
+  const overlay = peek || !!qr || addrMenu || !!ctx?.cover || !!store || inSettings || !!magicAsk || setupOpen || !!dragTab || stripPop || rows.length > 0 || crashed || startOpen || !!nav.error || !!reader || inChat || inSheet || awaiting > 0 || (sideOpen && sidePrefs.mode === "stack" && (stackPop || !!proposal));
   useEffect(() => {
     if (live) void setOverlay(overlay).catch(quiet);
   }, [overlay, live]);
+  // The QR code pop-out floats over the page, so a still of the page stands in while it shows.
+  useEffect(() => {
+    if (!qr || !live) { setQrStill(null); return; }
+    let on = true;
+    void pageStill().then((v) => { if (on) setQrStill(v); }).catch(quiet);
+    return () => { on = false; };
+  }, [qr, live]);
 
   useEffect(() => {
     if (!live) return;
@@ -819,7 +847,18 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           void apply(reopenClosed());
           break;
         case "ctrl+f":
-          setFind("");
+          finder.open();
+          break;
+        case "f3":
+        case "ctrl+g":
+          finder.step(false);
+          break;
+        case "shift+f3":
+        case "ctrl+shift+g":
+          finder.step(true);
+          break;
+        case "ctrl+p":
+          if (tab && live) void printPage().catch(oops("print this page"));
           break;
         case "ctrl+d":
           void bookmarkToggle().then((on) => flash(on ? "Bookmarked" : "Bookmark removed")).catch(oops("change the bookmark"));
@@ -854,7 +893,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         }
       }
     },
-    [tab, apply, aiOn, s, startOpen, nav.loading, zoomTo, reload, reader, magicAsk, openAddress]
+    [tab, apply, aiOn, s, startOpen, nav.loading, zoomTo, reload, reader, magicAsk, openAddress, finder, live]
   );
 
   // Magic snip (hold the right button on a page, drag over anything): run the person's choice.
@@ -945,7 +984,18 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       // The right-click menu's rows that need Lens (pageMenu.ts, docs/plans/context-menu.md).
       if (isPageMenuEvent(ev)) {
         const openTab = (u: string) => void navigate(u, true).then((r) => r.view && setView(r.view)).catch((e) => flash(String(e)));
-        return void runPageMenu(ev, { openTab, flash, shelfAdd, searchUrl: s?.settings.searchUrl });
+        // Open link in split view: a new tab in the background, then beside this one (split.ts).
+        const openSplit = (u: string) => {
+          if (!tab || !s) return openTab(u);
+          const had = new Set(s.tabs.map((t) => t.id));
+          void openBackground(u)
+            .then((v) => {
+              const fresh = v.state.tabs.find((t) => !had.has(t.id));
+              return fresh ? apply(splitCmd("with", { tab: tab.id, other: fresh.id })) : setView(v);
+            })
+            .catch((e) => flash(String(e)));
+        };
+        return void runPageMenu(ev, { openTab, openSplit, showQr: (u, title) => setQr({ url: u, title }), flash, shelfAdd, searchUrl: s?.settings.searchUrl });
       }
       // Site buttons on YouTube, X and Reddit, and the marks' "Download video" (siteActions.ts).
       if (isSiteAction(ev)) {
@@ -1015,7 +1065,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           return;
       }
     },
-    [combo, openGlance, aiOn, ai.transcripts, runMagic, s?.settings.searchUrl]
+    [combo, openGlance, aiOn, ai.transcripts, runMagic, s, tab, apply]
   );
 
   // Collect Lens right-click choices and shortcuts from the active page. Repeated failures from a
@@ -1050,6 +1100,10 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       if (e.key === "F6" || e.key === "F11") {
         e.preventDefault();
         return combo(e.key.toLowerCase());
+      }
+      if (e.key === "F3" && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        e.preventDefault();
+        return combo(e.shiftKey ? "shift+f3" : "f3");
       }
       if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === "d" || e.key === "D")) {
         e.preventDefault();
@@ -1153,7 +1207,6 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // Finished since the Downloads list was last opened: the foot shows its key only for these.
   const unseenDone = downloads.filter((d) => d.state !== "downloading" && d.startedMs > dlSeen).length;
   const zoomPct = Math.round((tab?.zoom ?? 1) * 100);
-  const findStep = (back: boolean) => find && void findInPage(find, back).then(setFindInfo).catch(oops("search the page"));
   // The new tab page is up: the address bar is empty, like Chrome's, not the hidden tab's address.
   const blankAddr = showStart && !inSettings && !store;
   const crumbs = blankAddr ? [] : breadcrumb(url);
@@ -1193,7 +1246,19 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           <Search size={14} className="lb-dim" />
           <input
             {...omni.inputProps}
-            onBlur={() => window.setTimeout(() => { searchNewRef.current = false; setEditing(false); }, 120)}
+            onKeyDown={(e) => { if (!pasteAndGoKey(e, (t) => void go(t))) omni.inputProps.onKeyDown?.(e); }}
+            onContextMenu={(e) =>
+              openAddressMenu(e, {
+                go: (t) => void go(t),
+                onOpen: (on) => {
+                  addrMenuRef.current = on;
+                  setAddrMenu(on);
+                  // Closed by a click elsewhere: stop editing, as a blur would have.
+                  if (!on) window.setTimeout(() => { if (!addrMenuRef.current && document.activeElement !== addrRef.current) { searchNewRef.current = false; setEditing(false); } }, 150);
+                },
+              })
+            }
+            onBlur={() => window.setTimeout(() => { if (addrMenuRef.current) return; searchNewRef.current = false; setEditing(false); }, 120)}
             placeholder={aiOn && ai.askInAddressBar ? "Search, enter an address, or start with ask" : "Search or enter an address"}
             aria-label="Address"
             aria-controls="lb-suggest"
@@ -1558,37 +1623,11 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
 
         {(horizontal || tabRow) && geo.rows[1] === "strip" ? strip : null}
 
-        {find !== null ? (
-          <div className="lb-find" ref={findRef} role="search">
-            <Search size={14} className="lb-dim" />
-            <input
-              autoFocus
-              value={find}
-              placeholder="Find on page"
-              aria-label="Find on page"
-              onChange={(e) => { setFind(e.target.value); void findInPage(e.target.value).then(setFindInfo).catch(oops("search the page")); }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") findStep(e.shiftKey);
-                if (e.key === "Escape") { setFind(null); setFindInfo(null); }
-              }}
-            />
-            {find && findInfo && findInfo.total === 0 ? (
-              <>
-                <span className="lb-mono lb-dim">no matches</span>
-                {aiOn ? (
-                  <button data-weight="light" className="lb-chip" onClick={() => { setPanel("ask"); setQuick({ prompt: `This page doesn't contain the words "${find}". Answer what I'm looking for from the page: ${find}`, url, page: true }); }}>
-                    <Sparkles size={12} /> Ask about this page <Key k="⏎" />
-                  </button>
-                ) : null}
-              </>
-            ) : (
-              <span className="lb-mono lb-dim" aria-live="polite">{find && findInfo ? `${findInfo.total} found` : ""}</span>
-            )}
-            <button data-weight="medium" className="lb-icon-btn sm" aria-label="Previous match" disabled={!find || !findInfo?.total} onClick={() => findStep(true)}><ChevronUp size={13} /></button>
-            <button data-weight="medium" className="lb-icon-btn sm" aria-label="Next match" disabled={!find || !findInfo?.total} onClick={() => findStep(false)}><ChevronDown size={13} /></button>
-            <button data-weight="medium" className="lb-icon-btn sm" aria-label="Close find" onClick={() => { setFind(null); setFindInfo(null); }}><X size={12} /></button>
-          </div>
-        ) : null}
+        <FindBar
+          finder={finder}
+          aiOn={aiOn}
+          onAsk={(q) => { setPanel("ask"); setQuick({ prompt: `This page doesn't contain the words "${q}". Answer what I'm looking for from the page: ${q}`, url, page: true }); }}
+        />
 
         {view.glance ? (
           <div className="lb-glance-bar">
@@ -1622,7 +1661,13 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         ) : null}
 
         <div className="lb-page" ref={pageRef}>
-          {peek && peekStill ? <img className="lb-peek-still" src={peekStill} alt="" aria-hidden draggable={false} /> : !peek && rows.length > 0 && addrStill ? <img className="lb-peek-still" src={addrStill} alt="" aria-hidden draggable={false} /> : null}
+          {qr ? (
+            <>
+              {qrStill ? <img className="lb-peek-still" src={qrStill} alt="" aria-hidden draggable={false} /> : null}
+              <QrPopover url={qr.url} title={qr.title} live={live} flash={flash} onClose={() => setQr(null)} />
+            </>
+          ) : null}
+          {peek && peekStill ? <img className="lb-peek-still" src={peekStill} alt="" aria-hidden draggable={false} /> : !peek && (rows.length > 0 || addrMenu) && addrStill ? <img className="lb-peek-still" src={addrStill} alt="" aria-hidden draggable={false} /> : null}
           {store ? (
             <section className="lb-store" aria-label="Lens Store">
               <StoreBoundary onBack={() => setStore(null)}>
