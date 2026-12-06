@@ -13,6 +13,11 @@ export const GUIDE_ANCHORS: Record<string, string> = {
   browser: "Browser frame (Lens Browser window, or the extension side panel)",
   guide: "The Guide drawer",
   "settings.help": "The Control Center's ? button that opens the Guide",
+  "dashboard.ask": "Ask Lens on the Dashboard's Home",
+  "dashboard.widgets": "The Dashboard's Widgets section",
+  "dashboard.apps": "The Dashboard's Apps section",
+  "dashboard.rail": "The Dashboard's left rail: Home, Apps, Widgets, Lens Store",
+  "dashboard.foot": "Lens Browser and Settings at the foot of the Dashboard's rail",
 };
 
 /** `settings.nav.<tab>` anchors on each Control Center nav button (one snippet attribute). */

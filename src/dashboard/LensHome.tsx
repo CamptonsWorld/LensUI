@@ -136,7 +136,7 @@ export const LensHome: React.FC<LensHomeProps> = (p) => {
 
   return (
     <div className="lnh" data-section={p.section}>
-      <nav className="lnh-rail" aria-label="Dashboard">
+      <nav className="lnh-rail" aria-label="Dashboard" data-guide-id="dashboard.rail">
         <div className="lnh-brand">
           <LensMark size={36} className="lnh-orb" />
           <span className="lnh-word">Lens</span>
@@ -183,7 +183,7 @@ export const LensHome: React.FC<LensHomeProps> = (p) => {
           </div>
         )}
 
-        <div className="lnh-foot">
+        <div className="lnh-foot" data-guide-id="dashboard.foot">
           <button type="button" className="lnh-tab" data-weight="medium" onClick={p.onBrowser}>
             <Globe size={17} strokeWidth={2.3} aria-hidden={true} />
             <span>Lens Browser</span>
@@ -216,7 +216,7 @@ export const LensHome: React.FC<LensHomeProps> = (p) => {
                   <ContextStrip items={p.strip ?? []} />
                 </div>
               </div>
-              <button type="button" className="lens-pill-input lnh-ask mdh-ask" onClick={p.onAsk} aria-label="Ask Lens">
+              <button type="button" className="lens-pill-input lnh-ask mdh-ask" data-guide-id="dashboard.ask" onClick={p.onAsk} aria-label="Ask Lens">
                 <Search size={16} strokeWidth={2.4} aria-hidden="true" />
                 <span className="lnh-ask-text">Ask Lens anything</span>
                 <span className="lnh-ask-go" aria-hidden="true">
@@ -225,13 +225,13 @@ export const LensHome: React.FC<LensHomeProps> = (p) => {
               </button>
             </header>
 
-            <section className="lnh-section" aria-labelledby="lnh-h-widgets" data-enter="">
+            <section className="lnh-section" aria-labelledby="lnh-h-widgets" data-enter="" data-guide-id="dashboard.widgets">
               <Head id="lnh-h-widgets" title="Widgets">{addWidgets}</Head>
               <WidgetGrid preview={p.preview} />
               {p.pluginWidgets && <div className="lnh-plugins">{p.pluginWidgets}</div>}
             </section>
 
-            <section className="lnh-section lnh-card lnh-apps-card" aria-labelledby="lnh-h-apps" data-enter="">
+            <section className="lnh-section lnh-card lnh-apps-card" aria-labelledby="lnh-h-apps" data-enter="" data-guide-id="dashboard.apps">
               <Head id="lnh-h-apps" title="Apps">
                 {p.apps.length > HOME_APPS_SHOWN && (
                   <button type="button" className="lens-raised is-small" data-weight="light" onClick={() => go("apps")}>

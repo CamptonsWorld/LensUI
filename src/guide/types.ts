@@ -11,11 +11,12 @@ export type GuideKind =
   | "command"
   | "hotkey"
   | "doc"
-  | "lesson";
+  | "lesson"
+  | "feature";
 
 /** Where "Show me" goes. Every target comes from the index, never from a model. */
 export interface GuideTarget {
-  surface: "settings" | "command" | "mini" | "dock" | "topbar" | "palette" | "browser" | "guide" | "doc" | "lesson" | "wallpaper";
+  surface: "settings" | "command" | "mini" | "dock" | "topbar" | "palette" | "browser" | "guide" | "doc" | "lesson" | "wallpaper" | "dashboard";
   tab?: string;
   card?: string;
   label?: string;
@@ -59,6 +60,8 @@ export interface Lesson {
   order: number;
   requires: string | null;
   requiresNote: string | null;
+  /** Played as a spotlight tour in this surface (guide/*.md `tour:`), or null for a lesson. */
+  tour?: string | null;
   steps: LessonStep[];
   source: string;
 }

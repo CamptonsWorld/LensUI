@@ -410,3 +410,16 @@ html:has(.lnh-window) #root {
 @media (prefers-reduced-motion: reduce) {
   .lnh-window[data-flying="1"] .lnh { animation: none; }
 }
+
+/* First-time offer of the Dashboard tour (docs/plans/guide-and-tutorial.md): bottom right, out of
+   the way of the rail and Ask Lens. Closes for good with ×, Take the tour or Hide all tips. */
+.lnh-tour-hint {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  width: min(300px, calc(100vw - 48px));
+  z-index: 5;
+}
+.lnh-tour-hint .lens-hint {
+  background: var(--lnh-card, #1a1a1f);
+}
