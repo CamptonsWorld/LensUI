@@ -151,6 +151,17 @@ details (secrets masked), money/irreversibility lines found on the page ("$25 pe
 no-show fee"), Deny, and a hold-to-approve button (900 ms; Enter or Space held also works). The
 tab gets an "approve" pill and the top bar an "Approve N actions" pill until you decide.
 
+## Chat with your tabs
+
+Lens chat answers about more than the page in front of you (plan: [plans/dia-parity.md](plans/dia-parity.md)).
+
+- **`@` adds things to an ask:** any open tab in this space, a text file from this PC (the paperclip: .txt, .md, .csv, .json, .html), or **History** (pages you've visited, titles and addresses only). The open page is added for you; press its × to leave it out. A sleeping tab stays asleep and sends only its title and address.
+- **`/` runs a skill:** Summarise, Compare tabs, Explain, Key facts, To-dos, Draft a reply, Translate, Organise tabs and Export tabs. **New skill** saves an ask you use often under its own name. Compare tabs and Organise tabs use every open tab when you haven't added any.
+- **Organise tabs** shows the folders first; nothing moves until you press Make folders. **Export tabs** writes this space's tabs as a Markdown list, with no AI.
+- **Notes for Lens:** say "Remember that I'm vegetarian", or open /notes. Lens keeps your notes in mind in every chat here. You write every note; Lens doesn't learn from what you browse. Notes and skills stay on this PC.
+- **Ask while it answers:** a new message waits its turn; **Send now** stops the answer and sends it.
+- Questions get an answer with the conversation so far; a task on the open page still runs in Lens's timeline with its approval cards. Answers show tables and save as Markdown into Downloads.
+
 ## Site permissions
 
 Camera, microphone, location, notifications, reading the clipboard and several downloads at once.

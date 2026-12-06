@@ -419,9 +419,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     }
     setProposal(plan);
   };
-  const applyPlan = async () => {
-    const plan = proposal;
-    setProposal(null);
+  const applyPlan = async (from?: TabProposal) => {
+    const plan = from ?? proposal;
+    if (!from) setProposal(null);
     if (!plan || !s) return;
     if (!live) return flash(`Applied: ${plan.title}`);
     let cur = s;
@@ -1273,6 +1273,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               floatOk={!front}
               onItems={(items) => { if (live) setChats((list) => upsertChat(list, id, items)); }}
               engine={ai.engine}
+              tabs={s ? s.tabs.filter((x) => x.spaceId === s.activeSpace && !x.archivedMs) : []}
+              folders={s ? s.folders.filter((f) => f.spaceId === s.activeSpace) : []}
+              onApplyTabPlan={(p) => applyPlan(p)}
             />
           </div>
         );
