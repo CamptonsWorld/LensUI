@@ -37,6 +37,10 @@ export interface Tab {
   badge?: string | null;
   archivedMs?: number | null;
   busy?: boolean;
+  /** A name the person gave the tab (Rename tab); missing or null shows the page's title. */
+  customTitle?: string | null;
+  /** The tab's volume in percent, 0–300 (missing = 100). */
+  volume?: number;
 }
 
 export interface Bookmark {
@@ -430,6 +434,23 @@ export const tabPin = (id: string, on: boolean) => invoke<BrowserView>("browser_
 export const tabMute = (id: string, on: boolean) => invoke<BrowserView>("browser_tab_mute", { id, on });
 export const tabSleep = (id: string) => invoke<BrowserView>("browser_tab_sleep", { id });
 export const tabDuplicate = (id: string) => invoke<BrowserView>("browser_tab_duplicate", { id });
+// Tab tools (docs/plans/tab-tools.md).
+/** Rename tab; an empty name (or null) shows the page's own title again. */
+export const tabRename = (id: string, name: string | null) => invoke<BrowserView>("browser_tab_rename", { id, name });
+/** Reloads one tab; false when it's asleep (it stays asleep). */
+export const tabReload = (id: string) => invoke<boolean>("browser_tab_reload", { id });
+/** The tab's volume, 0–300 %. */
+export const tabVolume = (id: string, volume: number) => invoke<BrowserView>("browser_tab_volume", { id, volume });
+export const tabsToSpace = (ids: string[], space: string) => invoke<BrowserView>("browser_tabs_to_space", { ids, space });
+/** Bookmarks the tabs' pages; resolves to how many were new. */
+export const tabsBookmark = (ids: string[]) => invoke<number>("browser_tabs_bookmark", { ids });
+/** "Save as a folder and close": a new folder of archived tabs, in one step. */
+export const tabsSaveFolder = (ids: string[], name: string) => invoke<{ view: BrowserView; folder: string; saved: number }>("browser_tabs_save_folder", { ids, name });
+/** Brings a saved folder's tabs back into the pane, asleep. */
+export const folderReopen = (id: string) => invoke<BrowserView>("browser_folder_reopen", { id });
+/** Read aloud's page side (src-tauri/src/browser/page_agent.js readPrep / readMark / readClear). */
+export const readAloudPage = <T = unknown>(op: "readPrep" | "readMark" | "readClear", o: { tab?: string; block?: number; start?: number; end?: number } = {}) =>
+  invoke<T>("browser_read_aloud", { op, tab: o.tab ?? null, block: o.block ?? null, start: o.start ?? null, end: o.end ?? null });
 export const historyNav = (action: "back" | "forward" | "reload" | "stop") => invoke<void>("browser_history_nav", { action });
 export const setZoom = (zoom: number) => invoke<number>("browser_zoom", { zoom });
 export const findInPage = (text: string, back = false) => invoke<{ found: boolean; total: number }>("browser_find", { text, back });

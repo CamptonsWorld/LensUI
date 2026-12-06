@@ -123,6 +123,7 @@ src/browser/ImportPanel.tsx
 src/browser/LensLogo.tsx
 src/browser/Lists.tsx
 src/browser/Pages.tsx
+src/browser/ReadAloudBar.tsx
 src/browser/ResultCards.tsx
 src/browser/Sidebar.tsx
 src/browser/SitePermissions.tsx

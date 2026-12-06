@@ -19251,6 +19251,36 @@
    "source": "guide/features.json"
   },
   {
+   "id": "feature.browser-tab-tools",
+   "kind": "feature",
+   "title": "Tab tools in Lens Browser",
+   "text": "Pick several tabs with Ctrl or Shift, rename a tab, save tabs as a folder, reload every few minutes, and set a tab's volume up to 300 %. Right-click a tab in the left pane or the tab row. Ctrl+click or Shift+click to pick several.",
+   "path": [
+    "Lens",
+    "Tab tools in Lens Browser"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/plans/tab-tools.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.browser-read-aloud",
+   "kind": "feature",
+   "title": "Read aloud in Lens Browser",
+   "text": "Lens reads the page or reader view out loud, lights the sentence, and lets you pause, change speed and pick a Windows voice. Right-click the open tab, then Read aloud. Or Ctrl+Shift+U, or Read aloud in the reader view.",
+   "path": [
+    "Lens",
+    "Read aloud in Lens Browser"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/plans/tab-tools.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
    "id": "feature.widgets",
    "kind": "feature",
    "title": "Widgets",
