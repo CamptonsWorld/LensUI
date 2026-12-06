@@ -788,12 +788,13 @@ pub async fn browser_page(op: String, tab: Option<String>) -> Result<Value, Stri
 
 /// Language learning (docs/plans/language-learning.md): hands a page a translation Lens Magic made
 /// (`reply`: { id, texts } or { id, error }) or a page action ("translate", "original"). Only those
-/// two keys go through, sized down, to the tab that asked (or the open one).
+/// two keys go through, sized down, to the tab that asked (or the open one), with the key the page
+/// agent needs to believe it came from Lens.
 #[tauri::command]
 pub async fn browser_learn(tab: Option<String>, reply: Option<Value>, act: Option<String>) -> Result<(), String> {
     blocking(move || {
         let (_, view) = host::view_for(tab.as_deref())?;
-        let mut op = json!({ "op": "learn" });
+        let mut op = json!({ "op": "learn", "key": crate::browser::learn::page_key() });
         if let Some(r) = reply {
             if r.to_string().len() > 200_000 {
                 return Err("That translation is too long for one page update.".into());

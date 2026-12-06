@@ -3,13 +3,19 @@
 // this file checks each one and acts: translate with Lens Magic, save a word, mark one known, stop
 // offering a language. Everything it keeps lives in Settings › Languages (prefs `learn`).
 import type { LearnPrefs, MenuEvent, SavedWord } from "./api";
+import { quiet } from "../ui/oops";
 
 export const LEARN_KINDS = ["learn_translate", "learn_save", "learn_known", "learn_never"] as const;
 export type LearnKind = (typeof LEARN_KINDS)[number];
 
 export const isLearnEvent = (ev: MenuEvent): ev is MenuEvent & { action: LearnKind } => (LEARN_KINDS as readonly string[]).includes(ev.action);
 
-const CODE = /^[a-z]{2}$/;
+// A page can be in any language ("ru", "fil"); words are only learnt in the ones Lens teaches.
+const CODE = /^[a-z]{2,3}$/;
+const LANG_NAMES: Record<string, string> = { es: "Spanish", fr: "French", de: "German", it: "Italian", pt: "Portuguese", nl: "Dutch", pl: "Polish", tr: "Turkish", ja: "Japanese", ko: "Korean", zh: "Chinese" };
+const learns = (lang: string) => Object.prototype.hasOwnProperty.call(LANG_NAMES, lang);
+/** What one request may carry in all, the same cap the page's queue has. */
+export const ASK_CHARS = 20000;
 const clipStr = (v: unknown, n: number) => (typeof v === "string" ? v.slice(0, n) : "");
 
 export interface TranslateAsk {
@@ -19,7 +25,7 @@ export interface TranslateAsk {
   texts: string[];
 }
 
-/** The page's request, checked: a short id, language codes, at most 40 strings of 6000 characters. */
+/** The page's request, checked: a short id, language codes, at most 40 strings and 20,000 characters in all. */
 export function readTranslate(selection: string): TranslateAsk | null {
   let v: Record<string, unknown>;
   try {
@@ -28,11 +34,12 @@ export function readTranslate(selection: string): TranslateAsk | null {
     return null;
   }
   const id = clipStr(v.id, 24);
-  const to = clipStr(v.to, 3);
-  const from = clipStr(v.from, 3);
+  const to = clipStr(v.to, 4);
+  const from = clipStr(v.from, 4);
   if (!/^t\d{1,9}$/.test(id) || !CODE.test(to) || (from && !CODE.test(from))) return null;
   if (!Array.isArray(v.texts) || !v.texts.length || v.texts.length > 40) return null;
   const texts = v.texts.map((t) => clipStr(t, 6000));
+  if (texts.reduce((n, t) => n + t.length, 0) > ASK_CHARS) return null;
   return { id, from, to, texts };
 }
 
@@ -42,9 +49,9 @@ export function readSave(selection: string, now: number): SavedWord | null {
     const v = JSON.parse(selection) as Record<string, unknown>;
     const word = clipStr(v.word, 80).toLowerCase().trim();
     const tr = clipStr(v.tr, 120).trim();
-    const lang = clipStr(v.lang, 3);
+    const lang = clipStr(v.lang, 4);
     const url = /^https?:\/\//i.test(clipStr(v.url, 2048)) ? clipStr(v.url, 2048) : "";
-    if (!word || !tr || !CODE.test(lang)) return null;
+    if (!word || !tr || !learns(lang) || !/^[\p{L}' -]+$/u.test(word)) return null;
     return { word, tr, lang, url, at: now };
   } catch {
     return null;
@@ -56,15 +63,34 @@ export function readKnown(selection: string): string | null {
   try {
     const v = JSON.parse(selection) as Record<string, unknown>;
     const word = clipStr(v.word, 60).toLowerCase().trim();
-    const lang = clipStr(v.lang, 3);
-    return word && CODE.test(lang) && /^[\p{L}' -]+$/u.test(word) ? `${lang}:${word}` : null;
+    const lang = clipStr(v.lang, 4);
+    return word && learns(lang) && /^[\p{L}' -]+$/u.test(word) ? `${lang}:${word}` : null;
   } catch {
     return null;
   }
 }
 
-/** The settings after one page request (null when nothing changes). Pure. */
+/** "fr" -> "French", for any language the engine can name. */
+export function languageName(code: string): string {
+  if (learns(code)) return LANG_NAMES[code];
+  if (code === "en") return "English";
+  try {
+    const n = new Intl.DisplayNames(["en"], { type: "language" }).of(code);
+    if (n && n.toLowerCase() !== code) return n;
+  } catch {
+    // not a tag the engine knows
+  }
+  return "";
+}
+
+/**
+ * The settings after one page request (null when nothing changes). Pure. Words are only kept
+ * while learning is on, and a language is only dropped while pages are offered translation: a
+ * request that could not have come from Lens's own card or note changes nothing.
+ */
 export function nextLearn(cur: LearnPrefs, ev: MenuEvent, now: number): LearnPrefs | null {
+  if ((ev.action === "learn_save" || ev.action === "learn_known") && !cur.on) return null;
+  if (ev.action === "learn_never" && cur.translate === "off") return null;
   if (ev.action === "learn_save") {
     const w = readSave(ev.selection, now);
     if (!w || cur.saved.some((x) => x.lang === w.lang && x.word === w.word)) return null;
@@ -77,9 +103,9 @@ export function nextLearn(cur: LearnPrefs, ev: MenuEvent, now: number): LearnPre
   }
   if (ev.action === "learn_never") {
     try {
-      const lang = clipStr((JSON.parse(ev.selection) as Record<string, unknown>).lang, 3);
+      const lang = clipStr((JSON.parse(ev.selection) as Record<string, unknown>).lang, 4);
       if (!CODE.test(lang) || cur.neverLangs.includes(lang)) return null;
-      return { ...cur, neverLangs: [...cur.neverLangs, lang] };
+      return { ...cur, neverLangs: [...cur.neverLangs, lang].slice(-100) };
     } catch {
       return null;
     }
@@ -109,7 +135,10 @@ export function runLearnEvent(ev: MenuEvent, d: LearnDeps): Promise<void> {
     if (next) {
       d.save(next);
       if (ev.action === "learn_save") d.flash("Saved to your words");
-      if (ev.action === "learn_never") d.flash("Lens won't offer to translate that language again");
+      if (ev.action === "learn_never") {
+        const name = languageName(next.neverLangs[next.neverLangs.length - 1] ?? "");
+        d.flash(name ? `Lens won't offer to translate ${name} pages again` : "Lens won't offer to translate pages in that language again");
+      }
     }
     return Promise.resolve();
   }
@@ -120,17 +149,20 @@ export function runLearnEvent(ev: MenuEvent, d: LearnDeps): Promise<void> {
       let out = d.logic.parseReply(await d.ask(d.logic.prompt(ask.texts, ask.from, ask.to)), ask.texts.length);
       // One retry: small local models sometimes drop a line or add a comment.
       if (!out) out = d.logic.parseReply(await d.ask(d.logic.prompt(ask.texts, ask.from, ask.to)), ask.texts.length);
+      // A reply stays in proportion to what was asked, so one page update never grows without limit.
+      if (out) out = out.map((t, i) => t.slice(0, Math.max(200, ask.texts[i].length * 4)));
       await d.reply(out ? { id: ask.id, texts: out } : { id: ask.id, error: "The translation came back in pieces. Try a larger model in Settings › Lens Magic." });
     } catch (e) {
-      await d.reply({ id: ask.id, error: e instanceof Error ? e.message : String(e) }).catch(() => {});
+      // The tab that asked may be gone by now (closed or moved on): then there is nobody to tell.
+      await d.reply({ id: ask.id, error: e instanceof Error ? e.message : String(e) }).catch(quiet);
     }
   });
-  queue = job.catch(() => {});
+  // The queue only keeps order; each job reports its own failure to its page above.
+  queue = job.catch(quiet);
   return job;
 }
 
 const csvCell = (v: string) => (/[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-const LANG_NAMES: Record<string, string> = { es: "Spanish", fr: "French", de: "German", it: "Italian", pt: "Portuguese", nl: "Dutch", pl: "Polish", tr: "Turkish", ja: "Japanese", ko: "Korean", zh: "Chinese" };
 
 /** Saved words as CSV that Anki, Quizlet and spreadsheets import: word, meaning, language, page. */
 export function learnCsv(saved: SavedWord[]): string {

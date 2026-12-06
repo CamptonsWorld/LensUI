@@ -1036,7 +1036,11 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         const from = learnTab.current;
         return void runLearnEvent(ev, {
           learn: () => pref(settingsRef.current ?? ({} as BrowserSettings), "learn"),
-          save: (learn) => saveRef.current({ learn }),
+          // Two requests can arrive in one pass (Save, then I know it): the second must build on the first.
+          save: (learn) => {
+            if (settingsRef.current) settingsRef.current = { ...settingsRef.current, learn };
+            saveRef.current({ learn });
+          },
           ask: (prompt) => askText(prompt, { reason: "to translate pages" }),
           reply: (r) => learnSend({ tab: from, reply: r }),
           flash,

@@ -4,7 +4,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { isLearnEvent, learnCsv, nextLearn, readKnown, readSave, readTranslate, runLearnEvent, type LearnDeps } from "../browser/learn";
+import { isLearnEvent, languageName, learnCsv, nextLearn, readKnown, readSave, readTranslate, runLearnEvent, type LearnDeps } from "../browser/learn";
 import { LEARN_DEFAULTS, type MenuEvent } from "../browser/api";
 import { learnSite, PANES } from "../browser/settings/panes";
 // @ts-ignore classic scripts; attach globalThis.LensLearn and LensLearnWords
@@ -23,6 +23,19 @@ describe("the starter word list", () => {
     expect(W.langs).toEqual(g.langs);
     for (const row of Object.values(W.words) as unknown[][]) expect(row.length).toBe(g.langs.length + 1);
     expect(Object.keys(W.words).length).toBeGreaterThanOrEqual(120);
+    // Words that are also verbs are all real entries.
+    expect(W.guard).toEqual(g.guard);
+    for (const w of W.guard) expect(W.words[w]).toBeDefined();
+  });
+  test("no entry is empty, and each language's column is in its own script", () => {
+    const latin = /^[\p{Script=Latin}' -]+$/u;
+    const script: Record<string, RegExp> = { ja: /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u30fc]+$/u, ko: /^[\p{Script=Hangul} ]+$/u, zh: /^\p{Script=Han}+$/u };
+    for (const [en, row] of Object.entries(W.words) as [string, unknown[]][]) {
+      W.langs.forEach((lang: string, i: number) => {
+        const tr = String(row[i + 1]);
+        if (!(script[lang] ?? latin).test(tr)) throw new Error(`${en} in ${lang}: ${tr}`);
+      });
+    }
   });
   test("tab scripts stay ASCII", () => {
     for (const f of ["learn_words.js", "learn_logic.js", "learn_page.js"]) expect(/[^\x00-\x7f]/.test(src(f))).toBe(false);
@@ -62,6 +75,26 @@ describe("which words swap", () => {
     expect(got.length).toBeLessThanOrEqual(L.PER_WORD);
     expect(L.pick(L.tokenize(long), { words: W, lang: "es", level: 1, density: "lots", seed: "/c", known: new Set(["es:water"]) })).toEqual([]);
   });
+  const es = (t: string, extra: Record<string, unknown> = {}) => {
+    const toks = L.tokenize(t);
+    // Every listed word that may swap where it stands, whatever the dice say.
+    return toks.filter((x: { word: string }, i: number) => L.lookup(W, x.word, "es", 3) && L.swappable(toks, i, new Set(W.guard))).map((x: { word: string }) => x.word);
+  };
+  test("words that are also verbs swap only where they are nouns", () => {
+    expect(es("Book a demo with us and train your team today.")).toEqual(["today"]);
+    expect(es("I read the book on a train by the water.")).toEqual(["book", "train", "water"]);
+    expect(es("We shop here and they water it, but my friend's book is good.")).toEqual(["book"]);
+  });
+  test("names, web addresses and joined words stay as they are", () => {
+    expect(es("We love Apple products and Red Hat and the Sky News team.")).toEqual([]);
+    expect(es("Red Dead is out. Red is a colour.")).toEqual(["Red"]);
+    expect(es("Today I think the sun is out.")).toEqual(["Today", "sun"]);
+    expect(es("Visit book.com or water@example.com for an e-book or a man-made island.")).toEqual(["island"]);
+    expect(es("The caf\u00e9 sells cr\u00e8me and a r\u00e9sum\u00e9 near the sea.")).toEqual(["sea"]);
+    // A curly apostrophe keeps "dog\u2019s" one word instead of leaving a stray "s".
+    expect(L.tokenize("the dog\u2019s bed").map((t: { word: string }) => t.word)).toEqual(["the", "dog\u2019s", "bed"]);
+    expect(es("She said \u201cwater\u201d and (the sun) twice.")).toEqual(["sun"]);
+  });
   test("capitals follow the English in Latin scripts", () => {
     expect(L.matchCase("Water", "agua", "es")).toBe("Agua");
     expect(L.matchCase("WATER", "agua", "es")).toBe("AGUA");
@@ -85,6 +118,14 @@ describe("what language a page is in", () => {
     expect(L.pageLang("en", "El perro de la casa es muy bueno y los gatos que viven en el barrio.")).toBe("es");
     expect(L.pageLang("fr-CA", "")).toBe("fr");
   });
+  test("a language Lens can't recognise from its words is taken at the page's word", () => {
+    // Catalan shares short words with Spanish; the page says Catalan, so Catalan it is.
+    expect(L.pageLang("ca", "el gos de la casa es molt bo i els gats que viuen en el barri")).toBe("ca");
+    expect(L.langName("ru")).toBe("Russian");
+    expect(L.langName("fr")).toBe("French");
+    expect(languageName("ru")).toBe("Russian");
+    expect(languageName("zz")).toBe("");
+  });
 });
 
 describe("Lens Magic translating", () => {
@@ -94,6 +135,11 @@ describe("Lens Magic translating", () => {
     expect(b.length).toBeGreaterThan(2);
     expect(b.flat().map(([i]: [number]) => i)).toEqual(texts.map((_, i) => i));
     for (const x of b) expect(x.length).toBeLessThanOrEqual(40);
+  });
+  test("a text too long for one ask is left out whole, never cut", () => {
+    const b = L.batches(["short", "x".repeat(L.BATCH_CHARS + 1), "also short"]);
+    expect(b.flat().map(([i]: [number]) => i)).toEqual([0, 2]);
+    expect(b.flat().every(([, t]: [number, string]) => t.length <= L.BATCH_CHARS)).toBe(true);
   });
   test("the prompt names both languages; replies must be an array of the right length", () => {
     const p = L.prompt(["Bonjour", "Merci"], "fr", "en");
@@ -115,16 +161,40 @@ describe("what the frame does with a page's request", () => {
     expect(readTranslate(JSON.stringify({ id: "x1", to: "en", texts: ["a"] }))).toBe(null);
     expect(readTranslate(JSON.stringify({ id: "t1", to: "english", texts: ["a"] }))).toBe(null);
     expect(readTranslate(JSON.stringify({ id: "t1", to: "en", texts: Array(41).fill("a") }))).toBe(null);
+    // Any language a page can be in, and no more text than the page's queue lets through.
+    expect(readTranslate(JSON.stringify({ id: "t123456789", from: "fil", to: "en", texts: ["a"] }))?.from).toBe("fil");
+    expect(readTranslate(JSON.stringify({ id: "t1", to: "en", texts: Array(5).fill("a".repeat(5000)) }))).toBe(null);
+    expect(readSave(JSON.stringify({ word: "water", tr: "agua", lang: "ru" }), 5)).toBe(null);
+    expect(readSave(JSON.stringify({ word: "=cmd()", tr: "agua", lang: "es" }), 5)).toBe(null);
     expect(readSave(JSON.stringify({ word: "Water", tr: "agua", lang: "es", url: "javascript:alert(1)" }), 5)).toEqual({ word: "water", tr: "agua", lang: "es", url: "", at: 5 });
     expect(readKnown(JSON.stringify({ word: "water", lang: "es" }))).toBe("es:water");
     expect(readKnown(JSON.stringify({ word: "<b>", lang: "es" }))).toBe(null);
   });
   test("save, know and never update the settings once", () => {
-    const a = nextLearn(LEARN_DEFAULTS, ev("learn_save", { word: "water", tr: "agua", lang: "es", url: "https://a.test/" }), 1)!;
+    const on = { ...LEARN_DEFAULTS, on: true };
+    const a = nextLearn(on, ev("learn_save", { word: "water", tr: "agua", lang: "es", url: "https://a.test/" }), 1)!;
     expect(a.saved.length).toBe(1);
     expect(nextLearn(a, ev("learn_save", { word: "water", tr: "agua", lang: "es" }), 2)).toBe(null);
     expect(nextLearn(a, ev("learn_known", { word: "water", lang: "es" }), 2)!.known).toEqual(["es:water"]);
     expect(nextLearn(a, ev("learn_never", { lang: "fr" }), 2)!.neverLangs).toEqual(["fr"]);
+    // A page in a language Lens doesn't teach can still be told "never".
+    expect(nextLearn(a, ev("learn_never", { lang: "ru" }), 2)!.neverLangs).toEqual(["ru"]);
+  });
+  test("nothing is kept while the setting it belongs to is off", () => {
+    expect(nextLearn(LEARN_DEFAULTS, ev("learn_save", { word: "water", tr: "agua", lang: "es" }), 1)).toBe(null);
+    expect(nextLearn(LEARN_DEFAULTS, ev("learn_known", { word: "water", lang: "es" }), 1)).toBe(null);
+    expect(nextLearn({ ...LEARN_DEFAULTS, translate: "off" }, ev("learn_never", { lang: "fr" }), 1)).toBe(null);
+  });
+  test("two requests in one pass build on each other, and the never note names the language", async () => {
+    let cur = { ...LEARN_DEFAULTS, on: true };
+    const said: string[] = [];
+    const d: LearnDeps = { learn: () => cur, save: (n) => { cur = n; }, flash: (m) => void said.push(m), now: () => 0, logic: L, ask: async () => "", reply: async () => {} };
+    await runLearnEvent(ev("learn_save", { word: "water", tr: "agua", lang: "es" }), d);
+    await runLearnEvent(ev("learn_known", { word: "water", lang: "es" }), d);
+    await runLearnEvent(ev("learn_never", { lang: "fr" }), d);
+    expect(cur.saved.length).toBe(1);
+    expect(cur.known).toEqual(["es:water"]);
+    expect(said).toEqual(["Saved to your words", "Lens won't offer to translate French pages again"]);
   });
   test("a translation goes to Lens Magic and back, with one retry for a broken reply", async () => {
     const replies: unknown[] = [];
@@ -138,6 +208,9 @@ describe("what the frame does with a page's request", () => {
     expect(replies).toEqual([{ id: "t7", texts: ["Hello", "Thanks"] }]);
     await runLearnEvent(ev("learn_translate", { id: "t8", from: "fr", to: "en", texts: ["Bonjour"] }), { ...d, ask: async () => { throw new Error("Lens Magic is off."); } });
     expect(replies[1]).toEqual({ id: "t8", error: "Lens Magic is off." });
+    // A runaway answer is cut to stay in proportion to what was asked.
+    await runLearnEvent(ev("learn_translate", { id: "t9", from: "fr", to: "en", texts: ["Oui"] }), { ...d, ask: async () => JSON.stringify(["y".repeat(5000)]) });
+    expect((replies[2] as { texts: string[] }).texts[0].length).toBe(200);
   });
   test("saved words export as CSV Anki reads", () => {
     expect(learnCsv([{ word: "water", tr: "agua", lang: "es", url: "https://a.test/x,y", at: 0 }])).toBe('Word,Meaning,Language,Page\r\nagua,water,Spanish,"https://a.test/x,y"\r\n');
@@ -156,6 +229,12 @@ describe("Settings › Languages", () => {
     expect(agent).toContain('"__lensLearnPort"');
     expect(agent).toContain('const LEARN_KINDS = ["learn_translate", "learn_save", "learn_known", "learn_never"]');
     expect(src("learn_page.js")).toContain('{ mode: "closed" }');
+    // A page can call the agent itself: settings, replies and actions count only with Lens's key.
+    expect(agent).toContain('const LEARN_KEY = "" /*__LENS_LEARN_KEY__*/;');
+    expect(agent).toContain("if (c.learn && learnKeyed(c.learnKey)) setLearn(c.learn);");
+    expect(agent).toContain("if (!learnKeyed(c.key)) return { ok: false };");
+    expect(src("host.rs")).toContain("replacen(LEARN_KEY_SLOT, &learn_key, 1)");
+    expect(src("host.rs")).toContain('"learnKey": super::learn::page_key()');
     expect(src("host.rs")).toContain("{LEARN_LOGIC}\\n{LEARN_WORDS}\\n{LEARN_PAGE}");
   });
 });

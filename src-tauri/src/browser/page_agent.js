@@ -1230,6 +1230,13 @@
   // The same one-time hand-off as the site buttons. Settings › Languages arrive with the "menu" op
   // (`learn`); translations Lens Magic made come back with the "learn" op. Only the kinds below
   // can be queued, and Lens checks each again (src/browser/learn.ts).
+  //
+  // A page can call `__lensAgent.run` itself, so settings, replies and actions for language
+  // learning count only with the key Lens filled in here when it built this script (new every
+  // time Lens starts, host.rs `page_agent_script`). Without it a page could turn translation on
+  // for itself and have Lens Magic work on whatever text it likes.
+  const LEARN_KEY = "" /*__LENS_LEARN_KEY__*/;
+  const learnKeyed = (k) => LEARN_KEY !== "" && k === LEARN_KEY;
   const LEARN_KINDS = ["learn_translate", "learn_save", "learn_known", "learn_never"];
   let learnSettings = { on: false, translate: "off" };
   let learnListener = null;
@@ -1301,14 +1308,14 @@
       magicAi = c.ai !== false; magicTranscripts = c.transcripts !== false;
       siteOn = typeof c.site === "boolean" ? c.site : menuEnabled; videoSaves = c.videoSaves === true;
       if (siteListener) { try { siteListener(); } catch (_) {} }
-      if (c.learn) setLearn(c.learn);
+      if (c.learn && learnKeyed(c.learnKey)) setLearn(c.learn);
       return { ok: true };
     },
     // Language learning: a translation Lens Magic made (`reply`), or a page action from the frame
-    // and the parity check ("translate", "original", "card").
+    // and the parity check ("translate", "original", "card"). Only with Lens's key.
     learn: (c) => {
-      if (c.settings) setLearn(c.settings);
-      if (c.reply && learnInbox) { try { learnInbox(c.reply); } catch (_) {} }
+      if (!learnKeyed(c.key)) return { ok: false };
+      if (c.reply && typeof c.reply === "object" && learnInbox) { try { learnInbox(c.reply); } catch (_) {} }
       if (typeof c.act === "string" && learnAct) { try { learnAct(c.act); } catch (_) {} }
       return { ok: true };
     },

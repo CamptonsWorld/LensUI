@@ -1,6 +1,6 @@
 # Languages in Lens Browser: learn while you browse, translate pages
 
-Status: wave 1 built (this PR) · Owner thread: "Add language learning and close browser gaps" (2026-12-06)
+Status: wave 1 built and Fable pass done (this PR) · Owner thread: "Add language learning and close browser gaps" (2026-12-06)
 
 ## The ask
 
@@ -57,14 +57,16 @@ Settings › Languages, between Accessibility and Lens on pages. No toolbar butt
 - **The card**: point at a switched word. It shows the word, "Spanish for **morning**", and keys:
   Hear it (a Windows voice for that language, only when one exists), Save, I know it. A click on the
   word flips it to English and back, like a flash card. I know it puts that word back to English
-  everywhere and stops it swapping.
+  everywhere and stops it swapping. From the keyboard: `Alt+Shift+L` steps through the switched
+  words and opens each card with the focus on its keys; `Tab` moves between them, `Esc` closes.
 - *Your words*: saved words list with Remove, Show all, and Save as CSV into Downloads (Anki and
   Quizlet import it). *Words you know*: a count and Start over.
 - *Not on these sites*: hosts where nothing switches or translates.
 
 **Translate pages**
 - *Pages in other languages*: Never, Offer (default), Always. Offer shows a small note at the
-  bottom right of the page: "This page is in French." Translate to English · Never French · ✕.
+  bottom right of the page: "This page is in French." Translate to English · Never translate
+  French · ✕. Closing it means no for that page.
 - *Translate into*: your Windows language or any of the 12.
 - *Show translations*: In place (text swapped, Show original undoes it) or Side by side (each
   paragraph keeps its words and gets its translation underneath, in a line with an accent rule).
@@ -99,20 +101,30 @@ Settings › Languages, between Accessibility and Lens on pages. No toolbar butt
 - **The request path.** The page queues `learn_translate` / `learn_save` / `learn_known` /
   `learn_never` through the page agent's event queue (20 KB each); the frame checks every field
   (`learn.ts`), runs one translation at a time, retries a broken reply once, and answers with
-  `browser_learn`. Batches are at most 40 strings or 5,000 characters.
+  `browser_learn`. Batches are at most 40 strings or 5,000 characters; a text longer than that
+  stays as it is.
+- **The key.** A page can call `__lensAgent.run` itself, so language-learning settings, replies
+  and actions count only with a key Lens makes when it starts and writes into the tab script
+  (`learn::page_key`, `LEARN_KEY` in `page_agent.js`). Without it a page can't turn translation on
+  for itself or answer for Lens. The frame also keeps words only while learning is on.
 
 ## Proof
 
-- `bun test src/__tests__/learn.test.ts`: 17 tests (word list shape and ASCII, levels, picking is
+- `bun test src/__tests__/learn.test.ts`: 24 tests (word list shape and ASCII, levels, picking is
   stable and spaced, density order, known words, per-word cap, capitals, language detection for 7
   languages, batching, prompt and reply parsing, every request check, save/know/never, the Lens
-  Magic round trip with a retry, CSV, the Settings pane and the port wiring).
-- `node tools/parity/browser/learn.mjs` (real Chromium, the tab script as Lens injects it): 15
+  Magic round trip with a retry, CSV, the Settings pane and the port wiring; since the Fable pass
+  also verbs and names left alone, each language's column in its own script, long texts, the
+  key, and settings that are off).
+- `node tools/parity/browser/learn.mjs` (real Chromium, the tab script as Lens injects it): 23
   checks in dark and light (off by default; words switch in place with a highlight and no element
   added; code and inputs untouched; card by pointer; click flips; closed shadow root; turning off
   restores the page exactly; French page gets the note; Lens Magic request goes fr → en; in place
-  translation and Show original; side by side; a page that rewrites its own text keeps running).
-- Rust: `learn::tests` (defaults, repair, saved pages never reach pages, old files load).
+  translation and Show original; side by side; a page that rewrites its own text keeps running;
+  since the Fable pass also a page without the key, the keyboard path, the card in a small window,
+  I know it, removed text, asking twice, and a long page translated as it scrolls).
+- Rust: `learn::tests` (defaults, repair, saved pages never reach pages, pages get only the
+  language being learnt, the key, old files load).
 - Screenshots: `/mnt/project-files/language-learning/shots/` (before/after article, card, note,
   translated, side by side, dark and light) and the Settings pane
   (`tools/parity/browser/shots/obsidian-settings-languages.png`).
@@ -139,5 +151,74 @@ Magic local model translating a long page.
 3. **Select to translate**: select a phrase, a small Translate chip with the same card.
 4. **Dictionary packs**: IPA, meanings and example sentences from Wiktionary (kaikki.org, credited).
 5. **Video**: dual subtitles on YouTube using the transcript code already in Lens.
-6. Keyboard: a shortcut to step through switched words and open their card (today the card is
-   pointer-only; the words themselves read normally to screen readers).
+6. A switched word can't carry a `lang` of its own (nothing wraps it), so a screen reader says it
+   in the page's voice. Worth revisiting if the Highlight API ever takes a language.
+7. New text that arrives after a page was translated (endless scroll) stays in its own language
+   until Translate is asked again.
+
+## Fable pass (2026-12-06)
+
+A quality pass over wave 1: no new features, the in-place design kept.
+
+**Which words switch**
+- Words that are also everyday verbs ("book a demo", "train your team", "shop now") switch only
+  after a word like the, a, my or of (`guard` in `glossary.json`). Names stay as they are: a
+  capital mid-sentence or before another capital ("Apple", "Red Hat"). So do web addresses,
+  e-mail addresses and joined words ("book.com", "e-book", "man-made"), words with accents
+  ("café" no longer splits), and passages marked as another language.
+- Word list: French room is "pièce" (was "chambre", a bedroom), German and Dutch different are
+  "unterschiedlich" and "verschillend" ("anders" can't sit before a noun), Turkish "dükkân",
+  Korean "초록색". Kept on purpose: morning and tomorrow are both "mañana" in Spanish, story and
+  history both "historia"; each card names the English it stands for. Still ambiguous without
+  context: memory (a recollection, not a PC's memory), ticket, table, holiday. The build now
+  refuses empty entries, and a test checks each language's column is in its own script.
+
+**Bugs**
+- A page that rewrites its text (React) stopped getting words after three rewrites, because the
+  per-word and per-page counts only went up. Text Lens lets go of now gives its counts back, and
+  text the page removes is forgotten instead of held.
+- "I know it" left the word able to flip back on a click; it is gone for good now, here and in
+  other tabs. Save sent a second request on a second click, and saved the capital borrowed from
+  the sentence.
+- Translating twice doubled every side-by-side line. Asking again now keeps the one translation
+  (and brings back Show original after its note has left).
+- A reply meant for the page that was in the tab before could land on the new page (ids restarted
+  at t1). Ids now start somewhere new on every load and a reply must have the asked length.
+- Text longer than one ask was replaced by a translation of its first 5,000 characters.
+- "Your Windows language" always meant English. A page in a language outside the 12 showed its
+  code ("This page is in ru") and never translated (the frame refused 3-letter codes); "Never
+  translate Russian" was dropped by the settings repair.
+- The note's 9 seconds could close a newer note; it now waits while pointed at or focused. The
+  offer came back on every settings change after being closed.
+- "Hear it" was missing on the first card of a session (voices load late); only voices on this PC
+  are used.
+- Two requests in one pass (Save, then I know it) lost the first. `www.` survived in upper case
+  in Not on these sites.
+- The card: stays inside the window, closes when anything scrolls, when the window resizes and
+  when the pointer leaves the page, says the right `lang`, and a made-up click from the page does
+  nothing.
+
+**Speed**
+- One walk per page that skips whole subtrees (code, editors, SVG), instead of climbing every text
+  node's ancestors; no `innerText` to tell the language. Words switch a few hundred nodes at a
+  time. Highlights use static ranges and leave the page (registry and style) when nothing is
+  switched.
+- A long page translates what is on or near the screen, then the rest as it scrolls near, instead
+  of the whole page batch after batch. A page behind another tab waits until it is looked at.
+- Nothing watches the page unless words are on. Settings reach every tab on every change: a tab
+  now looks at its page again only when a learning or translating setting changed, and gets only
+  the known and saved words of the language being learnt.
+
+**Settings › Languages**
+- Level, How many words, Mark switched words and Hear it show once learning is on. Who translates
+  says plainly that This PC only needs a translator few PCs have yet. Words you know counts in the
+  singular too and its key is "Learn them again". The CSV opens right in Excel (UTF-8 mark).
+
+**Left as it is**
+- The tab script is now about 274 KB with language learning in it; `browser::tests` keeps it under
+  200 KB (`magic_snip_tab_script_carries_the_logic_and_the_magic_pointer`), and wave 1 already
+  crossed that at about 252 KB. Raising the limit or loading the learn scripts only when
+  Settings › Languages turns something on is a decision for the owner, outside this pass's files.
+- `askText` borrows the lyric translator's wording when no AI is ready ("Lens AI", "the built-in
+  assistant", `src/music/translate.ts`): worth one shared, Lens-voiced message.
+- The CSV keeps its heading row, which Anki imports as a card unless told to skip it.

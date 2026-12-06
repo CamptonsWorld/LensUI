@@ -6,6 +6,8 @@
   if (root.LensLearnWords) return;
   root.LensLearnWords = Object.freeze({
   langs: Object.freeze(["es","fr","de","it","pt","nl","pl","tr","ja","ko","zh"]),
+  // Also everyday verbs: these switch only after a word like "the", "a", "my" or "of".
+  guard: Object.freeze(["water","house","book","fish","flower","milk","man","chair","table","train","shop","market","rain","snow","wind","hand","face","name","question","answer","picture","bridge"]),
   words: Object.freeze({
     "water": [1, "agua", "eau", "Wasser", "acqua", "\u00e1gua", "water", "woda", "su", "\u6c34", "\ubb3c", "\u6c34"],
     "house": [1, "casa", "maison", "Haus", "casa", "casa", "huis", "dom", "ev", "\u5bb6", "\uc9d1", "\u623f\u5b50"],
@@ -59,15 +61,15 @@
     "cheese": [1, "queso", "fromage", "K\u00e4se", "formaggio", "queijo", "kaas", "ser", "peynir", "\u30c1\u30fc\u30ba", "\uce58\uc988", "\u5976\u916a"],
     "red": [1, "rojo", "rouge", "rot", "rosso", "vermelho", "rood", "czerwony", "k\u0131rm\u0131z\u0131", "\u8d64\u3044", "\ube68\uac04", "\u7ea2\u8272"],
     "blue": [1, "azul", "bleu", "blau", "blu", "azul", "blauw", "niebieski", "mavi", "\u9752\u3044", "\ud30c\ub780", "\u84dd\u8272"],
-    "green": [1, "verde", "vert", "gr\u00fcn", "verde", "verde", "groen", "zielony", "ye\u015fil", "\u7dd1", "\ucd08\ub85d", "\u7eff\u8272"],
+    "green": [1, "verde", "vert", "gr\u00fcn", "verde", "verde", "groen", "zielony", "ye\u015fil", "\u7dd1", "\ucd08\ub85d\uc0c9", "\u7eff\u8272"],
     "big": [1, "grande", "grand", "gro\u00df", "grande", "grande", "groot", "du\u017cy", "b\u00fcy\u00fck", "\u5927\u304d\u3044", "\ud070", "\u5927"],
     "small": [1, "peque\u00f1o", "petit", "klein", "piccolo", "pequeno", "klein", "ma\u0142y", "k\u00fc\u00e7\u00fck", "\u5c0f\u3055\u3044", "\uc791\uc740", "\u5c0f"],
     "happy": [1, "feliz", "heureux", "gl\u00fccklich", "felice", "feliz", "blij", "szcz\u0119\u015bliwy", "mutlu", "\u5e78\u305b", "\ud589\ubcf5\ud55c", "\u5feb\u4e50"],
     "garden": [2, "jard\u00edn", "jardin", "Garten", "giardino", "jardim", "tuin", "ogr\u00f3d", "bah\u00e7e", "\u5ead", "\uc815\uc6d0", "\u82b1\u56ed"],
     "kitchen": [2, "cocina", "cuisine", "K\u00fcche", "cucina", "cozinha", "keuken", "kuchnia", "mutfak", "\u53f0\u6240", "\ubd80\uc5cc", "\u53a8\u623f"],
-    "room": [2, "habitaci\u00f3n", "chambre", "Zimmer", "stanza", "quarto", "kamer", "pok\u00f3j", "oda", "\u90e8\u5c4b", "\ubc29", "\u623f\u95f4"],
+    "room": [2, "habitaci\u00f3n", "pi\u00e8ce", "Zimmer", "stanza", "quarto", "kamer", "pok\u00f3j", "oda", "\u90e8\u5c4b", "\ubc29", "\u623f\u95f4"],
     "office": [2, "oficina", "bureau", "B\u00fcro", "ufficio", "escrit\u00f3rio", "kantoor", "biuro", "ofis", "\u4e8b\u52d9\u6240", "\uc0ac\ubb34\uc2e4", "\u529e\u516c\u5ba4"],
-    "shop": [2, "tienda", "magasin", "Laden", "negozio", "loja", "winkel", "sklep", "d\u00fckkan", "\u5e97", "\uac00\uac8c", "\u5546\u5e97"],
+    "shop": [2, "tienda", "magasin", "Laden", "negozio", "loja", "winkel", "sklep", "d\u00fckk\u00e2n", "\u5e97", "\uac00\uac8c", "\u5546\u5e97"],
     "market": [2, "mercado", "march\u00e9", "Markt", "mercato", "mercado", "markt", "rynek", "pazar", "\u5e02\u5834", "\uc2dc\uc7a5", "\u5e02\u573a"],
     "hospital": [2, "hospital", "h\u00f4pital", "Krankenhaus", "ospedale", "hospital", "ziekenhuis", "szpital", "hastane", "\u75c5\u9662", "\ubcd1\uc6d0", "\u533b\u9662"],
     "library": [2, "biblioteca", "biblioth\u00e8que", "Bibliothek", "biblioteca", "biblioteca", "bibliotheek", "biblioteka", "k\u00fct\u00fcphane", "\u56f3\u66f8\u9928", "\ub3c4\uc11c\uad00", "\u56fe\u4e66\u9986"],
@@ -122,7 +124,7 @@
     "silence": [3, "silencio", "silence", "Stille", "silenzio", "sil\u00eancio", "stilte", "cisza", "sessizlik", "\u6c88\u9ed9", "\uce68\ubb35", "\u6c89\u9ed8"],
     "important": [3, "importante", "important", "wichtig", "importante", "importante", "belangrijk", "wa\u017cny", "\u00f6nemli", "\u5927\u5207", "\uc911\uc694\ud55c", "\u91cd\u8981"],
     "difficult": [3, "dif\u00edcil", "difficile", "schwierig", "difficile", "dif\u00edcil", "moeilijk", "trudny", "zor", "\u96e3\u3057\u3044", "\uc5b4\ub824\uc6b4", "\u56f0\u96be"],
-    "different": [3, "diferente", "diff\u00e9rent", "anders", "diverso", "diferente", "anders", "inny", "farkl\u0131", "\u9055\u3046", "\ub2e4\ub978", "\u4e0d\u540c"],
+    "different": [3, "diferente", "diff\u00e9rent", "unterschiedlich", "diverso", "diferente", "verschillend", "inny", "farkl\u0131", "\u9055\u3046", "\ub2e4\ub978", "\u4e0d\u540c"],
     "quiet": [3, "tranquilo", "calme", "ruhig", "tranquillo", "tranquilo", "rustig", "cichy", "sessiz", "\u9759\u304b", "\uc870\uc6a9\ud55c", "\u5b89\u9759"],
     "together": [3, "juntos", "ensemble", "zusammen", "insieme", "juntos", "samen", "razem", "birlikte", "\u4e00\u7dd2\u306b", "\ud568\uaed8", "\u4e00\u8d77"],
     "early": [3, "temprano", "t\u00f4t", "fr\u00fch", "presto", "cedo", "vroeg", "wcze\u015bnie", "erken", "\u65e9\u304f", "\uc77c\ucc0d", "\u65e9"],

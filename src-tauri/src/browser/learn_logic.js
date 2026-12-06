@@ -36,9 +36,19 @@
     return m ? m[1].toLowerCase() : "";
   };
   const langOf = (code) => LANGS.find((l) => l.code === base(code)) || null;
+  let intlNames;
+  /** "fr" -> "French". Languages outside the list get their English name from the engine ("ru" -> "Russian"); junk comes back as it was. */
   const langName = (code) => {
     const l = langOf(code);
-    return l ? l.name : String(code || "");
+    if (l) return l.name;
+    const b = base(code);
+    if (!b) return String(code || "");
+    try {
+      if (intlNames === undefined) intlNames = typeof Intl !== "undefined" && Intl.DisplayNames ? new Intl.DisplayNames(["en"], { type: "language" }) : null;
+      const n = intlNames ? intlNames.of(b) : "";
+      if (n && n.toLowerCase() !== b) return n;
+    } catch (_) { /* not a tag the engine knows */ }
+    return String(code || "");
   };
 
   // How often a word swaps: about one in every N words of running text, never two close together.
@@ -47,16 +57,62 @@
   const PER_WORD = 3; // the same word swaps at most this many times on a page
   const PAGE_CAP = 400; // swaps on one page
 
-  const WORD = /[A-Za-z][A-Za-z']*/g;
+  // A word is letters and digits in any script, so "caf\u00e9" or "r\u00e9sum\u00e9" is one word and never
+  // splits into English-looking pieces.
+  const WORD = /[\p{L}\p{N}_][\p{L}\p{N}_'\u2019]*/gu;
+  const OPENERS = "\\s(\\[{\"'\u201c\u2018\u00ab\u2014\u2013";
+  const BEFORE_OK = new RegExp("[" + OPENERS + "]$");
+  const AFTER_OK = /^[.,;:!?)\]}"'\u201d\u2019\u00bb\u2026\u2014\u2013]{0,5}(?:\s|$)/;
+  const SENTENCE = new RegExp("[.!?\u2026:][\"'\u201d\u2019)]?\\s+[" + OPENERS + "]*$");
 
-  /** Words in a run of text with where they start and end. English letters only. */
+  /**
+   * Words in a run of text with where they start and end, and what pick() needs to leave the
+   * wrong ones alone: `solo` (stands by itself, not part of "book.com", "e-book" or "man-made"),
+   * `cap` (starts with a capital), `lead` (opens the text or a sentence) and `tight` (only spaces
+   * between it and the word before).
+   */
   function tokenize(text) {
     const out = [];
     const s = String(text || "");
     WORD.lastIndex = 0;
     let m;
-    while ((m = WORD.exec(s))) out.push({ word: m[0], start: m.index, end: m.index + m[0].length });
+    let prevEnd = -1;
+    while ((m = WORD.exec(s))) {
+      const word = m[0].replace(/['\u2019]+$/, "");
+      const start = m.index;
+      const end = start + word.length;
+      const solo = (start === 0 || BEFORE_OK.test(s.slice(start - 1, start))) && AFTER_OK.test(s.slice(end, end + 6));
+      const cap = word[0] !== word[0].toLowerCase();
+      const lead = cap && (start <= 8 ? !/[\p{L}\p{N}]/u.test(s.slice(0, start)) || SENTENCE.test(s.slice(0, start)) : SENTENCE.test(s.slice(start - 8, start)));
+      const tight = prevEnd >= 0 && /^\s+$/.test(s.slice(prevEnd, start));
+      out.push({ word, start, end, solo, cap, lead, tight });
+      prevEnd = end;
+    }
     return out;
+  }
+
+  // Words that can come before a noun. Listed words that are also everyday verbs ("book a table",
+  // "train a model", "shop now": `guard` in the word list) swap only after one of these.
+  const BEFORE_NOUN = new Set("the a an this that these those my your his her its our their some any each every no another of by in on at with from for without per into onto under over near through across behind beside between".split(" "));
+
+  /** Whether a token may swap where it stands (pick() also checks the list, level and spacing). */
+  function swappable(tokens, i, guard) {
+    const t = tokens[i];
+    if (t.solo === false) return false;
+    if (t.cap) {
+      // A capital in the middle of a sentence is a name ("Apple", "Red Hat", "Sky News"); so is a
+      // capital followed by another one.
+      if (!t.lead) return false;
+      const next = tokens[i + 1];
+      if (next && next.tight && next.cap && !/^I(?:$|['\u2019])/.test(next.word)) return false;
+    }
+    if (guard && guard.has(t.word.toLowerCase())) {
+      const prev = tokens[i - 1];
+      if (!prev || !t.tight) return false;
+      const p = prev.word.toLowerCase();
+      if (!BEFORE_NOUN.has(p) && !/['\u2019]s$/.test(p)) return false;
+    }
+    return true;
   }
 
   /** The starter list's translation of an English word, or null (not listed, above the level). */
@@ -102,12 +158,14 @@
    * "lang:word"), counts (Map word -> swaps so far on the page, updated), total (swaps so far, read
    * and written through opts.total), seed }. Returns [{ index, tr }] in order.
    */
+  const guards = new WeakMap();
   function pick(tokens, opts) {
     const o = opts || {};
     const every = DENSITY[o.density] || DENSITY.some;
     const counts = o.counts || new Map();
     const known = o.known || new Set();
     const lang = base(o.lang);
+    const guard = o.words && o.words.guard ? (guards.get(o.words) || guards.set(o.words, new Set(o.words.guard)).get(o.words)) : null;
     const picked = [];
     let since = MIN_GAP;
     for (let i = 0; i < tokens.length; i++) {
@@ -119,7 +177,7 @@
       if (known.has(lang + ":" + key)) continue;
       if ((counts.get(key) || 0) >= PER_WORD) continue;
       const tr = lookup(o.words, key, lang, o.level);
-      if (!tr) continue;
+      if (!tr || !swappable(tokens, i, guard)) continue;
       // Spread swaps out: roughly one in `every` words, chosen the same way every visit. Listed
       // words are a small share of running text (about one in six), so the odds are scaled by that.
       const roll = hash((o.seed || "") + ":" + i + ":" + key) % every;
@@ -133,7 +191,8 @@
   }
 
   // Short, very common words per language: enough to tell a page's language from a paragraph
-  // when the page doesn't say (no `lang`, or a wrong one) and the browser can't detect it.
+  // when the page doesn't say (no `lang`, or a wrong one) and the browser can't detect it. A declared language outside
+  // this table and the three scripts below is taken at its word (pageLang).
   const STOP = Object.freeze({
     en: ["the", "and", "is", "are", "of", "to", "in", "that", "it", "with", "for", "you", "this", "was", "on"],
     es: ["el", "la", "los", "las", "de", "que", "y", "en", "un", "una", "es", "por", "con", "para", "del"],
@@ -181,7 +240,10 @@
     const said = base(declared);
     if (!seen) return said;
     if (!said) return seen;
-    return said === seen ? said : seen;
+    // The text can only look like a language detect() knows: a Catalan or Swedish page that says
+    // so isn't Spanish or Dutch because a few short words match.
+    if (!STOP[said] && said !== "ja" && said !== "ko" && said !== "zh") return said;
+    return seen;
   }
 
   // ---- Lens Magic does the translating -----------------------------------------------------------
@@ -189,19 +251,24 @@
   const BATCH_CHARS = 5000;
   const BATCH_ITEMS = 40;
 
-  /** Splits texts into batches small enough for one ask: [[i, text], ...] per batch. */
+  /**
+   * Splits texts into batches small enough for one ask: [[i, text], ...] per batch. A text too
+   * long for one ask is left out (its index never appears), so the caller keeps the original
+   * instead of putting back a translation of its first part.
+   */
   function batches(texts) {
     const out = [];
     let cur = [];
     let size = 0;
     texts.forEach((t, i) => {
       const len = String(t).length;
+      if (len > BATCH_CHARS) return;
       if (cur.length && (size + len > BATCH_CHARS || cur.length >= BATCH_ITEMS)) {
         out.push(cur);
         cur = [];
         size = 0;
       }
-      cur.push([i, String(t).slice(0, BATCH_CHARS)]);
+      cur.push([i, String(t)]);
       size += len;
     });
     if (cur.length) out.push(cur);
@@ -274,10 +341,13 @@
     MIN_GAP,
     PER_WORD,
     PAGE_CAP,
+    BATCH_CHARS,
+    BATCH_ITEMS,
     base,
     langOf,
     langName,
     tokenize,
+    swappable,
     lookup,
     matchCase,
     hash,

@@ -20,8 +20,22 @@ pub const ENGINES: [&str; 3] = ["auto", "device", "magic"];
 pub const SAVED_CAP: usize = 2000;
 pub const KNOWN_CAP: usize = 5000;
 pub const SITES_CAP: usize = 200;
+pub const NEVER_CAP: usize = 100;
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+/// The key the page agent wants with language learning's settings, replies and actions
+/// (`page_agent.js` `LEARN_KEY`), so a page calling the agent itself can't turn translation on or
+/// answer for Lens. Made new each time Lens starts and only ever written into the tab script.
+pub fn page_key() -> &'static str {
+    use std::hash::{BuildHasher, Hasher};
+    static KEY: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    KEY.get_or_init(|| {
+        // Each RandomState is seeded by the system's random source.
+        let part = || std::collections::hash_map::RandomState::new().build_hasher().finish();
+        format!("{:016x}{:016x}", part(), part())
+    })
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct SavedWord {
     /// The English word, lower case.
@@ -32,12 +46,6 @@ pub struct SavedWord {
     /// The page it was saved from.
     pub url: String,
     pub at: u64,
-}
-
-impl Default for SavedWord {
-    fn default() -> Self {
-        Self { word: String::new(), tr: String::new(), lang: String::new(), url: String::new(), at: 0 }
-    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -63,7 +71,8 @@ pub struct LearnPrefs {
     /// The language pages are translated into ("" = the Windows language).
     pub to: String,
     pub layout: String,
-    /// Languages never offered for translation.
+    /// Languages never offered for translation: any language a page can be in, not only the ones
+    /// Lens teaches.
     pub never_langs: Vec<String>,
     pub engine: String,
 }
@@ -87,6 +96,11 @@ impl Default for LearnPrefs {
             engine: "auto".into(),
         }
     }
+}
+
+/// A bare language code as pages declare it: "fr", "ru", "fil".
+fn valid_lang(s: &str) -> bool {
+    (2..=3).contains(&s.len()) && s.chars().all(|c| c.is_ascii_lowercase())
 }
 
 fn valid_host(s: &str) -> bool {
@@ -122,20 +136,21 @@ impl LearnPrefs {
         let mut seen = std::collections::HashSet::new();
         self.skip_sites = std::mem::take(&mut self.skip_sites)
             .into_iter()
-            .map(|s| s.trim().trim_start_matches("www.").to_ascii_lowercase())
+            .map(|s| s.trim().to_ascii_lowercase().trim_start_matches("www.").to_string())
             .filter(|s| valid_host(s) && seen.insert(s.clone()))
             .take(SITES_CAP)
             .collect();
-        self.never_langs.retain(|l| TO_LANGS.contains(&l.as_str()));
-        self.never_langs.dedup();
         let mut seen = std::collections::HashSet::new();
-        self.known.retain(|k| k.len() <= 80 && k.contains(':') && seen.insert(k.clone()));
+        self.never_langs.retain(|l| valid_lang(l) && seen.insert(l.clone()));
+        self.never_langs.truncate(NEVER_CAP);
+        let mut seen = std::collections::HashSet::new();
+        self.known.retain(|k| k.len() <= 80 && k.split_once(':').is_some_and(|(l, w)| LEARN_LANGS.contains(&l) && !w.is_empty()) && seen.insert(k.clone()));
         if self.known.len() > KNOWN_CAP {
             let drop = self.known.len() - KNOWN_CAP;
             self.known.drain(..drop);
         }
         let mut seen = std::collections::HashSet::new();
-        self.saved.retain(|w| !w.word.is_empty() && w.word.len() <= 80 && w.tr.len() <= 120 && w.url.len() <= 2048 && seen.insert(format!("{}:{}", w.lang, w.word)));
+        self.saved.retain(|w| !w.word.is_empty() && w.word.len() <= 80 && !w.tr.is_empty() && w.tr.len() <= 120 && LEARN_LANGS.contains(&w.lang.as_str()) && w.url.len() <= 2048 && seen.insert(format!("{}:{}", w.lang, w.word)));
         if self.saved.len() > SAVED_CAP {
             let drop = self.saved.len() - SAVED_CAP;
             self.saved.drain(..drop);
@@ -143,10 +158,13 @@ impl LearnPrefs {
     }
 }
 
-/// What the page script gets: the settings minus the saved list's pages (it only needs the words),
-/// whether Lens Magic can translate, and the accent for the underline.
+/// What the page script gets: the settings, whether Lens Magic can translate, and the accent for
+/// the underline. Every tab gets this on every settings change, so the word lists are cut to what
+/// a page can use: only the language being learnt, only while learning is on, and never the pages
+/// words were saved from.
 pub fn page_settings(p: &LearnPrefs, magic: bool, accent: Option<&str>) -> Value {
-    let saved: Vec<Value> = p.saved.iter().map(|w| json!({ "word": w.word, "lang": w.lang })).collect();
+    let saved: Vec<Value> = p.saved.iter().filter(|w| p.on && w.lang == p.lang).map(|w| json!({ "word": w.word, "lang": w.lang })).collect();
+    let known: Vec<&String> = p.known.iter().filter(|k| p.on && k.split_once(':').is_some_and(|(l, _)| l == p.lang)).collect();
     json!({
         "on": p.on,
         "lang": p.lang,
@@ -155,7 +173,7 @@ pub fn page_settings(p: &LearnPrefs, magic: bool, accent: Option<&str>) -> Value
         "look": p.look,
         "speak": p.speak,
         "skipSites": p.skip_sites,
-        "known": p.known,
+        "known": known,
         "saved": saved,
         "translate": p.translate,
         "to": p.to,
@@ -191,13 +209,14 @@ mod tests {
             layout: "grid".into(),
             engine: "cloud".into(),
             skip_sites: vec!["WWW.Example.com".into(), "example.com".into(), "not a host".into()],
-            known: vec!["es:water".into(), "es:water".into(), "nocolon".into()],
+            known: vec!["es:water".into(), "es:water".into(), "nocolon".into(), "xx:water".into(), "es:".into()],
             saved: vec![
                 SavedWord { word: "book".into(), tr: "libro".into(), lang: "es".into(), ..Default::default() },
                 SavedWord { word: "book".into(), tr: "libro".into(), lang: "es".into(), ..Default::default() },
+                SavedWord { word: "book".into(), tr: "livre".into(), lang: "klingon".into(), ..Default::default() },
                 SavedWord::default(),
             ],
-            never_langs: vec!["fr".into(), "zz".into()],
+            never_langs: vec!["fr".into(), "ru".into(), "fr".into(), "English".into(), "x1".into()],
             ..Default::default()
         };
         p.repair();
@@ -212,7 +231,36 @@ mod tests {
         assert_eq!(p.skip_sites, vec!["example.com".to_string()]);
         assert_eq!(p.known, vec!["es:water".to_string()]);
         assert_eq!(p.saved.len(), 1);
-        assert_eq!(p.never_langs, vec!["fr".to_string()]);
+        // A page can be in any language, so "never" keeps codes outside the ones Lens teaches.
+        assert_eq!(p.never_langs, vec!["fr".to_string(), "ru".to_string()]);
+    }
+
+    #[test]
+    fn pages_get_only_the_words_of_the_language_being_learnt() {
+        let p = LearnPrefs {
+            on: true,
+            lang: "es".into(),
+            known: vec!["es:water".into(), "fr:water".into()],
+            saved: vec![
+                SavedWord { word: "book".into(), tr: "libro".into(), lang: "es".into(), ..Default::default() },
+                SavedWord { word: "book".into(), tr: "livre".into(), lang: "fr".into(), ..Default::default() },
+            ],
+            ..Default::default()
+        };
+        let v = page_settings(&p, false, None);
+        assert_eq!(v["known"], json!(["es:water"]));
+        assert_eq!(v["saved"], json!([{ "word": "book", "lang": "es" }]));
+        let off = page_settings(&LearnPrefs { on: false, ..p }, false, None);
+        assert_eq!(off["known"], json!([]));
+        assert_eq!(off["saved"], json!([]));
+    }
+
+    #[test]
+    fn the_page_key_is_long_and_stays_the_same_while_lens_runs() {
+        let k = page_key();
+        assert_eq!(k.len(), 32);
+        assert!(k.chars().all(|c| c.is_ascii_hexdigit()));
+        assert_eq!(k, page_key());
     }
 
     #[test]

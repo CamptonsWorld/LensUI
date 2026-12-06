@@ -1,6 +1,7 @@
 {
-  "about": "Starter glossary for Lens Browser's language learning word swaps (docs/plans/language-learning.md). English base forms only; tier 1 = first words, 2 = everyday, 3 = stretch. Columns follow `langs`. Drafted by Claude, not yet checked by native speakers. Edit here, then run `node tools/learn/build.mjs`.",
+  "about": "Starter glossary for Lens Browser's language learning word swaps (docs/plans/language-learning.md). English base forms only; tier 1 = first words, 2 = everyday, 3 = stretch. Columns follow `langs`. Drafted by Claude, not yet checked by native speakers. Each entry is the everyday sense, written the way a dictionary lists it (adjectives in the plain masculine form, Portuguese as in Brazil, Spanish as in Spain). Some English words share one word on purpose because the language does: morning and tomorrow are both \"mañana\" in Spanish, story and history both \"historia\". `guard` lists words that are also everyday verbs (\"book a table\", \"train a model\"): they switch only after a word like the, a, my or of. Edit here, then run `node tools/learn/build.mjs`.",
   "langs": ["es", "fr", "de", "it", "pt", "nl", "pl", "tr", "ja", "ko", "zh"],
+  "guard": ["water", "house", "book", "fish", "flower", "milk", "man", "chair", "table", "train", "shop", "market", "rain", "snow", "wind", "hand", "face", "name", "question", "answer", "picture", "bridge"],
   "words": {
     "1": {
       "water": ["agua", "eau", "Wasser", "acqua", "água", "water", "woda", "su", "水", "물", "水"],
@@ -55,7 +56,7 @@
       "cheese": ["queso", "fromage", "Käse", "formaggio", "queijo", "kaas", "ser", "peynir", "チーズ", "치즈", "奶酪"],
       "red": ["rojo", "rouge", "rot", "rosso", "vermelho", "rood", "czerwony", "kırmızı", "赤い", "빨간", "红色"],
       "blue": ["azul", "bleu", "blau", "blu", "azul", "blauw", "niebieski", "mavi", "青い", "파란", "蓝色"],
-      "green": ["verde", "vert", "grün", "verde", "verde", "groen", "zielony", "yeşil", "緑", "초록", "绿色"],
+      "green": ["verde", "vert", "grün", "verde", "verde", "groen", "zielony", "yeşil", "緑", "초록색", "绿色"],
       "big": ["grande", "grand", "groß", "grande", "grande", "groot", "duży", "büyük", "大きい", "큰", "大"],
       "small": ["pequeño", "petit", "klein", "piccolo", "pequeno", "klein", "mały", "küçük", "小さい", "작은", "小"],
       "happy": ["feliz", "heureux", "glücklich", "felice", "feliz", "blij", "szczęśliwy", "mutlu", "幸せ", "행복한", "快乐"]
@@ -63,9 +64,9 @@
     "2": {
       "garden": ["jardín", "jardin", "Garten", "giardino", "jardim", "tuin", "ogród", "bahçe", "庭", "정원", "花园"],
       "kitchen": ["cocina", "cuisine", "Küche", "cucina", "cozinha", "keuken", "kuchnia", "mutfak", "台所", "부엌", "厨房"],
-      "room": ["habitación", "chambre", "Zimmer", "stanza", "quarto", "kamer", "pokój", "oda", "部屋", "방", "房间"],
+      "room": ["habitación", "pièce", "Zimmer", "stanza", "quarto", "kamer", "pokój", "oda", "部屋", "방", "房间"],
       "office": ["oficina", "bureau", "Büro", "ufficio", "escritório", "kantoor", "biuro", "ofis", "事務所", "사무실", "办公室"],
-      "shop": ["tienda", "magasin", "Laden", "negozio", "loja", "winkel", "sklep", "dükkan", "店", "가게", "商店"],
+      "shop": ["tienda", "magasin", "Laden", "negozio", "loja", "winkel", "sklep", "dükkân", "店", "가게", "商店"],
       "market": ["mercado", "marché", "Markt", "mercato", "mercado", "markt", "rynek", "pazar", "市場", "시장", "市场"],
       "hospital": ["hospital", "hôpital", "Krankenhaus", "ospedale", "hospital", "ziekenhuis", "szpital", "hastane", "病院", "병원", "医院"],
       "library": ["biblioteca", "bibliothèque", "Bibliothek", "biblioteca", "biblioteca", "bibliotheek", "biblioteka", "kütüphane", "図書館", "도서관", "图书馆"],
@@ -122,7 +123,7 @@
       "silence": ["silencio", "silence", "Stille", "silenzio", "silêncio", "stilte", "cisza", "sessizlik", "沈黙", "침묵", "沉默"],
       "important": ["importante", "important", "wichtig", "importante", "importante", "belangrijk", "ważny", "önemli", "大切", "중요한", "重要"],
       "difficult": ["difícil", "difficile", "schwierig", "difficile", "difícil", "moeilijk", "trudny", "zor", "難しい", "어려운", "困难"],
-      "different": ["diferente", "différent", "anders", "diverso", "diferente", "anders", "inny", "farklı", "違う", "다른", "不同"],
+      "different": ["diferente", "différent", "unterschiedlich", "diverso", "diferente", "verschillend", "inny", "farklı", "違う", "다른", "不同"],
       "quiet": ["tranquilo", "calme", "ruhig", "tranquillo", "tranquilo", "rustig", "cichy", "sessiz", "静か", "조용한", "安静"],
       "together": ["juntos", "ensemble", "zusammen", "insieme", "juntos", "samen", "razem", "birlikte", "一緒に", "함께", "一起"],
       "early": ["temprano", "tôt", "früh", "presto", "cedo", "vroeg", "wcześnie", "erken", "早く", "일찍", "早"],
