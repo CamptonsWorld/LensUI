@@ -92,3 +92,21 @@ describe("the collapsed pane's hover preview, like Claude's sidebar", () => {
     expect(readFileSync("src-tauri/src/commands/browser.rs", "utf8")).toContain("pub async fn browser_page_still()");
   });
 });
+
+import { suggestions, zeroSuggestions } from "../browser/nav";
+describe("the address bar drops down the moment it's clicked", () => {
+  const tabs = [tab("a", { url: "https://a.test/", lastActiveMs: 9 }), tab("b", { url: "https://b.test/", lastActiveMs: 5 }), tab("c", { url: "https://c.test/", lastActiveMs: 7 })];
+  const history = [{ url: "https://news.test/", title: "News", visits: 9, lastVisitMs: 1 }, { url: "https://b.test/", title: "B", visits: 3, lastVisitMs: 1 }] as never[];
+  const bookmarks = [{ id: "k", url: "https://docs.test/", title: "Docs", createdMs: 1 }] as never[];
+  test("other open tabs first (most recent), then most visited, then bookmarks, no repeats", () => {
+    const rows = zeroSuggestions({ tabs, history, bookmarks, activeTab: "a" });
+    expect(rows.map((r) => r.key)).toEqual(["tab-c", "tab-b", "h-https://news.test/", "bm-k"]);
+    expect(suggestions("", { zero: true, tabs, history, bookmarks, activeTab: "a" }).length).toBe(4);
+  });
+  test("the box opens on click and nothing is highlighted until you move to a row", () => {
+    const box = readFileSync("src/browser/SearchBox.tsx", "utf8");
+    expect(surface).toContain("open: editing && !!s && (addrStill !== undefined || !live),");
+    expect(box).toContain("setSelIndex(zero ? -1 : defaultRow(rows));");
+    expect(box).toContain("open: focused,");
+  });
+});

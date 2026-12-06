@@ -262,6 +262,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // The collapsed pane's hover preview (see peekSoon below).
   const [peek, setPeek] = useState(false);
   const [peekStill, setPeekStill] = useState<string | null>(null);
+  // The address bar's drop-down hides the live page (a native view above the frame), so a still of
+  // the page stands in behind it. undefined: not ready yet (the drop-down waits, at most 160 ms).
+  const [addrStill, setAddrStill] = useState<string | null | undefined>(undefined);
   const [siteOpen, setSiteOpen] = useState(!!initial?.perms && !initial?.asks?.length);
   const [notes, setNotes] = useState("");
   const [glanceSummary, setGlanceSummary] = useState<string | null>(initial?.glanceSummary ?? null);
@@ -331,7 +334,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const omni = useOmnibox({
     text: address,
     setText: setAddress,
-    open: editing && !!s && address.trim() !== url,
+    // Opens the moment the address bar is clicked, like Chrome's (2026-12-05, Campton).
+    open: editing && !!s && (addrStill !== undefined || !live),
+    current: url,
     tabs: spaceTabs,
     bookmarks: s?.bookmarks ?? [],
     activeTab: s?.activeTab,
@@ -692,6 +697,16 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     setPeek(false);
     setPeekStill(null);
   }, []);
+  useEffect(() => {
+    if (!editing) { setAddrStill(undefined); return; }
+    if (!live || !tab) { setAddrStill(null); return; }
+    let on = true;
+    const give = (v: string | null) => { if (on) setAddrStill((cur) => (cur === undefined || v ? v : cur)); };
+    const t = window.setTimeout(() => give(null), 160);
+    void pageStill().then(give).catch(() => give(null));
+    return () => { on = false; window.clearTimeout(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editing]);
   const peekWrap = (pane: React.ReactNode) =>
     sideOpen ? pane : (
       <div className="lb-peek" role="presentation" onPointerEnter={() => window.clearTimeout(peekTimer.current)} onPointerLeave={peekCancel} onClickCapture={() => { peekEnd(); setSideOpen(true); }}>
@@ -1539,7 +1554,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         ) : null}
 
         <div className="lb-page" ref={pageRef}>
-          {peek && peekStill ? <img className="lb-peek-still" src={peekStill} alt="" aria-hidden draggable={false} /> : null}
+          {peek && peekStill ? <img className="lb-peek-still" src={peekStill} alt="" aria-hidden draggable={false} /> : !peek && rows.length > 0 && addrStill ? <img className="lb-peek-still" src={addrStill} alt="" aria-hidden draggable={false} /> : null}
           {store ? (
             <section className="lb-store" aria-label="Lens Store">
               <StoreBoundary onBack={() => setStore(null)}>

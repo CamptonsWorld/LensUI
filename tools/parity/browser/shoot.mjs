@@ -15,7 +15,7 @@ const ONLY = process.env.PARITY_SCENES?.split(",");
 const ALL_SCENES = ["menu-tab", "tips-top", "tips-foot", "tips-tile", "sidebar", "sidebar-stack", "sidebar-many", "sidebar-plan", "sidebar-stack-plan", "sidebar-right", "frame", "agent", "approval", "transcript", "address", "customise", "settings", "profile", "settings-import", "settings-horizontal", "settings-privacy", "settings-sites", "settings-downloads", "settings-access", "settings-search", "settings-about", "import", "ai", "ai-hookups", "timeline", "results", "aioff", "horizontal", "locked", "presentation", ...AAA, "split", "split-drop", "shield", "shield-off", "import-arc",
   "tabs-vertical", "tabs-curved", "tabs-joined", "tabs-compact", "tabs-dynamic", "tabs-merged", "tabs-customise",
   "setup-welcome", "setup-tour", "setup-tour-colour", "newtab-aurora", "newtab-paper", "newtab-small", "tabs-tint", "setup-import", "setup-look", "setup-look-sidebar", "setup-theme", "setup-theme-light", "setup-privacy", "setup-ai", "setup-done",
-  "search-place", "search-calc", "search-units", "search-inline", "search-newtab", "peek"];
+  "search-place", "search-calc", "search-units", "search-inline", "search-newtab", "peek", "addr-open"];
 const SCENES = ONLY ? ALL_SCENES.filter((s) => ONLY.includes(s)) : ALL_SCENES;
 const SIZES = { presentation: [1440, 1720], "ai-hookups": [1440, 1560] };
 const PRESETS = (process.env.PARITY_PRESETS || "obsidian,alabaster-daylight").split(",");
@@ -47,6 +47,11 @@ for (const preset of PRESETS) {
     await page.waitForTimeout(800);
     // Hover tooltips: rest the pointer on a control and wait for the pill.
     const HOVER = { "tips-top": '[aria-label="Reload"], [aria-label^="Reload"]', "tips-foot": ".lb-side-foot .lb-foot-btn", "tips-tile": ".lb-htile" };
+    if (scene === "addr-open") {
+      await page.locator(".lb-addr-view").first().click();
+      await page.waitForTimeout(500);
+      if (!(await page.locator("#lb-suggest [role='option'], #lb-suggest li").count())) errors.push("no drop-down when the address bar was clicked");
+    }
     if (scene === "peek") {
       await page.locator('[aria-label="Hide sidebar"]').first().click();
       await page.waitForTimeout(300);
