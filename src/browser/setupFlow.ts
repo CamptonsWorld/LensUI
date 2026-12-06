@@ -26,11 +26,15 @@ export const SEARCH_ENGINES: { id: string; url: string; name: string; note: stri
   { id: "startpage", url: "https://www.startpage.com/do/search?q={q}", name: "Startpage", note: "Google results, private" },
 ];
 
+export type TabRowPlace = "below" | "above" | "off";
+
 export interface SetupDraft {
   /** Import from this browser profile on Done (null: nothing). */
   importFrom: { browser: string; profile: string; label: string } | null;
   tabsLayout: "vertical" | "horizontal";
   tabStyle: TabStyle;
+  /** With tabs in the sidebar: the thin row of tabs under or above the address bar, or none. */
+  tabRow: TabRowPlace;
   blockTrackers: boolean;
   searchUrl: string;
   aiEnabled: boolean;
@@ -44,6 +48,7 @@ export function initialDraft(s: BrowserSettings): SetupDraft {
     importFrom: null,
     tabsLayout: a.tabsLayout === "horizontal" ? "horizontal" : "vertical",
     tabStyle: validStyle(a.tabStyle),
+    tabRow: a.tabRow === false ? "off" : a.tabRowAbove ? "above" : "below",
     blockTrackers: s.blockTrackers,
     searchUrl: s.searchUrl,
     aiEnabled: { ...DEFAULT_BROWSER_AI, ...(s.ai ?? {}) }.enabled,
@@ -53,7 +58,7 @@ export function initialDraft(s: BrowserSettings): SetupDraft {
 
 /** The settings Done writes: the draft's choices, marked seen. Everything else is kept. */
 export function applyDraft(s: BrowserSettings, d: SetupDraft): BrowserSettings {
-  const before = { ...DEFAULT_APPEARANCE, ...(s.appearance ?? {}), tabsLayout: d.tabsLayout, tabStyle: d.tabStyle };
+  const before = { ...DEFAULT_APPEARANCE, ...(s.appearance ?? {}), tabsLayout: d.tabsLayout, tabStyle: d.tabStyle, tabRow: d.tabRow !== "off", tabRowAbove: d.tabRow === "above" };
   // A theme only rewrites its own fields, and only when the person picked a different one.
   const appearance = d.theme !== (s.appearance?.theme ?? "lens") ? applyTheme(before, d.theme) : before;
   const ai = { ...DEFAULT_BROWSER_AI, ...(s.ai ?? {}), enabled: d.aiEnabled };
@@ -76,7 +81,7 @@ export function skipSettings(s: BrowserSettings): BrowserSettings {
 /** One line per choice for the Done step, in plain words. */
 export function summary(d: SetupDraft, original: BrowserSettings): string[] {
   const engine = SEARCH_ENGINES.find((e) => e.url === d.searchUrl)?.name ?? "your current search engine";
-  const style = d.tabsLayout === "vertical" ? "Tabs in the sidebar" : `Tabs on top, ${d.tabStyle} style`;
+  const style = d.tabsLayout === "vertical" ? (d.tabRow === "off" ? "Tabs in the sidebar" : `Tabs in the sidebar and a row ${d.tabRow === "above" ? "above" : "under"} the address bar`) : `Tabs on top, ${d.tabStyle} style`;
   return [
     d.importFrom ? `Bring over bookmarks, history and tabs from ${d.importFrom.label} (you can remove the import in one step)` : "Nothing imported",
     style,

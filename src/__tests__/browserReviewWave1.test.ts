@@ -35,13 +35,14 @@ describe("the first search becomes a tab (2026-12-05)", () => {
   test("editing the open page's address (Ctrl+L) stays in that tab", () => {
     expect(goesToNewTab({ newTab: false, fromSearch: false, startOpen: false, hasTab: true })).toBe(false);
   });
-  test("the pane's Search anything opens the new tab page's own search, not the address bar", () => {
+  test("the pane's Search anything becomes a box you type in, right there", () => {
     const src = readFileSync("src/browser/BrowserSurface.tsx", "utf8");
     expect(src).toContain("onSearch={openSearch}");
     const body = src.slice(src.indexOf("const openSearch"), src.indexOf("const combo"));
-    expect(body).toContain("setStartOpen(true)");
-    expect(body).toContain("focusStartSearch()");
+    expect(body).toContain("setPaneSearch(true)");
     expect(body).toContain("setEditing(false)");
+    expect(src).toMatch(/searchBox=\{paneSearch \? \([\s\S]{0,800}<SearchBox[\s\S]{0,300}autoFocus/);
+    expect(readFileSync("src/browser/Sidebar.tsx", "utf8")).toContain("{props.searchBox ?? (");
   });
   test("the top left never names another browser", () => {
     const side = readFileSync("src/browser/Sidebar.tsx", "utf8");

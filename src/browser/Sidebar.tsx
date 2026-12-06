@@ -30,6 +30,8 @@ interface Props {
   chats: ChatRef[];
   activeChat: string | null;
   onSearch(): void;
+  /** "Search anything" opened in place: a real box to type in, drawn instead of the button. */
+  searchBox?: React.ReactNode;
   onSpace(id: string): void;
   onNewSpace(): void;
   onNewTab(): void;
@@ -305,6 +307,7 @@ export function Sidebar(props: Props) {
   };
   const foldersShown = m.folders.filter((f) => !q || f.tabs.some(match) || f.folder.name.toLowerCase().includes(q));
   // Counts the pinned tiles too, so a pinned page on screen never reads "Tabs 0".
+  const libOpen = props.panel === "bookmarks" || props.panel === "history" || props.panel === "notes";
   const tabCount = m.pinned.length + m.loose.length + m.folders.reduce((n, f) => n + f.tabs.length, 0);
 
   // ---- Icons only: a narrow stack of tiles ----
@@ -418,19 +421,21 @@ export function Sidebar(props: Props) {
           </button>
           <StoreNav section={props.store} onSection={(id) => props.onStoreSection?.(id)} badges={storeBadges} label="Lens Store" />
         </div>
-      ) : props.sheet ? (
-        // Bookmarks, history, downloads, notes or captions: they open here, in the left pane.
+      ) : props.sheet && !libOpen ? (
+        // Downloads, notes from a page or captions: they open here, in the left pane.
         <div className="lb-side-sheet">
           {props.sheet.head}
           <div className="lb-side-sheet-body">{props.sheet.body}</div>
         </div>
       ) : (
         <>
-          <button data-weight="medium" className="lb-hsearch" onClick={p.onSearch}>
-            <Search size={14} aria-hidden />
-            <span>Search anything</span>
-            <kbd className="lb-kbd lb-push">Ctrl L</kbd>
-          </button>
+          {props.searchBox ?? (
+            <button data-weight="medium" className="lb-hsearch" onClick={p.onSearch}>
+              <Search size={14} aria-hidden />
+              <span>Search anything</span>
+              <kbd className="lb-kbd lb-push">Ctrl L</kbd>
+            </button>
+          )}
           {m.pinned.length || pins.length ? (
             <div className="lb-htiles" aria-label="Apps and pinned">
               {m.pinned.map((t) => (
@@ -476,6 +481,14 @@ export function Sidebar(props: Props) {
                 <button data-weight="medium" className={`lb-icon-btn sm${props.panel === "bookmarks" || props.panel === "history" || props.panel === "notes" ? " is-on" : ""}`} aria-label="Library: bookmarks, history and notes" onClick={() => props.onPanel?.("bookmarks")}><Briefcase size={13} /></button>
                 <button data-weight="medium" className="lb-icon-btn sm" aria-label="New tab" onClick={p.onNewTab}><Plus size={14} /></button>
               </div>
+              {libOpen && props.sheet ? (
+                // The Library slides down right under its button, above your tabs; the same button
+                // closes it (2026-12-05, Campton: no jump to another screen with a small ×).
+                <div className="lb-lib-drawer" role="region" aria-label="Library">
+                  {props.sheet.head}
+                  <div className="lb-lib-drawer-body">{props.sheet.body}</div>
+                </div>
+              ) : null}
               {sections.map((sec) => (
                 <div key={sec.id} className="lb-section" role="presentation">
                   {sec.label && prefs.group === "site" ? <div className="lb-section-label">{sec.label}</div> : null}

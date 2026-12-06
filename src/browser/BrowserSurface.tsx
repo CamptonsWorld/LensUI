@@ -14,7 +14,7 @@ import { applyDither } from "../style/dither";
 import "../style/dither.css";
 import {
   archived as listArchived, bookmarkToggle, browserState, DEFAULT_APPEARANCE, DEFAULT_BROWSER_AI, DEFAULT_SIDEBAR, SIDEBAR_WIDTH, EVT_BROWSER_DOWNLOADS, EVT_BROWSER_STATE, findInPage, folderAdd,
-  folderToggle, glance, historyNav, historySearch, navigate, notesGet, notesSet, openBackground, pageEvents, pageRead, pip, reopenClosed, setOverlay,
+  folderToggle, glance, historyNav, historySearch, navigate, notesGet, notesSet, openBackground, pageEvents, pageRead, pageStill, pip, reopenClosed, setOverlay,
   browserAccount, pref, settingsSet, setViewport, type BrowserAccount, setZoom, spaceAdd, spaceLock, spaceSet, spaceSwitch, tabActivate, tabClose, tabDuplicate, tabMove, tabMute, tabPin, tabSleep, folderRemove, tidy, unarchive,
   type Appearance, type ArchivedTab, type BrowserAi, type BrowserView, type Download as Dl, type HistoryEntry, type ImportSource, type MenuEvent,
   EVT_BROWSER_PERMISSION, EVT_BROWSER_PERMISSION_DONE, permissionAnswer, permissionForget, permissionsList, permissionsWaiting,
@@ -204,13 +204,6 @@ function frameWindow() {
   }
 }
 
-/** Focuses the new tab page's search box once it has rendered (a few frames at most). */
-function focusStartSearch(tries = 8) {
-  const box = document.querySelector<HTMLInputElement>(".lb-newtab-search input");
-  if (box) { box.focus(); box.select(); return; }
-  if (tries > 0) requestAnimationFrame(() => focusStartSearch(tries - 1));
-}
-
 export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const { config } = useLensState();
   const [view, setView] = useState<BrowserView | null>(initial?.view ?? null);
@@ -266,6 +259,12 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // Site permissions: requests waiting for an answer, remembered answers, and the site strip.
   const [asks, setAsks] = useState<PermissionAsk[]>(initial?.asks ?? []);
   const [perms, setPerms] = useState<SitePermissions>(initial?.perms ?? {});
+  // The collapsed pane's hover preview (see peekSoon below).
+  const [peek, setPeek] = useState(false);
+  const [peekStill, setPeekStill] = useState<string | null>(null);
+  // The address bar's drop-down hides the live page (a native view above the frame), so a still of
+  // the page stands in behind it. undefined: not ready yet (the drop-down waits, at most 160 ms).
+  const [addrStill, setAddrStill] = useState<string | null | undefined>(undefined);
   const [siteOpen, setSiteOpen] = useState(!!initial?.perms && !initial?.asks?.length);
   const [notes, setNotes] = useState("");
   const [glanceSummary, setGlanceSummary] = useState<string | null>(initial?.glanceSummary ?? null);
@@ -335,7 +334,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const omni = useOmnibox({
     text: address,
     setText: setAddress,
-    open: editing && !!s && address.trim() !== url,
+    // Opens the moment the address bar is clicked, like Chrome's (2026-12-05, Campton).
+    open: editing && !!s && (addrStill !== undefined || !live),
+    current: url,
     tabs: spaceTabs,
     bookmarks: s?.bookmarks ?? [],
     activeTab: s?.activeTab,
@@ -584,7 +585,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // First open (or "Run setup again" in Settings): the setup covers the frame until Done or Skip.
   const [setupDismissed, setSetupDismissed] = useState(false);
   const setupOpen = !setupDismissed && (live ? !!view && view.state.settings.setupSeen === false : !!initial?.setup);
-  const overlay = !!ctx?.cover || !!store || inSettings || !!magicAsk || setupOpen || !!dragTab || stripPop || rows.length > 0 || crashed || startOpen || !!nav.error || !!reader || inChat || inSheet || awaiting > 0 || (sideOpen && sidePrefs.mode === "stack" && (stackPop || !!proposal));
+  const overlay = peek || !!ctx?.cover || !!store || inSettings || !!magicAsk || setupOpen || !!dragTab || stripPop || rows.length > 0 || crashed || startOpen || !!nav.error || !!reader || inChat || inSheet || awaiting > 0 || (sideOpen && sidePrefs.mode === "stack" && (stackPop || !!proposal));
   useEffect(() => {
     if (live) void setOverlay(overlay).catch(quiet);
   }, [overlay, live]);
@@ -671,15 +672,51 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   }, []);
   // The pane's "Search anything" starts a new tab, like Ctrl+T; Ctrl+L edits the open page's address.
   const searchNewRef = useRef(false);
-  // The pane's "Search anything" opens its own search: the new tab page with its big box focused,
-  // not the address bar lit up over the page (2026-12-05, Campton). What you pick opens a tab.
+  // The pane's "Search anything" turns into a real box you type in, right where you clicked
+  // (2026-12-05, Campton: it must take typing, not route somewhere else). What you pick opens a tab.
+  const [paneSearch, setPaneSearch] = useState(false);
+  // The collapsed pane's hover preview (2026-12-05, Campton: like Claude's sidebar). Hovering the
+  // Show sidebar key floats the pane over the page in its own shade; nothing moves. Clicking in it
+  // docks it. The live page is a native view drawn above the frame, so a still of it stands in
+  // while the preview is up.
+  const peekTimer = useRef<number | undefined>(undefined);
+  const peekSoon = useCallback(() => {
+    window.clearTimeout(peekTimer.current);
+    peekTimer.current = window.setTimeout(() => {
+      const show = (still: string | null) => { setPeekStill(still); setPeek(true); };
+      if (!live) return show(null);
+      void pageStill().then(show).catch(() => show(null));
+    }, 140);
+  }, [live]);
+  const peekCancel = useCallback(() => {
+    window.clearTimeout(peekTimer.current);
+    peekTimer.current = window.setTimeout(() => { setPeek(false); setPeekStill(null); }, 260);
+  }, []);
+  const peekEnd = useCallback(() => {
+    window.clearTimeout(peekTimer.current);
+    setPeek(false);
+    setPeekStill(null);
+  }, []);
+  useEffect(() => {
+    if (!editing) { setAddrStill(undefined); return; }
+    if (!live || !tab) { setAddrStill(null); return; }
+    let on = true;
+    const give = (v: string | null) => { if (on) setAddrStill((cur) => (cur === undefined || v ? v : cur)); };
+    const t = window.setTimeout(() => give(null), 160);
+    void pageStill().then(give).catch(() => give(null));
+    return () => { on = false; window.clearTimeout(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editing]);
+  const peekWrap = (pane: React.ReactNode) =>
+    sideOpen ? pane : (
+      <div className="lb-peek" role="presentation" onPointerEnter={() => window.clearTimeout(peekTimer.current)} onPointerLeave={peekCancel} onClickCapture={() => { peekEnd(); setSideOpen(true); }}>
+        {pane}
+      </div>
+    );
   const openSearch = useCallback(() => {
     searchNewRef.current = false;
     setEditing(false);
-    setSettingsAt(null);
-    setStore(null);
-    setStartOpen(true);
-    focusStartSearch();
+    setPaneSearch(true);
   }, []);
 
   const combo = useCallback(
@@ -1095,6 +1132,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // The new tab page is up: the address bar is empty, like Chrome's, not the hidden tab's address.
   const blankAddr = showStart && !inSettings && !store;
   const crumbs = blankAddr ? [] : breadcrumb(url);
+  // The site-settings mixer shows only when it has something to say for this page: a choice you
+  // made for the site, a request waiting, or the panel open (2026-12-05, Campton).
+  const siteMatters = siteOpen || Object.keys(s.sitePermissions?.[origin] ?? {}).length > 0 || asks.some((a) => a.origin === origin);
   const zoom = tab?.zoom ?? 1;
   const pagePanels = PAGE_PANELS.filter(([id]) => (id === "transcript" ? aiOn && ai.transcripts : true));
   const panelTabs = pagePanels;
@@ -1102,7 +1142,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const tabStyle = validStyle(appearance.tabStyle);
   // The thin row under the address bar shows with the left pane too, unless turned off.
   const tabRow = !horizontal && appearance.tabRow !== false;
-  const geo = geometry(horizontal ? "horizontal" : "vertical", tabStyle, appearance.density, tabRow);
+  const geo = geometry(horizontal ? "horizontal" : "vertical", tabStyle, appearance.density, tabRow, appearance.tabRowAbove === true);
   const schemeVars = appearance.scheme === "auto" ? {} : SCHEME_TOKENS[appearance.scheme];
   const rootStyle = {
     ...schemeVars,
@@ -1151,7 +1191,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           </span>
         </button>
       )}
-      {!editing && tab && origin && !blankAddr ? (
+      {!editing && tab && origin && !blankAddr && siteMatters ? (
         <button data-weight="medium" className={`lb-icon-btn sm${siteOpen ? " is-on" : ""}`} aria-label={`Site permissions for ${hostOf(url)}`} aria-expanded={siteOpen} onClick={() => setSiteOpen((o) => !o)}>
           <SlidersHorizontal size={13} />
         </button>
@@ -1291,7 +1331,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     >
       <HoverTips root={rootRef} />
       {ctx ? <TabMenu at={ctx.at} target={ctx.target} onPick={menuPick} onClose={() => setCtx(null)} /> : null}
-      {sideOpen && !horizontal ? (
+      {(sideOpen || peek) && !horizontal ? peekWrap(
         <Sidebar
           corner={corner("side")}
           view={view}
@@ -1301,6 +1341,31 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           sleeping={sleeping}
           media={audible ? { id: audible.id, title: audible.title || hostOf(audible.url), url: audible.url, muted: audible.muted } : null}
           onSearch={openSearch}
+          searchBox={paneSearch ? (
+            <div
+              className="lb-hsearch-live"
+              onKeyDown={(e) => { if (e.key === "Escape") setPaneSearch(false); }}
+              onBlur={(e) => { const box = e.currentTarget; window.setTimeout(() => { if (!box.contains(document.activeElement)) setPaneSearch(false); }, 150); }}
+            >
+              <SearchBox
+                className="lb-hsearch lb-hsearch-form"
+                listId="lb-pane-suggest"
+                listClass="lb-suggest-pane"
+                placeholder="Search anything"
+                autoFocus
+                known={pref(s.settings, "suggestions")}
+                tabs={spaceTabs}
+                bookmarks={s.bookmarks}
+                activeTab={s.activeTab}
+                ask={aiOn && ai.askInAddressBar}
+                live={live}
+                engineOn={!!s.settings.searchSuggest}
+                onGo={(q) => { setPaneSearch(false); void go(q, true); }}
+                onSwitch={(id) => { setPaneSearch(false); setStartOpen(false); setSettingsAt(null); setStore(null); void apply(tabActivate(id)); }}
+                onCopied={(text) => flash(`Copied ${text}`)}
+              />
+            </div>
+          ) : undefined}
           onSpace={(id) => void apply(spaceSwitch(id))}
           onNewSpace={() => void apply(spaceAdd(`Space ${s.spaces.length + 1}`))}
           onNewTab={() => combo("ctrl+t")}
@@ -1364,10 +1429,10 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       ) : null}
 
       <main className="lb-main">
-        {horizontal && geo.rows[0] === "strip" ? strip : null}
+        {(horizontal || tabRow) && geo.rows[0] === "strip" ? strip : null}
         <header className={`lb-top lb-top-${geo.mode}`} data-tauri-drag-region>
           {sideOpen && !horizontal ? null : (
-            <button data-weight="medium" className="lb-icon-btn" aria-label="Show sidebar" onClick={() => { setSideOpen(true); if (horizontal) saveSettings({ appearance: { ...appearance, tabsLayout: "vertical" } }); }}>
+            <button data-weight="medium" className="lb-icon-btn" aria-label="Show sidebar" onPointerEnter={() => { if (!horizontal) peekSoon(); }} onPointerLeave={peekCancel} onClick={() => { peekEnd(); setSideOpen(true); if (horizontal) saveSettings({ appearance: { ...appearance, tabsLayout: "vertical" } }); }}>
               <PanelLeft size={16} />
             </button>
           )}
@@ -1410,7 +1475,10 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               <BookOpen size={15} />
             </button>
           ) : null}
-          <button data-weight="medium" className="lb-icon-btn" aria-label={live && !nav.hasVideo ? "Picture in picture (no video on this page)" : "Picture in picture"} disabled={live && !nav.hasVideo} onClick={() => void pip().then((ok) => { if (!ok) flash("This page doesn't allow picture in picture"); }).catch(oops("start picture in picture"))}><PictureInPicture2 size={15} /></button>
+          {/* Only while the page has a video (2026-12-05, Campton: no picture-in-picture key otherwise). */}
+          {nav.hasVideo ? (
+            <button data-weight="medium" className="lb-icon-btn" aria-label="Picture in picture" onClick={() => void pip().then((ok) => { if (!ok) flash("This page doesn't allow picture in picture"); }).catch(oops("start picture in picture"))}><PictureInPicture2 size={15} /></button>
+          ) : null}
           {aiOn && awaiting ? (
             <button data-weight="medium" className="lb-approve-pill" onClick={() => { setPanel(null); openChat(Object.entries(awaitingBy).find(([, n]) => n > 0)?.[0]); }}>
               <Sparkles size={12} /> Approve {awaiting} action{awaiting > 1 ? "s" : ""} <Key k="Ctrl J" />
@@ -1486,6 +1554,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         ) : null}
 
         <div className="lb-page" ref={pageRef}>
+          {peek && peekStill ? <img className="lb-peek-still" src={peekStill} alt="" aria-hidden draggable={false} /> : !peek && rows.length > 0 && addrStill ? <img className="lb-peek-still" src={addrStill} alt="" aria-hidden draggable={false} /> : null}
           {store ? (
             <section className="lb-store" aria-label="Lens Store">
               <StoreBoundary onBack={() => setStore(null)}>

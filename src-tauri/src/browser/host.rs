@@ -284,7 +284,9 @@ pub fn open_frame(app: &AppHandle) -> Result<Window, String> {
         .map_err(|e| e.to_string())?;
     let scale = window.scale_factor().unwrap_or(1.0);
     let size = window.inner_size().map_err(|e| e.to_string())?.to_logical::<f64>(scale);
-    let mut ui = WebviewBuilder::new(UI_LABEL, WebviewUrl::App("index.html?surface=browser".into())).auto_resize();
+    // Tauri's own file-drop handler swallows HTML drag and drop on Windows (WebView2), so tabs could
+    // not be dragged into folders, reordered or split. The frame uses the web's drag events instead.
+    let mut ui = WebviewBuilder::new(UI_LABEL, WebviewUrl::App("index.html?surface=browser".into())).auto_resize().disable_drag_drop_handler();
     // The frame UI shares Lens's WebView2 environment (default data folder), so it must use the
     // same browser arguments as Lens's own windows: WebView2 refuses a second environment on one
     // folder with different arguments (0x8007139F). Test builds add a DevTools port there.

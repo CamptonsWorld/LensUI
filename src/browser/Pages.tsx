@@ -52,15 +52,21 @@ const listenWidgets = (cb: (s: WidgetStore) => void) => {
 
 /** The Lens orb with the wordmark: the brand mark on Lens Browser's own pages. The first word is
  *  set heavy in full ink, the rest a step quieter, like the brand kit's "Lens" lockup. */
-export function LensBrand({ title = "Lens Browser", size = 104 }: { title?: string; size?: number }) {
+export function LensBrand({ title = "Lens Browser", size = 104, wordmark = false }: { title?: string; size?: number; wordmark?: boolean }) {
   const [lead, ...rest] = title.split(" ");
   return (
     <div className="lb-mark">
       <LensLogo size={size} className="lb-mark-logo" />
-      <h1 className="lb-wordmark" aria-label={title}>
-        <span className="lb-wordmark-lead">{lead}</span>
-        {rest.length ? <span className="lb-wordmark-rest"> {rest.join(" ")}</span> : null}
-      </h1>
+      {/* The orb says Lens on its own (2026-12-05, Campton: remove the "Lens Browser" text); the
+          heading stays for screen readers. */}
+      {wordmark ? (
+        <h1 className="lb-wordmark" aria-label={title}>
+          <span className="lb-wordmark-lead">{lead}</span>
+          {rest.length ? <span className="lb-wordmark-rest"> {rest.join(" ")}</span> : null}
+        </h1>
+      ) : (
+        <h1 className="lb-sr">{title}</h1>
+      )}
     </div>
   );
 }

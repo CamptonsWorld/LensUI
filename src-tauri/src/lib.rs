@@ -526,6 +526,7 @@ pub fn run() {
             commands::browser::browser_seek,
             commands::browser::browser_pip,
             commands::browser::browser_magic_capture,
+            commands::browser::browser_page_still,
             commands::browser::browser_download_reveal,
             commands::browser::browser_save_texts,
             commands::browser::browser_media_download,
