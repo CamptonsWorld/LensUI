@@ -955,9 +955,9 @@ pub async fn browser_seek(seconds: f64) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub async fn browser_pip() -> Result<bool, String> {
+pub async fn browser_pip(tab: Option<String>) -> Result<bool, String> {
     blocking(move || {
-        let (_, view) = host::view_for(None)?;
+        let (_, view) = host::view_for(tab.as_deref())?;
         // As if clicked inside the page, so the page's own "click first" rule is met.
         let (tx, rx) = std::sync::mpsc::channel();
         crate::browser::auto_pip::run_with_gesture(&view, crate::browser::auto_pip::pop_out_script(true), move |a| {

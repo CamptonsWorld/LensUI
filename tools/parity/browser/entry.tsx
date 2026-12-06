@@ -480,6 +480,7 @@ const scenes: Record<string, BrowserInitial> = {
   "you-menu": { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, account: { name: "Sam Rivera", initials: "SR" } },
   "layout-sidebar-plus": { view: withAppearance(applyPreset(DEFAULT_APPEARANCE, "sidebar", DEFAULT_SIDEBAR)), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
   "layout-customise": { view: withAppearance({ ...applyPreset(DEFAULT_APPEARANCE, "sidebar", DEFAULT_SIDEBAR), layout: { ...applyPreset(DEFAULT_APPEARANCE, "sidebar", DEFAULT_SIDEBAR).layout, advanced: true } }), panel: "customise", chats, mockPage: <MockPage />, now: NOW, nav: back },
+  "newtab-look": { view: withState({ closed: closedSeed }), panel: null, chats, mockPage: <MockPage />, now: NOW, start: true, history: historySeed, nav: back, lookOpen: true },
   "newtab-custom": { view: withState({ closed: closedSeed }), panel: null, chats, mockPage: <MockPage />, now: NOW, start: true, history: historySeed, nav: back, noteSeed: "Call the bakery about Saturday\nRenew library books" },
   "tabs-customise": { view: withAppearance({ tabsLayout: "horizontal", tabStyle: "joined" }), panel: "customise", chats, mockPage: <MockPage />, now: NOW, nav: back },
   // ---- First-open setup, one scene per step ----

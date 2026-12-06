@@ -12,7 +12,7 @@ const state = (tabs: Tab[], activeTab: string | null): BrowserState => ({
 
 describe("toolbar state", () => {
   test("no status means nothing is enabled", () => {
-    expect(navFromStatus(null)).toEqual({ canBack: false, canForward: false, loading: false, error: "", hasVideo: false });
+    expect(navFromStatus(null)).toEqual({ canBack: false, canForward: false, loading: false, error: "", hasVideo: false, videoPlaying: false });
   });
   test("loading until the document is complete", () => {
     expect(navFromStatus({ ready: "loading" }).loading).toBe(true);

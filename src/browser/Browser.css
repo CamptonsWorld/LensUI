@@ -1530,14 +1530,12 @@
    across the whole page with no edge (2026-12-05, Campton: it replaced the coloured Lens glow,
    whose oval showed). It sits on the page itself, so it stays put while the page scrolls. The
    others are still light on ::before. */
-.lb-newtab[data-backdrop="halo"] { background-image: var(--lb-backdrop); }
-.lb-newtab[data-backdrop="halo"]::before, .lb-newtab[data-backdrop="halo"]::after { display: none; }
-.lb-newtab:not([data-backdrop="halo"])::before {
-  inset: 0; left: 0; top: 0; width: auto; aspect-ratio: auto; border-radius: 0; transform: none; animation: none;
-  background: var(--lb-backdrop); opacity: 1;
-}
-.lb-newtab:not([data-backdrop="halo"])::after { display: none; }
-.lb-newtab[data-backdrop="none"]::before { display: none; }
+.lb-newtab-stage { position: absolute; inset: 0; overflow: hidden; isolation: isolate; background: var(--lens-bg-base); }
+.lb-newtab-stage[data-backdrop="halo"] { background-image: var(--lb-backdrop); }
+.lb-newtab-stage > .lb-space { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.lb-newtab-stage::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: var(--lb-backdrop); }
+.lb-newtab-stage[data-backdrop="halo"]::before, .lb-newtab-stage[data-backdrop="none"]::before { display: none; }
+.lb-newtab { background: transparent; }
 /* Tint each tab with its site's colour: a quiet wash and an edge in the site's hue. */
 .lb-tint .lb-tab, .lb-tint .lb-stab { background-image: linear-gradient(90deg, hsl(var(--lb-tab-hue, 220) 70% 55% / 0.14), hsl(var(--lb-tab-hue, 220) 70% 55% / 0.04)); box-shadow: inset 2px 0 0 hsl(var(--lb-tab-hue, 220) 70% 58% / 0.85); }
 .lb-tint .lb-tab.is-active, .lb-tint .lb-stab.is-active { background-image: linear-gradient(90deg, hsl(var(--lb-tab-hue, 220) 70% 55% / 0.26), hsl(var(--lb-tab-hue, 220) 70% 55% / 0.08)); }

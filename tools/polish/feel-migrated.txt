@@ -191,3 +191,5 @@ src/browser/LayoutPanel.tsx
 src/browser/BrowserLooks.tsx
 src/browser/NewTabWidgets.tsx
 src/browser/NewLauncher.tsx
+src/browser/NewTabLook.tsx
+src/browser/SpaceField.tsx
