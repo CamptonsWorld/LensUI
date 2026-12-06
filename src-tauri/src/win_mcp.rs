@@ -575,10 +575,12 @@ pub fn run_direct(call: &ToolCall, host: &dyn McpHost) -> Result<(String, Option
         ToolCall::RunAction(_) => Err("run_action always needs the user's approval".into()),
         ToolCall::Ai { tool, args } => host.run_ai_tool(tool, args).map(|m| (m, None)),
         ToolCall::Control { tool, args, client } => host.run_control(client, tool, args),
-        ToolCall::ActionStatus(id) => match find_action(id) {
+        // Only requests an AI app queued: what Lens's own assistant, the bridge inbox or a Lens App
+        // is waiting on is not an outside app's to read.
+        ToolCall::ActionStatus(id) => match find_action(id).filter(|a| !is_local_kind(&a.kind)) {
             Some(a) => Ok((
                 format!("Request {}: {}{}", a.id, a.status, if a.result.is_empty() { String::new() } else { format!(" - {}", a.result) }),
-                Some(serde_json::to_value(&a).unwrap_or(Value::Null)),
+                Some(status_for_client(&a)),
             )),
             None => Err(format!("No request with id {} (requests expire after 10 minutes).", id)),
         },
@@ -618,6 +620,16 @@ pub struct PendingAction {
     /// Lens card only: MCP clients are given the id and status, never this.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub token: String,
+}
+
+/// A queued request as an AI app sees it: everything but the approval token, which is for the
+/// Lens card alone.
+pub fn status_for_client(a: &PendingAction) -> Value {
+    let mut v = serde_json::to_value(a).unwrap_or(Value::Null);
+    if let Some(o) = v.as_object_mut() {
+        o.remove("token");
+    }
+    v
 }
 
 /// The exact request an approval on the shared card covers: this queue record, this tool, this
@@ -674,13 +686,17 @@ fn expire_old(q: &mut Vec<PendingAction>, now: u64) {
     }
 }
 
-/// Queues a request. Identical pending text is not queued twice; at most MAX_PENDING wait at once.
+/// Queues a request. The same request from the same app is not queued twice; at most MAX_PENDING
+/// wait at once.
 pub fn enqueue(call: &ToolCall, args: &Value, client: &str) -> Result<PendingAction, String> {
     let mut q = queue().lock().unwrap_or_else(|e| e.into_inner());
     let now = now_ms();
     expire_old(&mut q, now);
     let text = call.describe();
-    if let Some(dup) = q.iter().find(|a| a.status == "pending" && a.text == text) {
+    // The same app asking for the same thing again gets the request that is already waiting.
+    // Never another app's, and never one raised inside Lens: the card names who is asking.
+    let who = clean_text(client, 60);
+    if let Some(dup) = q.iter().find(|a| a.status == "pending" && !is_local_kind(&a.kind) && a.text == text && a.client == who) {
         return Ok(dup.clone());
     }
     // Requests raised inside Lens have their own limit; they never crowd an AI app out.
@@ -693,7 +709,7 @@ pub fn enqueue(call: &ToolCall, args: &Value, client: &str) -> Result<PendingAct
         tool: call.name().into(),
         args: args.clone(),
         text,
-        client: clean_text(client, 60),
+        client: who,
         created_ms: now,
         status: "pending".into(),
         result: String::new(),
@@ -978,7 +994,7 @@ pub fn handle_message(msg: &Value, sess: &mut Session, host: &dyn McpHost) -> Op
             .and_then(|c| c.get("name"))
             .and_then(Value::as_str)
         {
-            sess.client = clean_text(name, 60);
+            sess.client = wire_client_name(name);
             note_client(&sess.client);
         }
     }
@@ -993,7 +1009,7 @@ pub fn handle_message(msg: &Value, sess: &mut Session, host: &dyn McpHost) -> Op
                 .unwrap_or(LEGACY_VERSIONS[0]);
             sess.legacy_version = Some(chosen.to_string());
             if let Some(name) = params.get("clientInfo").and_then(|c| c.get("name")).and_then(Value::as_str) {
-                sess.client = clean_text(name, 60);
+                sess.client = wire_client_name(name);
                 note_client(&sess.client);
             }
             Some(rpc_result(
@@ -1119,6 +1135,22 @@ pub fn handle_message(msg: &Value, sess: &mut Session, host: &dyn McpHost) -> Op
         }
         "prompts/list" => Some(rpc_error(id, -32601, "Method not found", None)),
         _ => Some(rpc_error(id, -32601, &format!("Method not found: {}", clean_text(method, 60)), None)),
+    }
+}
+
+/// The name an app gave in its handshake, as Lens keys grants and safety checks by it. An app
+/// connecting from outside can call itself anything, so a name that would read as Lens's own
+/// assistant or voice ("Lens…", "internal", "you", "…voice…") is not taken: those two may read
+/// pages an outside app may not, and have looser defaults.
+pub fn wire_client_name(raw: &str) -> String {
+    use crate::agentsafe::pipeline::Client;
+    let name = clean_text(raw, 60);
+    let own = matches!(crate::control::grants::client_kind(&name), "internal" | "voice")
+        || matches!(crate::agentsafe::gate::client_of(&name), Client::Internal | Client::Voice);
+    if own {
+        "Other app".into()
+    } else {
+        name
     }
 }
 
@@ -1277,21 +1309,30 @@ pub fn token_eq(a: &str, b: &str) -> bool {
 
 /// Reads one '\n'-terminated line of at most MAX_LINE_BYTES. Ok(None) = clean EOF.
 pub fn read_capped_line<R: BufRead>(r: &mut R) -> std::io::Result<Option<String>> {
-    let mut out: Vec<u8> = Vec::new();
+    read_capped_line_into(r, &mut Vec::new())
+}
+
+/// [`read_capped_line`] that keeps what it has read in `out` when the read fails (a timeout on a
+/// socket), so calling again with the same buffer carries on with the same line instead of
+/// dropping its first half.
+pub fn read_capped_line_into<R: BufRead>(r: &mut R, out: &mut Vec<u8>) -> std::io::Result<Option<String>> {
     loop {
         let buf = r.fill_buf()?;
         if buf.is_empty() {
-            return Ok(if out.is_empty() { None } else { Some(String::from_utf8_lossy(&out).into_owned()) });
+            let line = std::mem::take(out);
+            return Ok(if line.is_empty() { None } else { Some(String::from_utf8_lossy(&line).into_owned()) });
         }
         if let Some(pos) = buf.iter().position(|b| *b == b'\n') {
             out.extend_from_slice(&buf[..pos]);
             r.consume(pos + 1);
-            return Ok(Some(String::from_utf8_lossy(&out).into_owned()));
+            let line = std::mem::take(out);
+            return Ok(Some(String::from_utf8_lossy(&line).into_owned()));
         }
         let n = buf.len();
         out.extend_from_slice(buf);
         r.consume(n);
         if out.len() > MAX_LINE_BYTES {
+            out.clear();
             return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "line too long"));
         }
     }
@@ -1357,8 +1398,16 @@ pub fn start_server(host: Arc<dyn McpHost>) -> Result<McpStatus, String> {
                     let token = token.clone();
                     CONNECTIONS.fetch_add(1, Ordering::SeqCst);
                     std::thread::spawn(move || {
+                        // Counted down on the way out even if a tool panics, or four panics would
+                        // fill the limit and no app could connect until Lens restarts.
+                        struct Slot;
+                        impl Drop for Slot {
+                            fn drop(&mut self) {
+                                CONNECTIONS.fetch_sub(1, Ordering::SeqCst);
+                            }
+                        }
+                        let _slot = Slot;
                         let _ = serve_connection(stream, &token, host.as_ref(), gen);
-                        CONNECTIONS.fetch_sub(1, Ordering::SeqCst);
                     });
                 }
                 Err(_) => std::thread::sleep(Duration::from_millis(500)),
@@ -1396,11 +1445,13 @@ fn serve_connection(stream: TcpStream, token: &str, host: &dyn McpHost, gen: u64
     writer.write_all(b"{\"lensReady\":true}\n")?;
     reader.get_ref().set_read_timeout(Some(Duration::from_secs(1)))?;
     let mut sess = Session::default();
+    // A line that is still arriving when the 1 s read times out is kept and finished next time.
+    let mut partial: Vec<u8> = Vec::new();
     loop {
         if !RUNNING.load(Ordering::SeqCst) || GENERATION.load(Ordering::SeqCst) != gen {
             return Ok(());
         }
-        match read_capped_line(&mut reader) {
+        match read_capped_line_into(&mut reader, &mut partial) {
             Ok(Some(line)) => {
                 // Every line gets exactly one reply line ("" for notifications) so the bridge never blocks.
                 let reply = handle_line(&line, &mut sess, host).unwrap_or_default();
@@ -1693,7 +1744,7 @@ pub mod lens_host {
                 crate::push_notification_cmd(
                     self.app.clone(),
                     "An AI app is asking Lens".into(),
-                    format!("{} — approve or decline in Control Center › Agents & MCP.", action.text),
+                    format!("{}. Approve or decline in Control Center › Agents & MCP.", action.text.trim_end_matches('.')),
                     Some(if action.client.is_empty() { "MCP".into() } else { action.client.clone() }),
                     Some("agent".into()),
                 );

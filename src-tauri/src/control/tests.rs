@@ -400,6 +400,21 @@ fn failed_store_rolls_back_everything() {
 }
 
 #[test]
+fn what_rides_along_with_an_ask_always_asks_first() {
+    let e = engine();
+    let m = Mem::new();
+    // Look and layout of Lens Command stay a low-risk change.
+    let p = e.plan(&m, &changes(json!({ "command": { "density": "compact" } }))).unwrap();
+    assert_eq!(p.risk, Risk::Low);
+    // Attaching the clipboard or the page on its own, or sending a command to another AI, is
+    // the person's call even though `command` is set as one map.
+    let p = e.plan(&m, &changes(json!({ "command": { "density": "compact", "autoAttach": ["clipboard", "page"] } }))).unwrap();
+    assert_eq!(p.risk, Risk::Confirm);
+    let p = e.plan(&m, &changes(json!({ "command": { "providers": { "fix": "claude" } } }))).unwrap();
+    assert_eq!(p.risk, Risk::Confirm);
+}
+
+#[test]
 fn plan_rejects_unknown_blocked_invalid_and_noop() {
     let e = engine();
     let m = Mem::new();

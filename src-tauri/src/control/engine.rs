@@ -67,6 +67,22 @@ pub struct Plan {
     pub reversible: bool,
 }
 
+/// The keys of a whole-map setting whose value this change touches and that have a catalogue
+/// rule more specific than the map's own.
+fn stricter_children(path: &str, before: &Value, after: &Value) -> Vec<(String, &'static catalogue::Rule)> {
+    let empty = Map::new();
+    let (b, a) = (before.as_object().unwrap_or(&empty), after.as_object().unwrap_or(&empty));
+    let keys: BTreeSet<&String> = b.keys().chain(a.keys()).collect();
+    keys.into_iter()
+        .filter(|k| b.get(*k) != a.get(*k))
+        .filter_map(|k| {
+            let child = format!("{}.{}", path, k);
+            let rule = catalogue::rule_for(&child)?;
+            (rule.prefix.len() > path.len()).then_some((child, rule))
+        })
+        .collect()
+}
+
 fn max_risk(a: Risk, b: Risk) -> Risk {
     let rank = |r: Risk| match r {
         Risk::Low => 0,
@@ -263,6 +279,16 @@ impl Engine {
             caps.insert(e.capability);
             risk = max_risk(risk, e.risk);
             reversible &= e.reversible;
+            // A map that is set as a whole (`command`, …) can still hold keys with a stricter
+            // rule of their own: changing one of those counts, whatever the map's rule says.
+            for (child, rule) in stricter_children(&e.path, &before, after) {
+                if rule.risk == Risk::Blocked {
+                    return Err(format!("{} can't be changed by an AI. Change it yourself in Lens settings.", crate::win_mcp::clean_text(&child, 80)));
+                }
+                caps.insert(rule.capability);
+                risk = max_risk(risk, rule.risk);
+                reversible &= rule.reversible;
+            }
             out.push(Change { path: e.path.clone(), label: e.label.clone(), before, after: after.clone() });
         }
         if out.is_empty() {

@@ -1499,10 +1499,13 @@ pub fn shutdown() {
 
 fn tick_loop() {
     let mut last_env = 0u64;
+    let mut off = false;
     loop {
-        std::thread::sleep(Duration::from_millis(100));
+        // Voice off: nothing to time, so look once a second instead of ten times.
+        std::thread::sleep(Duration::from_millis(if off { 1_000 } else { 100 }));
         let t = now();
         let enabled = voice().cfg.enabled;
+        off = !enabled;
         if !enabled {
             continue;
         }
