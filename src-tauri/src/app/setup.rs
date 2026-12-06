@@ -675,6 +675,14 @@ pub(crate) fn run_setup(
                 .filter(|l| l.starts_with(crate::commands::wallpaper::EXTRA_PREFIX))
                 .collect()
         }
+    }, {
+        // Explorer restarted and took the wallpaper window with it: build and attach it again.
+        // On its own thread: finding the desktop layer can wait on Explorer.
+        let wp = handle.clone();
+        move || {
+            let h = wp.clone();
+            std::thread::spawn(move || sync_wallpaper(&h));
+        }
     });
 
     // File index for search: first build after 8 s, refresh every 15 min, cancellable

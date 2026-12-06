@@ -275,6 +275,15 @@ pub fn user_is_busy() -> bool {
     rt::user_is_busy()
 }
 
+/// Pure: the order "show desktop" brings windows back in. They were minimised front to back, and
+/// a restored window lands on top, so the back one goes first and the front one ends on top
+/// again (the stack used to come back upside down).
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn restore_order(mut minimised_front_to_back: Vec<isize>) -> Vec<isize> {
+    minimised_front_to_back.reverse();
+    minimised_front_to_back
+}
+
 /// Minimises every app window (second call restores the ones Lens minimised).
 pub fn toggle_show_desktop() {
     rt::toggle_show_desktop();
@@ -435,7 +444,7 @@ mod rt {
         let slot = SHOWN_DESKTOP.get_or_init(|| Mutex::new(Vec::new()));
         let mut hidden = slot.lock().unwrap_or_else(|e| e.into_inner());
         if !hidden.is_empty() {
-            for h in hidden.drain(..) {
+            for h in restore_order(std::mem::take(&mut *hidden)) {
                 unsafe {
                     if ffi::IsWindow(h) != 0 && ffi::IsIconic(h) != 0 {
                         ffi::ShowWindowAsync(h, ffi::SW_SHOWNOACTIVATE);

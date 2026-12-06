@@ -2,6 +2,27 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 static TASKBAR_HIDDEN_BY_LENS: AtomicBool = AtomicBool::new(false);
 static DESKTOP_ICONS_HIDDEN_BY_LENS: AtomicBool = AtomicBool::new(false);
+/// The person had Windows' own "Automatically hide the taskbar" on before Lens hid it. Hiding
+/// uses that same switch, so giving the taskbar back used to turn the person's setting off.
+static USER_AUTOHIDE: AtomicBool = AtomicBool::new(false);
+
+/// True when the taskbar goes back to auto-hide (the person's own setting) once Lens lets go.
+pub fn user_autohide() -> bool {
+    USER_AUTOHIDE.load(Ordering::SeqCst)
+}
+
+/// An updated Lens takes this over from the Lens it replaces (the taskbar is handed over hidden,
+/// so the new Lens can no longer see what the person had).
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn note_user_autohide(on: bool) {
+    USER_AUTOHIDE.store(on, Ordering::SeqCst);
+}
+
+/// Pure: Windows' auto-hide switch after Lens changes the taskbar. Hiding turns it on (so the
+/// work area is given back); showing puts back what the person had.
+pub fn autohide_to_set(hide: bool, user_autohide: bool) -> bool {
+    hide || user_autohide
+}
 /// Set once Lens starts handing Windows back on exit. From then on nothing may hide the taskbar
 /// again: the watcher re-hides a taskbar it finds visible while "hide the Windows taskbar" is on,
 /// and the tray peek re-hides after its timer, and both kept running between Quit's restore and the
@@ -50,6 +71,36 @@ pub fn release_taskbar_hold() {
     HELD_FOR_UPDATE.store(false, Ordering::SeqCst);
 }
 
+/// Until when (ms on `peek_clock_ms`) the taskbar stays shown for a peek; 0 = no peek.
+static PEEK_UNTIL_MS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+fn peek_clock_ms() -> u64 {
+    static EPOCH: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    EPOCH.get_or_init(std::time::Instant::now).elapsed().as_millis() as u64 + 1
+}
+
+/// Pure: a peek that ends at `until_ms` (0 = none) still holds the taskbar shown at `now_ms`.
+pub fn peek_holds(now_ms: u64, until_ms: u64) -> bool {
+    until_ms != 0 && now_ms < until_ms
+}
+
+/// "Show system tray for a few seconds": nothing hides the taskbar for `hold`. The watcher
+/// re-hides a taskbar it finds visible about twice a second, so a peek used to last half a
+/// second whatever was asked. A later peek replaces an earlier one's hold.
+pub fn begin_peek(hold: std::time::Duration) {
+    PEEK_UNTIL_MS.store(peek_clock_ms() + hold.as_millis() as u64, Ordering::SeqCst);
+}
+
+/// The peek is over (its timer hides the taskbar next).
+pub fn end_peek() {
+    PEEK_UNTIL_MS.store(0, Ordering::SeqCst);
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+fn peeking() -> bool {
+    peek_holds(peek_clock_ms(), PEEK_UNTIL_MS.load(Ordering::SeqCst))
+}
+
 #[cfg(windows)]
 pub fn set_native_taskbar_hidden(hide: bool) {
     // One change at a time, and the exit check inside the lock: a hide that already passed the
@@ -58,6 +109,9 @@ pub fn set_native_taskbar_hidden(hide: bool) {
     let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
     if hide && exiting() {
         return; // Lens is exiting and has given the taskbar back
+    }
+    if hide && peeking() {
+        return; // "Show system tray for a few seconds" is on: its own timer hides it again
     }
     use windows::core::PCWSTR;
     use windows::Win32::Foundation::HWND;
@@ -78,12 +132,18 @@ pub fn set_native_taskbar_hidden(hide: bool) {
             let state = unsafe { SHAppBarMessage(ABM_GETSTATE, &mut q) } as u32;
             let is_auto = state & (ABS_AUTOHIDE as u32) != 0;
             let by_lens = TASKBAR_HIDDEN_BY_LENS.load(Ordering::SeqCst);
-            if !taskbar_change_needed(hide, is_auto, native_taskbar_visible(), by_lens) {
+            // Auto-hide that is the person's own is not Lens's to undo when showing.
+            let lens_auto = if hide { by_lens } else { by_lens && !user_autohide() };
+            if !taskbar_change_needed(hide, is_auto, native_taskbar_visible(), lens_auto) {
                 if hide {
                     // Hidden already (an update switch hands it over hidden): ours to restore.
                     TASKBAR_HIDDEN_BY_LENS.store(true, Ordering::SeqCst);
                 }
                 return;
+            }
+            if hide && !by_lens {
+                // First hide since the taskbar was last the person's: remember their auto-hide.
+                USER_AUTOHIDE.store(is_auto, Ordering::SeqCst);
             }
         }
     }
@@ -105,7 +165,7 @@ pub fn set_native_taskbar_hidden(hide: bool) {
                 let mut abd = APPBARDATA {
                     cbSize: std::mem::size_of::<APPBARDATA>() as u32,
                     hWnd: hwnd,
-                    lParam: windows::Win32::Foundation::LPARAM(if hide {
+                    lParam: windows::Win32::Foundation::LPARAM(if autohide_to_set(hide, user_autohide()) {
                         ABS_AUTOHIDE as isize
                     } else {
                         0
@@ -421,6 +481,46 @@ mod change_tests {
         assert!(!taskbar_change_needed(false, true, true, false), "their own auto-hide setting");
         assert!(taskbar_change_needed(false, true, true, true), "Lens's auto-hide is undone");
         assert!(taskbar_change_needed(false, true, false, false), "hidden window: show it");
+    }
+}
+
+#[cfg(test)]
+mod autohide_tests {
+    use super::*;
+
+    #[test]
+    fn the_persons_own_auto_hide_comes_back_with_the_taskbar() {
+        assert!(autohide_to_set(true, false) && autohide_to_set(true, true), "hiding always uses auto-hide");
+        assert!(!autohide_to_set(false, false), "Lens's auto-hide is undone");
+        assert!(autohide_to_set(false, true), "the person's auto-hide is kept");
+        // Remembered on the first hide only, and used when the taskbar is given back.
+        let me = include_str!("win_taskbar.rs");
+        let hide = &me[me.find("pub fn set_native_taskbar_hidden(hide: bool)").unwrap()..];
+        let hide = &hide[..hide.find("pub fn set_desktop_icons_hidden").unwrap()];
+        assert!(hide.contains("if hide && !by_lens {") && hide.contains("USER_AUTOHIDE.store(is_auto"));
+        assert!(hide.contains("autohide_to_set(hide, user_autohide())"));
+    }
+}
+
+#[cfg(test)]
+mod peek_tests {
+    use super::*;
+
+    #[test]
+    fn a_peek_keeps_the_taskbar_shown_for_as_long_as_asked() {
+        assert!(!peek_holds(5, 0), "no peek");
+        assert!(peek_holds(5, 8_000) && !peek_holds(8_000, 8_000), "held until its end, not after");
+        // The hide refuses during a peek, and the peek command holds before it shows and lets
+        // go before it hides.
+        let me = include_str!("win_taskbar.rs");
+        let hide = &me[me.find("pub fn set_native_taskbar_hidden(hide: bool)").unwrap()..];
+        assert!(hide[..hide.find("unsafe {").unwrap()].contains("if hide && peeking()"));
+        let cmd = include_str!("commands/surfaces.rs");
+        let peek = &cmd[cmd.find("pub(crate) fn peek_native_taskbar_cmd").unwrap()..];
+        let peek = &peek[..peek.find("\n}").unwrap()];
+        let at = |s: &str| peek.find(s).unwrap_or_else(|| panic!("{s} is in the peek"));
+        assert!(at("begin_peek(") < at("set_native_taskbar_hidden(false)"));
+        assert!(at("end_peek()") < at("set_native_taskbar_hidden(true)"));
     }
 }
 

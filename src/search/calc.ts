@@ -118,24 +118,24 @@ export function evaluate(src: string): number | null {
     return v;
   }
   function power(): number {
-    const base = unary();
+    // A sign in front applies to the whole power: -2^2 is -(2^2) = -4, as on any calculator
+    // (it used to bind to the 2 first and answer 4). 2^-1 still works: the exponent is a power.
+    if (isOp("-")) {
+      p++;
+      return -power();
+    }
+    if (isOp("+")) {
+      p++;
+      return power();
+    }
+    const base = postfix();
     if (isOp("^")) {
       p++;
       return Math.pow(base, power()); // right-assoc
     }
     return base;
   }
-  function unary(): number {
-    if (isOp("-")) {
-      p++;
-      return -unary();
-    }
-    if (isOp("+")) {
-      p++;
-      return unary();
-    }
-    return postfix();
-  }
+  const unary = power;
   function postfix(): number {
     let v = primary();
     // "15%" alone = 0.15; "15% of 80" = 12
