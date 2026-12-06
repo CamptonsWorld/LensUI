@@ -70,11 +70,13 @@ pub(crate) fn stale(had: (u64, u64), now: (u64, u64)) -> (bool, bool) {
 
 /// The settings and Windows theme as they are now, with their hashes.
 #[cfg(windows)]
-fn current(app: &AppHandle) -> Option<(crate::config::LensConfig, crate::win_theme::WindowsThemeInfo, (u64, u64))> {
+fn current(app: &AppHandle) -> Option<(std::sync::Arc<crate::config::LensConfig>, crate::win_theme::WindowsThemeInfo, (u64, u64))> {
     use tauri::Manager;
-    let cfg = app.try_state::<crate::app::AppState>()?.config.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    app.try_state::<crate::app::AppState>()?;
+    let cfg = crate::config::snapshot();
     let theme = crate::commands::theme::get_windows_theme();
-    let hashes = (hash_of(&cfg), hash_of(&theme));
+    // The settings' version number moves on every change: no need to hash the whole settings.
+    let hashes = (crate::config::config_version(), hash_of(&theme));
     Some((cfg, theme, hashes))
 }
 
@@ -93,7 +95,7 @@ fn catch_up(label: &str) {
             let _ = app.emit_to(label.as_str(), "lens://windows-theme", &theme);
         }
         if settings {
-            let _ = app.emit_to(label.as_str(), "lens://config-updated", &cfg);
+            let _ = app.emit_to(label.as_str(), "lens://config-updated", &*cfg);
         }
         if settings || look {
             crate::tester::log("info", "suspend", &format!("{label} woke to changed settings; sent again"));

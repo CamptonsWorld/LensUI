@@ -65,8 +65,7 @@ pub(crate) fn goes_on(a: Answer) -> bool {
 /// this start asks. Call first thing in setup, in place of the loading bar.
 pub(crate) fn begin(app: &AppHandle, running_as_shell: bool) -> bool {
     let (ask_on, setup_done) = {
-        let st = app.state::<crate::app::AppState>();
-        let cfg = st.config.lock().unwrap_or_else(|e| e.into_inner());
+        let cfg = crate::config::snapshot();
         (cfg.func.ask_on_startup, cfg.onboarding_completed)
     };
     let autostart = crate::app::autostart_guard::has_autostart_arg(std::env::args());
@@ -139,15 +138,8 @@ pub(crate) fn start_ask_ready(app: AppHandle) {
 pub(crate) fn start_ask_answer(app: AppHandle, start: bool, stop_asking: bool) {
     let a = if start { Answer::Start } else { Answer::NotNow };
     if start && stop_asking {
-        let st = app.state::<crate::app::AppState>();
-        let snapshot = {
-            let mut cfg = st.config.lock().unwrap_or_else(|e| e.into_inner());
-            cfg.func.ask_on_startup = false;
-            cfg.clone()
-        };
-        if let Err(e) = crate::config::save_config(&snapshot) {
-            eprintln!("[Lens UI] Could not save \"start without asking\": {e}");
-        }
+        let saved = crate::config::update_snapshot(|cfg| cfg.func.ask_on_startup = false);
+        crate::config::queue_config_save(saved);
     }
     if !settle(a) {
         return;

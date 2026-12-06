@@ -283,6 +283,72 @@ Still to do: move the caption engine's hooks to the store (it would then also fe
 its location changes); build the Dock window list from the store (it still enumerates, on events
 only, to keep the Z-order the Dock shows); `MonitorFromWindow` in extra Docks (PR 103 area).
 
+## Wave B: config and commands
+
+Backend items 5, 6, 11 and 15 of `architecture-assessment.md`. Nothing on screen changes: same
+windows, same timings, same events.
+
+- **One settings snapshot** (`config_store.rs`). `config::snapshot()` hands out the settings as a
+  shared `Arc` (no copy); `config::config_version()` goes up on every change, so a loop can keep
+  what it read and look again only when the number moves. Changes go through
+  `config::update_snapshot` / `update_if` / `replace` only; they publish while holding the
+  `AppState.config` lock, so the snapshot always matches it. A source scan
+  (`tests/config_store.rs`) fails on a change made straight on `AppState.config`.
+  - All 78 uses of `AppState.config` outside the watcher go through the store: about 57 reads
+    (about 30 of them whole-config clones) are snapshot reads now, the rest are writes through
+    `update_snapshot` / `update_if` / `replace`. Six runtime reads of `config.json` from disk
+    (`load_config()` in gestures, mobile, the bridge theme, the browser menu) read the snapshot
+    instead.
+  - The suspend catch-up compares the version number instead of hashing the whole settings.
+  - Left for the window-state work: `app/watcher.rs` still clones the whole config every 65 ms
+    pass (`bg_config`, line 580). It can switch to `config::snapshot()` (or cache on
+    `config_version()`) with no other change.
+- **Settings saves on one save thread**. `save_config_cmd`, `save_config_patch_cmd`,
+  `ai_set_config`, `magic_set_config`, `set_dnd_schedule_cmd`, the folder-theme commands,
+  `get_config`'s pin merge, "Start Lens?" and the selection-bar migration apply the change in
+  memory, tell Lens and every window at once, then queue the write. The command returns without
+  touching the disk (the 1.1 s `save_config_patch_cmd` stall was the disk write and its five
+  serde passes on the main thread).
+  - One worker, in order. Back-to-back saves of one file fold into the last one (a dial drag is
+    one write). The writers are the same: `config::save_config` (atomic write and rename, newer
+    fields and held-off switches kept) and `keep::save` for `magic.json` (`magic::load_config`
+    sees a queued save at once).
+  - Flushed before Lens goes: a step of Quit's parallel restore (2 s, inside the 2.5 s limit), the
+    session-end restore (sign-out, shut down, 0.8 s, after the taskbar) and `RunEvent::Exit`.
+    Also before a backup export, a restore and Remove all, so nothing queued lands on top.
+  - `lens://config-updated` still carries the whole settings: 10 front-end files read it whole.
+    It is serialised once per change; the save's serde passes moved to the save thread.
+  - Still on the main thread in `save_config_cmd`: what Lens does about the change (placing the
+    Dock and bars when the layout changed, the taskbar and start-up switches). Those were never
+    the slow part; the theme writes were already queued (`app/theme_apply.rs`).
+- **`crate::blocking`, the convention for slow command bodies**. `run_blocking(f).await` (or
+  `run_blocking_res`) in an `async fn` command; `block_here(|| ...)` as the body of a
+  `#[tauri::command(async)]` fn. Such a fn runs inline on one of Tauri's few async workers, so a
+  slow body held up every other async command; `block_here` hands the worker over first
+  (`tokio::task::block_in_place`, Tokio is already in the tree through Tauri). Six local copies
+  of `blocking` now use the shared one.
+  - All 56 existing `#[tauri::command(async)]` fns that block (snip, music and Spotify calls,
+    pets, folder themes, Windhawk, apps, focus and window actions) use `block_here`.
+  - Off the main thread now (15): `export_backup_cmd`, `import_backup_cmd`,
+    `list_tray_icons_cmd`, `list_wallpapers_cmd`, `list_theme_files_cmd`, `list_plugins_cmd`,
+    `cleaner_full_list`, `cleaner_share` (waited up to 10 s for the share sheet),
+    `control_apply` and `control_undo` (one at a time, so an undo never overtakes its change),
+    `bridge_install`, `explorer_verbs_install`, `url_scheme_install`, `run_shell_command_cmd`,
+    `snip_record_start` (ffmpeg and the folder off-main; its frame windows still made and shown on
+    the main thread).
+  - `set_dock_pill_width` stays sync (it is an ordered report). Its follow-up no longer starts a
+    sleeping thread per report (one per animation frame): one waiting thread resizes Settings
+    once the width has stood still for 140 ms, as before.
+  - Kept sync on purpose: `open_dock_popout_tab_cmd` and `toggle_palette_anchored`. Their window
+    builds already run on a thread of their own (`ensure_window`); what is left are window calls
+    that queue on the main thread anyway, and two quick presses must not race on a pool.
+  - `smooth_stop_cmd` waited 450 ms on an async worker; the wait is on the blocking pool now.
+- **Blocking HTTP**: every `reqwest::blocking` call reached from a command runs on the blocking
+  pool, a thread of its own or behind `block_here` (the Spotify, Last.fm and lyrics commands were
+  inline on async workers before). The update checks use the async updater.
+- **Counts** (`#[tauri::command]` outside tests): 903 commands. Before: 588 sync, 58
+  `(async)` sync fns, 257 `async fn`. Now: **573 sync, 73 `(async)`, 257 `async fn`**.
+
 ## Next waves (not started)
 
 - **Galaxy wallpaper cost** (code still on the PC-only branch `space-scene-live`; see
@@ -297,11 +363,10 @@ only, to keep the Z-order the Dock shows); `MonitorFromWindow` in extra Docks (P
   or move flyouts into their own windows. Needs a careful design pass (flicker on grow).
 - **Always-built pages**: done (PR 94 for `voicehud`, `conversation`, `approval`, `nowplaying`,
   `apps`; Wave A for `cursorfx` and `wallpaper`).
-- **Main-thread commands**: 589 sync commands vs 308 async (an earlier count of 830 vs 54 missed
-  `async fn` commands; see `architecture-assessment.md`). Next: `open_dock_popout_tab_cmd`
-  (window build), `save_config_patch_cmd` (keep patch order: a per-app queue, then async).
-  `quit_lens` is done: Quit (Settings and the tray) puts things back off the main thread and
-  logs each restore step over 200 ms, so the next log names the slow one.
+- **Main-thread commands**: 573 sync, 330 async after Wave B (see "Wave B: config and commands"
+  for what moved). `save_config_patch_cmd` no longer touches the disk and `quit_lens` puts things
+  back off the main thread. Next: let the mainwatch log name the next slow sync command, and move
+  the watcher to `config::snapshot()` with the window-state work.
 - **Main thread held with no command running** (lens.log "no Lens command is running"): find the
   window call or task. While the main thread is held, the watcher's click-through change on the
   Dock/Top Bar (`SetWindowLongPtrW` from the watcher thread) waits for it too, so the see-through

@@ -37,7 +37,7 @@ use state::{Activation, Effect, Input, Machine, Phase, PttStyle};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter};
 
 pub const EV_STATE: &str = "lens://voice/state";
 pub const EV_LEVEL: &str = "lens://voice/level";
@@ -1282,8 +1282,8 @@ fn snapshot(tool: &str, args: &Value) -> undo::Snapshot {
         }
         "set_dnd" => s.dnd = Some(crate::win_notifications::is_dnd()),
         "set_theme_pack" | "set_accent" => {
-            if let Some(app) = app() {
-                let cfg = app.state::<crate::AppState>().config.lock().unwrap_or_else(|e| e.into_inner()).theme.clone();
+            if app().is_some() {
+                let cfg = crate::config::snapshot().theme.clone();
                 s.theme_pack = Some(cfg.preset.clone()).filter(|p| !p.is_empty());
                 if cfg.accent_mode == "custom" && cfg.custom_accent.len() == 7 {
                     s.accent = Some(cfg.custom_accent.to_lowercase());

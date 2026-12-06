@@ -435,7 +435,7 @@ pub async fn mc_apply(app: AppHandle, id: String) -> Result<Value, String> {
     let result = match action {
         WriteAction::ConfigSet { path, value, .. } => {
             // Through the one settings writer, on this thread (it emits and applies like Settings).
-            local::with_setting(&app, &path, &value).and_then(|cfg| crate::commands::theme::save_config_cmd(app.clone(), app.state(), cfg)).map(|_| json!({ "message": format!("{path} saved.") }))
+            local::with_setting(&app, &path, &value).and_then(|cfg| crate::commands::theme::save_config_cmd(app.clone(), cfg)).map(|_| json!({ "message": format!("{path} saved.") }))
         }
         WriteAction::Relaunch => relaunch().map(|_| json!({ "message": "Launch-Lens-UI.bat started. This Lens will close." })),
         other => blocking(move || apply_blocking(other)).await,

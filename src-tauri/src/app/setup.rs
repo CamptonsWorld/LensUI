@@ -112,7 +112,7 @@ fn reap_after(app: &AppHandle, label: &str) -> Option<Duration> {
     let shelf_on = label == "edgeshelf"
         && app
             .try_state::<AppState>()
-            .map(|s| s.config.lock().unwrap_or_else(|e| e.into_inner()).edge_shelf_enabled())
+            .map(|_| crate::config::snapshot().edge_shelf_enabled())
             .unwrap_or(true);
     reap_wait(label, shelf_on)
 }
@@ -243,7 +243,7 @@ pub(crate) fn first_open_setup(app: &AppHandle, label: &str, win: &tauri::Webvie
     let Some(state) = app.try_state::<AppState>() else {
         return;
     };
-    let cfg = state.config.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let cfg = crate::config::snapshot();
     let dock_w = *state.dock_pill_width.lock().unwrap_or_else(|e| e.into_inner());
     if label == "settings" {
         position_settings_docked(app, &cfg, dock_w);
@@ -621,7 +621,7 @@ pub(crate) fn run_setup(
     {
         let wa = handle.clone();
         win_tiler::set_work_area_provider(move || {
-            let cfg = wa.state::<AppState>().config.lock().ok()?.clone();
+            let cfg = crate::config::snapshot();
             tiling_work_area(&wa, &cfg).map(|(x, y, w, h)| win_tiler::TileRect { x, y, w, h })
         });
         let th = handle.clone();

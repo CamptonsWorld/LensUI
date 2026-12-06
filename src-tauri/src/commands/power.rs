@@ -10,21 +10,23 @@ use std::sync::atomic::{AtomicBool, Ordering};
 /// is not forced, so apps with unsaved work still get to ask the user first.
 #[tauri::command(async)]
 pub(crate) fn power_action_cmd(action: String) -> Result<(), String> {
-    let action = parse_power_action(&action)?;
-    #[cfg(windows)]
-    {
-        if action.leaves_session() {
-            // Leaving the session: put the native taskbar / desktop icons back first.
-            win_dwm_engine::revert_dwm_theme();
-            restore_taskbar_if_hidden();
+    crate::blocking::block_here(|| {
+        let action = parse_power_action(&action)?;
+        #[cfg(windows)]
+        {
+            if action.leaves_session() {
+                // Leaving the session: put the native taskbar / desktop icons back first.
+                win_dwm_engine::revert_dwm_theme();
+                restore_taskbar_if_hidden();
+            }
+            win_power::run(action)
         }
-        win_power::run(action)
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = action.leaves_session();
-        Ok(())
-    }
+        #[cfg(not(windows))]
+        {
+            let _ = action.leaves_session();
+            Ok(())
+        }
+    })
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -286,6 +288,8 @@ pub(crate) const LEAVING_EVENT: &str = "lens://leaving";
 pub(crate) const FADE: Duration = Duration::from_millis(170);
 /// The longest Lens waits for the steps that run together before it brings the taskbar back.
 pub(crate) const TOGETHER_LIMIT: Duration = Duration::from_millis(2500);
+/// How long Quit waits for queued settings saves, inside [`TOGETHER_LIMIT`].
+const SAVES_LIMIT: Duration = Duration::from_millis(2000);
 /// The longest the desktop icons may take to go back, counted from the start of Quit. Lens is
 /// already hidden by then: this wait is never seen.
 pub(crate) const ICONS_LIMIT: Duration = Duration::from_millis(2500);
@@ -465,7 +469,8 @@ pub(crate) fn restore_left_something() -> bool {
 }
 
 /// The steps that don't depend on each other, run together on threads of their own.
-pub(crate) const TOGETHER_STEPS: [&str; 7] = [
+pub(crate) const TOGETHER_STEPS: [&str; 8] = [
+    "settings saved",
     "hooks and overlays off",
     "voice",
     "the MCP server",
@@ -489,14 +494,18 @@ pub(crate) fn restore_before_exit(app: &AppHandle) {
     crate::app::safe_start::mark_started(); // a clean exit is never a failed start
     let hooks_app = app.clone();
     let steps: Vec<TogetherStep> = vec![
-        (TOGETHER_STEPS[0], Box::new(move || crate::app::integration::shutdown(Some(&hooks_app)))),
-        (TOGETHER_STEPS[1], Box::new(crate::voice::shutdown)),
-        (TOGETHER_STEPS[2], Box::new(win_mcp::stop_server)),
-        (TOGETHER_STEPS[3], Box::new(win_previews::hide_previews)),
-        (TOGETHER_STEPS[4], Box::new(win_altdrag::stop_alt_drag)),
-        (TOGETHER_STEPS[5], Box::new(win_workspaces::restore_all_windows)),
+        // Settings still queued for the disk (config_store) are written before Lens goes.
+        (TOGETHER_STEPS[0], Box::new(|| {
+            crate::config::flush_saves(SAVES_LIMIT);
+        })),
+        (TOGETHER_STEPS[1], Box::new(move || crate::app::integration::shutdown(Some(&hooks_app)))),
+        (TOGETHER_STEPS[2], Box::new(crate::voice::shutdown)),
+        (TOGETHER_STEPS[3], Box::new(win_mcp::stop_server)),
+        (TOGETHER_STEPS[4], Box::new(win_previews::hide_previews)),
+        (TOGETHER_STEPS[5], Box::new(win_altdrag::stop_alt_drag)),
+        (TOGETHER_STEPS[6], Box::new(win_workspaces::restore_all_windows)),
         // Done before the taskbar: the next FindWindow("Shell_TrayWnd") must be Explorer's.
-        (TOGETHER_STEPS[6], Box::new(win_tray::stop_tray_host)),
+        (TOGETHER_STEPS[7], Box::new(win_tray::stop_tray_host)),
     ];
     let mut together = Together::start(steps);
     // Handing over to an updated Lens: its windows keep their styling (the new Lens applies the
@@ -542,6 +551,8 @@ pub(crate) fn restore_for_session_end(why: &str) {
     // stays as it is, and the sign-in restore entry repairs it at the next sign-in.
     let taskbar_back = !crate::win_taskbar::taskbar_hidden_by_lens() || win_tray::real_shell_tray_hwnd() != 0;
     crate::win_taskbar::restore_taskbar_for_exit();
+    // A settings change still queued for the disk (config_store): a short wait, it takes ms.
+    crate::config::flush_saves(Duration::from_millis(800));
     crate::app::integration::panic_shutdown();
     win_workspaces::restore_all_windows();
     win_wallpaper::detach_wallpaper_window();

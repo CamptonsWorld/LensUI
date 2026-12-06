@@ -16,8 +16,8 @@ pub(crate) const EVT_GESTURE_STATE: &str = "lens://gestures/state";
 /// A recognised gesture, for the Arcade and the practice view.
 pub(crate) const EVT_GESTURE: &str = "lens://gestures/fired";
 
-fn cfg(state: &State<AppState>) -> crate::config::LensConfig {
-    state.config.lock().map(|c| c.clone()).unwrap_or_default()
+fn cfg(_state: &State<AppState>) -> crate::config::LensConfig {
+    (*crate::config::snapshot()).clone()
 }
 
 #[tauri::command]
@@ -168,7 +168,7 @@ pub(crate) fn gestures_should_watch(app: AppHandle, state: State<AppState>) -> W
 
 /// Builds (or closes) the hidden gestures window to match the setting.
 pub(crate) fn watch_gestures(app: &AppHandle) {
-    let on = app.state::<AppState>().config.lock().map(|c| c.gestures.enabled).unwrap_or(false);
+    let on = crate::config::snapshot().gestures.enabled;
     if on {
         if app.get_webview_window(GESTURES).is_none() {
             if let Ok(w) = ensure(app, GESTURES) {

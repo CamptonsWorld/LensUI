@@ -190,29 +190,31 @@ pub(crate) struct RegistryReport {
     pub(crate) message: String,
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn bridge_install(browsers: Vec<String>, extra_extension_ids: Vec<String>, confirm: bool) -> Result<RegistryReport, String> {
-    if browsers.is_empty() {
-        return Err("Choose at least one browser.".into());
-    }
-    let exe = bridge::exe_path();
-    let chromium = manifest::chromium_manifest(&exe, &extra_extension_ids)?;
-    let firefox = manifest::firefox_manifest(&exe, &extra_extension_ids)?;
-    let cpath = manifest::chromium_manifest_path();
-    let fpath = manifest::firefox_manifest_path();
-    let plan = manifest::native_host_plan(&browsers, &cpath.to_string_lossy(), &fpath.to_string_lossy())?;
-    let files = vec![cpath.to_string_lossy().into_owned(), fpath.to_string_lossy().into_owned()];
-    if !confirm {
-        return Ok(RegistryReport { applied: false, plan, files, removed: vec![], message: "Preview: Lens will write these two small files and registry keys under HKCU.".into() });
-    }
-    std::fs::create_dir_all(manifest::bridge_dir()).map_err(|e| e.to_string())?;
-    std::fs::write(&cpath, chromium).map_err(|e| e.to_string())?;
-    std::fs::write(&fpath, firefox).map_err(|e| e.to_string())?;
-    reg::apply(&plan)?;
-    let mut s = bridge::load_settings();
-    s.extra_extension_ids = extra_extension_ids;
-    bridge::save_settings(&s)?;
-    Ok(RegistryReport { applied: true, plan, files, removed: vec![], message: "Installed. Reload the Lens extension in your browser.".into() })
+    crate::blocking::block_here(|| {
+        if browsers.is_empty() {
+            return Err("Choose at least one browser.".into());
+        }
+        let exe = bridge::exe_path();
+        let chromium = manifest::chromium_manifest(&exe, &extra_extension_ids)?;
+        let firefox = manifest::firefox_manifest(&exe, &extra_extension_ids)?;
+        let cpath = manifest::chromium_manifest_path();
+        let fpath = manifest::firefox_manifest_path();
+        let plan = manifest::native_host_plan(&browsers, &cpath.to_string_lossy(), &fpath.to_string_lossy())?;
+        let files = vec![cpath.to_string_lossy().into_owned(), fpath.to_string_lossy().into_owned()];
+        if !confirm {
+            return Ok(RegistryReport { applied: false, plan, files, removed: vec![], message: "Preview: Lens will write these two small files and registry keys under HKCU.".into() });
+        }
+        std::fs::create_dir_all(manifest::bridge_dir()).map_err(|e| e.to_string())?;
+        std::fs::write(&cpath, chromium).map_err(|e| e.to_string())?;
+        std::fs::write(&fpath, firefox).map_err(|e| e.to_string())?;
+        reg::apply(&plan)?;
+        let mut s = bridge::load_settings();
+        s.extra_extension_ids = extra_extension_ids;
+        bridge::save_settings(&s)?;
+        Ok(RegistryReport { applied: true, plan, files, removed: vec![], message: "Installed. Reload the Lens extension in your browser.".into() })
+    })
 }
 
 #[tauri::command]
@@ -238,9 +240,11 @@ fn registry_toggle(plan: manifest::RegPlan, install: bool, confirm: bool, what: 
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn url_scheme_install(confirm: bool) -> Result<RegistryReport, String> {
-    registry_toggle(manifest::url_scheme_plan(&bridge::exe_path()), true, confirm, "lens:// links")
+    crate::blocking::block_here(|| {
+        registry_toggle(manifest::url_scheme_plan(&bridge::exe_path()), true, confirm, "lens:// links")
+    })
 }
 
 #[tauri::command]
@@ -248,11 +252,13 @@ pub(crate) fn url_scheme_uninstall() -> Result<RegistryReport, String> {
     registry_toggle(manifest::url_scheme_plan(&bridge::exe_path()), false, true, "lens:// links")
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn explorer_verbs_install(confirm: bool) -> Result<RegistryReport, String> {
-    // Actions hidden in Settings → Right-click menu are left out of Explorer too.
-    let hidden = bridge::actions::load_state().hidden();
-    registry_toggle(manifest::explorer_plan_with(&bridge::exe_path(), &hidden), true, confirm, "the Lens right-click menu in File Explorer")
+    crate::blocking::block_here(|| {
+        // Actions hidden in Settings → Right-click menu are left out of Explorer too.
+        let hidden = bridge::actions::load_state().hidden();
+        registry_toggle(manifest::explorer_plan_with(&bridge::exe_path(), &hidden), true, confirm, "the Lens right-click menu in File Explorer")
+    })
 }
 
 #[tauri::command]
@@ -333,9 +339,8 @@ pub struct ClaudeConnectStatus {
 }
 
 #[tauri::command]
-pub(crate) async fn claude_connect_status(app: AppHandle) -> Result<ClaudeConnectStatus, String> {
-    use tauri::Manager;
-    let server_on = app.state::<crate::AppState>().config.lock().map(|c| c.mcp.enabled).unwrap_or(false);
+pub(crate) async fn claude_connect_status() -> Result<ClaudeConnectStatus, String> {
+    let server_on = crate::config::snapshot().mcp.enabled;
     let state = tauri::async_runtime::spawn_blocking(|| claude_config::connect_state(&bridge::exe_path())).await.map_err(|e| e.to_string())?;
     let g = crate::control::lens::grants().lock().unwrap_or_else(|e| e.into_inner()).clone();
     Ok(ClaudeConnectStatus {

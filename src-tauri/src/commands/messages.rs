@@ -8,9 +8,7 @@ use tauri::{AppHandle, Emitter};
 use crate::feeds::{self, approval::Draft, vault::Vault};
 use crate::messages::{self, badges, catalogue, focus, matrix, Conversation, MessagesSettings};
 
-fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> impl std::future::Future<Output = Result<T, String>> {
-    async move { tauri::async_runtime::spawn_blocking(f).await.map_err(|e| e.to_string())? }
-}
+use crate::blocking::run_blocking_res as blocking;
 
 fn lock() -> Result<std::sync::MutexGuard<'static, messages::State>, String> {
     messages::state().lock().map_err(|_| "Messages are busy, try again.".to_string())

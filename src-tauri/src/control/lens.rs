@@ -10,7 +10,7 @@ use super::{Capability, Risk};
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter};
 
 // ---------------------------------------------------------------------------------------------
 // Shared state
@@ -134,7 +134,7 @@ impl LensDesktop {
     }
 
     fn cfg(&self) -> crate::config::LensConfig {
-        self.app.state::<crate::AppState>().config.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        (*crate::config::snapshot()).clone()
     }
 
     fn external(&self) -> bool {
@@ -173,7 +173,7 @@ impl Stores for LensDesktop {
                 let prev = self.cfg();
                 let pack_changed = prev.theme.preset != next.theme.preset;
                 let pack = next.theme.preset.clone();
-                crate::commands::theme::save_config_cmd(self.app.clone(), self.app.state::<crate::AppState>(), next)?;
+                crate::commands::theme::save_config_cmd(self.app.clone(), next)?;
                 if pack_changed {
                     // Packs live in the frontend (src/themes/packs.ts); McpBridge applies the tokens.
                     let _ = self.app.emit("lens://mcp-apply-pack", pack);
