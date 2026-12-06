@@ -2,6 +2,7 @@
    Flat matte: 1px borders, depth from luminance steps, tokens only (DESIGN.md §4). */
 .lb-ask { position: relative; display: flex; flex-direction: column; gap: 6px; }
 .lb-ask .lb-compose { margin-top: 0; }
+.lb-ask .lb-compose input.lb-ask-file { display: none; }
 
 .lb-ask-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 14px; }
 .lb-ask-chip {

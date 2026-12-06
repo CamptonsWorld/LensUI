@@ -263,7 +263,7 @@ export function AskComposer(p: {
         <ul className="lb-ask-list" role="listbox" aria-label={picker.kind === "at" ? "Add to this ask" : "Skills"}>
           {picker.kind === "at"
             ? atRows.map((r, i) => (
-                <li key={r.kind === "tab" ? r.tab.id : "history"} role="option" aria-selected={i === index} className={i === index ? "is-on" : ""} onMouseDown={(e) => { e.preventDefault(); pick(i); }} onMouseEnter={() => setIndex(i)}>
+                <li key={r.kind === "tab" ? r.tab.id : "history"} role="option" data-weight="light" aria-selected={i === index} className={i === index ? "is-on" : ""} onMouseDown={(e) => { e.preventDefault(); pick(i); }} onMouseEnter={() => setIndex(i)}>
                   {r.kind === "tab" ? (
                     <>
                       <TabMark tab={r.tab} />
@@ -280,7 +280,7 @@ export function AskComposer(p: {
                 </li>
               ))
             : slashRows.map((r, i) => (
-                <li key={r.kind === "skill" ? r.skill.slash : r.kind} role="option" aria-selected={i === index} className={i === index ? "is-on" : ""} onMouseDown={(e) => { e.preventDefault(); pick(i); }} onMouseEnter={() => setIndex(i)}>
+                <li key={r.kind === "skill" ? r.skill.slash : r.kind} role="option" data-weight="light" aria-selected={i === index} className={i === index ? "is-on" : ""} onMouseDown={(e) => { e.preventDefault(); pick(i); }} onMouseEnter={() => setIndex(i)}>
                   {r.kind === "skill" ? (
                     <>
                       <span className="lb-ask-mark"><BookText size={13} /></span>
@@ -321,7 +321,7 @@ export function AskComposer(p: {
             <span className="lb-ask-chip">
               <TabMark tab={active} />
               <span className="lb-ask-chip-name">{tabLabel(active)}</span>
-              <button aria-label="Leave this page out" onClick={() => setPage(false)}><X size={11} /></button>
+              <button data-weight="light" aria-label="Leave this page out" onClick={() => setPage(false)}><X size={11} /></button>
             </span>
           ) : null}
           {refs.map((r) => (
@@ -329,7 +329,7 @@ export function AskComposer(p: {
               {r.kind === "tab" ? <span className="lb-ask-mark sm"><Globe size={11} /></span> : r.kind === "file" ? <FileText size={12} /> : <HistoryIcon size={12} />}
               <span className="lb-ask-chip-name">{refName(r)}</span>
               {r.kind === "tab" && r.asleep ? <span className="lb-dim">Asleep</span> : null}
-              <button aria-label={`Leave ${refName(r)} out`} onClick={() => setRefs((x) => x.filter((y) => y !== r))}><X size={11} /></button>
+              <button data-weight="light" aria-label={`Leave ${refName(r)} out`} onClick={() => setRefs((x) => x.filter((y) => y !== r))}><X size={11} /></button>
             </span>
           ))}
         </div>
@@ -346,7 +346,7 @@ export function AskComposer(p: {
       >
         <button data-weight="medium" type="button" className="lb-icon-btn" aria-label="Add tabs or history" onClick={openAt}><AtSign size={16} /></button>
         <button data-weight="medium" type="button" className="lb-icon-btn" aria-label="Attach a text file" onClick={() => fileRef.current?.click()}><Paperclip size={16} /></button>
-        <input ref={fileRef} type="file" multiple hidden style={{ display: "none" }} accept={FILE_ACCEPT} onChange={(e) => { void attach(e.target.files); e.target.value = ""; }} />
+        <input ref={fileRef} type="file" multiple hidden className="lb-ask-file" accept={FILE_ACCEPT} onChange={(e) => { void attach(e.target.files); e.target.value = ""; }} />
         <button data-weight="medium" type="button" className="lb-icon-btn" aria-label="Skills" onClick={() => { setInput("/"); setPicker({ kind: "slash", query: "" }); focus(); }}><BookText size={16} /></button>
         <input
           ref={inputRef}
@@ -363,9 +363,9 @@ export function AskComposer(p: {
           aria-expanded={!!picker && rows.length > 0}
         />
         {p.running && !input.trim() ? (
-          <button data-weight="heavy" type="button" className="lb-send" aria-label="Stop" title="Stop" onClick={p.onStop}><Square size={12} /></button>
+          <button data-weight="heavy" type="button" className="lb-send" aria-label="Stop" onClick={p.onStop}><Square size={12} /></button>
         ) : (
-          <button data-weight="heavy" type="submit" className="lb-send" aria-label={p.steering ? "Send a change" : p.running ? "Queue" : "Send"} title={p.steering ? "Send a change" : p.running ? "Queue" : "Send"} disabled={!input.trim()}><ArrowUp size={16} /></button>
+          <button data-weight="heavy" type="submit" className="lb-send" aria-label={p.steering ? "Send a change" : p.running ? "Queue" : "Send"} disabled={!input.trim()}><ArrowUp size={16} /></button>
         )}
       </form>
     </div>
