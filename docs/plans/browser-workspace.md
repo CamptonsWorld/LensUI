@@ -16,6 +16,7 @@ Branch `claude/project-thread-mjo9pk`. Code: `src/browser/workspace.ts` (pure, t
 | --- | --- | --- |
 | 1 | "+" key in the pane's foot (turns into a close key): New tab, New doc (Ctrl Alt N), New task list, New folder, New space; Ask anything with Lens / Claude app / Claude on the web / Gemini; recent docs | Built, PR open |
 | 1 | Lens docs: blocks (text, 3 headings, task, bullets, numbers, quote, callout, code, divider), "/" menu, Markdown shortcuts, Enter/Backspace rules, copy as Markdown, full width, ask Lens about a doc, saved on this PC (localStorage `lens.browser.docs`) | Built, PR open |
+| 1b | Docs look like the documents people know (Campton 2026-12-06): slim toolbar tight to the frame (text style, task, lists, quote, callout, code, divider, @, Ask Claude, Write with Lens, zoom, outline, copy, delete, close); a page centred on a canvas (816 px at 100%, drag either edge 560–1200, zoom 75–150%); headings outline beside the page when there's room; "@" mentions docs, tabs and dates (mentioned docs/tabs show as chips under the text, click to open); "/" offers Ask Claude first, then Write with Lens (streams Markdown back as real blocks), then block kinds | Built, PR 83 |
 | 1 | Drag the left pane's edge to size it (live, saved on release; arrows/Shift arrows; double-click resets); range now 200–440 px | Built, PR open |
 | 1 | Lens Browser pinned to the Dock on fresh installs | Already true (`config.rs` default pins, `browser_pin()` first; an ordinary pin you can unpin). Test added so it stays true |
 | 2 | Docs list in the pane (a DOCS section under Chats), search docs from Search anything, drag a doc into a folder, doc icons/covers | Planned |
@@ -45,6 +46,17 @@ Read for ideas only; nothing copied, no other product's names or branding.
 - **Browser sidebars with a "+" menu:** the reference Campton sent shows a make-menu above the pane's
   foot with the first row highlighted and shortcuts on the right. Lens's version uses Lens words
   (doc, task list, folder, space) and adds the ask box, which no browser menu has.
+
+## 2b. AI in the page, Claude first
+
+Campton prefers Claude because it hooks up most easily. In a doc, "Ask Claude" (toolbar and "/") opens
+Claude's own app with the ask and the doc as Markdown typed in (`docAi.ts` `askClaudeApp`, Lens Magic's
+`claude_via: "app"` hand-off; falls back to claude.ai in a tab). "Write with Lens" streams an answer into
+the page through `ai_ask` on the browser's AI pick (`engineRequest`), so a Claude API key, ChatGPT,
+Gemini key or a local model all work, and the answer lands as headings, lists and tasks. The "+" Ask
+box lists Claude first too. Across Lens, the same hand-off is what Lens Magic already uses.
+Wave 2: rich inline text (bold, links, real mention chips) via Tiptap core; Claude reaches docs through
+the Lens MCP connector (read/append a doc) so an answer in the Claude app can land back in the page.
 
 ## 3. What "+" makes, and why these
 

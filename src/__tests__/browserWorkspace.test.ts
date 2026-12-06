@@ -7,6 +7,7 @@ import {
   talkCopies, talkUrl, taskCount, TALK_ROUTES, toMarkdown, upsertDoc, DOCS_KEY, type Block,
 } from "../browser/workspace";
 import { SIDEBAR_WIDTH } from "../browser/api";
+import { blocksFromMarkdown, clampPage, dateMentions, docAsk, insertMention, mentionAt, mentionMatches, outlineOf, PAGE, zoomStep, type Mention } from "../browser/workspace";
 
 const surface = readFileSync("src/browser/BrowserSurface.tsx", "utf8");
 const sidebar = readFileSync("src/browser/Sidebar.tsx", "utf8");
@@ -31,10 +32,12 @@ describe("the + flyout", () => {
 
 describe("talking to Lens with your own AI", () => {
   test("Claude opens its own app or claude.ai; Lens never signs in to a Claude plan", () => {
-    expect(TALK_ROUTES.map((r) => r.id)).toEqual(["lens", "claude-app", "claude-web", "gemini"]);
+    // Claude first (2026-12-06, Campton: "a preference towards Claude").
+    expect(TALK_ROUTES.map((r) => r.id)).toEqual(["claude-app", "claude-web", "lens", "gemini"]);
     expect(talkUrl("claude-web", "plan my week & more")).toBe("https://claude.ai/new?q=plan%20my%20week%20%26%20more");
     expect(talkUrl("claude-app", "x")).toBeNull();
-    expect(surface).toMatch(/claude_via: "app"[^\n]*handoff: true/);
+    expect(readFileSync("src/browser/docAi.ts", "utf8")).toMatch(/claude_via: "app"[^\n]*handoff: true/);
+    expect(surface).toContain("askClaudeApp(");
   });
   test("Gemini opens in a tab signed in as you, with the question copied (its site takes no typed ask)", () => {
     expect(talkUrl("gemini", "hello")).toBe("https://gemini.google.com/app");
@@ -97,6 +100,62 @@ describe("Lens docs", () => {
     expect(loadDocs(s)).toEqual([]);
     expect(cleanDoc({ id: "x", blocks: [{ id: "1", kind: "script", text: 5 }] })?.blocks[0]).toEqual({ id: "1", kind: "text", text: "" });
     expect(cleanDoc({ title: "no id" })).toBeNull();
+  });
+});
+
+describe("docs look like the documents people know", () => {
+  test("a page centred on a canvas, its edges drag between 560 and 1200 px, zoom in steps", () => {
+    expect(PAGE.width).toBe(816);
+    expect(clampPage(90)).toBe(560);
+    expect(clampPage(5000)).toBe(1200);
+    expect(zoomStep(1, 1)).toBe(1.1);
+    expect(zoomStep(1, -1)).toBe(0.9);
+    expect(zoomStep(1.5, 1)).toBe(1.5);
+    const view = readFileSync("src/browser/DocView.tsx", "utf8");
+    expect(view).toContain('className="lb-doc-page"');
+    expect(view).toContain('role="toolbar"');
+    expect(css).toMatch(/\.lb-doc-page \{[^}]*margin: 0 auto/);
+  });
+  test("older docs that were 'wide' open as a wide page", () => {
+    expect(cleanDoc({ id: "w", wide: true, blocks: [] })?.pageW).toBe(1200);
+    expect(cleanDoc({ id: "p", pageW: 9999, blocks: [] })?.pageW).toBe(1200);
+  });
+  test("headings make the outline", () => {
+    const d = { ...newDoc("doc"), blocks: [{ id: "1", kind: "h1", text: "A" }, { id: "2", kind: "text", text: "x" }, { id: "3", kind: "h3", text: "B" }, { id: "4", kind: "h2", text: " " }] as Block[] };
+    expect(outlineOf(d)).toEqual([{ id: "1", level: 1, text: "A" }, { id: "3", level: 3, text: "B" }]);
+  });
+});
+
+describe("@ mentions", () => {
+  const pool: Mention[] = [
+    { id: "d1", kind: "doc", label: "Dinner party plan", insert: "@Dinner party plan" },
+    { id: "t1", kind: "tab", label: "Harbor & Vine", insert: "@Harbor & Vine" },
+    ...dateMentions(Date.UTC(2026, 11, 6, 12)),
+  ];
+  test("finds the @word before the caret, not an email address", () => {
+    expect(mentionAt("call @din", 9)).toEqual({ start: 5, q: "din" });
+    expect(mentionAt("@", 1)).toEqual({ start: 0, q: "" });
+    expect(mentionAt("me@home.com", 11)).toBeNull();
+  });
+  test("matches docs, tabs and dates, and writes the mention in", () => {
+    expect(mentionMatches("harb", pool).map((m) => m.id)).toEqual(["t1"]);
+    expect(mentionMatches("tomorrow", pool)[0].kind).toBe("date");
+    expect(insertMention("see @din later", { start: 4, q: "din" }, pool[0])).toEqual({ text: "see @Dinner party plan later", caret: 23 });
+  });
+});
+
+describe("AI in the page", () => {
+  test("asks carry the doc, and answers come back as real blocks", () => {
+    const d = { ...newDoc("doc"), title: "Plan" };
+    expect(docAsk(d, "")).toMatch(/^Help me improve this doc\.\n\nThe doc, in Markdown:\n\n# Plan/);
+    const b = blocksFromMarkdown("## Menu\n- Oysters\n- [x] Book\n1. First\n```\nx = 1\n```\nPlain line");
+    expect(b.map((x) => [x.kind, x.text])).toEqual([["h2", "Menu"], ["bullet", "Oysters"], ["todo", "Book"], ["number", "First"], ["code", "x = 1"], ["text", "Plain line"]]);
+    expect(b[2].done).toBe(true);
+  });
+  test("Claude is offered first in the page, through Claude's own app", () => {
+    const view = readFileSync("src/browser/DocView.tsx", "utf8");
+    expect(view.indexOf('label: "Ask Claude"')).toBeLessThan(view.indexOf('label: "Write with Lens"'));
+    expect(surface).toContain("onAskClaude=");
   });
 });
 

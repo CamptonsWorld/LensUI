@@ -34,7 +34,7 @@ import { BookmarksPanel } from "./BookmarksPanel";
 import { CustomisePanel } from "./CustomisePanel";
 import { ImportPanel, type ImportSeed } from "./ImportPanel";
 import { DownloadsPanel, HistoryPanel } from "./Lists";
-import { breadcrumb, classifyAddress, dropIndex, hostOf, openTabFor } from "./model";
+import { breadcrumb, classifyAddress, dropIndex, hostOf, openTabFor, tabLabel } from "./model";
 import { cycleTab, goesToNewTab, IDLE_NAV, navFromStatus, tabAt, zoomStep, type NavState, type PageStatus } from "./nav";
 import { SearchBox, SuggestList, useOmnibox } from "./SearchBox";
 import { ErrorPage, ReaderPage, StartPage, type ReaderSeed } from "./Pages";
@@ -47,7 +47,8 @@ import "./frameLook.css";
 import "./bolder.css";
 import { HoverTips } from "./HoverTips";
 import { DocView } from "./DocView";
-import { loadDocs, newDoc, removeDoc, saveDocs, talkCopies, talkUrl, upsertDoc, type CreateKind, type Doc, type TalkId } from "./workspace";
+import { dateMentions, docTitle, loadDocs, newDoc, removeDoc, saveDocs, talkCopies, talkUrl, upsertDoc, type CreateKind, type Doc, type Mention, type TalkId } from "./workspace";
+import { askClaudeApp, writeWithLens } from "./docAi";
 import "./workspace.css";
 import { TabMenu, type MenuAction, type MenuTarget } from "./TabMenu";
 import { dragToMove } from "./dragToMove";
@@ -1316,8 +1317,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       return;
     }
     if (route === "claude-app") {
-      void import("../ai/client")
-        .then(({ aiAsk }) => aiAsk({ prompt: ask || "Hi Lens", context: {}, provider: "claude", claude_via: "app", allow_tools: false, handoff: true }))
+      void askClaudeApp(ask || "Hi Lens")
         .catch(() => go(talkUrl("claude-web", ask) ?? "https://claude.ai/new", true));
       return;
     }
@@ -1624,7 +1624,14 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               onChange={(d) => setDocs((xs) => upsertDoc(xs, d))}
               onClose={() => setDocOpen(null)}
               onDelete={(id) => { setDocOpen(null); setDocs((xs) => removeDoc(xs, id)); flash("Doc deleted."); }}
-              onAsk={aiOn ? (md) => { setDocOpen(null); setChatView(newChatId()); setQuick({ prompt: "Help me with this doc.", selection: md.slice(0, 12000), page: false }); } : undefined}
+              mentions={[
+                ...docs.filter((d) => d.id !== openDocRec.id).map((d): Mention => ({ id: d.id, kind: "doc", label: docTitle(d), insert: `@${docTitle(d)}` })),
+                ...s.tabs.filter((t) => t.url).slice(0, 30).map((t): Mention => ({ id: t.id, kind: "tab", label: tabLabel(t), insert: `@${tabLabel(t)}` })),
+                ...dateMentions(),
+              ]}
+              onMention={(m) => (m.kind === "doc" ? showDoc(m.id) : m.kind === "tab" ? (setDocOpen(null), void apply(tabActivate(m.id))) : undefined)}
+              onAskClaude={(prompt) => void askClaudeApp(prompt).catch(() => go(talkUrl("claude-web", prompt.slice(0, 1800)) ?? "https://claude.ai/new", true))}
+              onWrite={aiOn ? (prompt, onText, signal) => writeWithLens(prompt, ai.engine, onText, signal) : null}
               flash={flash}
             />
           ) : null}

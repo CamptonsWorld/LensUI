@@ -43,9 +43,9 @@ export interface TalkRoute {
 }
 
 export const TALK_ROUTES: readonly TalkRoute[] = [
-  { id: "lens", label: "Lens", sub: "Answers here, with the AI you picked in Lens Magic." },
   { id: "claude-app", label: "Claude app", sub: "Opens Claude with your question ready. Uses your Claude plan." },
-  { id: "claude-web", label: "Claude on the web", sub: "Opens Claude in a new tab, signed in as you." },
+  { id: "claude-web", label: "Claude on the web", sub: "Opens Claude in a new tab with your question filled in." },
+  { id: "lens", label: "Lens", sub: "Answers here, with the AI you picked in Lens Magic." },
   { id: "gemini", label: "Gemini", sub: "Opens Gemini in a new tab. Your question is copied, ready to paste." },
 ];
 
@@ -82,8 +82,12 @@ export interface Doc {
   /** Created and last changed, ms since 1970. */
   created: number;
   at: number;
-  /** Fill the page width instead of a reading column. */
+  /** Retired: the page's width is `pageW` now (kept so older docs load). */
   wide?: boolean;
+  /** The page's width at 100%, dragged from its edges (PAGE.min–max); missing = PAGE.width. */
+  pageW?: number;
+  /** View zoom (ZOOMS). */
+  zoom?: number;
 }
 
 export const DOCS_KEY = "lens.browser.docs";
@@ -138,7 +142,8 @@ export function cleanDoc(x: unknown): Doc | null {
     blocks: blocks.length ? blocks : [block()],
     created,
     at: Number.isFinite(d.at) ? Number(d.at) : created,
-    ...(d.wide ? { wide: true } : {}),
+    ...(Number.isFinite(d.pageW) ? { pageW: Math.round(Math.min(1200, Math.max(560, Number(d.pageW)))) } : d.wide ? { pageW: 1200 } : {}),
+    ...(Number.isFinite(d.zoom) ? { zoom: Math.min(1.5, Math.max(0.75, Number(d.zoom))) } : {}),
   };
 }
 
@@ -299,4 +304,105 @@ export function docWhen(at: number, now = Date.now()): string {
   if (a.toDateString() === n.toDateString()) return `${String(a.getHours()).padStart(2, "0")}:${String(a.getMinutes()).padStart(2, "0")}`;
   if (now - at < 6 * 86400000) return a.toLocaleDateString("en-GB", { weekday: "short" });
   return a.toLocaleDateString("en-GB", { month: "short", day: "numeric" }).replace(/^(\d+) (\w+)$/, "$2 $1");
+}
+
+// ------------------------------------------------------------------- the page (Google Docs-like)
+
+/** The page's width in px at 100% (Letter at 96 dpi), and the range the page's edges drag through. */
+export const PAGE = { width: 816, min: 560, max: 1200 } as const;
+export const ZOOMS = [0.75, 0.9, 1, 1.1, 1.25, 1.5] as const;
+export const clampPage = (w: number) => Math.round(Math.min(PAGE.max, Math.max(PAGE.min, w)));
+/** The next zoom step up (+1) or down (-1). Pure. */
+export function zoomStep(z: number, dir: 1 | -1): number {
+  const i = ZOOMS.findIndex((x) => x >= z - 0.001);
+  const at = i < 0 ? ZOOMS.length - 1 : i;
+  return ZOOMS[Math.min(ZOOMS.length - 1, Math.max(0, at + dir))];
+}
+
+/** Headings, for the outline beside the page. Pure. */
+export const outlineOf = (d: Doc) => d.blocks.filter((b) => (b.kind === "h1" || b.kind === "h2" || b.kind === "h3") && b.text.trim()).map((b) => ({ id: b.id, level: Number(b.kind[1]), text: b.text.trim() }));
+
+// ------------------------------------------------------------------- @ mentions
+
+export interface Mention {
+  id: string;
+  kind: "doc" | "tab" | "date";
+  label: string;
+  /** What goes into the text. */
+  insert: string;
+}
+
+/** Dates people mention most: today, tomorrow, next week. */
+export function dateMentions(now = Date.now()): Mention[] {
+  const fmt = (t: number) => new Date(t).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+  return [
+    { id: "date-today", kind: "date", label: `Today, ${fmt(now)}`, insert: `@${fmt(now)}` },
+    { id: "date-tomorrow", kind: "date", label: `Tomorrow, ${fmt(now + 86400000)}`, insert: `@${fmt(now + 86400000)}` },
+    { id: "date-week", kind: "date", label: `Next week, ${fmt(now + 7 * 86400000)}`, insert: `@${fmt(now + 7 * 86400000)}` },
+  ];
+}
+
+/** What "@" offers for `q` (the text after @): other docs, open tabs, dates. Pure. */
+export function mentionMatches(q: string, pool: Mention[], max = 8): Mention[] {
+  const s = q.trim().toLowerCase();
+  const hit = s ? pool.filter((m) => m.label.toLowerCase().includes(s)) : pool;
+  return hit.slice(0, max);
+}
+
+/** The "@word" being typed just before the caret, if any (start index and the word). Pure. */
+export function mentionAt(text: string, caret: number): { start: number; q: string } | null {
+  const before = text.slice(0, caret);
+  const m = /(^|\s)@([^\s@]{0,30})$/.exec(before);
+  return m ? { start: caret - m[2].length - 1, q: m[2] } : null;
+}
+
+/** Writes a mention over the "@word" being typed. Pure. */
+export function insertMention(text: string, at: { start: number; q: string }, m: Mention): { text: string; caret: number } {
+  const end = at.start + 1 + at.q.length;
+  const spaced = text[end] === " ";
+  const ins = spaced ? m.insert : `${m.insert} `;
+  return { text: text.slice(0, at.start) + ins + text.slice(end), caret: at.start + m.insert.length + 1 };
+}
+
+// ------------------------------------------------------------------- AI in the page
+
+/** The ask sent with the doc when you ask Claude or Lens from inside it. Pure. */
+export function docAsk(d: Doc, ask: string): string {
+  const q = ask.trim() || "Help me improve this doc.";
+  return `${q}\n\nThe doc, in Markdown:\n\n${toMarkdown(d).slice(0, 12000)}`;
+}
+
+/** An answer in Markdown back into blocks, so "Write with Lens" adds real headings, lists and tasks. Pure. */
+export function blocksFromMarkdown(md: string): Block[] {
+  const out: Block[] = [];
+  let code: string[] | null = null;
+  for (const raw of md.replace(/\r/g, "").split("\n")) {
+    if (code) {
+      if (/^```/.test(raw)) {
+        out.push(block("code", code.join("\n")));
+        code = null;
+      } else code.push(raw);
+      continue;
+    }
+    if (/^```/.test(raw)) {
+      code = [];
+      continue;
+    }
+    const line = raw.trimEnd();
+    if (!line.trim()) continue;
+    const task = /^\s*[-*]\s\[( |x|X)\]\s(.*)$/.exec(line);
+    if (task) {
+      out.push({ ...block("todo", task[2]), done: task[1] !== " " });
+      continue;
+    }
+    const num = /^\s*\d+[.)]\s(.*)$/.exec(line);
+    if (num) {
+      out.push(block("number", num[1]));
+      continue;
+    }
+    const sc = shortcutFor(line.replace(/^\s+/, ""));
+    out.push(sc ? block(sc.kind, sc.text) : block("text", line));
+  }
+  if (code) out.push(block("code", code.join("\n")));
+  return out.slice(0, 400);
 }

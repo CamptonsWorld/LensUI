@@ -27,7 +27,7 @@ interface Props {
 export function CreateFlyout({ docs, ai, onCreate, onOpenDoc, onTalk, initialOpen }: Props) {
   const [open, setOpen] = useState(!!initialOpen);
   const [ask, setAsk] = useState("");
-  const [route, setRoute] = useState<TalkId>(ai ? "lens" : "claude-app");
+  const [route, setRoute] = useState<TalkId>("claude-app");
   const ref = useRef<HTMLDivElement>(null);
   const routes = TALK_ROUTES.filter((r) => ai || r.id !== "lens");
 
