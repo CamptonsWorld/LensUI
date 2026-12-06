@@ -902,6 +902,30 @@ export const ControlCenterSurface: React.FC = () => {
 
                 <div className="cc-row">
                   <div>
+                    <div className="cc-label">Orb opens Home</div>
+                    <div className="cc-desc">
+                      {config.topBar?.orbOpensHome
+                        ? "A click on the Lens orb opens Home, with your widgets and apps."
+                        : "A click on the Lens orb opens Lens Browser. Turn on to open Home instead."}
+                    </div>
+                  </div>
+                  <button data-weight="light"
+                    type="button"
+                    role="switch"
+                    aria-checked={!!config.topBar?.orbOpensHome}
+                    aria-label="Orb opens Home"
+                    className={`cc-toggle ${config.topBar?.orbOpensHome ? "on" : ""}`}
+                    onClick={() =>
+                      updateConfig({
+                        ...config,
+                        topBar: { ...(config.topBar ?? { enabled: true, autoHide: "overlap", revealDelayMs: 100, hideDelayMs: 350, height: 34, floating: false, showMediaControls: true, pointerHalo: true }), orbOpensHome: !config.topBar?.orbOpensHome },
+                      })
+                    }
+                  />
+                </div>
+
+                <div className="cc-row">
+                  <div>
                     <div className="cc-label">Full-screen Home</div>
                     <div className="cc-desc">
                       {config.topBar?.homeFullScreen

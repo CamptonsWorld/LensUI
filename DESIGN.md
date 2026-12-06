@@ -147,8 +147,8 @@ Eleven rules. When a case isn't covered below, the principle decides it. Each on
 ### 3.8 Where Lens Magic and Lens Browser live
 
 - **Lens Magic has three doors, and only three:** the **Lens orb on the Top Bar** (since
-  2026-12-04 it sits at the far left: a click opens the Dashboard, whose first line is Ask Lens; a
-  right-click opens the Lens menu, which has Ask Lens too; docs/plans/lens-menu.md), its **keyboard
+  2026-12-04 it sits at the far left: a click opens Lens Browser, where Magic lives; a right-click
+  opens the Lens menu, which has Ask Lens; docs/plans/lens-menu.md), its **keyboard
   shortcut**, and **inside Lens Browser**. The Dock never carries a Magic button, sparkle or drop
   target of its own (removed 2026-12-02 at Campton's ask: "It's supposed to just be the orb at the
   top or through a key command or within the browsers"). Ask in the Dock's search field (Tab) and
@@ -157,7 +157,13 @@ Eleven rules. When a case isn't covered below, the principle decides it. Each on
   The one named exception (Campton, 2026-12-03): when a desktop pet is set to show what Lens Magic
   is doing, the pet's own click menu offers **Ask Lens Magic** (`docs/PETS.md`, `docs/plans/pets.md` D1).
   The pet is Magic's body, not a button on the Dock.
+- **Lens Browser is Lens's core surface, and the orb opens it** (Campton, 2026-12-06): a click on
+  the Lens orb opens Lens Browser whether or not it is Windows' default browser, and its new tab
+  page carries the widgets. Home (the Dashboard) stays one setting away: Control Center ›
+  **Orb opens Home** (`topBar.orbOpensHome`, off by default) makes the click open Home instead.
+  A right-click on the orb always opens the Lens menu.
 - **Lens Browser is one click away from the first minute:**
+  - the **Lens orb** on the Top Bar (above);
   - a **Dock pin** (`lens-surface:browser`, `src/dock/browserPin.ts`, `coreapps::BROWSER_PIN`),
     first in the row on new installs, and added once to existing Docks by the config v6 migration
     (`win_backup.rs`). It is an ordinary pin: it can be moved or unpinned, and an unpinned one never

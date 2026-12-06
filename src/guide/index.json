@@ -6159,6 +6159,24 @@
    "source": "src/surfaces/ControlCenterSurface.tsx"
   },
   {
+   "id": "setting.dock.inline.orb-opens-home",
+   "kind": "setting",
+   "title": "Orb opens Home",
+   "text": "",
+   "path": [
+    "Settings",
+    "Dock & Bar",
+    "Top Bar",
+    "Orb opens Home"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "dock",
+    "label": "Orb opens Home"
+   },
+   "source": "src/surfaces/ControlCenterSurface.tsx"
+  },
+  {
    "id": "setting.dock.inline.full-screen-home",
    "kind": "setting",
    "title": "Full-screen Home",
@@ -11119,7 +11137,7 @@
    "id": "doc.dashboard.0",
    "kind": "doc",
    "title": "Dashboard",
-   "text": "Status: Lens Home, since 2026-12-05 (plans/lens-home.md; the orb itself: plans/lens-menu.md). A click on the Lens orb at the far left of the Top Bar opens the Dashboard full screen in frosted Obsidian (Windows acrylic under a dark tint; solid Obsidian when Windows doesn't apply it). A left rail like Lens Browser's holds Ask Lens , Home , Apps , Widgets and Lens Store , with Lens Browser and Settings at the foot. Home shows the time and date, five built-in widgets (Today, Music, Batteries, Notes, Clock), widgets added from the store, and your first apps. Apps lists every app with Find an app . Add apps and Add widgets open the Lens Store right there, inside the Home. The Magic lanes are still M2 , off by default ( magicWaves.dashboard ; widgets and X also need magicWaves.widgets ); while that flag is on they sit at the bottom of Home under \"Today on this PC\". Plan and decisions for the la",
+   "text": "Status: Lens Home, since 2026-12-05 (plans/lens-home.md; the orb itself: plans/lens-menu.md). Since 2026-12-06 a click on the Lens orb opens Lens Browser, Lens's core surface; turn on Control Center › Orb opens Home to have it open the Dashboard instead, as a panel under the Top Bar (or full screen , with Full-screen Home) in frosted Obsidian (Windows acrylic under a dark tint; solid Obsidian when Windows doesn't apply it). A left rail like Lens Browser's holds Ask Lens , Home , Apps , Widgets and Lens Store , with Lens Browser and Settings at the foot. Home shows the time and date, five built-in widgets (Today, Music, Batteries, Notes, Clock), widgets added from the store, and your first apps. Apps lists every app with Find an app . Add apps and Add widgets open the Lens Store right there, inside the Home. The Magic lanes are still M2 , off by default ( magicWaves.dashboard ; widgets an",
    "path": [
     "Docs",
     "Dashboard"

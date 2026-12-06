@@ -80,14 +80,16 @@ describe("Wiring", () => {
   test("the orb is the first thing on the Top Bar; the right side has no orb or Dashboard button", () => {
     const bar = read("src/surfaces/TopBarSurface.tsx");
     const left = bar.indexOf('className="topbar-left"');
-    expect(bar.indexOf("<LensOrbButton />")).toBeGreaterThan(left);
-    expect(bar.indexOf("<LensOrbButton />")).toBeLessThan(bar.indexOf("Open Launcher"));
+    expect(bar.indexOf("<LensOrbButton")).toBeGreaterThan(left);
+    expect(bar.indexOf("<LensOrbButton")).toBeLessThan(bar.indexOf("Open Launcher"));
     expect(bar).not.toContain("<LensMagicButton />");
     expect(bar).not.toContain("<TopBarDashboardButton");
   });
-  test("click opens the Dashboard, right-click the Lens menu", () => {
+  test("click opens Lens Browser (Home when picked), right-click the Lens menu", () => {
     const orb = read("src/topbar/LensOrbButton.tsx");
-    expect(orb).toContain('onClick={() => void invoke("toggle_dashboard")');
+    expect(orb).toContain('invoke("browser_open", { url: null })');
+    expect(orb).toContain('invoke("toggle_dashboard")');
+    expect(orb).toContain("onClick={() => void orbClick(opensHome)}");
     expect(orb).toContain("onContextMenu");
     expect(orb).toContain('invoke("toggle_lens_menu", { anchorX })');
   });
