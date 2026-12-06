@@ -72,3 +72,13 @@
   background: none;
   cursor: pointer;
 }
+
+/* Space: the tile and stage show the night sky's colours until the 3D scene has drawn. */
+.zen-space-thumb,
+.zen-space-canvas {
+  background: radial-gradient(ellipse at 50% 45%, #2a1040, #0a0a24 55%, #05051a);
+}
+.bd-stage[hidden],
+.bd-right[hidden] {
+  display: none;
+}

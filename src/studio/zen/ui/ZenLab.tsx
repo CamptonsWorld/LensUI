@@ -13,6 +13,10 @@ import { decodeScene, encodeScene, normaliseScene, PARTICLE_KINDS, type Particle
 import { shuffle, timeOf, TIMES, withIslandCount, withTime, withTreeAmount, type TimeOfDay } from "../engine/edit";
 import type { ZenRenderer } from "../engine/renderer";
 import { restoreZen, setLiveZen } from "../apply";
+import { SpacePanels } from "./SpacePanels";
+
+/** The Space scene sits in the list beside the island scenes but has its own stage. */
+const SPACE_ID = "space";
 
 const STORE = "lens.zen.current";
 const PARTICLE_LABEL: Record<ParticleKind, string> = { none: "None", fireflies: "Fireflies", petals: "Petals", snow: "Snow", dust: "Dust" };
@@ -37,6 +41,7 @@ function useThumbs(): Record<string, string> {
   useEffect(() => {
     let cancelled = false;
     const c = document.createElement("canvas");
+    const c2 = document.createElement("canvas");
     import("../engine/renderer")
       .then(({ ZenRenderer }) => {
         const r = new ZenRenderer(c, { quality: "low", preserve: true });
@@ -50,6 +55,17 @@ function useThumbs(): Record<string, string> {
         }
         r.dispose();
         if (!cancelled) setThumbs(out);
+        return import("../space/renderer").then(({ SpaceRenderer }) => {
+          if (cancelled) return;
+          const sr = new SpaceRenderer(c2, { quality: "low", preserve: true });
+          sr.resize(480, 270, 1);
+          return sr.ready.then(() => {
+            sr.render(40);
+            const url = c2.toDataURL("image/jpeg", 0.85);
+            sr.dispose();
+            if (!cancelled) setThumbs((t) => ({ ...t, [SPACE_ID]: url }));
+          });
+        });
       })
       // No WebGL: the tiles keep their sky gradient.
       .catch(quiet);
@@ -77,8 +93,10 @@ export const ZenLab: React.FC<{ windowControls: React.ReactNode }> = ({ windowCo
   const renderer = useRef<ZenRenderer | null>(null);
   const view = useRef({ yaw: 0, pitch: 0, zoom: 1 });
   const time = useRef(6);
+  const space = baseId === SPACE_ID;
   const pausedRef = useRef(paused);
-  pausedRef.current = paused;
+  // The island stage rests while the Space stage is showing.
+  pausedRef.current = paused || space;
   const history = useRef<ZenScene[]>([]);
 
   const say = useCallback((text: string, undo?: () => void) => setToast({ id: Date.now(), text, undo }), []);
@@ -234,15 +252,19 @@ export const ZenLab: React.FC<{ windowControls: React.ReactNode }> = ({ windowCo
           <button data-weight="medium" type="button" className="bd-icon-btn" aria-label="Undo" disabled={!history.current.length} onClick={undo}>
             <Undo2 size={14} aria-hidden />
           </button>
-          <Button size="sm" className="bd-b" onClick={() => change(shuffle(s))}>
-            <Shuffle size={13} aria-hidden /> Shuffle
-          </Button>
-          <Button size="sm" className="bd-b" onClick={copy}>
-            <ClipboardCopy size={13} aria-hidden /> Copy scene
-          </Button>
-          <Button size="sm" className="bd-b" onClick={paste}>
-            <ClipboardPaste size={13} aria-hidden /> Paste scene
-          </Button>
+          {!space && (
+            <>
+              <Button size="sm" className="bd-b" onClick={() => change(shuffle(s))}>
+                <Shuffle size={13} aria-hidden /> Shuffle
+              </Button>
+              <Button size="sm" className="bd-b" onClick={copy}>
+                <ClipboardCopy size={13} aria-hidden /> Copy scene
+              </Button>
+              <Button size="sm" className="bd-b" onClick={paste}>
+                <ClipboardPaste size={13} aria-hidden /> Paste scene
+              </Button>
+            </>
+          )}
           {windowControls}
         </div>
       </header>
@@ -256,12 +278,17 @@ export const ZenLab: React.FC<{ windowControls: React.ReactNode }> = ({ windowCo
                 <span>{p.name}</span>
               </button>
             ))}
+            <button data-weight="light" type="button" role="option" aria-selected={space} className="bd-tile" onClick={() => setBaseId(SPACE_ID)}>
+              {thumbs[SPACE_ID] ? <img className="bd-thumb" src={thumbs[SPACE_ID]} alt="" /> : <span className="bd-thumb zen-thumb-wait zen-space-thumb" />}
+              <span>Space</span>
+            </button>
           </div>
           <p className="zen-note">Want your own? Ask any AI to write a scene, then press Paste scene.</p>
         </div>
       </aside>
 
-      <main className="bd-stage">
+      {space && <SpacePanels paused={paused} onPause={() => setPaused((p) => !p)} say={say} />}
+      <main className="bd-stage" hidden={space}>
         <div className="bd-stage-inner fill zen-stage">
           <canvas
             ref={vars({ "--zen-sky": `linear-gradient(${s.sky.top}, ${s.sky.horizon} 62%, ${s.sky.bottom})` }, canvas)}
@@ -303,7 +330,7 @@ export const ZenLab: React.FC<{ windowControls: React.ReactNode }> = ({ windowCo
         </div>
       </main>
 
-      <aside className="bd-right" aria-label="Scene controls">
+      <aside className="bd-right" aria-label="Scene controls" hidden={space}>
         <div className="bd-right-head">
           <Segmented label="Controls" small value={advanced ? "adv" : "basic"} options={[{ id: "basic", label: "Basic" }, { id: "adv", label: "Advanced" }]} onChange={(v) => setAdvanced(v === "adv")} />
         </div>
