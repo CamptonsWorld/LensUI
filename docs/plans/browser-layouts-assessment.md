@@ -48,3 +48,15 @@ A review pass over PR 85 after the scaffold landed. Plan: [browser-layouts.md](b
    backdrops, a note per space.
 7. **One pane-sizing hook** for every Lens pane, with snap points and drag-past-minimum to collapse.
 8. **Day and night looks**, and "make a look from my wallpaper".
+
+## Round 2 (Campton's comments on the new tab screenshot, 2026-12-05)
+
+Built: Clock, Note and widgets below the shortcuts; Now playing from any space (never a locked
+one) and clickable; setup's soft light across the whole new tab; your picture at the top of the
+pane with a You menu that holds the foot's keys (foot off by default; `layout.badge` picks picture
+or Lens mark; `src/browser/you.ts` is where Lens ID plugs in); hold or right-click + for "Start
+something new" (`NewLauncher.tsx`). A Fable review followed; its fixes are in.
+
+Next: hold on the pane's other + buttons (icon rail, New menu), a launcher shortcut, hide Reopen
+and Paste when there's nothing to use, the picture at the top of the icon rail, and the error
+page's coloured glow to match the new tab.
