@@ -56,7 +56,7 @@ export function launcherItems(o: { ai: boolean; hasTab: boolean; store: boolean;
     o.ai && row({ id: "chat", group: 0, label: "Chat with Lens", line: "A new chat: ask anything, about this page or not" }),
     row({ id: "paste", group: 0, label: "Paste and go", line: "Open the link you copied" }),
     row({ id: "reopen", group: 0, label: "Reopen closed tab", line: "Bring back the tab you just closed", keys: "Ctrl Shift T" }),
-    o.hasTab && row({ id: "note", group: 1, label: "Note on this page", line: "Notes beside the page, kept with it" }),
+    o.hasTab && row({ id: "note", group: 1, label: "Note on this page", line: "Notes kept with this page" }),
     o.hasTab && row(o.split ? { id: "split", group: 1, label: "Close split view", line: "Back to one page", keys: "Ctrl Shift S" } : { id: "split", group: 1, label: "Split view", line: "This page beside your last one", keys: "Ctrl Shift S" }),
     o.hasTab && row({ id: "reader", group: 1, label: "Reader view", line: "Just the words of this page" }),
     row({ id: "folder", group: 2, label: "Folder", line: "Group tabs in this space" }),
