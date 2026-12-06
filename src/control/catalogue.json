@@ -89,7 +89,7 @@
     "Testing": 1,
     "Theme": 16,
     "Theme schedule": 1,
-    "Top bar": 9,
+    "Top bar": 10,
     "Typing": 1,
     "Wallpaper & Playground": 21,
     "Widgets": 2,
@@ -97,7 +97,7 @@
     "Window styling": 9,
     "Workspaces & tiling": 10
   },
-  "count": 269,
+  "count": 270,
   "entries": [
     {
       "capability": "change_settings",
@@ -3709,6 +3709,21 @@
       "example": "{\"args\":{\"changes\":{\"topBar.homeFullScreen\":true}},\"tool\":\"lens_set\"}",
       "label": "Full-screen Home",
       "path": "topBar.homeFullScreen",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "type": "boolean"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_look",
+      "category": "Top bar",
+      "default": false,
+      "description": "Whether a click on the Lens orb opens Home (the Dashboard) instead of Lens Browser. Off by default: the orb opens Lens Browser.",
+      "example": "{\"args\":{\"changes\":{\"topBar.orbOpensHome\":true}},\"tool\":\"lens_set\"}",
+      "label": "Orb opens Home",
+      "path": "topBar.orbOpensHome",
       "reversible": true,
       "risk": "low",
       "schema": {

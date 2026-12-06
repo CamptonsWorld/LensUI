@@ -531,6 +531,8 @@ pub(crate) fn spawn_watcher(
         let mut last_place_key: Option<(i32, i32, u32, u32, i32, i32, u32, u32, i32)> = None;
         // The press count this watcher last read (app/outside_click.rs).
         let mut presses_seen: u64 = 0;
+        // The last "dock menu open" line written (see below).
+        let mut menu_log_last: Option<(bool, bool, bool, bool, bool, bool)> = None;
 
         spawn_stall_supervisor(watcher_handle.clone());
         loop {
@@ -1293,11 +1295,19 @@ pub(crate) fn spawn_watcher(
                         foreground_other_app: foreground_is_other_app(),
                         foreground_changed,
                         }, &mut menu_idle_since, &mut settings_unfocused_since);
-                    if menu_open && (tick % 8 == 0 || guard.clear_stale_menu) {
-                        eprintln!(
-                            "[Lens UI] [watcher] dock menu open: fg other app={} dock fg={} over pill={} over panel={} clicked={} clear={}",
-                            foreground_is_other_app(), dock_focused, cursor_over_pill, cursor_over_dock_window, clicked, guard.clear_stale_menu
-                        );
+                    // Logged when what it saw changes, not every half second: a menu left open for
+                    // half an hour wrote 4,000 identical lines to lens.log on CAMPTOP.
+                    if menu_open {
+                        let seen = (foreground_is_other_app(), dock_focused, cursor_over_pill, cursor_over_dock_window, clicked, guard.clear_stale_menu);
+                        if menu_log_last != Some(seen) {
+                            menu_log_last = Some(seen);
+                            eprintln!(
+                                "[Lens UI] [watcher] dock menu open: fg other app={} dock fg={} over pill={} over panel={} clicked={} clear={}",
+                                seen.0, seen.1, seen.2, seen.3, seen.4, seen.5
+                            );
+                        }
+                    } else {
+                        menu_log_last = None;
                     }
                         if guard.clear_stale_menu {
                             *bg_dock_menu_open.lock().unwrap_or_else(|e| e.into_inner()) = false;
