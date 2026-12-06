@@ -31,6 +31,8 @@ pub mod page_events;
 pub mod passwords;
 pub mod permissions;
 pub mod prefs;
+pub mod save_ask;
+pub mod secure;
 pub mod store;
 pub mod titles;
 

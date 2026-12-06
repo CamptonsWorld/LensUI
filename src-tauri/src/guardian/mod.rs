@@ -28,10 +28,15 @@
 //!    The guardian runs from its own copy of the exe, so the installer and the source-folder
 //!    update can always replace `lens-ui.exe`.
 //!
+//! 6. **Sign-out, shut down, restart.** Windows ends Lens without running its exit paths, so a
+//!    hidden window listens for the end of the session and puts things back first
+//!    (`session.rs`).
+//!
 //! Nothing here touches Shell, Winlogon, ProfileList or any sign-in setting. The only registry
 //! value is the RunOnce entry above (change registry row `crash-guardian`).
 
 pub mod journal;
+pub mod session;
 #[cfg(windows)]
 pub mod win;
 
@@ -89,6 +94,21 @@ pub fn write_journal(j: &Journal) -> std::io::Result<()> {
     let tmp = dir.join(format!("{}.tmp", journal::file_name(j.pid)));
     std::fs::write(&tmp, serde_json::to_vec(j).unwrap_or_default())?;
     std::fs::rename(&tmp, journal_path(j.pid))
+}
+
+/// Runs `write` up to `tries` times, `pause` apart, until it succeeds. A journal write can lose
+/// to the guardian reading the file or to a virus scanner holding it for a moment.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn write_with_retries<E>(tries: u32, pause: std::time::Duration, mut write: impl FnMut() -> Result<(), E>) -> Result<(), E> {
+    let mut last = write();
+    for _ in 1..tries {
+        if last.is_ok() {
+            break;
+        }
+        std::thread::sleep(pause);
+        last = write();
+    }
+    last
 }
 
 pub fn remove_journal(pid: u32) {
@@ -322,6 +342,8 @@ pub fn start() {
         let l = live::Live { journal: j, inherited, started: Instant::now(), signin_entry: false, written: false };
         *live::live().0.lock().unwrap_or_else(|e| e.into_inner()) = Some(l);
         std::thread::Builder::new().name("lens-journal".into()).spawn(live::journal_thread).ok();
+        // Sign-out, shut down and restart run none of Lens's exit paths: listen for them.
+        session::watch(crate::commands::power::session_ended);
         if std::env::var(NO_GUARDIAN_ENV).map(|v| v == "1").unwrap_or(false) {
             eprintln!("[Lens] {NO_GUARDIAN_ENV}=1: no guardian this run.");
             return;
@@ -343,7 +365,14 @@ fn set_state(state: LensState, handover_to: Option<u32>) {
         if let Some(l) = g.as_mut() {
             l.journal.state = state;
             l.journal.handover_to = handover_to;
-            l.written = write_journal(&l.journal).is_ok();
+            // The journal thread stops once the state is Clean, so this write is the only one
+            // that tells the guardian: a write that fails once is tried again, and one that
+            // keeps failing is in the log (the guardian then puts things back a second time).
+            let wrote = write_with_retries(5, std::time::Duration::from_millis(20), || write_journal(&l.journal));
+            l.written = wrote.is_ok();
+            if let Err(e) = wrote {
+                log(&format!("could not write the journal as {state:?}: {e}"));
+            }
             live::sync_signin_entry(l);
         }
         drop(g);
@@ -587,6 +616,42 @@ mod tests {
     }
 
     #[test]
+    fn a_journal_write_that_fails_is_tried_again() {
+        use std::time::Duration;
+        let mut calls = 0;
+        let r = write_with_retries(5, Duration::ZERO, || {
+            calls += 1;
+            if calls < 3 { Err("busy") } else { Ok(()) }
+        });
+        assert_eq!((r, calls), (Ok(()), 3), "stops at the first success");
+        let mut calls = 0;
+        let r = write_with_retries(5, Duration::ZERO, || {
+            calls += 1;
+            Err::<(), _>("locked")
+        });
+        assert_eq!((r, calls), (Err("locked"), 5), "gives up after the last try and says why");
+    }
+
+    #[test]
+    fn a_clean_journal_on_disk_leaves_the_guardian_nothing_to_do() {
+        // What mark_clean leaves on disk: the last changes Lens journaled, with the state Clean.
+        let mut j = Journal::new(4343, 99, 1);
+        j.taskbar_hidden = true;
+        j.desktop_icons_hidden = true;
+        j.styled = vec![7, 8];
+        j.wallpaper_attached = true;
+        j.tray_host = true;
+        write_journal(&j).unwrap();
+        let running = read_journal(4343);
+        assert!(matches!(journal::on_exit(running.as_ref(), false, false), journal::OnExit::Restore(p) if !p.is_empty()));
+        j.state = LensState::Clean;
+        write_journal(&j).unwrap();
+        let clean = read_journal(4343);
+        assert_eq!(journal::on_exit(clean.as_ref(), false, false), journal::OnExit::Nothing);
+        remove_journal(4343);
+    }
+
+    #[test]
     fn every_exit_path_tells_the_guardian() {
         // A clean Quit and Restart to update mark the journal clean; the swap marks a handover and
         // takes it back when the new Lens doesn't start; the watcher respects the hang marker.
@@ -607,6 +672,19 @@ mod tests {
         let exit = &lib[lib.find("tauri::RunEvent::Exit = event").unwrap()..];
         let back = exit.find("restore_taskbar_for_exit()").unwrap();
         assert!(exit[back..].contains("guardian::mark_clean()"));
+        // Sign-out, shut down and restart: the session-end listener is started with the journal,
+        // and its restore (also the console close handler's) marks the journal clean only when
+        // the taskbar really came back.
+        let me = include_str!("mod.rs");
+        let start = &me[me.find("pub fn start()").unwrap()..];
+        assert!(start[..start.find("\n}").unwrap()].contains("session::watch(crate::commands::power::session_ended)"));
+        let end = &power[power.find("fn restore_for_session_end").unwrap()..];
+        let end = &end[..end.find("\n}").unwrap()];
+        assert!(end.find("restore_taskbar_for_exit()").unwrap() < end.find("guardian::mark_clean()").unwrap());
+        assert!(end.contains("if taskbar_back"));
+        let taskbar_rs = include_str!("../win_taskbar.rs");
+        let ctrl = &taskbar_rs[taskbar_rs.find("fn ctrl_handler").unwrap()..];
+        assert!(ctrl[..ctrl.find("BOOL(0)").unwrap()].contains("restore_for_session_end("));
         let watcher = include_str!("../app/watcher.rs");
         let rehide = &watcher[watcher.find("Continuously enforce native Windows taskbar hide").unwrap()..];
         assert!(rehide[..900].contains("guardian::hang_restore_active()"));

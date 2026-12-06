@@ -19,7 +19,9 @@ pub fn restore_taskbar_for_exit() {
     EXITING.store(true, Ordering::SeqCst);
     // Desktop icons Lens moved clear of the bars go back where the person had them (it skips
     // this itself while swapping into an update, and waits at most this long).
-    crate::icon_room::put_back_for_exit(std::time::Duration::from_millis(2500));
+    crate::commands::power::timed_step("desktop icons back where they were", || {
+        crate::icon_room::put_back_for_exit(std::time::Duration::from_millis(2500))
+    });
     if HELD_FOR_UPDATE.load(Ordering::SeqCst) {
         return; // swapping into an updated Lens, which keeps it hidden (hold_taskbar_for_update)
     }
@@ -270,9 +272,9 @@ pub fn install_exit_restore_handler() {
     unsafe extern "system" fn ctrl_handler(_ctrl_type: u32) -> BOOL {
         // Runs on a thread Windows creates; a panic here must not cross into it.
         crate::failsafe::guard::ffi_guard("taskbar.ctrl_handler", (), || {
-            restore_taskbar_for_exit();
-            // Closing the console is the person stopping Lens, not a failed start.
-            crate::app::safe_start::mark_started();
+            // Closing the console is the person stopping Lens, not a failed start. The taskbar
+            // first, then the rest, and the guardian is told (it used to log a crash).
+            crate::commands::power::restore_for_session_end("The console was closed");
         });
         BOOL(0) // allow default exit after restoring taskbar
     }
@@ -434,9 +436,11 @@ mod exit_tests {
         let exit = &lib[lib.find("RunEvent::Exit = event").unwrap()..];
         assert!(exit[..exit.find("});").unwrap()].contains("restore_taskbar_for_exit()"));
         let quit = &power[power.find("fn restore_before_exit").unwrap()..];
-        assert!(quit[..quit.find("\n}").unwrap()].contains("restore_taskbar_for_exit()"));
+        assert!(quit[..quit.find("\n}").unwrap()].contains("win_taskbar::restore_taskbar_for_exit"));
+        let end = &power[power.find("fn restore_for_session_end").unwrap()..];
+        assert!(end[..end.find("\n}").unwrap()].contains("win_taskbar::restore_taskbar_for_exit()"));
         let ctrl = &me[me.find("fn ctrl_handler").unwrap()..];
-        assert!(ctrl[..ctrl.find("BOOL(0)").unwrap()].contains("restore_taskbar_for_exit()"));
+        assert!(ctrl[..ctrl.find("BOOL(0)").unwrap()].contains("restore_for_session_end("));
         let hide = &me[me.find("pub fn set_native_taskbar_hidden(hide: bool)").unwrap()..];
         assert!(hide[..hide.find("unsafe {").unwrap()].contains("if hide && exiting()"));
     }
