@@ -5,7 +5,7 @@
 // Lock); a second press closes it.
 import React, { useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { LensCloud } from "../presence/LensCloud";
+import { LensMark } from "../presence/LensMark";
 import { logFail } from "../failsafe/calls";
 import { screenPoint } from "../ui/screenPoint";
 import "./lensOrbButton.css";
@@ -50,9 +50,8 @@ export const LensOrbButton: React.FC<{ opensHome?: boolean }> = ({ opensHome = f
         }
       }}
     >
-      <span className="lob-orb" aria-hidden="true">
-        <LensCloud />
-      </span>
+      {/* The hero art itself (DESIGN.md P11), never a cheaper redraw: Campton 2026-12-06. */}
+      <LensMark size={18} className="lob-orb" />
     </button>
   );
 };

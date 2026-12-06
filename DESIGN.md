@@ -82,7 +82,7 @@ Eleven rules. When a case isn't covered below, the principle decides it. Each on
 
 ### 2.4 Lens Magic's mark
 
-- **The logo itself is the hero art (P11).** A brand mark (the Dashboard's rail, a window's corner, About) uses `LensMark`. The live `lens-cloud` orb stays for the animated, interactive orb (the Top Bar button, Lens Magic's face); it must match the hero art's quality at its size.
+- **The logo itself is the hero art (P11).** A brand mark (the Top Bar's orb button, the Dashboard's rail, a window's corner, About) uses `LensMark`; the Top Bar orb switched to it on 2026-12-06 because the live orb looked off beside the hero art (Campton). The live `lens-cloud` orb stays only where the orb is Lens Magic's animated face (Lens Magic's header and presence); it must match the hero art's quality at its size.
 - **Lens Magic wears the Lens orb, never a stock AI bubble.** Wherever the UI says "this is Lens Magic" (a panel header, a method tile, an empty state, an intro card) it shows the orb through `LensOrb` (`src/presence/LensOrb.tsx`, the crisp `lens-cloud.css` orb). 24 px and under it takes the small pose by itself; big marks add `is-hero` for the thicker bezel.
 - **No coloured bubble with a white sparkle inside.** No round, gradient-filled disc or tile around a glyph, for Magic or anything else; `magicMark.test.ts` fails on one. A sparkle *glyph* is fine as the icon of a text button ("Suggest folders", "Summarise"), drawn like any other Lucide icon (§2.3).
 - **Done and success states** are a matte disc with the semantic colour on the glyph (emerald check), not a glossy green bubble.
