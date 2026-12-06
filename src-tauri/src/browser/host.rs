@@ -362,6 +362,7 @@ fn on_frame_closed(app: &AppHandle) {
     drop(r);
     for id in &closed {
         super::titles::gone(id);
+        super::secure::gone(id);
     }
     emit_state(app);
 }
@@ -423,6 +424,8 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
     let by_person_new = by_person.clone();
     let app_new = app.clone();
     let tab_new = tab_id.clone();
+    let ask_gate = std::sync::Arc::new(super::save_ask::AskGate::default());
+    let ask_gate_dl = ask_gate.clone();
     let builder = builder
         // target=_blank, window.open, Ctrl or middle click: a Lens tab, never the engine's window.
         .on_new_window(move |u, _features| {
@@ -436,17 +439,22 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
                 super::page_events::hand_off(u.as_str());
                 return false;
             }
-            // Settings › Privacy › Always use secure connections: http goes over https instead.
+            // Settings › Privacy › Always use secure connections: http is tried over https once.
+            // A site without https gets a question under the address bar, never a loop.
             if https_first {
-                if let Some(secure) = super::prefs::https_upgrade(u.as_str()) {
-                    let app = app_nav.clone();
-                    let label = label_nav.clone();
-                    std::thread::spawn(move || {
-                        if let (Some(view), Ok(to)) = (app.get_webview(&label), secure.parse::<tauri::Url>()) {
-                            let _ = view.navigate(to);
-                        }
-                    });
-                    return false;
+                match super::secure::step(&app_nav, &tab_nav, u.as_str()) {
+                    super::secure::Step::Go => {}
+                    super::secure::Step::Offer => return false,
+                    super::secure::Step::Upgrade(secure) => {
+                        let app = app_nav.clone();
+                        let label = label_nav.clone();
+                        std::thread::spawn(move || {
+                            if let (Some(view), Ok(to)) = (app.get_webview(&label), secure.parse::<tauri::Url>()) {
+                                let _ = view.navigate(to);
+                            }
+                        });
+                        return false;
+                    }
                 }
             }
             let ok = !(block_on && filter::is_blocked(u.as_str(), &extra));
@@ -485,22 +493,19 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
                 if let (Some(dir), Some(file)) = (ruled.or_else(|| super::prefs::download_dir(&dl_prefs)), file.as_ref()) {
                     **destination = dir.join(file);
                 }
-                // Settings › Downloads › Ask where to save each file.
+                // Settings › Downloads › Ask where to save each file. The dialog opens after this
+                // handler has returned (`save_ask` holds the download meanwhile), so the engine is
+                // never kept waiting on it; the download is listed once a place is picked.
                 if dl_prefs.ask_where_to_save {
+                    if ask_gate_dl.hand_over(url.as_str()) {
+                        return true;
+                    }
                     match super::prefs::dialogs::save_as(destination) {
                         Some(p) => **destination = p,
                         None => return false,
                     }
                 }
-                let mut r = rt();
-                let id = r.next_download;
-                r.next_download += 1;
-                let path = Some(destination.display().to_string());
-                r.downloads.insert(0, Download { id, url: url.to_string(), path, state: "downloading".into(), started_ms: now(), progress: None, error: None });
-                r.downloads.truncate(50);
-                save_downloads(&r);
-                drop(r);
-                let _ = app_dl.emit(EVT_DOWNLOADS, rt().downloads.clone());
+                record_download(&app_dl, url.as_str(), destination.as_path());
             } else if let DownloadEvent::Finished { url, path, success } = event {
                 let mut r = rt();
                 if let Some(d) = r.downloads.iter_mut().find(|d| d.url == url.as_str() && d.state == "downloading") {
@@ -530,11 +535,30 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
     super::titles::attach(app, &view, tab_id.clone());
     // Moves inside a page, sound starting and stopping, who asked for a new window.
     super::page_events::attach(app, &view, tab_id.clone(), by_person);
+    // How navigations end, for "Always use secure connections".
+    if https_first {
+        super::secure::attach(app, &view, tab_id.clone());
+    }
+    // "Ask where to save each file": the dialog opens off the engine's download handler.
+    super::save_ask::attach(app, &view, ask_gate);
     if (tab.zoom - 1.0).abs() > 0.001 {
         let _ = view.set_zoom(tab.zoom);
     }
     raise_resize_borders(window);
     Ok(view)
+}
+
+/// Lists a download that has just started.
+pub(super) fn record_download(app: &AppHandle, url: &str, path: &std::path::Path) {
+    let mut r = rt();
+    let id = r.next_download;
+    r.next_download += 1;
+    r.downloads.insert(0, Download { id, url: url.to_string(), path: Some(path.display().to_string()), state: "downloading".into(), started_ms: now(), progress: None, error: None });
+    r.downloads.truncate(50);
+    save_downloads(&r);
+    let list = r.downloads.clone();
+    drop(r);
+    let _ = app.emit(EVT_DOWNLOADS, list);
 }
 
 fn after_load(app: &AppHandle, tab_id: &str, url: &str, view: Webview) {
@@ -763,6 +787,7 @@ pub fn sleep_tabs(app: &AppHandle, ids: &[String]) {
             r.state.mark_sleeping(&id, scroll);
         }
         super::titles::gone(&id);
+        super::secure::gone(&id);
         super::blocklist::tab_gone(&id);
     }
     save(&rt());
@@ -864,6 +889,7 @@ pub fn close_view(tab_id: &str) {
         let _ = v.close();
     }
     super::titles::gone(tab_id);
+    super::secure::gone(tab_id);
     super::blocklist::tab_gone(tab_id);
 }
 

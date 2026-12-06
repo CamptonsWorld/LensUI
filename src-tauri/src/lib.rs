@@ -533,6 +533,8 @@ pub fn run() {
             commands::browser::browser_agent_act,
             commands::browser::browser_permission_answer,
             commands::browser::browser_permissions_waiting,
+            commands::browser::browser_insecure_waiting,
+            commands::browser::browser_insecure_answer,
             commands::browser::browser_permissions_list,
             commands::browser::browser_permission_forget,
             commands::browser::browser_untrusted,

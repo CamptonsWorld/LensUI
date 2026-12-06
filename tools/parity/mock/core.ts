@@ -694,6 +694,8 @@ if (params.get("music") === "1") {
     browser_history_search: () => [],
     browser_downloads: () => [],
     browser_permissions_waiting: () => [],
+    browser_insecure_waiting: () => [],
+    browser_insecure_answer: () => null,
     browser_permissions_list: () => ({}),
     browser_shield: () => ({ on: true, site: "docs.example", allowed: false, blocked: 12 }),
     browser_favicons: () => ({}),
