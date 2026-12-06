@@ -213,13 +213,63 @@ mod native {
     };
     use webview2_com::TrySuspendCompletedHandler;
     use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
-    use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
+    use windows::Win32::UI::WindowsAndMessaging::DefWindowProcW;
     use windows::Win32::UI::WindowsAndMessaging::{
         IsWindowVisible, SWP_SHOWWINDOW, WINDOWPOS, WM_NCDESTROY, WM_SHOWWINDOW, WM_WINDOWPOSCHANGING,
     };
     use windows_core::Interface;
 
     const SUBCLASS_ID: usize = 0x4c53_5550; // "LSUP"
+
+    // The subclass calls live in comctl32 v6, which only the app's manifest selects. Linking them
+    // by name made the unit-test exe (no manifest) fail to start, so they are looked up at run
+    // time: in Lens they resolve to v6; where they don't, pages are simply never suspended.
+    type SubclassProc = unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM, usize, usize) -> LRESULT;
+    type SetFn = unsafe extern "system" fn(HWND, Option<SubclassProc>, usize, usize) -> i32;
+    type RemoveFn = unsafe extern "system" fn(HWND, Option<SubclassProc>, usize) -> i32;
+    type DefFn = unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM) -> LRESULT;
+
+    struct Comctl {
+        set: SetFn,
+        remove: RemoveFn,
+        def: DefFn,
+    }
+
+    fn comctl() -> Option<&'static Comctl> {
+        static FNS: std::sync::OnceLock<Option<Comctl>> = std::sync::OnceLock::new();
+        FNS.get_or_init(|| unsafe {
+            use windows::core::{s, w};
+            use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
+            let lib = LoadLibraryW(w!("comctl32.dll")).ok()?;
+            let set = GetProcAddress(lib, s!("SetWindowSubclass"))?;
+            let remove = GetProcAddress(lib, s!("RemoveWindowSubclass"))?;
+            let def = GetProcAddress(lib, s!("DefSubclassProc"))?;
+            Some(Comctl {
+                set: std::mem::transmute::<_, SetFn>(set),
+                remove: std::mem::transmute::<_, RemoveFn>(remove),
+                def: std::mem::transmute::<_, DefFn>(def),
+            })
+        })
+        .as_ref()
+    }
+
+    #[allow(non_snake_case)]
+    unsafe fn SetWindowSubclass(h: HWND, f: Option<SubclassProc>, id: usize, data: usize) -> windows::Win32::Foundation::BOOL {
+        windows::Win32::Foundation::BOOL(comctl().map(|c| (c.set)(h, f, id, data)).unwrap_or(0))
+    }
+
+    #[allow(non_snake_case)]
+    unsafe fn RemoveWindowSubclass(h: HWND, f: Option<SubclassProc>, id: usize) -> windows::Win32::Foundation::BOOL {
+        windows::Win32::Foundation::BOOL(comctl().map(|c| (c.remove)(h, f, id)).unwrap_or(0))
+    }
+
+    #[allow(non_snake_case)]
+    unsafe fn DefSubclassProc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+        match comctl() {
+            Some(c) => (c.def)(h, m, w, l),
+            None => DefWindowProcW(h, m, w, l),
+        }
+    }
 
     thread_local! {
         /// Suspended pages by window handle: the controller to wake and the label. Main thread
