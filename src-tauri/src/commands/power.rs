@@ -1,6 +1,7 @@
 //! Power commands: battery, power mode, power actions, quitting Lens.
 
 use crate::*;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 // ===== Power actions (Launcher, Search, Quick Settings) =====
 /// Lock / sleep / sign out / restart / shut down, through the documented Win32 calls
@@ -241,33 +242,187 @@ pub(crate) async fn set_power_mode_cmd(mode: String) -> Result<win_system_module
     tauri::async_runtime::spawn_blocking(move || win_system_modules::set_power_mode(&mode)).await.map_err(|e| e.to_string())?
 }
 
-#[tauri::command]
+// ===== Quitting Lens =====
+
+/// Set by the first Quit: a second click while things are being put back does nothing.
+static QUITTING: AtomicBool = AtomicBool::new(false);
+/// Set once `restore_before_exit` (or the session-end restore) has put everything back, so
+/// `RunEvent::Exit` does not do the slow parts a second time on the main thread.
+static RESTORED: AtomicBool = AtomicBool::new(false);
+
+/// True once everything is back for exit: `RunEvent::Exit` then only marks the exit clean.
+pub(crate) fn restored_before_exit() -> bool {
+    RESTORED.load(Ordering::SeqCst)
+}
+
+/// Quit, from Settings and the backup card. Async: putting things back takes seconds (it waits
+/// for hooks to leave other apps and for the desktop icons to go back), and on the main thread
+/// that froze every Lens window until it was done.
+#[tauri::command(async)]
 pub(crate) fn quit_lens(app: AppHandle) {
-    restore_before_exit(&app);
+    quit(&app);
+}
+
+/// Quit from the tray menu, whose handler runs on the main thread: the same quit, on a thread
+/// of its own.
+pub(crate) fn quit_in_background(app: &AppHandle) {
+    let bg = app.clone();
+    if std::thread::Builder::new().name("lens-quit".into()).spawn(move || quit(&bg)).is_err() {
+        quit(app);
+    }
+}
+
+fn quit(app: &AppHandle) {
+    if QUITTING.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    restore_before_exit(app);
     app.exit(0);
+}
+
+/// A restore step that takes this long gets a line in the log.
+pub(crate) const SLOW_STEP: Duration = Duration::from_millis(200);
+
+/// Pure: the log line for a restore step, or None when it was quick.
+pub(crate) fn slow_step_line(step: &str, elapsed: Duration) -> Option<String> {
+    (elapsed > SLOW_STEP).then(|| format!("[Lens] Putting things back on exit: {step} took {}ms.", elapsed.as_millis()))
+}
+
+/// Runs one restore step and logs it when it was slow, so the log names the step that makes
+/// Quit slow. Written as soon as the step ends: a Lens that is ended mid-restore still says how
+/// far it got.
+pub(crate) fn timed_step<T>(step: &str, f: impl FnOnce() -> T) -> T {
+    let started = std::time::Instant::now();
+    let out = f();
+    if let Some(line) = slow_step_line(step, started.elapsed()) {
+        eprintln!("{line}");
+        crate::tester::log("warn", "exit", &line);
+    }
+    out
 }
 
 /// Everything Lens puts back before it exits: hooks and overlays off, windows restored, the
 /// wallpaper host detached, the tray host gone, window styling reverted, the taskbar shown and,
 /// if Lens is the shell, Explorer back. One list for Quit (here and in the tray menu) and for
-/// "Restart to update" (win_update).
+/// "Restart to update" (win_update). Runs off the main thread: every step is a Win32 call that
+/// works from any thread or a request the main thread answers, and the main thread stays free
+/// to answer.
 pub(crate) fn restore_before_exit(app: &AppHandle) {
+    let started = std::time::Instant::now();
     crate::app::safe_start::mark_started(); // a clean exit is never a failed start
-    crate::app::integration::shutdown(Some(app));
-    win_mcp::stop_server();
-    win_previews::hide_previews();
-    win_altdrag::stop_alt_drag();
-    win_workspaces::restore_all_windows();
-    win_wallpaper::detach_wallpaper_window();
-    win_tray::stop_tray_host();
+    timed_step("hooks and overlays off", || crate::app::integration::shutdown(Some(app)));
+    timed_step("the MCP server", win_mcp::stop_server);
+    timed_step("window previews", win_previews::hide_previews);
+    timed_step("Alt-drag", win_altdrag::stop_alt_drag);
+    timed_step("workspace windows", win_workspaces::restore_all_windows);
+    timed_step("the wallpaper", win_wallpaper::detach_wallpaper_window);
+    timed_step("the tray host", win_tray::stop_tray_host);
     // Handing over to an updated Lens: its windows keep their styling (the new Lens applies the
     // same), so no window repaints twice across the switch.
     if !crate::win_taskbar::held_for_update() {
-        win_dwm_engine::revert_dwm_theme();
+        timed_step("window styling", win_dwm_engine::revert_dwm_theme);
     }
-    crate::win_taskbar::restore_taskbar_for_exit(); // and nothing may hide it again (B-132)
-    win_shell::on_quit_restore_desktop(); // if Lens is the shell: bring Explorer back first
+    // And nothing may hide it again (B-132).
+    timed_step("the taskbar and desktop icons", crate::win_taskbar::restore_taskbar_for_exit);
+    // If Lens is the shell: bring Explorer back first.
+    timed_step("Explorer", win_shell::on_quit_restore_desktop);
+    RESTORED.store(true, Ordering::SeqCst);
     crate::guardian::mark_clean(); // everything is back: the guardian has nothing to do
+    if let Some(line) = slow_step_line("all of it", started.elapsed()) {
+        eprintln!("{line}");
+    }
+}
+
+/// Windows is signing out, shutting down or restarting (`guardian::session`), or the console of
+/// a development build was closed: Lens has a few seconds, on a thread that is not the main
+/// thread, and no exit path of its own will run. The taskbar comes first (its auto-hide is the
+/// one change that outlasts the session), then the same non-blocking steps as the panic hook.
+pub(crate) fn restore_for_session_end(why: &str) {
+    static ONCE: AtomicBool = AtomicBool::new(false);
+    if ONCE.swap(true, Ordering::SeqCst) || restored_before_exit() {
+        return; // Quit already put everything back
+    }
+    let started = std::time::Instant::now();
+    crate::app::safe_start::mark_started(); // the person ending the session is not a failed start
+    // With Explorer already gone there is no taskbar to take out of auto-hide: the journal then
+    // stays as it is, and the sign-in restore entry repairs it at the next sign-in.
+    let taskbar_back = !crate::win_taskbar::taskbar_hidden_by_lens() || win_tray::real_shell_tray_hwnd() != 0;
+    crate::win_taskbar::restore_taskbar_for_exit();
+    crate::app::integration::panic_shutdown();
+    win_workspaces::restore_all_windows();
+    win_wallpaper::detach_wallpaper_window();
+    win_focus_dim::shutdown();
+    // Other apps' windows Lens made see-through or recoloured (no messages sent: cannot hang).
+    win_dwm_engine::release_tracked_now();
+    if taskbar_back {
+        RESTORED.store(true, Ordering::SeqCst);
+        crate::guardian::mark_clean();
+    }
+    let note = if taskbar_back { "" } else { " (the taskbar was already gone; the next sign-in shows it)" };
+    eprintln!("[Lens] {why}: put things back in {}ms{note}.", started.elapsed().as_millis());
+}
+
+/// The callback of the session-end listener (`guardian::session::watch`).
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn session_ended() {
+    restore_for_session_end("Windows is ending the session");
+}
+
+#[cfg(test)]
+mod quit_tests {
+    use super::*;
+
+    #[test]
+    fn only_slow_restore_steps_are_logged() {
+        assert_eq!(slow_step_line("the tray host", Duration::from_millis(40)), None);
+        assert_eq!(slow_step_line("the tray host", SLOW_STEP), None, "200 ms is still quick");
+        assert_eq!(
+            slow_step_line("window styling", Duration::from_millis(2010)).as_deref(),
+            Some("[Lens] Putting things back on exit: window styling took 2010ms.")
+        );
+    }
+
+    #[test]
+    fn a_timed_step_returns_what_the_step_returns() {
+        assert_eq!(timed_step("nothing", || 7), 7);
+    }
+
+    #[test]
+    fn quit_never_runs_on_the_main_thread() {
+        // quit_lens held the main thread for up to 5.4 s (every Lens window froze). The command
+        // is async, the tray's Quit hands over to a thread, and RunEvent::Exit does not repeat
+        // the restore on the main thread once it is done.
+        let me = include_str!("power.rs");
+        assert!(me.contains("#[tauri::command(async)]\npub(crate) fn quit_lens(app: AppHandle)"));
+        let tray = include_str!("../app/tray.rs");
+        let quit = &tray[tray.find("\"quit\" =>").unwrap()..];
+        let quit = &quit[..quit.find("_ =>").unwrap()];
+        assert!(quit.contains("quit_in_background(app)") && !quit.contains("restore_before_exit"));
+        let lib = include_str!("../lib.rs");
+        let exit = &lib[lib.find("tauri::RunEvent::Exit = event").unwrap()..];
+        let exit = &exit[..exit.find("});").unwrap()];
+        let skip = exit.find("restored_before_exit()").expect("Exit asks whether the restore already ran");
+        assert!(skip < exit.find("restore_taskbar_for_exit()").unwrap());
+        // Every step of the list is timed, in the order it always had.
+        let list = &me[me.find("pub(crate) fn restore_before_exit").unwrap()..];
+        let list = &list[..list.find("\n}").unwrap()];
+        let order = [
+            "integration::shutdown",
+            "stop_server",
+            "hide_previews",
+            "stop_alt_drag",
+            "restore_all_windows",
+            "detach_wallpaper_window",
+            "stop_tray_host",
+            "revert_dwm_theme",
+            "restore_taskbar_for_exit",
+            "on_quit_restore_desktop",
+            "guardian::mark_clean()",
+        ];
+        let at: Vec<usize> = order.iter().map(|s| list.find(s).unwrap_or_else(|| panic!("{s} is in the list"))).collect();
+        assert!(at.windows(2).all(|w| w[0] < w[1]), "the order of the restore steps is unchanged");
+        assert_eq!(list.matches("timed_step(").count(), 10);
+    }
 }
 
 /// Swapping straight into an updated Lens (source_update::restart_into_build): let go of what

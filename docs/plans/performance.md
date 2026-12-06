@@ -90,8 +90,9 @@ galaxy on, and the number of `msedgewebview2.exe` processes after an hour of nor
 - **Always-built pages**: `voicehud`, `conversation`, `approval`, `nowplaying`, `apps` and
   `cursorfx` are built at start-up even when their features are off. Make each first-use.
 - **Main-thread commands**: 830 sync commands vs 54 async. Next: `open_dock_popout_tab_cmd`
-  (window build), `save_config_patch_cmd` (keep patch order: a per-app queue, then async),
-  `quit_lens` (exit path).
+  (window build), `save_config_patch_cmd` (keep patch order: a per-app queue, then async).
+  `quit_lens` is done: Quit (Settings and the tray) puts things back off the main thread and
+  logs each restore step over 200 ms, so the next log names the slow one.
 - **Watcher log spam**: "dock menu open" logged every 8 passes for as long as a menu is
   stuck open (4,000 lines in Campton's log). Log on change only, and find why the menu stayed
   "open".

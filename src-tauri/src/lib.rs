@@ -1285,10 +1285,21 @@ pub fn run() {
             if let tauri::RunEvent::Exit = event {
                 // A clean exit is never a failed start.
                 crate::app::safe_start::mark_started();
-                crate::app::integration::shutdown(Some(_app_handle));
+                // Quit, the tray's Quit and "Restart to update" put everything back off the
+                // main thread before they ask to exit: not a second time here, on it.
+                let restored = commands::power::restored_before_exit();
+                if !restored {
+                    crate::app::integration::shutdown(Some(_app_handle));
+                }
                 voice::shutdown();
-                win_dwm_engine::revert_dwm_theme();
-                win_taskbar::restore_taskbar_for_exit();
+                if !restored {
+                    // Handing over to an updated Lens: its windows keep their styling, as in
+                    // `restore_before_exit`.
+                    if !win_taskbar::held_for_update() {
+                        win_dwm_engine::revert_dwm_theme();
+                    }
+                    win_taskbar::restore_taskbar_for_exit();
+                }
                 // The taskbar is back, so the guardian has nothing to restore. Exits that do not
                 // pass through `restore_before_exit` used to leave it thinking Lens had crashed.
                 // (Ignored during an update swap, like everywhere else.)
