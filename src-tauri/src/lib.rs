@@ -204,6 +204,12 @@ pub fn run() {
         std::process::exit(code);
     }
 
+    // One Lens shell per session: a second copy (Start with Windows after a manual start, a
+    // second click on the shortcut) hands over to the running Lens and exits (app/single_shell.rs).
+    if let Some(code) = app::single_shell::early_exit_code() {
+        std::process::exit(code);
+    }
+
     // Must be first: counts this shell boot before anything that could crash.
     let shell_startup = win_shell::shell_startup();
     let running_as_shell = shell_startup == win_shell::ShellStartup::Shell;
