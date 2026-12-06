@@ -173,6 +173,8 @@ export function NewTabSection({ value, onChange }: { value: Appearance; onChange
             <Switch label="Seconds" on={n.clockSeconds} onChange={(clockSeconds) => set({ clockSeconds })} />
             <Switch label="Date" on={n.clockDate} onChange={(clockDate) => set({ clockDate })} />
             <Switch label="Greeting" on={n.clockGreeting} onChange={(clockGreeting) => set({ clockGreeting })} />
+            <Switch label="Clock face" on={n.clockFace} onChange={(clockFace) => set({ clockFace })} />
+            <Switch label="Weather" hint="from your Dashboard's Weather widget" on={n.clockWeather} onChange={(clockWeather) => set({ clockWeather })} />
           </div>
         </>
       ) : null}

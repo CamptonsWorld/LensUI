@@ -3140,6 +3140,10 @@ export interface NewTabPrefs {
   clockDate: boolean;
   clockGreeting: boolean;
   clockSize: string;
+  /** A small clock face beside the time. */
+  clockFace: boolean;
+  /** The weather beside the greeting (from the Dashboard's Weather widget, once added there). */
+  clockWeather: boolean;
   noteTint: string;
 }
 

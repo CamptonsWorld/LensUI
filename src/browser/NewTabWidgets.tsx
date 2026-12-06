@@ -1,10 +1,63 @@
 // Lens Browser's own new-tab widgets: Clock and Note (Make it yours › New tab). Plan:
 // docs/plans/browser-layouts.md. The Dashboard's widgets show on the same page in their own section.
 import React, { useEffect, useState } from "react";
-import { clockSuffix, clockText, greeting, type NewTabPrefs } from "./newTabPrefs";
+import { clockSuffix, clockText, greeting, handAngles, weatherEmoji, type NewTabPrefs } from "./newTabPrefs";
+import { widgetsApi } from "../widgets/api";
+import { quiet } from "./oops";
+import { galleryDef, weatherWords } from "../widgets/gallery";
+import { weatherFrom, type WeatherNow } from "../deskwidgets/model";
+
+/** The weather shown by the clock: the Dashboard's own Weather widget (its place, its approved
+ *  site, Open-Meteo), never a request of the new tab's own. Nothing until it's added there. */
+export interface TabWeather extends WeatherNow {
+  place: string;
+}
+
+function useTabWeather(on: boolean, seed?: TabWeather | null): TabWeather | null {
+  const [w, setW] = useState<TabWeather | null>(seed ?? null);
+  useEffect(() => {
+    if (!on || seed !== undefined) return;
+    let gone = false;
+    const load = async () => {
+      const store = await widgetsApi.state();
+      const inst = store.widgets.find((x) => x.galleryId === "weather");
+      const def = galleryDef("weather");
+      const url = inst && def ? def.url(inst.params) : null;
+      if (!inst || !def || !url || store.fetchOff) return setW(null);
+      const f = await widgetsApi.fetch(inst.id, url, def.refreshMinutes ?? 30);
+      const v = weatherFrom(f.body, inst.params.units);
+      if (!gone) setW(v ? { ...v, place: inst.params.place || "" } : null);
+    };
+    // The weather is a nicety: if the site can't be reached the clock just shows no weather.
+    void load().catch(quiet);
+    const id = window.setInterval(() => void load().catch(quiet), 30 * 60_000);
+    return () => {
+      gone = true;
+      window.clearInterval(id);
+    };
+  }, [on, seed]);
+  return on ? w : null;
+}
+
+/** A small, plain clock face: hour and minute hands, a second hand only with seconds on. */
+function ClockFace({ t, seconds }: { t: Date; seconds: boolean }) {
+  const a = handAngles(t);
+  return (
+    <svg className="lb-nt-face" viewBox="0 0 48 48" aria-hidden>
+      <circle className="lb-nt-face-rim" cx="24" cy="24" r="22" />
+      {[0, 90, 180, 270].map((d) => (
+        <line key={d} className="lb-nt-face-tick" x1="24" y1="5" x2="24" y2="8.5" transform={`rotate(${d} 24 24)`} />
+      ))}
+      <line className="lb-nt-face-h" x1="24" y1="24" x2="24" y2="13" transform={`rotate(${a.h} 24 24)`} />
+      <line className="lb-nt-face-m" x1="24" y1="24" x2="24" y2="8" transform={`rotate(${a.m} 24 24)`} />
+      {seconds ? <line className="lb-nt-face-s" x1="24" y1="27" x2="24" y2="7" transform={`rotate(${a.s} 24 24)`} /> : null}
+      <circle className="lb-nt-face-pin" cx="24" cy="24" r="1.8" />
+    </svg>
+  );
+}
 
 /** The time, the date and a greeting. Ticks once a second only while seconds show, else each minute. */
-export function ClockWidget({ prefs, now }: { prefs: NewTabPrefs; now?: number }) {
+export function ClockWidget({ prefs, now, weather: seedWeather }: { prefs: NewTabPrefs; now?: number; weather?: TabWeather | null }) {
   const [t, setT] = useState(() => new Date(now ?? Date.now()));
   useEffect(() => {
     if (now !== undefined) return; // A fixed time (screenshots, tests).
@@ -21,17 +74,27 @@ export function ClockWidget({ prefs, now }: { prefs: NewTabPrefs; now?: number }
   }, [now, prefs.clockSeconds]);
   const date = t.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
   const suffix = clockSuffix(t, prefs.clock24);
+  const w = useTabWeather(prefs.clockWeather, seedWeather);
   return (
     <section className={`lb-nt-clock is-${prefs.clockSize}`} aria-label="Clock">
+      {prefs.clockFace ? <ClockFace t={t} seconds={prefs.clockSeconds} /> : null}
       <time className="lb-nt-time" dateTime={t.toISOString()}>
         {clockText(t, prefs.clock24, prefs.clockSeconds)}
         {suffix ? <span className="lb-nt-suffix">{suffix}</span> : null}
       </time>
-      {prefs.clockDate || prefs.clockGreeting ? (
-        <p className="lb-nt-date">
+      {prefs.clockDate || prefs.clockGreeting || w ? (
+        <div className="lb-nt-date">
           {prefs.clockGreeting ? <span className="lb-nt-hello">{greeting(t.getHours())}</span> : null}
           {prefs.clockDate ? <span className="lb-nt-day">{date}</span> : null}
-        </p>
+          {w ? (
+            <span className="lb-nt-weather">
+              <span className="lb-nt-wx" aria-hidden>{weatherEmoji(w.code, t.getHours())}</span>
+              <span className="lb-nt-temp">{Math.round(w.temp)}°</span>
+              <span>{weatherWords(w.code)}{w.place ? ` in ${w.place}` : ""}</span>
+              <small className="lb-nt-src">Open-Meteo</small>
+            </span>
+          ) : null}
+        </div>
       ) : null}
     </section>
   );

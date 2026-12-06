@@ -692,7 +692,7 @@ fn layout_and_new_tab_default_to_todays_look_and_clean_odd_values() {
     assert!(!a.layout.show_foot, "the foot keys live in the You menu by default");
     assert_eq!(a.newtab.order, vec!["clock".to_string(), "used".to_string()]);
     assert_eq!(a.newtab.tiles, 16);
-    assert_eq!(a.newtab.note_tint, "yellow");
+    assert_eq!(a.newtab.note_tint, "plain");
 }
 
 #[test]

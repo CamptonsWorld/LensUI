@@ -33,7 +33,11 @@ export interface NewTabPrefs {
   clockDate: boolean;
   clockGreeting: boolean;
   clockSize: "small" | "medium" | "large";
-  /** The note's tint. */
+  /** A small clock face beside the time. */
+  clockFace: boolean;
+  /** The weather beside the greeting, from the Dashboard's Weather widget (only once you've added it there). */
+  clockWeather: boolean;
+  /** The note's tint ("plain" is the Obsidian panel, like Most used). */
   noteTint: "plain" | "yellow" | "green" | "blue" | "pink" | "violet";
 }
 
@@ -55,7 +59,9 @@ export const DEFAULT_NEWTAB: NewTabPrefs = {
   clockDate: true,
   clockGreeting: true,
   clockSize: "medium",
-  noteTint: "yellow",
+  clockFace: true,
+  clockWeather: true,
+  noteTint: "plain",
 };
 
 const ids = SECTIONS.map((s) => s.id);
@@ -81,6 +87,8 @@ export function newTabOf(a: Pick<Appearance, "newtab" | "newtabWidgets"> | null 
     clockSeconds: bool(n.clockSeconds, d.clockSeconds),
     clockDate: bool(n.clockDate, d.clockDate),
     clockGreeting: bool(n.clockGreeting, d.clockGreeting),
+    clockFace: bool(n.clockFace, d.clockFace),
+    clockWeather: bool(n.clockWeather, d.clockWeather),
     clockSize: pick(n.clockSize, ["small", "medium", "large"] as const, d.clockSize),
     noteTint: pick(n.noteTint, ["plain", "yellow", "green", "blue", "pink", "violet"] as const, d.noteTint),
   };
@@ -126,4 +134,27 @@ export function clockText(d: Date, h24: boolean, seconds: boolean): string {
 /** "AM"/"PM" for the 12-hour clock, else "". */
 export function clockSuffix(d: Date, h24: boolean): string {
   return h24 ? "" : d.getHours() < 12 ? "AM" : "PM";
+}
+
+/** An emoji for an Open-Meteo (WMO) weather code; clear and partly cloudy skies turn to night after dark. */
+export function weatherEmoji(code: number, hour: number): string {
+  const night = hour < 6 || hour >= 19;
+  if (code === 0) return night ? "🌙" : "☀️";
+  if (code === 1 || code === 2) return night ? "☁️" : "🌤️";
+  if (code === 3) return "☁️";
+  if (code === 45 || code === 48) return "🌫️";
+  if (code >= 51 && code <= 57) return "🌦️";
+  if (code >= 61 && code <= 67) return "🌧️";
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return "🌨️";
+  if (code >= 80 && code <= 82) return "🌦️";
+  if (code >= 95) return "⛈️";
+  return "🌡️";
+}
+
+/** Clock hand angles in degrees (12 o'clock is 0): hour, minute, second. */
+export function handAngles(d: Date): { h: number; m: number; s: number } {
+  const s = d.getSeconds();
+  const m = d.getMinutes() + s / 60;
+  const h = (d.getHours() % 12) + m / 60;
+  return { h: h * 30, m: m * 6, s: s * 6 };
 }

@@ -97,7 +97,7 @@
 .lb-note-tint:focus-visible { box-shadow: 0 0 0 1px var(--lens-focus-ring); }
 
 /* Note tints: soft, matte washes over the page colour (no glow). Shared by the swatches and the note. */
-.t-plain { --nt-tint: var(--lens-bg-elevated); }
+.t-plain { --nt-tint: rgb(var(--nt-ink, 255 255 255) / 0.035); }
 .t-yellow { --nt-tint: color-mix(in srgb, #eab308 22%, var(--lens-bg-elevated)); }
 .t-green { --nt-tint: color-mix(in srgb, #22c55e 18%, var(--lens-bg-elevated)); }
 .t-blue { --nt-tint: color-mix(in srgb, #3b82f6 20%, var(--lens-bg-elevated)); }
@@ -136,7 +136,9 @@
 .lb-nt-hello { font: 700 15px/1.2 var(--font-sans, var(--lens-font)); letter-spacing: -0.01em; color: var(--lens-fg-strong, var(--lens-fg)); }
 .lb-nt-day { font-size: 13px; line-height: 1.3; color: var(--lens-fg-muted); white-space: nowrap; }
 @container (max-width: 420px) { .lb-nt-clock { flex-direction: column; gap: 8px; } .lb-nt-date { padding-left: 0; border-left: 0; text-align: center; align-items: center; } }
-.lb-nt-note { border-radius: 14px; border: 1px solid var(--lens-border); background: var(--nt-tint); padding: 2px; }
+.lb-nt-note { border-radius: 18px; border: 1px solid var(--lens-border); background: var(--nt-tint); padding: 2px; }
+/* Plain is the Obsidian panel, the same as Most used and the clock (2026-12-05, Campton: not brown). */
+.lb-nt-note.t-plain { border-color: transparent; box-shadow: inset 0 0 0 1px rgb(var(--nt-ink, 255 255 255) / 0.07); }
 .lb-nt-note-area {
   all: unset; box-sizing: border-box; display: block; width: 100%; min-height: 76px; max-height: 240px; padding: 12px 14px;
   resize: vertical; overflow: auto; font-size: 13.5px; line-height: 1.5; color: var(--lens-fg); white-space: pre-wrap;
@@ -260,3 +262,18 @@
 .lb-mini-go:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring, var(--lens-accent-ui)); outline-offset: 2px; }
 .lb-you-label { min-width: 0; max-width: 132px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; font-weight: 600; color: var(--lens-fg-strong, var(--lens-fg)); margin-left: 4px; }
 .lb-pane-top .lb-you-label { display: none; }
+/* The small clock face beside the time, and the weather under the date (NewTabWidgets.tsx). */
+.lb-nt-face { flex: none; width: 46px; height: 46px; }
+.lb-nt-clock.is-small .lb-nt-face { width: 32px; height: 32px; }
+.lb-nt-clock.is-large .lb-nt-face { width: 72px; height: 72px; }
+.lb-nt-face-rim { fill: rgb(var(--nt-ink, 255 255 255) / 0.04); stroke: rgb(var(--nt-ink, 255 255 255) / 0.18); stroke-width: 1.5; }
+.lb-nt-face-tick { stroke: rgb(var(--nt-ink, 255 255 255) / 0.4); stroke-width: 1.5; stroke-linecap: round; }
+.lb-nt-face-h, .lb-nt-face-m { stroke: var(--lens-fg-strong, var(--lens-fg)); stroke-linecap: round; }
+.lb-nt-face-h { stroke-width: 3; }
+.lb-nt-face-m { stroke-width: 2; }
+.lb-nt-face-s { stroke: var(--lens-accent-ui); stroke-width: 1; stroke-linecap: round; }
+.lb-nt-face-pin { fill: var(--lens-fg-strong, var(--lens-fg)); }
+.lb-nt-weather { display: flex; align-items: baseline; gap: 6px; margin-top: 2px; font-size: 13px; color: var(--lens-fg-secondary); white-space: nowrap; }
+.lb-nt-wx { font-size: 15px; line-height: 1; }
+.lb-nt-temp { font-weight: 700; color: var(--lens-fg-strong, var(--lens-fg)); font-variant-numeric: tabular-nums; }
+.lb-nt-src { font-size: 10.5px; color: var(--lens-fg-muted); }

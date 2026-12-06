@@ -430,7 +430,7 @@ const scenes: Record<string, BrowserInitial> = {
   // ---- Reader view (local; text only) ----
   reader: { view, panel: null, chats, now: NOW, nav: back, reader: { tabId: "t3", url: "https://harborandvine.example/journal/oysters", title: "A short guide to oysters", text: readerSeed } },
   // ---- AAA pass ----
-  newtab: { view: withState({ closed: closedSeed }), panel: null, chats, mockPage: <MockPage />, now: NOW, start: true, history: historySeed, nav: back },
+  newtab: { view: withState({ closed: closedSeed }), panel: null, chats, mockPage: <MockPage />, now: NOW, start: true, history: historySeed, nav: back, weatherSeed: { temp: 21, code: 1, hi: 26, lo: 15, wind: 9, unit: "°C", place: "Lisbon" } },
   // A fresh window on the new tab page: the tabs are there, none is open, the box is empty (the site's default).
   home: { view: withState({ activeTab: null, closed: closedSeed }), panel: null, chats, now: NOW, history: historySeed },
   "newtab-empty": { view: withState({ tabs: [], activeTab: null, bookmarks: [] }, { live: [], bookmarked: false }), panel: null, chats: [], now: NOW, history: [] },

@@ -257,6 +257,10 @@ pub struct NewTabPrefs {
     pub clock_date: bool,
     pub clock_greeting: bool,
     pub clock_size: String,
+    /// A small clock face beside the time.
+    pub clock_face: bool,
+    /// The weather beside the greeting (from the Dashboard's Weather widget, once added there).
+    pub clock_weather: bool,
     pub note_tint: String,
 }
 
@@ -276,7 +280,9 @@ impl Default for NewTabPrefs {
             clock_date: true,
             clock_greeting: true,
             clock_size: "medium".into(),
-            note_tint: "yellow".into(),
+            clock_face: true,
+            clock_weather: true,
+            note_tint: "plain".into(),
         }
     }
 }

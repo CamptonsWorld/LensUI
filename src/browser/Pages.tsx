@@ -17,7 +17,7 @@ import { Avatar, SiteIcon } from "./Sidebar";
 import { LensLogo } from "./LensLogo";
 import { backdropCss } from "./themes";
 import { newTabOf, type NewTabPrefs, type SectionId } from "./newTabPrefs";
-import { ClockWidget, NoteWidget } from "./NewTabWidgets";
+import { ClockWidget, NoteWidget, type TabWeather } from "./NewTabWidgets";
 
 interface StartProps {
   history: HistoryEntry[];
@@ -44,6 +44,8 @@ interface StartProps {
   prefs?: NewTabPrefs;
   /** A fixed note for screenshots and tests. */
   noteSeed?: string;
+  /** Parity: the weather the clock shows. */
+  weatherSeed?: TabWeather | null;
 }
 
 // The Dashboard's Widgets lane, loaded only when a new-tab page shows it.
@@ -97,7 +99,7 @@ export function StartPage(p: StartProps) {
       case "search":
         return p.searchBox ?? <NewTabSearch onGo={p.onGo} />;
       case "clock":
-        return <ClockWidget prefs={n} now={p.now} />;
+        return <ClockWidget prefs={n} now={p.now} weather={p.weatherSeed} />;
       case "note":
         return <NoteWidget prefs={n} seed={p.noteSeed} />;
       case "used":

@@ -1,6 +1,6 @@
 // The Lens Browser new tab page made yours: sections, order, Clock and Note (docs/plans/browser-layouts.md).
 import { describe, expect, test } from "bun:test";
-import { clockSuffix, clockText, DEFAULT_NEWTAB, DEFAULT_ORDER, greeting, moveSection, newTabOf, toggleSection } from "../browser/newTabPrefs";
+import { clockSuffix, clockText, DEFAULT_NEWTAB, DEFAULT_ORDER, greeting, handAngles, moveSection, newTabOf, toggleSection, weatherEmoji } from "../browser/newTabPrefs";
 
 describe("new tab prefs", () => {
   test("missing settings show every section in the usual order", () => {
@@ -39,5 +39,25 @@ describe("new tab prefs", () => {
     expect(clockSuffix(d, false)).toBe("PM");
     expect(clockSuffix(d, true)).toBe("");
     expect([greeting(3), greeting(9), greeting(14), greeting(20)]).toEqual(["Good night", "Good morning", "Good afternoon", "Good evening"]);
+  });
+});
+
+describe("clock face and weather (2026-12-05)", () => {
+  test("defaults: face and weather on, note on the plain Obsidian panel", () => {
+    const n = newTabOf({});
+    expect(n.clockFace).toBe(true);
+    expect(n.clockWeather).toBe(true);
+    expect(n.noteTint).toBe("plain");
+  });
+  test("weather emoji by code, night for clear skies after dark", () => {
+    expect(weatherEmoji(0, 12)).toBe("☀️");
+    expect(weatherEmoji(0, 22)).toBe("🌙");
+    expect(weatherEmoji(63, 12)).toBe("🌧️");
+    expect(weatherEmoji(96, 3)).toBe("⛈️");
+  });
+  test("hands: 3:30 puts the hour hand between 3 and 4", () => {
+    const a = handAngles(new Date(2026, 0, 1, 15, 30, 0));
+    expect(a.h).toBe(105);
+    expect(a.m).toBe(180);
   });
 });

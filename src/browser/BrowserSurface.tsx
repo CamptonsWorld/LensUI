@@ -100,6 +100,8 @@ export interface BrowserInitial {
   /** Parity: show the new-tab page. */
   /** A fixed new-tab note (parity screenshots). */
   noteSeed?: string;
+  /** Parity: the weather the new tab's clock shows. */
+  weatherSeed?: import("./NewTabWidgets").TabWeather | null;
   start?: boolean;
   /** Parity: a permission request that timed out unanswered. */
   late?: PermissionAsk[];
@@ -1777,6 +1779,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               widgets={appearance.newtabWidgets !== false}
               prefs={newTabOf(appearance)}
               noteSeed={initial?.noteSeed}
+              weatherSeed={initial?.weatherSeed}
               hidden={appearance.newtabHidden}
               onHide={(key) => saveSettings({ appearance: { ...appearance, newtabHidden: [...(appearance.newtabHidden ?? []).filter((h) => h !== key), key].slice(-64) } })}
               onUnhideAll={() => saveSettings({ appearance: { ...appearance, newtabHidden: [] } })}
