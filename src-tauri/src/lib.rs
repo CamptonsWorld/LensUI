@@ -325,7 +325,11 @@ pub fn run() {
         .setup(move |app| {
             // The centred loading bar before anything else in setup, so it is up while the rest
             // of setup runs (app::boot; it shows only once painted, and never on a fast start).
-            crate::app::boot::show(app.handle());
+            // A sign-in start asks "Start Lens?" first, in place of the bar (app::start_ask);
+            // the reveal waits for the answer while every page loads hidden behind the card.
+            if !crate::app::start_ask::begin(app.handle(), running_as_shell) {
+                crate::app::boot::show(app.handle());
+            }
             {
                 // A feature paused after repeated failures tells the Dock window, which shows
                 // one toast with "Turn back on".
@@ -915,6 +919,8 @@ pub fn run() {
             commands::voice::voice_stop_speaking,
             commands::voice::voice_set_dock_ui,
             commands::power::quit_lens,
+            app::start_ask::start_ask_ready,
+            app::start_ask::start_ask_answer,
             commands::bridge::bridge_status,
             commands::bridge::bridge_set_enabled,
             commands::bridge::bridge_install,

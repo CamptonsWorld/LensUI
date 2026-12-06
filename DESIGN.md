@@ -519,6 +519,11 @@ Starting Lens should feel as quiet as Windows Explorer starting. Nobody sees Len
 - **Windows stays as it was** while Lens starts: the taskbar, the desktop, the open apps. The only
   thing Lens puts on screen is one small centred loading bar in Lens's look
   (`public/boot.html`, `app/boot.rs`), static so it paints at once. It never takes focus.
+- **At sign-in, Lens asks first.** A "Start with Windows" launch shows a small "Start Lens?" card
+  in the Dock's finish (`src/startask/`, `app/start_ask.rs`) in place of the bar: Start Lens
+  (Enter) and Not now (Esc). The pages load hidden behind it, so Start is instant; Not now quits
+  with nothing changed. Started by hand, during an update switch or with `func.askOnStartup` off,
+  there is no card.
 - **Every page loads hidden.** The Dock, Top Bar and desktop tab load behind the bar; the other
   windows (Settings, Apps, Launcher, Overview and the rest) are built hidden only once those three
   are ready, so they never slow them down. Docks on other displays wait too.

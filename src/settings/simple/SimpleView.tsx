@@ -261,6 +261,13 @@ const Keys: React.FC<SimpleProps> = ({ config, updateConfig }) => {
           disabled={!!startupBlock && !config.func.runOnStartup}
           onChange={(v) => updateConfig({ ...config, func: { ...config.func, runOnStartup: v } })}
         />
+        {config.func.runOnStartup ? (
+          <Toggle
+            label="Ask before starting Lens"
+            checked={config.func.askOnStartup !== false}
+            onChange={(v) => updateConfig({ ...config, func: { ...config.func, askOnStartup: v } })}
+          />
+        ) : null}
       </Card>
       <Card title="Hot corners" desc="Push the pointer into a corner to show all windows.">
         <div className="ss-corner" aria-hidden>
