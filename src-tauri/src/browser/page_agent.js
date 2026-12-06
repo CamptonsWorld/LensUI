@@ -1637,7 +1637,7 @@
   let readBlocks = [];
   let readStyle = null;
   const HLS = W.CSS && W.CSS.highlights;
-  const HL = W.Highlight;
+  const READ_HL = W.Highlight;
   const textNodes = (el) => {
     const out = [];
     const w = D.createTreeWalker(el, NodeFilter.SHOW_TEXT);
@@ -1681,7 +1681,7 @@
   };
   handlers.readMark = (c) => {
     const el = readBlocks[Number(c.block)];
-    if (!el || !el.isConnected || !HLS || !HL) return { ok: false };
+    if (!el || !el.isConnected || !HLS || !READ_HL) return { ok: false };
     const r = rangeIn(el, Number(c.start) || 0, Number(c.end) || 0);
     if (!r) return { ok: false };
     if (!readStyle) {
@@ -1689,7 +1689,7 @@
       textSetter.call(readStyle, "::highlight(lens-read){background-color:rgba(255,200,40,.42);color:inherit}");
     }
     if (readStyle.parentNode !== D.documentElement) natAppend.call(D.documentElement, readStyle);
-    HLS.set("lens-read", new HL(r));
+    HLS.set("lens-read", new READ_HL(r));
     const box = r.getBoundingClientRect();
     if (box.height && (box.top < 60 || box.bottom > W.innerHeight - 60)) {
       const calm = W.matchMedia && W.matchMedia("(prefers-reduced-motion: reduce)").matches;
