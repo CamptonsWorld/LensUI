@@ -34,6 +34,7 @@
 .lb-ask-list-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55%; }
 .lb-ask-list-sub { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
 
+.lb-ask-filenote { margin: 0 14px; font-size: 12px; }
 .lb-ask-queue { list-style: none; margin: 0 12px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .lb-ask-queue li {
   display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 10px; border-radius: 10px;

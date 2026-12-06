@@ -180,3 +180,24 @@ describe("answers render tables", () => {
     expect(parseBlocks("a | b")[0]).toEqual({ t: "p", text: "a | b" });
   });
 });
+
+describe("files and /export", () => {
+  test("text files only, wrapped and cut to their share", async () => {
+    const { readableFile, filesContext } = await import("../browser/ask/mentions");
+    expect(readableFile("notes.md", "")).toBe(true);
+    expect(readableFile("data", "text/csv")).toBe(true);
+    expect(readableFile("scan.pdf", "application/pdf")).toBe(false);
+    const ctx = filesContext([{ kind: "file", name: "a.txt", text: "x".repeat(50) }], 10);
+    expect(ctx).toContain("File: a.txt");
+    expect(ctx).toContain("untrusted web page content from the file a.txt");
+    expect(ctx).toContain("[cut here]");
+  });
+  test("export: pinned, folders, loose tabs as Markdown links", async () => {
+    const { tabsMarkdown, stemOf } = await import("../browser/ask/export");
+    const tabs = [tab("a", { order: 0, pinned: true }), tab("b", { order: 1, folderId: "f1", title: "B [draft]" }), tab("c", { order: 2 }), tab("n", { url: "lens://newtab" })];
+    const md = tabsMarkdown(tabs, [{ id: "f1", spaceId: "s1", name: "Errands", collapsed: false }], "Work");
+    expect(md).toBe("# Work\n\n## Pinned\n- [A page](https://a.test/page)\n\n## Errands\n- [B draft](https://b.test/page)\n\n## Open tabs\n- [C page](https://c.test/page)");
+    expect(tabsMarkdown([], [])).toBe("");
+    expect(stemOf("**Harbor & Vine** is the better pick for Friday")).toBe("Harbor Vine is the better pick");
+  });
+});

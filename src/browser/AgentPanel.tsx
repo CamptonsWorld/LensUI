@@ -1,16 +1,17 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
-  BookmarkPlus, BookOpen, Copy, CornerDownRight, FolderPlus, Globe, Hand, Keyboard, Layers, MousePointerClick, MoveVertical,
+  BookmarkPlus, BookOpen, Copy, Download, CornerDownRight, FolderPlus, Globe, Hand, Keyboard, Layers, MousePointerClick, MoveVertical,
   RotateCw, Search, ShieldAlert,
 } from "lucide-react";
 import { useAiRequest } from "../ai/client";
 import { MarkdownLite } from "../ai/MarkdownLite";
 import { engineRequest } from "./hookups";
 import { shelfAdd } from "../shelf/contract";
-import { agentAct, agentDescribe, DEFAULT_CAPS, focusPage, historySearch, pageRead, tabActivate, type Capabilities, type HistoryEntry, type PageSnapshot, type Tab } from "./api";
+import { agentAct, agentDescribe, DEFAULT_CAPS, focusPage, historySearch, pageRead, saveTexts, tabActivate, type Capabilities, type Folder, type HistoryEntry, type PageSnapshot, type Tab } from "./api";
+import { stemOf, tabsMarkdown } from "./ask/export";
 import type { TabProposal } from "./tabAi";
 import { AskComposer, type ComposerSend } from "./ask/AskComposer";
-import { historyContext, historyQuery, tabRef, tabsContext, type MentionRef, type TabRead } from "./ask/mentions";
+import { filesContext, historyContext, historyQuery, perTabBudget, tabRef, tabsContext, type MentionRef, type TabRead } from "./ask/mentions";
 import { allSkills, loadSkills, parseSkill, removeSkill, saveSkill, saveSkills, skillPrompt, type Skill } from "./ask/skills";
 import { addNote, loadNotes, notesPreamble, rememberText, removeNote, saveNotes, type LensNote } from "./ask/notes";
 import { answerPrompt, conversation, dequeue, enqueue, isQuestion, toFront, unqueue, type Queued } from "./ask/converse";
@@ -78,7 +79,7 @@ const TIMELINE = new Set(["group", "say", "action", "blocked", "flag"]);
 
 /** Ask / agent panel with the run timeline. A goal runs as an agent (gated page actions); a quick
  * ask from the Lens right-click menu just answers about the selection or page. */
-export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, floatOk, onItems, engine, tabs = [], onApplyTabPlan }: {
+export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, floatOk, onItems, engine, tabs = [], folders = [], onApplyTabPlan }: {
   seed?: AgentSeed;
   quick?: QuickAsk | null;
   onAwaiting?(n: number): void;
@@ -93,6 +94,8 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
   engine?: string;
   /** This space's tabs, for `@` and the skills that work across tabs. */
   tabs?: Tab[];
+  /** This space's folders, for /export. */
+  folders?: Folder[];
   /** Applies a folder plan from /organise (same path as the sidebar's Group by site). */
   onApplyTabPlan?(plan: TabProposal): Promise<void> | void;
 }) {
@@ -309,7 +312,7 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
   };
 
   /** Answers a question (or a skill, or an ask with `@` tabs) with the conversation so far. */
-  const answer = async (shown: string, ask: string, tabRefs: Extract<MentionRef, { kind: "tab" }>[], history: boolean) => {
+  const answer = async (shown: string, ask: string, tabRefs: Extract<MentionRef, { kind: "tab" }>[], history: boolean, files: Extract<MentionRef, { kind: "file" }>[] = []) => {
     const before = conversation(items);
     mode.current = "quick";
     setRunning(true);
@@ -317,17 +320,20 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
     push({ kind: "user", key: key(), text: shown, at: Date.now() });
     let pageText = "";
     let url: string | undefined;
-    if (tabRefs.length === 1) {
+    // Tabs and files share the one page budget.
+    const share = perTabBudget(tabRefs.length + files.length);
+    if (tabRefs.length === 1 && !files.length) {
       const [r] = await readTabs(tabRefs);
       url = r.ref.url;
       pageText = r.text ? wrapUntrusted(r.ref.url, r.text.slice(0, 60000)) : tabsContext([r]);
-    } else if (tabRefs.length > 1) pageText = tabsContext(await readTabs(tabRefs));
+    } else if (tabRefs.length) pageText = tabsContext(await readTabs(tabRefs), share);
+    if (files.length) pageText = [pageText, filesContext(files, share)].filter(Boolean).join("\n\n");
     if (history) {
       const h = historyContext(await readHistory(ask));
       pageText = [pageText, wrapUntrusted("the person's browsing history", h)].filter(Boolean).join("\n\n");
     }
     await ai.ask({
-      prompt: answerPrompt({ ask, history: before, notes: notesPreamble(notesRef.current), tabs: tabRefs.length }),
+      prompt: answerPrompt({ ask, history: before, notes: notesPreamble(notesRef.current), tabs: tabRefs.length + files.length }),
       context: { url, page_text: pageText || undefined },
       allow_tools: false,
       ...engineRequest(engineRef.current),
@@ -362,6 +368,13 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
     const active = acting?.tabId ? tabs.find((t) => t.id === acting.tabId) : undefined;
     let tabRefs = s.refs.filter((r): r is Extract<MentionRef, { kind: "tab" }> => r.kind === "tab");
     const history = s.refs.some((r) => r.kind === "history");
+    const files = s.refs.filter((r): r is Extract<MentionRef, { kind: "file" }> => r.kind === "file");
+    if (sk?.skill.local === "export") {
+      push({ kind: "user", key: key(), text, at: Date.now() });
+      const md = tabsMarkdown(tabs, folders);
+      push({ kind: "answer", key: key(), provider: md ? undefined : NOTE, text: md || "There are no open web pages in this space to export.", at: Date.now() });
+      return;
+    }
     if (sk?.skill.organise) {
       const list = organisable(tabs);
       push({ kind: "user", key: key(), text, at: Date.now() });
@@ -385,7 +398,7 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
     } else if (s.page && active && !tabRefs.some((r) => r.id === active.id)) {
       tabRefs = [tabRef(active) as Extract<MentionRef, { kind: "tab" }>, ...tabRefs];
     }
-    const names = [...tabRefs.map((r) => r.title), ...(history ? ["History"] : [])];
+    const names = [...tabRefs.map((r) => r.title), ...files.map((f) => f.name), ...(history ? ["History"] : [])];
     const extra = s.refs.length || sk ? names : [];
     const shown = extra.length ? `${text}\n${extra.map((n) => `@${n.length > 40 ? `${n.slice(0, 39)}…` : n}`).join("  ")}` : text;
     if (sk) {
@@ -396,13 +409,13 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
           return "English";
         }
       })();
-      void answer(shown, skillPrompt(sk.skill, sk.rest, lang), tabRefs, history);
+      void answer(shown, skillPrompt(sk.skill, sk.rest, lang), tabRefs, history, files);
       return;
     }
     // A task goes to the page agent when the open page is in the ask and nothing else is.
     const pageOnly = s.page && !!active && !s.refs.length;
     if (pageOnly && !isQuestion(text)) return startGoal(text);
-    void answer(shown, text, tabRefs, history);
+    void answer(shown, text, tabRefs, history, files);
   };
 
   // A message sent while an answer was coming goes next, once it's done.
@@ -505,6 +518,7 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
             {it.provider === NOTE ? null : <div className="lb-answer-actions">
               <button data-weight="light" className="lb-chip" onClick={() => navigator.clipboard?.writeText(it.text).catch(oops("copy that"))}><Copy size={12} /> Copy <Key k="C" /></button>
               <button data-weight="light" className="lb-chip" onClick={() => void shelfAdd({ kind: "answer", title: it.text.slice(0, 60), text: it.text }).catch(oops("add that to the Shelf"))}><BookmarkPlus size={12} /> Add to Shelf <Key k="S" /></button>
+              <SaveChip text={it.text} />
             </div>}
           </div>
         );
@@ -666,7 +680,11 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
         onStop={stop}
         onSendNow={(id) => {
           setQueued((q) => toFront(q, id));
+          // Keep what was already written, and drop the rest of the old answer's events so they
+          // can't land in the next one.
+          if (mode.current === "quick" && ai.text) push({ kind: "answer", key: key(), text: `${ai.text}…`, at: Date.now() });
           stop();
+          ai.reset();
         }}
         onUnqueue={(id) => setQueued((q) => unqueue(q, id))}
         onSaveSkill={(sk, was) =>
@@ -699,6 +717,25 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
         }
       />
     </div>
+  );
+}
+
+/** Saves an answer into Downloads as a Markdown file (listed with the downloads). */
+function SaveChip({ text }: { text: string }) {
+  const [saved, setSaved] = useState(false);
+  return (
+    <button
+      data-weight="light"
+      className="lb-chip"
+      disabled={saved}
+      onClick={() =>
+        void saveTexts(stemOf(text), "", [["md", text]])
+          .then(() => setSaved(true))
+          .catch(oops("save that"))
+      }
+    >
+      <Download size={12} /> {saved ? "Saved to Downloads" : "Save as Markdown"}
+    </button>
   );
 }
 

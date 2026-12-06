@@ -2,10 +2,10 @@
 // lists, the queue, and the sheets for your skills and Notes for Lens. AgentPanel owns what a send
 // does; this owns typing. Study plan: docs/plans/dia-parity.md.
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUp, AtSign, BookText, History as HistoryIcon, Mic, NotebookPen, Pencil, Plus, Send, Square, Trash2, X } from "lucide-react";
+import { ArrowUp, AtSign, BookText, FileText, Paperclip, History as HistoryIcon, Mic, NotebookPen, Pencil, Plus, Send, Square, Trash2, X } from "lucide-react";
 import type { Tab } from "../api";
 import { hostOf, tabLabel } from "../model";
-import { addRef, mentionQuery, mentionRows, removeToken, slashQuery, tabRef, type MentionRef, type MentionRow } from "./mentions";
+import { addRef, FILE_ACCEPT, FILE_MAX, mentionQuery, readableFile, mentionRows, removeToken, slashQuery, tabRef, type MentionRef, type MentionRow } from "./mentions";
 import { makeSkill, skillRows, type Skill } from "./skills";
 import type { LensNote } from "./notes";
 import type { Queued } from "./converse";
@@ -47,6 +47,28 @@ export function AskComposer(p: {
   const [sheet, setSheet] = useState<null | "notes" | { was?: string; name: string; prompt: string }>(null);
   const [noteDraft, setNoteDraft] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [fileNote, setFileNote] = useState("");
+
+  /** Reads picked files as text in the frame (nothing is uploaded); other kinds get a plain line. */
+  const attach = async (list: FileList | null) => {
+    if (!list?.length) return;
+    const skipped: string[] = [];
+    for (const f of Array.from(list).slice(0, 4)) {
+      if (!readableFile(f.name, f.type)) {
+        skipped.push(f.name);
+        continue;
+      }
+      try {
+        const text = (await f.text()).slice(0, FILE_MAX);
+        setRefs((r) => addRef(r, { kind: "file", name: f.name.slice(0, 80), text }));
+      } catch {
+        skipped.push(f.name);
+      }
+    }
+    setFileNote(skipped.length ? `Lens reads text files here for now (.txt, .md, .csv, .json, .html). Left out: ${skipped.join(", ")}.` : "");
+    focus();
+  };
 
   const active = p.activeTab && /^https?:/i.test(p.activeTab.url) ? p.activeTab : null;
   const pageOn = page && !!active && !refs.some((r) => r.kind === "tab" && r.id === active.id);
@@ -296,16 +318,17 @@ export function AskComposer(p: {
             </span>
           ) : null}
           {refs.map((r) => (
-            <span key={r.kind === "tab" ? r.id : "history"} className={`lb-ask-chip${r.kind === "tab" && r.asleep ? " is-asleep" : ""}`}>
-              {r.kind === "tab" ? <span className="lb-ask-mark sm">{initial(r.title)}</span> : <HistoryIcon size={12} />}
-              <span className="lb-ask-chip-name">{r.kind === "tab" ? r.title : "History"}</span>
+            <span key={r.kind === "tab" ? r.id : r.kind === "file" ? `f:${r.name}` : "history"} className={`lb-ask-chip${r.kind === "tab" && r.asleep ? " is-asleep" : ""}`}>
+              {r.kind === "tab" ? <span className="lb-ask-mark sm">{initial(r.title)}</span> : r.kind === "file" ? <FileText size={12} /> : <HistoryIcon size={12} />}
+              <span className="lb-ask-chip-name">{refName(r)}</span>
               {r.kind === "tab" && r.asleep ? <span className="lb-dim">asleep</span> : null}
-              <button aria-label={`Leave ${r.kind === "tab" ? r.title : "History"} out`} onClick={() => setRefs((x) => x.filter((y) => y !== r))}><X size={11} /></button>
+              <button aria-label={`Leave ${refName(r)} out`} onClick={() => setRefs((x) => x.filter((y) => y !== r))}><X size={11} /></button>
             </span>
           ))}
         </div>
       ) : null}
 
+      {fileNote ? <p className="lb-dim lb-ask-filenote" role="status">{fileNote}</p> : null}
       <form
         className="lb-compose"
         onSubmit={(e) => {
@@ -315,6 +338,8 @@ export function AskComposer(p: {
         }}
       >
         <button data-weight="medium" type="button" className="lb-icon-btn" aria-label="Add tabs or history" onClick={openAt}><AtSign size={16} /></button>
+        <button data-weight="medium" type="button" className="lb-icon-btn" aria-label="Attach a text file" onClick={() => fileRef.current?.click()}><Paperclip size={16} /></button>
+        <input ref={fileRef} type="file" multiple hidden style={{ display: "none" }} accept={FILE_ACCEPT} onChange={(e) => { void attach(e.target.files); e.target.value = ""; }} />
         <button data-weight="medium" type="button" className="lb-icon-btn" aria-label="Skills" onClick={() => { setInput("/"); setPicker({ kind: "slash", query: "" }); focus(); }}><BookText size={16} /></button>
         <input
           ref={inputRef}
@@ -349,3 +374,5 @@ function TabMark({ tab }: { tab: Tab }) {
 }
 
 const initial = (name: string) => (name.trim().match(/[\p{L}\p{N}]/u)?.[0] ?? "•").toUpperCase();
+
+const refName = (r: MentionRef) => (r.kind === "tab" ? r.title : r.kind === "file" ? r.name : "History");

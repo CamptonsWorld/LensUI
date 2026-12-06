@@ -1274,6 +1274,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               onItems={(items) => { if (live) setChats((list) => upsertChat(list, id, items)); }}
               engine={ai.engine}
               tabs={s ? s.tabs.filter((x) => x.spaceId === s.activeSpace && !x.archivedMs) : []}
+              folders={s ? s.folders.filter((f) => f.spaceId === s.activeSpace) : []}
               onApplyTabPlan={(p) => applyPlan(p)}
             />
           </div>

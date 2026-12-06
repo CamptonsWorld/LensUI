@@ -10,7 +10,26 @@ import { hostOf, tabLabel } from "../model";
 /** What a chip in the composer stands for. */
 export type MentionRef =
   | { kind: "tab"; id: string; title: string; url: string; asleep?: boolean }
-  | { kind: "history"; query: string };
+  | { kind: "history"; query: string }
+  /** A text file attached from this PC (read in the frame; nothing is uploaded anywhere else). */
+  | { kind: "file"; name: string; text: string };
+
+/** Biggest text file the composer takes (characters kept after reading). */
+export const FILE_MAX = 200_000;
+/** Kinds of file the composer reads as text. */
+export const FILE_ACCEPT = ".txt,.md,.markdown,.csv,.tsv,.json,.html,.htm,.xml,.log,.yaml,.yml,.ini,.srt,.vtt,text/*";
+
+/** True when a picked file can be read as text here. */
+export function readableFile(name: string, type: string): boolean {
+  return type.startsWith("text/") || /\.(txt|md|markdown|csv|tsv|json|html?|xml|log|ya?ml|ini|srt|vtt)$/i.test(name);
+}
+
+/** Attached files as untrusted blocks, each cut to its share of the budget. */
+export function filesContext(files: Extract<MentionRef, { kind: "file" }>[], share: number): string {
+  return files
+    .map((f) => `File: ${f.name}\n${wrapUntrusted(`the file ${f.name}`, f.text.length > share ? `${f.text.slice(0, share)}\n[cut here]` : f.text)}`)
+    .join("\n\n");
+}
 
 /** The page budget a single ask had (AgentPanel's 60,000), shared by every tab in an ask. */
 export const PAGE_BUDGET = 60_000;
@@ -65,7 +84,8 @@ export const tabRef = (t: Tab): MentionRef => ({ kind: "tab", id: t.id, title: t
 
 /** Adds a chip unless it's already there, keeping at most MAX_MENTIONS. */
 export function addRef(list: MentionRef[], ref: MentionRef): MentionRef[] {
-  const same = (r: MentionRef) => (r.kind === "tab" && ref.kind === "tab" ? r.id === ref.id : r.kind === ref.kind && r.kind === "history");
+  const same = (r: MentionRef) =>
+    r.kind === "tab" && ref.kind === "tab" ? r.id === ref.id : r.kind === "file" && ref.kind === "file" ? r.name === ref.name : r.kind === ref.kind && r.kind === "history";
   if (list.some(same)) return list;
   return [...list, ref].slice(0, MAX_MENTIONS);
 }
@@ -86,8 +106,7 @@ export interface TabRead {
  * The page context for an ask with several tabs: one untrusted block per tab, numbered so the
  * answer can say "tab 2". A tab that couldn't be read sends its title and address only.
  */
-export function tabsContext(reads: TabRead[]): string {
-  const budget = perTabBudget(reads.length);
+export function tabsContext(reads: TabRead[], budget = perTabBudget(reads.length)): string {
   return reads
     .map((r, i) => {
       const head = `Tab ${i + 1}: ${r.ref.title} (${r.ref.url})`;

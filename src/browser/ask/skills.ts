@@ -15,6 +15,8 @@ export interface Skill {
   allTabs?: boolean;
   /** Organises tabs: the reply is a folder plan, shown before anything moves. */
   organise?: boolean;
+  /** Runs in Lens with no AI: "export" writes this space's tabs as Markdown. */
+  local?: "export";
 }
 
 export const BUILT_IN_SKILLS: readonly Skill[] = [
@@ -26,6 +28,7 @@ export const BUILT_IN_SKILLS: readonly Skill[] = [
   { slash: "reply", name: "Draft a reply", sub: "A short, friendly reply to this", prompt: "Draft a short, friendly reply to this, ready to paste. Keep my voice plain and direct.", builtIn: true },
   { slash: "translate", name: "Translate", sub: "Into your language", prompt: "Translate this into {lang}. Keep the formatting.", builtIn: true },
   { slash: "organise", name: "Organise tabs", sub: "Folders for this space's tabs, shown first", prompt: "Group my open tabs into a few folders by topic.", builtIn: true, allTabs: true, organise: true },
+  { slash: "export", name: "Export tabs", sub: "This space's tabs as a Markdown list, no AI", prompt: "", builtIn: true, local: "export" },
 ];
 
 export const MAX_SKILLS = 40;
