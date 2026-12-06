@@ -87,7 +87,7 @@ export interface ReaderPrefs {
 export const DEFAULT_READER: ReaderPrefs = { size: 18, width: "medium", face: "serif" };
 
 export interface SidebarPrefs {
-  /** 200–380 px, full mode only. */
+  /** 200–440 px, full mode only (drag the pane edge or use the slider). */
   width: number;
   /** Full list, or a narrow stack of icons. */
   mode: "full" | "stack";
@@ -102,7 +102,7 @@ export interface SidebarPrefs {
 }
 
 export const DEFAULT_SIDEBAR: SidebarPrefs = { width: 272, mode: "full", side: "left", group: "time", showChats: true, showMedia: true, showSpaces: true, home: false };
-export const SIDEBAR_WIDTH = { min: 200, max: 380 } as const;
+export const SIDEBAR_WIDTH = { min: 200, max: 440 } as const;
 
 export interface BrowserAi {
   enabled: boolean;

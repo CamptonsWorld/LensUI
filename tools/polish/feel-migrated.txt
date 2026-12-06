@@ -187,3 +187,6 @@ src/browser/NewTabSearch.tsx
 src/apps/PicturePicker.tsx
 src/browser/HoverTips.tsx
 src/browser/TabMenu.tsx
+src/browser/CreateFlyout.tsx
+src/browser/DocView.tsx
+src/browser/SideGrip.tsx

@@ -16,6 +16,9 @@ import { chatTime } from "./chats";
 import { duplicateTabs, tabSections, type TabActionKind, type TabProposal } from "./tabAi";
 import { oops } from "./oops";
 import { useIcon, useTint } from "./icons";
+import { CreateFlyout } from "./CreateFlyout";
+import { SideGrip } from "./SideGrip";
+import type { CreateKind, Doc, TalkId } from "./workspace";
 
 export interface ChatRef {
   id: string;
@@ -97,6 +100,9 @@ interface Props {
   panel?: string | null;
   /** That list: its tabs and its body, shown in place of the tabs until closed. */
   sheet?: { head: React.ReactNode; body: React.ReactNode } | null;
+  /** The foot's "+" (docs/plans/browser-workspace.md): make a tab, doc, task list, folder or
+   *  space, ask Lens with the AI you use, and reopen recent docs. */
+  make?: { docs: Doc[]; onCreate(kind: CreateKind): void; onOpenDoc(id: string): void; onTalk(route: TalkId, ask: string): void; open?: boolean };
 }
 
 export function Avatar({ url, title, size = 16 }: { url: string; title?: string; size?: number }) {
@@ -367,6 +373,7 @@ export function Sidebar(props: Props) {
   // ---- The left pane: everything lives here (no pane on the right) ----
   return (
     <nav className="lb-side is-home" aria-label="Tabs and spaces">
+      {props.onPrefs ? <SideGrip width={prefs.width} side={prefs.side} onWidth={(width) => props.onPrefs?.({ width })} /> : null}
       <div className="lb-side-top" data-tauri-drag-region>
         <div className="lb-hspace-wrap">
           {/* Just the Lens mark (2026-12-05, Campton: the top left should say nothing, never another
@@ -566,6 +573,11 @@ export function Sidebar(props: Props) {
           </FootBtn>
         ) : null}
         {p.onSettings ? <FootBtn label="Browser settings" push on={!!props.settings && props.settings !== "you"} onClick={p.onSettings}><Settings size={16} /></FootBtn> : null}
+        {props.make ? (
+          <span className={p.onSettings ? undefined : "lb-push"}>
+            <CreateFlyout docs={props.make.docs} ai={!!props.ai} onCreate={props.make.onCreate} onOpenDoc={props.make.onOpenDoc} onTalk={props.make.onTalk} initialOpen={props.make.open} />
+          </span>
+        ) : null}
       </div>
     </nav>
   );
