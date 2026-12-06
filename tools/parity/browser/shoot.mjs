@@ -1,5 +1,6 @@
 // Screenshots Lens Browser scenes × presets, smoke-tests the injected page agent, and writes a
-// contact sheet per preset. Env: PARITY_CHROME, PARITY_PLAYWRIGHT, PARITY_OUT (copy shots there).
+// contact sheet per preset. Env: PARITY_CHROME, PARITY_PLAYWRIGHT, PARITY_OUT (copy shots there),
+// PARITY_SCALE (device pixel ratio, 1 by default).
 import { createServer } from "node:http";
 import { readFile, mkdir, writeFile, copyFile } from "node:fs/promises";
 import { dirname, extname, join, normalize } from "node:path";
@@ -15,7 +16,8 @@ const ONLY = process.env.PARITY_SCENES?.split(",");
 const ALL_SCENES = ["menu-tab", "tips-top", "tips-foot", "tips-tile", "sidebar", "sidebar-stack", "sidebar-many", "sidebar-plan", "sidebar-stack-plan", "sidebar-right", "frame", "agent", "approval", "transcript", "address", "customise", "settings", "profile", "settings-import", "settings-horizontal", "settings-privacy", "settings-sites", "settings-downloads", "settings-access", "settings-languages", "settings-search", "settings-about", "import", "ai", "ai-hookups", "timeline", "results", "aioff", "horizontal", "locked", "presentation", ...AAA, "split", "split-drop", "shield", "shield-off", "import-arc",
   "tabs-vertical", "tabs-curved", "tabs-joined", "tabs-compact", "tabs-dynamic", "tabs-merged", "tabs-customise",
   "setup-welcome", "setup-tour", "setup-tour-colour", "newtab-aurora", "newtab-paper", "newtab-small", "tabs-tint", "setup-import", "setup-look", "setup-look-sidebar", "setup-theme", "setup-theme-light", "setup-privacy", "setup-ai", "setup-done",
-  "search-place", "search-calc", "search-units", "search-inline", "search-newtab", "peek", "addr-open", "setup-passwords", "signins"];
+  "search-place", "search-calc", "search-units", "search-inline", "search-newtab", "peek", "addr-open", "setup-passwords", "signins",
+  "palette", "palette-search", "palette-actions", "shortcuts", "cycler"];
 const SCENES = ONLY ? ALL_SCENES.filter((s) => ONLY.includes(s)) : ALL_SCENES;
 const SIZES = { presentation: [1440, 1720], "ai-hookups": [1440, 1560] };
 const PRESETS = (process.env.PARITY_PRESETS || "obsidian,alabaster-daylight").split(",");
@@ -39,7 +41,7 @@ const report = [];
 for (const preset of PRESETS) {
   for (const scene of SCENES) {
     const [vw, vh] = SIZES[scene] ?? [1440, 860];
-    const page = await browser.newPage({ viewport: { width: vw, height: vh }, deviceScaleFactor: 1 });
+    const page = await browser.newPage({ viewport: { width: vw, height: vh }, deviceScaleFactor: Number(process.env.PARITY_SCALE) || 1 });
     const errors = [];
     page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
     page.on("console", (m) => m.type() === "error" && !/favicon/.test(m.text()) && errors.push(`console: ${m.text().slice(0, 200)}`));

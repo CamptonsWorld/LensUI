@@ -395,6 +395,7 @@
       },
       {
         "label": "voicehud",
+        "create": false,
         "url": "index.html?surface=voicehud",
         "transparent": true,
         "decorations": false,
@@ -409,6 +410,7 @@
       },
       {
         "label": "conversation",
+        "create": false,
         "url": "index.html?surface=conversation",
         "title": "Lens",
         "transparent": true,
@@ -423,6 +425,7 @@
       },
       {
         "label": "approval",
+        "create": false,
         "url": "index.html?surface=approval",
         "title": "Lens: Needs your OK",
         "width": 520,
@@ -438,6 +441,7 @@
       },
       {
         "label": "nowplaying",
+        "create": false,
         "url": "index.html?surface=nowplaying",
         "title": "Now Playing",
         "width": 1280,
@@ -452,6 +456,7 @@
       },
       {
         "label": "apps",
+        "create": false,
         "url": "index.html?surface=apps",
         "title": "Lens Apps",
         "width": 1040,
