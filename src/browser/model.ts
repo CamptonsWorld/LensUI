@@ -54,8 +54,9 @@ export function avatar(url: string, title = ""): { letter: string; hue: number }
   return { letter: (h.replace(/^[^a-z0-9]+/i, "")[0] || "?").toUpperCase(), hue: n % 360 };
 }
 
+/** A tab's name: the one the person gave it (Rename tab), else the page's title, else its site. */
 export function tabLabel(t: Tab): string {
-  return t.title.trim() || hostOf(t.url) || t.url;
+  return t.customTitle?.trim() || t.title.trim() || hostOf(t.url) || t.url;
 }
 
 /** Breadcrumb for the address pill: "opentable.com / saltgrass" style. */

@@ -31,9 +31,14 @@ pub const MAGIC_SNIP_LOGIC: &str = include_str!("magic_snip.js");
 const CURSOR_SLOT: &str = "[] /*__LENS_MAGIC_CURSORS__*/";
 /// Which right-click menu rows fit what was clicked (docs/plans/context-menu.md).
 pub const PAGE_MENU_LOGIC: &str = include_str!("page_menu.js");
+/// Find in page: the matcher the page agent paints from (docs/plans/find-and-share.md).
+pub const PAGE_FIND_LOGIC: &str = include_str!("page_find.js");
 /// The Lens mark at the head of the menu's Lens section: the hero master art, as vector (DESIGN.md P11).
 const LENS_MARK_SVG: &str = include_str!("../../../docs/brand/lens-logo.svg");
 const MARK_SLOT: &str = "\"\" /*__LENS_MARK__*/";
+/// Where the page agent gets the key that language learning's settings, replies and actions must
+/// carry (learn.rs `page_key`), so a page can't send them to itself.
+const LEARN_KEY_SLOT: &str = "\"\" /*__LENS_LEARN_KEY__*/";
 
 /// The Lens mark as a data URL the page menu can draw (`<img src>`), base64 so no character in the
 /// art can end the string.
@@ -65,6 +70,12 @@ pub fn magic_cursor_css(frames: usize) -> Vec<String> {
 /// logic and queue their clicks through the page agent's one-time port.
 pub const SITE_ACTIONS: &str = include_str!("site_actions.js");
 
+/// Language learning (docs/plans/language-learning.md): the pure logic and the page part, which
+/// takes the agent's learn port. The starter word list doesn't ride on every page: the words of
+/// the language being learnt arrive with the settings when learning is on (learn.rs `page_words`).
+pub const LEARN_LOGIC: &str = include_str!("learn_logic.js");
+pub const LEARN_PAGE: &str = include_str!("learn_page.js");
+
 /// The script injected into every tab: the Magic snip and right-click menu logic, the page agent with the Magic
 /// pointer frames filled in, then the shared marks logic and the site buttons. One script, so the
 /// site buttons take the page agent's port before any page script can run. Built once.
@@ -73,8 +84,9 @@ pub fn page_agent_script() -> &'static str {
     S.get_or_init(|| {
         let cursors = serde_json::to_string(&magic_cursor_css(4)).unwrap_or_else(|_| "[]".into());
         let mark = serde_json::to_string(&lens_mark_url()).unwrap_or_else(|_| "\"\"".into());
-        let agent = PAGE_AGENT.replacen(CURSOR_SLOT, &cursors, 1).replacen(MARK_SLOT, &mark, 1);
-        format!("{MAGIC_SNIP_LOGIC}\n{PAGE_MENU_LOGIC}\n{agent}\n{MARKS_LOGIC}\n{SITE_ACTIONS}")
+        let learn_key = serde_json::to_string(super::learn::page_key()).unwrap_or_else(|_| "\"\"".into());
+        let agent = PAGE_AGENT.replacen(CURSOR_SLOT, &cursors, 1).replacen(MARK_SLOT, &mark, 1).replacen(LEARN_KEY_SLOT, &learn_key, 1);
+        format!("{MAGIC_SNIP_LOGIC}\n{PAGE_MENU_LOGIC}\n{PAGE_FIND_LOGIC}\n{agent}\n{MARKS_LOGIC}\n{SITE_ACTIONS}\n{LEARN_LOGIC}\n{LEARN_PAGE}")
     })
 }
 /// In-page Lens marks: the same scripts the browser extension uses, with Lens Browser's host
@@ -625,6 +637,11 @@ fn after_load(app: &AppHandle, tab_id: &str, url: &str, view: Webview) {
     if let Some(z) = apply_zoom {
         let _ = view.set_zoom(z);
     }
+    // A tab's own volume (the tab menu's slider) carries over to each page it opens.
+    let volume = rt().state.tab(tab_id).map(|t| t.volume).unwrap_or(100);
+    if volume != 100 {
+        let _ = eval_op(&view, json!({ "op": "volume", "pct": volume }), Duration::from_secs(2));
+    }
     if rt().state.settings.favicons {
         let declared = status.get("favicon").and_then(Value::as_str).map(str::to_string);
         if let Some((host, data)) = super::icons::refresh(&url, declared.as_deref()) {
@@ -648,7 +665,7 @@ pub fn menu_op() -> Value {
     // YouTube's Download button shows only once the person has read the note about sites' terms
     // in Settings › Transcription (the same switch yt-dlp link transcription uses).
     let video_saves = super::media_dl::saves_allowed(&crate::media::setup::load_settings());
-    json!({ "op": "menu", "on": s.lens_context_menu, "ai": s.ai.enabled, "transcripts": s.ai.enabled && s.ai.transcripts, "magic": s.magic_hold, "holdMs": hold, "site": s.site_buttons, "videoSaves": video_saves })
+    json!({ "op": "menu", "on": s.lens_context_menu, "ai": s.ai.enabled, "transcripts": s.ai.enabled && s.ai.transcripts, "magic": s.magic_hold, "holdMs": hold, "site": s.site_buttons, "videoSaves": video_saves, "learn": super::learn::page_settings(&s.prefs.learn, s.ai.enabled, s.appearance.accent.as_deref()), "learnKey": super::learn::page_key() })
 }
 
 /// Where each visible tab goes: the active tab fills the content area, or the active split's
@@ -903,6 +920,8 @@ pub fn open_glance(app: &AppHandle, url: &str) -> Result<(), String> {
         badge: None,
         archived_ms: None,
         busy: false,
+        custom_title: None,
+        volume: 100,
     };
     let view = spawn_view(app, &window, &tab, &profile, vp, false)?;
     rt().glance = Some((url.to_string(), view));

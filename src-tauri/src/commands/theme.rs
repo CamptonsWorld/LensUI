@@ -239,7 +239,7 @@ pub(crate) fn apply_config(app: &AppHandle, new_config: LensConfig) -> std::sync
         crate::commands::shell::sync_app_summon(&app, &new_config.app_summon);
     }
     if prev_config.func.target_monitor != new_config.func.target_monitor {
-        sync_wallpaper(&app);
+        crate::commands::wallpaper::sync_wallpaper_soon(&app);
     }
     if prev_config.mcp.enabled != new_config.mcp.enabled {
         sync_mcp_server(&app, new_config.mcp.enabled);

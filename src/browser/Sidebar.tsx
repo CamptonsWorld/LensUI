@@ -16,6 +16,8 @@ import { chatTime } from "./chats";
 import { duplicateTabs, tabSections, type TabActionKind, type TabProposal } from "./tabAi";
 import { oops } from "./oops";
 import { useIcon, useTint } from "./icons";
+import { domOrder, pickHow } from "./tabSelect";
+import { volumeMark } from "./tabTools";
 
 export interface ChatRef {
   id: string;
@@ -99,6 +101,12 @@ interface Props {
   panel?: string | null;
   /** That list: its tabs and its body, shown in place of the tabs until closed. */
   sheet?: { head: React.ReactNode; body: React.ReactNode } | null;
+  /** Tabs picked with Ctrl+click or Shift+click (docs/plans/tab-tools.md). */
+  picked?: string[];
+  /** Ctrl+click (toggle) or Shift+click (range) on a tab; `order` is the tabs as drawn. */
+  onPick?(id: string, how: "toggle" | "range", order: string[]): void;
+  /** Brings a saved folder's tabs back ("Save as a folder and close"). */
+  onReopenFolder?(id: string): void;
 }
 
 export function Avatar({ url, title, size = 16 }: { url: string; title?: string; size?: number }) {
@@ -131,18 +139,24 @@ function TabRow({ t, active, p, nested }: { t: Tab; active: boolean; p: RowProps
   const sleeping = t.life === "sleeping" && !active;
   const label = tabLabel(t);
   const mini = p.view.pip === t.id && !active;
+  const picked = !!p.picked?.includes(t.id);
+  const vol = volumeMark(t);
   return (
     <div
       role="tab"
       data-tab-id={t.id}
       aria-selected={active}
-      aria-label={p.stack ? `${label}${sleeping ? ", sleeping" : ""}${mini ? ", in the mini player" : t.audible ? ", playing" : ""}` : undefined}
-     
+      aria-label={p.stack ? `${label}${picked ? ", selected" : ""}${sleeping ? ", sleeping" : ""}${mini ? ", in the mini player" : t.audible ? ", playing" : ""}` : undefined}
+      data-picked={picked || undefined}
       tabIndex={0}
       draggable
       style={{ "--lb-tab-hue": avatar(t.url, t.title).hue } as React.CSSProperties}
-      className={`lb-tab${active ? " is-active" : ""}${t.badge === "approve" ? " is-approve" : ""}${sleeping ? " is-sleeping" : ""}${nested ? " is-nested" : ""}${t.audible && !t.muted ? " is-audible" : ""}`}
-      onClick={() => p.onActivate(t.id)}
+      className={`lb-tab${active ? " is-active" : ""}${picked ? " is-picked" : ""}${t.badge === "approve" ? " is-approve" : ""}${sleeping ? " is-sleeping" : ""}${nested ? " is-nested" : ""}${t.audible && !t.muted ? " is-audible" : ""}`}
+      onClick={(e) => {
+        const how = pickHow(e);
+        if (how !== "plain" && p.onPick) { e.preventDefault(); p.onPick(t.id, how, domOrder(e.currentTarget.closest(".lb-scroll"))); return; }
+        p.onActivate(t.id);
+      }}
       onKeyDown={(e) => {
         if (e.target !== e.currentTarget) return;
         if (e.key === "Enter" || e.key === " ") { e.preventDefault(); p.onActivate(t.id); }
@@ -169,6 +183,7 @@ function TabRow({ t, active, p, nested }: { t: Tab; active: boolean; p: RowProps
       {p.stack ? null : (
         <>
           <span className="lb-tab-title">{label}</span>
+          {vol ? <span className="lb-tab-vol lb-mono" aria-label={`Volume ${vol}`}>{vol}</span> : null}
           {t.badge === "approve" ? <span className="lb-pill">approve</span> : null}
           {(p.view.state.splits ?? []).some((x) => x.left === t.id || x.right === t.id) ? <Columns2 size={12} className="lb-dim" aria-label="In split view" /> : null}
           {t.busy ? <span className="lb-dot is-amber" aria-label="Unsaved changes" /> : null}
@@ -518,13 +533,27 @@ export function Sidebar(props: Props) {
                       if (id) { e.stopPropagation(); arm(); props.onDrop(id, null, folder.id); }
                     }}
                   >
-                    <button data-weight="light" className="lb-folder-head" aria-expanded={open} onClick={() => { arm(); p.onToggleFolder(folder.id); }}>
-                      <FolderIcon size={14} className="lb-folder-ic" />
-                      <span className="lb-folder-name">{folder.name}</span>
-                      {open ? <ChevronUp size={12} className="lb-dim" /> : <ChevronDown size={12} className="lb-dim" />}
-                      {badges ? <span className="lb-pill">approve</span> : null}
-                      <span className="lb-hcount lb-push">{tabs.length}</span>
-                    </button>
+                    {(() => {
+                      // A folder saved with "Save as a folder and close" holds its tabs out of sight;
+                      // a click on its name brings them back, asleep.
+                      const saved = s.tabs.filter((t) => t.folderId === folder.id && !!t.archivedMs).length;
+                      const reopen = saved > 0 && tabs.length === 0 && !!props.onReopenFolder;
+                      return (
+                        <button
+                          data-weight="light"
+                          className={`lb-folder-head${reopen ? " is-saved" : ""}`}
+                          aria-expanded={reopen ? undefined : open}
+                          aria-label={reopen ? `Folder ${folder.name}, ${saved} saved tabs. Open them` : undefined}
+                          onClick={() => { arm(); if (reopen) props.onReopenFolder!(folder.id); else p.onToggleFolder(folder.id); }}
+                        >
+                          <FolderIcon size={14} className="lb-folder-ic" />
+                          <span className="lb-folder-name">{folder.name}</span>
+                          {reopen ? null : open ? <ChevronUp size={12} className="lb-dim" /> : <ChevronDown size={12} className="lb-dim" />}
+                          {badges ? <span className="lb-pill">approve</span> : null}
+                          <span className="lb-hcount lb-push">{reopen ? `${saved} saved` : tabs.length}</span>
+                        </button>
+                      );
+                    })()}
                     {shown.map((t) => <TabRow key={t.id} t={t} active={t.id === s.activeTab} p={p} nested />)}
                   </div>
                 );

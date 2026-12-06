@@ -590,7 +590,7 @@ pub(crate) fn tick(
         if !is_extra(&label) {
             continue;
         }
-        let Ok(Some(mon)) = win.current_monitor() else { continue };
+        let Ok(Some(mon)) = win.fast_current_monitor() else { continue };
         let Ok(wp) = win.fast_outer_position() else { continue };
         let (mp, ms, scale) = (mon.position(), mon.size(), mon.scale_factor());
         let monr = (mp.x, mp.y, mp.x + ms.width as i32, mp.y + ms.height as i32);
