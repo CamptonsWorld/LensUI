@@ -44,6 +44,19 @@ static WINDOWS_DIRTY: AtomicBool = AtomicBool::new(false);
 /// seeing new windows, so the hook only queues the window and returns.
 static STYLE_QUEUE: OnceLock<Mutex<Sender<isize>>> = OnceLock::new();
 
+/// Styles `hwnd` on the styling thread, never on the caller's (the window buttons engine must not
+/// wait on a busy app). Before the tracker has started, a one-off thread does it.
+pub(crate) fn style_soon(hwnd: HWND) {
+    if STYLE_QUEUE.get().is_some() {
+        queue_style(hwnd);
+    } else {
+        let key = hwnd.0 as isize;
+        let _ = thread::Builder::new()
+            .name("lens-style-once".into())
+            .spawn(move || crate::win_dwm_engine::apply_opacity_to_hwnd(HWND(key as *mut _)));
+    }
+}
+
 fn queue_style(hwnd: HWND) {
     if let Some(tx) = STYLE_QUEUE.get() {
         if let Ok(tx) = tx.lock() {
