@@ -1,6 +1,6 @@
 # Lens ID (accounts and profiles): study plan
 
-Status: **planned** (no code yet) · Owner thread: "Plan Lens accounts and profiles"
+Status: **planned, decisions made** (no code yet) · Owner thread: "Plan Lens accounts and profiles"
 
 ## The ask
 
@@ -111,12 +111,12 @@ Target: waves 1 to 3 in 0.7, 4 to 5 in 0.8.
 
 ## Decisions
 
-**Open** (2026-12-06, for Campton):
+**Decided** (Campton, 2026-12-06, took all four recommendations):
 
-1. **Name on screen**: "Lens ID" (recommended, short, says it's yours) or "Lens account".
-2. **Recovery**: Recovery kit file plus a second device (recommended, no words to copy by hand) or the classic 24-word phrase up front.
-3. **Online home**: no server at all, drag and drop and Lens Browser only (recommended for 0.7), or also an optional public handle at lensdesktop.com.
-4. **TribeCode**: Lens ID as one more sign-in (recommended, keeps everyone's existing access) or Lens ID replaces TribeCode accounts.
+1. **Name on screen**: "Lens ID".
+2. **Recovery**: Recovery kit file plus a second device; no 24-word phrase up front (the words stay inside the kit).
+3. **Online home**: no server for 0.7: drag and drop and Lens Browser only. A public handle at lensdesktop.com can come back as wave 6.
+4. **TribeCode**: Lens ID is one more sign-in next to the existing ones; TribeCode accounts and member keys stay.
 
 ## Proof
 
