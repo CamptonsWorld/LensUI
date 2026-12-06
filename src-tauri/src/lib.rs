@@ -17,6 +17,8 @@ mod caption_track;
 mod caption_rules;
 mod win_caption_engine;
 mod win_dwm_engine;
+mod wake;
+mod http;
 #[cfg(windows)]
 mod win_events;
 mod win_focus_dim;
