@@ -30,4 +30,4 @@ Home, Apps, Widgets and the Lens Store. The store has apps, plugins, games, wall
 ## Lens Browser and Settings
 anchor: dashboard.foot
 
-Both are at the foot of the rail, one click away from anywhere on the Dashboard.
+Both sit at the foot of the rail, one click away from anywhere here.

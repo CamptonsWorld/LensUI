@@ -7,13 +7,14 @@ import { join } from "node:path";
 
 mock.module("@tauri-apps/api/core", () => ({ invoke: async () => { throw new Error("no backend"); }, transformCallback: () => 0, convertFileSrc: (p: string) => p }));
 mock.module("@tauri-apps/api/event", () => ({ listen: async () => () => {}, emit: async () => {} }));
+mock.module("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ innerPosition: async () => ({ x: 0, y: 0 }) }) }));
 
 const ROOT = join(import.meta.dir, "../..");
 // @ts-ignore plain JS build tool
 const { checkFeatures, featureMap, loadFeatures, surfaceNames, MAP_PATH, anchorSurface } = await import("../../tools/guide/features.mjs");
 // @ts-ignore plain JS build tool
 const { buildIndex } = await import("../../tools/guide/extract.mjs");
-const { tourFromLesson, moveTour, withTourSeen } = await import("../guide/tour");
+const { tourFromLesson, moveTour, withTourSeen, playsTour, toLocalBox, DESKTOP } = await import("../guide/tour");
 const { placeCard, clampHole } = await import("../guide/TourLayer");
 import { EMPTY_PROGRESS, type Lesson } from "../guide/types";
 
@@ -58,8 +59,8 @@ describe("tours", () => {
   const idx = buildIndex(ROOT);
   const tours: Lesson[] = idx.lessons.filter((l: Lesson) => l.tour);
 
-  test("the Dashboard and Settings tours exist, 3 to 6 steps each, every step with an anchor", () => {
-    expect(tours.map((t) => t.id).sort()).toEqual(["dashboard-tour", "settings-tour"]);
+  test("the desktop, Dashboard and Settings tours exist, 3 to 6 steps each, every step with an anchor", () => {
+    expect(tours.map((t) => t.id).sort()).toEqual(["dashboard-tour", "desktop-tour", "settings-tour"]);
     for (const t of tours) {
       expect(t.steps.length).toBeGreaterThanOrEqual(3);
       expect(t.steps.length).toBeLessThanOrEqual(6);
@@ -85,6 +86,31 @@ describe("tours", () => {
 
   test("the lit area stays inside the window", () => {
     expect(clampHole({ top: -8, left: -8, width: 340, height: 60 }, 1100, 720)).toEqual({ top: 2, left: 2, width: 330, height: 50 });
+  });
+
+  test("a desktop tour plays in the full-screen tour window, other tours in their own window", () => {
+    expect(playsTour("tour", DESKTOP)).toBe(true);
+    expect(playsTour("dashboard", "dashboard")).toBe(true);
+    expect(playsTour("tour", "dashboard")).toBe(false);
+    expect(playsTour("dock", DESKTOP)).toBe(false);
+    expect(tours.find((t) => t.id === "desktop-tour")?.tour).toBe(DESKTOP);
+  });
+
+  test("a screen rectangle lands in the right place inside the tour window, at any scale", () => {
+    expect(toLocalBox({ x: 1920, y: 0, w: 60, h: 34 }, { x: 1920, y: 0 }, 1)).toEqual({ left: 0, top: 0, width: 60, height: 34 });
+    expect(toLocalBox({ x: 300, y: 2000, w: 900, h: 120 }, { x: 0, y: 0 }, 1.5)).toEqual({ left: 200, top: 2000 / 1.5, width: 600, height: 80 });
+    expect(toLocalBox({ x: 10, y: 10, w: 10, h: 10 }, { x: 0, y: 0 }, 0).width).toBe(10);
+  });
+
+  test("the tour window is built on first use, see-through, and allowed by the capabilities", () => {
+    const conf = JSON.parse(readFileSync(join(ROOT, "src-tauri/tauri.conf.json"), "utf8"));
+    const win = conf.app.windows.find((w: { label: string }) => w.label === "tour");
+    expect(win).toBeTruthy();
+    expect(win.create).toBe(false);
+    expect(win.transparent).toBe(true);
+    expect(win.visible).toBe(false);
+    const caps = JSON.parse(readFileSync(join(ROOT, "src-tauri/capabilities/default.json"), "utf8"));
+    expect(caps.windows).toContain("tour");
   });
 
   test("a plain lesson isn't a tour", () => {

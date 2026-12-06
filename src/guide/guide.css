@@ -649,3 +649,11 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* The tour window is see-through: only the dim and the card paint (TourHostSurface.tsx). */
+html:has(.guide-tour-host),
+html:has(.guide-tour-host) body,
+html:has(.guide-tour-host) #root {
+  background: transparent !important;
+  overflow: hidden;
+}

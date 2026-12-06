@@ -629,6 +629,22 @@
         "create": false
       },
       {
+        "label": "tour",
+        "title": "Lens tour",
+        "url": "index.html?surface=tour",
+        "width": 1280,
+        "height": 720,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": false,
+        "shadow": false,
+        "visible": false,
+        "focus": true,
+        "create": false
+      },
+      {
         "label": "pet-main",
         "title": "Lens pet",
         "url": "index.html?surface=pet",
