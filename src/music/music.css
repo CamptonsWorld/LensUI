@@ -605,8 +605,8 @@ html.lm-desk-page, html.lm-desk-page body, html.lm-desk-page #root { background:
 .lm-mini-topbar .lm-mini-art { width: 26px; height: 26px; }
 .lm-mini-topbar .lm-mini-key { width: 22px; height: 22px; }
 .lm-mini-topbar .lm-mini-key.lm-mini-play { width: 26px; height: 26px; }
-.lm-mini-progress { left: 44px; right: 18px; bottom: 2px; }
-.lm-mini-topbar .lm-mini-progress { left: 32px; bottom: 1px; }
+.lm-mini-progress { left: 44px; right: 78px; bottom: 2px; }
+.lm-mini-topbar .lm-mini-progress { left: 32px; right: 70px; bottom: 1px; }
 .lm-mini:hover .lm-mini-scrub, .lm-mini:focus-within .lm-mini-scrub { opacity: 0; }
 
 /* The same button feel inside the Lens Music window: the bar's and the toolbars' keys are raised
