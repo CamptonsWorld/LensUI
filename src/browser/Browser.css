@@ -568,6 +568,10 @@
   display: flex; flex-direction: column; gap: 10px; border-radius: 12px; transform-origin: top right;
   background: var(--lens-pack-elevated, var(--lens-surface-solid)); outline: none; border: 1px solid var(--lens-border-strong); color: var(--lens-fg);
 }
+@media (prefers-reduced-motion: no-preference) {
+  .lb-qr { animation: lb-qr-in var(--lens-dur-pop) var(--lens-ease-open); }
+}
+@keyframes lb-qr-in { from { opacity: 0; transform: scale(0.96); } }
 .lb-qr-head { display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; font-weight: 600; }
 .lb-qr-code { display: block; width: 100%; height: auto; aspect-ratio: 1; border-radius: 8px; image-rendering: pixelated; }
 .lb-qr-none { margin: 0; padding: 24px 8px; font-size: 12.5px; color: var(--lens-fg-muted); text-align: center; }

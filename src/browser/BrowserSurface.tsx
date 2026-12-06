@@ -1134,7 +1134,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           return;
         case "speak": {
           // The player in the toolbar takes it: pause, speed and voice, Esc to stop.
-          if (!ra.available) return flash("Read aloud isn't available here");
+          if (!ra.available) return flash("Read aloud isn't available on this PC");
           ra.start(textSource(plan.text, ev.magic.lang || navigator.language));
           return;
         }

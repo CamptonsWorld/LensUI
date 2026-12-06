@@ -5,7 +5,8 @@
 // selected and gives the page back the keyboard. With nothing found and Lens Magic on, it offers
 // "Ask about this page".
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { CaseSensitive, ChevronDown, ChevronUp, Search, Sparkles, X } from "lucide-react";
+import { CaseSensitive, ChevronDown, ChevronUp, Search, X } from "lucide-react";
+import { LensLogo } from "./LensLogo";
 import { glideIn } from "../ui/motion";
 import { findClear, findInPage, focusPage, type FindResult } from "./api";
 import { Key } from "./ApprovalCard";
@@ -144,7 +145,7 @@ export function FindBar({ finder, aiOn, onAsk }: { finder: Finder; aiOn: boolean
       </span>
       {none && aiOn ? (
         <button data-weight="light" className="lb-chip" onClick={() => onAsk(query)}>
-          <Sparkles size={12} /> Ask about this page <Key k="⏎" />
+          <LensLogo size={12} /> Ask about this page <Key k="⏎" />
         </button>
       ) : null}
       <button

@@ -264,7 +264,7 @@ function PaletteBody({ open, state, ctx, recent, unlocked, live, seedHistory, se
             ))}
           </ul>
         ) : (
-          <p className="lb-cmd-empty">{mode ? "No other tabs in this space" : `Nothing matches "${text.trim()}"`}</p>
+          <p className="lb-cmd-empty">{mode ? "No other tabs in this space" : `Nothing matches “${text.trim()}”`}</p>
         )}
         <div className="lb-cmd-foot" aria-hidden>
           <span><kbd className="lb-cmd-kbd">Enter</kbd> Open</span>
