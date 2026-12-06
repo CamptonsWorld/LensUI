@@ -12,7 +12,8 @@ import { loadCurrent, saveCurrent } from "../store";
 import { makeTheme, restoreWallpaper, setLiveWallpaper } from "../apply";
 import { LiveCanvas } from "./LiveCanvas";
 import "./lab.css";
-import { oops } from "../../../ui/oops";
+import { failText, oops } from "../../../ui/oops";
+import { setPendingStudioView } from "../../../wallpapers/open";
 
 const PICKS = ["lens-nebula", "soft-lagoon", "light-gallery-beam", "nature-polar-curtain", "nature-moon-sea", "nature-afternoon-wall", "pattern-midnight-tiles", "glass-night-drive"];
 
@@ -64,8 +65,8 @@ export const CreatorCard: React.FC<{ config: LensConfig | null; updateConfig: (c
               className="bd-b"
               onClick={() =>
                 setLiveWallpaper(s)
-                  .then((prev) => setNote({ text: "Playing on your desktop", undo: () => restoreWallpaper(prev).catch(() => {}) }))
-                  .catch((e) => setNote({ text: String(e) }))
+                  .then((prev) => setNote({ text: "Playing on your desktop", undo: () => restoreWallpaper(prev).catch(oops("put your wallpaper back")) }))
+                  .catch((e) => setNote({ text: failText("set the wallpaper", e) }))
               }
             >
               <Monitor size={13} aria-hidden /> Set as live wallpaper
@@ -78,12 +79,16 @@ export const CreatorCard: React.FC<{ config: LensConfig | null; updateConfig: (c
                 config &&
                 makeTheme(s, s.name || "My backdrop", config, updateConfig)
                   .then((r) => setNote({ text: "Theme applied", undo: () => updateConfig(r.prevConfig) }))
-                  .catch((e) => setNote({ text: String(e) }))
+                  .catch((e) => setNote({ text: failText("make the theme", e) }))
               }
             >
               Make a theme
             </Button>
-            <Button size="sm" variant="ghost" className="bd-b" onClick={() => invoke("toggle_surface", { label: "studio" }).catch(oops("open Lens Studio"))}>
+            <Button size="sm" variant="ghost" className="bd-b" onClick={() => {
+                // Always opens (toggling would hide a Studio that is already open), on Backdrop Lab.
+                setPendingStudioView("backdrop");
+                invoke("open_surface", { label: "studio" }).catch(oops("open Backdrop Lab"));
+              }}>
               <ExternalLink size={13} aria-hidden /> Open Backdrop Lab
             </Button>
           </div>
