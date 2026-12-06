@@ -42,9 +42,16 @@ for (const file of walk(join(root, "src")).filter((f) => /\.tsx?$/.test(f))) {
   }
 }
 
-const css = readdirSync(out)
-  .filter((f) => f.endsWith(".css"))
-  .sort((a, b) => (a === "main.css" ? -1 : b === "main.css" ? 1 : a.localeCompare(b)));
+// Every stylesheet the page needs, main.css first. esbuild also writes each lazy surface's CSS as
+// its own file, but today main.css already holds every one of those rules (the global stylesheet
+// imports them), and linking all 88 files (6.9 MB) cost about 480 ms of every surface's first
+// paint (docs/plans/performance.md). A file is linked only when main.css lacks one of its rules.
+const ruleList = (t) => t.replace(/\/\*[\s\S]*?\*\//g, "").split(/\}\s*\n/).map((r) => r.trim()).filter(Boolean);
+const mainCss = existsSync(join(out, "main.css")) ? readFileSync(join(out, "main.css"), "utf8") : "";
+const css = ["main.css", ...readdirSync(out)
+  .filter((f) => f.endsWith(".css") && f !== "main.css")
+  .sort((a, b) => a.localeCompare(b))
+  .filter((f) => ruleList(readFileSync(join(out, f), "utf8")).some((r) => !mainCss.includes(r)))].filter((f) => existsSync(join(out, f)));
 writeFileSync(
   join(out, "harness.html"),
   `<!DOCTYPE html><html><head><meta charset="utf-8">${css.map((c) => `<link rel="stylesheet" href="${c}">`).join("")}</head><body><div id="root"></div><script type="module" src="main.js"></script></body></html>`
