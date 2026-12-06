@@ -38,7 +38,7 @@ pub(crate) fn apply_win11_obsidian_backdrop(window: &tauri::WebviewWindow, _acry
 pub(crate) fn apply_win11_obsidian_backdrop(_window: &tauri::WebviewWindow, _acrylic: bool) {}
 
 /// Surfaces that may be marked `"create": false` in tauri.conf.json and built on first use.
-pub(crate) const LAZY_LABELS: [&str; 14] = [
+pub(crate) const LAZY_LABELS: [&str; 19] = [
     "cleaner",
     // Lens setup, full screen: built at start-up only when the setup is due, else on first use.
     "setup",
@@ -56,12 +56,36 @@ pub(crate) const LAZY_LABELS: [&str; 14] = [
     "petmaker",
     "petchat",
     "petlab",
+    // Built at start-up only when their feature is on (performance pass, docs/plans/performance.md):
+    // the voice HUD and conversation panel with voice on, the rest on first use.
+    "voicehud",
+    "conversation",
+    "approval",
+    "nowplaying",
+    "apps",
 ];
 
 /// Lazy windows never built at start-up, only when first opened: Lens Command and Cleaner, the
 /// tester hub, Lens Studio and the three pet windows (most people never open the Pet maker or
 /// the Pet lab, and a pet's chat opens on its first talk).
-const FIRST_USE_ONLY: [&str; 7] = ["command", "cleaner", "testerhub", "studio", "petmaker", "petchat", "petlab"];
+const FIRST_USE_ONLY: [&str; 10] =
+    ["command", "cleaner", "testerhub", "studio", "petmaker", "petchat", "petlab", "approval", "nowplaying", "apps"];
+
+/// The voice HUD and conversation panel: needed only while voice is on.
+const VOICE_WINDOWS: [&str; 2] = ["voicehud", "conversation"];
+
+/// Builds the voice windows when voice is on and they aren't built yet (start-up skips them while
+/// voice is off; turning voice on, or the Dock's mic button, builds them).
+pub(crate) fn ensure_voice_windows(app: &AppHandle) {
+    if !crate::voice::config::VoiceConfig::load().enabled {
+        return;
+    }
+    for label in VOICE_WINDOWS {
+        if app.get_webview_window(label).is_none() {
+            let _ = ensure_window(app, label, |_| {});
+        }
+    }
+}
 
 /// Lazy windows that are closed again after sitting hidden this long. Their page and renderer are
 /// freed; the next open builds them again through `ensure_window` (about a second). The windows
@@ -392,6 +416,9 @@ pub(crate) fn run_setup(
             }
             // Rarely used windows are always built on first use: each one is a WebView2 page
             // (a renderer process and 50-150 MB) that sat hidden all day otherwise.
+            if VOICE_WINDOWS.contains(&label) {
+                return crate::voice::config::VoiceConfig::load().enabled;
+            }
             !FIRST_USE_ONLY.contains(&label) && !initial_config.func.lazy_windows
         })
         .collect();

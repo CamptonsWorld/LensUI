@@ -1678,7 +1678,12 @@ pub mod lens_host {
             }
             if action.status == "pending" {
                 // The standalone "Needs your OK" window (docs/CLAUDE_CONTROL.md), when configured.
-                if let Some(w) = self.app.get_webview_window("approval") {
+                // Built on first use: build it, then show it.
+                if let Some(w) = crate::app::setup::ensure_window(&self.app, "approval", |a| {
+                    if let Some(w) = a.get_webview_window("approval") {
+                        let _ = w.show();
+                    }
+                }) {
                     let _ = w.show();
                 }
             }
