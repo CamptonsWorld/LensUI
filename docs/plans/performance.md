@@ -39,7 +39,7 @@ Chromium for 6 s; CPU is main-thread task time per second:
 | Desktop widgets | 2.3 ms/s (clock sweep) | same |
 | Wallpaper page (no scene) | 0.4 ms/s | same |
 
-## Wave 1 (this PR)
+## Wave 1 (PR 92, merged)
 
 1. **Window questions without the main thread** (`app/fastwin.rs`). Every Tauri window getter
    (`outer_position`, `outer_size`, `inner_size`, `is_visible`, `is_minimized`, `scale_factor`,
@@ -75,6 +75,33 @@ How to check on a PC: lens.log should no longer show those commands holding the 
 "Placing the Dock and bars is taking long" should be rare. Task Manager: CPU at rest with the
 galaxy on, and the number of `msedgewebview2.exe` processes after an hour of normal use.
 
+## Freeze failsafe: window buttons never block closing
+
+Campton, 2026-12-06: "Sometimes the lens freezes and it removes the window icons and causes a
+loading wheel, so it blocks my ability to close anything." Lens's buttons on other apps' title
+bars are windows of their own, all run by one thread (`win_caption_engine.rs`). When that thread
+is held, every one of them stops answering: loading wheel over them, clicks swallowed, the app's
+own buttons hidden underneath. (The code already tried to hide the wheel with a hand cursor, but
+that only works while the thread answers.)
+
+1. **Watchdog** (`lens-caption-watch`): the engine stamps a heartbeat every time it gets back to
+   its message loop (its timer wakes it every 220 ms when idle). After 1.5 s without one, every
+   Lens button window is made fully see-through with `UpdateLayeredWindow` (alpha 0, nothing
+   moved), which needs nothing from the stuck thread. Fully transparent layered pixels take no
+   clicks, so each app's own minimise, maximise and close are back under the pointer. When the
+   engine answers again it rebuilds every overlay. lens.log names what it was doing.
+2. **Nothing on that thread waits for another app.** Restyling a new window (`SetWindowLongW`
+   sends the app `WM_STYLECHANGING` and waits) now goes to the styling thread. Setting the title
+   bar colour runs on its own thread and is waited for 40 ms at most; late means a screen read
+   this pass.
+3. **Apps that stopped answering keep Windows' own buttons** (`IsHungAppWindow`, and the "Ghost"
+   stand-in Windows draws for them). Lens's close only posts to the app, which a hung app never
+   reads; Windows' own close offers to end it. Styling skips hung apps too.
+
+Check on a PC: lens.log "The window buttons have not answered for" lines (should be rare), and a
+"Not Responding" app shows Windows' own buttons. Main-thread stalls with no command running (seen
+in lens.log) are still open: see next waves.
+
 ## Next waves (not started)
 
 - **Galaxy wallpaper cost** (code still on the PC-only branch `space-scene-live`; see
@@ -92,6 +119,10 @@ galaxy on, and the number of `msedgewebview2.exe` processes after an hour of nor
 - **Main-thread commands**: 830 sync commands vs 54 async. Next: `open_dock_popout_tab_cmd`
   (window build), `save_config_patch_cmd` (keep patch order: a per-app queue, then async),
   `quit_lens` (exit path).
+- **Main thread held with no command running** (lens.log "no Lens command is running"): find the
+  window call or task. While the main thread is held, the watcher's click-through change on the
+  Dock/Top Bar (`SetWindowLongPtrW` from the watcher thread) waits for it too, so the see-through
+  part of the Dock can keep taking clicks until it is free.
 - **Watcher log spam**: "dock menu open" logged every 8 passes for as long as a menu is
   stuck open (4,000 lines in Campton's log). Log on change only, and find why the menu stayed
   "open".

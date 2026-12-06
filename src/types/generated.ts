@@ -5627,6 +5627,12 @@ export interface TopBarConfig {
    * large panel under the Top Bar, leaving the Dock and the rest of the screen in view.
    */
   homeFullScreen: boolean;
+  /**
+   * What a click on the Lens orb opens. Off (the default): Lens Browser, Lens's core surface,
+   * whether or not it is Windows' default browser (Campton 2026-12-06). On: Lens Home, the
+   * Dashboard. A right-click always opens the Lens menu.
+   */
+  orbOpensHome: boolean;
 }
 
 /** Rust: `music::spotify::TrackItem` */
