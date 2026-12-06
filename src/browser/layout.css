@@ -1,0 +1,128 @@
+/* Lens Browser layout parts (src/browser/layout.ts, Make it yours › Layout). Plan:
+   docs/plans/browser-layouts.md. Nothing here applies to the default layout. */
+
+/* ---------- The page in a frame ---------- */
+/* The gap around the page wears the pane's colour, so the page reads as a card set into it. The
+   native page is placed inside the border and clear of the corners (BrowserSurface frameInset). */
+.lb-root.lb-framed .lb-main { background: transparent; }
+.lb-root.lb-framed .lb-side { border-right-color: transparent; border-left-color: transparent; }
+.lb-root.lb-framed .lb-page {
+  margin: var(--lb-frame-gap, 8px);
+  border: 1px solid var(--lens-border);
+  border-radius: var(--lb-frame-radius, 10px);
+  background: var(--lens-bg-base);
+}
+/* Beside an open pane the pane's own padding is the gap on that side. */
+.lb-root.lb-framed:not(.no-side):not(.lb-side-right) .lb-page { margin-left: 0; }
+.lb-root.lb-framed.lb-side-right:not(.no-side) .lb-page { margin-right: 0; }
+/* With a top row the row is the gap above. */
+.lb-root.lb-framed .lb-top ~ .lb-page,
+.lb-root.lb-framed .lb-top ~ * .lb-page { margin-top: 0; }
+
+/* ---------- Address and keys at the top of the pane ---------- */
+.lb-side-top.has-keys { gap: 2px; }
+.lb-hspace-wrap.is-gone { display: none; }
+.lb-side-keys { display: flex; align-items: center; gap: 2px; }
+.lb-side-addr { position: relative; z-index: 30; display: grid; gap: 6px; }
+.lb-side-addr .lb-addr { flex: none; width: 100%; min-width: 0; box-sizing: border-box; }
+/* Suggestions get room to read: wider than the pane, over the page (the page hides meanwhile). */
+.lb-side-addr .lb-suggest { right: auto; width: min(560px, calc(100vw - 32px)); }
+.lb-side-addr .lb-loadbar { position: absolute; left: 10px; right: 10px; top: 31px; }
+.lb-side-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.lb-side-tools:empty { display: none; }
+.lb-side-tools .lb-approve-pill { flex: 1 1 100%; justify-content: center; }
+
+/* ---------- The + menu ---------- */
+.lb-plus-wrap { position: relative; display: inline-flex; }
+.lb-plus-menu { left: auto; right: 0; min-width: 210px; }
+.lb-plus-menu .lb-kbd { opacity: .7; }
+.lb-side.is-home .lb-hlabel .lb-plus-menu button { font: 13px/1 var(--lens-font, var(--font-sans)); letter-spacing: normal; text-transform: none; color: var(--lens-fg-secondary); }
+.lb-side.is-home .lb-hlabel .lb-plus-menu button:hover { color: var(--lens-fg); }
+
+@media (prefers-reduced-motion: reduce) {
+  .lb-side-addr .lb-loadbar { animation: none; }
+}
+
+/* ---------- Make it yours › Layout ---------- */
+.lb-layout { display: grid; gap: 8px; }
+.lb-presets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.lb-preset {
+  all: unset; box-sizing: border-box; display: grid; gap: 6px; padding: 6px; border-radius: 12px;
+  border: 1px solid var(--lens-border); font-size: 12px; color: var(--lens-fg-secondary); cursor: default;
+}
+.lb-preset:hover { background: var(--lens-bg-hover); color: var(--lens-fg); }
+.lb-preset:focus-visible { box-shadow: 0 0 0 1px var(--lens-focus-ring); }
+.lb-preset[aria-checked="true"] { border-color: var(--lens-accent-ui); color: var(--lens-fg); }
+/* The preset pictures: side (pane), bar (address row), strip (tab row), page. Each preset places them. */
+.lb-preset-pic { position: relative; height: 46px; border-radius: 6px; overflow: hidden; background: var(--lens-bg-base); border: 1px solid var(--lens-border); }
+.lb-preset-pic i { position: absolute; display: block; }
+.lb-preset-pic .side { left: 0; top: 0; bottom: 0; width: 26%; background: color-mix(in srgb, var(--lens-fg) 7%, transparent); }
+.lb-preset-pic .bar { left: 26%; right: 0; top: 0; height: 10px; background: color-mix(in srgb, var(--lens-fg) 16%, transparent); }
+.lb-preset-pic .strip { left: 26%; right: 0; top: 10px; height: 6px; background: color-mix(in srgb, var(--lens-fg) 10%, transparent); }
+.lb-preset-pic .page { left: 26%; right: 0; top: 16px; bottom: 0; background: color-mix(in srgb, var(--lens-fg) 26%, transparent); }
+.p-top .side, .p-compact .side { display: none; }
+.p-top .strip { left: 0; top: 0; height: 8px; }
+.p-top .bar { left: 0; top: 8px; }
+.p-top .page { left: 0; top: 18px; }
+.p-side .strip, .p-rail .strip, .p-sidebar .strip, .p-compact .strip { display: none; }
+.p-side .page, .p-rail .page { top: 10px; }
+.p-rail .side { width: 10%; }
+.p-rail .bar, .p-rail .page { left: 10%; }
+.p-compact .bar { left: 0; height: 8px; }
+.p-compact .page { left: 0; top: 8px; }
+.p-sidebar .bar { display: none; }
+.p-sidebar .page { left: 29%; right: 4px; top: 4px; bottom: 4px; border-radius: 4px; }
+.p-sidebar .side { background: transparent; }
+.lb-preset-pic.p-sidebar { background: color-mix(in srgb, var(--lens-fg) 7%, var(--lens-bg-base)); }
+.lb-preset-pic::after { content: ""; position: absolute; left: 4%; top: 4px; width: 16%; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--lens-fg) 30%, transparent); }
+.lb-preset-pic.p-top::after, .lb-preset-pic.p-compact::after { display: none; }
+.lb-preset-pic.p-rail::after { width: 4%; left: 3%; }
+.lb-layout-custom { margin: 0; }
+.lb-make-toggle small { font-size: 11px; }
+.lb-advanced { padding-left: 10px; border-left: 2px solid var(--lens-border); }
+.lb-make-head { margin-top: 2px; }
+
+/* ---------- Make it yours › New tab ---------- */
+.lb-newtab-prefs { display: grid; gap: 8px; }
+.lb-sections { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.lb-section-row { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 4px; border-radius: 8px; }
+.lb-section-row:hover { background: var(--lens-bg-hover); }
+.lb-section-row.is-off .lb-section-name { color: var(--lens-fg-muted); }
+.lb-section-name { flex: 1; min-width: 0; display: grid; font-size: 12.5px; color: var(--lens-fg); }
+.lb-section-name small { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lb-note-tints { display: flex; gap: 6px; }
+.lb-note-tint { all: unset; width: 20px; height: 20px; border-radius: 999px; border: 1px solid var(--lens-border-strong); background: var(--nt-tint); cursor: default; }
+.lb-note-tint[aria-checked="true"] { box-shadow: 0 0 0 2px var(--lens-bg-base), 0 0 0 3px var(--lens-accent-ui); }
+.lb-note-tint:focus-visible { box-shadow: 0 0 0 1px var(--lens-focus-ring); }
+
+/* Note tints: soft, matte washes over the page colour (no glow). Shared by the swatches and the note. */
+.t-plain { --nt-tint: var(--lens-bg-elevated); }
+.t-yellow { --nt-tint: color-mix(in srgb, #eab308 22%, var(--lens-bg-elevated)); }
+.t-green { --nt-tint: color-mix(in srgb, #22c55e 18%, var(--lens-bg-elevated)); }
+.t-blue { --nt-tint: color-mix(in srgb, #3b82f6 20%, var(--lens-bg-elevated)); }
+.t-pink { --nt-tint: color-mix(in srgb, #ec4899 18%, var(--lens-bg-elevated)); }
+.t-violet { --nt-tint: color-mix(in srgb, #8b5cf6 20%, var(--lens-bg-elevated)); }
+
+/* ---------- New tab: width, place, mark, tiles ---------- */
+.lb-start.lb-newtab.nt-w-narrow { grid-template-columns: minmax(0, 600px); }
+.lb-start.lb-newtab.nt-w-wide { grid-template-columns: minmax(0, 1040px); }
+.lb-newtab.nt-w-wide .lb-tiles { max-width: none; }
+.lb-start.lb-newtab.nt-a-center { place-content: center; }
+.lb-newtab.nt-mark-set .lb-mark-logo { width: min(var(--nt-mark), 26vh); }
+.lb-newtab-used.is-small .lb-tiles { grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); }
+.lb-newtab-used.is-large .lb-tiles { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
+
+/* ---------- Clock and Note ---------- */
+.lb-nt-clock { display: grid; justify-items: center; gap: 2px; text-align: center; }
+.lb-nt-time { font: 600 44px/1.05 var(--font-sans, var(--lens-font)); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; color: var(--lens-fg); }
+.lb-nt-clock.is-small .lb-nt-time { font-size: 28px; }
+.lb-nt-clock.is-large .lb-nt-time { font-size: 72px; }
+.lb-nt-suffix { margin-left: 6px; font-size: .36em; font-weight: 600; letter-spacing: .04em; color: var(--lens-fg-muted); }
+.lb-nt-date { margin: 0; font-size: 13px; color: var(--lens-fg-secondary); }
+.lb-nt-note { border-radius: 14px; border: 1px solid var(--lens-border); background: var(--nt-tint); padding: 2px; }
+.lb-nt-note-area {
+  all: unset; box-sizing: border-box; display: block; width: 100%; min-height: 76px; max-height: 240px; padding: 12px 14px;
+  resize: vertical; overflow: auto; font-size: 13.5px; line-height: 1.5; color: var(--lens-fg); white-space: pre-wrap;
+}
+.lb-nt-note-area::placeholder { color: var(--lens-fg-muted); }
+.lb-nt-note:focus-within { border-color: var(--lens-border-strong); }

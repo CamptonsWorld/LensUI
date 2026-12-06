@@ -7,6 +7,7 @@ import { sidebarPrefs } from "./tabAi";
 import { Key } from "./ApprovalCard";
 import { oops } from "./oops";
 import { TAB_STYLES, validStyle, type TabStyle } from "./tabModes";
+import { LayoutSection, NewTabSection } from "./LayoutPanel";
 import { applyTheme, BACKDROPS, matchingTheme, STOCK_THEMES, type StockTheme } from "./themes";
 
 /** hsl → #rrggbb */
@@ -128,12 +129,14 @@ export function CustomisePanel({ value, onChange }: { value: Appearance; onChang
           <span className="lb-label">New tab</span>
           <BackdropPicker value={a.backdrop ?? "halo"} onChange={(backdrop) => set({ backdrop })} />
         </div>
-        <div className="lb-make-row">
-          <span className="lb-label">Widgets</span>
-          <Toggle on={a.newtabWidgets !== false} label="Show your Dashboard widgets on the new tab page" onChange={(newtabWidgets) => set({ newtabWidgets })} />
-        </div>
+        <NewTabSection value={a} onChange={onChange} />
         <Slider label="Dither" value={a.dither} onChange={(dither) => set({ dither })} dithered />
         <Slider label="Grain" value={a.grain} onChange={(grain) => set({ grain })} />
+        <div className="lb-rule" />
+        <div className="lb-make-row lb-make-head">
+          <span className="lb-label">Layout</span>
+        </div>
+        <LayoutSection value={a} onChange={onChange} />
         <div className="lb-rule" />
         <div className="lb-make-row">
           <span className="lb-label">Tab position</span>
@@ -191,7 +194,7 @@ export function CustomisePanel({ value, onChange }: { value: Appearance; onChang
           </button>
         </footer>
       </section>
-      <p className="lb-hint">Pick a theme, then change anything: accent, backdrop, tabs, the sidebar, density and type. Don't like the dither? Slide it to 0.</p>
+      <p className="lb-hint">Pick a theme and a layout, then change anything: accent, backdrop, the new tab, tabs, the pane, density and type. Don't like the dither? Slide it to 0.</p>
     </div>
   );
 }

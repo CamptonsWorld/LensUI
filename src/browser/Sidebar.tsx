@@ -26,6 +26,14 @@ export interface ChatRef {
 interface Props {
   /** Drawn last in the top row: the window's traffic lights when the sidebar owns the corner. */
   corner?: React.ReactNode;
+  /** The address, keys and page tools at the top of the pane (Make it yours › Layout). */
+  paneTop?: { keys: React.ReactNode; address: React.ReactNode; tools: React.ReactNode; loading?: boolean; lightsStart?: boolean };
+  /** The + by Tabs opens a menu: new tab, folder, space, chat. */
+  newMenu?: boolean;
+  /** Pinned app tiles (default on). */
+  showTiles?: boolean;
+  /** The foot keys (default on). */
+  showFoot?: boolean;
   view: BrowserView;
   chats: ChatRef[];
   activeChat: string | null;
@@ -290,6 +298,8 @@ export function Sidebar(props: Props) {
   const sections = useMemo(() => tabSections(m.loose.filter(match), prefs.group, now), [m.loose, prefs.group, now, q]); // eslint-disable-line react-hooks/exhaustive-deps
   const duplicates = duplicateTabs(s).length;
   const [spaceMenu, setSpaceMenu] = useState(false);
+  const [plusMenu, setPlusMenu] = useState(false);
+  const top = props.paneTop;
   const storeBadges = useStoreBadges();
 
   const layoutKey = [...m.pinned, ...m.folders.flatMap((f) => [{ id: `${f.folder.id}:${f.folder.collapsed}` }, ...f.tabs]), ...m.loose].map((t) => t.id).join(",") + `|${prefs.group}|${q}`;
@@ -370,8 +380,10 @@ export function Sidebar(props: Props) {
   // ---- The left pane: everything lives here (no pane on the right) ----
   return (
     <nav className="lb-side is-home" aria-label="Tabs and spaces">
-      <div className="lb-side-top" data-tauri-drag-region>
-        <div className="lb-hspace-wrap">
+      <div className={`lb-side-top${top ? " has-keys" : ""}`} data-tauri-drag-region>
+        {top?.lightsStart ? props.corner : null}
+        {top ? <button data-weight="medium" className="lb-icon-btn" aria-label="Hide sidebar" onClick={p.onCollapse}><PanelLeft size={16} /></button> : null}
+        <div className={`lb-hspace-wrap${top && s.spaces.length < 2 ? " is-gone" : ""}`}>
           {/* Just the Lens mark (2026-12-05, Campton: the top left should say nothing, never another
               browser's name). With two spaces a chevron opens the switcher, which names them. */}
           <button data-weight="medium" className={`lb-space-btn lb-hspace${s.spaces.length > 1 ? "" : " is-solo"}`} aria-label={`Space: ${spaceLabel(space?.name)}. Switch space`} aria-haspopup="menu" aria-expanded={spaceMenu} onClick={() => setSpaceMenu((o) => !o)}>
@@ -401,9 +413,21 @@ export function Sidebar(props: Props) {
             </div>
           ) : null}
         </div>
-        <button data-weight="medium" className="lb-icon-btn lb-push" aria-label="Hide sidebar" onClick={p.onCollapse}><PanelLeft size={16} /></button>
-        {props.corner}
+        {top ? (
+          <span className="lb-side-keys lb-push">{top.keys}</span>
+        ) : (
+          <button data-weight="medium" className="lb-icon-btn lb-push" aria-label="Hide sidebar" onClick={p.onCollapse}><PanelLeft size={16} /></button>
+        )}
+        {top?.lightsStart ? null : props.corner}
       </div>
+      {top ? (
+        // The address lives here, under the keys; page tools (zoom, reader...) only while they apply.
+        <div className="lb-side-addr">
+          {top.address}
+          {top.loading ? <span className="lb-loadbar" role="status" aria-label="Loading page" /> : null}
+          <div className="lb-side-tools">{top.tools}</div>
+        </div>
+      ) : null}
 
       {props.settings && !props.sheet ? (
         // Settings: the pane slides from your tabs into its sections, the page area shows the open
@@ -429,14 +453,19 @@ export function Sidebar(props: Props) {
         </div>
       ) : (
         <>
-          {props.searchBox ?? (
-            <button data-weight="medium" className="lb-hsearch" onClick={p.onSearch}>
-              <Search size={14} aria-hidden />
-              <span>Search anything</span>
-              <kbd className="lb-kbd lb-push">Ctrl L</kbd>
-            </button>
+          {/* With the address in the pane, it stands in for Search anything. */}
+          {top ? null : (
+            <>
+            {props.searchBox ?? (
+              <button data-weight="medium" className="lb-hsearch" onClick={p.onSearch}>
+                <Search size={14} aria-hidden />
+                <span>Search anything</span>
+                <kbd className="lb-kbd lb-push">Ctrl L</kbd>
+              </button>
+            )}
+            </>
           )}
-          {m.pinned.length || pins.length ? (
+          {props.showTiles !== false && (m.pinned.length || pins.length) ? (
             <div className="lb-htiles" aria-label="Apps and pinned">
               {m.pinned.map((t) => (
                 <Tile key={t.id} url={t.url} title={t.title} label={tileLabel(tabLabel(t))} active={t.id === s.activeTab} onClick={() => p.onActivate(t.id)} onAux={() => p.onClose(t.id)} />
@@ -479,7 +508,21 @@ export function Sidebar(props: Props) {
                 <button data-weight="medium" className={`lb-icon-btn sm${findOpen ? " is-on" : ""}`} aria-label="Find and tidy tabs" aria-pressed={findOpen} onClick={() => { props.onClosePanel?.(); setFindOpen((o) => !o); requestAnimationFrame(() => findRef.current?.focus()); }}><ListFilter size={13} /></button>
                 <button data-weight="medium" className="lb-icon-btn sm" aria-label="New folder" onClick={props.onNewFolder}><FolderPlus size={13} /></button>
                 <button data-weight="medium" className={`lb-icon-btn sm${props.panel === "bookmarks" || props.panel === "history" || props.panel === "notes" ? " is-on" : ""}`} aria-label="Library: bookmarks, history and notes" onClick={() => props.onPanel?.("bookmarks")}><Briefcase size={13} /></button>
-                <button data-weight="medium" className="lb-icon-btn sm" aria-label="New tab" onClick={p.onNewTab}><Plus size={14} /></button>
+                {props.newMenu ? (
+                  <span className="lb-plus-wrap">
+                    <button data-weight="medium" className={`lb-icon-btn sm${plusMenu ? " is-on" : ""}`} aria-label="New" aria-haspopup="menu" aria-expanded={plusMenu} onClick={() => setPlusMenu((o) => !o)}><Plus size={14} /></button>
+                    {plusMenu ? (
+                      <div className="lb-space-menu lb-plus-menu" role="menu" aria-label="New" onKeyDown={(e) => e.key === "Escape" && setPlusMenu(false)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setPlusMenu(false); }}>
+                        <button data-weight="light" role="menuitem" autoFocus onClick={() => { setPlusMenu(false); p.onNewTab(); }}><Plus size={13} /> New tab <kbd className="lb-kbd lb-push">Ctrl T</kbd></button>
+                        <button data-weight="light" role="menuitem" onClick={() => { setPlusMenu(false); props.onNewFolder(); }}><FolderPlus size={13} /> New folder</button>
+                        <button data-weight="light" role="menuitem" onClick={() => { setPlusMenu(false); p.onNewSpace(); }}><Columns2 size={13} /> New space</button>
+                        {props.ai && props.onNewChat ? <button data-weight="light" role="menuitem" onClick={() => { setPlusMenu(false); props.onNewChat!(); }}><SquarePen size={13} /> New chat with Lens</button> : null}
+                      </div>
+                    ) : null}
+                  </span>
+                ) : (
+                  <button data-weight="medium" className="lb-icon-btn sm" aria-label="New tab" onClick={p.onNewTab}><Plus size={14} /></button>
+                )}
               </div>
               {libOpen && props.sheet ? (
                 // The Library slides down right under its button, above your tabs; the same button
@@ -568,6 +611,7 @@ export function Sidebar(props: Props) {
       {/* The foot, like a signed-in browser's corner (2026-12-04, Campton): you (your spaces), home,
           the Lens Store and settings. Downloads appears only while something is downloading or a
           finished file hasn't been looked at yet. */}
+      {props.showFoot === false ? null : (
       <div className="lb-side-foot lb-hfoot">
         <FootBtn label={`You and your space: ${spaceLabel(space?.name)}`} on={props.onProfile ? props.settings === "you" : spaceMenu} onClick={props.onProfile ?? (() => setSpaceMenu((o) => !o))}><CircleUserRound size={17} /></FootBtn>
         <FootBtn label="Start page" on={!!props.atStart} onClick={props.onHome ?? p.onNewTab}><House size={16} />{props.atStart ? <span className="lb-tab-mark is-foot" aria-hidden /> : null}</FootBtn>
@@ -580,6 +624,7 @@ export function Sidebar(props: Props) {
         ) : null}
         {p.onSettings ? <FootBtn label="Browser settings" push on={!!props.settings && props.settings !== "you"} onClick={p.onSettings}><Settings size={16} /></FootBtn> : null}
       </div>
+      )}
     </nav>
   );
 }

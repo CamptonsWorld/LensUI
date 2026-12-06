@@ -664,3 +664,28 @@ fn imported_tabs_are_not_archived_on_arrival() {
     s.activate(&id, 10).unwrap();
     assert!(s.tab(&id).unwrap().archived_ms.is_none());
 }
+
+#[test]
+fn layout_and_new_tab_default_to_todays_look_and_clean_odd_values() {
+    let d = super::model::Appearance::default();
+    assert_eq!(d.layout.preset, "lens");
+    assert!(!d.layout.address_in_sidebar && !d.layout.page_frame);
+    assert_eq!(d.newtab.order.len(), 7);
+    let old: super::model::Appearance = serde_json::from_str(r#"{"scheme":"dark"}"#).unwrap();
+    assert_eq!(old.layout, super::model::LayoutPrefs::default());
+    let mut s = super::model::BrowserState::default();
+    s.settings.appearance.layout.preset = "bogus".into();
+    s.settings.appearance.layout.frame_gap = 99;
+    s.settings.appearance.layout.lights = "middle".into();
+    s.settings.appearance.newtab.order = vec!["clock".into(), "clock".into(), "nope".into(), "used".into()];
+    s.settings.appearance.newtab.tiles = 99;
+    s.settings.appearance.newtab.note_tint = "neon".into();
+    s.repair();
+    let a = &s.settings.appearance;
+    assert_eq!(a.layout.preset, "lens");
+    assert_eq!(a.layout.frame_gap, super::model::FRAME_PX_MAX);
+    assert_eq!(a.layout.lights, "end");
+    assert_eq!(a.newtab.order, vec!["clock".to_string(), "used".to_string()]);
+    assert_eq!(a.newtab.tiles, 16);
+    assert_eq!(a.newtab.note_tint, "yellow");
+}

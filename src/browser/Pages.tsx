@@ -16,6 +16,8 @@ import "./newTab.css";
 import { Avatar, SiteIcon } from "./Sidebar";
 import { LensLogo } from "./LensLogo";
 import { backdropCss } from "./themes";
+import { newTabOf, type NewTabPrefs, type SectionId } from "./newTabPrefs";
+import { ClockWidget, NoteWidget } from "./NewTabWidgets";
 
 interface StartProps {
   history: HistoryEntry[];
@@ -38,6 +40,10 @@ interface StartProps {
   onUnhideAll?(): void;
   /** The search box (SearchBox.tsx, the address bar's brain). Without it, a plain box. */
   searchBox?: React.ReactNode;
+  /** Sections, order and looks (Appearance.newtab, newTabPrefs.ts). Missing = the usual page. */
+  prefs?: NewTabPrefs;
+  /** A fixed note for screenshots and tests. */
+  noteSeed?: string;
 }
 
 // The Dashboard's Widgets lane, loaded only when a new-tab page shows it.
@@ -71,25 +77,31 @@ export function LensBrand({ title = "Lens Browser", size = 104, wordmark = false
   );
 }
 
-/** The new-tab page, one calm dashboard: the mark, the search, the sites you use most (visits and
- *  bookmarks in one row), the Dashboard's widgets, and a quiet way back to what you just closed. */
+/** The new-tab page, one calm dashboard: the mark, the search, a clock and a note, the sites you use
+ *  most (visits and bookmarks in one row), a quiet way back to what you just closed, and the
+ *  Dashboard's widgets. Every section can be hidden or moved (Appearance.newtab). */
 export function StartPage(p: StartProps) {
-  const sites = mostUsed(p.history, p.bookmarks, p.hidden ?? [], 8);
+  const n = p.prefs ?? newTabOf({ newtabWidgets: p.widgets });
+  const sites = mostUsed(p.history, p.bookmarks, p.hidden ?? [], n.tiles);
   const hiddenCount = p.hidden?.length ?? 0;
   const closed = [...p.closed].reverse().slice(0, 3);
   const empty = sites.length === 0;
   const showHidden = hiddenCount > 0 && p.onUnhideAll ? (
     <button data-weight="light" className="lb-chip" onClick={p.onUnhideAll}><Eye size={12} /> Show {hiddenCount} hidden</button>
   ) : null;
-  return (
-    <div className="lb-start lb-newtab lb-glow" role="region" aria-label="New tab" style={{ "--lb-backdrop": backdropCss(p.backdrop) } as React.CSSProperties} data-backdrop={p.backdrop ?? "halo"}>
-      <div className="lb-newtab-col">
-        <header className="lb-newtab-hero">
-          <LensBrand size={160} />
-          {p.searchBox ?? <NewTabSearch onGo={p.onGo} />}
-        </header>
-
-        {empty ? (
+  const order = p.widgets === false ? n.order.filter((x) => x !== "widgets") : n.order;
+  const part = (id: SectionId): React.ReactNode => {
+    switch (id) {
+      case "mark":
+        return <LensBrand size={160} />;
+      case "search":
+        return p.searchBox ?? <NewTabSearch onGo={p.onGo} />;
+      case "clock":
+        return <ClockWidget prefs={n} now={p.now} />;
+      case "note":
+        return <NoteWidget prefs={n} seed={p.noteSeed} />;
+      case "used":
+        return empty ? (
           <div className="lb-newtab-empty">
             <p>Your most used sites will gather here as you browse.</p>
             <div className="lb-newtab-empty-actions">
@@ -98,7 +110,7 @@ export function StartPage(p: StartProps) {
             </div>
           </div>
         ) : (
-          <section aria-label="Most used" className="lb-newtab-used">
+          <section aria-label="Most used" className={`lb-newtab-used is-${n.tileSize}`}>
             <div className="lb-head">
               <span>Most used</span>
               <span className="lb-head-right lb-newtab-head-tools">
@@ -110,7 +122,7 @@ export function StartPage(p: StartProps) {
               {sites.map((s) => (
                 <li key={s.key} className="lb-tile-wrap">
                   <button data-weight="heavy" className="lb-tile" onClick={() => p.onGo(s.url)} aria-label={s.visits ? `${s.name}, visited ${s.visits} times` : s.name}>
-                    <SiteIcon url={s.url} title={s.name} size={26} />
+                    <SiteIcon url={s.url} title={s.name} size={n.tileSize === "small" ? 20 : n.tileSize === "large" ? 32 : 26} />
                     <span className="lb-tile-name">{s.name}</span>
                   </button>
                   {p.onHide ? (
@@ -122,9 +134,9 @@ export function StartPage(p: StartProps) {
               ))}
             </ul>
           </section>
-        )}
-
-        {closed.length ? (
+        );
+      case "closed":
+        return closed.length ? (
           <div className="lb-newtab-reopen" role="group" aria-label="Recently closed">
             <button data-weight="light" className="lb-chip lb-reopen-last" onClick={p.onReopen}>
               <Undo2 size={12} /> Reopen <span className="lb-reopen-title">{closed[0].tab.title || hostOf(closed[0].tab.url)}</span>
@@ -136,16 +148,40 @@ export function StartPage(p: StartProps) {
               </button>
             ))}
           </div>
-        ) : null}
-
-        {p.widgets ? (
+        ) : null;
+      case "widgets":
+        return (
           <section aria-label="Widgets" className="lb-newtab-widgets">
             <div className="lb-head"><span>Widgets</span><span className="lb-head-right lb-newtab-head-note">Same as your Dashboard</span></div>
             <Suspense fallback={null}>
               <WidgetsLaneLazy listen={listenWidgets} />
             </Suspense>
           </section>
-        ) : null}
+        );
+    }
+  };
+  // The mark and the search, when they sit together, share the hero as they always have.
+  const groups: SectionId[][] = [];
+  for (const id of order) {
+    const last = groups[groups.length - 1];
+    const hero = id === "mark" || id === "search";
+    if (hero && last && (last[0] === "mark" || last[0] === "search") && last.length < 2) last.push(id);
+    else groups.push([id]);
+  }
+  const style = {
+    "--lb-backdrop": backdropCss(p.backdrop),
+    ...(n.markSize !== 160 ? { "--nt-mark": `${n.markSize}px` } : {}),
+  } as React.CSSProperties;
+  return (
+    <div className={`lb-start lb-newtab lb-glow nt-w-${n.width} nt-a-${n.align}${n.markSize !== 160 ? " nt-mark-set" : ""}`} role="region" aria-label="New tab" style={style} data-backdrop={p.backdrop ?? "halo"}>
+      <div className="lb-newtab-col">
+        {groups.map((g) =>
+          g[0] === "mark" || g[0] === "search" ? (
+            <header key={g.join("-")} className="lb-newtab-hero">{g.map((id) => <React.Fragment key={id}>{part(id)}</React.Fragment>)}</header>
+          ) : (
+            <React.Fragment key={g[0]}>{part(g[0])}</React.Fragment>
+          ),
+        )}
       </div>
     </div>
   );

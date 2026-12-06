@@ -26,6 +26,8 @@ import { clampRatio, pairFor, splitOf, splitRects, type Rect } from "./split";
 import { TabStrip } from "./TabStrip";
 import { BrowserSetup, type SetupSeed } from "./BrowserSetup";
 import { cssVars, geometry, validStyle } from "./tabModes";
+import { addressInPane, frameBox, frameVars, layoutOf } from "./layout";
+import { newTabOf } from "./newTabPrefs";
 import { askFor, lateFor, PermissionBar, PermissionTimedOut, SiteStrip } from "./SitePermissions";
 import { AgentPanel, type AgentSeed, type QuickAsk } from "./AgentPanel";
 import { AiPanel } from "./AiPanel";
@@ -45,6 +47,7 @@ import { loadChats, newChatId, saveChats, upsertChat, type StoredChat } from "./
 import "./Browser.css";
 import "./frameLook.css";
 import "./bolder.css";
+import "./layout.css";
 import { HoverTips } from "./HoverTips";
 import { TabMenu, type MenuAction, type MenuTarget } from "./TabMenu";
 import { dragToMove } from "./dragToMove";
@@ -91,6 +94,8 @@ export interface BrowserInitial {
   /** Parity: toolbar state (back/forward, loading, a load error) the live app reads from the page. */
   nav?: Partial<NavState>;
   /** Parity: show the new-tab page. */
+  /** A fixed new-tab note (parity screenshots). */
+  noteSeed?: string;
   start?: boolean;
   /** Parity: a permission request that timed out unanswered. */
   late?: PermissionAsk[];
@@ -388,6 +393,10 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // applied from its Apply button (Summarise changes nothing, it opens the Ask panel).
   const sidePrefs = sidebarPrefs(appearance.sidebar, DEFAULT_SIDEBAR, SIDEBAR_WIDTH);
   const horizontal = appearance.tabsLayout === "horizontal";
+  // Layout parts (layout.ts): the page frame and the address in the pane.
+  const lay = layoutOf(appearance);
+  const frame = frameBox(lay);
+  const frameInset = frame?.inset ?? 0;
   const inSettings = !!settingsAt;
   // Settings' sections sit in the left pane when it shows in full; otherwise the page lists them itself.
   const sideNav = sideOpen && !horizontal && sidePrefs.mode === "full";
@@ -548,21 +557,25 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     if (!live || !pageRef.current) return;
     const el = pageRef.current;
     const send = () => {
+      // A framed page: the native page sits inside the frame's border and clear of its corners.
+      const k = frameInset;
       const r = el.getBoundingClientRect();
-      setArea({ x: r.left, y: r.top, w: r.width, h: r.height });
-      void setViewport(r.left, r.top, r.width, r.height).catch(quiet);
+      const b = { x: r.left + k, y: r.top + k, w: Math.max(1, r.width - 2 * k), h: Math.max(1, r.height - 2 * k) };
+      setArea(b);
+      void setViewport(b.x, b.y, b.w, b.h).catch(quiet);
     };
     const ro = new ResizeObserver(send);
     ro.observe(el);
     send();
     return () => ro.disconnect();
-  }, [live, sideSheet, sideOpen, find, view?.glance, appearance.tabsLayout, appearance.tabStyle, appearance.density, glanceSummary, sidePrefs.side, sidePrefs.mode, sidePrefs.width]);
+  }, [live, sideSheet, sideOpen, find, view?.glance, appearance.tabsLayout, appearance.tabStyle, appearance.density, glanceSummary, sidePrefs.side, sidePrefs.mode, sidePrefs.width, frameInset, lay.addressInSidebar, appearance.tabRow, appearance.tabRowAbove]);
 
   useLayoutEffect(() => {
     if (live || !pageRef.current) return;
+    const k = frameInset;
     const r = pageRef.current.getBoundingClientRect();
-    setArea({ x: r.left, y: r.top, w: r.width, h: r.height });
-  }, [live, sideSheet, sideOpen]);
+    setArea({ x: r.left + k, y: r.top + k, w: Math.max(1, r.width - 2 * k), h: Math.max(1, r.height - 2 * k) });
+  }, [live, sideSheet, sideOpen, frameInset, lay.addressInSidebar]);
 
   // The shield's count, while a page is showing.
   useEffect(() => {
@@ -1152,9 +1165,12 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     ...(TYPEFACES[appearance.typeface] ? { "--lens-font": TYPEFACES[appearance.typeface] } : {}),
     "--lb-side": `${sidePrefs.mode === "stack" ? 56 : sidePrefs.width}px`,
     ...cssVars(geo),
+    ...frameVars(lay),
   } as React.CSSProperties;
+  // The address, keys and window buttons at the top of the left pane (no top row while it's open).
+  const inPane = addressInPane(appearance, { sideOpen, horizontal, stack: sidePrefs.mode === "stack" });
   // The window frame: Lens's traffic lights at the start of whichever row owns the top-left corner.
-  const host = buttonsHost({ frame: frameOf(appearance), sideOpen, horizontal, sideMode: sidePrefs.mode, side: sidePrefs.side, firstRow: geo.rows[0] });
+  const host = buttonsHost({ frame: frameOf(appearance), sideOpen, horizontal, sideMode: sidePrefs.mode, side: sidePrefs.side, firstRow: geo.rows[0], paneTop: inPane });
   const winButtons = <WindowButtons styleVariant={config?.windowControls?.style} order={config?.windowControls?.order} />;
   const corner = (where: typeof host) => (host === where ? winButtons : null);
   const sleeping = s.tabs.filter((t) => t.life === "sleeping" && !t.archivedMs).length;
@@ -1207,13 +1223,68 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           }}
         />
       ) : null}
-      {!editing && tab && !blankAddr ? (
+      {!editing && tab && !blankAddr && lay.showBookmark ? (
         <button data-weight="medium" className={`lb-icon-btn sm${view.bookmarked ? " is-on" : ""}`} aria-label={view.bookmarked ? "Remove bookmark" : "Bookmark"} onClick={() => combo("ctrl+d")}>
           <Star size={14} fill={view.bookmarked ? "currentColor" : "none"} />
         </button>
       ) : null}
       <SuggestList omni={omni} id="lb-suggest" />
     </div>
+  );
+
+  // Back, forward and reload, each one its own switch (Make it yours › Layout › Advanced).
+  const navKeys = (
+    <>
+      {lay.showBack ? <button data-weight="medium" className="lb-icon-btn" aria-label="Back" disabled={!nav.canBack} onClick={() => combo("alt+left")}><ArrowLeft size={16} /></button> : null}
+      {lay.showForward ? <button data-weight="medium" className="lb-icon-btn" aria-label="Forward" disabled={!nav.canForward} onClick={() => combo("alt+right")}><ArrowRight size={16} /></button> : null}
+      {!lay.showReload ? null : nav.loading ? (
+        <button data-weight="medium" className="lb-icon-btn" aria-label="Stop loading" onClick={() => combo("esc")}><X size={15} /></button>
+      ) : (
+        <button data-weight="medium" className="lb-icon-btn" aria-label="Reload" disabled={!tab} onClick={reload}><RotateCw size={15} /></button>
+      )}
+    </>
+  );
+  // Zoom, downloads, split, reader, picture in picture and approvals: only while they apply.
+  const extras = (
+    <>
+      {Math.abs(zoom - 1) > 0.01 ? (
+        <span className="lb-zoom" role="group" aria-label="Zoom">
+          <button data-weight="medium" className="lb-icon-btn sm" aria-label="Zoom out" onClick={() => zoomTo(zoomStep(zoom, -1))}><Minus size={12} /></button>
+          <button data-weight="medium" className="lb-zoom-val lb-mono" aria-label={`Zoom ${zoomPct}%. Reset to 100%`} onClick={() => zoomTo(1)}>{zoomPct}%</button>
+          <button data-weight="medium" className="lb-icon-btn sm" aria-label="Zoom in" onClick={() => zoomTo(zoomStep(zoom, 1))}><Plus size={12} /></button>
+        </span>
+      ) : null}
+      {downloads.length ? (
+        <button data-weight="medium" className={`lb-icon-btn lb-tray${panel === "downloads" ? " is-on" : ""}`} aria-label={running ? `Downloads: ${running} running` : "Downloads"} onClick={() => setPanel(panel === "downloads" ? null : "downloads")}>
+          <Download size={15} />
+          {running ? <span className="lb-tray-n" aria-hidden>{running}</span> : null}
+        </button>
+      ) : null}
+      {tab && shownSplit ? (
+        <SplitPill
+          split={shownSplit}
+          tabs={s.tabs}
+          active={tab.id}
+          onActivate={(id) => void apply(tabActivate(id))}
+          onSwap={() => void apply(splitCmd("swap", { tab: tab.id }))}
+          onClose={() => void apply(splitCmd("close", { tab: tab.id }))}
+        />
+      ) : null}
+      {tab && !showStart && lay.showReader ? (
+        <button data-weight="medium" className={`lb-icon-btn${reader ? " is-on" : ""}`} aria-label={reader ? "Close reader view" : "Reader view"} aria-pressed={!!reader} onClick={() => void toggleReader()}>
+          <BookOpen size={15} />
+        </button>
+      ) : null}
+      {/* Only while the page has a video (2026-12-05, Campton: no picture-in-picture key otherwise). */}
+      {nav.hasVideo ? (
+        <button data-weight="medium" className="lb-icon-btn" aria-label="Picture in picture" onClick={() => void pip().then((ok) => { if (!ok) flash("This page doesn't allow picture in picture"); }).catch(oops("start picture in picture"))}><PictureInPicture2 size={15} /></button>
+      ) : null}
+      {aiOn && awaiting ? (
+        <button data-weight="medium" className="lb-approve-pill" onClick={() => { setPanel(null); openChat(Object.entries(awaitingBy).find(([, n]) => n > 0)?.[0]); }}>
+          <Sparkles size={12} /> Approve {awaiting} action{awaiting > 1 ? "s" : ""} <Key k="Ctrl J" />
+        </button>
+      ) : null}
+    </>
   );
 
   const strip = horizontal || tabRow ? (
@@ -1324,7 +1395,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     <div
       ref={rootRef}
       data-guide-id="browser"
-      className={`lb-root${sideOpen && !horizontal ? "" : " no-side"} lb-${appearance.density}${appearance.scheme === "auto" ? "" : ` lb-scheme-${appearance.scheme}`}${sidePrefs.side === "right" ? " lb-side-right" : ""}${sidePrefs.mode === "stack" ? " lb-side-stack" : ""}${appearance.tabTint ? " lb-tint" : ""}`}
+      className={`lb-root${sideOpen && !horizontal ? "" : " no-side"} lb-${appearance.density}${appearance.scheme === "auto" ? "" : ` lb-scheme-${appearance.scheme}`}${sidePrefs.side === "right" ? " lb-side-right" : ""}${sidePrefs.mode === "stack" ? " lb-side-stack" : ""}${appearance.tabTint ? " lb-tint" : ""}${frame ? " lb-framed" : ""}${inPane ? " lb-pane-top" : ""}`}
       style={rootStyle}
       data-lb-scheme={appearance.scheme}
       onContextMenu={openMenu}
@@ -1334,6 +1405,10 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       {(sideOpen || peek) && !horizontal ? peekWrap(
         <Sidebar
           corner={corner("side")}
+          paneTop={inPane ? { keys: navKeys, address: addressBox, tools: extras, loading: nav.loading, lightsStart: lay.lights === "start" } : undefined}
+          newMenu={lay.newMenu}
+          showTiles={lay.showTiles}
+          showFoot={lay.showFoot}
           view={view}
           chats={aiOn ? chats : []}
           activeChat={inChat ? chatView : null}
@@ -1428,65 +1503,26 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         />
       ) : null}
 
-      <main className="lb-main">
+      {/* Framed, the gap around the page drags the window like the top row does. */}
+      <main className="lb-main" data-tauri-drag-region={frame ? true : undefined}>
         {(horizontal || tabRow) && geo.rows[0] === "strip" ? strip : null}
+        {inPane ? null : (
         <header className={`lb-top lb-top-${geo.mode}`} data-tauri-drag-region>
           {sideOpen && !horizontal ? null : (
             <button data-weight="medium" className="lb-icon-btn" aria-label="Show sidebar" onPointerEnter={() => { if (!horizontal) peekSoon(); }} onPointerLeave={peekCancel} onClick={() => { peekEnd(); setSideOpen(true); if (horizontal) saveSettings({ appearance: { ...appearance, tabsLayout: "vertical" } }); }}>
               <PanelLeft size={16} />
             </button>
           )}
-          <button data-weight="medium" className="lb-icon-btn" aria-label="Back" disabled={!nav.canBack} onClick={() => combo("alt+left")}><ArrowLeft size={16} /></button>
-          <button data-weight="medium" className="lb-icon-btn" aria-label="Forward" disabled={!nav.canForward} onClick={() => combo("alt+right")}><ArrowRight size={16} /></button>
-          {nav.loading ? (
-            <button data-weight="medium" className="lb-icon-btn" aria-label="Stop loading" onClick={() => combo("esc")}><X size={15} /></button>
-          ) : (
-            <button data-weight="medium" className="lb-icon-btn" aria-label="Reload" disabled={!tab} onClick={reload}><RotateCw size={15} /></button>
-          )}
+          {navKeys}
 
           {geo.merged ? null : addressBox}
           {geo.inline ? strip : null}
 
-          {Math.abs(zoom - 1) > 0.01 ? (
-            <span className="lb-zoom" role="group" aria-label="Zoom">
-              <button data-weight="medium" className="lb-icon-btn sm" aria-label="Zoom out" onClick={() => zoomTo(zoomStep(zoom, -1))}><Minus size={12} /></button>
-              <button data-weight="medium" className="lb-zoom-val lb-mono" aria-label={`Zoom ${zoomPct}%. Reset to 100%`} onClick={() => zoomTo(1)}>{zoomPct}%</button>
-              <button data-weight="medium" className="lb-icon-btn sm" aria-label="Zoom in" onClick={() => zoomTo(zoomStep(zoom, 1))}><Plus size={12} /></button>
-            </span>
-          ) : null}
-          {downloads.length ? (
-            <button data-weight="medium" className={`lb-icon-btn lb-tray${panel === "downloads" ? " is-on" : ""}`} aria-label={running ? `Downloads: ${running} running` : "Downloads"} onClick={() => setPanel(panel === "downloads" ? null : "downloads")}>
-              <Download size={15} />
-              {running ? <span className="lb-tray-n" aria-hidden>{running}</span> : null}
-            </button>
-          ) : null}
-          {tab && shownSplit ? (
-            <SplitPill
-              split={shownSplit}
-              tabs={s.tabs}
-              active={tab.id}
-              onActivate={(id) => void apply(tabActivate(id))}
-              onSwap={() => void apply(splitCmd("swap", { tab: tab.id }))}
-              onClose={() => void apply(splitCmd("close", { tab: tab.id }))}
-            />
-          ) : null}
-          {tab && !showStart ? (
-            <button data-weight="medium" className={`lb-icon-btn${reader ? " is-on" : ""}`} aria-label={reader ? "Close reader view" : "Reader view"} aria-pressed={!!reader} onClick={() => void toggleReader()}>
-              <BookOpen size={15} />
-            </button>
-          ) : null}
-          {/* Only while the page has a video (2026-12-05, Campton: no picture-in-picture key otherwise). */}
-          {nav.hasVideo ? (
-            <button data-weight="medium" className="lb-icon-btn" aria-label="Picture in picture" onClick={() => void pip().then((ok) => { if (!ok) flash("This page doesn't allow picture in picture"); }).catch(oops("start picture in picture"))}><PictureInPicture2 size={15} /></button>
-          ) : null}
-          {aiOn && awaiting ? (
-            <button data-weight="medium" className="lb-approve-pill" onClick={() => { setPanel(null); openChat(Object.entries(awaitingBy).find(([, n]) => n > 0)?.[0]); }}>
-              <Sparkles size={12} /> Approve {awaiting} action{awaiting > 1 ? "s" : ""} <Key k="Ctrl J" />
-            </button>
-          ) : null}
+          {extras}
           {corner("top")}
           {nav.loading ? <span className="lb-loadbar" role="status" aria-label="Loading page" /> : null}
         </header>
+        )}
 
         {(horizontal || tabRow) && geo.rows[1] === "strip" ? strip : null}
 
@@ -1681,6 +1717,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               onHistory={() => setPanel("history")}
               backdrop={appearance.backdrop}
               widgets={appearance.newtabWidgets !== false}
+              prefs={newTabOf(appearance)}
+              noteSeed={initial?.noteSeed}
               hidden={appearance.newtabHidden}
               onHide={(key) => saveSettings({ appearance: { ...appearance, newtabHidden: [...(appearance.newtabHidden ?? []).filter((h) => h !== key), key].slice(-64) } })}
               onUnhideAll={() => saveSettings({ appearance: { ...appearance, newtabHidden: [] } })}

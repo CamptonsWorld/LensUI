@@ -17,6 +17,7 @@ import "../../../src/style/dither.css";
 import "../../../src/browser/Browser.css";
 import { DEFAULT_APPEARANCE, DEFAULT_SIDEBAR, type BrowserView, type SidebarPrefs, type Tab } from "../../../src/browser/api";
 import { propose } from "../../../src/browser/tabAi";
+import { applyPreset, PRESETS } from "../../../src/browser/layout";
 import type { AgentItem, PendingOk } from "../../../src/browser/agent";
 import { SitePage } from "./sitePage";
 import { SiteIcon } from "../../../src/browser/Sidebar";
@@ -473,6 +474,11 @@ const scenes: Record<string, BrowserInitial> = {
   "tabs-compact": { view: withAppearance({ tabsLayout: "horizontal", tabStyle: "compact" }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
   "tabs-dynamic": { view: withAppearance({ tabsLayout: "horizontal", tabStyle: "dynamic" }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
   "tabs-merged": { view: withAppearance({ tabsLayout: "horizontal", tabStyle: "merged" }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
+  // Layout presets (docs/plans/browser-layouts.md), each through applyPreset as Make it yours does it.
+  ...Object.fromEntries(PRESETS.map((p) => [`layout-${p.id}`, { view: withAppearance(applyPreset(DEFAULT_APPEARANCE, p.id, DEFAULT_SIDEBAR)), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back }])),
+  "layout-sidebar-plus": { view: withAppearance(applyPreset(DEFAULT_APPEARANCE, "sidebar", DEFAULT_SIDEBAR)), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
+  "layout-customise": { view: withAppearance({ ...applyPreset(DEFAULT_APPEARANCE, "sidebar", DEFAULT_SIDEBAR), layout: { ...applyPreset(DEFAULT_APPEARANCE, "sidebar", DEFAULT_SIDEBAR).layout, advanced: true } }), panel: "customise", chats, mockPage: <MockPage />, now: NOW, nav: back },
+  "newtab-custom": { view: withState({ closed: closedSeed }), panel: null, chats, mockPage: <MockPage />, now: NOW, start: true, history: historySeed, nav: back, noteSeed: "Call the bakery about Saturday\nRenew library books" },
   "tabs-customise": { view: withAppearance({ tabsLayout: "horizontal", tabStyle: "joined" }), panel: "customise", chats, mockPage: <MockPage />, now: NOW, nav: back },
   // ---- First-open setup, one scene per step ----
   "setup-welcome": { view: setupView, panel: null, chats: [], now: NOW, setup: { step: "welcome" } },
