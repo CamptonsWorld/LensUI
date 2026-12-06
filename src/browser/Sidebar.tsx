@@ -1,10 +1,11 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  Briefcase, ChevronDown, ChevronLeft, CircleUserRound, ChevronsLeft, ChevronsRight, ChevronUp, Columns2, Copy, Download, Folder as FolderIcon, FolderPlus, House, ListFilter, Loader2, Lock, LockOpen, MoonStar,
+  Bookmark, Briefcase, ChevronDown, History, StickyNote, ChevronLeft, CircleUserRound, ChevronsLeft, ChevronsRight, ChevronUp, Columns2, Copy, Download, Folder as FolderIcon, FolderPlus, House, ListFilter, Loader2, Lock, LockOpen, MoonStar,
   PanelLeft, Pause, PictureInPicture2, Pin, PinOff, Plus, Search, Settings, SquarePen, Store, Volume2, VolumeX, X,
 } from "lucide-react";
 import { LensCloud } from "../presence/LensCloud";
 import { LensLogo } from "./LensLogo";
+import type { You } from "./you";
 import { StoreNav } from "../store/StoreNav";
 import { useStoreBadges, type StoreSectionId } from "../store/sections";
 import { SettingsNav } from "./settings/SettingsNav";
@@ -36,6 +37,10 @@ interface Props {
   showTiles?: boolean;
   /** The foot keys (default on). */
   showFoot?: boolean;
+  /** The top left of the pane: your picture (opens the You menu) or the Lens mark. */
+  badge?: "you" | "lens";
+  /** Who you are, for that picture (src/browser/you.ts; Lens ID later). */
+  you?: You;
   view: BrowserView;
   chats: ChatRef[];
   activeChat: string | null;
@@ -125,6 +130,27 @@ export function Avatar({ url, title, size = 16 }: { url: string; title?: string;
 
 /** A tile's short name: "Lens Music" reads as "Music" under its icon. */
 const tileLabel = (t: string) => t.replace(/^Lens\s+/, "").replace(/\s*[·|–—-]\s.*$/, "");
+
+/** Your picture, or your initials, or the person icon (the You menu's button and heading). */
+export function YouPic({ you, size }: { you?: You; size: 26 | 36 }) {
+  if (you?.picture) return <img className={`lb-you-pic s-${size}`} src={you.picture} alt="" aria-hidden draggable={false} />;
+  return <span className={`lb-you-pic s-${size}${you?.initials ? "" : " is-icon"}`} aria-hidden>{you?.initials || <CircleUserRound size={size === 36 ? 20 : 16} />}</span>;
+}
+
+/** Keys in a pane menu: Escape closes it and returns to its button; Up and Down move, wrapping. */
+function menuKeys(e: React.KeyboardEvent<HTMLElement>, close: () => void, back: HTMLElement | null) {
+  if (e.key === "Escape") {
+    e.preventDefault();
+    close();
+    back?.focus();
+    return;
+  }
+  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+  e.preventDefault();
+  const items = [...e.currentTarget.querySelectorAll<HTMLElement>("[role^=menuitem]")];
+  const at = items.indexOf(document.activeElement as HTMLElement);
+  items[(at + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
+}
 
 /** The small Lens cloud, still until its row is hovered. */
 function LensMark() {
@@ -300,9 +326,11 @@ export function Sidebar(props: Props) {
   const sections = useMemo(() => tabSections(m.loose.filter(match), prefs.group, now), [m.loose, prefs.group, now, q]); // eslint-disable-line react-hooks/exhaustive-deps
   const duplicates = duplicateTabs(s).length;
   const [spaceMenu, setSpaceMenu] = useState(false);
+  const youRef = useRef<HTMLButtonElement>(null);
   const [plusMenu, setPlusMenu] = useState(false);
   const plusRef = useRef<HTMLButtonElement>(null);
   const top = props.paneTop;
+  const youBadge = props.badge !== "lens";
   const storeBadges = useStoreBadges();
 
   const layoutKey = [...m.pinned, ...m.folders.flatMap((f) => [{ id: `${f.folder.id}:${f.folder.collapsed}` }, ...f.tabs]), ...m.loose].map((t) => t.id).join(",") + `|${prefs.group}|${q}`;
@@ -386,29 +414,75 @@ export function Sidebar(props: Props) {
       <div className={`lb-side-top${top ? " has-keys" : ""}`} data-tauri-drag-region>
         {top?.lightsStart ? props.corner : null}
         {top ? <button data-weight="medium" className="lb-icon-btn" aria-label="Hide sidebar" onClick={p.onCollapse}><PanelLeft size={16} /></button> : null}
-        <div className={`lb-hspace-wrap${top && s.spaces.length < 2 ? " is-gone" : ""}`}>
-          {/* Just the Lens mark (2026-12-05, Campton: the top left should say nothing, never another
-              browser's name). With two spaces a chevron opens the switcher, which names them. */}
-          <button data-weight="medium" className={`lb-space-btn lb-hspace${s.spaces.length > 1 ? "" : " is-solo"}`} aria-label={`Space: ${spaceLabel(space?.name)}. Switch space`} aria-haspopup="menu" aria-expanded={spaceMenu} onClick={() => setSpaceMenu((o) => !o)}>
-            <LensLogo size={26} />
-            {s.spaces.length > 1 ? (
-              <>
-                <ChevronDown size={14} className={`lb-dim${spaceMenu ? " is-up" : ""}`} />
-              </>
-            ) : null}
+        <div className={`lb-hspace-wrap${top && !youBadge && s.spaces.length < 2 && props.showFoot !== false ? " is-gone" : ""}`}>
+          {/* Your picture (2026-12-05, Campton): it opens the You menu, which holds your spaces and
+              what the pane's foot used to (start page, library, store, settings). The Lens mark
+              instead when you'd rather (Make it yours › Layout); never another browser's name. */}
+          <button
+            data-weight="medium"
+            ref={youRef}
+            className={`lb-space-btn lb-hspace${youBadge ? " is-you" : ""}${youBadge || s.spaces.length > 1 ? "" : " is-solo"}`}
+            aria-label={youBadge ? `${props.you?.name ?? "You"}: your menu${props.downloadsWaiting ? `, ${props.downloadsWaiting} new downloads` : ""}` : `Space: ${spaceLabel(space?.name)}. Switch space`}
+            aria-haspopup="menu"
+            aria-expanded={spaceMenu}
+            onClick={() => setSpaceMenu((o) => !o)}
+          >
+            {youBadge ? <YouPic you={props.you} size={26} /> : <LensLogo size={26} />}
+            {youBadge && props.downloadsWaiting ? <span className="lb-you-dot" aria-hidden /> : null}
+            {youBadge || s.spaces.length > 1 ? <ChevronDown size={14} className={`lb-dim${spaceMenu ? " is-up" : ""}`} /> : null}
           </button>
           {spaceMenu ? (
-            <div className="lb-space-menu" role="menu" aria-label="Spaces" onKeyDown={(e) => e.key === "Escape" && setSpaceMenu(false)}>
-              {s.spaces.map((sp) => (
-                <button data-weight="light" key={sp.id} role="menuitemradio" aria-checked={sp.id === s.activeSpace} className={sp.id === s.activeSpace ? "is-on" : ""} onClick={() => { setSpaceMenu(false); p.onSpace(sp.id); }}>
-                  <span className="lb-tab-title">{spaceLabel(sp.name)}</span>
-                  {sp.locked ? <Lock size={12} className="lb-dim" aria-label="Locked" /> : null}
+            <div
+              className={`lb-space-menu${youBadge ? " lb-you-menu" : ""}`}
+              role="menu"
+              aria-label={youBadge ? "You" : "Spaces"}
+              onKeyDown={(e) => menuKeys(e, () => setSpaceMenu(false), youRef.current)}
+              onBlur={(e) => { if (!e.currentTarget.parentElement?.contains(e.relatedTarget as Node)) setSpaceMenu(false); }}
+            >
+              {youBadge ? (
+                <button data-weight="light" role="menuitem" className="lb-you-head" autoFocus onClick={() => { setSpaceMenu(false); props.onProfile?.(); }}>
+                  <YouPic you={props.you} size={36} />
+                  <span className="lb-you-text">
+                    <span className="lb-tab-title">{props.you?.name ?? "You"}</span>
+                    <small className="lb-dim">{s.spaces.length > 1 ? spaceLabel(space?.name) : "Your profile"}</small>
+                  </span>
                 </button>
-              ))}
+              ) : null}
+              {!youBadge || s.spaces.length > 1 ? (
+                <>
+                  {youBadge ? <div className="lb-rule" role="separator" /> : null}
+                  {s.spaces.map((sp, i) => (
+                    <button data-weight="light" key={sp.id} role="menuitemradio" aria-checked={sp.id === s.activeSpace} autoFocus={!youBadge && i === 0} className={sp.id === s.activeSpace ? "is-on" : ""} onClick={() => { setSpaceMenu(false); p.onSpace(sp.id); }}>
+                      <span className="lb-tab-title">{spaceLabel(sp.name)}</span>
+                      {sp.locked ? <Lock size={12} className="lb-dim" aria-label="Locked" /> : null}
+                    </button>
+                  ))}
+                </>
+              ) : null}
               <div className="lb-rule" role="separator" />
               <button data-weight="light" role="menuitem" onClick={() => { setSpaceMenu(false); p.onNewSpace(); }}><Plus size={13} /> New space</button>
               {p.onLock ? (
                 <button data-weight="light" role="menuitem" onClick={() => { setSpaceMenu(false); p.onLock!(); }}>{space?.locked ? <LockOpen size={13} /> : <Lock size={13} />} {space?.locked ? "Unlock this space" : "Lock this space"}</button>
+              ) : null}
+              {youBadge ? (
+                <>
+                  <div className="lb-rule" role="separator" />
+                  <button data-weight="light" role="menuitem" onClick={() => { setSpaceMenu(false); (props.onHome ?? p.onNewTab)(); }}><House size={13} /> Start page</button>
+                  {props.onPanel ? (
+                    <>
+                      <button data-weight="light" role="menuitem" onClick={() => { setSpaceMenu(false); props.onPanel!("bookmarks"); }}><Bookmark size={13} /> Bookmarks</button>
+                      <button data-weight="light" role="menuitem" onClick={() => { setSpaceMenu(false); props.onPanel!("history"); }}><History size={13} /> History</button>
+                      <button data-weight="light" role="menuitem" onClick={() => { setSpaceMenu(false); props.onPanel!("notes"); }}><StickyNote size={13} /> Notes</button>
+                      <button data-weight="light" role="menuitem" onClick={() => { setSpaceMenu(false); props.onPanel!("downloads"); }}>
+                        <Download size={13} /> Downloads
+                        {props.downloadsWaiting ? <span className="lb-hcount lb-push">{props.downloadsWaiting} new</span> : null}
+                      </button>
+                    </>
+                  ) : null}
+                  <div className="lb-rule" role="separator" />
+                  {props.onStore ? <button data-weight="light" role="menuitem" onClick={() => { setSpaceMenu(false); props.onStore!(); }}><Store size={13} /> Lens Store</button> : null}
+                  {p.onSettings ? <button data-weight="light" role="menuitem" onClick={() => { setSpaceMenu(false); p.onSettings!(); }}><Settings size={13} /> Settings</button> : null}
+                </>
               ) : null}
               {props.onPrefs ? (
                 <button data-weight="light" role="menuitem" onClick={() => { setSpaceMenu(false); props.onPrefs!({ mode: "stack" }); }}><ChevronsLeft size={13} /> Icons only</button>
@@ -515,19 +589,7 @@ export function Sidebar(props: Props) {
                   <span className="lb-plus-wrap">
                     <button data-weight="medium" ref={plusRef} className={`lb-icon-btn sm${plusMenu ? " is-on" : ""}`} aria-label="New" aria-haspopup="menu" aria-expanded={plusMenu} onClick={() => setPlusMenu((o) => !o)}><Plus size={14} /></button>
                     {plusMenu ? (
-                      <div className="lb-space-menu lb-plus-menu" role="menu" aria-label="New" onKeyDown={(e) => {
-                          if (e.key === "Escape") {
-                            setPlusMenu(false);
-                            plusRef.current?.focus();
-                            return;
-                          }
-                          // Up and Down move through the rows, wrapping at the ends.
-                          if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-                          e.preventDefault();
-                          const items = [...e.currentTarget.querySelectorAll<HTMLElement>("[role=menuitem]")];
-                          const at = items.indexOf(document.activeElement as HTMLElement);
-                          items[(at + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
-                        }} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setPlusMenu(false); }}>
+                      <div className="lb-space-menu lb-plus-menu" role="menu" aria-label="New" onKeyDown={(e) => menuKeys(e, () => setPlusMenu(false), plusRef.current)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setPlusMenu(false); }}>
                         <button data-weight="light" role="menuitem" autoFocus onClick={() => { setPlusMenu(false); p.onNewTab(); }}><Plus size={13} /> New tab <kbd className="lb-kbd lb-push">Ctrl T</kbd></button>
                         <button data-weight="light" role="menuitem" onClick={() => { setPlusMenu(false); props.onNewFolder(); }}><FolderPlus size={13} /> New folder</button>
                         <button data-weight="light" role="menuitem" onClick={() => { setPlusMenu(false); p.onNewSpace(); }}><Columns2 size={13} /> New space</button>

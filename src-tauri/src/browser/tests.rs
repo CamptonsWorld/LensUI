@@ -677,6 +677,7 @@ fn layout_and_new_tab_default_to_todays_look_and_clean_odd_values() {
     s.settings.appearance.layout.preset = "bogus".into();
     s.settings.appearance.layout.frame_gap = 99;
     s.settings.appearance.layout.lights = "middle".into();
+    s.settings.appearance.layout.badge = "hat".into();
     s.settings.appearance.newtab.order = vec!["clock".into(), "clock".into(), "nope".into(), "used".into()];
     s.settings.appearance.newtab.tiles = 99;
     s.settings.appearance.newtab.note_tint = "neon".into();
@@ -685,6 +686,8 @@ fn layout_and_new_tab_default_to_todays_look_and_clean_odd_values() {
     assert_eq!(a.layout.preset, "lens");
     assert_eq!(a.layout.frame_gap, super::model::FRAME_PX_MAX);
     assert_eq!(a.layout.lights, "end");
+    assert_eq!(a.layout.badge, "you");
+    assert!(!a.layout.show_foot, "the foot keys live in the You menu by default");
     assert_eq!(a.newtab.order, vec!["clock".to_string(), "used".to_string()]);
     assert_eq!(a.newtab.tiles, 16);
     assert_eq!(a.newtab.note_tint, "yellow");

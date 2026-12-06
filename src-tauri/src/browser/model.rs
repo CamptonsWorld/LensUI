@@ -207,6 +207,8 @@ pub struct LayoutPrefs {
     pub show_reader: bool,
     pub show_tiles: bool,
     pub show_foot: bool,
+    /// The top left of the pane: "you" (your picture, opens the You menu) or "lens" (the Lens mark).
+    pub badge: String,
     pub advanced: bool,
 }
 
@@ -226,7 +228,8 @@ impl Default for LayoutPrefs {
             show_bookmark: true,
             show_reader: true,
             show_tiles: true,
-            show_foot: true,
+            show_foot: false,
+            badge: "you".into(),
             advanced: false,
         }
     }
@@ -1626,6 +1629,9 @@ impl BrowserState {
         }
         if !["start", "end"].contains(&ly.lights.as_str()) {
             ly.lights = lyd.lights;
+        }
+        if !["you", "lens"].contains(&ly.badge.as_str()) {
+            ly.badge = lyd.badge;
         }
         ly.frame_gap = ly.frame_gap.min(FRAME_PX_MAX);
         ly.frame_radius = ly.frame_radius.min(FRAME_PX_MAX);

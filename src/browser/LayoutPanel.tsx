@@ -92,6 +92,12 @@ export function LayoutSection({ value, onChange }: { value: Appearance; onChange
           <Range label="Corners" value={l.frameRadius} min={FRAME_RADIUS.min} max={FRAME_RADIUS.max} onChange={(frameRadius) => set({ frameRadius })} />
         </>
       ) : null}
+      {vertical ? (
+        <div className="lb-make-row">
+          <span className="lb-label">Top of the pane</span>
+          <Seg label="Top of the pane" value={l.badge} onChange={(badge) => set({ badge })} options={[["you", "Your picture"], ["lens", "Lens mark"]]} />
+        </div>
+      ) : null}
       {/* A pane on the right keeps the window buttons at the window's corner, so there's no choice. */}
       {l.addressInSidebar && value.sidebar?.side !== "right" ? (
         <div className="lb-make-row">

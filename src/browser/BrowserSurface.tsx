@@ -29,6 +29,7 @@ import { cssVars, geometry, validStyle } from "./tabModes";
 import { addressInPane, frameBox, frameVars, layoutOf } from "./layout";
 import { newTabOf } from "./newTabPrefs";
 import { lookClasses, lookOf, lookVars } from "./look";
+import { youOf } from "./you";
 import { PaneGrip } from "../ui/PaneGrip";
 import { askFor, lateFor, PermissionBar, PermissionTimedOut, SiteStrip } from "./SitePermissions";
 import { AgentPanel, type AgentSeed, type QuickAsk } from "./AgentPanel";
@@ -1182,6 +1183,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const sleeping = s.tabs.filter((t) => t.life === "sleeping" && !t.archivedMs).length;
   // Now playing in the pane: any other tab making sound (a YouTube video, music), this space's first.
   const playing = s.tabs.filter((t) => t.audible && t.id !== s.activeTab);
+  const you = youOf(account);
   const audible = playing.find((t) => t.spaceId === s.activeSpace) ?? playing[0];
 
   // The address box: in the toolbar, or (merged tabs) in place of the open tab.
@@ -1428,6 +1430,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           newMenu={lay.newMenu}
           showTiles={lay.showTiles}
           showFoot={lay.showFoot}
+          badge={lay.badge}
+          you={you}
           view={view}
           chats={aiOn ? chats : []}
           activeChat={inChat ? chatView : null}

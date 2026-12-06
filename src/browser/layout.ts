@@ -28,8 +28,11 @@ export interface LayoutPrefs {
   showReader: boolean;
   /** Pinned app tiles in the pane. */
   showTiles: boolean;
-  /** The pane's foot keys (you, start page, store, settings). */
+  /** The pane's foot keys (you, start page, store, settings). Off by default: they live in the
+   *  menu under your picture at the top of the pane (2026-12-05, Campton). */
   showFoot: boolean;
+  /** The top left of the pane: your picture (opens the You menu) or the Lens mark. */
+  badge: "you" | "lens";
   /** Shows every control in Make it yours. */
   advanced: boolean;
 }
@@ -51,7 +54,8 @@ export const DEFAULT_LAYOUT: LayoutPrefs = {
   showBookmark: true,
   showReader: true,
   showTiles: true,
-  showFoot: true,
+  showFoot: false,
+  badge: "you",
   advanced: false,
 };
 
@@ -79,6 +83,7 @@ export function layoutOf(a: Pick<Appearance, "layout"> | null | undefined): Layo
     showReader: bool(l.showReader, d.showReader),
     showTiles: bool(l.showTiles, d.showTiles),
     showFoot: bool(l.showFoot, d.showFoot),
+    badge: l.badge === "lens" ? "lens" : "you",
     advanced: bool(l.advanced, d.advanced),
   };
 }

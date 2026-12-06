@@ -169,7 +169,7 @@ export function StartPage(p: StartProps) {
     else groups.push([id]);
   }
   const style = {
-    "--lb-backdrop": backdropCss(p.backdrop),
+    "--lb-backdrop": backdropCss(p.backdrop ?? "halo"),
     ...(n.markSize !== 160 ? { "--nt-mark": `${n.markSize}px` } : {}),
   } as React.CSSProperties;
   return (

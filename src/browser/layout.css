@@ -192,3 +192,19 @@
 .lb-looks-folder { justify-self: start; }
 .lb-switch-text { display: grid; } .lb-switch-text small { font-size: 11px; }
 .lb-make-toggle:has(.lb-switch-text small) { height: auto; min-height: 34px; }
+
+/* ---- Your picture at the top of the pane, and the You menu (Sidebar.tsx YouPic) ---- */
+.lb-you-pic { flex: none; display: grid; place-items: center; border-radius: 50%; object-fit: cover; overflow: hidden; background: var(--lens-bg-elevated); color: var(--lens-fg); font-weight: 650; letter-spacing: 0.01em; box-shadow: 0 0 0 1px var(--lens-border); }
+.lb-you-pic.s-26 { width: 26px; height: 26px; font-size: 11px; }
+.lb-you-pic.s-36 { width: 36px; height: 36px; font-size: 14px; }
+.lb-you-pic.is-icon { color: var(--lens-fg-muted); }
+.lb-root .lb-side.is-home .lb-hspace.is-you { position: relative; gap: 4px; padding: 4px 6px 4px 4px; }
+.lb-you-dot { position: absolute; left: 24px; top: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--lens-accent-ui); box-shadow: 0 0 0 2px var(--lb-plate, var(--lens-bg-base)); }
+.lb-you-menu { min-width: 236px; }
+.lb-side.is-home .lb-you-menu button.lb-you-head { height: auto; min-height: 48px; padding: 6px 8px; gap: 10px; }
+.lb-you-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lb-you-text .lb-tab-title { color: var(--lens-fg-strong, var(--lens-fg)); font-weight: 600; }
+.lb-you-text small { font-size: 12px; }
+.lb-you-menu .lb-hcount { font-size: 11px; }
+/* The You menu stands over your tabs: solid, so nothing shows through whatever the pack's glass. */
+.lb-you-menu { background: linear-gradient(var(--lens-bg-elevated), var(--lens-bg-elevated)), var(--lens-pack-base, var(--lens-surface-solid, #09090b)); box-shadow: 0 12px 32px rgb(0 0 0 / 0.35); }
