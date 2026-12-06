@@ -254,7 +254,7 @@ pub struct NewTabPrefs {
     pub note_tint: String,
 }
 
-pub const NEWTAB_SECTIONS: [&str; 7] = ["mark", "search", "clock", "note", "used", "closed", "widgets"];
+pub const NEWTAB_SECTIONS: [&str; 7] = ["mark", "search", "used", "closed", "clock", "note", "widgets"];
 
 impl Default for NewTabPrefs {
     fn default() -> Self {

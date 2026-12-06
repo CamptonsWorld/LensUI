@@ -8,10 +8,10 @@ export type SectionId = "mark" | "search" | "clock" | "note" | "used" | "closed"
 export const SECTIONS: { id: SectionId; label: string; line: string }[] = [
   { id: "mark", label: "Lens mark", line: "The Lens orb at the top." },
   { id: "search", label: "Search", line: "The search box." },
-  { id: "clock", label: "Clock", line: "The time, the date and a greeting." },
-  { id: "note", label: "Note", line: "A sticky note, kept on this PC." },
   { id: "used", label: "Most used", line: "The sites you visit most, and your bookmarks." },
   { id: "closed", label: "Recently closed", line: "A quick way back to what you just closed." },
+  { id: "clock", label: "Clock", line: "The time, the date and a greeting." },
+  { id: "note", label: "Note", line: "A sticky note, kept on this PC." },
   { id: "widgets", label: "Dashboard widgets", line: "The same widgets as your Dashboard." },
 ];
 
@@ -41,7 +41,8 @@ export const TILES = { min: 4, max: 16 } as const;
 export const MARK = { min: 48, max: 220 } as const;
 
 /** Clock and Note sit between the search and Most used; everything Lens showed before stays. */
-export const DEFAULT_ORDER: SectionId[] = ["mark", "search", "clock", "note", "used", "closed", "widgets"];
+// Campton 2026-12-05: Clock, Note and the widgets sit below the shortcuts (Most used, Recently closed).
+export const DEFAULT_ORDER: SectionId[] = ["mark", "search", "used", "closed", "clock", "note", "widgets"];
 
 export const DEFAULT_NEWTAB: NewTabPrefs = {
   order: DEFAULT_ORDER,
