@@ -481,6 +481,8 @@ const scenes: Record<string, BrowserInitial> = {
   "launcher": { view: withAppearance({ ...DEFAULT_APPEARANCE, tabsLayout: "horizontal", tabStyle: "curved" }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
   "you-menu": { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, account: { name: "Sam Rivera", initials: "SR" } },
   "layout-sidebar-plus": { view: withAppearance(applyPreset(DEFAULT_APPEARANCE, "sidebar", DEFAULT_SIDEBAR)), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
+  // The foot keys are off by default now (they live in the You menu); this scene turns them on.
+  "tips-foot": { view: withAppearance({ layout: { ...DEFAULT_APPEARANCE.layout, showFoot: true } }), chats, mockPage: <MockPage />, now: NOW, nav: back },
   "layout-customise": { view: withAppearance({ ...applyPreset(DEFAULT_APPEARANCE, "sidebar", DEFAULT_SIDEBAR), layout: { ...applyPreset(DEFAULT_APPEARANCE, "sidebar", DEFAULT_SIDEBAR).layout, advanced: true } }), panel: "customise", chats, mockPage: <MockPage />, now: NOW, nav: back },
   "newtab-custom": { view: withState({ closed: closedSeed }), panel: null, chats, mockPage: <MockPage />, now: NOW, start: true, history: historySeed, nav: back, noteSeed: "Call the bakery about Saturday\nRenew library books" },
   "tabs-customise": { view: withAppearance({ tabsLayout: "horizontal", tabStyle: "joined" }), panel: "customise", chats, mockPage: <MockPage />, now: NOW, nav: back },
