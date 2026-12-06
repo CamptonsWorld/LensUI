@@ -2,6 +2,7 @@ use base64::Engine;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -13,13 +14,93 @@ pub struct RunningWindow {
     pub is_focused: bool,
     pub is_minimized: bool,
     pub is_maximized: bool,
+    /// Inline icon. Empty in the keyed list (`list_running_windows_keyed`); pages fetch it once
+    /// per `icon_key` with `get_window_icons_cmd` and keep it.
     pub icon_data_url: Option<String>,
+    /// Names this window's icon; set only when Lens has one for it.
+    pub icon_key: Option<String>,
 }
 
-static ICON_CACHE: OnceLock<Mutex<HashMap<String, Option<String>>>> = OnceLock::new();
+/// One cached icon read. Failures are kept too, so a window list (rebuilt up to ~8 times a
+/// second) does not re-extract an icon that keeps failing; they are retried after a while.
+#[cfg_attr(not(windows), allow(dead_code))]
+#[derive(Debug, Clone)]
+struct IconEntry {
+    url: Option<String>,
+    at: Instant,
+    fails: u32,
+}
 
-fn icon_cache() -> &'static Mutex<HashMap<String, Option<String>>> {
+/// First retry after a failed read is soon (a file still being written); later ones are rare.
+#[cfg_attr(not(windows), allow(dead_code))]
+const ICON_RETRY_FIRST: Duration = Duration::from_secs(20);
+#[cfg_attr(not(windows), allow(dead_code))]
+const ICON_RETRY_LATER: Duration = Duration::from_secs(600);
+
+/// What the cache says about a path: `Some(Some(url))` a hit, `Some(None)` a recent failure
+/// (don't try again yet), `None` read it now.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn cached_icon(entry: Option<&IconEntry>, now: Instant) -> Option<Option<String>> {
+    let e = entry?;
+    if e.url.is_some() {
+        return Some(e.url.clone());
+    }
+    let wait = if e.fails <= 1 { ICON_RETRY_FIRST } else { ICON_RETRY_LATER };
+    if now.saturating_duration_since(e.at) < wait {
+        Some(None)
+    } else {
+        None
+    }
+}
+
+static ICON_CACHE: OnceLock<Mutex<HashMap<String, IconEntry>>> = OnceLock::new();
+
+fn icon_cache() -> &'static Mutex<HashMap<String, IconEntry>> {
     ICON_CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// Icon keys handed to pages, and the path each one names.
+static ICON_KEYS: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
+
+fn icon_keys() -> &'static Mutex<HashMap<String, String>> {
+    ICON_KEYS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// A short, stable key for a path's icon (FNV-1a over the lower-cased path; icon index 0, the
+/// one every window icon uses).
+pub fn icon_key_for(path: &str) -> String {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in path.to_lowercase().bytes() {
+        h ^= b as u64;
+        h = h.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    format!("i{:016x}-0", h)
+}
+
+fn register_icon_key(path: &str) -> String {
+    let key = icon_key_for(path);
+    if let Ok(mut keys) = icon_keys().lock() {
+        keys.entry(key.clone()).or_insert_with(|| path.to_string());
+    }
+    key
+}
+
+/// The icon a key names, from the cache (read again only if it was dropped).
+pub fn icon_for_key(key: &str) -> Option<String> {
+    let path = icon_keys().lock().ok()?.get(key).cloned()?;
+    extract_icon_for_path(&path)
+}
+
+/// The window list with icons by key instead of inline: what the pages receive.
+pub fn list_running_windows_keyed() -> Vec<RunningWindow> {
+    strip_icons(list_running_windows())
+}
+
+fn strip_icons(mut list: Vec<RunningWindow>) -> Vec<RunningWindow> {
+    for w in &mut list {
+        w.icon_key = w.icon_data_url.take().map(|_| register_icon_key(&w.exe_path));
+    }
+    list
 }
 
 #[cfg(windows)]
@@ -224,8 +305,8 @@ pub fn extract_icon_for_path(path: &str) -> Option<String> {
         return crate::shell_icons::icon(path, 48, false);
     }
     if let Ok(cache) = icon_cache().lock() {
-        if let Some(Some(cached)) = cache.get(path) {
-            return Some(cached.clone());
+        if let Some(hit) = cached_icon(cache.get(path), Instant::now()) {
+            return hit;
         }
     }
 
@@ -326,11 +407,14 @@ pub fn extract_icon_for_path(path: &str) -> Option<String> {
         url
     };
 
-    // Only cache successful icon extractions so transient failures never stick
-    if result.is_some() {
-        if let Ok(mut cache) = icon_cache().lock() {
-            cache.insert(path.to_string(), result.clone());
-        }
+    // Failures are cached too and retried later (`cached_icon`), so they never stick for long.
+    if let Ok(mut cache) = icon_cache().lock() {
+        let fails = match (&result, cache.get(path)) {
+            (Some(_), _) => 0,
+            (None, Some(prev)) => prev.fails + 1,
+            (None, None) => 1,
+        };
+        cache.insert(path.to_string(), IconEntry { url: result.clone(), at: Instant::now(), fails });
     }
     result
 }
@@ -457,6 +541,7 @@ pub fn list_running_windows() -> Vec<RunningWindow> {
             is_minimized: IsIconic(hwnd).as_bool(),
             is_maximized: IsZoomed(hwnd).as_bool(),
             icon_data_url,
+            icon_key: None,
         });
 
         BOOL(1)
@@ -700,3 +785,7 @@ pub fn open_files_with_app(app_path: &str, files: &[String]) -> Result<(), Strin
         Err("not supported on this platform".into())
     }
 }
+
+#[cfg(test)]
+#[path = "tests/win_windows.rs"]
+mod tests;

@@ -670,6 +670,8 @@ pub fn run() {
             commands::theme::get_windows_theme,
             commands::theme::legacy_hook_status,
             commands::dock::get_running_windows,
+            commands::dock::get_window_list_cmd,
+            commands::dock::get_window_icons_cmd,
             attention::get_dock_attention,
             commands::dock::get_icon_for_path,
             commands::dock::get_shell_icon,

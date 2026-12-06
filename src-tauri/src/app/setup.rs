@@ -457,24 +457,27 @@ pub(crate) fn run_setup(
         });
     }
 
-    // Event-driven window tracking: pushes the window list to every surface the moment it
-    // changes, and styles new windows from outside their process.
+    // Event-driven window tracking: pushes the window list to the pages listening the moment it
+    // changes, and styles new windows from outside their process. Icons go by key (`iconKey`);
+    // pages fetch each one once. Hidden pages stop listening (Tauri only sends to listeners) and
+    // ask for the list again when shown (useRunningWindows).
     #[cfg(windows)]
     {
         let ev_handle = handle.clone();
         let last_sig = Mutex::new(String::new());
         win_events::start_window_event_tracker(move || {
-            let list = list_running_windows();
+            let list = crate::win_windows::list_running_windows_keyed();
             let sig: String = list
                 .iter()
                 .map(|w| {
                     format!(
-                        "{}|{}|{}{}{};",
+                        "{}|{}|{}{}{}|{};",
                         w.hwnd,
                         w.title,
                         w.is_focused as u8,
                         w.is_minimized as u8,
-                        w.is_maximized as u8
+                        w.is_maximized as u8,
+                        w.icon_key.as_deref().unwrap_or("")
                     )
                 })
                 .collect();

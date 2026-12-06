@@ -80,7 +80,7 @@ if (params.get("magic")) {
 }
 W.__lensConfig = () => config;
 W.__lensSetConfig = (c: any) => { config = c; };
-const win = (hwnd: number, title: string, proc: string, exe: string, focused = false) => ({ hwnd, title, processName: proc, exePath: exe, isFocused: focused, isMinimized: false, isMaximized: focused, iconDataUrl: null });
+const win = (hwnd: number, title: string, proc: string, exe: string, focused = false) => ({ hwnd, title, processName: proc, exePath: exe, isFocused: focused, isMinimized: false, isMaximized: focused, iconDataUrl: null, iconKey: null });
 const running = [
   win(101, "Lens UI — Visual Studio Code", "Code.exe", "C:\\x\\Code.exe", true),
   win(102, "Google Chrome", "chrome.exe", "C:\\x\\chrome.exe"),
@@ -363,6 +363,8 @@ const handlers: Record<string, (a: any) => any> = {
   save_config_patch_cmd: (a) => { config = applyPatch(config, a.patch); emitLocal("lens://config-updated", config); return config; },
   get_windows_theme: () => ({ accentHex: "#2D7D9A", accentR: 45, accentG: 125, accentB: 154, appsUseLightTheme: false, systemUsesLightTheme: false, transparencyEnabled: true }),
   get_running_windows: () => running,
+  get_window_list_cmd: () => running.map((w) => ({ ...w, iconDataUrl: null, iconKey: null })),
+  get_window_icons_cmd: () => ({}),
   get_icon_for_path: () => null,
   // Real Windows file icons (src/icons/fileIcons.tsx): harness stand-ins, see mock/shellIcons.ts.
   get_shell_icon: (a) => shellIconFor(String(a?.path ?? "")),
