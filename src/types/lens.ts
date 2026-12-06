@@ -183,9 +183,9 @@ export interface TopBarConfig {
   /** The see-through ring at the pointer where clicks pass through. Missing = on. Never drawn while
    *  Windows' transparency effects are off. */
   pointerHalo?: boolean;
-  /** Lens Home over the whole screen; missing/false = the panel that flies out of the orb. */
+  /** Retired with the old Dashboard window (Home lives in Lens Browser's new tab); ignored. */
   homeFullScreen?: boolean;
-  /** A click on the Lens orb opens Home instead of Lens Browser. */
+  /** Retired: the orb always opens Lens Browser; ignored. */
   orbOpensHome?: boolean;
 }
 

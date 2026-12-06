@@ -4,7 +4,7 @@
     { "id": "dock", "name": "Dock", "what": "Your pinned and running apps along one edge, one per display, in 9 styles and 24 finishes.", "open": "Always on. Its gear opens Settings joined to the Dock.", "surfaces": ["dock"], "tabs": ["dock"], "anchors": ["dock", "dock.search", "dock.finish", "appearance.dockFinish"], "doc": "docs/features/dock.md", "lesson": "desktop-tour" },
     { "id": "topbar", "name": "Top Bar", "what": "The Lens orb, the clock, your modules and the notifications bell across the top.", "open": "Always on (you can hide it in Settings › Dock & Bar).", "surfaces": ["topbar"], "anchors": ["topbar", "topbar.magic", "topbar.update"], "doc": "docs/features/topbar.md", "lesson": "desktop-tour" },
     { "id": "orb", "name": "Lens orb", "what": "Click it for Lens Browser, right-click it for the Lens menu.", "open": "Far left of the Top Bar.", "anchors": ["topbar.orb"], "doc": "docs/DASHBOARD.md", "lesson": "desktop-tour" },
-    { "id": "dashboard", "name": "Dashboard", "what": "A full-screen home with Ask Lens, the time, your widgets, every app and the Lens Store.", "open": "Type /dashboard in Lens Command. Or turn on Orb opens Home in Settings, then click the Lens orb.", "surfaces": ["dashboard"], "anchors": ["dashboard.ask", "dashboard.widgets", "dashboard.apps", "dashboard.rail", "dashboard.foot"], "doc": "docs/DASHBOARD.md", "lesson": "dashboard-tour" },
+    { "id": "dashboard", "name": "Dashboard", "what": "Home lives on Lens Browser's new tab now: search, your widgets and your sites. The old Dashboard window is retired.", "open": "Click the Lens orb and open a new tab. /dashboard in Lens Command and Dashboard in Magic Start open it too.", "anchors": ["dashboard.ask", "dashboard.widgets", "dashboard.apps", "dashboard.rail", "dashboard.foot"], "doc": "docs/DASHBOARD.md", "lesson": "desktop-tour" },
     { "id": "lensmenu", "name": "Lens menu", "what": "About Lens, Settings, Lens Store, Force quit, Sleep, Restart, Shut down, Lock and Sign out.", "open": "Right-click the Lens orb.", "surfaces": ["lensmenu"], "doc": "docs/DASHBOARD.md" },
     { "id": "quicksettings", "name": "Quick settings", "what": "Wi-Fi, Bluetooth, volume, brightness and night light in one pop-out.", "open": "Rest the pointer on Volume or the gear in the Top Bar, or click them.", "surfaces": ["quicksettings"], "tabs": ["quick"], "doc": "docs/features/topbar.md", "anchors": ["topbar.quick"], "lesson": "desktop-tour" },
     { "id": "notifications", "name": "Notifications", "what": "Lens's notification centre and Do not disturb.", "open": "The bell in the Top Bar.", "surfaces": ["notifications"], "tabs": ["focus"], "doc": "docs/features/topbar.md" },
@@ -57,7 +57,8 @@
       "default": "fallback name for the Dock page",
       "iconsheet": "test-only icon sheet for the visual suite",
       "orbsheet": "test-only orb sheet for the visual suite",
-      "missioncontrol": "dev builds only (docs/MISSION_CONTROL.md)"
+      "missioncontrol": "dev builds only (docs/MISSION_CONTROL.md)",
+      "dashboard": "retired 2026-12-06: Home lives on Lens Browser's new tab and this window is never built (src-tauri/src/commands/dashboard.rs)"
     }
   }
 }

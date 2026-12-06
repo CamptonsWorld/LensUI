@@ -4,7 +4,7 @@ What Lens can do, and where people find it. Use these names exactly. Send people
 - Dock: Your pinned and running apps along one edge, one per display, in 9 styles and 24 finishes. Open: Always on. Its gear opens Settings joined to the Dock.
 - Top Bar: The Lens orb, the clock, your modules and the notifications bell across the top. Open: Always on (you can hide it in Settings › Dock & Bar).
 - Lens orb: Click it for Lens Browser, right-click it for the Lens menu. Open: Far left of the Top Bar.
-- Dashboard: A full-screen home with Ask Lens, the time, your widgets, every app and the Lens Store. Open: Type /dashboard in Lens Command. Or turn on Orb opens Home in Settings, then click the Lens orb.
+- Dashboard: Home lives on Lens Browser's new tab now: search, your widgets and your sites. The old Dashboard window is retired. Open: Click the Lens orb and open a new tab. /dashboard in Lens Command and Dashboard in Magic Start open it too.
 - Lens menu: About Lens, Settings, Lens Store, Force quit, Sleep, Restart, Shut down, Lock and Sign out. Open: Right-click the Lens orb.
 - Quick settings: Wi-Fi, Bluetooth, volume, brightness and night light in one pop-out. Open: Rest the pointer on Volume or the gear in the Top Bar, or click them.
 - Notifications: Lens's notification centre and Do not disturb. Open: The bell in the Top Bar.

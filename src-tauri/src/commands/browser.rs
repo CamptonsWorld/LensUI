@@ -64,6 +64,18 @@ pub async fn browser_open(app: AppHandle, url: Option<String>, source: Option<St
     .await
 }
 
+/// Opens Lens Browser on its new-tab page, which is Home now: the old Dashboard window is retired
+/// and every way of opening "the Dashboard" lands here (Campton 2026-12-06). Your tabs stay as
+/// they are, in the sidebar; only the page in front becomes the new tab.
+pub(crate) fn show_new_tab_page(app: &AppHandle) -> Result<BrowserView, String> {
+    host::ensure_window(app)?;
+    host::start_maintenance(app.clone());
+    // Counts as this run's first open, so a later plain open doesn't re-apply Start-up over it.
+    let _ = first_open_this_run();
+    rt().state.active_tab = None;
+    changed(app)
+}
+
 /// True once per run: the first time Lens Browser opens without a link.
 fn first_open_this_run() -> bool {
     static DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
