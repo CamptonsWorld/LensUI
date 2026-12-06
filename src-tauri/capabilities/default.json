@@ -4,6 +4,7 @@
   "description": "Default capabilities for all Lens surfaces",
   "windows": [
     "boot",
+    "startask",
     "dock",
     "topbar",
     "settings",
