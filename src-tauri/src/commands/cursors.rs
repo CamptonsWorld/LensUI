@@ -83,6 +83,10 @@ pub(crate) fn cursor_fx_set_cmd(
     settings: win_cursor_fx::FxSettings,
 ) -> Result<CursorFxStatus, String> {
     win_cursor_fx::apply_settings(&win_cursors::cursors_dir(), &settings)?;
+    // The overlay is built on first use, once an effect is on (it reads these settings on load).
+    if settings.any_enabled() {
+        crate::app::integration::ensure_cursor_fx_window(&app);
+    }
     let _ = app.emit_to("cursorfx", "cursorfx://settings", &settings);
     Ok(cursor_fx_status())
 }

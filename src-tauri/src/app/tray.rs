@@ -75,6 +75,7 @@ pub(crate) fn build_tray(app: &tauri::App) -> tauri::Result<()> {
                     let st = a.state::<AppState>();
                     open_surface(a.clone(), st, "settings".into())
                 }) {
+                    crate::app::suspend::wake(app, "settings");
                     let _ = win.unminimize();
                     let _ = win.show();
                     let _ = win.set_focus();
@@ -117,6 +118,7 @@ pub(crate) fn open_settings_at(app: &AppHandle, target: &str, then: Option<&str>
         let st = a.state::<AppState>();
         open_surface(a.clone(), st, "settings".into())
     }) {
+        crate::app::suspend::wake(app, "settings");
         let _ = win.unminimize();
         let _ = win.show();
         let _ = win.set_focus();
