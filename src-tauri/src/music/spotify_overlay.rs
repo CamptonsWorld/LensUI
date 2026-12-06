@@ -6,6 +6,7 @@
 //! Lens never touches Spotify itself: it only reads where Spotify's window is (to place its own
 //! window there) and controls playback through Windows' media session, like the rest of Music.
 
+use crate::app::fastwin::FastWin as _;
 use serde::Serialize;
 
 /// The overlay toast's id, so the page can tell it from other notifications.
@@ -84,7 +85,7 @@ fn offer(app: &tauri::AppHandle) {
     let _ = super::set_config(cfg);
     if let Some(win) = app.get_webview_window("notifications") {
         #[cfg(windows)]
-        if let Ok(raw) = win.hwnd() {
+        if let Ok(raw) = win.fast_hwnd() {
             use windows::Win32::Foundation::HWND;
             use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_SHOWNOACTIVATE};
             unsafe {

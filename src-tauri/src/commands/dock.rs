@@ -1,5 +1,6 @@
 //! Dock commands: pill geometry, running windows, launching, previews and tray icons.
 
+use crate::app::fastwin::FastWin as _;
 use crate::*;
 
 #[tauri::command]
@@ -31,7 +32,7 @@ pub(crate) fn set_dock_pill_width(app: AppHandle, state: State<AppState>, webvie
             let Some(win) = app.get_webview_window("settings") else {
                 return;
             };
-            if win.is_visible().unwrap_or(false) && !win.is_minimized().unwrap_or(false) {
+            if win.fast_is_visible().unwrap_or(false) && !win.fast_is_minimized().unwrap_or(false) {
                 let Some(state) = app.try_state::<AppState>() else {
                     return;
                 };
@@ -104,12 +105,14 @@ pub(crate) async fn get_shell_icon(path: String, size: u32, thumb: bool) -> Opti
         .flatten()
 }
 
-#[tauri::command]
+// Off the main thread: bringing another app forward waits on that app, and a busy or hung one
+// held every Lens window for up to 3 s (lens.log on CAMPTOP, Dec 2026).
+#[tauri::command(async)]
 pub(crate) fn focus_window_cmd(hwnd: isize) {
     focus_window(hwnd);
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn window_action_cmd(hwnd: isize, action: String) {
     window_action(hwnd, &action);
 }
@@ -257,13 +260,13 @@ pub(crate) async fn dock_preview_show_cmd(
     };
     // A hidden or minimized window has nothing to anchor previews to: they would float wherever it
     // was parked (that is how previews ended up stuck in a screen corner).
-    if !dock.is_visible().unwrap_or(false) || dock.is_minimized().unwrap_or(false) {
+    if !dock.fast_is_visible().unwrap_or(false) || dock.fast_is_minimized().unwrap_or(false) {
         win_previews::hide_previews();
         return tiles.iter().map(|t| t.hwnd).collect();
     }
     let origin = dock.inner_position().unwrap_or(PhysicalPosition::new(0, 0));
-    let scale = dock.scale_factor().unwrap_or(1.0);
-    let size = dock.inner_size().map(|s| (s.width as i32, s.height as i32)).unwrap_or((0, 0));
+    let scale = dock.fast_scale_factor().unwrap_or(1.0);
+    let size = dock.fast_inner_size().map(|s| (s.width as i32, s.height as i32)).unwrap_or((0, 0));
     let tiles: Vec<win_previews::PreviewTile> = tiles
         .iter()
         .map(|t| win_previews::PreviewTile {
@@ -304,7 +307,7 @@ pub(crate) async fn dock_preview_show_cmd(
         win_previews::preview_keep_zone(&tiles, both, (10.0 * scale).round() as i32)
     }).flatten();
     #[cfg(windows)]
-    let hwnd = dock.hwnd().map(|h| h.0 as isize).unwrap_or(0);
+    let hwnd = dock.fast_hwnd().map(|h| h.0 as isize).unwrap_or(0);
     #[cfg(not(windows))]
     let hwnd = 0isize;
     let owner = win_previews::PreviewOwner {
@@ -322,7 +325,7 @@ pub(crate) async fn dock_preview_show_cmd(
 pub(crate) fn dock_preview_hide_cmd(webview_window: tauri::WebviewWindow) {
     // Only the previews this window showed (a Dock on another display may have its own up).
     #[cfg(windows)]
-    let owner = webview_window.hwnd().map(|h| h.0 as isize).unwrap_or(0);
+    let owner = webview_window.fast_hwnd().map(|h| h.0 as isize).unwrap_or(0);
     #[cfg(not(windows))]
     let owner = { let _ = &webview_window; 0isize };
     win_previews::hide_previews_of(owner);

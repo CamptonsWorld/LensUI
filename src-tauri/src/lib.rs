@@ -288,6 +288,12 @@ pub fn run() {
     let bg_topbar_search_open = topbar_search_open_state.clone();
 
     tauri::Builder::default()
+        // A destroyed window's remembered handle goes with it (app::fastwin).
+        .on_window_event(|w, e| {
+            if matches!(e, tauri::WindowEvent::Destroyed) {
+                crate::app::fastwin::forget(w.label());
+            }
+        })
         // One renderer watchdog for every webview, including windows created later (B-31).
         .on_page_load(|webview, payload| {
             crate::app::renderer::watch(webview);
@@ -510,6 +516,14 @@ pub fn run() {
             commands::browser::browser_settings_reset,
             commands::browser::browser_clear_data,
             commands::browser::browser_pick_folder,
+            commands::browser::browser_passwords_pick,
+            commands::browser::browser_passwords_import,
+            commands::browser::browser_passwords_summary,
+            commands::browser::browser_passwords_preview,
+            commands::browser::browser_passwords_for,
+            commands::browser::browser_passwords_fill,
+            commands::browser::browser_passwords_remove,
+            commands::browser::browser_passwords_clear,
             commands::browser::browser_about,
             commands::browser::browser_account,
             commands::browser::browser_page,

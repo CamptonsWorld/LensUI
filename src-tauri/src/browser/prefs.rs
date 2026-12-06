@@ -392,6 +392,27 @@ pub mod dialogs {
         }
     }
 
+    /// "Open a file" with one or more filters, like ("Passwords file (*.csv)", "*.csv").
+    pub fn pick_file(title: &str, filters: &[(&str, &str)]) -> Option<PathBuf> {
+        use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
+        unsafe {
+            let d: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;
+            let _ = d.SetTitle(&HSTRING::from(title));
+            let names: Vec<HSTRING> = filters.iter().map(|(n, _)| HSTRING::from(*n)).collect();
+            let specs: Vec<HSTRING> = filters.iter().map(|(_, s)| HSTRING::from(*s)).collect();
+            let list: Vec<COMDLG_FILTERSPEC> = names
+                .iter()
+                .zip(&specs)
+                .map(|(n, s)| COMDLG_FILTERSPEC { pszName: windows::core::PCWSTR(n.as_ptr()), pszSpec: windows::core::PCWSTR(s.as_ptr()) })
+                .collect();
+            if !list.is_empty() {
+                let _ = d.SetFileTypes(&list);
+            }
+            d.Show(None).ok()?;
+            item_path(&d.GetResult().ok()?)
+        }
+    }
+
     /// "Save as", starting at `suggested`. None when cancelled.
     pub fn save_as(suggested: &Path) -> Option<PathBuf> {
         unsafe {
@@ -415,6 +436,9 @@ pub mod dialogs {
         None
     }
     pub fn save_as(_suggested: &Path) -> Option<PathBuf> {
+        None
+    }
+    pub fn pick_file(_title: &str, _filters: &[(&str, &str)]) -> Option<PathBuf> {
         None
     }
 }

@@ -27,7 +27,16 @@ export interface UndoOutcome {
   skipped: SkippedItem[];
 }
 
-export const listDesktopItems = () => invoke<DItem[]>("list_desktop_items_cmd");
+// The Desktop tab and the desktop row ask every 5 s. An unchanged answer hands back the same
+// array, so React sees nothing new and neither list re-renders (or re-asks for icons).
+let lastItems: { key: string; items: DItem[] } | null = null;
+export const listDesktopItems = () =>
+  invoke<DItem[]>("list_desktop_items_cmd").then((items) => {
+    const key = JSON.stringify(items);
+    if (lastItems && lastItems.key === key) return lastItems.items;
+    lastItems = { key, items };
+    return items;
+  });
 /** Moves exactly the approved items. Lens Core checks every one again and journals the run. */
 export const organiseApply = (moves: OrganiseMove[], label: string) => invoke<OrganiseOutcome>("desktop_organise_apply", { moves, label });
 export const organiseHistory = () => invoke<OrganiseRun[]>("desktop_organise_history");

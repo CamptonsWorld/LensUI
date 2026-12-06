@@ -1,5 +1,6 @@
 //! The background watcher thread and the surface placement it maintains.
 
+use crate::app::fastwin::FastWin as _;
 use crate::*;
 use std::sync::atomic::AtomicBool;
 
@@ -10,10 +11,10 @@ use std::sync::atomic::AtomicBool;
 pub(crate) fn lens_monitor(app: &AppHandle, preference: &str) -> tauri::Result<Option<tauri::window::Monitor>> {
     let pref = preference.trim();
     if pref.is_empty() || pref.eq_ignore_ascii_case("primary") || pref.eq_ignore_ascii_case("cursor") {
-        return app.primary_monitor();
+        return crate::app::fastwin::primary_monitor(app);
     }
     if let Some(target) = win_monitors::target_monitor(pref) {
-        if let Ok(all) = app.available_monitors() {
+        if let Ok(all) = crate::app::fastwin::monitors(app) {
             if let Some(found) = all.into_iter().find(|m| {
                 let p = m.position();
                 p.x == target.x && p.y == target.y
@@ -22,7 +23,7 @@ pub(crate) fn lens_monitor(app: &AppHandle, preference: &str) -> tauri::Result<O
             }
         }
     }
-    app.primary_monitor()
+    crate::app::fastwin::primary_monitor(app)
 }
 
 
@@ -212,7 +213,7 @@ pub(crate) fn position_dock_and_bars(app: &AppHandle, cfg: &LensConfig) {
             .filter(|_| !crate::app::desktop_folder::dragging())
         {
             let open = df
-                .outer_size()
+                .fast_outer_size()
                 .map(|s| s.width as f64 > (crate::app::desktop_folder::TAB_W + 40.0) * scale)
                 .unwrap_or(false);
             let _ = crate::app::desktop_folder::place(app, &df, open, crate::app::desktop_folder::is_wide());
@@ -220,7 +221,7 @@ pub(crate) fn position_dock_and_bars(app: &AppHandle, cfg: &LensConfig) {
                 let _ = df.show();
             }
             #[cfg(windows)]
-            if let Ok(raw) = df.hwnd() {
+            if let Ok(raw) = df.fast_hwnd() {
                 use windows::Win32::Foundation::HWND;
                 use windows::Win32::UI::WindowsAndMessaging::{
                     SetWindowPos, HWND_BOTTOM, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
@@ -321,7 +322,7 @@ pub(crate) fn position_settings_docked_with_height(
         )
         .unwrap_or((x, y));
         crate::app::place::place_window(&win, x, y, target_w, target_h);
-        if win.is_visible().unwrap_or(false) && !win.is_minimized().unwrap_or(false) {
+        if win.fast_is_visible().unwrap_or(false) && !win.fast_is_minimized().unwrap_or(false) {
             let _ = app.emit("lens://settings-open", true);
         }
     }
@@ -652,7 +653,7 @@ pub(crate) fn spawn_watcher(
                     let palette_vis_now = watcher_handle
                         .get_webview_window("palette")
                         .map(|w| {
-                            w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false)
+                            w.fast_is_visible().unwrap_or(false) && !w.fast_is_minimized().unwrap_or(false)
                         })
                         .unwrap_or(false);
 
@@ -673,7 +674,7 @@ pub(crate) fn spawn_watcher(
                     // has been up for a moment, so the click that opened it can't close it.
                     let launcher_up = watcher_handle
                         .get_webview_window("launcher")
-                        .map(|w| w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false))
+                        .map(|w| w.fast_is_visible().unwrap_or(false) && !w.fast_is_minimized().unwrap_or(false))
                         .unwrap_or(false);
                     if !launcher_up {
                         launcher_shown_since = None;
@@ -694,7 +695,7 @@ pub(crate) fn spawn_watcher(
                     // check" bit, which another process may read first (Windows documents this).
                     #[cfg(windows)]
                     let launcher_hwnd = if launcher_up {
-                        watcher_handle.get_webview_window("launcher").and_then(|w| w.hwnd().ok()).map(|h| h.0 as isize)
+                        watcher_handle.get_webview_window("launcher").and_then(|w| w.fast_hwnd().ok()).map(|h| h.0 as isize)
                     } else {
                         None
                     };
@@ -709,7 +710,7 @@ pub(crate) fn spawn_watcher(
                     let lost_focus = launcher_settled && launcher_lost_foreground(fg_now, launcher_hwnd, launcher_fg_baseline);
                     if (clicked || lost_focus) && launcher_settled {
                         if let Some(lau) = watcher_handle.get_webview_window("launcher") {
-                            let inside = match (lau.outer_position(), lau.outer_size(), cursor) {
+                            let inside = match (lau.fast_outer_position(), lau.fast_outer_size(), cursor) {
                                 (Ok(p), Ok(sz), Some((cx, cy))) => {
                                     cx >= p.x && cx < p.x + sz.width as i32 && cy >= p.y && cy < p.y + sz.height as i32
                                 }
@@ -776,8 +777,8 @@ pub(crate) fn spawn_watcher(
                             let qs_vis = watcher_handle
                                 .get_webview_window("quicksettings")
                                 .map(|w| {
-                                    w.is_visible().unwrap_or(false)
-                                        && !w.is_minimized().unwrap_or(false)
+                                    w.fast_is_visible().unwrap_or(false)
+                                        && !w.fast_is_minimized().unwrap_or(false)
                                 })
                                 .unwrap_or(false);
                             // Top Bar search: a palette left showing while neither it nor the bar has focus
@@ -785,7 +786,7 @@ pub(crate) fn spawn_watcher(
                             // Close it after a short grace, or at once on a click outside both.
                             let mut palette_vis = palette_vis;
                             if palette_vis {
-                                let in_rect = |w: &tauri::WebviewWindow| match (w.outer_position(), w.outer_size(), cursor) {
+                                let in_rect = |w: &tauri::WebviewWindow| match (w.fast_outer_position(), w.fast_outer_size(), cursor) {
                                     (Ok(p), Ok(sz), Some((cx, cy))) => {
                                         cx >= p.x && cx < p.x + sz.width as i32 && cy >= p.y && cy < p.y + sz.height as i32
                                     }
@@ -834,7 +835,7 @@ pub(crate) fn spawn_watcher(
                             let qs_in_use = qs_vis && {
                                 let qs = watcher_handle.get_webview_window("quicksettings");
                             let focused = qs.as_ref().map(is_foreground).unwrap_or(false);
-                                let over = |w: &tauri::WebviewWindow| match (w.outer_position(), w.outer_size(), cursor) {
+                                let over = |w: &tauri::WebviewWindow| match (w.fast_outer_position(), w.fast_outer_size(), cursor) {
                                     (Ok(p), Ok(sz), Some((cx, cy))) => {
                                         cx >= p.x && cx < p.x + sz.width as i32 && cy >= p.y && cy < p.y + sz.height as i32
                                     }
@@ -964,8 +965,8 @@ pub(crate) fn spawn_watcher(
                                     let _ = watcher_handle.emit_to("topbar", "lens://topbar-visible", false);
                                 }
                             } else if topbar_visible
-                                && (!topbar_win.is_visible().unwrap_or(true)
-                                    || topbar_win.is_minimized().unwrap_or(false))
+                                && (!topbar_win.fast_is_visible().unwrap_or(true)
+                                    || topbar_win.fast_is_minimized().unwrap_or(false))
                             {
                                 crate::app::place::set_click_through(&topbar_win, false);
                                 let _ = topbar_win.unminimize();
@@ -986,7 +987,7 @@ pub(crate) fn spawn_watcher(
                         // click anywhere else on it goes to the app behind (tab strips, title bars).
                         // The page shows a soft see-through halo around the cursor while it does.
                         if topbar_visible {
-                            let local = match (topbar_win.outer_position(), cursor) {
+                            let local = match (topbar_win.fast_outer_position(), cursor) {
                                 (Ok(p), Some((cx, cy))) => Some((
                                     (cx - p.x) as f64 / scale,
                                     (cy - p.y) as f64 / scale,
@@ -1026,7 +1027,7 @@ pub(crate) fn spawn_watcher(
                         } else {
                             topbar_halo_sent = None;
                             }
-                        } else if topbar_win.is_visible().unwrap_or(false) {
+                        } else if topbar_win.fast_is_visible().unwrap_or(false) {
                             // Top Bar switched off: keep it off. A pass that read the config just
                             // before the save could show it again after the save hid it, and
                             // nothing hid it after that (the switch looked broken; caught by
@@ -1053,7 +1054,7 @@ pub(crate) fn spawn_watcher(
                             if !label.starts_with("topbar-") {
                                 continue;
                             }
-                            let (Ok(p), Ok(sz)) = (win.outer_position(), win.outer_size()) else { continue };
+                            let (Ok(p), Ok(sz)) = (win.fast_outer_position(), win.fast_outer_size()) else { continue };
                             let (l, t, r) = (p.x, p.y, p.x + sz.width as i32);
                             let in_x = cursor.map(|(cx, _)| cx >= l && cx < r).unwrap_or(false);
                             let at_edge = in_x && cursor.map(|(_, cy)| cy <= t + 4 && cy >= t - 4).unwrap_or(false);
@@ -1115,7 +1116,7 @@ pub(crate) fn spawn_watcher(
                         // Every Dock, on every edge and in every style, is hit-tested against the rect it
                         // measured and reported. The estimate above is only used until the first report.
                         let edge_zones = if win_previews::pill_rect_css().2 > 0 && win_previews::pill_rect_css().3 > 0 {
-                            dock_win.outer_position().ok().map(|p| {
+                            dock_win.fast_outer_position().ok().map(|p| {
                                 win_previews::dock_zones(
                                     &cfg.dock.position,
                                     (p.x, p.y),
@@ -1161,8 +1162,8 @@ pub(crate) fn spawn_watcher(
                         let settings_now_vis = watcher_handle
                             .get_webview_window("settings")
                             .map(|w| {
-                                w.is_visible().unwrap_or(false)
-                                    && !w.is_minimized().unwrap_or(false)
+                                w.fast_is_visible().unwrap_or(false)
+                                    && !w.fast_is_minimized().unwrap_or(false)
                             })
                             .unwrap_or(false);
                         if settings_now_vis != last_settings_vis || (settings_now_vis && tick % 15 == 0) {
@@ -1186,8 +1187,8 @@ pub(crate) fn spawn_watcher(
                         let settings_on_main_dock = settings_host == "dock";
                         let settings_docked = settings_now_vis
                             && match watcher_handle.get_webview_window("settings").and_then(|w| {
-                                let p = w.outer_position().ok()?;
-                                let sz = w.outer_size().ok()?;
+                                let p = w.fast_outer_position().ok()?;
+                                let sz = w.fast_outer_size().ok()?;
                                 Some((p.x, p.y, p.x + sz.width as i32, p.y + sz.height as i32))
                             }) {
                                 Some(srect) => match crate::app::invoker::pill_on_screen(&watcher_handle, &settings_host) {
@@ -1213,7 +1214,7 @@ pub(crate) fn spawn_watcher(
                     let dock_focused = is_foreground(&dock_win);
                         // The Dock window is a tall see-through strip, so "over the Dock" means over the
                         // pill or over the open flyout (both reported by the Dock in CSS px).
-                        let cursor_over_dock_window = match (dock_win.outer_position(), cursor) {
+                        let cursor_over_dock_window = match (dock_win.fast_outer_position(), cursor) {
                             (Ok(p), Some((cx, cy))) => {
                                 let (fx, fy, fw, fh) = win_previews::flyout_rect_css();
                                 let pad = (6.0 * scale) as i32;
@@ -1248,7 +1249,7 @@ pub(crate) fn spawn_watcher(
                     // (another app has the foreground and the pointer is away, or a click outside).
                     if palette_vis_now && !(cfg.top_bar.enabled) {
                         if let Some(pal) = watcher_handle.get_webview_window("palette") {
-                            let pointer_in = match (pal.outer_position(), pal.outer_size(), cursor) {
+                            let pointer_in = match (pal.fast_outer_position(), pal.fast_outer_size(), cursor) {
                                 (Ok(p), Ok(sz), Some((cx, cy))) => {
                                     cx >= p.x && cx < p.x + sz.width as i32 && cy >= p.y && cy < p.y + sz.height as i32
                                 }
@@ -1312,7 +1313,7 @@ pub(crate) fn spawn_watcher(
                             let settings_win = watcher_handle.get_webview_window("settings");
                             let settings_focused = settings_win.as_ref().map(is_foreground).unwrap_or(false);
                             let pointer_on_settings = match (settings_win.as_ref(), cursor) {
-                                (Some(w), Some((cx, cy))) => match (w.outer_position(), w.outer_size()) {
+                                (Some(w), Some((cx, cy))) => match (w.fast_outer_position(), w.fast_outer_size()) {
                                     (Ok(p), Ok(sz)) => cx >= p.x && cx < p.x + sz.width as i32 && cy >= p.y && cy < p.y + sz.height as i32,
                                     _ => false,
                                 },
@@ -1404,7 +1405,7 @@ pub(crate) fn spawn_watcher(
                             if !dock_visible {
                                 // A hidden Dock has no hover card: its live previews go with it.
                                 #[cfg(windows)]
-                                if let Ok(h) = dock_win.hwnd() {
+                                if let Ok(h) = dock_win.fast_hwnd() {
                                     win_previews::hide_previews_of(h.0 as isize);
                                 }
                             }
@@ -1417,8 +1418,8 @@ pub(crate) fn spawn_watcher(
                             let _ = watcher_handle.emit_to("dock", "lens://dock-visible", dock_visible);
                         }
                         if dock_visible
-                            && (!dock_win.is_visible().unwrap_or(true)
-                                || dock_win.is_minimized().unwrap_or(false))
+                            && (!dock_win.fast_is_visible().unwrap_or(true)
+                                || dock_win.fast_is_minimized().unwrap_or(false))
                         {
                             let _ = dock_win.unminimize();
                             crate::app::place::show_window(&dock_win);
@@ -1483,9 +1484,9 @@ pub(crate) fn spawn_watcher(
                     {
                         crate::app::desktop_folder::drag_watchdog(&watcher_handle);
                         // The tab's real rectangle: it can be anywhere the person dragged it.
-                        let (tab_x, tab_top) = df_win.outer_position().map(|p| (p.x, p.y)).unwrap_or((mon_left, mon_top));
+                        let (tab_x, tab_top) = df_win.fast_outer_position().map(|p| (p.x, p.y)).unwrap_or((mon_left, mon_top));
                         let (tab_w, tab_h) = df_win
-                            .outer_size()
+                            .fast_outer_size()
                             .map(|s| (s.width as i32, s.height as i32))
                             .unwrap_or(((88.0 * scale) as i32, (72.0 * scale) as i32));
                         let tab_bottom = tab_top + tab_h;
@@ -1497,7 +1498,7 @@ pub(crate) fn spawn_watcher(
                             && !dragging
                             && pass_overlaps(&mut pass_rects, (tab_x, tab_top, tab_x + tab_w, tab_bottom));
                         let want_df_vis = !overlapped_by_app;
-                        let is_df_vis = df_win.is_visible().unwrap_or(false);
+                        let is_df_vis = df_win.fast_is_visible().unwrap_or(false);
                         // Alt over the tab lets clicks through to a desktop icon underneath it.
                         crate::app::desktop_folder::peek_tick(&watcher_handle, &df_win, cursor, is_df_vis && want_df_vis);
                         // New desktops made from Lens start plain (no icons) until asked.
@@ -1509,7 +1510,7 @@ pub(crate) fn spawn_watcher(
                         if want_df_vis != is_df_vis {
                             if want_df_vis {
                                 #[cfg(windows)]
-                                if let Ok(raw) = df_win.hwnd() {
+                                if let Ok(raw) = df_win.fast_hwnd() {
                                     use windows::Win32::Foundation::HWND;
                                     use windows::Win32::UI::WindowsAndMessaging::{
                                         SetWindowPos, ShowWindow, HWND_BOTTOM, SWP_NOACTIVATE,
@@ -2094,7 +2095,7 @@ mod dock_guard_tests {
 #[cfg(windows)]
 pub(crate) fn is_foreground(w: &tauri::WebviewWindow) -> bool {
     use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
-    match w.hwnd() {
+    match w.fast_hwnd() {
         Ok(h) => unsafe { GetForegroundWindow() }.0 as isize == h.0 as isize,
         Err(_) => false,
     }

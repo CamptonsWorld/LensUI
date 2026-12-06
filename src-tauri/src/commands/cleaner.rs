@@ -3,6 +3,7 @@
 //! run by id (the UI never hands a path list to the delete step), every run is announced by Lens
 //! presence and written to %APPDATA%\LensUI\cleaner\log.
 
+use crate::app::fastwin::FastWin as _;
 use crate::cleaner::{self, bin, detectors, dupes, history, plan, review, settings::CleanerSettings, steam, tree, walk};
 use serde::Serialize;
 use std::collections::HashMap;
@@ -780,7 +781,7 @@ pub(crate) fn cleaner_share(app: AppHandle, png: String) -> Result<String, Strin
         .and_then(|w| {
             #[cfg(windows)]
             {
-                w.hwnd().ok().map(|h| h.0 as isize as i64)
+                w.fast_hwnd().ok().map(|h| h.0 as isize as i64)
             }
             #[cfg(not(windows))]
             {

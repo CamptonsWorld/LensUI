@@ -8,6 +8,7 @@
 //! The hook only observes (it never swallows a click) and is removed while no flyout is open, or
 //! while a fullscreen game or excluded app is in front.
 
+use crate::app::fastwin::FastWin as _;
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU64, Ordering};
 
 static PRESSES: AtomicU64 = AtomicU64::new(0);
@@ -85,8 +86,8 @@ pub(crate) fn settled(shown_ms: Option<u128>) -> bool {
 
 /// A window's outer rectangle in physical px, as (left, top, width, height).
 pub(crate) fn rect_of(w: &tauri::WebviewWindow) -> Option<(i32, i32, i32, i32)> {
-    let p = w.outer_position().ok()?;
-    let s = w.outer_size().ok()?;
+    let p = w.fast_outer_position().ok()?;
+    let s = w.fast_outer_size().ok()?;
     Some((p.x, p.y, s.width as i32, s.height as i32))
 }
 
