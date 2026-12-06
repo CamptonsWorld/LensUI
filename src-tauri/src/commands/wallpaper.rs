@@ -125,9 +125,49 @@ fn attach_extra(win: &tauri::WebviewWindow, rect: win_wallpaper::Rect) {
     let _ = (win, rect);
 }
 
+/// The main wallpaper window is being built (it is built only while a Lens wallpaper is on).
+static MAIN_BUILDING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// How long a new wallpaper window may take to draw before it is attached anyway.
+const MAIN_READY_LIMIT: Duration = Duration::from_secs(3);
+
+/// Builds the main wallpaper window on its own thread, waits for its page to be up (so it is
+/// never put behind the icons before it has drawn), then syncs again to attach it.
+fn build_main_wallpaper(app: &AppHandle) {
+    use std::sync::atomic::Ordering;
+    if MAIN_BUILDING.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        crate::commands::surfaces::surface_ready_set().lock().unwrap_or_else(|e| e.into_inner()).remove("wallpaper");
+        let built = crate::app::setup::build_window_from_config(&app, "wallpaper").is_some();
+        if built {
+            let started = std::time::Instant::now();
+            while started.elapsed() < MAIN_READY_LIMIT
+                && !crate::commands::surfaces::surface_ready_set().lock().unwrap_or_else(|e| e.into_inner()).contains("wallpaper")
+            {
+                std::thread::sleep(Duration::from_millis(25));
+            }
+        }
+        MAIN_BUILDING.store(false, Ordering::SeqCst);
+        if built {
+            sync_wallpaper(&app);
+        } else {
+            eprintln!("[Lens Wallpaper] could not build the wallpaper window");
+        }
+    });
+}
+
 pub(crate) fn sync_wallpaper(app: &AppHandle) {
     let state = win_wallpaper::current_state();
     let Some(win) = app.get_webview_window("wallpaper") else {
+        // Not built while the Lens wallpaper is off: build it now that it is wanted.
+        if win_wallpaper::should_attach(&state) {
+            build_main_wallpaper(app);
+        }
+        sync_extra_wallpapers(app);
+        let _ = app.emit("lens://wallpaper-changed", ());
+        crate::app::integration::sync_desktop_input(app, &state, false);
         return;
     };
     if win_wallpaper::should_attach(&state) {

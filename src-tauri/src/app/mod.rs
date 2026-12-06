@@ -15,6 +15,7 @@ pub(crate) mod safe_start;
 pub(crate) mod signin_gate;
 pub(crate) mod single_shell;
 pub(crate) mod surface_state;
+pub(crate) mod suspend;
 pub(crate) mod topbar_hit;
 pub(crate) mod outside_click;
 pub(crate) mod desktop_folder;

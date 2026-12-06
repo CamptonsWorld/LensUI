@@ -139,9 +139,17 @@ mod imp {
         if !waiting {
             return;
         }
-        if let Some(w) = app.get_webview_window("approval") {
+        // Built on first use and closed again after a while hidden: build it if it isn't there.
+        let show = |w: tauri::WebviewWindow| {
             let _ = w.show();
             let _ = w.set_focus();
+        };
+        if let Some(w) = crate::app::setup::ensure_window(app, "approval", move |a| {
+            if let Some(w) = a.get_webview_window("approval") {
+                show(w);
+            }
+        }) {
+            show(w);
         }
     }
 

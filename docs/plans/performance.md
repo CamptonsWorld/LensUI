@@ -102,6 +102,41 @@ Check on a PC: lens.log "The window buttons have not answered for" lines (should
 "Not Responding" app shows Windows' own buttons. Main-thread stalls with no command running (seen
 in lens.log) are still open: see next waves.
 
+## Wave A: fewer live pages
+
+From `architecture-assessment.md` Wave A items 1-3. Nothing looks or moves differently.
+
+- **Reap every first-use window** (`app/setup.rs`, `REAPABLE`, `REAPABLE_QUICK`). Closed after
+  10 min hidden: cleaner, setup, testerhub, studio, petmaker, petchat, petlab, approval,
+  nowplaying, apps, tour, arcade, and edgeshelf while the Edge Shelf is off. Closed after 30 min
+  hidden (quick paths): lensmenu, magicstart, magic, magicsearch, sizeflyout, bubble, dashboard,
+  snip (the editor, never `snip-pin-*`). Never a visible window or one opening, closing or being
+  built. A rebuild of a reaped window waits (up to 1.5 s, off the main thread) for its page to
+  report ready before the open goes on, so the open hears its event and plays its motion on a
+  painted frame. The approval hotkey (presence Esc) now builds the window if needed.
+- **Not reaped, and why**: command (keeps its conversation across opens by default), lensmagic
+  (a routine or agent run can go on while it is hidden), voicehud and conversation (the wake word
+  shows them without building them), deskwidgets, lyricsline and gestures (their own loop owns
+  the window and would rebuild it at once; they already close when switched off), presence and
+  presencebar (built in code and shown at once, no ready wait on that path), coreapp windows
+  (closing one already destroys it; Clipboard hides but has no per-window ready signal),
+  playground-idle (built on the main thread and shown unpainted, not see-through).
+- **Suspend what stays built** (`app/suspend.rs`, Windows only). Settings, palette, widgets,
+  quicksettings, launcher and overview, after 20 s hidden (and settled, and loaded): WebView2
+  controller `IsVisible = false` (wry does not do this on window hide; checked in wry 0.57.3),
+  `MemoryUsageTargetLevel = Low`, `TrySuspend`. Waking sets Normal, `IsVisible = true` and
+  `Resume` before the window shows: from `dismiss_other_surfaces` and `glide_show_surface` (ahead
+  of the "pre" pose event), the tray's Settings opens, and for any other show a window subclass
+  that wakes on `WM_SHOWWINDOW` or `SWP_SHOWWINDOW` (sent before the window appears). Never the
+  Dock, Top Bar, notifications, desktop tab or wallpaper. Off in the end-to-end build (DevTools
+  port open), which drives hidden pages over DevTools; check it on a real PC.
+- **Wallpaper only when on**: `wallpaper` is `create: false`. Built in setup (as Tauri did) when a
+  Lens wallpaper is on, else by `sync_wallpaper` when it is turned on (on a thread, attached once
+  its page is up).
+- **Pointer effects first use**: `cursorfx` is `create: false`. Built in setup when an effect is
+  on, else when one is turned on (`cursor_fx_set_cmd`); handed to the effects runtime once its
+  page is up.
+
 ## Next waves (not started)
 
 - **Galaxy wallpaper cost** (code still on the PC-only branch `space-scene-live`; see
@@ -114,8 +149,8 @@ in lens.log) are still open: see next waves.
 - **See-through windows**: the Dock window is a full-width strip ~760 px deep (room for
   flyouts), always on top of a moving wallpaper. Shrink it to the pill when no flyout is open,
   or move flyouts into their own windows. Needs a careful design pass (flicker on grow).
-- **Always-built pages**: `voicehud`, `conversation`, `approval`, `nowplaying`, `apps` and
-  `cursorfx` are built at start-up even when their features are off. Make each first-use.
+- **Always-built pages**: done (PR 94 for `voicehud`, `conversation`, `approval`, `nowplaying`,
+  `apps`; Wave A for `cursorfx` and `wallpaper`).
 - **Main-thread commands**: 830 sync commands vs 54 async. Next: `open_dock_popout_tab_cmd`
   (window build), `save_config_patch_cmd` (keep patch order: a per-app queue, then async).
   `quit_lens` is done: Quit (Settings and the tray) puts things back off the main thread and

@@ -199,7 +199,8 @@
         "resizable": false,
         "shadow": false,
         "visible": false,
-        "focus": false
+        "focus": false,
+        "create": false
       },
       {
         "label": "cursorfx",
@@ -216,7 +217,8 @@
         "resizable": false,
         "shadow": false,
         "visible": false,
-        "focus": false
+        "focus": false,
+        "create": false
       },
       {
         "label": "command",

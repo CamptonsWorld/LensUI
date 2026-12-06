@@ -78,6 +78,8 @@ pub(crate) fn glide_show_surface(app: &AppHandle, label: &str, focus: bool) {
     let Step::Show(generation) = surface_state::request_show(label) else {
         return;
     };
+    // A page suspended while hidden wakes first, so it hears "pre" and its first frame is fresh.
+    crate::app::suspend::wake(app, label);
     // Put the page in its start pose before the window appears, so the first visible frame is
     // never the old open (or closed) pose snapping into place.
     let _ = app.emit(
@@ -271,6 +273,8 @@ pub(crate) fn surface_exit_done_cmd(app: AppHandle, label: String, generation: u
 }
 
 pub(crate) fn dismiss_other_surfaces(app: &AppHandle, keep: &str) {
+    // The surface about to open wakes first if it was suspended, before any event is sent to it.
+    crate::app::suspend::wake(app, keep);
     for other in ["palette", "quicksettings", "widgets", "settings", "launcher", "overview"] {
         if other != keep {
             glide_hide_surface(app, other);
