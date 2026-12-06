@@ -19251,6 +19251,21 @@
    "source": "guide/features.json"
   },
   {
+   "id": "feature.browser-palette",
+   "kind": "feature",
+   "title": "Browser command palette",
+   "text": "Ctrl+K finds any tab, bookmark, page or action in Lens Browser; Ctrl+/ lists its shortcuts; Ctrl+Tab goes to the last used tab. Ctrl+K or Ctrl+E in Lens Browser.",
+   "path": [
+    "Lens",
+    "Browser command palette"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/plans/command-palette.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
    "id": "feature.widgets",
    "kind": "feature",
    "title": "Widgets",
