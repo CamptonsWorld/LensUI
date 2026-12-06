@@ -71,6 +71,8 @@ Screenshots: `/mnt/project-files/guide-tour/` (before-*, after-*).
 - 2026-12-06: the manifest is hand-written, with CI checking it against the code, rather than fully generated: descriptions need a person's words, while ownership is checked automatically.
 - **Open (Campton):** offer the desktop tour at the end of setup (wave 2)? Recommended yes.
 
+- 2026-12-06: Campton decided the orb's left click will open Lens Browser instead of the Dashboard (another thread). When that lands, update the `orb` and `dashboard` rows in guide/features.json (the check can't see wording), and consider moving the first tour to Lens Browser.
+
 ## Proof
 
 - `bun test src/__tests__`: features (12 tests) and guide tests pass. The full suite passes except the timing-sensitive ambient paint test, which is unrelated and flaky in the cloud.
