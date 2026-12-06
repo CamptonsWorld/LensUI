@@ -1,5 +1,6 @@
 //! Clipboard history v2 commands (opt-in, sealed at rest). See docs/SHELF.md.
 
+use crate::app::fastwin::FastWin as _;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -499,7 +500,7 @@ pub fn place_above(anchor_x: i32, dock_top: i32, area: (i32, i32, i32, i32), siz
 #[tauri::command]
 pub(crate) fn command_layout(app: AppHandle, layout: String, anchor: Option<String>) -> Result<(), String> {
     let win = app.get_webview_window("command").ok_or("Lens Command is not set up yet.")?;
-    let scale = win.scale_factor().unwrap_or(1.0);
+    let scale = win.fast_scale_factor().unwrap_or(1.0);
     let (lw, lh) = if layout == "mini" { (376.0, 456.0) } else { (1000.0, 640.0) };
     let size = ((lw * scale) as i32, (lh * scale) as i32);
     let monitor = win.current_monitor().ok().flatten().or_else(|| win.primary_monitor().ok().flatten());

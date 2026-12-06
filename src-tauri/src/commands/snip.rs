@@ -4,6 +4,7 @@
 //! Nothing runs until Lens Snip is turned on (Settings › Theme & Look… › Snip). Every action is one
 //! the user picks: nothing is uploaded, shared or sent on its own.
 
+use crate::app::fastwin::FastWin as _;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -726,7 +727,7 @@ fn open_studio_window(app: &AppHandle, info: &SnipInfo) -> Result<(), String> {
         // The editor must have the keyboard (Esc, Ctrl+C, the tool keys) like Snipping Tool's.
         let _ = AsRef::<tauri::Webview<_>>::as_ref(&win).set_focus();
         #[cfg(windows)]
-        if let Ok(th) = win.hwnd() {
+        if let Ok(th) = win.fast_hwnd() {
             use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, SetForegroundWindow};
             // Tauri's handle comes from a newer `windows` crate: same window, other type.
             let h = windows::Win32::Foundation::HWND(th.0 as *mut _);
@@ -1277,7 +1278,7 @@ pub(crate) fn snip_share(app: AppHandle, id: String, png: String) -> Result<Expo
         .get_webview_window(OVERLAY)
         .ok_or("The Lens Snip window isn't open.")?;
     #[cfg(windows)]
-    let hwnd = win.hwnd().map_err(|e| e.to_string())?.0 as isize as i64;
+    let hwnd = win.fast_hwnd().map_err(|e| e.to_string())?.0 as isize as i64;
     #[cfg(not(windows))]
     let hwnd = {
         let _ = &win;
@@ -1703,7 +1704,7 @@ fn open_record_frame(app: &AppHandle, rect: &Rect) {
         let _ = win.set_size(PhysicalSize::new(r.w.max(1) as u32, r.h.max(1) as u32));
         let _ = win.set_ignore_cursor_events(click_through);
         #[cfg(windows)]
-        if let Ok(h) = win.hwnd() {
+        if let Ok(h) = win.fast_hwnd() {
             exclude_from_capture(h.0 as isize as i64);
         }
         let _ = win.show();

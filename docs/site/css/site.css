@@ -813,6 +813,14 @@ footer.site .fine a { text-decoration: underline; text-underline-offset: 2px; }
 @keyframes lc-d { from { transform: translate(22%, 18%) scale(1.05); border-radius: 44% 56% 50% 50% / 56% 44% 56% 44%; } to { transform: translate(-20%, -8%) scale(0.85); border-radius: 56% 44% 62% 38% / 46% 54% 46% 54%; } }
 @keyframes lc-e { from { transform: translate(0%, -24%) scale(1.2); border-radius: 48% 52% 42% 58% / 54% 46% 54% 46%; } to { transform: translate(-4%, 20%) scale(0.9); border-radius: 60% 40% 50% 50% / 42% 58% 42% 58%; } }
 @keyframes lc-f { from { transform: translate(-6%, 6%) scale(0.85); } to { transform: translate(8%, -10%) scale(1.1); } }
+/* Small orbs move their blobs with transform only. Morphing border-radius repaints the orb on the
+   main thread every frame (the Top Bar page did 60 style passes a second for it, tools/perf/idle.mjs);
+   at 24 px and under the morph cannot be seen, so these copies leave it out and run on the compositor. */
+@keyframes lc-a-s { from { transform: translate(-22%, -18%) scale(0.9); } to { transform: translate(14%, 8%) scale(1.2); } }
+@keyframes lc-b-s { from { transform: translate(20%, -16%) scale(1.15); } to { transform: translate(-10%, 18%) scale(0.88); } }
+@keyframes lc-c-s { from { transform: translate(-14%, 22%) scale(0.95); } to { transform: translate(18%, -12%) scale(1.25); } }
+@keyframes lc-d-s { from { transform: translate(22%, 18%) scale(1.05); } to { transform: translate(-20%, -8%) scale(0.85); } }
+@keyframes lc-e-s { from { transform: translate(0%, -24%) scale(1.2); } to { transform: translate(-4%, 20%) scale(0.9); } }
 @keyframes lc-hue { from { filter: saturate(1.35) hue-rotate(-12deg); } to { filter: saturate(1.35) hue-rotate(12deg); } }
 /* Acting: billow a little faster and brighter. Hover only brightens here; the speed-up and the lean
    toward the pointer are eased by src/presence/cloudFeel.ts (website: js/cloudfeel.js). Never change
@@ -825,6 +833,7 @@ footer.site .fine a { text-decoration: underline; text-underline-offset: 2px; }
    blur, no inner shading, one bright glint in place of three sparkles, and a thin rim. */
 @container (max-width: 24px) {
   .lens-cloud i { width: 66%; height: 66%; left: calc(17% + var(--lc-x) * 1.5); top: calc(17% + var(--lc-y) * 1.5); opacity: 0.8; filter: none; }
+  .lens-cloud i:nth-child(1) { animation-name: lc-a-s; } .lens-cloud i:nth-child(2) { animation-name: lc-b-s; } .lens-cloud i:nth-child(3) { animation-name: lc-c-s; } .lens-cloud i:nth-child(4) { animation-name: lc-d-s; } .lens-cloud i:nth-child(5) { animation-name: lc-e-s; }
   .lens-cloud::after { --lc-bezel: 1px;
     background: radial-gradient(closest-side, rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.45) 40%, rgb(255 255 255 / 0)) 30% 28% / 26% 26% no-repeat,
       radial-gradient(circle closest-side, transparent calc(100% - 1.5px), rgb(240 241 246 / 0.7) calc(100% - 0.5px), rgb(240 241 246 / 0.45) 100%),

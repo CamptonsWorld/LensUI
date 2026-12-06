@@ -1,0 +1,106 @@
+# Lens performance pass (study plan)
+
+Campton, 2026-12-06: "something's lagging", do a Fable-level pass on resource load, loading and
+caching across Lens. This file is the living plan: what we measured, what each wave fixed, and
+what comes next. Keep it current with every perf change.
+
+## What we measured first
+
+**Campton's own log** (`%APPDATA%\LensUI\logs\lens.log` on CAMPTOP, 9,000 lines, Dec 2026). The
+main-thread watch (`app/mainwatch.rs`) named the stalls. While the main thread is held, every
+Lens window freezes at once:
+
+| Held the main thread | Longest |
+|---|---|
+| `get_windhawk_status_cmd` | 21.0 s |
+| `list_desktop_items_cmd` (older build, polled every 5 s by two pages) | 8.1 s |
+| `power_action_cmd` | 4.0 s |
+| `quit_lens` | 3.3 s |
+| `focus_window_cmd` (Dock click on an app) | 3.2 s |
+| `open_dock_popout_tab_cmd` | 1.6 s |
+| `save_config_patch_cmd` | 1.1 s |
+
+Also seen: "Placing the Dock and bars is taking long (the main thread is busy)" 102 times, and
+two Lens copies running at once (two guardians in `guardian.log`; single instance is PR 90).
+
+**On the PC after the refresh** (one Lens, galaxy wallpaper on): about 1.2 CPU cores and 3 GB at
+rest. GPU process (galaxy plus Lens's see-through windows) about 45 %, `lens-ui` about 14 %, the
+rest spread over about 40 WebView2 pages.
+
+**Idle cost of the always-on pages** (`tools/perf/idle.mjs`, new). Each page sits still in
+Chromium for 6 s; CPU is main-thread task time per second:
+
+| Page | Before | After |
+|---|---|---|
+| Top Bar | 7 animations, 60 style passes/s, **79.6 ms CPU/s** | 7 compositor-only animations, 2.3 style/s, **5.6 ms CPU/s** |
+| Dock | 0.7-1.1 ms/s | same |
+| Desktop tab | 0.6 ms/s | same |
+| Notifications | 0.3 ms/s | same |
+| Desktop widgets | 2.3 ms/s (clock sweep) | same |
+| Wallpaper page (no scene) | 0.4 ms/s | same |
+
+## Wave 1 (this PR)
+
+1. **Window questions without the main thread** (`app/fastwin.rs`). Every Tauri window getter
+   (`outer_position`, `outer_size`, `inner_size`, `is_visible`, `is_minimized`, `scale_factor`,
+   even `hwnd`) posts a message to the main thread and waits for it (tauri-runtime-wry
+   `window_getter!`). The watcher asks dozens every 65 ms; extra Docks, pets and the icon-room
+   check more. `FastWin` answers with the same Win32 calls tao makes (GetWindowRect,
+   GetClientRect, IsWindowVisible, IsIconic, GetDpiForWindow) on the calling thread; the handle
+   is fetched once and dropped when the window is destroyed. 152 call sites, 62 of them in the
+   watcher, extra Docks, placement and outside-click paths. The display list is reused for
+   750 ms instead of being asked for on every pass.
+   - Behaviour note: a read right after a Tauri setter (`show`, `set_position`) from another
+     thread can now see the old state for one pass, because Tauri setters are queued. No such
+     read-after-write was found in the code; the watcher's next pass corrects it anyway.
+2. **Slow commands off the main thread**: `get_windhawk_status_cmd`, `focus_window_cmd`,
+   `window_action_cmd`, `power_action_cmd` are now async.
+3. **Desktop list**: one read at a time, reused until a desktop folder changes (its modified
+   time) or 30 s pass, and each item's folder-or-file comes from the directory listing itself
+   instead of opening every item again (`path.is_dir()`, slow on OneDrive). The page hands back
+   the same array when nothing changed, so the Desktop tab and desktop row don't re-render.
+4. **Fewer WebView2 pages**: the three pet windows join Command, Cleaner, the tester hub and
+   Studio as first-use only, and those rarely used windows (plus setup) are closed after 10
+   minutes hidden. They build again on the next open (about a second). Settings, Search, Quick
+   settings and the launcher stay built.
+5. **Top Bar orb**: small orbs (24 px and under) move their blobs with transform only. The
+   border-radius morph repainted the orb on the main thread every frame and can't be seen at
+   16 px. Big orbs keep the morph.
+6. **Wallpapers on other screens pause when covered.** Only the main screen was checked, so the
+   other screens kept drawing their scene under a maximised app. Each screen now pauses for what
+   covers it (`lens://wallpaper-pause-screen`). The pause monitor reads `wallpaper.json` only
+   when it changed, not every second.
+
+How to check on a PC: lens.log should no longer show those commands holding the main thread, and
+"Placing the Dock and bars is taking long" should be rare. Task Manager: CPU at rest with the
+galaxy on, and the number of `msedgewebview2.exe` processes after an hour of normal use.
+
+## Next waves (not started)
+
+- **Galaxy wallpaper cost** (code still on the PC-only branch `space-scene-live`; see
+  `docs/plans/space-scene.md` once it lands). Ideas, cheapest first:
+  - Pixel art mode draws at the picture's own size, so most 30 fps frames are identical pixels.
+    Cap Pixel art at 15-20 fps, or skip `render()` when the snapped time has not moved a pixel.
+  - "Light on your PC" quality: 15 fps, no falling-star copies, still sky.
+  - One renderer for all screens ("One across" span) instead of one WebGL context per screen.
+  - Pause the galaxy when the screen is idle-locked or the display is off.
+- **See-through windows**: the Dock window is a full-width strip ~760 px deep (room for
+  flyouts), always on top of a moving wallpaper. Shrink it to the pill when no flyout is open,
+  or move flyouts into their own windows. Needs a careful design pass (flicker on grow).
+- **Always-built pages**: `voicehud`, `conversation`, `approval`, `nowplaying`, `apps` and
+  `cursorfx` are built at start-up even when their features are off. Make each first-use.
+- **Main-thread commands**: 830 sync commands vs 54 async. Next: `open_dock_popout_tab_cmd`
+  (window build), `save_config_patch_cmd` (keep patch order: a per-app queue, then async),
+  `quit_lens` (exit path).
+- **Watcher log spam**: "dock menu open" logged every 8 passes for as long as a menu is
+  stuck open (4,000 lines in Campton's log). Log on change only, and find why the menu stayed
+  "open".
+- **Dock first paint** grew ~520 → ~890 ms (perf fcp baseline, PR 67). Profile the Dock bundle.
+- **Desktop row and tab polling**: replace the 5 s poll with a folder watcher event.
+
+## Tools
+
+- `tools/perf/idle.mjs`: idle cost per page (after `node tools/parity/build.mjs`).
+- `tools/perf/run.mjs` + `budgets.json`: first paint per surface (Windows CI).
+- `tools/perf/vs-chrome.mjs`: Lens Browser against Chrome.
+- lens.log mainwatch lines: which command held the main thread.
