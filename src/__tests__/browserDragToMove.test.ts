@@ -12,3 +12,15 @@ describe("address bar drag to move", () => {
     expect(isDrag(-4, 4)).toBe(true);
   });
 });
+
+describe("the bare space of a tab list moves the window", () => {
+  const { readFileSync } = require("node:fs");
+  test("the pane's list and the tab strip take the bare-space drag; tabs and keys keep theirs", () => {
+    const { BARE_TAB_SPACE } = require("../browser/dragToMove");
+    expect(BARE_TAB_SPACE).toContain(".lb-scroll");
+    expect(BARE_TAB_SPACE).toContain(".lb-strip-tabs");
+    expect(BARE_TAB_SPACE).not.toContain(".lb-tab,");
+    expect(readFileSync("src/browser/Sidebar.tsx", "utf8")).toContain('aria-label="Open tabs" {...bareDrag}>');
+    expect(readFileSync("src/browser/TabStrip.tsx", "utf8")).toContain("{...bareDrag}>");
+  });
+});

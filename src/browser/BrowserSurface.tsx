@@ -273,6 +273,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // The collapsed pane's hover preview (see peekSoon below).
   const [peek, setPeek] = useState(false);
   const [peekStill, setPeekStill] = useState<string | null>(null);
+  // The floating pane slides back out the way it came when the pointer leaves (2026-12-06, Campton:
+  // slide hide, never snap away). It stays mounted while that runs.
+  const [peekLeaving, setPeekLeaving] = useState(false);
   // The address bar's drop-down hides the live page (a native view above the frame), so a still of
   // the page stands in behind it. undefined: not ready yet (the drop-down waits, at most 160 ms).
   const [addrStill, setAddrStill] = useState<string | null | undefined>(undefined);
@@ -708,21 +711,31 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const peekTimer = useRef<number | undefined>(undefined);
   const peekSoon = useCallback(() => {
     window.clearTimeout(peekTimer.current);
+    // Back on the key while it slides away: it comes straight back from where it is.
+    if (peek) { setPeekLeaving(false); return; }
     peekTimer.current = window.setTimeout(() => {
       const show = (still: string | null) => { setPeekStill(still); setPeek(true); };
       if (!live) return show(null);
       void pageStill().then(show).catch(() => show(null));
     }, 140);
-  }, [live]);
-  const peekCancel = useCallback(() => {
-    window.clearTimeout(peekTimer.current);
-    peekTimer.current = window.setTimeout(() => { setPeek(false); setPeekStill(null); }, 260);
-  }, []);
+  }, [live, peek]);
+
   const peekEnd = useCallback(() => {
     window.clearTimeout(peekTimer.current);
+    setPeekLeaving(false);
     setPeek(false);
     setPeekStill(null);
   }, []);
+  // Off the key and the pane: it starts sliding out after a short grace (a CSS delay, so coming
+  // back in time cancels it), and goes once the slide ends.
+  const peekCancel = useCallback(() => {
+    window.clearTimeout(peekTimer.current);
+    if (peek) setPeekLeaving(true);
+  }, [peek]);
+  // The slide out has finished: now it goes (and the live page returns).
+  const peekGone = useCallback((e: React.TransitionEvent) => {
+    if (e.target === e.currentTarget && e.propertyName === "opacity" && e.currentTarget.classList.contains("is-leaving")) peekEnd();
+  }, [peekEnd]);
   useEffect(() => {
     if (!editing) { setAddrStill(undefined); return; }
     if (!live || !tab) { setAddrStill(null); return; }
@@ -735,7 +748,17 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   }, [editing]);
   const peekWrap = (pane: React.ReactNode) =>
     sideOpen ? pane : (
-      <div className="lb-peek" role="presentation" onPointerEnter={() => window.clearTimeout(peekTimer.current)} onPointerLeave={peekCancel} onClickCapture={() => { peekEnd(); setSideOpen(true); }}>
+      // Everything in the floating pane clicks as it does when docked; its top key docks it.
+      <div
+        className={peekLeaving ? "lb-peek is-leaving" : "lb-peek"}
+        role="presentation"
+        onPointerEnter={() => { window.clearTimeout(peekTimer.current); setPeekLeaving(false); }}
+        onTransitionEnd={peekGone}
+        onPointerLeave={peekCancel}
+        // Going to a tab or a site puts the floating pane away, so the page you picked shows (the
+        // page behind is only a still while it floats). Menus and the rest keep it up.
+        onClick={(e) => { if ((e.target as HTMLElement).closest(".lb-tab, .lb-htile, .lb-mini-go")) peekEnd(); }}
+      >
         {pane}
       </div>
     );
@@ -1469,6 +1492,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       {ctx ? <TabMenu at={ctx.at} target={ctx.target} onPick={menuPick} onClose={() => setCtx(null)} /> : null}
       {(sideOpen || peek) && !horizontal ? peekWrap(
         <Sidebar
+          peeking={!sideOpen}
+          onKeepOpen={() => { peekEnd(); setSideOpen(true); }}
           corner={corner("side")}
           grip={sideOpen && sidePrefs.mode === "full" ? (
             <PaneGrip

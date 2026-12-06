@@ -3,8 +3,9 @@
 // between tabs (roving focus), Enter or Space opens, Delete closes. Folders are a chip that opens
 // a list; the active space is a chip too. While a list is open the page hides (onPopover), since
 // the native page draws above the frame.
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useHold } from "./NewLauncher";
+import { dragFromBare, isBareTabSpace } from "./dragToMove";
 import { ChevronDown, Columns2, Folder as FolderIcon, Plus, X } from "lucide-react";
 import type { BrowserState, Tab } from "./api";
 import { avatar, hostOf, tabLabel } from "./model";
@@ -55,6 +56,7 @@ export function TabStrip(p: StripProps) {
   const ref = useRef<HTMLDivElement>(null);
   const holdFns = useHold((el) => p.onNewHold?.(el));
   const hold = p.onNewHold ? holdFns : {};
+  const bareDrag = useMemo(() => dragFromBare(isBareTabSpace), []);
   // A full row scrolls (wheel or trackpad) and keeps the open tab in view.
   const rowRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -82,7 +84,7 @@ export function TabStrip(p: StripProps) {
   };
 
   return (
-    <div className={`lb-strip lb-strip-${p.style}`} ref={ref} data-tauri-drag-region={p.style === "curved" || p.style === "joined" ? true : undefined}>
+    <div className={`lb-strip lb-strip-${p.style}`} ref={ref} data-tauri-drag-region={p.style === "curved" || p.style === "joined" ? true : undefined} {...bareDrag}>
       {s.spaces.length > 1 && !p.withPane ? (
         <div className="lb-strip-pop-wrap">
           <button className="lb-strip-chip" data-weight="light" aria-haspopup="menu" aria-expanded={open === "spaces"} aria-label={`Space: ${spaceLabel(space?.name)}. Switch space`} onClick={() => setOpen(open === "spaces" ? null : "spaces")}>

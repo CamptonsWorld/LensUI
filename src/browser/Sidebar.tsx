@@ -1,12 +1,13 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Bookmark, Check, ChevronDown, History, StickyNote, ChevronLeft, CircleUserRound, ChevronsLeft, ChevronsRight, ChevronUp, Columns2, Copy, Download, Folder as FolderIcon, FolderPlus, House, ListFilter, Loader2, Lock, LockOpen, MoonStar,
-  PanelLeft, Pause, PictureInPicture2, Pin, PinOff, Plus, Search, Settings, SquarePen, Store, Volume2, VolumeX, X,
+  PanelLeft, PanelLeftOpen, Pause, PictureInPicture2, Pin, PinOff, Plus, Search, Settings, SquarePen, Store, Volume2, VolumeX, X,
 } from "lucide-react";
 import { LensCloud } from "../presence/LensCloud";
 import { LensLogo } from "./LensLogo";
 import type { You } from "./you";
 import { useHold } from "./NewLauncher";
+import { dragFromBare, isBareTabSpace } from "./dragToMove";
 import { StoreNav } from "../store/StoreNav";
 import { useStoreBadges, type StoreSectionId } from "../store/sections";
 import { SettingsNav } from "./settings/SettingsNav";
@@ -38,6 +39,9 @@ interface Props {
   showTiles?: boolean;
   /** The foot keys (default on). */
   showFoot?: boolean;
+  /** The pane is floating over the page on hover (collapsed): its hide key becomes "Keep the pane open". */
+  peeking?: boolean;
+  onKeepOpen?(): void;
   /** Hold (or right-click) a + : the window of things to start (NewLauncher.tsx). */
   onNewHold?(el: HTMLElement): void;
   /** The top left of the pane: your picture (opens the You menu) or the Lens mark. */
@@ -336,10 +340,19 @@ export function Sidebar(props: Props) {
   const plusRef = useRef<HTMLButtonElement>(null);
   const top = props.paneTop;
   const youBadge = props.badge !== "lens";
+  // Floating on hover, the hide key docks the pane instead (2026-12-06, Campton: a full "extend
+  // pane" button, and everything else in the floating pane clicks as usual).
+  const hideKey = (cls: string) =>
+    props.peeking ? (
+      <button data-weight="medium" className={`lb-icon-btn lb-keep-open${cls}`} aria-label="Keep the pane open" onClick={props.onKeepOpen}><PanelLeftOpen size={16} /></button>
+    ) : (
+      <button data-weight="medium" className={`lb-icon-btn${cls}`} aria-label="Hide sidebar" onClick={p.onCollapse}><PanelLeft size={16} /></button>
+    );
   // The menu carries the foot's keys whenever the foot is hidden, whichever mark sits on top.
   const fullMenu = youBadge || props.showFoot === false;
   const holdFns = useHold((el) => props.onNewHold?.(el));
   const hold = props.onNewHold ? holdFns : {};
+  const bareDrag = useMemo(() => dragFromBare(isBareTabSpace), []);
   const storeBadges = useStoreBadges();
 
   const layoutKey = [...m.pinned, ...m.folders.flatMap((f) => [{ id: `${f.folder.id}:${f.folder.collapsed}` }, ...f.tabs]), ...m.loose].map((t) => t.id).join(",") + `|${prefs.group}|${q}`;
@@ -389,7 +402,7 @@ export function Sidebar(props: Props) {
           </div>
         ) : null}
         <LensRow p={p} duplicates={duplicates} />
-        <div className="lb-scroll" ref={listRef} role="tablist" aria-orientation="vertical" aria-label="Open tabs">
+        <div className="lb-scroll" ref={listRef} role="tablist" aria-orientation="vertical" aria-label="Open tabs" {...bareDrag}>
           <div className="lb-tabs-zone" onDragOver={(e) => e.preventDefault()} onDrop={dropLoose}>
             {sections.map((sec) => (
               <div key={sec.id} className="lb-section" role="presentation">
@@ -422,7 +435,7 @@ export function Sidebar(props: Props) {
     <nav className="lb-side is-home" aria-label="Tabs and spaces">
       <div className={`lb-side-top${top ? " has-keys" : ""}`} data-tauri-drag-region>
         {top?.lightsStart ? props.corner : null}
-        {top ? <button data-weight="medium" className="lb-icon-btn" aria-label="Hide sidebar" onClick={p.onCollapse}><PanelLeft size={16} /></button> : null}
+        {top ? hideKey("") : null}
         <div className={`lb-hspace-wrap${top && !youBadge && s.spaces.length < 2 && props.showFoot !== false ? " is-gone" : ""}`}>
           {/* Your picture (2026-12-05, Campton): it opens the You menu, which holds your spaces and
               what the pane's foot used to (start page, library, store, settings). The Lens mark
@@ -503,7 +516,7 @@ export function Sidebar(props: Props) {
         {top ? (
           <span className="lb-side-keys lb-push">{top.keys}</span>
         ) : (
-          <button data-weight="medium" className="lb-icon-btn lb-push" aria-label="Hide sidebar" onClick={p.onCollapse}><PanelLeft size={16} /></button>
+          hideKey(" lb-push")
         )}
         {top?.lightsStart ? null : props.corner}
       </div>
@@ -586,7 +599,7 @@ export function Sidebar(props: Props) {
           ) : null}
           {findOpen || props.proposal ? <LensRow p={p} duplicates={duplicates} /> : null}
 
-          <div className="lb-scroll" ref={listRef} role="tablist" aria-orientation="vertical" aria-label="Open tabs">
+          <div className="lb-scroll" ref={listRef} role="tablist" aria-orientation="vertical" aria-label="Open tabs" {...bareDrag}>
             <div className="lb-tabs-zone" onDragOver={(e) => e.preventDefault()} onDrop={dropLoose}>
               <div className="lb-hlabel">
                 <span>Tabs</span>
