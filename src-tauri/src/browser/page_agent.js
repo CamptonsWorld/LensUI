@@ -341,7 +341,7 @@
   const LENS_KEYS = {
     "ctrl+l": 1, "ctrl+t": 1, "ctrl+w": 1, "ctrl+f": 1, "ctrl+j": 1, "ctrl+shift+t": 1, "ctrl+shift+k": 1, "ctrl+shift+a": 1, "ctrl+d": 1,
     "ctrl+tab": 1, "ctrl+shift+tab": 1, "ctrl+h": 1, "ctrl+=": 1, "ctrl++": 1, "ctrl+shift++": 1, "ctrl+-": 1, "ctrl+0": 1,
-    "ctrl+shift+s": 1, "ctrl+shift+x": 1, "ctrl+shift+l": 1, "ctrl+g": 1, "ctrl+shift+g": 1,
+    "ctrl+shift+s": 1, "ctrl+shift+x": 1, "ctrl+shift+l": 1, "ctrl+g": 1, "ctrl+shift+g": 1, "ctrl+shift+u": 1,
     // The command palette (Ctrl+K, Ctrl+E) and the keyboard shortcuts list (Ctrl+/).
     "ctrl+k": 1, "ctrl+e": 1, "ctrl+/": 1,
     "ctrl+pageup": 1, "ctrl+pagedown": 1, "ctrl+shift+delete": 1,
@@ -1556,6 +1556,143 @@
   handlers.cosmetic = (c) => {
     if (typeof c.css === "string") adCss = clip(c.css, 4000000);
     return { on: placeAdStyle() };
+  };
+
+  // ---- Per-tab volume and boost (docs/plans/tab-tools.md) ----
+  // Nothing happens until the person moves the tab's volume. Then each <video>/<audio> goes
+  // through one AudioContext → GainNode (0–3×), new media too. A MediaElementSource on media from
+  // another origin without CORS plays silence, so that media falls back to el.volume (at most
+  // 100 %). The context only routes once it's running: until the page has had a click or key,
+  // media keeps el.volume and routing is tried again on the next press.
+  let volPct = 100;
+  let audioCtx = null;
+  let gainNode = null;
+  let volWatch = null;
+  const routed = new WeakSet();
+  const AC = W.AudioContext || W.webkitAudioContext;
+  const routable = (m) => {
+    if (m.crossOrigin) return true;
+    const src = m.currentSrc || m.src || "";
+    if (!src || /^(blob|data):/i.test(src)) return true;
+    try { return new URL(src, location.href).origin === location.origin; } catch (_) { return false; }
+  };
+  const volumeOne = (m) => {
+    const g = volPct / 100;
+    if (routed.has(m)) return;
+    if (audioCtx && audioCtx.state === "running" && gainNode && routable(m)) {
+      try {
+        audioCtx.createMediaElementSource(m).connect(gainNode);
+        routed.add(m);
+        if (m.__lensVolSet) m.volume = 1;
+        return;
+      } catch (_) { /* already owned by the page's own audio graph */ }
+    }
+    m.volume = Math.min(1, g);
+    m.__lensVolSet = true;
+  };
+  const volumeAll = () => { for (const m of media()) volumeOne(m); };
+  const retryRoute = () => {
+    if (!audioCtx || audioCtx.state === "running") return;
+    audioCtx.resume().then(volumeAll, () => {});
+  };
+  handlers.volume = (c) => {
+    volPct = Math.max(0, Math.min(300, Math.round(Number(c.pct))));
+    if (!Number.isFinite(volPct)) volPct = 100;
+    if (volPct === 100 && !audioCtx) { for (const m of media()) if (m.__lensVolSet) m.volume = 1; return { ok: true, routed: false }; }
+    if (!audioCtx && AC) {
+      try {
+        audioCtx = new AC();
+        gainNode = audioCtx.createGain();
+        gainNode.connect(audioCtx.destination);
+        addEventListener("pointerdown", retryRoute, true);
+        addEventListener("keydown", retryRoute, true);
+        addEventListener("play", retryRoute, true);
+      } catch (_) { audioCtx = null; gainNode = null; }
+    }
+    if (gainNode) gainNode.gain.value = volPct / 100;
+    if (audioCtx && audioCtx.state !== "running") {
+      audioCtx.resume().then(volumeAll, () => {});
+      setTimeout(volumeAll, 300);
+    }
+    volumeAll();
+    if (!volWatch && D.documentElement) {
+      volWatch = new MutationObserver(() => { if (volPct !== 100 || audioCtx) volumeAll(); });
+      volWatch.observe(D.documentElement, { childList: true, subtree: true });
+    }
+    return { ok: true, routed: !!audioCtx && audioCtx.state === "running", count: media().length };
+  };
+
+  // ---- Read aloud (docs/plans/tab-tools.md) ----
+  // Lens speaks; the page only lists its readable blocks and lights the sentence being read with
+  // the CSS Custom Highlight API. No element is wrapped or changed.
+  const READ_SEL = "p,li,h1,h2,h3,h4,h5,h6,blockquote,pre,dd,dt,figcaption,td,th";
+  const READ_SKIP = "nav,header,footer,aside,script,style,noscript,[aria-hidden='true'],[hidden]";
+  let readBlocks = [];
+  let readStyle = null;
+  const HLS = W.CSS && W.CSS.highlights;
+  const HL = W.Highlight;
+  const textNodes = (el) => {
+    const out = [];
+    const w = D.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) out.push(n);
+    return out;
+  };
+  const offsetIn = (el, node, off) => {
+    let n = 0;
+    for (const t of textNodes(el)) {
+      if (t === node) return n + off;
+      n += t.data.length;
+    }
+    return 0;
+  };
+  const rangeIn = (el, start, end) => {
+    const r = D.createRange();
+    let n = 0;
+    let started = false;
+    for (const t of textNodes(el)) {
+      const len = t.data.length;
+      if (!started && start <= n + len) { r.setStart(t, Math.max(0, start - n)); started = true; }
+      if (started && end <= n + len) { r.setEnd(t, Math.max(0, end - n)); return r; }
+      n += len;
+    }
+    return started ? r : null;
+  };
+  handlers.readPrep = () => {
+    const root = D.querySelector("article, main, [role='main']") || D.body;
+    if (!root) return { blocks: [], start: { block: 0, offset: 0 }, lang: "" };
+    let els = [...root.querySelectorAll(READ_SEL)].filter((el) => !el.closest(READ_SKIP) && !el.querySelector(READ_SEL) && el.getClientRects().length > 0 && el.textContent.trim().length > 1);
+    if (!els.length && root.textContent.trim()) els = [root];
+    readBlocks = els.slice(0, 600);
+    let start = { block: 0, offset: 0 };
+    const sel = W.getSelection && W.getSelection();
+    if (sel && sel.rangeCount && !sel.isCollapsed) {
+      const r = sel.getRangeAt(0);
+      const i = readBlocks.findIndex((el) => el.contains(r.startContainer));
+      if (i >= 0) start = { block: i, offset: r.startContainer.nodeType === 3 ? offsetIn(readBlocks[i], r.startContainer, r.startOffset) : 0 };
+    }
+    return { blocks: readBlocks.map((el) => clip(el.textContent, 8000)), start, lang: (D.documentElement && D.documentElement.lang) || "", title: D.title };
+  };
+  handlers.readMark = (c) => {
+    const el = readBlocks[Number(c.block)];
+    if (!el || !el.isConnected || !HLS || !HL) return { ok: false };
+    const r = rangeIn(el, Number(c.start) || 0, Number(c.end) || 0);
+    if (!r) return { ok: false };
+    if (!readStyle) {
+      readStyle = natCreate.call(D, "style");
+      textSetter.call(readStyle, "::highlight(lens-read){background-color:rgba(255,200,40,.42);color:inherit}");
+    }
+    if (readStyle.parentNode !== D.documentElement) natAppend.call(D.documentElement, readStyle);
+    HLS.set("lens-read", new HL(r));
+    const box = r.getBoundingClientRect();
+    if (box.height && (box.top < 60 || box.bottom > W.innerHeight - 60)) {
+      const calm = W.matchMedia && W.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      W.scrollBy({ top: box.top - W.innerHeight / 3, behavior: calm ? "auto" : "smooth" });
+    }
+    return { ok: true };
+  };
+  handlers.readClear = () => {
+    if (HLS) HLS.delete("lens-read");
+    return { ok: true };
   };
 
   const agent = Object.freeze({

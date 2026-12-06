@@ -588,6 +588,11 @@ fn after_load(app: &AppHandle, tab_id: &str, url: &str, view: Webview) {
     if let Some(z) = apply_zoom {
         let _ = view.set_zoom(z);
     }
+    // A tab's own volume (the tab menu's slider) carries over to each page it opens.
+    let volume = rt().state.tab(tab_id).map(|t| t.volume).unwrap_or(100);
+    if volume != 100 {
+        let _ = eval_op(&view, json!({ "op": "volume", "pct": volume }), Duration::from_secs(2));
+    }
     if rt().state.settings.favicons {
         let declared = status.get("favicon").and_then(Value::as_str).map(str::to_string);
         if let Some((host, data)) = super::icons::refresh(&url, declared.as_deref()) {
@@ -853,6 +858,8 @@ pub fn open_glance(app: &AppHandle, url: &str) -> Result<(), String> {
         badge: None,
         archived_ms: None,
         busy: false,
+        custom_title: None,
+        volume: 100,
     };
     let view = spawn_view(app, &window, &tab, &profile, vp, false)?;
     rt().glance = Some((url.to_string(), view));

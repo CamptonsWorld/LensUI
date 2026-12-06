@@ -375,6 +375,8 @@ const importItemsSeed = {
 };
 const receiptsSeed = [{ id: "imp-1", label: "Microsoft Edge", atMs: NOW - 2 * 86_400_000, bookmarks: 86, tabs: 12, spaces: 1, history: 4210, searchChanged: true }];
 const back = { canBack: true };
+// Tab tools: a louder tab (150%) and a renamed one.
+const toolsView = withState({ tabs: view.state.tabs.map((x) => (x.id === "t1" ? { ...x, volume: 150 } : x.id === "t2" ? { ...x, customTitle: "HN, read later" } : x)) });
 
 // ---- Sidebar ----
 const withSidebar = (sb: Partial<SidebarPrefs>, patch: Partial<BrowserView["state"]> = {}): BrowserView =>
@@ -439,6 +441,23 @@ const scenes: Record<string, BrowserInitial> = {
   "sidebar-plan": { view: withState({ tabs: manyTabs }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, proposal: planSeed },
   "sidebar-stack-plan": { view: withSidebar({ mode: "stack" }, { tabs: manyTabs }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, proposal: planSeed },
   "sidebar-right": { view: withSidebar({ side: "right", width: 300 }), panel: "ask", chats, mockPage: <MockPage />, now: NOW, agent: { items: [], startedAt: NOW, actions: 0, running: false } },
+  // ---- Tab tools (docs/plans/tab-tools.md): picked tabs, the fuller tab menu, Read aloud ----
+  // shoot.mjs right-clicks a picked tab (one menu for all three), or a lone tab (the fuller menu),
+  // and opens Move to space ▸ and Rename tab in place. Payments plays louder (the 150% mark).
+  "tabs-picked": { view: toolsView, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, picked: ["t1", "t2", "t9"] },
+  "tab-menu-full": { view: toolsView, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
+  "tab-menu-space": { view: toolsView, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
+  "tab-menu-rename": { view: toolsView, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
+  "read-aloud": {
+    view: toolsView, panel: null, chats, now: NOW, nav: back,
+    reader: { tabId: "t3", url: "https://harborandvine.example/journal/oysters", title: "A short guide to oysters", text: readerSeed },
+    readAloud: { status: "playing", kind: "reader", title: "A short guide to oysters", index: 2, total: 14, rate: 1.25, voice: "aria", lang: "en-US" },
+    voices: [
+      { voiceURI: "aria", name: "Microsoft Aria Online (Natural) - English (United States)", lang: "en-US" },
+      { voiceURI: "guy", name: "Microsoft Guy Online (Natural) - English (United States)", lang: "en-US" },
+      { voiceURI: "david", name: "Microsoft David - English (United States)", lang: "en-US" },
+    ],
+  },
   // ---- Reader view (local; text only) ----
   reader: { view, panel: null, chats, now: NOW, nav: back, reader: { tabId: "t3", url: "https://harborandvine.example/journal/oysters", title: "A short guide to oysters", text: readerSeed } },
   // ---- AAA pass ----
