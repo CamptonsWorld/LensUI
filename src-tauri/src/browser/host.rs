@@ -29,6 +29,8 @@ pub const MAGIC_SNIP_LOGIC: &str = include_str!("magic_snip.js");
 const CURSOR_SLOT: &str = "[] /*__LENS_MAGIC_CURSORS__*/";
 /// Which right-click menu rows fit what was clicked (docs/plans/context-menu.md).
 pub const PAGE_MENU_LOGIC: &str = include_str!("page_menu.js");
+/// Find in page: the matcher the page agent paints from (docs/plans/find-and-share.md).
+pub const PAGE_FIND_LOGIC: &str = include_str!("page_find.js");
 /// The Lens mark at the head of the menu's Lens section: the hero master art, as vector (DESIGN.md P11).
 const LENS_MARK_SVG: &str = include_str!("../../../docs/brand/lens-logo.svg");
 const MARK_SLOT: &str = "\"\" /*__LENS_MARK__*/";
@@ -78,7 +80,7 @@ pub fn page_agent_script() -> &'static str {
         let cursors = serde_json::to_string(&magic_cursor_css(4)).unwrap_or_else(|_| "[]".into());
         let mark = serde_json::to_string(&lens_mark_url()).unwrap_or_else(|_| "\"\"".into());
         let agent = PAGE_AGENT.replacen(CURSOR_SLOT, &cursors, 1).replacen(MARK_SLOT, &mark, 1);
-        format!("{MAGIC_SNIP_LOGIC}\n{PAGE_MENU_LOGIC}\n{agent}\n{MARKS_LOGIC}\n{SITE_ACTIONS}\n{LEARN_LOGIC}\n{LEARN_WORDS}\n{LEARN_PAGE}")
+        format!("{MAGIC_SNIP_LOGIC}\n{PAGE_MENU_LOGIC}\n{PAGE_FIND_LOGIC}\n{agent}\n{MARKS_LOGIC}\n{SITE_ACTIONS}\n{LEARN_LOGIC}\n{LEARN_WORDS}\n{LEARN_PAGE}")
     })
 }
 /// In-page Lens marks: the same scripts the browser extension uses, with Lens Browser's host

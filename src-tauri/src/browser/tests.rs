@@ -434,7 +434,8 @@ fn magic_snip_tab_script_carries_the_logic_and_the_magic_pointer() {
         assert!(f.contains(" 2x) ") && f.ends_with(", crosshair"));
     }
     assert_ne!(frames[0], frames[1], "the pointer breathes like the desktop one");
-    assert!(s.len() < 200_000, "tab script stays small: {}", s.len());
+    // 2026-12-06: 200 KB to 220 KB for find in page and Copy link to highlight (docs/plans/find-and-share.md).
+    assert!(s.len() < 220_000, "tab script stays small: {}", s.len());
 }
 
 #[test]

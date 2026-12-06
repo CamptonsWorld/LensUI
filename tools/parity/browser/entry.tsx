@@ -466,6 +466,10 @@ const scenes: Record<string, BrowserInitial> = {
   },
   "search-newtab": { view: withState({ closed: closedSeed }), panel: null, chats, now: NOW, start: true, history: historySeed, nav: back, startQuery: "time in tokyo" },
   loading: { view: withState({ tabs: view.state.tabs.map((x) => (x.id === "t3" ? { ...x, zoom: 1.25 } : x)) }, { downloads: downloadsSeed }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: { canBack: true, canForward: true, loading: true }, find: "harbor", findTotal: 6 },
+  // ---- Find and share (docs/plans/find-and-share.md): the find bar's count, nothing found with Lens on, the QR pop-out ----
+  find: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, find: "harbor", findTotal: 12, findIndex: 3 },
+  "find-none": { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, find: "brunch menu", findTotal: 0 },
+  qr: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, qr: { url: "https://tables.example/harbor-and-vine?party=4&day=fri", title: "Harbor & Vine – Tables" } },
   "error-dns": { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: { canBack: true, error: "ERR_NAME_NOT_RESOLVED" } },
   "error-cert": { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: { canBack: true, error: "ERR_CERT_DATE_INVALID" } },
   "error-offline": { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: { error: "ERR_INTERNET_DISCONNECTED" } },

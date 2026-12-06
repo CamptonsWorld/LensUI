@@ -13,6 +13,7 @@ import { classifyAddress } from "./model";
 import { frecency, inlineComplete, type InlineCandidate } from "./omni/rank";
 import { oops, quiet } from "./oops";
 import { Avatar } from "./Sidebar";
+import { openAddressMenu, pasteAndGoKey } from "./addressMenu";
 
 type IconT = React.ComponentType<{ size?: number; className?: string }>;
 const ROW_ICON: Record<Suggestion["kind"], IconT> = {
@@ -456,6 +457,8 @@ export function SearchBox(p: SearchBoxProps) {
           aria-label={p.placeholder ?? "Search or enter an address"}
           aria-controls={listId}
           aria-activedescendant={omni.active ? `${listId}-${omni.rows.indexOf(omni.active)}` : undefined}
+          onKeyDown={(e) => { if (!pasteAndGoKey(e, (t) => { p.onGo(t, false); setText(""); })) omni.inputProps.onKeyDown?.(e); }}
+          onContextMenu={(e) => openAddressMenu(e, { go: (t) => { p.onGo(t, false); setText(""); } })}
           onFocus={() => setFocused(true)}
           onBlur={() => window.setTimeout(() => setFocused(false), 120)}
           autoFocus={p.autoFocus}

@@ -19268,6 +19268,21 @@
    "source": "guide/features.json"
   },
   {
+   "id": "feature.browser-find-share",
+   "kind": "feature",
+   "title": "Find and share",
+   "text": "Find on a page with every match marked, copy a link to a highlight, open a link in split view, a page's QR code, and paste and go. Ctrl+F on a page, or right-click selected text, a link, the page or the address bar.",
+   "path": [
+    "Lens",
+    "Find and share"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/plans/find-and-share.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
    "id": "feature.browser-languages",
    "kind": "feature",
    "title": "Languages in Lens Browser",

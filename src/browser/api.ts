@@ -467,7 +467,15 @@ export const tabSleep = (id: string) => invoke<BrowserView>("browser_tab_sleep",
 export const tabDuplicate = (id: string) => invoke<BrowserView>("browser_tab_duplicate", { id });
 export const historyNav = (action: "back" | "forward" | "reload" | "stop") => invoke<void>("browser_history_nav", { action });
 export const setZoom = (zoom: number) => invoke<number>("browser_zoom", { zoom });
-export const findInPage = (text: string, back = false) => invoke<{ found: boolean; total: number }>("browser_find", { text, back });
+/** Find in page: `index` is 1-based (0 with no match); `capped` when there were more than 1000. */
+export interface FindResult { found: boolean; total: number; index?: number; capped?: boolean }
+/** Refines the highlights for `text`, or with `step` moves to the next (`back`: previous) match. */
+export const findInPage = (text: string, o: { back?: boolean; step?: boolean; matchCase?: boolean } = {}) =>
+  invoke<FindResult>("browser_find", { text, back: !!o.back, step: !!o.step, matchCase: !!o.matchCase, clear: null, select: null });
+/** Closes find: the highlights go, and the current match stays selected (Ctrl+C copies it). */
+export const findClear = () => invoke<FindResult>("browser_find", { text: "", back: false, step: null, matchCase: null, clear: true, select: true });
+/** Ctrl+P from the frame: the open page prints. */
+export const printPage = () => invoke<null>("browser_print");
 export const spaceAdd = (name: string) => invoke<BrowserView>("browser_space_add", { name });
 export const spaceRemove = (id: string) => invoke<BrowserView>("browser_space_remove", { id });
 export const spaceSwitch = (id: string) => invoke<BrowserView>("browser_space_switch", { id });
