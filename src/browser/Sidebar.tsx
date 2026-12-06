@@ -7,7 +7,7 @@ import { LensCloud } from "../presence/LensCloud";
 import { LensLogo } from "./LensLogo";
 import type { You } from "./you";
 import { useHold } from "./NewLauncher";
-import { dragFromBare, isBareTabSpace } from "./dragToMove";
+import { dragFromBare, isBareTabSpace } from "./bareDrag";
 import { StoreNav } from "../store/StoreNav";
 import { useStoreBadges, type StoreSectionId } from "../store/sections";
 import { SettingsNav } from "./settings/SettingsNav";

@@ -5,7 +5,7 @@
 // the native page draws above the frame.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useHold } from "./NewLauncher";
-import { dragFromBare, isBareTabSpace } from "./dragToMove";
+import { dragFromBare, isBareTabSpace } from "./bareDrag";
 import { ChevronDown, Columns2, Folder as FolderIcon, Plus, X } from "lucide-react";
 import type { BrowserState, Tab } from "./api";
 import { avatar, hostOf, tabLabel } from "./model";
