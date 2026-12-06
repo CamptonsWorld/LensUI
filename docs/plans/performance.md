@@ -113,12 +113,16 @@ in lens.log) are still open: see next waves.
 
 1. **Test page loads one stylesheet.** `tools/parity/build.mjs` and `tools/robust/build.mjs`
    linked all 88 CSS files (6.9 MB) into `harness.html`, though `main.css` (1.3 MB) already holds
-   every rule of the other 87. Now a file is linked only when `main.css` lacks one of its rules
-   (none today). All 22 parity surfaces in both themes render pixel-identical. Local first paint,
-   4x CPU throttle, before -> after: Dock hover 1228 -> 672 ms, Dock magnification 1192 -> 776 ms,
-   Settings tabs 1656 -> 848 ms, pop-out grow 1440 -> 1104 ms. Most of the Dock's 520 -> 890 ms
-   baseline jump was this, not the Dock (found by the holes-pass thread). Baselines get re-set
-   from the CI runner's numbers.
+   every rule of the other 87. Linking `main.css` alone changed 9 visual goldens (Now Playing,
+   Settings vivid accent): later copies in the surface files decided some ties. So
+   `tools/robust/harness-css.mjs` writes one `harness.css` with the same cascade: every top-level
+   block in link order, keeping only the last copy of a repeated block (an earlier identical copy
+   can never beat its later twin). Renders match the old page pixel for pixel. Local first
+   paint, 4x CPU throttle, before -> after: Dock hover 1228 -> 700 ms, Dock magnification
+   1192 -> 796 ms, Settings tabs 1656 -> 816 ms, pop-out grow 1440 -> 952 ms. Most of the Dock's
+   520 -> 890 ms baseline jump was this, not the Dock (found by the holes-pass thread). Baselines
+   get re-set from the CI runner's numbers. The real app (Vite) is different again: a small
+   `index.css` plus each surface's own file.
 2. **Extra Docks and the invoker stop asking the main thread** for their screen and client origin
    every pass: `FastWin::fast_current_monitor` (MonitorFromWindow matched against the reused
    display list) and `fast_inner_position` (ClientToScreen).
