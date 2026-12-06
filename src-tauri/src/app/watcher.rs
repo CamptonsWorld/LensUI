@@ -482,6 +482,7 @@ pub(crate) fn spawn_watcher(
         let mut dock_visible = true;
         let mut dock_edge_since: Option<Instant> = None;
         let mut dock_leave_since: Option<Instant> = None;
+        let mut dock_steady = crate::app::extra_docks::Steady::default();
         // Dock window depth follows the measured pill; resized only when the Dock is idle (B-15).
         let watcher_started = Instant::now();
         let mut dock_sizer = win_previews::DockSizer::default();
@@ -1385,9 +1386,8 @@ pub(crate) fn spawn_watcher(
                                     ),
                                 ),
                             };
-                        let should_hide_dock = !dock_flyout_open
-                            && !crate::attention::wants_dock_revealed()
-                            && crate::app::extra_docks::wants_hidden(cfg.dock.auto_hide.as_str(), covered);
+                        // Steadied the same way for every Dock (extra_docks::Steady): no flapping.
+                        let should_hide_dock = dock_steady.step(cfg.dock.auto_hide.as_str(), covered, dock_flyout_open, crate::attention::wants_dock_revealed(), Instant::now());
                         // On another display (a Dock on every display), it closes by itself a
                         // little later instead of the moment you get there.
                         let here = cursor.map(|(cx, cy)| cx >= mon_left && cx < mon_right && cy >= mon_top && cy < mon_bottom).unwrap_or(true);
