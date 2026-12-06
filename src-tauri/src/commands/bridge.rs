@@ -190,29 +190,31 @@ pub(crate) struct RegistryReport {
     pub(crate) message: String,
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn bridge_install(browsers: Vec<String>, extra_extension_ids: Vec<String>, confirm: bool) -> Result<RegistryReport, String> {
-    if browsers.is_empty() {
-        return Err("Choose at least one browser.".into());
-    }
-    let exe = bridge::exe_path();
-    let chromium = manifest::chromium_manifest(&exe, &extra_extension_ids)?;
-    let firefox = manifest::firefox_manifest(&exe, &extra_extension_ids)?;
-    let cpath = manifest::chromium_manifest_path();
-    let fpath = manifest::firefox_manifest_path();
-    let plan = manifest::native_host_plan(&browsers, &cpath.to_string_lossy(), &fpath.to_string_lossy())?;
-    let files = vec![cpath.to_string_lossy().into_owned(), fpath.to_string_lossy().into_owned()];
-    if !confirm {
-        return Ok(RegistryReport { applied: false, plan, files, removed: vec![], message: "Preview: Lens will write these two small files and registry keys under HKCU.".into() });
-    }
-    std::fs::create_dir_all(manifest::bridge_dir()).map_err(|e| e.to_string())?;
-    std::fs::write(&cpath, chromium).map_err(|e| e.to_string())?;
-    std::fs::write(&fpath, firefox).map_err(|e| e.to_string())?;
-    reg::apply(&plan)?;
-    let mut s = bridge::load_settings();
-    s.extra_extension_ids = extra_extension_ids;
-    bridge::save_settings(&s)?;
-    Ok(RegistryReport { applied: true, plan, files, removed: vec![], message: "Installed. Reload the Lens extension in your browser.".into() })
+    crate::blocking::block_here(|| {
+        if browsers.is_empty() {
+            return Err("Choose at least one browser.".into());
+        }
+        let exe = bridge::exe_path();
+        let chromium = manifest::chromium_manifest(&exe, &extra_extension_ids)?;
+        let firefox = manifest::firefox_manifest(&exe, &extra_extension_ids)?;
+        let cpath = manifest::chromium_manifest_path();
+        let fpath = manifest::firefox_manifest_path();
+        let plan = manifest::native_host_plan(&browsers, &cpath.to_string_lossy(), &fpath.to_string_lossy())?;
+        let files = vec![cpath.to_string_lossy().into_owned(), fpath.to_string_lossy().into_owned()];
+        if !confirm {
+            return Ok(RegistryReport { applied: false, plan, files, removed: vec![], message: "Preview: Lens will write these two small files and registry keys under HKCU.".into() });
+        }
+        std::fs::create_dir_all(manifest::bridge_dir()).map_err(|e| e.to_string())?;
+        std::fs::write(&cpath, chromium).map_err(|e| e.to_string())?;
+        std::fs::write(&fpath, firefox).map_err(|e| e.to_string())?;
+        reg::apply(&plan)?;
+        let mut s = bridge::load_settings();
+        s.extra_extension_ids = extra_extension_ids;
+        bridge::save_settings(&s)?;
+        Ok(RegistryReport { applied: true, plan, files, removed: vec![], message: "Installed. Reload the Lens extension in your browser.".into() })
+    })
 }
 
 #[tauri::command]
@@ -238,9 +240,11 @@ fn registry_toggle(plan: manifest::RegPlan, install: bool, confirm: bool, what: 
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn url_scheme_install(confirm: bool) -> Result<RegistryReport, String> {
-    registry_toggle(manifest::url_scheme_plan(&bridge::exe_path()), true, confirm, "lens:// links")
+    crate::blocking::block_here(|| {
+        registry_toggle(manifest::url_scheme_plan(&bridge::exe_path()), true, confirm, "lens:// links")
+    })
 }
 
 #[tauri::command]
@@ -248,11 +252,13 @@ pub(crate) fn url_scheme_uninstall() -> Result<RegistryReport, String> {
     registry_toggle(manifest::url_scheme_plan(&bridge::exe_path()), false, true, "lens:// links")
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn explorer_verbs_install(confirm: bool) -> Result<RegistryReport, String> {
-    // Actions hidden in Settings → Right-click menu are left out of Explorer too.
-    let hidden = bridge::actions::load_state().hidden();
-    registry_toggle(manifest::explorer_plan_with(&bridge::exe_path(), &hidden), true, confirm, "the Lens right-click menu in File Explorer")
+    crate::blocking::block_here(|| {
+        // Actions hidden in Settings → Right-click menu are left out of Explorer too.
+        let hidden = bridge::actions::load_state().hidden();
+        registry_toggle(manifest::explorer_plan_with(&bridge::exe_path(), &hidden), true, confirm, "the Lens right-click menu in File Explorer")
+    })
 }
 
 #[tauri::command]
@@ -293,21 +299,34 @@ pub(crate) fn bridge_record_done(id: String, ok: bool, text: Option<String>, err
 
 #[tauri::command]
 pub(crate) async fn mcp_install_claude_desktop(confirm_hash: Option<String>) -> Result<claude_config::ClaudeConfigPreview, String> {
-    tauri::async_runtime::spawn_blocking(move || claude_config::run(true, &bridge::exe_path(), confirm_hash.as_deref()))
-        .await
-        .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || {
+        // Claude Desktop's own token goes into its entry; its permissions follow that token.
+        let desktop = crate::control::lens::app_token("claude-desktop")?;
+        let code = crate::control::lens::app_token("claude-code")?;
+        claude_config::run(true, &bridge::exe_path(), (Some(&desktop), Some(&code)), confirm_hash.as_deref())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
 pub(crate) async fn mcp_uninstall_claude_desktop(confirm_hash: Option<String>) -> Result<claude_config::ClaudeConfigPreview, String> {
-    tauri::async_runtime::spawn_blocking(move || claude_config::run(false, &bridge::exe_path(), confirm_hash.as_deref()))
-        .await
-        .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || {
+        let code = crate::control::lens::app_token_peek("claude-code");
+        let p = claude_config::run(false, &bridge::exe_path(), (None, code.as_deref()), confirm_hash.as_deref())?;
+        if p.applied {
+            // Disconnected: the token Claude Desktop held stops working.
+            crate::control::lens::forget_app("claude-desktop");
+        }
+        Ok(p)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
 pub(crate) fn claude_code_command() -> String {
-    claude_config::claude_code_command(&bridge::exe_path())
+    claude_config::claude_code_command(&bridge::exe_path(), crate::control::lens::app_token("claude-code").ok().as_deref())
 }
 
 /// One client on the Connect Claude card.
@@ -333,10 +352,9 @@ pub struct ClaudeConnectStatus {
 }
 
 #[tauri::command]
-pub(crate) async fn claude_connect_status(app: AppHandle) -> Result<ClaudeConnectStatus, String> {
-    use tauri::Manager;
-    let server_on = app.state::<crate::AppState>().config.lock().map(|c| c.mcp.enabled).unwrap_or(false);
-    let state = tauri::async_runtime::spawn_blocking(|| claude_config::connect_state(&bridge::exe_path())).await.map_err(|e| e.to_string())?;
+pub(crate) async fn claude_connect_status() -> Result<ClaudeConnectStatus, String> {
+    let server_on = crate::config::snapshot().mcp.enabled;
+    let state = tauri::async_runtime::spawn_blocking(|| claude_config::connect_state(&bridge::exe_path(), crate::control::lens::app_token_peek("claude-desktop").as_deref(), crate::control::lens::app_token_peek("claude-code").as_deref())).await.map_err(|e| e.to_string())?;
     let g = crate::control::lens::grants().lock().unwrap_or_else(|e| e.into_inner()).clone();
     Ok(ClaudeConnectStatus {
         server_on,
@@ -351,7 +369,19 @@ pub(crate) async fn claude_connect_status(app: AppHandle) -> Result<ClaudeConnec
 /// what Claude Code printed so the card can show it.
 #[tauri::command]
 pub(crate) async fn claude_code_connect(install: bool) -> Result<String, String> {
-    tauri::async_runtime::spawn_blocking(move || claude_config::run_claude_code(install, &bridge::exe_path())).await.map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || {
+        if install {
+            let token = crate::control::lens::app_token("claude-code")?;
+            claude_config::run_claude_code(true, &bridge::exe_path(), Some(&token))
+        } else {
+            let out = claude_config::run_claude_code(false, &bridge::exe_path(), None)?;
+            // Disconnected: the token Claude Code held stops working.
+            crate::control::lens::forget_app("claude-code");
+            Ok(out)
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// "What Claude may do": applies one of the three presets to a client's grants (saved).

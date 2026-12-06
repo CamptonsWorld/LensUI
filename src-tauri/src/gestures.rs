@@ -227,7 +227,7 @@ pub fn allow_camera_for(win: &tauri::WebviewWindow) {
                 if let Some(args) = args {
                     let mut k = COREWEBVIEW2_PERMISSION_KIND::default();
                     let camera = unsafe { args.PermissionKind(&mut k) }.is_ok() && k == COREWEBVIEW2_PERMISSION_KIND_CAMERA;
-                    let on = crate::config::load_config().gestures.enabled;
+                    let on = crate::config::snapshot().gestures.enabled;
                     if let Ok(a3) = args.cast::<ICoreWebView2PermissionRequestedEventArgs3>() {
                         let _ = unsafe { a3.SetSavesInProfile(false.into()) };
                     }

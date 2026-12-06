@@ -9,7 +9,9 @@
 //! kept next to the original.
 
 use crate::media::sha256::sha256_hex;
-use crate::win_mcp::{SERVER_NAME, STDIO_FLAG};
+use crate::win_mcp::SERVER_NAME;
+#[cfg(test)]
+use crate::win_mcp::STDIO_FLAG;
 use serde::Serialize;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
@@ -152,8 +154,10 @@ fn remove_member(text: &str, open: usize, close: usize, ms: &[Member], idx: usiz
     }
 }
 
-pub fn lens_server_value(command: &str) -> Value {
-    json!({ "command": command, "args": [STDIO_FLAG] })
+/// Lens's entry. `app_token` is the connected app's own token (control/grants.rs): the bridge
+/// shows it to Lens, so the app's permissions follow the token and not a name.
+pub fn lens_server_value(command: &str, app_token: Option<&str>) -> Value {
+    json!({ "command": command, "args": crate::win_mcp::stdio_args(app_token) })
 }
 
 /// The document with Lens's entry removed and an empty `mcpServers` dropped, so "added the
@@ -176,8 +180,8 @@ fn without_lens(v: &Value) -> Value {
 }
 
 /// Returns the new file text, or None when nothing would change.
-pub fn merge_lens_server(original: &str, command: &str) -> Result<Option<String>, String> {
-    let desired = lens_server_value(command);
+pub fn merge_lens_server(original: &str, command: &str, app_token: Option<&str>) -> Result<Option<String>, String> {
+    let desired = lens_server_value(command, app_token);
     let trimmed = original.trim_start_matches('\u{feff}');
     if trimmed.trim().is_empty() {
         let fresh = json!({ "mcpServers": { SERVER_NAME: desired } });
@@ -343,18 +347,19 @@ pub struct ClaudeConfigPreview {
     pub message: String,
 }
 
-pub fn claude_code_command(exe: &str) -> String {
-    format!("claude mcp add --scope user {} -- \"{}\" {}", SERVER_NAME, exe.trim_matches('"'), STDIO_FLAG)
+pub fn claude_code_command(exe: &str, app_token: Option<&str>) -> String {
+    format!("claude mcp add --scope user {} -- \"{}\" {}", SERVER_NAME, exe.trim_matches('"'), crate::win_mcp::stdio_args(app_token).join(" "))
 }
 
 /// `install = true` adds/updates the entry; false removes it. With `confirm_hash = None` this
-/// only previews. With the previewed hash it backs up and writes.
-pub fn run(install: bool, exe: &str, confirm_hash: Option<&str>) -> Result<ClaudeConfigPreview, String> {
+/// only previews. With the previewed hash it backs up and writes. `tokens` are Claude Desktop's
+/// and Claude Code's own tokens (the second only for the copyable command).
+pub fn run(install: bool, exe: &str, tokens: (Option<&str>, Option<&str>), confirm_hash: Option<&str>) -> Result<ClaudeConfigPreview, String> {
     let path = pick_config_path(&config_candidates(), &|p: &Path| p.is_file()).ok_or("Couldn't locate Claude Desktop's settings folder.")?;
     let exists = path.is_file();
     let original = if exists { std::fs::read_to_string(&path).map_err(|e| e.to_string())? } else { String::new() };
     let hash = sha256_hex(original.as_bytes());
-    let next = if install { merge_lens_server(&original, exe)? } else { remove_lens_server(&original)? };
+    let next = if install { merge_lens_server(&original, exe, tokens.0)? } else { remove_lens_server(&original)? };
     let mut p = ClaudeConfigPreview {
         path: path.to_string_lossy().into_owned(),
         exists,
@@ -363,7 +368,7 @@ pub fn run(install: bool, exe: &str, confirm_hash: Option<&str>) -> Result<Claud
         hash: hash.clone(),
         applied: false,
         backup_path: None,
-        claude_code_command: claude_code_command(exe),
+        claude_code_command: claude_code_command(exe, tokens.1),
         message: match (&next, install) {
             (None, true) => "Lens is already connected to Claude Desktop.".into(),
             (None, false) => "Lens isn't in Claude Desktop's config.".into(),
@@ -426,7 +431,7 @@ pub fn remove_for_uninstall() -> Result<String, String> {
     // Claude Code keeps its own list (`claude mcp add --scope user`); take Lens out of it too.
     let mut code_removed = false;
     if find_claude_code(&std::env::var("PATH").unwrap_or_default(), &|p: &Path| p.is_file()).is_some() {
-        match run_claude_code(false, "") {
+        match run_claude_code(false, "", None) {
             Ok(t) => code_removed = !not_there(&t),
             // Never let Claude Code's own CLI stop Remove all; say it in the log instead.
             Err(e) => {
@@ -434,6 +439,9 @@ pub fn remove_for_uninstall() -> Result<String, String> {
             }
         }
     }
+    // Their tokens stop working with the entries gone.
+    crate::control::lens::forget_app("claude-desktop");
+    crate::control::lens::forget_app("claude-code");
     if !errors.is_empty() {
         return Err(errors.join("; "));
     }
@@ -469,12 +477,12 @@ pub fn find_claude_code(path_var: &str, exists: &dyn Fn(&Path) -> bool) -> Optio
 }
 
 /// The arguments for `claude mcp add` / `claude mcp remove` (user scope, so every project sees Lens).
-pub fn claude_code_args(install: bool, exe: &str) -> Vec<String> {
+pub fn claude_code_args(install: bool, exe: &str, app_token: Option<&str>) -> Vec<String> {
     let mut v: Vec<String> = ["mcp", if install { "add" } else { "remove" }, "--scope", "user", SERVER_NAME].iter().map(|s| s.to_string()).collect();
     if install {
         v.push("--".into());
         v.push(exe.trim_matches('"').to_string());
-        v.push(STDIO_FLAG.into());
+        v.extend(crate::win_mcp::stdio_args(app_token));
     }
     v
 }
@@ -491,12 +499,20 @@ pub fn not_there(output: &str) -> bool {
     o.contains("no mcp server") || o.contains("not found") || o.contains("does not exist")
 }
 
-/// Runs `claude mcp add|remove …` with no console window; returns what it printed.
-pub fn run_claude_code(install: bool, exe: &str) -> Result<String, String> {
+/// Runs `claude mcp add|remove …` with no console window; returns what it printed. Adding takes
+/// out any older entry first, so pressing Connect again puts the app's token in.
+pub fn run_claude_code(install: bool, exe: &str, app_token: Option<&str>) -> Result<String, String> {
     let path = find_claude_code(&std::env::var("PATH").unwrap_or_default(), &|p: &Path| p.is_file())
         .ok_or("Claude Code isn't installed here (there's no `claude` command on PATH).")?;
-    let mut cmd = std::process::Command::new(&path);
-    cmd.args(claude_code_args(install, exe));
+    if install {
+        let _ = claude_code_step(&path, false, exe, None);
+    }
+    claude_code_step(&path, install, exe, app_token)
+}
+
+fn claude_code_step(path: &Path, install: bool, exe: &str, app_token: Option<&str>) -> Result<String, String> {
+    let mut cmd = std::process::Command::new(path);
+    cmd.args(claude_code_args(install, exe, app_token));
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -511,10 +527,11 @@ pub fn run_claude_code(install: bool, exe: &str) -> Result<String, String> {
     }
 }
 
-/// Lens's entry in a Claude Desktop config: (present, points at this exe).
-pub fn desktop_entry_state(config_text: &str, exe: &str) -> (bool, bool) {
+/// Lens's entry in a Claude Desktop config: (present, points at this exe with the app's token).
+/// An entry from before tokens, or with another token, is not current: the card offers Fix.
+pub fn desktop_entry_state(config_text: &str, exe: &str, app_token: Option<&str>) -> (bool, bool) {
     let present = serde_json::from_str::<Value>(config_text).ok().and_then(|v| v.get("mcpServers").and_then(|m| m.get(SERVER_NAME)).cloned()).is_some();
-    let current = present && matches!(merge_lens_server(config_text, exe), Ok(None));
+    let current = present && app_token.is_some() && matches!(merge_lens_server(config_text, exe, app_token), Ok(None));
     (present, current)
 }
 
@@ -526,30 +543,84 @@ pub struct ClaudeConnectState {
     pub desktop_installed: bool,
     /// Lens is in Claude Desktop's config.
     pub desktop_connected: bool,
-    /// …and it points at this copy of Lens (false after Lens moved: offer Fix).
+    /// …and it points at this copy of Lens with Claude Desktop's token (false after Lens moved,
+    /// or for an entry made before tokens: offer Fix).
     pub desktop_current: bool,
     /// `claude` (Claude Code) found on PATH.
     pub code_installed: bool,
     pub code_path: Option<String>,
+    /// Lens is in Claude Code's own list (`~/.claude.json`, user scope).
+    pub code_connected: bool,
+    /// …and that entry points at this copy of Lens with Claude Code's token.
+    pub code_current: bool,
 }
 
-pub fn connect_state(exe: &str) -> ClaudeConnectState {
+/// Lens's entry in Claude Code's `~/.claude.json`: (present, points at this exe with the app's token).
+pub fn code_entry_state(config_text: &str, exe: &str, app_token: Option<&str>) -> (bool, bool) {
+    let Some(entry) = serde_json::from_str::<Value>(config_text).ok().and_then(|v| v.get("mcpServers").and_then(|m| m.get(SERVER_NAME)).cloned()) else {
+        return (false, false);
+    };
+    let same_exe = entry.get("command").and_then(Value::as_str).is_some_and(|c| c.trim_matches('"').eq_ignore_ascii_case(exe.trim_matches('"')));
+    let args: Vec<String> = entry.get("args").and_then(Value::as_array).map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default();
+    (true, same_exe && app_token.is_some() && args == crate::win_mcp::stdio_args(app_token))
+}
+
+fn claude_code_config() -> Option<PathBuf> {
+    std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).map(|h| Path::new(&h).join(".claude.json"))
+}
+
+pub fn connect_state(exe: &str, app_token: Option<&str>, code_token: Option<&str>) -> ClaudeConnectState {
     let candidates = config_candidates();
     let desktop_installed = candidates.iter().any(|p| p.parent().is_some_and(|d| d.is_dir()));
     let (desktop_connected, desktop_current) = candidates
         .iter()
         .filter(|p| p.is_file())
         .filter_map(|p| std::fs::read_to_string(p).ok())
-        .map(|t| desktop_entry_state(&t, exe))
+        .map(|t| desktop_entry_state(&t, exe, app_token))
         .find(|(present, _)| *present)
         .unwrap_or((false, false));
     let code = find_claude_code(&std::env::var("PATH").unwrap_or_default(), &|p: &Path| p.is_file());
-    ClaudeConnectState { desktop_installed, desktop_connected, desktop_current, code_installed: code.is_some(), code_path: code.map(|p| p.to_string_lossy().into_owned()) }
+    let (code_connected, code_current) =
+        claude_code_config().and_then(|p| std::fs::read_to_string(p).ok()).map(|t| code_entry_state(&t, exe, code_token)).unwrap_or((false, false));
+    ClaudeConnectState { desktop_installed, desktop_connected, desktop_current, code_installed: code.is_some(), code_path: code.map(|p| p.to_string_lossy().into_owned()), code_connected, code_current }
 }
 
 #[cfg(test)]
 mod connect_tests {
     use super::*;
+
+    const TOKEN: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+
+    #[test]
+    fn claude_code_entry_from_before_tokens_needs_fix() {
+        let entry = |args: &str| format!("{{\"numStartups\":3,\"mcpServers\":{{\"lens-ui\":{{\"type\":\"stdio\",\"command\":{},\"args\":{args},\"env\":{{}}}}}}}}", serde_json::to_string(EXE).unwrap());
+        assert_eq!(code_entry_state("{}", EXE, Some(TOKEN)), (false, false));
+        assert_eq!(code_entry_state("nope", EXE, Some(TOKEN)), (false, false));
+        assert_eq!(code_entry_state(&entry("[\"--mcp-stdio\"]"), EXE, Some(TOKEN)), (true, false));
+        assert_eq!(code_entry_state(&entry("[\"--mcp-stdio\"]"), EXE, None), (true, false));
+        let with = entry(&format!("[\"--mcp-stdio\",\"--app\",\"{TOKEN}\"]"));
+        assert_eq!(code_entry_state(&with, EXE, Some(TOKEN)), (true, true));
+        assert_eq!(code_entry_state(&with, EXE, Some("another")), (true, false));
+        assert_eq!(code_entry_state(&with, "D:\\Elsewhere\\lens-ui.exe", Some(TOKEN)), (true, false));
+    }
+
+    #[test]
+    fn the_apps_token_rides_in_its_own_config_entry() {
+        let v = lens_server_value(EXE, Some(TOKEN));
+        assert_eq!(v["args"], json!(["--mcp-stdio", "--app", TOKEN]));
+        let text = merge_lens_server("{\"mcpServers\":{\"git\":{\"command\":\"uvx\"}}}", EXE, Some(TOKEN)).unwrap().unwrap();
+        let parsed: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(parsed["mcpServers"][SERVER_NAME]["args"][2], TOKEN);
+        assert_eq!(parsed["mcpServers"]["git"]["command"], "uvx");
+        assert!(merge_lens_server(&text, EXE, Some(TOKEN)).unwrap().is_none(), "connected and current");
+        // The bridge reads it back from its own arguments.
+        let args: Vec<String> = v["args"].as_array().unwrap().iter().map(|a| a.as_str().unwrap().to_string()).collect();
+        assert_eq!(crate::win_mcp::app_token_from(&args, None).as_deref(), Some(TOKEN));
+        // Claude Code gets the same shape.
+        let add = claude_code_args(true, EXE, Some(TOKEN));
+        assert_eq!(&add[add.len() - 3..], ["--mcp-stdio", "--app", TOKEN]);
+        assert!(claude_code_command(EXE, Some(TOKEN)).ends_with(&format!("--mcp-stdio --app {TOKEN}")));
+    }
 
     const EXE: &str = "C:\\Program Files\\Lens UI\\lens-ui.exe";
 
@@ -564,9 +635,9 @@ mod connect_tests {
 
     #[test]
     fn mcp_add_and_remove_arguments() {
-        let add = claude_code_args(true, "\"C:\\Lens\\lens-ui.exe\"");
+        let add = claude_code_args(true, "\"C:\\Lens\\lens-ui.exe\"", None);
         assert_eq!(add, vec!["mcp", "add", "--scope", "user", SERVER_NAME, "--", "C:\\Lens\\lens-ui.exe", STDIO_FLAG]);
-        assert_eq!(claude_code_args(false, EXE), vec!["mcp", "remove", "--scope", "user", SERVER_NAME]);
+        assert_eq!(claude_code_args(false, EXE, None), vec!["mcp", "remove", "--scope", "user", SERVER_NAME]);
         assert!(already_added("MCP server lens-ui already exists in user config"));
         assert!(not_there("No MCP server found with name: lens-ui"));
         assert!(!already_added("error: unknown option"));
@@ -574,11 +645,16 @@ mod connect_tests {
 
     #[test]
     fn desktop_entry_present_and_current() {
-        assert_eq!(desktop_entry_state("{}", EXE), (false, false));
-        assert_eq!(desktop_entry_state("not json", EXE), (false, false));
-        let with = merge_lens_server("{}", EXE).unwrap().unwrap();
-        assert_eq!(desktop_entry_state(&with, EXE), (true, true));
-        assert_eq!(desktop_entry_state(&with, "D:\\Elsewhere\\lens-ui.exe"), (true, false), "a moved Lens needs Fix");
+        assert_eq!(desktop_entry_state("{}", EXE, Some(TOKEN)), (false, false));
+        assert_eq!(desktop_entry_state("not json", EXE, Some(TOKEN)), (false, false));
+        let with = merge_lens_server("{}", EXE, None).unwrap().unwrap();
+        // An entry from before tokens is there, but needs Fix: it would connect unverified.
+        assert_eq!(desktop_entry_state(&with, EXE, Some(TOKEN)), (true, false));
+        assert_eq!(desktop_entry_state(&with, EXE, None), (true, false));
+        let with = merge_lens_server(&with, EXE, Some(TOKEN)).unwrap().unwrap();
+        assert_eq!(desktop_entry_state(&with, EXE, Some(TOKEN)), (true, true));
+        assert_eq!(desktop_entry_state(&with, EXE, Some("another-token")), (true, false), "a new token needs Fix");
+        assert_eq!(desktop_entry_state(&with, "D:\\Elsewhere\\lens-ui.exe", Some(TOKEN)), (true, false), "a moved Lens needs Fix");
     }
 }
 
@@ -590,7 +666,7 @@ mod tests {
 
     #[test]
     fn creates_a_fresh_config() {
-        let out = merge_lens_server("", EXE).unwrap().unwrap();
+        let out = merge_lens_server("", EXE, None).unwrap().unwrap();
         let v: Value = serde_json::from_str(&out).unwrap();
         assert_eq!(v["mcpServers"]["lens-ui"]["command"], EXE);
         assert_eq!(v["mcpServers"]["lens-ui"]["args"][0], "--mcp-stdio");
@@ -599,7 +675,7 @@ mod tests {
     #[test]
     fn preserves_other_servers_order_and_formatting() {
         let original = "{\n    \"zeta\": 1,\n    \"mcpServers\": {\n        \"filesystem\": { \"command\": \"npx\", \"args\": [\"-y\", \"@x/fs\"] },\n        \"git\": {\"command\":\"uvx\"}\n    },\n    \"alpha\": true\n}\n";
-        let out = merge_lens_server(original, EXE).unwrap().unwrap();
+        let out = merge_lens_server(original, EXE, None).unwrap().unwrap();
         // Untouched bytes before the insertion point are identical.
         let cut = original.find("\"git\": {\"command\":\"uvx\"}").unwrap() + "\"git\": {\"command\":\"uvx\"}".len();
         assert_eq!(&out[..cut], &original[..cut]);
@@ -612,9 +688,9 @@ mod tests {
 
     #[test]
     fn idempotent_and_updates_in_place() {
-        let once = merge_lens_server("{\"mcpServers\":{}}", EXE).unwrap().unwrap();
-        assert!(merge_lens_server(&once, EXE).unwrap().is_none(), "second run changes nothing");
-        let moved = merge_lens_server(&once, "D:\\Lens\\lens-ui.exe").unwrap().unwrap();
+        let once = merge_lens_server("{\"mcpServers\":{}}", EXE, None).unwrap().unwrap();
+        assert!(merge_lens_server(&once, EXE, None).unwrap().is_none(), "second run changes nothing");
+        let moved = merge_lens_server(&once, "D:\\Lens\\lens-ui.exe", None).unwrap().unwrap();
         let v: Value = serde_json::from_str(&moved).unwrap();
         assert_eq!(v["mcpServers"]["lens-ui"]["command"], "D:\\Lens\\lens-ui.exe");
         assert_eq!(v["mcpServers"].as_object().unwrap().len(), 1);
@@ -622,27 +698,27 @@ mod tests {
 
     #[test]
     fn adds_mcp_servers_when_missing_and_handles_bom() {
-        let out = merge_lens_server("\u{feff}{\"globalShortcut\": \"Ctrl+Space\"}", EXE).unwrap().unwrap();
+        let out = merge_lens_server("\u{feff}{\"globalShortcut\": \"Ctrl+Space\"}", EXE, None).unwrap().unwrap();
         assert!(out.starts_with('\u{feff}'));
         let v: Value = serde_json::from_str(out.trim_start_matches('\u{feff}')).unwrap();
         assert_eq!(v["globalShortcut"], "Ctrl+Space");
         assert!(v["mcpServers"]["lens-ui"].is_object());
-        let empty = merge_lens_server("{}", EXE).unwrap().unwrap();
+        let empty = merge_lens_server("{}", EXE, None).unwrap().unwrap();
         assert!(serde_json::from_str::<Value>(&empty).is_ok());
     }
 
     #[test]
     fn refuses_broken_or_odd_files() {
-        assert!(merge_lens_server("{not json", EXE).is_err());
-        assert!(merge_lens_server("[1,2]", EXE).is_err());
-        assert!(merge_lens_server("{\"mcpServers\": []}", EXE).is_err());
+        assert!(merge_lens_server("{not json", EXE, None).is_err());
+        assert!(merge_lens_server("[1,2]", EXE, None).is_err());
+        assert!(merge_lens_server("{\"mcpServers\": []}", EXE, None).is_err());
         assert!(remove_lens_server("{oops").is_err());
     }
 
     #[test]
     fn strings_with_braces_and_escapes_dont_confuse_the_scanner() {
         let original = r#"{"note":"a } tricky \" { value","mcpServers":{"x":{"command":"c:\\a}b","args":["{"]}}}"#;
-        let out = merge_lens_server(original, EXE).unwrap().unwrap();
+        let out = merge_lens_server(original, EXE, None).unwrap().unwrap();
         let v: Value = serde_json::from_str(&out).unwrap();
         assert_eq!(v["note"], "a } tricky \" { value");
         assert_eq!(v["mcpServers"]["x"]["args"][0], "{");
@@ -651,15 +727,15 @@ mod tests {
     #[test]
     fn removal_round_trips() {
         let base = "{\n  \"mcpServers\": {\n    \"git\": {\"command\": \"uvx\"}\n  }\n}\n";
-        let with = merge_lens_server(base, EXE).unwrap().unwrap();
+        let with = merge_lens_server(base, EXE, None).unwrap().unwrap();
         let back = remove_lens_server(&with).unwrap().unwrap();
         assert_eq!(back, base);
         assert!(remove_lens_server(base).unwrap().is_none());
         // Only member / first member cases.
-        let only = merge_lens_server("{\"mcpServers\":{}}", EXE).unwrap().unwrap();
+        let only = merge_lens_server("{\"mcpServers\":{}}", EXE, None).unwrap().unwrap();
         let v: Value = serde_json::from_str(&remove_lens_server(&only).unwrap().unwrap()).unwrap();
         assert_eq!(v["mcpServers"], json!({}));
-        let first = format!("{{\"mcpServers\":{{\"lens-ui\":{},\"b\":2}}}}", lens_server_value(EXE));
+        let first = format!("{{\"mcpServers\":{{\"lens-ui\":{},\"b\":2}}}}", lens_server_value(EXE, None));
         let v: Value = serde_json::from_str(&remove_lens_server(&first).unwrap().unwrap()).unwrap();
         assert_eq!(v["mcpServers"], json!({"b": 2}));
     }
@@ -677,7 +753,7 @@ mod tests {
 
     #[test]
     fn claude_code_line_and_path_choice() {
-        assert_eq!(claude_code_command(EXE), format!("claude mcp add --scope user lens-ui -- \"{}\" --mcp-stdio", EXE));
+        assert_eq!(claude_code_command(EXE, None), format!("claude mcp add --scope user lens-ui -- \"{}\" --mcp-stdio", EXE));
         let c = vec![PathBuf::from("/msix/c.json"), PathBuf::from("/roaming/c.json")];
         assert_eq!(pick_config_path(&c, &|p: &Path| p.ends_with("roaming/c.json")), Some(PathBuf::from("/roaming/c.json")));
         assert_eq!(pick_config_path(&c, &|_| false), Some(PathBuf::from("/msix/c.json")));
@@ -689,7 +765,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("claude_desktop_config.json");
-        let installed = merge_lens_server("{\n  \"mcpServers\": {\n    \"git\": {\"command\": \"uvx\"}\n  }\n}\n", EXE).unwrap().unwrap();
+        let installed = merge_lens_server("{\n  \"mcpServers\": {\n    \"git\": {\"command\": \"uvx\"}\n  }\n}\n", EXE, None).unwrap().unwrap();
         std::fs::write(&path, &installed).unwrap();
 
         let backup = remove_lens_from(&path).unwrap().expect("Lens was in the file");

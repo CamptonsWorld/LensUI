@@ -902,6 +902,70 @@ pub fn is_attached() -> bool {
     ATTACHED.load(Ordering::SeqCst)
 }
 
+/// True when a wallpaper window Lens attached no longer exists. Explorer restarting destroys its
+/// desktop layer and every window under it, Lens's wallpaper included, and nothing put it back
+/// until a display changed or a setting was saved. The lost windows are forgotten here so the
+/// next sync builds and attaches them again.
+#[cfg(windows)]
+pub fn forget_lost_windows() -> bool {
+    let mut lost = false;
+    let main = ATTACHED_HWND.load(Ordering::SeqCst);
+    if ATTACHED.load(Ordering::SeqCst) && main != 0 && unsafe { ffi::IsWindow(main) } == 0 {
+        // Only if it is still the one looked at: a sync may have attached a new window meanwhile.
+        if ATTACHED_HWND.compare_exchange(main, 0, Ordering::SeqCst, Ordering::SeqCst).is_ok() {
+            ATTACHED.store(false, Ordering::SeqCst);
+            lost = true;
+        }
+    }
+    let mut list = EXTRA_HWNDS.lock().unwrap_or_else(|e| e.into_inner());
+    let before = list.len();
+    list.retain(|h| unsafe { ffi::IsWindow(*h) } != 0);
+    lost || list.len() != before
+}
+
+#[cfg(not(windows))]
+pub fn forget_lost_windows() -> bool {
+    false
+}
+
+/// Seconds between two tries to get a lost wallpaper back, and how many tries (a minute in all:
+/// Explorer can take a while to come back up).
+pub const REATTACH_EVERY_S: u32 = 3;
+pub const REATTACH_TRIES: u32 = 20;
+
+/// Pure: when to sync the wallpaper again after its window was lost. Fed once a second.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct Reattach {
+    tries_left: u32,
+    wait: u32,
+}
+
+impl Reattach {
+    /// `lost`: a wallpaper window just went missing. `attached`: the main wallpaper is attached.
+    /// `wanted`: a Lens wallpaper is on. True: sync now.
+    pub fn tick(&mut self, lost: bool, attached: bool, wanted: bool) -> bool {
+        if !wanted {
+            *self = Reattach::default(); // off: turning it on again is the sync's own job
+            return false;
+        }
+        if lost {
+            *self = Reattach { tries_left: REATTACH_TRIES, wait: 0 };
+        } else if attached {
+            *self = Reattach::default(); // it is back
+        }
+        if self.tries_left == 0 {
+            return false;
+        }
+        if self.wait > 0 {
+            self.wait -= 1;
+            return false;
+        }
+        self.tries_left -= 1;
+        self.wait = REATTACH_EVERY_S - 1;
+        true
+    }
+}
+
 /// Copies the user's current Windows wallpaper into the wallpapers cache with the right
 /// extension (TranscodedWallpaper has none), so the frontend can sample its accent colour
 /// through the asset protocol without widening the asset scope. Returns the copied path.
@@ -1044,12 +1108,14 @@ static MONITOR_STARTED: AtomicBool = AtomicBool::new(false);
 /// when a window covers *that* screen: the other screens' wallpapers used to keep drawing under a
 /// maximised app because only the main screen was checked. `screens` lists the other screens'
 /// wallpaper labels. Cheap: a few Win32 queries per second, no hooks; the settings file is read
-/// again only when it changed.
-pub fn start_pause_monitor<F, G, L>(on_change: F, on_screen: G, screens: L)
+/// again only when it changed. `on_lost` runs when a wallpaper window went missing (Explorer
+/// restarted) and should sync the wallpaper again; it is retried until the wallpaper is back.
+pub fn start_pause_monitor<F, G, L, R>(on_change: F, on_screen: G, screens: L, on_lost: R)
 where
     F: Fn(Option<&'static str>) + Send + 'static,
     G: Fn(&str, Option<&'static str>) + Send + 'static,
     L: Fn() -> Vec<String> + Send + 'static,
+    R: Fn() + Send + 'static,
 {
     if MONITOR_STARTED.swap(true, Ordering::SeqCst) {
         return;
@@ -1059,6 +1125,7 @@ where
         let mut last_screens: std::collections::HashMap<String, Option<&'static str>> = Default::default();
         let mut first = true;
         let mut settings: Option<(Option<std::time::SystemTime>, WallpaperSettings)> = None;
+        let mut reattach = Reattach::default();
         loop {
             std::thread::sleep(std::time::Duration::from_millis(1000));
             let stamp = fs::metadata(settings_path()).and_then(|m| m.modified()).ok();
@@ -1066,6 +1133,15 @@ where
                 settings = Some((stamp, load_settings()));
             }
             let s = &settings.as_ref().expect("just set").1;
+            if !crate::win_taskbar::exiting() {
+                let lost = forget_lost_windows();
+                if lost {
+                    crate::tester::log("warn", "wallpaper", "the wallpaper window is gone (Explorer restarted?); putting it back");
+                }
+                if reattach.tick(lost, is_attached(), s.enabled) {
+                    on_lost();
+                }
+            }
             let active = s.enabled && is_attached();
             #[cfg(windows)]
             let (fg, battery, saver) = if active {
@@ -1226,6 +1302,35 @@ pub fn set_measured_accent(hex: &str) -> Result<(), String> {
 #[cfg(test)]
 #[path = "tests/win_wallpaper.rs"]
 mod tests;
+
+#[cfg(test)]
+mod reattach_tests {
+    use super::*;
+
+    #[test]
+    fn a_lost_wallpaper_is_put_back_and_retried_until_it_is() {
+        let mut r = Reattach::default();
+        assert!(!r.tick(false, true, true), "nothing lost: nothing to do");
+        assert!(r.tick(true, false, true), "lost: sync at once");
+        assert!(!r.tick(false, false, true) && !r.tick(false, false, true), "then wait");
+        assert!(r.tick(false, false, true), "Explorer was not back yet: try again");
+        assert!(!r.tick(false, true, true), "attached again: done");
+        assert_eq!(r, Reattach::default());
+        // Only another screen's window was lost: one sync, the main one is still attached.
+        assert!(r.tick(true, true, true));
+        assert!(!r.tick(false, true, true));
+    }
+
+    #[test]
+    fn it_gives_up_after_a_minute_and_never_runs_with_the_wallpaper_off() {
+        let mut r = Reattach::default();
+        let syncs = (0..600).filter(|i| r.tick(*i == 0, false, true)).count();
+        assert_eq!(syncs as u32, REATTACH_TRIES);
+        let mut r = Reattach::default();
+        assert!(!r.tick(true, false, false), "the wallpaper is off");
+        assert!(!r.tick(false, false, true), "and turning it on later is the sync's own job");
+    }
+}
 
 #[cfg(test)]
 mod playground_tests {

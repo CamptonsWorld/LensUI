@@ -68,7 +68,7 @@ pub(crate) fn build_tray(app: &tauri::App) -> tauri::Result<()> {
         .on_menu_event(|app, event| match event.id.as_ref() {
             "open_settings" => {
                 let st = app.state::<AppState>();
-                let cfg = st.config.lock().unwrap_or_else(|e| e.into_inner()).clone();
+                let cfg = crate::config::snapshot();
                 let dock_w = *st.dock_pill_width.lock().unwrap_or_else(|e| e.into_inner());
                 crate::commands::surfaces::open_settings_on_invoker(app, &cfg, dock_w);
                 if let Some(win) = ensure_window(app, "settings", |a| {
@@ -111,7 +111,7 @@ pub(crate) fn build_tray(app: &tauri::App) -> tauri::Result<()> {
 /// Opens Settings at `target` ("page#section") and optionally emits one more event once it is up.
 pub(crate) fn open_settings_at(app: &AppHandle, target: &str, then: Option<&str>) {
     let st = app.state::<AppState>();
-    let cfg = st.config.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let cfg = crate::config::snapshot();
     let dock_w = *st.dock_pill_width.lock().unwrap_or_else(|e| e.into_inner());
     crate::commands::surfaces::open_settings_on_invoker(app, &cfg, dock_w);
     if let Some(win) = ensure_window(app, "settings", |a| {

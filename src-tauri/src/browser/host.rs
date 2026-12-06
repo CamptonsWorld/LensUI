@@ -21,6 +21,8 @@ use super::store;
 
 pub const FRAME_LABEL: &str = "browser";
 pub const UI_LABEL: &str = "browser-ui";
+/// The Glance preview borrows a tab id for its webview and its per-tab notes.
+const GLANCE_ID: &str = "glance";
 pub const EVT_STATE: &str = "lens://browser/state";
 pub const EVT_DOWNLOADS: &str = "lens://browser/downloads";
 pub const PAGE_AGENT: &str = include_str!("page_agent.js");
@@ -360,14 +362,28 @@ pub fn raise_resize_borders(window: &Window) {
 #[cfg(not(windows))]
 pub fn raise_resize_borders(_window: &Window) {}
 
-fn on_frame_closed(app: &AppHandle) {
-    let mut r = rt();
+/// The frame window is gone, and every webview in it. Forgets all that pointed into it, so the
+/// next window starts clean: an open Glance used to stay "open" and hid every page of the new
+/// window. Returns the ids whose per-tab notes (titles, https tries, blocked counts) must go.
+fn forget_window(r: &mut Runtime) -> Vec<String> {
     r.window = None;
-    let closed: Vec<String> = r.views.keys().cloned().collect();
-    r.views.clear();
+    let mut closed: Vec<String> = r.views.drain().map(|(id, _)| id).collect();
+    if r.glance.take().is_some() {
+        closed.push(GLANCE_ID.into());
+    }
+    r.placed.clear();
+    r.pip_tab = None;
     for t in r.state.tabs.iter_mut() {
         t.life = TabLife::Sleeping;
+        // A page that is closed plays nothing.
+        t.audible = false;
     }
+    closed
+}
+
+fn on_frame_closed(app: &AppHandle) {
+    let mut r = rt();
+    let closed = forget_window(&mut r);
     save(&r);
     let _ = store::save_history_to(&store::history_path(), &r.history);
     r.history_dirty = false;
@@ -375,6 +391,7 @@ fn on_frame_closed(app: &AppHandle) {
     for id in &closed {
         super::titles::gone(id);
         super::secure::gone(id);
+        super::blocklist::tab_gone(id);
     }
     emit_state(app);
 }
@@ -423,7 +440,7 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
     if prefs.page_access.any() {
         builder = builder.initialization_script(&super::prefs::page_access_script(&prefs.page_access));
     }
-    let typing = app.state::<crate::AppState>().config.lock().unwrap_or_else(|e| e.into_inner()).typing.clone();
+    let typing = crate::config::snapshot().typing.clone();
     if let Some(script) = autocorrect_bootstrap(&typing) {
         builder = builder.initialization_script(&script);
     }
@@ -444,11 +461,18 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
             super::page_events::new_window(&app_new, &tab_new, u.as_str(), by_person_new.load(std::sync::atomic::Ordering::Relaxed));
             tauri::webview::NewWindowResponse::Deny
         })
+        // Lens's own app answers in every webview: inside a tab (a frame, a script, a fetch) it
+        // gets an empty 403, so a page can't put Lens inside itself. Navigation is refused below.
+        .on_web_resource_request(|_request, response| filter::refuse_lens_app(response))
         .on_navigation(move |u| {
             let scheme = u.scheme();
             if !(scheme == "https" || scheme == "http" || scheme == "about") {
                 // Mail and phone links open in the app chosen in Windows; the rest are refused.
                 super::page_events::hand_off(u.as_str());
+                return false;
+            }
+            // Lens's own app, files and IPC answer in every webview: a page must not send a tab there.
+            if u.host_str().is_some_and(filter::is_lens_host) {
                 return false;
             }
             // Settings › Privacy › Always use secure connections: http is tried over https once.
@@ -640,7 +664,7 @@ pub fn menu_op() -> Value {
     let r = rt();
     let s = &r.state.settings;
     // Magic snip uses Magic Mouse's hold time, so one setting covers both gestures.
-    let hold = crate::magic_waves::mouse::hold_ms(crate::config::load_config().magic_waves.mouse_hold_ms);
+    let hold = crate::magic_waves::mouse::hold_ms(crate::config::snapshot().magic_waves.mouse_hold_ms);
     // YouTube's Download button shows only once the person has read the note about sites' terms
     // in Settings › Transcription (the same switch yt-dlp link transcription uses).
     let video_saves = super::media_dl::saves_allowed(&crate::media::setup::load_settings());
@@ -764,6 +788,11 @@ pub fn layout(app: &AppHandle) -> Result<(), String> {
     spawn_err.map_or(Ok(()), Err)
 }
 
+/// True while a tab is in the content area: the active tab, or the other side of its split.
+pub fn on_screen(state: &BrowserState, tab_id: &str) -> bool {
+    state.active_tab.as_deref() == Some(tab_id) || state.active_tab.as_deref().and_then(|a| state.split_partner(a)).as_deref() == Some(tab_id)
+}
+
 /// Closes the webviews of tabs that should sleep (keeps URL, title, zoom and scroll).
 pub fn sleep_tabs(app: &AppHandle, ids: &[String]) {
     let views: Vec<(String, Webview)> = {
@@ -797,8 +826,15 @@ pub fn sleep_tabs(app: &AppHandle, ids: &[String]) {
             continue;
         }
         let scroll = status.and_then(|s| s.get("scrollY").and_then(Value::as_f64));
-        let _ = view.close();
         {
+            // The page was asked how it is (up to 800 ms a tab), and the person may have picked
+            // this tab meanwhile. Closing it then left the tab they were looking at blank. No
+            // layout runs between this check and the close.
+            let _one = LAYOUT.lock().unwrap_or_else(|e| e.into_inner());
+            if on_screen(&rt().state, &id) {
+                continue;
+            }
+            let _ = view.close();
             let mut r = rt();
             r.views.remove(&id);
             r.state.mark_sleeping(&id, scroll);
@@ -870,7 +906,7 @@ pub fn open_glance(app: &AppHandle, url: &str) -> Result<(), String> {
         (w, r.viewport, p)
     };
     let tab = Tab {
-        id: "glance".into(),
+        id: GLANCE_ID.into(),
         space_id: String::new(),
         folder_id: None,
         url: url.into(),
@@ -899,6 +935,9 @@ pub fn close_glance() {
     let g = rt().glance.take();
     if let Some((_, v)) = g {
         let _ = v.close();
+        super::titles::gone(GLANCE_ID);
+        super::secure::gone(GLANCE_ID);
+        super::blocklist::tab_gone(GLANCE_ID);
     }
 }
 
@@ -1073,6 +1112,61 @@ mod tests {
         // Activating the right side keeps the same arrangement.
         st.activate(&b, 4).unwrap();
         assert_eq!(placements(&st, vp)[0].0, a);
+    }
+
+    #[test]
+    fn a_tab_on_screen_is_never_put_to_sleep() {
+        let mut st = BrowserState::default();
+        let a = st.open_tab("https://a.test", None, None, 1).unwrap();
+        let b = st.open_tab("https://b.test", None, None, 2).unwrap();
+        let c = st.open_tab("https://c.test", None, None, 3).unwrap();
+        st.activate(&a, 4).unwrap();
+        assert!(on_screen(&st, &a));
+        assert!(!on_screen(&st, &b) && !on_screen(&st, &c));
+        // Picked while the sleep pass was still asking the page: it is on screen now.
+        st.activate(&b, 5).unwrap();
+        assert!(on_screen(&st, &b) && !on_screen(&st, &a));
+        st.split_with(&b, &c).unwrap();
+        assert!(on_screen(&st, &c), "the other side of the split shows too");
+        st.active_tab = None;
+        assert!(!on_screen(&st, &b));
+    }
+
+    fn runtime(state: BrowserState) -> Runtime {
+        Runtime {
+            state,
+            history: History::default(),
+            history_dirty: false,
+            views: HashMap::new(),
+            window: None,
+            viewport: Viewport { x: 0.0, y: 0.0, w: 1.0, h: 1.0 },
+            overlay: false,
+            downloads: vec![],
+            extra_block: vec![],
+            glance: None,
+            unlocked: Default::default(),
+            placed: vec![],
+            pip_tab: None,
+            next_nonce: 1,
+            next_download: 1,
+        }
+    }
+
+    #[test]
+    fn a_closed_window_leaves_nothing_pointing_into_it() {
+        let mut st = BrowserState::default();
+        let a = st.open_tab("https://a.test", None, None, 1).unwrap();
+        st.tab_mut(&a).unwrap().audible = true;
+        let mut r = runtime(st);
+        r.placed = vec![a.clone()];
+        r.pip_tab = Some(a.clone());
+        let closed = forget_window(&mut r);
+        assert!(closed.is_empty(), "no webviews were open");
+        assert!(r.placed.is_empty() && r.pip_tab.is_none() && r.glance.is_none() && r.window.is_none());
+        let v = view_of(&r);
+        assert!(!v.open && v.glance.is_none() && v.pip.is_none() && v.live.is_empty());
+        let t = r.state.tab(&a).unwrap();
+        assert!(t.life == TabLife::Sleeping && !t.audible);
     }
 
     #[test]

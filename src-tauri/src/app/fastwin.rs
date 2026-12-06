@@ -211,22 +211,37 @@ impl FastWin for WebviewWindow {
     }
 }
 
-/// How long a read of the display list is reused. The watcher, the extra Docks, pets and the
-/// icon-room check each asked the main thread for the list every pass (15+ times a second); a
-/// display plugged in or rescaled is seen within this long, and the watcher re-places on change.
+/// How long a read of the display list is reused when display changes can't be heard (before the
+/// window-state thread is up). The watcher, the extra Docks, pets and the icon-room check each
+/// asked the main thread for the list every pass (15+ times a second).
 const MONITORS_FOR: std::time::Duration = std::time::Duration::from_millis(750);
+/// With the window-state thread listening (window_store.rs: WM_DISPLAYCHANGE, WM_DPICHANGED,
+/// WM_SETTINGCHANGE), a change re-reads the list at once; this is only the safety net.
+const MONITORS_FOR_HEARD: std::time::Duration = std::time::Duration::from_millis(2000);
 
-type MonitorRead = (std::time::Instant, Vec<tauri::window::Monitor>, Option<tauri::window::Monitor>);
+/// When the list was read, the display version it was read at, the list and the primary display.
+type MonitorRead = (std::time::Instant, u64, Vec<tauri::window::Monitor>, Option<tauri::window::Monitor>);
 
 fn monitor_cache() -> &'static std::sync::Mutex<Option<MonitorRead>> {
     static M: std::sync::OnceLock<std::sync::Mutex<Option<MonitorRead>>> = std::sync::OnceLock::new();
     M.get_or_init(|| std::sync::Mutex::new(None))
 }
 
+/// Pure: may a read made `age` ago at display version `read_at` still be used?
+pub(crate) fn monitor_read_fresh(age: std::time::Duration, read_at: u64, now_version: u64, heard: bool) -> bool {
+    if heard {
+        read_at == now_version && age < MONITORS_FOR_HEARD
+    } else {
+        age < MONITORS_FOR
+    }
+}
+
 fn monitor_read(app: &tauri::AppHandle) -> tauri::Result<(Vec<tauri::window::Monitor>, Option<tauri::window::Monitor>)> {
+    let version = crate::window_store::display_version();
+    let heard = crate::window_store::display_events_live();
     if let Ok(c) = monitor_cache().lock() {
-        if let Some((at, all, primary)) = c.as_ref() {
-            if at.elapsed() < MONITORS_FOR {
+        if let Some((at, read_at, all, primary)) = c.as_ref() {
+            if monitor_read_fresh(at.elapsed(), *read_at, version, heard) {
                 return Ok((all.clone(), primary.clone()));
             }
         }
@@ -234,17 +249,37 @@ fn monitor_read(app: &tauri::AppHandle) -> tauri::Result<(Vec<tauri::window::Mon
     let all = app.available_monitors()?;
     let primary = app.primary_monitor()?;
     if let Ok(mut c) = monitor_cache().lock() {
-        *c = Some((std::time::Instant::now(), all.clone(), primary.clone()));
+        *c = Some((std::time::Instant::now(), version, all.clone(), primary.clone()));
     }
     Ok((all, primary))
 }
 
-/// `app.available_monitors()`, reused for [`MONITORS_FOR`].
+/// `app.available_monitors()`, reused until the displays change (see [`monitor_read_fresh`]).
 pub(crate) fn monitors(app: &tauri::AppHandle) -> tauri::Result<Vec<tauri::window::Monitor>> {
     monitor_read(app).map(|(all, _)| all)
 }
 
-/// `app.primary_monitor()`, reused for [`MONITORS_FOR`].
+/// `app.primary_monitor()`, reused until the displays change (see [`monitor_read_fresh`]).
 pub(crate) fn primary_monitor(app: &tauri::AppHandle) -> tauri::Result<Option<tauri::window::Monitor>> {
     monitor_read(app).map(|(_, p)| p)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::monitor_read_fresh;
+    use std::time::Duration;
+
+    #[test]
+    fn a_heard_display_change_re_reads_the_list_at_once() {
+        assert!(monitor_read_fresh(Duration::from_millis(1900), 4, 4, true));
+        assert!(!monitor_read_fresh(Duration::from_millis(10), 4, 5, true));
+        // Safety net: re-read now and then even when nothing was heard.
+        assert!(!monitor_read_fresh(Duration::from_millis(2000), 4, 4, true));
+    }
+
+    #[test]
+    fn without_the_listener_the_short_timer_stands() {
+        assert!(monitor_read_fresh(Duration::from_millis(700), 0, 9, false));
+        assert!(!monitor_read_fresh(Duration::from_millis(750), 0, 0, false));
+    }
 }

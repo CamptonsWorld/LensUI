@@ -245,7 +245,7 @@ pub(crate) fn magic_get_config() -> MagicConfig {
 #[tauri::command]
 pub(crate) fn magic_set_config(app: AppHandle, cfg: MagicConfig) -> Result<MagicStatus, String> {
     let cfg = magic::sanitize(cfg);
-    magic::save_config(&cfg)?;
+    magic::save_config_queued(cfg.clone());
     apply(&app, &cfg);
     Ok(status_for(&cfg))
 }

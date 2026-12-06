@@ -153,6 +153,7 @@ const SWP_NOMOVE: u32 = 0x0002;
 const SWP_NOACTIVATE: u32 = 0x0010;
 const SWP_ASYNCWINDOWPOS: u32 = 0x4000;
 const ABM_SETSTATE: u32 = 0x0000_000A;
+const ABS_AUTOHIDE: isize = 0x1;
 const SPI_GETDESKWALLPAPER: u32 = 0x0073;
 const SPI_SETDESKWALLPAPER: u32 = 0x0014;
 const HWND_BROADCAST: HWND = 0xFFFF;
@@ -359,12 +360,14 @@ fn taskbar_windows(lens_pid: u32) -> (Vec<HWND>, Vec<HWND>) {
 }
 
 /// Shows Explorer's taskbar and takes it out of auto-hide (Lens sets auto-hide so the work area
-/// is reclaimed), exactly what Lens itself does on Quit.
-pub fn show_taskbar(lens_pid: u32) -> bool {
+/// is reclaimed), exactly what Lens itself does on Quit. `keep_autohide`: the person had
+/// auto-hide on themselves, so it stays on.
+pub fn show_taskbar(lens_pid: u32, keep_autohide: bool) -> bool {
     let (primary, secondary) = taskbar_windows(lens_pid);
     unsafe {
         for &h in &primary {
-            let mut abd = APPBARDATA { cb_size: std::mem::size_of::<APPBARDATA>() as u32, hwnd: h, lparam: 0, ..Default::default() };
+            let lparam = if keep_autohide { ABS_AUTOHIDE } else { 0 };
+            let mut abd = APPBARDATA { cb_size: std::mem::size_of::<APPBARDATA>() as u32, hwnd: h, lparam, ..Default::default() };
             guardian_SHAppBarMessage(ABM_SETSTATE, &mut abd);
             guardian_ShowWindowAsync(h, SW_SHOW);
         }
@@ -489,7 +492,7 @@ fn announce_taskbar() {
 /// Carries out a plan. `lens_pid`: the Lens it is for (its own tray host window is skipped).
 pub fn apply(plan: &Plan, lens_pid: u32) {
     if plan.show_taskbar {
-        show_taskbar(lens_pid);
+        show_taskbar(lens_pid, plan.keep_autohide);
     }
     if plan.show_desktop_icons {
         show_desktop_icons();

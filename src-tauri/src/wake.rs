@@ -28,9 +28,12 @@ impl Sleeper {
 }
 
 /// Parks the calling worker until woken (spurious returns are possible; callers re-check).
+/// Each return counts as one wake-up of the idle workers (perf_counters). A worker with a
+/// counter of its own parks with `std::thread::park` and counts there.
 #[cfg_attr(not(windows), allow(dead_code))]
 pub fn park() {
     thread::park();
+    crate::perf_counters::bump(crate::perf_counters::Counter::IdleWorkers);
 }
 
 /// Wakes a server thread blocked in `accept()` by connecting to it once; the accept loop then

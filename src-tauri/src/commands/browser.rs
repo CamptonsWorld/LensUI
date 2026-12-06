@@ -15,9 +15,7 @@ use crate::browser::gating::{self, Capabilities, Decision, PageAction, Risk};
 use crate::browser::host::{self, rt, BrowserView, Download, Viewport};
 use crate::browser::model::{classify_address, Address, BrowserSettings, HistoryEntry};
 
-fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> impl std::future::Future<Output = Result<T, String>> {
-    async move { tauri::async_runtime::spawn_blocking(f).await.map_err(|e| e.to_string())? }
-}
+use crate::blocking::run_blocking_res as blocking;
 
 fn changed(app: &AppHandle) -> Result<BrowserView, String> {
     host::layout(app)?;

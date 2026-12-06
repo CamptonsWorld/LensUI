@@ -67,8 +67,8 @@ fn enabled_cfg(cfg: &crate::config::LensConfig) -> bool {
     cfg.magic_waves.start_button
 }
 
-fn enabled(state: &AppState) -> bool {
-    state.config.lock().map(|c| enabled_cfg(&c)).unwrap_or(false)
+fn enabled(_state: &AppState) -> bool {
+    enabled_cfg(&crate::config::snapshot())
 }
 
 static BUILD: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -331,13 +331,12 @@ pub(crate) fn safe_export_name(stem: &str, ext: &str) -> Result<(String, &'stati
 /// added when the name is taken. `text` is used for md/txt, `bytes` for pdf. Local only.
 #[tauri::command]
 pub(crate) fn save_note_export(
-    state: State<AppState>,
     stem: String,
     ext: String,
     text: Option<String>,
     bytes: Option<Vec<u8>>,
 ) -> Result<String, String> {
-    if !state.config.lock().map(|c| c.magic_waves.shelf_notes).unwrap_or(false) {
+    if !crate::config::snapshot().magic_waves.shelf_notes {
         return Err("Turn on Shelf → Notes first (Settings › Help & Feedback › Magic (preview)).".into());
     }
     let (stem, ext) = safe_export_name(&stem, &ext)?;

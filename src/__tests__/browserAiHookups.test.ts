@@ -5,7 +5,7 @@ import { ENGINES, copySteps, desktopStep, engineRequest, isEngine, magicPatch, p
 
 const status = (o: { installed?: boolean; connected?: boolean; current?: boolean; on?: boolean; seen?: boolean }) => ({
   serverOn: o.on ?? true,
-  state: { desktopInstalled: o.installed ?? true, desktopConnected: o.connected ?? true, desktopCurrent: o.current ?? true, codeInstalled: false, codePath: null },
+  state: { desktopInstalled: o.installed ?? true, desktopConnected: o.connected ?? true, desktopCurrent: o.current ?? true, codeInstalled: false, codePath: null, codeConnected: false, codeCurrent: false },
   seen: o.seen ? [{ client: "claude-desktop", lastSeenMs: 1 }] : [],
   presetDesktop: null,
   presetCode: null,

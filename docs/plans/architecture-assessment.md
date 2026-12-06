@@ -272,3 +272,29 @@ Expected: 3-5 fewer renderers (300-600 MB), less see-through overdraw on the GPU
     6. Wallpaper and pointer effects: off at start, turn each on (it appears painted), restart
        with each on.
     7. Numbers: Task Manager totals, `msedgewebview2` count at rest and after an hour, idle CPU.
+- 2026-12-06: **Wave B, config and commands built** (backend items 5, 6, 11 and 15; details in
+  `performance.md`, "Wave B: config and commands"). One settings snapshot with a version number,
+  one save thread (in order, coalesced, flushed on Quit, sign-out and exit), `crate::blocking`
+  for slow command bodies, 15 commands off the main thread. Commands now: 573 sync, 73
+  `(async)`, 257 `async fn` (903). **Needs CAMPTOP**: drag a Settings dial and watch `lens.log` (no "Saving settings took"
+  line, no mainwatch line for `save_config_patch_cmd`); change a setting and Quit at once, then
+  start Lens: the change is there; export and restore a backup.
+- 2026-12-06: **Wave B, window-state core built** (details in `performance.md`, "Wave B: one
+  window-state core"). One WinEvent thread (`window_store.rs`) feeds the window list, the tiler
+  and the watcher's overlap and toast checks; the display list is re-read on display events; the
+  watcher parks for up to 250 ms while the pointer rests away from the bars; wake-up counters per
+  thread go to `lens.log` every 60 s and into the Tester report. Not done: the caption engine's
+  hooks on the store, the Dock list built from the store, focus dim on the store.
+  **Needs CAMPTOP**: Dock and Top Bar auto-hide feel exactly as before (reveal at the edge, hide
+  on overlap, click-through) with the pointer resting mid-screen first; plug and unplug a display
+  and change scale (Docks and wallpapers follow at once); tiling follows moves; `lens.log`
+  `[Lens Perf] wake-ups:` shows the watcher near 4 a second at rest.
+- 2026-12-06: **Wave B joined up, with three audits** (branch `claude/wave-b-audit`, stacked on
+  PR 105; audits in `docs/audit/`). The integration pass: the watcher reads `config::snapshot()`
+  and follows `config_version()` (no lock on the settings anywhere outside the store; the source
+  scan covers every file); the tray peek reads the snapshot; the wallpaper re-sync after an
+  Explorer restart runs on the one wallpaper thread; Quit waits once more, briefly, for a save a
+  restore step asked for; the Wave A sleeping workers are counted as `idle-workers`.
+  Wave B is not finished: patch emits (`lens://config-updated` still carries the whole
+  settings), the serial queue for ordered setters, and front-end polls to pushes are open.
+  Decisions waiting on Campton: `docs/audit/README.md`, "Security".

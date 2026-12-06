@@ -1,6 +1,8 @@
 mod agent_cli;
+mod blocking;
 mod ai;
 mod config;
+mod config_store;
 // How every settings file is loaded and saved so choices survive updates (docs/plans/follow-through.md).
 mod keep;
 mod report;
@@ -21,6 +23,8 @@ mod wake;
 mod http;
 #[cfg(windows)]
 mod win_events;
+mod window_store;
+mod perf_counters;
 mod win_focus_dim;
 mod win_hook_guard;
 mod win_folders;
@@ -284,12 +288,12 @@ pub fn run() {
         }
     }
     let shared_config = Arc::new(Mutex::new(initial_config.clone()));
+    config_store::init(shared_config.clone());
     let dock_pill_width = Arc::new(Mutex::new(640.0f64));
     let dock_menu_open = Arc::new(Mutex::new(false));
     let topbar_visible_state = Arc::new(std::sync::atomic::AtomicBool::new(true));
     let topbar_search_open_state = Arc::new(std::sync::atomic::AtomicBool::new(false));
 
-    let bg_config = shared_config.clone();
     let bg_dock_pill_width = dock_pill_width.clone();
     let bg_dock_menu_open = dock_menu_open.clone();
     let bg_topbar_visible = topbar_visible_state.clone();
@@ -349,7 +353,6 @@ pub fn run() {
                 app,
                 initial_config,
                 running_as_shell,
-                bg_config,
                 bg_dock_pill_width,
                 bg_dock_menu_open,
                 bg_topbar_visible,
@@ -1297,6 +1300,12 @@ pub fn run() {
         ]);
         move |invoke: tauri::ipc::Invoke<tauri::Wry>| {
             // Sync commands run inside this call, on the main thread: time them (app::mainwatch).
+            // A tab holds web pages, never Lens: nothing in one may run a command, not even
+            // Lens's own app framed inside a page (browser/filter.rs).
+            if browser::filter::is_tab_webview(invoke.message.webview().label()) {
+                invoke.resolver.reject("Web pages can't use Lens commands.");
+                return true;
+            }
             let _main = crate::app::mainwatch::command_started(invoke.message.command());
             #[cfg(feature = "admin")]
             if invoke.message.command().starts_with("mc_") {
@@ -1324,6 +1333,8 @@ pub fn run() {
                         win_dwm_engine::revert_dwm_theme();
                     }
                     win_taskbar::restore_taskbar_for_exit();
+                    // Settings still queued for the disk (Quit waited for them already).
+                    config::flush_saves(Duration::from_millis(1000));
                 }
                 // The taskbar is back, so the guardian has nothing to restore. Exits that do not
                 // pass through `restore_before_exit` used to leave it thinking Lens had crashed.

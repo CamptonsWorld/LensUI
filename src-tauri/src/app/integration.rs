@@ -402,7 +402,7 @@ fn show_playground_idle(app: &AppHandle, show: bool) {
             }
         },
     };
-    let cfg = app.state::<AppState>().config.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let cfg = crate::config::snapshot();
     if let Ok(Some(mon)) = lens_monitor(app, &cfg.func.target_monitor) {
         let _ = win.set_position(*mon.position());
         let _ = win.set_size(*mon.size());
@@ -453,7 +453,7 @@ impl crate::bridge::ports::AiPort for LensAi {
         ctx: &crate::bridge::ports::BridgeContext,
         prefer_local: bool,
     ) -> Result<String, String> {
-        let cfg = self.app.state::<AppState>().config.lock().unwrap_or_else(|e| e.into_inner()).ai.clone();
+        let cfg = crate::config::snapshot().ai.clone();
         let provider = effective_provider(&cfg, prefer_local);
         let req = crate::ai::AiRequest {
             prompt: prompt.to_string(),
@@ -470,7 +470,7 @@ impl crate::bridge::ports::AiPort for LensAi {
     }
 
     fn requires_confirmation(&self, _ctx: &crate::bridge::ports::BridgeContext, prefer_local: bool) -> bool {
-        let cfg = self.app.state::<AppState>().config.lock().unwrap_or_else(|e| e.into_inner()).ai.clone();
+        let cfg = crate::config::snapshot().ai.clone();
         // Anything that would leave the PC waits for a click in Lens unless cloud is allowed.
         effective_provider(&cfg, prefer_local) == "claude"
             && cfg.privacy != crate::ai::privacy::PrivacyMode::AllowCloud
@@ -577,7 +577,7 @@ fn wire_browser_welcome(handle: &AppHandle) {
     // a setup that never sends the event).
     let app = handle.clone();
     handle.listen_any(FIRST_RUN_DONE, move |_| open_browser_welcome(&app, "setup's hand-off"));
-    let first_run = !handle.state::<AppState>().config.lock().unwrap_or_else(|e| e.into_inner()).onboarding_completed;
+    let first_run = !crate::config::snapshot().onboarding_completed;
     // Under automation (a build that opens a DevTools port for the E2E and failsafe tests) Lens
     // never opens windows on its own: the tests drive every window themselves.
     if first_run && !automated(handle) {
@@ -636,7 +636,7 @@ fn watch_first_setup(app: AppHandle) {
         if WELCOME_OPENED.load(std::sync::atomic::Ordering::SeqCst) {
             return;
         }
-        let done = app.state::<AppState>().config.lock().unwrap_or_else(|e| e.into_inner()).onboarding_completed;
+        let done = crate::config::snapshot().onboarding_completed;
         if !done {
             done_since = None;
             continue;
@@ -706,7 +706,7 @@ fn wire_bridge(handle: &AppHandle) {
 /// emitted, so the Command thread is there to show it. With Command off they wait in the
 /// Control Center's Browser inbox.
 pub(crate) fn before_bridge_request(app: &AppHandle) {
-    let enabled = app.state::<AppState>().config.lock().unwrap_or_else(|e| e.into_inner()).command_enabled();
+    let enabled = crate::config::snapshot().command_enabled();
     if enabled {
         show_command(app, serde_json::json!({ "layout": "full" }));
     }

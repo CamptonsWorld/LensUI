@@ -64,7 +64,9 @@ pub(crate) async fn run_user_script_cmd(file_name: String, confirmed: bool) -> R
 }
 
 /// Opens a visible `cmd /K` window. The UI only sends confirmed=true after a second Enter.
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn run_shell_command_cmd(command: String, confirmed: bool) -> Result<(), String> {
-    win_search::run_shell_command(&command, confirmed)
+    crate::blocking::block_here(|| {
+        win_search::run_shell_command(&command, confirmed)
+    })
 }

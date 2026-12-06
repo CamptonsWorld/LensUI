@@ -35,23 +35,26 @@ const fakePc = (scenario) => {
   const art = "data:image/svg+xml;base64," + btoa(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0f172a"/><stop offset=".55" stop-color="#7c3aed"/><stop offset="1" stop-color="#f472b6"/></linearGradient></defs><rect width="300" height="300" fill="url(#g)"/><circle cx="210" cy="96" r="44" fill="#fde68a" opacity=".9"/><path d="M0 230 L70 170 L130 210 L200 150 L300 220 L300 300 L0 300Z" fill="#0b1020" opacity=".85"/></svg>`);
   const NativeWS = window.WebSocket;
   class FakeWS {
-    constructor() {
+    constructor(url) {
       this.readyState = 0;
       this.ctr = 0;
       this.binaryType = "arraybuffer";
+      // Like Lens: a key for this connection from the stored key, the challenge and the page's n=.
+      const n = /[?&]n=([0-9a-f]{32})/.exec(String(url || ""));
+      this.aad = new Uint8Array(16).fill(9);
+      this.key = window.LensSeal.sessionKey(window.LensSeal.fromB64url("A".repeat(43)), this.aad, window.LensSeal.fromHex(n ? n[1] : "00".repeat(16)));
       setTimeout(() => {
         this.readyState = 1;
-        this.aad = new Uint8Array(16).fill(9);
         this.onmessage?.({ data: JSON.stringify({ t: "challenge", c: "09".repeat(16), pc: "CAMPTOP" }) });
       }, 30);
     }
     push(obj) {
-      const key = window.LensSeal.fromB64url("A".repeat(43));
+      const key = this.key;
       const f = window.LensSeal.frame(key, 1, this.ctr++, new TextEncoder().encode(JSON.stringify(obj)), this.aad);
       this.onmessage?.({ data: f.buffer });
     }
     send(bytes) {
-      const key = window.LensSeal.fromB64url("A".repeat(43));
+      const key = this.key;
       const got = window.LensSeal.unframe(key, 0, new Uint8Array(bytes), this.aad);
       const m = JSON.parse(new TextDecoder().decode(got.plain));
       (window.__sent ||= []).push(m);

@@ -8,8 +8,9 @@
 //! * **Pairing by QR code.** The code holds `http://<this PC>:<port>/#p=<id>.<key>`: a random id
 //!   and a random 32-byte key from the OS. The key is in the URL *fragment*, which browsers never
 //!   send, so it never crosses the network. A code works for one phone and for 5 minutes.
-//! * **Every message is sealed** (ChaCha20-Poly1305, `seal.rs`) with that phone's key, bound to a
-//!   fresh challenge per connection and a counter that only goes up. Someone else on your Wi-Fi
+//! * **Every message is sealed** (ChaCha20-Poly1305, `seal.rs`) with a key made for that one
+//!   connection from the phone's key, a fresh challenge from the PC and a fresh value from the
+//!   phone (`seal::session_key`), bound to the challenge and a counter that only goes up. Someone else on your Wi-Fi
 //!   can see that a phone is talking to Lens, but can't read what you type or send commands, and
 //!   can't replay a recorded message. Remote Mouse's 2021 flaws (unauthenticated commands,
 //!   replayed packets) are exactly what this rules out.
@@ -139,7 +140,7 @@ pub fn is_running() -> bool {
 
 pub fn info() -> MobileInfo {
     let note = NOTE.lock().ok().and_then(|g| g.clone());
-    let level = crate::config::load_config().mobile.level;
+    let level = crate::config::snapshot().mobile.level.clone();
     hub(|h| {
         let now = now_ms();
         let pend = h.pending.as_ref().filter(|p| p.expires_ms > now);
@@ -465,12 +466,18 @@ fn serve(mut stream: TcpStream, peer: IpAddr) {
         return;
     }
     let device = crate::music::remote::form_value(&head.query, "d").unwrap_or_default();
+    // The phone's random half of this connection's key. A page from before this was needed
+    // (left open across a Lens update) is asked to load again; its pairing is kept.
+    let Some(phone_nonce) = crate::music::remote::form_value(&head.query, "n").and_then(|n| seal::parse_phone_nonce(&n)) else {
+        let _ = stream.write_all(&http_response(400, "text/plain; charset=utf-8", b"Reload this page.", &host));
+        return;
+    };
     let answer = format!("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {}\r\n\r\n", ws::accept_key(&head.ws_key));
     if stream.write_all(answer.as_bytes()).is_err() {
         return;
     }
     let leftover = buf[end + 4..].to_vec();
-    session(stream, peer, device, leftover);
+    session(stream, peer, device, phone_nonce, leftover);
 }
 
 // ------------------------------------------------------------------------------- a phone's session
@@ -494,7 +501,7 @@ fn pc_name() -> String {
     std::env::var("COMPUTERNAME").unwrap_or_else(|_| "Your PC".into())
 }
 
-fn session(mut stream: TcpStream, peer: IpAddr, device: String, mut buf: Vec<u8>) {
+fn session(mut stream: TcpStream, peer: IpAddr, device: String, phone_nonce: [u8; 16], mut buf: Vec<u8>) {
     let challenge = match random_bytes32() {
         Ok(b) => {
             let mut c = [0u8; 16];
@@ -525,6 +532,8 @@ fn session(mut stream: TcpStream, peer: IpAddr, device: String, mut buf: Vec<u8>
         let _ = stream.write_all(&ws::close(4001));
         return;
     };
+    // Frames are sealed with a key made for this connection only (see `seal::session_key`).
+    let key = seal::session_key(&key, &challenge, &phone_nonce);
     let _ = stream.set_read_timeout(Some(Duration::from_millis(40)));
     let mut link = Link { stream, key, aad: challenge, send_ctr: 0 };
     let (tx, rx) = mpsc::channel::<String>();
@@ -646,6 +655,11 @@ fn admit(serial: u64, device: &str, name: &str, pairing: bool, tx: mpsc::Sender<
         let now = now_ms();
         let mut rekey = None;
         if pairing {
+            // One code, one phone: a second connection that picked up the same code before the
+            // first one finished is refused.
+            if !h.pending.as_ref().is_some_and(|p| token_eq(&p.id, device) && p.expires_ms > now) {
+                return Err("unknown");
+            }
             // The code is used up the moment a phone proves it has the key, and the phone gets a
             // new key of its own (inside this sealed welcome), so a photo of the QR code is
             // worthless from now on.
@@ -963,7 +977,7 @@ pub fn lens_action(app: &AppHandle, a: &str) {
 
 #[cfg(not(test))]
 fn pinned() -> Vec<crate::config::PinnedApp> {
-    crate::config::load_config().dock.pinned_apps
+    crate::config::snapshot().dock.pinned_apps.clone()
 }
 
 #[cfg(test)]
@@ -1060,7 +1074,10 @@ fn pusher() {
         if txs.is_empty() {
             continue;
         }
-        push_agents(&txs);
+        // Waiting requests carry their approval tokens: only for phones that may answer them.
+        if level() == Level::Full {
+            push_agents(&txs);
+        }
         let (j, track, art) = now_json();
         let mut last = LAST_NOW.lock().unwrap_or_else(|e| e.into_inner());
         if last.1 != track {
@@ -1083,7 +1100,7 @@ pub fn players() -> Vec<(u64, String)> {
 /// Called once at start-up: serves if the person left Lens Mobile on.
 pub fn start_if_enabled(app: &AppHandle) {
     let _ = APP.set(app.clone());
-    let cfg = crate::config::load_config().mobile;
+    let cfg = crate::config::snapshot().mobile.clone();
     if cfg.enabled {
         if let Err(e) = start(app, &cfg.level) {
             if let Ok(mut n) = NOTE.lock() {

@@ -65,8 +65,7 @@ pub(crate) fn goes_on(a: Answer) -> bool {
 /// this start asks. Call first thing in setup, in place of the loading bar.
 pub(crate) fn begin(app: &AppHandle, running_as_shell: bool) -> bool {
     let (ask_on, setup_done) = {
-        let st = app.state::<crate::app::AppState>();
-        let cfg = st.config.lock().unwrap_or_else(|e| e.into_inner());
+        let cfg = crate::config::snapshot();
         (cfg.func.ask_on_startup, cfg.onboarding_completed)
     };
     let autostart = crate::app::autostart_guard::has_autostart_arg(std::env::args());
@@ -86,11 +85,24 @@ pub(crate) fn begin(app: &AppHandle, running_as_shell: bool) -> bool {
     *answer() = Answer::Waiting;
     crate::tester::log("info", "startup", "asking \"Start Lens?\"");
     // A page that never draws the card must not leave Lens waiting for an answer nobody can give.
-    std::thread::spawn(|| {
+    let late = app.clone();
+    std::thread::spawn(move || {
         std::thread::sleep(PAGE_DEADLINE);
-        if !*ON_SCREEN.lock().unwrap_or_else(|e| e.into_inner()) {
+        // Decided under the answer lock, as `start_ask_ready` does: the card either came up in
+        // time or is given up on, never both.
+        let gave_up = {
+            let mut cur = answer();
+            let waiting = *cur == Answer::Waiting && !*ON_SCREEN.lock().unwrap_or_else(|e| e.into_inner());
+            if waiting {
+                *cur = Answer::Start;
+                ANSWERED.notify_all();
+            }
+            waiting
+        };
+        if gave_up {
             eprintln!("[Lens UI] The \"Start Lens?\" card did not come up; starting without asking.");
-            settle(Answer::Start);
+            // Its hidden window (and page) used to stay for the whole run.
+            close_card(&late);
         }
     });
     true
@@ -124,12 +136,15 @@ pub(crate) fn asked() -> bool {
 /// starts Lens and Esc says not now.
 #[tauri::command]
 pub(crate) fn start_ask_ready(app: AppHandle) {
-    if *answer() != Answer::Waiting {
-        return;
-    }
     let Some(win) = app.get_webview_window(LABEL) else { return };
+    {
+        let cur = answer();
+        if *cur != Answer::Waiting {
+            return;
+        }
+        *ON_SCREEN.lock().unwrap_or_else(|e| e.into_inner()) = true;
+    }
     let _ = win.center();
-    *ON_SCREEN.lock().unwrap_or_else(|e| e.into_inner()) = true;
     let _ = win.show();
     let _ = win.set_focus();
 }
@@ -139,17 +154,12 @@ pub(crate) fn start_ask_ready(app: AppHandle) {
 pub(crate) fn start_ask_answer(app: AppHandle, start: bool, stop_asking: bool) {
     let a = if start { Answer::Start } else { Answer::NotNow };
     if start && stop_asking {
-        let st = app.state::<crate::app::AppState>();
-        let snapshot = {
-            let mut cfg = st.config.lock().unwrap_or_else(|e| e.into_inner());
-            cfg.func.ask_on_startup = false;
-            cfg.clone()
-        };
-        if let Err(e) = crate::config::save_config(&snapshot) {
-            eprintln!("[Lens UI] Could not save \"start without asking\": {e}");
-        }
+        let saved = crate::config::update_snapshot(|cfg| cfg.func.ask_on_startup = false);
+        crate::config::queue_config_save(saved);
     }
     if !settle(a) {
+        // Already answered or given up on: a card still on screen must not stay there.
+        close_card(&app);
         return;
     }
     crate::tester::log("info", "startup", if start { "Start Lens? -> start" } else { "Start Lens? -> not now" });
@@ -197,6 +207,20 @@ mod tests {
         assert!(!wanted(true, true, false, false, false), "setup not finished yet");
         assert!(!wanted(true, true, true, true, false), "an update switch never asks");
         assert!(!wanted(true, true, true, false, true), "Lens as the shell never asks");
+    }
+
+    #[test]
+    fn a_card_given_up_on_is_closed_and_never_left_on_screen() {
+        let me = include_str!("start_ask.rs");
+        let me = &me[..me.find("#[cfg(test)]").unwrap()];
+        let begin = &me[me.find("pub(crate) fn begin").unwrap()..me.find("fn settle").unwrap()];
+        assert!(begin.contains("close_card(&late)"), "the hidden card window goes when its page is late");
+        let ready = &me[me.find("pub(crate) fn start_ask_ready").unwrap()..me.find("pub(crate) fn start_ask_answer").unwrap()];
+        let (flag, show) = (ready.find("ON_SCREEN").unwrap(), ready.find("win.show()").unwrap());
+        assert!(ready.find("let cur = answer();").unwrap() < flag && flag < show, "on screen is claimed under the answer lock, before the show");
+        let ans = &me[me.find("pub(crate) fn start_ask_answer").unwrap()..];
+        let refused = &ans[ans.find("if !settle(a)").unwrap()..];
+        assert!(refused[..refused.find("return;").unwrap()].contains("close_card(&app)"));
     }
 
     #[test]

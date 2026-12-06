@@ -431,6 +431,31 @@ impl Steady {
     pub(crate) fn attention_out(&self) -> bool {
         self.attention_out
     }
+
+    /// Waiting out `UNCOVER_MS` after a window moved off (the watcher keeps its pace meanwhile).
+    pub(crate) fn settling(&self) -> bool {
+        self.clear_since.is_some()
+    }
+}
+
+impl DockState {
+    /// Nothing for this Dock is waiting out a delay, held out or open (the watcher may park).
+    pub(crate) fn quiet(&self, rep: &Reports) -> bool {
+        self.edge_since.is_none()
+            && self.leave_since.is_none()
+            && self.menu_idle_since.is_none()
+            && self.settings_since.is_none()
+            && !self.steady.settling()
+            && !self.steady.attention_out()
+            && self.pointer_seen.map(|t| t.elapsed().as_millis() >= crate::app::watcher::DOCK_FOCUS_GRACE_MS).unwrap_or(true)
+            && !rep.menu_open
+            && rep.flyout.2 <= 0
+    }
+}
+
+/// Every extra Dock is quiet (see `DockState::quiet`).
+pub(crate) fn all_quiet(states: &BTreeMap<String, DockState>) -> bool {
+    states.iter().all(|(label, st)| st.quiet(&reports(label)))
 }
 
 /// What one pass decided for an extra Dock, logged when it changes so lens.log shows why a Dock
@@ -987,6 +1012,23 @@ mod tests {
         assert!(!all_ready_with(true, 1, &both[..1], &loaded), "one still being built");
         assert!(!all_ready_with(true, 0, &both, &loaded), "one page still loading");
         assert!(all_ready_with(true, 0, &both[..1], &loaded));
+    }
+
+    #[test]
+    fn a_dock_waiting_out_a_delay_is_not_quiet() {
+        let rep = Reports::default();
+        let st = DockState::default();
+        assert!(st.quiet(&rep));
+        let mut leaving = DockState::default();
+        leaving.leave_since = Some(Instant::now());
+        assert!(!leaving.quiet(&rep));
+        let mut uncovering = DockState::default();
+        uncovering.steady.step("overlap", true, false, false, Instant::now());
+        uncovering.steady.step("overlap", false, false, false, Instant::now());
+        assert!(uncovering.steady.settling());
+        assert!(!uncovering.quiet(&rep));
+        assert!(!st.quiet(&Reports { menu_open: true, ..Reports::default() }));
+        assert!(!st.quiet(&Reports { flyout: (0, 0, 300, 200), ..Reports::default() }));
     }
 
     #[test]

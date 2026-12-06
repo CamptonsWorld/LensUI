@@ -2198,6 +2198,7 @@ unsafe extern "system" fn win_event_cb(
     _thread: u32,
     _time: u32,
 ) {
+    crate::perf_counters::bump(crate::perf_counters::Counter::CaptionEngine);
     // A panic must not cross into Windows (docs/FAILSAFE.md §3).
     crate::failsafe::guard::ffi_guard("caption_engine.win_event_cb", (), || win_event_cb_guarded(_hook, event, hwnd, id_object, _id_child, _thread, _time))
 }
@@ -2774,6 +2775,9 @@ pub fn start_caption_engine() {
             WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
         );
         let _ = EVENT_OBJECT_SHOW;
+        // These hooks stay here rather than on the shared window-state thread (window_store.rs):
+        // the overlays follow their windows frame by frame, and this thread has its own watchdog
+        // (PR 97). Moving them is a separate step, measured on a PC first.
 
         SetTimer(mgr_hwnd, HEARTBEAT_TIMER_ID, HEARTBEAT_MS, None);
         ENGINE_BEAT.store(now_ms().max(1), Ordering::Relaxed);
@@ -2790,6 +2794,7 @@ pub fn start_caption_engine() {
             }
             // Back from waiting: the heartbeat counts from here, so a quiet wait is never "stuck".
             ENGINE_BEAT.store(now_ms().max(1), Ordering::Relaxed);
+            crate::perf_counters::bump(crate::perf_counters::Counter::CaptionEngine);
             let _ = TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }

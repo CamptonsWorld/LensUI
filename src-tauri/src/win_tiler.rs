@@ -1142,25 +1142,11 @@ pub fn apply_tiling_config(cfg: TilingConfig) {
     emit_status();
 }
 
-/// The event thread's id (0 until its queue exists).
-#[cfg(windows)]
-static EVENT_TID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-/// Thread message: put the location hook in or take it out to match `TILING_ON`.
-#[cfg(windows)]
-const WM_TILER_HOOKS: u32 = 0x8000 + 0x51;
-
-/// Every window move in the system reaches the tiler's location hook, so it is only in while
-/// tiling is on (workspaces need just show and destroy).
+/// Every window move in the system is a location change, so the window-state thread hooks them
+/// for the tiler only while tiling is on (workspaces need just show and destroy).
 fn sync_location_hook() {
     #[cfg(windows)]
-    {
-        let tid = EVENT_TID.load(std::sync::atomic::Ordering::SeqCst);
-        if tid != 0 {
-            unsafe {
-                ffi::PostThreadMessageW(tid, WM_TILER_HOOKS, 0, 0);
-            }
-        }
-    }
+    crate::window_store::want_location(crate::window_store::LOC_TILER, is_auto_tiling());
 }
 
 /// Keyboard / palette actions for the automatic tiler. Returns None when the action is not
@@ -1282,11 +1268,8 @@ fn auto_tiling_action_inner(action: &str, arg: &str) -> Option<Result<String, St
 #[cfg(windows)]
 pub(crate) mod ffi {
     // Structs and the message loop are shared with other modules (see crate::ffi).
-    pub use crate::ffi::{
-        DispatchMessageW, GetMessageW, GetMonitorInfoW, MonitorInfo, Msg, Rect, TranslateMessage,
-    };
+    pub use crate::ffi::{GetMonitorInfoW, MonitorInfo, Rect};
 
-    pub type WinEventProc = unsafe extern "system" fn(isize, u32, isize, i32, i32, u32, u32);
     pub type EnumProc = unsafe extern "system" fn(isize, isize) -> i32;
 
     #[link(name = "user32")]
@@ -1315,18 +1298,6 @@ pub(crate) mod ffi {
         pub fn ShowWindowAsync(h: isize, cmd: i32) -> i32;
         pub fn GetForegroundWindow() -> isize;
         pub fn MonitorFromWindow(h: isize, flags: u32) -> isize;
-        pub fn SetWinEventHook(
-            min: u32,
-            max: u32,
-            hmod: isize,
-            cb: WinEventProc,
-            pid: u32,
-            tid: u32,
-            flags: u32,
-        ) -> isize;
-        pub fn UnhookWinEvent(hook: isize) -> i32;
-        pub fn PostThreadMessageW(tid: u32, msg: u32, w: usize, l: isize) -> i32;
-        pub fn PeekMessageW(msg: *mut Msg, hwnd: isize, min: u32, max: u32, remove: u32) -> i32;
     }
     #[link(name = "dwmapi")]
     extern "system" {
@@ -1347,7 +1318,6 @@ pub(crate) mod ffi {
             size: *mut u32,
         ) -> i32;
         pub fn CloseHandle(h: isize) -> i32;
-        pub fn GetCurrentThreadId() -> u32;
     }
 
     pub const GA_ROOT: u32 = 2;
@@ -1373,7 +1343,6 @@ pub(crate) mod ffi {
     pub const SW_MINIMIZE: i32 = 6;
     pub const SW_SHOWNOACTIVATE: i32 = 4;
     pub const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x1000;
-    pub const WINEVENT_OUTOFCONTEXT: u32 = 0;
     pub const OBJID_WINDOW: i32 = 0;
 
     pub const EVENT_SYSTEM_FOREGROUND: u32 = 0x0003;
@@ -1753,18 +1722,13 @@ fn on_user_move_end(h: isize) {
     request_retile();
 }
 
+/// One event from the window-state thread, on the tiler's own event thread.
 #[cfg(windows)]
-unsafe extern "system" fn tiler_event_cb(
-    _hook: isize,
-    event: u32,
-    h: isize,
-    id_object: i32,
-    _child: i32,
-    _thread: u32,
-    _time: u32,
-) {
-    // A panic must not cross into Windows (docs/FAILSAFE.md §3).
-    crate::failsafe::guard::ffi_guard("tiler.tiler_event_cb", (), || tiler_event_cb_guarded(_hook, event, h, id_object, _child, _thread, _time))
+fn tiler_event(ev: crate::window_store::RawEvent) {
+    // A panic must not end the event thread (docs/FAILSAFE.md §3).
+    crate::failsafe::guard::ffi_guard("tiler.tiler_event_cb", (), || unsafe {
+        tiler_event_cb_guarded(0, ev.event, ev.hwnd, ev.id_object, ev.id_child, 0, 0)
+    })
 }
 
 #[cfg(windows)]
@@ -1865,59 +1829,29 @@ pub fn ensure_event_thread() {
     }
     #[cfg(windows)]
     {
-        std::thread::spawn(|| unsafe {
-            let ranges: [(u32, u32); 5] = [
-                (ffi::EVENT_SYSTEM_FOREGROUND, ffi::EVENT_SYSTEM_FOREGROUND),
-                (
-                    ffi::EVENT_SYSTEM_MOVESIZESTART,
-                    ffi::EVENT_SYSTEM_MOVESIZEEND,
-                ),
-                (
-                    ffi::EVENT_SYSTEM_MINIMIZESTART,
-                    ffi::EVENT_SYSTEM_MINIMIZEEND,
-                ),
-                (ffi::EVENT_OBJECT_DESTROY, ffi::EVENT_OBJECT_HIDE),
-                (ffi::EVENT_OBJECT_CLOAKED, ffi::EVENT_OBJECT_UNCLOAKED),
-            ];
-            let mut hooked = 0;
-            for (lo, hi) in ranges {
-                if ffi::SetWinEventHook(lo, hi, 0, tiler_event_cb, 0, 0, ffi::WINEVENT_OUTOFCONTEXT)
-                    != 0
-                {
-                    hooked += 1;
-                }
-            }
-            eprintln!("[Lens Tiling] Event thread active ({} hooks).", hooked);
-            let mut msg = ffi::Msg::default();
-            // Make the queue, then publish the id so the location hook can be switched from outside.
-            ffi::PeekMessageW(&mut msg, 0, 0, 0, 0);
-            EVENT_TID.store(ffi::GetCurrentThreadId(), Ordering::SeqCst);
-            let mut loc_hook: isize = 0;
-            let sync_loc = |loc_hook: &mut isize| {
-                let want = is_auto_tiling();
-                if want && *loc_hook == 0 {
-                    *loc_hook = ffi::SetWinEventHook(
-                        ffi::EVENT_OBJECT_LOCATIONCHANGE,
-                        ffi::EVENT_OBJECT_LOCATIONCHANGE,
-                        0,
-                        tiler_event_cb,
-                        0,
-                        0,
-                        ffi::WINEVENT_OUTOFCONTEXT,
-                    );
-                } else if !want && *loc_hook != 0 {
-                    ffi::UnhookWinEvent(*loc_hook);
-                    *loc_hook = 0;
-                }
-            };
-            sync_loc(&mut loc_hook);
-            while ffi::GetMessageW(&mut msg, 0, 0, 0) > 0 {
-                if msg.hwnd == 0 && msg.message == WM_TILER_HOOKS {
-                    sync_loc(&mut loc_hook);
-                    continue;
-                }
-                ffi::TranslateMessage(&msg);
-                ffi::DispatchMessageW(&msg);
+        use crate::window_store::Kind;
+        // The window-state thread owns the hooks (window_store.rs); the tiler hears the events it
+        // used to hook on a channel, so a slow re-tile never holds up the other listeners.
+        let rx = crate::window_store::subscribe_channel(crate::window_store::mask(&[
+            Kind::Foreground,
+            Kind::MoveSizeStart,
+            Kind::MoveSizeEnd,
+            Kind::MinimizeStart,
+            Kind::MinimizeEnd,
+            Kind::Destroy,
+            Kind::Show,
+            Kind::Hide,
+            Kind::Cloaked,
+            Kind::Uncloaked,
+            Kind::Location,
+        ]));
+        crate::window_store::start();
+        sync_location_hook();
+        let _ = std::thread::Builder::new().name("lens-tiler-events".into()).spawn(move || {
+            eprintln!("[Lens Tiling] Event thread active (shared window state).");
+            while let Ok(ev) = rx.recv() {
+                crate::perf_counters::bump(crate::perf_counters::Counter::Tiler);
+                tiler_event(ev);
             }
         });
         // Sleeps until a re-tile is asked, then waits 50 ms so a burst is one re-tile.
@@ -1925,8 +1859,9 @@ pub fn ensure_event_thread() {
             TILE_WAKE.register();
             loop {
                 while !TILE_DIRTY.load(Ordering::SeqCst) {
-                    crate::wake::park();
+                    std::thread::park(); // counted below, as the tiler
                 }
+                crate::perf_counters::bump(crate::perf_counters::Counter::Tiler);
                 std::thread::sleep(std::time::Duration::from_millis(50));
                 if TILE_DIRTY.swap(false, Ordering::SeqCst) {
                     retile_now();

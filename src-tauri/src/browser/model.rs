@@ -718,10 +718,10 @@ pub fn urlencode(s: &str) -> String {
     out
 }
 
-/// Only http(s) pages are ever loaded in a tab.
+/// Only http(s) pages are ever loaded in a tab, and never Lens's own app, files or IPC.
 pub fn is_web_url(url: &str) -> bool {
     let l = url.trim().to_ascii_lowercase();
-    (l.starts_with("https://") || l.starts_with("http://")) && url.len() <= MAX_URL
+    (l.starts_with("https://") || l.starts_with("http://")) && url.len() <= MAX_URL && !super::filter::is_lens_internal(url)
 }
 
 /// While a page loads, the engine reports its address as the title. That is not a title.

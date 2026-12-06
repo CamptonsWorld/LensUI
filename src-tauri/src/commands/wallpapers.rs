@@ -12,9 +12,7 @@ static SIGN_IN_DONE: AtomicBool = AtomicBool::new(false);
 /// tray's "Next wallpaper" so it draws from the same day or night set.
 static LAST_HOUR: AtomicU32 = AtomicU32::new(12);
 
-async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
-    tauri::async_runtime::spawn_blocking(f).await.map_err(|e| e.to_string())
-}
+use crate::blocking::run_blocking as blocking;
 
 /// Re-syncs the wallpaper host on the wallpaper thread (it asks Explorer, which can be slow) and
 /// tells the picker.

@@ -214,26 +214,30 @@ pub(crate) fn pet_notify_sample(app: AppHandle) {
 /// Asks the pet to do one move (dock, tuck, climb, walk, run, fall, sleep, wave, home).
 #[tauri::command(async)]
 pub(crate) fn pet_do(app: AppHandle, r#move: String) -> Result<String, String> {
-    send_move(&app, &r#move).map(str::to_string)
+    crate::blocking::block_here(|| {
+        send_move(&app, &r#move).map(str::to_string)
+    })
 }
 
 /// This pet window wants to sit behind the Dock (true) or in front of it (false).
 #[tauri::command(async)]
 pub(crate) fn pet_layer(webview_window: tauri::WebviewWindow, behind: bool) {
-    let label = webview_window.label().to_string();
-    if !super::is_pet_label(&label) {
-        return;
-    }
-    let changed = {
-        let mut g = BEHIND.lock().unwrap_or_else(|e| e.into_inner());
-        let m = g.get_or_insert_with(HashMap::new);
-        m.insert(label.clone(), behind) != Some(behind)
-    };
-    if changed {
-        let app = webview_window.app_handle().clone();
-        let layer = super::current(&app).layer;
-        super::win::apply_layer(&app, &webview_window, layer, behind);
-    }
+    crate::blocking::block_here(|| {
+        let label = webview_window.label().to_string();
+        if !super::is_pet_label(&label) {
+            return;
+        }
+        let changed = {
+            let mut g = BEHIND.lock().unwrap_or_else(|e| e.into_inner());
+            let m = g.get_or_insert_with(HashMap::new);
+            m.insert(label.clone(), behind) != Some(behind)
+        };
+        if changed {
+            let app = webview_window.app_handle().clone();
+            let layer = super::current(&app).layer;
+            super::win::apply_layer(&app, &webview_window, layer, behind);
+        }
+    })
 }
 
 pub fn forget(label: &str) {

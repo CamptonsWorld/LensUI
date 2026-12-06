@@ -9955,7 +9955,7 @@
    "id": "doc.browser-bridge.9",
    "kind": "doc",
    "title": "Lens bridges: browser, right-click, links, scripts and Claude: Connect to Claude",
-   "text": "Claude Desktop. Settings › Connections › Connect Claude Desktop… finds the config file. It tries %APPDATA%\\Claude\\claude desktop config.json , or the Store install's …\\Packages\\Claude \\LocalCache\\Roaming\\Claude\\… . It then shows a diff of the one change: The edit is surgical: - Lens edits only the mcpServers[\"lens-ui\"] member. Your other servers, key order and spacing stay byte-for-byte the same. - Lens re-parses the result and refuses to write if anything else would change. - Confirm works only with the hash of the file you previewed, so a file changed in between isn't clobbered. - A claude desktop config.json.lens-backup-<ms copy is kept. - Disconnect… removes the entry the same way. Claude Code. The card shows a ready-to-copy command: Claude can only reach Lens while AI Apps › Allow AI apps to connect is on. That is the existing MCP server and its own approval rules.",
+   "text": "Claude Desktop. Settings › Connections › Connect Claude Desktop… finds the config file. It tries %APPDATA%\\Claude\\claude desktop config.json , or the Store install's …\\Packages\\Claude \\LocalCache\\Roaming\\Claude\\… . It then shows a diff of the one change: The token is Claude Desktop's own: Lens makes it on the first Connect, and what Claude Desktop may do follows it (docs/MCP.md, \"One token per app\"). An entry from before tokens shows Fix on the card; press it once. The edit is surgical: - Lens edits only the mcpServers[\"lens-ui\"] member. Your other servers, key order and spacing stay byte-for-byte the same. - Lens re-parses the result and refuses to write if anything else would change. - Confirm works only with the hash of the file you previewed, so a file changed in between isn't clobbered. - A claude desktop config.json.lens-backup-<ms copy is kept. - Disconnect… removes the entry the ",
    "path": [
     "Docs",
     "Lens bridges: browser, right-click, links, scripts and Claude",
@@ -13180,7 +13180,7 @@
    "id": "doc.mcp.1",
    "kind": "doc",
    "title": "Lens as an MCP server: How it works",
-   "text": "The AI app launches lens-ui.exe --mcp-stdio . With that flag Lens does not start the shell; the process is a thin bridge that forwards each JSON-RPC line to the running Lens and exits when stdin closes. While MCP is switched on, Lens listens on 127.0.0.1 on a random port and writes the port plus a random 256-bit token to %APPDATA%\\LensUI\\mcp-endpoint.json . Every connection must present the token first. Switching MCP off (or quitting) closes the port and deletes the file. If Lens is not running or MCP is off, the bridge still answers (so the AI app doesn't hang): every tool returns \"Lens isn't running, or its MCP server is switched off\". Why stdio + loopback instead of only HTTP: stdio is what every MCP client supports for local servers and needs no new crates; the loopback hop is plain std::net with no async runtime. All protocol logic is in src-tauri/src/win mcp.rs .",
+   "text": "The AI app launches lens-ui.exe --mcp-stdio . With that flag Lens does not start the shell; the process is a thin bridge that forwards each JSON-RPC line to the running Lens and exits when stdin closes. While MCP is switched on, Lens listens on 127.0.0.1 on a random port and writes the port plus a random 256-bit token to %APPDATA%\\LensUI\\mcp-endpoint.json . Every connection must present the token first. Switching MCP off (or quitting) closes the port and deletes the file. Each connected app has its own token (see \"One token per app\" below). The bridge is started with --app <token and shows it to Lens; Lens names the connection from the token, not from the name it gives. The bridge sends each request once. If Lens takes longer than 90 seconds, or the connection closes after the request went out, the app gets JSON-RPC error -32001 (\"… was not sent again …\", data.resent: false ). It should ",
    "path": [
     "Docs",
     "Lens as an MCP server",
@@ -13281,6 +13281,23 @@
   {
    "id": "doc.mcp.7",
    "kind": "doc",
+   "title": "Lens as an MCP server: One token per app",
+   "text": "Permissions (\"This task can\", the three presets, site trusts) belong to a token, not to a name. Lens makes one token for Claude Desktop, one for Claude Code and one for other AI apps, the first time you connect each. Connect writes it into that app's own config ( --app <token after --mcp-stdio ). The terminal command ( lens-ui.exe --cli ) reads it from the LENS APP TOKEN environment variable. A connection that shows Claude Desktop's token is Claude Desktop, whatever it calls itself. A connection with no token is an unverified app : it gets the standard permissions (reading runs, every change asks first), nothing you saved applies to it, and the approval card says it is unverified. Connected before this change? Open Settings › Lens Magic and press Fix next to Claude Desktop and Claude Code, once. Restart Claude Desktop afterwards. For another AI app, copy the setup from Settings again. Yo",
+   "path": [
+    "Docs",
+    "Lens as an MCP server",
+    "One token per app"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/MCP.md",
+    "heading": "One token per app"
+   },
+   "source": "docs/MCP.md"
+  },
+  {
+   "id": "doc.mcp.8",
+   "kind": "doc",
    "title": "Lens as an MCP server: Windows 11 agent registry (not wired yet)",
    "text": "Windows 11 (build 26220.7262+, pre-release) has an On-device Agent Registry; local servers are added with odr.exe mcp add <mcpb-manifest.json , and unpackaged apps are expected to ship an MCP bundle (MCPB) manifest (Microsoft docs). Lens does not register itself yet. A manifest would point its stdio command at lens-ui.exe with --mcp-stdio ; check the MCPB schema (github.com/anthropics/mcpb) before shipping one — not verified here.",
    "path": [
@@ -13296,7 +13313,7 @@
    "source": "docs/MCP.md"
   },
   {
-   "id": "doc.mcp.8",
+   "id": "doc.mcp.9",
    "kind": "doc",
    "title": "Lens as an MCP server: Known limits",
    "text": "apply theme pack is applied by the Dock window (theme packs live in the frontend); if the Dock window isn't running the call reports success but nothing changes. search for apps is a simple name match; the Launcher's fuzzy ranking runs in the frontend. Night light toggling reads Lens' own night-light state, not Windows' built-in Night light.",
@@ -13535,7 +13552,7 @@
    "id": "doc.mobile.4",
    "kind": "doc",
    "title": "Lens Mobile: Security",
-   "text": "The phone and PC talk over a sealed link, so someone else on the same Wi-Fi can't read or forge commands. - Pairing secret. The QR code holds http://<ip :43121/#p=<id .<key . The key is in the URL fragment, which browsers never send over the network. The page removes it from the address bar straight away. - New key on first use. The first connection gives the phone a fresh key of its own, so the QR code (or a photo of it) is useless afterwards. A phone with a stale or unknown key is refused. - Sealed messages. After a random challenge from the PC, every message both ways is ChaCha20-Poly1305 encrypted and authenticated, with the challenge as associated data and a counter that must keep increasing (no replays). PC side: ring ; phone side: src-tauri/src/mobile/page/seal.js (cross-checked by test vectors in Rust and TypeScript). - Who may connect. Only private IPv4 addresses on the PC's own",
+   "text": "The phone and PC talk over a sealed link, so someone else on the same Wi-Fi can't read or forge commands. - Pairing secret. The QR code holds http://<ip :43121/#p=<id .<key . The key is in the URL fragment, which browsers never send over the network. The page removes it from the address bar straight away. - New key on first use. The first connection gives the phone a fresh key of its own, so the QR code (or a photo of it) is useless afterwards. A phone with a stale or unknown key is refused. - Sealed messages. Each connection gets its own key, made from the phone's stored key, a random challenge from the PC and a random value from the phone, so no two connections ever seal with the same key. Every message both ways is ChaCha20-Poly1305 encrypted and authenticated with it, with the challenge as associated data and a counter that must keep increasing (no replays). PC side: ring ; phone sid",
    "path": [
     "Docs",
     "Lens Mobile",
