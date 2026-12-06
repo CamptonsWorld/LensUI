@@ -17,6 +17,7 @@ import { installGlobalHandlers } from "./failsafe/report";
 import { FailsafeNotices } from "./failsafe/FailsafeNotices";
 import { installPress } from "./ui/press";
 import { installOriginBeacon } from "./ui/motion/origin";
+import { installLeaving } from "./ui/motion/leaving";
 import { installAutocorrect } from "./autocorrect/live";
 import { installAppMenu } from "./menu/appMenu";
 import { installCloudFeel } from "./presence/cloudFeel";
@@ -156,6 +157,8 @@ const ownPress = OWN_PRESS_SURFACES.includes(surfaceName);
 if (ownPress) document.documentElement.dataset.pressMode = "own";
 else installPress();
 installOriginBeacon();
+// Quit: every window fades out together before Lens hides it (src/ui/motion/leaving.ts).
+installLeaving(surfaceName);
 // Every Lens orb leans toward the pointer and billows faster on hover, eased so it never jumps.
 installCloudFeel();
 // Autocorrect like Word's in every text box Lens draws (docs/plans/qa-languages-autocorrect.md §3).

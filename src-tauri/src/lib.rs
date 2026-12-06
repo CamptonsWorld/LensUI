@@ -1302,9 +1302,8 @@ pub fn run() {
                 let restored = commands::power::restored_before_exit();
                 if !restored {
                     crate::app::integration::shutdown(Some(_app_handle));
-                }
-                voice::shutdown();
-                if !restored {
+                    // Quit stops voice off this thread, with the rest of the restore.
+                    voice::shutdown();
                     // Handing over to an updated Lens: its windows keep their styling, as in
                     // `restore_before_exit`.
                     if !win_taskbar::held_for_update() {
@@ -1314,8 +1313,11 @@ pub fn run() {
                 }
                 // The taskbar is back, so the guardian has nothing to restore. Exits that do not
                 // pass through `restore_before_exit` used to leave it thinking Lens had crashed.
-                // (Ignored during an update swap, like everywhere else.)
-                crate::guardian::mark_clean();
+                // (Ignored during an update swap, like everywhere else.) A restore that gave up
+                // on a stuck step leaves the journal as it is, so the guardian finishes that step.
+                if !commands::power::restore_left_something() {
+                    crate::guardian::mark_clean();
+                }
             }
         });
 }

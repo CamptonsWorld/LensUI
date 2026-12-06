@@ -365,7 +365,14 @@ apps' windows with calls that cannot hang (`commands::power::restore_for_session
 the journal `clean`. If Explorer is already gone the journal stays as it is and the sign-in entry
 below repairs the taskbar. Closing the console of a development build runs the same restore.
 Lens's own Quit runs off the main thread and logs every restore step that takes over 200 ms
-("Putting things back on exit: … took N ms").
+("Putting things back on exit: … took N ms"). It fades every Lens window out together (150 ms,
+`lens://leaving`), hides them and the tray icon, and only then puts things back: the steps that
+don't depend on each other run at the same time (hooks, voice, the MCP server, previews, Alt-drag,
+workspace windows, the tray host), the window styling is reverted meanwhile, and once they are done
+the taskbar and the wallpaper come back together, then Explorer if Lens was the shell. A step still
+running after 2.5 s is left: the journal is then not marked `clean`, so the guardian finishes it
+once Lens has gone. The desktop icons go back on their own thread while Lens is already hidden;
+Lens waits for them (at most 2.5 s from the click) and tears its hidden pages down before it exits.
 
 **When Lens freezes.** The guardian checks Lens's UI thread every second or two: one of its
 windows reported hung by Windows (`IsHungAppWindow`), or a ping (`WM_NULL`) that goes unanswered

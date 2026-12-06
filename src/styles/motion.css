@@ -186,6 +186,20 @@
 .lens-exit {
   animation: lens-window-out var(--lens-dur-close) var(--lens-ease-close) both;
 }
+/* Quit: every window fades out together on the soft exit curve before Lens hides it
+   (src/ui/motion/leaving.ts, commands/power.rs). Opacity only: the Dock and bars stay where they are. */
+@keyframes lens-leave {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+.lens-leaving {
+  animation: lens-leave var(--lens-dur-exit) var(--lens-ease-exit) both;
+  pointer-events: none;
+}
 @keyframes lens-fade-in {
   from {
     opacity: 0;

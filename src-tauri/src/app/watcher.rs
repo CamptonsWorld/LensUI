@@ -540,6 +540,9 @@ pub(crate) fn spawn_watcher(
             thread::sleep(Duration::from_millis(65));
             tick = tick.wrapping_add(1);
             watcher_beat();
+            if crate::commands::power::quitting() {
+                continue; // Lens is leaving: place, show and re-hide nothing
+            }
             if STALL_OPENED.swap(false, std::sync::atomic::Ordering::SeqCst) {
                 // The supervisor made the Dock and Top Bar click-through while this thread was
                 // stuck; the next pass re-applies the real one (click-through is applied every pass).

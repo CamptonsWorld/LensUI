@@ -9,6 +9,9 @@ pub(crate) fn start_tray_host_with_events(app: &AppHandle) {
     });
 }
 
+/// The id of Lens's notification-area icon (Quit hides it with the windows).
+pub(crate) const TRAY_ID: &str = "lens";
+
 /// The notification-area icon and its menu. A missing icon or tray failure is logged, never fatal.
 pub(crate) fn build_tray(app: &tauri::App) -> tauri::Result<()> {
     let open_settings =
@@ -55,7 +58,7 @@ pub(crate) fn build_tray(app: &tauri::App) -> tauri::Result<()> {
     }
 
     // No bundled icon (or a tray failure) must never take the whole shell down.
-    let mut tray_builder = TrayIconBuilder::new();
+    let mut tray_builder = TrayIconBuilder::with_id(TRAY_ID);
     if let Some(icon) = app.default_window_icon().cloned() {
         tray_builder = tray_builder.icon(icon);
     }

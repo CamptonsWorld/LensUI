@@ -65,4 +65,17 @@ lag thread; item 2 is a merge.
   - Item 6 browser: https upgrade tried once per tab, a bar asks "Open anyway / Stay here" (browser/secure.rs); Save as dialog runs after a WebView2 deferral (browser/save_ask.rs).
   - Item 7 Dock first paint: Magic apply bridge, Ask panel, plug-in slot, music card and the Backdrop Lab notice load after first paint (Dock JS before paint 955 to 716 KB). Most of the 520 to 890 ms baseline jump is the harness linking all 88 CSS files on top of main.css (~480 ms); fix belongs to the perf tooling owner (tools/robust/build.mjs, tools/parity/build.mjs).
   - Needs CAMPTOP: every item; Windows-only code was reviewed but not compiled here.
+- 2026-12-06, Wave A smooth Quit (on top of wave 1): Quit sends `lens://leaving`, every page fades on
+  the soft exit (`.lens-leaving`, `--lens-dur-exit`, reduced motion respected), and after 170 ms Lens
+  hides every window but the wallpaper, plus its tray icon; the watcher skips its passes from then on
+  (`commands::power::quitting()`). The restore then runs hooks, voice, MCP, previews, Alt-drag,
+  workspace windows and the tray host together (bounded at 2.5 s), the styling revert meanwhile, then
+  the taskbar and the wallpaper back to back and Explorer. The journal is marked clean only when no
+  step was left running; otherwise `RunEvent::Exit` leaves it for the guardian too. The desktop-icon
+  put-back starts as Lens hides and is waited for last; hidden pages are destroyed (one kept, so
+  Tauri doesn't end the app early) before `app.exit`. `voice::shutdown()` left the main-thread exit
+  path. `quit_lens` (Settings, the backup card, "Start Lens?") now hands over to the `lens-quit`
+  thread at once. Target: Lens gone in about 170 ms, desktop settled by the slowest step plus the
+  swap. Needs CAMPTOP to measure; the Lens Browser's tab pages don't fade (they are other sites),
+  they go when the window hides.
 - Next: items 8-10, Fable chunks B2..E3, useLensState living-sky import, CoachMark/Tour lazy, vite chunk merging.
