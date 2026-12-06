@@ -1547,7 +1547,12 @@
 .lb-mark { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-bottom: 4px; }
 .lb-mark h1 { margin: 0; text-align: center; }
 .lb-mark-orb { position: relative; display: block; width: 56px; height: 56px; border-radius: 50%; overflow: hidden; --lc-bezel: 2px; box-shadow: 0 6px 28px rgb(0 0 0 / 0.35), 0 0 0 1px var(--lens-border); }
-/* The new tab's backdrop: "halo" is the drifting Lens glow above; the others are still light. */
+/* The new tab's backdrop. "halo" is the same soft light from the top as Lens Browser's setup,
+   across the whole page with no edge (2026-12-05, Campton: it replaced the coloured Lens glow,
+   whose oval showed). It sits on the page itself, so it stays put while the page scrolls. The
+   others are still light on ::before. */
+.lb-newtab[data-backdrop="halo"] { background-image: var(--lb-backdrop); }
+.lb-newtab[data-backdrop="halo"]::before, .lb-newtab[data-backdrop="halo"]::after { display: none; }
 .lb-newtab:not([data-backdrop="halo"])::before {
   inset: 0; left: 0; top: 0; width: auto; aspect-ratio: auto; border-radius: 0; transform: none; animation: none;
   background: var(--lb-backdrop); opacity: 1;

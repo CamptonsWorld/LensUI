@@ -191,3 +191,7 @@ src/browser/NewTabSearch.tsx
 src/apps/PicturePicker.tsx
 src/browser/HoverTips.tsx
 src/browser/TabMenu.tsx
+src/browser/LayoutPanel.tsx
+src/browser/BrowserLooks.tsx
+src/browser/NewTabWidgets.tsx
+src/browser/NewLauncher.tsx

@@ -3,7 +3,9 @@
 // between tabs (roving focus), Enter or Space opens, Delete closes. Folders are a chip that opens
 // a list; the active space is a chip too. While a list is open the page hides (onPopover), since
 // the native page draws above the frame.
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useHold } from "./NewLauncher";
+import { dragFromBare, isBareTabSpace } from "./bareDrag";
 import { ChevronDown, Columns2, Folder as FolderIcon, Plus, X } from "lucide-react";
 import type { BrowserState, Tab } from "./api";
 import { avatar, hostOf, tabLabel } from "./model";
@@ -23,6 +25,8 @@ export interface StripProps {
   onActivate(id: string): void;
   onClose(id: string): void;
   onNewTab(): void;
+  /** Hold (or right-click) +: the window of things to start (NewLauncher.tsx). */
+  onNewHold?(el: HTMLElement): void;
   onSpace(id: string): void;
   /** A tab dropped before another (null: at the end of the row). */
   onDrop?(id: string, beforeId: string | null): void;
@@ -56,6 +60,9 @@ export function TabStrip(p: StripProps) {
   const { loose, chips } = stripModel(s);
   const [open, setOpen] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
+  const holdFns = useHold((el) => p.onNewHold?.(el));
+  const hold = p.onNewHold ? holdFns : {};
+  const bareDrag = useMemo(() => dragFromBare(isBareTabSpace), []);
   // A full row scrolls (wheel or trackpad) and keeps the open tab in view.
   const rowRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -83,7 +90,7 @@ export function TabStrip(p: StripProps) {
   };
 
   return (
-    <div className={`lb-strip lb-strip-${p.style}`} ref={ref} data-tauri-drag-region={p.style === "curved" || p.style === "joined" ? true : undefined}>
+    <div className={`lb-strip lb-strip-${p.style}`} ref={ref} data-tauri-drag-region={p.style === "curved" || p.style === "joined" ? true : undefined} {...bareDrag}>
       {s.spaces.length > 1 && !p.withPane ? (
         <div className="lb-strip-pop-wrap">
           <button className="lb-strip-chip" data-weight="light" aria-haspopup="menu" aria-expanded={open === "spaces"} aria-label={`Space: ${spaceLabel(space?.name)}. Switch space`} onClick={() => setOpen(open === "spaces" ? null : "spaces")}>
@@ -172,7 +179,7 @@ export function TabStrip(p: StripProps) {
           </div>
         ) : null}
         {/* Right after the newest tab, like Chrome's, not at the far end of the row. */}
-        <button className="lb-icon-btn sm lb-strip-new" data-weight="medium" aria-label="New tab (Ctrl+T)" onClick={p.onNewTab}><Plus size={13} /></button>
+        <button className="lb-icon-btn sm lb-strip-new" data-weight="medium" aria-label={p.onNewHold ? "New tab (Ctrl+T). Hold or right-click for more" : "New tab (Ctrl+T)"} onClick={p.onNewTab} {...hold}><Plus size={13} /></button>
       </div>
       {chips.map(({ folder, tabs }) => (
         <div key={folder.id} className="lb-strip-pop-wrap">
