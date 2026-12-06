@@ -101,6 +101,8 @@ export const TourLayer: React.FC<TourLayerProps> = ({ surface, initial }) => {
   const [box, setBox] = useState<Box | null>(null);
   const [searching, setSearching] = useState(false);
   const [cardH, setCardH] = useState(150);
+  // The focus ring shows only once the person uses the keyboard (Next holds the focus from the start).
+  const [keyed, setKeyed] = useState(false);
   const elRef = useRef<HTMLElement | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const nextRef = useRef<HTMLButtonElement | null>(null);
@@ -236,6 +238,7 @@ export const TourLayer: React.FC<TourLayerProps> = ({ surface, initial }) => {
   useEffect(() => {
     if (!tour) return;
     const onKey = (e: KeyboardEvent) => {
+      setKeyed(true);
       if (e.key === "Escape") skip();
       else if (e.key === "ArrowRight") next();
       else if (e.key === "ArrowLeft") back();
@@ -289,6 +292,7 @@ export const TourLayer: React.FC<TourLayerProps> = ({ surface, initial }) => {
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        data-keys={keyed ? "" : undefined}
         style={cardStyle}
       >
         <div className="guide-tour-count" aria-label={`Step ${tour.index + 1} of ${tour.steps.length}`}>
@@ -301,16 +305,16 @@ export const TourLayer: React.FC<TourLayerProps> = ({ surface, initial }) => {
         </div>
         <div className="guide-tour-text">{step.text}</div>
         <div className="guide-tour-actions">
-          <button type="button" data-weight="light" className="cc-btn-ghost guide-tour-skip" onClick={skip}>
+          <button type="button" data-weight="light" className="lens-raised is-small is-quiet guide-tour-skip" onClick={skip}>
             Skip tour
           </button>
           <span className="guide-tour-spacer" />
           {tour.index > 0 && (
-            <button type="button" data-weight="light" className="cc-btn-ghost" onClick={back}>
+            <button type="button" data-weight="light" className="lens-raised is-small" onClick={back}>
               Back
             </button>
           )}
-          <button ref={nextRef} type="button" className="lens-raised is-small guide-tour-next" data-weight="medium" onClick={next}>
+          <button ref={nextRef} type="button" className="lens-raised is-small is-primary guide-tour-next" data-weight="medium" onClick={next}>
             {last ? "Done" : "Next"}
           </button>
         </div>

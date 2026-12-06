@@ -42,6 +42,8 @@ export const FINISH_SURFACES: ReadonlySet<string> = new Set([
   "magicstart",
   "voicehud",
   "lensmenu",
+  // The desktop tour's full-screen window: its card is a flyout over the desktop.
+  "tour",
   // Settings is the Dock gear's pop-out, joined to the Dock: it wears the same finish and rim, or the
   // Dock and its pop-out read as two different looks. Finish previews inside it (Settings › Dock &
   // Bar) restore the theme's own tokens, so each still shows its own finish (flyoutFinish.css,
