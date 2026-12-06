@@ -1,0 +1,109 @@
+/* "Start Lens?" (src/startask/StartAskSurface.tsx). A free-floating card: it wears the Dock's finish
+   and rim like every desktop menu (src/styles/flyoutFinish.css lists `.sask` with the menus). Flat
+   matte: a solid card, a 1px edge, no blur, no glow. Without a finish (Classic, Bare) it is the
+   theme's own panel. */
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background: transparent;
+  overflow: hidden;
+}
+.sask-window {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  user-select: none;
+  cursor: default;
+}
+.sask {
+  box-sizing: border-box;
+  width: 352px;
+  padding: 20px 20px 18px;
+  border-radius: calc(var(--lens-radius, 12px) + 4px);
+  background: var(--lens-bg-elevated, #18181b);
+  border: 1px solid var(--lens-border, rgb(var(--lens-ink) / 0.09));
+  color: var(--lens-fg);
+  opacity: 0;
+  transform: scale(0.97);
+  animation: sask-in var(--lens-dur-open) var(--lens-ease-open) forwards;
+}
+.sask.is-leaving {
+  animation: sask-out var(--lens-dur-close) var(--lens-ease-close) forwards;
+  pointer-events: none;
+}
+.sask-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sask-logo {
+  display: block;
+  flex: 0 0 auto;
+}
+.sask-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: 0.005em;
+  color: var(--lens-fg);
+}
+.sask-desc {
+  margin: 10px 0 14px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--lens-fg-secondary, var(--lens-fg));
+}
+.sask-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--lens-fg-secondary, var(--lens-fg));
+  cursor: pointer;
+}
+.sask-check input {
+  margin: 0;
+  width: 14px;
+  height: 14px;
+  accent-color: var(--lens-accent-fill);
+}
+.sask-problem {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--lens-danger, var(--lens-fg));
+}
+.sask-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+@keyframes sask-in {
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes sask-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sask {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+  .sask.is-leaving {
+    animation: none;
+    opacity: 0;
+  }
+}

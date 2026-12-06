@@ -96,6 +96,8 @@ export interface DockConfig {
 export interface FuncConfig {
   hideNativeTaskbar: boolean;
   runOnStartup: boolean;
+  /** A sign-in start asks "Start Lens?" first (src-tauri/src/app/start_ask.rs). On by default. */
+  askOnStartup?: boolean;
   paletteHotkey: string;
   widgetsHotkey: string;
   gamingPause: boolean;

@@ -43,5 +43,6 @@ What Lens can do, and where people find it. Use these names exactly. Send people
 - Core apps: Monitor, Startup, Timer, Calculator, Color, Notes, Power, Network and Clipboard, built in. Open: Lens Command, the Dashboard's Apps, or voice.
 - Updates: Restart to update when a new build is ready, and pick your update channel. Open: The Update pill in the Top Bar, or Settings › Update.
 - Help & Feedback: Report a bug, send feedback, export logs and remove all Lens changes. Open: Settings › Help & Feedback, or /report in Lens Command.
+- Start Lens?: When Lens starts with Windows, a small card in your Dock finish asks first: Start Lens or Not now. Nothing changes until you choose. Open: Signing in to Windows with Start with Windows on. Turn it off with the card's Start without asking next time, or Settings › Start with Windows.
 - Setup: The first run: Make your desktop, one idea per screen, Skip always there. Open: The first time Lens starts, or Settings › Help & Feedback › Setup.
 - Tester Hub: What's new, a test checklist, a session log and a report with personal details removed. Open: The tray, or Settings › Help & Feedback.

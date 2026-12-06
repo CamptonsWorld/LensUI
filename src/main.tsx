@@ -85,6 +85,8 @@ const surfaces: Record<string, React.LazyExoticComponent<React.ComponentType>> =
   deskwidgets: lazy(() => import("./deskwidgets/DeskWidgetsSurface").then((m) => ({ default: m.DeskWidgetsWindow }))),
   // Magic Start (wave M4; only opened while magicWaves.startButton is on).
   lensmagic: lazy(() => import("./lensmagic/LensMagicSurface").then((m) => ({ default: m.LensMagicSurface }))),
+  // "Start Lens?" at sign-in, before Lens takes over the desktop (src-tauri/src/app/start_ask.rs).
+  startask: lazy(() => import("./startask/StartAskSurface").then((m) => ({ default: m.StartAskSurface }))),
   magicstart: lazy(() => import("./magic/start/MagicStartWindow").then((m) => ({ default: m.MagicStartWindow }))),
   // Tester Hub: what's new, checklist, session log, redacted report (docs/TESTER_HUB.md).
   testerhub: lazy(() => import("./tester/TesterHubSurface").then((m) => ({ default: m.TesterHubSurface }))),
