@@ -415,7 +415,18 @@ const readerSeed = [
   "Ice, a wedge of lemon, and nothing that shouts. A mignonette is shallot, vinegar and pepper; make it an hour ahead so it settles.",
 ].join("\n");
 
+// The command palette, the shortcuts list and the Ctrl+Tab cycler (docs/plans/command-palette.md).
+const paletteView = withState({
+  closed: closedSeed,
+  tabs: [...view.state.tabs, t("hs1", "https://maps.example/harbour-walk", "Harbour walk route – Maps", { spaceId: "s2", order: 0 })],
+});
+const recentSeed = ["t3", "t9", "t1", "t8", "t5", "t2", "t10"];
 const scenes: Record<string, BrowserInitial> = {
+  palette: { view: paletteView, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, palette: "", history: historySeed, recent: recentSeed },
+  "palette-search": { view: paletteView, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, palette: "har", history: historySeed, recent: recentSeed },
+  "palette-actions": { view: paletteView, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, palette: "> ", history: historySeed, recent: recentSeed },
+  shortcuts: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, shortcuts: true },
+  cycler: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, cycler: 2, recent: recentSeed },
   sidebar: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, account: { name: "Sam Rivera", initials: "SR" } },
   // The collapsed pane's hover preview: shoot.mjs hides the pane, then rests on Show sidebar.
   peek: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },

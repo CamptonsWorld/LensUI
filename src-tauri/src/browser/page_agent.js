@@ -342,6 +342,8 @@
     "ctrl+l": 1, "ctrl+t": 1, "ctrl+w": 1, "ctrl+f": 1, "ctrl+j": 1, "ctrl+shift+t": 1, "ctrl+shift+k": 1, "ctrl+shift+a": 1, "ctrl+d": 1,
     "ctrl+tab": 1, "ctrl+shift+tab": 1, "ctrl+h": 1, "ctrl+=": 1, "ctrl++": 1, "ctrl+shift++": 1, "ctrl+-": 1, "ctrl+0": 1,
     "ctrl+shift+s": 1, "ctrl+shift+x": 1, "ctrl+shift+l": 1,
+    // The command palette (Ctrl+K, Ctrl+E) and the keyboard shortcuts list (Ctrl+/).
+    "ctrl+k": 1, "ctrl+e": 1, "ctrl+/": 1,
     "ctrl+pageup": 1, "ctrl+pagedown": 1, "ctrl+shift+delete": 1,
     "ctrl+1": 1, "ctrl+2": 1, "ctrl+3": 1, "ctrl+4": 1, "ctrl+5": 1, "ctrl+6": 1, "ctrl+7": 1, "ctrl+8": 1, "ctrl+9": 1,
   };
@@ -360,8 +362,19 @@
     if (!LENS_KEYS[combo]) return;
     e.preventDefault();
     e.stopPropagation();
+    if (combo === "ctrl+tab" || combo === "ctrl+shift+tab") cycling = true;
     events.push({ action: "key", key: combo, selection: "", linkUrl: "", imageUrl: "", hasVideo: false, isYouTube: false, url: location.href, title: D.title, videoTime: null, at: Date.now() });
   }, true);
+  // Most-recent-first Ctrl+Tab switches when Ctrl is let go, so Lens hears that release, but only
+  // after a Ctrl+Tab (never every Ctrl press).
+  let cycling = false;
+  const ctrlUp = () => {
+    if (!cycling) return;
+    cycling = false;
+    events.push({ action: "key", key: "ctrl-up", selection: "", linkUrl: "", imageUrl: "", hasVideo: false, isYouTube: false, url: location.href, title: D.title, videoTime: null, at: Date.now() });
+  };
+  addEventListener("keyup", (e) => { if (e.key === "Control" || e.key === "Meta") ctrlUp(); }, true);
+  addEventListener("blur", (e) => { if (e.target === W) ctrlUp(); });
 
   // ---- Glance: Alt+click (or a long press) on a link opens a floating preview in Lens ----
   let pressTimer = 0;
@@ -1220,6 +1233,8 @@
     describe: (c) => describe(Number(c.ref)),
     act: (c) => act(c.action || {}),
     status: () => status(),
+    // The command palette's Print: the page's own print dialog, a moment after the palette closes.
+    print: () => { setTimeout(() => W.print(), 60); return true; },
     events: () => events.splice(0, events.length),
     captionsStart: (c) => { startCaptions(String(c.job), String(c.lang || "en")); return { ok: true }; },
     job: (c) => { const r = jobs.get(String(c.job)); if (r && r.done) jobs.delete(String(c.job)); return r || { done: false }; },

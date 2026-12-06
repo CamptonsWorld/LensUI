@@ -118,6 +118,7 @@ src/browser/BookmarksPanel.tsx
 src/browser/BrowserSetup.tsx
 src/browser/SearchBox.tsx
 src/browser/BrowserSurface.tsx
+src/browser/CommandPalette.tsx
 src/browser/CustomisePanel.tsx
 src/browser/ImportPanel.tsx
 src/browser/LensLogo.tsx

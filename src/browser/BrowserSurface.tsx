@@ -36,6 +36,9 @@ import { ImportPanel, type ImportSeed } from "./ImportPanel";
 import { DownloadsPanel, HistoryPanel } from "./Lists";
 import { breadcrumb, classifyAddress, dropIndex, hostOf, openTabFor } from "./model";
 import { cycleTab, goesToNewTab, IDLE_NAV, navFromStatus, tabAt, zoomStep, type NavState, type PageStatus } from "./nav";
+import { CommandPalette, performOutcome, ShortcutsList, TabCycler } from "./CommandPalette";
+import { commandCtx } from "./commands";
+import { cyclePick, cycleStart, cycleStep, reconcile, recentTabs, touch, type Cycle } from "./tabOrder";
 import { SearchBox, SuggestList, useOmnibox } from "./SearchBox";
 import { ErrorPage, ReaderPage, StartPage, type ReaderSeed } from "./Pages";
 import { Avatar, Sidebar, spaceLabel, type ChatRef } from "./Sidebar";
@@ -128,6 +131,13 @@ export interface BrowserInitial {
   about?: { version: string; engine?: string | null };
   /** Parity: the profile row's account. */
   account?: BrowserAccount;
+  /** Parity: the command palette, open with this typed (docs/plans/command-palette.md). */
+  palette?: string;
+  /** Parity: the keyboard shortcuts list. */
+  shortcuts?: boolean;
+  /** Parity: the Ctrl+Tab cycler, on this row; `recent` is the last-used order. */
+  cycler?: number;
+  recent?: string[];
 }
 
 /** Parity: where a split's stand-in page sits (the live app places native webviews instead). */
@@ -158,7 +168,7 @@ function forgetLocal(p: SitePermissions, origin: string, kind: PermissionKind | 
 /** Shortcuts the frame handles itself (the page agent forwards the same set while a page has focus). */
 const FRAME_KEYS = new Set([
   "ctrl+l", "ctrl+t", "ctrl+w", "ctrl+f", "ctrl+j", "ctrl+shift+t", "ctrl+d", "ctrl+shift+k", "ctrl+shift+a", "ctrl+tab", "ctrl+shift+tab", "ctrl+h", "ctrl+r",
-  "ctrl+shift+s", "ctrl+shift+x", "ctrl+shift+l", "ctrl+shift+r", "ctrl+pageup", "ctrl+pagedown", "ctrl+shift+delete",
+  "ctrl+shift+s", "ctrl+shift+x", "ctrl+shift+l", "ctrl+shift+r", "ctrl+pageup", "ctrl+pagedown", "ctrl+shift+delete", "ctrl+k", "ctrl+e", "ctrl+/",
   "ctrl+=", "ctrl++", "ctrl+shift++", "ctrl+shift+=", "ctrl+-", "ctrl+shift+_", "ctrl+0", "ctrl+1", "ctrl+2", "ctrl+3", "ctrl+4", "ctrl+5", "ctrl+6", "ctrl+7", "ctrl+8", "ctrl+9",
 ]);
 
@@ -274,6 +284,20 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const [siteOpen, setSiteOpen] = useState(!!initial?.perms && !initial?.asks?.length);
   const [notes, setNotes] = useState("");
   const [glanceSummary, setGlanceSummary] = useState<string | null>(initial?.glanceSummary ?? null);
+  // The command palette (Ctrl+K, Ctrl+E), the shortcuts list (Ctrl+/) and the Ctrl+Tab cycler
+  // (CommandPalette.tsx). The page hides under them, so a still of it stands in.
+  const [palette, setPalette] = useState(initial?.palette !== undefined);
+  const [keysOpen, setKeysOpen] = useState(!!initial?.shortcuts);
+  const [overStill, setOverStill] = useState<string | null>(null);
+  // Tab ids, last used first (tabOrder.ts); a Ctrl+Tab run while Ctrl is held.
+  const recentRef = useRef<string[]>(initial?.recent ?? []);
+  const [cyc, setCyc] = useState<Cycle | null>(() => {
+    if (initial?.cycler === undefined) return null;
+    const st = initial.view.state;
+    return { ids: recentTabs(initial.recent ?? [], st.tabs, st.activeSpace, st.activeTab).map((t) => t.id), index: initial.cycler, shown: true };
+  });
+  const cycRef = useRef<Cycle | null>(cyc);
+  const cycTimer = useRef<number | undefined>(undefined);
   const rootRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
   const addrRef = useRef<HTMLInputElement>(null);
@@ -610,7 +634,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // First open (or "Run setup again" in Settings): the setup covers the frame until Done or Skip.
   const [setupDismissed, setSetupDismissed] = useState(false);
   const setupOpen = !setupDismissed && (live ? !!view && view.state.settings.setupSeen === false : !!initial?.setup);
-  const overlay = peek || !!ctx?.cover || !!store || inSettings || !!magicAsk || setupOpen || !!dragTab || stripPop || rows.length > 0 || crashed || startOpen || !!nav.error || !!reader || inChat || inSheet || awaiting > 0 || (sideOpen && sidePrefs.mode === "stack" && (stackPop || !!proposal));
+  const overlay = peek || palette || keysOpen || !!cyc?.shown || !!ctx?.cover || !!store || inSettings || !!magicAsk || setupOpen || !!dragTab || stripPop || rows.length > 0 || crashed || startOpen || !!nav.error || !!reader || inChat || inSheet || awaiting > 0 || (sideOpen && sidePrefs.mode === "stack" && (stackPop || !!proposal));
   useEffect(() => {
     if (live) void setOverlay(overlay).catch(quiet);
   }, [overlay, live]);
@@ -744,9 +768,63 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     setPaneSearch(true);
   }, []);
 
+  // Last-used order: the active tab moves to the front whenever it changes (tabOrder.ts).
+  const tabIds = s ? s.tabs.map((t) => t.id).join() : "";
+  useEffect(() => {
+    if (!s) return;
+    recentRef.current = touch(reconcile(recentRef.current, s.tabs), s.activeTab);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s?.activeTab, tabIds]);
+  // The page still behind the palette, the shortcuts list and the cycler.
+  const covered = palette || keysOpen || !!cyc?.shown;
+  useEffect(() => {
+    if (!covered) return setOverStill(null);
+    if (live && tab) void pageStill().then(setOverStill).catch(() => setOverStill(null));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [covered]);
+  const sRef = useRef(s);
+  sRef.current = s;
+  // Most-recent-first Ctrl+Tab: the first press only remembers where it would go; another Tab while
+  // Ctrl is held shows the cycler; letting go of Ctrl switches (the page agent forwards "ctrl-up").
+  const cycleEnd = useCallback((go = true) => {
+    window.clearTimeout(cycTimer.current);
+    const c = cycRef.current;
+    cycRef.current = null;
+    setCyc(null);
+    const id = go ? cyclePick(c) : null;
+    if (id) { setStartOpen(false); setSettingsAt(null); setStore(null); void apply(tabActivate(id)); }
+  }, [apply]);
+  const cycle = useCallback((dir: 1 | -1) => {
+    const st = sRef.current;
+    if (!st) return;
+    const cur = cycRef.current;
+    const next = cur ? cycleStep(cur, dir) : cycleStart(recentTabs(recentRef.current, st.tabs, st.activeSpace, st.activeTab).map((t) => t.id), dir);
+    cycRef.current = next;
+    setCyc(next);
+    window.clearTimeout(cycTimer.current);
+    // A quick press whose Ctrl release never reaches Lens (focus moved away) still switches.
+    if (next && !next.shown) cycTimer.current = window.setTimeout(() => cycleEnd(), 1200);
+  }, [cycleEnd]);
+
   const combo = useCallback(
     (k: string) => {
       switch (k) {
+        case "ctrl+k":
+        case "ctrl+e":
+          setKeysOpen(false);
+          setPalette((p) => !p);
+          break;
+        case "ctrl+/":
+          setPalette(false);
+          setKeysOpen((o) => !o);
+          break;
+        case "ctrl+tab":
+        case "ctrl+shift+tab":
+          cycle(k === "ctrl+tab" ? 1 : -1);
+          break;
+        case "ctrl-up":
+          if (cycRef.current) cycleEnd();
+          break;
         case "ctrl+l":
           openAddress();
           break;
@@ -769,11 +847,10 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           setStartOpen(false);
           setSettingsAt("privacy");
           break;
-        case "ctrl+tab":
-        case "ctrl+shift+tab":
         case "ctrl+pagedown":
         case "ctrl+pageup": {
-          const next = s ? cycleTab(s, k === "ctrl+tab" || k === "ctrl+pagedown" ? 1 : -1) : null;
+          // Ctrl+PgUp and Ctrl+PgDn keep the row's order; Ctrl+Tab goes by last used (above).
+          const next = s ? cycleTab(s, k === "ctrl+pagedown" ? 1 : -1) : null;
           if (next) { setStartOpen(false); setSettingsAt(null); setStore(null); void apply(tabActivate(next)); }
           break;
         }
@@ -791,6 +868,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           void historyNav("forward").catch(oops("go forward"));
           break;
         case "esc":
+          if (cycRef.current) return cycleEnd(false);
           window.speechSynthesis?.cancel();
           if (magicAsk) setMagicAsk(null);
           else if (reader) setReader(null);
@@ -854,7 +932,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         }
       }
     },
-    [tab, apply, aiOn, s, startOpen, nav.loading, zoomTo, reload, reader, magicAsk, openAddress]
+    [tab, apply, aiOn, s, startOpen, nav.loading, zoomTo, reload, reader, magicAsk, openAddress, cycle, cycleEnd]
   );
 
   // Magic snip (hold the right button on a page, drag over anything): run the person's choice.
@@ -1067,8 +1145,17 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         combo(c);
       }
     };
+    // Letting go of Ctrl ends a Ctrl+Tab run (from the page, the agent sends "ctrl-up").
+    const up = (e: KeyboardEvent) => { if (e.key === "Control" || e.key === "Meta") combo("ctrl-up"); };
+    const away = () => combo("ctrl-up");
     window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", away);
+    return () => {
+      window.removeEventListener("keydown", k);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", away);
+    };
   }, [combo]);
 
   // The first thing searched or gone to always becomes a tab: with no tab open, from the new tab
@@ -1161,6 +1248,21 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // made for the site, a request waiting, or the panel open (2026-12-05, Campton).
   const siteMatters = siteOpen || Object.keys(s.sitePermissions?.[origin] ?? {}).length > 0 || asks.some((a) => a.origin === origin);
   const zoom = tab?.zoom ?? 1;
+  // What the command palette's picks need from the frame (CommandPalette.tsx performOutcome).
+  const lastUsed = recentRef.current.find((id) => id !== s.activeTab) ?? null;
+  const paletteDeps = {
+    apply,
+    combo,
+    flash,
+    leave: () => { setStartOpen(false); setSettingsAt(null); setStore(null); setEditing(false); },
+    go: (text: string, newTab: boolean) => void go(text, newTab),
+    openSettings: (pane: PaneId) => openSettings(pane),
+    openPanel: (p: "bookmarks" | "notes") => setPanel(p),
+    toggleReader: () => void toggleReader(),
+    toggleSidebar: () => setSideOpen((o) => !o),
+    openShortcuts: () => setKeysOpen(true),
+    activeTab: s.activeTab ?? null,
+  };
   const pagePanels = PAGE_PANELS.filter(([id]) => (id === "transcript" ? aiOn && ai.transcripts : true));
   const panelTabs = pagePanels;
   // Tab position and style decide the top chrome (tabModes.ts); the page's rectangle follows.
@@ -1622,7 +1724,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         ) : null}
 
         <div className="lb-page" ref={pageRef}>
-          {peek && peekStill ? <img className="lb-peek-still" src={peekStill} alt="" aria-hidden draggable={false} /> : !peek && rows.length > 0 && addrStill ? <img className="lb-peek-still" src={addrStill} alt="" aria-hidden draggable={false} /> : null}
+          {peek && peekStill ? <img className="lb-peek-still" src={peekStill} alt="" aria-hidden draggable={false} /> : !peek && rows.length > 0 && addrStill ? <img className="lb-peek-still" src={addrStill} alt="" aria-hidden draggable={false} /> : covered && overStill ? <img className="lb-peek-still" src={overStill} alt="" aria-hidden draggable={false} /> : null}
           {store ? (
             <section className="lb-store" aria-label="Lens Store">
               <StoreBoundary onBack={() => setStore(null)}>
@@ -1801,6 +1903,26 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           {toastAction && toastAction.text === toastP.value ? <button data-weight="medium" className="lb-toast-act" onClick={() => { toastAction.onClick(); setToast(null); }}>{toastAction.label}</button> : null}
         </div>
       ) : null}
+      <CommandPalette
+        open={palette}
+        state={s}
+        ctx={commandCtx(s, { bookmarked: view.bookmarked, aiOn, lastUsed })}
+        recent={recentRef.current}
+        unlocked={view.unlocked}
+        live={live}
+        seedHistory={initial?.history}
+        seedQuery={initial?.palette}
+        now={initial?.now}
+        onClose={() => setPalette(false)}
+        onPick={(o) => { setPalette(false); void performOutcome(o, paletteDeps).catch((e) => flash(String(e))); }}
+      />
+      <ShortcutsList open={keysOpen} onClose={() => setKeysOpen(false)} />
+      <TabCycler
+        open={!!cyc?.shown}
+        tabs={(cyc?.ids ?? []).map((id) => s.tabs.find((t) => t.id === id)).filter((t): t is NonNullable<typeof t> => !!t)}
+        index={cyc?.index ?? 0}
+        onPick={(id) => { if (cycRef.current) cycRef.current = { ...cycRef.current, index: Math.max(0, cycRef.current.ids.indexOf(id)) }; cycleEnd(); }}
+      />
       {magicAsk ? (
         <div className="lb-magic-ask" role="dialog" aria-label="Magic snip needs your OK">
           <ApprovalCard

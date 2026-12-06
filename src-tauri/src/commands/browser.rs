@@ -772,11 +772,12 @@ fn engine_version() -> Option<String> {
     None
 }
 
-/// Reads the page: `snapshot` (text + interactive elements), `readable` (reader view) or `status`.
+/// Reads the page: `snapshot` (text + interactive elements), `readable` (reader view) or `status`;
+/// `print` opens the page's own print dialog (the command palette's Print).
 #[tauri::command]
 pub async fn browser_page(op: String, tab: Option<String>) -> Result<Value, String> {
     blocking(move || {
-        if !matches!(op.as_str(), "snapshot" | "readable" | "status" | "compact") {
+        if !matches!(op.as_str(), "snapshot" | "readable" | "status" | "compact" | "print") {
             return Err("Unknown page op.".into());
         }
         let (_, view) = host::view_for(tab.as_deref())?;

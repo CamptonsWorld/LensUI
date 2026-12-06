@@ -477,6 +477,8 @@ export const browserAccount = () => invoke<BrowserAccount>("browser_account");
 /** A still of the open page (PNG data URL) for the pane's hover preview; null with no page. */
 export const pageStill = () => invoke<string | null>("browser_page_still");
 export const pageRead = <T = PageSnapshot>(op: "snapshot" | "readable" | "status", tab?: string) => invoke<T>("browser_page", { op, tab: tab ?? null });
+/** The page's own print dialog (the command palette's Print; Ctrl+P inside the page does the same). */
+export const pagePrint = () => invoke<boolean>("browser_page", { op: "print", tab: null });
 export const pageEvents = () => invoke<MenuEvent[]>("browser_events");
 export const agentCheck = (action: PageAction, caps?: Capabilities, url?: string) =>
   invoke<Decision>("browser_agent_check", { action, caps: caps ?? null, url: url ?? null });
