@@ -329,7 +329,7 @@ pub(crate) async fn cleaner_preview_paths(paths: Vec<String>, permanent: bool) -
 pub(crate) fn cleaner_full_list(id: String) -> Result<String, String> {
     crate::blocking::block_here(|| {
         let p = lock().plans.get(&id).cloned().ok_or("That preview has expired; scan again.")?;
-        let mut s = String::from("Lens Cleaner — everything this clean would do\n\n");
+        let mut s = String::from("Lens Cleaner: everything this clean would do\n\n");
         for st in &p.steps {
             s.push_str(&format!("[{}] {}\n", st.kind, st.label));
         }

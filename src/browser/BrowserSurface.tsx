@@ -1970,7 +1970,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           ) : null}
           {aiOn && awaiting ? (
             <button data-weight="medium" className="lb-approve-pill" onClick={() => { setPanel(null); openChat(Object.entries(awaitingBy).find(([, n]) => n > 0)?.[0]); }}>
-              <Sparkles size={12} /> Approve {awaiting} action{awaiting > 1 ? "s" : ""} <Key k="Ctrl Shift L" />
+              <Sparkles size={12} /> Approve {awaiting} action{awaiting > 1 ? "s" : ""} <Key k="Ctrl+Shift+L" />
             </button>
           ) : null}
           {corner("top")}

@@ -265,7 +265,7 @@ impl Engine {
                 .entry(path)
                 .ok_or_else(|| format!("Unknown setting \"{}\". Use lens_list_settings to find it.", crate::win_mcp::clean_text(path, 80)))?;
             if e.risk == Risk::Blocked {
-                return Err(format!("{} can't be changed by an AI. Change it yourself in Lens settings.", e.label));
+                return Err(format!("Lens Magic can't change {}. Change it yourself in Settings.", e.label));
             }
             catalogue::validate_value(e, after)?;
             let (store, inner) = catalogue::split_store(&e.path);
@@ -283,7 +283,7 @@ impl Engine {
             // rule of their own: changing one of those counts, whatever the map's rule says.
             for (child, rule) in stricter_children(&e.path, &before, after) {
                 if rule.risk == Risk::Blocked {
-                    return Err(format!("{} can't be changed by an AI. Change it yourself in Lens settings.", crate::win_mcp::clean_text(&child, 80)));
+                    return Err(format!("Lens Magic can't change {}. Change it yourself in Settings.", crate::win_mcp::clean_text(&child, 80)));
                 }
                 caps.insert(rule.capability);
                 risk = max_risk(risk, rule.risk);

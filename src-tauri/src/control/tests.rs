@@ -419,7 +419,7 @@ fn plan_rejects_unknown_blocked_invalid_and_noop() {
     let e = engine();
     let m = Mem::new();
     assert!(e.plan(&m, &changes(json!({ "dock.nope": 1 }))).unwrap_err().contains("Unknown setting"));
-    assert!(e.plan(&m, &changes(json!({ "mcp.enabled": true }))).unwrap_err().contains("can't be changed by an AI"));
+    assert!(e.plan(&m, &changes(json!({ "mcp.enabled": true }))).unwrap_err().contains("Lens Magic can't change"));
     assert!(e.plan(&m, &changes(json!({ "ai.privacy": "allow_cloud" }))).is_err());
     assert!(e.plan(&m, &changes(json!({ "dock.style": "bogus" }))).is_err());
     let cur = m.read("config").unwrap()["dock"]["style"].clone();

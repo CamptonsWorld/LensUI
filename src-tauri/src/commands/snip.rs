@@ -1247,7 +1247,7 @@ pub(crate) fn snip_to_claude(app: AppHandle, req: ClaudeRequest) -> Result<Expor
             if found {
                 ok(
                     format!(
-                        "Image copied — Claude is in front. Press Ctrl+V to attach it.{}",
+                        "Image copied. Claude is in front, so press Ctrl+V to attach it.{}",
                         heads_up
                     ),
                     None,
@@ -1409,7 +1409,7 @@ pub(crate) fn snip_open_in(req: OpenInRequest) -> Result<ExportResult, String> {
             count: 0,
         });
         Ok(ok(
-            format!("Image copied — paste it in {label} with Ctrl+V, then send it yourself."),
+            format!("Image copied. Paste it in {label} with Ctrl+V, then send it yourself."),
             None,
         ))
     })

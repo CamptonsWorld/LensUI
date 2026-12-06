@@ -1744,7 +1744,7 @@ pub mod lens_host {
                 crate::push_notification_cmd(
                     self.app.clone(),
                     "An AI app is asking Lens".into(),
-                    format!("{}. Approve or decline in Control Center › Agents & MCP.", action.text.trim_end_matches('.')),
+                    format!("{}. Approve or decline in Settings › Lens Magic › AI apps (MCP).", action.text.trim_end_matches('.')),
                     Some(if action.client.is_empty() { "MCP".into() } else { action.client.clone() }),
                     Some("agent".into()),
                 );
