@@ -218,7 +218,6 @@ pub fn apply_opacity_to_hwnd(hwnd: windows::Win32::Foundation::HWND) {
 /// `None` where Lens can't colour title bars: Windows 10, or frame styling off.
 #[cfg(windows)]
 pub fn overlay_caption_rgb(hwnd: windows::Win32::Foundation::HWND) -> Option<u32> {
-    use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_CAPTION_COLOR};
     if !CURRENT_ENABLED.load(Ordering::Relaxed) {
         return None;
     }
@@ -232,26 +231,57 @@ pub fn overlay_caption_rgb(hwnd: windows::Win32::Foundation::HWND) -> Option<u32
         .map(|m| m.get(&key) == Some(&cap))
         .unwrap_or(false);
     if !already {
-        unsafe {
-            DwmSetWindowAttribute(
-                hwnd,
-                DWMWA_CAPTION_COLOR,
-                &cap as *const u32 as *const _,
-                std::mem::size_of::<u32>() as u32,
-            )
-            .ok()?;
-        }
-        if let Ok(mut m) = caption_set().lock() {
-            if m.len() > 4096 {
-                m.clear();
-            }
-            m.insert(key, cap);
-        }
-        if let Ok(mut set) = styled_set().lock() {
-            set.insert(key);
+        // Set on the colouring thread and waited for briefly: the call goes to the app's window,
+        // and a busy app must never hold the window buttons engine (which asks for every window).
+        // Not done in time: no colour this pass, so the engine reads the screen instead; the
+        // colouring thread records the colour once it lands and the next pass uses it.
+        if !set_caption_soon(key, cap) {
+            return None;
         }
     }
     Some(crate::caption_known::bgr_to_rgb(cap))
+}
+
+/// How long `overlay_caption_rgb` waits for the colouring thread.
+#[cfg(windows)]
+const CAPTION_WAIT: std::time::Duration = std::time::Duration::from_millis(40);
+
+#[cfg(windows)]
+type CaptionJob = (isize, u32, std::sync::mpsc::Sender<bool>);
+
+/// Sets `DWMWA_CAPTION_COLOR` on the colouring thread and waits up to [`CAPTION_WAIT`] for it.
+/// True once the colour is set (and recorded).
+#[cfg(windows)]
+fn set_caption_soon(key: isize, cap: u32) -> bool {
+    static TX: OnceLock<Mutex<std::sync::mpsc::Sender<CaptionJob>>> = OnceLock::new();
+    let tx = TX.get_or_init(|| {
+        let (tx, rx) = std::sync::mpsc::channel::<CaptionJob>();
+        let _ = std::thread::Builder::new().name("lens-caption-colour".into()).spawn(move || {
+            use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_CAPTION_COLOR};
+            while let Ok((key, cap, reply)) = rx.recv() {
+                let ok = crate::failsafe::guard::ffi_guard("dwm_engine.caption_colour", false, || unsafe {
+                    let hwnd = windows::Win32::Foundation::HWND(key as *mut _);
+                    DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR, &cap as *const u32 as *const _, std::mem::size_of::<u32>() as u32).is_ok()
+                });
+                if ok {
+                    if let Ok(mut m) = caption_set().lock() {
+                        if m.len() > 4096 {
+                            m.clear();
+                        }
+                        m.insert(key, cap);
+                    }
+                    if let Ok(mut set) = styled_set().lock() {
+                        set.insert(key);
+                    }
+                }
+                let _ = reply.send(ok);
+            }
+        });
+        Mutex::new(tx)
+    });
+    let (reply_tx, reply_rx) = std::sync::mpsc::channel();
+    let sent = tx.lock().map(|t| t.send((key, cap, reply_tx)).is_ok()).unwrap_or(false);
+    sent && reply_rx.recv_timeout(CAPTION_WAIT).unwrap_or(false)
 }
 
 /// Which caption colour `overlay_caption_rgb` last set per window (so it is set once, not on
@@ -336,6 +366,11 @@ fn style_hwnd(hwnd: windows::Win32::Foundation::HWND) -> bool {
 
     unsafe {
         if hwnd.0.is_null() || !IsWindowVisible(hwnd).as_bool() {
+            return false;
+        }
+        // Styling waits on the app (a style change sends it WM_STYLECHANGING), so an app that has
+        // stopped answering is left as it is until it answers; a later pass styles it.
+        if windows::Win32::UI::WindowsAndMessaging::IsHungAppWindow(hwnd).as_bool() {
             return false;
         }
         let Some(process_path) = styleable_process_path(hwnd) else {
@@ -435,7 +470,6 @@ fn style_hwnd(hwnd: windows::Win32::Foundation::HWND) -> bool {
             rule.alpha.unwrap_or(theme_alpha)
         };
         let ex = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
-
         if alpha < 252 {
             if (ex & WS_EX_LAYERED.0) == 0 {
                 SetWindowLongW(hwnd, GWL_EXSTYLE, (ex | WS_EX_LAYERED.0) as i32);

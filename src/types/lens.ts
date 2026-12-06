@@ -96,6 +96,8 @@ export interface DockConfig {
 export interface FuncConfig {
   hideNativeTaskbar: boolean;
   runOnStartup: boolean;
+  /** A sign-in start asks "Start Lens?" first (src-tauri/src/app/start_ask.rs). On by default. */
+  askOnStartup?: boolean;
   paletteHotkey: string;
   widgetsHotkey: string;
   gamingPause: boolean;
@@ -183,6 +185,8 @@ export interface TopBarConfig {
   pointerHalo?: boolean;
   /** Lens Home over the whole screen; missing/false = the panel that flies out of the orb. */
   homeFullScreen?: boolean;
+  /** A click on the Lens orb opens Home instead of Lens Browser. */
+  orbOpensHome?: boolean;
 }
 
 export interface MediaNowPlaying {
