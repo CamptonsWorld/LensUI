@@ -148,9 +148,8 @@ impl Bars {
     }
 }
 
-fn wanted(app: &AppHandle) -> (bool, bool) {
-    let st = app.state::<crate::AppState>();
-    let cfg = st.config.lock().unwrap_or_else(|e| e.into_inner());
+fn wanted(_app: &AppHandle) -> (bool, bool) {
+    let cfg = crate::config::snapshot();
     (cfg.func.keep_icons_clear, cfg.top_bar.enabled)
 }
 

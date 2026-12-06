@@ -127,14 +127,16 @@ fn storage_sense() -> Option<bool> {
 // Off the main thread: this waits on other programs or the disk (Fable pass A1).
 #[tauri::command(async)]
 pub(crate) fn cleaner_overview() -> Overview {
-    let s = load_settings();
-    let ctx = detectors::Ctx::from_env();
-    Overview {
-        drives: drives(&s),
-        storage_sense: storage_sense(),
-        checklist: detectors::checklist(&ctx).into_iter().map(|(a, b)| (a.to_string(), b.to_string())).collect(),
-        settings: s,
-    }
+    crate::blocking::block_here(|| {
+        let s = load_settings();
+        let ctx = detectors::Ctx::from_env();
+        Overview {
+            drives: drives(&s),
+            storage_sense: storage_sense(),
+            checklist: detectors::checklist(&ctx).into_iter().map(|(a, b)| (a.to_string(), b.to_string())).collect(),
+            settings: s,
+        }
+    })
 }
 
 // ---------------------------------------------------------------------------------------- scan
@@ -323,21 +325,23 @@ pub(crate) async fn cleaner_preview_paths(paths: Vec<String>, permanent: bool) -
 }
 
 /// Writes the complete list of a plan to a text file and shows it in Explorer.
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn cleaner_full_list(id: String) -> Result<String, String> {
-    let p = lock().plans.get(&id).cloned().ok_or("That preview has expired; scan again.")?;
-    let mut s = String::from("Lens Cleaner — everything this clean would do\n\n");
-    for st in &p.steps {
-        s.push_str(&format!("[{}] {}\n", st.kind, st.label));
-    }
-    for e in &p.entries {
-        s.push_str(&format!("{}\t{}\t{}\n", if e.action == plan::Action::Delete { "delete" } else { "to-bin" }, cleaner::human(e.size), e.path));
-    }
-    std::fs::create_dir_all(dir()).map_err(|e| e.to_string())?;
-    let f = dir().join("last-preview.txt");
-    std::fs::write(&f, s).map_err(|e| e.to_string())?;
-    let _ = cleaner::win::reveal(&f);
-    Ok(f.to_string_lossy().into_owned())
+    crate::blocking::block_here(|| {
+        let p = lock().plans.get(&id).cloned().ok_or("That preview has expired; scan again.")?;
+        let mut s = String::from("Lens Cleaner — everything this clean would do\n\n");
+        for st in &p.steps {
+            s.push_str(&format!("[{}] {}\n", st.kind, st.label));
+        }
+        for e in &p.entries {
+            s.push_str(&format!("{}\t{}\t{}\n", if e.action == plan::Action::Delete { "delete" } else { "to-bin" }, cleaner::human(e.size), e.path));
+        }
+        std::fs::create_dir_all(dir()).map_err(|e| e.to_string())?;
+        let f = dir().join("last-preview.txt");
+        std::fs::write(&f, s).map_err(|e| e.to_string())?;
+        let _ = cleaner::win::reveal(&f);
+        Ok(f.to_string_lossy().into_owned())
+    })
 }
 
 fn run_plan(app: Option<&AppHandle>, p: &plan::Plan, confirm: Option<&str>) -> plan::Outcome {
@@ -767,43 +771,45 @@ pub(crate) fn cleaner_settings_set(next: CleanerSettings) -> Result<CleanerSetti
 
 /// Saves the "Share my result" card (a PNG made in the page) and opens the Windows share sheet
 /// over the Lens Cleaner window. Nothing is uploaded by Lens.
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn cleaner_share(app: AppHandle, png: String) -> Result<String, String> {
-    let bytes = crate::snip::image::from_data_url(&png)?;
-    if bytes.len() > 8 << 20 {
-        return Err("That image is too large.".into());
-    }
-    std::fs::create_dir_all(dir()).map_err(|e| e.to_string())?;
-    let path = dir().join(format!("lens-cleaner-{}.png", cleaner::day_string(cleaner::now_ms())));
-    std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
-    let hwnd = app
-        .get_webview_window("cleaner")
-        .and_then(|w| {
-            #[cfg(windows)]
-            {
-                w.fast_hwnd().ok().map(|h| h.0 as isize as i64)
-            }
-            #[cfg(not(windows))]
-            {
-                let _ = w;
-                Some(0i64)
-            }
-        })
-        .unwrap_or(0);
-    let p2 = path.clone();
-    let (tx, rx) = std::sync::mpsc::channel();
-    app.run_on_main_thread(move || {
-        let _ = tx.send(crate::snip::share::show(hwnd, &p2, "I made some room"));
-    })
-    .map_err(|e| e.to_string())?;
-    match rx.recv_timeout(Duration::from_secs(10)) {
-        Ok(Ok(())) => Ok(path.to_string_lossy().into_owned()),
-        _ => {
-            // No share sheet (older Windows): show the saved card in Explorer instead.
-            let _ = cleaner::win::reveal(&path);
-            Ok(path.to_string_lossy().into_owned())
+    crate::blocking::block_here(|| {
+        let bytes = crate::snip::image::from_data_url(&png)?;
+        if bytes.len() > 8 << 20 {
+            return Err("That image is too large.".into());
         }
-    }
+        std::fs::create_dir_all(dir()).map_err(|e| e.to_string())?;
+        let path = dir().join(format!("lens-cleaner-{}.png", cleaner::day_string(cleaner::now_ms())));
+        std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
+        let hwnd = app
+            .get_webview_window("cleaner")
+            .and_then(|w| {
+                #[cfg(windows)]
+                {
+                    w.fast_hwnd().ok().map(|h| h.0 as isize as i64)
+                }
+                #[cfg(not(windows))]
+                {
+                    let _ = w;
+                    Some(0i64)
+                }
+            })
+            .unwrap_or(0);
+        let p2 = path.clone();
+        let (tx, rx) = std::sync::mpsc::channel();
+        app.run_on_main_thread(move || {
+            let _ = tx.send(crate::snip::share::show(hwnd, &p2, "I made some room"));
+        })
+        .map_err(|e| e.to_string())?;
+        match rx.recv_timeout(Duration::from_secs(10)) {
+            Ok(Ok(())) => Ok(path.to_string_lossy().into_owned()),
+            _ => {
+                // No share sheet (older Windows): show the saved card in Explorer instead.
+                let _ = cleaner::win::reveal(&path);
+                Ok(path.to_string_lossy().into_owned())
+            }
+        }
+    })
 }
 
 // -------------------------------------------------------------------------------- background

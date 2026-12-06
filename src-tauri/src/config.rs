@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+pub use crate::config_store::{config_version, flush_saves, queue_config_save, queue_file_save, replace, snapshot, update_if, update_snapshot};
 use std::fs;
 use std::path::{Path, PathBuf};
 

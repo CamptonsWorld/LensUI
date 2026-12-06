@@ -159,10 +159,12 @@ pub(crate) fn apps_lens_installed() -> Vec<String> {
 
 #[tauri::command(async)] // runs winget / reads shortcuts: never on the main thread
 pub(crate) fn apps_audit(limit: Option<usize>) -> Vec<Value> {
-    audit::read_recent(&audit_path(), limit.unwrap_or(200).min(2000))
-        .into_iter()
-        .filter_map(|l| serde_json::from_str(&l).ok())
-        .collect()
+    crate::blocking::block_here(|| {
+        audit::read_recent(&audit_path(), limit.unwrap_or(200).min(2000))
+            .into_iter()
+            .filter_map(|l| serde_json::from_str(&l).ok())
+            .collect()
+    })
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -274,27 +276,29 @@ pub(crate) struct InstalledState {
 /// seconds, and a sync command would hold every Lens window while it runs.
 #[tauri::command(async)]
 pub(crate) fn apps_installed() -> Result<HashMap<String, InstalledState>, String> {
-    let mut out = HashMap::new();
-    // Portable apps Lens keeps itself count as installed whether or not winget is available.
-    for app in catalogue()["apps"].as_array().into_iter().flatten() {
-        let id = app["id"].as_str().unwrap_or_default();
-        if app["install"]["portable"].as_bool() == Some(true) && portable_program(id).is_some() {
-            out.insert(id.to_string(), InstalledState { version: app["lastRelease"].as_str().unwrap_or("installed").trim_start_matches('v').to_string(), available: None });
-        }
-    }
-    let text = match winget_capture(&winget::list_all_args()) {
-        Ok(t) => t,
-        Err(e) if out.is_empty() => return Err(e),
-        Err(_) => return Ok(out),
-    };
-    for app in catalogue()["apps"].as_array().into_iter().flatten() {
-        if let Ok(InstallSpec::Winget { id }) = install_spec(app) {
-            if let Some((version, available)) = winget::parse_list_version(&text, &id) {
-                out.insert(app["id"].as_str().unwrap_or_default().to_string(), InstalledState { version, available });
+    crate::blocking::block_here(|| {
+        let mut out = HashMap::new();
+        // Portable apps Lens keeps itself count as installed whether or not winget is available.
+        for app in catalogue()["apps"].as_array().into_iter().flatten() {
+            let id = app["id"].as_str().unwrap_or_default();
+            if app["install"]["portable"].as_bool() == Some(true) && portable_program(id).is_some() {
+                out.insert(id.to_string(), InstalledState { version: app["lastRelease"].as_str().unwrap_or("installed").trim_start_matches('v').to_string(), available: None });
             }
         }
-    }
-    Ok(out)
+        let text = match winget_capture(&winget::list_all_args()) {
+            Ok(t) => t,
+            Err(e) if out.is_empty() => return Err(e),
+            Err(_) => return Ok(out),
+        };
+        for app in catalogue()["apps"].as_array().into_iter().flatten() {
+            if let Ok(InstallSpec::Winget { id }) = install_spec(app) {
+                if let Some((version, available)) = winget::parse_list_version(&text, &id) {
+                    out.insert(app["id"].as_str().unwrap_or_default().to_string(), InstalledState { version, available });
+                }
+            }
+        }
+        Ok(out)
+    })
 }
 
 // -- jobs --------------------------------------------------------------------------------------
@@ -610,44 +614,46 @@ fn signature_of_now(path: &std::path::Path) -> github::SignatureInfo {
 // Off the main thread: this waits on other programs or the disk (Fable pass A1).
 #[tauri::command(async)]
 pub(crate) fn apps_release_run(token: String) -> Result<(), String> {
-    let (prep, path) = prepared().lock().map_err(|_| "busy")?.remove(&token).ok_or("that download expired; prepare it again")?;
-    // Re-hash right before running so a file swapped after the check is caught.
-    let now = sha256::file_hex_digest(&path).map_err(|e| e.to_string())?;
-    if !sha256::digests_match(&now, &prep.sha256) {
-        let _ = std::fs::remove_file(&path);
-        log("release-run", &prep.app_id, "githubRelease", "failed", "file changed after verification");
-        return Err("The installer changed after it was checked, so Lens deleted it.".into());
-    }
-    let lower = prep.file_name.to_ascii_lowercase();
-    // A portable app (one program file, no installer): Lens keeps the verified file in its own
-    // data folder instead of running it as an installer. Nothing outside that folder is written.
-    let portable = find_app(&prep.app_id).ok().and_then(|a| a["install"]["portable"].as_bool()).unwrap_or(false);
-    if portable && lower.ends_with(".exe") {
-        let r = install_portable(&prep.app_id, &prep.file_name, &path);
-        let _ = std::fs::remove_file(&path);
-        log("release-run", &prep.app_id, "githubRelease", if r.is_ok() { "ok" } else { "failed" }, &format!("portable {}", prep.file_name));
+    crate::blocking::block_here(|| {
+        let (prep, path) = prepared().lock().map_err(|_| "busy")?.remove(&token).ok_or("that download expired; prepare it again")?;
+        // Re-hash right before running so a file swapped after the check is caught.
+        let now = sha256::file_hex_digest(&path).map_err(|e| e.to_string())?;
+        if !sha256::digests_match(&now, &prep.sha256) {
+            let _ = std::fs::remove_file(&path);
+            log("release-run", &prep.app_id, "githubRelease", "failed", "file changed after verification");
+            return Err("The installer changed after it was checked, so Lens deleted it.".into());
+        }
+        let lower = prep.file_name.to_ascii_lowercase();
+        // A portable app (one program file, no installer): Lens keeps the verified file in its own
+        // data folder instead of running it as an installer. Nothing outside that folder is written.
+        let portable = find_app(&prep.app_id).ok().and_then(|a| a["install"]["portable"].as_bool()).unwrap_or(false);
+        if portable && lower.ends_with(".exe") {
+            let r = install_portable(&prep.app_id, &prep.file_name, &path);
+            let _ = std::fs::remove_file(&path);
+            log("release-run", &prep.app_id, "githubRelease", if r.is_ok() { "ok" } else { "failed" }, &format!("portable {}", prep.file_name));
+            if r.is_ok() {
+                mark_installed(&prep.app_id, true);
+            }
+            return r.map(|_| ());
+        }
+        let r = if lower.ends_with(".msi") {
+            #[cfg(windows)]
+            {
+                std::process::Command::new("msiexec.exe").arg("/i").arg(&path).spawn().map(|_| ()).map_err(|e| e.to_string())
+            }
+            #[cfg(not(windows))]
+            {
+                Err::<(), String>("Lens Apps installs need Windows.".into())
+            }
+        } else {
+            crate::win_windows::launch_path(&path.to_string_lossy())
+        };
+        log("release-run", &prep.app_id, "githubRelease", if r.is_ok() { "ok" } else { "failed" }, &prep.file_name);
         if r.is_ok() {
             mark_installed(&prep.app_id, true);
         }
-        return r.map(|_| ());
-    }
-    let r = if lower.ends_with(".msi") {
-        #[cfg(windows)]
-        {
-            std::process::Command::new("msiexec.exe").arg("/i").arg(&path).spawn().map(|_| ()).map_err(|e| e.to_string())
-        }
-        #[cfg(not(windows))]
-        {
-            Err::<(), String>("Lens Apps installs need Windows.".into())
-        }
-    } else {
-        crate::win_windows::launch_path(&path.to_string_lossy())
-    };
-    log("release-run", &prep.app_id, "githubRelease", if r.is_ok() { "ok" } else { "failed" }, &prep.file_name);
-    if r.is_ok() {
-        mark_installed(&prep.app_id, true);
-    }
-    r
+        r
+    })
 }
 
 /// Copies a verified portable program into `apps\\portable\\<id>`, replacing an older copy.
@@ -1046,16 +1052,18 @@ fn media_blocking(app_id: &str, url: &str) -> Result<String, String> {
 /// The installed app's real icon (from its Start-menu shortcut target), as a PNG data URL.
 #[tauri::command(async)]
 pub(crate) fn apps_installed_icon(app_id: String) -> Option<String> {
-    let app = find_app(&app_id).ok()?;
-    if let Some(exe) = portable_program(&app_id) {
-        return crate::win_windows::extract_icon_for_path(&exe.to_string_lossy());
-    }
-    let name = app["name"].as_str()?;
-    let shortcuts = start_menu_shortcuts();
-    let stems: Vec<String> = shortcuts.iter().map(|p| p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()).collect();
-    let best = apps::best_shortcut_match(&stems, name)?;
-    let idx = stems.iter().position(|s| s == best)?;
-    crate::win_windows::extract_icon_for_path(&shortcuts[idx].to_string_lossy())
+    crate::blocking::block_here(|| {
+        let app = find_app(&app_id).ok()?;
+        if let Some(exe) = portable_program(&app_id) {
+            return crate::win_windows::extract_icon_for_path(&exe.to_string_lossy());
+        }
+        let name = app["name"].as_str()?;
+        let shortcuts = start_menu_shortcuts();
+        let stems: Vec<String> = shortcuts.iter().map(|p| p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()).collect();
+        let best = apps::best_shortcut_match(&stems, name)?;
+        let idx = stems.iter().position(|s| s == best)?;
+        crate::win_windows::extract_icon_for_path(&shortcuts[idx].to_string_lossy())
+    })
 }
 
 /// Shows an installed app's program file in File Explorer (its Start-menu shortcut target).

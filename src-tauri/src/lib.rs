@@ -1,6 +1,8 @@
 mod agent_cli;
+mod blocking;
 mod ai;
 mod config;
+mod config_store;
 // How every settings file is loaded and saved so choices survive updates (docs/plans/follow-through.md).
 mod keep;
 mod report;
@@ -284,6 +286,7 @@ pub fn run() {
         }
     }
     let shared_config = Arc::new(Mutex::new(initial_config.clone()));
+    config_store::init(shared_config.clone());
     let dock_pill_width = Arc::new(Mutex::new(640.0f64));
     let dock_menu_open = Arc::new(Mutex::new(false));
     let topbar_visible_state = Arc::new(std::sync::atomic::AtomicBool::new(true));
@@ -1314,6 +1317,8 @@ pub fn run() {
                         win_dwm_engine::revert_dwm_theme();
                     }
                     win_taskbar::restore_taskbar_for_exit();
+                    // Settings still queued for the disk (Quit waited for them already).
+                    config::flush_saves(Duration::from_millis(1000));
                 }
                 // The taskbar is back, so the guardian has nothing to restore. Exits that do not
                 // pass through `restore_before_exit` used to leave it thinking Lens had crashed.

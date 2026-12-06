@@ -171,7 +171,7 @@ pub(crate) fn sync_wallpaper(app: &AppHandle) {
         return;
     };
     if win_wallpaper::should_attach(&state) {
-        let cfg = app.state::<AppState>().config.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let cfg = crate::config::snapshot();
         if let Ok(Some(mon)) = lens_monitor(app, &cfg.func.target_monitor) {
             let rect = rect_of(&mon);
             #[cfg(windows)]
@@ -295,9 +295,11 @@ pub(crate) fn backdrop_migration_undo(app: AppHandle) -> Result<String, String> 
     Ok(pack)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn list_wallpapers_cmd() -> Vec<win_wallpaper::WallpaperFile> {
-    win_wallpaper::list_wallpapers()
+    crate::blocking::block_here(|| {
+        win_wallpaper::list_wallpapers()
+    })
 }
 
 #[tauri::command]

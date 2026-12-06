@@ -6,8 +6,7 @@
 //! Feeds, Today…) join them while `magicWaves.dashboard` is on. The window is built on first open,
 //! never at start-up. Nothing here touches the network.
 use crate::app::fastwin::FastWin as _;
-use crate::AppState;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, Manager};
 
 pub(crate) const LABEL: &str = "dashboard";
 /// Sent to the Dashboard window each time it opens, so it rebuilds its lanes and context strip.
@@ -62,8 +61,8 @@ pub(crate) fn panel_rect(monitor: (i32, i32, u32, u32), scale: f64, room: PanelR
 }
 
 /// Whether the Magic lanes are on (`magicWaves.dashboard`). The Dashboard itself always opens.
-fn lanes_on(state: &AppState) -> bool {
-    state.config.lock().map(|c| c.magic_waves.dashboard).unwrap_or(false)
+fn lanes_on() -> bool {
+    crate::config::snapshot().magic_waves.dashboard
 }
 
 /// One build at a time: the ahead-of-time build and a quick first open can otherwise race and
@@ -86,9 +85,8 @@ fn ensure_window(app: &AppHandle) -> Result<tauri::WebviewWindow, String> {
 }
 
 /// Whether Lens Home covers the whole screen (`topBar.homeFullScreen`) and what the panel leaves free.
-fn layout(app: &AppHandle) -> (bool, PanelRoom) {
-    let st = app.state::<AppState>();
-    let c = st.config.lock().map(|c| c.clone()).ok();
+fn layout(_app: &AppHandle) -> (bool, PanelRoom) {
+    let c = Some(crate::config::snapshot());
     let full = c.as_ref().map(|c| c.top_bar.home_full_screen).unwrap_or(false);
     let room = PanelRoom {
         top_bar: c.as_ref().filter(|c| c.top_bar.enabled).map(|c| c.top_bar.height).unwrap_or(0),
@@ -160,8 +158,8 @@ pub(crate) fn dashboard_glass() -> bool {
 /// Whether the Dashboard can be opened. Always: it holds your apps and widgets now, and the orb
 /// opens it. Command still asks, so older builds that gated it keep working.
 #[tauri::command]
-pub(crate) fn dashboard_available(state: State<AppState>) -> bool {
-    let _ = lanes_on(&state);
+pub(crate) fn dashboard_available() -> bool {
+    let _ = lanes_on();
     true
 }
 

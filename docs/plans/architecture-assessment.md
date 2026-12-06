@@ -272,3 +272,11 @@ Expected: 3-5 fewer renderers (300-600 MB), less see-through overdraw on the GPU
     6. Wallpaper and pointer effects: off at start, turn each on (it appears painted), restart
        with each on.
     7. Numbers: Task Manager totals, `msedgewebview2` count at rest and after an hour, idle CPU.
+- 2026-12-06: **Wave B, config and commands built** (backend items 5, 6, 11 and 15; details in
+  `performance.md`, "Wave B: config and commands"). One settings snapshot with a version number,
+  one save thread (in order, coalesced, flushed on Quit, sign-out and exit), `crate::blocking`
+  for slow command bodies, 15 commands off the main thread. Commands now: 573 sync, 73
+  `(async)`, 257 `async fn` (903). The watcher's 65 ms config clone is left to the window-state
+  work. **Needs CAMPTOP**: drag a Settings dial and watch `lens.log` (no "Saving settings took"
+  line, no mainwatch line for `save_config_patch_cmd`); change a setting and Quit at once, then
+  start Lens: the change is there; export and restore a backup.

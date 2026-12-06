@@ -28,22 +28,32 @@ pub(crate) fn control_preview(app: AppHandle, tool: String, args: Value, client:
     lens::preview(&app, client.as_deref().unwrap_or("internal"), &tool, &args)
 }
 
-/// Runs a `lens_*` call on the user's own behalf.
-#[tauri::command]
+/// One `control_apply` / `control_undo` at a time, so an undo never overtakes the change it undoes.
+static IN_TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// Runs a `lens_*` call on the user's own behalf. Off the main thread: a call can wait on the
+/// disk, the registry or another app.
+#[tauri::command(async)]
 pub(crate) fn control_apply(app: AppHandle, tool: String, args: Value) -> Result<Value, String> {
-    let o = lens::run(&app, "you", &tool, &args, "ran")?;
-    Ok(json!({ "text": o.text, "structured": o.structured, "undoId": o.undo_id }))
+    crate::blocking::block_here(|| {
+        let _turn = IN_TURN.lock().unwrap_or_else(|e| e.into_inner());
+        let o = lens::run(&app, "you", &tool, &args, "ran")?;
+        Ok(json!({ "text": o.text, "structured": o.structured, "undoId": o.undo_id }))
+    })
 }
 
 /// Undoes a change (the newest one when `id` is omitted).
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn control_undo(app: AppHandle, id: Option<String>) -> Result<String, String> {
-    let args = match id {
-        Some(i) => json!({ "id": i }),
-        None => json!({}),
-    };
-    let o = lens::run(&app, "you", "lens_undo", &args, "undone")?;
-    Ok(o.text)
+    crate::blocking::block_here(|| {
+        let args = match id {
+            Some(i) => json!({ "id": i }),
+            None => json!({}),
+        };
+        let _turn = IN_TURN.lock().unwrap_or_else(|e| e.into_inner());
+        let o = lens::run(&app, "you", "lens_undo", &args, "undone")?;
+        Ok(o.text)
+    })
 }
 
 #[tauri::command]

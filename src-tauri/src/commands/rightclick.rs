@@ -72,16 +72,18 @@ pub(crate) fn shelf_micro_save(app: AppHandle, input: MicroInput, shelf: Option<
 // Off the main thread: this waits on other programs or the disk (Fable pass A1).
 #[tauri::command(async)]
 pub(crate) fn selection_micro_save(app: AppHandle, note: Option<String>) -> Result<MicroSaved, String> {
-    let read = crate::commands::clip::selection_read();
-    let Some(text) = read.text.filter(|t| !t.trim().is_empty()) else {
-        return Err(if read.refusal.is_some() {
-            "Lens doesn't read selections here (Settings › Lens Command › Selection).".into()
-        } else {
-            "Select some text first.".into()
-        });
-    };
-    let input = MicroInput { text: Some(text), source_app: Some(read.app).filter(|a| !a.is_empty()), note, ..Default::default() };
-    shelf_micro_save(app, input, None)
+    crate::blocking::block_here(|| {
+        let read = crate::commands::clip::selection_read();
+        let Some(text) = read.text.filter(|t| !t.trim().is_empty()) else {
+            return Err(if read.refusal.is_some() {
+                "Lens doesn't read selections here (Settings › Lens Command › Selection).".into()
+            } else {
+                "Select some text first.".into()
+            });
+        };
+        let input = MicroInput { text: Some(text), source_app: Some(read.app).filter(|a| !a.is_empty()), note, ..Default::default() };
+        shelf_micro_save(app, input, None)
+    })
 }
 
 // ---- context packs ---------------------------------------------------------------------------

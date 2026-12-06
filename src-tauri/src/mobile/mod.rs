@@ -139,7 +139,7 @@ pub fn is_running() -> bool {
 
 pub fn info() -> MobileInfo {
     let note = NOTE.lock().ok().and_then(|g| g.clone());
-    let level = crate::config::load_config().mobile.level;
+    let level = crate::config::snapshot().mobile.level.clone();
     hub(|h| {
         let now = now_ms();
         let pend = h.pending.as_ref().filter(|p| p.expires_ms > now);
@@ -963,7 +963,7 @@ pub fn lens_action(app: &AppHandle, a: &str) {
 
 #[cfg(not(test))]
 fn pinned() -> Vec<crate::config::PinnedApp> {
-    crate::config::load_config().dock.pinned_apps
+    crate::config::snapshot().dock.pinned_apps.clone()
 }
 
 #[cfg(test)]
@@ -1083,7 +1083,7 @@ pub fn players() -> Vec<(u64, String)> {
 /// Called once at start-up: serves if the person left Lens Mobile on.
 pub fn start_if_enabled(app: &AppHandle) {
     let _ = APP.set(app.clone());
-    let cfg = crate::config::load_config().mobile;
+    let cfg = crate::config::snapshot().mobile.clone();
     if cfg.enabled {
         if let Err(e) = start(app, &cfg.level) {
             if let Ok(mut n) = NOTE.lock() {
