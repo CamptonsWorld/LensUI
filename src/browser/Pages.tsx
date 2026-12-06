@@ -262,7 +262,7 @@ export function ReaderPage(p: ReaderProps) {
           {p.ask && doc.words ? (
             <>
               <button data-weight="light" className="lb-chip" onClick={p.onSummarise}><Sparkles size={12} /> Summarise</button>
-              <button data-weight="light" className="lb-chip" onClick={p.onAsk}>Ask <Key k="Ctrl J" /></button>
+              <button data-weight="light" className="lb-chip" onClick={p.onAsk}>Ask <Key k="Ctrl Shift L" /></button>
             </>
           ) : null}
           <button data-weight="light" className="lb-chip" onClick={p.onClose}><X size={12} /> Close <Key k="Esc" /></button>
