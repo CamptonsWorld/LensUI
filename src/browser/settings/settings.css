@@ -16,7 +16,10 @@
 }
 /* No full left pane (tabs on top, or the icon stack): the page lists the sections itself. */
 .lbs.has-nav { grid-template-columns: 220px minmax(0, 1fr); }
-.lbs.has-nav > .lbs-nav { padding: 16px 10px 12px; border-right: 1px solid var(--lens-border); }
+.lbs.has-nav > .lbs-nav { padding: 16px 10px 12px; border-right: 1px solid var(--lens-border); grid-column: 1; grid-row: 1; }
+.lbs.has-nav > .lbs-body { grid-column: 2; grid-row: 1; }
+/* The list's edge sizes it (src/ui/PaneGrip.tsx), as a grid item over the border. */
+.lbs.has-nav > .lbs-grip { position: relative; grid-column: 1; grid-row: 1; justify-self: end; top: auto; bottom: auto; right: auto; margin-right: -4px; height: 100%; }
 
 .lbs-nav { display: flex; flex-direction: column; gap: 8px; min-height: 0; flex: 1; }
 .lbs-nav-head { display: flex; align-items: center; height: 28px; padding: 0 10px; }

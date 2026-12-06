@@ -1,6 +1,7 @@
 // Lens Now Playing: big artwork hero, synced lyrics, a queue (Spotify, when connected) or
 // "Recently played in Lens", and a floating player bar — over a frosted, artwork-tinted
 // background. Works with any app that publishes a Windows media session. docs/MUSIC.md.
+import { PaneGrip, usePaneWidth } from "../ui/PaneGrip";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { TrafficLights } from "../components/TrafficLights";
 import { invoke } from "@tauri-apps/api/core";
@@ -240,7 +241,12 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
   // The tint feeds the accent tokens (switches, selected chips, fills, focus rings) at the theme's
   // strength, so they are contrast-checked on the hero like the rest of Lens's controls.
   const accentVars = useScopedAccent(tintLook(tint, heroBgs, "dark"), tintInk(tint));
+  // The library and the queue can be sized by dragging their edges (kept on this PC).
+  const [sideW, sideGrip] = usePaneWidth("music-library", 240, { min: 180, max: 380 });
+  const [queueW, queueGrip] = usePaneWidth("music-queue", 300, { min: 240, max: 460 });
   const rootStyle = {
+    ...(sideW !== 240 ? { ["--lm-side-w" as string]: `${sideW}px` } : {}),
+    ...(queueW !== 300 ? { ["--lm-queue-w" as string]: `${queueW}px` } : {}),
     ["--lm-hero" as string]: hero,
     ["--lens-accent" as string]: tint.accent,
     ["--lm-on-accent" as string]: tint.onAccent,
@@ -348,6 +354,7 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
       </div>
 
       {mode === "expanded" && caps.library && <Sidebar now={now} history={history} playlists={playlists} spotify={caps.library} />}
+      {mode === "expanded" && caps.library && <PaneGrip {...sideGrip} label="Library width" className="lm-grip-side" />}
 
       <main className="lm-main">
         <header className="lm-hero">
@@ -396,6 +403,7 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
         )}
       </main>
 
+      {showQueue && mode !== "compact" && <PaneGrip {...queueGrip} edge="left" label="Queue width" className="lm-grip-queue" />}
       {showQueue && mode !== "compact" && (
         <QueuePanel now={now} position={position} queue={queue} history={history} connected={caps.queue}
           sleepOpen={sleepOpen} setSleepOpen={setSleepOpen} />

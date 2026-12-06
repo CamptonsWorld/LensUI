@@ -28,6 +28,7 @@ import { BrowserSetup, type SetupSeed } from "./BrowserSetup";
 import { cssVars, geometry, validStyle } from "./tabModes";
 import { addressInPane, frameBox, frameVars, layoutOf } from "./layout";
 import { newTabOf } from "./newTabPrefs";
+import { PaneGrip } from "../ui/PaneGrip";
 import { askFor, lateFor, PermissionBar, PermissionTimedOut, SiteStrip } from "./SitePermissions";
 import { AgentPanel, type AgentSeed, type QuickAsk } from "./AgentPanel";
 import { AiPanel } from "./AiPanel";
@@ -397,6 +398,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const lay = layoutOf(appearance);
   const frame = frameBox(lay);
   const frameInset = frame?.inset ?? 0;
+  // The pane's width while its edge is being dragged (saved to the sidebar prefs on release).
+  const [liveSide, setLiveSide] = useState<number | null>(null);
   const inSettings = !!settingsAt;
   // Settings' sections sit in the left pane when it shows in full; otherwise the page lists them itself.
   const sideNav = sideOpen && !horizontal && sidePrefs.mode === "full";
@@ -1163,7 +1166,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     // The browser's own accent and scheme feed the accent tokens; never the raw --lens-accent.
     ...accentVars,
     ...(TYPEFACES[appearance.typeface] ? { "--lens-font": TYPEFACES[appearance.typeface] } : {}),
-    "--lb-side": `${sidePrefs.mode === "stack" ? 56 : sidePrefs.width}px`,
+    "--lb-side": `${sidePrefs.mode === "stack" ? 56 : liveSide ?? sidePrefs.width}px`,
     ...cssVars(geo),
     ...frameVars(lay),
   } as React.CSSProperties;
@@ -1405,6 +1408,17 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       {(sideOpen || peek) && !horizontal ? peekWrap(
         <Sidebar
           corner={corner("side")}
+          grip={sideOpen && sidePrefs.mode === "full" ? (
+            <PaneGrip
+              label="Pane width"
+              width={liveSide ?? sidePrefs.width}
+              range={SIDEBAR_WIDTH}
+              edge={sidePrefs.side === "right" ? "left" : "right"}
+              onLive={setLiveSide}
+              onDone={(width) => { setLiveSide(null); saveSettings({ appearance: { ...appearance, sidebar: { ...sidePrefs, width } } }); }}
+              onReset={() => { setLiveSide(null); saveSettings({ appearance: { ...appearance, sidebar: { ...sidePrefs, width: DEFAULT_SIDEBAR.width } } }); }}
+            />
+          ) : undefined}
           paneTop={inPane ? { keys: navKeys, address: addressBox, tools: extras, loading: nav.loading, lightsStart: lay.lights === "start" } : undefined}
           newMenu={lay.newMenu}
           showTiles={lay.showTiles}

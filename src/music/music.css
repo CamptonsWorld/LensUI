@@ -22,7 +22,7 @@
   --lens-input-bg: rgb(0 0 0 / 0.4);
   position: relative;
   display: grid;
-  grid-template-columns: 240px minmax(0, 1fr) 300px;
+  grid-template-columns: var(--lm-side-w, 240px) minmax(0, 1fr) var(--lm-queue-w, 300px);
   grid-template-rows: auto minmax(0, 1fr) auto;
   gap: 12px;
   height: 100%;
@@ -34,8 +34,8 @@
   font-family: inherit;
   isolation: isolate;
 }
-.lm-np.lm-mode-expanded.lm-no-queue { grid-template-columns: 240px minmax(0, 1fr); }
-.lm-np.lm-mode-fullscreen { grid-template-columns: minmax(0, 1fr) 300px; }
+.lm-np.lm-mode-expanded.lm-no-queue { grid-template-columns: var(--lm-side-w, 240px) minmax(0, 1fr); }
+.lm-np.lm-mode-fullscreen { grid-template-columns: minmax(0, 1fr) var(--lm-queue-w, 300px); }
 .lm-np.lm-mode-fullscreen.lm-no-queue,
 .lm-np.lm-mode-compact { grid-template-columns: minmax(0, 1fr); }
 
@@ -300,7 +300,7 @@ html.lm-desk-page, html.lm-desk-page body, html.lm-desk-page #root { background:
   gap: 0;
   padding: 0;
 }
-.lm-np.lm-mode-expanded.lm-no-side { grid-template-columns: minmax(0, 1fr) 320px; }
+.lm-np.lm-mode-expanded.lm-no-side { grid-template-columns: minmax(0, 1fr) var(--lm-queue-w, 320px); }
 .lm-np.lm-mode-expanded.lm-no-side.lm-no-queue { grid-template-columns: minmax(0, 1fr); }
 .lm-np svg.lucide { stroke-width: 2.4; }
 .lm-titlebar { margin: 0; height: 44px; border-bottom: 1px solid var(--lm-line); }
@@ -384,3 +384,9 @@ html.lm-desk-page, html.lm-desk-page body, html.lm-desk-page #root { background:
 .lm-dev-details { margin-top: 8px; }
 .lm-dev-details > summary { cursor: pointer; list-style-position: inside; }
 .lm-dev-details[open] > summary { margin-bottom: 6px; }
+
+/* Drag the library's or the queue's edge to size it (src/ui/PaneGrip.tsx). The grips are grid items
+   on the same row as the panes, reaching into the gap, so they never take room from either. */
+.lm-np > .lens-pane-grip { position: relative; grid-row: 2 / 3; top: auto; bottom: auto; left: auto; right: auto; height: 100%; }
+.lm-np > .lm-grip-side { grid-column: 1 / 2; justify-self: end; margin-right: -10px; }
+.lm-np > .lm-grip-queue { grid-column: -2 / -1; justify-self: start; margin-left: -10px; }

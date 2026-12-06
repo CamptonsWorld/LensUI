@@ -2,6 +2,7 @@
 // (docs/plans/browser-settings.md). The sections list sits in the left pane (SettingsNav), the open
 // section fills the page area, and a search finds any row. Each switch saves at once and reaches
 // real behaviour (browser/prefs.rs).
+import { PaneGrip, usePaneWidth } from "../../ui/PaneGrip";
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   Check, Lock, Plus, Search, Trash2, X,
@@ -125,6 +126,8 @@ export function SettingsPage(p: SettingsPageProps) {
   const [query, setQuery] = useState(p.query ?? "");
   const searching = query.trim().length > 0;
   const body = useRef<HTMLDivElement>(null);
+  // Without the left pane the page lists its sections; drag that list's edge to size it.
+  const [navW, navGrip] = usePaneWidth("browser-settings-nav", 220, { min: 180, max: 360 });
   useEffect(() => {
     body.current?.scrollTo({ top: 0 });
   }, [p.pane, searching]);
@@ -157,8 +160,9 @@ export function SettingsPage(p: SettingsPageProps) {
     about: <AboutPane {...p} />,
   } satisfies Record<PaneId, React.ReactNode>;
   return (
-    <div className={`lbs${p.withNav ? " has-nav" : ""}`} role="region" aria-label="Browser Settings">
+    <div className={`lbs${p.withNav ? " has-nav" : ""}`} role="region" aria-label="Browser Settings" style={p.withNav && navW !== 220 ? { gridTemplateColumns: `${navW}px minmax(0, 1fr)` } : undefined}>
       {p.withNav ? <SettingsNav pane={p.pane} onPane={pick} searching={searching} /> : null}
+      {p.withNav ? <PaneGrip {...navGrip} label="Settings list width" className="lbs-grip" /> : null}
       <div className="lbs-body" ref={body}>
         <div className="lbs-top">
           <label className="lbs-search">

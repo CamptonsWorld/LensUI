@@ -1,0 +1,15 @@
+/* The grip on a pane's edge (PaneGrip.tsx): invisible until you reach for it, then a 2 px line. The
+   hit area is 8 px wide and sits over the edge, so it never takes room from the pane. */
+.lens-pane-grip {
+  position: absolute; top: 0; bottom: 0; z-index: 25; width: 8px; cursor: col-resize; touch-action: none; outline: none;
+}
+.lens-pane-grip.is-right { right: -4px; }
+.lens-pane-grip.is-left { left: -4px; }
+.lens-pane-grip::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; border-radius: 1px;
+  background: var(--lens-accent-ui, var(--lens-border-strong)); opacity: 0;
+  transition: opacity var(--lens-dur-fast, 120ms) var(--lens-ease-out, ease-out);
+}
+.lens-pane-grip:hover::after { opacity: 0.45; transition-delay: 150ms; }
+.lens-pane-grip.is-active::after, .lens-pane-grip:focus-visible::after { opacity: 1; transition-delay: 0ms; }
+@media (prefers-reduced-motion: reduce) { .lens-pane-grip::after { transition: none; } }

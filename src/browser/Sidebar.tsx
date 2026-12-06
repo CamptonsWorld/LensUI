@@ -30,6 +30,8 @@ interface Props {
   paneTop?: { keys: React.ReactNode; address: React.ReactNode; tools: React.ReactNode; loading?: boolean; lightsStart?: boolean };
   /** The + by Tabs opens a menu: new tab, folder, space, chat. */
   newMenu?: boolean;
+  /** The grip on the pane's edge (drag to size it). */
+  grip?: React.ReactNode;
   /** Pinned app tiles (default on). */
   showTiles?: boolean;
   /** The foot keys (default on). */
@@ -625,6 +627,7 @@ export function Sidebar(props: Props) {
         {p.onSettings ? <FootBtn label="Browser settings" push on={!!props.settings && props.settings !== "you"} onClick={p.onSettings}><Settings size={16} /></FootBtn> : null}
       </div>
       )}
+      {props.grip}
     </nav>
   );
 }

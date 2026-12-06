@@ -126,3 +126,4 @@
 }
 .lb-nt-note-area::placeholder { color: var(--lens-fg-muted); }
 .lb-nt-note:focus-within { border-color: var(--lens-border-strong); }
+.lb-side.is-home { position: relative; }
