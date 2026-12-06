@@ -530,3 +530,8 @@ html.lm-desk-page, html.lm-desk-page body, html.lm-desk-page #root { background:
   .lm-row { grid-template-columns: 10px 22px minmax(0, 1.6fr) minmax(0, 1fr) 44px 28px; }
   .lm-row-meta { display: none; }
 }
+
+/* The hero's five keys stay on one row: pills size to their words and the cover gives way first. */
+.lm-actions { flex-wrap: nowrap; min-width: 0; }
+.lm-pill.lens-raised, .lm-pill.lens-raised.is-tint { min-width: 0; padding: 0 16px; white-space: nowrap; flex: 0 0 auto; }
+.lm-art { width: clamp(176px, 17vw, 236px); height: clamp(176px, 17vw, 236px); }
