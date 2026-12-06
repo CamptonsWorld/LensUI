@@ -2,7 +2,7 @@
 
 A Zen scene is a small 3D world of floating islands that Lens plays as your live wallpaper. Every scene is one short
 text file in this format, so you can copy it, share it, or ask any AI you use to write one for you. Open
-**Lens Studio › 3D scenes**, press **Paste scene**, and it's ready to try. **Set as live wallpaper** puts it on your
+**Lens Studio › Scenes**, press **Paste scene**, and it's ready to try. **Set as live wallpaper** puts it on your
 desktop, and **Undo** puts your old wallpaper back.
 
 This page is the stable description of format `lens-scene/1`. It is written for people and for AI makers alike:

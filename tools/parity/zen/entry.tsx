@@ -1,5 +1,5 @@
 // Harness for tools/parity/zen/shoot.mjs. `?preset=<id>&t=<seconds>` draws one scene full-window;
-// `?ui=1` shows the Studio's 3D scenes tab on mocked Tauri calls.
+// `?ui=1` shows Lens Studio (Scenes, Gradients, Wallpapers) on mocked Tauri calls.
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { ZEN_PRESETS, zenPresetById } from "../../../src/studio/zen/engine/presets";

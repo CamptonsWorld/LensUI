@@ -245,7 +245,7 @@ export const ZenLab: React.FC<{ windowControls: React.ReactNode }> = ({ windowCo
         <div className="bd-title" data-tauri-drag-region>
           <span className="bd-crumb">Lens Studio</span>
           <span className="bd-crumb-sep">›</span>
-          <b>3D scenes</b>
+          <b>Scenes</b>
         </div>
         <div className="zen-spacer" data-tauri-drag-region />
         <div className="bd-actions">
@@ -272,16 +272,16 @@ export const ZenLab: React.FC<{ windowControls: React.ReactNode }> = ({ windowCo
       <aside className="bd-left" aria-label="Scenes">
         <div className="bd-list" role="listbox" aria-label="Scenes">
           <div className="bd-grid zen-grid">
+            <button data-weight="light" type="button" role="option" aria-selected={space} className="bd-tile" onClick={() => setBaseId(SPACE_ID)}>
+              {thumbs[SPACE_ID] ? <img className="bd-thumb" src={thumbs[SPACE_ID]} alt="" /> : <span className="bd-thumb zen-thumb-wait zen-space-thumb" />}
+              <span>Space</span>
+            </button>
             {ZEN_PRESETS.map((p) => (
               <button data-weight="light" key={p.id} type="button" role="option" aria-selected={baseId === p.id} className="bd-tile" onClick={() => pickPreset(p.id)}>
                 {thumbs[p.id] ? <img className="bd-thumb" src={thumbs[p.id]} alt="" /> : <span className="bd-thumb zen-thumb-wait zen-v-sky" ref={vars({ "--zen-sky": `linear-gradient(${p.scene.sky.top}, ${p.scene.sky.horizon})` })} />}
                 <span>{p.name}</span>
               </button>
             ))}
-            <button data-weight="light" type="button" role="option" aria-selected={space} className="bd-tile" onClick={() => setBaseId(SPACE_ID)}>
-              {thumbs[SPACE_ID] ? <img className="bd-thumb" src={thumbs[SPACE_ID]} alt="" /> : <span className="bd-thumb zen-thumb-wait zen-space-thumb" />}
-              <span>Space</span>
-            </button>
           </div>
           <p className="zen-note">Want your own? Ask any AI to write a scene, then press Paste scene.</p>
         </div>

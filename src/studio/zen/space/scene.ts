@@ -63,7 +63,7 @@ const MAX_FPS = 24;
 export const spaceScene: SceneModule = {
   id: SPACE_SCENE_ID,
   name: "Space",
-  blurb: "A spiral galaxy, a black hole, an eclipsed planet, asteroid belts and nebula smoke, all made of light.",
+  blurb: "A galaxy, a black hole and an eclipsed planet, drifting past asteroids, smoke and meteors.",
   interactive: false,
   calm: true,
   // Everything drifts slowly: 24 fps looks the same as 30 and draws a fifth less.

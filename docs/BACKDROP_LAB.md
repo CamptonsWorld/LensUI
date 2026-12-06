@@ -12,9 +12,11 @@ from scratch; no code, shaders, presets or assets were taken from any other prod
 - **Tests:** `src/__tests__/backdrop.test.ts` (bun) and `tools/parity/backdrop/` (headless WebGL: compile,
   NaN, loop seam, blank frames, switch flash, screenshots).
 
-**3D scenes:** Lens Studio also has a **3D scenes** tab (the Gradients / 3D scenes switch in the title bar):
-floating islands drawn with Three.js, played as the `zen` wallpaper scene with the same runner and pause rules.
-Format: [ZEN_SCENE_FORMAT.md](ZEN_SCENE_FORMAT.md). Plan: [plans/zen-creator.md](plans/zen-creator.md).
+**One Lens Studio:** a rail on the left of Lens Studio moves between **Scenes**, **Gradients** (this lab) and
+**Wallpapers** (the picker). Scenes holds Space, a galaxy made of particles (the `space` wallpaper scene,
+[plans/particle-galaxy.md](plans/particle-galaxy.md)), and floating islands drawn with Three.js (the `zen` scene),
+all with the same runner and pause rules. Format: [ZEN_SCENE_FORMAT.md](ZEN_SCENE_FORMAT.md). Plan:
+[plans/zen-creator.md](plans/zen-creator.md).
 
 ## 1. Engine (framework-free)
 

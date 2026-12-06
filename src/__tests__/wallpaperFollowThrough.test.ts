@@ -10,12 +10,16 @@ describe("the wallpaper follows the person across builds", () => {
   });
 
   test("a scene from a newer build falls back to the last one this build has", () => {
-    expect(ownScene({ scene: "space", recentScenes: ["galaxy-dust", "sand", "backdrop"], sceneOptions: {} })).toBe("sand");
+    expect(ownScene({ scene: "comet-dev", recentScenes: ["galaxy-dust", "sand", "backdrop"], sceneOptions: {} })).toBe("sand");
   });
 
   test("with no history it falls back to the person's Backdrop Lab look", () => {
-    // Campton's wallpaper.json on 2026-12-04: "space" from a dev build, Moon Sea kept in options.
-    expect(ownScene({ scene: "space", sceneOptions: { backdrop: { preset: "custom", code: "LBG1.x" } } })).toBe("backdrop");
+    // Campton's wallpaper.json on 2026-12-04 had "space" from a dev build (now a real scene) and Moon Sea in options.
+    expect(ownScene({ scene: "comet-dev", sceneOptions: { backdrop: { preset: "custom", code: "LBG1.x" } } })).toBe("backdrop");
+  });
+
+  test("Space is a scene this build has, so a dev build's Space wallpaper keeps showing", () => {
+    expect(ownScene({ scene: "space", sceneOptions: { backdrop: { preset: "custom", code: "LBG1.x" } } })).toBe("space");
   });
 
   test("no scene means the picture or video file", () => {

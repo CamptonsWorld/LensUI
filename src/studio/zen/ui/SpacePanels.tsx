@@ -149,7 +149,7 @@ export const SpacePanels: React.FC<{
           <canvas
             ref={canvas}
             className="zen-canvas zen-space-canvas"
-            aria-label="Space, a 3D scene. Drag to look around, scroll to move closer, double-click to go back."
+            aria-label="Space. Drag to look around, scroll to move closer, double-click to reset."
             onPointerDown={(e) => {
               (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
               drag.current = {

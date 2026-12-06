@@ -5,10 +5,9 @@
 import React, { useEffect, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
-import { Images, Minus, Square, X } from "lucide-react";
+import { Images, Minus, Orbit, Palette, Square, X } from "lucide-react";
 import { BackdropLab } from "./backdrop/ui/BackdropLab";
 import { ZenLab } from "./zen/ui/ZenLab";
-import { Segmented } from "./backdrop/ui/controls";
 import { WallpaperPicker } from "../wallpapers/WallpaperPicker";
 import { STUDIO_VIEW_EVENT, isStudioView, takePendingStudioView, type StudioView } from "../wallpapers/open";
 import { oops } from "../ui/oops";
@@ -30,6 +29,12 @@ const WindowButtons: React.FC = () => {
   );
 };
 
+const RAIL: { id: StudioView; label: string; Icon: typeof Images }[] = [
+  { id: "zen", label: "Scenes", Icon: Orbit },
+  { id: "backdrop", label: "Gradients", Icon: Palette },
+  { id: "wallpapers", label: "Wallpapers", Icon: Images },
+];
+
 /** `?view=wallpapers` (or a note left by /wallpaper, Settings or voice) opens on the picker. */
 function firstView(): StudioView {
   const fromUrl = typeof location !== "undefined" ? new URLSearchParams(location.search).get("view") : null;
@@ -48,34 +53,34 @@ export function StudioSurface() {
       un.then((f) => f());
     };
   }, []);
-  // Two kinds of moving wallpaper, one place to make them (docs/plans/zen-creator.md).
-  const labControls = (
-    <>
-      <Segmented
-        label="Kind of backdrop"
-        small
-        value={view === "zen" ? "zen" : "backdrop"}
-        options={[
-          { id: "backdrop", label: "Gradients" },
-          { id: "zen", label: "3D scenes" },
-        ]}
-        onChange={(v) => setView(v)}
-      />
-      <button type="button" className="bd-chip" onClick={() => setView("wallpapers")}>
-        <Images size={13} aria-hidden /> Wallpapers
-      </button>
-      <WindowButtons />
-    </>
-  );
+  // Every kind of wallpaper in one place, one rail to move between them (docs/plans/particle-galaxy.md §Merge).
+  const controls = <WindowButtons />;
   return (
-    <div className="lens-glass bd-studio" data-studio-view={view}>
-      {view === "wallpapers" ? (
-        <WallpaperPicker windowControls={<WindowButtons />} onOpenLab={() => setView("backdrop")} />
-      ) : view === "zen" ? (
-        <ZenLab windowControls={labControls} />
-      ) : (
-        <BackdropLab windowControls={labControls} />
-      )}
+    <div className="lens-glass bd-studio has-rail" data-studio-view={view}>
+      <nav className="studio-rail" aria-label="Kind of wallpaper" data-tauri-drag-region>
+        {RAIL.map(({ id, label, Icon }) => (
+          <button
+            key={id}
+            type="button"
+            data-weight="light"
+            className="studio-rail-btn"
+            aria-current={view === id ? "page" : undefined}
+            onClick={() => setView(id)}
+          >
+            <Icon size={18} aria-hidden />
+            <span>{label}</span>
+          </button>
+        ))}
+      </nav>
+      <div className="studio-body">
+        {view === "wallpapers" ? (
+          <WallpaperPicker windowControls={controls} />
+        ) : view === "zen" ? (
+          <ZenLab windowControls={controls} />
+        ) : (
+          <BackdropLab windowControls={controls} />
+        )}
+      </div>
     </div>
   );
 }

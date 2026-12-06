@@ -397,7 +397,7 @@ export const BackdropLab: React.FC<{ windowControls?: React.ReactNode }> = ({ wi
         <div className="bd-title" data-tauri-drag-region>
           <span className="bd-crumb">Lens Studio</span>
           <span className="bd-crumb-sep">›</span>
-          <b>Backdrop Lab</b>
+          <b>Gradients</b>
         </div>
         <form
           className="bd-prompt"
