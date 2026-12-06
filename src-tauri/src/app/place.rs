@@ -63,6 +63,7 @@ pub(crate) fn place_window(win: &WebviewWindow, x: i32, y: i32, w: u32, h: u32) 
             if let Err(e) = win.set_size(PhysicalSize::new(w, h)) {
                 eprintln!("[Lens UI] place {}: resize failed: {}", win.label(), e);
             }
+            refresh_frame(win);
         }
         Placement::MoveOnly | Placement::Both => {
             // One synchronous native call (also for a plain move), so the result can be checked.
@@ -276,18 +277,34 @@ fn refresh_frame(win: &WebviewWindow) {
 #[cfg(not(windows))]
 fn refresh_frame(_win: &WebviewWindow) {}
 
-/// Keeps a frameless window frameless across scaling changes: whenever Windows rescales it (a
-/// move to a display with other scaling, or the display's scaling changed), the frame is
-/// measured again a moment later, after the window library has finished resizing it.
+/// When the frame is measured again after a window is built or rescaled. One early pass was not
+/// enough: on a busy startup the window library finishes resizing a Dock on the 175 % display
+/// later than that, and the left Dock came up as an empty Windows 7-style frame again
+/// (Campton, 2026-12-06). Each pass is one cheap call that neither moves nor redraws content.
+const FRAME_RECHECK_MS: [u64; 4] = [120, 600, 2_000, 6_000];
+
+/// Measures `win`'s frame again at each of `FRAME_RECHECK_MS`, off the UI thread.
+fn recheck_frame_soon(win: &WebviewWindow) {
+    let w = win.clone();
+    std::thread::spawn(move || {
+        let mut waited = 0;
+        for at in FRAME_RECHECK_MS {
+            std::thread::sleep(std::time::Duration::from_millis(at - waited));
+            waited = at;
+            refresh_frame(&w);
+        }
+    });
+}
+
+/// Keeps a frameless window frameless: right after it is built, and whenever Windows rescales it
+/// (a move to a display with other scaling, or the display's scaling changed), the frame is
+/// measured again a few times, so it is right once the window library has finished resizing it.
 pub(crate) fn keep_frameless(win: &WebviewWindow) {
+    recheck_frame_soon(win);
     let me = win.clone();
     win.on_window_event(move |e| {
         if let tauri::WindowEvent::ScaleFactorChanged { .. } = e {
-            let w = me.clone();
-            std::thread::spawn(move || {
-                std::thread::sleep(std::time::Duration::from_millis(120));
-                refresh_frame(&w);
-            });
+            recheck_frame_soon(&me);
         }
     });
 }
