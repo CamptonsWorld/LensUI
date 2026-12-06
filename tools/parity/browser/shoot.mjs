@@ -16,7 +16,7 @@ const ALL_SCENES = ["menu-tab", "tips-top", "tips-foot", "tips-tile", "sidebar",
   "tabs-vertical", "tabs-curved", "tabs-joined", "tabs-compact", "tabs-dynamic", "tabs-merged", "tabs-customise",
   "setup-welcome", "setup-tour", "setup-tour-colour", "newtab-aurora", "newtab-paper", "newtab-small", "tabs-tint", "setup-import", "setup-look", "setup-look-sidebar", "setup-theme", "setup-theme-light", "setup-privacy", "setup-ai", "setup-done",
   "search-place", "search-calc", "search-units", "search-inline", "search-newtab", "peek", "peek-leave", "addr-open",
-  "layout-lens", "layout-top", "layout-side", "layout-sidebar", "layout-compact", "layout-rail", "layout-sidebar-plus", "layout-customise", "newtab-custom", "you-menu", "launcher"];
+  "layout-lens", "layout-top", "layout-side", "layout-sidebar", "layout-compact", "layout-rail", "layout-sidebar-plus", "layout-customise", "newtab-custom", "you-menu", "launcher", "setup-passwords", "signins"];
 const SCENES = ONLY ? ALL_SCENES.filter((s) => ONLY.includes(s)) : ALL_SCENES;
 const SIZES = { presentation: [1440, 1720], "ai-hookups": [1440, 1560] };
 const PRESETS = (process.env.PARITY_PRESETS || "obsidian,alabaster-daylight").split(",");

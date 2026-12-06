@@ -463,6 +463,22 @@ export const settingsReset = () => invoke<BrowserView>("browser_settings_reset")
 /** Clears browsing data since `sinceMs` (0 = all time); resolves to how many spaces had engine data cleared. */
 export const clearData = (kinds: ClearKinds, sinceMs: number) => invoke<number>("browser_clear_data", { kinds, sinceMs });
 export const pickFolder = (start?: string) => invoke<string | null>("browser_pick_folder", { start: start ?? null });
+// Saved sign-ins (src-tauri/src/browser/passwords.rs). Only user names and counts ever come back:
+// a password goes from Lens's sealed store straight into the page it belongs to.
+export interface PasswordsImported { source: string; added: number; updated: number; skipped: number; total: number; sites: number }
+export interface PasswordsSummary { total: number; sites: number; file: string }
+/** Windows' Open box for a passwords file (.csv). The path, or null when cancelled. */
+export const passwordsPick = () => invoke<string | null>("browser_passwords_pick");
+export const passwordsImport = (path: string) => invoke<PasswordsImported>("browser_passwords_import", { path });
+/** Counts in a picked file before anything is saved (setup shows them; Done saves). */
+export const passwordsPreview = (path: string) => invoke<PasswordsImported>("browser_passwords_preview", { path });
+export const passwordsSummary = () => invoke<PasswordsSummary>("browser_passwords_summary");
+/** User names saved for the open page's site. */
+export const passwordsFor = () => invoke<string[]>("browser_passwords_for");
+/** Fills a saved sign-in into the open page: "filled", "user" (a user name step) or "none". */
+export const passwordsFill = (username: string) => invoke<"filled" | "user" | "none">("browser_passwords_fill", { username });
+export const passwordsRemove = (username: string) => invoke<number>("browser_passwords_remove", { username });
+export const passwordsClear = () => invoke<void>("browser_passwords_clear");
 export const browserAbout = () => invoke<{ version: string; engine?: string | null }>("browser_about");
 export interface BrowserAccount { name: string; initials: string; picture?: string | null }
 /** The Windows account's name and picture, for the profile row. */

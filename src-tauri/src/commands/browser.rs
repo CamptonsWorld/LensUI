@@ -551,6 +551,10 @@ pub async fn browser_clear_data(app: AppHandle, kinds: crate::browser::prefs::Cl
                 r.downloads.retain(|d| d.state == "downloading" || d.started_ms < since_ms);
                 host::save_downloads(&r);
             }
+            if kinds.passwords && since_ms == 0 {
+                // Sign-ins brought over from another browser have no date, so they go with "All time".
+                crate::browser::passwords::PasswordStore::system().clear()?;
+            }
             if kinds.permissions {
                 r.state.site_permissions.clear();
                 crate::browser::permissions::publish(&r.state.site_permissions);
@@ -577,6 +581,119 @@ pub async fn browser_settings_reset(app: AppHandle) -> Result<BrowserView, Strin
         BrowserSettings { setup_seen: true, link_rules: old.link_rules.clone(), download_rules: old.download_rules.clone(), ..BrowserSettings::default() }
     };
     browser_settings_set(app, fresh).await
+}
+
+// ---- Saved sign-ins (browser/passwords.rs) ------------------------------------------------------
+
+/// Setup's and Settings' "Pick the passwords file": Windows' Open box. Sync, so it runs on the
+/// main thread. Only the path comes back; the file is read by `browser_passwords_import`.
+#[tauri::command]
+pub fn browser_passwords_pick() -> Option<String> {
+    crate::browser::prefs::dialogs::pick_file("Your passwords file", &[("Passwords file (*.csv)", "*.csv")]).map(|p| p.display().to_string())
+}
+
+/// Seals a passwords file's sign-ins into Lens's store. Returns counts only.
+#[tauri::command]
+pub async fn browser_passwords_import(path: String) -> Result<crate::browser::passwords::ImportResult, String> {
+    blocking(move || {
+        let text = read_passwords_file(&path)?;
+        crate::browser::passwords::PasswordStore::system().import_csv(text.expose())
+    })
+    .await
+}
+
+/// Setup: what a picked passwords file holds, before Done saves it. Counts only; nothing is kept.
+#[tauri::command]
+pub async fn browser_passwords_preview(path: String) -> Result<crate::browser::passwords::ImportResult, String> {
+    blocking(move || {
+        let text = read_passwords_file(&path)?;
+        let p = crate::browser::passwords::parse_csv(text.expose())?;
+        let mut hosts: Vec<&str> = p.logins.iter().map(|l| l.origin.split("://").nth(1).unwrap_or("").trim_start_matches("www.")).collect();
+        hosts.sort_unstable();
+        hosts.dedup();
+        Ok(crate::browser::passwords::ImportResult { source: p.source.into(), added: p.logins.len(), updated: 0, skipped: p.skipped, total: p.logins.len(), sites: hosts.len() })
+    })
+    .await
+}
+
+fn read_passwords_file(path: &str) -> Result<crate::ai::secrets::Secret, String> {
+    let path = std::path::PathBuf::from(path);
+    let size = std::fs::metadata(&path).map_err(|_| "Lens couldn't open that file.".to_string())?.len();
+    if size > crate::browser::passwords::MAX_CSV_BYTES {
+        return Err("That file is too big to be a passwords file.".into());
+    }
+    let bytes = std::fs::read(&path).map_err(|_| "Lens couldn't open that file.".to_string())?;
+    Ok(crate::ai::secrets::Secret::new(String::from_utf8(bytes).map_err(|_| "That doesn't look like a passwords file.".to_string())?))
+}
+
+#[tauri::command]
+pub async fn browser_passwords_summary() -> Result<crate::browser::passwords::Summary, String> {
+    blocking(|| crate::browser::passwords::PasswordStore::system().summary()).await
+}
+
+/// The open tab's address, as Lens knows it (never what the page says about itself).
+fn active_url() -> Result<String, String> {
+    let r = rt();
+    let id = r.state.active_tab.clone().ok_or("No page is open.")?;
+    r.state.tabs.iter().find(|t| t.id == id).map(|t| t.url.clone()).ok_or_else(|| "No page is open.".into())
+}
+
+/// User names saved for the open page's site. Never a password.
+#[tauri::command]
+pub async fn browser_passwords_for() -> Result<Vec<String>, String> {
+    blocking(|| {
+        let url = active_url()?;
+        crate::browser::passwords::PasswordStore::system().usernames_for(&url)
+    })
+    .await
+}
+
+/// Fills the picked sign-in into the open page. The password goes from the sealed store straight
+/// into that page; it never reaches the frame UI. Returns "filled", "user" or "none".
+#[tauri::command]
+pub async fn browser_passwords_fill(username: String) -> Result<String, String> {
+    blocking(move || {
+        let (_, view) = host::view_for(None)?;
+        let url = active_url()?;
+        let host_name = tauri::Url::parse(&url).ok().and_then(|u| u.host_str().map(str::to_string)).ok_or("This page has no sign-in.")?;
+        let Some(password) = crate::browser::passwords::PasswordStore::system().password_for(&url, &username)? else {
+            return Err("No saved password for this site.".into());
+        };
+        let js = crate::ai::secrets::Secret::new(crate::browser::passwords::fill_script(&host_name, &username, password.expose()));
+        drop(password);
+        let (tx, rx) = std::sync::mpsc::channel::<String>();
+        let tx = std::sync::Mutex::new(Some(tx));
+        view.eval_with_callback(js.expose(), move |res| {
+            if let Some(tx) = tx.lock().ok().and_then(|mut g| g.take()) {
+                let _ = tx.send(res);
+            }
+        })
+        .map_err(|_| "Lens couldn't reach the page.".to_string())?;
+        let raw = rx.recv_timeout(Duration::from_secs(3)).unwrap_or_default();
+        Ok(match raw.trim_matches('"') {
+            "filled" => "filled",
+            "user" => "user",
+            _ => "none",
+        }
+        .to_string())
+    })
+    .await
+}
+
+/// Forgets one sign-in for the open page's site.
+#[tauri::command]
+pub async fn browser_passwords_remove(username: String) -> Result<usize, String> {
+    blocking(move || {
+        let url = active_url()?;
+        crate::browser::passwords::PasswordStore::system().remove(&url, &username)
+    })
+    .await
+}
+
+/// Settings › Passwords › Remove all.
+#[tauri::command]
+pub async fn browser_passwords_clear() -> Result<(), String> {
+    blocking(|| crate::browser::passwords::PasswordStore::system().clear()).await
 }
 
 /// Settings › Downloads › Change: Windows' folder picker. Sync, so it runs on the main thread.

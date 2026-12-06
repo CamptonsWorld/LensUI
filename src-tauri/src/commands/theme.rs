@@ -1,5 +1,6 @@
 //! Theme, config, window-rule, folder-icon and .lenstheme commands.
 
+use crate::app::fastwin::FastWin as _;
 use crate::*;
 
 #[tauri::command]
@@ -307,7 +308,8 @@ pub(crate) fn set_windows_titlebar_accent_cmd(enabled: bool) -> Result<(), Strin
     set_windows_native_titlebar_accent(enabled)
 }
 
-#[tauri::command]
+// Off the main thread: it looks for files on disk, and one slow look held every Lens window for 21 s.
+#[tauri::command(async)]
 pub(crate) fn get_windhawk_status_cmd() -> WindhawkStatus {
     get_windhawk_status()
 }
@@ -498,7 +500,7 @@ pub(crate) async fn save_lenstheme_dialog_cmd(
     #[cfg(windows)]
     let owner = app
         .get_webview_window("settings")
-        .and_then(|w| w.hwnd().ok())
+        .and_then(|w| w.fast_hwnd().ok())
         .map(|h| h.0 as isize)
         .unwrap_or(0);
     #[cfg(not(windows))]

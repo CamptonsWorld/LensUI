@@ -291,3 +291,32 @@
 /* The address bar's drop-down is opaque: nothing from behind shows through its rows. */
 .lb-root .lb-addr .lb-suggest,
 .lb-root .lb-suggest.lb-suggest-pane { background: linear-gradient(var(--lb-key), var(--lb-key)), linear-gradient(var(--lb-plate), var(--lb-plate)), linear-gradient(var(--lb-plate), var(--lb-plate)), var(--lb-plate); }
+
+/* Setup's import step: bring passwords over from a file (browser/passwords.rs seals them). */
+.lb-setup-pw {
+  display: flex; align-items: center; gap: 12px; width: min(560px, 100%); margin: 10px auto 0; padding: 4px 0; text-align: left;
+}
+.lb-setup-pw .lb-setup-option-mark { flex: none; margin: 0; }
+.lb-setup-pw-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.lb-setup-pw-text > span { color: var(--lens-fg-muted); font-size: 12px; line-height: 17px; }
+.lb-setup-pw .lb-btn { flex: none; }
+.lb-setup-pw-how { width: min(560px, 100%); margin: 0 auto; color: var(--lens-fg-muted); font-size: 12px; line-height: 19px; text-align: left; }
+.lb-setup-pw-how > summary { cursor: default; width: max-content; margin-left: 48px; color: var(--lens-fg-muted); text-decoration: underline; text-underline-offset: 3px; }
+.lb-setup-pw-how > summary:hover { color: var(--lens-fg); }
+.lb-setup-pw-how ul { margin: 6px 0 0 48px; padding: 0 0 0 16px; }
+.lb-setup-pw-how b { color: var(--lens-fg); font-weight: 600; }
+.lb-setup-sub.is-warn { color: var(--lens-danger); }
+
+/* The key in the address bar and its list of saved sign-ins for this site. */
+.lb-root .lb-panel-title { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--lens-fg); }
+.lb-root .lb-signin-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.lb-root .lb-signin-row { display: flex; align-items: center; gap: 4px; }
+.lb-root .lb-signin {
+  display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; height: 34px; padding: 0 10px; border-radius: 9px;
+  background: transparent; border: 0; color: var(--lens-fg); font: inherit; font-size: 13px; text-align: left; cursor: default;
+  transition: background-color var(--lens-dur-fast) var(--lens-ease-out);
+}
+.lb-root .lb-signin-forget { flex: none; height: 30px; padding: 0 10px; font-size: 12px; }
+.lb-root .lb-signin > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-root .lb-signin:hover { background: var(--lens-bg-hover); }
+.lb-root .lb-signin:focus-visible { box-shadow: 0 0 0 1px var(--lens-focus-ring); }

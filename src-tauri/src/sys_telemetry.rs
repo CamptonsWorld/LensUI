@@ -604,8 +604,36 @@ pub fn collect_launcher_home_data() -> LauncherHomeData {
     }
 }
 
+/// How long one read of the desktops is reused when neither desktop folder changed. Adding,
+/// removing or renaming an item changes the folder's own modified time, which ends reuse at once.
+const DESKTOP_REUSE: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// The desktop list, read again only when a desktop folder changed (or every [`DESKTOP_REUSE`]).
+/// The Desktop tab and the desktop row each ask every 5 s, and on a big or OneDrive desktop one
+/// read took 2 to 8 s (lens.log on CAMPTOP), so the disk was being read almost constantly. One
+/// read at a time: a caller that arrives during a read waits for it and shares the answer.
 pub fn list_desktop_items() -> Vec<DesktopItem> {
-    let mut items = Vec::new();
+    use std::sync::{Mutex, OnceLock};
+    type Cached = (std::time::Instant, Vec<Option<std::time::SystemTime>>, Vec<DesktopItem>);
+    static CACHE: OnceLock<Mutex<Option<Cached>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(|| Mutex::new(None));
+    // Held across the read on purpose: that is the "one read at a time".
+    let mut c = cache.lock().unwrap_or_else(|e| e.into_inner());
+    let stamps: Vec<Option<std::time::SystemTime>> = desktop_dirs()
+        .iter()
+        .map(|(d, _)| fs::metadata(d).and_then(|m| m.modified()).ok())
+        .collect();
+    if let Some((at, was, items)) = c.as_ref() {
+        if *was == stamps && at.elapsed() < DESKTOP_REUSE {
+            return items.clone();
+        }
+    }
+    let items = read_desktop_items();
+    *c = Some((std::time::Instant::now(), stamps, items.clone()));
+    items
+}
+
+fn desktop_dirs() -> Vec<(PathBuf, bool)> {
     let mut dirs: Vec<(PathBuf, bool)> = Vec::new();
     // Windows' own answer first: a Desktop moved to OneDrive isn't under %USERPROFILE%.
     if let Some(d) = crate::desktop_shortcut::desktop_dir() {
@@ -616,8 +644,12 @@ pub fn list_desktop_items() -> Vec<DesktopItem> {
     if let Ok(pub_dir) = std::env::var("PUBLIC") {
         dirs.push((PathBuf::from(pub_dir).join("Desktop"), true));
     }
+    dirs
+}
 
-    for (dir, public) in dirs {
+fn read_desktop_items() -> Vec<DesktopItem> {
+    let mut items = Vec::new();
+    for (dir, public) in desktop_dirs() {
         let Ok(entries) = fs::read_dir(&dir) else {
             continue;
         };
@@ -630,8 +662,14 @@ pub fn list_desktop_items() -> Vec<DesktopItem> {
             if lower == "desktop.ini" || lower.starts_with('.') {
                 continue;
             }
+            // On Windows both come with the directory listing itself. `path.is_dir()` opened every
+            // item again, and on a OneDrive desktop that could reach out to the cloud per item.
             let meta = entry.metadata().ok();
-            let is_dir = path.is_dir();
+            let is_dir = match entry.file_type() {
+                Ok(t) if t.is_symlink() => path.is_dir(), // a link: where it points decides
+                Ok(t) => t.is_dir(),
+                Err(_) => path.is_dir(),
+            };
             let size = if is_dir { 0 } else { meta.as_ref().map(|m| m.len()).unwrap_or(0) };
             let modified = meta
                 .as_ref()

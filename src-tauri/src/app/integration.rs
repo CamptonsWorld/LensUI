@@ -5,6 +5,7 @@
 //!
 //! Every feature here is OFF by default and fully reversible (AGENTS.md).
 
+use crate::app::fastwin::FastWin as _;
 use crate::*;
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -251,7 +252,7 @@ fn start_shell_keys(handle: &AppHandle, cfg: &LensConfig) {
                 win_keyhook::HookEvent::OverviewOpen { .. } => {
                     let shown = ev_app
                         .get_webview_window("overview")
-                        .map(|w| w.is_visible().unwrap_or(false))
+                        .map(|w| w.fast_is_visible().unwrap_or(false))
                         .unwrap_or(false);
                     if !shown {
                         if ev_app.get_webview_window("overview").is_none() {
@@ -283,7 +284,7 @@ fn start_cursor_fx(handle: &AppHandle) {
     if let Some(w) = handle.get_webview_window("cursorfx") {
         let _ = w.set_ignore_cursor_events(true);
         #[cfg(windows)]
-        if let Ok(raw) = w.hwnd() {
+        if let Ok(raw) = w.fast_hwnd() {
             win_cursor_fx::set_overlay_hwnd(raw.0 as isize);
         }
     }
@@ -714,7 +715,7 @@ pub(crate) fn show_command(app: &AppHandle, payload: serde_json::Value) {
 
 fn command_visible(app: &AppHandle) -> bool {
     app.get_webview_window("command")
-        .map(|w| w.is_visible().unwrap_or(false))
+        .map(|w| w.fast_is_visible().unwrap_or(false))
         .unwrap_or(false)
 }
 

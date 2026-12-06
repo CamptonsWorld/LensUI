@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { listen } from "@tauri-apps/api/event";
 import {
   ArrowLeft, ArrowRight, Bookmark as BookmarkIcon, BookOpen, Captions, ChevronDown, ChevronUp, Download, ExternalLink, Fingerprint, History as HistoryIcon, Lock,
-  Minus, NotebookPen, PanelLeft, PanelRight, PictureInPicture2, Plus, RotateCw, Search, SlidersHorizontal, Sparkles, Star, X,
+  Minus, NotebookPen, PanelLeft, PanelRight, KeyRound, PictureInPicture2, Plus, RotateCw, Search, SlidersHorizontal, Sparkles, Star, X,
 } from "lucide-react";
 import { glideIn, useLingering, type Pose } from "../ui/motion";
 import { useLensState } from "../hooks/useLensState";
@@ -14,7 +14,7 @@ import { applyDither } from "../style/dither";
 import "../style/dither.css";
 import {
   archived as listArchived, bookmarkToggle, browserState, DEFAULT_APPEARANCE, DEFAULT_BROWSER_AI, DEFAULT_SIDEBAR, SIDEBAR_WIDTH, EVT_BROWSER_DOWNLOADS, EVT_BROWSER_STATE, findInPage, folderAdd,
-  folderToggle, glance, historyNav, historySearch, navigate, notesGet, notesSet, openBackground, pageEvents, pageRead, pageStill, pip, reopenClosed, setOverlay,
+  folderToggle, glance, historyNav, historySearch, navigate, notesGet, notesSet, openBackground, pageEvents, pageRead, pageStill, passwordsFill, passwordsFor, passwordsImport, passwordsRemove, pip, reopenClosed, setOverlay,
   browserAccount, pref, settingsSet, setViewport, type BrowserAccount, setZoom, spaceAdd, spaceLock, spaceSet, spaceSwitch, tabActivate, tabClose, tabDuplicate, tabMove, tabMute, tabPin, tabSleep, folderRemove, tidy, unarchive,
   type Appearance, type ArchivedTab, type BrowserAi, type BrowserView, type Download as Dl, type HistoryEntry, type ImportSource, type MenuEvent,
   EVT_BROWSER_PERMISSION, EVT_BROWSER_PERMISSION_DONE, permissionAnswer, permissionForget, permissionsList, permissionsWaiting,
@@ -75,7 +75,7 @@ import { buttonsHost, frameOf } from "./windowFrame";
 // The store loads only when someone opens it, so the browser frame stays light.
 const LensAppsLazy = React.lazy(() => import("../apps/LensApps").then((m) => ({ default: m.LensApps })));
 
-type Panel = "ask" | "transcript" | "downloads" | "history" | "bookmarks" | "notes" | "customise" | "import" | "ai" | null;
+type Panel = "ask" | "transcript" | "downloads" | "history" | "bookmarks" | "notes" | "customise" | "import" | "ai" | "signins" | null;
 
 export interface BrowserInitial {
   view: BrowserView;
@@ -95,6 +95,8 @@ export interface BrowserInitial {
   find?: string;
   findTotal?: number;
   glanceSummary?: string;
+  /** Parity: user names saved for this site (the key button and its list). */
+  signins?: string[];
   /** Parity: toolbar state (back/forward, loading, a load error) the live app reads from the page. */
   nav?: Partial<NavState>;
   /** Parity: show the new-tab page. */
@@ -279,6 +281,10 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // The address bar's drop-down hides the live page (a native view above the frame), so a still of
   // the page stands in behind it. undefined: not ready yet (the drop-down waits, at most 160 ms).
   const [addrStill, setAddrStill] = useState<string | null | undefined>(undefined);
+  // Saved sign-ins for the open page's site (user names only), read while it shows a password box.
+  const [signins, setSignins] = useState<string[]>(initial?.signins ?? []);
+  // Forgetting a sign-in takes two presses: the × asks, "Forget" does it.
+  const [forget, setForget] = useState<string | null>(null);
   const [siteOpen, setSiteOpen] = useState(!!initial?.perms && !initial?.asks?.length);
   const [notes, setNotes] = useState("");
   const [glanceSummary, setGlanceSummary] = useState<string | null>(initial?.glanceSummary ?? null);
@@ -598,6 +604,25 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     const id = window.setInterval(() => document.visibilityState === "visible" && read(), 1500);
     return () => { gone = true; window.clearInterval(id); };
   }, [live, tab?.id, tab?.url]);
+
+  // The key button: which saved sign-ins fit this site, asked again when a password box appears.
+  useEffect(() => {
+    if (!live) return;
+    if (!tab || !nav.hasLogin) return setSignins([]);
+    let gone = false;
+    void passwordsFor().then((n) => { if (!gone) setSignins(n); }).catch(() => { if (!gone) setSignins([]); });
+    return () => { gone = true; };
+  }, [live, tab?.id, tab?.url, nav.hasLogin]);
+  const signIn = (user: string) => {
+    if (!live) return;
+    void passwordsFill(user)
+      .then((r) => {
+        if (r === "filled") flash(user ? `Filled in ${user}'s sign-in` : "Filled in the saved password");
+        else if (r === "user") flash(`Filled in ${user}. Press the key again on the next step`);
+        else flash("Lens couldn't find a sign-in box here. Click one, then press the key again");
+      })
+      .catch(oops("fill in the sign-in"));
+  };
 
   // The page draws above the frame UI, so hide it while suggestions, the new-tab page or an
   // error page are showing.
@@ -1310,6 +1335,16 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           }}
         />
       ) : null}
+      {!editing && tab && !blankAddr && signins.length ? (
+        <button
+          data-weight="medium"
+          className={`lb-icon-btn sm lb-key-btn${panel === "signins" ? " is-on" : ""}`}
+          aria-label={signins.length === 1 ? `Sign in as ${signins[0] || "your saved account"}` : `Sign in: ${signins.length} saved accounts`}
+          onClick={() => (signins.length === 1 ? signIn(signins[0]) : setPanel(panel === "signins" ? null : "signins"))}
+        >
+          <KeyRound size={14} />
+        </button>
+      ) : null}
       {!editing && tab && !blankAddr && lay.showBookmark ? (
         <button data-weight="medium" className={`lb-icon-btn sm${view.bookmarked ? " is-on" : ""}`} aria-label={view.bookmarked ? "Remove bookmark" : "Bookmark"} onClick={() => combo("ctrl+d")}>
           <Star size={14} fill={view.bookmarked ? "currentColor" : "none"} />
@@ -1420,6 +1455,34 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           />
         </div>
       ) : null}
+      {shown === "signins" ? (
+        <div className="lb-panel-body lb-signins">
+          <p className="lb-dim">Saved sign-ins for {hostOf(url) || "this site"}. Pick one and Lens fills it in; nothing is sent.</p>
+          <ul className="lb-signin-list">
+            {signins.map((u) => (
+              <li key={u} className="lb-signin-row">
+                <button data-weight="medium" className="lb-signin" onClick={() => { signIn(u); setPanel(null); }}>
+                  <KeyRound size={14} aria-hidden />
+                  <span>{u || "No username"}</span>
+                </button>
+                {forget === u ? (
+                  <button
+                    data-weight="medium"
+                    className="lb-btn lb-signin-forget"
+                    onClick={() => { setForget(null); if (live) void passwordsRemove(u).then(() => passwordsFor()).then((n) => { setSignins(n); flash(`Lens forgot ${u || "that sign-in"}`); if (!n.length) setPanel(null); }).catch(oops("forget that sign-in")); }}
+                  >
+                    Forget
+                  </button>
+                ) : (
+                  <button data-weight="light" className="lb-icon-btn sm" aria-label={`Forget ${u || "this sign-in"}`} onClick={() => setForget(u)}>
+                    <X size={13} />
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {shown === "downloads" ? (
         <div className="lb-panel-body">
           <DownloadsPanel items={downloads} live={live} now={initial?.now} onChange={setDownloads} onRetry={(u) => void go(u, true)} onError={flash} />
@@ -1441,7 +1504,12 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       ) : null}
     </>
   ) : null;
-  const panelHead = (
+  const panelHead = shown === "signins" ? (
+    <div className="lb-panel-head">
+      <span className="lb-panel-title"><KeyRound size={13} aria-hidden /> Sign in</span>
+      <button data-weight="medium" className="lb-icon-btn sm lb-push" aria-label="Close sign-ins" onClick={() => setPanel(null)}><X size={13} /></button>
+    </div>
+  ) : (
     <div className={`lb-panel-head${panelTabs.length > 4 ? " is-tight" : ""}`} role="tablist" aria-label="Library">
       {panelTabs.map(([id, label, Icon]) => (
         <button data-weight="light" key={id} role="tab" aria-selected={shown === id} aria-label={label} className={`lb-ptab${shown === id ? " is-on" : ""}`} onClick={() => setPanel(id)}>
@@ -1902,7 +1970,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           live={live}
           buttons={frameOf(appearance) === "unified" ? winButtons : null}
           onPreview={setSetupLook}
-          onFinish={(next, from) => {
+          onFinish={(next, from, pwFile) => {
             setSetupLook(null);
             setSetupDismissed(true);
             setView({ ...view, state: { ...s, settings: next } });
@@ -1910,6 +1978,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
             void settingsSet(next)
               .then(setView)
               .then(() => (from ? importRun(from.browser, from.profile, { bookmarks: true, history: true, tabs: true, spaces: true }).then(() => { flash(`Imported from ${from.label}. Remove it any time in Import.`); return browserState().then(setView); }) : undefined))
+              .then(() => (pwFile ? passwordsImport(pwFile.path).then((r) => flash(`${r.total.toLocaleString()} ${r.total === 1 ? "password" : "passwords"} saved`)) : undefined))
               .catch(oops("finish setting up Lens Browser"));
           }}
         />

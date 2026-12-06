@@ -9,7 +9,6 @@ import { PREF_DEFAULTS, pref, type BrowserSettings, type BrowserView } from "../
 import { CLEAR_RANGES, PANES, cleanExt, customEngine, matches, paneFor, rangeStart, startupUrl, type PaneId } from "../browser/settings/panes";
 import { PasswordsImport, SPACE_COLOURS, SettingsPage } from "../browser/settings/SettingsPage";
 import { SettingsNav } from "../browser/settings/SettingsNav";
-import { csvRows, csvSource, summarisePasswordsCsv } from "../browser/settings/passwordsCsv";
 
 const root = join(import.meta.dir, "..", "..");
 const read = (p: string) => readFileSync(join(root, p), "utf8");
@@ -220,33 +219,29 @@ describe("profile", () => {
 });
 
 describe("passwords from a file", () => {
-  const chrome = "name,url,username,password,note\r\nexample.com,https://example.com/login,sam,hunter2,\r\nwww.example.com,https://www.example.com/,sam2,\"p,w\"\"x\",\nnews,https://news.example/,sam,pw,\"a\nnote\"\napp,android://abc@com.app/,sam,pw,\nnopass,https://empty.example/,sam,,\n";
-  test("reads quoted fields, doubled quotes, commas and line breaks inside quotes", () => {
-    const rows = csvRows(chrome);
-    expect(rows).toHaveLength(6);
-    expect(rows[2][3]).toBe('p,w"x');
-    expect(rows[3][4]).toBe("a\nnote");
-  });
-
-  test("counts passwords and sites, and skips rows with no web address or no password", () => {
-    expect(summarisePasswordsCsv(chrome)).toEqual({ ok: true, source: "chrome", count: 4, sites: 3, skipped: 1 });
-  });
-
-  test("knows Firefox and Safari files, and refuses a file that isn't one", () => {
-    expect(csvSource(["url", "username", "password", "httpRealm", "formActionOrigin", "guid"])).toBe("firefox");
-    expect(csvSource(["Title", "URL", "Username", "Password", "Notes", "OTPAuth"])).toBe("safari");
-    expect(summarisePasswordsCsv("a,b\n1,2").ok).toBe(false);
-    expect(summarisePasswordsCsv("").ok).toBe(false);
-  });
-
-  test("only counts come back: never a password, a user name or a note", () => {
-    const r = JSON.stringify(summarisePasswordsCsv(chrome));
-    for (const secret of ["hunter2", "sam", "p,w", "note"]) expect(r).not.toContain(secret);
-    const html = renderToStaticMarkup(<PasswordsImport seed={{ ok: true, source: "chrome", count: 4, sites: 3, skipped: 1 }} />);
-    expect(html).toContain("4 passwords");
+  test("Settings shows counts and where they are kept, never a value", () => {
+    const html = renderToStaticMarkup(<PasswordsImport live={false} seed={{ saved: { total: 4, sites: 3, file: "C:\\x\\passwords.bin" }, imported: { source: "Bitwarden", added: 4, updated: 0, skipped: 1, total: 4, sites: 3 } }} />);
+    expect(html).toContain("4 passwords added");
     expect(html).toContain("3 sites");
+    expect(html).toContain("Bitwarden");
     expect(html).toContain("Delete the file");
-    const src = read("src/browser/settings/passwordsCsv.ts") + read("src/browser/settings/SettingsPage.tsx");
-    expect(src).not.toMatch(/console\.(log|info|debug|warn|error)/);
+  });
+
+  test("the file is read and sealed by the backend: no password reaches the frame", () => {
+    const api = read("src/browser/api.ts");
+    expect(api).toContain('invoke<string | null>("browser_passwords_pick")');
+    expect(api).not.toMatch(/invoke<[^>]*password: string/i);
+    const ui = read("src/browser/settings/SettingsPage.tsx") + read("src/browser/BrowserSetup.tsx") + read("src/browser/BrowserSurface.tsx");
+    expect(ui).not.toMatch(/\.text\(\)\s*\.then\(.*[Cc]sv/);
+    expect(ui).not.toMatch(/console\.(log|info|debug|warn|error)\([^)]*pass/i);
+    const lib = read("src-tauri/src/lib.rs");
+    for (const c of ["pick", "import", "preview", "summary", "for", "fill", "remove", "clear"]) expect(lib).toContain(`commands::browser::browser_passwords_${c},`);
+  });
+
+  test("filling is not a page-agent op, so Lens's AI still can't type a password", () => {
+    const agent = read("src-tauri/src/browser/page_agent.js");
+    expect(agent).toContain("Lens never types passwords");
+    expect(agent).not.toMatch(/fillLogin|fill_login|passwordsFill/);
+    expect(read("src-tauri/src/browser/passwords.rs")).toContain("pub fn fill_script");
   });
 });

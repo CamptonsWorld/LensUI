@@ -5,6 +5,7 @@
 //! "hide the native desktop icons" switch (win_taskbar::set_desktop_icons_hidden), which Lens
 //! restores on exit like before.
 
+use crate::app::fastwin::FastWin as _;
 use crate::*;
 use serde::{Deserialize, Serialize};
 use tauri::WebviewWindow;
@@ -116,11 +117,11 @@ pub(crate) fn clear_of(area: Rect, tab: (i32, i32), at: (i32, i32), block: Rect,
 /// The Dock's pill on screen (physical px) while the Dock is shown, for `clear_of`.
 fn dock_pill_on_screen(app: &AppHandle) -> Option<Rect> {
     let dock = app.get_webview_window("dock")?;
-    if !dock.is_visible().unwrap_or(false) {
+    if !dock.fast_is_visible().unwrap_or(false) {
         return None;
     }
-    let p = dock.outer_position().ok()?;
-    let s = dock.scale_factor().unwrap_or(1.0);
+    let p = dock.fast_outer_position().ok()?;
+    let s = dock.fast_scale_factor().unwrap_or(1.0);
     let (x, y, w, h) = crate::win_previews::pill_rect_css();
     if w <= 0 || h <= 0 {
         return None;
@@ -288,7 +289,7 @@ pub(crate) fn settle_path(from: (i32, i32), to: (i32, i32), steps: u32) -> Vec<(
 }
 
 fn collapsed_size(win: &WebviewWindow, scale: f64) -> bool {
-    win.outer_size().map(|s| (s.width as f64) <= (TAB_W + 40.0) * scale).unwrap_or(false)
+    win.fast_outer_size().map(|s| (s.width as f64) <= (TAB_W + 40.0) * scale).unwrap_or(false)
 }
 
 /// One step of a drag from the page: "start", "move", "end" or "cancel".
@@ -310,7 +311,7 @@ pub(crate) fn drag(app: &AppHandle, phase: &str, grab: Option<(f64, f64)>) -> Op
                 ),
                 None => {
                     let cursor = crate::win_traffic::get_cursor_pos()?;
-                    let p = win.outer_position().ok()?;
+                    let p = win.fast_outer_position().ok()?;
                     (cursor.0 - p.x, cursor.1 - p.y)
                 }
             };
@@ -341,7 +342,7 @@ fn finish_drag(app: &AppHandle, win: &WebviewWindow) -> Option<DesktopFolderLayo
     DRAG.lock().unwrap_or_else(|e| e.into_inner()).take()?;
     let (area, scale) = work_area(app)?;
     let tab = ((TAB_W * scale) as i32, (TAB_H * scale) as i32);
-    let from = win.outer_position().map(|p| (p.x, p.y)).unwrap_or((area.0, area.1));
+    let from = win.fast_outer_position().map(|p| (p.x, p.y)).unwrap_or((area.0, area.1));
     let mut pos = pos_from_origin(area, tab, from.0, from.1, (SIDE_SNAP * scale) as i32, (SNAP * scale) as i32);
     let mut to = tab_origin(area, tab, pos);
     // Never under the Dock, where it couldn't be clicked.
@@ -436,10 +437,10 @@ fn alt_down() -> bool {
 
 /// One watcher pass for the peek. `cursor` is the pointer in physical px.
 pub(crate) fn peek_tick(app: &AppHandle, win: &WebviewWindow, cursor: Option<(i32, i32)>, visible: bool) {
-    let (Ok(p), Ok(s)) = (win.outer_position(), win.outer_size()) else {
+    let (Ok(p), Ok(s)) = (win.fast_outer_position(), win.fast_outer_size()) else {
         return;
     };
-    let scale = win.scale_factor().unwrap_or(1.0);
+    let scale = win.fast_scale_factor().unwrap_or(1.0);
     let collapsed = visible && !dragging() && (s.width as f64) <= (TAB_W + 40.0) * scale;
     let over = cursor.is_some_and(|(cx, cy)| {
         cx >= p.x && cy >= p.y && cx < p.x + s.width as i32 && cy < p.y + s.height as i32

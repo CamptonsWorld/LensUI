@@ -15,6 +15,7 @@
 pub mod plan;
 pub mod win;
 
+use crate::app::fastwin::FastWin as _;
 use plan::{Display, Journal, Rect};
 use serde::Serialize;
 use std::collections::HashMap;
@@ -90,7 +91,7 @@ struct Bars {
 }
 
 fn monitor_rects(app: &AppHandle) -> Vec<(Rect, Rect, f64)> {
-    app.available_monitors()
+    crate::app::fastwin::monitors(app)
         .unwrap_or_default()
         .iter()
         .map(|m| {
@@ -123,17 +124,17 @@ impl Bars {
                 self.seen.remove(label);
                 continue;
             }
-            if !w.is_visible().unwrap_or(false) {
+            if !w.fast_is_visible().unwrap_or(false) {
                 continue; // keep its last shown place
             }
-            let Ok(p) = w.outer_position() else { continue };
+            let Ok(p) = w.fast_outer_position() else { continue };
             let rect = if is_dock {
                 let pill = if label == "dock" { crate::win_previews::pill_rect_css() } else { crate::app::extra_docks::trusted_pill(&w, label) };
-                let s = w.scale_factor().unwrap_or(1.0);
+                let s = w.fast_scale_factor().unwrap_or(1.0);
                 let f = |v: i32| (v as f64 * s).round() as i32;
                 (p.x + f(pill.0), p.y + f(pill.1), f(pill.2), f(pill.3))
             } else {
-                let Ok(sz) = w.outer_size() else { continue };
+                let Ok(sz) = w.fast_outer_size() else { continue };
                 (p.x, p.y, sz.width as i32, sz.height as i32)
             };
             if on_a_monitor(rect, monitors) {

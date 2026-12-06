@@ -13,6 +13,7 @@ export interface PageStatus {
   ready?: string;
   error?: string;
   hasVideo?: boolean;
+  hasLogin?: boolean;
   url?: string;
 }
 
@@ -23,9 +24,11 @@ export interface NavState {
   /** Chromium net error code ("ERR_NAME_NOT_RESOLVED"), or "" when the page loaded. */
   error: string;
   hasVideo: boolean;
+  /** The page shows a password box (the key button appears when Lens has a sign-in for it). */
+  hasLogin: boolean;
 }
 
-export const IDLE_NAV: NavState = { canBack: false, canForward: false, loading: false, error: "", hasVideo: false };
+export const IDLE_NAV: NavState = { canBack: false, canForward: false, loading: false, error: "", hasVideo: false, hasLogin: false };
 
 export function navFromStatus(s: PageStatus | null | undefined): NavState {
   if (!s) return IDLE_NAV;
@@ -36,6 +39,7 @@ export function navFromStatus(s: PageStatus | null | undefined): NavState {
     loading: !error && !!s.ready && s.ready !== "complete",
     error,
     hasVideo: !!s.hasVideo,
+    hasLogin: !!s.hasLogin,
   };
 }
 

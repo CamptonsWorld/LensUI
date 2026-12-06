@@ -2840,7 +2840,7 @@
    "id": "setting.ai.connectionscard.browser-extension",
    "kind": "setting",
    "title": "Browser extension",
-   "text": "Adds a Lens right-click menu and side panel to your browser.",
+   "text": "Connect your browser for a Lens right-click menu and side panel.",
    "path": [
     "Settings",
     "Lens Magic",
@@ -14919,7 +14919,7 @@
    "id": "doc.reporting.0",
    "kind": "doc",
    "title": "Reporting a problem, sharing an idea, exporting logs",
-   "text": "Where: Settings › Help & Feedback › Report a problem or share an idea. Also: the tray menu (\"Report a problem…\"), /report and /feedback in Command, and the \"Report a problem\" button on the card a crashed window shows. On the website, every footer has Report a bug and Suggest an idea, and the home page ends with the same links under the founder's note. What kind: a switch at the top picks Something's wrong (label bug ), An idea (label enhancement ) or Feedback (label feedback ). The kind changes the question, the heading in the report, the issue label and the attachment defaults: an idea or feedback attaches only the versions. report::kind info maps it; anything unknown is a problem report. What the person fills in: what happened, the idea or the feedback (required, a few words) and, for a problem, optionally the steps. What can be attached (each a switch, defaults in brackets): Attachmen",
+   "text": "Where: Settings › Help & Feedback › Report a problem or share an idea, one press away from any Settings page through the bug button at the top right (beside the Guide's ?). Also: the tray menu (\"Report a problem…\"), /report and /feedback in Command, and the \"Report a problem\" button on the card a crashed window shows. On the website, the feedback page (in the nav, and every footer's Report a bug and Suggest an idea) writes the same report in the browser, looks for a matching issue when asked, and shows what's being fixed. What kind: a switch at the top picks Something's wrong (label bug ), An idea (label enhancement ) or Feedback (label feedback ). The kind changes the question, the heading in the report, the issue label and the attachment defaults: an idea or feedback attaches only the versions. report::kind info maps it; anything unknown is a problem report. What the person fills in: w",
    "path": [
     "Docs",
     "Reporting a problem, sharing an idea, exporting logs"
@@ -14962,6 +14962,23 @@
     "surface": "doc",
     "doc": "docs/REPORTING.md",
     "heading": "About Lens"
+   },
+   "source": "docs/REPORTING.md"
+  },
+  {
+   "id": "doc.reporting.3",
+   "kind": "doc",
+   "title": "Reporting a problem, sharing an idea, exporting logs: The feedback hub (website, triage, daily dashboard)",
+   "text": "How reports are sorted and shown once they're on GitHub. Plan and waves: plans/feedback-hub.md. - Feedback page ( feedback.html , tools/site/content/feedback.mjs , docs/site/js/feedback.js ): Bug or Idea, one box, and Send on GitHub (a prefilled issue; nothing is sent before). \"What gets sent\" shows the exact text. \"Lately\" below lists what's being fixed and fixed this week; it's a build-time snapshot that refreshes from GitHub's public API on load. - Claude's verdict : Claude labels every new report approved or declined with a one-line reason, and tells the sender. Campton agrees or overrules in Mission Control › Feedback ( docs/MISSION CONTROL.md ). - Areas ( .github/feedback/areas.json ): one list for the three issue forms' Area dropdown, the site's menu and the area:<id labels. src/ tests /feedbackHub.test.ts fails if a form drifts. - Triage ( .github/workflows/feedback-triage.yml ):",
+   "path": [
+    "Docs",
+    "Reporting a problem, sharing an idea, exporting logs",
+    "The feedback hub (website, triage, daily dashboard)"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/REPORTING.md",
+    "heading": "The feedback hub (website, triage, daily dashboard)"
    },
    "source": "docs/REPORTING.md"
   },
@@ -18919,6 +18936,714 @@
    "source": "docs/pet.md"
   },
   {
+   "id": "feature.dock",
+   "kind": "feature",
+   "title": "Dock",
+   "text": "Your pinned and running apps along one edge, one per display, in 9 styles and 24 finishes. Always on. Its gear opens Settings joined to the Dock.",
+   "path": [
+    "Lens",
+    "Dock"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "dock"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.topbar",
+   "kind": "feature",
+   "title": "Top Bar",
+   "text": "The Lens orb, the clock, your modules and the notifications bell across the top. Always on (you can hide it in Settings › Dock & Bar).",
+   "path": [
+    "Lens",
+    "Top Bar"
+   ],
+   "target": {
+    "surface": "topbar",
+    "anchor": "topbar"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.orb",
+   "kind": "feature",
+   "title": "Lens orb",
+   "text": "Click it for Lens Browser, right-click it for the Lens menu. Far left of the Top Bar.",
+   "path": [
+    "Lens",
+    "Lens orb"
+   ],
+   "target": {
+    "surface": "topbar",
+    "anchor": "topbar.orb"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.dashboard",
+   "kind": "feature",
+   "title": "Dashboard",
+   "text": "A full-screen home with Ask Lens, the time, your widgets, every app and the Lens Store. Type /dashboard in Lens Command. Or turn on Orb opens Home in Settings, then click the Lens orb.",
+   "path": [
+    "Lens",
+    "Dashboard"
+   ],
+   "target": {
+    "surface": "dashboard",
+    "anchor": "dashboard.ask"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.lensmenu",
+   "kind": "feature",
+   "title": "Lens menu",
+   "text": "About Lens, Settings, Lens Store, Force quit, Sleep, Restart, Shut down, Lock and Sign out. Right-click the Lens orb.",
+   "path": [
+    "Lens",
+    "Lens menu"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/DASHBOARD.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.quicksettings",
+   "kind": "feature",
+   "title": "Quick settings",
+   "text": "Wi-Fi, Bluetooth, volume, brightness and night light in one pop-out. Rest the pointer on Volume or the gear in the Top Bar, or click them.",
+   "path": [
+    "Lens",
+    "Quick settings"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "quick"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.notifications",
+   "kind": "feature",
+   "title": "Notifications",
+   "text": "Lens's notification centre and Do not disturb. The bell in the Top Bar.",
+   "path": [
+    "Lens",
+    "Notifications"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "focus"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.settings",
+   "kind": "feature",
+   "title": "Settings",
+   "text": "Every Lens option in one window, grouped in pages on the left, with a search box. The Dock's gear, the Lens menu, or the Top Bar gear.",
+   "path": [
+    "Lens",
+    "Settings"
+   ],
+   "target": {
+    "surface": "settings",
+    "anchor": "settings.help"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.windows-settings",
+   "kind": "feature",
+   "title": "Windows settings pages",
+   "text": "Display, sound, network, power, apps, time, accessibility, gaming and tasks, the Windows options you use most, inside Settings. Settings, the System group.",
+   "path": [
+    "Lens",
+    "Windows settings pages"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "display"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.guide",
+   "kind": "feature",
+   "title": "Guide",
+   "text": "Ask how to do anything. Show me opens the place and points at the control; lessons and tours walk you through. The ? at the top of Settings.",
+   "path": [
+    "Lens",
+    "Guide"
+   ],
+   "target": {
+    "surface": "guide",
+    "anchor": "guide"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.palette",
+   "kind": "feature",
+   "title": "Palette",
+   "text": "Search that finds apps first, then files, settings and actions. Alt+Space.",
+   "path": [
+    "Lens",
+    "Palette"
+   ],
+   "target": {
+    "surface": "palette",
+    "anchor": "palette"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.launcher",
+   "kind": "feature",
+   "title": "Launcher, Overview",
+   "text": "A Win-key launcher and an Alt+Tab overview of your windows. Turn them on in Settings › Windows & Keys.",
+   "path": [
+    "Lens",
+    "Launcher, Overview"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/features/windows-styling.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.command",
+   "kind": "feature",
+   "title": "Lens Command",
+   "text": "Type what you want done: open apps, change settings, /report, /feedback, /backdrop, /wallpaper, /dashboard. Ctrl+Alt+Space (turn it on in Settings › Windows & Keys).",
+   "path": [
+    "Lens",
+    "Lens Command"
+   ],
+   "target": {
+    "surface": "command",
+    "anchor": "command"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.shelf",
+   "kind": "feature",
+   "title": "Shelf",
+   "text": "Clipboard history and a drop shelf on the screen edge. Inside Lens Command, or the tab on the screen edge.",
+   "path": [
+    "Lens",
+    "Shelf"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/SHELF.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.lensmagic",
+   "kind": "feature",
+   "title": "Lens Magic",
+   "text": "Ask Lens anything, run routines and skills, and make your desktop with any model, local by default. Ask Lens on the Dashboard, the Lens menu, its shortcut, or Lens Browser.",
+   "path": [
+    "Lens",
+    "Lens Magic"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.magicmenu",
+   "kind": "feature",
+   "title": "Magic menu",
+   "text": "Lens Magic for whatever is under the pointer. Ctrl+Alt+Q.",
+   "path": [
+    "Lens",
+    "Magic menu"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/MAGIC.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.selectionbar",
+   "kind": "feature",
+   "title": "Selection bar, Magic Search",
+   "text": "Actions on text you select: explain, rewrite, search. Off by default: Settings › Lens Magic › Selection bar.",
+   "path": [
+    "Lens",
+    "Selection bar, Magic Search"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/MAGIC.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.magicstart",
+   "kind": "feature",
+   "title": "Magic Start",
+   "text": "A Start button that opens Lens Magic first. Off by default: Settings › Lens Magic.",
+   "path": [
+    "Lens",
+    "Magic Start"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/LENS_MAGIC.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.voice",
+   "kind": "feature",
+   "title": "Voice",
+   "text": "Local dictation and voice commands; push-to-talk on Right Ctrl. Off by default: Settings › Lens Magic › Voice.",
+   "path": [
+    "Lens",
+    "Voice"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/VOICE.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.snip",
+   "kind": "feature",
+   "title": "Lens Snip",
+   "text": "Snip any part of the screen, mark it up, copy or save it; can replace Snipping Tool. Ctrl+Alt+X, or a one-key snip you pick (Home, End, Print Screen).",
+   "path": [
+    "Lens",
+    "Lens Snip"
+   ],
+   "target": {
+    "surface": "settings",
+    "anchor": "snip-card"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.browser",
+   "kind": "feature",
+   "title": "Lens Browser",
+   "text": "A calm browser that's part of your desktop: Lens home, mini player, site buttons, and Ask Lens about any page. The first Dock pin, the Start menu or the desktop shortcut.",
+   "path": [
+    "Lens",
+    "Lens Browser"
+   ],
+   "target": {
+    "surface": "browser",
+    "anchor": "browser"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.widgets",
+   "kind": "feature",
+   "title": "Widgets",
+   "text": "A widget drawer, plus desk widgets such as the calendar clock at the top left. Ctrl+Alt+W, or the Dashboard's Widgets.",
+   "path": [
+    "Lens",
+    "Widgets"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/features/desktop-widgets.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.desktop",
+   "kind": "feature",
+   "title": "Desktop drawer, Organise",
+   "text": "Your desktop items by type or group, and a one-tap tidy with a preview and Undo. The tab on the desktop.",
+   "path": [
+    "Lens",
+    "Desktop drawer, Organise"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "sessions"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.deskrow",
+   "kind": "feature",
+   "title": "Desktop row",
+   "text": "Your desktop as one row at the top left: Folders, Apps, Images, Documents, Other. No file moves. Off by default: setup › Make your desktop, the Desktop drawer, or Organise.",
+   "path": [
+    "Lens",
+    "Desktop row"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/features/desktop-organise.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.themes",
+   "kind": "feature",
+   "title": "Themes",
+   "text": "21 theme packs, theme looks, accents and a day and night schedule. Settings › Appearance.",
+   "path": [
+    "Lens",
+    "Themes"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "theme"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.backdrop",
+   "kind": "feature",
+   "title": "Backdrop Lab",
+   "text": "The one animated desktop, with presets you can tune. Settings › Appearance › Creator, or /backdrop.",
+   "path": [
+    "Lens",
+    "Backdrop Lab"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/BACKDROP_LAB.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.wallpaper",
+   "kind": "feature",
+   "title": "Wallpaper",
+   "text": "Pictures on every screen, and a switcher. Settings › Appearance › Customise, or /wallpaper.",
+   "path": [
+    "Lens",
+    "Wallpaper"
+   ],
+   "target": {
+    "surface": "wallpaper",
+    "anchor": "wallpaper"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.pointers",
+   "kind": "feature",
+   "title": "Pointers",
+   "text": "Cursor sets and a pointer spotlight (Ctrl+Shift+F8). Settings › Appearance › Mouse pointer.",
+   "path": [
+    "Lens",
+    "Pointers"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/CURSORS.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.windowstyling",
+   "kind": "feature",
+   "title": "Window styling",
+   "text": "Window buttons, focus dim, borders and per-app rules; hold the green button to size a window. Settings › Windows & Keys › Window styling.",
+   "path": [
+    "Lens",
+    "Window styling"
+   ],
+   "target": {
+    "surface": "settings",
+    "anchor": "window-apps-card"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.windows",
+   "kind": "feature",
+   "title": "Tiling, workspaces, Alt+drag, hot corners, summon keys",
+   "text": "Snap, tile and move windows, switch workspaces, and summon apps by key. Settings › Windows & Keys.",
+   "path": [
+    "Lens",
+    "Tiling, workspaces, Alt+drag, hot corners, summon keys"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "system"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.music",
+   "kind": "feature",
+   "title": "Lens Music",
+   "text": "Now playing, lyrics, Spotify and an equaliser. Settings › Music, or the now playing window.",
+   "path": [
+    "Lens",
+    "Lens Music"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "music"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.chat",
+   "kind": "feature",
+   "title": "Lens Chat",
+   "text": "Talk to people and to your own named characters, each with a face and personality. Launcher › Lens Chat.",
+   "path": [
+    "Lens",
+    "Lens Chat"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/LENS_CHAT_AGENTS.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.feeds",
+   "kind": "feature",
+   "title": "Feeds",
+   "text": "The sites and channels you follow, in one calm reader. Launcher › Feeds, or the Dashboard.",
+   "path": [
+    "Lens",
+    "Feeds"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/FEEDS.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.mobile",
+   "kind": "feature",
+   "title": "Lens Mobile",
+   "text": "Your PC from your phone by QR: live desktop, chat with Lens, and a remote. Settings › Lens Mobile.",
+   "path": [
+    "Lens",
+    "Lens Mobile"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "mobile"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.gestures",
+   "kind": "feature",
+   "title": "Camera gestures",
+   "text": "Open palm wakes, swipe for desktops, pinch to play, pinch and slide for volume, point to ask Lens. Off by default: Settings › Lens Mobile › Camera gestures.",
+   "path": [
+    "Lens",
+    "Camera gestures"
+   ],
+   "target": {
+    "surface": "settings",
+    "anchor": "mobile.gestures"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.arcade",
+   "kind": "feature",
+   "title": "Lens Arcade",
+   "text": "Three small games. Settings › Lens Mobile, or Lens Apps › Games.",
+   "path": [
+    "Lens",
+    "Lens Arcade"
+   ],
+   "target": {
+    "surface": "settings",
+    "anchor": "mobile.arcade"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.pets",
+   "kind": "feature",
+   "title": "Desktop pet",
+   "text": "A pixel pet on your desktop that shows what Lens Magic is doing; make your own in the Pet maker. Settings › Pets; click the pet for its menu.",
+   "path": [
+    "Lens",
+    "Desktop pet"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "pets"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.store",
+   "kind": "feature",
+   "title": "Lens Apps",
+   "text": "The Lens Store: apps for your PC, plugins for Lens, games, wallpapers, themes and your library. Settings › Lens Apps, the Dashboard's Store, or Lens Browser.",
+   "path": [
+    "Lens",
+    "Lens Apps"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "store"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.cleaner",
+   "kind": "feature",
+   "title": "Lens Cleaner",
+   "text": "Free up space: moves clutter to the Recycle Bin, never deletes outright. Settings › Storage.",
+   "path": [
+    "Lens",
+    "Lens Cleaner"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "storage"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.coreapps",
+   "kind": "feature",
+   "title": "Core apps",
+   "text": "Monitor, Startup, Timer, Calculator, Color, Notes, Power, Network and Clipboard, built in. Lens Command, the Dashboard's Apps, or voice.",
+   "path": [
+    "Lens",
+    "Core apps"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/CORE_APPS.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.updates",
+   "kind": "feature",
+   "title": "Updates",
+   "text": "Restart to update when a new build is ready, and pick your update channel. The Update pill in the Top Bar, or Settings › Update.",
+   "path": [
+    "Lens",
+    "Updates"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "update"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.help",
+   "kind": "feature",
+   "title": "Help & Feedback",
+   "text": "Report a bug, send feedback, export logs and remove all Lens changes. Settings › Help & Feedback, or /report in Lens Command.",
+   "path": [
+    "Lens",
+    "Help & Feedback"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "about"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.setup",
+   "kind": "feature",
+   "title": "Setup",
+   "text": "The first run: Make your desktop, one idea per screen, Skip always there. The first time Lens starts, or Settings › Help & Feedback › Setup.",
+   "path": [
+    "Lens",
+    "Setup"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/SETUP.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.testerhub",
+   "kind": "feature",
+   "title": "Tester Hub",
+   "text": "What's new, a test checklist, a session log and a report with personal details removed. The tray, or Settings › Help & Feedback.",
+   "path": [
+    "Lens",
+    "Tester Hub"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/TESTER_HUB.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "lesson.dashboard-tour",
+   "kind": "lesson",
+   "title": "A tour of your Dashboard",
+   "text": "Ask Lens, widgets, apps and the Lens Store. Ask Lens anything. Your widgets. Your apps. Everything on one rail. Lens Browser and Settings",
+   "path": [
+    "Guide",
+    "Tours",
+    "A tour of your Dashboard"
+   ],
+   "target": {
+    "surface": "lesson",
+    "lesson": "dashboard-tour"
+   },
+   "source": "guide/00-dashboard-tour.md"
+  },
+  {
+   "id": "lesson.desktop-tour",
+   "kind": "lesson",
+   "title": "A tour of your desktop",
+   "text": "The Lens orb, Quick settings, the Dock and Settings. The Lens orb. Quick settings. Your Dock. Search from the Dock. Settings",
+   "path": [
+    "Guide",
+    "Tours",
+    "A tour of your desktop"
+   ],
+   "target": {
+    "surface": "lesson",
+    "lesson": "desktop-tour"
+   },
+   "source": "guide/00-desktop-tour.md"
+  },
+  {
+   "id": "lesson.settings-tour",
+   "kind": "lesson",
+   "title": "A tour of Settings",
+   "text": "Where the main pages are, and how to ask the Guide. Quick settings first. Make it yours. The Dock and Top Bar. Lens Magic. Ask the Guide",
+   "path": [
+    "Guide",
+    "Tours",
+    "A tour of Settings"
+   ],
+   "target": {
+    "surface": "lesson",
+    "lesson": "settings-tour"
+   },
+   "source": "guide/00-settings-tour.md"
+  },
+  {
    "id": "lesson.first-five-minutes",
    "kind": "lesson",
    "title": "First 5 minutes with Lens",
@@ -19129,6 +19854,135 @@
  ],
  "lessons": [
   {
+   "id": "dashboard-tour",
+   "title": "A tour of your Dashboard",
+   "summary": "Ask Lens, widgets, apps and the Lens Store.",
+   "minutes": 1,
+   "order": 99,
+   "requires": null,
+   "requiresNote": null,
+   "tour": "dashboard",
+   "steps": [
+    {
+     "n": 1,
+     "title": "Ask Lens anything",
+     "text": "Type a question or a job, like \"tidy my desktop\" or \"what's using my space?\". Lens answers here or opens the right place.",
+     "anchor": "dashboard.ask"
+    },
+    {
+     "n": 2,
+     "title": "Your widgets",
+     "text": "Today, now playing, the clock, notes and more. Add widgets brings in others from the Lens Store.",
+     "anchor": "dashboard.widgets"
+    },
+    {
+     "n": 3,
+     "title": "Your apps",
+     "text": "The apps you open most, with their own icons. All apps shows the rest, and Find an app searches them.",
+     "anchor": "dashboard.apps"
+    },
+    {
+     "n": 4,
+     "title": "Everything on one rail",
+     "text": "Home, Apps, Widgets and the Lens Store. The store has apps, plugins, games, wallpapers and themes.",
+     "anchor": "dashboard.rail"
+    },
+    {
+     "n": 5,
+     "title": "Lens Browser and Settings",
+     "text": "Both sit at the foot of the rail, one click away from anywhere here.",
+     "anchor": "dashboard.foot"
+    }
+   ],
+   "source": "guide/00-dashboard-tour.md"
+  },
+  {
+   "id": "desktop-tour",
+   "title": "A tour of your desktop",
+   "summary": "The Lens orb, Quick settings, the Dock and Settings.",
+   "minutes": 1,
+   "order": 99,
+   "requires": null,
+   "requiresNote": null,
+   "tour": "desktop",
+   "steps": [
+    {
+     "n": 1,
+     "title": "The Lens orb",
+     "text": "Click it for Lens Browser. Right-click it for the Lens menu: Settings, the Lens Store, Sleep, Restart and more.",
+     "anchor": "topbar.orb"
+    },
+    {
+     "n": 2,
+     "title": "Quick settings",
+     "text": "Notifications, Wi-Fi and volume. Rest the pointer on Volume or the gear and Quick settings opens.",
+     "anchor": "topbar.quick"
+    },
+    {
+     "n": 3,
+     "title": "Your Dock",
+     "text": "Your apps, pinned and running. Right-click an app for more, and drag to reorder.",
+     "anchor": "dock"
+    },
+    {
+     "n": 4,
+     "title": "Search from the Dock",
+     "text": "Type an app, a file or a question. Alt+Space opens the same search from anywhere.",
+     "anchor": "dock.search"
+    },
+    {
+     "n": 5,
+     "title": "Settings",
+     "text": "Every option lives here. The ? at the top opens the Guide. Ask it how to do anything.",
+     "anchor": "dock.settings"
+    }
+   ],
+   "source": "guide/00-desktop-tour.md"
+  },
+  {
+   "id": "settings-tour",
+   "title": "A tour of Settings",
+   "summary": "Where the main pages are, and how to ask the Guide.",
+   "minutes": 1,
+   "order": 99,
+   "requires": null,
+   "requiresNote": null,
+   "tour": "settings",
+   "steps": [
+    {
+     "n": 1,
+     "title": "Quick settings first",
+     "text": "Wi-Fi, sound, brightness and the switches you reach for most.",
+     "anchor": "settings.nav.quick"
+    },
+    {
+     "n": 2,
+     "title": "Make it yours",
+     "text": "Themes, accents, wallpaper and the mouse pointer.",
+     "anchor": "settings.nav.appearance"
+    },
+    {
+     "n": 3,
+     "title": "The Dock and Top Bar",
+     "text": "Style, finish, size and what shows in the Top Bar.",
+     "anchor": "settings.nav.dock"
+    },
+    {
+     "n": 4,
+     "title": "Lens Magic",
+     "text": "Pick the AI Lens uses, on this PC or in the cloud.",
+     "anchor": "settings.nav.ai"
+    },
+    {
+     "n": 5,
+     "title": "Ask the Guide",
+     "text": "Ask how to do anything. Show me opens the place and points at the control.",
+     "anchor": "settings.help"
+    }
+   ],
+   "source": "guide/00-settings-tour.md"
+  },
+  {
    "id": "first-five-minutes",
    "title": "First 5 minutes with Lens",
    "summary": "Find your way around: Settings, the dock, the top bar and how to get back to normal Windows.",
@@ -19136,6 +19990,7 @@
    "order": 1,
    "requires": null,
    "requiresNote": null,
+   "tour": null,
    "steps": [
     {
      "n": 1,
@@ -19202,6 +20057,7 @@
    "order": 2,
    "requires": null,
    "requiresNote": null,
+   "tour": null,
    "steps": [
     {
      "n": 1,
@@ -19261,6 +20117,7 @@
    "order": 3,
    "requires": null,
    "requiresNote": null,
+   "tour": null,
    "steps": [
     {
      "n": 1,
@@ -19328,6 +20185,7 @@
    "order": 4,
    "requires": null,
    "requiresNote": null,
+   "tour": null,
    "steps": [
     {
      "n": 1,
@@ -19367,6 +20225,7 @@
    "order": 5,
    "requires": null,
    "requiresNote": null,
+   "tour": null,
    "steps": [
     {
      "n": 1,
@@ -19430,6 +20289,7 @@
    "order": 6,
    "requires": null,
    "requiresNote": null,
+   "tour": null,
    "steps": [
     {
      "n": 1,
@@ -19470,6 +20330,7 @@
    "order": 7,
    "requires": "config.voice exists",
    "requiresNote": "Voice control isn't in this build yet. This lesson unlocks when it lands.",
+   "tour": null,
    "steps": [
     {
      "n": 1,
@@ -19506,6 +20367,7 @@
    "order": 8,
    "requires": null,
    "requiresNote": null,
+   "tour": null,
    "steps": [
     {
      "n": 1,
@@ -19566,6 +20428,7 @@
    "order": 9,
    "requires": null,
    "requiresNote": null,
+   "tour": null,
    "steps": [
     {
      "n": 1,
@@ -19620,6 +20483,7 @@
    "order": 10,
    "requires": null,
    "requiresNote": null,
+   "tour": null,
    "steps": [
     {
      "n": 1,
@@ -19663,6 +20527,7 @@
    "order": 11,
    "requires": null,
    "requiresNote": null,
+   "tour": null,
    "steps": [
     {
      "n": 1,
@@ -19724,6 +20589,7 @@
    "order": 12,
    "requires": null,
    "requiresNote": null,
+   "tour": null,
    "steps": [
     {
      "n": 1,
@@ -19786,6 +20652,7 @@
    "order": 13,
    "requires": "config.mobile exists",
    "requiresNote": "Lens Mobile isn't in this build yet. This lesson unlocks when it lands.",
+   "tour": null,
    "steps": [
     {
      "n": 1,

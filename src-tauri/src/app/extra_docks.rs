@@ -9,6 +9,7 @@
 //! The page reports its pill, open flyout and "menu open" state through the same commands as the
 //! main Dock; they are filed here by window label (see `commands::dock`).
 
+use crate::app::fastwin::FastWin as _;
 use crate::*;
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
@@ -130,8 +131,8 @@ pub(crate) fn label_for(x: i32, y: i32) -> String {
 /// The displays and the key that changes when any of them is added, removed, moved, resized or
 /// rescaled (the watcher re-syncs on a change).
 fn displays(app: &AppHandle) -> (Vec<(Display, tauri::window::Monitor)>, String) {
-    let primary = app.primary_monitor().ok().flatten().map(|m| (m.position().x, m.position().y));
-    let all = app.available_monitors().unwrap_or_default();
+    let primary = crate::app::fastwin::primary_monitor(app).ok().flatten().map(|m| (m.position().x, m.position().y));
+    let all = crate::app::fastwin::monitors(app).unwrap_or_default();
     let mut key = String::new();
     let mut list = all
         .into_iter()
@@ -206,6 +207,7 @@ pub(crate) fn sync(app: &AppHandle, cfg: &LensConfig) {
             wc.label = label.clone();
             match tauri::WebviewWindowBuilder::from_config(&app, &wc).and_then(|b| b.build()) {
                 Ok(win) => {
+                    crate::app::place::keep_frameless(&win);
                     // Built on the main monitor and moved to one with other scaling, Windows
                     // rescales it on the way: place it once more (B-62).
                     crate::app::place::place_window(&win, x, y, w, h);
@@ -319,8 +321,8 @@ pub(crate) fn usable_pill(pill: (i32, i32, i32, i32), win_css: (f64, f64)) -> Op
 /// places something against that Dock (Settings joining it, a flyout, the watcher's "is Settings
 /// on its Dock" test) asks here, so a stale report is refused in one place.
 pub(crate) fn trusted_pill(win: &tauri::WebviewWindow, label: &str) -> (i32, i32, i32, i32) {
-    let scale = win.scale_factor().unwrap_or(1.0);
-    let win_css = win.inner_size().map(|s| (s.width as f64 / scale, s.height as f64 / scale)).unwrap_or((0.0, 0.0));
+    let scale = win.fast_scale_factor().unwrap_or(1.0);
+    let win_css = win.fast_inner_size().map(|s| (s.width as f64 / scale, s.height as f64 / scale)).unwrap_or((0.0, 0.0));
     usable_pill(reports(label).pill, win_css).unwrap_or((0, 0, 0, 0))
 }
 
@@ -479,7 +481,7 @@ pub(crate) fn tick(
     let settings_win = app.get_webview_window("settings");
     let settings_vis = settings_win
         .as_ref()
-        .map(|w| w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false))
+        .map(|w| w.fast_is_visible().unwrap_or(false) && !w.fast_is_minimized().unwrap_or(false))
         .unwrap_or(false);
     let settings_host = if settings_vis {
         crate::app::invoker::settings_host_for(app, &cfg.func.target_monitor)
@@ -500,12 +502,12 @@ pub(crate) fn tick(
             continue;
         }
         let Ok(Some(mon)) = win.current_monitor() else { continue };
-        let Ok(wp) = win.outer_position() else { continue };
+        let Ok(wp) = win.fast_outer_position() else { continue };
         let (mp, ms, scale) = (mon.position(), mon.size(), mon.scale_factor());
         let monr = (mp.x, mp.y, mp.x + ms.width as i32, mp.y + ms.height as i32);
         let rep = reports(&label);
         let st = states.entry(label.clone()).or_default();
-        let win_css = win.inner_size().map(|s| (s.width as f64 / scale, s.height as f64 / scale)).unwrap_or((0.0, 0.0));
+        let win_css = win.fast_inner_size().map(|s| (s.width as f64 / scale, s.height as f64 / scale)).unwrap_or((0.0, 0.0));
         // The pill the page reported, if it fits the window as it is now: hover, "keep" and
         // clicks follow only this.
         let pill = usable_pill(rep.pill, win_css);
@@ -576,7 +578,7 @@ pub(crate) fn tick(
             st.restated_at = now;
             if !vis {
                 #[cfg(windows)]
-                if let Ok(h) = win.hwnd() {
+                if let Ok(h) = win.fast_hwnd() {
                     win_previews::hide_previews_of(h.0 as isize);
                 }
             }
@@ -596,7 +598,7 @@ pub(crate) fn tick(
                 if vis { "shown" } else { "hidden" }
             );
         }
-        if vis && crate::app::loadguard::revealed() && (!win.is_visible().unwrap_or(true) || win.is_minimized().unwrap_or(false)) {
+        if vis && crate::app::loadguard::revealed() && (!win.fast_is_visible().unwrap_or(true) || win.fast_is_minimized().unwrap_or(false)) {
             let _ = win.unminimize();
             crate::app::place::show_window(&win);
         }

@@ -5,6 +5,7 @@
 //! monitor instead. Your apps, your widgets and Ask Lens are always there; the Magic lanes (Inbox,
 //! Feeds, Today…) join them while `magicWaves.dashboard` is on. The window is built on first open,
 //! never at start-up. Nothing here touches the network.
+use crate::app::fastwin::FastWin as _;
 use crate::AppState;
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -214,7 +215,7 @@ fn watch_focus(app: AppHandle, win: tauri::WebviewWindow) {
     use std::sync::atomic::Ordering;
     use std::time::{Duration, Instant};
     let seq = OPEN_SEQ.fetch_add(1, Ordering::SeqCst) + 1;
-    let Ok(ours) = win.hwnd().map(|h| h.0 as isize) else { return };
+    let Ok(ours) = win.fast_hwnd().map(|h| h.0 as isize) else { return };
     std::thread::spawn(move || {
         let opened = Instant::now();
         let mut held = false;
@@ -225,7 +226,7 @@ fn watch_focus(app: AppHandle, win: tauri::WebviewWindow) {
                 return; // a newer open owns the watch
             }
             let Some(w) = app.get_webview_window(LABEL) else { return };
-            if !w.is_visible().unwrap_or(false) {
+            if !w.fast_is_visible().unwrap_or(false) {
                 return;
             }
             let front = foreground_hwnd();
@@ -295,12 +296,12 @@ pub(crate) fn dashboard_blurred(app: AppHandle) -> bool {
     let Some(w) = app.get_webview_window(LABEL) else { return false };
     #[cfg(windows)]
     {
-        let ours = w.hwnd().ok().map(|h| h.0 as isize);
+        let ours = w.fast_hwnd().ok().map(|h| h.0 as isize);
         let front = foreground_hwnd();
         if front.is_none() || front == ours || front.map(is_lens_window).unwrap_or(false) {
             return false;
         }
-        if w.is_visible().unwrap_or(false) {
+        if w.fast_is_visible().unwrap_or(false) {
             eprintln!("[Lens UI] dashboard: hidden (focus moved to {})", front.map(describe).unwrap_or_default());
         }
     }
@@ -321,7 +322,7 @@ fn foreground_hwnd() -> Option<isize> {
 #[tauri::command]
 pub(crate) fn toggle_dashboard(app: AppHandle) -> Result<bool, String> {
     if let Some(w) = app.get_webview_window(LABEL) {
-        if w.is_visible().unwrap_or(false) {
+        if w.fast_is_visible().unwrap_or(false) {
             let _ = w.hide();
             eprintln!("[Lens UI] dashboard: hidden (second press of the button)");
             return Ok(false);
@@ -352,7 +353,7 @@ pub(crate) fn on_flag_changed(app: &AppHandle, was: bool, now: bool) {
 #[tauri::command]
 pub(crate) fn dashboard_hide(app: AppHandle, reason: Option<String>) {
     if let Some(w) = app.get_webview_window(LABEL) {
-        if w.is_visible().unwrap_or(false) {
+        if w.fast_is_visible().unwrap_or(false) {
             eprintln!("[Lens UI] dashboard: hidden ({})", reason.as_deref().unwrap_or("unspecified"));
         }
         let _ = w.hide();
@@ -387,7 +388,7 @@ mod flyout {
         use windows::Win32::UI::WindowsAndMessaging::{SystemParametersInfoW, SPI_GETCLIENTAREAANIMATION, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS};
 
         fn hwnd(win: &tauri::WebviewWindow) -> Option<HWND> {
-            win.hwnd().ok().map(|h| HWND(h.0 as *mut _))
+            crate::app::fastwin::FastWin::fast_hwnd(win).ok().map(|h| HWND(h.0 as *mut _))
         }
 
         fn animations_on() -> bool {
@@ -445,7 +446,7 @@ mod flyout {
                         if super::super::OPEN_SEQ.load(std::sync::atomic::Ordering::SeqCst) > seq {
                             return; // a newer open runs its own flyout
                         }
-                        if !win.is_visible().unwrap_or(false) {
+                        if !crate::app::fastwin::FastWin::fast_is_visible(&win).unwrap_or(false) {
                             break;
                         }
                         let (cw, ch) = clip(eased(i, FRAMES), w, h);

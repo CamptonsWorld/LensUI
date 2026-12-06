@@ -5,6 +5,7 @@
 //! may only announce as Lens itself — never as an outside app — so a page can't fake or hide a
 //! Claude session.
 
+use crate::app::fastwin::FastWin as _;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, WebviewWindow};
 
@@ -37,7 +38,7 @@ fn own_actor(kind: &str) -> Actor {
 
 fn css_to_screen(win: &WebviewWindow, r: LRect) -> Option<presence::PRect> {
     let origin = win.inner_position().ok()?;
-    let scale = win.scale_factor().unwrap_or(1.0);
+    let scale = win.fast_scale_factor().unwrap_or(1.0);
     Some(presence::geom::page_to_screen(r, (origin.x, origin.y), scale, (0.0, 0.0)))
 }
 

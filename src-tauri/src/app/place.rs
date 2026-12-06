@@ -6,6 +6,7 @@
 //! repaint. `place_window` does nothing when the window is already there, one call when only the
 //! size or only the place changed, and a single `SetWindowPos` when both did.
 
+use crate::app::fastwin::FastWin as _;
 use tauri::{PhysicalPosition, PhysicalSize, WebviewWindow};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -53,8 +54,8 @@ pub(crate) fn needs_second_pass(
 /// where it was sent (a scaling change between monitors resized it; B-62). It is never retried
 /// more than once, so a window Windows refuses to place can't make this spin.
 pub(crate) fn place_window(win: &WebviewWindow, x: i32, y: i32, w: u32, h: u32) -> Placement {
-    let pos = win.outer_position().ok().map(|p| (p.x, p.y));
-    let size = win.inner_size().ok().map(|s| (s.width, s.height));
+    let pos = win.fast_outer_position().ok().map(|p| (p.x, p.y));
+    let size = win.fast_inner_size().ok().map(|s| (s.width, s.height));
     let step = plan(pos, size, (x, y), (w, h));
     match step {
         Placement::Unchanged => {}
@@ -62,6 +63,7 @@ pub(crate) fn place_window(win: &WebviewWindow, x: i32, y: i32, w: u32, h: u32) 
             if let Err(e) = win.set_size(PhysicalSize::new(w, h)) {
                 eprintln!("[Lens UI] place {}: resize failed: {}", win.label(), e);
             }
+            refresh_frame(win);
         }
         Placement::MoveOnly | Placement::Both => {
             // One synchronous native call (also for a plain move), so the result can be checked.
@@ -70,8 +72,8 @@ pub(crate) fn place_window(win: &WebviewWindow, x: i32, y: i32, w: u32, h: u32) 
                 fallback_place(win, step, x, y, w, h);
                 return step;
             }
-            let now_pos = win.outer_position().ok().map(|p| (p.x, p.y));
-            let now_size = win.inner_size().ok().map(|s| (s.width, s.height));
+            let now_pos = win.fast_outer_position().ok().map(|p| (p.x, p.y));
+            let now_size = win.fast_inner_size().ok().map(|s| (s.width, s.height));
             if needs_second_pass((x, y), (w, h), now_pos, now_size) {
                 if log_allowed() {
                     eprintln!(
@@ -82,12 +84,14 @@ pub(crate) fn place_window(win: &WebviewWindow, x: i32, y: i32, w: u32, h: u32) 
                 if !place_both(win, x, y, w, h) {
                     fallback_place(win, Placement::Both, x, y, w, h);
                 }
-                // A frameless, layered window rescaled by a scaling change keeps the frame Windows
-                // drew for it on the way: on a 175 % display the Dock showed up as an empty,
-                // Windows 7-style window with Lens's icon over the whole screen. Asking Windows
-                // to measure the frame again drops it (the window has none).
-                refresh_frame(win);
             }
+            // A frameless, layered window rescaled by a scaling change keeps the frame Windows
+            // drew for it on the way: on a 175 % display the Dock showed up as an empty,
+            // Windows 7-style window with Lens's icon over the whole screen. Asking Windows to
+            // measure the frame again drops it (the window has none). Done after every move, not
+            // only after a second pass: a Dock built on the main display could land right on the
+            // first pass and still keep the frame (Campton, 2026-12-05).
+            refresh_frame(win);
         }
     }
     step
@@ -109,7 +113,13 @@ fn fallback_place(win: &WebviewWindow, step: Placement, x: i32, y: i32, w: u32, 
 /// Shows `win` without taking focus from anything; on failure logs and tries once more (B-18).
 /// True when the window is showing afterwards.
 pub(crate) fn show_window(win: &WebviewWindow) -> bool {
-    retry_once(win, "show", || win.show())
+    let shown = retry_once(win, "show", || win.show());
+    // Showing a frameless window that was rescaled while hidden can paint the stale frame
+    // (see `place_window`); measure it again once it is up.
+    if shown {
+        refresh_frame(win);
+    }
+    shown
 }
 
 /// Hides `win`; on failure logs and tries once more, so a pop-out is never left on screen by one
@@ -151,7 +161,7 @@ pub(crate) fn click_through_style(ex: u32, ignore: bool) -> u32 {
 fn apply_click_through(win: &WebviewWindow, ignore: bool) -> tauri::Result<()> {
     use windows::Win32::Foundation::{GetLastError, SetLastError, HWND, WIN32_ERROR};
     use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE};
-    let raw = win.hwnd()?;
+    let raw = win.fast_hwnd()?;
     let hwnd = HWND(raw.0 as *mut _);
     unsafe {
         let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
@@ -214,14 +224,14 @@ fn place_both(win: &WebviewWindow, x: i32, y: i32, w: u32, h: u32) -> bool {
     use windows::Win32::UI::WindowsAndMessaging::{
         SetWindowPos, HWND_TOP, SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_NOZORDER,
     };
-    if win.is_minimized().unwrap_or(false) {
+    if win.fast_is_minimized().unwrap_or(false) {
         return false;
     }
-    let Ok(raw) = win.hwnd() else {
+    let Ok(raw) = win.fast_hwnd() else {
         return false;
     };
     // Lens's windows have no frame, but the frame is measured here, not assumed.
-    let (frame_w, frame_h) = match (win.outer_size(), win.inner_size()) {
+    let (frame_w, frame_h) = match (win.fast_outer_size(), win.fast_inner_size()) {
         (Ok(outer), Ok(inner)) => (
             outer.width.saturating_sub(inner.width) as i32,
             outer.height.saturating_sub(inner.height) as i32,
@@ -250,7 +260,7 @@ fn refresh_frame(win: &WebviewWindow) {
     use windows::Win32::UI::WindowsAndMessaging::{
         SetWindowPos, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER,
     };
-    let Ok(raw) = win.hwnd() else { return };
+    let Ok(raw) = win.fast_hwnd() else { return };
     unsafe {
         let _ = SetWindowPos(
             HWND(raw.0 as *mut _),
@@ -266,6 +276,38 @@ fn refresh_frame(win: &WebviewWindow) {
 
 #[cfg(not(windows))]
 fn refresh_frame(_win: &WebviewWindow) {}
+
+/// When the frame is measured again after a window is built or rescaled. One early pass was not
+/// enough: on a busy startup the window library finishes resizing a Dock on the 175 % display
+/// later than that, and the left Dock came up as an empty Windows 7-style frame again
+/// (Campton, 2026-12-06). Each pass is one cheap call that neither moves nor redraws content.
+const FRAME_RECHECK_MS: [u64; 4] = [120, 600, 2_000, 6_000];
+
+/// Measures `win`'s frame again at each of `FRAME_RECHECK_MS`, off the UI thread.
+fn recheck_frame_soon(win: &WebviewWindow) {
+    let w = win.clone();
+    std::thread::spawn(move || {
+        let mut waited = 0;
+        for at in FRAME_RECHECK_MS {
+            std::thread::sleep(std::time::Duration::from_millis(at - waited));
+            waited = at;
+            refresh_frame(&w);
+        }
+    });
+}
+
+/// Keeps a frameless window frameless: right after it is built, and whenever Windows rescales it
+/// (a move to a display with other scaling, or the display's scaling changed), the frame is
+/// measured again a few times, so it is right once the window library has finished resizing it.
+pub(crate) fn keep_frameless(win: &WebviewWindow) {
+    recheck_frame_soon(win);
+    let me = win.clone();
+    win.on_window_event(move |e| {
+        if let tauri::WindowEvent::ScaleFactorChanged { .. } = e {
+            recheck_frame_soon(&me);
+        }
+    });
+}
 
 #[cfg(not(windows))]
 fn place_both(_win: &WebviewWindow, _x: i32, _y: i32, _w: u32, _h: u32) -> bool {
