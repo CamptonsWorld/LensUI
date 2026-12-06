@@ -72,6 +72,9 @@ const view: BrowserView = {
     nextId: 20,
   },
 };
+// The website keeps the pane it has shown so far (the Lens mark at the top, the foot keys) until the
+// milestone site refresh moves it to the You menu; the site's checks and screenshots read those.
+const SITE_LAYOUT = { ...DEFAULT_APPEARANCE.layout, badge: "lens", showFoot: true };
 // The website (?site=1): a clean sidebar. Lens's own apps as tabs in one "Lens" folder, the page the AI
 // is working on, and nothing else (no sample tabs, pinned sites, folders or media row).
 if (p.get("site") === "1") {
@@ -84,7 +87,7 @@ if (p.get("site") === "1") {
   ];
   view.state.bookmarks = [];
   // A roomier sidebar, without the sample chats list, so the tabs and Lens's apps read at a glance.
-  view.state.settings = { ...view.state.settings, appearance: { ...DEFAULT_APPEARANCE, sidebar: { ...DEFAULT_SIDEBAR, width: 284, showChats: false } } } as any;
+  view.state.settings = { ...view.state.settings, appearance: { ...DEFAULT_APPEARANCE, layout: SITE_LAYOUT, sidebar: { ...DEFAULT_SIDEBAR, width: 284, showChats: false } } } as any;
   view.live = ["t3", "l-music"];
   // Lens's own app icons, handed over as data URLs the way the core hands over site icons.
   void Promise.all(LENS.map(([id]) => fetch(icon(id)).then((r) => r.text()).then((svg) => [id, `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svg)))}`] as const).catch(() => null)))
@@ -115,7 +118,7 @@ if (lensHome) {
   ];
   view.state.bookmarks = [];
   view.state.activeTab = null;
-  view.state.settings = { ...view.state.settings, appearance: { ...DEFAULT_APPEARANCE, sidebar: { ...DEFAULT_SIDEBAR, width: 232 } } } as any;
+  view.state.settings = { ...view.state.settings, appearance: { ...DEFAULT_APPEARANCE, layout: SITE_LAYOUT, sidebar: { ...DEFAULT_SIDEBAR, width: 232 } } } as any;
   view.live = ["p-5", "h1"];
   const data = (svg: string) => `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svg)))}`;
   const hosts = [...new Set(view.state.tabs.map((x) => new URL(x.url).host))];
