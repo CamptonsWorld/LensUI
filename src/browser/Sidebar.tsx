@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  Bookmark, Briefcase, Check, ChevronDown, History, StickyNote, ChevronLeft, CircleUserRound, ChevronsLeft, ChevronsRight, ChevronUp, Columns2, Copy, Download, Folder as FolderIcon, FolderPlus, House, ListFilter, Loader2, Lock, LockOpen, MoonStar,
+  Bookmark, Check, ChevronDown, History, StickyNote, ChevronLeft, CircleUserRound, ChevronsLeft, ChevronsRight, ChevronUp, Columns2, Copy, Download, Folder as FolderIcon, FolderPlus, House, ListFilter, Loader2, Lock, LockOpen, MoonStar,
   PanelLeft, Pause, PictureInPicture2, Pin, PinOff, Plus, Search, Settings, SquarePen, Store, Volume2, VolumeX, X,
 } from "lucide-react";
 import { LensCloud } from "../presence/LensCloud";
@@ -591,10 +591,7 @@ export function Sidebar(props: Props) {
               <div className="lb-hlabel">
                 <span>Tabs</span>
                 <span className="lb-hcount lb-push">{tabCount}</span>
-                {/* The tab tools live with the tabs; the pane's foot keeps profile, home, store, settings. */}
-                <button data-weight="medium" className={`lb-icon-btn sm${findOpen ? " is-on" : ""}`} aria-label="Find and tidy tabs" aria-pressed={findOpen} onClick={() => { props.onClosePanel?.(); setFindOpen((o) => !o); requestAnimationFrame(() => findRef.current?.focus()); }}><ListFilter size={13} /></button>
-                <button data-weight="medium" className="lb-icon-btn sm" aria-label="New folder" onClick={props.onNewFolder}><FolderPlus size={13} /></button>
-                <button data-weight="medium" className={`lb-icon-btn sm${props.panel === "bookmarks" || props.panel === "history" || props.panel === "notes" ? " is-on" : ""}`} aria-label="Library: bookmarks, history and notes" onClick={() => props.onPanel?.("bookmarks")}><Briefcase size={13} /></button>
+                {/* Just the count and +: find, folders and the library are in the hold + list and the You menu (2026-12-05, Campton). */}
                 {props.newMenu ? (
                   <span className="lb-plus-wrap">
                     <button data-weight="medium" ref={plusRef} className={`lb-icon-btn sm${plusMenu ? " is-on" : ""}`} aria-label="New" aria-haspopup="menu" aria-expanded={plusMenu} onClick={() => setPlusMenu((o) => !o)}><Plus size={14} /></button>
