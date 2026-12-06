@@ -1180,7 +1180,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const winButtons = <WindowButtons styleVariant={config?.windowControls?.style} order={config?.windowControls?.order} />;
   const corner = (where: typeof host) => (host === where ? winButtons : null);
   const sleeping = s.tabs.filter((t) => t.life === "sleeping" && !t.archivedMs).length;
-  const audible = s.tabs.find((t) => t.audible && t.spaceId === s.activeSpace && t.id !== s.activeTab);
+  // Now playing in the pane: any other tab making sound (a YouTube video, music), this space's first.
+  const playing = s.tabs.filter((t) => t.audible && t.id !== s.activeTab);
+  const audible = playing.find((t) => t.spaceId === s.activeSpace) ?? playing[0];
 
   // The address box: in the toolbar, or (merged tabs) in place of the open tab.
   const addressBox = (
