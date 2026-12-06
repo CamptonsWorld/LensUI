@@ -694,7 +694,8 @@ mod tests {
         assert!(ctrl[..ctrl.find("BOOL(0)").unwrap()].contains("restore_for_session_end("));
         let watcher = include_str!("../app/watcher.rs");
         let rehide = &watcher[watcher.find("Continuously enforce native Windows taskbar hide").unwrap()..];
-        assert!(rehide[..900].contains("guardian::hang_restore_active()"));
+        // Near the top of that loop (CRLF checkouts count the line ends too).
+        assert!(rehide.find("guardian::hang_restore_active()").is_some_and(|i| i < 1200));
         let taskbar = include_str!("../win_taskbar.rs");
         let hide = &taskbar[taskbar.find("pub fn set_native_taskbar_hidden(hide: bool)").unwrap()..];
         assert!(hide[..hide.find("\n}").unwrap()].contains("guardian::poke()"));
