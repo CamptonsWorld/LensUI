@@ -63,7 +63,9 @@ body.lens-fx:is(.df-grove, .df-enamel, .df-brushed, .df-clay, .df-gel) {
 :root body.lens-fx.df-on:not(.df-bare) .dwg-menu,
 :root body.lens-fx.df-on:not(.df-bare) .lmg-ctx,
 :root body.lens-fx.df-on:not(.df-bare) .ai-provider-menu,
-:root body.lens-fx.df-on:not(.df-bare) .cc-shell {
+:root body.lens-fx.df-on:not(.df-bare) .cc-shell,
+:root body.lens-fx.df-on:not(.df-bare) .guide-tour-card,
+:root body.lens-fx.df-on:not(.df-bare) .guide-coach-tip {
   background: linear-gradient(var(--fx-scrim), var(--fx-scrim)), var(--df-flyout-bg, var(--df-plate-bg));
   background-color: var(--df-flyout-base);
   backdrop-filter: none;
@@ -108,7 +110,9 @@ body.lens-fx:is(.df-grove, .df-enamel, .df-brushed, .df-clay, .df-gel) {
 :root body.lens-fx.df-classic.de-on .dwg-menu,
 :root body.lens-fx.df-classic.de-on .lmg-ctx,
 :root body.lens-fx.df-classic.de-on .ai-provider-menu,
-:root body.lens-fx.df-classic.de-on .cc-shell {
+:root body.lens-fx.df-classic.de-on .cc-shell,
+:root body.lens-fx.df-classic.de-on .guide-tour-card,
+:root body.lens-fx.df-classic.de-on .guide-coach-tip {
   box-shadow: var(--de-shadow), var(--lens-shadow-panel);
 }
 
@@ -158,7 +162,9 @@ body.lens-fx:is(.df-grove, .df-enamel, .df-brushed, .df-clay, .df-gel) {
 :root body.lens-fx.df-on:not(.df-bare):not(.df-ink-dark):not(.df-ink-light) .dwg-menu,
 :root body.lens-fx.df-on:not(.df-bare):not(.df-ink-dark):not(.df-ink-light) .lmg-ctx,
 :root body.lens-fx.df-on:not(.df-bare):not(.df-ink-dark):not(.df-ink-light) .ai-provider-menu,
-:root body.lens-fx.df-on:not(.df-bare):not(.df-ink-dark):not(.df-ink-light) .cc-shell {
+:root body.lens-fx.df-on:not(.df-bare):not(.df-ink-dark):not(.df-ink-light) .cc-shell,
+:root body.lens-fx.df-on:not(.df-bare):not(.df-ink-dark):not(.df-ink-light) .guide-tour-card,
+:root body.lens-fx.df-on:not(.df-bare):not(.df-ink-dark):not(.df-ink-light) .guide-coach-tip {
   --lens-fg-secondary: color-mix(in srgb, var(--df-t-fg-secondary), var(--df-t-fg) 55%);
   --lens-fg-muted: color-mix(in srgb, var(--df-t-fg-muted), var(--df-t-fg) 55%);
   --lens-link: color-mix(in srgb, var(--df-t-link), var(--df-t-fg) 45%);
@@ -188,6 +194,8 @@ body.lens-fx:is(.df-grove, .df-enamel, .df-brushed, .df-clay, .df-gel) {
 :root body.lens-fx.df-ink-dark:not(.df-bare) .lmg-ctx,
 :root body.lens-fx.df-ink-dark:not(.df-bare) .ai-provider-menu,
 :root body.lens-fx.df-ink-dark:not(.df-bare) .cc-shell,
+:root body.lens-fx.df-ink-dark:not(.df-bare) .guide-tour-card,
+:root body.lens-fx.df-ink-dark:not(.df-bare) .guide-coach-tip,
 :root body.lens-fx.df-ink-dark:not(.df-bare) .topbar.df-on [role="menu"],
 :root body.lens-fx.df-ink-dark:not(.df-bare) .topbar.df-on [role="listbox"] {
   --lens-ink: 0 0 0;
@@ -258,6 +266,8 @@ body.lens-fx:is(.df-grove, .df-enamel, .df-brushed, .df-clay, .df-gel) {
 :root body.lens-fx.df-ink-light:not(.df-bare) .lmg-ctx,
 :root body.lens-fx.df-ink-light:not(.df-bare) .ai-provider-menu,
 :root body.lens-fx.df-ink-light:not(.df-bare) .cc-shell,
+:root body.lens-fx.df-ink-light:not(.df-bare) .guide-tour-card,
+:root body.lens-fx.df-ink-light:not(.df-bare) .guide-coach-tip,
 :root body.lens-fx.df-ink-light:not(.df-bare) .topbar.df-on [role="menu"],
 :root body.lens-fx.df-ink-light:not(.df-bare) .topbar.df-on [role="listbox"] {
   --lens-ink: 255 255 255;
@@ -415,7 +425,9 @@ body.lens-fx .dfp {
   :root body.lens-fx .dwg-menu,
   :root body.lens-fx .lmg-ctx,
   :root body.lens-fx .ai-provider-menu,
-  :root body.lens-fx .cc-shell {
+  :root body.lens-fx .cc-shell,
+  :root body.lens-fx .guide-tour-card,
+  :root body.lens-fx .guide-coach-tip {
     outline: none;
     box-shadow: none;
   }

@@ -544,7 +544,8 @@
 }
 
 /* ---- tours (TourLayer.tsx): dim, one lit area, a card. Flat: the dim is one luminance step,
-   the card a solid panel with a 1px rim. ---- */
+   the card a solid panel with a 1px rim. In the desktop's windows the card wears the Dock's finish
+   like every flyout (src/styles/flyoutFinish.css); its buttons are Lens's raised keys (§4.2). ---- */
 .guide-tour {
   position: fixed;
   inset: 0;
@@ -574,8 +575,8 @@
   position: fixed;
   pointer-events: auto;
   box-sizing: border-box;
-  padding: 14px 14px 12px;
-  border-radius: 14px;
+  padding: 16px 16px 14px;
+  border-radius: 16px;
   background: var(--lens-surface-solid, #18181b);
   color: var(--lens-fg, #fafafa);
   border: 1px solid rgb(var(--lens-ink, 255 255 255) / 0.16);
@@ -619,7 +620,10 @@
   flex: 1;
 }
 .guide-tour-skip {
-  margin-left: -6px;
+  margin-left: -8px;
+}
+.guide-tour-card:not([data-keys]) .lens-raised:focus-visible {
+  outline: none;
 }
 @keyframes guide-tour-in {
   from {
