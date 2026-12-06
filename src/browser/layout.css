@@ -256,6 +256,7 @@
 .lb-launch-icon { flex: none; display: grid; place-items: center; width: 16px; color: var(--lens-fg); opacity: 0.9; }
 .lb-launch-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lb-launch-item .lb-kbd { flex: none; font-size: 10.5px; opacity: 0.6; }
+.lb-launch-win { flex: none; color: var(--lens-fg-muted); }
 .lb-launch-rule { height: 1px; margin: 4px 8px; background: var(--lens-border); }
 .lb-launch-sub { margin: 4px 10px 2px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--lens-fg-muted); }
 .lb-mini-go { all: unset; flex: 1 1 auto; min-width: 0; cursor: default; border-radius: 6px; }

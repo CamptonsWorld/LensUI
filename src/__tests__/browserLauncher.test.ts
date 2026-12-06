@@ -1,7 +1,7 @@
 // Hold + in Lens Browser: what the "Start something new" window offers and where it opens
 // (src/browser/NewLauncher.tsx).
 import { describe, expect, test } from "bun:test";
-import { launcherAt, launcherItems } from "../browser/NewLauncher";
+import { installedLaunchApps, launcherAt, launcherItems } from "../browser/NewLauncher";
 
 describe("launcherItems", () => {
   test("everything with Lens on and a page open", () => {
@@ -34,10 +34,24 @@ test("with a split open, the item closes it", () => {
   expect(launcherItems({ ai: false, hasTab: true, store: false, split: true }).find((i) => i.id === "split")?.label).toBe("Close split view");
 });
 
-test("your apps: up to five, pinned tabs keep their tab", () => {
-  const apps = Array.from({ length: 7 }, (_, i) => ({ title: `App ${i}`, url: `https://a${i}.example`, tabId: i === 0 ? "t0" : undefined }));
+test("your apps: up to six, pinned tabs keep their tab", () => {
+  const apps = Array.from({ length: 8 }, (_, i) => ({ title: `App ${i}`, url: `https://a${i}.example`, tabId: i === 0 ? "t0" : undefined }));
   const rows = launcherItems({ ai: false, hasTab: false, store: true, apps }).filter((i) => i.id === "app");
-  expect(rows.length).toBe(5);
+  expect(rows.length).toBe(6);
   expect(rows[0].tabId).toBe("t0");
-  expect(new Set(rows.map((r) => r.key)).size).toBe(5);
+  expect(new Set(rows.map((r) => r.key)).size).toBe(6);
+});
+
+test("installed store apps: web apps in a tab, desktop apps in their own window", () => {
+  const catalog = { apps: [
+    { id: "excalidraw", name: "Excalidraw", homepage: "https://excalidraw.com", install: { method: "web", url: "https://excalidraw.com" } },
+    { id: "artcraft", name: "ArtCraft", homepage: "https://example.com/artcraft", install: { method: "githubRelease" } },
+  ] };
+  const rows = installedLaunchApps(["artcraft", "excalidraw", "gone"], catalog);
+  expect(rows).toEqual([
+    { title: "ArtCraft", url: "https://example.com/artcraft", appId: "artcraft", window: true },
+    { title: "Excalidraw", url: "https://excalidraw.com", appId: "excalidraw", window: false },
+  ]);
+  const items = launcherItems({ ai: false, hasTab: false, store: false, apps: rows });
+  expect(items.find((i) => i.appId === "artcraft")?.line).toBe("Opens in its own window");
 });

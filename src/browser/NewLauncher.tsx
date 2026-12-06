@@ -6,7 +6,7 @@
 import React, { useEffect, useRef } from "react";
 import type { BrowserState } from "./api";
 import { hostOf, sidebarModel } from "./model";
-import { BookOpen, ClipboardPaste, Columns2, FolderPlus, History, LayoutGrid, Plus, Search, SquarePen, Store, StickyNote } from "lucide-react";
+import { AppWindow, BookOpen, ClipboardPaste, Columns2, FolderPlus, History, LayoutGrid, Plus, Search, SquarePen, Store, StickyNote } from "lucide-react";
 
 export type LaunchId = "tab" | "chat" | "paste" | "reopen" | "note" | "split" | "reader" | "folder" | "space" | "app" | "find" | "store";
 
@@ -20,6 +20,9 @@ export interface LaunchItem {
   /** "Your apps" rows: the pinned tab to switch to, or the page to open. */
   tabId?: string;
   url?: string;
+  /** An installed store app, and whether it opens in its own window. */
+  appId?: string;
+  window?: boolean;
   /** A stable key (apps share the id "app"). */
   key: string;
 }
@@ -29,20 +32,39 @@ export interface LaunchApp {
   title: string;
   url: string;
   tabId?: string;
+  /** A Lens Store app you installed. */
+  appId?: string;
+  /** It opens in its own window (a desktop app), not in a tab (a web app). */
+  window?: boolean;
+}
+
+/** The store apps Lens installed, as rows: web apps open in a tab, desktop apps in their own window. */
+export function installedLaunchApps(ids: string[], catalog: { apps: { id: string; name: string; homepage: string; install: { method: string; url?: string } }[] }): LaunchApp[] {
+  const out: LaunchApp[] = [];
+  for (const id of ids) {
+    const a = catalog.apps.find((x) => x.id === id);
+    if (!a) continue;
+    const web = a.install.method === "web" && !!a.install.url;
+    out.push({ title: a.name, url: web ? a.install.url! : a.homepage, appId: a.id, window: !web });
+  }
+  return out;
 }
 
 /** Your apps for the list: pinned tabs first, then pinned sites not already open (the pane's tiles). */
-export function launchApps(s: BrowserState): LaunchApp[] {
+export function launchApps(s: BrowserState, installed: LaunchApp[] = []): LaunchApp[] {
   const m = sidebarModel(s);
   const open = new Set(m.pinned.map((t) => t.url));
-  return [
+  const pinned: LaunchApp[] = [
     ...m.pinned.map((t) => ({ title: t.title || hostOf(t.url), url: t.url, tabId: t.id })),
     ...s.bookmarks.filter((b) => !open.has(b.url)).map((b) => ({ title: b.title || hostOf(b.url), url: b.url })),
-  ].slice(0, MAX_APPS);
+  ];
+  // Keep room for up to three installed apps when you have them.
+  const room = Math.min(installed.length, 3);
+  return [...pinned.slice(0, MAX_APPS - room), ...installed].slice(0, MAX_APPS);
 }
 
 /** Up to this many of your apps in the list; the rest are in the pane's tiles and the Store. */
-export const MAX_APPS = 5;
+export const MAX_APPS = 6;
 
 /**
  * What the list offers right now, grouped: open, make, organise, your apps, more (a Fable pass,
@@ -61,7 +83,7 @@ export function launcherItems(o: { ai: boolean; hasTab: boolean; store: boolean;
     o.hasTab && row({ id: "reader", group: 1, label: "Reader view", line: "Just the words of this page" }),
     row({ id: "folder", group: 2, label: "Folder", line: "Group tabs in this space" }),
     row({ id: "space", group: 2, label: "Space", line: "A fresh set of tabs for something else" }),
-    ...(o.apps ?? []).slice(0, MAX_APPS).map((a, i): LaunchItem => ({ id: "app", group: 3, key: `app-${i}-${a.url}`, label: a.title, line: a.tabId ? "Your pinned tab" : "Your pinned site", tabId: a.tabId, url: a.url })),
+    ...(o.apps ?? []).slice(0, MAX_APPS).map((a, i): LaunchItem => ({ id: "app", group: 3, key: `app-${i}-${a.url}`, label: a.title, line: a.appId ? (a.window ? "Opens in its own window" : "Opens in a tab") : a.tabId ? "Your pinned tab" : "Your pinned site", tabId: a.tabId, url: a.url, appId: a.appId, window: a.window })),
     row({ id: "find", group: 4, label: "Find a tab", line: "Search your open tabs", keys: "Ctrl Shift A" }),
     o.store && row({ id: "store", group: 4, label: "Lens Store", line: "Apps, games and themes" }),
   ];
@@ -194,8 +216,9 @@ export function NewLauncher({ at, items, onPick, onClose, appIcon }: { at: { x: 
           {i > 0 && items[i - 1].group !== it.group ? <div className="lb-launch-rule" role="separator" /> : null}
           {it.id === "app" && items[i - 1]?.id !== "app" ? <p className="lb-launch-sub" aria-hidden>Your apps</p> : null}
           <button data-weight="light" role="menuitem" className="lb-launch-item" aria-description={it.line} onClick={() => onPick(it)}>
-            <span className="lb-launch-icon" aria-hidden>{it.id === "app" ? appIcon?.(it.url ?? "", it.label) : ICONS[it.id]}</span>
+            <span className="lb-launch-icon" aria-hidden>{it.id === "app" ? (it.window ? <AppWindow size={16} /> : appIcon?.(it.url ?? "", it.label)) : ICONS[it.id]}</span>
             <span className="lb-launch-label">{it.label}</span>
+            {it.window ? <AppWindow size={13} className="lb-launch-win" aria-hidden /> : null}
             {it.keys ? <kbd className="lb-kbd">{it.keys}</kbd> : null}
           </button>
         </React.Fragment>

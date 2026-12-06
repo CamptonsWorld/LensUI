@@ -30,7 +30,7 @@ import { addressInPane, frameBox, frameVars, layoutOf } from "./layout";
 import { newTabOf } from "./newTabPrefs";
 import { lookClasses, lookOf, lookVars } from "./look";
 import { youOf } from "./you";
-import { launchApps, launcherAt, launcherItems, NewLauncher, type LaunchItem } from "./NewLauncher";
+import { installedLaunchApps, launchApps, launcherAt, launcherItems, NewLauncher, type LaunchApp, type LaunchItem } from "./NewLauncher";
 import { PaneGrip } from "../ui/PaneGrip";
 import { askFor, lateFor, PermissionBar, PermissionTimedOut, SiteStrip } from "./SitePermissions";
 import { AgentPanel, type AgentSeed, type QuickAsk } from "./AgentPanel";
@@ -604,6 +604,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const [stripPop, setStripPop] = useState(false);
   // Hold + : the window of things to start (NewLauncher.tsx), at this spot.
   const [launcher, setLauncher] = useState<{ x: number; y: number } | null>(null);
+  // Store apps Lens installed, for the list's "Your apps" (loaded the first time it opens).
+  const [installedApps, setInstalledApps] = useState<LaunchApp[] | null>(null);
   // Right-click menu on a tab or folder; `cover` hides the page while the menu crosses it.
   const [ctx, setCtx] = useState<{ at: { x: number; y: number }; target: MenuTarget; cover: boolean } | null>(null);
   // First open (or "Run setup again" in Settings): the setup covers the frame until Done or Skip.
@@ -1146,13 +1148,20 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
 
   if (!view || !s) return <div className="lb-root lb-loading" />;
   const closeLauncher = () => setLauncher(null);
-  const launchList = launcherItems({ ai: aiOn, hasTab: !!tab, store: true, split: !!(tab && splitOf(s, tab.id)), apps: launchApps(s) });
+  const launchList = launcherItems({ ai: aiOn, hasTab: !!tab, store: true, split: !!(tab && splitOf(s, tab.id)), apps: launchApps(s, installedApps ?? []) });
   const openLauncher = (el: HTMLElement) => {
     const r = el.getBoundingClientRect();
     // About 37 px a row, 9 px a group line, 20 for the "Your apps" heading, 14 of padding.
     const groups = new Set(launchList.map((i) => i.group)).size;
     const h = launchList.length * 37 + (groups - 1) * 9 + (launchList.some((i) => i.id === "app") ? 20 : 0) + 14;
     setLauncher(launcherAt(r, window.innerWidth, window.innerHeight, 260, Math.min(h, window.innerHeight - 16)));
+    if (installedApps === null) {
+      // Loaded on demand so the store's catalogue stays out of the browser's first paint.
+      void import("../apps/api")
+        .then(async (api) => installedLaunchApps(await api.lensInstalled(), await api.loadCatalog()))
+        .then(setInstalledApps)
+        .catch(quiet);
+    }
   };
   const pickLaunch = (it: LaunchItem) => {
     setLauncher(null);
@@ -1176,6 +1185,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       case "folder": return void apply(folderAdd(s.activeSpace, "New folder"));
       case "space": return void apply(spaceAdd(`Space ${s.spaces.length + 1}`));
       case "app":
+        if (it.appId && it.window) return void import("../apps/api").then((api) => api.openApp(it.appId!)).catch(oops("open the app"));
         if (it.tabId) { setStartOpen(false); setSettingsAt(null); setStore(null); return void apply(tabActivate(it.tabId)); }
         return void (it.url ? go(it.url, true) : undefined);
       case "find": return combo("ctrl+shift+a");
