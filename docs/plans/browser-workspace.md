@@ -21,7 +21,7 @@ Branch `claude/project-thread-mjo9pk`. Code: `src/browser/workspace.ts` (pure, t
 | 2 | Docs list in the pane (a DOCS section under Chats), search docs from Search anything, drag a doc into a folder, doc icons/covers | Planned |
 | 2 | Docs move from localStorage to files on disk (`%APPDATA%\LensUI\docs\*.json` via a Rust command) so they survive a WebView reset and can sync | Planned |
 | 3 | More things "+" makes: Board (a canvas for images, links and notes), Table (a simple database view), Clip (save a page's selection into a doc) | Planned |
-| 3 | Size every pane: Settings' section list, the doc's column (drag its edges), Lens chat's column, split view (already) | Planned |
+| 3 | Size every pane: Settings' section list, the doc's column (drag its edges), Lens chat's column, split view (already). Coordinate with the "every browser layout" thread, which owns layouts and panes | Planned |
 | 4 | Lens accounts (§6) | Plan only |
 
 ## 2. Research: the best tools, looks and UX
@@ -81,6 +81,9 @@ What each company allows (checked 2026-12-06):
   default).
 
 ## 6. Lens accounts and profiles (plan, wave 4)
+
+The full design now lives in its own thread and plan: `docs/plans/lens-accounts.md` (Lens ID, PR 82).
+That plan wins where the two differ; this section is what the browser needs from it.
 
 Goal: one "you" across Lens chat, Lens apps, TribeCode and the browser, made on your PC first, put
 online only if you want.
