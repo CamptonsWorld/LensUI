@@ -13,6 +13,7 @@ export const GUIDE_ANCHORS: Record<string, string> = {
   browser: "Browser frame (Lens Browser window, or the extension side panel)",
   guide: "The Guide drawer",
   "settings.help": "The Control Center's ? button that opens the Guide",
+  "settings.report": "The bug button beside it that opens Help & Feedback › Report a problem",
 };
 
 /** `settings.nav.<tab>` anchors on each Control Center nav button (one snippet attribute). */

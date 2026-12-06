@@ -120,11 +120,13 @@ More: [COMMAND.md](./docs/COMMAND.md) · [SHELF.md](./docs/SHELF.md) · [BROWSER
 
 ### Lens Mobile & gestures
 
-Your phone becomes a trackpad, keyboard and remote. Scan a QR code, no app to install.
+Your whole PC on your phone: the desktop live, a chat with Lens, and your agents. Scan a QR code, no app to install.
 
-- Trackpad with multi-finger gestures, a keyboard that types into any app, music and slide remotes, and your apps and windows.
+- Your desktop, live. Turn the phone sideways and it fills the screen: tap to click, drag windows, pinch to zoom, type into anything.
+- Message Lens from the sofa, and allow, turn down or stop what Lens, Claude or TribeCode wants to do.
+- A remote too: trackpad with multi-finger gestures, keys, music and slides, and your apps and windows.
 - Paired once by QR code, home Wi-Fi only, and every message is encrypted with a key that never crosses the network.
-- Camera gestures (preview): wake with an open palm, then swipe for desktops and the Overview, pinch to play, pinch and slide for volume. Recognised on your PC; video frames are never saved or sent anywhere.
+- Camera gestures (preview): wake with an open palm, then swipe or pinch. Recognised on your PC; video frames are never saved or sent anywhere.
 - Lens Arcade: three party games for phones, hands or the keyboard.
 
 More: [MOBILE.md](./docs/MOBILE.md) · [GESTURES.md](./docs/GESTURES.md)
@@ -227,7 +229,7 @@ The first build compiles about 530 packages and takes 10 to 30 minutes. The last
 
 For development, `bun install` then `bun run tauri dev`, or double-click `Launch-Lens-UI.bat`.
 
-After the first launch, open Settings and press **Run self-test**. If anything looks wrong, attach the report to an [issue](https://github.com/CamptonsWorld/LensUI/issues). Testers: Settings › Help & Feedback has today's checklist and a one-click report.
+After the first launch, open Settings and press **Run self-test**. If anything looks wrong, send it from Settings › Help & Feedback, or use the [feedback page](https://camptonsworld.github.io/LensUI/feedback.html), which also shows what's being fixed. Testers: Settings › Help & Feedback has today's checklist and a one-click report.
 
 ## Documentation
 

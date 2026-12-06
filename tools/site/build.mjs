@@ -20,6 +20,9 @@ import { home, download } from "./pages.mjs";
 import { buildBrand } from "./lib/logo.mjs";
 import { writeIcons, writeFavicons } from "./lib/icons.mjs";
 import { FEATURES } from "./content/features.mjs";
+import { feedbackPage } from "./content/feedback.mjs";
+import { createRequire } from "node:module";
+const feedbackLib = createRequire(import.meta.url)("../feedback/lib.cjs");
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../..");
@@ -214,7 +217,7 @@ ${L?.changes?.length ? `<h2 id="changes" style="margin-top:40px">What changed</h
 ${L?.known_issues?.length ? `<h2 id="known" style="margin-top:40px">Known issues</h2><ul>${L.known_issues.map((k) => `<li>${esc(k)}</li>`).join("")}</ul>` : ""}
 <h2 id="report" style="margin-top:40px">How to report</h2>
 <ol>
-  <li>In Lens, open <strong>Settings › About &amp; Testing</strong>. The same checklist is there, with Pass, Fail and Skip for each step.</li>
+  <li>In Lens, open <strong>Settings › Help &amp; Feedback</strong>. The same checklist is there, with Pass, Fail and Skip for each step.</li>
   <li>While testing, press <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>M</kbd> to mark a moment in the session log.</li>
   <li>Press <strong>Export test report</strong>. You'll see exactly what goes in the zip first; API keys, personal paths and clipboard contents are stripped.</li>
   <li>Press <strong>Report an issue</strong>, or <a href="${REPO}/issues/new?labels=tester-report&amp;title=Tester%20report%3A%20">open one here</a>, and drag the zip in.</li>
@@ -223,6 +226,23 @@ ${L?.known_issues?.length ? `<h2 id="known" style="margin-top:40px">Known issues
 </div></section>`,
 }));
 
+// Feedback: write a report, look for a match, watch what's being fixed (docs/plans/feedback-hub.md).
+// The board is a build-time snapshot of public issues; js/feedback.js refreshes it live on load.
+{
+  const { areas } = JSON.parse(read(".github/feedback/areas.json"));
+  let board = null;
+  try {
+    const h = { accept: "application/vnd.github+json", ...(process.env.GITHUB_TOKEN ? { authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {}) };
+    const get = async (q) => { const r = await fetch(`https://api.github.com/repos/CamptonsWorld/LensUI/issues?per_page=100&${q}`, { headers: h, signal: AbortSignal.timeout(6000) }); if (!r.ok) throw new Error(String(r.status)); return r.json(); };
+    const [open, closed] = await Promise.all([get("state=open"), get(`state=closed&since=${new Date(Date.now() - 8 * 864e5).toISOString()}`)]);
+    board = feedbackLib.board(feedbackLib.digest([...open, ...closed], Date.now(), areas));
+  } catch { /* offline: the page says the board fills in on load */ }
+  write("data/feedback-areas.json", JSON.stringify({ areas }));
+  write("live/feedback-lib.js", `const module = { exports: {} };\n${read("tools/feedback/lib.cjs")}\nexport default module.exports;\n`);
+  write("live/feedback-board.js", read("tools/site/content/feedback-board.mjs"));
+  write("feedback.html", page({ title: "Help & feedback", desc: "Report a bug or suggest an idea for Lens, and see what is being fixed.", path: "feedback.html", body: feedbackPage({ board, areas }), scripts: ["js/feedback.js"] }));
+}
+
 write("404.html", page({ title: "Not found", desc: "Page not found.", path: "404.html", body: `<div class="inner" style="padding:96px 24px"><h1>Not here.</h1><p class="lede">That page doesn't exist. Try the <a href="./">home page</a>, the <a href="docs/">docs</a>, or press <kbd>/</kbd> to ask the Guide.</p></div>` }));
 writeFileSync(join(site, ".nojekyll"), "");
 
@@ -230,4 +250,4 @@ writeFileSync(join(site, ".nojekyll"), "");
 const moved = (to) => `<!DOCTYPE html><meta charset="utf-8"><title>Moved</title><meta http-equiv="refresh" content="0; url=${to}"><link rel="canonical" href="${to}"><p><a href="${to}">This page moved.</a></p>`;
 for (const [from, to] of [["features.html", "./#features"], ["try.html", "./#stage"], ["changelog.html", "download.html#releases"]]) write(from, moved(to));
 write("vision.html", moved(visionHref));
-console.log(`[site] ${userPages.length + REF.length + 4} pages · ${clips.length} clips · ${packs.length} packs · guide index ${siteEntries.length + featureEntries.length + searchDocs.length} entries · tester notes: ${latestSrc}`);
+console.log(`[site] ${userPages.length + REF.length + 5} pages · ${clips.length} clips · ${packs.length} packs · guide index ${siteEntries.length + featureEntries.length + searchDocs.length} entries · tester notes: ${latestSrc}`);

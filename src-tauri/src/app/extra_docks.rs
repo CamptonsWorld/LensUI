@@ -206,6 +206,7 @@ pub(crate) fn sync(app: &AppHandle, cfg: &LensConfig) {
             wc.label = label.clone();
             match tauri::WebviewWindowBuilder::from_config(&app, &wc).and_then(|b| b.build()) {
                 Ok(win) => {
+                    crate::app::place::keep_frameless(&win);
                     // Built on the main monitor and moved to one with other scaling, Windows
                     // rescales it on the way: place it once more (B-62).
                     crate::app::place::place_window(&win, x, y, w, h);

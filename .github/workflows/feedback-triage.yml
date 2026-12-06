@@ -1,0 +1,55 @@
+name: Feedback triage
+
+# Sorts every new report (bug, idea, feedback) the moment it lands: one area label from the form's
+# Area answer or the words in it, and needs-triage until someone has looked. Never closes, never
+# comments, never touches pull requests. Logic: tools/feedback/lib.cjs. Plan: docs/plans/feedback-hub.md.
+
+on:
+  issues:
+    types: [opened, reopened, edited, labeled]
+  workflow_dispatch:
+    inputs:
+      backfill:
+        description: "Sort every open issue that has no area label yet"
+        type: boolean
+        default: true
+
+permissions:
+  issues: write
+  contents: read
+
+concurrency:
+  group: feedback-triage-${{ github.event.issue.number || 'backfill' }}
+  cancel-in-progress: true
+
+jobs:
+  triage:
+    # labeled only matters when someone adds a kind label to an issue opened without one
+    if: github.event_name != 'issues' || github.event.action != 'labeled' || contains(fromJSON('["bug","enhancement","feedback"]'), github.event.label.name)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            tools/feedback
+            .github/feedback
+          sparse-checkout-cone-mode: false
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const lib = require(`${process.env.GITHUB_WORKSPACE}/tools/feedback/lib.cjs`);
+            const { areas } = require(`${process.env.GITHUB_WORKSPACE}/.github/feedback/areas.json`);
+            const { owner, repo } = context.repo;
+            // Make sure every label the hub uses exists (cheap: one list call, creates only what's missing).
+            const have = new Set((await github.paginate(github.rest.issues.listLabelsForRepo, { owner, repo, per_page: 100 })).map((l) => l.name));
+            for (const l of lib.allLabels(areas)) if (!have.has(l.name)) await github.rest.issues.createLabel({ owner, repo, ...l }).catch(() => {});
+            const issues = context.payload.issue ? [context.payload.issue]
+              : (await github.paginate(github.rest.issues.listForRepo, { owner, repo, state: "open", per_page: 100 })).filter((i) => !i.pull_request);
+            for (const issue of issues) {
+              const add = lib.triageLabels(issue, areas, { fresh: context.eventName === "issues" && context.payload.action !== "edited" });
+              if (add.length) {
+                await github.rest.issues.addLabels({ owner, repo, issue_number: issue.number, labels: add });
+                core.info(`#${issue.number}: + ${add.join(", ")}`);
+              }
+            }
