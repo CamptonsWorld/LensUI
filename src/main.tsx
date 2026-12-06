@@ -119,6 +119,8 @@ const surfaces: Record<string, React.LazyExoticComponent<React.ComponentType>> =
   conversation: lazy(() =>
     import("./surfaces/ConversationSurface").then((m) => ({ default: m.ConversationSurface }))
   ),
+  // The full-screen tour window: desktop tours dim the whole display (docs/plans/guide-and-tutorial.md).
+  tour: lazy(() => import("./guide/TourHostSurface").then((m) => ({ default: m.TourHostSurface }))),
   // Test-only: Lens's app-icon sheet for the visual suite (src/icons/lensApps.ts).
   iconsheet: lazy(() => import("./icons/IconSheetSurface").then((m) => ({ default: m.IconSheetSurface }))),
   // Test-only: the Lens orb at every size, for the visual suite (src/styles/lens-cloud.css).
@@ -168,7 +170,7 @@ toastBus.setOrphanHandler((text) => {
 import("./smooth/probe").then((m) => m.installSmoothProbe(surfaceName)).catch(() => {});
 // "Lens at work" in-app twin (docs/PRESENCE.md): not on the overlay windows themselves.
 const PresenceTwin = lazy(() => import("./presence/PresenceTwin").then((m) => ({ default: m.PresenceTwin })));
-const withTwin = !["presence", "presencebar", "lyricsline", "deskwidgets", "pet"].includes(surfaceName);
+const withTwin = !["presence", "presencebar", "lyricsline", "deskwidgets", "pet", "tour"].includes(surfaceName);
 
 // Rendered after <Surface/>, so its effect runs after the surface's own effects have issued their
 // listen() calls. Windows built on first use wait for this before their opening command is replayed.

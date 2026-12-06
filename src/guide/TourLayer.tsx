@@ -1,10 +1,14 @@
 // Draws a tour step (tour.ts): the window dims, the step's area stays lit with a calm ring, and a
 // card beside it explains it with Back, Next and Skip tour. Esc skips, arrow keys and Enter move.
 // Clicks on the dim do nothing; the lit area stays live, so people can try the thing right there.
-// Mounted in every window (main.tsx); only the window whose surface the tour names draws it.
+// Mounted in every window (main.tsx); only the window whose surface the tour names draws it. In
+// the full-screen tour window (surface "tour") it plays desktop tours, finding each anchor by
+// asking the other windows; every other window answers for the anchors it has.
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { listen } from "@tauri-apps/api/event";
-import { endTour, goToStep, TOUR_EVENT, type TourState } from "./tour";
+import { invoke } from "@tauri-apps/api/core";
+import { emit, listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { endTour, goToStep, playsTour, toLocalBox, TOUR_EVENT, TOUR_LOCATE, TOUR_PING, TOUR_READY, TOUR_RECT, type TourRect, type TourState } from "./tour";
 import { quiet } from "../failsafe/calls";
 import "./guide.css";
 
@@ -29,6 +33,39 @@ const reducedMotion = () => {
     return false;
   }
 };
+
+/** This window's page origin in physical screen pixels. */
+async function pageOrigin(): Promise<{ x: number; y: number }> {
+  const dpr = window.devicePixelRatio || 1;
+  const fallback = { x: window.screenX * dpr, y: window.screenY * dpr };
+  try {
+    const p = await getCurrentWindow().innerPosition();
+    return typeof p?.x === "number" ? { x: p.x, y: p.y } : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+/** Listens in this window and across windows; returns the unsubscribe. */
+function hear<T>(name: string, fn: (p: T) => void): () => void {
+  const local = (e: Event) => fn((e as CustomEvent<T>).detail);
+  window.addEventListener(name, local);
+  let un: (() => void) | null = null;
+  let alive = true;
+  listen<T>(name, (e) => fn(e.payload))
+    .then((u) => (alive ? (un = u) : u()))
+    .catch(quiet);
+  return () => {
+    alive = false;
+    window.removeEventListener(name, local);
+    un?.();
+  };
+}
+
+function say<T>(name: string, payload: T): void {
+  void emit(name, payload).catch(quiet);
+  window.dispatchEvent(new CustomEvent(name, { detail: payload }));
+}
 
 /** Where the card goes: under the lit area, else above, else beside it, kept on screen. Pure (tested). */
 export function placeCard(hole: Box | null, vw: number, vh: number, cardH: number, cardW = CARD_W): { top: number; left: number } {
@@ -68,31 +105,77 @@ export const TourLayer: React.FC<TourLayerProps> = ({ surface, initial }) => {
   const cardRef = useRef<HTMLDivElement | null>(null);
   const nextRef = useRef<HTMLButtonElement | null>(null);
 
-  // Hear tours in this window and from other windows.
+  const remote = surface === "tour";
+
+  // Hear tours in this window and from other windows. The tour window hides itself at the end.
+  useEffect(
+    () =>
+      hear<TourState | null | undefined>(TOUR_EVENT, (s) => {
+        if (!s || !playsTour(surface, s.surface)) return;
+        setTour(s.index < 0 ? null : s);
+        if (s.index < 0 && remote) void invoke("tour_hide").catch(quiet);
+      }),
+    [surface, remote]
+  );
+
+  // "Are you listening?" from startTour, which may have just built this window.
+  useEffect(() => hear<{ surface?: string }>(TOUR_PING, (p) => p?.surface && playsTour(surface, p.surface) && say(TOUR_READY, { surface: p.surface })), [surface]);
+
+  // Desktop tours: answer for the anchors this window has, in physical screen pixels.
   useEffect(() => {
-    const take = (s: TourState | null | undefined) => {
-      if (!s || s.surface !== surface) return;
-      setTour(s.index < 0 ? null : s);
-    };
-    const onLocal = (e: Event) => take((e as CustomEvent<TourState>).detail);
-    window.addEventListener(TOUR_EVENT, onLocal);
-    let un: (() => void) | null = null;
-    let alive = true;
-    listen<TourState>(TOUR_EVENT, (e) => take(e.payload))
-      .then((u) => (alive ? (un = u) : u()))
-      .catch(quiet);
-    return () => {
-      alive = false;
-      window.removeEventListener(TOUR_EVENT, onLocal);
-      un?.();
-    };
-  }, [surface]);
+    if (remote) return;
+    return hear<{ anchor?: string; ts?: number }>(TOUR_LOCATE, (q) => {
+      if (!q?.anchor || document.visibilityState === "hidden") return;
+      const el = document.querySelector<HTMLElement>(`[data-guide-id="${CSS.escape(q.anchor)}"]`);
+      // A full-width window root (the Dock's) marks the part people see with data-guide-frame.
+      const r = (el?.querySelector<HTMLElement>("[data-guide-frame]") ?? el)?.getBoundingClientRect();
+      if (!r || r.width < 1 || r.height < 1) return;
+      const dpr = window.devicePixelRatio || 1;
+      void pageOrigin().then((o) =>
+        say<TourRect>(TOUR_RECT, { anchor: q.anchor!, ts: q.ts ?? 0, x: o.x + r.left * dpr, y: o.y + r.top * dpr, w: r.width * dpr, h: r.height * dpr })
+      );
+    });
+  }, [remote]);
 
   const step = tour && tour.index >= 0 ? tour.steps[tour.index] : null;
+
+  // Desktop tours: ask the other windows where the step is, and take the first answer.
+  useEffect(() => {
+    if (!remote) return;
+    setBox(null);
+    if (!step) return;
+    setSearching(true);
+    const ts = Date.now();
+    let got = false;
+    const off = hear<TourRect>(TOUR_RECT, (r) => {
+      if (got || r?.anchor !== step.anchor || r.ts !== ts) return;
+      got = true;
+      void pageOrigin().then((o) => {
+        setBox(toLocalBox(r, o, window.devicePixelRatio || 1));
+        setSearching(false);
+      });
+    });
+    let tries = 0;
+    const ask = () => say(TOUR_LOCATE, { anchor: step.anchor, ts });
+    ask();
+    // A hidden Dock or Top Bar never answers: the card then explains it in the middle.
+    const timer = window.setInterval(() => {
+      if (got) return clearInterval(timer);
+      if (++tries >= 8) {
+        clearInterval(timer);
+        setSearching(false);
+      } else ask();
+    }, 150);
+    return () => {
+      off();
+      clearInterval(timer);
+    };
+  }, [step, remote]);
 
   // Find the step's area (retrying while the page renders), then follow it as it moves.
   useEffect(() => {
     elRef.current = null;
+    if (remote) return;
     setBox(null);
     if (!step) return;
     setSearching(true);
@@ -129,7 +212,7 @@ export const TourLayer: React.FC<TourLayerProps> = ({ surface, initial }) => {
       clearTimeout(timer);
       cancelAnimationFrame(raf);
     };
-  }, [step]);
+  }, [step, remote]);
 
   useLayoutEffect(() => {
     const h = cardRef.current?.offsetHeight;

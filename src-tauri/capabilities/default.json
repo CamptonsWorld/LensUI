@@ -31,6 +31,7 @@
     "arcade",
     "gestures",
     "deskwidgets",
+    "tour",
     "magicstart",
     "lensmagic",
     "topbar-*", "dock-*",

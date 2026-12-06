@@ -18969,7 +18969,7 @@
    "id": "feature.orb",
    "kind": "feature",
    "title": "Lens orb",
-   "text": "Click it for your Dashboard, right-click it for the Lens menu. Far left of the Top Bar.",
+   "text": "Click it for Lens Browser, right-click it for the Lens menu. Far left of the Top Bar.",
    "path": [
     "Lens",
     "Lens orb"
@@ -18984,7 +18984,7 @@
    "id": "feature.dashboard",
    "kind": "feature",
    "title": "Dashboard",
-   "text": "A full-screen home with Ask Lens, the time, your widgets, every app and the Lens Store. Click the Lens orb, or type /dashboard in Lens Command.",
+   "text": "A full-screen home with Ask Lens, the time, your widgets, every app and the Lens Store. Type /dashboard in Lens Command. Or turn on Orb opens Home in Settings, then click the Lens orb.",
    "path": [
     "Lens",
     "Dashboard"
@@ -19612,6 +19612,22 @@
    "source": "guide/00-dashboard-tour.md"
   },
   {
+   "id": "lesson.desktop-tour",
+   "kind": "lesson",
+   "title": "A tour of your desktop",
+   "text": "The Lens orb, Quick settings, the Dock and Settings. The Lens orb. Quick settings. Your Dock. Search from the Dock. Settings",
+   "path": [
+    "Guide",
+    "Tours",
+    "A tour of your desktop"
+   ],
+   "target": {
+    "surface": "lesson",
+    "lesson": "desktop-tour"
+   },
+   "source": "guide/00-desktop-tour.md"
+  },
+  {
    "id": "lesson.settings-tour",
    "kind": "lesson",
    "title": "A tour of Settings",
@@ -19874,11 +19890,54 @@
     {
      "n": 5,
      "title": "Lens Browser and Settings",
-     "text": "Both are at the foot of the rail, one click away from anywhere on the Dashboard.",
+     "text": "Both sit at the foot of the rail, one click away from anywhere here.",
      "anchor": "dashboard.foot"
     }
    ],
    "source": "guide/00-dashboard-tour.md"
+  },
+  {
+   "id": "desktop-tour",
+   "title": "A tour of your desktop",
+   "summary": "The Lens orb, Quick settings, the Dock and Settings.",
+   "minutes": 1,
+   "order": 99,
+   "requires": null,
+   "requiresNote": null,
+   "tour": "desktop",
+   "steps": [
+    {
+     "n": 1,
+     "title": "The Lens orb",
+     "text": "Click it for Lens Browser. Right-click it for the Lens menu: Settings, the Lens Store, Sleep, Restart and more.",
+     "anchor": "topbar.orb"
+    },
+    {
+     "n": 2,
+     "title": "Quick settings",
+     "text": "Notifications, Wi-Fi and volume. Rest the pointer on Volume or the gear and Quick settings opens.",
+     "anchor": "topbar.quick"
+    },
+    {
+     "n": 3,
+     "title": "Your Dock",
+     "text": "Your apps, pinned and running. Right-click an app for more, and drag to reorder.",
+     "anchor": "dock"
+    },
+    {
+     "n": 4,
+     "title": "Search from the Dock",
+     "text": "Type an app, a file or a question. Alt+Space opens the same search from anywhere.",
+     "anchor": "dock.search"
+    },
+    {
+     "n": 5,
+     "title": "Settings",
+     "text": "Every option lives here. The ? at the top opens the Guide. Ask it how to do anything.",
+     "anchor": "dock.settings"
+    }
+   ],
+   "source": "guide/00-desktop-tour.md"
   },
   {
    "id": "settings-tour",

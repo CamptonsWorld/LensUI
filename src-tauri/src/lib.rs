@@ -1097,6 +1097,8 @@ pub fn run() {
             commands::dashboard::dashboard_blurred,
             commands::lens_menu::toggle_lens_menu,
             commands::lens_menu::lens_menu_hide,
+            commands::guide_tour::tour_show,
+            commands::guide_tour::tour_hide,
             commands::mobile::mobile_status,
             commands::mobile::mobile_set_on,
             commands::mobile::mobile_pair,

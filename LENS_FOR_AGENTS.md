@@ -54,13 +54,13 @@ Everything Lens is and can do, written for AI agents: Lens Magic itself, Claude 
 | Surface | What it is | How people open it | Source |
 |---|---|---|---|
 | **Dock** | Pins, running apps, 9 styles, 24 finishes, auto-hide, one per display | Always on. Gear opens Settings joined to the Dock | `src/surfaces/DockSurface.tsx`, `src/dock/` |
-| **Top Bar** | The Lens orb at the far left (click: Dashboard; right-click: Lens menu with About Lens, Settings, Lens Store, Force quit, Sleep, Restart, Shut down, Lock, Sign out), clock, modules, notifications bell | Always on (can hide) | `src/surfaces/TopBarSurface.tsx`, `src/topbar/` |
+| **Top Bar** | The Lens orb at the far left (click: Lens Browser, or the Dashboard with Orb opens Home on in Settings; right-click: Lens menu with About Lens, Settings, Lens Store, Force quit, Sleep, Restart, Shut down, Lock, Sign out), clock, modules, notifications bell | Always on (can hide) | `src/surfaces/TopBarSurface.tsx`, `src/topbar/` |
 | **Quick settings** | Wi-Fi, Bluetooth, volume, brightness, night light | Top Bar (rest the pointer on Volume or the gear, or click), or the Dock | `src/quicksettings/` |
 | **Notifications, Do not disturb** | Lens's notification centre | Top Bar › bell | `NotificationOverlaySurface.tsx`, `win_notifications.rs` |
 | **Palette / search** | Apps first, files, settings, actions | **Alt+Space** | `CommandPaletteSurface.tsx`, `src/search/` |
 | **Launcher, Overview** | Win-key launcher, Alt+Tab overview | Opt-in: Settings › Windows & Keys | `LauncherSurface.tsx`, `OverviewSurface.tsx`, `win_keyhook.rs` |
 | **Lens Command / Mini** | Type what you want done; `/report`, `/feedback`, `/backdrop`, `/wallpaper`, `/dashboard` | **Ctrl+Alt+Space** (off by default) | `src/command/`, `docs/COMMAND.md` |
-| **Lens Magic** | The AI flyout: ask, routines, skills, Make your desktop | Ask Lens on the Dashboard (the Top Bar orb) or in the Lens menu, its shortcut, or Lens Browser | `src/lensmagic/`, `src-tauri/src/ai/`, `docs/LENS_MAGIC.md` |
+| **Lens Magic** | The AI flyout: ask, routines, skills, Make your desktop | Ask Lens in the Lens menu (right-click the Top Bar orb) or on the Dashboard, its shortcut, or Lens Browser | `src/lensmagic/`, `src-tauri/src/ai/`, `docs/LENS_MAGIC.md` |
 | **Magic menu** | Magic for what's under the pointer | **Ctrl+Alt+Q** | `src/magic/` |
 | **Magic Start** | A Start button that opens Lens Magic first | Only while `magicWaves.startButton` is on | `src/magic/start/` |
 | **Guide, tours** | Ask how to do anything; Show me points at the control; lessons; tours dim the screen and walk through one place step by step (Skip any time) | The ? at the top of Settings; tours from the Guide's Tours list | `src/guide/`, `guide/*.md`, `docs/GUIDE.md`, plan `docs/plans/guide-and-tutorial.md` |
@@ -90,7 +90,7 @@ Everything Lens is and can do, written for AI agents: Lens Magic itself, Claude 
 | **Setup** | First run: Make your desktop, Lens Browser welcome | First run; Settings › About & Testing › Setup | `src/setup/` |
 | **Tester Hub** | Testing tools and checklists | Tray or Settings › About & Testing | `src/tester/` |
 | **Desktop pet** | A pixel pet on the desktop that shows what Lens Magic is doing; five levels Off · Resting · Passive · Lively · Showtime, calms down by itself in full screen, games, meetings, Do Not Disturb and on battery | Settings › Pets; click the pet for its menu (Chat, Pet maker, Ask Lens Magic when it shows Magic). The Pet maker (full screen, six steps, Save the set) and the pet chat (Lens or connected apps) are wave 5 | `src/pets/`, `src/surfaces/PetSurface.tsx`, `src-tauri/src/pets/`, `docs/PETS.md` |
-| **Dashboard** | A full-screen, frosted Obsidian page with Ask Lens, the time, built-in widgets, every app (Find an app) and the Lens Store inside it. Add apps and Add widgets open the store there. The Magic lanes (Inbox, Feeds, Today…) join Home behind `magicWaves.dashboard` | Click the Lens orb at the top left, or `/dashboard` | `src/dashboard/`, `docs/DASHBOARD.md` |
+| **Dashboard** | A full-screen, frosted Obsidian page with Ask Lens, the time, built-in widgets, every app (Find an app) and the Lens Store inside it. Add apps and Add widgets open the store there. The Magic lanes (Inbox, Feeds, Today…) join Home behind `magicWaves.dashboard` | `/dashboard`, or click the Lens orb with Orb opens Home on in Settings | `src/dashboard/`, `docs/DASHBOARD.md` |
 
 **In progress** (separate threads; check `docs/plans/` before describing them as built): Lens Magic's agent space, a unified Lens Browser layout. Say "coming" only once it has a plan; say "built" only once it's on main.
 

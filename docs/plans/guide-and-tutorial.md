@@ -1,6 +1,6 @@
 # Lens Guide stays current, and tours: study plan
 
-Status: building wave 1   ·   Owner thread: "Keep Lens Guide current and add tutorial mode" (Lens Desktop project)
+Status: wave 1 merged (PR 84); wave 2 in review   ·   Owner thread: "Keep Lens Guide current and add tutorial mode" (Lens Desktop project)
 
 ## The ask
 
@@ -60,7 +60,7 @@ Screenshots: `/mnt/project-files/guide-tour/` (before-*, after-*).
 ## Waves
 
 - **Wave 1 (this PR):** manifest + check + Magic feature map + feature entries in the Guide; tours engine; Dashboard tour (5 steps) and Settings tour (5 steps); Dashboard and Settings nav anchors; LENS_FOR_AGENTS fixes.
-- **Wave 2: a desktop-wide tour.** A full-screen, see-through `tour` window draws the dim over everything, and each window reports its anchor's screen rect, so one tour can walk the Top Bar orb, the Dock, Quick settings and the Dashboard. This needs a new Tauri window, a capability entry and a Windows check run. Offer it once at the end of setup ("Take a 1-minute tour").
+- **Wave 2 (built 2026-12-06): a desktop-wide tour.** `tour` window (tauri.conf, `create: false`, capability entry), `guide_tour.rs`, ping/ready handshake (also fixes tours that start while their window is still building), rect exchange in physical pixels, anchors `topbar.quick` and `dock.settings`, `guide/00-desktop-tour.md` (orb, Quick settings, Dock, search, Settings), setup offer. Known limits: clicks on the lit area don't reach the window underneath during a desktop tour (the card's buttons move it on); mixed-DPI displays untested; a hidden Dock or Top Bar gets the card in the middle. Original scope: A full-screen, see-through `tour` window draws the dim over everything, and each window reports its anchor's screen rect, so one tour can walk the Top Bar orb, the Dock, Quick settings and the Dashboard. This needs a new Tauri window, a capability entry and a Windows check run. Offer it once at the end of setup ("Take a 1-minute tour").
 - **Wave 3: more anchors and tours.** Add anchors on Quick settings, Lens menu, Lens Apps sections, Lens Snip, Lens Chat and the desktop row. Add tours: Lens Browser (left pane, Ask Lens, site buttons), Lens Apps, Lens Snip. "Show me around" on any lesson step that has an anchor.
 - **Wave 4: Magic can run tours and Show me.** A `lens_guide_show` / `lens_guide_tour` tool, so "show me how to change the dock" from Lens Magic lights the place up. It takes no risk: reading and pointing only. Plus a `--audit` budget in CI (thin features may only go down).
 - **Wave 5:** refresh lesson wording to today's page names; README and site "Learn Lens" section built from the manifest at the milestone refresh.
@@ -69,13 +69,13 @@ Screenshots: `/mnt/project-files/guide-tour/` (before-*, after-*).
 
 - 2026-12-06: tours are opt-in (Guide list, search, a one-time Hint). Never auto-start. Recommended depth: 5 steps per tour, one tour per big place.
 - 2026-12-06: the manifest is hand-written, with CI checking it against the code, rather than fully generated: descriptions need a person's words, while ownership is checked automatically.
-- **Open (Campton):** offer the desktop tour at the end of setup (wave 2)? Recommended yes.
+- 2026-12-06: the desktop tour is offered at the end of setup as a switch on the last page, off until the person turns it on (dev mode go-ahead to build at the recommended depth). It starts about a second after setup closes.
 
-- 2026-12-06: Campton decided the orb's left click will open Lens Browser instead of the Dashboard (another thread). When that lands, update the `orb` and `dashboard` rows in guide/features.json (the check can't see wording), and consider moving the first tour to Lens Browser.
+- 2026-12-06 (done in wave 2, matching PR 87): Campton decided the orb's left click will open Lens Browser instead of the Dashboard (another thread). When that lands, update the `orb` and `dashboard` rows in guide/features.json (the check can't see wording), and consider moving the first tour to Lens Browser.
 
 ## Proof
 
 - `bun test src/__tests__`: features (12 tests) and guide tests pass. The full suite passes except the timing-sensitive ambient paint test, which is unrelated and flaky in the cloud.
 - `node tools/guide/features.mjs --check`, `bun run lint:voice` and `bun run lint:motion`: clean.
-- Parity harness screenshots of both tours.
+- Parity harness screenshots of both tours; wave 2: `wave2-desktop-tour-*.png` (Top Bar, Dock and tour windows composed in one page, rects bridged between them).
 - **Not yet checked on a real PC:** cross-window events, focus behaviour on the Dashboard (it closes when it loses focus), and DPI.
