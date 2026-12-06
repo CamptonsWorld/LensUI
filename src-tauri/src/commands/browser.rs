@@ -249,7 +249,7 @@ pub async fn browser_tab_move(app: AppHandle, id: String, index: usize, folder: 
 #[tauri::command]
 pub async fn browser_tab_pin(app: AppHandle, id: String, on: bool) -> Result<BrowserView, String> {
     blocking(move || {
-        rt().state.tab_mut(&id).ok_or("Unknown tab.")?.pinned = on;
+        rt().state.set_pinned(&id, on)?;
         changed(&app)
     })
     .await

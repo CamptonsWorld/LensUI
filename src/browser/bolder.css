@@ -202,8 +202,11 @@
   display: flex;
   flex-direction: column;
   gap: 1px;
-  animation: lb-tip-in var(--lens-dur-pop, 260ms) var(--lens-ease-open, ease-out);
+  /* Folds out from the pointer's corner (TabMenu sets the origin) and folds back on close. */
+  animation: lb-ctx-fold-in var(--lens-dur-pop, 260ms) var(--lens-ease-open, ease-out);
 }
+.lb-ctxmenu.is-leaving { pointer-events: none; }
+@keyframes lb-ctx-fold-in { from { opacity: 0; transform: scaleY(0.9) scaleX(0.97); } to { opacity: 1; transform: none; } }
 .lb-ctxmenu-item {
   all: unset;
   box-sizing: border-box;
@@ -320,3 +323,10 @@
 .lb-root .lb-signin > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lb-root .lb-signin:hover { background: var(--lens-bg-hover); }
 .lb-root .lb-signin:focus-visible { box-shadow: 0 0 0 1px var(--lens-focus-ring); }
+
+/* A pinned tab that isn't loaded: just its icon, no plate, so it reads as kept rather than open
+   (2026-12-06, Campton). Hovering brings the plate back; opening it loads the page. */
+.lb-root .lb-side .lb-htile.is-asleep { background: transparent; box-shadow: none; }
+.lb-root .lb-side .lb-htile.is-asleep:hover { background: color-mix(in srgb, var(--lb-tint, var(--lens-bg-hover)) 14%, var(--lb-key-hover, var(--lens-bg-hover))); }
+.lb-root .lb-htile.is-asleep .lb-av { opacity: 0.78; transition: opacity var(--lens-dur-fast) var(--lens-ease-out); }
+.lb-root .lb-htile.is-asleep:hover .lb-av, .lb-root .lb-htile.is-asleep:focus-visible .lb-av { opacity: 1; }

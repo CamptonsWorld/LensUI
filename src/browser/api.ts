@@ -44,6 +44,9 @@ export interface Tab {
   customTitle?: string | null;
   /** The tab's volume in percent, 0–300 (missing = 100). */
   volume?: number;
+  /** A pinned tab's own page: closing it puts the tab away here, asleep and still pinned. */
+  pinUrl?: string | null;
+  pinTitle?: string | null;
 }
 
 export interface Bookmark {

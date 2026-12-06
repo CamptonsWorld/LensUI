@@ -5397,6 +5397,13 @@ export interface Tab {
   customTitle: string | null;
   /** The tab's volume in percent, 0–300 (over 100 boosts quiet pages). 100 leaves the page alone. */
   volume: number;
+  /**
+   * A pinned tab's own page: closing the tab puts it away to this page (asleep, still pinned)
+   * instead of removing it, so it comes back every time, like a bookmark. None for unpinned tabs.
+   */
+  pinUrl: string | null;
+  /** The title that goes with `pin_url`. */
+  pinTitle: string | null;
 }
 
 /** Rust: `browserel::TabLife` */

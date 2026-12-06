@@ -85,7 +85,7 @@ export function menuItems(t: MenuTarget): (MenuItem | null)[] {
     { id: "new-below", label: "New tab below" },
     { id: "duplicate", label: "Duplicate" },
     null,
-    tab.pinned ? { id: "unpin", label: "Unpin" } : { id: "pin", label: "Pin" },
+    tab.pinned ? { id: "unpin", label: "Unpin" } : { id: "pin", label: "Pin tab" },
     tab.muted ? { id: "unmute", label: "Unmute site" } : { id: "mute", label: "Mute site" },
     { id: "volume", label: "Volume", slider: { value: volumeOf(tab), ...VOLUME } },
     ...(t.active || tab.life === "sleeping" ? [] : [{ id: "sleep" as const, label: "Put to sleep" }]),
@@ -101,7 +101,8 @@ export function menuItems(t: MenuTarget): (MenuItem | null)[] {
     { id: "reopen", label: "Reopen closed tab" },
     ...(t.below ? [{ id: "close-below" as const, label: `Close tabs below (${t.below})`, danger: true }] : []),
     ...(t.others > 0 ? [{ id: "close-others" as const, label: "Close other tabs", danger: true }] : []),
-    { id: "close", label: "Close tab", danger: true },
+    // A pinned tab closes to its icon and comes back on its own page; only Unpin removes it.
+    tab.pinned ? { id: "close", label: "Close (stays pinned)" } : { id: "close", label: "Close tab", danger: true },
   ];
 }
 
@@ -158,14 +159,20 @@ export interface TabMenuProps {
   onClose(): void;
   /** Parity: open with this row's choices or field showing. */
   open?: MenuAction;
+  /** The presence ref that slides the menu away when it closes (useLingering in the surface). */
+  boxRef?: React.MutableRefObject<HTMLDivElement | null>;
+  /** It is folding away: no more clicks. */
+  leaving?: boolean;
 }
 
-export function TabMenu({ at, target, onPick, onClose, open }: TabMenuProps) {
+export function TabMenu({ at, target, onPick, onClose, open, boxRef, leaving }: TabMenuProps) {
   const items = menuItems(target);
-  const ref = useRef<HTMLDivElement>(null);
+  const ref = useRef<HTMLDivElement | null>(null);
+  const setBox = (el: HTMLDivElement | null) => { ref.current = el; if (boxRef) boxRef.current = el; };
   const [realH, setRealH] = useState(0);
   const spot = menuSpot(at.x, at.y, realH || menuHeight(items), { w: window.innerWidth, h: window.innerHeight });
-  const place = { left: spot.x, top: spot.y };
+  // It folds out from the corner nearest the pointer, whichever way it had to flip to fit.
+  const place = { left: spot.x, top: spot.y, transformOrigin: `${spot.x + 4 < at.x ? "right" : "left"} ${spot.y + 4 < at.y ? "bottom" : "top"}` };
   const [mode, setMode] = useState<Mode>(() => {
     const it = open ? items.find((i) => i?.id === open) : null;
     return it?.sub ? { kind: "sub", item: it } : it?.field ? { kind: "field", item: it } : { kind: "root" };
@@ -235,7 +242,7 @@ export function TabMenu({ at, target, onPick, onClose, open }: TabMenuProps) {
 
   const label = target.kind === "folder" ? "Folder" : target.kind === "tabs" ? "Selected tabs" : "Tab";
   return (
-    <div ref={ref} className="lb-ctxmenu" role="menu" aria-label={label} style={place} onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()}>
+    <div ref={setBox} className={`lb-ctxmenu${leaving ? " is-leaving" : ""}`} role="menu" aria-label={label} style={place} onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()}>
       {mode.kind === "root"
         ? items.map((it, k) => {
             if (!it) return <div key={`d${k}`} className="lb-ctxmenu-rule" role="separator" />;

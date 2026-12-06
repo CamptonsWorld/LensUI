@@ -804,10 +804,14 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const [installedApps, setInstalledApps] = useState<LaunchApp[] | null>(null);
   // Right-click menu on a tab or folder; `cover` hides the page while the menu crosses it.
   const [ctx, setCtx] = useState<{ at: { x: number; y: number }; target: MenuTarget; cover: boolean } | null>(null);
+  // The tab menu folds away on close (2026-12-06, Campton: a fold-out, never a snap). While it is
+  // up over the page, a still of the page stands in for the live one, so nothing behind it dims.
+  const ctxP = useLingering(ctx, { animateEnter: false, exit: { scaleY: 0.94, opacity: 0 } });
+  const [ctxStill, setCtxStill] = useState<string | null>(null);
   // First open (or "Run setup again" in Settings): the setup covers the frame until Done or Skip.
   const [setupDismissed, setSetupDismissed] = useState(false);
   const setupOpen = !setupDismissed && (live ? !!view && view.state.settings.setupSeen === false : !!initial?.setup);
-  const overlay = peek || !!launcher || !!qr || addrMenu || palette || keysOpen || !!cyc?.shown || !!ctx?.cover || !!store || inSettings || !!magicAsk || setupOpen || !!dragTab || stripPop || rows.length > 0 || crashed || startOpen || !!nav.error || !!reader || inChat || inSheet || awaiting > 0 || (sideOpen && sidePrefs.mode === "stack" && (stackPop || !!proposal));
+  const overlay = peek || !!launcher || !!qr || addrMenu || palette || keysOpen || !!cyc?.shown || (ctxP.mounted && !!ctxP.value?.cover) || !!store || inSettings || !!magicAsk || setupOpen || !!dragTab || stripPop || rows.length > 0 || crashed || startOpen || !!nav.error || !!reader || inChat || inSheet || awaiting > 0 || (sideOpen && sidePrefs.mode === "stack" && (stackPop || !!proposal));
   useEffect(() => {
     if (live) void setOverlay(overlay).catch(quiet);
   }, [overlay, live]);
@@ -1455,7 +1459,14 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     const page = pageRef.current?.getBoundingClientRect();
     // The menu is tall now: it covers the page whenever it reaches across into it.
     const cover = !!page && e.clientX + 256 > page.left;
-    setCtx({ at: { x: e.clientX, y: e.clientY }, target, cover });
+    const at = { x: e.clientX, y: e.clientY };
+    if (!cover || !live || !tab) { setCtxStill(null); setCtx({ at, target, cover }); return; }
+    // Over the live page: wait (at most 160 ms) for a still of it to stand in, so the page doesn't
+    // blank out behind the menu.
+    let done = false;
+    const show = (still: string | null) => { if (done) return; done = true; setCtxStill(still); setCtx({ at, target, cover }); };
+    window.setTimeout(() => show(null), 160);
+    void pageStill().then(show).catch(() => show(null));
   };
   /** The tab menu for `id`: the picked tabs' menu when it's one of several picked. */
   function tabMenuTarget(id: string): MenuTarget | null {
@@ -1976,7 +1987,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       onContextMenu={openMenu}
     >
       <HoverTips root={rootRef} />
-      {ctx ? <TabMenu at={ctx.at} target={ctx.target} onPick={menuPick} onClose={() => setCtx(null)} /> : null}
+      {ctxP.mounted && ctxP.value ? <TabMenu at={ctxP.value.at} target={ctxP.value.target} onPick={menuPick} onClose={() => setCtx(null)} boxRef={ctxP.ref} leaving={ctxP.leaving} /> : null}
       {(sideOpen || peek) && !horizontal ? peekWrap(
         <Sidebar
           peeking={!sideOpen}
@@ -2168,7 +2179,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               <QrPopover url={qr.url} title={qr.title} live={live} flash={flash} onClose={() => setQr(null)} />
             </>
           ) : null}
-          {peek && peekStill ? <img className="lb-peek-still" src={peekStill} alt="" aria-hidden draggable={false} /> : !peek && (rows.length > 0 || addrMenu) && addrStill ? <img className="lb-peek-still" src={addrStill} alt="" aria-hidden draggable={false} /> : covered && overStill ? <img className="lb-peek-still" src={overStill} alt="" aria-hidden draggable={false} /> : null}
+          {peek && peekStill ? <img className="lb-peek-still" src={peekStill} alt="" aria-hidden draggable={false} /> : ctxP.mounted && ctxP.value?.cover && ctxStill ? <img className="lb-peek-still" src={ctxStill} alt="" aria-hidden draggable={false} /> : !peek && (rows.length > 0 || addrMenu) && addrStill ? <img className="lb-peek-still" src={addrStill} alt="" aria-hidden draggable={false} /> : covered && overStill ? <img className="lb-peek-still" src={overStill} alt="" aria-hidden draggable={false} /> : null}
           {store ? (
             <section className="lb-store" aria-label="Lens Store">
               <StoreBoundary onBack={() => setStore(null)}>

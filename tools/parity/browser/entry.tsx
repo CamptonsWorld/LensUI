@@ -468,6 +468,8 @@ const scenes: Record<string, BrowserInitial> = {
   newtab: { view: withState({ closed: closedSeed }), panel: null, chats, mockPage: <MockPage />, now: NOW, start: true, history: historySeed, nav: back, weatherSeed: { temp: 21, code: 1, hi: 26, lo: 15, wind: 9, unit: "°C", place: "Lisbon" } },
   // A fresh window on the new tab page: the tabs are there, none is open, the box is empty (the site's default).
   home: { view: withState({ activeTab: null, closed: closedSeed }), panel: null, chats, now: NOW, history: historySeed },
+  // Pinned tabs (2026-12-06): loaded ones on a plate, the rest just their icon, kept for next time.
+  pins: { view: withState({ tabs: [...view.state.tabs, t("pn1", "https://calendar.example/", "Calendar", { order: -3, pinned: true, life: "sleeping" }), t("pn2", "https://docs.example/plan", "Q1 plan", { order: -2, pinned: true, life: "sleeping" }), t("pn3", "https://music.example/", "Music", { order: -1, pinned: true })] }, { live: [...view.live, "pn3"] }), chats, mockPage: <MockPage />, now: NOW, nav: back },
   "newtab-empty": { view: withState({ tabs: [], activeTab: null, bookmarks: [] }, { live: [], bookmarked: false }), panel: null, chats: [], now: NOW, history: [] },
   // The new tab at 1024×700 with one site hidden from "Most used" (shoot.mjs SIZES).
   "newtab-small": { view: withState({ closed: closedSeed, settings: { ...view.state.settings, appearance: { ...DEFAULT_APPEARANCE, newtabHidden: ["docs.rs"] } } }), panel: null, chats, mockPage: <MockPage />, now: NOW, start: true, history: historySeed, nav: back },
@@ -649,6 +651,7 @@ function Presentation() {
 void Key;
 
 // The website's new tab page is just the one box: no sample "Most visited" or recently closed sites.
+scenes["pin-menu"] = scenes.pins;
 if (p.get("site") === "1") for (const k of ["home", "newtab"]) if (scenes[k]) scenes[k] = { ...scenes[k], history: [], view: { ...scenes[k].view, state: { ...scenes[k].view.state, closed: [] } } };
 
 // ---- The website's Magic demo (?site=1&home=1&scene=home) ------------------------------------------------

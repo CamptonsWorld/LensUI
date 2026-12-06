@@ -924,6 +924,8 @@ pub fn open_glance(app: &AppHandle, url: &str) -> Result<(), String> {
         archived_ms: None,
         busy: false,
         custom_title: None,
+        pin_url: None,
+        pin_title: None,
         volume: 100,
     };
     let view = spawn_view(app, &window, &tab, &profile, vp, false)?;

@@ -91,6 +91,13 @@ pub struct Tab {
     /// The tab's volume in percent, 0–300 (over 100 boosts quiet pages). 100 leaves the page alone.
     #[serde(default = "full_volume")]
     pub volume: u16,
+    /// A pinned tab's own page: closing the tab puts it away to this page (asleep, still pinned)
+    /// instead of removing it, so it comes back every time, like a bookmark. None for unpinned tabs.
+    #[serde(default)]
+    pub pin_url: Option<String>,
+    /// The title that goes with `pin_url`.
+    #[serde(default)]
+    pub pin_title: Option<String>,
 }
 
 fn one() -> f64 {
@@ -1099,6 +1106,8 @@ impl BrowserState {
             archived_ms: None,
             busy: false,
             custom_title: None,
+            pin_url: None,
+            pin_title: None,
             volume: 100,
         });
         self.active_space = space;
@@ -1174,6 +1183,10 @@ impl BrowserState {
     /// Closes a tab; returns the tab that should become active (most recently used in the space).
     pub fn close_tab(&mut self, id: &str) -> Option<String> {
         let Some(tab) = self.tab(id).cloned() else { return self.active_tab.clone() };
+        // A pinned tab is put away, not removed: it stays in its place, asleep, back on its own page.
+        if tab.pinned {
+            return self.put_away(id);
+        }
         // Closing one side of a split leaves the other side open, and it takes over.
         let partner = self.split_partner(id);
         self.unsplit(id);
@@ -1181,6 +1194,48 @@ impl BrowserState {
         self.remember_closed(tab.clone(), 0);
         if self.active_tab.as_deref() == Some(id) {
             self.active_tab = partner.filter(|p| self.tab(p).is_some()).or_else(|| self.most_recent_in(&tab.space_id));
+        }
+        self.active_tab.clone()
+    }
+
+    /// Pins or unpins a tab. Pinning remembers the page it is on as the tab's own page.
+    pub fn set_pinned(&mut self, id: &str, on: bool) -> Result<(), String> {
+        let t = self.tab_mut(id).ok_or("Unknown tab.")?;
+        t.pinned = on;
+        if on {
+            if t.pin_url.is_none() {
+                t.pin_url = Some(t.url.clone());
+                t.pin_title = Some(t.title.clone());
+            }
+        } else {
+            t.pin_url = None;
+            t.pin_title = None;
+        }
+        Ok(())
+    }
+
+    /// A pinned tab closed: asleep, back on its own page, still pinned. The open tab moves on to
+    /// the most recent other tab in its space. Returns the open tab.
+    pub fn put_away(&mut self, id: &str) -> Option<String> {
+        let partner = self.split_partner(id);
+        self.unsplit(id);
+        let Some(t) = self.tab_mut(id) else { return self.active_tab.clone() };
+        let space = t.space_id.clone();
+        t.life = TabLife::Sleeping;
+        t.badge = None;
+        t.busy = false;
+        t.audible = false;
+        if let Some(u) = t.pin_url.clone() {
+            if u != t.url {
+                t.url = u;
+                t.title = t.pin_title.clone().unwrap_or_default();
+                t.scroll_y = 0.0;
+            }
+        }
+        if self.active_tab.as_deref() == Some(id) {
+            self.active_tab = partner.filter(|p| self.tab(p).is_some()).or_else(|| {
+                self.tabs.iter().filter(|x| x.space_id == space && x.archived_ms.is_none() && x.id != id).max_by_key(|x| x.last_active_ms).map(|x| x.id.clone())
+            });
         }
         self.active_tab.clone()
     }
@@ -1443,6 +1498,8 @@ impl BrowserState {
             archived_ms: None,
             busy: false,
             custom_title: None,
+            pin_url: pinned.then(|| url.to_string()),
+            pin_title: pinned.then(|| clip(title, MAX_TITLE)),
             volume: 100,
         });
         Some(id)
@@ -1627,6 +1684,14 @@ impl BrowserState {
                 t.zoom = 1.0;
             }
             t.volume = t.volume.min(MAX_VOLUME);
+            // Pinned tabs saved before pins had a page of their own get the one they're on.
+            if t.pinned && t.pin_url.as_deref().is_none_or(|u| !is_web_url(u)) {
+                t.pin_url = Some(t.url.clone());
+                t.pin_title = Some(t.title.clone());
+            } else if !t.pinned {
+                t.pin_url = None;
+                t.pin_title = None;
+            }
         }
         if !spaces.contains(&self.active_space) {
             self.active_space = spaces[0].clone();

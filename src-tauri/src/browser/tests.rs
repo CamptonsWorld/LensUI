@@ -817,3 +817,48 @@ fn bookmark_tabs_skips_pages_already_bookmarked() {
     assert_eq!(s.bookmark_tabs(&[a, b], 3), 1);
     assert_eq!(s.bookmarks.last().unwrap().title, "My B");
 }
+
+// ---- Pinned tabs come back every time (2026-12-06, Campton) ----
+
+#[test]
+fn closing_a_pinned_tab_puts_it_away_on_its_own_page() {
+    let mut s = state();
+    let a = s.open_tab("https://mail.test/inbox", None, None, 1).unwrap();
+    let b = s.open_tab("https://b.test", None, None, 2).unwrap();
+    s.tab_mut(&a).unwrap().title = "Inbox".into();
+    s.set_pinned(&a, true).unwrap();
+    assert_eq!(s.tab(&a).unwrap().pin_url.as_deref(), Some("https://mail.test/inbox"));
+    // Browse away inside the pinned tab, then close it.
+    s.tab_mut(&a).unwrap().url = "https://mail.test/thread/9".into();
+    s.tab_mut(&a).unwrap().title = "A thread".into();
+    s.active_tab = Some(a.clone());
+    s.tab_mut(&b).unwrap().last_active_ms = 5;
+    let now = s.close_tab(&a);
+    let t = s.tab(&a).expect("a pinned tab stays");
+    assert!(t.pinned);
+    assert_eq!(t.life, TabLife::Sleeping);
+    assert_eq!(t.url, "https://mail.test/inbox");
+    assert_eq!(t.title, "Inbox");
+    assert_eq!(now.as_deref(), Some(b.as_str()), "the open tab moves on");
+    assert!(s.closed.is_empty(), "a put-away pin is not a closed tab");
+    // Unpinned, it closes like any tab.
+    s.set_pinned(&a, false).unwrap();
+    assert_eq!(s.tab(&a).unwrap().pin_url, None);
+    s.close_tab(&a);
+    assert!(s.tab(&a).is_none());
+}
+
+#[test]
+fn pins_saved_before_pin_pages_get_the_page_they_are_on() {
+    let mut s = state();
+    let a = s.open_tab("https://a.test/", None, None, 1).unwrap();
+    s.tab_mut(&a).unwrap().pinned = true;
+    let b = s.open_tab("https://b.test/", None, None, 2).unwrap();
+    s.tab_mut(&b).unwrap().pin_url = Some("https://stale.test/".into());
+    s.repair();
+    assert_eq!(s.tab(&a).unwrap().pin_url.as_deref(), Some("https://a.test/"));
+    assert_eq!(s.tab(&b).unwrap().pin_url, None, "an unpinned tab keeps no pin page");
+    let json = r#"{"id":"t1","spaceId":"s1","url":"https://a.test","title":"A","pinned":true}"#;
+    let t: Tab = serde_json::from_str(json).unwrap();
+    assert_eq!(t.pin_url, None);
+}

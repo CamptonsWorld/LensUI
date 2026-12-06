@@ -583,7 +583,7 @@ export function Sidebar(props: Props) {
           {props.showTiles !== false && (m.pinned.length || pins.length) ? (
             <div className="lb-htiles" aria-label="Apps and pinned">
               {m.pinned.map((t) => (
-                <Tile key={t.id} url={t.url} title={t.title} label={tileLabel(tabLabel(t))} active={t.id === s.activeTab} onClick={() => p.onActivate(t.id)} onAux={() => p.onClose(t.id)} />
+                <Tile key={t.id} tabId={t.id} asleep={t.life === "sleeping" && t.id !== s.activeTab} url={t.url} title={t.title} label={tileLabel(tabLabel(t))} active={t.id === s.activeTab} onClick={() => p.onActivate(t.id)} onAux={() => p.onClose(t.id)} />
               ))}
               {pins.map((b) => (
                 <Tile key={b.id} url={b.url} title={b.title} label={tileLabel(b.title || hostOf(b.url))} onClick={(e) => p.onOpenUrl(b.url, e.ctrlKey || e.metaKey)} onAux={() => p.onOpenUrl(b.url, true)} />
@@ -774,14 +774,19 @@ export function SiteIcon({ url, title, size = 22 }: { url: string; title?: strin
   );
 }
 
-/** A pinned app or bookmark: its real icon on a plate tinted with the icon's own colour. */
-function Tile({ url, title, label, active, onClick, onAux }: { url: string; title: string; label: string; active?: boolean; onClick(e: React.MouseEvent): void; onAux(): void }) {
+/**
+ * A pinned tab or bookmark: its real icon on a plate tinted with the icon's own colour. A pinned tab
+ * that isn't loaded shows just its icon, so it reads as kept, not open (2026-12-06, Campton). It
+ * carries its tab id, so a right-click gives the tab's menu (Unpin and the rest).
+ */
+function Tile({ url, title, label, active, asleep, tabId, onClick, onAux }: { url: string; title: string; label: string; active?: boolean; asleep?: boolean; tabId?: string; onClick(e: React.MouseEvent): void; onAux(): void }) {
   const tint = useTint(url);
   return (
     <button
       data-weight="medium"
-      className={`lb-htile${active ? " is-active" : ""}`}
-      aria-label={label}
+      className={`lb-htile${active ? " is-active" : ""}${asleep ? " is-asleep" : ""}`}
+      data-tab-id={tabId}
+      aria-label={asleep ? `${label} (pinned, not loaded)` : label}
       aria-current={active ? "page" : undefined}
       data-tile={url}
       style={tint ? ({ "--lb-tint": tint } as React.CSSProperties) : undefined}

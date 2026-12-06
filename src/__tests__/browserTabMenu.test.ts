@@ -64,3 +64,28 @@ describe("tab and folder menus", () => {
     expect(menuHeight([{ id: "pin", label: "Pin" }, null, { id: "volume", label: "Volume", slider: { value: 100, min: 0, max: 300, step: 10 } }])).toBe(12 + 34 + 9 + 44);
   });
 });
+
+describe("pinned tabs stay (2026-12-06)", () => {
+  const close = (o: object) => menuItems({ kind: "tab", tab: tab(o), active: false, others: 0 } as never).find((i) => i?.id === "close")!;
+  test("a pinned tab's Close says it stays pinned and isn't a danger row; an unpinned one closes", () => {
+    expect(close({ pinned: true }).label).toBe("Close (stays pinned)");
+    expect(close({ pinned: true }).danger).toBeFalsy();
+    expect(close({}).label).toBe("Close tab");
+    expect(close({}).danger).toBe(true);
+  });
+  test("the pane draws a pinned tab that isn't loaded as just its icon, and its menu opens on right-click", () => {
+    const { readFileSync } = require("node:fs");
+    const side = readFileSync("src/browser/Sidebar.tsx", "utf8");
+    expect(side).toContain('asleep={t.life === "sleeping" && t.id !== s.activeTab}');
+    expect(side).toContain("data-tab-id={tabId}");
+    expect(readFileSync("src/browser/bolder.css", "utf8")).toContain(".lb-root .lb-side .lb-htile.is-asleep { background: transparent; box-shadow: none; }");
+  });
+  test("the menu folds out from the pointer's corner and folds away on close, over a still of the page", () => {
+    const { readFileSync } = require("node:fs");
+    const surface = readFileSync("src/browser/BrowserSurface.tsx", "utf8");
+    expect(surface).toContain("const ctxP = useLingering(ctx, { animateEnter: false, exit: { scaleY: 0.94, opacity: 0 } });");
+    expect(surface).toContain("ctxP.mounted && ctxP.value?.cover && ctxStill ?");
+    expect(readFileSync("src/browser/TabMenu.tsx", "utf8")).toContain("transformOrigin:");
+    expect(readFileSync("src/browser/bolder.css", "utf8")).toContain("animation: lb-ctx-fold-in var(--lens-dur-pop, 260ms) var(--lens-ease-open, ease-out);");
+  });
+});
