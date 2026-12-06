@@ -420,6 +420,8 @@ const scenes: Record<string, BrowserInitial> = {
   // The collapsed pane's hover preview: shoot.mjs hides the pane, then rests on Show sidebar.
   peek: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
   // The address bar just clicked: the drop-down lists places at once (shoot.mjs clicks it).
+  // Saved sign-ins for this site: the key in the address bar opens the list (2026-12-06).
+  signins: { view, panel: "signins", chats, mockPage: <MockPage />, now: NOW, nav: { ...back, hasLogin: true }, signins: ["sam@harborvine.test", "orders@harborvine.test"] },
   "addr-open": { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, suggestions: historySeed },
   "sidebar-stack": { view: withSidebar({ mode: "stack" }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
   "sidebar-many": { view: withSidebar({ group: "site" }, { tabs: manyTabs, folders: view.state.folders.map((f) => ({ ...f, collapsed: false })) }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
@@ -478,6 +480,7 @@ const scenes: Record<string, BrowserInitial> = {
   "setup-welcome": { view: setupView, panel: null, chats: [], now: NOW, setup: { step: "welcome" } },
   "setup-tour": { view: setupView, panel: null, chats: [], now: NOW, setup: { step: "welcome", tour: 0 } },
   "setup-tour-colour": { view: setupView, panel: null, chats: [], now: NOW, setup: { step: "welcome", tour: 4 } },
+  "setup-passwords": { view: setupView, panel: null, chats: [], now: NOW, setup: { step: "import", sources: importSources, draft: { importFrom: { browser: "arc", profile: "arc", label: "Arc" }, passwordsFile: { path: "C:\\Users\\you\\Downloads\\bitwarden_export.csv", name: "bitwarden_export.csv" } }, counts: { bookmarks: 412, history: 18_204, openTabs: 0, pinnedTabs: 23, spaces: 3, notes: [] }, passwords: { source: "Bitwarden", added: 214, updated: 0, skipped: 6, total: 214, sites: 187 } } },
   "setup-import": { view: setupView, panel: null, chats: [], now: NOW, setup: { step: "import", sources: importSources, draft: { importFrom: { browser: "arc", profile: "arc", label: "Arc" } }, counts: { bookmarks: 412, history: 18_204, openTabs: 0, pinnedTabs: 23, spaces: 3, notes: [] } } },
   "setup-look": { view: setupView, panel: null, chats: [], now: NOW, setup: { step: "look", draft: { tabsLayout: "horizontal", tabStyle: "compact" } } },
   "setup-look-sidebar": { view: setupView, panel: null, chats: [], now: NOW, setup: { step: "look" } },
