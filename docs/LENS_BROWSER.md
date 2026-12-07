@@ -238,9 +238,9 @@ the tab script, after the page agent and the marks' pure logic, which decides th
   player's bottom-right corner if YouTube changes that row), fading with them. It opens a list
   (docs/plans/youtube-orb.md): Transcript (the panel above; AI and transcripts on) · Save
   transcript (the captions job above, saved as `Title [id].txt` and `.srt` into Downloads and
-  listed in Lens's downloads) · Download video, or Turn on video downloads while they're off
+  listed in Lens's downloads) · Download video, or Allow video downloads while they're off
   (opens Settings › Lens Magic › Transcription) · Summarise (the transcript goes to Ask; AI on
-  only) · Copy link at this time · Picture in picture (in the page). Everything is built from DOM
+  only) · Copy time link · Picture in picture (in the page). Everything is built from DOM
   nodes, never HTML strings, because YouTube enforces Trusted Types.
 * **Posts on X and Reddit:** on hover, at the post's top right, left of the post's own buttons.
   Copy post (text and link, copied in the page) · Summarise (AI on only) · Download video (only on
@@ -253,7 +253,7 @@ the tab script, after the page agent and the marks' pure logic, which decides th
   at, or yt-dlp on PATH, or `%LOCALAPPDATA%\Lens UI\tools\yt-dlp.exe`. Lens never downloads it;
   without it the toast offers "Set up video downloads" (yt-dlp's install page in a tab). Saves are
   off until you've read the note about sites' terms in Settings › Transcription (until then YouTube's
-  list offers Turn on video downloads), never run on DRM streaming sites, accept only the http(s) address of the
+  list offers Allow video downloads), never run on DRM streaming sites, accept only the http(s) address of the
   open page's site, pass it as one argument after `--` with `--ignore-config --no-playlist`, and
   write `Downloads\<title> [<id>].<ext>` with progress in the downloads list.
 

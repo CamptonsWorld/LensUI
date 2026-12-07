@@ -15,9 +15,9 @@ a short list above it:
 | Transcript: "Read along, or transcribe on this PC" | Lens Magic and transcripts are on | Opens the Transcript panel beside the page. It reads the video's captions, or offers local whisper when there are none. |
 | Save transcript: "Text and subtitles to Downloads" | Always | Saves `.txt` and `.srt` to Downloads. |
 | Download video: "Saves to Downloads" | Video downloads are on | yt-dlp saves it to Downloads, with progress in Downloads. |
-| Turn on video downloads: "Off until you turn it on in Settings" | Video downloads are off | Opens Settings › Lens Magic › Transcription, at the switch and its note about sites' terms. Downloads stay off until the person turns them on. |
+| Allow video downloads: "Off until you turn it on in Settings" | Video downloads are off | Opens Settings › Lens Magic › Transcription, at the switch and its note about sites' terms. Downloads stay off until the person turns them on. |
 | Summarise: "The short version, from Lens" | Lens Magic is on | Sends the transcript to Lens's Ask panel. |
-| Copy link at this time | The page has a video | Copies `youtu.be/<id>?t=<seconds>`, in the page. |
+| Copy time link | The page has a video | Copies `youtu.be/<id>?t=<seconds>`, in the page. |
 | Picture in picture | The page has a video | Pops the video out. |
 
 Keyboard: Enter or ↓ on the orb opens the list, ↑/↓/Home/End move through it, Esc closes it and

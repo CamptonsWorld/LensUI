@@ -344,7 +344,7 @@ const check = (name, ok, detail = "") => { checks.push({ name, ok, detail }); co
     return (await status(n + 1)).youtube;
   };
   let yo = await openList(10);
-  check("YouTube orb: the list offers Transcript, Save transcript, Turn on video downloads, Summarise, Copy link, Picture in picture", yo.open && yo.rows.map((r) => r.id).join(",") === "yt_transcript,yt_transcript_download,yt_video_setup,yt_summarize,yt_copy_time,pip", JSON.stringify(yo.rows.map((r) => r.id)));
+  check("YouTube orb: the list offers Transcript, Save transcript, Allow video downloads, Summarise, Copy time link, Picture in picture", yo.open && yo.rows.map((r) => r.id).join(",") === "yt_transcript,yt_transcript_download,yt_video_setup,yt_summarize,yt_copy_time,pip", JSON.stringify(yo.rows.map((r) => r.id)));
   check("YouTube orb: opening it doesn't reach the player", !(await page.evaluate(() => window.__playerClicked)));
   await page.keyboard.press("Escape");
   await page.waitForTimeout(250);

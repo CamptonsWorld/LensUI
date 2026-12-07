@@ -1,5 +1,5 @@
 // Lens Browser site buttons: the Lens orb in YouTube's player controls (Transcript, Save
-// transcript, Download video, Summarise, Copy link at this time, Picture in picture), on hover at the top right of a post on X or
+// transcript, Download video, Summarise, Copy time link, Picture in picture), on hover at the top right of a post on X or
 // Reddit (Copy post, Summarise, Download video, Picture in picture) and, on every other site, a
 // lone Picture in picture key at the top right of the video under the pointer.
 //

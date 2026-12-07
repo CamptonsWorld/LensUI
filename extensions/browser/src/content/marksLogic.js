@@ -292,8 +292,8 @@
     post_copy: ["copy", "Copy post"],
     post_summarize: ["lines", "Summarise"],
     yt_transcript: ["captions", "Transcript"],
-    yt_video_setup: ["gear", "Turn on video downloads"],
-    yt_copy_time: ["link", "Copy link at this time"],
+    yt_video_setup: ["gear", "Allow video downloads"],
+    yt_copy_time: ["link", "Copy time link"],
   };
 
   /**

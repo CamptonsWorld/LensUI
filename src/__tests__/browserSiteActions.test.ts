@@ -141,7 +141,7 @@ describe("what Lens does with a click", () => {
     expect(isSiteAction({ action: "mark:save-video" })).toBe(true);
     expect(isSiteAction({ action: "summarise" })).toBe(false);
   });
-  test("the orb's Transcript and Turn on video downloads open Lens's own panel and setting", async () => {
+  test("the orb's Transcript and Allow video downloads open Lens's own panel and setting", async () => {
     const r = rig();
     await run(ev("yt_transcript"), r);
     await run(ev("yt_video_setup"), r);
