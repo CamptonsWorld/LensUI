@@ -89,7 +89,9 @@ pub fn page_agent_script() -> &'static str {
         let mark = serde_json::to_string(&lens_mark_url()).unwrap_or_else(|_| "\"\"".into());
         let learn_key = serde_json::to_string(super::learn::page_key()).unwrap_or_else(|_| "\"\"".into());
         let agent = PAGE_AGENT.replacen(CURSOR_SLOT, &cursors, 1).replacen(MARK_SLOT, &mark, 1).replacen(LEARN_KEY_SLOT, &learn_key, 1);
-        format!("{MAGIC_SNIP_LOGIC}\n{PAGE_MENU_LOGIC}\n{PAGE_FIND_LOGIC}\n{agent}\n{MARKS_LOGIC}\n{SITE_ACTIONS}\n{LEARN_LOGIC}\n{LEARN_PAGE}")
+        // One script whatever the checkout's line endings: a Windows checkout (CRLF) made it ~4.6 KB
+        // bigger for every page and tipped the size check below its budget.
+        format!("{MAGIC_SNIP_LOGIC}\n{PAGE_MENU_LOGIC}\n{PAGE_FIND_LOGIC}\n{agent}\n{MARKS_LOGIC}\n{SITE_ACTIONS}\n{LEARN_LOGIC}\n{LEARN_PAGE}").replace("\r\n", "\n")
     })
 }
 /// In-page Lens marks: the same scripts the browser extension uses, with Lens Browser's host

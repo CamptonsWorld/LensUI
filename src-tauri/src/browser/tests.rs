@@ -423,7 +423,7 @@ fn magic_snip_tab_script_carries_the_logic_and_the_magic_pointer() {
     use super::host::{magic_cursor_css, page_agent_script, MAGIC_SNIP_LOGIC, PAGE_AGENT};
     let s = page_agent_script();
     // The logic runs first (the agent reads it at start-up), then the agent with the slot filled.
-    assert!(s.starts_with(MAGIC_SNIP_LOGIC));
+    assert!(s.starts_with(&MAGIC_SNIP_LOGIC.replace("\r\n", "\n")));
     assert!(PAGE_AGENT.contains("[] /*__LENS_MAGIC_CURSORS__*/"));
     assert!(!s.contains("/*__LENS_MAGIC_CURSORS__*/"));
     let frames = magic_cursor_css(4);
@@ -438,6 +438,8 @@ fn magic_snip_tab_script_carries_the_logic_and_the_magic_pointer() {
     // 2026-12-06: 220 KB to 290 KB for Settings › Languages (learn_logic.js + learn_page.js, 64 KB; the word list
     // itself rides the settings, one language at a time). Next: compact the scripts when composing, or inject
     // learn_page.js only once Languages turns something on (docs/plans/language-learning.md, next waves).
+    // 2026-12-07: line endings are normalised when composing, so a Windows checkout measures the same.
+    assert!(!s.contains('\r'), "no CRLF in the composed script");
     assert!(s.len() < 290_000, "tab script stays small: {}", s.len());
 }
 
