@@ -78,6 +78,7 @@ Everything Lens is and can do, written for AI agents: Lens Magic itself, Claude 
 | **Themes** | 21 packs, theme looks, `.lenstheme` files, day/night schedule | Settings › Appearance | `src/themes/`, `src/themeux/ThemeTab.tsx` |
 | **Backdrop Lab** | The one animated desktop | Settings › Appearance › Creator, or `/backdrop` | `src/studio/`, `docs/BACKDROP_LAB.md` |
 | **Wallpaper** | Pictures, switcher | Settings › Appearance › Customise, or `/wallpaper` | `src/wallpapers/` |
+| **Interactive wallpapers** | 13 GPU wallpapers that answer the cursor, clicks and (optionally) the music: Liquid Glass, Coral, Night Rain, Moon Sea, Paper Peaks, Fireflies (Lens's own), Ink (WebGL Fluid, MIT) and six Paper Shaders (Apache 2.0). Each has a Colours/Look choice and "Move to the music" | The Wallpaper picker (first cards, badge "Interactive"), or the Playground gallery | `src/playground/wonders/`, plan `docs/plans/interactive-wallpapers.md`, credits `docs/licenses/wallpapers.md` |
 | **Pointers** | Cursor sets, spotlight (Ctrl+Shift+F8) | Settings › Appearance › Mouse pointer | `src/cursors/`, `win_cursors.rs` |
 | **Window styling** | Window buttons (Yellow · Green · Red), focus dim, borders, per-app rules | Settings › Windows & Keys › Window styling | `win_caption_engine.rs`, `win_dwm_engine.rs` |
 | **Tiling, workspaces, Alt+drag, hot corners, summon keys** | Window management | Settings › Windows & Keys, Desktop | `win_tiler.rs`, `win_workspaces.rs`, … |

@@ -1,10 +1,13 @@
 /**
- * The wallpapers Lens draws itself, listed beside your own files: Backdrop Lab presets (shaders).
+ * The wallpapers Lens draws itself, listed beside your own files: the interactive wallpapers
+ * first (docs/plans/interactive-wallpapers.md), then Backdrop Lab presets (shaders).
  * They play through the same wallpaper host and frame budgets as everything else
  * (docs/BACKDROP_LAB.md). Living themes' wallpapers retired in 0.6.
  */
 import { allPresets, cssGradient, packPalette, tidyStops } from "../studio/backdrop/engine";
 import { EMPTY_META, type Card } from "./model";
+import { WONDER_SCENES } from "../playground/wonders";
+import { wonderArt } from "../playground/wonders/art";
 
 function five(colours: string[]): string[] {
   const out = colours.slice(0, 5);
@@ -32,6 +35,16 @@ export function virtualCards(): Card[] {
     palette: spread(tidyStops(p.state.stops).map((s) => s.color)),
     meta: { ...EMPTY_META, tags: [p.group.toLowerCase()] },
   }));
-  cache = presets;
+  const wonders: Card[] = WONDER_SCENES.map((w) => ({
+    id: `scene:${w.id}`,
+    kind: "interactive",
+    name: w.name,
+    detail: w.meta.credit ? `Interactive · ${w.meta.credit.name}` : "Interactive · Lens",
+    thumb: "",
+    art: wonderArt(w),
+    palette: five(w.meta.swatch),
+    meta: { ...EMPTY_META, tags: ["interactive", w.meta.origin] },
+  }));
+  cache = [...wonders, ...presets];
   return cache;
 }

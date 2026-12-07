@@ -48,7 +48,7 @@ type Panel = null | "folders" | "schedule" | "tags" | "collections" | "delete";
 
 const errorText = (e: unknown, fallback: string) => (typeof e === "string" && e ? e : fallback);
 
-const KIND_BADGE: Record<string, string> = { video: "Loop", preset: "Backdrop", living: "Living" };
+const KIND_BADGE: Record<string, string> = { video: "Loop", preset: "Backdrop", living: "Living", interactive: "Interactive" };
 
 const FanCard: React.FC<{
   card: Card;
@@ -256,8 +256,8 @@ export const WallpaperPicker: React.FC<{ windowControls?: React.ReactNode; onOpe
           const preset = presetById(card.id.slice("preset:".length));
           if (!preset) return;
           await setLiveWallpaper(preset.state);
-        } else if (card.kind === "living") {
-          await wallpapersApi.setHost({ ...prev, enabled: true, scene: card.id.slice("living:".length), calm: false });
+        } else if (card.kind === "living" || card.kind === "interactive") {
+          await wallpapersApi.setHost({ ...prev, enabled: true, scene: card.id.slice(card.id.indexOf(":") + 1), calm: false });
         } else {
           await wallpapersApi.set(card.id);
         }
@@ -559,7 +559,7 @@ export const WallpaperPicker: React.FC<{ windowControls?: React.ReactNode; onOpe
               <button data-weight="medium" type="button" className="wsw-btn" onClick={cycleFit}>
                 Fit: {FIT_LABEL[host?.fit ?? "cover"] ?? "Fill the screen"}
               </button>
-              <button data-weight="medium" type="button" className="wsw-btn" data-act="theme" onClick={() => void themeFrom(focus)} disabled={focus.kind === "living" || focus.kind === "video"}>
+              <button data-weight="medium" type="button" className="wsw-btn" data-act="theme" onClick={() => void themeFrom(focus)} disabled={focus.kind === "living" || focus.kind === "interactive" || focus.kind === "video"}>
                 <Palette size={13} aria-hidden /> Make a theme from this
               </button>
               <button data-weight="medium" type="button" className="wsw-btn" disabled={!isFile} onClick={() => void wallpapersApi.reveal(focus.id).catch(oops("show the file"))}>

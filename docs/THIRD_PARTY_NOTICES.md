@@ -92,3 +92,15 @@ registered trademark of DENSO WAVE INCORPORATED.
   line for the person's own Claude Code / Codex, published benchmarks with their method, and a
   plain list of what the browser sends were **learned from Ardia's public description**. No code,
   assets, text or designs were copied; Lens's versions are its own and MIT-licensed.
+
+## WebGL Fluid Simulation — bundled (Ink wallpaper)
+
+- Project: https://github.com/PavelDoGreat/WebGL-Fluid-Simulation (via https://github.com/cloydlau/webgl-fluid)
+- Licence: MIT, Copyright (c) 2017 Pavel Dobryakov, Copyright (c) 2020-present Cloyd Lau
+- Used for: the Ink interactive wallpaper, ported in `src/playground/wonders/community/fluid.ts` (full notice in its header). Details in [licenses/wallpapers.md](licenses/wallpapers.md).
+
+## Paper Shaders — bundled (six interactive wallpapers)
+
+- Project: https://github.com/paper-design/shaders
+- Licence: Apache License 2.0, Copyright 2026 Paper
+- Used for: Mesh Gradient, Liquid Metal, Gem Smoke, Smoke Ring, God Rays and Warp. Shader files vendored unchanged in `src/playground/wonders/community/paper/vendor/` with their LICENSE and NOTICE. Details in [licenses/wallpapers.md](licenses/wallpapers.md).

@@ -26,6 +26,7 @@ import {
   type Card,
 } from "../wallpapers/model";
 import { virtualCards } from "../wallpapers/virtual";
+import { sceneById } from "../playground/registry";
 import { parseWallpaperSlash, wallpaperTemplate, isWallpaperStub } from "../wallpapers/command";
 import type { AutoChange, LibraryItem } from "../types/generated";
 
@@ -150,6 +151,11 @@ describe("library filtering", () => {
     expect(live.some((c) => c.kind === "living")).toBe(false);
     expect(live.some((c) => c.kind === "preset")).toBe(true);
     expect(live.every((c) => c.palette.length === 5 && c.art.includes("gradient") && !c.meta.hidden)).toBe(true);
+    // The interactive wallpapers lead the fan, each pointing at a real scene.
+    const interactive = live.filter((c) => c.kind === "interactive");
+    expect(interactive.length).toBeGreaterThanOrEqual(10);
+    expect(live[0].kind).toBe("interactive");
+    for (const c of interactive) expect(sceneById(c.id.slice("scene:".length))).not.toBeNull();
     expect(new Set(live.map((c) => c.id)).size).toBe(live.length);
   });
 });
