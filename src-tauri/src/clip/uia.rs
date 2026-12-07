@@ -315,6 +315,9 @@ unsafe fn read_on_this_thread(auto: &IUIAutomation, policy: &SelectionPolicy, ex
     // A classic Win32 Edit control (Notepad before Windows 11, many dialogs) has no TextPattern;
     // its selection is read with the control's own messages instead (still never the clipboard).
     let edit = if pattern.is_none() { win32_edit(&el) } else { None };
+    // A Lens window in front only counts as Lens's own when the text sits in one of its web views
+    // (Lens Browser's pages run in msedgewebview2.exe); text in Notepad and the like stays theirs.
+    let lens_page = fg.pid == std::process::id() && crate::clip::appctx::file_name(&process) == "msedgewebview2.exe";
     let candidate = Candidate {
         inaccessible: pid != 0 && process.is_empty(),
         game: crate::win_rules::is_anti_cheat_process(&process) || crate::input::paused(),
@@ -322,9 +325,7 @@ unsafe fn read_on_this_thread(auto: &IUIAutomation, policy: &SelectionPolicy, ex
         is_password: el.CurrentIsPassword().map(|b| b.as_bool()).unwrap_or(true),
         fullscreen: fg.fullscreen,
         has_text_pattern: pattern.is_some() || edit.is_some(),
-        // A Lens window in front is Lens's own, even when the text sits in one of its web views
-        // (Lens Browser's pages run in msedgewebview2.exe): Lens has its own menu there.
-        own_process: pid == std::process::id() || fg.pid == std::process::id(),
+        own_process: pid == std::process::id() || lens_page,
     };
     if bubble && !candidate.has_text_pattern {
         let ct = el.CurrentControlType().map(|c| c.0).unwrap_or(0);
