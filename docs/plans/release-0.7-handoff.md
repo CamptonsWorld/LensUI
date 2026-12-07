@@ -21,12 +21,14 @@ afternoon). The plan is [release-0.7.md](release-0.7.md); read it first.
 - [x] Plan and this hand-off written.
 - [ ] Wait for threads "Remove the 'as it looks today' site section" and "Bring Lens Mobile to
       design and site parity" to land.
-- [ ] Campton's decisions: signing (recommend unsigned for 0.7), tester channel (recommend stable
-      default), version 0.7.0.
+- [x] Campton's decisions (2026-12-07): unsigned for 0.7, signing in 0.8; testers on stable.
+- [x] New installs default to Releases only (PR 124, commit "New installs update from releases only").
 - [ ] Merge wave: 122, 96, then 44 (new small PR from c05745ca + c35c0844), 73, 109, 120, 77, 60,
       118, 113. Fixes per PR are in the plan.
 - [ ] Close 49 and 34 as superseded (with a one-line comment and the footer).
-- [ ] Truth fixes: WidgetDrawer accent, ENG US/UK chips, claims.md, PRIVACY vs hosts.json cadence.
+- [x] WidgetDrawer accent (PR 124). PRIVACY vs hosts.json cadence (PR 124).
+- [x] Keyboard chips: "ENG / ENG 2" is a deliberate earlier fix and already tells layouts apart; left as is.
+- [ ] claims.md re-read against Lens Chat, Keep this in mind?, Notes for Lens, Mobile agents, browser skills.
 - [ ] Milestone refresh: README, site, Guide + manifest, LENS_FOR_AGENTS.md, docs/.
 - [ ] CHANGELOG: add the ~60 missing PRs, fix the Dashboard line, move under `## [0.7.0]`.
 - [ ] Version bump in package.json, src-tauri/Cargo.toml, src-tauri/tauri.conf.json (+ Cargo.lock).
