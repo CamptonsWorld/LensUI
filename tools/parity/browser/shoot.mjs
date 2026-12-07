@@ -130,6 +130,16 @@ for (const preset of PRESETS) {
       if (await page.locator(".lb-peek").count()) errors.push("the floating pane stayed after sliding out");
     }
     if (scene === "pins") {
+      // An awake pinned tab, pointed at, shows its × (closes the page, keeps the pin; 2026-12-07).
+      const awake = page.locator(".lb-strip .lb-stab.is-pinned:not(.is-sleeping)").first();
+      if (await awake.count()) {
+        await awake.hover();
+        await page.waitForTimeout(450);
+        if (!(await page.locator('.lb-strip .lb-stab.is-pinned:not(.is-sleeping) .lb-tab-x[aria-label$="(stays pinned)"]').count())) errors.push("an awake pinned tab has no × that keeps the pin");
+        await page.screenshot({ path: new URL(`./shots/obsidian-pins-x.png`, import.meta.url).pathname });
+        await page.mouse.move(5, 500);
+        await page.waitForTimeout(450);
+      }
       // Pinned tabs live in the tab row under the address bar, as just their icons.
       if ((await page.locator(".lb-strip .lb-stab.is-pinned.is-icon").count()) < 2) errors.push("pinned tabs aren't icons in the tab row");
       if (await page.locator(".lb-side .lb-pinrow").count()) errors.push("pinned tabs also drawn in the pane");

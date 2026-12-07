@@ -31,7 +31,7 @@ function AppMark({ id, size }: { id?: string; size: number }) {
 const Mark = ({ kind, size, refId }: { kind: LensTabKind; size: number; refId?: string }) =>
   kind === "app" ? <AppMark id={refId} size={size} /> : kind === "doc" ? <FileText size={size} className="lb-lt-mark" aria-hidden /> : <span className="lb-lt-mark" aria-hidden><LensLogo size={size} /></span>;
 
-const label = (r: LensTabRow) => `${r.title}, ${r.kind === "doc" ? "Lens doc" : r.kind === "app" ? "Lens app" : "chat with Lens"}${r.awaiting ? ", waiting for your OK" : ""}`;
+const label = (r: LensTabRow) => `${r.title}, ${r.kind === "doc" ? "Lens doc" : r.kind === "app" ? "Lens app" : r.kind === "start" ? "start page" : "chat with Lens"}${r.awaiting ? ", waiting for your OK" : ""}`;
 
 /** In the left pane, among the open tabs. */
 export function LensPaneTabs({ rows, onFocus, onClose, stack }: Props & { stack?: boolean }) {

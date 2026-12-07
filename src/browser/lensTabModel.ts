@@ -6,8 +6,9 @@
 import type { StoredChat } from "./chats";
 
 /** "app" is a Lens app (src/coreapps/registry.ts) opened inside the browser; its ref is the app id
- *  (Campton, 2026-12-07: "lens apps from tab should open IN lens browser"). */
-export type LensTabKind = "chat" | "doc" | "app";
+ *  (Campton, 2026-12-07: "lens apps from tab should open IN lens browser"). "start" is a New Tab (the
+ *  start page), its ref a fresh id so each New Tab is its own tab. */
+export type LensTabKind = "chat" | "doc" | "app" | "start";
 
 export interface LensTab {
   /** Its own id (`lt…`), not the chat's. */
@@ -104,6 +105,7 @@ export function prune(st: LensTabsState, spaces: string[], alive: (kind: LensTab
 export function lensTabTitle(t: LensTab, chats: StoredChat[], docTitle?: (id: string) => string | undefined, appTitle?: (id: string) => string | undefined): string {
   if (t.kind === "doc") return docTitle?.(t.ref) || "Untitled doc";
   if (t.kind === "app") return appTitle?.(t.ref) || "Lens app";
+  if (t.kind === "start") return "New tab";
   return chats.find((c) => c.id === t.ref)?.title || "New chat";
 }
 
@@ -146,7 +148,7 @@ export function loadLensTabs(): LensTabsState {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "null") as LensTabsState | null;
     if (!raw || !Array.isArray(raw.tabs)) return EMPTY_LENS_TABS;
-    const tabs = raw.tabs.filter((t) => t && typeof t.id === "string" && (t.kind === "chat" || t.kind === "doc" || t.kind === "app") && typeof t.ref === "string" && typeof t.spaceId === "string");
+    const tabs = raw.tabs.filter((t) => t && typeof t.id === "string" && (t.kind === "chat" || t.kind === "doc" || t.kind === "app" || t.kind === "start") && typeof t.ref === "string" && typeof t.spaceId === "string");
     return { tabs: tabs.slice(-MAX_LENS_TABS), front: raw.front && typeof raw.front === "object" ? raw.front : {} };
   } catch {
     return EMPTY_LENS_TABS;

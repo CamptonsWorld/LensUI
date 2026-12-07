@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "re
 import {
   Bookmark, Check, ChevronDown, History, StickyNote, ChevronLeft, CircleUserRound, ChevronsLeft, ChevronsRight, ChevronUp, Columns2, Copy, Download, Folder as FolderIcon, FolderPlus, House, ListFilter, Loader2, Lock, LockOpen, MoonStar,
   PanelLeft, PanelLeftOpen, Pause, PictureInPicture2, Pin, PinOff, Plus, Search, Settings, SquarePen, Store, Volume2, VolumeX, X,
+  LayoutGrid,
 } from "lucide-react";
 import { LensCloud } from "../presence/LensCloud";
 import { LensLogo } from "./LensLogo";
@@ -666,6 +667,10 @@ export function Sidebar(props: Props) {
                   <div className="lb-lib-drawer-body">{props.sheet.body}</div>
                 </div>
               ) : null}
+              {/* With pins in the tab row, the pinned page on screen is still listed here, so the pane
+                  never loses the tab you're looking at (2026-12-07, Campton: "sometimes tabs fail to
+                  appear in the left pane"). */}
+              {props.pinsInRow ? m.pinned.filter((t) => t.id === s.activeTab).map((t) => <TabRow key={t.id} t={t} active p={p} />) : null}
               {sections.map((sec) => (
                 <div key={sec.id} className="lb-section" role="presentation">
                   {sec.label && prefs.group === "site" ? <div className="lb-section-label">{sec.label}</div> : null}
@@ -782,7 +787,10 @@ export function Sidebar(props: Props) {
       {/* With the foot's buttons off (the default layout), the "+" keeps its own slim row. */}
       {props.showFoot === false && props.make ? (
         <div className="lb-side-foot lb-make-row">
+          {/* Lens Apps, beside the + (2026-12-07, Campton: "add app / store button to the bottom that
+              opens our area"). */}
           <span className="lb-push" />
+          {props.onStore ? <FootBtn label="Lens Apps: apps, plugins, games, wallpapers and themes" on={!!props.storeOpen} onClick={props.onStore}><LayoutGrid size={16} /></FootBtn> : null}
           <CreateFlyout docs={props.make.docs} ai={!!props.ai} onCreate={props.make.onCreate} onOpenDoc={props.make.onOpenDoc} onTalk={props.make.onTalk} initialOpen={props.make.open} />
         </div>
       ) : null}

@@ -184,7 +184,7 @@ export const Timer: React.FC<{ config: LensConfig | null; updateConfig: (c: Lens
       updateConfig={updateConfig}
       toolbar={toolbar}
       keys={keys}
-      meta={running ? "Keeps running with this window closed · countdown on the Dock pin" : "Timers and alarms ring even with this window closed"}
+      meta={running ? "Keeps running when Timer is closed · countdown on the Dock pin" : "Timers and alarms ring even when Timer is closed"}
       actions={
         view === "timers" ? (
           <Button variant="primary" onClick={() => addTimer()} disabled={!len.trim()}>
@@ -393,7 +393,7 @@ export const Timer: React.FC<{ config: LensConfig | null; updateConfig: (c: Lens
           </Card>
           {alarms.length === 0 ? (
             <Empty title="No alarms" config={config}>
-              Alarms ring through Lens notifications, even with this window closed. Lens has to be running.
+              Alarms ring through Lens notifications, even when Timer is closed. Lens has to be running.
             </Empty>
           ) : (
             <Card title="Alarms" meta={`${alarms.length}`}>

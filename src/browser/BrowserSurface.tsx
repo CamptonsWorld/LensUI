@@ -332,7 +332,6 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   );
   const [recent, setRecent] = useState<HistoryEntry[]>(initial?.history ?? []);
   const [nav, setNav] = useState<NavState>({ ...IDLE_NAV, ...(initial?.nav ?? {}) });
-  const [startOpen, setStartOpen] = useState(!!initial?.start);
   const [arch, setArch] = useState<ArchivedTab[]>([]);
   const [crashed, setCrashed] = useState(false);
   // Reader view: the active page's own text, set by Lens (local; nothing is loaded).
@@ -698,6 +697,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const [lensTabs, setLensTabs] = useState<LensTabsState>(() => {
     if (live) return loadLensTabs();
     const first = initial?.chatView ?? (initial && (initial.panel === undefined || initial.panel === "ask") ? seedId : null);
+    if (initial?.start && initial.view) return openLensTab(EMPTY_LENS_TABS, "start", "seed", initial.view.state.activeSpace, 0);
     if (initial?.appOpen && initial.view) return openLensTab(EMPTY_LENS_TABS, "app", initial.appOpen, initial.view.state.activeSpace, 0);
     if (initial?.docOpen && initial.view) return openLensTab(EMPTY_LENS_TABS, "doc", initial.docOpen, initial.view.state.activeSpace, 0);
     return first && initial?.view ? openLensTab(EMPTY_LENS_TABS, "chat", first, initial.view.state.activeSpace, 0) : EMPTY_LENS_TABS;
@@ -706,6 +706,28 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const spaceRef = useRef(spaceKey);
   spaceRef.current = spaceKey;
   const frontTab = frontOf(lensTabs, spaceKey);
+  // A New Tab is a tab like any other (Campton, 2026-12-07: "new tab counts as a tab that should
+  // show"): a Lens tab of kind "start" in the row and the pane until you go somewhere from it or
+  // close it. The start page shows while it's in front.
+  const startOpen = frontTab?.kind === "start";
+  const startSeq = useRef(0);
+  const newStartTab = useCallback(() => setLensTabs((st) => openLensTab(st, "start", `s${Date.now().toString(36)}${++startSeq.current}`, spaceRef.current)), []);
+  // true: show the start page (this space's New Tab, or a new one); false: the page tab again,
+  // the New Tab staying in the row.
+  const setStartOpen = useCallback((on: boolean) => setLensTabs((st) => {
+    const f = frontOf(st, spaceRef.current);
+    if (on) {
+      if (f?.kind === "start") return st;
+      const had = inSpace(st, spaceRef.current).find((t) => t.kind === "start");
+      return had ? focusLensTab(st, had.id) : openLensTab(st, "start", `s${Date.now().toString(36)}${++startSeq.current}`, spaceRef.current);
+    }
+    return f?.kind === "start" ? leaveLensTab(st, spaceRef.current) : st;
+  }), []);
+  // Going somewhere from a New Tab turns it into that page: the New Tab closes.
+  const closeStartTab = useCallback(() => setLensTabs((st) => {
+    const f = frontOf(st, spaceRef.current);
+    return f?.kind === "start" ? closeLensTab(st, f.id) : st;
+  }), []);
   // A chat tab needs AI on; a doc tab doesn't.
   const lensFront = !!frontTab && (frontTab.kind !== "chat" || aiOn);
   const chatView = frontTab?.kind === "chat" ? frontTab.ref : null;
@@ -935,6 +957,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // `anchor`: the + it came from. It folds away (never a snap) and, over the page, a still of the
   // page stands in, so nothing behind it goes dark (2026-12-07, Campton).
   const [launcher, setLauncher] = useState<{ x: number; y: number; maxH: number; from: "left" | "right"; hover: boolean; anchor: { left: number; right: number; top: number; bottom: number } } | null>(null);
+  const launcherRef = useRef(launcher);
+  launcherRef.current = launcher;
   const launchP = useLingering(launcher, { animateEnter: false, exit: { scaleY: 0.96, opacity: 0 } });
   const [launchStill, setLaunchStill] = useState<string | null>(null);
   // Opened by hovering: it folds away once the pointer has been off it (and off its +) for a moment.
@@ -1179,13 +1203,21 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         case "ctrl+l":
           openAddress();
           break;
-        case "ctrl+t":
+        case "ctrl+t": {
+          // Each New Tab is its own tab. From a New Tab, another one opens without popping the
+          // address bar open (Campton, 2026-12-07); from a page, the address is ready to type in.
+          const fromStart = startOpen;
           setAddress("");
           setChatView(null);
-          setStartOpen(true);
-          setEditing(true);
-          window.setTimeout(() => addrRef.current?.focus(), 0);
+          setSettingsAt(null);
+          setStore(null);
+          newStartTab();
+          if (!fromStart) {
+            setEditing(true);
+            window.setTimeout(() => addrRef.current?.focus(), 0);
+          } else setEditing(false);
           break;
+        }
         case "alt+d":
         case "f6":
           openAddress();
@@ -1570,7 +1602,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     const fresh = goesToNewTab({ newTab, fromSearch: searchNewRef.current, startOpen, hasTab: !!tab });
     searchNewRef.current = false;
     setEditing(false);
-    setStartOpen(false);
+    if (startOpen && !newTab) closeStartTab();
+    else setStartOpen(false);
     // Settings and the store cover the page now: going somewhere leaves them, or the page loads unseen.
     setSettingsAt(null);
     setStore(null);
@@ -1761,7 +1794,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const lensLaunch = LENS_LAUNCH_APPS.map((id) => coreApp(id)).filter((a): a is NonNullable<typeof a> => !!a).map((a) => ({ id: a.id, short: a.short, blurb: a.blurb, icon: coreIconUrl(a) }));
   const launchList = launcherItems({ ai: aiOn, hasTab: !!tab, store: true, split: !!(tab && splitOf(s, tab.id)), lens: lensLaunch });
   const openLauncher = (el: HTMLElement, hover = false) => {
-    if (launcher) return;
+    // The ref, not this render's value: a hover that started while the list was closing would
+    // otherwise see it still open and never show it again.
+    if (launcherRef.current) return;
     const r = el.getBoundingClientRect();
     // About 37 px a row, 9 px a group line, 20 for each heading, 72 a row of four Lens app tiles,
     // 14 of padding.

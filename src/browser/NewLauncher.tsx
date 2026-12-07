@@ -125,22 +125,54 @@ export const GRACE_MS = 300;
  */
 export function useHold(onOpen: (el: HTMLElement, hover: boolean) => void) {
   const timer = useRef(0);
-  const stop = () => window.clearTimeout(timer.current);
+  // After a click on +, resting there again doesn't pop the list up until the pointer has left.
+  const clicked = useRef(false);
+  // Opened once on this visit: closing it (Escape, a pick) doesn't bring it straight back.
+  const shown = useRef(false);
+  // Always the latest handler: a timer set before a re-render calls today's, not a stale one.
+  const open = useRef(onOpen);
+  open.current = onOpen;
+  const stop = () => {
+    window.clearTimeout(timer.current);
+    timer.current = 0;
+  };
   useEffect(() => stop, []);
+  const arm = (el: HTMLElement) => {
+    stop();
+    timer.current = window.setTimeout(() => {
+      timer.current = 0;
+      // The + can be redrawn while the pointer rests on it (a tab opens, the row reflows): only a
+      // button still on screen opens the list, else the next move over the new one does.
+      if (el.isConnected) { shown.current = true; open.current(el, true); }
+    }, HOVER_MS);
+  };
   return {
     onPointerEnter: (e: React.PointerEvent<HTMLElement>) => {
       if (e.pointerType === "touch") return;
-      const el = e.currentTarget;
-      stop();
-      timer.current = window.setTimeout(() => onOpen(el, true), HOVER_MS);
+      clicked.current = false;
+      shown.current = false;
+      arm(e.currentTarget);
     },
-    onPointerLeave: stop,
-    onPointerDown: stop,
+    // A + drawn under a resting pointer gets no pointerenter (Campton, 2026-12-07: "in some cases
+    // hovering over new tab does not reveal its window"): the first move over it starts the wait.
+    onPointerMove: (e: React.PointerEvent<HTMLElement>) => {
+      if (e.pointerType === "touch" || clicked.current || shown.current || timer.current) return;
+      arm(e.currentTarget);
+    },
+    onPointerLeave: () => {
+      clicked.current = false;
+      shown.current = false;
+      stop();
+    },
+    onPointerDown: () => {
+      clicked.current = true;
+      stop();
+    },
     onContextMenu: (e: React.MouseEvent<HTMLElement>) => {
       e.preventDefault();
       e.stopPropagation();
       stop();
-      onOpen(e.currentTarget, false);
+      open.current(e.currentTarget, false);
     },
   };
 }

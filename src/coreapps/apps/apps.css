@@ -704,3 +704,23 @@
   width: 100% !important;
   max-width: 420px;
 }
+
+/* Today's look (2026-12-07, DESIGN.md §4.2): the apps' own keys are raised matte keys like every
+   other Lens button. Tokens from shell.css (.ca-root). */
+.calc-key,
+.calc-unit,
+.tm-day {
+  border: 0;
+  background: var(--ca-key-face);
+  box-shadow: 0 0 0 1px var(--ca-key-edge), var(--ca-key-lift);
+  color: var(--lens-fg-strong, var(--lens-fg));
+  transition: background-color var(--lens-dur-fast) var(--lens-ease-out), box-shadow var(--lens-dur-fast) var(--lens-ease-out);
+}
+.calc-key:hover,
+.calc-unit:hover,
+.tm-day:hover:not(.on) { background: var(--ca-key-face-hover); }
+.calc-key.op { color: var(--lens-fg-secondary); }
+.calc-key.eq { background: var(--lens-accent-fill); color: var(--lens-on-accent-fill); box-shadow: var(--ca-key-lift); }
+.tm-day { color: var(--lens-fg-secondary); }
+.tm-day.on { background: color-mix(in srgb, rgb(0 0 0) 22%, var(--ca-key-face)); box-shadow: 0 0 0 1px var(--ca-key-edge), var(--ca-sunk); color: var(--lens-accent-ui); }
+.col-chip { box-shadow: 0 0 0 1px var(--ca-key-edge), var(--ca-key-lift); border-color: transparent; }

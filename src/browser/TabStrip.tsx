@@ -258,8 +258,10 @@ export function TabStrip(p: StripProps) {
               {splitIds.has(t.id) && !compactIcon ? <Columns2 size={11} className="lb-dim" aria-hidden /> : null}
               {vol && !compactIcon ? <span className="lb-tab-vol lb-mono" aria-hidden>{vol}</span> : null}
               {t.badge === "approve" && p.ai && !compactIcon ? <span className="lb-pill">approve</span> : null}
-              {compactIcon || t.pinned ? null : (
-                <button className="lb-icon-btn sm lb-tab-x" data-weight="medium" tabIndex={-1} aria-label={`Close ${label}`} onClick={(e) => { e.stopPropagation(); p.onClose(t.id); }}><X size={11} /></button>
+              {/* A pinned tab's × closes the page and keeps the pin: the tab goes back to its icon, asleep
+                  (2026-12-07, Campton). Asleep already, there's nothing to close. */}
+              {compactIcon || (t.pinned && t.life === "sleeping" && !active) ? null : (
+                <button className="lb-icon-btn sm lb-tab-x" data-weight="medium" tabIndex={-1} aria-label={t.pinned ? `Close ${label} (stays pinned)` : `Close ${label}`} onClick={(e) => { e.stopPropagation(); p.onClose(t.id); }}><X size={11} /></button>
               )}
             </div>
           );

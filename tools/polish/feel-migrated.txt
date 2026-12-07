@@ -147,6 +147,7 @@ src/cleaner/SettingsPanel.tsx
 src/cleaner/SpaceMap.tsx
 src/cleaner/ui.tsx
 src/coreapps/CoreAppLink.tsx
+src/coreapps/CoreAppEmbed.tsx
 src/coreapps/CoreAppSurface.tsx
 src/coreapps/apps/Calculator.tsx
 src/coreapps/apps/Clipboard.tsx

@@ -850,3 +850,68 @@ select.ca-input option {
 .ca-grid.stats {
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
 }
+
+/* ── today's look (2026-12-07, Campton: "make sure each of those apps is up to date with our design
+   aesthetic"). DESIGN.md §4.2: buttons are raised matte keys (the pane key: solid face, hairline,
+   top highlight, 1 px lip, 10 px corner, bold full-strength text), the one main action wears the
+   accent, inputs and the tab track are recessed, a picked tab is a key sitting in that track.
+   Same tokens as src/styles/raised.css, so every pack and light/dark follows. ─────────────────── */
+.ca-root {
+  --ca-key-face: var(--lens-key-face, color-mix(in srgb, var(--lens-bg-elevated, #18181b), rgb(var(--lens-ink)) 9%));
+  --ca-key-face-hover: var(--lens-key-face-hover, color-mix(in srgb, var(--lens-bg-elevated, #18181b), rgb(var(--lens-ink)) 14%));
+  --ca-key-edge: var(--lens-key-edge, rgb(var(--lens-ink) / 0.11));
+  --ca-key-lift: var(--lens-key-lift, inset 0 1px 0 rgb(255 255 255 / 0.06), 0 1px 0 rgb(0 0 0 / 0.5));
+  --ca-sunk: inset 0 1px 3px rgb(0 0 0 / calc(0.45 * var(--lens-shade-k, 1))), inset 0 0 0 100vmax rgb(0 0 0 / 0.12);
+  --ca-well: rgb(0 0 0 / calc(0.34 * var(--lens-shade-k, 1) + 0.04));
+  --ca-well-edge: rgb(var(--lens-ink) / 0.1);
+  --ca-well-shadow: inset 0 1px 2px rgb(0 0 0 / calc(0.4 * var(--lens-shade-k, 1)));
+  --ca-card: color-mix(in srgb, var(--lens-bg-elevated, #18181b) 55%, transparent);
+}
+.ca-title { font-size: 14px; color: var(--lens-fg-strong, var(--lens-fg)); }
+.ca-card-title { color: var(--lens-fg-strong, var(--lens-fg)); }
+
+.ca-btn {
+  border: 0;
+  border-radius: 10px;
+  background: var(--ca-key-face);
+  box-shadow: 0 0 0 1px var(--ca-key-edge), var(--ca-key-lift);
+  color: var(--lens-fg-strong, var(--lens-fg));
+  transition: background-color var(--lens-dur-fast) var(--lens-ease-out), box-shadow var(--lens-dur-fast) var(--lens-ease-out);
+}
+.ca-btn:hover:not(:disabled) { background: var(--ca-key-face-hover); }
+.ca-btn:disabled { opacity: 0.4; box-shadow: none; }
+.ca-btn[aria-pressed="true"],
+.ca-btn.on { background: color-mix(in srgb, rgb(0 0 0) 22%, var(--ca-key-face)); box-shadow: 0 0 0 1px var(--ca-key-edge), var(--ca-sunk); color: var(--lens-accent-ui); }
+.ca-btn-primary { background: var(--lens-accent-fill); color: var(--lens-on-accent-fill); box-shadow: var(--ca-key-lift); }
+.ca-btn-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--lens-accent-fill) 88%, rgb(var(--lens-ink))); }
+.ca-btn-danger { background: var(--lens-danger); color: #fff; box-shadow: var(--ca-key-lift); }
+.ca-btn-quiet { background: transparent; box-shadow: none; color: var(--lens-fg-secondary); }
+.ca-btn-quiet:hover:not(:disabled) { background: var(--ca-key-face); box-shadow: 0 0 0 1px var(--ca-key-edge), var(--ca-key-lift); color: var(--lens-fg-strong, var(--lens-fg)); }
+
+/* Title-bar keys: quiet round keys that raise on hover; Pin to Dock stays pressed in while on. */
+.ca-icon-btn { border-radius: 999px; transition: background-color var(--lens-dur-fast) var(--lens-ease-out), box-shadow var(--lens-dur-fast) var(--lens-ease-out); }
+.ca-icon-btn:hover:not(:disabled) { background: var(--ca-key-face); box-shadow: 0 0 0 1px var(--ca-key-edge), var(--ca-key-lift); color: var(--lens-fg-strong, var(--lens-fg)); }
+.ca-icon-btn.on { background: color-mix(in srgb, rgb(0 0 0) 22%, var(--ca-key-face)); box-shadow: 0 0 0 1px var(--ca-key-edge), var(--ca-sunk); color: var(--lens-accent-ui); }
+.ca-guide { box-shadow: 0 0 0 1px var(--ca-key-edge); }
+
+/* Tabs: a recessed track, the picked one a raised key in it. */
+.ca-tabs { padding: 3px; border-radius: 12px; background: var(--ca-well); box-shadow: 0 0 0 1px var(--ca-well-edge), var(--ca-well-shadow); }
+.ca-tab { color: var(--lens-fg-secondary); }
+.ca-tab:hover:not(.on) { color: var(--lens-fg-strong, var(--lens-fg)); }
+.ca-tab.on { background: var(--ca-key-face); color: var(--lens-fg-strong, var(--lens-fg)); box-shadow: 0 0 0 1px var(--ca-key-edge), var(--ca-key-lift); }
+
+/* Fields: dark recessed pills. */
+.ca-search,
+.ca-input { background: var(--ca-well); border: 1px solid var(--ca-well-edge); box-shadow: var(--ca-well-shadow); }
+.ca-search { height: 36px; border-radius: 999px; padding: 0 14px; }
+.ca-input { border-radius: 999px; padding: 0 14px; }
+textarea.ca-input { border-radius: 12px; padding: 10px 14px; }
+.ca-search:focus-within,
+.ca-input:focus { border-color: rgb(var(--lens-ink) / 0.22); }
+
+/* Cards: flat matte plates, one step up from the page, a hairline edge. */
+.ca-card { background: var(--ca-card); border-color: var(--lens-border); }
+
+/* Inside Lens Browser the app is the page: a little more room at the top, the title a page heading. */
+.ca-embedded .ca-titlebar { height: 56px; padding-top: 8px; }
+.ca-embedded .ca-title { font-size: 16px; }
