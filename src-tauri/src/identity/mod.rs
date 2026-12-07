@@ -398,6 +398,7 @@ impl IdentityStore {
 
     /// Signs a challenge from a site or app with this device's key, for sign-in. The caller
     /// (Lens Browser, TribeCode) must already have the person's yes for that site.
+    #[allow(dead_code)] // Lens Browser sign-in (0.7 wave 4) calls it; tests cover it now.
     pub fn sign_challenge(&self, audience: &str, challenge: &str) -> Result<Value, String> {
         let doc = self.read_public().ok_or("There's no Lens ID on this PC yet.")?;
         let dev = self.key(DEVICE_FILE)?;
@@ -425,6 +426,7 @@ pub fn read_card(text: &str) -> Result<Value, String> {
 }
 
 /// Checks a sign-in proof against the card of the person it claims to be.
+#[allow(dead_code)] // TribeCode's "Continue with Lens ID" (0.8) and Lens Chat use it; tests cover it now.
 pub fn verify_sign_in(card: &Value, proof: &Value, audience: &str, challenge: &str) -> bool {
     if verify_public(card).is_err()
         || proof.get("id") != card.get("id")
