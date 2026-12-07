@@ -12,8 +12,10 @@ const status = (o: { installed?: boolean; connected?: boolean; current?: boolean
 }) as any;
 
 describe("Use your AI", () => {
-  test("one row each for Lens, Claude, ChatGPT and Gemini", () => {
-    expect(ENGINES.map((e) => e.name)).toEqual(["Lens", "Claude", "ChatGPT", "Gemini"]);
+  test("Lens, Claude, ChatGPT and Gemini first, then OpenRouter, Groq and Mistral under More", () => {
+    expect(ENGINES.map((e) => e.name)).toEqual(["Lens", "Claude", "ChatGPT", "Gemini", "OpenRouter", "Groq", "Mistral"]);
+    expect(ENGINES.filter((e) => e.more).map((e) => e.id)).toEqual(["openrouter", "groq", "mistral"]);
+    expect(engineRequest("groq")).toEqual({ provider: "cloud", cloud_preset: "groq" });
   });
 
   test("the browser's pick becomes per-ask overrides; empty follows Lens Magic", () => {

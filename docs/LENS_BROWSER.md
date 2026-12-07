@@ -157,7 +157,10 @@ Lens chat answers about more than the page in front of you (plan: [plans/dia-par
 
 - **A chat is a tab.** Chat with Lens (the + menu, the pane's New chat, or Ctrl+Shift+L) opens a tab in the tab row and the left pane. Pick a page tab or another space and the chat waits in its tab; each space keeps its own. The × closes the tab; the chat stays under Chats.
 - **The chat page:** your chats on the left (Today, Yesterday, Previous 7 days, Previous 30 days, then by month) with a search, the conversation in the middle, and the chat box at the foot. The pill at the top right says which AI answers; press it for Settings › AI.
-- **No AI yet?** The chat tab opens on a few full-screen slides: what Lens chat does, who answers (Lens on this PC, Claude, ChatGPT or Gemini), and connecting it. Set up later closes them.
+- **First visit:** the chat tab opens on a short intro, then How should Lens answer? with three paths: a model on this PC (Ollama), a key (Claude, ChatGPT, Gemini, OpenRouter, Groq or Mistral), or your plan (Claude Desktop through Lens's connector; ChatGPT and Gemini open their own site in a tab). Set up later closes them.
+- **Projects:** New project in the chat list makes a folder; Move to project on a chat files it there, and the + on a project starts a chat in it. Removing a project keeps its chats.
+- **Files:** the Files row lists files you've added to chats. They stay on this PC; a file only leaves it when you send an ask with it, and only to the AI you picked. Click one to add it to your next ask.
+- **Code:** attach code files, use /code, /fix or /review, and press Save on a code block to put it in Downloads (kinds Windows would run save as .txt).
 
 - **`@` adds things to an ask:** any open tab in this space, a text file from this PC (the paperclip: .txt, .md, .csv, .json, .html), or **History** (pages you've visited, titles and addresses only). The open page is added for you; press its × to leave it out. A sleeping tab stays asleep and sends only its title and address.
 - **`/` runs a skill:** Summarise, Compare tabs, Explain, Key facts, To-dos, Draft a reply, Translate, Organise tabs and Export tabs. **New skill** saves an ask you use often under its own name. Compare tabs and Organise tabs use every open tab when you haven't added any.

@@ -56,7 +56,8 @@ import { ErrorPage, ReaderPage, StartPage, type ReaderSeed } from "./Pages";
 import { Avatar, Sidebar, spaceLabel, type ChatRef } from "./Sidebar";
 import { applyProposal, propose, summarisePrompt, sidebarPrefs, type TabActionKind, type TabProposal } from "./tabAi";
 import { TranscriptPanel, type TranscriptSeed } from "./TranscriptPanel";
-import { loadChats, newChatId, saveChats, upsertChat, type StoredChat } from "./chats";
+import { addProject, fileChat, loadChats, loadProjects, newChatId, newProjectId, removeProject, saveChats, saveProjects, upsertChat, type ChatProject, type StoredChat } from "./chats";
+import { addFiles, loadFiles, removeFile, saveFiles, type ChatFile } from "./chatFiles";
 import { EMPTY_LENS_TABS, closeLensTab, focus as focusLensTab, frontOf, inSpace, leave as leaveLensTab, lensTabTitle, loadLensTabs, openLensTab, prune as pruneLensTabs, retarget, saveLensTabs, type LensTabsState } from "./lensTabModel";
 import { LensPaneTabs, LensStripTabs } from "./LensTabs";
 import { ChatPage } from "./ChatPage";
@@ -112,6 +113,10 @@ export interface BrowserInitial {
   chats?: ChatRef[];
   /** Parity, Lens home: open on Lens chat in the middle (the chat with this id is the open one). */
   chatView?: string;
+  /** Parity: chat projects, Files and the first-time intro on the chat page. */
+  chatProjects?: ChatProject[];
+  chatFiles?: ChatFile[];
+  chatIntro?: boolean;
   /** Parity only: draws a stand-in page where the real tab webview would sit. */
   mockPage?: React.ReactNode;
   now?: number;
@@ -672,6 +677,15 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // opens Ask opens it. Bookmarks, history, downloads, notes and captions open in the left pane; settings
   // open in the middle. Chats are kept on this PC and listed under Chats in the left pane.
   const [chats, setChats] = useState<StoredChat[]>(() => (live ? loadChats() : (initial?.chats ?? []).map((c) => ({ ...c, items: [] }))));
+  // Projects (folders of chats) and Files on the chat page, kept on this PC (chats.ts, chatFiles.ts).
+  const [projects, setProjects] = useState<ChatProject[]>(() => (live ? loadProjects() : initial?.chatProjects ?? []));
+  const [chatFiles, setChatFiles] = useState<ChatFile[]>(() => (live ? loadFiles() : initial?.chatFiles ?? []));
+  useEffect(() => { if (live) saveProjects(projects); }, [projects, live]);
+  useEffect(() => { if (live) saveFiles(chatFiles); }, [chatFiles, live]);
+  // A new chat started in a project is filed there once it has its first message.
+  const newInProject = useRef(new Map<string, string>());
+  // A file picked from Files, for the chat in front's next ask.
+  const [attachReq, setAttachReq] = useState<{ seq: number; name: string; text: string } | null>(null);
   // Parity: the seeded conversation is the first sample chat (or initial.chatView).
   const seedId = initial?.chatView ?? initial?.chats?.[0]?.id ?? "seed";
   // A chat with Lens is a tab like any other (lensTabModel.ts, Campton 2026-12-07): it sits in the tab row
@@ -2106,7 +2120,18 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               acting={tab ? { tabId: tab.id, url: tab.url, title: tab.title, kept: Math.max(0, view.live.length - 1) } : null}
               onOpenUrl={(u) => void go(u, true)}
               floatOk={!front}
-              onItems={(items) => { if (live) setChats((list) => upsertChat(list, id, items)); }}
+              onItems={(items) => {
+                if (!live) return;
+                setChats((list) => {
+                  const next = upsertChat(list, id, items);
+                  const pr = newInProject.current.get(id);
+                  if (!pr || !next.some((c) => c.id === id)) return next;
+                  newInProject.current.delete(id);
+                  return fileChat(next, id, pr);
+                });
+              }}
+              attach={id === chatView ? attachReq : null}
+              onAttached={(files) => setChatFiles((list) => addFiles(list, files))}
               engine={ai.engine}
               tabs={s ? s.tabs.filter((x) => x.spaceId === s.activeSpace && !x.archivedMs) : []}
               folders={s ? s.folders.filter((f) => f.spaceId === s.activeSpace) : []}
@@ -2378,10 +2403,30 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               onAi={(v) => saveSettings({ ai: v })}
               status={initial ? initial.aiStatus ?? null : undefined}
               onPick={pickChat}
-              onNew={() => {
-                setChatView(newChatId());
+              onNew={(project) => {
+                const id = newChatId();
+                if (project) newInProject.current.set(id, project);
+                setChatView(id);
                 window.setTimeout(() => rootRef.current?.querySelector<HTMLInputElement>(".lb-chatview .lb-chat-slot:not(.is-away) .lb-compose input")?.focus(), 60);
               }}
+              projects={projects}
+              files={chatFiles}
+              intro={initial ? !!initial.chatIntro : undefined}
+              onNewProject={(name, chat) => {
+                const pid = newProjectId();
+                setProjects((list) => addProject(list, name, pid));
+                if (chat) setChats((list) => fileChat(list, chat, pid));
+              }}
+              onFileChat={(chat, pr) => setChats((list) => fileChat(list, chat, pr))}
+              onToggleProject={(pid) => setProjects((list) => list.map((x) => (x.id === pid ? { ...x, open: !x.open } : x)))}
+              onRemoveProject={(pid) => {
+                const out = removeProject(projects, chats, pid);
+                setProjects(out.projects);
+                setChats(out.chats);
+              }}
+              onAttachFile={(f) => setAttachReq((r) => ({ seq: (r?.seq ?? 0) + 1, name: f.name, text: f.text }))}
+              onAddFiles={(files) => setChatFiles((list) => addFiles(list, files))}
+              onRemoveFile={(name) => setChatFiles((list) => removeFile(list, name))}
               onAiSettings={() => openSettings("ai")}
             >
               {chatPanels}

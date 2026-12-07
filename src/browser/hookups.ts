@@ -9,7 +9,7 @@ import type { AiRequest, PrivacyMode } from "../ai/contract";
 import type { KeyedProvider } from "../ai/client";
 import type * as Gen from "../types/generated";
 
-export type EngineId = "local" | "claude" | "chatgpt" | "gemini";
+export type EngineId = "local" | "claude" | "chatgpt" | "gemini" | "openrouter" | "groq" | "mistral";
 
 export interface Engine {
   id: EngineId;
@@ -19,11 +19,13 @@ export interface Engine {
   /** Lens Magic provider id the ask runs on. */
   provider: "local" | "claude" | "cloud";
   /** Cloud preset for "cloud" asks (src-tauri/src/ai/providers/cloud.rs). */
-  preset?: "openai" | "gemini";
+  preset?: "openai" | "gemini" | "openrouter" | "groq" | "mistral";
   /** The key it needs, if any. */
   key?: KeyedProvider;
   keyName?: string;
   keyUrl?: string;
+  /** Listed after the main four (the chat tab's setup shows them under "More"). */
+  more?: boolean;
 }
 
 export const ENGINES: readonly Engine[] = [
@@ -31,6 +33,9 @@ export const ENGINES: readonly Engine[] = [
   { id: "claude", name: "Claude", sub: "Anthropic's Claude, on your own API key.", provider: "claude", key: "claude", keyName: "Anthropic API key", keyUrl: "https://console.anthropic.com/settings/keys" },
   { id: "chatgpt", name: "ChatGPT", sub: "OpenAI's models, on your own API key. Billed apart from a ChatGPT plan.", provider: "cloud", preset: "openai", key: "openai", keyName: "OpenAI API key", keyUrl: "https://platform.openai.com/api-keys" },
   { id: "gemini", name: "Gemini", sub: "Google's Gemini, on a Google AI Studio key. It has a free tier.", provider: "cloud", preset: "gemini", key: "gemini", keyName: "Google AI Studio key", keyUrl: "https://aistudio.google.com/apikey" },
+  { id: "openrouter", name: "OpenRouter", sub: "One key for hundreds of models: Llama, DeepSeek, Qwen, Claude, GPT and more.", provider: "cloud", preset: "openrouter", key: "openrouter", keyName: "OpenRouter key", keyUrl: "https://openrouter.ai/keys", more: true },
+  { id: "groq", name: "Groq", sub: "Open models, on a Groq key. It has a free tier.", provider: "cloud", preset: "groq", key: "groq", keyName: "Groq API key", keyUrl: "https://console.groq.com/keys", more: true },
+  { id: "mistral", name: "Mistral", sub: "Mistral's models, on a Mistral API key.", provider: "cloud", preset: "mistral", key: "mistral", keyName: "Mistral API key", keyUrl: "https://console.mistral.ai/api-keys", more: true },
 ];
 
 export const OLLAMA_URL = "https://ollama.com/download";

@@ -27,3 +27,22 @@ export function stemOf(text: string): string {
   const words = text.replace(/[^\p{L}\p{N} -]/gu, " ").replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
   return (words.slice(0, 6).join(" ") || "Lens answer").slice(0, 50);
 }
+
+/** File extension per code block language; anything Windows would run on a double-click (and
+ *  plain JavaScript, which it runs too) saves as .txt. */
+const CODE_FILES: Record<string, string> = {
+  python: "py", py: "py", typescript: "ts", ts: "ts", tsx: "tsx", jsx: "jsx", rust: "rs", rs: "rs", go: "go", golang: "go",
+  java: "java", kotlin: "kt", kt: "kt", swift: "swift", c: "c", h: "h", cpp: "cpp", "c++": "cpp", hpp: "hpp", csharp: "cs", cs: "cs",
+  ruby: "rb", rb: "rb", php: "php", lua: "lua", sql: "sql", css: "css", scss: "scss", html: "html", json: "json", yaml: "yaml",
+  yml: "yml", toml: "toml", xml: "xml", markdown: "md", md: "md", csv: "csv", dart: "dart",
+};
+
+/** A code block's file: "code-python.py", or .txt when the language isn't safe to save as itself. */
+export function codeFile(lang: string, text: string): { stem: string; ext: string } {
+  const l = lang.trim().toLowerCase();
+  const ext = CODE_FILES[l] ?? "txt";
+  // A first-line comment naming the file ("# main.py", "// app.ts") gives the name.
+  const named = /^\s*(?:#|\/\/|--|\/\*)\s*([\w.-]+)\.([a-z0-9+]+)\b/i.exec(text.split("\n", 1)[0] ?? "");
+  const stem = named && named[2].toLowerCase() === ext ? named[1] : `code-${l.replace(/[^a-z0-9]+/g, "") || "snippet"}`;
+  return { stem, ext };
+}

@@ -124,6 +124,24 @@ Campton (04:44): "chat with lens should take to a new tab but the screen then sh
 
 **Screens.** `/mnt/project-files/dia-parity/chat-tab/` (0 before, 1 chat tab, 2–3 slides, 4 light, 5 answer).
 
+## Round 2: projects, files, coding, setup (2026-12-07)
+
+Campton, verbatim (18:39 UTC): "make this text white not grey, show what foldered projects look like, add coding capabilities and linking with anyones model or subscription easy setup prompts slide screens, first screen intro to this area"
+
+Campton (18:40): "when this is the preview hover effect, make where the mouse lands the keep pane open button, budging the profile dropdown until clicked, then returning the pane icon to its original seat"
+
+Campton (18:41): "in this area show relevant other options like 'files' or media uploads with the note that it is local only never sent to server unless requested for by their own model and capabilities,"
+
+**Built.**
+- Chat names in the list are white (`--lens-fg-strong`); group labels stay secondary.
+- Projects: `chats.ts` `ChatProject` (`lens.browser.chatProjects.v1`), `fileChat`, `addProject`, `removeProject`. Folder rows above the dated groups, a + for a new chat in a project, Move to project on each chat row. Removing a project returns its chats to the dated list.
+- Files: `chatFiles.ts` (`lens.browser.chatFiles.v1`, 40 files, 1.5M characters). A Files row under the search opens the list with the note "Files stay on this PC. A file only leaves it when you send an ask with it, and only to the AI you picked." Clicking a file adds it to the next ask; files attached with the paperclip join the list. Text and code only for now; images and other media are a later wave (they need a model that reads images).
+- Coding: code files attach (`CODE_EXT`), /code, /fix and /review skills, and a Save key on every code block (`codeFile`). Kinds Windows runs on a double-click (.js, .bat, .cmd, .ps1, .vbs, .sh) save as .txt; the Rust `write_texts` allow-list enforces it.
+- Setup: a first-visit intro ("Welcome to Lens chat", four cards), then How should Lens answer? with three paths: On this PC (Ollama), With a key (Claude, ChatGPT, Gemini, OpenRouter, Groq, Mistral), With your plan (Claude Desktop through Lens's connector; ChatGPT and Gemini plans open their own site in a tab). Lens never signs in to a Claude or Gemini plan itself (their terms forbid it).
+- Hover preview: while the pane peeks, Keep the pane open sits first in the top row where the pointer lands; the profile moves right. Once kept open, the hide key returns to the right end.
+
+**Screens.** `/mnt/project-files/dia-parity/chat-tab/round2/`.
+
 ## Decisions
 
 - 2026-12-06: Notes for Lens replace Dia's memory; nothing is learned automatically (Campton's standing rule: learning from the user is not the core).

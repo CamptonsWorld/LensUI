@@ -17,11 +17,15 @@ export type MentionRef =
 /** Biggest text file the composer takes (characters kept after reading). */
 export const FILE_MAX = 200_000;
 /** Kinds of file the composer reads as text. */
-export const FILE_ACCEPT = ".txt,.md,.markdown,.csv,.tsv,.json,.html,.htm,.xml,.log,.yaml,.yml,.ini,.srt,.vtt,text/*";
+/** Code a chat can read (2026-12-07, Campton: "add coding capabilities"). */
+export const CODE_EXT = "js,jsx,mjs,cjs,ts,tsx,py,rs,go,java,kt,swift,c,h,cpp,hpp,cs,rb,php,lua,sh,ps1,bat,sql,css,scss,vue,svelte,toml,dart,r,gradle,dockerfile";
+export const FILE_ACCEPT = `.txt,.md,.markdown,.csv,.tsv,.json,.html,.htm,.xml,.log,.yaml,.yml,.ini,.srt,.vtt,${CODE_EXT.split(",").map((e) => `.${e}`).join(",")},text/*`;
 
 /** True when a picked file can be read as text here. */
 export function readableFile(name: string, type: string): boolean {
-  return type.startsWith("text/") || /\.(txt|md|markdown|csv|tsv|json|html?|xml|log|ya?ml|ini|srt|vtt)$/i.test(name);
+  if (type.startsWith("text/") || /\.(txt|md|markdown|csv|tsv|json|html?|xml|log|ya?ml|ini|srt|vtt)$/i.test(name)) return true;
+  const ext = name.toLowerCase().split(".").pop() ?? "";
+  return name.includes(".") && CODE_EXT.split(",").includes(ext);
 }
 
 /** Attached files as untrusted blocks, each cut to its share of the budget. */

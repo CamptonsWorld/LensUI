@@ -127,7 +127,9 @@ export const MarkdownLite: React.FC<{
   text: string;
   onCopy?: (text: string) => void;
   onOpenLink?: (url: string) => void;
-}> = ({ text, onCopy, onOpenLink }) => {
+  /** A code block's Save key (Lens chat: into Downloads, named by its language). */
+  onSave?: (lang: string, text: string) => void;
+}> = ({ text, onCopy, onOpenLink, onSave }) => {
   const blocks = parseBlocks(text);
   return (
     <div className="md">
@@ -178,6 +180,11 @@ export const MarkdownLite: React.FC<{
               {onCopy && !b.open && (
                 <button type="button" className="md-pre-copy" onClick={() => onCopy(b.text)}>
                   Copy
+                </button>
+              )}
+              {onSave && !b.open && (
+                <button type="button" className="md-pre-copy" onClick={() => onSave(b.lang, b.text)}>
+                  Save
                 </button>
               )}
             </div>
