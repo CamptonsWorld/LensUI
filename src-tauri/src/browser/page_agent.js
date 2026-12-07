@@ -738,9 +738,26 @@
     });
     const byKey = !e.clientX && !e.clientY;
     try { (byKey ? m.querySelector("button:not([disabled])") || m : m).focus({ preventScroll: true }); } catch (_) {}
-    menuStats.opened++; menuStats.last = { title: set.title, groups: set.groups.map((g) => g.map((r) => r.id)), lens: set.lens.map((r) => r.id), labels: rows.map((r) => r.label) };
+    menuStats.opened++; menuStats.openedAt = performance.now(); menuStats.last = { title: set.title, groups: set.groups.map((g) => g.map((r) => r.id)), lens: set.lens.map((r) => r.id), labels: rows.map((r) => r.label) };
   }
-  const menuStats = { opened: 0, last: null, rect: null };
+  const menuStats = { opened: 0, last: null, rect: null, error: "", openedAt: 0 };
+  // Opens Lens's menu and says whether it is showing. If anything about this click breaks the
+  // menu, the page's own menu shows instead (the event is not cancelled), so a right-click always
+  // gives a menu, and the reason is kept for the menu check (menuStatus().error).
+  function openMenuSafe(e) {
+    try {
+      openMenu(e);
+    } catch (err) {
+      closeMenu();
+      menuStats.error = String((err && (err.stack || err.message)) || err).slice(0, 400);
+      try { console.warn("[Lens] right-click menu:", menuStats.error); } catch (_) {}
+      return false;
+    }
+    return !!menuHost;
+  }
+  // A focus change or resize in the moment the menu opens is Lens or Windows settling (a bar
+  // stepping aside, the tab taking focus), not the person leaving: it doesn't close the menu.
+  const menuSettled = () => performance.now() - menuStats.openedAt > 300;
   // ---- Magic snip: hold the right button, then drag over anything (magic_snip.js) ----
   // Hold and let go = Magic on the thing under the pointer; hold and drag = an area. A quick
   // right-click is untouched. The flyout's choice goes to Lens through the same queue as the
@@ -1158,7 +1175,7 @@
     const res = magicStep({ type: "move", x: e.clientX, y: e.clientY, t: e.timeStamp });
     if (res.kind === "passthrough") {
       if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
-      if (deferredMenu) { const d = deferredMenu; deferredMenu = null; if (menuEnabled) openMenu(d); }
+      if (deferredMenu) { const d = deferredMenu; deferredMenu = null; if (menuEnabled) openMenuSafe(d); }
       return;
     }
     if (res.kind === "armed") magicArm();
@@ -1174,7 +1191,7 @@
     if (res.kind === "click") {
       magicStats.clicks++;
       // Platforms that send the menu on press (not Windows) had it held back: open it now.
-      if (deferredMenu) { const d = deferredMenu; deferredMenu = null; if (menuEnabled) openMenu(d); }
+      if (deferredMenu) { const d = deferredMenu; deferredMenu = null; if (menuEnabled) openMenuSafe(d); }
       return;
     }
     if (res.kind === "hold") {
@@ -1208,18 +1225,19 @@
   // event first, and keeps its menu.
   addEventListener("contextmenu", (e) => {
     if (!menuEnabled || e.shiftKey || e.defaultPrevented) return;
-    e.preventDefault();
     if (MS && magicOn && gs && gs.phase === "pressed") {
+      e.preventDefault();
       const path = e.composedPath ? e.composedPath() : [];
       deferredMenu = { clientX: e.clientX, clientY: e.clientY, target: (path[0] && path[0].nodeType === 1 ? path[0] : e.target) };
       return;
     }
-    openMenu(e);
+    // The page's own menu is cancelled only once Lens's is showing.
+    if (openMenuSafe(e)) e.preventDefault();
   });
   addEventListener("mousedown", (e) => { if (menuHost && !e.composedPath().includes(menuHost)) closeMenu(); }, true);
   addEventListener("keydown", (e) => { if (e.key === "Escape" && menuHost) { e.preventDefault(); closeMenu(true); } }, true);
-  addEventListener("blur", () => closeMenu());
-  addEventListener("resize", () => closeMenu());
+  addEventListener("blur", () => { if (menuSettled()) closeMenu(); });
+  addEventListener("resize", () => { if (menuSettled()) closeMenu(); });
   addEventListener("scroll", () => closeMenu(), { passive: true });
 
   // ---- Find in page (page_find.js is the matcher; docs/plans/find-and-share.md) ----

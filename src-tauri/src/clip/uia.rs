@@ -322,7 +322,9 @@ unsafe fn read_on_this_thread(auto: &IUIAutomation, policy: &SelectionPolicy, ex
         is_password: el.CurrentIsPassword().map(|b| b.as_bool()).unwrap_or(true),
         fullscreen: fg.fullscreen,
         has_text_pattern: pattern.is_some() || edit.is_some(),
-        own_process: pid == std::process::id(),
+        // A Lens window in front is Lens's own, even when the text sits in one of its web views
+        // (Lens Browser's pages run in msedgewebview2.exe): Lens has its own menu there.
+        own_process: pid == std::process::id() || fg.pid == std::process::id(),
     };
     if bubble && !candidate.has_text_pattern {
         let ct = el.CurrentControlType().map(|c| c.0).unwrap_or(0);

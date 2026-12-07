@@ -67,6 +67,7 @@ Left for later: the AI rows (Rewrite, Explain, Translate) in Lens's windows need
 - `tools/parity/browser/page-menu.mjs`: the real tab script in Chromium, real right-clicks on text, a selection, a link, an image, a field, a video and empty page; checks the rows and that Copy, Select all, Back and Paste work; screenshots dark and light.
 - Before/after sheet: `docs/screenshots/page-menu-before-after.png`.
 - Wave 2: `src/__tests__/appMenu.test.ts`; `tools/parity/appmenu/shoot.mjs` in the real frontend (a field with and without a selection, Paste, Select all by keyboard, selected text, Esc, empty space opens nothing, the Dock keeps its own menu), dark and light.
+- 2026-12-07 fix (Campton: no menu on selected text in Lens Browser, Windows build): the page's own menu is cancelled only once Lens's menu is showing, so a click that breaks the menu still gets a menu, and the reason is kept (`menuStatus().error`); a blur or resize in the first 300 ms after opening (Lens or Windows settling) no longer closes it; Lens's selection bar no longer appears over Lens Browser pages (their text sits in msedgewebview2.exe, so it wasn't counted as Lens's own window). Checked in `page-menu.mjs`.
 - Not yet run on a real PC: Copy image (Windows decoder), Save link / image into Downloads, Paste.
 
 ## 8. Handoff

@@ -118,6 +118,35 @@ await shot("selection", p);
 await page.keyboard.press("Escape");
 await page.waitForTimeout(200);
 check("Esc closes the menu", !(await agent({ op: "menuStatus" })).open);
+// Lens or Windows settling as the menu opens (a bar stepping aside, the tab taking focus) blurs the
+// page for a moment: the menu stays (Campton, 2026-12-07: no menu on selected text).
+await page.evaluate(() => { const r = document.createRange(); r.selectNodeContents(document.getElementById("pick")); getSelection().removeAllRanges(); getSelection().addRange(r); });
+await page.mouse.click(p.x, p.y, { button: "right" });
+await page.evaluate(() => dispatchEvent(new Event("blur")));
+await page.waitForTimeout(120);
+check("selected text: a blur as the menu opens doesn't close it", (await agent({ op: "menuStatus" })).open);
+await page.waitForTimeout(400);
+await page.evaluate(() => dispatchEvent(new Event("blur")));
+await page.waitForTimeout(120);
+check("a blur later still closes it", !(await agent({ op: "menuStatus" })).open);
+// If the menu can't be drawn for this click, the page's own menu shows instead of nothing.
+// (Hold-to-snip off: on Linux the menu event comes on press and waits for the release; Windows
+// sends it after the release, which is the path checked here.)
+await agent({ op: "menu", on: true, magic: false });
+await page.evaluate(() => {
+  const rects = Range.prototype.getClientRects;
+  Range.prototype.getClientRects = function () { Range.prototype.getClientRects = rects; throw new Error("test: menu broke"); };
+  window.__nativeMenu = null;
+  addEventListener("contextmenu", (e) => { window.__nativeMenu = !e.defaultPrevented; }, { once: true });
+  const r = document.createRange(); r.selectNodeContents(document.getElementById("pick")); getSelection().removeAllRanges(); getSelection().addRange(r);
+});
+await page.mouse.click(p.x, p.y, { button: "right" });
+await page.waitForTimeout(200);
+s = await agent({ op: "menuStatus" });
+const native = await page.evaluate(() => window.__nativeMenu);
+check("a menu that breaks leaves the page's own menu (never no menu), and says why", !s.open && native === true && /menu broke/.test(s.error), JSON.stringify({ open: s.open, native, error: s.error.slice(0, 60) }));
+await agent({ op: "menu", on: true, magic: true });
+await page.keyboard.press("Escape");
 // Copy through the keyboard: open again, Down to Copy, Enter.
 await page.evaluate(() => { const r = document.createRange(); r.selectNodeContents(document.getElementById("pick")); getSelection().removeAllRanges(); getSelection().addRange(r); });
 await page.mouse.click(p.x, p.y, { button: "right" });
