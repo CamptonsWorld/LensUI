@@ -17,6 +17,7 @@ import "../../../src/style/dither.css";
 import "../../../src/browser/Browser.css";
 import { DEFAULT_APPEARANCE, DEFAULT_SIDEBAR, type BrowserView, type SidebarPrefs, type Tab } from "../../../src/browser/api";
 import { propose } from "../../../src/browser/tabAi";
+import type { Doc } from "../../../src/browser/workspace";
 import { applyPreset, PRESETS } from "../../../src/browser/layout";
 import type { AgentItem, PendingOk } from "../../../src/browser/agent";
 import { SitePage } from "./sitePage";
@@ -423,6 +424,28 @@ const readerSeed = [
   "Ice, a wedge of lemon, and nothing that shouts. A mignonette is shallot, vinegar and pepper; make it an hour ahead so it settles.",
 ].join("\n");
 
+// ---- Lens docs and the foot's "+" (docs/plans/browser-workspace.md) ----
+const docSeed: Doc[] = [
+  {
+    id: "d1", title: "Dinner party plan", created: NOW - 86400000, at: NOW - 600000,
+    blocks: [
+      { id: "b1", kind: "callout", text: "Saturday at 7. Eight people, two vegetarian." },
+      { id: "b2", kind: "h2", text: "Menu" },
+      { id: "b3", kind: "bullet", text: "Oysters with mignonette" },
+      { id: "b4", kind: "bullet", text: "Roast squash, brown butter, sage" },
+      { id: "b5", kind: "bullet", text: "Lemon tart" },
+      { id: "b6", kind: "h2", text: "To do" },
+      { id: "b7", kind: "todo", text: "Book the oysters at Harbor & Vine", done: true },
+      { id: "b8", kind: "todo", text: "Pick up wine on Friday", done: false },
+      { id: "b9", kind: "todo", text: "Borrow four chairs", done: false },
+      { id: "b10", kind: "divider", text: "" },
+      { id: "b11", kind: "quote", text: "Keep it simple: one great dish, the rest easy." },
+    ],
+  },
+  { id: "d2", title: "Groceries", created: NOW - 2 * 86400000, at: NOW - 3 * 3600000, blocks: [{ id: "g1", kind: "todo", text: "Lemons", done: true }, { id: "g2", kind: "todo", text: "Sage", done: false }, { id: "g3", kind: "todo", text: "Butter", done: false }] },
+  { id: "d3", title: "Reading notes", created: NOW - 5 * 86400000, at: NOW - 4 * 86400000, blocks: [{ id: "r1", kind: "text", text: "Oysters are best in months with an R." }] },
+];
+
 // The command palette, the shortcuts list and the Ctrl+Tab cycler (docs/plans/command-palette.md).
 const paletteView = withState({
   closed: closedSeed,
@@ -435,6 +458,10 @@ const scenes: Record<string, BrowserInitial> = {
   "palette-actions": { view: paletteView, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, palette: "> ", history: historySeed, recent: recentSeed },
   shortcuts: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, shortcuts: true },
   cycler: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, cycler: 2, recent: recentSeed },
+  make: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, docs: docSeed, makeOpen: true },
+  doc: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, docs: docSeed, docOpen: "d1" },
+  "doc-outline": { view: withSidebar({ width: 232 }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, docs: docSeed.map((d) => (d.id === "d1" ? { ...d, zoom: 0.75 } : d)), docOpen: "d1" },
+  "doc-empty": { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, docs: [{ id: "e1", title: "", created: NOW, at: NOW, blocks: [{ id: "x", kind: "text", text: "" }] }], docOpen: "e1" },
   sidebar: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, account: { name: "Sam Rivera", initials: "SR" } },
   // The collapsed pane's hover preview: shoot.mjs hides the pane, then rests on Show sidebar.
   peek: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
@@ -446,6 +473,29 @@ const scenes: Record<string, BrowserInitial> = {
   "sidebar-many": { view: withSidebar({ group: "site" }, { tabs: manyTabs, folders: view.state.folders.map((f) => ({ ...f, collapsed: false })) }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
   "sidebar-plan": { view: withState({ tabs: manyTabs }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, proposal: planSeed },
   "sidebar-stack-plan": { view: withSidebar({ mode: "stack" }, { tabs: manyTabs }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, proposal: planSeed },
+  // The chat tab (ChatPage.tsx, 2026-12-07): a chat open as a tab, list on the left, Lens's chat box.
+  "chat-tab": {
+    view,
+    panel: "ask",
+    chats: [
+      ...chats,
+      { id: "c6", title: "Flights to Porto", at: NOW - 86_400_000 },
+      { id: "c7", title: "Compare standing desks", at: NOW - 9 * 86_400_000 },
+      { id: "p1a", title: "Launch film storyboard", at: NOW - 3 * 3_600_000, project: "p1" },
+      { id: "p1b", title: "Press kit copy", at: NOW - 26 * 3_600_000, project: "p1" },
+      { id: "p1c", title: "Fix the dock flicker", at: NOW - 4 * 86_400_000, project: "p1" },
+      { id: "p2a", title: "Tile quotes", at: NOW - 5 * 86_400_000, project: "p2" },
+    ],
+    chatProjects: [{ id: "p1", name: "Lens launch", open: true }, { id: "p2", name: "Kitchen remodel" }],
+    chatFiles: [
+      { name: "storyboard.md", text: "# Launch film\n".repeat(200), at: NOW },
+      { name: "dock.rs", text: "fn main() {}\n".repeat(800), at: NOW - 3_600_000 },
+      { name: "quotes.csv", text: "a,b\n".repeat(90), at: NOW - 86_400_000 },
+    ],
+    chatView: "c-new", mockPage: <MockPage />, now: NOW, aiStatus: aiStatusMock, agent: { items: [], startedAt: NOW, actions: 0, running: false } },
+  // No AI connected yet: the chat tab opens on the slides.
+  "chat-intro": { view, panel: "ask", chats, chatView: "c-new", chatIntro: true, mockPage: <MockPage />, now: NOW, aiStatus: aiStatusMock, agent: { items: [], startedAt: NOW, actions: 0, running: false } },
+  "chat-slides": { view, panel: "ask", chats: [], chatView: "c-new", mockPage: <MockPage />, now: NOW, aiStatus: { ...aiStatusMock, active: "off" }, agent: { items: [], startedAt: NOW, actions: 0, running: false } },
   "sidebar-right": { view: withSidebar({ side: "right", width: 300 }), panel: "ask", chats, mockPage: <MockPage />, now: NOW, agent: { items: [], startedAt: NOW, actions: 0, running: false } },
   // ---- Tab tools (docs/plans/tab-tools.md): picked tabs, the fuller tab menu, Read aloud ----
   // shoot.mjs right-clicks a picked tab (one menu for all three), or a lone tab (the fuller menu),

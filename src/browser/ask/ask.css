@@ -1,0 +1,100 @@
+/* Lens chat composer in Lens Browser: chips, the @ and / lists, the queue, the skill and notes sheets.
+   Flat matte: 1px borders, depth from luminance steps, tokens only (DESIGN.md §4). */
+.lb-ask { position: relative; display: flex; flex-direction: column; gap: 6px; }
+.lb-ask .lb-compose { margin-top: 0; }
+.lb-ask .lb-compose input.lb-ask-file { display: none; }
+
+.lb-ask-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 14px; }
+.lb-ask-chip {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 220px; height: 26px; padding: 0 4px 0 6px;
+  border-radius: 13px; border: 1px solid var(--lens-border); background: var(--lens-bg-surface); color: var(--lens-fg); font-size: 12px;
+}
+.lb-ask-chip.is-asleep { color: var(--lens-fg-secondary); }
+.lb-ask-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-ask-chip button {
+  all: unset; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; color: var(--lens-fg-secondary); cursor: pointer;
+  transition: background-color var(--lens-dur-fast) var(--lens-ease-out), color var(--lens-dur-fast) var(--lens-ease-out);
+}
+.lb-ask-chip button:hover { background: var(--lens-bg-hover); color: var(--lens-fg); }
+.lb-ask-chip button:focus-visible { outline: 2px solid var(--lens-focus-ring); outline-offset: 1px; }
+
+.lb-ask-mark {
+  display: grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 6px;
+  background: var(--lens-bg-hover); color: var(--lens-fg-secondary); font-size: 11px; font-weight: 700; object-fit: contain;
+}
+.lb-ask-mark.sm { width: 16px; height: 16px; border-radius: 4px; font-size: 10px; }
+
+.lb-ask-list {
+  list-style: none; margin: 0 12px; padding: 4px; max-height: 360px; overflow: auto;
+  border-radius: 12px; border: 1px solid var(--lens-border-strong); background: var(--lens-bg-elevated);
+}
+.lb-ask-list li {
+  display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 8px; border-radius: 8px; cursor: pointer; font-size: 13px; color: var(--lens-fg);
+}
+.lb-ask-list li.is-on { background: var(--lens-bg-hover); }
+.lb-ask-list-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55%; }
+.lb-ask-list-sub { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+
+.lb-ask-filenote { margin: 0 14px; font-size: 12px; }
+.lb-ask-queue { list-style: none; margin: 0 12px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.lb-ask-queue li {
+  display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 10px; border-radius: 10px;
+  background: var(--lens-bg-surface); font-size: 13px;
+}
+.lb-ask-queue-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--lens-fg-secondary); }
+
+.lb-ask-sheet {
+  display: flex; flex-direction: column; gap: 8px; margin: 0 12px; padding: 12px;
+  border-radius: 14px; background: var(--lens-bg-elevated); font-size: 13px;
+}
+.lb-ask-sheet p { margin: 0; }
+.lb-ask-sheet-head { display: flex; align-items: center; justify-content: space-between; }
+.lb-ask-notes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 180px; overflow: auto; }
+.lb-ask-notes li { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 2px 0 8px; border-radius: 8px; }
+.lb-ask-notes li span { flex: 1; min-width: 0; }
+.lb-ask-notes li:hover { background: var(--lens-bg-hover); }
+.lb-ask-field { display: flex; flex-direction: column; gap: 4px; color: var(--lens-fg-secondary); font-size: 12px; }
+.lb-ask-field input, .lb-ask-field textarea, .lb-ask-row input {
+  font: inherit; font-size: 13px; color: var(--lens-fg); padding: 7px 12px; border-radius: 16px; resize: vertical;
+  border: 1px solid var(--lens-border); background: var(--lens-bg-base);
+}
+.lb-ask-field textarea { border-radius: 12px; }
+.lb-ask-field input:focus-visible, .lb-ask-field textarea:focus-visible, .lb-ask-row input:focus-visible { outline: 2px solid var(--lens-focus-ring); outline-offset: 1px; }
+.lb-ask-row { display: flex; align-items: center; gap: 6px; }
+.lb-ask-row input { flex: 1; min-width: 0; }
+.lb-ask-row > .lb-mono { flex: 1; }
+
+/* The tab plan /organise suggests, shown before anything moves. */
+.lb-ask-plan {
+  display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 14px;
+  background: var(--lens-bg-elevated); font-size: 13px;
+}
+.lb-ask-plan ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.lb-ask-plan li { display: flex; justify-content: space-between; gap: 8px; }
+.lb-ask-plan .lb-ask-row { justify-content: flex-end; }
+
+/* Answers render Markdown (src/ai/MarkdownLite.tsx): paragraphs, lists, code, tables. */
+.lb-answer-text .md p { margin: 0 0 8px; }
+.lb-answer-text .md p:last-child { margin-bottom: 0; }
+.lb-answer-text .md h4, .lb-answer-text .md h5 { margin: 10px 0 6px; font-size: 14px; font-weight: 650; }
+.lb-answer-text .md ul, .lb-answer-text .md ol { margin: 0 0 8px; padding-left: 20px; }
+.lb-answer-text .md li { margin: 2px 0; }
+.lb-answer-text .md code { font-family: var(--lb-mono); font-size: 0.92em; padding: 0 4px; border-radius: 4px; background: var(--lens-bg-hover); }
+.lb-answer-text .md-pre { margin: 0 0 8px; border-radius: 10px; border: 1px solid var(--lens-border); overflow: hidden; }
+.lb-answer-text .md-pre-head { display: flex; justify-content: space-between; padding: 4px 10px; font-size: 11px; color: var(--lens-fg-secondary); background: var(--lens-bg-hover); }
+.lb-answer-text .md-pre pre { margin: 0; padding: 10px; overflow-x: auto; }
+.lb-answer-text .md-pre pre code { padding: 0; background: none; }
+.lb-answer-text .md-table-wrap { overflow-x: auto; margin: 0 0 8px; }
+.lb-answer-text .md-table { border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.lb-answer-text .md-table th, .lb-answer-text .md-table td { border: 1px solid var(--lens-border); padding: 5px 10px; text-align: left; vertical-align: top; }
+.lb-answer-text .md-table th { background: var(--lens-bg-hover); font-weight: 650; }
+.lb-answer-text .md-link { all: unset; color: var(--lens-accent-ui); text-decoration: underline; cursor: pointer; }
+
+/* Lists, sheets and the plan open from the composer (DESIGN §5.0: spring open). */
+@keyframes lb-ask-open { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.lb-ask-list, .lb-ask-sheet, .lb-ask-plan, .lb-ask-queue li { animation: lb-ask-open var(--lens-dur-open) var(--lens-ease-open) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .lb-ask-chip button { transition: none; }
+  .lb-ask-list, .lb-ask-sheet, .lb-ask-plan, .lb-ask-queue li { animation: none; }
+}

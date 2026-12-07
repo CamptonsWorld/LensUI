@@ -19,6 +19,8 @@ import { chatTime } from "./chats";
 import { duplicateTabs, tabSections, type TabActionKind, type TabProposal } from "./tabAi";
 import { oops } from "./oops";
 import { useIcon, useTint } from "./icons";
+import { CreateFlyout } from "./CreateFlyout";
+import type { CreateKind, Doc, TalkId } from "./workspace";
 import { domOrder, pickHow } from "./tabSelect";
 import { volumeMark } from "./tabTools";
 
@@ -57,6 +59,8 @@ interface Props {
   view: BrowserView;
   chats: ChatRef[];
   activeChat: string | null;
+  /** Lens pages open as tabs (chats, docs: LensTabs.tsx), listed after the open tabs. */
+  lensTabs?: React.ReactNode;
   onSearch(): void;
   /** "Search anything" opened in place: a real box to type in, drawn instead of the button. */
   searchBox?: React.ReactNode;
@@ -127,6 +131,9 @@ interface Props {
   panel?: string | null;
   /** That list: its tabs and its body, shown in place of the tabs until closed. */
   sheet?: { head: React.ReactNode; body: React.ReactNode } | null;
+  /** The foot's "+" (docs/plans/browser-workspace.md): make a tab, doc, task list, folder or
+   *  space, ask Lens with the AI you use, and reopen recent docs. */
+  make?: { docs: Doc[]; onCreate(kind: CreateKind): void; onOpenDoc(id: string): void; onTalk(route: TalkId, ask: string): void; open?: boolean };
   /** Tabs picked with Ctrl+click or Shift+click (docs/plans/tab-tools.md). */
   picked?: string[];
   /** Ctrl+click (toggle) or Shift+click (range) on a tab; `order` is the tabs as drawn. */
@@ -427,6 +434,7 @@ export function Sidebar(props: Props) {
                 {sec.tabs.map((t) => <TabRow key={t.id} t={t} active={t.id === s.activeTab} p={p} />)}
               </div>
             ))}
+            {props.lensTabs}
             <button data-weight="medium" className="lb-stile lb-new-tab" aria-label="New tab" onClick={p.onNewTab}><Plus size={14} /></button>
           </div>
           <div className="lb-folders" aria-label="Folders">
@@ -452,10 +460,10 @@ export function Sidebar(props: Props) {
     <nav className="lb-side is-home" aria-label="Tabs and spaces">
       <div className={`lb-side-top${top ? " has-keys" : ""}`} data-tauri-drag-region>
         {top?.lightsStart ? props.corner : null}
-        {/* Floating, the pane opens with its "keep open" key right under the pointer (it came from
-            the Show sidebar key in the same corner); docked, that corner is your picture again
+        {/* Floating on hover, the keep-open key takes the spot the pointer lands on (where Show sidebar
+            was) and your menu steps aside; once docked, the key goes back to its usual seat
             (2026-12-07, Campton). */}
-        {top || props.peeking ? hideKey("") : null}
+        {top || props.peeking ? hideKey(top ? "" : " is-lead") : null}
         <div className={`lb-hspace-wrap${top && !youBadge && s.spaces.length < 2 && props.showFoot !== false ? " is-gone" : ""}`}>
           {/* Your picture (2026-12-05, Campton): it opens the You menu, which holds your spaces and
               what the pane's foot used to (start page, library, store, settings). The Lens mark
@@ -537,7 +545,7 @@ export function Sidebar(props: Props) {
           <span className="lb-side-keys lb-push">{top.keys}</span>
         ) : (
           <>
-            {p.onSettings ? <button data-weight="medium" className="lb-icon-btn lb-push lb-top-gear" aria-label="Browser settings" aria-pressed={!!props.settings && props.settings !== "you"} onClick={p.onSettings}><Settings size={16} /></button> : null}
+            {p.onSettings ? <button data-weight="medium" className="lb-icon-btn lb-push lb-top-gear" aria-label="Browser settings" aria-pressed={!!props.settings && props.settings !== "you"} onClick={p.onSettings}><Settings size={16} /></button> : props.peeking ? <span className="lb-push" /> : null}
             {props.peeking ? null : hideKey(p.onSettings ? "" : " lb-push")}
           </>
         )}
@@ -664,6 +672,7 @@ export function Sidebar(props: Props) {
                   {sec.tabs.map((t) => <TabRow key={t.id} t={t} active={t.id === s.activeTab} p={p} />)}
                 </div>
               ))}
+              {props.lensTabs}
               {q && !sections.some((x) => x.tabs.length) && !foldersShown.length ? <p className="lb-find-none">No tab matches “{find}”.</p> : null}
             </div>
 
@@ -763,8 +772,20 @@ export function Sidebar(props: Props) {
           </FootBtn>
         ) : null}
         {p.onSettings ? <FootBtn label="Browser settings" push on={!!props.settings && props.settings !== "you"} onClick={p.onSettings}><Settings size={16} /></FootBtn> : null}
+        {props.make ? (
+          <span className={p.onSettings ? undefined : "lb-push"}>
+            <CreateFlyout docs={props.make.docs} ai={!!props.ai} onCreate={props.make.onCreate} onOpenDoc={props.make.onOpenDoc} onTalk={props.make.onTalk} initialOpen={props.make.open} />
+          </span>
+        ) : null}
       </div>
       )}
+      {/* With the foot's buttons off (the default layout), the "+" keeps its own slim row. */}
+      {props.showFoot === false && props.make ? (
+        <div className="lb-side-foot lb-make-row">
+          <span className="lb-push" />
+          <CreateFlyout docs={props.make.docs} ai={!!props.ai} onCreate={props.make.onCreate} onOpenDoc={props.make.onOpenDoc} onTalk={props.make.onTalk} initialOpen={props.make.open} />
+        </div>
+      ) : null}
       {props.grip}
     </nav>
   );
