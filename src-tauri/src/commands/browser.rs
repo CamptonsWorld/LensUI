@@ -422,6 +422,10 @@ pub async fn browser_history_nav(app: AppHandle, action: String) -> Result<(), S
         let (_, view) = host::view_for(None)?;
         match action.as_str() {
             "reload" => view.reload().map_err(|e| e.to_string())?,
+            // Ctrl+F5 and Ctrl+Shift+R: load again without the cache, as in Chrome.
+            "hardReload" => hard_reload(&view)?,
+            // F12, Ctrl+Shift+I/J/C pressed while the frame has focus.
+            "devtools" => crate::browser::keys::open_devtools(&view),
             "back" | "forward" | "stop" => {
                 host::eval_op(&view, json!({ "op": action }), Duration::from_secs(2))?;
             }
@@ -431,6 +435,26 @@ pub async fn browser_history_nav(app: AppHandle, action: String) -> Result<(), S
         Ok(())
     })
     .await
+}
+
+/// Reloads the page skipping the HTTP cache (the DevTools protocol works with the tools closed).
+fn hard_reload(view: &tauri::Webview) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        view.with_webview(|pv| {
+            crate::failsafe::guard::ffi_guard("browser.hard_reload", (), || unsafe {
+                use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2;
+                if let Ok(core) = pv.controller().CoreWebView2() {
+                    let core: ICoreWebView2 = core;
+                    let done = webview2_com::CallDevToolsProtocolMethodCompletedHandler::create(Box::new(|_r, _json| Ok(())));
+                    let _ = core.CallDevToolsProtocolMethod(&windows_core::HSTRING::from("Page.reload"), &windows_core::HSTRING::from(r#"{"ignoreCache":true}"#), &done);
+                }
+            });
+        })
+        .map_err(|e| e.to_string())
+    }
+    #[cfg(not(windows))]
+    view.reload().map_err(|e| e.to_string())
 }
 
 /// Sets the active tab's zoom (0.25–5).

@@ -55,6 +55,7 @@ Chrome's [performance settings](https://support.google.com/chrome/answer/1292915
 ### Wave 2: input and polling (needs a Windows run to prove)
 
 - **P7 Keys without polling.** Hook `ICoreWebView2Controller::AcceleratorKeyPressed` for Ctrl+T/W/Tab/L/F/P, F5, Alt+←/→ so they answer in a frame; menu choices by web message instead of the 300 ms `pageEvents` poll. Merge the 600 ms status poll into events (SourceChanged, NavigationCompleted, HistoryChanged already exist). Removes three timers and ~5 script round trips a second on the active tab. Care: wry also registers a `WebMessageReceived` handler; Lens's messages need their own prefix and must be ignored by Tauri's IPC (and tabs can't run commands, audit Fixed 6).
+- **Status 2026-12-07:** the key half is built (branch `claude/browser-fkeys`): `src-tauri/src/browser/keys.rs` catches Chrome's shortcuts with `AcceleratorKeyPressed`, inside frames too, and tells the frame at once. Also Ctrl+F5 / Ctrl+Shift+R reload without the cache (DevTools protocol `Page.reload`), F12 / Ctrl+Shift+I/J/C open developer tools for that page, and Ctrl+N, Ctrl+Shift+W, Alt+Home, Ctrl+Shift+O. Every shortcut is listed in `src/__tests__/browserShortcuts.test.ts`. F7 (caret browsing) is not in WebView2. The menu web message and dropping the polls are still to do.
 - **Zoom from Ctrl+wheel** seen through `ZoomFactorChanged` (audit Found 11), so the site's size is remembered without a script trip.
 
 ### Wave 3: process count (biggest memory win, needs PC traces first)
