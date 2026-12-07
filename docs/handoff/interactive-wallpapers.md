@@ -9,7 +9,7 @@ Plan: [docs/plans/interactive-wallpapers.md](../plans/interactive-wallpapers.md)
   Shaders Apache 2.0), registered first in `src/playground/registry.ts`, listed first in the
   Wallpaper picker (`src/wallpapers/virtual.ts`, kind `interactive`).
 - Credits: `docs/licenses/wallpapers.md`, `docs/THIRD_PARTY_NOTICES.md`.
-- Fable pass over the six Lens scenes: done in this branch (see PR body for before/after).
+- Fable pass over the six Lens scenes: done. PR 118 open (card stills committed).
 - Iteration screenshots: `/mnt/project-files/interactive-wallpapers/` (copies on the PC under
   Desktop\LensUI-handoff\interactive-wallpapers when synced).
 
