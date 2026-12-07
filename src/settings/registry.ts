@@ -87,7 +87,7 @@ export const PAGES: PageDef[] = [
     id: "account",
     group: "lens",
     label: "Account",
-    description: "Your Lens ID: one you across Lens, made on this PC. Your card, devices and Recovery kit.",
+    description: "Your Lens ID, your card, your devices and your Recovery kit.",
     icon: "key",
     color: "#FBBF24",
     controls: ["Your Lens ID", "Save ID card", "Recovery kit"],

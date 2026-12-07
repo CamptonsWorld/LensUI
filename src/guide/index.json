@@ -12773,7 +12773,7 @@
    "id": "doc.lens-id.1",
    "kind": "doc",
    "title": "Lens ID: Make yours",
-   "text": "Settings › Account › Your Lens ID: type your name and press Make my Lens ID . You get a short ID like lens:7QK4-M2XD and an ID card.",
+   "text": "Settings › Account › Your Lens ID: type your name and press Make my ID . You get a short ID like lens:7QK4-M2XD and an ID card.",
    "path": [
     "Docs",
     "Lens ID",
@@ -12807,7 +12807,7 @@
    "id": "doc.lens-id.3",
    "kind": "doc",
    "title": "Lens ID: Keep it safe",
-   "text": "Your keys stay on this PC, locked to your Windows account. Lens updates, reinstalls, the dev and release builds and going back to an older Lens all keep the same Lens ID. A Windows reset or a new PC can't read those keys, so make a Recovery kit (Settings › Account › Recovery kit). Lens saves a .lenskit file in Documents\\Lens and shows a 24-character kit code once. Keep the code apart from the file, on paper or in your password manager: the file alone can't bring your ID back.",
+   "text": "Your keys stay on this PC, locked to your Windows account. Lens updates, reinstalls, the dev and release builds and going back to an older Lens all keep the same Lens ID. A Windows reset or a new PC can't read those keys, so make a Recovery kit (Settings › Account › Recovery kit › Make my kit ). Lens saves a .lenskit file in Documents\\Lens and shows a 24-character kit code once. Keep the code apart from the file, on paper or in your password manager: the file alone can't bring your ID back.",
    "path": [
     "Docs",
     "Lens ID",

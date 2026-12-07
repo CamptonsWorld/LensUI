@@ -4,7 +4,7 @@ Your Lens ID is one you across Lens: your name on a card you can hand to a frien
 
 ## Make yours
 
-Settings › Account › Your Lens ID: type your name and press **Make my Lens ID**. You get a short ID like `lens:7QK4-M2XD` and an ID card.
+Settings › Account › Your Lens ID: type your name and press **Make my ID**. You get a short ID like `lens:7QK4-M2XD` and an ID card.
 
 ## Share it
 
@@ -15,7 +15,7 @@ Settings › Account › Your Lens ID: type your name and press **Make my Lens I
 
 Your keys stay on this PC, locked to your Windows account. Lens updates, reinstalls, the dev and release builds and going back to an older Lens all keep the same Lens ID.
 
-A Windows reset or a new PC can't read those keys, so make a **Recovery kit** (Settings › Account › Recovery kit). Lens saves a `.lenskit` file in `Documents\Lens` and shows a 24-character kit code once. Keep the code apart from the file, on paper or in your password manager: the file alone can't bring your ID back.
+A Windows reset or a new PC can't read those keys, so make a **Recovery kit** (Settings › Account › Recovery kit › **Make my kit**). Lens saves a `.lenskit` file in `Documents\Lens` and shows a 24-character kit code once. Keep the code apart from the file, on paper or in your password manager: the file alone can't bring your ID back.
 
 ## Bring it back on another PC
 

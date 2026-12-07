@@ -24,11 +24,11 @@ interface DeviceCert {
 
 const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "");
 
-/** The ID card as it looks on screen: a matte tile with the first letter, the name and the short ID. */
+/** The ID card as it looks on screen: the Lens ID key, the name and the short ID (the picture replaces the key in wave 3). */
 const idCard = (name: string, shortId: string) => (
   <div className="acct-card" aria-label={`Lens ID card for ${name}`}>
     <span className="acct-card-face" aria-hidden>
-      {name.trim().charAt(0).toUpperCase() || "?"}
+      <KeyRound size={18} strokeWidth={2.1} />
     </span>
     <span className="acct-card-text">
       <b>{name}</b>
@@ -95,14 +95,15 @@ export const AccountPage: React.FC<PageProps> = ({ section }) => {
       setKitText(null);
       setCode("");
     } catch (e) {
-      setRestoreError(String(e));
+      const msg = String(e).replace(/^Error:\s*/, "");
+      setRestoreError(msg.length > 0 && msg.length < 140 ? msg : "That kit or code didn't work. Check the code, or pick the file again.");
     } finally {
       setBusy(false);
     }
   };
 
   if (id.loading && !st) return <StateNote kind="loading">Reading your Lens ID…</StateNote>;
-  if (id.error) return <StateNote kind="error">Couldn't read your Lens ID: {id.error}</StateNote>;
+  if (id.error) return <StateNote kind="error">Couldn't read your Lens ID. Close Settings and open it again.</StateNote>;
 
   const restoreSection = (
     <Section id="restore" title="Bring back a Lens ID" summary="From a Recovery kit" defaultOpen={section === "restore"} forceOpen={section === "restore"}>
@@ -136,7 +137,7 @@ export const AccountPage: React.FC<PageProps> = ({ section }) => {
       <>
         <Section id="id" title="Your Lens ID" summary="Not made yet" forceOpen={section === "id"}>
           <p className="cc-desc acct-lede">
-            One you across Lens: your name and picture in Lens Chat, your themes, pets and apps, and a card you can hand to a friend or a tribe. Made on this PC. No email, no password, no account server.
+            A card with your name that you can hand to a friend or a tribe. Made on this PC, with no email or password.
           </p>
           <form
             className="acct-make"
@@ -147,7 +148,7 @@ export const AccountPage: React.FC<PageProps> = ({ section }) => {
           >
             <input className="cc-input" aria-label="Your name" placeholder="Your name" value={name} maxLength={48} autoFocus={section === "id"} onChange={(e) => setName(e.target.value)} />
             <Button size="sm" variant="primary" type="submit" icon={<KeyRound size={13} aria-hidden />} disabled={busy || !name.trim()}>
-              Make my Lens ID
+              Make my ID
             </Button>
           </form>
         </Section>
@@ -162,7 +163,7 @@ export const AccountPage: React.FC<PageProps> = ({ section }) => {
   return (
     <>
       <Hero>
-        <HeroTile icon={<KeyRound size={15} aria-hidden />} label="Lens ID" value={st.shortId ?? "—"} active />
+        <HeroTile icon={<KeyRound size={15} aria-hidden />} label="Lens ID" value={st.shortId ?? "Not set"} active />
         <HeroTile icon={<Laptop size={15} aria-hidden />} label="Devices" value={String(live.length)} sub={live.length === 1 ? "This PC" : undefined} />
       </Hero>
       {st.locked && (
@@ -182,8 +183,8 @@ export const AccountPage: React.FC<PageProps> = ({ section }) => {
             </Button>
           </div>
         </div>
-        {saved && <p className="cc-desc">Saved to {saved}. Send it to anyone you want to recognise you. It holds your name and public keys, never a password or key.</p>}
-        <Row label="Name" desc="Shown in Lens Chat and on your card">
+        {saved && <p className="cc-desc">Saved to {saved}. Send it to anyone who should know it's you. It holds your name and public keys, nothing private.</p>}
+        <Row label="Name" desc="Shown on your card">
           {renaming ? (
             <form
               className="acct-rename"
@@ -209,7 +210,7 @@ export const AccountPage: React.FC<PageProps> = ({ section }) => {
 
       <Section id="devices" title="Devices" summary={`${live.length} ${live.length === 1 ? "device" : "devices"}`} defaultOpen={section === "devices"} forceOpen={section === "devices"}>
         {live.map((d) => (
-          <Row key={d.device} label={d.name || "A device"} desc={d.created ? `Added ${day(d.created)}` : undefined}>
+          <Row key={d.device} label={d.name || "Another PC"} desc={d.created ? `Added ${day(d.created)}` : undefined}>
             {d.device === st.thisDevice && <span className="sh-pill live">This PC</span>}
           </Row>
         ))}
@@ -235,7 +236,7 @@ export const AccountPage: React.FC<PageProps> = ({ section }) => {
           </div>
         ) : (
           <Button size="sm" icon={<KeyRound size={13} aria-hidden />} onClick={() => void makeKit()} disabled={busy || st.locked}>
-            Make a Recovery kit
+            Make my kit
           </Button>
         )}
       </Section>
