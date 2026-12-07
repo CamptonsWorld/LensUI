@@ -89,3 +89,11 @@ describe("pinned tabs stay (2026-12-06)", () => {
     expect(readFileSync("src/browser/bolder.css", "utf8")).toContain("animation: lb-ctx-fold-in var(--lens-dur-pop, 260ms) var(--lens-ease-open, ease-out);");
   });
 });
+
+test("an icon-only pin grows to a full tile on hover and glides its neighbours along (FLIP, no layout animation)", () => {
+  const { readFileSync } = require("node:fs");
+  const side = readFileSync("src/browser/Sidebar.tsx", "utf8");
+  expect(side).toContain("flip.current = captureFlip(btn.current?.parentElement?.children);");
+  expect(side).toContain('${asleep && wide ? " is-open" : ""}');
+  expect(readFileSync("src/browser/bolder.css", "utf8")).toContain(".lb-root .lb-side .lb-htiles > .lb-htile.is-asleep.is-open {");
+});

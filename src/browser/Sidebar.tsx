@@ -781,10 +781,29 @@ export function SiteIcon({ url, title, size = 22 }: { url: string; title?: strin
  */
 function Tile({ url, title, label, active, asleep, tabId, onClick, onAux }: { url: string; title: string; label: string; active?: boolean; asleep?: boolean; tabId?: string; onClick(e: React.MouseEvent): void; onAux(): void }) {
   const tint = useTint(url);
+  // Hovered, an icon-only pin grows to a full tile and nudges its neighbours along (2026-12-06,
+  // Campton); a click opens it. The width changes in one frame and FLIP glides everything there.
+  const btn = useRef<HTMLButtonElement>(null);
+  const flip = useRef<FlipCapture | null>(null);
+  const [wide, setWide] = useState(false);
+  const grow = (on: boolean) => {
+    if (!asleep || on === wide) return;
+    flip.current = captureFlip(btn.current?.parentElement?.children);
+    setWide(on);
+  };
+  useLayoutEffect(() => {
+    flip.current?.play({ mode: (el) => (el === btn.current ? "clip" : "move") });
+    flip.current = null;
+  }, [wide]);
   return (
     <button
       data-weight="medium"
-      className={`lb-htile${active ? " is-active" : ""}${asleep ? " is-asleep" : ""}`}
+      ref={btn}
+      onPointerEnter={() => grow(true)}
+      onPointerLeave={() => grow(false)}
+      onFocus={() => grow(true)}
+      onBlur={() => grow(false)}
+      className={`lb-htile${active ? " is-active" : ""}${asleep ? " is-asleep" : ""}${asleep && wide ? " is-open" : ""}`}
       data-tab-id={tabId}
       aria-label={asleep ? `${label} (pinned, not loaded)` : label}
       aria-current={active ? "page" : undefined}

@@ -331,6 +331,8 @@
 .lb-root .lb-side .lb-htiles > .lb-htile { flex: none; width: calc((100% - 3 * 10px) / 4); }
 .lb-root .lb-side.is-home .lb-htiles > .lb-htile { width: calc((100% - 3 * 8px) / 4); }
 .lb-root .lb-side .lb-htiles > .lb-htile.is-asleep { width: 32px; margin: 0 -2px; }
+.lb-root .lb-side .lb-htiles > .lb-htile.is-asleep.is-open { width: calc((100% - 3 * 10px) / 4); margin: 0; background: color-mix(in srgb, var(--lb-tint, var(--lens-bg-hover)) 14%, var(--lb-key-hover, var(--lens-bg-hover))); }
+.lb-root .lb-side.is-home .lb-htiles > .lb-htile.is-asleep.is-open { width: calc((100% - 3 * 8px) / 4); }
 .lb-root .lb-side .lb-htile.is-asleep { background: transparent; box-shadow: none; }
 .lb-root .lb-side .lb-htile.is-asleep:hover { background: color-mix(in srgb, var(--lb-tint, var(--lens-bg-hover)) 14%, var(--lb-key-hover, var(--lens-bg-hover))); }
 .lb-root .lb-htile.is-asleep .lb-av { opacity: 0.78; transition: opacity var(--lens-dur-fast) var(--lens-ease-out); }
