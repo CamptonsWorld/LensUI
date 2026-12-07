@@ -18,7 +18,7 @@ import {
   browserAccount, pref, settingsSet, setViewport, type BrowserAccount, setZoom, spaceAdd, spaceLock, spaceSet, spaceSwitch, tabActivate, tabClose, tabDuplicate, tabMove, tabMute, tabPin, tabSleep, folderRemove, tidy, unarchive,
   type Appearance, type ArchivedTab, type BrowserAi, type BrowserView, type Download as Dl, type HistoryEntry, type ImportSource, type MenuEvent,
   EVT_BROWSER_INSECURE, insecureAnswer, insecureWaiting, type InsecureOffer,
-  EVT_BROWSER_PERMISSION, EVT_BROWSER_PERMISSION_DONE, permissionAnswer, permissionForget, permissionsList, permissionsWaiting,
+  EVT_BROWSER_PERMISSION, EVT_BROWSER_PERMISSION_DONE, EVT_BROWSER_TAB_CRASHED, permissionAnswer, permissionForget, permissionsList, permissionsWaiting,
   type PermissionAnswer, type PermissionAsk, type PermissionKind, type SitePermissions,
   split as splitCmd, shield as shieldCmd, shieldAllow, type Shield, importRun, learnSend, type BrowserSettings,
   bookmarkRemove, folderReopen, readAloudPage, tabRename, tabReload, tabsBookmark, tabsSaveFolder, tabsToSpace, tabVolume,
@@ -723,6 +723,11 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       setPanel("ask");
       setQuick({ prompt: e.payload.action ? `${e.payload.action.replace(/_/g, " ")} this` : "Search for this and give a short, cited answer.", selection: q, page: false });
     });
+    // The engine says a page on screen has gone: the crashed-tab page shows now, not after the
+    // polls below have failed eight times (docs/plans/browser-performance.md, P3).
+    const un7 = listen<{ tab: string }>(EVT_BROWSER_TAB_CRASHED, (e) => {
+      if (e.payload.tab && e.payload.tab === viewRef.current?.state.activeTab) setCrashed(true);
+    });
     return () => {
       un1.then((u) => u());
       un2.then((u) => u());
@@ -730,6 +735,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       un4.then((u) => u());
       un5.then((u) => u());
       un6.then((u) => u());
+      un7.then((u) => u());
     };
   }, [live]);
 

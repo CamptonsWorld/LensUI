@@ -20,6 +20,7 @@ pub mod auto_pip;
 pub mod blocklist;
 pub mod default_browser;
 pub mod filter;
+pub mod freeze;
 pub mod gating;
 pub mod host;
 pub mod icons;
