@@ -97,6 +97,9 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **The Dock and Top Bar stay smooth.** Reading or saving a selection, opening the Cleaner overview and changing folder icons no longer make them pause.
 
 ### Changed
+- **Lens Mobile looks like the rest of Lens.** Matte raised keys, recessed fields, fill-bar sliders,
+  the real Lens mark and Lens's own motion on every phone screen, and it reconnects by itself after
+  the phone sleeps. The website phone and the README picture show the same.
 - **Dock pop-outs open like a shelf.** Settings from the Dock gear and the Dock's search now rise
   straight up out of the Dock, centred on it, and fold back down into it when they close. Settings
   no longer flies in at an angle from the gear, and opening search no longer widens the Dock or

@@ -129,12 +129,13 @@
 
   <!-- Agents: what waits for you, what runs, what happened. -->
   <section class="tab" id="tab-agents">
+    <!-- The empty lines below show until the PC answers; renderAgents in mobile.js writes the same words. -->
     <h2 class="label">Waiting for you</h2>
-    <div class="cards" id="waiting"></div>
+    <div class="cards" id="waiting"><p class="empty">Nothing is waiting for you.</p></div>
     <h2 class="label">Working now</h2>
-    <div class="cards" id="running"></div>
+    <div class="cards" id="running"><p class="empty">Lens isn't working on anything.</p></div>
     <h2 class="label">Lately</h2>
-    <div class="recent" id="recent"></div>
+    <div class="recent" id="recent"><p class="empty">Nothing yet.</p></div>
     <p class="fine">Requests from Lens, and from apps you connected to Lens such as Claude or TribeCode, show here and on your PC at the same time. Allow works once, for that one request.</p>
     <div class="locked" id="agentslocked" hidden><svg><use href="#i-lock"/></svg><p>To answer and stop requests from this phone, choose <b>Everything</b> in Settings &rsaquo; Lens Mobile.</p></div>
   </section>
