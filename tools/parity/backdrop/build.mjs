@@ -1,6 +1,6 @@
 // Bundles tools/parity/backdrop/entry.tsx (Backdrop Lab + engine checks) into ./out.
 import { build } from "esbuild";
-import { readdirSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
+import { cpSync, readdirSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -24,6 +24,8 @@ await build({
   define: { "process.env.NODE_ENV": '"production"' },
   logLevel: "warning",
 });
+// The interactive wallpapers' card stills (the creator scene shows them).
+cpSync(join(here, "../../../public/wallpapers/interactive"), join(out, "wallpapers/interactive"), { recursive: true });
 const css = readdirSync(out).filter((f) => f.endsWith(".css"));
 writeFileSync(
   join(out, "index.html"),
