@@ -3218,6 +3218,8 @@ export interface NewTabPrefs {
   /** The weather beside the greeting (from the Dashboard's Weather widget, once added there). */
   clockWeather: boolean;
   noteTint: string;
+  /** A faint field of stars behind the page that leans with the pointer. */
+  space: boolean;
 }
 
 /** Rust: `win_quick_settings::NightLightSchedule` */
@@ -6590,7 +6592,7 @@ export interface LensCommands {
   browser_permissions_list: { args: Record<string, never>; returns: Record<string, Record<string, boolean>> };
   browser_permissions_waiting: { args: Record<string, never>; returns: PermissionAsk[] };
   browser_pick_folder: { args: { start: string | null }; returns: string | null };
-  browser_pip: { args: Record<string, never>; returns: boolean };
+  browser_pip: { args: { tab: string | null }; returns: boolean };
   browser_print: { args: Record<string, never>; returns: null };
   browser_read_aloud: { args: { op: string; tab: string | null; block: number | null; start: number | null; end: number | null }; returns: unknown };
   browser_reopen_closed: { args: Record<string, never>; returns: BrowserView };

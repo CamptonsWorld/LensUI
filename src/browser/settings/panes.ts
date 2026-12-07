@@ -4,7 +4,7 @@ import type { BrowserSettings, PermissionKind, StartupMode, TrackingLevel } from
 
 export type PaneId =
   | "you" | "look" | "import" | "search" | "privacy" | "sites" | "passwords" | "downloads"
-  | "startup" | "tabs" | "access" | "languages" | "pages" | "ai" | "system" | "reset" | "about";
+  | "startup" | "tabs" | "access" | "languages" | "pages" | "extras" | "ai" | "system" | "reset" | "about";
 
 export interface Pane {
   id: PaneId;
@@ -27,6 +27,7 @@ export const PANES: Pane[] = [
   { id: "access", label: "Accessibility", words: "zoom text size focus outline underline links motion animation status pinch swipe touch" },
   { id: "languages", label: "Languages", words: "language learn learning translate translation foreign words vocabulary study spanish french german italian portuguese japanese korean chinese anki" },
   { id: "pages", label: "Lens on pages", words: "right-click menu magic snip hold buttons" },
+  { id: "extras", label: "Extras", words: "extensions add-ons plugins ad blocker ublock picture in picture pip pop out mini player sponsorblock dislikes speed dark reader cookie banners bitwarden" },
   { id: "ai", label: "AI", words: "ai model summaries transcripts ask" },
   { id: "system", label: "System", words: "default browser windows language spelling autocorrect typing" },
   { id: "reset", label: "Reset", words: "reset restore defaults" },
@@ -183,3 +184,29 @@ export function learnSite(input: string): string | null {
   t = t.replace(/^www\./, "").replace(/\/.*$/, "");
   return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(t) ? t : null;
 }
+
+/** The add-ons people install in other browsers, as Lens's own extras (docs/plans/browser-extras.md).
+ *  `setting` = a switch that works today; without it the row says it's coming. */
+export interface Extra {
+  id: string;
+  label: string;
+  line: string;
+  /** Usually an extension like… (for search and the "Instead of" note). */
+  like: string;
+  setting?: "blockTrackers" | "siteButtons" | "autoPip";
+  /** What it sends, when it sends anything. */
+  sends?: string;
+}
+
+export const EXTRAS: Extra[] = [
+  { id: "block", label: "Block ads and trackers", line: "Ads and trackers never load. Turn it off for one site from the shield.", like: "uBlock Origin", setting: "blockTrackers" },
+  { id: "buttons", label: "Pop-out and post buttons", line: "Pop out any video. On YouTube, save the transcript; on X and Reddit, copy a post or save its video.", like: "picture-in-picture and video saver add-ons", setting: "siteButtons" },
+  { id: "mini", label: "Mini player", line: "Switch tabs and the video you're watching keeps playing in a small window.", like: "Opera's video pop-out", setting: "autoPip" },
+  { id: "speed", label: "Video speed on any site", line: "Faster or slower on any video, remembered per site.", like: "Video Speed Controller" },
+  { id: "dark", label: "Dark pages", line: "Every site in dark, using its own dark look where it has one.", like: "Dark Reader" },
+  { id: "cookies", label: "Close cookie banners", line: "Cookie pop-ups answered with no for you.", like: "Consent-O-Matic" },
+  { id: "links", label: "Clean link copy", line: "Copied links lose their tracking bits.", like: "ClearURLs" },
+  { id: "sponsors", label: "Skip sponsors", line: "Jump past sponsor segments in YouTube videos.", like: "SponsorBlock", sends: "Sends the video's id to SponsorBlock" },
+  { id: "dislikes", label: "Show dislikes", line: "The dislike count back under YouTube videos.", like: "Return YouTube Dislike", sends: "Sends the video's id to Return YouTube Dislike" },
+  { id: "outside", label: "Chosen extensions", line: "Add uBlock Origin Lite, Dark Reader or Bitwarden themselves.", like: "Chrome extensions" },
+];

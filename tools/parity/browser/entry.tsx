@@ -521,6 +521,7 @@ const scenes: Record<string, BrowserInitial> = {
   // The foot keys are off by default now (they live in the You menu); this scene turns them on.
   "tips-foot": { view: withAppearance({ layout: { ...DEFAULT_APPEARANCE.layout, showFoot: true } }), chats, mockPage: <MockPage />, now: NOW, nav: back },
   "layout-customise": { view: withAppearance({ ...applyPreset(DEFAULT_APPEARANCE, "sidebar", DEFAULT_SIDEBAR), layout: { ...applyPreset(DEFAULT_APPEARANCE, "sidebar", DEFAULT_SIDEBAR).layout, advanced: true } }), panel: "customise", chats, mockPage: <MockPage />, now: NOW, nav: back },
+  "newtab-look": { view: withState({ closed: closedSeed }), panel: null, chats, mockPage: <MockPage />, now: NOW, start: true, history: historySeed, nav: back, lookOpen: true },
   "newtab-custom": { view: withState({ closed: closedSeed }), panel: null, chats, mockPage: <MockPage />, now: NOW, start: true, history: historySeed, nav: back, noteSeed: "Call the bakery about Saturday\nRenew library books" },
   "tabs-customise": { view: withAppearance({ tabsLayout: "horizontal", tabStyle: "joined" }), panel: "customise", chats, mockPage: <MockPage />, now: NOW, nav: back },
   // ---- First-open setup, one scene per step ----
@@ -574,6 +575,7 @@ const scenes: Record<string, BrowserInitial> = {
     panel: "customise", settingsPane: "languages", chats, mockPage: <MockPage />, now: NOW,
   },
   "settings-search": { view, panel: "customise", settingsPane: "you", settingsQuery: "cookies", chats, mockPage: <MockPage />, now: NOW },
+  "settings-extras": { view, panel: "customise", settingsPane: "extras", chats, mockPage: <MockPage />, now: NOW },
   "settings-about": { view, panel: "customise", settingsPane: "about", about: { version: "0.6.0", engine: "131.0.2903.70" }, chats, mockPage: <MockPage />, now: NOW },
   "newtab-aurora": { view: withAppearance({ scheme: "dark", accent: "#7dd3fc", backdrop: "aurora", theme: "aurora" }), panel: null, chats, now: NOW, start: true, history: historySeed },
   "newtab-paper": { view: withAppearance({ scheme: "light", accent: "#3f3f46", backdrop: "none", theme: "paper", dither: 20, grain: 30 }), panel: null, chats, now: NOW, start: true, history: historySeed },

@@ -18,6 +18,7 @@ import { LensLogo } from "./LensLogo";
 import { backdropCss } from "./themes";
 import { newTabOf, type NewTabPrefs, type SectionId } from "./newTabPrefs";
 import { ClockWidget, NoteWidget, type TabWeather } from "./NewTabWidgets";
+import { SpaceField } from "./SpaceField";
 
 interface StartProps {
   history: HistoryEntry[];
@@ -46,6 +47,8 @@ interface StartProps {
   noteSeed?: string;
   /** Parity: the weather the clock shows. */
   weatherSeed?: TabWeather | null;
+  /** The Customise key and its sheet (NewTabLook.tsx), pinned to the bottom right. */
+  customise?: React.ReactNode;
 }
 
 // The Dashboard's Widgets lane, loaded only when a new-tab page shows it.
@@ -174,17 +177,25 @@ export function StartPage(p: StartProps) {
     "--lb-backdrop": backdropCss(p.backdrop ?? "halo"),
     ...(n.markSize !== 160 ? { "--nt-mark": `${n.markSize}px` } : {}),
   } as React.CSSProperties;
+  // The stage holds what stays put while the page scrolls: the halo, the stars and the Customise
+  // key. (2026-12-06: the old coloured Lens glow, .lb-glow, is gone from this page for good; its
+  // oval and dark falloff were the leftover marks Campton saw.)
+  const bd = p.backdrop ?? "halo";
   return (
-    <div className={`lb-start lb-newtab lb-glow nt-w-${n.width} nt-a-${n.align}${n.markSize !== 160 ? " nt-mark-set" : ""}`} role="region" aria-label="New tab" style={style} data-backdrop={p.backdrop ?? "halo"}>
-      <div className="lb-newtab-col">
-        {groups.map((g) =>
-          g[0] === "mark" || g[0] === "search" ? (
-            <header key={g.join("-")} className="lb-newtab-hero">{g.map((id) => <React.Fragment key={id}>{part(id)}</React.Fragment>)}</header>
-          ) : (
-            <React.Fragment key={g[0]}>{part(g[0])}</React.Fragment>
-          ),
-        )}
+    <div className="lb-newtab-stage" style={style} data-backdrop={bd}>
+      {n.space ? <SpaceField /> : null}
+      <div className={`lb-start lb-newtab nt-w-${n.width} nt-a-${n.align}${n.markSize !== 160 ? " nt-mark-set" : ""}`} role="region" aria-label="New tab" data-backdrop={bd}>
+        <div className="lb-newtab-col">
+          {groups.map((g) =>
+            g[0] === "mark" || g[0] === "search" ? (
+              <header key={g.join("-")} className="lb-newtab-hero">{g.map((id) => <React.Fragment key={id}>{part(id)}</React.Fragment>)}</header>
+            ) : (
+              <React.Fragment key={g[0]}>{part(g[0])}</React.Fragment>
+            ),
+          )}
+        </div>
       </div>
+      {p.customise}
     </div>
   );
 }

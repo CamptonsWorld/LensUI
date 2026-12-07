@@ -275,6 +275,8 @@ pub struct NewTabPrefs {
     /// The weather beside the greeting (from the Dashboard's Weather widget, once added there).
     pub clock_weather: bool,
     pub note_tint: String,
+    /// A faint field of stars behind the page that leans with the pointer.
+    pub space: bool,
 }
 
 pub const NEWTAB_SECTIONS: [&str; 7] = ["mark", "search", "used", "closed", "clock", "note", "widgets"];
@@ -296,6 +298,7 @@ impl Default for NewTabPrefs {
             clock_face: true,
             clock_weather: true,
             note_tint: "plain".into(),
+            space: true,
         }
     }
 }

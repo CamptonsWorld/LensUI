@@ -56,9 +56,11 @@ describe("Campton's 2026-12-05 night notes", () => {
     const row = strip.slice(strip.indexOf('className="lb-strip-tabs"'), strip.indexOf("{chips.map"));
     expect(row).toContain("lb-strip-new");
   });
-  test("the site mixer shows only when it matters, and picture in picture only with a video", () => {
+  test("the site mixer shows only when it matters, and picture in picture only while something plays", () => {
     expect(surface).toContain("!blankAddr && siteMatters ? (");
-    expect(surface).toMatch(/\{nav\.hasVideo \? \(\s*<button[^>]*aria-label="Picture in picture"/);
+    // 2026-12-06: a playing video here, or another tab playing (popped out from here).
+    expect(surface).toContain("nav.videoPlaying");
+    expect(surface).toMatch(/\{pipFrom \? \(\s*<button[^>]*aria-label=\{pipFrom\.id/);
   });
   test("setup shows the full-fidelity orb, never the flat nebula", () => {
     expect(setup).not.toMatch(/lb-setup-orb|is-orb"|lb-pv-orb/);

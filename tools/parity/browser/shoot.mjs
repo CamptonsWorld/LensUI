@@ -13,13 +13,13 @@ await mkdir(shots, { recursive: true });
 const { chromium } = await import(process.env.PARITY_PLAYWRIGHT ? pathToFileURL(process.env.PARITY_PLAYWRIGHT).href : "playwright");
 const AAA = ["reader", "newtab", "newtab-empty", "suggest", "loading", "error-dns", "error-cert", "error-offline", "history", "downloads", "downloads-empty", "import-pick"];
 const ONLY = process.env.PARITY_SCENES?.split(",");
-const ALL_SCENES = ["menu-tab", "tips-top", "tips-foot", "tips-tile", "sidebar", "sidebar-stack", "sidebar-many", "sidebar-plan", "sidebar-stack-plan", "sidebar-right", "frame", "agent", "approval", "transcript", "address", "customise", "settings", "profile", "settings-import", "settings-horizontal", "settings-privacy", "settings-sites", "settings-downloads", "settings-access", "settings-languages", "settings-search", "settings-about", "import", "ai", "ai-hookups", "timeline", "results", "aioff", "horizontal", "locked", "presentation", ...AAA, "split", "split-drop", "shield", "shield-off", "import-arc",
+const ALL_SCENES = ["menu-tab", "tips-top", "tips-foot", "tips-tile", "sidebar", "sidebar-stack", "sidebar-many", "sidebar-plan", "sidebar-stack-plan", "sidebar-right", "frame", "agent", "approval", "transcript", "address", "customise", "settings", "profile", "settings-import", "settings-horizontal", "settings-privacy", "settings-sites", "settings-downloads", "settings-access", "settings-languages", "settings-search", "settings-extras", "settings-about", "import", "ai", "ai-hookups", "timeline", "results", "aioff", "horizontal", "locked", "presentation", ...AAA, "split", "split-drop", "shield", "shield-off", "import-arc",
   "tabs-vertical", "tabs-curved", "tabs-joined", "tabs-compact", "tabs-dynamic", "tabs-merged", "tabs-customise",
   "setup-welcome", "setup-tour", "setup-tour-colour", "newtab-aurora", "newtab-paper", "newtab-small", "tabs-tint", "setup-import", "setup-look", "setup-look-sidebar", "setup-theme", "setup-theme-light", "setup-privacy", "setup-ai", "setup-done",
   "search-place", "search-calc", "search-units", "search-inline", "search-newtab", "peek", "peek-leave", "addr-open", "setup-passwords", "signins",
   "palette", "palette-search", "palette-actions", "shortcuts", "cycler", "find", "find-none", "qr",
   "tabs-picked", "tab-menu-full", "tab-menu-space", "tab-menu-rename", "read-aloud",
-  "layout-lens", "layout-top", "layout-side", "layout-sidebar", "layout-compact", "layout-rail", "layout-sidebar-plus", "layout-customise", "newtab-custom", "you-menu", "launcher"];
+  "layout-lens", "layout-top", "layout-side", "layout-sidebar", "layout-compact", "layout-rail", "layout-sidebar-plus", "layout-customise", "newtab-custom", "newtab-look", "you-menu", "launcher"];
 const SCENES = ONLY ? ALL_SCENES.filter((s) => ONLY.includes(s)) : ALL_SCENES;
 const SIZES = { presentation: [1440, 1720], "ai-hookups": [1440, 1560] };
 const PRESETS = (process.env.PARITY_PRESETS || "obsidian,alabaster-daylight").split(",");
@@ -297,7 +297,7 @@ const check = (name, ok, detail = "") => { checks.push({ name, ok, detail }); co
   await page.waitForTimeout(150);
   st = await status(7);
   const postIds = (st.post?.buttons || []).map((b) => b.id).join(",");
-  check("site buttons: hovering a post with a video shows Copy, Summarise, Download", postIds === "post_copy,post_summarize,media_download", JSON.stringify(st).slice(0, 200));
+  check("site buttons: hovering a post with a video shows Copy, Summarise, Download, Picture in picture", postIds === "post_copy,post_summarize,media_download,pip", JSON.stringify(st).slice(0, 200));
   const caret = await page.locator('[data-testid="caret"]').first().boundingBox();
   const right = Math.max(...(st.post?.buttons || []).map((b) => b.x + 15));
   check("site buttons: the post bar sits left of the post's own ⋯ button", caret && right <= caret.x + 1, `${right} vs ${caret && caret.x}`);
@@ -310,6 +310,20 @@ const check = (name, ok, detail = "") => { checks.push({ name, ok, detail }); co
   await page.waitForTimeout(150);
   st = await status(9);
   check("site buttons: no Download on a post without a video", (st.post?.buttons || []).map((b) => b.id).join(",") === "post_copy,post_summarize", JSON.stringify(st.post));
+  await ctx.route("https://video.example/**", (route) => route.fulfill({ status: 200, contentType: "text/html",
+    body: html(`<div style="padding:60px"><video id="big" style="display:block;width:640px;height:360px;background:#000"></video><video id="tiny" style="display:block;margin-top:40px;width:120px;height:68px;background:#000"></video></div>`) }));
+  await page.goto("https://video.example/watch");
+  await page.waitForTimeout(150);
+  await page.mouse.move(300, 200);
+  await page.waitForTimeout(150);
+  st = await status(10);
+  const vb = st.video?.buttons || [];
+  const big = await page.locator("#big").boundingBox();
+  check("site buttons: any other site shows one Picture in picture key over a video", vb.map((b) => b.id).join(",") === "pip", JSON.stringify(st).slice(0, 200));
+  check("site buttons: the key sits inside the video's top-right corner", vb[0] && vb[0].x < big.x + big.width && vb[0].x > big.x + big.width - 60 && vb[0].y < big.y + 40 && vb[0].y > big.y, JSON.stringify(vb));
+  await page.mouse.move(100, 520);
+  await page.waitForTimeout(450);
+  check("site buttons: no key over a thumbnail-sized video", !(await status(11)).video, "");
   check("site buttons: no page errors", errs.length === 0, errs.join(" | "));
   await ctx.close();
 }
