@@ -326,6 +326,11 @@
 
 /* A pinned tab that isn't loaded: just its icon, no plate, so it reads as kept rather than open
    (2026-12-06, Campton). Hovering brings the plate back; opening it loads the page. */
+/* The row flows left to right, so icons sit together instead of spreading over four wide cells. */
+.lb-root .lb-side .lb-htiles { display: flex; flex-wrap: wrap; }
+.lb-root .lb-side .lb-htiles > .lb-htile { flex: none; width: calc((100% - 3 * 10px) / 4); }
+.lb-root .lb-side.is-home .lb-htiles > .lb-htile { width: calc((100% - 3 * 8px) / 4); }
+.lb-root .lb-side .lb-htiles > .lb-htile.is-asleep { width: 32px; margin: 0 -2px; }
 .lb-root .lb-side .lb-htile.is-asleep { background: transparent; box-shadow: none; }
 .lb-root .lb-side .lb-htile.is-asleep:hover { background: color-mix(in srgb, var(--lb-tint, var(--lens-bg-hover)) 14%, var(--lb-key-hover, var(--lens-bg-hover))); }
 .lb-root .lb-htile.is-asleep .lb-av { opacity: 0.78; transition: opacity var(--lens-dur-fast) var(--lens-ease-out); }
