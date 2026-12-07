@@ -1,0 +1,50 @@
+# Lens 0.7 release: hand-off
+
+Kept current by the thread "Prepare the Lens 0.7 release". Last updated: 2026-12-07 (Phoenix
+afternoon). The plan is [release-0.7.md](release-0.7.md); read it first.
+
+## Paste this into a new thread to continue
+
+> Continue the Lens 0.7 release on CamptonsWorld/LensUI. Read `docs/plans/release-0.7.md` and
+> `docs/plans/release-0.7-handoff.md` (branch `claude/project-thread-n6dprz` until merged), then the
+> per-PR notes in `/mnt/project-files/release-0.7/assessment/`. Pick up the first unchecked item
+> under "Where it stands". Commit only as CamptonsWorld
+> (`14542623+CamptonsWorld@users.noreply.github.com`), never "Ken Joto". Every merge passes the full
+> Windows check (`ready` label) and needs Campton's tap. Don't restart Lens on CAMPTOP without
+> Campton's yes. Keep cloud usage lean. Update this file after every step.
+
+## Where it stands
+
+- [x] Inventory: 85 merged PRs since v0.5.1, 23 open PRs (2026-12-07).
+- [x] Fable assessment of every open PR (three read-only Fable reviews; notes in
+      `/mnt/project-files/release-0.7/assessment/assess-{browser,visual,fixes-main}.md`).
+- [x] Plan and this hand-off written.
+- [ ] Wait for threads "Remove the 'as it looks today' site section" and "Bring Lens Mobile to
+      design and site parity" to land.
+- [ ] Campton's decisions: signing (recommend unsigned for 0.7), tester channel (recommend stable
+      default), version 0.7.0.
+- [ ] Merge wave: 122, 96, then 44 (new small PR from c05745ca + c35c0844), 73, 109, 120, 77, 60,
+      118, 113. Fixes per PR are in the plan.
+- [ ] Close 49 and 34 as superseded (with a one-line comment and the footer).
+- [ ] Truth fixes: WidgetDrawer accent, ENG US/UK chips, claims.md, PRIVACY vs hosts.json cadence.
+- [ ] Milestone refresh: README, site, Guide + manifest, LENS_FOR_AGENTS.md, docs/.
+- [ ] CHANGELOG: add the ~60 missing PRs, fix the Dashboard line, move under `## [0.7.0]`.
+- [ ] Version bump in package.json, src-tauri/Cargo.toml, src-tauri/tauri.conf.json (+ Cargo.lock).
+- [ ] Run installer smoke by hand (Actions › installer › Run workflow).
+- [ ] Campton publishes from releases/new (steps at the end of the plan).
+
+## Things that bite
+
+- `src/guide/indexData.ts` conflicts on most merges: take main's, run `node tools/guide/build-index.mjs`.
+- After docs or CHANGELOG edits, run `node tools/guide/build-index.mjs` (the guide golden test reads
+  top-level docs; plans live in `docs/plans/` so they stay out of in-app Help).
+- README is generated: edit `tools/site/gen-readme.mjs` and site content, then run it.
+- GitHub doesn't start PR workflows while a PR conflicts (60 has never had a CI run).
+- "End-to-end on Windows" reds seen today on 120, 109, 44, 96 were four different suite flakes.
+  One re-run of failed jobs is allowed after the whole run finishes. The Notepad selection-bar
+  failure repeated three times: look at it before calling it a flake again.
+- "IPC types + frontend tests" was skipped on the heads of 120, 96, 77: bun tests never ran in CI
+  for them. Check the "Should this run?" gate.
+- The win_update test pins the three version numbers and the empty updater key: bump all three
+  together.
+- Cloud threads can't push tags; `release.yml` uploads onto an existing release with `--clobber`.
