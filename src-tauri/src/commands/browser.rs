@@ -663,6 +663,7 @@ pub async fn browser_settings_set(app: AppHandle, settings: BrowserSettings) -> 
             crate::browser::prefs::publish(&r.state.settings.prefs);
         }
         apply_prefs_to_open_tabs();
+        crate::browser::host::refilter_open_tabs();
         // Make it yours › Window: the title bar comes and goes at once (lock released first).
         let (window, unified) = {
             let r = rt();

@@ -1629,6 +1629,17 @@
     return { ok: true, routed: !!audioCtx && audioCtx.state === "running", count: media().length };
   };
 
+  // ---- After a page has loaded (docs/plans/browser-performance.md, P4) ----
+  // Lens used to ask a freshly loaded page five things in five script round trips, each a turn
+  // of the engine's UI thread. One op now carries the menu settings, checks element hiding and
+  // reads the status; `settle` sets the tab's volume and scroll in one more when either applies.
+  handlers.afterLoad = (c) => ({ menu: handlers.menu(c.menu || {}), cosmetic: handlers.cosmetic({}), status: status() });
+  handlers.settle = (c) => {
+    if (c.volume != null) handlers.volume({ pct: c.volume });
+    if (Number(c.y) > 0) W.scrollTo(0, Number(c.y));
+    return { ok: true };
+  };
+
   // ---- Read aloud (docs/plans/tab-tools.md) ----
   // Lens speaks; the page only lists its readable blocks and lights the sentence being read with
   // the CSS Custom Highlight API. No element is wrapped or changed.
