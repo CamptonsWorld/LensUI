@@ -27,7 +27,7 @@ import { ShieldButton, SplitDivider, SplitDropZone, SplitPill } from "./SplitVie
 import { FindBar, useFinder } from "./FindBar";
 import { openAddressMenu, pasteAndGoKey } from "./addressMenu";
 import { QrPopover } from "./QrPopover";
-import { clampRatio, pairFor, splitOf, splitRects, type Rect } from "./split";
+import { clampRatio, pairFor, pairOnRow, splitOf, splitRects, tabAfter, type Rect } from "./split";
 import { TabStrip } from "./TabStrip";
 import { BrowserSetup, type SetupSeed } from "./BrowserSetup";
 import { cssVars, geometry, validStyle } from "./tabModes";
@@ -2139,8 +2139,24 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           loading={nav.loading}
           onToggleFolder={(id) => void apply(folderToggle(id))}
           onDrop={(id, before, folder) => {
-            void moveAll(dragged(id, before), before, folder);
+            // Dragging one half of a side by side pair somewhere else separates it first.
+            void (async () => {
+              if (splitOf(s, id)) await apply(splitCmd("close", { tab: id }));
+              await moveAll(dragged(id, before), before, folder);
+            })();
           }}
+          onPair={(id, target, side) => {
+            const pair = pairOnRow(id, target, side);
+            if (!pair || !s) return;
+            // The dragged tab moves up beside the one it was dropped on, then the two open side by side.
+            const folder = s.tabs.find((t) => t.id === target)?.folderId ?? null;
+            void (async () => {
+              await moveAll([id], side === "left" ? target : tabAfter(s, target), folder);
+              await apply(splitCmd("with", { tab: pair.left, other: pair.right }));
+              await apply(tabActivate(id));
+            })();
+          }}
+          onUnpair={(id) => void apply(splitCmd("close", { tab: id }))}
           onOpenUrl={(u, bg) => {
             if (bg) return void apply(openBackground(u));
             setChatView(null);

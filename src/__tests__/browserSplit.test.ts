@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { clampRatio, dropSide, pairFor, partnerOf, ratioAt, ratioKey, splitOf, splitRects, SPLIT_GAP, SPLIT_MAX, SPLIT_MIN } from "../browser/split";
+import { clampRatio, dropSide, pairFor, pairOnRow, paneRows, partnerOf, rowZone, tabAfter, keepPairsTogether, ratioAt, ratioKey, splitOf, splitRects, SPLIT_GAP, SPLIT_MAX, SPLIT_MIN } from "../browser/split";
 import { addIcons, clearIcons, iconFor, rawHost } from "../browser/icons";
 import type { BrowserState } from "../browser/api";
 
@@ -65,5 +65,48 @@ describe("import preview line", () => {
   test("names only what the import has", () => {
     expect(spacesLine({ bookmarks: 0, history: 0, openTabs: 0, pinnedTabs: 0, spaces: 3, folders: 12, splits: 2, rules: 1, notes: [] })).toBe("3 spaces · 12 folders · 2 split views · 1 link rule · colours and icons kept");
     expect(spacesLine({ bookmarks: 0, history: 0, openTabs: 0, pinnedTabs: 0, spaces: 0, notes: [] })).toBe("0 spaces");
+  });
+});
+
+describe("pairing tabs in the left pane", () => {
+  test("the edges of a row reorder, the middle pairs", () => {
+    expect(rowZone(101, 100, 28)).toBe("before");
+    expect(rowZone(114, 100, 28)).toBe("pair");
+    expect(rowZone(127, 100, 28)).toBe("after");
+    // Thin rows keep a usable 6 px edge.
+    expect(rowZone(105, 100, 16)).toBe("before");
+    expect(rowZone(108, 100, 16)).toBe("pair");
+  });
+  test("the half you drop on is the side the dragged tab takes", () => {
+    expect(pairOnRow("a", "b", "left")).toEqual({ left: "a", right: "b" });
+    expect(pairOnRow("a", "b", "right")).toEqual({ left: "b", right: "a" });
+    expect(pairOnRow("a", "a", "left")).toBeNull();
+  });
+  test("a split becomes one row where its earlier tab sits", () => {
+    const tabs = ["a", "b", "c", "d"].map((id) => ({ id }));
+    const rows = paneRows(tabs, [{ left: "d", right: "b", ratio: 0.5 }]);
+    expect(rows.map((r) => (r.kind === "pair" ? `${r.left.id}|${r.right.id}` : r.tab.id))).toEqual(["a", "d|b", "c"]);
+  });
+  test("a partner in another list leaves the tab on its own", () => {
+    const rows = paneRows([{ id: "a" }, { id: "b" }], [{ left: "a", right: "z", ratio: 0.5 }]);
+    expect(rows.map((r) => r.kind)).toEqual(["tab", "tab"]);
+    expect(paneRows([{ id: "a" }], undefined)).toEqual([{ kind: "tab", tab: { id: "a" } }]);
+  });
+  test("the tab after another, in its space's order", () => {
+    const st = { tabs: [
+      { id: "a", spaceId: "s", order: 2 }, { id: "b", spaceId: "s", order: 0 }, { id: "x", spaceId: "o", order: 1 }, { id: "c", spaceId: "s", order: 5 },
+    ] } as unknown as BrowserState;
+    expect(tabAfter(st, "b")).toBe("a");
+    expect(tabAfter(st, "a")).toBe("c");
+    expect(tabAfter(st, "c")).toBeNull();
+    expect(tabAfter(st, "nope")).toBeNull();
+  });
+  test("grouping never pulls a pair apart", () => {
+    const g = (id: string, ids: string[]) => ({ id, tabs: ids.map((x) => ({ id: x })) });
+    const out = keepPairsTogether([g("today", ["a", "b"]), g("older", ["c", "d"])], [{ left: "d", right: "a", ratio: 0.5 }]);
+    expect(out.map((x) => `${x.id}:${x.tabs.map((t) => t.id).join("")}`)).toEqual(["today:adb", "older:c"]);
+    const gone = keepPairsTogether([g("today", ["a"]), g("older", ["d"])], [{ left: "a", right: "d", ratio: 0.5 }]);
+    expect(gone.map((x) => x.id)).toEqual(["today"]);
+    expect(keepPairsTogether([g("x", ["a"])], undefined)[0].tabs.length).toBe(1);
   });
 });

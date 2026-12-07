@@ -62,3 +62,76 @@ export function ratioKey(key: string, ratio: number): number | null {
     default: return null;
   }
 }
+
+// ---- Pairing in the left pane (docs/plans/tab-pairs.md) ----
+// Drop a tab on the middle of another tab's row and the two open side by side; the top and
+// bottom edges of the row still reorder. A pair is drawn as one row with two halves.
+
+/** Where on a tab row a dragged tab is: the top edge (before), the bottom edge (after) or the
+ *  middle (pair). Each edge is a quarter of the row, never less than 6 px. */
+export function rowZone(clientY: number, top: number, height: number): "before" | "pair" | "after" {
+  const edge = Math.max(6, height / 4);
+  if (clientY < top + edge) return "before";
+  if (clientY > top + height - edge) return "after";
+  return "pair";
+}
+
+/** The pair made by dropping `dragged` on `target`: the half of the row it was dropped on is
+ *  the side it takes. Null when it's the same tab. */
+export function pairOnRow(dragged: string, target: string, side: "left" | "right"): { left: string; right: string } | null {
+  if (!dragged || !target || dragged === target) return null;
+  return side === "left" ? { left: dragged, right: target } : { left: target, right: dragged };
+}
+
+export type PaneRow<T> = { kind: "tab"; tab: T } | { kind: "pair"; left: T; right: T };
+
+/** The rows for a list of tabs: two tabs of one split become one pair row, drawn where the
+ *  earlier of the two sits. A tab whose partner is in another list stays a row of its own. */
+export function paneRows<T extends { id: string }>(tabs: T[], splits: Split[] | undefined): PaneRow<T>[] {
+  const byId = new Map(tabs.map((t) => [t.id, t]));
+  const done = new Set<string>();
+  const rows: PaneRow<T>[] = [];
+  for (const t of tabs) {
+    if (done.has(t.id)) continue;
+    const sp = (splits ?? []).find((x) => x.left === t.id || x.right === t.id);
+    const left = sp ? byId.get(sp.left) : undefined;
+    const right = sp ? byId.get(sp.right) : undefined;
+    if (sp && left && right) {
+      done.add(left.id).add(right.id);
+      rows.push({ kind: "pair", left, right });
+    } else {
+      done.add(t.id);
+      rows.push({ kind: "tab", tab: t });
+    }
+  }
+  return rows;
+}
+
+/** The tab after `id` in its space's order (what "put it just after this tab" goes before), or null. */
+export function tabAfter(s: BrowserState | null | undefined, id: string): string | null {
+  const t = s?.tabs.find((x) => x.id === id);
+  if (!s || !t) return null;
+  const list = s.tabs.filter((x) => x.spaceId === t.spaceId && !x.archivedMs).sort((a, b) => a.order - b.order);
+  return list[list.findIndex((x) => x.id === id) + 1]?.id ?? null;
+}
+
+/** Grouped lists (by site or by when you last used them) can put the two tabs of one pair in
+ *  different groups: the later one moves up beside the earlier one, so the pair stays one row. */
+export function keepPairsTogether<T extends { id: string }, S extends { tabs: T[] }>(groups: S[], splits: Split[] | undefined): S[] {
+  if (!splits?.length) return groups;
+  const where = new Map<string, number>();
+  groups.forEach((g, i) => g.tabs.forEach((t) => where.set(t.id, i)));
+  const out = groups.map((g) => ({ ...g, tabs: [...g.tabs] }));
+  for (const sp of splits) {
+    const a = where.get(sp.left), b = where.get(sp.right);
+    if (a === undefined || b === undefined || a === b) continue;
+    const [keep, from, moving] = a < b ? [a, b, sp.right] : [b, a, sp.left];
+    const stay = moving === sp.right ? sp.left : sp.right;
+    const i = out[from].tabs.findIndex((t) => t.id === moving);
+    const [tab] = out[from].tabs.splice(i, 1);
+    const at = out[keep].tabs.findIndex((t) => t.id === stay);
+    out[keep].tabs.splice(at + 1, 0, tab);
+    where.set(moving, keep);
+  }
+  return out.filter((g) => g.tabs.length);
+}

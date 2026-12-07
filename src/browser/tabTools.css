@@ -106,3 +106,62 @@
 @media (prefers-reduced-motion: reduce) {
   .lb-root .lb-ra { animation: none; }
 }
+
+/* ---- Side by side pairs in the left pane (docs/plans/tab-pairs.md) ----
+   A pair is one recessed row holding two halves; the half on screen is a raised key inside it.
+   Dragging a tab over a row: its edges draw a line (reorder), its middle washes the half the
+   tab will take (pair). */
+.lb-pair {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 29px;
+  padding: 2px;
+  margin: 1px 0;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--lens-fg) 4%, transparent);
+  box-sizing: border-box;
+  min-width: 0;
+}
+.lb-pair.is-active { box-shadow: inset 0 0 0 1px var(--lens-border-strong); }
+.lb-side .lb-pair .lb-pair-half {
+  flex: 1 1 0;
+  height: 100%;
+  padding: 0 6px;
+  gap: 6px;
+  border-radius: 7px;
+  box-shadow: none;
+}
+.lb-root .lb-side .lb-pair .lb-pair-half.is-active {
+  background: var(--lb-key, var(--lens-bg-elevated));
+  box-shadow: inset 0 0 0 1px var(--lb-key-edge, var(--lens-border-strong)), var(--lb-key-lift, 0 1px 0 var(--lens-border));
+}
+.lb-pair-gap { flex: none; width: 1px; height: 14px; background: var(--lens-border-strong); }
+.lb-pair.is-active .lb-pair-gap { opacity: 0; }
+.lb-pair-act {
+  position: absolute; right: 5px; top: 50%; translate: 0 -50%;
+  background: var(--lb-key, var(--lens-bg-elevated)); box-shadow: 0 0 0 1px var(--lb-key-edge, var(--lens-border));
+  opacity: 0;
+  transition: opacity var(--lens-dur-fast) var(--lens-ease-out);
+}
+.lb-pair:hover .lb-pair-act, .lb-pair:focus-within .lb-pair-act { opacity: 1; }
+
+/* Drop marks while a tab is dragged over a row. */
+.lb-side [data-drop] { position: relative; }
+.lb-side [data-drop="before"]::before, .lb-side [data-drop="after"]::before {
+  content: ""; position: absolute; left: 6px; right: 6px; height: 2px; border-radius: 2px;
+  background: var(--lens-accent-ui); pointer-events: none;
+}
+.lb-side [data-drop="before"]::before { top: -1px; }
+.lb-side [data-drop="after"]::before { bottom: -1px; }
+.lb-side [data-drop="pair"] { box-shadow: inset 0 0 0 1px var(--lens-accent-ui); }
+.lb-side [data-drop="pair"]::after {
+  content: ""; position: absolute; top: 2px; bottom: 2px; width: calc(50% - 3px); border-radius: 7px;
+  background: color-mix(in srgb, var(--lens-accent-ui) 14%, transparent);
+  border: 1px dashed var(--lens-accent-ui); box-sizing: border-box; pointer-events: none;
+  transition: left var(--lens-dur-fast) var(--lens-ease-out);
+}
+.lb-side [data-drop="pair"][data-side="left"]::after { left: 2px; }
+.lb-side [data-drop="pair"][data-side="right"]::after { left: calc(50% + 1px); }
+@media (prefers-reduced-motion: reduce) { .lb-side [data-drop="pair"]::after, .lb-pair-act { transition: none; } }

@@ -24,7 +24,18 @@ const extra: Record<string, (a: any) => any> = {
   browser_import_receipts: () => (globalThis as any).__lensImportReceipts ?? [],
   browser_import_undo: () => (globalThis as any).__lensBrowserView,
   shelf_add: () => "s9",
-  browser_split: () => (globalThis as any).__lensBrowserView,
+  // Split view: "with" pairs two tabs and "close" separates them, so dropping a tab on a tab in
+  // the left pane shows the pair row (docs/plans/tab-pairs.md).
+  browser_split: (a) => {
+    const g = globalThis as any;
+    const v = g.__lensBrowserView;
+    if (!v || (a.action !== "with" && a.action !== "close")) return v;
+    const ids = [a.tab, a.other].filter(Boolean);
+    const splits = (v.state.splits ?? []).filter((x: any) => !ids.includes(x.left) && !ids.includes(x.right));
+    if (a.action === "with" && a.tab && a.other) splits.push({ left: a.tab, right: a.other, ratio: 0.5 });
+    g.__lensBrowserView = { ...v, state: { ...v.state, splits } };
+    return g.__lensBrowserView;
+  },
   // Find and share: an address on the clipboard, so the address bar offers Paste and go.
   menu_clipboard_text: () => "tables.example/harbor-and-vine",
   browser_shield: () => ({ on: true, site: "", allowed: false, blocked: 0 }),
