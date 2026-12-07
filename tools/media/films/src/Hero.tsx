@@ -10,12 +10,14 @@ import { Magic } from "./scenes/Magic";
 import { Open } from "./scenes/Open";
 import { Settings } from "./scenes/Settings";
 import { Store } from "./scenes/Store";
+import { Themes } from "./scenes/Themes";
 import { Wallpapers } from "./scenes/Wallpapers";
 
 export const SCENE_COMPONENTS: Record<SceneId, React.FC> = {
   open: Open,
   docks: Docks,
   settings: Settings,
+  themes: Themes,
   browser: Browser,
   store: Store,
   magic: Magic,

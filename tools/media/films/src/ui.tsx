@@ -83,7 +83,3 @@ export const Frame: React.FC<{ children: React.ReactNode; style?: React.CSSPrope
 export const Still: React.FC<{ src: string; style?: React.CSSProperties }> = ({ src, style }) => (
   <Img src={staticFile(src)} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", ...style }} />
 );
-
-export const Orb: React.FC<{ size: number; style?: React.CSSProperties }> = ({ size, style }) => (
-  <Img src={staticFile("lens/orb.png")} style={{ width: size, height: size, position: "absolute", ...style }} />
-);

@@ -1,7 +1,7 @@
 // Copies the real Lens recordings and stills this film uses from docs/media into public/media
 // (git-ignored), so the film always shows what the README and site show today.
 // Re-run after tools/media/record.mjs or tools/media/showcase.mjs redraws them.
-import { cpSync, mkdirSync, existsSync } from "node:fs";
+import { cpSync, mkdirSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -46,3 +46,16 @@ for (const f of FILES) {
   cpSync(src, join(out, f));
 }
 console.log(`assets: ${FILES.length - missing} copied to public/media${missing ? `, ${missing} missing` : ""}`);
+
+// The site's hero logo, built the same way tools/site/lib/logo.mjs builds it: the still parts
+// (bezel, glare, vignette, stars) as an overlay, and the nebula texture the WebGL layer moves.
+const brand = join(here, "../../../../docs/brand");
+const master = readFileSync(join(brand, "lens-logo.svg"), "utf8");
+const overlay = master
+  .replace(/<rect width="512" height="512" fill="#050507"\/>/, "")
+  .replace(/<g filter="url\(#f\)">[\s\S]*?<\/g>/, "")
+  .replace(/<filter id="f"[\s\S]*?<\/filter>/, "");
+mkdirSync(join(out, "brand"), { recursive: true });
+writeFileSync(join(out, "brand/lens-logo-overlay.svg"), overlay);
+cpSync(join(brand, "nebula.webp"), join(out, "brand/nebula.webp"));
+cpSync(join(brand, "lens-logo.svg"), join(out, "brand/lens-logo.svg"));

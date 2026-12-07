@@ -18,13 +18,14 @@ music later. Easy to iterate without re-rendering big files.
   `src/lensmagic/brand.ts`), so the film can't drift from the app.
 - Own `package.json`, so Lens's dependencies don't change. `tools/media/**` is already ignored by CI.
 
-## Film 1: "Lens" hero, about 38 s
+## Film 1: "Lens" hero, about 43 s
 
 | # | Scene | What shows |
 |---|---|---|
-| 1 | Open | "Lens"; the orb slides out of the word and round it, settles as the lockup |
-| 2 | Docks | 8 styles as raised keys over the real style recording; "24 finishes. Matte by default." |
+| 1 | Open | "Lens"; the site's hero logo (live nebula, same shader as docs/site/js/logo.js) slides out of the word and round it |
+| 2 | Docks | Today's default desk (Dune Dusk, Matte Dock) switching through all 8 styles, the matching key lit |
 | 3 | Make it yours | Settings › Dock & Bar, then Appearance sliding up |
+| 3b | Themes | Whole Lens desks in Bevel 95, Gel Candy, Sky Glass, Phosphor; then Linux Suite packs |
 | 4 | Lens Browser | 5 real views (new tab, sidebar, split, palette, Customise), then the built-in tools |
 | 5 | Lens Apps | ArtCraft, WordCraft, DeckCraft (storytold), Concat (jub0t's video editor), AFFiNE, Ollama |
 | 6 | Lens Magic | The billowing orb, the brand line, the real Magic flyout |
@@ -35,7 +36,11 @@ music later. Easy to iterate without re-rendering big files.
 
 ## Waves
 
-1. **Done (this PR):** project, storyboard, 8 scenes, sound effects, stills/preview/final scripts.
+1. **Done (this PR):** project, storyboard, 9 scenes, sound effects, stills/preview/final scripts.
+   Round 2 (Campton): the real site hero logo, current Matte Dock in every style and the retro/Linux
+   themes, all shot from the real frontend by `npm run shoot` into `public/shots`.
+   Photoreal city wallpaper that follows the sun: its own thread (Campton's pick); the film swaps it in
+   for the pixel-art City Night when it lands.
 2. **Campton's review:** words, pacing, which shots. Edit `storyboard.ts` and re-preview.
 3. **Fresher footage:** the Dock settings flyout from the Dock gear (needs a recording; today it uses
    Settings › Dock & Bar), the galaxy straight from the Lens Studio renderer once PR 100 merges, a

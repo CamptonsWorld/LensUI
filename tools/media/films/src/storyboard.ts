@@ -12,6 +12,7 @@ export const SCENES = [
   { id: "open", frames: 105 },
   { id: "docks", frames: 165 },
   { id: "settings", frames: 120 },
+  { id: "themes", frames: 165 },
   { id: "browser", frames: 210 },
   { id: "store", frames: 135 },
   { id: "magic", frames: 135 },
@@ -36,6 +37,23 @@ export const COPY = {
     kicker: "Make it yours",
     title: "Every look, one place.",
     line: "Style, finish, rim and accent. Changes show as you pick.",
+  },
+  themes: {
+    kicker: "Themes",
+    retroTitle: "Old favourites, rebuilt.",
+    linuxTitle: "Linux favourites too.",
+    retro: [
+      { id: "look-bevel-95", name: "Bevel 95", note: "90s bevels" },
+      { id: "look-gel-candy", name: "Gel Candy", note: "Glossy gel, 2001" },
+      { id: "look-sky-glass", name: "Sky Glass", note: "Glossy glass, 2009" },
+      { id: "look-phosphor", name: "Phosphor", note: "A CRT terminal" },
+    ],
+    linux: [
+      { id: "catppuccin-mocha", name: "Catppuccin Mocha" },
+      { id: "tokyo-night", name: "Tokyo Night" },
+      { id: "hyprland-neon", name: "Hyprland Neon" },
+      { id: "gruvbox-warm", name: "Gruvbox Warm" },
+    ],
   },
   browser: {
     kicker: "Lens Browser",

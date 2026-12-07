@@ -13,7 +13,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 execFileSync("node", [join(here, "assets.mjs")], { stdio: "inherit" });
 
 // The frame that best shows each scene once everything has landed.
-const HERO = { open: 90, docks: 120, settings: 100, browser: 175, store: 110, magic: 110, wallpapers: 180, end: 70 };
+const HERO = { open: 90, docks: 120, settings: 100, themes: 60, browser: 175, store: 110, magic: 110, wallpapers: 180, end: 70 };
 const [only, frameArg] = process.argv.slice(2);
 const jobs = only ? [[only, Number(frameArg ?? HERO[only] ?? 60)]] : Object.entries(HERO);
 

@@ -27,6 +27,7 @@ Most changes are one file:
 | A scene's layout or motion | `src/scenes/<Scene>.tsx` |
 | Colours, font, motion curves | `src/theme.ts` (taken from `src/styles/motion.css` and the brand kit) |
 | Which real recordings are used | `scripts/assets.mjs` (copies from `docs/media`) |
+| Dock styles, retro and Linux themes | `scripts/shoot.mjs` (`npm run shoot`, draws them from the real frontend) |
 
 Each scene is also its own composition (`Scene-open`, `Scene-docks`, ...), so Studio can show one
 scene alone.

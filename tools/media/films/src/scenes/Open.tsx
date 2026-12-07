@@ -2,16 +2,17 @@ import React from "react";
 import { useCurrentFrame, useVideoConfig } from "remotion";
 import { COPY } from "../storyboard";
 import { C, easeClose, easeDrawer, prog } from "../theme";
-import { Orb, Rise, Scene } from "../ui";
+import { LensLogo } from "../LensLogo";
+import { Rise, Scene } from "../ui";
 
 // The Lens word, with its orb sliding out of the middle and travelling round the word
 // (right, under, left) to settle beside it as the lockup.
 export const Open: React.FC = () => {
   const f = useCurrentFrame();
   const { width: W, height: H } = useVideoConfig();
-  const wordX = W / 2 + 90;
+  const wordX = W / 2 + 110;
   const cy = H / 2 - 30;
-  const rx = 330;
+  const rx = 360;
   const ry = 150;
 
   // 0-16: the orb arrives in the middle. 16-64: it slides round the word.
@@ -23,7 +24,7 @@ export const Open: React.FC = () => {
   const ey = cy + ry * Math.sin(theta);
   const ox = wordX + (ex - wordX) * out;
   const oy = cy + (ey - cy) * out;
-  const size = 260 - 110 * s;
+  const size = 280 - 70 * s;
 
   // The word shows once the orb has moved off it.
   const word = prog(f, 22, 18);
@@ -55,7 +56,7 @@ export const Open: React.FC = () => {
       >
         {COPY.open.word}
       </div>
-      <Orb
+      <LensLogo
         size={size}
         style={{
           left: ox - size / 2,
