@@ -117,10 +117,13 @@ export const Pan: React.FC<{ src: string; size: [number, number]; from?: Region;
     y = Math.max(0, Math.min(ih - h, cy - h / 2));
     return [x, y, w];
   };
-  // A 9:16 cut holds its own region still; a wide cut pushes in, done by 40% of the slide, then holds.
-  const a = fit(isTall && tall ? tall : from ?? cover());
-  const b = fit(isTall && tall ? tall : to ?? from ?? cover());
-  const t = easeClose(clamp01(f / Math.max(1, frames * 0.4)));
+  // A 9:16 cut holds its own region still. A wide cut opens most of the way in, then drifts the
+  // rest of the way slowly across the whole slide: deliberate, never a jump.
+  const end = fit(isTall && tall ? tall : to ?? from ?? cover());
+  const start = fit(isTall && tall ? tall : from ?? cover());
+  const a: Region = [start[0] + (end[0] - start[0]) * 0.75, start[1] + (end[1] - start[1]) * 0.75, start[2] + (end[2] - start[2]) * 0.75];
+  const b = end;
+  const t = clamp01(f / Math.max(1, frames - 1));
   const rx = a[0] + (b[0] - a[0]) * t;
   const ry = a[1] + (b[1] - a[1]) * t;
   const rw = a[2] + (b[2] - a[2]) * t;
@@ -134,23 +137,43 @@ export const Pan: React.FC<{ src: string; size: [number, number]; from?: Region;
 
 const Dock: React.FC<{ s: Extract<Slide, { kind: "dock" }> }> = ({ s }) => {
   const f = useCurrentFrame();
+  const { width: W } = useVideoConfig();
+  const tall = W < 1200;
   const n = s.styles.length;
   const i = Math.min(n - 1, Math.floor(f / s.each));
-  const cur = s.styles[i];
   const local = f - i * s.each;
-  const len = i === n - 1 ? s.frames - i * s.each : s.each;
-  // Straight in, full frame: the glass Dock over the galaxy, close up, with a small push that lands early.
-  const [x, y, w] = cur.r;
-  const wider: Region = [x - w * 0.04, y - w * 0.045, w * 1.08];
+  const cur = s.styles[i];
+  const prev = i > 0 ? s.styles[i - 1] : null;
+  // One locked shot: the galaxy never moves, only the Dock changes, dissolving in place.
+  const o = prev ? easeClose(clamp01(local / 8)) : 1;
+  const shot = (id: string) => <Pan src={`shots/dock-cosmic-${id}.webp`} size={[3840, 2160]} from={DOCK_SHOT} tall={DOCK_TALL} frames={1} />;
   return (
     <AbsoluteFill>
-      <Sequence key={cur.id} from={f - local} layout="none">
-        <Pan src={`shots/dock-cosmic-${cur.id}.webp`} size={[3840, 2160]} from={wider} to={cur.r} tall={cur.tall} frames={len} />
-        <Caption edge="top" label={cur.label} count={`${i + 1}/${n}`} sub={i === n - 1 ? s.finishes : undefined} tone={s.tone} />
-      </Sequence>
+      {prev && <AbsoluteFill>{shot(prev.id)}</AbsoluteFill>}
+      <AbsoluteFill style={{ opacity: o }}>{shot(cur.id)}</AbsoluteFill>
+      {/* The style's name, plain on the sky: no bar. */}
+      <div key={cur.id} style={{ position: "absolute", left: tall ? 70 : 90, top: tall ? 90 : 80, fontFamily: FONT, color: TONE.paper }}>
+        <Sequence from={f - local} layout="none">
+          <Reveal len={6}>
+            <div style={{ fontSize: tall ? 30 : 28, fontWeight: 700, letterSpacing: 3, color: "#a1a1aa" }}>{`THE DOCK  ${i + 1}/${n}`}</div>
+          </Reveal>
+          <Reveal len={6} style={{ marginTop: 6 }}>
+            <div style={{ fontSize: tall ? 96 : 88, fontWeight: 700, letterSpacing: -2.5 }}>{cur.label}</div>
+          </Reveal>
+          {i === n - 1 && s.finishes && (
+            <Reveal at={10} len={8} style={{ marginTop: 12 }}>
+              <div style={{ fontSize: tall ? 40 : 36, fontWeight: 400, color: "#d4d4d8" }}>{s.finishes}</div>
+            </Reveal>
+          )}
+        </Sequence>
+      </div>
     </AbsoluteFill>
   );
 };
+
+/** The one frame every Dock style is shown in (3840x2160 shots), and its 9:16 crop. */
+const DOCK_SHOT: Region = [480, 540, 2880];
+const DOCK_TALL: Region = [1112, 293, 1615];
 
 /** Themes in one held shot: the same corner of the desk recolours in place, and a swatch corner follows. */
 const Looks: React.FC<{ s: Extract<Slide, { kind: "looks" }> }> = ({ s }) => {
@@ -160,10 +183,10 @@ const Looks: React.FC<{ s: Extract<Slide, { kind: "looks" }> }> = ({ s }) => {
   const n = s.looks.length;
   const i = Math.min(n - 1, Math.floor(f / s.each));
   const local = f - i * s.each;
-  const fade = 5;
+  const fade = 9;
   const cur = s.looks[i];
   const prev = i > 0 ? s.looks[i - 1] : null;
-  const o = prev ? clamp01(local / fade) : 1;
+  const o = prev ? easeClose(clamp01(local / fade)) : 1;
   const shot = (id: string) => <Pan src={`shots/desk-${id}.webp`} size={[1920, 1080]} from={s.r} to={s.r} tall={s.tall} frames={1} />;
   const sw = tall ? 64 : 56;
   return (
