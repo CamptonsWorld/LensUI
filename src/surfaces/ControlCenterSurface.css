@@ -445,11 +445,26 @@
 }
 
 .tux-look-finish {
+  /* One line, whatever the look offers (wallpaper, dock, finish, a status): wrapped, it took one
+     to three lines, so the Current theme card changed height from look to look and the page
+     jumped on a switch (tools/robust/theme-switch.mjs --full). A long row scrolls sideways. */
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 6px;
   margin-top: 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  white-space: nowrap;
+}
+
+.tux-look-finish::-webkit-scrollbar {
+  display: none;
+}
+
+.tux-look-finish > * {
+  flex: none;
 }
 
 .tux-look-finish [role="status"] {
