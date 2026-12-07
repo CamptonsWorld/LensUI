@@ -291,6 +291,46 @@ export function ChatPage(p: Props) {
 
 // ---- Full-screen slides: what Lens chat is, then connect any model or subscription.
 
+/** One click for a model on this PC: Ollama downloads Lens's suggested model (ai_local_pull). */
+function GetModel({ onReady }: { onReady(): void }) {
+  const [pull, setPull] = useState<{ pct: number | null; error?: string; done?: boolean } | null>(null);
+  useEffect(() => {
+    let un: (() => void) | null = null;
+    let alive = true;
+    void import("@tauri-apps/api/event")
+      .then(({ listen }) =>
+        listen<{ completed: number; total: number; done: boolean; error?: string | null }>("lens://ai/local-pull", (e) => {
+          const { completed, total, done, error } = e.payload;
+          if (done) {
+            setPull({ pct: error ? null : 100, error: error ?? undefined, done: true });
+            if (!error) onReady();
+            return;
+          }
+          setPull({ pct: total > 0 ? Math.round((completed / total) * 100) : null });
+        }),
+      )
+      .then((u) => (alive ? (un = u) : u()))
+      .catch(quiet);
+    return () => {
+      alive = false;
+      un?.();
+    };
+  }, [onReady]);
+  const start = () => {
+    setPull({ pct: null });
+    invoke("ai_local_pull", { model: null }).catch((e) => setPull({ pct: null, error: String(e), done: true }));
+  };
+  const working = !!pull && !pull.done;
+  return (
+    <>
+      <button data-weight="heavy" type="button" className="lb-btn" disabled={working} onClick={start}>
+        {working ? (pull?.pct != null ? `Getting the model · ${pull.pct}%` : "Getting the model…") : pull?.done && !pull.error ? "Model ready" : "Get a model"}
+      </button>
+      {pull?.error ? <p className="lb-cp-error" role="alert">{pull.error}</p> : null}
+    </>
+  );
+}
+
 type Step = "hello" | "how" | "connect" | "done";
 type Path = "local" | "key" | "plan";
 
@@ -305,9 +345,13 @@ function BrainSlides(p: {
   onLater(): void;
   refresh(): void;
 }) {
-  const [step, setStep] = useState<Step>(p.start);
-  const [path, setPath] = useState<Path>("local");
-  const [pick, setPick] = useState<EngineId>("claude");
+  // Only a setting in the way (Magic off, Local only): straight to that AI's card, where Use
+  // turns the setting on.
+  const fixing = !p.brain.ready && (p.brain.why === "magic-off" || p.brain.why === "local-only") && p.brain.engine ? p.brain.engine : null;
+  const fixEngine = fixing ? engineOf(fixing) : null;
+  const [step, setStep] = useState<Step>(fixing && p.start === "how" ? "connect" : p.start);
+  const [path, setPath] = useState<Path>(fixEngine ? (fixEngine.provider === "local" ? "local" : "key") : "local");
+  const [pick, setPick] = useState<EngineId>(fixEngine && fixEngine.provider !== "local" ? fixEngine.id : "claude");
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -412,15 +456,19 @@ function BrainSlides(p: {
           ) : (
             <>
               <h1>{localUp ? "A model is ready" : "Get a model on this PC"}</h1>
-              <p className="lb-cp-lead">{localUp ? "Lens found a model on this PC. Pages never leave it." : "Install Ollama and download a model. Lens finds it on its own."}</p>
+              <p className="lb-cp-lead">{localUp ? "Lens found a model on this PC. Pages never leave it." : "Get Ollama, then Lens gets a model for you. Pages never leave this PC."}</p>
               {localUp ? null : (
                 <ol className="lb-cp-points is-steps">
                   <li>Get Ollama and open it</li>
-                  <li>Run <code>ollama pull llama3.2</code> once</li>
-                  <li>Come back and press Use Lens</li>
+                  <li>Press Get a model. Ollama downloads it (about 2.5 GB)</li>
                 </ol>
               )}
-              {localUp ? null : <button data-weight="light" type="button" className="lb-btn" onClick={() => openExternal(OLLAMA_URL)}>Get Ollama <ExternalLink size={13} /></button>}
+              {localUp ? null : (
+                <div className="lb-cp-row">
+                  <button data-weight="light" type="button" className="lb-btn" onClick={() => openExternal(OLLAMA_URL)}>Get Ollama <ExternalLink size={13} /></button>
+                  <GetModel onReady={p.refresh} />
+                </div>
+              )}
             </>
           )
         ) : (

@@ -900,6 +900,7 @@ pub fn run() {
             commands::ai::ai_status,
             commands::ai::ai_set_config,
             commands::ai::ai_set_secret,
+            commands::ai::ai_local_pull,
             commands::ai::ai_clear_secret,
             commands::ai::claude_app_try,
             commands::ai::ai_ask,

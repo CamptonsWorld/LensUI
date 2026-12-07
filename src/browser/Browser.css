@@ -1790,3 +1790,11 @@
 }
 /* The floating pane's keep-open key, first in its top row where the pointer lands (Sidebar.tsx). */
 .lb-side-top > .lb-keep-open.is-lead { flex: none; color: var(--lens-fg-strong, var(--lens-fg)); background: var(--lens-bg-hover); }
+
+/* Steps Lens takes on this PC from a chat (apps, windows, sound…): one quiet row each; a step that
+   needs your OK shows the shared approval card in its place. */
+.lb-pc-steps { display: flex; flex-direction: column; gap: 6px; }
+.lb-pc-step { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--lens-border); background: var(--lens-bg-elevated); color: var(--lens-fg-secondary); font-size: 12.5px; }
+.lb-pc-step.is-ok > svg { color: var(--lens-fg); }
+.lb-pc-step.is-failed { color: var(--lens-fg); }
+.lb-pc-step.is-failed > svg { color: var(--lens-danger); }
