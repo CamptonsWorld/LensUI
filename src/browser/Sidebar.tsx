@@ -55,6 +55,8 @@ interface Props {
   view: BrowserView;
   chats: ChatRef[];
   activeChat: string | null;
+  /** Lens pages open as tabs (chats, docs: LensTabs.tsx), listed after the open tabs. */
+  lensTabs?: React.ReactNode;
   onSearch(): void;
   /** "Search anything" opened in place: a real box to type in, drawn instead of the button. */
   searchBox?: React.ReactNode;
@@ -425,6 +427,7 @@ export function Sidebar(props: Props) {
                 {sec.tabs.map((t) => <TabRow key={t.id} t={t} active={t.id === s.activeTab} p={p} />)}
               </div>
             ))}
+            {props.lensTabs}
             <button data-weight="medium" className="lb-stile lb-new-tab" aria-label="New tab" onClick={p.onNewTab}><Plus size={14} /></button>
           </div>
           <div className="lb-folders" aria-label="Folders">
@@ -650,6 +653,7 @@ export function Sidebar(props: Props) {
                   {sec.tabs.map((t) => <TabRow key={t.id} t={t} active={t.id === s.activeTab} p={p} />)}
                 </div>
               ))}
+              {props.lensTabs}
               {q && !sections.some((x) => x.tabs.length) && !foldersShown.length ? <p className="lb-find-none">No tab matches “{find}”.</p> : null}
             </div>
 

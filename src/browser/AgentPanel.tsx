@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   BookmarkPlus, BookOpen, Copy, Download, CornerDownRight, FolderPlus, Globe, Hand, Keyboard, Layers, MousePointerClick, MoveVertical,
-  RotateCw, Search, ShieldAlert,
+  ListChecks, RotateCw, Rows3, Search, ShieldAlert, Sparkles,
 } from "lucide-react";
+import { LensLogo } from "./LensLogo";
 import { useAiRequest } from "../ai/client";
 import { MarkdownLite } from "../ai/MarkdownLite";
 import { engineRequest } from "./hookups";
@@ -554,9 +555,16 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
     <div className="lb-agent">
       <div className="lb-thread" aria-live="polite">
         {items.length === 0 && !pending ? (
-          <div className="lb-empty lens-dither lens-dither-vignette">
-            <p>Ask about this page, compare your tabs, or hand Lens a task.</p>
-            <p className="lb-dim">Type @ for tabs or history, / for skills.</p>
+          <div className="lb-cp-hello">
+            <LensLogo size={56} />
+            <h2>Ask about this page, compare your tabs, or hand Lens a task.</h2>
+            <p>Type @ to add tabs or History, / for skills.</p>
+            <div className="lb-cp-starts">
+              {acting ? <button data-weight="light" className="lb-cp-start" onClick={() => send({ text: "/summarise", refs: [], page: true })}><Sparkles size={14} /> Summarise this page</button> : null}
+              {tabs.length > 1 ? <button data-weight="light" className="lb-cp-start" onClick={() => send({ text: "/compare", refs: [], page: false })}><Rows3 size={14} /> Compare my tabs</button> : null}
+              {tabs.length > 2 ? <button data-weight="light" className="lb-cp-start" onClick={() => send({ text: "/organise", refs: [], page: false })}><FolderPlus size={14} /> Organise my tabs</button> : null}
+              {acting ? <button data-weight="light" className="lb-cp-start" onClick={() => send({ text: "/facts", refs: [], page: true })}><ListChecks size={14} /> Key facts</button> : null}
+            </div>
           </div>
         ) : null}
         {segments(items).map((seg, si, all) => {
@@ -666,9 +674,9 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
         ) : null}
       </div>
 
-      <TaskCan caps={caps} onChange={setCaps} />
-
       <AskComposer
+        boxed
+        extra={<TaskCan caps={caps} onChange={setCaps} />}
         tabs={tabs}
         activeTab={acting?.tabId ? tabs.find((x) => x.id === acting.tabId) ?? null : null}
         skills={skills}

@@ -1,0 +1,159 @@
+/* The chat tab (ChatPage.tsx, 2026-12-07): the new tab's space behind (SpaceField), glass panels on
+   it (a faint wash brighter at the top, a hairline and a lit top edge; no blur, DESIGN.md §9), a chat
+   list on the left, the conversation centred with Lens's chat box at the foot. Tokens only. */
+.lb-chatview.lb-cp {
+  --cp-ink: var(--lens-ink, 255 255 255);
+  --cp-glass: linear-gradient(180deg, rgb(var(--cp-ink) / 0.065), rgb(var(--cp-ink) / 0.03) 60%);
+  --cp-rim: inset 0 0 0 1px rgb(var(--cp-ink) / 0.09), inset 0 1px 0 rgb(var(--cp-ink) / 0.12);
+  flex-direction: row;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--lens-bg-base);
+}
+.lb-root[data-lb-scheme="light"] .lb-cp { --cp-ink: 0 0 0; }
+.lb-root[data-lb-scheme="dark"] .lb-cp { --cp-ink: 255 255 255; }
+.lb-cp > .lb-space { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; }
+
+/* ---- The chat list ---- */
+.lb-cp-list {
+  flex: none; display: flex; flex-direction: column; gap: 10px; width: 252px; margin: 12px 0 12px 12px; padding: 12px 8px 8px;
+  border-radius: 16px; background: var(--cp-glass), var(--lens-bg-base); box-shadow: var(--cp-rim);
+}
+.lb-cp-list-head { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 0 8px; }
+.lb-cp-list-title { font-size: 13px; font-weight: 650; color: var(--lens-fg-strong, var(--lens-fg)); letter-spacing: 0.01em; }
+.lb-cp-new {
+  all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px 0 10px;
+  border-radius: 999px; font-size: 12.5px; font-weight: 600; color: var(--lens-fg-strong, var(--lens-fg)); cursor: pointer;
+  background: var(--lb-key, var(--lens-bg-elevated)); box-shadow: 0 0 0 1px var(--lb-key-edge, var(--lens-border)), var(--lb-key-lift, none);
+  transition: background-color var(--lens-dur-fast) var(--lens-ease-out);
+}
+.lb-cp-new:hover { background: var(--lb-key-hover, var(--lens-bg-hover)); }
+.lb-cp-new:focus-visible, .lb-cp-chat:focus-visible, .lb-cp-brain:focus-visible, .lb-cp-engine:focus-visible { outline: 2px solid var(--lens-focus-ring); outline-offset: 2px; }
+.lb-cp-find {
+  display: flex; align-items: center; gap: 8px; height: 32px; margin: 0 2px; padding: 0 12px; border-radius: 999px;
+  color: var(--lens-fg-muted); background: rgb(0 0 0 / 0.18); box-shadow: inset 0 0 0 1px rgb(var(--cp-ink) / 0.08), inset 0 1px 2px rgb(0 0 0 / 0.25);
+}
+.lb-root[data-lb-scheme="light"] .lb-cp-find { background: rgb(0 0 0 / 0.04); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08); }
+.lb-cp-find input { all: unset; flex: 1; min-width: 0; font-size: 13px; color: var(--lens-fg); }
+.lb-cp-find input::placeholder { color: var(--lens-fg-muted); }
+.lb-cp-find:focus-within { box-shadow: inset 0 0 0 1px var(--lens-focus-ring); }
+.lb-cp-groups { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 4px 0; }
+.lb-cp-group { display: flex; flex-direction: column; gap: 1px; }
+.lb-cp-group-label { padding: 0 10px 4px; font-size: 11.5px; font-weight: 600; color: var(--lens-fg-muted); }
+.lb-cp-chat {
+  all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 10px; border-radius: 10px;
+  font-size: 13px; color: var(--lens-fg-secondary); cursor: pointer;
+  transition: background-color var(--lens-dur-fast) var(--lens-ease-out), color var(--lens-dur-fast) var(--lens-ease-out);
+}
+.lb-cp-chat:hover { background: rgb(var(--cp-ink) / 0.06); color: var(--lens-fg); }
+.lb-cp-chat.is-active { background: rgb(var(--cp-ink) / 0.1); color: var(--lens-fg-strong, var(--lens-fg)); box-shadow: inset 0 1px 0 rgb(var(--cp-ink) / 0.1); }
+.lb-cp-chat-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-cp-chat-time { flex: none; font-size: 11px; color: var(--lens-fg-muted); font-variant-numeric: tabular-nums; }
+.lb-cp-none { margin: 4px 10px; font-size: 12.5px; color: var(--lens-fg-muted); }
+
+/* ---- The conversation ---- */
+.lb-cp-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.lb-cp-head { flex: none; display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 20px; }
+.lb-cp-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; color: var(--lens-fg-strong, var(--lens-fg)); }
+.lb-cp-brain {
+  all: unset; display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 12px; border-radius: 999px; cursor: pointer;
+  font-size: 12px; color: var(--lens-fg-secondary); background: var(--cp-glass); box-shadow: var(--cp-rim);
+}
+.lb-cp-brain:hover { color: var(--lens-fg); }
+.lb-cp-brain-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--lens-success, #3fb950); }
+.lb-cp-brain.is-off .lb-cp-brain-dot { background: var(--lens-warning, #d29922); }
+.lb-cp-col { flex: 1; min-height: 0; display: flex; flex-direction: column; width: min(760px, 100% - 40px); margin: 0 auto; padding-bottom: 18px; }
+.lb-cp .lb-thread { padding: 8px 2px 18px; gap: 14px; font-size: 14px; line-height: 22px; }
+.lb-cp .lb-msg-user { background: var(--cp-glass); box-shadow: var(--cp-rim); }
+
+/* The empty chat: the Lens mark, one line, and skills to start from. */
+.lb-cp-hello { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px 0 8px; text-align: center; }
+.lb-cp-hello h2 { margin: 0; font-size: 22px; max-width: 520px; line-height: 1.3; font-weight: 650; letter-spacing: -0.01em; color: var(--lens-fg-strong, var(--lens-fg)); }
+.lb-cp-hello p { margin: 0; color: var(--lens-fg-secondary); font-size: 14px; }
+.lb-cp-starts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 6px; }
+.lb-cp-start {
+  all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px; border-radius: 999px;
+  font-size: 13px; color: var(--lens-fg); background: var(--cp-glass); box-shadow: var(--cp-rim); cursor: pointer;
+  transition: background-color var(--lens-dur-fast) var(--lens-ease-out);
+}
+.lb-cp-start:hover { background: rgb(var(--cp-ink) / 0.1); }
+.lb-cp-start:focus-visible { outline: 2px solid var(--lens-focus-ring); outline-offset: 2px; }
+.lb-cp-start svg { color: var(--lens-accent-ui); }
+
+/* Lens's chat box: one glass panel holding what goes with the ask, the words, and the keys. */
+.lb-cp .lb-compose.is-box {
+  flex-wrap: wrap; align-items: center; gap: 2px; margin: 0; min-height: 0; padding: 8px 8px 8px 10px; border-radius: 22px;
+  border: 0; background: var(--cp-glass), var(--lens-bg-elevated); box-shadow: var(--cp-rim), 0 10px 30px -18px rgb(0 0 0 / 0.6);
+}
+.lb-cp .lb-compose.is-box:focus-within { box-shadow: inset 0 0 0 1px var(--lens-focus-ring), inset 0 1px 0 rgb(var(--cp-ink) / 0.12); }
+.lb-compose.is-box > input:not(.lb-ask-file) { order: -1; flex: 1 0 100%; height: 44px; padding: 0 6px; font-size: 15px; }
+.lb-compose.is-box > .lb-ask-chips { order: -2; flex: 1 0 100%; margin: 0 0 4px; }
+.lb-compose.is-box > .lb-send { margin-left: auto; width: 36px; height: 36px; }
+.lb-compose.is-box > .lb-can { order: 0; margin: 0 0 0 4px; border: 0; padding: 0; background: none; }
+.lb-cp .lb-ask-list, .lb-cp .lb-ask-sheet, .lb-cp .lb-ask-queue { margin-left: 0; margin-right: 0; }
+.lb-cp .lb-ask-filenote { margin: 0 6px; }
+
+/* ---- Full-screen slides: connect an AI ---- */
+.lb-cp-slides { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; padding: 32px 24px; }
+.lb-cp-slide {
+  display: flex; flex-direction: column; align-items: center; gap: 14px; width: min(560px, 100%); text-align: center;
+  animation: lb-cp-in var(--lens-dur-open) var(--lens-ease-open) both;
+}
+.lb-cp-slide h1 { margin: 0; font-size: clamp(26px, 4vh, 34px); font-weight: 650; letter-spacing: -0.015em; color: var(--lens-fg-strong, var(--lens-fg)); }
+.lb-cp-lead { margin: 0; max-width: 460px; font-size: 15px; line-height: 23px; color: var(--lens-fg-secondary); }
+.lb-cp-small { margin: 4px 0 0; font-size: 13px; color: var(--lens-fg-muted); }
+.lb-cp-hero { width: 72px; height: 72px; }
+.lb-cp-points { list-style: none; margin: 6px 0 0; padding: 14px 18px; display: flex; flex-direction: column; gap: 10px; text-align: left; border-radius: 16px; background: var(--cp-glass); box-shadow: var(--cp-rim); font-size: 14px; color: var(--lens-fg-secondary); }
+.lb-cp-points b { display: inline-block; min-width: 46px; color: var(--lens-fg-strong, var(--lens-fg)); }
+.lb-cp-points.is-steps { list-style: decimal inside; }
+.lb-cp-points code { font-family: var(--lb-mono, ui-monospace, monospace); font-size: 12.5px; padding: 1px 6px; border-radius: 6px; background: rgb(var(--cp-ink) / 0.08); color: var(--lens-fg); }
+.lb-cp-engines { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: 100%; margin-top: 6px; }
+.lb-cp-engine {
+  all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-radius: 16px; text-align: left; cursor: pointer;
+  background: var(--cp-glass); box-shadow: var(--cp-rim);
+  transition: background-color var(--lens-dur-fast) var(--lens-ease-out), box-shadow var(--lens-dur-fast) var(--lens-ease-out);
+}
+.lb-cp-engine:hover { background: rgb(var(--cp-ink) / 0.09); }
+.lb-cp-engine.is-on { box-shadow: inset 0 0 0 2px var(--lens-accent-ui), inset 0 1px 0 rgb(var(--cp-ink) / 0.12); }
+.lb-cp-engine-name { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 650; color: var(--lens-fg-strong, var(--lens-fg)); }
+.lb-cp-engine-sub { font-size: 12.5px; line-height: 18px; color: var(--lens-fg-secondary); }
+.lb-cp-tag { font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 999px; color: var(--lens-accent-ui); background: color-mix(in srgb, var(--lens-accent-ui) 16%, transparent); }
+.lb-cp-keyform { display: flex; gap: 8px; width: min(440px, 100%); margin-top: 4px; }
+.lb-cp-keyform .lb-input { flex: 1; min-width: 0; }
+.lb-cp-check { display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; color: var(--lens-on-accent-fill); background: var(--lens-accent-fill); }
+.lb-cp-error { margin: 0; font-size: 13px; color: var(--lens-danger, #f85149); }
+.lb-cp-slides-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: min(560px, 100%); }
+.lb-cp-slides-foot .lb-btn { min-width: 120px; justify-content: center; }
+.lb-cp-slides-foot .lb-btn-ghost { min-width: 0; }
+.lb-cp-dots { display: flex; gap: 6px; }
+.lb-cp-dot { width: 7px; height: 7px; border-radius: 50%; background: rgb(var(--cp-ink) / 0.18); transition: background-color var(--lens-dur-fast) var(--lens-ease-out); }
+.lb-cp-dot.is-past { background: rgb(var(--cp-ink) / 0.4); }
+.lb-cp-dot.is-on { width: 20px; border-radius: 4px; background: var(--lens-accent-ui); }
+@keyframes lb-cp-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* Lens tabs in the tab row and the pane (LensTabs.tsx). */
+.lb-lt-mark { display: inline-grid; place-items: center; flex: none; }
+.lb-lt-mark .lb-logo { display: block; }
+.lb-lt-section { display: flex; flex-direction: column; gap: inherit; }
+
+/* Narrow windows: the list folds away, the chat keeps the width. */
+@media (max-width: 860px) { .lb-cp-list { display: none; } }
+@media (max-width: 560px) { .lb-cp-engines { grid-template-columns: 1fr; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .lb-cp-slide { animation: none; }
+  .lb-cp-new, .lb-cp-chat, .lb-cp-start, .lb-cp-engine, .lb-cp-dot { transition: none; }
+}
+
+/* "This task can" sits with the keys in the chat box: a quiet line, its switches open above the box. */
+.lb-compose.is-box { position: relative; }
+.lb-compose.is-box > .lb-can { flex: 0 1 auto; min-width: 0; }
+.lb-compose.is-box .lb-can-sum { width: auto; height: 30px; padding: 0 10px; border-radius: 999px; }
+.lb-compose.is-box .lb-can-title { font: 600 12px/16px var(--lens-font, var(--font-sans)); letter-spacing: 0; text-transform: none; color: var(--lens-fg-secondary); }
+.lb-compose.is-box .lb-can-brief { color: var(--lens-fg-muted); }
+.lb-compose.is-box .lb-can-rows {
+  position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); z-index: 5; display: flex; flex-direction: column; gap: 2px; padding: 8px;
+  border-radius: 16px; background: var(--lens-bg-elevated); box-shadow: var(--cp-rim), 0 12px 32px -16px rgb(0 0 0 / 0.6);
+  animation: lb-cp-in var(--lens-dur-pop) var(--lens-ease-open) both;
+}
+@media (prefers-reduced-motion: reduce) { .lb-compose.is-box .lb-can-rows { animation: none; } }

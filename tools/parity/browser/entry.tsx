@@ -446,6 +446,10 @@ const scenes: Record<string, BrowserInitial> = {
   "sidebar-many": { view: withSidebar({ group: "site" }, { tabs: manyTabs, folders: view.state.folders.map((f) => ({ ...f, collapsed: false })) }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
   "sidebar-plan": { view: withState({ tabs: manyTabs }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, proposal: planSeed },
   "sidebar-stack-plan": { view: withSidebar({ mode: "stack" }, { tabs: manyTabs }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, proposal: planSeed },
+  // The chat tab (ChatPage.tsx, 2026-12-07): a chat open as a tab, list on the left, Lens's chat box.
+  "chat-tab": { view, panel: "ask", chats: [...chats, { id: "c6", title: "Flights to Porto", at: NOW - 86_400_000 }, { id: "c7", title: "Compare standing desks", at: NOW - 9 * 86_400_000 }], chatView: "c-new", mockPage: <MockPage />, now: NOW, aiStatus: aiStatusMock, agent: { items: [], startedAt: NOW, actions: 0, running: false } },
+  // No AI connected yet: the chat tab opens on the slides.
+  "chat-slides": { view, panel: "ask", chats: [], chatView: "c-new", mockPage: <MockPage />, now: NOW, aiStatus: { ...aiStatusMock, active: "off" }, agent: { items: [], startedAt: NOW, actions: 0, running: false } },
   "sidebar-right": { view: withSidebar({ side: "right", width: 300 }), panel: "ask", chats, mockPage: <MockPage />, now: NOW, agent: { items: [], startedAt: NOW, actions: 0, running: false } },
   // ---- Tab tools (docs/plans/tab-tools.md): picked tabs, the fuller tab menu, Read aloud ----
   // shoot.mjs right-clicks a picked tab (one menu for all three), or a lone tab (the fuller menu),

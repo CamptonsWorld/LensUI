@@ -38,6 +38,10 @@ export function AskComposer(p: {
   onRemoveSkill(slash: string): void;
   onAddNote(text: string): void;
   onRemoveNote(id: string): void;
+  /** Lens's chat box (the chat tab): chips, words and keys in one panel. */
+  boxed?: boolean;
+  /** Drawn with the keys, before Send (the chat tab's "This task can"). */
+  extra?: React.ReactNode;
 }) {
   const [input, setInput] = useState("");
   const [refs, setRefs] = useState<MentionRef[]>([]);
@@ -182,6 +186,26 @@ export function AskComposer(p: {
   const editing = sheet && sheet !== "notes" ? sheet : null;
   const draftSkill = editing ? makeSkill(editing.name, editing.prompt) : null;
 
+  const chipsEl = pageOn || refs.length ? (
+        <div className="lb-ask-chips" aria-label="Going with this ask">
+          {pageOn && active ? (
+            <span className="lb-ask-chip">
+              <TabMark tab={active} />
+              <span className="lb-ask-chip-name">{tabLabel(active)}</span>
+              <button data-weight="light" aria-label="Leave this page out" onClick={() => setPage(false)}><X size={11} /></button>
+            </span>
+          ) : null}
+          {refs.map((r) => (
+            <span key={r.kind === "tab" ? r.id : r.kind === "file" ? `f:${r.name}` : "history"} className={`lb-ask-chip${r.kind === "tab" && r.asleep ? " is-asleep" : ""}`}>
+              {r.kind === "tab" ? <span className="lb-ask-mark sm"><Globe size={11} /></span> : r.kind === "file" ? <FileText size={12} /> : <HistoryIcon size={12} />}
+              <span className="lb-ask-chip-name">{refName(r)}</span>
+              {r.kind === "tab" && r.asleep ? <span className="lb-dim">Asleep</span> : null}
+              <button data-weight="light" aria-label={`Leave ${refName(r)} out`} onClick={() => setRefs((x) => x.filter((y) => y !== r))}><X size={11} /></button>
+            </span>
+          ))}
+        </div>
+      ) : null;
+
   return (
     <div className="lb-ask">
       {p.queue.length ? (
@@ -315,29 +339,11 @@ export function AskComposer(p: {
         </ul>
       ) : null}
 
-      {pageOn || refs.length ? (
-        <div className="lb-ask-chips" aria-label="Going with this ask">
-          {pageOn && active ? (
-            <span className="lb-ask-chip">
-              <TabMark tab={active} />
-              <span className="lb-ask-chip-name">{tabLabel(active)}</span>
-              <button data-weight="light" aria-label="Leave this page out" onClick={() => setPage(false)}><X size={11} /></button>
-            </span>
-          ) : null}
-          {refs.map((r) => (
-            <span key={r.kind === "tab" ? r.id : r.kind === "file" ? `f:${r.name}` : "history"} className={`lb-ask-chip${r.kind === "tab" && r.asleep ? " is-asleep" : ""}`}>
-              {r.kind === "tab" ? <span className="lb-ask-mark sm"><Globe size={11} /></span> : r.kind === "file" ? <FileText size={12} /> : <HistoryIcon size={12} />}
-              <span className="lb-ask-chip-name">{refName(r)}</span>
-              {r.kind === "tab" && r.asleep ? <span className="lb-dim">Asleep</span> : null}
-              <button data-weight="light" aria-label={`Leave ${refName(r)} out`} onClick={() => setRefs((x) => x.filter((y) => y !== r))}><X size={11} /></button>
-            </span>
-          ))}
-        </div>
-      ) : null}
+      {p.boxed ? null : chipsEl}
 
       {fileNote ? <p className="lb-dim lb-ask-filenote" role="status">{fileNote}</p> : null}
       <form
-        className="lb-compose"
+        className={`lb-compose${p.boxed ? " is-box" : ""}`}
         onSubmit={(e) => {
           e.preventDefault();
           if (picker && rows.length) pick(index);
@@ -347,7 +353,9 @@ export function AskComposer(p: {
         <button data-weight="medium" type="button" className="lb-icon-btn" aria-label="Add tabs or history" onClick={openAt}><AtSign size={16} /></button>
         <button data-weight="medium" type="button" className="lb-icon-btn" aria-label="Attach a text file" onClick={() => fileRef.current?.click()}><Paperclip size={16} /></button>
         <input ref={fileRef} type="file" multiple hidden className="lb-ask-file" accept={FILE_ACCEPT} onChange={(e) => { void attach(e.target.files); e.target.value = ""; }} />
+        {p.boxed ? chipsEl : null}
         <button data-weight="medium" type="button" className="lb-icon-btn" aria-label="Skills" onClick={() => { setInput("/"); setPicker({ kind: "slash", query: "" }); focus(); }}><BookText size={16} /></button>
+        {p.extra}
         <input
           ref={inputRef}
           value={input}

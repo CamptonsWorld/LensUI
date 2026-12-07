@@ -57,6 +57,9 @@ import { Avatar, Sidebar, spaceLabel, type ChatRef } from "./Sidebar";
 import { applyProposal, propose, summarisePrompt, sidebarPrefs, type TabActionKind, type TabProposal } from "./tabAi";
 import { TranscriptPanel, type TranscriptSeed } from "./TranscriptPanel";
 import { loadChats, newChatId, saveChats, upsertChat, type StoredChat } from "./chats";
+import { EMPTY_LENS_TABS, closeLensTab, focus as focusLensTab, frontOf, inSpace, leave as leaveLensTab, lensTabTitle, loadLensTabs, openLensTab, prune as pruneLensTabs, retarget, saveLensTabs, type LensTabsState } from "./lensTabModel";
+import { LensPaneTabs, LensStripTabs } from "./LensTabs";
+import { ChatPage } from "./ChatPage";
 import "./Browser.css";
 import "./frameLook.css";
 import "./bolder.css";
@@ -663,7 +666,39 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const [chats, setChats] = useState<StoredChat[]>(() => (live ? loadChats() : (initial?.chats ?? []).map((c) => ({ ...c, items: [] }))));
   // Parity: the seeded conversation is the first sample chat (or initial.chatView).
   const seedId = initial?.chatView ?? initial?.chats?.[0]?.id ?? "seed";
-  const [chatView, setChatView] = useState<string | null>(initial?.chatView ?? (initial && (initial.panel === undefined || initial.panel === "ask") ? seedId : null));
+  // A chat with Lens is a tab like any other (lensTabModel.ts, Campton 2026-12-07): it sits in the tab row
+  // and the left pane, belongs to a space, and gives way when you pick a page tab or switch space.
+  const [lensTabs, setLensTabs] = useState<LensTabsState>(() => {
+    if (live) return loadLensTabs();
+    const first = initial?.chatView ?? (initial && (initial.panel === undefined || initial.panel === "ask") ? seedId : null);
+    return first && initial?.view ? openLensTab(EMPTY_LENS_TABS, "chat", first, initial.view.state.activeSpace, 0) : EMPTY_LENS_TABS;
+  });
+  const spaceKey = s?.activeSpace ?? "";
+  const spaceRef = useRef(spaceKey);
+  spaceRef.current = spaceKey;
+  const frontTab = frontOf(lensTabs, spaceKey);
+  const lensFront = aiOn && !!frontTab;
+  const chatView = frontTab?.kind === "chat" ? frontTab.ref : null;
+  const chatViewRef = useRef(chatView);
+  chatViewRef.current = chatView;
+  // Opens a chat as a tab in this space (or brings its tab forward); null shows the page tab again.
+  const setChatView = useCallback((id: string | null) => setLensTabs((st) => (id ? openLensTab(st, "chat", id, spaceRef.current) : leaveLensTab(st, spaceRef.current))), []);
+  useEffect(() => {
+    if (live) saveLensTabs(lensTabs);
+  }, [lensTabs, live]);
+  // Picking a page tab (by click, key, the palette or a link that opens one) puts it in front. A
+  // space switch changes the open tab too, but each space keeps its own Lens tab in front.
+  const lastPage = useRef<{ space: string; tab: string | null } | null>(null);
+  useEffect(() => {
+    const was = lastPage.current;
+    const now = { space: spaceKey, tab: s?.activeTab ?? null };
+    lastPage.current = now;
+    if (was && was.space === now.space && was.tab !== now.tab) setLensTabs((st) => leaveLensTab(st, now.space));
+  }, [spaceKey, s?.activeTab]);
+  const spaceIds = s ? s.spaces.map((x) => x.id).join(",") : "";
+  useEffect(() => {
+    if (spaceIds) setLensTabs((st) => pruneLensTabs(st, spaceIds.split(","), () => true));
+  }, [spaceIds]);
   const lastChat = useRef<string | null>(chatView);
   if (chatView) lastChat.current = chatView;
   // Chats mounted this session: a running task keeps going while you look at a page or another chat.
@@ -671,7 +706,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   useEffect(() => {
     if (chatView && !mounted.includes(chatView)) setMounted((m) => [...m.filter((id) => id !== chatView).slice(-3), chatView]);
   }, [chatView, mounted]);
-  const openChat = useCallback((id?: string) => setChatView(id ?? lastChat.current ?? newChatId()), []);
+  const openChat = useCallback((id?: string) => setChatView(id ?? lastChat.current ?? newChatId()), [setChatView]);
   // "Add apps" and "Lens Store…" (Dashboard, Lens menu: src/shell/openStore.ts) land on the store
   // pane: a request made while this window was still loading, then live ones.
   useEffect(() => {
@@ -696,6 +731,23 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     if (live) saveChats(chats);
   }, [chats, live]);
   const inChat = aiOn && !!chatView;
+  // This space's Lens tabs, for the tab row and the left pane.
+  const lensRows = aiOn
+    ? inSpace(lensTabs, spaceKey).map((t) => ({ id: t.id, kind: t.kind, title: lensTabTitle(t, chats), active: frontTab?.id === t.id, awaiting: (awaitingBy[t.ref] ?? 0) > 0 }))
+    : [];
+  const focusLens = useCallback((id: string) => {
+    setPanel(null);
+    setSettingsAt(null);
+    setStore(null);
+    setStartOpen(false);
+    setLensTabs((st) => focusLensTab(st, id));
+  }, []);
+  const closeLens = useCallback((id: string) => setLensTabs((st) => closeLensTab(st, id)), []);
+  // The chat page's own list: picking a chat shows it in this tab.
+  const pickChat = useCallback((id: string) => setLensTabs((st) => {
+    const f = frontOf(st, spaceRef.current);
+    return f && f.kind === "chat" ? retarget(st, f.id, id) : openLensTab(st, "chat", id, spaceRef.current);
+  }), []);
 
   useEffect(() => {
     if (!live) return;
@@ -1039,6 +1091,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           break;
         case "ctrl+t":
           setAddress("");
+          setChatView(null);
           setStartOpen(true);
           setEditing(true);
           window.setTimeout(() => addrRef.current?.focus(), 0);
@@ -1130,7 +1183,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           setPanel((p) => (p === "downloads" ? null : "downloads"));
           break;
         case "ctrl+shift+l":
-          if (aiOn) setChatView((c) => (c ? null : lastChat.current ?? newChatId()));
+          if (aiOn) setChatView(chatViewRef.current ? null : lastChat.current ?? newChatId());
           break;
         case "ctrl+shift+k":
           // Tidy shows its plan in the sidebar first; nothing changes until Apply.
@@ -1847,13 +1900,15 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       state={s}
       style={horizontal ? tabStyle : "dynamic"}
       withPane={!horizontal && sideOpen}
-      fresh={showStart && !inSettings && !store}
+      fresh={showStart && !inSettings && !store && !lensFront}
+      lensFront={lensFront}
+      lensTabs={lensRows.length ? <LensStripTabs rows={lensRows} onFocus={focusLens} onClose={closeLens} /> : undefined}
       onDrop={(id, before) => void moveAll(dragged(id, before), before, null)}
       picked={picked.ids}
       onPick={onPick}
       addressSlot={geo.merged ? addressBox : undefined}
       ai={aiOn}
-      onActivate={(id) => { unpick(); setStartOpen(false); setSettingsAt(null); setStore(null); void apply(tabActivate(id)); }}
+      onActivate={(id) => { unpick(); setChatView(null); setStartOpen(false); setSettingsAt(null); setStore(null); void apply(tabActivate(id)); }}
       onClose={(id) => void apply(tabClose(id))}
       onNewTab={() => combo("ctrl+t")}
       onNewHold={openLauncher}
@@ -1982,7 +2037,6 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         );
       })
     : null;
-  const chatTitle = chats.find((c) => c.id === chatView)?.title ?? "New chat";
 
   return (
     <div
@@ -2019,9 +2073,10 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           badgeLabel={lay.badgeLabel}
           onNewHold={openLauncher}
           you={you}
-          view={view}
+          view={lensFront ? { ...view, state: { ...view.state, activeTab: null } } : view}
           chats={aiOn ? chats : []}
           activeChat={inChat ? chatView : null}
+          lensTabs={lensRows.length ? <LensPaneTabs rows={lensRows} stack={sidePrefs.mode === "stack"} onFocus={focusLens} onClose={closeLens} /> : undefined}
           now={initial?.now}
           sleeping={sleeping}
           media={audible ? { id: audible.id, title: audible.title || hostOf(audible.url), url: audible.url, muted: audible.muted } : null}
@@ -2233,14 +2288,24 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
             </section>
           ) : null}
           {aiOn ? (
-            // Lens chat in the middle: kept mounted while you browse so a task keeps running.
-            <section className={`lb-chatview${inChat && !inSheet ? "" : " is-away"}`} aria-label="Lens chat" aria-hidden={inChat && !inSheet ? undefined : true}>
-              <header className="lb-chatview-head">
-                <span className="lb-chatview-title">{chatTitle}</span>
-                <button data-weight="medium" className="lb-icon-btn sm lb-push" aria-label="Close chat" onClick={() => setChatView(null)}><X size={14} /></button>
-              </header>
-              <div className="lb-chatview-col">{chatPanels}</div>
-            </section>
+            // Lens chat, a tab like any other: kept mounted while you browse so a task keeps running.
+            <ChatPage
+              away={!(inChat && !inSheet)}
+              chats={chats}
+              activeId={chatView}
+              now={initial?.now}
+              ai={ai}
+              onAi={(v) => saveSettings({ ai: v })}
+              status={initial ? initial.aiStatus ?? null : undefined}
+              onPick={pickChat}
+              onNew={() => {
+                setChatView(newChatId());
+                window.setTimeout(() => rootRef.current?.querySelector<HTMLInputElement>(".lb-chatview .lb-chat-slot:not(.is-away) .lb-compose input")?.focus(), 60);
+              }}
+              onAiSettings={() => openSettings("ai")}
+            >
+              {chatPanels}
+            </ChatPage>
           ) : null}
           {inChat || inSheet ? null : locked ? (
             <div className="lb-start lens-dither lens-dither-vignette">

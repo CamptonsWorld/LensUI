@@ -198,3 +198,5 @@ src/browser/NewTabWidgets.tsx
 src/browser/NewLauncher.tsx
 src/browser/NewTabLook.tsx
 src/browser/SpaceField.tsx
+src/browser/ChatPage.tsx
+src/browser/LensTabs.tsx
