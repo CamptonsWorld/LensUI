@@ -146,3 +146,9 @@ Cloud threads can't push tags. After the bump PR merges:
    release went green and the files are on the release page.
 5. Install the `.exe` on a clean PC (or the installer smoke run). When it's good, edit the release,
    untick "Set as a pre-release" and save. Now `/releases/latest` and the in-app updater see it.
+
+## After the build: whole-project Fable review
+
+Campton's last step (2026-12-07): once everything is caught up, refreshed and built on GitHub with
+the promised 0.6 features, run a Fable review of the entire project, fix the quick wins, and write
+a one-page launch summary (`docs/plans/launch-summary-0.7.md`, also in project files).

@@ -31,7 +31,11 @@ afternoon). The plan is [release-0.7.md](release-0.7.md); read it first.
 - [ ] CHANGELOG: add the ~60 missing PRs, fix the Dashboard line, move under `## [0.7.0]`.
 - [ ] Version bump in package.json, src-tauri/Cargo.toml, src-tauri/tauri.conf.json (+ Cargo.lock).
 - [ ] Run installer smoke by hand (Actions › installer › Run workflow).
+- [ ] Check every 0.6 "Must" in `docs/plans/roadmap-0.6.md` is on main or named as slipped.
 - [ ] Campton publishes from releases/new (steps at the end of the plan).
+- [ ] Last step (Campton, 2026-12-07): once everything is caught up, refreshed and built on GitHub,
+      a Fable review of the whole project, fix the quick wins, and a one-page launch summary
+      (`docs/plans/launch-summary-0.7.md` + project files `release-0.7/`).
 
 ## Things that bite
 
