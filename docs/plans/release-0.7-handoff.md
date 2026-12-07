@@ -23,7 +23,9 @@ afternoon). The plan is [release-0.7.md](release-0.7.md); read it first.
       design and site parity" to land.
 - [x] Campton's decisions (2026-12-07): unsigned for 0.7, signing in 0.8; testers on stable.
 - [x] New installs default to Releases only (PR 124, commit "New installs update from releases only").
-- [ ] Merge wave: 122, 96, then 44 (new small PR from c05745ca + c35c0844), 73, 109, 120, 77, 60,
+- [x] 122 and 109 merged; site PR 127 merged (2026-12-07).
+- [ ] Also in 0.7 if merged in time: 123 (gate), 129, 130, 131, 132, 60, 118 (see plan).
+- [ ] Merge wave: 96, then 44 (new small PR from c05745ca + c35c0844), 73, 109, 120, 77, 60,
       118, 113. Fixes per PR are in the plan.
 - [ ] Close 49 and 34 as superseded (with a one-line comment and the footer).
 - [x] WidgetDrawer accent (PR 124). PRIVACY vs hosts.json cadence (PR 124).

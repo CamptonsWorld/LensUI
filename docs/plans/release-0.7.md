@@ -66,6 +66,23 @@ the project files at `release-0.7/assessment/`.
 | 77 Lens section in Dock/launcher/desktop row/Shelf menus | Regenerate `src/guide/indexData.ts`, merge main, full `ready` run. Check the taller Dock menu fits a short screen; DeskRow menu uses a fixed size guess. |
 | 44 Dock hides behind Lens Browser | The bug is still on main (`app/watcher.rs:406` skips every Lens window) and matters more now the orb opens Lens Browser. Carry only commits c05745ca + c35c0844 (about 110 lines) as a new small PR; drop the stale polish half. |
 
+### Added to 0.7 on 2026-12-07 (Campton's asks today, owned by their threads)
+
+| PR | What | State |
+|---|---|---|
+| 109 | Pinned tabs, split up to four, fold-out tab menu | Merged 2026-12-07 21:10Z. 120 now builds on it. |
+| 122 | No empty frame on side-display Docks | Merged 2026-12-07 21:40Z. Confirm on CAMPTOP. |
+| 127 | Site: "as it looks today" section removed | Merged, live on lensdesktop.com. |
+| 123 | Lens Mobile design and site parity (gate for the bump) | Open. |
+| 129 | Lens apps inside Lens Browser, New Tab is a tab, Lens Apps key | Open. |
+| 130 | Right-click menu always shows (selected text, Trusted Types sites like YouTube) | Open. |
+| 131 | Chrome's F-keys and shortcuts, even inside frames | Open. |
+| 132 | Lens orb in YouTube's player controls | Open. |
+| 60, 118 | Music layout; interactive wallpapers replacing the old Backdrop Lab sets | Being finished against the fix lists above. |
+
+Each still passes the full Windows check before merging. Anything not merged when 123 lands and
+the docs refresh starts moves to 0.7.1.
+
 ### Hold for 0.8 or later
 
 | PR | Why |
