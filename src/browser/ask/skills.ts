@@ -27,6 +27,10 @@ export const BUILT_IN_SKILLS: readonly Skill[] = [
   { slash: "todo", name: "To-dos", sub: "Every action and date, as a checklist", prompt: "List every action I need to take and every date or deadline, as a Markdown checklist.", builtIn: true },
   { slash: "reply", name: "Draft a reply", sub: "A short, friendly reply to this", prompt: "Draft a short, friendly reply to this, ready to paste. Keep my voice plain and direct.", builtIn: true },
   { slash: "translate", name: "Translate", sub: "Into your language", prompt: "Translate this into {lang}. Keep the formatting.", builtIn: true },
+  // Coding (2026-12-07, Campton: "add coding capabilities"): paste code, attach code files, or @ a tab.
+  { slash: "code", name: "Write code", sub: "Working code, with how to run it", prompt: "Write the code for this. Use fenced code blocks with the language named, one file per block with its file name above it, then say in two or three lines how to run it.", builtIn: true },
+  { slash: "fix", name: "Fix code", sub: "Finds the bug, gives the fixed code", prompt: "Find what's wrong in this code. Say the cause in one or two lines, then give the fixed code in a fenced block with the language named.", builtIn: true },
+  { slash: "review", name: "Review code", sub: "What to change, most important first", prompt: "Review this code: bugs first, then risks, then clarity. A short list with line references, and a fixed snippet for anything serious.", builtIn: true },
   { slash: "organise", name: "Organise tabs", sub: "Suggests folders. Nothing moves until you say", prompt: "Group my open tabs into a few folders by topic.", builtIn: true, allTabs: true, organise: true },
   { slash: "export", name: "Export tabs", sub: "Your tabs as a list. Stays on this PC", prompt: "", builtIn: true, local: "export" },
 ];

@@ -1,22 +1,46 @@
 // The chat tab's page (Campton, 2026-12-07): the cosmic glass look of the new tab (SpaceField stars,
 // layered matte panels with a lit top edge, no blur), a list of chats on the left sorted like other
-// AI chat apps (Today, Yesterday, Previous 7 days…), the conversation in the middle with Lens's chat
-// box, and, when no AI is connected yet, a few full-screen slides that connect one.
-// Model: lensTabModel.ts (tabs, chat groups), brain.ts (is an AI connected). Plan: docs/plans/dia-parity.md §Chat tab.
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+// AI chat apps (Today, Yesterday, Previous 7 days…) with projects (folders of chats) and Files (kept
+// on this PC), the conversation in the middle with Lens's chat box, and full-screen slides: an intro
+// the first time, and connecting any model or subscription when no AI can answer yet.
+// Model: lensTabModel.ts (tabs, chat groups), chats.ts (projects), chatFiles.ts, brain.ts.
+// Plan: docs/plans/dia-parity.md §Chat tab.
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { ArrowLeft, ArrowRight, Check, ExternalLink, Search, SquarePen } from "lucide-react";
+import {
+  ArrowLeft, ArrowRight, Check, ChevronDown, ChevronRight, Code2, ExternalLink, FileText, Folder, FolderInput, FolderPlus, HardDrive, KeyRound,
+  Layers, Plus, Search, ShieldCheck, SquarePen, Trash2, Upload, X,
+} from "lucide-react";
 import { aiCloudPresets, aiSetSecret, aiStatus, type AiStatus, type KeyedProvider } from "../ai/client";
 import { openExternal } from "../ai/open";
+import { AppsUseLens } from "./AiHookups";
 import type { BrowserAi } from "./api";
 import { brainOf, type Brain } from "./brain";
-import { chatTime, type StoredChat } from "./chats";
+import { sizeOf, type ChatFile } from "./chatFiles";
+import { chatTime, type ChatProject, type StoredChat } from "./chats";
 import { ENGINES, OLLAMA_URL, engineOf, magicPatch, type EngineId } from "./hookups";
 import { LensLogo } from "./LensLogo";
 import { chatGroups } from "./lensTabModel";
+import { FILE_ACCEPT, FILE_MAX, readableFile } from "./ask/mentions";
 import { failText, quiet } from "./oops";
 import { SpaceField } from "./SpaceField";
 import "./chatPage.css";
+
+const INTRO_KEY = "lens.browser.chatIntro.v1";
+const introSeen = () => {
+  try {
+    return localStorage.getItem(INTRO_KEY) === "1";
+  } catch {
+    return true;
+  }
+};
+const markIntroSeen = () => {
+  try {
+    localStorage.setItem(INTRO_KEY, "1");
+  } catch {
+    // Blocked storage: the intro may show again next time.
+  }
+};
 
 /** What the browser's AI can use right now. `status` given (parity) = no live reads. */
 export function useBrain(ai: BrowserAi, status?: AiStatus | null) {
@@ -26,7 +50,7 @@ export function useBrain(ai: BrowserAi, status?: AiStatus | null) {
     if (status !== undefined) return;
     aiStatus().then(setSt).catch(quiet);
     aiCloudPresets()
-      .then((ps) => setKeys((k) => ({ ...k, openai: !!ps.find((p) => p.id === "openai")?.has_key, gemini: !!ps.find((p) => p.id === "gemini")?.has_key })))
+      .then((ps) => setKeys((k) => ({ ...k, ...Object.fromEntries(ps.map((p) => [p.id, !!p.has_key])) })))
       .catch(quiet);
   }, [status]);
   useEffect(() => {
@@ -41,6 +65,8 @@ export function useBrain(ai: BrowserAi, status?: AiStatus | null) {
 
 interface Props {
   chats: StoredChat[];
+  projects: ChatProject[];
+  files: ChatFile[];
   /** The chat this tab shows. */
   activeId: string | null;
   now?: number;
@@ -48,8 +74,19 @@ interface Props {
   onAi(v: BrowserAi): void;
   /** Parity: the AI status to show instead of reading it. */
   status?: AiStatus | null;
+  /** Parity: show the first-time intro (live reads this PC's flag). */
+  intro?: boolean;
   onPick(id: string): void;
-  onNew(): void;
+  /** A new chat; in a project when one is given. */
+  onNew(project?: string): void;
+  /** A new project; `chat` is filed in it straight away. */
+  onNewProject(name: string, chat?: string): void;
+  onFileChat(chatId: string, project: string | null): void;
+  onToggleProject(id: string): void;
+  onRemoveProject(id: string): void;
+  onAttachFile(f: ChatFile): void;
+  onAddFiles(files: { name: string; text: string }[]): void;
+  onRemoveFile(name: string): void;
   /** Settings › AI. */
   onAiSettings(): void;
   away: boolean;
@@ -61,24 +98,81 @@ export function ChatPage(p: Props) {
   const { brain, status, keys, refresh } = useBrain(p.ai, p.status);
   const [find, setFind] = useState("");
   const [later, setLater] = useState(false);
-  const [slides, setSlides] = useState(false);
-  const groups = useMemo(() => chatGroups(p.chats, p.now, find), [p.chats, p.now, find]);
+  const [slides, setSlides] = useState<"intro" | "connect" | null>(null);
+  const [intro, setIntro] = useState(() => p.intro ?? (p.status === undefined ? !introSeen() : false));
+  const [view, setView] = useState<"chats" | "files">("chats");
+  const [naming, setNaming] = useState<string | null>(null);
+  const [moving, setMoving] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const loose = useMemo(() => p.chats.filter((c) => !c.project || !p.projects.some((x) => x.id === c.project)), [p.chats, p.projects]);
+  const groups = useMemo(() => chatGroups(loose, p.now, find), [loose, p.now, find]);
+  const q = find.trim().toLowerCase();
   const needsBrain = !brain.ready && brain.why !== "unknown";
-  const showSlides = slides || (needsBrain && !later);
+  const shown = slides ?? (intro ? "intro" : needsBrain && !later ? "connect" : null);
   const title = p.chats.find((c) => c.id === p.activeId)?.title ?? "New chat";
+  const closeSlides = () => {
+    setSlides(null);
+    setLater(true);
+    setIntro(false);
+    markIntroSeen();
+    refresh();
+  };
+
+  const chatRow = (c: StoredChat, nested = false) => (
+    <div key={c.id} className={`lb-cp-chatrow${nested ? " is-nested" : ""}`}>
+      <button
+        data-weight="light"
+        className={`lb-cp-chat${c.id === p.activeId ? " is-active" : ""}`}
+        aria-current={c.id === p.activeId ? "page" : undefined}
+        onClick={() => p.onPick(c.id)}
+      >
+        <span className="lb-cp-chat-title">{c.title}</span>
+        <span className="lb-cp-chat-time">{chatTime(c.at, p.now)}</span>
+      </button>
+      <button data-weight="light" className="lb-cp-move" aria-label={`Move ${c.title} to a project`} aria-expanded={moving === c.id} onClick={() => setMoving(moving === c.id ? null : c.id)}>
+        <FolderInput size={13} />
+      </button>
+      {moving === c.id ? (
+        <div className="lb-cp-menu" role="menu" aria-label="Move to project" onKeyDown={(e) => { if (e.key === "Escape") setMoving(null); }}>
+          {p.projects.map((x) => (
+            <button key={x.id} data-weight="light" role="menuitem" className={c.project === x.id ? "is-on" : undefined} onClick={() => { p.onFileChat(c.id, x.id); setMoving(null); }}>
+              <Folder size={13} /> {x.name}
+            </button>
+          ))}
+          <button data-weight="light" role="menuitem" onClick={() => { setMoving(null); setNaming(`move:${c.id}`); }}><FolderPlus size={13} /> New project</button>
+          {c.project ? <button data-weight="light" role="menuitem" onClick={() => { p.onFileChat(c.id, null); setMoving(null); }}><X size={13} /> Take out of project</button> : null}
+        </div>
+      ) : null}
+    </div>
+  );
+
+  const addFiles = async (list: FileList | null) => {
+    if (!list?.length) return;
+    const read: { name: string; text: string }[] = [];
+    for (const f of Array.from(list).slice(0, 8)) {
+      if (!readableFile(f.name, f.type)) continue;
+      try {
+        read.push({ name: f.name.slice(0, 80), text: (await f.text()).slice(0, FILE_MAX) });
+      } catch {
+        // A file that can't be read is left out.
+      }
+    }
+    if (read.length) p.onAddFiles(read);
+  };
 
   return (
     <section className={`lb-chatview lb-cp${p.away ? " is-away" : ""}`} aria-label="Lens chat" aria-hidden={p.away || undefined}>
       <SpaceField seed={11} />
-      {showSlides ? (
+      {shown ? (
         <BrainSlides
           ai={p.ai}
           onAi={p.onAi}
           status={status}
           keys={keys}
           brain={brain}
-          onDone={() => { setSlides(false); setLater(true); refresh(); }}
-          onLater={() => { setSlides(false); setLater(true); }}
+          start={shown === "intro" ? "hello" : "how"}
+          onDone={closeSlides}
+          onLater={closeSlides}
           refresh={refresh}
         />
       ) : (
@@ -86,40 +180,103 @@ export function ChatPage(p: Props) {
           <aside className="lb-cp-list" aria-label="Chats">
             <div className="lb-cp-list-head">
               <span className="lb-cp-list-title">Chats</span>
-              <button data-weight="medium" className="lb-cp-new" onClick={p.onNew}><SquarePen size={14} /> New chat</button>
+              <button data-weight="medium" className="lb-cp-new" onClick={() => p.onNew()}><SquarePen size={14} /> New chat</button>
             </div>
             <label className="lb-cp-find">
               <Search size={13} aria-hidden />
-              <input value={find} onChange={(e) => setFind(e.target.value)} placeholder="Search chats" aria-label="Search chats" spellCheck={false} />
+              <input value={find} onChange={(e) => setFind(e.target.value)} placeholder={view === "files" ? "Search files" : "Search chats"} aria-label={view === "files" ? "Search files" : "Search chats"} spellCheck={false} />
             </label>
-            <nav className="lb-cp-groups">
-              {groups.length ? (
-                groups.map((g) => (
+            <div className="lb-cp-nav">
+              <button data-weight="light" className={`lb-cp-navrow${view === "files" ? " is-active" : ""}`} aria-pressed={view === "files"} onClick={() => setView(view === "files" ? "chats" : "files")}>
+                <FileText size={14} /> Files {p.files.length ? <span className="lb-cp-count">{p.files.length}</span> : null}
+              </button>
+              <button data-weight="light" className="lb-cp-navrow" onClick={() => { setView("chats"); setNaming("new"); }}>
+                <FolderPlus size={14} /> New project
+              </button>
+            </div>
+            {naming ? (
+              <form
+                className="lb-cp-naming"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const name = new FormData(e.currentTarget).get("name");
+                  if (typeof name === "string" && name.trim()) p.onNewProject(name, naming.startsWith("move:") ? naming.slice(5) : undefined);
+                  setNaming(null);
+                }}
+              >
+                <Folder size={14} aria-hidden />
+                <input name="name" autoFocus maxLength={40} placeholder="Project name" aria-label="Project name" onKeyDown={(e) => { if (e.key === "Escape") setNaming(null); }} onBlur={(e) => { if (!e.currentTarget.value.trim()) setNaming(null); }} />
+              </form>
+            ) : null}
+
+            {view === "files" ? (
+              <div className="lb-cp-files">
+                <p className="lb-cp-note"><ShieldCheck size={13} aria-hidden /> Files stay on this PC. Lens sends one only with an ask you send, to the AI you picked.</p>
+                <button data-weight="light" className="lb-cp-navrow is-add" onClick={() => fileRef.current?.click()}><Upload size={14} /> Add files</button>
+                <input ref={fileRef} type="file" multiple hidden accept={FILE_ACCEPT} onChange={(e) => { void addFiles(e.target.files); e.target.value = ""; }} />
+                <div className="lb-cp-groups">
+                  {p.files.filter((f) => !q || f.name.toLowerCase().includes(q)).map((f) => (
+                    <div key={f.name} className="lb-cp-chatrow">
+                      <button data-weight="light" className="lb-cp-chat lb-cp-file" onClick={() => p.onAttachFile(f)}>
+                        <FileText size={13} className="lb-cp-file-mark" aria-hidden />
+                        <span className="lb-cp-chat-title">{f.name}</span>
+                        <span className="lb-cp-chat-time">{sizeOf(f.text)}</span>
+                      </button>
+                      <button data-weight="light" className="lb-cp-move" aria-label={`Remove ${f.name}`} onClick={() => p.onRemoveFile(f.name)}><Trash2 size={13} /></button>
+                    </div>
+                  ))}
+                  {p.files.length ? null : <p className="lb-cp-none">Files you add to a chat show here. Pick one to add it to your next ask.</p>}
+                </div>
+              </div>
+            ) : (
+              <nav className="lb-cp-groups">
+                {p.projects.length ? (
+                  <div className="lb-cp-group" role="group" aria-label="Projects">
+                    <div className="lb-cp-group-label">Projects</div>
+                    {p.projects.map((x) => {
+                      const inside = p.chats.filter((c) => c.project === x.id && (!q || c.title.toLowerCase().includes(q)));
+                      const open = x.open || (!!q && inside.length > 0);
+                      return (
+                        <div key={x.id} className="lb-cp-project">
+                          <div className="lb-cp-chatrow">
+                            <button data-weight="light" className="lb-cp-chat lb-cp-folder" aria-expanded={open} onClick={() => p.onToggleProject(x.id)}>
+                              {open ? <ChevronDown size={13} aria-hidden /> : <ChevronRight size={13} aria-hidden />}
+                              <Folder size={14} className="lb-cp-folder-mark" aria-hidden />
+                              <span className="lb-cp-chat-title">{x.name}</span>
+                              <span className="lb-cp-chat-time">{inside.length}</span>
+                            </button>
+                            <button data-weight="light" className="lb-cp-move" aria-label={`New chat in ${x.name}`} onClick={() => p.onNew(x.id)}><Plus size={13} /></button>
+                          </div>
+                          {open ? (
+                            <>
+                              {inside.map((c) => chatRow(c, true))}
+                              {inside.length ? null : (
+                                <p className="lb-cp-none is-nested">
+                                  No chats yet.{" "}
+                                  <button data-weight="light" className="lb-cp-link" onClick={() => p.onRemoveProject(x.id)}>Remove project</button>
+                                </p>
+                              )}
+                            </>
+                          ) : null}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : null}
+                {groups.map((g) => (
                   <div key={g.label} className="lb-cp-group" role="group" aria-label={g.label}>
                     <div className="lb-cp-group-label">{g.label}</div>
-                    {g.chats.map((c) => (
-                      <button
-                        data-weight="light"
-                        key={c.id}
-                        className={`lb-cp-chat${c.id === p.activeId ? " is-active" : ""}`}
-                        aria-current={c.id === p.activeId ? "page" : undefined}
-                        onClick={() => p.onPick(c.id)}
-                      >
-                        <span className="lb-cp-chat-title">{c.title}</span>
-                        <span className="lb-cp-chat-time">{chatTime(c.at, p.now)}</span>
-                      </button>
-                    ))}
+                    {g.chats.map((c) => chatRow(c))}
                   </div>
-                ))
-              ) : (
-                <p className="lb-cp-none">{find ? `No chat matches “${find}”.` : "Your chats with Lens show here."}</p>
-              )}
-            </nav>
+                ))}
+                {groups.length || p.projects.length ? null : <p className="lb-cp-none">{find ? `No chat matches “${find}”.` : "Your chats with Lens show here."}</p>}
+              </nav>
+            )}
           </aside>
           <div className="lb-cp-main">
             <header className="lb-cp-head">
               <span className="lb-cp-title">{title}</span>
-              <button data-weight="light" className={`lb-cp-brain${brain.ready ? "" : " is-off"}`} onClick={() => (brain.ready ? p.onAiSettings() : setSlides(true))}>
+              <button data-weight="light" className={`lb-cp-brain${brain.ready ? "" : " is-off"}`} onClick={() => (brain.ready ? p.onAiSettings() : setSlides("connect"))}>
                 <span className="lb-cp-brain-dot" aria-hidden />
                 {brain.ready ? `${brain.name}${brain.local ? " · on this PC" : ""}` : "Connect an AI"}
               </button>
@@ -132,9 +289,10 @@ export function ChatPage(p: Props) {
   );
 }
 
-// ---- Full-screen slides: connect an AI in three steps.
+// ---- Full-screen slides: what Lens chat is, then connect any model or subscription.
 
-type Step = "hello" | "pick" | "connect" | "done";
+type Step = "hello" | "how" | "connect" | "done";
+type Path = "local" | "key" | "plan";
 
 function BrainSlides(p: {
   ai: BrowserAi;
@@ -142,23 +300,27 @@ function BrainSlides(p: {
   status: AiStatus | null;
   keys: Partial<Record<KeyedProvider, boolean>>;
   brain: Brain;
+  start: "hello" | "how";
   onDone(): void;
   onLater(): void;
   refresh(): void;
 }) {
-  const [step, setStep] = useState<Step>("hello");
-  const [pick, setPick] = useState<EngineId>("local");
+  const [step, setStep] = useState<Step>(p.start);
+  const [path, setPath] = useState<Path>("local");
+  const [pick, setPick] = useState<EngineId>("claude");
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const steps: Step[] = ["hello", "pick", "connect", "done"];
+  const steps: Step[] = ["hello", "how", "connect", "done"];
   const at = steps.indexOf(step);
-  const e = engineOf(pick);
+  const e = engineOf(path === "local" ? "local" : pick);
   const localUp = !!p.status?.providers.some((x) => x.kind === "local" && x.available);
   const hasKey = !!(e.key && p.keys[e.key]);
+  const keyed = ENGINES.filter((x) => x.key);
 
   const use = async () => {
     setError(null);
+    if (path === "plan") return setStep("done");
     setBusy(true);
     try {
       if (e.key && key.trim()) {
@@ -185,45 +347,54 @@ function BrainSlides(p: {
     }
   };
 
+  const ready = p.brain.ready;
   return (
-    <div className="lb-cp-slides" role="dialog" aria-label="Connect an AI to Lens chat">
+    <div className="lb-cp-slides" role="dialog" aria-label="Lens chat">
       <div className="lb-cp-slide" key={step}>
         {step === "hello" ? (
           <>
             <LensLogo size={64} className="lb-cp-hero" />
-            <h1>Chat with Lens</h1>
-            <p className="lb-cp-lead">Ask about the page you're on, compare your tabs, or hand Lens a task.</p>
-            <ul className="lb-cp-points">
-              <li><b>@</b> adds open tabs, a file or your History</li>
-              <li><b>/</b> runs a skill, like Summarise or Compare tabs</li>
-            </ul>
-            <p className="lb-cp-small">First, pick the AI that answers. It takes a minute.</p>
+            <h1>Welcome to Lens chat</h1>
+            <p className="lb-cp-lead">Chats open as tabs, sit in projects, and answer with the AI you choose.</p>
+            <div className="lb-cp-tour">
+              <div className="lb-cp-tour-card"><Layers size={18} /><b>Your pages and tabs</b><span>Ask about the open page. Type @ to add tabs, files or History.</span></div>
+              <div className="lb-cp-tour-card"><Folder size={18} /><b>Projects</b><span>Keep chats about one thing together, on the left.</span></div>
+              <div className="lb-cp-tour-card"><Code2 size={18} /><b>Code</b><span>/code, /fix and /review. Attach code files, save code blocks.</span></div>
+              <div className="lb-cp-tour-card"><ShieldCheck size={18} /><b>Files stay here</b><span>Kept on this PC. Sent only with an ask you send, to your AI.</span></div>
+            </div>
           </>
-        ) : step === "pick" ? (
+        ) : step === "how" ? (
           <>
-            <h1>Who answers?</h1>
-            <p className="lb-cp-lead">Pick one. You can change it any time in Settings › AI.</p>
-            <div className="lb-cp-engines" role="radiogroup" aria-label="AI">
-              {ENGINES.map((x) => (
-                <button
-                  key={x.id}
-                  data-weight="medium"
-                  role="radio"
-                  aria-checked={pick === x.id}
-                  className={`lb-cp-engine${pick === x.id ? " is-on" : ""}`}
-                  onClick={() => { setPick(x.id); setError(null); }}
-                >
-                  <span className="lb-cp-engine-name">{x.name}{x.id === "local" ? <span className="lb-cp-tag">Private</span> : null}</span>
-                  <span className="lb-cp-engine-sub">{x.sub}</span>
+            <h1>How should Lens answer?</h1>
+            <p className="lb-cp-lead">Use a model on this PC, a key from any provider, or the AI plan you already pay for.</p>
+            <div className="lb-cp-paths" role="radiogroup" aria-label="How Lens answers">
+              {([
+                ["local", HardDrive, "On this PC", "Free and private. Pages never leave it.", "Ollama or LM Studio"],
+                ["key", KeyRound, "With a key", "Answers right here, billed by the provider.", "Claude, ChatGPT, Gemini, OpenRouter, Groq, Mistral"],
+                ["plan", Layers, "With your plan", "Claude Desktop uses your tabs on your Claude plan.", "Claude, ChatGPT, Gemini"],
+              ] as const).map(([id, Icon, name, sub, tag]) => (
+                <button key={id} data-weight="medium" role="radio" aria-checked={path === id} className={`lb-cp-engine lb-cp-path${path === id ? " is-on" : ""}`} onClick={() => { setPath(id); setError(null); }}>
+                  <Icon size={20} className="lb-cp-path-mark" aria-hidden />
+                  <span className="lb-cp-engine-name">{name}</span>
+                  <span className="lb-cp-engine-sub">{sub}</span>
+                  <span className="lb-cp-path-tag">{tag}</span>
                 </button>
               ))}
             </div>
           </>
         ) : step === "connect" ? (
-          e.key ? (
+          path === "key" ? (
             <>
-              <h1>Add your {e.keyName}</h1>
-              <p className="lb-cp-lead">{hasKey ? `Your ${e.keyName} is saved. Lens is ready to use ${e.name}.` : "Paste it here. It stays encrypted on this PC."}</p>
+              <h1>Pick a provider</h1>
+              <p className="lb-cp-lead">{hasKey ? `Your ${e.keyName} is saved. Lens is ready to use ${e.name}.` : `Paste your ${e.keyName}. It stays encrypted on this PC.`}</p>
+              <div className="lb-cp-chips" role="radiogroup" aria-label="Provider">
+                {keyed.map((x) => (
+                  <button key={x.id} data-weight="light" role="radio" aria-checked={pick === x.id} className={`lb-cp-start${pick === x.id ? " is-on" : ""}`} onClick={() => { setPick(x.id); setKey(""); setError(null); }}>
+                    {x.name}{x.key && p.keys[x.key] ? <Check size={13} aria-label="key saved" /> : null}
+                  </button>
+                ))}
+              </div>
+              <p className="lb-cp-small">{e.sub}</p>
               {hasKey ? null : (
                 <form className="lb-cp-keyform" onSubmit={(ev) => { ev.preventDefault(); void use(); }}>
                   <input className="lb-input" type="password" autoComplete="off" spellCheck={false} aria-label={e.keyName} placeholder={e.keyName} value={key} onChange={(ev) => setKey(ev.target.value)} autoFocus />
@@ -231,12 +402,17 @@ function BrainSlides(p: {
                 </form>
               )}
             </>
+          ) : path === "plan" ? (
+            <>
+              <h1>Use your AI plan</h1>
+              <p className="lb-cp-lead">Connect Claude Desktop and Claude can read your open page and work in your tabs, on your Claude plan.</p>
+              <div className="lb-cp-plan"><AppsUseLens bare /></div>
+              <p className="lb-cp-small">ChatGPT and Gemini plans: Ask with ChatGPT or Gemini opens their site in a tab, signed in as you. For answers right here, add a key or a model on this PC.</p>
+            </>
           ) : (
             <>
               <h1>{localUp ? "A model is ready" : "Get a model on this PC"}</h1>
-              <p className="lb-cp-lead">
-                {localUp ? "Lens found a model on this PC. Pages never leave it." : "Install Ollama and download a model. Lens finds it on its own."}
-              </p>
+              <p className="lb-cp-lead">{localUp ? "Lens found a model on this PC. Pages never leave it." : "Install Ollama and download a model. Lens finds it on its own."}</p>
               {localUp ? null : (
                 <ol className="lb-cp-points is-steps">
                   <li>Get Ollama and open it</li>
@@ -251,15 +427,15 @@ function BrainSlides(p: {
           <>
             <span className="lb-cp-check" aria-hidden><Check size={26} /></span>
             <h1>You're set</h1>
-            <p className="lb-cp-lead">Lens chat is ready. Try “Summarise this page” or type @ to add a tab.</p>
+            <p className="lb-cp-lead">{path === "plan" ? "Ask Claude Desktop to work in your tabs. Add a key any time for answers right here." : "Lens chat is ready. Try “Summarise this page”, /code, or type @ to add a tab."}</p>
           </>
         )}
         {error ? <p className="lb-cp-error" role="alert">{error}</p> : null}
       </div>
 
       <footer className="lb-cp-slides-foot">
-        {step === "hello" || step === "done" ? (
-          <button data-weight="light" className="lb-btn lb-btn-ghost" onClick={p.onLater}>{step === "done" ? "Close" : "Set up later"}</button>
+        {step === "hello" || step === "done" || (step === "how" && p.start === "how") ? (
+          <button data-weight="light" className="lb-btn lb-btn-ghost" onClick={p.onLater}>{step === "done" ? "Close" : ready ? "Skip" : "Set up later"}</button>
         ) : (
           <button data-weight="light" className="lb-btn lb-btn-ghost" onClick={() => setStep(steps[at - 1])}><ArrowLeft size={14} /> Back</button>
         )}
@@ -267,12 +443,19 @@ function BrainSlides(p: {
           {steps.map((x, i) => <span key={x} className={`lb-cp-dot${i === at ? " is-on" : i < at ? " is-past" : ""}`} />)}
         </span>
         {step === "hello" ? (
-          <button data-weight="heavy" className="lb-btn lb-btn-primary" autoFocus onClick={() => setStep("pick")}>Pick an AI <ArrowRight size={14} /></button>
-        ) : step === "pick" ? (
+          ready ? (
+            <span className="lb-cp-foot-keys">
+              <button data-weight="light" className="lb-btn" onClick={() => setStep("how")}>Change AI</button>
+              <button data-weight="heavy" className="lb-btn lb-btn-primary" autoFocus onClick={p.onDone}>Start chatting <ArrowRight size={14} /></button>
+            </span>
+          ) : (
+            <button data-weight="heavy" className="lb-btn lb-btn-primary" autoFocus onClick={() => setStep("how")}>Connect an AI <ArrowRight size={14} /></button>
+          )
+        ) : step === "how" ? (
           <button data-weight="heavy" className="lb-btn lb-btn-primary" onClick={() => setStep("connect")}>Next <ArrowRight size={14} /></button>
         ) : step === "connect" ? (
-          <button data-weight="heavy" className="lb-btn lb-btn-primary" disabled={busy || (!!e.key && !hasKey && !key.trim())} onClick={() => void use()}>
-            {e.key && !hasKey ? "Save and use" : `Use ${e.name}`}
+          <button data-weight="heavy" className="lb-btn lb-btn-primary" disabled={busy || (path === "key" && !hasKey && !key.trim())} onClick={() => void use()}>
+            {path === "plan" ? "Done" : path === "key" && !hasKey ? "Save and use" : `Use ${e.name}`}
           </button>
         ) : (
           <button data-weight="heavy" className="lb-btn lb-btn-primary" autoFocus onClick={p.onDone}>Start chatting <ArrowRight size={14} /></button>

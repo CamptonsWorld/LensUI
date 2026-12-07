@@ -4,12 +4,13 @@ import {
   ListChecks, RotateCw, Rows3, Search, ShieldAlert, Sparkles,
 } from "lucide-react";
 import { LensLogo } from "./LensLogo";
+import { toast } from "../ui/toastBus";
 import { useAiRequest } from "../ai/client";
 import { MarkdownLite } from "../ai/MarkdownLite";
 import { engineRequest } from "./hookups";
 import { shelfAdd } from "../shelf/contract";
 import { agentAct, agentDescribe, DEFAULT_CAPS, focusPage, historySearch, pageRead, saveTexts, tabActivate, type Capabilities, type Folder, type HistoryEntry, type PageSnapshot, type Tab } from "./api";
-import { stemOf, tabsMarkdown } from "./ask/export";
+import { codeFile, stemOf, tabsMarkdown } from "./ask/export";
 import type { TabProposal } from "./tabAi";
 import { AskComposer, type ComposerSend } from "./ask/AskComposer";
 import { filesContext, historyContext, historyQuery, perTabBudget, tabRef, tabsContext, type MentionRef, type TabRead } from "./ask/mentions";
@@ -80,7 +81,11 @@ const TIMELINE = new Set(["group", "say", "action", "blocked", "flag"]);
 
 /** Ask / agent panel with the run timeline. A goal runs as an agent (gated page actions); a quick
  * ask from the Lens right-click menu just answers about the selection or page. */
-export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, floatOk, onItems, engine, tabs = [], folders = [], onApplyTabPlan }: {
+export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, floatOk, onItems, engine, tabs = [], folders = [], onApplyTabPlan, attach, onAttached }: {
+  /** A file picked from the chat page's Files list, for the next ask. */
+  attach?: { seq: number; name: string; text: string } | null;
+  /** Files read for an ask (the chat page lists them, on this PC). */
+  onAttached?(files: { name: string; text: string }[]): void;
   seed?: AgentSeed;
   quick?: QuickAsk | null;
   onAwaiting?(n: number): void;
@@ -515,7 +520,7 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
       case "answer":
         return (
           <div className="lb-msg lb-msg-answer">
-            <div className="lb-answer-text"><MarkdownLite text={it.text} onCopy={(t) => void navigator.clipboard?.writeText(t).catch(oops("copy that"))} onOpenLink={onOpenUrl} /></div>
+            <div className="lb-answer-text"><MarkdownLite text={it.text} onCopy={(t) => void navigator.clipboard?.writeText(t).catch(oops("copy that"))} onOpenLink={onOpenUrl} onSave={saveCode} /></div>
             {it.provider === NOTE ? null : <div className="lb-answer-actions">
               <button data-weight="light" className="lb-chip" onClick={() => navigator.clipboard?.writeText(it.text).catch(oops("copy that"))}><Copy size={12} /> Copy <Key k="C" /></button>
               <button data-weight="light" className="lb-chip" onClick={() => void shelfAdd({ kind: "answer", title: it.text.slice(0, 60), text: it.text }).catch(oops("add that to the Shelf"))}><BookmarkPlus size={12} /> Add to Shelf <Key k="S" /></button>
@@ -676,6 +681,8 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
 
       <AskComposer
         boxed
+        attach={attach}
+        onAttached={onAttached}
         extra={<TaskCan caps={caps} onChange={setCaps} />}
         tabs={tabs}
         activeTab={acting?.tabId ? tabs.find((x) => x.id === acting.tabId) ?? null : null}
@@ -729,6 +736,12 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
 }
 
 /** Saves an answer into Downloads as a Markdown file (listed with the downloads). */
+/** A code block saved into Downloads, named and typed by its language (codeFile in ask/export.ts). */
+function saveCode(lang: string, text: string) {
+  const f = codeFile(lang, text);
+  void saveTexts(f.stem, "", [[f.ext, text]]).then(() => toast.success(`Saved ${f.stem}.${f.ext} to Downloads`)).catch(oops("save that code"));
+}
+
 function SaveChip({ text }: { text: string }) {
   const [saved, setSaved] = useState(false);
   return (

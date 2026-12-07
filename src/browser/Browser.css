@@ -1788,3 +1788,5 @@
 .lb-run-extras .lb-run-controls {
   margin: 0;
 }
+/* The floating pane's keep-open key, first in its top row where the pointer lands (Sidebar.tsx). */
+.lb-side-top > .lb-keep-open.is-lead { flex: none; color: var(--lens-fg-strong, var(--lens-fg)); background: var(--lens-bg-hover); }

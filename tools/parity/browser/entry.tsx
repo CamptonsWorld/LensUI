@@ -474,8 +474,27 @@ const scenes: Record<string, BrowserInitial> = {
   "sidebar-plan": { view: withState({ tabs: manyTabs }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, proposal: planSeed },
   "sidebar-stack-plan": { view: withSidebar({ mode: "stack" }, { tabs: manyTabs }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, proposal: planSeed },
   // The chat tab (ChatPage.tsx, 2026-12-07): a chat open as a tab, list on the left, Lens's chat box.
-  "chat-tab": { view, panel: "ask", chats: [...chats, { id: "c6", title: "Flights to Porto", at: NOW - 86_400_000 }, { id: "c7", title: "Compare standing desks", at: NOW - 9 * 86_400_000 }], chatView: "c-new", mockPage: <MockPage />, now: NOW, aiStatus: aiStatusMock, agent: { items: [], startedAt: NOW, actions: 0, running: false } },
+  "chat-tab": {
+    view,
+    panel: "ask",
+    chats: [
+      ...chats,
+      { id: "c6", title: "Flights to Porto", at: NOW - 86_400_000 },
+      { id: "c7", title: "Compare standing desks", at: NOW - 9 * 86_400_000 },
+      { id: "p1a", title: "Launch film storyboard", at: NOW - 3 * 3_600_000, project: "p1" },
+      { id: "p1b", title: "Press kit copy", at: NOW - 26 * 3_600_000, project: "p1" },
+      { id: "p1c", title: "Fix the dock flicker", at: NOW - 4 * 86_400_000, project: "p1" },
+      { id: "p2a", title: "Tile quotes", at: NOW - 5 * 86_400_000, project: "p2" },
+    ],
+    chatProjects: [{ id: "p1", name: "Lens launch", open: true }, { id: "p2", name: "Kitchen remodel" }],
+    chatFiles: [
+      { name: "storyboard.md", text: "# Launch film\n".repeat(200), at: NOW },
+      { name: "dock.rs", text: "fn main() {}\n".repeat(800), at: NOW - 3_600_000 },
+      { name: "quotes.csv", text: "a,b\n".repeat(90), at: NOW - 86_400_000 },
+    ],
+    chatView: "c-new", mockPage: <MockPage />, now: NOW, aiStatus: aiStatusMock, agent: { items: [], startedAt: NOW, actions: 0, running: false } },
   // No AI connected yet: the chat tab opens on the slides.
+  "chat-intro": { view, panel: "ask", chats, chatView: "c-new", chatIntro: true, mockPage: <MockPage />, now: NOW, aiStatus: aiStatusMock, agent: { items: [], startedAt: NOW, actions: 0, running: false } },
   "chat-slides": { view, panel: "ask", chats: [], chatView: "c-new", mockPage: <MockPage />, now: NOW, aiStatus: { ...aiStatusMock, active: "off" }, agent: { items: [], startedAt: NOW, actions: 0, running: false } },
   "sidebar-right": { view: withSidebar({ side: "right", width: 300 }), panel: "ask", chats, mockPage: <MockPage />, now: NOW, agent: { items: [], startedAt: NOW, actions: 0, running: false } },
   // ---- Tab tools (docs/plans/tab-tools.md): picked tabs, the fuller tab menu, Read aloud ----

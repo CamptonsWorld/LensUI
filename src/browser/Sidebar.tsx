@@ -458,7 +458,10 @@ export function Sidebar(props: Props) {
     <nav className="lb-side is-home" aria-label="Tabs and spaces">
       <div className={`lb-side-top${top ? " has-keys" : ""}`} data-tauri-drag-region>
         {top?.lightsStart ? props.corner : null}
-        {top ? hideKey("") : null}
+        {/* Floating on hover, the keep-open key takes the spot the pointer lands on (where Show sidebar
+            was) and your menu steps aside; once docked, the key goes back to its usual seat
+            (2026-12-07, Campton). */}
+        {top || props.peeking ? hideKey(top ? "" : " is-lead") : null}
         <div className={`lb-hspace-wrap${top && !youBadge && s.spaces.length < 2 && props.showFoot !== false ? " is-gone" : ""}`}>
           {/* Your picture (2026-12-05, Campton): it opens the You menu, which holds your spaces and
               what the pane's foot used to (start page, library, store, settings). The Lens mark
@@ -538,6 +541,8 @@ export function Sidebar(props: Props) {
         </div>
         {top ? (
           <span className="lb-side-keys lb-push">{top.keys}</span>
+        ) : props.peeking ? (
+          <span className="lb-push" />
         ) : (
           hideKey(" lb-push")
         )}

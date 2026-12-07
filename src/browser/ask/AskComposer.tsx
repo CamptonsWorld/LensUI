@@ -38,6 +38,10 @@ export function AskComposer(p: {
   onRemoveSkill(slash: string): void;
   onAddNote(text: string): void;
   onRemoveNote(id: string): void;
+  /** Files read for an ask, so the chat page's Files list keeps them (this PC only). */
+  onAttached?(files: { name: string; text: string }[]): void;
+  /** A file picked from the Files list to go with the next ask (`seq` changes each pick). */
+  attach?: { seq: number; name: string; text: string } | null;
   /** Lens's chat box (the chat tab): chips, words and keys in one panel. */
   boxed?: boolean;
   /** Drawn with the keys, before Send (the chat tab's "This task can"). */
@@ -59,6 +63,7 @@ export function AskComposer(p: {
   const attach = async (list: FileList | null) => {
     if (!list?.length) return;
     const skipped: string[] = [];
+    const read: { name: string; text: string }[] = [];
     for (const f of Array.from(list).slice(0, 4)) {
       if (!readableFile(f.name, f.type)) {
         skipped.push(f.name);
@@ -67,13 +72,24 @@ export function AskComposer(p: {
       try {
         const text = (await f.text()).slice(0, FILE_MAX);
         setRefs((r) => addRef(r, { kind: "file", name: f.name.slice(0, 80), text }));
+        read.push({ name: f.name.slice(0, 80), text });
       } catch {
         skipped.push(f.name);
       }
     }
-    setFileNote(skipped.length ? `Lens can read .txt, .md, .csv, .json and .html files. Left out: ${skipped.join(", ")}.` : "");
+    if (read.length) p.onAttached?.(read);
+    setFileNote(skipped.length ? `Lens can read text and code files (.txt, .md, .csv, .json, .html, .py, .ts and more). Left out: ${skipped.join(", ")}.` : "");
     focus();
   };
+  const lastAttach = useRef(0);
+  useEffect(() => {
+    const a = p.attach;
+    if (!a || a.seq === lastAttach.current) return;
+    lastAttach.current = a.seq;
+    setRefs((r) => addRef(r, { kind: "file", name: a.name, text: a.text }));
+    focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.attach]);
 
   const active = p.activeTab && /^https?:/i.test(p.activeTab.url) ? p.activeTab : null;
   const pageOn = page && !!active && !refs.some((r) => r.kind === "tab" && r.id === active.id);
@@ -351,7 +367,7 @@ export function AskComposer(p: {
         }}
       >
         <button data-weight="medium" type="button" className="lb-icon-btn" aria-label="Add tabs or history" onClick={openAt}><AtSign size={16} /></button>
-        <button data-weight="medium" type="button" className="lb-icon-btn" aria-label="Attach a text file" onClick={() => fileRef.current?.click()}><Paperclip size={16} /></button>
+        <button data-weight="medium" type="button" className="lb-icon-btn" aria-label="Attach a text or code file" onClick={() => fileRef.current?.click()}><Paperclip size={16} /></button>
         <input ref={fileRef} type="file" multiple hidden className="lb-ask-file" accept={FILE_ACCEPT} onChange={(e) => { void attach(e.target.files); e.target.value = ""; }} />
         {p.boxed ? chipsEl : null}
         <button data-weight="medium" type="button" className="lb-icon-btn" aria-label="Skills" onClick={() => { setInput("/"); setPicker({ kind: "slash", query: "" }); focus(); }}><BookText size={16} /></button>
