@@ -2185,6 +2185,12 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               tabs={s ? s.tabs.filter((x) => x.spaceId === s.activeSpace && !x.archivedMs) : []}
               folders={s ? s.folders.filter((f) => f.spaceId === s.activeSpace) : []}
               onApplyTabPlan={(p) => applyPlan(p)}
+              onTask={() => {
+                // Watch it work: the page comes forward; OK cards float over it, the chat waits in its tab.
+                if (!front) return;
+                setChatView(null);
+                flash("Lens is working on this page. Your chat waits in its tab.");
+              }}
             />
           </div>
         );
