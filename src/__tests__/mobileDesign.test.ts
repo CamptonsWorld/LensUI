@@ -15,6 +15,12 @@ const rules = [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}
 const squash = (s: string) => s.replace(/\s+/g, "");
 
 describe("Lens Mobile design parity", () => {
+  test("the page stays ASCII (mobile::tests in Rust checks the same)", () => {
+    for (const f of ["index.html", "mobile.css", "mobile.js"]) {
+      expect({ f, ascii: /^[\x00-\x7f]*$/.test(readFileSync(join(root, "src-tauri/src/mobile/page", f), "utf8")) }).toEqual({ f, ascii: true });
+    }
+  });
+
   test("the Lens mark is the hero master art, as vector", () => {
     const m = /--lens-mark:\s*url\("data:image\/svg\+xml;base64,([A-Za-z0-9+/=]+)"\)/.exec(css);
     expect(m).not.toBeNull();
