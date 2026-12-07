@@ -452,12 +452,16 @@ function browser(ex) {
     },
     // Starts a chat from the sidebar's new-chat button, types the ask, then Lens is at work in the middle.
     chat: async (g) => {
+      // The chats sit low in the sidebar: scroll its own list (never the page) so they're in view first.
+      const chats = await find(".lb-hchats", g), sc = chats?.closest(".lb-scroll");
+      if (sc) { const over = chats.getBoundingClientRect().bottom - sc.getBoundingClientRect().bottom + 8; if (over > 0) sc.scrollTo({ top: sc.scrollTop + over, behavior: reducedMotion() ? "auto" : "smooth" }); }
       aim([".lb-hchats .lb-hlabel"]);
       if (!(await hold(1600, g))) return;
       const pen = await find('[aria-label="New chat with Lens"]', g);
       pen?.click();
-      const box = await find(".lb-chatview .lb-compose input", g);
-      aim([".lb-chatview .lb-chatview-col"]);
+      // The chat view's text field (the compose row also holds a hidden file input) and its main column.
+      const box = await find('.lb-chatview .lb-compose input:not([type="file"])', g);
+      aim([".lb-chatview .lb-cp-main"]);
       await type(box, DEMO_ASK, g);
       if (!(await hold(700, g))) return;
       state = "chat"; win()?.__lensDemo?.step("chat");

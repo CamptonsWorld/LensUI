@@ -338,11 +338,11 @@ async function waitDesk(page, sel = "#lab-desk") {
   const expect = (ok, label, detail = "") => { if (!ok) problems.push(`interaction: ${label}${detail ? ` ${detail}` : ""}`); done.push(label); };
   const D = (f, arg) => page.evaluate(f, arg);
   await page.goto(base + "index.html");
-  // Light and dark: with no saved choice the site follows the system; the header switch flips it and
+  // Light and dark: with no saved choice the site opens dark whatever the system says; the header switch flips it and
   // light really renders light.
   const lum = () => D(() => { const m = getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g).map(Number); return (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / 255; });
   await page.emulateMedia({ colorScheme: "light" }); await page.reload(); await page.waitForSelector(".mode-switch");
-  expect((await D(() => document.documentElement.dataset.scheme)) === "light" && (await lum()) > 0.8, "a light system gets the light site", String(await lum()));
+  expect((await D(() => document.documentElement.dataset.scheme)) === "dark" && (await lum()) < 0.2, "a light system still opens on the dark site (dark is the default)", String(await lum()));
   await page.emulateMedia({ colorScheme: "dark" }); await page.reload(); await page.waitForSelector(".mode-switch");
   expect((await D(() => document.documentElement.dataset.scheme)) === "dark" && (await lum()) < 0.2, "a dark system gets the dark site");
   await page.click(".mode-switch"); await page.waitForTimeout(250);
@@ -358,8 +358,8 @@ async function waitDesk(page, sel = "#lab-desk") {
   // The big hero demo desk is off for now; the page opens on the Dock widget, then the features in order.
   expect(!(await page.$("#desk-host, #stage, #sc-tabs")), "the hero demo desk is hidden");
   const order = await D(() => [...document.querySelectorAll("main > section[id]")].map((x) => x.id).join(","));
-  if (MAGIC_MOUSE_SECTION) expect(/f-dock,f-browser,(as-it-ships,)?f-magic,f-mobile,themes,byo,apps,overlays/.test(order), "the page runs Dock widget, Lens Browser, Magic Mouse, Lens Mobile, Themes, Agentic desktop, Lens Apps, then the rest", order);
-  else expect(/f-dock,f-browser,(as-it-ships,)?f-mobile,themes,byo,apps,overlays/.test(order) && !/f-magic/.test(order), "the page runs Dock widget, Lens Browser, Lens Mobile, Themes, Agentic desktop, Lens Apps, then the rest (Magic Mouse is off for now)", order);
+  if (MAGIC_MOUSE_SECTION) expect(/f-dock,f-browser,f-magic,f-mobile,themes,byo,apps,overlays/.test(order), "the page runs Dock widget, Lens Browser, Magic Mouse, Lens Mobile, Themes, Agentic desktop, Lens Apps, then the rest", order);
+  else expect(/f-dock,f-browser,f-mobile,themes,byo,apps,overlays/.test(order) && !/f-magic/.test(order), "the page runs Dock widget, Lens Browser, Lens Mobile, Themes, Agentic desktop, Lens Apps, then the rest (Magic Mouse is off for now)", order);
   // Header: no shift on scroll, Download appears once the hero's scrolls away.
   const h0 = await page.$eval("#bar", (b) => b.offsetHeight);
   await page.evaluate(() => scrollTo(0, 1400)); await page.waitForTimeout(400);
