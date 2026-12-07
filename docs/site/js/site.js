@@ -49,7 +49,7 @@ export function packVars(p) {
 const PACK_KEYS = ["--pack-bg", "--pack-card", "--pack-sunk", "--pack-hue", "--pack-link", "--fg-2", "--fg-3"];
 function apply() {
   const sys = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
-  const mode = prefs.mode || "auto"; // follows Windows/macOS light or dark until the visitor picks one
+  const mode = prefs.mode || "dark"; // dark until the visitor picks light (Campton, 2026-12-07); a saved "auto" still follows the system
   PACK_KEYS.forEach((k) => root.style.removeProperty(k));
   let scheme = mode === "auto" ? sys : mode;
   if (prefs.accent === "pack" && prefs.pack) {

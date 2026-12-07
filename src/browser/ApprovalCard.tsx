@@ -101,8 +101,9 @@ export function TaskCan({ caps, onChange, open: openInit = false }: { caps: Capa
           {caps.payments ? " · asks before paying" : ""}
         </span>
       </button>
-      {open
-        ? CAP_ROWS.map((r) => {
+      {open ? (
+        <div className="lb-can-rows">
+          {CAP_ROWS.map((r) => {
             if (r.key === "payments") return <PaymentsRow key={r.key} on={caps.payments} onChange={(v) => onChange({ ...caps, payments: v })} />;
             const fixed = r.key === "logins";
             const on = fixed ? false : !!caps[r.key as keyof Capabilities];
@@ -114,8 +115,9 @@ export function TaskCan({ caps, onChange, open: openInit = false }: { caps: Capa
                 {r.note ? <span className={`lb-mono lb-push ${fixed ? "lb-never" : "lb-dim"}`}>{r.note}</span> : null}
               </label>
             );
-          })
-        : null}
+          })}
+        </div>
+      ) : null}
     </section>
   );
 }

@@ -44,6 +44,9 @@ export interface Tab {
   customTitle?: string | null;
   /** The tab's volume in percent, 0–300 (missing = 100). */
   volume?: number;
+  /** A pinned tab's own page: closing it puts the tab away here, asleep and still pinned. */
+  pinUrl?: string | null;
+  pinTitle?: string | null;
 }
 
 export interface Bookmark {
@@ -102,7 +105,7 @@ export interface ReaderPrefs {
 export const DEFAULT_READER: ReaderPrefs = { size: 18, width: "medium", face: "serif" };
 
 export interface SidebarPrefs {
-  /** 200–380 px, full mode only. */
+  /** 200–440 px, full mode only (drag the pane edge or use the slider). */
   width: number;
   /** Full list, or a narrow stack of icons. */
   mode: "full" | "stack";
@@ -117,7 +120,7 @@ export interface SidebarPrefs {
 }
 
 export const DEFAULT_SIDEBAR: SidebarPrefs = { width: 272, mode: "full", side: "left", group: "time", showChats: true, showMedia: true, showSpaces: true, home: false };
-export const SIDEBAR_WIDTH = { min: 200, max: 380 } as const;
+export const SIDEBAR_WIDTH = { min: 200, max: 440 } as const;
 
 export interface BrowserAi {
   enabled: boolean;
@@ -284,6 +287,8 @@ export interface Split {
   left: string;
   right: string;
   ratio: number;
+  /** The third and fourth tabs of a split (up to four on one page). */
+  more?: string[];
 }
 
 export interface BrowserState {
@@ -645,7 +650,7 @@ export const focusPage = () => invoke<void>("browser_focus_page");
 export const SLEEP_SAVING_MB = 80;
 
 // ---- Split view, ads and trackers, favicons, privacy ----
-export const split = (action: "with" | "close" | "swap" | "ratio", o: { tab?: string; other?: string; ratio?: number } = {}) =>
+export const split = (action: "with" | "add" | "leave" | "close" | "swap" | "ratio", o: { tab?: string; other?: string; ratio?: number } = {}) =>
   invoke<BrowserView>("browser_split", { action, tab: o.tab ?? null, other: o.other ?? null, ratio: o.ratio ?? null });
 export interface Shield { on: boolean; site: string; allowed: boolean; blocked: number }
 export const shield = (tab?: string) => invoke<Shield>("browser_shield", { tab: tab ?? null });

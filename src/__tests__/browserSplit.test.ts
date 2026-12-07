@@ -67,3 +67,28 @@ describe("import preview line", () => {
     expect(spacesLine({ bookmarks: 0, history: 0, openTabs: 0, pinnedTabs: 0, spaces: 0, notes: [] })).toBe("0 spaces");
   });
 });
+
+describe("split view with up to four tabs (2026-12-07, Campton: several tabs on one page)", () => {
+  const { members, splitTiles, SPLIT_MAX_TABS } = require("../browser/split");
+  const area = { x: 0, y: 0, w: 1000, h: 600 };
+  test("members lists left, right, then the extras", () => {
+    expect(members({ left: "a", right: "b", ratio: 0.5 })).toEqual(["a", "b"]);
+    expect(members({ left: "a", right: "b", ratio: 0.5, more: ["c", "d"] })).toEqual(["a", "b", "c", "d"]);
+    expect(SPLIT_MAX_TABS).toBe(4);
+  });
+  test("three tabs: one on the left, two stacked on the right; four: a grid; none overlap", () => {
+    for (const n of [2, 3, 4]) {
+      const tiles = splitTiles(area, 0.5, n);
+      expect(tiles.length).toBe(n);
+      for (const a of tiles) for (const b of tiles) {
+        if (a === b) continue;
+        const overlap = a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+        expect(overlap).toBe(false);
+      }
+    }
+    const [l, rt, rb] = splitTiles(area, 0.5, 3);
+    expect(l.h).toBe(600);
+    expect(rt.x).toBe(rb.x);
+    expect(rb.y).toBeGreaterThan(rt.y);
+  });
+});

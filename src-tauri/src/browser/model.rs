@@ -91,6 +91,13 @@ pub struct Tab {
     /// The tab's volume in percent, 0–300 (over 100 boosts quiet pages). 100 leaves the page alone.
     #[serde(default = "full_volume")]
     pub volume: u16,
+    /// A pinned tab's own page: closing the tab puts it away to this page (asleep, still pinned)
+    /// instead of removing it, so it comes back every time, like a bookmark. None for unpinned tabs.
+    #[serde(default)]
+    pub pin_url: Option<String>,
+    /// The title that goes with `pin_url`.
+    #[serde(default)]
+    pub pin_title: Option<String>,
 }
 
 fn one() -> f64 {
@@ -224,6 +231,8 @@ pub struct LayoutPrefs {
     pub badge: String,
     /// The words beside the picture: "space" (default), "name" or "none".
     pub badge_label: String,
+    /// Pinned tabs with side tabs and a tab row: "row" (icons at the start of the row) or "pane".
+    pub pins: String,
     pub advanced: bool,
 }
 
@@ -246,6 +255,7 @@ impl Default for LayoutPrefs {
             show_foot: false,
             badge: "you".into(),
             badge_label: "space".into(),
+            pins: "row".into(),
             advanced: false,
         }
     }
@@ -277,6 +287,8 @@ pub struct NewTabPrefs {
     pub note_tint: String,
     /// A faint field of stars behind the page that leans with the pointer.
     pub space: bool,
+    /// The page takes on today's weather (src/browser/newTabPrefs.ts weatherMood).
+    pub weather_look: bool,
 }
 
 pub const NEWTAB_SECTIONS: [&str; 7] = ["mark", "search", "used", "closed", "clock", "note", "widgets"];
@@ -299,6 +311,7 @@ impl Default for NewTabPrefs {
             clock_weather: true,
             note_tint: "plain".into(),
             space: true,
+            weather_look: true,
         }
     }
 }
@@ -631,7 +644,8 @@ pub struct BrowserState {
     pub splits: Vec<Split>,
 }
 
-/// Two tabs side by side. `left` takes `ratio` of the width.
+/// Tabs side by side: two, or up to four on one page (2026-12-06, Campton). `left` takes `ratio`
+/// of the width; `more` holds the third and fourth tabs (see `split_tiles`).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Split {
@@ -639,6 +653,23 @@ pub struct Split {
     pub right: String,
     #[serde(default = "half")]
     pub ratio: f64,
+    #[serde(default)]
+    pub more: Vec<String>,
+}
+
+/// The most tabs one split shows.
+pub const SPLIT_MAX_TABS: usize = 4;
+
+impl Split {
+    /// Every tab in the split, in reading order: left, right, then the extras.
+    pub fn members(&self) -> Vec<&String> {
+        let mut v = vec![&self.left, &self.right];
+        v.extend(self.more.iter());
+        v
+    }
+    pub fn has(&self, tab: &str) -> bool {
+        self.left == tab || self.right == tab || self.more.iter().any(|m| m == tab)
+    }
 }
 
 fn half() -> f64 {
@@ -653,6 +684,31 @@ pub const SPLIT_GAP: f64 = 6.0;
 /// Where the two pages of a split go inside the content rectangle `(x, y, w, h)`.
 /// Edges are rounded to whole logical pixels so the two pages never overlap or leave a seam
 /// wider than the gap at any DPI.
+/// Where `n` tabs (2–4) of a split go: two side by side; three with the first on the left and two
+/// stacked on the right; four in a grid (left column: first and third, right column: second and
+/// fourth). The column edge follows `ratio`, rows split evenly, with the same gap everywhere.
+pub fn split_tiles(x: f64, y: f64, w: f64, h: f64, ratio: f64, n: usize) -> Vec<(f64, f64, f64, f64)> {
+    let (l, r) = split_rects(x, y, w, h, ratio);
+    let stack = |(cx, cy, cw, ch): (f64, f64, f64, f64)| {
+        let th = ((ch - SPLIT_GAP).max(2.0) / 2.0).round().max(1.0);
+        let by = (cy + th + SPLIT_GAP).round();
+        ((cx, cy, cw, th), (cx, by, cw, (cy + ch - by).max(1.0)))
+    };
+    match n {
+        0 | 1 => vec![(x, y, w.max(1.0), h.max(1.0))],
+        2 => vec![l, r],
+        3 => {
+            let (rt, rb) = stack(r);
+            vec![l, rt, rb]
+        }
+        _ => {
+            let (lt, lb) = stack(l);
+            let (rt, rb) = stack(r);
+            vec![lt, rt, lb, rb]
+        }
+    }
+}
+
 pub fn split_rects(x: f64, y: f64, w: f64, h: f64, ratio: f64) -> ((f64, f64, f64, f64), (f64, f64, f64, f64)) {
     let ratio = if ratio.is_finite() { ratio.clamp(SPLIT_MIN, SPLIT_MAX) } else { 0.5 };
     let usable = (w - SPLIT_GAP).max(2.0);
@@ -993,7 +1049,7 @@ impl BrowserState {
                 continue;
             }
             let from = t.space_id.clone();
-            self.unsplit(id);
+            self.leave_split(id);
             let order = self.tabs.iter().filter(|t| t.space_id == space).map(|t| t.order).max().unwrap_or(-1) + 1;
             if let Some(t) = self.tab_mut(id) {
                 t.space_id = space.to_string();
@@ -1102,6 +1158,8 @@ impl BrowserState {
             archived_ms: None,
             busy: false,
             custom_title: None,
+            pin_url: None,
+            pin_title: None,
             volume: 100,
         });
         self.active_space = space;
@@ -1177,13 +1235,59 @@ impl BrowserState {
     /// Closes a tab; returns the tab that should become active (most recently used in the space).
     pub fn close_tab(&mut self, id: &str) -> Option<String> {
         let Some(tab) = self.tab(id).cloned() else { return self.active_tab.clone() };
+        // A pinned tab is put away, not removed: it stays in its place, asleep, back on its own page.
+        if tab.pinned {
+            return self.put_away(id);
+        }
         // Closing one side of a split leaves the other side open, and it takes over.
         let partner = self.split_partner(id);
-        self.unsplit(id);
+        self.leave_split(id);
         self.tabs.retain(|t| t.id != id);
         self.remember_closed(tab.clone(), 0);
         if self.active_tab.as_deref() == Some(id) {
             self.active_tab = partner.filter(|p| self.tab(p).is_some()).or_else(|| self.most_recent_in(&tab.space_id));
+        }
+        self.active_tab.clone()
+    }
+
+    /// Pins or unpins a tab. Pinning remembers the page it is on as the tab's own page.
+    pub fn set_pinned(&mut self, id: &str, on: bool) -> Result<(), String> {
+        let t = self.tab_mut(id).ok_or("Unknown tab.")?;
+        t.pinned = on;
+        if on {
+            if t.pin_url.is_none() {
+                t.pin_url = Some(t.url.clone());
+                t.pin_title = Some(t.title.clone());
+            }
+        } else {
+            t.pin_url = None;
+            t.pin_title = None;
+        }
+        Ok(())
+    }
+
+    /// A pinned tab closed: asleep, back on its own page, still pinned. The open tab moves on to
+    /// the most recent other tab in its space. Returns the open tab.
+    pub fn put_away(&mut self, id: &str) -> Option<String> {
+        let partner = self.split_partner(id);
+        self.leave_split(id);
+        let Some(t) = self.tab_mut(id) else { return self.active_tab.clone() };
+        let space = t.space_id.clone();
+        t.life = TabLife::Sleeping;
+        t.badge = None;
+        t.busy = false;
+        t.audible = false;
+        if let Some(u) = t.pin_url.clone() {
+            if u != t.url {
+                t.url = u;
+                t.title = t.pin_title.clone().unwrap_or_default();
+                t.scroll_y = 0.0;
+            }
+        }
+        if self.active_tab.as_deref() == Some(id) {
+            self.active_tab = partner.filter(|p| self.tab(p).is_some()).or_else(|| {
+                self.tabs.iter().filter(|x| x.space_id == space && x.archived_ms.is_none() && x.id != id).max_by_key(|x| x.last_active_ms).map(|x| x.id.clone())
+            });
         }
         self.active_tab.clone()
     }
@@ -1383,12 +1487,12 @@ impl BrowserState {
         let s = &self.settings;
         let active = self.active_tab.as_deref();
         // The other side of the active split is on screen too.
-        let beside = active.and_then(|a| self.split_partner(a));
+        let beside: Vec<String> = active.map(|a| self.split_mates(a)).unwrap_or_default();
         let idle_ms = u64::from(s.sleep_after_min) * 60_000;
         let mut live: Vec<&Tab> = self
             .tabs
             .iter()
-            .filter(|t| t.life == TabLife::Live && Some(t.id.as_str()) != active && Some(&t.id) != beside.as_ref() && !(t.audible && !t.muted) && !t.busy)
+            .filter(|t| t.life == TabLife::Live && Some(t.id.as_str()) != active && !beside.contains(&t.id) && !(t.audible && !t.muted) && !t.busy)
             .collect();
         live.sort_by_key(|t| std::cmp::Reverse(t.last_active_ms));
         let mut out: Vec<String> = vec![];
@@ -1446,6 +1550,8 @@ impl BrowserState {
             archived_ms: None,
             busy: false,
             custom_title: None,
+            pin_url: pinned.then(|| url.to_string()),
+            pin_title: pinned.then(|| clip(title, MAX_TITLE)),
             volume: 100,
         });
         Some(id)
@@ -1514,12 +1620,54 @@ impl BrowserState {
 
     /// The split a tab is part of.
     pub fn split_of(&self, tab: &str) -> Option<&Split> {
-        self.splits.iter().find(|s| s.left == tab || s.right == tab)
+        self.splits.iter().find(|s| s.has(tab))
     }
 
-    /// The other tab of a split.
+    /// Another tab of a split (the first one that isn't `tab`).
     pub fn split_partner(&self, tab: &str) -> Option<String> {
-        self.split_of(tab).map(|s| if s.left == tab { s.right.clone() } else { s.left.clone() })
+        self.split_mates(tab).into_iter().next()
+    }
+
+    /// Every other tab on screen with `tab` in its split.
+    pub fn split_mates(&self, tab: &str) -> Vec<String> {
+        self.split_of(tab).map(|s| s.members().into_iter().filter(|m| *m != tab).cloned().collect()).unwrap_or_default()
+    }
+
+    /// Adds `other` to the split `tab` is in (or makes a two-tab split), up to four tabs on one page.
+    pub fn split_add(&mut self, tab: &str, other: &str) -> Result<(), String> {
+        let Some(i) = self.splits.iter().position(|s| s.has(tab)) else { return self.split_with(tab, other) };
+        if self.splits[i].has(other) {
+            return Ok(());
+        }
+        if self.splits[i].members().len() >= SPLIT_MAX_TABS {
+            return Err(format!("A split shows up to {SPLIT_MAX_TABS} tabs."));
+        }
+        let (Some(a), Some(b)) = (self.tab(tab), self.tab(other)) else { return Err("That tab is closed.".into()) };
+        if a.space_id != b.space_id {
+            return Err("Both tabs need to be in the same space.".into());
+        }
+        if b.archived_ms.is_some() {
+            return Err("That tab is archived.".into());
+        }
+        self.leave_split(other);
+        let i = self.splits.iter().position(|s| s.has(tab)).ok_or("That split closed.")?;
+        self.splits[i].more.push(other.to_string());
+        Ok(())
+    }
+
+    /// Takes one tab out of its split; the rest stay together while two or more are left.
+    pub fn leave_split(&mut self, tab: &str) -> bool {
+        let Some(i) = self.splits.iter().position(|s| s.has(tab)) else { return false };
+        let sp = &mut self.splits[i];
+        let rest: Vec<String> = sp.members().into_iter().filter(|m| *m != tab).cloned().collect();
+        if rest.len() < 2 {
+            self.splits.remove(i);
+        } else {
+            sp.left = rest[0].clone();
+            sp.right = rest[1].clone();
+            sp.more = rest[2..].to_vec();
+        }
+        true
     }
 
     /// Puts `right` beside `left`. Both must be open tabs in the same space; either one leaves
@@ -1535,19 +1683,21 @@ impl BrowserState {
         if a.archived_ms.is_some() || b.archived_ms.is_some() {
             return Err("That tab is archived.".into());
         }
-        self.splits.retain(|s| s.left != left && s.right != left && s.left != right && s.right != right);
-        self.splits.push(Split { left: left.into(), right: right.into(), ratio: 0.5 });
+        self.leave_split(left);
+        self.leave_split(right);
+        self.splits.push(Split { left: left.into(), right: right.into(), ratio: 0.5, more: vec![] });
         Ok(())
     }
 
+    /// Closes the whole split `tab` is in.
     pub fn unsplit(&mut self, tab: &str) -> bool {
         let n = self.splits.len();
-        self.splits.retain(|s| s.left != tab && s.right != tab);
+        self.splits.retain(|s| !s.has(tab));
         n != self.splits.len()
     }
 
     pub fn swap_split(&mut self, tab: &str) -> bool {
-        match self.splits.iter_mut().find(|s| s.left == tab || s.right == tab) {
+        match self.splits.iter_mut().find(|s| s.has(tab)) {
             Some(s) => {
                 std::mem::swap(&mut s.left, &mut s.right);
                 s.ratio = 1.0 - s.ratio;
@@ -1558,7 +1708,7 @@ impl BrowserState {
     }
 
     pub fn set_split_ratio(&mut self, tab: &str, ratio: f64) -> Option<f64> {
-        let s = self.splits.iter_mut().find(|s| s.left == tab || s.right == tab)?;
+        let s = self.splits.iter_mut().find(|s| s.has(tab))?;
         s.ratio = if ratio.is_finite() { ratio.clamp(SPLIT_MIN, SPLIT_MAX) } else { 0.5 };
         Some(s.ratio)
     }
@@ -1568,11 +1718,25 @@ impl BrowserState {
         let mut seen: std::collections::HashSet<String> = Default::default();
         let tabs = &self.tabs;
         let ok = |id: &str| tabs.iter().find(|t| t.id == id && t.archived_ms.is_none()).map(|t| t.space_id.clone());
+        for s in self.splits.iter_mut() {
+            // Extras must be real, in the split's space, not repeated, and at most two.
+            let space = ok(&s.left);
+            let (l, r) = (s.left.clone(), s.right.clone());
+            let mut keep: Vec<String> = vec![];
+            for m in s.more.drain(..) {
+                if m != l && m != r && !keep.contains(&m) && space.is_some() && ok(&m) == space {
+                    keep.push(m);
+                }
+            }
+            keep.truncate(SPLIT_MAX_TABS - 2);
+            s.more = keep;
+        }
         self.splits.retain(|s| {
-            let fine = s.left != s.right && matches!((ok(&s.left), ok(&s.right)), (Some(a), Some(b)) if a == b) && !seen.contains(&s.left) && !seen.contains(&s.right);
+            let fine = s.left != s.right && matches!((ok(&s.left), ok(&s.right)), (Some(a), Some(b)) if a == b) && s.members().iter().all(|m| !seen.contains(*m));
             if fine {
-                seen.insert(s.left.clone());
-                seen.insert(s.right.clone());
+                for m in s.members() {
+                    seen.insert(m.clone());
+                }
             }
             fine
         });
@@ -1630,6 +1794,14 @@ impl BrowserState {
                 t.zoom = 1.0;
             }
             t.volume = t.volume.min(MAX_VOLUME);
+            // Pinned tabs saved before pins had a page of their own get the one they're on.
+            if t.pinned && t.pin_url.as_deref().is_none_or(|u| !is_web_url(u)) {
+                t.pin_url = Some(t.url.clone());
+                t.pin_title = Some(t.title.clone());
+            } else if !t.pinned {
+                t.pin_url = None;
+                t.pin_title = None;
+            }
         }
         if !spaces.contains(&self.active_space) {
             self.active_space = spaces[0].clone();
@@ -1756,6 +1928,9 @@ impl BrowserState {
         }
         if !["space", "name", "none"].contains(&ly.badge_label.as_str()) {
             ly.badge_label = lyd.badge_label;
+        }
+        if ly.pins != "row" && ly.pins != "pane" {
+            ly.pins = lyd.pins;
         }
         ly.frame_gap = ly.frame_gap.min(FRAME_PX_MAX);
         ly.frame_radius = ly.frame_radius.min(FRAME_PX_MAX);

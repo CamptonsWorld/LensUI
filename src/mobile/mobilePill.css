@@ -1,5 +1,5 @@
 .lmob-pill { display: inline-flex; align-items: center; gap: 4px; }
-.lmob-pill.live { color: var(--lens-accent-fg, #34d399); }
+.lmob-pill.live { color: var(--lens-positive, #34d399); }
 /* The camera chip is monochrome (it borrows the badge's shape, not the tester's amber). */
 .th-badge.lmob-cam { gap: 5px; color: var(--lens-fg, #fafafa); background: rgb(var(--lens-ink, 255 255 255) / 0.1); letter-spacing: 0.01em; font-size: 10.5px; }
 /* The red camera glyph is the one semantic colour: the camera is on. */

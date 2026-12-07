@@ -287,7 +287,6 @@ let labDone;
 const labReady = new Promise((r) => { labDone = r; });
 lazy("#themes", (el) => import("./themelab.js").then((m) => m.init(el)).then(() => labDone(window.lensSite.lab)));
 lazy("#theme-gallery", () => import("./themeshow.js").then((m) => m.init(document.getElementById("themes"), labReady)));
-lazy("#reel", (el) => import("./reel.js").then((m) => m.init(el)));
 import("./exhibits.js").then((m) => m.init());
 if (document.querySelector(".md")) import("./minidemos.js");
 /** Opens a real app: on the hero desk when it's on, otherwise on the Theme lab's desk. */

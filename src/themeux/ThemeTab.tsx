@@ -298,7 +298,16 @@ const LookFinishRow: React.FC<{ config: LensConfig; pack: NonNullable<ReturnType
     }
   };
   return (
-    <div className="tux-look-finish" role="group" aria-label={`Finish the ${pack.label} look`}>
+    <div
+      className="tux-look-finish"
+      role="group"
+      aria-label={`Finish the ${pack.label} look`}
+      // One line that scrolls sideways (ControlCenterSurface.css): the wheel scrolls it too.
+      onWheel={(e) => {
+        const el = e.currentTarget;
+        if (el.scrollWidth > el.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) el.scrollLeft += e.deltaY;
+      }}
+    >
       <span className="tux-help">{pack.label} was drawn with</span>
       {wall && (
         <button data-weight="medium" type="button" className="cc-btn-ghost tux-small-btn" onClick={useWallpaper}>

@@ -2,7 +2,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { applyDraft, initialDraft, previewAppearance, SEARCH_ENGINES, SENDS, skipSettings, stepAfter, STEPS, summary } from "../browser/setupFlow";
+import { applyDraft, draftAppearance, draftFrom, initialDraft, withTheme, previewAppearance, SEARCH_ENGINES, SENDS, skipSettings, stepAfter, STEPS, summary } from "../browser/setupFlow";
 import type { BrowserSettings } from "../browser/api";
 
 const base: BrowserSettings = { sleepAfterMin: 15, maxLiveTabs: 6, searchUrl: "https://duckduckgo.com/?q={q}", blockTrackers: true, lensContextMenu: true, defaultZoom: 1, pageMarks: true, setupSeen: false };
@@ -10,7 +10,7 @@ const base: BrowserSettings = { sleepAfterMin: 15, maxLiveTabs: 6, searchUrl: "h
 describe("browser setup", () => {
   test("the draft starts from the current settings", () => {
     const d = initialDraft(base);
-    expect(d).toEqual({ importFrom: null, tabsLayout: "vertical", tabStyle: "dynamic", tabRow: "below", blockTrackers: true, searchUrl: base.searchUrl, aiEnabled: true, theme: "lens", passwordsFile: null });
+    expect(d).toEqual({ importFrom: null, tabsLayout: "vertical", tabStyle: "dynamic", tabRow: "below", blockTrackers: true, searchUrl: base.searchUrl, aiEnabled: true, theme: "lens", passwordsFile: null, extra: {} });
   });
   test("skip changes nothing but seen", () => {
     const next = skipSettings(base);
@@ -37,7 +37,7 @@ describe("browser setup", () => {
     expect(SEARCH_ENGINES.some((e) => /recommend/i.test(e.note))).toBe(false);
   });
   test("steps go forward and back, clamped; one choice per screen and a summary", () => {
-    expect(STEPS).toEqual(["welcome", "import", "look", "theme", "privacy", "ai", "done"]);
+    expect(STEPS).toEqual(["welcome", "import", "look", "theme", "newtab", "privacy", "ai", "done"]);
     expect(stepAfter("welcome", -1)).toBe("welcome");
     expect(stepAfter("ai", 1)).toBe("done");
     expect(stepAfter("done", 1)).toBe("done");
@@ -64,5 +64,24 @@ describe("browser setup", () => {
   });
   test("what Lens Browser sends is spelled out", () => {
     expect(SENDS.map((s) => s.to)).toEqual(["easylist.to", "the site you visited", "github.com (Lens releases)"]);
+  });
+  test("everything that shapes the look can be set in setup and lands on Done (2026-12-07, Campton)", () => {
+    const d0 = initialDraft(base);
+    const a = draftAppearance(base, d0);
+    const edited = draftFrom(d0, { ...a, tabsLayout: "horizontal", tabStyle: "compact", backdrop: "tide", layout: { ...(a.layout as object), pins: "pane", pageFrame: true } as never, look: { colors: {}, keys: "flat", borders: "none" } as never });
+    expect(edited.tabsLayout).toBe("horizontal");
+    const out = applyDraft(base, edited).appearance!;
+    expect(out.tabStyle).toBe("compact");
+    expect(out.backdrop).toBe("tide");
+    expect((out.layout as { pins: string; pageFrame: boolean }).pins).toBe("pane");
+    expect((out.layout as { pageFrame: boolean }).pageFrame).toBe(true);
+    // Colours and backdrop show at once; the layout waits for Done.
+    expect(previewAppearance(base, edited).backdrop).toBe("tide");
+    expect(previewAppearance(base, edited).tabsLayout).not.toBe("horizontal");
+    // A new theme brings its own backdrop back and keeps the rest.
+    const themed = withTheme(edited, "aurora");
+    expect(applyDraft(base, themed).appearance!.backdrop).toBe("aurora");
+    expect((applyDraft(base, themed).appearance!.layout as { pins: string }).pins).toBe("pane");
+    expect(summary(edited, base).some((l) => /layout, colours and new tab/.test(l))).toBe(true);
   });
 });

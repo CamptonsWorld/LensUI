@@ -12,8 +12,10 @@ const status = (o: { installed?: boolean; connected?: boolean; current?: boolean
 }) as any;
 
 describe("Use your AI", () => {
-  test("one row each for Lens, Claude, ChatGPT and Gemini", () => {
-    expect(ENGINES.map((e) => e.name)).toEqual(["Lens", "Claude", "ChatGPT", "Gemini"]);
+  test("Lens, Claude, ChatGPT and Gemini first, then OpenRouter, Groq and Mistral under More", () => {
+    expect(ENGINES.map((e) => e.name)).toEqual(["Lens", "Claude", "ChatGPT", "Gemini", "OpenRouter", "Groq", "Mistral"]);
+    expect(ENGINES.filter((e) => e.more).map((e) => e.id)).toEqual(["openrouter", "groq", "mistral"]);
+    expect(engineRequest("groq")).toEqual({ provider: "cloud", cloud_preset: "groq" });
   });
 
   test("the browser's pick becomes per-ask overrides; empty follows Lens Magic", () => {
@@ -65,7 +67,8 @@ describe("Let your AI apps use Lens Browser", () => {
 
   test("the browser's asks carry the pick, and the AI section renders the hookups", () => {
     const agent = readFileSync("src/browser/AgentPanel.tsx", "utf8");
-    expect(agent.match(/\.\.\.engineRequest\(engineRef\.current\)/g)?.length).toBe(2);
+    // Page task, right-click ask, chat answer and /organise.
+    expect(agent.match(/\.\.\.engineRequest\(engineRef\.current\)/g)?.length).toBe(4);
     expect(readFileSync("src/browser/AiPanel.tsx", "utf8")).toContain("<AiHookups");
     // Nothing is written to Claude's file without the hash of the file the person was shown.
     const ui = readFileSync("src/browser/AiHookups.tsx", "utf8");

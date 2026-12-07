@@ -1,11 +1,11 @@
 // Hold + in Lens Browser: what the "Start something new" window offers and where it opens
 // (src/browser/NewLauncher.tsx).
 import { describe, expect, test } from "bun:test";
-import { installedLaunchApps, launcherAt, launcherItems } from "../browser/NewLauncher";
+import { installedLaunchApps, launcherAt, launcherItems, LENS_LAUNCH_APPS, nearLauncher } from "../browser/NewLauncher";
 
 describe("launcherItems", () => {
   test("everything with Lens on and a page open", () => {
-    expect(launcherItems({ ai: true, hasTab: true, store: true }).map((i) => i.id)).toEqual(["tab", "chat", "paste", "reopen", "note", "split", "reader", "folder", "space", "find", "store"]);
+    expect(launcherItems({ ai: true, hasTab: true, store: true }).map((i) => i.id)).toEqual(["tab", "chat", "store", "note", "split", "reader", "paste", "reopen", "folder", "space", "find"]);
   });
   test("no Lens chat with Lens off, no split without a page", () => {
     const ids = launcherItems({ ai: false, hasTab: false, store: false }).map((i) => i.id);
@@ -18,15 +18,19 @@ describe("launcherItems", () => {
   });
 });
 
-describe("launcherAt", () => {
-  test("under the button", () => {
-    expect(launcherAt({ left: 100, right: 124, top: 60, bottom: 84 }, 1440, 900)).toEqual({ x: 100, y: 90 });
+describe("launcherAt: it unfolds from the + (2026-12-07, Campton)", () => {
+  test("under the button, hanging from its left edge", () => {
+    expect(launcherAt({ left: 100, right: 124, top: 60, bottom: 84 }, 1440, 900)).toEqual({ x: 100, y: 90, maxH: 380, from: "left" });
   });
-  test("kept inside the window at the right edge", () => {
-    expect(launcherAt({ left: 1420, right: 1440, top: 60, bottom: 84 }, 1440, 900).x).toBe(1440 - 260 - 8);
+  test("near the right edge it hangs from the button's right edge instead", () => {
+    const at = launcherAt({ left: 1400, right: 1424, top: 60, bottom: 84 }, 1440, 900);
+    expect(at.x).toBe(1424 - 260);
+    expect(at.from).toBe("right");
   });
-  test("above the button when there's no room below", () => {
-    expect(launcherAt({ left: 10, right: 30, top: 860, bottom: 884 }, 1440, 900).y).toBe(860 - 380 - 6);
+  test("never flips above the button: it scrolls in the room below", () => {
+    const at = launcherAt({ left: 10, right: 30, top: 600, bottom: 624 }, 1440, 900, 260, 700);
+    expect(at.y).toBe(630);
+    expect(at.maxH).toBe(900 - 630 - 8);
   });
 });
 
@@ -54,4 +58,21 @@ test("installed store apps: web apps in a tab, desktop apps in their own window"
   ]);
   const items = launcherItems({ ai: false, hasTab: false, store: false, apps: rows });
   expect(items.find((i) => i.appId === "artcraft")?.line).toBe("Opens in its own window");
+});
+
+test("Lens apps come right after New tab and Chat, as tiles, the Store last (2026-12-07, Campton)", () => {
+  const lens = LENS_LAUNCH_APPS.map((id) => ({ id, short: id, blurb: "" }));
+  const items = launcherItems({ ai: true, hasTab: false, store: true, lens });
+  expect(items.slice(0, 2).map((i) => i.id)).toEqual(["tab", "chat"]);
+  const tiles = items.filter((i) => i.group === 1);
+  expect(tiles.map((i) => i.coreId ?? i.id)).toEqual([...LENS_LAUNCH_APPS, "store"]);
+});
+
+test("the list stays while the pointer is on it, on its +, or crossing between", () => {
+  const anchor = { left: 100, right: 124, top: 60, bottom: 84 };
+  const box = { left: 100, right: 380, top: 90, bottom: 500, x: 100, y: 90, width: 280, height: 410, toJSON() {} } as DOMRect;
+  expect(nearLauncher(110, 70, box, anchor)).toBe(true);
+  expect(nearLauncher(110, 87, box, anchor)).toBe(true);
+  expect(nearLauncher(300, 300, box, anchor)).toBe(true);
+  expect(nearLauncher(700, 300, box, anchor)).toBe(false);
 });

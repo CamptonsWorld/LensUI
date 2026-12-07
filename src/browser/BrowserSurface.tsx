@@ -27,7 +27,7 @@ import { ShieldButton, SplitDivider, SplitDropZone, SplitPill } from "./SplitVie
 import { FindBar, useFinder } from "./FindBar";
 import { openAddressMenu, pasteAndGoKey } from "./addressMenu";
 import { QrPopover } from "./QrPopover";
-import { clampRatio, pairFor, splitOf, splitRects, type Rect } from "./split";
+import { clampRatio, members, pairFor, splitOf, splitTiles, SPLIT_MAX_TABS, type Rect } from "./split";
 import { TabStrip } from "./TabStrip";
 import { BrowserSetup, type SetupSeed } from "./BrowserSetup";
 import { cssVars, geometry, validStyle } from "./tabModes";
@@ -35,7 +35,8 @@ import { addressInPane, frameBox, frameVars, layoutOf } from "./layout";
 import { newTabOf } from "./newTabPrefs";
 import { lookClasses, lookOf, lookVars } from "./look";
 import { youOf } from "./you";
-import { installedLaunchApps, launchApps, launcherAt, launcherItems, NewLauncher, type LaunchApp, type LaunchItem } from "./NewLauncher";
+import { GRACE_MS, LAUNCH_W, launcherAt, launcherItems, LENS_LAUNCH_APPS, nearLauncher, NewLauncher, type LaunchItem } from "./NewLauncher";
+import { coreApp, iconUrl as coreIconUrl, openCoreApp, type CoreAppId } from "../coreapps/registry";
 import { PaneGrip } from "../ui/PaneGrip";
 import { askFor, InsecureBar, lateFor, PermissionBar, PermissionTimedOut, SiteStrip } from "./SitePermissions";
 import { AgentPanel, type AgentSeed, type QuickAsk } from "./AgentPanel";
@@ -56,12 +57,20 @@ import { ErrorPage, ReaderPage, StartPage, type ReaderSeed } from "./Pages";
 import { Avatar, Sidebar, spaceLabel, type ChatRef } from "./Sidebar";
 import { applyProposal, propose, summarisePrompt, sidebarPrefs, type TabActionKind, type TabProposal } from "./tabAi";
 import { TranscriptPanel, type TranscriptSeed } from "./TranscriptPanel";
-import { loadChats, newChatId, saveChats, upsertChat, type StoredChat } from "./chats";
+import { addProject, fileChat, loadChats, loadProjects, newChatId, newProjectId, removeProject, saveChats, saveProjects, upsertChat, type ChatProject, type StoredChat } from "./chats";
+import { addFiles, loadFiles, removeFile, saveFiles, type ChatFile } from "./chatFiles";
+import { EMPTY_LENS_TABS, closeLensTab, focus as focusLensTab, frontOf, inSpace, leave as leaveLensTab, lensTabTitle, loadLensTabs, openLensTab, prune as pruneLensTabs, retarget, saveLensTabs, type LensTabsState } from "./lensTabModel";
+import { LensPaneTabs, LensStripTabs } from "./LensTabs";
+import { ChatPage } from "./ChatPage";
 import "./Browser.css";
 import "./frameLook.css";
 import "./bolder.css";
 import "./layout.css";
 import { HoverTips } from "./HoverTips";
+import { DocView } from "./DocView";
+import { dateMentions, docTitle, loadDocs, newDoc, removeDoc, saveDocs, talkCopies, talkUrl, upsertDoc, type CreateKind, type Doc, type Mention, type TalkId } from "./workspace";
+import { askClaudeApp, writeWithLens } from "./docAi";
+import "./workspace.css";
 import { NEW_FOLDER, TabMenu, type MenuAction, type MenuTarget } from "./TabMenu";
 import { inSpaceOrder, isMulti, NO_SELECTION, pruneSelection, rangeTo, toggleTab, type TabSelection } from "./tabSelect";
 import { clampVolume, dueReloads, savedFolderName, savedIn, setReloadEvery, spaceTabIds, splitPartners, tabsBelow, type ReloadTimers } from "./tabTools";
@@ -105,6 +114,10 @@ export interface BrowserInitial {
   chats?: ChatRef[];
   /** Parity, Lens home: open on Lens chat in the middle (the chat with this id is the open one). */
   chatView?: string;
+  /** Parity: chat projects, Files and the first-time intro on the chat page. */
+  chatProjects?: ChatProject[];
+  chatFiles?: ChatFile[];
+  chatIntro?: boolean;
   /** Parity only: draws a stand-in page where the real tab webview would sit. */
   mockPage?: React.ReactNode;
   now?: number;
@@ -165,6 +178,10 @@ export interface BrowserInitial {
   about?: { version: string; engine?: string | null };
   /** Parity: the profile row's account. */
   account?: BrowserAccount;
+  /** Parity: Lens docs, the one open in the middle, and the foot's "+" flyout open. */
+  docs?: Doc[];
+  docOpen?: string;
+  makeOpen?: boolean;
   /** Parity: the command palette, open with this typed (docs/plans/command-palette.md). */
   palette?: string;
   /** Parity: the keyboard shortcuts list. */
@@ -181,7 +198,7 @@ export interface BrowserInitial {
 }
 
 /** Parity: where a split's stand-in page sits (the live app places native webviews instead). */
-const mockAt = (r: Rect): React.CSSProperties => ({ left: r.x, width: r.w });
+const mockAt = (r: Rect): React.CSSProperties => ({ left: r.x, width: r.w, top: r.y, height: r.h, bottom: "auto" });
 
 /** `https://host[:port]` of a web page, or "" (mirrors `permissions::origin_of`). */
 function originOf(url: string): string {
@@ -615,9 +632,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     }
     setProposal(plan);
   };
-  const applyPlan = async () => {
-    const plan = proposal;
-    setProposal(null);
+  const applyPlan = async (from?: TabProposal) => {
+    const plan = from ?? proposal;
+    if (!from) setProposal(null);
     if (!plan || !s) return;
     if (!live) return flash(`Applied: ${plan.title}`);
     let cur = s;
@@ -661,9 +678,49 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // opens Ask opens it. Bookmarks, history, downloads, notes and captions open in the left pane; settings
   // open in the middle. Chats are kept on this PC and listed under Chats in the left pane.
   const [chats, setChats] = useState<StoredChat[]>(() => (live ? loadChats() : (initial?.chats ?? []).map((c) => ({ ...c, items: [] }))));
+  // Projects (folders of chats) and Files on the chat page, kept on this PC (chats.ts, chatFiles.ts).
+  const [projects, setProjects] = useState<ChatProject[]>(() => (live ? loadProjects() : initial?.chatProjects ?? []));
+  const [chatFiles, setChatFiles] = useState<ChatFile[]>(() => (live ? loadFiles() : initial?.chatFiles ?? []));
+  useEffect(() => { if (live) saveProjects(projects); }, [projects, live]);
+  useEffect(() => { if (live) saveFiles(chatFiles); }, [chatFiles, live]);
+  // A new chat started in a project is filed there once it has its first message.
+  const newInProject = useRef(new Map<string, string>());
+  // A file picked from Files, for the chat in front's next ask.
+  const [attachReq, setAttachReq] = useState<{ seq: number; name: string; text: string } | null>(null);
   // Parity: the seeded conversation is the first sample chat (or initial.chatView).
   const seedId = initial?.chatView ?? initial?.chats?.[0]?.id ?? "seed";
-  const [chatView, setChatView] = useState<string | null>(initial?.chatView ?? (initial && (initial.panel === undefined || initial.panel === "ask") ? seedId : null));
+  // A chat with Lens is a tab like any other (lensTabModel.ts, Campton 2026-12-07): it sits in the tab row
+  // and the left pane, belongs to a space, and gives way when you pick a page tab or switch space.
+  const [lensTabs, setLensTabs] = useState<LensTabsState>(() => {
+    if (live) return loadLensTabs();
+    const first = initial?.chatView ?? (initial && (initial.panel === undefined || initial.panel === "ask") ? seedId : null);
+    if (initial?.docOpen && initial.view) return openLensTab(EMPTY_LENS_TABS, "doc", initial.docOpen, initial.view.state.activeSpace, 0);
+    return first && initial?.view ? openLensTab(EMPTY_LENS_TABS, "chat", first, initial.view.state.activeSpace, 0) : EMPTY_LENS_TABS;
+  });
+  const spaceKey = s?.activeSpace ?? "";
+  const spaceRef = useRef(spaceKey);
+  spaceRef.current = spaceKey;
+  const frontTab = frontOf(lensTabs, spaceKey);
+  // A chat tab needs AI on; a doc tab doesn't.
+  const lensFront = !!frontTab && (frontTab.kind === "doc" || aiOn);
+  const chatView = frontTab?.kind === "chat" ? frontTab.ref : null;
+  const chatViewRef = useRef(chatView);
+  chatViewRef.current = chatView;
+  // Opens a chat as a tab in this space (or brings its tab forward); null shows the page tab again.
+  const setChatView = useCallback((id: string | null) => setLensTabs((st) => (id ? openLensTab(st, "chat", id, spaceRef.current) : leaveLensTab(st, spaceRef.current))), []);
+  useEffect(() => {
+    if (live) saveLensTabs(lensTabs);
+  }, [lensTabs, live]);
+  // Picking a page tab (by click, key, the palette or a link that opens one) puts it in front. A
+  // space switch changes the open tab too, but each space keeps its own Lens tab in front.
+  const lastPage = useRef<{ space: string; tab: string | null } | null>(null);
+  useEffect(() => {
+    const was = lastPage.current;
+    const now = { space: spaceKey, tab: s?.activeTab ?? null };
+    lastPage.current = now;
+    if (was && was.space === now.space && was.tab !== now.tab) setLensTabs((st) => leaveLensTab(st, now.space));
+  }, [spaceKey, s?.activeTab]);
+  const spaceIds = s ? s.spaces.map((x) => x.id).join(",") : "";
   const lastChat = useRef<string | null>(chatView);
   if (chatView) lastChat.current = chatView;
   // Chats mounted this session: a running task keeps going while you look at a page or another chat.
@@ -671,7 +728,33 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   useEffect(() => {
     if (chatView && !mounted.includes(chatView)) setMounted((m) => [...m.filter((id) => id !== chatView).slice(-3), chatView]);
   }, [chatView, mounted]);
-  const openChat = useCallback((id?: string) => setChatView(id ?? lastChat.current ?? newChatId()), []);
+  const openChat = useCallback((id?: string) => setChatView(id ?? lastChat.current ?? newChatId()), [setChatView]);
+  // Lens docs (docs/plans/browser-workspace.md): made from the pane's "+", kept on this PC, and opened
+  // as a tab like a chat (lensTabModel.ts, Campton 2026-12-07: "have docs work this way too").
+  const [docs, setDocs] = useState<Doc[]>(() => (live ? loadDocs() : initial?.docs ?? []));
+  const docOpen = frontTab?.kind === "doc" ? frontTab.ref : null;
+  // Opens a doc as a tab in this space (or brings its tab forward); null shows the page tab again.
+  const setDocOpen = useCallback((id: string | null) => setLensTabs((st) => (id ? openLensTab(st, "doc", id, spaceRef.current) : leaveLensTab(st, spaceRef.current))), []);
+  const openDocRec = docs.find((d) => d.id === docOpen) ?? null;
+  const inDoc = !!openDocRec && !settingsAt && !store;
+  useEffect(() => {
+    if (live) saveDocs(docs);
+  }, [docs, live]);
+  // A deleted doc's tab goes with it.
+  const docIds = docs.map((d) => d.id).join(",");
+  useEffect(() => {
+    if (spaceIds) setLensTabs((st) => pruneLensTabs(st, spaceIds.split(","), (kind, ref) => kind !== "doc" || docIds.split(",").includes(ref)));
+  }, [docIds, spaceIds]);
+  // The foot's "+" (filled in below, once the browser state has loaded); Ctrl+Alt+N makes a doc.
+  const makeRef = useRef<(k: CreateKind) => void>(() => {});
+  const showDoc = (id: string) => {
+    setPanel(null);
+    setStore(null);
+    setSettingsAt(null);
+    setStartOpen(false);
+    setEditing(false);
+    setDocOpen(id);
+  };
   // "Add apps" and "Lens Store…" (Dashboard, Lens menu: src/shell/openStore.ts) land on the store
   // pane: a request made while this window was still loading, then live ones.
   useEffect(() => {
@@ -696,6 +779,29 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     if (live) saveChats(chats);
   }, [chats, live]);
   const inChat = aiOn && !!chatView;
+  // This space's Lens tabs, for the tab row and the left pane.
+  const lensRows = inSpace(lensTabs, spaceKey)
+    .filter((t) => t.kind === "doc" || aiOn)
+    .map((t) => ({
+      id: t.id,
+      kind: t.kind,
+      title: lensTabTitle(t, chats, (id) => { const d = docs.find((x) => x.id === id); return d ? docTitle(d) : undefined; }),
+      active: frontTab?.id === t.id,
+      awaiting: (awaitingBy[t.ref] ?? 0) > 0,
+    }));
+  const focusLens = useCallback((id: string) => {
+    setPanel(null);
+    setSettingsAt(null);
+    setStore(null);
+    setStartOpen(false);
+    setLensTabs((st) => focusLensTab(st, id));
+  }, []);
+  const closeLens = useCallback((id: string) => setLensTabs((st) => closeLensTab(st, id)), []);
+  // The chat page's own list: picking a chat shows it in this tab.
+  const pickChat = useCallback((id: string) => setLensTabs((st) => {
+    const f = frontOf(st, spaceRef.current);
+    return f && f.kind === "chat" ? retarget(st, f.id, id) : openLensTab(st, "chat", id, spaceRef.current);
+  }), []);
 
   useEffect(() => {
     if (!live) return;
@@ -807,16 +913,35 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const [stackPop, setStackPop] = useState(false);
   // A horizontal strip's folder or space list is open over the page.
   const [stripPop, setStripPop] = useState(false);
-  // Hold + : the window of things to start (NewLauncher.tsx), at this spot.
-  const [launcher, setLauncher] = useState<{ x: number; y: number } | null>(null);
-  // Store apps Lens installed, for the list's "Your apps" (loaded the first time it opens).
-  const [installedApps, setInstalledApps] = useState<LaunchApp[] | null>(null);
+  // Rest on + (or right-click it): the list of things to start (NewLauncher.tsx), at this spot.
+  // `hover`: opened by resting the pointer, so it folds away again when the pointer wanders off.
+  // `anchor`: the + it came from. It folds away (never a snap) and, over the page, a still of the
+  // page stands in, so nothing behind it goes dark (2026-12-07, Campton).
+  const [launcher, setLauncher] = useState<{ x: number; y: number; maxH: number; from: "left" | "right"; hover: boolean; anchor: { left: number; right: number; top: number; bottom: number } } | null>(null);
+  const launchP = useLingering(launcher, { animateEnter: false, exit: { scaleY: 0.96, opacity: 0 } });
+  const [launchStill, setLaunchStill] = useState<string | null>(null);
+  // Opened by hovering: it folds away once the pointer has been off it (and off its +) for a moment.
+  useEffect(() => {
+    if (!launcher?.hover) return;
+    let away = 0;
+    const onMove = (e: PointerEvent) => {
+      const box = launchP.ref.current?.getBoundingClientRect() ?? null;
+      if (nearLauncher(e.clientX, e.clientY, box, launcher.anchor)) { window.clearTimeout(away); away = 0; return; }
+      if (!away) away = window.setTimeout(() => setLauncher(null), GRACE_MS);
+    };
+    window.addEventListener("pointermove", onMove, { passive: true });
+    return () => { window.removeEventListener("pointermove", onMove); window.clearTimeout(away); };
+  }, [launcher, launchP.ref]);
   // Right-click menu on a tab or folder; `cover` hides the page while the menu crosses it.
   const [ctx, setCtx] = useState<{ at: { x: number; y: number }; target: MenuTarget; cover: boolean } | null>(null);
+  // The tab menu folds away on close (2026-12-06, Campton: a fold-out, never a snap). While it is
+  // up over the page, a still of the page stands in for the live one, so nothing behind it dims.
+  const ctxP = useLingering(ctx, { animateEnter: false, exit: { scaleY: 0.94, opacity: 0 } });
+  const [ctxStill, setCtxStill] = useState<string | null>(null);
   // First open (or "Run setup again" in Settings): the setup covers the frame until Done or Skip.
   const [setupDismissed, setSetupDismissed] = useState(false);
   const setupOpen = !setupDismissed && (live ? !!view && view.state.settings.setupSeen === false : !!initial?.setup);
-  const overlay = peek || !!launcher || !!qr || addrMenu || palette || keysOpen || !!cyc?.shown || !!ctx?.cover || !!store || inSettings || !!magicAsk || setupOpen || !!dragTab || stripPop || rows.length > 0 || crashed || startOpen || !!nav.error || !!reader || inChat || inSheet || awaiting > 0 || (sideOpen && sidePrefs.mode === "stack" && (stackPop || !!proposal));
+  const overlay = peek || launchP.mounted || !!qr || addrMenu || palette || keysOpen || !!cyc?.shown || (ctxP.mounted && !!ctxP.value?.cover) || !!store || inSettings || !!magicAsk || setupOpen || !!dragTab || stripPop || rows.length > 0 || crashed || startOpen || !!nav.error || !!reader || inChat || inSheet || inDoc || awaiting > 0 || (sideOpen && sidePrefs.mode === "stack" && (stackPop || !!proposal));
   useEffect(() => {
     if (live) void setOverlay(overlay).catch(quiet);
   }, [overlay, live]);
@@ -1039,6 +1164,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           break;
         case "ctrl+t":
           setAddress("");
+          setChatView(null);
           setStartOpen(true);
           setEditing(true);
           window.setTimeout(() => addrRef.current?.focus(), 0);
@@ -1130,7 +1256,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           setPanel((p) => (p === "downloads" ? null : "downloads"));
           break;
         case "ctrl+shift+l":
-          if (aiOn) setChatView((c) => (c ? null : lastChat.current ?? newChatId()));
+          if (aiOn) setChatView(chatViewRef.current ? null : lastChat.current ?? newChatId());
           break;
         case "ctrl+shift+k":
           // Tidy shows its plan in the sidebar first; nothing changes until Apply.
@@ -1384,6 +1510,10 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         e.preventDefault();
         return combo(e.key.toLowerCase());
       }
+      if (e.altKey && e.ctrlKey && (e.key === "n" || e.key === "N")) {
+        e.preventDefault();
+        return makeRef.current("doc");
+      }
       if (e.key === "F3" && !e.ctrlKey && !e.altKey && !e.metaKey) {
         e.preventDefault();
         return combo(e.shiftKey ? "shift+f3" : "f3");
@@ -1464,7 +1594,14 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     const page = pageRef.current?.getBoundingClientRect();
     // The menu is tall now: it covers the page whenever it reaches across into it.
     const cover = !!page && e.clientX + 256 > page.left;
-    setCtx({ at: { x: e.clientX, y: e.clientY }, target, cover });
+    const at = { x: e.clientX, y: e.clientY };
+    if (!cover || !live || !tab) { setCtxStill(null); setCtx({ at, target, cover }); return; }
+    // Over the live page: wait (at most 160 ms) for a still of it to stand in, so the page doesn't
+    // blank out behind the menu.
+    let done = false;
+    const show = (still: string | null) => { if (done) return; done = true; setCtxStill(still); setCtx({ at, target, cover }); };
+    window.setTimeout(() => show(null), 160);
+    void pageStill().then(show).catch(() => show(null));
   };
   /** The tab menu for `id`: the picked tabs' menu when it's one of several picked. */
   function tabMenuTarget(id: string): MenuTarget | null {
@@ -1485,6 +1622,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       below: tabsBelow(s, id).length,
       spaces, folders,
       partners: splitPartners(s, id).map((x) => ({ id: x.id, name: tabLabel(x) })),
+      canJoinSplit: (() => { const sp = s.activeTab ? splitOf(s, s.activeTab) : undefined; return !!sp && !members(sp).includes(id) && members(sp).length < SPLIT_MAX_TABS && t.spaceId === s.activeSpace; })(),
       reloadEvery: reloadTimers[id]?.every ?? 0,
       bookmarked: s.bookmarks.some((b) => b.url === t.url),
       canRead: t.id === s.activeTab && ra.available,
@@ -1578,10 +1716,18 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           unpick();
         })();
       case "split-with": {
-        const pair = one ? [one.id, value] : ids.length === 2 ? ids : null;
-        if (!pair?.[0] || !pair[1]) return;
+        const group = one ? [one.id, value] : ids.length >= 2 && ids.length <= SPLIT_MAX_TABS ? ids : null;
+        if (!group?.[0] || !group[1]) return;
         unpick();
-        return void apply(splitCmd("with", { tab: pair[0], other: pair[1] }));
+        const [first, second, ...rest] = group as string[];
+        return void (async () => {
+          await apply(splitCmd("with", { tab: first, other: second }));
+          for (const extra of rest) await apply(splitCmd("add", { tab: first, other: extra }));
+        })();
+      }
+      case "split-add": {
+        if (!one || !s.activeTab) return;
+        return void apply(splitCmd("add", { tab: s.activeTab, other: one.id }));
       }
       case "bookmark": {
         const mark = one && s.bookmarks.find((b) => b.url === one.url);
@@ -1595,19 +1741,28 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
 
   if (!view || !s) return <div className="lb-root lb-loading" />;
   const closeLauncher = () => setLauncher(null);
-  const launchList = launcherItems({ ai: aiOn, hasTab: !!tab, store: true, split: !!(tab && splitOf(s, tab.id)), apps: launchApps(s, installedApps ?? []) });
-  const openLauncher = (el: HTMLElement) => {
+  const lensLaunch = LENS_LAUNCH_APPS.map((id) => coreApp(id)).filter((a): a is NonNullable<typeof a> => !!a).map((a) => ({ id: a.id, short: a.short, blurb: a.blurb, icon: coreIconUrl(a) }));
+  const launchList = launcherItems({ ai: aiOn, hasTab: !!tab, store: true, split: !!(tab && splitOf(s, tab.id)), lens: lensLaunch });
+  const openLauncher = (el: HTMLElement, hover = false) => {
+    if (launcher) return;
     const r = el.getBoundingClientRect();
-    // About 37 px a row, 9 px a group line, 20 for the "Your apps" heading, 14 of padding.
+    // About 37 px a row, 9 px a group line, 20 for each heading, 72 a row of four Lens app tiles,
+    // 14 of padding.
+    const tiles = launchList.filter((i) => i.group === 1).length;
+    const rows = launchList.length - tiles;
     const groups = new Set(launchList.map((i) => i.group)).size;
-    const h = launchList.length * 37 + (groups - 1) * 9 + (launchList.some((i) => i.id === "app") ? 20 : 0) + 14;
-    setLauncher(launcherAt(r, window.innerWidth, window.innerHeight, 260, Math.min(h, window.innerHeight - 16)));
-    if (installedApps === null) {
-      // Loaded on demand so the store's catalogue stays out of the browser's first paint.
-      void import("../apps/api")
-        .then(async (api) => installedLaunchApps(await api.lensInstalled(), await api.loadCatalog()))
-        .then(setInstalledApps)
-        .catch(quiet);
+    const h = rows * 37 + (groups - 1) * 9 + (tiles ? 30 + Math.ceil(tiles / 4) * 72 : 0) + 24;
+    const at = launcherAt(r, window.innerWidth, window.innerHeight, LAUNCH_W, Math.min(h, window.innerHeight - 16));
+    const next = { ...at, hover, anchor: { left: r.left, right: r.right, top: r.top, bottom: r.bottom } };
+    const page = pageRef.current?.getBoundingClientRect();
+    const covers = !!page && at.x + LAUNCH_W > page.left && at.y < page.bottom;
+    if (!covers || !live || !tab) { setLaunchStill(null); setLauncher(next); }
+    else {
+      // Over the live page: wait (at most 160 ms) for a still of it, so the page never blanks out.
+      let done = false;
+      const show = (still: string | null) => { if (done) return; done = true; setLaunchStill(still); setLauncher(next); };
+      window.setTimeout(() => show(null), 160);
+      void pageStill().then(show).catch(() => show(null));
     }
   };
   const pickLaunch = (it: LaunchItem) => {
@@ -1636,6 +1791,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         if (it.tabId) { setStartOpen(false); setSettingsAt(null); setStore(null); return void apply(tabActivate(it.tabId)); }
         return void (it.url ? go(it.url, true) : undefined);
       case "find": return combo("ctrl+shift+a");
+      case "lens": return void (it.coreId ? openCoreApp(it.coreId as CoreAppId) : undefined);
       case "store": setChatView(null); setPanel(null); setSettingsAt(null); setStore("overview"); return;
     }
   };
@@ -1675,6 +1831,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const tabStyle = validStyle(appearance.tabStyle);
   // The thin row under the address bar shows with the left pane too, unless turned off.
   const tabRow = !horizontal && appearance.tabRow !== false;
+  // Pinned tabs sit as icons in the tab row unless Make it yours › Layout puts them in the pane.
+  const pinsInRow = tabRow && lay.pins !== "pane";
   const geo = geometry(horizontal ? "horizontal" : "vertical", tabStyle, appearance.density, tabRow, appearance.tabRowAbove === true);
   const schemeVars = appearance.scheme === "auto" ? {} : SCHEME_TOKENS[appearance.scheme];
   const rootStyle = {
@@ -1847,13 +2005,16 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       state={s}
       style={horizontal ? tabStyle : "dynamic"}
       withPane={!horizontal && sideOpen}
-      fresh={showStart && !inSettings && !store}
+      hidePinned={tabRow && !pinsInRow}
+      fresh={showStart && !inSettings && !store && !lensFront}
+      lensFront={lensFront}
+      lensTabs={lensRows.length ? <LensStripTabs rows={lensRows} onFocus={focusLens} onClose={closeLens} /> : undefined}
       onDrop={(id, before) => void moveAll(dragged(id, before), before, null)}
       picked={picked.ids}
       onPick={onPick}
       addressSlot={geo.merged ? addressBox : undefined}
       ai={aiOn}
-      onActivate={(id) => { unpick(); setStartOpen(false); setSettingsAt(null); setStore(null); void apply(tabActivate(id)); }}
+      onActivate={(id) => { unpick(); setChatView(null); setStartOpen(false); setSettingsAt(null); setStore(null); void apply(tabActivate(id)); }}
       onClose={(id) => void apply(tabClose(id))}
       onNewTab={() => combo("ctrl+t")}
       onNewHold={openLauncher}
@@ -1958,6 +2119,42 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // Every chat opened this session stays mounted (hidden when another view is in front), so a task keeps
   // running and its "Needs your OK" card still floats over the page. In front, the card sits inside the
   // chat's Agent Space instead, so it never covers the run it belongs to.
+  // The foot's "+": make things, and talk to Lens with the AI you already use (workspace.ts says
+  // why Claude and Gemini open in their own app or page, signed in as you).
+  makeRef.current = (k) => {
+    if (k === "tab") return combo("ctrl+t");
+    if (k === "space") return void apply(spaceAdd(`Space ${s.spaces.length + 1}`));
+    if (k === "folder") return void apply(folderAdd(s.activeSpace, "New folder"));
+    const d = newDoc(k === "tasks" ? "tasks" : "doc");
+    setDocs((xs) => upsertDoc(xs, d));
+    showDoc(d.id);
+  };
+  const talk = (route: TalkId, ask: string) => {
+    if (route === "lens") {
+      if (!aiOn) return;
+      setPanel(null);
+      setDocOpen(null);
+      setChatView(newChatId());
+      setQuick({ prompt: ask, page: false });
+      return;
+    }
+    if (route === "claude-app") {
+      void askClaudeApp(ask || "Hi Lens")
+        .catch(() => go(talkUrl("claude-web", ask) ?? "https://claude.ai/new", true));
+      return;
+    }
+    if (talkCopies(route) && ask) void navigator.clipboard?.writeText(ask).then(() => flash("Your question is copied. Paste it with Ctrl+V.")).catch(quiet);
+    const u = talkUrl(route, ask);
+    if (u) void go(u, true);
+  };
+  const make = {
+    docs,
+    open: initial?.makeOpen,
+    onCreate: (k: CreateKind) => makeRef.current(k),
+    onOpenDoc: showDoc,
+    onTalk: talk,
+  };
+
   const chatPanels = aiOn
     ? mounted.map((id) => {
         const stored = chats.find((c) => c.id === id);
@@ -1972,14 +2169,27 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               acting={tab ? { tabId: tab.id, url: tab.url, title: tab.title, kept: Math.max(0, view.live.length - 1) } : null}
               onOpenUrl={(u) => void go(u, true)}
               floatOk={!front}
-              onItems={(items) => { if (live) setChats((list) => upsertChat(list, id, items)); }}
+              onItems={(items) => {
+                if (!live) return;
+                setChats((list) => {
+                  const next = upsertChat(list, id, items);
+                  const pr = newInProject.current.get(id);
+                  if (!pr || !next.some((c) => c.id === id)) return next;
+                  newInProject.current.delete(id);
+                  return fileChat(next, id, pr);
+                });
+              }}
+              attach={id === chatView ? attachReq : null}
+              onAttached={(files) => setChatFiles((list) => addFiles(list, files))}
               engine={ai.engine}
+              tabs={s ? s.tabs.filter((x) => x.spaceId === s.activeSpace && !x.archivedMs) : []}
+              folders={s ? s.folders.filter((f) => f.spaceId === s.activeSpace) : []}
+              onApplyTabPlan={(p) => applyPlan(p)}
             />
           </div>
         );
       })
     : null;
-  const chatTitle = chats.find((c) => c.id === chatView)?.title ?? "New chat";
 
   return (
     <div
@@ -1991,9 +2201,10 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       onContextMenu={openMenu}
     >
       <HoverTips root={rootRef} />
-      {ctx ? <TabMenu at={ctx.at} target={ctx.target} onPick={menuPick} onClose={() => setCtx(null)} /> : null}
+      {ctxP.mounted && ctxP.value ? <TabMenu at={ctxP.value.at} target={ctxP.value.target} onPick={menuPick} onClose={() => setCtx(null)} boxRef={ctxP.ref} leaving={ctxP.leaving} /> : null}
       {(sideOpen || peek) && !horizontal ? peekWrap(
         <Sidebar
+          pinsInRow={pinsInRow}
           peeking={!sideOpen}
           onKeepOpen={() => { peekEnd(); setSideOpen(true); }}
           corner={corner("side")}
@@ -2016,9 +2227,10 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           badgeLabel={lay.badgeLabel}
           onNewHold={openLauncher}
           you={you}
-          view={view}
+          view={lensFront ? { ...view, state: { ...view.state, activeTab: null } } : view}
           chats={aiOn ? chats : []}
           activeChat={inChat ? chatView : null}
+          lensTabs={lensRows.length ? <LensPaneTabs rows={lensRows} stack={sidePrefs.mode === "stack"} onFocus={focusLens} onClose={closeLens} /> : undefined}
           now={initial?.now}
           sleeping={sleeping}
           media={audible ? { id: audible.id, title: audible.title || hostOf(audible.url), url: audible.url, muted: audible.muted } : null}
@@ -2109,6 +2321,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           onSettingsSection={setSettingsAt}
           onSettingsClose={() => setSettingsAt(null)}
           awaiting={awaiting}
+          make={make}
         />
       ) : null}
 
@@ -2183,7 +2396,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               <QrPopover url={qr.url} title={qr.title} live={live} flash={flash} onClose={() => setQr(null)} />
             </>
           ) : null}
-          {peek && peekStill ? <img className="lb-peek-still" src={peekStill} alt="" aria-hidden draggable={false} /> : !peek && (rows.length > 0 || addrMenu) && addrStill ? <img className="lb-peek-still" src={addrStill} alt="" aria-hidden draggable={false} /> : covered && overStill ? <img className="lb-peek-still" src={overStill} alt="" aria-hidden draggable={false} /> : null}
+          {peek && peekStill ? <img className="lb-peek-still" src={peekStill} alt="" aria-hidden draggable={false} /> : ctxP.mounted && ctxP.value?.cover && ctxStill ? <img className="lb-peek-still" src={ctxStill} alt="" aria-hidden draggable={false} /> : launchP.mounted && launchStill ? <img className="lb-peek-still" src={launchStill} alt="" aria-hidden draggable={false} /> : !peek && (rows.length > 0 || addrMenu) && addrStill ? <img className="lb-peek-still" src={addrStill} alt="" aria-hidden draggable={false} /> : covered && overStill ? <img className="lb-peek-still" src={overStill} alt="" aria-hidden draggable={false} /> : null}
           {store ? (
             <section className="lb-store" aria-label="Lens Store">
               <StoreBoundary onBack={() => setStore(null)}>
@@ -2230,16 +2443,63 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
             </section>
           ) : null}
           {aiOn ? (
-            // Lens chat in the middle: kept mounted while you browse so a task keeps running.
-            <section className={`lb-chatview${inChat && !inSheet ? "" : " is-away"}`} aria-label="Lens chat" aria-hidden={inChat && !inSheet ? undefined : true}>
-              <header className="lb-chatview-head">
-                <span className="lb-chatview-title">{chatTitle}</span>
-                <button data-weight="medium" className="lb-icon-btn sm lb-push" aria-label="Close chat" onClick={() => setChatView(null)}><X size={14} /></button>
-              </header>
-              <div className="lb-chatview-col">{chatPanels}</div>
-            </section>
+            // Lens chat, a tab like any other: kept mounted while you browse so a task keeps running.
+            <ChatPage
+              away={!(inChat && !inSheet)}
+              chats={chats}
+              activeId={chatView}
+              now={initial?.now}
+              ai={ai}
+              onAi={(v) => saveSettings({ ai: v })}
+              status={initial ? initial.aiStatus ?? null : undefined}
+              onPick={pickChat}
+              onNew={(project) => {
+                const id = newChatId();
+                if (project) newInProject.current.set(id, project);
+                setChatView(id);
+                window.setTimeout(() => rootRef.current?.querySelector<HTMLInputElement>(".lb-chatview .lb-chat-slot:not(.is-away) .lb-compose input")?.focus(), 60);
+              }}
+              projects={projects}
+              files={chatFiles}
+              intro={initial ? !!initial.chatIntro : undefined}
+              onNewProject={(name, chat) => {
+                const pid = newProjectId();
+                setProjects((list) => addProject(list, name, pid));
+                if (chat) setChats((list) => fileChat(list, chat, pid));
+              }}
+              onFileChat={(chat, pr) => setChats((list) => fileChat(list, chat, pr))}
+              onToggleProject={(pid) => setProjects((list) => list.map((x) => (x.id === pid ? { ...x, open: !x.open } : x)))}
+              onRemoveProject={(pid) => {
+                const out = removeProject(projects, chats, pid);
+                setProjects(out.projects);
+                setChats(out.chats);
+              }}
+              onAttachFile={(f) => setAttachReq((r) => ({ seq: (r?.seq ?? 0) + 1, name: f.name, text: f.text }))}
+              onAddFiles={(files) => setChatFiles((list) => addFiles(list, files))}
+              onRemoveFile={(name) => setChatFiles((list) => removeFile(list, name))}
+              onAiSettings={() => openSettings("ai")}
+            >
+              {chatPanels}
+            </ChatPage>
           ) : null}
-          {inChat || inSheet ? null : locked ? (
+          {inDoc && openDocRec ? (
+            <DocView
+              doc={openDocRec}
+              onChange={(d) => setDocs((xs) => upsertDoc(xs, d))}
+              onClose={() => setDocOpen(null)}
+              onDelete={(id) => { setDocOpen(null); setDocs((xs) => removeDoc(xs, id)); flash("Doc deleted."); }}
+              mentions={[
+                ...docs.filter((d) => d.id !== openDocRec.id).map((d): Mention => ({ id: d.id, kind: "doc", label: docTitle(d), insert: `@${docTitle(d)}` })),
+                ...s.tabs.filter((t) => t.url).slice(0, 30).map((t): Mention => ({ id: t.id, kind: "tab", label: tabLabel(t), insert: `@${tabLabel(t)}` })),
+                ...dateMentions(),
+              ]}
+              onMention={(m) => (m.kind === "doc" ? showDoc(m.id) : m.kind === "tab" ? (setDocOpen(null), void apply(tabActivate(m.id))) : undefined)}
+              onAskClaude={(prompt) => void askClaudeApp(prompt).catch(() => go(talkUrl("claude-web", prompt.slice(0, 1800)) ?? "https://claude.ai/new", true))}
+              onWrite={aiOn ? (prompt, onText, signal) => writeWithLens(prompt, ai.engine, onText, signal) : null}
+              flash={flash}
+            />
+          ) : null}
+          {inChat || inSheet || inDoc ? null : locked ? (
             <div className="lb-start lens-dither lens-dither-vignette">
               <Lock size={22} />
               <h1>{spaceLabel(space?.name)} is locked</h1>
@@ -2323,8 +2583,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           ) : shownSplit && !live && area.w > 0 ? (
             // Parity: stand-ins where the core puts the two pages.
             <>
-              {splitRects({ ...area, x: 0, y: 0 }, shownSplit.ratio).map((r, i) => (
-                <div key={i} className={`lb-split-mock${(i === 0 ? shownSplit.left : shownSplit.right) === tab?.id ? " is-active" : ""}`} style={mockAt(r)}>
+              {splitTiles({ ...area, x: 0, y: 0 }, shownSplit.ratio, members(shownSplit).length).map((r, i) => (
+                <div key={i} className={`lb-split-mock${members(shownSplit)[i] === tab?.id ? " is-active" : ""}`} style={mockAt(r)}>
                   {i === 0 ? initial?.mockPage ?? null : initial?.mockPageRight ?? initial?.mockPage ?? null}
                 </div>
               ))}
@@ -2368,8 +2628,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           {toastAction && toastAction.text === toastP.value ? <button data-weight="medium" className="lb-toast-act" onClick={() => { toastAction.onClick(); setToast(null); }}>{toastAction.label}</button> : null}
         </div>
       ) : null}
-      {launcher ? (
-        <NewLauncher at={launcher} items={launchList} onPick={pickLaunch} onClose={closeLauncher} appIcon={(u, t) => <Avatar url={u} title={t} size={16} />} />
+      {launchP.mounted && launchP.value ? (
+        <NewLauncher at={launchP.value} items={launchList} onPick={pickLaunch} onClose={closeLauncher} boxRef={launchP.ref} leaving={launchP.leaving} onHover={launchP.value.hover ? () => undefined : undefined} appIcon={(u, t) => <Avatar url={u} title={t} size={16} />} />
       ) : null}
       <CommandPalette
         open={palette}
