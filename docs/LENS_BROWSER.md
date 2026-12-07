@@ -151,6 +151,24 @@ details (secrets masked), money/irreversibility lines found on the page ("$25 pe
 no-show fee"), Deny, and a hold-to-approve button (900 ms; Enter or Space held also works). The
 tab gets an "approve" pill and the top bar an "Approve N actions" pill until you decide.
 
+## Chat with your tabs
+
+Lens chat answers about more than the page in front of you (plan: [plans/dia-parity.md](plans/dia-parity.md)).
+
+- **A chat is a tab.** Chat with Lens (the + menu, the pane's New chat, or Ctrl+Shift+L) opens a tab in the tab row and the left pane. Pick a page tab or another space and the chat waits in its tab; each space keeps its own. The × closes the tab; the chat stays under Chats.
+- **The chat page:** your chats on the left (Today, Yesterday, Previous 7 days, Previous 30 days, then by month) with a search, the conversation in the middle, and the chat box at the foot. The pill at the top right says which AI answers; press it for Settings › AI.
+- **First visit:** the chat tab opens on a short intro, then How should Lens answer? with three paths: a model on this PC (Ollama), a key (Claude, ChatGPT, Gemini, OpenRouter, Groq or Mistral), or your plan (Claude Desktop through Lens's connector; ChatGPT and Gemini open their own site in a tab). Set up later closes them.
+- **Projects:** New project in the chat list makes a folder; Move to project on a chat files it there, and the + on a project starts a chat in it. Removing a project keeps its chats.
+- **Files:** the Files row lists files you've added to chats. They stay on this PC; a file only leaves it when you send an ask with it, and only to the AI you picked. Click one to add it to your next ask.
+- **Code:** attach code files, use /code, /fix or /review, and press Save on a code block to put it in Downloads (kinds Windows would run save as .txt).
+
+- **`@` adds things to an ask:** any open tab in this space, a text file from this PC (the paperclip: .txt, .md, .csv, .json, .html), or **History** (pages you've visited, titles and addresses only). The open page is added for you; press its × to leave it out. A sleeping tab stays asleep and sends only its title and address.
+- **`/` runs a skill:** Summarise, Compare tabs, Explain, Key facts, To-dos, Draft a reply, Translate, Organise tabs and Export tabs. **New skill** saves an ask you use often under its own name. Compare tabs and Organise tabs use every open tab when you haven't added any.
+- **Organise tabs** shows the folders first; nothing moves until you press Make folders. **Export tabs** writes this space's tabs as a Markdown list, with no AI.
+- **Notes for Lens:** say "Remember that I'm vegetarian", or open /notes. Lens keeps your notes in mind in every chat here. You write every note; Lens doesn't learn from what you browse. Notes and skills stay on this PC.
+- **Ask while it answers:** a new message waits its turn; **Send now** stops the answer and sends it.
+- Questions get an answer with the conversation so far; a task on the open page still runs in Lens's timeline with its approval cards. Answers show tables and save as Markdown into Downloads.
+
 ## Site permissions
 
 Camera, microphone, location, notifications, reading the clipboard and several downloads at once.
@@ -180,6 +198,26 @@ Ask about this · Summarise · Explain simply · Translate · Rewrite · Extract
 Copy as Markdown · Copy into context · Transcribe video · YouTube transcript · Picture in picture.
 Items adapt to what you clicked. Shift+right-click (or a text field) shows the page's own menu.
 The menu can be turned off in Settings.
+
+## Languages: learn while you browse, translate pages
+
+Settings › Languages (`src/browser/settings/SettingsPage.tsx` `LanguagesPane`, prefs `learn` in
+`src-tauri/src/browser/learn.rs`, plan `docs/plans/language-learning.md`).
+
+- **Learn words while you browse.** On English pages a few words switch to the language you're
+  learning (11 languages, three levels, A few / Some / Lots) from a built-in starter list
+  (`tools/learn/glossary.json`; a page gets only the language you are learning), so it works with no model and offline.
+  Alt+Shift+L steps through switched words and opens the card from the keyboard.
+  Words change in place (no elements wrapped, so React sites keep working) and are marked with a
+  highlight. Point at one: the card shows the English, Hear it (a Windows voice), Save and I know it.
+  A click flips the word back.
+- **Translate pages.** A page in another language gets a small note (Never, Offer, Always). In place
+  swaps the text; side by side adds each paragraph's translation underneath. The page engine's own
+  translator is used when WebView2 has one; otherwise Lens Magic, a local model first. Show original
+  undoes it. The right-click "Translate page" does the same.
+- **Your words.** Saved words list in Settings with Save as CSV (Anki and Quizlet import it).
+- Nothing is sent anywhere for word swaps. Whole-page translation sends the page's text only to the
+  AI picked in Lens Magic; a cloud AI set to "Ask each time" is never used for it.
 
 ## YouTube transcripts
 

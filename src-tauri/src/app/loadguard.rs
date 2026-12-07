@@ -14,6 +14,7 @@
 //! these pages sends a heartbeat, and a page that misses it and does not answer a direct probe
 //! is reloaded the same way, visible or hidden (see "Liveness" below).
 
+use crate::app::fastwin::FastWin as _;
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
@@ -117,6 +118,15 @@ pub(crate) fn ready_pages() -> Vec<bool> {
 }
 
 fn reveal_when_ready(app: AppHandle) {
+    // A sign-in start asks "Start Lens?" first (app::start_ask): the pages keep loading hidden
+    // behind the card, and nothing is revealed until the person says Start. Not now quits.
+    if !crate::app::start_ask::wait() {
+        return;
+    }
+    // Pages still loading after Start: the loading bar takes the card's place until they are.
+    if crate::app::start_ask::asked() && ready_count() < GUARDED.len() {
+        crate::app::boot::show(&app);
+    }
     let started = Instant::now();
     let mut last = started;
     let mut counted = Duration::ZERO;
@@ -193,7 +203,7 @@ fn reveal(app: &AppHandle, took: Duration) {
     std::thread::spawn(move || {
         let t0 = std::time::Instant::now();
         while t0.elapsed() < Duration::from_secs(5) {
-            if dock.as_ref().map_or(true, |d| d.is_visible().unwrap_or(false)) {
+            if dock.as_ref().map_or(true, |d| d.fast_is_visible().unwrap_or(false)) {
                 break;
             }
             std::thread::sleep(Duration::from_millis(50));

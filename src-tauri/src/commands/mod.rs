@@ -4,6 +4,7 @@ pub(crate) mod theme;
 pub(crate) mod thumbdesk;
 pub(crate) mod dashboard;
 pub(crate) mod lens_menu;
+pub(crate) mod guide_tour;
 pub(crate) mod mobile;
 pub(crate) mod desktop_widgets;
 pub(crate) mod desktop_organise;

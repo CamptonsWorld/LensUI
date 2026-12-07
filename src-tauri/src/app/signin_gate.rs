@@ -62,7 +62,7 @@ pub(crate) fn wait_if_signin(running_as_shell: bool) -> Option<i32> {
     loop {
         match step(&mut ready_since, started, now_ms(), observe()) {
             Decision::Start => {
-                eprintln!("[Lens] Sign-in: the desktop is ready after {} ms; starting.", now_ms() - started);
+                eprintln!("[Lens] Sign-in: the desktop is ready after {} ms; starting.", now_ms().saturating_sub(started));
                 return None;
             }
             Decision::Skip => {
@@ -74,11 +74,11 @@ pub(crate) fn wait_if_signin(running_as_shell: bool) -> Option<i32> {
     }
 }
 
+/// Milliseconds on a clock that only goes forward. Not the wall clock: Windows often sets the
+/// time during sign-in, and a jump back used to hold the count (and Lens) until it caught up.
 fn now_ms() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or(0)
+    static EPOCH: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    EPOCH.get_or_init(std::time::Instant::now).elapsed().as_millis() as u64
 }
 
 #[cfg(windows)]
@@ -149,6 +149,15 @@ mod tests {
         assert_eq!(step(&mut since, 0, 5_500, Observation { tray: false, ..READY }), Decision::Wait);
         assert_eq!(step(&mut since, 0, 6_000, READY), Decision::Wait);
         assert_eq!(step(&mut since, 0, 9_000, READY), Decision::Start);
+    }
+
+    #[test]
+    fn the_wait_is_timed_on_a_clock_that_never_goes_back() {
+        let (a, b) = (now_ms(), now_ms());
+        assert!(b >= a && a < 60_000, "counts from the first look, forwards only");
+        let me = include_str!("signin_gate.rs");
+        let body = &me[..me.find("#[cfg(test)]").unwrap()];
+        assert!(!body.contains("SystemTime"), "the wall clock can jump at sign-in");
     }
 
     #[test]

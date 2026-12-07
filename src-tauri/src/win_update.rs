@@ -273,6 +273,26 @@ pub fn may_replace(prev: &str, next: &str) -> bool {
     }
 }
 
+/// Pure: whether a background check that found nothing new (or failed) replaces what Settings
+/// shows, without telling anyone. The first result always does. After that only "up to date"
+/// does, and only over a result that is itself old news: a "couldn't check" from a start with no
+/// network used to stay for the whole run, however many later checks worked.
+pub fn quiet_replace(prev: Option<&str>, next: &str) -> bool {
+    match prev {
+        None => true,
+        Some("error" | "idle" | "up-to-date") => next == "up-to-date",
+        Some(_) => false,
+    }
+}
+
+/// Stores a background check's quiet result when `quiet_replace` allows it.
+fn keep_quietly(st: UpdateStatus) {
+    let mut last = lock(&LAST);
+    if quiet_replace(last.as_ref().map(|p| p.state.as_str()), &st.state) {
+        *last = Some(st);
+    }
+}
+
 fn publish_if(app: &AppHandle, st: UpdateStatus) -> UpdateStatus {
     let prev = lock(&LAST).as_ref().map(|p| p.state.clone()).unwrap_or_default();
     if may_replace(&prev, &st.state) {
@@ -424,9 +444,7 @@ pub fn start_background_check(app: AppHandle) {
                 let _ = save_settings(settings.clone());
                 let st = check(&app).await;
                 if st.state != "available" {
-                    if lock(&LAST).is_none() {
-                        *lock(&LAST) = Some(st);
-                    }
+                    keep_quietly(st);
                 } else if !(settings.mode == "auto" && download(&app).await.is_ok()) {
                     publish_if(&app, st);
                 }
@@ -456,8 +474,8 @@ fn start_source_check(app: AppHandle) {
                             let _ = prepare_source(&app, &repo);
                         }
                     }
-                } else if lock(&LAST).is_none() {
-                    *lock(&LAST) = Some(st);
+                } else {
+                    keep_quietly(st);
                 }
             }
             tokio_sleep(30 * 60).await;
@@ -614,6 +632,17 @@ mod tests {
         assert!(may_replace("ready", "error"));
         assert!(!may_replace("installing", "ready"));
         assert!(may_replace("error", "available"));
+    }
+
+    #[test]
+    fn an_old_failed_check_does_not_outlive_one_that_worked() {
+        assert!(quiet_replace(None, "error") && quiet_replace(None, "up-to-date"), "the first result is kept");
+        assert!(quiet_replace(Some("error"), "up-to-date"), "offline at start, online later");
+        assert!(quiet_replace(Some("idle"), "up-to-date") && quiet_replace(Some("up-to-date"), "up-to-date"));
+        assert!(!quiet_replace(Some("up-to-date"), "error"), "a background failure stays quiet");
+        for busy in ["available", "downloading", "ready", "installing"] {
+            assert!(!quiet_replace(Some(busy), "up-to-date") && !quiet_replace(Some(busy), "error"), "{busy} is never hidden quietly");
+        }
     }
 
     #[test]

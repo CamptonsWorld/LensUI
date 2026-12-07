@@ -7,9 +7,11 @@ pub(crate) fn plugins_changed(app: &AppHandle) {
     let _ = app.emit("lens://plugins-changed", ());
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn list_plugins_cmd() -> Vec<win_plugins::PluginInfo> {
-    win_plugins::list_plugins()
+    crate::blocking::block_here(|| {
+        win_plugins::list_plugins()
+    })
 }
 
 #[tauri::command]

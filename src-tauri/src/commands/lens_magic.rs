@@ -6,7 +6,7 @@
 //! Nothing here runs until the button is pressed: the window is built on first open, never at
 //! start-up, and the only thing read is the front app window's title and program name (on this PC,
 //! never sent anywhere unless the person asks Lens about it).
-use crate::AppState;
+use crate::app::fastwin::FastWin as _;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -92,8 +92,7 @@ fn ensure_window(app: &AppHandle) -> Result<tauri::WebviewWindow, String> {
 }
 
 fn place(app: &AppHandle, win: &tauri::WebviewWindow, anchor_x: Option<i32>) {
-    let state = app.state::<AppState>();
-    let cfg = state.config.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let cfg = crate::config::snapshot();
     // The monitor the button was pressed on (the pointer is on it), else Lens's own.
     let monitor = app
         .cursor_position()
@@ -108,7 +107,7 @@ fn place(app: &AppHandle, win: &tauri::WebviewWindow, anchor_x: Option<i32>) {
 }
 
 fn is_showing(app: &AppHandle) -> bool {
-    app.get_webview_window(LABEL).map(|w| w.is_visible().unwrap_or(false)).unwrap_or(false)
+    app.get_webview_window(LABEL).map(|w| w.fast_is_visible().unwrap_or(false)).unwrap_or(false)
 }
 
 fn show(app: &AppHandle, anchor_x: Option<i32>, ctx: LensMagicContext) -> Result<(), String> {
@@ -125,7 +124,7 @@ fn show(app: &AppHandle, anchor_x: Option<i32>, ctx: LensMagicContext) -> Result
 
 fn hide(app: &AppHandle, reason: &str) {
     if let Some(w) = app.get_webview_window(LABEL) {
-        if w.is_visible().unwrap_or(false) {
+        if w.fast_is_visible().unwrap_or(false) {
             eprintln!("[Lens UI] lens magic: hidden ({reason})");
         }
         let _ = w.hide();
@@ -176,7 +175,7 @@ fn watch_focus(app: AppHandle, win: tauri::WebviewWindow) {
     use std::sync::atomic::Ordering;
     use std::time::{Duration, Instant};
     let seq = OPEN_SEQ.fetch_add(1, Ordering::SeqCst) + 1;
-    let Ok(ours) = win.hwnd().map(|h| h.0 as isize) else { return };
+    let Ok(ours) = win.fast_hwnd().map(|h| h.0 as isize) else { return };
     std::thread::spawn(move || {
         let opened = Instant::now();
         let mut held = false;
@@ -187,7 +186,7 @@ fn watch_focus(app: AppHandle, win: tauri::WebviewWindow) {
                 return;
             }
             let Some(w) = app.get_webview_window(LABEL) else { return };
-            if !w.is_visible().unwrap_or(false) {
+            if !w.fast_is_visible().unwrap_or(false) {
                 return;
             }
             let front = crate::app::watcher::foreground_hwnd();

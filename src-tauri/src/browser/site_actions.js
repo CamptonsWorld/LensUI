@@ -1,6 +1,7 @@
 // Lens Browser site buttons: a small bar at the bottom right of YouTube's player (Save transcript,
-// Download video, Summarise, Picture in picture) and, on hover, at the top right of a post on X or
-// Reddit (Copy post, Summarise, Download video).
+// Download video, Summarise, Picture in picture), on hover at the top right of a post on X or
+// Reddit (Copy post, Summarise, Download video, Picture in picture) and, on every other site, a
+// lone Picture in picture key at the top right of the video under the pointer.
 //
 // Injected right after the page agent and marksLogic.js (host.rs page_agent_script), so it runs
 // before any page script. It takes the page agent's one-time port and queues its clicks there,
@@ -18,7 +19,10 @@
   const D = document;
   const site0 = M.siteFor(location.hostname, "/watch") === "youtube";
   const postSite = site0 ? null : M.siteFor(location.hostname, "/");
-  if (!site0 && !postSite) return; // not YouTube, X or Reddit: nothing to do here
+  // Any other site: only the picture-in-picture key over its videos. YouTube's other pages (home,
+  // search) play muted previews on hover, so they get nothing.
+  const anySite = !site0 && !postSite && !/(^|\.)youtube\.com$/.test(location.hostname);
+  if (!site0 && !postSite && !anySite) return;
   const natAttach = Element.prototype.attachShadow;
   const natWrite = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText.bind(navigator.clipboard) : null;
   const MO = W.MutationObserver;
@@ -186,8 +190,28 @@
       video: v || (el.getAttribute("post-type") === "video" ? el : null),
     };
   };
+  /** The <video> inside a post: in the page, or in a player's open shadow root (Reddit's). */
+  function videoIn(el) {
+    if (!el) return null;
+    if (el.tagName === "VIDEO") return el;
+    const v = el.querySelector("video");
+    if (v) return v;
+    for (const h of el.querySelectorAll("shreddit-player, shreddit-player-2, [data-testid='videoPlayer']")) {
+      const r = h.shadowRoot;
+      const w = r && r.querySelector("video");
+      if (w) return w;
+    }
+    return el.shadowRoot ? el.shadowRoot.querySelector("video") : null;
+  }
+  /** Picture in picture from a press inside the page (a real click, so the page's rule is met). */
+  function popOut(v, bar, b) {
+    if (!v || !v.requestPictureInPicture || v.disablePictureInPicture) return bar.flash(b, "Press play first");
+    if (D.pictureInPictureElement === v) return void D.exitPictureInPicture().catch(() => {});
+    v.requestPictureInPicture().catch(() => bar.flash(b, "This video can't pop out"));
+  }
   function postPick(id, b) {
     if (!post) return;
+    if (id === "pip") return popOut(videoIn(post), pb, b);
     const info = postInfo(post);
     if (id === "post_copy") {
       const text = M.postCopyText(info.text, info.url);
@@ -249,6 +273,53 @@
     addEventListener("resize", () => schedule(), { passive: true });
   }
 
+  // ---- Every other site: one key at the top right of the video under the pointer --------------
+  // Like the post bar, it moves to whichever video the pointer is over and fades 260 ms after the
+  // pointer leaves. Pages with no <video> pay one length check per pointer move, nothing more.
+  const vids = anySite ? D.getElementsByTagName("video") : null;
+  let gb = null;
+  let gv = null;
+  let gHide = 0;
+  function videoAt(x, y) {
+    let best = null;
+    let area = 0;
+    for (const v of vids) {
+      if (v.disablePictureInPicture) continue;
+      const r = v.getBoundingClientRect();
+      if (r.width < 200 || r.height < 112 || x < r.left || x > r.right || y < r.top || y > r.bottom) continue;
+      if (r.width * r.height > area) { best = v; area = r.width * r.height; }
+    }
+    return best;
+  }
+  function anyRender() {
+    if (!gb) return;
+    if (!gv || !gv.isConnected || !settings().on || D.fullscreenElement) return gb.visible(false);
+    const r = gv.getBoundingClientRect();
+    if (r.bottom < 40 || r.top > innerHeight - 40) return gb.visible(false);
+    gb.draw(M.siteButtons(settings(), { site: "page", hasVideo: true, url: location.href, host: location.hostname }));
+    const vw = D.documentElement.clientWidth || innerWidth;
+    gb.host.style.left = `${Math.round(Math.min(r.right, vw) - 36 - 10)}px`;
+    gb.host.style.top = `${Math.round(Math.max(r.top, 0) + 10)}px`;
+    gb.visible(true);
+  }
+  if (anySite) {
+    D.addEventListener("pointermove", (e) => {
+      if (!vids.length || !settings().on) return;
+      if (gb && e.target === gb.host) return clearTimeout(gHide);
+      const v = videoAt(e.clientX, e.clientY);
+      if (v) {
+        clearTimeout(gHide);
+        if (!gb) gb = makeBar("lens-site-bar", "all:initial;position:fixed;left:0;top:0;z-index:2147483645;", (id, b) => { if (id === "pip") popOut(gv, gb, b); }, true);
+        if (!gb.host.isConnected) D.documentElement.appendChild(gb.host);
+        if (v !== gv) { gv = v; schedule(); }
+      } else if (gv) {
+        clearTimeout(gHide);
+        gHide = setTimeout(() => { gv = null; schedule(); }, 260);
+      }
+    }, { passive: true, capture: true });
+    addEventListener("scroll", () => { if (gv) schedule(); }, { passive: true, capture: true });
+  }
+
   // ---- One render per frame at most, nothing while the tab is hidden ---------------------------
   let queued = false;
   function render() {
@@ -256,6 +327,7 @@
     try {
       if (site0) ytRender();
       if (POST_SEL) postRender();
+      if (anySite) anyRender();
     } catch (_) {
       /* a site changed shape: the bar just doesn't show */
     }
@@ -286,5 +358,6 @@
     site: M.siteFor(location.hostname, location.pathname),
     youtube: yt && yt.host.isConnected ? { shown: yt.bar.classList.contains("on"), buttons: yt.rects() } : null,
     post: pb && pb.bar.classList.contains("on") ? { buttons: pb.rects() } : null,
+    video: gb && gb.bar.classList.contains("on") ? { buttons: gb.rects() } : null,
   }));
 })();

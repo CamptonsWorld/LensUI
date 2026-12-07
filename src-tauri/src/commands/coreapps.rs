@@ -962,8 +962,8 @@ pub(crate) async fn coreapp_currency_rates(base: String) -> Result<CurrencyRates
     }
     tauri::async_runtime::spawn_blocking(move || {
         let url = format!("https://api.frankfurter.app/latest?from={base}");
-        let client = reqwest::blocking::Client::builder().timeout(Duration::from_secs(8)).https_only(true).build().map_err(|e| e.to_string())?;
-        let resp = client.get(&url).send().and_then(|r| r.error_for_status()).map_err(|_| "Couldn't get rates. Check your connection.".to_string())?;
+        let client = crate::http::plain_https()?;
+        let resp = client.get(&url).timeout(Duration::from_secs(8)).send().and_then(|r| r.error_for_status()).map_err(|_| "Couldn't get rates. Check your connection.".to_string())?;
         let v: serde_json::Value = serde_json::from_str(&resp.text().unwrap_or_default()).map_err(|_| "The rates service sent an answer Lens couldn't read.".to_string())?;
         let rates: HashMap<String, f64> = v
             .get("rates")

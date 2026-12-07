@@ -29,8 +29,11 @@ export function buttonsHost(o: {
   side: "left" | "right";
   /** The first row of the horizontal top chrome (tabModes.geometry rows[0]). */
   firstRow: "strip" | "toolbar";
+  /** The address and keys sit at the top of the pane (layout.ts addressInSidebar): no top row. */
+  paneTop?: boolean;
 }): ButtonsHost {
   if (o.frame === "windows") return "none";
+  if (o.paneTop && o.sideOpen && !o.horizontal) return "side";
   // A full sidebar on the right owns the corner; the icon stack (56 px) is too narrow for three
   // buttons, so then the top row beside it takes them.
   if (!o.horizontal && o.sideOpen && o.side === "right" && o.sideMode === "full") return "side";

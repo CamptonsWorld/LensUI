@@ -53,7 +53,9 @@ describe("B-131: the Launcher left open after a click outside", () => {
     // focus gets no blur, so the foreground window alone is no promise the Launcher will close.
     // The foreground moving off the Launcher (its blur, seen from Windows) closes it too: a click is
     // only seen through GetAsyncKeyState's "pressed since" bit, which another process may take.
-    const start = w.indexOf("if (clicked || lost_focus) && launcher_settled");
+    // The click is the shared outside-click gate's fresh press, so the opening click never counts.
+    expect(w).toContain('outside_click::fresh_click("launcher"');
+    const start = w.indexOf("if (launcher_click || lost_focus) && launcher_settled");
     expect(start).toBeGreaterThan(0);
     const rule = w.slice(start, w.indexOf("// --- TOP BAR AUTO-HIDE ON OVERLAP ---"));
     expect(rule).toContain('glide_hide_surface(&watcher_handle, "launcher")');

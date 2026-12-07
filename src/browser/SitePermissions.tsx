@@ -2,11 +2,11 @@
 // site strip behind the address bar's site button, and the full list in Settings. The rules live
 // in src-tauri/src/browser/permissions.rs; this file only shows them.
 import React from "react";
-import { Bell, Camera, ClipboardPaste, Download, MapPin, Mic, X } from "lucide-react";
+import { Bell, Camera, ClipboardPaste, Download, LockOpen, MapPin, Mic, X } from "lucide-react";
 import { Key } from "./ApprovalCard";
 import { hostOf } from "./model";
 import "./sitePermissions.css";
-import { PERMISSION_KINDS, type PermissionAnswer, type PermissionAsk, type PermissionKind, type SitePermissions } from "./api";
+import { PERMISSION_KINDS, type InsecureOffer, type PermissionAnswer, type PermissionAsk, type PermissionKind, type SitePermissions } from "./api";
 
 export const KIND_TEXT: Record<PermissionKind, { verb: string; name: string; Icon: React.ComponentType<{ size?: number }> }> = {
   camera: { verb: "use your camera", name: "Camera", Icon: Camera },
@@ -42,6 +42,24 @@ export function PermissionBar({ ask, more, onAnswer }: { ask: PermissionAsk; mor
       <button data-weight="medium" className="lb-btn lb-btn-sm" onClick={() => onAnswer("block")}>Block <Key k="Esc" /></button>
       <button data-weight="medium" className="lb-btn lb-btn-sm" onClick={() => onAnswer("once")}>Allow once</button>
       <button data-weight="heavy" className="lb-btn lb-btn-sm lb-btn-primary" autoFocus onClick={() => onAnswer("site")}>Allow on this site <Key k="⏎" /></button>
+    </div>
+  );
+}
+
+/** What the bar says after the site's name when it has no working secure connection. */
+export const INSECURE_TEXT = "has no secure connection. Others on your network could see what you do there.";
+
+/** "Always use secure connections" is on and this site can't: stay, or open it anyway. */
+export function InsecureBar({ offer, onAnswer }: { offer: InsecureOffer; onAnswer(open: boolean): void }) {
+  return (
+    <div className="lb-perm-bar" role="alertdialog" aria-label={`${offer.host} ${INSECURE_TEXT}`}>
+      <span className="lb-perm-icon" aria-hidden><LockOpen size={14} /></span>
+      <span className="lb-perm-text">
+        <strong>{offer.host}</strong> {INSECURE_TEXT}
+      </span>
+      <span className="lb-push" />
+      <button data-weight="medium" className="lb-btn lb-btn-sm" onClick={() => onAnswer(true)}>Open anyway</button>
+      <button data-weight="heavy" className="lb-btn lb-btn-sm lb-btn-primary" autoFocus onClick={() => onAnswer(false)}>Stay here <Key k="Esc" /></button>
     </div>
   );
 }

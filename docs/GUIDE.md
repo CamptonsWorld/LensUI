@@ -39,6 +39,14 @@ it can also answer in plain sentences, but only from Lens's own help text.
 - **Tips for this app.** When AI is on and a third-party app is focused, "Tips for <app>" sends
   only the app's name. It uses the local model by default.
 
+## Tours and the feature list
+
+- **Tours.** A lesson with `tour: <surface>` in its front matter (for example `guide/00-desktop-tour.md`) plays as a spotlight: the window dims, one area stays lit and clickable, and a card explains it with Skip tour, Back and Next. Esc skips. Every step needs an `anchor:`. Start one from the Guide's Tours list, a search result, or its one-time Hint. Code: `src/guide/tour.ts`, `src/guide/TourLayer.tsx`.
+- **The desktop tour** (`tour: desktop`, `guide/00-desktop-tour.md`) plays in a full-screen, see-through `tour` window that dims every display edge to edge (`src-tauri/src/commands/guide_tour.rs`, `tour_show` / `tour_hide`). It asks every window where a step's anchor is (`lens://guide/tour-locate`); the window that has it answers with its screen rectangle in physical pixels (`lens://guide/tour-rect`). A full-width window root marks the part people see with `data-guide-frame` (the Dock's pill). Setup's last page offers it once, off until the person turns it on.
+- **Feature list.** `guide/features.json` names every Lens feature, what it gives people and how they open it. `node tools/guide/features.mjs` writes the feature map Lens Magic reads (`src-tauri/src/ai/feature_map.md`), and the Guide gets a Feature card for each. `--check` (also a bun test) fails when a surface, Settings page, anchor, core app or `lens_*` tool isn't in the list, or a lesson points at something that's gone. `--audit` lists features with no anchor or no lesson.
+
+Plan: `docs/plans/guide-and-tutorial.md`.
+
 ## How it's built
 
 | Piece | File |
@@ -136,7 +144,7 @@ root:
 | `dock` | `DockSurface.tsx` root |
 | `dock.search` | Dock search / Ask field |
 | `topbar` | `TopBarSurface.tsx` root |
-| `topbar.orb` | The Lens orb at the far left of the top bar: click opens the Dashboard (Ask Lens, your apps and widgets), right-click opens the Lens menu (docs/plans/lens-menu.md) |
+| `topbar.orb` | The Lens orb at the far left of the top bar: click opens Lens Browser, right-click opens the Lens menu (docs/plans/lens-menu.md) |
 | `palette` | `CommandPaletteSurface.tsx` input |
 | `command` | `src/command/CommandSurface.tsx` input |
 | `mini` | Mini root in `CommandSurface` when `layout === "mini"` |

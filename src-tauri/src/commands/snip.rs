@@ -4,6 +4,7 @@
 //! Nothing runs until Lens Snip is turned on (Settings › Theme & Look… › Snip). Every action is one
 //! the user picks: nothing is uploaded, shared or sent on its own.
 
+use crate::app::fastwin::FastWin as _;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -269,7 +270,9 @@ pub(crate) fn shutdown() {
 
 #[tauri::command(async)]
 pub(crate) fn snip_status() -> SnipStatus {
-    status(service::load_settings())
+    crate::blocking::block_here(|| {
+        status(service::load_settings())
+    })
 }
 
 #[tauri::command]
@@ -669,6 +672,21 @@ pub(crate) fn capture_into_studio(app: &AppHandle, r: Rect, source: Option<(Stri
 /// run one Snip action themselves (Lens Browser's Magic snip: copy, Shelf, pin, OCR). `source`
 /// names where it came from (app, title); `None` uses the foreground window. The pointer is left
 /// out of the picture.
+/// A quick still of a screen area as a small PNG data URL, kept nowhere (no Snip history): Lens
+/// Browser shows it behind the left pane's hover preview while the live page is hidden.
+pub(crate) fn still_of_region(r: Rect, max: u32) -> Result<String, String> {
+    let mons = monitors();
+    if mons.is_empty() {
+        return Err("No display found.".into());
+    }
+    let region = geom::clamp(&r, &geom::virtual_bounds(&mons));
+    if region.w < 2 || region.h < 2 {
+        return Err("The region is off screen.".into());
+    }
+    let img = image::thumbnail(&capture(&region, false)?, max);
+    Ok(image::data_url(&image::encode_png(&img, true)?))
+}
+
 pub(crate) fn capture_region(r: Rect, source: Option<(String, String)>) -> Result<SnipInfo, String> {
     let fg = foreground();
     let mons = monitors();
@@ -726,7 +744,7 @@ fn open_studio_window(app: &AppHandle, info: &SnipInfo) -> Result<(), String> {
         // The editor must have the keyboard (Esc, Ctrl+C, the tool keys) like Snipping Tool's.
         let _ = AsRef::<tauri::Webview<_>>::as_ref(&win).set_focus();
         #[cfg(windows)]
-        if let Ok(th) = win.hwnd() {
+        if let Ok(th) = win.fast_hwnd() {
             use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, SetForegroundWindow};
             // Tauri's handle comes from a newer `windows` crate: same window, other type.
             let h = windows::Win32::Foundation::HWND(th.0 as *mut _);
@@ -810,29 +828,31 @@ pub(crate) fn snip_start(
 /// would stall every Lens window while the overlay sits on top.
 #[tauri::command(async)]
 pub(crate) fn snip_session() -> Result<Option<SessionInfo>, String> {
-    let mode = current_mode()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .clone();
-    let res = service::with_session(|s| -> Result<SessionInfo, String> {
-        // Only the display the overlay covers goes to the page.
-        let full = Rect::new(s.origin.0, s.origin.1, s.frame.w as i32, s.frame.h as i32);
-        let view = if s.view.is_empty() { full } else { s.view.intersect(&full) };
-        let local = Rect::new(view.x - full.x, view.y - full.y, view.w, view.h);
-        let shown = image::crop(&s.frame, &local).ok_or("The display is outside the capture.")?;
-        let png = image::encode_png(&shown, true)?;
-        Ok(SessionInfo {
-            id: s.id.clone(),
-            mode: mode.clone(),
-            origin: view,
-            monitors: s.monitors.clone(),
-            windows: s.windows.clone(),
-            frame: image::data_url(&png),
-            source_app: s.source_app.clone(),
-            last_region: service::last_region(),
-        })
-    });
-    res.transpose()
+    crate::blocking::block_here(|| {
+        let mode = current_mode()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        let res = service::with_session(|s| -> Result<SessionInfo, String> {
+            // Only the display the overlay covers goes to the page.
+            let full = Rect::new(s.origin.0, s.origin.1, s.frame.w as i32, s.frame.h as i32);
+            let view = if s.view.is_empty() { full } else { s.view.intersect(&full) };
+            let local = Rect::new(view.x - full.x, view.y - full.y, view.w, view.h);
+            let shown = image::crop(&s.frame, &local).ok_or("The display is outside the capture.")?;
+            let png = image::encode_png(&shown, true)?;
+            Ok(SessionInfo {
+                id: s.id.clone(),
+                mode: mode.clone(),
+                origin: view,
+                monitors: s.monitors.clone(),
+                windows: s.windows.clone(),
+                frame: image::data_url(&png),
+                source_app: s.source_app.clone(),
+                last_region: service::last_region(),
+            })
+        });
+        res.transpose()
+    })
 }
 
 /// UI Automation element rects under a point in a window, for snapping (150 ms budget).
@@ -880,49 +900,51 @@ fn info_of(s: &Snip) -> Result<SnipInfo, String> {
 /// Turns the selection into a snip and hands it to the studio.
 #[tauri::command(async)]
 pub(crate) fn snip_commit(req: CommitRequest) -> Result<SnipInfo, String> {
-    let (img, screen_rect, app_name, title) = if req.kind == "window" {
-        let hwnd = req.hwnd.ok_or("No window was chosen.")?;
-        let info =
-            service::with_session(|s| s.windows.iter().find(|w| w.hwnd == hwnd).cloned()).flatten();
-        let (img, rect) = capture_window(hwnd)?;
-        (
-            img,
-            rect,
-            info.as_ref().map(|w| w.app.clone()).unwrap_or_default(),
-            info.map(|w| w.title).unwrap_or_default(),
-        )
-    } else {
-        let r = req.rect.ok_or("Nothing was selected.")?;
-        service::with_session(|s| {
-            let frame = Rect::new(s.origin.0, s.origin.1, s.frame.w as i32, s.frame.h as i32);
-            let local = geom::crop_in_frame(&r, &frame)?;
-            image::crop(&s.frame, &local).map(|img| {
-                (
-                    img,
-                    r.intersect(&frame),
-                    s.source_app.clone(),
-                    s.source_title.clone(),
-                )
+    crate::blocking::block_here(|| {
+        let (img, screen_rect, app_name, title) = if req.kind == "window" {
+            let hwnd = req.hwnd.ok_or("No window was chosen.")?;
+            let info =
+                service::with_session(|s| s.windows.iter().find(|w| w.hwnd == hwnd).cloned()).flatten();
+            let (img, rect) = capture_window(hwnd)?;
+            (
+                img,
+                rect,
+                info.as_ref().map(|w| w.app.clone()).unwrap_or_default(),
+                info.map(|w| w.title).unwrap_or_default(),
+            )
+        } else {
+            let r = req.rect.ok_or("Nothing was selected.")?;
+            service::with_session(|s| {
+                let frame = Rect::new(s.origin.0, s.origin.1, s.frame.w as i32, s.frame.h as i32);
+                let local = geom::crop_in_frame(&r, &frame)?;
+                image::crop(&s.frame, &local).map(|img| {
+                    (
+                        img,
+                        r.intersect(&frame),
+                        s.source_app.clone(),
+                        s.source_title.clone(),
+                    )
+                })
             })
-        })
-        .flatten()
-        .ok_or("The selection is outside the screen.")?
-    };
-    if req.kind == "region" {
-        service::set_last_region(screen_rect);
-    }
-    service::end_session();
-    let snip = Snip {
-        id: service::new_id("snip"),
-        img,
-        screen_rect,
-        source_app: app_name,
-        source_title: title,
-        created_ms: service::now_ms(),
-    };
-    let info = info_of(&snip)?;
-    service::put_snip(snip);
-    Ok(info)
+            .flatten()
+            .ok_or("The selection is outside the screen.")?
+        };
+        if req.kind == "region" {
+            service::set_last_region(screen_rect);
+        }
+        service::end_session();
+        let snip = Snip {
+            id: service::new_id("snip"),
+            img,
+            screen_rect,
+            source_app: app_name,
+            source_title: title,
+            created_ms: service::now_ms(),
+        };
+        let info = info_of(&snip)?;
+        service::put_snip(snip);
+        Ok(info)
+    })
 }
 
 /// Closes the overlay (Esc, or after an action that ends the snip).
@@ -1076,77 +1098,79 @@ fn remember(snip: &Snip, png: &[u8], img: &Img, ocr_text: &str, tags: Vec<String
 
 #[tauri::command(async)]
 pub(crate) fn snip_export(app: AppHandle, req: ExportRequest) -> Result<ExportResult, String> {
-    let snip = service::get_snip(&req.id).ok_or("This snip is no longer open.")?;
-    let png = image::from_data_url(&req.png)?;
-    let img = image::decode_png(&png)?;
-    let ocr = req.ocr_text.clone().unwrap_or_default();
-    let tags = req.tags.clone().unwrap_or_default();
-    let result = match req.action.as_str() {
-        "copy" => {
-            set_clipboard(&img, &png)?;
-            ok("Copied", None)
-        }
-        "save" => {
-            let s = service::load_settings();
-            let dir = if s.save_dir.trim().is_empty() {
-                default_dir(r"Pictures\Screenshots\Lens")
-            } else {
-                std::path::PathBuf::from(&s.save_dir)
-            };
-            std::fs::create_dir_all(&dir)
-                .map_err(|e| format!("Can't create {}: {e}", dir.display()))?;
-            let stem = template::expand(
-                &s.filename_template,
-                &template::Vars {
-                    stamp: stamp(),
-                    app: &snip.source_app,
-                    title: &snip.source_title,
-                    w: img.w,
-                    h: img.h,
-                    n: service::history_count() as u32 + 1,
-                },
-            );
-            let name = template::unique_name(&stem, "png", |n| dir.join(n).exists());
-            let path = dir.join(name);
-            std::fs::write(&path, &png).map_err(|e| e.to_string())?;
-            ok("Saved", Some(path.display().to_string()))
-        }
-        "pin" => {
-            let label = open_pin(&app, &snip, img.clone())?;
-            ok("Pinned", Some(label))
-        }
-        "shelf" => {
-            let path = service::write_handoff(&snip.id, &png)?;
-            let title = req
-                .title
-                .clone()
-                .filter(|t| !t.trim().is_empty())
-                .unwrap_or_else(|| {
-                    if snip.source_title.is_empty() {
-                        format!("Snip {}×{}", img.w, img.h)
-                    } else {
-                        format!("Snip — {}", snip.source_title)
-                    }
-                });
-            let item = ShelfItemInput {
-                kind: Some(ShelfKind::Image),
-                title: Some(title),
-                text: (!ocr.is_empty()).then(|| ocr.clone()),
-                html: None,
-                url: None,
-                path: Some(path.display().to_string()),
-                source_app: (!snip.source_app.is_empty()).then(|| snip.source_app.clone()),
-                tags: Some(tags.clone()),
-                local_only: None,
-            };
-            crate::commands::shelf::shelf_add(app.clone(), item, None)?;
-            ok("Added to Shelf", Some(path.display().to_string()))
-        }
-        other => return Err(format!("Unknown action {other}.")),
-    };
-    remember(&snip, &png, &img, &ocr, tags);
-    let _ = app.emit(EVT_HISTORY, ());
-    Ok(result)
+    crate::blocking::block_here(|| {
+        let snip = service::get_snip(&req.id).ok_or("This snip is no longer open.")?;
+        let png = image::from_data_url(&req.png)?;
+        let img = image::decode_png(&png)?;
+        let ocr = req.ocr_text.clone().unwrap_or_default();
+        let tags = req.tags.clone().unwrap_or_default();
+        let result = match req.action.as_str() {
+            "copy" => {
+                set_clipboard(&img, &png)?;
+                ok("Copied", None)
+            }
+            "save" => {
+                let s = service::load_settings();
+                let dir = if s.save_dir.trim().is_empty() {
+                    default_dir(r"Pictures\Screenshots\Lens")
+                } else {
+                    std::path::PathBuf::from(&s.save_dir)
+                };
+                std::fs::create_dir_all(&dir)
+                    .map_err(|e| format!("Can't create {}: {e}", dir.display()))?;
+                let stem = template::expand(
+                    &s.filename_template,
+                    &template::Vars {
+                        stamp: stamp(),
+                        app: &snip.source_app,
+                        title: &snip.source_title,
+                        w: img.w,
+                        h: img.h,
+                        n: service::history_count() as u32 + 1,
+                    },
+                );
+                let name = template::unique_name(&stem, "png", |n| dir.join(n).exists());
+                let path = dir.join(name);
+                std::fs::write(&path, &png).map_err(|e| e.to_string())?;
+                ok("Saved", Some(path.display().to_string()))
+            }
+            "pin" => {
+                let label = open_pin(&app, &snip, img.clone())?;
+                ok("Pinned", Some(label))
+            }
+            "shelf" => {
+                let path = service::write_handoff(&snip.id, &png)?;
+                let title = req
+                    .title
+                    .clone()
+                    .filter(|t| !t.trim().is_empty())
+                    .unwrap_or_else(|| {
+                        if snip.source_title.is_empty() {
+                            format!("Snip {}×{}", img.w, img.h)
+                        } else {
+                            format!("Snip — {}", snip.source_title)
+                        }
+                    });
+                let item = ShelfItemInput {
+                    kind: Some(ShelfKind::Image),
+                    title: Some(title),
+                    text: (!ocr.is_empty()).then(|| ocr.clone()),
+                    html: None,
+                    url: None,
+                    path: Some(path.display().to_string()),
+                    source_app: (!snip.source_app.is_empty()).then(|| snip.source_app.clone()),
+                    tags: Some(tags.clone()),
+                    local_only: None,
+                };
+                crate::commands::shelf::shelf_add(app.clone(), item, None)?;
+                ok("Added to Shelf", Some(path.display().to_string()))
+            }
+            other => return Err(format!("Unknown action {other}.")),
+        };
+        remember(&snip, &png, &img, &ocr, tags);
+        let _ = app.emit(EVT_HISTORY, ());
+        Ok(result)
+    })
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -1165,98 +1189,100 @@ pub struct ClaudeRequest {
 /// Lens Command applies the AI privacy settings before anything leaves the PC.
 #[tauri::command(async)]
 pub(crate) fn snip_to_claude(app: AppHandle, req: ClaudeRequest) -> Result<ExportResult, String> {
-    let snip = service::get_snip(&req.id).ok_or("This snip is no longer open.")?;
-    let png = image::from_data_url(&req.png)?;
-    let img = image::decode_png(&png)?;
-    // Agent safety: text in a screenshot is untrusted. Scan it before it goes anywhere near a
-    // model; spans that read as instructions to an AI are set aside and shown to the person.
-    let scanned = crate::agentsafe::gate::scan_text(
-        &req.ocr_text.clone().unwrap_or_default(),
-        "ocr",
-        "screenshot text",
-    );
-    let flagged = !scanned.reasons.is_empty();
-    let notes = crate::ai::SafetyNote::from_reasons(&scanned.reasons);
-    if flagged {
-        use tauri::Emitter;
-        let _ = app.emit(
-            crate::ai::EVENT_SAFETY_FLAG,
-            crate::ai::SafetyFlagEvent {
-                id: snip.id.clone(),
-                source: "snip".into(),
-                label: "screenshot text".into(),
-                verdict: if scanned.injection.high > 0 || scanned.injection.exfiltration {
-                    "block"
-                } else {
-                    "ask"
-                }
-                .into(),
-                set_aside: scanned.set_aside.len() as u32,
-                reasons: notes.clone(),
-            },
+    crate::blocking::block_here(|| {
+        let snip = service::get_snip(&req.id).ok_or("This snip is no longer open.")?;
+        let png = image::from_data_url(&req.png)?;
+        let img = image::decode_png(&png)?;
+        // Agent safety: text in a screenshot is untrusted. Scan it before it goes anywhere near a
+        // model; spans that read as instructions to an AI are set aside and shown to the person.
+        let scanned = crate::agentsafe::gate::scan_text(
+            &req.ocr_text.clone().unwrap_or_default(),
+            "ocr",
+            "screenshot text",
         );
-    }
-    let ocr = scanned.text.clone();
-    let res = if req.target == "desktop" {
-        set_clipboard(&img, &png)?;
-        #[cfg(windows)]
-        let found = crate::snip::win::window_of_exe("claude.exe")
-            .map(|w| crate::snip::win::focus_window(w.hwnd))
-            .unwrap_or(false);
-        #[cfg(not(windows))]
-        let found = false;
-        remember_recent(RecentTarget {
-            id: "claude-desktop".into(),
-            kind: "claude".into(),
-            label: "Claude".into(),
-            exe: None,
-            last_ms: 0,
-            count: 0,
-        });
-        // The image itself can't be cleaned, so say what Lens saw before the person pastes it.
-        let heads_up = if flagged {
-            " Heads up: this image contains text that reads as instructions to an AI."
-        } else {
-            ""
-        };
-        if found {
-            ok(
-                format!(
-                    "Image copied — Claude is in front. Press Ctrl+V to attach it.{}",
-                    heads_up
-                ),
-                None,
-            )
-        } else {
-            ok(
-                format!(
-                    "Image copied. Open Claude and press Ctrl+V to attach it.{}",
-                    heads_up
-                ),
-                None,
-            )
+        let flagged = !scanned.reasons.is_empty();
+        let notes = crate::ai::SafetyNote::from_reasons(&scanned.reasons);
+        if flagged {
+            use tauri::Emitter;
+            let _ = app.emit(
+                crate::ai::EVENT_SAFETY_FLAG,
+                crate::ai::SafetyFlagEvent {
+                    id: snip.id.clone(),
+                    source: "snip".into(),
+                    label: "screenshot text".into(),
+                    verdict: if scanned.injection.high > 0 || scanned.injection.exfiltration {
+                        "block"
+                    } else {
+                        "ask"
+                    }
+                    .into(),
+                    set_aside: scanned.set_aside.len() as u32,
+                    reasons: notes.clone(),
+                },
+            );
         }
-    } else {
-        let path = service::write_handoff(&snip.id, &png)?;
-        let payload = serde_json::json!({
-            "layout": "full",
-            "mode": "ask",
-            "text": req.prompt.clone().unwrap_or_default(),
-            "attach": {
-                "kind": "snip",
-                "title": if snip.source_title.is_empty() { "Snip".to_string() } else { snip.source_title.clone() },
-                "path": path.display().to_string(),
-                "width": img.w,
-                "height": img.h,
-                "ocrText": ocr,
-                "safety": { "setAside": scanned.set_aside.len(), "reasons": notes },
+        let ocr = scanned.text.clone();
+        let res = if req.target == "desktop" {
+            set_clipboard(&img, &png)?;
+            #[cfg(windows)]
+            let found = crate::snip::win::window_of_exe("claude.exe")
+                .map(|w| crate::snip::win::focus_window(w.hwnd))
+                .unwrap_or(false);
+            #[cfg(not(windows))]
+            let found = false;
+            remember_recent(RecentTarget {
+                id: "claude-desktop".into(),
+                kind: "claude".into(),
+                label: "Claude".into(),
+                exe: None,
+                last_ms: 0,
+                count: 0,
+            });
+            // The image itself can't be cleaned, so say what Lens saw before the person pastes it.
+            let heads_up = if flagged {
+                " Heads up: this image contains text that reads as instructions to an AI."
+            } else {
+                ""
+            };
+            if found {
+                ok(
+                    format!(
+                        "Image copied. Claude is in front, so press Ctrl+V to attach it.{}",
+                        heads_up
+                    ),
+                    None,
+                )
+            } else {
+                ok(
+                    format!(
+                        "Image copied. Open Claude and press Ctrl+V to attach it.{}",
+                        heads_up
+                    ),
+                    None,
+                )
             }
-        });
-        crate::app::integration::show_command(&app, payload);
-        ok("Opened in Lens Command", Some(path.display().to_string()))
-    };
-    remember(&snip, &png, &img, &req.ocr_text.unwrap_or_default(), vec![]);
-    Ok(res)
+        } else {
+            let path = service::write_handoff(&snip.id, &png)?;
+            let payload = serde_json::json!({
+                "layout": "full",
+                "mode": "ask",
+                "text": req.prompt.clone().unwrap_or_default(),
+                "attach": {
+                    "kind": "snip",
+                    "title": if snip.source_title.is_empty() { "Snip".to_string() } else { snip.source_title.clone() },
+                    "path": path.display().to_string(),
+                    "width": img.w,
+                    "height": img.h,
+                    "ocrText": ocr,
+                    "safety": { "setAside": scanned.set_aside.len(), "reasons": notes },
+                }
+            });
+            crate::app::integration::show_command(&app, payload);
+            ok("Opened in Lens Command", Some(path.display().to_string()))
+        };
+        remember(&snip, &png, &img, &req.ocr_text.unwrap_or_default(), vec![]);
+        Ok(res)
+    })
 }
 
 // ============================================================================ share & recent
@@ -1277,7 +1303,7 @@ pub(crate) fn snip_share(app: AppHandle, id: String, png: String) -> Result<Expo
         .get_webview_window(OVERLAY)
         .ok_or("The Lens Snip window isn't open.")?;
     #[cfg(windows)]
-    let hwnd = win.hwnd().map_err(|e| e.to_string())?.0 as isize as i64;
+    let hwnd = win.fast_hwnd().map_err(|e| e.to_string())?.0 as isize as i64;
     #[cfg(not(windows))]
     let hwnd = {
         let _ = &win;
@@ -1308,7 +1334,9 @@ pub(crate) fn snip_share(app: AppHandle, id: String, png: String) -> Result<Expo
 
 #[tauri::command(async)]
 pub(crate) fn snip_recent() -> Vec<RecentTarget> {
-    service::load_recent()
+    crate::blocking::block_here(|| {
+        service::load_recent()
+    })
 }
 
 #[tauri::command]
@@ -1319,21 +1347,23 @@ pub(crate) fn snip_recent_clear() -> Result<(), String> {
 /// Running apps the snip can be handed to ("Open in…"), one per app.
 #[tauri::command(async)]
 pub(crate) fn snip_running_apps() -> Vec<WindowInfo> {
-    let mut seen: Vec<String> = Vec::new();
-    windows_list()
-        .into_iter()
-        .filter(|w| !w.exe.is_empty() && !w.title.is_empty())
-        .filter(|w| {
-            let k = w.exe.to_ascii_lowercase();
-            if seen.contains(&k) {
-                false
-            } else {
-                seen.push(k);
-                true
-            }
-        })
-        .take(24)
-        .collect()
+    crate::blocking::block_here(|| {
+        let mut seen: Vec<String> = Vec::new();
+        windows_list()
+            .into_iter()
+            .filter(|w| !w.exe.is_empty() && !w.title.is_empty())
+            .filter(|w| {
+                let k = w.exe.to_ascii_lowercase();
+                if seen.contains(&k) {
+                    false
+                } else {
+                    seen.push(k);
+                    true
+                }
+            })
+            .take(24)
+            .collect()
+    })
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -1348,39 +1378,41 @@ pub struct OpenInRequest {
 /// pastes and presses Send — Lens never sends anything.
 #[tauri::command(async)]
 pub(crate) fn snip_open_in(req: OpenInRequest) -> Result<ExportResult, String> {
-    let _ = service::get_snip(&req.id).ok_or("This snip is no longer open.")?;
-    let png = image::from_data_url(&req.png)?;
-    let img = image::decode_png(&png)?;
-    set_clipboard(&img, &png)?;
-    let exe = req.exe.trim().to_string();
-    if exe.is_empty() || !exe.to_ascii_lowercase().ends_with(".exe") {
-        return Err("Choose an app.".into());
-    }
-    let label = recent::app_label(&exe);
-    #[cfg(windows)]
-    {
-        let name = exe.rsplit(['\\', '/']).next().unwrap_or(&exe).to_string();
-        let focused = crate::snip::win::window_of_exe(&name)
-            .map(|w| crate::snip::win::focus_window(w.hwnd))
-            .unwrap_or(false);
-        if !focused {
-            std::process::Command::new(&exe)
-                .spawn()
-                .map_err(|e| format!("Couldn't start {label}: {e}"))?;
+    crate::blocking::block_here(|| {
+        let _ = service::get_snip(&req.id).ok_or("This snip is no longer open.")?;
+        let png = image::from_data_url(&req.png)?;
+        let img = image::decode_png(&png)?;
+        set_clipboard(&img, &png)?;
+        let exe = req.exe.trim().to_string();
+        if exe.is_empty() || !exe.to_ascii_lowercase().ends_with(".exe") {
+            return Err("Choose an app.".into());
         }
-    }
-    remember_recent(RecentTarget {
-        id: recent::app_id(&exe),
-        kind: "app".into(),
-        label: label.clone(),
-        exe: Some(exe),
-        last_ms: 0,
-        count: 0,
-    });
-    Ok(ok(
-        format!("Image copied — paste it in {label} with Ctrl+V, then send it yourself."),
-        None,
-    ))
+        let label = recent::app_label(&exe);
+        #[cfg(windows)]
+        {
+            let name = exe.rsplit(['\\', '/']).next().unwrap_or(&exe).to_string();
+            let focused = crate::snip::win::window_of_exe(&name)
+                .map(|w| crate::snip::win::focus_window(w.hwnd))
+                .unwrap_or(false);
+            if !focused {
+                std::process::Command::new(&exe)
+                    .spawn()
+                    .map_err(|e| format!("Couldn't start {label}: {e}"))?;
+            }
+        }
+        remember_recent(RecentTarget {
+            id: recent::app_id(&exe),
+            kind: "app".into(),
+            label: label.clone(),
+            exe: Some(exe),
+            last_ms: 0,
+            count: 0,
+        });
+        Ok(ok(
+            format!("Image copied. Paste it in {label} with Ctrl+V, then send it yourself."),
+            None,
+        ))
+    })
 }
 
 // ============================================================================ pins
@@ -1494,32 +1526,36 @@ pub(crate) fn snip_pins_release(app: AppHandle) {
 
 #[tauri::command(async)]
 pub(crate) fn snip_history(query: Option<String>) -> Vec<SnipEntry> {
-    let q = query.unwrap_or_default();
-    service::with_library(|lib| (lib.search(&q).into_iter().cloned().collect(), false))
+    crate::blocking::block_here(|| {
+        let q = query.unwrap_or_default();
+        service::with_library(|lib| (lib.search(&q).into_iter().cloned().collect(), false))
+    })
 }
 
 /// Reopens a history snip in the studio.
 #[tauri::command(async)]
 pub(crate) fn snip_history_open(app: AppHandle, id: String) -> Result<SnipInfo, String> {
-    let entry =
-        service::with_library(|lib| (lib.get(&id).cloned(), false)).ok_or("No such snip.")?;
-    if entry.kind != "image" {
-        return Err("Only images open in the studio.".into());
-    }
-    let bytes = service::history_bytes(&id)?;
-    let img = image::decode_png(&bytes)?;
-    let snip = Snip {
-        id: entry.id.clone(),
-        screen_rect: Rect::new(80, 80, img.w as i32, img.h as i32),
-        img,
-        source_app: entry.source_app.clone(),
-        source_title: entry.window_title.clone(),
-        created_ms: entry.created_ms,
-    };
-    let info = info_of(&snip)?;
-    service::put_snip(snip);
-    open_studio_window(&app, &info)?;
-    Ok(info)
+    crate::blocking::block_here(|| {
+        let entry =
+            service::with_library(|lib| (lib.get(&id).cloned(), false)).ok_or("No such snip.")?;
+        if entry.kind != "image" {
+            return Err("Only images open in the studio.".into());
+        }
+        let bytes = service::history_bytes(&id)?;
+        let img = image::decode_png(&bytes)?;
+        let snip = Snip {
+            id: entry.id.clone(),
+            screen_rect: Rect::new(80, 80, img.w as i32, img.h as i32),
+            img,
+            source_app: entry.source_app.clone(),
+            source_title: entry.window_title.clone(),
+            created_ms: entry.created_ms,
+        };
+        let info = info_of(&snip)?;
+        service::put_snip(snip);
+        open_studio_window(&app, &info)?;
+        Ok(info)
+    })
 }
 
 #[tauri::command]
@@ -1594,68 +1630,75 @@ pub struct RecordState {
 
 /// Starts recording `rect` (physical px). Shows a border and a small control bar around the
 /// region; both are excluded from capture, so they never appear in the video.
-#[tauri::command]
+/// Off the main thread (finding ffmpeg, the folder and starting it wait on the disk); the frame's
+/// windows are still made and shown on the main thread, as before.
+#[tauri::command(async)]
 pub(crate) fn snip_record_start(app: AppHandle, rect: Rect) -> Result<RecordState, String> {
-    let mut slot = recording().lock().unwrap_or_else(|e| e.into_inner());
-    if slot.is_some() {
-        return Err("Already recording.".into());
-    }
-    let ff = ffmpeg().ok_or("Recording needs ffmpeg. Set it up under Settings › Transcription, or install it and restart Lens.")?;
-    let s = service::load_settings();
-    let dir = if s.save_dir.trim().is_empty() {
-        default_dir(r"Videos\Lens")
-    } else {
-        std::path::PathBuf::from(&s.save_dir)
-    };
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let stem = template::expand(
-        "Lens Recording {date} at {time}",
-        &template::Vars {
-            stamp: stamp(),
-            app: "",
-            title: "",
-            w: rect.w as u32,
-            h: rect.h as u32,
-            n: 1,
-        },
-    );
-    let path = dir.join(template::unique_name(&stem, "mp4", |n| {
-        dir.join(n).exists()
-    }));
-    let opts = record::RecordOptions {
-        rect,
-        fps: s.record_fps,
-        quality: s.record_quality.clone(),
-        mic: s.record_mic.clone(),
-        draw_cursor: true,
-    };
-    let child = hidden(
-        std::process::Command::new(&ff)
-            .args(record::record_args(&opts, &path.display().to_string())),
-    )
-    .stdin(std::process::Stdio::piped())
-    .stdout(std::process::Stdio::null())
-    .stderr(std::process::Stdio::null())
-    .spawn()
-    .map_err(|e| format!("Couldn't start ffmpeg: {e}"))?;
-    *slot = Some(Recording {
-        child,
-        path: path.clone(),
-        started_ms: service::now_ms(),
-        format: s.record_format.clone(),
-        fps: s.record_fps,
-    });
-    drop(slot);
-    snip_close(app.clone());
-    open_record_frame(&app, &rect);
-    let st = RecordState {
-        recording: true,
-        elapsed_ms: 0,
-        path: Some(path.display().to_string()),
-        message: "Recording".into(),
-    };
-    let _ = app.emit(EVT_RECORD, &st);
-    Ok(st)
+    crate::blocking::block_here(|| {
+        let mut slot = recording().lock().unwrap_or_else(|e| e.into_inner());
+        if slot.is_some() {
+            return Err("Already recording.".into());
+        }
+        let ff = ffmpeg().ok_or("Recording needs ffmpeg. Set it up under Settings › Transcription, or install it and restart Lens.")?;
+        let s = service::load_settings();
+        let dir = if s.save_dir.trim().is_empty() {
+            default_dir(r"Videos\Lens")
+        } else {
+            std::path::PathBuf::from(&s.save_dir)
+        };
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        let stem = template::expand(
+            "Lens Recording {date} at {time}",
+            &template::Vars {
+                stamp: stamp(),
+                app: "",
+                title: "",
+                w: rect.w as u32,
+                h: rect.h as u32,
+                n: 1,
+            },
+        );
+        let path = dir.join(template::unique_name(&stem, "mp4", |n| {
+            dir.join(n).exists()
+        }));
+        let opts = record::RecordOptions {
+            rect,
+            fps: s.record_fps,
+            quality: s.record_quality.clone(),
+            mic: s.record_mic.clone(),
+            draw_cursor: true,
+        };
+        let child = hidden(
+            std::process::Command::new(&ff)
+                .args(record::record_args(&opts, &path.display().to_string())),
+        )
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .map_err(|e| format!("Couldn't start ffmpeg: {e}"))?;
+        *slot = Some(Recording {
+            child,
+            path: path.clone(),
+            started_ms: service::now_ms(),
+            format: s.record_format.clone(),
+            fps: s.record_fps,
+        });
+        drop(slot);
+        snip_close(app.clone());
+        let frame_app = app.clone();
+        if app.run_on_main_thread(move || open_record_frame(&frame_app, &rect)).is_err() {
+            open_record_frame(&app, &rect);
+        }
+        let st = RecordState {
+            recording: true,
+            elapsed_ms: 0,
+            path: Some(path.display().to_string()),
+            message: "Recording".into(),
+        };
+        let _ = app.emit(EVT_RECORD, &st);
+        Ok(st)
+    })
 }
 
 fn open_record_frame(app: &AppHandle, rect: &Rect) {
@@ -1703,7 +1746,7 @@ fn open_record_frame(app: &AppHandle, rect: &Rect) {
         let _ = win.set_size(PhysicalSize::new(r.w.max(1) as u32, r.h.max(1) as u32));
         let _ = win.set_ignore_cursor_events(click_through);
         #[cfg(windows)]
-        if let Ok(h) = win.hwnd() {
+        if let Ok(h) = win.fast_hwnd() {
             exclude_from_capture(h.0 as isize as i64);
         }
         let _ = win.show();
@@ -1765,39 +1808,41 @@ fn stop_recording() -> Option<(std::path::PathBuf, u64, String, u32)> {
 
 #[tauri::command(async)]
 pub(crate) fn snip_record_stop(app: AppHandle) -> Result<RecordState, String> {
-    for l in ["snip-rec", "snip-recbar"] {
-        if let Some(w) = app.get_webview_window(l) {
-            let _ = w.hide();
-        }
-    }
-    let (mut path, ms, format, fps) = stop_recording().ok_or("Not recording.")?;
-    if !path.exists() {
-        return Err("ffmpeg didn't write a recording.".into());
-    }
-    if format == "gif" {
-        if let Some(ff) = ffmpeg() {
-            let gif = path.with_extension("gif");
-            let st = hidden(std::process::Command::new(ff).args(record::gif_args(
-                &path.display().to_string(),
-                fps.min(15),
-                960,
-                &gif.display().to_string(),
-            )))
-            .status();
-            if matches!(st, Ok(s) if s.success()) && gif.exists() {
-                let _ = std::fs::remove_file(&path);
-                path = gif;
+    crate::blocking::block_here(|| {
+        for l in ["snip-rec", "snip-recbar"] {
+            if let Some(w) = app.get_webview_window(l) {
+                let _ = w.hide();
             }
         }
-    }
-    let st = RecordState {
-        recording: false,
-        elapsed_ms: ms,
-        path: Some(path.display().to_string()),
-        message: "Saved".into(),
-    };
-    let _ = app.emit(EVT_RECORD, &st);
-    Ok(st)
+        let (mut path, ms, format, fps) = stop_recording().ok_or("Not recording.")?;
+        if !path.exists() {
+            return Err("ffmpeg didn't write a recording.".into());
+        }
+        if format == "gif" {
+            if let Some(ff) = ffmpeg() {
+                let gif = path.with_extension("gif");
+                let st = hidden(std::process::Command::new(ff).args(record::gif_args(
+                    &path.display().to_string(),
+                    fps.min(15),
+                    960,
+                    &gif.display().to_string(),
+                )))
+                .status();
+                if matches!(st, Ok(s) if s.success()) && gif.exists() {
+                    let _ = std::fs::remove_file(&path);
+                    path = gif;
+                }
+            }
+        }
+        let st = RecordState {
+            recording: false,
+            elapsed_ms: ms,
+            path: Some(path.display().to_string()),
+            message: "Saved".into(),
+        };
+        let _ = app.emit(EVT_RECORD, &st);
+        Ok(st)
+    })
 }
 
 #[tauri::command]
@@ -1822,58 +1867,62 @@ pub(crate) fn snip_record_state() -> RecordState {
 /// Cuts a recording to `[start, end]` seconds into a new file next to it (never overwrites).
 #[tauri::command(async)]
 pub(crate) fn snip_record_trim(path: String, start: f64, end: f64) -> Result<String, String> {
-    let ff = ffmpeg().ok_or("Trimming needs ffmpeg.")?;
-    let input = std::path::PathBuf::from(&path);
-    let ext = input
-        .extension()
-        .and_then(|e| e.to_str())
-        .unwrap_or("mp4")
-        .to_ascii_lowercase();
-    if ext != "mp4" || !input.is_file() {
-        return Err("Only Lens MP4 recordings can be trimmed.".into());
-    }
-    let dir = input.parent().ok_or("Bad path.")?.to_path_buf();
-    let stem = format!(
-        "{} (trimmed)",
-        input
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .unwrap_or("Recording")
-    );
-    let out = dir.join(template::unique_name(&stem, "mp4", |n| {
-        dir.join(n).exists()
-    }));
-    let st = hidden(std::process::Command::new(ff).args(record::trim_args(
-        &path,
-        start,
-        end,
-        &out.display().to_string(),
-    )))
-    .status()
-    .map_err(|e| e.to_string())?;
-    if st.success() && out.exists() {
-        Ok(out.display().to_string())
-    } else {
-        Err("ffmpeg couldn't trim this recording.".into())
-    }
+    crate::blocking::block_here(|| {
+        let ff = ffmpeg().ok_or("Trimming needs ffmpeg.")?;
+        let input = std::path::PathBuf::from(&path);
+        let ext = input
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("mp4")
+            .to_ascii_lowercase();
+        if ext != "mp4" || !input.is_file() {
+            return Err("Only Lens MP4 recordings can be trimmed.".into());
+        }
+        let dir = input.parent().ok_or("Bad path.")?.to_path_buf();
+        let stem = format!(
+            "{} (trimmed)",
+            input
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or("Recording")
+        );
+        let out = dir.join(template::unique_name(&stem, "mp4", |n| {
+            dir.join(n).exists()
+        }));
+        let st = hidden(std::process::Command::new(ff).args(record::trim_args(
+            &path,
+            start,
+            end,
+            &out.display().to_string(),
+        )))
+        .status()
+        .map_err(|e| e.to_string())?;
+        if st.success() && out.exists() {
+            Ok(out.display().to_string())
+        } else {
+            Err("ffmpeg couldn't trim this recording.".into())
+        }
+    })
 }
 
 /// Microphones ffmpeg can record from (for the settings card).
 #[tauri::command(async)]
 pub(crate) fn snip_record_mics() -> Vec<String> {
-    let Some(ff) = ffmpeg() else { return vec![] };
-    let out = hidden(std::process::Command::new(ff).args([
-        "-hide_banner",
-        "-list_devices",
-        "true",
-        "-f",
-        "dshow",
-        "-i",
-        "dummy",
-    ]))
-    .output();
-    out.map(|o| record::parse_dshow_audio(&String::from_utf8_lossy(&o.stderr)))
-        .unwrap_or_default()
+    crate::blocking::block_here(|| {
+        let Some(ff) = ffmpeg() else { return vec![] };
+        let out = hidden(std::process::Command::new(ff).args([
+            "-hide_banner",
+            "-list_devices",
+            "true",
+            "-f",
+            "dshow",
+            "-i",
+            "dummy",
+        ]))
+        .output();
+        out.map(|o| record::parse_dshow_audio(&String::from_utf8_lossy(&o.stderr)))
+            .unwrap_or_default()
+    })
 }
 
 // ============================================================================ scrolling capture

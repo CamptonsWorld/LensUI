@@ -45,6 +45,16 @@ pub struct TesterEnvironment {
     pub lens_version: String,
     /// How long Lens Cleaner's last full scan took on this PC (none until one has run).
     pub cleaner_scan: Option<TesterCleanerScan>,
+    /// Wake-ups of Lens's long-lived threads since it started (perf_counters.rs), so traces from
+    /// a PC can compare builds.
+    pub wake_ups: Vec<TesterWakeCount>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TesterWakeCount {
+    pub thread: String,
+    pub count: u64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -137,6 +147,7 @@ pub(crate) fn tester_environment() -> TesterEnvironment {
         displays,
         lens_version: env!("CARGO_PKG_VERSION").to_string(),
         cleaner_scan: crate::commands::cleaner::last_scan_timing().map(|t| TesterCleanerScan { elapsed_ms: t.elapsed_ms, at_ms: t.at_ms }),
+        wake_ups: crate::perf_counters::totals().into_iter().map(|(t, c)| TesterWakeCount { thread: t.to_string(), count: c }).collect(),
     }
 }
 

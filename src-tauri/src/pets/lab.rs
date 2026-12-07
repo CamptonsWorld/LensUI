@@ -7,6 +7,7 @@
 //!   applies that with the Dock's window as the reference, and the "Over everything" layer re-raises the pet.
 //! - **Moves on demand:** `pet_do` (and MCP `lens_pet_do`) sends one of the known moves to the pet windows.
 
+use crate::app::fastwin::FastWin as _;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -132,7 +133,7 @@ fn state_of(app: &AppHandle) -> LabState {
 fn place_panel(app: &AppHandle, display: usize) {
     let (list, _) = super::win::display_list(app);
     let (Some(d), Some(win)) = (list.get(display), app.get_webview_window(LAB_LABEL)) else { return };
-    let Ok(size) = win.outer_size() else { return };
+    let Ok(size) = win.fast_outer_size() else { return };
     let (wx, wy, ww, wh) = d.work;
     let x = wx + (ww as i32 - size.width as i32) * 3 / 4;
     let y = wy + (wh as i32 - size.height as i32) / 3;
@@ -213,26 +214,30 @@ pub(crate) fn pet_notify_sample(app: AppHandle) {
 /// Asks the pet to do one move (dock, tuck, climb, walk, run, fall, sleep, wave, home).
 #[tauri::command(async)]
 pub(crate) fn pet_do(app: AppHandle, r#move: String) -> Result<String, String> {
-    send_move(&app, &r#move).map(str::to_string)
+    crate::blocking::block_here(|| {
+        send_move(&app, &r#move).map(str::to_string)
+    })
 }
 
 /// This pet window wants to sit behind the Dock (true) or in front of it (false).
 #[tauri::command(async)]
 pub(crate) fn pet_layer(webview_window: tauri::WebviewWindow, behind: bool) {
-    let label = webview_window.label().to_string();
-    if !super::is_pet_label(&label) {
-        return;
-    }
-    let changed = {
-        let mut g = BEHIND.lock().unwrap_or_else(|e| e.into_inner());
-        let m = g.get_or_insert_with(HashMap::new);
-        m.insert(label.clone(), behind) != Some(behind)
-    };
-    if changed {
-        let app = webview_window.app_handle().clone();
-        let layer = super::current(&app).layer;
-        super::win::apply_layer(&app, &webview_window, layer, behind);
-    }
+    crate::blocking::block_here(|| {
+        let label = webview_window.label().to_string();
+        if !super::is_pet_label(&label) {
+            return;
+        }
+        let changed = {
+            let mut g = BEHIND.lock().unwrap_or_else(|e| e.into_inner());
+            let m = g.get_or_insert_with(HashMap::new);
+            m.insert(label.clone(), behind) != Some(behind)
+        };
+        if changed {
+            let app = webview_window.app_handle().clone();
+            let layer = super::current(&app).layer;
+            super::win::apply_layer(&app, &webview_window, layer, behind);
+        }
+    })
 }
 
 pub fn forget(label: &str) {

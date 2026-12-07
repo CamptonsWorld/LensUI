@@ -27,6 +27,7 @@ pub fn voice_status(app: AppHandle) -> VoiceStatus {
 pub fn voice_set_config(app: AppHandle, config: VoiceConfig) -> Result<VoiceStatus, String> {
     voice::init(&app);
     voice::apply(config, true)?;
+    crate::app::setup::ensure_voice_windows(&app);
     Ok(voice::status())
 }
 
@@ -34,6 +35,9 @@ pub fn voice_set_config(app: AppHandle, config: VoiceConfig) -> Result<VoiceStat
 #[tauri::command]
 pub fn voice_ptt(app: AppHandle, down: bool) {
     voice::init(&app);
+    if down {
+        crate::app::setup::ensure_voice_windows(&app);
+    }
     voice::feed(if down { voice::state::Input::PttDown } else { voice::state::Input::PttUp });
 }
 

@@ -98,6 +98,7 @@ These hold in every Campton product. Each has the thing it never allows, because
 
 - **Smooth is a must, not polish.** A surface that snaps open or shut is a bug, like a wrong colour. Open on a spring (Lens: `--lens-ease-open`, 360 ms panels / 260 ms small things), close softly and quicker (200 ms).
 - **Light to look at, weighty to touch.** Three press weights (light rows, medium buttons, heavy primary actions): press-in fast, hold at least 90 ms so it is seen, spring back with a damped overshoot that reads as weight, never a bounce.
+- **Exits match entrances.** Anything that slides or fades in leaves the same way, including on hover-off; nothing snaps away or vanishes mid-frame.
 - **Transform and opacity only.** Never animate layout; GPU only; interruptible (reverse from where it is); rapid toggling never queues.
 - **Small moves.** Grow from 6–12 px and 0.96 scale, never from zero or far off screen.
 - **Calm by default.** Things used 100 times a day get the shortest motion or none; signature moments (setup Done, Magic opening) may take longer.

@@ -9,6 +9,7 @@
 //! (Settings growing to fit a page, the watcher keeping it joined to the Dock) keep it there
 //! instead of pulling it back to the main display.
 
+use crate::app::fastwin::FastWin as _;
 use crate::*;
 use std::collections::BTreeMap;
 
@@ -82,12 +83,12 @@ pub(crate) fn dock_on(app: &AppHandle, mon: &tauri::window::Monitor) -> Option<D
         ("dock".to_string(), win_previews::pill_rect_css())
     };
     let win = app.get_webview_window(&label)?;
-    let on = win.current_monitor().ok().flatten()?;
+    let on = win.fast_current_monitor().ok().flatten()?;
     if on.position() != p {
         return None;
     }
-    let origin = win.inner_position().ok()?;
-    let inner = win.inner_size().ok()?;
+    let origin = win.fast_inner_position().ok()?;
+    let inner = win.fast_inner_size().ok()?;
     Some(DockOn { label, pill_css: pill, origin: (origin.x, origin.y), inner_h: inner.height })
 }
 
@@ -110,8 +111,8 @@ pub(crate) fn settings_host_for(app: &AppHandle, preference: &str) -> String {
 /// its page has reported it.
 pub(crate) fn pill_on_screen(app: &AppHandle, label: &str) -> Option<(i32, i32, i32, i32)> {
     let win = app.get_webview_window(label)?;
-    let origin = win.outer_position().ok()?;
-    let scale = win.current_monitor().ok().flatten().map(|m| m.scale_factor()).unwrap_or(1.0);
+    let origin = win.fast_outer_position().ok()?;
+    let scale = win.fast_current_monitor().ok().flatten().map(|m| m.scale_factor()).unwrap_or(1.0);
     let (px, py, pw, ph) = if label == "dock" { win_previews::pill_rect_css() } else { crate::app::extra_docks::trusted_pill(&win, label) };
     if pw <= 0 || ph <= 0 {
         return None;
@@ -188,7 +189,7 @@ pub(crate) fn carry_to_invoker(app: &AppHandle, label: &str) {
     let Some(win) = app.get_webview_window(label) else { return };
     let pref = crate::app::watcher::lens_monitor_pref(app);
     let Some(target) = open_on_invoker(app, label, &pref) else { return };
-    let (Ok(pos), Ok(size)) = (win.outer_position(), win.outer_size()) else { return };
+    let (Ok(pos), Ok(size)) = (win.fast_outer_position(), win.fast_outer_size()) else { return };
     let rect = (pos.x, pos.y, size.width as i32, size.height as i32);
     let monitors = app.available_monitors().unwrap_or_default();
     let screens: Vec<Screen> = monitors.iter().map(screen_of).collect();

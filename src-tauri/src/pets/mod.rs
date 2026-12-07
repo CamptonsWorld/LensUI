@@ -519,7 +519,7 @@ pub fn summary(v: &Value) -> Value {
 fn current(app: &tauri::AppHandle) -> PetConfig {
     use tauri::Manager;
     app.try_state::<crate::AppState>()
-        .and_then(|s| s.config.lock().ok().map(|c| c.pet.clone()))
+        .map(|_| crate::config::snapshot().pet.clone())
         .unwrap_or_default()
         .sanitized()
 }
@@ -555,7 +555,9 @@ pub(crate) fn pet_set_hit_rect(webview_window: tauri::WebviewWindow, x: f64, y: 
 /// The calm-down facts right now (the same as the last `pet://env`).
 #[tauri::command(async)]
 pub(crate) fn pet_env() -> PetEnv {
-    win::last_env()
+    crate::blocking::block_here(|| {
+        win::last_env()
+    })
 }
 
 /// The last world sent to this pet window (the same as the last `pet://world`).
@@ -567,34 +569,44 @@ pub(crate) fn pet_world(webview_window: tauri::WebviewWindow) -> Option<PetWorld
 /// Every pet on the shelf, as raw PetSpec JSON.
 #[tauri::command(async)]
 pub(crate) fn pet_list() -> Vec<Value> {
-    list_in(&pets_dir())
+    crate::blocking::block_here(|| {
+        list_in(&pets_dir())
+    })
 }
 
 /// Saves a pet (validated by the page first) and gives back its id.
 #[tauri::command(async)]
 pub(crate) fn pet_save(json: Value) -> Result<String, String> {
-    save_in(&pets_dir(), &json)
+    crate::blocking::block_here(|| {
+        save_in(&pets_dir(), &json)
+    })
 }
 
 /// Puts a pet away: its file moves to `pets\removed\`.
 #[tauri::command(async)]
 pub(crate) fn pet_remove(id: String) -> Result<(), String> {
-    remove_in(&pets_dir(), &id)
+    crate::blocking::block_here(|| {
+        remove_in(&pets_dir(), &id)
+    })
 }
 
 /// Pets AI apps made that are waiting to be kept or discarded.
 #[tauri::command(async)]
 pub(crate) fn pet_previews() -> Vec<Value> {
-    list_in(&pets_dir().join("previews"))
+    crate::blocking::block_here(|| {
+        list_in(&pets_dir().join("previews"))
+    })
 }
 
 /// Discards an AI-made preview (Keep is `pet_save` and then this).
 #[tauri::command(async)]
 pub(crate) fn pet_preview_discard(id: String) -> Result<(), String> {
-    let id = sanitize_id(&id).ok_or("That isn't a pet id.")?;
-    let path = pets_dir().join("previews").join(format!("{id}.json"));
-    match std::fs::symlink_metadata(&path) {
-        Ok(m) if m.file_type().is_file() => std::fs::remove_file(&path).map_err(|e| e.to_string()),
-        _ => Ok(()),
-    }
+    crate::blocking::block_here(|| {
+        let id = sanitize_id(&id).ok_or("That isn't a pet id.")?;
+        let path = pets_dir().join("previews").join(format!("{id}.json"));
+        match std::fs::symlink_metadata(&path) {
+            Ok(m) if m.file_type().is_file() => std::fs::remove_file(&path).map_err(|e| e.to_string()),
+            _ => Ok(()),
+        }
+    })
 }
