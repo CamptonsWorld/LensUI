@@ -438,7 +438,9 @@ fn magic_snip_tab_script_carries_the_logic_and_the_magic_pointer() {
     // 2026-12-06: 220 KB to 290 KB for Settings › Languages (learn_logic.js + learn_page.js, 64 KB; the word list
     // itself rides the settings, one language at a time). Next: compact the scripts when composing, or inject
     // learn_page.js only once Languages turns something on (docs/plans/language-learning.md, next waves).
-    assert!(s.len() < 290_000, "tab script stays small: {}", s.len());
+    // 2026-12-07: 290 KB to 305 KB for the Lens orb in YouTube's player controls and its list
+    // (site_actions.js, built from DOM nodes because YouTube enforces Trusted Types; docs/plans/youtube-orb.md).
+    assert!(s.len() < 305_000, "tab script stays small: {}", s.len());
 }
 
 #[test]

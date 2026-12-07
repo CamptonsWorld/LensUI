@@ -158,18 +158,7 @@
     .o:hover .face,.o[aria-expanded=true] .face{transform:scale(1.08)}
     .o:active .face{transform:scale(.94)}
     .mk{position:absolute;inset:0;width:100%;height:100%;display:block}
-    .cloud,.cloud i{position:absolute;inset:0;border-radius:50%}
-    .cloud{filter:blur(1.2px) saturate(1.3)}
-    .cloud i{mix-blend-mode:screen;opacity:.9}
-    .cloud i:nth-child(1){background:radial-gradient(circle at 30% 35%,#ff5f6d 0,transparent 55%)}
-    .cloud i:nth-child(2){background:radial-gradient(circle at 70% 30%,#ffd43b 0,transparent 50%)}
-    .cloud i:nth-child(3){background:radial-gradient(circle at 60% 72%,#3ddc97 0,transparent 55%)}
-    .cloud i:nth-child(4){background:radial-gradient(circle at 28% 70%,#38bdf8 0,transparent 55%)}
-    .cloud i:nth-child(5){background:radial-gradient(circle at 50% 50%,#c084fc 0,transparent 45%)}
-    ${reduce ? "" : `.o:hover .cloud i,.o[aria-expanded=true] .cloud i{animation:b var(--d) ease-in-out infinite alternate}
-    .cloud i:nth-child(1){--d:2.3s}.cloud i:nth-child(2){--d:2.9s;animation-delay:-.7s}.cloud i:nth-child(3){--d:3.7s;animation-delay:-1.3s}
-    .cloud i:nth-child(4){--d:3.1s;animation-delay:-.4s}.cloud i:nth-child(5){--d:4.3s;animation-delay:-2s}
-    @keyframes b{0%{transform:translate(0,0) scale(1)}50%{transform:translate(12%,-10%) scale(1.25)}100%{transform:translate(-10%,8%) scale(.85)}}`}
+    .cloud{position:absolute;inset:0;border-radius:50%;background:conic-gradient(#f73d3d,#f8c432,#28ed6c,#34baf9,#805cfc,#f54ae2,#f73d3d)}
     .float{width:40px;height:40px;border-radius:50%;background:rgb(12 12 14/.92);border:1px solid rgb(255 255 255/.14);opacity:0;pointer-events:none;
       ${reduce ? "" : "transition:opacity .16s cubic-bezier(.22,1,.36,1)"}}
     .float.on{opacity:1;pointer-events:auto}`;
@@ -226,7 +215,7 @@
   const markUrl = () => { const s = settings(); return typeof s.mark === "string" && s.mark.startsWith("data:image/") ? s.mark : ""; };
   function face() {
     const f = el("span", { class: "face" });
-    const cloud = el("span", { class: "cloud" }, [el("i"), el("i"), el("i"), el("i"), el("i")]);
+    const cloud = el("span", { class: "cloud" });
     const url = markUrl();
     if (!url) return f.append(cloud), f;
     const img = el("img", { class: "mk", src: url, alt: "" });

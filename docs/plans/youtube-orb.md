@@ -45,7 +45,7 @@ needed. A unit test now fails if `site_actions.js` uses `innerHTML`, `outerHTML`
   the player's bottom-right corner instead and fades with `ytp-autohide`. The list
   (`lens-yt-menu`) is placed inside the player above the orb, so full screen works.
 - The orb's face is the Lens mark from the page agent (the same art as the right-click menu's
-  Lens section), with the drawn rainbow cloud as a fallback.
+  Lens section), with a rainbow disc as a fallback.
 - `marksLogic.js` `youtubeRows(settings, ctx)`: which rows show, pure and unit-tested.
 - `page_agent.js`: the site port accepts `yt_transcript` and `yt_video_setup`, and its settings
   carry `transcripts` and `mark`.
