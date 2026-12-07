@@ -212,7 +212,6 @@ fn keep_unknown_only_adds_keys_the_schema_lacks() {
 /// store to `keep::load` / `keep::save` and delete its line. A new file with the pattern fails.
 const NOT_YET_KEPT: &[&str] = &[
     "app/desktop_folder.rs",
-    "backdrop_migration.rs",
     "browser/icons.rs",
     "commands/apps.rs",
     "commands/browser.rs",
