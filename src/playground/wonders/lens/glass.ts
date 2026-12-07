@@ -9,7 +9,7 @@ import { makeWonder, shaderHooks } from "../scene";
 
 const PALETTES: Record<string, { label: string; c: string[] }> = {
   pearl: { label: "Pearl", c: ["#E9E4F2", "#F6D9CF", "#B9C7F0", "#F2B8C6", "#2A2540", "#C9B8F2"] },
-  midnight: { label: "Midnight", c: ["#060A18", "#18204E", "#4A3A9C", "#FF4FA3", "#9FB4FF", "#2EE6D6"] },
+  midnight: { label: "Midnight", c: ["#05070F", "#0F1838", "#342A6E", "#9A3F7A", "#AEBBEA", "#2F9C9A"] },
   citrus: { label: "Citrus", c: ["#FFF3D6", "#FFB86B", "#FF6F59", "#7BD3A8", "#2B2118", "#FFD84A"] },
 };
 
@@ -61,23 +61,26 @@ vec3 normalAt(vec3 p) {
   return normalize(vec3(map(p + e.xyy) - map(p - e.xyy), map(p + e.yxy) - map(p - e.yxy), map(p + e.yyx) - map(p - e.yyx)));
 }
 
-// The studio backdrop: a slow mesh of the palette, two soft discs and a faint grid that the glass
-// bends, which is what makes it read as glass.
+// The studio backdrop: a slow mesh of the palette with two soft pools of coloured light, each
+// with a hairline ring, and a field of fine dots. The glass bends the rings and dots, which is
+// what makes it read as glass.
 vec3 backdrop(vec2 q) {
   float t = uTime * .04 * uSpeed;
-  vec2 w = q * .35 + vec2(fbm(q * .4 + t), fbm(q * .4 - t + 5.)) * .8;
-  vec3 col = mix(uC0, uC1, smoothstep(.25, .75, fbm(w + 1.3)));
-  col = mix(col, uC2, smoothstep(.45, .8, fbm(w * 1.3 - 4.1)));
-  // Bold diagonal bands give the glass something to bend.
-  float band = sin((q.x + q.y * .6) * 3.2 + t * 4.);
-  col = mix(col, uC3, smoothstep(.88, .93, band) * .32);
-  float d1 = length(q - vec2(-1.6, .7) - .25 * vec2(sin(t * 3.), cos(t * 2.)));
-  float d2 = length(q - vec2(1.9, -.6) - .3 * vec2(cos(t * 2.3), sin(t * 3.1)));
-  col = mix(col, uC3, smoothstep(.72, .7, d1));
-  col = mix(col, uC4, smoothstep(.52, .5, d2));
-  vec2 g = abs(fract(q * 1.6) - .5);
-  float grid = smoothstep(.47, .49, max(g.x, g.y));
-  col = mix(col, uInk, grid * .09);
+  vec2 w = q * .3 + vec2(fbm(q * .35 + t), fbm(q * .35 - t + 5.)) * .9;
+  vec3 col = mix(uC0, uC1, smoothstep(.2, .8, fbm(w + 1.3)));
+  col = mix(col, uC2, smoothstep(.4, .85, fbm(w * 1.25 - 4.1)) * .85);
+  // A soft diagonal sheen, like light falling across a wall.
+  float band = .5 + .5 * sin((q.x + q.y * .6) * 1.5 + t * 4.);
+  col = mix(col, uC3, band * band * band * band * .14);
+  vec2 p1 = vec2(-1.5, .65) + .3 * vec2(sin(t * 3.), cos(t * 2.));
+  vec2 p2 = vec2(1.7, -.55) + .35 * vec2(cos(t * 2.3), sin(t * 3.1));
+  float d1 = length(q - p1), d2 = length(q - p2);
+  col = mix(col, uC3, exp(-d1 * d1 * 1.3) * .8);
+  col = mix(col, uC4, exp(-d2 * d2 * 1.5) * .75);
+  float rings = smoothstep(.014, .004, abs(d1 - .95)) + .6 * smoothstep(.012, .004, abs(d1 - 1.3)) + smoothstep(.014, .004, abs(d2 - .78));
+  col = mix(col, uInk, min(1., rings) * .26);
+  vec2 g = fract(q * 3.2) - .5;
+  col = mix(col, uInk, smoothstep(.06, .035, length(g)) * .26);
   return col;
 }
 
@@ -93,10 +96,11 @@ void main() {
   float occ = map(vec3(qBg + vec2(.35, -.45), PLANE + 1.2));
   vec3 col = backdrop(qBg) * mix(.72, 1., smoothstep(-.2, 1.4, occ));
 
-  float t = 2.2, hit = 0.;
+  float t = 2.2, hit = 0., near = 1.;
   for (int i = 0; i < 56; i++) {
     vec3 p = ro + rd * t;
     float d = map(p);
+    near = min(near, d);
     if (d < .002) { hit = 1.; break; }
     t += d * .9;
     if (t > 6.5) break;
@@ -111,7 +115,7 @@ void main() {
       float ior = 1.38 + float(c) * .045;
       vec3 r = refract(rd, n, 1. / ior);
       float depth = (p.z - PLANE) / max(.2, -r.z);
-      vec2 q = p.xy + rd.xy * depth + (r.xy - rd.xy) * depth * 1.6;
+      vec2 q = p.xy + rd.xy * depth + (r.xy - rd.xy) * depth * 1.1;
       vec3 b = backdrop(q);
       refr[c] = b[c];
     }
@@ -120,14 +124,22 @@ void main() {
     float box = smoothstep(.55, .75, rf.y) * smoothstep(-.2, .35, -rf.x + .2);
     float rim = smoothstep(.2, .9, rf.y) * .35;
     vec3 env = mix(uC0 * .4, vec3(1.15), box) + rim * uC2;
+    // A second, dimmer light from below right tints the far edge with the backdrop's colours.
+    env += mix(uC4, uC3, .5 + .5 * rf.x) * smoothstep(.1, -.8, rf.y) * .35;
     vec3 L = normalize(vec3(-.5, .7, .6));
     float spec = pow(max(dot(rf, L), 0.), 90.) * 2.5;
     float thick = clamp(1. - abs(dot(rd, n)), 0., 1.);
     vec3 glass = refr * mix(vec3(1.), uC2 * 1.2 + .3, .08 + thick * .12);
     glass *= 1. - thick * .25;
-    col = mix(glass, env, clamp(fres * .85 + .04, 0., 1.)) + spec;
+    // Light gathers on the far side of each drop, opposite the highlight, the way a glass bead glows.
+    float gather = pow(max(dot(n.xy, vec2(.58, -.81)), 0.), 2.5) * (1. - thick * thick);
+    glass += (refr * 1.4 + mix(uC3, uC4, .5 + .5 * n.x) * .5) * gather * .8;
+    col = mix(glass, env, clamp(fres * .85 + .06, 0., 1.)) + spec;
     // A thin darker edge where the glass turns away.
     col *= 1. - smoothstep(.75, 1., thick) * .35;
+  } else {
+    // Rays that just miss still graze the glass: a soft edge instead of a stair-stepped one.
+    col *= 1. - smoothstep(.014, .002, near) * .3;
   }
   // Light vignette and grain, then out to sRGB.
   col *= 1. - .18 * dot(uv * .8, uv * .8);

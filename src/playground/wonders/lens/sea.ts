@@ -58,7 +58,7 @@ vec3 sky(vec3 rd, vec3 moonDir) {
   float maria = fbm(mp * 1.2 + 3.) * .35;
   col = mix(col, uLight * (1.3 - maria), disc);
   // Stars, fewer near the horizon and the Moon.
-  vec2 sp = rd.xy / rd.z * 140.;
+  vec2 sp = rd.xy / max(rd.z, .05) * 140.; // a reflected ray can point sideways; never divide by zero
   vec2 sid = floor(sp), sf = fract(sp) - .5;
   vec2 so = (hash22(sid + 7.) - .5) * .6;
   float star = step(.985, hash12(sid)) * smoothstep(.12, .0, length(sf - so)) * smoothstep(.0, .25, y) * (1. - smoothstep(.95, .995, md));
@@ -77,6 +77,22 @@ vec3 sky(vec3 rd, vec3 moonDir) {
     col += uHaze * a * uAurora * .6;
   }
   return col;
+}
+
+// Ripples from clicks: each click is projected onto the sea plane.
+float ripple(vec2 xz, vec3 ro) {
+  float h = 0.;
+  for (int k = 0; k < 4; k++) {
+    vec3 c = uClicks[k];
+    if (c.z > 5. || c.y > HORIZON) continue;
+    vec2 cuv = vec2((c.x - .5) * uRes.x / uRes.y, c.y - HORIZON);
+    vec3 crd = normalize(vec3(cuv, 1.6));
+    vec3 cp = ro + crd * (ro.y / -crd.y);
+    float r = length(xz - cp.xz);
+    float rr = c.z * 3.;
+    h += sin((r - rr) * 6.) * exp(-c.z * .8) * smoothstep(1.5, 0., abs(r - rr)) * .25;
+  }
+  return h;
 }
 
 void main() {
@@ -98,19 +114,10 @@ void main() {
     vec3 p = ro + rd * dist;
     // Fewer octaves far away keeps the horizon calm (and cheaper).
     vec2 e = vec2(.02 * (1. + dist * .05), 0);
-    float hC = waves(p.xz, t, dist);
-    // Ripples from clicks: project the click onto the sea plane.
-    for (int k = 0; k < 4; k++) {
-      vec3 c = uClicks[k];
-      if (c.z > 5. || c.y > HORIZON) continue;
-      vec2 cuv = vec2((c.x - .5) * uRes.x / uRes.y, c.y - HORIZON);
-      vec3 crd = normalize(vec3(cuv, 1.6));
-      vec3 cp = ro + crd * (ro.y / -crd.y);
-      float r = length(p.xz - cp.xz);
-      float rr = c.z * 3.;
-      hC += sin((r - rr) * 6.) * exp(-c.z * .8) * smoothstep(1.5, 0., abs(r - rr)) * .25;
-    }
-    float hX = waves(p.xz + e.xy, t, dist), hZ = waves(p.xz + e.yx, t, dist);
+    // Ripples from clicks join every height sample so the normals see their slope.
+    float hC = waves(p.xz, t, dist) + ripple(p.xz, ro);
+    float hX = waves(p.xz + e.xy, t, dist) + ripple(p.xz + e.xy, ro);
+    float hZ = waves(p.xz + e.yx, t, dist) + ripple(p.xz + e.yx, ro);
     vec3 n = normalize(vec3(hC - hX, e.x * 1.4, hC - hZ));
     vec3 refl = reflect(rd, n);
     refl.y = abs(refl.y);
@@ -132,7 +139,7 @@ void main() {
 export const seaWonder = makeWonder({
   id: "wonder-sea",
   name: "Moon Sea",
-  blurb: "A calm ocean under a big Moon that follows your cursor. Click the water to send a ripple.",
+  blurb: "A calm ocean under a big moon that follows your cursor. Click the water to send a ripple.",
   meta: { origin: "lens", swatch: MOODS.night.c },
   scale: 0.5,
   maxFps: 30,

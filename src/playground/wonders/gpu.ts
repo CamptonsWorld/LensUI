@@ -81,7 +81,7 @@ export class Gpu {
     if (!gl) throw new Error("WebGL2 unavailable");
     this.gl = gl;
     this.floatTargets = !!gl.getExtension("EXT_color_buffer_float") || !!gl.getExtension("EXT_color_buffer_half_float");
-    this.linearFloat = !!gl.getExtension("OES_texture_half_float_linear") || true; // half float is filterable in WebGL2
+    this.linearFloat = true; // half float textures are filterable in WebGL2 core
     gl.getExtension("OES_texture_float_linear");
     this.vao = gl.createVertexArray()!;
     canvas.addEventListener("webglcontextlost", this.onLost, false);

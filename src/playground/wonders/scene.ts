@@ -70,7 +70,7 @@ export const MUSIC_FIELD: SettingField = {
   label: "Move to the music",
   type: "toggle",
   default: false,
-  hint: "Reads the speaker level only. Needs Settings › Music › audio-reactive.",
+  hint: "Reads the speaker level only. Turn on Audio-reactive scene in Settings › Music.",
 };
 
 /** Sets the standard uniforms on the bound program. */

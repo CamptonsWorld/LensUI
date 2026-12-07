@@ -87,11 +87,13 @@ void main() {
   vec2 e = uTexel * 1.5;
   float hx = hgt(uv + vec2(e.x, 0)) - hgt(uv - vec2(e.x, 0));
   float hy = hgt(uv + vec2(0, e.y)) - hgt(uv - vec2(0, e.y));
-  vec3 n = normalize(vec3(-hx * 2.2, -hy * 2.2, 1.));
+  vec3 n = normalize(vec3(-hx * 2.6, -hy * 2.6, 1.));
   vec3 L = normalize(vec3(-.45, .55, .7));
   float diff = clamp(dot(n, L), 0., 1.);
   vec3 H = normalize(L + vec3(0, 0, 1));
-  float spec = pow(clamp(dot(n, H), 0., 1.), 40.) * h;
+  // A tight glaze highlight over a broad satin sheen.
+  float nh = clamp(dot(n, H), 0., 1.);
+  float spec = (pow(nh, 70.) + pow(nh, 12.) * .12) * h;
   // Soft shadow: the coral casts down and to the right onto the sea floor.
   float sh = 0.;
   for (int i = 1; i <= 4; i++) sh += hgt(uv + vec2(-1., 1.) * uTexel * float(i) * 2.5);
@@ -103,11 +105,15 @@ void main() {
   floorCol *= 1. - sh * .55;
   vec3 coral = mix(uC2, uC3, smoothstep(.4, 1., h) * .7 + diff * .3);
   coral *= .55 + .65 * diff;
+  // The foot of each branch sits in its own shade, and thin edges glow a little warm.
+  coral *= mix(.72, 1., smoothstep(.1, .7, h));
+  coral += uC2 * .12 * (1. - smoothstep(.2, .9, h));
   coral += spec * uC3 * .8;
   vec3 col = mix(floorCol, coral, smoothstep(.0, .35, h));
   // The cursor carries a faint glow.
   float dm = length((uv - uMouse) * vec2(uRes.x / uRes.y, 1.));
-  col += uC3 * smoothstep(.25, 0., dm) * .06 * uPresence;
+  float glow = smoothstep(.3, 0., dm);
+  col += uC3 * glow * glow * .07 * uPresence;
   vec2 c = uv - .5;
   col *= 1. - .25 * dot(c, c);
   o = vec4(dither(toSrgb(col), fc), 1.);

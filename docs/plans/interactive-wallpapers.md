@@ -35,7 +35,7 @@ rules. Each has a Colours or Look choice and "Move to the music".
 | Liquid Glass | Lens | One glass drop follows it; the others melt into it | Ripple through the glass | Drops swell |
 | Coral | Lens | Seeds new reaction-diffusion growth along its path | Plants a ring bloom | Faster growth |
 | Night Rain | Lens | Wipes the fog off the window (mists back slowly) | Wipes a round window | Lightning on the beat |
-| Moon Sea | Lens | The Moon follows it; its light path follows on the water | Ripple on the water | Brighter glitter |
+| Moon Sea | Lens | The moon follows it; its light path follows on the water | Ripple on the water | Brighter glitter |
 | Paper Peaks | Lens | Paper layers shift like a diorama | A flock of paper birds | Sky breathes |
 | Fireflies | Lens | They gather round it; grass leans away | They scatter | They blink together |
 | Ink | WebGL Fluid Simulation (MIT) | Pushes glowing ink | A splash | Splashes on beats |

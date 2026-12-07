@@ -22,53 +22,78 @@ uniform vec2 uRes, uMouse;
 uniform vec3 uC0, uC1, uC2, uC3, uC4, uC5;
 ${GLSL_COMMON}
 
-// One band of grass: pointed blades on a solid bank, bent by the breeze and by the cursor.
-float grass(vec2 p, float band, float t, float px) {
-  float dens = 38. + band * 30.;
-  float baseY = .03 + band * .075;
-  float tall = (.11 + .05 * band) * (1. - band * .15);
-  float sway = sin(t * .9 * uWind + p.x * 3. + band) * .025 + (fbm(vec2(p.x * 1.5, t * .15 * uWind + band)) - .5) * .05;
+// One band of grass: curved, tapering blades of mixed heights on a solid bank, bent by the breeze
+// and by the cursor. band 0 is nearest (tall, sparse), higher bands are further (short, dense).
+// Returns (coverage, shade 0..1 along the blade).
+vec2 grass(vec2 p, float band, float t, float px) {
+  float dens = 16. + band * 15.;
+  float baseY = .015 + band * .05;
+  float tall = .3 - band * .062;
+  float sway = sin(t * .9 * uWind + p.x * 3. + band) * .03 + (vnoise(vec2(p.x * 1.5 + band * 7., t * .2 * uWind)) - .5) * .09;
   // The cursor pushes blades aside as it passes low over the grass.
   float dx = p.x - uMouse.x * uRes.x / uRes.y;
-  float push = uPresence * smoothstep(.22, 0., abs(dx)) * smoothstep(.5, .15, uMouse.y) * sign(dx) * .07;
-  float lift = clamp((p.y - baseY) / tall, 0., 1.);
-  float xb = p.x - (sway + push) * lift * lift;
-  float id = floor(xb * dens), f = fract(xb * dens);
-  float h = hash11(id * 1.37 + band * 9.1 + uSeed * 3.);
-  float tri = 1. - abs(f - .5) * 2.;
-  float top = baseY + tall * (.35 + .65 * h) * pow(tri, 1.6);
-  return smoothstep(px, -px, p.y - top);
+  float push = uPresence * smoothstep(.25, 0., abs(dx)) * smoothstep(.55, .15, uMouse.y) * sign(dx) * .09;
+  float cell = floor(p.x * dens);
+  float cov = smoothstep(px, -px, p.y - baseY), shade = 0.;
+  for (int j = -2; j <= 2; j++) {
+    float id = cell + float(j);
+    vec2 h = hash22(vec2(id, band * 9.1 + uSeed * 3.));
+    float h3 = hash11(id * 1.37 + band * 5.);
+    float hgt = tall * (.3 + .7 * h.x * h.x + .25 * step(.9, h3));
+    float u = (p.y - baseY) / hgt;
+    if (u > 1. || u < -.05) continue;
+    float uc = max(u, 0.);
+    // Each blade leans its own way, then the wind and the cursor add to it.
+    float bend = (h.y - .5) * .9 / dens + (sway * (.6 + .8 * h3) + push) * tall * 3.;
+    float cx = (id + .2 + .6 * h.y) / dens + bend * uc * uc;
+    float hw = (.2 + .16 * h3) / dens * pow(1. - uc, .75);
+    float c = smoothstep(px, -px, abs(p.x - cx) - hw);
+    if (c > cov) shade = uc * (.55 + .45 * h3);
+    cov = max(cov, c);
+  }
+  return vec2(cov, shade);
 }
 
 void main() {
   vec2 fc = gl_FragCoord.xy;
   vec2 uv = vUv;
-  vec2 p = vec2(uv.x * uRes.x / uRes.y, uv.y);
+  float asp = uRes.x / uRes.y;
+  vec2 p = vec2(uv.x * asp, uv.y);
   float t = uTime;
-  vec3 col = mix(uC2, uC1, smoothstep(.05, .45, uv.y));
+  vec3 col = mix(uC2, uC1, smoothstep(.05, .5, uv.y));
   col = mix(col, uC0, smoothstep(.4, 1., uv.y));
   // A low warm glow where the sun went down.
-  col += uC2 * .25 * exp(-pow((uv.x - .7) * 2.2, 2.) - uv.y * 5.);
-  // First stars.
-  vec2 sq = p * 120.;
-  vec2 st = floor(sq), sf = fract(sq) - .5;
-  float star = step(.985, hash12(st)) * smoothstep(.14, .0, length(sf - (hash22(st) - .5) * .6));
-  col += star * smoothstep(.45, .8, uv.y) * (.5 + .5 * sin(t + hash12(st) * 40.)) * .8;
-  // Distant tree line.
-  float trees = .2 + fbm(vec2(p.x * 2.5 + uSeed * 4., 0.)) * .14 + pow(vnoise(vec2(p.x * 14., 3.)), 3.) * .06;
-  col = mix(col, uC3 * 1.4 + uC1 * .05, smoothstep(.003, -.003, uv.y - trees));
-  // Mist over the meadow.
-  col += uC1 * .25 * smoothstep(.3, .1, uv.y) * fbm(vec2(p.x * 2. + t * .02, uv.y * 4.));
-  // Grass in three bands, back to front.
+  vec2 sg = vec2((uv.x - .68) * 1.5, uv.y - .2);
+  col += uC2 * (.5 * exp(-dot(sg, sg) * 7.) + .2 * exp(-pow((uv.x - .68) * 2., 2.) - uv.y * 4.));
+  // First stars: round, of mixed size, twinkling.
+  vec2 sq = p * 70.;
+  vec2 st = floor(sq);
+  vec2 sh = hash22(st + uSeed * 17.);
+  float star = step(.9, sh.x) * smoothstep(.05 + .14 * sh.y * sh.y, .0, length(fract(sq) - .5 - (sh - .5) * .6));
+  col += star * smoothstep(.4, .85, uv.y) * (.55 + .45 * sin(t * (.6 + sh.y) + sh.x * 40.)) * (.3 + .7 * sh.y);
+  // Far hills, soft in the haze, then the tree line: leafy crowns with the odd taller tree.
+  float hills = .2 + fbm(vec2(p.x * 1.1 + uSeed * 9. + 4., 2.)) * .2;
+  col = mix(col, mix(uC1, uC3, .45) + uC2 * .08, smoothstep(.004, -.004, uv.y - hills) * .85);
+  float trees = .17 + fbm(vec2(p.x * 2.5 + uSeed * 4., 0.)) * .12 + fbm(vec2(p.x * 16., 7.)) * .035 + pow(vnoise(vec2(p.x * 9., 3.)), 4.) * .07;
+  col = mix(col, uC3 * 1.5 + uC1 * .06, smoothstep(.003, -.003, uv.y - trees));
+  // Mist lying over the meadow.
+  float mist = smoothstep(.34, .08, uv.y) * (.35 + .65 * fbm(vec2(p.x * 1.6 + t * .02, uv.y * 5.)));
+  col += (uC1 * .32 + uC2 * .1) * mist;
+  // Grass in four bands, back to front: far bands sit in the mist, near ones are dark and tall.
   float px = 1.5 / uRes.y;
-  for (int b = 2; b >= 0; b--) {
+  for (int b = 3; b >= 0; b--) {
     float fb = float(b);
-    float g = grass(p, fb, t, px);
-    vec3 gc = mix(uC4, uC3, fb / 2.) * (1. + .3 * (1. - fb / 2.));
-    col = mix(col, gc, g);
+    float k = fb / 3.;
+    vec2 g = grass(p, fb, t, px);
+    vec3 gc = uC4 * mix(1.25, 2.6, k) + uC1 * .14 * k;
+    // Tips catch the last light of the sky; the foot of each band falls into shadow.
+    gc *= .5 + .85 * g.y;
+    gc += (uC2 * .12 + uC1 * .22) * g.y * g.y;
+    gc = mix(gc, uC3, (1. - k) * .4);
+    col = mix(col, gc, g.x);
   }
   vec2 c = uv - .5;
-  col *= 1. - .3 * dot(c, c);
+  col *= 1. - .32 * dot(c, c);
   o = vec4(dither(toSrgb(col), fc), 1.);
 }`;
 
@@ -81,7 +106,7 @@ out float vGlow;
 void main() {
   vGlow = aP.z;
   gl_Position = vec4(aP.xy * 2. - 1., 0., 1.);
-  gl_PointSize = aP.w * uScale * (.5 + aP.z);
+  gl_PointSize = aP.w * uScale * (.65 + aP.z) * 1.25;
 }`;
 
 const FLY_FS = `#version 300 es
@@ -92,8 +117,9 @@ uniform vec3 uGlow;
 void main() {
   vec2 q = gl_PointCoord * 2. - 1.;
   float d = dot(q, q);
-  float core = exp(-d * 40.) * 1.6;
-  float halo = exp(-d * 5.) * .45;
+  float core = exp(-d * 60.) * 1.6;
+  // The halo falls to nothing before the sprite's edge, so no square ever shows.
+  float halo = exp(-d * 6.) * .5 * (1. - smoothstep(.6, 1., d));
   vec3 c = uGlow * (halo + core) + vec3(1.) * core * .4;
   o = vec4(c * vGlow, 1.);
 }`;
