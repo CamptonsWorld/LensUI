@@ -115,3 +115,17 @@ test("pinned tabs sit in the tab row as icons and open out to their name on hove
   expect(readFileSync("src/browser/Sidebar.tsx", "utf8")).toContain("!props.pinsInRow");
   expect(readFileSync("src/browser/bolder.css", "utf8")).toContain("container-type: normal; }");
 });
+
+test("dragging a tab along the row: the others slide aside, pinned stay with pinned (2026-12-07, Campton)", () => {
+  const { dragSlot, dragShift } = require("../browser/TabStrip");
+  // Five 100px tabs (centres 50..450), holding the second (d = 1).
+  const centers = [50, 150, 250, 350, 450];
+  expect(dragSlot(centers, 1, 100, 160, 0, 4)).toBe(1); // still over its own place
+  expect(dragSlot(centers, 1, 100, 310, 0, 4)).toBe(3); // past the next two
+  expect(dragSlot(centers, 1, 100, 10, 0, 4)).toBe(0);
+  expect(dragSlot(centers, 1, 100, 10, 2, 4)).toBe(2); // can't pass the pinned ones
+  // Held over slot 3: tabs 2 and 3 slide left by its width; 0 and 4 stay.
+  expect([0, 2, 3, 4].map((j) => dragShift(j, 1, 3, 100))).toEqual([0, -100, -100, 0]);
+  // Held over slot 0 from the end: everything before slides right.
+  expect([0, 1, 2, 3].map((j) => dragShift(j, 4, 0, 100))).toEqual([100, 100, 100, 100]);
+});

@@ -287,6 +287,8 @@ pub struct NewTabPrefs {
     pub note_tint: String,
     /// A faint field of stars behind the page that leans with the pointer.
     pub space: bool,
+    /// The page takes on today's weather (src/browser/newTabPrefs.ts weatherMood).
+    pub weather_look: bool,
 }
 
 pub const NEWTAB_SECTIONS: [&str; 7] = ["mark", "search", "used", "closed", "clock", "note", "widgets"];
@@ -309,6 +311,7 @@ impl Default for NewTabPrefs {
             clock_weather: true,
             note_tint: "plain".into(),
             space: true,
+            weather_look: true,
         }
     }
 }

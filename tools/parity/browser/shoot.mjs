@@ -19,7 +19,7 @@ const ALL_SCENES = ["menu-tab", "tips-top", "tips-foot", "tips-tile", "sidebar",
   "search-place", "search-calc", "search-units", "search-inline", "search-newtab", "peek", "peek-leave", "addr-open", "setup-passwords", "signins",
   "palette", "palette-search", "palette-actions", "shortcuts", "cycler", "find", "find-none", "qr",
   "tabs-picked", "tab-menu-full", "tab-menu-space", "tab-menu-rename", "read-aloud",
-  "layout-lens", "layout-top", "layout-side", "layout-sidebar", "layout-compact", "layout-rail", "layout-sidebar-plus", "layout-customise", "newtab-custom", "newtab-look", "you-menu", "launcher", "pins", "pin-menu", "split-four", "setup-look-more", "setup-theme-more", "setup-newtab"];
+  "layout-lens", "layout-top", "layout-side", "layout-sidebar", "layout-compact", "layout-rail", "layout-sidebar-plus", "layout-customise", "newtab-custom", "newtab-look", "you-menu", "launcher", "pins", "pin-menu", "split-four", "setup-look-more", "setup-theme-more", "setup-newtab", "newtab-rain"];
 const SCENES = ONLY ? ALL_SCENES.filter((s) => ONLY.includes(s)) : ALL_SCENES;
 const SIZES = { presentation: [1440, 1720], "ai-hookups": [1440, 1560] };
 const PRESETS = (process.env.PARITY_PRESETS || "obsidian,alabaster-daylight").split(",");
@@ -61,14 +61,23 @@ for (const preset of PRESETS) {
       const b = await plus.boundingBox();
       if (!b) errors.push("no + in the tab row");
       else {
+        // Resting the pointer on + opens it (2026-12-07, Campton: hover, not a hold).
         await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
-        await page.mouse.down();
-        await page.waitForTimeout(600);
-        await page.mouse.up();
-        await page.waitForTimeout(300);
-        if (!(await page.locator(".lb-launch").count())) errors.push("holding + did not open Start something new");
-        const tabsBefore = await page.locator(".lb-stab").count();
-        if (tabsBefore < 1) errors.push("tab row empty");
+        await page.waitForTimeout(700);
+        if (!(await page.locator(".lb-launch").count())) errors.push("resting on + did not open Start something new");
+        if (!(await page.locator(".lb-launch .lb-launch-tile").count())) errors.push("no Lens apps in the + list");
+        const first = await page.locator(".lb-launch [role=menuitem]").nth(1).getAttribute("class");
+        if (!/lb-launch-item/.test(first ?? "")) errors.push("New tab and Chat aren't first");
+        await page.screenshot({ path: new URL(`./shots/${preset}-launcher-open.png`, import.meta.url).pathname });
+        // Wandering off folds it away.
+        await page.mouse.move(Math.max(20, b.x - 500), b.y + 400, { steps: 4 });
+        await page.waitForTimeout(900);
+        const left = await page.locator(".lb-launch").count();
+        if (left) errors.push(`the + list stayed after the pointer left (${await page.locator(".lb-launch").first().getAttribute("class")})`);
+        // Right-click opens it too, and it stays until a click away.
+        await plus.click({ button: "right" });
+        await page.waitForTimeout(500);
+        if (!(await page.locator(".lb-launch").count())) errors.push("right-click on + did not open the list");
       }
     }
     if (scene === "you-menu") {
@@ -86,10 +95,19 @@ for (const preset of PRESETS) {
     if (scene === "peek") {
       await page.locator('[aria-label="Hide sidebar"]').first().click();
       await page.waitForTimeout(300);
-      await page.locator('[aria-label="Show sidebar"]').first().hover();
+      const show = page.locator('[aria-label="Show sidebar"]').first();
+      const sb = await show.boundingBox();
+      await show.hover();
       await page.waitForTimeout(700);
       if (!(await page.locator(".lb-peek").count())) errors.push("no hover preview of the pane");
-      if (!(await page.locator('.lb-peek [aria-label="Keep the pane open"]').count())) errors.push("no Keep the pane open key in the floating pane");
+      const keep = page.locator('.lb-peek [aria-label="Keep the pane open"]').first();
+      if (!(await keep.count())) errors.push("no Keep the pane open key in the floating pane");
+      else if (sb) {
+        // The pane opens with its keep-open key under the pointer (2026-12-07, Campton).
+        const under = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest("[aria-label]")?.getAttribute("aria-label"), [sb.x + sb.width / 2, sb.y + sb.height / 2]);
+        if (under !== "Keep the pane open") errors.push(`the pointer lands on "${under}", not Keep the pane open`);
+      }
+      if (!(await page.locator('.lb-peek .lb-side-top [aria-label="Browser settings"]').count())) errors.push("no settings gear at the top of the pane");
       // A click inside (the You button) must act, not dock the pane.
       const you = page.locator(".lb-peek .lb-hspace").first();
       if (await you.count()) {
@@ -145,6 +163,7 @@ for (const preset of PRESETS) {
       if (scene === "setup-theme-more" && !(await page.locator(".lb-setup-more .lb-backdrops, .lb-setup-more [aria-label*=ackdrop]").count())) errors.push("no backdrop picker under More");
     }
     if (scene === "setup-newtab" && !(await page.locator(".lb-setup-newtab [aria-label^='Show ']").count())) errors.push("the new tab step has no parts to switch");
+    if (scene === "newtab-rain" && (await page.locator('.lb-newtab-stage[data-weather="rain"] .lb-nt-sky').count()) !== 1) errors.push("a rainy day doesn't colour the new tab");
     if (scene === "split-four") {
       if ((await page.locator(".lb-split-mock").count()) !== 4) errors.push("a four-tab split doesn't show four pages");
       if ((await page.locator(".lb-strip .lb-stab.is-split").count()) !== 4) errors.push("not every tab in the split is marked in the tab row");

@@ -47,7 +47,7 @@ interface Props {
   /** The tab row under the address bar is showing, so pinned tabs are there, not in the pane. */
   pinsInRow?: boolean;
   /** Hold (or right-click) a + : the window of things to start (NewLauncher.tsx). */
-  onNewHold?(el: HTMLElement): void;
+  onNewHold?(el: HTMLElement, hover?: boolean): void;
   /** The top left of the pane: your picture (opens the You menu) or the Lens mark. */
   badge?: "you" | "lens";
   /** The words beside your picture: the space, your name, or nothing. */
@@ -367,7 +367,7 @@ export function Sidebar(props: Props) {
     );
   // The menu carries the foot's keys whenever the foot is hidden, whichever mark sits on top.
   const fullMenu = youBadge || props.showFoot === false;
-  const holdFns = useHold((el) => props.onNewHold?.(el));
+  const holdFns = useHold((el, hover) => props.onNewHold?.(el, hover));
   const hold = props.onNewHold ? holdFns : {};
   const bareDrag = useMemo(() => dragFromBare(isBareTabSpace), []);
   const storeBadges = useStoreBadges();
@@ -452,7 +452,10 @@ export function Sidebar(props: Props) {
     <nav className="lb-side is-home" aria-label="Tabs and spaces">
       <div className={`lb-side-top${top ? " has-keys" : ""}`} data-tauri-drag-region>
         {top?.lightsStart ? props.corner : null}
-        {top ? hideKey("") : null}
+        {/* Floating, the pane opens with its "keep open" key right under the pointer (it came from
+            the Show sidebar key in the same corner); docked, that corner is your picture again
+            (2026-12-07, Campton). */}
+        {top || props.peeking ? hideKey("") : null}
         <div className={`lb-hspace-wrap${top && !youBadge && s.spaces.length < 2 && props.showFoot !== false ? " is-gone" : ""}`}>
           {/* Your picture (2026-12-05, Campton): it opens the You menu, which holds your spaces and
               what the pane's foot used to (start page, library, store, settings). The Lens mark
@@ -533,7 +536,10 @@ export function Sidebar(props: Props) {
         {top ? (
           <span className="lb-side-keys lb-push">{top.keys}</span>
         ) : (
-          hideKey(" lb-push")
+          <>
+            {p.onSettings ? <button data-weight="medium" className="lb-icon-btn lb-push lb-top-gear" aria-label="Browser settings" aria-pressed={!!props.settings && props.settings !== "you"} onClick={p.onSettings}><Settings size={16} /></button> : null}
+            {props.peeking ? null : hideKey(p.onSettings ? "" : " lb-push")}
+          </>
         )}
         {top?.lightsStart ? null : props.corner}
       </div>
@@ -632,7 +638,7 @@ export function Sidebar(props: Props) {
                     ) : null}
                   </span>
                 ) : (
-                  <button data-weight="medium" className="lb-icon-btn sm" aria-label={props.onNewHold ? "New tab. Hold or right-click for more" : "New tab"} onClick={p.onNewTab} {...hold}><Plus size={14} /></button>
+                  <button data-weight="medium" className="lb-icon-btn sm" aria-label="New tab" aria-description={props.onNewHold ? "Rest the pointer here or right-click for more" : undefined} data-no-tip={props.onNewHold ? true : undefined} onClick={p.onNewTab} {...hold}><Plus size={14} /></button>
                 )}
               </div>
               {/* Pinned tabs live in the tab row under the address bar as icons (2026-12-06, Campton).

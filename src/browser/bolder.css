@@ -196,6 +196,11 @@
 .lb-root .lb-strip-dynamic .lb-stab.is-pinned:not(.is-icon):not(.is-active) { flex: 0 0 auto; width: auto; min-width: 0; max-width: 200px; padding-right: 12px; container-type: normal; }
 .lb-root .lb-strip-dynamic .lb-stab.is-pinned .lb-tab-title { flex: 0 1 auto; }
 .lb-root .lb-strip .lb-stab.is-pinned.is-sleeping .lb-av { opacity: 0.78; }
+/* Dragging a tab along the row: the others slide aside to make room as you go (TabStrip dragShift),
+   the one you hold leaves a faint place behind. Dropped, they hold still until the new order lands. */
+.lb-strip-tabs[data-dragging="on"] > .lb-stab { transition: transform var(--lens-dur-base) var(--lens-ease-out); }
+.lb-strip-tabs > .lb-stab.is-drag-src { opacity: 0.35; }
+@media (prefers-reduced-motion: reduce) { .lb-strip-tabs[data-dragging="on"] > .lb-stab { transition: none; } }
 @media (prefers-reduced-motion: reduce) { .lb-root .lb-strip-tabs { scroll-behavior: auto; } }
 
 /* ---------- Right-click menu on tabs and folders (TabMenu.tsx) ---------- */

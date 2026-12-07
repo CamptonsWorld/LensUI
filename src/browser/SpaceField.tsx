@@ -1,6 +1,6 @@
 // The new tab's space: a faint field of stars and two soft clouds behind the page, like looking out
-// through clear glass. It leans with the pointer (three depths, nearer stars move more) and a soft
-// light follows the pointer across the glass. Campton 2026-12-06: "a very light glassmorphic space
+// through clear glass. It leans with the pointer (three depths, nearer stars move more). (The soft
+// light that followed the pointer is gone: 2026-12-07, Campton found it too big.) Campton 2026-12-06: "a very light glassmorphic space
 // background that interacts with the mouse", on top of the halo.
 //
 // Cheap by design (DESIGN.md §9 budgets): each depth is drawn once into its own off-screen canvas;
@@ -103,8 +103,8 @@ export function SpaceField({ seed = 7 }: { seed?: number }) {
     let w = 0;
     let h = 0;
     let dpr = 1;
-    // Where the field leans now (x, y) and where it is heading (tx, ty); the light's spot (lx, ly).
-    let x = 0, y = 0, tx = 0, ty = 0, lx = -1, ly = -1, la = 0, lta = 0;
+    // Where the field leans now (x, y) and where it is heading (tx, ty).
+    let x = 0, y = 0, tx = 0, ty = 0;
     let frame = 0;
 
     const build = () => {
@@ -123,23 +123,13 @@ export function SpaceField({ seed = 7 }: { seed?: number }) {
       g.clearRect(0, 0, canvas.width, canvas.height);
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       depths.forEach((d, i) => g.drawImage(d, -MARGIN + x * LEAN[i] * 2, -MARGIN + y * LEAN[i] * 2, w + MARGIN * 2, h + MARGIN * 2));
-      if (la > 0.004 && lx >= 0) {
-        // The glass catching light where the pointer is.
-        const rad = Math.max(w, h) * 0.32;
-        const grad = g.createRadialGradient(lx, ly, 0, lx, ly, rad);
-        grad.addColorStop(0, `rgb(${ink.light} / ${(0.05 * la * ink.k).toFixed(3)})`);
-        grad.addColorStop(1, `rgb(${ink.light} / 0)`);
-        g.fillStyle = grad;
-        g.fillRect(lx - rad, ly - rad, rad * 2, rad * 2);
-      }
     };
     const tick = () => {
       frame = 0;
       x += (tx - x) * 0.09;
       y += (ty - y) * 0.09;
-      la += (lta - la) * 0.12;
       draw();
-      const moving = Math.abs(tx - x) > 0.0008 || Math.abs(ty - y) > 0.0008 || Math.abs(lta - la) > 0.004;
+      const moving = Math.abs(tx - x) > 0.0008 || Math.abs(ty - y) > 0.0008;
       if (moving && !document.hidden) frame = requestAnimationFrame(tick);
     };
     const kick = () => {
@@ -148,15 +138,11 @@ export function SpaceField({ seed = 7 }: { seed?: number }) {
     const onMove = (e: PointerEvent) => {
       const r = host.getBoundingClientRect();
       [tx, ty] = leanOf(e.clientX - r.left, e.clientY - r.top, r.width, r.height);
-      lx = e.clientX - r.left;
-      ly = e.clientY - r.top;
-      lta = 1;
       kick();
     };
     const onLeave = () => {
       tx = 0;
       ty = 0;
-      lta = 0;
       kick();
     };
     build();

@@ -3222,6 +3222,8 @@ export interface NewTabPrefs {
   noteTint: string;
   /** A faint field of stars behind the page that leans with the pointer. */
   space: boolean;
+  /** The page takes on today's weather (src/browser/newTabPrefs.ts weatherMood). */
+  weatherLook: boolean;
 }
 
 /** Rust: `win_quick_settings::NightLightSchedule` */
