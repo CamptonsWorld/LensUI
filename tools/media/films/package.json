@@ -10,6 +10,7 @@
     "render": "node scripts/render.mjs final",
     "sfx": "python3 scripts/sfx.py",
     "shoot": "node scripts/shoot.mjs",
+    "shoot:docks": "node scripts/shoot-docks.mjs",
     "sheet": "node scripts/sheet.mjs"
   },
   "dependencies": {

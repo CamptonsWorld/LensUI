@@ -13,10 +13,9 @@ export const CUTS: Cut[] = [
     width: 1920,
     height: 1080,
     slides: [
-      S.logoLine, S.tDock, S.dock,
-      S.tThemes, S.bevel, S.gel, S.sky, S.phosphor, S.neon, S.frost, S.tLinux, S.catppuccin, S.hyprland,
-      S.tBrowser, S.newtab, S.layoutSide, S.layoutTop, S.layoutRail, S.split, S.palette, S.find, S.qr, S.readAloud, S.transcript, S.calc, S.languages,
-      S.tDocs, S.docs, S.docsList,
+      S.logoLine, S.dock,
+      S.tBrowser, S.newtab, S.paneTop, S.paneFolders, S.paneChats, S.layoutSide, S.layoutTop, S.layoutRail, S.split, S.palette, S.find, S.qr, S.readAloud, S.transcript, S.calc, S.languages,
+      S.tDocs, S.docs, S.docsList, S.looks,
       S.tApps, S.photocraft, S.wordcraft, S.deckcraft, S.gridcraft, S.filmcraft, S.concat,
       S.magic, S.tStudio, S.galaxy, S.living, S.end,
     ],
@@ -28,10 +27,9 @@ export const CUTS: Cut[] = [
     width: 1920,
     height: 1080,
     slides: [
-      S.logo,
-      t(TONE.green, "Your Dock."), S.dockFast,
-      t(TONE.violet, "Your look."), S.bevel, S.sky, S.phosphor, S.catppuccin,
-      t(TONE.blue, "Your browser."), S.newtab, S.split, S.palette,
+      S.logo, S.dockFast,
+      t(TONE.blue, "Your browser."), S.newtab, S.paneTop, S.paneFolders, S.paneChats, S.split, S.palette,
+      S.looks,
       t(TONE.yellow, "Your docs."), S.docs,
       t(TONE.orange, "Your apps."), S.photocraft, S.concat,
       t(TONE.pink, "Your wallpaper."), S.galaxy,
@@ -44,7 +42,7 @@ export const CUTS: Cut[] = [
     about: "Just the desktop look: all 8 Dock styles, then the retro and Linux looks. About 22 s.",
     width: 1920,
     height: 1080,
-    slides: [S.logo, S.tDock, S.dock, S.tThemes, S.bevel, S.gel, S.sky, S.phosphor, S.tLinux, S.catppuccin, S.hyprland, S.end],
+    slides: [S.logo, S.dock, S.looks, S.end],
   },
   {
     id: "browser",
@@ -52,7 +50,7 @@ export const CUTS: Cut[] = [
     about: "Close-ups of every built-in browser tool and Lens docs. About 24 s.",
     width: 1920,
     height: 1080,
-    slides: [S.logo, S.tBrowser, S.newtab, S.layoutSide, S.layoutTop, S.layoutRail, S.split, S.palette, S.find, S.qr, S.readAloud, S.transcript, S.calc, S.languages, S.tDocs, S.docs, S.docsList, S.end],
+    slides: [S.logo, S.tBrowser, S.newtab, S.paneTop, S.paneFolders, S.paneChats, S.layoutSide, S.layoutTop, S.layoutRail, S.split, S.palette, S.find, S.qr, S.readAloud, S.transcript, S.calc, S.languages, S.tDocs, S.docs, S.docsList, S.end],
   },
   {
     id: "vertical",
@@ -60,7 +58,7 @@ export const CUTS: Cut[] = [
     about: "9:16 for Shorts, Reels and TikTok: picture on top, caption block below. About 31 s.",
     width: 1080,
     height: 1920,
-    slides: [S.logo, S.tDock, S.dockFast, S.tThemes, S.bevel, S.sky, S.phosphor, S.tBrowser, S.newtab, S.palette, S.qr, S.tDocs, S.docs, S.tApps, S.photocraft, S.magic, S.galaxy, S.end],
+    slides: [S.logo, S.dockFast, S.tBrowser, S.newtab, S.paneTop, S.paneChats, S.palette, S.qr, S.looks, S.tDocs, S.docs, S.tApps, S.photocraft, S.magic, S.galaxy, S.end],
   },
 ];
 

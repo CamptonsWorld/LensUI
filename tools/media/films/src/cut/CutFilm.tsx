@@ -15,9 +15,10 @@ function cues(s: Slide): { at: number; sfx: string; volume: number }[] {
     case "title":
       return [{ at: 0, sfx: "whoosh", volume: 0.55 }];
     case "dock": {
-      const each = Math.floor(s.frames / s.styles.length);
-      return s.styles.map((_, i) => ({ at: i * each, sfx: "tap", volume: 0.55 }));
+      return s.styles.map((_, i) => ({ at: i * s.each, sfx: "tap", volume: 0.55 }));
     }
+    case "looks":
+      return s.looks.map((_, i) => ({ at: i * s.each, sfx: "tap", volume: 0.35 }));
     case "magic":
       return [{ at: 0, sfx: "swell", volume: 1 }];
     default:

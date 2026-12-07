@@ -10,16 +10,33 @@ const D: [number, number] = [1920, 1080]; // desks
 
 export const SITE = "lensdesktop.com";
 
-export const DOCK_STYLES = [
-  { id: "floating", label: "Floating" },
-  { id: "slim", label: "Slim" },
-  { id: "taskbar", label: "Taskbar" },
-  { id: "studio", label: "Studio" },
-  { id: "minimal", label: "Minimal" },
-  { id: "split", label: "Split" },
-  { id: "islands", label: "Islands" },
-  { id: "unified", label: "Unified" },
+// Dock close-ups (npm run shoot:docks): each style in the Frost glass finish over the galaxy, 3840x2160.
+// r is the close-up around that style's Dock; tall is the 9:16 crop.
+export const DOCK_STYLES: { id: string; label: string; r: [number, number, number]; tall: [number, number, number] }[] = [
+  { id: "floating", label: "Floating", r: [870, 979, 2100], tall: [1112, 293, 1615] },
+  { id: "slim", label: "Slim", r: [870, 979, 2100], tall: [1112, 293, 1615] },
+  { id: "taskbar", label: "Taskbar", r: [720, 810, 2400], tall: [985, 0, 1869] },
+  { id: "studio", label: "Studio", r: [720, 810, 2400], tall: [985, 0, 1869] },
+  { id: "minimal", label: "Minimal", r: [870, 979, 2100], tall: [1112, 293, 1615] },
+  { id: "split", label: "Split", r: [1040, 584, 2800], tall: [1300, 0, 1869] },
+  { id: "islands", label: "Islands", r: [1040, 584, 2800], tall: [1300, 0, 1869] },
+  { id: "unified", label: "Unified", r: [570, 810, 2700], tall: [985, 0, 1869] },
 ];
+
+// Swatches sampled from each desk: wallpaper, title bar, window, accent, Dock.
+const LOOKS = [
+  { id: "look-bevel-95", label: "Bevel 95", swatches: ["#018e8e", "#082193", "#b4b4b4", "#6e75cb", "#c1c1c1"] },
+  { id: "look-gel-candy", label: "Gel Candy", swatches: ["#1770df", "#eeeeee", "#d7dbde", "#737c8c", "#7d7c81"] },
+  { id: "look-sky-glass", label: "Sky Glass", swatches: ["#0758de", "#bdd7ee", "#c9d6e6", "#adbed4", "#1c3e6b"] },
+  { id: "look-phosphor", label: "Phosphor", swatches: ["#010302", "#0a2e17", "#121e18", "#4ab06b", "#09160f"] },
+  { id: "look-neon-tiles", label: "Neon Tiles", swatches: ["#4a1773", "#2c2d5e", "#3f2e61", "#a3b0d2", "#8698a2"] },
+  { id: "look-frost-glass", label: "Frost Glass", swatches: ["#a791b6", "#4e5258", "#4f5359", "#61666d", "#d9d0de"] },
+  { id: "catppuccin-mocha", label: "Catppuccin Mocha", swatches: ["#1e1e2e", "#282838", "#42424e", "#565462", "#95959e"] },
+  { id: "tokyo-night", label: "Tokyo Night", swatches: ["#1a1b26", "#252531", "#3d3e47", "#4c505e", "#92949a"] },
+  { id: "hyprland-neon", label: "Hyprland Neon", swatches: ["#0a0b12", "#16171d", "#303238", "#384951", "#8e8f93"] },
+  { id: "gruvbox-warm", label: "Gruvbox Warm", swatches: ["#282828", "#323232", "#494949", "#655b51", "#3e3e3e"] },
+];
+
 
 type R = [number, number, number];
 // Desks: push in past the wallpaper onto the windows, so the look fills the frame.
@@ -42,6 +59,8 @@ export const S = {
   dock: { kind: "dock", frames: 7 * 24 + 54, each: 24, styles: DOCK_STYLES, tone: TONE.blue, finishes: "Every style in 24 finishes. Matte by default." } as Slide,
   dockFast: { kind: "dock", frames: 7 * 20 + 48, each: 20, styles: DOCK_STYLES, tone: TONE.blue, finishes: "24 finishes. Matte by default." } as Slide,
 
+  // Themes in one held shot: the Settings corner recolours in place, the swatch corner follows.
+  looks: { kind: "looks", frames: 10 * 18 + 30, each: 18, looks: LOOKS, r: [140, 120, 1000], tall: [140, 120, 760], label: "Themes", sub: "Retro and Linux looks, one click" } as Slide,
   tThemes: { kind: "title", frames: 30, bg: TONE.violet, kicker: "Themes", text: "Old favourites, rebuilt." } as Slide,
   bevel: desk("look-bevel-95", "Bevel 95", "90s bevels, navy title bars"),
   gel: desk("look-gel-candy", "Gel Candy", "Glossy gel, 2001"),
@@ -60,6 +79,10 @@ export const S = {
   layoutSide: browser("layout-sidebar", "Sidebar", "Layout 1 of 6", undefined, undefined, 30, [0, 0, 1480]),
   layoutTop: browser("layout-top", "Tabs on top", "Layout 2 of 6", undefined, undefined, 30, [0, 0, 1480]),
   layoutRail: browser("layout-rail", "Icon rail", "Layout 3 of 6", undefined, undefined, 30, [0, 0, 1480]),
+  // The left pane, close up.
+  paneTop: browser("find", "One pane for everything", "Search, pinned apps and your tabs", [0, 0, 820], [0, 30, 720], 42, [0, 0, 600]),
+  paneFolders: browser("find", "Tab folders", "Group tabs, open the whole group", [0, 680, 820], [0, 720, 720], 42, [0, 640, 600]),
+  paneChats: browser("find", "Chats and music", "Talk to Lens and play music from the pane", [0, 1110, 1100], [0, 1180, 960], 42, [0, 1100, 540]),
   split: browser("split", "Split view", "Two pages side by side", [0, 0, 2880], [700, 90, 2180]),
   palette: browser("palette", "Command palette", "Tabs, history and actions, one box", [0, 0, 2880], [540, 180, 2000], 42, [790, 90, 1300]),
   find: browser("find", "Find", "Every match, right on the page", [500, 100, 2380], [500, 160, 1700]),

@@ -134,27 +134,59 @@ export const Pan: React.FC<{ src: string; size: [number, number]; from?: Region;
 
 const Dock: React.FC<{ s: Extract<Slide, { kind: "dock" }> }> = ({ s }) => {
   const f = useCurrentFrame();
-  const { width: W, height: H } = useVideoConfig();
   const n = s.styles.length;
   const i = Math.min(n - 1, Math.floor(f / s.each));
   const cur = s.styles[i];
   const local = f - i * s.each;
-  const tall = W < 1200;
-  // The Dock seated on the picture's bottom edge, full width (3x renders of a 1280 px-wide desk).
-  const ph = tall ? H * TALL_PICTURE : H;
-  const dw = tall ? W : W * 1.2;
-  const dh = (dw * 200) / 1280;
+  const len = i === n - 1 ? s.frames - i * s.each : s.each;
+  // Straight in, full frame: the glass Dock over the galaxy, close up, with a small push that lands early.
+  const [x, y, w] = cur.r;
+  const wider: Region = [x - w * 0.04, y - w * 0.045, w * 1.08];
   return (
     <AbsoluteFill>
-      <Picture>
-        <Img src={staticFile("shots/wall-dune-dusk.webp")} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
-        <Img src={staticFile(`shots/dock-${cur.id}.webp`)} style={{ position: "absolute", left: (W - dw) / 2, top: ph - dh, width: dw, height: dh, maxWidth: "none" }} />
-      </Picture>
-      <div key={cur.id} style={{ position: "absolute", inset: 0 }}>
-        <CaptionAt local={local}>
-          <Caption edge="top" label={cur.label} count={`${i + 1}/${n}`} sub={i === n - 1 ? s.finishes : undefined} tone={s.tone} />
-        </CaptionAt>
+      <Sequence key={cur.id} from={f - local} layout="none">
+        <Pan src={`shots/dock-cosmic-${cur.id}.webp`} size={[3840, 2160]} from={wider} to={cur.r} tall={cur.tall} frames={len} />
+        <Caption edge="top" label={cur.label} count={`${i + 1}/${n}`} sub={i === n - 1 ? s.finishes : undefined} tone={s.tone} />
+      </Sequence>
+    </AbsoluteFill>
+  );
+};
+
+/** Themes in one held shot: the same corner of the desk recolours in place, and a swatch corner follows. */
+const Looks: React.FC<{ s: Extract<Slide, { kind: "looks" }> }> = ({ s }) => {
+  const f = useCurrentFrame();
+  const { width: W } = useVideoConfig();
+  const tall = W < 1200;
+  const n = s.looks.length;
+  const i = Math.min(n - 1, Math.floor(f / s.each));
+  const local = f - i * s.each;
+  const fade = 5;
+  const cur = s.looks[i];
+  const prev = i > 0 ? s.looks[i - 1] : null;
+  const o = prev ? clamp01(local / fade) : 1;
+  const shot = (id: string) => <Pan src={`shots/desk-${id}.webp`} size={[1920, 1080]} from={s.r} to={s.r} tall={s.tall} frames={1} />;
+  const sw = tall ? 64 : 56;
+  return (
+    <AbsoluteFill>
+      {prev && <AbsoluteFill>{shot(prev.id)}</AbsoluteFill>}
+      <AbsoluteFill style={{ opacity: o }}>{shot(cur.id)}</AbsoluteFill>
+      {/* The swatch corner: flush to the top-right edge, Obsidian with the rainbow under it. */}
+      <div style={{ position: "absolute", right: 0, top: 0, background: TONE.ink, color: TONE.paper, fontFamily: FONT, padding: tall ? "40px 48px 44px" : "34px 44px 38px", minWidth: tall ? 560 : 520 }}>
+        <div style={{ fontSize: tall ? 30 : 26, fontWeight: 700, letterSpacing: 3, textTransform: "uppercase", color: "#a1a1aa" }}>{`${i + 1}/${n}`}</div>
+        <div style={{ fontSize: tall ? 60 : 52, fontWeight: 700, letterSpacing: -1.5, marginTop: 6, whiteSpace: "nowrap" }}>{cur.label}</div>
+        <div style={{ display: "flex", marginTop: 20 }}>
+          {cur.swatches.map((c, k) => {
+            const pc = prev ? prev.swatches[k] : c;
+            return (
+              <div key={k} style={{ position: "relative", width: sw, height: sw, background: pc }}>
+                <div style={{ position: "absolute", inset: 0, background: c, opacity: o }} />
+              </div>
+            );
+          })}
+        </div>
+        <Rainbow style={{ position: "absolute", left: 0, right: 0, bottom: 0 }} />
       </div>
+      <Caption label={s.label} sub={s.sub} tone={TONE.paper} />
     </AbsoluteFill>
   );
 };
@@ -209,6 +241,12 @@ export const SlideView: React.FC<{ s: Slide }> = ({ s }) => {
       return (
         <AbsoluteFill style={base}>
           <Dock s={s} />
+        </AbsoluteFill>
+      );
+    case "looks":
+      return (
+        <AbsoluteFill style={base}>
+          <Looks s={s} />
         </AbsoluteFill>
       );
     case "galaxy":
