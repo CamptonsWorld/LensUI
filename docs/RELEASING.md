@@ -120,9 +120,12 @@ section pasted into the release) under "What's new". Every window gets the same 
 
 Settings › Help & Feedback › Updates has two channels:
 
-- **Every update to main** (the default during the beta): checks hourly against
-  `releases/download/main-build/latest.json` (`win_update::MAIN_ENDPOINT`).
-- **Releases only:** checks daily against the newest published release (`tauri.conf.json`).
+- **Releases only** (the default for a new install of a release, from 0.7): checks daily against
+  the newest published release (`tauri.conf.json`).
+- **Every update to main:** checks hourly against `releases/download/main-build/latest.json`
+  (`win_update::MAIN_ENDPOINT`). A fresh install of a main build (`Lens-main-setup.exe`) starts
+  here, because `main-channel.yml` compiles it with `LENS_DEFAULT_CHANNEL=main`. Copies whose
+  `updates.json` was saved before 0.7 without a channel keep following main.
 
 `.github/workflows/main-channel.yml` runs on every push to main. It builds the NSIS installer at
 version `<next patch>-main.<run number>` (above the last release, below the next one), signs it

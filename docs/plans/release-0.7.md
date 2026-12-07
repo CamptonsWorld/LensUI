@@ -106,6 +106,10 @@ TribeCode, 26 brand kit. None gate 0.7; merge as plans whenever Campton likes.
 
 ## Decisions for Campton
 
+Decided 2026-12-07: **ship 0.7 unsigned, sign in 0.8**, and **testers get Releases only (stable)
+by default** (done in PR 124: new installs default to stable; main-build installs and copies
+already on main stay on main).
+
 1. **Code signing (Authenticode).** Moved from 0.6 to 0.7, and no certificate exists yet.
    Recommended: ship 0.7 to testers unsigned with the SmartScreen "More info, then Run anyway"
    steps, and get a certificate (Azure Trusted Signing is the cheapest route) for 0.8. The docs

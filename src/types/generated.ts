@@ -5896,7 +5896,11 @@ export interface UpdateSettings {
   mode: string;
   /** Unix ms of the last automatic check. */
   lastCheckMs: number;
-  /** "main" (every push to main, the default during the beta) | "stable" (published releases). */
+  /**
+   * "stable" (published releases, the default for new installs) | "main" (every push to main).
+   * An updates.json saved before channels existed keeps "main", the old beta default, so
+   * copies already following main stay on it.
+   */
   channel: string;
 }
 

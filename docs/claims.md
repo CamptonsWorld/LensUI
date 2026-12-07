@@ -46,6 +46,7 @@ The **Claim** column holds a fragment of the sentence, exactly as written; the l
   waits for your OK".
 - "The dock never gets wider": no test backs it; reworded to what is shown.
 - "Lens only contacts the internet for something you turned on or pressed": the update check is on
-  by default (hourly on the main channel), so the policy and README name it.
+  by default (daily on releases, hourly if you choose the main channel), so the policy and README name
+  it.
 - Four Command and voice actions reported success without doing anything; now wired and guarded by
   `aiApplyBridge.test.ts`.

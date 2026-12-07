@@ -7,6 +7,11 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 ## [Unreleased]
 
+### Changed
+- **New installs update from releases only.** A fresh install checks once a day for published
+  releases. Copies already following every update to main stay there, and the main-build
+  installer still starts on main. Switch any time in Settings › Help & Feedback › Updates.
+
 ### Added
 - **A feedback page on the website.** Pick Bug or Idea, write a sentence, send it. Lens
   reads it within a minute, sorts it and replies on the issue. Below the box,
