@@ -1,6 +1,6 @@
 # Lens ID (accounts and profiles): study plan
 
-Status: **planned, decisions made** (no code yet) · Owner thread: "Plan Lens accounts and profiles"
+Status: **building 0.7 wave 1** (identity core built, no screens yet) · Owner thread: "Plan Lens accounts and profiles"
 
 ## The ask
 
@@ -8,7 +8,11 @@ Campton, 2026-12-06 (the accounts part of a longer message about the Lens Browse
 
 > And let's start thinking about creating Lens accounts and profiles to unify our chat systems, app systems, and so on and so forth. Sort of a locally created cryptographic account that people can put online in an easy user-friendly way, either through drag and drop or an automatic assumption through the Lens browser.
 
-The rest of that message (bottom flyout in Lens Browser with built-in docs, talking to Lens through Claude or Google subscriptions, Lens Browser pinned to the Dock on fresh installs, resizable panes) is planned in its own threads.
+Campton, 2026-12-07:
+
+> Lens ID made? The local and export / shareable with online capabilities somehow after and effortless link between updates, thought out by fable and planned
+
+The rest of the first message (bottom flyout in Lens Browser with built-in docs, talking to Lens through Claude or Google subscriptions, Lens Browser pinned to the Dock on fresh installs, resizable panes) is planned in its own threads.
 
 ## What it's for
 
@@ -44,6 +48,46 @@ The TribeCode scaffold is the important one: it already supports several sign-in
 
 Copy the shape of AT Protocol (root key plus device keys), the signing-browser idea from Nostr, and Windows Hello as the lock, in our own small format that reads as a W3C `did:key`. No server is needed for anything; a server only ever helps (a blind mailbox to reach your other devices, an optional public handle).
 
+## What's built (2026-12-07)
+
+| Piece | State |
+|---|---|
+| Identity core, `src-tauri/src/identity/` | **Built.** Root and device Ed25519 keys (`ring`), sealed with DPAPI like AI keys, signed profile, device certificates, ID card, sign-in proofs, schema + migration, damaged-file keep-aside. 9 unit tests. |
+| Commands | **Built.** `identity_status`, `identity_create`, `identity_profile_set`, `identity_card`, `identity_card_read` (types in `src/types/generated.ts`). None ever returns a private key. |
+| Settings › Account page, setup step, Recovery kit | Not yet (0.7 wave 2). |
+| Chat, store, themes, pets reading the profile | Not yet (0.7 wave 3). |
+| Lens Browser sign-in | Core signing and checking built (`sign_challenge`, `verify_sign_in`); the browser bridge and consent card are 0.7 wave 4. |
+| TribeCode sign-in, own-device sync, public handle | 0.8 and later. |
+
+Nothing has run on a real PC yet: the tests run against a stand-in for DPAPI.
+
+## Your ID follows every update
+
+Campton's "effortless link between updates": you make your Lens ID once, and every later Lens finds it without you doing anything.
+
+- **Where it lives**: `%APPDATA%\LensUI\identity\`, outside the install folder. Updates, reinstalls, the dev and release builds and rollbacks all use the same folder, so they all see the same ID.
+- **Newer and older Lens read each other**: `identity.json` has a `schema` number. An older Lens keeps fields it doesn't know and never lowers the number; a newer Lens upgrades older files in place (`migrate`). Signatures cover sorted JSON, so the same profile checks out on every build. Tested in `survives_updates_newer_fields_are_kept_and_old_files_migrate`.
+- **Crash-safe**: every write goes to a temp file and is renamed over the old one. A damaged file is copied aside, never deleted, and Lens won't make a new ID over keys that are still there.
+- **The update ladder** (`tools/fresh/ladder.ps1`) gets one more check in wave 2: make an ID on the oldest build, update step by step, and confirm the same `lens:` short ID and a valid card at the end.
+- **What an update can't carry**: the keys are sealed to your Windows account. A Windows reset or a new PC needs the Recovery kit or a second device. The plan says this plainly in Settings, never in small print.
+- **No call home**: making, updating or checking an ID never touches the network.
+
+## Export and share
+
+- **ID card (`.lensid`)**: drag it out of Settings › Account, or Save. It holds your public profile and device certificates, never a key. Dropping one into Lens Chat adds that person as a contact with their name and picture, checked by signature (`identity_card_read`).
+- **ID link**: "Copy my ID link" makes `lens://id?card=…` (the card, compressed). Opened on a PC with Lens, it shows the same contact card. Lens already handles `lens://` links (`src-tauri/src/bridge/`).
+- **QR**: the same link as a QR code, for Lens Mobile and for a friend's phone.
+- **Recovery kit (`.lenskit` + one printed page)**: your root key, encrypted with a 6-word kit code (PBKDF2 then AES-256-GCM, both in `ring`). The code is shown once and printed on the kit page, never stored in the file, so the file alone can't restore you. This is the "kit file plus second device" choice: the words exist, but only inside the kit.
+
+## Online later, without a server now
+
+Everything online is built on two things the core already has: a signed card anyone can check, and a sign-in proof (`sign_challenge`) tied to one site and one challenge. So going online later adds pipes, not a new account:
+
+1. **Lens Browser sign-in** (0.7 wave 4): a site asks, you say yes once, Lens Browser answers with a proof. Each site gets its own key, so sites can't link you to each other.
+2. **TribeCode** (0.8): "Continue with Lens ID" checks the proof against your card in `server/accounts.js`, one more provider next to Discord, GitHub and Google.
+3. **Your other devices** (0.8): QR pairing adds a device certificate; sync goes over your network or as sealed boxes through Lens Relay.
+4. **A public handle** (later, only if wanted): `campton.lensdesktop.com` as a `did:web` pointing at your card.
+
 ## Design
 
 ### Keys
@@ -77,7 +121,7 @@ Profile, themes, contacts and chat history sync between your own devices, end-to
 
 ### Recovery
 
-The **Recovery kit** is a one-page PDF (and the same as a file) with your root key as a QR code and 24 words, made in setup with a calm "Save this somewhere safe" step that can be skipped and nagged once later. A second device of yours is the other way back: it can sign a new device in. Lose both and the kit, and you start a new Lens ID; nothing on your PC is lost, only the link to the old you.
+The **Recovery kit** is a `.lenskit` file (your root key, encrypted) plus a one-page PDF with its 6-word kit code (see Export and share), made in setup with a calm "Save this somewhere safe" step that can be skipped and nagged once later. A second device of yours is the other way back: it can sign a new device in. Lose the second device and the kit, and you start a new Lens ID; nothing on your PC is lost, only the link to the old you.
 
 ### Look and words
 
@@ -97,17 +141,17 @@ Settings › **Account** (top of the Settings tree): the ID card, Devices (name,
 
 ## Waves
 
+0.7 (fits the 0.7 batch; each wave is one PR):
+
 | Wave | Scope | Done when |
 |---|---|---|
-| 0 | This plan, Campton's decisions | Decisions below answered |
-| 1 | Rust identity core: `src-tauri/src/identity/` (keygen with `ring`, DPAPI seal, signed profile, device certificate), Settings › Account page, ID card export, Recovery kit | Unit tests for sign/verify/revoke; ID made on a fresh install; card exports |
-| 2 | Unify inside Lens: Lens Chat "me" and owned characters, store library owner, themes and pets in the profile | Changing name/picture shows in Chat, Store and Pets |
-| 3 | Lens Browser sign-in bridge (`window.lens.id`, per-site consent card, pairwise keys), drag-and-drop `.lensid` | A test page signs in after one approval; refused sites get nothing |
-| 4 | TribeCode "Continue with Lens ID" provider (challenge/response in `server/accounts.js`) | Sign in to a tribe from Lens Browser with no password |
-| 5 | Own-device sync: QR pairing with Lens Mobile, encrypted sync via LAN or Lens Relay, CRDT for profile/themes/contacts | Two devices converge; relay sees only ciphertext |
-| 6 | Optional public handle (lensdesktop.com `did:web`), Bluesky bridge, passkey PRF unlock where supported | Only if Campton wants it |
+| 0 | This plan, Campton's decisions | Done 2026-12-06 |
+| 1 | Identity core: `src-tauri/src/identity/`, five commands, tests | **Built** (this PR). Unit tests pass; first run on CAMPTOP still to do |
+| 2 | Settings › Account page (ID card, devices, Recovery kit, Save card), an optional "Make your Lens ID" step in setup, Recovery kit export/restore, update-ladder check | An ID made on a fresh install survives an update and a rollback; card exports and drags out |
+| 3 | Lens-wide: Lens Chat "me" and contacts from dropped cards and `lens://id` links, store library owner, themes and pets saved to the profile | Changing name or picture shows in Chat, Store and Pets |
+| 4 | Lens Browser sign-in bridge: `window.lens.id.signIn`, per-site consent card, pairwise keys, a test page | A test page signs in after one yes; refused sites get nothing |
 
-Target: waves 1 to 3 in 0.7, 4 to 5 in 0.8.
+0.8: TribeCode "Continue with Lens ID"; own-device pairing and sync (Lens Mobile QR, Lens Relay); revoking a device. Later: public handle, Bluesky bridge, passkey unlock where Windows supports it.
 
 ## Decisions
 
@@ -120,4 +164,4 @@ Target: waves 1 to 3 in 0.7, 4 to 5 in 0.8.
 
 ## Proof
 
-None yet: planning only.
+- 2026-12-07: 9 unit tests for the core (encodings, canonical JSON, create, signed profile changes and tampering, another Windows account sees a locked ID, sign-in proofs, surviving updates, damaged file kept aside), run in a stand-in crate with a fake DPAPI. Not yet run on Windows or on a real PC.
