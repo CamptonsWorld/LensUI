@@ -3,7 +3,7 @@ import { AbsoluteFill, Img, OffthreadVideo, Sequence, staticFile, useCurrentFram
 import { LensLogo } from "../LensLogo";
 import { Living } from "../Living";
 import { FONT, easeClose } from "../theme";
-import { inkOn, TONE } from "./palette";
+import { RAINBOW, TONE } from "./palette";
 import { TALL_PICTURE, type Region, type Slide } from "./types";
 
 const clamp01 = (t: number) => (t < 0 ? 0 : t > 1 ? 1 : t);
@@ -19,18 +19,41 @@ export const Reveal: React.FC<{ at?: number; len?: number; children: React.React
   );
 };
 
+/** The Lens rainbow as a flat stripe of the six accent swatches (the end card's stripe). */
+export const Rainbow: React.FC<{ height?: number; style?: React.CSSProperties }> = ({ height = 6, style }) => (
+  <div style={{ display: "flex", height, ...style }}>
+    {RAINBOW.map((c) => (
+      <div key={c} style={{ flex: 1, background: c }} />
+    ))}
+  </div>
+);
+
+/** The cosmic touch: the logo's own nebula texture as a soft glow on Obsidian. */
+export const Nebula: React.FC<{ size: number; x: number; y: number; opacity?: number }> = ({ size, x, y, opacity = 0.6 }) => {
+  const f = useCurrentFrame();
+  return (
+    <Img
+      src={staticFile("media/brand/nebula.webp")}
+      style={{ position: "absolute", left: x - size / 2, top: y - size / 2, width: size, height: size, opacity, transform: `rotate(${f * 0.25}deg)`, filter: `hue-rotate(${f * 0.8}deg)` }}
+    />
+  );
+};
+
 /** The caption: a full-width solid colour bar, flush with the frame's edge and always the same
  * height, so it never reads as a tag stuck on the picture. In a 9:16 cut it is the whole bottom block. */
 export const Caption: React.FC<{ label: string; sub?: string; tone: string; count?: string; edge?: "top" | "bottom" }> = ({ label, sub, tone, count, edge = "bottom" }) => {
   const { width: W, height: H } = useVideoConfig();
   const tall = W < 1200;
-  const ink = inkOn(tone);
+  const ink = TONE.paper;
   if (tall) {
+    const bh = H * (1 - TALL_PICTURE);
     return (
-      <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: H * (1 - TALL_PICTURE), background: tone, color: ink, padding: "70px 70px 0", fontFamily: FONT }}>
+      <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: bh, background: TONE.ink, color: ink, padding: "76px 70px 0", fontFamily: FONT, overflow: "hidden" }}>
+        <Nebula size={560} x={W - 60} y={bh - 40} opacity={0.45} />
+        <Rainbow style={{ position: "absolute", left: 0, right: 0, top: 0 }} />
         {count && (
           <Reveal len={5}>
-            <div style={{ fontSize: 34, fontWeight: 700, letterSpacing: 2, opacity: 0.7 }}>{count}</div>
+            <div style={{ fontSize: 34, fontWeight: 700, letterSpacing: 2, color: tone }}>{count}</div>
           </Reveal>
         )}
         <Reveal len={5}>
@@ -38,25 +61,26 @@ export const Caption: React.FC<{ label: string; sub?: string; tone: string; coun
         </Reveal>
         {sub && (
           <Reveal len={5} style={{ marginTop: 18 }}>
-            <div style={{ fontSize: 44, fontWeight: 400, lineHeight: 1.25 }}>{sub}</div>
+            <div style={{ fontSize: 44, fontWeight: 400, lineHeight: 1.25, color: "#a1a1aa" }}>{sub}</div>
           </Reveal>
         )}
       </div>
     );
   }
   return (
-    <div style={{ position: "absolute", left: 0, right: 0, [edge]: 0, height: 150, background: tone, color: ink, padding: "0 64px", display: "flex", alignItems: "center", gap: 34, fontFamily: FONT }}>
+    <div style={{ position: "absolute", left: 0, right: 0, [edge]: 0, height: 150, background: TONE.ink, color: ink, padding: "0 64px", display: "flex", alignItems: "center", gap: 34, fontFamily: FONT }}>
+      <Rainbow style={{ position: "absolute", left: 0, right: 0, [edge === "bottom" ? "top" : "bottom"]: 0 }} />
       <Reveal len={5}>
         <div style={{ fontSize: 66, fontWeight: 700, letterSpacing: -1.8, lineHeight: 1.1, whiteSpace: "nowrap" }}>{label}</div>
       </Reveal>
       {sub && (
         <Reveal len={5}>
-          <div style={{ fontSize: 34, fontWeight: 400, lineHeight: 1.3, whiteSpace: "nowrap", opacity: 0.9 }}>{sub}</div>
+          <div style={{ fontSize: 34, fontWeight: 400, lineHeight: 1.3, whiteSpace: "nowrap", color: "#a1a1aa" }}>{sub}</div>
         </Reveal>
       )}
       {count && (
         <Reveal len={5} style={{ marginLeft: "auto" }}>
-          <div style={{ fontSize: 34, fontWeight: 700, letterSpacing: 2, opacity: 0.7 }}>{count}</div>
+          <div style={{ fontSize: 34, fontWeight: 700, letterSpacing: 2, color: tone }}>{count}</div>
         </Reveal>
       )}
     </div>
@@ -152,20 +176,23 @@ export const SlideView: React.FC<{ s: Slide }> = ({ s }) => {
   const base: React.CSSProperties = { fontFamily: FONT, color: TONE.paper };
   switch (s.kind) {
     case "title": {
-      const fg = s.fg ?? inkOn(s.bg);
+      // Obsidian with the logo's nebula glowing off to one side and the rainbow along the foot.
+      // The slide's colour only tints its kicker.
       return (
-        <AbsoluteFill style={{ ...base, background: s.bg, color: fg, justifyContent: "center", padding: tall ? "0 70px" : "0 140px" }}>
+        <AbsoluteFill style={{ ...base, background: TONE.ink, justifyContent: "center", padding: tall ? "0 70px" : "0 140px", overflow: "hidden" }}>
+          <Nebula size={tall ? 1100 : 1200} x={tall ? W * 0.8 : W * 0.86} y={tall ? H * 0.2 : H * 0.5} />
+          <Rainbow height={10} style={{ position: "absolute", left: 0, right: 0, bottom: 0 }} />
           {s.kicker && (
-            <Reveal at={0} len={6}>
-              <div style={{ fontSize: tall ? 34 : 30, fontWeight: 700, letterSpacing: 3, textTransform: "uppercase", opacity: 0.8 }}>{s.kicker}</div>
+            <Reveal at={0} len={6} style={{ position: "relative" }}>
+              <div style={{ fontSize: tall ? 34 : 30, fontWeight: 700, letterSpacing: 3, textTransform: "uppercase", color: s.bg }}>{s.kicker}</div>
             </Reveal>
           )}
-          <Reveal at={2} len={8} style={{ marginTop: 14 }}>
+          <Reveal at={2} len={8} style={{ marginTop: 14, position: "relative" }}>
             <div style={{ fontSize: tall ? 128 : 168, fontWeight: 700, letterSpacing: tall ? -4 : -6, lineHeight: 0.98 }}>{s.text}</div>
           </Reveal>
           {s.sub && (
-            <Reveal at={8} len={8} style={{ marginTop: 28 }}>
-              <div style={{ fontSize: tall ? 44 : 44, fontWeight: 400, lineHeight: 1.25, maxWidth: 1300 }}>{s.sub}</div>
+            <Reveal at={8} len={8} style={{ marginTop: 28, position: "relative" }}>
+              <div style={{ fontSize: 44, fontWeight: 400, lineHeight: 1.25, maxWidth: 1300, color: "#d4d4d8" }}>{s.sub}</div>
             </Reveal>
           )}
         </AbsoluteFill>
@@ -287,11 +314,7 @@ const EndSlide: React.FC<{ site: string; line: string }> = ({ site, line }) => {
       <Reveal at={12} len={8} style={{ marginTop: 18 }}>
         <div style={{ fontSize: 40, fontWeight: 400, color: "#a1a1aa" }}>{line}</div>
       </Reveal>
-      <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: 18, display: "flex" }}>
-        {[TONE.blue, TONE.violet, TONE.pink, TONE.orange, TONE.yellow, TONE.green].map((c) => (
-          <div key={c} style={{ flex: 1, background: c }} />
-        ))}
-      </div>
+      <Rainbow height={18} style={{ position: "absolute", bottom: 0, left: 0, right: 0 }} />
     </AbsoluteFill>
   );
 };
