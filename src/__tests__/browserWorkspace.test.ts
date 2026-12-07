@@ -162,11 +162,10 @@ describe("AI in the page", () => {
 describe("sizing the left pane", () => {
   test("its edge drags, keys size it, and there is more room than before", () => {
     expect(SIDEBAR_WIDTH.max).toBeGreaterThanOrEqual(440);
-    expect(sidebar).toContain("<SideGrip");
-    const grip = readFileSync("src/browser/SideGrip.tsx", "utf8");
-    expect(grip).toContain('role="separator"');
-    expect(grip).toContain("ArrowRight");
-    expect(css).toContain("cursor: col-resize");
+    // The pane's edge is the shared PaneGrip (layouts work, PR 85), within SIDEBAR_WIDTH.
+    expect(surface).toMatch(/<PaneGrip[\s\S]{0,200}range=\{SIDEBAR_WIDTH\}/);
+    // The "+" keeps a row of its own when the foot's buttons are off (the default layout).
+    expect(sidebar).toMatch(/props\.showFoot === false && props\.make/);
   });
   test("motion respects reduced motion", () => {
     expect(css).toContain("prefers-reduced-motion");

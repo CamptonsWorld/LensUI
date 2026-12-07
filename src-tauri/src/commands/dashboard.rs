@@ -1,3 +1,9 @@
+//! RETIRED 2026-12-06 (Campton): Home lives in Lens Browser's new tab now. `open_dashboard` and
+//! `toggle_dashboard` open Lens Browser on its new-tab page, so every old way in (Magic Start,
+//! Command "dashboard", the desktop widgets, the hotkey) lands there, and the window below is
+//! never built. Its code stays for one release so the retirement is easy to review and undo; it
+//! goes in a follow-up.
+//!
 //! The Dashboard window, Lens Home (docs/DASHBOARD.md, docs/plans/lens-menu.md), opened by the Top
 //! Bar's Lens orb on the monitor under the pointer, in frosted Obsidian glass (Windows acrylic under
 //! a dark tint). By default it flies out of the orb as a large panel under the Top Bar, with the
@@ -5,10 +11,13 @@
 //! monitor instead. Your apps, your widgets and Ask Lens are always there; the Magic lanes (Inbox,
 //! Feeds, Today…) join them while `magicWaves.dashboard` is on. The window is built on first open,
 //! never at start-up. Nothing here touches the network.
-use crate::AppState;
-use tauri::{AppHandle, Emitter, Manager, State};
+#![allow(dead_code)]
+use crate::app::fastwin::FastWin as _;
+use tauri::{AppHandle, Emitter, Manager};
 
 pub(crate) const LABEL: &str = "dashboard";
+/// The old Dashboard window is retired (Home is Lens Browser's new tab).
+const RETIRED: bool = true;
 /// Sent to the Dashboard window each time it opens, so it rebuilds its lanes and context strip.
 pub(crate) const EVT_OPEN: &str = "lens://dashboard-open";
 /// Tells the page whether Windows applied the frosted glass (true) or it should paint solid.
@@ -61,8 +70,8 @@ pub(crate) fn panel_rect(monitor: (i32, i32, u32, u32), scale: f64, room: PanelR
 }
 
 /// Whether the Magic lanes are on (`magicWaves.dashboard`). The Dashboard itself always opens.
-fn lanes_on(state: &AppState) -> bool {
-    state.config.lock().map(|c| c.magic_waves.dashboard).unwrap_or(false)
+fn lanes_on() -> bool {
+    crate::config::snapshot().magic_waves.dashboard
 }
 
 /// One build at a time: the ahead-of-time build and a quick first open can otherwise race and
@@ -85,9 +94,8 @@ fn ensure_window(app: &AppHandle) -> Result<tauri::WebviewWindow, String> {
 }
 
 /// Whether Lens Home covers the whole screen (`topBar.homeFullScreen`) and what the panel leaves free.
-fn layout(app: &AppHandle) -> (bool, PanelRoom) {
-    let st = app.state::<AppState>();
-    let c = st.config.lock().map(|c| c.clone()).ok();
+fn layout(_app: &AppHandle) -> (bool, PanelRoom) {
+    let c = Some(crate::config::snapshot());
     let full = c.as_ref().map(|c| c.top_bar.home_full_screen).unwrap_or(false);
     let room = PanelRoom {
         top_bar: c.as_ref().filter(|c| c.top_bar.enabled).map(|c| c.top_bar.height).unwrap_or(0),
@@ -159,19 +167,19 @@ pub(crate) fn dashboard_glass() -> bool {
 /// Whether the Dashboard can be opened. Always: it holds your apps and widgets now, and the orb
 /// opens it. Command still asks, so older builds that gated it keep working.
 #[tauri::command]
-pub(crate) fn dashboard_available(state: State<AppState>) -> bool {
-    let _ = lanes_on(&state);
+pub(crate) fn dashboard_available() -> bool {
+    let _ = lanes_on();
     true
 }
 
-/// Opens the Dashboard (the Top Bar's Lens orb and Command call this).
-/// The window is built and shown on a thread of its own: building a webview on the IPC thread
-/// that is waiting for it can hang on Windows (the Magic window does the same).
+/// Opens Home: Lens Browser on its new-tab page (the old Dashboard window is retired). Done on a
+/// thread of its own: building a webview on the IPC thread that is waiting for it can hang on
+/// Windows.
 #[tauri::command]
 pub(crate) fn open_dashboard(app: AppHandle) -> Result<(), String> {
     std::thread::spawn(move || {
-        if let Err(e) = show_dashboard(&app) {
-            eprintln!("[Lens UI] dashboard: open failed ({e})");
+        if let Err(e) = crate::commands::browser::show_new_tab_page(&app) {
+            eprintln!("[Lens UI] home: opening Lens Browser's new tab failed ({e})");
         }
     });
     Ok(())
@@ -214,7 +222,7 @@ fn watch_focus(app: AppHandle, win: tauri::WebviewWindow) {
     use std::sync::atomic::Ordering;
     use std::time::{Duration, Instant};
     let seq = OPEN_SEQ.fetch_add(1, Ordering::SeqCst) + 1;
-    let Ok(ours) = win.hwnd().map(|h| h.0 as isize) else { return };
+    let Ok(ours) = win.fast_hwnd().map(|h| h.0 as isize) else { return };
     std::thread::spawn(move || {
         let opened = Instant::now();
         let mut held = false;
@@ -225,7 +233,7 @@ fn watch_focus(app: AppHandle, win: tauri::WebviewWindow) {
                 return; // a newer open owns the watch
             }
             let Some(w) = app.get_webview_window(LABEL) else { return };
-            if !w.is_visible().unwrap_or(false) {
+            if !w.fast_is_visible().unwrap_or(false) {
                 return;
             }
             let front = foreground_hwnd();
@@ -295,12 +303,12 @@ pub(crate) fn dashboard_blurred(app: AppHandle) -> bool {
     let Some(w) = app.get_webview_window(LABEL) else { return false };
     #[cfg(windows)]
     {
-        let ours = w.hwnd().ok().map(|h| h.0 as isize);
+        let ours = w.fast_hwnd().ok().map(|h| h.0 as isize);
         let front = foreground_hwnd();
         if front.is_none() || front == ours || front.map(is_lens_window).unwrap_or(false) {
             return false;
         }
-        if w.is_visible().unwrap_or(false) {
+        if w.fast_is_visible().unwrap_or(false) {
             eprintln!("[Lens UI] dashboard: hidden (focus moved to {})", front.map(describe).unwrap_or_default());
         }
     }
@@ -316,23 +324,19 @@ fn foreground_hwnd() -> Option<isize> {
 
 
 
-/// Opens the Dashboard, or closes it if it's showing (so a second press of the button closes it).
-/// Returns whether it will be showing.
+/// Opens Home (Lens Browser's new tab). Kept as a toggle for older callers; it always opens now.
 #[tauri::command]
 pub(crate) fn toggle_dashboard(app: AppHandle) -> Result<bool, String> {
-    if let Some(w) = app.get_webview_window(LABEL) {
-        if w.is_visible().unwrap_or(false) {
-            let _ = w.hide();
-            eprintln!("[Lens UI] dashboard: hidden (second press of the button)");
-            return Ok(false);
-        }
-    }
     open_dashboard(app).map(|_| true)
 }
 
 /// Called after settings are saved: turning the Dashboard on builds its (hidden) window ahead of
 /// time on a thread of its own, so the first open is quick; turning it off hides it.
 pub(crate) fn on_flag_changed(app: &AppHandle, was: bool, now: bool) {
+    // The old window is retired: nothing to build ahead of time.
+    if RETIRED {
+        return;
+    }
     if now && !was {
         let a = app.clone();
         std::thread::spawn(move || {
@@ -352,7 +356,7 @@ pub(crate) fn on_flag_changed(app: &AppHandle, was: bool, now: bool) {
 #[tauri::command]
 pub(crate) fn dashboard_hide(app: AppHandle, reason: Option<String>) {
     if let Some(w) = app.get_webview_window(LABEL) {
-        if w.is_visible().unwrap_or(false) {
+        if w.fast_is_visible().unwrap_or(false) {
             eprintln!("[Lens UI] dashboard: hidden ({})", reason.as_deref().unwrap_or("unspecified"));
         }
         let _ = w.hide();
@@ -387,7 +391,7 @@ mod flyout {
         use windows::Win32::UI::WindowsAndMessaging::{SystemParametersInfoW, SPI_GETCLIENTAREAANIMATION, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS};
 
         fn hwnd(win: &tauri::WebviewWindow) -> Option<HWND> {
-            win.hwnd().ok().map(|h| HWND(h.0 as *mut _))
+            crate::app::fastwin::FastWin::fast_hwnd(win).ok().map(|h| HWND(h.0 as *mut _))
         }
 
         fn animations_on() -> bool {
@@ -445,7 +449,7 @@ mod flyout {
                         if super::super::OPEN_SEQ.load(std::sync::atomic::Ordering::SeqCst) > seq {
                             return; // a newer open runs its own flyout
                         }
-                        if !win.is_visible().unwrap_or(false) {
+                        if !crate::app::fastwin::FastWin::fast_is_visible(&win).unwrap_or(false) {
                             break;
                         }
                         let (cw, ch) = clip(eased(i, FRAMES), w, h);

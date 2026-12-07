@@ -23,9 +23,8 @@ fn flag_rows(section: &str, current: &Value, defaults: &Value) -> Vec<Value> {
 
 pub fn snapshot(app: &AppHandle) -> Value {
     let _ = started_ms();
-    let st = app.state::<AppState>();
-    let cfg = st.config.lock().unwrap_or_else(|e| e.into_inner()).clone();
-    let current = serde_json::to_value(&cfg).unwrap_or(Value::Null);
+    let cfg = crate::config::snapshot();
+    let current = serde_json::to_value(&*cfg).unwrap_or(Value::Null);
     let defaults = serde_json::to_value(crate::config::LensConfig::default()).unwrap_or(Value::Null);
     let profile = crate::tester::user_profile();
     let config_text = crate::tester::redact_config_json(&current.to_string(), profile.as_deref());
@@ -77,9 +76,8 @@ pub fn crash(name: &str) -> Result<String, String> {
 /// Fails if the result is no longer valid settings.
 pub fn with_setting(app: &AppHandle, path: &str, value_json: &str) -> Result<crate::config::LensConfig, String> {
     let value: Value = serde_json::from_str(value_json).map_err(|_| "The new value isn't valid JSON.".to_string())?;
-    let st = app.state::<AppState>();
-    let cfg = st.config.lock().unwrap_or_else(|e| e.into_inner()).clone();
-    let mut doc = serde_json::to_value(&cfg).map_err(|e| e.to_string())?;
+    let cfg = crate::config::snapshot();
+    let mut doc = serde_json::to_value(&*cfg).map_err(|e| e.to_string())?;
     let mut cur = &mut doc;
     let parts: Vec<&str> = path.split('.').collect();
     for (i, p) in parts.iter().enumerate() {

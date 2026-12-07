@@ -35,7 +35,7 @@ const server = createServer(async (req, res) => {
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const base = `http://127.0.0.1:${server.address().port}/`;
 
-const PAGES = ["index.html", "docs/", "docs/first-five-minutes.html", "docs/settings-reference.html", "download.html", "test.html"];
+const PAGES = ["index.html", "docs/", "docs/first-five-minutes.html", "docs/settings-reference.html", "download.html", "test.html", "feedback.html"];
 // Extra appearance variants checked on the home page: [label, localStorage "lens-site" value]
 const VARIANTS = [
   ["accent-mint", { mode: "light", accent: "mint" }],
@@ -103,7 +103,12 @@ for (const scheme of ["dark", "light"]) {
     for (const w of [375, 768, 1440]) {
       const ctx = await browser.newContext({ viewport: { width: w, height: 900 }, colorScheme: scheme, reducedMotion: "no-preference" });
       // The site defaults to dark; light screenshots pick Light in the notch's saved preference.
-      if (scheme === "light") await ctx.addInitScript(() => localStorage.setItem("lens-site", JSON.stringify({ mode: "light" })));
+      // Init scripts run in every frame, and the sandboxed plugin frames (opaque origin) throw on
+      // localStorage, so the write is guarded: an unguarded one failed every light run of the home page.
+      if (scheme === "light") await ctx.addInitScript(() => { try { localStorage.setItem("lens-site", JSON.stringify({ mode: "light" })); } catch { /* sandboxed frame */ } });
+      // The feedback page's live board asks GitHub's public API; answer it here so a shared runner's
+      // rate limit (60 an hour per IP) can't fail the check. The page keeps its snapshot on any error.
+      await ctx.route("https://api.github.com/**", (r) => r.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
       const page = await ctx.newPage();
       const errs = [];
       let bytes = 0;
@@ -353,8 +358,8 @@ async function waitDesk(page, sel = "#lab-desk") {
   // The big hero demo desk is off for now; the page opens on the Dock widget, then the features in order.
   expect(!(await page.$("#desk-host, #stage, #sc-tabs")), "the hero demo desk is hidden");
   const order = await D(() => [...document.querySelectorAll("main > section[id]")].map((x) => x.id).join(","));
-  if (MAGIC_MOUSE_SECTION) expect(/f-dock,f-browser,f-magic,f-mobile,themes,byo,apps,overlays/.test(order), "the page runs Dock widget, Lens Browser, Magic Mouse, Lens Mobile, Themes, Agentic desktop, Lens Apps, then the rest", order);
-  else expect(/f-dock,f-browser,f-mobile,themes,byo,apps,overlays/.test(order) && !/f-magic/.test(order), "the page runs Dock widget, Lens Browser, Lens Mobile, Themes, Agentic desktop, Lens Apps, then the rest (Magic Mouse is off for now)", order);
+  if (MAGIC_MOUSE_SECTION) expect(/f-dock,f-browser,(as-it-ships,)?f-magic,f-mobile,themes,byo,apps,overlays/.test(order), "the page runs Dock widget, Lens Browser, Magic Mouse, Lens Mobile, Themes, Agentic desktop, Lens Apps, then the rest", order);
+  else expect(/f-dock,f-browser,(as-it-ships,)?f-mobile,themes,byo,apps,overlays/.test(order) && !/f-magic/.test(order), "the page runs Dock widget, Lens Browser, Lens Mobile, Themes, Agentic desktop, Lens Apps, then the rest (Magic Mouse is off for now)", order);
   // Header: no shift on scroll, Download appears once the hero's scrolls away.
   const h0 = await page.$eval("#bar", (b) => b.offsetHeight);
   await page.evaluate(() => scrollTo(0, 1400)); await page.waitForTimeout(400);
@@ -718,7 +723,7 @@ async function waitDesk(page, sel = "#lab-desk") {
   }
   // Icons: every icon on the page comes from the shared set (or the brand folder, or the apps' own repos).
   // The founder's portrait at the end of the home page (media/founder-*) is a picture, not an icon.
-  const odd = await D(() => [...document.querySelectorAll("main img, #desk-host img, #lab-desk img")].map((i) => i.getAttribute("src") ?? "").filter((s) => s && !/media\/icons\/|media\/apps\/|media\/shot-|media\/core-|media\/surface-|media\/founder-|brand\//.test(s)));
+  const odd = await D(() => [...document.querySelectorAll("main img, #desk-host img, #lab-desk img")].map((i) => i.getAttribute("src") ?? "").filter((s) => s && !/media\/icons\/|media\/apps\/|media\/shot-|media\/core-|media\/surface-|media\/founder-|media\/showcase\/|brand\//.test(s)));
   expect(!odd.length, "icons come from the shared icon set", odd.slice(0, 5).join(", "));
   // The sections: one exhibit each, and every exhibit is a real surface.
   {
@@ -782,8 +787,8 @@ async function waitDesk(page, sel = "#lab-desk") {
     // time (measured inside the frame), and "Make it yours" opens the browser's real setup.
     await page.evaluate(() => document.getElementById("f-browser").scrollIntoView({ block: "center" }));
     await page.mouse.move(2, 2);
-    const home = await page.waitForFunction(() => { const d = document.querySelector("#f-browser .xf.is-ready iframe")?.contentDocument; return d && d.querySelectorAll(".lb-htile").length === 8 && d.querySelector(".lb-hsearch") && d.querySelectorAll(".lb-hchat").length >= 4 && d.querySelectorAll(".lb-side.is-home .lb-folder").length === 2 && d.querySelector(".lb-newtab-search input") && !d.querySelector(".lb-panel") && !d.querySelector('[aria-label="Show side panel"], [aria-label="Hide side panel"]') && d.querySelector(".lb-side-top .lb-hspace img.lb-logo") && d.querySelector(".lb-mark-logo"); }, null, { timeout: 15000 }).then(() => true, () => false);
-    expect(home, "the browser section opens the real browser on its start page laid out like the reference: search, eight tiles, two boxed folders, Chats, the Lens logo by the space name and the start-page logo, and no right pane or pane toggle");
+    const home = await page.waitForFunction(() => { const d = document.querySelector("#f-browser .xf.is-ready iframe")?.contentDocument; return d && d.querySelectorAll(".lb-htile").length === 8 && d.querySelector(".lb-hsearch") && d.querySelectorAll(".lb-hchat").length >= 4 && d.querySelectorAll(".lb-side.is-home .lb-folder").length === 2 && d.querySelector(".lb-newtab-search input") && !d.querySelector(".lb-panel") && !d.querySelector('[aria-label="Show side panel"], [aria-label="Hide side panel"]') && d.querySelector(".lb-side-top .lb-hspace.is-you") && !d.querySelector(".lb-foot") && d.querySelector(".lb-newtab-used"); }, null, { timeout: 15000 }).then(() => true, () => false);
+    expect(home, "the browser section opens the real browser on its start page laid out like the reference: search, eight tiles, two boxed folders, Chats, the You menu at the top of the pane, Most used on the new tab, and no right pane, pane toggle or foot keys");
     const icons = await page.waitForFunction(() => { const d = document.querySelector("#f-browser .xf iframe")?.contentDocument; return d && d.querySelectorAll(".lb-htile img.lb-av").length === 8 && d.querySelectorAll(".lb-side .lb-tab img.lb-av").length >= 6; }, null, { timeout: 8000 }).then(() => true, () => false);
     expect(icons, "every tile and tab in the browser demo wears its site's own icon, not a letter");
     expect(!(await page.$("#f-browser .xbar, #f-browser .why, #f-browser [data-tour], #f-browser .bw-pick")) && /little magic/i.test(await page.textContent("#f-browser-h")), "the browser section is “A little magic in your browser”: no picks, slide bar or tiles");

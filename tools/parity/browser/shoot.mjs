@@ -1,5 +1,6 @@
 // Screenshots Lens Browser scenes × presets, smoke-tests the injected page agent, and writes a
-// contact sheet per preset. Env: PARITY_CHROME, PARITY_PLAYWRIGHT, PARITY_OUT (copy shots there).
+// contact sheet per preset. Env: PARITY_CHROME, PARITY_PLAYWRIGHT, PARITY_OUT (copy shots there),
+// PARITY_SCALE (device pixel ratio, 1 by default).
 import { createServer } from "node:http";
 import { readFile, mkdir, writeFile, copyFile } from "node:fs/promises";
 import { dirname, extname, join, normalize } from "node:path";
@@ -12,10 +13,13 @@ await mkdir(shots, { recursive: true });
 const { chromium } = await import(process.env.PARITY_PLAYWRIGHT ? pathToFileURL(process.env.PARITY_PLAYWRIGHT).href : "playwright");
 const AAA = ["reader", "newtab", "newtab-empty", "suggest", "loading", "error-dns", "error-cert", "error-offline", "history", "downloads", "downloads-empty", "import-pick"];
 const ONLY = process.env.PARITY_SCENES?.split(",");
-const ALL_SCENES = ["make", "doc", "doc-outline", "doc-empty", "menu-tab", "tips-top", "tips-foot", "tips-tile", "sidebar", "sidebar-stack", "sidebar-many", "sidebar-plan", "sidebar-stack-plan", "sidebar-right", "frame", "agent", "approval", "transcript", "address", "customise", "settings", "profile", "settings-import", "settings-horizontal", "settings-privacy", "settings-sites", "settings-downloads", "settings-access", "settings-search", "settings-about", "import", "ai", "ai-hookups", "timeline", "results", "aioff", "horizontal", "locked", "presentation", ...AAA, "split", "split-drop", "shield", "shield-off", "import-arc",
+const ALL_SCENES = ["make", "doc", "doc-outline", "doc-empty", "menu-tab", "tips-top", "tips-foot", "tips-tile", "sidebar", "sidebar-stack", "sidebar-many", "sidebar-plan", "sidebar-stack-plan", "sidebar-right", "frame", "agent", "approval", "transcript", "address", "customise", "settings", "profile", "settings-import", "settings-horizontal", "settings-privacy", "settings-sites", "settings-downloads", "settings-access", "settings-languages", "settings-search", "settings-extras", "settings-about", "import", "ai", "ai-hookups", "timeline", "results", "aioff", "horizontal", "locked", "presentation", ...AAA, "split", "split-drop", "shield", "shield-off", "import-arc",
   "tabs-vertical", "tabs-curved", "tabs-joined", "tabs-compact", "tabs-dynamic", "tabs-merged", "tabs-customise",
-  "setup-welcome", "setup-tour", "setup-tour-colour", "newtab-aurora", "newtab-paper", "newtab-small", "tabs-tint", "setup-import", "setup-look", "setup-look-sidebar", "setup-theme", "setup-theme-light", "setup-privacy", "setup-ai", "setup-done",
-  "search-place", "search-calc", "search-units", "search-inline", "search-newtab"];
+  "setup-welcome", "setup-tour", "setup-tour-colour", "newtab-aurora", "newtab-drift", "newtab-glow", "newtab-paper", "newtab-small", "tabs-tint", "setup-import", "setup-look", "setup-look-sidebar", "setup-theme", "setup-theme-light", "setup-privacy", "setup-ai", "setup-done",
+  "search-place", "search-calc", "search-units", "search-inline", "search-newtab", "peek", "peek-leave", "addr-open", "setup-passwords", "signins",
+  "palette", "palette-search", "palette-actions", "shortcuts", "cycler", "find", "find-none", "qr",
+  "tabs-picked", "tab-menu-full", "tab-menu-space", "tab-menu-rename", "read-aloud",
+  "layout-lens", "layout-top", "layout-side", "layout-sidebar", "layout-compact", "layout-rail", "layout-sidebar-plus", "layout-customise", "newtab-custom", "newtab-look", "you-menu", "launcher"];
 const SCENES = ONLY ? ALL_SCENES.filter((s) => ONLY.includes(s)) : ALL_SCENES;
 const SIZES = { presentation: [1440, 1720], "ai-hookups": [1440, 1560] };
 const PRESETS = (process.env.PARITY_PRESETS || "obsidian,alabaster-daylight").split(",");
@@ -39,7 +43,7 @@ const report = [];
 for (const preset of PRESETS) {
   for (const scene of SCENES) {
     const [vw, vh] = SIZES[scene] ?? [1440, 860];
-    const page = await browser.newPage({ viewport: { width: vw, height: vh }, deviceScaleFactor: 1 });
+    const page = await browser.newPage({ viewport: { width: vw, height: vh }, deviceScaleFactor: Number(process.env.PARITY_SCALE || process.env.PARITY_DPR) || 1 });
     const errors = [];
     page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
     page.on("console", (m) => m.type() === "error" && !/favicon/.test(m.text()) && errors.push(`console: ${m.text().slice(0, 200)}`));
@@ -47,12 +51,88 @@ for (const preset of PRESETS) {
     await page.waitForTimeout(800);
     // Hover tooltips: rest the pointer on a control and wait for the pill.
     const HOVER = { "tips-top": '[aria-label="Reload"], [aria-label^="Reload"]', "tips-foot": ".lb-side-foot .lb-foot-btn", "tips-tile": ".lb-htile" };
+    if (scene === "layout-sidebar-plus") {
+      await page.locator('.lb-side [aria-label="New"]').first().click();
+      await page.waitForTimeout(300);
+      if (!(await page.locator(".lb-plus-menu").count())) errors.push("the + menu did not open");
+    }
+    if (scene === "launcher") {
+      const plus = page.locator(".lb-strip-new").first();
+      const b = await plus.boundingBox();
+      if (!b) errors.push("no + in the tab row");
+      else {
+        await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+        await page.mouse.down();
+        await page.waitForTimeout(600);
+        await page.mouse.up();
+        await page.waitForTimeout(300);
+        if (!(await page.locator(".lb-launch").count())) errors.push("holding + did not open Start something new");
+        const tabsBefore = await page.locator(".lb-stab").count();
+        if (tabsBefore < 1) errors.push("tab row empty");
+      }
+    }
+    if (scene === "you-menu") {
+      await page.locator(".lb-side .lb-hspace.is-you").first().click();
+      await page.waitForTimeout(300);
+      if (!(await page.locator(".lb-you-menu").count())) errors.push("the You menu did not open");
+      if (!(await page.locator(".lb-you-menu", { hasText: "Settings" }).count())) errors.push("no Settings in the You menu");
+    }
+    if (scene === "layout-sidebar" && !(await page.locator(".lb-side .lb-side-addr .lb-addr").count())) errors.push("no address in the pane");
+    if (scene === "addr-open") {
+      await page.locator(".lb-addr-view").first().click();
+      await page.waitForTimeout(500);
+      if (!(await page.locator("#lb-suggest [role='option'], #lb-suggest li").count())) errors.push("no drop-down when the address bar was clicked");
+    }
+    if (scene === "peek") {
+      await page.locator('[aria-label="Hide sidebar"]').first().click();
+      await page.waitForTimeout(300);
+      await page.locator('[aria-label="Show sidebar"]').first().hover();
+      await page.waitForTimeout(700);
+      if (!(await page.locator(".lb-peek").count())) errors.push("no hover preview of the pane");
+      if (!(await page.locator('.lb-peek [aria-label="Keep the pane open"]').count())) errors.push("no Keep the pane open key in the floating pane");
+      // A click inside (the You button) must act, not dock the pane.
+      const you = page.locator(".lb-peek .lb-hspace").first();
+      if (await you.count()) {
+        await you.click();
+        await page.waitForTimeout(250);
+        if (!(await page.locator(".lb-peek .lb-space-menu").count())) errors.push("a click in the floating pane did not reach its button");
+      }
+    }
+    if (scene === "peek-leave") {
+      // Leaving, the floating pane slides out (never snaps away), then goes.
+      await page.locator('[aria-label="Hide sidebar"]').first().click();
+      await page.waitForTimeout(300);
+      await page.locator('[aria-label="Show sidebar"]').first().hover();
+      await page.waitForTimeout(700);
+      await page.mouse.move(900, 500);
+      await page.waitForTimeout(330);
+      if (!(await page.locator(".lb-peek.is-leaving").count())) errors.push("the floating pane did not slide out when the pointer left");
+      await page.screenshot({ path: new URL(`./shots/obsidian-peek-leave-mid.png`, import.meta.url).pathname });
+      await page.waitForTimeout(600);
+      if (await page.locator(".lb-peek").count()) errors.push("the floating pane stayed after sliding out");
+    }
     if (scene === "menu-tab") {
       const el = page.locator(".lb-side .lb-tab").nth(1);
       if (await el.count()) await el.click({ button: "right" });
       else errors.push("no tab row to right-click");
       await page.waitForTimeout(500);
     }
+    // Tab tools (docs/plans/tab-tools.md): right-click a picked tab, or a lone one, then open a row in place.
+    const TAB_MENU = { "tabs-picked": ["t2"], "tab-menu-full": ["t9"], "tab-menu-space": ["t9", "Move to space"], "tab-menu-rename": ["t2", "Rename tab"] };
+    if (TAB_MENU[scene]) {
+      const [id, row] = TAB_MENU[scene];
+      const el = page.locator(`.lb-side [data-tab-id="${id}"]`).first();
+      if (await el.count()) await el.click({ button: "right" });
+      else errors.push(`no tab ${id} to right-click`);
+      await page.waitForTimeout(400);
+      if (!(await page.locator(".lb-ctxmenu").count())) errors.push("no tab menu");
+      if (scene === "tabs-picked" && !(await page.locator(".lb-ctxmenu-head", { hasText: "3 tabs selected" }).count())) errors.push("the menu isn't for the 3 picked tabs");
+      if (row) {
+        await page.locator(".lb-ctxmenu-item", { hasText: row }).first().click();
+        await page.waitForTimeout(300);
+      }
+    }
+    if (scene === "read-aloud" && !(await page.locator(".lb-ra").count())) errors.push("no read aloud player");
     if (HOVER[scene]) {
       const el = page.locator(HOVER[scene]).first();
       if (await el.count()) await el.hover();
@@ -119,6 +199,24 @@ const check = (name, ok, detail = "") => { checks.push({ name, ok, detail }); co
   check("captions refuse non-YouTube pages", yt.ok && yj.data.done && yj.data.error === "not_youtube", JSON.stringify(yj));
   const bad = await page.evaluate(() => JSON.parse(window.__lensAgent.run(18, "{not json")));
   check("bad commands fail cleanly", bad.nonce === 18 && bad.ok === false);
+  // Read aloud's page side (docs/plans/tab-tools.md): blocks, a highlight with no DOM change, clear.
+  const htmlBefore = await page.evaluate(() => document.body.innerHTML);
+  const prep = (await run(40, { op: "readPrep" })).data;
+  check("read aloud lists the page's blocks", prep.blocks[0] === "Harbor & Vine" && prep.blocks.some((b) => b.startsWith("Seafood with nine plant mains")), JSON.stringify(prep).slice(0, 160));
+  const mark = (await run(41, { op: "readMark", block: 1, start: 0, end: 29 })).data;
+  const lit = await page.evaluate(() => { const h = CSS.highlights.get("lens-read"); return h ? [...h][0].toString() : ""; });
+  check("read aloud lights the sentence with a highlight, not by wrapping it", mark.ok && lit === "Seafood with nine plant mains" && (await page.evaluate(() => document.body.innerHTML)) === htmlBefore, lit);
+  await run(42, { op: "readClear" });
+  check("read aloud clears its highlight", !(await page.evaluate(() => CSS.highlights.has("lens-read"))));
+  await page.evaluate(() => { const r = document.createRange(); const p = document.querySelector("main p"); r.setStart(p.firstChild, 14); r.setEnd(p.firstChild, 20); getSelection().removeAllRanges(); getSelection().addRange(r); });
+  const fromSel = (await run(43, { op: "readPrep" })).data;
+  check("read aloud starts from the selection", fromSel.start.block === 1 && fromSel.start.offset === 14, JSON.stringify(fromSel.start));
+  // Per-tab volume: nothing changes until it's moved; then the page's media follow it.
+  const v1 = (await run(44, { op: "volume", pct: 50 })).data;
+  const vol = await page.evaluate(() => document.querySelector("video").volume);
+  check("volume below 100% reaches the page's media", v1.ok && (v1.routed || Math.abs(vol - 0.5) < 0.01), JSON.stringify({ v1, vol }));
+  const v2 = (await run(45, { op: "volume", pct: 999 })).data;
+  check("volume is kept to 300%", v2.ok === true);
   await page.close();
 }
 {
@@ -199,7 +297,7 @@ const check = (name, ok, detail = "") => { checks.push({ name, ok, detail }); co
   await page.waitForTimeout(150);
   st = await status(7);
   const postIds = (st.post?.buttons || []).map((b) => b.id).join(",");
-  check("site buttons: hovering a post with a video shows Copy, Summarise, Download", postIds === "post_copy,post_summarize,media_download", JSON.stringify(st).slice(0, 200));
+  check("site buttons: hovering a post with a video shows Copy, Summarise, Download, Picture in picture", postIds === "post_copy,post_summarize,media_download,pip", JSON.stringify(st).slice(0, 200));
   const caret = await page.locator('[data-testid="caret"]').first().boundingBox();
   const right = Math.max(...(st.post?.buttons || []).map((b) => b.x + 15));
   check("site buttons: the post bar sits left of the post's own ⋯ button", caret && right <= caret.x + 1, `${right} vs ${caret && caret.x}`);
@@ -212,6 +310,20 @@ const check = (name, ok, detail = "") => { checks.push({ name, ok, detail }); co
   await page.waitForTimeout(150);
   st = await status(9);
   check("site buttons: no Download on a post without a video", (st.post?.buttons || []).map((b) => b.id).join(",") === "post_copy,post_summarize", JSON.stringify(st.post));
+  await ctx.route("https://video.example/**", (route) => route.fulfill({ status: 200, contentType: "text/html",
+    body: html(`<div style="padding:60px"><video id="big" style="display:block;width:640px;height:360px;background:#000"></video><video id="tiny" style="display:block;margin-top:40px;width:120px;height:68px;background:#000"></video></div>`) }));
+  await page.goto("https://video.example/watch");
+  await page.waitForTimeout(150);
+  await page.mouse.move(300, 200);
+  await page.waitForTimeout(150);
+  st = await status(10);
+  const vb = st.video?.buttons || [];
+  const big = await page.locator("#big").boundingBox();
+  check("site buttons: any other site shows one Picture in picture key over a video", vb.map((b) => b.id).join(",") === "pip", JSON.stringify(st).slice(0, 200));
+  check("site buttons: the key sits inside the video's top-right corner", vb[0] && vb[0].x < big.x + big.width && vb[0].x > big.x + big.width - 60 && vb[0].y < big.y + 40 && vb[0].y > big.y, JSON.stringify(vb));
+  await page.mouse.move(100, 520);
+  await page.waitForTimeout(450);
+  check("site buttons: no key over a thumbnail-sized video", !(await status(11)).video, "");
   check("site buttons: no page errors", errs.length === 0, errs.join(" | "));
   await ctx.close();
 }

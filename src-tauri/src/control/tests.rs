@@ -400,11 +400,26 @@ fn failed_store_rolls_back_everything() {
 }
 
 #[test]
+fn what_rides_along_with_an_ask_always_asks_first() {
+    let e = engine();
+    let m = Mem::new();
+    // Look and layout of Lens Command stay a low-risk change.
+    let p = e.plan(&m, &changes(json!({ "command": { "density": "compact" } }))).unwrap();
+    assert_eq!(p.risk, Risk::Low);
+    // Attaching the clipboard or the page on its own, or sending a command to another AI, is
+    // the person's call even though `command` is set as one map.
+    let p = e.plan(&m, &changes(json!({ "command": { "density": "compact", "autoAttach": ["clipboard", "page"] } }))).unwrap();
+    assert_eq!(p.risk, Risk::Confirm);
+    let p = e.plan(&m, &changes(json!({ "command": { "providers": { "fix": "claude" } } }))).unwrap();
+    assert_eq!(p.risk, Risk::Confirm);
+}
+
+#[test]
 fn plan_rejects_unknown_blocked_invalid_and_noop() {
     let e = engine();
     let m = Mem::new();
     assert!(e.plan(&m, &changes(json!({ "dock.nope": 1 }))).unwrap_err().contains("Unknown setting"));
-    assert!(e.plan(&m, &changes(json!({ "mcp.enabled": true }))).unwrap_err().contains("can't be changed by an AI"));
+    assert!(e.plan(&m, &changes(json!({ "mcp.enabled": true }))).unwrap_err().contains("Lens Magic can't change"));
     assert!(e.plan(&m, &changes(json!({ "ai.privacy": "allow_cloud" }))).is_err());
     assert!(e.plan(&m, &changes(json!({ "dock.style": "bogus" }))).is_err());
     let cur = m.read("config").unwrap()["dock"]["style"].clone();

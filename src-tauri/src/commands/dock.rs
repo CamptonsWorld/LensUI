@@ -1,5 +1,6 @@
 //! Dock commands: pill geometry, running windows, launching, previews and tray icons.
 
+use crate::app::fastwin::FastWin as _;
 use crate::*;
 
 #[tauri::command]
@@ -20,26 +21,59 @@ pub(crate) fn set_dock_pill_width(app: AppHandle, state: State<AppState>, webvie
     // WebView repaint strips next to the Dock (a flashing bar). Only the settled width is applied:
     // the last report that stands for SETTINGS_FOLLOW_MS.
     if (prev - clamped).abs() > 2.0 {
-        use std::sync::atomic::{AtomicU64, Ordering};
-        static GEN: AtomicU64 = AtomicU64::new(0);
-        let gen = GEN.fetch_add(1, Ordering::SeqCst) + 1;
-        std::thread::spawn(move || {
-            std::thread::sleep(std::time::Duration::from_millis(SETTINGS_FOLLOW_MS));
-            if GEN.load(Ordering::SeqCst) != gen {
-                return;
-            }
-            let Some(win) = app.get_webview_window("settings") else {
-                return;
-            };
-            if win.is_visible().unwrap_or(false) && !win.is_minimized().unwrap_or(false) {
-                let Some(state) = app.try_state::<AppState>() else {
-                    return;
-                };
-                let cfg = state.config.lock().unwrap_or_else(|e| e.into_inner()).clone();
-                let width = *state.dock_pill_width.lock().unwrap_or_else(|e| e.into_inner());
-                position_settings_docked(&app, &cfg, width);
-            }
-        });
+        follow_dock_width_later(&app);
+    }
+}
+
+/// Resizes an open Settings to the Dock's width once the width has stood still for
+/// [`SETTINGS_FOLLOW_MS`]. One waiting thread for every report (the Dock reports on every frame
+/// of a width animation), not a new sleeping thread per report.
+fn follow_dock_width_later(app: &AppHandle) {
+    use std::sync::{Condvar, Mutex};
+    use std::time::Instant;
+    static DUE: Mutex<Option<Instant>> = Mutex::new(None);
+    static WAKE: Condvar = Condvar::new();
+    static WAITER: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *DUE.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now() + std::time::Duration::from_millis(SETTINGS_FOLLOW_MS));
+    WAKE.notify_all();
+    let app = app.clone();
+    WAITER.get_or_init(|| {
+        std::thread::Builder::new()
+            .name("lens-dock-width".into())
+            .spawn(move || loop {
+                {
+                    let mut due = DUE.lock().unwrap_or_else(|e| e.into_inner());
+                    loop {
+                        match *due {
+                            None => due = WAKE.wait(due).unwrap_or_else(|e| e.into_inner()),
+                            Some(t) if Instant::now() < t => {
+                                let left = t - Instant::now();
+                                due = WAKE.wait_timeout(due, left).unwrap_or_else(|e| e.into_inner()).0;
+                            }
+                            Some(_) => {
+                                *due = None;
+                                break;
+                            }
+                        }
+                    }
+                }
+                follow_dock_width(&app);
+            })
+            .is_ok()
+    });
+}
+
+fn follow_dock_width(app: &AppHandle) {
+    let Some(win) = app.get_webview_window("settings") else {
+        return;
+    };
+    if win.fast_is_visible().unwrap_or(false) && !win.fast_is_minimized().unwrap_or(false) {
+        let Some(state) = app.try_state::<AppState>() else {
+            return;
+        };
+        let cfg = crate::config::snapshot();
+        let width = *state.dock_pill_width.lock().unwrap_or_else(|e| e.into_inner());
+        position_settings_docked(app, &cfg, width);
     }
 }
 
@@ -83,6 +117,31 @@ pub(crate) async fn get_running_windows() -> Vec<RunningWindow> {
         .unwrap_or_default()
 }
 
+/// The window list with icons by key (`iconKey`), what `lens://windows-changed` carries. Pages
+/// fetch each key's icon once with `get_window_icons_cmd`.
+#[tauri::command]
+pub(crate) async fn get_window_list_cmd() -> Vec<RunningWindow> {
+    tauri::async_runtime::spawn_blocking(crate::win_windows::list_running_windows_keyed)
+        .await
+        .unwrap_or_default()
+}
+
+/// Icons for window icon keys, as PNG data URLs (null for a key Lens no longer knows).
+#[tauri::command]
+pub(crate) async fn get_window_icons_cmd(keys: Vec<String>) -> std::collections::HashMap<String, Option<String>> {
+    tauri::async_runtime::spawn_blocking(move || {
+        keys.into_iter()
+            .take(256)
+            .map(|k| {
+                let icon = crate::win_windows::icon_for_key(&k);
+                (k, icon)
+            })
+            .collect()
+    })
+    .await
+    .unwrap_or_default()
+}
+
 #[tauri::command]
 pub(crate) async fn get_icon_for_path(path: String) -> Option<String> {
     if let Some(icon) = crate::commands::coreapps::pin_icon(&path) {
@@ -104,14 +163,20 @@ pub(crate) async fn get_shell_icon(path: String, size: u32, thumb: bool) -> Opti
         .flatten()
 }
 
-#[tauri::command]
+// Off the main thread: bringing another app forward waits on that app, and a busy or hung one
+// held every Lens window for up to 3 s (lens.log on CAMPTOP, Dec 2026).
+#[tauri::command(async)]
 pub(crate) fn focus_window_cmd(hwnd: isize) {
-    focus_window(hwnd);
+    crate::blocking::block_here(|| {
+        focus_window(hwnd);
+    })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn window_action_cmd(hwnd: isize, action: String) {
-    window_action(hwnd, &action);
+    crate::blocking::block_here(|| {
+        window_action(hwnd, &action);
+    })
 }
 
 /// Dock file drop: opens the dropped files with the app under the pointer.
@@ -174,9 +239,11 @@ pub(crate) fn dock_search_nav_cmd(app: AppHandle, key: String) {
 }
 
 // ===== System tray host =====
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn list_tray_icons_cmd() -> Vec<win_tray::TrayIcon> {
-    win_tray::list_tray_icons()
+    crate::blocking::block_here(|| {
+        win_tray::list_tray_icons()
+    })
 }
 
 #[tauri::command]
@@ -257,13 +324,13 @@ pub(crate) async fn dock_preview_show_cmd(
     };
     // A hidden or minimized window has nothing to anchor previews to: they would float wherever it
     // was parked (that is how previews ended up stuck in a screen corner).
-    if !dock.is_visible().unwrap_or(false) || dock.is_minimized().unwrap_or(false) {
+    if !dock.fast_is_visible().unwrap_or(false) || dock.fast_is_minimized().unwrap_or(false) {
         win_previews::hide_previews();
         return tiles.iter().map(|t| t.hwnd).collect();
     }
     let origin = dock.inner_position().unwrap_or(PhysicalPosition::new(0, 0));
-    let scale = dock.scale_factor().unwrap_or(1.0);
-    let size = dock.inner_size().map(|s| (s.width as i32, s.height as i32)).unwrap_or((0, 0));
+    let scale = dock.fast_scale_factor().unwrap_or(1.0);
+    let size = dock.fast_inner_size().map(|s| (s.width as i32, s.height as i32)).unwrap_or((0, 0));
     let tiles: Vec<win_previews::PreviewTile> = tiles
         .iter()
         .map(|t| win_previews::PreviewTile {
@@ -304,7 +371,7 @@ pub(crate) async fn dock_preview_show_cmd(
         win_previews::preview_keep_zone(&tiles, both, (10.0 * scale).round() as i32)
     }).flatten();
     #[cfg(windows)]
-    let hwnd = dock.hwnd().map(|h| h.0 as isize).unwrap_or(0);
+    let hwnd = dock.fast_hwnd().map(|h| h.0 as isize).unwrap_or(0);
     #[cfg(not(windows))]
     let hwnd = 0isize;
     let owner = win_previews::PreviewOwner {
@@ -322,7 +389,7 @@ pub(crate) async fn dock_preview_show_cmd(
 pub(crate) fn dock_preview_hide_cmd(webview_window: tauri::WebviewWindow) {
     // Only the previews this window showed (a Dock on another display may have its own up).
     #[cfg(windows)]
-    let owner = webview_window.hwnd().map(|h| h.0 as isize).unwrap_or(0);
+    let owner = webview_window.fast_hwnd().map(|h| h.0 as isize).unwrap_or(0);
     #[cfg(not(windows))]
     let owner = { let _ = &webview_window; 0isize };
     win_previews::hide_previews_of(owner);

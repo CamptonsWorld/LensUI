@@ -10,6 +10,10 @@
 //                share of pixels that differ (pixelmatch, threshold 0.1). Ads that Lens blocks show
 //                up here, so the stable pages are the honest check.
 //   features     web platform features both engines report (codecs, DRM, WebGPU, WebAuthn…).
+//   back/forward whether Back restores the page from the back/forward cache (bfcache: the page
+//                comes back as it was, no reload) and how long Back takes, on a local page and on
+//                Wikipedia. Anything in Lens that stops pages entering the cache shows up here,
+//                with the engine's own reasons (notRestoredReasons).
 //
 // Lens's own extra cost before a page starts (creating a tab's webview) is not visible to the
 // page; Lens logs it as "browser: tab … webview ready in N ms" in %APPDATA%\LensUI\logs\lens.log.
@@ -81,7 +85,8 @@ function localPage() {
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Lens vs Chrome</title><style>body{font:16px/1.5 system-ui,sans-serif;margin:32px;max-width:760px}h1{font-size:28px}</style></head><body><h1>Same bytes, two browsers</h1><img src="data:image/svg+xml,${svg}" width="640" height="200" alt="">${Array.from({ length: 10 }, (_, i) => `<h2>Section ${i + 1}</h2><p>${p}</p>`).join("")}</body></html>`;
 }
 function serveLocal() {
-  const server = createServer((_q, res) => res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" }).end(localPage()));
+  // "/bf…" pages may enter the back/forward cache ("no-store" keeps a page out of it in Chrome).
+  const server = createServer((q, res) => res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": q.url.startsWith("/bf") ? "no-cache" : "no-store" }).end(localPage()));
   return new Promise((ok) => server.listen(0, "127.0.0.1", () => ok({ url: `http://127.0.0.1:${server.address().port}/`, close: () => server.close() })));
 }
 
@@ -152,6 +157,27 @@ async function visit(b, url, cold) {
   await b.page.waitForTimeout(1500);
   const m = await b.page.evaluate(METRICS).catch(() => ({}));
   return { ...m, wall: Math.round(wall), error };
+}
+
+// Back/forward: open `from`, mark the page, go to `to`, press Back. A page restored from the
+// back/forward cache still has the mark (its memory was kept); a reloaded one doesn't.
+async function backForward(b, from, to) {
+  try {
+    await b.page.goto(from, { waitUntil: "load", timeout: 45000 });
+    await b.page.evaluate("window.__vsMark = 1");
+    await b.page.goto(to, { waitUntil: "load", timeout: 45000 });
+    const t0 = performance.now();
+    await b.page.goBack({ waitUntil: "load", timeout: 45000 });
+    const backMs = Math.round(performance.now() - t0);
+    const r = await b.page.evaluate(`(() => {
+      const n = performance.getEntriesByType("navigation")[0] || {};
+      const why = n.notRestoredReasons ? JSON.stringify(n.notRestoredReasons.reasons || []) : null;
+      return { restored: window.__vsMark === 1, why };
+    })()`);
+    return { ...r, backMs };
+  } catch (e) {
+    return { restored: null, backMs: null, why: String(e.message || e).split("\n")[0] };
+  }
 }
 
 async function main() {
@@ -248,7 +274,13 @@ async function main() {
     const fc = await chrome.page.evaluate(FEATURES), fl = await lens.page.evaluate(FEATURES);
     const features = Object.keys(fc).map((k) => ({ feature: k, Chrome: fc[k], Lens: fl[k] }));
 
-    const report = { when: new Date().toISOString(), runs: RUNS, versions, summary, fidelity, features, raw };
+    // ---- back/forward ----
+    const bf = {};
+    for (const [name, from, to] of [["local page", `${local.url}bf1`, `${local.url}bf2`], ["wikipedia.org", "https://en.wikipedia.org/wiki/Web_browser", "https://en.wikipedia.org/wiki/Web_page"]]) {
+      bf[name] = { Chrome: await backForward(chrome, from, to), Lens: await backForward(lens, from, to) };
+    }
+
+    const report = { when: new Date().toISOString(), runs: RUNS, versions, summary, fidelity, features, backForward: bf, raw };
     const stamp = report.when.slice(0, 16).replace(/[:T]/g, "-");
     writeFileSync(join(OUT, `vs-chrome-${stamp}.json`), JSON.stringify(report, null, 2));
     writeFileSync(join(OUT, `vs-chrome-${stamp}.md`), markdown(report));
@@ -279,6 +311,11 @@ export function markdown(r) {
   }
   L.push("## Visual fidelity (1280x800, scale 1)", "", "| Page | Pixels that differ |", "|---|---:|");
   for (const [u, f] of Object.entries(r.fidelity)) L.push(`| ${u} | ${f.differentPct}% |`);
+  if (r.backForward) {
+    const yes = (x) => (x.restored == null ? "–" : x.restored ? "yes" : "no");
+    L.push("", "## Back/forward cache", "", "| Page | Restored C / L | Back ms C / L | Lens not restored because |", "|---|:-:|---:|---|");
+    for (const [u, x] of Object.entries(r.backForward)) L.push(`| ${u} | ${yes(x.Chrome)} / ${yes(x.Lens)} | ${fmt(x.Chrome.backMs)} / ${fmt(x.Lens.backMs)} | ${x.Lens.restored ? "" : x.Lens.why || "–"} |`);
+  }
   L.push("", "## Web platform features", "", "| Feature | Chrome | Lens |", "|---|:-:|:-:|");
   for (const f of r.features) L.push(`| ${f.feature}${f.Chrome !== f.Lens ? " **(differs)**" : ""} | ${f.Chrome ? "yes" : "no"} | ${f.Lens ? "yes" : "no"} |`);
   return L.join("\n");

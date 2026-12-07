@@ -12,8 +12,8 @@ pub(crate) fn switch_virtual_desktop_cmd(direction: String) {
 }
 
 #[tauri::command]
-pub(crate) fn tile_windows_cmd(app: AppHandle, state: State<AppState>, layout: String) -> Result<String, String> {
-    let cfg = state.config.lock().unwrap_or_else(|e| e.into_inner()).clone();
+pub(crate) fn tile_windows_cmd(app: AppHandle, layout: String) -> Result<String, String> {
+    let cfg = crate::config::snapshot();
     if let Ok(Some(mon)) = lens_monitor(&app, &cfg.func.target_monitor) {
         let pos = mon.position();
         let size = mon.size();
@@ -73,7 +73,7 @@ pub(crate) fn tiling_work_area(app: &AppHandle, cfg: &LensConfig) -> Option<(i32
 }
 
 pub(crate) fn run_tiling(app: &AppHandle, action: &str, arg: &str) -> Result<String, String> {
-    let cfg = app.state::<AppState>().config.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let cfg = crate::config::snapshot();
     let (x, y, w, h) = tiling_work_area(app, &cfg).ok_or("Primary monitor not found.")?;
     win_tiler::run_tiling_action(action, arg, x, y, w, h)
 }

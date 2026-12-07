@@ -1,0 +1,281 @@
+/* Lens Browser layout parts (src/browser/layout.ts, Make it yours › Layout). Plan:
+   docs/plans/browser-layouts.md. Nothing here applies to the default layout. */
+
+/* ---------- The page in a frame ---------- */
+/* The gap around the page wears the pane's colour, so the page reads as a card set into it. The
+   native page is placed inside the border and clear of the corners (BrowserSurface frameInset). */
+.lb-root.lb-framed .lb-main { background: transparent; }
+.lb-root.lb-framed .lb-side { border-right-color: transparent; border-left-color: transparent; }
+.lb-root.lb-framed .lb-page {
+  margin: var(--lb-frame-gap, 8px);
+  border: 1px solid var(--lens-border);
+  border-radius: var(--lb-frame-radius, 10px);
+  background: var(--lens-bg-base);
+}
+/* Beside an open pane the pane's own padding is the gap on that side. */
+.lb-root.lb-framed:not(.no-side):not(.lb-side-right) .lb-page { margin-left: 0; }
+.lb-root.lb-framed.lb-side-right:not(.no-side) .lb-page { margin-right: 0; }
+/* With a top row the row is the gap above. */
+.lb-root.lb-framed .lb-top ~ .lb-page,
+.lb-root.lb-framed .lb-top ~ * .lb-page { margin-top: 0; }
+
+/* ---------- Address and keys at the top of the pane ---------- */
+.lb-side-top.has-keys { gap: 2px; }
+.lb-hspace-wrap.is-gone { display: none; }
+.lb-side-keys { display: flex; align-items: center; gap: 2px; }
+.lb-side-addr { position: relative; z-index: 30; display: grid; gap: 6px; }
+.lb-side-addr .lb-addr { flex: none; width: 100%; min-width: 0; box-sizing: border-box; }
+/* Suggestions get room to read: wider than the pane, over the page (the page hides meanwhile). */
+.lb-side-addr .lb-suggest { right: auto; width: min(560px, calc(100vw - 32px)); }
+.lb-side-right .lb-side-addr .lb-suggest { left: auto; right: 0; }
+.lb-side-addr .lb-loadbar { position: absolute; left: 10px; right: 10px; top: 31px; }
+.lb-side-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.lb-side-tools:empty { display: none; }
+.lb-side-tools .lb-approve-pill { flex: 1 1 100%; justify-content: center; }
+
+/* ---------- The + menu ---------- */
+.lb-plus-wrap { position: relative; display: inline-flex; }
+.lb-plus-menu { left: auto; right: 0; min-width: min(210px, calc(var(--lb-side, 240px) - 16px)); }
+.lb-plus-menu .lb-kbd { opacity: .7; }
+.lb-side.is-home .lb-hlabel .lb-plus-menu button { font: 13px/1 var(--lens-font, var(--font-sans)); letter-spacing: normal; text-transform: none; color: var(--lens-fg-secondary); }
+.lb-side.is-home .lb-hlabel .lb-plus-menu button:hover { color: var(--lens-fg); }
+
+@media (prefers-reduced-motion: reduce) {
+  .lb-side-addr .lb-loadbar { animation: none; }
+}
+
+/* ---------- Make it yours › Layout ---------- */
+.lb-layout { display: grid; gap: 8px; }
+.lb-presets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.lb-preset {
+  all: unset; box-sizing: border-box; display: grid; gap: 6px; padding: 6px; border-radius: 12px;
+  border: 1px solid var(--lens-border); font-size: 12px; color: var(--lens-fg-secondary); cursor: default;
+}
+.lb-preset:hover { background: var(--lens-bg-hover); color: var(--lens-fg); }
+.lb-preset:focus-visible { box-shadow: 0 0 0 1px var(--lens-focus-ring); }
+.lb-preset[aria-checked="true"] { border-color: var(--lens-accent-ui); color: var(--lens-fg); }
+/* The preset pictures: side (pane), bar (address row), strip (tab row), page. Each preset places them. */
+.lb-preset-pic { position: relative; height: 46px; border-radius: 6px; overflow: hidden; background: var(--lens-bg-base); border: 1px solid var(--lens-border); }
+.lb-preset-pic i { position: absolute; display: block; }
+.lb-preset-pic .side { left: 0; top: 0; bottom: 0; width: 26%; background: color-mix(in srgb, var(--lens-fg) 7%, transparent); }
+.lb-preset-pic .bar { left: 26%; right: 0; top: 0; height: 10px; background: color-mix(in srgb, var(--lens-fg) 16%, transparent); }
+.lb-preset-pic .strip { left: 26%; right: 0; top: 10px; height: 6px; background: color-mix(in srgb, var(--lens-fg) 10%, transparent); }
+.lb-preset-pic .page { left: 26%; right: 0; top: 16px; bottom: 0; background: color-mix(in srgb, var(--lens-fg) 26%, transparent); }
+.p-top .side, .p-compact .side { display: none; }
+.p-top .strip { left: 0; top: 0; height: 8px; }
+.p-top .bar { left: 0; top: 8px; }
+.p-top .page { left: 0; top: 18px; }
+.p-side .strip, .p-rail .strip, .p-sidebar .strip, .p-compact .strip { display: none; }
+.p-side .page, .p-rail .page { top: 10px; }
+.p-rail .side { width: 10%; }
+.p-rail .bar, .p-rail .page { left: 10%; }
+.p-compact .bar { left: 0; height: 8px; }
+.p-compact .page { left: 0; top: 8px; }
+.p-sidebar .bar { display: none; }
+.p-sidebar .page { left: 29%; right: 4px; top: 4px; bottom: 4px; border-radius: 4px; }
+.p-sidebar .side { background: transparent; }
+.lb-preset-pic.p-sidebar { background: color-mix(in srgb, var(--lens-fg) 7%, var(--lens-bg-base)); }
+.lb-preset-pic::after { content: ""; position: absolute; left: 4%; top: 4px; width: 16%; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--lens-fg) 30%, transparent); }
+.lb-preset-pic.p-top::after, .lb-preset-pic.p-compact::after { display: none; }
+.lb-preset-pic.p-rail::after { width: 4%; left: 3%; }
+.lb-layout-custom { margin: 0; }
+.lb-make-toggle small { font-size: 11px; }
+.lb-advanced { padding-left: 10px; border-left: 2px solid var(--lens-border); }
+.lb-make-head { margin-top: 2px; }
+
+/* ---------- Make it yours › New tab ---------- */
+.lb-newtab-prefs { display: grid; gap: 8px; }
+.lb-sections { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.lb-section-row { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 4px; border-radius: 8px; }
+.lb-section-row:hover { background: var(--lens-bg-hover); }
+.lb-section-row.is-off .lb-section-name { color: var(--lens-fg-muted); }
+.lb-section-name { flex: 1; min-width: 0; display: grid; font-size: 12.5px; color: var(--lens-fg); }
+.lb-section-name small { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lb-note-tints { display: flex; gap: 6px; }
+.lb-note-tint { all: unset; width: 20px; height: 20px; border-radius: 999px; border: 1px solid var(--lens-border-strong); background: var(--nt-tint); cursor: default; }
+.lb-note-tint[aria-checked="true"] { box-shadow: 0 0 0 2px var(--lens-bg-base), 0 0 0 3px var(--lens-accent-ui); }
+.lb-note-tint:focus-visible { box-shadow: 0 0 0 1px var(--lens-focus-ring); }
+
+/* Note tints: soft, matte washes over the page colour (no glow). Shared by the swatches and the note. */
+.t-plain { --nt-tint: rgb(var(--nt-ink, 255 255 255) / 0.035); }
+.t-yellow { --nt-tint: color-mix(in srgb, #eab308 22%, var(--lens-bg-elevated)); }
+.t-green { --nt-tint: color-mix(in srgb, #22c55e 18%, var(--lens-bg-elevated)); }
+.t-blue { --nt-tint: color-mix(in srgb, #3b82f6 20%, var(--lens-bg-elevated)); }
+.t-pink { --nt-tint: color-mix(in srgb, #ec4899 18%, var(--lens-bg-elevated)); }
+.t-violet { --nt-tint: color-mix(in srgb, #8b5cf6 20%, var(--lens-bg-elevated)); }
+
+/* ---------- New tab: width, place, mark, tiles ---------- */
+.lb-start.lb-newtab.nt-w-narrow { grid-template-columns: minmax(0, 600px); }
+.lb-start.lb-newtab.nt-w-wide { grid-template-columns: minmax(0, 1040px); }
+.lb-newtab.nt-w-wide .lb-tiles { max-width: none; }
+.lb-start.lb-newtab.nt-a-center { place-content: center; }
+.lb-newtab.nt-mark-set .lb-mark-logo { width: min(var(--nt-mark), 26vh); }
+.lb-newtab-used.is-small .lb-tiles { grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); }
+.lb-newtab-used.is-large .lb-tiles { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
+
+/* ---------- Clock and Note ---------- */
+/* The clock is set like the Lens wordmark (the brand face, heavy and tight; the suffix a step
+   quieter, like "Browser" beside "Lens") on the same quiet panel as Most used, with the greeting
+   and date beside it. Matte: no glow, no gradient. */
+.lb-nt-clock {
+  display: flex; align-items: center; justify-content: center; gap: 18px; padding: 16px 22px;
+  border-radius: 18px; background: rgb(var(--nt-ink, 255 255 255) / 0.035); box-shadow: inset 0 0 0 1px rgb(var(--nt-ink, 255 255 255) / 0.07);
+}
+.lb-nt-time {
+  display: inline-flex; align-items: baseline; font-family: var(--font-sans, var(--lens-font)); font-size: 46px; line-height: 1; font-weight: 800;
+  letter-spacing: -0.035em; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--lens-fg-strong, var(--lens-fg));
+}
+.lb-nt-clock.is-small { gap: 14px; padding: 12px 18px; }
+.lb-nt-clock.is-small .lb-nt-time { font-size: 30px; }
+.lb-nt-clock.is-large .lb-nt-time { font-size: 76px; }
+.lb-nt-suffix {
+  margin-left: 0.18em; font-size: 0.42em; font-weight: 700; letter-spacing: -0.01em;
+  color: color-mix(in srgb, var(--lens-fg-strong, var(--lens-fg)) 58%, var(--lens-bg-base, #09090b));
+}
+.lb-nt-date { margin: 0; display: flex; flex-direction: column; gap: 3px; min-width: 0; padding-left: 18px; border-left: 1px solid rgb(var(--nt-ink, 255 255 255) / 0.1); text-align: left; }
+.lb-nt-hello { font: 700 15px/1.2 var(--font-sans, var(--lens-font)); letter-spacing: -0.01em; color: var(--lens-fg-strong, var(--lens-fg)); }
+.lb-nt-day { font-size: 13px; line-height: 1.3; color: var(--lens-fg-muted); white-space: nowrap; }
+@container (max-width: 420px) { .lb-nt-clock { flex-direction: column; gap: 8px; } .lb-nt-date { padding-left: 0; border-left: 0; text-align: center; align-items: center; } }
+.lb-nt-note { border-radius: 18px; border: 1px solid var(--lens-border); background: var(--nt-tint); padding: 2px; }
+/* Plain is the Obsidian panel, the same as Most used and the clock (2026-12-05, Campton: not brown). */
+.lb-nt-note.t-plain { border-color: transparent; box-shadow: inset 0 0 0 1px rgb(var(--nt-ink, 255 255 255) / 0.07); }
+.lb-nt-note-area {
+  all: unset; box-sizing: border-box; display: block; width: 100%; min-height: 76px; max-height: 240px; padding: 12px 14px;
+  resize: vertical; overflow: auto; font-size: 13.5px; line-height: 1.5; color: var(--lens-fg); white-space: pre-wrap;
+}
+.lb-nt-note-area::placeholder { color: var(--lens-fg-muted); }
+.lb-nt-note:focus-within { border-color: var(--lens-border-strong); }
+.lb-side.is-home { position: relative; }
+
+/* ---------- Moving new-tab backdrops (themes.ts MOVING_BACKDROPS) ---------- */
+/* Slow and soft: one pass takes tens of seconds, transform and opacity only, and the page only
+   paints while the new tab shows. Reduced motion keeps them still. */
+.lb-newtab-stage[data-backdrop="drift"]::before,
+.lb-newtab-stage[data-backdrop="tide"]::before,
+.lb-newtab-stage[data-backdrop="glow"]::before { inset: -15%; will-change: transform; }
+.lb-newtab-stage[data-backdrop="glow"]::before { inset: -60%; }
+.lb-newtab-stage[data-backdrop="drift"]::before { animation: lb-bd-drift 48s var(--lens-ease-in-out, ease-in-out) infinite alternate; }
+.lb-newtab-stage[data-backdrop="tide"]::before { animation: lb-bd-tide 22s var(--lens-ease-in-out, ease-in-out) infinite alternate; }
+.lb-newtab-stage[data-backdrop="glow"]::before { animation: lb-bd-glow 90s linear infinite; }
+@keyframes lb-bd-drift { from { transform: translate3d(-4%, -2%, 0) scale(1); } to { transform: translate3d(4%, 3%, 0) scale(1.08); } }
+@keyframes lb-bd-tide { from { transform: translate3d(0, 4%, 0) scaleY(1); opacity: .8; } to { transform: translate3d(0, -3%, 0) scaleY(1.1); opacity: 1; } }
+@keyframes lb-bd-glow { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .lb-newtab-stage[data-backdrop="drift"]::before,
+  .lb-newtab-stage[data-backdrop="tide"]::before,
+  .lb-newtab-stage[data-backdrop="glow"]::before { animation: none; }
+}
+
+/* ---------- Your colours and key style (look.ts) ---------- */
+/* Flat keys: the raised matte keys lose their lift and keep a hairline. */
+/* Flat buttons lose their raised edge, never a focus ring or a picked state. */
+.lb-root.lb-keys-flat [data-weight]:not(:focus-visible):not([aria-checked="true"]):not([aria-pressed="true"]) { box-shadow: none !important; }
+.lb-root.lb-keys-flat .lb-icon-btn, .lb-root.lb-keys-flat .lb-btn { background-image: none; }
+/* No borders: panes and cards separate by colour alone. */
+.lb-root.lb-borders-none { --lens-border: transparent; }
+.lb-root.lb-borders-bold { --lens-border: var(--lens-border-strong); }
+
+/* ---------- Make it yours › Colours and style ---------- */
+.lb-look { display: grid; gap: 8px; }
+.lb-colors { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; }
+.lb-color-row { display: flex; align-items: center; gap: 8px; min-height: 34px; }
+.lb-color-swatch { position: relative; flex: none; width: 24px; height: 24px; border-radius: 7px; border: 1px solid var(--lens-border-strong); cursor: default; overflow: hidden; }
+.lb-color-swatch.is-theme { box-shadow: inset 0 0 0 2px var(--lens-bg-base); }
+.lb-color-swatch input { position: absolute; inset: -4px; width: calc(100% + 8px); height: calc(100% + 8px); cursor: default; border: 0; padding: 0; background: none; }
+.lb-color-swatch input::-webkit-color-swatch-wrapper { padding: 0; }
+.lb-color-swatch input::-webkit-color-swatch { border: 0; }
+/* Before you pick a colour the swatch shows the theme's own (the picker itself is hidden). */
+.lb-color-swatch.is-theme input { opacity: 0; }
+.lb-color-swatch.k-frame { background: var(--lb-plate); }
+.lb-color-swatch.k-page { background: var(--lens-bg-base); }
+.lb-color-swatch.k-raised { background: var(--lens-bg-elevated); }
+.lb-color-swatch.k-text { background: var(--lens-fg); }
+.lb-color-swatch.k-quiet { background: var(--lens-fg-muted); }
+.lb-color-swatch.k-lines { background: var(--lens-border-strong); }
+.lb-color-swatch:focus-within { outline: 1px solid var(--lens-focus-ring); outline-offset: 2px; }
+.lb-color-name { flex: 1; min-width: 0; display: grid; font-size: 12.5px; color: var(--lens-fg); }
+.lb-color-name small { font: 11px/1.3 var(--lb-mono); }
+.lb-colors-reset { justify-self: start; }
+
+/* ---------- Make it yours › Your looks ---------- */
+.lb-looks { display: grid; gap: 8px; }
+.lb-looks-save { display: flex; gap: 6px; align-items: center; }
+.lb-looks-save .lb-input { flex: 1; min-width: 0; }
+.lb-looks-note { margin: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--lens-fg-secondary); }
+.lb-looks-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.lb-looks-row { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 4px; border-radius: 8px; }
+.lb-looks-row:hover { background: var(--lens-bg-hover); }
+.lb-looks-name { flex: 1; min-width: 0; display: grid; font-size: 12.5px; color: var(--lens-fg); }
+.lb-looks-name small { font-size: 11px; }
+.lb-looks-folder { justify-self: start; }
+.lb-switch-text { display: grid; } .lb-switch-text small { font-size: 11px; }
+.lb-make-toggle:has(.lb-switch-text small) { height: auto; min-height: 34px; }
+
+/* ---- Your picture at the top of the pane, and the You menu (Sidebar.tsx YouPic) ---- */
+.lb-you-pic { flex: none; display: grid; place-items: center; border-radius: 50%; object-fit: cover; overflow: hidden; background: var(--lens-bg-elevated); color: var(--lens-fg); font-weight: 650; letter-spacing: 0.01em; box-shadow: 0 0 0 1px var(--lens-border); }
+.lb-you-pic.s-26 { width: 26px; height: 26px; font-size: 11px; }
+.lb-you-pic.s-36 { width: 36px; height: 36px; font-size: 14px; }
+.lb-you-pic.is-icon { color: var(--lens-fg-muted); }
+.lb-root .lb-side.is-home .lb-hspace.is-you { position: relative; gap: 4px; padding: 4px 6px 4px 4px; }
+.lb-you-dot { position: absolute; left: 24px; top: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--lens-accent-ui); box-shadow: 0 0 0 2px var(--lb-plate, var(--lens-bg-base)); }
+/* The You menu spans the pane under its top row, so it never runs past the pane's edge (where the
+   native page would cover it), whichever side the pane is on. */
+.lb-side.is-home .lb-hspace-wrap:has(> .lb-you-menu) { position: static; }
+.lb-side.is-home .lb-you-menu { top: 44px; left: 8px; right: 8px; min-width: 0; max-height: calc(100% - 56px); overflow-y: auto; }
+/* Slim (2026-12-05, Campton): a one-line heading, 28 px rows, and the current space marked with a
+   check on the right instead of a bracket down its left edge. */
+.lb-side.is-home .lb-you-menu button.lb-you-head { height: 34px; padding: 0 6px; gap: 8px; }
+.lb-you-name { color: var(--lens-fg-strong, var(--lens-fg)); font-weight: 600; }
+.lb-side.is-home .lb-you-menu button { height: 28px; }
+.lb-side.is-home .lb-you-menu button.is-on { box-shadow: none; }
+.lb-you-check { margin-left: auto; flex: none; color: var(--lens-fg); }
+.lb-you-menu .lb-hcount { font-size: 11px; }
+/* The You menu stands over your tabs: solid, so nothing shows through whatever the pack's glass. */
+.lb-you-menu { background: linear-gradient(var(--lens-bg-elevated), var(--lens-bg-elevated)), var(--lens-pack-base, var(--lens-surface-solid, #09090b)); box-shadow: 0 12px 32px rgb(0 0 0 / 0.35); }
+
+/* ---- Hold + : start something new (NewLauncher.tsx) ----
+   A tight list menu, one row per thing (2026-12-05, Campton: "a tight list, friendly Android-like
+   flyout", not a grid of bubbles): icon, label, shortcut, thin lines between groups. */
+.lb-launch {
+  position: fixed; z-index: 60; width: 260px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow-y: auto;
+  padding: 6px; box-sizing: border-box; display: grid; gap: 1px;
+  border-radius: 14px; border: 1px solid var(--lens-border-strong);
+  background: linear-gradient(var(--lens-bg-elevated), var(--lens-bg-elevated)), var(--lens-pack-base, var(--lens-surface-solid, #09090b));
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.4); color: var(--lens-fg);
+  transform-origin: top left;
+  animation: lb-launch-in var(--lens-dur-pop) var(--lens-ease-open) both;
+}
+@keyframes lb-launch-in { from { opacity: 0; transform: translateY(-4px) scale(0.97); } }
+@media (prefers-reduced-motion: reduce) { .lb-launch { animation: none; } }
+.lb-launch-item {
+  all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; height: 36px; padding: 0 10px;
+  border-radius: 9px; cursor: default; font-size: 13px; color: var(--lens-fg-secondary);
+}
+.lb-launch-item:hover, .lb-launch-item:focus-visible { background: var(--lens-bg-hover); color: var(--lens-fg); }
+.lb-launch-item:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring, var(--lens-accent-ui)); outline-offset: -2px; }
+.lb-launch-icon { flex: none; display: grid; place-items: center; width: 16px; color: var(--lens-fg); opacity: 0.9; }
+.lb-launch-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-launch-item .lb-kbd { flex: none; font-size: 10.5px; opacity: 0.6; }
+.lb-launch-win { flex: none; color: var(--lens-fg-muted); }
+.lb-launch-rule { height: 1px; margin: 4px 8px; background: var(--lens-border); }
+.lb-launch-sub { margin: 4px 10px 2px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--lens-fg-muted); }
+.lb-mini-go { all: unset; flex: 1 1 auto; min-width: 0; cursor: default; border-radius: 6px; }
+.lb-mini-go:hover { color: var(--lens-fg-strong, var(--lens-fg)); }
+.lb-mini-go:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring, var(--lens-accent-ui)); outline-offset: 2px; }
+.lb-you-label { min-width: 0; max-width: 132px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; font-weight: 600; color: var(--lens-fg-strong, var(--lens-fg)); margin-left: 4px; }
+.lb-pane-top .lb-you-label { display: none; }
+/* The small clock face beside the time, and the weather under the date (NewTabWidgets.tsx). */
+.lb-nt-face { flex: none; width: 46px; height: 46px; }
+.lb-nt-clock.is-small .lb-nt-face { width: 32px; height: 32px; }
+.lb-nt-clock.is-large .lb-nt-face { width: 72px; height: 72px; }
+.lb-nt-face-rim { fill: rgb(var(--nt-ink, 255 255 255) / 0.04); stroke: rgb(var(--nt-ink, 255 255 255) / 0.18); stroke-width: 1.5; }
+.lb-nt-face-tick { stroke: rgb(var(--nt-ink, 255 255 255) / 0.4); stroke-width: 1.5; stroke-linecap: round; }
+.lb-nt-face-h, .lb-nt-face-m { stroke: var(--lens-fg-strong, var(--lens-fg)); stroke-linecap: round; }
+.lb-nt-face-h { stroke-width: 3; }
+.lb-nt-face-m { stroke-width: 2; }
+.lb-nt-face-s { stroke: var(--lens-accent-ui); stroke-width: 1; stroke-linecap: round; }
+.lb-nt-face-pin { fill: var(--lens-fg-strong, var(--lens-fg)); }
+.lb-nt-weather { display: flex; align-items: baseline; gap: 6px; margin-top: 2px; font-size: 13px; color: var(--lens-fg-secondary); white-space: nowrap; }
+.lb-nt-wx { font-size: 15px; line-height: 1; }
+.lb-nt-temp { font-weight: 700; color: var(--lens-fg-strong, var(--lens-fg)); font-variant-numeric: tabular-nums; }
+.lb-nt-src { font-size: 10.5px; color: var(--lens-fg-muted); }

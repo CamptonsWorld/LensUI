@@ -35,8 +35,12 @@ describe("buttons", () => {
   test("posts: Copy always, Summarise with AI, Download only with a video", () => {
     const post = { site: "x", url: "https://x.com/a/status/1", host: "x.com" };
     expect(ids(M.siteButtons({ ai: false }, post))).toEqual(["post_copy"]);
-    expect(ids(M.siteButtons({ ai: true }, { ...post, hasVideo: true }))).toEqual(["post_copy", "post_summarize", "media_download"]);
-    expect(ids(M.siteButtons({ ai: true }, { ...post, site: "reddit", hasVideo: true, encrypted: true }))).toEqual(["post_copy", "post_summarize"]);
+    expect(ids(M.siteButtons({ ai: true }, { ...post, hasVideo: true }))).toEqual(["post_copy", "post_summarize", "media_download", "pip"]);
+    expect(ids(M.siteButtons({ ai: true }, { ...post, site: "reddit", hasVideo: true, encrypted: true }))).toEqual(["post_copy", "post_summarize", "pip"]);
+  });
+  test("any other page: just Picture in picture, and only over a video", () => {
+    expect(ids(M.siteButtons({}, { site: "page", hasVideo: true, url: "https://vimeo.com/1", host: "vimeo.com" }))).toEqual(["pip"]);
+    expect(ids(M.siteButtons({}, { site: "page", hasVideo: false, url: "https://vimeo.com/1", host: "vimeo.com" }))).toEqual([]);
   });
   test("every button has an icon and a sentence-case label", () => {
     for (const [, [icon, label]] of Object.entries(M.SITE_BUTTONS) as [string, [string, string]][]) {

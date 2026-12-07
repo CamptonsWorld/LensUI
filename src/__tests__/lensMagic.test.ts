@@ -77,9 +77,9 @@ describe("Lens Magic: wiring", () => {
   const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
   test("the Top Bar shows the Lens orb at the far left, not the old ? button", () => {
     const bar = read("src/surfaces/TopBarSurface.tsx");
-    // docs/plans/lens-menu.md: the orb moved to the far left; Lens Magic is its Dashboard's Ask row.
-    expect(bar).toContain("<LensOrbButton />");
-    expect(bar.indexOf("<LensOrbButton />")).toBeLessThan(bar.indexOf('aria-label="Open Launcher"'));
+    // docs/plans/lens-menu.md: the orb moved to the far left; a click opens Lens Browser, where Magic lives.
+    expect(bar).toContain("<LensOrbButton");
+    expect(bar.indexOf("<LensOrbButton")).toBeLessThan(bar.indexOf('aria-label="Open Launcher"'));
     expect(bar).not.toContain('data-guide-id="topbar.help"');
   });
   test("asks run in the Agent Space through the same safety check and approvals; Command stays one tap away", () => {

@@ -250,37 +250,8 @@
 .lb-doc-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--lens-border); }
 .lb-doc-link { height: 24px; font-size: 12.5px; }
 
-/* ---------- Resize the left pane by its edge ---------- */
-.lb-side:not(.is-stack) { position: relative; }
-.lb-side-grip {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  right: -4px;
-  z-index: 30;
-  width: 8px;
-  cursor: col-resize;
-  touch-action: none;
-}
-.lb-root.lb-side-right .lb-side-grip { right: auto; left: -4px; }
-.lb-side-grip::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 3px;
-  width: 2px;
-  border-radius: 1px;
-  background: var(--lens-accent-ui, var(--lens-fg-muted));
-  opacity: 0;
-  transition: opacity var(--lens-dur-fast, 120ms) var(--lens-ease-out, ease-out);
-}
-.lb-side-grip:hover::after,
-.lb-side-grip.is-dragging::after,
-.lb-side-grip:focus-visible::after { opacity: 0.8; }
-.lb-side-grip:focus-visible { outline: none; }
-.lb-root.is-sizing,
-.lb-root.is-sizing * { cursor: col-resize !important; user-select: none; }
+/* ---------- The "+" row when the pane's foot buttons are off ---------- */
+.lb-make-row { border-top: 0; padding-top: 4px; }
 
 @media (prefers-reduced-motion: reduce) {
   .lb-make-pop,
@@ -288,6 +259,5 @@
   .lb-doc-menu,
   .lb-docview { animation: none; }
   .lb-doc-edge::after,
-  .lb-side-grip::after,
   .lb-doc-check { transition: none; }
 }

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { listen } from "@tauri-apps/api/event";
 import {
   ArrowLeft, ArrowRight, Bookmark as BookmarkIcon, BookOpen, Captions, ChevronDown, ChevronUp, Download, ExternalLink, Fingerprint, History as HistoryIcon, Lock,
-  Minus, NotebookPen, PanelLeft, PanelRight, PictureInPicture2, Plus, RotateCw, Search, SlidersHorizontal, Sparkles, Star, X,
+  Minus, NotebookPen, PanelLeft, PanelRight, KeyRound, PictureInPicture2, Plus, RotateCw, Search, SlidersHorizontal, Sparkles, Star, X,
 } from "lucide-react";
 import { glideIn, useLingering, type Pose } from "../ui/motion";
 import { useLensState } from "../hooks/useLensState";
@@ -13,20 +13,31 @@ import { isPageMenuEvent, runPageMenu } from "./pageMenu";
 import { applyDither } from "../style/dither";
 import "../style/dither.css";
 import {
-  archived as listArchived, bookmarkToggle, browserState, DEFAULT_APPEARANCE, DEFAULT_BROWSER_AI, DEFAULT_SIDEBAR, SIDEBAR_WIDTH, EVT_BROWSER_DOWNLOADS, EVT_BROWSER_STATE, findInPage, folderAdd,
-  folderToggle, glance, historyNav, historySearch, navigate, notesGet, notesSet, openBackground, pageEvents, pageRead, pip, reopenClosed, setOverlay,
+  archived as listArchived, bookmarkToggle, browserState, DEFAULT_APPEARANCE, DEFAULT_BROWSER_AI, DEFAULT_SIDEBAR, SIDEBAR_WIDTH, EVT_BROWSER_DOWNLOADS, EVT_BROWSER_STATE, folderAdd, printPage,
+  folderToggle, glance, historyNav, historySearch, navigate, notesGet, notesSet, openBackground, pageEvents, pageRead, pageStill, passwordsFill, passwordsFor, passwordsImport, passwordsRemove, pip, reopenClosed, setOverlay,
   browserAccount, pref, settingsSet, setViewport, type BrowserAccount, setZoom, spaceAdd, spaceLock, spaceSet, spaceSwitch, tabActivate, tabClose, tabDuplicate, tabMove, tabMute, tabPin, tabSleep, folderRemove, tidy, unarchive,
   type Appearance, type ArchivedTab, type BrowserAi, type BrowserView, type Download as Dl, type HistoryEntry, type ImportSource, type MenuEvent,
-  EVT_BROWSER_PERMISSION, EVT_BROWSER_PERMISSION_DONE, permissionAnswer, permissionForget, permissionsList, permissionsWaiting,
+  EVT_BROWSER_INSECURE, insecureAnswer, insecureWaiting, type InsecureOffer,
+  EVT_BROWSER_PERMISSION, EVT_BROWSER_PERMISSION_DONE, EVT_BROWSER_TAB_CRASHED, permissionAnswer, permissionForget, permissionsList, permissionsWaiting,
   type PermissionAnswer, type PermissionAsk, type PermissionKind, type SitePermissions,
-  split as splitCmd, shield as shieldCmd, shieldAllow, type Shield, importRun,
+  split as splitCmd, shield as shieldCmd, shieldAllow, type Shield, importRun, learnSend, type BrowserSettings,
+  bookmarkRemove, folderReopen, readAloudPage, tabRename, tabReload, tabsBookmark, tabsSaveFolder, tabsToSpace, tabVolume,
 } from "./api";
 import { ShieldButton, SplitDivider, SplitDropZone, SplitPill } from "./SplitView";
+import { FindBar, useFinder } from "./FindBar";
+import { openAddressMenu, pasteAndGoKey } from "./addressMenu";
+import { QrPopover } from "./QrPopover";
 import { clampRatio, pairFor, splitOf, splitRects, type Rect } from "./split";
 import { TabStrip } from "./TabStrip";
 import { BrowserSetup, type SetupSeed } from "./BrowserSetup";
 import { cssVars, geometry, validStyle } from "./tabModes";
-import { askFor, lateFor, PermissionBar, PermissionTimedOut, SiteStrip } from "./SitePermissions";
+import { addressInPane, frameBox, frameVars, layoutOf } from "./layout";
+import { newTabOf } from "./newTabPrefs";
+import { lookClasses, lookOf, lookVars } from "./look";
+import { youOf } from "./you";
+import { installedLaunchApps, launchApps, launcherAt, launcherItems, NewLauncher, type LaunchApp, type LaunchItem } from "./NewLauncher";
+import { PaneGrip } from "../ui/PaneGrip";
+import { askFor, InsecureBar, lateFor, PermissionBar, PermissionTimedOut, SiteStrip } from "./SitePermissions";
 import { AgentPanel, type AgentSeed, type QuickAsk } from "./AgentPanel";
 import { AiPanel } from "./AiPanel";
 import { Key } from "./ApprovalCard";
@@ -35,7 +46,11 @@ import { CustomisePanel } from "./CustomisePanel";
 import { ImportPanel, type ImportSeed } from "./ImportPanel";
 import { DownloadsPanel, HistoryPanel } from "./Lists";
 import { breadcrumb, classifyAddress, dropIndex, hostOf, openTabFor, tabLabel } from "./model";
+import { NewTabLook } from "./NewTabLook";
 import { cycleTab, goesToNewTab, IDLE_NAV, navFromStatus, tabAt, zoomStep, type NavState, type PageStatus } from "./nav";
+import { CommandPalette, performOutcome, ShortcutsList, TabCycler } from "./CommandPalette";
+import { commandCtx } from "./commands";
+import { cyclePick, cycleStart, cycleStep, reconcile, recentTabs, touch, type Cycle } from "./tabOrder";
 import { SearchBox, SuggestList, useOmnibox } from "./SearchBox";
 import { ErrorPage, ReaderPage, StartPage, type ReaderSeed } from "./Pages";
 import { Avatar, Sidebar, spaceLabel, type ChatRef } from "./Sidebar";
@@ -45,12 +60,18 @@ import { loadChats, newChatId, saveChats, upsertChat, type StoredChat } from "./
 import "./Browser.css";
 import "./frameLook.css";
 import "./bolder.css";
+import "./layout.css";
 import { HoverTips } from "./HoverTips";
 import { DocView } from "./DocView";
 import { dateMentions, docTitle, loadDocs, newDoc, removeDoc, saveDocs, talkCopies, talkUrl, upsertDoc, type CreateKind, type Doc, type Mention, type TalkId } from "./workspace";
 import { askClaudeApp, writeWithLens } from "./docAi";
 import "./workspace.css";
-import { TabMenu, type MenuAction, type MenuTarget } from "./TabMenu";
+import { NEW_FOLDER, TabMenu, type MenuAction, type MenuTarget } from "./TabMenu";
+import { inSpaceOrder, isMulti, NO_SELECTION, pruneSelection, rangeTo, toggleTab, type TabSelection } from "./tabSelect";
+import { clampVolume, dueReloads, savedFolderName, savedIn, setReloadEvery, spaceTabIds, splitPartners, tabsBelow, type ReloadTimers } from "./tabTools";
+import { ReadAloudBar, useReadAloud } from "./ReadAloudBar";
+import { readerSource, textSource, type ReadSource, type ReadState, type VoiceLike } from "./readAloud";
+import "./tabTools.css";
 import { dragToMove } from "./dragToMove";
 import { isStoreSection, type StoreSectionId } from "../store/sections";
 import { STORE_EVENT, takePendingStore } from "../shell/openStore";
@@ -63,6 +84,10 @@ import { toastBus } from "../ui/toastBus";
 import { magicCapture } from "./api";
 import { askSummary, gateFor, isMagicEvent, planFor, type MagicEvent, type MagicPlan } from "./magicSnip";
 import { isSiteAction, runSiteAction } from "./siteActions";
+import { isLearnEvent, runLearnEvent, type LearnDeps } from "./learn";
+import { askText } from "../ai/askText";
+// Language learning's prompt and reply format, shared with the page script (attaches LensLearn).
+import "../../src-tauri/src/browser/learn_logic.js";
 import { safetyCheck } from "../agentsafe/contract";
 import { snipAnalyze, snipExport } from "../snip/api";
 import { ApprovalCard, requestForProposal, type ApprovalRequest } from "../approval";
@@ -72,7 +97,7 @@ import { buttonsHost, frameOf } from "./windowFrame";
 // The store loads only when someone opens it, so the browser frame stays light.
 const LensAppsLazy = React.lazy(() => import("../apps/LensApps").then((m) => ({ default: m.LensApps })));
 
-type Panel = "ask" | "transcript" | "downloads" | "history" | "bookmarks" | "notes" | "customise" | "import" | "ai" | null;
+type Panel = "ask" | "transcript" | "downloads" | "history" | "bookmarks" | "notes" | "customise" | "import" | "ai" | "signins" | null;
 
 export interface BrowserInitial {
   view: BrowserView;
@@ -91,13 +116,27 @@ export interface BrowserInitial {
   suggestions?: HistoryEntry[];
   find?: string;
   findTotal?: number;
+  /** Parity: which match is current (1-based). */
+  findIndex?: number;
+  /** Parity: the QR code popover, open on this page. */
+  qr?: { url: string; title: string };
   glanceSummary?: string;
+  /** Parity: user names saved for this site (the key button and its list). */
+  signins?: string[];
   /** Parity: toolbar state (back/forward, loading, a load error) the live app reads from the page. */
   nav?: Partial<NavState>;
+  /** Parity: the new tab's Customise sheet starts open. */
+  lookOpen?: boolean;
   /** Parity: show the new-tab page. */
+  /** A fixed new-tab note (parity screenshots). */
+  noteSeed?: string;
+  /** Parity: the weather the new tab's clock shows. */
+  weatherSeed?: import("./NewTabWidgets").TabWeather | null;
   start?: boolean;
   /** Parity: a permission request that timed out unanswered. */
   late?: PermissionAsk[];
+  /** Parity: sites with no secure connection, waiting on the bar. */
+  insecure?: InsecureOffer[];
   /** Parity: the reader view, open on this text. */
   reader?: ReaderSeed;
   /** Parity: history for the start page and the History panel. */
@@ -134,6 +173,19 @@ export interface BrowserInitial {
   docs?: Doc[];
   docOpen?: string;
   makeOpen?: boolean;
+  /** Parity: the command palette, open with this typed (docs/plans/command-palette.md). */
+  palette?: string;
+  /** Parity: the keyboard shortcuts list. */
+  shortcuts?: boolean;
+  /** Parity: the Ctrl+Tab cycler, on this row; `recent` is the last-used order. */
+  cycler?: number;
+  recent?: string[];
+  /** Parity: tabs already picked (Ctrl+click), and a tab menu open at a spot (on a ▸ row's choices). */
+  picked?: string[];
+  menu?: { tab: string; at: { x: number; y: number }; open?: MenuAction };
+  /** Parity: Read aloud already playing (with these voices), lighting this sentence in the reader view. */
+  readAloud?: Partial<ReadState>;
+  voices?: VoiceLike[];
 }
 
 /** Parity: where a split's stand-in page sits (the live app places native webviews instead). */
@@ -164,7 +216,8 @@ function forgetLocal(p: SitePermissions, origin: string, kind: PermissionKind | 
 /** Shortcuts the frame handles itself (the page agent forwards the same set while a page has focus). */
 const FRAME_KEYS = new Set([
   "ctrl+l", "ctrl+t", "ctrl+w", "ctrl+f", "ctrl+j", "ctrl+shift+t", "ctrl+d", "ctrl+shift+k", "ctrl+shift+a", "ctrl+tab", "ctrl+shift+tab", "ctrl+h", "ctrl+r",
-  "ctrl+shift+s", "ctrl+shift+x", "ctrl+shift+l", "ctrl+shift+r", "ctrl+pageup", "ctrl+pagedown", "ctrl+shift+delete",
+  "ctrl+shift+s", "ctrl+shift+x", "ctrl+shift+l", "ctrl+shift+u", "ctrl+shift+r", "ctrl+pageup", "ctrl+pagedown", "ctrl+shift+delete", "ctrl+k", "ctrl+e", "ctrl+/",
+  "ctrl+g", "ctrl+shift+g", "ctrl+p",
   "ctrl+=", "ctrl++", "ctrl+shift++", "ctrl+shift+=", "ctrl+-", "ctrl+shift+_", "ctrl+0", "ctrl+1", "ctrl+2", "ctrl+3", "ctrl+4", "ctrl+5", "ctrl+6", "ctrl+7", "ctrl+8", "ctrl+9",
 ]);
 
@@ -212,13 +265,6 @@ function frameWindow() {
   }
 }
 
-/** Focuses the new tab page's search box once it has rendered (a few frames at most). */
-function focusStartSearch(tries = 8) {
-  const box = document.querySelector<HTMLInputElement>(".lb-newtab-search input");
-  if (box) { box.focus(); box.select(); return; }
-  if (tries > 0) requestAnimationFrame(() => focusStartSearch(tries - 1));
-}
-
 export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const { config } = useLensState();
   const [view, setView] = useState<BrowserView | null>(initial?.view ?? null);
@@ -231,8 +277,15 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const [findSignal, setFindSignal] = useState(0);
   const [address, setAddress] = useState(initial?.address ?? "");
   const [editing, setEditing] = useState(!!initial?.address);
-  const [find, setFind] = useState<string | null>(initial?.find ?? null);
-  const [findInfo, setFindInfo] = useState<{ found: boolean; total: number } | null>(initial?.find !== undefined ? { found: (initial.findTotal ?? 0) > 0, total: initial.findTotal ?? 0 } : null);
+  // Find in page (FindBar.tsx; docs/plans/find-and-share.md).
+  const finder = useFinder({ live: !initial, seed: initial?.find !== undefined ? { text: initial.find, total: initial.findTotal, index: initial.findIndex } : undefined, onError: oops("search the page") });
+  const find = finder.query;
+  // "QR code for this page" (QrPopover.tsx): the page hides under it, a still of it stands in.
+  const [qr, setQr] = useState<{ url: string; title: string } | null>(initial?.qr ?? null);
+  const [qrStill, setQrStill] = useState<string | null>(null);
+  // The address box's right-click menu (addressMenu.ts) is drawn below the bar, over the page.
+  const [addrMenu, setAddrMenu] = useState(false);
+  const addrMenuRef = useRef(false);
   const [quick, setQuick] = useState<QuickAsk | null>(null);
   // "Needs your OK", per open chat (a chat keeps running while another one, or a page, is in front).
   const [awaitingBy, setAwaitingBy] = useState<Record<string, number>>({});
@@ -274,9 +327,36 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // Site permissions: requests waiting for an answer, remembered answers, and the site strip.
   const [asks, setAsks] = useState<PermissionAsk[]>(initial?.asks ?? []);
   const [perms, setPerms] = useState<SitePermissions>(initial?.perms ?? {});
+  // The collapsed pane's hover preview (see peekSoon below).
+  const [peek, setPeek] = useState(false);
+  const [peekStill, setPeekStill] = useState<string | null>(null);
+  // The floating pane slides back out the way it came when the pointer leaves (2026-12-06, Campton:
+  // slide hide, never snap away). It stays mounted while that runs.
+  const [peekLeaving, setPeekLeaving] = useState(false);
+  // The address bar's drop-down hides the live page (a native view above the frame), so a still of
+  // the page stands in behind it. undefined: not ready yet (the drop-down waits, at most 160 ms).
+  const [addrStill, setAddrStill] = useState<string | null | undefined>(undefined);
+  // Saved sign-ins for the open page's site (user names only), read while it shows a password box.
+  const [signins, setSignins] = useState<string[]>(initial?.signins ?? []);
+  // Forgetting a sign-in takes two presses: the × asks, "Forget" does it.
+  const [forget, setForget] = useState<string | null>(null);
   const [siteOpen, setSiteOpen] = useState(!!initial?.perms && !initial?.asks?.length);
   const [notes, setNotes] = useState("");
   const [glanceSummary, setGlanceSummary] = useState<string | null>(initial?.glanceSummary ?? null);
+  // The command palette (Ctrl+K, Ctrl+E), the shortcuts list (Ctrl+/) and the Ctrl+Tab cycler
+  // (CommandPalette.tsx). The page hides under them, so a still of it stands in.
+  const [palette, setPalette] = useState(initial?.palette !== undefined);
+  const [keysOpen, setKeysOpen] = useState(!!initial?.shortcuts);
+  const [overStill, setOverStill] = useState<string | null>(null);
+  // Tab ids, last used first (tabOrder.ts); a Ctrl+Tab run while Ctrl is held.
+  const recentRef = useRef<string[]>(initial?.recent ?? []);
+  const [cyc, setCyc] = useState<Cycle | null>(() => {
+    if (initial?.cycler === undefined) return null;
+    const st = initial.view.state;
+    return { ids: recentTabs(initial.recent ?? [], st.tabs, st.activeSpace, st.activeTab).map((t) => t.id), index: initial.cycler, shown: true };
+  });
+  const cycRef = useRef<Cycle | null>(cyc);
+  const cycTimer = useRef<number | undefined>(undefined);
   const rootRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
   const addrRef = useRef<HTMLInputElement>(null);
@@ -287,6 +367,13 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
 
   const s = view?.state;
   const tab = s?.tabs.find((t) => t.id === s.activeTab) ?? null;
+  // Another tab, or another page in this one: the find bar closes (the old page's highlights went with it).
+  const findOn = useRef(`${tab?.id}|${tab?.url}`);
+  const hideFind = finder.hide;
+  useEffect(() => {
+    const now = `${tab?.id}|${tab?.url}`;
+    if (findOn.current !== now) { findOn.current = now; hideFind(); }
+  }, [tab?.id, tab?.url, hideFind]);
   const url = tab?.url ?? "";
   const urlRef = useRef(url);
   urlRef.current = url;
@@ -312,7 +399,14 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const ask = askFor(asks, tab?.id);
   // Requests that timed out unanswered (Lens blocked them): said once on their tab.
   const [late, setLate] = useState<PermissionAsk[]>(initial?.late ?? []);
-  const lateAsk = ask ? undefined : lateFor(late, tab?.id);
+  // "Always use secure connections" met a site without one: stay, or open it anyway.
+  const [insecure, setInsecure] = useState<InsecureOffer[]>(initial?.insecure ?? []);
+  const insecureOffer = ask ? undefined : insecure.find((o) => o.tab === tab?.id);
+  const answerInsecure = (o: InsecureOffer, open: boolean) => {
+    setInsecure((xs) => xs.filter((x) => x.tab !== o.tab));
+    if (live) void insecureAnswer(o.tab, open).catch((e) => flash(String(e)));
+  };
+  const lateAsk = ask || insecureOffer ? undefined : lateFor(late, tab?.id);
   const answer = (a: PermissionAsk, how: PermissionAnswer) => {
     setAsks((xs) => xs.filter((x) => x.id !== a.id));
     if (how !== "once") setPerms((p) => ({ ...p, [a.origin]: { ...(p[a.origin] ?? {}), [a.kind]: how === "site" } }));
@@ -343,7 +437,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const omni = useOmnibox({
     text: address,
     setText: setAddress,
-    open: editing && !!s && address.trim() !== url,
+    // Opens the moment the address bar is clicked, like Chrome's (2026-12-05, Campton).
+    open: editing && !!s && (addrStill !== undefined || !live),
+    current: url,
     tabs: spaceTabs,
     bookmarks: s?.bookmarks ?? [],
     activeTab: s?.activeTab,
@@ -368,7 +464,6 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     onCopied: (text) => flash(`Copied ${text}`),
   });
   const rows = omni.rows;
-  const findRef = useEnter<HTMLDivElement>(find !== null);
   const tabLive = !!tab && !!view?.live.includes(tab.id);
   // Parity scenes keep their settings in this frame (saveSettings below), so a view from the stand-in
   // core keeps the look picked here; a scene with no stand-in for a command answers nothing.
@@ -382,7 +477,101 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     setView({ ...view!, state: { ...s, settings } });
     if (live) void settingsSet(settings).then(setView).catch((e) => flash(String(e)));
   };
+  // ---- Tab tools (docs/plans/tab-tools.md): several tabs picked, Reload every…, Read aloud ----
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  const [picked, setPicked] = useState<TabSelection>(initial?.picked?.length ? { ids: initial.picked, anchor: initial.picked[initial.picked.length - 1] } : NO_SELECTION);
+  const spaceIdsKey = s ? s.tabs.filter((t) => t.spaceId === s.activeSpace && !t.archivedMs).map((t) => t.id).join(",") : "";
+  useEffect(() => setPicked((p) => pruneSelection(p, spaceIdsKey.split(","))), [spaceIdsKey]);
+  const onPick = (id: string, how: "toggle" | "range", order: string[]) => setPicked((p) => (how === "toggle" ? toggleTab(p, id, s?.activeTab) : rangeTo(p, id, order, s?.activeTab)));
+  const unpick = () => setPicked(NO_SELECTION);
+  /** The tabs a drag moves: the whole selection when the dragged tab is in it. */
+  const dragged = (id: string, before: string | null) => (s && isMulti(picked) && picked.ids.includes(id) ? inSpaceOrder(s.tabs, picked.ids).map((t) => t.id).filter((x) => x !== before) : [id]);
+  /** Moves tabs one after another, each placed before `before` (or at the end), in order. */
+  const moveAll = async (ids: string[], before: string | null, folder: string | null) => {
+    let cur = viewRef.current?.state;
+    for (const id of ids) {
+      if (!cur) return;
+      const d = dropIndex(cur, before, folder, id);
+      try {
+        const v = await tabMove(id, d.index, d.folder);
+        if (v) { setView(v); cur = v.state; }
+      } catch (e) {
+        return flash(String(e));
+      }
+    }
+  };
+  // Reload every…: one frame timer for every tab that has one (this session only).
+  const [reloadTimers, setReloadTimers] = useState<ReloadTimers>({});
+  const timersRef = useRef(reloadTimers);
+  timersRef.current = reloadTimers;
+  const anyTimer = Object.keys(reloadTimers).length > 0;
+  useEffect(() => {
+    if (!live || !anyTimer) return;
+    const id = window.setInterval(() => {
+      const v = viewRef.current;
+      if (!v) return;
+      const { reload, timers } = dueReloads(timersRef.current, v.state.tabs, v.live, Date.now());
+      if (JSON.stringify(timers) !== JSON.stringify(timersRef.current)) setReloadTimers(timers);
+      for (const t of reload) void tabReload(t).catch(quiet);
+    }, 15_000);
+    return () => window.clearInterval(id);
+  }, [live, anyTimer]);
+  const ra = useReadAloud(initial?.readAloud, initial?.voices);
+  /** Read aloud: the reader view when it's open, else the page (from the selection, if any). */
+  const startReading = async (tabId?: string) => {
+    if (!ra.available) return flash("Read aloud isn't available on this PC");
+    const root = reader ? rootRef.current?.querySelector(".lb-reader") : null;
+    if (root && reader) {
+      if (!ra.start(readerSource(root, { title: reader.title, lang: navigator.language }))) flash("Lens couldn't find any text to read here");
+      return;
+    }
+    const id = tabId ?? tab?.id;
+    if (!live || !id) return;
+    try {
+      const prep = await readAloudPage<{ blocks: string[]; start: { block: number; offset: number }; lang: string; title: string }>("readPrep", { tab: id });
+      const src: ReadSource = {
+        kind: "page",
+        title: prep.title || tab?.title || "",
+        lang: prep.lang || navigator.language,
+        blocks: prep.blocks,
+        start: prep.start,
+        mark: (x) => void readAloudPage("readMark", { tab: id, block: x.block, start: x.start, end: x.end }).catch(quiet),
+        clear: () => void readAloudPage("readClear", { tab: id }).catch(quiet),
+      };
+      if (!ra.start(src)) flash("Lens couldn't find any text to read on this page");
+    } catch (e) {
+      flash(String(e));
+    }
+  };
+  const startReadingRef = useRef(startReading);
+  startReadingRef.current = startReading;
+  // Closing the reader view ends reading it.
+  useEffect(() => {
+    if (!reader && ra.state.kind === "reader" && live) ra.stop();
+  }, [reader, ra, live]);
+  // Parity: light the sentence the seed says is being read, in the reader view.
+  useEffect(() => {
+    if (live || !initial?.readAloud || !initial.reader) return;
+    const id = window.setTimeout(() => {
+      const root = rootRef.current?.querySelector(".lb-reader");
+      if (!root) return;
+      const src = readerSource(root, { title: initial.reader!.title, lang: "en" });
+      const block = Math.min(src.blocks.length - 1, 3);
+      const text = src.blocks[block] ?? "";
+      const end = text.search(/[.!?](\s|$)/);
+      src.mark({ block, start: 0, end: end > 0 ? end + 1 : text.length, text });
+    }, 300);
+    return () => window.clearTimeout(id);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   openOnDownload.current = !!s && pref(s.settings, "downloadsOpenPanel");
+  // Language learning acts from the page-event loop, which outlives a render: it reads these.
+  const settingsRef = useRef(s?.settings);
+  settingsRef.current = s?.settings;
+  const saveRef = useRef(saveSettings);
+  saveRef.current = saveSettings;
+  const learnTab = useRef<string | null>(null);
+  learnTab.current = tab?.id ?? null;
   // Make it yours, Import and AI (the start page, a menu or a shortcut) open Settings on their section.
   useEffect(() => {
     if (panel !== "customise" && panel !== "import" && panel !== "ai") return;
@@ -395,6 +584,13 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // applied from its Apply button (Summarise changes nothing, it opens the Ask panel).
   const sidePrefs = sidebarPrefs(appearance.sidebar, DEFAULT_SIDEBAR, SIDEBAR_WIDTH);
   const horizontal = appearance.tabsLayout === "horizontal";
+  // Layout parts (layout.ts): the page frame and the address in the pane.
+  const lay = layoutOf(appearance);
+  const frame = frameBox(lay);
+  const frameInset = frame?.inset ?? 0;
+  const look = lookOf(appearance);
+  // The pane's width while its edge is being dragged (saved to the sidebar prefs on release).
+  const [liveSide, setLiveSide] = useState<number | null>(null);
   const inSettings = !!settingsAt;
   // Settings' sections sit in the left pane when it shows in full; otherwise the page lists them itself.
   const sideNav = sideOpen && !horizontal && sidePrefs.mode === "full";
@@ -548,6 +744,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     });
     permissionsWaiting().then(setAsks).catch(quiet);
     permissionsList().then(setPerms).catch(quiet);
+    insecureWaiting().then(setInsecure).catch(quiet);
+    const un6 = listen<InsecureOffer[]>(EVT_BROWSER_INSECURE, (e) => setInsecure(e.payload));
     browserAccount().then(setAccount).catch(quiet);
     const un3 = listen<PermissionAsk>(EVT_BROWSER_PERMISSION, (e) => setAsks((xs) => [...xs.filter((x) => x.id !== e.payload.id), e.payload]));
     const un4 = listen<{ id: number; reason?: string }>(EVT_BROWSER_PERMISSION_DONE, (e) =>
@@ -564,12 +762,19 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       setPanel("ask");
       setQuick({ prompt: e.payload.action ? `${e.payload.action.replace(/_/g, " ")} this` : "Search for this and give a short, cited answer.", selection: q, page: false });
     });
+    // The engine says a page on screen has gone: the crashed-tab page shows now, not after the
+    // polls below have failed eight times (docs/plans/browser-performance.md, P3).
+    const un7 = listen<{ tab: string }>(EVT_BROWSER_TAB_CRASHED, (e) => {
+      if (e.payload.tab && e.payload.tab === viewRef.current?.state.activeTab) setCrashed(true);
+    });
     return () => {
       un1.then((u) => u());
       un2.then((u) => u());
       un3.then((u) => u());
       un4.then((u) => u());
       un5.then((u) => u());
+      un6.then((u) => u());
+      un7.then((u) => u());
     };
   }, [live]);
 
@@ -583,21 +788,25 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     if (!live || !pageRef.current) return;
     const el = pageRef.current;
     const send = () => {
+      // A framed page: the native page sits inside the frame's border and clear of its corners.
+      const k = frameInset;
       const r = el.getBoundingClientRect();
-      setArea({ x: r.left, y: r.top, w: r.width, h: r.height });
-      void setViewport(r.left, r.top, r.width, r.height).catch(quiet);
+      const b = { x: r.left + k, y: r.top + k, w: Math.max(1, r.width - 2 * k), h: Math.max(1, r.height - 2 * k) };
+      setArea(b);
+      void setViewport(b.x, b.y, b.w, b.h).catch(quiet);
     };
     const ro = new ResizeObserver(send);
     ro.observe(el);
     send();
     return () => ro.disconnect();
-  }, [live, sideSheet, sideOpen, find, view?.glance, appearance.tabsLayout, appearance.tabStyle, appearance.density, glanceSummary, sidePrefs.side, sidePrefs.mode, sidePrefs.width]);
+  }, [live, sideSheet, sideOpen, find, view?.glance, appearance.tabsLayout, appearance.tabStyle, appearance.density, glanceSummary, sidePrefs.side, sidePrefs.mode, sidePrefs.width, frameInset, lay.addressInSidebar, appearance.tabRow, appearance.tabRowAbove]);
 
   useLayoutEffect(() => {
     if (live || !pageRef.current) return;
+    const k = frameInset;
     const r = pageRef.current.getBoundingClientRect();
-    setArea({ x: r.left, y: r.top, w: r.width, h: r.height });
-  }, [live, sideSheet, sideOpen]);
+    setArea({ x: r.left + k, y: r.top + k, w: Math.max(1, r.width - 2 * k), h: Math.max(1, r.height - 2 * k) });
+  }, [live, sideSheet, sideOpen, frameInset, lay.addressInSidebar]);
 
   // The shield's count, while a page is showing.
   useEffect(() => {
@@ -609,21 +818,51 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     return () => { gone = true; window.clearInterval(id); };
   }, [live, tab?.id, tab?.url]);
 
+  // The key button: which saved sign-ins fit this site, asked again when a password box appears.
+  useEffect(() => {
+    if (!live) return;
+    if (!tab || !nav.hasLogin) return setSignins([]);
+    let gone = false;
+    void passwordsFor().then((n) => { if (!gone) setSignins(n); }).catch(() => { if (!gone) setSignins([]); });
+    return () => { gone = true; };
+  }, [live, tab?.id, tab?.url, nav.hasLogin]);
+  const signIn = (user: string) => {
+    if (!live) return;
+    void passwordsFill(user)
+      .then((r) => {
+        if (r === "filled") flash(user ? `Filled in ${user}'s sign-in` : "Filled in the saved password");
+        else if (r === "user") flash(`Filled in ${user}. Press the key again on the next step`);
+        else flash("Lens couldn't find a sign-in box here. Click one, then press the key again");
+      })
+      .catch(oops("fill in the sign-in"));
+  };
+
   // The page draws above the frame UI, so hide it while suggestions, the new-tab page or an
   // error page are showing.
   // The icon stack's Lens menu and plan float over the page, so the page hides while they show.
   const [stackPop, setStackPop] = useState(false);
   // A horizontal strip's folder or space list is open over the page.
   const [stripPop, setStripPop] = useState(false);
+  // Hold + : the window of things to start (NewLauncher.tsx), at this spot.
+  const [launcher, setLauncher] = useState<{ x: number; y: number } | null>(null);
+  // Store apps Lens installed, for the list's "Your apps" (loaded the first time it opens).
+  const [installedApps, setInstalledApps] = useState<LaunchApp[] | null>(null);
   // Right-click menu on a tab or folder; `cover` hides the page while the menu crosses it.
   const [ctx, setCtx] = useState<{ at: { x: number; y: number }; target: MenuTarget; cover: boolean } | null>(null);
   // First open (or "Run setup again" in Settings): the setup covers the frame until Done or Skip.
   const [setupDismissed, setSetupDismissed] = useState(false);
   const setupOpen = !setupDismissed && (live ? !!view && view.state.settings.setupSeen === false : !!initial?.setup);
-  const overlay = !!ctx?.cover || !!store || inSettings || !!magicAsk || setupOpen || !!dragTab || stripPop || rows.length > 0 || crashed || startOpen || !!nav.error || !!reader || inChat || inSheet || inDoc || awaiting > 0 || (sideOpen && sidePrefs.mode === "stack" && (stackPop || !!proposal));
+  const overlay = peek || !!launcher || !!qr || addrMenu || palette || keysOpen || !!cyc?.shown || !!ctx?.cover || !!store || inSettings || !!magicAsk || setupOpen || !!dragTab || stripPop || rows.length > 0 || crashed || startOpen || !!nav.error || !!reader || inChat || inSheet || inDoc || awaiting > 0 || (sideOpen && sidePrefs.mode === "stack" && (stackPop || !!proposal));
   useEffect(() => {
     if (live) void setOverlay(overlay).catch(quiet);
   }, [overlay, live]);
+  // The QR code pop-out floats over the page, so a still of the page stands in while it shows.
+  useEffect(() => {
+    if (!qr || !live) { setQrStill(null); return; }
+    let on = true;
+    void pageStill().then((v) => { if (on) setQrStill(v); }).catch(quiet);
+    return () => { on = false; };
+  }, [qr, live]);
 
   useEffect(() => {
     if (!live) return;
@@ -707,20 +946,130 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   }, []);
   // The pane's "Search anything" starts a new tab, like Ctrl+T; Ctrl+L edits the open page's address.
   const searchNewRef = useRef(false);
-  // The pane's "Search anything" opens its own search: the new tab page with its big box focused,
-  // not the address bar lit up over the page (2026-12-05, Campton). What you pick opens a tab.
+  // The pane's "Search anything" turns into a real box you type in, right where you clicked
+  // (2026-12-05, Campton: it must take typing, not route somewhere else). What you pick opens a tab.
+  const [paneSearch, setPaneSearch] = useState(false);
+  // The collapsed pane's hover preview (2026-12-05, Campton: like Claude's sidebar). Hovering the
+  // Show sidebar key floats the pane over the page in its own shade; nothing moves. Clicking in it
+  // docks it. The live page is a native view drawn above the frame, so a still of it stands in
+  // while the preview is up.
+  const peekTimer = useRef<number | undefined>(undefined);
+  const peekSoon = useCallback(() => {
+    window.clearTimeout(peekTimer.current);
+    // Back on the key while it slides away: it comes straight back from where it is.
+    if (peek) { setPeekLeaving(false); return; }
+    peekTimer.current = window.setTimeout(() => {
+      const show = (still: string | null) => { setPeekStill(still); setPeek(true); };
+      if (!live) return show(null);
+      void pageStill().then(show).catch(() => show(null));
+    }, 140);
+  }, [live, peek]);
+
+  const peekEnd = useCallback(() => {
+    window.clearTimeout(peekTimer.current);
+    setPeekLeaving(false);
+    setPeek(false);
+    setPeekStill(null);
+  }, []);
+  // Off the key and the pane: it starts sliding out after a short grace (a CSS delay, so coming
+  // back in time cancels it), and goes once the slide ends.
+  const peekCancel = useCallback(() => {
+    window.clearTimeout(peekTimer.current);
+    if (peek) setPeekLeaving(true);
+  }, [peek]);
+  // The slide out has finished: now it goes (and the live page returns).
+  const peekGone = useCallback((e: React.TransitionEvent) => {
+    if (e.target === e.currentTarget && e.propertyName === "opacity" && e.currentTarget.classList.contains("is-leaving")) peekEnd();
+  }, [peekEnd]);
+  useEffect(() => {
+    if (!editing) { setAddrStill(undefined); return; }
+    if (!live || !tab) { setAddrStill(null); return; }
+    let on = true;
+    const give = (v: string | null) => { if (on) setAddrStill((cur) => (cur === undefined || v ? v : cur)); };
+    const t = window.setTimeout(() => give(null), 160);
+    void pageStill().then(give).catch(() => give(null));
+    return () => { on = false; window.clearTimeout(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editing]);
+  const peekWrap = (pane: React.ReactNode) =>
+    sideOpen ? pane : (
+      // Everything in the floating pane clicks as it does when docked; its top key docks it.
+      <div
+        className={peekLeaving ? "lb-peek is-leaving" : "lb-peek"}
+        role="presentation"
+        onPointerEnter={() => { window.clearTimeout(peekTimer.current); setPeekLeaving(false); }}
+        onTransitionEnd={peekGone}
+        onPointerLeave={peekCancel}
+        // Going to a tab or a site puts the floating pane away, so the page you picked shows (the
+        // page behind is only a still while it floats). Menus and the rest keep it up.
+        onClick={(e) => { if ((e.target as HTMLElement).closest(".lb-tab, .lb-htile, .lb-mini-go")) peekEnd(); }}
+      >
+        {pane}
+      </div>
+    );
   const openSearch = useCallback(() => {
     searchNewRef.current = false;
     setEditing(false);
-    setSettingsAt(null);
-    setStore(null);
-    setStartOpen(true);
-    focusStartSearch();
+    setPaneSearch(true);
   }, []);
+
+  // Last-used order: the active tab moves to the front whenever it changes (tabOrder.ts).
+  const tabIds = s ? s.tabs.map((t) => t.id).join() : "";
+  useEffect(() => {
+    if (!s) return;
+    recentRef.current = touch(reconcile(recentRef.current, s.tabs), s.activeTab);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s?.activeTab, tabIds]);
+  // The page still behind the palette, the shortcuts list and the cycler.
+  const covered = palette || keysOpen || !!cyc?.shown;
+  useEffect(() => {
+    if (!covered) return setOverStill(null);
+    if (live && tab) void pageStill().then(setOverStill).catch(() => setOverStill(null));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [covered]);
+  const sRef = useRef(s);
+  sRef.current = s;
+  // Most-recent-first Ctrl+Tab: the first press only remembers where it would go; another Tab while
+  // Ctrl is held shows the cycler; letting go of Ctrl switches (the page agent forwards "ctrl-up").
+  const cycleEnd = useCallback((go = true) => {
+    window.clearTimeout(cycTimer.current);
+    const c = cycRef.current;
+    cycRef.current = null;
+    setCyc(null);
+    const id = go ? cyclePick(c) : null;
+    if (id) { setStartOpen(false); setSettingsAt(null); setStore(null); void apply(tabActivate(id)); }
+  }, [apply]);
+  const cycle = useCallback((dir: 1 | -1) => {
+    const st = sRef.current;
+    if (!st) return;
+    const cur = cycRef.current;
+    const next = cur ? cycleStep(cur, dir) : cycleStart(recentTabs(recentRef.current, st.tabs, st.activeSpace, st.activeTab).map((t) => t.id), dir);
+    cycRef.current = next;
+    setCyc(next);
+    window.clearTimeout(cycTimer.current);
+    // A quick press whose Ctrl release never reaches Lens (focus moved away) still switches.
+    if (next && !next.shown) cycTimer.current = window.setTimeout(() => cycleEnd(), 1200);
+  }, [cycleEnd]);
 
   const combo = useCallback(
     (k: string) => {
       switch (k) {
+        case "ctrl+k":
+        case "ctrl+e":
+          setKeysOpen(false);
+          setPalette((p) => !p);
+          break;
+        case "ctrl+/":
+          setPalette(false);
+          setKeysOpen((o) => !o);
+          break;
+        case "ctrl+tab":
+        case "ctrl+shift+tab":
+          cycle(k === "ctrl+tab" ? 1 : -1);
+          break;
+        case "ctrl-up":
+          if (cycRef.current) cycleEnd();
+          break;
         case "ctrl+l":
           openAddress();
           break;
@@ -743,11 +1092,10 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           setStartOpen(false);
           setSettingsAt("privacy");
           break;
-        case "ctrl+tab":
-        case "ctrl+shift+tab":
         case "ctrl+pagedown":
         case "ctrl+pageup": {
-          const next = s ? cycleTab(s, k === "ctrl+tab" || k === "ctrl+pagedown" ? 1 : -1) : null;
+          // Ctrl+PgUp and Ctrl+PgDn keep the row's order; Ctrl+Tab goes by last used (above).
+          const next = s ? cycleTab(s, k === "ctrl+pagedown" ? 1 : -1) : null;
           if (next) { setStartOpen(false); setSettingsAt(null); setStore(null); void apply(tabActivate(next)); }
           break;
         }
@@ -765,6 +1113,10 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           void historyNav("forward").catch(oops("go forward"));
           break;
         case "esc":
+          if (cycRef.current) return cycleEnd(false);
+          // Picked tabs let go first, then reading stops, then the rest.
+          if (picked.ids.length) { setPicked(NO_SELECTION); break; }
+          if (ra.state.status !== "idle") { ra.stop(); break; }
           window.speechSynthesis?.cancel();
           if (magicAsk) setMagicAsk(null);
           else if (reader) setReader(null);
@@ -793,7 +1145,18 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           void apply(reopenClosed());
           break;
         case "ctrl+f":
-          setFind("");
+          finder.open();
+          break;
+        case "f3":
+        case "ctrl+g":
+          finder.step(false);
+          break;
+        case "shift+f3":
+        case "ctrl+shift+g":
+          finder.step(true);
+          break;
+        case "ctrl+p":
+          if (tab && live) void printPage().catch(oops("print this page"));
           break;
         case "ctrl+d":
           void bookmarkToggle().then((on) => flash(on ? "Bookmarked" : "Bookmark removed")).catch(oops("change the bookmark"));
@@ -821,6 +1184,11 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         case "ctrl+shift+x":
           if (tab && splitOf(s, tab.id)) void apply(splitCmd("swap", { tab: tab.id }));
           break;
+        case "ctrl+shift+u":
+          // Read aloud, as in Edge: starts, or pauses and goes on.
+          if (ra.state.status === "idle") void startReadingRef.current();
+          else ra.toggle();
+          break;
         default: {
           const n = /^ctrl\+([1-9])$/.exec(k);
           const id = n && s ? tabAt(s, Number(n[1])) : null;
@@ -828,7 +1196,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         }
       }
     },
-    [tab, apply, aiOn, s, startOpen, nav.loading, zoomTo, reload, reader, magicAsk, openAddress]
+    [tab, apply, aiOn, s, startOpen, nav.loading, zoomTo, reload, reader, magicAsk, openAddress, cycle, cycleEnd, finder, live, picked, ra]
   );
 
   // Magic snip (hold the right button on a page, drag over anything): run the person's choice.
@@ -872,20 +1240,17 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           else flash("Turn on transcripts in Lens Browser's AI settings");
           return;
         case "speak": {
-          const synth = window.speechSynthesis;
-          if (!synth) return flash("Read aloud isn't available here");
-          synth.cancel();
-          const u = new SpeechSynthesisUtterance(plan.text);
-          if (ev.magic.lang) u.lang = ev.magic.lang;
-          synth.speak(u);
-          return flash("Reading aloud. Press Esc in Lens Browser to stop.");
+          // The player in the toolbar takes it: pause, speed and voice, Esc to stop.
+          if (!ra.available) return flash("Read aloud isn't available on this PC");
+          ra.start(textSource(plan.text, ev.magic.lang || navigator.language));
+          return;
         }
         case "page":
         case "none":
           return flash(plan.toast);
       }
     },
-    [aiOn, ai.transcripts, openGlance]
+    [aiOn, ai.transcripts, openGlance, ra]
   );
 
   const runMagic = useCallback(
@@ -916,10 +1281,38 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       if (ev.action === "key") return combo((ev as MenuEvent & { key: string }).key);
       if (isMagicEvent(ev)) return runMagic(ev);
       if (ev.action === "glance") return void openGlance(ev.linkUrl);
+      // Settings › Languages: words saved or known on a page, and page translations (learn.ts).
+      if (isLearnEvent(ev)) {
+        const from = learnTab.current;
+        return void runLearnEvent(ev, {
+          learn: () => pref(settingsRef.current ?? ({} as BrowserSettings), "learn"),
+          // Two requests can arrive in one pass (Save, then I know it): the second must build on the first.
+          save: (learn) => {
+            if (settingsRef.current) settingsRef.current = { ...settingsRef.current, learn };
+            saveRef.current({ learn });
+          },
+          ask: (prompt) => askText(prompt, { reason: "to translate pages" }),
+          reply: (r) => learnSend({ tab: from, reply: r }),
+          flash,
+          now: () => Date.now(),
+          logic: (globalThis as unknown as { LensLearn: LearnDeps["logic"] }).LensLearn,
+        });
+      }
       // The right-click menu's rows that need Lens (pageMenu.ts, docs/plans/context-menu.md).
       if (isPageMenuEvent(ev)) {
         const openTab = (u: string) => void navigate(u, true).then((r) => r.view && setView(r.view)).catch((e) => flash(String(e)));
-        return void runPageMenu(ev, { openTab, flash, shelfAdd, searchUrl: s?.settings.searchUrl });
+        // Open link in split view: a new tab in the background, then beside this one (split.ts).
+        const openSplit = (u: string) => {
+          if (!tab || !s) return openTab(u);
+          const had = new Set(s.tabs.map((t) => t.id));
+          void openBackground(u)
+            .then((v) => {
+              const fresh = v.state.tabs.find((t) => !had.has(t.id));
+              return fresh ? apply(splitCmd("with", { tab: tab.id, other: fresh.id })) : setView(v);
+            })
+            .catch((e) => flash(String(e)));
+        };
+        return void runPageMenu(ev, { openTab, openSplit, showQr: (u, title) => setQr({ url: u, title }), flash, shelfAdd, searchUrl: s?.settings.searchUrl });
       }
       // Site buttons on YouTube, X and Reddit, and the marks' "Download video" (siteActions.ts).
       if (isSiteAction(ev)) {
@@ -959,6 +1352,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         return;
       }
       const sel = ev.selection?.trim();
+      // "Translate page" turns the page itself into your language (Settings › Languages), in place.
+      if (ev.action === "translate" && !sel) return void learnSend({ tab: learnTab.current, act: "translate" }).catch((e) => flash(String(e)));
       if (QUICK[ev.action]) {
         if (!aiOn) return;
         setPanel("ask");
@@ -989,7 +1384,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           return;
       }
     },
-    [combo, openGlance, aiOn, ai.transcripts, runMagic, s?.settings.searchUrl]
+    [combo, openGlance, aiOn, ai.transcripts, runMagic, s, tab, apply]
   );
 
   // Collect Lens right-click choices and shortcuts from the active page. Repeated failures from a
@@ -1029,6 +1424,10 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         e.preventDefault();
         return makeRef.current("doc");
       }
+      if (e.key === "F3" && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        e.preventDefault();
+        return combo(e.shiftKey ? "shift+f3" : "f3");
+      }
       if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === "d" || e.key === "D")) {
         e.preventDefault();
         return combo("alt+d");
@@ -1045,8 +1444,17 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         combo(c);
       }
     };
+    // Letting go of Ctrl ends a Ctrl+Tab run (from the page, the agent sends "ctrl-up").
+    const up = (e: KeyboardEvent) => { if (e.key === "Control" || e.key === "Meta") combo("ctrl-up"); };
+    const away = () => combo("ctrl-up");
     window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", away);
+    return () => {
+      window.removeEventListener("keydown", k);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", away);
+    };
   }, [combo]);
 
   // The first thing searched or gone to always becomes a tab: with no tab open, from the new tab
@@ -1089,41 +1497,189 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     const el = (e.target as Element).closest<HTMLElement>("[data-tab-id], [data-folder-id]");
     if (!el || (e.target as Element).closest("input, textarea")) return;
     e.preventDefault();
-    let target: MenuTarget | null = null;
-    if (el.dataset.tabId) {
-      const t = s.tabs.find((x) => x.id === el.dataset.tabId);
-      const others = s.tabs.filter((x) => x.spaceId === s.activeSpace && !x.archivedMs && !x.pinned && x.id !== t?.id).length;
-      if (t) target = { kind: "tab", tab: t, active: t.id === s.activeTab, others };
-    } else if (el.dataset.folderId) {
-      const f = s.folders.find((x) => x.id === el.dataset.folderId);
-      if (f) target = { kind: "folder", id: f.id, name: f.name };
-    }
+    const target = el.dataset.tabId ? tabMenuTarget(el.dataset.tabId) : el.dataset.folderId ? folderMenuTarget(el.dataset.folderId) : null;
     if (!target) return;
+    // A right-click outside the picked tabs lets them go, like Chrome.
+    if (target.kind === "tab" && picked.ids.length) unpick();
     const page = pageRef.current?.getBoundingClientRect();
-    const cover = !!page && e.clientX + 240 > page.left && e.clientY + 340 > page.top;
+    // The menu is tall now: it covers the page whenever it reaches across into it.
+    const cover = !!page && e.clientX + 256 > page.left;
     setCtx({ at: { x: e.clientX, y: e.clientY }, target, cover });
   };
-  const menuPick = (a: MenuAction) => {
+  /** The tab menu for `id`: the picked tabs' menu when it's one of several picked. */
+  function tabMenuTarget(id: string): MenuTarget | null {
+    if (!s) return null;
+    const t = s.tabs.find((x) => x.id === id);
+    if (!t) return null;
+    const spaceTabs = s.tabs.filter((x) => x.spaceId === t.spaceId && !x.archivedMs);
+    const spaces = s.spaces.filter((x) => x.id !== t.spaceId).map((x) => ({ id: x.id, name: spaceLabel(x.name) }));
+    const folders = s.folders.filter((f) => f.spaceId === t.spaceId).map((f) => ({ id: f.id, name: f.name }));
+    const taken = s.folders.map((f) => f.name);
+    if (isMulti(picked) && picked.ids.includes(id)) {
+      const tabs = inSpaceOrder(spaceTabs, picked.ids);
+      return { kind: "tabs", tabs, active: s.activeTab, spaces, folders, saveName: savedFolderName(tabs, taken) };
+    }
+    const others = spaceTabs.filter((x) => !x.pinned && x.id !== id).length;
+    return {
+      kind: "tab", tab: t, active: t.id === s.activeTab, others,
+      below: tabsBelow(s, id).length,
+      spaces, folders,
+      partners: splitPartners(s, id).map((x) => ({ id: x.id, name: tabLabel(x) })),
+      reloadEvery: reloadTimers[id]?.every ?? 0,
+      bookmarked: s.bookmarks.some((b) => b.url === t.url),
+      canRead: t.id === s.activeTab && ra.available,
+      spaceTabs: spaceTabs.length,
+      saveName: savedFolderName(spaceTabs, taken),
+    };
+  }
+  function folderMenuTarget(id: string): MenuTarget | null {
+    const f = s?.folders.find((x) => x.id === id);
+    return f && s ? { kind: "folder", id: f.id, name: f.name, saved: savedIn(s, f.id).length } : null;
+  }
+  // Parity: a tab menu already open.
+  useEffect(() => {
+    const m = initial?.menu;
+    const target = m ? tabMenuTarget(m.tab) : null;
+    if (m && target) setCtx({ at: m.at, target, cover: false });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** "Save as a folder and close": one step, with Undo on the toast. */
+  const saveAsFolder = async (ids: string[], name: string) => {
+    unpick();
+    if (!live) return;
+    try {
+      const r = await tabsSaveFolder(ids, name.trim() || "Saved tabs");
+      setView(r.view);
+      const called = r.view.state.folders.find((f) => f.id === r.folder)?.name ?? name;
+      const undo = () => void folderReopen(r.folder).then(() => apply(folderRemove(r.folder))).catch(oops("bring those tabs back"));
+      toastBus.show(`${r.saved} ${r.saved === 1 ? "tab" : "tabs"} saved to “${called}”.`, { kind: "info", action: { label: "Undo", onClick: undo } });
+    } catch (e) {
+      flash(String(e));
+    }
+  };
+  const menuPick = (a: MenuAction, value?: string) => {
     const t = ctx?.target;
     if (!t || !s) return;
-    if (t.kind === "folder") { if (a === "ungroup") void apply(folderRemove(t.id)); return; }
-    const id = t.tab.id;
+    if (t.kind === "folder") {
+      if (a === "ungroup") void apply(folderRemove(t.id));
+      if (a === "reopen-folder") void apply(folderReopen(t.id));
+      return;
+    }
+    const ids = t.kind === "tabs" ? t.tabs.map((x) => x.id) : [t.tab.id];
+    const one = t.kind === "tab" ? t.tab : null;
+    const n = ids.length;
+    const each = (f: (id: string) => Promise<BrowserView>, which = ids) => void (async () => { for (const x of which) await apply(f(x)); })();
     switch (a) {
-      case "duplicate": return void apply(tabDuplicate(id));
-      case "pin": case "unpin": return void apply(tabPin(id, a === "pin"));
-      case "mute": case "unmute": return void apply(tabMute(id, a === "mute"));
-      case "sleep": return void apply(tabSleep(id));
-      case "copy": return void navigator.clipboard.writeText(t.tab.url).then(() => flash("Link copied")).catch(oops("copy the link"));
+      case "duplicate": return one ? void apply(tabDuplicate(one.id)) : undefined;
+      case "pin": case "unpin": return each((x) => tabPin(x, a === "pin"));
+      case "mute": case "unmute": return each((x) => tabMute(x, a === "mute"));
+      case "sleep": return each(tabSleep, ids.filter((x) => x !== s.activeTab));
+      case "copy": return one ? void navigator.clipboard.writeText(one.url).then(() => flash("Link copied")).catch(oops("copy the link")) : undefined;
       case "reopen": return void apply(reopenClosed());
-      case "close": return void apply(tabClose(id));
-      case "close-others": {
-        const ids = s.tabs.filter((x) => x.spaceId === s.activeSpace && !x.archivedMs && !x.pinned && x.id !== id).map((x) => x.id);
-        return void (async () => { for (const x of ids) await apply(tabClose(x)); })();
+      case "close": unpick(); return each(tabClose);
+      case "close-others": return each(tabClose, s.tabs.filter((x) => x.spaceId === s.activeSpace && !x.archivedMs && !x.pinned && x.id !== one?.id).map((x) => x.id));
+      case "close-below": return one ? each(tabClose, tabsBelow(s, one.id)) : undefined;
+      case "rename": return one ? void apply(tabRename(one.id, value?.trim() || null)) : undefined;
+      case "reload":
+        if (!one) return;
+        if (one.id === s.activeTab) return reload();
+        return void tabReload(one.id).then((ok) => { if (!ok) flash("That tab is asleep. It loads fresh when you open it."); }).catch(oops("reload that tab"));
+      case "new-below":
+        // The new tab page opens; whatever you go to from it lands right below this tab.
+        if (!one) return;
+        setStartOpen(false); setSettingsAt(null); setStore(null);
+        return void apply(tabActivate(one.id)).then(() => combo("ctrl+t"));
+      case "volume": return one ? void apply(tabVolume(one.id, clampVolume(value))) : undefined;
+      case "reload-every": {
+        if (!one) return;
+        const min = Number(value) || 0;
+        setReloadTimers((r) => setReloadEvery(r, one.id, min, Date.now()));
+        return flash(min ? `Reloads every ${min === 60 ? "hour" : `${min} minutes`} while Lens Browser is open` : "Stopped reloading this tab");
       }
+      case "read-aloud": return one ? void startReading(one.id) : undefined;
+      case "to-space": {
+        if (!value) return;
+        unpick();
+        const name = spaceLabel(s.spaces.find((x) => x.id === value)?.name);
+        return void apply(tabsToSpace(ids, value)).then(() => flash(`Moved ${n} ${n === 1 ? "tab" : "tabs"} to ${name}`));
+      }
+      case "to-folder":
+        return void (async () => {
+          let folder = value ?? null;
+          if (folder === NEW_FOLDER) {
+            const before = new Set(s.folders.map((f) => f.id));
+            const v = await folderAdd(s.activeSpace, "New folder").catch((e) => { flash(String(e)); return null; });
+            if (!v) return;
+            setView(v);
+            viewRef.current = v;
+            folder = v.state.folders.find((f) => !before.has(f.id))?.id ?? null;
+          }
+          if (folder) await moveAll(ids, null, folder);
+          unpick();
+        })();
+      case "split-with": {
+        const pair = one ? [one.id, value] : ids.length === 2 ? ids : null;
+        if (!pair?.[0] || !pair[1]) return;
+        unpick();
+        return void apply(splitCmd("with", { tab: pair[0], other: pair[1] }));
+      }
+      case "bookmark": {
+        const mark = one && s.bookmarks.find((b) => b.url === one.url);
+        if (mark) return void apply(bookmarkRemove(mark.id)).then(() => flash("Bookmark removed"));
+        return void tabsBookmark(ids).then((added) => { flash(added ? `Bookmarked ${added} ${added === 1 ? "page" : "pages"}` : "Already bookmarked"); return browserState().then(setView); }).catch(oops("bookmark those tabs"));
+      }
+      case "save-folder": return void saveAsFolder(ids, value ?? "");
+      case "save-space": return void saveAsFolder(spaceTabIds(s), value ?? "");
     }
   };
 
   if (!view || !s) return <div className="lb-root lb-loading" />;
+  const closeLauncher = () => setLauncher(null);
+  const launchList = launcherItems({ ai: aiOn, hasTab: !!tab, store: true, split: !!(tab && splitOf(s, tab.id)), apps: launchApps(s, installedApps ?? []) });
+  const openLauncher = (el: HTMLElement) => {
+    const r = el.getBoundingClientRect();
+    // About 37 px a row, 9 px a group line, 20 for the "Your apps" heading, 14 of padding.
+    const groups = new Set(launchList.map((i) => i.group)).size;
+    const h = launchList.length * 37 + (groups - 1) * 9 + (launchList.some((i) => i.id === "app") ? 20 : 0) + 14;
+    setLauncher(launcherAt(r, window.innerWidth, window.innerHeight, 260, Math.min(h, window.innerHeight - 16)));
+    if (installedApps === null) {
+      // Loaded on demand so the store's catalogue stays out of the browser's first paint.
+      void import("../apps/api")
+        .then(async (api) => installedLaunchApps(await api.lensInstalled(), await api.loadCatalog()))
+        .then(setInstalledApps)
+        .catch(quiet);
+    }
+  };
+  const pickLaunch = (it: LaunchItem) => {
+    setLauncher(null);
+    switch (it.id) {
+      case "tab": return combo("ctrl+t");
+      case "chat":
+        setPanel(null);
+        setChatView(newChatId());
+        window.setTimeout(() => rootRef.current?.querySelector<HTMLInputElement>(".lb-chatview .lb-chat-slot:not(.is-away) .lb-compose input")?.focus(), 60);
+        return;
+      case "paste":
+        return void navigator.clipboard.readText().then((t) => {
+          const v = t.trim();
+          if (v) void go(v, true);
+          else flash("Copy a link first");
+        }).catch(oops("read what you copied"));
+      case "reopen": return void apply(reopenClosed());
+      case "note": setChatView(null); setPanel("notes"); return;
+      case "split": return combo("ctrl+shift+s");
+      case "reader": return void toggleReader();
+      case "folder": return void apply(folderAdd(s.activeSpace, "New folder"));
+      case "space": return void apply(spaceAdd(`Space ${s.spaces.length + 1}`));
+      case "app":
+        if (it.appId && it.window) return void import("../apps/api").then((api) => api.openApp(it.appId!)).catch(oops("open the app"));
+        if (it.tabId) { setStartOpen(false); setSettingsAt(null); setStore(null); return void apply(tabActivate(it.tabId)); }
+        return void (it.url ? go(it.url, true) : undefined);
+      case "find": return combo("ctrl+shift+a");
+      case "store": setChatView(null); setPanel(null); setSettingsAt(null); setStore("overview"); return;
+    }
+  };
+
   const kind = classifyAddress(omni.value);
   const showKind = kind && (kind.kind !== "ask" || (aiOn && ai.askInAddressBar)) ? kind : kind?.kind === "ask" ? { kind: "search" as const, value: kind.value } : kind;
   const active = omni.active;
@@ -1131,18 +1687,35 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // Finished since the Downloads list was last opened: the foot shows its key only for these.
   const unseenDone = downloads.filter((d) => d.state !== "downloading" && d.startedMs > dlSeen).length;
   const zoomPct = Math.round((tab?.zoom ?? 1) * 100);
-  const findStep = (back: boolean) => find && void findInPage(find, back).then(setFindInfo).catch(oops("search the page"));
   // The new tab page is up: the address bar is empty, like Chrome's, not the hidden tab's address.
   const blankAddr = showStart && !inSettings && !store;
   const crumbs = blankAddr ? [] : breadcrumb(url);
+  // The site-settings mixer shows only when it has something to say for this page: a choice you
+  // made for the site, a request waiting, or the panel open (2026-12-05, Campton).
+  const siteMatters = siteOpen || Object.keys(s.sitePermissions?.[origin] ?? {}).length > 0 || asks.some((a) => a.origin === origin);
   const zoom = tab?.zoom ?? 1;
+  // What the command palette's picks need from the frame (CommandPalette.tsx performOutcome).
+  const lastUsed = recentRef.current.find((id) => id !== s.activeTab) ?? null;
+  const paletteDeps = {
+    apply,
+    combo,
+    flash,
+    leave: () => { setStartOpen(false); setSettingsAt(null); setStore(null); setEditing(false); },
+    go: (text: string, newTab: boolean) => void go(text, newTab),
+    openSettings: (pane: PaneId) => openSettings(pane),
+    openPanel: (p: "bookmarks" | "notes") => setPanel(p),
+    toggleReader: () => void toggleReader(),
+    toggleSidebar: () => setSideOpen((o) => !o),
+    openShortcuts: () => setKeysOpen(true),
+    activeTab: s.activeTab ?? null,
+  };
   const pagePanels = PAGE_PANELS.filter(([id]) => (id === "transcript" ? aiOn && ai.transcripts : true));
   const panelTabs = pagePanels;
   // Tab position and style decide the top chrome (tabModes.ts); the page's rectangle follows.
   const tabStyle = validStyle(appearance.tabStyle);
   // The thin row under the address bar shows with the left pane too, unless turned off.
   const tabRow = !horizontal && appearance.tabRow !== false;
-  const geo = geometry(horizontal ? "horizontal" : "vertical", tabStyle, appearance.density, tabRow);
+  const geo = geometry(horizontal ? "horizontal" : "vertical", tabStyle, appearance.density, tabRow, appearance.tabRowAbove === true);
   const schemeVars = appearance.scheme === "auto" ? {} : SCHEME_TOKENS[appearance.scheme];
   const rootStyle = {
     ...schemeVars,
@@ -1150,15 +1723,28 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     // The browser's own accent and scheme feed the accent tokens; never the raw --lens-accent.
     ...accentVars,
     ...(TYPEFACES[appearance.typeface] ? { "--lens-font": TYPEFACES[appearance.typeface] } : {}),
-    "--lb-side": `${sidePrefs.mode === "stack" ? 56 : sidePrefs.width}px`,
+    "--lb-side": `${sidePrefs.mode === "stack" ? 56 : liveSide ?? sidePrefs.width}px`,
     ...cssVars(geo),
+    ...frameVars(lay),
+    ...lookVars(look),
   } as React.CSSProperties;
+  // The address, keys and window buttons at the top of the left pane (no top row while it's open).
+  const inPane = addressInPane(appearance, { sideOpen, horizontal, stack: sidePrefs.mode === "stack" });
   // The window frame: Lens's traffic lights at the start of whichever row owns the top-left corner.
-  const host = buttonsHost({ frame: frameOf(appearance), sideOpen, horizontal, sideMode: sidePrefs.mode, side: sidePrefs.side, firstRow: geo.rows[0] });
+  const host = buttonsHost({ frame: frameOf(appearance), sideOpen, horizontal, sideMode: sidePrefs.mode, side: sidePrefs.side, firstRow: geo.rows[0], paneTop: inPane });
   const winButtons = <WindowButtons styleVariant={config?.windowControls?.style} order={config?.windowControls?.order} />;
   const corner = (where: typeof host) => (host === where ? winButtons : null);
   const sleeping = s.tabs.filter((t) => t.life === "sleeping" && !t.archivedMs).length;
-  const audible = s.tabs.find((t) => t.audible && t.spaceId === s.activeSpace && t.id !== s.activeTab);
+  // Now playing in the pane: any other tab making sound (a YouTube video, music), this space's first.
+  const playing = s.tabs.filter((t) => t.audible && t.id !== s.activeTab);
+  const you = youOf(account);
+  // Never a tab from a locked space: its title would show in the pane.
+  const audible = playing.find((t) => t.spaceId === s.activeSpace) ?? playing.find((t) => !s.spaces.find((sp) => sp.id === t.spaceId)?.locked);
+  // What the toolbar's picture-in-picture key pops out: this page's playing video first, else the
+  // tab that's playing (unless it's already in the mini player). Nothing playing: no key.
+  const pipFrom: { id?: string; title: string } | null = tab && !showStart && nav.videoPlaying
+    ? { title: "" }
+    : audible && view?.pip !== audible.id && !audible.muted ? { id: audible.id, title: audible.title || hostOf(audible.url) } : null;
 
   // The address box: in the toolbar, or (merged tabs) in place of the open tab.
   const addressBox = (
@@ -1168,7 +1754,19 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           <Search size={14} className="lb-dim" />
           <input
             {...omni.inputProps}
-            onBlur={() => window.setTimeout(() => { searchNewRef.current = false; setEditing(false); }, 120)}
+            onKeyDown={(e) => { if (!pasteAndGoKey(e, (t) => void go(t))) omni.inputProps.onKeyDown?.(e); }}
+            onContextMenu={(e) =>
+              openAddressMenu(e, {
+                go: (t) => void go(t),
+                onOpen: (on) => {
+                  addrMenuRef.current = on;
+                  setAddrMenu(on);
+                  // Closed by a click elsewhere: stop editing, as a blur would have.
+                  if (!on) window.setTimeout(() => { if (!addrMenuRef.current && document.activeElement !== addrRef.current) { searchNewRef.current = false; setEditing(false); } }, 150);
+                },
+              })
+            }
+            onBlur={() => window.setTimeout(() => { if (addrMenuRef.current) return; searchNewRef.current = false; setEditing(false); }, 120)}
             placeholder={aiOn && ai.askInAddressBar ? "Search, enter an address, or start with ask" : "Search or enter an address"}
             aria-label="Address"
             aria-controls="lb-suggest"
@@ -1191,7 +1789,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           </span>
         </button>
       )}
-      {!editing && tab && origin && !blankAddr ? (
+      {!editing && tab && origin && !blankAddr && siteMatters ? (
         <button data-weight="medium" className={`lb-icon-btn sm${siteOpen ? " is-on" : ""}`} aria-label={`Site permissions for ${hostOf(url)}`} aria-expanded={siteOpen} onClick={() => setSiteOpen((o) => !o)}>
           <SlidersHorizontal size={13} />
         </button>
@@ -1207,13 +1805,80 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           }}
         />
       ) : null}
-      {!editing && tab && !blankAddr ? (
+      {!editing && tab && !blankAddr && signins.length ? (
+        <button
+          data-weight="medium"
+          className={`lb-icon-btn sm lb-key-btn${panel === "signins" ? " is-on" : ""}`}
+          aria-label={signins.length === 1 ? `Sign in as ${signins[0] || "your saved account"}` : `Sign in: ${signins.length} saved accounts`}
+          onClick={() => (signins.length === 1 ? signIn(signins[0]) : setPanel(panel === "signins" ? null : "signins"))}
+        >
+          <KeyRound size={14} />
+        </button>
+      ) : null}
+      {!editing && tab && !blankAddr && lay.showBookmark ? (
         <button data-weight="medium" className={`lb-icon-btn sm${view.bookmarked ? " is-on" : ""}`} aria-label={view.bookmarked ? "Remove bookmark" : "Bookmark"} onClick={() => combo("ctrl+d")}>
           <Star size={14} fill={view.bookmarked ? "currentColor" : "none"} />
         </button>
       ) : null}
       <SuggestList omni={omni} id="lb-suggest" />
     </div>
+  );
+
+  // Back, forward and reload, each one its own switch (Make it yours › Layout › Advanced).
+  const navKeys = (
+    <>
+      {lay.showBack ? <button data-weight="medium" className="lb-icon-btn" aria-label="Back" disabled={!nav.canBack} onClick={() => combo("alt+left")}><ArrowLeft size={16} /></button> : null}
+      {lay.showForward ? <button data-weight="medium" className="lb-icon-btn" aria-label="Forward" disabled={!nav.canForward} onClick={() => combo("alt+right")}><ArrowRight size={16} /></button> : null}
+      {!lay.showReload ? null : nav.loading ? (
+        <button data-weight="medium" className="lb-icon-btn" aria-label="Stop loading" onClick={() => combo("esc")}><X size={15} /></button>
+      ) : (
+        <button data-weight="medium" className="lb-icon-btn" aria-label="Reload" disabled={!tab} onClick={reload}><RotateCw size={15} /></button>
+      )}
+    </>
+  );
+  // Zoom, downloads, split, reader, picture in picture and approvals: only while they apply.
+  const extras = (
+    <>
+      {Math.abs(zoom - 1) > 0.01 ? (
+        <span className="lb-zoom" role="group" aria-label="Zoom">
+          <button data-weight="medium" className="lb-icon-btn sm" aria-label="Zoom out" onClick={() => zoomTo(zoomStep(zoom, -1))}><Minus size={12} /></button>
+          <button data-weight="medium" className="lb-zoom-val lb-mono" aria-label={`Zoom ${zoomPct}%. Reset to 100%`} onClick={() => zoomTo(1)}>{zoomPct}%</button>
+          <button data-weight="medium" className="lb-icon-btn sm" aria-label="Zoom in" onClick={() => zoomTo(zoomStep(zoom, 1))}><Plus size={12} /></button>
+        </span>
+      ) : null}
+      <ReadAloudBar ra={ra} />
+      {downloads.length ? (
+        <button data-weight="medium" className={`lb-icon-btn lb-tray${panel === "downloads" ? " is-on" : ""}`} aria-label={running ? `Downloads: ${running} running` : "Downloads"} onClick={() => setPanel(panel === "downloads" ? null : "downloads")}>
+          <Download size={15} />
+          {running ? <span className="lb-tray-n" aria-hidden>{running}</span> : null}
+        </button>
+      ) : null}
+      {tab && shownSplit ? (
+        <SplitPill
+          split={shownSplit}
+          tabs={s.tabs}
+          active={tab.id}
+          onActivate={(id) => void apply(tabActivate(id))}
+          onSwap={() => void apply(splitCmd("swap", { tab: tab.id }))}
+          onClose={() => void apply(splitCmd("close", { tab: tab.id }))}
+        />
+      ) : null}
+      {tab && !showStart && lay.showReader ? (
+        <button data-weight="medium" className={`lb-icon-btn${reader ? " is-on" : ""}`} aria-label={reader ? "Close reader view" : "Reader view"} aria-pressed={!!reader} onClick={() => void toggleReader()}>
+          <BookOpen size={15} />
+        </button>
+      ) : null}
+      {/* Only while something is really playing (2026-12-06, Campton): a video on this page, or
+          another tab playing, which it pops out without leaving the page you're on. */}
+      {pipFrom ? (
+        <button data-weight="medium" className="lb-icon-btn" aria-label={pipFrom.id ? `Pop out the video playing in ${pipFrom.title}` : "Pop out the video"} onClick={() => void pip(pipFrom.id).then((ok) => { if (!ok) flash(pipFrom.id ? "No video to pop out in that tab" : "This video can't pop out"); }).catch(oops("start picture in picture"))}><PictureInPicture2 size={15} /></button>
+      ) : null}
+      {aiOn && awaiting ? (
+        <button data-weight="medium" className="lb-approve-pill" onClick={() => { setPanel(null); openChat(Object.entries(awaitingBy).find(([, n]) => n > 0)?.[0]); }}>
+          <Sparkles size={12} /> Approve {awaiting} action{awaiting > 1 ? "s" : ""} <Key k="Ctrl+Shift+L" />
+        </button>
+      ) : null}
+    </>
   );
 
   const strip = horizontal || tabRow ? (
@@ -1223,12 +1888,15 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       style={horizontal ? tabStyle : "dynamic"}
       withPane={!horizontal && sideOpen}
       fresh={showStart && !inSettings && !store}
-      onDrop={(id, before) => { const d = dropIndex(s, before, null, id); void apply(tabMove(id, d.index, d.folder)); }}
+      onDrop={(id, before) => void moveAll(dragged(id, before), before, null)}
+      picked={picked.ids}
+      onPick={onPick}
       addressSlot={geo.merged ? addressBox : undefined}
       ai={aiOn}
-      onActivate={(id) => { setStartOpen(false); setSettingsAt(null); setStore(null); void apply(tabActivate(id)); }}
+      onActivate={(id) => { unpick(); setStartOpen(false); setSettingsAt(null); setStore(null); void apply(tabActivate(id)); }}
       onClose={(id) => void apply(tabClose(id))}
       onNewTab={() => combo("ctrl+t")}
+      onNewHold={openLauncher}
       onSpace={(id) => void apply(spaceSwitch(id))}
       onPopover={setStripPop}
       onDragTab={setDragTab}
@@ -1261,6 +1929,34 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           />
         </div>
       ) : null}
+      {shown === "signins" ? (
+        <div className="lb-panel-body lb-signins">
+          <p className="lb-dim">Saved sign-ins for {hostOf(url) || "this site"}. Pick one and Lens fills it in; nothing is sent.</p>
+          <ul className="lb-signin-list">
+            {signins.map((u) => (
+              <li key={u} className="lb-signin-row">
+                <button data-weight="medium" className="lb-signin" onClick={() => { signIn(u); setPanel(null); }}>
+                  <KeyRound size={14} aria-hidden />
+                  <span>{u || "No username"}</span>
+                </button>
+                {forget === u ? (
+                  <button
+                    data-weight="medium"
+                    className="lb-btn lb-signin-forget"
+                    onClick={() => { setForget(null); if (live) void passwordsRemove(u).then(() => passwordsFor()).then((n) => { setSignins(n); flash(`Lens forgot ${u || "that sign-in"}`); if (!n.length) setPanel(null); }).catch(oops("forget that sign-in")); }}
+                  >
+                    Forget
+                  </button>
+                ) : (
+                  <button data-weight="light" className="lb-icon-btn sm" aria-label={`Forget ${u || "this sign-in"}`} onClick={() => setForget(u)}>
+                    <X size={13} />
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {shown === "downloads" ? (
         <div className="lb-panel-body">
           <DownloadsPanel items={downloads} live={live} now={initial?.now} onChange={setDownloads} onRetry={(u) => void go(u, true)} onError={flash} />
@@ -1282,7 +1978,12 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       ) : null}
     </>
   ) : null;
-  const panelHead = (
+  const panelHead = shown === "signins" ? (
+    <div className="lb-panel-head">
+      <span className="lb-panel-title"><KeyRound size={13} aria-hidden /> Sign in</span>
+      <button data-weight="medium" className="lb-icon-btn sm lb-push" aria-label="Close sign-ins" onClick={() => setPanel(null)}><X size={13} /></button>
+    </div>
+  ) : (
     <div className={`lb-panel-head${panelTabs.length > 4 ? " is-tight" : ""}`} role="tablist" aria-label="Library">
       {panelTabs.map(([id, label, Icon]) => (
         <button data-weight="light" key={id} role="tab" aria-selected={shown === id} aria-label={label} className={`lb-ptab${shown === id ? " is-on" : ""}`} onClick={() => setPanel(id)}>
@@ -1360,16 +2061,37 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     <div
       ref={rootRef}
       data-guide-id="browser"
-      className={`lb-root${sideOpen && !horizontal ? "" : " no-side"} lb-${appearance.density}${appearance.scheme === "auto" ? "" : ` lb-scheme-${appearance.scheme}`}${sidePrefs.side === "right" ? " lb-side-right" : ""}${sidePrefs.mode === "stack" ? " lb-side-stack" : ""}${appearance.tabTint ? " lb-tint" : ""}`}
+      className={`lb-root${sideOpen && !horizontal ? "" : " no-side"} lb-${appearance.density}${appearance.scheme === "auto" ? "" : ` lb-scheme-${appearance.scheme}`}${sidePrefs.side === "right" ? " lb-side-right" : ""}${sidePrefs.mode === "stack" ? " lb-side-stack" : ""}${appearance.tabTint ? " lb-tint" : ""}${frame ? " lb-framed" : ""}${lookClasses(look)}${inPane ? " lb-pane-top" : ""}`}
       style={rootStyle}
       data-lb-scheme={appearance.scheme}
       onContextMenu={openMenu}
     >
       <HoverTips root={rootRef} />
       {ctx ? <TabMenu at={ctx.at} target={ctx.target} onPick={menuPick} onClose={() => setCtx(null)} /> : null}
-      {sideOpen && !horizontal ? (
+      {(sideOpen || peek) && !horizontal ? peekWrap(
         <Sidebar
+          peeking={!sideOpen}
+          onKeepOpen={() => { peekEnd(); setSideOpen(true); }}
           corner={corner("side")}
+          grip={sideOpen && sidePrefs.mode === "full" ? (
+            <PaneGrip
+              label="Pane width"
+              width={liveSide ?? sidePrefs.width}
+              range={SIDEBAR_WIDTH}
+              edge={sidePrefs.side === "right" ? "left" : "right"}
+              onLive={setLiveSide}
+              onDone={(width) => { setLiveSide(null); saveSettings({ appearance: { ...appearance, sidebar: { ...sidePrefs, width } } }); }}
+              onReset={() => { setLiveSide(null); saveSettings({ appearance: { ...appearance, sidebar: { ...sidePrefs, width: DEFAULT_SIDEBAR.width } } }); }}
+            />
+          ) : undefined}
+          paneTop={inPane ? { keys: navKeys, address: addressBox, tools: extras, loading: nav.loading, lightsStart: lay.lights === "start" && sidePrefs.side !== "right" } : undefined}
+          newMenu={lay.newMenu}
+          showTiles={lay.showTiles}
+          showFoot={lay.showFoot}
+          badge={lay.badge}
+          badgeLabel={lay.badgeLabel}
+          onNewHold={openLauncher}
+          you={you}
           view={view}
           chats={aiOn ? chats : []}
           activeChat={inChat ? chatView : null}
@@ -1377,11 +2099,39 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           sleeping={sleeping}
           media={audible ? { id: audible.id, title: audible.title || hostOf(audible.url), url: audible.url, muted: audible.muted } : null}
           onSearch={openSearch}
+          searchBox={paneSearch ? (
+            <div
+              className="lb-hsearch-live"
+              onKeyDown={(e) => { if (e.key === "Escape") setPaneSearch(false); }}
+              onBlur={(e) => { const box = e.currentTarget; window.setTimeout(() => { if (!box.contains(document.activeElement)) setPaneSearch(false); }, 150); }}
+            >
+              <SearchBox
+                className="lb-hsearch lb-hsearch-form"
+                listId="lb-pane-suggest"
+                listClass="lb-suggest-pane"
+                placeholder="Search anything"
+                autoFocus
+                known={pref(s.settings, "suggestions")}
+                tabs={spaceTabs}
+                bookmarks={s.bookmarks}
+                activeTab={s.activeTab}
+                ask={aiOn && ai.askInAddressBar}
+                live={live}
+                engineOn={!!s.settings.searchSuggest}
+                onGo={(q) => { setPaneSearch(false); void go(q, true); }}
+                onSwitch={(id) => { setPaneSearch(false); setStartOpen(false); setSettingsAt(null); setStore(null); void apply(tabActivate(id)); }}
+                onCopied={(text) => flash(`Copied ${text}`)}
+              />
+            </div>
+          ) : undefined}
           onSpace={(id) => void apply(spaceSwitch(id))}
           onNewSpace={() => void apply(spaceAdd(`Space ${s.spaces.length + 1}`))}
           onNewTab={() => combo("ctrl+t")}
           onNewFolder={() => void apply(folderAdd(s.activeSpace, "New folder"))}
-          onActivate={(id) => { setChatView(null); setStore(null); setSettingsAt(null); setStartOpen(false); void apply(tabActivate(id)); }}
+          onActivate={(id) => { unpick(); setChatView(null); setStore(null); setSettingsAt(null); setStartOpen(false); void apply(tabActivate(id)); }}
+          picked={picked.ids}
+          onPick={onPick}
+          onReopenFolder={(id) => void apply(folderReopen(id))}
           onClose={(id) => void apply(tabClose(id))}
           onMute={(id, on) => void apply(tabMute(id, on))}
           onPin={(id, on) => void apply(tabPin(id, on))}
@@ -1389,8 +2139,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           loading={nav.loading}
           onToggleFolder={(id) => void apply(folderToggle(id))}
           onDrop={(id, before, folder) => {
-            const d = dropIndex(s, before, folder, id);
-            void apply(tabMove(id, d.index, d.folder));
+            void moveAll(dragged(id, before), before, folder);
           }}
           onOpenUrl={(u, bg) => {
             if (bg) return void apply(openBackground(u));
@@ -1440,96 +2189,34 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         />
       ) : null}
 
-      <main className="lb-main">
-        {horizontal && geo.rows[0] === "strip" ? strip : null}
+      {/* Framed, the gap around the page drags the window like the top row does. */}
+      <main className="lb-main" data-tauri-drag-region={frame ? true : undefined}>
+        {(horizontal || tabRow) && geo.rows[0] === "strip" ? strip : null}
+        {inPane ? null : (
         <header className={`lb-top lb-top-${geo.mode}`} data-tauri-drag-region>
           {sideOpen && !horizontal ? null : (
-            <button data-weight="medium" className="lb-icon-btn" aria-label="Show sidebar" onClick={() => { setSideOpen(true); if (horizontal) saveSettings({ appearance: { ...appearance, tabsLayout: "vertical" } }); }}>
+            <button data-weight="medium" className="lb-icon-btn" aria-label="Show sidebar" onPointerEnter={() => { if (!horizontal) peekSoon(); }} onPointerLeave={peekCancel} onClick={() => { peekEnd(); setSideOpen(true); if (horizontal) saveSettings({ appearance: { ...appearance, tabsLayout: "vertical" } }); }}>
               <PanelLeft size={16} />
             </button>
           )}
-          <button data-weight="medium" className="lb-icon-btn" aria-label="Back" disabled={!nav.canBack} onClick={() => combo("alt+left")}><ArrowLeft size={16} /></button>
-          <button data-weight="medium" className="lb-icon-btn" aria-label="Forward" disabled={!nav.canForward} onClick={() => combo("alt+right")}><ArrowRight size={16} /></button>
-          {nav.loading ? (
-            <button data-weight="medium" className="lb-icon-btn" aria-label="Stop loading" onClick={() => combo("esc")}><X size={15} /></button>
-          ) : (
-            <button data-weight="medium" className="lb-icon-btn" aria-label="Reload" disabled={!tab} onClick={reload}><RotateCw size={15} /></button>
-          )}
+          {navKeys}
 
           {geo.merged ? null : addressBox}
           {geo.inline ? strip : null}
 
-          {Math.abs(zoom - 1) > 0.01 ? (
-            <span className="lb-zoom" role="group" aria-label="Zoom">
-              <button data-weight="medium" className="lb-icon-btn sm" aria-label="Zoom out" onClick={() => zoomTo(zoomStep(zoom, -1))}><Minus size={12} /></button>
-              <button data-weight="medium" className="lb-zoom-val lb-mono" aria-label={`Zoom ${zoomPct}%. Reset to 100%`} onClick={() => zoomTo(1)}>{zoomPct}%</button>
-              <button data-weight="medium" className="lb-icon-btn sm" aria-label="Zoom in" onClick={() => zoomTo(zoomStep(zoom, 1))}><Plus size={12} /></button>
-            </span>
-          ) : null}
-          {downloads.length ? (
-            <button data-weight="medium" className={`lb-icon-btn lb-tray${panel === "downloads" ? " is-on" : ""}`} aria-label={running ? `Downloads: ${running} running` : "Downloads"} onClick={() => setPanel(panel === "downloads" ? null : "downloads")}>
-              <Download size={15} />
-              {running ? <span className="lb-tray-n" aria-hidden>{running}</span> : null}
-            </button>
-          ) : null}
-          {tab && shownSplit ? (
-            <SplitPill
-              split={shownSplit}
-              tabs={s.tabs}
-              active={tab.id}
-              onActivate={(id) => void apply(tabActivate(id))}
-              onSwap={() => void apply(splitCmd("swap", { tab: tab.id }))}
-              onClose={() => void apply(splitCmd("close", { tab: tab.id }))}
-            />
-          ) : null}
-          {tab && !showStart ? (
-            <button data-weight="medium" className={`lb-icon-btn${reader ? " is-on" : ""}`} aria-label={reader ? "Close reader view" : "Reader view"} aria-pressed={!!reader} onClick={() => void toggleReader()}>
-              <BookOpen size={15} />
-            </button>
-          ) : null}
-          <button data-weight="medium" className="lb-icon-btn" aria-label={live && !nav.hasVideo ? "Picture in picture (no video on this page)" : "Picture in picture"} disabled={live && !nav.hasVideo} onClick={() => void pip().then((ok) => { if (!ok) flash("This page doesn't allow picture in picture"); }).catch(oops("start picture in picture"))}><PictureInPicture2 size={15} /></button>
-          {aiOn && awaiting ? (
-            <button data-weight="medium" className="lb-approve-pill" onClick={() => { setPanel(null); openChat(Object.entries(awaitingBy).find(([, n]) => n > 0)?.[0]); }}>
-              <Sparkles size={12} /> Approve {awaiting} action{awaiting > 1 ? "s" : ""} <Key k="Ctrl J" />
-            </button>
-          ) : null}
+          {extras}
           {corner("top")}
           {nav.loading ? <span className="lb-loadbar" role="status" aria-label="Loading page" /> : null}
         </header>
+        )}
 
         {(horizontal || tabRow) && geo.rows[1] === "strip" ? strip : null}
 
-        {find !== null ? (
-          <div className="lb-find" ref={findRef} role="search">
-            <Search size={14} className="lb-dim" />
-            <input
-              autoFocus
-              value={find}
-              placeholder="Find on page"
-              aria-label="Find on page"
-              onChange={(e) => { setFind(e.target.value); void findInPage(e.target.value).then(setFindInfo).catch(oops("search the page")); }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") findStep(e.shiftKey);
-                if (e.key === "Escape") { setFind(null); setFindInfo(null); }
-              }}
-            />
-            {find && findInfo && findInfo.total === 0 ? (
-              <>
-                <span className="lb-mono lb-dim">no matches</span>
-                {aiOn ? (
-                  <button data-weight="light" className="lb-chip" onClick={() => { setPanel("ask"); setQuick({ prompt: `This page doesn't contain the words "${find}". Answer what I'm looking for from the page: ${find}`, url, page: true }); }}>
-                    <Sparkles size={12} /> Ask about this page <Key k="⏎" />
-                  </button>
-                ) : null}
-              </>
-            ) : (
-              <span className="lb-mono lb-dim" aria-live="polite">{find && findInfo ? `${findInfo.total} found` : ""}</span>
-            )}
-            <button data-weight="medium" className="lb-icon-btn sm" aria-label="Previous match" disabled={!find || !findInfo?.total} onClick={() => findStep(true)}><ChevronUp size={13} /></button>
-            <button data-weight="medium" className="lb-icon-btn sm" aria-label="Next match" disabled={!find || !findInfo?.total} onClick={() => findStep(false)}><ChevronDown size={13} /></button>
-            <button data-weight="medium" className="lb-icon-btn sm" aria-label="Close find" onClick={() => { setFind(null); setFindInfo(null); }}><X size={12} /></button>
-          </div>
-        ) : null}
+        <FindBar
+          finder={finder}
+          aiOn={aiOn}
+          onAsk={(q) => { setPanel("ask"); setQuick({ prompt: `This page doesn't contain the words "${q}". Answer what I'm looking for from the page: ${q}`, url, page: true }); }}
+        />
 
         {view.glance ? (
           <div className="lb-glance-bar">
@@ -1549,6 +2236,10 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           <div onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); answer(ask, "block"); } }}>
             <PermissionBar ask={ask} more={asks.length - 1} onAnswer={(a) => answer(ask, a)} />
           </div>
+        ) : insecureOffer ? (
+          <div onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); answerInsecure(insecureOffer, false); } }}>
+            <InsecureBar offer={insecureOffer} onAnswer={(open) => answerInsecure(insecureOffer, open)} />
+          </div>
         ) : lateAsk ? (
           <div onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); setLate((l) => l.filter((x) => x.id !== lateAsk.id)); } }}>
             <PermissionTimedOut ask={lateAsk} onClose={() => setLate((l) => l.filter((x) => x.id !== lateAsk.id))} />
@@ -1563,6 +2254,13 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         ) : null}
 
         <div className="lb-page" ref={pageRef}>
+          {qr ? (
+            <>
+              {qrStill ? <img className="lb-peek-still" src={qrStill} alt="" aria-hidden draggable={false} /> : null}
+              <QrPopover url={qr.url} title={qr.title} live={live} flash={flash} onClose={() => setQr(null)} />
+            </>
+          ) : null}
+          {peek && peekStill ? <img className="lb-peek-still" src={peekStill} alt="" aria-hidden draggable={false} /> : !peek && (rows.length > 0 || addrMenu) && addrStill ? <img className="lb-peek-still" src={addrStill} alt="" aria-hidden draggable={false} /> : covered && overStill ? <img className="lb-peek-still" src={overStill} alt="" aria-hidden draggable={false} /> : null}
           {store ? (
             <section className="lb-store" aria-label="Lens Store">
               <StoreBoundary onBack={() => setStore(null)}>
@@ -1674,6 +2372,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               onGo={(u) => { setReader(null); void go(u, false); }}
               onSummarise={() => { setPanel("ask"); setQuick({ prompt: QUICK.summarise, url: reader.url, page: true }); }}
               onAsk={() => setPanel("ask")}
+              onReadAloud={ra.available ? () => (ra.state.kind === "reader" ? ra.toggle() : void startReading()) : undefined}
+              reading={ra.state.kind === "reader" && ra.state.status === "playing"}
             />
           ) : showStart ? (
             <StartPage
@@ -1706,9 +2406,13 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               onHistory={() => setPanel("history")}
               backdrop={appearance.backdrop}
               widgets={appearance.newtabWidgets !== false}
+              prefs={newTabOf(appearance)}
+              noteSeed={initial?.noteSeed}
+              weatherSeed={initial?.weatherSeed}
               hidden={appearance.newtabHidden}
               onHide={(key) => saveSettings({ appearance: { ...appearance, newtabHidden: [...(appearance.newtabHidden ?? []).filter((h) => h !== key), key].slice(-64) } })}
               onUnhideAll={() => saveSettings({ appearance: { ...appearance, newtabHidden: [] } })}
+              customise={<NewTabLook value={appearance} open={initial?.lookOpen} onChange={(a) => saveSettings({ appearance: a })} onMore={() => setPanel("customise")} />}
             />
           ) : shownSplit && !live && area.w > 0 ? (
             // Parity: stand-ins where the core puts the two pages.
@@ -1758,6 +2462,29 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           {toastAction && toastAction.text === toastP.value ? <button data-weight="medium" className="lb-toast-act" onClick={() => { toastAction.onClick(); setToast(null); }}>{toastAction.label}</button> : null}
         </div>
       ) : null}
+      {launcher ? (
+        <NewLauncher at={launcher} items={launchList} onPick={pickLaunch} onClose={closeLauncher} appIcon={(u, t) => <Avatar url={u} title={t} size={16} />} />
+      ) : null}
+      <CommandPalette
+        open={palette}
+        state={s}
+        ctx={commandCtx(s, { bookmarked: view.bookmarked, aiOn, lastUsed })}
+        recent={recentRef.current}
+        unlocked={view.unlocked}
+        live={live}
+        seedHistory={initial?.history}
+        seedQuery={initial?.palette}
+        now={initial?.now}
+        onClose={() => setPalette(false)}
+        onPick={(o) => { setPalette(false); void performOutcome(o, paletteDeps).catch((e) => flash(String(e))); }}
+      />
+      <ShortcutsList open={keysOpen} onClose={() => setKeysOpen(false)} />
+      <TabCycler
+        open={!!cyc?.shown}
+        tabs={(cyc?.ids ?? []).map((id) => s.tabs.find((t) => t.id === id)).filter((t): t is NonNullable<typeof t> => !!t)}
+        index={cyc?.index ?? 0}
+        onPick={(id) => { if (cycRef.current) cycRef.current = { ...cycRef.current, index: Math.max(0, cycRef.current.ids.indexOf(id)) }; cycleEnd(); }}
+      />
       {magicAsk ? (
         <div className="lb-magic-ask" role="dialog" aria-label="Magic snip needs your OK">
           <ApprovalCard
@@ -1780,7 +2507,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           live={live}
           buttons={frameOf(appearance) === "unified" ? winButtons : null}
           onPreview={setSetupLook}
-          onFinish={(next, from) => {
+          onFinish={(next, from, pwFile) => {
             setSetupLook(null);
             setSetupDismissed(true);
             setView({ ...view, state: { ...s, settings: next } });
@@ -1788,6 +2515,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
             void settingsSet(next)
               .then(setView)
               .then(() => (from ? importRun(from.browser, from.profile, { bookmarks: true, history: true, tabs: true, spaces: true }).then(() => { flash(`Imported from ${from.label}. Remove it any time in Import.`); return browserState().then(setView); }) : undefined))
+              .then(() => (pwFile ? passwordsImport(pwFile.path).then((r) => flash(`${r.total.toLocaleString()} ${r.total === 1 ? "password" : "passwords"} saved`)) : undefined))
               .catch(oops("finish setting up Lens Browser"));
           }}
         />

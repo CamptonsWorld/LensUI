@@ -25,6 +25,8 @@ const extra: Record<string, (a: any) => any> = {
   browser_import_undo: () => (globalThis as any).__lensBrowserView,
   shelf_add: () => "s9",
   browser_split: () => (globalThis as any).__lensBrowserView,
+  // Find and share: an address on the clipboard, so the address bar offers Paste and go.
+  menu_clipboard_text: () => "tables.example/harbor-and-vine",
   browser_shield: () => ({ on: true, site: "", allowed: false, blocked: 0 }),
   browser_shield_allow: (a) => ({ on: true, site: a.site, allowed: a.allow, blocked: 0 }),
   browser_favicons: () => (globalThis as any).__lensIcons ?? {},

@@ -135,5 +135,15 @@ describe("Cleaner scan time in the Tester Hub", () => {
     expect(cleanerScanLabel({ elapsedMs: 14_000, atMs: 1 })).toBe("14.0 s (target: under 10 s, missed)");
     const lines = envLines({ windows: "Windows 11", cpu: "x", gpus: [], ramGb: 16, displays: [], lensVersion: "0.3.0", cleanerScan: { elapsedMs: 3_412, atMs: 1 } });
     expect(lines.some((l) => l === "Cleaner scan: 3.4 s (target: under 10 s)")).toBe(true);
+    expect(lines.some((l) => l.startsWith("Wake-ups"))).toBe(false);
+  });
+
+  test("the report lists background wake-ups when Lens gives them", async () => {
+    const { envLines } = await import("../tester/model");
+    const lines = envLines({
+      windows: "Windows 11", cpu: "x", gpus: [], ramGb: 16, displays: [], lensVersion: "0.5.1",
+      wakeUps: [{ thread: "watcher", count: 1200 }, { thread: "window-store", count: 340 }],
+    });
+    expect(lines).toContain("Wake-ups since Lens started: watcher 1200, window-store 340");
   });
 });

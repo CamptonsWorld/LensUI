@@ -6,7 +6,7 @@ Lens through people's own Google or Claude plans, Lens accounts and profiles tha
 apps, Lens Browser pinned on fresh installs, and panes you can size.
 
 Branch `claude/project-thread-mjo9pk`. Code: `src/browser/workspace.ts` (pure, tested),
-`CreateFlyout.tsx`, `DocView.tsx`, `SideGrip.tsx`, `workspace.css`; wiring in `Sidebar.tsx` and
+`CreateFlyout.tsx`, `DocView.tsx`, `docAi.ts`, `workspace.css` (the pane edge is the shared `PaneGrip` from the layouts work); wiring in `Sidebar.tsx` and
 `BrowserSurface.tsx`. Test: `src/__tests__/browserWorkspace.test.ts`. Screenshots: parity scenes
 `make`, `doc`, `doc-empty` (`tools/parity/browser/shoot.mjs`).
 
