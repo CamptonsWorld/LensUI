@@ -7,18 +7,16 @@ import { mobile } from "../mobile/api";
 import { storeGames, type StoreGame } from "../store/extras";
 import { oops } from "../ui/oops";
 import type { GameId } from "../arcade/games";
+import { GameArt } from "./thumbs";
 
 export const GAME_ICON: Record<GameId, typeof Star> = { stars: Star, duel: Gamepad2, says: Sparkles };
 
 export const playGame = (id: GameId): void => void mobile.openArcade(id).catch(oops("open Lens Arcade"));
 
 function GameTile({ game }: { game: StoreGame }) {
-  const Icon = GAME_ICON[game.id];
   return (
     <div className="la-game" role="listitem" data-game-id={game.id}>
-      <span className="la-game-art" aria-hidden="true">
-        <Icon size={30} strokeWidth={2} />
-      </span>
+      <GameArt id={game.id} />
       <div className="la-game-body">
         <span className="la-game-name">{game.name}</span>
         <span className="la-game-line">{game.line}</span>

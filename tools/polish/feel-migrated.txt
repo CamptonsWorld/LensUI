@@ -199,3 +199,6 @@ src/browser/NewLauncher.tsx
 src/browser/NewTabLook.tsx
 src/browser/NewTabWidgets.tsx
 src/browser/SpaceField.tsx
+src/apps/Showcase.tsx
+src/apps/Submit.tsx
+src/apps/thumbs.tsx

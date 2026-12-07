@@ -252,6 +252,7 @@ Builders: Fable plans, integrates and reviews; Opus agents build each wave's par
 
 ## 8. Study log
 
+- 2026-12-07: store refresh (showcase, drawn thumbnails, category colour, plugin cards, Submit, requests on the Feedback dashboard) has its own plan: [store-refresh.md](store-refresh.md). §5.4's colour line is widened there (§5.2): colour inside thumbnails and one tint per card.
 - 2026-12-04: Thread opened. Found Lens Apps and Lens Plugins already on `main`, built apart. Researched Raycast,
   VS Code, Obsidian, Zed, Kunkun, Spacedrive, PowerToys, Flow Launcher, Windhawk and Apple's labels. Wrote this plan.
 - 2026-12-04: Ideas parked for later waves: plugin settings (`preferences`), a "Works with Lens" line on apps that

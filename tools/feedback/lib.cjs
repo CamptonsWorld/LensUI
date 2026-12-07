@@ -23,7 +23,13 @@ const LABELS = {
   approved: { color: "2da44e", description: "Claude says yes: worth fixing or building" },
   declined: { color: "8c959f", description: "Claude says no, with its reason in the note" },
   planned: { color: "1d76db", description: "An idea Campton put on the plan" },
+  submission: { color: "0ea5e9", description: "Something someone made, sent in for Lens Apps" },
+  request: { color: "f59e0b", description: "Something someone wants in Lens Apps" },
+  listed: { color: "22c55e", description: "A submission that's now in Lens Apps" },
 };
+/** What a store submission or request is (the forms' Kind dropdown), as `store:<id>` labels. */
+const STORE_KINDS = ["app", "plugin", "theme", "wallpaper", "game"];
+const STORE_COLOR = "d4c5f9";
 const AREA_COLOR = "bfd4f2";
 const KINDS = ["bug", "enhancement", "feedback"];
 const DAY = 24 * 60 * 60 * 1000;
@@ -56,6 +62,23 @@ function areaFromText(text, areas) {
   return best;
 }
 
+/** "submission" or "request" for a Lens Apps form issue, else null. Separate from kindOf, so the
+ *  bug and idea counts stay what they were. */
+function storeOf(issue) {
+  const names = labelNames(issue);
+  if (names.includes("submission")) return "submission";
+  if (names.includes("request")) return "request";
+  return null;
+}
+
+/** The Kind a store form answered ("### Kind" then App, Plugin...), as an id, or null. */
+function storeKindFromForm(body) {
+  const m = /^###\s+Kind\s*\n+([^\n]+)/im.exec(body || "");
+  if (!m) return null;
+  const pick = m[1].trim().toLowerCase();
+  return STORE_KINDS.includes(pick) ? pick : null;
+}
+
 /** What kind of report an issue is, from its labels or its title prefix; null when it isn't one. */
 function kindOf(issue) {
   const names = labelNames(issue);
@@ -74,6 +97,16 @@ function triageLabels(issue, areas, { fresh = true } = {}) {
   if (issue.pull_request) return [];
   const names = labelNames(issue);
   const add = [];
+  const store = storeOf(issue);
+  if (store) {
+    // A store form is about Lens Apps by definition; its Kind becomes a store:<kind> label.
+    if (!names.some((n) => n.startsWith("area:"))) add.push("area:apps");
+    const sk = storeKindFromForm(issue.body);
+    if (sk && !names.some((n) => n.startsWith("store:"))) add.push(`store:${sk}`);
+    const seen = names.some((n) => ["needs-triage", "needs-info", "approved", "declined", "listed", "planned"].includes(n));
+    if (fresh && !seen && issue.state !== "closed") add.push("needs-triage");
+    return add;
+  }
   if (!names.some((n) => n.startsWith("area:"))) {
     const area = areaFromForm(issue.body, areas) || areaFromText(`${issue.title}\n${issue.body || ""}`, areas);
     if (area && area !== "other") add.push(`area:${area}`);
@@ -89,6 +122,7 @@ function allLabels(areas) {
   return [
     ...Object.entries(LABELS).map(([name, v]) => ({ name, ...v })),
     ...areas.filter((a) => a.id !== "other").map((a) => ({ name: `area:${a.id}`, color: AREA_COLOR, description: `About ${a.label}` })),
+    ...STORE_KINDS.map((k) => ({ name: `store:${k}`, color: STORE_COLOR, description: `A Lens Apps ${k}` })),
   ];
 }
 
@@ -96,7 +130,8 @@ const thumbs = (i) => (i.reactions && (i.reactions["+1"] || 0)) || 0;
 const areaOf = (i) => (labelNames(i).find((n) => n.startsWith("area:")) || "").slice(5) || null;
 const slim = (i, areas) => {
   const a = areaOf(i);
-  return { number: i.number, title: i.title, url: i.html_url, area: a ? (areas.find((x) => x.id === a) || {}).label || a : null, votes: thumbs(i), comments: i.comments || 0 };
+  const sk = (labelNames(i).find((n) => n.startsWith("store:")) || "").slice(6) || null;
+  return { number: i.number, title: i.title, url: i.html_url, area: a ? (areas.find((x) => x.id === a) || {}).label || a : null, votes: thumbs(i), comments: i.comments || 0, ...(sk ? { kind: sk } : {}) };
 };
 
 /** How much an open bug wants fixing next: votes, severity (sev:high +8, sev:medium +3) and talk, then age (older waits longer). */
@@ -134,6 +169,31 @@ function digest(issues, now, areas) {
     nextRound: round.map((i) => slim(i, areas)),
     topIdeas: open.filter((i) => kindOf(i) === "enhancement").sort((a, b) => thumbs(b) - thumbs(a) || (b.comments || 0) - (a.comments || 0)).slice(0, 5).map((i) => slim(i, areas)),
     bugsByArea: Object.entries(byArea).sort((a, b) => b[1] - a[1]).map(([id, n]) => ({ area: (areas.find((x) => x.id === id) || {}).label || "Not sorted yet", n })),
+    store: storeDigest(issues, now, areas),
+  };
+}
+
+/**
+ * Lens Apps submissions and requests: what came in, what waits for a yes or no, and the most-wanted
+ * requests by 👍 then comments. Its own block, so bug and idea numbers don't move.
+ */
+function storeDigest(issues, now, areas) {
+  const all = issues.filter((i) => !i.pull_request && storeOf(i) && !labelNames(i).includes("dashboard"));
+  const open = all.filter((i) => i.state === "open");
+  const subs = open.filter((i) => storeOf(i) === "submission");
+  const reqs = open.filter((i) => storeOf(i) === "request");
+  const byVotes = (a, b) => thumbs(b) - thumbs(a) || (b.comments || 0) - (a.comments || 0) || Date.parse(a.created_at) - Date.parse(b.created_at);
+  const newest = (a, b) => Date.parse(b.created_at) - Date.parse(a.created_at);
+  const kinds = {};
+  for (const i of reqs) { const k = (labelNames(i).find((n) => n.startsWith("store:")) || "").slice(6) || "unsorted"; kinds[k] = (kinds[k] || 0) + 1; }
+  return {
+    newToday: all.filter((i) => i.created_at && now - Date.parse(i.created_at) <= DAY).length,
+    submissions: subs.sort(newest).map((i) => slim(i, areas)),
+    waiting: subs.filter((i) => !labelNames(i).some((n) => ["approved", "declined", "listed"].includes(n))).length,
+    listedWeek: all.filter((i) => labelNames(i).includes("listed") && i.closed_at && now - Date.parse(i.closed_at) <= 7 * DAY).map((i) => slim(i, areas)),
+    topRequests: reqs.sort(byVotes).slice(0, 8).map((i) => slim(i, areas)),
+    openRequests: reqs.length,
+    requestsByKind: Object.entries(kinds).sort((a, b) => b[1] - a[1]).map(([kind, n]) => ({ kind, n })),
   };
 }
 
@@ -167,12 +227,30 @@ ${list(d.topIdeas, "No open ideas yet.")}
 
 ## Open bugs by area
 ${d.bugsByArea.length ? d.bugsByArea.map((a) => `- ${a.area}: ${a.n}`).join("\n") : "_None._"}
-`;
+${d.store ? renderStore(d.store) : ""}`;
+}
+
+const storeLine = (i) => `- #${i.number} ${i.title.replace(/\s+/g, " ").trim()}${i.kind ? ` (${i.kind})` : ""}${i.votes ? ` · ${i.votes} 👍` : ""}`;
+
+/** The dashboard's Lens Apps block. */
+function renderStore(s) {
+  return `
+## Lens Apps: submissions and requests
+**Came in yesterday:** ${s.newToday} · **submissions waiting for a yes or no:** ${s.waiting} · **open requests:** ${s.openRequests}
+
+### Submissions
+Add \`listed\` and close once it's in the store.
+${s.submissions.length ? s.submissions.slice(0, 10).map(storeLine).join("\n") : "_No open submissions._"}
+
+### Most-wanted requests
+Ranked by 👍, then comments, then age.
+${s.topRequests.length ? s.topRequests.map(storeLine).join("\n") : "_No open requests yet._"}
+${s.requestsByKind.length ? `\nRequests by kind: ${s.requestsByKind.map((k) => `${k.kind} ${k.n}`).join(", ")}\n` : ""}`;
 }
 
 /** The public board the website shows: titles, numbers and links only (everything here is already public on GitHub). */
 function board(d) {
-  return { date: d.date, open: d.open, fixing: d.fixing.slice(0, 6), nextRound: d.nextRound, fixedWeek: d.fixedWeek.slice(0, 8), topIdeas: d.topIdeas, waiting: d.waiting.length };
+  return { date: d.date, open: d.open, fixing: d.fixing.slice(0, 6), nextRound: d.nextRound, fixedWeek: d.fixedWeek.slice(0, 8), topIdeas: d.topIdeas, waiting: d.waiting.length, topRequests: d.store ? d.store.topRequests.slice(0, 6) : [] };
 }
 
-module.exports = { LABELS, KINDS, areaFromForm, areaFromText, kindOf, triageLabels, allLabels, fixScore, digest, renderDigest, board };
+module.exports = { LABELS, KINDS, STORE_KINDS, storeOf, storeKindFromForm, storeDigest, areaFromForm, areaFromText, kindOf, triageLabels, allLabels, fixScore, digest, renderDigest, board };

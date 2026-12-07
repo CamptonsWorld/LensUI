@@ -1,0 +1,62 @@
+name: Submit to Lens Apps
+description: An app, plugin, theme, wallpaper or game you made, for the store. Lens Apps › Submit fills this in for you.
+title: "App: "
+labels: ["submission"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for making something for Lens. Every submission gets a yes or a no, with the reason, here on this issue. Free things only. If it's listed, the store names you as the maker and pins the version that was read.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      description: What is it?
+      options:
+        - App
+        - Plugin
+        - Theme
+        - Wallpaper
+        - Game
+    validations:
+      required: true
+  - type: input
+    id: name
+    attributes:
+      label: Name
+      placeholder: Desk Plants
+    validations:
+      required: true
+  - type: input
+    id: link
+    attributes:
+      label: Where it lives
+      description: A GitHub repo, a release or a download page.
+      placeholder: https://github.com/you/desk-plants
+    validations:
+      required: true
+  - type: input
+    id: what
+    attributes:
+      label: What it does
+      description: One line, the way the store would show it.
+      placeholder: A little plant on the Dock that grows while you work
+    validations:
+      required: true
+  - type: input
+    id: licence
+    attributes:
+      label: Licence (optional)
+      description: MIT, GPL-3.0, freeware. The store shows it on the listing.
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else? (optional)
+      description: Screenshots help. Drag them in here.
+  - type: checkboxes
+    id: mine
+    attributes:
+      label: It's yours to share
+      options:
+        - label: I made this, or I have the maker's OK to list it.
+          required: true

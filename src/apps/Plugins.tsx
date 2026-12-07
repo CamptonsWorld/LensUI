@@ -9,6 +9,7 @@ import { PluginIcon } from "../store/PluginIcon";
 import type { StorePlugin } from "../store/types";
 import type { PluginsCtl } from "../store/usePluginsController";
 import { Section } from "./pieces";
+import { PluginThumb } from "./thumbs";
 import { PluginPill, pressPlugin } from "./PluginPill";
 
 /** Arrow keys inside a list of rows: left and right step, up and down move a whole line of the grid. */
@@ -78,6 +79,72 @@ export function PluginRow({ p, ctl, onOpen }: { p: StorePlugin; ctl: PluginsCtl;
   );
 }
 
+/** One plugin as a card: where it lives, drawn in its own colour, then its name and the pill.
+ *  The same keys as a row: arrows move, Enter opens its page, Ctrl+Enter presses the pill. */
+export function PluginCard({ p, ctl, onOpen }: { p: StorePlugin; ctl: PluginsCtl; onOpen: (id: string) => void }) {
+  const name = p.manifest.name;
+  const where = slotLabel(p.manifest);
+  const reach = accessSummary(p.manifest);
+  const status = ctl.status(p);
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.target !== e.currentTarget) return;
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (e.ctrlKey || e.metaKey) pressPlugin(p, ctl, () => onOpen(p.id));
+      else onOpen(p.id);
+    } else if (moveInList(e)) e.preventDefault();
+  };
+  return (
+    <div
+      className={`la-pcard${ctl.popoverFor(p) ? " la-card-pop" : ""}`}
+      role="listitem"
+      tabIndex={0}
+      data-plugin-row
+      data-plugin-id={p.id}
+      data-status={status}
+      data-weight="light"
+      data-cat={p.category}
+      aria-label={`${name}. ${p.tagline}. Shows in ${where}. ${reach}.`}
+      onClick={() => onOpen(p.id)}
+      onKeyDown={onKey}
+    >
+      <PluginThumb p={p} on={status === "on"} />
+      {p.trust === "file" && <span className="la-badge la-badge-file">From a file</span>}
+      {status === "on" && <span className="la-badge la-badge-on">On</span>}
+      <div className="la-pcard-body">
+        <PluginIcon icon={p.icon} size={34} />
+        <div className="la-pcard-text">
+          <span className="la-prow-name">{name}</span>
+          <span className="la-prow-tag">{p.tagline}</span>
+          <span className="la-prow-facts" aria-hidden="true">
+            <span className="la-prow-fact">
+              <LayoutPanelTop size={11} strokeWidth={2.4} />
+              <span className="la-prow-fact-text">{where}</span>
+            </span>
+            <span className="la-prow-fact la-prow-fact-reach">
+              <ShieldCheck size={11} strokeWidth={2.4} />
+              <span className="la-prow-fact-text">{reach}</span>
+            </span>
+          </span>
+        </div>
+      </div>
+      <div className="la-pcard-foot" onClick={(e) => e.stopPropagation()}>
+        <PluginPill p={p} ctl={ctl} onDetails={() => onOpen(p.id)} onFix={() => onOpen(p.id)} />
+      </div>
+    </div>
+  );
+}
+
+export function PluginCards({ plugins, ctl, label, onOpen }: { plugins: StorePlugin[]; ctl: PluginsCtl; label: string; onOpen: (id: string) => void }) {
+  return (
+    <div className="la-pcards" role="list" aria-label={label}>
+      {plugins.map((p) => (
+        <PluginCard key={p.id} p={p} ctl={ctl} onOpen={onOpen} />
+      ))}
+    </div>
+  );
+}
+
 export function PluginList({ plugins, ctl, label, single, onOpen }: { plugins: StorePlugin[]; ctl: PluginsCtl; label: string; single?: boolean; onOpen: (id: string) => void }) {
   return (
     <div className="la-plist-wrap">
@@ -129,7 +196,7 @@ export function Plugins({ ctl, searchRef, onOpen }: { ctl: PluginsCtl; searchRef
       {browsing ? (
         results.length ? (
           <Section title={query.trim() ? "Results" : (cats.find((c) => c.id === category)?.title ?? "Plugins")} count={results.length}>
-            <PluginList plugins={results} ctl={ctl} label="Results" onOpen={onOpen} />
+            <PluginCards plugins={results} ctl={ctl} label="Results" onOpen={onOpen} />
           </Section>
         ) : (
           <div className="la-empty" role="status">
@@ -140,12 +207,12 @@ export function Plugins({ ctl, searchRef, onOpen }: { ctl: PluginsCtl; searchRef
         <>
           {shelf.length > 0 && (
             <Section title="Made by Campton" subtitle="Ready to add" count={shelf.length}>
-              <PluginList plugins={shelf} ctl={ctl} label="Made by Campton" onOpen={onOpen} />
+              <PluginCards plugins={shelf} ctl={ctl} label="Made by Campton" onOpen={onOpen} />
             </Section>
           )}
           {more.length > 0 && (
             <Section title="More plugins" count={more.length}>
-              <PluginList plugins={more} ctl={ctl} label="More plugins" onOpen={onOpen} />
+              <PluginCards plugins={more} ctl={ctl} label="More plugins" onOpen={onOpen} />
             </Section>
           )}
           {yours.length > 0 && (

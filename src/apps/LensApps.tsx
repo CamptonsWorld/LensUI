@@ -20,6 +20,7 @@ import { Overview } from "./Overview";
 import { Games } from "./Games";
 import { Themes } from "./Themes";
 import { Wallpapers } from "./Wallpapers";
+import { Submit } from "./Submit";
 import { publishStoreBadges, sectionDirection, sectionFromView, sectionLabel, startSection, type StoreSectionId } from "../store/sections";
 import { StoreNav } from "../store/StoreNav";
 import { usePluginsController, type PluginsDemo } from "../store/usePluginsController";
@@ -35,6 +36,7 @@ import "./library.css";
 import "./plugins-store.css";
 import "./sections.css";
 import "./keys.css";
+import "./showcase.css";
 
 /** A section id, or "discover", the Apps tab's name before the sections (deep links keep it). */
 export type AppsView = StoreSectionId | "discover";
@@ -172,6 +174,8 @@ function pageSub(section: StoreSectionId, apps: number, plugins: number): string
       return `${plugins} things you add to Lens itself: the Top Bar, the Dock and the Widget Drawer.`;
     case "library":
       return "What's on this PC from Lens Apps, and what has an update.";
+    case "submit":
+      return "Send something you made, or ask for something you want.";
     default:
       return null;
   }
@@ -336,6 +340,8 @@ export function LensApps({ initialApp, initialQuery = "", initialView, initialPl
         return <Wallpapers />;
       case "themes":
         return <Themes />;
+      case "submit":
+        return <Submit />;
       case "library":
         return <Library ctl={ctl} plugins={plugins} live={live} total={catalog.apps.length} onOpen={open} onOpenPlugin={openPlugin} onDiscover={() => show("apps")} />;
       case "apps":
