@@ -10,9 +10,12 @@ import { skyClockScene } from "./scenes/skyclock";
 import { ambientModule } from "./ambient/module";
 import { backdropScene } from "../studio/backdrop/scene";
 import { LIVING_SCENES } from "./living/module";
+import { WONDER_SCENES } from "./wonders";
 
-/** Gallery order: playful first, calm after. */
+/** Gallery order: the interactive wallpapers, then playful, then calm. */
 export const SCENES: SceneModule[] = [
+  // Interactive wallpapers: GPU scenes that answer the cursor, the clock and the music.
+  ...WONDER_SCENES,
   sandScene,
   fluidScene,
   flowFieldScene,
