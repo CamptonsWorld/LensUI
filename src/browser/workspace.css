@@ -261,3 +261,10 @@
   .lb-doc-edge::after,
   .lb-doc-check { transition: none; }
 }
+
+/* A Lens app open as a tab (src/coreapps/CoreAppEmbed.tsx): it fills the page, the browser's own
+   frame around it, so the app drops its window border and corners. */
+.lb-lens-app { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; background: var(--lens-bg-base); animation: lb-sheet-in var(--lens-dur-pop) var(--lens-ease-open); }
+.lb-lens-app > .ca-root { flex: 1 1 auto; min-height: 0; height: auto; border: 0; border-radius: 0; background: var(--lens-bg-base); }
+.lb-lens-app > .ca-root > .ca-body { max-width: 1040px; width: 100%; margin: 0 auto; }
+.lb-lens-app > .ca-root > .ca-toolbar, .lb-lens-app > .ca-root > .ca-titlebar { max-width: 1040px; width: 100%; margin: 0 auto; }

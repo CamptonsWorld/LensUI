@@ -1,0 +1,9 @@
+/* A Lens app in its own window: the page is the window. Inside Lens Browser (a Lens tab) this file
+   isn't loaded, so the browser's own page keeps its sizing. */
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background: transparent;
+}

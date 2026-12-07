@@ -2,14 +2,6 @@
    bottom action bar with a solid primary button and mono metadata. 4 px grid, tabular numbers.
    Colours come only from the Lens tokens, so every pack (dark and light) and shape style works. */
 
-html,
-body,
-#root {
-  height: 100%;
-  margin: 0;
-  background: transparent;
-}
-
 .ca-root {
   --ca-gap: 16px;
   --ca-radius: clamp(8px, var(--lens-radius, 14px), 20px);

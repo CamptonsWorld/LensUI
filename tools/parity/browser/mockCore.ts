@@ -2,6 +2,7 @@
 import { invoke as baseInvoke } from "../mock/core";
 // The Lens Store opens inside the browser: its commands answer with the apps harness's sample data.
 import { invoke as appsInvoke } from "../apps/mockCore";
+import { invoke as feedsInvoke } from "../feeds/mockCore";
 import { emitLocal } from "../mock/event";
 export { convertFileSrc, isTauri } from "../mock/core";
 
@@ -78,5 +79,29 @@ export async function invoke<T = any>(cmd: string, args?: any): Promise<T> {
   const scene = (globalThis as any).__lensMock?.[cmd];
   if (scene) return (await scene(args ?? {})) as T;
   if (extra[cmd]) return (await extra[cmd](args ?? {})) as T;
+  // Lens apps open as browser tabs (lens-app-* scenes): Feeds with its sample column, Monitor with a sample.
+  if (cmd.startsWith("feeds_")) return (await feedsInvoke(cmd, args)) as T;
+  if (cmd === "coreapp_monitor_sample") return MONITOR as T;
+  // Lens Notes keeps its notes in a shelf called "Notes".
+  if (cmd === "shelves_list") return [{ id: "notes", name: "Notes", created_ms: 0, item_count: NOTES.length, approx_tokens: 300 }] as T;
+  if (cmd === "shelf_list") return NOTES as T;
   return (await appsInvoke(cmd, args)) as T;
 }
+
+const mg = (name: string, pids: number[], cpu: number, memoryMb: number, diskBps = 0, prot = false) => ({ name, exe: null, pids, cpu, memoryMb, diskBps, protected: prot });
+const MONITOR = {
+  telemetry: { cpuUsage: 34, memUsedGb: 11.2, memTotalGb: 16, memPercent: 70, uptimeMinutes: 2 * 1440 + 95 },
+  perf: { gpuPct: 12, diskReadBps: 2_400_000, diskWriteBps: 900_000, diskBusyPct: 6, netRxBps: 820_000, netTxBps: 64_000 },
+  apps: [mg("Lens Browser", [4100, 4101, 4102, 4103], 64, 1180, 120_000), mg("Code", [5120, 5121], 41, 920), mg("Spotify", [8010, 8011], 6, 310), mg("explorer", [5004], 3, 160, 0, true)],
+  processCount: 212,
+  cpuCount: 16,
+  takenMs: Date.UTC(2026, 11, 7, 18, 0, 0),
+};
+
+const nt = Date.UTC(2026, 11, 7, 18, 0, 0);
+const note = (id: string, title: string, text: string, pinned: boolean, age: number, order: number) => ({ id, shelf: "notes", kind: "text", title, text, tags: ["lens-note"], pinned, local_only: false, created_ms: nt - age, updated_ms: nt - age, order, chars: text.length, approx_tokens: Math.ceil(text.length / 4) });
+const NOTES = [
+  note("s1", "Friday dinner", "# Friday dinner\n\n- [x] Book Harbor & Vine for 8:00\n- [ ] Ask Sam about the set menu\n- [ ] Bring the wine", true, 300_000, 0),
+  note("s2", "Ideas", "# Ideas\n\n- Pin the weather to the new tab\n- A playlist for focus time", false, 86_400_000, 1),
+  note("s3", "Groceries", "# Groceries\n\n- [ ] Oat milk\n- [ ] Coffee beans\n- [x] Lemons", false, 3 * 86_400_000, 2),
+];

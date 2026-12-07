@@ -19,7 +19,7 @@ const ALL_SCENES = ["make", "doc", "doc-outline", "doc-empty", "menu-tab", "tips
   "search-place", "search-calc", "search-units", "search-inline", "search-newtab", "peek", "peek-leave", "addr-open", "setup-passwords", "signins",
   "palette", "palette-search", "palette-actions", "shortcuts", "cycler", "find", "find-none", "qr",
   "tabs-picked", "tab-menu-full", "tab-menu-space", "tab-menu-rename", "read-aloud",
-  "layout-lens", "layout-top", "layout-side", "layout-sidebar", "layout-compact", "layout-rail", "layout-sidebar-plus", "layout-customise", "newtab-custom", "newtab-look", "you-menu", "launcher", "pins", "pin-menu", "split-four", "setup-look-more", "setup-theme-more", "setup-newtab", "newtab-rain"];
+  "layout-lens", "layout-top", "layout-side", "layout-sidebar", "layout-compact", "layout-rail", "layout-sidebar-plus", "layout-customise", "newtab-custom", "newtab-look", "you-menu", "launcher", "pins", "pin-menu", "split-four", "setup-look-more", "setup-theme-more", "setup-newtab", "newtab-rain", "lens-app-notes", "lens-app-timer", "lens-app-calculator", "lens-app-color", "lens-app-clipboard", "lens-app-feeds", "lens-app-monitor"];
 const SCENES = ONLY ? ALL_SCENES.filter((s) => ONLY.includes(s)) : ALL_SCENES;
 const SIZES = { presentation: [1440, 1720], "ai-hookups": [1440, 1560] };
 const PRESETS = (process.env.PARITY_PRESETS || "obsidian,alabaster-daylight").split(",");

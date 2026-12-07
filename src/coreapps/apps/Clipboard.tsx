@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { useCoreAppHost } from "../shell/host";
 import type { ClipStatus, ClipView, LensConfig, PasteAs } from "../../types/generated";
 import { AppShell, isKey } from "../shell/AppShell";
 import { Button, Card, Empty, ErrorNote, Hero, Pill, Search, Skeleton, Tabs, Toast, cx } from "../shell/ui";
@@ -54,7 +55,10 @@ export const Clipboard: React.FC<{ config: LensConfig | null; updateConfig: (c: 
     p
       .then(() => setToast({ text: ok, tone: "ok" }))
       .catch((e) => setToast({ text: friendlyError(String(e)), tone: "bad" }));
+  const { embedded } = useCoreAppHost();
   const paste = (c: ClipView) => {
+    // Inside Lens Browser there's no window to hide: copy it, ready for Ctrl+V in the page.
+    if (embedded) return void run(invoke("clip_copy", { id: c.id, mode }), "Copied. Paste into the page with Ctrl+V.");
     // Hide first so the paste lands in the window you were using.
     getCurrentWindow()
       .hide()

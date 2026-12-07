@@ -4,22 +4,11 @@ import React, { Suspense, lazy } from "react";
 import { useLensState } from "../hooks/useLensState";
 import { AppErrorBoundary } from "./shell/ui";
 import { coreApp, type CoreAppId } from "./registry";
+import { APPS } from "./appComponents";
+import "./shell/window.css";
 import "./shell/shell.css";
 import "./apps/apps.css";
 
-const APPS: Record<CoreAppId, React.LazyExoticComponent<React.ComponentType<any>>> = {
-  monitor: lazy(() => import("./apps/Monitor").then((m) => ({ default: m.Monitor }))),
-  startup: lazy(() => import("./apps/StartupUninstall").then((m) => ({ default: m.StartupUninstall }))),
-  timer: lazy(() => import("./apps/Timer").then((m) => ({ default: m.Timer }))),
-  calculator: lazy(() => import("./apps/Calculator").then((m) => ({ default: m.Calculator }))),
-  color: lazy(() => import("./apps/Color").then((m) => ({ default: m.Color }))),
-  notes: lazy(() => import("./apps/Notes").then((m) => ({ default: m.Notes }))),
-  power: lazy(() => import("./apps/Power").then((m) => ({ default: m.Power }))),
-  network: lazy(() => import("./apps/Network").then((m) => ({ default: m.Network }))),
-  clipboard: lazy(() => import("./apps/Clipboard").then((m) => ({ default: m.Clipboard }))),
-  feeds: lazy(() => import("./apps/Feeds").then((m) => ({ default: m.Feeds }))),
-  messages: lazy(() => import("./apps/Messages").then((m) => ({ default: m.Messages }))),
-};
 const Sticky = lazy(() => import("./apps/Notes").then((m) => ({ default: m.Sticky })));
 
 export const CoreAppSurface: React.FC = () => {
