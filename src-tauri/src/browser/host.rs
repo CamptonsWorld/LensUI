@@ -633,6 +633,9 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
     super::blocklist::start();
     // Lens Messages: unread badges from the page title of messenger web apps (count only).
     super::titles::attach(app, &view, tab_id.clone());
+    // Chrome's shortcuts while the page (or a frame inside it) has focus, before the page sees them.
+    #[cfg(windows)]
+    super::keys::win::attach(app, &view, tab_id.clone());
     // Moves inside a page, sound starting and stopping, who asked for a new window.
     super::page_events::attach(app, &view, tab_id.clone(), by_person);
     // How navigations end, for "Always use secure connections".

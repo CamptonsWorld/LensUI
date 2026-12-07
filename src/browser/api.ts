@@ -451,6 +451,8 @@ export interface MenuEvent {
 export const EVT_BROWSER_STATE = "lens://browser/state";
 export const EVT_BROWSER_DOWNLOADS = "lens://browser/downloads";
 /** A page on screen has gone (its renderer or the browser process ended): `{ tab }`. */
+/** A shortcut pressed while a page has focus, caught before the page saw it: `{ tab, key }`. */
+export const EVT_BROWSER_KEY = "lens://browser/key";
 export const EVT_BROWSER_TAB_CRASHED = "lens://browser/tab-crashed";
 export const EVT_BROWSER_PERMISSION = "lens://browser/permission";
 export const EVT_BROWSER_PERMISSION_DONE = "lens://browser/permission-done";
@@ -511,7 +513,7 @@ export const folderReopen = (id: string) => invoke<BrowserView>("browser_folder_
 /** Read aloud's page side (src-tauri/src/browser/page_agent.js readPrep / readMark / readClear). */
 export const readAloudPage = <T = unknown>(op: "readPrep" | "readMark" | "readClear", o: { tab?: string; block?: number; start?: number; end?: number } = {}) =>
   invoke<T>("browser_read_aloud", { op, tab: o.tab ?? null, block: o.block ?? null, start: o.start ?? null, end: o.end ?? null });
-export const historyNav = (action: "back" | "forward" | "reload" | "stop") => invoke<void>("browser_history_nav", { action });
+export const historyNav = (action: "back" | "forward" | "reload" | "hardReload" | "devtools" | "stop") => invoke<void>("browser_history_nav", { action });
 export const setZoom = (zoom: number) => invoke<number>("browser_zoom", { zoom });
 /** Find in page: `index` is 1-based (0 with no match); `capped` when there were more than 1000. */
 export interface FindResult { found: boolean; total: number; index?: number; capped?: boolean }
