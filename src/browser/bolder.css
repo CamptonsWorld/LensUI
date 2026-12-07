@@ -172,6 +172,8 @@
   font-size: 14px;
   color: var(--lens-fg-strong, var(--lens-fg));
 }
+/* Pinned and icon-only tabs stay a square key in this row too (the rule above would stretch them). */
+.lb-root .lb-strip-dynamic .lb-stab.is-icon { flex: 0 0 auto; width: 32px; min-width: 0; padding: 0; justify-content: center; }
 .lb-root .lb-strip-dynamic .lb-stab .lb-av { width: 18px !important; height: 18px !important; font-size: 10px !important; }
 .lb-root .lb-strip-dynamic .lb-stab.is-active {
   background: var(--lb-key);
