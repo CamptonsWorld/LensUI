@@ -44,6 +44,9 @@ export interface Tab {
   customTitle?: string | null;
   /** The tab's volume in percent, 0–300 (missing = 100). */
   volume?: number;
+  /** A pinned tab's own page: closing it puts the tab away here, asleep and still pinned. */
+  pinUrl?: string | null;
+  pinTitle?: string | null;
 }
 
 export interface Bookmark {
@@ -284,6 +287,8 @@ export interface Split {
   left: string;
   right: string;
   ratio: number;
+  /** The third and fourth tabs of a split (up to four on one page). */
+  more?: string[];
 }
 
 export interface BrowserState {
@@ -645,7 +650,7 @@ export const focusPage = () => invoke<void>("browser_focus_page");
 export const SLEEP_SAVING_MB = 80;
 
 // ---- Split view, ads and trackers, favicons, privacy ----
-export const split = (action: "with" | "close" | "swap" | "ratio", o: { tab?: string; other?: string; ratio?: number } = {}) =>
+export const split = (action: "with" | "add" | "leave" | "close" | "swap" | "ratio", o: { tab?: string; other?: string; ratio?: number } = {}) =>
   invoke<BrowserView>("browser_split", { action, tab: o.tab ?? null, other: o.other ?? null, ratio: o.ratio ?? null });
 export interface Shield { on: boolean; site: string; allowed: boolean; blocked: number }
 export const shield = (tab?: string) => invoke<Shield>("browser_shield", { tab: tab ?? null });

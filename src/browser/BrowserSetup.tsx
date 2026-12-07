@@ -13,8 +13,10 @@ import { useIcon } from "./icons";
 import { LensCloud } from "../presence/LensCloud";
 import { glideIn, staggerIn } from "../ui/motion";
 import { defaultBrowserStatus, importDetect, importPreview, makeDefaultBrowser, passwordsPick, passwordsPreview, type PasswordsImported, type Appearance, type BrowserSettings, type DefaultBrowserStatus, type ImportCounts, type ImportSource } from "./api";
-import { applyDraft, initialDraft, PASSWORD_EXPORTS, previewAppearance, SEARCH_ENGINES, SENDS, skipSettings, stepAfter, STEPS, summary, TOUR, type SetupDraft, type SetupStep, type TabRowPlace } from "./setupFlow";
-import { ModeThumb, ThemeGallery } from "./CustomisePanel";
+import { applyDraft, draftAppearance, draftFrom, initialDraft, PASSWORD_EXPORTS, withTheme, previewAppearance, SEARCH_ENGINES, SENDS, skipSettings, stepAfter, STEPS, summary, TOUR, type SetupDraft, type SetupStep, type TabRowPlace } from "./setupFlow";
+import { BackdropPicker, ModeThumb, ThemeGallery } from "./CustomisePanel";
+import { LayoutSection, LookSection, NewTabSection } from "./LayoutPanel";
+import { layoutOf } from "./layout";
 import { TAB_STYLES, type TabStyle } from "./tabModes";
 import { backdropCss } from "./themes";
 import { oops, quiet } from "./oops";
@@ -45,6 +47,7 @@ const TITLES: Record<SetupStep, string> = {
   import: "Bring your stuff",
   look: "How should tabs look?",
   theme: "Pick a theme",
+  newtab: "Your new tab",
   privacy: "Privacy",
   ai: "AI, only if you want it",
   done: "All set",
@@ -190,6 +193,10 @@ export function BrowserSetup({ settings, seed, live, buttons, onPreview, onFinis
   const body = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const set = (p: Partial<SetupDraft>) => setDraft((d) => ({ ...d, ...p }));
+  // The Make it yours controls, on the draft: nothing is written until Done.
+  const look = draftAppearance(settings, draft);
+  const setLook = (a: typeof look) => setDraft((d) => draftFrom(d, a));
+  const pins = layoutOf(look).pins;
   const go = (d: 1 | -1) => {
     dir.current = d;
     setStep((s) => stepAfter(s, d));
@@ -410,6 +417,17 @@ export function BrowserSetup({ settings, seed, live, buttons, onPreview, onFinis
               </div>
             ) : null}
             <p className="lb-setup-sub" aria-live="polite" data-reveal>{mode === "vertical" ? ROW_LINES[draft.tabRow] : MODES.find((m) => m.id === mode)?.line}</p>
+            {mode === "vertical" && draft.tabRow !== "off" ? (
+              <div className="lb-seg lb-setup-rowpick" role="radiogroup" aria-label="Pinned tabs" data-reveal>
+                {([["row", "Pinned tabs as icons in the row"], ["pane", "Pinned tabs in the pane"]] as const).map(([v, text]) => (
+                  <button key={v} role="radio" aria-checked={pins === v} data-weight="light" className={pins === v ? "is-on" : undefined} onClick={() => setLook({ ...look, layout: { ...layoutOf(look), pins: v } })}>{text}</button>
+                ))}
+              </div>
+            ) : null}
+            <details className="lb-setup-more" data-reveal>
+              <summary>More layouts and every part</summary>
+              <LayoutSection value={look} onChange={setLook} />
+            </details>
           </div>
         ) : null}
 
@@ -417,8 +435,21 @@ export function BrowserSetup({ settings, seed, live, buttons, onPreview, onFinis
           <div className="lb-setup-col is-wide">
             <span className="lb-setup-icon" aria-hidden data-reveal><Palette size={26} /></span>
             {h1(TITLES.theme)}
-            <p className="lb-setup-lead" data-reveal>Click one to try it. Change accent, backdrop and type later in Make it yours.</p>
-            <div data-reveal><ThemeGallery value={draft.theme} onPick={(t) => set({ theme: t })} /></div>
+            <p className="lb-setup-lead" data-reveal>Click one to try it. Everything else about colour is under More, and in Make it yours later.</p>
+            <div data-reveal><ThemeGallery value={draft.theme} onPick={(t) => setDraft((d) => withTheme(d, t))} /></div>
+            <details className="lb-setup-more" data-reveal>
+              <summary>Backdrop, colours, keys and lines</summary>
+              <BackdropPicker value={look.backdrop ?? "halo"} onChange={(backdrop) => setLook({ ...look, backdrop })} />
+              <LookSection value={look} onChange={setLook} />
+            </details>
+          </div>
+        ) : null}
+
+        {tour === null && step === "newtab" ? (
+          <div className="lb-setup-col is-wide">
+            {h1(TITLES.newtab)}
+            <p className="lb-setup-lead" data-reveal>What every new tab shows, top to bottom. Switch parts on or off and move them up or down.</p>
+            <div className="lb-setup-newtab" data-reveal><NewTabSection value={look} onChange={setLook} /></div>
           </div>
         ) : null}
 

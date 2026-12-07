@@ -92,10 +92,11 @@ export function SplitPill({ split, tabs, active, onActivate, onSwap, onClose }: 
   const side = (id: string) => tabs.find((t) => t.id === id);
   return (
     <span className="lb-split-pill" role="group" aria-label="Split view">
-      {[split.left, split.right].map((id, i) => {
+      {[split.left, split.right, ...(split.more ?? [])].map((id, i) => {
         const t = side(id);
+        const where = (split.more?.length ? ["Top left", "Top right", "Bottom left", "Bottom right"] : ["Left", "Right"])[i] ?? "Tab";
         return (
-          <button key={id} className={`lb-split-side${id === active ? " is-on" : ""}`} data-weight="light" aria-pressed={id === active} aria-label={`${i === 0 ? "Left" : "Right"}: ${t ? tabLabel(t) : "tab"}`} onClick={() => onActivate(id)}>
+          <button key={id} className={`lb-split-side${id === active ? " is-on" : ""}`} data-weight="light" aria-pressed={id === active} aria-label={`${where}: ${t ? tabLabel(t) : "tab"}`} onClick={() => onActivate(id)}>
             {t ? <Avatar url={t.url} title={t.title} size={12} /> : null}
           </button>
         );

@@ -90,6 +90,7 @@ mod clip;
 mod magic;
 mod presence;
 mod pets;
+mod identity;
 mod coreapps;
 mod commands;
 mod control;
@@ -1174,6 +1175,11 @@ pub fn run() {
             pets::pet_set_hit_rect,
             pets::pet_env,
             pets::pet_world,
+            identity::identity_status,
+            identity::identity_create,
+            identity::identity_profile_set,
+            identity::identity_card,
+            identity::identity_card_read,
             pets::pet_list,
             pets::pet_save,
             pets::pet_remove,

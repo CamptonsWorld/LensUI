@@ -27,7 +27,7 @@ import { ShieldButton, SplitDivider, SplitDropZone, SplitPill } from "./SplitVie
 import { FindBar, useFinder } from "./FindBar";
 import { openAddressMenu, pasteAndGoKey } from "./addressMenu";
 import { QrPopover } from "./QrPopover";
-import { clampRatio, pairFor, splitOf, splitRects, type Rect } from "./split";
+import { clampRatio, members, pairFor, splitOf, splitTiles, SPLIT_MAX_TABS, type Rect } from "./split";
 import { TabStrip } from "./TabStrip";
 import { BrowserSetup, type SetupSeed } from "./BrowserSetup";
 import { cssVars, geometry, validStyle } from "./tabModes";
@@ -35,7 +35,8 @@ import { addressInPane, frameBox, frameVars, layoutOf } from "./layout";
 import { newTabOf } from "./newTabPrefs";
 import { lookClasses, lookOf, lookVars } from "./look";
 import { youOf } from "./you";
-import { installedLaunchApps, launchApps, launcherAt, launcherItems, NewLauncher, type LaunchApp, type LaunchItem } from "./NewLauncher";
+import { GRACE_MS, LAUNCH_W, launcherAt, launcherItems, LENS_LAUNCH_APPS, nearLauncher, NewLauncher, type LaunchItem } from "./NewLauncher";
+import { coreApp, iconUrl as coreIconUrl, openCoreApp, type CoreAppId } from "../coreapps/registry";
 import { PaneGrip } from "../ui/PaneGrip";
 import { askFor, InsecureBar, lateFor, PermissionBar, PermissionTimedOut, SiteStrip } from "./SitePermissions";
 import { AgentPanel, type AgentSeed, type QuickAsk } from "./AgentPanel";
@@ -197,7 +198,7 @@ export interface BrowserInitial {
 }
 
 /** Parity: where a split's stand-in page sits (the live app places native webviews instead). */
-const mockAt = (r: Rect): React.CSSProperties => ({ left: r.x, width: r.w });
+const mockAt = (r: Rect): React.CSSProperties => ({ left: r.x, width: r.w, top: r.y, height: r.h, bottom: "auto" });
 
 /** `https://host[:port]` of a web page, or "" (mirrors `permissions::origin_of`). */
 function originOf(url: string): string {
@@ -912,16 +913,35 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const [stackPop, setStackPop] = useState(false);
   // A horizontal strip's folder or space list is open over the page.
   const [stripPop, setStripPop] = useState(false);
-  // Hold + : the window of things to start (NewLauncher.tsx), at this spot.
-  const [launcher, setLauncher] = useState<{ x: number; y: number } | null>(null);
-  // Store apps Lens installed, for the list's "Your apps" (loaded the first time it opens).
-  const [installedApps, setInstalledApps] = useState<LaunchApp[] | null>(null);
+  // Rest on + (or right-click it): the list of things to start (NewLauncher.tsx), at this spot.
+  // `hover`: opened by resting the pointer, so it folds away again when the pointer wanders off.
+  // `anchor`: the + it came from. It folds away (never a snap) and, over the page, a still of the
+  // page stands in, so nothing behind it goes dark (2026-12-07, Campton).
+  const [launcher, setLauncher] = useState<{ x: number; y: number; maxH: number; from: "left" | "right"; hover: boolean; anchor: { left: number; right: number; top: number; bottom: number } } | null>(null);
+  const launchP = useLingering(launcher, { animateEnter: false, exit: { scaleY: 0.96, opacity: 0 } });
+  const [launchStill, setLaunchStill] = useState<string | null>(null);
+  // Opened by hovering: it folds away once the pointer has been off it (and off its +) for a moment.
+  useEffect(() => {
+    if (!launcher?.hover) return;
+    let away = 0;
+    const onMove = (e: PointerEvent) => {
+      const box = launchP.ref.current?.getBoundingClientRect() ?? null;
+      if (nearLauncher(e.clientX, e.clientY, box, launcher.anchor)) { window.clearTimeout(away); away = 0; return; }
+      if (!away) away = window.setTimeout(() => setLauncher(null), GRACE_MS);
+    };
+    window.addEventListener("pointermove", onMove, { passive: true });
+    return () => { window.removeEventListener("pointermove", onMove); window.clearTimeout(away); };
+  }, [launcher, launchP.ref]);
   // Right-click menu on a tab or folder; `cover` hides the page while the menu crosses it.
   const [ctx, setCtx] = useState<{ at: { x: number; y: number }; target: MenuTarget; cover: boolean } | null>(null);
+  // The tab menu folds away on close (2026-12-06, Campton: a fold-out, never a snap). While it is
+  // up over the page, a still of the page stands in for the live one, so nothing behind it dims.
+  const ctxP = useLingering(ctx, { animateEnter: false, exit: { scaleY: 0.94, opacity: 0 } });
+  const [ctxStill, setCtxStill] = useState<string | null>(null);
   // First open (or "Run setup again" in Settings): the setup covers the frame until Done or Skip.
   const [setupDismissed, setSetupDismissed] = useState(false);
   const setupOpen = !setupDismissed && (live ? !!view && view.state.settings.setupSeen === false : !!initial?.setup);
-  const overlay = peek || !!launcher || !!qr || addrMenu || palette || keysOpen || !!cyc?.shown || !!ctx?.cover || !!store || inSettings || !!magicAsk || setupOpen || !!dragTab || stripPop || rows.length > 0 || crashed || startOpen || !!nav.error || !!reader || inChat || inSheet || inDoc || awaiting > 0 || (sideOpen && sidePrefs.mode === "stack" && (stackPop || !!proposal));
+  const overlay = peek || launchP.mounted || !!qr || addrMenu || palette || keysOpen || !!cyc?.shown || (ctxP.mounted && !!ctxP.value?.cover) || !!store || inSettings || !!magicAsk || setupOpen || !!dragTab || stripPop || rows.length > 0 || crashed || startOpen || !!nav.error || !!reader || inChat || inSheet || inDoc || awaiting > 0 || (sideOpen && sidePrefs.mode === "stack" && (stackPop || !!proposal));
   useEffect(() => {
     if (live) void setOverlay(overlay).catch(quiet);
   }, [overlay, live]);
@@ -1574,7 +1594,14 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     const page = pageRef.current?.getBoundingClientRect();
     // The menu is tall now: it covers the page whenever it reaches across into it.
     const cover = !!page && e.clientX + 256 > page.left;
-    setCtx({ at: { x: e.clientX, y: e.clientY }, target, cover });
+    const at = { x: e.clientX, y: e.clientY };
+    if (!cover || !live || !tab) { setCtxStill(null); setCtx({ at, target, cover }); return; }
+    // Over the live page: wait (at most 160 ms) for a still of it to stand in, so the page doesn't
+    // blank out behind the menu.
+    let done = false;
+    const show = (still: string | null) => { if (done) return; done = true; setCtxStill(still); setCtx({ at, target, cover }); };
+    window.setTimeout(() => show(null), 160);
+    void pageStill().then(show).catch(() => show(null));
   };
   /** The tab menu for `id`: the picked tabs' menu when it's one of several picked. */
   function tabMenuTarget(id: string): MenuTarget | null {
@@ -1595,6 +1622,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       below: tabsBelow(s, id).length,
       spaces, folders,
       partners: splitPartners(s, id).map((x) => ({ id: x.id, name: tabLabel(x) })),
+      canJoinSplit: (() => { const sp = s.activeTab ? splitOf(s, s.activeTab) : undefined; return !!sp && !members(sp).includes(id) && members(sp).length < SPLIT_MAX_TABS && t.spaceId === s.activeSpace; })(),
       reloadEvery: reloadTimers[id]?.every ?? 0,
       bookmarked: s.bookmarks.some((b) => b.url === t.url),
       canRead: t.id === s.activeTab && ra.available,
@@ -1688,10 +1716,18 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           unpick();
         })();
       case "split-with": {
-        const pair = one ? [one.id, value] : ids.length === 2 ? ids : null;
-        if (!pair?.[0] || !pair[1]) return;
+        const group = one ? [one.id, value] : ids.length >= 2 && ids.length <= SPLIT_MAX_TABS ? ids : null;
+        if (!group?.[0] || !group[1]) return;
         unpick();
-        return void apply(splitCmd("with", { tab: pair[0], other: pair[1] }));
+        const [first, second, ...rest] = group as string[];
+        return void (async () => {
+          await apply(splitCmd("with", { tab: first, other: second }));
+          for (const extra of rest) await apply(splitCmd("add", { tab: first, other: extra }));
+        })();
+      }
+      case "split-add": {
+        if (!one || !s.activeTab) return;
+        return void apply(splitCmd("add", { tab: s.activeTab, other: one.id }));
       }
       case "bookmark": {
         const mark = one && s.bookmarks.find((b) => b.url === one.url);
@@ -1705,19 +1741,28 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
 
   if (!view || !s) return <div className="lb-root lb-loading" />;
   const closeLauncher = () => setLauncher(null);
-  const launchList = launcherItems({ ai: aiOn, hasTab: !!tab, store: true, split: !!(tab && splitOf(s, tab.id)), apps: launchApps(s, installedApps ?? []) });
-  const openLauncher = (el: HTMLElement) => {
+  const lensLaunch = LENS_LAUNCH_APPS.map((id) => coreApp(id)).filter((a): a is NonNullable<typeof a> => !!a).map((a) => ({ id: a.id, short: a.short, blurb: a.blurb, icon: coreIconUrl(a) }));
+  const launchList = launcherItems({ ai: aiOn, hasTab: !!tab, store: true, split: !!(tab && splitOf(s, tab.id)), lens: lensLaunch });
+  const openLauncher = (el: HTMLElement, hover = false) => {
+    if (launcher) return;
     const r = el.getBoundingClientRect();
-    // About 37 px a row, 9 px a group line, 20 for the "Your apps" heading, 14 of padding.
+    // About 37 px a row, 9 px a group line, 20 for each heading, 72 a row of four Lens app tiles,
+    // 14 of padding.
+    const tiles = launchList.filter((i) => i.group === 1).length;
+    const rows = launchList.length - tiles;
     const groups = new Set(launchList.map((i) => i.group)).size;
-    const h = launchList.length * 37 + (groups - 1) * 9 + (launchList.some((i) => i.id === "app") ? 20 : 0) + 14;
-    setLauncher(launcherAt(r, window.innerWidth, window.innerHeight, 260, Math.min(h, window.innerHeight - 16)));
-    if (installedApps === null) {
-      // Loaded on demand so the store's catalogue stays out of the browser's first paint.
-      void import("../apps/api")
-        .then(async (api) => installedLaunchApps(await api.lensInstalled(), await api.loadCatalog()))
-        .then(setInstalledApps)
-        .catch(quiet);
+    const h = rows * 37 + (groups - 1) * 9 + (tiles ? 30 + Math.ceil(tiles / 4) * 72 : 0) + 24;
+    const at = launcherAt(r, window.innerWidth, window.innerHeight, LAUNCH_W, Math.min(h, window.innerHeight - 16));
+    const next = { ...at, hover, anchor: { left: r.left, right: r.right, top: r.top, bottom: r.bottom } };
+    const page = pageRef.current?.getBoundingClientRect();
+    const covers = !!page && at.x + LAUNCH_W > page.left && at.y < page.bottom;
+    if (!covers || !live || !tab) { setLaunchStill(null); setLauncher(next); }
+    else {
+      // Over the live page: wait (at most 160 ms) for a still of it, so the page never blanks out.
+      let done = false;
+      const show = (still: string | null) => { if (done) return; done = true; setLaunchStill(still); setLauncher(next); };
+      window.setTimeout(() => show(null), 160);
+      void pageStill().then(show).catch(() => show(null));
     }
   };
   const pickLaunch = (it: LaunchItem) => {
@@ -1746,6 +1791,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         if (it.tabId) { setStartOpen(false); setSettingsAt(null); setStore(null); return void apply(tabActivate(it.tabId)); }
         return void (it.url ? go(it.url, true) : undefined);
       case "find": return combo("ctrl+shift+a");
+      case "lens": return void (it.coreId ? openCoreApp(it.coreId as CoreAppId) : undefined);
       case "store": setChatView(null); setPanel(null); setSettingsAt(null); setStore("overview"); return;
     }
   };
@@ -1785,6 +1831,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const tabStyle = validStyle(appearance.tabStyle);
   // The thin row under the address bar shows with the left pane too, unless turned off.
   const tabRow = !horizontal && appearance.tabRow !== false;
+  // Pinned tabs sit as icons in the tab row unless Make it yours › Layout puts them in the pane.
+  const pinsInRow = tabRow && lay.pins !== "pane";
   const geo = geometry(horizontal ? "horizontal" : "vertical", tabStyle, appearance.density, tabRow, appearance.tabRowAbove === true);
   const schemeVars = appearance.scheme === "auto" ? {} : SCHEME_TOKENS[appearance.scheme];
   const rootStyle = {
@@ -1957,6 +2005,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       state={s}
       style={horizontal ? tabStyle : "dynamic"}
       withPane={!horizontal && sideOpen}
+      hidePinned={tabRow && !pinsInRow}
       fresh={showStart && !inSettings && !store && !lensFront}
       lensFront={lensFront}
       lensTabs={lensRows.length ? <LensStripTabs rows={lensRows} onFocus={focusLens} onClose={closeLens} /> : undefined}
@@ -2158,9 +2207,10 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       onContextMenu={openMenu}
     >
       <HoverTips root={rootRef} />
-      {ctx ? <TabMenu at={ctx.at} target={ctx.target} onPick={menuPick} onClose={() => setCtx(null)} /> : null}
+      {ctxP.mounted && ctxP.value ? <TabMenu at={ctxP.value.at} target={ctxP.value.target} onPick={menuPick} onClose={() => setCtx(null)} boxRef={ctxP.ref} leaving={ctxP.leaving} /> : null}
       {(sideOpen || peek) && !horizontal ? peekWrap(
         <Sidebar
+          pinsInRow={pinsInRow}
           peeking={!sideOpen}
           onKeepOpen={() => { peekEnd(); setSideOpen(true); }}
           corner={corner("side")}
@@ -2352,7 +2402,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               <QrPopover url={qr.url} title={qr.title} live={live} flash={flash} onClose={() => setQr(null)} />
             </>
           ) : null}
-          {peek && peekStill ? <img className="lb-peek-still" src={peekStill} alt="" aria-hidden draggable={false} /> : !peek && (rows.length > 0 || addrMenu) && addrStill ? <img className="lb-peek-still" src={addrStill} alt="" aria-hidden draggable={false} /> : covered && overStill ? <img className="lb-peek-still" src={overStill} alt="" aria-hidden draggable={false} /> : null}
+          {peek && peekStill ? <img className="lb-peek-still" src={peekStill} alt="" aria-hidden draggable={false} /> : ctxP.mounted && ctxP.value?.cover && ctxStill ? <img className="lb-peek-still" src={ctxStill} alt="" aria-hidden draggable={false} /> : launchP.mounted && launchStill ? <img className="lb-peek-still" src={launchStill} alt="" aria-hidden draggable={false} /> : !peek && (rows.length > 0 || addrMenu) && addrStill ? <img className="lb-peek-still" src={addrStill} alt="" aria-hidden draggable={false} /> : covered && overStill ? <img className="lb-peek-still" src={overStill} alt="" aria-hidden draggable={false} /> : null}
           {store ? (
             <section className="lb-store" aria-label="Lens Store">
               <StoreBoundary onBack={() => setStore(null)}>
@@ -2539,8 +2589,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           ) : shownSplit && !live && area.w > 0 ? (
             // Parity: stand-ins where the core puts the two pages.
             <>
-              {splitRects({ ...area, x: 0, y: 0 }, shownSplit.ratio).map((r, i) => (
-                <div key={i} className={`lb-split-mock${(i === 0 ? shownSplit.left : shownSplit.right) === tab?.id ? " is-active" : ""}`} style={mockAt(r)}>
+              {splitTiles({ ...area, x: 0, y: 0 }, shownSplit.ratio, members(shownSplit).length).map((r, i) => (
+                <div key={i} className={`lb-split-mock${members(shownSplit)[i] === tab?.id ? " is-active" : ""}`} style={mockAt(r)}>
                   {i === 0 ? initial?.mockPage ?? null : initial?.mockPageRight ?? initial?.mockPage ?? null}
                 </div>
               ))}
@@ -2584,8 +2634,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           {toastAction && toastAction.text === toastP.value ? <button data-weight="medium" className="lb-toast-act" onClick={() => { toastAction.onClick(); setToast(null); }}>{toastAction.label}</button> : null}
         </div>
       ) : null}
-      {launcher ? (
-        <NewLauncher at={launcher} items={launchList} onPick={pickLaunch} onClose={closeLauncher} appIcon={(u, t) => <Avatar url={u} title={t} size={16} />} />
+      {launchP.mounted && launchP.value ? (
+        <NewLauncher at={launchP.value} items={launchList} onPick={pickLaunch} onClose={closeLauncher} boxRef={launchP.ref} leaving={launchP.leaving} onHover={launchP.value.hover ? () => undefined : undefined} appIcon={(u, t) => <Avatar url={u} title={t} size={16} />} />
       ) : null}
       <CommandPalette
         open={palette}

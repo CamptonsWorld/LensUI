@@ -46,8 +46,10 @@ interface Props {
   /** The pane is floating over the page on hover (collapsed): its hide key becomes "Keep the pane open". */
   peeking?: boolean;
   onKeepOpen?(): void;
+  /** The tab row under the address bar is showing, so pinned tabs are there, not in the pane. */
+  pinsInRow?: boolean;
   /** Hold (or right-click) a + : the window of things to start (NewLauncher.tsx). */
-  onNewHold?(el: HTMLElement): void;
+  onNewHold?(el: HTMLElement, hover?: boolean): void;
   /** The top left of the pane: your picture (opens the You menu) or the Lens mark. */
   badge?: "you" | "lens";
   /** The words beside your picture: the space, your name, or nothing. */
@@ -237,7 +239,7 @@ function TabRow({ t, active, p, nested }: { t: Tab; active: boolean; p: RowProps
           <span className="lb-tab-title">{label}</span>
           {vol ? <span className="lb-tab-vol lb-mono" aria-label={`Volume ${vol}`}>{vol}</span> : null}
           {t.badge === "approve" ? <span className="lb-pill">approve</span> : null}
-          {(p.view.state.splits ?? []).some((x) => x.left === t.id || x.right === t.id) ? <Columns2 size={12} className="lb-dim" aria-label="In split view" /> : null}
+          {(p.view.state.splits ?? []).some((x) => x.left === t.id || x.right === t.id || !!x.more?.includes(t.id)) ? <Columns2 size={12} className="lb-dim" aria-label="In split view" /> : null}
           {t.busy ? <span className="lb-dot is-amber" aria-label="Unsaved changes" /> : null}
           {mini ? <PictureInPicture2 size={12} className="lb-tab-mini" aria-label="Playing in the mini player" /> : null}
           {/* Quiet details: only while the row is hovered or focused. */}
@@ -372,7 +374,7 @@ export function Sidebar(props: Props) {
     );
   // The menu carries the foot's keys whenever the foot is hidden, whichever mark sits on top.
   const fullMenu = youBadge || props.showFoot === false;
-  const holdFns = useHold((el) => props.onNewHold?.(el));
+  const holdFns = useHold((el, hover) => props.onNewHold?.(el, hover));
   const hold = props.onNewHold ? holdFns : {};
   const bareDrag = useMemo(() => dragFromBare(isBareTabSpace), []);
   const storeBadges = useStoreBadges();
@@ -385,7 +387,7 @@ export function Sidebar(props: Props) {
 
   const space = s.spaces.find((x) => x.id === s.activeSpace);
   const openUrls = new Set(m.pinned.map((t) => t.url));
-  const pins = s.bookmarks.filter((b) => !openUrls.has(b.url)).slice(0, Math.max(0, (stack ? 6 : 8) - m.pinned.length));
+  const pins = s.bookmarks.filter((b) => !openUrls.has(b.url)).slice(0, Math.max(0, stack ? 6 - m.pinned.length : 8));
   const dropLoose = (e: React.DragEvent) => {
     const id = e.dataTransfer.getData("text/lens-tab");
     if (id) { arm(); props.onDrop(id, null, null); }
@@ -541,10 +543,11 @@ export function Sidebar(props: Props) {
         </div>
         {top ? (
           <span className="lb-side-keys lb-push">{top.keys}</span>
-        ) : props.peeking ? (
-          <span className="lb-push" />
         ) : (
-          hideKey(" lb-push")
+          <>
+            {p.onSettings ? <button data-weight="medium" className="lb-icon-btn lb-push lb-top-gear" aria-label="Browser settings" aria-pressed={!!props.settings && props.settings !== "you"} onClick={p.onSettings}><Settings size={16} /></button> : props.peeking ? <span className="lb-push" /> : null}
+            {props.peeking ? null : hideKey(p.onSettings ? "" : " lb-push")}
+          </>
         )}
         {top?.lightsStart ? null : props.corner}
       </div>
@@ -593,11 +596,8 @@ export function Sidebar(props: Props) {
             )}
             </>
           )}
-          {props.showTiles !== false && (m.pinned.length || pins.length) ? (
-            <div className="lb-htiles" aria-label="Apps and pinned">
-              {m.pinned.map((t) => (
-                <Tile key={t.id} url={t.url} title={t.title} label={tileLabel(tabLabel(t))} active={t.id === s.activeTab} onClick={() => p.onActivate(t.id)} onAux={() => p.onClose(t.id)} />
-              ))}
+          {props.showTiles !== false && pins.length ? (
+            <div className="lb-htiles" aria-label="Pinned sites">
               {pins.map((b) => (
                 <Tile key={b.id} url={b.url} title={b.title} label={tileLabel(b.title || hostOf(b.url))} onClick={(e) => p.onOpenUrl(b.url, e.ctrlKey || e.metaKey)} onAux={() => p.onOpenUrl(b.url, true)} />
               ))}
@@ -646,9 +646,18 @@ export function Sidebar(props: Props) {
                     ) : null}
                   </span>
                 ) : (
-                  <button data-weight="medium" className="lb-icon-btn sm" aria-label={props.onNewHold ? "New tab. Hold or right-click for more" : "New tab"} onClick={p.onNewTab} {...hold}><Plus size={14} /></button>
+                  <button data-weight="medium" className="lb-icon-btn sm" aria-label="New tab" aria-description={props.onNewHold ? "Rest the pointer here or right-click for more" : undefined} data-no-tip={props.onNewHold ? true : undefined} onClick={p.onNewTab} {...hold}><Plus size={14} /></button>
                 )}
               </div>
+              {/* Pinned tabs live in the tab row under the address bar as icons (2026-12-06, Campton).
+                  Only with that row off do they sit here, at the top of Tabs. */}
+              {m.pinned.length && !props.pinsInRow ? (
+                <div className="lb-htiles lb-pinrow" aria-label="Pinned tabs">
+                  {m.pinned.map((t) => (
+                    <Tile key={t.id} tabId={t.id} asleep={t.life === "sleeping" && t.id !== s.activeTab} url={t.url} title={t.title} label={tileLabel(tabLabel(t))} active={t.id === s.activeTab} onClick={() => p.onActivate(t.id)} onAux={() => p.onClose(t.id)} />
+                  ))}
+                </div>
+              ) : null}
               {libOpen && props.sheet ? (
                 // The Library slides down right under its button, above your tabs; the same button
                 // closes it (2026-12-05, Campton: no jump to another screen with a small ×).
@@ -800,14 +809,38 @@ export function SiteIcon({ url, title, size = 22 }: { url: string; title?: strin
   );
 }
 
-/** A pinned app or bookmark: its real icon on a plate tinted with the icon's own colour. */
-function Tile({ url, title, label, active, onClick, onAux }: { url: string; title: string; label: string; active?: boolean; onClick(e: React.MouseEvent): void; onAux(): void }) {
+/**
+ * A pinned tab or bookmark: its real icon on a plate tinted with the icon's own colour. A pinned tab
+ * that isn't loaded shows just its icon, so it reads as kept, not open (2026-12-06, Campton). It
+ * carries its tab id, so a right-click gives the tab's menu (Unpin and the rest).
+ */
+function Tile({ url, title, label, active, asleep, tabId, onClick, onAux }: { url: string; title: string; label: string; active?: boolean; asleep?: boolean; tabId?: string; onClick(e: React.MouseEvent): void; onAux(): void }) {
   const tint = useTint(url);
+  // Hovered, an icon-only pin grows to a full tile and nudges its neighbours along (2026-12-06,
+  // Campton); a click opens it. The width changes in one frame and FLIP glides everything there.
+  const btn = useRef<HTMLButtonElement>(null);
+  const flip = useRef<FlipCapture | null>(null);
+  const [wide, setWide] = useState(false);
+  const grow = (on: boolean) => {
+    if (!asleep || on === wide) return;
+    flip.current = captureFlip(btn.current?.parentElement?.children);
+    setWide(on);
+  };
+  useLayoutEffect(() => {
+    flip.current?.play({ mode: (el) => (el === btn.current ? "clip" : "move") });
+    flip.current = null;
+  }, [wide]);
   return (
     <button
       data-weight="medium"
-      className={`lb-htile${active ? " is-active" : ""}`}
-      aria-label={label}
+      ref={btn}
+      onPointerEnter={() => grow(true)}
+      onPointerLeave={() => grow(false)}
+      onFocus={() => grow(true)}
+      onBlur={() => grow(false)}
+      className={`lb-htile${active ? " is-active" : ""}${asleep ? " is-asleep" : ""}${asleep && wide ? " is-open" : ""}`}
+      data-tab-id={tabId}
+      aria-label={asleep ? `${label} (pinned, not loaded)` : label}
       aria-current={active ? "page" : undefined}
       data-tile={url}
       style={tint ? ({ "--lb-tint": tint } as React.CSSProperties) : undefined}
