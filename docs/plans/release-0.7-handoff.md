@@ -32,7 +32,9 @@ afternoon). The plan is [release-0.7.md](release-0.7.md); read it first.
 - [x] Keyboard chips: "ENG / ENG 2" is a deliberate earlier fix and already tells layouts apart; left as is.
 - [ ] claims.md re-read against Lens Chat, Keep this in mind?, Notes for Lens, Mobile agents, browser skills.
 - [ ] Milestone refresh: README, site, Guide + manifest, LENS_FOR_AGENTS.md, docs/.
-- [ ] CHANGELOG: add the ~60 missing PRs, fix the Dashboard line, move under `## [0.7.0]`.
+- [x] CHANGELOG caught up to PR 122 and the orb/Dashboard line fixed (PR 124, 2026-12-07).
+- [ ] CHANGELOG: add lines for whatever merges after (123, 129-132, 60, 118, 96, 120...), then move Unreleased under `## [0.7.0]`.
+- [ ] Run the `lens-voice` agent on PR 124's diff before marking it `ready`.
 - [ ] Version bump in package.json, src-tauri/Cargo.toml, src-tauri/tauri.conf.json (+ Cargo.lock).
 - [ ] Run installer smoke by hand (Actions › installer › Run workflow).
 - [ ] Check every 0.6 "Must" in `docs/plans/roadmap-0.6.md` is on main or named as slipped.
