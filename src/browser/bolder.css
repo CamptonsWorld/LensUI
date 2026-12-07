@@ -22,7 +22,8 @@
 /* Keys at the end of the bar sit as a pair, not spread apart (2026-12-06, Campton): the bar keeps
    its padding, the keys close up to a 2px gap, and the shield's count tucks onto its icon's corner. */
 .lb-root .lb-addr .lb-icon-btn + .lb-icon-btn { margin-left: -6px; }
-.lb-root .lb-addr .lb-shield-n { right: auto; bottom: auto; left: calc(50% + 2px); top: calc(50% + 1px); }
+/* Up a little so a short address field (Merged tabs) doesn't cut off the count's bottom. */
+.lb-root .lb-addr .lb-shield-n { right: auto; bottom: auto; left: calc(50% + 2px); top: calc(50% - 2px); }
 /* Window buttons at the usual 12px (2026-12-05, Campton: 14px was too big and sat off line). The
    frame's raised-key button rules must not reach them: no padding, border, lift or min size. */
 .lb-root .lb-winbtns { height: 34px; align-self: center; }
