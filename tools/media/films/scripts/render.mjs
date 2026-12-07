@@ -1,5 +1,5 @@
 // Renders the film.
-//   npm run preview                 -> out/lens-hero-preview.mp4 (960x540, small) + .gif (480 wide, no sound)
+//   npm run preview                 -> out/lens-hero-preview.mp4 (1080p, lighter encode, so the logo stays sharp) + .gif (640 wide, no sound)
 //   npm run render                  -> out/lens-hero.mp4 (1920x1080, for real use)
 //   npm run preview -- browser      -> just one scene, out/scene-browser-preview.mp4
 import { bundle } from "@remotion/bundler";
@@ -30,8 +30,8 @@ await renderMedia({
   inputProps,
   codec: "h264",
   outputLocation: file,
-  scale: final ? 1 : 0.5,
-  crf: final ? 18 : 30,
+  scale: 1,
+  crf: final ? 18 : 25,
   browserExecutable,
   chromiumOptions: { gl: "swangle" },
   onProgress: ({ progress }) => {
@@ -42,6 +42,6 @@ await renderMedia({
 console.log(file);
 if (!final) {
   const gif = file.replace(/\.mp4$/, ".gif");
-  execFileSync("ffmpeg", ["-v", "error", "-y", "-i", file, "-vf", "fps=12,scale=480:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=bayer:bayer_scale=4", gif]);
+  execFileSync("ffmpeg", ["-v", "error", "-y", "-i", file, "-vf", "fps=12,scale=640:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=bayer:bayer_scale=4", gif]);
   console.log(gif);
 }

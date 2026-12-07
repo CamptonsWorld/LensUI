@@ -10,9 +10,9 @@ import { Rise, Scene } from "../ui";
 export const Open: React.FC = () => {
   const f = useCurrentFrame();
   const { width: W, height: H } = useVideoConfig();
-  const wordX = W / 2 + 110;
+  const wordX = W / 2 + 130;
   const cy = H / 2 - 30;
-  const rx = 360;
+  const rx = 400;
   const ry = 150;
 
   // 0-16: the orb arrives in the middle. 16-64: it slides round the word.
@@ -50,8 +50,8 @@ export const Open: React.FC = () => {
           transform: `translate(-50%, -50%) translateY(${(1 - word) * 16}px)`,
           opacity: Math.min(1, Math.max(0, (f - 22) / 8)),
           fontSize: 230,
-          fontWeight: 800,
-          letterSpacing: -6,
+          fontWeight: 700,
+          letterSpacing: -4,
         }}
       >
         {COPY.open.word}

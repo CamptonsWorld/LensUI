@@ -1,6 +1,5 @@
 // Lens's look for film: Obsidian chrome, Nunito (the open stand-in for Arial Rounded MT Bold),
 // hairlines and the open/close motion curves from src/styles/motion.css.
-import { continueRender, delayRender, staticFile } from "remotion";
 
 export const C = {
   bg: "#09090b",
@@ -14,22 +13,24 @@ export const C = {
   faint: "#71717a",
 };
 
-export const FONT = "'Lens Rounded', 'Arial Rounded MT Bold', Nunito, system-ui, sans-serif";
+// Flat Arial-style sans (Campton, 2026-12-07: "a more flat arial text, not rounded"). Liberation Sans
+// is Arial's metric twin, used where Arial isn't installed (Linux renders).
+export const FONT = "Arial, 'Liberation Sans', Helvetica, sans-serif";
 
-let loaded = false;
-export function loadFont() {
-  if (loaded || typeof document === "undefined") return;
-  loaded = true;
-  const handle = delayRender("Nunito");
-  const face = new FontFace("Lens Rounded", `url(${staticFile("lens/nunito.woff2")}) format('woff2')`, { weight: "200 1000" });
-  face
-    .load()
-    .then((f) => {
-      (document.fonts as unknown as { add(f: FontFace): void }).add(f);
-      continueRender(handle);
-    })
-    .catch(() => continueRender(handle));
-}
+// Lens's surfaces from src/styles/raised.css: raised keys sit one step up, wells sink in. Nothing floats.
+export const KEY = {
+  face: "#2a2a2e",
+  faceOn: "#141416",
+  shadow: "0 0 0 1px rgba(255,255,255,0.12), inset 0 1px 0 rgba(255,255,255,0.10), 0 1px 0 rgba(0,0,0,0.51)",
+  sunk: "0 0 0 1px rgba(255,255,255,0.10), inset 0 1px 3px rgba(0,0,0,0.55), inset 0 0 0 100vmax rgba(0,0,0,0.12)",
+};
+export const WELL = {
+  bg: "#050506",
+  shadow: "inset 0 2px 6px rgba(0,0,0,0.7), inset 0 0 0 1px rgba(255,255,255,0.07), 0 1px 0 rgba(255,255,255,0.05)",
+};
+
+/** Kept so scenes can call it; the film now uses system Arial, nothing to load. */
+export function loadFont() {}
 
 // --lens-ease-open: the gentle spring (stiffness 520, damping 37), sampled.
 const OPEN = [

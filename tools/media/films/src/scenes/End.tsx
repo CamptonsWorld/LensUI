@@ -3,7 +3,7 @@ import { useCurrentFrame, useVideoConfig } from "remotion";
 import { COPY } from "../storyboard";
 import { C, prog } from "../theme";
 import { LensLogo } from "../LensLogo";
-import { Rise, Scene } from "../ui";
+import { Pill, Rise, Scene } from "../ui";
 
 // The lockup from the open, then the site.
 export const End: React.FC = () => {
@@ -16,11 +16,13 @@ export const End: React.FC = () => {
         <div style={{ position: "relative", width: 200, height: 200 }}>
           <LensLogo size={200} start={20} style={{ left: 0, top: 0 }} />
         </div>
-        <div style={{ fontSize: 190, fontWeight: 800, letterSpacing: -5 }}>Lens</div>
+        <div style={{ fontSize: 190, fontWeight: 700, letterSpacing: -3 }}>Lens</div>
       </div>
       <div style={{ position: "absolute", top: H / 2 + 70, width: W, display: "flex", justifyContent: "center" }}>
         <Rise at={16}>
-          <div style={{ fontSize: 56, fontWeight: 700, color: C.fg, padding: "16px 34px", borderRadius: 20, border: `1px solid ${C.hairlineStrong}`, background: C.elevated }}>{COPY.end.site}</div>
+          <Pill>
+            <span style={{ fontSize: 54, fontWeight: 700, color: C.fg }}>{COPY.end.site}</span>
+          </Pill>
         </Rise>
       </div>
       <div style={{ position: "absolute", top: H / 2 + 200, width: W, display: "flex", justifyContent: "center" }}>

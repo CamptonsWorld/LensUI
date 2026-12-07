@@ -14,7 +14,7 @@ const Tile: React.FC<{ src: string; name: string; note: string; at: number; x: n
         <Still src={src} style={{ transform: `scale(${zoom})`, transformOrigin: "50% 38%" }} />
       </Frame>
       <div style={{ marginTop: 12, display: "flex", gap: 12, alignItems: "baseline" }}>
-        <span style={{ fontSize: 30, fontWeight: 800 }}>{name}</span>
+        <span style={{ fontSize: 30, fontWeight: 700 }}>{name}</span>
         <span style={{ fontSize: 22, color: C.muted, fontWeight: 600 }}>{note}</span>
       </div>
     </div>

@@ -9,16 +9,18 @@ import { Kicker, Rise, Scene, Title } from "../ui";
 const LIVE_FROM = "2026-06-21T15:00:00Z";
 const LIVE_TO = "2026-06-21T22:40:00Z";
 
-const Label: React.FC<{ at: number; children: React.ReactNode; right?: React.ReactNode }> = ({ at, children, right }) => (
-  <div style={{ position: "absolute", left: 100, bottom: 90, display: "flex", alignItems: "center", gap: 18 }}>
-    <Rise at={at}>
-      <div style={{ display: "flex", alignItems: "center", gap: 18, padding: "14px 24px", borderRadius: 16, background: "rgba(9,9,11,0.82)", border: `1px solid ${C.hairlineStrong}` }}>
-        <span style={{ fontSize: 32, fontWeight: 800 }}>{children}</span>
-        {right}
-      </div>
-    </Rise>
-  </div>
-);
+// The caption: a solid matte bar flush with the bottom edge (like the site's exhibit bar), never a
+// card floating over the picture.
+const Label: React.FC<{ at: number; children: React.ReactNode; right?: React.ReactNode }> = ({ at, children, right }) => {
+  const f = useCurrentFrame();
+  const p = Math.min(1, Math.max(0, (f - at) / 10));
+  return (
+    <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 104, background: C.bg, borderTop: `1px solid ${C.hairlineStrong}`, display: "flex", alignItems: "center", gap: 22, padding: "0 100px", opacity: p }}>
+      <span style={{ fontSize: 34, fontWeight: 700 }}>{children}</span>
+      {right}
+    </div>
+  );
+};
 
 export const Wallpapers: React.FC = () => {
   const f = useCurrentFrame();

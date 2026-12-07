@@ -13,7 +13,7 @@ npm install                 # once
 npm run studio              # Remotion Studio: scrub the timeline, edit, see it instantly
 npm run stills              # one half-size PNG per scene in out/stills (about 10 s)
 npm run stills -- browser 150   # one scene at one frame
-npm run preview             # whole film, 960x540 mp4 + small gif (about 1 min)
+npm run preview             # whole film, 1080p mp4 (light encode) + small gif (about 1 min)
 npm run preview -- magic    # one scene only
 npm run render              # 1920x1080 final
 ```
@@ -35,7 +35,9 @@ scene alone.
 ## Rules the film keeps
 
 - Real Lens only, never a mock-up (`docs/plans/launch-v1.md` §5.2, `docs/claims.md`).
-- Flat matte: Obsidian `#09090b`, hairlines, raised matte keys, no glows or gradients of our own.
+- Flat matte: Obsidian `#09090b`. Nothing floats: screens sit in sunken wells, buttons are raised
+  Lens keys (`src/styles/raised.css`), the site name sits in a recessed pill, captions are flush bars.
+- Type is flat Arial (Liberation Sans where Arial isn't installed), never rounded.
 - Motion uses Lens's open spring and soft close curve; things rise a few pixels, never scale from 0.
 - The orb billows; it never spins.
 - Copy follows `docs/VOICE_AND_STYLE.md`. Lens Magic's lines are imported from `src/lensmagic/brand.ts`.

@@ -41,6 +41,8 @@ music later. Easy to iterate without re-rendering big files.
    themes, all shot from the real frontend by `npm run shoot` into `public/shots`.
    Photoreal city wallpaper that follows the sun: its own thread (Campton's pick); the film swaps it in
    for the pixel-art City Night when it lands.
+   Round 3 (Campton): previews render at 1080p so the logo stays sharp; nothing floats (sunken
+   wells, raised Lens keys, recessed pill, flush caption bars); flat Arial type instead of Nunito.
 2. **Campton's review:** words, pacing, which shots. Edit `storyboard.ts` and re-preview.
 3. **Fresher footage:** the Dock settings flyout from the Dock gear (needs a recording; today it uses
    Settings › Dock & Bar), the galaxy straight from the Lens Studio renderer once PR 100 merges, a

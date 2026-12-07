@@ -20,7 +20,7 @@ export const Magic: React.FC = () => {
           <Kicker>{c.kicker}</Kicker>
         </Rise>
         <Rise at={10} style={{ marginTop: 16 }}>
-          <div style={{ fontSize: 76, fontWeight: 800, letterSpacing: -1.2, lineHeight: 1.05 }}>{c.tagline}</div>
+          <div style={{ fontSize: 76, fontWeight: 700, letterSpacing: -1.2, lineHeight: 1.05 }}>{c.tagline}</div>
         </Rise>
         <div style={{ marginTop: 26, display: "flex", gap: 14, flexWrap: "wrap" }}>
           {words.map((w, i) => (

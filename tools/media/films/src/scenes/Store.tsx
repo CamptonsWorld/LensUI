@@ -32,7 +32,7 @@ export const Store: React.FC = () => {
               <Still src={a.img} />
             </Frame>
             <div style={{ marginTop: 14, display: "flex", alignItems: "baseline", gap: 14 }}>
-              <span style={{ fontSize: 32, fontWeight: 800 }}>{a.name}</span>
+              <span style={{ fontSize: 32, fontWeight: 700 }}>{a.name}</span>
               <span style={{ fontSize: 24, color: C.muted, fontWeight: 600 }}>{a.by}</span>
             </div>
           </div>

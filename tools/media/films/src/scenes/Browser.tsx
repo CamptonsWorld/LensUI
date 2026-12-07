@@ -42,7 +42,7 @@ export const Browser: React.FC = () => {
           width: W,
           height: H,
           transform: `translateX(${(1 - enter) * 80}px)`,
-          opacity: Math.min(1, f / 8) * (1 - 0.82 * dim),
+          opacity: Math.min(1, f / 8) * (1 - dim),
         }}
       >
         {SHOTS.map((src, i) => {
@@ -60,7 +60,7 @@ export const Browser: React.FC = () => {
         <div style={{ position: "absolute", left: 220, right: 220, top: 480, display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 18 }}>
           {c.tools.map((t, i) => (
             <Rise key={t} at={8 + i * 3} dist={14}>
-              <Key style={{ background: C.elevated }}>{t}</Key>
+              <Key>{t}</Key>
             </Rise>
           ))}
         </div>
