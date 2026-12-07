@@ -22,6 +22,25 @@ function stage(el) {
   fit();
   return { W, H, inner };
 }
+/** Scrolling inside a live surface stays inside it: a wheel that nothing in the surface can take (a list
+ *  at its end, a part that doesn't scroll) is dropped instead of scrolling the page around it. */
+function keepWheel(f) {
+  let d;
+  try { d = f.contentDocument; } catch { return; }
+  if (!d || d._keepWheel) return;
+  d._keepWheel = true;
+  const w = d.defaultView;
+  d.documentElement.style.overscrollBehavior = "contain";
+  d.addEventListener("wheel", (e) => {
+    const dy = e.deltaY, dx = e.deltaX;
+    for (let el = e.target instanceof w.Element ? e.target : null; el; el = el.parentElement) {
+      const cs = w.getComputedStyle(el);
+      if (dy && /(auto|scroll)/.test(cs.overflowY) && el.scrollHeight > el.clientHeight + 1 && (dy < 0 ? el.scrollTop > 0 : el.scrollTop + el.clientHeight < el.scrollHeight - 1)) return;
+      if (dx && /(auto|scroll)/.test(cs.overflowX) && el.scrollWidth > el.clientWidth + 1 && (dx < 0 ? el.scrollLeft > 0 : el.scrollLeft + el.clientWidth < el.scrollWidth - 1)) return;
+    }
+    e.preventDefault();
+  }, { passive: false });
+}
 /** Mounts the real surface in a holder. Returns the frame. */
 function mount(holder, src = holder.dataset.xf) {
   let f = holder.querySelector("iframe");
@@ -29,6 +48,7 @@ function mount(holder, src = holder.dataset.xf) {
     f = document.createElement("iframe");
     f.title = holder.getAttribute("aria-label") ?? "Lens (live)";
     f.tabIndex = holder.getAttribute("aria-hidden") === "true" ? -1 : 0;
+    f.addEventListener("load", () => keepWheel(f));
     holder.append(f);
   }
   if (holder._src !== src) { holder._src = src; holder.classList.remove("is-ready"); f.src = appUrl(src, preset()); }
