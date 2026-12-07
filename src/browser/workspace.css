@@ -50,7 +50,7 @@
 .lb-make-talk { display: flex; flex-direction: column; gap: 6px; padding: 4px 4px 6px; }
 .lb-make-ask { display: flex; align-items: center; gap: 4px; }
 .lb-make-input { flex: 1; min-width: 0; height: 32px; border-radius: 16px; padding: 0 12px; font-size: 13px; }
-.lb-make-send { flex: none; width: 28px; height: 28px; border-radius: 14px; color: var(--lens-accent-fg, var(--lens-bg-base)); background: var(--lens-accent-fill, var(--lens-fg)); }
+.lb-make-send { flex: none; width: 28px; height: 28px; border-radius: 14px; color: var(--lens-on-accent-fill, var(--lens-bg-base)); background: var(--lens-accent-fill, var(--lens-fg)); }
 .lb-make-send:disabled { opacity: 0.4; }
 .lb-make-routes { display: flex; flex-wrap: wrap; gap: 4px; }
 .lb-make-route { height: 24px; padding: 0 9px; font-size: 12px; }
@@ -211,7 +211,7 @@
   margin: 4px 2px 0 2px;
   border-radius: 5px;
   box-shadow: inset 0 0 0 1.5px var(--lens-fg-muted);
-  color: var(--lens-accent-fg, var(--lens-bg-base));
+  color: var(--lens-on-accent-fill, var(--lens-bg-base));
   cursor: pointer;
   transition: background var(--lens-dur-fast, 120ms) var(--lens-ease-out, ease-out);
 }
