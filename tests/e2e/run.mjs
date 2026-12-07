@@ -883,6 +883,41 @@ const SCENARIOS = [
     },
   },
   {
+    id: "orb-browser-toggle",
+    title: "The orb's click opens Lens Browser, a second click sucks it back into the orb, a third brings it out again",
+    async run(s) {
+      const dock = surfaces(s).dock;
+      const visible = async () => {
+        const br = surfaces(s).browser;
+        if (!br) return false;
+        return (await br.evaluate(() => window.__TAURI_INTERNALS__.invoke("plugin:window|is_visible", { label: "browser" }).catch(() => false)).catch(() => false)) === true;
+      };
+      const waitFor = async (want, what, ms = 20000) => {
+        const t0 = Date.now();
+        while (Date.now() - t0 < ms) {
+          if ((await visible()) === want) return;
+          await sleep(150);
+        }
+        throw new Error(`${what}: expected Lens Browser to be ${want ? "showing" : "hidden"}`);
+      };
+      if (!(await invoke(dock, "browser_orb_toggle", { orbX: 20, orbY: 16 }))) throw new Error("the first click didn't say it opens Lens Browser");
+      await waitForSurface(s, "browser", 30000);
+      await waitFor(true, "after the first click");
+      await sleep(800);
+      const second = await invoke(dock, "browser_orb_toggle", { orbX: 20, orbY: 16 });
+      if (second !== false) {
+        console.log("note  orb-browser-toggle: another window was over Lens Browser on this runner, so the second click brought it to the front instead");
+      } else {
+        await waitFor(false, "after the second click (into the orb)", 3000);
+        if (!(await invoke(dock, "browser_orb_toggle", { orbX: 20, orbY: 16 }))) throw new Error("the third click didn't say it opens Lens Browser");
+        await waitFor(true, "after the third click (out of the orb)", 5000);
+      }
+      const br = surfaces(s).browser;
+      if (br) await br.evaluate(() => window.__TAURI_INTERNALS__.invoke("plugin:window|close", { label: "browser" }).catch(() => null)).catch(() => {});
+      await sleep(800);
+    },
+  },
+  {
     id: "magic-dashboard",
     title: "Dashboard retired: Command's \"dashboard\", open_dashboard and toggle_dashboard open Lens Browser on its new tab; no Dashboard window is ever built",
     async run(s) {

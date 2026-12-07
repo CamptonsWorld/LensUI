@@ -163,7 +163,11 @@ Eleven rules. When a case isn't covered below, the principle decides it. Each on
   page carries the widgets. **Home is Lens Browser's new tab; the old Dashboard window is
   retired** (Campton, 2026-12-06): every way that used to open the Dashboard (Magic Start,
   Command's `/dashboard`, the desktop widgets) opens Lens Browser on its new tab instead, and no
-  setting brings the old window back. A right-click on the orb always opens the Lens menu.
+  setting brings the old window back. A second click on the orb, with Lens Browser in front,
+  sucks it back into the orb (its clip shrinks to a dot at the orb, speeding up as it goes; tabs
+  kept), and the next click brings it out of the orb the same way: it leaves the way it came
+  (Campton, 2026-12-06, `src-tauri/src/browser/orb_motion.rs`). A right-click on the orb always
+  opens the Lens menu.
 - **Lens Browser is one click away from the first minute:**
   - the **Lens orb** on the Top Bar (above);
   - a **Dock pin** (`lens-surface:browser`, `src/dock/browserPin.ts`, `coreapps::BROWSER_PIN`),

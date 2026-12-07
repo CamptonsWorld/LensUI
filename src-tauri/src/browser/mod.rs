@@ -28,6 +28,7 @@ pub mod learn;
 pub mod media_dl;
 pub mod model;
 pub mod net;
+pub mod orb_motion;
 pub mod page_events;
 pub mod passwords;
 pub mod permissions;
