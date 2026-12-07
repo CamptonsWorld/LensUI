@@ -61,9 +61,6 @@ describe("Quality", () => {
 });
 
 describe("music", () => {
-  // The poll runs on window timers; bun's globals have the same functions.
-  const g0 = globalThis as { window?: unknown };
-  if (typeof g0.window === "undefined") g0.window = globalThis;
   afterEach(() => {
     delete (globalThis as { __lensFakeLevel?: number }).__lensFakeLevel;
   });

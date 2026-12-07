@@ -17,7 +17,7 @@ let lastStep = 0;
 const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
 
 function stopPoll() {
-  if (timer) window.clearInterval(timer);
+  if (timer) clearInterval(timer);
   timer = 0;
   raw = 0;
 }
@@ -43,7 +43,7 @@ function poll() {
 export function listenToMusic(): () => void {
   users++;
   lastStep = now();
-  if (users === 1 && typeof window !== "undefined" && !timer) timer = window.setInterval(poll, 66);
+  if (users === 1 && !timer) timer = setInterval(poll, 66) as unknown as number;
   let done = false;
   return () => {
     if (done) return;
@@ -59,7 +59,7 @@ export function listenToMusic(): () => void {
 /** Advance the smoothed level and the beat detector by `dt` seconds. */
 export function stepMusic(dt: number): { level: number; beat: number } {
   lastStep = now();
-  if (users > 0 && !timer && typeof window !== "undefined") timer = window.setInterval(poll, 66);
+  if (users > 0 && !timer) timer = setInterval(poll, 66) as unknown as number;
   level += (raw - level) * Math.min(1, dt * (raw > level ? 14 : 3));
   avg += (raw - avg) * Math.min(1, dt * 0.8);
   // A beat is a jump well above the running average; it decays over about a third of a second.
