@@ -64,6 +64,29 @@ pub async fn browser_open(app: AppHandle, url: Option<String>, source: Option<St
     .await
 }
 
+/// The Top Bar orb's click (Campton 2026-12-06): with Lens Browser in front, it goes back into the
+/// orb (hidden, tabs kept); otherwise it opens, coming out of the orb when it was hidden. `orb_x`,
+/// `orb_y` are the orb's centre in physical screen pixels. Returns whether it will be showing.
+#[tauri::command]
+pub async fn browser_orb_toggle(app: AppHandle, orb_x: Option<i32>, orb_y: Option<i32>) -> Result<bool, String> {
+    use crate::browser::orb_motion;
+    let orb = orb_x.zip(orb_y);
+    let win = rt().window.clone();
+    if let Some(w) = win.clone().filter(orb_motion::in_front) {
+        orb_motion::suck_in(w, orb);
+        return Ok(false);
+    }
+    let hidden = win.filter(|w| !w.is_visible().unwrap_or(true));
+    if let Some(w) = &hidden {
+        orb_motion::prepare_out(w, orb);
+    }
+    browser_open(app, None, None).await?;
+    if let Some(w) = hidden {
+        orb_motion::come_out(w, orb);
+    }
+    Ok(true)
+}
+
 /// Opens Lens Browser on its new-tab page, which is Home now: the old Dashboard window is retired
 /// and every way of opening "the Dashboard" lands here (Campton 2026-12-06). Your tabs stay as
 /// they are, in the sidebar; only the page in front becomes the new tab.
@@ -1249,9 +1272,9 @@ pub async fn browser_seek(seconds: f64) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub async fn browser_pip() -> Result<bool, String> {
+pub async fn browser_pip(tab: Option<String>) -> Result<bool, String> {
     blocking(move || {
-        let (_, view) = host::view_for(None)?;
+        let (_, view) = host::view_for(tab.as_deref())?;
         // As if clicked inside the page, so the page's own "click first" rule is met.
         let (tx, rx) = std::sync::mpsc::channel();
         crate::browser::auto_pip::run_with_gesture(&view, crate::browser::auto_pip::pop_out_script(true), move |a| {

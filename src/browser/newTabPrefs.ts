@@ -39,6 +39,8 @@ export interface NewTabPrefs {
   clockWeather: boolean;
   /** The note's tint ("plain" is the Obsidian panel, like Most used). */
   noteTint: "plain" | "yellow" | "green" | "blue" | "pink" | "violet";
+  /** A faint field of stars behind the page that leans with the pointer (SpaceField.tsx). */
+  space: boolean;
 }
 
 export const TILES = { min: 4, max: 16 } as const;
@@ -62,6 +64,7 @@ export const DEFAULT_NEWTAB: NewTabPrefs = {
   clockFace: true,
   clockWeather: true,
   noteTint: "plain",
+  space: true,
 };
 
 const ids = SECTIONS.map((s) => s.id);
@@ -91,6 +94,7 @@ export function newTabOf(a: Pick<Appearance, "newtab" | "newtabWidgets"> | null 
     clockWeather: bool(n.clockWeather, d.clockWeather),
     clockSize: pick(n.clockSize, ["small", "medium", "large"] as const, d.clockSize),
     noteTint: pick(n.noteTint, ["plain", "yellow", "green", "blue", "pink", "violet"] as const, d.noteTint),
+    space: bool(n.space, d.space),
   };
 }
 

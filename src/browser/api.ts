@@ -582,7 +582,8 @@ export const agentAct = (req: Parameters<typeof actRequest>[0]) => invoke<ActRes
 export const untrusted = (url: string, text: string) => invoke<string>("browser_untrusted", { url, text });
 export const captions = (lang?: string, tab?: string) => invoke<CaptionReply>("browser_captions", { lang: lang ?? null, tab: tab ?? null });
 export const seek = (seconds: number) => invoke<void>("browser_seek", { seconds });
-export const pip = () => invoke<boolean>("browser_pip");
+/** Pops the playing video out: the open page's, or `tab`'s when another tab is the one playing. */
+export const pip = (tab?: string) => invoke<boolean>("browser_pip", { tab: tab ?? null });
 /** Magic snip: hand the area (page CSS px) to Snip. "capture" returns the picture; "studio" and
  *  "record" open Snip's own studio or stop bar. */
 export const magicCapture = (rect: { x: number; y: number; w: number; h: number }, dpr: number, action: "studio" | "record" | "capture") =>

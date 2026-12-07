@@ -46,6 +46,7 @@ import { CustomisePanel } from "./CustomisePanel";
 import { ImportPanel, type ImportSeed } from "./ImportPanel";
 import { DownloadsPanel, HistoryPanel } from "./Lists";
 import { breadcrumb, classifyAddress, dropIndex, hostOf, openTabFor, tabLabel } from "./model";
+import { NewTabLook } from "./NewTabLook";
 import { cycleTab, goesToNewTab, IDLE_NAV, navFromStatus, tabAt, zoomStep, type NavState, type PageStatus } from "./nav";
 import { CommandPalette, performOutcome, ShortcutsList, TabCycler } from "./CommandPalette";
 import { commandCtx } from "./commands";
@@ -120,6 +121,8 @@ export interface BrowserInitial {
   signins?: string[];
   /** Parity: toolbar state (back/forward, loading, a load error) the live app reads from the page. */
   nav?: Partial<NavState>;
+  /** Parity: the new tab's Customise sheet starts open. */
+  lookOpen?: boolean;
   /** Parity: show the new-tab page. */
   /** A fixed new-tab note (parity screenshots). */
   noteSeed?: string;
@@ -1713,6 +1716,11 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const you = youOf(account);
   // Never a tab from a locked space: its title would show in the pane.
   const audible = playing.find((t) => t.spaceId === s.activeSpace) ?? playing.find((t) => !s.spaces.find((sp) => sp.id === t.spaceId)?.locked);
+  // What the toolbar's picture-in-picture key pops out: this page's playing video first, else the
+  // tab that's playing (unless it's already in the mini player). Nothing playing: no key.
+  const pipFrom: { id?: string; title: string } | null = tab && !showStart && nav.videoPlaying
+    ? { title: "" }
+    : audible && view?.pip !== audible.id && !audible.muted ? { id: audible.id, title: audible.title || hostOf(audible.url) } : null;
 
   // The address box: in the toolbar, or (merged tabs) in place of the open tab.
   const addressBox = (
@@ -1836,9 +1844,10 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           <BookOpen size={15} />
         </button>
       ) : null}
-      {/* Only while the page has a video (2026-12-05, Campton: no picture-in-picture key otherwise). */}
-      {nav.hasVideo ? (
-        <button data-weight="medium" className="lb-icon-btn" aria-label="Picture in picture" onClick={() => void pip().then((ok) => { if (!ok) flash("This page doesn't allow picture in picture"); }).catch(oops("start picture in picture"))}><PictureInPicture2 size={15} /></button>
+      {/* Only while something is really playing (2026-12-06, Campton): a video on this page, or
+          another tab playing, which it pops out without leaving the page you're on. */}
+      {pipFrom ? (
+        <button data-weight="medium" className="lb-icon-btn" aria-label={pipFrom.id ? `Pop out the video playing in ${pipFrom.title}` : "Pop out the video"} onClick={() => void pip(pipFrom.id).then((ok) => { if (!ok) flash(pipFrom.id ? "No video to pop out in that tab" : "This video can't pop out"); }).catch(oops("start picture in picture"))}><PictureInPicture2 size={15} /></button>
       ) : null}
       {aiOn && awaiting ? (
         <button data-weight="medium" className="lb-approve-pill" onClick={() => { setPanel(null); openChat(Object.entries(awaitingBy).find(([, n]) => n > 0)?.[0]); }}>
@@ -2327,6 +2336,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               hidden={appearance.newtabHidden}
               onHide={(key) => saveSettings({ appearance: { ...appearance, newtabHidden: [...(appearance.newtabHidden ?? []).filter((h) => h !== key), key].slice(-64) } })}
               onUnhideAll={() => saveSettings({ appearance: { ...appearance, newtabHidden: [] } })}
+              customise={<NewTabLook value={appearance} open={initial?.lookOpen} onChange={(a) => saveSettings({ appearance: a })} onMore={() => setPanel("customise")} />}
             />
           ) : shownSplit && !live && area.w > 0 ? (
             // Parity: stand-ins where the core puts the two pages.

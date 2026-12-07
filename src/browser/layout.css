@@ -150,20 +150,20 @@
 /* ---------- Moving new-tab backdrops (themes.ts MOVING_BACKDROPS) ---------- */
 /* Slow and soft: one pass takes tens of seconds, transform and opacity only, and the page only
    paints while the new tab shows. Reduced motion keeps them still. */
-.lb-newtab[data-backdrop="drift"]::before,
-.lb-newtab[data-backdrop="tide"]::before,
-.lb-newtab[data-backdrop="glow"]::before { inset: -15%; will-change: transform; }
-.lb-newtab[data-backdrop="glow"]::before { inset: -60%; }
-.lb-newtab[data-backdrop="drift"]::before { animation: lb-bd-drift 48s var(--lens-ease-in-out, ease-in-out) infinite alternate; }
-.lb-newtab[data-backdrop="tide"]::before { animation: lb-bd-tide 22s var(--lens-ease-in-out, ease-in-out) infinite alternate; }
-.lb-newtab[data-backdrop="glow"]::before { animation: lb-bd-glow 90s linear infinite; }
+.lb-newtab-stage[data-backdrop="drift"]::before,
+.lb-newtab-stage[data-backdrop="tide"]::before,
+.lb-newtab-stage[data-backdrop="glow"]::before { inset: -15%; will-change: transform; }
+.lb-newtab-stage[data-backdrop="glow"]::before { inset: -60%; }
+.lb-newtab-stage[data-backdrop="drift"]::before { animation: lb-bd-drift 48s var(--lens-ease-in-out, ease-in-out) infinite alternate; }
+.lb-newtab-stage[data-backdrop="tide"]::before { animation: lb-bd-tide 22s var(--lens-ease-in-out, ease-in-out) infinite alternate; }
+.lb-newtab-stage[data-backdrop="glow"]::before { animation: lb-bd-glow 90s linear infinite; }
 @keyframes lb-bd-drift { from { transform: translate3d(-4%, -2%, 0) scale(1); } to { transform: translate3d(4%, 3%, 0) scale(1.08); } }
 @keyframes lb-bd-tide { from { transform: translate3d(0, 4%, 0) scaleY(1); opacity: .8; } to { transform: translate3d(0, -3%, 0) scaleY(1.1); opacity: 1; } }
 @keyframes lb-bd-glow { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
-  .lb-newtab[data-backdrop="drift"]::before,
-  .lb-newtab[data-backdrop="tide"]::before,
-  .lb-newtab[data-backdrop="glow"]::before { animation: none; }
+  .lb-newtab-stage[data-backdrop="drift"]::before,
+  .lb-newtab-stage[data-backdrop="tide"]::before,
+  .lb-newtab-stage[data-backdrop="glow"]::before { animation: none; }
 }
 
 /* ---------- Your colours and key style (look.ts) ---------- */

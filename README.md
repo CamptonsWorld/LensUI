@@ -11,7 +11,7 @@
   <p><a href="https://camptonsworld.github.io/LensUI/">Website</a> · <a href="https://camptonsworld.github.io/LensUI/#stage">Try it in your browser</a> · <a href="./docs/guide-for-users/README.md">User guide</a> · <a href="./docs/MASTERPLAN.md">Plan</a></p>
 </div>
 
-<p align="center"><img src="./docs/media/dock-magnify.gif" alt="The Lens dock on a dark desktop: icons grow under the pointer and an app bounces as it launches" width="720"></p>
+<p align="center"><img src="./docs/media/showcase/desk-default.webp" alt="Lens out of the box: the Top Bar with the Lens orb, Lens Browser's new tab and the Matte Dock over a dusk wallpaper" width="860"></p>
 
 > **Status: beta, not yet tested on many real machines.** Everything compiles and runs its tests on Windows in CI, and every surface renders in automated screenshot tests, but most features have only been tried on a few PCs. The installers are not yet code-signed, so Windows may show "Windows protected your PC": choose **More info › Run anyway** (signing is planned for 0.7). New features are off by default, and apart from the update check (which you can turn off) Lens sends nothing anywhere unless you turn something on: see [PRIVACY.md](./PRIVACY.md). Keep [`Restore-Windows-Taskbar.bat`](./Restore-Windows-Taskbar.bat) handy while you try it.
 >
@@ -20,6 +20,8 @@
 ## What Lens is
 
 Lens is the everything desktop for Windows 10 and 11: macOS's docks, Linux's theming, a launcher like Raycast and AI that helps wherever you are, rebuilt as one open-source app. That means a dock with real magnification, theme packs that restyle every surface (including other apps' window frames), a launcher that understands plain requests, and **Lens Magic**: helpful AI woven through the whole desktop, with the model you choose (Claude, OpenAI, Gemini, a local model and more), local by default, and free of telemetry. It sits on top of Windows Explorer instead of patching it: features stay off until you turn them on, and every change undoes.
+
+<p align="center"><img src="./docs/media/showcase/settings-dock.webp" alt="Settings, Dock and Bar: four quick looks, then every Dock style as a raised key" width="49%"> <img src="./docs/media/showcase/browser-layout-sidebar.webp" alt="Lens Browser in the Sidebar layout: address, keys and tabs in the pane, the page in a frame" width="49%"></p>
 
 Built with [Tauri 2](https://tauri.app) (Rust and Win32) and React. Try the dock and themes on the [website](https://camptonsworld.github.io/LensUI/).
 
@@ -40,13 +42,14 @@ More: [LENS_MAGIC.md](./docs/LENS_MAGIC.md) · [AI.md](./docs/AI.md) · [MCP.md]
 
 ### Dock
 
-Six dock styles with the same physics, and search that opens inside the dock.
+Eight Dock styles and 24 finishes, with the same physics and search that opens inside the Dock.
 
-<p align="center"><img src="./docs/media/dock-magnify.gif" alt="Dock: hover magnification and a bounce launch" width="720"></p>
+<p align="center"><img src="./docs/media/dock-tour.gif" alt="Every Dock style and finish: 8 styles, 24 finishes" width="720"></p>
 
-- Floating, Slim, Taskbar (a Windows 11-style bar), Studio, Minimal and Split, on any screen edge.
+- Floating, Slim, Taskbar (a Windows 11-style bar), Studio, Minimal, Split, Islands and Unified, on any screen edge.
+- 24 finishes in four families (everyday, glass, bold and materials), from flat Matte, the default, to frosted glass, brushed metal and oak. Any finish works with any style.
 - Optional macOS-style magnification, bounce or jelly launch animations, app labels and a minimise pulse.
-- Search spreads out of the magnifier inside the dock, and your icons stay visible.
+- Search spreads out of the magnifier inside the Dock, and your icons stay visible.
 
 More: [DOCK_STYLES.md](./docs/DOCK_STYLES.md)
 
@@ -133,11 +136,14 @@ More: [MOBILE.md](./docs/MOBILE.md) · [GESTURES.md](./docs/GESTURES.md)
 
 ### Lens Browser
 
-A light, calm browser with spaces, vertical tabs and Lens on every page.
+A light, calm browser you can shape into any layout, with Lens on every page.
 
-<p align="center"><img src="./docs/media/browser-agent.gif" alt="Lens Browser: vertical tabs, spaces and an agent that asks first" width="720"></p>
+<p align="center"><img src="./docs/media/browser-tour.gif" alt="Lens Browser: layouts, tab styles, themes and tools" width="720"></p>
 
-- Spaces with their own profiles, vertical tabs that sleep when idle, reader view and picture-in-picture.
+- Six layouts in one click (Lens, Tabs on top, Side tabs, Sidebar, Compact and Icon rail), then every key, pane and frame under your control in Make it yours.
+- Twelve themes, colours you pick, and new-tab backdrops, three of them slowly moving. The new tab holds a clock, a note and your sites, in the order you like. Share a look as a .lenstheme file.
+- Built in: command palette, split view, reader, find, QR codes, read aloud and a blocker. Its core is Rust and it runs inside Lens, on the web engine Windows already has, so there's no second browser to download.
+- Spaces with their own profiles, vertical tabs that sleep when idle, and picture-in-picture.
 - YouTube transcripts with timestamps you can click, summarise or add to the Shelf.
 - Submit, book, send and delete always ask first. Passwords, card numbers and CAPTCHAs are never touched, and paying is blocked unless you allow it for one task.
 
