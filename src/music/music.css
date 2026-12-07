@@ -743,3 +743,8 @@ html.lm-desk-page, html.lm-desk-page body, html.lm-desk-page #root { background:
 @media (max-width: 1180px) {
   .lm-np.lm-mode-expanded:not(.lm-empty) .lm-main { margin-top: 46px; }
 }
+/* Top Bar flaw fix (Campton 2026-12-07 screenshot): a scrolling title fades out at both ends and
+   always stops short of the visualizer and keys; nothing sits on top of it. */
+.lm-mini-rest .lm-mini-label.lm-marquee { mask-image: linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 14px), transparent); }
+.lm-mini-rest > :not(.lm-mini-label) { flex: 0 0 auto; }
+.lm-mini-rest { gap: 8px; padding-right: 2px; }
