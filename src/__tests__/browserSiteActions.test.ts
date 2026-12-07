@@ -32,6 +32,13 @@ describe("buttons", () => {
     expect(ids(M.siteButtons({ ai: true, videoSaves: true }, yt))).toEqual(["yt_transcript_download", "media_download", "yt_summarize", "pip"]);
     expect(ids(M.siteButtons({ ai: true, videoSaves: true }, { ...yt, encrypted: true }))).not.toContain("media_download");
   });
+  test("YouTube orb list: Transcript with AI, Download waits for the person, then the page's own keys", () => {
+    expect(ids(M.youtubeRows({ ai: false, videoSaves: false }, yt))).toEqual(["yt_transcript_download", "yt_video_setup", "yt_copy_time", "pip"]);
+    expect(ids(M.youtubeRows({ ai: true, transcripts: true, videoSaves: true }, yt))).toEqual(["yt_transcript", "yt_transcript_download", "media_download", "yt_summarize", "yt_copy_time", "pip"]);
+    expect(ids(M.youtubeRows({ ai: true, transcripts: false, videoSaves: false }, yt))).toEqual(["yt_transcript_download", "yt_video_setup", "yt_summarize", "yt_copy_time", "pip"]);
+    expect(ids(M.youtubeRows({ ai: true, videoSaves: true }, { ...yt, encrypted: true }))).not.toContain("media_download");
+    expect(ids(M.youtubeRows({ videoSaves: false }, { ...yt, encrypted: true }))).not.toContain("yt_video_setup");
+  });
   test("posts: Copy always, Summarise with AI, Download only with a video", () => {
     const post = { site: "x", url: "https://x.com/a/status/1", host: "x.com" };
     expect(ids(M.siteButtons({ ai: false }, post))).toEqual(["post_copy"]);
@@ -115,6 +122,8 @@ describe("what Lens does with a click", () => {
       summarise: (q) => asks.push(q),
       offer: (m, label, run) => { log.push(`offer:${label}`); run(); },
       openTab: (u) => log.push(`open:${u}`),
+      openTranscript: () => log.push("transcript"),
+      openVideoSettings: () => log.push("video-settings"),
     };
     const full: SiteIo = {
       captions: async () => ({ done: true, video: { id: "x1", title: "Fish", author: "", seconds: 1 }, body: json3 }) as CaptionReply,
@@ -131,6 +140,15 @@ describe("what Lens does with a click", () => {
     expect(isSiteAction({ action: "post_copy" })).toBe(true);
     expect(isSiteAction({ action: "mark:save-video" })).toBe(true);
     expect(isSiteAction({ action: "summarise" })).toBe(false);
+  });
+  test("the orb's Transcript and Turn on video downloads open Lens's own panel and setting", async () => {
+    const r = rig();
+    await run(ev("yt_transcript"), r);
+    await run(ev("yt_video_setup"), r);
+    expect(r.log).toEqual(["transcript", "video-settings"]);
+    const off = rig({ mediaDownload: async () => { throw "Video downloads are off. Turn them on in Settings › Transcription after reading the note about sites' terms."; } });
+    await run(ev("media_download"), off);
+    expect(off.log).toEqual(["offer:Open Settings", "video-settings"]);
   });
   test("Save transcript writes .txt and .srt into Downloads", async () => {
     const r = rig();
@@ -183,5 +201,8 @@ describe("site_actions.js", () => {
     expect(/\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon|__TAURI/.test(src)).toBe(false);
     expect(src).not.toContain("title=");
     expect(src).toContain("window.__lensSitePort");
+  });
+  test("draws without HTML strings, so YouTube's Trusted Types rule can't block it", () => {
+    expect(/\.innerHTML\s*=|outerHTML|insertAdjacentHTML|DOMParser|createContextualFragment/.test(src)).toBe(false);
   });
 });

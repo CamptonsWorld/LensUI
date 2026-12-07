@@ -291,6 +291,9 @@
     pip: ["pip", "Picture in picture"],
     post_copy: ["copy", "Copy post"],
     post_summarize: ["lines", "Summarise"],
+    yt_transcript: ["captions", "Transcript"],
+    yt_video_setup: ["gear", "Turn on video downloads"],
+    yt_copy_time: ["link", "Copy link at this time"],
   };
 
   /**
@@ -311,6 +314,26 @@
           : cx.site === "page"
             ? [cx.hasVideo && "pip"]
             : [];
+    return ids.filter(Boolean).map((id) => ({ id, icon: SITE_BUTTONS[id][0], label: SITE_BUTTONS[id][1] }));
+  }
+
+  /**
+   * The rows in the list under Lens Browser's orb in YouTube's player, best first. Transcript needs
+   * the AI helper's transcripts; Download waits for the person to turn video downloads on (until
+   * then the row offers to open that setting); Summarise needs the AI helper.
+   */
+  function youtubeRows(s, c) {
+    const st = s || {};
+    const cx = c || {};
+    const canSave = !!cx.hasVideo && videoSaveAllowed(cx);
+    const ids = [
+      st.ai && st.transcripts !== false && "yt_transcript",
+      "yt_transcript_download",
+      st.videoSaves ? canSave && "media_download" : !cx.encrypted && "yt_video_setup",
+      st.ai && "yt_summarize",
+      cx.hasVideo && "yt_copy_time",
+      cx.hasVideo && "pip",
+    ];
     return ids.filter(Boolean).map((id) => ({ id, icon: SITE_BUTTONS[id][0], label: SITE_BUTTONS[id][1] }));
   }
 
@@ -361,6 +384,6 @@
     ADAPTERS, ONBOARDING, ACTIONS: A, KIND_ACTIONS, MAX_ROWS, DEFAULT_SETTINGS,
     normalizeHost, hostMatches, adaptersFor, sanitizeSettings, activeAdapters, scriptMatches, fileKind,
     mediaSaveAllowed, actionsFor, filterRows, rememberLast, markPosition, menuPosition, toMarkdown, timeLink, requestText,
-    SITE_BUTTONS, NO_VIDEO_SAVE, siteFor, videoSaveAllowed, siteButtons, postLink, postCopyText, youtubeLink, postBarPosition,
+    SITE_BUTTONS, NO_VIDEO_SAVE, siteFor, videoSaveAllowed, siteButtons, youtubeRows, postLink, postCopyText, youtubeLink, postBarPosition,
   };
 })(globalThis);

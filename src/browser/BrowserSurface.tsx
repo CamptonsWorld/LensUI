@@ -86,6 +86,7 @@ import { paneFor, type PaneId } from "./settings/panes";
 import { oops, quiet } from "./oops";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { toastBus } from "../ui/toastBus";
+import { openSettingsAt } from "../update/useLensUpdate";
 import { magicCapture } from "./api";
 import { askSummary, gateFor, isMagicEvent, planFor, type MagicEvent, type MagicPlan } from "./magicSnip";
 import { isSiteAction, runSiteAction } from "./siteActions";
@@ -1413,6 +1414,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           summarise: (q) => { setPanel("ask"); setQuick({ prompt: QUICK.summarise, ...q }); },
           offer: (text, label, onClick) => void toastBus.show(text, { kind: "error", action: { label, onClick } }),
           openTab: (u) => void navigate(u, true).then((r) => r.view && setView(r.view)).catch((e) => flash(String(e))),
+          openTranscript: () => (aiOn && ai.transcripts ? setPanel("transcript") : flash("Turn on transcripts in Lens Browser's AI settings")),
+          openVideoSettings: () => void openSettingsAt("ai#transcription"),
         });
       }
       if (ev.action.startsWith("mark:")) {

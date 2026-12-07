@@ -234,22 +234,26 @@ Small matte bars, drawn in closed shadow roots by `src-tauri/src/browser/site_ac
 the tab script, after the page agent and the marks' pure logic, which decides the buttons:
 `LensMarks.siteButtons`).
 
-* **YouTube watch and Shorts:** bottom right of the player, above its controls, fading with them.
-  Save transcript (the captions job above, saved as `Title [id].txt` and `.srt` into Downloads and
-  listed in Lens's downloads) · Download video · Summarise (the transcript goes to Ask; AI on only)
-  · Picture in picture (in the page).
+* **YouTube watch and Shorts:** the Lens orb, first in the player's right-hand controls (over the
+  player's bottom-right corner if YouTube changes that row), fading with them. It opens a list
+  (docs/plans/youtube-orb.md): Transcript (the panel above; AI and transcripts on) · Save
+  transcript (the captions job above, saved as `Title [id].txt` and `.srt` into Downloads and
+  listed in Lens's downloads) · Download video, or Turn on video downloads while they're off
+  (opens Settings › Lens Magic › Transcription) · Summarise (the transcript goes to Ask; AI on
+  only) · Copy link at this time · Picture in picture (in the page). Everything is built from DOM
+  nodes, never HTML strings, because YouTube enforces Trusted Types.
 * **Posts on X and Reddit:** on hover, at the post's top right, left of the post's own buttons.
   Copy post (text and link, copied in the page) · Summarise (AI on only) · Download video (only on
   a post with a video).
-* Clicks queue in the page agent's event queue (`yt_transcript_download`, `yt_summarize`,
+* Clicks queue in the page agent's event queue (`yt_transcript`, `yt_video_setup`, `yt_transcript_download`, `yt_summarize`,
   `media_download`, `post_copy`, `post_summarize`) through a one-time port the page can't reach;
   `src/browser/siteActions.ts` handles them. The marks' post menu gets the same "Download video"
   (`mark:save-video`). The bars have their own switch, "Site buttons on YouTube, X and Reddit" in Lens Browser's settings, on by default.
 * **Download video** (`browser/media_dl.rs`) runs yt-dlp: the one Settings › Transcription points
   at, or yt-dlp on PATH, or `%LOCALAPPDATA%\Lens UI\tools\yt-dlp.exe`. Lens never downloads it;
   without it the toast offers "Set up video downloads" (yt-dlp's install page in a tab). Saves are
-  off until you've read the note about sites' terms in Settings › Transcription (YouTube's button
-  only shows after that), never run on DRM streaming sites, accept only the http(s) address of the
+  off until you've read the note about sites' terms in Settings › Transcription (until then YouTube's
+  list offers Turn on video downloads), never run on DRM streaming sites, accept only the http(s) address of the
   open page's site, pass it as one argument after `--` with `--ignore-config --no-playlist`, and
   write `Downloads\<title> [<id>].<ext>` with progress in the downloads list.
 
