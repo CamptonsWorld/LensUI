@@ -5,10 +5,10 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { TrafficLights } from "../components/TrafficLights";
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
+import { emit, listen } from "@tauri-apps/api/event";
 import {
   ArrowDownUp, ChevronDown, Copy, Disc3, Ellipsis, Expand, History, Heart, Languages, ListMusic, Maximize2, MessageSquareQuote, Minimize2, Moon, Mic2,
-  PanelLeft, Pause, Play, Plus, Repeat, Repeat1, Search, Shuffle, SkipBack, SkipForward, Speaker, Volume2,
+  PanelLeft, Pause, Play, Plus, Repeat, Repeat1, Search, Settings, Shuffle, SkipBack, SkipForward, Speaker, Volume2,
 } from "lucide-react";
 import { ProposalApproval } from "../approval/LocalApproval";
 import { ImmersiveView, type ImmersiveFrom, type Rect } from "./Immersive";
@@ -23,6 +23,7 @@ import {
 } from "./model";
 import { placeholderArt, samplePalette } from "./art";
 import { LensMusicMark } from "./LensMusicMark";
+import { LensLogo } from "../browser/LensLogo";
 import { isLiked, toggleLike, useLikes, type LikedSong } from "./localLikes";
 import "./music.css";
 import { oops, quiet } from "../ui/oops";
@@ -362,7 +363,8 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
 
   return (
     <div ref={rootRef} className={`lm-np lm-mode-${mode} ${showQueue ? "" : "lm-no-queue"} ${showRail ? "" : "lm-no-rail"}`} style={rootStyle} data-tint={tint.fromArt ? "art" : "theme"}>
-      <div className="lm-backdrop" aria-hidden />
+      {/* The artwork, blurred and dimmed, colours the whole window: rail, stage edges and the Now playing column. */}
+      <div className="lm-backdrop" aria-hidden><img className="lm-backdrop-art" src={art} alt="" /></div>
 
       {mode !== "compact" && (
         <Rail now={now} view={view} onView={pickView} query={query} onQuery={search} likes={likes.length} plays={(history ?? []).filter((h, i) => !(i === 0 && h.title === now.title)).length}
@@ -528,7 +530,13 @@ const Rail: React.FC<{
         </>
       )}
       <span className="lm-spacer" />
-      <div className="lm-rail-brand" data-tauri-drag-region><LensMusicMark size={22} /> Lens Music</div>
+      <div className="lm-rail-brand" data-tauri-drag-region>
+        <LensLogo size={22} className="lm-rail-logo" /> <span className="lm-rail-brand-name" data-tauri-drag-region>Lens Music</span>
+        <button type="button" data-weight="medium" className="lm-tool lm-rail-settings" aria-label="Lens Music settings"
+          onClick={() => invoke("open_surface", { label: "settings" }).then(() => emit("lens://settings-tab", "music")).catch(oops("open Settings"))}>
+          <Settings size={14} />
+        </button>
+      </div>
     </aside>
   );
 };
