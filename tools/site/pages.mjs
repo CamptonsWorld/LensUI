@@ -85,7 +85,34 @@ const BW_IC = {
   resume: BW(`<path d="M7 5.5v13a1 1 0 0 0 1.5.86l10.6-6.5a1 1 0 0 0 0-1.72L8.5 4.64A1 1 0 0 0 7 5.5z"/>`).replace("<svg", `<svg class="bw-i-resume"`),
   setup: BW(`<circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2a10 10 0 0 0 0 20 2.5 2.5 0 0 0 2-4 2.5 2.5 0 0 1 2-4h2a4 4 0 0 0 4-4c0-4.4-4.5-8-10-8z"/>`),
 };
-const BROWSER_FACTS = ["Built from scratch, and light", "Moves in from Chrome, Edge, Firefox, Arc and more", "Any AI you like, or none", "No telemetry, ever"];
+// The "As it ships" reel: real screens from today's build (tools/media/showcase.mjs writes them).
+// [label, media path under media/, caption, video?]. Only the first screen loads with the page;
+// js/reel.js fetches each other one as it comes up (and the one after it).
+const REEL = [
+  ["Out of the box", "showcase/desk-default.webp", "The Matte Dock, Obsidian colours and the Lens orb at the top left. Click it and Lens Browser opens."],
+  ["Every Dock", "dock-tour", "Eight styles and 24 finishes. Any finish works with any style.", true],
+  ["Browser tour", "browser-tour", "Six layouts, four tab styles, twelve themes and the tools, one after another.", true],
+  ["Sidebar layout", "showcase/browser-layout-sidebar.webp", "Address, keys and tabs in the pane, with the page in a frame. One click in Make it yours."],
+  ["Moving backdrops", "showcase/browser-newtab-glow.webp", "Three new-tab backdrops move slowly. They stand still when you ask for less motion."],
+  ["Your colours", "showcase/browser-customise.webp", "Any colour, light or dark, and a theme to start from."],
+  ["Built-in tools", "showcase/browser-split.webp", "Split view, the command palette, reader and find. Nothing to install."],
+  ["Settings", "showcase/settings-dock.webp", "Raised keys you press and recessed fields you type in. Simple shows the basics, Advanced shows everything."],
+];
+const reelMedia = ([label, src, , video], i) =>
+  video
+    ? `<video class="rl-m" data-i="${i}" src="media/${src}.mp4" poster="media/${src}.webp" muted playsinline preload="none" aria-label="${esc(label)}"></video>`
+    : `<img class="rl-m" data-i="${i}" ${i === 0 ? "src" : "data-src"}="media/${src}" alt="${esc(label)}: ${esc(REEL[i][2])}" loading="lazy" decoding="async" width="1440" height="900">`;
+const reelSection = () => `<section id="as-it-ships" class="sec xsec" aria-labelledby="rl-h">
+  <div class="inner">
+    <div class="head center"><p class="kicker"><span class="k-ic">${IC.layers}</span>As it ships</p><h2 id="rl-h">Lens, as it looks today.</h2><p>Real screens from today's build, yours to pick or let play.</p></div>
+    <div class="rl" id="reel" data-step="5200">
+      <div class="rl-frame">${REEL.map(reelMedia).join("")}</div>
+      <div class="rl-tabs" role="tablist" aria-label="Screens">${REEL.map(([label, , line], i) => `<button type="button" role="tab" class="rl-t" data-i="${i}" data-cap="${esc(line)}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}">${esc(label)}</button>`).join("")}</div>
+      <p class="rl-cap" aria-live="polite">${esc(REEL[0][2])}</p>
+    </div>
+  </div>
+</section>`;
+const BROWSER_FACTS = ["Built from scratch, on the engine Windows already has", "Moves in from Chrome, Edge, Firefox, Arc and more", "Any AI you like, or none", "No telemetry, ever"];
 // What Lens Browser does differently, true on main today (docs/BROWSER_AAA.md, docs/LENS_BROWSER.md,
 // docs/BROWSER_RESEARCH.md for what other AI browsers do).
 const WHY_MOBILE = [
@@ -269,6 +296,8 @@ function homeHtml({ visionHref, apps = {}, catalog = [], packs = [], stars = nul
     </div>
   </div>
 </section>
+
+${reelSection()}
 
 ${MAGIC_MOUSE_SECTION ? `<section id="f-magic" class="sec xsec" aria-labelledby="f-magic-h">
   <div class="inner">

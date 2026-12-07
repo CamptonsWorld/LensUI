@@ -576,6 +576,9 @@ const scenes: Record<string, BrowserInitial> = {
   "settings-search": { view, panel: "customise", settingsPane: "you", settingsQuery: "cookies", chats, mockPage: <MockPage />, now: NOW },
   "settings-about": { view, panel: "customise", settingsPane: "about", about: { version: "0.6.0", engine: "131.0.2903.70" }, chats, mockPage: <MockPage />, now: NOW },
   "newtab-aurora": { view: withAppearance({ scheme: "dark", accent: "#7dd3fc", backdrop: "aurora", theme: "aurora" }), panel: null, chats, now: NOW, start: true, history: historySeed },
+  // Moving new-tab backdrops (the README and site showcase, tools/media/showcase.mjs).
+  "newtab-drift": { view: withAppearance({ scheme: "dark", accent: "#7dd3fc", backdrop: "drift" }), panel: null, chats, now: NOW, start: true, history: historySeed },
+  "newtab-glow": { view: withAppearance({ scheme: "dark", accent: "#c084fc", backdrop: "glow" }), panel: null, chats, now: NOW, start: true, history: historySeed },
   "newtab-paper": { view: withAppearance({ scheme: "light", accent: "#3f3f46", backdrop: "none", theme: "paper", dither: 20, grain: 30 }), panel: null, chats, now: NOW, start: true, history: historySeed },
   "tabs-tint": { view: withAppearance({ tabTint: true }), panel: "customise", chats, mockPage: <MockPage />, now: NOW },
   import: { view, panel: "import", chats, mockPage: <MockPage />, now: NOW, importSeed: { sources: importSources, pick: { browser: "arc", profile: "arc" }, counts: { bookmarks: 412, history: 18_204, openTabs: 0, pinnedTabs: 23, spaces: 3, notes: [] }, progress: { bookmarks: "done", history: "done", spaces: "running" } } },
