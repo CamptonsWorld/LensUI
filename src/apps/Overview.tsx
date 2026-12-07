@@ -1,5 +1,5 @@
-// Overview: the store's front page, laid out like a good app store but in Lens's own look. One
-// feature (ThumbDesk, ours), a Browse row into each section, Campton's plugins, a row of looks,
+// Overview: the store's front page, laid out like a good app store but in Lens's own look. A
+// showcase of a few features (Showcase.tsx, ThumbDesk first), a Browse row into each section, Campton's plugins, a row of looks,
 // and on the right a short list of Picks chosen by hand. Lens has no telemetry, so nothing here is
 // ranked by use (docs/plans/plugins.md §5.4).
 import { ChevronRight } from "lucide-react";
@@ -13,12 +13,14 @@ import type { StorePlugin } from "../store/types";
 import type { PluginsCtl } from "../store/usePluginsController";
 import { Pill, Section } from "./pieces";
 import { PluginPill } from "./PluginPill";
-import { PluginList } from "./Plugins";
-import { GAME_ICON, playGame } from "./Games";
+import { PluginCards } from "./Plugins";
+import { Showcase } from "./Showcase";
+import { GameArt } from "./thumbs";
+import { playGame } from "./Games";
 import { LookChip } from "./Themes";
 import type { Catalog, CatalogApp } from "./types";
 import type { Ctl } from "./useAppsController";
-import { AppIcon, AppThumb } from "./visuals";
+import { AppIcon } from "./visuals";
 
 interface OverviewProps {
   catalog: Catalog;
@@ -38,37 +40,8 @@ const enterOpens = (open: () => void, press?: () => void) => (e: KeyboardEvent<H
   else open();
 };
 
-function Hero({ app, ctl, live, onOpen }: { app: CatalogApp; ctl: Ctl; live: boolean; onOpen: (id: string) => void }) {
-  const installed = !!ctl.installed[app.id];
-  return (
-    <section
-      className={`la-hero${ctl.popoverProps(app) ? " la-card-pop" : ""}`}
-      // Like the cards: focusable and opens on Enter, but not a button, because it holds one.
-      role="group"
-      tabIndex={0}
-      data-app-id={app.id}
-      data-weight="heavy"
-      aria-label={`${app.name}, made by Campton. ${app.pitch} Enter opens its page.`}
-      onClick={() => onOpen(app.id)}
-      onKeyDown={enterOpens(() => onOpen(app.id), () => ctl.get(app))}
-    >
-      <div className="la-hero-text">
-        <span className="la-kicker">Made by Campton</span>
-        <span className="la-hero-title">{app.name}</span>
-        <span className="la-hero-line">{app.pitch}</span>
-        <div className="la-hero-actions">
-          <Pill app={app} ctl={ctl} onDetails={() => onOpen(app.id)} />
-        </div>
-      </div>
-      <div className="la-hero-art">
-        <AppThumb app={app} live={live} installed={installed} />
-      </div>
-    </section>
-  );
-}
-
 function BrowseTiles({ counts, onSection }: { counts: Partial<Record<StoreSectionId, number>>; onSection: (id: StoreSectionId) => void }) {
-  const tiles = STORE_SECTIONS.filter((s) => s.id !== "overview" && s.id !== "library");
+  const tiles = STORE_SECTIONS.filter((s) => s.id !== "overview" && s.id !== "library" && s.id !== "submit");
   return (
     <div className="la-browse" role="list" aria-label="Browse">
       {tiles.map(({ id, label, Icon }) => (
@@ -147,11 +120,10 @@ function ArcadeCard({ onSection }: { onSection: (id: StoreSectionId) => void }) 
       </div>
       <div className="la-picks-list" role="list">
         {games.map((g) => {
-          const Icon = GAME_ICON[g.id];
           return (
             <div key={g.id} className="la-pick la-pick-game" role="listitem" data-game-id={g.id}>
-              <span className="la-browse-icon" aria-hidden="true">
-                <Icon size={15} strokeWidth={2.2} />
+              <span className="la-pick-art" aria-hidden="true">
+                <GameArt id={g.id} />
               </span>
               <span className="la-pick-text">
                 <span className="la-pick-name">{g.name}</span>
@@ -169,7 +141,6 @@ function ArcadeCard({ onSection }: { onSection: (id: StoreSectionId) => void }) 
 }
 
 export function Overview({ catalog, ctl, plugins, live, onOpen, onOpenPlugin, onSection }: OverviewProps) {
-  const thumbdesk = catalog.apps.find((a) => a.id === "thumbdesk") ?? null;
   const ours = featuredPlugins(plugins.plugins);
   const looks = useMemo(() => storeLooks().slice(0, 4), []);
   const extras = useMemo(() => extrasCounts(), []);
@@ -178,14 +149,14 @@ export function Overview({ catalog, ctl, plugins, live, onOpen, onOpenPlugin, on
     <div className="la-ov">
       <div className="la-ov-grid">
         <div className="la-ov-main">
-          {thumbdesk && <Hero app={thumbdesk} ctl={ctl} live={live} onOpen={onOpen} />}
+          <Showcase catalog={catalog} ctl={ctl} plugins={plugins} live={live} onOpen={onOpen} onSection={onSection} />
           <Section title="Browse">
             <BrowseTiles counts={counts} onSection={onSection} />
           </Section>
           {ours.length > 0 && (
             <Section title="Plugins made by Campton" subtitle="Ready to add" count={ours.length} action={<SeeAll to="plugins" label="plugins" onSection={onSection} />}>
               <div data-plugin-scope>
-                <PluginList plugins={ours.slice(0, 4)} ctl={plugins} label="Plugins made by Campton" onOpen={onOpenPlugin} />
+                <PluginCards plugins={ours.slice(0, 4)} ctl={plugins} label="Plugins made by Campton" onOpen={onOpenPlugin} />
               </div>
             </Section>
           )}

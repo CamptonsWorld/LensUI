@@ -62,7 +62,7 @@ describe("feedback hub", () => {
     const md = lib.renderDigest(d);
     expect(md).toContain("# Feedback dashboard · 2026-12-05");
     expect(md).toContain("- #1 t (Dock) · 5 👍");
-    expect(Object.keys(lib.board(d)).sort()).toEqual(["date", "fixedWeek", "fixing", "nextRound", "open", "topIdeas", "waiting"]);
+    expect(Object.keys(lib.board(d)).sort()).toEqual(["date", "fixedWeek", "fixing", "nextRound", "open", "topIdeas", "topRequests", "waiting"]);
   });
 
   test("severity moves a bug up the fix round", () => {

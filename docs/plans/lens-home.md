@@ -52,7 +52,7 @@ What follows from it:
   - At the top: the orb and the word Lens, then the Ask Lens pill.
   - Sections: Home, Apps, Widgets and Lens Store. The picked section is a raised key, and Up/Down
     moves between them.
-  - Under Lens Store: the store's own seven sections.
+  - Under Lens Store: the store's own sections (eight since the Submit section, 2026-12-07).
   - At the foot: Lens Browser and Settings.
   - Below 900 px wide, the rail shrinks to icons only.
 - **Home:**

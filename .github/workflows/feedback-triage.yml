@@ -24,8 +24,8 @@ concurrency:
 
 jobs:
   triage:
-    # labeled only matters when someone adds a kind label to an issue opened without one
-    if: github.event_name != 'issues' || github.event.action != 'labeled' || contains(fromJSON('["bug","enhancement","feedback"]'), github.event.label.name)
+    # labeled only matters when someone adds a kind label (or submission/request) to an issue opened without one
+    if: github.event_name != 'issues' || github.event.action != 'labeled' || contains(fromJSON('["bug","enhancement","feedback","submission","request"]'), github.event.label.name)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

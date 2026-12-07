@@ -61,7 +61,13 @@ function props(): LensAppsProps {
   const apps = { ...base, view: "apps" };
   switch (scene) {
     case "overview":
+    case "showcase-2":
+    case "showcase-3":
+    case "showcase-4":
+    case "showcase-5":
       return { demo: { catalog, installed: shelf }, pluginsDemo: { installed: pluginsHome } };
+    case "submit":
+      return { demo: base, initialView: "submit", pluginsDemo: { installed: pluginsHome } };
     case "games":
       return { demo: base, initialView: "games", pluginsDemo: { installed: pluginsHome } };
     case "themes":

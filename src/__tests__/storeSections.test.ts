@@ -31,9 +31,9 @@ const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
 const BANNED = /extension|sandbox|manifest|permission|trending|popular|!|—/i;
 
 describe("sections", () => {
-  test("seven, in order, each with a label and a real icon", () => {
-    expect(STORE_SECTIONS.map((s) => s.id)).toEqual(["overview", "apps", "plugins", "games", "wallpapers", "themes", "library"]);
-    expect(STORE_SECTIONS.map((s) => s.label)).toEqual(["Overview", "Apps", "Plugins", "Games", "Wallpapers", "Themes", "Library"]);
+  test("eight, in order, each with a label and a real icon", () => {
+    expect(STORE_SECTIONS.map((s) => s.id)).toEqual(["overview", "apps", "plugins", "games", "wallpapers", "themes", "library", "submit"]);
+    expect(STORE_SECTIONS.map((s) => s.label)).toEqual(["Overview", "Apps", "Plugins", "Games", "Wallpapers", "Themes", "Library", "Submit"]);
     for (const s of STORE_SECTIONS) {
       expect(s.Icon).toBeTruthy();
       expect(s.icon).toMatch(/^[a-z0-9-]+$/);
@@ -73,8 +73,9 @@ describe("sections", () => {
 
   test("arrow keys wrap at both ends; content moves the way you went", () => {
     expect(stepSection("overview", 1)).toBe("apps");
-    expect(stepSection("overview", -1)).toBe("library");
-    expect(stepSection("library", 1)).toBe("overview");
+    expect(stepSection("overview", -1)).toBe("submit");
+    expect(stepSection("library", 1)).toBe("submit");
+    expect(stepSection("submit", 1)).toBe("overview");
     expect(sectionDirection("apps", "themes")).toBe("fwd");
     expect(sectionDirection("themes", "apps")).toBe("back");
   });
@@ -181,7 +182,7 @@ describe("games, themes and wallpapers come from what Lens ships", () => {
 });
 
 describe("the new sections keep the store's rules", () => {
-  const files = ["src/apps/Overview.tsx", "src/apps/Games.tsx", "src/apps/Themes.tsx", "src/apps/Wallpapers.tsx", "src/store/StoreNav.tsx"];
+  const files = ["src/apps/Overview.tsx", "src/apps/Games.tsx", "src/apps/Themes.tsx", "src/apps/Wallpapers.tsx", "src/apps/Showcase.tsx", "src/apps/Submit.tsx", "src/store/StoreNav.tsx"];
 
   test("every button is weighted, no native tooltips, no inline style objects", () => {
     for (const f of files) {

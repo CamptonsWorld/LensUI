@@ -1,10 +1,10 @@
 // The store's sections: one list that both the Lens Apps window (its left rail, StoreNav) and
 // Lens Browser's left pane draw from, so the two can never disagree on names, order or icons.
 // docs/plans/plugins.md §5.4 and §5.5.
-import { Compass, Gamepad2, Image, LayoutGrid, Library, Palette, Puzzle, type LucideIcon } from "lucide-react";
+import { Compass, Gamepad2, Image, LayoutGrid, Library, Palette, Puzzle, Send, type LucideIcon } from "lucide-react";
 import { useSyncExternalStore } from "react";
 
-export type StoreSectionId = "overview" | "apps" | "plugins" | "games" | "wallpapers" | "themes" | "library";
+export type StoreSectionId = "overview" | "apps" | "plugins" | "games" | "wallpapers" | "themes" | "library" | "submit";
 
 export interface StoreSection {
   id: StoreSectionId;
@@ -22,6 +22,7 @@ export const STORE_SECTIONS: StoreSection[] = [
   { id: "wallpapers", label: "Wallpapers", icon: "image", Icon: Image },
   { id: "themes", label: "Themes", icon: "palette", Icon: Palette },
   { id: "library", label: "Library", icon: "library", Icon: Library },
+  { id: "submit", label: "Submit", icon: "send", Icon: Send },
 ];
 
 const IDS = new Set<string>(STORE_SECTIONS.map((s) => s.id));
@@ -42,6 +43,7 @@ export function sectionFromView(v: string | null | undefined): StoreSectionId | 
   if (s === "updates") return "library";
   if (s === "looks") return "themes";
   if (s === "arcade") return "games";
+  if (s === "share" || s === "request" || s === "requests") return "submit";
   return isStoreSection(s) ? s : undefined;
 }
 

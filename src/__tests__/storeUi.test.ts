@@ -138,10 +138,11 @@ describe("the store's screens", () => {
   test("the ArtCraft suite credits storytold, and ArtCraft and WordCraft aren't on Campton's shelf", () => {
     const page = read("src/apps/LensApps.tsx");
     expect(page).toContain("Native creative and office apps by storytold, one launcher");
-    // Campton's shelf is the Overview's feature: ThumbDesk, marked as ours.
-    const overview = read("src/apps/Overview.tsx");
-    expect(overview).toContain('catalog.apps.find((a) => a.id === "thumbdesk")');
-    expect(overview).toContain("Made by Campton");
+    // Campton's shelf is the Overview's showcase: ThumbDesk first, marked as ours; ArtCraft is storytold's.
+    const showcase = read("src/apps/Showcase.tsx");
+    expect(read("src/apps/Overview.tsx")).toContain("<Showcase ");
+    expect(showcase).toContain('appSlide(app("thumbdesk"), { id: "thumbdesk", kicker: "Made by Campton"');
+    expect(showcase).toContain('appSlide(app("artcraft"), { id: "artcraft", kicker: "Made by storytold"');
     expect(page).not.toContain("Made by Campton");
     const cat = JSON.parse(read("catalog/apps/catalog.json")) as { apps: { id: string; author?: string; collections: string[] }[] };
     for (const a of cat.apps.filter((x) => x.collections.includes("artcraft-suite"))) expect({ id: a.id, author: a.author }).toEqual({ id: a.id, author: "storytold" });
