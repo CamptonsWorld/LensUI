@@ -105,6 +105,25 @@ Suggestions (ranked):
 6. **Per-skill model**, so a quick local model handles Summarise and a cloud one handles Compare.
 7. **Chat-driven tab actions beyond folders** (close, pin, sleep by description), each as a plan with Apply, reusing `TabProposal`.
 
+## Chat tab and redesign (2026-12-07)
+
+Campton, verbatim (04:34 UTC): "radically design upgrade this remove the dot matrix styling and prefer our cosmic glassmorphic here with our stylized chat in box and left side typical a/i chat sorting area for the chats and any brain hookup if not hiookuped menu opnboarding slides fullsccreen minimal easy information"
+
+Campton (04:35): "openig a chat with lens breaks the browser cant go other spaces or swap tabs have the chat be a tab like any other browser tabm, have docs work this way too"
+
+Campton (04:44): "chat with lens should take to a new tab but the screen then shifts into a mode like chat gpt where its the chatbar and the talking a.i etc as if its a new tab, and the 'apps' should be our built in docs and other relevent things as the productivity case" (the + menu's apps list is the layouts thread's, PR 109).
+
+**What was wrong.** The chat was an overlay over the page (`chatView`). Space switches never cleared it and the tab row's click didn't either, so the chat stayed on top while the page under it changed.
+
+**Built.**
+- `src/browser/lensTabModel.ts`: Lens tabs `{id, kind: "chat" | "doc", ref, spaceId}` with one tab in front per space (`front`), kept in the frame's storage (`lens.browser.lensTabs.v1`), no page view. Any change of the open page tab in the same space puts the page in front; a space switch shows that space's own front. `chatView` is now derived from the front tab, so every old `setChatView` call keeps working.
+- `LensTabs.tsx`: the rows in the tab row (`TabStrip lensTabs`) and the pane (`Sidebar lensTabs`), Lens mark, × and middle-click close.
+- `ChatPage.tsx` + `chatPage.css`: SpaceField stars, glass panels (wash, hairline, lit top edge, no blur), chat list grouped by `chatGroups()`, a brain pill, the hello with skill starts, and AskComposer `boxed` (chips, words and keys in one panel; "This task can" with the keys, switches opening above).
+- `brain.ts` + slides: `brainOf(status, engine, keys)` decides whether an AI can answer (Offline commands can't). When none can: Chat with Lens, Who answers?, connect (key or Ollama), You're set.
+- Docs: hook ready (`openLensTab(st, "doc", id, space)`); wired when PR 83 lands, whichever merges second.
+
+**Screens.** `/mnt/project-files/dia-parity/chat-tab/` (0 before, 1 chat tab, 2–3 slides, 4 light, 5 answer).
+
 ## Decisions
 
 - 2026-12-06: Notes for Lens replace Dia's memory; nothing is learned automatically (Campton's standing rule: learning from the user is not the core).
