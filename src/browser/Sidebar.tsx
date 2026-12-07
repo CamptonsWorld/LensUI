@@ -19,6 +19,8 @@ import { chatTime } from "./chats";
 import { duplicateTabs, tabSections, type TabActionKind, type TabProposal } from "./tabAi";
 import { oops } from "./oops";
 import { useIcon, useTint } from "./icons";
+import { CreateFlyout } from "./CreateFlyout";
+import type { CreateKind, Doc, TalkId } from "./workspace";
 import { domOrder, pickHow } from "./tabSelect";
 import { volumeMark } from "./tabTools";
 
@@ -127,6 +129,9 @@ interface Props {
   panel?: string | null;
   /** That list: its tabs and its body, shown in place of the tabs until closed. */
   sheet?: { head: React.ReactNode; body: React.ReactNode } | null;
+  /** The foot's "+" (docs/plans/browser-workspace.md): make a tab, doc, task list, folder or
+   *  space, ask Lens with the AI you use, and reopen recent docs. */
+  make?: { docs: Doc[]; onCreate(kind: CreateKind): void; onOpenDoc(id: string): void; onTalk(route: TalkId, ask: string): void; open?: boolean };
   /** Tabs picked with Ctrl+click or Shift+click (docs/plans/tab-tools.md). */
   picked?: string[];
   /** Ctrl+click (toggle) or Shift+click (range) on a tab; `order` is the tabs as drawn. */
@@ -753,8 +758,20 @@ export function Sidebar(props: Props) {
           </FootBtn>
         ) : null}
         {p.onSettings ? <FootBtn label="Browser settings" push on={!!props.settings && props.settings !== "you"} onClick={p.onSettings}><Settings size={16} /></FootBtn> : null}
+        {props.make ? (
+          <span className={p.onSettings ? undefined : "lb-push"}>
+            <CreateFlyout docs={props.make.docs} ai={!!props.ai} onCreate={props.make.onCreate} onOpenDoc={props.make.onOpenDoc} onTalk={props.make.onTalk} initialOpen={props.make.open} />
+          </span>
+        ) : null}
       </div>
       )}
+      {/* With the foot's buttons off (the default layout), the "+" keeps its own slim row. */}
+      {props.showFoot === false && props.make ? (
+        <div className="lb-side-foot lb-make-row">
+          <span className="lb-push" />
+          <CreateFlyout docs={props.make.docs} ai={!!props.ai} onCreate={props.make.onCreate} onOpenDoc={props.make.onOpenDoc} onTalk={props.make.onTalk} initialOpen={props.make.open} />
+        </div>
+      ) : null}
       {props.grip}
     </nav>
   );

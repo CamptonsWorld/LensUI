@@ -194,9 +194,12 @@ src/browser/TabMenu.tsx
 src/browser/ask/AskComposer.tsx
 src/browser/LayoutPanel.tsx
 src/browser/BrowserLooks.tsx
-src/browser/NewTabWidgets.tsx
+src/browser/CreateFlyout.tsx
+src/browser/DocView.tsx
+src/browser/LayoutPanel.tsx
 src/browser/NewLauncher.tsx
 src/browser/NewTabLook.tsx
+src/browser/NewTabWidgets.tsx
 src/browser/SpaceField.tsx
 src/browser/ChatPage.tsx
 src/browser/LensTabs.tsx
