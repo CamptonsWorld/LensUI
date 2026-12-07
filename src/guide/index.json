@@ -17399,6 +17399,40 @@
    "source": "docs/THIRD_PARTY_NOTICES.md"
   },
   {
+   "id": "doc.third-party-notices.13",
+   "kind": "doc",
+   "title": "Third-party notices: WebGL Fluid Simulation — bundled (Ink wallpaper)",
+   "text": "- Project: https://github.com/PavelDoGreat/WebGL-Fluid-Simulation (via https://github.com/cloydlau/webgl-fluid) - Licence: MIT, Copyright (c) 2017 Pavel Dobryakov, Copyright (c) 2020-present Cloyd Lau - Used for: the Ink interactive wallpaper, ported in src/playground/wonders/community/fluid.ts (full notice in its header). Details in licenses/wallpapers.md.",
+   "path": [
+    "Docs",
+    "Third-party notices",
+    "WebGL Fluid Simulation — bundled (Ink wallpaper)"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/THIRD_PARTY_NOTICES.md",
+    "heading": "WebGL Fluid Simulation — bundled (Ink wallpaper)"
+   },
+   "source": "docs/THIRD_PARTY_NOTICES.md"
+  },
+  {
+   "id": "doc.third-party-notices.14",
+   "kind": "doc",
+   "title": "Third-party notices: Paper Shaders — bundled (six interactive wallpapers)",
+   "text": "- Project: https://github.com/paper-design/shaders - Licence: Apache License 2.0, Copyright 2026 Paper - Used for: Mesh Gradient, Liquid Metal, Gem Smoke, Smoke Ring, God Rays and Warp. Shader files vendored unchanged in src/playground/wonders/community/paper/vendor/ with their LICENSE and NOTICE. Details in licenses/wallpapers.md.",
+   "path": [
+    "Docs",
+    "Third-party notices",
+    "Paper Shaders — bundled (six interactive wallpapers)"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/THIRD_PARTY_NOTICES.md",
+    "heading": "Paper Shaders — bundled (six interactive wallpapers)"
+   },
+   "source": "docs/THIRD_PARTY_NOTICES.md"
+  },
+  {
    "id": "doc.transcription.0",
    "kind": "doc",
    "title": "Transcription (local, whisper.cpp)",
@@ -19438,7 +19472,7 @@
    "id": "feature.wallpaper",
    "kind": "feature",
    "title": "Wallpaper",
-   "text": "Pictures on every screen, and a switcher. Settings › Appearance › Customise, or /wallpaper.",
+   "text": "Pictures on every screen, a switcher, and 13 interactive wallpapers that answer your cursor, clicks and music (Liquid Glass, Night Rain, Ink and more). Settings › Appearance › Customise, or /wallpaper.",
    "path": [
     "Lens",
     "Wallpaper"
