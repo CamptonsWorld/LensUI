@@ -7,7 +7,6 @@
 //! start-up, and the only thing read is the front app window's title and program name (on this PC,
 //! never sent anywhere unless the person asks Lens about it).
 use crate::app::fastwin::FastWin as _;
-use crate::AppState;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -93,8 +92,7 @@ fn ensure_window(app: &AppHandle) -> Result<tauri::WebviewWindow, String> {
 }
 
 fn place(app: &AppHandle, win: &tauri::WebviewWindow, anchor_x: Option<i32>) {
-    let state = app.state::<AppState>();
-    let cfg = state.config.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let cfg = crate::config::snapshot();
     // The monitor the button was pressed on (the pointer is on it), else Lens's own.
     let monitor = app
         .cursor_position()

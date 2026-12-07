@@ -56,9 +56,11 @@ describe("Campton's 2026-12-05 night notes", () => {
     const row = strip.slice(strip.indexOf('className="lb-strip-tabs"'), strip.indexOf("{chips.map"));
     expect(row).toContain("lb-strip-new");
   });
-  test("the site mixer shows only when it matters, and picture in picture only with a video", () => {
+  test("the site mixer shows only when it matters, and picture in picture only while something plays", () => {
     expect(surface).toContain("!blankAddr && siteMatters ? (");
-    expect(surface).toMatch(/\{nav\.hasVideo \? \(\s*<button[^>]*aria-label="Picture in picture"/);
+    // 2026-12-06: a playing video here, or another tab playing (popped out from here).
+    expect(surface).toContain("nav.videoPlaying");
+    expect(surface).toMatch(/\{pipFrom \? \(\s*<button[^>]*aria-label=\{pipFrom\.id/);
   });
   test("setup shows the full-fidelity orb, never the flat nebula", () => {
     expect(setup).not.toMatch(/lb-setup-orb|is-orb"|lb-pv-orb/);
@@ -86,10 +88,17 @@ describe("the collapsed pane's hover preview, like Claude's sidebar", () => {
   test("hovering Show sidebar floats the pane over a still of the page; a click docks it", () => {
     expect(surface).toContain("onPointerEnter={() => { if (!horizontal) peekSoon(); }}");
     expect(surface).toContain("{(sideOpen || peek) && !horizontal ? peekWrap(");
-    expect(surface).toContain('onClickCapture={() => { peekEnd(); setSideOpen(true); }}');
+    expect(surface).toContain("onKeepOpen={() => { peekEnd(); setSideOpen(true); }}");
     expect(surface).toContain("const overlay = peek ||");
     expect(surface).toContain('<img className="lb-peek-still" src={peekStill}');
     expect(readFileSync("src-tauri/src/commands/browser.rs", "utf8")).toContain("pub async fn browser_page_still()");
+  });
+  test("leaving, it slides back out on the close curve instead of snapping away, and hovering back reverses it", () => {
+    expect(surface).toContain('className={peekLeaving ? "lb-peek is-leaving" : "lb-peek"}');
+    expect(surface).toContain("onTransitionEnd={peekGone}");
+    const css = readFileSync("src/browser/bolder.css", "utf8");
+    expect(css).toContain(".lb-root .lb-peek.is-leaving { opacity: 0; transform: translateX(-16px); transition-delay: 260ms; }");
+    expect(css).toMatch(/\.lb-peek \{ transition: opacity var\(--lens-dur-close/);
   });
 });
 

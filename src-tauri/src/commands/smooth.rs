@@ -33,7 +33,8 @@ pub(crate) fn smooth_mark_cmd(id: String, phase: String) {
 #[tauri::command]
 pub(crate) async fn smooth_stop_cmd(app: AppHandle) -> Option<smooth::SmoothRaw> {
     let _ = app.emit("lens://smooth-flush", true);
-    std::thread::sleep(std::time::Duration::from_millis(450));
+    // The wait is on the blocking pool, not on an async worker other commands need.
+    let _ = crate::blocking::run_blocking(|| std::thread::sleep(std::time::Duration::from_millis(450))).await;
     smooth::stop();
     let _ = app.emit("lens://smooth-probe", serde_json::json!({ "on": false }));
     smooth::raw()

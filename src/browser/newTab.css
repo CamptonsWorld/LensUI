@@ -1,7 +1,8 @@
 /* The new-tab page as one calm dashboard (video review 2026-12-04 18:57, asks 3–6; docs/plans/new-tab.md):
    a bigger orb and a set wordmark, the centre search inlaid like the top address bar, one "Most used"
    row, a quiet way back to closed tabs, and the Dashboard's widgets as a compact grid. The backdrop
-   (themes.ts backdropCss) stays behind it all; Browser.css draws it on .lb-newtab::before. */
+   (themes.ts backdropCss) stays behind it all; Browser.css draws it (halo on the page itself, the
+   others on .lb-newtab::before). */
 
 .lb-start.lb-newtab {
   place-content: start center;
@@ -200,3 +201,64 @@
 .lb-newtab-hero .lb-searchbox .lb-newtab-search { width: 100%; }
 .lb-newtab-hero .lb-searchbox .lb-newtab-search input { font-size: 16px; }
 .lb-newtab-hero .lb-suggest.lb-suggest-start { z-index: 20; background: var(--lb-plate, var(--lens-bg-elevated)); }
+
+/* ---- Glass over the stars (2026-12-06) ----
+   The panels read as clear glass on the space behind them: a faint wash that is a touch brighter at
+   the top, a hairline, and a thin lit edge along the top. No blur (DESIGN.md §9: no backdrop-filter);
+   the stars simply show through. */
+.lb-newtab-used,
+.lb-newtab-empty,
+.lb-newtab .lb-nt-clock,
+.lb-newtab .lb-nt-note.t-plain {
+  background: linear-gradient(180deg, rgb(var(--nt-ink) / 0.06), rgb(var(--nt-ink) / 0.025) 60%);
+  box-shadow: inset 0 0 0 1px rgb(var(--nt-ink) / 0.08), inset 0 1px 0 rgb(var(--nt-ink) / 0.1);
+}
+
+/* ---- The Customise key and its sheet (NewTabLook.tsx) ----
+   Pinned to the stage's bottom right so it never scrolls away; a raised key with a word, so it is
+   the first thing you find when you want the page to look different. */
+.lb-ntl { position: absolute; right: 20px; bottom: 18px; z-index: 30; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.lb-ntl-key {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 16px 0 13px;
+  border-radius: 999px;
+  font: 600 13px/1 var(--lens-font, var(--font-sans));
+  color: var(--lens-fg-strong, var(--lens-fg));
+  background: var(--lb-key, var(--lens-bg-elevated));
+  box-shadow: 0 0 0 1px var(--lb-key-edge, var(--lens-border)), var(--lb-key-lift, none);
+  cursor: pointer;
+  transition: background var(--lens-dur-fast, 120ms) var(--lens-ease-out, ease-out);
+}
+.lb-ntl-key:hover, .lb-ntl-key[aria-expanded="true"] { background: var(--lb-key-hover, var(--lens-bg-hover)); }
+.lb-ntl-key:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring); outline-offset: 2px; }
+.lb-ntl-key svg { stroke-width: 2.25; }
+.lb-ntl-sheet {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(360px, calc(100vw - 40px));
+  max-height: min(560px, calc(100vh - 140px));
+  overflow-y: auto;
+  padding: 12px 14px 14px;
+  border-radius: 16px;
+  text-align: left;
+  background: var(--lb-plate, var(--lens-bg-elevated));
+  box-shadow: 0 0 0 1px var(--lens-border), 0 12px 32px rgb(0 0 0 / 0.35);
+  animation: lb-ntl-in var(--lens-dur-open) var(--lens-ease-open);
+}
+.lb-ntl-head { display: flex; align-items: center; justify-content: space-between; }
+.lb-ntl-title { font: 700 14px/1 var(--lens-font, var(--font-sans)); color: var(--lens-fg-strong, var(--lens-fg)); }
+.lb-ntl-sheet .lb-label { margin-top: 2px; }
+.lb-ntl-sheet .lb-themes { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
+.lb-ntl-more { align-self: flex-start; margin-top: 2px; }
+@keyframes lb-ntl-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .lb-ntl-key { transition: none; }
+  .lb-ntl-sheet { animation: none; }
+}

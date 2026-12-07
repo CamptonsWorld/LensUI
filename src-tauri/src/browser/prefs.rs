@@ -73,6 +73,8 @@ pub struct BrowserPrefs {
     pub swipe_nav: bool,
     /// Site permission kind → "ask" or "block" (missing = ask).
     pub permission_defaults: BTreeMap<String, String>,
+    /// Settings › Languages: learning words while you browse and translating pages (learn.rs).
+    pub learn: super::learn::LearnPrefs,
 }
 
 impl Default for BrowserPrefs {
@@ -96,6 +98,7 @@ impl Default for BrowserPrefs {
             pinch_zoom: true,
             swipe_nav: true,
             permission_defaults: BTreeMap::new(),
+            learn: super::learn::LearnPrefs::default(),
         }
     }
 }
@@ -104,6 +107,7 @@ impl BrowserPrefs {
     /// Puts anything a hand-edited or older file got wrong back in range.
     pub fn repair(&mut self) {
         let d = BrowserPrefs::default();
+        self.learn.repair();
         if !TRACKING_LEVELS.contains(&self.tracking_level.as_str()) {
             self.tracking_level = d.tracking_level;
         }

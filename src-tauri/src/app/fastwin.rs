@@ -19,7 +19,8 @@ use tauri::{PhysicalPosition, PhysicalSize, WebviewWindow};
 mod imp {
     use std::collections::HashMap;
     use std::sync::{Mutex, OnceLock};
-    use windows::Win32::Foundation::{HWND, RECT};
+    use windows::Win32::Foundation::{HWND, POINT, RECT};
+    use windows::Win32::Graphics::Gdi::{ClientToScreen, GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST};
     use windows::Win32::UI::HiDpi::GetDpiForWindow;
     use windows::Win32::UI::WindowsAndMessaging::{
         GetClientRect, GetWindowRect, GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible,
@@ -72,6 +73,19 @@ mod imp {
         unsafe { GetClientRect(h, &mut r) }.ok().map(|_| r)
     }
 
+    /// The client area's top-left on screen.
+    pub(super) fn client_origin(h: HWND) -> Option<(i32, i32)> {
+        let mut p = POINT { x: 0, y: 0 };
+        unsafe { ClientToScreen(h, &mut p) }.as_bool().then_some((p.x, p.y))
+    }
+
+    /// The top-left of the screen the window is mostly on (Windows' own choice, nearest if none).
+    pub(super) fn monitor_origin(h: HWND) -> Option<(i32, i32)> {
+        let hmon = unsafe { MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST) };
+        let mut mi = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+        unsafe { GetMonitorInfoW(hmon, &mut mi) }.as_bool().then_some((mi.rcMonitor.left, mi.rcMonitor.top))
+    }
+
     pub(super) fn visible(h: HWND) -> bool {
         unsafe { IsWindowVisible(h) }.as_bool()
     }
@@ -107,6 +121,10 @@ pub(crate) trait FastWin {
     fn fast_is_visible(&self) -> tauri::Result<bool>;
     fn fast_is_minimized(&self) -> tauri::Result<bool>;
     fn fast_scale_factor(&self) -> tauri::Result<f64>;
+    fn fast_inner_position(&self) -> tauri::Result<PhysicalPosition<i32>>;
+    /// `current_monitor()`: the screen from the display list (reused for [`MONITORS_FOR`]) whose
+    /// top-left matches the one Windows says the window is on.
+    fn fast_current_monitor(&self) -> tauri::Result<Option<tauri::window::Monitor>>;
 }
 
 /// The handle type `fast_hwnd` returns: the same HWND Tauri's `hwnd()` gives on Windows.
@@ -146,6 +164,20 @@ impl FastWin for WebviewWindow {
             None => self.scale_factor(),
         }
     }
+    fn fast_inner_position(&self) -> tauri::Result<PhysicalPosition<i32>> {
+        let (x, y) = imp::client_origin(imp::hwnd(self)?).ok_or_else(failed)?;
+        Ok(PhysicalPosition::new(x, y))
+    }
+    fn fast_current_monitor(&self) -> tauri::Result<Option<tauri::window::Monitor>> {
+        use tauri::Manager as _;
+        let Some((x, y)) = imp::monitor_origin(imp::hwnd(self)?) else { return self.current_monitor() };
+        let all = monitors(self.app_handle())?;
+        match all.into_iter().find(|m| m.position().x == x && m.position().y == y) {
+            Some(m) => Ok(Some(m)),
+            // A screen the reused list doesn't have yet (just plugged in): ask Tauri.
+            None => self.current_monitor(),
+        }
+    }
 }
 
 #[cfg(not(windows))]
@@ -171,24 +203,45 @@ impl FastWin for WebviewWindow {
     fn fast_scale_factor(&self) -> tauri::Result<f64> {
         self.scale_factor()
     }
+    fn fast_inner_position(&self) -> tauri::Result<PhysicalPosition<i32>> {
+        self.inner_position()
+    }
+    fn fast_current_monitor(&self) -> tauri::Result<Option<tauri::window::Monitor>> {
+        self.current_monitor()
+    }
 }
 
-/// How long a read of the display list is reused. The watcher, the extra Docks, pets and the
-/// icon-room check each asked the main thread for the list every pass (15+ times a second); a
-/// display plugged in or rescaled is seen within this long, and the watcher re-places on change.
+/// How long a read of the display list is reused when display changes can't be heard (before the
+/// window-state thread is up). The watcher, the extra Docks, pets and the icon-room check each
+/// asked the main thread for the list every pass (15+ times a second).
 const MONITORS_FOR: std::time::Duration = std::time::Duration::from_millis(750);
+/// With the window-state thread listening (window_store.rs: WM_DISPLAYCHANGE, WM_DPICHANGED,
+/// WM_SETTINGCHANGE), a change re-reads the list at once; this is only the safety net.
+const MONITORS_FOR_HEARD: std::time::Duration = std::time::Duration::from_millis(2000);
 
-type MonitorRead = (std::time::Instant, Vec<tauri::window::Monitor>, Option<tauri::window::Monitor>);
+/// When the list was read, the display version it was read at, the list and the primary display.
+type MonitorRead = (std::time::Instant, u64, Vec<tauri::window::Monitor>, Option<tauri::window::Monitor>);
 
 fn monitor_cache() -> &'static std::sync::Mutex<Option<MonitorRead>> {
     static M: std::sync::OnceLock<std::sync::Mutex<Option<MonitorRead>>> = std::sync::OnceLock::new();
     M.get_or_init(|| std::sync::Mutex::new(None))
 }
 
+/// Pure: may a read made `age` ago at display version `read_at` still be used?
+pub(crate) fn monitor_read_fresh(age: std::time::Duration, read_at: u64, now_version: u64, heard: bool) -> bool {
+    if heard {
+        read_at == now_version && age < MONITORS_FOR_HEARD
+    } else {
+        age < MONITORS_FOR
+    }
+}
+
 fn monitor_read(app: &tauri::AppHandle) -> tauri::Result<(Vec<tauri::window::Monitor>, Option<tauri::window::Monitor>)> {
+    let version = crate::window_store::display_version();
+    let heard = crate::window_store::display_events_live();
     if let Ok(c) = monitor_cache().lock() {
-        if let Some((at, all, primary)) = c.as_ref() {
-            if at.elapsed() < MONITORS_FOR {
+        if let Some((at, read_at, all, primary)) = c.as_ref() {
+            if monitor_read_fresh(at.elapsed(), *read_at, version, heard) {
                 return Ok((all.clone(), primary.clone()));
             }
         }
@@ -196,17 +249,37 @@ fn monitor_read(app: &tauri::AppHandle) -> tauri::Result<(Vec<tauri::window::Mon
     let all = app.available_monitors()?;
     let primary = app.primary_monitor()?;
     if let Ok(mut c) = monitor_cache().lock() {
-        *c = Some((std::time::Instant::now(), all.clone(), primary.clone()));
+        *c = Some((std::time::Instant::now(), version, all.clone(), primary.clone()));
     }
     Ok((all, primary))
 }
 
-/// `app.available_monitors()`, reused for [`MONITORS_FOR`].
+/// `app.available_monitors()`, reused until the displays change (see [`monitor_read_fresh`]).
 pub(crate) fn monitors(app: &tauri::AppHandle) -> tauri::Result<Vec<tauri::window::Monitor>> {
     monitor_read(app).map(|(all, _)| all)
 }
 
-/// `app.primary_monitor()`, reused for [`MONITORS_FOR`].
+/// `app.primary_monitor()`, reused until the displays change (see [`monitor_read_fresh`]).
 pub(crate) fn primary_monitor(app: &tauri::AppHandle) -> tauri::Result<Option<tauri::window::Monitor>> {
     monitor_read(app).map(|(_, p)| p)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::monitor_read_fresh;
+    use std::time::Duration;
+
+    #[test]
+    fn a_heard_display_change_re_reads_the_list_at_once() {
+        assert!(monitor_read_fresh(Duration::from_millis(1900), 4, 4, true));
+        assert!(!monitor_read_fresh(Duration::from_millis(10), 4, 5, true));
+        // Safety net: re-read now and then even when nothing was heard.
+        assert!(!monitor_read_fresh(Duration::from_millis(2000), 4, 4, true));
+    }
+
+    #[test]
+    fn without_the_listener_the_short_timer_stands() {
+        assert!(monitor_read_fresh(Duration::from_millis(700), 0, 9, false));
+        assert!(!monitor_read_fresh(Duration::from_millis(750), 0, 0, false));
+    }
 }

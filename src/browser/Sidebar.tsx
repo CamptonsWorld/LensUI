@@ -1,10 +1,13 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  Briefcase, ChevronDown, ChevronLeft, CircleUserRound, ChevronsLeft, ChevronsRight, ChevronUp, Columns2, Copy, Download, Folder as FolderIcon, FolderPlus, House, ListFilter, Loader2, Lock, LockOpen, MoonStar,
-  PanelLeft, Pause, PictureInPicture2, Pin, PinOff, Plus, Search, Settings, SquarePen, Store, Volume2, VolumeX, X,
+  Bookmark, Check, ChevronDown, History, StickyNote, ChevronLeft, CircleUserRound, ChevronsLeft, ChevronsRight, ChevronUp, Columns2, Copy, Download, Folder as FolderIcon, FolderPlus, House, ListFilter, Loader2, Lock, LockOpen, MoonStar,
+  PanelLeft, PanelLeftOpen, Pause, PictureInPicture2, Pin, PinOff, Plus, Search, Settings, SquarePen, Store, Volume2, VolumeX, X,
 } from "lucide-react";
 import { LensCloud } from "../presence/LensCloud";
 import { LensLogo } from "./LensLogo";
+import type { You } from "./you";
+import { useHold } from "./NewLauncher";
+import { dragFromBare, isBareTabSpace } from "./bareDrag";
 import { StoreNav } from "../store/StoreNav";
 import { useStoreBadges, type StoreSectionId } from "../store/sections";
 import { SettingsNav } from "./settings/SettingsNav";
@@ -16,6 +19,10 @@ import { chatTime } from "./chats";
 import { duplicateTabs, tabSections, type TabActionKind, type TabProposal } from "./tabAi";
 import { oops } from "./oops";
 import { useIcon, useTint } from "./icons";
+import { CreateFlyout } from "./CreateFlyout";
+import type { CreateKind, Doc, TalkId } from "./workspace";
+import { domOrder, pickHow } from "./tabSelect";
+import { volumeMark } from "./tabTools";
 
 export interface ChatRef {
   id: string;
@@ -26,9 +33,34 @@ export interface ChatRef {
 interface Props {
   /** Drawn last in the top row: the window's traffic lights when the sidebar owns the corner. */
   corner?: React.ReactNode;
+  /** The address, keys and page tools at the top of the pane (Make it yours › Layout). */
+  paneTop?: { keys: React.ReactNode; address: React.ReactNode; tools: React.ReactNode; loading?: boolean; lightsStart?: boolean };
+  /** The + by Tabs opens a menu: new tab, folder, space, chat. */
+  newMenu?: boolean;
+  /** The grip on the pane's edge (drag to size it). */
+  grip?: React.ReactNode;
+  /** Pinned app tiles (default on). */
+  showTiles?: boolean;
+  /** The foot keys (default on). */
+  showFoot?: boolean;
+  /** The pane is floating over the page on hover (collapsed): its hide key becomes "Keep the pane open". */
+  peeking?: boolean;
+  onKeepOpen?(): void;
+  /** The tab row under the address bar is showing, so pinned tabs are there, not in the pane. */
+  pinsInRow?: boolean;
+  /** Hold (or right-click) a + : the window of things to start (NewLauncher.tsx). */
+  onNewHold?(el: HTMLElement, hover?: boolean): void;
+  /** The top left of the pane: your picture (opens the You menu) or the Lens mark. */
+  badge?: "you" | "lens";
+  /** The words beside your picture: the space, your name, or nothing. */
+  badgeLabel?: "space" | "name" | "none";
+  /** Who you are, for that picture (src/browser/you.ts; Lens ID later). */
+  you?: You;
   view: BrowserView;
   chats: ChatRef[];
   activeChat: string | null;
+  /** Lens pages open as tabs (chats, docs: LensTabs.tsx), listed after the open tabs. */
+  lensTabs?: React.ReactNode;
   onSearch(): void;
   /** "Search anything" opened in place: a real box to type in, drawn instead of the button. */
   searchBox?: React.ReactNode;
@@ -99,6 +131,15 @@ interface Props {
   panel?: string | null;
   /** That list: its tabs and its body, shown in place of the tabs until closed. */
   sheet?: { head: React.ReactNode; body: React.ReactNode } | null;
+  /** The foot's "+" (docs/plans/browser-workspace.md): make a tab, doc, task list, folder or
+   *  space, ask Lens with the AI you use, and reopen recent docs. */
+  make?: { docs: Doc[]; onCreate(kind: CreateKind): void; onOpenDoc(id: string): void; onTalk(route: TalkId, ask: string): void; open?: boolean };
+  /** Tabs picked with Ctrl+click or Shift+click (docs/plans/tab-tools.md). */
+  picked?: string[];
+  /** Ctrl+click (toggle) or Shift+click (range) on a tab; `order` is the tabs as drawn. */
+  onPick?(id: string, how: "toggle" | "range", order: string[]): void;
+  /** Brings a saved folder's tabs back ("Save as a folder and close"). */
+  onReopenFolder?(id: string): void;
 }
 
 export function Avatar({ url, title, size = 16 }: { url: string; title?: string; size?: number }) {
@@ -116,6 +157,27 @@ export function Avatar({ url, title, size = 16 }: { url: string; title?: string;
 /** A tile's short name: "Lens Music" reads as "Music" under its icon. */
 const tileLabel = (t: string) => t.replace(/^Lens\s+/, "").replace(/\s*[·|–—-]\s.*$/, "");
 
+/** Your picture, or your initials, or the person icon (the You menu's button and heading). */
+export function YouPic({ you, size }: { you?: You; size: 26 | 36 }) {
+  if (you?.picture) return <img className={`lb-you-pic s-${size}`} src={you.picture} alt="" aria-hidden draggable={false} />;
+  return <span className={`lb-you-pic s-${size}${you?.initials ? "" : " is-icon"}`} aria-hidden>{you?.initials || <CircleUserRound size={size === 36 ? 20 : 16} />}</span>;
+}
+
+/** Keys in a pane menu: Escape closes it and returns to its button; Up and Down move, wrapping. */
+function menuKeys(e: React.KeyboardEvent<HTMLElement>, close: () => void, back: HTMLElement | null) {
+  if (e.key === "Escape") {
+    e.preventDefault();
+    close();
+    back?.focus();
+    return;
+  }
+  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+  e.preventDefault();
+  const items = [...e.currentTarget.querySelectorAll<HTMLElement>("[role^=menuitem]")];
+  const at = items.indexOf(document.activeElement as HTMLElement);
+  items[(at + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
+}
+
 /** The small Lens cloud, still until its row is hovered. */
 function LensMark() {
   return (
@@ -131,18 +193,24 @@ function TabRow({ t, active, p, nested }: { t: Tab; active: boolean; p: RowProps
   const sleeping = t.life === "sleeping" && !active;
   const label = tabLabel(t);
   const mini = p.view.pip === t.id && !active;
+  const picked = !!p.picked?.includes(t.id);
+  const vol = volumeMark(t);
   return (
     <div
       role="tab"
       data-tab-id={t.id}
       aria-selected={active}
-      aria-label={p.stack ? `${label}${sleeping ? ", sleeping" : ""}${mini ? ", in the mini player" : t.audible ? ", playing" : ""}` : undefined}
-     
+      aria-label={p.stack ? `${label}${picked ? ", selected" : ""}${sleeping ? ", sleeping" : ""}${mini ? ", in the mini player" : t.audible ? ", playing" : ""}` : undefined}
+      data-picked={picked || undefined}
       tabIndex={0}
       draggable
       style={{ "--lb-tab-hue": avatar(t.url, t.title).hue } as React.CSSProperties}
-      className={`lb-tab${active ? " is-active" : ""}${t.badge === "approve" ? " is-approve" : ""}${sleeping ? " is-sleeping" : ""}${nested ? " is-nested" : ""}${t.audible && !t.muted ? " is-audible" : ""}`}
-      onClick={() => p.onActivate(t.id)}
+      className={`lb-tab${active ? " is-active" : ""}${picked ? " is-picked" : ""}${t.badge === "approve" ? " is-approve" : ""}${sleeping ? " is-sleeping" : ""}${nested ? " is-nested" : ""}${t.audible && !t.muted ? " is-audible" : ""}`}
+      onClick={(e) => {
+        const how = pickHow(e);
+        if (how !== "plain" && p.onPick) { e.preventDefault(); p.onPick(t.id, how, domOrder(e.currentTarget.closest(".lb-scroll"))); return; }
+        p.onActivate(t.id);
+      }}
       onKeyDown={(e) => {
         if (e.target !== e.currentTarget) return;
         if (e.key === "Enter" || e.key === " ") { e.preventDefault(); p.onActivate(t.id); }
@@ -169,8 +237,9 @@ function TabRow({ t, active, p, nested }: { t: Tab; active: boolean; p: RowProps
       {p.stack ? null : (
         <>
           <span className="lb-tab-title">{label}</span>
+          {vol ? <span className="lb-tab-vol lb-mono" aria-label={`Volume ${vol}`}>{vol}</span> : null}
           {t.badge === "approve" ? <span className="lb-pill">approve</span> : null}
-          {(p.view.state.splits ?? []).some((x) => x.left === t.id || x.right === t.id) ? <Columns2 size={12} className="lb-dim" aria-label="In split view" /> : null}
+          {(p.view.state.splits ?? []).some((x) => x.left === t.id || x.right === t.id || !!x.more?.includes(t.id)) ? <Columns2 size={12} className="lb-dim" aria-label="In split view" /> : null}
           {t.busy ? <span className="lb-dot is-amber" aria-label="Unsaved changes" /> : null}
           {mini ? <PictureInPicture2 size={12} className="lb-tab-mini" aria-label="Playing in the mini player" /> : null}
           {/* Quiet details: only while the row is hovered or focused. */}
@@ -290,6 +359,24 @@ export function Sidebar(props: Props) {
   const sections = useMemo(() => tabSections(m.loose.filter(match), prefs.group, now), [m.loose, prefs.group, now, q]); // eslint-disable-line react-hooks/exhaustive-deps
   const duplicates = duplicateTabs(s).length;
   const [spaceMenu, setSpaceMenu] = useState(false);
+  const youRef = useRef<HTMLButtonElement>(null);
+  const [plusMenu, setPlusMenu] = useState(false);
+  const plusRef = useRef<HTMLButtonElement>(null);
+  const top = props.paneTop;
+  const youBadge = props.badge !== "lens";
+  // Floating on hover, the hide key docks the pane instead (2026-12-06, Campton: a full "extend
+  // pane" button, and everything else in the floating pane clicks as usual).
+  const hideKey = (cls: string) =>
+    props.peeking ? (
+      <button data-weight="medium" className={`lb-icon-btn lb-keep-open${cls}`} aria-label="Keep the pane open" onClick={props.onKeepOpen}><PanelLeftOpen size={16} /></button>
+    ) : (
+      <button data-weight="medium" className={`lb-icon-btn${cls}`} aria-label="Hide sidebar" onClick={p.onCollapse}><PanelLeft size={16} /></button>
+    );
+  // The menu carries the foot's keys whenever the foot is hidden, whichever mark sits on top.
+  const fullMenu = youBadge || props.showFoot === false;
+  const holdFns = useHold((el, hover) => props.onNewHold?.(el, hover));
+  const hold = props.onNewHold ? holdFns : {};
+  const bareDrag = useMemo(() => dragFromBare(isBareTabSpace), []);
   const storeBadges = useStoreBadges();
 
   const layoutKey = [...m.pinned, ...m.folders.flatMap((f) => [{ id: `${f.folder.id}:${f.folder.collapsed}` }, ...f.tabs]), ...m.loose].map((t) => t.id).join(",") + `|${prefs.group}|${q}`;
@@ -300,7 +387,7 @@ export function Sidebar(props: Props) {
 
   const space = s.spaces.find((x) => x.id === s.activeSpace);
   const openUrls = new Set(m.pinned.map((t) => t.url));
-  const pins = s.bookmarks.filter((b) => !openUrls.has(b.url)).slice(0, Math.max(0, (stack ? 6 : 8) - m.pinned.length));
+  const pins = s.bookmarks.filter((b) => !openUrls.has(b.url)).slice(0, Math.max(0, stack ? 6 - m.pinned.length : 8));
   const dropLoose = (e: React.DragEvent) => {
     const id = e.dataTransfer.getData("text/lens-tab");
     if (id) { arm(); props.onDrop(id, null, null); }
@@ -339,7 +426,7 @@ export function Sidebar(props: Props) {
           </div>
         ) : null}
         <LensRow p={p} duplicates={duplicates} />
-        <div className="lb-scroll" ref={listRef} role="tablist" aria-orientation="vertical" aria-label="Open tabs">
+        <div className="lb-scroll" ref={listRef} role="tablist" aria-orientation="vertical" aria-label="Open tabs" {...bareDrag}>
           <div className="lb-tabs-zone" onDragOver={(e) => e.preventDefault()} onDrop={dropLoose}>
             {sections.map((sec) => (
               <div key={sec.id} className="lb-section" role="presentation">
@@ -347,6 +434,7 @@ export function Sidebar(props: Props) {
                 {sec.tabs.map((t) => <TabRow key={t.id} t={t} active={t.id === s.activeTab} p={p} />)}
               </div>
             ))}
+            {props.lensTabs}
             <button data-weight="medium" className="lb-stile lb-new-tab" aria-label="New tab" onClick={p.onNewTab}><Plus size={14} /></button>
           </div>
           <div className="lb-folders" aria-label="Folders">
@@ -370,30 +458,82 @@ export function Sidebar(props: Props) {
   // ---- The left pane: everything lives here (no pane on the right) ----
   return (
     <nav className="lb-side is-home" aria-label="Tabs and spaces">
-      <div className="lb-side-top" data-tauri-drag-region>
-        <div className="lb-hspace-wrap">
-          {/* Just the Lens mark (2026-12-05, Campton: the top left should say nothing, never another
-              browser's name). With two spaces a chevron opens the switcher, which names them. */}
-          <button data-weight="medium" className={`lb-space-btn lb-hspace${s.spaces.length > 1 ? "" : " is-solo"}`} aria-label={`Space: ${spaceLabel(space?.name)}. Switch space`} aria-haspopup="menu" aria-expanded={spaceMenu} onClick={() => setSpaceMenu((o) => !o)}>
-            <LensLogo size={26} />
-            {s.spaces.length > 1 ? (
-              <>
-                <ChevronDown size={14} className={`lb-dim${spaceMenu ? " is-up" : ""}`} />
-              </>
+      <div className={`lb-side-top${top ? " has-keys" : ""}`} data-tauri-drag-region>
+        {top?.lightsStart ? props.corner : null}
+        {/* Floating on hover, the keep-open key takes the spot the pointer lands on (where Show sidebar
+            was) and your menu steps aside; once docked, the key goes back to its usual seat
+            (2026-12-07, Campton). */}
+        {top || props.peeking ? hideKey(top ? "" : " is-lead") : null}
+        <div className={`lb-hspace-wrap${top && !youBadge && s.spaces.length < 2 && props.showFoot !== false ? " is-gone" : ""}`}>
+          {/* Your picture (2026-12-05, Campton): it opens the You menu, which holds your spaces and
+              what the pane's foot used to (start page, library, store, settings). The Lens mark
+              instead when you'd rather (Make it yours › Layout); never another browser's name. */}
+          <button
+            data-weight="medium"
+            ref={youRef}
+            className={`lb-space-btn lb-hspace${youBadge ? " is-you" : ""}${youBadge || s.spaces.length > 1 ? "" : " is-solo"}`}
+            aria-label={youBadge ? `${props.you?.name ?? "You"}: your menu${props.downloadsWaiting ? `, ${props.downloadsWaiting} new ${props.downloadsWaiting === 1 ? "download" : "downloads"}` : ""}` : `Space: ${spaceLabel(space?.name)}. Switch space`}
+            aria-haspopup="menu"
+            aria-expanded={spaceMenu}
+            onClick={() => setSpaceMenu((o) => !o)}
+          >
+            {youBadge ? <YouPic you={props.you} size={26} /> : <LensLogo size={26} />}
+            {youBadge && props.badgeLabel !== "none" ? (
+              <span className="lb-space-name lb-you-label">{props.badgeLabel === "name" ? (props.you?.name ?? "You") : spaceLabel(space?.name)}</span>
             ) : null}
+            {youBadge && props.downloadsWaiting ? <span className="lb-you-dot" aria-hidden /> : null}
+            {fullMenu || s.spaces.length > 1 ? <ChevronDown size={14} className={`lb-dim${spaceMenu ? " is-up" : ""}`} /> : null}
           </button>
           {spaceMenu ? (
-            <div className="lb-space-menu" role="menu" aria-label="Spaces" onKeyDown={(e) => e.key === "Escape" && setSpaceMenu(false)}>
-              {s.spaces.map((sp) => (
-                <button data-weight="light" key={sp.id} role="menuitemradio" aria-checked={sp.id === s.activeSpace} className={sp.id === s.activeSpace ? "is-on" : ""} onClick={() => { setSpaceMenu(false); p.onSpace(sp.id); }}>
-                  <span className="lb-tab-title">{spaceLabel(sp.name)}</span>
-                  {sp.locked ? <Lock size={12} className="lb-dim" aria-label="Locked" /> : null}
+            <div
+              className={`lb-space-menu${fullMenu ? " lb-you-menu" : ""}`}
+              role="menu"
+              aria-label={youBadge ? "You" : "Spaces"}
+              onKeyDown={(e) => menuKeys(e, () => setSpaceMenu(false), youRef.current)}
+              onBlur={(e) => { if (!e.currentTarget.parentElement?.contains(e.relatedTarget as Node)) setSpaceMenu(false); }}
+            >
+              {youBadge ? (
+                <button data-weight="light" role="menuitem" className="lb-you-head" autoFocus onClick={() => { setSpaceMenu(false); props.onProfile?.(); }}>
+                  <YouPic you={props.you} size={26} />
+                  <span className="lb-tab-title lb-you-name">{props.you?.name ?? "You"}</span>
                 </button>
-              ))}
+              ) : null}
+              {!youBadge || s.spaces.length > 1 ? (
+                <>
+                  {youBadge ? <div className="lb-rule" role="separator" /> : null}
+                  {s.spaces.map((sp, i) => (
+                    <button data-weight="light" key={sp.id} role="menuitemradio" aria-checked={sp.id === s.activeSpace} autoFocus={!youBadge && i === 0} className={sp.id === s.activeSpace ? "is-on" : ""} onClick={() => { setSpaceMenu(false); p.onSpace(sp.id); }}>
+                      <span className="lb-tab-title">{spaceLabel(sp.name)}</span>
+                      {sp.locked ? <Lock size={12} className="lb-dim" aria-label="Locked" /> : null}
+                      {youBadge && sp.id === s.activeSpace ? <Check size={13} className="lb-you-check" aria-hidden /> : null}
+                    </button>
+                  ))}
+                </>
+              ) : null}
               <div className="lb-rule" role="separator" />
               <button data-weight="light" role="menuitem" onClick={() => { setSpaceMenu(false); p.onNewSpace(); }}><Plus size={13} /> New space</button>
               {p.onLock ? (
                 <button data-weight="light" role="menuitem" onClick={() => { setSpaceMenu(false); p.onLock!(); }}>{space?.locked ? <LockOpen size={13} /> : <Lock size={13} />} {space?.locked ? "Unlock this space" : "Lock this space"}</button>
+              ) : null}
+              {fullMenu ? (
+                <>
+                  <div className="lb-rule" role="separator" />
+                  <button data-weight="light" role="menuitem" onClick={() => { setSpaceMenu(false); (props.onHome ?? p.onNewTab)(); }}><House size={13} /> Start page</button>
+                  {props.onPanel ? (
+                    <>
+                      <button data-weight="light" role="menuitem" onClick={() => { setSpaceMenu(false); props.onPanel!("bookmarks"); }}><Bookmark size={13} /> Bookmarks</button>
+                      <button data-weight="light" role="menuitem" onClick={() => { setSpaceMenu(false); props.onPanel!("history"); }}><History size={13} /> History</button>
+                      <button data-weight="light" role="menuitem" onClick={() => { setSpaceMenu(false); props.onPanel!("notes"); }}><StickyNote size={13} /> Notes</button>
+                      <button data-weight="light" role="menuitem" onClick={() => { setSpaceMenu(false); props.onPanel!("downloads"); }}>
+                        <Download size={13} /> Downloads
+                        {props.downloadsWaiting ? <span className="lb-hcount lb-push">{props.downloadsWaiting} new</span> : null}
+                      </button>
+                    </>
+                  ) : null}
+                  <div className="lb-rule" role="separator" />
+                  {props.onStore ? <button data-weight="light" role="menuitem" onClick={() => { setSpaceMenu(false); props.onStore!(); }}><Store size={13} /> Lens Store</button> : null}
+                  {p.onSettings ? <button data-weight="light" role="menuitem" onClick={() => { setSpaceMenu(false); p.onSettings!(); }}><Settings size={13} /> Settings</button> : null}
+                </>
               ) : null}
               {props.onPrefs ? (
                 <button data-weight="light" role="menuitem" onClick={() => { setSpaceMenu(false); props.onPrefs!({ mode: "stack" }); }}><ChevronsLeft size={13} /> Icons only</button>
@@ -401,9 +541,24 @@ export function Sidebar(props: Props) {
             </div>
           ) : null}
         </div>
-        <button data-weight="medium" className="lb-icon-btn lb-push" aria-label="Hide sidebar" onClick={p.onCollapse}><PanelLeft size={16} /></button>
-        {props.corner}
+        {top ? (
+          <span className="lb-side-keys lb-push">{top.keys}</span>
+        ) : (
+          <>
+            {p.onSettings ? <button data-weight="medium" className="lb-icon-btn lb-push lb-top-gear" aria-label="Browser settings" aria-pressed={!!props.settings && props.settings !== "you"} onClick={p.onSettings}><Settings size={16} /></button> : props.peeking ? <span className="lb-push" /> : null}
+            {props.peeking ? null : hideKey(p.onSettings ? "" : " lb-push")}
+          </>
+        )}
+        {top?.lightsStart ? null : props.corner}
       </div>
+      {top ? (
+        // The address lives here, under the keys; page tools (zoom, reader...) only while they apply.
+        <div className="lb-side-addr">
+          {top.address}
+          {top.loading ? <span className="lb-loadbar" role="status" aria-label="Loading page" /> : null}
+          <div className="lb-side-tools">{top.tools}</div>
+        </div>
+      ) : null}
 
       {props.settings && !props.sheet ? (
         // Settings: the pane slides from your tabs into its sections, the page area shows the open
@@ -429,18 +584,20 @@ export function Sidebar(props: Props) {
         </div>
       ) : (
         <>
-          {props.searchBox ?? (
-            <button data-weight="medium" className="lb-hsearch" onClick={p.onSearch}>
-              <Search size={14} aria-hidden />
-              <span>Search anything</span>
-              <kbd className="lb-kbd lb-push">Ctrl L</kbd>
-            </button>
+          {/* With the address in the pane, it stands in for Search anything. */}
+          {top ? null : (
+            <>
+            {props.searchBox ?? (
+              <button data-weight="medium" className="lb-hsearch" onClick={p.onSearch}>
+                <Search size={14} aria-hidden />
+                <span>Search anything</span>
+                <kbd className="lb-kbd lb-push">Ctrl L</kbd>
+              </button>
+            )}
+            </>
           )}
-          {m.pinned.length || pins.length ? (
-            <div className="lb-htiles" aria-label="Apps and pinned">
-              {m.pinned.map((t) => (
-                <Tile key={t.id} url={t.url} title={t.title} label={tileLabel(tabLabel(t))} active={t.id === s.activeTab} onClick={() => p.onActivate(t.id)} onAux={() => p.onClose(t.id)} />
-              ))}
+          {props.showTiles !== false && pins.length ? (
+            <div className="lb-htiles" aria-label="Pinned sites">
               {pins.map((b) => (
                 <Tile key={b.id} url={b.url} title={b.title} label={tileLabel(b.title || hostOf(b.url))} onClick={(e) => p.onOpenUrl(b.url, e.ctrlKey || e.metaKey)} onAux={() => p.onOpenUrl(b.url, true)} />
               ))}
@@ -470,17 +627,37 @@ export function Sidebar(props: Props) {
           ) : null}
           {findOpen || props.proposal ? <LensRow p={p} duplicates={duplicates} /> : null}
 
-          <div className="lb-scroll" ref={listRef} role="tablist" aria-orientation="vertical" aria-label="Open tabs">
+          <div className="lb-scroll" ref={listRef} role="tablist" aria-orientation="vertical" aria-label="Open tabs" {...bareDrag}>
             <div className="lb-tabs-zone" onDragOver={(e) => e.preventDefault()} onDrop={dropLoose}>
               <div className="lb-hlabel">
                 <span>Tabs</span>
                 <span className="lb-hcount lb-push">{tabCount}</span>
-                {/* The tab tools live with the tabs; the pane's foot keeps profile, home, store, settings. */}
-                <button data-weight="medium" className={`lb-icon-btn sm${findOpen ? " is-on" : ""}`} aria-label="Find and tidy tabs" aria-pressed={findOpen} onClick={() => { props.onClosePanel?.(); setFindOpen((o) => !o); requestAnimationFrame(() => findRef.current?.focus()); }}><ListFilter size={13} /></button>
-                <button data-weight="medium" className="lb-icon-btn sm" aria-label="New folder" onClick={props.onNewFolder}><FolderPlus size={13} /></button>
-                <button data-weight="medium" className={`lb-icon-btn sm${props.panel === "bookmarks" || props.panel === "history" || props.panel === "notes" ? " is-on" : ""}`} aria-label="Library: bookmarks, history and notes" onClick={() => props.onPanel?.("bookmarks")}><Briefcase size={13} /></button>
-                <button data-weight="medium" className="lb-icon-btn sm" aria-label="New tab" onClick={p.onNewTab}><Plus size={14} /></button>
+                {/* Just the count and +: find, folders and the library are in the hold + list and the You menu (2026-12-05, Campton). */}
+                {props.newMenu ? (
+                  <span className="lb-plus-wrap">
+                    <button data-weight="medium" ref={plusRef} className={`lb-icon-btn sm${plusMenu ? " is-on" : ""}`} aria-label="New" aria-haspopup="menu" aria-expanded={plusMenu} onClick={() => setPlusMenu((o) => !o)}><Plus size={14} /></button>
+                    {plusMenu ? (
+                      <div className="lb-space-menu lb-plus-menu" role="menu" aria-label="New" onKeyDown={(e) => menuKeys(e, () => setPlusMenu(false), plusRef.current)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setPlusMenu(false); }}>
+                        <button data-weight="light" role="menuitem" autoFocus onClick={() => { setPlusMenu(false); p.onNewTab(); }}><Plus size={13} /> New tab <kbd className="lb-kbd lb-push">Ctrl T</kbd></button>
+                        <button data-weight="light" role="menuitem" onClick={() => { setPlusMenu(false); props.onNewFolder(); }}><FolderPlus size={13} /> New folder</button>
+                        <button data-weight="light" role="menuitem" onClick={() => { setPlusMenu(false); p.onNewSpace(); }}><Columns2 size={13} /> New space</button>
+                        {props.ai && props.onNewChat ? <button data-weight="light" role="menuitem" onClick={() => { setPlusMenu(false); props.onNewChat!(); }}><SquarePen size={13} /> New chat with Lens</button> : null}
+                      </div>
+                    ) : null}
+                  </span>
+                ) : (
+                  <button data-weight="medium" className="lb-icon-btn sm" aria-label="New tab" aria-description={props.onNewHold ? "Rest the pointer here or right-click for more" : undefined} data-no-tip={props.onNewHold ? true : undefined} onClick={p.onNewTab} {...hold}><Plus size={14} /></button>
+                )}
               </div>
+              {/* Pinned tabs live in the tab row under the address bar as icons (2026-12-06, Campton).
+                  Only with that row off do they sit here, at the top of Tabs. */}
+              {m.pinned.length && !props.pinsInRow ? (
+                <div className="lb-htiles lb-pinrow" aria-label="Pinned tabs">
+                  {m.pinned.map((t) => (
+                    <Tile key={t.id} tabId={t.id} asleep={t.life === "sleeping" && t.id !== s.activeTab} url={t.url} title={t.title} label={tileLabel(tabLabel(t))} active={t.id === s.activeTab} onClick={() => p.onActivate(t.id)} onAux={() => p.onClose(t.id)} />
+                  ))}
+                </div>
+              ) : null}
               {libOpen && props.sheet ? (
                 // The Library slides down right under its button, above your tabs; the same button
                 // closes it (2026-12-05, Campton: no jump to another screen with a small ×).
@@ -495,6 +672,7 @@ export function Sidebar(props: Props) {
                   {sec.tabs.map((t) => <TabRow key={t.id} t={t} active={t.id === s.activeTab} p={p} />)}
                 </div>
               ))}
+              {props.lensTabs}
               {q && !sections.some((x) => x.tabs.length) && !foldersShown.length ? <p className="lb-find-none">No tab matches “{find}”.</p> : null}
             </div>
 
@@ -518,13 +696,27 @@ export function Sidebar(props: Props) {
                       if (id) { e.stopPropagation(); arm(); props.onDrop(id, null, folder.id); }
                     }}
                   >
-                    <button data-weight="light" className="lb-folder-head" aria-expanded={open} onClick={() => { arm(); p.onToggleFolder(folder.id); }}>
-                      <FolderIcon size={14} className="lb-folder-ic" />
-                      <span className="lb-folder-name">{folder.name}</span>
-                      {open ? <ChevronUp size={12} className="lb-dim" /> : <ChevronDown size={12} className="lb-dim" />}
-                      {badges ? <span className="lb-pill">approve</span> : null}
-                      <span className="lb-hcount lb-push">{tabs.length}</span>
-                    </button>
+                    {(() => {
+                      // A folder saved with "Save as a folder and close" holds its tabs out of sight;
+                      // a click on its name brings them back, asleep.
+                      const saved = s.tabs.filter((t) => t.folderId === folder.id && !!t.archivedMs).length;
+                      const reopen = saved > 0 && tabs.length === 0 && !!props.onReopenFolder;
+                      return (
+                        <button
+                          data-weight="light"
+                          className={`lb-folder-head${reopen ? " is-saved" : ""}`}
+                          aria-expanded={reopen ? undefined : open}
+                          aria-label={reopen ? `Folder ${folder.name}, ${saved} saved tabs. Open them` : undefined}
+                          onClick={() => { arm(); if (reopen) props.onReopenFolder!(folder.id); else p.onToggleFolder(folder.id); }}
+                        >
+                          <FolderIcon size={14} className="lb-folder-ic" />
+                          <span className="lb-folder-name">{folder.name}</span>
+                          {reopen ? null : open ? <ChevronUp size={12} className="lb-dim" /> : <ChevronDown size={12} className="lb-dim" />}
+                          {badges ? <span className="lb-pill">approve</span> : null}
+                          <span className="lb-hcount lb-push">{reopen ? `${saved} saved` : tabs.length}</span>
+                        </button>
+                      );
+                    })()}
                     {shown.map((t) => <TabRow key={t.id} t={t} active={t.id === s.activeTab} p={p} nested />)}
                   </div>
                 );
@@ -559,7 +751,7 @@ export function Sidebar(props: Props) {
       {prefs.showMedia && props.media ? (
         <div className="lb-mini-player" aria-label="Playing">
           <Avatar url={props.media.url} title={props.media.title} size={16} />
-          <span className="lb-tab-title">{props.media.title}</span>
+          <button data-weight="light" className="lb-mini-go lb-tab-title" aria-label={`Go to ${props.media.title}`} onClick={() => p.onActivate(props.media!.id)}>{props.media.title}</button>
           <button data-weight="medium" className="lb-icon-btn sm" aria-label="Play or pause" onClick={() => void mediaCmd(props.media!.id, "toggle").catch(oops("play or pause"))}><Pause size={12} /></button>
           <button data-weight="medium" className="lb-icon-btn sm" aria-label={props.media.muted ? "Unmute" : "Mute"} onClick={() => props.onMute(props.media!.id, !props.media!.muted)}>{props.media.muted ? <VolumeX size={12} /> : <Volume2 size={12} />}</button>
         </div>
@@ -568,6 +760,7 @@ export function Sidebar(props: Props) {
       {/* The foot, like a signed-in browser's corner (2026-12-04, Campton): you (your spaces), home,
           the Lens Store and settings. Downloads appears only while something is downloading or a
           finished file hasn't been looked at yet. */}
+      {props.showFoot === false ? null : (
       <div className="lb-side-foot lb-hfoot">
         <FootBtn label={`You and your space: ${spaceLabel(space?.name)}`} on={props.onProfile ? props.settings === "you" : spaceMenu} onClick={props.onProfile ?? (() => setSpaceMenu((o) => !o))}><CircleUserRound size={17} /></FootBtn>
         <FootBtn label="Start page" on={!!props.atStart} onClick={props.onHome ?? p.onNewTab}><House size={16} />{props.atStart ? <span className="lb-tab-mark is-foot" aria-hidden /> : null}</FootBtn>
@@ -579,7 +772,21 @@ export function Sidebar(props: Props) {
           </FootBtn>
         ) : null}
         {p.onSettings ? <FootBtn label="Browser settings" push on={!!props.settings && props.settings !== "you"} onClick={p.onSettings}><Settings size={16} /></FootBtn> : null}
+        {props.make ? (
+          <span className={p.onSettings ? undefined : "lb-push"}>
+            <CreateFlyout docs={props.make.docs} ai={!!props.ai} onCreate={props.make.onCreate} onOpenDoc={props.make.onOpenDoc} onTalk={props.make.onTalk} initialOpen={props.make.open} />
+          </span>
+        ) : null}
       </div>
+      )}
+      {/* With the foot's buttons off (the default layout), the "+" keeps its own slim row. */}
+      {props.showFoot === false && props.make ? (
+        <div className="lb-side-foot lb-make-row">
+          <span className="lb-push" />
+          <CreateFlyout docs={props.make.docs} ai={!!props.ai} onCreate={props.make.onCreate} onOpenDoc={props.make.onOpenDoc} onTalk={props.make.onTalk} initialOpen={props.make.open} />
+        </div>
+      ) : null}
+      {props.grip}
     </nav>
   );
 }
@@ -602,14 +809,38 @@ export function SiteIcon({ url, title, size = 22 }: { url: string; title?: strin
   );
 }
 
-/** A pinned app or bookmark: its real icon on a plate tinted with the icon's own colour. */
-function Tile({ url, title, label, active, onClick, onAux }: { url: string; title: string; label: string; active?: boolean; onClick(e: React.MouseEvent): void; onAux(): void }) {
+/**
+ * A pinned tab or bookmark: its real icon on a plate tinted with the icon's own colour. A pinned tab
+ * that isn't loaded shows just its icon, so it reads as kept, not open (2026-12-06, Campton). It
+ * carries its tab id, so a right-click gives the tab's menu (Unpin and the rest).
+ */
+function Tile({ url, title, label, active, asleep, tabId, onClick, onAux }: { url: string; title: string; label: string; active?: boolean; asleep?: boolean; tabId?: string; onClick(e: React.MouseEvent): void; onAux(): void }) {
   const tint = useTint(url);
+  // Hovered, an icon-only pin grows to a full tile and nudges its neighbours along (2026-12-06,
+  // Campton); a click opens it. The width changes in one frame and FLIP glides everything there.
+  const btn = useRef<HTMLButtonElement>(null);
+  const flip = useRef<FlipCapture | null>(null);
+  const [wide, setWide] = useState(false);
+  const grow = (on: boolean) => {
+    if (!asleep || on === wide) return;
+    flip.current = captureFlip(btn.current?.parentElement?.children);
+    setWide(on);
+  };
+  useLayoutEffect(() => {
+    flip.current?.play({ mode: (el) => (el === btn.current ? "clip" : "move") });
+    flip.current = null;
+  }, [wide]);
   return (
     <button
       data-weight="medium"
-      className={`lb-htile${active ? " is-active" : ""}`}
-      aria-label={label}
+      ref={btn}
+      onPointerEnter={() => grow(true)}
+      onPointerLeave={() => grow(false)}
+      onFocus={() => grow(true)}
+      onBlur={() => grow(false)}
+      className={`lb-htile${active ? " is-active" : ""}${asleep ? " is-asleep" : ""}${asleep && wide ? " is-open" : ""}`}
+      data-tab-id={tabId}
+      aria-label={asleep ? `${label} (pinned, not loaded)` : label}
       aria-current={active ? "page" : undefined}
       data-tile={url}
       style={tint ? ({ "--lb-tint": tint } as React.CSSProperties) : undefined}

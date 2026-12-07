@@ -85,11 +85,31 @@ pub struct Tab {
     /// The page has unsaved form input or a file chosen for upload: never put it to sleep.
     #[serde(default)]
     pub busy: bool,
+    /// A name the person gave the tab (Rename tab). None shows the page's own title.
+    #[serde(default)]
+    pub custom_title: Option<String>,
+    /// The tab's volume in percent, 0–300 (over 100 boosts quiet pages). 100 leaves the page alone.
+    #[serde(default = "full_volume")]
+    pub volume: u16,
+    /// A pinned tab's own page: closing the tab puts it away to this page (asleep, still pinned)
+    /// instead of removing it, so it comes back every time, like a bookmark. None for unpinned tabs.
+    #[serde(default)]
+    pub pin_url: Option<String>,
+    /// The title that goes with `pin_url`.
+    #[serde(default)]
+    pub pin_title: Option<String>,
 }
 
 fn one() -> f64 {
     1.0
 }
+
+fn full_volume() -> u16 {
+    100
+}
+
+/// The loudest a tab can be boosted, in percent.
+pub const MAX_VOLUME: u16 = 300;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -159,6 +179,141 @@ pub struct Appearance {
     /// The tab row sits above the address bar instead of under it (setup and Make it yours).
     #[serde(default)]
     pub tab_row_above: bool,
+    /// Layout presets and parts (src/browser/layout.ts). Defaults are today's layout.
+    pub layout: LayoutPrefs,
+    /// The new tab page's sections and widgets (src/browser/newTabPrefs.ts).
+    pub newtab: NewTabPrefs,
+    /// Your colours, key style and lines (src/browser/look.ts).
+    pub look: LookPrefs,
+}
+
+/// Lens Browser colours and styles (Make it yours › Colours and style). Mirrors src/browser/look.ts.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct LookPrefs {
+    /// "frame" | "page" | "raised" | "text" | "quiet" | "lines" -> "#rrggbb"
+    pub colors: std::collections::BTreeMap<String, String>,
+    /// "raised" | "flat"
+    pub keys: String,
+    /// "hairline" | "none" | "bold"
+    pub borders: String,
+}
+
+impl Default for LookPrefs {
+    fn default() -> Self {
+        Self { colors: std::collections::BTreeMap::new(), keys: "raised".into(), borders: "hairline".into() }
+    }
+}
+
+pub const LOOK_COLORS: [&str; 6] = ["frame", "page", "raised", "text", "quiet", "lines"];
+
+/// Layout parts (Make it yours › Layout). Mirrors src/browser/layout.ts DEFAULT_LAYOUT.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct LayoutPrefs {
+    /// "lens" | "top" | "side" | "sidebar" | "compact" | "rail" | "custom"
+    pub preset: String,
+    pub address_in_sidebar: bool,
+    pub page_frame: bool,
+    pub frame_gap: u8,
+    pub frame_radius: u8,
+    /// "start" | "end"
+    pub lights: String,
+    pub new_menu: bool,
+    pub show_back: bool,
+    pub show_forward: bool,
+    pub show_reload: bool,
+    pub show_bookmark: bool,
+    pub show_reader: bool,
+    pub show_tiles: bool,
+    pub show_foot: bool,
+    /// The top left of the pane: "you" (your picture, opens the You menu) or "lens" (the Lens mark).
+    pub badge: String,
+    /// The words beside the picture: "space" (default), "name" or "none".
+    pub badge_label: String,
+    /// Pinned tabs with side tabs and a tab row: "row" (icons at the start of the row) or "pane".
+    pub pins: String,
+    pub advanced: bool,
+}
+
+impl Default for LayoutPrefs {
+    fn default() -> Self {
+        Self {
+            preset: "lens".into(),
+            address_in_sidebar: false,
+            page_frame: false,
+            frame_gap: 8,
+            frame_radius: 10,
+            lights: "end".into(),
+            new_menu: false,
+            show_back: true,
+            show_forward: true,
+            show_reload: true,
+            show_bookmark: true,
+            show_reader: true,
+            show_tiles: true,
+            show_foot: false,
+            badge: "you".into(),
+            badge_label: "space".into(),
+            pins: "row".into(),
+            advanced: false,
+        }
+    }
+}
+
+pub const LAYOUT_PRESETS: [&str; 7] = ["lens", "top", "side", "sidebar", "compact", "rail", "custom"];
+pub const FRAME_PX_MAX: u8 = 20;
+
+/// The new tab page (Make it yours › New tab). Mirrors src/browser/newTabPrefs.ts DEFAULT_NEWTAB.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct NewTabPrefs {
+    /// Sections top to bottom; one not listed is hidden.
+    pub order: Vec<String>,
+    pub width: String,
+    pub align: String,
+    pub tiles: u8,
+    pub tile_size: String,
+    pub mark_size: u16,
+    pub clock24: bool,
+    pub clock_seconds: bool,
+    pub clock_date: bool,
+    pub clock_greeting: bool,
+    pub clock_size: String,
+    /// A small clock face beside the time.
+    pub clock_face: bool,
+    /// The weather beside the greeting (from the Dashboard's Weather widget, once added there).
+    pub clock_weather: bool,
+    pub note_tint: String,
+    /// A faint field of stars behind the page that leans with the pointer.
+    pub space: bool,
+    /// The page takes on today's weather (src/browser/newTabPrefs.ts weatherMood).
+    pub weather_look: bool,
+}
+
+pub const NEWTAB_SECTIONS: [&str; 7] = ["mark", "search", "used", "closed", "clock", "note", "widgets"];
+
+impl Default for NewTabPrefs {
+    fn default() -> Self {
+        Self {
+            order: NEWTAB_SECTIONS.iter().map(|s| s.to_string()).collect(),
+            width: "medium".into(),
+            align: "top".into(),
+            tiles: 8,
+            tile_size: "medium".into(),
+            mark_size: 160,
+            clock24: false,
+            clock_seconds: false,
+            clock_date: true,
+            clock_greeting: true,
+            clock_size: "medium".into(),
+            clock_face: true,
+            clock_weather: true,
+            note_tint: "plain".into(),
+            space: true,
+            weather_look: true,
+        }
+    }
 }
 
 impl Default for Appearance {
@@ -182,6 +337,9 @@ impl Default for Appearance {
             newtab_hidden: Vec::new(),
             tab_row: true,
             tab_row_above: false,
+            layout: LayoutPrefs::default(),
+            newtab: NewTabPrefs::default(),
+            look: LookPrefs::default(),
         }
     }
 }
@@ -193,7 +351,7 @@ pub const NEWTAB_HIDDEN_CAP: usize = 64;
 pub const FRAMES: [&str; 2] = ["unified", "windows"];
 
 /// New-tab backdrops (src/browser/themes.ts BACKDROPS; a test keeps the two lists equal).
-pub const BACKDROPS: [&str; 9] = ["none", "halo", "aurora", "dusk", "ocean", "forest", "ember", "spectrum", "grid"];
+pub const BACKDROPS: [&str; 12] = ["none", "halo", "aurora", "dusk", "ocean", "forest", "ember", "spectrum", "grid", "drift", "tide", "glow"];
 
 pub const READER_SIZE_MIN: u8 = 14;
 pub const READER_SIZE_MAX: u8 = 26;
@@ -486,7 +644,8 @@ pub struct BrowserState {
     pub splits: Vec<Split>,
 }
 
-/// Two tabs side by side. `left` takes `ratio` of the width.
+/// Tabs side by side: two, or up to four on one page (2026-12-06, Campton). `left` takes `ratio`
+/// of the width; `more` holds the third and fourth tabs (see `split_tiles`).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Split {
@@ -494,6 +653,23 @@ pub struct Split {
     pub right: String,
     #[serde(default = "half")]
     pub ratio: f64,
+    #[serde(default)]
+    pub more: Vec<String>,
+}
+
+/// The most tabs one split shows.
+pub const SPLIT_MAX_TABS: usize = 4;
+
+impl Split {
+    /// Every tab in the split, in reading order: left, right, then the extras.
+    pub fn members(&self) -> Vec<&String> {
+        let mut v = vec![&self.left, &self.right];
+        v.extend(self.more.iter());
+        v
+    }
+    pub fn has(&self, tab: &str) -> bool {
+        self.left == tab || self.right == tab || self.more.iter().any(|m| m == tab)
+    }
 }
 
 fn half() -> f64 {
@@ -508,6 +684,31 @@ pub const SPLIT_GAP: f64 = 6.0;
 /// Where the two pages of a split go inside the content rectangle `(x, y, w, h)`.
 /// Edges are rounded to whole logical pixels so the two pages never overlap or leave a seam
 /// wider than the gap at any DPI.
+/// Where `n` tabs (2–4) of a split go: two side by side; three with the first on the left and two
+/// stacked on the right; four in a grid (left column: first and third, right column: second and
+/// fourth). The column edge follows `ratio`, rows split evenly, with the same gap everywhere.
+pub fn split_tiles(x: f64, y: f64, w: f64, h: f64, ratio: f64, n: usize) -> Vec<(f64, f64, f64, f64)> {
+    let (l, r) = split_rects(x, y, w, h, ratio);
+    let stack = |(cx, cy, cw, ch): (f64, f64, f64, f64)| {
+        let th = ((ch - SPLIT_GAP).max(2.0) / 2.0).round().max(1.0);
+        let by = (cy + th + SPLIT_GAP).round();
+        ((cx, cy, cw, th), (cx, by, cw, (cy + ch - by).max(1.0)))
+    };
+    match n {
+        0 | 1 => vec![(x, y, w.max(1.0), h.max(1.0))],
+        2 => vec![l, r],
+        3 => {
+            let (rt, rb) = stack(r);
+            vec![l, rt, rb]
+        }
+        _ => {
+            let (lt, lb) = stack(l);
+            let (rt, rb) = stack(r);
+            vec![lt, rt, lb, rb]
+        }
+    }
+}
+
 pub fn split_rects(x: f64, y: f64, w: f64, h: f64, ratio: f64) -> ((f64, f64, f64, f64), (f64, f64, f64, f64)) {
     let ratio = if ratio.is_finite() { ratio.clamp(SPLIT_MIN, SPLIT_MAX) } else { 0.5 };
     let usable = (w - SPLIT_GAP).max(2.0);
@@ -705,10 +906,10 @@ pub fn urlencode(s: &str) -> String {
     out
 }
 
-/// Only http(s) pages are ever loaded in a tab.
+/// Only http(s) pages are ever loaded in a tab, and never Lens's own app, files or IPC.
 pub fn is_web_url(url: &str) -> bool {
     let l = url.trim().to_ascii_lowercase();
-    (l.starts_with("https://") || l.starts_with("http://")) && url.len() <= MAX_URL
+    (l.starts_with("https://") || l.starts_with("http://")) && url.len() <= MAX_URL && !super::filter::is_lens_internal(url)
 }
 
 /// While a page loads, the engine reports its address as the title. That is not a title.
@@ -821,6 +1022,97 @@ impl BrowserState {
         }
     }
 
+    /// Rename tab: a name of the person's own, or None (an empty name) to show the page's title.
+    pub fn rename_tab(&mut self, id: &str, name: Option<&str>) -> Result<(), String> {
+        let t = self.tab_mut(id).ok_or("Unknown tab.")?;
+        t.custom_title = name.map(str::trim).filter(|n| !n.is_empty()).map(|n| clip(n, MAX_TITLE));
+        Ok(())
+    }
+
+    /// Sets a tab's volume (kept to 0–300 %) and returns what was kept.
+    pub fn set_volume(&mut self, id: &str, volume: u16) -> Result<u16, String> {
+        let t = self.tab_mut(id).ok_or("Unknown tab.")?;
+        t.volume = volume.min(MAX_VOLUME);
+        Ok(t.volume)
+    }
+
+    /// Moves tabs to another space, at its end and out of any folder. A space has its own
+    /// sign-ins, so each moved tab sleeps and wakes in its new space. Returns the moved ids.
+    pub fn move_to_space(&mut self, ids: &[String], space: &str) -> Result<Vec<String>, String> {
+        if !self.spaces.iter().any(|s| s.id == space) {
+            return Err("Unknown space.".into());
+        }
+        let mut moved = vec![];
+        for id in ids {
+            let Some(t) = self.tab(id) else { continue };
+            if t.space_id == space {
+                continue;
+            }
+            let from = t.space_id.clone();
+            self.leave_split(id);
+            let order = self.tabs.iter().filter(|t| t.space_id == space).map(|t| t.order).max().unwrap_or(-1) + 1;
+            if let Some(t) = self.tab_mut(id) {
+                t.space_id = space.to_string();
+                t.folder_id = None;
+                t.order = order;
+                t.life = TabLife::Sleeping;
+                t.audible = false;
+            }
+            if self.active_tab.as_deref() == Some(id.as_str()) {
+                self.active_tab = self.most_recent_in(&from);
+            }
+            moved.push(id.clone());
+        }
+        Ok(moved)
+    }
+
+    /// "Save as a folder and close": a new, collapsed folder in `space` holds `ids`, archived.
+    /// Pinned tabs are unpinned so they go in too. Returns the folder's id and how many were saved.
+    pub fn save_as_folder(&mut self, space: &str, name: &str, ids: &[String], now: u64) -> Result<(String, usize), String> {
+        let take: Vec<String> = ids.iter().filter(|id| self.tab(id).is_some_and(|t| t.space_id == space && t.archived_ms.is_none())).cloned().collect();
+        if take.is_empty() {
+            return Err("No tabs to save.".into());
+        }
+        let name = if name.trim().is_empty() { "Saved tabs" } else { name };
+        let folder = self.add_folder(space, name)?;
+        if let Some(f) = self.folders.iter_mut().find(|f| f.id == folder) {
+            f.collapsed = true;
+        }
+        for t in self.tabs.iter_mut().filter(|t| take.contains(&t.id)) {
+            t.folder_id = Some(folder.clone());
+            t.pinned = false;
+            // Never-opened tabs (imports) count as opened, so `repair` keeps them saved.
+            t.last_active_ms = t.last_active_ms.max(1);
+        }
+        let n = self.archive(&take, now);
+        if self.active_tab.as_ref().is_some_and(|a| take.contains(a)) {
+            self.active_tab = self.most_recent_in(space);
+        }
+        Ok((folder, n))
+    }
+
+    /// Brings a saved folder's tabs back into the pane, asleep (nothing loads until opened).
+    pub fn reopen_folder(&mut self, id: &str) -> usize {
+        let mut n = 0;
+        for t in self.tabs.iter_mut().filter(|t| t.folder_id.as_deref() == Some(id) && t.archived_ms.is_some()) {
+            t.archived_ms = None;
+            t.life = TabLife::Sleeping;
+            n += 1;
+        }
+        if n > 0 {
+            if let Some(f) = self.folders.iter_mut().find(|f| f.id == id) {
+                f.collapsed = false;
+            }
+        }
+        n
+    }
+
+    /// Bookmarks each tab's page (skipping ones already bookmarked). Returns how many were added.
+    pub fn bookmark_tabs(&mut self, ids: &[String], now: u64) -> usize {
+        let pages: Vec<(String, String)> = ids.iter().filter_map(|id| self.tab(id)).map(|t| (t.url.clone(), t.custom_title.clone().unwrap_or_else(|| t.title.clone()))).collect();
+        pages.iter().filter(|(url, title)| self.add_bookmark(url, title, None, now)).count()
+    }
+
     pub fn tab(&self, id: &str) -> Option<&Tab> {
         self.tabs.iter().find(|t| t.id == id)
     }
@@ -865,6 +1157,10 @@ impl BrowserState {
             badge: None,
             archived_ms: None,
             busy: false,
+            custom_title: None,
+            pin_url: None,
+            pin_title: None,
+            volume: 100,
         });
         self.active_space = space;
         self.active_tab = Some(id.clone());
@@ -939,13 +1235,59 @@ impl BrowserState {
     /// Closes a tab; returns the tab that should become active (most recently used in the space).
     pub fn close_tab(&mut self, id: &str) -> Option<String> {
         let Some(tab) = self.tab(id).cloned() else { return self.active_tab.clone() };
+        // A pinned tab is put away, not removed: it stays in its place, asleep, back on its own page.
+        if tab.pinned {
+            return self.put_away(id);
+        }
         // Closing one side of a split leaves the other side open, and it takes over.
         let partner = self.split_partner(id);
-        self.unsplit(id);
+        self.leave_split(id);
         self.tabs.retain(|t| t.id != id);
         self.remember_closed(tab.clone(), 0);
         if self.active_tab.as_deref() == Some(id) {
             self.active_tab = partner.filter(|p| self.tab(p).is_some()).or_else(|| self.most_recent_in(&tab.space_id));
+        }
+        self.active_tab.clone()
+    }
+
+    /// Pins or unpins a tab. Pinning remembers the page it is on as the tab's own page.
+    pub fn set_pinned(&mut self, id: &str, on: bool) -> Result<(), String> {
+        let t = self.tab_mut(id).ok_or("Unknown tab.")?;
+        t.pinned = on;
+        if on {
+            if t.pin_url.is_none() {
+                t.pin_url = Some(t.url.clone());
+                t.pin_title = Some(t.title.clone());
+            }
+        } else {
+            t.pin_url = None;
+            t.pin_title = None;
+        }
+        Ok(())
+    }
+
+    /// A pinned tab closed: asleep, back on its own page, still pinned. The open tab moves on to
+    /// the most recent other tab in its space. Returns the open tab.
+    pub fn put_away(&mut self, id: &str) -> Option<String> {
+        let partner = self.split_partner(id);
+        self.leave_split(id);
+        let Some(t) = self.tab_mut(id) else { return self.active_tab.clone() };
+        let space = t.space_id.clone();
+        t.life = TabLife::Sleeping;
+        t.badge = None;
+        t.busy = false;
+        t.audible = false;
+        if let Some(u) = t.pin_url.clone() {
+            if u != t.url {
+                t.url = u;
+                t.title = t.pin_title.clone().unwrap_or_default();
+                t.scroll_y = 0.0;
+            }
+        }
+        if self.active_tab.as_deref() == Some(id) {
+            self.active_tab = partner.filter(|p| self.tab(p).is_some()).or_else(|| {
+                self.tabs.iter().filter(|x| x.space_id == space && x.archived_ms.is_none() && x.id != id).max_by_key(|x| x.last_active_ms).map(|x| x.id.clone())
+            });
         }
         self.active_tab.clone()
     }
@@ -1145,12 +1487,12 @@ impl BrowserState {
         let s = &self.settings;
         let active = self.active_tab.as_deref();
         // The other side of the active split is on screen too.
-        let beside = active.and_then(|a| self.split_partner(a));
+        let beside: Vec<String> = active.map(|a| self.split_mates(a)).unwrap_or_default();
         let idle_ms = u64::from(s.sleep_after_min) * 60_000;
         let mut live: Vec<&Tab> = self
             .tabs
             .iter()
-            .filter(|t| t.life == TabLife::Live && Some(t.id.as_str()) != active && Some(&t.id) != beside.as_ref() && !(t.audible && !t.muted) && !t.busy)
+            .filter(|t| t.life == TabLife::Live && Some(t.id.as_str()) != active && !beside.contains(&t.id) && !(t.audible && !t.muted) && !t.busy)
             .collect();
         live.sort_by_key(|t| std::cmp::Reverse(t.last_active_ms));
         let mut out: Vec<String> = vec![];
@@ -1207,6 +1549,10 @@ impl BrowserState {
             badge: None,
             archived_ms: None,
             busy: false,
+            custom_title: None,
+            pin_url: pinned.then(|| url.to_string()),
+            pin_title: pinned.then(|| clip(title, MAX_TITLE)),
+            volume: 100,
         });
         Some(id)
     }
@@ -1274,12 +1620,54 @@ impl BrowserState {
 
     /// The split a tab is part of.
     pub fn split_of(&self, tab: &str) -> Option<&Split> {
-        self.splits.iter().find(|s| s.left == tab || s.right == tab)
+        self.splits.iter().find(|s| s.has(tab))
     }
 
-    /// The other tab of a split.
+    /// Another tab of a split (the first one that isn't `tab`).
     pub fn split_partner(&self, tab: &str) -> Option<String> {
-        self.split_of(tab).map(|s| if s.left == tab { s.right.clone() } else { s.left.clone() })
+        self.split_mates(tab).into_iter().next()
+    }
+
+    /// Every other tab on screen with `tab` in its split.
+    pub fn split_mates(&self, tab: &str) -> Vec<String> {
+        self.split_of(tab).map(|s| s.members().into_iter().filter(|m| *m != tab).cloned().collect()).unwrap_or_default()
+    }
+
+    /// Adds `other` to the split `tab` is in (or makes a two-tab split), up to four tabs on one page.
+    pub fn split_add(&mut self, tab: &str, other: &str) -> Result<(), String> {
+        let Some(i) = self.splits.iter().position(|s| s.has(tab)) else { return self.split_with(tab, other) };
+        if self.splits[i].has(other) {
+            return Ok(());
+        }
+        if self.splits[i].members().len() >= SPLIT_MAX_TABS {
+            return Err(format!("A split shows up to {SPLIT_MAX_TABS} tabs."));
+        }
+        let (Some(a), Some(b)) = (self.tab(tab), self.tab(other)) else { return Err("That tab is closed.".into()) };
+        if a.space_id != b.space_id {
+            return Err("Both tabs need to be in the same space.".into());
+        }
+        if b.archived_ms.is_some() {
+            return Err("That tab is archived.".into());
+        }
+        self.leave_split(other);
+        let i = self.splits.iter().position(|s| s.has(tab)).ok_or("That split closed.")?;
+        self.splits[i].more.push(other.to_string());
+        Ok(())
+    }
+
+    /// Takes one tab out of its split; the rest stay together while two or more are left.
+    pub fn leave_split(&mut self, tab: &str) -> bool {
+        let Some(i) = self.splits.iter().position(|s| s.has(tab)) else { return false };
+        let sp = &mut self.splits[i];
+        let rest: Vec<String> = sp.members().into_iter().filter(|m| *m != tab).cloned().collect();
+        if rest.len() < 2 {
+            self.splits.remove(i);
+        } else {
+            sp.left = rest[0].clone();
+            sp.right = rest[1].clone();
+            sp.more = rest[2..].to_vec();
+        }
+        true
     }
 
     /// Puts `right` beside `left`. Both must be open tabs in the same space; either one leaves
@@ -1295,19 +1683,21 @@ impl BrowserState {
         if a.archived_ms.is_some() || b.archived_ms.is_some() {
             return Err("That tab is archived.".into());
         }
-        self.splits.retain(|s| s.left != left && s.right != left && s.left != right && s.right != right);
-        self.splits.push(Split { left: left.into(), right: right.into(), ratio: 0.5 });
+        self.leave_split(left);
+        self.leave_split(right);
+        self.splits.push(Split { left: left.into(), right: right.into(), ratio: 0.5, more: vec![] });
         Ok(())
     }
 
+    /// Closes the whole split `tab` is in.
     pub fn unsplit(&mut self, tab: &str) -> bool {
         let n = self.splits.len();
-        self.splits.retain(|s| s.left != tab && s.right != tab);
+        self.splits.retain(|s| !s.has(tab));
         n != self.splits.len()
     }
 
     pub fn swap_split(&mut self, tab: &str) -> bool {
-        match self.splits.iter_mut().find(|s| s.left == tab || s.right == tab) {
+        match self.splits.iter_mut().find(|s| s.has(tab)) {
             Some(s) => {
                 std::mem::swap(&mut s.left, &mut s.right);
                 s.ratio = 1.0 - s.ratio;
@@ -1318,7 +1708,7 @@ impl BrowserState {
     }
 
     pub fn set_split_ratio(&mut self, tab: &str, ratio: f64) -> Option<f64> {
-        let s = self.splits.iter_mut().find(|s| s.left == tab || s.right == tab)?;
+        let s = self.splits.iter_mut().find(|s| s.has(tab))?;
         s.ratio = if ratio.is_finite() { ratio.clamp(SPLIT_MIN, SPLIT_MAX) } else { 0.5 };
         Some(s.ratio)
     }
@@ -1328,11 +1718,25 @@ impl BrowserState {
         let mut seen: std::collections::HashSet<String> = Default::default();
         let tabs = &self.tabs;
         let ok = |id: &str| tabs.iter().find(|t| t.id == id && t.archived_ms.is_none()).map(|t| t.space_id.clone());
+        for s in self.splits.iter_mut() {
+            // Extras must be real, in the split's space, not repeated, and at most two.
+            let space = ok(&s.left);
+            let (l, r) = (s.left.clone(), s.right.clone());
+            let mut keep: Vec<String> = vec![];
+            for m in s.more.drain(..) {
+                if m != l && m != r && !keep.contains(&m) && space.is_some() && ok(&m) == space {
+                    keep.push(m);
+                }
+            }
+            keep.truncate(SPLIT_MAX_TABS - 2);
+            s.more = keep;
+        }
         self.splits.retain(|s| {
-            let fine = s.left != s.right && matches!((ok(&s.left), ok(&s.right)), (Some(a), Some(b)) if a == b) && !seen.contains(&s.left) && !seen.contains(&s.right);
+            let fine = s.left != s.right && matches!((ok(&s.left), ok(&s.right)), (Some(a), Some(b)) if a == b) && s.members().iter().all(|m| !seen.contains(*m));
             if fine {
-                seen.insert(s.left.clone());
-                seen.insert(s.right.clone());
+                for m in s.members() {
+                    seen.insert(m.clone());
+                }
             }
             fine
         });
@@ -1388,6 +1792,15 @@ impl BrowserState {
             t.badge = None;
             if !(0.25..=5.0).contains(&t.zoom) {
                 t.zoom = 1.0;
+            }
+            t.volume = t.volume.min(MAX_VOLUME);
+            // Pinned tabs saved before pins had a page of their own get the one they're on.
+            if t.pinned && t.pin_url.as_deref().is_none_or(|u| !is_web_url(u)) {
+                t.pin_url = Some(t.url.clone());
+                t.pin_title = Some(t.title.clone());
+            } else if !t.pinned {
+                t.pin_url = None;
+                t.pin_title = None;
             }
         }
         if !spaces.contains(&self.active_space) {
@@ -1501,6 +1914,54 @@ impl BrowserState {
         }
         if !["time", "site", "none"].contains(&sb.group.as_str()) {
             sb.group = sd.group;
+        }
+        let ly = &mut a.layout;
+        let lyd = LayoutPrefs::default();
+        if !LAYOUT_PRESETS.contains(&ly.preset.as_str()) {
+            ly.preset = lyd.preset;
+        }
+        if !["start", "end"].contains(&ly.lights.as_str()) {
+            ly.lights = lyd.lights;
+        }
+        if !["you", "lens"].contains(&ly.badge.as_str()) {
+            ly.badge = lyd.badge;
+        }
+        if !["space", "name", "none"].contains(&ly.badge_label.as_str()) {
+            ly.badge_label = lyd.badge_label;
+        }
+        if ly.pins != "row" && ly.pins != "pane" {
+            ly.pins = lyd.pins;
+        }
+        ly.frame_gap = ly.frame_gap.min(FRAME_PX_MAX);
+        ly.frame_radius = ly.frame_radius.min(FRAME_PX_MAX);
+        let nt = &mut a.newtab;
+        let ntd = NewTabPrefs::default();
+        let mut seen_sec = std::collections::HashSet::new();
+        nt.order.retain(|x| NEWTAB_SECTIONS.contains(&x.as_str()) && seen_sec.insert(x.clone()));
+        if !["narrow", "medium", "wide"].contains(&nt.width.as_str()) {
+            nt.width = ntd.width;
+        }
+        if !["center", "top"].contains(&nt.align.as_str()) {
+            nt.align = ntd.align;
+        }
+        nt.tiles = nt.tiles.clamp(4, 16);
+        nt.mark_size = nt.mark_size.clamp(48, 220);
+        if !["small", "medium", "large"].contains(&nt.tile_size.as_str()) {
+            nt.tile_size = ntd.tile_size;
+        }
+        if !["small", "medium", "large"].contains(&nt.clock_size.as_str()) {
+            nt.clock_size = ntd.clock_size.clone();
+        }
+        if !["plain", "yellow", "green", "blue", "pink", "violet"].contains(&nt.note_tint.as_str()) {
+            nt.note_tint = ntd.note_tint;
+        }
+        let lk = &mut a.look;
+        lk.colors.retain(|k, v| LOOK_COLORS.contains(&k.as_str()) && valid_hex(v));
+        if !["raised", "flat"].contains(&lk.keys.as_str()) {
+            lk.keys = "raised".into();
+        }
+        if !["hairline", "none", "bold"].contains(&lk.borders.as_str()) {
+            lk.borders = "hairline".into();
         }
         let rd = &mut a.reader;
         let rdd = ReaderPrefs::default();

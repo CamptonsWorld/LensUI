@@ -2,6 +2,7 @@
 // artwork-tinted stage (big cover, Play and Shuffle, then lyrics or a song list) with the player bar
 // floating at its foot, and a right column (Now Playing, then Playing Next or Played before).
 // Works with any app that publishes a Windows media session. docs/MUSIC.md.
+import { PaneGrip, usePaneWidth } from "../ui/PaneGrip";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { TrafficLights } from "../components/TrafficLights";
 import { invoke } from "@tauri-apps/api/core";
@@ -246,7 +247,13 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
   // The tint feeds the accent tokens (switches, selected chips, fills, focus rings) at the theme's
   // strength, so they are contrast-checked on the hero like the rest of Lens's controls.
   const accentVars = useScopedAccent(tintLook(tint, heroBgs, "dark"), tintInk(tint));
+  // The library and the queue can be sized by dragging their edges (kept on this PC).
+  const [sideW, sideGrip] = usePaneWidth("music-rail", 142, { min: 128, max: 300 });
+    const queueDefault = 259;
+  const [queueW, queueGrip] = usePaneWidth("music-queue", queueDefault, { min: 220, max: 460 });
   const rootStyle = {
+    ...(sideW !== 142 ? { ["--lm-side-w" as string]: `${sideW}px` } : {}),
+    ...(queueW !== queueDefault ? { ["--lm-queue-w" as string]: `${queueW}px` } : {}),
     ["--lm-hero" as string]: hero,
     ["--lens-accent" as string]: tint.accent,
     ["--lm-on-accent" as string]: tint.onAccent,
@@ -370,6 +377,7 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
         <Rail now={now} view={view} onView={pickView} query={query} onQuery={search} likes={likes.length} plays={(history ?? []).filter((h, i) => !(i === 0 && h.title === now.title)).length}
           playlists={caps.library ? playlists : []} />
       )}
+      {mode !== "compact" && showRail && <PaneGrip {...sideGrip} label="Sidebar width" className="lm-grip-side" />}
 
       <main className="lm-main" onClick={(e) => menu && !(e.target as HTMLElement).closest(".lm-menu-wrap") && setMenu(null)}>
         <div className="lm-stage-bg" aria-hidden>
@@ -455,6 +463,7 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
           liked={heart} onLike={like} onImmersive={openImmersive} />
       </main>
 
+      {showQueue && mode !== "compact" && <PaneGrip {...queueGrip} edge="left" label="Queue width" className="lm-grip-queue" />}
       {showQueue && mode !== "compact" && (
         <QueuePanel now={now} art={art} position={position} queue={queue} history={history} connected={caps.queue} likes={view === "history" ? likes : null}
           sleepOpen={sleepOpen} setSleepOpen={setSleepOpen} />

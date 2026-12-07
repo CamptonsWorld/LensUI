@@ -43,6 +43,7 @@ import { RemotePill } from "../music/RemotePill";
 import { MobilePill } from "../mobile/MobilePill";
 import "./TopBarSurface.css";
 import { haloAllowed, useTopbarClickThrough } from "../topbar/clickThrough";
+import { MEDIA_SAFETY_ASK_MS, sameTopMedia } from "../topbar/media";
 import { hoverOpenHandlers } from "../topbar/hoverOpen";
 import { oops } from "../ui/oops";
 import { dockEdgeClasses, dockFinishClasses } from "../dock/finishes";
@@ -112,30 +113,37 @@ export const TopBarSurface: React.FC = () => {
     flip?.play({ mode: (el) => (el.classList.contains("topbar-search-well") ? "clip" : "move") });
   }, [searchOpen]);
 
-  // With Lens Music on, its mini player replaces the older media controls (docs/MUSIC.md §3),
-  // and the 2-second media poll stops.
+  // With Lens Music on, its mini player replaces the older media controls (docs/MUSIC.md §3).
   const showTopMedia = (config?.topBar?.showMediaControls ?? true) && musicMini === "hidden";
 
+  // The media thread pushes each change (lens://media-now); a slow ask is only the safety net.
   useEffect(() => {
     if (!showTopMedia) {
       setMedia(null);
       return;
     }
     let alive = true;
-    const pollMedia = () => {
+    const take = (m: MediaNowPlaying | null | undefined) => {
+      if (!alive || !m) return;
+      const next = m.hasSession ? m : null;
+      setMedia((cur) => (sameTopMedia(cur, next) ? cur : next));
+    };
+    const ask = () => {
       if (document.hidden) return;
       invoke<MediaNowPlaying>("get_media_now_playing_cmd")
-        .then((m) => {
-          if (alive) setMedia(m.hasSession ? m : null);
-        })
-        // A poll: the next one asks again.
+        .then(take)
+        // The next push or ask tries again.
         .catch(quiet);
     };
-    pollMedia();
-    const mt = window.setInterval(pollMedia, 2000);
+    const unlistenMedia = listen<MediaNowPlaying>("lens://media-now", (e) => take(e.payload));
+    ask();
+    const mt = window.setInterval(ask, MEDIA_SAFETY_ASK_MS);
+    document.addEventListener("visibilitychange", ask);
     return () => {
       alive = false;
       window.clearInterval(mt);
+      document.removeEventListener("visibilitychange", ask);
+      unlistenMedia.then((fn) => fn()).catch(quiet);
     };
   }, [showTopMedia]);
 
@@ -176,7 +184,7 @@ export const TopBarSurface: React.FC = () => {
     <div className={`topbar-wrapper ${!visible ? "is-hidden" : ""} ${isFloating ? "is-floating" : ""}`}>
       <header ref={barRef} data-guide-id="topbar" className={`topbar ${searchOpen ? "is-search-expanded" : ""} ${dockFinishClasses(config.dock?.finish)} ${dockEdgeClasses(config.dock?.edge)}`} style={{ height: barHeight }}>
       <div className="topbar-left">
-        {/* The Lens orb: click for your Dashboard, right-click for the Lens menu (docs/plans/lens-menu.md). */}
+        {/* The Lens orb: click for Lens Browser (or Home), right-click for the Lens menu (docs/plans/lens-menu.md). */}
         <LensOrbButton />
         <button
           type="button"
@@ -282,6 +290,12 @@ export const TopBarSurface: React.FC = () => {
                 onClick={() => {
                   setMedia((prev) => (prev ? { ...prev, isPlaying: !prev.isPlaying } : prev));
                   invoke("media_control_cmd", { action: "play_pause" }).catch(logFail("Top Bar", "play or pause"));
+                  // The push brings the real state; this ask covers a player that ignored the press.
+                  window.setTimeout(() => {
+                    invoke<MediaNowPlaying>("get_media_now_playing_cmd")
+                      .then((m) => setMedia(m.hasSession ? m : null))
+                      .catch(quiet);
+                  }, 1200);
                 }}
               >
                 {media.isPlaying ? (

@@ -198,5 +198,45 @@
     "mp4": 43489,
     "gif": 364205,
     "poster": 3644
+  },
+  {
+    "id": "dock-tour",
+    "title": "Every Dock style, finish and rim: 8 styles, 24 finishes, 5 rims",
+    "gallery": "showcase",
+    "kind": "reel",
+    "seconds": 42.9,
+    "mp4": 1650017,
+    "gif": 7490596,
+    "poster": 7280
+  },
+  {
+    "id": "browser-tour",
+    "title": "Lens Browser: six layouts, tab styles and your colours",
+    "gallery": "showcase",
+    "kind": "reel",
+    "seconds": 16.9,
+    "mp4": 1244168,
+    "gif": 7133106,
+    "poster": 25306
+  },
+  {
+    "id": "browser-looks",
+    "title": "Lens Browser: new tab, themes, a moving backdrop and the built-in tools",
+    "gallery": "showcase",
+    "kind": "reel",
+    "seconds": 13.3,
+    "mp4": 1101830,
+    "gif": 6659434,
+    "poster": 23882
+  },
+  {
+    "id": "pointer-tour",
+    "title": "All six pointer families, light and dark",
+    "gallery": "showcase",
+    "kind": "reel",
+    "seconds": 7.8,
+    "mp4": 313239,
+    "gif": 1449230,
+    "poster": 12838
   }
 ]

@@ -4,7 +4,7 @@ import React, { Suspense, useLayoutEffect, useMemo, useRef } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { WIDGETS_CHANGED, type WidgetStore } from "../widgets/api";
 import { quiet } from "./oops";
-import { CloudOff, Download, Eye, History as HistoryIcon, Minus, Plus, RotateCw, Search, ShieldAlert, Sparkles, TriangleAlert, Undo2, X } from "lucide-react";
+import { AudioLines, CloudOff, Download, Eye, History as HistoryIcon, Minus, Plus, RotateCw, Search, ShieldAlert, Sparkles, TriangleAlert, Undo2, X } from "lucide-react";
 import { glideIn } from "../ui/motion";
 import type { Bookmark, HistoryEntry, ReaderPrefs, Tab } from "./api";
 import { READER_SIZE, clampReader, parseReadable, readerWorthIt, readingLabel, stepSize, type Inline } from "./reader";
@@ -16,6 +16,9 @@ import "./newTab.css";
 import { Avatar, SiteIcon } from "./Sidebar";
 import { LensLogo } from "./LensLogo";
 import { backdropCss } from "./themes";
+import { newTabOf, weatherMood, type NewTabPrefs, type SectionId } from "./newTabPrefs";
+import { ClockWidget, NoteWidget, useTabWeather, type TabWeather } from "./NewTabWidgets";
+import { SpaceField } from "./SpaceField";
 
 interface StartProps {
   history: HistoryEntry[];
@@ -38,6 +41,14 @@ interface StartProps {
   onUnhideAll?(): void;
   /** The search box (SearchBox.tsx, the address bar's brain). Without it, a plain box. */
   searchBox?: React.ReactNode;
+  /** Sections, order and looks (Appearance.newtab, newTabPrefs.ts). Missing = the usual page. */
+  prefs?: NewTabPrefs;
+  /** A fixed note for screenshots and tests. */
+  noteSeed?: string;
+  /** Parity: the weather the clock shows. */
+  weatherSeed?: TabWeather | null;
+  /** The Customise key and its sheet (NewTabLook.tsx), pinned to the bottom right. */
+  customise?: React.ReactNode;
 }
 
 // The Dashboard's Widgets lane, loaded only when a new-tab page shows it.
@@ -71,25 +82,35 @@ export function LensBrand({ title = "Lens Browser", size = 104, wordmark = false
   );
 }
 
-/** The new-tab page, one calm dashboard: the mark, the search, the sites you use most (visits and
- *  bookmarks in one row), the Dashboard's widgets, and a quiet way back to what you just closed. */
+/** The new-tab page, one calm dashboard: the mark, the search, a clock and a note, the sites you use
+ *  most (visits and bookmarks in one row), a quiet way back to what you just closed, and the
+ *  Dashboard's widgets. Every section can be hidden or moved (Appearance.newtab). */
 export function StartPage(p: StartProps) {
-  const sites = mostUsed(p.history, p.bookmarks, p.hidden ?? [], 8);
+  const n = p.prefs ?? newTabOf({ newtabWidgets: p.widgets });
+  // One weather read for the page: its sky and the clock share it.
+  const weather = useTabWeather(n.weatherLook || (n.clockWeather && n.order.includes("clock")), p.weatherSeed);
+  const now = new Date(p.now ?? Date.now());
+  const mood = n.weatherLook && weather ? weatherMood(weather.code, now.getHours()) : undefined;
+  const sites = mostUsed(p.history, p.bookmarks, p.hidden ?? [], n.tiles);
   const hiddenCount = p.hidden?.length ?? 0;
   const closed = [...p.closed].reverse().slice(0, 3);
   const empty = sites.length === 0;
   const showHidden = hiddenCount > 0 && p.onUnhideAll ? (
     <button data-weight="light" className="lb-chip" onClick={p.onUnhideAll}><Eye size={12} /> Show {hiddenCount} hidden</button>
   ) : null;
-  return (
-    <div className="lb-start lb-newtab lb-glow" role="region" aria-label="New tab" style={{ "--lb-backdrop": backdropCss(p.backdrop) } as React.CSSProperties} data-backdrop={p.backdrop ?? "halo"}>
-      <div className="lb-newtab-col">
-        <header className="lb-newtab-hero">
-          <LensBrand size={160} />
-          {p.searchBox ?? <NewTabSearch onGo={p.onGo} />}
-        </header>
-
-        {empty ? (
+  const order = p.widgets === false ? n.order.filter((x) => x !== "widgets") : n.order;
+  const part = (id: SectionId): React.ReactNode => {
+    switch (id) {
+      case "mark":
+        return <LensBrand size={160} />;
+      case "search":
+        return p.searchBox ?? <NewTabSearch onGo={p.onGo} />;
+      case "clock":
+        return <ClockWidget prefs={n} now={p.now} weather={n.clockWeather ? weather : null} />;
+      case "note":
+        return <NoteWidget prefs={n} seed={p.noteSeed} />;
+      case "used":
+        return empty ? (
           <div className="lb-newtab-empty">
             <p>Your most used sites will gather here as you browse.</p>
             <div className="lb-newtab-empty-actions">
@@ -98,7 +119,7 @@ export function StartPage(p: StartProps) {
             </div>
           </div>
         ) : (
-          <section aria-label="Most used" className="lb-newtab-used">
+          <section aria-label="Most used" className={`lb-newtab-used is-${n.tileSize}`}>
             <div className="lb-head">
               <span>Most used</span>
               <span className="lb-head-right lb-newtab-head-tools">
@@ -110,7 +131,7 @@ export function StartPage(p: StartProps) {
               {sites.map((s) => (
                 <li key={s.key} className="lb-tile-wrap">
                   <button data-weight="heavy" className="lb-tile" onClick={() => p.onGo(s.url)} aria-label={s.visits ? `${s.name}, visited ${s.visits} times` : s.name}>
-                    <SiteIcon url={s.url} title={s.name} size={26} />
+                    <SiteIcon url={s.url} title={s.name} size={n.tileSize === "small" ? 20 : n.tileSize === "large" ? 32 : 26} />
                     <span className="lb-tile-name">{s.name}</span>
                   </button>
                   {p.onHide ? (
@@ -122,9 +143,9 @@ export function StartPage(p: StartProps) {
               ))}
             </ul>
           </section>
-        )}
-
-        {closed.length ? (
+        );
+      case "closed":
+        return closed.length ? (
           <div className="lb-newtab-reopen" role="group" aria-label="Recently closed">
             <button data-weight="light" className="lb-chip lb-reopen-last" onClick={p.onReopen}>
               <Undo2 size={12} /> Reopen <span className="lb-reopen-title">{closed[0].tab.title || hostOf(closed[0].tab.url)}</span>
@@ -136,17 +157,51 @@ export function StartPage(p: StartProps) {
               </button>
             ))}
           </div>
-        ) : null}
-
-        {p.widgets ? (
+        ) : null;
+      case "widgets":
+        return (
           <section aria-label="Widgets" className="lb-newtab-widgets">
             <div className="lb-head"><span>Widgets</span><span className="lb-head-right lb-newtab-head-note">Same as your Dashboard</span></div>
             <Suspense fallback={null}>
               <WidgetsLaneLazy listen={listenWidgets} />
             </Suspense>
           </section>
-        ) : null}
+        );
+    }
+  };
+  // The mark and the search, when they sit together, share the hero as they always have.
+  const groups: SectionId[][] = [];
+  for (const id of order) {
+    const last = groups[groups.length - 1];
+    const hero = id === "mark" || id === "search";
+    if (hero && last && (last[0] === "mark" || last[0] === "search") && last.length < 2) last.push(id);
+    else groups.push([id]);
+  }
+  const style = {
+    "--lb-backdrop": backdropCss(p.backdrop ?? "halo"),
+    ...(n.markSize !== 160 ? { "--nt-mark": `${n.markSize}px` } : {}),
+  } as React.CSSProperties;
+  // The stage holds what stays put while the page scrolls: the halo, the stars and the Customise
+  // key. (2026-12-06: the old coloured Lens glow, .lb-glow, is gone from this page for good; its
+  // oval and dark falloff were the leftover marks Campton saw.)
+  const bd = p.backdrop ?? "halo";
+  return (
+    <div className="lb-newtab-stage" style={style} data-backdrop={bd} data-weather={mood}>
+      {/* Today's weather, as a soft sky over the backdrop (2026-12-07, Campton: "weather dress up"). */}
+      {mood ? <div className="lb-nt-sky" aria-hidden /> : null}
+      {n.space ? <SpaceField /> : null}
+      <div className={`lb-start lb-newtab nt-w-${n.width} nt-a-${n.align}${n.markSize !== 160 ? " nt-mark-set" : ""}`} role="region" aria-label="New tab" data-backdrop={bd}>
+        <div className="lb-newtab-col">
+          {groups.map((g) =>
+            g[0] === "mark" || g[0] === "search" ? (
+              <header key={g.join("-")} className="lb-newtab-hero">{g.map((id) => <React.Fragment key={id}>{part(id)}</React.Fragment>)}</header>
+            ) : (
+              <React.Fragment key={g[0]}>{part(g[0])}</React.Fragment>
+            ),
+          )}
+        </div>
       </div>
+      {p.customise}
     </div>
   );
 }
@@ -209,6 +264,10 @@ interface ReaderProps {
   /** Side actions: the AI panel summarises, or opens for a question about, this page. */
   onSummarise(): void;
   onAsk(): void;
+  /** Read aloud (docs/plans/tab-tools.md); missing when speech isn't available. */
+  onReadAloud?(): void;
+  /** Lens is reading this view out loud. */
+  reading?: boolean;
 }
 
 const inline = (parts: Inline[], onGo: (url: string) => void) =>
@@ -259,10 +318,13 @@ export function ReaderPage(p: ReaderProps) {
             <button data-weight="light" role="radio" aria-checked={prefs.face === "serif"} className={`lb-chip${prefs.face === "serif" ? " is-on" : ""}`} onClick={() => p.onPrefs({ ...prefs, face: "serif" })}>Serif</button>
             <button data-weight="light" role="radio" aria-checked={prefs.face === "sans"} className={`lb-chip${prefs.face === "sans" ? " is-on" : ""}`} onClick={() => p.onPrefs({ ...prefs, face: "sans" })}>Sans</button>
           </span>
+          {p.onReadAloud && doc.words ? (
+            <button data-weight="light" className={`lb-chip${p.reading ? " is-on" : ""}`} aria-pressed={!!p.reading} onClick={p.onReadAloud}><AudioLines size={12} /> {p.reading ? "Pause" : "Read aloud"}</button>
+          ) : null}
           {p.ask && doc.words ? (
             <>
               <button data-weight="light" className="lb-chip" onClick={p.onSummarise}><Sparkles size={12} /> Summarise</button>
-              <button data-weight="light" className="lb-chip" onClick={p.onAsk}>Ask <Key k="Ctrl J" /></button>
+              <button data-weight="light" className="lb-chip" onClick={p.onAsk}>Ask <Key k="Ctrl+Shift+L" /></button>
             </>
           ) : null}
           <button data-weight="light" className="lb-chip" onClick={p.onClose}><X size={12} /> Close <Key k="Esc" /></button>

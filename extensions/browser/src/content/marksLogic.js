@@ -307,8 +307,10 @@
       cx.site === "youtube"
         ? ["yt_transcript_download", st.videoSaves && canSave && "media_download", st.ai && "yt_summarize", cx.hasVideo && "pip"]
         : cx.site === "x" || cx.site === "reddit"
-          ? ["post_copy", st.ai && "post_summarize", canSave && "media_download"]
-          : [];
+          ? ["post_copy", st.ai && "post_summarize", canSave && "media_download", cx.hasVideo && "pip"]
+          : cx.site === "page"
+            ? [cx.hasVideo && "pip"]
+            : [];
     return ids.filter(Boolean).map((id) => ({ id, icon: SITE_BUTTONS[id][0], label: SITE_BUTTONS[id][1] }));
   }
 

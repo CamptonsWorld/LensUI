@@ -906,30 +906,6 @@ export const ControlCenterSurface: React.FC = () => {
                   />
                 </div>
 
-                <div className="cc-row">
-                  <div>
-                    <div className="cc-label">Full-screen Home</div>
-                    <div className="cc-desc">
-                      {config.topBar?.homeFullScreen
-                        ? "The Lens orb opens Home over the whole screen."
-                        : "The Lens orb opens Home as a large panel under the Top Bar, with the Dock still in view."}
-                    </div>
-                  </div>
-                  <button data-weight="light"
-                    type="button"
-                    role="switch"
-                    aria-checked={!!config.topBar?.homeFullScreen}
-                    aria-label="Full-screen Home"
-                    className={`cc-toggle ${config.topBar?.homeFullScreen ? "on" : ""}`}
-                    onClick={() =>
-                      updateConfig({
-                        ...config,
-                        topBar: { ...(config.topBar ?? { enabled: true, autoHide: "overlap", revealDelayMs: 100, hideDelayMs: 350, height: 34, floating: false, showMediaControls: true, pointerHalo: true }), homeFullScreen: !config.topBar?.homeFullScreen },
-                      })
-                    }
-                  />
-                </div>
-
                 <div className="cc-divider" />
                 <RotaryDial
                   label="Bar height"
@@ -1300,6 +1276,25 @@ export const ControlCenterSurface: React.FC = () => {
                     }
                   />
                 </div>
+
+                {config.func.runOnStartup ? (
+                  <div className="cc-row">
+                    <div>
+                      <div className="cc-label">Ask before starting Lens</div>
+                      <div className="cc-desc">A small card asks at sign-in. Not now leaves Windows as it is.</div>
+                    </div>
+                    <button data-weight="light"
+                      type="button"
+                      role="switch" aria-checked={config.func.askOnStartup !== false} aria-label="Ask before starting Lens" className={`cc-toggle ${config.func.askOnStartup !== false ? "on" : ""}`}
+                      onClick={() =>
+                        updateConfig({
+                          ...config,
+                          func: { ...config.func, askOnStartup: config.func.askOnStartup === false },
+                        })
+                      }
+                    />
+                  </div>
+                ) : null}
 
                 <div className="cc-row">
                   <div>

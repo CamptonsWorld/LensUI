@@ -4,11 +4,10 @@
 //! Installing and removing go through Lens Apps (`apps_release_prepare` / `apps_release_run` /
 //! `apps_portable_remove`), so the same verified-download and confirmation flow applies.
 
-use crate::app::AppState;
 use crate::thumbdesk::{self, Status};
 use serde::Serialize;
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter};
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -28,20 +27,19 @@ fn program() -> Option<String> {
     crate::commands::apps::portable_program(thumbdesk::APP_ID).map(|p| p.to_string_lossy().into_owned())
 }
 
-fn is_pinned(app: &AppHandle, path: &str) -> bool {
-    let state = app.state::<AppState>();
-    let cfg = state.config.lock().unwrap_or_else(|e| e.into_inner());
+fn is_pinned(path: &str) -> bool {
+    let cfg = crate::config::snapshot();
     cfg.dock.pinned_apps.iter().any(|p| p.path.eq_ignore_ascii_case(path))
 }
 
 /// Install state, whether ThumbDesk is running, and its status. The status call gives up within
 /// about a second when ThumbDesk isn't running.
 #[tauri::command]
-pub(crate) async fn thumbdesk_info(app: AppHandle) -> Result<ThumbDeskInfo, String> {
+pub(crate) async fn thumbdesk_info() -> Result<ThumbDeskInfo, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let path = program();
         let status = thumbdesk::fetch_status();
-        let pinned = path.as_deref().is_some_and(|p| is_pinned(&app, p));
+        let pinned = path.as_deref().is_some_and(|p| is_pinned(p));
         ThumbDeskInfo { installed: path.is_some(), path, running: status.is_some(), status, pinned }
     })
     .await
@@ -70,7 +68,7 @@ pub(crate) fn start_badge(app: AppHandle) {
                 }
                 continue;
             };
-            if !is_pinned(&app, &path) {
+            if !is_pinned(&path) {
                 last = None;
                 continue;
             }

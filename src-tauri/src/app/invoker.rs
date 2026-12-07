@@ -83,11 +83,11 @@ pub(crate) fn dock_on(app: &AppHandle, mon: &tauri::window::Monitor) -> Option<D
         ("dock".to_string(), win_previews::pill_rect_css())
     };
     let win = app.get_webview_window(&label)?;
-    let on = win.current_monitor().ok().flatten()?;
+    let on = win.fast_current_monitor().ok().flatten()?;
     if on.position() != p {
         return None;
     }
-    let origin = win.inner_position().ok()?;
+    let origin = win.fast_inner_position().ok()?;
     let inner = win.fast_inner_size().ok()?;
     Some(DockOn { label, pill_css: pill, origin: (origin.x, origin.y), inner_h: inner.height })
 }
@@ -112,7 +112,7 @@ pub(crate) fn settings_host_for(app: &AppHandle, preference: &str) -> String {
 pub(crate) fn pill_on_screen(app: &AppHandle, label: &str) -> Option<(i32, i32, i32, i32)> {
     let win = app.get_webview_window(label)?;
     let origin = win.fast_outer_position().ok()?;
-    let scale = win.current_monitor().ok().flatten().map(|m| m.scale_factor()).unwrap_or(1.0);
+    let scale = win.fast_current_monitor().ok().flatten().map(|m| m.scale_factor()).unwrap_or(1.0);
     let (px, py, pw, ph) = if label == "dock" { win_previews::pill_rect_css() } else { crate::app::extra_docks::trusted_pill(&win, label) };
     if pw <= 0 || ph <= 0 {
         return None;

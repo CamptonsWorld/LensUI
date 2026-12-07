@@ -22,7 +22,7 @@
   --lens-input-bg: rgb(0 0 0 / 0.4);
   position: relative;
   display: grid;
-  grid-template-columns: 240px minmax(0, 1fr) 300px;
+  grid-template-columns: var(--lm-side-w, 240px) minmax(0, 1fr) var(--lm-queue-w, 300px);
   grid-template-rows: auto minmax(0, 1fr) auto;
   gap: 12px;
   height: 100%;
@@ -626,8 +626,8 @@ html.lm-desk-page, html.lm-desk-page body, html.lm-desk-page #root { background:
 /* ==== Wave 2d: overlay geometry (2026-12-06, Campton: "match the exact placements and functions
    and sizes of everything, use this image as a transparent overlay"). Every box below was measured
    against the reference at 1342 × 619 with the reference laid over our window at 50%. */
-.lm-np.lm-mode-expanded:not(.lm-empty) { grid-template-columns: 142px minmax(0, 1fr) 259px; gap: 0; padding: 0; }
-.lm-np.lm-mode-expanded.lm-no-queue:not(.lm-empty) { grid-template-columns: 142px minmax(0, 1fr); }
+.lm-np.lm-mode-expanded:not(.lm-empty) { grid-template-columns: var(--lm-side-w, 142px) minmax(0, 1fr) var(--lm-queue-w, 259px); gap: 0; padding: 0; }
+.lm-np.lm-mode-expanded.lm-no-queue:not(.lm-empty) { grid-template-columns: var(--lm-side-w, 142px) minmax(0, 1fr); }
 .lm-np.lm-mode-expanded.lm-no-queue .lm-main { margin-right: 12px; }
 .lm-np.lm-mode-expanded.lm-no-rail .lm-main { margin-left: 12px; }
 .lm-np.lm-mode-expanded > .lm-titlebar { width: 259px; height: 46px; padding: 0 12px; }
@@ -731,7 +731,7 @@ html.lm-desk-page, html.lm-desk-page body, html.lm-desk-page #root { background:
 .lm-np.lm-mode-expanded .lm-search .lens-pill-input { font-size: 10px; padding: 0 22px 0 10px; }
 /* Narrow windows drop the Now playing column (and the rail below 860px), as before. */
 @media (max-width: 1180px) {
-  .lm-np.lm-mode-expanded:not(.lm-empty) { grid-template-columns: 142px minmax(0, 1fr); }
+  .lm-np.lm-mode-expanded:not(.lm-empty) { grid-template-columns: var(--lm-side-w, 142px) minmax(0, 1fr); }
   .lm-np.lm-mode-expanded:not(.lm-empty) .lm-main { margin-right: 12px; }
   .lm-np.lm-mode-expanded .lm-bar-row { grid-template-columns: auto minmax(0, 1fr) auto; }
   .lm-np.lm-mode-expanded .lm-bar-right .lm-vol { display: none; }
@@ -810,3 +810,10 @@ html.lm-desk-page, html.lm-desk-page body, html.lm-desk-page #root { background:
 .lm-np .lm-rail-logo { width: 18px; height: 18px; }
 .lm-np .lm-rail-settings { width: 22px; height: 22px; }
 .lm-np .lm-rail-brand-name { font-size: 10.5px; }
+
+/* Drag the library's or the queue's edge to size it (src/ui/PaneGrip.tsx). The grips are absolutely
+   placed in the panes' grid cells, so they take no cell of their own (auto-placed panes would move
+   past them) and sit centred in the gap. */
+.lm-np > .lens-pane-grip { position: absolute; grid-row: 1; top: 0; bottom: 0; left: auto; right: auto; }
+.lm-np > .lm-grip-side { grid-column: 1 / 2; right: -10px; }
+.lm-np > .lm-grip-queue { grid-column: -2 / -1; left: -10px; }

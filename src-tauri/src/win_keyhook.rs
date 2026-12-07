@@ -419,6 +419,8 @@ mod rt {
     static SUSPENDED: AtomicBool = AtomicBool::new(false);
     static SEQ: AtomicU64 = AtomicU64::new(0);
     static SERVICES_STARTED: AtomicBool = AtomicBool::new(false);
+    /// The watchdog thread sleeps while neither feature is wanted and no event waits for an answer.
+    static WATCH_WAKE: crate::wake::Sleeper = crate::wake::Sleeper::new();
 
     static MACHINE: OnceLock<Mutex<KeyMachine>> = OnceLock::new();
     static SENDER: OnceLock<Mutex<Option<Sender<(u64, HookEvent)>>>> = OnceLock::new();
@@ -566,6 +568,7 @@ mod rt {
                             );
                         }
                     }
+                    WATCH_WAKE.wake();
                     if let Some(cb) = ON_EVENT.get() {
                         cb(seq, ev);
                     }
@@ -577,8 +580,14 @@ mod rt {
         std::thread::Builder::new()
             .name("lens-keyhook-watchdog".into())
             .spawn(|| {
+                WATCH_WAKE.register();
                 let mut last_ping = Instant::now();
                 loop {
+                    while !(WANT_WIN.load(Ordering::SeqCst) || WANT_ALT_TAB.load(Ordering::SeqCst))
+                        && !watchdog().lock().map(|w| w.is_pending()).unwrap_or(false)
+                    {
+                        crate::wake::park();
+                    }
                     std::thread::sleep(Duration::from_millis(40));
                     let wanted =
                         WANT_WIN.load(Ordering::SeqCst) || WANT_ALT_TAB.load(Ordering::SeqCst);
@@ -625,6 +634,7 @@ mod rt {
     pub fn configure(win_launcher: bool, alt_tab: bool) {
         WANT_WIN.store(win_launcher, Ordering::SeqCst);
         WANT_ALT_TAB.store(alt_tab, Ordering::SeqCst);
+        WATCH_WAKE.wake();
         if let Ok(mut m) = machine().lock() {
             m.win_launcher = win_launcher;
             m.alt_tab = alt_tab;

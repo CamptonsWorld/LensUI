@@ -15,9 +15,7 @@ use crate::browser::gating::{self, Capabilities, Decision, PageAction, Risk};
 use crate::browser::host::{self, rt, BrowserView, Download, Viewport};
 use crate::browser::model::{classify_address, Address, BrowserSettings, HistoryEntry};
 
-fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> impl std::future::Future<Output = Result<T, String>> {
-    async move { tauri::async_runtime::spawn_blocking(f).await.map_err(|e| e.to_string())? }
-}
+use crate::blocking::run_blocking_res as blocking;
 
 fn changed(app: &AppHandle) -> Result<BrowserView, String> {
     host::layout(app)?;
@@ -64,6 +62,41 @@ pub async fn browser_open(app: AppHandle, url: Option<String>, source: Option<St
         changed(&app)
     })
     .await
+}
+
+/// The Top Bar orb's click (Campton 2026-12-06): with Lens Browser in front, it goes back into the
+/// orb (hidden, tabs kept); otherwise it opens, coming out of the orb when it was hidden. `orb_x`,
+/// `orb_y` are the orb's centre in physical screen pixels. Returns whether it will be showing.
+#[tauri::command]
+pub async fn browser_orb_toggle(app: AppHandle, orb_x: Option<i32>, orb_y: Option<i32>) -> Result<bool, String> {
+    use crate::browser::orb_motion;
+    let orb = orb_x.zip(orb_y);
+    let win = rt().window.clone();
+    if let Some(w) = win.clone().filter(orb_motion::in_front) {
+        orb_motion::suck_in(w, orb);
+        return Ok(false);
+    }
+    let hidden = win.filter(|w| !w.is_visible().unwrap_or(true));
+    if let Some(w) = &hidden {
+        orb_motion::prepare_out(w, orb);
+    }
+    browser_open(app, None, None).await?;
+    if let Some(w) = hidden {
+        orb_motion::come_out(w, orb);
+    }
+    Ok(true)
+}
+
+/// Opens Lens Browser on its new-tab page, which is Home now: the old Dashboard window is retired
+/// and every way of opening "the Dashboard" lands here (Campton 2026-12-06). Your tabs stay as
+/// they are, in the sidebar; only the page in front becomes the new tab.
+pub(crate) fn show_new_tab_page(app: &AppHandle) -> Result<BrowserView, String> {
+    host::ensure_window(app)?;
+    host::start_maintenance(app.clone());
+    // Counts as this run's first open, so a later plain open doesn't re-apply Start-up over it.
+    let _ = first_open_this_run();
+    rt().state.active_tab = None;
+    changed(app)
 }
 
 /// True once per run: the first time Lens Browser opens without a link.
@@ -239,7 +272,7 @@ pub async fn browser_tab_move(app: AppHandle, id: String, index: usize, folder: 
 #[tauri::command]
 pub async fn browser_tab_pin(app: AppHandle, id: String, on: bool) -> Result<BrowserView, String> {
     blocking(move || {
-        rt().state.tab_mut(&id).ok_or("Unknown tab.")?.pinned = on;
+        rt().state.set_pinned(&id, on)?;
         changed(&app)
     })
     .await
@@ -265,6 +298,119 @@ pub async fn browser_tab_sleep(app: AppHandle, id: String) -> Result<BrowserView
         }
         host::sleep_tabs(&app, &[id]);
         Ok(host::view_of(&rt()))
+    })
+    .await
+}
+
+// ---- Tab tools (docs/plans/tab-tools.md): rename, reload one tab, volume, many tabs at once ----
+
+/// Rename tab. An empty or missing name shows the page's own title again.
+#[tauri::command]
+pub async fn browser_tab_rename(app: AppHandle, id: String, name: Option<String>) -> Result<BrowserView, String> {
+    blocking(move || {
+        rt().state.rename_tab(&id, name.as_deref())?;
+        changed(&app)
+    })
+    .await
+}
+
+/// Reloads one tab (the tab menu's Reload, and Reload every…). A sleeping tab is left asleep.
+#[tauri::command]
+pub async fn browser_tab_reload(id: String) -> Result<bool, String> {
+    blocking(move || match host::view_for(Some(&id)) {
+        Ok((_, view)) => view.reload().map(|_| true).map_err(|e| e.to_string()),
+        Err(_) => Ok(false),
+    })
+    .await
+}
+
+/// Sets a tab's volume, 0–300 %. Above 100 the page routes its sound through a gain stage.
+#[tauri::command]
+pub async fn browser_tab_volume(app: AppHandle, id: String, volume: u16) -> Result<BrowserView, String> {
+    blocking(move || {
+        let kept = rt().state.set_volume(&id, volume)?;
+        if let Ok((_, view)) = host::view_for(Some(&id)) {
+            let _ = host::eval_op(&view, json!({ "op": "volume", "pct": kept }), Duration::from_secs(2));
+        }
+        host::save(&rt());
+        host::emit_state(&app);
+        Ok(host::view_of(&rt()))
+    })
+    .await
+}
+
+/// Moves tabs to another space. Each sleeps first: a space has its own sign-ins, so the page
+/// wakes in its new space's profile.
+#[tauri::command]
+pub async fn browser_tabs_to_space(app: AppHandle, ids: Vec<String>, space: String) -> Result<BrowserView, String> {
+    blocking(move || {
+        let moved = rt().state.move_to_space(&ids, &space)?;
+        for id in &moved {
+            host::close_view(id);
+        }
+        changed(&app)
+    })
+    .await
+}
+
+/// Bookmarks several tabs at once. Returns how many were new.
+#[tauri::command]
+pub async fn browser_tabs_bookmark(app: AppHandle, ids: Vec<String>) -> Result<usize, String> {
+    blocking(move || {
+        let n = rt().state.bookmark_tabs(&ids, host::now());
+        host::save(&rt());
+        host::emit_state(&app);
+        Ok(n)
+    })
+    .await
+}
+
+#[derive(Serialize)]
+pub struct SavedFolder {
+    view: BrowserView,
+    folder: String,
+    saved: usize,
+}
+
+/// "Save as a folder and close": the tabs go into a new folder, archived, in one step.
+#[tauri::command]
+pub async fn browser_tabs_save_folder(app: AppHandle, ids: Vec<String>, name: String) -> Result<SavedFolder, String> {
+    blocking(move || {
+        let (folder, saved) = {
+            let mut r = rt();
+            let space = ids.iter().find_map(|id| r.state.tab(id).map(|t| t.space_id.clone())).ok_or("No tabs to save.")?;
+            r.state.save_as_folder(&space, &name, &ids, host::now())?
+        };
+        for id in &ids {
+            host::close_view(id);
+        }
+        let view = changed(&app)?;
+        Ok(SavedFolder { view, folder, saved })
+    })
+    .await
+}
+
+/// Brings a saved folder's tabs back into the pane, asleep.
+#[tauri::command]
+pub async fn browser_folder_reopen(app: AppHandle, id: String) -> Result<BrowserView, String> {
+    blocking(move || {
+        rt().state.reopen_folder(&id);
+        changed(&app)
+    })
+    .await
+}
+
+/// Read aloud's page side: `readPrep` lists the readable blocks (from the selection when there
+/// is one), `readMark` highlights one sentence with the CSS Custom Highlight API, `readClear`
+/// removes it. Nothing in the page's DOM is changed.
+#[tauri::command]
+pub async fn browser_read_aloud(op: String, tab: Option<String>, block: Option<u32>, start: Option<u32>, end: Option<u32>) -> Result<Value, String> {
+    blocking(move || {
+        if !matches!(op.as_str(), "readPrep" | "readMark" | "readClear") {
+            return Err("Unknown read aloud step.".into());
+        }
+        let (_, view) = host::view_for(tab.as_deref())?;
+        host::eval_op(&view, json!({ "op": op, "block": block, "start": start, "end": end }), Duration::from_secs(4))
     })
     .await
 }
@@ -310,11 +456,41 @@ pub async fn browser_zoom(app: AppHandle, zoom: f64) -> Result<f64, String> {
     .await
 }
 
+/// Find in page (page_find.js + page_agent.js `find`): highlights every match and returns
+/// `{ found, total, index, capped }`. `step` moves to the next (or, with `back`, previous) match;
+/// without it the query is refined. `clear` removes the highlights (`select` leaves the current
+/// match selected).
 #[tauri::command]
-pub async fn browser_find(text: String, back: bool) -> Result<Value, String> {
+pub async fn browser_find(
+    text: String,
+    back: bool,
+    step: Option<bool>,
+    match_case: Option<bool>,
+    clear: Option<bool>,
+    select: Option<bool>,
+) -> Result<Value, String> {
     blocking(move || {
         let (_, view) = host::view_for(None)?;
-        host::eval_op(&view, json!({ "op": "find", "text": text.chars().take(200).collect::<String>(), "back": back }), Duration::from_secs(2))
+        let op = json!({
+            "op": "find",
+            "text": text.chars().take(200).collect::<String>(),
+            "back": back,
+            "step": step.unwrap_or(false),
+            "matchCase": match_case.unwrap_or(false),
+            "clear": clear.unwrap_or(false),
+            "select": select.unwrap_or(false),
+        });
+        host::eval_op(&view, op, Duration::from_secs(2))
+    })
+    .await
+}
+
+/// Ctrl+P while Lens's frame has the focus: the page prints (WebView2 shows its print preview).
+#[tauri::command]
+pub async fn browser_print() -> Result<(), String> {
+    blocking(move || {
+        let (_, view) = host::view_for(None)?;
+        host::eval_op(&view, json!({ "op": "print" }), Duration::from_secs(2)).map(|_| ())
     })
     .await
 }
@@ -487,6 +663,7 @@ pub async fn browser_settings_set(app: AppHandle, settings: BrowserSettings) -> 
             crate::browser::prefs::publish(&r.state.settings.prefs);
         }
         apply_prefs_to_open_tabs();
+        crate::browser::host::refilter_open_tabs();
         // Make it yours › Window: the title bar comes and goes at once (lock released first).
         let (window, unified) = {
             let r = rt();
@@ -772,15 +949,39 @@ fn engine_version() -> Option<String> {
     None
 }
 
-/// Reads the page: `snapshot` (text + interactive elements), `readable` (reader view) or `status`.
+/// Reads the page: `snapshot` (text + interactive elements), `readable` (reader view) or `status`;
+/// `print` opens the page's own print dialog (the command palette's Print).
 #[tauri::command]
 pub async fn browser_page(op: String, tab: Option<String>) -> Result<Value, String> {
     blocking(move || {
-        if !matches!(op.as_str(), "snapshot" | "readable" | "status" | "compact") {
+        if !matches!(op.as_str(), "snapshot" | "readable" | "status" | "compact" | "print") {
             return Err("Unknown page op.".into());
         }
         let (_, view) = host::view_for(tab.as_deref())?;
         host::eval_op(&view, json!({ "op": op }), Duration::from_secs(5))
+    })
+    .await
+}
+
+/// Language learning (docs/plans/language-learning.md): hands a page a translation Lens Magic made
+/// (`reply`: { id, texts } or { id, error }) or a page action ("translate", "original"). Only those
+/// two keys go through, sized down, to the tab that asked (or the open one), with the key the page
+/// agent needs to believe it came from Lens.
+#[tauri::command]
+pub async fn browser_learn(tab: Option<String>, reply: Option<Value>, act: Option<String>) -> Result<(), String> {
+    blocking(move || {
+        let (_, view) = host::view_for(tab.as_deref())?;
+        let mut op = json!({ "op": "learn", "key": crate::browser::learn::page_key() });
+        if let Some(r) = reply {
+            if r.to_string().len() > 200_000 {
+                return Err("That translation is too long for one page update.".into());
+            }
+            op["reply"] = r;
+        }
+        if let Some(a) = act.filter(|a| matches!(a.as_str(), "translate" | "original")) {
+            op["act"] = Value::String(a);
+        }
+        host::eval_op(&view, op, Duration::from_secs(3)).map(|_| ())
     })
     .await
 }
@@ -792,11 +993,11 @@ pub async fn browser_events(app: AppHandle) -> Result<Value, String> {
         let active = host::active_view();
         // Split view: the page beside the active one is asked too. A press inside it makes it
         // the active tab, and its own events (a shortcut pressed there) count from then on.
-        let partner = {
+        let mates: Vec<(String, _)> = {
             let r = rt();
-            active.as_ref().and_then(|(id, _)| r.state.split_partner(id)).and_then(|p| r.views.get(&p).cloned().map(|v| (p, v)))
+            active.as_ref().map(|(id, _)| r.state.split_mates(id)).unwrap_or_default().into_iter().filter_map(|p| r.views.get(&p).cloned().map(|v| (p, v))).collect()
         };
-        if let Some((pid, pview)) = partner {
+        for (pid, pview) in mates {
             if let Ok(Value::Array(evs)) = host::eval_op(&pview, json!({ "op": "events" }), Duration::from_millis(500)) {
                 if evs.iter().any(|e| e.get("action").and_then(Value::as_str) == Some("focus")) {
                     let now = host::now();
@@ -1072,9 +1273,9 @@ pub async fn browser_seek(seconds: f64) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub async fn browser_pip() -> Result<bool, String> {
+pub async fn browser_pip(tab: Option<String>) -> Result<bool, String> {
     blocking(move || {
-        let (_, view) = host::view_for(None)?;
+        let (_, view) = host::view_for(tab.as_deref())?;
         // As if clicked inside the page, so the page's own "click first" rule is met.
         let (tx, rx) = std::sync::mpsc::channel();
         crate::browser::auto_pip::run_with_gesture(&view, crate::browser::auto_pip::pop_out_script(true), move |a| {
@@ -1165,7 +1366,7 @@ pub async fn browser_page_still() -> Result<Option<String>, String> {
 }
 
 /// Saves text files (a YouTube transcript as .txt and .srt) into Downloads and lists them with
-/// the downloads. `files` = [ext, text] pairs; only .txt, .srt and .md. Returns the paths.
+/// the downloads. `files` = [ext, text] pairs; only .txt, .srt, .md, .csv (saved words) and .svg (a QR code). Returns the paths.
 #[tauri::command]
 pub async fn browser_save_texts(app: AppHandle, stem: String, url: String, files: Vec<(String, String)>) -> Result<Vec<String>, String> {
     blocking(move || {
@@ -1681,6 +1882,26 @@ pub fn browser_permission_answer(app: AppHandle, id: u64, answer: String) -> Res
     Ok(())
 }
 
+// ---- Always use secure connections: a site with no working https ----
+
+/// Sites waiting on the bar's answer (for a browser window that opens after they arrived).
+#[tauri::command]
+pub fn browser_insecure_waiting() -> Vec<crate::browser::secure::InsecureOffer> {
+    crate::browser::secure::waiting()
+}
+
+/// Answers the bar: `open` goes to the site without a secure connection (and stops asking about
+/// that site until Lens closes); otherwise the tab stays where it is.
+#[tauri::command]
+pub async fn browser_insecure_answer(app: AppHandle, tab: String, open: bool) -> Result<(), String> {
+    blocking(move || {
+        let Some(url) = crate::browser::secure::answer(&app, &tab, open) else { return Ok(()) };
+        let (_, view) = host::view_for(Some(&tab))?;
+        view.navigate(url.parse().map_err(|_| "That address isn't a valid URL.".to_string())?).map_err(|e| e.to_string())
+    })
+    .await
+}
+
 /// Requests still waiting for an answer (for a browser window that opens after they arrived).
 #[tauri::command]
 pub fn browser_permissions_waiting() -> Vec<crate::browser::permissions::PermissionAsk> {
@@ -1737,6 +1958,19 @@ pub async fn browser_split(app: AppHandle, action: String, tab: Option<String>, 
                 }
                 "close" => {
                     r.state.unsplit(&tab);
+                }
+                // Another tab joins the split on this page (up to four).
+                "add" => {
+                    let other = other.ok_or("Pick a tab to add.")?;
+                    r.state.split_add(&tab, &other)?;
+                    let now = host::now();
+                    if !host::on_screen(&r.state, &tab) {
+                        r.state.activate(&tab, now)?;
+                    }
+                }
+                // One tab leaves; the others stay side by side.
+                "leave" => {
+                    r.state.leave_split(&tab);
                 }
                 "swap" => {
                     r.state.swap_split(&tab);

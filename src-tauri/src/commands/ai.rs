@@ -13,10 +13,9 @@ use crate::ai::tools::lens::LensToolHost;
 use crate::ai::{
     self, AiConfig, AiRequest, AiSink, AiStatus, DeltaEvent, DoneEvent, Intent, RunDeps, ToolProposalEvent, ToolResultEvent,
 };
-use crate::AppState;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter};
 
 const APPROVAL_TIMEOUT: Duration = Duration::from_secs(120);
 
@@ -100,8 +99,8 @@ fn proposal_preview(app: &AppHandle, ev: &ToolProposalEvent) -> serde_json::Valu
     pv
 }
 
-fn ai_config(app: &AppHandle) -> AiConfig {
-    app.state::<AppState>().config.lock().unwrap_or_else(|e| e.into_inner()).ai.clone().sanitized()
+fn ai_config(_app: &AppHandle) -> AiConfig {
+    crate::config::snapshot().ai.clone().sanitized()
 }
 
 fn transport() -> Arc<dyn Transport> {
@@ -187,14 +186,9 @@ pub(crate) async fn ai_status(app: AppHandle) -> Result<AiStatus, String> {
 
 #[tauri::command]
 pub(crate) fn ai_set_config(app: AppHandle, cfg: AiConfig) -> Result<(), String> {
-    let state = app.state::<AppState>();
-    let updated = {
-        let mut guard = state.config.lock().unwrap_or_else(|e| e.into_inner());
-        guard.ai = cfg.sanitized();
-        guard.clone()
-    };
-    crate::config::save_config(&updated)?;
-    let _ = app.emit("lens://config-updated", &updated);
+    let updated = crate::config::update_snapshot(|c| c.ai = cfg.sanitized());
+    crate::config::queue_config_save(updated.clone());
+    let _ = app.emit("lens://config-updated", &*updated);
     Ok(())
 }
 
