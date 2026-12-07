@@ -42,6 +42,10 @@ export interface StripProps {
   picked?: string[];
   /** Ctrl+click (toggle) or Shift+click (range) on a tab; `order` is the tabs as drawn. */
   onPick?(id: string, how: "toggle" | "range", order: string[]): void;
+  /** Lens pages open as tabs (chats, docs: LensTabs.tsx), drawn after the page tabs. */
+  lensTabs?: React.ReactNode;
+  /** A Lens tab is in front, so no page tab shows as the open one. */
+  lensFront?: boolean;
 }
 
 /** Tabs of the active space in strip order: pinned first, loose tabs, then folder chips. */
@@ -120,7 +124,7 @@ export function TabStrip(p: StripProps) {
         onDrop={(e) => { const id = e.dataTransfer.getData("text/lens-tab"); if (id && p.onDrop) { e.preventDefault(); p.onDrop(id, null); } }}
       >
         {loose.map((t, i) => {
-          const active = t.id === s.activeTab && !(p.fresh && !p.addressSlot);
+          const active = t.id === s.activeTab && !(p.fresh && !p.addressSlot) && !(p.lensFront && !p.addressSlot);
           if (active && p.addressSlot) {
             // Merged: the open tab is the address box itself.
             return (
@@ -172,6 +176,7 @@ export function TabStrip(p: StripProps) {
             </div>
           );
         })}
+        {p.lensTabs}
         {p.fresh && !p.addressSlot ? (
           <div role="tab" aria-selected tabIndex={0} data-weight="light" className="lb-stab is-active is-fresh" aria-label="New tab">
             <Plus size={14} aria-hidden />
