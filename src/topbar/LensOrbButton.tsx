@@ -26,8 +26,8 @@ function centre(el: HTMLElement | null): Promise<{ x: number; y: number } | null
 /** What a click on the orb does: opens Lens Browser, or, when it's already in front, sucks it
  *  back into the orb (Campton 2026-12-06), and the next click brings it out again. */
 export function orbClick(el: HTMLElement | null = null): Promise<unknown> {
+  // screenPoint falls back to screenX × dpr by itself, so centre() doesn't reject.
   return centre(el)
-    .catch(() => null)
     .then((p) => invoke("browser_orb_toggle", { orbX: p?.x ?? null, orbY: p?.y ?? null }))
     .catch(logFail("Top Bar", "open Lens Browser"));
 }
