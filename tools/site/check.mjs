@@ -787,17 +787,19 @@ async function waitDesk(page, sel = "#lab-desk") {
     // time (measured inside the frame), and "Make it yours" opens the browser's real setup.
     await page.evaluate(() => document.getElementById("f-browser").scrollIntoView({ block: "center" }));
     await page.mouse.move(2, 2);
-    const home = await page.waitForFunction(() => { const d = document.querySelector("#f-browser .xf.is-ready iframe")?.contentDocument; return d && d.querySelectorAll(".lb-htile").length === 8 && d.querySelector(".lb-hsearch") && d.querySelectorAll(".lb-hchat").length >= 4 && d.querySelectorAll(".lb-side.is-home .lb-folder").length === 2 && d.querySelector(".lb-newtab-search input") && !d.querySelector(".lb-panel") && !d.querySelector('[aria-label="Show side panel"], [aria-label="Hide side panel"]') && d.querySelector(".lb-side-top .lb-hspace.is-you") && !d.querySelector(".lb-foot") && d.querySelector(".lb-newtab-used"); }, null, { timeout: 15000 }).then(() => true, () => false);
-    expect(home, "the browser section opens the real browser on its start page laid out like the reference: search, eight tiles, two boxed folders, Chats, the You menu at the top of the pane, Most used on the new tab, and no right pane, pane toggle or foot keys");
-    const icons = await page.waitForFunction(() => { const d = document.querySelector("#f-browser .xf iframe")?.contentDocument; return d && d.querySelectorAll(".lb-htile img.lb-av").length === 8 && d.querySelectorAll(".lb-side .lb-tab img.lb-av").length >= 6; }, null, { timeout: 8000 }).then(() => true, () => false);
-    expect(icons, "every tile and tab in the browser demo wears its site's own icon, not a letter");
+    const home = await page.waitForFunction(() => { const d = document.querySelector("#f-browser .xf.is-ready iframe")?.contentDocument; return d && d.querySelectorAll(".lb-strip .lb-stab.is-pinned").length === 8 && d.querySelector(".lb-hsearch") && d.querySelectorAll(".lb-hchat").length >= 4 && d.querySelectorAll(".lb-side.is-home .lb-folder").length === 2 && d.querySelector(".lb-newtab-search input") && !d.querySelector(".lb-panel") && !d.querySelector('[aria-label="Show side panel"], [aria-label="Hide side panel"]') && d.querySelector(".lb-side-top .lb-hspace.is-you") && !d.querySelector(".lb-foot") && d.querySelector(".lb-newtab-used"); }, null, { timeout: 15000 }).then(() => true, () => false);
+    expect(home, "the browser section opens the real browser on its start page laid out like the reference: search, eight pinned sites as icons in the tab row, two boxed folders, Chats, the You menu at the top of the pane, Most used on the new tab, and no right pane, pane toggle or foot keys");
+    const icons = await page.waitForFunction(() => { const d = document.querySelector("#f-browser .xf iframe")?.contentDocument; return d && d.querySelectorAll(".lb-strip .lb-stab.is-pinned img.lb-av").length === 8 && d.querySelectorAll(".lb-side .lb-tab img.lb-av").length >= 6; }, null, { timeout: 8000 }).then(() => true, () => false);
+    expect(icons, "every pinned site and tab in the browser demo wears its site's own icon, not a letter");
     expect(!(await page.$("#f-browser .xbar, #f-browser .why, #f-browser [data-tour], #f-browser .bw-pick")) && /little magic/i.test(await page.textContent("#f-browser-h")), "the browser section is “A little magic in your browser”: no picks, slide bar or tiles");
     expect(/take the tour/i.test(await page.textContent("#f-browser .bw-play")), "the browser demo's button says “Take the tour”");
     // The ring sits on its target: the frame's own rect for the part, scaled into the page.
     const ringOn = (sel) => page.evaluate((sel) => {
-      const ex = document.querySelector("#f-browser [data-exhibit]"), f = ex.querySelector(".xf iframe"), el = f.contentDocument.querySelector(sel), ring = ex.querySelector(".bw-ring");
-      if (!el || !ring.classList.contains("is-on")) return false;
-      const fr = f.getBoundingClientRect(), k = fr.width / 1180, r = el.getBoundingClientRect(), g = ring.getBoundingClientRect();
+      const ex = document.querySelector("#f-browser [data-exhibit]"), f = ex.querySelector(".xf iframe"), els = [...f.contentDocument.querySelectorAll(sel)], ring = ex.querySelector(".bw-ring");
+      if (!els.length || !ring.classList.contains("is-on")) return false;
+      // The union of every match (a ring can go round a row of parts).
+      const rs = els.map((e) => e.getBoundingClientRect()), r = { left: Math.min(...rs.map((x) => x.left)), top: Math.min(...rs.map((x) => x.top)), right: Math.max(...rs.map((x) => x.right)), bottom: Math.max(...rs.map((x) => x.bottom)) };
+      const fr = f.getBoundingClientRect(), k = fr.width / 1180, g = ring.getBoundingClientRect();
       const t = { l: fr.left + r.left * k, t: fr.top + r.top * k, r: fr.left + r.right * k, b: fr.top + r.bottom * k };
       return g.left <= t.l + 1 && g.top <= t.t + 1 && g.right >= t.r - 1 && g.bottom >= t.b - 1 && g.left >= t.l - 14 * k && g.top >= t.t - 14 * k && g.right <= t.r + 14 * k && g.bottom <= t.b + 14 * k;
     }, sel);
@@ -805,7 +807,7 @@ async function waitDesk(page, sel = "#lab-desk") {
     expect((await page.locator("#f-browser .bw-dot").count()) === 6 && (await page.isVisible('#f-browser [data-bw="pause"]')), "the tour has six stops with dots, Back, Pause and Next");
     await page.click('#f-browser [data-bw="next"]');
     await page.waitForTimeout(300);
-    expect(await (async () => { for (const end = Date.now() + 6000; Date.now() < end; await page.waitForTimeout(150)) if (await ringOn(".lb-htiles")) return true; return false; })(), "Next moves the tour's ring onto the tiles, measured from the frame");
+    expect(await (async () => { for (const end = Date.now() + 6000; Date.now() < end; await page.waitForTimeout(150)) if (await ringOn(".lb-strip .lb-stab.is-pinned")) return true; return false; })(), "Next moves the tour's ring onto the pinned sites, measured from the frame");
     expect(/Your sites/.test(await page.textContent("#f-browser .bw-cap")), "the caption names the part the ring is on");
     await page.evaluate(() => { void document.querySelector("#f-browser [data-exhibit]")._magic.go(5); });
     const okUp = await page.waitForFunction(() => { const d = document.querySelector("#f-browser .xf iframe")?.contentDocument; const ok = d?.querySelector(".lb-ok-float"); const r = ok?.getBoundingClientRect(); return !!ok && getComputedStyle(ok).visibility === "visible" && r.top >= 0 && r.bottom <= 660 && !d.querySelector(".lb-panel"); }, null, { timeout: 8000 }).then(() => true, () => false);
