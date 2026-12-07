@@ -198,5 +198,25 @@
     "mp4": 43489,
     "gif": 364205,
     "poster": 3644
+  },
+  {
+    "id": "dock-tour",
+    "title": "Every Dock style and finish: 8 styles, 24 finishes",
+    "gallery": "showcase",
+    "kind": "frames",
+    "seconds": 36.8,
+    "mp4": 33344,
+    "gif": 111977,
+    "poster": 5142
+  },
+  {
+    "id": "browser-tour",
+    "title": "Lens Browser: layouts, tab styles, themes and tools",
+    "gallery": "showcase",
+    "kind": "frames",
+    "seconds": 36,
+    "mp4": 122775,
+    "gif": 271930,
+    "poster": 23364
   }
 ]
