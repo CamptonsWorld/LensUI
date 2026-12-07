@@ -1,0 +1,297 @@
+import React from "react";
+import { AbsoluteFill, Img, OffthreadVideo, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { LensLogo } from "../LensLogo";
+import { Living } from "../Living";
+import { FONT, easeClose } from "../theme";
+import { inkOn, TONE } from "./palette";
+import { TALL_PICTURE, type Region, type Slide } from "./types";
+
+const clamp01 = (t: number) => (t < 0 ? 0 : t > 1 ? 1 : t);
+
+/** Text that slides up out of a mask line: quick, exact, no float or bounce. */
+export const Reveal: React.FC<{ at?: number; len?: number; children: React.ReactNode; style?: React.CSSProperties }> = ({ at = 0, len = 7, children, style }) => {
+  const f = useCurrentFrame();
+  const p = easeClose(clamp01((f - at) / len));
+  return (
+    <div style={{ overflow: "hidden", ...style }}>
+      <div style={{ transform: `translateY(${(1 - p) * 105}%)` }}>{children}</div>
+    </div>
+  );
+};
+
+/** The caption: a full-width solid colour bar, flush with the frame's edge and always the same
+ * height, so it never reads as a tag stuck on the picture. In a 9:16 cut it is the whole bottom block. */
+export const Caption: React.FC<{ label: string; sub?: string; tone: string; count?: string; edge?: "top" | "bottom" }> = ({ label, sub, tone, count, edge = "bottom" }) => {
+  const { width: W, height: H } = useVideoConfig();
+  const tall = W < 1200;
+  const ink = inkOn(tone);
+  if (tall) {
+    return (
+      <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: H * (1 - TALL_PICTURE), background: tone, color: ink, padding: "70px 70px 0", fontFamily: FONT }}>
+        {count && (
+          <Reveal len={5}>
+            <div style={{ fontSize: 34, fontWeight: 700, letterSpacing: 2, opacity: 0.7 }}>{count}</div>
+          </Reveal>
+        )}
+        <Reveal len={5}>
+          <div style={{ fontSize: 104, fontWeight: 700, letterSpacing: -3, lineHeight: 1.02 }}>{label}</div>
+        </Reveal>
+        {sub && (
+          <Reveal len={5} style={{ marginTop: 18 }}>
+            <div style={{ fontSize: 44, fontWeight: 400, lineHeight: 1.25 }}>{sub}</div>
+          </Reveal>
+        )}
+      </div>
+    );
+  }
+  return (
+    <div style={{ position: "absolute", left: 0, right: 0, [edge]: 0, height: 150, background: tone, color: ink, padding: "0 64px", display: "flex", alignItems: "center", gap: 34, fontFamily: FONT }}>
+      <Reveal len={5}>
+        <div style={{ fontSize: 66, fontWeight: 700, letterSpacing: -1.8, lineHeight: 1.1, whiteSpace: "nowrap" }}>{label}</div>
+      </Reveal>
+      {sub && (
+        <Reveal len={5}>
+          <div style={{ fontSize: 34, fontWeight: 400, lineHeight: 1.3, whiteSpace: "nowrap", opacity: 0.9 }}>{sub}</div>
+        </Reveal>
+      )}
+      {count && (
+        <Reveal len={5} style={{ marginLeft: "auto" }}>
+          <div style={{ fontSize: 34, fontWeight: 700, letterSpacing: 2, opacity: 0.7 }}>{count}</div>
+        </Reveal>
+      )}
+    </div>
+  );
+};
+
+/** The picture area: the whole frame, or the top 65% in a 9:16 cut. */
+const Picture: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { width: W, height: H } = useVideoConfig();
+  const tall = W < 1200;
+  return <div style={{ position: "absolute", left: 0, top: 0, width: W, height: tall ? H * TALL_PICTURE : H, overflow: "hidden", background: TONE.ink }}>{children}</div>;
+};
+
+/** A full-frame image moving smoothly from one region to another (a slow push-in, never a wobble). */
+export const Pan: React.FC<{ src: string; size: [number, number]; from?: Region; to?: Region; tall?: Region; frames: number }> = ({ src, size, from, to, tall, frames }) => {
+  const f = useCurrentFrame();
+  const { width: W, height: FH } = useVideoConfig();
+  const isTall = W < 1200;
+  const H = isTall ? FH * TALL_PICTURE : FH;
+  const [iw, ih] = size;
+  const cover = (): Region => {
+    // The largest region with the frame's shape, centred.
+    const rw = Math.min(iw, (ih * W) / H);
+    return [(iw - rw) / 2, (ih - (rw * H) / W) / 2, rw];
+  };
+  // Keep a region inside the image at the frame's shape (vertical cuts reuse wide regions).
+  const fit = (r: Region): Region => {
+    let [x, y, w] = r;
+    const cx = x + w / 2, cy = y + (w * H) / W / 2;
+    if ((w * H) / W > ih) w = (ih * W) / H;
+    if (w > iw) w = iw;
+    const h = (w * H) / W;
+    x = Math.max(0, Math.min(iw - w, cx - w / 2));
+    y = Math.max(0, Math.min(ih - h, cy - h / 2));
+    return [x, y, w];
+  };
+  // A 9:16 cut holds its own region still; a wide cut pushes in, done by 40% of the slide, then holds.
+  const a = fit(isTall && tall ? tall : from ?? cover());
+  const b = fit(isTall && tall ? tall : to ?? from ?? cover());
+  const t = easeClose(clamp01(f / Math.max(1, frames * 0.4)));
+  const rx = a[0] + (b[0] - a[0]) * t;
+  const ry = a[1] + (b[1] - a[1]) * t;
+  const rw = a[2] + (b[2] - a[2]) * t;
+  const s = W / rw;
+  return (
+    <Picture>
+      <Img src={staticFile(src)} style={{ position: "absolute", left: -rx * s, top: -ry * s, width: iw * s, height: ih * s, maxWidth: "none" }} />
+    </Picture>
+  );
+};
+
+const Dock: React.FC<{ s: Extract<Slide, { kind: "dock" }> }> = ({ s }) => {
+  const f = useCurrentFrame();
+  const { width: W, height: H } = useVideoConfig();
+  const n = s.styles.length;
+  const i = Math.min(n - 1, Math.floor(f / s.each));
+  const cur = s.styles[i];
+  const local = f - i * s.each;
+  const tall = W < 1200;
+  // The Dock seated on the picture's bottom edge, full width (3x renders of a 1280 px-wide desk).
+  const ph = tall ? H * TALL_PICTURE : H;
+  const dw = tall ? W : W * 1.2;
+  const dh = (dw * 200) / 1280;
+  return (
+    <AbsoluteFill>
+      <Picture>
+        <Img src={staticFile("shots/wall-dune-dusk.webp")} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
+        <Img src={staticFile(`shots/dock-${cur.id}.webp`)} style={{ position: "absolute", left: (W - dw) / 2, top: ph - dh, width: dw, height: dh, maxWidth: "none" }} />
+      </Picture>
+      <div key={cur.id} style={{ position: "absolute", inset: 0 }}>
+        <CaptionAt local={local}>
+          <Caption edge="top" label={cur.label} count={`${i + 1}/${n}`} sub={i === n - 1 ? s.finishes : undefined} tone={s.tone} />
+        </CaptionAt>
+      </div>
+    </AbsoluteFill>
+  );
+};
+
+/** Runs a caption's reveal from a local start frame (for slides that change inside themselves). */
+const CaptionAt: React.FC<{ local: number; children: React.ReactNode }> = ({ local, children }) => {
+  const f = useCurrentFrame();
+  return <FrameShift by={f - local}>{children}</FrameShift>;
+};
+const FrameShift: React.FC<{ by: number; children: React.ReactNode }> = ({ by, children }) => (
+  <Sequence from={by} layout="none">
+    {children}
+  </Sequence>
+);
+
+export const SlideView: React.FC<{ s: Slide }> = ({ s }) => {
+  const { width: W, height: H } = useVideoConfig();
+  const tall = W < 1200;
+  const base: React.CSSProperties = { fontFamily: FONT, color: TONE.paper };
+  switch (s.kind) {
+    case "title": {
+      const fg = s.fg ?? inkOn(s.bg);
+      return (
+        <AbsoluteFill style={{ ...base, background: s.bg, color: fg, justifyContent: "center", padding: tall ? "0 70px" : "0 140px" }}>
+          {s.kicker && (
+            <Reveal at={0} len={6}>
+              <div style={{ fontSize: tall ? 34 : 30, fontWeight: 700, letterSpacing: 3, textTransform: "uppercase", opacity: 0.8 }}>{s.kicker}</div>
+            </Reveal>
+          )}
+          <Reveal at={2} len={8} style={{ marginTop: 14 }}>
+            <div style={{ fontSize: tall ? 128 : 168, fontWeight: 700, letterSpacing: tall ? -4 : -6, lineHeight: 0.98 }}>{s.text}</div>
+          </Reveal>
+          {s.sub && (
+            <Reveal at={8} len={8} style={{ marginTop: 28 }}>
+              <div style={{ fontSize: tall ? 44 : 44, fontWeight: 400, lineHeight: 1.25, maxWidth: 1300 }}>{s.sub}</div>
+            </Reveal>
+          )}
+        </AbsoluteFill>
+      );
+    }
+    case "shot":
+      return (
+        <AbsoluteFill style={base}>
+          <Pan src={s.src} size={s.size} from={s.from} to={s.to} tall={s.tall} frames={s.frames} />
+          <Caption label={s.label} sub={s.sub} tone={s.tone} />
+        </AbsoluteFill>
+      );
+    case "dock":
+      return (
+        <AbsoluteFill style={base}>
+          <Dock s={s} />
+        </AbsoluteFill>
+      );
+    case "galaxy":
+      return (
+        <AbsoluteFill style={base}>
+          <Picture>
+            <OffthreadVideo src={staticFile("lens/galaxy.mp4")} muted style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+          </Picture>
+          <Caption label={s.label} sub="Lens Studio" tone={s.tone} />
+        </AbsoluteFill>
+      );
+    case "living":
+      return (
+        <AbsoluteFill style={base}>
+          <Picture>
+            <div style={{ position: "absolute", height: "100%", width: tall ? (H * TALL_PICTURE * 16) / 9 : "100%", left: tall ? -((H * TALL_PICTURE * 16) / 9 - W) / 2 : 0 }}>
+              <Living painter={s.painter} fromIso={s.fromIso} toIso={s.toIso} frames={s.frames} />
+            </div>
+          </Picture>
+          <Caption label={s.label} sub="Lens Studio" tone={s.tone} />
+        </AbsoluteFill>
+      );
+    case "magic": {
+      // The real Magic flyout fills one side, flush to the frame; the words take the other.
+      const shotW = tall ? W : W * 0.4;
+      const shotH = tall ? H * 0.5 : H;
+      return (
+        <AbsoluteFill style={{ ...base, background: "#050507" }}>
+          {s.shot && (
+            <div style={{ position: "absolute", right: 0, top: 0, width: shotW, height: shotH, overflow: "hidden" }}>
+              <Img src={staticFile(s.shot)} style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "top" }} />
+            </div>
+          )}
+          <div style={{ position: "absolute", left: 0, top: tall ? shotH : 0, width: tall ? W : W - shotW, height: tall ? H - shotH : H, display: "flex", flexDirection: "column", justifyContent: "center", padding: tall ? "0 70px" : "0 120px" }}>
+            <div style={{ width: 150, height: 150, borderRadius: "50%", overflow: "hidden", marginBottom: 40 }}>
+              <OffthreadVideo src={staticFile("lens/orb-billow.webm")} muted style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+            </div>
+            <Reveal len={5}>
+              <div style={{ fontSize: 30, fontWeight: 700, letterSpacing: 3, textTransform: "uppercase", color: "#a1a1aa" }}>Lens Magic</div>
+            </Reveal>
+            <Reveal at={2} len={7} style={{ marginTop: 12 }}>
+              <div style={{ fontSize: tall ? 88 : 104, fontWeight: 700, letterSpacing: -3.5, lineHeight: 1 }}>{s.tagline}</div>
+            </Reveal>
+            <Reveal at={8} len={7} style={{ marginTop: 26 }}>
+              <div style={{ fontSize: tall ? 40 : 44, fontWeight: 400, color: "#d4d4d8", lineHeight: 1.3 }}>{s.subline}</div>
+            </Reveal>
+          </div>
+        </AbsoluteFill>
+      );
+    }
+    case "logo":
+      return <LogoSlide line={s.line} />;
+    case "end":
+      return <EndSlide site={s.site} line={s.line} />;
+  }
+};
+
+const LogoSlide: React.FC<{ line?: string }> = ({ line }) => {
+  const f = useCurrentFrame();
+  const { width: W, height: H } = useVideoConfig();
+  const tall = W < 1200;
+  const size = tall ? 260 : 300;
+  // The logo arrives centred, then slides left as the word is revealed beside it.
+  const slide = easeClose(clamp01((f - 10) / 12));
+  const word = tall ? 0 : 1;
+  const gap = 40;
+  const wordW = tall ? 0 : 520;
+  const groupW = size + gap + wordW;
+  const x0 = (W - size) / 2;
+  const x1 = (W - groupW) / 2;
+  const x = tall ? x0 : x0 + (x1 - x0) * slide;
+  const y = tall ? H / 2 - size / 2 - 120 : H / 2 - size / 2 - 40;
+  return (
+    <AbsoluteFill style={{ background: TONE.ink, fontFamily: FONT, color: TONE.paper }}>
+      <LensLogo size={size} style={{ left: x, top: y }} />
+      <div style={{ position: "absolute", left: tall ? 0 : x1 + size + gap, width: tall ? W : undefined, top: tall ? y + size + 30 : y + size / 2 - 115, textAlign: tall ? "center" : "left" }}>
+        <Reveal at={word ? 16 : 10} len={8}>
+          <div style={{ fontSize: 230, fontWeight: 700, letterSpacing: -8, lineHeight: 1 }}>Lens</div>
+        </Reveal>
+      </div>
+      {line && (
+        <div style={{ position: "absolute", left: 0, right: 0, top: tall ? y + size + 300 : y + size + 70, textAlign: "center" }}>
+          <Reveal at={26} len={8}>
+            <div style={{ fontSize: 48, fontWeight: 400, color: "#d4d4d8" }}>{line}</div>
+          </Reveal>
+        </div>
+      )}
+    </AbsoluteFill>
+  );
+};
+
+const EndSlide: React.FC<{ site: string; line: string }> = ({ site, line }) => {
+  const { width: W } = useVideoConfig();
+  const tall = W < 1200;
+  return (
+    <AbsoluteFill style={{ background: TONE.ink, fontFamily: FONT, color: TONE.paper, alignItems: "center", justifyContent: "center", textAlign: "center" }}>
+      <div style={{ position: "relative", width: 220, height: 220, marginBottom: 36 }}>
+        <LensLogo size={220} start={20} style={{ left: 0, top: 0 }} />
+      </div>
+      <Reveal at={4} len={8}>
+        <div style={{ fontSize: tall ? 92 : 120, fontWeight: 700, letterSpacing: -4 }}>{site}</div>
+      </Reveal>
+      <Reveal at={12} len={8} style={{ marginTop: 18 }}>
+        <div style={{ fontSize: 40, fontWeight: 400, color: "#a1a1aa" }}>{line}</div>
+      </Reveal>
+      <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: 18, display: "flex" }}>
+        {[TONE.blue, TONE.violet, TONE.pink, TONE.orange, TONE.yellow, TONE.green].map((c) => (
+          <div key={c} style={{ flex: 1, background: c }} />
+        ))}
+      </div>
+    </AbsoluteFill>
+  );
+};

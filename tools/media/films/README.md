@@ -16,13 +16,18 @@ npm run stills -- browser 150   # one scene at one frame
 npm run preview             # whole film, 1080p mp4 (light encode) + small gif (about 1 min)
 npm run preview -- magic    # one scene only
 npm run render              # 1920x1080 final
+npm run sheet               # contact sheet per cut in out/sheets (one tile per slide)
+npm run preview -- cut:tour # one of the five cuts (tour, blocks, dock-themes, browser, vertical)
 ```
 
 Most changes are one file:
 
 | Change | Where |
 |---|---|
-| Words, scene order and length | `src/storyboard.ts` |
+| The five cuts: which slides, in what order | `src/cut/cuts.ts` |
+| One slide: shot, crop, caption, colour, length | `src/cut/library.ts` |
+| Slide look and motion (captions, pans, Dock) | `src/cut/Slides.tsx`; colours in `src/cut/palette.ts` |
+| Hero film words, scene order and length | `src/storyboard.ts` |
 | Sound effects and when they play | `src/sound.ts`; the sounds themselves in `scripts/sfx.py` (`npm run sfx`) |
 | A scene's layout or motion | `src/scenes/<Scene>.tsx` |
 | Colours, font, motion curves | `src/theme.ts` (taken from `src/styles/motion.css` and the brand kit) |
@@ -35,6 +40,8 @@ scene alone.
 ## Rules the film keeps
 
 - Real Lens only, never a mock-up (`docs/plans/launch-v1.md` §5.2, `docs/claims.md`).
+- Cuts: every slide full screen, one thing at a time, hard cuts, text revealed through a mask,
+  captions as solid colour blocks flush to the edge.
 - Flat matte: Obsidian `#09090b`. Nothing floats: screens sit in sunken wells, buttons are raised
   Lens keys (`src/styles/raised.css`), the site name sits in a recessed pill, captions are flush bars.
 - Type is flat Arial (Liberation Sans where Arial isn't installed), never rounded.

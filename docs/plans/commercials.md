@@ -43,6 +43,10 @@ music later. Easy to iterate without re-rendering big files.
    for the pixel-art City Night when it lands.
    Round 3 (Campton): previews render at 1080p so the logo stays sharp; nothing floats (sunken
    wells, raised Lens keys, recessed pill, flush caption bars); flat Arial type instead of Nunito.
+   Round 4 (Campton): every slide full screen and focused on one thing, the Dock alone going through
+   its 8 styles, browser close-ups, Lens docs shown, quicker and flatter: bold colour blocks, flat
+   Arial, hard cuts and masked text, no floating. Built as a slide system in `src/cut` with five cuts
+   (below), reviewed by a Fable pass. The Lens docs shot comes from PR 83 (not merged yet).
 2. **Campton's review:** words, pacing, which shots. Edit `storyboard.ts` and re-preview.
 3. **Fresher footage:** the Dock settings flyout from the Dock gear (needs a recording; today it uses
    Settings › Dock & Bar), the galaxy straight from the Lens Studio renderer once PR 100 merges, a
@@ -50,6 +54,20 @@ music later. Easy to iterate without re-rendering big files.
 4. **Cuts:** 10–15 s per feature, 9:16 vertical versions, captions (launch plan §5.2).
 5. **Music:** one licensed track as an extra `Audio` track in `Hero.tsx`.
 6. **Final:** re-record on the 0.9 build and render 1080p for the README, site and launch posts.
+
+## Round 4: five cuts (`src/cut`)
+
+| Cut | What it is | Length |
+|---|---|---|
+| `tour` | Everything, as a site walkthrough (too long for an ad) | ~63 s |
+| `blocks` | "Your Dock." / "Your look." / "Your browser." / "Your apps." / "Your wallpaper." on solid colour, each answered by hero shots (the lead) | ~33 s |
+| `dock-themes` | Only the desktop look: 8 Dock styles, retro and Linux looks | ~22 s |
+| `browser` | Close-ups of each built-in browser tool and Lens docs | ~24 s |
+| `vertical` | 9:16 for Shorts, Reels and TikTok | ~30 s |
+
+Slides live in `src/cut/library.ts` (one entry per shot, with its crop and caption); cuts are orders of
+slides in `src/cut/cuts.ts`. `npm run sheet` draws a contact sheet per cut in about a minute;
+`npm run preview -- cut:<id>` renders one.
 
 ## Open questions
 
