@@ -378,7 +378,7 @@ export function Sidebar(props: Props) {
 
   const space = s.spaces.find((x) => x.id === s.activeSpace);
   const openUrls = new Set(m.pinned.map((t) => t.url));
-  const pins = s.bookmarks.filter((b) => !openUrls.has(b.url)).slice(0, Math.max(0, (stack ? 6 : 8) - m.pinned.length));
+  const pins = s.bookmarks.filter((b) => !openUrls.has(b.url)).slice(0, Math.max(0, stack ? 6 - m.pinned.length : 8));
   const dropLoose = (e: React.DragEvent) => {
     const id = e.dataTransfer.getData("text/lens-tab");
     if (id) { arm(); props.onDrop(id, null, null); }
@@ -580,11 +580,8 @@ export function Sidebar(props: Props) {
             )}
             </>
           )}
-          {props.showTiles !== false && (m.pinned.length || pins.length) ? (
-            <div className="lb-htiles" aria-label="Apps and pinned">
-              {m.pinned.map((t) => (
-                <Tile key={t.id} tabId={t.id} asleep={t.life === "sleeping" && t.id !== s.activeTab} url={t.url} title={t.title} label={tileLabel(tabLabel(t))} active={t.id === s.activeTab} onClick={() => p.onActivate(t.id)} onAux={() => p.onClose(t.id)} />
-              ))}
+          {props.showTiles !== false && pins.length ? (
+            <div className="lb-htiles" aria-label="Pinned sites">
               {pins.map((b) => (
                 <Tile key={b.id} url={b.url} title={b.title} label={tileLabel(b.title || hostOf(b.url))} onClick={(e) => p.onOpenUrl(b.url, e.ctrlKey || e.metaKey)} onAux={() => p.onOpenUrl(b.url, true)} />
               ))}
@@ -636,6 +633,15 @@ export function Sidebar(props: Props) {
                   <button data-weight="medium" className="lb-icon-btn sm" aria-label={props.onNewHold ? "New tab. Hold or right-click for more" : "New tab"} onClick={p.onNewTab} {...hold}><Plus size={14} /></button>
                 )}
               </div>
+              {/* Pinned tabs sit at the top of Tabs (2026-12-06, Campton: in the tabs area, not with the
+                  sites above): loaded ones on a plate, the rest just their icon until opened. */}
+              {m.pinned.length ? (
+                <div className="lb-htiles lb-pinrow" aria-label="Pinned tabs">
+                  {m.pinned.map((t) => (
+                    <Tile key={t.id} tabId={t.id} asleep={t.life === "sleeping" && t.id !== s.activeTab} url={t.url} title={t.title} label={tileLabel(tabLabel(t))} active={t.id === s.activeTab} onClick={() => p.onActivate(t.id)} onAux={() => p.onClose(t.id)} />
+                  ))}
+                </div>
+              ) : null}
               {libOpen && props.sheet ? (
                 // The Library slides down right under its button, above your tabs; the same button
                 // closes it (2026-12-05, Campton: no jump to another screen with a small ×).

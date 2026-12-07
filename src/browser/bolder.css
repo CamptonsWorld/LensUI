@@ -337,3 +337,6 @@
 .lb-root .lb-side .lb-htile.is-asleep:hover { background: color-mix(in srgb, var(--lb-tint, var(--lens-bg-hover)) 14%, var(--lb-key-hover, var(--lens-bg-hover))); }
 .lb-root .lb-htile.is-asleep .lb-av { opacity: 0.78; transition: opacity var(--lens-dur-fast) var(--lens-ease-out); }
 .lb-root .lb-htile.is-asleep:hover .lb-av, .lb-root .lb-htile.is-asleep:focus-visible .lb-av { opacity: 1; }
+
+/* Pinned tabs' row at the top of Tabs: the same keys as the sites above, a little room before the list. */
+.lb-root .lb-side .lb-pinrow { margin: 2px 0 6px; }
