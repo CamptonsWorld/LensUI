@@ -623,31 +623,19 @@ html.lm-desk-page, html.lm-desk-page body, html.lm-desk-page #root { background:
 .lm-mini-viz.is-on i:nth-child(4) { transform: scaleY(0.8); }
 .lm-mini:hover .lm-mini-progress, .lm-mini:focus-within .lm-mini-progress { opacity: 1; }
 
-/* ==== Wave 2d: overlay geometry (2026-12-06, Campton: "match the exact placements and functions
-   and sizes of everything, use this image as a transparent overlay"). Every box below was measured
-   against the reference at 1342 × 619 with the reference laid over our window at 50%. */
-.lm-np.lm-mode-expanded:not(.lm-empty) { grid-template-columns: var(--lm-side-w, 142px) minmax(0, 1fr) var(--lm-queue-w, 259px); gap: 0; padding: 0; }
-.lm-np.lm-mode-expanded.lm-no-queue:not(.lm-empty) { grid-template-columns: var(--lm-side-w, 142px) minmax(0, 1fr); }
+/* ==== The reference layout, expanded window (2026-12-06/07). Campton asked for an exact match with
+   the reference laid over the window at 50% (1342 × 619): every size below was measured that way,
+   then tuned in his review rounds (raised hero keys, inlaid search, roomier rows and keys, artwork
+   backdrop). One rule per element; the narrow-window rules at the end drop the columns. */
+.lm-np.lm-mode-expanded:not(.lm-empty) { grid-template-columns: var(--lm-side-w, 152px) minmax(0, 1fr) var(--lm-queue-w, 259px); gap: 0; padding: 0; }
+.lm-np.lm-mode-expanded.lm-no-queue:not(.lm-empty) { grid-template-columns: var(--lm-side-w, 152px) minmax(0, 1fr); }
 .lm-np.lm-mode-expanded.lm-no-queue .lm-main { margin-right: 12px; }
 .lm-np.lm-mode-expanded.lm-no-rail .lm-main { margin-left: 12px; }
-.lm-np.lm-mode-expanded > .lm-titlebar { width: 259px; height: 46px; padding: 0 12px; }
-
-/* rail: search 12–133 × 21–43, rows every 24px from 65 */
-.lm-np.lm-mode-expanded .lm-rail { padding: 21px 9px 12px 12px; gap: 0; }
-.lm-np.lm-mode-expanded .lm-search .lens-pill-input { height: 22px; font-size: 11px; }
-.lm-np.lm-mode-expanded .lm-search { margin-bottom: 10px; }
-.lm-np.lm-mode-expanded .lm-nav-item { height: 24px; gap: 8px; padding: 0 6px; border-radius: 7px; font-size: 11px; }
 .lm-np.lm-mode-expanded .lm-nav-item svg { width: 13px; height: 13px; }
-.lm-np.lm-mode-expanded .lm-rail-section { padding: 9px 6px 3px 5px; font-size: 9.5px; }
-.lm-np.lm-mode-expanded .lm-rail-brand { padding: 5px 6px; border-radius: 10px; font-size: 11px; }
-
-/* stage: 142–1083 × 17–597, toolbar keys 26px at y 23 */
-.lm-np.lm-mode-expanded .lm-main { margin: 17px 0 22px; border-radius: 10px; }
+.lm-np.lm-mode-expanded .lm-rail-section { padding: 9px 6px 3px 5px; font-size: 10.5px; }
 .lm-np.lm-mode-expanded .lm-stage-tools { height: 40px; padding: 6px 7px 0 8px; gap: 4px; }
 .lm-np.lm-mode-expanded .lm-tool { width: 26px; height: 26px; }
 .lm-np.lm-mode-expanded .lm-tool svg { width: 13px; height: 13px; }
-
-/* hero: art 175–417 × 64–305 (242²), text block bottom-aligned at 437 */
 .lm-np.lm-mode-expanded .lm-hero { gap: 20px; padding: 7px 32px 0 33px; align-items: flex-end; }
 .lm-np.lm-mode-expanded .lm-art { width: 242px; height: 242px; border-radius: 10px; }
 .lm-np.lm-mode-expanded .lm-hero-text { gap: 0; }
@@ -655,165 +643,100 @@ html.lm-desk-page, html.lm-desk-page body, html.lm-desk-page #root { background:
 .lm-np.lm-mode-expanded .lm-artists { margin-top: 10px; height: 20px; gap: 8px; font-size: 12.5px; }
 .lm-np.lm-mode-expanded .lm-avatar { width: 20px; height: 20px; font-size: 8px; }
 .lm-np.lm-mode-expanded .lm-chips { margin-top: 9px; gap: 5px; flex-wrap: nowrap; overflow: hidden; }
-.lm-np.lm-mode-expanded .lm-chip { height: 15px; padding: 0 6px; gap: 3px; font-size: 9px; }
+.lm-np.lm-mode-expanded .lm-chip { height: 15px; padding: 0 6px; gap: 3px; font-size: 10.5px; }
 .lm-np.lm-mode-expanded .lm-chip svg { width: 9px; height: 9px; }
 .lm-np.lm-mode-expanded .lm-actions { margin-top: 12px; height: 25px; gap: 7px; }
 .lm-np.lm-mode-expanded .lm-pill { width: 97px; height: 25px; padding: 0 10px; gap: 8px; font-size: 11px; }
 .lm-np.lm-mode-expanded .lm-pill.is-tint { width: auto; padding: 0 12px; }
 .lm-np.lm-mode-expanded .lm-pill svg { width: 13px; height: 13px; }
 .lm-np.lm-mode-expanded .lm-pill-round { width: 35px; height: 25px; border-radius: 999px; }
-
-/* song list: search icon at y 348, rows 175–1051 from y 366, 33px tall every 35px */
 .lm-np.lm-mode-expanded .lm-list { padding: 0 32px 0 33px; margin-top: 31px; }
-.lm-np.lm-mode-expanded .lm-list-head { height: 18px; padding: 0 0 0 1px; margin-bottom: 0; }
 .lm-np.lm-mode-expanded .lm-list-head .lm-tool { width: 18px; height: 18px; }
 .lm-np.lm-mode-expanded .lm-list-rows { gap: 2px; padding-bottom: 96px; }
-.lm-np.lm-mode-expanded .lm-row { min-height: 33px; margin-left: -20px; padding: 0 8px 0 0; gap: 8px; border-radius: 6px; font-size: 11px;
-  grid-template-columns: 20px 18px minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 110px) 40px 28px; background: transparent; }
 .lm-np.lm-mode-expanded .lm-row > :not(.lm-row-dot) { position: relative; }
 .lm-np.lm-mode-expanded .lm-row::before { content: ""; position: absolute; inset: 0 0 0 20px; border-radius: 6px; background: var(--lm-row); pointer-events: none; }
-.lm-np.lm-mode-expanded .lm-row { position: relative; }
-.lm-np.lm-mode-expanded .lm-row-i { font-size: 10px; }
-.lm-np.lm-mode-expanded .lm-row-dur { font-size: 10.5px; }
-.lm-np.lm-mode-expanded .lm-row-meta { font-size: 10px; }
-
-/* player bar: 170–1055 × 527–590, scrub line at y 540, keys on y 571, song card 453–807 */
-.lm-np.lm-mode-expanded .lm-bar { left: 28px; right: 28px; bottom: 7px; height: 63px; gap: 2px; padding: 5px 14px 6px 20px; border-radius: 12px; }
-.lm-np.lm-mode-expanded .lm-scrub { height: 16px; gap: 10px; }
-.lm-np.lm-mode-expanded .lm-time { font-size: 9.5px; }
-.lm-np.lm-mode-expanded .lm-bar-row { grid-template-columns: 1fr minmax(0, 354px) 1fr; gap: 12px; }
-.lm-np.lm-mode-expanded .lm-transport { gap: 0; }
-.lm-np.lm-mode-expanded .lm-bar-btn { width: 22px; height: 22px; }
+.lm-np.lm-mode-expanded .lm-row-i { font-size: 11px; }
+.lm-np.lm-mode-expanded .lm-row-dur { font-size: 11px; }
+.lm-np.lm-mode-expanded .lm-time { font-size: 11px; }
 .lm-np.lm-mode-expanded .lm-bar-btn svg { width: 14px; height: 14px; }
-.lm-np.lm-mode-expanded .lm-play-ring { width: 24px; height: 24px; margin: 0; }
-.lm-np.lm-mode-expanded .lm-play { width: 24px; height: 24px; }
 .lm-np.lm-mode-expanded .lm-play svg { width: 14px; height: 14px; }
-.lm-np.lm-mode-expanded .lm-bar-sep { margin: 0 6px; }
-.lm-np.lm-mode-expanded .lm-bar-song { height: 29px; padding: 0 8px 0 2px; gap: 8px; border-radius: 6px; }
-.lm-np.lm-mode-expanded .lm-bar-art { width: 25px; height: 25px; border-radius: 4px; }
-.lm-np.lm-mode-expanded .lm-bar-name { font-size: 10.5px; }
-.lm-np.lm-mode-expanded .lm-bar-sub { font-size: 9.5px; }
+.lm-np.lm-mode-expanded .lm-bar-name { font-size: 11px; }
+.lm-np.lm-mode-expanded .lm-bar-sub { font-size: 11px; }
 .lm-np.lm-mode-expanded .lm-bar-right { justify-content: flex-end; gap: 8px; }
 .lm-np.lm-mode-expanded .lm-vol { max-width: 54px; }
-
-/* Now playing column: 1090–1330; pills at y 52 (21px), rows every 40px from 222 (27px art) */
-.lm-np.lm-mode-expanded .lm-queue { padding: 52px 12px 10px 7px; gap: 0; }
 .lm-np.lm-mode-expanded .lm-q-pills { height: 21px; gap: 6px; justify-content: center; margin-bottom: 14px; }
 .lm-np.lm-mode-expanded .lm-q-pills .lm-tool { width: 24px; height: 21px; }
 .lm-np.lm-mode-expanded .lm-q-pills .lm-tool svg { width: 12px; height: 12px; }
-.lm-np.lm-mode-expanded .lm-count-pill { height: 21px; padding: 0 9px; font-size: 10px; }
+.lm-np.lm-mode-expanded .lm-count-pill { height: 21px; padding: 0 9px; font-size: 11px; }
 .lm-np.lm-mode-expanded .lm-q-head { min-height: 20px; padding: 0 2px 0 5px; }
 .lm-np.lm-mode-expanded .lm-q-title { font-size: 12px; }
-.lm-np.lm-mode-expanded .lm-q-count { font-size: 9.5px; }
+.lm-np.lm-mode-expanded .lm-q-count { font-size: 11px; }
 .lm-np.lm-mode-expanded .lm-q-row { min-height: 38px; gap: 12px; padding: 0 6px 0 5px; border-radius: 4px; }
 .lm-np.lm-mode-expanded .lm-q-row.is-now { margin: 2px 0 26px; }
 .lm-np.lm-mode-expanded .lm-q-art { width: 26px; height: 26px; border-radius: 3px; }
-.lm-np.lm-mode-expanded .lm-q-name { font-size: 10px; }
-.lm-np.lm-mode-expanded .lm-q-sub { font-size: 9.5px; }
+.lm-np.lm-mode-expanded .lm-q-name { font-size: 11px; }
+.lm-np.lm-mode-expanded .lm-q-sub { font-size: 11px; }
 .lm-np.lm-mode-expanded .lm-q-head.is-next { margin-top: 0; }
-.lm-np.lm-mode-expanded .lm-q-from { padding: 0 5px; margin-bottom: 14px; font-size: 10px; }
-.lm-np.lm-mode-expanded .lm-q-list .lm-q-row { min-height: 40px; }
-.lm-np.lm-mode-expanded .lm-ends { height: 21px; padding: 0 10px; font-size: 9.5px; }
-.lm-np.lm-mode-expanded .lm-q-foot { position: absolute; left: 47px; bottom: 32px; }
-.lm-np.lm-mode-expanded .lm-queue { position: relative; }
-/* second overlay pass */
+.lm-np.lm-mode-expanded .lm-ends { height: 21px; padding: 0 10px; font-size: 11px; }
 .lm-np.lm-mode-expanded .lm-search + .lm-rail-section { display: none; }
-.lm-np.lm-mode-expanded .lm-list-head { margin-bottom: 9px; }
-.lm-np.lm-mode-expanded .lm-bar { padding: 7px 14px 4px 30px; }
-.lm-np.lm-mode-expanded .lm-bar-row { grid-template-columns: 240px 354px minmax(0, 1fr); }
-.lm-np.lm-mode-expanded .lm-scrub { margin-left: -10px; }
-.lm-np.lm-mode-expanded .lm-q-from { margin-bottom: 4px; }
-.lm-np.lm-mode-expanded .lm-q-list .lm-q-row { gap: 6px; }
-.lm-np.lm-mode-expanded .lm-q-foot { left: 54px; }
-.lm-np.lm-mode-expanded > .lm-titlebar { height: 56px; }
+.lm-np.lm-mode-expanded .lm-list-head { height: 18px; padding: 0 0 0 1px; margin-bottom: 9px; }
+.lm-np.lm-mode-expanded .lm-scrub { height: 16px; gap: 10px; margin-left: -10px; }
+.lm-np.lm-mode-expanded .lm-q-from { padding: 0 5px; font-size: 11px; margin-bottom: 4px; }
+.lm-np.lm-mode-expanded .lm-q-list .lm-q-row { min-height: 40px; gap: 6px; }
+.lm-np.lm-mode-expanded .lm-q-foot { position: absolute; bottom: 32px; left: 54px; }
 .lm-np.lm-mode-expanded .lm-q-list { gap: 0; }
-.lm-np.lm-mode-expanded .lm-nav-item { font-size: 10.5px; }
-.lm-np.lm-mode-expanded .lm-search .lens-pill-input { font-size: 10px; padding: 0 22px 0 10px; }
-/* Narrow windows drop the Now playing column (and the rail below 860px), as before. */
-@media (max-width: 1180px) {
-  .lm-np.lm-mode-expanded:not(.lm-empty) { grid-template-columns: var(--lm-side-w, 142px) minmax(0, 1fr); }
-  .lm-np.lm-mode-expanded:not(.lm-empty) .lm-main { margin-right: 12px; }
-  .lm-np.lm-mode-expanded .lm-bar-row { grid-template-columns: auto minmax(0, 1fr) auto; }
-  .lm-np.lm-mode-expanded .lm-bar-right .lm-vol { display: none; }
-}
-@media (max-width: 860px) {
-  .lm-np.lm-mode-expanded:not(.lm-empty) { grid-template-columns: minmax(0, 1fr); }
-  .lm-np.lm-mode-expanded:not(.lm-empty) .lm-main { margin-left: 12px; }
-}
-@media (max-width: 1180px) {
-  .lm-np.lm-mode-expanded:not(.lm-empty) .lm-main { margin-top: 46px; }
-}
-/* Top Bar flaw fix (Campton 2026-12-07 screenshot): a scrolling title fades out at both ends and
-   always stops short of the visualizer and keys; nothing sits on top of it. */
+.lm-np.lm-mode-expanded .lm-nav-item { height: 24px; gap: 8px; padding: 0 6px; border-radius: 7px; font-size: 11px; }
 .lm-mini-rest .lm-mini-label.lm-marquee { mask-image: linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 14px), transparent); }
 .lm-mini-rest > :not(.lm-mini-label) { flex: 0 0 auto; }
 .lm-mini-rest { gap: 8px; padding-right: 2px; }
-/* Campton 2026-12-07: times in rounded Arial, not a code font; much less space above the stage. */
 .lm-np .lm-mono { font-family: var(--font-sans); font-weight: 700; font-variant-numeric: tabular-nums; }
-.lm-np.lm-mode-expanded .lm-main { margin-top: 6px; margin-bottom: 8px; }
-.lm-np.lm-mode-expanded .lm-rail { padding-top: 10px; }
-.lm-np.lm-mode-expanded .lm-queue { padding-top: 40px; }
-.lm-np.lm-mode-expanded > .lm-titlebar { height: 36px; }
-/* Campton 2026-12-07: hero keys use the raised emboss from DESIGN.md §4.2. Play stays the accent
-   key; the others are the standard matte key, with the same top highlight and bottom edge. */
-.lm-np .lm-actions .lens-raised {
-  border: 1px solid rgb(255 255 255 / 0.14);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16), inset 0 -1px 0 rgb(0 0 0 / 0.28), 0 1px 0 rgb(0 0 0 / 0.55), 0 3px 8px rgb(0 0 0 / 0.3);
-}
+.lm-np.lm-mode-expanded .lm-main { margin: 17px 0 22px; border-radius: 10px; margin-top: 6px; margin-bottom: 8px; }
+.lm-np.lm-mode-expanded .lm-rail { padding: 21px 9px 12px 12px; gap: 0; padding-top: 10px; }
+.lm-np.lm-mode-expanded .lm-queue { padding: 52px 12px 10px 7px; gap: 0; position: relative; padding-top: 40px; }
+.lm-np.lm-mode-expanded > .lm-titlebar { width: 259px; padding: 0 12px; height: 36px; }
+.lm-np .lm-actions .lens-raised { border: 1px solid rgb(255 255 255 / 0.14); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16), inset 0 -1px 0 rgb(0 0 0 / 0.28), 0 1px 0 rgb(0 0 0 / 0.55), 0 3px 8px rgb(0 0 0 / 0.3); }
 .lm-np .lm-actions .lens-raised.is-primary { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.45), inset 0 -1px 0 rgb(0 0 0 / 0.18), 0 1px 0 rgb(0 0 0 / 0.55), 0 3px 8px rgb(0 0 0 / 0.3); }
 .lm-np .lm-actions .lens-raised:not(:first-child) { background: var(--lens-raised-bg, rgb(38 38 44)); color: var(--lens-fg, #fafafa); }
 .lm-np .lm-actions .lens-raised:not(:first-child):hover:not(:disabled) { background: var(--lens-raised-bg-hover, rgb(50 50 57)); }
 .lm-np .lm-actions .lens-raised[aria-pressed="true"] { color: var(--lens-accent-ui); }
-/* Song rows: the app and "when" get room to breathe and a clear gap before the length. */
-.lm-np.lm-mode-expanded .lm-row { grid-template-columns: 20px 18px minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 120px) 44px 28px; column-gap: 12px; min-height: 36px; }
-.lm-np.lm-mode-expanded .lm-row-meta { gap: 2px; line-height: 1.2; padding: 3px 0; }
-.lm-np.lm-mode-expanded .lm-row-meta b { font-size: 10.5px; font-weight: 700; }
-.lm-np.lm-mode-expanded .lm-row-meta span { font-size: 9.5px; font-weight: 600; color: var(--lm-ink-2); }
-/* Rail search: inlaid like the Top Bar search well (DESIGN.md §4.2 input), icon inside with room. */
-.lm-np.lm-mode-expanded .lm-search .lens-pill-input {
-  height: 24px; padding: 0 28px 0 11px; font-size: 10.5px;
-  background: rgb(0 0 0 / 0.48); border: 1px solid rgb(0 0 0 / 0.65);
-  box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.8), inset 0 1px 1px rgb(0 0 0 / 0.85), 0 1px 0 rgb(255 255 255 / 0.12);
-  transition: background-color var(--lens-dur-fast) var(--lens-ease-out), box-shadow var(--lens-dur-fast) var(--lens-ease-out);
-}
-.lm-np.lm-mode-expanded .lm-search .lens-pill-input:hover,
-.lm-np.lm-mode-expanded .lm-search .lens-pill-input:focus { background: rgb(0 0 0 / 0.58); box-shadow: inset 0 2px 6px rgb(0 0 0 / 0.85), inset 0 0 0 1px rgb(255 255 255 / 0.08), 0 1px 0 rgb(255 255 255 / 0.16); }
+.lm-np.lm-mode-expanded .lm-row { margin-left: -20px; padding: 0 8px 0 0; gap: 8px; border-radius: 6px; font-size: 11px; background: transparent; position: relative; grid-template-columns: 20px 18px minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 120px) 44px 28px; column-gap: 12px; min-height: 36px; }
+.lm-np.lm-mode-expanded .lm-row-meta { font-size: 11px; gap: 2px; line-height: 1.2; padding: 3px 0; }
+.lm-np.lm-mode-expanded .lm-row-meta b { font-size: 11px; font-weight: 700; }
+.lm-np.lm-mode-expanded .lm-row-meta span { font-size: 11px; font-weight: 600; color: var(--lm-ink-2); }
+.lm-np.lm-mode-expanded .lm-search .lens-pill-input { height: 24px; padding: 0 28px 0 11px; font-size: 11px; background: rgb(0 0 0 / 0.48); border: 1px solid rgb(0 0 0 / 0.65); box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.8), inset 0 1px 1px rgb(0 0 0 / 0.85), 0 1px 0 rgb(255 255 255 / 0.12); transition: background-color var(--lens-dur-fast) var(--lens-ease-out), box-shadow var(--lens-dur-fast) var(--lens-ease-out); }
+.lm-np.lm-mode-expanded .lm-search .lens-pill-input:hover, .lm-np.lm-mode-expanded .lm-search .lens-pill-input:focus { background: rgb(0 0 0 / 0.58); box-shadow: inset 0 2px 6px rgb(0 0 0 / 0.85), inset 0 0 0 1px rgb(255 255 255 / 0.08), 0 1px 0 rgb(255 255 255 / 0.16); }
 .lm-np.lm-mode-expanded .lm-search > svg { right: 10px; width: 12px; height: 12px; color: var(--lm-ink-2); }
 .lm-np.lm-mode-expanded .lm-search { margin-bottom: 8px; }
-/* Player bar song card: even padding and line spacing. */
 .lm-np.lm-mode-expanded .lm-bar-song { height: 34px; padding: 3px 12px 3px 3px; gap: 9px; border-radius: 8px; }
 .lm-np.lm-mode-expanded .lm-bar-art { width: 28px; height: 28px; border-radius: 5px; }
 .lm-np.lm-mode-expanded .lm-bar-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; line-height: 1.25; }
 .lm-np.lm-mode-expanded .lm-bar-name, .lm-np.lm-mode-expanded .lm-bar-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* Transport keys get room to breathe (Campton 2026-12-07). */
 .lm-np.lm-mode-expanded .lm-transport { gap: 6px; }
 .lm-np.lm-mode-expanded .lm-bar-btn { width: 26px; height: 26px; }
 .lm-np.lm-mode-expanded .lm-play-ring { width: 30px; height: 30px; margin: 0 4px; }
 .lm-np.lm-mode-expanded .lm-play { width: 30px; height: 30px; }
 .lm-np.lm-mode-expanded .lm-bar-sep { margin: 0 8px; }
-.lm-np.lm-mode-expanded .lm-bar-row { grid-template-columns: minmax(250px, 1fr) minmax(0, 354px) minmax(0, 1fr); }
-.lm-np.lm-mode-expanded .lm-bar { height: 68px; }
-/* Settings key at the foot of the rail, beside the mark. */
+.lm-np.lm-mode-expanded .lm-bar-row { gap: 12px; grid-template-columns: minmax(250px, 1fr) minmax(0, 354px) minmax(0, 1fr); }
 .lm-rail-brand-name { flex: 1 1 auto; min-width: 0; }
-.lm-np .lm-rail-settings { width: 24px; height: 24px; margin-right: -2px; }
-/* Campton 2026-12-07: artwork-coloured backgrounds everywhere, a more styled player. */
-.lm-np .lm-backdrop-art { position: absolute; inset: -12%; width: 124%; height: 124%; object-fit: cover; filter: blur(64px) saturate(1.5); opacity: 0.34; }
 .lm-np .lm-backdrop::after { content: ""; position: absolute; inset: 0; background: radial-gradient(120% 90% at 50% 0%, transparent 0, rgb(8 8 10 / 0.55) 70%), linear-gradient(180deg, rgb(8 8 10 / 0.25), rgb(8 8 10 / 0.6)); }
 .lm-np .lm-queue .lm-q-row:not(.is-now), .lm-np .lm-nav-item:not([aria-current]):not([aria-checked="true"]) { background: transparent; }
 .lm-np .lm-q-row.is-now { background: rgb(255 255 255 / 0.08); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06); }
-.lm-np.lm-mode-expanded .lm-bar { background: rgb(14 14 18 / 0.78); backdrop-filter: blur(18px) saturate(1.4); border-color: rgb(255 255 255 / 0.14); }
-.lm-np .lm-rail-logo { width: 22px; height: 22px; border-radius: 50%; }
+.lm-np.lm-mode-expanded .lm-bar { left: 28px; right: 28px; bottom: 7px; gap: 2px; border-radius: 12px; padding: 7px 14px 4px 30px; height: 68px; background: rgb(14 14 18 / 0.78); backdrop-filter: blur(18px) saturate(1.4); border-color: rgb(255 255 255 / 0.14); }
+.lm-np .lm-backdrop-art { position: absolute; inset: -12%; width: 124%; height: 124%; object-fit: cover; filter: blur(64px) saturate(1.5); opacity: 0.46; }
+.lm-np.lm-mode-expanded .lm-rail-brand { border-radius: 10px; font-size: 11px; gap: 5px; padding: 4px 3px 4px 5px; }
+.lm-np .lm-rail-logo { border-radius: 50%; width: 18px; height: 18px; }
+.lm-np .lm-rail-settings { margin-right: -2px; width: 22px; height: 22px; }
 .lm-np .lm-rail-brand-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; }
-.lm-np.lm-mode-expanded .lm-rail-brand { gap: 7px; padding: 5px 4px 5px 6px; }
-.lm-np .lm-backdrop-art { opacity: 0.46; }
-.lm-np.lm-mode-expanded .lm-rail-brand { gap: 5px; padding: 4px 3px 4px 5px; }
-.lm-np .lm-rail-logo { width: 18px; height: 18px; }
-.lm-np .lm-rail-settings { width: 22px; height: 22px; }
-.lm-np .lm-rail-brand-name { font-size: 10.5px; }
-
-/* Drag the library's or the queue's edge to size it (src/ui/PaneGrip.tsx). The grips are absolutely
-   placed in the panes' grid cells, so they take no cell of their own (auto-placed panes would move
-   past them) and sit centred in the gap. */
 .lm-np > .lens-pane-grip { position: absolute; grid-row: 1; top: 0; bottom: 0; left: auto; right: auto; }
 .lm-np > .lm-grip-side { grid-column: 1 / 2; right: -10px; }
 .lm-np > .lm-grip-queue { grid-column: -2 / -1; left: -10px; }
+@media (max-width: 1180px) {
+  .lm-np.lm-mode-expanded:not(.lm-empty) { grid-template-columns: var(--lm-side-w, 152px) minmax(0, 1fr); }
+  .lm-np.lm-mode-expanded .lm-bar-row { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .lm-np.lm-mode-expanded .lm-bar-right .lm-vol { display: none; }
+  .lm-np.lm-mode-expanded:not(.lm-empty) .lm-main { margin-right: 12px; margin-top: 46px; }
+}
+@media (max-width: 860px) {
+  .lm-np.lm-mode-expanded:not(.lm-empty) { grid-template-columns: minmax(0, 1fr); }
+  .lm-np.lm-mode-expanded:not(.lm-empty) .lm-main { margin-left: 12px; }
+}

@@ -248,11 +248,11 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
   // strength, so they are contrast-checked on the hero like the rest of Lens's controls.
   const accentVars = useScopedAccent(tintLook(tint, heroBgs, "dark"), tintInk(tint));
   // The library and the queue can be sized by dragging their edges (kept on this PC).
-  const [sideW, sideGrip] = usePaneWidth("music-rail", 142, { min: 128, max: 300 });
+  const [sideW, sideGrip] = usePaneWidth("music-rail", 152, { min: 128, max: 300 });
     const queueDefault = 259;
   const [queueW, queueGrip] = usePaneWidth("music-queue", queueDefault, { min: 220, max: 460 });
   const rootStyle = {
-    ...(sideW !== 142 ? { ["--lm-side-w" as string]: `${sideW}px` } : {}),
+    ...(sideW !== 152 ? { ["--lm-side-w" as string]: `${sideW}px` } : {}),
     ...(queueW !== queueDefault ? { ["--lm-queue-w" as string]: `${queueW}px` } : {}),
     ["--lm-hero" as string]: hero,
     ["--lens-accent" as string]: tint.accent,

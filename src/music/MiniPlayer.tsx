@@ -18,6 +18,7 @@ import { placeholderArt } from "./art";
 import { isLiked, toggleLike, useLikes } from "./localLikes";
 import { saveMiniPrefs, useMiniPrefs } from "./miniPrefs";
 import { oops, quiet } from "../ui/oops";
+import { reducedMotion } from "../ui/motion/tokens";
 import "./music.css";
 
 interface Props {
@@ -31,7 +32,7 @@ interface Props {
 }
 
 /** How often the visualizer asks for the sound level, at most. */
-const LEVEL_MS = 70;
+const LEVEL_MS = 120;
 
 export const MiniPlayer: React.FC<Props> = ({ variant = "dock", onOpen, fixed, hover, face }) => {
   const live = useNowPlaying(2);
@@ -86,39 +87,57 @@ export const MiniPlayer: React.FC<Props> = ({ variant = "dock", onOpen, fixed, h
   }, [fixed]);
 
   const playing = now?.status === "playing";
-  // The visualizer follows the real sound level (the same one the Dock's music card glows with),
-  // only while playing, shown and in view, and holds still with reduced motion.
+  // The visualizer follows the real sound level (the same one the Dock's music card glows with).
+  // One timer, about 8 times a second, only while playing and the window is shown; the bars glide
+  // between readings with a CSS transition, so there is no per-frame loop. It holds still whenever
+  // Lens's motion setting (or Windows' animation effects) says reduce, and follows that live.
+  const [still, setStill] = useState(() => reducedMotion());
+  useEffect(() => {
+    const root = document.documentElement;
+    const mq = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    const sync = () => setStill(reducedMotion());
+    const mo = new MutationObserver(sync);
+    mo.observe(root, { attributes: true, attributeFilter: ["data-motion"] });
+    mq?.addEventListener?.("change", sync);
+    return () => {
+      mo.disconnect();
+      mq?.removeEventListener?.("change", sync);
+    };
+  }, []);
   useEffect(() => {
     const bars = vizRef.current;
-    if (!bars || !prefs.visualizer || !playing || fixed) return;
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-    let raf = 0;
-    let asked = 0;
+    if (!bars || !prefs.visualizer || !playing || fixed || still) return;
+    let timer = 0;
     let inflight = false;
-    let raw = 0;
-    let level = 0;
-    const frame = (t: number) => {
-      if (document.visibilityState === "visible") {
-        if (!inflight && t - asked >= LEVEL_MS) {
-          inflight = true;
-          asked = t;
-          invoke<number>("music_glow_level")
-            .then((v) => (raw = typeof v === "number" ? v : 0))
-            .catch(() => (raw = 0)) // no level (Music off, no session): the bars rest
-            .finally(() => (inflight = false));
-        }
-        level += (raw - level) * 0.35;
-        const kids = bars.children;
-        for (let i = 0; i < kids.length; i++) {
-          const wobble = 0.55 + 0.45 * Math.sin(t / (180 + i * 47) + i * 1.7);
-          (kids[i] as HTMLElement).style.transform = `scaleY(${Math.max(0.18, Math.min(1, level * 1.6 * wobble + 0.12))})`;
-        }
+    let tick = 0;
+    const paint = (level: number) => {
+      const kids = bars.children;
+      for (let i = 0; i < kids.length; i++) {
+        const wobble = 0.55 + 0.45 * Math.sin(tick * 0.9 + i * 1.7);
+        (kids[i] as HTMLElement).style.transform = `scaleY(${Math.max(0.18, Math.min(1, level * 1.6 * wobble + 0.12))})`;
       }
-      raf = requestAnimationFrame(frame);
     };
-    raf = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(raf);
-  }, [prefs.visualizer, playing, fixed]);
+    const step = () => {
+      if (inflight) return;
+      inflight = true;
+      tick++;
+      invoke<number>("music_glow_level")
+        .then((v) => paint(typeof v === "number" ? v : 0))
+        .catch(() => paint(0)) // no level (Music off, no session): the bars rest
+        .finally(() => (inflight = false));
+    };
+    const start = () => {
+      window.clearInterval(timer);
+      timer = document.visibilityState === "visible" ? window.setInterval(step, LEVEL_MS) : 0;
+    };
+    start();
+    document.addEventListener("visibilitychange", start);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", start);
+      paint(0);
+    };
+  }, [prefs.visualizer, playing, fixed, still]);
 
   // `position` is already live; freeze it so miniState doesn't extrapolate twice.
   const s = miniState(now ? { ...now, positionMs: position, updatedMs: 0 } : null, Date.now());

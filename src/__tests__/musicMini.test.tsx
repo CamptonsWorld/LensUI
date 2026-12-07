@@ -45,3 +45,15 @@ describe("Music mini player", () => {
     expect(readMiniPrefs()).toEqual(MINI_DEFAULTS);
   });
 });
+
+// 0.7 review: the Dock visualizer must not run a per-frame loop, must pause when hidden, and must
+// follow Lens's own motion setting (data-motion), not only Windows'.
+describe("mini player visualizer cost", () => {
+  const src = require("node:fs").readFileSync(require("node:path").join(import.meta.dir, "../music/MiniPlayer.tsx"), "utf8") as string;
+  test("no animation-frame loop", () => expect(src).not.toContain("requestAnimationFrame"));
+  test("pauses when the window is hidden", () => expect(src).toContain("visibilitychange"));
+  test("follows Lens's motion setting", () => {
+    expect(src).toContain("reducedMotion()");
+    expect(src).toContain('attributeFilter: ["data-motion"]');
+  });
+});

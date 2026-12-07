@@ -68,6 +68,10 @@ Done: a deeper pill sunk into the bar like the Top Bar search well, with flat ke
 
 Campton: "continue to match the exact placements and functions and sizes of everything, use this image as a transparent overlay." The reference is laid over our window at 50% (1342 × 619) and every box was re-measured: a 142px rail with 24px rows, the stage at 142–1083, a 242px cover, the hero text sitting on the cover's foot, 25px pills, 33px song rows, a 63px player bar with a 354px song card, and the Now playing column at 259px with 40px rows. The progress ring around the play key is gone (Campton), and the mini pill now sits sunk into the bar like the Top Bar search well.
 
+## 0.7 landing fixes (2026-12-07)
+
+From the 0.7 release plan: merged today's main (its drag-to-size grips now size the rail and the Now playing column); the mini player's visualizer is one timer about 8 times a second that stops when the window is hidden and holds still whenever Lens's motion setting or Windows says reduce (no per-frame loop); text under 11px lifted (10.5px only for the uppercase chips and rail headings), so the rail is 152px; the stacked layout rules collapsed into one rule per element.
+
 ## Waves and agents
 
 Each wave is one PR, sized for one or two agents working in parallel on files that don't overlap. Every wave runs the voice check and parity screenshots, and gets the `ready` label before it merges.
