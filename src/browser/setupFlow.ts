@@ -128,7 +128,12 @@ export function skipSettings(s: BrowserSettings): BrowserSettings {
 /** One line per choice for the Done step, in plain words. */
 export function summary(d: SetupDraft, original: BrowserSettings): string[] {
   const engine = SEARCH_ENGINES.find((e) => e.url === d.searchUrl)?.name ?? "your current search engine";
-  const style = d.tabsLayout === "vertical" ? (d.tabRow === "off" ? "Tabs in the sidebar" : `Tabs in the sidebar and a row ${d.tabRow === "above" ? "above" : "under"} the address bar`) : `Tabs on top, ${d.tabStyle} style`;
+  const paneAddr = !!(d.extra?.layout as { addressInSidebar?: boolean } | undefined)?.addressInSidebar;
+  const style = d.tabsLayout === "vertical"
+    ? (paneAddr
+      ? (d.tabRow === "off" ? "Tabs and the address in the left pane" : "Tabs and the address in the left pane, and a row of tabs across the top")
+      : (d.tabRow === "off" ? "Tabs in the left pane" : `Tabs in the left pane and a row ${d.tabRow === "above" ? "above" : "under"} the address bar`))
+    : `Tabs on top, ${d.tabStyle} style`;
   return [
     d.importFrom ? `Bring over bookmarks, history and tabs from ${d.importFrom.label} (you can remove the import in one step)` : "Nothing imported",
     ...(d.passwordsFile ? [`Bring over your passwords from ${d.passwordsFile.name}, locked to your Windows account`] : []),

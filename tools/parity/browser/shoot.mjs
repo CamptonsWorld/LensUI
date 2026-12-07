@@ -19,7 +19,7 @@ const ALL_SCENES = ["make", "doc", "doc-outline", "doc-empty", "menu-tab", "tips
   "search-place", "search-calc", "search-units", "search-inline", "search-newtab", "peek", "peek-leave", "addr-open", "setup-passwords", "signins",
   "palette", "palette-search", "palette-actions", "shortcuts", "cycler", "find", "find-none", "qr",
   "tabs-picked", "tab-menu-full", "tab-menu-space", "tab-menu-rename", "read-aloud",
-  "layout-lens", "layout-top", "layout-side", "layout-sidebar", "layout-compact", "layout-rail", "layout-sidebar-plus", "layout-customise", "newtab-custom", "newtab-look", "you-menu", "launcher", "pins", "pin-menu", "split-four", "setup-look-more", "setup-theme-more", "setup-newtab", "newtab-rain"];
+  "layout-lens", "layout-top", "layout-side", "layout-sidebar", "layout-compact", "layout-rail", "layout-sidebar-plus", "layout-customise", "newtab-custom", "newtab-look", "you-menu", "launcher", "pins", "pin-menu", "split-four", "setup-look-more", "setup-theme-more", "setup-newtab", "newtab-rain", "place-pane-only", "place-addr-pane", "place-addr-pane-only", "setup-look-pane-addr"];
 const SCENES = ONLY ? ALL_SCENES.filter((s) => ONLY.includes(s)) : ALL_SCENES;
 const SIZES = { presentation: [1440, 1720], "ai-hookups": [1440, 1560] };
 const PRESETS = (process.env.PARITY_PRESETS || "obsidian,alabaster-daylight").split(",");
@@ -161,6 +161,22 @@ for (const preset of PRESETS) {
       if (scene === "setup-look-more" && !(await page.locator(".lb-setup-more .lb-presets").count())) errors.push("More doesn't hold the layouts");
       if (scene === "setup-look-more" && !(await page.locator('[aria-label="Pinned tabs"]').count())) errors.push("no pinned tabs choice in setup");
       if (scene === "setup-theme-more" && !(await page.locator(".lb-setup-more .lb-backdrops, .lb-setup-more [aria-label*=ackdrop]").count())) errors.push("no backdrop picker under More");
+    }
+    if (scene === "setup-look-more" && (await page.locator(".lb-setup-more .lb-setup-modes.is-top .lb-setup-mode").count()) !== 5) errors.push("tabs across the top aren't under More");
+    if (scene === "setup-look-sidebar") {
+      if ((await page.locator('[aria-label="Where tabs live"] .lb-setup-mode').count()) !== 3) errors.push("not three places for tabs");
+      if (!(await page.locator('[aria-label="Where tabs live"] [aria-checked="true"][aria-label^="Under the address bar"]').count())) errors.push("tabs under the address bar isn't the default");
+      if ((await page.locator(".lb-pv-side").count()) !== 1) errors.push("the preview has no pane");
+    }
+    if (scene === "setup-look-pane-addr") {
+      if (!(await page.locator(".lb-pv-side .lb-pv-addr").count())) errors.push("the address isn't drawn in the pane");
+      if (await page.locator(".lb-pv-bar, .lb-pv-strip").count()) errors.push("pane only still draws a top row");
+      if (!(await page.locator('[aria-label="Address bar"] [aria-checked="true"]', { hasText: "in the pane" }).count())) errors.push("the address bar choice doesn't show the pane");
+    }
+    if (scene === "place-addr-pane-only") {
+      if (await page.locator(".lb-top, .lb-strip").count()) errors.push("pane only with the address in the pane still has a top row");
+      if (!(await page.locator(".lb-side .lb-addr").count())) errors.push("no address in the pane");
+      if (!(await page.locator(".lb-side [aria-label='Back']").count())) errors.push("no back key in the pane");
     }
     if (scene === "setup-newtab" && !(await page.locator(".lb-setup-newtab [aria-label^='Show ']").count())) errors.push("the new tab step has no parts to switch");
     if (scene === "newtab-rain" && (await page.locator('.lb-newtab-stage[data-weather="rain"] .lb-nt-sky').count()) !== 1) errors.push("a rainy day doesn't colour the new tab");

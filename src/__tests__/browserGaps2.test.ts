@@ -74,7 +74,12 @@ describe("Campton's 2026-12-05 night notes", () => {
     const a = applyDraft(s, d).appearance!;
     expect([a.tabRow, a.tabRowAbove]).toEqual([true, true]);
     expect(applyDraft(s, { ...d, tabRow: "off" }).appearance!.tabRow).toBe(false);
-    expect(summary(d, s)).toContain("Tabs in the sidebar and a row above the address bar");
+    expect(summary(d, s)).toContain("Tabs in the left pane and a row above the address bar");
+    // Where tabs live (2026-12-07): the address can move into the pane, tabs can live only there.
+    const paneAddr = { ...d, tabRow: "off" as const, extra: { layout: { ...(applyDraft(s, d).appearance!.layout ?? {}), addressInSidebar: true } as never } };
+    expect(summary(paneAddr, s)).toContain("Tabs and the address in the left pane");
+    expect(applyDraft(s, paneAddr).appearance!.layout?.addressInSidebar).toBe(true);
+    expect(applyDraft(s, paneAddr).appearance!.tabRow).toBe(false);
     expect(initialDraft(s).tabRow).toBe("below");
     expect(surface).toContain('{(horizontal || tabRow) && geo.rows[0] === "strip" ? strip : null}');
   });
