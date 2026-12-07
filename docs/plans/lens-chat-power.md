@@ -18,11 +18,11 @@ Gaps found:
 
 - brain.ts: Magic off → `magic-off`, cloud AI under Local only → `local-only`. The set-up slides open on that AI's card, where Use turns the setting on (magicPatch, said under the button).
 - A page task started from the chat tab brings the page to the front; OK cards float over it; the chat waits in its tab.
-- Answers send `allow_tools: true`: Lens Magic's actions run under its own rules (low-impact steps run, others wait for an OK card, anything planned after reading a page waits too: ai/mod.rs scan_context). Steps show as rows in the chat while running and stay in the thread after.
+- Answers send `allow_tools: true`: Lens Magic's actions run under its own rules (low-impact steps run, others wait for an OK card, anything planned after reading a page waits too: ai/mod.rs scan_context). Steps show as rows in the chat while running and stay in the thread after. The same tool list carries Lens's control catalogue, so the chat's AI can also list, read, open and act in Lens Browser tabs (`lens_browser_tabs/read/navigate/act`, control/tools.rs), each gated by the catalogue's grants and cards: this covers gap 3.
 - `ai_local_pull`: one click gets Lens's suggested model (qwen3:4b, about 2.5 GB) through Ollama on this PC (127.0.0.1 only), with progress.
 
 ## Wave 2
 
-- Tab tools in Lens Magic's tool host (open, switch, read a tab, close with OK), so asks can work across tabs, as Lens MCP already offers Claude Desktop.
+- Check on CAMPTOP that the tab tools and PC actions read well in the chat rows (summaries, cards) with a real model.
 - Real-model run on CAMPTOP: every claim on the chat page, with the person's own key or Ollama. Screens of each.
 - Undo for PC steps in the chat row where Lens Core keeps one.
