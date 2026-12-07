@@ -2428,6 +2428,8 @@ export interface LayoutPrefs {
   badge: string;
   /** The words beside the picture: "space" (default), "name" or "none". */
   badgeLabel: string;
+  /** Pinned tabs with side tabs and a tab row: "row" (icons at the start of the row) or "pane". */
+  pins: string;
   advanced: boolean;
 }
 

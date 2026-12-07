@@ -19,7 +19,7 @@ const ALL_SCENES = ["menu-tab", "tips-top", "tips-foot", "tips-tile", "sidebar",
   "search-place", "search-calc", "search-units", "search-inline", "search-newtab", "peek", "peek-leave", "addr-open", "setup-passwords", "signins",
   "palette", "palette-search", "palette-actions", "shortcuts", "cycler", "find", "find-none", "qr",
   "tabs-picked", "tab-menu-full", "tab-menu-space", "tab-menu-rename", "read-aloud",
-  "layout-lens", "layout-top", "layout-side", "layout-sidebar", "layout-compact", "layout-rail", "layout-sidebar-plus", "layout-customise", "newtab-custom", "you-menu", "launcher", "pins", "pin-menu", "split-four"];
+  "layout-lens", "layout-top", "layout-side", "layout-sidebar", "layout-compact", "layout-rail", "layout-sidebar-plus", "layout-customise", "newtab-custom", "you-menu", "launcher", "pins", "pin-menu", "split-four", "setup-look-more", "setup-theme-more", "setup-newtab"];
 const SCENES = ONLY ? ALL_SCENES.filter((s) => ONLY.includes(s)) : ALL_SCENES;
 const SIZES = { presentation: [1440, 1720], "ai-hookups": [1440, 1560] };
 const PRESETS = (process.env.PARITY_PRESETS || "obsidian,alabaster-daylight").split(",");
@@ -136,6 +136,15 @@ for (const preset of PRESETS) {
       if (!(await page.locator(".lb-ctxmenu", { hasText: "Close (stays pinned)" }).count())) errors.push("a pinned tab's menu doesn't say it stays pinned");
       if (!(await page.locator(".lb-ctxmenu", { hasText: "Unpin" }).count())) errors.push("no Unpin in a pinned tab's menu");
     }
+    if (scene === "setup-look-more" || scene === "setup-theme-more") {
+      const more = page.locator(".lb-setup-more summary").first();
+      if (await more.count()) { await more.click(); await page.waitForTimeout(300); }
+      else errors.push("no More in this setup step");
+      if (scene === "setup-look-more" && !(await page.locator(".lb-setup-more .lb-presets").count())) errors.push("More doesn't hold the layouts");
+      if (scene === "setup-look-more" && !(await page.locator('[aria-label="Pinned tabs"]').count())) errors.push("no pinned tabs choice in setup");
+      if (scene === "setup-theme-more" && !(await page.locator(".lb-setup-more .lb-backdrops, .lb-setup-more [aria-label*=ackdrop]").count())) errors.push("no backdrop picker under More");
+    }
+    if (scene === "setup-newtab" && !(await page.locator(".lb-setup-newtab [aria-label^='Show ']").count())) errors.push("the new tab step has no parts to switch");
     if (scene === "split-four") {
       if ((await page.locator(".lb-split-mock").count()) !== 4) errors.push("a four-tab split doesn't show four pages");
       if ((await page.locator(".lb-strip .lb-stab.is-split").count()) !== 4) errors.push("not every tab in the split is marked in the tab row");

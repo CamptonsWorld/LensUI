@@ -231,6 +231,8 @@ pub struct LayoutPrefs {
     pub badge: String,
     /// The words beside the picture: "space" (default), "name" or "none".
     pub badge_label: String,
+    /// Pinned tabs with side tabs and a tab row: "row" (icons at the start of the row) or "pane".
+    pub pins: String,
     pub advanced: bool,
 }
 
@@ -253,6 +255,7 @@ impl Default for LayoutPrefs {
             show_foot: false,
             badge: "you".into(),
             badge_label: "space".into(),
+            pins: "row".into(),
             advanced: false,
         }
     }
@@ -1919,6 +1922,9 @@ impl BrowserState {
         }
         if !["space", "name", "none"].contains(&ly.badge_label.as_str()) {
             ly.badge_label = lyd.badge_label;
+        }
+        if ly.pins != "row" && ly.pins != "pane" {
+            ly.pins = lyd.pins;
         }
         ly.frame_gap = ly.frame_gap.min(FRAME_PX_MAX);
         ly.frame_radius = ly.frame_radius.min(FRAME_PX_MAX);

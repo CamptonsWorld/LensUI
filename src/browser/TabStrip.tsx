@@ -39,6 +39,8 @@ export interface StripProps {
   onPopover?(open: boolean): void;
   /** A tab started (id) or stopped (null) being dragged (split view drop zones). */
   onDragTab?(id: string | null): void;
+  /** Pinned tabs live in the pane instead (Layout › Pinned tabs: In the pane), so the row skips them. */
+  hidePinned?: boolean;
   /** Tabs picked with Ctrl+click or Shift+click (docs/plans/tab-tools.md). */
   picked?: string[];
   /** Ctrl+click (toggle) or Shift+click (range) on a tab; `order` is the tabs as drawn. */
@@ -46,8 +48,8 @@ export interface StripProps {
 }
 
 /** Tabs of the active space in strip order: pinned first, loose tabs, then folder chips. */
-export function stripModel(s: BrowserState) {
-  const tabs = s.tabs.filter((t) => t.spaceId === s.activeSpace && !t.archivedMs).sort((a, b) => Number(b.pinned) - Number(a.pinned) || a.order - b.order);
+export function stripModel(s: BrowserState, hidePinned = false) {
+  const tabs = s.tabs.filter((t) => t.spaceId === s.activeSpace && !t.archivedMs && !(hidePinned && t.pinned && t.id !== s.activeTab)).sort((a, b) => Number(b.pinned) - Number(a.pinned) || a.order - b.order);
   const folders = s.folders.filter((f) => f.spaceId === s.activeSpace);
   const inFolder = (t: Tab) => !!t.folderId && folders.some((f) => f.id === t.folderId);
   // The active tab always shows in the strip, even when it lives in a folder.
@@ -58,7 +60,7 @@ export function stripModel(s: BrowserState) {
 
 export function TabStrip(p: StripProps) {
   const s = p.state;
-  const { loose, chips } = stripModel(s);
+  const { loose, chips } = stripModel(s, p.hidePinned);
   const [open, setOpen] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const holdFns = useHold((el) => p.onNewHold?.(el));

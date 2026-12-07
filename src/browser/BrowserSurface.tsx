@@ -1686,6 +1686,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const tabStyle = validStyle(appearance.tabStyle);
   // The thin row under the address bar shows with the left pane too, unless turned off.
   const tabRow = !horizontal && appearance.tabRow !== false;
+  // Pinned tabs sit as icons in the tab row unless Make it yours › Layout puts them in the pane.
+  const pinsInRow = tabRow && lay.pins !== "pane";
   const geo = geometry(horizontal ? "horizontal" : "vertical", tabStyle, appearance.density, tabRow, appearance.tabRowAbove === true);
   const schemeVars = appearance.scheme === "auto" ? {} : SCHEME_TOKENS[appearance.scheme];
   const rootStyle = {
@@ -1852,6 +1854,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       state={s}
       style={horizontal ? tabStyle : "dynamic"}
       withPane={!horizontal && sideOpen}
+      hidePinned={tabRow && !pinsInRow}
       fresh={showStart && !inSettings && !store}
       onDrop={(id, before) => void moveAll(dragged(id, before), before, null)}
       picked={picked.ids}
@@ -1999,7 +2002,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       {ctxP.mounted && ctxP.value ? <TabMenu at={ctxP.value.at} target={ctxP.value.target} onPick={menuPick} onClose={() => setCtx(null)} boxRef={ctxP.ref} leaving={ctxP.leaving} /> : null}
       {(sideOpen || peek) && !horizontal ? peekWrap(
         <Sidebar
-          pinsInRow={tabRow}
+          pinsInRow={pinsInRow}
           peeking={!sideOpen}
           onKeepOpen={() => { peekEnd(); setSideOpen(true); }}
           corner={corner("side")}
