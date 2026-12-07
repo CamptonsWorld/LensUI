@@ -2428,6 +2428,8 @@ export interface LayoutPrefs {
   badge: string;
   /** The words beside the picture: "space" (default), "name" or "none". */
   badgeLabel: string;
+  /** Pinned tabs with side tabs and a tab row: "row" (icons at the start of the row) or "pane". */
+  pins: string;
   advanced: boolean;
 }
 
@@ -3220,6 +3222,8 @@ export interface NewTabPrefs {
   noteTint: string;
   /** A faint field of stars behind the page that leans with the pointer. */
   space: boolean;
+  /** The page takes on today's weather (src/browser/newTabPrefs.ts weatherMood). */
+  weatherLook: boolean;
 }
 
 /** Rust: `win_quick_settings::NightLightSchedule` */
@@ -5174,13 +5178,15 @@ export interface SpicetifyPreview {
 }
 
 /**
- * Two tabs side by side. `left` takes `ratio` of the width.
+ * Tabs side by side: two, or up to four on one page (2026-12-06, Campton). `left` takes `ratio`
+ * of the width; `more` holds the third and fourth tabs (see `split_tiles`).
  * Rust: `browserel::Split`
  */
 export interface Split {
   left: string;
   right: string;
   ratio: number;
+  more: string[];
 }
 
 /** Rust: `commands::music::SpotifyBegin` */
@@ -5399,6 +5405,13 @@ export interface Tab {
   customTitle: string | null;
   /** The tab's volume in percent, 0–300 (over 100 boosts quiet pages). 100 leaves the page alone. */
   volume: number;
+  /**
+   * A pinned tab's own page: closing the tab puts it away to this page (asleep, still pinned)
+   * instead of removing it, so it comes back every time, like a bookmark. None for unpinned tabs.
+   */
+  pinUrl: string | null;
+  /** The title that goes with `pin_url`. */
+  pinTitle: string | null;
 }
 
 /** Rust: `browserel::TabLife` */
