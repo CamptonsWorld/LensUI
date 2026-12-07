@@ -1,10 +1,9 @@
 /**
  * The wallpapers Lens draws itself, listed beside your own files: the interactive wallpapers
- * first (docs/plans/interactive-wallpapers.md), then Backdrop Lab presets (shaders).
- * They play through the same wallpaper host and frame budgets as everything else
- * (docs/BACKDROP_LAB.md). Living themes' wallpapers retired in 0.6.
+ * (docs/plans/interactive-wallpapers.md). They play through the same wallpaper host and frame
+ * budgets as everything else. Living themes' wallpapers retired in 0.6; the built-in Backdrop Lab
+ * looks retired in 0.7 (Backdrop Lab stays, for looks you make yourself).
  */
-import { allPresets, cssGradient, packPalette, tidyStops } from "../studio/backdrop/engine";
 import { EMPTY_META, type Card } from "./model";
 import { WONDER_SCENES } from "../playground/wonders";
 import { wonderArt } from "../playground/wonders/art";
@@ -15,26 +14,10 @@ function five(colours: string[]): string[] {
   return out.map((c) => c.toUpperCase());
 }
 
-/** Evenly picks five colours across a gradient's stops. */
-function spread(colours: string[]): string[] {
-  if (colours.length <= 5) return five(colours);
-  return five([0, 1, 2, 3, 4].map((i) => colours[Math.round((i / 4) * (colours.length - 1))]));
-}
-
 let cache: Card[] | null = null;
 
 export function virtualCards(): Card[] {
   if (cache) return cache;
-  const presets: Card[] = allPresets().map((p) => ({
-    id: `preset:${p.id}`,
-    kind: "preset",
-    name: p.name,
-    detail: `Backdrop Lab · ${p.group}`,
-    thumb: "",
-    art: cssGradient(p.state),
-    palette: spread(tidyStops(p.state.stops).map((s) => s.color)),
-    meta: { ...EMPTY_META, tags: [p.group.toLowerCase()] },
-  }));
   const wonders: Card[] = WONDER_SCENES.map((w) => ({
     id: `scene:${w.id}`,
     kind: "interactive",
@@ -45,6 +28,6 @@ export function virtualCards(): Card[] {
     palette: five(w.meta.swatch),
     meta: { ...EMPTY_META, tags: ["interactive", w.meta.origin] },
   }));
-  cache = [...wonders, ...presets];
+  cache = wonders;
   return cache;
 }

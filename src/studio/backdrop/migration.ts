@@ -55,9 +55,13 @@ export function presetIdFor(sceneOrPreset: string): string | null {
 
 const packLabel = (id: string | null | undefined) => (id ? packById(id)?.label ?? id : "");
 
-/** The one line the person sees. */
+/** The one line the person sees (mirrors BackdropNotice::text in Lens Core). */
 export function noticeText(n: BackdropNotice): string {
   const pack = packLabel(n.packTo);
+  if (n.interactive) {
+    const lead = `Your wallpaper is now ${n.presetName}, the closest of Lens's new interactive wallpapers`;
+    return pack ? `${lead}, and your theme is now ${pack}.` : `${lead}.`;
+  }
   if (n.presetName && pack) return `Live wallpapers now come from Backdrop Lab. Yours is now ${n.presetName}, and your theme is now ${pack}.`;
   if (n.presetName) return `Live wallpapers now come from Backdrop Lab. Yours is now ${n.presetName}.`;
   if (pack) return `Living themes have retired. Your theme is now ${pack}, the closest match.`;
@@ -95,8 +99,8 @@ export async function deliverBackdropNotice(): Promise<void> {
     if (patch) await invoke("save_config_patch_cmd", { patch });
   }
   await invoke("push_notification_cmd", {
-    title: "Live wallpapers moved to Backdrop Lab",
-    body: `${noticeText(n)} To pick another or undo for now, open Settings › Appearance › Wallpaper.`,
+    title: n.interactive ? "New interactive wallpapers" : "Live wallpapers moved to Backdrop Lab",
+    body: `${noticeText(n)} To pick another or undo for now, open Settings › Appearance.`,
     appName: "Lens",
     category: "system",
   });

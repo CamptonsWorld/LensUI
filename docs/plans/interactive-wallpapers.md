@@ -44,6 +44,36 @@ rules. Each has a Colours or Look choice and "Move to the music".
 Licences and credits: `docs/licenses/wallpapers.md`. Paper's files are vendored unchanged with
 their LICENSE and NOTICE; the fluid port keeps the MIT notice in its header.
 
+## The old sets retire (0.7)
+
+Campton, 2026-12-07, on Settings › Creator still showing Lens Nebula, Lagoon, Polar Curtain and the
+rest: "these should have updated to our new set and retire the old sets".
+
+- **Every picker shows the new set:** Settings › Appearance › Interactive wallpapers (the Creator
+  section: stills, one live preview on hover, each scene's own choices, Set as wallpaper with Undo,
+  and "Make your own" for Backdrop Lab), the wallpaper picker, setup, the tour, theme looks, and
+  Command and voice ("play the night rain wallpaper"; old names like "aurora" still work).
+- **Built-in Backdrop Lab looks retire as wallpapers.** Backdrop Lab stays for looks people make.
+- **One move, once, with Undo** (follow-through rule 6): `backdrop_migration.rs` step 2. A built-in
+  look, a pre-0.6 scene, or a look played from Backdrop Lab under a built-in name becomes the closest
+  interactive wallpaper (`PRESET_TO_WONDER`, 61 looks, mirrored in `wonders/retired.ts` with a test).
+  Theme-coloured looks and theme pack looks go to Mesh Gradient. Looks people made and renamed stay.
+  The old settings are backed up to `backups/pre-0.7-wallpaper.json` and kept in the file, one
+  notice says what changed, and Settings offers Undo for now. A 0.6 "Undo for now" ends here.
+
+## Fixes from the 0.7 review
+
+- The music poll stops by itself half a second after the last frame (covered, fullscreen, battery,
+  Calm), and starts again on the next one.
+- WebGL context loss: the scene rebuilds when the context comes back (sleep, driver reset).
+- No pile of live previews: every card and setup tile is a still; one live preview at a time.
+- Ink keeps its ink when quality steps down (`rescale` hook; its grids follow the screen).
+- No silent 8-bit fallback for simulations: a driver without float targets fails the scene cleanly.
+- Paper Shaders licence checked in the 0.0.84 npm tarball: Apache-2.0, LICENSE identical.
+- Tests: `src/__tests__/wonders.test.ts` (Pointer, Quality, music poll, picker settings, stills)
+  and the migration tables in `backdropMigration.test.ts` and the Rust module.
+- Every picker turns the cursor input on (`wonders/apply.ts`); before this, the picker didn't.
+
 ## How it is built
 
 - `gpu.ts`: one WebGL2 context per scene, programs, half-float targets, `Pointer` (smoothed

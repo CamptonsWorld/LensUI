@@ -429,31 +429,28 @@ export function pagesFor(reason: SetupReason, opts: { tour: boolean; notes: numb
 }
 
 // ── Live wallpaper ────────────────────────────────────────────────────────────────────────────
-// The wallpaper page shows Backdrop Lab looks running for real (docs/BACKDROP_LAB.md; in 0.6
-// Backdrop Lab is the one animated desktop, docs/plans/backdrops-0.6.md). They draw behind the
-// desktop icons in Lens's own wallpaper window; the Windows wallpaper itself is never changed, and
-// turning the wallpaper off in Settings brings it back.
+// The wallpaper page offers the interactive wallpapers (docs/plans/interactive-wallpapers.md; the
+// built-in Backdrop Lab looks retired in 0.7). They draw behind the desktop icons in Lens's own
+// wallpaper window; the Windows wallpaper itself is never changed, and turning the wallpaper off in
+// Settings brings it back.
 
 export interface WallpaperChoice {
-  /** Backdrop Lab preset id. */
+  /** Interactive wallpaper scene id (src/playground/wonders). */
   id: string;
   label: string;
   blurb: string;
 }
 
-/** The scene every choice plays in (Backdrop Lab as the live wallpaper). */
-export const BACKDROP_SCENE = "backdrop";
-
-/** Backdrop Lab looks offered here, calm and colourful first. All of them are in Backdrop Lab. */
+/** Interactive wallpapers offered here, the calm keepers first. All 13 are in Settings. */
 export const WALLPAPER_CHOICES: readonly WallpaperChoice[] = [
-  { id: "lens-nebula", label: "Lens Nebula", blurb: "A slow violet nebula, Lens's own." },
-  { id: "nature-polar-curtain", label: "Polar Curtain", blurb: "Green curtains of light on a dark sky." },
-  { id: "nature-moon-sea", label: "Moon Sea", blurb: "A moonlit sea that barely moves." },
-  { id: "soft-lagoon", label: "Lagoon", blurb: "Soft teal currents." },
-  { id: "nature-afternoon-wall", label: "Afternoon Wall", blurb: "Warm sun on a wall, late in the day." },
-  { id: "light-gallery-beam", label: "Gallery Beam", blurb: "A beam of light in a dark room." },
-  { id: "pattern-midnight-tiles", label: "Midnight Tiles", blurb: "Deep blue tiles catching the light." },
-  { id: "glass-night-drive", label: "Night Drive", blurb: "City light streaking past glass." },
+  { id: "wonder-rain", label: "Night Rain", blurb: "Rain on a city window. Your cursor wipes the fog away." },
+  { id: "wonder-sea", label: "Moon Sea", blurb: "A calm sea under a moon that follows your cursor." },
+  { id: "wonder-glass", label: "Liquid Glass", blurb: "Glass drops that melt into one another." },
+  { id: "wonder-peaks", label: "Paper Peaks", blurb: "Paper mountains whose sky follows your clock." },
+  { id: "wonder-fireflies", label: "Fireflies", blurb: "Fireflies that gather round your cursor." },
+  { id: "wonder-fluid", label: "Ink", blurb: "Glowing ink you stir with your cursor." },
+  { id: "wonder-paper-mesh", label: "Mesh Gradient", blurb: "Soft colour that leans towards your cursor." },
+  { id: "wonder-coral", label: "Coral", blurb: "Coral that grows where your cursor goes." },
 ];
 
 /** Minimal shape of the wallpaper settings this needs (src/surfaces/wallpaperTypes.ts). */
@@ -464,11 +461,10 @@ export interface SceneSettingsLike {
   sceneOptions?: unknown;
 }
 
-/** The wallpaper settings showing Backdrop Lab with `preset` (pure; the rest stay as they are). */
-export function withWallpaperScene<T extends SceneSettingsLike>(s: T, preset: string): T {
-  const all = (s.sceneOptions && typeof s.sceneOptions === "object" ? s.sceneOptions : {}) as Record<string, Record<string, unknown>>;
-  const backdrop = { ...(all[BACKDROP_SCENE] ?? {}), preset, followTheme: false };
-  return { ...s, enabled: true, scene: BACKDROP_SCENE, interactive: false, sceneOptions: { ...all, [BACKDROP_SCENE]: backdrop } };
+/** The wallpaper settings playing interactive wallpaper `scene` (pure; the rest stay as they are).
+ *  The cursor input comes on, since these wallpapers answer it. */
+export function withWallpaperScene<T extends SceneSettingsLike>(s: T, scene: string): T {
+  return { ...s, enabled: true, scene, interactive: true };
 }
 
 // ── What's new highlights ─────────────────────────────────────────────────────────────────────

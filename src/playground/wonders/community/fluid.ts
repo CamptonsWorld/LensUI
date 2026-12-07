@@ -270,13 +270,12 @@ export const fluidWonder = makeWonder({
         }
         w = bw;
         h = bh;
-        const keepDye = dye;
         freeAll(gpu);
-        void keepDye;
         const aspect = bw / bh;
         const res = (n: number) => (aspect > 1 ? { x: Math.round(n * aspect), y: n } : { x: n, y: Math.round(n / aspect) });
         const sim = res(f.preview ? 64 : 128);
-        const dy = res(f.preview ? 256 : Math.min(720, Math.max(256, bh)));
+        // The dye grid follows the screen, not the internal resolution, so a quality step keeps the ink.
+        const dy = res(f.preview ? 256 : Math.min(720, Math.max(256, Math.round(f.h * 0.5))));
         dye = gpu.pingPong(dy.x, dy.y, { float: true, channels: 4 });
         vel = gpu.pingPong(sim.x, sim.y, { float: true, channels: 2 });
         pressure = gpu.pingPong(sim.x, sim.y, { float: true, channels: 1 });
@@ -290,6 +289,11 @@ export const fluidWonder = makeWonder({
           blooms.push(gpu.target(bw2, bh2, { float: true }));
         }
         burst(gpu, f, 6 + Math.floor(rng() * 6));
+      },
+      rescale(_gpu, bw, bh) {
+        // A quality step only changes the canvas the display pass draws into.
+        w = bw;
+        h = bh;
       },
       step(gpu, f) {
         const gl = gpu.gl;

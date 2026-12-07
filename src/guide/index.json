@@ -766,21 +766,21 @@
    "source": "src/components/WallpaperCard.tsx"
   },
   {
-   "id": "setting.theme.wallpapercard.your-live-desktop-moved-to-backdrop-lab",
+   "id": "setting.theme.wallpapercard.your-wallpaper-is-now-interactive",
    "kind": "setting",
-   "title": "Your live desktop moved to Backdrop Lab",
-   "text": "Lens 0.6 swapped your old scene for the closest Backdrop Lab look.",
+   "title": "Your wallpaper is now interactive",
+   "text": "Lens swapped your old live wallpaper for the closest new one. Undo puts it back.",
    "path": [
     "Settings",
     "Appearance",
     "Lens Wallpaper",
-    "Your live desktop moved to Backdrop Lab"
+    "Your wallpaper is now interactive"
    ],
    "target": {
     "surface": "settings",
     "tab": "theme",
     "card": "WallpaperCard",
-    "label": "Your live desktop moved to Backdrop Lab"
+    "label": "Your wallpaper is now interactive"
    },
    "source": "src/components/WallpaperCard.tsx"
   },
@@ -9562,7 +9562,7 @@
    "id": "doc.backdrop-lab.0",
    "kind": "doc",
    "title": "Backdrop Lab",
-   "text": "Lens Studio's background maker: animated gradients, light, glass and pattern looks that you can play as a live wallpaper , turn into a theme , or export as a still or seamless video loop . It is Lens's own take on in-browser gradient generators. The engine, shaders, looks, presets and names are written for Lens from scratch; no code, shaders, presets or assets were taken from any other product. - Open it: Settings › Appearance › Creator (compact), then Open Backdrop Lab , which opens the full Lens Studio window ( ?surface=studio , built on first open). - Code: src/studio/backdrop/ (engine in engine/ , UI in ui/ ), the wallpaper scene in src/studio/backdrop/scene.ts , and exports in src-tauri/src/studio/ . - Tests: src/ tests /backdrop.test.ts (bun) and tools/parity/backdrop/ (headless WebGL: compile, NaN, loop seam, blank frames, switch flash, screenshots).",
+   "text": "Lens Studio's background maker: animated gradients, light, glass and pattern looks that you can play as a live wallpaper , turn into a theme , or export as a still or seamless video loop . It is Lens's own take on in-browser gradient generators. The engine, shaders, looks, presets and names are written for Lens from scratch; no code, shaders, presets or assets were taken from any other product. - Open it: Settings › Appearance › Interactive wallpapers › Make your own (the compact Creator card became the interactive wallpapers in 0.7), which opens the full Lens Studio window ( ?surface=studio , built on first open). - Code: src/studio/backdrop/ (engine in engine/ , UI in ui/ ), the wallpaper scene in src/studio/backdrop/scene.ts , and exports in src-tauri/src/studio/ . - Tests: src/ tests /backdrop.test.ts (bun) and tools/parity/backdrop/ (headless WebGL: compile, NaN, loop seam, blank fr",
    "path": [
     "Docs",
     "Backdrop Lab"
@@ -19489,7 +19489,7 @@
    "id": "feature.backdrop",
    "kind": "feature",
    "title": "Backdrop Lab",
-   "text": "The one animated desktop, with presets you can tune. Settings › Appearance › Creator, or /backdrop.",
+   "text": "Make your own animated gradient, light or glass look and play it as your wallpaper. Settings › Appearance › Interactive wallpapers › Make your own, or /backdrop.",
    "path": [
     "Lens",
     "Backdrop Lab"
@@ -19504,7 +19504,7 @@
    "id": "feature.wallpaper",
    "kind": "feature",
    "title": "Wallpaper",
-   "text": "Pictures on every screen, a switcher, and 13 interactive wallpapers that answer your cursor, clicks and music (Liquid Glass, Night Rain, Ink and more). Settings › Appearance › Customise, or /wallpaper.",
+   "text": "Pictures on every screen, a switcher, and 13 interactive wallpapers that answer your cursor, clicks and music (Liquid Glass, Night Rain, Ink and more). Settings › Appearance › Customise or Interactive wallpapers, or /wallpaper.",
    "path": [
     "Lens",
     "Wallpaper"
@@ -19869,7 +19869,7 @@
    "id": "lesson.living-desktop",
    "kind": "lesson",
    "title": "Your moving desktop",
-   "text": "A moving Backdrop Lab wallpaper behind your icons, and when it rests. Open Wallpaper. Play a Backdrop Lab look. Let it rest when you can't see it",
+   "text": "An interactive wallpaper behind your icons that answers your cursor, and when it rests. Open Wallpaper. Play an interactive wallpaper. Let it rest when you can't see it",
    "path": [
     "Guide",
     "Lessons",
@@ -20311,7 +20311,7 @@
   {
    "id": "living-desktop",
    "title": "Your moving desktop",
-   "summary": "A moving Backdrop Lab wallpaper behind your icons, and when it rests.",
+   "summary": "An interactive wallpaper behind your icons that answers your cursor, and when it rests.",
    "minutes": 3,
    "order": 4,
    "requires": null,
@@ -20321,7 +20321,7 @@
     {
      "n": 1,
      "title": "Open Wallpaper",
-     "text": "Wallpaper is in Settings › Appearance › Customise, under Your desktop. It says what's behind your icons now: your Windows wallpaper, your own picture, or a Backdrop Lab look.",
+     "text": "Wallpaper is in Settings › Appearance › Customise, under Your desktop. It says what's behind your icons now: your Windows wallpaper, your own picture, or an interactive wallpaper.",
      "show": "settings:theme:Wallpaper",
      "target": {
       "surface": "settings",
@@ -20331,8 +20331,8 @@
     },
     {
      "n": 2,
-     "title": "Play a Backdrop Lab look",
-     "text": "In Backdrop Lab (Settings › Appearance › Creator), press Inspire until you like what you see, then Set as live wallpaper. Undo puts your previous wallpaper back. Open Backdrop Lab to make your own look."
+     "title": "Play an interactive wallpaper",
+     "text": "In Settings › Appearance › Interactive wallpapers, point at the big preview to try one with your cursor, pick its colours, then press Set as wallpaper. Undo puts your previous wallpaper back. Move to the music makes it pulse with what's playing. To make a look of your own, press Make your own to open Backdrop Lab."
     },
     {
      "n": 3,

@@ -44,6 +44,9 @@ export interface WonderHooks {
   render(gpu: Gpu, f: FrameState): void;
   /** Free what `init` made (before a re-init). */
   free?(gpu: Gpu): void;
+  /** Optional: only the internal resolution changed (a quality step), the screen didn't. Scenes
+   *  that keep a simulation on their own grid use it to keep their state instead of re-init. */
+  rescale?(gpu: Gpu, w: number, h: number, f: FrameState): void;
   reset?(gpu: Gpu, f: FrameState): void;
 }
 
@@ -73,6 +76,8 @@ export const MUSIC_FIELD: SettingField = {
   hint: "Reads the speaker level only. Turn on Audio-reactive scene in Settings › Music.",
 };
 
+const CLICKS = new Float32Array(12);
+
 /** Sets the standard uniforms on the bound program. */
 export function setCommon(gpu: Gpu, p: Program, f: FrameState, w: number, h: number) {
   const gl = gpu.gl;
@@ -87,7 +92,7 @@ export function setCommon(gpu: Gpu, p: Program, f: FrameState, w: number, h: num
   gl.uniform1f(p.u("uSeed"), (f.seed % 1000) / 1000);
   const loc = p.u("uClicks");
   if (loc) {
-    const arr = new Float32Array(12);
+    const arr = CLICKS;
     const cl = f.pointer.clicks.slice(-4);
     for (let i = 0; i < 4; i++) {
       const c = cl[i];
@@ -113,7 +118,8 @@ export function makeWonder(spec: WonderSpec): WonderModule {
     meta: spec.meta,
     create(ctx: SceneContext): SceneInstance {
       const gpu = new Gpu(ctx.canvas);
-      const hooks = spec.hooks();
+      let hooks = spec.hooks();
+      let generation = gpu.generation;
       let opts = normaliseOptions(mod, ctx.options);
       let cssW = ctx.width, cssH = ctx.height, dpr = ctx.dpr;
       const start = (spec.scale ?? 0.5) * (ctx.preview ? 1 : Math.min(1.5, Math.max(1, dpr)));
@@ -131,13 +137,14 @@ export function makeWonder(spec: WonderSpec): WonderModule {
       music();
       const f: FrameState = { t: 0, dt: 0, w: cssW, h: cssH, pointer, level: 0, beat: 0, opts, seed: ctx.seed, preview: ctx.preview };
       let bw = 1, bh = 1;
-      const size = () => {
+      const size = (rescaleOnly = false) => {
         bw = Math.max(32, Math.round(cssW * quality.scale));
         bh = Math.max(18, Math.round(cssH * quality.scale));
         ctx.canvas.width = bw;
         ctx.canvas.height = bh;
         f.w = cssW;
         f.h = cssH;
+        if (rescaleOnly && hooks.rescale) return hooks.rescale(gpu, bw, bh, f);
         hooks.free?.(gpu);
         hooks.init(gpu, bw, bh, f);
       };
@@ -161,7 +168,13 @@ export function makeWonder(spec: WonderSpec): WonderModule {
         },
         render() {
           if (gpu.lost) return;
-          if (!ctx.preview && quality.tick(performance.now())) size();
+          if (gpu.generation !== generation) {
+            // The context came back after a loss: everything the hooks made is gone, start fresh.
+            generation = gpu.generation;
+            hooks = spec.hooks();
+            size();
+          }
+          if (!ctx.preview && quality.tick(performance.now())) size(true);
           hooks.render(gpu, f);
         },
         resize(width: number, height: number, d: number) {

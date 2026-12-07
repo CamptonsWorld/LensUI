@@ -10,6 +10,11 @@ Plan: [docs/plans/interactive-wallpapers.md](../plans/interactive-wallpapers.md)
   Wallpaper picker (`src/wallpapers/virtual.ts`, kind `interactive`).
 - Credits: `docs/licenses/wallpapers.md`, `docs/THIRD_PARTY_NOTICES.md`.
 - Fable pass over the six Lens scenes: done. PR 118 open (card stills committed).
+- 2026-12-07 evening: the old sets retire (Campton). Settings › Appearance › Interactive wallpapers
+  replaces the Creator card (`wonders/ui/WondersCard.tsx`); picker, setup, tour, theme looks, Command
+  and voice show the new set; `backdrop_migration.rs` step 2 moves people once with backup + Undo.
+  The 0.7 review's fix list is done (see the plan). Rust module tests were run in a stub crate on
+  Linux (the app crate needs Windows); the real `cargo test` runs in CI with the `ready` label.
 - Iteration screenshots: `/mnt/project-files/interactive-wallpapers/` (copies on the PC under
   Desktop\LensUI-handoff\interactive-wallpapers when synced).
 

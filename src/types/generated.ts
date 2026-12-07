@@ -525,6 +525,8 @@ export interface BackdropNotice {
   /** Living pack to swap and its replacement (the frontend applies it). */
   packFrom: string | null;
   packTo: string | null;
+  /** 0.7: `preset_name` names the interactive wallpaper that replaced the old one. */
+  interactive: boolean;
 }
 
 /**

@@ -1,6 +1,6 @@
 // Backdrop Lab harness (docs/BACKDROP_LAB.md §Tests). Scenes, by ?scene=…:
 //   lab        the Studio window (Backdrop Lab) in the theme given by &preset=
-//   creator    the Settings › Appearance › Creator embed
+//   creator    the Settings › Appearance › Interactive wallpapers card (was Creator)
 //   modes      every look as a labelled thumbnail
 //   frame      one backdrop full-viewport: &id=<preset> or &mode=<look>, &t=<seconds>
 //   checks     shader compile, NaN, seam and determinism checks → window.result (JSON)
@@ -68,18 +68,14 @@ async function run() {
     return;
   }
   if (scene === "creator") {
-    const { CreatorCard } = await import("../../../src/studio/backdrop/ui/CreatorCard");
-    const { useLensState } = await import("../../../src/hooks/useLensState");
-    const App = () => {
-      const { config, updateConfig } = useLensState();
-      return (
-        <div className="lens-glass" style={{ padding: 18, width: 760 }}>
-          <div className="cc-section-title">Creator</div>
-          <div className="cc-section-sub" style={{ marginBottom: 10 }}>Make your own animated backgrounds and themes with Backdrop Lab.</div>
-          <CreatorCard config={config} updateConfig={updateConfig} />
-        </div>
-      );
-    };
+    const { WondersCard } = await import("../../../src/playground/wonders/ui/WondersCard");
+    const App = () => (
+      <div className="lens-glass" style={{ padding: 18, width: 760 }}>
+        <div className="cc-section-title">Interactive wallpapers</div>
+        <div className="cc-section-sub" style={{ marginBottom: 10 }}>Wallpapers that answer your cursor, clicks and music. Point at one to try it.</div>
+        <WondersCard />
+      </div>
+    );
     ReactDOM.createRoot(root).render(<App />);
     return;
   }

@@ -1,7 +1,6 @@
 // Lens setup (docs/SETUP.md): when it opens, and that Skip and Finish write only what they say.
-import { presetById } from "../studio/backdrop/engine/presets";
 import { describe, expect, it, test } from "bun:test";
-import { readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import {
   applyChoices,
@@ -215,24 +214,21 @@ describe("the first-run tour", () => {
     expect(pagesFor("forced", { tour: true, notes: 0, extras: 0 })).toEqual(["done"]);
   });
 
-  test("every live wallpaper on offer is a real Backdrop Lab preset", () => {
-    for (const w of WALLPAPER_CHOICES) expect(presetById(w.id)?.name).toBe(w.label);
-    expect(sceneById("backdrop")?.interactive).toBeFalsy();
+  test("every live wallpaper on offer is a real interactive wallpaper, with a still", () => {
+    for (const w of WALLPAPER_CHOICES) {
+      expect(sceneById(w.id)?.name).toBe(w.label);
+      expect(sceneById(w.id)?.interactive).toBe(true);
+      expect(existsSync(join(import.meta.dir, "..", "..", "public", "wallpapers", "interactive", `${w.id}.jpg`))).toBe(true);
+    }
   });
 
   test("picking a wallpaper changes only the scene switches, and only at Finish", () => {
     const s = { enabled: false, scene: "", interactive: true, file: "C:/w.jpg", fps: 30, sceneOptions: { backdrop: { fps: 30 } } };
-    expect(withWallpaperScene(s, "nature-moon-sea")).toEqual({
-      ...s,
-      enabled: true,
-      scene: "backdrop",
-      interactive: false,
-      sceneOptions: { backdrop: { fps: 30, preset: "nature-moon-sea", followTheme: false } },
-    });
+    expect(withWallpaperScene({ ...s, interactive: false }, "wonder-sea")).toEqual({ ...s, enabled: true, scene: "wonder-sea", interactive: true });
     // The wallpaper is not part of the Lens config: applyChoices leaves the config alone for it.
     const base = sampleConfig();
-    expect(changedPaths(base, applyChoices(base, { extras: {}, wallpaper: "nature-polar-curtain" }, "0.3.0")).sort()).toEqual(["onboardingCompleted", "setupSeenVersion"]);
-    expect(describeChoices({ extras: {}, wallpaper: "nature-polar-curtain" }, (x) => x, (x) => x)).toContain("Live wallpaper: Polar Curtain");
+    expect(changedPaths(base, applyChoices(base, { extras: {}, wallpaper: "wonder-rain" }, "0.3.0")).sort()).toEqual(["onboardingCompleted", "setupSeenVersion"]);
+    expect(describeChoices({ extras: {}, wallpaper: "wonder-rain" }, (x) => x, (x) => x)).toContain("Live wallpaper: Night Rain");
   });
 
   test("the search demo does sums without eval, and ignores anything else", () => {

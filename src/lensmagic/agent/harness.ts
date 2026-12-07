@@ -67,7 +67,7 @@ const TEACH: Record<string, string> = {
   set_color_mode: "Quick settings on the Top Bar has the light and dark switch.",
   set_dock_style: "Right-click the Dock and pick Dock & Bar for its look.",
   next_wallpaper: "Right-click the desktop for the next wallpaper.",
-  set_wallpaper_scene: "Settings › Backdrop has every scene.",
+  set_wallpaper_scene: "Settings › Appearance › Interactive wallpapers has every one.",
   make_backdrop: "Settings › Backdrop › Make your own builds one by hand.",
   set_volume: "Quick settings on the Top Bar, or scroll on the volume icon.",
   set_mute: "Click the volume icon on the Top Bar.",

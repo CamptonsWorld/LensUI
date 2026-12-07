@@ -145,16 +145,15 @@ describe("library filtering", () => {
     expect(toggleLabel([], "a:b")).toEqual(["ab"]);
   });
 
-  test("Lens' own backdrops are in the library, never hidden by default (living themes retired in 0.6)", () => {
+  test("Lens' own wallpapers are the interactive set, never hidden by default (older sets retired in 0.6 and 0.7)", () => {
     const live = virtualCards();
-    expect(live.length).toBeGreaterThan(20);
     expect(live.some((c) => c.kind === "living")).toBe(false);
-    expect(live.some((c) => c.kind === "preset")).toBe(true);
+    expect(live.some((c) => c.kind === "preset")).toBe(false);
     expect(live.every((c) => c.palette.length === 5 && c.art.includes("gradient") && !c.meta.hidden)).toBe(true);
-    // The interactive wallpapers lead the fan, each pointing at a real scene.
+    // Every card points at a real interactive scene.
     const interactive = live.filter((c) => c.kind === "interactive");
-    expect(interactive.length).toBeGreaterThanOrEqual(10);
-    expect(live[0].kind).toBe("interactive");
+    expect(interactive.length).toBe(13);
+    expect(interactive.length).toBe(live.length);
     for (const c of interactive) expect(sceneById(c.id.slice("scene:".length))).not.toBeNull();
     expect(new Set(live.map((c) => c.id)).size).toBe(live.length);
   });

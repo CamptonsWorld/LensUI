@@ -18,6 +18,9 @@ import { readSchedule } from "../themes/schedule";
 import { SHAPE_STYLES, normalizeShapeStyle } from "../themes/shapes/shapes";
 import { BORDER_LABEL, BUTTON_STYLE_LABEL, GROUPS, SHAPE_LABEL, TILE_LABEL, TILE_SHAPE_LABEL, summary as rowSummary, type RowId, type WallpaperFacts } from "./customise";
 import { presetById } from "../studio/backdrop/engine/presets";
+import { wonderById } from "../playground/wonders";
+import { wonderFor } from "../playground/wonders/retired";
+import { playWonder, restoreWonder } from "../playground/wonders/apply";
 import { ColorWheel } from "../components/ColorWheel";
 import { ThemeGallery, PackCard } from "../components/ThemeGallery";
 import { ThemeScheduleCard } from "../components/ThemeScheduleCard";
@@ -263,8 +266,9 @@ const HeroPreview: React.FC<{ config: LensConfig; accent: string; pack?: ThemePa
 const LookFinishRow: React.FC<{ config: LensConfig; pack: NonNullable<ReturnType<typeof packById>>; updateConfig: (next: LensConfig) => void }> = ({ config, pack, updateConfig }) => {
   const [status, setStatus] = useState<string | null>(null);
   const [undo, setUndo] = useState<(() => void) | null>(null);
+  // Looks drawn before 0.7 name a Backdrop Lab look; it plays the interactive wallpaper that replaced it.
   const wallId = pack.look?.wallpaper;
-  const wall = wallId ? presetById(wallId) : undefined;
+  const wall = wallId ? wonderById(wonderFor(wallId) ?? "") : undefined;
   const dock = pack.dockStyle ? normalizeDockStyle(pack.dockStyle) : null;
   const dockIsSet = !dock || dockStyleOf(config) === dock;
   const finish = pack.look?.dock?.finish;
@@ -288,10 +292,9 @@ const LookFinishRow: React.FC<{ config: LensConfig; pack: NonNullable<ReturnType
   const useWallpaper = async () => {
     if (!wall) return;
     try {
-      const { setLiveWallpaper, restoreWallpaper } = await import("../studio/backdrop/apply");
-      const prev = await setLiveWallpaper(wall.state, { preset: wall.id });
+      const prev = await playWonder(wall.id);
       setStatus(`Wallpaper set to ${wall.name}.`);
-      setUndo(() => () => void restoreWallpaper(prev).catch(quiet));
+      setUndo(() => () => void restoreWonder(prev).catch(quiet));
     } catch (e) {
       setStatus(`The wallpaper could not be changed (${String(e)}).`);
       setUndo(null);
@@ -617,7 +620,7 @@ export const ThemeTab: React.FC<Props> = ({ config, winTheme, updateConfig, onAp
   const ws = wallpaper?.settings;
   const wallpaperPreset = String((ws?.sceneOptions as Record<string, Record<string, unknown>> | undefined)?.backdrop?.preset ?? "");
   const wallpaperFacts: WallpaperFacts | null = wallpaper && ws
-    ? { enabled: !!ws.enabled, scene: ws.scene ?? "", file: wallpaper.path ? wallpaper.path.split(/[\\/]/).pop() ?? null : null, preset: wallpaperPreset, presetName: presetById(wallpaperPreset)?.name ?? null }
+    ? { enabled: !!ws.enabled, scene: ws.scene ?? "", file: wallpaper.path ? wallpaper.path.split(/[\\/]/).pop() ?? null : null, preset: wallpaperPreset, presetName: presetById(wallpaperPreset)?.name ?? null, sceneName: wonderById(ws.scene ?? "")?.name ?? null }
     : null;
 
   const noFrameColours = !!winTheme.osFeatures && !winTheme.osFeatures.frameColors;

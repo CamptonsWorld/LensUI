@@ -61,12 +61,14 @@ export interface PingPong {
 
 export class Gpu {
   readonly gl: WebGL2RenderingContext;
-  readonly floatTargets: boolean;
+  floatTargets: boolean;
   readonly linearFloat: boolean;
   private vao: WebGLVertexArrayObject;
   private programs: WebGLProgram[] = [];
   private targets: Target[] = [];
   lost = false;
+  /** Goes up each time the context comes back after a loss: every program and target is gone. */
+  generation = 0;
 
   constructor(readonly canvas: HTMLCanvasElement) {
     const gl = canvas.getContext("webgl2", {
@@ -85,11 +87,25 @@ export class Gpu {
     gl.getExtension("OES_texture_float_linear");
     this.vao = gl.createVertexArray()!;
     canvas.addEventListener("webglcontextlost", this.onLost, false);
+    canvas.addEventListener("webglcontextrestored", this.onRestored, false);
   }
 
   private onLost = (e: Event) => {
+    // preventDefault asks the browser to give the context back (after sleep, a driver reset or
+    // when too many pages hold contexts).
     e.preventDefault();
     this.lost = true;
+  };
+
+  private onRestored = () => {
+    const gl = this.gl;
+    this.programs = [];
+    this.targets = [];
+    this.floatTargets = !!gl.getExtension("EXT_color_buffer_float") || !!gl.getExtension("EXT_color_buffer_half_float");
+    gl.getExtension("OES_texture_float_linear");
+    this.vao = gl.createVertexArray()!;
+    this.lost = false;
+    this.generation++;
   };
 
   program(fs: string, vs: string = VS): Program {
@@ -125,10 +141,12 @@ export class Gpu {
     };
   }
 
-  /** A colour target. `float` asks for half-float (simulations); falls back to 8-bit. */
+  /** A colour target. `float` asks for half-float, which simulations need: signed velocities and
+   *  pressures can't live in 8 bits, so without it the scene fails cleanly instead of drawing garbage. */
   target(w: number, h: number, opts: { float?: boolean; channels?: 1 | 2 | 4; linear?: boolean } = {}): Target {
     const gl = this.gl;
-    const float = !!opts.float && this.floatTargets;
+    if (opts.float && !this.floatTargets) throw new Error("This graphics driver can't render to float textures");
+    const float = !!opts.float;
     const ch = opts.channels ?? 4;
     const internal = float ? (ch === 1 ? gl.R16F : ch === 2 ? gl.RG16F : gl.RGBA16F) : ch === 1 ? gl.R8 : ch === 2 ? gl.RG8 : gl.RGBA8;
     const format = ch === 1 ? gl.RED : ch === 2 ? gl.RG : gl.RGBA;
@@ -193,6 +211,7 @@ export class Gpu {
   dispose() {
     const gl = this.gl;
     this.canvas.removeEventListener("webglcontextlost", this.onLost);
+    this.canvas.removeEventListener("webglcontextrestored", this.onRestored);
     for (const t of this.targets) {
       gl.deleteTexture(t.tex);
       gl.deleteFramebuffer(t.fbo);
@@ -236,7 +255,6 @@ export class Pointer {
   }
 
   step(dt: number, input: InputState, w: number, h: number, smoothing = 10) {
-    const px = this.tx, py = this.ty;
     this.moves.length = 0;
     let lastX = this.tx, lastY = this.ty;
     for (const e of input.events) {
@@ -275,8 +293,6 @@ export class Pointer {
     this.vy += ((ny - this.y) * inv - this.vy) * Math.min(1, dt * 8);
     this.x = nx;
     this.y = ny;
-    void px;
-    void py;
   }
 }
 

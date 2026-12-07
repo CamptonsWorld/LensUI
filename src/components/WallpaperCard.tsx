@@ -9,7 +9,6 @@ import type { WallpaperFile, WallpaperScreen, WallpaperSettings, WallpaperState 
 import { ScreensPicker } from "../wallpapers/ScreensPicker";
 import { oops } from "../ui/oops";
 import { packById, applyThemePack } from "../themes/packs";
-import { setPendingStudioView } from "../wallpapers/open";
 
 interface Props {
   config: LensConfig;
@@ -38,7 +37,8 @@ export const WallpaperCard: React.FC<Props> = ({ config, onUpdateConfig }) => {
   const [target, setTarget] = useState("");
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  // 0.6: Undo for now after live wallpapers moved to Backdrop Lab (docs/plans/backdrops-0.6.md).
+  // 0.7: Undo for now after the old sets moved to the interactive wallpapers
+  // (docs/plans/interactive-wallpapers.md, src-tauri/src/backdrop_migration.rs).
   const [canUndo, setCanUndo] = useState(false);
   useEffect(() => {
     invoke<boolean>("backdrop_migration_can_undo").then(setCanUndo).catch(() => setCanUndo(false));
@@ -54,10 +54,8 @@ export const WallpaperCard: React.FC<Props> = ({ config, onUpdateConfig }) => {
       oops("undo the wallpaper change")(e);
     }
   };
-  const pickBackdrop = () => {
-    setPendingStudioView("backdrop");
-    invoke("open_surface", { label: "studio" }).catch(oops("open Backdrop Lab"));
-  };
+  // The interactive wallpapers are further down this same page.
+  const pickBackdrop = () => document.getElementById("sec-creator")?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   const refresh = useCallback(() => {
     invoke<WallpaperState>("get_wallpaper_state_cmd").then(setState).catch(() => {});
@@ -372,8 +370,8 @@ export const WallpaperCard: React.FC<Props> = ({ config, onUpdateConfig }) => {
       {canUndo && (
         <div className="cc-row" role="status">
           <div>
-            <div className="cc-label">Your live desktop moved to Backdrop Lab</div>
-            <div className="cc-desc">Lens 0.6 swapped your old scene for the closest Backdrop Lab look.</div>
+            <div className="cc-label">Your wallpaper is now interactive</div>
+            <div className="cc-desc">Lens swapped your old live wallpaper for the closest new one. Undo puts it back.</div>
           </div>
           <div className="cc-chip-grid">
             <button type="button" className="cc-btn" data-weight="medium" onClick={pickBackdrop}>

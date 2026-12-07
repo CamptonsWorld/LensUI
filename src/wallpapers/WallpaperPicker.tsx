@@ -14,6 +14,7 @@ import { ToastHost, toast } from "../ui";
 import { usePresence } from "../ui/motion";
 import { useLensState } from "../hooks/useLensState";
 import { presetById } from "../studio/backdrop/engine";
+import { wonderSettings } from "../playground/wonders/apply";
 import { makeTheme, setLiveWallpaper } from "../studio/backdrop/apply";
 import { vars } from "../studio/backdrop/ui/vars";
 import type { WallpaperSettings } from "../surfaces/wallpaperTypes";
@@ -257,7 +258,8 @@ export const WallpaperPicker: React.FC<{ windowControls?: React.ReactNode; onOpe
           if (!preset) return;
           await setLiveWallpaper(preset.state);
         } else if (card.kind === "living" || card.kind === "interactive") {
-          await wallpapersApi.setHost({ ...prev, enabled: true, scene: card.id.slice(card.id.indexOf(":") + 1), calm: false });
+          // Interactive wallpapers need the cursor input on (wonderSettings turns it on).
+          await wallpapersApi.setHost(wonderSettings(prev, card.id.slice(card.id.indexOf(":") + 1)));
         } else {
           await wallpapersApi.set(card.id);
         }

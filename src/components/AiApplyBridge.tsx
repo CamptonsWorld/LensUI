@@ -9,9 +9,9 @@ import { applyThemePack, packById } from "../themes/packs";
 import { onAiApply } from "../ai/client";
 import { configForStyle } from "../dock/useStylePick";
 import { DOCK_STYLES } from "../dock/styles";
-import { presetById } from "../studio/backdrop/engine/presets";
-import { presetIdFor } from "../studio/backdrop/migration";
-import { setLiveWallpaper } from "../studio/backdrop/apply";
+import { wonderFor } from "../playground/wonders/retired";
+import { wonderById } from "../playground/wonders";
+import { playWonder } from "../playground/wonders/apply";
 import { wallpapersApi } from "../wallpapers/api";
 
 interface Props {
@@ -160,17 +160,17 @@ export function AiApplyBridge({ config, updateConfig }: Props) {
           invoke("open_surface", { label: "overview" }).catch(() => notify("Overview", "Overview could not open."));
           return;
         case "set_wallpaper_scene": {
-          // "play the lagoon backdrop": a Backdrop Lab look as the live wallpaper. Old scene ids
-          // (from before 0.6) play the look that replaced them.
-          const id = presetIdFor(String(args.scene ?? ""));
-          const preset = id ? presetById(id) : undefined;
-          if (!preset) {
-            notify("Wallpaper", "Lens doesn't have a backdrop by that name. Open Backdrop Lab to see them all.");
+          // "play the night rain wallpaper": an interactive wallpaper. Old Backdrop Lab look ids and
+          // pre-0.6 scene ids play the wallpaper that replaced them.
+          const id = wonderFor(String(args.scene ?? ""));
+          const scene = id ? wonderById(id) : null;
+          if (!scene) {
+            notify("Wallpaper", "Lens doesn't have a wallpaper by that name. Settings › Appearance › Interactive wallpapers shows them all.");
             return;
           }
-          setLiveWallpaper(preset.state, { preset: preset.id, followTheme: false })
-            .then(() => notify("Wallpaper", `${preset.name} is on your desktop.`))
-            .catch(() => notify("Wallpaper", "That backdrop could not be shown."));
+          playWonder(scene.id)
+            .then(() => notify("Wallpaper", `${scene.name} is on your desktop.`))
+            .catch(() => notify("Wallpaper", "Couldn't show that wallpaper. Try again."));
           return;
         }
         case "set_calm_mode": {
