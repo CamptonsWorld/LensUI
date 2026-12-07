@@ -68,6 +68,7 @@ Left for later: the AI rows (Rewrite, Explain, Translate) in Lens's windows need
 - Before/after sheet: `docs/screenshots/page-menu-before-after.png`.
 - Wave 2: `src/__tests__/appMenu.test.ts`; `tools/parity/appmenu/shoot.mjs` in the real frontend (a field with and without a selection, Paste, Select all by keyboard, selected text, Esc, empty space opens nothing, the Dock keeps its own menu), dark and light.
 - 2026-12-07 fix (Campton: no menu on selected text in Lens Browser, Windows build): the page's own menu is cancelled only once Lens's menu is showing, so a click that breaks the menu still gets a menu, and the reason is kept (`menuStatus().error`); a blur or resize in the first 300 ms after opening (Lens or Windows settling) no longer closes it; Lens's selection bar no longer appears over Lens Browser pages (their text sits in msedgewebview2.exe, so it wasn't counted as Lens's own window). Checked in `page-menu.mjs`.
+- 2026-12-07 Trusted Types (found by the YouTube orb thread, PR 132): YouTube and other sites that enforce `require-trusted-types-for 'script'` make any `innerHTML` write throw, so the menu and the Magic snip flyout never showed there. `page_agent.js` now builds its markup with `setMarkup` (createElement, no innerHTML). `page-menu.mjs` checks the menu and a hold-to-snip on a page that enforces Trusted Types.
 - Not yet run on a real PC: Copy image (Windows decoder), Save link / image into Downloads, Paste.
 
 ## 8. Handoff

@@ -678,7 +678,7 @@
       : "";
     menuHost = D.createElement("lens-menu");
     const root = menuHost.attachShadow({ mode: "closed" });
-    root.innerHTML = `<style>
+    setMarkup(root, `<style>
       :host{all:initial}
       .m{position:fixed;z-index:2147483647;box-sizing:border-box;min-width:224px;max-width:300px;max-height:calc(100vh - 12px);overflow:auto;padding:5px;border-radius:12px;
          background:#0b0b0e;color:#fafafa;border:1px solid rgba(255,255,255,.14);box-shadow:0 14px 36px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.04);
@@ -698,7 +698,7 @@
         button:hover:not([disabled]),button:focus-visible{background:rgba(9,9,11,.07)} button:focus-visible{outline-color:rgba(9,9,11,.5)}
         .sep{background:rgba(9,9,11,.1)} .kb{color:#71717a} .lh{color:#3f3f46}
       }
-    </style><div class="m" role="menu" tabindex="-1" aria-label="${esc(set.title)}">${groupsHtml}${lensHtml}</div>`;
+    </style><div class="m" role="menu" tabindex="-1" aria-label="${esc(set.title)}">${groupsHtml}${lensHtml}</div>`);
     const m = root.querySelector(".m");
     menuHost.__m = m;
     D.documentElement.appendChild(menuHost);
@@ -828,6 +828,40 @@
     printer: '<path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8" rx="1"/>',
   };
   const icon = (n) => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n] || IC.sparkles}</svg>`;
+  // Builds Lens's own markup with createElement, never innerHTML: sites that enforce Trusted Types
+  // (YouTube, Google) make an innerHTML write throw, which left no right-click menu and no Magic
+  // flyout there. The markup is Lens's own (labels go through esc), so a small parser is enough:
+  // tags with double-quoted attributes, text with esc's entities, <style> kept as raw text.
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  const VOID = /^(img|hr|br|input|path|rect|circle|line|polyline|polygon|ellipse|stop)$/i;
+  const unesc = (t) => t.replace(/&(amp|lt|gt|quot|#39|#x27|nbsp);/g, (_, k) => ({ amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", "#x27": "'", nbsp: "\u00a0" })[k]);
+  function setMarkup(parent, markup) {
+    while (parent.firstChild) parent.removeChild(parent.firstChild);
+    const stack = [parent];
+    const re = /<style>([\s\S]*?)<\/style>|<\/([a-zA-Z][\w-]*)\s*>|<([a-zA-Z][\w-]*)((?:\s+[\w:-]+(?:="[^"]*")?)*)\s*(\/?)>|([^<]+)/g;
+    let m;
+    while ((m = re.exec(String(markup)))) {
+      const top = stack[stack.length - 1];
+      if (m[1] !== undefined) {
+        const st = natCreate.call(D, "style");
+        st.textContent = m[1];
+        top.appendChild(st);
+      } else if (m[2]) {
+        if (stack.length > 1) stack.pop();
+      } else if (m[3]) {
+        const tag = m[3];
+        const svg = tag.toLowerCase() === "svg" || (top.namespaceURI === SVG_NS && top !== parent);
+        const el = svg ? D.createElementNS(SVG_NS, tag) : natCreate.call(D, tag);
+        const ar = /([\w:-]+)(?:="([^"]*)")?/g;
+        let a;
+        while ((a = ar.exec(m[4] || ""))) el.setAttribute(a[1], a[2] === undefined ? "" : unesc(a[2]));
+        top.appendChild(el);
+        if (!m[5] && !VOID.test(tag)) stack.push(el);
+      } else if (m[6]) {
+        top.appendChild(D.createTextNode(unesc(m[6])));
+      }
+    }
+  }
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const reduceMotion = () => { try { return W.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (_) { return false; } };
   const ours = (el) => !!el && (el === magicHost || el === menuHost);
@@ -850,7 +884,7 @@
     magicHost = D.createElement("lens-magic");
     magicRoot = magicHost.attachShadow({ mode: "closed" });
     const frames = MAGIC_CURSORS.length ? MAGIC_CURSORS : [MAGIC_FALLBACK];
-    magicRoot.innerHTML = `<style>
+    setMarkup(magicRoot, `<style>
       :host{all:initial}
       .ov{position:fixed;inset:0;z-index:2147483646;cursor:${frames[0]};background:rgba(0,0,0,.06)}
       .ov.has{background:transparent}
@@ -871,7 +905,7 @@
       hr{border:0;border-top:1px solid rgba(255,255,255,.08);margin:4px 2px}
       .more{opacity:.7}
       @media (prefers-color-scheme: light){.f,.hint{background:#fafafa;color:#09090b;border-color:rgba(9,9,11,.14)} button:hover,button:focus-visible,button.on{background:rgba(9,9,11,.07)} .orb{box-shadow:0 0 0 2px #fafafa,0 0 0 3px rgba(9,9,11,.2)} hr{border-top-color:rgba(9,9,11,.1)} .note{color:#7a5a00}}
-    </style><div class="ov" part="overlay"></div><div class="r"></div><div class="hint">Drag over anything \u00b7 let go for what's under the pointer \u00b7 Esc cancels</div>`;
+    </style><div class="ov" part="overlay"></div><div class="r"></div><div class="hint">Drag over anything \u00b7 let go for what's under the pointer \u00b7 Esc cancels</div>`);
     D.documentElement.appendChild(magicHost);
     const ov = magicRoot.querySelector(".ov");
     ov.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -1083,7 +1117,7 @@
     f.className = "f";
     f.setAttribute("role", "menu");
     f.setAttribute("aria-label", `Lens Magic: ${set.label}`);
-    f.innerHTML = `<div class="hd"><span class="orb"></span><span class="k">${esc(set.label)}</span></div>${snippet ? `<div class="sn">${esc(clip(snippet, 140))}</div>` : ""}${sense.password ? '<div class="note">A password field is in this area. Lens left it out.</div>' : ""}${set.rows.map(row).join("")}${set.more.length ? `<hr><button class="more" data-more="1">${icon("sparkles")}<span class="l">More (${set.more.length})</span><span class="kb">\u2026</span></button><div class="mr" hidden>${set.more.map((r, i) => row(r, set.rows.length + i)).join("")}</div>` : ""}`;
+    setMarkup(f, `<div class="hd"><span class="orb"></span><span class="k">${esc(set.label)}</span></div>${snippet ? `<div class="sn">${esc(clip(snippet, 140))}</div>` : ""}${sense.password ? '<div class="note">A password field is in this area. Lens left it out.</div>' : ""}${set.rows.map(row).join("")}${set.more.length ? `<hr><button class="more" data-more="1">${icon("sparkles")}<span class="l">More (${set.more.length})</span><span class="kb">\u2026</span></button><div class="mr" hidden>${set.more.map((r, i) => row(r, set.rows.length + i)).join("")}</div>` : ""}`);
     magicRoot.appendChild(f);
     const pos = MS.flyoutPosition(area, { w: 252, h: f.offsetHeight || 320 }, { w: innerWidth, h: innerHeight });
     f.style.left = `${pos.x}px`;

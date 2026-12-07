@@ -54,6 +54,8 @@ await ctx.addInitScript({ content: tabScript });
 await ctx.route("https://menu.test/**", (route) => {
   const u = route.request().url();
   if (u.endsWith("/cat.svg")) return route.fulfill({ status: 200, contentType: "image/svg+xml", body: PHOTO });
+  // A page that enforces Trusted Types, as YouTube does: any innerHTML write from a script throws.
+  if (u.endsWith("/tt")) return route.fulfill({ status: 200, contentType: "text/html", headers: { "content-security-policy": "require-trusted-types-for 'script'" }, body: PAGE.replace(/<script>[\s\S]*?<\/script>/, "") });
   return route.fulfill({ status: 200, contentType: "text/html", body: PAGE });
 });
 const page = await ctx.newPage();
@@ -262,6 +264,31 @@ check("a site's own menu wins (Lens stays out)", s.opened === opened && (await p
 // Near the bottom-right corner the menu flips to stay on screen.
 s = await rightClick(1090, 750);
 check("opens inside the window at the corner", s.open);
+
+// On a page that enforces Trusted Types (YouTube): the menu and the Magic flyout are built
+// without innerHTML, so they still show (coordinator, 2026-12-07: no Lens menu on YouTube).
+await page.goto("https://menu.test/tt");
+await page.waitForTimeout(200);
+const enforced = await page.evaluate(() => { try { document.createElement("div").innerHTML = "<b>x</b>"; return false; } catch (_) { return true; } });
+check("the Trusted Types page really refuses innerHTML", enforced);
+await page.evaluate(() => { const r = document.createRange(); r.selectNodeContents(document.getElementById("pick")); getSelection().removeAllRanges(); getSelection().addRange(r); });
+p = await center("#pick");
+await page.mouse.click(p.x, p.y, { button: "right" });
+await page.waitForTimeout(320);
+s = await agent({ op: "menuStatus" });
+check("Trusted Types page: selected text gets the menu with the Lens section", s.open && s.last && s.last.title === "Selection" && s.last.lens.length > 0 && !s.error, JSON.stringify({ open: s.open, last: s.last, error: s.error }));
+await shot("trusted-types", p);
+await page.keyboard.press("Escape");
+await page.waitForTimeout(200);
+p = await center("#text p");
+await page.mouse.move(p.x, p.y);
+await page.mouse.down({ button: "right" });
+await page.waitForTimeout(560);
+await page.mouse.up({ button: "right" });
+await page.waitForTimeout(400);
+const ms = await agent({ op: "magicStatus" });
+check("Trusted Types page: hold right-click opens the Magic flyout", ms.open && !!ms.flyout, JSON.stringify({ open: ms.open, armed: ms.armed, phase: ms.phase }));
+await page.keyboard.press("Escape");
 
 check("no page errors", errors.length === 0, errors.join(" | "));
 await browser.close();
