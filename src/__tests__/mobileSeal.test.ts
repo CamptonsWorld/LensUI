@@ -47,3 +47,13 @@ test("the same bytes as Rust's ring (src-tauri/src/mobile/seal.rs JS_PING_FRAME)
   const f = seal.frame(new Uint8Array(32).fill(7), 0, 300, new TextEncoder().encode('{"t":"ping"}'), new Uint8Array(16).fill(1));
   expect(toHex(f)).toBe("01000000000000012c5550893bfb0b98db4831ba8764dfa177b324863cd9d82acf06d1ccf6");
 });
+
+test("each connection seals with its own key (src-tauri/src/mobile/seal.rs JS_SESSION_KEY)", () => {
+  const device = new Uint8Array(32).fill(7);
+  const k = seal.sessionKey(device, new Uint8Array(16).fill(1), new Uint8Array(16).fill(3));
+  expect(toHex(k)).toBe("a6e962b355b760d96e7c646feb5e8c824f0d46c9ea23db9e7cc1521b7e6cdfc7");
+  expect(seal.toHex(k)).toBe(toHex(k));
+  // A new challenge or a new phone value alone gives another key.
+  expect(toHex(seal.sessionKey(device, new Uint8Array(16).fill(2), new Uint8Array(16).fill(3)))).not.toBe(toHex(k));
+  expect(toHex(seal.sessionKey(device, new Uint8Array(16).fill(1), new Uint8Array(16).fill(4)))).not.toBe(toHex(k));
+});

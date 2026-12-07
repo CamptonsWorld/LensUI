@@ -405,6 +405,7 @@
   "A Backdrop Lab look that moves gently behind your desktop, or one you make.": "src/settings/simple/SimpleView.tsx",
   "Alt + drag": "src/settings/simple/SimpleView.tsx",
   "Alt + drag to move windows": "src/settings/simple/SimpleView.tsx",
+  "Ask before starting Lens": "src/settings/simple/SimpleView.tsx",
   "Assistant engine": "src/settings/simple/SimpleView.tsx",
   "Auto-hide": "src/settings/simple/SimpleView.tsx",
   "Claude": "src/settings/simple/SimpleView.tsx",

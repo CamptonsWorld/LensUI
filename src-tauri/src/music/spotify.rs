@@ -260,18 +260,15 @@ pub fn parse_token(body: &str, client_id: &str, previous_refresh: Option<&str>) 
     })
 }
 
-fn client() -> Result<reqwest::blocking::Client, String> {
-    reqwest::blocking::Client::builder()
-        .timeout(Duration::from_secs(8))
-        .https_only(true)
-        .user_agent(format!("LensUI/{}", env!("CARGO_PKG_VERSION")))
-        .build()
-        .map_err(|_| "network unavailable".to_string())
+/// The shared client (`crate::http`); every request sets `TIMEOUT`.
+fn client() -> Result<&'static reqwest::blocking::Client, String> {
+    crate::http::lens_https()
 }
+const TIMEOUT: Duration = Duration::from_secs(8);
 
 pub fn exchange_code(client_id: &str, code: &str, verifier: &str, redirect: &str) -> Result<Tokens, String> {
     let form = [("grant_type", "authorization_code"), ("code", code), ("redirect_uri", redirect), ("client_id", client_id), ("code_verifier", verifier)];
-    let resp = client()?.post("https://accounts.spotify.com/api/token").form(&form).send().map_err(|_| "Spotify didn't answer.".to_string())?;
+    let resp = client()?.post("https://accounts.spotify.com/api/token").timeout(TIMEOUT).form(&form).send().map_err(|_| "Spotify didn't answer.".to_string())?;
     let ok = resp.status().is_success();
     let body = resp.text().unwrap_or_default();
     if !ok {
@@ -282,7 +279,7 @@ pub fn exchange_code(client_id: &str, code: &str, verifier: &str, redirect: &str
 
 pub fn refresh(t: &Tokens) -> Result<Tokens, String> {
     let form = [("grant_type", "refresh_token"), ("refresh_token", t.refresh_token.as_str()), ("client_id", t.client_id.as_str())];
-    let resp = client()?.post("https://accounts.spotify.com/api/token").form(&form).send().map_err(|_| "Spotify didn't answer.".to_string())?;
+    let resp = client()?.post("https://accounts.spotify.com/api/token").timeout(TIMEOUT).form(&form).send().map_err(|_| "Spotify didn't answer.".to_string())?;
     let ok = resp.status().is_success();
     let body = resp.text().unwrap_or_default();
     if !ok {
@@ -431,6 +428,7 @@ fn api(method: reqwest::Method, path: &str) -> Result<reqwest::blocking::Respons
     let token = access_token()?;
     let resp = client()?
         .request(method, format!("https://api.spotify.com/v1{}", path))
+        .timeout(TIMEOUT)
         .bearer_auth(token)
         .header("Content-Length", "0")
         .send()

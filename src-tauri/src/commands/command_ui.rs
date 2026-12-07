@@ -1,6 +1,7 @@
 //! Opening Lens Command / Lens Mini from the other surfaces (Dock sparkle, Ask panel hand-off,
 //! the selection bubble). See docs/COMMAND.md.
 
+use crate::app::fastwin::FastWin as _;
 use crate::*;
 
 /// Shows the Command window (building it on first use) and emits `lens://command/open` with
@@ -33,7 +34,7 @@ pub(crate) fn command_open_applied_cmd(app: AppHandle, seq: u64) {
     crate::app::integration::command_link().lock().unwrap_or_else(|e| e.into_inner()).applied(seq);
     // The page now shows what was opened: give it the keyboard, so the first Enter lands (B-12b).
     if let Some(win) = app.get_webview_window("command") {
-        if win.is_visible().unwrap_or(false) {
+        if win.fast_is_visible().unwrap_or(false) {
             crate::app::renderer::focus_page(&win);
         }
     }

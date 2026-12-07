@@ -40,6 +40,8 @@ export const FINISH_SURFACES: ReadonlySet<string> = new Set([
   "magic",
   "lensmagic",
   "magicstart",
+  // "Start Lens?" at sign-in: the first Lens thing on screen wears the Dock's finish.
+  "startask",
   "voicehud",
   "lensmenu",
   // Settings is the Dock gear's pop-out, joined to the Dock: it wears the same finish and rim, or the

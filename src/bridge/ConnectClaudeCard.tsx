@@ -33,6 +33,9 @@ export function lastUsedLabel(ms: number | undefined, now = Date.now()): string 
 
 export type ClientId = "claude-desktop" | "claude-code";
 
+/** Lens moved, or the app was connected before each app had its own key. Fix connects it again. */
+const OUT_OF_DATE = "This connection is out of date. Fix connects it again.";
+
 /** What one client's line says, in plain words. Pure, for tests. */
 export function clientLine(id: ClientId, s: Gen.ClaudeConnectStatus | null, now = Date.now()): { state: "missing" | "off" | "fix" | "ready" | "connected"; text: string } {
   if (!s) return { state: "off", text: "Checking…" };
@@ -40,9 +43,10 @@ export function clientLine(id: ClientId, s: Gen.ClaudeConnectStatus | null, now 
   if (id === "claude-desktop") {
     if (!s.state.desktopInstalled) return { state: "missing", text: "Claude Desktop isn't on this PC." };
     if (!s.state.desktopConnected) return { state: "ready", text: "Installed, not connected." };
-    if (!s.state.desktopCurrent) return { state: "fix", text: "Connected to an older copy of Lens. Fix points it here." };
+    if (!s.state.desktopCurrent) return { state: "fix", text: OUT_OF_DATE };
   } else {
     if (!s.state.codeInstalled) return { state: "missing", text: "Claude Code isn't installed (no claude command)." };
+    if (s.state.codeConnected && !s.state.codeCurrent) return { state: "fix", text: OUT_OF_DATE };
     if (!seen && !s.serverOn) return { state: "ready", text: "Installed. Connect adds Lens to Claude Code." };
   }
   if (!s.serverOn) return { state: "off", text: "Connected, but Connections from AI apps is off. Connect turns it on." };

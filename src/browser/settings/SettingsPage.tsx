@@ -2,27 +2,29 @@
 // (docs/plans/browser-settings.md). The sections list sits in the left pane (SettingsNav), the open
 // section fills the page area, and a search finds any row. Each switch saves at once and reaches
 // real behaviour (browser/prefs.rs).
+import { PaneGrip, usePaneWidth } from "../../ui/PaneGrip";
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   Check, Lock, Plus, Search, Trash2, X,
 } from "lucide-react";
 import {
-  blockingStatus, blockingUpdate, browserAbout, clearData, defaultBrowserStatus, faviconsClear, linkRuleAdd, linkRuleRemove, makeDefaultBrowser, pickFolder, pref, sentRequests, settingsReset,
-  PERMISSION_KINDS, type BlockingStatus, type BrowserAccount, type BrowserSettings, type BrowserView, type ClearKinds, type DefaultBrowserStatus, type LinkRule, type PermissionKind, type SentRequest, type SitePermissions,
+  blockingStatus, blockingUpdate, browserAbout, saveTexts, clearData, defaultBrowserStatus, faviconsClear, linkRuleAdd, linkRuleRemove, makeDefaultBrowser, passwordsClear, passwordsImport, passwordsPick, passwordsSummary, pickFolder, pref, sentRequests, settingsReset,
+  PERMISSION_KINDS, type BlockingStatus, type BrowserAccount, type BrowserSettings, type BrowserView, type ClearKinds, type DefaultBrowserStatus, type LinkRule, type PasswordsImported, type PasswordsSummary, type PermissionKind, type SentRequest, type SitePermissions,
 } from "../api";
 import { Toggle } from "../AiPanel";
 import { oops, quiet } from "../oops";
 import { SitePermissionsList } from "../SitePermissions";
 import { cleanValue, ruleLine, RULE_KINDS } from "../linkRules";
-import { SENDS } from "../setupFlow";
+import { PASSWORD_EXPORTS, SENDS } from "../setupFlow";
 import { openSettingsAt } from "../../update/useLensUpdate";
 import { hslHex } from "../CustomisePanel";
 import { SettingsNav } from "./SettingsNav";
-import { MAX_CSV_BYTES, SOURCE_LABEL, summarisePasswordsCsv, type CsvSummary } from "./passwordsCsv";
 import {
-  ARCHIVE_AFTER, AWAKE_AT_MOST, CLEAR_RANGES, ENGINES, PANES, PERMISSION_LABELS, SLEEP_AFTER, STARTUP, TRACKING, ZOOMS,
-  cleanExt, customEngine, daysLabel, matches, minutesLabel, rangeStart, startupUrl, type PaneId, type Patch,
+  ARCHIVE_AFTER, AWAKE_AT_MOST, CLEAR_RANGES, ENGINES, EXTRAS, PANES, PERMISSION_LABELS, SLEEP_AFTER, STARTUP, TRACKING, ZOOMS,
+  cleanExt, customEngine, daysLabel, matches, minutesLabel, rangeStart, startupUrl, type Extra, type PaneId, type Patch,
+  LEARN_DENSITY, LEARN_LANGS, LEARN_LEVELS, LEARN_LOOKS, TO_LANGS, TRANSLATE_ENGINES, TRANSLATE_LAYOUTS, TRANSLATE_MODES, learnSite,
 } from "./panes";
+import { languageName, learnCsv } from "../learn";
 import "./settings.css";
 
 export interface SettingsPageProps {
@@ -125,6 +127,8 @@ export function SettingsPage(p: SettingsPageProps) {
   const [query, setQuery] = useState(p.query ?? "");
   const searching = query.trim().length > 0;
   const body = useRef<HTMLDivElement>(null);
+  // Without the left pane the page lists its sections; drag that list's edge to size it.
+  const [navW, navGrip] = usePaneWidth("browser-settings-nav", 220, { min: 180, max: 360 });
   useEffect(() => {
     body.current?.scrollTo({ top: 0 });
   }, [p.pane, searching]);
@@ -139,26 +143,29 @@ export function SettingsPage(p: SettingsPageProps) {
     import: (
       <>
         <EmbedPane id="import" searching={searching} onOpen={() => pick("import")}>{p.importer}</EmbedPane>
-        <PasswordsImport />
+        <PasswordsImport live={p.live} />
       </>
     ),
     search: <SearchPane s={s} save={p.save} />,
     privacy: <PrivacyPane {...p} />,
     sites: <SitesPane {...p} />,
-    passwords: <PasswordsPane s={s} save={p.save} onPane={p.onPane} />,
+    passwords: <PasswordsPane s={s} save={p.save} onPane={p.onPane} live={p.live} flash={p.flash} />,
     downloads: <DownloadsPane {...p} />,
     startup: <StartupPane {...p} />,
     tabs: <TabsPane {...p} />,
     access: <AccessPane s={s} save={p.save} />,
+    languages: <LanguagesPane s={s} save={p.save} live={p.live} flash={p.flash} />,
     pages: <PagesPane s={s} save={p.save} />,
+    extras: <ExtrasPane s={s} save={p.save} />,
     ai: <EmbedPane id="ai" searching={searching} onOpen={() => pick("ai")}>{p.ai}</EmbedPane>,
     system: <SystemPane live={p.live} />,
     reset: <ResetPane {...p} />,
     about: <AboutPane {...p} />,
   } satisfies Record<PaneId, React.ReactNode>;
   return (
-    <div className={`lbs${p.withNav ? " has-nav" : ""}`} role="region" aria-label="Browser Settings">
+    <div className={`lbs${p.withNav ? " has-nav" : ""}`} role="region" aria-label="Browser Settings" style={p.withNav && navW !== 220 ? { gridTemplateColumns: `${navW}px minmax(0, 1fr)` } : undefined}>
       {p.withNav ? <SettingsNav pane={p.pane} onPane={pick} searching={searching} /> : null}
+      {p.withNav ? <PaneGrip {...navGrip} label="Settings list width" className="lbs-grip" /> : null}
       <div className="lbs-body" ref={body}>
         <div className="lbs-top">
           <label className="lbs-search">
@@ -287,55 +294,61 @@ function ProfilePane(p: SettingsPageProps) {
 // ---- Import: passwords from a file -------------------------------------------------------------
 
 /**
- * Passwords from Chrome, Edge, Firefox or Safari, through the file each of them can save. Wave 1
- * checks the file here and keeps nothing; wave 2 seals them into this space (docs/plans/browser-settings.md).
- * Never shows or logs a password, a user name or a note: only counts leave summarisePasswordsCsv.
+ * Passwords from Chrome, Edge, Firefox, Safari or a password manager, through the file each of
+ * them can save (docs/plans/browser-settings.md §4.1). Windows' Open box picks the file and the
+ * backend reads it and seals the sign-ins to the Windows account (src-tauri/src/browser/passwords.rs):
+ * this page only ever gets counts, never a password or a user name.
  */
-export function PasswordsImport({ seed }: { seed?: CsvSummary }) {
-  const file = useRef<HTMLInputElement>(null);
-  const [result, setResult] = useState<CsvSummary | null>(seed ?? null);
-  const [reading, setReading] = useState(false);
-  const check = (f: File | undefined) => {
-    if (!f) return;
-    if (f.size > MAX_CSV_BYTES) return setResult({ ok: false, reason: "That file is too big to be a passwords file." });
-    setReading(true);
-    f.text()
-      .then((text) => setResult(summarisePasswordsCsv(text)))
-      .catch(() => setResult({ ok: false, reason: "Lens couldn't open that file." }))
-      .finally(() => {
-        setReading(false);
-        if (file.current) file.current.value = "";
-      });
+export function PasswordsImport({ live, seed }: { live: boolean; seed?: { saved?: PasswordsSummary; imported?: PasswordsImported } }) {
+  const [saved, setSaved] = useState<PasswordsSummary | null>(seed?.saved ?? null);
+  const [done, setDone] = useState<PasswordsImported | null>(seed?.imported ?? null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (live) void passwordsSummary().then(setSaved).catch(quiet);
+  }, [live]);
+  const add = () => {
+    if (!live) return;
+    setError("");
+    void passwordsPick()
+      .then((path) => {
+        if (!path) return;
+        setBusy(true);
+        return passwordsImport(path).then((r) => {
+          setDone(r);
+          return passwordsSummary().then(setSaved);
+        });
+      })
+      .catch((e) => setError(String(e)))
+      .finally(() => setBusy(false));
   };
   return (
     <section className="lbs-pane" aria-labelledby="lbs-h-pw-import">
       <h2 id="lbs-h-pw-import" className="lbs-pane-title is-sub">Passwords</h2>
       <Group>
-        <Row label="Passwords from another browser" sub="Chrome, Edge and Firefox can save your passwords as a file. Pick that file and Lens checks what's in it, right here on this PC." words="passwords csv export chrome edge firefox safari import" stack>
-          <ol className="lbs-steps">
-            <li><b>Chrome or Edge:</b> Settings › Passwords (in Edge, Passwords under Profiles) › Export passwords.</li>
-            <li><b>Firefox:</b> Passwords › the ⋯ menu › Export passwords.</li>
-            <li>Then pick the file here.</li>
-          </ol>
+        <Row label="Bring your passwords over" sub="Save your passwords as a file there, then add the file here. Lens locks them to your Windows account on this PC." words="passwords csv export chrome edge firefox safari bitwarden 1password lastpass proton dashlane import logins" stack>
+          <ul className="lbs-steps">
+            {PASSWORD_EXPORTS.map((x) => <li key={x.app}><b>{x.app}:</b> {x.where}</li>)}
+          </ul>
           <div className="lbs-inline">
-            <Btn primary disabled={reading} onClick={() => file.current?.click()}>{reading ? "Checking…" : "Pick the passwords file"}</Btn>
-            <input ref={file} type="file" accept=".csv,text/csv" hidden aria-hidden tabIndex={-1} onChange={(e) => check(e.target.files?.[0])} />
+            <Btn primary disabled={busy} onClick={add}>{busy ? "Saving…" : "Add passwords file"}</Btn>
+            {saved?.total ? <span className="lbs-row-sub">{plural(saved.total, "password")} saved for {plural(saved.sites, "site")}</span> : null}
           </div>
-          {result ? (
-            result.ok ? (
-              <p className="lbs-note" role="status">
-                <b>{result.count === 1 ? "1 password" : `${result.count.toLocaleString()} passwords`} for {result.sites === 1 ? "1 site" : `${result.sites.toLocaleString()} sites`}</b>, from {SOURCE_LABEL[result.source]}
-                {result.skipped ? `, and ${result.skipped} ${result.skipped === 1 ? "row" : "rows"} without a web address` : ""}. Lens hasn't kept them: saving them into this space comes in the next update. Delete the file once you're done, as anyone who opens it can read your passwords.
-              </p>
-            ) : (
-              <p className="lbs-note is-warn" role="status">{result.reason}</p>
-            )
+          {done ? (
+            <p className="lbs-note" role="status">
+              <b>{done.added ? `${plural(done.added, "password")} added` : "Nothing new"}</b>
+              {done.updated ? `, ${done.updated.toLocaleString()} updated` : ""} from {done.source}
+              {done.skipped ? `. ${plural(done.skipped, "row")} without a web address left out` : ""}. Delete the file now, since anyone who opens it can read your passwords.
+            </p>
           ) : null}
+          {error ? <p className="lbs-note is-warn" role="status">{error}</p> : null}
         </Row>
       </Group>
     </section>
   );
 }
+
+const plural = (n: number, word: string) => `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
 
 // ---- Search ------------------------------------------------------------------------------------
 
@@ -551,21 +564,40 @@ function SitesPane(p: SettingsPageProps) {
 
 // ---- Passwords and forms -----------------------------------------------------------------------
 
-function PasswordsPane({ s, save, onPane }: { s: BrowserSettings; save(p: Patch): void; onPane(p: PaneId): void }) {
+function PasswordsPane({ s, save, onPane, live, flash }: { s: BrowserSettings; save(p: Patch): void; onPane(p: PaneId): void; live: boolean; flash(m: string): void }) {
+  const [saved, setSaved] = useState<PasswordsSummary | null>(null);
+  const [confirm, setConfirm] = useState(false);
+  useEffect(() => {
+    if (live) void passwordsSummary().then(setSaved).catch(quiet);
+  }, [live]);
+  const removeAll = () => {
+    if (!confirm) return setConfirm(true);
+    setConfirm(false);
+    if (!live) return;
+    void passwordsClear()
+      .then(() => passwordsSummary().then(setSaved))
+      .then(() => flash("Saved passwords removed"))
+      .catch((e) => flash(String(e)));
+  };
   return (
     <Pane id="passwords">
       <Group>
-        <Row label="Offer to save passwords" sub="Saved in this space only, on this PC." words="password manager">
+        <Row
+          label="Saved sign-ins"
+          sub={saved?.total ? `${plural(saved.total, "password")} for ${plural(saved.sites, "site")}. On a sign-in page, press the key in the address bar and Lens fills one in. Kept on this PC, locked to your Windows account, in ${saved.file}` : "None yet. Bring yours over from another browser or password manager."}
+          words="password manager saved logins sign in key vault dpapi"
+          stack
+        >
+          <div className="lbs-inline">
+            <Btn primary onClick={() => onPane("import")}>Add passwords file</Btn>
+            {saved?.total ? <Btn onClick={removeAll}>{confirm ? `Yes, remove ${saved.total.toLocaleString()}` : "Remove all"}</Btn> : null}
+          </div>
+        </Row>
+        <Row label="Offer to save passwords" sub="When you sign in somewhere new. Saved in this space only, on this PC." words="password manager">
           <Toggle label="Offer to save passwords" on={pref(s, "savePasswords")} onChange={(on) => save({ savePasswords: on })} />
         </Row>
         <Row label="Fill in forms" sub="Addresses, names and phone numbers you typed before." words="autofill addresses">
           <Toggle label="Fill in forms" on={pref(s, "autofill")} onChange={(on) => save({ autofill: on })} />
-        </Row>
-        <Row label="Passwords from another browser" sub="Check a passwords file from Chrome, Edge or Firefox in Import." words="import csv chrome edge firefox export">
-          <Btn onClick={() => onPane("import")}>Open Import</Btn>
-        </Row>
-        <Row label="Remove saved passwords" sub="In Privacy, under Clear browsing data." words="delete">
-          <Btn onClick={() => onPane("privacy")}>Open Privacy</Btn>
         </Row>
       </Group>
     </Pane>
@@ -752,6 +784,119 @@ function AccessPane({ s, save }: { s: BrowserSettings; save(p: Patch): void }) {
   );
 }
 
+// ---- Languages ---------------------------------------------------------------------------------
+
+function LanguagesPane({ s, save, live, flash }: { s: BrowserSettings; save(p: Patch): void; live: boolean; flash(m: string): void }) {
+  const l = pref(s, "learn");
+  const set = (patch: Partial<typeof l>) => save({ learn: { ...l, ...patch } });
+  const [site, setSite] = useState("");
+  const [showAll, setShowAll] = useState(false);
+  const learning = LEARN_LANGS.find(([c]) => c === l.lang)?.[1] ?? "Spanish";
+  const known = l.known.filter((k) => k.startsWith(`${l.lang}:`)).length;
+  const words = [...l.saved].reverse();
+  const shown = showAll ? words : words.slice(0, 8);
+  const addSite = () => {
+    const h = learnSite(site);
+    if (!h) return flash("Type a site like example.com");
+    if (!l.skipSites.includes(h)) set({ skipSites: [...l.skipSites, h] });
+    setSite("");
+  };
+  return (
+    <Pane id="languages">
+      <Group title="Learn a language">
+        <Row label="Learn words while you browse" sub={`A few words on English pages switch to ${learning}. Point at one for the English, or click it to flip it back. Alt+Shift+L steps through them.`} words="toucan swap immersion vocabulary keyboard shortcut">
+          <Toggle label="Learn words while you browse" on={l.on} onChange={(on) => set({ on })} />
+        </Row>
+        <Row label="I'm learning" words="language target">
+          <Pick label="I'm learning" value={l.lang} options={LEARN_LANGS} onChange={(lang) => set({ lang })} />
+        </Row>
+        {l.on ? (
+          <>
+            <Row label="Level" sub="First words are things around you. Everyday adds places, weather and people. Stretch adds ideas." words="difficulty beginner">
+              <Seg label="Level" value={String(l.level) as "1" | "2" | "3"} options={LEARN_LEVELS} onChange={(v) => set({ level: Number(v) as 1 | 2 | 3 })} />
+            </Row>
+            <Row label="How many words" sub="About one word in 70, 35 or 16, never two close together." words="density amount">
+              <Seg label="How many words" value={l.density} options={LEARN_DENSITY} onChange={(density) => set({ density })} />
+            </Row>
+            <Row label="Mark switched words" words="highlight underline colour">
+              <Seg label="Mark switched words" value={l.look} options={LEARN_LOOKS} onChange={(look) => set({ look })} />
+            </Row>
+            <Row label="Hear it" sub="The card reads a word aloud with a Windows voice, when Windows has one for the language." words="pronunciation audio speak voice">
+              <Toggle label="Hear it" on={l.speak} onChange={(speak) => set({ speak })} />
+            </Row>
+          </>
+        ) : null}
+      </Group>
+      <Group title="Your words">
+        <Row label="Saved words" sub={words.length ? `${words.length} saved. Save as CSV makes a file Anki, Quizlet and spreadsheets open.` : "Save a word from its card and it shows here."} words="saved list flashcards export anki csv" stack={words.length > 0}>
+          {words.length ? (
+            <>
+              <ul className="lbs-list" aria-label="Saved words">
+                {shown.map((w) => (
+                  <li key={`${w.lang}:${w.word}`}>
+                    <span className="lbs-list-main" lang={w.lang}>{w.tr}</span>
+                    <span className="lbs-list-sub">{w.word}</span>
+                    <span className="lbs-list-tag">{LEARN_LANGS.find(([c]) => c === w.lang)?.[1] ?? w.lang}</span>
+                    <Btn label={`Remove ${w.tr}`} onClick={() => set({ saved: l.saved.filter((x) => !(x.lang === w.lang && x.word === w.word)) })}><Trash2 size={13} /></Btn>
+                  </li>
+                ))}
+              </ul>
+              <div className="lbs-inline">
+                {words.length > 8 ? <Btn onClick={() => setShowAll(!showAll)}>{showAll ? "Show fewer" : `Show all ${words.length}`}</Btn> : null}
+                <Btn onClick={() => {
+                  if (!live) return;
+                  // The mark at the start tells Excel the file is UTF-8, so accents and Japanese open right.
+                  void saveTexts("Lens words", "", [["csv", `\ufeff${learnCsv(l.saved)}`]]).then(() => flash(`${l.saved.length} ${l.saved.length === 1 ? "word" : "words"} saved to Downloads as a CSV file`)).catch((e) => flash(String(e)));
+                }}>Save as CSV</Btn>
+              </div>
+            </>
+          ) : null}
+        </Row>
+        <Row label="Words you know" sub={known ? `${known} ${learning} ${known === 1 ? "word stays" : "words stay"} in English because you know ${known === 1 ? "it" : "them"}.` : "Words you mark \u201cI know it\u201d stay in English."} words="known learnt reset">
+          {known ? <Btn onClick={() => set({ known: l.known.filter((k) => !k.startsWith(`${l.lang}:`)) })}>Learn them again</Btn> : null}
+        </Row>
+      </Group>
+      <Group title="Translate pages">
+        <Row label="Pages in other languages" sub="Offer adds a small note on the page. Always translates when the page opens." words="translate translation foreign auto">
+          <Seg label="Pages in other languages" value={l.translate} options={TRANSLATE_MODES} onChange={(translate) => set({ translate })} />
+        </Row>
+        <Row label="Translate into" words="target my language">
+          <Pick label="Translate into" value={l.to} options={TO_LANGS} onChange={(to) => set({ to })} />
+        </Row>
+        <Row label="Show translations" sub="In place swaps the words. Side by side keeps each paragraph and adds its translation underneath." words="bilingual parallel layout">
+          <Seg label="Show translations" value={l.layout} options={TRANSLATE_LAYOUTS} onChange={(layout) => set({ layout })} />
+        </Row>
+        <Row label="Who translates" sub="This PC only keeps pages on this PC, and needs a translator few PCs have yet. Lens Magic uses the AI you picked, a local one first." words="engine model on device local privacy offline">
+          <Seg label="Who translates" value={l.engine} options={TRANSLATE_ENGINES} onChange={(engine) => set({ engine })} />
+        </Row>
+        {l.neverLangs.length ? (
+          <Row label="Never offered" sub={l.neverLangs.map((c) => languageName(c) || c).join(", ")} words="never languages">
+            <Btn onClick={() => set({ neverLangs: [] })}>Offer again</Btn>
+          </Row>
+        ) : null}
+      </Group>
+      <Group title="Sites">
+        <Row label="Not on these sites" sub={l.skipSites.length ? "Nothing switches or translates here." : "Words switch and pages translate everywhere. Add a site to leave it alone."} words="skip exclude pause site" stack>
+          {l.skipSites.length ? (
+            <ul className="lbs-list" aria-label="Sites left alone">
+              {l.skipSites.map((h) => (
+                <li key={h}>
+                  <span className="lbs-list-main">{h}</span>
+                  <Btn label={`Remove ${h}`} onClick={() => set({ skipSites: l.skipSites.filter((x) => x !== h) })}>Remove</Btn>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <div className="lbs-inline">
+            <input className="lens-pill-input is-small" placeholder="example.com" aria-label="Site to leave alone" value={site} onChange={(e) => setSite(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addSite()} />
+            <Btn onClick={addSite} label="Add site"><Plus size={13} /> Add</Btn>
+          </div>
+        </Row>
+      </Group>
+    </Pane>
+  );
+}
+
 // ---- Lens on pages -----------------------------------------------------------------------------
 
 function PagesPane({ s, save }: { s: BrowserSettings; save(p: Patch): void }) {
@@ -767,6 +912,33 @@ function PagesPane({ s, save }: { s: BrowserSettings; save(p: Patch): void }) {
         <Row label="Lens buttons on pages" sub="A small Lens orb beside videos, images, code and downloads. Applies to tabs opened after you turn it on." words="page marks orb">
           <Toggle label="Lens buttons on pages" on={!!s.pageMarks} onChange={(on) => save({ pageMarks: on })} />
         </Row>
+      </Group>
+    </Pane>
+  );
+}
+
+// ---- Extras ------------------------------------------------------------------------------------
+// What people install add-ons for in other browsers, built into Lens (docs/plans/browser-extras.md).
+
+function ExtrasPane({ s, save }: { s: BrowserSettings; save(p: Patch): void }) {
+  const on = (k: NonNullable<Extra["setting"]>) => (k === "blockTrackers" ? s.blockTrackers : s[k] !== false);
+  const ready = EXTRAS.filter((x) => x.setting);
+  const coming = EXTRAS.filter((x) => !x.setting);
+  return (
+    <Pane id="extras">
+      <Group title="Built in">
+        {ready.map((x) => (
+          <Row key={x.id} label={x.label} sub={`${x.line} Instead of ${x.like}.`} words={x.like}>
+            <Toggle label={x.label} on={on(x.setting!)} onChange={(v) => save({ [x.setting!]: v } as Patch)} />
+          </Row>
+        ))}
+      </Group>
+      <Group title="Coming next">
+        {coming.map((x) => (
+          <Row key={x.id} label={x.label} sub={`${x.line}${x.sends ? ` ${x.sends}, so it starts off.` : ""} Instead of ${x.like}.`} words={x.like}>
+            <span className="lbs-list-tag">Coming</span>
+          </Row>
+        ))}
       </Group>
     </Pane>
   );

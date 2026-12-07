@@ -26,9 +26,16 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
     if let Some(p) = path.parent() {
         fs::create_dir_all(p).map_err(|e| e.to_string())?;
     }
-    let tmp = path.with_extension("tmp");
-    fs::write(&tmp, bytes).map_err(|e| e.to_string())?;
-    fs::rename(&tmp, path).map_err(|e| e.to_string())
+    // One temp file per write: history is saved from the 30 s pass without the runtime lock and
+    // from commands with it, and two writers sharing "history.tmp" could mix their bytes into a
+    // file that no longer parses (and is then moved aside as unreadable).
+    static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let tmp = path.with_extension(format!("{}-{}.tmp", std::process::id(), N.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
+    let done = fs::write(&tmp, bytes).and_then(|_| fs::rename(&tmp, path));
+    if done.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    done.map_err(|e| e.to_string())
 }
 
 fn read_or_quarantine<T: serde::de::DeserializeOwned + Default>(path: &Path) -> T {
@@ -147,6 +154,33 @@ mod tests {
         assert_eq!(back[0].state, "failed");
         assert_eq!(back[1].state, "done");
         assert!(load_downloads_from(&d.join("missing.json")).is_empty());
+        let _ = fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn writers_at_the_same_time_never_leave_a_broken_file() {
+        let d = tmp("race");
+        let p = d.join("history.json");
+        let mut big = History::default();
+        for i in 0..400 {
+            big.visit(&format!("https://site{i}.test/a/long/path/to/make/the/file/bigger"), "A page", i);
+        }
+        let small = History::default();
+        std::thread::scope(|s| {
+            for n in 0..8 {
+                let (p, big, small) = (&p, &big, &small);
+                s.spawn(move || {
+                    for _ in 0..40 {
+                        // A rename can lose to another writer on Windows; the file must still parse.
+                        let _ = save_history_to(p, if n % 2 == 0 { big } else { small });
+                    }
+                });
+            }
+        });
+        let raw = fs::read(&p).unwrap();
+        assert!(serde_json::from_slice::<History>(&raw).is_ok(), "the file on disk is one whole write");
+        let left: Vec<_> = fs::read_dir(&d).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).filter(|n| n.ends_with(".tmp")).collect();
+        assert!(left.is_empty(), "no temp files stay behind: {left:?}");
         let _ = fs::remove_dir_all(d);
     }
 

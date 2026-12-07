@@ -341,6 +341,8 @@ mod rt {
 
     static PAUSED: AtomicBool = AtomicBool::new(false);
     static STARTED: AtomicBool = AtomicBool::new(false);
+    /// The watchdog sleeps while nothing claims input and no hook is in; a claim wakes it.
+    static WATCH_WAKE: crate::wake::Sleeper = crate::wake::Sleeper::new();
     /// Bumped whenever the hook thread is replaced; a thread whose own number differs is retired.
     static GENERATION: AtomicU32 = AtomicU32::new(1);
     static THREAD_ID: AtomicU32 = AtomicU32::new(0);
@@ -740,7 +742,16 @@ mod rt {
             let mut last_mouse = 0u64;
             let mut mouse_silent = 0u32;
             let mut key_silent = 0u32;
+            WATCH_WAKE.register();
             loop {
+                while !any_claim()
+                    && KEY_HOOK.load(Ordering::SeqCst) == 0
+                    && MOUSE_HOOK.load(Ordering::SeqCst) == 0
+                    && IN_PROC_SINCE.load(Ordering::SeqCst) == 0
+                {
+                    PAUSED.store(false, Ordering::SeqCst);
+                    crate::wake::park();
+                }
                 std::thread::sleep(Duration::from_millis(250));
                 tick = tick.wrapping_add(1);
                 let any = any_claim();
@@ -833,6 +844,7 @@ mod rt {
         let table = if keyboard { &KEY_CLAIMED } else { &MOUSE_CLAIMED };
         table[f as usize].store(true, Ordering::SeqCst);
         ensure_started();
+        WATCH_WAKE.wake();
     }
 
     pub fn release(f: Feature, keyboard: bool) {

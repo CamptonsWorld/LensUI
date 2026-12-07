@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+pub use crate::config_store::{config_version, flush_saves, queue_config_save, queue_file_save, replace, snapshot, update_if, update_snapshot};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -228,6 +229,10 @@ fn default_dock_position() -> String {
 pub struct FuncConfig {
     pub hide_native_taskbar: bool, // OFF by default
     pub run_on_startup: bool,      // OFF by default: the person turns it on (setup wizard, Quick settings)
+    /// A "Start with Windows" launch asks "Start Lens?" before it takes over the desktop
+    /// (app::start_ask). On by default; the card's "Start without asking" or Settings turns it off.
+    #[serde(default = "default_true")]
+    pub ask_on_startup: bool,
     pub palette_hotkey: String,
     pub widgets_hotkey: String,
     pub gaming_pause: bool,
@@ -411,9 +416,13 @@ pub struct TopBarConfig {
     /// The see-through ring around the pointer while clicks pass through the bar. Never drawn
     /// while Windows' "Transparency effects" is off, whatever this says.
     pub pointer_halo: bool,
-    /// Lens Home (the orb's Dashboard) over the whole screen. Off: it flies out of the orb as a
-    /// large panel under the Top Bar, leaving the Dock and the rest of the screen in view.
+    /// Retired with the old Dashboard window (2026-12-06): Home lives in Lens Browser's new tab.
+    /// Kept, and ignored, so older config files still load.
     pub home_full_screen: bool,
+    /// Retired with the old Dashboard window (2026-12-06): the orb always opens Lens Browser.
+    /// Kept, and ignored, so older config files still load.
+    #[serde(default)]
+    pub orb_opens_home: bool,
 }
 
 impl Default for TopBarConfig {
@@ -428,6 +437,7 @@ impl Default for TopBarConfig {
             show_media_controls: true,
             pointer_halo: true,
             home_full_screen: false,
+            orb_opens_home: false,
         }
     }
 }
@@ -622,6 +632,7 @@ impl Default for LensConfig {
             func: FuncConfig {
                 hide_native_taskbar: true,
                 run_on_startup: false,
+                ask_on_startup: true,
                 palette_hotkey: "Alt+Space".into(),
                 // Ctrl+Alt+W, not Alt+W: Alt+W opens the Window menu in many apps.
                 widgets_hotkey: "Ctrl+Alt+W".into(),

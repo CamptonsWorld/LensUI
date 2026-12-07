@@ -58,14 +58,21 @@ export const NotificationOverlaySurface: React.FC = () => {
   useLensState();
   const [items, setItems] = useState<LensNotification[]>([]);
   const hoveredRef = useRef<Set<string>>(new Set());
+  // What is on screen right now, for timers that fire later.
+  const shownRef = useRef<LensNotification[]>([]);
 
   const dismiss = (id: string) => {
+    // A toast removed under the pointer (a click, its close button) never gets a mouseleave:
+    // forget the hover here, or its "still hovered?" check keeps ticking for good.
+    hoveredRef.current.delete(id);
     setItems((prev) => {
       const next = prev.filter((x) => x.id !== id);
+      shownRef.current = next;
       if (next.length === 0) {
-        // The last toast glides out first (exit duration), then the window is hidden.
+        // The last toast glides out first (exit duration), then the window is hidden, unless a
+        // new toast arrived meanwhile (hiding then took the new one off screen with it).
         window.setTimeout(() => {
-          void hideSurface("notifications");
+          if (shownRef.current.length === 0) void hideSurface("notifications");
         }, duration("exit") + 80);
       }
       return next;
@@ -96,7 +103,11 @@ export const NotificationOverlaySurface: React.FC = () => {
         actions: Array.isArray(e.payload.actions) ? e.payload.actions.slice(0, 2) : undefined,
       };
 
-      setItems((prev) => [...prev.slice(-3), n]);
+      setItems((prev) => {
+        const next = [...prev.slice(-3), n];
+        shownRef.current = next;
+        return next;
+      });
 
       window.setTimeout(() => {
         if (!hoveredRef.current.has(n.id)) {

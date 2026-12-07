@@ -8,6 +8,7 @@
 //! tap, and if Lens doesn't acknowledge a tap within 300 ms Windows Start opens instead and the
 //! hook stands down until Lens answers again. This module only decides *where* a tap goes and
 //! shows the panel; the page acknowledges the tap once it has the open event.
+use crate::app::fastwin::FastWin as _;
 use crate::AppState;
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State};
 
@@ -66,8 +67,8 @@ fn enabled_cfg(cfg: &crate::config::LensConfig) -> bool {
     cfg.magic_waves.start_button
 }
 
-fn enabled(state: &AppState) -> bool {
-    state.config.lock().map(|c| enabled_cfg(&c)).unwrap_or(false)
+fn enabled(_state: &AppState) -> bool {
+    enabled_cfg(&crate::config::snapshot())
 }
 
 static BUILD: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -101,7 +102,7 @@ fn place(app: &AppHandle, win: &tauri::WebviewWindow) {
 
 fn is_showing(app: &AppHandle) -> bool {
     app.get_webview_window(LABEL)
-        .map(|w| w.is_visible().unwrap_or(false))
+        .map(|w| w.fast_is_visible().unwrap_or(false))
         .unwrap_or(false)
 }
 
@@ -124,7 +125,7 @@ fn show(app: &AppHandle, seq: u64) -> Result<(), String> {
 
 fn hide(app: &AppHandle, reason: &str) {
     if let Some(w) = app.get_webview_window(LABEL) {
-        if w.is_visible().unwrap_or(false) {
+        if w.fast_is_visible().unwrap_or(false) {
             eprintln!("[Lens UI] magic start: hidden ({reason})");
         }
         let _ = w.hide();
@@ -218,7 +219,7 @@ fn watch_focus(app: AppHandle, win: tauri::WebviewWindow) {
     use std::sync::atomic::Ordering;
     use std::time::{Duration, Instant};
     let seq = OPEN_SEQ.fetch_add(1, Ordering::SeqCst) + 1;
-    let Ok(ours) = win.hwnd().map(|h| h.0 as isize) else { return };
+    let Ok(ours) = win.fast_hwnd().map(|h| h.0 as isize) else { return };
     std::thread::spawn(move || {
         let opened = Instant::now();
         let mut held = false;
@@ -229,7 +230,7 @@ fn watch_focus(app: AppHandle, win: tauri::WebviewWindow) {
                 return;
             }
             let Some(w) = app.get_webview_window(LABEL) else { return };
-            if !w.is_visible().unwrap_or(false) {
+            if !w.fast_is_visible().unwrap_or(false) {
                 return;
             }
             let h = unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() };
@@ -330,13 +331,12 @@ pub(crate) fn safe_export_name(stem: &str, ext: &str) -> Result<(String, &'stati
 /// added when the name is taken. `text` is used for md/txt, `bytes` for pdf. Local only.
 #[tauri::command]
 pub(crate) fn save_note_export(
-    state: State<AppState>,
     stem: String,
     ext: String,
     text: Option<String>,
     bytes: Option<Vec<u8>>,
 ) -> Result<String, String> {
-    if !state.config.lock().map(|c| c.magic_waves.shelf_notes).unwrap_or(false) {
+    if !crate::config::snapshot().magic_waves.shelf_notes {
         return Err("Turn on Shelf → Notes first (Settings › Help & Feedback › Magic (preview)).".into());
     }
     let (stem, ext) = safe_export_name(&stem, &ext)?;

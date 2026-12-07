@@ -125,7 +125,10 @@ export const DesktopFolderSurface: React.FC = () => {
 
   useEffect(() => {
     refresh();
-    const timer = window.setInterval(refresh, 5000);
+    // A hidden tab (Lens hidden, another app full screen) skips the poll and asks again when shown.
+    const timer = window.setInterval(() => !document.hidden && refresh(), 5000);
+    const onShown = () => !document.hidden && refresh();
+    document.addEventListener("visibilitychange", onShown);
     const unlistenCollapse = listen("lens://desktopfolder-collapse", () => collapseRef.current());
     const unlistenLayout = listen<{ edge: TabEdge }>("lens://desktopfolder-layout", (e) => setEdge(e.payload.edge));
     const unlistenPeek = listen<boolean>("lens://desktopfolder-peek", (e) => setPeeking(e.payload));
@@ -135,6 +138,7 @@ export const DesktopFolderSurface: React.FC = () => {
       .catch(() => {});
     return () => {
       window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onShown);
       for (const u of [unlistenCollapse, unlistenLayout, unlistenPeek, unlistenIcons]) u.then((fn) => fn());
     };
   }, []);

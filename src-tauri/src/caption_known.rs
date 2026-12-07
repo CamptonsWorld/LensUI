@@ -69,6 +69,12 @@ pub fn app_draws_title_bar(class: &str) -> bool {
     APP_DRAWN_CLASSES.iter().any(|k| c.starts_with(k))
 }
 
+/// The stand-in Windows draws over an app that stopped answering ("Not Responding"). It has
+/// Windows' own buttons, and its close offers to end the app, so Lens leaves it alone.
+pub fn is_ghost_class(class: &str) -> bool {
+    class.eq_ignore_ascii_case("ghost")
+}
+
 /// [`title_bar_kind`] with the class guard: app-drawn classes are always `Custom`.
 pub fn title_bar_kind_for(class: &str, frame_top: i32, client_top: i32, dpi: u32) -> TitleBar {
     if app_draws_title_bar(class) {
@@ -160,6 +166,14 @@ mod tests {
     use super::*;
 
     const DPIS: [u32; 6] = [96, 120, 144, 168, 192, 240];
+
+    #[test]
+    fn a_not_responding_stand_in_is_left_alone() {
+        assert!(is_ghost_class("Ghost"));
+        assert!(is_ghost_class("ghost"));
+        assert!(!is_ghost_class("GhostWriterWnd"));
+        assert!(!is_ghost_class("Notepad"));
+    }
 
     #[test]
     fn standard_and_maximised_captions_are_native_at_every_scale() {

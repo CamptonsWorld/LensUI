@@ -1,5 +1,8 @@
 // Typed wrappers for the Lens Browser commands (src-tauri/src/commands/browser.rs).
 import { invoke } from "@tauri-apps/api/core";
+import type { LayoutPrefs } from "./layout";
+import type { NewTabPrefs } from "./newTabPrefs";
+import type { LookPrefs } from "./look";
 
 export type TabLife = "live" | "sleeping";
 
@@ -37,6 +40,10 @@ export interface Tab {
   badge?: string | null;
   archivedMs?: number | null;
   busy?: boolean;
+  /** A name the person gave the tab (Rename tab); missing or null shows the page's title. */
+  customTitle?: string | null;
+  /** The tab's volume in percent, 0–300 (missing = 100). */
+  volume?: number;
 }
 
 export interface Bookmark {
@@ -69,6 +76,8 @@ export interface Appearance {
   newtabHidden?: string[];
   /** With tabs in the left pane, also a thin row of tabs under the address bar (missing = on). */
   tabRow?: boolean;
+  /** The tab row sits above the address bar instead of under it. */
+  tabRowAbove?: boolean;
   /** The vertical tab sidebar (missing in settings saved before it existed). */
   sidebar?: SidebarPrefs;
   /** The reader view's text (missing in settings saved before it existed). */
@@ -76,6 +85,12 @@ export interface Appearance {
   /** The window frame (src/browser/windowFrame.ts): Lens's traffic lights in one top row, or the
    * Windows title bar. Missing in settings saved before it existed (= "unified"). */
   frame?: "unified" | "windows";
+  /** Layout presets and parts (src/browser/layout.ts); missing = today's layout. */
+  layout?: Partial<LayoutPrefs>;
+  /** The new tab page's sections and widgets (src/browser/newTabPrefs.ts); missing = today's page. */
+  newtab?: Partial<NewTabPrefs>;
+  /** Your colours, key style and lines (src/browser/look.ts); missing = the theme's own. */
+  look?: Partial<LookPrefs>;
 }
 
 export interface ReaderPrefs {
@@ -174,6 +189,8 @@ export interface BrowserSettings {
   swipeNav?: boolean;
   /** Permission kind → "block" (missing = sites ask). */
   permissionDefaults?: Partial<Record<PermissionKind, "ask" | "block">>;
+  /** Settings › Languages: learning words while you browse, and translating pages. */
+  learn?: LearnPrefs;
 }
 
 export type TrackingLevel = "off" | "basic" | "balanced" | "strict";
@@ -185,6 +202,38 @@ export interface PageAccess {
 }
 
 /** The defaults the Rust side uses for each settings-pane field (prefs.rs `BrowserPrefs::default`). */
+/** A word saved from a page's card (Settings › Languages › Your words). */
+export interface SavedWord {
+  word: string;
+  tr: string;
+  lang: string;
+  url: string;
+  at: number;
+}
+
+/** Settings › Languages (src-tauri/src/browser/learn.rs, docs/plans/language-learning.md). */
+export interface LearnPrefs {
+  on: boolean;
+  lang: string;
+  level: 1 | 2 | 3;
+  density: "few" | "some" | "lots";
+  look: "underline" | "tint" | "plain";
+  speak: boolean;
+  skipSites: string[];
+  known: string[];
+  saved: SavedWord[];
+  translate: "off" | "offer" | "always";
+  to: string;
+  layout: "replace" | "side";
+  neverLangs: string[];
+  engine: "auto" | "device" | "magic";
+}
+
+export const LEARN_DEFAULTS: LearnPrefs = {
+  on: false, lang: "es", level: 1, density: "some", look: "underline", speak: true, skipSites: [], known: [], saved: [],
+  translate: "offer", to: "", layout: "replace", neverLangs: [], engine: "auto",
+};
+
 export const PREF_DEFAULTS = {
   trackingLevel: "balanced" as TrackingLevel,
   doNotTrack: true,
@@ -203,6 +252,7 @@ export const PREF_DEFAULTS = {
   statusBar: true,
   pinchZoom: true,
   swipeNav: true,
+  learn: LEARN_DEFAULTS,
 };
 
 /** A setting's value, or its default when the saved settings predate it. */
@@ -395,6 +445,8 @@ export interface MenuEvent {
 
 export const EVT_BROWSER_STATE = "lens://browser/state";
 export const EVT_BROWSER_DOWNLOADS = "lens://browser/downloads";
+/** A page on screen has gone (its renderer or the browser process ended): `{ tab }`. */
+export const EVT_BROWSER_TAB_CRASHED = "lens://browser/tab-crashed";
 export const EVT_BROWSER_PERMISSION = "lens://browser/permission";
 export const EVT_BROWSER_PERMISSION_DONE = "lens://browser/permission-done";
 
@@ -413,6 +465,15 @@ export type PermissionAnswer = "once" | "site" | "block";
 export const permissionAnswer = (id: number, answer: PermissionAnswer) => invoke<void>("browser_permission_answer", { id, answer });
 export const permissionsWaiting = () => invoke<PermissionAsk[]>("browser_permissions_waiting");
 export const permissionsList = () => invoke<SitePermissions>("browser_permissions_list");
+/** A site with no working secure connection, waiting on the bar (see browser/secure.rs). */
+export const EVT_BROWSER_INSECURE = "lens://browser/insecure";
+export interface InsecureOffer {
+  tab: string;
+  host: string;
+  url: string;
+}
+export const insecureWaiting = () => invoke<InsecureOffer[]>("browser_insecure_waiting");
+export const insecureAnswer = (tab: string, open: boolean) => invoke<void>("browser_insecure_answer", { tab, open });
 export const permissionForget = (origin: string, kind: PermissionKind | null) => invoke<SitePermissions>("browser_permission_forget", { origin, kind });
 
 export const browserOpen = (url?: string) => invoke<BrowserView>("browser_open", { url: url ?? null });
@@ -428,9 +489,34 @@ export const tabPin = (id: string, on: boolean) => invoke<BrowserView>("browser_
 export const tabMute = (id: string, on: boolean) => invoke<BrowserView>("browser_tab_mute", { id, on });
 export const tabSleep = (id: string) => invoke<BrowserView>("browser_tab_sleep", { id });
 export const tabDuplicate = (id: string) => invoke<BrowserView>("browser_tab_duplicate", { id });
+// Tab tools (docs/plans/tab-tools.md).
+/** Rename tab; an empty name (or null) shows the page's own title again. */
+export const tabRename = (id: string, name: string | null) => invoke<BrowserView>("browser_tab_rename", { id, name });
+/** Reloads one tab; false when it's asleep (it stays asleep). */
+export const tabReload = (id: string) => invoke<boolean>("browser_tab_reload", { id });
+/** The tab's volume, 0–300 %. */
+export const tabVolume = (id: string, volume: number) => invoke<BrowserView>("browser_tab_volume", { id, volume });
+export const tabsToSpace = (ids: string[], space: string) => invoke<BrowserView>("browser_tabs_to_space", { ids, space });
+/** Bookmarks the tabs' pages; resolves to how many were new. */
+export const tabsBookmark = (ids: string[]) => invoke<number>("browser_tabs_bookmark", { ids });
+/** "Save as a folder and close": a new folder of archived tabs, in one step. */
+export const tabsSaveFolder = (ids: string[], name: string) => invoke<{ view: BrowserView; folder: string; saved: number }>("browser_tabs_save_folder", { ids, name });
+/** Brings a saved folder's tabs back into the pane, asleep. */
+export const folderReopen = (id: string) => invoke<BrowserView>("browser_folder_reopen", { id });
+/** Read aloud's page side (src-tauri/src/browser/page_agent.js readPrep / readMark / readClear). */
+export const readAloudPage = <T = unknown>(op: "readPrep" | "readMark" | "readClear", o: { tab?: string; block?: number; start?: number; end?: number } = {}) =>
+  invoke<T>("browser_read_aloud", { op, tab: o.tab ?? null, block: o.block ?? null, start: o.start ?? null, end: o.end ?? null });
 export const historyNav = (action: "back" | "forward" | "reload" | "stop") => invoke<void>("browser_history_nav", { action });
 export const setZoom = (zoom: number) => invoke<number>("browser_zoom", { zoom });
-export const findInPage = (text: string, back = false) => invoke<{ found: boolean; total: number }>("browser_find", { text, back });
+/** Find in page: `index` is 1-based (0 with no match); `capped` when there were more than 1000. */
+export interface FindResult { found: boolean; total: number; index?: number; capped?: boolean }
+/** Refines the highlights for `text`, or with `step` moves to the next (`back`: previous) match. */
+export const findInPage = (text: string, o: { back?: boolean; step?: boolean; matchCase?: boolean } = {}) =>
+  invoke<FindResult>("browser_find", { text, back: !!o.back, step: !!o.step, matchCase: !!o.matchCase, clear: null, select: null });
+/** Closes find: the highlights go, and the current match stays selected (Ctrl+C copies it). */
+export const findClear = () => invoke<FindResult>("browser_find", { text: "", back: false, step: null, matchCase: null, clear: true, select: true });
+/** Ctrl+P from the frame: the open page prints. */
+export const printPage = () => invoke<null>("browser_print");
 export const spaceAdd = (name: string) => invoke<BrowserView>("browser_space_add", { name });
 export const spaceRemove = (id: string) => invoke<BrowserView>("browser_space_remove", { id });
 export const spaceSwitch = (id: string) => invoke<BrowserView>("browser_space_switch", { id });
@@ -452,12 +538,35 @@ export const settingsReset = () => invoke<BrowserView>("browser_settings_reset")
 /** Clears browsing data since `sinceMs` (0 = all time); resolves to how many spaces had engine data cleared. */
 export const clearData = (kinds: ClearKinds, sinceMs: number) => invoke<number>("browser_clear_data", { kinds, sinceMs });
 export const pickFolder = (start?: string) => invoke<string | null>("browser_pick_folder", { start: start ?? null });
+// Saved sign-ins (src-tauri/src/browser/passwords.rs). Only user names and counts ever come back:
+// a password goes from Lens's sealed store straight into the page it belongs to.
+export interface PasswordsImported { source: string; added: number; updated: number; skipped: number; total: number; sites: number }
+export interface PasswordsSummary { total: number; sites: number; file: string }
+/** Windows' Open box for a passwords file (.csv). The path, or null when cancelled. */
+export const passwordsPick = () => invoke<string | null>("browser_passwords_pick");
+export const passwordsImport = (path: string) => invoke<PasswordsImported>("browser_passwords_import", { path });
+/** Counts in a picked file before anything is saved (setup shows them; Done saves). */
+export const passwordsPreview = (path: string) => invoke<PasswordsImported>("browser_passwords_preview", { path });
+export const passwordsSummary = () => invoke<PasswordsSummary>("browser_passwords_summary");
+/** User names saved for the open page's site. */
+export const passwordsFor = () => invoke<string[]>("browser_passwords_for");
+/** Fills a saved sign-in into the open page: "filled", "user" (a user name step) or "none". */
+export const passwordsFill = (username: string) => invoke<"filled" | "user" | "none">("browser_passwords_fill", { username });
+export const passwordsRemove = (username: string) => invoke<number>("browser_passwords_remove", { username });
+export const passwordsClear = () => invoke<void>("browser_passwords_clear");
 export const browserAbout = () => invoke<{ version: string; engine?: string | null }>("browser_about");
 export interface BrowserAccount { name: string; initials: string; picture?: string | null }
 /** The Windows account's name and picture, for the profile row. */
 export const browserAccount = () => invoke<BrowserAccount>("browser_account");
+/** A still of the open page (PNG data URL) for the pane's hover preview; null with no page. */
+export const pageStill = () => invoke<string | null>("browser_page_still");
 export const pageRead = <T = PageSnapshot>(op: "snapshot" | "readable" | "status", tab?: string) => invoke<T>("browser_page", { op, tab: tab ?? null });
+/** The page's own print dialog (the command palette's Print; Ctrl+P inside the page does the same). */
+export const pagePrint = () => invoke<boolean>("browser_page", { op: "print", tab: null });
 export const pageEvents = () => invoke<MenuEvent[]>("browser_events");
+/** Language learning: a translation for the page that asked, or "translate" / "original". */
+export const learnSend = (p: { tab?: string | null; reply?: unknown; act?: "translate" | "original" }) =>
+  invoke<void>("browser_learn", { tab: p.tab ?? null, reply: p.reply ?? null, act: p.act ?? null });
 export const agentCheck = (action: PageAction, caps?: Capabilities, url?: string) =>
   invoke<Decision>("browser_agent_check", { action, caps: caps ?? null, url: url ?? null });
 export const agentDescribe = (element: number, tab?: string) => invoke<ElementDescription>("browser_agent_describe", { element, tab: tab ?? null });
@@ -470,7 +579,8 @@ export const agentAct = (req: Parameters<typeof actRequest>[0]) => invoke<ActRes
 export const untrusted = (url: string, text: string) => invoke<string>("browser_untrusted", { url, text });
 export const captions = (lang?: string, tab?: string) => invoke<CaptionReply>("browser_captions", { lang: lang ?? null, tab: tab ?? null });
 export const seek = (seconds: number) => invoke<void>("browser_seek", { seconds });
-export const pip = () => invoke<boolean>("browser_pip");
+/** Pops the playing video out: the open page's, or `tab`'s when another tab is the one playing. */
+export const pip = (tab?: string) => invoke<boolean>("browser_pip", { tab: tab ?? null });
 /** Magic snip: hand the area (page CSS px) to Snip. "capture" returns the picture; "studio" and
  *  "record" open Snip's own studio or stop bar. */
 export const magicCapture = (rect: { x: number; y: number; w: number; h: number }, dpr: number, action: "studio" | "record" | "capture") =>

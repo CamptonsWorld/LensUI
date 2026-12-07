@@ -208,6 +208,7 @@ export const SettingsNav: React.FC<{
                   key={p.id}
                   type="button"
                   data-page={p.id}
+                  data-guide-id={`settings.nav.${p.id}`}
                   className={`cc-nav-btn ${page === p.id ? "active" : ""} ${simple && !inSimpleNav(p.id) ? "ss-nav-extra" : ""}`}
                   aria-current={page === p.id ? "page" : undefined}
                   onClick={() => onNavigate(p.id)}

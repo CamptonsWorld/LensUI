@@ -85,11 +85,24 @@ pub struct Tab {
     /// The page has unsaved form input or a file chosen for upload: never put it to sleep.
     #[serde(default)]
     pub busy: bool,
+    /// A name the person gave the tab (Rename tab). None shows the page's own title.
+    #[serde(default)]
+    pub custom_title: Option<String>,
+    /// The tab's volume in percent, 0–300 (over 100 boosts quiet pages). 100 leaves the page alone.
+    #[serde(default = "full_volume")]
+    pub volume: u16,
 }
 
 fn one() -> f64 {
     1.0
 }
+
+fn full_volume() -> u16 {
+    100
+}
+
+/// The loudest a tab can be boosted, in percent.
+pub const MAX_VOLUME: u16 = 300;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -156,6 +169,138 @@ pub struct Appearance {
     /// 2026-12-05: "its row AND left pane"). On by default, also for settings saved before it.
     #[serde(default = "yes")]
     pub tab_row: bool,
+    /// The tab row sits above the address bar instead of under it (setup and Make it yours).
+    #[serde(default)]
+    pub tab_row_above: bool,
+    /// Layout presets and parts (src/browser/layout.ts). Defaults are today's layout.
+    pub layout: LayoutPrefs,
+    /// The new tab page's sections and widgets (src/browser/newTabPrefs.ts).
+    pub newtab: NewTabPrefs,
+    /// Your colours, key style and lines (src/browser/look.ts).
+    pub look: LookPrefs,
+}
+
+/// Lens Browser colours and styles (Make it yours › Colours and style). Mirrors src/browser/look.ts.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct LookPrefs {
+    /// "frame" | "page" | "raised" | "text" | "quiet" | "lines" -> "#rrggbb"
+    pub colors: std::collections::BTreeMap<String, String>,
+    /// "raised" | "flat"
+    pub keys: String,
+    /// "hairline" | "none" | "bold"
+    pub borders: String,
+}
+
+impl Default for LookPrefs {
+    fn default() -> Self {
+        Self { colors: std::collections::BTreeMap::new(), keys: "raised".into(), borders: "hairline".into() }
+    }
+}
+
+pub const LOOK_COLORS: [&str; 6] = ["frame", "page", "raised", "text", "quiet", "lines"];
+
+/// Layout parts (Make it yours › Layout). Mirrors src/browser/layout.ts DEFAULT_LAYOUT.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct LayoutPrefs {
+    /// "lens" | "top" | "side" | "sidebar" | "compact" | "rail" | "custom"
+    pub preset: String,
+    pub address_in_sidebar: bool,
+    pub page_frame: bool,
+    pub frame_gap: u8,
+    pub frame_radius: u8,
+    /// "start" | "end"
+    pub lights: String,
+    pub new_menu: bool,
+    pub show_back: bool,
+    pub show_forward: bool,
+    pub show_reload: bool,
+    pub show_bookmark: bool,
+    pub show_reader: bool,
+    pub show_tiles: bool,
+    pub show_foot: bool,
+    /// The top left of the pane: "you" (your picture, opens the You menu) or "lens" (the Lens mark).
+    pub badge: String,
+    /// The words beside the picture: "space" (default), "name" or "none".
+    pub badge_label: String,
+    pub advanced: bool,
+}
+
+impl Default for LayoutPrefs {
+    fn default() -> Self {
+        Self {
+            preset: "lens".into(),
+            address_in_sidebar: false,
+            page_frame: false,
+            frame_gap: 8,
+            frame_radius: 10,
+            lights: "end".into(),
+            new_menu: false,
+            show_back: true,
+            show_forward: true,
+            show_reload: true,
+            show_bookmark: true,
+            show_reader: true,
+            show_tiles: true,
+            show_foot: false,
+            badge: "you".into(),
+            badge_label: "space".into(),
+            advanced: false,
+        }
+    }
+}
+
+pub const LAYOUT_PRESETS: [&str; 7] = ["lens", "top", "side", "sidebar", "compact", "rail", "custom"];
+pub const FRAME_PX_MAX: u8 = 20;
+
+/// The new tab page (Make it yours › New tab). Mirrors src/browser/newTabPrefs.ts DEFAULT_NEWTAB.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct NewTabPrefs {
+    /// Sections top to bottom; one not listed is hidden.
+    pub order: Vec<String>,
+    pub width: String,
+    pub align: String,
+    pub tiles: u8,
+    pub tile_size: String,
+    pub mark_size: u16,
+    pub clock24: bool,
+    pub clock_seconds: bool,
+    pub clock_date: bool,
+    pub clock_greeting: bool,
+    pub clock_size: String,
+    /// A small clock face beside the time.
+    pub clock_face: bool,
+    /// The weather beside the greeting (from the Dashboard's Weather widget, once added there).
+    pub clock_weather: bool,
+    pub note_tint: String,
+    /// A faint field of stars behind the page that leans with the pointer.
+    pub space: bool,
+}
+
+pub const NEWTAB_SECTIONS: [&str; 7] = ["mark", "search", "used", "closed", "clock", "note", "widgets"];
+
+impl Default for NewTabPrefs {
+    fn default() -> Self {
+        Self {
+            order: NEWTAB_SECTIONS.iter().map(|s| s.to_string()).collect(),
+            width: "medium".into(),
+            align: "top".into(),
+            tiles: 8,
+            tile_size: "medium".into(),
+            mark_size: 160,
+            clock24: false,
+            clock_seconds: false,
+            clock_date: true,
+            clock_greeting: true,
+            clock_size: "medium".into(),
+            clock_face: true,
+            clock_weather: true,
+            note_tint: "plain".into(),
+            space: true,
+        }
+    }
 }
 
 impl Default for Appearance {
@@ -178,6 +323,10 @@ impl Default for Appearance {
             newtab_widgets: true,
             newtab_hidden: Vec::new(),
             tab_row: true,
+            tab_row_above: false,
+            layout: LayoutPrefs::default(),
+            newtab: NewTabPrefs::default(),
+            look: LookPrefs::default(),
         }
     }
 }
@@ -189,7 +338,7 @@ pub const NEWTAB_HIDDEN_CAP: usize = 64;
 pub const FRAMES: [&str; 2] = ["unified", "windows"];
 
 /// New-tab backdrops (src/browser/themes.ts BACKDROPS; a test keeps the two lists equal).
-pub const BACKDROPS: [&str; 9] = ["none", "halo", "aurora", "dusk", "ocean", "forest", "ember", "spectrum", "grid"];
+pub const BACKDROPS: [&str; 12] = ["none", "halo", "aurora", "dusk", "ocean", "forest", "ember", "spectrum", "grid", "drift", "tide", "glow"];
 
 pub const READER_SIZE_MIN: u8 = 14;
 pub const READER_SIZE_MAX: u8 = 26;
@@ -701,10 +850,10 @@ pub fn urlencode(s: &str) -> String {
     out
 }
 
-/// Only http(s) pages are ever loaded in a tab.
+/// Only http(s) pages are ever loaded in a tab, and never Lens's own app, files or IPC.
 pub fn is_web_url(url: &str) -> bool {
     let l = url.trim().to_ascii_lowercase();
-    (l.starts_with("https://") || l.starts_with("http://")) && url.len() <= MAX_URL
+    (l.starts_with("https://") || l.starts_with("http://")) && url.len() <= MAX_URL && !super::filter::is_lens_internal(url)
 }
 
 /// While a page loads, the engine reports its address as the title. That is not a title.
@@ -817,6 +966,97 @@ impl BrowserState {
         }
     }
 
+    /// Rename tab: a name of the person's own, or None (an empty name) to show the page's title.
+    pub fn rename_tab(&mut self, id: &str, name: Option<&str>) -> Result<(), String> {
+        let t = self.tab_mut(id).ok_or("Unknown tab.")?;
+        t.custom_title = name.map(str::trim).filter(|n| !n.is_empty()).map(|n| clip(n, MAX_TITLE));
+        Ok(())
+    }
+
+    /// Sets a tab's volume (kept to 0–300 %) and returns what was kept.
+    pub fn set_volume(&mut self, id: &str, volume: u16) -> Result<u16, String> {
+        let t = self.tab_mut(id).ok_or("Unknown tab.")?;
+        t.volume = volume.min(MAX_VOLUME);
+        Ok(t.volume)
+    }
+
+    /// Moves tabs to another space, at its end and out of any folder. A space has its own
+    /// sign-ins, so each moved tab sleeps and wakes in its new space. Returns the moved ids.
+    pub fn move_to_space(&mut self, ids: &[String], space: &str) -> Result<Vec<String>, String> {
+        if !self.spaces.iter().any(|s| s.id == space) {
+            return Err("Unknown space.".into());
+        }
+        let mut moved = vec![];
+        for id in ids {
+            let Some(t) = self.tab(id) else { continue };
+            if t.space_id == space {
+                continue;
+            }
+            let from = t.space_id.clone();
+            self.unsplit(id);
+            let order = self.tabs.iter().filter(|t| t.space_id == space).map(|t| t.order).max().unwrap_or(-1) + 1;
+            if let Some(t) = self.tab_mut(id) {
+                t.space_id = space.to_string();
+                t.folder_id = None;
+                t.order = order;
+                t.life = TabLife::Sleeping;
+                t.audible = false;
+            }
+            if self.active_tab.as_deref() == Some(id.as_str()) {
+                self.active_tab = self.most_recent_in(&from);
+            }
+            moved.push(id.clone());
+        }
+        Ok(moved)
+    }
+
+    /// "Save as a folder and close": a new, collapsed folder in `space` holds `ids`, archived.
+    /// Pinned tabs are unpinned so they go in too. Returns the folder's id and how many were saved.
+    pub fn save_as_folder(&mut self, space: &str, name: &str, ids: &[String], now: u64) -> Result<(String, usize), String> {
+        let take: Vec<String> = ids.iter().filter(|id| self.tab(id).is_some_and(|t| t.space_id == space && t.archived_ms.is_none())).cloned().collect();
+        if take.is_empty() {
+            return Err("No tabs to save.".into());
+        }
+        let name = if name.trim().is_empty() { "Saved tabs" } else { name };
+        let folder = self.add_folder(space, name)?;
+        if let Some(f) = self.folders.iter_mut().find(|f| f.id == folder) {
+            f.collapsed = true;
+        }
+        for t in self.tabs.iter_mut().filter(|t| take.contains(&t.id)) {
+            t.folder_id = Some(folder.clone());
+            t.pinned = false;
+            // Never-opened tabs (imports) count as opened, so `repair` keeps them saved.
+            t.last_active_ms = t.last_active_ms.max(1);
+        }
+        let n = self.archive(&take, now);
+        if self.active_tab.as_ref().is_some_and(|a| take.contains(a)) {
+            self.active_tab = self.most_recent_in(space);
+        }
+        Ok((folder, n))
+    }
+
+    /// Brings a saved folder's tabs back into the pane, asleep (nothing loads until opened).
+    pub fn reopen_folder(&mut self, id: &str) -> usize {
+        let mut n = 0;
+        for t in self.tabs.iter_mut().filter(|t| t.folder_id.as_deref() == Some(id) && t.archived_ms.is_some()) {
+            t.archived_ms = None;
+            t.life = TabLife::Sleeping;
+            n += 1;
+        }
+        if n > 0 {
+            if let Some(f) = self.folders.iter_mut().find(|f| f.id == id) {
+                f.collapsed = false;
+            }
+        }
+        n
+    }
+
+    /// Bookmarks each tab's page (skipping ones already bookmarked). Returns how many were added.
+    pub fn bookmark_tabs(&mut self, ids: &[String], now: u64) -> usize {
+        let pages: Vec<(String, String)> = ids.iter().filter_map(|id| self.tab(id)).map(|t| (t.url.clone(), t.custom_title.clone().unwrap_or_else(|| t.title.clone()))).collect();
+        pages.iter().filter(|(url, title)| self.add_bookmark(url, title, None, now)).count()
+    }
+
     pub fn tab(&self, id: &str) -> Option<&Tab> {
         self.tabs.iter().find(|t| t.id == id)
     }
@@ -861,6 +1101,8 @@ impl BrowserState {
             badge: None,
             archived_ms: None,
             busy: false,
+            custom_title: None,
+            volume: 100,
         });
         self.active_space = space;
         self.active_tab = Some(id.clone());
@@ -1203,6 +1445,8 @@ impl BrowserState {
             badge: None,
             archived_ms: None,
             busy: false,
+            custom_title: None,
+            volume: 100,
         });
         Some(id)
     }
@@ -1385,6 +1629,7 @@ impl BrowserState {
             if !(0.25..=5.0).contains(&t.zoom) {
                 t.zoom = 1.0;
             }
+            t.volume = t.volume.min(MAX_VOLUME);
         }
         if !spaces.contains(&self.active_space) {
             self.active_space = spaces[0].clone();
@@ -1497,6 +1742,51 @@ impl BrowserState {
         }
         if !["time", "site", "none"].contains(&sb.group.as_str()) {
             sb.group = sd.group;
+        }
+        let ly = &mut a.layout;
+        let lyd = LayoutPrefs::default();
+        if !LAYOUT_PRESETS.contains(&ly.preset.as_str()) {
+            ly.preset = lyd.preset;
+        }
+        if !["start", "end"].contains(&ly.lights.as_str()) {
+            ly.lights = lyd.lights;
+        }
+        if !["you", "lens"].contains(&ly.badge.as_str()) {
+            ly.badge = lyd.badge;
+        }
+        if !["space", "name", "none"].contains(&ly.badge_label.as_str()) {
+            ly.badge_label = lyd.badge_label;
+        }
+        ly.frame_gap = ly.frame_gap.min(FRAME_PX_MAX);
+        ly.frame_radius = ly.frame_radius.min(FRAME_PX_MAX);
+        let nt = &mut a.newtab;
+        let ntd = NewTabPrefs::default();
+        let mut seen_sec = std::collections::HashSet::new();
+        nt.order.retain(|x| NEWTAB_SECTIONS.contains(&x.as_str()) && seen_sec.insert(x.clone()));
+        if !["narrow", "medium", "wide"].contains(&nt.width.as_str()) {
+            nt.width = ntd.width;
+        }
+        if !["center", "top"].contains(&nt.align.as_str()) {
+            nt.align = ntd.align;
+        }
+        nt.tiles = nt.tiles.clamp(4, 16);
+        nt.mark_size = nt.mark_size.clamp(48, 220);
+        if !["small", "medium", "large"].contains(&nt.tile_size.as_str()) {
+            nt.tile_size = ntd.tile_size;
+        }
+        if !["small", "medium", "large"].contains(&nt.clock_size.as_str()) {
+            nt.clock_size = ntd.clock_size.clone();
+        }
+        if !["plain", "yellow", "green", "blue", "pink", "violet"].contains(&nt.note_tint.as_str()) {
+            nt.note_tint = ntd.note_tint;
+        }
+        let lk = &mut a.look;
+        lk.colors.retain(|k, v| LOOK_COLORS.contains(&k.as_str()) && valid_hex(v));
+        if !["raised", "flat"].contains(&lk.keys.as_str()) {
+            lk.keys = "raised".into();
+        }
+        if !["hairline", "none", "bold"].contains(&lk.borders.as_str()) {
+            lk.borders = "hairline".into();
         }
         let rd = &mut a.reader;
         let rdd = ReaderPrefs::default();

@@ -63,7 +63,8 @@ export const ApprovalSurface: React.FC = () => {
         onDeny={() => {
           denyMcp(first.id).finally(() => window.setTimeout(refresh, 600));
         }}
-        onAllowSession={(caps) => allowForSession(first.preview.source?.client ?? first.source, caps)}
+        // An app Lens can't verify is asked each time: nothing is remembered for it.
+        onAllowSession={first.preview.source?.kind === "unverified" ? undefined : (caps) => allowForSession(first.preview.source?.client ?? first.source, caps)}
         onApproveSimilar={async (span) => {
           if (first.preview.similar) await trustSimilar(first.preview.source?.client ?? first.source, first.preview.similar, span);
         }}

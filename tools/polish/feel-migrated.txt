@@ -116,13 +116,17 @@ src/browser/AiPanel.tsx
 src/browser/ApprovalCard.tsx
 src/browser/BookmarksPanel.tsx
 src/browser/BrowserSetup.tsx
+src/browser/FindBar.tsx
+src/browser/QrPopover.tsx
 src/browser/SearchBox.tsx
 src/browser/BrowserSurface.tsx
+src/browser/CommandPalette.tsx
 src/browser/CustomisePanel.tsx
 src/browser/ImportPanel.tsx
 src/browser/LensLogo.tsx
 src/browser/Lists.tsx
 src/browser/Pages.tsx
+src/browser/ReadAloudBar.tsx
 src/browser/ResultCards.tsx
 src/browser/Sidebar.tsx
 src/browser/SitePermissions.tsx
@@ -188,3 +192,9 @@ src/apps/PicturePicker.tsx
 src/browser/HoverTips.tsx
 src/browser/TabMenu.tsx
 src/browser/ask/AskComposer.tsx
+src/browser/LayoutPanel.tsx
+src/browser/BrowserLooks.tsx
+src/browser/NewTabWidgets.tsx
+src/browser/NewLauncher.tsx
+src/browser/NewTabLook.tsx
+src/browser/SpaceField.tsx

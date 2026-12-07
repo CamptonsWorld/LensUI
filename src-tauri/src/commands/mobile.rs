@@ -2,6 +2,7 @@
 //! feature here is off by default; nothing is served, opened or watched until the person turns
 //! it on in Settings › Lens Mobile.
 
+use crate::app::fastwin::FastWin as _;
 use crate::mobile::{self, MobileInfo};
 use crate::AppState;
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -15,8 +16,8 @@ pub(crate) const EVT_GESTURE_STATE: &str = "lens://gestures/state";
 /// A recognised gesture, for the Arcade and the practice view.
 pub(crate) const EVT_GESTURE: &str = "lens://gestures/fired";
 
-fn cfg(state: &State<AppState>) -> crate::config::LensConfig {
-    state.config.lock().map(|c| c.clone()).unwrap_or_default()
+fn cfg(_state: &State<AppState>) -> crate::config::LensConfig {
+    (*crate::config::snapshot()).clone()
 }
 
 #[tauri::command]
@@ -139,7 +140,7 @@ pub(crate) fn arcade_close(app: AppHandle) {
 // ------------------------------------------------------------------------------- gestures
 
 fn arcade_open(app: &AppHandle) -> bool {
-    app.get_webview_window(ARCADE).and_then(|w| w.is_visible().ok()).unwrap_or(false)
+    app.get_webview_window(ARCADE).and_then(|w| w.fast_is_visible().ok()).unwrap_or(false)
 }
 
 static PRACTICE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -167,7 +168,7 @@ pub(crate) fn gestures_should_watch(app: AppHandle, state: State<AppState>) -> W
 
 /// Builds (or closes) the hidden gestures window to match the setting.
 pub(crate) fn watch_gestures(app: &AppHandle) {
-    let on = app.state::<AppState>().config.lock().map(|c| c.gestures.enabled).unwrap_or(false);
+    let on = crate::config::snapshot().gestures.enabled;
     if on {
         if app.get_webview_window(GESTURES).is_none() {
             if let Ok(w) = ensure(app, GESTURES) {

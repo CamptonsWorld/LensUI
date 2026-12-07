@@ -26,16 +26,23 @@ export const SEARCH_ENGINES: { id: string; url: string; name: string; note: stri
   { id: "startpage", url: "https://www.startpage.com/do/search?q={q}", name: "Startpage", note: "Google results, private" },
 ];
 
+export type TabRowPlace = "below" | "above" | "off";
+
 export interface SetupDraft {
   /** Import from this browser profile on Done (null: nothing). */
   importFrom: { browser: string; profile: string; label: string } | null;
   tabsLayout: "vertical" | "horizontal";
   tabStyle: TabStyle;
+  /** With tabs in the sidebar: the thin row of tabs under or above the address bar, or none. */
+  tabRow: TabRowPlace;
   blockTrackers: boolean;
   searchUrl: string;
   aiEnabled: boolean;
   /** A stock theme (src/browser/themes.ts). */
   theme: string;
+  /** A passwords file picked on the import step (Chrome, Edge, Firefox, Bitwarden, 1Password…),
+   *  sealed into Lens on Done. Only its path and name: the file is read by the backend. */
+  passwordsFile: { path: string; name: string } | null;
 }
 
 export function initialDraft(s: BrowserSettings): SetupDraft {
@@ -44,16 +51,18 @@ export function initialDraft(s: BrowserSettings): SetupDraft {
     importFrom: null,
     tabsLayout: a.tabsLayout === "horizontal" ? "horizontal" : "vertical",
     tabStyle: validStyle(a.tabStyle),
+    tabRow: a.tabRow === false ? "off" : a.tabRowAbove ? "above" : "below",
     blockTrackers: s.blockTrackers,
     searchUrl: s.searchUrl,
     aiEnabled: { ...DEFAULT_BROWSER_AI, ...(s.ai ?? {}) }.enabled,
     theme: a.theme && STOCK_THEMES.some((t) => t.id === a.theme) ? a.theme : "lens",
+    passwordsFile: null,
   };
 }
 
 /** The settings Done writes: the draft's choices, marked seen. Everything else is kept. */
 export function applyDraft(s: BrowserSettings, d: SetupDraft): BrowserSettings {
-  const before = { ...DEFAULT_APPEARANCE, ...(s.appearance ?? {}), tabsLayout: d.tabsLayout, tabStyle: d.tabStyle };
+  const before = { ...DEFAULT_APPEARANCE, ...(s.appearance ?? {}), tabsLayout: d.tabsLayout, tabStyle: d.tabStyle, tabRow: d.tabRow !== "off", tabRowAbove: d.tabRow === "above" };
   // A theme only rewrites its own fields, and only when the person picked a different one.
   const appearance = d.theme !== (s.appearance?.theme ?? "lens") ? applyTheme(before, d.theme) : before;
   const ai = { ...DEFAULT_BROWSER_AI, ...(s.ai ?? {}), enabled: d.aiEnabled };
@@ -76,9 +85,10 @@ export function skipSettings(s: BrowserSettings): BrowserSettings {
 /** One line per choice for the Done step, in plain words. */
 export function summary(d: SetupDraft, original: BrowserSettings): string[] {
   const engine = SEARCH_ENGINES.find((e) => e.url === d.searchUrl)?.name ?? "your current search engine";
-  const style = d.tabsLayout === "vertical" ? "Tabs in the sidebar" : `Tabs on top, ${d.tabStyle} style`;
+  const style = d.tabsLayout === "vertical" ? (d.tabRow === "off" ? "Tabs in the sidebar" : `Tabs in the sidebar and a row ${d.tabRow === "above" ? "above" : "under"} the address bar`) : `Tabs on top, ${d.tabStyle} style`;
   return [
     d.importFrom ? `Bring over bookmarks, history and tabs from ${d.importFrom.label} (you can remove the import in one step)` : "Nothing imported",
+    ...(d.passwordsFile ? [`Bring over your passwords from ${d.passwordsFile.name}, locked to your Windows account`] : []),
     style,
     `${STOCK_THEMES.find((t) => t.id === d.theme)?.label ?? "Lens"} theme`,
     d.blockTrackers ? "Lens blocks ads and trackers" : "Ads and trackers are not blocked",
@@ -94,6 +104,15 @@ export function stepAfter(step: SetupStep, dir: 1 | -1): SetupStep {
 }
 
 /** What Lens Browser sends on its own (shown on the privacy step and in Settings). */
+/** Where each app saves its passwords file. Shown on the import step and in Settings › Import. */
+export const PASSWORD_EXPORTS: { app: string; where: string }[] = [
+  { app: "Chrome", where: "Settings › Passwords and autofill › Google Password Manager › Settings › Download file" },
+  { app: "Edge", where: "Settings › Passwords › the ⋯ menu › Export passwords" },
+  { app: "Firefox", where: "Passwords › the ⋯ menu › Export passwords" },
+  { app: "Safari", where: "File › Export › Passwords" },
+  { app: "Bitwarden, 1Password, LastPass, Proton Pass, Dashlane", where: "Export your vault as a .csv file" },
+];
+
 export const SENDS: { what: string; to: string; when: string }[] = [
   { what: "Ad and tracker lists (EasyList, EasyPrivacy)", to: "easylist.to", when: "Once a week, only while blocking is on" },
   { what: "Site icons", to: "the site you visited", when: "Once per site, refreshed monthly; off with Site icons" },
@@ -111,7 +130,7 @@ export const NOVEL: { id: string; title: string; line: string }[] = [
 
 /** The tour: one slide per idea, each with what to try. */
 export const TOUR: { id: string; title: string; body: string; tries: string[] }[] = [
-  { id: "ai", title: "Ask the page", body: "Press Ctrl J, or start the address bar with \"ask\". Lens reads the page you're on and answers beside it.", tries: ["Summarise a long article in five lines", "Ask a question the page doesn't answer directly", "Let it fill a form, then approve before it submits"] },
+  { id: "ai", title: "Ask the page", body: "Press Ctrl+Shift+L, or start the address bar with \"ask\". Lens reads the page you're on and answers in the sidebar.", tries: ["Summarise a long article in five lines", "Ask a question the page doesn't answer directly", "Let it fill a form, then approve before it submits"] },
   { id: "magic", title: "Magic right-click", body: "Right-click a word, an image or a link to explain, translate, rewrite or keep it on your Shelf. The same menu works on files in Explorer.", tries: ["Right-click a sentence and pick Explain", "Right-click an image and save it to your Shelf"] },
   { id: "brain", title: "Context and the living brain", body: "Add a page, a file or a note to Lens's context and answers take it into account, in the browser, in Command and on the desktop. You decide what goes in, and you can clear it any time.", tries: ["Right-click a page and pick Add to context", "Ask a question that needs two pages at once"] },
   { id: "agents", title: "Connect your own agents", body: "Lens speaks MCP. Point Claude Code, Codex or your own agent at Lens and it can open tabs, read pages and act, always through Lens's approval card.", tries: ["Settings › Lens Magic › MCP", "Every agent action shows who asked and what it will do"] },

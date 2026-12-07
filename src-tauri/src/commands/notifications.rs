@@ -1,5 +1,6 @@
 //! Notification Center commands.
 
+use crate::app::fastwin::FastWin as _;
 use crate::*;
 
 #[tauri::command]
@@ -21,7 +22,7 @@ pub(crate) fn push_notification_cmd(
     if let Some(win) = app.get_webview_window("notifications") {
         #[cfg(windows)]
         {
-            if let Ok(raw) = win.hwnd() {
+            if let Ok(raw) = win.fast_hwnd() {
                 use windows::Win32::Foundation::HWND;
                 use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_SHOWNOACTIVATE};
                 unsafe {
@@ -111,17 +112,12 @@ pub(crate) fn get_dnd_status_cmd() -> win_notifications::DndStatus {
 #[tauri::command]
 pub(crate) fn set_dnd_schedule_cmd(
     app: AppHandle,
-    state: State<AppState>,
     schedule: win_notifications::DndSchedule,
 ) -> Result<win_notifications::DndStatus, String> {
     let schedule = win_notifications::sanitize_dnd_schedule(schedule);
-    let next = {
-        let mut cfg = state.config.lock().unwrap_or_else(|e| e.into_inner());
-        cfg.dnd_schedule = schedule.clone();
-        cfg.clone()
-    };
-    save_config(&next)?;
-    let _ = app.emit("lens://config-updated", &next);
+    let next = config::update_snapshot(|cfg| cfg.dnd_schedule = schedule.clone());
+    config::queue_config_save(next.clone());
+    let _ = app.emit("lens://config-updated", &*next);
     win_notifications::set_dnd_schedule(schedule);
     let status = win_notifications::dnd_status();
     let _ = app.emit("lens://dnd-changed", status.active);

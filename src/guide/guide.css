@@ -542,3 +542,118 @@
     animation: none;
   }
 }
+
+/* ---- tours (TourLayer.tsx): dim, one lit area, a card. Flat: the dim is one luminance step,
+   the card a solid panel with a 1px rim. ---- */
+.guide-tour {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483100;
+  pointer-events: none;
+}
+.guide-tour-dim {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  animation: guide-tour-in var(--lens-dur-pop) var(--lens-ease-open) both;
+}
+.guide-tour-scrim {
+  fill: rgb(0 0 0 / 0.62);
+}
+.guide-tour-ring {
+  fill: none;
+  stroke: var(--lens-focus-ring, var(--lens-accent, #a78bfa));
+  stroke-width: 2;
+  animation: guide-tour-in var(--lens-dur-open) var(--lens-ease-open) both;
+}
+.guide-tour-catch {
+  position: fixed;
+  pointer-events: auto;
+}
+.guide-tour-card {
+  position: fixed;
+  pointer-events: auto;
+  box-sizing: border-box;
+  padding: 14px 14px 12px;
+  border-radius: 14px;
+  background: var(--lens-surface-solid, #18181b);
+  color: var(--lens-fg, #fafafa);
+  border: 1px solid rgb(var(--lens-ink, 255 255 255) / 0.16);
+  font-size: 13px;
+  line-height: 20px;
+  animation: guide-tour-card-in var(--lens-dur-open) var(--lens-ease-open) both;
+}
+.guide-tour-count {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+.guide-tour-count > span {
+  width: 14px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgb(var(--lens-ink, 255 255 255) / 0.16);
+  transition: background-color var(--lens-dur-base) var(--lens-ease-out);
+}
+.guide-tour-count > span.done {
+  background: rgb(var(--lens-ink, 255 255 255) / 0.42);
+}
+.guide-tour-count > span.on {
+  background: var(--lens-accent, #a78bfa);
+}
+.guide-tour-title {
+  font-weight: 700;
+  font-size: 14px;
+}
+.guide-tour-text {
+  margin-top: 4px;
+  color: var(--lens-fg-secondary, #a1a1aa);
+}
+.guide-tour-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+}
+.guide-tour-spacer {
+  flex: 1;
+}
+.guide-tour-skip {
+  margin-left: -6px;
+}
+@keyframes guide-tour-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes guide-tour-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .guide-tour-dim,
+  .guide-tour-ring,
+  .guide-tour-card {
+    animation: none;
+  }
+  .guide-tour-count > span {
+    transition: none;
+  }
+}
+
+/* Tours list in the Guide panel. */
+.guide-tour-row .guide-lesson-sub {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The tour window is see-through: only the dim and the card paint (TourHostSurface.tsx). */
+html:has(.guide-tour-host),
+html:has(.guide-tour-host) body,
+html:has(.guide-tour-host) #root {
+  background: transparent !important;
+  overflow: hidden;
+}

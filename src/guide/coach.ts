@@ -29,6 +29,7 @@ const SURFACE_WINDOW: Record<string, string | undefined> = {
   mini: "command",
   palette: "palette",
   guide: "settings",
+  dashboard: "dashboard",
 };
 
 export async function showMe(target: GuideTarget, note?: string, title?: string): Promise<void> {

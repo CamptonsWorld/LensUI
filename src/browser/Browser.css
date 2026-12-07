@@ -557,6 +557,27 @@
   background: var(--lens-bg-surface);
 }
 .lb-find input { all: unset; flex: 1; }
+/* Find in page (FindBar.tsx): "3 of 12" in tabular figures, Match case pressed in while on. */
+.lb-find-count { flex: none; min-width: 64px; text-align: right; color: var(--lens-fg-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lb-find-count.is-none { color: var(--lens-fg); }
+.lb-find-case.is-on { color: var(--lens-fg); background: var(--lens-bg-hover); box-shadow: inset 0 0 0 1px var(--lens-border-strong); }
+.lb-find-sep { flex: none; width: 1px; height: 14px; background: var(--lens-border); }
+/* QR code for this page (QrPopover.tsx): a small pop-out in the page's top right, over a still of the page. */
+.lb-qr {
+  position: absolute; top: 10px; right: 12px; z-index: 4; box-sizing: border-box; width: 248px; padding: 10px 12px 12px;
+  display: flex; flex-direction: column; gap: 10px; border-radius: 12px; transform-origin: top right;
+  background: var(--lens-pack-elevated, var(--lens-surface-solid)); outline: none; border: 1px solid var(--lens-border-strong); color: var(--lens-fg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lb-qr { animation: lb-qr-in var(--lens-dur-pop) var(--lens-ease-open); }
+}
+@keyframes lb-qr-in { from { opacity: 0; transform: scale(0.96); } }
+.lb-qr-head { display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; font-weight: 600; }
+.lb-qr-code { display: block; width: 100%; height: auto; aspect-ratio: 1; border-radius: 8px; image-rendering: pixelated; }
+.lb-qr-none { margin: 0; padding: 24px 8px; font-size: 12.5px; color: var(--lens-fg-muted); text-align: center; }
+.lb-qr-site { margin: -2px 0 0; color: var(--lens-fg-muted); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-qr-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.lb-qr-actions .lb-btn { font-size: 12.5px; padding: 0 10px; }
 .lb-page { position: relative; flex: 1; min-height: 0; overflow: hidden; background: var(--lens-bg-base); }
 .lb-start { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: 8px; }
 .lb-start h1 { margin: 0; font-size: 22px; line-height: 28px; font-weight: 600; }
@@ -1526,13 +1547,16 @@
 .lb-mark { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-bottom: 4px; }
 .lb-mark h1 { margin: 0; text-align: center; }
 .lb-mark-orb { position: relative; display: block; width: 56px; height: 56px; border-radius: 50%; overflow: hidden; --lc-bezel: 2px; box-shadow: 0 6px 28px rgb(0 0 0 / 0.35), 0 0 0 1px var(--lens-border); }
-/* The new tab's backdrop: "halo" is the drifting Lens glow above; the others are still light. */
-.lb-newtab:not([data-backdrop="halo"])::before {
-  inset: 0; left: 0; top: 0; width: auto; aspect-ratio: auto; border-radius: 0; transform: none; animation: none;
-  background: var(--lb-backdrop); opacity: 1;
-}
-.lb-newtab:not([data-backdrop="halo"])::after { display: none; }
-.lb-newtab[data-backdrop="none"]::before { display: none; }
+/* The new tab's backdrop. "halo" is the same soft light from the top as Lens Browser's setup,
+   across the whole page with no edge (2026-12-05, Campton: it replaced the coloured Lens glow,
+   whose oval showed). It sits on the page itself, so it stays put while the page scrolls. The
+   others are still light on ::before. */
+.lb-newtab-stage { position: absolute; inset: 0; overflow: hidden; isolation: isolate; background: var(--lens-bg-base); }
+.lb-newtab-stage[data-backdrop="halo"] { background-image: var(--lb-backdrop); }
+.lb-newtab-stage > .lb-space { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.lb-newtab-stage::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: var(--lb-backdrop); }
+.lb-newtab-stage[data-backdrop="halo"]::before, .lb-newtab-stage[data-backdrop="none"]::before { display: none; }
+.lb-newtab { background: transparent; }
 /* Tint each tab with its site's colour: a quiet wash and an edge in the site's hue. */
 .lb-tint .lb-tab, .lb-tint .lb-stab { background-image: linear-gradient(90deg, hsl(var(--lb-tab-hue, 220) 70% 55% / 0.14), hsl(var(--lb-tab-hue, 220) 70% 55% / 0.04)); box-shadow: inset 2px 0 0 hsl(var(--lb-tab-hue, 220) 70% 58% / 0.85); }
 .lb-tint .lb-tab.is-active, .lb-tint .lb-stab.is-active { background-image: linear-gradient(90deg, hsl(var(--lb-tab-hue, 220) 70% 55% / 0.26), hsl(var(--lb-tab-hue, 220) 70% 55% / 0.08)); }

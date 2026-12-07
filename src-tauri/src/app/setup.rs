@@ -1,5 +1,6 @@
 //! Startup: building windows (eagerly or on demand) and the body of `Builder::setup`.
 
+use crate::app::fastwin::FastWin as _;
 use crate::*;
 use std::sync::atomic::AtomicBool;
 
@@ -11,7 +12,7 @@ pub(crate) fn apply_win11_obsidian_backdrop(window: &tauri::WebviewWindow, _acry
         DWMWCP_DONOTROUND,
     };
 
-    if let Ok(raw_hwnd) = window.hwnd() {
+    if let Ok(raw_hwnd) = window.fast_hwnd() {
         let hwnd = HWND(raw_hwnd.0 as *mut _);
         unsafe {
             let dark: i32 = 1;
@@ -37,7 +38,7 @@ pub(crate) fn apply_win11_obsidian_backdrop(window: &tauri::WebviewWindow, _acry
 pub(crate) fn apply_win11_obsidian_backdrop(_window: &tauri::WebviewWindow, _acrylic: bool) {}
 
 /// Surfaces that may be marked `"create": false` in tauri.conf.json and built on first use.
-pub(crate) const LAZY_LABELS: [&str; 14] = [
+pub(crate) const LAZY_LABELS: [&str; 19] = [
     "cleaner",
     // Lens setup, full screen: built at start-up only when the setup is due, else on first use.
     "setup",
@@ -55,7 +56,125 @@ pub(crate) const LAZY_LABELS: [&str; 14] = [
     "petmaker",
     "petchat",
     "petlab",
+    // Built at start-up only when their feature is on (performance pass, docs/plans/performance.md):
+    // the voice HUD and conversation panel with voice on, the rest on first use.
+    "voicehud",
+    "conversation",
+    "approval",
+    "nowplaying",
+    "apps",
 ];
+
+/// Lazy windows never built at start-up, only when first opened: Lens Command and Cleaner, the
+/// tester hub, Lens Studio and the three pet windows (most people never open the Pet maker or
+/// the Pet lab, and a pet's chat opens on its first talk).
+const FIRST_USE_ONLY: [&str; 10] =
+    ["command", "cleaner", "testerhub", "studio", "petmaker", "petchat", "petlab", "approval", "nowplaying", "apps"];
+
+/// The voice HUD and conversation panel: needed only while voice is on.
+const VOICE_WINDOWS: [&str; 2] = ["voicehud", "conversation"];
+
+/// Builds the voice windows when voice is on and they aren't built yet (start-up skips them while
+/// voice is off; turning voice on, or the Dock's mic button, builds them).
+pub(crate) fn ensure_voice_windows(app: &AppHandle) {
+    if !crate::voice::config::VoiceConfig::load().enabled {
+        return;
+    }
+    for label in VOICE_WINDOWS {
+        if app.get_webview_window(label).is_none() {
+            let _ = ensure_window(app, label, |_| {});
+        }
+    }
+}
+
+/// Hidden windows are closed again after sitting hidden this long. Their page and renderer are
+/// freed; the next open builds them again (about a second, held until the page is up, see
+/// [`build_window_from_config`]). Settings, Search, Quick settings, the widgets, the launcher and
+/// Overview stay built (they are suspended instead, `app::suspend`).
+const REAP_AFTER: Duration = Duration::from_secs(10 * 60);
+/// Rarely used windows, closed after [`REAP_AFTER`] hidden.
+///
+/// Not here, because their open has to be instant and a rebuild takes about a second: the Lens
+/// menu, Magic Start (it answers the Start key), Magic, Magic Search, the size flyout, the
+/// selection bar, Lens Home and Snip. Also not here: Command (keeps its conversation across
+/// opens), Lens Magic (a routine can run while it is hidden), the voice windows (a wake word
+/// shows them without building them), and windows that a loop of their own keeps (desktop
+/// widgets, the lyrics line, the gestures camera).
+const REAPABLE: [&str; 13] = [
+    "cleaner", "setup", "testerhub", "studio", "petmaker", "petchat", "petlab",
+    "approval", "nowplaying", "apps", "tour", "arcade",
+    // Only while the Edge Shelf is off (turning it on builds it again).
+    "edgeshelf",
+];
+
+/// How long `label` may sit hidden before it is closed, or None when it is never closed now.
+fn reap_after(app: &AppHandle, label: &str) -> Option<Duration> {
+    let shelf_on = label == "edgeshelf"
+        && app
+            .try_state::<AppState>()
+            .map(|_| crate::config::snapshot().edge_shelf_enabled())
+            .unwrap_or(true);
+    reap_wait(label, shelf_on)
+}
+
+/// [`reap_after`] without the app: pure (tested).
+pub(crate) fn reap_wait(label: &str, edge_shelf_on: bool) -> Option<Duration> {
+    (REAPABLE.contains(&label) && !(label == "edgeshelf" && edge_shelf_on)).then_some(REAP_AFTER)
+}
+
+/// Windows closed by the reaper and not built since: their next build waits for the page.
+fn reaped() -> &'static Mutex<std::collections::HashSet<String>> {
+    static SET: std::sync::OnceLock<Mutex<std::collections::HashSet<String>>> = std::sync::OnceLock::new();
+    SET.get_or_init(|| Mutex::new(std::collections::HashSet::new()))
+}
+
+static MAIN_THREAD: std::sync::OnceLock<thread::ThreadId> = std::sync::OnceLock::new();
+
+/// True on the main (event loop) thread, once `run_setup` has noted it.
+pub(crate) fn on_main_thread() -> bool {
+    MAIN_THREAD.get().is_some_and(|id| *id == thread::current().id())
+}
+
+/// How long a rebuild of a reaped window waits for its page before it is shown anyway.
+const REBUILD_READY_LIMIT: Duration = Duration::from_millis(1500);
+
+/// Closes windows that have been hidden for their [`reap_after`] time. Never a visible window, one
+/// still opening or closing, or one being built.
+pub(crate) fn spawn_window_reaper(app: AppHandle) {
+    thread::spawn(move || {
+        use crate::app::fastwin::FastWin as _;
+        let mut hidden_since: std::collections::HashMap<&'static str, std::time::Instant> = Default::default();
+        loop {
+            thread::sleep(Duration::from_secs(60));
+            if crate::commands::power::quitting() {
+                return; // Quit closes every window itself
+            }
+            for &label in REAPABLE.iter() {
+                let Some(win) = app.get_webview_window(label) else {
+                    hidden_since.remove(label);
+                    continue;
+                };
+                let building = lazy_building().lock().unwrap_or_else(|e| e.into_inner()).contains(label);
+                let Some(after) = reap_after(&app, label) else {
+                    hidden_since.remove(label);
+                    continue;
+                };
+                if building || win.fast_is_visible().unwrap_or(true) || !crate::app::surface_state::is_settled(label) {
+                    hidden_since.remove(label);
+                    continue;
+                }
+                let since = *hidden_since.entry(label).or_insert_with(std::time::Instant::now);
+                if since.elapsed() >= after {
+                    hidden_since.remove(label);
+                    surface_ready_set().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
+                    reaped().lock().unwrap_or_else(|e| e.into_inner()).insert(label.to_string());
+                    eprintln!("[Lens UI] The {label} window was hidden for {} min; closed to free its memory (it opens again on use).", after.as_secs() / 60);
+                    let _ = win.destroy();
+                }
+            }
+        }
+    });
+}
 
 /// Labels `run_setup` is building right now (a subset of `lazy_building`).
 fn setup_building() -> &'static Mutex<std::collections::HashSet<String>> {
@@ -72,6 +191,9 @@ pub(crate) fn lazy_building() -> &'static Mutex<std::collections::HashSet<String
 /// Builds a window from its tauri.conf.json entry. Safe during `setup`; anywhere else it must run
 /// on a thread that is NOT the main thread (WebView2 creation deadlocks inside sync commands).
 pub(crate) fn build_window_from_config(app: &AppHandle, label: &str) -> Option<tauri::WebviewWindow> {
+    if crate::commands::power::quitting() {
+        return None; // Lens is leaving: nothing new comes on screen
+    }
     let entry = app
         .config()
         .app
@@ -80,9 +202,23 @@ pub(crate) fn build_window_from_config(app: &AppHandle, label: &str) -> Option<t
         .find(|w| w.label == label)?
         .clone();
     crate::tester::log("info", "surface", &format!("building the {label} window (already registered: {})", app.get_webview_window(label).is_some()));
+    // Built again after the reaper closed it: hold it until its page is up, so the open that
+    // follows looks like any other (its listeners hear the open, its first frame is painted).
+    let rebuilding = reaped().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
+    if rebuilding {
+        surface_ready_set().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
+    }
     match tauri::WebviewWindowBuilder::from_config(app, &entry).and_then(|b| b.build()) {
         Ok(win) => {
             crate::tester::log("info", "surface", &format!("built the {label} window"));
+            if rebuilding && !on_main_thread() {
+                let started = std::time::Instant::now();
+                while started.elapsed() < REBUILD_READY_LIMIT
+                    && !surface_ready_set().lock().unwrap_or_else(|e| e.into_inner()).contains(label)
+                {
+                    thread::sleep(Duration::from_millis(20));
+                }
+            }
             let l = label.to_string();
             win.on_window_event(move |e| {
                 if matches!(e, tauri::WindowEvent::Destroyed) {
@@ -107,7 +243,7 @@ pub(crate) fn first_open_setup(app: &AppHandle, label: &str, win: &tauri::Webvie
     let Some(state) = app.try_state::<AppState>() else {
         return;
     };
-    let cfg = state.config.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let cfg = crate::config::snapshot();
     let dock_w = *state.dock_pill_width.lock().unwrap_or_else(|e| e.into_inner());
     if label == "settings" {
         position_settings_docked(app, &cfg, dock_w);
@@ -312,13 +448,13 @@ pub(crate) fn run_setup(
     app: &mut tauri::App,
     initial_config: LensConfig,
     running_as_shell: bool,
-    bg_config: Arc<Mutex<LensConfig>>,
     bg_dock_pill_width: Arc<Mutex<f64>>,
     bg_dock_menu_open: Arc<Mutex<bool>>,
     bg_topbar_visible: Arc<AtomicBool>,
     bg_topbar_search_open: Arc<AtomicBool>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let handle = app.handle().clone();
+    let _ = MAIN_THREAD.set(thread::current().id());
 
     // The Dock, Top Bar and desktop tab exist from tauri.conf.json; watch them from the start, so
     // nothing later in setup can keep them from being guarded (B-31).
@@ -349,16 +485,18 @@ pub(crate) fn run_setup(
                 let swapping = std::env::var_os(crate::source_update::SWAP_READY_ENV).is_some();
                 return !swapping && crate::commands::setup_flow::setup_due(&initial_config);
             }
-            // Lens Command and Lens Cleaner are always built on first use.
-            label != "command"
-                && label != "cleaner"
-                && label != "testerhub"
-                && label != "studio"
-                && !initial_config.func.lazy_windows
+            // Rarely used windows are always built on first use: each one is a WebView2 page
+            // (a renderer process and 50-150 MB) that sat hidden all day otherwise.
+            if VOICE_WINDOWS.contains(&label) {
+                return crate::voice::config::VoiceConfig::load().enabled;
+            }
+            !FIRST_USE_ONLY.contains(&label) && !initial_config.func.lazy_windows
         })
         .collect();
     let lazy_handle = handle.clone();
     thread::spawn(move || build_lazy_windows(&lazy_handle, &lazy));
+    spawn_window_reaper(handle.clone());
+    crate::app::suspend::start(handle.clone());
 
     // Apply initial taskbar preference (OFF by default). The native desktop icons stay where they
     // are: Lens only shows its Desktop tab, and the icons are tucked away only when the person
@@ -391,24 +529,27 @@ pub(crate) fn run_setup(
         });
     }
 
-    // Event-driven window tracking: pushes the window list to every surface the moment it
-    // changes, and styles new windows from outside their process.
+    // Event-driven window tracking: pushes the window list to the pages listening the moment it
+    // changes, and styles new windows from outside their process. Icons go by key (`iconKey`);
+    // pages fetch each one once. Hidden pages stop listening (Tauri only sends to listeners) and
+    // ask for the list again when shown (useRunningWindows).
     #[cfg(windows)]
     {
         let ev_handle = handle.clone();
         let last_sig = Mutex::new(String::new());
         win_events::start_window_event_tracker(move || {
-            let list = list_running_windows();
+            let list = crate::win_windows::list_running_windows_keyed();
             let sig: String = list
                 .iter()
                 .map(|w| {
                     format!(
-                        "{}|{}|{}{}{};",
+                        "{}|{}|{}{}{}|{};",
                         w.hwnd,
                         w.title,
                         w.is_focused as u8,
                         w.is_minimized as u8,
-                        w.is_maximized as u8
+                        w.is_maximized as u8,
+                        w.icon_key.as_deref().unwrap_or("")
                     )
                 })
                 .collect();
@@ -479,7 +620,7 @@ pub(crate) fn run_setup(
     {
         let wa = handle.clone();
         win_tiler::set_work_area_provider(move || {
-            let cfg = wa.state::<AppState>().config.lock().ok()?.clone();
+            let cfg = crate::config::snapshot();
             tiling_work_area(&wa, &cfg).map(|(x, y, w, h)| win_tiler::TileRect { x, y, w, h })
         });
         let th = handle.clone();
@@ -504,7 +645,11 @@ pub(crate) fn run_setup(
     win_notifications::set_dnd_schedule(initial_config.dnd_schedule.clone());
     crate::commands::shell::sync_app_summon(&handle, &initial_config.app_summon);
 
-    // Wallpaper (default off) + its pause monitor
+    // Wallpaper (default off) + its pause monitor. Its window is built only while a Lens wallpaper
+    // is on: here, in setup, as Tauri used to build it, so a start with it on looks the same.
+    if handle.get_webview_window("wallpaper").is_none() && win_wallpaper::should_attach(&win_wallpaper::current_state()) {
+        let _ = build_window_from_config(&handle, "wallpaper");
+    }
     sync_wallpaper(&handle);
     let wp = handle.clone();
     win_wallpaper::start_pause_monitor(move |reason| {
@@ -515,6 +660,26 @@ pub(crate) fn run_setup(
             &win_wallpaper::current_state(),
             reason.is_some(),
         );
+    }, {
+        let wp = handle.clone();
+        move |label: &str, reason: Option<&'static str>| {
+            // Another screen's wallpaper pauses for what covers its own screen.
+            let _ = wp.emit_to(label, "lens://wallpaper-pause-screen", reason);
+        }
+    }, {
+        let wp = handle.clone();
+        move || {
+            wp.webview_windows()
+                .into_keys()
+                .filter(|l| l.starts_with(crate::commands::wallpaper::EXTRA_PREFIX))
+                .collect()
+        }
+    }, {
+        // Explorer restarted and took the wallpaper window with it: build and attach it again.
+        // On the wallpaper thread (finding the desktop layer can wait on Explorer), in turn with
+        // any other wallpaper change.
+        let wp = handle.clone();
+        move || crate::commands::wallpaper::sync_wallpaper_soon(&wp)
     });
 
     // File index for search: first build after 8 s, refresh every 15 min, cancellable
@@ -694,11 +859,34 @@ pub(crate) fn run_setup(
     // Background thread: theme sync, Top Bar / Dock auto-hide, click-through, desktop tab.
     crate::app::watcher::spawn_watcher(
         handle.clone(),
-        bg_config,
         bg_dock_pill_width,
         bg_dock_menu_open,
         bg_topbar_visible,
         bg_topbar_search_open,
     );
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hidden_windows_are_closed_on_their_own_clock() {
+        assert_eq!(reap_wait("cleaner", false), Some(REAP_AFTER));
+        assert_eq!(reap_wait("approval", false), Some(REAP_AFTER));
+        // The Edge Shelf only while it is off.
+        assert_eq!(reap_wait("edgeshelf", false), Some(REAP_AFTER));
+        assert_eq!(reap_wait("edgeshelf", true), None);
+        // Kept: always-on pages, the suspended ones, and windows whose state or loop needs them.
+        for label in [
+            "dock", "topbar", "notifications", "desktopfolder", "wallpaper", "cursorfx", "settings", "palette",
+            "widgets", "quicksettings", "launcher", "overview", "command", "lensmagic", "voicehud", "conversation",
+            "deskwidgets", "gestures", "lyricsline", "snip-pin-1", "playground-idle",
+            // Their open has to be instant: never rebuilt.
+            "lensmenu", "magicstart", "magic", "magicsearch", "sizeflyout", "bubble", "dashboard", "snip",
+        ] {
+            assert_eq!(reap_wait(label, false), None, "{label} must not be closed by the reaper");
+        }
+    }
 }

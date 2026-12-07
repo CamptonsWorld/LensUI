@@ -22,6 +22,43 @@ fn nonce(dir: u8, counter: u64) -> Nonce {
     Nonce::assume_unique_for_key(n)
 }
 
+/// 32 bytes of ChaCha20 keystream under `k` and `nonce` (the sealed form of 32 zero bytes).
+fn keystream32(k: &[u8; 32], nonce: [u8; 12]) -> [u8; 32] {
+    let mut body = [0u8; 32].to_vec();
+    key(k).seal_in_place_append_tag(Nonce::assume_unique_for_key(nonce), Aad::empty(), &mut body).expect("seal");
+    let mut out = [0u8; 32];
+    out.copy_from_slice(&body[..32]);
+    out
+}
+
+/// The key one connection seals with, made from the phone's stored key, the PC's challenge and
+/// the phone's own random value. Counters start at 0 on every connection, so sealing with the
+/// stored key itself would reuse (key, nonce) pairs across connections, which lets someone
+/// listening on the Wi-Fi read and forge messages. With a fresh key per connection they never
+/// repeat, and either side's fresh randomness is enough: a replayed challenge from a fake PC
+/// still gives a new key because the phone's value is new. Same as `sessionKey` in `page/seal.js`.
+pub fn session_key(device: &[u8; 32], challenge: &[u8; 16], phone: &[u8; 16]) -> [u8; 32] {
+    let mut n = [0u8; 12];
+    n[0] = 2;
+    n[1..].copy_from_slice(&challenge[..11]);
+    let mid = keystream32(device, n);
+    n[0] = 3;
+    n[1..].copy_from_slice(&phone[..11]);
+    keystream32(&mid, n)
+}
+
+/// The phone's random value from the socket address (`n=<32 hex digits>`).
+pub fn parse_phone_nonce(hex: &str) -> Option<[u8; 16]> {
+    if hex.len() != 32 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    let mut out = [0u8; 16];
+    for (i, b) in out.iter_mut().enumerate() {
+        *b = u8::from_str_radix(&hex[i * 2..i * 2 + 2], 16).ok()?;
+    }
+    Some(out)
+}
+
 /// Seals one message.
 pub fn frame(k: &[u8; 32], dir: u8, counter: u64, plain: &[u8], aad: &[u8]) -> Vec<u8> {
     let mut body = plain.to_vec();
@@ -99,6 +136,37 @@ mod tests {
         let h: String = f.iter().map(|b| format!("{:02x}", b)).collect();
         assert_eq!(h, crate::mobile::seal::tests::JS_PING_FRAME);
     }
+
+    #[test]
+    fn each_connection_gets_its_own_key() {
+        let device = [7u8; 32];
+        let (c1, c2) = ([1u8; 16], [2u8; 16]);
+        let (p1, p2) = ([3u8; 16], [4u8; 16]);
+        let k = session_key(&device, &c1, &p1);
+        assert_ne!(k, device);
+        // A new challenge or a new phone value alone changes the key.
+        assert_ne!(k, session_key(&device, &c2, &p1));
+        assert_ne!(k, session_key(&device, &c1, &p2));
+        assert_ne!(k, session_key(&[8u8; 32], &c1, &p1));
+        // So the first frame of two connections (counter 0 both times) never shares a keystream.
+        let a = frame(&k, PC_TO_PHONE, 0, b"same words", &c1);
+        let b = frame(&session_key(&device, &c2, &p2), PC_TO_PHONE, 0, b"same words", &c2);
+        assert_ne!(a[9..19], b[9..19]);
+        // Recorded from seal.js (src/__tests__/mobileSeal.test.ts checks the same bytes).
+        let h: String = k.iter().map(|b| format!("{:02x}", b)).collect();
+        assert_eq!(h, JS_SESSION_KEY);
+    }
+
+    #[test]
+    fn phone_nonce_is_32_hex_digits() {
+        assert_eq!(parse_phone_nonce("000102030405060708090a0b0c0d0e0F"), Some([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]));
+        assert_eq!(parse_phone_nonce(""), None);
+        assert_eq!(parse_phone_nonce("0001"), None);
+        assert_eq!(parse_phone_nonce("zz0102030405060708090a0b0c0d0e0f"), None);
+        assert_eq!(parse_phone_nonce("+00102030405060708090a0b0c0d0e0f"), None);
+    }
+
+    pub(super) const JS_SESSION_KEY: &str = "a6e962b355b760d96e7c646feb5e8c824f0d46c9ea23db9e7cc1521b7e6cdfc7";
 
     pub(super) const JS_PING_FRAME: &str = "01000000000000012c5550893bfb0b98db4831ba8764dfa177b324863cd9d82acf06d1ccf6";
 }

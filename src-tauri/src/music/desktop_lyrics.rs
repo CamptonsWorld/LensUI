@@ -55,7 +55,7 @@ mod win {
     static WATCHING: AtomicBool = AtomicBool::new(false);
 
     fn hwnd_of(w: &tauri::WebviewWindow) -> Option<HWND> {
-        w.hwnd().ok().map(|h| HWND(h.0 as *mut c_void))
+        crate::app::fastwin::FastWin::fast_hwnd(w).ok().map(|h| HWND(h.0 as *mut c_void))
     }
 
     fn ensure(app: &AppHandle) -> Option<tauri::WebviewWindow> {
