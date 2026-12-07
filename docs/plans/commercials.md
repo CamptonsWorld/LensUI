@@ -1,0 +1,50 @@
+# Lens commercials and motion graphics
+
+Study plan for Campton's ask (2026-12-07): a home for Lens commercials, content and videos, starting
+with a snappy motion graphic that opens on the Lens word and its orb, shows the Docks, Dock settings and
+appearance maker, Lens Browser and its work tools, the open-source apps in the store, Lens Magic, and
+the wallpaper maker (particle galaxy, live sun), and ends on lensdesktop.com. Calm sound effects now,
+music later. Easy to iterate without re-rendering big files.
+
+## Decision: Remotion in `tools/media/films`
+
+`docs/plans/launch-v1.md` §5.2 already chose a small Remotion project here. Why it fits:
+
+- **Code, not a timeline.** Words, timing and order live in `storyboard.ts`; a change is an edit.
+- **Cheap iteration.** Studio previews live; `npm run stills` draws one PNG per scene in seconds;
+  `npm run preview` renders the whole film at half size in about a minute. Final 1080p only when locked.
+- **Real Lens.** It plays the recordings from `docs/media` and runs Lens's own code (the Living Themes
+  painter in `src/playground/living` draws the sun scene frame by frame; Magic's lines come from
+  `src/lensmagic/brand.ts`), so the film can't drift from the app.
+- Own `package.json`, so Lens's dependencies don't change. `tools/media/**` is already ignored by CI.
+
+## Film 1: "Lens" hero, about 38 s
+
+| # | Scene | What shows |
+|---|---|---|
+| 1 | Open | "Lens"; the orb slides out of the word and round it, settles as the lockup |
+| 2 | Docks | 8 styles as raised keys over the real style recording; "24 finishes. Matte by default." |
+| 3 | Make it yours | Settings › Dock & Bar, then Appearance sliding up |
+| 4 | Lens Browser | 5 real views (new tab, sidebar, split, palette, Customise), then the built-in tools |
+| 5 | Lens Apps | ArtCraft, WordCraft, DeckCraft (storytold), Concat (jub0t's video editor), AFFiNE, Ollama |
+| 6 | Lens Magic | The billowing orb, the brand line, the real Magic flyout |
+| 7 | Lens Studio | Particle galaxy, then City Night racing from afternoon to night with a clock |
+| 8 | End | Lockup, lensdesktop.com |
+
+"Concat" in the request is the store's Concat: a free, local video editor by jub0t (catalog/apps).
+
+## Waves
+
+1. **Done (this PR):** project, storyboard, 8 scenes, sound effects, stills/preview/final scripts.
+2. **Campton's review:** words, pacing, which shots. Edit `storyboard.ts` and re-preview.
+3. **Fresher footage:** the Dock settings flyout from the Dock gear (needs a recording; today it uses
+   Settings › Dock & Bar), the galaxy straight from the Lens Studio renderer once PR 100 merges, a
+   real Dock finish sweep, Lens Browser motion instead of stills.
+4. **Cuts:** 10–15 s per feature, 9:16 vertical versions, captions (launch plan §5.2).
+5. **Music:** one licensed track as an extra `Audio` track in `Hero.tsx`.
+6. **Final:** re-record on the 0.9 build and render 1080p for the README, site and launch posts.
+
+## Open questions
+
+- Opening line under the logo ("Your desktop, your way.") is a placeholder for Campton's pick.
+- Site name only on the end card for now; add a corner mark if the cuts go to social.
