@@ -1654,10 +1654,11 @@
 .lb-setup-badge { position: absolute; top: -9px; left: 50%; translate: -50% 0; padding: 1px 7px; border-radius: 999px; background: var(--lens-accent-fill); color: var(--lens-on-accent-fill); font-size: 10.5px; font-weight: 600; white-space: nowrap; }
 @media (max-width: 760px) { .lb-setup-modes { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 14px; } }
 /* Where tabs live: three places, each a window drawn with its pane (2026-12-07, Campton). */
-.lb-setup-modes.is-places { max-width: 640px; display: flex; justify-content: center; gap: 10px; }
-.lb-setup-modes.is-places > .lb-setup-mode { flex: 0 1 206px; }
+/* Same fit as the old six-card row: the full width of the preview above, cards sharing it. */
+.lb-setup-modes.is-places { width: min(820px, 100%); grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.lb-setup-modes.is-places > .lb-setup-mode { padding: 8px 8px 10px; }
 .lb-place-line { max-width: 600px; text-wrap: balance; }
-.lb-setup-modes.is-places .lb-mode-pic { height: 52px; }
+.lb-setup-modes.is-places .lb-mode-pic { height: 40px; }
 .lb-setup-modes.is-top { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .lb-place-pic .side { width: 24%; }
 .lb-place-pic .bar { left: 24%; right: 0; top: 0; height: 12px; }
