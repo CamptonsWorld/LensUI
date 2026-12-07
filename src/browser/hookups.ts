@@ -34,7 +34,7 @@ export const ENGINES: readonly Engine[] = [
   { id: "chatgpt", name: "ChatGPT", sub: "OpenAI's models, on your own API key. Billed apart from a ChatGPT plan.", provider: "cloud", preset: "openai", key: "openai", keyName: "OpenAI API key", keyUrl: "https://platform.openai.com/api-keys" },
   { id: "gemini", name: "Gemini", sub: "Google's Gemini, on a Google AI Studio key. It has a free tier.", provider: "cloud", preset: "gemini", key: "gemini", keyName: "Google AI Studio key", keyUrl: "https://aistudio.google.com/apikey" },
   { id: "openrouter", name: "OpenRouter", sub: "One key for hundreds of models: Llama, DeepSeek, Qwen, Claude, GPT and more.", provider: "cloud", preset: "openrouter", key: "openrouter", keyName: "OpenRouter key", keyUrl: "https://openrouter.ai/keys", more: true },
-  { id: "groq", name: "Groq", sub: "Open models that answer very fast, on a Groq key. It has a free tier.", provider: "cloud", preset: "groq", key: "groq", keyName: "Groq API key", keyUrl: "https://console.groq.com/keys", more: true },
+  { id: "groq", name: "Groq", sub: "Open models, on a Groq key. It has a free tier.", provider: "cloud", preset: "groq", key: "groq", keyName: "Groq API key", keyUrl: "https://console.groq.com/keys", more: true },
   { id: "mistral", name: "Mistral", sub: "Mistral's models, on a Mistral API key.", provider: "cloud", preset: "mistral", key: "mistral", keyName: "Mistral API key", keyUrl: "https://console.mistral.ai/api-keys", more: true },
 ];
 

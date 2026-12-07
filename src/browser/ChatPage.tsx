@@ -211,7 +211,7 @@ export function ChatPage(p: Props) {
 
             {view === "files" ? (
               <div className="lb-cp-files">
-                <p className="lb-cp-note"><ShieldCheck size={13} aria-hidden /> Files stay on this PC. Lens sends one only with an ask you send, to the AI you picked.</p>
+                <p className="lb-cp-note"><ShieldCheck size={13} aria-hidden /> Files stay on this PC. A file only leaves it when you send an ask with it, and only to the AI you picked.</p>
                 <button data-weight="light" className="lb-cp-navrow is-add" onClick={() => fileRef.current?.click()}><Upload size={14} /> Add files</button>
                 <input ref={fileRef} type="file" multiple hidden accept={FILE_ACCEPT} onChange={(e) => { void addFiles(e.target.files); e.target.value = ""; }} />
                 <div className="lb-cp-groups">
@@ -355,12 +355,12 @@ function BrainSlides(p: {
           <>
             <LensLogo size={64} className="lb-cp-hero" />
             <h1>Welcome to Lens chat</h1>
-            <p className="lb-cp-lead">Chats open as tabs, sit in projects, and answer with the AI you choose.</p>
+            <p className="lb-cp-lead">Ask about your pages, keep chats in projects, and get code written.</p>
             <div className="lb-cp-tour">
               <div className="lb-cp-tour-card"><Layers size={18} /><b>Your pages and tabs</b><span>Ask about the open page. Type @ to add tabs, files or History.</span></div>
               <div className="lb-cp-tour-card"><Folder size={18} /><b>Projects</b><span>Keep chats about one thing together, on the left.</span></div>
               <div className="lb-cp-tour-card"><Code2 size={18} /><b>Code</b><span>/code, /fix and /review. Attach code files, save code blocks.</span></div>
-              <div className="lb-cp-tour-card"><ShieldCheck size={18} /><b>Files stay here</b><span>Kept on this PC. Sent only with an ask you send, to your AI.</span></div>
+              <div className="lb-cp-tour-card"><Upload size={18} /><b>Files</b><span>Add files once. Pick one to add it to an ask.</span></div>
             </div>
           </>
         ) : step === "how" ? (
@@ -407,7 +407,7 @@ function BrainSlides(p: {
               <h1>Use your AI plan</h1>
               <p className="lb-cp-lead">Connect Claude Desktop and Claude can read your open page and work in your tabs, on your Claude plan.</p>
               <div className="lb-cp-plan"><AppsUseLens bare /></div>
-              <p className="lb-cp-small">ChatGPT and Gemini plans: Ask with ChatGPT or Gemini opens their site in a tab, signed in as you. For answers right here, add a key or a model on this PC.</p>
+              <p className="lb-cp-small">ChatGPT and Gemini plans open their site in a tab, signed in as you. For answers right here, add a key or a model on this PC.</p>
             </>
           ) : (
             <>
