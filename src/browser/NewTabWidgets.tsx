@@ -13,7 +13,7 @@ export interface TabWeather extends WeatherNow {
   place: string;
 }
 
-function useTabWeather(on: boolean, seed?: TabWeather | null): TabWeather | null {
+export function useTabWeather(on: boolean, seed?: TabWeather | null): TabWeather | null {
   const [w, setW] = useState<TabWeather | null>(seed ?? null);
   useEffect(() => {
     if (!on || seed !== undefined) return;
@@ -74,7 +74,9 @@ export function ClockWidget({ prefs, now, weather: seedWeather }: { prefs: NewTa
   }, [now, prefs.clockSeconds]);
   const date = t.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
   const suffix = clockSuffix(t, prefs.clock24);
-  const w = useTabWeather(prefs.clockWeather, seedWeather);
+  // The page reads the weather once and hands it in; on its own the clock reads it itself.
+  const own = useTabWeather(prefs.clockWeather && seedWeather === undefined, seedWeather);
+  const w = seedWeather !== undefined ? (prefs.clockWeather ? seedWeather : null) : own;
   return (
     <section className={`lb-nt-clock is-${prefs.clockSize}`} aria-label="Clock">
       {prefs.clockFace ? <ClockFace t={t} seconds={prefs.clockSeconds} /> : null}

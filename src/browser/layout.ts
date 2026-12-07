@@ -35,6 +35,9 @@ export interface LayoutPrefs {
   badge: "you" | "lens";
   /** The words beside that picture: the space you're in (default), your name, or nothing. */
   badgeLabel: "space" | "name" | "none";
+  /** Where pinned tabs sit with side tabs and a tab row: as icons at the start of the row (default,
+   *  2026-12-07, Campton) or at the top of the pane. Tabs on top always keep them in the strip. */
+  pins: "row" | "pane";
   /** Shows every control in Make it yours. */
   advanced: boolean;
 }
@@ -59,6 +62,7 @@ export const DEFAULT_LAYOUT: LayoutPrefs = {
   showFoot: false,
   badge: "you",
   badgeLabel: "space",
+  pins: "row",
   advanced: false,
 };
 
@@ -88,6 +92,7 @@ export function layoutOf(a: Pick<Appearance, "layout"> | null | undefined): Layo
     showFoot: bool(l.showFoot, d.showFoot),
     badge: l.badge === "lens" ? "lens" : "you",
     badgeLabel: l.badgeLabel === "name" || l.badgeLabel === "none" ? l.badgeLabel : "space",
+    pins: l.pins === "pane" ? "pane" : "row",
     advanced: bool(l.advanced, d.advanced),
   };
 }

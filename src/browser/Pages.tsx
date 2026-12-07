@@ -16,8 +16,8 @@ import "./newTab.css";
 import { Avatar, SiteIcon } from "./Sidebar";
 import { LensLogo } from "./LensLogo";
 import { backdropCss } from "./themes";
-import { newTabOf, type NewTabPrefs, type SectionId } from "./newTabPrefs";
-import { ClockWidget, NoteWidget, type TabWeather } from "./NewTabWidgets";
+import { newTabOf, weatherMood, type NewTabPrefs, type SectionId } from "./newTabPrefs";
+import { ClockWidget, NoteWidget, useTabWeather, type TabWeather } from "./NewTabWidgets";
 import { SpaceField } from "./SpaceField";
 
 interface StartProps {
@@ -87,6 +87,10 @@ export function LensBrand({ title = "Lens Browser", size = 104, wordmark = false
  *  Dashboard's widgets. Every section can be hidden or moved (Appearance.newtab). */
 export function StartPage(p: StartProps) {
   const n = p.prefs ?? newTabOf({ newtabWidgets: p.widgets });
+  // One weather read for the page: its sky and the clock share it.
+  const weather = useTabWeather(n.weatherLook || (n.clockWeather && n.order.includes("clock")), p.weatherSeed);
+  const now = new Date(p.now ?? Date.now());
+  const mood = n.weatherLook && weather ? weatherMood(weather.code, now.getHours()) : undefined;
   const sites = mostUsed(p.history, p.bookmarks, p.hidden ?? [], n.tiles);
   const hiddenCount = p.hidden?.length ?? 0;
   const closed = [...p.closed].reverse().slice(0, 3);
@@ -102,7 +106,7 @@ export function StartPage(p: StartProps) {
       case "search":
         return p.searchBox ?? <NewTabSearch onGo={p.onGo} />;
       case "clock":
-        return <ClockWidget prefs={n} now={p.now} weather={p.weatherSeed} />;
+        return <ClockWidget prefs={n} now={p.now} weather={n.clockWeather ? weather : null} />;
       case "note":
         return <NoteWidget prefs={n} seed={p.noteSeed} />;
       case "used":
@@ -182,7 +186,9 @@ export function StartPage(p: StartProps) {
   // oval and dark falloff were the leftover marks Campton saw.)
   const bd = p.backdrop ?? "halo";
   return (
-    <div className="lb-newtab-stage" style={style} data-backdrop={bd}>
+    <div className="lb-newtab-stage" style={style} data-backdrop={bd} data-weather={mood}>
+      {/* Today's weather, as a soft sky over the backdrop (2026-12-07, Campton: "weather dress up"). */}
+      {mood ? <div className="lb-nt-sky" aria-hidden /> : null}
       {n.space ? <SpaceField /> : null}
       <div className={`lb-start lb-newtab nt-w-${n.width} nt-a-${n.align}${n.markSize !== 160 ? " nt-mark-set" : ""}`} role="region" aria-label="New tab" data-backdrop={bd}>
         <div className="lb-newtab-col">

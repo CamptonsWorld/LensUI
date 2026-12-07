@@ -336,6 +336,40 @@ fn refresh_frame(win: &WebviewWindow) {
 #[cfg(not(windows))]
 fn refresh_frame(_win: &WebviewWindow) {}
 
+/// Style bits that make Windows draw a classic frame: caption (border + dialog frame), window
+/// menu, minimise/maximise boxes and the sizing frame.
+const FRAME_BITS: u32 = 0x00C0_0000 | 0x0008_0000 | 0x0002_0000 | 0x0001_0000 | 0x0004_0000;
+const WS_POPUP_BIT: u32 = 0x8000_0000;
+
+/// `style` with no frame at all: a plain popup. `None` when it already has none.
+fn frameless_style(style: u32) -> Option<u32> {
+    (style & FRAME_BITS != 0).then_some((style & !FRAME_BITS) | WS_POPUP_BIT)
+}
+
+/// Takes the classic frame bits off `win` for good, so Windows has no title bar to draw. The
+/// window library keeps a caption on frameless windows and only hides it while measuring, and on
+/// Campton's 175 % display that measuring loses a race: the third Dock showed an empty Windows 7
+/// title bar again on 2026-12-07 after three rounds of re-measuring. With no caption bits there is
+/// nothing to lose. The library puts them back when it re-applies its own flags (show, hide), so
+/// the extra Docks' tick calls this again; it costs one read when nothing changed.
+#[cfg(windows)]
+pub(crate) fn drop_frame(win: &WebviewWindow) -> bool {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, SetWindowLongPtrW, GWL_STYLE};
+    let Ok(raw) = win.fast_hwnd() else { return false };
+    let hwnd = HWND(raw.0 as *mut _);
+    // Styles are 32-bit: work on the low DWORD and hand it back sign-extended, as Windows expects.
+    let Some(next) = frameless_style(unsafe { GetWindowLongPtrW(hwnd, GWL_STYLE) } as u32) else { return false };
+    unsafe { SetWindowLongPtrW(hwnd, GWL_STYLE, next as i32 as isize) };
+    refresh_frame(win);
+    true
+}
+
+#[cfg(not(windows))]
+pub(crate) fn drop_frame(_win: &WebviewWindow) -> bool {
+    false
+}
+
 /// When the frame is measured again after a window is built or rescaled. One early pass was not
 /// enough: on a busy startup the window library finishes resizing a Dock on the 175 % display
 /// later than that, and the left Dock came up as an empty Windows 7-style frame again
@@ -350,7 +384,9 @@ fn recheck_frame_soon(win: &WebviewWindow) {
         for at in FRAME_RECHECK_MS {
             std::thread::sleep(std::time::Duration::from_millis(at - waited));
             waited = at;
-            refresh_frame(&w);
+            if !drop_frame(&w) {
+                refresh_frame(&w);
+            }
         }
     });
 }
@@ -428,6 +464,18 @@ mod tests {
         assert_eq!(hop_size((1920, 760), 1.0, f64::NAN), None);
         // A sliver never becomes nothing.
         assert_eq!(hop_size((1, 1), 1.0, 2.5), Some((1, 1)));
+    }
+
+    #[test]
+    fn a_docks_frame_bits_come_off_and_the_rest_stay() {
+        // What Campton's third Dock had on 2026-12-07: caption, window menu, min/max boxes.
+        let seen = 0x14CB_0000;
+        let next = frameless_style(seen).expect("has a frame");
+        assert_eq!(next & FRAME_BITS, 0);
+        assert_eq!(next & WS_POPUP_BIT, WS_POPUP_BIT);
+        assert_eq!(next & 0x1000_0000, 0x1000_0000, "still visible");
+        assert_eq!(next & 0x0400_0000, 0x0400_0000, "still clips siblings");
+        assert_eq!(frameless_style(next), None, "nothing to do the second time");
     }
 
     #[test]
