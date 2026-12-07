@@ -157,6 +157,13 @@ fn keys_held() -> (bool, bool) {
 
 /// Installs the watchers on a tab's webview. `by_person` is set on every new-window request, just
 /// before the builder's `on_new_window` runs: whether a click or key press led to it.
+/// WebView2's `COREWEBVIEW2_PROCESS_FAILED_KIND`: true when the tab's page itself is gone, the
+/// browser process (0) or the page's renderer (1) exited. Unresponsive (2), a frame's renderer
+/// (3) and the GPU or helper processes (4 and up) are left to the engine, which recovers them.
+pub fn page_gone(kind: i32) -> bool {
+    kind == 0 || kind == 1
+}
+
 pub fn attach(app: &AppHandle, view: &tauri::Webview, tab_id: String, by_person: Arc<AtomicBool>) {
     #[cfg(windows)]
     win::attach(app, view, tab_id, by_person);
@@ -169,8 +176,11 @@ mod win {
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::Arc;
     use tauri::{AppHandle, Webview};
-    use webview2_com::Microsoft::Web::WebView2::Win32::{ICoreWebView2, ICoreWebView2_8};
-    use webview2_com::{IsDocumentPlayingAudioChangedEventHandler, NewWindowRequestedEventHandler, SourceChangedEventHandler};
+    use webview2_com::Microsoft::Web::WebView2::Win32::{ICoreWebView2, ICoreWebView2_8, COREWEBVIEW2_PROCESS_FAILED_KIND};
+    use webview2_com::{IsDocumentPlayingAudioChangedEventHandler, NewWindowRequestedEventHandler, ProcessFailedEventHandler, SourceChangedEventHandler};
+    use webview2_com::Microsoft::Web::WebView2::Win32::{COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED, COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED, COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE};
+    // `page_gone` reads the kinds as numbers: they must be the engine's.
+    const _: () = assert!(COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED.0 == 0 && COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED.0 == 1 && COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE.0 == 2);
     use windows_core::Interface;
 
     /// (address, title) of the page as WebView2 itself reports them.
@@ -243,6 +253,24 @@ mod win {
             }));
             let mut token = 0i64;
             let _ = unsafe { core.add_NewWindowRequested(&handler, &mut token) };
+
+            // The page's renderer or the browser process ended: say so at once (host::engine_failed).
+            // A frame's own renderer, the GPU and helper processes come back by themselves.
+            let (app_fail, tab_fail) = (app.clone(), tab_id.clone());
+            let handler = ProcessFailedEventHandler::create(Box::new(move |_sender, args| {
+                crate::failsafe::guard::ffi_guard("browser.process_failed", Ok(()), || {
+                    let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
+                    if let Some(args) = args.as_ref() {
+                        let _ = unsafe { args.ProcessFailedKind(&mut kind) };
+                    }
+                    if super::page_gone(kind.0) {
+                        crate::browser::host::engine_failed(&app_fail, &tab_fail);
+                    }
+                    Ok(())
+                })
+            }));
+            let mut token = 0i64;
+            let _ = unsafe { core.add_ProcessFailed(&handler, &mut token) };
         });
     }
 }

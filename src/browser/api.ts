@@ -450,6 +450,8 @@ export interface MenuEvent {
 
 export const EVT_BROWSER_STATE = "lens://browser/state";
 export const EVT_BROWSER_DOWNLOADS = "lens://browser/downloads";
+/** A page on screen has gone (its renderer or the browser process ended): `{ tab }`. */
+export const EVT_BROWSER_TAB_CRASHED = "lens://browser/tab-crashed";
 export const EVT_BROWSER_PERMISSION = "lens://browser/permission";
 export const EVT_BROWSER_PERMISSION_DONE = "lens://browser/permission-done";
 

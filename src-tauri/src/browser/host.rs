@@ -25,6 +25,9 @@ pub const UI_LABEL: &str = "browser-ui";
 const GLANCE_ID: &str = "glance";
 pub const EVT_STATE: &str = "lens://browser/state";
 pub const EVT_DOWNLOADS: &str = "lens://browser/downloads";
+/// The engine says the page in a tab on screen has gone (its renderer or the browser process
+/// ended): the frame shows its crashed-tab page at once instead of guessing from failed polls.
+pub const EVT_TAB_CRASHED: &str = "lens://browser/tab-crashed";
 pub const PAGE_AGENT: &str = include_str!("page_agent.js");
 /// The pure Magic snip logic the page agent draws from (gesture, what an area is, its actions).
 pub const MAGIC_SNIP_LOGIC: &str = include_str!("magic_snip.js");
@@ -237,8 +240,65 @@ pub fn emit_state(app: &AppHandle) {
     let _ = app.emit(EVT_STATE, v);
 }
 
+/// Saves `state.json` soon, off the caller's thread (docs/audit/browser.md, Found 15).
+///
+/// Callers hold the runtime lock, and some run on the engine's UI thread (downloads, navigation).
+/// Pretty-printing and writing the whole state there made every page event wait on the disk.
+/// Now the caller only copies the state; one writer thread waits [`SAVE_SETTLE`] for more changes
+/// and writes the newest copy once. [`flush_state`] writes at once (window closed, Quit).
 pub fn save(r: &Runtime) {
-    let _ = store::save_state_to(&store::state_path(), &r.state);
+    #[cfg(test)]
+    {
+        let _ = store::save_state_to(&store::state_path(), &r.state);
+    }
+    #[cfg(not(test))]
+    {
+        let w = writer();
+        *w.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(r.state.clone());
+        w.1.notify_one();
+    }
+}
+
+/// How long the writer waits for more changes before it writes (a burst of moves inside a page,
+/// a tab dragged through a list) — short enough that a crash loses almost nothing.
+pub const SAVE_SETTLE: Duration = Duration::from_millis(250);
+
+type Pending = (Mutex<Option<BrowserState>>, std::sync::Condvar);
+
+#[cfg_attr(test, allow(dead_code))]
+fn writer() -> &'static Pending {
+    static W: OnceLock<Pending> = OnceLock::new();
+    static STARTED: OnceLock<()> = OnceLock::new();
+    let w = W.get_or_init(|| (Mutex::new(None), std::sync::Condvar::new()));
+    if STARTED.set(()).is_ok() {
+        let _ = std::thread::Builder::new().name("lens-browser-save".into()).spawn(move || loop {
+            {
+                let mut g = w.0.lock().unwrap_or_else(|e| e.into_inner());
+                while g.is_none() {
+                    g = w.1.wait(g).unwrap_or_else(|e| e.into_inner());
+                }
+            }
+            std::thread::sleep(SAVE_SETTLE);
+            write_pending();
+        });
+    }
+    w
+}
+
+/// Writes the newest unsaved state, if any. One writer at a time.
+fn write_pending() {
+    static ONE: Mutex<()> = Mutex::new(());
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let next = writer().0.lock().unwrap_or_else(|e| e.into_inner()).take();
+    if let Some(state) = next {
+        let _ = store::save_state_to(&store::state_path(), &state);
+    }
+}
+
+/// Writes any state still waiting, now. The frame closing and Quit call it.
+pub fn flush_state() {
+    #[cfg(not(test))]
+    write_pending();
 }
 
 /// Adds a download Lens itself runs (a saved transcript, a video through yt-dlp) to the list.
@@ -385,10 +445,14 @@ fn on_frame_closed(app: &AppHandle) {
     let mut r = rt();
     let closed = forget_window(&mut r);
     save(&r);
+    drop(r);
+    flush_state();
+    let mut r = rt();
     let _ = store::save_history_to(&store::history_path(), &r.history);
     r.history_dirty = false;
     drop(r);
     for id in &closed {
+        super::freeze::gone(id);
         super::titles::gone(id);
         super::secure::gone(id);
         super::blocklist::tab_gone(id);
@@ -598,15 +662,21 @@ pub(super) fn record_download(app: &AppHandle, url: &str, path: &std::path::Path
 }
 
 fn after_load(app: &AppHandle, tab_id: &str, url: &str, view: Webview) {
-    let _ = eval_op(&view, menu_op(), Duration::from_secs(2));
+    // One round trip for the menu settings, the element-hiding check and the page's status
+    // (was three, each up to 2 s and a turn of the engine's UI thread).
+    let mut menu = menu_op();
+    if let Some(m) = menu.as_object_mut() {
+        m.remove("op");
+    }
+    let first = eval_op(&view, json!({ "op": "afterLoad", "menu": menu }), Duration::from_secs(2)).unwrap_or(Value::Null);
     // Element hiding, if the early injection at page start didn't take.
-    let hiding = eval_op(&view, json!({ "op": "cosmetic" }), Duration::from_secs(2)).ok().and_then(|v| v.get("on").and_then(Value::as_bool)).unwrap_or(false);
+    let hiding = first.pointer("/cosmetic/on").and_then(Value::as_bool).unwrap_or(false);
     if !hiding {
         if let Some(css) = super::blocklist::cosmetic_for(url) {
             let _ = eval_op(&view, json!({ "op": "cosmetic", "css": css }), Duration::from_secs(2));
         }
     }
-    let status = eval_op(&view, json!({ "op": "status" }), Duration::from_secs(2)).unwrap_or(Value::Null);
+    let status = first.get("status").cloned().unwrap_or(Value::Null);
     let title = status.get("title").and_then(Value::as_str).unwrap_or("").to_string();
     let favicon = status.get("favicon").and_then(Value::as_str).filter(|f| f.starts_with("https://") || f.starts_with("http://")).map(str::to_string);
     let url = status.get("url").and_then(Value::as_str).filter(|u| super::model::is_web_url(u)).unwrap_or(url).to_string();
@@ -640,10 +710,11 @@ fn after_load(app: &AppHandle, tab_id: &str, url: &str, view: Webview) {
     if let Some(z) = apply_zoom {
         let _ = view.set_zoom(z);
     }
-    // A tab's own volume (the tab menu's slider) carries over to each page it opens.
+    // A tab's own volume (the tab menu's slider) carries over to each page it opens; the scroll
+    // it had comes back. Both in one round trip, and none when neither applies.
     let volume = rt().state.tab(tab_id).map(|t| t.volume).unwrap_or(100);
-    if volume != 100 {
-        let _ = eval_op(&view, json!({ "op": "volume", "pct": volume }), Duration::from_secs(2));
+    if let Some(op) = settle_op(volume, restore_scroll) {
+        let _ = eval_op(&view, op, Duration::from_secs(2));
     }
     if rt().state.settings.favicons {
         let declared = status.get("favicon").and_then(Value::as_str).map(str::to_string);
@@ -653,10 +724,22 @@ fn after_load(app: &AppHandle, tab_id: &str, url: &str, view: Webview) {
             let _ = app.emit(super::icons::EVT_ICONS, Value::Object(m));
         }
     }
-    if restore_scroll > 0.0 {
-        let _ = eval_op(&view, json!({ "op": "scrollTo", "y": restore_scroll }), Duration::from_secs(2));
-    }
     emit_state(app);
+}
+
+/// The second after-load op, when the tab has its own volume or a scroll to come back to.
+pub fn settle_op(volume: u16, scroll_y: f64) -> Option<Value> {
+    if volume == 100 && scroll_y <= 0.0 {
+        return None;
+    }
+    let mut op = json!({ "op": "settle" });
+    if volume != 100 {
+        op["volume"] = json!(volume);
+    }
+    if scroll_y > 0.0 {
+        op["y"] = json!(scroll_y);
+    }
+    Some(op)
 }
 
 /// The page agent's menu settings: Lens menu on/off, and whether AI and transcript items show.
@@ -755,6 +838,7 @@ pub fn layout(app: &AppHandle) -> Result<(), String> {
         let mut r = rt();
         let now_placed: Vec<String> = place.iter().map(|(id, _)| id.clone()).collect();
         let (l, b) = super::auto_pip::plan(&r.placed, &now_placed, |id| views.contains_key(id));
+        super::freeze::on_screen(&now_placed);
         r.placed = now_placed;
         let pick = |ids: Vec<String>| ids.into_iter().filter_map(|id| views.get(&id).map(|v| (id, v.clone()))).collect::<Vec<_>>();
         (pick(l), pick(b))
@@ -777,6 +861,8 @@ pub fn layout(app: &AppHandle) -> Result<(), String> {
     for (id, view) in views {
         match place.iter().find(|(p, _)| *p == id) {
             Some((_, at)) if !overlay && glance.is_none() && !locked => {
+                // A frozen tab gets its memory back before it shows (showing resumes it).
+                super::freeze::thaw(&id, &view);
                 let _ = view.set_position(LogicalPosition::new(at.x, at.y));
                 let _ = view.set_size(LogicalSize::new(at.w.max(1.0), at.h.max(1.0)));
                 let _ = view.show();
@@ -840,12 +926,96 @@ pub fn sleep_tabs(app: &AppHandle, ids: &[String]) {
             r.views.remove(&id);
             r.state.mark_sleeping(&id, scroll);
         }
+        super::freeze::gone(&id);
         super::titles::gone(&id);
         super::secure::gone(&id);
         super::blocklist::tab_gone(&id);
     }
     save(&rt());
     emit_state(app);
+}
+
+/// The engine reported that a tab's page has gone (WebView2 `ProcessFailed`: its renderer or the
+/// whole browser process exited). Runs off the engine's thread.
+///
+/// * On screen: the frame shows its crashed-tab page now (it used to wait for eight failed
+///   300 ms polls, 2.4 s or more, and a busy page could look dead).
+/// * Out of sight: the dead webview is closed and the tab marked asleep, keeping its address and
+///   title, so picking it later opens the page fresh, like Chrome's reload of a crashed
+///   background tab. Nothing shows.
+pub fn engine_failed(app: &AppHandle, tab_id: &str) {
+    let app = app.clone();
+    let id = tab_id.to_string();
+    std::thread::spawn(move || {
+        let shown = {
+            let _one = LAYOUT.lock().unwrap_or_else(|e| e.into_inner());
+            let mut r = rt();
+            if r.window.is_none() {
+                return;
+            }
+            if on_screen(&r.state, &id) {
+                true
+            } else {
+                if let Some(view) = r.views.remove(&id) {
+                    let _ = view.close();
+                    r.state.mark_sleeping(&id, None);
+                }
+                false
+            }
+        };
+        if shown {
+            crate::tester::log("warn", "browser", &format!("tab {id}: the page's process ended (shown)"));
+            let _ = app.emit(EVT_TAB_CRASHED, json!({ "tab": id }));
+            return;
+        }
+        crate::tester::log("info", "browser", &format!("tab {id}: the page's process ended out of sight; it opens fresh when picked"));
+        super::freeze::gone(&id);
+        super::titles::gone(&id);
+        super::secure::gone(&id);
+        super::blocklist::tab_gone(&id);
+        save(&rt());
+        emit_state(&app);
+    });
+}
+
+/// Freezes the live tabs that have been out of sight for a while (`freeze`).
+fn freeze_hidden() {
+    let live: Vec<(String, super::freeze::Facts)> = {
+        let r = rt();
+        if r.window.is_none() {
+            return;
+        }
+        r.views
+            .keys()
+            .filter_map(|id| r.state.tab(id).map(|t| (id, t)))
+            .map(|(id, t)| {
+                let facts = super::freeze::Facts {
+                    on_screen: on_screen(&r.state, id),
+                    audible: t.audible,
+                    muted: t.muted,
+                    pip: r.pip_tab.as_deref() == Some(id.as_str()),
+                    busy: t.busy,
+                    messenger: crate::messages::spaces::app_for_url(&t.url).is_some(),
+                    ..Default::default()
+                };
+                (id.clone(), facts)
+            })
+            .collect()
+    };
+    for id in super::freeze::candidates(&live) {
+        // No layout between the check and the freeze, so the tab in front is never frozen.
+        let _one = LAYOUT.lock().unwrap_or_else(|e| e.into_inner());
+        let view = {
+            let r = rt();
+            if on_screen(&r.state, &id) {
+                continue;
+            }
+            r.views.get(&id).cloned()
+        };
+        if let Some(view) = view {
+            super::freeze::freeze(&id, &view);
+        }
+    }
 }
 
 /// Runs every 30 s while the browser window exists: sleeps idle tabs, saves history.
@@ -889,6 +1059,7 @@ pub fn start_maintenance(app: AppHandle) {
             if !ids.is_empty() {
                 sleep_tabs(&app, &ids);
             }
+            freeze_hidden();
             // The pane must drop archived tabs now, not on the next unrelated change.
             if archived {
                 emit_state(&app);
@@ -949,9 +1120,22 @@ pub fn close_view(tab_id: &str) {
     if let Some(v) = view {
         let _ = v.close();
     }
+    super::freeze::gone(tab_id);
     super::titles::gone(tab_id);
     super::secure::gone(tab_id);
     super::blocklist::tab_gone(tab_id);
+}
+
+/// Blocking or "Ask sites not to track you" changed: every open tab's request filter follows now,
+/// with no reload (`blocklist::win::refilter`).
+pub fn refilter_open_tabs() {
+    #[cfg(windows)]
+    {
+        let views: Vec<(String, Webview)> = rt().views.iter().map(|(id, v)| (id.clone(), v.clone())).collect();
+        for (id, view) in views {
+            super::blocklist::win::refilter(&view, id);
+        }
+    }
 }
 
 /// Reads the title of every open tab once, off the calling thread (Messages settings changed).
@@ -983,6 +1167,10 @@ pub fn view_for(tab: Option<&str>) -> Result<(String, Webview), String> {
 
 /// Runs one page-agent op and returns its `data`. Must not be called on the main thread.
 pub fn eval_op(view: &Webview, op: Value, timeout: Duration) -> Result<Value, String> {
+    // A frozen tab runs no script: wake it first, so it can answer.
+    if let Some(id) = view.label().strip_prefix("tab-") {
+        super::freeze::thaw(id, view);
+    }
     let nonce = {
         let mut r = rt();
         r.next_nonce += 1;
@@ -1179,6 +1367,27 @@ mod tests {
         assert!(!SITE_ACTIONS.contains("title="), "tooltips are pills, never native titles");
         assert!(PAGE_AGENT.contains("delete W.__lensSitePort"));
         assert!(MARKS_LOGIC.contains("siteButtons"));
+    }
+
+    #[test]
+    fn after_load_is_one_round_trip_and_settle_only_when_needed() {
+        // The page agent answers the combined ops (one script round trip after each load).
+        let agent = page_agent_script();
+        assert!(agent.contains("handlers.afterLoad") && agent.contains("handlers.settle"));
+        assert_eq!(settle_op(100, 0.0), None, "nothing to set: no second trip");
+        assert_eq!(settle_op(150, 0.0), Some(json!({ "op": "settle", "volume": 150 })));
+        assert_eq!(settle_op(100, 420.0), Some(json!({ "op": "settle", "y": 420.0 })));
+        assert_eq!(settle_op(0, 10.0), Some(json!({ "op": "settle", "volume": 0, "y": 10.0 })));
+    }
+
+    #[test]
+    fn only_the_tabs_own_page_ending_counts_as_a_crash() {
+        use super::super::page_events::page_gone;
+        assert!(page_gone(0), "browser process exited");
+        assert!(page_gone(1), "the page's renderer exited");
+        assert!(!page_gone(2), "unresponsive: may come back");
+        assert!(!page_gone(3), "a frame's renderer: the engine shows its own sad frame");
+        assert!(!page_gone(6), "GPU: the engine restarts it");
     }
 
     #[test]

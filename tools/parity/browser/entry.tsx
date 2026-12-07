@@ -72,9 +72,11 @@ const view: BrowserView = {
     nextId: 20,
   },
 };
-// The website keeps the pane it has shown so far (the Lens mark at the top, the foot keys) until the
-// milestone site refresh moves it to the You menu; the site's checks and screenshots read those.
+// The website's small browser windows (the theme lab's desk) keep the Lens mark and foot keys, whose
+// Start page mark carries the accent the lab's checks read. The Lens Browser section (?home=1) shows the
+// pane as Lens Browser ships it (2026-12-07): the You menu at the top, no foot keys.
 const SITE_LAYOUT = { ...DEFAULT_APPEARANCE.layout, badge: "lens", showFoot: true };
+const SHIPPED_LAYOUT = { ...DEFAULT_APPEARANCE.layout };
 // The website (?site=1): a clean sidebar. Lens's own apps as tabs in one "Lens" folder, the page the AI
 // is working on, and nothing else (no sample tabs, pinned sites, folders or media row).
 if (p.get("site") === "1") {
@@ -118,7 +120,7 @@ if (lensHome) {
   ];
   view.state.bookmarks = [];
   view.state.activeTab = null;
-  view.state.settings = { ...view.state.settings, appearance: { ...DEFAULT_APPEARANCE, layout: SITE_LAYOUT, sidebar: { ...DEFAULT_SIDEBAR, width: 232 } } } as any;
+  view.state.settings = { ...view.state.settings, appearance: { ...DEFAULT_APPEARANCE, layout: SHIPPED_LAYOUT, sidebar: { ...DEFAULT_SIDEBAR, width: 232 } } } as any;
   view.live = ["p-5", "h1"];
   const data = (svg: string) => `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svg)))}`;
   const hosts = [...new Set(view.state.tabs.map((x) => new URL(x.url).host))];
@@ -724,6 +726,11 @@ const DEMO_STEPS: BrowserInitial[] = [
   { view: demoTabs(null), panel: "customise", chats: homeChats, now: NOW, history: [] },
   { view: demoTabs(null), panel: null, chats: homeChats, now: NOW, history: [], setup: { step: "look" } },
 ];
+// The site's new tab shows "Most used" the way a lived-in browser does: the pinned sites and open tabs, by visits.
+const homeHistory = lensHome
+  ? [...HOME_TILES.map(([host, name], i) => hist(`https://${host}/`, name, 20 + i * 45, 60 - i * 5)), hist("https://news.ycombinator.com/", "Hacker News", 14, 41), hist("https://en.wikipedia.org/wiki/Lisbon", "Lisbon · Wikipedia", 90, 12)]
+  : [];
+for (const k of [0, 1, 5, 6]) if (DEMO_STEPS[k]) DEMO_STEPS[k] = { ...DEMO_STEPS[k], history: homeHistory };
 const DEMO_NAMES: Record<string, number> = { home: 0, chat: 1, results: 2, notes: 3, ok: 4, customise: 5, setup: 6 };
 
 // Clicking around: the visitor's clicks reach this small stand-in core, which keeps the tabs, folders and

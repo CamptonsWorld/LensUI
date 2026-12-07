@@ -29,8 +29,10 @@ describe("Lens Magic: one voice", () => {
     for (const pl of MAGIC_PLACES) expect(doc).toContain(`**${pl.name}**`);
   });
 
-  test("the README and the feature tour carry the line", () => {
-    expect(read("README.md")).toContain("### Lens Magic");
+  test("the README names Lens Magic and the feature tour carries the line", () => {
+    // Campton took the Lens Magic section out of the README's feature tour (2026-12-07);
+    // the opening "What Lens is" still names it.
+    expect(read("README.md")).toContain("**Lens Magic**");
     expect(read("tools/site/content/features.mjs")).toContain(`${MAGIC_TAGLINE} ${MAGIC_SUBLINE}`);
   });
 
