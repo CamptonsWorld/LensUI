@@ -196,7 +196,6 @@ function BrainSlides(p: {
             <ul className="lb-cp-points">
               <li><b>@</b> adds open tabs, a file or your History</li>
               <li><b>/</b> runs a skill, like Summarise or Compare tabs</li>
-              <li><b>Tasks</b> wait for you before Lens submits a form or pays</li>
             </ul>
             <p className="lb-cp-small">First, pick the AI that answers. It takes a minute.</p>
           </>
@@ -236,7 +235,7 @@ function BrainSlides(p: {
             <>
               <h1>{localUp ? "A model is ready" : "Get a model on this PC"}</h1>
               <p className="lb-cp-lead">
-                {localUp ? "Lens found a model on this PC. Pages never leave it." : "Install Ollama, open it, and pull a model. Lens finds it on its own."}
+                {localUp ? "Lens found a model on this PC. Pages never leave it." : "Install Ollama and download a model. Lens finds it on its own."}
               </p>
               {localUp ? null : (
                 <ol className="lb-cp-points is-steps">
@@ -252,7 +251,7 @@ function BrainSlides(p: {
           <>
             <span className="lb-cp-check" aria-hidden><Check size={26} /></span>
             <h1>You're set</h1>
-            <p className="lb-cp-lead">{e.name} answers in Lens chat. Try “Summarise this page” or type @ to add a tab.</p>
+            <p className="lb-cp-lead">Lens chat is ready. Try “Summarise this page” or type @ to add a tab.</p>
           </>
         )}
         {error ? <p className="lb-cp-error" role="alert">{error}</p> : null}
