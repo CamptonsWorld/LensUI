@@ -135,7 +135,7 @@ export function commandCtx(s: BrowserState, o: { bookmarked?: boolean; aiOn?: bo
   const row = orderedTabs(s);
   const active = s.tabs.find((t) => t.id === s.activeTab && !t.archivedMs) ?? null;
   const at = active ? row.findIndex((t) => t.id === active.id) : -1;
-  const split = !!active && (s.splits ?? []).some((p) => p.left === active.id || p.right === active.id);
+  const split = !!active && (s.splits ?? []).some((p) => p.left === active.id || p.right === active.id || !!p.more?.includes(active.id));
   return {
     hasTab: !!active,
     tabs: row.length,

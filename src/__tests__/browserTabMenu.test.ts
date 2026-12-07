@@ -33,14 +33,14 @@ describe("tab and folder menus", () => {
     const v = menuItems({ kind: "tab", tab: tab({ volume: 150 }), active: false, others: 0 } as never).find((i) => i?.id === "volume")!;
     expect(v.slider).toEqual({ value: 150, min: 0, max: 300, step: 10 });
   });
-  test("several picked tabs: one menu for all of them, side by side only for exactly two", () => {
+  test("several picked tabs: one menu for all of them, side by side for two to four", () => {
     const two = { kind: "tabs", tabs: [tab(), tab({ id: "t2", pinned: true })], active: "t1", spaces: [{ id: "s2", name: "Home" }] };
     expect(ids(two)).toEqual(["heading", "pin", "mute", "sleep", "bookmark", "to-space", "to-folder", "split-with", "save-folder", "close"]);
     const items = menuItems(two as never);
     expect(items[0]!.label).toBe("2 tabs selected");
     expect(items.find((i) => i?.id === "close")!.label).toBe("Close 2 tabs");
     const three = { kind: "tabs", tabs: [tab({ pinned: true, muted: true }), tab({ id: "t2", pinned: true, muted: true }), tab({ id: "t3", pinned: true, muted: true, life: "sleeping" })], active: "t1" };
-    expect(ids(three)).toEqual(["heading", "unpin", "unmute", "sleep", "bookmark", "to-folder", "save-folder", "close"]);
+    expect(ids(three)).toEqual(["heading", "unpin", "unmute", "sleep", "bookmark", "to-folder", "split-with", "save-folder", "close"]);
   });
   test("a folder can be removed and keeps its tabs; a saved one offers its tabs back", () => {
     const [it] = menuItems({ kind: "folder", id: "f", name: "Errands" });
@@ -96,4 +96,22 @@ test("an icon-only pin grows to a full tile on hover and glides its neighbours a
   expect(side).toContain("flip.current = captureFlip(btn.current?.parentElement?.children);");
   expect(side).toContain('${asleep && wide ? " is-open" : ""}');
   expect(readFileSync("src/browser/bolder.css", "utf8")).toContain(".lb-root .lb-side .lb-htiles > .lb-htile.is-asleep.is-open {");
+});
+
+test("Add to split view shows only when the open split has room; Side by side takes 2 to 4 picked tabs", () => {
+  expect(ids({ kind: "tab", tab: tab(), active: false, others: 1, canJoinSplit: true })).toContain("split-add");
+  expect(ids({ kind: "tab", tab: tab(), active: false, others: 1 })).not.toContain("split-add");
+  const picked = (n: number) => ids({ kind: "tabs", tabs: Array.from({ length: n }, (_, i) => tab({ id: `t${i}` })) });
+  expect(picked(2)).toContain("split-with");
+  expect(picked(4)).toContain("split-with");
+  expect(picked(5)).not.toContain("split-with");
+});
+
+test("pinned tabs sit in the tab row as icons and open out to their name on hover", () => {
+  const { readFileSync } = require("node:fs");
+  const strip = readFileSync("src/browser/TabStrip.tsx", "utf8");
+  expect(strip).toContain("const compactIcon = (iconOnly || t.pinned) && !active && !(t.pinned && peekId === t.id);");
+  expect(strip).toContain("peekFlip.current = captureFlip(rowRef.current?.children);");
+  expect(readFileSync("src/browser/Sidebar.tsx", "utf8")).toContain("!props.pinsInRow");
+  expect(readFileSync("src/browser/bolder.css", "utf8")).toContain("container-type: normal; }");
 });

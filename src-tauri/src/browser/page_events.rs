@@ -128,8 +128,8 @@ pub fn new_window(app: &AppHandle, opener: &str, url: &str, user_initiated: bool
                 return;
             }
             let active = r.state.active_tab.clone();
-            let beside = active.as_deref().and_then(|a| r.state.split_partner(a));
-            let on_screen = active.as_deref() == Some(opener.as_str()) || beside.as_deref() == Some(opener.as_str());
+            let beside = active.as_deref().map(|a| r.state.split_mates(a)).unwrap_or_default();
+            let on_screen = active.as_deref() == Some(opener.as_str()) || beside.contains(&opener);
             let behind = opens_behind(ctrl, shift, user_initiated, on_screen);
             r.state.open_from_page(&url, &opener, behind, now()).is_ok()
         };

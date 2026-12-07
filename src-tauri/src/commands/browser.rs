@@ -969,11 +969,11 @@ pub async fn browser_events(app: AppHandle) -> Result<Value, String> {
         let active = host::active_view();
         // Split view: the page beside the active one is asked too. A press inside it makes it
         // the active tab, and its own events (a shortcut pressed there) count from then on.
-        let partner = {
+        let mates: Vec<(String, _)> = {
             let r = rt();
-            active.as_ref().and_then(|(id, _)| r.state.split_partner(id)).and_then(|p| r.views.get(&p).cloned().map(|v| (p, v)))
+            active.as_ref().map(|(id, _)| r.state.split_mates(id)).unwrap_or_default().into_iter().filter_map(|p| r.views.get(&p).cloned().map(|v| (p, v))).collect()
         };
-        if let Some((pid, pview)) = partner {
+        for (pid, pview) in mates {
             if let Ok(Value::Array(evs)) = host::eval_op(&pview, json!({ "op": "events" }), Duration::from_millis(500)) {
                 if evs.iter().any(|e| e.get("action").and_then(Value::as_str) == Some("focus")) {
                     let now = host::now();
@@ -1934,6 +1934,19 @@ pub async fn browser_split(app: AppHandle, action: String, tab: Option<String>, 
                 }
                 "close" => {
                     r.state.unsplit(&tab);
+                }
+                // Another tab joins the split on this page (up to four).
+                "add" => {
+                    let other = other.ok_or("Pick a tab to add.")?;
+                    r.state.split_add(&tab, &other)?;
+                    let now = host::now();
+                    if !host::on_screen(&r.state, &tab) {
+                        r.state.activate(&tab, now)?;
+                    }
+                }
+                // One tab leaves; the others stay side by side.
+                "leave" => {
+                    r.state.leave_split(&tab);
                 }
                 "swap" => {
                     r.state.swap_split(&tab);

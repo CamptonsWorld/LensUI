@@ -5172,13 +5172,15 @@ export interface SpicetifyPreview {
 }
 
 /**
- * Two tabs side by side. `left` takes `ratio` of the width.
+ * Tabs side by side: two, or up to four on one page (2026-12-06, Campton). `left` takes `ratio`
+ * of the width; `more` holds the third and fourth tabs (see `split_tiles`).
  * Rust: `browserel::Split`
  */
 export interface Split {
   left: string;
   right: string;
   ratio: number;
+  more: string[];
 }
 
 /** Rust: `commands::music::SpotifyBegin` */

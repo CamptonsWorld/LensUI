@@ -188,6 +188,12 @@
 .lb-root .lb-strip-tabs { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; scroll-behavior: smooth; }
 .lb-root .lb-strip-tabs::-webkit-scrollbar { display: none; }
 .lb-root .lb-strip-dynamic .lb-stab { min-width: 120px; }
+/* 2026-12-07, Campton: a pinned tab sits in the row as just its icon, like a bookmark; hovered it
+   opens out to read its name (TabStrip peekPin, FLIP), and a closed one rests a little dimmer. */
+.lb-root .lb-strip-dynamic .lb-stab.is-icon { flex: 0 0 32px; width: 32px; min-width: 0; padding: 0; justify-content: center; }
+.lb-root .lb-strip-dynamic .lb-stab.is-pinned:not(.is-icon):not(.is-active) { flex: 0 0 auto; width: auto; min-width: 0; max-width: 200px; padding-right: 12px; container-type: normal; }
+.lb-root .lb-strip-dynamic .lb-stab.is-pinned .lb-tab-title { flex: 0 1 auto; }
+.lb-root .lb-strip .lb-stab.is-pinned.is-sleeping .lb-av { opacity: 0.78; }
 @media (prefers-reduced-motion: reduce) { .lb-root .lb-strip-tabs { scroll-behavior: auto; } }
 
 /* ---------- Right-click menu on tabs and folders (TabMenu.tsx) ---------- */

@@ -44,6 +44,8 @@ interface Props {
   /** The pane is floating over the page on hover (collapsed): its hide key becomes "Keep the pane open". */
   peeking?: boolean;
   onKeepOpen?(): void;
+  /** The tab row under the address bar is showing, so pinned tabs are there, not in the pane. */
+  pinsInRow?: boolean;
   /** Hold (or right-click) a + : the window of things to start (NewLauncher.tsx). */
   onNewHold?(el: HTMLElement): void;
   /** The top left of the pane: your picture (opens the You menu) or the Lens mark. */
@@ -230,7 +232,7 @@ function TabRow({ t, active, p, nested }: { t: Tab; active: boolean; p: RowProps
           <span className="lb-tab-title">{label}</span>
           {vol ? <span className="lb-tab-vol lb-mono" aria-label={`Volume ${vol}`}>{vol}</span> : null}
           {t.badge === "approve" ? <span className="lb-pill">approve</span> : null}
-          {(p.view.state.splits ?? []).some((x) => x.left === t.id || x.right === t.id) ? <Columns2 size={12} className="lb-dim" aria-label="In split view" /> : null}
+          {(p.view.state.splits ?? []).some((x) => x.left === t.id || x.right === t.id || !!x.more?.includes(t.id)) ? <Columns2 size={12} className="lb-dim" aria-label="In split view" /> : null}
           {t.busy ? <span className="lb-dot is-amber" aria-label="Unsaved changes" /> : null}
           {mini ? <PictureInPicture2 size={12} className="lb-tab-mini" aria-label="Playing in the mini player" /> : null}
           {/* Quiet details: only while the row is hovered or focused. */}
@@ -633,9 +635,9 @@ export function Sidebar(props: Props) {
                   <button data-weight="medium" className="lb-icon-btn sm" aria-label={props.onNewHold ? "New tab. Hold or right-click for more" : "New tab"} onClick={p.onNewTab} {...hold}><Plus size={14} /></button>
                 )}
               </div>
-              {/* Pinned tabs sit at the top of Tabs (2026-12-06, Campton: in the tabs area, not with the
-                  sites above): loaded ones on a plate, the rest just their icon until opened. */}
-              {m.pinned.length ? (
+              {/* Pinned tabs live in the tab row under the address bar as icons (2026-12-06, Campton).
+                  Only with that row off do they sit here, at the top of Tabs. */}
+              {m.pinned.length && !props.pinsInRow ? (
                 <div className="lb-htiles lb-pinrow" aria-label="Pinned tabs">
                   {m.pinned.map((t) => (
                     <Tile key={t.id} tabId={t.id} asleep={t.life === "sleeping" && t.id !== s.activeTab} url={t.url} title={t.title} label={tileLabel(tabLabel(t))} active={t.id === s.activeTab} onClick={() => p.onActivate(t.id)} onAux={() => p.onClose(t.id)} />

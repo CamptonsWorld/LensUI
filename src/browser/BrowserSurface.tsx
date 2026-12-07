@@ -27,7 +27,7 @@ import { ShieldButton, SplitDivider, SplitDropZone, SplitPill } from "./SplitVie
 import { FindBar, useFinder } from "./FindBar";
 import { openAddressMenu, pasteAndGoKey } from "./addressMenu";
 import { QrPopover } from "./QrPopover";
-import { clampRatio, pairFor, splitOf, splitRects, type Rect } from "./split";
+import { clampRatio, members, pairFor, splitOf, splitTiles, SPLIT_MAX_TABS, type Rect } from "./split";
 import { TabStrip } from "./TabStrip";
 import { BrowserSetup, type SetupSeed } from "./BrowserSetup";
 import { cssVars, geometry, validStyle } from "./tabModes";
@@ -178,7 +178,7 @@ export interface BrowserInitial {
 }
 
 /** Parity: where a split's stand-in page sits (the live app places native webviews instead). */
-const mockAt = (r: Rect): React.CSSProperties => ({ left: r.x, width: r.w });
+const mockAt = (r: Rect): React.CSSProperties => ({ left: r.x, width: r.w, top: r.y, height: r.h, bottom: "auto" });
 
 /** `https://host[:port]` of a web page, or "" (mirrors `permissions::origin_of`). */
 function originOf(url: string): string {
@@ -1487,6 +1487,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       below: tabsBelow(s, id).length,
       spaces, folders,
       partners: splitPartners(s, id).map((x) => ({ id: x.id, name: tabLabel(x) })),
+      canJoinSplit: (() => { const sp = s.activeTab ? splitOf(s, s.activeTab) : undefined; return !!sp && !members(sp).includes(id) && members(sp).length < SPLIT_MAX_TABS && t.spaceId === s.activeSpace; })(),
       reloadEvery: reloadTimers[id]?.every ?? 0,
       bookmarked: s.bookmarks.some((b) => b.url === t.url),
       canRead: t.id === s.activeTab && ra.available,
@@ -1580,10 +1581,18 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           unpick();
         })();
       case "split-with": {
-        const pair = one ? [one.id, value] : ids.length === 2 ? ids : null;
-        if (!pair?.[0] || !pair[1]) return;
+        const group = one ? [one.id, value] : ids.length >= 2 && ids.length <= SPLIT_MAX_TABS ? ids : null;
+        if (!group?.[0] || !group[1]) return;
         unpick();
-        return void apply(splitCmd("with", { tab: pair[0], other: pair[1] }));
+        const [first, second, ...rest] = group as string[];
+        return void (async () => {
+          await apply(splitCmd("with", { tab: first, other: second }));
+          for (const extra of rest) await apply(splitCmd("add", { tab: first, other: extra }));
+        })();
+      }
+      case "split-add": {
+        if (!one || !s.activeTab) return;
+        return void apply(splitCmd("add", { tab: s.activeTab, other: one.id }));
       }
       case "bookmark": {
         const mark = one && s.bookmarks.find((b) => b.url === one.url);
@@ -1990,6 +1999,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       {ctxP.mounted && ctxP.value ? <TabMenu at={ctxP.value.at} target={ctxP.value.target} onPick={menuPick} onClose={() => setCtx(null)} boxRef={ctxP.ref} leaving={ctxP.leaving} /> : null}
       {(sideOpen || peek) && !horizontal ? peekWrap(
         <Sidebar
+          pinsInRow={tabRow}
           peeking={!sideOpen}
           onKeepOpen={() => { peekEnd(); setSideOpen(true); }}
           corner={corner("side")}
@@ -2318,8 +2328,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           ) : shownSplit && !live && area.w > 0 ? (
             // Parity: stand-ins where the core puts the two pages.
             <>
-              {splitRects({ ...area, x: 0, y: 0 }, shownSplit.ratio).map((r, i) => (
-                <div key={i} className={`lb-split-mock${(i === 0 ? shownSplit.left : shownSplit.right) === tab?.id ? " is-active" : ""}`} style={mockAt(r)}>
+              {splitTiles({ ...area, x: 0, y: 0 }, shownSplit.ratio, members(shownSplit).length).map((r, i) => (
+                <div key={i} className={`lb-split-mock${members(shownSplit)[i] === tab?.id ? " is-active" : ""}`} style={mockAt(r)}>
                   {i === 0 ? initial?.mockPage ?? null : initial?.mockPageRight ?? initial?.mockPage ?? null}
                 </div>
               ))}

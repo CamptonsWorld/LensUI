@@ -3,7 +3,8 @@
 // between tabs (roving focus), Enter or Space opens, Delete closes. Folders are a chip that opens
 // a list; the active space is a chip too. While a list is open the page hides (onPopover), since
 // the native page draws above the frame.
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { captureFlip, type FlipCapture } from "../ui/motion";
 import { useHold } from "./NewLauncher";
 import { dragFromBare, isBareTabSpace } from "./bareDrag";
 import { ChevronDown, Columns2, Folder as FolderIcon, Plus, X } from "lucide-react";
@@ -68,7 +69,7 @@ export function TabStrip(p: StripProps) {
   useEffect(() => {
     rowRef.current?.querySelector<HTMLElement>(".lb-stab.is-active")?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [s.activeTab]);
-  const splitIds = new Set((s.splits ?? []).flatMap((x) => [x.left, x.right]));
+  const splitIds = new Set((s.splits ?? []).flatMap((x) => [x.left, x.right, ...(x.more ?? [])]));
   const space = s.spaces.find((x) => x.id === s.activeSpace);
   const iconOnly = p.style === "compact";
 
@@ -88,6 +89,18 @@ export function TabStrip(p: StripProps) {
     const to = stripKey(e.key, i, loose.length);
     if (to !== null) { e.preventDefault(); focusTab(to); }
   };
+
+  const [peekId, setPeekId] = useState<string | null>(null);
+  const peekFlip = useRef<FlipCapture | null>(null);
+  const peekPin = (id: string | null) => {
+    if (id === peekId) return;
+    peekFlip.current = captureFlip(rowRef.current?.children);
+    setPeekId(id);
+  };
+  useLayoutEffect(() => {
+    peekFlip.current?.play({ mode: (el) => (el.classList.contains("is-pinned") ? "clip" : "move") });
+    peekFlip.current = null;
+  }, [peekId]);
 
   return (
     <div className={`lb-strip lb-strip-${p.style}`} ref={ref} data-tauri-drag-region={p.style === "curved" || p.style === "joined" ? true : undefined} {...bareDrag}>
@@ -130,7 +143,9 @@ export function TabStrip(p: StripProps) {
             );
           }
           const label = tabLabel(t);
-          const compactIcon = (iconOnly || t.pinned) && !active;
+          // A pinned tab is just its icon; hovered, it opens out to its name and nudges the rest
+          // along (2026-12-06, Campton). A click opens it.
+          const compactIcon = (iconOnly || t.pinned) && !active && !(t.pinned && peekId === t.id);
           const picked = !!p.picked?.includes(t.id);
           const vol = volumeMark(t);
           return (
@@ -152,6 +167,8 @@ export function TabStrip(p: StripProps) {
                 p.onActivate(t.id);
               }}
               onAuxClick={(e) => e.button === 1 && p.onClose(t.id)}
+              onPointerEnter={t.pinned && !active ? () => peekPin(t.id) : undefined}
+              onPointerLeave={t.pinned && !active ? () => peekPin(null) : undefined}
               onKeyDown={(e) => onKey(e, t, i)}
               onDragStart={(e) => { e.dataTransfer.setData("text/lens-tab", t.id); p.onDragTab?.(t.id); }}
               onDragEnd={() => p.onDragTab?.(null)}

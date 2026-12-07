@@ -14,6 +14,7 @@ import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import type { Tab } from "./api";
 import { tabLabel } from "./model";
 import { RELOAD_EVERY, VOLUME, volumeLabel, volumeOf } from "./tabTools";
+import { SPLIT_MAX_TABS } from "./split";
 
 export interface MenuPlace { id: string; name: string }
 
@@ -31,6 +32,8 @@ export type MenuTarget =
       folders?: MenuPlace[];
       /** Tabs to put beside this one (Side by side with ▸). */
       partners?: MenuPlace[];
+      /** The open split has room (under 4 tabs) and this tab isn't in it: Add to split view. */
+      canJoinSplit?: boolean;
       /** Minutes of Reload every… (0 or missing: off). */
       reloadEvery?: number;
       bookmarked?: boolean;
@@ -45,7 +48,7 @@ export type MenuTarget =
 
 export type MenuAction =
   | "duplicate" | "pin" | "unpin" | "mute" | "unmute" | "sleep" | "copy" | "close" | "close-others" | "reopen" | "ungroup"
-  | "rename" | "reload" | "new-below" | "volume" | "reload-every" | "read-aloud" | "to-space" | "to-folder" | "split-with"
+  | "rename" | "reload" | "new-below" | "volume" | "reload-every" | "read-aloud" | "to-space" | "to-folder" | "split-with" | "split-add"
   | "bookmark" | "close-below" | "save-folder" | "save-space" | "reopen-folder" | "heading";
 
 export interface SubItem { value: string; label: string; checked?: boolean }
@@ -94,6 +97,7 @@ export function menuItems(t: MenuTarget): (MenuItem | null)[] {
     null,
     ...places,
     ...(t.partners?.length ? [{ id: "split-with" as const, label: "Side by side with", sub: t.partners.map((x) => ({ value: x.id, label: x.name })) }] : []),
+    ...(t.canJoinSplit ? [{ id: "split-add" as const, label: "Add to split view" }] : []),
     { id: "bookmark", label: t.bookmarked ? "Remove bookmark" : "Bookmark" },
     { id: "copy", label: "Copy link" },
     ...((t.spaceTabs ?? 0) > 1 ? [{ id: "save-space" as const, label: "Save all tabs as a folder", field: { value: t.saveName ?? "Saved tabs", placeholder: "Folder name", hint: `Saves ${t.spaceTabs} tabs in a folder and closes them.` } }] : []),
@@ -127,7 +131,7 @@ function manyItems(t: Extract<MenuTarget, { kind: "tabs" }>): (MenuItem | null)[
     { id: "bookmark", label: `Bookmark ${plural(n, "tab")}` },
     null,
     ...placeRows(t.spaces, t.folders, null),
-    ...(n === 2 ? [{ id: "split-with" as const, label: "Side by side" }] : []),
+    ...(n >= 2 && n <= SPLIT_MAX_TABS ? [{ id: "split-with" as const, label: "Side by side" }] : []),
     { id: "save-folder", label: "Save as a folder and close", field: { value: t.saveName ?? "Saved tabs", placeholder: "Folder name", hint: `Saves ${plural(n, "tab")} in a folder and closes them.` } },
     null,
     { id: "close", label: `Close ${plural(n, "tab")}`, danger: true },

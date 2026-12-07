@@ -19,7 +19,7 @@ const ALL_SCENES = ["menu-tab", "tips-top", "tips-foot", "tips-tile", "sidebar",
   "search-place", "search-calc", "search-units", "search-inline", "search-newtab", "peek", "peek-leave", "addr-open", "setup-passwords", "signins",
   "palette", "palette-search", "palette-actions", "shortcuts", "cycler", "find", "find-none", "qr",
   "tabs-picked", "tab-menu-full", "tab-menu-space", "tab-menu-rename", "read-aloud",
-  "layout-lens", "layout-top", "layout-side", "layout-sidebar", "layout-compact", "layout-rail", "layout-sidebar-plus", "layout-customise", "newtab-custom", "you-menu", "launcher", "pins", "pin-menu"];
+  "layout-lens", "layout-top", "layout-side", "layout-sidebar", "layout-compact", "layout-rail", "layout-sidebar-plus", "layout-customise", "newtab-custom", "you-menu", "launcher", "pins", "pin-menu", "split-four"];
 const SCENES = ONLY ? ALL_SCENES.filter((s) => ONLY.includes(s)) : ALL_SCENES;
 const SIZES = { presentation: [1440, 1720], "ai-hookups": [1440, 1560] };
 const PRESETS = (process.env.PARITY_PRESETS || "obsidian,alabaster-daylight").split(",");
@@ -112,16 +112,33 @@ for (const preset of PRESETS) {
       if (await page.locator(".lb-peek").count()) errors.push("the floating pane stayed after sliding out");
     }
     if (scene === "pins") {
-      if (!(await page.locator(".lb-side .lb-htile.is-asleep").count())) errors.push("no pinned tab shown as just its icon");
-      if (!(await page.locator(".lb-side .lb-htile:not(.is-asleep)").count())) errors.push("no loaded pinned tab on its plate");
+      // Pinned tabs live in the tab row under the address bar, as just their icons.
+      if ((await page.locator(".lb-strip .lb-stab.is-pinned.is-icon").count()) < 2) errors.push("pinned tabs aren't icons in the tab row");
+      if (await page.locator(".lb-side .lb-pinrow").count()) errors.push("pinned tabs also drawn in the pane");
+      const pin = page.locator(".lb-strip .lb-stab.is-pinned.is-icon").first();
+      if (await pin.count()) {
+        const before = (await pin.boundingBox())?.width ?? 0;
+        await pin.hover();
+        await page.waitForTimeout(450);
+        await page.screenshot({ path: new URL(`./shots/obsidian-pins-hover.png`, import.meta.url).pathname });
+        const grown = page.locator(".lb-strip .lb-stab.is-pinned:not(.is-icon)").first();
+        const after = (await grown.boundingBox())?.width ?? 0;
+        if (!(after > before + 20)) errors.push(`a hovered pin didn't open out to its name (${before}px to ${after}px)`);
+        await page.mouse.move(5, 500);
+        await page.waitForTimeout(450);
+      }
     }
     if (scene === "pin-menu") {
-      const tile = page.locator(".lb-side .lb-htile.is-asleep").first();
+      const tile = page.locator(".lb-strip .lb-stab.is-pinned.is-sleeping").first();
       if (await tile.count()) await tile.click({ button: "right" });
-      else errors.push("no pinned tile to right-click");
+      else errors.push("no pinned tab to right-click");
       await page.waitForTimeout(500);
       if (!(await page.locator(".lb-ctxmenu", { hasText: "Close (stays pinned)" }).count())) errors.push("a pinned tab's menu doesn't say it stays pinned");
       if (!(await page.locator(".lb-ctxmenu", { hasText: "Unpin" }).count())) errors.push("no Unpin in a pinned tab's menu");
+    }
+    if (scene === "split-four") {
+      if ((await page.locator(".lb-split-mock").count()) !== 4) errors.push("a four-tab split doesn't show four pages");
+      if ((await page.locator(".lb-strip .lb-stab.is-split").count()) !== 4) errors.push("not every tab in the split is marked in the tab row");
     }
     if (scene === "menu-tab") {
       const el = page.locator(".lb-side .lb-tab").nth(1);

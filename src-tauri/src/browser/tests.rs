@@ -302,9 +302,9 @@ fn split_repair_drops_dangling_pairs_and_rects_fill_the_area() {
     let mut s = state();
     let a = s.open_tab("https://a.test", None, None, 10).unwrap();
     let b = s.open_tab("https://b.test", None, None, 20).unwrap();
-    s.splits.push(Split { left: a.clone(), right: "gone".into(), ratio: 0.5 });
-    s.splits.push(Split { left: a.clone(), right: b.clone(), ratio: 9.0 });
-    s.splits.push(Split { left: b.clone(), right: a.clone(), ratio: 0.5 });
+    s.splits.push(Split { left: a.clone(), right: "gone".into(), ratio: 0.5, more: vec![] });
+    s.splits.push(Split { left: a.clone(), right: b.clone(), ratio: 9.0, more: vec![] });
+    s.splits.push(Split { left: b.clone(), right: a.clone(), ratio: 0.5, more: vec![] });
     s.repair_splits();
     assert_eq!(s.splits.len(), 1);
     assert_eq!(s.splits[0].ratio, SPLIT_MAX);
@@ -861,4 +861,49 @@ fn pins_saved_before_pin_pages_get_the_page_they_are_on() {
     let json = r#"{"id":"t1","spaceId":"s1","url":"https://a.test","title":"A","pinned":true}"#;
     let t: Tab = serde_json::from_str(json).unwrap();
     assert_eq!(t.pin_url, None);
+}
+
+// ---- Up to four tabs on one page (2026-12-06, Campton) ----
+
+#[test]
+fn a_split_takes_up_to_four_tabs_and_lays_them_out_without_overlap() {
+    let mut s = state();
+    let ids: Vec<String> = (0..5).map(|i| s.open_tab(&format!("https://{i}.test"), None, None, i as u64 + 1).unwrap()).collect();
+    s.split_with(&ids[0], &ids[1]).unwrap();
+    s.split_add(&ids[0], &ids[2]).unwrap();
+    s.split_add(&ids[1], &ids[3]).unwrap();
+    assert_eq!(s.split_of(&ids[3]).unwrap().members().len(), 4);
+    assert!(s.split_add(&ids[0], &ids[4]).is_err(), "four is the most");
+    assert_eq!(s.split_mates(&ids[0]).len(), 3);
+    // Three tiles: one on the left, two stacked on the right; four: a grid. None overlap.
+    for n in [2usize, 3, 4] {
+        let t = super::model::split_tiles(0.0, 0.0, 1000.0, 600.0, 0.5, n);
+        assert_eq!(t.len(), n);
+        for (i, a) in t.iter().enumerate() {
+            for b in t.iter().skip(i + 1) {
+                let apart = a.0 + a.2 <= b.0 || b.0 + b.2 <= a.0 || a.1 + a.3 <= b.1 || b.1 + b.3 <= a.1;
+                assert!(apart, "{n} tiles overlap: {a:?} {b:?}");
+            }
+        }
+    }
+    // Closing one tab keeps the rest together; down to one, the split goes.
+    s.close_tab(&ids[2]);
+    assert_eq!(s.split_of(&ids[0]).unwrap().members().len(), 3);
+    s.leave_split(&ids[3]);
+    s.leave_split(&ids[1]);
+    assert!(s.split_of(&ids[0]).is_none());
+}
+
+#[test]
+fn repair_drops_split_extras_that_are_gone_repeated_or_too_many() {
+    let mut s = state();
+    let a = s.open_tab("https://a.test", None, None, 1).unwrap();
+    let b = s.open_tab("https://b.test", None, None, 2).unwrap();
+    let c = s.open_tab("https://c.test", None, None, 3).unwrap();
+    let d = s.open_tab("https://d.test", None, None, 4).unwrap();
+    s.splits.push(Split { left: a.clone(), right: b.clone(), ratio: 0.5, more: vec![a.clone(), "gone".into(), c.clone(), c.clone(), d.clone(), d.clone()] });
+    s.repair_splits();
+    assert_eq!(s.splits[0].more, vec![c, d]);
+    let old: Split = serde_json::from_str(r#"{"left":"x","right":"y"}"#).unwrap();
+    assert!(old.more.is_empty());
 }

@@ -677,8 +677,9 @@ pub fn placements(state: &BrowserState, vp: Viewport) -> Vec<(String, Viewport)>
     let Some(active) = state.active_tab.clone() else { return vec![] };
     match state.split_of(&active) {
         Some(sp) => {
-            let ((lx, ly, lw, lh), (rx, ry, rw, rh)) = super::model::split_rects(vp.x, vp.y, vp.w, vp.h, sp.ratio);
-            vec![(sp.left.clone(), Viewport { x: lx, y: ly, w: lw, h: lh }), (sp.right.clone(), Viewport { x: rx, y: ry, w: rw, h: rh })]
+            let members = sp.members();
+            let tiles = super::model::split_tiles(vp.x, vp.y, vp.w, vp.h, sp.ratio, members.len());
+            members.into_iter().zip(tiles).map(|(id, (x, y, w, h))| (id.clone(), Viewport { x, y, w, h })).collect()
         }
         None => vec![(active, Viewport { x: vp.x, y: vp.y, w: vp.w.max(1.0), h: vp.h.max(1.0) })],
     }
@@ -790,7 +791,7 @@ pub fn layout(app: &AppHandle) -> Result<(), String> {
 
 /// True while a tab is in the content area: the active tab, or the other side of its split.
 pub fn on_screen(state: &BrowserState, tab_id: &str) -> bool {
-    state.active_tab.as_deref() == Some(tab_id) || state.active_tab.as_deref().and_then(|a| state.split_partner(a)).as_deref() == Some(tab_id)
+    state.active_tab.as_deref() == Some(tab_id) || state.active_tab.as_deref().is_some_and(|a| state.split_mates(a).iter().any(|m| m == tab_id))
 }
 
 /// Closes the webviews of tabs that should sleep (keeps URL, title, zoom and scroll).

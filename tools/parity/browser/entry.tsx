@@ -505,6 +505,7 @@ const scenes: Record<string, BrowserInitial> = {
   frame: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
   // ---- Ardia lessons pass: split view, the ads-and-trackers shield, the fuller Arc import ----
   split: { view: withState({ splits: [{ left: "t3", right: "t9", ratio: 0.58 }] }), panel: null, chats, mockPage: <MockPage />, mockPageRight: <MockSide />, now: NOW, nav: back, shield: { on: true, site: "tables.example", allowed: false, blocked: 14 } },
+  "split-four": { view: withState({ splits: [{ left: "t3", right: "t9", ratio: 0.5, more: ["t1", "t2"] }] }), panel: null, chats, mockPage: <MockPage />, mockPageRight: <MockSide />, now: NOW, nav: back },
   "split-drop": { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, dragTab: "t9" },
   shield: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, shield: { on: true, site: "tables.example", allowed: false, blocked: 27 } },
   "shield-off": { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, shield: { on: true, site: "tables.example", allowed: true, blocked: 0 } },
