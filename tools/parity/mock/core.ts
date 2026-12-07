@@ -102,6 +102,9 @@ const wsStatus = () =>
     ? { enabled: true, mode: "groups", active: 0, workspaces: wsDefs, desktopCount: 1, appRulesActive: false, note: "" }
     : { enabled: false, active: "1", workspaces: [] };
 config.dndSchedule = { enabled: true, ranges: [{ startMin: 1320, endMin: 420, days: [0, 1, 2, 3, 4, 5, 6] }, { startMin: 540, endMin: 720, days: [1, 2, 3, 4, 5] }], autoFullscreen: true };
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+let mockIdentity: any = { hasId: false, id: null, shortId: null, profile: null, devices: [], thisDevice: null, locked: false };
+
 const handlers: Record<string, (a: any) => any> = {
   // The right-click menu's Paste in Lens windows (src/menu/appMenu.ts): tests set window.__lensClipboard.
   menu_clipboard_text: () => (W as any).__lensClipboard ?? null,
@@ -328,6 +331,19 @@ const handlers: Record<string, (a: any) => any> = {
     { root: "D:\\", label: "Games", kind: "fixed", totalBytes: 2_000_398_934_016, freeBytes: 120_000_000_000 },
     { root: "E:\\", label: "USB", kind: "removable", totalBytes: 64_000_000_000, freeBytes: 41_000_000_000 },
   ],
+  // Lens ID (Settings › Account): starts with no ID; "Make my Lens ID" makes one.
+  identity_status: () => mockIdentity,
+  identity_create: (a: { name: string }) => {
+    const id = "did:key:z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK";
+    mockIdentity = {
+      hasId: true, id, shortId: "lens:7QK4-M2XD", locked: false, thisDevice: "did:key:z6MkDevice",
+      profile: { v: 1, id, name: a.name, updated: "2026-12-07T21:00:00Z", by: "did:key:z6MkDevice" },
+      devices: [{ kind: "lens-device", id, device: "did:key:z6MkDevice", name: "CAMPTOP", created: "2026-12-07T21:00:00Z" }],
+    };
+    return mockIdentity;
+  },
+  identity_card_save: () => "%USERPROFILE%\\Documents\\Lens\\Campton - Lens ID card.lensid",
+  identity_kit_save: () => ({ path: "%USERPROFILE%\\Documents\\Lens\\Lens ID recovery kit 2026-12-07.lenskit", code: "7QK4-M2XD-9HTR-B3WN-KX5P-QA2C" }),
   sys_privacy_cmd: () => [
     { capability: "microphone", app: "Discord", inUse: true },
     { capability: "webcam", app: "Zoom", inUse: false },

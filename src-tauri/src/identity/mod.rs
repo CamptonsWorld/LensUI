@@ -448,6 +448,143 @@ fn clean_name(s: &str) -> Option<String> {
     (!n.is_empty()).then_some(n)
 }
 
+
+// ---------------------------------------------------------------- recovery kit
+
+/// The Recovery kit file format (`.lenskit`).
+pub const KIT_KIND: &str = "lens-recovery-kit";
+const KIT_ITER: u32 = 600_000;
+
+/// A kit code: 6 groups of 4 Crockford characters (120 bits), shown once and never stored.
+fn new_kit_code() -> Result<String, String> {
+    const ABC: &[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+    let mut raw = [0u8; 24];
+    ring::rand::SecureRandom::fill(&SystemRandom::new(), &mut raw).map_err(|_| "Couldn't make a kit code.".to_string())?;
+    let chars: Vec<char> = raw.iter().map(|b| ABC[(*b & 31) as usize] as char).collect();
+    Ok(chars.chunks(4).map(|c| c.iter().collect::<String>()).collect::<Vec<_>>().join("-"))
+}
+
+/// Typed codes are forgiving: any case, spaces or dashes, and O/I/L read as 0/1/1.
+fn normalize_code(code: &str) -> String {
+    code.chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .map(|c| match c.to_ascii_uppercase() {
+            'O' => '0',
+            'I' | 'L' => '1',
+            u => u,
+        })
+        .collect()
+}
+
+fn kit_key(code: &str, salt: &[u8], iter: u32) -> ring::aead::LessSafeKey {
+    let mut key = [0u8; 32];
+    ring::pbkdf2::derive(ring::pbkdf2::PBKDF2_HMAC_SHA256, std::num::NonZeroU32::new(iter.max(1)).unwrap(), salt, normalize_code(code).as_bytes(), &mut key);
+    ring::aead::LessSafeKey::new(ring::aead::UnboundKey::new(&ring::aead::AES_256_GCM, &key).expect("32-byte key"))
+}
+
+impl IdentityStore {
+    /// Makes a Recovery kit: the root key and public identity, encrypted with a new kit code.
+    /// Returns (file text, code). The code is never written anywhere by Lens.
+    pub fn kit(&self) -> Result<(String, String), String> {
+        let doc = self.read_public().ok_or("There's no Lens ID on this PC yet.")?;
+        let sealed = std::fs::read(self.dir.join(ROOT_FILE)).map_err(|_| "This PC doesn't hold the main key for your Lens ID.".to_string())?;
+        let root = self.protector.unprotect(&sealed).map_err(|_| "Your Lens ID's keys couldn't be unlocked on this Windows account.".to_string())?;
+        let mut public = doc.clone();
+        if let Value::Object(m) = &mut public {
+            m.remove("thisDevice");
+        }
+        let plain = json!({ "root": b64(&root), "public": public }).to_string();
+        let code = new_kit_code()?;
+        let rng = SystemRandom::new();
+        let (mut salt, mut nonce) = ([0u8; 16], [0u8; 12]);
+        ring::rand::SecureRandom::fill(&rng, &mut salt).map_err(|_| "Couldn't make the kit.".to_string())?;
+        ring::rand::SecureRandom::fill(&rng, &mut nonce).map_err(|_| "Couldn't make the kit.".to_string())?;
+        let mut data = plain.into_bytes();
+        kit_key(&code, &salt, KIT_ITER)
+            .seal_in_place_append_tag(ring::aead::Nonce::assume_unique_for_key(nonce), ring::aead::Aad::from(KIT_KIND.as_bytes()), &mut data)
+            .map_err(|_| "Couldn't make the kit.".to_string())?;
+        let file = json!({
+            "kind": KIT_KIND, "v": 1, "id": doc["id"], "made": now_iso(),
+            "kdf": { "name": "pbkdf2-sha256", "iter": KIT_ITER, "salt": b64(&salt) },
+            "nonce": b64(&nonce), "data": b64(&data),
+        });
+        Ok((serde_json::to_string_pretty(&file).unwrap_or_default(), code))
+    }
+
+    /// Brings a Lens ID back onto this PC from a Recovery kit and its code. Adds this PC as a new
+    /// device (signed by the root) and re-signs the profile with it. Refuses if an ID is here.
+    pub fn restore(&self, kit_text: &str, code: &str, device_name: &str) -> Result<IdentityStatus, String> {
+        let _g = WRITING.lock().unwrap_or_else(|e| e.into_inner());
+        // An ID whose keys this Windows account can't unlock may be replaced by its own kit only.
+        let here = self.read_public().and_then(|d| d.get("id").and_then(Value::as_str).map(str::to_string));
+        let usable = self.key(DEVICE_FILE).is_ok();
+        if usable || (here.is_none() && self.dir.join(ROOT_FILE).exists()) {
+            return Err("This PC already has a Lens ID.".into());
+        }
+        let kit: Value = serde_json::from_str(kit_text).map_err(|_| "That file isn't a Lens Recovery kit.".to_string())?;
+        if kit.get("kind").and_then(Value::as_str) != Some(KIT_KIND) {
+            return Err("That file isn't a Lens Recovery kit.".into());
+        }
+        let field = |v: &Value| v.as_str().and_then(unb64);
+        let salt = field(&kit["kdf"]["salt"]).ok_or("This Recovery kit is damaged.")?;
+        let iter = kit["kdf"]["iter"].as_u64().unwrap_or(KIT_ITER as u64) as u32;
+        let nonce: [u8; 12] = field(&kit["nonce"]).and_then(|n| n.try_into().ok()).ok_or("This Recovery kit is damaged.")?;
+        let mut data = field(&kit["data"]).ok_or("This Recovery kit is damaged.")?;
+        let plain = kit_key(code, &salt, iter)
+            .open_in_place(ring::aead::Nonce::assume_unique_for_key(nonce), ring::aead::Aad::from(KIT_KIND.as_bytes()), &mut data)
+            .map_err(|_| "That code doesn't open this kit. Check it and try again.".to_string())?;
+        let inner: Value = serde_json::from_slice(plain).map_err(|_| "This Recovery kit is damaged.".to_string())?;
+        let root_pk = inner["root"].as_str().and_then(unb64).ok_or("This Recovery kit is damaged.")?;
+        let root = Ed25519KeyPair::from_pkcs8(&root_pk).map_err(|_| "This Recovery kit is damaged.".to_string())?;
+        let mut doc = migrate(inner["public"].clone());
+        let id = did_key(root.public_key().as_ref());
+        if doc.get("id").and_then(Value::as_str) != Some(id.as_str()) {
+            return Err("This Recovery kit is damaged.".into());
+        }
+        if here.as_deref().is_some_and(|h| h != id) {
+            return Err("This PC already has a different Lens ID.".into());
+        }
+        let dev_pk = new_pkcs8()?;
+        let dev = Ed25519KeyPair::from_pkcs8(&dev_pk).map_err(|_| "Couldn't make a new key on this PC.".to_string())?;
+        let device = did_key(dev.public_key().as_ref());
+        let cert = device_cert(&root, dev.public_key().as_ref(), clean_name(device_name).as_deref().unwrap_or("This PC"));
+        let mut profile = doc.get("profile").cloned().unwrap_or_else(|| json!({ "v": 1, "id": id, "name": "Me" }));
+        if let Value::Object(p) = &mut profile {
+            p.insert("by".into(), Value::String(device.clone()));
+            p.insert("updated".into(), Value::String(now_iso()));
+        }
+        sign_doc(&dev, &mut profile);
+        let m = doc.as_object_mut().ok_or("This Recovery kit is damaged.")?;
+        let devices = m.entry("devices").or_insert_with(|| json!([]));
+        if let Value::Array(a) = devices {
+            a.push(cert);
+        }
+        m.insert("profile".into(), profile);
+        m.insert("thisDevice".into(), Value::String(device));
+        self.write(ROOT_FILE, &self.protector.protect(&root_pk)?)?;
+        self.write(DEVICE_FILE, &self.protector.protect(&dev_pk)?)?;
+        self.write(PUBLIC_FILE, serde_json::to_string_pretty(&doc).unwrap_or_default().as_bytes())?;
+        Ok(self.status())
+    }
+}
+
+/// Where Lens saves files the person keeps: Documents\Lens, else Lens's own folder.
+fn keep_dir() -> PathBuf {
+    crate::tester::user_profile()
+        .map(|p| PathBuf::from(p).join("Documents").join("Lens"))
+        .filter(|p| std::fs::create_dir_all(p).is_ok())
+        .unwrap_or_else(|| crate::config::config_dir().join("identity"))
+}
+
+fn save_and_show(stem: &str, ext: &str, text: &str) -> Result<String, String> {
+    let dir = keep_dir();
+    let path = crate::tester::unique_path(&dir, stem, ext);
+    std::fs::write(&path, text).map_err(|_| "Couldn't save the file.".to_string())?;
+    let shown = path.to_string_lossy().into_owned();
+    let _ = crate::win_windows::launch_path_advanced(&shown, "reveal");
+    Ok(crate::tester::redact_text(&shown, crate::tester::user_profile().as_deref()))
+}
+
 // ---------------------------------------------------------------- commands
 
 #[tauri::command]
@@ -476,6 +613,40 @@ pub fn identity_card() -> Result<String, String> {
 #[tauri::command]
 pub fn identity_card_read(text: String) -> Result<Value, String> {
     read_card(&text).map(|c| json!({ "id": c["id"], "shortId": c["id"].as_str().map(short_id), "profile": c["profile"] }))
+}
+
+/// Saves the ID card to Documents\Lens and shows it in Explorer. Returns the path (profile hidden).
+#[tauri::command]
+pub fn identity_card_save() -> Result<String, String> {
+    let store = IdentityStore::system();
+    let card = store.card()?;
+    let name = card["profile"]["name"].as_str().unwrap_or("Lens ID").to_string();
+    let safe: String = name.chars().map(|c| if c.is_alphanumeric() || c == ' ' { c } else { '-' }).collect();
+    save_and_show(&format!("{} - Lens ID card", safe.trim()), "lensid", &serde_json::to_string_pretty(&card).unwrap_or_default())
+}
+
+#[derive(serde::Serialize, Debug, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct KitSaved {
+    /// Where the kit file went (profile folder hidden).
+    pub path: String,
+    /// The code that opens it. Shown once; Lens keeps no copy.
+    pub code: String,
+}
+
+/// Makes a Recovery kit, saves it to Documents\Lens, and returns its code to show once.
+#[tauri::command]
+pub fn identity_kit_save() -> Result<KitSaved, String> {
+    let (text, code) = IdentityStore::system().kit()?;
+    let path = save_and_show(&format!("Lens ID recovery kit {}", crate::tester::fmt_utc_date(crate::tester::now_ms())), "lenskit", &text)?;
+    Ok(KitSaved { path, code })
+}
+
+/// Brings a Lens ID back from a Recovery kit's text and its code.
+#[tauri::command]
+pub fn identity_kit_restore(text: String, code: String) -> Result<IdentityStatus, String> {
+    let device = std::env::var("COMPUTERNAME").unwrap_or_else(|_| "This PC".into());
+    IdentityStore::system().restore(&text, &code, &device)
 }
 
 #[cfg(test)]

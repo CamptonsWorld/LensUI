@@ -158,3 +158,50 @@ fn a_damaged_public_file_is_kept_aside_not_lost() {
     assert!(s.create("Again", "PC").is_err(), "keys are still here, so no new ID over them");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn recovery_kit_brings_the_same_id_back_on_a_new_pc_only_with_its_code() {
+    let dir = scratch("kit");
+    let s = store(&dir, 6);
+    s.create("Campton", "CAMPTOP").unwrap();
+    let mut ch = Map::new();
+    ch.insert("pronouns".into(), json!("they/them"));
+    s.set_profile(&ch).unwrap();
+    let before = s.status();
+    let (text, code) = s.kit().unwrap();
+    assert!(!text.contains("PRIVATE") && !text.contains(&code), "the kit file never holds its code");
+    assert_eq!(code.len(), 29);
+    // A new PC (another Windows account, fresh folder).
+    let new_dir = scratch("kit-new");
+    let n = store(&new_dir, 8);
+    assert!(n.restore(&text, "AAAA-AAAA-AAAA-AAAA-AAAA-AAAA", "LAPTOP").is_err(), "wrong code");
+    let typed = code.to_lowercase().replace('-', " ").replace('0', "o");
+    let after = n.restore(&text, &typed, "LAPTOP").unwrap();
+    assert_eq!(after.id, before.id, "same Lens ID");
+    assert_eq!(after.profile.as_ref().unwrap()["pronouns"], "they/them");
+    assert_eq!(after.devices.len(), 2);
+    assert!(verify_public(&n.card().unwrap()).is_ok());
+    assert!(n.restore(&text, &code, "LAPTOP").is_err(), "never over an ID that's already here");
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&new_dir);
+}
+
+#[test]
+fn a_locked_id_can_be_brought_back_only_by_its_own_kit() {
+    let dir = scratch("relock");
+    let s = store(&dir, 1);
+    s.create("Campton", "PC").unwrap();
+    let (text, code) = s.kit().unwrap();
+    let other_dir = scratch("relock-other");
+    let o = store(&other_dir, 1);
+    o.create("Someone", "PC").unwrap();
+    let (other_text, other_code) = o.kit().unwrap();
+    // Same folder, another Windows account: locked.
+    let locked = store(&dir, 2);
+    assert!(locked.status().locked);
+    assert!(locked.restore(&other_text, &other_code, "PC").is_err(), "a different ID can't replace it");
+    let back = locked.restore(&text, &code, "PC").unwrap();
+    assert!(!back.locked && back.id == s.status().id);
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&other_dir);
+}

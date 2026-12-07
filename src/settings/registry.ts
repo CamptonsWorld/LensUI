@@ -7,6 +7,7 @@ export type PageId =
   // Quick
   | "quick"
   // Lens
+  | "account"
   | "appearance"
   | "dock"
   | "desktop"
@@ -82,6 +83,22 @@ export const PAGES: PageDef[] = [
     ],
   },
   // ---------------- Lens
+  {
+    id: "account",
+    group: "lens",
+    label: "Account",
+    description: "Your Lens ID: one you across Lens, made on this PC. Your card, devices and Recovery kit.",
+    icon: "key",
+    color: "#FBBF24",
+    controls: ["Your Lens ID", "Save ID card", "Recovery kit"],
+    keywords: ["account", "lens id", "profile", "identity", "sign in", "my name", "id card", "recovery kit", "restore", "new pc", "devices", "keys"],
+    sections: [
+      { id: "id", label: "Your Lens ID", keywords: ["make lens id", "name", "id card", "save card", "share", "copy id"] },
+      { id: "devices", label: "Devices", keywords: ["this pc", "other devices"] },
+      { id: "kit", label: "Recovery kit", keywords: ["kit code", "back up id", "new pc", "windows reset"] },
+      { id: "restore", label: "Bring back a Lens ID", keywords: ["restore", "recovery kit", "kit file", "new pc"] },
+    ],
+  },
   {
     id: "appearance",
     group: "lens",
