@@ -5604,7 +5604,7 @@
    "id": "card.music.musiccard",
    "kind": "card",
    "title": "Mini player",
-   "text": "Hover Spotify in the Dock. These work even with Music off. Mini player · Now Playing window · Spotify · Spotify theme for Spicetify (optional) · Music · Sound glow · Level meter · Media controls in the Top Bar. Music",
+   "text": "Lens Music works with Spotify as it is: play, pause, skip, seek, Like and the songs you've played, with nothing to set up. Mini player · Now Playing window · Spotify · Spotify theme for Spicetify (optional) · Music · Visualizer · App name · Side of the Dock. Music",
    "path": [
     "Settings",
     "Music",
@@ -5691,6 +5691,82 @@
     "tab": "music",
     "card": "MusicCard",
     "label": "Music"
+   },
+   "source": "src/components/MusicCard.tsx"
+  },
+  {
+   "id": "setting.music.musiccard.visualizer",
+   "kind": "setting",
+   "title": "Visualizer",
+   "text": "Small bars beside the title that move with the sound.",
+   "path": [
+    "Settings",
+    "Music",
+    "Mini player",
+    "Visualizer"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "music",
+    "card": "MusicCard",
+    "label": "Visualizer"
+   },
+   "source": "src/components/MusicCard.tsx"
+  },
+  {
+   "id": "setting.music.musiccard.app-name",
+   "kind": "setting",
+   "title": "App name",
+   "text": "Show Spotify, Edge or whichever app is playing, next to the title.",
+   "path": [
+    "Settings",
+    "Music",
+    "Mini player",
+    "App name"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "music",
+    "card": "MusicCard",
+    "label": "App name"
+   },
+   "source": "src/components/MusicCard.tsx"
+  },
+  {
+   "id": "setting.music.musiccard.side-of-the-dock",
+   "kind": "setting",
+   "title": "Side of the Dock",
+   "text": "Where the mini player sits: left or right.",
+   "path": [
+    "Settings",
+    "Music",
+    "Mini player",
+    "Side of the Dock"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "music",
+    "card": "MusicCard",
+    "label": "Side of the Dock"
+   },
+   "source": "src/components/MusicCard.tsx"
+  },
+  {
+   "id": "setting.music.musiccard.volume-per-notch",
+   "kind": "setting",
+   "title": "Volume per notch",
+   "text": "How far one scroll, or one tap of Volume down or up, moves the volume.",
+   "path": [
+    "Settings",
+    "Music",
+    "Mini player",
+    "Volume per notch"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "music",
+    "card": "MusicCard",
+    "label": "Volume per notch"
    },
    "source": "src/components/MusicCard.tsx"
   },
@@ -13718,7 +13794,7 @@
    "id": "doc.music.1",
    "kind": "doc",
    "title": "Lens Music: What works with which app",
-   "text": "Any media-session app Spotify + your own developer app (optional) Apple Music (Store app) --- --- --- --- Title, artist, album, artwork ✓ (what the app shares) ✓ ✓ Play/pause, next, previous ✓ ✓ ✓ Seek, shuffle, repeat when the app enables them ✓ when enabled Synced lyrics (LRCLIB / your .lrc files) ✓ ✓ ✓ Real queue, add to queue — (Windows never shares a queue) ✓ GET/POST /me/player/queue — Playlists in the sidebar — ✓ GET /me/playlists — Like ✓ \"Liked\" in Lens, kept on this PC ✓ also saved in Spotify ( PUT/DELETE /me/library ) ✓ \"Liked\" in Lens \"More by\" artist — ✓ GET /artists/{id}/albums — Right column shows Your songs: \"Played before\" and \"Liked\" (local) Spotify's queue Your songs Apple Music has no public Windows API for Lens to use, so it's \"now playing via Windows\" only; users who want Apple Music itself themed can use Cider (a third-party client with its own themes).",
+   "text": "Any media-session app Spotify + your own developer app (optional) Apple Music (Store app) --- --- --- --- Title, artist, album, artwork ✓ (what the app shares) ✓ ✓ Play/pause, next, previous ✓ ✓ ✓ Seek, shuffle, repeat when the app enables them ✓ when enabled Synced lyrics (LRCLIB / your .lrc files) ✓ ✓ ✓ Real queue, add to queue — (Windows never shares a queue) ✓ GET/POST /me/player/queue — Playlists in the sidebar — ✓ GET /me/playlists — Like ✓ \"Liked\" in Lens, kept on this PC ✓ also saved in Spotify ( PUT/DELETE /me/library ) ✓ \"Liked\" in Lens \"More by\" artist — ✓ GET /artists/{id}/albums — Right column shows \"Played before\" (local) Spotify's queue (\"Playing next\") \"Played before\" Apple Music has no public Windows API for Lens to use, so it's \"now playing via Windows\" only; users who want Apple Music itself themed can use Cider (a third-party client with its own themes).",
    "path": [
     "Docs",
     "Lens Music",
@@ -13786,7 +13862,7 @@
    "id": "doc.music.7",
    "kind": "doc",
    "title": "Lens Music: 2. Now Playing window (tauri.conf.json, capabilities/default.json, main.tsx)",
-   "text": "Add \"nowplaying\" to capabilities/default.json → windows . In main.tsx : Open it with invoke(\"open surface\", { label: \"nowplaying\" }) . Layout (2026-12-04, Campton: \"undraggable with no way to close it… no redundancies, easy to track and find\"). Each thing shows in one place: - Title bar ( TitleBar ): the whole row is the drag area ( data-tauri-drag-region ; double-click maximises), \"Lens Music\", where it's playing from (a pill picker when more than one app plays) and the Lens traffic lights in the person's Window Buttons style and order. It shows in every mode, including \"Nothing is playing\", so the window can always be moved and closed. - Hero : the song, its artists, a \"Synced lyrics\" chip, and the song's own actions as raised buttons: Like (every player; src/music/localLikes.ts keeps up to 500 on this PC, and with a Spotify developer app connected it also saves in Spotify), Add to She",
+   "text": "Add \"nowplaying\" to capabilities/default.json → windows . In main.tsx : Open it with invoke(\"open surface\", { label: \"nowplaying\" }) . Layout (2026-12-04, Campton: \"visual parity… be relentless… our iconography and aesthetic suite\"). Three parts on a near-black window, each list in one place: - No title bar row (2026-12-06, matching the reference exactly): every part starts at the top. TitleBar is a drag strip over the right column with the Lens traffic lights (the person's Window Buttons style and order). In the compact mode, or with the right column hidden, it spans the top and carries the app picker. The Lens Music mark sits at the rail's foot. - Rail (left, Rail ): \"Search your songs\" (filters the stage's list), Your music (Lyrics, Played before, Liked, with counts), Playing in (every app with a media session; pick one to control it) and, with a Spotify developer app connected, Playl",
    "path": [
     "Docs",
     "Lens Music",
@@ -13803,7 +13879,7 @@
    "id": "doc.music.8",
    "kind": "doc",
    "title": "Lens Music: 3. Mini player — Dock (DockSurface.tsx) and Top Bar (TopBarSurface.tsx)",
-   "text": "At rest the pill shows artwork, the scrolling title, the app it plays in, play/pause and next, with the progress along the bottom. Pointed at or focused , the app name crossfades into Previous and Like (the pill keeps its size) and a seek bar appears. Scroll on it to change the volume by 4 points a notch ( set volume cmd ); the level shows in the slot for 1.2 s. The gallery draws the pointed-at state with hover . Read musicConfig once with music.config() and refresh it on lens://music/now or when Settings saves. The existing Top Bar media controls ( win media.rs , topBar.showMediaControls ) can stay as they are; when Lens Music is enabled the Top Bar should hide its old media controls to avoid showing two.",
+   "text": "The pill never changes size, so it can't be clipped by the Dock or Top Bar window. Its slot shows one of four faces: - At rest : artwork, the scrolling title, small visualizer bars that move with the sound ( music glow level , polled every 70 ms only while playing, visible and motion allowed), the app it plays in, play/pause and next, with the progress along the bottom. - Pointed at or focused : Previous, Like, Volume down, a volume meter, Volume up, Mini player settings (the gear) and Hide until the next song. - Settings (the gear): Move to the Top Bar or to the Dock ( music.setConfig({ miniPlayer }) ), which end of the Dock it sits at, Visualizer on or off, the app's name on or off, and All Lens Music settings (opens Settings › Music). - Volume : scroll on the pill, or press − / +, to change the volume by one notch ( set volume cmd ); the level shows for 1.2 s. How it looks (visualizer",
    "path": [
     "Docs",
     "Lens Music",

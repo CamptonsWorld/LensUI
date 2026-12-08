@@ -6,6 +6,7 @@ import { openExternal } from "../ai/open";
 import { DEFAULT_REDIRECTS, RedirectList, useSpotifyConnect } from "../music/spotifyConnect";
 import "../music/music.css";
 import type { LensConfig } from "../types/lens";
+import { saveMiniPrefs, useMiniPrefs } from "../music/miniPrefs";
 import { MusicDiscordRows, MusicEqualizerRows, MusicImmersiveRows, MusicRemoteRows, MusicImmersiveTweaks, MusicLyricExtras, MusicSetup } from "../music/MusicSettingsExtras";
 
 const DEFAULT: MusicConfig = {
@@ -92,6 +93,7 @@ export const MusicCard: React.FC<Props> = ({ config, updateConfig }) => {
     music.setConfig(next).then((c) => c && setCfg({ ...DEFAULT, ...c })).catch((e) => setError(String(e)));
   };
   const off = !cfg.enabled;
+  const mini = useMiniPrefs();
 
   const spotifyConnect = useSpotifyConnect(setSpotify);
   const connecting = spotifyConnect.connecting;
@@ -118,6 +120,26 @@ export const MusicCard: React.FC<Props> = ({ config, updateConfig }) => {
           </button>
         ))}
       </div>
+      <Row label="Visualizer" desc="Small bars beside the title that move with the sound.">
+        <Toggle on={mini.visualizer} label="Visualizer" disabled={off} onChange={(v) => saveMiniPrefs({ visualizer: v })} />
+      </Row>
+      <Row label="App name" desc="Show Spotify, Edge or whichever app is playing, next to the title.">
+        <Toggle on={mini.showSource} label="App name" disabled={off} onChange={(v) => saveMiniPrefs({ showSource: v })} />
+      </Row>
+      <Row label="Side of the Dock" desc="Where the mini player sits: left or right.">
+        <span className="cc-chip-grid lm-set-chips">
+          {(["start", "end"] as const).map((v) => (
+            <button key={v} type="button" disabled={off} className={`cc-chip ${mini.side === v ? "active" : ""}`} onClick={() => saveMiniPrefs({ side: v })}>{v === "start" ? "Left" : "Right"}</button>
+          ))}
+        </span>
+      </Row>
+      <Row label="Volume per notch" desc="How far one scroll, or one tap of Volume down or up, moves the volume.">
+        <span className="cc-chip-grid lm-set-chips">
+          {[2, 4, 5, 10].map((n) => (
+            <button key={n} type="button" disabled={off} className={`cc-chip ${mini.step === n ? "active" : ""}`} onClick={() => saveMiniPrefs({ step: n })}>{n}</button>
+          ))}
+        </span>
+      </Row>
 
       <div className="cc-label lm-settings-head">Dock music pop-out</div>
       <div className="cc-desc">Hover Spotify in the Dock. These work even with Music off.</div>
