@@ -1090,3 +1090,9 @@
 .sh-pagehead .lens-flyout-close.is-inline:hover {
   background: color-mix(in srgb, rgb(var(--lens-ink)) 14%, var(--lens-bg-elevated, #18181b));
 }
+/* One glyph box and one stroke for all three keys, so Close's × doesn't read smaller and bolder. */
+.sh-pagehead .lens-flyout-close.is-inline svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2;
+}
