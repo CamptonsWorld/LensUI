@@ -20,6 +20,9 @@ export interface HudCard {
   show: boolean;
   awake?: boolean;
   cue?: Cue | null;
+  /** A pinch is held and sliding: the volume follows the hand. `level` is the real volume once set. */
+  sliding?: boolean;
+  level?: number | null;
   fired?: { gesture: string; ok: boolean; label: string; note: string | null } | null;
 }
 
@@ -38,6 +41,10 @@ export function hudView(
       line: f.note ?? (f.ok ? "" : "Lens saw the move, but it didn't run."),
       progress: null,
     };
+  }
+  if (card.sliding) {
+    const lv = typeof card.level === "number" ? card.level : null;
+    return { tone: "doing", glyph: "grab", title: lv === null ? "Volume" : `Volume ${lv} %`, line: "Slide up or down. Let go to keep it.", progress: lv === null ? null : lv / 100 };
   }
   const cue = cueLine(card.cue, g);
   if (cue) {
@@ -84,7 +91,7 @@ export const GestureHudSurface: React.FC = () => {
   return (
     <div className="ghud" aria-hidden="true">
       {view && (
-        <div key={`${view.tone}-${view.glyph}-${view.title}`} className={`ghud-card is-${view.tone}`}>
+        <div key={`${view.tone}-${view.glyph}-${view.glyph === "grab" && view.tone === "doing" ? "slide" : view.title}`} className={`ghud-card is-${view.tone}`}>
           <span className="ghud-mark">
             <Ring progress={view.progress} />
             <span className="ghud-glyph">

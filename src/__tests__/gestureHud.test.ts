@@ -24,4 +24,9 @@ describe("gesture card", () => {
     expect(awake?.title).toBe("Lens is awake");
     expect(awake?.line.length).toBeGreaterThan(0);
   });
+
+  test("while a pinch slides, the card shows the real volume", () => {
+    expect(hudView({ show: true, awake: true, sliding: true, level: null }, g)).toMatchObject({ glyph: "grab", title: "Volume", progress: null });
+    expect(hudView({ show: true, awake: true, sliding: true, level: 42 }, g)).toMatchObject({ glyph: "grab", title: "Volume 42 %", progress: 0.42 });
+  });
 });

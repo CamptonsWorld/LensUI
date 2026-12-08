@@ -1169,6 +1169,7 @@ pub fn run() {
             commands::mobile::gestures_points,
             commands::mobile::gestures_hand,
             commands::mobile::gestures_adjust,
+            commands::mobile::gestures_trace,
             commands::mobile::gestures_try_camera,
             commands::mobile::gestures_cameras,
             commands::mobile::gestures_body,

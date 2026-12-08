@@ -8,7 +8,7 @@
 import { useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { Classifier, palmCenter, pose, type Gesture, type Hand } from "./classify";
+import { Classifier, handSize, palmCenter, palmFacing, pinchRatio, pose, type Gesture, type Hand } from "./classify";
 import { quiet } from "../ui/oops";
 import { bestCamera } from "./cameras";
 
@@ -22,12 +22,14 @@ interface WatchPlan {
   practice?: boolean;
   /** The camera's device id; "" or missing for Windows' default. */
   camera?: string;
+  /** The test trace is on (LENS_GESTURE_TRACE=1): send what each check saw to `gestures_trace`. */
+  trace?: boolean;
 }
 
 /** After waking, hints wait this long: someone who knows the moves is already moving. */
 const HINT_AFTER_MS = 600;
-/** Sliding a grab one tenth of a hand-size is one volume step (2 %). */
-const STEP_PER_HAND = 0.1;
+/** Sliding a grab this share of a hand-size is one volume step (2 %). */
+export const STEP_PER_HAND = 0.07;
 
 const LABELS: Record<string, string> = {
   desktop_next: "Next desktop",
@@ -147,6 +149,22 @@ export function GesturesSurface() {
     let bodyMissing = false;
     let lastBody = 0;
 
+    // The test trace (only with LENS_GESTURE_TRACE=1): lines are sent in batches twice a second.
+    let traceLines: string[] = [];
+    let traceAt = 0;
+    const tr = (line: string) => {
+      if (!plan.trace) return;
+      traceLines.push(line);
+      const now = performance.now();
+      if (now - traceAt >= 500 || traceLines.length > 200) {
+        traceAt = now;
+        const lines = traceLines;
+        traceLines = [];
+        invoke("gestures_trace", { lines }).catch(quiet);
+      }
+    };
+    const f2 = (n: number) => n.toFixed(2);
+
     // The cue last sent (a move under way or missed), so it's sent only when it changes.
     let cueKey = "";
     const cueNow = () => (plan.games || practice ? null : clf.cue);
@@ -162,7 +180,7 @@ export function GesturesSurface() {
       const recent = lastFired && performance.now() - lastFired.at < FIRED_SHOW_MS ? lastFired : null;
       const cue = cueNow();
       const show = !!stream && !plan.games && !practice && (clf.awake || !!cue || !!recent);
-      const card = show ? { show, awake: clf.awake, cue, fired: recent ? { gesture: recent.gesture, ok: recent.ok, label: recent.label, note: recent.note } : null } : { show: false };
+      const card = show ? { show, awake: clf.awake, cue, sliding: clf.drag.active, level: clf.drag.active ? level : null, fired: recent ? { gesture: recent.gesture, ok: recent.ok, label: recent.label, note: recent.note } : null } : { show: false };
       // Progress in tenths, so a hold sends ten updates, not thirty a second.
       const key = JSON.stringify(card, (k, v) => (k === "progress" && typeof v === "number" ? Math.round(v * 10) : v));
       if (key === hudKey) return;
@@ -267,6 +285,7 @@ export function GesturesSurface() {
       }
       stream = got;
       using = picked;
+      tr(`CAMERA open "${got.getVideoTracks()[0]?.label ?? "?"}" ${JSON.stringify(got.getVideoTracks()[0]?.getSettings() ?? {})}`);
       starting = false;
       retryAt = 0;
       note = null;
@@ -429,6 +448,14 @@ export function GesturesSurface() {
       }
       const was = clf.awake;
       const got: Gesture[] = clf.push(now, hand);
+      if (plan.trace) {
+        const c = hand ? palmCenter(hand) : null;
+        tr(
+          hand && c
+            ? `C t=${Math.round(now)} rate=${rate} cost=${Math.round(cost)} hand=1 pose=${clf.pose} face=${palmFacing(hand) ? 1 : 0} pr=${f2(pinchRatio(hand))} size=${f2(handSize(hand))} x=${f2(c[0])} y=${f2(c[1])} awake=${clf.awake ? 1 : 0} cue=${JSON.stringify(clf.cue)} drag=${clf.drag.active ? f2(clf.drag.dy) : "-"}${got.length ? " GOT=" + got.join(",") : ""}`
+            : `C t=${Math.round(now)} rate=${rate} cost=${Math.round(cost)} hand=0 awake=${clf.awake ? 1 : 0}${got.length ? " GOT=" + got.join(",") : ""}`,
+        );
+      }
       const cue = cueNow();
       const key = cue ? JSON.stringify(cue, (k, v) => (k === "progress" ? Math.round(v * 10) : v)) : "";
       if (clf.awake !== was) {
@@ -448,7 +475,7 @@ export function GesturesSurface() {
         state();
       }
       // A grab in progress: the volume follows the hand, a step at a time.
-      if (clf.drag.active && !plan.games && !practice) {
+      if (clf.drag.active && !plan.games) {
         const steps = Math.trunc(clf.drag.dy / STEP_PER_HAND);
         const delta = steps - sentSteps;
         if (delta !== 0) {
@@ -458,9 +485,10 @@ export function GesturesSurface() {
               if (typeof v === "number" && clf.drag.active) {
                 level = v;
                 state("Volume");
+                hud();
               }
             })
-            .catch(quiet);
+            .catch((e) => tr(`ADJUST error ${String(e)}`));
         }
       }
       if (plan.games || practice) {
@@ -476,7 +504,7 @@ export function GesturesSurface() {
       if (g === "grab" || g === "release") {
         sentSteps = 0;
         level = null;
-        if (g === "grab" && !plan.games && !practice) state("Volume");
+        if (g === "grab" && !plan.games) state("Volume");
         else state();
         return;
       }
@@ -495,7 +523,9 @@ export function GesturesSurface() {
       };
       try {
         fired = await invoke<{ action: string; ok: boolean; note: string | null } | null>("gestures_fire", { gesture: g });
-      } catch {
+        tr(`FIRED ${g} ${JSON.stringify(fired)}`);
+      } catch (e) {
+        tr(`FIRE error ${g} ${String(e)}`);
         said(`Couldn't run ${g.replace("_", " ")}`, false, null);
         return;
       }

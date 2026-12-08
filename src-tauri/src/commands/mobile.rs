@@ -180,6 +180,8 @@ pub(crate) struct WatchPlan {
     /// The camera's device id ("" for Windows' default): the one being tried in the setup, or the
     /// saved one.
     pub camera: String,
+    /// The test trace is on (`LENS_GESTURE_TRACE=1`): the window sends what it sees to `gestures_trace`.
+    pub trace: bool,
 }
 
 /// Practice only counts while the window that asked for it is on screen. Settings can be hidden
@@ -204,7 +206,7 @@ fn plan(app: &AppHandle) -> WatchPlan {
     let media = g.enabled && g.when == "media" && !games && crate::win_media::get_media_now_playing().is_playing;
     let watch = CAMERA_ANSWERED.load(Ordering::SeqCst) && crate::gestures::should_watch(&g, media, arcade, crate::gestures::locked_now(), practice);
     let trying = if practice { CAMERA_TRY.lock().unwrap_or_else(|e| e.into_inner()).clone() } else { None };
-    WatchPlan { watch, games, sensitivity: g.sensitivity, hints: g.hints, practice, camera: trying.unwrap_or(g.camera) }
+    WatchPlan { watch, games, sensitivity: g.sensitivity, hints: g.hints, practice, camera: trying.unwrap_or(g.camera), trace: crate::gestures::trace_path().is_some() }
 }
 
 /// Whether the camera may be on now (the gestures window asks every couple of seconds, and Lens
@@ -339,9 +341,19 @@ pub(crate) fn gestures_fire(app: AppHandle, state: State<AppState>, gesture: Str
         return None;
     }
     let g = cfg(&state).gestures;
-    let action = crate::gestures::action_for(&g, &gesture)?;
+    let Some(action) = crate::gestures::action_for(&g, &gesture) else {
+        crate::gestures::trace(&[format!("FIRE {gesture} -> none (off or unmapped)")]);
+        return None;
+    };
     let note = run_gesture_action(&app, action).err();
+    crate::gestures::trace(&[format!("FIRE {gesture} -> {action} ok={} note={:?}", note.is_none(), note)]);
     Some(Fired { action: action.to_string(), ok: note.is_none(), note })
+}
+
+/// Lines from the gestures window for the test trace (ignored unless `LENS_GESTURE_TRACE=1`).
+#[tauri::command]
+pub(crate) fn gestures_trace(lines: Vec<String>) {
+    crate::gestures::trace(&lines);
 }
 
 /// Runs a gesture's action without waiting on any page: each one goes straight to Windows or to
@@ -368,6 +380,10 @@ fn run_gesture_action(app: &AppHandle, action: &str) -> Result<(), String> {
                 }
             }
             mobile::lens_action(app, action);
+        }
+        "play_pause" | "next_track" | "prev_track" if !crate::win_media::get_media_now_playing().has_session => {
+            // No player Windows knows about: the media key would go nowhere, so say so.
+            return Err("Nothing is playing. Start music or a video first.".to_string());
         }
         other => run_simple_action(app, other),
     }
@@ -402,13 +418,23 @@ fn run_simple_action(app: &AppHandle, action: &str) {
 #[tauri::command]
 pub(crate) async fn gestures_adjust(app: AppHandle, steps: i32) -> Option<u32> {
     let g = cfg(&app.state::<AppState>()).gestures;
-    if !g.enabled || g.off.iter().any(|o| o == "pinch") || arcade_open(&app) || practice_on() {
+    // In the setup and Practice the volume really moves too: it's safe, visible and easy to undo,
+    // and it's the one move whose result you can't judge from a tick.
+    let practice = practice_on();
+    if arcade_open(&app) || (!practice && (!g.enabled || g.off.iter().any(|o| o == "pinch"))) {
+        crate::gestures::trace(&[format!("ADJUST steps={steps} -> refused (enabled={} practice={practice})", g.enabled)]);
         return None;
     }
+    // One at a time: two steps read at once would both start from the same level.
+    static ONE: tauri::async_runtime::Mutex<()> = tauri::async_runtime::Mutex::const_new(());
+    let _one = ONE.lock().await;
     let (now, _) = crate::commands::system::get_volume_cmd().await;
     let level = crate::gestures::adjust_level(now, steps);
-    crate::commands::system::set_volume_cmd(level).await.ok()?;
-    Some(level)
+    let res = crate::commands::system::set_volume_cmd(level).await;
+    let (after, _) = crate::commands::system::get_volume_cmd().await;
+    crate::gestures::trace(&[format!("ADJUST steps={steps} from={now} to={level} read_back={after} err={:?}", res.as_ref().err())]);
+    res.ok()?;
+    Some(after)
 }
 
 /// Hand points for the practice view (only while it's open; never stored).

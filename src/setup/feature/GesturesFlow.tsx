@@ -147,6 +147,9 @@ export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClos
     setLevel(drag.active ? slideLevel(drag.dy) : null);
   }, (b) => figure.current?.setBody(b));
 
+  // While you slide, the bar shows the real volume once Lens has set it (it really changes here).
+  const shownLevel = level === null ? null : typeof cam.level === "number" ? cam.level : level;
+
   // A move page whose moves have all ticked moves on by itself after a moment.
   const pageMoves = PAGE_MOVES[page];
   const pageDone = !!pageMoves && pageMoves.every((m) => done.has(m));
@@ -203,10 +206,10 @@ export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClos
         <span className={`fsu-dot ${cam.watching ? "is-on" : ""}`} aria-hidden />
         {cameraLine}
       </div>
-      {level !== null && (
-        <div className="fsu-level" role="meter" aria-label="Volume, as you slide" aria-valuemin={0} aria-valuemax={100} aria-valuenow={level}>
-          <span style={fillStyle(level / 100)} />
-          <b>{level} %</b>
+      {shownLevel !== null && (
+        <div className="fsu-level" role="meter" aria-label="Volume, as you slide" aria-valuemin={0} aria-valuemax={100} aria-valuenow={shownLevel}>
+          <span style={fillStyle(shownLevel / 100)} />
+          <b>{shownLevel} %</b>
         </div>
       )}
     </div>

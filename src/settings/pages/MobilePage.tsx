@@ -276,7 +276,7 @@ export const MobilePage: React.FC<PageProps> = ({ section, config, updateConfig 
             <Toggle label="Show hints in the Top Bar" checked={g.hints ?? true} onChange={(v) => setGestures({ hints: v })} />
           </Row>
         {gs.note && <StateNote kind="error">{gs.note}</StateNote>}
-        <Practice enabled={g.enabled} sensitivity={g.sensitivity} rate={gs.rate} cost={gs.cost} />
+        <Practice enabled={g.enabled} sensitivity={g.sensitivity} rate={gs.rate} cost={gs.cost} level={gs.level} />
       </Section>
 
       <Section id="arcade" title="Lens Arcade" summary="Star Catcher, Paddle Duel, Lens Says" forceOpen={section === "arcade"}>
@@ -318,7 +318,7 @@ const SEEN: Record<string, string> = {
 const POSE: Record<string, string> = { palm: "Open palm", fist: "Fist", point: "Pointing up", pinch: "Pinch", other: "In view" };
 
 /** Practice: your hand's skeleton (never the video) and what Lens recognises, live. */
-const Practice: React.FC<{ enabled: boolean; sensitivity: number; rate?: number | null; cost?: number | null }> = ({ enabled, sensitivity, rate, cost }) => {
+const Practice: React.FC<{ enabled: boolean; sensitivity: number; rate?: number | null; cost?: number | null; level?: number | null }> = ({ enabled, sensitivity, rate, cost, level }) => {
   const [on, setOn] = useState(false);
   const [seen, setSeen] = useState<string>("");
   const [pose, setPose] = useState<string>("");
@@ -365,7 +365,7 @@ const Practice: React.FC<{ enabled: boolean; sensitivity: number; rate?: number 
       <div className="lmob-practice-head">
         <div>
           <b>Practice</b>
-          <span>Shows you as a stick figure while this is open, never your picture. Moves don't do anything here, so try them freely.</span>
+          <span>Shows you as a stick figure while this is open, never your picture. Moves don't do anything here, so try them freely. Pinch, hold and slide really changes the volume.</span>
         </div>
         <button type="button" data-weight="medium" className="cc-btn" disabled={!enabled} onClick={() => setOn((v) => !v)}>
           {on ? "Stop practice" : "Start practice"}
@@ -378,7 +378,7 @@ const Practice: React.FC<{ enabled: boolean; sensitivity: number; rate?: number 
             <span>Hand</span>
             <b>{pose || "Not in view"}</b>
             <span>Last gesture</span>
-            <b>{slide || seen || "None yet"}</b>
+            <b>{slide ? (typeof level === "number" ? `Volume ${level} %` : slide) : seen || "None yet"}</b>
             {rateLine(rate) && <span className="lmob-practice-rate">{rateLine(rate)}</span>}
             {!!cost && <span className="lmob-practice-rate">Each check takes {cost} ms.</span>}
           </div>

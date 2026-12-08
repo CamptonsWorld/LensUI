@@ -56,6 +56,15 @@ describe("the wake clutch", () => {
     for (let t = 0; t < 1500; t += 66) f.push([t, synthHand("palm", 0.5 + 0.08 * Math.sin(t / 80), 0.5)]);
     expect(run(c, f)).toEqual([]);
   });
+  test("stays awake while the hand is in view, then sleeps 4 s after it leaves", () => {
+    const c = woken();
+    // A relaxed hand resting in view for 8 s between moves.
+    expect(run(c, still("other", 800, 8800))).not.toContain("sleep");
+    expect(c.awake).toBe(true);
+    const empty: [number, null][] = [];
+    for (let t = 8900; t < 13000; t += 66) empty.push([t, null]);
+    expect(run(c, empty)).toContain("sleep");
+  });
   test("sleeps again after 4 s", () => {
     const c = woken();
     const empty: [number, null][] = [];

@@ -124,6 +124,37 @@ pub fn adjust_level(current: u32, steps: i32) -> u32 {
     (current.min(100) as i32 + steps * 2).clamp(0, 100) as u32
 }
 
+/// A trace of what the gestures window sees and does, for tuning moves on a real desk: only when
+/// Lens was started with `LENS_GESTURE_TRACE=1` (never in a normal run). One line per check and
+/// per event, appended to `gesture-trace.log` next to the exe. Hand points as numbers only; no
+/// picture is ever written.
+pub fn trace_path() -> Option<&'static std::path::Path> {
+    static PATH: std::sync::OnceLock<Option<std::path::PathBuf>> = std::sync::OnceLock::new();
+    PATH.get_or_init(|| {
+        if std::env::var("LENS_GESTURE_TRACE").ok().as_deref() != Some("1") {
+            return None;
+        }
+        let exe = std::env::current_exe().ok()?;
+        Some(exe.parent()?.join("gesture-trace.log"))
+    })
+    .as_deref()
+}
+
+/// Appends lines to the trace (does nothing unless tracing is on).
+pub fn trace(lines: &[String]) {
+    use std::io::Write;
+    let Some(path) = trace_path() else { return };
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+        let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+        for l in lines.iter().take(400) {
+            let l: String = l.chars().take(600).collect();
+            let _ = writeln!(f, "{ms} {l}");
+        }
+    }
+}
+
 /// Whether the camera may be on right now. Practice (Settings or the gestures setup open and on
 /// screen) may use the camera before gestures are switched on; nothing runs from it there. Never
 /// while the PC is locked.

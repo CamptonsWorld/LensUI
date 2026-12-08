@@ -3,8 +3,8 @@
 // (src/__tests__/gestures.test.ts). docs/GESTURES.md has the reasoning; in short:
 //
 // * Nothing happens until you WAKE Lens with an open palm held still for 0.6 s (the "clutch",
-//   so scratching your nose or reaching for a cup never does anything). It sleeps again after
-//   4 s without a gesture.
+//   so scratching your nose or reaching for a cup never does anything). It stays awake while
+//   your hand is in view, and sleeps 4 s after it leaves (or 4 s after the last move).
 // * Swipes need a fast, mostly straight move of a fifth of the frame; pinches must close AND
 //   open again; point and fist must be held. Thresholds have hysteresis, and every action is
 //   followed by a cooldown, so one move never fires twice. The hand coming back after a swipe
@@ -43,6 +43,8 @@ export type Cue =
   | { kind: "holding"; gesture: "point" | "fist"; progress: number }
   | { kind: "pinching" }
   | { kind: "missed"; why: "asleep" | "short" };
+/** Lens sleeps this long after the last move, or after the hand leaves view. */
+export const AWAKE_MS = 4000;
 /** A missed move stays on show this long. */
 const MISS_SHOW_MS = 1600;
 
@@ -225,7 +227,7 @@ export class Classifier {
     this.grabDy = 0;
     this.track = [];
     this.cooldownUntil = t + 700;
-    this.awakeUntil = t + 4000;
+    this.awakeUntil = t + AWAKE_MS;
     out.push("release");
   }
 
@@ -256,6 +258,8 @@ export class Classifier {
     }
     const p = pose(hand, this.pinched);
     this.lastPose = p;
+    // Awake, a hand in view keeps Lens awake: people pause between moves longer than 4 s.
+    if (this.awake) this.awakeUntil = Math.max(this.awakeUntil, t + AWAKE_MS);
     if (this.handSince < 0) this.handSince = t;
     const [cx, cy] = palmCenter(hand);
     // Wake: an open palm, held still.
@@ -287,7 +291,7 @@ export class Classifier {
         }
         if (t - this.palmSince >= 600 && t >= this.cooldownUntil) {
           this.awake = true;
-          this.awakeUntil = t + 4000;
+          this.awakeUntil = t + AWAKE_MS;
           this.track = [];
           this.asleepTrack = [];
           this.miss = null;
@@ -311,7 +315,7 @@ export class Classifier {
       this.miss = null;
       this.swipePeak = 0;
       this.cooldownUntil = t + 700;
-      this.awakeUntil = t + 4000;
+      this.awakeUntil = t + AWAKE_MS;
       this.track = [];
       this.holdSince = -1;
     };
@@ -320,7 +324,7 @@ export class Classifier {
       if (p === "pinch") {
         this.pinchSeenAt = t;
         this.grabDy = (this.grabFromY - cy) / this.grabSize;
-        this.awakeUntil = t + 4000;
+        this.awakeUntil = t + AWAKE_MS;
       } else if (t - this.pinchSeenAt > GRAB_DROPOUT_MS) {
         this.endGrab(t, out);
       }
@@ -340,7 +344,7 @@ export class Classifier {
         this.grabDy = 0;
         this.pinchSeenAt = t;
         this.holdSince = -1;
-        this.awakeUntil = t + 4000;
+        this.awakeUntil = t + AWAKE_MS;
         out.push("grab");
       }
       return out;
