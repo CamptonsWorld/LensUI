@@ -899,17 +899,22 @@ pub fn revert_dwm_theme() {
     {
         use windows::Win32::Foundation::{COLORREF, HWND};
         use windows::Win32::UI::WindowsAndMessaging::{
-            GetWindowLongW, IsWindow, SetLayeredWindowAttributes, SetWindowLongW, GWL_EXSTYLE,
-            LWA_ALPHA, WS_EX_LAYERED,
+            GetWindowLongW, IsHungAppWindow, IsWindow, SetLayeredWindowAttributes, SetWindowLongW,
+            GWL_EXSTYLE, LWA_ALPHA, WS_EX_LAYERED,
         };
         if let Ok(mut set) = layered_set().lock() {
             for raw in set.drain() {
                 let hwnd = HWND(raw as *mut _);
                 unsafe {
                     if IsWindow(hwnd).as_bool() {
+                        // Solid again with a call that sends the app nothing. The style change
+                        // waits on the app, so a frozen one keeps the (now invisible) layered
+                        // flag and cannot hold up Quit, as in `release_tracked_now`.
                         let _ = SetLayeredWindowAttributes(hwnd, COLORREF(0), 255, LWA_ALPHA);
-                        let ex = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
-                        SetWindowLongW(hwnd, GWL_EXSTYLE, (ex & !WS_EX_LAYERED.0) as i32);
+                        if !IsHungAppWindow(hwnd).as_bool() {
+                            let ex = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
+                            SetWindowLongW(hwnd, GWL_EXSTYLE, (ex & !WS_EX_LAYERED.0) as i32);
+                        }
                     }
                 }
             }

@@ -630,7 +630,7 @@ pub fn window_action(hwnd_raw: isize, action: &str) {
     use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
     use windows::Win32::UI::WindowsAndMessaging::{
         GetWindowLongW, IsZoomed, PostMessageW, SetWindowPos, GWL_EXSTYLE, HWND_NOTOPMOST,
-        HWND_TOPMOST, SC_CLOSE, SC_MAXIMIZE, SC_MINIMIZE, SC_RESTORE, SWP_NOMOVE, SWP_NOSIZE,
+        HWND_TOPMOST, SC_CLOSE, SC_MAXIMIZE, SC_MINIMIZE, SC_RESTORE, SWP_ASYNCWINDOWPOS, SWP_NOMOVE, SWP_NOSIZE,
         WM_SYSCOMMAND, WS_EX_TOPMOST,
     };
     unsafe {
@@ -645,7 +645,8 @@ pub fn window_action(hwnd_raw: isize, action: &str) {
                 0,
                 0,
                 0,
-                SWP_NOMOVE | SWP_NOSIZE,
+                // Queued to the app that owns the window, so a frozen app cannot hold Lens up.
+                SWP_NOMOVE | SWP_NOSIZE | SWP_ASYNCWINDOWPOS,
             );
             return;
         }

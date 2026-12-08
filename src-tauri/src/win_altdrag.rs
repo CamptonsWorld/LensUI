@@ -316,7 +316,7 @@ mod rt {
     };
     use windows::Win32::UI::WindowsAndMessaging::{
         GetAncestor, GetClassNameW, GetWindowLongW, GetWindowRect, GetWindowThreadProcessId,
-        IsWindowVisible, IsZoomed, SetForegroundWindow, SetWindowPos, ShowWindow, WindowFromPoint,
+        IsHungAppWindow, IsWindowVisible, IsZoomed, SetForegroundWindow, SetWindowPos, ShowWindow, WindowFromPoint,
         GA_ROOT, GWL_EXSTYLE, GWL_STYLE, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOSIZE,
         SWP_NOZORDER, SW_RESTORE, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_RBUTTONDOWN,
         WM_RBUTTONUP, WS_CHILD, WS_EX_NOACTIVATE, WS_THICKFRAME,
@@ -503,6 +503,12 @@ mod rt {
         if !ok || crate::win_hotcorners::user_is_busy() {
             return false;
         }
+        // This runs inside the mouse hook. Restoring and raising a window wait on the app that
+        // owns it, so an app that has stopped answering is left alone and the click goes through
+        // (docs/SAFETY_STANDARDS.md S3).
+        if IsHungAppWindow(h).as_bool() {
+            return false;
+        }
         let Some(mut start) = rect_of(h) else { return false };
         if is_fullscreen(h, start) {
             return false;
@@ -516,7 +522,7 @@ mod rt {
             let Some(normal) = rect_of(h) else { return false };
             let (x, y) = restored_under_pointer(start, normal.w, (pt.x, pt.y));
             start = WinRect { x, y, ..normal };
-            let _ = SetWindowPos(h, HWND::default(), x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+            let _ = SetWindowPos(h, HWND::default(), x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
         }
         if resize && GetWindowLongW(h, GWL_STYLE) as u32 & WS_THICKFRAME.0 == 0 {
             // Fixed-size dialogs cannot be resized; let the click through.
