@@ -8,7 +8,7 @@ import { TrafficLights } from "../components/TrafficLights";
 import { invoke } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
 import {
-  ArrowDownUp, ChevronDown, Copy, Disc3, Ellipsis, Expand, History, Heart, Languages, ListMusic, Maximize2, MessageSquareQuote, Minimize2, Moon, Mic2,
+  ArrowDownUp, ChevronDown, Copy, Disc3, Ellipsis, Expand, History, Heart, Languages, ListMusic, Maximize2, MessageSquareQuote, Minimize2, Moon, Mic2, Music2,
   PanelLeft, Pause, Play, Plus, Repeat, Repeat1, Search, Settings, Shuffle, SkipBack, SkipForward, Speaker, Volume2,
 } from "lucide-react";
 import { ProposalApproval } from "../approval/LocalApproval";
@@ -19,7 +19,7 @@ import { useScopedAccent } from "../themes/useScopedAccent";
 import { useLyricTranslation } from "./useTranslation";
 import { music, useNowPlaying, type LyricsResult, type MusicConfig, type Played, type PlaylistItem, type Queue } from "./api";
 import {
-  currentLine, endTimeLabel, formatTime, heroGradient, initials, connectError, lineOpacity, lineState, queueRemaining, sourceCaps,
+  currentLine, endTimeLabel, formatTime, heroGradient, initials, connectError, lineOpacity, lineState, queueRemaining, sourceCaps, coverFor, playedSongs,
   splitArtists, splitTitle, hexToRgb, luminance, pickVivid, type NowPlaying as NP, type RGB,
 } from "./model";
 import { placeholderArt, samplePalette } from "./art";
@@ -30,6 +30,10 @@ import "./music.css";
 import { oops, quiet } from "../ui/oops";
 
 export type NowPlayingMode = "compact" | "expanded" | "fullscreen";
+
+/** The side columns' starting widths (music.css's refine round; drag their edges to change). */
+const RAIL_W = 196;
+const QUEUE_W = 300;
 
 /** The field Immersive's accent sits on: paper on light themes, near-black on dark. */
 const IMM_FIELD_LIGHT = ["#f3f3f5", "#e4e4e8"];
@@ -248,11 +252,11 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
   // strength, so they are contrast-checked on the hero like the rest of Lens's controls.
   const accentVars = useScopedAccent(tintLook(tint, heroBgs, "dark"), tintInk(tint));
   // The library and the queue can be sized by dragging their edges (kept on this PC).
-  const [sideW, sideGrip] = usePaneWidth("music-rail", 152, { min: 128, max: 300 });
-    const queueDefault = 259;
-  const [queueW, queueGrip] = usePaneWidth("music-queue", queueDefault, { min: 220, max: 460 });
+  const [sideW, sideGrip] = usePaneWidth("music-rail", RAIL_W, { min: 160, max: 320 });
+  const queueDefault = QUEUE_W;
+  const [queueW, queueGrip] = usePaneWidth("music-queue", queueDefault, { min: 260, max: 480 });
   const rootStyle = {
-    ...(sideW !== 152 ? { ["--lm-side-w" as string]: `${sideW}px` } : {}),
+    ...(sideW !== RAIL_W ? { ["--lm-side-w" as string]: `${sideW}px` } : {}),
     ...(queueW !== queueDefault ? { ["--lm-queue-w" as string]: `${queueW}px` } : {}),
     ["--lm-hero" as string]: hero,
     ["--lens-accent" as string]: tint.accent,
@@ -374,7 +378,7 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
       <div className="lm-backdrop" aria-hidden><img className="lm-backdrop-art" src={art} alt="" /></div>
 
       {mode !== "compact" && (
-        <Rail now={now} view={view} onView={pickView} query={query} onQuery={search} likes={likes.length} plays={(history ?? []).filter((h, i) => !(i === 0 && h.title === now.title)).length}
+        <Rail now={now} view={view} onView={pickView} query={query} onQuery={search} likes={likes.length} plays={playedSongs(history, now.title).length}
           playlists={caps.library ? playlists : []} />
       )}
       {mode !== "compact" && showRail && <PaneGrip {...sideGrip} label="Sidebar width" className="lm-grip-side" />}
@@ -557,9 +561,10 @@ const SongList: React.FC<{ kind: "history" | "liked"; now: NP; history: Played[]
   const [sort, setSort] = useState<"recent" | "az">("recent");
   const [open, setOpen] = useState<string | null>(null);
   const liked = useLikes();
-  const rows: { key: string; title: string; artist: string; source: string; at: number; dur: number }[] = kind === "history"
-    ? (history ?? []).filter((h, i) => !(i === 0 && h.title === now.title)).map((h) => ({ key: `${h.title}-${h.atMs}`, title: h.title, artist: h.artist, source: h.sourceLabel, at: h.atMs, dur: h.durationMs }))
-    : likes.map((h) => ({ key: `${h.title}-${h.at}`, title: h.title, artist: h.artist, source: h.source, at: h.at, dur: 0 }));
+  const known = history ?? [];
+  const rows: { key: string; title: string; artist: string; source: string; at: number; dur: number; art: string | null }[] = kind === "history"
+    ? playedSongs(history, now.title).map((h) => ({ key: `${h.title}-${h.atMs}`, title: h.title, artist: h.artist, source: h.sourceLabel, at: h.atMs, dur: h.durationMs, art: coverFor(h.title, h.artist, known, h.art) }))
+    : likes.map((h) => ({ key: `${h.title}-${h.at}`, title: h.title, artist: h.artist, source: h.source, at: h.at, dur: 0, art: coverFor(h.title, h.artist, known) }));
   const found = q ? rows.filter((r) => `${r.title} ${r.artist}`.toLowerCase().includes(q)) : rows;
   const shown = sort === "az" ? [...found].sort((x, y) => x.title.localeCompare(y.title)) : found;
   const focusSearch = () => document.querySelector<HTMLInputElement>(".lm-search input")?.focus();
@@ -577,8 +582,8 @@ const SongList: React.FC<{ kind: "history" | "liked"; now: NP; history: Played[]
           const isLike = kind === "liked" || isLiked(liked, r.title, r.artist);
           return (
             <div key={r.key} role="listitem" className="lm-row">
-              <span className="lm-row-dot" aria-hidden />
               <span className="lm-row-i lm-mono">{i + 1}</span>
+              <Cover src={r.art} className="lm-row-art" />
               <span className="lm-row-title">{r.title}{isLike && <Heart size={12} fill="currentColor" className="lm-row-heart" aria-label="Liked" />}</span>
               <span className="lm-row-artist">{r.artist}</span>
               <span className="lm-row-meta"><b>{r.source}</b><span>{agoLabel(r.at)}</span></span>
@@ -604,6 +609,10 @@ const SongList: React.FC<{ kind: "history" | "liked"; now: NP; history: Played[]
     </section>
   );
 };
+
+/** A song's cover, or a quiet note tile when Lens never saw one (no made-up colours). */
+const Cover: React.FC<{ src: string | null | undefined; className: string }> = ({ src, className }) =>
+  src ? <img className={className} src={src} alt="" loading="lazy" /> : <span className={`${className} lm-cover-none`} aria-hidden><Music2 size={14} /></span>;
 
 /** "5 min ago", "2 h ago", "3 days ago". */
 function agoLabel(at: number): string {
@@ -769,14 +778,15 @@ const QueuePanel: React.FC<{
   const items = connected && queue ? queue.items : [];
   const total = connected ? queueRemaining(remainingTrack, items) : remainingTrack;
   const sleepLabel = now.sleepEndOfTrack ? "Pauses at the end of this song" : now.sleepAtMs ? `Pauses at ${new Date(now.sleepAtMs).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "";
-  const recents = (history ?? []).filter((h, i) => !(i === 0 && h.title === now.title)).slice(0, 12);
+  const recents = playedSongs(history, now.title).slice(0, 12);
+  const known = history ?? [];
   // Liked replaces Played before here only when there is something liked to show.
   const showLiked = !connected && !!likes && likes.length > 0;
   const rows = showLiked
-    ? likes!.slice(0, 12).map((h) => ({ key: `${h.title}-${h.at}`, art: placeholderArt(h.title + h.artist, 96), title: h.title, sub: [h.artist, h.source].filter(Boolean).join(" – "), explicit: false }))
+    ? likes!.slice(0, 12).map((h) => ({ key: `${h.title}-${h.at}`, art: coverFor(h.title, h.artist, known), title: h.title, sub: [h.artist, h.source].filter(Boolean).join(" – "), explicit: false }))
     : connected
-    ? items.map((t, i) => ({ key: `${t.uri}-${i}`, art: t.image || placeholderArt(t.uri, 96), title: t.title, sub: [t.artists, t.album].filter(Boolean).join(" – "), explicit: t.explicit }))
-    : recents.map((h) => ({ key: `${h.title}-${h.atMs}`, art: placeholderArt(h.title + h.artist, 96), title: h.title, sub: [h.artist, h.album || h.sourceLabel].filter(Boolean).join(" – "), explicit: false }));
+    ? items.map((t, i) => ({ key: `${t.uri}-${i}`, art: t.image || coverFor(t.title, t.artists, known), title: t.title, sub: [t.artists, t.album].filter(Boolean).join(" – "), explicit: t.explicit }))
+    : recents.map((h) => ({ key: `${h.title}-${h.atMs}`, art: coverFor(h.title, h.artist, known, h.art), title: h.title, sub: [h.artist, h.album || h.sourceLabel].filter(Boolean).join(" – "), explicit: false }));
   return (
     <aside className="lm-queue" aria-label={connected ? "Playing next" : "Played before"}>
       <div className="lm-q-pills">
@@ -785,9 +795,8 @@ const QueuePanel: React.FC<{
           <button type="button" data-weight="medium" className="lm-tool" aria-label={now.repeat === "track" ? "Repeat: this song" : now.repeat === "list" ? "Repeat: all" : "Repeat: off"} aria-pressed={(now.repeat ?? "none") !== "none"} disabled={!now.controls.repeat}
             onClick={() => music.control("repeat", (now.repeat ?? "none") === "none" ? 2 : now.repeat === "list" ? 1 : 0)}>{now.repeat === "track" ? <Repeat1 size={15} /> : <Repeat size={15} />}</button>
         </span>
-        <span className="lm-count-pill">{rows.length} {rows.length === 1 ? "song" : "songs"}</span>
       </div>
-      <div className="lm-q-head"><span className="lm-q-title">Now playing</span>{recents.length > 0 && <span className="lm-q-count"><History size={12} aria-hidden /> {recents.length}</span>}</div>
+      <div className="lm-q-head"><span className="lm-q-title">Now playing</span></div>
       <div className="lm-q-row is-now">
         <img className="lm-q-art" src={art} alt="" />
         <span className="lm-q-text">
@@ -799,14 +808,13 @@ const QueuePanel: React.FC<{
 
       <div className="lm-q-head is-next">
         <span className="lm-q-title">{connected ? "Playing next" : showLiked ? "Liked" : "Played before"}</span>
-        <span className="lm-q-count">{connected ? `${items.length} from Spotify` : showLiked ? `${likes!.length} liked` : `${recents.length} on this PC`}</span>
+        <span className="lm-q-count">{connected ? `${items.length} from Spotify` : showLiked ? `${likes!.length} on this PC` : `${recents.length} on this PC`}</span>
       </div>
-      <div className="lm-q-from">{connected ? "From Spotify" : showLiked ? "Kept on this PC" : `Before ${now.title}`}</div>
       <div className="lm-q-list">
         {rows.map((r, i) => (
           <div key={r.key} className="lm-q-row">
             <span className="lm-q-i lm-mono">{i + 1}</span>
-            <img className="lm-q-art" src={r.art} alt="" />
+            <Cover src={r.art} className="lm-q-art" />
             <span className="lm-q-text">
               <span className="lm-q-name">{r.title}{r.explicit && <span className="lm-explicit" aria-label="Explicit">E</span>}</span>
               <span className="lm-q-sub">{r.sub}</span>

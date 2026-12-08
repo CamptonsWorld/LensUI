@@ -319,6 +319,9 @@ fn rebuild(w: &mut Watcher, tx: &Sender<Msg>) {
     let changed_track = next.track_key != w.current.track_key;
     if changed_track && next.has_session && !next.title.is_empty() {
         on_new_track(w, &next);
+    } else if !changed_track && next.artwork.is_some() && w.current.artwork.is_none() {
+        // The cover often arrives a moment after the song: keep it for Played before too.
+        remember_art(w, &next);
     }
     if next != w.current {
         w.current = next;
@@ -465,9 +468,23 @@ fn apply_control(s: &Session, action: &str, value: Option<f64>) -> bool {
     r.and_then(|op| op.get()).unwrap_or(false)
 }
 
+/// Gives the newest history entry its cover when it came in after the song started.
+fn remember_art(w: &mut Watcher, n: &NowPlaying) {
+    let (Some(art), Some(list)) = (n.artwork.as_deref(), w.history.as_mut()) else { return };
+    let Some(first) = list.first_mut() else { return };
+    if first.art.is_some() || first.title != n.title || first.artist != n.artist || first.source_label != n.source_label {
+        return;
+    }
+    first.art = super::history::save_art(&n.track_key, art);
+    if first.art.is_some() {
+        super::history::save(list);
+    }
+}
+
 fn on_new_track(w: &mut Watcher, n: &NowPlaying) {
     let cfg = config();
-    if cfg.history {
+    // Only music goes in Played before: browser videos and clips are left out (history::is_music).
+    if cfg.history && super::history::is_music(&n.title, &n.artist, &n.album, &n.source_label, n.duration_ms) {
         let list = w.history.get_or_insert_with(super::history::load);
         let added = super::history::push(
             list,
@@ -478,10 +495,12 @@ fn on_new_track(w: &mut Watcher, n: &NowPlaying) {
                 source_label: n.source_label.clone(),
                 duration_ms: n.duration_ms,
                 at_ms: now_unix_ms(),
+                art: n.artwork.as_deref().and_then(|a| super::history::save_art(&n.track_key, a)),
             },
         );
         if added {
             super::history::save(list);
+            super::history::prune_art(list);
         }
     }
     w.tracker = Some(super::scrobble::ListenTracker::start(&n.track_key, now_unix_ms() / 1000, n.duration_ms));

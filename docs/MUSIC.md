@@ -39,7 +39,7 @@ Apple Music has no public Windows API for Lens to use, so it's "now playing via 
 
 Event: `lens://music/now` (payload `NowPlaying`, see `src/types/generated.ts`). The UI interpolates position from `positionMs` + `updatedMs`; no polling.
 
-Data on disk (all under `%APPDATA%\LensUI`): `music.json` (settings), `music\history.json` (last 100 tracks, clearable), `music\lyrics\*.json` (cache, clearable), `music\translations\*.json` (lyric translations, cleared with the lyrics cache), `music\offsets.tsv` (per-song lyric timing, 500 songs), `music\spotify.bin` and `music\lastfm.bin` (DPAPI-sealed; deleted by Disconnect), `music\spicetify\Lens\` (exported theme).
+Data on disk (all under `%APPDATA%\LensUI`): `music.json` (settings), `music\history.json` (last 100 songs, music only, clearable), `music\art\*.txt` (their covers, pruned and cleared with the history), `music\lyrics\*.json` (cache, clearable), `music\translations\*.json` (lyric translations, cleared with the lyrics cache), `music\offsets.tsv` (per-song lyric timing, 500 songs), `music\spotify.bin` and `music\lastfm.bin` (DPAPI-sealed; deleted by Disconnect), `music\spicetify\Lens\` (exported theme).
 
 ## Spotify reskin via Spicetify — the honest route
 
@@ -94,7 +94,7 @@ Open it with `invoke("open_surface", { label: "nowplaying" })`.
 - **Rail** (left, `Rail`): "Search your songs" (filters the stage's list), Your music (Lyrics, Played before, Liked, with counts), **Playing in** (every app with a media session; pick one to control it) and, with a Spotify developer app connected, Playlists.
 - **Stage** (centre, rounded, tinted from the artwork): two toolbar groups (Window options: Mini player, Full screen; Sidebar | Lyrics; the right column), the hero (cover, title, artists, chips with icons for the app, album and length; Play/Pause and Shuffle pills in the artwork's accent; Add to Shelf, and a "…" menu with Like and Copy song), then the song list like an album's track list (dot, number, title with a heart when liked, artist, the app over "when", length, a "…" menu with Like and Copy song) or the lyrics. The song list is the default; Lyrics is one click away.
 - **Player bar** (floats over the stage's foot): the seek line on top; shuffle, previous, play, next, repeat, then Like; the song in the middle; volume, Sound output and Immersive on the right.
-- **Right column**: Shuffle and Repeat in a pill group with a song count, **Now playing** (with how many played before), then **Playing next** (Spotify's queue, with a developer app) or **Played before** (Liked instead while the stage lists Played before and something is liked), and a sleep-timer pill with the end time. Now Playing never asks anyone to make a Spotify developer app; the steps live folded away under Settings › Music › Spotify › "For developers".
+- **Right column**: Shuffle and Repeat in a pill group beside the window buttons, **Now playing**, then **Playing next** (Spotify's queue, with a developer app) or **Played before** (Liked instead while the stage lists Played before and something is liked), and a sleep-timer pill with the end time. Now Playing never asks anyone to make a Spotify developer app; the steps live folded away under Settings › Music › Spotify › "For developers".
 - Narrow windows drop the right column first (under 1180 px), then the rail (under 860 px).
 - **Dock pop-out**: while the window is open, the Dock's music card shows a "Lens Music" row with Minimize (`lens://music/window` → `minimize`) and Close (`hide_surface nowplaying`).
 

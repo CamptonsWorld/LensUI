@@ -123,6 +123,10 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **The Dock and Top Bar stay smooth.** Reading or saving a selection, opening the Cleaner overview and changing folder icons no longer make them pause.
 
 ### Changed
+- **Lens Music, refined.** Bigger text and wider side columns, room between the keys, a
+  reading font for lists (titles keep the rounded face), covers on every song, quiet scroll bars, a
+  roomier seek line, and a rounded window. Played before now lists music only: browser videos and
+  clips are left out.
 - **Dock pop-outs open like a shelf.** Settings from the Dock gear and the Dock's search now rise
   straight up out of the Dock, centred on it, and fold back down into it when they close. Settings
   no longer flies in at an angle from the gear, and opening search no longer widens the Dock or

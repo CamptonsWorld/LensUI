@@ -182,9 +182,12 @@ function App() {
     );
   }
   const mode = scene.includes("compact") ? "compact" : scene.includes("fullscreen") ? "fullscreen" : "expanded";
+  // The window as the app builds it (NowPlayingSurface): rounded, over a wallpaper so the corners show.
   return (
-    <div style={{ position: "absolute", inset: 0 }}>
-      <NowPlayingView mode={mode} onClose={() => {}} fixed={{ now: scene === "np-empty" ? { ...now, hasSession: false } : now, position: now.positionMs }} />
+    <div style={{ position: "absolute", inset: 0, background: "linear-gradient(135deg,#3a1420,#14202e 60%,#2a1830)" }}>
+      <div className="lm-window" data-square={mode === "fullscreen" ? "" : undefined}>
+        <NowPlayingView mode={mode} onClose={() => {}} fixed={{ now: scene === "np-empty" ? { ...now, hasSession: false } : now, position: now.positionMs }} />
+      </div>
     </div>
   );
 }

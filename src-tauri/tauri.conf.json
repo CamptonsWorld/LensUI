@@ -469,7 +469,8 @@
         "minHeight": 360,
         "visible": false,
         "decorations": false,
-        "transparent": false,
+        "transparent": true,
+        "shadow": false,
         "resizable": true,
         "skipTaskbar": false
       },

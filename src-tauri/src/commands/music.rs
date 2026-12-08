@@ -249,7 +249,7 @@ pub(crate) fn music_immersive_close(app: AppHandle, keep_window: bool) {
 #[tauri::command]
 pub(crate) fn music_history() -> Vec<music::history::Played> {
     if music::config().history {
-        music::history::load()
+        music::history::with_art(music::history::load())
     } else {
         Vec::new()
     }

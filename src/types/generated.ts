@@ -3922,6 +3922,11 @@ export interface Played {
   durationMs: number;
   /** Unix ms when it started. */
   atMs: number;
+  /**
+   * The cover. On disk: the name of its file in `music\art\`. From `music_history`: the
+   * picture itself (a data URL), for the newest [`ART_SHOWN`] songs. None when Lens never saw one.
+   */
+  art?: string | null;
 }
 
 /** Rust: `music::spotify::PlaylistItem` */

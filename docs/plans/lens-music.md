@@ -85,10 +85,27 @@ Each wave is one PR, sized for one or two agents working in parallel on files th
 
 ## Rules every wave keeps
 
-- Arial Rounded (`--font-sans`) everywhere, weight 700 for labels, Lucide icons at stroke 2.4, white icons, secondary text never below 76% white.
+- Arial Rounded (`--font-sans`) on titles, the brand and lyrics; Windows' reading font (Segoe UI Variable) for lists and labels, at real weights (refine round, 2026-12-08). Lucide icons at stroke 2.4, white icons, secondary text never below 76% white.
 - Raised keys and pill inputs from `src/styles/raised.css` (DESIGN.md §4.2). Motion is opacity and transform only, and honours reduced motion.
 - The Lens Music mark stays small, in the title bar and the Dock card row only.
 - Never ask anyone to make a Spotify developer app in Lens Music itself.
+
+## Refine round (2026-12-08)
+
+Asked by ORION with a screenshot of the window: "refine the design of Lens Music. It's close, but some of the text feels a little too small. The panes feel a little small. Some things are budging into each other in the top row and on the right side. I don't think the text font is great. Certain things are missing images. Certain searches are showing in the Lens Music area. The scroll bars look terrible. The Scrobbler scroll tracker is terrible too… And the window isn't round… don't lose the look too much."
+
+Same layout, colours and keys; the last block of `src/music/music.css` ("Refine round") does the rest:
+
+- **Sizes.** Lists and labels go from 11 px to 12–13.5 px, the title to 28–40 px, keys from 25 to 32–44 px. The rail starts at 196 px (was 152) and the Now playing column at 300 px (was 259); both still drag.
+- **Air.** The stage sits lower, its keys come in from the rounded corner and the cover starts about 30 px below them (pass 2, after ORION's "still budged without room"). The Now playing column's top row holds only Shuffle and Repeat, beside the window buttons. The extra counters (a song count pill, a history count by Now playing, "Before <song>") are gone; each section says its count once.
+- **Font.** Arial Rounded MT Bold has one weight, so every label read as heavy bold. Lists and labels use Segoe UI Variable Text at 500–700; titles, the brand and lyrics keep the rounded face.
+- **Covers.** Every song row has a cover. Lens now keeps the cover it saw while a song played (`music\art\<md5 of the track key>.txt`, a data URL, pruned with the history; `history::save_art`, `with_art`, `prune_art`) and `music_history` sends covers for the newest 48. A song Lens never saw a cover for gets a quiet tile with a note, not a generated colour blob. Liked songs and Spotify's queue borrow a kept cover for the same song.
+- **Music only.** Played before leaves out browser videos and clips: from a browser or video app a play needs an album or a YouTube "Artist - Topic" channel; anything with no letters in its title or longer than 20 minutes is out. Rust stops saving them (`history::is_music`); the window also hides ones an older Lens saved (`model.ts` `isMusic`, `playedSongs`). Tests: `musicPlayedBefore.test.ts`, `history.rs`.
+- **Scroll bars.** Thin rounded thumbs that brighten on hover, no track or arrows. The song list stops above the player bar with a short fade, so rows no longer slide under it.
+- **Seek line.** Times have fixed 52 px slots in tabular numbers, the line is 6 px, and the bar is taller with bigger keys and song text.
+- **Rounded window.** The `nowplaying` window is transparent (tauri.conf.json, `shadow: false`) and `NowPlayingSurface` rounds it with the Lens radius, square when maximised or full screen.
+
+Not checked on a real PC yet: Segoe UI Variable rendering, the rounded corners over the desktop, and covers arriving in Played before (needs `cargo check` + `cargo test --lib music::history` on CAMPTOP).
 
 ## Open questions for Campton
 
