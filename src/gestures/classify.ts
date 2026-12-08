@@ -13,7 +13,8 @@
 //   cup) doesn't wake Lens.
 // * A pinch that stays closed is a GRAB: "grab" fires, `drag.dy` then follows the hand up and
 //   down (in hand-sizes, so it feels the same near and far), and "release" ends it. A grab
-//   survives a few dropped frames, so a flicker in the tracking doesn't let go.
+//   survives a few dropped frames, so a flicker in the tracking doesn't let go. A grab that
+//   never slid and lets go within 1.5 s was just a slow pinch, and counts as "pinch".
 // * Directions are the person's own: the camera sees you mirrored, so moving your hand to your
 //   right is "swipe_right" even though it moves left in the image.
 
@@ -121,6 +122,9 @@ interface Sample {
 
 /** A quick pinch opens again within this; one held longer is a grab. */
 const GRAB_MS = 450;
+/** A grab that never slid this far (in hand-sizes) and let go within STILL_GRAB_MS is a pinch. */
+export const STILL_GRAB = 0.08;
+const STILL_GRAB_MS = 1500;
 /** A grab survives this long without a pinch (or a hand) being seen. */
 const GRAB_DROPOUT_MS = 250;
 /** After a swipe, the opposite swipe is ignored this long: it's the hand going back. */
@@ -154,6 +158,8 @@ export class Classifier {
   private grabFromY = 0;
   private grabSize = REF_SIZE;
   private grabDy = 0;
+  private grabFar = 0;
+  private grabStart = 0;
   private pinchSeenAt = 0;
   private blocked: Gesture | null = null;
   private blockedUntil = 0;
@@ -240,14 +246,17 @@ export class Classifier {
     return { active: this.grabbing, dy: this.grabbing ? this.grabDy : 0 };
   }
 
-  private endGrab(t: number, out: Gesture[]) {
+  private endGrab(t: number, out: Gesture[], opened = false) {
+    // A pinch held a little long but never slid is a pinch, not a grab: people's natural pinch
+    // often lasts more than GRAB_MS (seen in the trace on a real desk).
+    const still = opened && this.grabFar < STILL_GRAB && t - this.grabStart < STILL_GRAB_MS;
     this.grabbing = false;
     this.pinched = false;
     this.grabDy = 0;
     this.track = [];
     this.cooldownUntil = t + 700;
     this.awakeUntil = t + AWAKE_MS;
-    out.push("release");
+    out.push(still ? "pinch" : "release");
   }
 
   /** Feeds one frame (`hand` null when no hand is in view). Returns the gestures it completed. */
@@ -367,9 +376,10 @@ export class Classifier {
       if (p === "pinch") {
         this.pinchSeenAt = t;
         this.grabDy = (this.grabFromY - cy) / this.grabSize;
+        this.grabFar = Math.max(this.grabFar, Math.abs(this.grabDy));
         this.awakeUntil = t + AWAKE_MS;
       } else if (t - this.pinchSeenAt > GRAB_DROPOUT_MS) {
-        this.endGrab(t, out);
+        this.endGrab(t, out, true);
       }
       return out;
     }
@@ -385,6 +395,8 @@ export class Classifier {
         this.grabFromY = cy;
         this.grabSize = handSize(hand);
         this.grabDy = 0;
+        this.grabFar = 0;
+        this.grabStart = t;
         this.pinchSeenAt = t;
         this.holdSince = -1;
         this.awakeUntil = t + AWAKE_MS;

@@ -8,7 +8,7 @@
 import { useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { Classifier, handSize, palmCenter, palmFacing, pinchRatio, pose, type Gesture, type Hand } from "./classify";
+import { Classifier, STILL_GRAB, handSize, palmCenter, palmFacing, pinchRatio, pose, type Gesture, type Hand } from "./classify";
 import { quiet } from "../ui/oops";
 import { bestCamera } from "./cameras";
 
@@ -476,7 +476,10 @@ export function GesturesSurface() {
       }
       // A grab in progress: the volume follows the hand, a step at a time.
       if (clf.drag.active && !plan.games) {
-        const steps = Math.trunc(clf.drag.dy / STEP_PER_HAND);
+        // Nothing until the hand has slid a little: a pinch held still is a pinch, not a volume change.
+        const dy = clf.drag.dy;
+        const slid = Math.abs(dy) <= STILL_GRAB ? 0 : dy - Math.sign(dy) * STILL_GRAB;
+        const steps = Math.trunc(slid / STEP_PER_HAND);
         const delta = steps - sentSteps;
         if (delta !== 0) {
           sentSteps = steps;
@@ -501,6 +504,10 @@ export function GesturesSurface() {
 
     const handle = async (g: Gesture) => {
       if (g === "wake" || g === "sleep") return;
+      if (g === "grab" || g === "release" || g === "pinch") {
+        sentSteps = 0;
+        level = null;
+      }
       if (g === "grab" || g === "release") {
         sentSteps = 0;
         level = null;

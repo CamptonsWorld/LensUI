@@ -100,7 +100,7 @@ describe("gestures once awake", () => {
     expect(run(c, [...still("palm", 1000, 1100), ...still("pinch", 1166, 1400), ...still("palm", 1466, 1600)])).toEqual(["pinch"]);
     // Held closed for long: not a click-pinch, a grab.
     const c2 = woken();
-    expect(run(c2, [...still("pinch", 1000, 2200), ...still("palm", 2266, 2700)])).toEqual(["grab", "release"]);
+    expect(run(c2, [...still("pinch", 1000, 2800), ...still("palm", 2866, 3300)])).toEqual(["grab", "release"]);
   });
   test("a held pinch grabs, and the slide is measured in hand-sizes, up positive", () => {
     for (const scale of [0.18, 0.09]) {
@@ -165,6 +165,16 @@ describe("gestures once awake", () => {
     const c = woken();
     const f = move("palm", 1200, 200, 0.8, 0.5, 0.72, 0.5);
     expect(run(c, [...f, [1450, null], ...move("palm", 1500, 150, 0.72, 0.5, 0.64, 0.5)])).toEqual([]);
+  });
+  test("a slow pinch that never slides still counts as a pinch", () => {
+    const c = woken();
+    // As logged: pinch closed about 0.6 s at the same place, then opened.
+    expect(run(c, [...still("pinch", 1200, 1800, 0.3, 0.5), ...still("palm", 1866, 2100, 0.3, 0.5)])).toEqual(["grab", "pinch"]);
+  });
+  test("a pinch held and slid is the volume, not a pinch", () => {
+    const c = woken();
+    const got = run(c, [...still("pinch", 1200, 1700, 0.5, 0.5), ...move("pinch", 1766, 400, 0.5, 0.5, 0.5, 0.35), ...still("palm", 2232, 2600, 0.5, 0.35)]);
+    expect(got).toEqual(["grab", "release"]);
   });
   // From the trace on a real desk (C920, hand about 0.15 of the frame, held low at y ≈ 0.8).
   test("a swipe that carries the hand out of the picture still counts", () => {
