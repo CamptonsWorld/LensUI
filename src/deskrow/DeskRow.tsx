@@ -17,6 +17,7 @@ import { ItemIcon } from "../surfaces/desktop/ItemIcon";
 import { tileName } from "../surfaces/desktop/DrawerHome";
 import { listDesktopItems, openDesktopItem, revealDesktopItem } from "../surfaces/desktop/api";
 import { LensSection, primeLensSection } from "../magic/LensSection";
+import { placeMenu } from "../magic/LensContextMenu";
 import type { DItem } from "../surfaces/desktop/organiseModel";
 import type { LensConfig } from "../types/lens";
 import { countLabel, lensItem, pinnedItems, pinRects, rowGroups, rowOrigin, setPinned, stalePins, type RowGroup, type RowKind } from "./model";
@@ -175,13 +176,22 @@ export const DeskRow: React.FC<DeskRowProps> = ({ api = deskRowApi, initial }) =
   // the row reports the new shape at once, so the pointer never falls through part of it.
   useEffect(() => void primeLensSection(), []);
   const [, reshape] = useState(0);
-  useEffect(() => {
+  // Placed from its measured size, like LensContextMenu: down-right of the pointer when it fits,
+  // otherwise flipped and kept inside the work area, and placed again whenever it grows.
+  const [menuPos, setMenuPos] = useState<{ left: number; top: number } | null>(null);
+  useLayoutEffect(() => {
     const el = menuPresence.ref.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => reshape((n) => n + 1));
+    if (!el || !menu) return;
+    // offsetWidth/Height ignore the entrance scale, so the glide never skews the measurement.
+    const place = () => setMenuPos(placeMenu(menu, el.offsetWidth, el.offsetHeight, window.innerWidth, window.innerHeight));
+    place();
+    const ro = new ResizeObserver(() => {
+      place();
+      reshape((n) => n + 1);
+    });
     ro.observe(el);
     return () => ro.disconnect();
-  }, [menuPresence.mounted, menuPresence.ref]);
+  }, [menu, menuPresence.mounted, menuPresence.ref]);
 
   // Report what takes the pointer: the row, the flyout, the menu and every pinned tile.
   useLayoutEffect(() => {
@@ -219,7 +229,7 @@ export const DeskRow: React.FC<DeskRowProps> = ({ api = deskRowApi, initial }) =
   const showMenu = (e: React.MouseEvent, item: DItem, isPinned: boolean) => {
     e.preventDefault();
     e.stopPropagation();
-    setMenu({ item, pinned: isPinned, x: Math.min(e.clientX, window.innerWidth - 232), y: Math.min(e.clientY, window.innerHeight - 320) });
+    setMenu({ item, pinned: isPinned, x: e.clientX, y: e.clientY });
   };
 
   // The flyout drops from its key, lined up with the key's left edge, kept on screen.
@@ -324,7 +334,7 @@ export const DeskRow: React.FC<DeskRowProps> = ({ api = deskRowApi, initial }) =
       ))}
 
       {menuPresence.mounted && shownMenu && (
-        <div ref={menuPresence.ref} className="drw-menu" data-row-hit role="menu" aria-label={shownMenu.item.name} style={at(shownMenu.x, shownMenu.y)} onClick={(e) => e.stopPropagation()}>
+        <div ref={menuPresence.ref} className="drw-menu" data-row-hit role="menu" aria-label={shownMenu.item.name} style={menuPos ? at(menuPos.left, menuPos.top) : at(shownMenu.x, shownMenu.y)} onClick={(e) => e.stopPropagation()}>
           <button type="button" role="menuitem" data-weight="light" className="lens-pan-item" onClick={() => openItem(shownMenu.item)}>
             <ExternalLink size={14} strokeWidth={2.3} aria-hidden />
             <span className="lens-pan-label">Open</span>
