@@ -134,6 +134,10 @@ export function makeWonder(spec: WonderSpec): WonderModule {
           stopMusic = null;
         }
       };
+      const quiet = () => {
+        stopMusic?.();
+        stopMusic = null;
+      };
       music();
       const f: FrameState = { t: 0, dt: 0, w: cssW, h: cssH, pointer, level: 0, beat: 0, opts, seed: ctx.seed, preview: ctx.preview };
       let bw = 1, bh = 1;
@@ -148,7 +152,27 @@ export function makeWonder(spec: WonderSpec): WonderModule {
         hooks.free?.(gpu);
         hooks.init(gpu, bw, bh, f);
       };
-      size();
+      // A scene that can't start (no float targets, a shader the driver rejects) gives its context
+      // back and throws, so the host shows the still instead of a black canvas.
+      try {
+        size();
+      } catch (e) {
+        quiet();
+        gpu.dispose();
+        throw e;
+      }
+      // Set when a rebuild fails later (after a context loss or a resize): the scene stops drawing
+      // and hides its canvas, so the still behind it shows.
+      let broken = false;
+      const safeSize = () => {
+        try {
+          size();
+        } catch {
+          broken = true;
+          ctx.canvas.style.visibility = "hidden";
+          quiet();
+        }
+      };
 
       return {
         step(dt: number, input: InputState) {
@@ -164,15 +188,16 @@ export function makeWonder(spec: WonderSpec): WonderModule {
             f.beat *= 0.9;
           }
           f.opts = opts;
-          if (!gpu.lost) hooks.step?.(gpu, f);
+          if (!gpu.lost && !broken) hooks.step?.(gpu, f);
         },
         render() {
-          if (gpu.lost) return;
+          if (gpu.lost || broken) return;
           if (gpu.generation !== generation) {
             // The context came back after a loss: everything the hooks made is gone, start fresh.
             generation = gpu.generation;
             hooks = spec.hooks();
-            size();
+            safeSize();
+            if (broken) return;
           }
           if (!ctx.preview && quality.tick(performance.now())) size(true);
           hooks.render(gpu, f);
@@ -181,12 +206,12 @@ export function makeWonder(spec: WonderSpec): WonderModule {
           cssW = width;
           cssH = height;
           dpr = d;
-          size();
+          if (!broken) safeSize();
         },
         setOptions(o: SceneOptions) {
           opts = normaliseOptions(mod, o);
           f.opts = opts;
-          music();
+          if (!broken) music();
         },
         reset() {
           hooks.reset?.(gpu, f);

@@ -10,6 +10,7 @@ import { PlaygroundView } from "../playground/PlaygroundView";
 import type { RunnerStats } from "../playground/runner";
 import { DEFAULT_IDLE_SCENE, SCENES, sceneById } from "../playground/registry";
 import { normaliseOptions, type SceneModule, type SceneOptions } from "../playground/types";
+import { wonderById } from "../playground/wonders";
 
 interface Props {
   config: LensConfig;
@@ -23,7 +24,9 @@ const PAUSE_TEXT: Record<string, string> = {
   battery: "Paused: on battery.",
 };
 
-/** Live thumbnail that only animates while it is on screen. */
+/** Live thumbnail that only animates while it is on screen. Interactive wallpapers show their
+ *  still and go live only while pointed at: 13 more WebGL2 contexts at once could pass the
+ *  browser's context limit, which drops the oldest (the desktop's own wallpaper among them). */
 const SceneTile: React.FC<{ scene: SceneModule; active: boolean; selected: boolean; options?: SceneOptions; calm: boolean; onSelect: () => void }> = ({
   scene,
   active,
@@ -34,6 +37,8 @@ const SceneTile: React.FC<{ scene: SceneModule; active: boolean; selected: boole
 }) => {
   const ref = useRef<HTMLButtonElement>(null);
   const [visible, setVisible] = useState(false);
+  const [hover, setHover] = useState(false);
+  const wonder = !!wonderById(scene.id);
   useEffect(() => {
     const el = ref.current;
     if (!el || typeof IntersectionObserver === "undefined") {
@@ -52,6 +57,8 @@ const SceneTile: React.FC<{ scene: SceneModule; active: boolean; selected: boole
       aria-pressed={selected}
       aria-label={`${scene.name}${active ? " (on your desktop)" : ""}`}
       onClick={onSelect}
+      onPointerEnter={() => setHover(true)}
+      onPointerLeave={() => setHover(false)}
       style={{
         position: "relative",
         height: 86,
@@ -64,7 +71,14 @@ const SceneTile: React.FC<{ scene: SceneModule; active: boolean; selected: boole
       }}
     >
       {/* Previews are 15 fps, low resolution and stop when scrolled out of view. */}
-      <PlaygroundView sceneId={scene.id} options={options} preview fps={15} dprCap={1} paused={!visible} still={calm} seed={7} />
+      {wonder ? (
+        <>
+          <img src={`/wallpapers/interactive/${scene.id}.jpg`} alt="" loading="lazy" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
+          {hover && visible && !calm && <PlaygroundView sceneId={scene.id} options={options} preview fps={15} dprCap={1} seed={7} />}
+        </>
+      ) : (
+        <PlaygroundView sceneId={scene.id} options={options} preview fps={15} dprCap={1} paused={!visible} still={calm} seed={7} />
+      )}
       <span
         style={{
           position: "absolute",
