@@ -520,7 +520,8 @@ export class Classifier {
         this.grabFar = Math.max(this.grabFar, Math.abs(this.grabDy));
         this.awakeUntil = t + AWAKE_MS;
       } else if (t - this.pinchSeenAt > GRAB_DROPOUT_MS) {
-        this.endGrab(t, out, true);
+        // Opened into a point or a fist: the hand was forming that, not pinching.
+        this.endGrab(t, out, p === "palm" || p === "other");
       }
       return out;
     }
@@ -547,7 +548,9 @@ export class Classifier {
     } else if (p !== "pinch" && this.pinched) {
       this.pinched = false;
       const moved = Math.hypot(cx - this.pinchFrom[0], cy - this.pinchFrom[1]);
-      if (t - this.pinchStart < GRAB_MS && moved < 0.08) {
+      // A pinch opens into an open hand. One that opens into a point or a fist was the thumb
+      // brushing the finger on the way to that pose (seen in the trace: pointing played music).
+      if (t - this.pinchStart < GRAB_MS && moved < 0.08 && (p === "palm" || p === "other")) {
         fire("pinch");
         return out;
       }

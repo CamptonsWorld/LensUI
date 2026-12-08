@@ -168,6 +168,13 @@ describe("gestures once awake", () => {
     const f = move("palm", 1200, 200, 0.8, 0.5, 0.72, 0.5);
     expect(run(c, [...f, [1450, null], ...move("palm", 1500, 150, 0.72, 0.5, 0.64, 0.5)])).toEqual([]);
   });
+  test("forming a point (the thumb brushing the finger on the way) isn't a pinch", () => {
+    const c = woken();
+    // As logged: the hand comes up pinched for 0.1 s, then opens straight into a point.
+    expect(run(c, [...still("pinch", 1200, 1300, 0.6, 0.5), ...still("point", 1366, 1700, 0.6, 0.5)])).toEqual([]);
+    const slow = woken();
+    expect(run(slow, [...still("pinch", 1200, 1900, 0.6, 0.5), ...still("point", 1966, 2200, 0.6, 0.5)])).toEqual(["grab", "release"]);
+  });
   test("a slow pinch that never slides still counts as a pinch", () => {
     const c = woken();
     // As logged: pinch closed about 0.6 s at the same place, then opened.

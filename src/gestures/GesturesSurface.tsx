@@ -162,11 +162,11 @@ export function GesturesSurface() {
     // The test trace (only with LENS_GESTURE_TRACE=1): lines are sent in batches twice a second.
     let traceLines: string[] = [];
     let traceAt = 0;
-    const tr = (line: string) => {
+    const tr = (line: string, now_ = false) => {
       if (!plan.trace) return;
       traceLines.push(line);
       const now = performance.now();
-      if (now - traceAt >= 500 || traceLines.length > 200) {
+      if (now_ || now - traceAt >= 500 || traceLines.length > 200) {
         traceAt = now;
         const lines = traceLines;
         traceLines = [];
@@ -217,6 +217,8 @@ export function GesturesSurface() {
     };
 
     const stop = () => {
+      // Whatever the trace still holds goes out now (a fist stops the camera mid-batch).
+      if (traceLines.length) tr("STOP camera closed", true);
       generation++;
       starting = false;
       window.clearTimeout(timer);
@@ -552,7 +554,7 @@ export function GesturesSurface() {
       };
       try {
         fired = await invoke<{ action: string; ok: boolean; note: string | null } | null>("gestures_fire", { gesture: g });
-        tr(`FIRED ${g} ${JSON.stringify(fired)}`);
+        tr(`FIRED ${g} ${JSON.stringify(fired)}`, true);
       } catch (e) {
         tr(`FIRE error ${g} ${String(e)}`);
         said(`Couldn't run ${g.replace("_", " ")}`, false, null);
