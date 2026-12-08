@@ -107,6 +107,11 @@ describe("Lens Magic: wiring", () => {
     // No surface answers the consent on its own without that flag.
     expect(read("src/ai/surfaceApi.ts")).not.toContain("e.payload.tool === CONSENT_TOOL");
   });
+  test("the header orb sits on whole device pixels at 125% and 150% scaling", () => {
+    const px = Number(read("src/lensmagic/lensMagic.css").match(/\.lmg-orb \{[^}]*width: (\d+)px/)?.[1]);
+    expect(px).toBeGreaterThan(0);
+    for (const scale of [1.25, 1.5]) expect(Number.isInteger(px * scale)).toBe(true);
+  });
   test("the window is declared, registered and allowed", () => {
     const conf = JSON.parse(read("src-tauri/tauri.conf.json"));
     expect(conf.app.windows.find((w: { label: string }) => w.label === "lensmagic")?.create).toBe(false);
