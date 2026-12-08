@@ -182,6 +182,10 @@ pub(crate) struct WatchPlan {
     pub camera: String,
     /// The test trace is on (`LENS_GESTURE_TRACE=1`): the window sends what it sees to `gestures_trace`.
     pub trace: bool,
+    /// Where the person sits (moves count only from a hand that fits it); None: not calibrated.
+    pub calibration: Option<crate::gestures::GestureCalibration>,
+    /// No open-palm wake: a hand where the person sits works at once.
+    pub always_looking: bool,
 }
 
 /// Practice only counts while the window that asked for it is on screen. Settings can be hidden
@@ -206,7 +210,7 @@ fn plan(app: &AppHandle) -> WatchPlan {
     let media = g.enabled && g.when == "media" && !games && crate::win_media::get_media_now_playing().is_playing;
     let watch = CAMERA_ANSWERED.load(Ordering::SeqCst) && crate::gestures::should_watch(&g, media, arcade, crate::gestures::locked_now(), practice);
     let trying = if practice { CAMERA_TRY.lock().unwrap_or_else(|e| e.into_inner()).clone() } else { None };
-    WatchPlan { watch, games, sensitivity: g.sensitivity, hints: g.hints, practice, camera: trying.unwrap_or(g.camera), trace: crate::gestures::trace_path().is_some() }
+    WatchPlan { watch, games, sensitivity: g.sensitivity, hints: g.hints, practice, camera: trying.unwrap_or(g.camera), trace: crate::gestures::trace_path().is_some(), calibration: g.calibration, always_looking: g.always_looking }
 }
 
 /// Whether the camera may be on now (the gestures window asks every couple of seconds, and Lens

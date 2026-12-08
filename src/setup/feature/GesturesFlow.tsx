@@ -7,8 +7,8 @@ import { listen } from "@tauri-apps/api/event";
 import { Cpu, Eye, EyeOff } from "lucide-react";
 import { RainbowOrb } from "../Tour";
 import { SetupSlides, SlideHead, TryItem, DoneSlide } from "./SetupSlides";
-import { GESTURE_PAGES, GESTURE_TUTORIAL, NO_PICTURE_MS, SWIPES, WHEN_CHOICES, gestureDraft, gesturePatch, gestureSummary, moveLine, rateLine, slideLevel, type GestureDraft } from "./flows";
-import { Classifier, palmFacing, pose as poseOf, type Gesture, type Hand } from "../../gestures/classify";
+import { CALIBRATE_PAGES, GESTURE_PAGES, GESTURE_TUTORIAL, NO_PICTURE_MS, START_CHOICES, SWIPES, WHEN_CHOICES, calibrationFrom, gestureDraft, gesturePatch, gestureSummary, moveLine, rateLine, slideLevel, type GestureDraft, type SitSample } from "./flows";
+import { Classifier, handSize, palmCenter, palmFacing, pose as poseOf, type Gesture, type Hand } from "../../gestures/classify";
 import { FigureView } from "../../gestures/figure";
 import { GESTURES, type GestureSettings } from "../../gestures/catalog";
 import { GestureGlyph } from "../../gestures/Glyphs";
@@ -21,7 +21,7 @@ import type { LensConfig } from "../../types/lens";
 const name = (id: string) => GESTURES.find((g) => g.id === id)?.name ?? id;
 
 /** What each move page needs before it ticks off and moves on by itself. */
-const PAGE_MOVES: Record<string, readonly string[]> = { wake: ["wake"], swipes: SWIPES, pinch: ["pinch", "grab"], holds: ["point", "fist"] };
+const PAGE_MOVES: Record<string, readonly string[]> = { sit: ["sit"], wake: ["wake"], swipes: SWIPES, pinch: ["pinch", "grab"], holds: ["point", "fist"] };
 /** How long a finished page stays up, so the ticks can be seen, before the next one. */
 const NEXT_AFTER_MS = 1400;
 
@@ -30,9 +30,12 @@ export interface GesturesFlowProps {
   save: (next: LensConfig) => void;
   onClose: () => void;
   accent?: string;
+  /** "calibrate": Settings › Recalibrate, only the "where you sit" page; Finish saves just that. */
+  mode?: "setup" | "calibrate";
 }
 
-export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClose, accent }) => {
+export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClose, accent, mode = "setup" }) => {
+  const PAGES = mode === "calibrate" ? CALIBRATE_PAGES : GESTURE_PAGES;
   const g = (config.gestures as Partial<GestureSettings> | undefined) ?? {};
   const [index, setIndex] = useState(0);
   const [draft, setDraft] = useState<GestureDraft>(() => gestureDraft(g));
@@ -57,10 +60,12 @@ export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClos
   // Privacy first: the stick figure, and your picture only while you ask for it (never saved).
   const [showPicture, setShowPicture] = useState(false);
   const picture = useRef<HTMLVideoElement>(null);
-  const page = GESTURE_PAGES[index].id;
-  const eyebrow = (what: string) => `Step ${index + 1} of ${GESTURE_PAGES.length} · ${what}`;
+  const page = PAGES[index].id;
+  const eyebrow = (what: string) => `Step ${index + 1} of ${PAGES.length} · ${what}`;
   // The camera is on from the camera check to the last move, only while this window shows.
-  const cameraPage = ["camera", "wake", "swipes", "pinch", "holds"].includes(page);
+  const cameraPage = ["camera", "sit", "wake", "swipes", "pinch", "holds"].includes(page);
+  // The "where you sit" page: a still, open palm held up, frame by frame.
+  const sit = useRef<SitSample[]>([]);
   // Two readers of the same hand: one that needs the wake palm, one that's always awake.
   const wake = useRef(new Classifier({ sensitivity: draft.sensitivity }));
   const moves = useRef(new Classifier({ sensitivity: draft.sensitivity, alwaysAwake: true }));
@@ -134,6 +139,17 @@ export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClos
     figure.current?.setHand(hand);
     const now = performance.now();
     const raw = hand ? toCamera(hand) : null;
+    if (page === "sit") {
+      if (raw && poseOf(raw) === "palm" && palmFacing(raw)) {
+        const [x, y] = palmCenter(raw);
+        sit.current = [...sit.current.filter((q) => now - q.t <= 2000), { t: now, size: handSize(raw), x, y }];
+        const cal = calibrationFrom(sit.current);
+        if (cal && !done.has("sit")) {
+          setDraft((d) => ({ ...d, calibration: cal }));
+          mark("sit");
+        }
+      } else sit.current = [];
+    }
     const woke = wake.current.push(now, raw);
     if (woke.includes("wake")) mark("wake");
     if (page === "wake") {
@@ -157,7 +173,7 @@ export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClos
     if (!pageDone || advanced.current.has(page)) return;
     const t = window.setTimeout(() => {
       advanced.current.add(page);
-      setIndex((i) => (GESTURE_PAGES[i]?.id === page ? i + 1 : i));
+      setIndex((i) => (PAGES[i]?.id === page ? i + 1 : i));
     }, NEXT_AFTER_MS);
     return () => window.clearTimeout(t);
   }, [pageDone, page]);
@@ -168,6 +184,14 @@ export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClos
     onClose();
   };
   const finish = () => {
+    if (mode === "calibrate") {
+      // Only where you sit changes; everything else stays as it was.
+      save({ ...config, gestures: { ...g, calibration: draft.calibration } as unknown as LensConfig["gestures"] });
+      window.setTimeout(() => gestures.apply().catch(quiet), 400);
+      gestures.practice(false).catch(quiet);
+      onClose();
+      return;
+    }
     save({ ...config, gestures: gesturePatch(g, draft) as unknown as LensConfig["gestures"] });
     // Saved with the config; then the gestures window follows it.
     window.setTimeout(() => gestures.apply().catch(oops("turn on camera gestures")), 400);
@@ -219,7 +243,7 @@ export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClos
     <SetupSlides
       title="Set up camera gestures"
       accent={accent}
-      pages={GESTURE_PAGES}
+      pages={PAGES}
       index={index}
       onIndex={setIndex}
       onSkipAll={skipAll}
@@ -295,6 +319,28 @@ export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClos
         </div>
       )}
 
+      {page === "sit" && (
+        <div className="wiz-slide wiz-split tour-split">
+          <div className="wiz-split-text">
+            <SlideHead
+              eyebrow={mode === "calibrate" ? "Camera gestures · Where you sit" : eyebrow("Where you sit")}
+              title="Sit how you normally sit"
+              lead="Then hold up an open palm where it's comfortable, and keep it still until this ticks."
+              sub="After this, Lens answers a hand about here. Someone walking past, or you getting up, doesn't move anything."
+            />
+            <ul className="fsu-tries">
+              <TryItem
+                done={done.has("sit")}
+                icon={<GestureGlyph id="wake" />}
+                title="Your hand, where you sit"
+                line={done.has("sit") ? "Got it. Lens answers a hand about here." : inView ? "Open palm facing the camera, held still…" : "Hold up an open palm."}
+              />
+            </ul>
+          </div>
+          {handStage}
+        </div>
+      )}
+
       {page === "wake" && (
         <div className="wiz-slide wiz-split tour-split">
           <div className="wiz-split-text">
@@ -353,7 +399,7 @@ export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClos
       {page === "pinch" && (
         <div className="wiz-slide wiz-split tour-split">
           <div className="wiz-split-text">
-            <SlideHead eyebrow={eyebrow("Pinch")} title="Pinch to play, slide for volume" lead="Tap your thumb to your first finger to play, or hold them together and slide for volume." sub="The volume here is only a preview. Your sound doesn't change in setup." />
+            <SlideHead eyebrow={eyebrow("Pinch")} title="Pinch to play, slide for volume" lead="Tap your thumb to your first finger to play, or hold them together and slide for volume." sub="The volume really changes here, so you can hear it work." />
             <ul className="fsu-tries">
               <TryItem done={done.has("pinch")} icon={<GestureGlyph id="pinch" />} title="Pinch and let go" line={moveLine(g, draft, "pinch")} />
               <TryItem done={done.has("grab")} icon={<GestureGlyph id="grab" />} title={name("grab")} line="Turns the volume up or down. Let go to keep it." />
@@ -366,7 +412,7 @@ export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClos
       {page === "holds" && (
         <div className="wiz-slide wiz-split tour-split">
           <div className="wiz-split-text">
-            <SlideHead eyebrow={eyebrow("Point and fist")} title="Point, or make a fist" lead="Point one finger up and hold it to ask Lens something out loud. Hold a fist to stop the camera." sub="Here the fist only ticks. After setup it turns the camera off for 10 minutes." />
+            <SlideHead eyebrow={eyebrow("Point and fist")} title="Point, or make a fist" lead="Point one finger up and hold it to ask Lens something out loud. Hold a fist to stop the camera." sub={g.enabled ? "Here the fist only ticks. After setup it turns the camera off for 10 minutes." : "Here the fist only ticks. Camera gestures stay off until you press Finish, so your desktop doesn't answer yet."} />
             <ul className="fsu-tries">
               <TryItem done={done.has("point")} icon={<GestureGlyph id="point" />} title={name("point")} line={moveLine(g, draft, "point")} />
               <TryItem done={done.has("fist")} icon={<GestureGlyph id="fist" />} title={name("fist")} line="Stops watching. The camera turns off for 10 minutes." />
@@ -390,11 +436,26 @@ export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClos
                 </button>
               ))}
             </div>
+            <div className="tour-path" role="radiogroup" aria-label="How a move starts">
+              {START_CHOICES.map((o) => (
+                <button key={o.label} data-weight="medium" type="button" role="radio" aria-checked={draft.alwaysLooking === o.looking} className={`tour-path-btn ${draft.alwaysLooking === o.looking ? "is-on" : ""}`} onClick={() => setDraft((d) => ({ ...d, alwaysLooking: o.looking }))}>
+                  <span className="tour-path-title">{o.label}</span>
+                  <span className="tour-path-desc">{o.line}</span>
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       )}
 
-      {page === "done" && <DoneSlide title="Camera gestures are ready" sub="Finish turns them on with these choices. Practice and every gesture's action are in Settings › Lens Mobile › Camera gestures." rows={gestureSummary(draft, cameraName)} />}
+      {page === "done" && mode === "calibrate" && (
+        <DoneSlide
+          title={draft.calibration ? "Lens knows where you sit" : "Where you sit isn't set"}
+          sub={draft.calibration ? "Finish saves it. Lens then answers a hand about where you held it." : "Go back and hold up an open palm, or close this to keep things as they were."}
+          rows={[`Where you sit: ${draft.calibration ? "set" : "not set"}`]}
+        />
+      )}
+      {page === "done" && mode !== "calibrate" && <DoneSlide title="Camera gestures are ready" sub="Finish turns them on with these choices. Practice and every gesture's action are in Settings › Lens Mobile › Camera gestures." rows={gestureSummary(draft, cameraName)} />}
     </SetupSlides>
   );
 };

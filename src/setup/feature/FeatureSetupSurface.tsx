@@ -15,7 +15,8 @@ import { continueLater } from "../queue";
 import type { LensConfig, WindowsThemeInfo } from "../../types/lens";
 import "../../components/VoiceCard.css";
 
-type Flow = "gestures" | "voice";
+type Flow = "gestures" | "calibrate" | "voice";
+const asFlow = (f: string): Flow => (f === "voice" || f === "calibrate" ? f : "gestures");
 
 export function FeatureSetupSurface() {
   const { config, winTheme, updateConfig } = useLensState();
@@ -26,10 +27,10 @@ export function FeatureSetupSurface() {
 
   useEffect(() => {
     invoke<string>("feature_setup_flow")
-      .then((f) => setFlow(f === "voice" ? "voice" : "gestures"))
+      .then((f) => setFlow(asFlow(f)))
       .catch(() => setFlow("gestures"));
     const un = listen<string>("lens://featuresetup/open", (e) => {
-      setFlow(e.payload === "voice" ? "voice" : "gestures");
+      setFlow(asFlow(e.payload));
       setRun((r) => r + 1);
     });
     return () => void un.then((f) => f()).catch(quiet);
@@ -47,8 +48,8 @@ export function FeatureSetupSurface() {
   if (!config || !flow) return <div className="wiz wiz-full" aria-busy="true" />;
   return (
     <>
-      {flow === "gestures" ? (
-        <GesturesFlow key={`g${run}`} config={config} accent={accentOf(config, winTheme)} save={(next) => void updateConfig(next)} onClose={close} />
+      {flow === "gestures" || flow === "calibrate" ? (
+        <GesturesFlow key={`${flow}${run}`} mode={flow === "calibrate" ? "calibrate" : "setup"} config={config} accent={accentOf(config, winTheme)} save={(next) => void updateConfig(next)} onClose={close} />
       ) : (
         <VoiceFlow key={`v${run}`} accent={accentOf(config, winTheme)} onClose={close} />
       )}

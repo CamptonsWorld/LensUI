@@ -1,7 +1,7 @@
 // Camera gestures: the one list the front end reads (docs/plans/gestures.md, "The gestures").
 // Settings › Lens Mobile › Camera gestures and the Top Bar chip both build from it. The low-risk
 // action list is checked again in Rust, so this file only decides what people see.
-import type { Cue } from "./classify";
+import type { Calibration, Cue } from "./classify";
 
 /** A gesture that can point at another action. Missing from `map` means its default. */
 export type RemapId = "swipe_up" | "swipe_left" | "swipe_right" | "swipe_down" | "pinch" | "point";
@@ -35,6 +35,10 @@ export interface GestureSettings {
   setupDone?: boolean | null;
   /** The camera's device id; "" for Windows' default. */
   camera?: string | null;
+  /** Where the person sits (the setup's "where you sit" page); null: not set. */
+  calibration?: Calibration | null;
+  /** No open-palm wake: a hand where you sit works at once. */
+  alwaysLooking?: boolean | null;
 }
 
 export interface GestureRow {
@@ -177,6 +181,7 @@ export function cueLine(
     return { text: tap ? `Let go: ${tap} · Hold: volume` : "Hold and slide: volume", glyph: "pinch", progress: null, tone: "doing" };
   }
   if (cue.kind === "edge") return { text: "Raise your hand a little", glyph: "wake", progress: null, tone: "missed" };
+  if (cue.kind === "outside") return { text: "Bring your hand back in front of you", glyph: "wake", progress: null, tone: "missed" };
   return cue.why === "asleep"
     ? { text: "Asleep. Raise an open palm first", glyph: "wake", progress: null, tone: "missed" }
     : { text: "Swipe further, straight across", glyph: "swipe_left", progress: null, tone: "missed" };

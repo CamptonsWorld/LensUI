@@ -34,6 +34,33 @@ pub struct GesturesConfig {
     /// The camera to use, as the browser's device id (empty: automatic, a USB webcam over the
     /// built-in camera and never a virtual one). Picked in the setup's camera page or Settings.
     pub camera: String,
+    /// Where the person sits, from the setup's calibration page (Settings › Recalibrate): the
+    /// hand's usual size and the part of the picture it uses. Moves count only from a hand that
+    /// fits it, so someone walking past (or toward the camera) does nothing. None: not calibrated,
+    /// and only the walking-past checks apply.
+    pub calibration: Option<GestureCalibration>,
+    /// "Always looking": no open-palm wake; a hand where the person sits works at once. Off by
+    /// default.
+    pub always_looking: bool,
+}
+
+/// The hand at rest where the person sits, in the camera's own picture (0–1).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct GestureCalibration {
+    /// Wrist to middle knuckle, as a share of the picture's width.
+    pub size: f32,
+    /// The middle of the palm.
+    pub x: f32,
+    pub y: f32,
+    /// How far from (x, y) a hand may be and still count, as a share of the picture.
+    pub spread: f32,
+}
+
+impl Default for GestureCalibration {
+    fn default() -> Self {
+        GestureCalibration { size: 0.15, x: 0.5, y: 0.5, spread: 0.35 }
+    }
 }
 
 impl Default for GesturesConfig {
@@ -48,6 +75,8 @@ impl Default for GesturesConfig {
             hints: true,
             setup_done: false,
             camera: String::new(),
+            calibration: None,
+            always_looking: false,
         }
     }
 }

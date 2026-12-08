@@ -8,7 +8,7 @@
 import { useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { Classifier, STILL_GRAB, handSize, palmCenter, palmFacing, pinchRatio, pose, type Gesture, type Hand } from "./classify";
+import { Classifier, STILL_GRAB, type Calibration, handSize, palmCenter, palmFacing, pinchRatio, pose, type Gesture, type Hand } from "./classify";
 import { quiet } from "../ui/oops";
 import { bestCamera } from "./cameras";
 
@@ -24,6 +24,10 @@ interface WatchPlan {
   camera?: string;
   /** The test trace is on (LENS_GESTURE_TRACE=1): send what each check saw to `gestures_trace`. */
   trace?: boolean;
+  /** Where the person sits: moves count only from a hand that fits it. */
+  calibration?: Calibration | null;
+  /** No open-palm wake: a hand where the person sits is awake at once. */
+  alwaysLooking?: boolean;
 }
 
 /** After waking, hints wait this long: someone who knows the moves is already moving. */
@@ -100,12 +104,14 @@ type TrackProcessorCtor = new (init: { track: MediaStreamTrack }) => { readable:
 
 /**
  * How many checks a second Lens should make: every camera frame (30 a second) while awake, in a
- * game or Practice, so moves land at once; 5 while it only watches for the wake palm, so idle
- * watching stays light.
+ * game or Practice, or while a hand has been in view in the last 2 s, so a move made the moment
+ * a hand comes up still lands; 5 while nobody's hand is in view, so idle watching stays light.
  */
-export function wantedGap(awake: boolean): number {
-  return awake ? 33 : 200;
+export function wantedGap(awake: boolean, handSeenMsAgo = Infinity): number {
+  return awake || handSeenMsAgo < HAND_FAST_MS ? 33 : 200;
 }
+/** After the last hand was seen, checks stay fast this long. */
+export const HAND_FAST_MS = 2000;
 
 export function GesturesSurface() {
   useEffect(() => {
@@ -134,6 +140,10 @@ export function GesturesSurface() {
     let rateFrom = 0;
     let rateCount = 0;
     let lastCheck = 0;
+    // When a hand was last in view (checks run fast for a while after), and start timings.
+    let handAt = -Infinity;
+    let startedAt = 0;
+    let firstFrame = false;
     // What one hand check costs, in ms (a running average): shown in Practice, to judge this PC.
     let cost = 0;
     let note: string | null = null;
@@ -179,8 +189,10 @@ export function GesturesSurface() {
     const hud = () => {
       const recent = lastFired && performance.now() - lastFired.at < FIRED_SHOW_MS ? lastFired : null;
       const cue = cueNow();
-      const show = !!stream && !plan.games && !practice && (clf.awake || !!cue || !!recent);
-      const card = show ? { show, awake: clf.awake, cue, sliding: clf.drag.active, level: clf.drag.active ? level : null, fired: recent ? { gesture: recent.gesture, ok: recent.ok, label: recent.label, note: recent.note } : null } : { show: false };
+      // Always looking has no wake step, so "Lens is awake" would just sit there: only moves show.
+      const awakeCard = clf.awake && !plan.alwaysLooking;
+      const show = !!stream && !plan.games && !practice && (awakeCard || !!cue || !!recent || clf.drag.active);
+      const card = show ? { show, awake: awakeCard, cue, sliding: clf.drag.active, level: clf.drag.active ? level : null, fired: recent ? { gesture: recent.gesture, ok: recent.ok, label: recent.label, note: recent.note } : null } : { show: false };
       // Progress in tenths, so a hold sends ten updates, not thirty a second.
       const key = JSON.stringify(card, (k, v) => (k === "progress" && typeof v === "number" ? Math.round(v * 10) : v));
       if (key === hudKey) return;
@@ -223,6 +235,8 @@ export function GesturesSurface() {
     const start = async () => {
       if (stream || starting || disposed || modelMissing || Date.now() < retryAt) return;
       starting = true;
+      startedAt = performance.now();
+      firstFrame = false;
       const mine = ++generation;
       let got: MediaStream;
       const picked = plan.camera || "";
@@ -252,9 +266,12 @@ export function GesturesSurface() {
         got.getTracks().forEach((t) => t.stop());
         return;
       }
+      tr(`START camera open after ${Math.round(performance.now() - startedAt)} ms`);
       if (!marker) {
         try {
+          const m0 = performance.now();
           marker = await loadLandmarker();
+          tr(`START hand model loaded in ${Math.round(performance.now() - m0)} ms`);
         } catch {
           got.getTracks().forEach((t) => t.stop());
           if (mine !== generation) return;
@@ -386,7 +403,7 @@ export function GesturesSurface() {
         frames++;
         try {
           const now = performance.now();
-          if (mine === generation && now - lastCheck >= wantedGap(clf.awake || plan.games || practice) - 8) {
+          if (mine === generation && now - lastCheck >= wantedGap(clf.awake || plan.games || practice, now - handAt) - 8) {
             lastCheck = now;
             let hand: Hand | null = null;
             try {
@@ -431,12 +448,17 @@ export function GesturesSurface() {
       }
       step(now, hand);
       if (video.readyState >= 2) checkBody(video, now);
-      timer = window.setTimeout(() => loop(mine), wantedGap(clf.awake || plan.games || practice));
+      timer = window.setTimeout(() => loop(mine), wantedGap(clf.awake || plan.games || practice, performance.now() - handAt));
     };
 
     /** One check: classify the hand, run what it did, and keep the Top Bar chip current. */
     const step = (now: number, hand: Hand | null) => {
       rateCount++;
+      if (!firstFrame) {
+        firstFrame = true;
+        tr(`START first check ${Math.round(now - startedAt)} ms after the camera was asked for`);
+      }
+      if (hand) handAt = now;
       if (now - rateFrom >= 2000) {
         const next = Math.round((rateCount * 1000) / (now - rateFrom));
         rateFrom = now;
@@ -452,7 +474,7 @@ export function GesturesSurface() {
         const c = hand ? palmCenter(hand) : null;
         tr(
           hand && c
-            ? `C t=${Math.round(now)} rate=${rate} cost=${Math.round(cost)} hand=1 pose=${clf.pose} face=${palmFacing(hand) ? 1 : 0} pr=${f2(pinchRatio(hand))} size=${f2(handSize(hand))} x=${f2(c[0])} y=${f2(c[1])} awake=${clf.awake ? 1 : 0} cue=${JSON.stringify(clf.cue)} drag=${clf.drag.active ? f2(clf.drag.dy) : "-"}${got.length ? " GOT=" + got.join(",") : ""}`
+            ? `C t=${Math.round(now)} rate=${rate} cost=${Math.round(cost)} hand=1 pose=${clf.pose} face=${palmFacing(hand) ? 1 : 0} pr=${f2(pinchRatio(hand))} size=${f2(handSize(hand))} x=${f2(c[0])} y=${f2(c[1])} awake=${clf.awake ? 1 : 0} off=${clf.offside ?? "-"} cue=${JSON.stringify(clf.cue)} drag=${clf.drag.active ? f2(clf.drag.dy) : "-"}${got.length ? " GOT=" + got.join(",") : ""}`
             : `C t=${Math.round(now)} rate=${rate} cost=${Math.round(cost)} hand=0 awake=${clf.awake ? 1 : 0}${got.length ? " GOT=" + got.join(",") : ""}`,
         );
       }
@@ -556,7 +578,7 @@ export function GesturesSurface() {
           retryAt = 0;
         } else dropBody();
       }
-      clf.setOptions({ sensitivity: plan.sensitivity, alwaysAwake: plan.games || practice });
+      clf.setOptions({ sensitivity: plan.sensitivity, alwaysAwake: plan.games || practice, calibration: plan.calibration ?? null, alwaysLooking: !!plan.alwaysLooking });
       const want = (plan.watch || practice) && (practice || Date.now() >= pausedUntil);
       // Another camera was picked: close this one and open that.
       if (want && stream && (plan.camera || "") !== using) {

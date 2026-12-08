@@ -8,8 +8,8 @@ use tauri::{AppHandle, Emitter, Manager};
 pub(crate) const LABEL: &str = "featuresetup";
 /// Sent to the window when it opens: the flow's id.
 const EVT_OPEN: &str = "lens://featuresetup/open";
-/// The flows a feature setup can show.
-pub(crate) const FLOWS: [&str; 2] = ["gestures", "voice"];
+/// The flows a feature setup can show ("calibrate": only camera gestures' "where you sit" page).
+pub(crate) const FLOWS: [&str; 3] = ["gestures", "calibrate", "voice"];
 
 static FLOW: Mutex<String> = Mutex::new(String::new());
 
@@ -46,6 +46,7 @@ mod tests {
     fn only_known_flows_open() {
         assert_eq!(flow_or_default("voice"), "voice");
         assert_eq!(flow_or_default("gestures"), "gestures");
+        assert_eq!(flow_or_default("calibrate"), "calibrate");
         assert_eq!(flow_or_default("rm -rf"), "gestures");
         assert_eq!(flow_or_default(""), "gestures");
     }

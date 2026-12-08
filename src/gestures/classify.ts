@@ -40,13 +40,16 @@ export const HOLD_MS = 1000;
  *   `short`: a swipe that was too short, too slow or slanted.
  * - `edge`: awake, but the hand has stayed at the edge of the camera's view, where a move
  *   leaves the picture before it counts (raise it a little).
+ * - `outside`: an open palm held up away from where the person sits (calibrated), so it doesn't
+ *   count: said once it's clearly being held up on purpose, never for a hand passing by.
  */
 export type Cue =
   | { kind: "waking"; progress: number }
   | { kind: "holding"; gesture: "point" | "fist"; progress: number }
   | { kind: "pinching" }
   | { kind: "missed"; why: "asleep" | "short" }
-  | { kind: "edge" };
+  | { kind: "edge" }
+  | { kind: "outside" };
 /** Lens sleeps this long after the last move, or after the hand leaves view. */
 export const AWAKE_MS = 4000;
 /** A swipe down counts once the hand is still in view this long after it (else it was lowered). */
@@ -106,11 +109,86 @@ export function palmCenter(h: Hand): [number, number] {
   return [ids.reduce((s, i) => s + h[i][0], 0) / 5, ids.reduce((s, i) => s + h[i][1], 0) / 5];
 }
 
+/**
+ * Where the person sits, from the setup's calibration page: the resting hand's size, the middle
+ * of the palm, and how far from there a hand may be (all in the camera's own picture, 0–1).
+ */
+export interface Calibration {
+  size: number;
+  x: number;
+  y: number;
+  spread: number;
+}
+
 export interface Options {
   /** 1 (needs bigger, clearer moves) – 5 (reacts to smaller ones). */
   sensitivity: number;
   /** Games and practice: no wake needed, and swipes are reported straight away. */
   alwaysAwake?: boolean;
+  /** Where the person sits. Without one, only the walking-past checks apply. */
+  calibration?: Calibration | null;
+  /** "Always looking": no wake step; a hand that counts is awake at once. */
+  alwaysLooking?: boolean;
+}
+
+/** Why a hand in view doesn't count right now (null: it does). */
+export type Offside = "size" | "zone" | "walking" | null;
+
+/** A calibrated hand counts between these multiples of its calibrated size. */
+export const SIZE_BAND: readonly [number, number] = [0.6, 1.7];
+/** Room around the calibrated zone, as a share of the picture. */
+const ZONE_MARGIN = 0.05;
+/** A hand that stops counting puts Lens to sleep this soon. */
+const QUICK_SLEEP_MS = 800;
+/** Held outside the zone this long, an open palm gets the "bring it back" cue. */
+const OUTSIDE_CUE_MS = 800;
+/** Always looking: a hand must be in view this long before a swipe counts (raising it isn't one). */
+const SETTLE_MS = 450;
+
+interface Seen {
+  t: number;
+  size: number;
+  x: number;
+  y: number;
+}
+
+/**
+ * Whether a hand counts, from its recent frames (oldest first, newest last). Walking past or
+ * toward the camera never counts: the hand keeps going one way for over a second, or its size
+ * keeps growing or shrinking. With a calibration, the hand must also be about the size it was
+ * where the person sits, and in the part of the picture they use.
+ */
+export function offside(seen: readonly Seen[], cal: Calibration | null | undefined): Offside {
+  const now = seen[seen.length - 1];
+  if (!now) return null;
+  if (cal && cal.size > 0) {
+    const r = now.size / cal.size;
+    if (r < SIZE_BAND[0] || r > SIZE_BAND[1]) return "size";
+    const reach = Math.max(0.15, cal.spread) + ZONE_MARGIN;
+    if (Math.abs(now.x - cal.x) > reach || Math.abs(now.y - cal.y) > reach) return "zone";
+  }
+  // Walking: over about a second, every third of it moves the same way (a swipe is over in a
+  // third of a second and then stops), or the size changes by over 40 %.
+  const from = seen.find((s) => now.t - s.t <= 1200);
+  if (!from || now.t - from.t < 900) return null;
+  const span = now.t - from.t;
+  const at = (k: number) => seen.reduce((best, s) => (Math.abs(s.t - (from.t + span * k)) < Math.abs(best.t - (from.t + span * k)) ? s : best), from);
+  const pts = [from, at(1 / 3), at(2 / 3), now];
+  const dx = now.x - from.x;
+  const dy = now.y - from.y;
+  const net = Math.hypot(dx, dy);
+  const step = Math.max(0.03, now.size * 0.25);
+  let same = net > 0;
+  for (let i = 1; i < pts.length; i++) {
+    const sx = pts[i].x - pts[i - 1].x;
+    const sy = pts[i].y - pts[i - 1].y;
+    if (Math.hypot(sx, sy) < step || (sx * dx + sy * dy) / (Math.hypot(sx, sy) * net) < 0.7) same = false;
+  }
+  if (same) return "walking";
+  const grow = now.size / Math.max(1e-6, from.size);
+  const steady = pts.every((p, i) => i === 0 || (grow > 1 ? p.size >= pts[i - 1].size * 0.97 : p.size <= pts[i - 1].size * 1.03));
+  if ((grow > 1.4 || grow < 0.7) && steady) return "walking";
+  return null;
 }
 
 interface Sample {
@@ -167,6 +245,11 @@ export class Classifier {
   private lastSize = REF_SIZE;
   // A swipe down waits a moment: if the hand then leaves the picture, it was being lowered.
   private downAt = -1;
+  // Engagement: the hand's recent frames, and since when (and why) it hasn't counted.
+  private seen: Seen[] = [];
+  private offSince = -1;
+  private offWhy: Offside = null;
+  private offPalmSince = -1;
   constructor(private opts: Options) {}
 
   /** Forgets everything in progress (the camera closed): asleep, no grab, no half-made move. */
@@ -191,6 +274,15 @@ export class Classifier {
     this.blockedUntil = 0;
     this.edgeSince = -1;
     this.downAt = -1;
+    this.seen = [];
+    this.offSince = -1;
+    this.offWhy = null;
+    this.offPalmSince = -1;
+  }
+
+  /** Why the hand in view doesn't count right now (null when it does, or no hand). */
+  get offside(): Offside {
+    return this.offSince >= 0 ? this.offWhy : null;
   }
 
   setOptions(o: Partial<Options>) {
@@ -222,6 +314,8 @@ export class Classifier {
   get cue(): Cue | null {
     const awake = this.opts.alwaysAwake || this.awake;
     const hold = this.wakeProgress(this.lastT);
+    // A palm held up on purpose where it doesn't count: say where it does.
+    if (this.offPalmSince >= 0 && this.lastT - this.offPalmSince >= OUTSIDE_CUE_MS) return { kind: "outside" };
     // A palm being held to wake Lens answers "asleep" at once.
     if (!awake && hold > 0.15) return { kind: "waking", progress: hold };
     if (this.miss && this.lastT < this.missUntil) return { kind: "missed", why: this.miss };
@@ -261,6 +355,48 @@ export class Classifier {
 
   /** Feeds one frame (`hand` null when no hand is in view). Returns the gestures it completed. */
   push(t: number, hand: Hand | null): Gesture[] {
+    if (!hand) {
+      this.seen = [];
+      this.offSince = -1;
+      this.offPalmSince = -1;
+      return this.step(t, null, true);
+    }
+    const [x, y] = palmCenter(hand);
+    this.seen.push({ t, size: handSize(hand), x, y });
+    this.seen = this.seen.filter((s) => t - s.t <= 1300);
+    // Games and Practice take any hand: they're being looked at.
+    const why = this.opts.alwaysAwake ? null : offside(this.seen, this.opts.calibration);
+    if (!why) {
+      this.offSince = -1;
+      this.offWhy = null;
+      this.offPalmSince = -1;
+      // Always looking: a hand that counts is awake at once.
+      const out: Gesture[] = [];
+      if (this.opts.alwaysLooking && !this.awake) {
+        this.awake = true;
+        this.awakeUntil = t + AWAKE_MS;
+        this.miss = null;
+        this.palmSince = -1;
+        out.push("wake");
+      }
+      return [...out, ...this.step(t, hand, true)];
+    }
+    // A hand that doesn't count is treated as no hand: nothing fires, nothing wakes, and Lens
+    // goes back to sleep soon if it was awake.
+    if (this.offSince < 0) this.offSince = t;
+    this.offWhy = why;
+    if (this.awake) this.awakeUntil = Math.min(this.awakeUntil, t + QUICK_SLEEP_MS);
+    const p = pose(hand, false);
+    // Clearly trying: an open palm, facing the camera, held up where it doesn't count.
+    const trying = why !== "walking" && p === "palm" && palmFacing(hand);
+    if (!trying) this.offPalmSince = -1;
+    else if (this.offPalmSince < 0) this.offPalmSince = t;
+    const out = this.step(t, null, false);
+    this.lastPose = p;
+    return out;
+  }
+
+  private step(t: number, hand: Hand | null, exitOk: boolean): Gesture[] {
     const out: Gesture[] = [];
     this.lastT = t;
     const awake = this.opts.alwaysAwake || this.awake;
@@ -277,7 +413,7 @@ export class Classifier {
       // A swipe down followed by no hand: the hand was lowered, not swiped.
       this.downAt = -1;
       // A fast swipe that carries the hand out of the picture still counts.
-      if (awake && !this.pinched && t >= this.cooldownUntil) {
+      if (exitOk && awake && !this.pinched && t >= this.cooldownUntil) {
         const g = this.exitSwipe(t);
         if (g) {
           out.push(g);
@@ -347,6 +483,11 @@ export class Classifier {
     }
     if (t < this.cooldownUntil) {
       this.track = [];
+      // A pinch that closes during the cooldown is timed from when it closed.
+      if (p === "pinch" && !this.pinched) {
+        this.pinchStart = t;
+        this.pinchFrom = [cx, cy];
+      }
       this.pinched = p === "pinch";
       return out;
     }
@@ -427,7 +568,9 @@ export class Classifier {
     const open = p === "palm" || p === "other";
     this.track.push({ t, x: cx, y: cy, open });
     this.track = this.track.filter((s) => t - s.t <= 450);
-    if (open && this.track[0].open) {
+    // Always looking: a hand just raised into view isn't a swipe up.
+    const settled = !this.opts.alwaysLooking || t - this.handSince >= SETTLE_MS;
+    if (open && this.track[0].open && settled) {
       const first = this.track[0];
       const dx = cx - first.x;
       const dy = cy - first.y;
@@ -435,7 +578,13 @@ export class Classifier {
       // needs the same arm move as one at the desk (within sane limits).
       const need = this.need(handSize(hand));
       let g: Gesture | null = null;
-      if (Math.abs(dx) > need && Math.abs(dx) > 2 * Math.abs(dy)) {
+      // A swipe starts from a hand that was about still: one already gliding along (someone
+      // walking past, an arm drifting) isn't swiping.
+      const before = this.seen.filter((q) => q.t <= first.t - 250).pop();
+      const gliding = !!before && first.t - before.t <= 400 && Math.hypot(first.x - before.x, first.y - before.y) > need * 0.5;
+      if (gliding) {
+        // nothing
+      } else if (Math.abs(dx) > need && Math.abs(dx) > 2 * Math.abs(dy)) {
         // The image is mirrored: x falling is your hand moving to your right.
         g = dx < 0 ? "swipe_right" : "swipe_left";
       } else if (Math.abs(dy) > need * 0.9 && Math.abs(dy) > 2 * Math.abs(dx)) {

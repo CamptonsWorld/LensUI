@@ -211,7 +211,7 @@ export const ALL_PAGES: PageDef[] = [
     keywords: ["phone", "mobile", "remote", "trackpad", "touchpad", "keyboard", "qr code", "pair", "iphone", "android", "presenter", "slides", "gesture", "gestures", "webcam", "hand", "arcade", "games", "controller"],
     sections: [
       { id: "phone", label: "Lens Mobile", keywords: ["pair", "qr code", "phone", "remote"] },
-      { id: "gestures", label: "Camera gestures", keywords: ["gesture", "webcam", "camera", "hand", "wave", "swipe", "pinch", "point", "fist", "volume", "hints", "remap"] },
+      { id: "gestures", label: "Camera gestures", keywords: ["gesture", "webcam", "camera", "hand", "wave", "swipe", "pinch", "point", "fist", "volume", "hints", "remap", "always looking", "calibrate", "recalibrate", "where you sit"] },
       { id: "arcade", label: "Lens Arcade", keywords: ["games", "arcade", "play", "controller"] },
     ],
   },

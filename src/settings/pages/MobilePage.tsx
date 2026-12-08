@@ -220,6 +220,14 @@ export const MobilePage: React.FC<PageProps> = ({ section, config, updateConfig 
             />
           </Row>
         )}
+        <Row label="Where you sit" desc={g.calibration ? "Lens answers a hand about where you held it up in the setup, so someone walking past doesn't move anything." : "Not set yet, so any hand in view can make a move. Set it so Lens answers only you, where you sit."}>
+          <button type="button" data-weight="medium" className="cc-btn" onClick={() => openFeatureSetup("calibrate").catch(oops("open the camera gestures setup"))}>
+            {g.calibration ? "Recalibrate" : "Set where you sit"}
+          </button>
+        </Row>
+        <Row label="Always looking" desc="No open-palm wake: a hand where you sit works at once. Lens still ignores a hand passing by.">
+          <Toggle label="Always looking" checked={!!g.alwaysLooking} disabled={!g.enabled} onChange={(v) => setGestures({ alwaysLooking: v })} />
+        </Row>
         <Row label="Sensitivity" desc="How small a move Lens reacts to.">
           <div className="lmob-gx-sens">
             <FillSlider
@@ -276,6 +284,18 @@ export const MobilePage: React.FC<PageProps> = ({ section, config, updateConfig 
             <Toggle label="Show hints in the Top Bar" checked={g.hints ?? true} onChange={(v) => setGestures({ hints: v })} />
           </Row>
         {gs.note && <StateNote kind="error">{gs.note}</StateNote>}
+        {!g.enabled && (
+          <StateNote
+            kind="info"
+            action={
+              <button type="button" data-weight="medium" className="cc-btn" onClick={() => switchGestures(true)}>
+                Turn on
+              </button>
+            }
+          >
+            Camera gestures are off, so your desktop doesn't answer your hand.
+          </StateNote>
+        )}
         <Practice enabled={g.enabled} sensitivity={g.sensitivity} rate={gs.rate} cost={gs.cost} level={gs.level} />
       </Section>
 

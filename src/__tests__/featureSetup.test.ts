@@ -7,6 +7,7 @@ import {
   GESTURE_PAGES,
   GESTURE_TUTORIAL,
   VOICE_PAGES,
+  calibrationFrom,
   gestureDraft,
   gesturePatch,
   gestureSummary,
@@ -25,21 +26,37 @@ const read = (p: string) => fs.readFileSync(path.join(root, p), "utf8");
 
 describe("camera gestures setup", () => {
   test("opens with what it is, checks the camera, teaches every move, then choices and Done", () => {
-    expect(GESTURE_PAGES.map((p) => p.id)).toEqual(["welcome", "camera", "wake", "swipes", "pinch", "holds", "choices", "done"]);
-    for (const id of ["wake", "swipes", "pinch", "holds"]) expect(GESTURE_TUTORIAL.has(id)).toBe(true);
+    expect(GESTURE_PAGES.map((p) => p.id)).toEqual(["welcome", "camera", "sit", "wake", "swipes", "pinch", "holds", "choices", "done"]);
+    for (const id of ["sit", "wake", "swipes", "pinch", "holds"]) expect(GESTURE_TUTORIAL.has(id)).toBe(true);
   });
 
   test("the draft starts from what's saved, and bad values fall back to the defaults", () => {
-    expect(gestureDraft(null)).toEqual({ when: "media", sensitivity: 3, flip: false, hints: true, camera: "" });
-    expect(gestureDraft({ when: "always", sensitivity: 5, flip: true, hints: false, camera: "cam-1" })).toEqual({ when: "always", sensitivity: 5, flip: true, hints: false, camera: "cam-1" });
+    expect(gestureDraft(null)).toEqual({ when: "media", sensitivity: 3, flip: false, hints: true, camera: "", calibration: null, alwaysLooking: false });
+    const cal = { size: 0.15, x: 0.4, y: 0.6, spread: 0.33 };
+    expect(gestureDraft({ when: "always", sensitivity: 5, flip: true, hints: false, camera: "cam-1", calibration: cal, alwaysLooking: true })).toEqual({ when: "always", sensitivity: 5, flip: true, hints: false, camera: "cam-1", calibration: cal, alwaysLooking: true });
+    expect(gestureDraft({ calibration: { size: Number.NaN, x: 0, y: 0, spread: 0 } }).calibration).toBeNull();
     expect(gestureDraft({ when: "whenever", sensitivity: 99 }).when).toBe("media");
     expect(gestureDraft({ sensitivity: 99 }).sensitivity).toBe(3);
   });
 
   test("Finish turns gestures on, marks the setup done and keeps the person's own map", () => {
-    const p = gesturePatch({ enabled: false, when: "media", sensitivity: 3, off: ["point"], map: { pinch: "mute" } }, { when: "games", sensitivity: 4, flip: true, hints: false, camera: "" });
-    expect(p).toMatchObject({ enabled: true, setupDone: true, when: "games", sensitivity: 4, flip: true, hints: false, off: ["point"], map: { pinch: "mute" } });
-    expect(gestureSummary({ when: "games", sensitivity: 4, flip: true, hints: false })).toContain("Camera may be on: Only in games");
+    const d = { when: "games" as const, sensitivity: 4, flip: true, hints: false, camera: "", calibration: null, alwaysLooking: true };
+    const p = gesturePatch({ enabled: false, when: "media", sensitivity: 3, off: ["point"], map: { pinch: "mute" } }, d);
+    expect(p).toMatchObject({ enabled: true, setupDone: true, when: "games", sensitivity: 4, flip: true, hints: false, off: ["point"], map: { pinch: "mute" }, alwaysLooking: true, calibration: null });
+    expect(gestureSummary(d)).toContain("Camera may be on: Only in games");
+    expect(gestureSummary(d)).toContain("Start with: Always looking");
+  });
+
+  test("where you sit: a palm held still about a second sets the size, place and zone", () => {
+    const held = Array.from({ length: 20 }, (_, i) => ({ t: i * 66, size: 0.15 + (i % 2) * 0.004, x: 0.4 + (i % 3) * 0.005, y: 0.62 }));
+    const cal = calibrationFrom(held);
+    expect(cal).not.toBeNull();
+    expect(cal!.size).toBeCloseTo(0.15, 1);
+    expect(cal!.x).toBeCloseTo(0.405, 2);
+    expect(cal!.spread).toBeCloseTo(2.2 * cal!.size, 3); // 2.2 hand-sizes
+    // Too short, or moving: not yet.
+    expect(calibrationFrom(held.slice(0, 8))).toBeNull();
+    expect(calibrationFrom(held.map((s, i) => ({ ...s, x: 0.2 + i * 0.03 })))).toBeNull();
   });
 
   test("the tutorial cards follow the swipe direction picked in the draft", () => {

@@ -1,7 +1,7 @@
 // Camera gestures classifier (src/gestures/classify.ts): poses, the wake clutch, swipes in the
 // person's own direction, pinch, holds, cooldowns, and near-misses that must do nothing.
 import { describe, expect, test } from "bun:test";
-import { Classifier, handSize, palmFacing, pose, synthHand, type Gesture, type Hand } from "../gestures/classify";
+import { Classifier, handSize, offside, palmFacing, pose, synthHand, type Calibration, type Gesture, type Hand } from "../gestures/classify";
 
 function run(c: Classifier, frames: [number, Hand | null][]): Gesture[] {
   return frames.flatMap(([t, h]) => c.push(t, h));
@@ -89,7 +89,8 @@ describe("gestures once awake", () => {
     const got = run(c, [...move("palm", 1200, 300, 0.8, 0.5, 0.3, 0.5), ...move("palm", 1520, 200, 0.3, 0.5, 0.25, 0.5)]);
     expect(got).toEqual(["swipe_right"]);
     c = woken();
-    expect(run(c, move("palm", 1200, 2500, 0.8, 0.5, 0.3, 0.5))).toEqual([]);
+    // (A slow drift across the picture looks like walking past: nothing fires, and Lens sleeps.)
+    expect(run(c, move("palm", 1200, 2500, 0.8, 0.5, 0.3, 0.5)).filter((g) => g !== "sleep")).toEqual([]);
   });
   test("diagonal waves are ignored", () => {
     const c = woken();
@@ -104,7 +105,8 @@ describe("gestures once awake", () => {
   });
   test("a held pinch grabs, and the slide is measured in hand-sizes, up positive", () => {
     for (const scale of [0.18, 0.09]) {
-      const c = woken();
+      const c = new Classifier({ sensitivity: 3 });
+      expect(run(c, still("palm", 0, 700).map(([t]) => [t, synthHand("palm", 0.5, 0.5, scale)] as [number, Hand]))).toEqual(["wake"]);
       const hs = handSize(synthHand("pinch", 0.5, 0.6, scale));
       const at = (t: number, y: number): [number, Hand] => [t, synthHand("pinch", 0.5, y, scale)];
       expect(run(c, [at(1000, 0.6), at(1200, 0.6), at(1400, 0.6), at(1500, 0.6)])).toEqual(["grab"]);
@@ -222,8 +224,8 @@ describe("the on-screen cue", () => {
 
   test("a swipe made while asleep says Lens is asleep", () => {
     const c = new Classifier({ sensitivity: 3 });
-    // The hand is raised and drifts (never still long enough to wake), then sweeps across.
-    run(c, move("palm", 0, 800, 0.9, 0.5, 0.75, 0.5));
+    // The hand is raised (never an open palm held still, so it doesn't wake), then sweeps across.
+    run(c, still("fist", 0, 800, 0.75, 0.5));
     expect(c.awake).toBe(false);
     run(c, move("palm", 866, 330, 0.75, 0.5, 0.25, 0.5));
     expect(c.awake).toBe(false);
@@ -236,5 +238,68 @@ describe("the on-screen cue", () => {
     const cue = c.cue;
     expect(cue?.kind).toBe("holding");
     expect(cue && "progress" in cue ? cue.progress : 0).toBeGreaterThan(0.3);
+  });
+});
+
+// Where the person sits (synthetic hands at scale 0.18 are about 0.108 across, palm at 0.5, 0.5).
+const CAL: Calibration = { size: 0.108, x: 0.5, y: 0.5, spread: 0.3 };
+
+describe("only a hand where you sit counts", () => {
+  test("the size band and the zone", () => {
+    const at = (size: number, x: number, y: number) => [{ t: 0, size, x, y }];
+    expect(offside(at(0.108, 0.5, 0.5), CAL)).toBeNull();
+    expect(offside(at(0.05, 0.5, 0.5), CAL)).toBe("size"); // someone behind you
+    expect(offside(at(0.2, 0.5, 0.5), CAL)).toBe("size"); // leaning right up to the camera
+    expect(offside(at(0.108, 0.95, 0.5), CAL)).toBe("zone");
+    // No calibration: any single frame counts (today's behaviour).
+    expect(offside(at(0.05, 0.95, 0.5), null)).toBeNull();
+  });
+  test("walking past (one way for over a second) or toward the camera never counts", () => {
+    const walk = Array.from({ length: 20 }, (_, i) => ({ t: i * 66, size: 0.1, x: 0.9 - i * 0.03, y: 0.5 }));
+    expect(offside(walk, null)).toBe("walking");
+    const toward = Array.from({ length: 20 }, (_, i) => ({ t: i * 66, size: 0.06 + i * 0.004, x: 0.5, y: 0.5 }));
+    expect(offside(toward, null)).toBe("walking");
+    // A swipe, then a still hand: not walking.
+    const swipe = Array.from({ length: 20 }, (_, i) => ({ t: i * 66, size: 0.1, x: i < 5 ? 0.8 - i * 0.1 : 0.4, y: 0.5 }));
+    expect(offside(swipe, null)).toBeNull();
+  });
+  test("a palm held up outside the zone doesn't wake Lens, and after a moment says where to hold it", () => {
+    const c = new Classifier({ sensitivity: 3, calibration: CAL });
+    expect(run(c, still("palm", 0, 1500, 0.92, 0.5))).toEqual([]);
+    expect(c.awake).toBe(false);
+    expect(c.cue).toEqual({ kind: "outside" });
+    // Back where you sit, it wakes as usual.
+    expect(run(c, still("palm", 1566, 2400, 0.5, 0.5))).toEqual(["wake"]);
+  });
+  test("walking past while awake fires nothing and puts Lens to sleep soon", () => {
+    const c = new Classifier({ sensitivity: 3, calibration: CAL });
+    expect(run(c, still("palm", 0, 700))).toEqual(["wake"]);
+    // Drifting right to left across the picture for 2 s, as someone walking by.
+    const got = run(c, move("palm", 766, 2000, 0.8, 0.5, 0.2, 0.5));
+    expect(got.filter((g) => g.startsWith("swipe"))).toEqual([]);
+    expect(got).toContain("sleep");
+  });
+  test("a swipe where you sit still works with a calibration", () => {
+    const c = new Classifier({ sensitivity: 3, calibration: CAL });
+    expect(run(c, still("palm", 0, 700))).toEqual(["wake"]);
+    expect(run(c, [...still("palm", 766, 1200, 0.62, 0.5), ...move("palm", 1266, 250, 0.62, 0.5, 0.4, 0.5)])).toEqual(["swipe_right"]);
+  });
+});
+
+describe("always looking", () => {
+  test("a pinch works straight away, with no wake step", () => {
+    const c = new Classifier({ sensitivity: 3, alwaysLooking: true });
+    const got = run(c, [...still("palm", 0, 130), ...still("pinch", 200, 330), ...still("palm", 400, 500)]);
+    expect(got).toEqual(["wake", "pinch"]);
+  });
+  test("raising a hand into view isn't a swipe up", () => {
+    const c = new Classifier({ sensitivity: 3, alwaysLooking: true });
+    const got = run(c, move("palm", 0, 300, 0.5, 0.85, 0.5, 0.5));
+    expect(got.filter((g) => g.startsWith("swipe"))).toEqual([]);
+  });
+  test("a hand outside where you sit stays asleep", () => {
+    const c = new Classifier({ sensitivity: 3, alwaysLooking: true, calibration: CAL });
+    expect(run(c, still("pinch", 0, 600, 0.95, 0.5))).toEqual([]);
+    expect(c.awake).toBe(false);
   });
 });

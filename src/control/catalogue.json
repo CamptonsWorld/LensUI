@@ -69,7 +69,7 @@
     "AI access": 18,
     "Alt+drag": 6,
     "Behaviour": 23,
-    "Camera gestures": 9,
+    "Camera gestures": 11,
     "Clipboard": 10,
     "Command & Shelf": 1,
     "Desktop": 1,
@@ -97,7 +97,7 @@
     "Window styling": 9,
     "Workspaces & tiling": 10
   },
-  "count": 272,
+  "count": 274,
   "entries": [
     {
       "capability": "change_settings",
@@ -1840,6 +1840,34 @@
       "schema": {
         "type": "boolean"
       },
+      "store": "config"
+    },
+    {
+      "capability": "change_settings",
+      "category": "Camera gestures",
+      "default": false,
+      "description": "Sets the always looking option under Camera gestures.",
+      "example": "{\"args\":{\"changes\":{\"gestures.alwaysLooking\":true}},\"tool\":\"lens_set\"}",
+      "label": "Always looking",
+      "path": "gestures.alwaysLooking",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "type": "boolean"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_settings",
+      "category": "Camera gestures",
+      "default": null,
+      "description": "Sets the calibration option under Camera gestures.",
+      "example": "{\"args\":{\"changes\":{\"gestures.calibration\":null}},\"tool\":\"lens_set\"}",
+      "label": "Calibration",
+      "path": "gestures.calibration",
+      "reversible": true,
+      "risk": "low",
+      "schema": {},
       "store": "config"
     },
     {

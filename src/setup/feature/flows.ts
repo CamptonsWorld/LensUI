@@ -6,6 +6,7 @@
 // while its own page is open, only to show that it works; nothing runs from it there.
 import type { SlidePage } from "./SetupSlides";
 import { DEFAULT_MAP, actionFor, action, sensitivityWord, type GestureSettings, type RemapId } from "../../gestures/catalog";
+import type { Calibration } from "../../gestures/classify";
 import type { VoiceConfig } from "../../voice/contract";
 
 // ------------------------------------------------------------------------------- gestures
@@ -13,6 +14,7 @@ import type { VoiceConfig } from "../../voice/contract";
 export const GESTURE_PAGES: readonly SlidePage[] = [
   { id: "welcome", label: "Camera gestures" },
   { id: "camera", label: "Your camera" },
+  { id: "sit", label: "Where you sit" },
   { id: "wake", label: "Wake Lens" },
   { id: "swipes", label: "Swipes" },
   { id: "pinch", label: "Pinch" },
@@ -21,8 +23,46 @@ export const GESTURE_PAGES: readonly SlidePage[] = [
   { id: "done", label: "Done" },
 ];
 
+/** Settings › Recalibrate: only the "where you sit" page, then Done. */
+export const CALIBRATE_PAGES: readonly SlidePage[] = [
+  { id: "sit", label: "Where you sit" },
+  { id: "done", label: "Done" },
+];
+
 /** Tutorial pages: trying the moves changes nothing, so "Skip this step" just moves on. */
-export const GESTURE_TUTORIAL = new Set(["wake", "swipes", "pinch", "holds"]);
+export const GESTURE_TUTORIAL = new Set(["sit", "wake", "swipes", "pinch", "holds"]);
+
+/** One frame of the hand held up on the "where you sit" page (the camera's own picture, 0–1). */
+export interface SitSample {
+  t: number;
+  size: number;
+  x: number;
+  y: number;
+}
+
+/** How long the palm is held still on the "where you sit" page. */
+export const SIT_HOLD_MS = 1200;
+
+/**
+ * Where the person sits, from a still palm held up for SIT_HOLD_MS: the middle of the hand's
+ * size and place, and a zone around it about two hand-sizes wide each way (at least a quarter of
+ * the picture), so swipes from there stay inside. Null until the hand has been held still long
+ * enough.
+ */
+export function calibrationFrom(samples: readonly SitSample[]): Calibration | null {
+  if (samples.length < 6) return null;
+  const last = samples[samples.length - 1];
+  const held = samples.filter((s) => last.t - s.t <= SIT_HOLD_MS);
+  if (last.t - held[0].t < SIT_HOLD_MS * 0.9) return null;
+  const mid = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
+  const size = mid(held.map((s) => s.size));
+  const x = mid(held.map((s) => s.x));
+  const y = mid(held.map((s) => s.y));
+  // Still: every frame within a third of a hand of the middle.
+  if (held.some((s) => Math.hypot(s.x - x, s.y - y) > Math.max(0.05, size * 0.33))) return null;
+  const r = (n: number) => Math.round(n * 1000) / 1000;
+  return { size: r(size), x: r(x), y: r(y), spread: r(Math.min(0.45, Math.max(0.25, size * 2.2))) };
+}
 
 export type When = "media" | "games" | "always";
 
@@ -33,12 +73,22 @@ export interface GestureDraft {
   hints: boolean;
   /** The camera's device id; "" for Windows' default. */
   camera: string;
+  /** Where the person sits (the "where you sit" page); null: not set. */
+  calibration: Calibration | null;
+  /** No open-palm wake: a hand where you sit works at once. */
+  alwaysLooking: boolean;
 }
 
 export function gestureDraft(g: Partial<GestureSettings> | null | undefined): GestureDraft {
   const when = g?.when === "games" || g?.when === "always" ? g.when : "media";
   const s = Number(g?.sensitivity);
-  return { when, sensitivity: Number.isFinite(s) && s >= 1 && s <= 5 ? Math.round(s) : 3, flip: !!g?.flip, hints: g?.hints !== false, camera: typeof g?.camera === "string" ? g.camera : "" };
+  return { when, sensitivity: Number.isFinite(s) && s >= 1 && s <= 5 ? Math.round(s) : 3, flip: !!g?.flip, hints: g?.hints !== false, camera: typeof g?.camera === "string" ? g.camera : "", calibration: validCalibration(g?.calibration), alwaysLooking: !!g?.alwaysLooking };
+}
+
+function validCalibration(c: Calibration | null | undefined): Calibration | null {
+  if (!c) return null;
+  const ok = [c.size, c.x, c.y, c.spread].every((n) => typeof n === "number" && Number.isFinite(n)) && c.size > 0;
+  return ok ? { size: c.size, x: c.x, y: c.y, spread: c.spread } : null;
 }
 
 export const WHEN_CHOICES: readonly { id: When; label: string; line: string }[] = [
@@ -59,6 +109,8 @@ export function gesturePatch(base: Partial<GestureSettings> | null | undefined, 
     flip: d.flip,
     hints: d.hints,
     camera: d.camera,
+    calibration: d.calibration,
+    alwaysLooking: d.alwaysLooking,
     setupDone: true,
   } as GestureSettings & { setupDone: boolean };
 }
@@ -71,6 +123,8 @@ export function gestureSummary(d: GestureDraft, cameraName = ""): string[] {
     `Sensitivity: ${sensitivityWord(d.sensitivity)}`,
     `Swipe direction: ${d.flip ? "Hand points the way" : "Content follows"}`,
     `Hints in the Top Bar: ${d.hints ? "on" : "off"}`,
+    `Where you sit: ${d.calibration ? "set" : "not set (any hand in view counts)"}`,
+    `Start with: ${d.alwaysLooking ? "Always looking" : "An open palm"}`,
   ];
 }
 
@@ -82,6 +136,11 @@ export function moveLine(g: Partial<GestureSettings> | null | undefined, d: Gest
 
 export const SWIPES: readonly RemapId[] = ["swipe_up", "swipe_left", "swipe_right", "swipe_down"];
 export { DEFAULT_MAP };
+
+export const START_CHOICES: readonly { looking: boolean; label: string; line: string }[] = [
+  { looking: false, label: "An open palm", line: "Hold up an open palm to wake Lens, then make your move. Nothing happens by accident." },
+  { looking: true, label: "Always looking", line: "No wake step: a hand where you sit works at once. Lens still ignores a hand passing by." },
+];
 
 /** Volume shown while the tutorial's grab slides: 50 %, 2 % for each tenth of a hand-size. */
 export function slideLevel(dy: number): number {
