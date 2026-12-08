@@ -33,6 +33,17 @@
 .lb-side-addr .lb-suggest { right: auto; width: min(560px, calc(100vw - 32px)); }
 .lb-side-right .lb-side-addr .lb-suggest { left: auto; right: 0; }
 .lb-side-addr .lb-loadbar { position: absolute; left: 12px; right: 12px; top: 39px; }
+/* The keys row never overlaps itself (2026-12-08, Campton: "squashed if the pane is too small"):
+   the keys and window buttons keep their size, and a narrow pane drops the least-used parts first
+   (your menu's arrow, then Forward, which stays on Alt+Right and the page's right-click menu). */
+.lb-pane-top .lb-side.is-home { container: lb-pane / inline-size; }
+.lb-side-top.has-keys > *, .lb-side-keys > * { flex-shrink: 0; }
+@container lb-pane (max-width: 290px) {
+  .lb-side-top.has-keys .lb-hspace > svg.lb-dim { display: none; }
+}
+@container lb-pane (max-width: 260px) {
+  .lb-side-keys [aria-label="Forward"] { display: none; }
+}
 .lb-side-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .lb-side-tools:empty { display: none; }
 .lb-side-tools .lb-approve-pill { flex: 1 1 100%; justify-content: center; }
