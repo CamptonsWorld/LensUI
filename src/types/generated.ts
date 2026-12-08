@@ -2585,7 +2585,7 @@ export interface LensMagicContext {
  * Rust: `magic::LensTargetInput`
  */
 export interface LensTargetInput {
-  /** "dockItem" | "shelfItem" | "notification" */
+  /** "dockItem" | "shelfItem" | "notification" | "fileItem" | "folderItem" */
   kind: string;
   id: string;
   label: string;
