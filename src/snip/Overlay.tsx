@@ -13,6 +13,7 @@ import type { Rect } from "./geom";
 import { aiStatus } from "../ai/client";
 import type { AiStatus } from "../ai/contract";
 import { failLine, logFail, quiet, retryOnce } from "../failsafe/calls";
+import { afterNoSession, errorTakesTheScreen, readingIsCurrent } from "./overlayModel";
 
 type Phase =
   | { kind: "idle" }
@@ -29,10 +30,12 @@ export const Overlay: React.FC = () => {
   const lastSession = useRef<SessionInfo | null>(null);
   const phaseRef = useRef<Phase>(phase);
   phaseRef.current = phase;
+  const shownId = useRef<string | null>(null);
 
   const close = useCallback(() => {
     setPhase({ kind: "idle" });
     setAnalysis(null);
+    shownId.current = null;
     // A refused close would leave the overlay window over the whole screen: try once more.
     void retryOnce(() => snipClose(), "Snip", "close the snip window");
   }, []);
@@ -48,7 +51,12 @@ export const Overlay: React.FC = () => {
   const openStudio = useCallback((info: SnipInfo, _session: SessionInfo | null, mask: { x: number; y: number }[] | null = null) => {
     setAnalysis(null);
     setPhase({ kind: "studio", info, area: { x: 0, y: 0, w: window.innerWidth, h: window.innerHeight }, mask });
-    snipAnalyze(info.id).then(setAnalysis).catch((e) => setAnalysis({ ocr: null, suggestions: [], error: String(e) }));
+    // A reading of the snip before must not land on this one.
+    shownId.current = info.id;
+    const mine = (a: Analysis) => {
+      if (readingIsCurrent(info.id, shownId.current)) setAnalysis(a);
+    };
+    snipAnalyze(info.id).then(mine).catch((e) => mine({ ocr: null, suggestions: [], error: String(e) }));
   }, []);
 
   const begin = useCallback(async () => {
@@ -70,8 +78,14 @@ export const Overlay: React.FC = () => {
     // shown, so no session here means the snip already ended.
     const startOrClose = () =>
       begin()
-        .then((ok) => {
-          if (!ok && phaseRef.current.kind === "idle") close();
+        .then(async (ok) => {
+          if (ok) return;
+          // A snip can have finished while this page was still asking: look once more before
+          // closing, because closing also drops a waiting snip and hides the window it opened in.
+          const pending = phaseRef.current.kind === "idle" ? await snipTakePending().catch(() => null) : null;
+          const next = afterNoSession(phaseRef.current.kind, pending);
+          if (next.do === "open") openStudio(next.snip, null);
+          else if (next.do === "close") close();
         })
         .catch((e) => {
           logFail("Snip", "start the snip")(e);
@@ -91,7 +105,11 @@ export const Overlay: React.FC = () => {
         aiStatus().then(setAi).catch(() => setAi(null));
         openStudio(info, lastSession.current);
       }),
-      on<string>(EVT.error, (m) => setPhase({ kind: "error", message: m })),
+      on<string>(EVT.error, (m) => {
+        // The message closes the window after a few seconds: an open editor keeps its work.
+        if (errorTakesTheScreen(phaseRef.current.kind)) setPhase({ kind: "error", message: m });
+        else logFail("Snip", "take the new snip")(m);
+      }),
       on<{ step: number }>(EVT.scroll, (p) => setPhase({ kind: "busy", message: `Scrolling… ${p.step} step${p.step === 1 ? "" : "s"}` })),
     ];
     return () => {
@@ -173,6 +191,7 @@ export const Overlay: React.FC = () => {
     return (
       <div className="snip-root">
         <Studio
+          key={phase.info.id /* a new snip starts a new editor: no marks or crop from the one before */}
           info={phase.info}
           settings={settings}
           ai={ai}
