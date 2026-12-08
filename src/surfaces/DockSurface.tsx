@@ -75,6 +75,8 @@ import {
   notifBadgeFor,
   orderGroups,
   prefersReducedMotion,
+  reorderUnpinned,
+  unpinnedItemKey,
   type DockContextMenu as DockMenuState,
   type DockExtras,
   type DockFilterTab,
@@ -189,6 +191,8 @@ export const DockSurface: React.FC = () => {
   /** Pinned order while a drag is in progress: shown at once, saved to the config once on release. */
   const [dragPinOrder, setDragPinOrder] = useState<string[] | null>(null);
   const dragPinOrderRef = useRef<string[] | null>(null);
+  /** The unpinned groups in the order shown, for drags in progress. */
+  const extraGroupKeysRef = useRef<string[]>([]);
   /** Icons that moved during a reorder glide from where they were (FLIP). */
   const reorderFlip = useRef<FlipCapture | null>(null);
   const isVerticalRef = useRef(false);
@@ -804,6 +808,8 @@ export const DockSurface: React.FC = () => {
   // order the person dragged them into (src/dock/model.ts).
   const { pinnedRows, extraGroups: extraGroupsRaw } = assignWindows(pinnedApps, runningWindows);
   const extraGroups = orderGroups(extraGroupsRaw, unpinnedOrder);
+  // The latest order for the drag handlers, which were created at pointer-down (as for pins).
+  extraGroupKeysRef.current = extraGroups.map((g) => g.key);
 
   reflow.render(
     [
@@ -850,16 +856,13 @@ export const DockSurface: React.FC = () => {
     if (!changed) setDragPinOrder(null);
   };
 
+  /** Moves a running app that is not pinned (kept for this session; item keys, src/dock/model.ts). */
   const reorderUnpinnedKeys = (fromKey: string, toKey: string) => {
-    if (fromKey === toKey) return;
-    const base = extraGroups.map((g) => g.key);
-    const fromIdx = base.indexOf(fromKey);
-    const toIdx = base.indexOf(toKey);
-    if (fromIdx === -1 || toIdx === -1) return;
-    const [moved] = base.splice(fromIdx, 1);
-    base.splice(toIdx, 0, moved);
+    const next = reorderUnpinned(extraGroupKeysRef.current, fromKey, toKey);
+    if (!next) return;
     captureReorderFlip();
-    setUnpinnedOrder(base);
+    extraGroupKeysRef.current = next;
+    setUnpinnedOrder(next);
   };
 
   const beginItemDrag = (
@@ -1407,7 +1410,7 @@ export const DockSurface: React.FC = () => {
 
         {extraGroups.length > 0 && <div className="dock-divider" data-reflow-key="extras-divider" />}
         {extraGroups.map(({ key, primaryWin, wins }) => {
-          const itemKey = `unpin-${key}`;
+          const itemKey = unpinnedItemKey(key);
           const isSpotify = primaryWin.processName.toLowerCase().includes("spotify");
           const cleanLabel = primaryWin.processName.replace(/\.exe$/i, "");
           itemInfoRef.current.set(itemKey, { title: cleanLabel, isSpotify, wins, iconUrl: primaryWin.iconDataUrl });
