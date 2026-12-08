@@ -151,6 +151,12 @@ export class Classifier {
     return this.lastPose;
   }
 
+  /** While waking: how far through the still-palm hold the hand is, 0..1 (0 when not holding one). */
+  wakeProgress(t: number): number {
+    if (this.awake || this.palmSince < 0) return 0;
+    return Math.min(1, Math.max(0, (t - this.palmSince) / 600));
+  }
+
   /** While a grab is held: how far the hand has moved since it closed, in hand-sizes (up is positive). */
   get drag(): { active: boolean; dy: number } {
     return { active: this.grabbing, dy: this.grabbing ? this.grabDy : 0 };

@@ -30,14 +30,14 @@ describe("camera gestures setup", () => {
   });
 
   test("the draft starts from what's saved, and bad values fall back to the defaults", () => {
-    expect(gestureDraft(null)).toEqual({ when: "media", sensitivity: 3, flip: false, hints: true });
-    expect(gestureDraft({ when: "always", sensitivity: 5, flip: true, hints: false })).toEqual({ when: "always", sensitivity: 5, flip: true, hints: false });
+    expect(gestureDraft(null)).toEqual({ when: "media", sensitivity: 3, flip: false, hints: true, camera: "" });
+    expect(gestureDraft({ when: "always", sensitivity: 5, flip: true, hints: false, camera: "cam-1" })).toEqual({ when: "always", sensitivity: 5, flip: true, hints: false, camera: "cam-1" });
     expect(gestureDraft({ when: "whenever", sensitivity: 99 }).when).toBe("media");
     expect(gestureDraft({ sensitivity: 99 }).sensitivity).toBe(3);
   });
 
   test("Finish turns gestures on, marks the setup done and keeps the person's own map", () => {
-    const p = gesturePatch({ enabled: false, when: "media", sensitivity: 3, off: ["point"], map: { pinch: "mute" } }, { when: "games", sensitivity: 4, flip: true, hints: false });
+    const p = gesturePatch({ enabled: false, when: "media", sensitivity: 3, off: ["point"], map: { pinch: "mute" } }, { when: "games", sensitivity: 4, flip: true, hints: false, camera: "" });
     expect(p).toMatchObject({ enabled: true, setupDone: true, when: "games", sensitivity: 4, flip: true, hints: false, off: ["point"], map: { pinch: "mute" } });
     expect(gestureSummary({ when: "games", sensitivity: 4, flip: true, hints: false })).toContain("Camera may be on: Only in games");
   });

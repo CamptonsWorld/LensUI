@@ -8,7 +8,7 @@ import { Cpu, Eye, EyeOff } from "lucide-react";
 import { RainbowOrb } from "../Tour";
 import { SetupSlides, SlideHead, TryItem, DoneSlide } from "./SetupSlides";
 import { GESTURE_PAGES, GESTURE_TUTORIAL, NO_PICTURE_MS, SWIPES, WHEN_CHOICES, gestureDraft, gesturePatch, gestureSummary, moveLine, rateLine, slideLevel, type GestureDraft } from "./flows";
-import { Classifier, type Gesture, type Hand } from "../../gestures/classify";
+import { Classifier, palmFacing, pose as poseOf, type Gesture, type Hand } from "../../gestures/classify";
 import { drawFigure, type Body } from "../../gestures/figure";
 import { GESTURES, type GestureSettings } from "../../gestures/catalog";
 import { GestureGlyph } from "../../gestures/Glyphs";
@@ -19,6 +19,11 @@ import { fillStyle } from "../../ui/motion";
 import type { LensConfig } from "../../types/lens";
 
 const name = (id: string) => GESTURES.find((g) => g.id === id)?.name ?? id;
+
+/** What each move page needs before it ticks off and moves on by itself. */
+const PAGE_MOVES: Record<string, readonly string[]> = { wake: ["wake"], swipes: SWIPES, pinch: ["pinch", "grab"], holds: ["point", "fist"] };
+/** How long a finished page stays up, so the ticks can be seen, before the next one. */
+const NEXT_AFTER_MS = 1400;
 
 export interface GesturesFlowProps {
   config: LensConfig;
@@ -36,6 +41,11 @@ export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClos
   const [inView, setInView] = useState(false);
   const [done, setDone] = useState<Set<string>>(new Set());
   const [level, setLevel] = useState<number | null>(null);
+  // The wake page's live read of your hand: what to change, and how far through the hold you are.
+  const [wakeHint, setWakeHint] = useState<"" | "open" | "turn" | "hold">("");
+  const [wakePct, setWakePct] = useState(0);
+  // Pages that already moved on by themselves, so going Back to one doesn't skip it again.
+  const advanced = useRef(new Set<string>());
   const [cameras, setCameras] = useState<GestureCamera[]>([]);
   // The camera is open but no frame has come for a while (lid shut, shutter on, a virtual camera).
   const [noPicture, setNoPicture] = useState(false);
@@ -109,7 +119,11 @@ export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClos
     setLevel(null);
   }, [page]);
 
-  const mark = (id: string) => setDone((s) => (s.has(id) ? s : new Set(s).add(id)));
+  // A move counts on its own page only, so a page never ticks (and moves on) before you try it.
+  const mark = (id: string) => {
+    if (!PAGE_MOVES[page]?.includes(id)) return;
+    setDone((s) => (s.has(id) ? s : new Set(s).add(id)));
+  };
 
   const ink = () => (canvas.current ? getComputedStyle(canvas.current).color : undefined);
   useHandFeed(cameraPage, (hand: Hand | null) => {
@@ -120,6 +134,11 @@ export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClos
     const raw = hand ? toCamera(hand) : null;
     const woke = wake.current.push(now, raw);
     if (woke.includes("wake")) mark("wake");
+    if (page === "wake") {
+      const p = raw ? poseOf(raw) : null;
+      setWakeHint(!raw ? "" : p !== "palm" ? "open" : !palmFacing(raw) ? "turn" : "hold");
+      setWakePct(wake.current.wakeProgress(now));
+    }
     const got: Gesture[] = moves.current.push(now, raw);
     for (const x of got) mark(x === "release" ? "grab" : x);
     const drag = moves.current.drag;
@@ -127,6 +146,18 @@ export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClos
   }, (b) => {
     body.current = b;
   });
+
+  // A move page whose moves have all ticked moves on by itself after a moment.
+  const pageMoves = PAGE_MOVES[page];
+  const pageDone = !!pageMoves && pageMoves.every((m) => done.has(m));
+  useEffect(() => {
+    if (!pageDone || advanced.current.has(page)) return;
+    const t = window.setTimeout(() => {
+      advanced.current.add(page);
+      setIndex((i) => (GESTURE_PAGES[i]?.id === page ? i + 1 : i));
+    }, NEXT_AFTER_MS);
+    return () => window.clearTimeout(t);
+  }, [pageDone, page]);
 
   const skipAll = () => {
     gestures.tryCamera(null).catch(quiet);
@@ -146,6 +177,8 @@ export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClos
 
   const cameraLine = cam.note
     ? cam.note
+    : pageDone && !advanced.current.has(page)
+      ? "Nice, that's all of them. On to the next step…"
     : noPicture
       ? "No picture from this camera. Pick another one, or check its shutter or lid."
       : !cam.watching
@@ -264,7 +297,23 @@ export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClos
           <div className="wiz-split-text">
             <SlideHead eyebrow={eyebrow("Wake Lens")} title="Raise an open palm" lead="Face your palm to the camera and hold it still until this ticks." sub="That wakes Lens, and nothing else works until you do. It sleeps again after 4 seconds without a move, so scratching your nose never does anything." />
             <ul className="fsu-tries">
-              <TryItem done={done.has("wake")} icon={<GestureGlyph id="wake" />} title={name("wake")} line={done.has("wake") ? "Lens is awake. That's the move." : "Hold it still until this ticks."} />
+              <TryItem
+                done={done.has("wake")}
+                icon={<GestureGlyph id="wake" />}
+                title={name("wake")}
+                line={
+                  done.has("wake")
+                    ? "Lens is awake. That's the move."
+                    : wakeHint === "open"
+                      ? "Open your hand, fingers spread."
+                      : wakeHint === "turn"
+                        ? "Turn your palm to face the camera."
+                        : wakeHint === "hold"
+                          ? "That's it. Hold still…"
+                          : "Hold it still until this ticks."
+                }
+                state={done.has("wake") ? undefined : wakeHint === "hold" ? `${Math.round(wakePct * 100)} %` : undefined}
+              />
             </ul>
           </div>
           {handStage}
