@@ -826,7 +826,9 @@ const SCENARIOS = [
       await domClick(br.locator(".lb-setup-cta .lb-btn-primary")); // welcome → import
       await br.waitForSelector(".lb-setup-option", { timeout: 5000 });
       await next(); // import (start fresh) → look
-      await domClick(br.locator(".lb-setup-mode[aria-label^='Compact']"));
+      // Tabs across the top with no pane sit under More (2026-12-07: the pane is the standard).
+      await domClick(br.locator(".lb-setup-more > summary"));
+      await domClick(br.locator(".lb-setup-modes.is-top .lb-setup-mode[aria-label^='Compact']"));
       await shot(br, "browser-setup-look");
       await next(); // look → theme
       await br.waitForSelector(".lb-setup[data-step='theme'] .lb-theme", { timeout: 5000 });

@@ -148,8 +148,8 @@ export function CustomisePanel({ value, onChange }: { value: Appearance; onChang
         <TabModePicker value={a.tabsLayout === "horizontal" ? validStyle(a.tabStyle) : "vertical"} onChange={(m) => set(m === "vertical" ? { tabsLayout: "vertical" } : { tabsLayout: "horizontal", tabStyle: m })} />
         {a.tabsLayout !== "horizontal" ? (
           <div className="lb-make-row">
-            <span className="lb-label">Tab row</span>
-            <Seg label="Tab row" value={a.tabRow === false ? "off" : a.tabRowAbove ? "above" : "below"} onChange={(v) => set({ tabRow: v !== "off", tabRowAbove: v === "above" })} options={[["below", "Under the address bar"], ["above", "Above it"], ["off", "Off"]]} />
+            <span className="lb-label">Where tabs live</span>
+            <Seg label="Where tabs live" value={a.tabRow === false ? "off" : a.tabRowAbove ? "above" : "below"} onChange={(v) => set({ tabRow: v !== "off", tabRowAbove: v === "above" })} options={[["below", "Under the address bar"], ["above", "Above it"], ["off", "Only in the pane"]]} />
           </div>
         ) : null}
         <div className="lb-make-row">

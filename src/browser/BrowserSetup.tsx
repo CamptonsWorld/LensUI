@@ -16,7 +16,7 @@ import { defaultBrowserStatus, importDetect, importPreview, makeDefaultBrowser, 
 import { applyDraft, draftAppearance, draftFrom, initialDraft, PASSWORD_EXPORTS, withTheme, previewAppearance, SEARCH_ENGINES, SENDS, skipSettings, stepAfter, STEPS, summary, TOUR, type SetupDraft, type SetupStep, type TabRowPlace } from "./setupFlow";
 import { BackdropPicker, ModeThumb, ThemeGallery } from "./CustomisePanel";
 import { LayoutSection, LookSection, NewTabSection } from "./LayoutPanel";
-import { layoutOf } from "./layout";
+import { layoutOf, setLayout } from "./layout";
 import { TAB_STYLES, type TabStyle } from "./tabModes";
 import { backdropCss } from "./themes";
 import { oops, quiet } from "./oops";
@@ -45,7 +45,7 @@ const TOUR_ICONS: Record<string, React.ReactNode> = {
 const TITLES: Record<SetupStep, string> = {
   welcome: "Welcome to Lens Browser",
   import: "Bring your stuff",
-  look: "How should tabs look?",
+  look: "Where should your tabs live?",
   theme: "Pick a theme",
   newtab: "Your new tab",
   privacy: "Privacy",
@@ -54,12 +54,32 @@ const TITLES: Record<SetupStep, string> = {
 };
 
 type Mode = "vertical" | TabStyle;
-const ROW_PLACES: [TabRowPlace, string][] = [["below", "Row under the address bar"], ["above", "Row above it"], ["off", "Sidebar only"]];
-const ROW_LINES: Record<TabRowPlace, string> = {
-  below: "Tabs down the left with spaces and folders, and a thin row of them under the address bar.",
-  above: "Tabs down the left with spaces and folders, and a thin row of them above the address bar.",
-  off: "Tabs down the left only, with spaces and folders. The most room for pages.",
-};
+// Where tabs live (2026-12-07, Campton): the left pane always stays, with spaces and folders; the
+// choice is whether the same tabs also run in a row at the top, and where. Tabs across the top with
+// no pane are still there, under More.
+const PLACES: { id: TabRowPlace; label: string; line: string }[] = [
+  { id: "below", label: "Under the address bar", line: "Tabs in the left pane, and a slim row of them under the address bar." },
+  { id: "above", label: "Above the address bar", line: "Tabs in the left pane, and a slim row of them above the address bar." },
+  { id: "off", label: "Only in the pane", line: "Tabs in the left pane only. The most room for pages." },
+];
+// With the address in the pane, a tab row has nothing to sit under or above: it's one row on top.
+const PANE_PLACES: typeof PLACES = [
+  { id: "below", label: "A row across the top", line: "Tabs in the left pane, and a slim row of them across the top." },
+  PLACES[2],
+];
+const ADDRESS_LINE = " The address sits at the top of the pane, and comes back across the top when you hide the pane.";
+
+/** A small drawing of the window for each place: the pane, the address and the tab row. */
+function PlaceThumb({ place, paneAddr }: { place: TabRowPlace; paneAddr: boolean }) {
+  return (
+    <span className={`lb-mode-pic lb-place-pic p-${place}${paneAddr ? " is-pane-addr" : ""}`} aria-hidden>
+      <i className="side" />
+      {paneAddr ? <i className="addr in-pane" /> : <><i className="bar" /><i className="addr" /></>}
+      {place === "off" ? null : <><i className="strip" /><i className="t on t1" /><i className="t t2" /><i className="t t3" /></>}
+      <i className="v" /><i className="v" /><i className="v" />
+    </span>
+  );
+}
 const MODES: { id: Mode; label: string; line: string }[] = [
   { id: "vertical", label: "Sidebar", line: "Tabs down the left with spaces and folders, and a thin row of them under the address bar." },
   ...TAB_STYLES,
@@ -86,7 +106,7 @@ function Fav({ t }: { t: (typeof SAMPLE_TABS)[number] }) {
  * A real-size drawing of the browser in one tab style, so the choice shows how tabs will actually
  * look (the thumbnails alone didn't). Lens's own window buttons sit top-right, as they will.
  */
-export function TabPreview({ mode, buttons = true, row = "below" }: { mode: Mode; buttons?: boolean; row?: TabRowPlace }) {
+export function TabPreview({ mode, buttons = true, row = "below", paneAddr = false }: { mode: Mode; buttons?: boolean; row?: TabRowPlace; paneAddr?: boolean }) {
   // The real traffic-light component, inert: the preview shows them, it doesn't press them.
   const dots = buttons ? <span className="lb-pv-dots" aria-hidden inert><TrafficLights onClose={noop} onMinimize={noop} onMaximize={noop} /></span> : null;
   const nav = (
@@ -121,7 +141,9 @@ export function TabPreview({ mode, buttons = true, row = "below" }: { mode: Mode
       {mode === "vertical" ? (
         <>
           <span className="lb-pv-side">
-            <span className="lb-pv-row" />
+            {/* Address in the pane (Dia, Arc): the keys, the window buttons and the address up here. */}
+            {paneAddr ? <span className="lb-pv-row is-keys">{nav}{dots}</span> : <span className="lb-pv-row" />}
+            {paneAddr ? addr(true) : null}
             <span className="lb-pv-space"><LensLogo size={14} className="lb-pv-logo" /></span>
             <span className="lb-pv-search is-pane"><Search size={11} /> Search anything</span>
             {SAMPLE_TABS.map((t, i) => (
@@ -132,7 +154,7 @@ export function TabPreview({ mode, buttons = true, row = "below" }: { mode: Mode
           <span className="lb-pv-main">
             {/* The pane and the thin tab row, where the real frame draws it (above, under or none). */}
             {row === "above" ? <span className="lb-pv-strip is-row">{tabs()}</span> : null}
-            <span className="lb-pv-bar">{nav}{addr()}{dots}</span>
+            {paneAddr ? null : <span className="lb-pv-bar">{nav}{addr()}{dots}</span>}
             {row === "below" ? <span className="lb-pv-strip is-row">{tabs()}</span> : null}
             {page}
           </span>
@@ -197,6 +219,7 @@ export function BrowserSetup({ settings, seed, live, buttons, onPreview, onFinis
   const look = draftAppearance(settings, draft);
   const setLook = (a: typeof look) => setDraft((d) => draftFrom(d, a));
   const pins = layoutOf(look).pins;
+  const paneAddr = layoutOf(look).addressInSidebar;
   const go = (d: 1 | -1) => {
     dir.current = d;
     setStep((s) => stepAfter(s, d));
@@ -279,6 +302,9 @@ export function BrowserSetup({ settings, seed, live, buttons, onPreview, onFinis
 
   const i = STEPS.indexOf(step);
   const mode: Mode = draft.tabsLayout === "vertical" ? "vertical" : draft.tabStyle;
+  const vertical = mode === "vertical";
+  const places = vertical && paneAddr ? PANE_PLACES : PLACES;
+  const placeOn: TabRowPlace = paneAddr && draft.tabRow === "above" ? "below" : draft.tabRow;
   const welcome = tour === null && step === "welcome";
   const theme = previewAppearance(settings, draft);
   const h1 = (text: string) => <h1 id="lb-setup-title" ref={heading} tabIndex={-1} data-reveal>{text}</h1>;
@@ -399,25 +425,25 @@ export function BrowserSetup({ settings, seed, live, buttons, onPreview, onFinis
         {tour === null && step === "look" ? (
           <div className="lb-setup-col is-wide">
             {h1(TITLES.look)}
-            <div data-reveal><TabPreview mode={mode} buttons={!!buttons || !live} row={draft.tabRow} /></div>
-            <div className="lb-setup-modes" role="radiogroup" aria-label="Tab style" data-reveal>
-              {MODES.map((m) => (
-                <button key={m.id} role="radio" aria-checked={mode === m.id} aria-label={`${m.label}: ${m.line}`} data-weight="medium" className="lb-setup-mode" onClick={() => set(m.id === "vertical" ? { tabsLayout: "vertical" } : { tabsLayout: "horizontal", tabStyle: m.id as TabStyle })}>
-                  <ModeThumb mode={m.id} />
+            <div data-reveal><TabPreview mode={mode} buttons={!!buttons || !live} row={draft.tabRow} paneAddr={vertical && paneAddr} /></div>
+            <div className="lb-setup-modes is-places" role="radiogroup" aria-label="Where tabs live" data-reveal>
+              {places.map((m) => (
+                <button key={m.id} role="radio" aria-checked={vertical && placeOn === m.id} aria-label={`${m.label}: ${m.line}`} data-weight="medium" className="lb-setup-mode" onClick={() => set({ tabsLayout: "vertical", tabRow: m.id })}>
+                  <PlaceThumb place={m.id} paneAddr={paneAddr} />
                   <b>{m.label}</b>
-                  {m.id === "vertical" ? <span className="lb-setup-badge">Recommended</span> : null}
+                  {m.id === "below" && !paneAddr ? <span className="lb-setup-badge">Recommended</span> : null}
                 </button>
               ))}
             </div>
-            {mode === "vertical" ? (
-              <div className="lb-seg lb-setup-rowpick" role="radiogroup" aria-label="Tab row" data-reveal>
-                {ROW_PLACES.map(([v, text]) => (
-                  <button key={v} role="radio" aria-checked={draft.tabRow === v} data-weight="light" className={draft.tabRow === v ? "is-on" : undefined} onClick={() => set({ tabRow: v })}>{text}</button>
+            <p className="lb-setup-sub lb-place-line" aria-live="polite" data-reveal>{vertical ? places.find((m) => m.id === placeOn)?.line + (paneAddr ? ADDRESS_LINE : "") : `Tabs across the top, ${MODES.find((m) => m.id === mode)?.label}: ${MODES.find((m) => m.id === mode)?.line} Pick a place above to bring the pane back.`}</p>
+            {vertical ? (
+              <div className="lb-seg lb-setup-rowpick" role="radiogroup" aria-label="Address bar" data-reveal>
+                {([[false, "Address bar across the top"], [true, "Address bar in the pane"]] as const).map(([v, text]) => (
+                  <button key={String(v)} role="radio" aria-checked={paneAddr === v} data-weight="light" className={paneAddr === v ? "is-on" : undefined} onClick={() => setLook(setLayout(look, { addressInSidebar: v }))}>{text}</button>
                 ))}
               </div>
             ) : null}
-            <p className="lb-setup-sub" aria-live="polite" data-reveal>{mode === "vertical" ? ROW_LINES[draft.tabRow] : MODES.find((m) => m.id === mode)?.line}</p>
-            {mode === "vertical" && draft.tabRow !== "off" ? (
+            {vertical && draft.tabRow !== "off" ? (
               <div className="lb-seg lb-setup-rowpick" role="radiogroup" aria-label="Pinned tabs" data-reveal>
                 {([["row", "Pinned tabs as icons in the row"], ["pane", "Pinned tabs in the pane"]] as const).map(([v, text]) => (
                   <button key={v} role="radio" aria-checked={pins === v} data-weight="light" className={pins === v ? "is-on" : undefined} onClick={() => setLook({ ...look, layout: { ...layoutOf(look), pins: v } })}>{text}</button>
@@ -426,6 +452,15 @@ export function BrowserSetup({ settings, seed, live, buttons, onPreview, onFinis
             ) : null}
             <details className="lb-setup-more" data-reveal>
               <summary>More layouts and every part</summary>
+              <span className="lb-label">Tabs across the top, no pane</span>
+              <div className="lb-setup-modes is-top" role="radiogroup" aria-label="Tabs across the top">
+                {TAB_STYLES.map((m) => (
+                  <button key={m.id} role="radio" aria-checked={mode === m.id} aria-label={`${m.label}: ${m.line}`} data-weight="medium" className="lb-setup-mode" onClick={() => set({ tabsLayout: "horizontal", tabStyle: m.id })}>
+                    <ModeThumb mode={m.id} />
+                    <b>{m.label}</b>
+                  </button>
+                ))}
+              </div>
               <LayoutSection value={look} onChange={setLook} />
             </details>
           </div>

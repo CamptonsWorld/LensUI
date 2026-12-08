@@ -89,6 +89,22 @@ greeting) and **Note** (a sticky note kept on this PC, `localStorage`).
 - **Lens Browser pinned on fresh installs**: already true (config.rs default pins start with
   `browser_pin()`; v5→v6 migration adds it once for older installs; unpinning sticks). No change.
 
+## Where tabs live (2026-12-07, Campton)
+
+Ask: keep the left pane as the standard, let people choose where tabs are (including only in the pane),
+and let the address bar hide into the pane like Dia and Arc without losing anything. Default: tabs
+under the address bar plus the left pane.
+
+- Setup's tabs step is now "Where should your tabs live?": three places drawn with the pane
+  (Under the address bar, Recommended; Above the address bar; Only in the pane), then Address bar
+  across the top / in the pane, then pinned tabs. With the address in the pane the first two become
+  one, "A row across the top". Tabs across the top with no pane (the five strip styles) moved under More.
+- Nothing new in the frame: `tabRow`/`tabRowAbove` and `layout.addressInSidebar` already drew all of it
+  (`addressInPane` needs the full pane open, so hiding the pane brings the address back on top).
+- Make it yours: the Tab row choice reads "Where tabs live", Off is "Only in the pane".
+- Parity: setup-look-sidebar, setup-look-pane-addr, place-pane-only, place-addr-pane, place-addr-pane-only.
+- Open: strip styles (curved, joined) for the row while the pane is on.
+
 ## Status
 
 - 2026-12-06: review pass done; fixes and the next wave are in [browser-layouts-assessment.md](browser-layouts-assessment.md).

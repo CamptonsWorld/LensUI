@@ -573,6 +573,11 @@ const scenes: Record<string, BrowserInitial> = {
   "tabs-merged": { view: withAppearance({ tabsLayout: "horizontal", tabStyle: "merged" }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
   // Layout presets (docs/plans/browser-layouts.md), each through applyPreset as Make it yours does it.
   ...Object.fromEntries(PRESETS.map((p) => [`layout-${p.id}`, { view: withAppearance(applyPreset(DEFAULT_APPEARANCE, p.id, DEFAULT_SIDEBAR)), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back }])),
+  // Where tabs live (2026-12-07, Campton): the pane stays; the row under or above the address bar,
+  // or tabs only in the pane; the address bar can move into the pane's top (Dia/Arc).
+  "place-pane-only": { view: withAppearance({ ...DEFAULT_APPEARANCE, tabRow: false }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
+  "place-addr-pane": { view: withAppearance({ ...DEFAULT_APPEARANCE, layout: { ...DEFAULT_APPEARANCE.layout, addressInSidebar: true } }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
+  "place-addr-pane-only": { view: withAppearance({ ...DEFAULT_APPEARANCE, tabRow: false, layout: { ...DEFAULT_APPEARANCE.layout, addressInSidebar: true } }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
   "launcher": { view: withAppearance({ ...DEFAULT_APPEARANCE, tabsLayout: "horizontal", tabStyle: "curved" }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
   "you-menu": { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, account: { name: "Sam Rivera", initials: "SR" } },
   "layout-sidebar-plus": { view: withAppearance(applyPreset(DEFAULT_APPEARANCE, "sidebar", DEFAULT_SIDEBAR)), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
@@ -592,6 +597,7 @@ const scenes: Record<string, BrowserInitial> = {
   "setup-look-sidebar": { view: setupView, panel: null, chats: [], now: NOW, setup: { step: "look" } },
   "setup-theme": { view: setupView, panel: null, chats: [], now: NOW, setup: { step: "theme", draft: { theme: "aurora" } } },
   "setup-look-more": { view: setupView, panel: null, chats: [], now: NOW, setup: { step: "look" } },
+  "setup-look-pane-addr": { view: setupView, panel: null, chats: [], now: NOW, setup: { step: "look", draft: { tabRow: "off", extra: { layout: { ...DEFAULT_APPEARANCE.layout, addressInSidebar: true } } } } },
   "setup-theme-more": { view: setupView, panel: null, chats: [], now: NOW, setup: { step: "theme", draft: { theme: "aurora" } } },
   "setup-newtab": { view: setupView, panel: null, chats: [], now: NOW, setup: { step: "newtab" } },
   "setup-theme-light": { view: setupView, panel: null, chats: [], now: NOW, setup: { step: "theme", draft: { theme: "daylight" } } },

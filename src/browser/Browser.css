@@ -1653,6 +1653,32 @@
 .lb-setup-mode .lb-mode-pic { width: 100%; height: 40px; }
 .lb-setup-badge { position: absolute; top: -9px; left: 50%; translate: -50% 0; padding: 1px 7px; border-radius: 999px; background: var(--lens-accent-fill); color: var(--lens-on-accent-fill); font-size: 10.5px; font-weight: 600; white-space: nowrap; }
 @media (max-width: 760px) { .lb-setup-modes { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 14px; } }
+/* Where tabs live: three places, each a window drawn with its pane (2026-12-07, Campton). */
+/* Same fit as the old six-card row: the full width of the preview above, cards sharing it. */
+.lb-setup-modes.is-places { width: min(820px, 100%); grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.lb-setup-modes.is-places > .lb-setup-mode { padding: 8px 8px 10px; }
+.lb-place-line { max-width: 600px; text-wrap: balance; }
+.lb-setup-modes.is-places .lb-mode-pic { height: 40px; }
+.lb-setup-modes.is-top { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.lb-place-pic .side { width: 24%; }
+.lb-place-pic .bar { left: 24%; right: 0; top: 0; height: 12px; }
+.lb-place-pic .addr { left: 30%; right: 8%; top: 3px; height: 6px; }
+.lb-place-pic .strip { left: 24%; right: 0; height: 9px; background: var(--lens-bg-base); }
+.lb-place-pic .t { width: 14%; height: 5px; top: 14px; }
+.lb-place-pic .t1 { left: 28%; } .lb-place-pic .t2 { left: 45%; } .lb-place-pic .t3 { left: 62%; }
+.lb-place-pic .v { left: 3%; width: 17%; height: 3px; }
+.lb-place-pic .v:nth-last-of-type(3) { top: 18px; } .lb-place-pic .v:nth-last-of-type(2) { top: 24px; } .lb-place-pic .v:nth-last-of-type(1) { top: 30px; }
+.lb-place-pic.p-below .strip { top: 12px; }
+.lb-place-pic.p-above .strip { top: 0; }
+.lb-place-pic.p-above .bar { top: 9px; } .lb-place-pic.p-above .addr { top: 12px; } .lb-place-pic.p-above .t { top: 2px; }
+/* The address in the pane: a pill at the pane's top, the row (if any) alone across the top. */
+.lb-place-pic.is-pane-addr .addr.in-pane { left: 3%; width: 18%; right: auto; top: 6px; height: 6px; }
+.lb-place-pic.is-pane-addr .strip { top: 0; }
+.lb-place-pic.is-pane-addr .t { top: 2px; }
+.lb-pv-row.is-keys { gap: 8px; color: var(--lens-fg-muted); }
+.lb-pv-row.is-keys .lb-pv-dots { margin-left: auto; }
+.lb-pv-side > .lb-pv-addr { flex: none; height: 28px; margin-bottom: 6px; }
+.lb-setup-more > .lb-label { margin-bottom: -6px; }
 
 .lb-pv {
   --lb-pv-r: 12px;
