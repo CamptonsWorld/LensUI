@@ -66,7 +66,7 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - Snip's messages sit over the picture, not the side panel, and a save names the file instead of its whole path.
 - Settings summary tiles show full names like "Animation effects" on narrow windows.
 - Setup says Magic Mouse and widgets are an early preview that appears after you turn on Tester mode, instead of pointing at a page you couldn't see.
-- Lens Browser's Most used tiles read "stripe" or "ycombinator", not "dashboard.…".
+- Lens Browser's Most used tiles read "stripe" or "ycombinator", not "dashboard.…", and Gmail, Docs and sites on GitHub Pages each keep their own name.
 - Plainer labels: Task Manager, Your PC, How your PC is doing.
 - Lens Browser no longer leaves an empty window when its page fails to start, and wallpapers on other screens never show an old-style frame.
 - The Dashboard fills the whole screen on a display with different scaling.
