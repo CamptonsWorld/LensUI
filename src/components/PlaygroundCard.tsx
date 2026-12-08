@@ -73,7 +73,7 @@ const SceneTile: React.FC<{ scene: SceneModule; active: boolean; selected: boole
       {/* Previews are 15 fps, low resolution and stop when scrolled out of view. */}
       {wonder ? (
         <>
-          <img src={`/wallpapers/interactive/${scene.id}.jpg`} alt="" loading="lazy" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
+          <img src={`/wallpapers/interactive/${scene.id}.jpg`} alt="" loading="lazy" className="pg-tile-still" />
           {hover && visible && !calm && <PlaygroundView sceneId={scene.id} options={options} preview fps={15} dprCap={1} seed={7} />}
         </>
       ) : (
