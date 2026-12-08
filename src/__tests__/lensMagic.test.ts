@@ -93,6 +93,20 @@ describe("Lens Magic: wiring", () => {
     expect(s).toContain('invoke("show_command_cmd", { payload: { layout: "full", mode: "ask", text, run: true } })');
     expect(read("src/command/CommandSurface.tsx")).toContain("payload?.run");
   });
+  test("\"ask each time\" holds in the Agent Space: only the Ask panel answers the cloud consent itself", async () => {
+    const { answersConsentItself } = await import("../ai/surfaceApi");
+    // The Ask panel shows its own consent card first, so it may answer Lens Core's.
+    expect(answersConsentItself("send_to_cloud", true)).toBe(true);
+    // Any other surface: the consent is a step that waits for Allow. Other steps always wait.
+    expect(answersConsentItself("send_to_cloud", false)).toBe(false);
+    expect(answersConsentItself("set_volume", true)).toBe(false);
+    expect(read("src/ai/AskPanel.tsx")).toContain("useAiRequest({ ownConsentCard: true })");
+    const s = read("src/lensmagic/LensMagicSurface.tsx");
+    expect(s).toContain("const askRun = useSurfaceRequest();");
+    expect(read("src/lensmagic/useRoutineRun.ts")).toContain("const r = useAiRequest();");
+    // No surface answers the consent on its own without that flag.
+    expect(read("src/ai/surfaceApi.ts")).not.toContain("e.payload.tool === CONSENT_TOOL");
+  });
   test("the window is declared, registered and allowed", () => {
     const conf = JSON.parse(read("src-tauri/tauri.conf.json"));
     expect(conf.app.windows.find((w: { label: string }) => w.label === "lensmagic")?.create).toBe(false);

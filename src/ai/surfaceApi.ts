@@ -155,14 +155,24 @@ export interface AiRequestState {
   tools: AiToolCard[];
 }
 
-const EMPTY: AiRequestState = { id: null, phase: "idle", text: "", provider: "", model: "", tools: [] };
+/**
+ * Pure: may a surface answer Lens Core's "send this to the cloud?" step by itself? Only one that
+ * already showed its own consent card for that very request. Everywhere else the step waits for
+ * the person, so "ask each time" holds on every surface.
+ */
+export function answersConsentItself(tool: string, ownConsentCard: boolean): boolean {
+  return ownConsentCard && tool === CONSENT_TOOL;
+}
+
+const EMPTY: AiRequestState ={ id: null, phase: "idle", text: "", provider: "", model: "", tools: [] };
 
 /**
  * One streaming request at a time. `ask()` starts it, events with a matching id update it, `cancel()`
  * stops it, `decide()` answers a tool proposal. Events for other ids are ignored, so several panels can
  * stream side by side.
  */
-export function useAiRequest() {
+export function useAiRequest(opts: { ownConsentCard?: boolean } = {}) {
+  const ownConsentCard = !!opts.ownConsentCard;
   const [state, setState] = useState<AiRequestState>(EMPTY);
   const idRef = useRef<string | null>(null);
   // Events that arrive while a request is starting (before its id is known) wait here, so the
@@ -200,8 +210,9 @@ export function useAiRequest() {
       listen<AiToolProposalEvent>(AI_EVENTS.toolProposal, (e) => gate(e.payload.id, () => {
         rememberStepToken(e.payload.call_id, e.payload.approval_token);
         // The Ask panel shows its own consent card before any cloud send, so the backend's
-        // ask-each-time consent for that same request is answered here instead of twice.
-        if (e.payload.tool === CONSENT_TOOL) {
+        // ask-each-time consent for that same request is answered here instead of twice. Any
+        // other surface shows it as a step that waits, like every other approval.
+        if (answersConsentItself(e.payload.tool, ownConsentCard)) {
           aiConfirmTool(e.payload.call_id, true, e.payload.approval_token).catch(() => {});
           return;
         }
