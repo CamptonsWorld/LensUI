@@ -4,7 +4,7 @@ rem Works with Lens closed or broken. If you have no desktop at all:
 rem   Ctrl+Shift+Esc  ->  Run new task  ->  browse to this file (or type its full path)  ->  OK
 title Lens - Restore Windows Shell
 
-echo [Lens] Removing the per-user shell override, if it points at Lens...
+echo [Lens] Removing the Windows shell setting, if it points at Lens...
 powershell -NoProfile -Command "$k='HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Winlogon'; $v=(Get-ItemProperty -Path $k -Name Shell -ErrorAction SilentlyContinue).Shell; if ($v -and $v -match 'lens') { Remove-ItemProperty -Path $k -Name Shell; 'Removed.' } elseif ($v) { 'Left alone: it points at ' + $v + ', not Lens.' }"
 
 del /f /q "%APPDATA%\LensUI\shell-mode.marker" >nul 2>&1

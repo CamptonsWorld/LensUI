@@ -20,9 +20,9 @@ where cargo >nul 2>&1 || set "MISSING=1"
 set "BUILT=src-tauri\target\release\lens-ui.exe"
 if defined MISSING if not exist "%BUILT%" goto :not_a_dev_pc
 echo.
-echo   This folder is Lens's source code. Building it needs developer tools this PC doesn't
-echo   have, so Lens can install the ready-made version instead: the official installer from
-echo   GitHub, which also sets up anything Windows is missing (like WebView2).
+echo   This folder is Lens's source code, and building it needs developer tools this PC
+echo   doesn't have. Lens can install the ready-made version from GitHub instead.
+echo   It sets up anything Windows is missing.
 echo.
 set "OK="
 set /p "OK=  Press Enter to download and install Lens, or type N and Enter to stop: "
@@ -30,7 +30,7 @@ if /i "%OK%"=="N" goto :end
 powershell -NoProfile -ExecutionPolicy Bypass -File "tools\dev\get-lens.ps1"
 if errorlevel 1 (
     echo.
-    echo   Couldn't download it. Install Lens from:
+    echo   Couldn't download Lens. Get it here:
     echo     https://github.com/CamptonsWorld/LensUI/releases/latest
 )
 goto :end
@@ -86,7 +86,7 @@ goto :end
 
 :fail
 echo.
-echo [Lens] Something went wrong - see the messages above.
+echo [Lens] Something went wrong. The messages above say what.
 
 :end
 echo.

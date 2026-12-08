@@ -34,7 +34,7 @@ pub(crate) fn missing_runtime_exit() -> Option<i32> {
     if tauri::webview_version().is_ok() {
         return None;
     }
-    eprintln!("[Lens UI] No WebView2 runtime on this PC; Lens can't open its windows.");
+    eprintln!("[Lens] Microsoft Edge WebView2 isn't on this PC, so Lens can't open its windows.");
     #[cfg(windows)]
     {
         #[link(name = "user32")]

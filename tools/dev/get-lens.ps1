@@ -23,6 +23,6 @@ try {
   Start-Process -FilePath $out
   exit 0
 } catch {
-  Write-Host "[Lens] $($_.Exception.Message)"
+  Write-Host "[Lens] Couldn't download Lens: $($_.Exception.Message)"
   exit 1
 }

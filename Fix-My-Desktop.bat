@@ -13,7 +13,7 @@ echo [Lens] Stopping Lens from starting at sign-in...
 reg delete "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v LensUI /f >nul 2>&1
 reg delete "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" /v LensUI /f >nul 2>&1
 
-echo [Lens] Making Explorer your shell again (only if an older Lens had replaced it)...
+echo [Lens] Putting Explorer back as your desktop (only if an older Lens replaced it)...
 powershell -NoProfile -Command "$k='HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Winlogon'; $v=(Get-ItemProperty -Path $k -Name Shell -ErrorAction SilentlyContinue).Shell; if ($v -and $v -match 'lens') { Remove-ItemProperty -Path $k -Name Shell }"
 del /f /q "%APPDATA%\LensUI\shell-mode.marker" >nul 2>&1
 del /f /q "%APPDATA%\LensUI\shell-boot-attempts" >nul 2>&1
@@ -24,7 +24,7 @@ rem Explorer is started only when it isn't running; a running Explorer is never 
 tasklist /FI "IMAGENAME eq explorer.exe" | find /i "explorer.exe" >nul || start "" "%SystemRoot%\explorer.exe"
 
 echo.
-echo [Lens] Done. Lens is closed and will not start at sign-in.
-echo [Lens] To run Lens again: Build-Lens-UI.bat, then src-tauri\target\release\lens-ui.exe
-echo [Lens] (or Launch-Lens-UI.bat while developing). Turn on Start with Windows from there.
+echo [Lens] Done. Lens is closed and won't start at sign-in.
+echo [Lens] To run Lens again, open it from the Start menu, or install it from
+echo [Lens] https://github.com/CamptonsWorld/LensUI/releases/latest
 timeout /t 8 >nul

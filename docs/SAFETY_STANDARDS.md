@@ -55,9 +55,9 @@ Lens, its installer and every script in this repo must never:
 
 ## S4. Ask before changing Windows
 
-- On first run Lens changes nothing in Windows until the person finishes setup and says yes. That
-  includes hiding the taskbar, restyling other apps' windows and their buttons, global hotkeys and
-  start-with-Windows. Skip means Windows stays exactly as it was.
+- On first run Lens changes nothing in Windows until the person finishes or skips setup: other apps'
+  windows keep Windows' own frames and buttons until then (`app/first_run.rs`). Hiding the taskbar
+  and start-with-Windows are off until the person picks them.
 - Every change to Windows has a row in `src-tauri/src/changes.rs` with an undo (`tools/changes/check.mjs`).
 - The taskbar is hidden only while the crash guardian is confirmed running, and the sign-in restore
   points at a copy of Lens that outlives the folder Lens was started from.
@@ -77,6 +77,16 @@ Lens, its installer and every script in this repo must never:
 - A first build on a PC says what it costs (time, download, CPU, memory) and asks before it starts.
 - Builds run at below-normal priority with half the processor's cores (fewer under 12 GB), so the PC
   stays usable and doesn't overheat.
+
+## Known gaps (being fixed)
+
+Found by the 2026-12-08 Fable pass and not yet up to these rules. Remove a line when it is fixed.
+
+- Global hotkeys (Alt+Space, Alt+W, Alt+A, Alt+\`) are registered at start, before setup (S4).
+- Taskbar calls into Explorer are synchronous and wait if Explorer is busy (S3).
+- Dock clicks join a foreground app's input queue without checking it is responding (S3).
+- Setup's look step draws 9 WebGL previews and large blurred layers at once (S2).
+- The sign-in restore points at the exe Lens was started from, and debug builds have none (S4).
 
 ## Release checklist (add to every release)
 
