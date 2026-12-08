@@ -15,6 +15,8 @@ interface WatchPlan {
   sensitivity: number;
   /** The Top Bar chip may spell out the moves once Lens is awake. */
   hints?: boolean;
+  /** Practice is on (Settings or the gestures setup): send the hand's points. */
+  practice?: boolean;
 }
 
 /** After waking, hints wait this long: someone who knows the moves is already moving. */
@@ -329,6 +331,14 @@ export function GesturesSurface() {
 
     const follow = (next: WatchPlan) => {
       plan = next;
+      // The plan carries Practice too: a window built for Practice never heard its event.
+      if (typeof next.practice === "boolean" && next.practice !== practice) {
+        practice = next.practice;
+        if (practice) {
+          pausedUntil = 0;
+          retryAt = 0;
+        }
+      }
       clf.setOptions({ sensitivity: plan.sensitivity, alwaysAwake: plan.games || practice });
       const want = (plan.watch || practice) && (practice || Date.now() >= pausedUntil);
       if (want && !stream) void start();

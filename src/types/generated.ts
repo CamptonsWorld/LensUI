@@ -6188,6 +6188,11 @@ export interface WatchPlan {
   sensitivity: number;
   /** The Top Bar chip may show hints. */
   hints: boolean;
+  /**
+   * Practice (Settings or the gestures setup) is on: the page sends hand points. Sent here too,
+   * because a gestures window built for Practice misses the practice event sent before it existed.
+   */
+  practice: boolean;
 }
 
 /** Rust: `magic_search::WebAnswer` */

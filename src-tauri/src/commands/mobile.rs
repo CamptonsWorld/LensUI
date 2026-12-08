@@ -172,6 +172,9 @@ pub(crate) struct WatchPlan {
     pub sensitivity: u8,
     /// The Top Bar chip may show hints.
     pub hints: bool,
+    /// Practice (Settings or the gestures setup) is on: the page sends hand points. Sent here too,
+    /// because a gestures window built for Practice misses the practice event sent before it existed.
+    pub practice: bool,
 }
 
 /// Practice only counts while the window that asked for it is on screen. Settings can be hidden
@@ -195,7 +198,7 @@ fn plan(app: &AppHandle) -> WatchPlan {
     // Media is only asked about when it matters ("While media plays").
     let media = g.enabled && g.when == "media" && !games && crate::win_media::get_media_now_playing().is_playing;
     let watch = CAMERA_ANSWERED.load(Ordering::SeqCst) && crate::gestures::should_watch(&g, media, arcade, crate::gestures::locked_now(), practice);
-    WatchPlan { watch, games, sensitivity: g.sensitivity, hints: g.hints }
+    WatchPlan { watch, games, sensitivity: g.sensitivity, hints: g.hints, practice }
 }
 
 /// Whether the camera may be on now (the gestures window asks every couple of seconds, and Lens
