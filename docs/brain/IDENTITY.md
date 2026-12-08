@@ -5,7 +5,7 @@ The single source for what Lens stands for, how it looks and sounds, and the pro
 | | |
 |---|---|
 | Owner | The maintainer (decisions); agents keep it current |
-| Last reviewed | 3 December 2026: mission line reworded and the voice moved to docs/VOICE_AND_STYLE.md |
+| Last reviewed | 8 December 2026: hidden-with-a-way-back promise, materials (Liquid Glass) and layouts, Simple and Advanced as a rule, unfinished features stay hidden, reporting without a GitHub account |
 | Related | [`DESIGN.md`](../../DESIGN.md) (surface specs), [`AGENTS.md`](../../AGENTS.md) (binding safety contract), [`docs/VISION.md`](../VISION.md) (the unified-desktop thesis), [FEATURES.md](FEATURES.md) (everything Lens does and could do) |
 
 How to update: change this page in the same PR as the decision (a new colour rule, a naming change, a pricing decision). Mark anything not yet decided as **open**, never as settled. Bump "Last reviewed".
@@ -21,13 +21,15 @@ Lens is one coherent desktop (docks, top bar, themes, windows, wallpapers, point
 ### The promises (non-negotiable)
 
 1. **Free and open source.** MIT licensed ([LICENSE](../../LICENSE)). Every part can be built from source. Nothing that keeps you safe (approvals, agent checks, Remove all, the failsafe) is ever paid or locked.
-2. **Local-first and private.** The offline command engine answers what it can without a model; local models come next; cloud models (Claude) only when you choose. No ambient capture: no background screenshots, no "remember everything" timeline. Nothing is uploaded without a step you take (bug reports open a pre-filled GitHub issue; they are never sent silently).
+2. **Local-first and private.** The offline command engine answers what it can without a model; local models come next; cloud models (Claude) only when you choose. No ambient capture: no background screenshots, no "remember everything" timeline. Nothing is uploaded without a step you take: a bug report shows exactly what it will send and goes only when you press Send, never silently.
 3. **Reversible.** Every change Lens makes to Windows is recorded in the change registry and undone by **Settings › About › Remove all Lens changes**. Deletions go to the Recycle Bin first. A crash never leaves you without a taskbar.
 4. **Off by default.** Every feature that changes Windows, writes outside Lens's own folder, or listens (voice, Explorer menu entries, Windhawk styling, Start with Windows, shell mode) starts off. Default experience: the floating dock and the default theme, nothing else changed.
 5. **You approve what matters.** Anything that sends, submits, books, pays, deletes or signs in stops on one "Needs your OK" card showing exactly what will happen. Pages, files and transcripts are data, never instructions.
 6. **Games and anti-cheat are left alone.** No hooks or overlays in anti-cheat processes or fullscreen games; optional in-process styling skips every name on Lens's anti-cheat list.
 7. **No dark patterns.** No nagging, no fake urgency, no hidden opt-outs, no telemetry by default, no ads.
 8. **Honest copy.** We only claim what is built and checked. "Not yet confirmed on a real PC" is said out loud ([CHANGELOG](../../CHANGELOG.md)).
+9. **Hidden stays hidden, with a way back.** Anything you hide or dismiss stays that way after a restart or an update, and you can always find it again from where it was, its right-click menu or its Settings page ([DESIGN.md P12](../../DESIGN.md#1-principles)). *Decided 8 December 2026.*
+10. **Not ready, not shown.** A feature that isn't finished and tested is hidden behind a build flag until it is, rather than shipped half-working (Desktop Pets, hidden 8 December 2026 until tested).
 
 ### How it stays free (decided vs open)
 
@@ -64,7 +66,8 @@ Prices above are starting suggestions from the launch plan, not researched figur
 - **Colour is earned.** It appears only in: full-colour app icons (never greyscale them); the person's accent on things that are *on* or *selected* (switches, a filled icon chip on a Quick settings tile, an active tab or chip, the mark under a running app, focus rings, the one main button), as much as their Accent strength setting says (Subtle, Balanced, Vivid) and always contrast-checked ([DESIGN.md §4.1](../../DESIGN.md#41-accent-tokens)); a white or grey accent shows none; semantic meaning (urgent/attention, danger); the window buttons; and the Lens cloud.
 - **The Lens cloud is the one colour moment.** The logo's billowing rainbow nebula (six hues: red, gold, green, cyan, violet, magenta, `src/styles/lens-cloud.css`) marks "Lens is here": the orb, the AI's presence, the Lens row in menus, the faint Lens glow behind the browser's search box. It billows; it never spins or flips.
 - **Window buttons: Yellow · Green · Red** by default (minimise, maximise, close), with Green · Yellow · Red and Red · Yellow · Green (Mac) as options. They sit directly on the title bar: never on a strip or box of their own.
-- **Themes change colour and material, not layout.** Switching theme never moves or resizes anything.
+- **Matte by default, glass by choice.** Obsidian, the default, is matte. A theme may choose another material, including **Liquid Glass** (decided 8 December 2026): the look of glass over your wallpaper, built from a still of the wallpaper with no live blur, always readable at 4.5:1, and matte again when Windows transparency is off ([DESIGN.md §2.1](../../DESIGN.md#21-colour)).
+- **Themes change colour and material, not layout.** Switching theme never moves or resizes anything. Where the Dock and Top Bar sit is a separate **Layout** choice (Lens, Mac-style, Windows-style, Classic Windows, Linux-style, Linux panel), previewed with Undo. A theme that imitates a system is true to it in colour, type, window buttons and material.
 
 ### 3.2 Typography
 
@@ -106,7 +109,8 @@ The full voice, the banned frames and the page-by-page style rules are in [`docs
 | Principle | Do | Don't |
 |---|---|---|
 | One desktop, one language | Same row, chip, slider and × everywhere | A new control style per feature |
-| Simple first, depth on demand | Simple/Advanced in Settings; extras behind "More" | Every option on the first screen |
+| Simple first, depth on demand | Visual cards for the essentials, the rest under "More options" on the same page ([DESIGN.md §4.3](../../DESIGN.md#43-simple-and-advanced)) | Every option on the first screen, or an option only one mode has |
+| Hidden stays hidden, with a way back | A small key where it was; "Hidden for now · Show it" in Settings | Something that pops back by itself, or a hide with no way back |
 | Show, then ask | Preview what a change will do; one primary button | Apply on hover; three equal buttons |
 | The real thing, not a mock-up | The site demo runs the real surfaces on sample data | Hand-drawn demo windows that don't match the app |
 | Quiet by default | Badges only when something needs you | Counters and pulses for their own sake |
