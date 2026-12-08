@@ -495,6 +495,8 @@ const scenes: Record<string, BrowserInitial> = {
     chatView: "c-new", mockPage: <MockPage />, now: NOW, aiStatus: aiStatusMock, agent: { items: [], startedAt: NOW, actions: 0, running: false } },
   // No AI connected yet: the chat tab opens on the slides.
   "chat-intro": { view, panel: "ask", chats, chatView: "c-new", chatIntro: true, mockPage: <MockPage />, now: NOW, aiStatus: aiStatusMock, agent: { items: [], startedAt: NOW, actions: 0, running: false } },
+  // No model on this PC yet: the local path offers Get Ollama and one-click Get a model.
+  "chat-nolocal": { view, panel: "ask", chats: [], chatView: "c-new", mockPage: <MockPage />, now: NOW, aiStatus: { ...aiStatusMock, active: "off", providers: aiStatusMock.providers.map((p: { kind: string }) => (p.kind === "local" ? { ...p, available: false } : p)) }, agent: { items: [], startedAt: NOW, actions: 0, running: false } },
   "chat-slides": { view, panel: "ask", chats: [], chatView: "c-new", mockPage: <MockPage />, now: NOW, aiStatus: { ...aiStatusMock, active: "off" }, agent: { items: [], startedAt: NOW, actions: 0, running: false } },
   "sidebar-right": { view: withSidebar({ side: "right", width: 300 }), panel: "ask", chats, mockPage: <MockPage />, now: NOW, agent: { items: [], startedAt: NOW, actions: 0, running: false } },
   // ---- Tab tools (docs/plans/tab-tools.md): picked tabs, the fuller tab menu, Read aloud ----
@@ -518,8 +520,11 @@ const scenes: Record<string, BrowserInitial> = {
   reader: { view, panel: null, chats, now: NOW, nav: back, reader: { tabId: "t3", url: "https://harborandvine.example/journal/oysters", title: "A short guide to oysters", text: readerSeed } },
   // ---- AAA pass ----
   newtab: { view: withState({ closed: closedSeed }), panel: null, chats, mockPage: <MockPage />, now: NOW, start: true, history: historySeed, nav: back, weatherSeed: { temp: 21, code: 1, hi: 26, lo: 15, wind: 9, unit: "°C", place: "Lisbon" } },
+  "newtab-rain": { view: withState({ closed: closedSeed }), panel: null, chats, mockPage: <MockPage />, now: NOW, start: true, history: historySeed, nav: back, weatherSeed: { temp: 14, code: 63, hi: 17, lo: 15, wind: 9, unit: "°C", place: "Lisbon" } },
   // A fresh window on the new tab page: the tabs are there, none is open, the box is empty (the site's default).
   home: { view: withState({ activeTab: null, closed: closedSeed }), panel: null, chats, now: NOW, history: historySeed },
+  // Pinned tabs (2026-12-06): loaded ones on a plate, the rest just their icon, kept for next time.
+  pins: { view: withState({ tabs: [...view.state.tabs, t("pn1", "https://calendar.example/", "Calendar", { order: -3, pinned: true, life: "sleeping" }), t("pn2", "https://docs.example/plan", "Q1 plan", { order: -2, pinned: true, life: "sleeping" }), t("pn3", "https://music.example/", "Music", { order: -1, pinned: true })] }, { live: [...view.live, "pn3"] }), chats, mockPage: <MockPage />, now: NOW, nav: back },
   "newtab-empty": { view: withState({ tabs: [], activeTab: null, bookmarks: [] }, { live: [], bookmarked: false }), panel: null, chats: [], now: NOW, history: [] },
   // The new tab at 1024×700 with one site hidden from "Most used" (shoot.mjs SIZES).
   "newtab-small": { view: withState({ closed: closedSeed, settings: { ...view.state.settings, appearance: { ...DEFAULT_APPEARANCE, newtabHidden: ["docs.rs"] } } }), panel: null, chats, mockPage: <MockPage />, now: NOW, start: true, history: historySeed, nav: back },
@@ -555,6 +560,7 @@ const scenes: Record<string, BrowserInitial> = {
   frame: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
   // ---- Ardia lessons pass: split view, the ads-and-trackers shield, the fuller Arc import ----
   split: { view: withState({ splits: [{ left: "t3", right: "t9", ratio: 0.58 }] }), panel: null, chats, mockPage: <MockPage />, mockPageRight: <MockSide />, now: NOW, nav: back, shield: { on: true, site: "tables.example", allowed: false, blocked: 14 } },
+  "split-four": { view: withState({ splits: [{ left: "t3", right: "t9", ratio: 0.5, more: ["t1", "t2"] }] }), panel: null, chats, mockPage: <MockPage />, mockPageRight: <MockSide />, now: NOW, nav: back },
   "split-drop": { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, dragTab: "t9" },
   shield: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, shield: { on: true, site: "tables.example", allowed: false, blocked: 27 } },
   "shield-off": { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, shield: { on: true, site: "tables.example", allowed: true, blocked: 0 } },
@@ -585,6 +591,9 @@ const scenes: Record<string, BrowserInitial> = {
   "setup-look": { view: setupView, panel: null, chats: [], now: NOW, setup: { step: "look", draft: { tabsLayout: "horizontal", tabStyle: "compact" } } },
   "setup-look-sidebar": { view: setupView, panel: null, chats: [], now: NOW, setup: { step: "look" } },
   "setup-theme": { view: setupView, panel: null, chats: [], now: NOW, setup: { step: "theme", draft: { theme: "aurora" } } },
+  "setup-look-more": { view: setupView, panel: null, chats: [], now: NOW, setup: { step: "look" } },
+  "setup-theme-more": { view: setupView, panel: null, chats: [], now: NOW, setup: { step: "theme", draft: { theme: "aurora" } } },
+  "setup-newtab": { view: setupView, panel: null, chats: [], now: NOW, setup: { step: "newtab" } },
   "setup-theme-light": { view: setupView, panel: null, chats: [], now: NOW, setup: { step: "theme", draft: { theme: "daylight" } } },
   "setup-privacy": { view: setupView, panel: null, chats: [], now: NOW, setup: { step: "privacy" } },
   "setup-ai": { view: setupView, panel: null, chats: [], now: NOW, setup: { step: "ai", provider: "Ollama (llama3.2:3b, on this PC)" } },
@@ -706,6 +715,7 @@ function Presentation() {
 void Key;
 
 // The website's new tab page is just the one box: no sample "Most visited" or recently closed sites.
+scenes["pin-menu"] = scenes.pins;
 if (p.get("site") === "1") for (const k of ["home", "newtab"]) if (scenes[k]) scenes[k] = { ...scenes[k], history: [], view: { ...scenes[k].view, state: { ...scenes[k].view.state, closed: [] } } };
 
 // ---- The website's Magic demo (?site=1&home=1&scene=home) ------------------------------------------------

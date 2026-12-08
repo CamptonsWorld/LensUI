@@ -12,7 +12,10 @@ import { applyTheme, STOCK_THEMES } from "./themes";
 
 // One decision per screen, full screen (2026-12-03, Campton: "less information at the start"):
 // tabs and theme are separate steps, and the theme shows on the whole setup as it is picked.
-export const STEPS = ["welcome", "import", "look", "theme", "privacy", "ai", "done"] as const;
+// 2026-12-07, Campton: everything that shapes the look is offered here too (layout and its parts,
+// pinned tabs, colours, keys and lines, backdrop, the new tab page), each behind "More" so the
+// first choice on every screen stays the simple one.
+export const STEPS = ["welcome", "import", "look", "theme", "newtab", "privacy", "ai", "done"] as const;
 export type SetupStep = (typeof STEPS)[number];
 
 /** Search engines, in alphabetical order: Lens doesn't recommend one. The setup shows each
@@ -43,7 +46,16 @@ export interface SetupDraft {
   /** A passwords file picked on the import step (Chrome, Edge, Firefox, Bitwarden, 1Password…),
    *  sealed into Lens on Done. Only its path and name: the file is read by the backend. */
   passwordsFile: { path: string; name: string } | null;
+  /** The rest of the look picked under "More": layout parts, pinned tabs, sidebar shape, density,
+   *  colours/keys/lines, backdrop and the new tab page. Written on Done, over the theme. */
+  extra: Partial<Pick<Appearance, LookField>>;
 }
+
+/** Appearance fields setup can set beyond tabs and theme. */
+export const LOOK_FIELDS = ["layout", "sidebar", "density", "look", "backdrop", "newtab", "newtabWidgets"] as const;
+type LookField = (typeof LOOK_FIELDS)[number];
+/** Fields a theme sets that a later pick of your own wins over until the theme changes again. */
+export const THEME_OWNED: LookField[] = ["backdrop"];
 
 export function initialDraft(s: BrowserSettings): SetupDraft {
   const a = { ...DEFAULT_APPEARANCE, ...(s.appearance ?? {}) };
@@ -57,14 +69,42 @@ export function initialDraft(s: BrowserSettings): SetupDraft {
     aiEnabled: { ...DEFAULT_BROWSER_AI, ...(s.ai ?? {}) }.enabled,
     theme: a.theme && STOCK_THEMES.some((t) => t.id === a.theme) ? a.theme : "lens",
     passwordsFile: null,
+    extra: {},
   };
+}
+
+/** The whole look the draft describes: what you had, the picked theme, your own picks, the tabs. */
+export function draftAppearance(s: BrowserSettings, d: SetupDraft): Appearance {
+  const base = { ...DEFAULT_APPEARANCE, ...(s.appearance ?? {}) };
+  const themed = d.theme !== (s.appearance?.theme ?? "lens") ? applyTheme(base, d.theme) : base;
+  return { ...themed, ...(d.extra ?? {}), tabsLayout: d.tabsLayout, tabStyle: d.tabStyle, tabRow: d.tabRow !== "off", tabRowAbove: d.tabRow === "above" };
+}
+
+/** A look edited with the Make it yours controls, back into the draft (tabs included, since a
+ *  layout preset sets them). */
+export function draftFrom(d: SetupDraft, a: Appearance): SetupDraft {
+  const extra: SetupDraft["extra"] = {};
+  for (const k of LOOK_FIELDS) (extra as Record<string, unknown>)[k] = a[k];
+  return {
+    ...d,
+    extra,
+    tabsLayout: a.tabsLayout === "horizontal" ? "horizontal" : "vertical",
+    tabStyle: validStyle(a.tabStyle),
+    tabRow: a.tabRow === false ? "off" : a.tabRowAbove ? "above" : "below",
+  };
+}
+
+/** A new theme: its own backdrop comes back, the rest of your picks stay. */
+export function withTheme(d: SetupDraft, theme: string): SetupDraft {
+  const extra = { ...(d.extra ?? {}) };
+  for (const k of THEME_OWNED) delete extra[k];
+  return { ...d, theme, extra };
 }
 
 /** The settings Done writes: the draft's choices, marked seen. Everything else is kept. */
 export function applyDraft(s: BrowserSettings, d: SetupDraft): BrowserSettings {
-  const before = { ...DEFAULT_APPEARANCE, ...(s.appearance ?? {}), tabsLayout: d.tabsLayout, tabStyle: d.tabStyle, tabRow: d.tabRow !== "off", tabRowAbove: d.tabRow === "above" };
   // A theme only rewrites its own fields, and only when the person picked a different one.
-  const appearance = d.theme !== (s.appearance?.theme ?? "lens") ? applyTheme(before, d.theme) : before;
+  const appearance = draftAppearance(s, d);
   const ai = { ...DEFAULT_BROWSER_AI, ...(s.ai ?? {}), enabled: d.aiEnabled };
   const searchUrl = SEARCH_ENGINES.some((e) => e.url === d.searchUrl) || d.searchUrl === s.searchUrl ? d.searchUrl : s.searchUrl;
   return { ...s, appearance, ai, blockTrackers: d.blockTrackers, searchUrl, setupSeen: true };
@@ -74,7 +114,10 @@ export function applyDraft(s: BrowserSettings, d: SetupDraft): BrowserSettings {
  * the moment a theme is clicked. Tabs stay as they are behind the setup; Done writes both. */
 export function previewAppearance(s: BrowserSettings, d: SetupDraft): Appearance {
   const a = { ...DEFAULT_APPEARANCE, ...(s.appearance ?? {}) };
-  return d.theme !== (s.appearance?.theme ?? "lens") ? applyTheme(a, d.theme) : a;
+  const themed = d.theme !== (s.appearance?.theme ?? "lens") ? applyTheme(a, d.theme) : a;
+  // Colours, keys, lines and backdrop show at once too; tabs and layout wait for Done.
+  const { look, backdrop } = d.extra ?? {};
+  return { ...themed, ...(look ? { look } : {}), ...(backdrop ? { backdrop } : {}) };
 }
 
 /** Skip: only "seen" changes. */
@@ -91,6 +134,7 @@ export function summary(d: SetupDraft, original: BrowserSettings): string[] {
     ...(d.passwordsFile ? [`Bring over your passwords from ${d.passwordsFile.name}, locked to your Windows account`] : []),
     style,
     `${STOCK_THEMES.find((t) => t.id === d.theme)?.label ?? "Lens"} theme`,
+    ...(Object.keys(d.extra ?? {}).length ? ["Your layout, colours and new tab as you set them"] : []),
     d.blockTrackers ? "Lens blocks ads and trackers" : "Ads and trackers are not blocked",
     `Search with ${engine}${d.searchUrl === original.searchUrl ? " (unchanged)" : ""}`,
     d.aiEnabled ? "AI panel on: ask about any page, or hand Lens a task" : "AI off: no AI features in Lens Browser",

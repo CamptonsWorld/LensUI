@@ -434,6 +434,12 @@ fn build_lazy_windows(handle: &AppHandle, labels: &[&'static str]) {
     // An update swap: the old Lens steps aside when this one takes over the desktop
     // (app::loadguard reveal signals it), not before.
     crate::source_update::catch_up_after_swap();
+    // Frameless windows that sit on the desktop never get a Windows title bar painted on them.
+    for (label, win) in handle.webview_windows() {
+        if matches!(label.as_str(), "dock" | "topbar" | "deskwidgets" | "desktopfolder") || label.starts_with("topbar-") {
+            crate::app::place::guard_caption(&win);
+        }
+    }
     if all_built {
         eprintln!("[Lens UI] Start-up windows built.");
     } else {

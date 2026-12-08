@@ -64,8 +64,9 @@ const many = (c: CommandCtx) => c.hasTab && c.tabs > 1;
 /** Every action, in the order the shortcuts list shows them inside each group. */
 export const COMMANDS: Command[] = [
   // Tabs
-  { id: "new-tab", label: "New tab", group: "Tabs", keys: ["Ctrl+T"], combo: "ctrl+t", words: "open blank page", suggest: true },
+  { id: "new-tab", label: "New tab", group: "Tabs", keys: ["Ctrl+T", "Ctrl+N"], combo: "ctrl+t", words: "open blank page window", suggest: true },
   { id: "close-tab", label: "Close tab", group: "Tabs", keys: ["Ctrl+W"], combo: "ctrl+w", when: hasTab },
+  { id: "close-window", label: "Close the window", group: "Tabs", keys: ["Ctrl+Shift+W"], combo: "ctrl+shift+w", words: "quit exit window", listOnly: true },
   { id: "reopen-closed", label: "Reopen closed tab", group: "Tabs", keys: ["Ctrl+Shift+T"], combo: "ctrl+shift+t", words: "undo restore recently closed bring back", when: (c) => c.closed > 0, suggest: true },
   { id: "last-tab", label: "Go to last used tab", group: "Tabs", keys: ["Ctrl+Tab"], words: "previous recent switch back toggle", when: (c) => !!c.lastUsed },
   { id: "cycle-back", label: "Go the other way through recent tabs", group: "Tabs", keys: ["Ctrl+Shift+Tab"], listOnly: true },
@@ -97,20 +98,25 @@ export const COMMANDS: Command[] = [
   { id: "new-space", label: "New space", group: "Spaces", words: "workspace separate sign-ins profile add" },
   // Page
   { id: "reload", label: "Reload page", group: "Page", keys: ["Ctrl+R", "F5"], combo: "ctrl+r", words: "refresh", when: hasTab },
+  { id: "hard-reload", label: "Reload without the cache", group: "Page", keys: ["Ctrl+F5", "Ctrl+Shift+R"], combo: "ctrl+shift+r", words: "refresh hard force clear cache", when: hasTab },
   { id: "back", label: "Back", group: "Page", keys: ["Alt+Left"], combo: "alt+left", words: "previous page", when: hasTab },
   { id: "forward", label: "Forward", group: "Page", keys: ["Alt+Right"], combo: "alt+right", words: "next page", when: hasTab },
   { id: "address", label: "Edit the address", group: "Page", keys: ["Ctrl+L", "Alt+D", "F6"], combo: "ctrl+l", words: "url location bar search box" },
   { id: "find", label: "Find in page", group: "Page", keys: ["Ctrl+F"], combo: "ctrl+f", words: "search text words", when: hasTab },
+  { id: "find-next", label: "Next match", group: "Page", keys: ["F3", "Ctrl+G"], listOnly: true },
+  { id: "find-prev", label: "Previous match", group: "Page", keys: ["Shift+F3", "Ctrl+Shift+G"], listOnly: true },
   { id: "reader", label: "Reader view", group: "Page", words: "read article clean text", when: hasTab },
   { id: "print", label: "Print", group: "Page", keys: ["Ctrl+P"], words: "paper pdf", when: hasTab },
   { id: "zoom-in", label: "Zoom in", group: "Page", keys: ["Ctrl+="], combo: "ctrl+=", words: "bigger larger text size", when: hasTab },
   { id: "zoom-out", label: "Zoom out", group: "Page", keys: ["Ctrl+-"], combo: "ctrl+-", words: "smaller text size", when: hasTab },
   { id: "zoom-reset", label: "Reset zoom", group: "Page", keys: ["Ctrl+0"], combo: "ctrl+0", words: "actual size 100", when: hasTab },
   { id: "fullscreen", label: "Full screen", group: "Page", keys: ["F11"], combo: "f11", words: "whole screen" },
+  { id: "home", label: "New tab page", group: "Page", keys: ["Alt+Home"], combo: "alt+home", words: "home start" },
+  { id: "devtools", label: "Developer tools", group: "Page", keys: ["F12", "Ctrl+Shift+I"], combo: "f12", words: "inspect console debug elements source", when: hasTab },
   // Lists
   { id: "downloads", label: "Downloads", group: "Lists", keys: ["Ctrl+J"], combo: "ctrl+j", words: "files saved" },
   { id: "history", label: "History", group: "Lists", keys: ["Ctrl+H"], combo: "ctrl+h", words: "visited past pages" },
-  { id: "bookmarks", label: "Bookmarks", group: "Lists", words: "favourites favorites saved stars" },
+  { id: "bookmarks", label: "Bookmarks", group: "Lists", keys: ["Ctrl+Shift+O"], words: "favourites favorites saved stars" },
   { id: "notes", label: "Notes for this page", group: "Lists", words: "write jot", when: hasTab },
   { id: "sidebar", label: "Show or hide the sidebar", group: "Lists", words: "pane tabs panel collapse" },
   // Lens
@@ -135,7 +141,7 @@ export function commandCtx(s: BrowserState, o: { bookmarked?: boolean; aiOn?: bo
   const row = orderedTabs(s);
   const active = s.tabs.find((t) => t.id === s.activeTab && !t.archivedMs) ?? null;
   const at = active ? row.findIndex((t) => t.id === active.id) : -1;
-  const split = !!active && (s.splits ?? []).some((p) => p.left === active.id || p.right === active.id);
+  const split = !!active && (s.splits ?? []).some((p) => p.left === active.id || p.right === active.id || !!p.more?.includes(active.id));
   return {
     hasTab: !!active,
     tabs: row.length,

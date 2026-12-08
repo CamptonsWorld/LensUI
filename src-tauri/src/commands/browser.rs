@@ -272,7 +272,7 @@ pub async fn browser_tab_move(app: AppHandle, id: String, index: usize, folder: 
 #[tauri::command]
 pub async fn browser_tab_pin(app: AppHandle, id: String, on: bool) -> Result<BrowserView, String> {
     blocking(move || {
-        rt().state.tab_mut(&id).ok_or("Unknown tab.")?.pinned = on;
+        rt().state.set_pinned(&id, on)?;
         changed(&app)
     })
     .await
@@ -422,6 +422,10 @@ pub async fn browser_history_nav(app: AppHandle, action: String) -> Result<(), S
         let (_, view) = host::view_for(None)?;
         match action.as_str() {
             "reload" => view.reload().map_err(|e| e.to_string())?,
+            // Ctrl+F5 and Ctrl+Shift+R: load again without the cache, as in Chrome.
+            "hardReload" => hard_reload(&view)?,
+            // F12, Ctrl+Shift+I/J/C pressed while the frame has focus.
+            "devtools" => crate::browser::keys::open_devtools(&view),
             "back" | "forward" | "stop" => {
                 host::eval_op(&view, json!({ "op": action }), Duration::from_secs(2))?;
             }
@@ -431,6 +435,26 @@ pub async fn browser_history_nav(app: AppHandle, action: String) -> Result<(), S
         Ok(())
     })
     .await
+}
+
+/// Reloads the page skipping the HTTP cache (the DevTools protocol works with the tools closed).
+fn hard_reload(view: &tauri::Webview) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        view.with_webview(|pv| {
+            crate::failsafe::guard::ffi_guard("browser.hard_reload", (), || unsafe {
+                use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2;
+                if let Ok(core) = pv.controller().CoreWebView2() {
+                    let core: ICoreWebView2 = core;
+                    let done = webview2_com::CallDevToolsProtocolMethodCompletedHandler::create(Box::new(|_r, _json| Ok(())));
+                    let _ = core.CallDevToolsProtocolMethod(&windows_core::HSTRING::from("Page.reload"), &windows_core::HSTRING::from(r#"{"ignoreCache":true}"#), &done);
+                }
+            });
+        })
+        .map_err(|e| e.to_string())
+    }
+    #[cfg(not(windows))]
+    view.reload().map_err(|e| e.to_string())
 }
 
 /// Sets the active tab's zoom (0.25–5).
@@ -993,11 +1017,11 @@ pub async fn browser_events(app: AppHandle) -> Result<Value, String> {
         let active = host::active_view();
         // Split view: the page beside the active one is asked too. A press inside it makes it
         // the active tab, and its own events (a shortcut pressed there) count from then on.
-        let partner = {
+        let mates: Vec<(String, _)> = {
             let r = rt();
-            active.as_ref().and_then(|(id, _)| r.state.split_partner(id)).and_then(|p| r.views.get(&p).cloned().map(|v| (p, v)))
+            active.as_ref().map(|(id, _)| r.state.split_mates(id)).unwrap_or_default().into_iter().filter_map(|p| r.views.get(&p).cloned().map(|v| (p, v))).collect()
         };
-        if let Some((pid, pview)) = partner {
+        for (pid, pview) in mates {
             if let Ok(Value::Array(evs)) = host::eval_op(&pview, json!({ "op": "events" }), Duration::from_millis(500)) {
                 if evs.iter().any(|e| e.get("action").and_then(Value::as_str) == Some("focus")) {
                     let now = host::now();
@@ -1958,6 +1982,19 @@ pub async fn browser_split(app: AppHandle, action: String, tab: Option<String>, 
                 }
                 "close" => {
                     r.state.unsplit(&tab);
+                }
+                // Another tab joins the split on this page (up to four).
+                "add" => {
+                    let other = other.ok_or("Pick a tab to add.")?;
+                    r.state.split_add(&tab, &other)?;
+                    let now = host::now();
+                    if !host::on_screen(&r.state, &tab) {
+                        r.state.activate(&tab, now)?;
+                    }
+                }
+                // One tab leaves; the others stay side by side.
+                "leave" => {
+                    r.state.leave_split(&tab);
                 }
                 "swap" => {
                     r.state.swap_split(&tab);
