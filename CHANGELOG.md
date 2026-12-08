@@ -123,6 +123,9 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **The Dock and Top Bar stay smooth.** Reading or saving a selection, opening the Cleaner overview and changing folder icons no longer make them pause.
 
 ### Changed
+- **Lens Music: a library and Immersive looks.** Home, Songs, Albums and Artists, plus pages for
+  each artist and album and Pins in the sidebar, all from what you played on this PC. Immersive
+  gains Full picture, Lyrics only and Cover only (press M to switch).
 - **Lens Music, refined.** Bigger text and wider side columns, room between the keys, a
   reading font for lists (titles keep the rounded face), covers on every song, quiet scroll bars, a
   roomier seek line, and a rounded window. Played before now lists music only: browser videos and

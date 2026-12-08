@@ -8,7 +8,7 @@ import { TrafficLights } from "../components/TrafficLights";
 import { invoke } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
 import {
-  ArrowDownUp, ChevronDown, Copy, Disc3, Ellipsis, Expand, History, Heart, Languages, ListMusic, Maximize2, MessageSquareQuote, Minimize2, Moon, Mic2, Music2,
+  ArrowDownUp, ArrowLeft, ChevronDown, Disc as DiscIcon, Home, LibraryBig, UserRound, Copy, Disc3, Ellipsis, Expand, History, Heart, Languages, ListMusic, Maximize2, MessageSquareQuote, Minimize2, Moon, Mic2, Music2,
   PanelLeft, Pause, Play, Plus, Repeat, Repeat1, Search, Settings, Shuffle, SkipBack, SkipForward, Speaker, Volume2,
 } from "lucide-react";
 import { ProposalApproval } from "../approval/LocalApproval";
@@ -26,6 +26,8 @@ import { placeholderArt, samplePalette } from "./art";
 import { LensMusicMark } from "./LensMusicMark";
 import { LensLogo } from "../browser/LensLogo";
 import { isLiked, toggleLike, useLikes, type LikedSong } from "./localLikes";
+import { AlbumPage, ArtistPage, LibraryPage, type LibNav, type LibraryView } from "./LibraryViews";
+import { findAlbum, findArtist, librarySongs, loadPins, pinId, togglePin, type Pin } from "./library";
 import "./music.css";
 import { oops, quiet } from "../ui/oops";
 
@@ -60,6 +62,8 @@ interface Props {
   immersive?: { from: ImmersiveFrom };
   /** Gallery: a saved translation to show, as if it had been loaded. */
   demoTranslation?: string[];
+  /** Gallery: open on a library view or an artist's or album's page. */
+  start?: { view?: StageView; page?: Pin };
 }
 
 const SLEEP_CHOICES: { label: string; minutes: number | null; end?: boolean }[] = [
@@ -79,7 +83,7 @@ function cssBase(): string {
   return rgb && luminance(rgb) < 0.12 ? v : "#0b0b0e";
 }
 
-export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClose, onMinimize, onMaximize, windowControls, fixed, immersive: immersiveProp, demoTranslation }) => {
+export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClose, onMinimize, onMaximize, windowControls, fixed, immersive: immersiveProp, demoTranslation, start }) => {
   const live = useNowPlaying(8);
   const now = fixed?.now ?? live.now;
   const position = fixed?.position ?? live.position;
@@ -92,7 +96,11 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
   const [playlists, setPlaylists] = useState<PlaylistItem[]>([]);
   const [spotify, setSpotify] = useState(false);
   // What the stage shows under the hero: the lyrics, or one of your song lists.
-  const [view, setStageView] = useState<StageView>("history");
+  const [view, setStageViewRaw] = useState<StageView>(start?.view ?? "history");
+  // An artist's or an album's own page, over whatever the stage showed (Back returns to it).
+  const [page, setPage] = useState<Pin | null>(start?.page ?? null);
+  const setStageView: React.Dispatch<React.SetStateAction<StageView>> = (v) => (setPage(null), setStageViewRaw(v));
+  const [pins, setPins] = useState<Pin[]>(loadPins);
   const [menu, setMenu] = useState<"window" | "song" | null>(null);
   const [query, setQuery] = useState("");
   const [showRail, setShowRail] = useState(true);
@@ -101,6 +109,9 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
   const [volume, setVolume] = useState<number | null>(null);
   const [liked, setLiked] = useState(false);
   const likes = useLikes();
+  const songs = useMemo(() => librarySongs(history), [history]);
+  const nav: LibNav = { artist: (name) => setPage({ kind: "artist", name }), album: (album, artist) => setPage({ kind: "album", album, artist }) };
+  const onPin = (p: Pin) => setPins((cur) => togglePin(cur, p));
   const [copied, setCopied] = useState(false);
   useEffect(() => setCopied(false), [now?.trackKey]);
   // Something the person clicked didn't work (Spotify said no, the network is down): say so here.
@@ -362,9 +373,13 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
     if (likeUri) music.spotifySave(likeUri, on).then(() => (setLiked(on), setProblem(null))).catch((e) => setProblem(`Couldn't ${on ? "save this to" : "remove this from"} Liked Songs on Spotify: ${connectError(e)}`));
   };
   const pickView = (v: StageView) => setStageView(v);
+  const libView = view === "home" || view === "songs" || view === "albums" || view === "artists";
+  const artistPage = page?.kind === "artist" ? findArtist(songs, page.name) : null;
+  const albumPage = page?.kind === "album" ? findAlbum(songs, page.album, page.artist) : null;
+  const showLibrary = !!page || libView;
   const search = (q: string) => {
     setQuery(q);
-    if (q && view === "lyrics") setStageView("history");
+    if (q && (view === "lyrics" || showLibrary)) setStageView("history");
   };
   const chips: [React.ReactNode, string][] = [
     [<Disc3 size={11} aria-hidden />, now.sourceLabel],
@@ -378,7 +393,8 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
       <div className="lm-backdrop" aria-hidden><img className="lm-backdrop-art" src={art} alt="" /></div>
 
       {mode !== "compact" && (
-        <Rail now={now} view={view} onView={pickView} query={query} onQuery={search} likes={likes.length} plays={playedSongs(history, now.title).length}
+        <Rail now={now} view={page ? null : view} onView={pickView} query={query} onQuery={search} likes={likes.length} plays={playedSongs(history, now.title).length}
+          pins={pins} page={page} nav={nav}
           playlists={caps.library ? playlists : []} />
       )}
       {mode !== "compact" && showRail && <PaneGrip {...sideGrip} label="Sidebar width" className="lm-grip-side" />}
@@ -402,6 +418,7 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
             {mode !== "compact" && (
               <button type="button" data-weight="medium" className="lm-tool" aria-label="Sidebar" aria-pressed={showRail} onClick={() => setShowRail(!showRail)}><PanelLeft size={16} /></button>
             )}
+            {page && <button type="button" data-weight="medium" className="lm-tool" aria-label="Back" onClick={() => setPage(null)}><ArrowLeft size={16} /></button>}
           </span>
           <span className="lm-spacer" data-tauri-drag-region />
           <span className="lm-tool-group">
@@ -412,6 +429,13 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
           </span>
         </div>
 
+        {showLibrary ? (
+          page ? (
+            artistPage ? <ArtistPage artist={artistPage} likes={likes} nav={nav} pins={pins} onPin={onPin} />
+              : albumPage ? <AlbumPage album={albumPage} likes={likes} nav={nav} pins={pins} onPin={onPin} />
+              : <section className="lm-lib"><div className="lm-q-empty lm-lib-empty">Lens hasn't seen {page.kind === "artist" ? page.name : page.album} play on this PC yet.</div></section>
+          ) : <LibraryPage view={view as LibraryView} songs={songs} likes={likes} nav={nav} />
+        ) : (<>
         <header className="lm-hero">
           <img className="lm-art" src={art} alt={`Artwork for ${now.title}`} />
           <div className="lm-hero-text">
@@ -421,11 +445,15 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
                 <span className="lm-avatars" aria-hidden>
                   {artists.slice(0, 3).map((a) => <span key={a} className="lm-avatar">{initials(a)}</span>)}
                 </span>
-                <span className="lm-artist-line">{artists.join(", ").replace(/, ([^,]*)$/, " & $1")}</span>
+                <span className="lm-artist-line">{artists.map((a, i) => (
+                  <React.Fragment key={a}>{i > 0 && (i === artists.length - 1 ? " & " : ", ")}<button type="button" data-weight="light" className="lm-link" onClick={() => nav.artist(a)}>{a}</button></React.Fragment>
+                ))}</span>
               </div>
             )}
             <div className="lm-chips">
-              {chips.map(([icon, c]) => <span key={c} className="lm-chip">{icon}{c}</span>)}
+              {chips.map(([icon, c]) => c === now.album && c
+                ? <button key={c} type="button" data-weight="light" className="lm-chip lm-chip-link" onClick={() => nav.album(now.album, now.artist)}>{icon}{c}</button>
+                : <span key={c} className="lm-chip">{icon}{c}</span>)}
               {lyrics?.found && <span className="lm-chip"><Mic2 size={11} aria-hidden />{lyrics.synced ? "Synced lyrics" : "Lyrics"}</span>}
             </div>
             <div className="lm-actions">
@@ -459,8 +487,9 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
             songOffset={songOffset} onNudge={nudge} onResetNudge={resetNudge}
             translateOn={!!cfg?.lyricsTranslate} translation={translation} translated={translated} view={lyricView} onView={changeView} />
         ) : (
-          <SongList kind={view} now={now} history={history} likes={likes} query={query} onClear={() => setQuery("")} />
+          <SongList kind={view as "history" | "liked"} now={now} history={history} likes={likes} query={query} onClear={() => setQuery("")} />
         )}
+        </>)}
 
         <PlayerBar now={now} position={position} volume={volume} setVolume={setVolume}
           art={art}
@@ -477,7 +506,7 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
   );
 };
 
-type StageView = "lyrics" | "history" | "liked";
+export type StageView = "lyrics" | "history" | "liked" | LibraryView;
 
 function songText(n: NP): string {
   return [n.title, n.artist].filter(Boolean).join(" — ");
@@ -501,12 +530,19 @@ const Bars: React.FC = () => (
 /** The rail: search your songs, what the stage shows (Lyrics, Played before, Liked), the apps
  *  playing right now (pick one to control it) and, with Spotify's library, your playlists. */
 const Rail: React.FC<{
-  now: NP; view: StageView; onView: (v: StageView) => void; query: string; onQuery: (q: string) => void; likes: number; plays: number; playlists: PlaylistItem[];
-}> = ({ now, view, onView, query, onQuery, likes, plays, playlists }) => {
+  now: NP; view: StageView | null; onView: (v: StageView) => void; query: string; onQuery: (q: string) => void; likes: number; plays: number; playlists: PlaylistItem[];
+  pins: Pin[]; page: Pin | null; nav: LibNav;
+}> = ({ now, view, onView, query, onQuery, likes, plays, playlists, pins, page, nav: go }) => {
   const nav: [StageView, React.ReactNode, string, number | null][] = [
+    ["home", <Home size={16} aria-hidden />, "Home", null],
     ["lyrics", <Mic2 size={16} aria-hidden />, "Lyrics", null],
     ["history", <History size={16} aria-hidden />, "Played before", plays],
     ["liked", <Heart size={16} aria-hidden />, "Liked", likes],
+  ];
+  const library: [StageView, React.ReactNode, string][] = [
+    ["songs", <Music2 size={16} aria-hidden />, "Songs"],
+    ["albums", <DiscIcon size={16} aria-hidden />, "Albums"],
+    ["artists", <UserRound size={16} aria-hidden />, "Artists"],
   ];
   return (
     <aside className="lm-rail" aria-label="Your music">
@@ -522,6 +558,27 @@ const Rail: React.FC<{
           </button>
         ))}
       </nav>
+      <div className="lm-rail-section">Library <LibraryBig size={13} aria-hidden /></div>
+      <nav className="lm-nav" aria-label="Library">
+        {library.map(([id, icon, label]) => (
+          <button key={id} type="button" data-weight="light" className="lm-nav-item" aria-current={view === id ? "page" : undefined} onClick={() => onView(id)}>
+            {icon}<span className="lm-nav-label">{label}</span>
+          </button>
+        ))}
+      </nav>
+      {pins.length > 0 && (
+        <>
+          <div className="lm-rail-section">Pins <ChevronDown size={13} aria-hidden /></div>
+          <nav className="lm-nav" aria-label="Pins">
+            {pins.map((p) => (
+              <button key={pinId(p)} type="button" data-weight="light" className="lm-nav-item" aria-current={page && pinId(page) === pinId(p) ? "page" : undefined}
+                onClick={() => (p.kind === "artist" ? go.artist(p.name) : go.album(p.album, p.artist))}>
+                {p.kind === "artist" ? <UserRound size={16} aria-hidden /> : <DiscIcon size={16} aria-hidden />}<span className="lm-nav-label">{p.kind === "artist" ? p.name : p.album}</span>
+              </button>
+            ))}
+          </nav>
+        </>
+      )}
       <div className="lm-rail-section">Playing in <ChevronDown size={13} aria-hidden /></div>
       <div className="lm-nav" role="radiogroup" aria-label="Playing in">
         {now.sessions.map((x) => (

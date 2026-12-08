@@ -107,6 +107,26 @@ Same layout, colours and keys; the last block of `src/music/music.css` ("Refine 
 
 Not checked on a real PC yet: Segoe UI Variable rendering, the rounded corners over the desktop, and covers arriving in Played before (needs `cargo check` + `cargo test --lib music::history` on CAMPTOP).
 
+## Immersive looks (2026-12-08)
+
+ORION asked for "modes like immersive… in our own style", with another app's full-window lyrics view as the reference. Immersive now has four looks, picked from a switcher in its controls or with M, and kept on this PC (`immersiveLook.ts`, localStorage `lens.music.immersiveLook.v1`):
+
+- **Cover and lyrics**: the Immersive Lens already had.
+- **Full picture**: the cover fills the window under a flat dark shade, the title sits large at the lower left, the lyrics are on a solid panel on the right and the controls float as one bar with the song in it. Matte: no blur or frosted glass.
+- **Lyrics only**: the words centred and large; the song sits in the controls.
+- **Cover only**: one large cover and the title; no lyrics.
+
+## Library (2026-12-08)
+
+ORION asked for another app's sidebar feature set, "the ones you think make most sense for our program". Lens Music follows other players and has no catalogue, so the library is built only from what played on this PC (`library.ts`, tests `musicLibrary.test.ts`):
+
+- **Home**: Listen again (albums), Your artists, Most played.
+- **Songs, Albums, Artists**: every song once with its play count; albums and artists grouped from those songs, with the covers Lens kept. A song with two artists counts for both.
+- **Artist and album pages**: open from any artist name or the album chip in the hero, from Songs, Albums, Artists or Pins. The artist's picture is their newest cover; their top songs and the albums you've played. Back returns to where you were.
+- **Pins**: pin an artist or album to the rail (localStorage `lens.music.pins.v1`).
+
+Left out, because they need a music service's catalogue or account, not what Lens sees: New releases, Radio, Concerts, Music videos, Podcasts, a service's own playlists, full album track lists, artist photos and tempo/key. With the optional Spotify connection, the Web API could later add an artist's photo, top songs and releases and an album's full track list to these same pages. Lens playlists aren't built: Lens can't play a list itself, only control the player.
+
 ## Open questions for Campton
 
 - A floating mini player is a new always-on-top window. Should it be on by default when the Dock mini player is off, or only when chosen?

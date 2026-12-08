@@ -18,6 +18,9 @@ const p = new URLSearchParams(location.search);
 const scene = p.get("scene") || "np-expanded";
 const tint = p.get("tint") === "1";
 const now = SAMPLE as unknown as NowPlaying;
+// Immersive's look for the imm-* scenes (?look=picture|lyrics|cover), as the switcher saves it.
+if (p.get("look")) localStorage.setItem("lens.music.immersiveLook.v1", p.get("look")!);
+else localStorage.removeItem("lens.music.immersiveLook.v1");
 // Original placeholder lines, "translated" for the both-views scene (no real lyrics anywhere).
 const FRENCH = ["Pluie néon sur le port", "Chaque fenêtre garde une lumière", "Je laisse la radio tout bas", "Pour entendre la ville respirer", "Au coin de la rue, trouver le matin", "Des bateaux de papier sur la marée", "Chaque écho me ramène", "Lumières du port, lumières du port"];
 
@@ -186,7 +189,8 @@ function App() {
   return (
     <div style={{ position: "absolute", inset: 0, background: "linear-gradient(135deg,#3a1420,#14202e 60%,#2a1830)" }}>
       <div className="lm-window" data-square={mode === "fullscreen" ? "" : undefined}>
-        <NowPlayingView mode={mode} onClose={() => {}} fixed={{ now: scene === "np-empty" ? { ...now, hasSession: false } : now, position: now.positionMs }} />
+        <NowPlayingView mode={mode} onClose={() => {}} fixed={{ now: scene === "np-empty" ? { ...now, hasSession: false } : now, position: now.positionMs }}
+          start={{ view: (p.get("view") as never) ?? undefined, page: p.get("artist") ? { kind: "artist", name: p.get("artist")! } : p.get("album") ? { kind: "album", album: p.get("album")!, artist: p.get("by") ?? "" } : undefined }} />
       </div>
     </div>
   );
