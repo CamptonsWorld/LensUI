@@ -24,6 +24,28 @@ export type Gesture = "wake" | "sleep" | "swipe_left" | "swipe_right" | "swipe_u
 
 export type Pose = "palm" | "fist" | "point" | "pinch" | "other";
 
+/** How long the open palm is held still to wake Lens. */
+export const WAKE_HOLD_MS = 600;
+/** How long a point or a fist is held before it counts. */
+export const HOLD_MS = 1000;
+
+/**
+ * What the hand is in the middle of, or just tried: for the on-screen cue, so a move that's
+ * under way, or one that didn't count, is never met with silence.
+ * - `waking`: an open palm is being held (asleep); `progress` 0..1.
+ * - `holding`: a point or a fist is being held (awake); `progress` 0..1.
+ * - `pinching`: thumb and finger are together (awake): let go for a pinch, hold to slide.
+ * - `missed`: a move was made but didn't count. `asleep`: a swipe while Lens was asleep.
+ *   `short`: a swipe that was too short, too slow or slanted.
+ */
+export type Cue =
+  | { kind: "waking"; progress: number }
+  | { kind: "holding"; gesture: "point" | "fist"; progress: number }
+  | { kind: "pinching" }
+  | { kind: "missed"; why: "asleep" | "short" };
+/** A missed move stays on show this long. */
+const MISS_SHOW_MS = 1600;
+
 const WRIST = 0;
 const TIPS = [8, 12, 16, 20];
 const PIPS = [6, 10, 14, 18];
@@ -111,6 +133,14 @@ export class Classifier {
   private pinchStart = 0;
   private pinchFrom: [number, number] = [0, 0];
   private lastPose: Pose = "other";
+  private lastT = 0;
+  // For the cue: a missed move and when it stops showing; the furthest a swipe got (as a share
+  // of what's needed); where the hand has been while asleep.
+  private miss: "asleep" | "short" | null = null;
+  private missUntil = 0;
+  private swipePeak = 0;
+  private asleepTrack: Sample[] = [];
+  private handSince = -1;
   private grabbing = false;
   private grabFromY = 0;
   private grabSize = REF_SIZE;
@@ -127,6 +157,11 @@ export class Classifier {
     this.palmSince = -1;
     this.holdSince = -1;
     this.holdPose = "other";
+    this.miss = null;
+    this.missUntil = 0;
+    this.swipePeak = 0;
+    this.asleepTrack = [];
+    this.handSince = -1;
     this.cooldownUntil = 0;
     this.track = [];
     this.pinched = false;
@@ -153,8 +188,30 @@ export class Classifier {
 
   /** While waking: how far through the still-palm hold the hand is, 0..1 (0 when not holding one). */
   wakeProgress(t: number): number {
-    if (this.awake || this.palmSince < 0) return 0;
-    return Math.min(1, Math.max(0, (t - this.palmSince) / 600));
+    if (this.awake || this.opts.alwaysAwake || this.palmSince < 0) return 0;
+    return Math.min(1, Math.max(0, (t - this.palmSince) / WAKE_HOLD_MS));
+  }
+
+  /** What the hand is in the middle of, or just tried and missed (null: nothing to show). */
+  get cue(): Cue | null {
+    const awake = this.opts.alwaysAwake || this.awake;
+    const hold = this.wakeProgress(this.lastT);
+    // A palm being held to wake Lens answers "asleep" at once.
+    if (!awake && hold > 0.15) return { kind: "waking", progress: hold };
+    if (this.miss && this.lastT < this.missUntil) return { kind: "missed", why: this.miss };
+    if (awake) {
+      if (this.grabbing) return null;
+      if (this.pinched) return { kind: "pinching" };
+      if (this.holdSince >= 0 && (this.holdPose === "point" || this.holdPose === "fist") && this.lastPose === this.holdPose) {
+        return { kind: "holding", gesture: this.holdPose, progress: Math.min(1, (this.lastT - this.holdSince) / HOLD_MS) };
+      }
+    }
+    return null;
+  }
+
+  private missed(t: number, why: "asleep" | "short") {
+    this.miss = why;
+    this.missUntil = t + MISS_SHOW_MS;
   }
 
   /** While a grab is held: how far the hand has moved since it closed, in hand-sizes (up is positive). */
@@ -175,6 +232,7 @@ export class Classifier {
   /** Feeds one frame (`hand` null when no hand is in view). Returns the gestures it completed. */
   push(t: number, hand: Hand | null): Gesture[] {
     const out: Gesture[] = [];
+    this.lastT = t;
     const awake = this.opts.alwaysAwake || this.awake;
     if (!this.opts.alwaysAwake && this.awake && t > this.awakeUntil) {
       this.awake = false;
@@ -191,13 +249,27 @@ export class Classifier {
       this.holdSince = -1;
       this.pinched = false;
       this.lastPose = "other";
+      this.asleepTrack = [];
+      this.swipePeak = 0;
+      this.handSince = -1;
       return out;
     }
     const p = pose(hand, this.pinched);
     this.lastPose = p;
+    if (this.handSince < 0) this.handSince = t;
     const [cx, cy] = palmCenter(hand);
     // Wake: an open palm, held still.
     if (!awake) {
+      // A swipe made while asleep doesn't count, but it's worth saying why.
+      this.asleepTrack.push({ t, x: cx, y: cy, open: true });
+      this.asleepTrack = this.asleepTrack.filter((s) => t - s.t <= 450);
+      const far = Math.max(...this.asleepTrack.map((q) => Math.hypot(cx - q.x, cy - q.y)));
+      const reach = Math.min(0.3, Math.max(0.1, (this.swipeDist * handSize(hand)) / REF_SIZE));
+      // (Not while the hand is still coming into view: that's it being raised.)
+      if ((p === "palm" || p === "other") && t - this.handSince > 700 && far > reach && t >= this.cooldownUntil) {
+        this.missed(t, "asleep");
+        this.asleepTrack = [];
+      }
       if (p === "palm" && palmFacing(hand)) {
         if (this.palmSince < 0) {
           this.palmSince = t;
@@ -217,6 +289,9 @@ export class Classifier {
           this.awake = true;
           this.awakeUntil = t + 4000;
           this.track = [];
+          this.asleepTrack = [];
+          this.miss = null;
+          this.swipePeak = 0;
           this.palmSince = -1;
           this.cooldownUntil = t + 400;
           out.push("wake");
@@ -233,6 +308,8 @@ export class Classifier {
     }
     const fire = (g: Gesture) => {
       out.push(g);
+      this.miss = null;
+      this.swipePeak = 0;
       this.cooldownUntil = t + 700;
       this.awakeUntil = t + 4000;
       this.track = [];
@@ -280,7 +357,7 @@ export class Classifier {
       if (this.holdPose !== p || this.holdSince < 0) {
         this.holdPose = p;
         this.holdSince = t;
-      } else if (t - this.holdSince >= 1000) {
+      } else if (t - this.holdSince >= HOLD_MS) {
         fire(p);
         return out;
       }
@@ -305,9 +382,19 @@ export class Classifier {
       } else if (Math.abs(dy) > need * 0.9 && Math.abs(dy) > 2 * Math.abs(dx)) {
         g = dy < 0 ? "swipe_up" : "swipe_down";
       }
+      // A swipe that got most of the way and then stopped: say so, once.
+      const share = Math.max(Math.abs(dx), Math.abs(dy)) / need;
+      if (!g && !(t < this.blockedUntil)) {
+        if (share > this.swipePeak) this.swipePeak = share;
+        else if (this.swipePeak >= 0.55 && share < 0.25) {
+          this.missed(t, "short");
+          this.swipePeak = 0;
+        }
+      }
       if (g && g === this.blocked && t < this.blockedUntil) {
         // The hand going back to where it started.
         this.track = [];
+        this.swipePeak = 0;
       } else if (g) {
         fire(g);
         this.blocked = OPPOSITE[g] ?? null;

@@ -98,6 +98,7 @@ mod icon_room;
 mod media;
 mod mobile;
 mod gestures;
+mod gesture_hud;
 mod music;
 mod shelf;
 mod guide;
@@ -1171,6 +1172,8 @@ pub fn run() {
             commands::mobile::gestures_try_camera,
             commands::mobile::gestures_cameras,
             commands::mobile::gestures_body,
+            gesture_hud::gestures_hud,
+            gesture_hud::gestures_hud_last,
             commands::feature_setup::open_feature_setup,
             commands::feature_setup::feature_setup_flow,
             commands::desktop_widgets::desktop_widgets_available,

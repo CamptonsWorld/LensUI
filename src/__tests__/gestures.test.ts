@@ -162,3 +162,34 @@ describe("gestures once awake", () => {
     expect(run(c, move("palm", 0, 300, 0.75, 0.5, 0.35, 0.5))).toEqual(["swipe_right"]);
   });
 });
+
+describe("the on-screen cue", () => {
+  test("holding an open palm shows the wake hold filling, then clears once awake", () => {
+    const c = new Classifier({ sensitivity: 3 });
+    run(c, still("palm", 0, 330));
+    const cue = c.cue;
+    expect(cue?.kind).toBe("waking");
+    expect(cue && "progress" in cue ? cue.progress : 0).toBeGreaterThan(0.3);
+    run(c, still("palm", 396, 800));
+    expect(c.awake).toBe(true);
+    expect(c.cue).toBeNull();
+  });
+
+  test("a swipe made while asleep says Lens is asleep", () => {
+    const c = new Classifier({ sensitivity: 3 });
+    // The hand is raised and drifts (never still long enough to wake), then sweeps across.
+    run(c, move("palm", 0, 800, 0.9, 0.5, 0.75, 0.5));
+    expect(c.awake).toBe(false);
+    run(c, move("palm", 866, 330, 0.75, 0.5, 0.25, 0.5));
+    expect(c.awake).toBe(false);
+    expect(c.cue).toEqual({ kind: "missed", why: "asleep" });
+  });
+
+  test("a point being held shows its progress while awake", () => {
+    const c = new Classifier({ sensitivity: 3, alwaysAwake: true });
+    run(c, still("point", 0, 500));
+    const cue = c.cue;
+    expect(cue?.kind).toBe("holding");
+    expect(cue && "progress" in cue ? cue.progress : 0).toBeGreaterThan(0.3);
+  });
+});

@@ -303,8 +303,12 @@ pub(crate) fn gestures_state(
     hint: Option<bool>,
     rate: Option<u32>,
     cost: Option<u32>,
+    cue: Option<serde_json::Value>,
+    fired: Option<serde_json::Value>,
 ) {
-    let v = serde_json::json!({ "watching": watching, "awake": awake, "label": label, "note": note, "level": level, "hint": hint, "rate": rate, "cost": cost });
+    // `cue`: a move under way or one that didn't count; `fired`: the gesture that just ran.
+    // Both are small fixed-shape objects from the gestures window, passed on for the chip.
+    let v = serde_json::json!({ "watching": watching, "awake": awake, "label": label, "note": note, "level": level, "hint": hint, "rate": rate, "cost": cost, "cue": cue, "fired": fired });
     let _ = app.emit(EVT_GESTURE_STATE, v);
 }
 
@@ -318,16 +322,59 @@ pub(crate) fn gestures_hand(app: AppHandle, x: f32, y: f32, pinch: bool, present
     }
 }
 
+/// What a gesture did: its action, whether it went, and why not when it didn't.
+#[derive(serde::Serialize, Clone, Debug)]
+pub(crate) struct Fired {
+    pub action: String,
+    pub ok: bool,
+    pub note: Option<String>,
+}
+
 /// From the gestures window: a recognised gesture. In a game it goes to the Arcade only;
-/// otherwise it runs its low-risk action. Returns the action's name for the on-screen label.
+/// otherwise it runs its low-risk action. Returns what it did, for the gesture HUD and the chip.
 #[tauri::command]
-pub(crate) fn gestures_fire(app: AppHandle, state: State<AppState>, gesture: String) -> Option<String> {
+pub(crate) fn gestures_fire(app: AppHandle, state: State<AppState>, gesture: String) -> Option<Fired> {
     let _ = app.emit(EVT_GESTURE, serde_json::json!({ "gesture": gesture }));
     if arcade_open(&app) || practice_on() {
         return None;
     }
     let g = cfg(&state).gestures;
     let action = crate::gestures::action_for(&g, &gesture)?;
+    let note = run_gesture_action(&app, action).err();
+    Some(Fired { action: action.to_string(), ok: note.is_none(), note })
+}
+
+/// Runs a gesture's action without waiting on any page: each one goes straight to Windows or to
+/// the Lens window it opens, so it works whether or not the Dock is on screen. `Err` says, in
+/// words, why it can't go right now.
+fn run_gesture_action(app: &AppHandle, action: &str) -> Result<(), String> {
+    match action {
+        "overview" => {
+            let h = app.clone();
+            app.run_on_main_thread(move || crate::commands::surfaces::toggle_surface(h, "overview".into())).map_err(|_| "Overview couldn't open.".to_string())?;
+        }
+        "show_desktop" => {
+            std::thread::spawn(crate::win_hotcorners::toggle_show_desktop);
+        }
+        "desktop_next" | "desktop_prev" => {
+            let next = action == "desktop_next";
+            // Lens workspaces switch (and add desktops) themselves; Windows' own desktops only
+            // move between the ones there are, so say so instead of doing nothing.
+            if !crate::win_workspaces::get_workspace_status().enabled {
+                if let Some(vd) = crate::win_workspaces::read_virtual_desktops() {
+                    if let Some(why) = crate::gestures::desktop_blocked(next, vd.ids.len(), vd.current) {
+                        return Err(why.to_string());
+                    }
+                }
+            }
+            mobile::lens_action(app, action);
+        }
+        other => run_simple_action(app, other),
+    }
+    Ok(())
+}
+
+fn run_simple_action(app: &AppHandle, action: &str) {
     match action {
         "play_pause" => crate::win_media::media_control_action("play_pause", None),
         "next_track" => crate::win_media::media_control_action("next", None),
@@ -346,9 +393,8 @@ pub(crate) fn gestures_fire(app: AppHandle, state: State<AppState>, gesture: Str
                 crate::commands::voice::voice_ptt(a, false);
             });
         }
-        a => mobile::lens_action(&app, a),
+        a => mobile::lens_action(app, a),
     }
-    Some(action.to_string())
 }
 
 /// Live volume from pinch-and-slide: each step is 2 %, at most 10 steps a call. Returns the new

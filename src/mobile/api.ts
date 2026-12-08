@@ -1,4 +1,5 @@
 // Lens Mobile and camera gestures: the commands Settings and the Top Bar use (docs/MOBILE.md).
+import type { Cue } from "../gestures/classify";
 import { invoke } from "@tauri-apps/api/core";
 import type { MobileInfo } from "../types/generated";
 
@@ -19,6 +20,10 @@ export interface GestureState {
   rate?: number | null;
   /** What one hand check costs on this PC, in milliseconds. */
   cost?: number | null;
+  /** A move under way, or one that was made but didn't count (src/gestures/classify.ts). */
+  cue?: Cue | null;
+  /** The gesture that just ran (`ok`), or was seen but is switched off or failed. */
+  fired?: { gesture: string; ok: boolean } | null;
 }
 
 export const mobile = {

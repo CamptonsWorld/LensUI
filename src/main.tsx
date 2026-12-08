@@ -101,6 +101,8 @@ const surfaces: Record<string, React.LazyExoticComponent<React.ComponentType>> =
   nowplaying: lazy(() => import("./music/NowPlayingSurface").then((m) => ({ default: m.NowPlayingSurface }))),
   // Lyrics on the desktop: one click-through line (opt-in; docs/MUSIC.md).
   lyricsline: lazy(() => import("./music/LyricsLineSurface").then((m) => ({ default: m.LyricsLineSurface }))),
+  // The gesture card above the Dock while camera gestures are in use (src-tauri/src/gesture_hud.rs).
+  gesturehud: lazy(() => import("./gestures/GestureHudSurface").then((m) => ({ default: m.GestureHudSurface }))),
   // Lens Pets: one click-through window per display the pet may visit (opt-in; docs/plans/pets.md).
   pet: lazy(() => import("./surfaces/PetSurface").then((m) => ({ default: m.PetSurface }))),
   // The full-screen Pet maker and the pet chat (docs/plans/pets.md §10).
@@ -177,7 +179,7 @@ toastBus.setOrphanHandler((text) => {
 import("./smooth/probe").then((m) => m.installSmoothProbe(surfaceName)).catch(() => {});
 // "Lens at work" in-app twin (docs/PRESENCE.md): not on the overlay windows themselves.
 const PresenceTwin = lazy(() => import("./presence/PresenceTwin").then((m) => ({ default: m.PresenceTwin })));
-const withTwin = !["presence", "presencebar", "lyricsline", "deskwidgets", "pet", "tour"].includes(surfaceName);
+const withTwin = !["presence", "presencebar", "lyricsline", "gesturehud", "deskwidgets", "pet", "tour"].includes(surfaceName);
 
 // Rendered after <Surface/>, so its effect runs after the surface's own effects have issued their
 // listen() calls. Windows built on first use wait for this before their opening command is replayed.

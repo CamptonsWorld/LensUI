@@ -1,6 +1,7 @@
 // Camera gestures: the one list the front end reads (docs/plans/gestures.md, "The gestures").
 // Settings › Lens Mobile › Camera gestures and the Top Bar chip both build from it. The low-risk
 // action list is checked again in Rust, so this file only decides what people see.
+import type { Cue } from "./classify";
 
 /** A gesture that can point at another action. Missing from `map` means its default. */
 export type RemapId = "swipe_up" | "swipe_left" | "swipe_right" | "swipe_down" | "pinch" | "point";
@@ -158,4 +159,24 @@ export function hintLine(g: Pick<GestureSettings, "map" | "flip" | "off"> | null
 /** Sensitivity 1 to 5 in words, for the fill bar's value. */
 export function sensitivityWord(v: number): string {
   return v <= 1 ? "Big moves" : v === 2 ? "Clear moves" : v === 3 ? "Balanced" : v === 4 ? "Smaller moves" : "Smallest moves";
+}
+
+/** The cue's words, hand and progress, for the Top Bar chip and the gesture card (null: none). */
+export function cueLine(
+  cue: Cue | null | undefined,
+  g: Pick<GestureSettings, "map" | "flip" | "off"> | null | undefined,
+): { text: string; glyph: GestureId; progress: number | null; tone: "doing" | "missed" } | null {
+  if (!cue) return null;
+  if (cue.kind === "waking") return { text: "Hold still…", glyph: "wake", progress: cue.progress, tone: "doing" };
+  if (cue.kind === "holding") {
+    const what = cue.gesture === "fist" ? "pause gestures" : action(actionFor(g, "point")).short;
+    return { text: what ? `Keep holding: ${what}` : "Keep holding", glyph: cue.gesture, progress: cue.progress, tone: "doing" };
+  }
+  if (cue.kind === "pinching") {
+    const tap = action(actionFor(g, "pinch")).short;
+    return { text: tap ? `Let go: ${tap} · Hold: volume` : "Hold and slide: volume", glyph: "pinch", progress: null, tone: "doing" };
+  }
+  return cue.why === "asleep"
+    ? { text: "Asleep. Raise an open palm first", glyph: "wake", progress: null, tone: "missed" }
+    : { text: "Swipe further, straight across", glyph: "swipe_left", progress: null, tone: "missed" };
 }

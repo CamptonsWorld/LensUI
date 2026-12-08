@@ -104,6 +104,20 @@ pub fn action_for(cfg: &GesturesConfig, gesture: &str) -> Option<&'static str> {
     }
 }
 
+/// Why "next/previous desktop" would do nothing on Windows' own desktops, in words for the
+/// gesture HUD (`None` when it can go). `count` and `current` come from the registry.
+pub fn desktop_blocked(next: bool, count: usize, current: usize) -> Option<&'static str> {
+    if count <= 1 {
+        Some("There's only one desktop. Add one with Win + Ctrl + D.")
+    } else if next && current + 1 >= count {
+        Some("You're on the last desktop.")
+    } else if !next && current == 0 {
+        Some("You're on the first desktop.")
+    } else {
+        None
+    }
+}
+
 /// Volume after a pinch-and-slide: each step is 2 %, at most 10 steps a call, kept to 0..=100.
 pub fn adjust_level(current: u32, steps: i32) -> u32 {
     let steps = steps.clamp(-10, 10);
@@ -132,6 +146,16 @@ pub fn should_watch(cfg: &GesturesConfig, media_playing: bool, games_open: bool,
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn desktop_moves_say_why_they_cant_go() {
+        use super::desktop_blocked;
+        assert!(desktop_blocked(true, 1, 0).unwrap().contains("only one desktop"));
+        assert_eq!(desktop_blocked(true, 3, 2), Some("You're on the last desktop."));
+        assert_eq!(desktop_blocked(false, 3, 0), Some("You're on the first desktop."));
+        assert_eq!(desktop_blocked(true, 3, 1), None);
+        assert_eq!(desktop_blocked(false, 3, 1), None);
+    }
+
     use super::*;
 
     #[test]

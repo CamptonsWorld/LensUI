@@ -44,6 +44,9 @@ const LABELS: Record<string, string> = {
   voice: "Ask Lens",
 };
 
+/** How long the gesture card shows what a move did. */
+const FIRED_SHOW_MS = 1800;
+
 /** Bundled with Lens (tools/gestures/fetch-model.mjs). */
 const BASE = "/mediapipe";
 
@@ -144,9 +147,34 @@ export function GesturesSurface() {
     let bodyMissing = false;
     let lastBody = 0;
 
-    const state = (label?: string, n?: string | null) => {
+    // The cue last sent (a move under way or missed), so it's sent only when it changes.
+    let cueKey = "";
+    const cueNow = () => (plan.games || practice ? null : clf.cue);
+    // The gesture that last ran (or was tried and couldn't), for the gesture card.
+    let lastFired: { gesture: string; ok: boolean; label: string; note: string | null; at: number } | null = null;
+    // The card last sent, so it's sent only when it changes.
+    let hudKey = "";
+    /**
+     * The gesture card above the Dock (Rust: gesture_hud.rs): on screen while Lens is awake, while
+     * a move is under way or missed, and for a moment after one runs. Never in a game or Practice.
+     */
+    const hud = () => {
+      const recent = lastFired && performance.now() - lastFired.at < FIRED_SHOW_MS ? lastFired : null;
+      const cue = cueNow();
+      const show = !!stream && !plan.games && !practice && (clf.awake || !!cue || !!recent);
+      const card = show ? { show, awake: clf.awake, cue, fired: recent ? { gesture: recent.gesture, ok: recent.ok, label: recent.label, note: recent.note } : null } : { show: false };
+      // Progress in tenths, so a hold sends ten updates, not thirty a second.
+      const key = JSON.stringify(card, (k, v) => (k === "progress" && typeof v === "number" ? Math.round(v * 10) : v));
+      if (key === hudKey) return;
+      hudKey = key;
+      invoke("gestures_hud", { card }).catch(quiet);
+    };
+    /** `fired`: the gesture that just ran (with `label`), or was tried while switched off. */
+    const state = (label?: string, n?: string | null, fired?: { gesture: string; ok: boolean }) => {
       if (n !== undefined) note = n;
       return invoke("gestures_state", {
+        cue: stream ? cueNow() : null,
+        fired: fired ?? null,
         watching: !!stream,
         awake: clf.awake || plan.games,
         label: label ?? null,
@@ -171,6 +199,7 @@ export function GesturesSurface() {
       hinting = false;
       rate = 0;
       state();
+      hud();
     };
 
     const start = async () => {
@@ -400,11 +429,18 @@ export function GesturesSurface() {
       }
       const was = clf.awake;
       const got: Gesture[] = clf.push(now, hand);
+      const cue = cueNow();
+      const key = cue ? JSON.stringify(cue, (k, v) => (k === "progress" ? Math.round(v * 10) : v)) : "";
       if (clf.awake !== was) {
         wokeAt = now;
         hinting = false;
+        cueKey = key;
+        state();
+      } else if (key !== cueKey) {
+        cueKey = key;
         state();
       }
+      hud();
       for (const g of got) void handle(g);
       // Hints appear only after a pause, and not in games or Practice.
       if (clf.awake && !hinting && plan.hints !== false && !plan.games && !practice && now - wokeAt > HINT_AFTER_MS && !got.length) {
@@ -451,14 +487,26 @@ export function GesturesSurface() {
         state("Gestures paused for 10 minutes");
         return;
       }
-      let action: string | null = null;
+      let fired: { action: string; ok: boolean; note: string | null } | null = null;
+      const said = (label: string, ok: boolean, why: string | null) => {
+        lastFired = { gesture: g, ok, label, note: why, at: performance.now() };
+        state(label, undefined, { gesture: g, ok });
+        hud();
+      };
       try {
-        action = await invoke<string | null>("gestures_fire", { gesture: g });
+        fired = await invoke<{ action: string; ok: boolean; note: string | null } | null>("gestures_fire", { gesture: g });
       } catch {
-        state(`Couldn't run ${g.replace("_", " ")}`);
+        said(`Couldn't run ${g.replace("_", " ")}`, false, null);
         return;
       }
-      if (action) state(LABELS[action] ?? action);
+      if (plan.games || practice) return;
+      if (!fired) {
+        // Seen, but this move is switched off or set to nothing: say so, so it isn't silence.
+        said("That move is off in Settings", false, null);
+        return;
+      }
+      const name = LABELS[fired.action] ?? fired.action;
+      said(fired.ok ? name : `Couldn't: ${name}`, fired.ok, fired.note);
     };
 
     const follow = (next: WatchPlan) => {
