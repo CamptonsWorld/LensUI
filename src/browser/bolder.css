@@ -4,38 +4,49 @@
    with frameLook.css. Numbers follow DESIGN.md's 4px grid. */
 
 
-/* Every icon in the frame: a firmer line. Lucide draws 2px at 24px; at 18-20px that reads as a
-   pencil line, so the frame uses 2.25 everywhere and 2.5 in the top row. */
+/* Every icon in the frame: a firmer line. Lucide draws 2px at 24px; at 16-18px that reads as a
+   pencil line, so the frame uses 2.25. Top-row icons are Chrome's size (2026-12-05, Campton: the
+   20px set was too big; match Chrome's back/forward/reload). */
 .lb-root svg.lucide { stroke-width: 2.25; }
 
 /* ---------- Top row ---------- */
 .lb-root .lb-top { gap: 8px; padding: 0 14px; }
-.lb-root .lb-top > .lb-icon-btn { width: 38px; height: 38px; border-radius: 11px; }
-.lb-root .lb-top > .lb-icon-btn svg { width: 20px; height: 20px; stroke-width: 2.5; }
+.lb-root .lb-top > .lb-icon-btn { width: 34px; height: 34px; border-radius: 10px; }
+.lb-root .lb-top > .lb-icon-btn svg { width: 17px; height: 17px; stroke-width: 2.25; }
 .lb-root .lb-top .lb-addr { height: 42px; margin: 0 10px; padding: 0 8px 0 16px; border-radius: 14px; gap: 10px; }
 .lb-root .lb-top .lb-addr input,
 .lb-root .lb-top .lb-addr .lb-crumbs { font-size: 15px; line-height: 22px; font-weight: 500; }
 .lb-root .lb-top .lb-addr .lb-av { width: 18px !important; height: 18px !important; }
 .lb-root .lb-addr .lb-icon-btn { width: 32px; height: 32px; border-radius: 9px; }
-.lb-root .lb-addr .lb-icon-btn svg { width: 18px; height: 18px; }
-.lb-root .lb-winbtns .traffic-lights { gap: 10px; }
-.lb-root .lb-winbtns .traffic-btn { width: 14px; height: 14px; }
+.lb-root .lb-addr .lb-icon-btn svg { width: 16px; height: 16px; }
+/* Keys at the end of the bar sit as a pair, not spread apart (2026-12-06, Campton): the bar keeps
+   its padding, the keys close up to a 2px gap, and the shield's count tucks onto its icon's corner. */
+.lb-root .lb-addr .lb-icon-btn + .lb-icon-btn { margin-left: -6px; }
+/* Up a little so a short address field (Merged tabs) doesn't cut off the count's bottom. */
+.lb-root .lb-addr .lb-shield-n { right: auto; bottom: auto; left: calc(50% + 2px); top: calc(50% - 2px); }
+/* Window buttons at the usual 12px (2026-12-05, Campton: 14px was too big and sat off line). The
+   frame's raised-key button rules must not reach them: no padding, border, lift or min size. */
+.lb-root .lb-winbtns { height: 34px; align-self: center; }
+.lb-root .lb-winbtns .traffic-lights { gap: 8px; height: 12px; align-items: center; }
+.lb-root .lb-winbtns .traffic-btn { flex: none; width: 12px; height: 12px; min-width: 0; min-height: 0; padding: 0; margin: 0; border: 0; line-height: 0; vertical-align: middle; translate: none; }
 
 /* ---------- Left pane ---------- */
 .lb-root .lb-side.is-home { gap: 10px; padding: 10px 10px 8px; }
 .lb-root .lb-side.is-home .lb-side-top { height: 40px; }
 .lb-root .lb-side .lb-hspace { font-size: 16px; font-weight: 650; }
 .lb-root .lb-side-top > .lb-icon-btn { width: 34px; height: 34px; border-radius: 10px; }
-.lb-root .lb-side-top > .lb-icon-btn svg { width: 19px; height: 19px; }
+.lb-root .lb-side-top > .lb-icon-btn svg { width: 17px; height: 17px; }
 
 /* Search anything: a taller well with readable text. */
 .lb-root .lb-side.is-home .lb-hsearch { height: 40px; padding: 0 10px 0 12px; gap: 10px; border-radius: 12px; font-size: 14px; }
-.lb-root .lb-side.is-home .lb-hsearch svg { width: 17px; height: 17px; }
+.lb-root .lb-side.is-home .lb-hsearch svg { width: 16px; height: 16px; }
 .lb-root .lb-side.is-home .lb-hsearch .lb-kbd { font-size: 11px; }
 
 /* Pinned tiles: taller keys, bigger icons, more room between them. */
 .lb-root .lb-side .lb-htiles { gap: 10px; }
-.lb-root .lb-side .lb-htile { height: 42px; border-radius: 12px; }
+.lb-root .lb-side .lb-htile { height: 42px; border-radius: 9px; }
+/* The pinned page on screen reads as clearly as a selected row: a firm accent ring. */
+.lb-root .lb-side .lb-htile.is-active { box-shadow: 0 0 0 2px color-mix(in srgb, var(--lens-accent-ui) 80%, transparent), var(--lb-key-lift); }
 .lb-root .lb-side .lb-htile .lb-av { width: 20px !important; height: 20px !important; font-size: 11px !important; }
 
 /* Section labels (TABS, CHATS): larger and firmer, still quiet. */
@@ -62,7 +73,7 @@
 .lb-root .lb-side .lb-mini-player .lb-icon-btn.sm svg { width: 16px; height: 16px; }
 .lb-root .lb-side-foot.lb-hfoot { gap: 8px; padding-top: 10px; height: 44px; }
 .lb-root .lb-side-foot .lb-foot-btn { width: 40px; height: 40px; border-radius: 12px; }
-.lb-root .lb-side-foot .lb-foot-btn svg { width: 21px; height: 21px; stroke-width: 2.25; }
+.lb-root .lb-side-foot .lb-foot-btn svg { width: 18px; height: 18px; stroke-width: 2.25; }
 .lb-root .lb-side-foot .lb-foot-dot { top: 7px; right: 7px; width: 7px; height: 7px; }
 
 /* Scrollbars in the frame: a slim rounded thumb, no arrow buttons, no track (Campton: the ▼ by
@@ -145,3 +156,201 @@
 @media (forced-colors: active) {
   .lb-hovertip { border: 1px solid CanvasText; background: Canvas; color: CanvasText; }
 }
+
+/* ---------- Tabs in a row under the address bar (Dynamic) ----------
+   2026-12-05, Campton: the row's tabs are as thin as the left pane's tab rows: the same plate,
+   14px names, 18px icons, and the open one is the same raised key as the open row in the pane.
+   No line under the row; the page starts right below it. */
+.lb-root .lb-strip { background: var(--lb-plate); }
+.lb-root .lb-strip-dynamic { border-bottom: 0; padding: 0 14px 4px; gap: 6px; }
+.lb-root .lb-strip-dynamic .lb-strip-tabs { gap: 4px; }
+.lb-root .lb-strip-dynamic .lb-stab {
+  height: 32px;
+  flex: 0 1 220px;
+  gap: 10px;
+  padding: 0 6px 0 10px;
+  border-radius: 10px;
+  font-size: 14px;
+  color: var(--lens-fg-strong, var(--lens-fg));
+}
+/* Pinned and icon-only tabs stay a square key in this row too (the rule above would stretch them). */
+.lb-root .lb-strip-dynamic .lb-stab.is-icon { flex: 0 0 auto; width: 32px; min-width: 0; padding: 0; justify-content: center; }
+.lb-root .lb-strip-dynamic .lb-stab .lb-av { width: 18px !important; height: 18px !important; font-size: 10px !important; }
+.lb-root .lb-strip-dynamic .lb-stab.is-active {
+  background: var(--lb-key);
+  box-shadow: 0 0 0 1px var(--lb-key-edge), var(--lb-key-lift);
+  font-weight: 500;
+}
+.lb-root .lb-strip-dynamic .lb-stab .lb-icon-btn.sm { width: 24px; height: 24px; border-radius: 7px; }
+.lb-root .lb-strip-dynamic .lb-stab .lb-icon-btn.sm svg { width: 14px; height: 14px; }
+.lb-root .lb-strip-dynamic .lb-strip-chip { height: 30px; font-size: 13px; border-radius: 9px; }
+.lb-root .lb-strip-dynamic .lb-strip-new { width: 30px; height: 30px; border-radius: 9px; }
+.lb-root .lb-strip-dynamic .lb-strip-new svg { width: 16px; height: 16px; }
+
+/* A full tab row scrolls sideways instead of hiding tabs past the edge; tabs keep a readable width. */
+.lb-root .lb-strip-tabs { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; scroll-behavior: smooth; }
+.lb-root .lb-strip-tabs::-webkit-scrollbar { display: none; }
+.lb-root .lb-strip-dynamic .lb-stab { min-width: 120px; }
+/* 2026-12-07, Campton: a pinned tab sits in the row as just its icon, like a bookmark; hovered it
+   opens out to read its name (TabStrip peekPin, FLIP), and a closed one rests a little dimmer. */
+.lb-root .lb-strip-dynamic .lb-stab.is-icon { flex: 0 0 32px; width: 32px; min-width: 0; padding: 0; justify-content: center; }
+.lb-root .lb-strip-dynamic .lb-stab.is-pinned:not(.is-icon):not(.is-active) { flex: 0 0 auto; width: auto; min-width: 0; max-width: 200px; padding-right: 12px; container-type: normal; }
+.lb-root .lb-strip-dynamic .lb-stab.is-pinned .lb-tab-title { flex: 0 1 auto; }
+.lb-root .lb-strip .lb-stab.is-pinned.is-sleeping .lb-av { opacity: 0.78; }
+/* Dragging a tab along the row: the others slide aside to make room as you go (TabStrip dragShift),
+   the one you hold leaves a faint place behind. Dropped, they hold still until the new order lands. */
+.lb-strip-tabs[data-dragging="on"] > .lb-stab { transition: transform var(--lens-dur-base) var(--lens-ease-out); }
+.lb-strip-tabs > .lb-stab.is-drag-src { opacity: 0.35; }
+@media (prefers-reduced-motion: reduce) { .lb-strip-tabs[data-dragging="on"] > .lb-stab { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .lb-root .lb-strip-tabs { scroll-behavior: auto; } }
+
+/* ---------- Right-click menu on tabs and folders (TabMenu.tsx) ---------- */
+.lb-ctxmenu {
+  position: fixed;
+  z-index: 9000;
+  width: 232px;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--lb-plate, var(--lens-bg-elevated));
+  box-shadow: 0 0 0 1px var(--lb-key-edge, var(--lens-border)), 0 12px 32px rgb(0 0 0 / 0.42);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  /* Folds out from the pointer's corner (TabMenu sets the origin) and folds back on close. */
+  animation: lb-ctx-fold-in var(--lens-dur-pop, 260ms) var(--lens-ease-open, ease-out);
+}
+.lb-ctxmenu.is-leaving { pointer-events: none; }
+@keyframes lb-ctx-fold-in { from { opacity: 0; transform: scaleY(0.9) scaleX(0.97); } to { opacity: 1; transform: none; } }
+.lb-ctxmenu-item {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--lens-fg-strong, var(--lens-fg));
+  cursor: pointer;
+}
+.lb-ctxmenu-item:hover,
+.lb-ctxmenu-item:focus-visible { background: var(--lb-key-hover, var(--lens-bg-hover)); }
+.lb-ctxmenu-item:focus-visible { outline: 2px solid var(--lens-focus-ring); outline-offset: -2px; }
+.lb-ctxmenu-item.is-danger { color: var(--lens-danger, #ef4444); }
+.lb-ctxmenu-rule { height: 1px; margin: 4px 8px; background: var(--lb-key-edge, var(--lens-border)); }
+@media (prefers-reduced-motion: reduce) { .lb-ctxmenu { animation: none; } }
+
+/* "Search anything" opened in place (SearchBox in the pane): the same well, now a real input. */
+.lb-root .lb-hsearch-live { position: relative; }
+.lb-root .lb-hsearch-live .lb-searchbox { position: relative; }
+.lb-root .lb-side.is-home .lb-hsearch.lb-hsearch-form { display: flex; align-items: center; width: 100%; box-sizing: border-box; cursor: text; box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--lens-accent-ui) 70%, transparent); }
+.lb-root .lb-hsearch-form input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: var(--lens-fg-strong, var(--lens-fg)); font: inherit; }
+.lb-root .lb-hsearch-form .lb-key { display: none; }
+.lb-root .lb-suggest.lb-suggest-pane { position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 30; max-height: 60vh; overflow-y: auto; text-align: left; background: var(--lb-plate, var(--lens-bg-elevated)); }
+
+/* The + rides right after the newest tab and stays in reach when the row scrolls. */
+.lb-root .lb-strip-tabs > .lb-strip-new { position: sticky; right: 0; z-index: 1; background: var(--lb-plate); }
+
+/* Setup and its previews use the full-fidelity Lens orb (LensLogo), never the flat nebula. */
+.lb-setup-logo-wrap { display: block; line-height: 0; margin-bottom: 6px; }
+.lb-setup-logo { display: block; }
+.lb-pv-logo { display: block; flex: none; }
+.lb-pv-search.is-pane { width: auto; height: 26px; margin: 0 4px 8px; padding: 0 8px; font-size: 11px; }
+.lb-pv-strip.is-row { height: 32px; border-bottom: 0; }
+.lb-pv-strip.is-row .lb-pv-tab { height: 24px; }
+.lb-setup-rowpick { flex: none; width: min(520px, 100%); margin: 4px auto 0; }
+
+/* The Library drawer under the Tabs row: slides down in place, scrolls inside, no separate screen. */
+.lb-root .lb-lib-drawer {
+  display: flex; flex-direction: column; gap: 6px; margin: 2px 0 10px; padding: 6px; border-radius: 12px;
+  background: var(--lb-well, var(--lens-bg-base)); border: 1px solid var(--lens-border);
+  transform-origin: top; animation: lb-drawer-down var(--lens-dur-open, 360ms) var(--lens-ease-open, ease-out);
+}
+.lb-root .lb-lib-drawer .lb-panel-head .lb-push { display: none; }
+.lb-root .lb-lib-drawer-body { max-height: min(52vh, 460px); overflow-y: auto; min-height: 0; }
+@keyframes lb-drawer-down {
+  from { opacity: 0; clip-path: inset(0 0 100% 0 round 12px); transform: translateY(-4px); }
+  to { opacity: 1; clip-path: inset(0 0 0 0 round 12px); transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .lb-root .lb-lib-drawer { animation: none; } }
+
+/* Text boxes show the text cursor (I-beam), like every browser's (2026-12-05, Campton). The frame's
+   `all: unset` and cursor: default rules must not reach a place you type. */
+.lb-root input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="button"]):not([type="submit"]),
+.lb-root textarea,
+.lb-root [contenteditable="true"],
+.lb-root .lb-addr-view,
+.lb-root .lb-hsearch-form,
+.lb-root .lb-searchbox form { cursor: text; }
+.lb-root input:disabled, .lb-root textarea:disabled { cursor: default; }
+
+/* The collapsed pane's hover preview: floats over the page in a lifted shade, moves nothing, and
+   docks on a click. The page behind is a still while it shows (the live page is a native view). */
+.lb-root .lb-peek {
+  position: fixed; z-index: 8000; top: 6px; bottom: 6px; left: 6px; width: var(--lb-side);
+  display: flex; border-radius: 14px; overflow: hidden;
+  /* A step lighter than the docked pane, and fully opaque over the page. */
+  background: linear-gradient(var(--lb-key), var(--lb-key)), linear-gradient(var(--lb-plate), var(--lb-plate)), linear-gradient(var(--lb-plate), var(--lb-plate)), var(--lb-plate);
+  box-shadow: 0 0 0 1px var(--lens-border-strong), 0 18px 48px rgb(0 0 0 / 0.45);
+  animation: lb-peek-in var(--lens-dur-open, 360ms) var(--lens-ease-open, ease-out);
+}
+.lb-root .lb-peek > .lb-side { flex: 1; min-width: 0; background: transparent; }
+.lb-root .lb-page > .lb-peek-still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; z-index: 0; }
+/* Leaving, it slides back the way it came on the soft close curve: it never snaps away. A
+   transition, so hovering back while it goes reverses it from where it is; the delay is the
+   grace that lets the pointer cross from the key into the pane. */
+.lb-root .lb-peek { transition: opacity var(--lens-dur-close, 200ms) var(--lens-ease-close, ease-in), transform var(--lens-dur-close, 200ms) var(--lens-ease-close, ease-in); }
+.lb-root .lb-peek.is-leaving { opacity: 0; transform: translateX(-16px); transition-delay: 260ms; }
+@keyframes lb-peek-in { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .lb-root .lb-peek { animation: none; } }
+
+/* The address bar's drop-down is opaque: nothing from behind shows through its rows. */
+.lb-root .lb-addr .lb-suggest,
+.lb-root .lb-suggest.lb-suggest-pane { background: linear-gradient(var(--lb-key), var(--lb-key)), linear-gradient(var(--lb-plate), var(--lb-plate)), linear-gradient(var(--lb-plate), var(--lb-plate)), var(--lb-plate); }
+
+/* Setup's import step: bring passwords over from a file (browser/passwords.rs seals them). */
+.lb-setup-pw {
+  display: flex; align-items: center; gap: 12px; width: min(560px, 100%); margin: 10px auto 0; padding: 4px 0; text-align: left;
+}
+.lb-setup-pw .lb-setup-option-mark { flex: none; margin: 0; }
+.lb-setup-pw-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.lb-setup-pw-text > span { color: var(--lens-fg-muted); font-size: 12px; line-height: 17px; }
+.lb-setup-pw .lb-btn { flex: none; }
+.lb-setup-pw-how { width: min(560px, 100%); margin: 0 auto; color: var(--lens-fg-muted); font-size: 12px; line-height: 19px; text-align: left; }
+.lb-setup-pw-how > summary { cursor: default; width: max-content; margin-left: 48px; color: var(--lens-fg-muted); text-decoration: underline; text-underline-offset: 3px; }
+.lb-setup-pw-how > summary:hover { color: var(--lens-fg); }
+.lb-setup-pw-how ul { margin: 6px 0 0 48px; padding: 0 0 0 16px; }
+.lb-setup-pw-how b { color: var(--lens-fg); font-weight: 600; }
+.lb-setup-sub.is-warn { color: var(--lens-danger); }
+
+/* The key in the address bar and its list of saved sign-ins for this site. */
+.lb-root .lb-panel-title { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--lens-fg); }
+.lb-root .lb-signin-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.lb-root .lb-signin-row { display: flex; align-items: center; gap: 4px; }
+.lb-root .lb-signin {
+  display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; height: 34px; padding: 0 10px; border-radius: 9px;
+  background: transparent; border: 0; color: var(--lens-fg); font: inherit; font-size: 13px; text-align: left; cursor: default;
+  transition: background-color var(--lens-dur-fast) var(--lens-ease-out);
+}
+.lb-root .lb-signin-forget { flex: none; height: 30px; padding: 0 10px; font-size: 12px; }
+.lb-root .lb-signin > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-root .lb-signin:hover { background: var(--lens-bg-hover); }
+.lb-root .lb-signin:focus-visible { box-shadow: 0 0 0 1px var(--lens-focus-ring); }
+
+/* A pinned tab that isn't loaded: just its icon, no plate, so it reads as kept rather than open
+   (2026-12-06, Campton). Hovering brings the plate back; opening it loads the page. */
+/* The row flows left to right, so icons sit together instead of spreading over four wide cells. */
+.lb-root .lb-side .lb-htiles { display: flex; flex-wrap: wrap; }
+.lb-root .lb-side .lb-htiles > .lb-htile { flex: none; width: calc((100% - 3 * 10px) / 4); }
+.lb-root .lb-side.is-home .lb-htiles > .lb-htile { width: calc((100% - 3 * 8px) / 4); }
+.lb-root .lb-side .lb-htiles > .lb-htile.is-asleep { width: 32px; margin: 0 -2px; }
+.lb-root .lb-side .lb-htiles > .lb-htile.is-asleep.is-open { width: calc((100% - 3 * 10px) / 4); margin: 0; background: color-mix(in srgb, var(--lb-tint, var(--lens-bg-hover)) 14%, var(--lb-key-hover, var(--lens-bg-hover))); }
+.lb-root .lb-side.is-home .lb-htiles > .lb-htile.is-asleep.is-open { width: calc((100% - 3 * 8px) / 4); }
+.lb-root .lb-side .lb-htile.is-asleep { background: transparent; box-shadow: none; }
+.lb-root .lb-side .lb-htile.is-asleep:hover { background: color-mix(in srgb, var(--lb-tint, var(--lens-bg-hover)) 14%, var(--lb-key-hover, var(--lens-bg-hover))); }
+.lb-root .lb-htile.is-asleep .lb-av { opacity: 0.78; transition: opacity var(--lens-dur-fast) var(--lens-ease-out); }
+.lb-root .lb-htile.is-asleep:hover .lb-av, .lb-root .lb-htile.is-asleep:focus-visible .lb-av { opacity: 1; }
+
+/* Pinned tabs' row at the top of Tabs: the same keys as the sites above, a little room before the list. */
+.lb-root .lb-side .lb-pinrow { margin: 2px 0 6px; }

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useState, useCallback, useRef } from "react
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { LensConfig, WindowsThemeInfo, RunningWindow } from "../types/lens";
+import { createIconCache, windowsSig, type IconCache } from "./windowIcons";
 import { packById, lighten } from "../themes/packs";
 import { liftsText, textTokensFor, TEXT_TOKENS } from "../themes/contrastAudit";
 import { applyAccentTokens, normalizeAccentStrength, paintedSurfaces } from "../themes/accentTokens";
@@ -351,10 +352,19 @@ export function useLensState() {
   return { config, winTheme, updateConfig };
 }
 
+/** One icon cache per page, shared by every useRunningWindows on it, so re-renders never blink. */
+let pageIcons: IconCache | null = null;
+const iconsForPage = (): IconCache =>
+  (pageIcons ??= createIconCache((keys) => invoke<Record<string, string | null>>("get_window_icons_cmd", { keys })));
+
 /**
  * Live list of app windows. The backend pushes "lens://windows-changed" the moment a window
  * opens, closes, is renamed, focused or minimized (win_events.rs). Polling is only a safety net:
  * it runs at `intervalMs` until the first push arrives, then drops to one check every 5 s.
+ *
+ * The list carries icons by key; new keys are fetched once before the list is shown, so a window
+ * never appears without its icon. A hidden page stops listening (the backend then sends it
+ * nothing) and asks for the list again when it is shown.
  */
 export function useRunningWindows(intervalMs = 900) {
   const [windows, setWindows] = useState<RunningWindow[]>([]);
@@ -364,46 +374,66 @@ export function useRunningWindows(intervalMs = 900) {
     let lastSig = "";
     let pushSeen = false;
     let lastPoll = 0;
+    let seq = 0;
+    const icons = iconsForPage();
 
-    // Only re-render when something actually changed — an idle desktop costs zero React work.
-    const accept = (list: RunningWindow[]) => {
-      if (!alive) return;
-      const sig = list
-        .map(
-          (w) =>
-            `${w.hwnd}|${w.title}|${w.isFocused ? 1 : 0}${w.isMinimized ? 1 : 0}${w.isMaximized ? 1 : 0}|${w.iconDataUrl?.length ?? 0}`
-        )
-        .join("\n");
+    // Only re-render when something actually changed: an idle desktop costs zero React work.
+    const show = (list: RunningWindow[], mine: number) => {
+      if (!alive || mine !== seq) return;
+      const sig = windowsSig(list);
       if (sig === lastSig) return;
       lastSig = sig;
       setWindows(list);
     };
+    const accept = (list: RunningWindow[]) => {
+      if (!alive || !Array.isArray(list)) return;
+      const mine = ++seq;
+      if (icons.need(list).length === 0) show(icons.hydrate(list), mine);
+      else icons.resolve(list).then((full) => show(full, mine));
+    };
 
-    const poll = (force = false) => {
-      // Hidden surfaces (palette, settings) do no work at all.
-      if (document.hidden) return;
+    const poll = (force = false, evenHidden = false) => {
+      // Hidden surfaces (palette, settings) do no work, apart from one first read so that their
+      // first show already has the windows and icons.
+      if (document.hidden && !evenHidden) return;
       const nowMs = Date.now();
       if (!force && pushSeen && nowMs - lastPoll < 5000) return;
       lastPoll = nowMs;
-      invoke<RunningWindow[]>("get_running_windows")
+      invoke<RunningWindow[]>("get_window_list_cmd")
         .then(accept)
         .catch(() => {});
     };
 
-    const unlisten = listen<RunningWindow[]>("lens://windows-changed", (event) => {
-      pushSeen = true;
-      if (!document.hidden) accept(event.payload);
-    });
-    const onVisible = () => poll(true);
+    let unlisten: Promise<() => void> | null = null;
+    const startListening = () => {
+      if (unlisten) return;
+      unlisten = listen<RunningWindow[]>("lens://windows-changed", (event) => {
+        pushSeen = true;
+        if (!document.hidden) accept(event.payload);
+      });
+    };
+    const stopListening = () => {
+      void unlisten?.then((fn) => fn());
+      unlisten = null;
+    };
+    const onVisible = () => {
+      if (document.hidden) {
+        stopListening();
+        return;
+      }
+      startListening();
+      poll(true);
+    };
     document.addEventListener("visibilitychange", onVisible);
 
-    poll(true);
+    if (!document.hidden) startListening();
+    poll(true, true);
     const timer = window.setInterval(() => poll(), intervalMs);
     return () => {
       alive = false;
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
-      unlisten.then((fn) => fn());
+      stopListening();
     };
   }, [intervalMs]);
 

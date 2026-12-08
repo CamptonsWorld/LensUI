@@ -237,6 +237,11 @@ impl DwellTracker {
 type ActionFn = Box<dyn Fn(String) + Send + Sync + 'static>;
 static ON_ACTION: OnceLock<ActionFn> = OnceLock::new();
 static CONFIG: OnceLock<std::sync::Mutex<HotCornersConfig>> = OnceLock::new();
+/// Bumped on every apply, so the polling thread copies the settings only when they changed.
+static CONFIG_VER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// Wakes the polling thread, which sleeps while hot corners are off.
+#[cfg_attr(not(windows), allow(dead_code))]
+static HOT_WAKE: crate::wake::Sleeper = crate::wake::Sleeper::new();
 
 fn config_slot() -> &'static std::sync::Mutex<HotCornersConfig> {
     CONFIG.get_or_init(|| std::sync::Mutex::new(HotCornersConfig::default()))
@@ -257,15 +262,26 @@ pub fn apply_hot_corners_config(cfg: HotCornersConfig) {
     if let Ok(mut c) = config_slot().lock() {
         *c = cfg;
     }
+    CONFIG_VER.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     if start {
         rt::ensure_thread();
     }
+    HOT_WAKE.wake();
 }
 
 /// True while a fullscreen app, a Direct3D game or presentation mode has the screen, i.e. any
 /// time Lens should keep its pointer and keyboard features out of the way.
 pub fn user_is_busy() -> bool {
     rt::user_is_busy()
+}
+
+/// Pure: the order "show desktop" brings windows back in. They were minimised front to back, and
+/// a restored window lands on top, so the back one goes first and the front one ends on top
+/// again (the stack used to come back upside down).
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn restore_order(mut minimised_front_to_back: Vec<isize>) -> Vec<isize> {
+    minimised_front_to_back.reverse();
+    minimised_front_to_back
 }
 
 /// Minimises every app window (second call restores the ones Lens minimised).
@@ -376,11 +392,19 @@ mod rt {
                 let mut tracker = DwellTracker::default();
                 let mut mons = monitors();
                 let mut mons_at = Instant::now();
+                let mut cfg = HotCornersConfig::default();
+                let mut seen_ver = u64::MAX;
+                HOT_WAKE.register();
                 loop {
-                    let cfg = config_slot().lock().map(|c| c.clone()).unwrap_or_default();
+                    let ver = CONFIG_VER.load(Ordering::SeqCst);
+                    if ver != seen_ver {
+                        seen_ver = ver;
+                        cfg = config_slot().lock().map(|c| c.clone()).unwrap_or_default();
+                    }
                     if !cfg.enabled || !cfg.any_action() {
                         tracker = DwellTracker::default();
-                        std::thread::sleep(Duration::from_millis(500));
+                        // Off: sleep until the settings change.
+                        crate::wake::park();
                         continue;
                     }
                     std::thread::sleep(Duration::from_millis(40));
@@ -420,7 +444,7 @@ mod rt {
         let slot = SHOWN_DESKTOP.get_or_init(|| Mutex::new(Vec::new()));
         let mut hidden = slot.lock().unwrap_or_else(|e| e.into_inner());
         if !hidden.is_empty() {
-            for h in hidden.drain(..) {
+            for h in restore_order(std::mem::take(&mut *hidden)) {
                 unsafe {
                     if ffi::IsWindow(h) != 0 && ffi::IsIconic(h) != 0 {
                         ffi::ShowWindowAsync(h, ffi::SW_SHOWNOACTIVATE);

@@ -164,19 +164,23 @@
     return { text: "On it. In the real Lens this goes to the AI you picked in Settings, on your PC." };
   }
 
-  function FakeWS() {
+  function FakeWS(url) {
     var self = this;
     this.readyState = 0;
     this.ctr = 0;
     this.binaryType = "arraybuffer";
+    // Like Lens: this connection's key comes from the stored key, the challenge and the page's
+    // own random value (the n= in the socket address).
+    var n = /[?&]n=([0-9a-f]{32})/.exec(String(url || ""));
+    this.aad = new Uint8Array(16).fill(9);
+    this.key = window.LensSeal.sessionKey(window.LensSeal.fromB64url(KEY), this.aad, window.LensSeal.fromHex(n ? n[1] : "00".repeat(16)));
     setTimeout(function () {
       self.readyState = 1;
-      self.aad = new Uint8Array(16).fill(9);
       self.onmessage && self.onmessage({ data: JSON.stringify({ t: "challenge", c: "09".repeat(16), pc: "Your PC" }) });
     }, 30);
   }
   FakeWS.prototype.push = function (obj) {
-    var key = window.LensSeal.fromB64url(KEY);
+    var key = this.key;
     var f = window.LensSeal.frame(key, 1, this.ctr++, new TextEncoder().encode(JSON.stringify(obj)), this.aad);
     this.onmessage && this.onmessage({ data: f.buffer });
     emit("in", obj);
@@ -188,7 +192,7 @@
     this.push({ t: "now", title: t.title, artist: t.artist, app: "Spotify", playing: song.playing, positionMs: song.pos, durationMs: t.durationMs, volume: song.volume });
   };
   FakeWS.prototype.send = function (bytes) {
-    var key = window.LensSeal.fromB64url(KEY);
+    var key = this.key;
     var got = window.LensSeal.unframe(key, 0, new Uint8Array(bytes), this.aad);
     if (!got) return;
     var m = JSON.parse(new TextDecoder().decode(got.plain));

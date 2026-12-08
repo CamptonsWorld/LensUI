@@ -16,7 +16,7 @@ One now-playing layer for **every app that shows up in Windows' media controls**
 | Playlists in the sidebar | — | ✓ `GET /me/playlists` | — |
 | Like | ✓ "Liked" in Lens, kept on this PC | ✓ also saved in Spotify (`PUT/DELETE /me/library`) | ✓ "Liked" in Lens |
 | "More by" artist | — | ✓ `GET /artists/{id}/albums` | — |
-| Right column shows | Your songs: "Played before" and "Liked" (local) | Spotify's queue | Your songs |
+| Right column shows | "Played before" (local) | Spotify's queue ("Playing next") | "Played before" |
 
 Apple Music has no public Windows API for Lens to use, so it's "now playing via Windows" only; users who want Apple Music itself themed can use Cider (a third-party client with its own themes).
 
@@ -88,14 +88,14 @@ case "nowplaying": root.render(<NowPlayingView onClose={() => getCurrentWindow()
 ```
 Open it with `invoke("open_surface", { label: "nowplaying" })`.
 
-**Layout (2026-12-04, Campton: "undraggable with no way to close it… no redundancies, easy to track and find").** Each thing shows in one place:
+**Layout (2026-12-04, Campton: "visual parity… be relentless… our iconography and aesthetic suite").** Three parts on a near-black window, each list in one place:
 
-- **Title bar** (`TitleBar`): the whole row is the drag area (`data-tauri-drag-region`; double-click maximises), "Lens Music", where it's playing from (a pill picker when more than one app plays) and the Lens traffic lights in the person's Window Buttons style and order. It shows in every mode, including "Nothing is playing", so the window can always be moved and closed.
-- **Hero**: the song, its artists, a "Synced lyrics" chip, and the song's own actions as raised buttons: Like (every player; `src/music/localLikes.ts` keeps up to 500 on this PC, and with a Spotify developer app connected it also saves in Spotify), Add to Shelf, Copy song.
-- **Library** (left): only with a Spotify developer app connected: playlists and "Played before" (never the song that is playing).
-- **Right column**: without a developer app, **Your songs** with two tabs, "Played before" and "Liked". With one, Spotify's real queue ("Up next"). The Sleep timer is a labelled button in its footer. Now Playing never asks anyone to make a Spotify developer app (2026-12-04, Campton: "it completely eliminates the use of Lens Music"); the steps live folded away under Settings › Music › Spotify › "For developers".
-- **Player bar**: Lyrics and Your songs (or Up next) toggles on the left; shuffle · previous · play · next · repeat in the middle, the play key wearing a ring that fills with the song's progress; volume, sound output and window size on the right; the seek bar underneath.
-- **One surface** (wave 1): no floating cards. Sections are split by hairlines, icons are white at stroke 2.4, secondary text stays at 90% / 76% white, and the title bar carries the small Lens Music mark (`LensMusicMark.tsx`, from the brand kit).
+- **No title bar row** (2026-12-06, matching the reference exactly): every part starts at the top. `TitleBar` is a drag strip over the right column with the Lens traffic lights (the person's Window Buttons style and order). In the compact mode, or with the right column hidden, it spans the top and carries the app picker. The Lens Music mark sits at the rail's foot.
+- **Rail** (left, `Rail`): "Search your songs" (filters the stage's list), Your music (Lyrics, Played before, Liked, with counts), **Playing in** (every app with a media session; pick one to control it) and, with a Spotify developer app connected, Playlists.
+- **Stage** (centre, rounded, tinted from the artwork): two toolbar groups (Window options: Mini player, Full screen; Sidebar | Lyrics; the right column), the hero (cover, title, artists, chips with icons for the app, album and length; Play/Pause and Shuffle pills in the artwork's accent; Add to Shelf, and a "…" menu with Like and Copy song), then the song list like an album's track list (dot, number, title with a heart when liked, artist, the app over "when", length, a "…" menu with Like and Copy song) or the lyrics. The song list is the default; Lyrics is one click away.
+- **Player bar** (floats over the stage's foot): the seek line on top; shuffle, previous, play, next, repeat, then Like; the song in the middle; volume, Sound output and Immersive on the right.
+- **Right column**: Shuffle and Repeat in a pill group with a song count, **Now playing** (with how many played before), then **Playing next** (Spotify's queue, with a developer app) or **Played before** (Liked instead while the stage lists Played before and something is liked), and a sleep-timer pill with the end time. Now Playing never asks anyone to make a Spotify developer app; the steps live folded away under Settings › Music › Spotify › "For developers".
+- Narrow windows drop the right column first (under 1180 px), then the rail (under 860 px).
 - **Dock pop-out**: while the window is open, the Dock's music card shows a "Lens Music" row with Minimize (`lens://music/window` → `minimize`) and Close (`hide_surface nowplaying`).
 
 Buttons and inputs are the shared raised buttons and pill inputs (`src/styles/raised.css`, DESIGN.md §4.2).
@@ -109,7 +109,14 @@ import { MiniPlayer } from "../music/MiniPlayer";
 // Top Bar, in the centre/left utility group, when musicConfig.miniPlayer === "topbar":
 <MiniPlayer variant="topbar" onOpen={() => invoke("open_surface", { label: "nowplaying" })} />
 ```
-**At rest** the pill shows artwork, the scrolling title, the app it plays in, play/pause and next, with the progress along the bottom. **Pointed at or focused**, the app name crossfades into Previous and Like (the pill keeps its size) and a seek bar appears. **Scroll** on it to change the volume by 4 points a notch (`set_volume_cmd`); the level shows in the slot for 1.2 s. The gallery draws the pointed-at state with `hover`.
+The pill never changes size, so it can't be clipped by the Dock or Top Bar window. Its slot shows one of four faces:
+
+- **At rest**: artwork, the scrolling title, small visualizer bars that move with the sound (`music_glow_level`, polled every 70 ms only while playing, visible and motion allowed), the app it plays in, play/pause and next, with the progress along the bottom.
+- **Pointed at or focused**: Previous, Like, Volume down, a volume meter, Volume up, Mini player settings (the gear) and Hide until the next song.
+- **Settings** (the gear): Move to the Top Bar or to the Dock (`music.setConfig({ miniPlayer })`), which end of the Dock it sits at, Visualizer on or off, the app's name on or off, and All Lens Music settings (opens Settings › Music).
+- **Volume**: scroll on the pill, or press − / +, to change the volume by one notch (`set_volume_cmd`); the level shows for 1.2 s.
+
+How it looks (visualizer, app name, Dock end, points per notch: 2, 4, 5 or 10) is kept in `src/music/miniPrefs.ts` (localStorage `lens.music.mini`, shared live by every Lens window), and the same rows are in Settings › Music under Mini player. Where it lives stays in `MusicConfig.miniPlayer`. The gallery draws the pointed-at face with `hover` and the settings face with `face="settings"`.
 
 Read `musicConfig` once with `music.config()` and refresh it on `lens://music/now` or when Settings saves. The existing Top Bar media controls (`win_media.rs`, `topBar.showMediaControls`) can stay as they are; when Lens Music is enabled the Top Bar should hide its old media controls to avoid showing two.
 

@@ -210,8 +210,14 @@ Short findings, each with its source.
 | Ctrl++ / Ctrl+− / Ctrl+0 | Zoom in, out, reset |
 | Ctrl+H | History |
 | Ctrl+D | Bookmark |
-| Ctrl+J | Ask panel |
+| Ctrl+J | Downloads |
+| Ctrl+Shift+L | Lens chat |
 | Ctrl+Shift+K | Tidy tabs |
+| Ctrl+PgUp / Ctrl+PgDn | Previous, next tab |
+| Alt+D, F6 | Address bar |
+| F11 | Full screen |
+| Ctrl+Shift+R, Ctrl+F5 | Reload |
+| Ctrl+Shift+Delete | Clear browsing data (Settings › Privacy) |
 
 While a page has focus, the page agent catches only these combinations and passes them to Lens.
 A page that swallows key events before the capture phase can still block them; turning off

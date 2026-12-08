@@ -50,7 +50,17 @@
       link,
       image,
       video,
-      field: field ? { password: !!field.password, readOnly: !!field.readOnly, hasSelection: !!field.hasSelection && !field.password, canUndo: field.canUndo !== false, canRedo: field.canRedo !== false } : null,
+      field: field
+        ? {
+            password: !!field.password,
+            readOnly: !!field.readOnly,
+            hasSelection: !!field.hasSelection && !field.password,
+            canUndo: field.canUndo !== false,
+            canRedo: field.canRedo !== false,
+            // Lens Browser's address bar: "go" when the clipboard holds an address, "search" for other text.
+            pasteGo: field.pasteGo === "go" || field.pasteGo === "search" ? field.pasteGo : null,
+          }
+        : null,
       canBack: !!facts.canBack,
       canForward: !!facts.canForward,
       isYouTube: !!facts.isYouTube,
@@ -82,6 +92,7 @@
       if (!ro && !fd.password) g2.push(row("cut", "Cut", "scissors", "page", { kbd: "Ctrl+X", disabled: !fd.hasSelection }));
       if (!fd.password) g2.push(row("copy", "Copy", "copy", "page", { kbd: "Ctrl+C", disabled: !fd.hasSelection }));
       if (!ro) g2.push(row("paste", "Paste", "clipboard", "lens", { kbd: "Ctrl+V" }));
+      if (!ro && !fd.password && fd.pasteGo) g2.push(row("paste_go", fd.pasteGo === "go" ? "Paste and go" : "Paste and search", "clipboard", "lens", { kbd: "Ctrl+Shift+V" }));
       g2.push(row("select_all", "Select all", "select", "page", { kbd: "Ctrl+A" }));
       if (g1.length) groups.push(g1);
       groups.push(g2);
@@ -92,8 +103,11 @@
     }
 
     if (has("selection")) {
+      // "Copy link to highlight": a link that opens this page at these words, marked (text fragments).
+      const highlight = isWeb(ctx.url) ? [row("copy_link_highlight", "Copy link to highlight", "highlight", "page")] : [];
       groups.push([
         row("copy", "Copy", "copy", "page", { kbd: "Ctrl+C" }),
+        ...highlight,
         row("search_web", "Search the web for \u201c" + clip(ctx.selection, 20) + "\u201d", "search", "lens"),
       ]);
       if (ai) lens.push(row("ask", "Ask about this", "message", "lens"), row("explain", "Explain simply", "book", "lens"), row("translate", "Translate", "languages", "lens"), row("summarise", "Summarise", "sparkles", "lens"));
@@ -125,7 +139,7 @@
     if (has("link")) {
       const web = isWeb(ctx.link.url);
       const g = [];
-      if (web) g.push(row("open_link_tab", "Open link in new tab", "external", "lens"));
+      if (web) g.push(row("open_link_tab", "Open link in new tab", "external", "lens"), row("open_link_split", "Open link in split view", "split", "lens"));
       g.push(row("copy_link", "Copy link address", "link", "page"));
       if (web) g.push(row("save_link", "Save link as" + ELLIPSIS, "download", "lens"));
       groups.push(g);
@@ -145,6 +159,7 @@
         row("find", "Find on page" + ELLIPSIS, "search", "lens", { kbd: "Ctrl+F" }),
         row("print", "Print" + ELLIPSIS, "printer", "page", { kbd: "Ctrl+P" }),
         row("copy_page_link", "Copy page link", "link", "page"),
+        ...(isWeb(ctx.url) ? [row("qr_code", "QR code for this page", "qr", "lens")] : []),
       ]);
       if (ai) lens.push(row("ask", "Ask about this page", "message", "lens"), row("summarise", "Summarise page", "sparkles", "lens"), row("translate", "Translate page", "languages", "lens"), row("extract", "Extract" + ELLIPSIS, "table", "lens"));
       lens.push(row("shelf_add", "Add page to Shelf", "shelf", "lens"), row("copy_markdown", "Copy as Markdown", "file-text", "lens"));
@@ -161,5 +176,80 @@
 
   const TITLES = { field: "Text field", selection: "Selection", image: "Image", video: "Video", link: "Link", page: "Page" };
 
-  root.LensPageMenu = Object.freeze({ read, build, clip });
+  // ---- Copy link to highlight (https://wicg.github.io/scroll-to-text-fragment/) ----
+  // #:~:text=[prefix-,]start[,end][,-suffix]. Chromium (so WebView2), Edge, Firefox 131+ and Safari
+  // open such a link scrolled to the words, with them marked. The words are matched
+  // case-insensitively over the page's rendered text, so the link names just enough context to
+  // hit the one passage that was selected: a prefix and suffix when the words appear more than
+  // once, and start and end words instead of the whole passage when it's long.
+  const squash = (s) => String(s || "").replace(/\s+/g, " ").trim();
+  // encodeURIComponent leaves "-" alone, but it's part of the syntax here; so are "," and "&".
+  const encFrag = (s) => encodeURIComponent(s).replace(/-/g, "%2D").replace(/[!'()*]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase());
+  const occurrences = (hay, needle) => {
+    if (!needle) return 0;
+    let n = 0;
+    for (let at = hay.indexOf(needle); at >= 0; at = hay.indexOf(needle, at + 1)) n++;
+    return n;
+  };
+  const LONG_CHARS = 80;
+  const EDGE_WORDS = 3;
+  const MAX_CONTEXT_WORDS = 5;
+
+  /**
+   * o: { url, text (the selection), before (text just before it, in the same block), after (just
+   *      after it), page (the page's whole visible text, for the uniqueness check) }.
+   * Returns { url, directive } or null when there's nothing to link to.
+   */
+  function textFragment(o) {
+    const opts = o || {};
+    const sel = squash(opts.text);
+    const url = String(opts.url || "");
+    if (!sel || !isWeb(url)) return null;
+    const page = squash(opts.page || sel).toLowerCase();
+    const words = sel.split(" ");
+    let start = sel;
+    let end = "";
+    if (sel.length > LONG_CHARS && words.length > EDGE_WORDS * 2) {
+      start = words.slice(0, EDGE_WORDS).join(" ");
+      // The end words must not turn up earlier in the passage, or the match would stop there.
+      const lower = sel.toLowerCase();
+      for (let n = EDGE_WORDS; n <= Math.min(words.length - EDGE_WORDS, 8); n++) {
+        end = words.slice(-n).join(" ");
+        if (lower.indexOf(end.toLowerCase()) === lower.length - end.length) break;
+      }
+    }
+    const bw = squash(opts.before).split(" ").filter(Boolean);
+    const aw = squash(opts.after).split(" ").filter(Boolean);
+    let p = 0;
+    let q = 0;
+    const prefix = () => bw.slice(bw.length - p).join(" ");
+    const suffix = () => aw.slice(0, q).join(" ");
+    // How many places on the page the link would fit: prefix, start words, suffix (with the
+    // range in between when there are end words; only the start can make it ambiguous then).
+    const hits = () => {
+      const head = (p ? prefix() + " " : "") + start.toLowerCase();
+      if (end) return occurrences(page, head.toLowerCase());
+      return occurrences(page, ((p ? prefix() + " " : "") + sel + (q ? " " + suffix() : "")).toLowerCase());
+    };
+    // Add a word of context at a time, before then after, until the words are unique.
+    while (hits() > 1 && (p < Math.min(bw.length, MAX_CONTEXT_WORDS) || q < Math.min(aw.length, MAX_CONTEXT_WORDS))) {
+      if (p <= q && p < Math.min(bw.length, MAX_CONTEXT_WORDS)) p++;
+      else if (q < Math.min(aw.length, MAX_CONTEXT_WORDS)) q++;
+      else p++;
+    }
+    // A long passage that is still ambiguous gets its suffix after the end words too.
+    if (end && hits() > 1 && aw.length) q = Math.min(aw.length, MAX_CONTEXT_WORDS);
+    const parts = [];
+    parts.push((p ? encFrag(prefix()) + "-," : "") + encFrag(start));
+    if (end) parts.push(encFrag(end));
+    let directive = "text=" + parts.join(",");
+    if (q) directive += ",-" + encFrag(suffix());
+    // Keep the page's own #anchor, drop any old directive, then add ours.
+    const hashAt = url.indexOf("#");
+    const base = hashAt >= 0 ? url.slice(0, hashAt) : url;
+    const hash = hashAt >= 0 ? url.slice(hashAt + 1).split(":~:")[0] : "";
+    return { url: base + "#" + hash + ":~:" + directive, directive };
+  }
+
+  root.LensPageMenu = Object.freeze({ read, build, clip, textFragment });
 })(typeof globalThis !== "undefined" ? globalThis : this);

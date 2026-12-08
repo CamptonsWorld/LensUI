@@ -6,3 +6,6 @@ contact_links:
   - name: Lens docs and the guide
     url: https://camptonsworld.github.io/LensUI/docs/
     about: Answers to common questions, step by step.
+  - name: See what's being fixed
+    url: https://camptonsworld.github.io/LensUI/feedback.html#board
+    about: The bugs being fixed now, the next fix round and the most-wanted ideas, updated every day.

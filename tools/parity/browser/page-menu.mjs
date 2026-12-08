@@ -3,6 +3,8 @@
 // selected text, a link, an image, an image in a link, a text field, a password field and a video.
 // Checks the rows each one gets, runs Copy, Select all, Copy link address and a keyboard pick, and
 // that a site with its own menu keeps it. Screenshots go to shots/menu-*.png (docs/plans/context-menu.md).
+// Also the find-and-share rows: Copy link to highlight (and the link it copies), Open link in split
+// view and QR code for this page (docs/plans/find-and-share.md).
 // Env: PARITY_CHROME, PARITY_PLAYWRIGHT, MENU_SCHEME=light, MENU_BEFORE=<old page_agent.js> (the "before" shot).
 import { readFile, mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -18,7 +20,7 @@ const scheme = process.env.MENU_SCHEME === "light" ? "light" : "dark";
 const before = process.env.MENU_BEFORE;
 const mark = "data:image/svg+xml;base64," + Buffer.from(await readFile(join(here, "../../../docs/brand/lens-logo.svg"))).toString("base64");
 const agentJs = before ? await readFile(before, "utf8") : (await readFile(join(src, "page_agent.js"), "utf8")).replace('"" /*__LENS_MARK__*/', JSON.stringify(mark));
-const tabScript = [await readFile(join(src, "magic_snip.js"), "utf8"), await readFile(join(src, "page_menu.js"), "utf8"), agentJs].join("\n");
+const tabScript = [await readFile(join(src, "magic_snip.js"), "utf8"), await readFile(join(src, "page_menu.js"), "utf8"), await readFile(join(src, "page_find.js"), "utf8"), agentJs].join("\n");
 
 const PHOTO = `<svg xmlns="http://www.w3.org/2000/svg" width="280" height="180" viewBox="0 0 280 180"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7cc4f5"/><stop offset="1" stop-color="#f7d9a8"/></linearGradient></defs><rect width="280" height="180" fill="url(#s)"/><circle cx="215" cy="48" r="22" fill="#fff3b0"/><path d="M0 140 L70 90 L120 125 L180 70 L280 135 L280 180 L0 180 Z" fill="#3d6b4f"/></svg>`;
 const bg = scheme === "light" ? "#ffffff" : "#18181b", fg = scheme === "light" ? "#111" : "#e4e4e7";
@@ -97,6 +99,7 @@ if (before) {
 let p = { x: 800, y: 620 };
 let s = await rightClick(p.x, p.y);
 check("empty page: Back, Forward, Reload first", s.open && JSON.stringify(s.last.groups[0]) === '["back","forward","reload"]', JSON.stringify(s.last));
+check("empty page: Find, Print, Copy page link, QR code for this page", JSON.stringify(s.last.groups[1]) === '["find","print","copy_page_link","qr_code"]', JSON.stringify(s.last));
 await shot("page", p);
 p = await center("#text p");
 s = await rightClick(p.x, p.y);
@@ -127,12 +130,29 @@ check("Copy (picked with ↓ Enter) puts the selection on the clipboard", clipTe
 check("the selection is still there after the menu closed", (await page.evaluate(() => String(getSelection()))).startsWith("Right-clicking"));
 await page.evaluate(() => getSelection().removeAllRanges());
 
+// Copy link to highlight (docs/plans/find-and-share.md): the third row on selected text.
+await page.evaluate(() => { const r = document.createRange(); r.selectNodeContents(document.getElementById("pick")); getSelection().removeAllRanges(); getSelection().addRange(r); });
+await page.mouse.click(p.x, p.y, { button: "right" });
+await page.waitForTimeout(320);
+s = await agent({ op: "menuStatus" });
+check("selected text: Copy, Copy link to highlight, Search the web", JSON.stringify(s.last.groups[0]) === '["copy","copy_link_highlight","search_web"]', JSON.stringify(s.last));
+await agent({ op: "events" });
+await page.keyboard.press("ArrowDown");
+await page.keyboard.press("ArrowDown");
+await page.keyboard.press("Enter");
+await page.waitForTimeout(150);
+const frag = await page.evaluate(() => navigator.clipboard.readText().catch((e) => "ERR " + e));
+check("Copy link to highlight copies a text fragment link", frag === "https://menu.test/#:~:text=Right%2Dclicking%20selected%20words%20gives%20Copy%20and%20Search%20the%20web.", frag);
+check("and tells Lens, for the note", (await agent({ op: "events" })).some((e) => e.action === "copied_highlight"));
+await page.evaluate(() => getSelection().removeAllRanges());
+
 // A link.
 p = await center("#guide");
 s = await rightClick(p.x, p.y);
-check("link: Open in new tab, Copy link address, Save link as", JSON.stringify(s.last.groups[0]) === '["open_link_tab","copy_link","save_link"]', JSON.stringify(s.last));
+check("link: Open in new tab, Open in split view, Copy link address, Save link as", JSON.stringify(s.last.groups[0]) === '["open_link_tab","open_link_split","copy_link","save_link"]', JSON.stringify(s.last));
 await shot("link", p);
 // Copy link address.
+await page.keyboard.press("ArrowDown");
 await page.keyboard.press("ArrowDown");
 await page.keyboard.press("ArrowDown");
 await page.keyboard.press("Enter");
@@ -145,6 +165,14 @@ await page.keyboard.press("Enter");
 await page.waitForTimeout(100);
 const evs = await agent({ op: "events" });
 check("Open link in new tab goes to Lens with the address", evs.some((e) => e.action === "open_link_tab" && e.linkUrl === "https://menu.test/guide"), JSON.stringify(evs));
+// Open link in split view goes to Lens too (it opens the tab beside this one).
+await rightClick(p.x, p.y);
+await page.keyboard.press("ArrowDown");
+await page.keyboard.press("ArrowDown");
+await page.keyboard.press("Enter");
+await page.waitForTimeout(100);
+const evs2 = await agent({ op: "events" });
+check("Open link in split view goes to Lens with the address", evs2.some((e) => e.action === "open_link_split" && e.linkUrl === "https://menu.test/guide"), JSON.stringify(evs2));
 
 // An image, and an image in a link.
 p = await center("#cat");

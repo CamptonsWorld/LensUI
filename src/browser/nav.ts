@@ -13,6 +13,9 @@ export interface PageStatus {
   ready?: string;
   error?: string;
   hasVideo?: boolean;
+  hasLogin?: boolean;
+  /** Something on the page is playing (audio or video, muted or not). */
+  playing?: boolean;
   url?: string;
 }
 
@@ -23,9 +26,13 @@ export interface NavState {
   /** Chromium net error code ("ERR_NAME_NOT_RESOLVED"), or "" when the page loaded. */
   error: string;
   hasVideo: boolean;
+  /** The page shows a password box (the key button appears when Lens has a sign-in for it). */
+  hasLogin: boolean;
+  /** A video on the page is playing right now: the toolbar's picture-in-picture key shows. */
+  videoPlaying: boolean;
 }
 
-export const IDLE_NAV: NavState = { canBack: false, canForward: false, loading: false, error: "", hasVideo: false };
+export const IDLE_NAV: NavState = { canBack: false, canForward: false, loading: false, error: "", hasVideo: false, hasLogin: false, videoPlaying: false };
 
 export function navFromStatus(s: PageStatus | null | undefined): NavState {
   if (!s) return IDLE_NAV;
@@ -36,7 +43,16 @@ export function navFromStatus(s: PageStatus | null | undefined): NavState {
     loading: !error && !!s.ready && s.ready !== "complete",
     error,
     hasVideo: !!s.hasVideo,
+    hasLogin: !!s.hasLogin,
+    videoPlaying: !!s.hasVideo && !!s.playing,
   };
+}
+
+/** Whether an address or search opens a new tab instead of replacing the open page: asked for
+ *  (Alt/Ctrl+Enter), started from "Search anything", typed on the new tab page over an open tab,
+ *  or there is no tab yet (the first thing you go to becomes a tab). */
+export function goesToNewTab(o: { newTab: boolean; fromSearch: boolean; startOpen: boolean; hasTab: boolean }): boolean {
+  return o.newTab || !o.hasTab || o.fromSearch || o.startOpen;
 }
 
 export interface ErrorInfo {
@@ -93,6 +109,9 @@ export interface Suggestion {
 }
 
 export interface SuggestInput {
+  /** The box was just opened and nothing is typed yet (or it still shows this page's address):
+   *  list where you might go, like Chrome's drop-down on click. */
+  zero?: boolean;
   tabs: Tab[];
   bookmarks: Bookmark[];
   history: HistoryEntry[];
@@ -149,6 +168,7 @@ export const defaultRow = (rows: Suggestion[]) => (rows[0]?.kind === "answer" &&
  * 4. the search engine's suggestions after the best three places, when turned on.
  */
 export function suggestions(input: string, src: SuggestInput): Suggestion[] {
+  if (src.zero) return zeroSuggestions(src);
   const q = input.trim();
   const limit = src.limit ?? 8;
   const now = src.now ?? Date.now();
@@ -346,4 +366,29 @@ export function fileName(pathOrUrl: string): string {
   } catch {
     return clean || pathOrUrl;
   }
+}
+
+/** What the box lists the moment it opens (2026-12-05, Campton: an immediate drop-down on click):
+ *  your other open tabs (most recent first, up to three), then the pages you visit most, then
+ *  bookmarks, one row per page. */
+export function zeroSuggestions(src: SuggestInput): Suggestion[] {
+  const limit = src.limit ?? 8;
+  const seen = new Set<string>();
+  const out: Suggestion[] = [];
+  const add = (s: Suggestion) => {
+    const id = idOf(s.url ?? "");
+    if (!id || seen.has(id) || out.length >= limit) return;
+    seen.add(id);
+    out.push(s);
+  };
+  const active = src.tabs.find((t) => t.id === src.activeTab);
+  if (active) seen.add(idOf(active.url));
+  src.tabs
+    .filter((t) => t.id !== src.activeTab && !t.archivedMs)
+    .sort((a, b) => b.lastActiveMs - a.lastActiveMs)
+    .slice(0, 3)
+    .forEach((t) => add({ kind: "tab", key: `tab-${t.id}`, title: t.title || hostOf(t.url), detail: "Switch to tab", value: t.id, url: t.url }));
+  src.history.forEach((h) => add({ kind: "history", key: `h-${h.url}`, title: h.title || hostOf(h.url), detail: hostOf(h.url), value: h.url, url: h.url, removable: true }));
+  src.bookmarks.forEach((b) => add({ kind: "bookmark", key: `bm-${b.id}`, title: b.title || hostOf(b.url), detail: hostOf(b.url), value: b.url, url: b.url }));
+  return out;
 }

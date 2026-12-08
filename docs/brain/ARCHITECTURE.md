@@ -81,7 +81,7 @@ flowchart TB
 **Shell and windows (`win_*.rs`)**
 - `win_shell` opt-in shell replacement; `win_taskbar` hide/show native taskbar and desktop icons, run-on-startup, console handler; `win_tray` system-tray host.
 - `win_dwm_engine` window styling engine (DWM attributes per window, optional global `WH_CALLWNDPROC` hook DLL); `win_caption_engine` caption colour sampling; `win_theme` feature support by OS build; `win_glass` DWM backdrop for flyouts; `win_focus_dim` dimming, active border, peek, pin on top; `win_rules` per-app rules; `win_traffic` traffic-light buttons target.
-- `win_tiler` tiling and snap layouts; `win_workspaces` workspaces/virtual desktops; `win_monitors` monitor math; `win_summon` app-summon hotkeys; `win_altdrag` Alt+drag move/resize; `win_hotcorners` hot corners (polling thread); `win_keyhook` Win key → launcher, Alt+Tab → overview; `win_events` out-of-process window event tracker; `win_windows` window/app helpers; `win_previews` dock thumbnails (DWM thumbnails in a host window).
+- `win_tiler` tiling and snap layouts; `win_workspaces` workspaces/virtual desktops; `win_monitors` monitor math; `win_summon` app-summon hotkeys; `win_altdrag` Alt+drag move/resize; `win_hotcorners` hot corners (polling thread); `win_keyhook` Win key → launcher, Alt+Tab → overview; `window_store` the one window-state thread (WinEvent hooks, window store, display changes); `win_events` the window list and styling, fed by it; `win_windows` window/app helpers; `win_previews` dock thumbnails (DWM thumbnails in a host window).
 - `win_wallpaper` wallpaper engine and Playground blobs; `win_desktop_input` desktop input for living wallpapers; `win_cursors` code-drawn cursor themes and pointer settings; `win_cursor_fx` pointer effects overlay.
 - `win_folders` folder icons (`desktop.ini`, Shell Icons override); `win_themes` `.lenstheme` files; `win_windhawk` optional Windhawk mod sync.
 - `win_notifications` notification center and DND; `win_quick_settings` gamma night light etc.; `win_system_modules` battery, Wi-Fi, Bluetooth, audio, brightness; `win_media` media session thread; `win_search` file index, ranking, user scripts.
@@ -183,7 +183,7 @@ Frontend listeners: 126 `listen(` call sites; `DockSurface.tsx` alone has 9.
 | `lens-magic-tick`, `-open` | magic/win | Magic right-click timing (fed by the input service) | — |
 | `lens-voice-mic`, `lens-voice-tick` | voice | Push-to-talk capture (key state from the input service) | Released on mute/cancel |
 | Global `WH_CALLWNDPROC` (DLL in every GUI process) | win_dwm_engine | In-process window styling | Opt-in (`injected_hook`); DLL bails in a deny list of anti-cheat processes |
-| `SetWinEventHook` | win_events, win_tiler, win_focus_dim, win_caption_engine | Foreground, move, create/destroy | Out-of-context |
+| `SetWinEventHook` | window_store (feeds win_events and win_tiler), win_focus_dim, win_caption_engine | Foreground, move, create/destroy | Out-of-context |
 | `lens-hotcorners` | win_hotcorners | Polls the pointer | — |
 | `lens-media`, `lens-music` | win_media, music | One media session thread each | — |
 | `lens-presence` | presence | Presence animation scheduler | Ctrl+Alt+Pause stops all |

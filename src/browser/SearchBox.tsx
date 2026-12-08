@@ -13,6 +13,7 @@ import { classifyAddress } from "./model";
 import { frecency, inlineComplete, type InlineCandidate } from "./omni/rank";
 import { oops, quiet } from "./oops";
 import { Avatar } from "./Sidebar";
+import { openAddressMenu, pasteAndGoKey } from "./addressMenu";
 
 type IconT = React.ComponentType<{ size?: number; className?: string }>;
 const ROW_ICON: Record<Suggestion["kind"], IconT> = {
@@ -25,6 +26,8 @@ const enterHint = (r: Suggestion) =>
   r.kind === "tab" ? "Switch ⏎" : r.kind === "ask" ? "Ask ⏎" : r.kind === "search" || r.kind === "engine" ? "Search ⏎" : r.kind === "answer" ? (r.answer?.copy ? "Copy ⏎" : "Map ⏎") : "Go ⏎";
 
 export interface OmniOptions {
+  /** The open page's address: while the box still shows it, the drop-down lists places. */
+  current?: string;
   /** History, bookmarks and open tabs as rows (Settings › Search › Suggestions; on when missing). */
   known?: boolean;
   /** What the person typed (the completed tail is extra, kept here). */
@@ -82,6 +85,27 @@ function candidates(history: HistoryEntry[], bookmarks: Bookmark[], tabs: Tab[],
   return out;
 }
 
+/** How many most-visited pages the box keeps on hand for instant rows and completion. */
+const POOL_SIZE = 200;
+
+/** The lookup's rows first, then pool pages that match what's typed (by host or title), no repeats. */
+export function mergeHistory(found: HistoryEntry[], pool: HistoryEntry[], text: string): HistoryEntry[] {
+  const q = text.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "");
+  if (!q) return found;
+  const seen = new Set(found.map((h) => h.url));
+  const out = [...found];
+  for (const h of pool) {
+    if (out.length >= 12) break;
+    if (seen.has(h.url)) continue;
+    const u = h.url.toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "");
+    if (u.startsWith(q) || (h.title ?? "").toLowerCase().includes(q)) {
+      seen.add(h.url);
+      out.push(h);
+    }
+  }
+  return out;
+}
+
 export function useOmnibox(o: OmniOptions): Omnibox {
   // Settings › Search › Suggestions off: no history, tabs or bookmarks rows (answers still show).
   const known = o.known !== false;
@@ -100,31 +124,56 @@ export function useOmnibox(o: OmniOptions): Omnibox {
   const shownTail = tail.for === o.text ? tail.tail : "";
   const value = o.text + shownTail;
 
-  // History matching what's typed, as the person types.
+  // A local pool of your most-visited pages, read once when the box opens, so rows and the
+  // inline completion answer on the first keystroke without a round trip (2026-12-05, Campton:
+  // "quicken the assumed search").
+  const [pool, setPool] = useState<HistoryEntry[]>([]);
   useEffect(() => {
     if (!o.live || !o.open) return;
+    let on = true;
+    // No pool just means the first rows wait for the lookup below.
+    historySearch("", POOL_SIZE).then((h) => { if (on) setPool(h); }).catch(quiet);
+    return () => { on = false; };
+  }, [o.open, o.live]);
+
+  // History matching what's typed. Only the answer for the text still in the box is kept: a slow
+  // reply for an earlier keystroke never replaces newer rows.
+  const asked = useRef("");
+  useEffect(() => {
+    if (!o.live || !o.open) return;
+    const q = o.text;
+    asked.current = q;
     // A missed lookup just means fewer rows; the next keystroke asks again.
-    const t = window.setTimeout(() => historySearch(o.text, 8).then(setHistory).catch(quiet), 60);
+    const t = window.setTimeout(() => historySearch(q, 8).then((h) => { if (asked.current === q) setHistory(h); }).catch(quiet), 30);
     return () => window.clearTimeout(t);
   }, [o.text, o.open, o.live]);
+  // The rows' history: the lookup for this text, with pool pages that match filling in until it lands.
+  const known_ = known;
+  const merged = mergeHistory(history, pool, o.text);
 
+  const engineAsked = useRef("");
   // The engine's suggestions: only when turned on, never for an address.
   useEffect(() => {
     const q = o.text.trim();
     if (!o.live || !o.open || !o.engineOn || q.length < 2 || classifyAddress(q)?.kind !== "search") return;
     // No suggestions this keystroke is fine; the box works without them.
-    const t = window.setTimeout(() => searchSuggest(q).then((list) => setEngine({ q, list })).catch(quiet), 140);
+    engineAsked.current = q;
+    // The first letters ask at once; after that, a short pause. A reply for older text is dropped.
+    const t = window.setTimeout(() => searchSuggest(q).then((list) => { if (engineAsked.current === q) setEngine({ q, list }); }).catch(quiet), q.length <= 2 ? 0 : 90);
     return () => window.clearTimeout(t);
   }, [o.text, o.open, o.live, o.engineOn]);
 
   const typed = o.text.trim().toLowerCase();
   // Keep the last answer while the next one is on its way, if it still fits what's typed.
   const engineRows = o.engineOn && typed.startsWith(engine.q.trim().toLowerCase()) ? engine.list : [];
+  // Just opened, nothing typed (or still this page's address): the drop-down lists places at once.
+  const zero = !o.text.trim() || (!!o.current && o.text.trim() === o.current);
   const rows: Suggestion[] = o.open
     ? suggestions(value, {
+        zero,
         tabs: known ? o.tabs : [],
         bookmarks: known ? o.bookmarks : [],
-        history: known ? history.filter((h) => !removed.includes(h.url)) : [],
+        history: known_ ? merged.filter((h) => !removed.includes(h.url)) : [],
         activeTab: o.activeTab,
         ask: o.ask,
         engine: engineRows,
@@ -132,16 +181,35 @@ export function useOmnibox(o: OmniOptions): Omnibox {
         now,
       })
     : [];
-  const [sel, setSel] = useState(o.seedSel ?? 0);
+  const [sel, setSelIndex] = useState(o.seedSel ?? 0);
+  // The row picked with the arrow keys, by key: rows arriving late can't move the highlight
+  // onto something else, so Enter does what the box showed.
+  const picked = useRef<string | null>(null);
+  const setSel = (i: number) => { picked.current = rows[i]?.key ?? null; setSelIndex(i); };
   const first = useRef(true);
   useEffect(() => {
     // Parity keeps its seeded highlight on the first draw.
     if (first.current && o.seedSel !== undefined) { first.current = false; return; }
     first.current = false;
-    setSel(defaultRow(rows));
+    picked.current = null;
+    // Nothing is highlighted in the drop-down until you move to a row, so Enter keeps its meaning.
+    setSelIndex(zero ? -1 : defaultRow(rows));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value, rows.length > 0, rows[0]?.kind]);
-  const active = rows[Math.min(sel, rows.length - 1)];
+  }, [value, zero, rows.length > 0, rows[0]?.kind]);
+  const pickedAt = picked.current ? rows.findIndex((r) => r.key === picked.current) : -1;
+  const at = pickedAt >= 0 ? pickedAt : Math.min(sel, rows.length - 1);
+  const active = rows[at];
+
+  // A completion that only became possible when the lookup landed: offer it now, unless the last
+  // edit was a delete (which never completes).
+  const deletingRef = useRef(false);
+  useEffect(() => {
+    if (!o.open || deletingRef.current || zero || !o.text.trim()) return;
+    if (tail.for === o.text && tail.tail) return;
+    const c = inlineComplete(o.text, candidates(mergeHistory(history, pool, o.text), o.bookmarks, o.tabs, now));
+    if (c && c.length > o.text.length) setTail({ for: o.text, tail: c.slice(o.text.length) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [history, pool]);
 
   // Keep the completed tail selected, so the next letter replaces it.
   useLayoutEffect(() => {
@@ -177,6 +245,8 @@ export function useOmnibox(o: OmniOptions): Omnibox {
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     const n = rows.length;
+    // Typing in Japanese, Chinese or Korean: Enter, arrows and Tab belong to the input method.
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
     if (e.key === "Enter") {
       e.preventDefault();
       const newTab = e.altKey || e.ctrlKey || e.metaKey;
@@ -184,8 +254,8 @@ export function useOmnibox(o: OmniOptions): Omnibox {
       else if (value.trim()) o.onGo(value, newTab);
       return;
     }
-    if (e.key === "ArrowDown" && n) { e.preventDefault(); setSel((sel + 1) % n); return; }
-    if (e.key === "ArrowUp" && n) { e.preventDefault(); setSel((sel - 1 + n) % n); return; }
+    if (e.key === "ArrowDown" && n) { e.preventDefault(); setSel((at + 1) % n); return; }
+    if (e.key === "ArrowUp" && n) { e.preventDefault(); setSel((at - 1 + n) % n); return; }
     if (e.key === "Tab" && !e.shiftKey) {
       // Tab takes the completion; then the highlighted row's address.
       if (accept()) { e.preventDefault(); return; }
@@ -213,15 +283,19 @@ export function useOmnibox(o: OmniOptions): Omnibox {
     const next = e.target.value;
     const ev = e.nativeEvent as InputEvent;
     // Deleting or composing (IME) never completes; Chrome does the same.
-    const deleting = (ev.inputType ?? "").startsWith("delete") || next.length <= o.text.length || !!ev.isComposing;
-    const c = deleting ? "" : inlineComplete(next, candidates(history, o.bookmarks, o.tabs, now));
+    // Typing over a selection (the first letter after Ctrl+L) still completes; only deletes, undo
+    // and composing don't.
+    const kind = ev.inputType ?? "";
+    const deleting = kind.startsWith("delete") || kind.startsWith("history") || !!ev.isComposing || (!kind && next.length <= o.text.length) || (kind.startsWith("insert") && kind !== "insertText" && kind !== "insertReplacementText");
+    deletingRef.current = deleting;
+    const c = deleting ? "" : inlineComplete(next, candidates(mergeHistory(history, pool, next), o.bookmarks, o.tabs, now));
     setTail({ for: next, tail: c && c.length > next.length ? c.slice(next.length) : "" });
     o.setText(next);
   };
 
   return {
     rows,
-    sel,
+    sel: at,
     setSel,
     active,
     value,
@@ -262,7 +336,9 @@ export function SuggestList({ omni, id, className = "" }: { omni: Omnibox; id: s
           id: `${id}-${i}`,
           role: "option" as const,
           "aria-selected": on,
-          onMouseEnter: () => omni.setSel(i),
+          // Only a moving pointer picks a row: a list that opens under a resting pointer never
+          // changes what Enter does.
+          onMouseMove: () => { if (!on) omni.setSel(i); },
           onMouseDown: (e: React.MouseEvent) => { e.preventDefault(); omni.choose(r, e.ctrlKey || e.metaKey); },
         };
         if (r.kind === "answer" && r.answer) {
@@ -329,6 +405,10 @@ export interface SearchBoxProps {
   /** The form's class (the new-tab page styles its own box). */
   className?: string;
   autoFocus?: boolean;
+  /** The suggestion list's id (two boxes on screen at once need their own). */
+  listId?: string;
+  /** The suggestion list's class. */
+  listClass?: string;
   /** Parity seeds. */
   seed?: { text?: string; history?: HistoryEntry[]; engine?: string[]; sel?: number; inline?: boolean };
 }
@@ -343,7 +423,7 @@ export function SearchBox(p: SearchBoxProps) {
   const omni = useOmnibox({
     text,
     setText,
-    open: focused && !!text.trim(),
+    open: focused,
     tabs: p.tabs,
     bookmarks: p.bookmarks,
     activeTab: p.activeTab,
@@ -365,7 +445,7 @@ export function SearchBox(p: SearchBoxProps) {
     onEscape: () => setText(""),
     onCopied: p.onCopied,
   });
-  const listId = "lb-start-suggest";
+  const listId = p.listId ?? "lb-start-suggest";
   return (
     <div className="lb-searchbox">
       <form className={p.className} onSubmit={(e) => e.preventDefault()} role="search">
@@ -377,13 +457,15 @@ export function SearchBox(p: SearchBoxProps) {
           aria-label={p.placeholder ?? "Search or enter an address"}
           aria-controls={listId}
           aria-activedescendant={omni.active ? `${listId}-${omni.rows.indexOf(omni.active)}` : undefined}
+          onKeyDown={(e) => { if (!pasteAndGoKey(e, (t) => { p.onGo(t, false); setText(""); })) omni.inputProps.onKeyDown?.(e); }}
+          onContextMenu={(e) => openAddressMenu(e, { go: (t) => { p.onGo(t, false); setText(""); } })}
           onFocus={() => setFocused(true)}
           onBlur={() => window.setTimeout(() => setFocused(false), 120)}
           autoFocus={p.autoFocus}
         />
         <Key k="⏎" />
       </form>
-      <SuggestList omni={omni} id={listId} className="lb-suggest-start" />
+      <SuggestList omni={omni} id={listId} className={p.listClass ?? "lb-suggest-start"} />
     </div>
   );
 }

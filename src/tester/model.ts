@@ -269,6 +269,14 @@ export interface EnvSummary {
   lensVersion: string;
   /** How long Lens Cleaner's last full scan took on this PC; absent until one has run. */
   cleanerScan?: { elapsedMs: number; atMs: number } | null;
+  /** Wake-ups of Lens's background threads since it started, to compare builds on one PC. */
+  wakeUps?: { thread: string; count: number }[];
+}
+
+/** "watcher 1200, window-store 340" for the test report; absent on older builds. */
+export function wakeUpsLabel(w: EnvSummary["wakeUps"]): string | null {
+  if (!w || w.length === 0) return null;
+  return w.map((c) => `${c.thread} ${c.count}`).join(", ");
 }
 
 /** "3.4 s (target: under 10 s)" for the Tester Hub and the test report. */
@@ -286,6 +294,7 @@ export function envLines(env: EnvSummary | null): string[] {
     `RAM: ${env.ramGb} GB`,
     `Displays: ${env.displays.length ? env.displays.map((d) => `${d.width}×${d.height} @ ${Math.round(d.scale * 100)}%${d.primary ? " (primary)" : ""}`).join(", ") : "unknown"}`,
     `Cleaner scan: ${cleanerScanLabel(env.cleanerScan)}`,
+    ...(wakeUpsLabel(env.wakeUps) ? [`Wake-ups since Lens started: ${wakeUpsLabel(env.wakeUps)}`] : []),
   ];
 }
 

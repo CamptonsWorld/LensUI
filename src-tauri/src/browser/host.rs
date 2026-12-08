@@ -21,17 +21,27 @@ use super::store;
 
 pub const FRAME_LABEL: &str = "browser";
 pub const UI_LABEL: &str = "browser-ui";
+/// The Glance preview borrows a tab id for its webview and its per-tab notes.
+const GLANCE_ID: &str = "glance";
 pub const EVT_STATE: &str = "lens://browser/state";
 pub const EVT_DOWNLOADS: &str = "lens://browser/downloads";
+/// The engine says the page in a tab on screen has gone (its renderer or the browser process
+/// ended): the frame shows its crashed-tab page at once instead of guessing from failed polls.
+pub const EVT_TAB_CRASHED: &str = "lens://browser/tab-crashed";
 pub const PAGE_AGENT: &str = include_str!("page_agent.js");
 /// The pure Magic snip logic the page agent draws from (gesture, what an area is, its actions).
 pub const MAGIC_SNIP_LOGIC: &str = include_str!("magic_snip.js");
 const CURSOR_SLOT: &str = "[] /*__LENS_MAGIC_CURSORS__*/";
 /// Which right-click menu rows fit what was clicked (docs/plans/context-menu.md).
 pub const PAGE_MENU_LOGIC: &str = include_str!("page_menu.js");
+/// Find in page: the matcher the page agent paints from (docs/plans/find-and-share.md).
+pub const PAGE_FIND_LOGIC: &str = include_str!("page_find.js");
 /// The Lens mark at the head of the menu's Lens section: the hero master art, as vector (DESIGN.md P11).
 const LENS_MARK_SVG: &str = include_str!("../../../docs/brand/lens-logo.svg");
 const MARK_SLOT: &str = "\"\" /*__LENS_MARK__*/";
+/// Where the page agent gets the key that language learning's settings, replies and actions must
+/// carry (learn.rs `page_key`), so a page can't send them to itself.
+const LEARN_KEY_SLOT: &str = "\"\" /*__LENS_LEARN_KEY__*/";
 
 /// The Lens mark as a data URL the page menu can draw (`<img src>`), base64 so no character in the
 /// art can end the string.
@@ -63,6 +73,12 @@ pub fn magic_cursor_css(frames: usize) -> Vec<String> {
 /// logic and queue their clicks through the page agent's one-time port.
 pub const SITE_ACTIONS: &str = include_str!("site_actions.js");
 
+/// Language learning (docs/plans/language-learning.md): the pure logic and the page part, which
+/// takes the agent's learn port. The starter word list doesn't ride on every page: the words of
+/// the language being learnt arrive with the settings when learning is on (learn.rs `page_words`).
+pub const LEARN_LOGIC: &str = include_str!("learn_logic.js");
+pub const LEARN_PAGE: &str = include_str!("learn_page.js");
+
 /// The script injected into every tab: the Magic snip and right-click menu logic, the page agent with the Magic
 /// pointer frames filled in, then the shared marks logic and the site buttons. One script, so the
 /// site buttons take the page agent's port before any page script can run. Built once.
@@ -71,8 +87,9 @@ pub fn page_agent_script() -> &'static str {
     S.get_or_init(|| {
         let cursors = serde_json::to_string(&magic_cursor_css(4)).unwrap_or_else(|_| "[]".into());
         let mark = serde_json::to_string(&lens_mark_url()).unwrap_or_else(|_| "\"\"".into());
-        let agent = PAGE_AGENT.replacen(CURSOR_SLOT, &cursors, 1).replacen(MARK_SLOT, &mark, 1);
-        format!("{MAGIC_SNIP_LOGIC}\n{PAGE_MENU_LOGIC}\n{agent}\n{MARKS_LOGIC}\n{SITE_ACTIONS}")
+        let learn_key = serde_json::to_string(super::learn::page_key()).unwrap_or_else(|_| "\"\"".into());
+        let agent = PAGE_AGENT.replacen(CURSOR_SLOT, &cursors, 1).replacen(MARK_SLOT, &mark, 1).replacen(LEARN_KEY_SLOT, &learn_key, 1);
+        format!("{MAGIC_SNIP_LOGIC}\n{PAGE_MENU_LOGIC}\n{PAGE_FIND_LOGIC}\n{agent}\n{MARKS_LOGIC}\n{SITE_ACTIONS}\n{LEARN_LOGIC}\n{LEARN_PAGE}")
     })
 }
 /// In-page Lens marks: the same scripts the browser extension uses, with Lens Browser's host
@@ -215,12 +232,73 @@ pub fn view_of(r: &Runtime) -> BrowserView {
 }
 
 pub fn emit_state(app: &AppHandle) {
-    let v = view_of(&rt());
+    let v = {
+        let mut r = rt();
+        r.state.settle();
+        view_of(&r)
+    };
     let _ = app.emit(EVT_STATE, v);
 }
 
+/// Saves `state.json` soon, off the caller's thread (docs/audit/browser.md, Found 15).
+///
+/// Callers hold the runtime lock, and some run on the engine's UI thread (downloads, navigation).
+/// Pretty-printing and writing the whole state there made every page event wait on the disk.
+/// Now the caller only copies the state; one writer thread waits [`SAVE_SETTLE`] for more changes
+/// and writes the newest copy once. [`flush_state`] writes at once (window closed, Quit).
 pub fn save(r: &Runtime) {
-    let _ = store::save_state_to(&store::state_path(), &r.state);
+    #[cfg(test)]
+    {
+        let _ = store::save_state_to(&store::state_path(), &r.state);
+    }
+    #[cfg(not(test))]
+    {
+        let w = writer();
+        *w.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(r.state.clone());
+        w.1.notify_one();
+    }
+}
+
+/// How long the writer waits for more changes before it writes (a burst of moves inside a page,
+/// a tab dragged through a list) — short enough that a crash loses almost nothing.
+pub const SAVE_SETTLE: Duration = Duration::from_millis(250);
+
+type Pending = (Mutex<Option<BrowserState>>, std::sync::Condvar);
+
+#[cfg_attr(test, allow(dead_code))]
+fn writer() -> &'static Pending {
+    static W: OnceLock<Pending> = OnceLock::new();
+    static STARTED: OnceLock<()> = OnceLock::new();
+    let w = W.get_or_init(|| (Mutex::new(None), std::sync::Condvar::new()));
+    if STARTED.set(()).is_ok() {
+        let _ = std::thread::Builder::new().name("lens-browser-save".into()).spawn(move || loop {
+            {
+                let mut g = w.0.lock().unwrap_or_else(|e| e.into_inner());
+                while g.is_none() {
+                    g = w.1.wait(g).unwrap_or_else(|e| e.into_inner());
+                }
+            }
+            std::thread::sleep(SAVE_SETTLE);
+            write_pending();
+        });
+    }
+    w
+}
+
+/// Writes the newest unsaved state, if any. One writer at a time.
+fn write_pending() {
+    static ONE: Mutex<()> = Mutex::new(());
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let next = writer().0.lock().unwrap_or_else(|e| e.into_inner()).take();
+    if let Some(state) = next {
+        let _ = store::save_state_to(&store::state_path(), &state);
+    }
+}
+
+/// Writes any state still waiting, now. The frame closing and Quit call it.
+pub fn flush_state() {
+    #[cfg(not(test))]
+    write_pending();
 }
 
 /// Adds a download Lens itself runs (a saved transcript, a video through yt-dlp) to the list.
@@ -280,7 +358,9 @@ pub fn open_frame(app: &AppHandle) -> Result<Window, String> {
         .map_err(|e| e.to_string())?;
     let scale = window.scale_factor().unwrap_or(1.0);
     let size = window.inner_size().map_err(|e| e.to_string())?.to_logical::<f64>(scale);
-    let mut ui = WebviewBuilder::new(UI_LABEL, WebviewUrl::App("index.html?surface=browser".into())).auto_resize();
+    // Tauri's own file-drop handler swallows HTML drag and drop on Windows (WebView2), so tabs could
+    // not be dragged into folders, reordered or split. The frame uses the web's drag events instead.
+    let mut ui = WebviewBuilder::new(UI_LABEL, WebviewUrl::App("index.html?surface=browser".into())).auto_resize().disable_drag_drop_handler();
     // The frame UI shares Lens's WebView2 environment (default data folder), so it must use the
     // same browser arguments as Lens's own windows: WebView2 refuses a second environment on one
     // folder with different arguments (0x8007139F). Test builds add a DevTools port there.
@@ -342,20 +422,40 @@ pub fn raise_resize_borders(window: &Window) {
 #[cfg(not(windows))]
 pub fn raise_resize_borders(_window: &Window) {}
 
-fn on_frame_closed(app: &AppHandle) {
-    let mut r = rt();
+/// The frame window is gone, and every webview in it. Forgets all that pointed into it, so the
+/// next window starts clean: an open Glance used to stay "open" and hid every page of the new
+/// window. Returns the ids whose per-tab notes (titles, https tries, blocked counts) must go.
+fn forget_window(r: &mut Runtime) -> Vec<String> {
     r.window = None;
-    let closed: Vec<String> = r.views.keys().cloned().collect();
-    r.views.clear();
+    let mut closed: Vec<String> = r.views.drain().map(|(id, _)| id).collect();
+    if r.glance.take().is_some() {
+        closed.push(GLANCE_ID.into());
+    }
+    r.placed.clear();
+    r.pip_tab = None;
     for t in r.state.tabs.iter_mut() {
         t.life = TabLife::Sleeping;
+        // A page that is closed plays nothing.
+        t.audible = false;
     }
+    closed
+}
+
+fn on_frame_closed(app: &AppHandle) {
+    let mut r = rt();
+    let closed = forget_window(&mut r);
     save(&r);
+    drop(r);
+    flush_state();
+    let mut r = rt();
     let _ = store::save_history_to(&store::history_path(), &r.history);
     r.history_dirty = false;
     drop(r);
     for id in &closed {
+        super::freeze::gone(id);
         super::titles::gone(id);
+        super::secure::gone(id);
+        super::blocklist::tab_gone(id);
     }
     emit_state(app);
 }
@@ -404,7 +504,7 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
     if prefs.page_access.any() {
         builder = builder.initialization_script(&super::prefs::page_access_script(&prefs.page_access));
     }
-    let typing = app.state::<crate::AppState>().config.lock().unwrap_or_else(|e| e.into_inner()).typing.clone();
+    let typing = crate::config::snapshot().typing.clone();
     if let Some(script) = autocorrect_bootstrap(&typing) {
         builder = builder.initialization_script(&script);
     }
@@ -412,23 +512,49 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
     let app_nav = app.clone();
     let label_nav = view_label(&tab.id);
     let https_first = prefs.https_first;
+    // Whether the person asked for the new window (page_events notes it on each request).
+    let by_person = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let by_person_new = by_person.clone();
+    let app_new = app.clone();
+    let tab_new = tab_id.clone();
+    let ask_gate = std::sync::Arc::new(super::save_ask::AskGate::default());
+    let ask_gate_dl = ask_gate.clone();
     let builder = builder
+        // target=_blank, window.open, Ctrl or middle click: a Lens tab, never the engine's window.
+        .on_new_window(move |u, _features| {
+            super::page_events::new_window(&app_new, &tab_new, u.as_str(), by_person_new.load(std::sync::atomic::Ordering::Relaxed));
+            tauri::webview::NewWindowResponse::Deny
+        })
+        // Lens's own app answers in every webview: inside a tab (a frame, a script, a fetch) it
+        // gets an empty 403, so a page can't put Lens inside itself. Navigation is refused below.
+        .on_web_resource_request(|_request, response| filter::refuse_lens_app(response))
         .on_navigation(move |u| {
             let scheme = u.scheme();
             if !(scheme == "https" || scheme == "http" || scheme == "about") {
+                // Mail and phone links open in the app chosen in Windows; the rest are refused.
+                super::page_events::hand_off(u.as_str());
                 return false;
             }
-            // Settings › Privacy › Always use secure connections: http goes over https instead.
+            // Lens's own app, files and IPC answer in every webview: a page must not send a tab there.
+            if u.host_str().is_some_and(filter::is_lens_host) {
+                return false;
+            }
+            // Settings › Privacy › Always use secure connections: http is tried over https once.
+            // A site without https gets a question under the address bar, never a loop.
             if https_first {
-                if let Some(secure) = super::prefs::https_upgrade(u.as_str()) {
-                    let app = app_nav.clone();
-                    let label = label_nav.clone();
-                    std::thread::spawn(move || {
-                        if let (Some(view), Ok(to)) = (app.get_webview(&label), secure.parse::<tauri::Url>()) {
-                            let _ = view.navigate(to);
-                        }
-                    });
-                    return false;
+                match super::secure::step(&app_nav, &tab_nav, u.as_str()) {
+                    super::secure::Step::Go => {}
+                    super::secure::Step::Offer => return false,
+                    super::secure::Step::Upgrade(secure) => {
+                        let app = app_nav.clone();
+                        let label = label_nav.clone();
+                        std::thread::spawn(move || {
+                            if let (Some(view), Ok(to)) = (app.get_webview(&label), secure.parse::<tauri::Url>()) {
+                                let _ = view.navigate(to);
+                            }
+                        });
+                        return false;
+                    }
                 }
             }
             let ok = !(block_on && filter::is_blocked(u.as_str(), &extra));
@@ -467,22 +593,19 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
                 if let (Some(dir), Some(file)) = (ruled.or_else(|| super::prefs::download_dir(&dl_prefs)), file.as_ref()) {
                     **destination = dir.join(file);
                 }
-                // Settings › Downloads › Ask where to save each file.
+                // Settings › Downloads › Ask where to save each file. The dialog opens after this
+                // handler has returned (`save_ask` holds the download meanwhile), so the engine is
+                // never kept waiting on it; the download is listed once a place is picked.
                 if dl_prefs.ask_where_to_save {
+                    if ask_gate_dl.hand_over(url.as_str()) {
+                        return true;
+                    }
                     match super::prefs::dialogs::save_as(destination) {
                         Some(p) => **destination = p,
                         None => return false,
                     }
                 }
-                let mut r = rt();
-                let id = r.next_download;
-                r.next_download += 1;
-                let path = Some(destination.display().to_string());
-                r.downloads.insert(0, Download { id, url: url.to_string(), path, state: "downloading".into(), started_ms: now(), progress: None, error: None });
-                r.downloads.truncate(50);
-                save_downloads(&r);
-                drop(r);
-                let _ = app_dl.emit(EVT_DOWNLOADS, rt().downloads.clone());
+                record_download(&app_dl, url.as_str(), destination.as_path());
             } else if let DownloadEvent::Finished { url, path, success } = event {
                 let mut r = rt();
                 if let Some(d) = r.downloads.iter_mut().find(|d| d.url == url.as_str() && d.state == "downloading") {
@@ -510,6 +633,17 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
     super::blocklist::start();
     // Lens Messages: unread badges from the page title of messenger web apps (count only).
     super::titles::attach(app, &view, tab_id.clone());
+    // Chrome's shortcuts while the page (or a frame inside it) has focus, before the page sees them.
+    #[cfg(windows)]
+    super::keys::win::attach(app, &view, tab_id.clone());
+    // Moves inside a page, sound starting and stopping, who asked for a new window.
+    super::page_events::attach(app, &view, tab_id.clone(), by_person);
+    // How navigations end, for "Always use secure connections".
+    if https_first {
+        super::secure::attach(app, &view, tab_id.clone());
+    }
+    // "Ask where to save each file": the dialog opens off the engine's download handler.
+    super::save_ask::attach(app, &view, ask_gate);
     if (tab.zoom - 1.0).abs() > 0.001 {
         let _ = view.set_zoom(tab.zoom);
     }
@@ -517,16 +651,35 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
     Ok(view)
 }
 
+/// Lists a download that has just started.
+pub(super) fn record_download(app: &AppHandle, url: &str, path: &std::path::Path) {
+    let mut r = rt();
+    let id = r.next_download;
+    r.next_download += 1;
+    r.downloads.insert(0, Download { id, url: url.to_string(), path: Some(path.display().to_string()), state: "downloading".into(), started_ms: now(), progress: None, error: None });
+    r.downloads.truncate(50);
+    save_downloads(&r);
+    let list = r.downloads.clone();
+    drop(r);
+    let _ = app.emit(EVT_DOWNLOADS, list);
+}
+
 fn after_load(app: &AppHandle, tab_id: &str, url: &str, view: Webview) {
-    let _ = eval_op(&view, menu_op(), Duration::from_secs(2));
+    // One round trip for the menu settings, the element-hiding check and the page's status
+    // (was three, each up to 2 s and a turn of the engine's UI thread).
+    let mut menu = menu_op();
+    if let Some(m) = menu.as_object_mut() {
+        m.remove("op");
+    }
+    let first = eval_op(&view, json!({ "op": "afterLoad", "menu": menu }), Duration::from_secs(2)).unwrap_or(Value::Null);
     // Element hiding, if the early injection at page start didn't take.
-    let hiding = eval_op(&view, json!({ "op": "cosmetic" }), Duration::from_secs(2)).ok().and_then(|v| v.get("on").and_then(Value::as_bool)).unwrap_or(false);
+    let hiding = first.pointer("/cosmetic/on").and_then(Value::as_bool).unwrap_or(false);
     if !hiding {
         if let Some(css) = super::blocklist::cosmetic_for(url) {
             let _ = eval_op(&view, json!({ "op": "cosmetic", "css": css }), Duration::from_secs(2));
         }
     }
-    let status = eval_op(&view, json!({ "op": "status" }), Duration::from_secs(2)).unwrap_or(Value::Null);
+    let status = first.get("status").cloned().unwrap_or(Value::Null);
     let title = status.get("title").and_then(Value::as_str).unwrap_or("").to_string();
     let favicon = status.get("favicon").and_then(Value::as_str).filter(|f| f.starts_with("https://") || f.starts_with("http://")).map(str::to_string);
     let url = status.get("url").and_then(Value::as_str).filter(|u| super::model::is_web_url(u)).unwrap_or(url).to_string();
@@ -560,6 +713,12 @@ fn after_load(app: &AppHandle, tab_id: &str, url: &str, view: Webview) {
     if let Some(z) = apply_zoom {
         let _ = view.set_zoom(z);
     }
+    // A tab's own volume (the tab menu's slider) carries over to each page it opens; the scroll
+    // it had comes back. Both in one round trip, and none when neither applies.
+    let volume = rt().state.tab(tab_id).map(|t| t.volume).unwrap_or(100);
+    if let Some(op) = settle_op(volume, restore_scroll) {
+        let _ = eval_op(&view, op, Duration::from_secs(2));
+    }
     if rt().state.settings.favicons {
         let declared = status.get("favicon").and_then(Value::as_str).map(str::to_string);
         if let Some((host, data)) = super::icons::refresh(&url, declared.as_deref()) {
@@ -568,10 +727,22 @@ fn after_load(app: &AppHandle, tab_id: &str, url: &str, view: Webview) {
             let _ = app.emit(super::icons::EVT_ICONS, Value::Object(m));
         }
     }
-    if restore_scroll > 0.0 {
-        let _ = eval_op(&view, json!({ "op": "scrollTo", "y": restore_scroll }), Duration::from_secs(2));
-    }
     emit_state(app);
+}
+
+/// The second after-load op, when the tab has its own volume or a scroll to come back to.
+pub fn settle_op(volume: u16, scroll_y: f64) -> Option<Value> {
+    if volume == 100 && scroll_y <= 0.0 {
+        return None;
+    }
+    let mut op = json!({ "op": "settle" });
+    if volume != 100 {
+        op["volume"] = json!(volume);
+    }
+    if scroll_y > 0.0 {
+        op["y"] = json!(scroll_y);
+    }
+    Some(op)
 }
 
 /// The page agent's menu settings: Lens menu on/off, and whether AI and transcript items show.
@@ -579,11 +750,11 @@ pub fn menu_op() -> Value {
     let r = rt();
     let s = &r.state.settings;
     // Magic snip uses Magic Mouse's hold time, so one setting covers both gestures.
-    let hold = crate::magic_waves::mouse::hold_ms(crate::config::load_config().magic_waves.mouse_hold_ms);
+    let hold = crate::magic_waves::mouse::hold_ms(crate::config::snapshot().magic_waves.mouse_hold_ms);
     // YouTube's Download button shows only once the person has read the note about sites' terms
     // in Settings › Transcription (the same switch yt-dlp link transcription uses).
     let video_saves = super::media_dl::saves_allowed(&crate::media::setup::load_settings());
-    json!({ "op": "menu", "on": s.lens_context_menu, "ai": s.ai.enabled, "transcripts": s.ai.enabled && s.ai.transcripts, "magic": s.magic_hold, "holdMs": hold, "site": s.site_buttons, "videoSaves": video_saves })
+    json!({ "op": "menu", "on": s.lens_context_menu, "ai": s.ai.enabled, "transcripts": s.ai.enabled && s.ai.transcripts, "magic": s.magic_hold, "holdMs": hold, "site": s.site_buttons, "videoSaves": video_saves, "learn": super::learn::page_settings(&s.prefs.learn, s.ai.enabled, s.appearance.accent.as_deref()), "learnKey": super::learn::page_key() })
 }
 
 /// Where each visible tab goes: the active tab fills the content area, or the active split's
@@ -592,8 +763,9 @@ pub fn placements(state: &BrowserState, vp: Viewport) -> Vec<(String, Viewport)>
     let Some(active) = state.active_tab.clone() else { return vec![] };
     match state.split_of(&active) {
         Some(sp) => {
-            let ((lx, ly, lw, lh), (rx, ry, rw, rh)) = super::model::split_rects(vp.x, vp.y, vp.w, vp.h, sp.ratio);
-            vec![(sp.left.clone(), Viewport { x: lx, y: ly, w: lw, h: lh }), (sp.right.clone(), Viewport { x: rx, y: ry, w: rw, h: rh })]
+            let members = sp.members();
+            let tiles = super::model::split_tiles(vp.x, vp.y, vp.w, vp.h, sp.ratio, members.len());
+            members.into_iter().zip(tiles).map(|(id, (x, y, w, h))| (id.clone(), Viewport { x, y, w, h })).collect()
         }
         None => vec![(active, Viewport { x: vp.x, y: vp.y, w: vp.w.max(1.0), h: vp.h.max(1.0) })],
     }
@@ -669,6 +841,7 @@ pub fn layout(app: &AppHandle) -> Result<(), String> {
         let mut r = rt();
         let now_placed: Vec<String> = place.iter().map(|(id, _)| id.clone()).collect();
         let (l, b) = super::auto_pip::plan(&r.placed, &now_placed, |id| views.contains_key(id));
+        super::freeze::on_screen(&now_placed);
         r.placed = now_placed;
         let pick = |ids: Vec<String>| ids.into_iter().filter_map(|id| views.get(&id).map(|v| (id, v.clone()))).collect::<Vec<_>>();
         (pick(l), pick(b))
@@ -691,6 +864,8 @@ pub fn layout(app: &AppHandle) -> Result<(), String> {
     for (id, view) in views {
         match place.iter().find(|(p, _)| *p == id) {
             Some((_, at)) if !overlay && glance.is_none() && !locked => {
+                // A frozen tab gets its memory back before it shows (showing resumes it).
+                super::freeze::thaw(&id, &view);
                 let _ = view.set_position(LogicalPosition::new(at.x, at.y));
                 let _ = view.set_size(LogicalSize::new(at.w.max(1.0), at.h.max(1.0)));
                 let _ = view.show();
@@ -701,6 +876,11 @@ pub fn layout(app: &AppHandle) -> Result<(), String> {
         }
     }
     spawn_err.map_or(Ok(()), Err)
+}
+
+/// True while a tab is in the content area: the active tab, or the other side of its split.
+pub fn on_screen(state: &BrowserState, tab_id: &str) -> bool {
+    state.active_tab.as_deref() == Some(tab_id) || state.active_tab.as_deref().is_some_and(|a| state.split_mates(a).iter().any(|m| m == tab_id))
 }
 
 /// Closes the webviews of tabs that should sleep (keeps URL, title, zoom and scroll).
@@ -722,18 +902,123 @@ pub fn sleep_tabs(app: &AppHandle, ids: &[String]) {
             }
             continue;
         }
+        // Sound the person can hear keeps a tab awake. The page's word counts here too, in case
+        // the engine's own signal was missed; a muted tab may sleep.
+        let heard = status.as_ref().and_then(|s| s.get("audible")).and_then(Value::as_bool) == Some(true);
+        let keep = match rt().state.tab_mut(&id) {
+            Some(t) => {
+                t.audible = t.audible || heard;
+                t.audible && !t.muted
+            }
+            None => false,
+        };
+        if keep {
+            continue;
+        }
         let scroll = status.and_then(|s| s.get("scrollY").and_then(Value::as_f64));
-        let _ = view.close();
         {
+            // The page was asked how it is (up to 800 ms a tab), and the person may have picked
+            // this tab meanwhile. Closing it then left the tab they were looking at blank. No
+            // layout runs between this check and the close.
+            let _one = LAYOUT.lock().unwrap_or_else(|e| e.into_inner());
+            if on_screen(&rt().state, &id) {
+                continue;
+            }
+            let _ = view.close();
             let mut r = rt();
             r.views.remove(&id);
             r.state.mark_sleeping(&id, scroll);
         }
+        super::freeze::gone(&id);
         super::titles::gone(&id);
+        super::secure::gone(&id);
         super::blocklist::tab_gone(&id);
     }
     save(&rt());
     emit_state(app);
+}
+
+/// The engine reported that a tab's page has gone (WebView2 `ProcessFailed`: its renderer or the
+/// whole browser process exited). Runs off the engine's thread.
+///
+/// * On screen: the frame shows its crashed-tab page now (it used to wait for eight failed
+///   300 ms polls, 2.4 s or more, and a busy page could look dead).
+/// * Out of sight: the dead webview is closed and the tab marked asleep, keeping its address and
+///   title, so picking it later opens the page fresh, like Chrome's reload of a crashed
+///   background tab. Nothing shows.
+pub fn engine_failed(app: &AppHandle, tab_id: &str) {
+    let app = app.clone();
+    let id = tab_id.to_string();
+    std::thread::spawn(move || {
+        let shown = {
+            let _one = LAYOUT.lock().unwrap_or_else(|e| e.into_inner());
+            let mut r = rt();
+            if r.window.is_none() {
+                return;
+            }
+            if on_screen(&r.state, &id) {
+                true
+            } else {
+                if let Some(view) = r.views.remove(&id) {
+                    let _ = view.close();
+                    r.state.mark_sleeping(&id, None);
+                }
+                false
+            }
+        };
+        if shown {
+            crate::tester::log("warn", "browser", &format!("tab {id}: the page's process ended (shown)"));
+            let _ = app.emit(EVT_TAB_CRASHED, json!({ "tab": id }));
+            return;
+        }
+        crate::tester::log("info", "browser", &format!("tab {id}: the page's process ended out of sight; it opens fresh when picked"));
+        super::freeze::gone(&id);
+        super::titles::gone(&id);
+        super::secure::gone(&id);
+        super::blocklist::tab_gone(&id);
+        save(&rt());
+        emit_state(&app);
+    });
+}
+
+/// Freezes the live tabs that have been out of sight for a while (`freeze`).
+fn freeze_hidden() {
+    let live: Vec<(String, super::freeze::Facts)> = {
+        let r = rt();
+        if r.window.is_none() {
+            return;
+        }
+        r.views
+            .keys()
+            .filter_map(|id| r.state.tab(id).map(|t| (id, t)))
+            .map(|(id, t)| {
+                let facts = super::freeze::Facts {
+                    on_screen: on_screen(&r.state, id),
+                    audible: t.audible,
+                    muted: t.muted,
+                    pip: r.pip_tab.as_deref() == Some(id.as_str()),
+                    busy: t.busy,
+                    messenger: crate::messages::spaces::app_for_url(&t.url).is_some(),
+                    ..Default::default()
+                };
+                (id.clone(), facts)
+            })
+            .collect()
+    };
+    for id in super::freeze::candidates(&live) {
+        // No layout between the check and the freeze, so the tab in front is never frozen.
+        let _one = LAYOUT.lock().unwrap_or_else(|e| e.into_inner());
+        let view = {
+            let r = rt();
+            if on_screen(&r.state, &id) {
+                continue;
+            }
+            r.views.get(&id).cloned()
+        };
+        if let Some(view) = view {
+            super::freeze::freeze(&id, &view);
+        }
+    }
 }
 
 /// Runs every 30 s while the browser window exists: sleeps idle tabs, saves history.
@@ -746,6 +1031,7 @@ pub fn start_maintenance(app: AppHandle) {
         .name("lens-browser-maint".into())
         .spawn(move || loop {
             std::thread::sleep(Duration::from_secs(30));
+            let mut archived = false;
             let (ids, history) = {
                 let mut r = rt();
                 if r.window.is_none() {
@@ -755,6 +1041,7 @@ pub fn start_maintenance(app: AppHandle) {
                     if !archive.is_empty() {
                         r.state.archive(&archive, now());
                         save(&r);
+                        archived = true;
                     }
                     let live: Vec<String> = r.views.keys().cloned().collect();
                     let mut ids: Vec<String> = r.state.sleep_candidates(now()).into_iter().filter(|i| live.contains(i)).collect();
@@ -775,6 +1062,11 @@ pub fn start_maintenance(app: AppHandle) {
             if !ids.is_empty() {
                 sleep_tabs(&app, &ids);
             }
+            freeze_hidden();
+            // The pane must drop archived tabs now, not on the next unrelated change.
+            if archived {
+                emit_state(&app);
+            }
         })
         .ok();
 }
@@ -789,7 +1081,7 @@ pub fn open_glance(app: &AppHandle, url: &str) -> Result<(), String> {
         (w, r.viewport, p)
     };
     let tab = Tab {
-        id: "glance".into(),
+        id: GLANCE_ID.into(),
         space_id: String::new(),
         folder_id: None,
         url: url.into(),
@@ -806,6 +1098,10 @@ pub fn open_glance(app: &AppHandle, url: &str) -> Result<(), String> {
         badge: None,
         archived_ms: None,
         busy: false,
+        custom_title: None,
+        pin_url: None,
+        pin_title: None,
+        volume: 100,
     };
     let view = spawn_view(app, &window, &tab, &profile, vp, false)?;
     rt().glance = Some((url.to_string(), view));
@@ -816,6 +1112,9 @@ pub fn close_glance() {
     let g = rt().glance.take();
     if let Some((_, v)) = g {
         let _ = v.close();
+        super::titles::gone(GLANCE_ID);
+        super::secure::gone(GLANCE_ID);
+        super::blocklist::tab_gone(GLANCE_ID);
     }
 }
 
@@ -824,8 +1123,22 @@ pub fn close_view(tab_id: &str) {
     if let Some(v) = view {
         let _ = v.close();
     }
+    super::freeze::gone(tab_id);
     super::titles::gone(tab_id);
+    super::secure::gone(tab_id);
     super::blocklist::tab_gone(tab_id);
+}
+
+/// Blocking or "Ask sites not to track you" changed: every open tab's request filter follows now,
+/// with no reload (`blocklist::win::refilter`).
+pub fn refilter_open_tabs() {
+    #[cfg(windows)]
+    {
+        let views: Vec<(String, Webview)> = rt().views.iter().map(|(id, v)| (id.clone(), v.clone())).collect();
+        for (id, view) in views {
+            super::blocklist::win::refilter(&view, id);
+        }
+    }
 }
 
 /// Reads the title of every open tab once, off the calling thread (Messages settings changed).
@@ -857,6 +1170,10 @@ pub fn view_for(tab: Option<&str>) -> Result<(String, Webview), String> {
 
 /// Runs one page-agent op and returns its `data`. Must not be called on the main thread.
 pub fn eval_op(view: &Webview, op: Value, timeout: Duration) -> Result<Value, String> {
+    // A frozen tab runs no script: wake it first, so it can answer.
+    if let Some(id) = view.label().strip_prefix("tab-") {
+        super::freeze::thaw(id, view);
+    }
     let nonce = {
         let mut r = rt();
         r.next_nonce += 1;
@@ -992,12 +1309,88 @@ mod tests {
     }
 
     #[test]
+    fn a_tab_on_screen_is_never_put_to_sleep() {
+        let mut st = BrowserState::default();
+        let a = st.open_tab("https://a.test", None, None, 1).unwrap();
+        let b = st.open_tab("https://b.test", None, None, 2).unwrap();
+        let c = st.open_tab("https://c.test", None, None, 3).unwrap();
+        st.activate(&a, 4).unwrap();
+        assert!(on_screen(&st, &a));
+        assert!(!on_screen(&st, &b) && !on_screen(&st, &c));
+        // Picked while the sleep pass was still asking the page: it is on screen now.
+        st.activate(&b, 5).unwrap();
+        assert!(on_screen(&st, &b) && !on_screen(&st, &a));
+        st.split_with(&b, &c).unwrap();
+        assert!(on_screen(&st, &c), "the other side of the split shows too");
+        st.active_tab = None;
+        assert!(!on_screen(&st, &b));
+    }
+
+    fn runtime(state: BrowserState) -> Runtime {
+        Runtime {
+            state,
+            history: History::default(),
+            history_dirty: false,
+            views: HashMap::new(),
+            window: None,
+            viewport: Viewport { x: 0.0, y: 0.0, w: 1.0, h: 1.0 },
+            overlay: false,
+            downloads: vec![],
+            extra_block: vec![],
+            glance: None,
+            unlocked: Default::default(),
+            placed: vec![],
+            pip_tab: None,
+            next_nonce: 1,
+            next_download: 1,
+        }
+    }
+
+    #[test]
+    fn a_closed_window_leaves_nothing_pointing_into_it() {
+        let mut st = BrowserState::default();
+        let a = st.open_tab("https://a.test", None, None, 1).unwrap();
+        st.tab_mut(&a).unwrap().audible = true;
+        let mut r = runtime(st);
+        r.placed = vec![a.clone()];
+        r.pip_tab = Some(a.clone());
+        let closed = forget_window(&mut r);
+        assert!(closed.is_empty(), "no webviews were open");
+        assert!(r.placed.is_empty() && r.pip_tab.is_none() && r.glance.is_none() && r.window.is_none());
+        let v = view_of(&r);
+        assert!(!v.open && v.glance.is_none() && v.pip.is_none() && v.live.is_empty());
+        let t = r.state.tab(&a).unwrap();
+        assert!(t.life == TabLife::Sleeping && !t.audible);
+    }
+
+    #[test]
     fn site_buttons_ride_in_the_page_agent_script() {
         assert!(SITE_ACTIONS.contains("window.__lensSitePort"));
         assert!(SITE_ACTIONS.contains("{ mode: \"closed\" }"));
         assert!(!SITE_ACTIONS.contains("title="), "tooltips are pills, never native titles");
         assert!(PAGE_AGENT.contains("delete W.__lensSitePort"));
         assert!(MARKS_LOGIC.contains("siteButtons"));
+    }
+
+    #[test]
+    fn after_load_is_one_round_trip_and_settle_only_when_needed() {
+        // The page agent answers the combined ops (one script round trip after each load).
+        let agent = page_agent_script();
+        assert!(agent.contains("handlers.afterLoad") && agent.contains("handlers.settle"));
+        assert_eq!(settle_op(100, 0.0), None, "nothing to set: no second trip");
+        assert_eq!(settle_op(150, 0.0), Some(json!({ "op": "settle", "volume": 150 })));
+        assert_eq!(settle_op(100, 420.0), Some(json!({ "op": "settle", "y": 420.0 })));
+        assert_eq!(settle_op(0, 10.0), Some(json!({ "op": "settle", "volume": 0, "y": 10.0 })));
+    }
+
+    #[test]
+    fn only_the_tabs_own_page_ending_counts_as_a_crash() {
+        use super::super::page_events::page_gone;
+        assert!(page_gone(0), "browser process exited");
+        assert!(page_gone(1), "the page's renderer exited");
+        assert!(!page_gone(2), "unresponsive: may come back");
+        assert!(!page_gone(3), "a frame's renderer: the engine shows its own sad frame");
+        assert!(!page_gone(6), "GPU: the engine restarts it");
     }
 
     #[test]

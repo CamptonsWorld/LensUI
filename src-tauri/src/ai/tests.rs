@@ -977,3 +977,12 @@ fn browser_ask_can_use_the_claude_key_route() {
     AiRequest { claude_via: Some("key".into()), ..Default::default() }.apply_overrides(&mut cfg, "cloud");
     assert_eq!(cfg.claude_via, "app", "the Claude route only applies to Claude asks");
 }
+
+#[test]
+fn system_prompt_carries_the_feature_map() {
+    let p = system_prompt(false, "");
+    assert!(p.contains("- Dashboard:"), "Magic knows the Dashboard by name");
+    assert!(p.contains("- Lens Browser:"));
+    assert!(!p.contains("GENERATED"), "the generated-file comment stays out of the prompt");
+    assert!(system_prompt(true, "").contains("Lens tools"));
+}

@@ -82,7 +82,8 @@ Eleven rules. When a case isn't covered below, the principle decides it. Each on
 
 ### 2.4 Lens Magic's mark
 
-- **The logo itself is the hero art (P11).** A brand mark (the Dashboard's rail, a window's corner, About) uses `LensMark`. The live `lens-cloud` orb stays for the animated, interactive orb (the Top Bar button, Lens Magic's face); it must match the hero art's quality at its size.
+- **The logo itself is the hero art (P11).** A brand mark (the Top Bar's orb button, the Dashboard's rail, a window's corner, About) uses `LensMark`; the Top Bar orb switched to it on 2026-12-06 because the live orb looked off beside the hero art (Campton). The live `lens-cloud` orb stays only where the orb is Lens Magic's animated face (Lens Magic's header and presence); it must match the hero art's quality at its size.
+- **Always the full-fidelity orb, never a low snapshot (2026-12-05, Campton).** Every place the Lens orb appears as a picture (setup, a welcome, a tour, a preview, a new tab page, a store card) shows the full hero art at its real resolution (`LensLogo` above 48 px draws `docs/brand/lens-logo.svg`; `LensMark` elsewhere), never a flat `lens-cloud` stand-in, a downscaled bitmap or a cropped screenshot. A small preview of a screen uses the same vector mark at its small size.
 - **Lens Magic wears the Lens orb, never a stock AI bubble.** Wherever the UI says "this is Lens Magic" (a panel header, a method tile, an empty state, an intro card) it shows the orb through `LensOrb` (`src/presence/LensOrb.tsx`, the crisp `lens-cloud.css` orb). 24 px and under it takes the small pose by itself; big marks add `is-hero` for the thicker bezel.
 - **No coloured bubble with a white sparkle inside.** No round, gradient-filled disc or tile around a glyph, for Magic or anything else; `magicMark.test.ts` fails on one. A sparkle *glyph* is fine as the icon of a text button ("Suggest folders", "Summarise"), drawn like any other Lucide icon (§2.3).
 - **Done and success states** are a matte disc with the semantic colour on the glyph (emerald check), not a glossy green bubble.
@@ -147,8 +148,8 @@ Eleven rules. When a case isn't covered below, the principle decides it. Each on
 ### 3.8 Where Lens Magic and Lens Browser live
 
 - **Lens Magic has three doors, and only three:** the **Lens orb on the Top Bar** (since
-  2026-12-04 it sits at the far left: a click opens the Dashboard, whose first line is Ask Lens; a
-  right-click opens the Lens menu, which has Ask Lens too; docs/plans/lens-menu.md), its **keyboard
+  2026-12-04 it sits at the far left: a click opens Lens Browser, where Magic lives; a right-click
+  opens the Lens menu, which has Ask Lens; docs/plans/lens-menu.md), its **keyboard
   shortcut**, and **inside Lens Browser**. The Dock never carries a Magic button, sparkle or drop
   target of its own (removed 2026-12-02 at Campton's ask: "It's supposed to just be the orb at the
   top or through a key command or within the browsers"). Ask in the Dock's search field (Tab) and
@@ -157,7 +158,18 @@ Eleven rules. When a case isn't covered below, the principle decides it. Each on
   The one named exception (Campton, 2026-12-03): when a desktop pet is set to show what Lens Magic
   is doing, the pet's own click menu offers **Ask Lens Magic** (`docs/PETS.md`, `docs/plans/pets.md` D1).
   The pet is Magic's body, not a button on the Dock.
+- **Lens Browser is Lens's core surface, and the orb opens it** (Campton, 2026-12-06): a click on
+  the Lens orb opens Lens Browser whether or not it is Windows' default browser, and its new tab
+  page carries the widgets. **Home is Lens Browser's new tab; the old Dashboard window is
+  retired** (Campton, 2026-12-06): every way that used to open the Dashboard (Magic Start,
+  Command's `/dashboard`, the desktop widgets) opens Lens Browser on its new tab instead, and no
+  setting brings the old window back. A second click on the orb, with Lens Browser in front,
+  sucks it back into the orb (its clip shrinks to a dot at the orb, speeding up as it goes; tabs
+  kept), and the next click brings it out of the orb the same way: it leaves the way it came
+  (Campton, 2026-12-06, `src-tauri/src/browser/orb_motion.rs`). A right-click on the orb always
+  opens the Lens menu.
 - **Lens Browser is one click away from the first minute:**
+  - the **Lens orb** on the Top Bar (above);
   - a **Dock pin** (`lens-surface:browser`, `src/dock/browserPin.ts`, `coreapps::BROWSER_PIN`),
     first in the row on new installs, and added once to existing Docks by the config v6 migration
     (`win_backup.rs`). It is an ordinary pin: it can be moved or unpinned, and an unpinned one never
@@ -259,6 +271,7 @@ Rules:
 1. **Open on the spring, close softly.** Opening uses `--lens-ease-open`; closing uses `--lens-ease-close` (or `--lens-ease-exit` for small things). In code, `glideIn` / `growFrom` / `staggerIn` / `swapIn` already do this and `glideOut` / `returnTo` close softly; in CSS, the shared `.lens-glide-*`, `.lens-enter` / `.lens-exit` and `data-swap` classes do. Use them before writing a keyframe.
 2. **Responsive, not sluggish.** The spring is 90 % of the way there in about 130 ms, so a surface is readable almost at once and the rest is a soft landing. Nothing opens slower than 400 ms or closes slower than 250 ms, except the signature moments in §5.3 (setup Done, Immersive, the first-run tour).
 3. **Closing is quicker than opening,** and always reaches a finished, see-through frame before a window hides (`useSurfaceTransition` reports when the exit is done).
+   - **Leave the way you came (2026-12-06, Campton).** Whatever slid, grew or faded in goes back out the same way, however it closes: a click, Escape, or the pointer moving away from a hover preview or flyout. It stays on screen until its exit finishes and only then unmounts; it never vanishes on the frame it was told to go. Hovering back while it leaves reverses it from where it is (rule 6). The Lens Browser's floating pane is the reference: it slides out to the left on `--lens-ease-close`.
 4. **Small moves.** Things open from 6–12 px away and from `--lens-enter-scale` (0.96), never from scale 0 and never from far off screen. The spring's overshoot is then a fraction of a pixel: it reads as weight, never as a bounce.
 5. **One curve per kind of moment.** State changes (a hover, a colour, a selected tab) stay on `--lens-ease-out` with `--lens-dur-fast`; moving something across the screen uses `--lens-ease-in-out`; `--lens-ease-spring` stays for the release of a press (§5.2). Don't invent a curve for one surface.
 6. **Interruptible.** Reopening while closing reverses from where it is (§5.3); rapid toggling never queues.
@@ -275,6 +288,16 @@ Settings (from the gear, or anywhere, when it joins the Dock) and the Dock's sea
 - **Where.** Settings: `data-shelf="<dock edge>"` on its root, CSS in `src/styles/global.css` › Shelf (the Taskbar style still opens Settings like the Start menu, growing from its button). Search: `src/dock/shelf.ts` (`shelfOpen` / `shelfClose`), run from `DockSurface.tsx`. Docks on the top, left and right edges rise the same way, away from their edge.
 - **The Dock never changes for a pop-out.** The search field lives at the top of the shelf, not in the Dock row; the search glass stays a normal Dock icon and lights while search is open. At the joint nothing fades: the Dock's fill, its joined border, its top highlight and its joined corners change in the frame the pop-out appears, and the Dock holds the joint until Settings has folded away (then its corners round softly). Anything that faded there showed as a light seam mid-animation.
 - **Checked by** `tools/robust/dock-layout.mjs` (every style and edge: opening search moves no icon and doesn't resize the Dock, the field sits in the shelf, no seam at the join), `tools/robust/dock-seam-motion.mjs` (every frame, slowed 10×, while opening, closing and toggling fast: no seam) and `src/__tests__/dockShelf.test.ts`.
+
+### 5.0.3 Top Bar Volume and Quick settings open on hover
+
+Resting the pointer on the Top Bar's Volume or gear button opens its flyout without a click (Campton, 2026-12-05). Passing over them on the way somewhere else never opens anything.
+
+- **Intent, then open.** The pointer has to stay on the button for 350 ms and be nearly still (under 7 px of movement per 100 ms check). Then the flyout opens on its usual glide (`--lens-ease-open`, `--lens-dur-open`), without taking focus from the app in front. Mouse only: pen and touch open by tap.
+- **Close when you leave.** It closes once the pointer has been off both the button and the flyout for 300 ms, on `--lens-ease-close` over `--lens-dur-close`. Moving from the button down into the flyout, or between Volume and the gear (which switches the tab in place), keeps it open.
+- **Using it pins it.** A press inside the flyout, or a click on its button, keeps it open like one opened by a click; it then closes the usual way (click away, Escape, or click the button again).
+- **Never over something else.** A hover doesn't open the flyout while Search, the Launcher, Settings, Widgets or Overview is open.
+- **Where.** The intent check is `src/topbar/hoverOpen.ts`; Lens Core's `qs_hover_cmd` (`commands/surfaces.rs`) opens it and watches the real cursor to close it, since the flyout is its own window. Checked by `src/__tests__/topbarHoverOpen.test.ts` and the Rust tests beside `qs_hover_should_close`.
 
 ### 5.0.1 Other motion tokens
 
@@ -502,6 +525,11 @@ Starting Lens should feel as quiet as Windows Explorer starting. Nobody sees Len
 - **Windows stays as it was** while Lens starts: the taskbar, the desktop, the open apps. The only
   thing Lens puts on screen is one small centred loading bar in Lens's look
   (`public/boot.html`, `app/boot.rs`), static so it paints at once. It never takes focus.
+- **At sign-in, Lens asks first.** A "Start with Windows" launch shows a small "Start Lens?" card
+  in the Dock's finish (`src/startask/`, `app/start_ask.rs`) in place of the bar: Start Lens
+  (Enter) and Not now (Esc). The pages load hidden behind it, so Start is instant; Not now quits
+  with nothing changed. Started by hand, during an update switch or with `func.askOnStartup` off,
+  there is no card.
 - **Every page loads hidden.** The Dock, Top Bar and desktop tab load behind the bar; the other
   windows (Settings, Apps, Launcher, Overview and the rest) are built hidden only once those three
   are ready, so they never slow them down. Docks on other displays wait too.

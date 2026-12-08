@@ -38,6 +38,9 @@ pub struct Journal {
     /// With `Handover`: the process id of the updated Lens.
     pub handover_to: Option<u32>,
     pub taskbar_hidden: bool,
+    /// The person's own "Automatically hide the taskbar" was on before Lens hid it: it stays on
+    /// when the taskbar is brought back.
+    pub taskbar_autohide: bool,
     pub desktop_icons_hidden: bool,
     /// Windows Lens made see-through (WS_EX_LAYERED with an alpha).
     pub layered: Vec<isize>,
@@ -59,6 +62,7 @@ impl Journal {
     /// The parts that describe what is changed right now (state and identity left out).
     pub fn same_changes(&self, other: &Journal) -> bool {
         self.taskbar_hidden == other.taskbar_hidden
+            && self.taskbar_autohide == other.taskbar_autohide
             && self.desktop_icons_hidden == other.desktop_icons_hidden
             && self.layered == other.layered
             && self.styled == other.styled
@@ -72,6 +76,7 @@ impl Journal {
     /// dies before it hides the taskbar itself, its guardian still brings the taskbar back.
     pub fn inherit_from(&mut self, previous: &Journal) {
         self.taskbar_hidden |= previous.taskbar_hidden;
+        self.taskbar_autohide |= previous.taskbar_autohide;
         self.desktop_icons_hidden |= previous.desktop_icons_hidden;
         self.wallpaper_attached |= previous.wallpaper_attached;
     }
@@ -140,6 +145,8 @@ pub fn on_exit(journal: Option<&Journal>, handover_alive: bool, other_lens_hides
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Plan {
     pub show_taskbar: bool,
+    /// With `show_taskbar`: leave Windows' auto-hide on, because the person had it on.
+    pub keep_autohide: bool,
     pub show_desktop_icons: bool,
     pub unlayer: Vec<isize>,
     pub unstyle: Vec<isize>,
@@ -194,6 +201,7 @@ pub fn plan(j: &Journal, other_lens_hides_taskbar: bool) -> Plan {
     let taskbar = j.taskbar_hidden && !other_lens_hides_taskbar;
     Plan {
         show_taskbar: taskbar,
+        keep_autohide: taskbar && j.taskbar_autohide,
         show_desktop_icons: j.desktop_icons_hidden && !other_lens_hides_taskbar,
         unlayer: j.layered.clone(),
         unstyle: j.styled.clone(),
@@ -209,6 +217,7 @@ pub fn plan(j: &Journal, other_lens_hides_taskbar: bool) -> Plan {
 pub fn hang_plan(j: &Journal) -> Plan {
     Plan {
         show_taskbar: j.taskbar_hidden,
+        keep_autohide: j.taskbar_hidden && j.taskbar_autohide,
         show_desktop_icons: j.desktop_icons_hidden,
         ..Plan::default()
     }
@@ -312,6 +321,23 @@ mod tests {
         let OnExit::Restore(p) = on_exit(Some(&j), false, false) else { panic!("must restore") };
         assert!(p.show_taskbar && p.show_desktop_icons && p.repaint_wallpaper && p.announce_taskbar);
         assert_eq!((p.unlayer, p.unstyle, p.unpin, p.unminimize), (vec![1, 2], vec![3], vec![4], vec![5]));
+    }
+
+    #[test]
+    fn the_persons_own_auto_hide_is_kept_when_the_taskbar_comes_back() {
+        let mut j = lens(10);
+        j.taskbar_hidden = true;
+        assert!(!plan(&j, false).keep_autohide && !hang_plan(&j).keep_autohide, "Lens's auto-hide is undone");
+        j.taskbar_autohide = true;
+        assert!(plan(&j, false).keep_autohide && hang_plan(&j).keep_autohide);
+        assert!(!plan(&j, true).keep_autohide, "another Lens owns the taskbar: nothing to say about it");
+        // An updated Lens takes the flag over, and it is written when it changes.
+        let mut next = lens(11);
+        next.inherit_from(&j);
+        assert!(next.taskbar_autohide);
+        assert!(!j.same_changes(&Journal { taskbar_autohide: false, ..j.clone() }));
+        // An older journal (no field) reads as "not the person's".
+        assert!(!parse(r#"{"pid":7,"taskbarHidden":true}"#).unwrap().taskbar_autohide);
     }
 
     #[test]

@@ -557,6 +557,27 @@
   background: var(--lens-bg-surface);
 }
 .lb-find input { all: unset; flex: 1; }
+/* Find in page (FindBar.tsx): "3 of 12" in tabular figures, Match case pressed in while on. */
+.lb-find-count { flex: none; min-width: 64px; text-align: right; color: var(--lens-fg-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lb-find-count.is-none { color: var(--lens-fg); }
+.lb-find-case.is-on { color: var(--lens-fg); background: var(--lens-bg-hover); box-shadow: inset 0 0 0 1px var(--lens-border-strong); }
+.lb-find-sep { flex: none; width: 1px; height: 14px; background: var(--lens-border); }
+/* QR code for this page (QrPopover.tsx): a small pop-out in the page's top right, over a still of the page. */
+.lb-qr {
+  position: absolute; top: 10px; right: 12px; z-index: 4; box-sizing: border-box; width: 248px; padding: 10px 12px 12px;
+  display: flex; flex-direction: column; gap: 10px; border-radius: 12px; transform-origin: top right;
+  background: var(--lens-pack-elevated, var(--lens-surface-solid)); outline: none; border: 1px solid var(--lens-border-strong); color: var(--lens-fg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lb-qr { animation: lb-qr-in var(--lens-dur-pop) var(--lens-ease-open); }
+}
+@keyframes lb-qr-in { from { opacity: 0; transform: scale(0.96); } }
+.lb-qr-head { display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; font-weight: 600; }
+.lb-qr-code { display: block; width: 100%; height: auto; aspect-ratio: 1; border-radius: 8px; image-rendering: pixelated; }
+.lb-qr-none { margin: 0; padding: 24px 8px; font-size: 12.5px; color: var(--lens-fg-muted); text-align: center; }
+.lb-qr-site { margin: -2px 0 0; color: var(--lens-fg-muted); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-qr-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.lb-qr-actions .lb-btn { font-size: 12.5px; padding: 0 10px; }
 .lb-page { position: relative; flex: 1; min-height: 0; overflow: hidden; background: var(--lens-bg-base); }
 .lb-start { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: 8px; }
 .lb-start h1 { margin: 0; font-size: 22px; line-height: 28px; font-weight: 600; }
@@ -1274,7 +1295,7 @@
   transition: background-color var(--lens-dur-fast) var(--lens-ease-out);
 }
 .lb-split-divider:hover .lb-split-grip,
-.lb-split-divider:focus-visible .lb-split-grip { background: var(--lens-text-secondary, #a1a1aa); }
+.lb-split-divider:focus-visible .lb-split-grip { background: var(--lens-fg-secondary); }
 .lb-split-divider:focus-visible { box-shadow: inset 0 0 0 1px var(--lens-focus-ring); }
 .lb-split-mock { position: absolute; top: 0; bottom: 0; overflow: hidden; }
 .lb-split-mock::after {
@@ -1303,14 +1324,14 @@
   gap: 6px;
   border: 1px dashed var(--lens-border);
   border-radius: 12px;
-  color: var(--lens-text-secondary, #a1a1aa);
+  color: var(--lens-fg-secondary);
   font-size: 12.5px;
   transition: background-color var(--lens-dur-fast) var(--lens-ease-out), border-color var(--lens-dur-fast) var(--lens-ease-out), color var(--lens-dur-fast) var(--lens-ease-out);
 }
 .lb-split-half.is-on {
   border-style: solid;
   border-color: var(--lens-accent-ui);
-  color: var(--lens-text-primary, #fafafa);
+  color: var(--lens-fg);
   background: color-mix(in srgb, var(--lens-accent-ui) var(--lens-accent-wash), transparent);
 }
 .lb-split-pill {
@@ -1349,7 +1370,7 @@
   font-size: 8.5px;
   line-height: 11px;
   font-variant-numeric: tabular-nums;
-  color: var(--lens-text-primary, #fafafa);
+  color: var(--lens-fg);
   background: var(--lens-bg-surface);
   border: 1px solid var(--lens-border);
 }
@@ -1526,13 +1547,27 @@
 .lb-mark { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-bottom: 4px; }
 .lb-mark h1 { margin: 0; text-align: center; }
 .lb-mark-orb { position: relative; display: block; width: 56px; height: 56px; border-radius: 50%; overflow: hidden; --lc-bezel: 2px; box-shadow: 0 6px 28px rgb(0 0 0 / 0.35), 0 0 0 1px var(--lens-border); }
-/* The new tab's backdrop: "halo" is the drifting Lens glow above; the others are still light. */
-.lb-newtab:not([data-backdrop="halo"])::before {
-  inset: 0; left: 0; top: 0; width: auto; aspect-ratio: auto; border-radius: 0; transform: none; animation: none;
-  background: var(--lb-backdrop); opacity: 1;
-}
-.lb-newtab:not([data-backdrop="halo"])::after { display: none; }
-.lb-newtab[data-backdrop="none"]::before { display: none; }
+/* The new tab's backdrop. "halo" is the same soft light from the top as Lens Browser's setup,
+   across the whole page with no edge (2026-12-05, Campton: it replaced the coloured Lens glow,
+   whose oval showed). It sits on the page itself, so it stays put while the page scrolls. The
+   others are still light on ::before. */
+.lb-newtab-stage { position: absolute; inset: 0; overflow: hidden; isolation: isolate; background: var(--lens-bg-base); }
+.lb-newtab-stage[data-backdrop="halo"] { background-image: var(--lb-backdrop); }
+.lb-newtab-stage > .lb-space { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+/* Today's weather as a soft sky from the top of the page (newTabPrefs weatherMood). Fades in once. */
+.lb-nt-sky { position: absolute; inset: 0; pointer-events: none; background: var(--lb-sky); animation: lb-nt-sky-fade var(--lens-dur-slow, 600ms) var(--lens-ease-open, ease-out) both; }
+@keyframes lb-nt-sky-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .lb-nt-sky { animation: none; } }
+.lb-newtab-stage[data-weather="sun"] { --lb-sky: radial-gradient(90% 60% at 78% -8%, rgb(253 186 116 / 0.30), rgb(251 146 60 / 0.10) 45%, transparent 75%), linear-gradient(rgb(254 215 170 / 0.07), transparent 55%); }
+.lb-newtab-stage[data-weather="night"] { --lb-sky: radial-gradient(80% 55% at 22% -10%, rgb(129 140 248 / 0.24), rgb(49 46 129 / 0.12) 50%, transparent 78%), linear-gradient(rgb(30 27 75 / 0.22), transparent 60%); }
+.lb-newtab-stage[data-weather="cloud"] { --lb-sky: radial-gradient(100% 55% at 50% -12%, rgb(203 213 225 / 0.20), rgb(148 163 184 / 0.08) 50%, transparent 80%); }
+.lb-newtab-stage[data-weather="fog"] { --lb-sky: linear-gradient(rgb(226 232 240 / 0.16), rgb(203 213 225 / 0.06) 45%, transparent 75%); }
+.lb-newtab-stage[data-weather="rain"] { --lb-sky: radial-gradient(100% 60% at 40% -12%, rgb(56 189 248 / 0.22), rgb(30 64 175 / 0.10) 50%, transparent 80%), repeating-linear-gradient(105deg, rgb(186 230 253 / 0.035) 0 1px, transparent 1px 14px); }
+.lb-newtab-stage[data-weather="snow"] { --lb-sky: radial-gradient(100% 60% at 50% -12%, rgb(240 249 255 / 0.26), rgb(186 230 253 / 0.10) 50%, transparent 80%), radial-gradient(rgb(255 255 255 / 0.10) 1px, transparent 1.5px) 0 0 / 28px 28px; }
+.lb-newtab-stage[data-weather="storm"] { --lb-sky: radial-gradient(100% 60% at 60% -12%, rgb(167 139 250 / 0.24), rgb(76 29 149 / 0.14) 50%, transparent 80%), linear-gradient(rgb(15 23 42 / 0.20), transparent 60%); }
+.lb-newtab-stage::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: var(--lb-backdrop); }
+.lb-newtab-stage[data-backdrop="halo"]::before, .lb-newtab-stage[data-backdrop="none"]::before { display: none; }
+.lb-newtab { background: transparent; }
 /* Tint each tab with its site's colour: a quiet wash and an edge in the site's hue. */
 .lb-tint .lb-tab, .lb-tint .lb-stab { background-image: linear-gradient(90deg, hsl(var(--lb-tab-hue, 220) 70% 55% / 0.14), hsl(var(--lb-tab-hue, 220) 70% 55% / 0.04)); box-shadow: inset 2px 0 0 hsl(var(--lb-tab-hue, 220) 70% 58% / 0.85); }
 .lb-tint .lb-tab.is-active, .lb-tint .lb-stab.is-active { background-image: linear-gradient(90deg, hsl(var(--lb-tab-hue, 220) 70% 55% / 0.26), hsl(var(--lb-tab-hue, 220) 70% 55% / 0.08)); }
@@ -1712,6 +1747,12 @@
 .lb-setup-sends summary { cursor: default; color: var(--lens-fg-secondary); width: max-content; margin: 0 auto; }
 .lb-setup-sends ul { margin: 10px 0; padding-left: 18px; display: grid; gap: 4px; }
 .lb-setup-sends p { margin-top: 8px; }
+/* 2026-12-07: every look control in setup sits behind More, the same panels as Make it yours. */
+.lb-setup-more { width: 100%; max-width: 640px; font-size: 13px; text-align: left; }
+.lb-setup-more summary { cursor: default; color: var(--lens-fg-secondary); width: max-content; margin: 0 auto; }
+.lb-setup-more[open] > summary { margin-bottom: 14px; }
+.lb-setup-more[open] { display: grid; gap: 14px; padding: 14px 16px 16px; border-radius: 14px; background: var(--lb-plate, transparent); box-shadow: 0 0 0 1px var(--lens-border-subtle, transparent); }
+.lb-setup-newtab { width: 100%; max-width: 640px; text-align: left; }
 
 /* Done */
 .lb-setup-summary { margin: 0; padding: 14px 18px; list-style: none; display: grid; gap: 9px; font-size: 14px; text-align: left; width: 100%; box-sizing: border-box; border: 1px solid var(--lens-border); border-radius: 14px; background: var(--lens-bg-surface); }
@@ -1764,3 +1805,13 @@
 .lb-run-extras .lb-run-controls {
   margin: 0;
 }
+/* The floating pane's keep-open key, first in its top row where the pointer lands (Sidebar.tsx). */
+.lb-side-top > .lb-keep-open.is-lead { flex: none; color: var(--lens-fg-strong, var(--lens-fg)); background: var(--lens-bg-hover); }
+
+/* Steps Lens takes on this PC from a chat (apps, windows, sound…): one quiet row each; a step that
+   needs your OK shows the shared approval card in its place. */
+.lb-pc-steps { display: flex; flex-direction: column; gap: 6px; }
+.lb-pc-step { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--lens-border); background: var(--lens-bg-elevated); color: var(--lens-fg-secondary); font-size: 12.5px; }
+.lb-pc-step.is-ok > svg { color: var(--lens-fg); }
+.lb-pc-step.is-failed { color: var(--lens-fg); }
+.lb-pc-step.is-failed > svg { color: var(--lens-danger); }

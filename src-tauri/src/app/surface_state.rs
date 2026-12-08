@@ -120,6 +120,12 @@ pub(crate) fn acknowledge_hidden(label: &str, generation: u64) -> Step {
     with(label, |s| s.hidden(generation))
 }
 
+/// True when `label` is neither opening nor closing (never shown counts as hidden).
+pub(crate) fn is_settled(label: &str) -> bool {
+    let map = all().lock().unwrap_or_else(|e| e.into_inner());
+    map.get(label).is_none_or(|s| matches!(s.phase, Phase::Hidden | Phase::Shown))
+}
+
 /// Phase of every surface that has been shown or hidden this run (Tester Hub).
 pub(crate) fn snapshot() -> Vec<(String, String)> {
     all()

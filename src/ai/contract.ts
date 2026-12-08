@@ -189,6 +189,7 @@ export const AI_COMMANDS = [
   "ai_status",
   "ai_set_config",
   "ai_set_secret",
+  "ai_local_pull",
   "ai_clear_secret",
   "ai_ask",
   "ai_cancel",

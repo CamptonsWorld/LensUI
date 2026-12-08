@@ -445,11 +445,33 @@
 }
 
 .tux-look-finish {
+  /* One line, whatever the look offers (wallpaper, dock, finish, a status): wrapped, it took one
+     to three lines, so the Current theme card changed height from look to look and the page
+     jumped on a switch (tools/robust/theme-switch.mjs --full). A long row scrolls sideways. */
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 6px;
   margin-top: 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  white-space: nowrap;
+  /* The info column lines its children up at the start, so the row would be as wide as its
+     buttons and run past the card: it takes the column's width instead, and its far end fades. */
+  align-self: stretch;
+  min-width: 0;
+  max-width: 100%;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 20px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 20px), transparent);
+}
+
+.tux-look-finish::-webkit-scrollbar {
+  display: none;
+}
+
+.tux-look-finish > * {
+  flex: none;
 }
 
 .tux-look-finish [role="status"] {

@@ -13,6 +13,7 @@ export const FEATURES = [
     title: "Lens Magic",
     lede: "A little magic across your desktop. Any model. Your PC. No telemetry, ever.",
     status: "built",
+    readme: false, // 2026-12-07 Campton: off the README, kept on the website
     clips: ["ai-dock", "approvals"],
     bullets: [
       "Helpful everywhere: the Magic orb on the Top Bar, Lens Command, the Magic menu on right-click, Magic snip in Lens Browser and asking from the dock.",
@@ -26,13 +27,15 @@ export const FEATURES = [
   {
     id: "dock",
     title: "Dock",
-    lede: "Six dock styles with the same physics, and search that opens inside the dock.",
+    lede: "Eight Dock styles, 24 finishes and five rims, all with the same physics, plus search inside the Dock.",
     status: "built",
-    clips: ["dock-magnify", "dock-styles", "dock-search"],
+    clips: ["dock-tour", "dock-magnify", "dock-styles", "dock-search"],
     bullets: [
-      "Floating, Slim, Taskbar (a Windows 11-style bar), Studio, Minimal and Split, on any screen edge.",
+      "Floating, Slim, Taskbar (a Windows 11-style bar), Studio, Minimal, Split, Islands and Unified, on any screen edge.",
+      "24 finishes in four families (everyday, glass, bold and materials), from flat Matte, the default, to frosted glass, brushed metal and oak. Any finish works with any style, and a rim (Chamfer, Pillow, Trench, Groove or Razor) goes over any finish.",
+      "Four quick looks to start from (Lens, Glass, Taskbar and Minimal), then app names, icon size, spacing and how running apps are marked.",
       "Optional macOS-style magnification, bounce or jelly launch animations, app labels and a minimise pulse.",
-      "Search spreads out of the magnifier inside the dock, and your icons stay visible.",
+      "Search spreads out of the magnifier inside the Dock, and your icons stay visible.",
     ],
     docs: ["docs/DOCK_STYLES.md"],
     lesson: "make-it-yours",
@@ -54,6 +57,7 @@ export const FEATURES = [
   {
     id: "windows",
     title: "Windows",
+    readme: false, // 2026-12-07 Campton: off the README, kept on the website
     lede: "Window frames, focus dimming, hot corners and Alt+drag, all off until you turn them on.",
     status: "built",
     clips: ["focus-borders"],
@@ -84,7 +88,7 @@ export const FEATURES = [
     title: "Pointer suite",
     lede: "Six pointer families drawn in your accent colour, every Windows mouse setting, and pointer effects.",
     status: "built",
-    clips: ["cursor-effects"],
+    clips: ["pointer-tour", "cursor-effects"],
     bullets: [
       "Obsidian, Accent, Glass, Minimal dot, Outline and Retro pixel, sharp from 32 to 128 px.",
       "Click ripples, glow and comet trails, a spotlight, shake to find and an on-screen shortcut display.",
@@ -127,6 +131,7 @@ export const FEATURES = [
     lede: "Your whole PC on your phone: the desktop live, a chat with Lens, and your agents. Scan a QR code, no app to install.",
     status: "built",
     clips: [],
+    still: ["showcase/mobile.webp", "Lens Mobile on a phone: your desktop live with your open windows, Lens and Claude waiting for your OK, your Dock's apps, and the trackpad remote"],
     bullets: [
       "Your desktop, live. Turn the phone sideways and it fills the screen: tap to click, drag windows, pinch to zoom, type into anything.",
       "Message Lens from the sofa, and allow, turn down or stop what Lens, Claude or TribeCode wants to do.",
@@ -141,11 +146,15 @@ export const FEATURES = [
   {
     id: "browser",
     title: "Lens Browser",
-    lede: "A light, calm browser with spaces, vertical tabs and Lens on every page.",
+    lede: "A light, calm browser you can shape into any layout, with Lens on every page.",
     status: "built",
-    clips: ["browser-agent", "youtube-transcript"],
+    clips: ["browser-tour", "browser-looks", "browser-agent", "youtube-transcript"],
+    readmeClips: 2,
     bullets: [
-      "Spaces with their own profiles, vertical tabs that sleep when idle, reader view and picture-in-picture.",
+      "Six layouts in one click (Lens, Tabs on top, Side tabs, Sidebar, Compact and Icon rail), then every key, pane and frame under your control in Make it yours.",
+      "Twelve themes, colours you pick, and new-tab backdrops, three of them slowly moving. The new tab holds a clock, a note and your sites, in the order you like. Share a look as a .lenstheme file.",
+      "Built in: command palette, split view, reader, find, QR codes, read aloud and a blocker. Its core is Rust and it runs inside Lens, on the web engine Windows already has, so there's no second browser to download.",
+      "Spaces with their own profiles, vertical tabs that sleep when idle, and picture-in-picture.",
       "YouTube transcripts with timestamps you can click, summarise or add to the Shelf.",
       "Submit, book, send and delete always ask first. Passwords, card numbers and CAPTCHAs are never touched, and paying is blocked unless you allow it for one task.",
     ],

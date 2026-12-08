@@ -3,6 +3,7 @@
 //! `presencebar` banner for outside drivers, capture exclusion, environment checks (fullscreen,
 //! lock screen / secure desktop, reduced motion), the orb hit-test poller and the pause hotkey.
 
+use crate::app::fastwin::FastWin as _;
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
@@ -103,7 +104,7 @@ pub fn env() -> Env {
 // ------------------------------------------------------------------------------------- windows
 
 fn hwnd_of(w: &tauri::WebviewWindow) -> Option<HWND> {
-    w.hwnd().ok().map(|h| HWND(h.0 as *mut c_void))
+    w.fast_hwnd().ok().map(|h| HWND(h.0 as *mut c_void))
 }
 
 /// Click-through-ready, never activated, excluded from screen capture (Windows 10 2004+).
@@ -280,8 +281,8 @@ pub fn foreground_rect() -> Option<PRect> {
 pub fn anchor_rect(app: &AppHandle) -> Option<PRect> {
     for label in ["settings", "dock"] {
         if let Some(w) = app.get_webview_window(label) {
-            if w.is_visible().unwrap_or(false) {
-                if let (Ok(p), Ok(s)) = (w.outer_position(), w.outer_size()) {
+            if w.fast_is_visible().unwrap_or(false) {
+                if let (Ok(p), Ok(s)) = (w.fast_outer_position(), w.fast_outer_size()) {
                     let (bw, bh) = (s.width as i32, s.height as i32);
                     // Aim at the top-left area of Settings (where the page header and sidebar sit) or
                     // the dock's centre.

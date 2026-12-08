@@ -8,6 +8,8 @@
 //   order: 1
 //   requires: config.voice exists        (optional condition; lesson greyed out when false)
 //   requiresNote: Voice arrives in a later build.
+//   tour: dashboard                      (optional: play it as a spotlight tour in this surface;
+//                                         every step then needs an anchor)
 //   ---
 //
 //   ## Step title
@@ -57,6 +59,8 @@ export function parseLesson(text, source = "lesson") {
     if (step.show) step.target = parseTarget(step.show, `${source} step ${i + 1}`);
     return step;
   });
+  if (meta.tour && !/^[a-z]+$/.test(meta.tour)) throw new Error(`${source}: tour must name a surface, e.g. "dashboard"`);
+  if (meta.tour) for (const st of steps) if (!st.anchor) throw new Error(`${source} step ${st.n}: a tour step needs an anchor`);
   return {
     id: meta.id,
     title: meta.title,
@@ -65,6 +69,7 @@ export function parseLesson(text, source = "lesson") {
     order: Number(meta.order) || 99,
     requires: meta.requires || null,
     requiresNote: meta.requiresNote || null,
+    tour: meta.tour || null,
     steps,
     source,
   };
@@ -73,7 +78,7 @@ export function parseLesson(text, source = "lesson") {
 /** "settings:theme:Mouse pointer" → {surface:"settings", tab:"theme", label:"Mouse pointer"} */
 export function parseTarget(spec, where = "target") {
   const [surface, tab, ...label] = spec.split(":");
-  const allowed = ["settings", "command", "mini", "dock", "topbar", "palette", "browser", "guide", "doc"];
+  const allowed = ["settings", "command", "mini", "dock", "topbar", "palette", "browser", "guide", "doc", "dashboard"];
   if (!allowed.includes(surface)) throw new Error(`${where}: unknown surface "${surface}"`);
   const t = { surface };
   if (surface === "doc") {

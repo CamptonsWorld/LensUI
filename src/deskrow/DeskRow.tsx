@@ -103,9 +103,13 @@ export const DeskRow: React.FC<DeskRowProps> = ({ api = deskRowApi, initial }) =
     return () => window.removeEventListener("resize", on);
   }, []);
 
+  const lastListRef = useRef<DItem[] | null>(null);
   const refresh = useCallback(() => {
     if (initial) return;
     api.items().then((list) => {
+      // The same array back means nothing changed: no re-render, no pin clean-up pass.
+      if (list === lastListRef.current) return;
+      lastListRef.current = list;
       setItems(list);
       setFetched((n) => n + 1);
     }).catch(quiet); // the next pass tries again

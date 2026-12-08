@@ -197,6 +197,7 @@ Lens aims to be the most approachable desktop and browser there is, and the Guid
 - **Short numbered steps** only when there are more than two; never more than five. Longer than that means the feature needs simplifying, so say so in the PR.
 - **Never make the person feel slow.** No "simply", no "as mentioned".
 - **When Lens can't do it, say so and give the next best thing.** "Lens can't change that one. Windows keeps it in Settings › Personalisation. Open it?"
+- **Tours** (a lesson with `tour:`) have 3 to 6 steps; each title six words or fewer, each text one or two short sentences about what the lit area gives you. Buttons are always **Skip tour · Back · Next**, and **Done** on the last step. Tours never start by themselves; offer one once, with a Hint.
 - The Guide is part of Lens Magic but works without a model for anything in the docs (the offline index), so its copy never assumes an AI is on.
 
 ---
