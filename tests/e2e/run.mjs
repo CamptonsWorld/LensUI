@@ -180,6 +180,10 @@ const SCENARIOS = [
     async run(s) {
       const dock = await waitForSurface(s, "dock", 40000);
       await shot(dock, "startup-dock");
+      // A fresh Lens keeps the Windows taskbar (docs/SAFETY_STANDARDS.md S4). These scenarios cover
+      // Lens as the whole desktop, so hide it the way a person does in setup or Settings.
+      await updateConfig(dock, (c) => { c.func.hideNativeTaskbar = true; });
+      await sleep(1500);
       const cfg = await invoke(dock, "get_config");
       if (cfg.topBar?.enabled !== false) await shot(await waitForSurface(s, "topbar"), "startup-topbar");
     },
