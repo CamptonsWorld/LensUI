@@ -1,7 +1,7 @@
 // Lens Browser › AI: "Use your AI" and "Let your AI apps use Lens Browser" (src/browser/hookups.ts).
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { ENGINES, copySteps, desktopStep, engineRequest, isEngine, magicPatch, patchNote, rowState } from "../browser/hookups";
+import { CHAT_MAX_TOKENS, ENGINES, copySteps, desktopStep, engineRequest, isEngine, isHandoff, magicPatch, patchNote, rowState } from "../browser/hookups";
 
 const status = (o: { installed?: boolean; connected?: boolean; current?: boolean; on?: boolean; seen?: boolean }) => ({
   serverOn: o.on ?? true,
@@ -12,8 +12,8 @@ const status = (o: { installed?: boolean; connected?: boolean; current?: boolean
 }) as any;
 
 describe("Use your AI", () => {
-  test("Lens, Claude, ChatGPT and Gemini first, then OpenRouter, Groq and Mistral under More", () => {
-    expect(ENGINES.map((e) => e.name)).toEqual(["Lens", "Claude", "ChatGPT", "Gemini", "OpenRouter", "Groq", "Mistral"]);
+  test("Lens, Claude, Claude Code, ChatGPT and Gemini first, then OpenRouter, Groq and Mistral under More", () => {
+    expect(ENGINES.map((e) => e.name)).toEqual(["Lens", "Claude", "Claude Code", "ChatGPT", "Gemini", "OpenRouter", "Groq", "Mistral"]);
     expect(ENGINES.filter((e) => e.more).map((e) => e.id)).toEqual(["openrouter", "groq", "mistral"]);
     expect(engineRequest("groq")).toEqual({ provider: "cloud", cloud_preset: "groq" });
   });
@@ -38,8 +38,29 @@ describe("Use your AI", () => {
     expect(patchNote(null)).toBe("");
   });
 
+  test("Claude Code opens typed asks there, and says the answer stays there", () => {
+    expect(engineRequest("claude-code", true)).toEqual({ provider: "claude", claude_via: "code", handoff: true });
+    // Asks Lens writes itself (page tasks, tab sorting) need an answer here, so they never hand off.
+    expect(engineRequest("claude-code")).toEqual({ provider: "claude", claude_via: "code" });
+    expect(engineRequest("claude", true)).toEqual({ provider: "claude", claude_via: "key" });
+    expect(isHandoff("claude-code") && !isHandoff("claude") && !isHandoff("")).toBe(true);
+    const code = ENGINES.find((e) => e.id === "claude-code")!;
+    expect(code.sub).toContain("The answer stays in Claude Code.");
+    expect(code.key).toBeUndefined();
+    expect(rowState(code, "", {}, false)).toBe("ready");
+    // Lens sends nothing itself, so Local only can stay.
+    expect(magicPatch("claude-code", { enabled: true, privacy: "local_only" })).toBeNull();
+    expect(magicPatch("claude-code", { enabled: false, privacy: "local_only" })).toEqual({ enabled: true });
+  });
+
+  test("the browser chat asks for room for code", () => {
+    expect(CHAT_MAX_TOKENS).toBe(8192);
+    const src = readFileSync("src/browser/AgentPanel.tsx", "utf8");
+    expect(src.match(/max_tokens: CHAT_MAX_TOKENS/g)?.length).toBe(2);
+  });
+
   test("rows say what they need", () => {
-    const [lens, claude, , gemini] = ENGINES;
+    const [lens, claude, , , gemini] = ENGINES;
     expect(rowState(claude, "claude", {}, false)).toBe("in-use");
     expect(rowState(claude, "", {}, false)).toBe("needs-key");
     expect(rowState(gemini, "", { gemini: true }, false)).toBe("ready");

@@ -9,7 +9,7 @@ import { useAiRequest } from "../ai/client";
 import type { AiToolStep } from "../ai/contract";
 import { ProposalApproval } from "../approval/LocalApproval";
 import { MarkdownLite } from "../ai/MarkdownLite";
-import { engineRequest } from "./hookups";
+import { CHAT_MAX_TOKENS, engineRequest, isHandoff } from "./hookups";
 import { shelfAdd } from "../shelf/contract";
 import { agentAct, agentDescribe, DEFAULT_CAPS, focusPage, historySearch, pageRead, saveTexts, tabActivate, type Capabilities, type Folder, type HistoryEntry, type PageSnapshot, type Tab } from "./api";
 import { codeFile, stemOf, tabsMarkdown } from "./ask/export";
@@ -330,12 +330,23 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
   };
 
   /** Answers a question (or a skill, or an ask with `@` tabs) with the conversation so far. */
-  const answer = async (shown: string, ask: string, tabRefs: Extract<MentionRef, { kind: "tab" }>[], history: boolean, files: Extract<MentionRef, { kind: "file" }>[] = []) => {
+  const answer = async (shown: string, ask: string, tabRefs: Extract<MentionRef, { kind: "tab" }>[], history: boolean, files: Extract<MentionRef, { kind: "file" }>[] = [], page?: Tab) => {
     const before = conversation(items);
     mode.current = "quick";
     setRunning(true);
     setPlan(null);
     push({ kind: "user", key: key(), text: shown, at: Date.now() });
+    if (isHandoff(engineRef.current)) {
+      // Claude Code: the ask opens there with the open page's title and address, and Claude Code
+      // reads the page itself through Lens. Its answer stays in Claude Code.
+      await ai.ask({
+        prompt: ask,
+        context: { url: page?.url || undefined, window_title: page?.title || undefined },
+        allow_tools: false,
+        ...engineRequest(engineRef.current, true),
+      });
+      return;
+    }
     let pageText = "";
     let url: string | undefined;
     // Tabs and files share the one page budget.
@@ -356,6 +367,7 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
       // Lens's actions on this PC (apps, windows, sound, settings…) under Lens Magic's own rules:
       // anything that changes more waits for your OK, and steps planned after reading a page wait too.
       allow_tools: true,
+      max_tokens: CHAT_MAX_TOKENS,
       ...engineRequest(engineRef.current),
     });
   };
@@ -429,13 +441,14 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
           return "English";
         }
       })();
-      void answer(shown, skillPrompt(sk.skill, sk.rest, lang), tabRefs, history, files);
+      void answer(shown, skillPrompt(sk.skill, sk.rest, lang), tabRefs, history, files, active);
       return;
     }
-    // A task goes to the page agent when the open page is in the ask and nothing else is.
+    // A task goes to the page agent when the open page is in the ask and nothing else is. With
+    // Claude Code picked, every ask opens there instead.
     const pageOnly = s.page && !!active && !s.refs.length;
-    if (pageOnly && !isQuestion(text)) return startGoal(text);
-    void answer(shown, text, tabRefs, history, files);
+    if (pageOnly && !isQuestion(text) && !isHandoff(engineRef.current)) return startGoal(text);
+    void answer(shown, text, tabRefs, history, files, active);
   };
 
   // A message sent while an answer was coming goes next, once it's done.
@@ -464,7 +477,7 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
         }
       }
       const kept = notesPreamble(notesRef.current);
-      await ai.ask({ prompt: kept ? `${kept}\n\n${quick.prompt}` : quick.prompt, context: { selection: quick.selection || undefined, url: quick.url, page_text: page || undefined }, allow_tools: false, ...engineRequest(engineRef.current) });
+      await ai.ask({ prompt: kept ? `${kept}\n\n${quick.prompt}` : quick.prompt, context: { selection: quick.selection || undefined, url: quick.url, page_text: page || undefined }, allow_tools: false, max_tokens: CHAT_MAX_TOKENS, ...engineRequest(engineRef.current) });
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quick]);

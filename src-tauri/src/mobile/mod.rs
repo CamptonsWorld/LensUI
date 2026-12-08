@@ -892,7 +892,7 @@ pub fn ask_prompt(s: &str, ctx: &str) -> String {
 
 #[cfg(not(test))]
 fn ask(app: &AppHandle, serial: u64, a: &str, s: &str, ctx: &str, tx: &mpsc::Sender<String>) {
-    let req = crate::ai::AiRequest { prompt: ask_prompt(s, ctx), context: Default::default(), provider: None, allow_tools: true, handoff: false, cloud_preset: None, model: None, claude_via: None };
+    let req = crate::ai::AiRequest { prompt: ask_prompt(s, ctx), context: Default::default(), provider: None, allow_tools: true, handoff: false, cloud_preset: None, model: None, claude_via: None, max_tokens: None };
     // Held while asking, so the first words of the answer can't arrive before Lens knows whose it is.
     let mut asks = ASKS.lock().unwrap_or_else(|e| e.into_inner());
     match crate::commands::ai::ai_ask(app.clone(), req) {

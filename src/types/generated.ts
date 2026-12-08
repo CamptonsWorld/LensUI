@@ -186,6 +186,11 @@ export interface AiRequest {
    * the page instead of opening the Claude app. Anything else is ignored.
    */
   claude_via?: string | null;
+  /**
+   * Room for a longer answer on this ask: at least this many tokens (64 to 16,000), never
+   * fewer than the saved setting. Lens Browser's chat asks for 8,192 so code isn't cut off.
+   */
+  max_tokens?: number | null;
 }
 
 /** Rust: `ai::AiStatus` */
@@ -6945,7 +6950,7 @@ export interface LensCommands {
   desktop_widgets_save: { args: { key: string; items: DeskItem[] }; returns: DeskItem[] };
   desktop_widgets_state: { args: Record<string, never>; returns: DeskState };
   desktop_widgets_status: { args: Record<string, never>; returns: HostStatus };
-  detect_local_ai_stack_cmd: { args: Record<string, never>; returns: LocalAiStackStatus };
+  detect_local_ai_stack_cmd: { args: { tribecodeUrl: string | null }; returns: LocalAiStackStatus };
   disable_shell_mode_cmd: { args: Record<string, never>; returns: ShellModeStatus };
   dismiss_notification_cmd: { args: { id: string }; returns: null };
   dismiss_playground_idle_cmd: { args: Record<string, never>; returns: null };

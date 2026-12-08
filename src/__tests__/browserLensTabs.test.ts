@@ -83,4 +83,8 @@ describe("brain", () => {
     expect(brainOf(st("ollama", [prov({})]), "groq", { groq: true })).toMatchObject({ ready: false, why: "local-only", engine: "groq" });
     expect(brainOf(st("ollama", [prov({})]), "local", {})).toMatchObject({ ready: true, local: true });
   });
+  test("Claude Code is ready under Local only: Lens only opens it with the question typed", () => {
+    expect(brainOf(st("ollama", [prov({})]), "claude-code", {})).toEqual({ ready: true, name: "Claude Code", local: false, handoff: true });
+    expect(brainOf(st("off", [prov({})]), "claude-code", {})).toMatchObject({ ready: false, why: "magic-off" });
+  });
 });

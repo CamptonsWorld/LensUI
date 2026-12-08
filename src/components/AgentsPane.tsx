@@ -34,6 +34,9 @@ import {
   parseNaturalLanguageActions,
 } from "../utils/nlActionRouter";
 import { oops } from "../ui/oops";
+import { useAiRequest } from "../ai/client";
+import { ProposalApproval } from "../approval/LocalApproval";
+import { integrationNote, loadTribeUrl, saveTribeUrl, tribePort } from "./agentsPaneModel";
 
 interface AgentsPaneProps {
   config: LensConfig;
@@ -135,7 +138,10 @@ export const AgentsPane: React.FC<AgentsPaneProps> = ({ config, onUpdateConfig }
   const [ollamaModels, setOllamaModels] = useState<string[]>([]);
   const [selectedLocalModel, setSelectedLocalModel] = useState("llama3.2");
   const [localModelStatus, setLocalModelStatus] = useState<string | null>(null);
-  const [tribeUrlInput, setTribeUrlInput] = useState("http://localhost:4848");
+  // TribeCode's address (Settings › AI): http on this PC only, http://localhost:4848 unless changed.
+  const [tribeUrl, setTribeUrl] = useState(() => loadTribeUrl());
+  const [tribeUrlInput, setTribeUrlInput] = useState(tribeUrl);
+  const [tribeUrlError, setTribeUrlError] = useState<string | null>(null);
 
   // Watch-Me-Once Recorder + DPO Dataset + Smart Window Tiler state
   const [trainingStats, setTrainingStats] = useState<TrainingStats>({
@@ -171,12 +177,28 @@ export const AgentsPane: React.FC<AgentsPaneProps> = ({ config, onUpdateConfig }
     {
       id: "welcome",
       role: "assistant",
-      text: "Ready. Ask me to adjust Lens (e.g. \"sharper corners\", \"85% opacity\", \"midnight theme\", \"red yellow green buttons\", \"hide taskbar\", \"test notification\") or enable Ollama / custom MCP agents in Integrations.",
+      text: "Ask Lens anything, or change Lens in a few words: \"sharper corners\", \"85% opacity\", \"midnight theme\", \"hide taskbar\". Questions go to the AI picked in Settings › Lens Magic.",
       time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
     },
   ]);
   const [chatInput, setChatInput] = useState("");
   const [sending, setSending] = useState(false);
+  // The chat's Lens Magic ask: its answer is added to the thread when it finishes.
+  const ai = useAiRequest();
+  const magicAskAt = useRef<string | null>(null);
+  useEffect(() => {
+    const time = magicAskAt.current;
+    if (!time || !["done", "error", "cancelled"].includes(ai.status)) return;
+    magicAskAt.current = null;
+    const text =
+      ai.status === "done"
+        ? ai.text.trim() || "Done."
+        : ai.status === "cancelled"
+          ? "Stopped."
+          : ai.error || "Lens couldn't answer that.";
+    setMessages((prev) => [...prev, { id: `a-${Date.now()}`, role: "assistant", text, time }]);
+    setSending(false);
+  }, [ai.status, ai.text, ai.error]);
   const chatEndRef = useRef<HTMLDivElement>(null);
 
   const refreshTrainingStats = () => {
@@ -185,8 +207,8 @@ export const AgentsPane: React.FC<AgentsPaneProps> = ({ config, onUpdateConfig }
       .catch(() => {});
   };
 
-  const refreshAiStack = () => {
-    invoke<LocalAiStackStatus>("detect_local_ai_stack_cmd")
+  const refreshAiStack = (url = tribeUrl) => {
+    invoke<LocalAiStackStatus>("detect_local_ai_stack_cmd", { tribecodeUrl: url })
       .then((st) => {
         setAiStack(st);
         if (st.ollamaRunning) {
@@ -227,7 +249,7 @@ export const AgentsPane: React.FC<AgentsPaneProps> = ({ config, onUpdateConfig }
           },
         ];
     persistIntegrations(next);
-    setLocalModelStatus(`Active local model set to ${modelName} (${endpoint})`);
+    setLocalModelStatus(`Saved ${modelName}. The chat here uses the model picked in Settings › Lens Magic.`);
   };
 
   const quickImportClaudeMcp = async () => {
@@ -607,6 +629,7 @@ export const AgentsPane: React.FC<AgentsPaneProps> = ({ config, onUpdateConfig }
   const handleSend = async () => {
     const text = chatInput.trim();
     if (!text || sending) return;
+    let waiting = false;
     setChatInput("");
 
     const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -636,56 +659,23 @@ export const AgentsPane: React.FC<AgentsPaneProps> = ({ config, onUpdateConfig }
         return;
       }
 
-      // 2. If user enabled Local Ollama, forward with AGENTS.md system prompt!
-      const ollama = integrations.find((i) => i.kind === "ollama" && i.enabled);
-      if (ollama) {
-        const res = await fetch(ollama.endpoint, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            model: ollama.model || "llama3.2",
-            stream: false,
-            messages: [
-              {
-                role: "system",
-                content: `You are an assistant integrated into Lens on Windows. Follow these safety rules strictly:\n${agentsMd}`,
-              },
-              { role: "user", content: text },
-            ],
-          }),
-        });
-        if (res.ok) {
-          const data = await res.json();
-          const reply = data?.message?.content || "No response returned from Ollama.";
-          setMessages((prev) => [
-            ...prev,
-            { id: `a-${Date.now()}`, role: "assistant", text: reply, time },
-          ]);
-          return;
-        }
-      }
-
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `a-${Date.now()}`,
-          role: "assistant",
-          text: "No live LLM endpoint is enabled yet. Try a Lens command (e.g. \"85% opacity\", \"sharp corners\", \"midnight theme\", \"test notification\") or enable Local Ollama / add an MCP server in Integrations.",
-          time,
-        },
-      ]);
+      // 3. Anything else goes to Lens Magic: the AI picked in Settings › Lens Magic, under its
+      // privacy setting, usage log, safety checks and approval cards. The answer lands below.
+      magicAskAt.current = time;
+      waiting = true;
+      void ai.ask({ prompt: text, context: {}, allow_tools: true, handoff: true, max_tokens: 4096 });
     } catch (err) {
       setMessages((prev) => [
         ...prev,
         {
           id: `a-${Date.now()}`,
           role: "assistant",
-          text: `Could not reach configured agent endpoint: ${String(err)}`,
+          text: `Lens couldn't do that: ${String(err)}`,
           time,
         },
       ]);
     } finally {
-      setSending(false);
+      if (!waiting) setSending(false);
     }
   };
 
@@ -739,7 +729,7 @@ export const AgentsPane: React.FC<AgentsPaneProps> = ({ config, onUpdateConfig }
                       color: aiStack?.tribecodeRunning ? "#34D399" : "var(--lens-fg-secondary)",
                     }}
                   >
-                    {aiStack?.tribecodeRunning ? "● Live on :4848" : "○ Offline"}
+                    {aiStack?.tribecodeRunning ? `● Live on :${tribePort(tribeUrl)}` : "○ Offline"}
                   </span>
                 </div>
                 <div className="cc-desc">
@@ -757,7 +747,7 @@ export const AgentsPane: React.FC<AgentsPaneProps> = ({ config, onUpdateConfig }
                       window.setTimeout(refreshAiStack, 2500);
                     }}
                   >
-                    Start :4848
+                    Start TribeCode
                   </button>
                 )}
                 {aiStack?.tribecodeBat && (
@@ -777,7 +767,7 @@ export const AgentsPane: React.FC<AgentsPaneProps> = ({ config, onUpdateConfig }
                   type="button"
                   className="cc-chip"
                   style={{ padding: "5px 8px" }}
-                  onClick={refreshAiStack}
+                  onClick={() => refreshAiStack()}
                 >
                   <RefreshCw size={12} />
                 </button>
@@ -796,7 +786,7 @@ export const AgentsPane: React.FC<AgentsPaneProps> = ({ config, onUpdateConfig }
                 }}
               >
                 <iframe
-                  src={tribeUrlInput}
+                  src={tribeUrl}
                   title="TribeCode Agent Area"
                   style={{ width: "100%", height: "100%", border: "none" }}
                 />
@@ -837,26 +827,50 @@ export const AgentsPane: React.FC<AgentsPaneProps> = ({ config, onUpdateConfig }
                     </div>
                   ))}
                 </div>
-                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <input
-                    className="cc-input"
-                    style={{ flex: 1, fontSize: 11.5, padding: "5px 9px" }}
-                    value={tribeUrlInput}
-                    onChange={(e) => setTribeUrlInput(e.target.value)}
-                    placeholder="http://localhost:4848"
-                  />
-                  <button
-                    type="button"
-                    className="cc-chip"
-                    style={{ padding: "5px 10px", fontSize: 11.5, display: "inline-flex", alignItems: "center", gap: 5 }}
-                    onClick={() => invoke("launch_app_cmd", { path: tribeUrlInput }).catch(oops("open that"))}
-                  >
-                    <ExternalLink size={12} />
-                    <span>Open URL</span>
-                  </button>
-                </div>
               </div>
             )}
+
+            {/* Where TribeCode runs, and a full tab for it in Lens Browser. */}
+            <form
+              className="cc-agents-tribe"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const saved = saveTribeUrl(tribeUrlInput);
+                if (!saved) {
+                  setTribeUrlError("Use an address on this PC, like http://localhost:4848.");
+                  return;
+                }
+                setTribeUrlError(null);
+                setTribeUrl(saved);
+                setTribeUrlInput(saved);
+                refreshAiStack(saved);
+              }}
+            >
+              <input
+                className="cc-input"
+                aria-label="TribeCode address"
+                value={tribeUrlInput}
+                onChange={(e) => setTribeUrlInput(e.target.value)}
+                placeholder="http://localhost:4848"
+                spellCheck={false}
+              />
+              {tribeUrlInput.trim() !== tribeUrl ? (
+                <button type="submit" className="cc-chip">
+                  Save
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="cc-btn"
+                onClick={() => void invoke("browser_open", { url: tribeUrl }).catch(oops("open TribeCode in Lens Browser"))}
+              >
+                <ExternalLink size={12} />
+                <span>Open in Lens Browser</span>
+              </button>
+            </form>
+            {tribeUrlError ? (
+              <div role="alert" className="cc-agents-error">{tribeUrlError}</div>
+            ) : null}
           </div>
 
           {/* 2. Bottom 2-Column Split: Local Model Hub + Easy Claude Access */}
@@ -1280,7 +1294,10 @@ export const AgentsPane: React.FC<AgentsPaneProps> = ({ config, onUpdateConfig }
               paddingRight: 4,
             }}
           >
-            {messages.map((m) => (
+            {(sending && magicAskAt.current
+              ? [...messages, { id: "live", role: "assistant" as const, text: ai.text || "Lens is on it…", time: magicAskAt.current }]
+              : messages
+            ).map((m) => (
               <div
                 key={m.id}
                 style={{
@@ -1309,6 +1326,13 @@ export const AgentsPane: React.FC<AgentsPaneProps> = ({ config, onUpdateConfig }
                 </div>
               </div>
             ))}
+            {sending && magicAskAt.current
+              ? ai.steps
+                  .filter((st) => st.state === "awaiting")
+                  .map((st) => (
+                    <ProposalApproval key={st.call_id} proposal={st} onDecide={(ok) => ai.confirm(st.call_id, ok)} />
+                  ))
+              : null}
             <div ref={chatEndRef} />
           </div>
 
@@ -1321,7 +1345,7 @@ export const AgentsPane: React.FC<AgentsPaneProps> = ({ config, onUpdateConfig }
               onKeyDown={(e) => {
                 if (e.key === "Enter") handleSend();
               }}
-              placeholder="Ask your agent or run a live Lens rewrite (e.g. '85% opacity', 'sharp corners')..."
+              placeholder="Ask Lens, or try 85% opacity"
             />
             <button
               type="button"
@@ -1343,9 +1367,9 @@ export const AgentsPane: React.FC<AgentsPaneProps> = ({ config, onUpdateConfig }
           <div className="cc-card" style={{ gap: 10 }}>
             <div className="cc-row">
               <div>
-                <div className="cc-label">Connected agents &amp; MCP servers</div>
+                <div className="cc-label">Saved agents &amp; MCP servers</div>
                 <div className="cc-desc">
-                  Manage local LLMs, Claude Desktop MCP servers, or custom stdio/HTTP tools.
+                  Keep a list of MCP servers and AI tools here. Lens can't connect to MCP servers or cloud APIs from this list yet.
                 </div>
               </div>
               <button
@@ -1408,6 +1432,9 @@ export const AgentsPane: React.FC<AgentsPaneProps> = ({ config, onUpdateConfig }
                       {item.endpoint}
                       {item.model ? ` · ${item.model}` : ""}
                     </div>
+                    {integrationNote(item.kind) ? (
+                      <div className="cc-agents-note">{integrationNote(item.kind)}</div>
+                    ) : null}
                   </div>
 
                   <div style={{ display: "flex", alignItems: "center", gap: 6 }}>

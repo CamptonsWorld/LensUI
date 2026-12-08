@@ -278,7 +278,7 @@ export function ChatPage(p: Props) {
               <span className="lb-cp-title">{title}</span>
               <button data-weight="light" className={`lb-cp-brain${brain.ready ? "" : " is-off"}`} onClick={() => (brain.ready ? p.onAiSettings() : setSlides("connect"))}>
                 <span className="lb-cp-brain-dot" aria-hidden />
-                {brain.ready ? `${brain.name}${brain.local ? " · on this PC" : ""}` : "Connect an AI"}
+                {brain.ready ? `${brain.name}${brain.local ? " · on this PC" : brain.handoff ? " · answers there" : ""}` : "Connect an AI"}
               </button>
             </header>
             <div className="lb-cp-col">{p.children}</div>

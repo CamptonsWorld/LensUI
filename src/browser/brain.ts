@@ -7,7 +7,7 @@ import type { KeyedProvider } from "../ai/client";
 import { engineOf, isEngine, type EngineId } from "./hookups";
 
 export type Brain =
-  | { ready: true; name: string; local: boolean }
+  | { ready: true; name: string; local: boolean; handoff?: boolean }
   | { ready: false; why: "unknown" | "magic-off" | "local-only" | "no-model" | "needs-key" | "offline-only"; engine?: EngineId };
 
 /** `keys`: which keyed engines have a key saved (claude, openai, gemini). Null status = not known yet. */
@@ -21,6 +21,8 @@ export function brainOf(st: AiStatus | null | undefined, engine: string | undefi
     if (e.provider === "local" && !localUp) return { ready: false, why: "no-model", engine: e.id };
     // The ask goes through Lens Magic: off, or Local only for a cloud AI, and it's refused.
     if (st.active === "off") return { ready: false, why: "magic-off", engine: e.id };
+    // Claude Code: Lens only opens it with the question typed, so Local only doesn't block it.
+    if (e.handoff) return { ready: true, name: e.name, local: false, handoff: true };
     if (e.provider !== "local" && st.privacy === "local_only") return { ready: false, why: "local-only", engine: e.id };
     return { ready: true, name: e.name, local: e.provider === "local" };
   }

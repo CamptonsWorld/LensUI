@@ -15,9 +15,32 @@ pub(crate) struct LocalAiStackStatus {
     ollama_running: bool,
 }
 
+/// TribeCode's address when the person hasn't set one (Settings › AI).
+const TRIBECODE_DEFAULT_URL: &str = "http://localhost:4848";
+
+/// The port of a TribeCode address on this PC (`http://localhost:…` or `http://127.0.0.1:…`), or
+/// None for anything else, so Lens never probes another computer.
+pub(crate) fn tribecode_port(url: &str) -> Option<u16> {
+    let rest = url.trim().strip_prefix("http://")?;
+    let authority = rest.split(['/', '?', '#']).next()?;
+    if authority.contains('@') {
+        return None;
+    }
+    let (host, port) = match authority.rsplit_once(':') {
+        Some((h, p)) => (h, p.parse::<u16>().ok().filter(|p| *p > 0)?),
+        None => (authority, 80),
+    };
+    matches!(host.to_ascii_lowercase().as_str(), "localhost" | "127.0.0.1").then_some(port)
+}
+
 #[tauri::command]
-pub(crate) async fn detect_local_ai_stack_cmd() -> LocalAiStackStatus {
-    tauri::async_runtime::spawn_blocking(|| {
+pub(crate) async fn detect_local_ai_stack_cmd(tribecode_url: Option<String>) -> LocalAiStackStatus {
+    let tribecode_url = tribecode_url
+        .filter(|u| tribecode_port(u).is_some())
+        .unwrap_or_else(|| TRIBECODE_DEFAULT_URL.into());
+    let tribe_port = tribecode_port(&tribecode_url).unwrap_or(4848);
+    let fallback_url = tribecode_url.clone();
+    tauri::async_runtime::spawn_blocking(move || {
         use std::net::{SocketAddr, TcpStream};
         use std::path::PathBuf;
         use std::time::Duration;
@@ -85,8 +108,8 @@ pub(crate) async fn detect_local_ai_stack_cmd() -> LocalAiStackStatus {
         LocalAiStackStatus {
             tribecode_bat,
             tribecode_working_bat,
-            tribecode_url: "http://localhost:4848".into(),
-            tribecode_running: check_port(4848),
+            tribecode_url,
+            tribecode_running: check_port(tribe_port),
             claude_desktop_installed: claude_desktop_exe.is_some() || claude_mcp_config_exists,
             claude_desktop_exe,
             claude_mcp_config_exists,
@@ -97,7 +120,7 @@ pub(crate) async fn detect_local_ai_stack_cmd() -> LocalAiStackStatus {
     .unwrap_or(LocalAiStackStatus {
         tribecode_bat: None,
         tribecode_working_bat: None,
-        tribecode_url: "http://localhost:4848".into(),
+        tribecode_url: fallback_url,
         tribecode_running: false,
         claude_desktop_installed: false,
         claude_desktop_exe: None,
@@ -238,4 +261,21 @@ pub(crate) fn sync_mcp_server(app: &AppHandle, enabled: bool) {
         win_mcp::stop_server();
     }
     let _ = app.emit("lens://mcp-changed", ());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::tribecode_port;
+
+    #[test]
+    fn tribecode_lives_on_this_pc_only() {
+        assert_eq!(tribecode_port("http://localhost:4848"), Some(4848));
+        assert_eq!(tribecode_port("http://127.0.0.1:5173/office"), Some(5173));
+        assert_eq!(tribecode_port("http://localhost"), Some(80));
+        assert_eq!(tribecode_port("https://localhost:4848"), None);
+        assert_eq!(tribecode_port("http://example.com:4848"), None);
+        assert_eq!(tribecode_port("http://user@localhost:4848"), None);
+        assert_eq!(tribecode_port("http://localhost:0"), None);
+        assert_eq!(tribecode_port("http://localhost:99999"), None);
+    }
 }

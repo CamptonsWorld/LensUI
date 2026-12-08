@@ -61,17 +61,61 @@ pub fn encode_component(s: &str) -> String {
     out
 }
 
-/// The question as it lands in Claude's composer: the ask, then Lens's hint. Long asks are cut
-/// at a character boundary and say so.
-pub fn compose(prompt: &str) -> String {
-    let p = prompt.trim();
-    let body: String = if p.chars().count() > MAX_PROMPT_CHARS {
-        let cut: String = p.chars().take(MAX_PROMPT_CHARS).collect();
-        format!("{}\n\n[Lens trimmed the rest to fit.]", cut.trim_end())
+/// Cuts `s` to at most `max` characters, at a line break or space near the end when there is one,
+/// and says it was cut.
+fn trim_to(s: &str, max: usize) -> String {
+    if s.chars().count() <= max {
+        return s.to_string();
+    }
+    let cut: String = s.chars().take(max).collect();
+    // Prefer a clean break in the last few hundred characters over a cut mid-word.
+    let floor = cut.char_indices().rev().nth(400).map(|(i, _)| i).unwrap_or(0);
+    let end = cut.rfind('\n').filter(|&i| i > floor).or_else(|| cut.rfind(' ').filter(|&i| i > floor)).unwrap_or(cut.len());
+    format!("{}\n\n[Lens trimmed the rest to fit.]", cut[..end].trim_end())
+}
+
+/// The text of one `<name>…</name>` line in the ask's `<context>` block.
+fn context_tag<'a>(ctx: &'a str, name: &str) -> Option<&'a str> {
+    let open = format!("<{}>", name);
+    let close = format!("</{}>", name);
+    let start = ctx.find(&open)? + open.len();
+    let len = ctx[start..].find(&close)?;
+    Some(ctx[start..start + len].trim()).filter(|v| !v.is_empty())
+}
+
+/// "(The page open in Lens Browser: Title, https://…)" when the ask carried the page's title or
+/// address. Capped, so a long address can't crowd out the question.
+pub fn page_line(title: Option<&str>, url: Option<&str>) -> Option<String> {
+    let cap = |v: &str, n: usize| -> String { v.chars().filter(|c| !c.is_control()).take(n).collect() };
+    let parts: Vec<String> = [title.map(|t| cap(t, 200)), url.map(|u| cap(u, 1000))].into_iter().flatten().collect();
+    if parts.is_empty() {
+        None
     } else {
-        p.to_string()
+        Some(format!("(The page open in Lens Browser: {}.)", parts.join(", ")))
+    }
+}
+
+/// The question as it lands in Claude's composer: the ask (and anything else attached), then
+/// Lens's hint with the page's title and address. The body is capped at `MAX_PROMPT_CHARS`, cut
+/// at a line or word break, and says so.
+pub fn compose(prompt: &str) -> String {
+    let (ask, ctx) = match prompt.find("\n\n<context>\n") {
+        Some(i) => (&prompt[..i], Some(&prompt[i..])),
+        None => (prompt, None),
     };
-    format!("{}\n\n{}", body, LENS_HINT)
+    let mut body = ask.trim().to_string();
+    let mut hint = LENS_HINT.to_string();
+    if let Some(c) = ctx {
+        if let Some(line) = page_line(context_tag(c, "window_title"), context_tag(c, "url")) {
+            hint = format!("{}\n{}", hint, line);
+        }
+        // The title and address go in the hint; anything else attached follows the ask.
+        let rest: Vec<&str> = c.trim().lines().filter(|l| !l.starts_with("<url>") && !l.starts_with("<window_title>")).collect();
+        if rest.len() > 2 {
+            body = format!("{}\n\n{}", body, rest.join("\n"));
+        }
+    }
+    format!("{}\n\n{}", trim_to(&body, MAX_PROMPT_CHARS), hint)
 }
 
 /// The documented deep link that opens `app` with `prompt` typed but not sent.
@@ -245,6 +289,24 @@ mod tests {
         assert!(c.chars().count() < MAX_PROMPT_CHARS + 200);
         assert_eq!(ClaudeApp::from_via("key"), None);
         assert_eq!(ClaudeApp::from_via("app"), Some(ClaudeApp::Desktop));
+    }
+
+    #[test]
+    fn the_open_page_goes_in_the_hint_and_long_asks_cut_cleanly() {
+        let ask = format!("Build me a landing page like this one\n\n<context>\n<window_title>Acme · Home</window_title>\n<url>https://acme.example/</url>\n</context>");
+        let c = compose(&ask);
+        assert!(c.starts_with("Build me a landing page like this one\n\n"));
+        assert!(c.ends_with("(The page open in Lens Browser: Acme · Home, https://acme.example/.)"));
+        assert!(!c.contains("<context>"), "only the title and address were attached, so no block is left");
+
+        let words = "word ".repeat(MAX_PROMPT_CHARS);
+        let c = compose(&format!("{}\n\n<context>\n<url>https://a.example/</url>\n<page_text>{}</page_text>\n</context>", "Fix this", words));
+        let body = c.split("\n\n[Lens trimmed the rest to fit.]").next().unwrap();
+        assert!(body.ends_with("word"), "cut at a word break");
+        assert!(body.chars().count() <= MAX_PROMPT_CHARS);
+        assert!(c.contains("https://a.example/"), "the page's address survives the cut");
+        assert_eq!(page_line(None, None), None);
+        assert_eq!(page_line(None, Some("https://b.example/")).unwrap(), "(The page open in Lens Browser: https://b.example/.)");
     }
 
     #[test]
