@@ -60,6 +60,24 @@ Tests in `frame_guard.rs`:
   don't return;
 - which frame sizes are kept, and which style bits surfaces lose.
 
+## Other apps' windows (second commit)
+
+On 2026-12-08 the frame showed over the Claude app. The window facts read on CAMPTOP: the Lens Dock
+and Top Bar on the main screen still had the caption bits (style 0x14CB0000, the same caption,
+window menu and min/max boxes the frame shows), and the frame carries Lens's orb icon, so it is a
+full-screen Lens window, covered by the guard above. The same read found the Claude window itself
+layered (EXSTYLE 0x00280100: WS_EX_LAYERED on a DirectComposition window, alpha 255, `LWA_ALPHA`,
+no key, exactly what Lens's opacity layer leaves). A layer on a DirectComposition window (Chrome,
+Edge, Electron apps, WinUI and Store apps) stops Windows drawing its frame, which is a second way
+to get the Windows 7 one. `win_dwm_engine` now:
+
+- never layers a DirectComposition window, or a window its app layered itself (`may_layer`);
+- takes off a layer an older Lens left (`is_left_over_layer`, Lens's exact settings only);
+- takes every layer off through `unlayer`, which also asks the app to measure its frame again
+  (posted, so a busy app can't hold Lens); the guardian does the same after a crash.
+
+Tests keep one place that adds a layer and one that removes it.
+
 ## Checks on a real PC
 
 - `cargo check` and `cargo test --lib frame_guard` on CAMPTOP.
