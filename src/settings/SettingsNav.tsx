@@ -26,6 +26,7 @@ import {
   Activity,
   MessageSquare,
   FlaskConical,
+  KeyRound,
   Search,
   CircleX,
   ExternalLink,
@@ -68,6 +69,7 @@ const ICONS: Record<string, React.FC<{ size?: number; strokeWidth?: number; colo
   activity: Activity,
   message: MessageSquare,
   flask: FlaskConical,
+  key: KeyRound,
 };
 
 export const PageIcon: React.FC<{ id: PageId; size?: number }> = ({ id, size = 15 }) => {

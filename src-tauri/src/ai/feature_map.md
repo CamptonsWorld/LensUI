@@ -43,6 +43,7 @@ What Lens can do, and where people find it. Use these names exactly. Send people
 - Camera gestures: Open palm wakes, swipe for desktops, pinch to play, pinch and slide for volume, point to ask Lens. Open: Off by default: Settings › Lens Mobile › Camera gestures.
 - Lens Arcade: Three small games. Open: Settings › Lens Mobile, or Lens Apps › Games.
 - Desktop pet: A pixel pet on your desktop that shows what Lens Magic is doing; make your own in the Pet maker. Open: Settings › Pets; click the pet for its menu.
+- Lens ID: One you across Lens, made on this PC: an ID card to share, devices, and a Recovery kit for a new PC. No email, no password, no server. Open: Settings › Account.
 - Lens Apps: The Lens Store: apps for your PC, plugins for Lens, games, wallpapers, themes and your library. Open: Settings › Lens Apps, the Dashboard's Store, or Lens Browser.
 - Lens Cleaner: Free up space: moves clutter to the Recycle Bin, never deletes outright. Open: Settings › Storage.
 - Core apps: Monitor, Startup, Timer, Calculator, Color, Notes, Power, Network and Clipboard, built in. Open: Lens Command, the Dashboard's Apps, or voice.

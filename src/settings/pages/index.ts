@@ -44,10 +44,12 @@ export const PAGE_COMPONENTS: Partial<Record<PageId, React.FC<PageProps>>> = {
   music: page(() => import("./MusicPage"), "MusicPage") as unknown as React.FC<PageProps>,
   mobile: page(() => import("./MobilePage"), "MobilePage") as unknown as React.FC<PageProps>,
   pets: page(() => import("./PetsPage"), "PetsPage") as unknown as React.FC<PageProps>,
+  account: page(() => import("./AccountPage"), "AccountPage") as unknown as React.FC<PageProps>,
 };
 
 const PAGE_IDS_TO_NAMES: Partial<Record<PageId, string>> = {
   mobile: "MobilePage",
+  account: "AccountPage",
   pets: "PetsPage",
   display: "DisplayPage",
   sound: "SoundPage",

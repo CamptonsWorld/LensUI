@@ -1,6 +1,6 @@
 # Lens ID (accounts and profiles): study plan
 
-Status: **building 0.7 wave 1** (identity core built, no screens yet) · Owner thread: "Plan Lens accounts and profiles"
+Status: **building 0.7 wave 2** (core merged in PR 82; Settings › Account and Recovery kit in the wave 2 PR) · Owner thread: "Plan Lens accounts and profiles"
 
 ## The ask
 
@@ -54,7 +54,8 @@ Copy the shape of AT Protocol (root key plus device keys), the signing-browser i
 |---|---|
 | Identity core, `src-tauri/src/identity/` | **Built.** Root and device Ed25519 keys (`ring`), sealed with DPAPI like AI keys, signed profile, device certificates, ID card, sign-in proofs, schema + migration, damaged-file keep-aside. 9 unit tests. |
 | Commands | **Built.** `identity_status`, `identity_create`, `identity_profile_set`, `identity_card`, `identity_card_read` (types in `src/types/generated.ts`). None ever returns a private key. |
-| Settings › Account page, setup step, Recovery kit | Not yet (0.7 wave 2). |
+| Settings › Account page, Recovery kit | **Built in wave 2**: make an ID, rename, Save ID card (`Documents\\Lens`), Copy ID, devices, make a Recovery kit (code shown once), Bring back a Lens ID from a kit (also over a locked ID, by its own kit only). Commands `identity_card_save`, `identity_kit_save`, `identity_kit_restore`. 11 Rust tests. User doc `docs/LENS_ID.md`. |
+| Setup step, update-ladder check | Not yet (moved to wave 3 with the Lens-wide work, to keep wave 2 small). |
 | Chat, store, themes, pets reading the profile | Not yet (0.7 wave 3). |
 | Lens Browser sign-in | Core signing and checking built (`sign_challenge`, `verify_sign_in`); the browser bridge and consent card are 0.7 wave 4. |
 | TribeCode sign-in, own-device sync, public handle | 0.8 and later. |
@@ -77,7 +78,7 @@ Campton's "effortless link between updates": you make your Lens ID once, and eve
 - **ID card (`.lensid`)**: drag it out of Settings › Account, or Save. It holds your public profile and device certificates, never a key. Dropping one into Lens Chat adds that person as a contact with their name and picture, checked by signature (`identity_card_read`).
 - **ID link**: "Copy my ID link" makes `lens://id?card=…` (the card, compressed). Opened on a PC with Lens, it shows the same contact card. Lens already handles `lens://` links (`src-tauri/src/bridge/`).
 - **QR**: the same link as a QR code, for Lens Mobile and for a friend's phone.
-- **Recovery kit (`.lenskit` + one printed page)**: your root key, encrypted with a 6-word kit code (PBKDF2 then AES-256-GCM, both in `ring`). The code is shown once and printed on the kit page, never stored in the file, so the file alone can't restore you. This is the "kit file plus second device" choice: the words exist, but only inside the kit.
+- **Recovery kit (`.lenskit` + one printed page)**: your root key, encrypted with a kit code of 6 groups of 4 characters (PBKDF2-SHA256, 600,000 rounds, then AES-256-GCM, both in `ring`). The code is shown once and printed on the kit page, never stored in the file, so the file alone can't restore you. This is the "kit file plus second device" choice: the code exists, but only on the kit page, never in the file.
 
 ## Online later, without a server now
 
@@ -121,7 +122,7 @@ Profile, themes, contacts and chat history sync between your own devices, end-to
 
 ### Recovery
 
-The **Recovery kit** is a `.lenskit` file (your root key, encrypted) plus a one-page PDF with its 6-word kit code (see Export and share), made in setup with a calm "Save this somewhere safe" step that can be skipped and nagged once later. A second device of yours is the other way back: it can sign a new device in. Lose the second device and the kit, and you start a new Lens ID; nothing on your PC is lost, only the link to the old you.
+The **Recovery kit** is a `.lenskit` file (your root key, encrypted) plus its kit code (6 groups of 4 characters, shown once; see Export and share), offered in setup (wave 3) with a calm "Save this somewhere safe" step that can be skipped and nagged once later. A second device of yours is the other way back: it can sign a new device in. Lose the second device and the kit, and you start a new Lens ID; nothing on your PC is lost, only the link to the old you.
 
 ### Look and words
 
