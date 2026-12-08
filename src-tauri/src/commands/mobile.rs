@@ -302,8 +302,9 @@ pub(crate) fn gestures_state(
     level: Option<u32>,
     hint: Option<bool>,
     rate: Option<u32>,
+    cost: Option<u32>,
 ) {
-    let v = serde_json::json!({ "watching": watching, "awake": awake, "label": label, "note": note, "level": level, "hint": hint, "rate": rate });
+    let v = serde_json::json!({ "watching": watching, "awake": awake, "label": label, "note": note, "level": level, "hint": hint, "rate": rate, "cost": cost });
     let _ = app.emit(EVT_GESTURE_STATE, v);
 }
 

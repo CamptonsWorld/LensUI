@@ -9,7 +9,7 @@ import { RainbowOrb } from "../Tour";
 import { SetupSlides, SlideHead, TryItem, DoneSlide } from "./SetupSlides";
 import { GESTURE_PAGES, GESTURE_TUTORIAL, NO_PICTURE_MS, SWIPES, WHEN_CHOICES, gestureDraft, gesturePatch, gestureSummary, moveLine, rateLine, slideLevel, type GestureDraft } from "./flows";
 import { Classifier, palmFacing, pose as poseOf, type Gesture, type Hand } from "../../gestures/classify";
-import { drawFigure, type Body } from "../../gestures/figure";
+import { FigureView } from "../../gestures/figure";
 import { GESTURES, type GestureSettings } from "../../gestures/catalog";
 import { GestureGlyph } from "../../gestures/Glyphs";
 import { useHandFeed, toCamera } from "../../gestures/useHandFeed";
@@ -50,7 +50,10 @@ export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClos
   // The camera is open but no frame has come for a while (lid shut, shutter on, a virtual camera).
   const [noPicture, setNoPicture] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const body = useRef<Body | null>(null);
+  // Draws the figure every screen frame, gliding between the camera's checks.
+  const figure = useRef<FigureView | null>(null);
+  if (!figure.current) figure.current = new FigureView(() => canvas.current);
+  useEffect(() => () => figure.current?.stop(), []);
   // Privacy first: the stick figure, and your picture only while you ask for it (never saved).
   const [showPicture, setShowPicture] = useState(false);
   const picture = useRef<HTMLVideoElement>(null);
@@ -125,11 +128,10 @@ export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClos
     setDone((s) => (s.has(id) ? s : new Set(s).add(id)));
   };
 
-  const ink = () => (canvas.current ? getComputedStyle(canvas.current).color : undefined);
   useHandFeed(cameraPage, (hand: Hand | null) => {
     setInView(!!hand);
     if (hand) setSeenHand(true);
-    drawFigure(canvas.current, hand, body.current, ink());
+    figure.current?.setHand(hand);
     const now = performance.now();
     const raw = hand ? toCamera(hand) : null;
     const woke = wake.current.push(now, raw);
@@ -143,9 +145,7 @@ export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClos
     for (const x of got) mark(x === "release" ? "grab" : x);
     const drag = moves.current.drag;
     setLevel(drag.active ? slideLevel(drag.dy) : null);
-  }, (b) => {
-    body.current = b;
-  });
+  }, (b) => figure.current?.setBody(b));
 
   // A move page whose moves have all ticked moves on by itself after a moment.
   const pageMoves = PAGE_MOVES[page];

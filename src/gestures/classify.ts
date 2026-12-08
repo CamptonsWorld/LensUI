@@ -205,8 +205,14 @@ export class Classifier {
         }
         this.track.push({ t, x: cx, y: cy, open: true });
         this.track = this.track.filter((s) => t - s.t <= 600);
-        const still = this.track.every((s) => Math.hypot(s.x - cx, s.y - cy) < 0.05);
-        if (!still) this.palmSince = t;
+        // Still means within a third of a hand: the tracker's own jitter on a real webcam (and a
+        // hand held up in the air) moves the palm a little every frame.
+        const room = Math.max(0.05, handSize(hand) * 0.33);
+        const still = this.track.every((s) => Math.hypot(s.x - cx, s.y - cy) < room);
+        if (!still) {
+          this.palmSince = t;
+          this.track = [{ t, x: cx, y: cy, open: true }];
+        }
         if (t - this.palmSince >= 600 && t >= this.cooldownUntil) {
           this.awake = true;
           this.awakeUntil = t + 4000;

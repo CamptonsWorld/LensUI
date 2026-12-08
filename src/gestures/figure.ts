@@ -141,3 +141,61 @@ export function drawFigure(c: HTMLCanvasElement | null, hand: Hand | null, body:
     });
   }
 }
+
+/** Moves `from` toward `to` by `k` (0..1), point by point. A null or new shape snaps. */
+export function ease<T extends number[][]>(from: T | null, to: T | null, k: number): T | null {
+  if (!to || !from || from.length !== to.length) return to;
+  return to.map((p, i) => p.map((v, j) => (j < 2 ? from[i][j] + (v - from[i][j]) * k : v))) as T;
+}
+
+/** How fast the drawn figure catches up with the camera: most of the way within this long. */
+const HAND_MS = 45;
+const BODY_MS = 140;
+
+/**
+ * Draws the figure every screen frame, gliding between the camera's checks, so it moves smoothly
+ * and follows at once even when the camera is slower than the screen. Stops by itself when
+ * nothing has come for a second, and when `stop()` is called.
+ */
+export class FigureView {
+  private hand: Hand | null = null;
+  private body: Body | null = null;
+  private shownHand: Hand | null = null;
+  private shownBody: Body | null = null;
+  private raf = 0;
+  private last = 0;
+  private fedAt = 0;
+  constructor(private canvas: () => HTMLCanvasElement | null) {}
+
+  setHand(hand: Hand | null) {
+    this.hand = hand;
+    this.kick();
+  }
+  setBody(body: Body | null) {
+    this.body = body;
+    this.kick();
+  }
+  stop() {
+    cancelAnimationFrame(this.raf);
+    this.raf = 0;
+    this.hand = this.body = this.shownHand = this.shownBody = null;
+    drawFigure(this.canvas(), null, null);
+  }
+
+  private kick() {
+    this.fedAt = performance.now();
+    if (!this.raf) {
+      this.last = this.fedAt;
+      this.raf = requestAnimationFrame(this.frame);
+    }
+  }
+  private frame = (now: number) => {
+    const dt = Math.min(100, Math.max(0, now - this.last));
+    this.last = now;
+    this.shownHand = ease(this.shownHand, this.hand, 1 - Math.exp(-dt / HAND_MS));
+    this.shownBody = ease(this.shownBody, this.body, 1 - Math.exp(-dt / BODY_MS));
+    const c = this.canvas();
+    drawFigure(c, this.shownHand, this.shownBody, c ? getComputedStyle(c).color : undefined);
+    this.raf = now - this.fedAt < 1000 ? requestAnimationFrame(this.frame) : 0;
+  };
+}

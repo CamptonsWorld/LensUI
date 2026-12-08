@@ -17,6 +17,8 @@ export interface GestureState {
   hint?: boolean | null;
   /** Checks a second the camera really gets, while it's on. */
   rate?: number | null;
+  /** What one hand check costs on this PC, in milliseconds. */
+  cost?: number | null;
 }
 
 export const mobile = {

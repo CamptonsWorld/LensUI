@@ -94,7 +94,7 @@ export const NO_PICTURE_MS = 4000;
 /** The camera page's line about how fast this PC checks the hand. */
 export function rateLine(rate: number | null | undefined): string | null {
   if (!rate) return null;
-  if (rate < 8) return `Lens checks your hand ${rate} times a second here, so make your moves a little slower.`;
+  if (rate < 12) return `Lens checks your hand ${rate} times a second here, so make your moves a little slower. Brighter light speeds most webcams up.`;
   return `Lens checks your hand ${rate} times a second.`;
 }
 

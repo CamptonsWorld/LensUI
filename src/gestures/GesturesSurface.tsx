@@ -84,7 +84,7 @@ async function loadBodyMarker(): Promise<Landmarker> {
 }
 
 /** The stick figure's body is checked at most this often (the hand is checked faster). */
-const BODY_GAP_MS = 150;
+const BODY_GAP_MS = 200;
 
 /** After the camera couldn't be opened, wait this long before trying again (no blinking light). */
 const RETRY_CAMERA_MS = 30_000;
@@ -94,11 +94,12 @@ type FrameReader = { read: () => Promise<{ value?: VideoFrame; done: boolean }>;
 type TrackProcessorCtor = new (init: { track: MediaStreamTrack }) => { readable: ReadableStream<VideoFrame> };
 
 /**
- * How many checks a second Lens should make: 15 while awake, in a game or Practice, 5 while it
- * only watches for the wake palm.
+ * How many checks a second Lens should make: every camera frame (30 a second) while awake, in a
+ * game or Practice, so moves land at once; 5 while it only watches for the wake palm, so idle
+ * watching stays light.
  */
 export function wantedGap(awake: boolean): number {
-  return awake ? 66 : 200;
+  return awake ? 33 : 200;
 }
 
 export function GesturesSurface() {
@@ -128,6 +129,8 @@ export function GesturesSurface() {
     let rateFrom = 0;
     let rateCount = 0;
     let lastCheck = 0;
+    // What one hand check costs, in ms (a running average): shown in Practice, to judge this PC.
+    let cost = 0;
     let note: string | null = null;
     // The camera the open stream came from, so a new pick restarts it.
     let using = "";
@@ -151,6 +154,7 @@ export function GesturesSurface() {
         level: clf.drag.active ? level : null,
         hint: hinting && clf.awake,
         rate: stream ? rate : null,
+        cost: stream && cost ? Math.round(cost) : null,
       }).catch(quiet);
     };
 
@@ -177,9 +181,10 @@ export function GesturesSurface() {
       const picked = plan.camera || "";
       const want = picked || auto;
       try {
-        // Small and slow on purpose: enough for a hand, poor for anything else, light on the CPU.
+        // Small on purpose: enough for a hand, poor for anything else, light on the CPU. 30 frames
+        // a second so a move is seen within a frame; frames that aren't due are dropped unread.
         got = await navigator.mediaDevices.getUserMedia({
-          video: { width: 320, height: 240, frameRate: { ideal: 15, max: 15 }, ...(want ? { deviceId: { exact: want } } : {}) },
+          video: { width: 320, height: 240, frameRate: { ideal: 30, max: 30 }, ...(want ? { deviceId: { exact: want } } : {}) },
           audio: false,
         });
       } catch (e) {
@@ -343,6 +348,8 @@ export function GesturesSurface() {
             } catch {
               /* a dropped frame */
             }
+            const took = performance.now() - now;
+            cost = cost ? cost * 0.9 + took * 0.1 : took;
             step(now, hand);
             checkBody(frame as unknown as HTMLVideoElement, now);
           }
@@ -422,8 +429,8 @@ export function GesturesSurface() {
       }
       if (plan.games || practice) {
         const c = hand ? palmCenter(hand) : [0.5, 0.5];
-        // Mirrored, so moving your hand right moves things right.
-        invoke("gestures_hand", { x: 1 - c[0], y: c[1], pinch: hand ? pose(hand) === "pinch" : false, present: !!hand }).catch(quiet);
+        // Mirrored, so moving your hand right moves things right. Only a game reads this.
+        if (plan.games) invoke("gestures_hand", { x: 1 - c[0], y: c[1], pinch: hand ? pose(hand) === "pinch" : false, present: !!hand }).catch(quiet);
         if (practice) invoke("gestures_points", { points: hand ? hand.flatMap((p) => [1 - p[0], p[1], p[2]]) : [] }).catch(quiet);
       }
     };

@@ -6887,7 +6887,7 @@ export interface LensCommands {
   gestures_points: { args: { points: number[] }; returns: null };
   gestures_practice: { args: { on: boolean }; returns: null };
   gestures_should_watch: { args: Record<string, never>; returns: WatchPlan };
-  gestures_state: { args: { watching: boolean; awake: boolean; label: string | null; note: string | null; level: number | null; hint: boolean | null; rate: number | null }; returns: null };
+  gestures_state: { args: { watching: boolean; awake: boolean; label: string | null; note: string | null; level: number | null; hint: boolean | null; rate: number | null; cost: number | null }; returns: null };
   gestures_try_camera: { args: { id: string | null }; returns: null };
   get_account_cmd: { args: Record<string, never>; returns: AccountInfo };
   get_agents_md_cmd: { args: Record<string, never>; returns: string };

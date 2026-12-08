@@ -7,7 +7,7 @@ import { FillSlider } from "../ui/FillSlider";
 import type { PageProps } from "./common";
 import { EVENT_GESTURE_CAMERAS, EVENT_GESTURE_STATE, EVENT_MOBILE, gestures, mobile, openFeatureSetup, seenLine, type GestureCamera, type GestureState, type MobileInfo } from "../../mobile/api";
 import { useHandFeed, toCamera } from "../../gestures/useHandFeed";
-import { drawFigure, type Body } from "../../gestures/figure";
+import { FigureView } from "../../gestures/figure";
 import { rateLine } from "../../setup/feature/flows";
 import { encodeQr, qrSvg } from "../../music/qr";
 import { Classifier } from "../../gestures/classify";
@@ -276,7 +276,7 @@ export const MobilePage: React.FC<PageProps> = ({ section, config, updateConfig 
             <Toggle label="Show hints in the Top Bar" checked={g.hints ?? true} onChange={(v) => setGestures({ hints: v })} />
           </Row>
         {gs.note && <StateNote kind="error">{gs.note}</StateNote>}
-        <Practice enabled={g.enabled} sensitivity={g.sensitivity} rate={gs.rate} />
+        <Practice enabled={g.enabled} sensitivity={g.sensitivity} rate={gs.rate} cost={gs.cost} />
       </Section>
 
       <Section id="arcade" title="Lens Arcade" summary="Star Catcher, Paddle Duel, Lens Says" forceOpen={section === "arcade"}>
@@ -318,7 +318,7 @@ const SEEN: Record<string, string> = {
 const POSE: Record<string, string> = { palm: "Open palm", fist: "Fist", point: "Pointing up", pinch: "Pinch", other: "In view" };
 
 /** Practice: your hand's skeleton (never the video) and what Lens recognises, live. */
-const Practice: React.FC<{ enabled: boolean; sensitivity: number; rate?: number | null }> = ({ enabled, sensitivity, rate }) => {
+const Practice: React.FC<{ enabled: boolean; sensitivity: number; rate?: number | null; cost?: number | null }> = ({ enabled, sensitivity, rate, cost }) => {
   const [on, setOn] = useState(false);
   const [seen, setSeen] = useState<string>("");
   const [pose, setPose] = useState<string>("");
@@ -332,12 +332,13 @@ const Practice: React.FC<{ enabled: boolean; sensitivity: number; rate?: number 
   }, [enabled]);
 
   // The camera runs only while Practice is open and Settings is on screen (useHandFeed).
-  const body = useRef<Body | null>(null);
+  const figure = useRef<FigureView | null>(null);
+  if (!figure.current) figure.current = new FigureView(() => canvas.current);
+  useEffect(() => () => figure.current?.stop(), []);
   useHandFeed(
     on,
     (hand) => {
-      const c = canvas.current;
-      if (c) drawFigure(c, hand, body.current, getComputedStyle(c).color);
+      figure.current?.setHand(hand);
       if (!hand) {
         setPose("");
         setSlide("");
@@ -356,9 +357,7 @@ const Practice: React.FC<{ enabled: boolean; sensitivity: number; rate?: number 
         setSeen(SEEN[last] ?? last.replace(/_/g, " "));
       }
     },
-    (b) => {
-      body.current = b;
-    },
+    (b) => figure.current?.setBody(b),
   );
 
   return (
@@ -381,6 +380,7 @@ const Practice: React.FC<{ enabled: boolean; sensitivity: number; rate?: number 
             <span>Last gesture</span>
             <b>{slide || seen || "None yet"}</b>
             {rateLine(rate) && <span className="lmob-practice-rate">{rateLine(rate)}</span>}
+            {!!cost && <span className="lmob-practice-rate">Each check takes {cost} ms.</span>}
           </div>
         </div>
       )}
