@@ -335,8 +335,24 @@ pub(crate) fn set_desktop_folder_expanded_cmd(app: AppHandle, expanded: bool, wi
         if expanded {
             let _ = win.set_focus();
         } else {
-            // Back just above the Windows desktop (app/desktop_layer.rs).
-            crate::app::desktop_layer::settle(&win);
+            #[cfg(windows)]
+            if let Ok(raw) = win.fast_hwnd() {
+                use windows::Win32::Foundation::HWND;
+                use windows::Win32::UI::WindowsAndMessaging::{
+                    SetWindowPos, HWND_BOTTOM, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+                };
+                unsafe {
+                    let _ = SetWindowPos(
+                        HWND(raw.0 as *mut _),
+                        HWND_BOTTOM,
+                        0,
+                        0,
+                        0,
+                        0,
+                        SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+                    );
+                }
+            }
         }
     }
     origin
