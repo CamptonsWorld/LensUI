@@ -53,7 +53,7 @@ Everything Lens is and can do, written for AI agents: Lens Magic itself, Claude 
 
 | Surface | What it is | How people open it | Source |
 |---|---|---|---|
-| **Dock** | Pins, running apps, 9 styles, 24 finishes, auto-hide, one per display | Always on. Gear opens Settings joined to the Dock | `src/surfaces/DockSurface.tsx`, `src/dock/` |
+| **Dock** | Pins, running apps, 9 styles, 24 finishes (Liquid is clear glass over the wallpaper, docs/LIQUID_GLASS.md), six desktop layouts (docs/DESKTOP_LAYOUTS.md), auto-hide, one per display | Always on. Gear opens Settings joined to the Dock | `src/surfaces/DockSurface.tsx`, `src/dock/` |
 | **Top Bar** | The Lens orb at the far left (click: Lens Browser; right-click: Lens menu with About Lens, Settings, Lens Store, Force quit, Sleep, Restart, Shut down, Lock, Sign out), clock, modules, notifications bell | Always on (can hide) | `src/surfaces/TopBarSurface.tsx`, `src/topbar/` |
 | **Quick settings** | Wi-Fi, Bluetooth, volume, brightness, night light | Top Bar (rest the pointer on Volume or the gear, or click), or the Dock | `src/quicksettings/` |
 | **Notifications, Do not disturb** | Lens's notification centre | Top Bar › bell | `NotificationOverlaySurface.tsx`, `win_notifications.rs` |
@@ -114,7 +114,7 @@ Settings is one window (`src/surfaces/ControlCenterSurface.tsx`, sidebar `src/se
 
 **Lens**
 - Appearance (`appearance`): Current theme · Choose a theme · Customise · Mouse pointer · Creator (Backdrop Lab)
-- Dock & Bar (`dock`): quick looks, then Look (finish, rim, style) · Layout · Behaviour · Advanced · Top bar
+- Dock & Bar (`dock`): Desktop layout (Lens, Mac-style, Windows-style, Classic Windows, Linux-style, Linux panel), quick looks, then Look (finish, rim, style) · Layout · Behaviour · Advanced · Top bar
 - Desktop (`desktop`): Desktop sessions · Widgets · Folder icons
 - Windows & Keys (`keys`): Virtual desktops · Windows integration · Keys, corners & monitors · Window styling · Shell mode
 - Lens Magic (`ai`): Meet Lens Magic · Make it yours · AI engine · Lens Command · Clipboard history · Connections · Transcription · AI apps (MCP) · Lens at work · Agents · Voice · Magic right-click · Selection bar · Right-click menu · Context packs & clipper · Lens Snip · Lens Browser · Permissions · Agent safety · Guide

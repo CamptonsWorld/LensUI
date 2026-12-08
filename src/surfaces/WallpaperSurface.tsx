@@ -14,6 +14,7 @@ import { ownScene } from "./wallpaperScene";
 import { AMBIENT_SCENE_ID } from "../playground/ambient/module";
 import { setSkyLocation } from "../playground/scenes/skyclock";
 import { readSchedule } from "../themes/schedule";
+import { makeGlassStill, saveGlassStill, wallpaperView } from "../themes/glass/liquid";
 
 interface WorkspaceStatusLite {
   enabled: boolean;
@@ -179,6 +180,9 @@ export const WallpaperSurface: React.FC = () => {
   const reportAccent = useCallback(
     (el: HTMLImageElement | HTMLVideoElement) => {
       if (!isMain) return;
+      // The blurred still Liquid glass paints behind itself (src/themes/glass/liquid.ts): once per
+      // picture or video, a 160 px canvas draw.
+      saveGlassStill(makeGlassStill(el, wallpaperView(), { fit: state?.settings.fit, dim: state?.settings.dim }));
       const res = accentFromElement(el);
       if (!res) return;
       if (res.accent !== lastAccentRef.current) {
@@ -252,6 +256,26 @@ export const WallpaperSurface: React.FC = () => {
     return () => clearTimeout(t);
   }, [sceneId]);
   const outgoing = outRef.current;
+
+  // Liquid glass under a live scene: one still of its frame a moment after it starts (a scene whose
+  // WebGL frame can't be read back leaves no still, and the glass turns to frost). HTML wallpapers
+  // are sandboxed and give none.
+  const sceneShown = sceneId;
+  const htmlShown = !sceneId && state?.kind === "html";
+  useEffect(() => {
+    if (IDLE_MODE || !isMain) return;
+    if (htmlShown) {
+      saveGlassStill(null);
+      return;
+    }
+    if (!sceneShown) return;
+    const t = window.setTimeout(() => {
+      const canvases = document.querySelectorAll<HTMLCanvasElement>(".wp-root canvas");
+      const c = canvases[canvases.length - 1];
+      saveGlassStill(c ? makeGlassStill(c, wallpaperView()) : null);
+    }, 1800);
+    return () => window.clearTimeout(t);
+  }, [sceneShown, htmlShown, isMain]);
 
   if (!state || !s) return <div className="wp-root" />;
 

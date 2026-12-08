@@ -44,6 +44,7 @@ import { DockFinishPicker } from "../dock/DockFinishPicker";
 import { DockFinishPreview } from "../dock/DockFinishPreview";
 import { dockFinishLabel, dockFinishOf } from "../dock/finishes";
 import { DOCK_PRESETS, activeDockPreset, applyDockPreset } from "../dock/presets";
+import { LayoutPicker } from "./LayoutPicker";
 
 interface Props {
   config: LensConfig;
@@ -106,6 +107,9 @@ export const DockTab: React.FC<Props> = ({ config, accent, updateConfig, section
 
   return (
     <>
+      {/* The whole desktop's layout first (Lens, Mac-style, Windows-style, ...), then the Dock's own detail. */}
+      <LayoutPicker config={config} accent={accent} updateConfig={updateConfig} />
+
       <div>
         <div className="cc-section-title">Dock</div>
         <div className="cc-section-sub">Start from a look, then change anything below.</div>

@@ -355,3 +355,15 @@
 
 /* Pinned tabs' row at the top of Tabs: the same keys as the sites above, a little room before the list. */
 .lb-root .lb-side .lb-pinrow { margin: 2px 0 6px; }
+
+/* Windows-style caption buttons (windowControls.style "caption", src/styles/global.css): full-height
+   hit areas in the top row instead of 12 px dots. A look's bevel, gel or glass sizes win (global.css). */
+.lb-root .lb-winbtns .traffic-lights.traffic-style-caption { gap: 0; height: 28px; }
+.lb-root .lb-winbtns .traffic-style-caption .traffic-btn { width: 32px; height: 28px; border-radius: 4px; }
+:root[data-look-controls="bevel"] .lb-root .lb-winbtns .traffic-lights.traffic-style-caption { gap: 2px; height: 16px; }
+:root[data-look-controls="bevel"] .lb-root .lb-winbtns .traffic-style-caption .traffic-btn { width: 18px; height: 16px; border-radius: 0; }
+:root[data-look-controls="gel"] .lb-root .lb-winbtns .traffic-lights.traffic-style-caption { gap: 2px; height: 21px; }
+:root[data-look-controls="gel"] .lb-root .lb-winbtns .traffic-style-caption .traffic-btn { width: 21px; height: 21px; border-radius: 3px; }
+:root[data-look-controls="glass"] .lb-root .lb-winbtns .traffic-lights.traffic-style-caption { gap: 0; height: 19px; }
+:root[data-look-controls="glass"] .lb-root .lb-winbtns .traffic-style-caption .traffic-btn { width: 26px; height: 19px; border-radius: 0; }
+:root[data-look-controls="glass"] .lb-root .lb-winbtns .traffic-style-caption .tl-red { width: 42px; }

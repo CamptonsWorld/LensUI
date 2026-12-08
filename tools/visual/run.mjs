@@ -56,7 +56,7 @@ const STATES = [
   ...[
     ["slate-chamfer", "c.dock.finish = 'slate'; c.dock.edge = 'chamfer';"],
     ["prism", "c.dock.finish = 'prism';"],
-    ["frost", "c.dock.finish = 'frost';"],
+    ["liquid", "c.dock.finish = 'liquid';"],
     ["brushed", "c.dock.finish = 'brushed';"],
     ["neon-taskbar", "c.dock.finish = 'neon'; c.dock.style = 'taskbar';"],
     ["saddle", "c.dock.finish = 'saddle';"],
@@ -75,7 +75,7 @@ const STATES = [
   { id: "flyfinish-settings-dock-saddle", surface: "settings", tab: /Dock/, config: "c.dock.finish = 'saddle'; c.dock.edge = 'groove';", sizes: [[1024, 700]] },
   { id: "flyfinish-launcher-paper", surface: "launcher", config: "c.dock.finish = 'paper';", sizes: [[780, 640]] },
   { id: "flyfinish-launcher-saddle-groove", surface: "launcher", config: "c.dock.finish = 'saddle'; c.dock.edge = 'groove';", sizes: [[780, 640]] },
-  { id: "flyfinish-palette-frost", surface: "palette", config: "c.dock.finish = 'frost';", query: "spo", sizes: [[660, 460]] },
+  { id: "flyfinish-palette-liquid", surface: "palette", config: "c.dock.finish = 'liquid';", query: "spo", sizes: [[660, 460]] },
   // Lens line icons: the harness hands out app-shortcut icons in request order, which is not stable.
   { id: "flyfinish-desktop-porcelain", surface: "desktopfolder", params: "dfitems=1&fileicons=minimal", config: "c.dock.finish = 'porcelain';", click: ".df-tab", sizes: [[420, 640]] },
   { id: "flyfinish-widgets-grove", surface: "widgets", config: "c.dock.finish = 'grove';", sizes: [[360, 680]] },

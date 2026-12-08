@@ -760,3 +760,6 @@ html.lm-desk-page, html.lm-desk-page body, html.lm-desk-page #root { background:
 @keyframes lm-fold-in { from { opacity: 0; scale: 0.6; } to { opacity: 1; scale: 1; } }
 @media (prefers-reduced-motion: reduce) { .lm-mini-folded { animation: none; } }
 :root[data-motion="reduce"] .lm-mini-folded { animation: none; }
+/* Windows-style caption buttons keep their own size (src/styles/global.css). */
+.lm-winbtns .traffic-lights.traffic-style-caption { gap: 0; }
+.lm-winbtns .traffic-style-caption .traffic-btn { width: 32px; height: 26px; }

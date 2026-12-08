@@ -8,6 +8,18 @@ up and migrates `%APPDATA%\LensUI` where it can.
 ## [Unreleased]
 
 ### Added
+- **Liquid glass.** A new Dock finish, Liquid: clear glass that shows your wallpaper softly frosted,
+  with light along its edges. The Top Bar, Quick settings, the Launcher, search, menus and Settings
+  wear it too. It tints itself for your wallpaper so text stays readable, and turns to a frosted
+  solid when Windows' transparency effects are off. No live blur, so it costs nothing at rest.
+  Pick Glass in Settings › Dock & Bar. Frost became Liquid. Not yet checked on a real PC.
+- **Desktop layouts.** Settings › Dock & Bar now opens with six layouts: Lens, Mac-style,
+  Windows-style, Classic Windows, Linux-style and Linux panel. One click moves the Dock, the Top Bar,
+  the clock and the window buttons; your theme, apps and wallpaper stay as they are, and Undo is
+  under the row. Looks offer the layout they were drawn for. Not yet checked on a real PC.
+- **Windows-style window buttons.** The Windows looks and Bevel 95 use square minimise, maximise and
+  close buttons, each drawn for its look: grey raised boxes, blue gel, a glass strip. Other apps keep
+  the buttons Windows gives them.
 - **A feedback page on the website.** Pick Bug or Idea, write a sentence, send it. Lens
   reads it within a minute, sorts it and replies on the issue. Below the box,
   see what's being fixed lately, live from GitHub. Nothing is sent until you press Send. In Lens, the
@@ -62,6 +74,8 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 ### Fixed
 - No more old-style Windows frame, title bar strip or coloured outline around the Dock, the Top Bar or any Lens window. One guard now covers every Lens window, on every screen and scaling, instead of a fix for each window. Not yet checked on a real PC.
+- **App names on the taskbar in Meadow Blue and Gel Candy.** With names turned on they were white on
+  the look's light tiles. They take the tile's dark ink now.
 - Lens Browser no longer leaves an empty window when its page fails to start, and wallpapers on other screens never show an old-style frame.
 - The Dashboard fills the whole screen on a display with different scaling.
 - The desktop row stays smooth on a big desktop and lets go of pinned files you've deleted.

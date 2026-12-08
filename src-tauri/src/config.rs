@@ -316,7 +316,7 @@ fn default_popout_close_delay() -> String {
 #[serde(rename_all = "camelCase")]
 pub struct WindowControlsConfig {
     pub enabled: bool,
-    pub style: String,    // "traffic-classic" | "traffic-muted" | "minimal-dots" | "accent-pills"
+    pub style: String,    // "traffic-classic" | "traffic-muted" | "minimal-dots" | "accent-pills" | "caption"
     pub order: String,    // "yellow-green-red" (default) | "green-yellow-red" | "red-yellow-green"
     pub position: String, // "top-right" | "top-left"
     #[serde(default = "default_true")]

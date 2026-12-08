@@ -34,7 +34,7 @@ Eight Dock styles, 24 finishes and five rims, all with the same physics, plus se
 <p align="center"><img src="./docs/media/dock-tour.gif" alt="Every Dock style, finish and rim: 8 styles, 24 finishes, 5 rims" width="860"></p>
 
 - Floating, Slim, Taskbar (a Windows 11-style bar), Studio, Minimal, Split, Islands and Unified, on any screen edge.
-- 24 finishes in four families (everyday, glass, bold and materials), from flat Matte, the default, to frosted glass, brushed metal and oak. Any finish works with any style, and a rim (Chamfer, Pillow, Trench, Groove or Razor) goes over any finish.
+- 24 finishes in four families (everyday, glass, bold and materials), from flat Matte, the default, to clear liquid glass, brushed metal and oak. Any finish works with any style, and a rim (Chamfer, Pillow, Trench, Groove or Razor) goes over any finish.
 - Four quick looks to start from (Lens, Glass, Taskbar and Minimal), then app names, icon size, spacing and how running apps are marked.
 - Optional macOS-style magnification, bounce or jelly launch animations, app labels and a minimise pulse.
 - Search spreads out of the magnifier inside the Dock, and your icons stay visible.

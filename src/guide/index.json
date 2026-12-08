@@ -11429,6 +11429,124 @@
    "source": "docs/DASHBOARD.md"
   },
   {
+   "id": "doc.desktop-layouts.0",
+   "kind": "doc",
+   "title": "Desktop layouts",
+   "text": "A layout is where things sit: the Dock, the Top Bar, the clock and tray, and the window buttons. A theme is what things look like: colours, materials, type. They are two separate choices. - Picking a theme never moves anything. - A layout never changes a colour, a font, a finish, your pinned apps or your wallpaper. - A look can offer its layout as one button on the Current theme card (\"Classic Windows layout\"), with Undo. It is never applied for you. Settings › Dock & Bar opens with Desktop layout : six miniatures drawn from each layout's own values. One click applies it; Undo sits under the row. If you have arranged things by hand since, none is marked and the card says so.",
+   "path": [
+    "Docs",
+    "Desktop layouts"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/DESKTOP_LAYOUTS.md",
+    "heading": "Desktop layouts"
+   },
+   "source": "docs/DESKTOP_LAYOUTS.md"
+  },
+  {
+   "id": "doc.desktop-layouts.1",
+   "kind": "doc",
+   "title": "Desktop layouts: The six",
+   "text": "Layout Top Bar Dock Clock and tray Open apps Window buttons --- --- --- --- --- --- Lens On Floating, centred Top Bar when it is on (auto) Line under the icon Right: minimise, maximise, close Mac-style On Floating, centred, grows a little under the pointer Top Bar Dot Left: close, minimise, maximise Windows-style Off Taskbar, apps centred, Launcher first Right end of the taskbar Line Right Classic Windows Off Taskbar, Launcher at the far left, apps with their names Right end of the taskbar Line Right Linux-style On Floating, steps aside for windows and comes back at the bottom edge Top Bar Dot Right Linux panel Off One full-width panel, apps from the left Right end of the panel Line Right Each evokes a desk people know with Lens's own parts. No other system's logos, icons, wallpapers or fonts are used, and the names say \"-style\" because that is what they are.",
+   "path": [
+    "Docs",
+    "Desktop layouts",
+    "The six"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/DESKTOP_LAYOUTS.md",
+    "heading": "The six"
+   },
+   "source": "docs/DESKTOP_LAYOUTS.md"
+  },
+  {
+   "id": "doc.desktop-layouts.2",
+   "kind": "doc",
+   "title": "Desktop layouts: What a layout sets",
+   "text": "Exactly these settings ( LAYOUT KEYS in src/themes/layouts.ts ), and the Dock style's own icon size when the style changes, as picking that style does: topBar.enabled , dock.style , dock.position , dock.alignment , dock.systemArea , dock.magnification , dock.indicator , dock.showLabels , dock.autoHide , windowControls.position , windowControls.order . \"Which layout is on\" is a plain comparison of those values ( activeLayout ), so nothing extra is saved and an older Lens reads the same settings.",
+   "path": [
+    "Docs",
+    "Desktop layouts",
+    "What a layout sets"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/DESKTOP_LAYOUTS.md",
+    "heading": "What a layout sets"
+   },
+   "source": "docs/DESKTOP_LAYOUTS.md"
+  },
+  {
+   "id": "doc.desktop-layouts.3",
+   "kind": "doc",
+   "title": "Desktop layouts: Looks and their layouts",
+   "text": "Look or theme Offers --- --- Bevel 95, Meadow Blue, Sky Glass Classic Windows Silk Bloom, Windows Mesh Windows-style Gel Candy, Dune Studio, Sequoia Frost Mac-style Neon Tiles, Frost Glass, Quiet Hills Linux-style Ember Terminal Linux panel",
+   "path": [
+    "Docs",
+    "Desktop layouts",
+    "Looks and their layouts"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/DESKTOP_LAYOUTS.md",
+    "heading": "Looks and their layouts"
+   },
+   "source": "docs/DESKTOP_LAYOUTS.md"
+  },
+  {
+   "id": "doc.desktop-layouts.4",
+   "kind": "doc",
+   "title": "Desktop layouts: Window buttons that match",
+   "text": "Window buttons have a look (the theme's) and a side and order (the layout's). - The Windows looks and Bevel 95 use Windows-style buttons ( windowControls.style: \"caption\" ): square minimise, maximise and close with line glyphs and a red close. Bevel 95 draws them as small grey raised boxes, Meadow Blue as blue gel squares with a red close, Sky Glass as one glass strip with a wide red pane, Silk Bloom flat. - Over other apps, Windows already draws those buttons, so with this style Lens paints nothing over them ( caption paint::keeps native buttons ). Lens's own windows draw them in the page. - Mac-style puts traffic lights on the left, close first. The left is used only where a title bar is free there; apps with tabs or tools in the title bar keep their buttons on the right (docs/WINDOW STYLING.md, \"which side\"). - Lens Browser places its window buttons by its own frame setting.",
+   "path": [
+    "Docs",
+    "Desktop layouts",
+    "Window buttons that match"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/DESKTOP_LAYOUTS.md",
+    "heading": "Window buttons that match"
+   },
+   "source": "docs/DESKTOP_LAYOUTS.md"
+  },
+  {
+   "id": "doc.desktop-layouts.5",
+   "kind": "doc",
+   "title": "Desktop layouts: What the audit found (2026-12-08)",
+   "text": "Before this, every Windows and retro look showed a Mac-style Top Bar above a centred taskbar and traffic-light window buttons, because a theme rightly never moves the Dock or the bar and there was no layout to offer. Bevel 95 with Classic Windows now reads as what it is: no top bar, a grey raised taskbar from the left with app names, the clock in the corner, grey caption boxes. One real bug surfaced: app names on gel taskbar tiles (Meadow Blue, Gel Candy) were white on white; they take the tile's ink now.",
+   "path": [
+    "Docs",
+    "Desktop layouts",
+    "What the audit found (2026-12-08)"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/DESKTOP_LAYOUTS.md",
+    "heading": "What the audit found (2026-12-08)"
+   },
+   "source": "docs/DESKTOP_LAYOUTS.md"
+  },
+  {
+   "id": "doc.desktop-layouts.6",
+   "kind": "doc",
+   "title": "Desktop layouts: Where it lives",
+   "text": "File What it holds --- --- src/themes/layouts.ts DESKTOP LAYOUTS , applyLayout , activeLayout , LAYOUT KEYS src/themeux/LayoutPicker.tsx The card and the miniatures ( LayoutMini ) src/themeux/ThemeTab.tsx LookFinishRow The look's layout offer, with Undo src/themes/packs.ts layout Which layout a pack offers src/components/TrafficLights.tsx , src/styles/global.css Windows-style caption buttons and each look's version src-tauri/src/caption paint.rs , win caption engine.rs Lens leaves Windows' own buttons alone with that style",
+   "path": [
+    "Docs",
+    "Desktop layouts",
+    "Where it lives"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/DESKTOP_LAYOUTS.md",
+    "heading": "Where it lives"
+   },
+   "source": "docs/DESKTOP_LAYOUTS.md"
+  },
+  {
    "id": "doc.dither.0",
    "kind": "doc",
    "title": "Lens dither material",
@@ -12997,6 +13115,107 @@
     "heading": "For contributors"
    },
    "source": "docs/LENS_MAGIC.md"
+  },
+  {
+   "id": "doc.liquid-glass.0",
+   "kind": "doc",
+   "title": "Liquid glass",
+   "text": "Liquid is a Dock finish: clear glass that shows your wallpaper, softly frosted, with light caught along its edges. Because every Lens flyout wears the Dock's finish (DESIGN.md §3.9), picking it puts the same glass on the Dock, the Top Bar, Quick settings, the Launcher, search, menus, notifications and Settings. It is an original Lens material in the spirit of the glass people know from recent desktops. No other system's artwork, icons or names are used. - Pick it: Settings › Dock & Bar › Glass (quick look), or Look › Finish and rim › Glass & light › Liquid . - Ask for it: \"liquid glass dock\", \"glass\", \"frosted\", \"glassmorphism\" all find it ( findDockFinish ). - Frost, the older see-through finish, became Liquid: a saved frost (or glare ) reads as liquid .",
+   "path": [
+    "Docs",
+    "Liquid glass"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/LIQUID_GLASS.md",
+    "heading": "Liquid glass"
+   },
+   "source": "docs/LIQUID_GLASS.md"
+  },
+  {
+   "id": "doc.liquid-glass.1",
+   "kind": "doc",
+   "title": "Liquid glass: Why it is built this way",
+   "text": "Every Lens surface is its own see-through window. CSS backdrop-filter only blurs what is inside a window, never the desktop behind it (docs/CORE PATCH PLAN.md §4), so the old Frost was a tint with no frost at all. A live blur would also be redone on every frame something moves under it, and the rule is no backdrop-filter in new code (DESIGN.md §9; docs/SMOOTHNESS.md G-16). Windows' own acrylic fills a whole window rectangle and can't follow a rounded pill (same section of the patch plan). Lens draws the wallpaper itself, so it can do better with less: 1. One still per wallpaper. When the wallpaper changes, the wallpaper window draws it once into a 160 px canvas with a blur and a little extra colour ( makeGlassStill ), about 5 KB as a JPEG, and keeps it in localStorage ( lens.liquidGlass.v1 ), which every Lens window shares. Other windows hear about a new one through the browser's own sto",
+   "path": [
+    "Docs",
+    "Liquid glass",
+    "Why it is built this way"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/LIQUID_GLASS.md",
+    "heading": "Why it is built this way"
+   },
+   "source": "docs/LIQUID_GLASS.md"
+  },
+  {
+   "id": "doc.liquid-glass.2",
+   "kind": "doc",
+   "title": "Liquid glass: Text stays readable",
+   "text": "Surface Text checked Target --- --- --- Panels and menus (Quick settings, Launcher, search, Settings, notifications, context menus) body ink and secondary ink, moved half way to the body ink 4.7:1 (0.2 of headroom for the washes cards lay on a panel) The Dock plate and the Top Bar (a clock, a few labels) body ink and secondary ink, moved most of the way to the body ink 4.5:1 - The secondary ink on glass is set by the finish ( --lg-secondary , --lg-secondary-bar ), so the number checked is the number painted. - On a dark theme the sheen is at most 13 % white, on a light theme 24 %. If a theme's own text is so close to the line that even a full tint fails with the sheen, the sheen is halved, then dropped. Text comes before shine. - App icons are never tinted or recoloured (AGENTS.md §1).",
+   "path": [
+    "Docs",
+    "Liquid glass",
+    "Text stays readable"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/LIQUID_GLASS.md",
+    "heading": "Text stays readable"
+   },
+   "source": "docs/LIQUID_GLASS.md"
+  },
+  {
+   "id": "doc.liquid-glass.3",
+   "kind": "doc",
+   "title": "Liquid glass: When it turns to frost",
+   "text": "The same finish with a full tint: a frosted solid in the theme's colour with the same edges. When Why --- --- Windows' transparency effects are off The person asked Windows for no see-through surfaces Reduced transparency, high contrast (Lens or Windows) or forced colours Same request, stronger Lens isn't drawing the wallpaper (Windows' own picture) There is no still to line up; the tint is 90 %, never a see-through pane A live scene whose frame can't be read back, or an HTML wallpaper Same",
+   "path": [
+    "Docs",
+    "Liquid glass",
+    "When it turns to frost"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/LIQUID_GLASS.md",
+    "heading": "When it turns to frost"
+   },
+   "source": "docs/LIQUID_GLASS.md"
+  },
+  {
+   "id": "doc.liquid-glass.4",
+   "kind": "doc",
+   "title": "Liquid glass: Limits, said plainly",
+   "text": "- Windows behind a panel don't show through. The glass shows the wallpaper, not other apps' windows. Showing those needs a live capture of the screen, which costs what this design avoids. - Live scenes give one still , taken about two seconds after the scene starts. The glass doesn't move with the scene. - Several screens: the still is the main screen's wallpaper, placed per screen. With \"same on every screen\" it lines up everywhere; with a different picture per screen, the other screens' glass shows the main screen's picture. A still per screen is the next step. - The edge doesn't bend the picture. True refraction needs a displacement filter over a moving backdrop. The lit edges give the thickness instead. - Not yet looked at on a real PC: alignment at 125 % and 150 % scaling and on a second screen with a different scale. The rig below checks 100 %.",
+   "path": [
+    "Docs",
+    "Liquid glass",
+    "Limits, said plainly"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/LIQUID_GLASS.md",
+    "heading": "Limits, said plainly"
+   },
+   "source": "docs/LIQUID_GLASS.md"
+  },
+  {
+   "id": "doc.liquid-glass.5",
+   "kind": "doc",
+   "title": "Liquid glass: Where it lives",
+   "text": "File What it holds --- --- src/themes/glass/liquid.ts The still ( makeGlassStill , saveGlassStill ), the tint ( glassScrim , glassInks ) and applyLiquidGlass , which sets --lg-wall , --lg-scrim , --lg-scrim-bar , --lg-sheen and the secondary inks on <html src/surfaces/WallpaperSurface.tsx Makes the still when a picture or video loads, and once for a scene src/hooks/useLensState.ts Calls applyLiquidGlass with the theme's surface and inks on every config change. Does nothing unless the finish is Liquid src/dock/finishes.css .df-liquid The layers: light, tint, still src/dock/finishes.ts The finish entry and the retired frost and glare ids",
+   "path": [
+    "Docs",
+    "Liquid glass",
+    "Where it lives"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/LIQUID_GLASS.md",
+    "heading": "Where it lives"
+   },
+   "source": "docs/LIQUID_GLASS.md"
   },
   {
    "id": "doc.living-themes.0",
@@ -16920,7 +17139,7 @@
    "id": "doc.themes-audit.8",
    "kind": "doc",
    "title": "Theme audit: Like Alabaster Daylight (19)",
-   "text": "Pack Distance from the featured look Its closest pack overall --- --- --- Catppuccin Latte 0.15 Alabaster Daylight (0.15) Daltonized Light 0.20 GitHub Light (0.09) GitHub Light 0.21 Daltonized Light (0.09) One Half Light 0.26 GitHub Light (0.18) Gel Candy 0.27 Alabaster Daylight (0.27) Lilac Dawn 0.34 Catppuccin Latte (0.34) Base16 Cupcake 0.36 Rosé Pine Dawn (0.17) Rosé Pine Dawn 0.40 Base16 Cupcake (0.17) Solarized Light 0.41 One Half Light (0.26) Meadow Blue 0.42 Alabaster Daylight (0.42) Lens Expressive Light 0.43 Alabaster Daylight (0.43) Circit 0.43 Daltonized Light (0.36) Quiet Hills 0.47 Rosé Pine Dawn (0.39) Gruvbox Light 0.49 Base16 Cupcake (0.32) Sky Glass 0.50 Catppuccin Latte (0.45) Honu Lagoon 0.50 Base16 Cupcake (0.31) Koi Mosaic 0.51 Honu Lagoon (0.31) Vapor Sunset 0.76 Riso Bloom (0.60) Bevel 95 1.07 Meadow Blue (0.99)",
+   "text": "Pack Distance from the featured look Its closest pack overall --- --- --- Catppuccin Latte 0.15 Alabaster Daylight (0.15) Daltonized Light 0.20 GitHub Light (0.09) GitHub Light 0.21 Daltonized Light (0.09) One Half Light 0.26 GitHub Light (0.18) Gel Candy 0.27 Alabaster Daylight (0.27) Lilac Dawn 0.34 Catppuccin Latte (0.34) Base16 Cupcake 0.36 Rosé Pine Dawn (0.17) Rosé Pine Dawn 0.40 Base16 Cupcake (0.17) Solarized Light 0.41 One Half Light (0.26) Lens Expressive Light 0.43 Alabaster Daylight (0.43) Circit 0.43 Daltonized Light (0.36) Meadow Blue 0.45 Sky Glass (0.45) Quiet Hills 0.47 Rosé Pine Dawn (0.39) Gruvbox Light 0.49 Base16 Cupcake (0.32) Sky Glass 0.50 Meadow Blue (0.45) Honu Lagoon 0.50 Base16 Cupcake (0.31) Koi Mosaic 0.51 Honu Lagoon (0.31) Vapor Sunset 0.76 Riso Bloom (0.60) Bevel 95 1.07 Meadow Blue (0.96)",
    "path": [
     "Docs",
     "Theme audit",
@@ -17039,7 +17258,7 @@
    "id": "doc.themes-audit.15",
    "kind": "doc",
    "title": "Theme audit: Like Solarized Matte (3)",
-   "text": "Pack Distance from the featured look Its closest pack overall --- --- --- Base16 Eighties 0.45 One Dark (0.23) GitHub Dark Dimmed 0.50 GitHub Dark (0.25) Silk Bloom 0.67 GitHub Dark Dimmed (0.52)",
+   "text": "Pack Distance from the featured look Its closest pack overall --- --- --- Base16 Eighties 0.45 One Dark (0.23) GitHub Dark Dimmed 0.50 GitHub Dark (0.25) Silk Bloom 0.70 GitHub Dark Dimmed (0.52)",
    "path": [
     "Docs",
     "Theme audit",
@@ -17208,7 +17427,7 @@
    "id": "doc.theme-looks.0",
    "kind": "doc",
    "title": "Theme looks",
-   "text": "A look is a theme pack that redraws more than colours: type, textures, light, edges, shadows, title bars, buttons and the Top Bar / Dock plate. The sixteen built-in looks are the desktops in the website's \"Looks people build\" gallery (docs/site/js/themescenes.js), each built as a real Lens theme. Family Looks --- --- Linux Neon Tiles, Ember Terminal, Frost Glass, Quiet Hills Windows Sky Glass, Meadow Blue, Silk Bloom Mac Gel Candy, Dune Studio Retro Phosphor, Bevel 95, Vapor Sunset, Pixel Quest Art Ink Wave, Riso Bloom, Night Signal All names, art, wallpapers and the pixel font are original. No OS logos, wallpapers or fonts are copied.",
+   "text": "A look is a theme pack that redraws more than colours: type, textures, light, edges, shadows, title bars, buttons and the Top Bar / Dock plate. The sixteen built-in looks are the desktops in the website's \"Looks people build\" gallery (docs/site/js/themescenes.js), each built as a real Lens theme. Family Looks --- --- Linux Neon Tiles, Ember Terminal, Frost Glass, Quiet Hills Windows Sky Glass, Meadow Blue, Silk Bloom Mac Gel Candy, Dune Studio Retro Phosphor, Bevel 95, Vapor Sunset, Pixel Quest Art Ink Wave, Riso Bloom, Night Signal All names, art, wallpapers and the pixel font are original. No OS logos, wallpapers or fonts are copied. Each look in the Linux, Windows and Mac families (and Bevel 95) also names the desktop layout it evokes, offered as one button with Undo and never applied by the theme: see DESKTOP LAYOUTS.md. The Windows looks and Bevel 95 use Windows-style window buttons",
    "path": [
     "Docs",
     "Theme looks"
@@ -17224,7 +17443,7 @@
    "id": "doc.theme-looks.1",
    "kind": "doc",
    "title": "Theme looks: Where it lives",
-   "text": "File What it holds --- --- src/themes/looks/look.ts The ThemeLook spec, validateLook , contrast helpers, and lookRootState (the data-look- attributes and --look- properties a look puts on <html ). src/themes/looks/looks.css Draws every look role from those attributes. Selectors and generated values only. src/themes/looks/packs.ts The sixteen packs (tier Looks ), each with its look, family, glass, blur, Dock style hint and wallpaper preset. src/themes/looks/pixelFont.css \"Lens Pixel\", an original 5×9 face, generated by tools/themes/pixel-font/build.py from glyphs.txt . src/studio/backdrop/engine/presets.ts The Looks preset group: one Backdrop Lab wallpaper per look.",
+   "text": "File What it holds --- --- src/themes/looks/look.ts The ThemeLook spec, validateLook , contrast helpers, and lookRootState (the data-look- attributes and --look- properties a look puts on <html ). src/themes/looks/looks.css Draws every look role from those attributes. Selectors and generated values only. src/themes/looks/packs.ts The sixteen packs (tier Looks ), each with its look, family, glass, blur, Dock style hint, layout hint and wallpaper preset. src/themes/looks/pixelFont.css \"Lens Pixel\", an original 5×9 face, generated by tools/themes/pixel-font/build.py from glyphs.txt . src/studio/backdrop/engine/presets.ts The Looks preset group: one Backdrop Lab wallpaper per look.",
    "path": [
     "Docs",
     "Theme looks",
@@ -17275,7 +17494,7 @@
    "id": "doc.theme-looks.4",
    "kind": "doc",
    "title": "Theme looks: Applying",
-   "text": "applyThemePack applies a look whole: colours, corners, icons, window buttons, folders, its font, glass and blur. Leaving a look for a theme without one puts back the Lens defaults for anything still exactly as the look set it. A look never touches the Dock: the Current theme card offers the look's wallpaper , Dock style and Dock finish as separate buttons, each with Undo.",
+   "text": "applyThemePack applies a look whole: colours, corners, icons, window buttons, folders, its font, glass and blur. Leaving a look for a theme without one puts back the Lens defaults for anything still exactly as the look set it. A look never touches the Dock: the Current theme card offers the look's wallpaper , Dock style (or its layout , when it has one) and Dock finish as separate buttons, each with Undo.",
    "path": [
     "Docs",
     "Theme looks",
