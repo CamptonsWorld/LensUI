@@ -83,7 +83,12 @@ Lens, its installer and every script in this repo must never:
 
 Found by the 2026-12-08 Fable pass and not yet up to these rules. Remove a line when it is fixed.
 
-None open. Add a line here when a check or review finds one.
+- If Tauri can't build Lens's first windows (for example a broken WebView2 profile), Lens stops
+  with no message (S1).
+- Opening apps, files and links (`ShellExecuteW`), the clipboard and a few file dialogs run on
+  Lens's main thread and can wait on a slow disk or another app (S3).
+- Setup work at every start (start-with-Windows, example plugins, the Lens wallpaper window) runs on
+  the main thread (S2).
 
 ## Release checklist (add to every release)
 
