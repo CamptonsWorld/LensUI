@@ -65,6 +65,7 @@ const DockMock: React.FC<{ kind: "floating" | "taskbar" }> = ({ kind }) => (
       <span style={{ width: 1, height: 28, background: "var(--lens-border)" }} />
       <MiniPlayer variant={kind === "floating" ? "dock" : "topbar"} fixed={{ now, position: 64_000 }} />
       {kind === "floating" && <MiniPlayer variant="dock" hover fixed={{ now, position: 64_000 }} />}
+      {kind === "floating" && <MiniPlayer variant="dock" face="settings" fixed={{ now, position: 64_000 }} />}
       {kind === "taskbar" && <span style={{ marginLeft: "auto", fontSize: 12, opacity: 0.8 }}>3:09 PM</span>}
     </div>
   </div>
