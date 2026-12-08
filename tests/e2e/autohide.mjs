@@ -420,6 +420,33 @@ const SCENARIOS = [
       await noFlyoutOpen(s, "dock-top");
     },
   },
+  {
+    id: "dock-overlap-lens-browser",
+    title: "Dock (hide when covered): a maximised or full-screen Lens Browser hides it like any app; closing it brings the Dock back",
+    async run(s) {
+      await setConfig(s, (c) => { c.dock.autoHide = "overlap"; c.dock.position = "bottom"; });
+      await d(`move ${mid().join(" ")}`);
+      await sleep(1500);
+      const baseline = (await dockState(s)).shown;
+      // Lens Browser is a window of Lens's own process; the overlap test used to skip every Lens
+      // window, so the Dock stayed over a maximised browser.
+      await invoke(await page(s, "dock"), "browser_open", { url: null, source: "e2e" });
+      let w = { found: false };
+      for (let i = 0; i < 40 && !w.found; i++) { await sleep(250); w = await d("win Lens Browser"); }
+      if (!w.found) throw new Error("Lens Browser never opened");
+      const max = await d("winmax Lens Browser");
+      if (!max.ok) throw new Error(`winmax: ${max.error}`);
+      await d(`move ${mid().join(" ")}`);
+      await expectWithin("Lens Browser maximised", () => dockState(s), false, 3000);
+      await d("game");
+      await expectStays("Lens Browser full screen", () => dockState(s), false, 1500);
+      await d(`move ${mid()[0]} ${SCREEN.h - 1}`);
+      await expectWithin("the bottom edge still reveals it", () => dockState(s), true, 1500);
+      await d(`move ${mid().join(" ")}`);
+      await d("winclose Lens Browser");
+      await expectWithin("Lens Browser closed: back to how it was", () => dockState(s), baseline, 3000);
+    },
+  },
   sideDockScenario("left"),
   sideDockScenario("right"),
   {
