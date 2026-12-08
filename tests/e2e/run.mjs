@@ -693,6 +693,8 @@ const SCENARIOS = [
         ps(`Add-Type -Namespace W -Name M -MemberDefinition '[DllImport("user32.dll")] public static extern System.IntPtr WindowFromPoint(POINT p); [DllImport("user32.dll")] public static extern System.IntPtr GetAncestor(System.IntPtr h, uint f); [DllImport("user32.dll")] public static extern bool ShowWindow(System.IntPtr h, int c); public struct POINT { public int X, Y; }'; $p=New-Object W.M+POINT; $p.X=${x}; $p.Y=${y}; $h=[W.M]::GetAncestor([W.M]::WindowFromPoint($p),2); [W.M]::ShowWindow($h,6) | Out-Null; [Int64]$h`).trim();
       let top = under(cx, cy);
       for (let i = 0; i < 4 && top !== "Lens Desktop Folder" && !top.startsWith("Lens"); i++) {
+        // The desktop itself is never minimised: when it is on top, the tab must be above it.
+        if (top === "Program Manager" || top === "") break;
         console.log(`note  desktop-tab-drag: minimizing "${top}" over the tab`);
         minimized.push(minimizeAt(cx, cy));
         await sleep(600);
