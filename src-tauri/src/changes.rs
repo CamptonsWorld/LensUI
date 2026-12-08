@@ -53,8 +53,7 @@ pub struct Change {
 /// Source files that call an OS-writing API and leave nothing to undo, with the reason.
 #[allow(dead_code)] // read by tools/changes/check.mjs
 pub const NOT_CHANGES: &[(&str, &str)] = &[
-    ("win_events.rs", "SetWinEventHook, out of context: read-only listener that ends with the process"),
-    ("win_tiler.rs", "SetWinEventHook, out of context: read-only listener that ends with the process"),
+    ("window_store.rs", "SetWinEventHook, out of context: read-only listener that ends with the process"),
     ("win_caption_engine.rs", "SetWinEventHook, out of context: read-only listener that ends with the process"),
     ("snip/win.rs", "HKCU DWORD helpers; their callers are registered (print-screen, windows-accent)"),
     ("snip/overlay_win.rs", "RegisterHotKey Esc only while the snip overlay is up; unregistered when it closes, and Windows drops it with the window and thread"),

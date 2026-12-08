@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { PowerButtons } from "../ui/PowerButtons";
 import {
   Palette,
   Music,
@@ -26,7 +27,7 @@ import {
   MessageSquare,
   FlaskConical,
   Search,
-  Power,
+  CircleX,
   ExternalLink,
   X,
   SlidersHorizontal,
@@ -38,7 +39,7 @@ import { buildIndex, search, type SearchEntry } from "./search";
 import { preloadSettingsPage } from "./pages";
 import { ModePill } from "./simple/ModePill";
 import { inSimpleNav, isAdvancedHit, morePages, type SettingsMode } from "./simple/mode";
-import { oops } from "../ui/oops";
+import { oops, quiet } from "../ui/oops";
 import { t } from "../i18n";
 
 const ICONS: Record<string, React.FC<{ size?: number; strokeWidth?: number; color?: string; "aria-hidden"?: boolean }>> = {
@@ -207,6 +208,7 @@ export const SettingsNav: React.FC<{
                   key={p.id}
                   type="button"
                   data-page={p.id}
+                  data-guide-id={`settings.nav.${p.id}`}
                   className={`cc-nav-btn ${page === p.id ? "active" : ""} ${simple && !inSimpleNav(p.id) ? "ss-nav-extra" : ""}`}
                   aria-current={page === p.id ? "page" : undefined}
                   onClick={() => onNavigate(p.id)}
@@ -235,9 +237,12 @@ export const SettingsNav: React.FC<{
           <span>{t("Setup Wizard")}</span>
         </button>
         <button data-weight="light" type="button" className="cc-nav-btn sh-quit" onClick={() => invoke("quit_lens").catch(oops("quit Lens"))}>
-          <Power size={15} strokeWidth={2.1} aria-hidden />
+          <CircleX size={15} strokeWidth={2.1} aria-hidden />
           <span>{t("Quit Lens")}</span>
         </button>
+        {/* Windows power at the bottom left: Sleep, Restart, Shut down, Lock, Sign out (Campton
+            2026-12-05). Restart, Shut down and Sign out need a second click. */}
+        <PowerButtons where="Settings" compact session className="sh-nav-power" onDone={() => void invoke("hide_surface", { label: "settings" }).catch(quiet)} />
       </div>
     </aside>
   );

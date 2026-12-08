@@ -53,7 +53,9 @@ describe("B-131: the Launcher left open after a click outside", () => {
     // focus gets no blur, so the foreground window alone is no promise the Launcher will close.
     // The foreground moving off the Launcher (its blur, seen from Windows) closes it too: a click is
     // only seen through GetAsyncKeyState's "pressed since" bit, which another process may take.
-    const start = w.indexOf("if (clicked || lost_focus) && launcher_settled");
+    // The click is the shared outside-click gate's fresh press, so the opening click never counts.
+    expect(w).toContain('outside_click::fresh_click("launcher"');
+    const start = w.indexOf("if (launcher_click || lost_focus) && launcher_settled");
     expect(start).toBeGreaterThan(0);
     const rule = w.slice(start, w.indexOf("// --- TOP BAR AUTO-HIDE ON OVERLAP ---"));
     expect(rule).toContain('glide_hide_surface(&watcher_handle, "launcher")');
@@ -65,8 +67,11 @@ describe("B-131: the Launcher left open after a click outside", () => {
 
   test("a Quick Settings press that counts as closing still dismisses the other flyouts", () => {
     const s = read("src-tauri/src/commands/surfaces.rs");
-    const f = s.slice(s.indexOf("fn open_quicksettings_tab_cmd"), s.indexOf("let cfg = state.config", s.indexOf("fn open_quicksettings_tab_cmd")));
-    const early = f.slice(f.indexOf('hidden_just_now("quicksettings")'), f.indexOf("return;"));
+    // The click path lives in `open_quicksettings` (the command and the Top Bar hover share it).
+    const f = s.slice(s.indexOf("fn open_quicksettings("), s.indexOf("let cfg = state.config", s.indexOf("fn open_quicksettings(")));
+    const at = f.indexOf('hidden_just_now("quicksettings")');
+    expect(at).toBeGreaterThan(-1);
+    const early = f.slice(at, f.indexOf("return;", at));
     expect(early).toContain('dismiss_other_surfaces(&app, "quicksettings")');
   });
 });

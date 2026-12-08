@@ -69,6 +69,10 @@ pub const RULES: &[Rule] = &[
     r("appSummon", "Summon keys", C::ChangeSettings, K),
     r("dndSchedule", "Do Not Disturb", C::QuickSettings, L),
     r("command", "Command & Shelf", C::ChangeSettings, L),
+    // What rides along with an ask (clipboard, the page, the window) and which AI answers it
+    // decide what leaves the person's hands, so an AI app changing them always asks first.
+    r("command.autoAttach", "Command & Shelf", C::ChangeSettings, K),
+    r("command.providers", "Command & Shelf", C::ChangeSettings, K),
     r("typing", "Typing", C::ChangeSettings, L),
     // Lens Mobile and camera gestures: an AI may tune them, but never switch on remote control or
     // the camera, or widen what a phone may do. `gestures.map` stays tunable: Rust checks every
@@ -208,6 +212,8 @@ pub const FIELDS: &[(&str, &str, &str, &str)] = &[
     ("topBar.autoHide", "Top bar auto-hide", "When the top bar hides.", r#"{"enum":["overlap","never","always"]}"#),
     ("topBar.height", "Top bar height", "Height of the top bar in pixels.", r#"{"minimum":24,"maximum":64}"#),
     ("topBar.pointerHalo", "Pointer halo", "A see-through ring at the pointer where clicks pass through the top bar. Never shown while Windows' transparency effects are off.", "{}"),
+    ("topBar.orbOpensHome", "Orb opens Home (retired)", "Retired with the old Dashboard window: ignored. The Lens orb always opens Lens Browser, and Home is its new tab.", "{}"),
+    ("topBar.homeFullScreen", "Full-screen Home (retired)", "Retired with the old Dashboard window: ignored. Home is Lens Browser's new tab.", "{}"),
     ("windowControls.style", "Window button style", "The look of window buttons, in Lens windows and over other apps: classic, soft, small dots or pills.", r#"{"enum":["traffic-classic","traffic-muted","minimal-dots","accent-pills"]}"#),
     ("settingsMode", "Settings detail", "Simple shows the core settings with previews; Advanced shows every option.", r#"{"enum":["","simple","advanced"]}"#),
     ("windowControls.order", "Window button order", "Order of the window buttons.", r#"{"enum":["yellow-green-red","green-yellow-red","red-yellow-green"]}"#),

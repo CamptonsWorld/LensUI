@@ -7,21 +7,21 @@
       "p95": 16.7,
       "longTasks": 0,
       "cls": 0.0081,
-      "fcp": 880
+      "fcp": 630
     },
     "dock-magnification": {
       "p50": 16.7,
       "p95": 33.3,
       "longTasks": 0,
       "cls": 0.0147,
-      "fcp": 902
+      "fcp": 652
     },
     "dock-search-glide": {
       "p50": 16.7,
       "p95": 33.3,
       "longTasks": 2,
       "cls": 0,
-      "fcp": 896
+      "fcp": 638
     },
     "command-mini-expand": {
       "p50": 16.7,
@@ -35,7 +35,7 @@
       "p95": 66.6,
       "longTasks": 11,
       "cls": 0.055,
-      "fcp": 1020,
+      "fcp": 744,
       "switchMs": 77,
       "longPerStep": 2
     },
@@ -44,14 +44,14 @@
       "p95": 50.0,
       "longTasks": 11,
       "cls": 0,
-      "fcp": 986
+      "fcp": 748
     },
     "playground-sand": {
       "p50": 16.7,
       "p95": 16.8,
       "longTasks": 0,
       "cls": 0,
-      "fcp": 922
+      "fcp": 722
     },
     "playground-fluid": {
       "p50": 16.7,
@@ -65,35 +65,35 @@
       "p95": 16.7,
       "longTasks": 0,
       "cls": 0,
-      "fcp": 886
+      "fcp": 678
     },
     "playground-constellation": {
       "p50": 16.7,
       "p95": 16.8,
       "longTasks": 0,
       "cls": 0,
-      "fcp": 870
+      "fcp": 646
     },
     "playground-aurora": {
       "p50": 66.6,
       "p95": 66.7,
       "longTasks": 81,
       "cls": 0,
-      "fcp": 930
+      "fcp": 712
     },
     "playground-rain": {
       "p50": 16.7,
       "p95": 33.3,
       "longTasks": 0,
       "cls": 0,
-      "fcp": 972
+      "fcp": 844
     },
     "playground-starfield": {
       "p50": 16.7,
       "p95": 16.7,
       "longTasks": 0,
       "cls": 0,
-      "fcp": 902
+      "fcp": 682
     },
     "playground-skyclock": {
       "p50": 16.7,
@@ -107,7 +107,7 @@
       "p95": 116.6,
       "longTasks": 40,
       "cls": 0,
-      "fcp": 1124
+      "fcp": 990
     },
     "feel-rapid-press": {
       "p50": 16.7,
@@ -121,21 +121,21 @@
       "p95": 16.8,
       "longTasks": 0,
       "cls": 0,
-      "fcp": 1020
+      "fcp": 766
     },
     "feel-popout-grow": {
       "p50": 16.7,
       "p95": 16.7,
       "longTasks": 0,
       "cls": 0,
-      "fcp": 1216
+      "fcp": 968
     },
     "deskwidgets-reflow": {
       "p50": 16.7,
       "p95": 33.3,
       "longTasks": 1,
       "cls": 0.01,
-      "fcp": 1000
+      "fcp": 784
     }
   },
   "_findings": {

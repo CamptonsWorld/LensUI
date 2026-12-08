@@ -429,6 +429,20 @@ pub fn clipboard_preview(max_chars: usize) -> Option<String> {
     }
 }
 
+/// The clipboard's text, for Lens Browser's right-click Paste (the person asked to paste it, so a
+/// password manager's private mark doesn't stop it; nothing is kept or logged). `None` when the
+/// clipboard holds no text.
+pub fn clipboard_text(max_chars: usize) -> Option<String> {
+    unsafe {
+        if !open_retry(0) {
+            return None;
+        }
+        let text = read_text(max_chars);
+        CloseClipboard();
+        text
+    }
+}
+
 /// Windows' clipboard change counter (Copy's check that the app really copied; nothing is read).
 pub fn sequence() -> u32 {
     use windows::Win32::System::DataExchange::GetClipboardSequenceNumber;

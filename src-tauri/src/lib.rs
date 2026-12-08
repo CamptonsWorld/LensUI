@@ -1,6 +1,8 @@
 mod agent_cli;
+mod blocking;
 mod ai;
 mod config;
+mod config_store;
 // How every settings file is loaded and saved so choices survive updates (docs/plans/follow-through.md).
 mod keep;
 mod report;
@@ -17,8 +19,12 @@ mod caption_track;
 mod caption_rules;
 mod win_caption_engine;
 mod win_dwm_engine;
+mod wake;
+mod http;
 #[cfg(windows)]
 mod win_events;
+mod window_store;
+mod perf_counters;
 mod win_focus_dim;
 mod win_hook_guard;
 mod win_folders;
@@ -84,6 +90,7 @@ mod clip;
 mod magic;
 mod presence;
 mod pets;
+mod identity;
 mod coreapps;
 mod commands;
 mod control;
@@ -204,6 +211,12 @@ pub fn run() {
         std::process::exit(code);
     }
 
+    // One Lens shell per session: a second copy (Start with Windows after a manual start, a
+    // second click on the shortcut) hands over to the running Lens and exits (app/single_shell.rs).
+    if let Some(code) = app::single_shell::early_exit_code() {
+        std::process::exit(code);
+    }
+
     // Must be first: counts this shell boot before anything that could crash.
     let shell_startup = win_shell::shell_startup();
     let running_as_shell = shell_startup == win_shell::ShellStartup::Shell;
@@ -276,18 +289,24 @@ pub fn run() {
         }
     }
     let shared_config = Arc::new(Mutex::new(initial_config.clone()));
+    config_store::init(shared_config.clone());
     let dock_pill_width = Arc::new(Mutex::new(640.0f64));
     let dock_menu_open = Arc::new(Mutex::new(false));
     let topbar_visible_state = Arc::new(std::sync::atomic::AtomicBool::new(true));
     let topbar_search_open_state = Arc::new(std::sync::atomic::AtomicBool::new(false));
 
-    let bg_config = shared_config.clone();
     let bg_dock_pill_width = dock_pill_width.clone();
     let bg_dock_menu_open = dock_menu_open.clone();
     let bg_topbar_visible = topbar_visible_state.clone();
     let bg_topbar_search_open = topbar_search_open_state.clone();
 
     tauri::Builder::default()
+        // A destroyed window's remembered handle goes with it (app::fastwin).
+        .on_window_event(|w, e| {
+            if matches!(e, tauri::WindowEvent::Destroyed) {
+                crate::app::fastwin::forget(w.label());
+            }
+        })
         // One renderer watchdog for every webview, including windows created later (B-31).
         .on_page_load(|webview, payload| {
             crate::app::renderer::watch(webview);
@@ -313,7 +332,11 @@ pub fn run() {
         .setup(move |app| {
             // The centred loading bar before anything else in setup, so it is up while the rest
             // of setup runs (app::boot; it shows only once painted, and never on a fast start).
-            crate::app::boot::show(app.handle());
+            // A sign-in start asks "Start Lens?" first, in place of the bar (app::start_ask);
+            // the reveal waits for the answer while every page loads hidden behind the card.
+            if !crate::app::start_ask::begin(app.handle(), running_as_shell) {
+                crate::app::boot::show(app.handle());
+            }
             {
                 // A feature paused after repeated failures tells the Dock window, which shows
                 // one toast with "Turn back on".
@@ -331,7 +354,6 @@ pub fn run() {
                 app,
                 initial_config,
                 running_as_shell,
-                bg_config,
                 bg_dock_pill_width,
                 bg_dock_menu_open,
                 bg_topbar_visible,
@@ -460,6 +482,7 @@ pub fn run() {
             commands::guide::guide_progress_reset,
             // Lens Browser (docs/LENS_BROWSER.md)
             commands::browser::browser_open,
+            commands::browser::browser_orb_toggle,
             commands::browser::browser_default_status,
             commands::browser::browser_make_default,
             commands::browser::browser_unregister_default,
@@ -478,6 +501,10 @@ pub fn run() {
             commands::browser::browser_set_viewport,
             commands::browser::browser_set_overlay,
             commands::browser::browser_navigate,
+            commands::browser_menu::browser_save_url,
+            commands::browser_menu::browser_copy_image,
+            commands::browser_menu::browser_paste,
+            commands::browser_menu::menu_clipboard_text,
             commands::browser::browser_tab_activate,
             commands::browser::browser_tab_close,
             commands::browser::browser_tab_move,
@@ -485,9 +512,18 @@ pub fn run() {
             commands::browser::browser_tab_pin,
             commands::browser::browser_tab_mute,
             commands::browser::browser_tab_sleep,
+            commands::browser::browser_tab_rename,
+            commands::browser::browser_tab_reload,
+            commands::browser::browser_tab_volume,
+            commands::browser::browser_tabs_to_space,
+            commands::browser::browser_tabs_bookmark,
+            commands::browser::browser_tabs_save_folder,
+            commands::browser::browser_folder_reopen,
+            commands::browser::browser_read_aloud,
             commands::browser::browser_history_nav,
             commands::browser::browser_zoom,
             commands::browser::browser_find,
+            commands::browser::browser_print,
             commands::browser::browser_space_add,
             commands::browser::browser_space_remove,
             commands::browser::browser_space_switch,
@@ -506,15 +542,26 @@ pub fn run() {
             commands::browser::browser_settings_reset,
             commands::browser::browser_clear_data,
             commands::browser::browser_pick_folder,
+            commands::browser::browser_passwords_pick,
+            commands::browser::browser_passwords_import,
+            commands::browser::browser_passwords_summary,
+            commands::browser::browser_passwords_preview,
+            commands::browser::browser_passwords_for,
+            commands::browser::browser_passwords_fill,
+            commands::browser::browser_passwords_remove,
+            commands::browser::browser_passwords_clear,
             commands::browser::browser_about,
             commands::browser::browser_account,
             commands::browser::browser_page,
+            commands::browser::browser_learn,
             commands::browser::browser_events,
             commands::browser::browser_agent_check,
             commands::browser::browser_agent_describe,
             commands::browser::browser_agent_act,
             commands::browser::browser_permission_answer,
             commands::browser::browser_permissions_waiting,
+            commands::browser::browser_insecure_waiting,
+            commands::browser::browser_insecure_answer,
             commands::browser::browser_permissions_list,
             commands::browser::browser_permission_forget,
             commands::browser::browser_untrusted,
@@ -522,6 +569,7 @@ pub fn run() {
             commands::browser::browser_seek,
             commands::browser::browser_pip,
             commands::browser::browser_magic_capture,
+            commands::browser::browser_page_still,
             commands::browser::browser_download_reveal,
             commands::browser::browser_save_texts,
             commands::browser::browser_media_download,
@@ -637,6 +685,8 @@ pub fn run() {
             commands::theme::get_windows_theme,
             commands::theme::legacy_hook_status,
             commands::dock::get_running_windows,
+            commands::dock::get_window_list_cmd,
+            commands::dock::get_window_icons_cmd,
             attention::get_dock_attention,
             commands::dock::get_icon_for_path,
             commands::dock::get_shell_icon,
@@ -710,6 +760,7 @@ pub fn run() {
             commands::surfaces::set_settings_content_height_cmd,
             commands::notifications::push_notification_cmd,
             commands::surfaces::open_quicksettings_tab_cmd,
+            commands::surfaces::qs_hover_cmd,
             commands::surfaces::is_surface_visible_cmd,
             commands::surfaces::toggle_surface,
             commands::surfaces::open_surface,
@@ -850,6 +901,7 @@ pub fn run() {
             commands::ai::ai_status,
             commands::ai::ai_set_config,
             commands::ai::ai_set_secret,
+            commands::ai::ai_local_pull,
             commands::ai::ai_clear_secret,
             commands::ai::claude_app_try,
             commands::ai::ai_ask,
@@ -889,6 +941,8 @@ pub fn run() {
             commands::voice::voice_stop_speaking,
             commands::voice::voice_set_dock_ui,
             commands::power::quit_lens,
+            app::start_ask::start_ask_ready,
+            app::start_ask::start_ask_answer,
             commands::bridge::bridge_status,
             commands::bridge::bridge_set_enabled,
             commands::bridge::bridge_install,
@@ -1087,8 +1141,12 @@ pub fn run() {
             commands::dashboard::toggle_dashboard,
             commands::dashboard::dashboard_hide,
             commands::dashboard::dashboard_glass,
+            commands::dashboard::dashboard_size,
+            commands::dashboard::dashboard_blurred,
             commands::lens_menu::toggle_lens_menu,
             commands::lens_menu::lens_menu_hide,
+            commands::guide_tour::tour_show,
+            commands::guide_tour::tour_hide,
             commands::mobile::mobile_status,
             commands::mobile::mobile_set_on,
             commands::mobile::mobile_pair,
@@ -1117,6 +1175,11 @@ pub fn run() {
             pets::pet_set_hit_rect,
             pets::pet_env,
             pets::pet_world,
+            identity::identity_status,
+            identity::identity_create,
+            identity::identity_profile_set,
+            identity::identity_card,
+            identity::identity_card_read,
             pets::pet_list,
             pets::pet_save,
             pets::pet_remove,
@@ -1245,6 +1308,12 @@ pub fn run() {
         ]);
         move |invoke: tauri::ipc::Invoke<tauri::Wry>| {
             // Sync commands run inside this call, on the main thread: time them (app::mainwatch).
+            // A tab holds web pages, never Lens: nothing in one may run a command, not even
+            // Lens's own app framed inside a page (browser/filter.rs).
+            if browser::filter::is_tab_webview(invoke.message.webview().label()) {
+                invoke.resolver.reject("Web pages can't use Lens commands.");
+                return true;
+            }
             let _main = crate::app::mainwatch::command_started(invoke.message.command());
             #[cfg(feature = "admin")]
             if invoke.message.command().starts_with("mc_") {
@@ -1259,14 +1328,29 @@ pub fn run() {
             if let tauri::RunEvent::Exit = event {
                 // A clean exit is never a failed start.
                 crate::app::safe_start::mark_started();
-                crate::app::integration::shutdown(Some(_app_handle));
-                voice::shutdown();
-                win_dwm_engine::revert_dwm_theme();
-                win_taskbar::restore_taskbar_for_exit();
+                // Quit, the tray's Quit and "Restart to update" put everything back off the
+                // main thread before they ask to exit: not a second time here, on it.
+                let restored = commands::power::restored_before_exit();
+                if !restored {
+                    crate::app::integration::shutdown(Some(_app_handle));
+                    // Quit stops voice off this thread, with the rest of the restore.
+                    voice::shutdown();
+                    // Handing over to an updated Lens: its windows keep their styling, as in
+                    // `restore_before_exit`.
+                    if !win_taskbar::held_for_update() {
+                        win_dwm_engine::revert_dwm_theme();
+                    }
+                    win_taskbar::restore_taskbar_for_exit();
+                    // Settings still queued for the disk (Quit waited for them already).
+                    config::flush_saves(Duration::from_millis(1000));
+                }
                 // The taskbar is back, so the guardian has nothing to restore. Exits that do not
                 // pass through `restore_before_exit` used to leave it thinking Lens had crashed.
-                // (Ignored during an update swap, like everywhere else.)
-                crate::guardian::mark_clean();
+                // (Ignored during an update swap, like everywhere else.) A restore that gave up
+                // on a stuck step leaves the journal as it is, so the guardian finishes that step.
+                if !commands::power::restore_left_something() {
+                    crate::guardian::mark_clean();
+                }
             }
         });
 }

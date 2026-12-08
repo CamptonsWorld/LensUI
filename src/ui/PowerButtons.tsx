@@ -1,11 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Moon, Power, RotateCcw } from "lucide-react";
+import { Lock, LogOut, Moon, Power, RotateCcw } from "lucide-react";
 import { logFail } from "../failsafe/calls";
 import { failText } from "./oops";
 import "./powerButtons.css";
 
-export type PowerButtonAction = "sleep" | "restart" | "shutdown";
+export type PowerButtonAction = "sleep" | "restart" | "shutdown" | "lock" | "signout";
 
 /** How long a first click on Restart or Shut down stays armed, in ms. */
 export const POWER_ARM_MS = 4000;
@@ -22,9 +22,16 @@ export const POWER_BUTTONS: {
   { id: "shutdown", label: "Shut down", confirm: "Shut down?", icon: <Power size={13} strokeWidth={2.4} /> },
 ];
 
-/** Sleep runs at once; Restart and Shut down arm on the first click and run on the second. */
+/** Lock and Sign out, added where the row stands for the whole Windows session (the Settings rail's
+ * foot, Campton 2026-12-05). Sign out asks first, like the Lens menu. */
+export const SESSION_BUTTONS: typeof POWER_BUTTONS = [
+  { id: "lock", label: "Lock", icon: <Lock size={13} strokeWidth={2.4} /> },
+  { id: "signout", label: "Sign out", confirm: "Sign out?", icon: <LogOut size={13} strokeWidth={2.4} /> },
+];
+
+/** Sleep and Lock run at once; Restart, Shut down and Sign out arm on the first click and run on the second. */
 export function needsConfirm(action: PowerButtonAction): boolean {
-  return POWER_BUTTONS.some((p) => p.id === action && p.confirm !== undefined);
+  return [...POWER_BUTTONS, ...SESSION_BUTTONS].some((p) => p.id === action && p.confirm !== undefined);
 }
 
 /**
@@ -38,8 +45,11 @@ export const PowerButtons: React.FC<{
   where: string;
   onDone?: () => void;
   compact?: boolean;
+  /** Also offer Lock and Sign out. */
+  session?: boolean;
   className?: string;
-}> = ({ where, onDone, compact, className }) => {
+}> = ({ where, onDone, compact, session, className }) => {
+  const buttons = session ? [...POWER_BUTTONS, ...SESSION_BUTTONS] : POWER_BUTTONS;
   const [armed, setArmed] = useState<PowerButtonAction | null>(null);
   const [error, setError] = useState<string | null>(null);
   const timer = useRef<number | null>(null);
@@ -64,7 +74,7 @@ export const PowerButtons: React.FC<{
       return;
     }
     setArmed(null);
-    const label = POWER_BUTTONS.find((p) => p.id === action)?.label.toLowerCase() ?? action;
+    const label = buttons.find((p) => p.id === action)?.label.toLowerCase() ?? action;
     invoke("power_action_cmd", { action })
       .then(() => onDone?.())
       .catch((e) => {
@@ -90,7 +100,7 @@ export const PowerButtons: React.FC<{
           {error}
         </span>
       )}
-      {POWER_BUTTONS.map((p) => {
+      {buttons.map((p) => {
         const isArmed = armed === p.id;
         // Compact rows make room for the armed label by hiding the other buttons until it clears.
         if (compact && armed && !isArmed) return null;

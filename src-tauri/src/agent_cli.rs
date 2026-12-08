@@ -154,8 +154,10 @@ pub fn parse(args: &[String]) -> Result<Cmd, String> {
     }
 }
 
-/// Who is asking, as Lens shows it on the card and keys grants by: the agent (when the terminal
-/// says) and this terminal. Never starts with "lens" (that would read as Lens itself).
+/// Who is asking, as Lens shows it on the card: the agent (when the terminal says) and this
+/// terminal. Never starts with "lens" (that would read as Lens itself). Lens believes the name
+/// only with the app's token in `LENS_APP_TOKEN`; without it the call is unverified and gets
+/// the standard permissions.
 pub fn client_name(env: &dyn Fn(&str) -> Option<String>, parent_pid: u32) -> String {
     let agent = if env("CLAUDECODE").is_some() || env("CLAUDE_CODE_ENTRYPOINT").is_some() {
         "Claude Code"

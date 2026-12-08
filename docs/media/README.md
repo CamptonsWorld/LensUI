@@ -50,6 +50,25 @@ A missing gallery is skipped, and the clip recorded earlier stays in `clips.json
 
 `ffmpeg` with `libx264` and `libwebp` must be on `PATH`. The GIF step shrinks the width and frame rate until each GIF is under 2.5 MB.
 
+## The showcase: default look, Dock tour and Lens Browser tour
+
+Every new reel follows [GIF_STANDARD.md](GIF_STANDARD.md).
+
+[`tools/media/showcase.mjs`](../../tools/media/showcase.mjs) draws the README hero, its stills and two tours from main, in Lens's default look (Obsidian, the Matte Dock):
+
+- `showcase/*.webp`: the default desk, Settings › Dock & Bar and Appearance, and Lens Browser views.
+- `dock-tour.*`: a real hover sweep, the quick looks, every Dock style, finish and rim, then the finer settings. The lists are read from source, so a new style, finish or rim joins on the next run.
+- `browser-tour.*` and `browser-looks.*`: Lens Browser's layouts and tab styles, then its new tab, themes, a moving backdrop and tools.
+- `pointer-tour.*`: all six pointer families, light and dark, drawn by the same code Windows gets.
+- `showcase/mobile.webp`: Lens Mobile on four tabs, from the real phone page.
+
+```sh
+node tools/robust/build.mjs && node tools/parity/browser/build.mjs
+PARITY_PRESETS=obsidian node tools/parity/browser/shoot.mjs
+node tools/media/showcase.mjs
+node tools/site/gen-readme.mjs
+```
+
 ## Replacing a clip with a real recording
 
 1. Record the same moment on a real Windows PC, for example with Lens Snip's recorder or OBS. Aim for 3–8 seconds, a plain wallpaper and no personal data on screen.

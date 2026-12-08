@@ -140,7 +140,7 @@ export const ConnectionsCard: React.FC = () => {
       <div style={col}>
         <div className="cc-label">Browser extension</div>
         <div className="cc-desc">
-          Adds a <b>Lens</b> right-click menu and side panel to your browser.{" "}
+          Connect your browser for a <b>Lens</b> right-click menu and side panel.{" "}
           {anyHost ? "Bridge installed for: " + status!.hosts.filter((h) => h.installed).map((h) => h.browser).join(", ") + "." : "Not installed yet."}
         </div>
         <div style={row} role="group" aria-label="Browsers">

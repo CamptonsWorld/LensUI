@@ -80,7 +80,7 @@ if (params.get("magic")) {
 }
 W.__lensConfig = () => config;
 W.__lensSetConfig = (c: any) => { config = c; };
-const win = (hwnd: number, title: string, proc: string, exe: string, focused = false) => ({ hwnd, title, processName: proc, exePath: exe, isFocused: focused, isMinimized: false, isMaximized: focused, iconDataUrl: null });
+const win = (hwnd: number, title: string, proc: string, exe: string, focused = false) => ({ hwnd, title, processName: proc, exePath: exe, isFocused: focused, isMinimized: false, isMaximized: focused, iconDataUrl: null, iconKey: null });
 const running = [
   win(101, "Lens UI — Visual Studio Code", "Code.exe", "C:\\x\\Code.exe", true),
   win(102, "Google Chrome", "chrome.exe", "C:\\x\\chrome.exe"),
@@ -103,6 +103,8 @@ const wsStatus = () =>
     : { enabled: false, active: "1", workspaces: [] };
 config.dndSchedule = { enabled: true, ranges: [{ startMin: 1320, endMin: 420, days: [0, 1, 2, 3, 4, 5, 6] }, { startMin: 540, endMin: 720, days: [1, 2, 3, 4, 5] }], autoFullscreen: true };
 const handlers: Record<string, (a: any) => any> = {
+  // The right-click menu's Paste in Lens windows (src/menu/appMenu.ts): tests set window.__lensClipboard.
+  menu_clipboard_text: () => (W as any).__lensClipboard ?? null,
   // The Guide's progress file (src-tauri/src/guide/mod.rs): kept in sessionStorage so a reload acts
   // like a restart, with the same id check as the backend. Nothing saved: an empty file, as before.
   guide_progress_get: () => JSON.parse(sessionStorage.getItem("parity.guide.progress") ?? "null"),
@@ -361,6 +363,8 @@ const handlers: Record<string, (a: any) => any> = {
   save_config_patch_cmd: (a) => { config = applyPatch(config, a.patch); emitLocal("lens://config-updated", config); return config; },
   get_windows_theme: () => ({ accentHex: "#2D7D9A", accentR: 45, accentG: 125, accentB: 154, appsUseLightTheme: false, systemUsesLightTheme: false, transparencyEnabled: true }),
   get_running_windows: () => running,
+  get_window_list_cmd: () => running.map((w) => ({ ...w, iconDataUrl: null, iconKey: null })),
+  get_window_icons_cmd: () => ({}),
   get_icon_for_path: () => null,
   // Real Windows file icons (src/icons/fileIcons.tsx): harness stand-ins, see mock/shellIcons.ts.
   get_shell_icon: (a) => shellIconFor(String(a?.path ?? "")),
@@ -692,6 +696,8 @@ if (params.get("music") === "1") {
     browser_history_search: () => [],
     browser_downloads: () => [],
     browser_permissions_waiting: () => [],
+    browser_insecure_waiting: () => [],
+    browser_insecure_answer: () => null,
     browser_permissions_list: () => ({}),
     browser_shield: () => ({ on: true, site: "docs.example", allowed: false, blocked: 12 }),
     browser_favicons: () => ({}),

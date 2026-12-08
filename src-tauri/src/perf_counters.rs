@@ -1,0 +1,113 @@
+//! Wake-up counters for Lens's long-lived threads (docs/plans/performance.md, Wave B).
+//!
+//! Each thread bumps its own counter once per wake-up (a pass, a message, a hook callback). The
+//! window-state thread writes the totals and the rate since the last line to lens.log every 60 s,
+//! and the Tester's environment report carries them, so traces from a PC can compare builds.
+
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Mutex;
+
+/// One counter per long-lived thread. Add a variant and a name to count another one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Counter {
+    /// The 65 ms Dock and Top Bar watcher (app/watcher.rs): one per pass.
+    Watcher,
+    /// The window-state thread (window_store.rs): one per WinEvent callback or message.
+    WindowStore,
+    /// The window list's debounce worker (win_events.rs): one per wake.
+    WindowList,
+    /// The tiler's event and re-tile workers (win_tiler.rs): one per event or wake.
+    Tiler,
+    /// The window buttons engine's message loop (win_caption_engine.rs): one per message.
+    CaptionEngine,
+    /// The watcher's stall supervisor (app/watcher.rs): one per check.
+    StallSupervisor,
+    /// The other workers that sleep until there is work (`wake::park`: the key and input
+    /// watchers, Lens Magic's ticker, the styling refresh, hot corners, pets), together: one per
+    /// wake. The window list and the tiler count their own.
+    IdleWorkers,
+}
+
+const NAMES: [&str; 7] = ["watcher", "window-store", "window-list", "tiler", "caption-engine", "stall-supervisor", "idle-workers"];
+
+static COUNTS: [AtomicU64; 7] = [
+    AtomicU64::new(0),
+    AtomicU64::new(0),
+    AtomicU64::new(0),
+    AtomicU64::new(0),
+    AtomicU64::new(0),
+    AtomicU64::new(0),
+    AtomicU64::new(0),
+];
+
+/// Counts one wake-up of `c`'s thread. One relaxed atomic add: cheap enough for a hook callback.
+#[inline]
+pub(crate) fn bump(c: Counter) {
+    COUNTS[c as usize].fetch_add(1, Ordering::Relaxed);
+}
+
+/// Every counter by name, totals since Lens started.
+pub(crate) fn totals() -> Vec<(&'static str, u64)> {
+    NAMES.iter().zip(COUNTS.iter()).map(|(n, c)| (*n, c.load(Ordering::Relaxed))).collect()
+}
+
+/// Pure: one log line from two readings `secs` apart: "name total (rate/s)" per counter.
+pub(crate) fn line(prev: &[(&'static str, u64)], now: &[(&'static str, u64)], secs: f64) -> String {
+    let secs = if secs > 0.0 { secs } else { 1.0 };
+    now.iter()
+        .map(|(name, total)| {
+            let before = prev.iter().find(|(n, _)| n == name).map(|(_, v)| *v).unwrap_or(0);
+            format!("{} {} ({:.1}/s)", name, total, total.saturating_sub(before) as f64 / secs)
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// Writes one line to lens.log (stderr) and the Tester log at debug level. Called every 60 s.
+pub(crate) fn log_now() {
+    static LAST: Mutex<Option<(std::time::Instant, Vec<(&'static str, u64)>)>> = Mutex::new(None);
+    let now = totals();
+    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    let (secs, prev) = match last.as_ref() {
+        Some((at, prev)) => (at.elapsed().as_secs_f64(), prev.clone()),
+        None => (0.0, Vec::new()),
+    };
+    let text = line(&prev, &now, secs);
+    eprintln!("[Lens Perf] wake-ups: {}", text);
+    crate::tester::log("debug", "perf", &format!("Wake-ups: {}", text));
+    *last = Some((std::time::Instant::now(), now));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_line_gives_totals_and_the_rate_since_the_last_one() {
+        let prev = vec![("watcher", 100), ("tiler", 0)];
+        let now = vec![("watcher", 1_000), ("tiler", 30)];
+        assert_eq!(line(&prev, &now, 60.0), "watcher 1000 (15.0/s), tiler 30 (0.5/s)");
+    }
+
+    #[test]
+    fn the_first_line_counts_from_zero() {
+        let now = vec![("watcher", 60)];
+        assert_eq!(line(&[], &now, 0.0), "watcher 60 (60.0/s)");
+    }
+
+    #[test]
+    fn every_counter_has_a_name() {
+        assert_eq!(NAMES[Counter::IdleWorkers as usize], "idle-workers");
+        assert_eq!(NAMES[Counter::StallSupervisor as usize], "stall-supervisor");
+        assert_eq!(totals().len(), COUNTS.len());
+    }
+
+    #[test]
+    fn bumps_add_up() {
+        let before = totals().iter().find(|(n, _)| *n == "stall-supervisor").unwrap().1;
+        bump(Counter::StallSupervisor);
+        bump(Counter::StallSupervisor);
+        let after = totals().iter().find(|(n, _)| *n == "stall-supervisor").unwrap().1;
+        assert!(after >= before + 2);
+    }
+}

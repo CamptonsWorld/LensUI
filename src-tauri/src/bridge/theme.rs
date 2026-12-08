@@ -77,7 +77,7 @@ pub fn tokens_from(cfg: &LensConfig) -> ThemeTokens {
 }
 
 pub fn current() -> ThemeTokens {
-    tokens_from(&crate::config::load_config())
+    tokens_from(&crate::config::snapshot())
 }
 
 #[cfg(test)]

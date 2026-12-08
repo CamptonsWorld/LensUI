@@ -15,6 +15,11 @@ Claude Desktop ──stdio──▶ lens-ui.exe --mcp-stdio ──loopback TCP +
 * While MCP is switched on, Lens listens on `127.0.0.1` on a random port and writes the port plus a random
   256-bit token to `%APPDATA%\LensUI\mcp-endpoint.json`. Every connection must present the token first.
   Switching MCP off (or quitting) closes the port and deletes the file.
+* Each connected app has its own token (see "One token per app" below). The bridge is started with
+  `--app <token>` and shows it to Lens; Lens names the connection from the token, not from the name it gives.
+* The bridge sends each request once. If Lens takes longer than 90 seconds, or the connection closes after the
+  request went out, the app gets JSON-RPC error `-32001` ("… was not sent again …", `data.resent: false`).
+  It should check what happened (`get_action_status`, or read the state) before it tries again.
 * If Lens is not running or MCP is off, the bridge still answers (so the AI app doesn't hang): every tool
   returns "Lens isn't running, or its MCP server is switched off".
 * Why stdio + loopback instead of only HTTP: stdio is what every MCP client supports for local servers and
@@ -89,11 +94,28 @@ The card shows a ready-made snippet with the real path. It looks like:
   "mcpServers": {
     "lens-ui": {
       "command": "C:\\Program Files\\Lens UI\\lens-ui.exe",
-      "args": ["--mcp-stdio"]
+      "args": ["--mcp-stdio", "--app", "<the token Lens made for this app>"]
     }
   }
 }
 ```
+
+## One token per app
+
+Permissions ("This task can", the three presets, site trusts) belong to a token, not to a name.
+
+* Lens makes one token for Claude Desktop, one for Claude Code and one for other AI apps, the first time you
+  connect each. Connect writes it into that app's own config (`--app <token>` after `--mcp-stdio`). The
+  terminal command (`lens-ui.exe --cli`) reads it from the `LENS_APP_TOKEN` environment variable.
+* A connection that shows Claude Desktop's token is Claude Desktop, whatever it calls itself. A connection with
+  no token is **an unverified app**: it gets the standard permissions (reading runs, every change asks first),
+  nothing you saved applies to it, and the approval card says it is unverified.
+* **Connected before this change?** Open Settings › Lens Magic and press **Fix** next to Claude Desktop and
+  Claude Code, once. Restart Claude Desktop afterwards. For another AI app, copy the setup from Settings again.
+  Your choices for each app carry over the first time it connects with its token.
+* Disconnect ends the app's token. A copy of the old config no longer opens anything.
+* The limit: a program running as you that reads another app's config file can copy its token. That is the
+  same trust level as the endpoint file.
 
 ## Windows 11 agent registry (not wired yet)
 

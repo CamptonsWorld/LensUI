@@ -7,6 +7,8 @@ import { sidebarPrefs } from "./tabAi";
 import { Key } from "./ApprovalCard";
 import { oops } from "./oops";
 import { TAB_STYLES, validStyle, type TabStyle } from "./tabModes";
+import { LayoutSection, LookSection, NewTabSection } from "./LayoutPanel";
+import { BrowserLooks } from "./BrowserLooks";
 import { applyTheme, BACKDROPS, matchingTheme, STOCK_THEMES, type StockTheme } from "./themes";
 
 /** hsl → #rrggbb */
@@ -128,18 +130,28 @@ export function CustomisePanel({ value, onChange }: { value: Appearance; onChang
           <span className="lb-label">New tab</span>
           <BackdropPicker value={a.backdrop ?? "halo"} onChange={(backdrop) => set({ backdrop })} />
         </div>
-        <div className="lb-make-row">
-          <span className="lb-label">Widgets</span>
-          <Toggle on={a.newtabWidgets !== false} label="Show your Dashboard widgets on the new tab page" onChange={(newtabWidgets) => set({ newtabWidgets })} />
-        </div>
+        <NewTabSection value={a} onChange={onChange} />
+        <div className="lb-make-row lb-make-head"><span className="lb-label">Colours</span></div>
+        <LookSection value={a} onChange={onChange} />
         <Slider label="Dither" value={a.dither} onChange={(dither) => set({ dither })} dithered />
         <Slider label="Grain" value={a.grain} onChange={(grain) => set({ grain })} />
+        <div className="lb-rule" />
+        <div className="lb-make-row lb-make-head">
+          <span className="lb-label">Layout</span>
+        </div>
+        <LayoutSection value={a} onChange={onChange} />
         <div className="lb-rule" />
         <div className="lb-make-row">
           <span className="lb-label">Tab position</span>
           <Seg label="Tab position" value={a.tabsLayout} onChange={(tabsLayout) => set({ tabsLayout })} options={[["vertical", "Vertical"], ["horizontal", "Horizontal"]]} />
         </div>
         <TabModePicker value={a.tabsLayout === "horizontal" ? validStyle(a.tabStyle) : "vertical"} onChange={(m) => set(m === "vertical" ? { tabsLayout: "vertical" } : { tabsLayout: "horizontal", tabStyle: m })} />
+        {a.tabsLayout !== "horizontal" ? (
+          <div className="lb-make-row">
+            <span className="lb-label">Tab row</span>
+            <Seg label="Tab row" value={a.tabRow === false ? "off" : a.tabRowAbove ? "above" : "below"} onChange={(v) => set({ tabRow: v !== "off", tabRowAbove: v === "above" })} options={[["below", "Under the address bar"], ["above", "Above it"], ["off", "Off"]]} />
+          </div>
+        ) : null}
         <div className="lb-make-row">
           <span className="lb-label">Window</span>
           <Seg label="Window frame" value={a.frame ?? "unified"} onChange={(frame) => set({ frame })} options={[["unified", "Lens buttons"], ["windows", "Windows title bar"]]} />
@@ -178,6 +190,9 @@ export function CustomisePanel({ value, onChange }: { value: Appearance; onChang
             </label>
           ))}
         </div>
+        <div className="lb-rule" />
+        <div className="lb-make-row lb-make-head"><span className="lb-label">Your looks</span></div>
+        <BrowserLooks value={a} onChange={onChange} />
         <footer className="lb-make-foot">
           <button data-weight="medium" className="lb-btn lb-btn-sm lb-btn-ghost" onClick={() => onChange(DEFAULT_APPEARANCE)}>Reset <Key k="R" /></button>
           <button data-weight="heavy" className="lb-btn lb-btn-sm lb-btn-primary" onClick={() => void invoke("open_dock_popout_tab_cmd", { tab: "theme" }).catch(oops("open Lens themes"))}>
@@ -185,7 +200,7 @@ export function CustomisePanel({ value, onChange }: { value: Appearance; onChang
           </button>
         </footer>
       </section>
-      <p className="lb-hint">Pick a theme, then change anything: accent, backdrop, tabs, the sidebar, density and type. Don't like the dither? Slide it to 0.</p>
+      <p className="lb-hint">Pick a theme and a layout, then change anything you like. Don't like the dither? Slide it to 0.</p>
     </div>
   );
 }

@@ -131,6 +131,18 @@ const STORE_KINDS = [
 ];
 
 /** A switch row: label, a line on what it does, and the switch. */
+/** Starts the desktop tour once setup has closed and the desktop is back in view. */
+function startDesktopTourSoon(): void {
+  window.setTimeout(() => {
+    void Promise.all([import("../guide/indexData"), import("../guide/tour")])
+      .then(([data, tour]) => {
+        const lesson = data.GUIDE_INDEX.lessons.find((l) => l.id === "desktop-tour");
+        return lesson ? tour.startTour(lesson) : undefined;
+      })
+      .catch(logFail("Setup", "start the desktop tour"));
+  }, 900);
+}
+
 const SwitchRow: React.FC<{ label: string; desc: React.ReactNode; on: boolean; disabled?: boolean; onChange: (on: boolean) => void; icon?: React.ReactNode }> = ({
   label,
   desc,
@@ -269,6 +281,8 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
   // Lens Apps opens when the very first setup closes (the free tools are the first thing people
   // see), unless they turn that off. The desktop icon is opt-in.
   const [openApps, setOpenApps] = useState(firstEver);
+  // The desktop tour is offered once here, off until the person turns it on (tours never start by themselves).
+  const [desktopTour, setDesktopTour] = useState(false);
   const [desktopIcon, setDesktopIconChoice] = useState(false);
   const [iconAlreadyOn, setIconAlreadyOn] = useState(false);
   useEffect(() => {
@@ -314,6 +328,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
     if (desktopIcon && !iconAlreadyOn) setDesktopIcon(true).catch((e) => toast.error(`Couldn't put Lens Apps on the desktop. ${String(e)}`));
     onFinish();
     afterClose();
+    if (desktopTour) startDesktopTourSoon();
   };
 
   const next = () => (index < last ? setIndex(index + 1) : finish());
@@ -783,6 +798,15 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
                 })}
               </div>
             )}
+            <div className="cc-card wiz-summary">
+              <SwitchRow
+                icon={<Compass size={18} />}
+                label="A 1-minute tour of your desktop"
+                desc="After setup, Lens lights up the orb, Quick settings, the Dock and Settings, one at a time. Skip whenever you like."
+                on={desktopTour}
+                onChange={setDesktopTour}
+              />
+            </div>
             <div className="wiz-where-title">Where everything lives</div>
             <div className="wiz-map">
               <button data-weight="medium" type="button" className="wiz-map-card" onClick={() => openLensApps().catch(oops("open Lens Apps"))}>

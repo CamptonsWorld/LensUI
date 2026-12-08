@@ -35,7 +35,7 @@ writeFileSync(
 const src = (f) => readFileSync(join(here, "../../..", f), "utf8");
 writeFileSync(
   join(out, "page_agent.js"),
-  ["src-tauri/src/browser/magic_snip.js", "src-tauri/src/browser/page_agent.js", "extensions/browser/src/content/marksLogic.js", "src-tauri/src/browser/site_actions.js"].map(src).join("\n")
+  ["src-tauri/src/browser/magic_snip.js", "src-tauri/src/browser/page_menu.js", "src-tauri/src/browser/page_find.js", "src-tauri/src/browser/page_agent.js", "extensions/browser/src/content/marksLogic.js", "src-tauri/src/browser/site_actions.js"].map(src).join("\n")
 );
 copyFileSync(join(here, "agent-page.html"), join(out, "agent-page.html"));
 console.log(`[parity:browser] built into ${out}`);

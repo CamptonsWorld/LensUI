@@ -5,15 +5,18 @@
 // Keyboard: Enter = Next, Alt+←/→ = Back/Next, Esc = Skip.
 // Each step's parts arrive in order (staggerIn, DESIGN §5.3) after a 6 px crossfade in the
 // direction of travel; both are instant with reduced motion (src/ui/motion handles that).
+import { LensLogo } from "./LensLogo";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Bot, Brain, Check, CloudSun, Compass, Download, Globe, MousePointerClick, NotebookPen, Palette, Plus, RotateCw, Search, ShieldCheck, Sparkles, Star, UtensilsCrossed } from "lucide-react";
+import { ArrowLeft, ArrowRight, Bot, Brain, Check, CloudSun, Compass, Download, Globe, KeyRound, MousePointerClick, NotebookPen, Palette, Plus, RotateCw, Search, ShieldCheck, Sparkles, Star, UtensilsCrossed } from "lucide-react";
 import { TrafficLights } from "../components/TrafficLights";
 import { useIcon } from "./icons";
 import { LensCloud } from "../presence/LensCloud";
 import { glideIn, staggerIn } from "../ui/motion";
-import { defaultBrowserStatus, importDetect, importPreview, makeDefaultBrowser, type Appearance, type BrowserSettings, type DefaultBrowserStatus, type ImportCounts, type ImportSource } from "./api";
-import { applyDraft, initialDraft, previewAppearance, SEARCH_ENGINES, SENDS, skipSettings, stepAfter, STEPS, summary, TOUR, type SetupDraft, type SetupStep } from "./setupFlow";
-import { ModeThumb, ThemeGallery } from "./CustomisePanel";
+import { defaultBrowserStatus, importDetect, importPreview, makeDefaultBrowser, passwordsPick, passwordsPreview, type PasswordsImported, type Appearance, type BrowserSettings, type DefaultBrowserStatus, type ImportCounts, type ImportSource } from "./api";
+import { applyDraft, draftAppearance, draftFrom, initialDraft, PASSWORD_EXPORTS, withTheme, previewAppearance, SEARCH_ENGINES, SENDS, skipSettings, stepAfter, STEPS, summary, TOUR, type SetupDraft, type SetupStep, type TabRowPlace } from "./setupFlow";
+import { BackdropPicker, ModeThumb, ThemeGallery } from "./CustomisePanel";
+import { LayoutSection, LookSection, NewTabSection } from "./LayoutPanel";
+import { layoutOf } from "./layout";
 import { TAB_STYLES, type TabStyle } from "./tabModes";
 import { backdropCss } from "./themes";
 import { oops, quiet } from "./oops";
@@ -27,6 +30,8 @@ export interface SetupSeed {
   /** Open on a tour slide (parity scenes). */
   tour?: number;
   defaultStatus?: DefaultBrowserStatus;
+  /** Counts for a picked passwords file (parity scenes). */
+  passwords?: PasswordsImported;
 }
 
 const TOUR_ICONS: Record<string, React.ReactNode> = {
@@ -42,14 +47,21 @@ const TITLES: Record<SetupStep, string> = {
   import: "Bring your stuff",
   look: "How should tabs look?",
   theme: "Pick a theme",
+  newtab: "Your new tab",
   privacy: "Privacy",
   ai: "AI, only if you want it",
   done: "All set",
 };
 
 type Mode = "vertical" | TabStyle;
+const ROW_PLACES: [TabRowPlace, string][] = [["below", "Row under the address bar"], ["above", "Row above it"], ["off", "Sidebar only"]];
+const ROW_LINES: Record<TabRowPlace, string> = {
+  below: "Tabs down the left with spaces and folders, and a thin row of them under the address bar.",
+  above: "Tabs down the left with spaces and folders, and a thin row of them above the address bar.",
+  off: "Tabs down the left only, with spaces and folders. The most room for pages.",
+};
 const MODES: { id: Mode; label: string; line: string }[] = [
-  { id: "vertical", label: "Sidebar", line: "Tabs down the left, with spaces and folders. Room for long titles." },
+  { id: "vertical", label: "Sidebar", line: "Tabs down the left with spaces and folders, and a thin row of them under the address bar." },
   ...TAB_STYLES,
 ];
 
@@ -74,7 +86,7 @@ function Fav({ t }: { t: (typeof SAMPLE_TABS)[number] }) {
  * A real-size drawing of the browser in one tab style, so the choice shows how tabs will actually
  * look (the thumbnails alone didn't). Lens's own window buttons sit top-right, as they will.
  */
-export function TabPreview({ mode, buttons = true }: { mode: Mode; buttons?: boolean }) {
+export function TabPreview({ mode, buttons = true, row = "below" }: { mode: Mode; buttons?: boolean; row?: TabRowPlace }) {
   // The real traffic-light component, inert: the preview shows them, it doesn't press them.
   const dots = buttons ? <span className="lb-pv-dots" aria-hidden inert><TrafficLights onClose={noop} onMinimize={noop} onMaximize={noop} /></span> : null;
   const nav = (
@@ -98,7 +110,7 @@ export function TabPreview({ mode, buttons = true }: { mode: Mode; buttons?: boo
   );
   const page = (
     <span className="lb-pv-page" aria-hidden>
-      <span className="lb-pv-orb"><LensCloud /></span>
+      <LensLogo size={34} className="lb-pv-logo" />
       <b>Good morning</b>
       <span className="lb-pv-search"><Search size={12} /> Search or ask</span>
       <span className="lb-pv-cards"><i /><i /><i /></span>
@@ -110,14 +122,18 @@ export function TabPreview({ mode, buttons = true }: { mode: Mode; buttons?: boo
         <>
           <span className="lb-pv-side">
             <span className="lb-pv-row" />
-            <span className="lb-pv-space"><i /> Personal</span>
+            <span className="lb-pv-space"><LensLogo size={14} className="lb-pv-logo" /></span>
+            <span className="lb-pv-search is-pane"><Search size={11} /> Search anything</span>
             {SAMPLE_TABS.map((t, i) => (
               <span key={t.title} className={`lb-pv-vtab${i === 0 ? " is-on" : ""}`}><Fav t={t} /><span className="lb-pv-title">{t.title}</span></span>
             ))}
             <span className="lb-pv-vtab is-new"><Plus size={12} /> New tab</span>
           </span>
           <span className="lb-pv-main">
+            {/* The pane and the thin tab row, where the real frame draws it (above, under or none). */}
+            {row === "above" ? <span className="lb-pv-strip is-row">{tabs()}</span> : null}
             <span className="lb-pv-bar">{nav}{addr()}{dots}</span>
+            {row === "below" ? <span className="lb-pv-strip is-row">{tabs()}</span> : null}
             {page}
           </span>
         </>
@@ -162,7 +178,7 @@ export function BrowserSetup({ settings, seed, live, buttons, onPreview, onFinis
   buttons?: React.ReactNode;
   /** The look to show while setup is open (the picked theme); null when it closes. */
   onPreview?(a: Appearance | null): void;
-  onFinish(next: BrowserSettings, importFrom: SetupDraft["importFrom"]): void;
+  onFinish(next: BrowserSettings, importFrom: SetupDraft["importFrom"], passwordsFile?: SetupDraft["passwordsFile"]): void;
 }) {
   const [step, setStep] = useState<SetupStep>(seed?.step ?? "welcome");
   const [draft, setDraft] = useState<SetupDraft>({ ...initialDraft(settings), ...(seed?.draft ?? {}) });
@@ -177,11 +193,36 @@ export function BrowserSetup({ settings, seed, live, buttons, onPreview, onFinis
   const body = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const set = (p: Partial<SetupDraft>) => setDraft((d) => ({ ...d, ...p }));
+  // The Make it yours controls, on the draft: nothing is written until Done.
+  const look = draftAppearance(settings, draft);
+  const setLook = (a: typeof look) => setDraft((d) => draftFrom(d, a));
+  const pins = layoutOf(look).pins;
   const go = (d: 1 | -1) => {
     dir.current = d;
     setStep((s) => stepAfter(s, d));
   };
-  const done = () => onFinish(applyDraft(settings, draft), draft.importFrom);
+  const done = () => onFinish(applyDraft(settings, draft), draft.importFrom, draft.passwordsFile);
+  // A picked passwords file: its counts (read by the backend, nothing kept until Done).
+  const [pw, setPw] = useState<PasswordsImported | null>(seed?.passwords ?? null);
+  const [pwError, setPwError] = useState("");
+  const pickPasswords = () => {
+    if (!live) return;
+    setPwError("");
+    void passwordsPick()
+      .then((path) => {
+        if (!path) return;
+        const name = path.split(/[\\/]/).pop() || path;
+        return passwordsPreview(path).then((c) => {
+          setPw(c);
+          set({ passwordsFile: { path, name } });
+        });
+      })
+      .catch((e) => {
+        setPw(null);
+        set({ passwordsFile: null });
+        setPwError(String(e));
+      });
+  };
   const skip = () => onFinish(skipSettings(settings), null);
 
   // The picked theme colours everything at once; the frame goes back to the saved look on close.
@@ -280,7 +321,7 @@ export function BrowserSetup({ settings, seed, live, buttons, onPreview, onFinis
         {tour !== null ? (
           <div className="lb-setup-col lb-tour" aria-live="polite">
             <div className="lb-tour-pic" aria-hidden data-reveal>
-              {TOUR[tour].id === "colour" ? <span className="lb-mark-orb"><LensCloud /></span> : TOUR_ICONS[TOUR[tour].id]}
+              {TOUR[tour].id === "colour" ? <LensLogo size={112} className="lb-setup-logo" /> : TOUR_ICONS[TOUR[tour].id]}
             </div>
             {h1(TOUR[tour].title)}
             <p className="lb-setup-lead" data-reveal>{TOUR[tour].body}</p>
@@ -290,7 +331,7 @@ export function BrowserSetup({ settings, seed, live, buttons, onPreview, onFinis
 
         {welcome ? (
           <div className="lb-setup-col lb-setup-hello">
-            <span className="lb-mark-orb lb-setup-orb" aria-hidden data-reveal><LensCloud /></span>
+            <span className="lb-setup-logo-wrap" aria-hidden data-reveal><LensLogo size={112} className="lb-setup-logo" /></span>
             {h1(TITLES.welcome)}
             <p className="lb-setup-lead" data-reveal>A calm browser that's part of your desktop. Ask Lens anything about a page, or let it do the clicking.</p>
             <div className="lb-setup-cta" data-reveal>
@@ -305,7 +346,7 @@ export function BrowserSetup({ settings, seed, live, buttons, onPreview, onFinis
           <div className="lb-setup-col">
             <span className="lb-setup-icon" aria-hidden data-reveal><Download size={26} /></span>
             {h1(TITLES.import)}
-            <p className="lb-setup-lead" data-reveal>Bookmarks, history and tabs from the browser you use now. Passwords stay where they are.</p>
+            <p className="lb-setup-lead" data-reveal>Bookmarks, history, tabs and passwords from the browser you use now.</p>
             <div className="lb-setup-options" role="radiogroup" aria-label="Import from" data-reveal>
               <button role="radio" aria-checked={!draft.importFrom} data-weight="medium" className="lb-setup-option" onClick={() => { set({ importFrom: null }); setCounts(null); }}>
                 <span className="lb-setup-option-mark" aria-hidden><Sparkles size={18} /></span>
@@ -328,13 +369,37 @@ export function BrowserSetup({ settings, seed, live, buttons, onPreview, onFinis
                     : `Lens reads ${draft.importFrom.label}'s bookmarks, history and tabs when you press Done.`
                 : ""}
             </p>
+            <div className="lb-setup-pw" data-reveal>
+              <span className="lb-setup-option-mark" aria-hidden><KeyRound size={18} /></span>
+              <div className="lb-setup-pw-text">
+                <b>Your passwords</b>
+                <span>
+                  {draft.passwordsFile && pw
+                    ? `${pw.added.toLocaleString()} ${pw.added === 1 ? "password" : "passwords"} for ${pw.sites.toLocaleString()} ${pw.sites === 1 ? "site" : "sites"} from ${pw.source}. Lens locks them to your Windows account when you press Done.`
+                    : "Save them as a file in your browser or password manager, then add the file here."}
+                </span>
+              </div>
+              <button className="lb-btn" data-weight="medium" onClick={pickPasswords}>{draft.passwordsFile ? "Change file" : "Add passwords file"}</button>
+              {draft.passwordsFile ? (
+                <button className="lb-btn lb-btn-ghost" data-weight="light" onClick={() => { set({ passwordsFile: null }); setPw(null); }}>Leave out</button>
+              ) : null}
+            </div>
+            {pwError ? <p className="lb-setup-sub is-warn" role="status">{pwError}</p> : null}
+            {!draft.passwordsFile ? (
+              <details className="lb-setup-pw-how" data-reveal>
+                <summary>Where do I find the file?</summary>
+                <ul>{PASSWORD_EXPORTS.map((x) => <li key={x.app}><b>{x.app}:</b> {x.where}</li>)}</ul>
+              </details>
+            ) : (
+              <p className="lb-setup-sub" data-reveal>Delete the file once you're done: anyone who opens it can read your passwords.</p>
+            )}
           </div>
         ) : null}
 
         {tour === null && step === "look" ? (
           <div className="lb-setup-col is-wide">
             {h1(TITLES.look)}
-            <div data-reveal><TabPreview mode={mode} buttons={!!buttons || !live} /></div>
+            <div data-reveal><TabPreview mode={mode} buttons={!!buttons || !live} row={draft.tabRow} /></div>
             <div className="lb-setup-modes" role="radiogroup" aria-label="Tab style" data-reveal>
               {MODES.map((m) => (
                 <button key={m.id} role="radio" aria-checked={mode === m.id} aria-label={`${m.label}: ${m.line}`} data-weight="medium" className="lb-setup-mode" onClick={() => set(m.id === "vertical" ? { tabsLayout: "vertical" } : { tabsLayout: "horizontal", tabStyle: m.id as TabStyle })}>
@@ -344,7 +409,25 @@ export function BrowserSetup({ settings, seed, live, buttons, onPreview, onFinis
                 </button>
               ))}
             </div>
-            <p className="lb-setup-sub" aria-live="polite" data-reveal>{MODES.find((m) => m.id === mode)?.line}</p>
+            {mode === "vertical" ? (
+              <div className="lb-seg lb-setup-rowpick" role="radiogroup" aria-label="Tab row" data-reveal>
+                {ROW_PLACES.map(([v, text]) => (
+                  <button key={v} role="radio" aria-checked={draft.tabRow === v} data-weight="light" className={draft.tabRow === v ? "is-on" : undefined} onClick={() => set({ tabRow: v })}>{text}</button>
+                ))}
+              </div>
+            ) : null}
+            <p className="lb-setup-sub" aria-live="polite" data-reveal>{mode === "vertical" ? ROW_LINES[draft.tabRow] : MODES.find((m) => m.id === mode)?.line}</p>
+            {mode === "vertical" && draft.tabRow !== "off" ? (
+              <div className="lb-seg lb-setup-rowpick" role="radiogroup" aria-label="Pinned tabs" data-reveal>
+                {([["row", "Pinned tabs as icons in the row"], ["pane", "Pinned tabs in the pane"]] as const).map(([v, text]) => (
+                  <button key={v} role="radio" aria-checked={pins === v} data-weight="light" className={pins === v ? "is-on" : undefined} onClick={() => setLook({ ...look, layout: { ...layoutOf(look), pins: v } })}>{text}</button>
+                ))}
+              </div>
+            ) : null}
+            <details className="lb-setup-more" data-reveal>
+              <summary>More layouts and every part</summary>
+              <LayoutSection value={look} onChange={setLook} />
+            </details>
           </div>
         ) : null}
 
@@ -352,8 +435,21 @@ export function BrowserSetup({ settings, seed, live, buttons, onPreview, onFinis
           <div className="lb-setup-col is-wide">
             <span className="lb-setup-icon" aria-hidden data-reveal><Palette size={26} /></span>
             {h1(TITLES.theme)}
-            <p className="lb-setup-lead" data-reveal>Click one to try it. Change accent, backdrop and type later in Make it yours.</p>
-            <div data-reveal><ThemeGallery value={draft.theme} onPick={(t) => set({ theme: t })} /></div>
+            <p className="lb-setup-lead" data-reveal>Click one to try it. Everything else about colour is under More, and in Make it yours later.</p>
+            <div data-reveal><ThemeGallery value={draft.theme} onPick={(t) => setDraft((d) => withTheme(d, t))} /></div>
+            <details className="lb-setup-more" data-reveal>
+              <summary>Backdrop, colours, keys and lines</summary>
+              <BackdropPicker value={look.backdrop ?? "halo"} onChange={(backdrop) => setLook({ ...look, backdrop })} />
+              <LookSection value={look} onChange={setLook} />
+            </details>
+          </div>
+        ) : null}
+
+        {tour === null && step === "newtab" ? (
+          <div className="lb-setup-col is-wide">
+            {h1(TITLES.newtab)}
+            <p className="lb-setup-lead" data-reveal>What every new tab shows, top to bottom. Switch parts on or off and move them up or down.</p>
+            <div className="lb-setup-newtab" data-reveal><NewTabSection value={look} onChange={setLook} /></div>
           </div>
         ) : null}
 
@@ -387,7 +483,7 @@ export function BrowserSetup({ settings, seed, live, buttons, onPreview, onFinis
 
         {tour === null && step === "ai" ? (
           <div className="lb-setup-col">
-            <span className="lb-setup-icon is-orb" aria-hidden data-reveal><LensCloud /></span>
+            <span className="lb-setup-logo-wrap" aria-hidden data-reveal><LensLogo size={64} className="lb-setup-logo" /></span>
             {h1(TITLES.ai)}
             <label className="lb-setup-switch" data-reveal>
               <span className="lb-setup-switch-icon" aria-hidden><Sparkles size={20} /></span>

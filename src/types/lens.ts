@@ -96,6 +96,8 @@ export interface DockConfig {
 export interface FuncConfig {
   hideNativeTaskbar: boolean;
   runOnStartup: boolean;
+  /** A sign-in start asks "Start Lens?" first (src-tauri/src/app/start_ask.rs). On by default. */
+  askOnStartup?: boolean;
   paletteHotkey: string;
   widgetsHotkey: string;
   gamingPause: boolean;
@@ -181,6 +183,10 @@ export interface TopBarConfig {
   /** The see-through ring at the pointer where clicks pass through. Missing = on. Never drawn while
    *  Windows' transparency effects are off. */
   pointerHalo?: boolean;
+  /** Retired with the old Dashboard window (Home lives in Lens Browser's new tab); ignored. */
+  homeFullScreen?: boolean;
+  /** Retired: the orb always opens Lens Browser; ignored. */
+  orbOpensHome?: boolean;
 }
 
 export interface MediaNowPlaying {
@@ -253,7 +259,10 @@ export interface RunningWindow {
   isFocused: boolean;
   isMinimized: boolean;
   isMaximized: boolean;
+  /** Inline icon; pages using useRunningWindows get it filled in from `iconKey`. */
   iconDataUrl?: string | null;
+  /** Names the icon in the keyed list (`lens://windows-changed`, `get_window_list_cmd`). */
+  iconKey?: string | null;
 }
 
 export type FolderEntry = Gen.FolderEntry;

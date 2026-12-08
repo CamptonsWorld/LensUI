@@ -30,6 +30,23 @@
         "create": false
       },
       {
+        "label": "startask",
+        "title": "Start Lens?",
+        "url": "index.html?surface=startask",
+        "width": 380,
+        "height": 236,
+        "center": true,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": false,
+        "resizable": false,
+        "shadow": false,
+        "focus": false,
+        "visible": false,
+        "create": false
+      },
+      {
         "label": "dock",
         "title": "Lens Dock",
         "url": "index.html?surface=dock",
@@ -199,7 +216,8 @@
         "resizable": false,
         "shadow": false,
         "visible": false,
-        "focus": false
+        "focus": false,
+        "create": false
       },
       {
         "label": "cursorfx",
@@ -216,7 +234,8 @@
         "resizable": false,
         "shadow": false,
         "visible": false,
-        "focus": false
+        "focus": false,
+        "create": false
       },
       {
         "label": "command",
@@ -395,6 +414,7 @@
       },
       {
         "label": "voicehud",
+        "create": false,
         "url": "index.html?surface=voicehud",
         "transparent": true,
         "decorations": false,
@@ -409,6 +429,7 @@
       },
       {
         "label": "conversation",
+        "create": false,
         "url": "index.html?surface=conversation",
         "title": "Lens",
         "transparent": true,
@@ -423,6 +444,7 @@
       },
       {
         "label": "approval",
+        "create": false,
         "url": "index.html?surface=approval",
         "title": "Lens: Needs your OK",
         "width": 520,
@@ -438,6 +460,7 @@
       },
       {
         "label": "nowplaying",
+        "create": false,
         "url": "index.html?surface=nowplaying",
         "title": "Now Playing",
         "width": 1280,
@@ -452,6 +475,7 @@
       },
       {
         "label": "apps",
+        "create": false,
         "url": "index.html?surface=apps",
         "title": "Lens Apps",
         "width": 1040,
@@ -629,6 +653,22 @@
         "create": false
       },
       {
+        "label": "tour",
+        "title": "Lens tour",
+        "url": "index.html?surface=tour",
+        "width": 1280,
+        "height": 720,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": false,
+        "shadow": false,
+        "visible": false,
+        "focus": true,
+        "create": false
+      },
+      {
         "label": "pet-main",
         "title": "Lens pet",
         "url": "index.html?surface=pet",
@@ -658,7 +698,8 @@
         "worker-src": "'none'",
         "object-src": "'none'",
         "base-uri": "'self'",
-        "form-action": "'none'"
+        "form-action": "'none'",
+        "frame-ancestors": "'self'"
       },
       "assetProtocol": {
         "enable": true,
@@ -680,7 +721,8 @@
         "worker-src": "'none'",
         "object-src": "'none'",
         "base-uri": "'self'",
-        "form-action": "'none'"
+        "form-action": "'none'",
+        "frame-ancestors": "'self'"
       },
       "dangerousDisableAssetCspModification": [
         "style-src"

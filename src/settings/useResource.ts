@@ -58,7 +58,9 @@ export function useResource<T>(
   useEffect(() => {
     alive.current = true;
     reload();
-    const unlisten = (opts.events ?? []).map((ev) => listen(ev, () => reload()));
+    // A hidden page skips event reloads (some events fire many times a second, like
+    // lens://windows-changed); it reloads once when shown again, below.
+    const unlisten = (opts.events ?? []).map((ev) => listen(ev, () => document.visibilityState !== "hidden" && reload()));
     // Settings is a popout: refresh whenever it's shown again instead of polling in the background.
     const onFocus = () => document.visibilityState === "visible" && reload();
     window.addEventListener("focus", onFocus);

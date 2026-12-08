@@ -37,13 +37,17 @@ pub(crate) fn music_config_set(app: AppHandle, config: MusicConfig) -> Result<Mu
 
 #[tauri::command(async)]
 pub(crate) fn music_now(app: AppHandle) -> NowPlaying {
-    started(&app);
-    music::now()
+    crate::blocking::block_here(|| {
+        started(&app);
+        music::now()
+    })
 }
 
 #[tauri::command(async)]
 pub(crate) fn music_control(action: String, value: Option<f64>) -> Result<bool, String> {
-    music::control(&action, value)
+    crate::blocking::block_here(|| {
+        music::control(&action, value)
+    })
 }
 
 #[tauri::command]
@@ -68,14 +72,16 @@ pub(crate) fn music_sleep(minutes: Option<u32>, end_of_track: bool) -> SleepStat
 
 #[tauri::command(async)]
 pub(crate) fn music_lyrics() -> lyrics::LyricsResult {
-    let cfg = music::config();
-    if !cfg.enabled || !cfg.lyrics {
-        return lyrics::LyricsResult { source: "none".into(), note: Some("Lyrics are off.".into()), ..Default::default() };
-    }
-    let n = music::now();
-    let q = lyrics::Query { title: n.title, artist: n.artist, album: n.album, duration_ms: n.duration_ms };
-    let dir = cfg.lyrics_folder.as_ref().map(std::path::PathBuf::from);
-    lyrics::lookup(&q, dir.as_deref(), cfg.lyrics_lrclib)
+    crate::blocking::block_here(|| {
+        let cfg = music::config();
+        if !cfg.enabled || !cfg.lyrics {
+            return lyrics::LyricsResult { source: "none".into(), note: Some("Lyrics are off.".into()), ..Default::default() };
+        }
+        let n = music::now();
+        let q = lyrics::Query { title: n.title, artist: n.artist, album: n.album, duration_ms: n.duration_ms };
+        let dir = cfg.lyrics_folder.as_ref().map(std::path::PathBuf::from);
+        lyrics::lookup(&q, dir.as_deref(), cfg.lyrics_lrclib)
+    })
 }
 
 #[tauri::command]
@@ -444,11 +450,13 @@ pub(crate) fn music_spotify_begin(client_id: String) -> Result<SpotifyBegin, Str
 /// Waits up to 3 minutes for the browser redirect, then stores the tokens (DPAPI).
 #[tauri::command(async)]
 pub(crate) fn music_spotify_finish() -> Result<(), String> {
-    let p = PENDING.lock().unwrap_or_else(|e| e.into_inner()).take().ok_or("Start connecting Spotify first.")?;
-    let redirect = p.loopback.redirect_uri();
-    let code = spotify::wait_for_code(p.loopback, &p.state, std::time::Duration::from_secs(180))?;
-    let tokens = spotify::exchange_code(&p.client_id, &code, &p.verifier, &redirect)?;
-    spotify::save_tokens(&tokens)
+    crate::blocking::block_here(|| {
+        let p = PENDING.lock().unwrap_or_else(|e| e.into_inner()).take().ok_or("Start connecting Spotify first.")?;
+        let redirect = p.loopback.redirect_uri();
+        let code = spotify::wait_for_code(p.loopback, &p.state, std::time::Duration::from_secs(180))?;
+        let tokens = spotify::exchange_code(&p.client_id, &code, &p.verifier, &redirect)?;
+        spotify::save_tokens(&tokens)
+    })
 }
 
 #[tauri::command]
@@ -458,44 +466,58 @@ pub(crate) fn music_spotify_disconnect() -> Result<(), String> {
 
 #[tauri::command(async)]
 pub(crate) fn music_spotify_queue() -> Result<spotify::Queue, String> {
-    let q = spotify::get_queue()?;
-    // Discord can show the album art when it has a web address for it: remember Spotify's.
-    if let Some(img) = q.current.as_ref().and_then(|c| c.image.clone()) {
-        music::discord::remember_art(&music::now().track_key, &img);
-    }
-    Ok(q)
+    crate::blocking::block_here(|| {
+        let q = spotify::get_queue()?;
+        // Discord can show the album art when it has a web address for it: remember Spotify's.
+        if let Some(img) = q.current.as_ref().and_then(|c| c.image.clone()) {
+            music::discord::remember_art(&music::now().track_key, &img);
+        }
+        Ok(q)
+    })
 }
 
 #[tauri::command(async)]
 pub(crate) fn music_spotify_add(uri: String) -> Result<(), String> {
-    spotify::add_to_queue(&uri)
+    crate::blocking::block_here(|| {
+        spotify::add_to_queue(&uri)
+    })
 }
 
 #[tauri::command(async)]
 pub(crate) fn music_spotify_playlists() -> Result<Vec<spotify::PlaylistItem>, String> {
-    spotify::playlists()
+    crate::blocking::block_here(|| {
+        spotify::playlists()
+    })
 }
 
 #[tauri::command(async)]
 pub(crate) fn music_spotify_save(uri: String, saved: bool) -> Result<(), String> {
-    spotify::set_saved(&uri, saved)
+    crate::blocking::block_here(|| {
+        spotify::set_saved(&uri, saved)
+    })
 }
 
 /// Whether one Spotify item is in Liked Songs.
 #[tauri::command(async)]
 pub(crate) fn music_spotify_is_saved(uri: String) -> Result<bool, String> {
-    spotify::is_saved(&uri)
+    crate::blocking::block_here(|| {
+        spotify::is_saved(&uri)
+    })
 }
 
 /// The track Spotify is playing and whether it's liked (null when nothing is playing).
 #[tauri::command(async)]
 pub(crate) fn music_spotify_current_like() -> Result<Option<spotify::CurrentLike>, String> {
-    spotify::current_like()
+    crate::blocking::block_here(|| {
+        spotify::current_like()
+    })
 }
 
 #[tauri::command(async)]
 pub(crate) fn music_spotify_more(artist_id: String) -> Result<Vec<spotify::TrackItem>, String> {
-    spotify::artist_albums(&artist_id)
+    crate::blocking::block_here(|| {
+        spotify::artist_albums(&artist_id)
+    })
 }
 
 // ------------------------------------------------------------------------------- Last.fm
@@ -520,12 +542,16 @@ pub(crate) fn music_lastfm_status() -> LastfmStatus {
 
 #[tauri::command(async)]
 pub(crate) fn music_lastfm_begin(api_key: String, secret: String) -> Result<String, String> {
-    music::lastfm::begin(api_key.trim(), secret.trim())
+    crate::blocking::block_here(|| {
+        music::lastfm::begin(api_key.trim(), secret.trim())
+    })
 }
 
 #[tauri::command(async)]
 pub(crate) fn music_lastfm_finish() -> Result<String, String> {
-    music::lastfm::finish()
+    crate::blocking::block_here(|| {
+        music::lastfm::finish()
+    })
 }
 
 #[tauri::command]
@@ -535,9 +561,8 @@ pub(crate) fn music_lastfm_disconnect() -> Result<(), String> {
 
 // ------------------------------------------------------------------------------- Lens Remote
 
-fn tester_on(app: &AppHandle) -> bool {
-    use tauri::Manager;
-    app.state::<crate::AppState>().config.lock().map(|c| c.tester.enabled).unwrap_or(false)
+fn tester_on(_app: &AppHandle) -> bool {
+    crate::config::snapshot().tester.enabled
 }
 
 /// Starts Lens Remote on this PC's LAN address (Tester mode only; docs/MUSIC.md › Lens Remote).
@@ -567,7 +592,9 @@ pub(crate) fn music_remote_status() -> music::remote::RemoteInfo {
 /// A fresh one-time pairing code for another phone.
 #[tauri::command(async)]
 pub(crate) fn music_remote_pair() -> Result<music::remote::RemoteInfo, String> {
-    music::remote::new_pairing()
+    crate::blocking::block_here(|| {
+        music::remote::new_pairing()
+    })
 }
 
 // ------------------------------------------------------------------------------- Equalizer APO

@@ -24,14 +24,38 @@ export function splitRects(area: Rect, ratio: number): [Rect, Rect] {
   return [{ x: area.x, y: area.y, w: lw, h }, { x: rx, y: area.y, w: rw, h }];
 }
 
+/** The most tabs one split shows (model.rs SPLIT_MAX_TABS). */
+export const SPLIT_MAX_TABS = 4;
+
+/** Every tab of a split in reading order: left, right, then the extras. */
+export function members(sp: Split): string[] {
+  return [sp.left, sp.right, ...(sp.more ?? [])];
+}
+
+/** Mirrors `model::split_tiles`: 2 side by side, 3 with two stacked on the right, 4 in a grid. */
+export function splitTiles(area: Rect, ratio: number, n: number): Rect[] {
+  const [l, r] = splitRects(area, ratio);
+  const stack = (c: Rect): [Rect, Rect] => {
+    const th = Math.max(1, Math.round(Math.max(2, c.h - SPLIT_GAP) / 2));
+    const by = Math.round(c.y + th + SPLIT_GAP);
+    return [{ ...c, h: th }, { ...c, y: by, h: Math.max(1, c.y + c.h - by) }];
+  };
+  if (n <= 1) return [{ ...area, w: Math.max(1, area.w), h: Math.max(1, area.h) }];
+  if (n === 2) return [l, r];
+  const [rt, rb] = stack(r);
+  if (n === 3) return [l, rt, rb];
+  const [lt, lb] = stack(l);
+  return [lt, rt, lb, rb];
+}
+
 export function splitOf(s: BrowserState | null | undefined, tab: string | null | undefined): Split | null {
   if (!s || !tab) return null;
-  return (s.splits ?? []).find((x) => x.left === tab || x.right === tab) ?? null;
+  return (s.splits ?? []).find((x) => members(x).includes(tab)) ?? null;
 }
 
 export function partnerOf(s: BrowserState | null | undefined, tab: string | null | undefined): string | null {
   const sp = splitOf(s, tab);
-  return sp ? (sp.left === tab ? sp.right : sp.left) : null;
+  return sp ? members(sp).find((m) => m !== tab) ?? null : null;
 }
 
 /** Which half of the page a dragged tab is over. */

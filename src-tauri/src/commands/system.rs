@@ -136,7 +136,9 @@ pub(crate) async fn set_app_mute_cmd(pid: u32, muted: bool) -> Result<(), String
 }
 
 #[tauri::command]
-pub(crate) async fn get_media_now_playing_cmd() -> MediaNowPlaying {
+pub(crate) async fn get_media_now_playing_cmd(app: AppHandle) -> MediaNowPlaying {
+    // From here on the media thread also pushes changes (`lens://media-now`).
+    crate::win_media::set_app(&app);
     tauri::async_runtime::spawn_blocking(get_media_now_playing)
         .await
         .unwrap_or_default()
@@ -265,8 +267,9 @@ pub(crate) async fn get_bluetooth_cmd() -> win_system_modules::BluetoothState {
     os_get("Bluetooth", RADIO, win_system_modules::BluetoothState::default(), win_system_modules::bluetooth_state).await
 }
 #[tauri::command]
-pub(crate) fn get_keyboard_layouts_cmd() -> win_system_modules::KeyboardState {
-    win_system_modules::keyboard_state()
+pub(crate) async fn get_keyboard_layouts_cmd() -> win_system_modules::KeyboardState {
+    // Polled by every Top Bar and Dock: off the main thread (it reads no thread-local state).
+    tauri::async_runtime::spawn_blocking(win_system_modules::keyboard_state).await.unwrap_or_default()
 }
 #[tauri::command]
 pub(crate) fn set_keyboard_layout_cmd(id: String) -> Result<win_system_modules::KeyboardState, String> {

@@ -9,7 +9,7 @@ mock.module("@tauri-apps/api/event", () => ({ listen: async () => () => {}, emit
 
 const ROOT = join(import.meta.dir, "../..");
 // @ts-ignore plain JS build tool
-const { buildIndex, extractMounts, extractTabs, pageFiles } = await import("../../tools/guide/extract.mjs");
+const { buildIndex, extractMounts, extractTabs, pageFiles, pageIds } = await import("../../tools/guide/extract.mjs");
 // @ts-ignore plain JS build tool
 const { parseLesson, parseTarget } = await import("../../tools/guide/lessons.mjs");
 const { GuideSearch, normalizeQuestion, tokenize } = await import("../guide/search");
@@ -118,10 +118,11 @@ describe("search", () => {
 });
 
 describe("lessons", () => {
-  test("ships the 13 lessons, each parseable, unique and with real steps", () => {
-    expect(fresh.lessons.length).toBe(13);
+  test("ships the 13 lessons and 2 tours (the Dashboard tour retired with its window), each parseable, unique and with real steps", () => {
+    expect(fresh.lessons.filter((l) => !l.tour).length).toBe(13);
+    expect(fresh.lessons.filter((l) => l.tour).length).toBe(2);
     const ids = new Set(fresh.lessons.map((l) => l.id));
-    expect(ids.size).toBe(13);
+    expect(ids.size).toBe(15);
     for (const id of ["first-five-minutes", "make-it-yours", "windows-like-a-pro", "living-desktop", "command-and-shelf", "right-click-everything", "voice-control", "browser-and-approvals", "ai-privacy", "undo-anything", "keyboard-map", "free-up-space", "phone-and-gestures"]) expect(ids.has(id)).toBe(true);
     for (const l of fresh.lessons) {
       expect(l.steps.length).toBeGreaterThanOrEqual(3);
@@ -158,7 +159,9 @@ describe("lessons", () => {
   });
 
   test("step anchors are declared", () => {
-    for (const l of fresh.lessons) for (const st of l.steps) if (st.anchor) expect(GUIDE_ANCHORS[st.anchor]).toBeTruthy();
+    const pages = new Set(pageIds(ROOT) as string[]);
+    const declared = (a: string) => !!GUIDE_ANCHORS[a] || (a.startsWith("settings.nav.") && pages.has(a.slice(13)));
+    for (const l of fresh.lessons) for (const st of l.steps) if (st.anchor) expect(declared(st.anchor)).toBe(true);
   });
 
   test("anchors exist in the components once the anchors snippet is applied", () => {

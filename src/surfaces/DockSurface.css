@@ -101,6 +101,15 @@
   width: 100%;
 }
 
+/* The music mini player shares the Dock row's line. At 100% the icon row claimed the whole pill,
+   so the pill (sized with the player's full width) squeezed the player and padded the icons
+   with empty space on both ends, most visible left of the search glass (Campton 2026-12-05).
+   Sized to its icons, the row keeps the Dock's own padding and the player gets its room. */
+.dock-stage:not(.is-bar) .dock-pill:has(> .lm-mini-dock) > .dock-icons-row {
+  width: auto;
+  flex: 0 0 auto;
+}
+
 /* Searching never changes the Dock: its size, padding and every icon stay put, and the search shelf
    (field and results) rises above it (DESIGN.md §5.0.2, src/dock/shelf.ts). */
 .dock-search-slot {

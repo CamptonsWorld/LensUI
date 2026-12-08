@@ -1022,6 +1022,7 @@ static WORK_AREA: std::sync::OnceLock<WorkAreaFn> = std::sync::OnceLock::new();
 static ON_STATUS: std::sync::OnceLock<StatusFn> = std::sync::OnceLock::new();
 static TILING_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static TILE_DIRTY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static TILE_WAKE: crate::wake::Sleeper = crate::wake::Sleeper::new();
 static EVENT_THREAD_STARTED: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
@@ -1108,6 +1109,7 @@ fn emit_status() {
 /// Marks the desktop as changed; the worker re-tiles shortly after.
 pub fn request_retile() {
     TILE_DIRTY.store(true, std::sync::atomic::Ordering::SeqCst);
+    TILE_WAKE.wake();
 }
 
 /// Applies saved settings. Turning tiling on starts the event thread (once); turning it off
@@ -1136,7 +1138,15 @@ pub fn apply_tiling_config(cfg: TilingConfig) {
         ensure_event_thread();
         request_retile();
     }
+    sync_location_hook();
     emit_status();
+}
+
+/// Every window move in the system is a location change, so the window-state thread hooks them
+/// for the tiler only while tiling is on (workspaces need just show and destroy).
+fn sync_location_hook() {
+    #[cfg(windows)]
+    crate::window_store::want_location(crate::window_store::LOC_TILER, is_auto_tiling());
 }
 
 /// Keyboard / palette actions for the automatic tiler. Returns None when the action is not
@@ -1258,11 +1268,8 @@ fn auto_tiling_action_inner(action: &str, arg: &str) -> Option<Result<String, St
 #[cfg(windows)]
 pub(crate) mod ffi {
     // Structs and the message loop are shared with other modules (see crate::ffi).
-    pub use crate::ffi::{
-        DispatchMessageW, GetMessageW, GetMonitorInfoW, MonitorInfo, Msg, Rect, TranslateMessage,
-    };
+    pub use crate::ffi::{GetMonitorInfoW, MonitorInfo, Rect};
 
-    pub type WinEventProc = unsafe extern "system" fn(isize, u32, isize, i32, i32, u32, u32);
     pub type EnumProc = unsafe extern "system" fn(isize, isize) -> i32;
 
     #[link(name = "user32")]
@@ -1291,15 +1298,6 @@ pub(crate) mod ffi {
         pub fn ShowWindowAsync(h: isize, cmd: i32) -> i32;
         pub fn GetForegroundWindow() -> isize;
         pub fn MonitorFromWindow(h: isize, flags: u32) -> isize;
-        pub fn SetWinEventHook(
-            min: u32,
-            max: u32,
-            hmod: isize,
-            cb: WinEventProc,
-            pid: u32,
-            tid: u32,
-            flags: u32,
-        ) -> isize;
     }
     #[link(name = "dwmapi")]
     extern "system" {
@@ -1345,7 +1343,6 @@ pub(crate) mod ffi {
     pub const SW_MINIMIZE: i32 = 6;
     pub const SW_SHOWNOACTIVATE: i32 = 4;
     pub const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x1000;
-    pub const WINEVENT_OUTOFCONTEXT: u32 = 0;
     pub const OBJID_WINDOW: i32 = 0;
 
     pub const EVENT_SYSTEM_FOREGROUND: u32 = 0x0003;
@@ -1725,18 +1722,13 @@ fn on_user_move_end(h: isize) {
     request_retile();
 }
 
+/// One event from the window-state thread, on the tiler's own event thread.
 #[cfg(windows)]
-unsafe extern "system" fn tiler_event_cb(
-    _hook: isize,
-    event: u32,
-    h: isize,
-    id_object: i32,
-    _child: i32,
-    _thread: u32,
-    _time: u32,
-) {
-    // A panic must not cross into Windows (docs/FAILSAFE.md §3).
-    crate::failsafe::guard::ffi_guard("tiler.tiler_event_cb", (), || tiler_event_cb_guarded(_hook, event, h, id_object, _child, _thread, _time))
+fn tiler_event(ev: crate::window_store::RawEvent) {
+    // A panic must not end the event thread (docs/FAILSAFE.md §3).
+    crate::failsafe::guard::ffi_guard("tiler.tiler_event_cb", (), || unsafe {
+        tiler_event_cb_guarded(0, ev.event, ev.hwnd, ev.id_object, ev.id_child, 0, 0)
+    })
 }
 
 #[cfg(windows)]
@@ -1837,43 +1829,43 @@ pub fn ensure_event_thread() {
     }
     #[cfg(windows)]
     {
-        std::thread::spawn(|| unsafe {
-            let ranges: [(u32, u32); 6] = [
-                (ffi::EVENT_SYSTEM_FOREGROUND, ffi::EVENT_SYSTEM_FOREGROUND),
-                (
-                    ffi::EVENT_SYSTEM_MOVESIZESTART,
-                    ffi::EVENT_SYSTEM_MOVESIZEEND,
-                ),
-                (
-                    ffi::EVENT_SYSTEM_MINIMIZESTART,
-                    ffi::EVENT_SYSTEM_MINIMIZEEND,
-                ),
-                (ffi::EVENT_OBJECT_DESTROY, ffi::EVENT_OBJECT_HIDE),
-                (
-                    ffi::EVENT_OBJECT_LOCATIONCHANGE,
-                    ffi::EVENT_OBJECT_LOCATIONCHANGE,
-                ),
-                (ffi::EVENT_OBJECT_CLOAKED, ffi::EVENT_OBJECT_UNCLOAKED),
-            ];
-            let mut hooked = 0;
-            for (lo, hi) in ranges {
-                if ffi::SetWinEventHook(lo, hi, 0, tiler_event_cb, 0, 0, ffi::WINEVENT_OUTOFCONTEXT)
-                    != 0
-                {
-                    hooked += 1;
-                }
-            }
-            eprintln!("[Lens Tiling] Event thread active ({} hooks).", hooked);
-            let mut msg = ffi::Msg::default();
-            while ffi::GetMessageW(&mut msg, 0, 0, 0) > 0 {
-                ffi::TranslateMessage(&msg);
-                ffi::DispatchMessageW(&msg);
+        use crate::window_store::Kind;
+        // The window-state thread owns the hooks (window_store.rs); the tiler hears the events it
+        // used to hook on a channel, so a slow re-tile never holds up the other listeners.
+        let rx = crate::window_store::subscribe_channel(crate::window_store::mask(&[
+            Kind::Foreground,
+            Kind::MoveSizeStart,
+            Kind::MoveSizeEnd,
+            Kind::MinimizeStart,
+            Kind::MinimizeEnd,
+            Kind::Destroy,
+            Kind::Show,
+            Kind::Hide,
+            Kind::Cloaked,
+            Kind::Uncloaked,
+            Kind::Location,
+        ]));
+        crate::window_store::start();
+        sync_location_hook();
+        let _ = std::thread::Builder::new().name("lens-tiler-events".into()).spawn(move || {
+            eprintln!("[Lens Tiling] Event thread active (shared window state).");
+            while let Ok(ev) = rx.recv() {
+                crate::perf_counters::bump(crate::perf_counters::Counter::Tiler);
+                tiler_event(ev);
             }
         });
-        std::thread::spawn(|| loop {
-            std::thread::sleep(std::time::Duration::from_millis(50));
-            if TILE_DIRTY.swap(false, Ordering::SeqCst) {
-                retile_now();
+        // Sleeps until a re-tile is asked, then waits 50 ms so a burst is one re-tile.
+        std::thread::spawn(|| {
+            TILE_WAKE.register();
+            loop {
+                while !TILE_DIRTY.load(Ordering::SeqCst) {
+                    std::thread::park(); // counted below, as the tiler
+                }
+                crate::perf_counters::bump(crate::perf_counters::Counter::Tiler);
+                std::thread::sleep(std::time::Duration::from_millis(50));
+                if TILE_DIRTY.swap(false, Ordering::SeqCst) {
+                    retile_now();
+                }
             }
         });
     }

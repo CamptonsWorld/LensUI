@@ -119,7 +119,14 @@ pub fn config_path() -> PathBuf {
     crate::config::config_dir().join("magic.json")
 }
 
+/// A save of [`save_config_queued`] not on disk yet, with its number: what [`load_config`] returns
+/// until the save thread has written it.
+static QUEUED: std::sync::Mutex<Option<(u64, MagicConfig)>> = std::sync::Mutex::new(None);
+
 pub fn load_config() -> MagicConfig {
+    if let Some((_, c)) = QUEUED.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+        return c.clone();
+    }
     // magic.json is shared with Magic's routines and skills (ai/magic.rs); keep::save keeps
     // their fields and theirs keeps these.
     if !config_path().is_file() {
@@ -130,6 +137,23 @@ pub fn load_config() -> MagicConfig {
 
 pub fn save_config(c: &MagicConfig) -> Result<(), String> {
     crate::keep::save(&config_path(), c)
+}
+
+/// [`save_config`] on the settings save thread (config_store), in order with the other saves.
+/// [`load_config`] sees the new value at once.
+pub fn save_config_queued(c: MagicConfig) {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+    *QUEUED.lock().unwrap_or_else(|e| e.into_inner()) = Some((n, c.clone()));
+    crate::config::queue_file_save("magic.json", move || {
+        if let Err(e) = save_config(&c) {
+            eprintln!("[Lens Magic] Could not save Magic settings: {e}");
+        }
+        let mut q = QUEUED.lock().unwrap_or_else(|e| e.into_inner());
+        if q.as_ref().is_some_and(|(m, _)| *m == n) {
+            *q = None;
+        }
+    });
 }
 
 // ---------------------------------------------------------------------------- wire types
