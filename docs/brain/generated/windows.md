@@ -2,7 +2,7 @@
 
 Generated from `src-tauri/tauri.conf.json` and `src/main.tsx`.
 
-## Declared windows (43)
+## Declared windows (44)
 
 | Label | Visible at start | Size |
 |---|---|---|
@@ -37,6 +37,7 @@ Generated from `src-tauri/tauri.conf.json` and `src/main.tsx`.
 | `nowplaying` | no (on demand) | 1280×800 |
 | `apps` | no (on demand) | 1040×760 |
 | `setup` | no (on demand) | 1280×800 |
+| `featuresetup` | no (on demand) | 1280×800 |
 | `cleaner` | no (on demand) | 1040×760 |
 | `lensmagic` | no (on demand) | 420×620 |
 | `magicstart` | no (on demand) | 640×680 |
@@ -50,7 +51,7 @@ Generated from `src-tauri/tauri.conf.json` and `src/main.tsx`.
 | `tour` | no (on demand) | 1280×720 |
 | `pet-main` | no (on demand) | 1280×720 |
 
-## Frontend routes (49) — `index.html?surface=<id>`
+## Frontend routes (51) — `index.html?surface=<id>`
 
 | Route | Module | Window |
 |---|---|---|
@@ -86,6 +87,7 @@ Generated from `src-tauri/tauri.conf.json` and `src/main.tsx`.
 | `approval` | `./approval/ApprovalSurface` | declared |
 | `nowplaying` | `./music/NowPlayingSurface` | declared |
 | `lyricsline` | `./music/LyricsLineSurface` | built at runtime |
+| `gesturehud` | `./gestures/GestureHudSurface` | built at runtime |
 | `pet` | `./surfaces/PetSurface` | built at runtime |
 | `petmaker` | `./surfaces/PetMakerSurface` | declared |
 | `petchat` | `./surfaces/PetChatSurface` | declared |
@@ -98,6 +100,7 @@ Generated from `src-tauri/tauri.conf.json` and `src/main.tsx`.
 | `voicehud` | `./surfaces/VoiceHudSurface` | declared |
 | `arcade` | `./arcade/ArcadeSurface` | declared |
 | `gestures` | `./gestures/GesturesSurface` | declared |
+| `featuresetup` | `./setup/feature/FeatureSetupSurface` | declared |
 | `studio` | `./studio/StudioSurface` | declared |
 | `conversation` | `./surfaces/ConversationSurface` | declared |
 | `tour` | `./guide/TourHostSurface` | declared |

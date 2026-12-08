@@ -69,7 +69,7 @@
     "AI access": 18,
     "Alt+drag": 6,
     "Behaviour": 23,
-    "Camera gestures": 7,
+    "Camera gestures": 9,
     "Clipboard": 10,
     "Command & Shelf": 1,
     "Desktop": 1,
@@ -97,7 +97,7 @@
     "Window styling": 9,
     "Workspaces & tiling": 10
   },
-  "count": 270,
+  "count": 272,
   "entries": [
     {
       "capability": "change_settings",
@@ -996,7 +996,7 @@
       "capability": "change_look",
       "category": "Dock",
       "default": "matte",
-      "description": "What the Dock plate and icon tiles are made of, with any Dock style: matte (default), classic (the original glossy look), or a material such as paper, navy, frost, brushed, neon, grove (oak) or saddle (leather).",
+      "description": "What the Dock plate and icon tiles are made of, with any Dock style: matte (default), classic (the original glossy look), or a material such as paper, navy, liquid (clear glass over the wallpaper), brushed, neon, grove (oak) or saddle (leather).",
       "example": "{\"args\":{\"changes\":{\"dock.finish\":\"classic\"}},\"tool\":\"lens_set\"}",
       "label": "Dock finish",
       "path": "dock.finish",
@@ -1010,7 +1010,7 @@
           "slate",
           "navy",
           "plum",
-          "frost",
+          "liquid",
           "shelf",
           "bare",
           "hairline",
@@ -1843,6 +1843,22 @@
       "store": "config"
     },
     {
+      "capability": "change_settings",
+      "category": "Camera gestures",
+      "default": "",
+      "description": "Sets the camera option under Camera gestures.",
+      "example": "{\"args\":{\"changes\":{\"gestures.camera\":\"\"}},\"tool\":\"lens_set\"}",
+      "label": "Camera",
+      "path": "gestures.camera",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "maxLength": 400,
+        "type": "string"
+      },
+      "store": "config"
+    },
+    {
       "capability": "destructive",
       "category": "Camera gestures",
       "default": false,
@@ -1930,6 +1946,21 @@
       "risk": "low",
       "schema": {
         "type": "integer"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_settings",
+      "category": "Camera gestures",
+      "default": false,
+      "description": "Sets the setup done option under Camera gestures.",
+      "example": "{\"args\":{\"changes\":{\"gestures.setupDone\":true}},\"tool\":\"lens_set\"}",
+      "label": "Setup done",
+      "path": "gestures.setupDone",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "type": "boolean"
       },
       "store": "config"
     },
@@ -4386,7 +4417,7 @@
       "capability": "change_look",
       "category": "Window frames",
       "default": "traffic-classic",
-      "description": "The look of window buttons, in Lens windows and over other apps: classic, soft, small dots or pills.",
+      "description": "The look of window buttons, in Lens windows and over other apps: classic, soft, small dots, pills, or Windows-style (Lens leaves Windows' own buttons on other apps).",
       "example": "{\"args\":{\"changes\":{\"windowControls.style\":\"traffic-muted\"}},\"tool\":\"lens_set\"}",
       "label": "Window button style",
       "path": "windowControls.style",
@@ -4397,7 +4428,8 @@
           "traffic-classic",
           "traffic-muted",
           "minimal-dots",
-          "accent-pills"
+          "accent-pills",
+          "caption"
         ],
         "maxLength": 400,
         "type": "string"
