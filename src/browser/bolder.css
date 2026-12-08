@@ -22,7 +22,8 @@
 /* Keys at the end of the bar sit as a pair, not spread apart (2026-12-06, Campton): the bar keeps
    its padding, the keys close up to a 2px gap, and the shield's count tucks onto its icon's corner. */
 .lb-root .lb-addr .lb-icon-btn + .lb-icon-btn { margin-left: -6px; }
-.lb-root .lb-addr .lb-shield-n { right: auto; bottom: auto; left: calc(50% + 2px); top: calc(50% + 1px); }
+/* Up a little so a short address field (Merged tabs) doesn't cut off the count's bottom. */
+.lb-root .lb-addr .lb-shield-n { right: auto; bottom: auto; left: calc(50% + 2px); top: calc(50% - 2px); }
 /* Window buttons at the usual 12px (2026-12-05, Campton: 14px was too big and sat off line). The
    frame's raised-key button rules must not reach them: no padding, border, lift or min size. */
 .lb-root .lb-winbtns { height: 34px; align-self: center; }
@@ -172,6 +173,8 @@
   font-size: 14px;
   color: var(--lens-fg-strong, var(--lens-fg));
 }
+/* Pinned and icon-only tabs stay a square key in this row too (the rule above would stretch them). */
+.lb-root .lb-strip-dynamic .lb-stab.is-icon { flex: 0 0 auto; width: 32px; min-width: 0; padding: 0; justify-content: center; }
 .lb-root .lb-strip-dynamic .lb-stab .lb-av { width: 18px !important; height: 18px !important; font-size: 10px !important; }
 .lb-root .lb-strip-dynamic .lb-stab.is-active {
   background: var(--lb-key);
@@ -188,6 +191,17 @@
 .lb-root .lb-strip-tabs { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; scroll-behavior: smooth; }
 .lb-root .lb-strip-tabs::-webkit-scrollbar { display: none; }
 .lb-root .lb-strip-dynamic .lb-stab { min-width: 120px; }
+/* 2026-12-07, Campton: a pinned tab sits in the row as just its icon, like a bookmark; hovered it
+   opens out to read its name (TabStrip peekPin, FLIP), and a closed one rests a little dimmer. */
+.lb-root .lb-strip-dynamic .lb-stab.is-icon { flex: 0 0 32px; width: 32px; min-width: 0; padding: 0; justify-content: center; }
+.lb-root .lb-strip-dynamic .lb-stab.is-pinned:not(.is-icon):not(.is-active) { flex: 0 0 auto; width: auto; min-width: 0; max-width: 200px; padding-right: 12px; container-type: normal; }
+.lb-root .lb-strip-dynamic .lb-stab.is-pinned .lb-tab-title { flex: 0 1 auto; }
+.lb-root .lb-strip .lb-stab.is-pinned.is-sleeping .lb-av { opacity: 0.78; }
+/* Dragging a tab along the row: the others slide aside to make room as you go (TabStrip dragShift),
+   the one you hold leaves a faint place behind. Dropped, they hold still until the new order lands. */
+.lb-strip-tabs[data-dragging="on"] > .lb-stab { transition: transform var(--lens-dur-base) var(--lens-ease-out); }
+.lb-strip-tabs > .lb-stab.is-drag-src { opacity: 0.35; }
+@media (prefers-reduced-motion: reduce) { .lb-strip-tabs[data-dragging="on"] > .lb-stab { transition: none; } }
 @media (prefers-reduced-motion: reduce) { .lb-root .lb-strip-tabs { scroll-behavior: auto; } }
 
 /* ---------- Right-click menu on tabs and folders (TabMenu.tsx) ---------- */
@@ -202,8 +216,11 @@
   display: flex;
   flex-direction: column;
   gap: 1px;
-  animation: lb-tip-in var(--lens-dur-pop, 260ms) var(--lens-ease-open, ease-out);
+  /* Folds out from the pointer's corner (TabMenu sets the origin) and folds back on close. */
+  animation: lb-ctx-fold-in var(--lens-dur-pop, 260ms) var(--lens-ease-open, ease-out);
 }
+.lb-ctxmenu.is-leaving { pointer-events: none; }
+@keyframes lb-ctx-fold-in { from { opacity: 0; transform: scaleY(0.9) scaleX(0.97); } to { opacity: 1; transform: none; } }
 .lb-ctxmenu-item {
   all: unset;
   box-sizing: border-box;
@@ -320,3 +337,20 @@
 .lb-root .lb-signin > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lb-root .lb-signin:hover { background: var(--lens-bg-hover); }
 .lb-root .lb-signin:focus-visible { box-shadow: 0 0 0 1px var(--lens-focus-ring); }
+
+/* A pinned tab that isn't loaded: just its icon, no plate, so it reads as kept rather than open
+   (2026-12-06, Campton). Hovering brings the plate back; opening it loads the page. */
+/* The row flows left to right, so icons sit together instead of spreading over four wide cells. */
+.lb-root .lb-side .lb-htiles { display: flex; flex-wrap: wrap; }
+.lb-root .lb-side .lb-htiles > .lb-htile { flex: none; width: calc((100% - 3 * 10px) / 4); }
+.lb-root .lb-side.is-home .lb-htiles > .lb-htile { width: calc((100% - 3 * 8px) / 4); }
+.lb-root .lb-side .lb-htiles > .lb-htile.is-asleep { width: 32px; margin: 0 -2px; }
+.lb-root .lb-side .lb-htiles > .lb-htile.is-asleep.is-open { width: calc((100% - 3 * 10px) / 4); margin: 0; background: color-mix(in srgb, var(--lb-tint, var(--lens-bg-hover)) 14%, var(--lb-key-hover, var(--lens-bg-hover))); }
+.lb-root .lb-side.is-home .lb-htiles > .lb-htile.is-asleep.is-open { width: calc((100% - 3 * 8px) / 4); }
+.lb-root .lb-side .lb-htile.is-asleep { background: transparent; box-shadow: none; }
+.lb-root .lb-side .lb-htile.is-asleep:hover { background: color-mix(in srgb, var(--lb-tint, var(--lens-bg-hover)) 14%, var(--lb-key-hover, var(--lens-bg-hover))); }
+.lb-root .lb-htile.is-asleep .lb-av { opacity: 0.78; transition: opacity var(--lens-dur-fast) var(--lens-ease-out); }
+.lb-root .lb-htile.is-asleep:hover .lb-av, .lb-root .lb-htile.is-asleep:focus-visible .lb-av { opacity: 1; }
+
+/* Pinned tabs' row at the top of Tabs: the same keys as the sites above, a little room before the list. */
+.lb-root .lb-side .lb-pinrow { margin: 2px 0 6px; }

@@ -52,11 +52,15 @@ A missing gallery is skipped, and the clip recorded earlier stays in `clips.json
 
 ## The showcase: default look, Dock tour and Lens Browser tour
 
-[`tools/media/showcase.mjs`](../../tools/media/showcase.mjs) draws the README hero, the site's "As it ships" reel and two tours from main, in Lens's default look (Obsidian, the Matte Dock):
+Every new reel follows [GIF_STANDARD.md](GIF_STANDARD.md).
+
+[`tools/media/showcase.mjs`](../../tools/media/showcase.mjs) draws the README hero, its stills and two tours from main, in Lens's default look (Obsidian, the Matte Dock):
 
 - `showcase/*.webp`: the default desk, Settings › Dock & Bar and Appearance, and Lens Browser views.
-- `dock-tour.*`: every Dock style in Matte, then every finish on the Floating Dock. The lists are read from `src/dock/styles.ts` and `src/dock/finishes.ts`, so a new style or finish joins the tour on the next run.
-- `browser-tour.*`: Lens Browser's layouts, tab styles, themes, a moving backdrop and its tools.
+- `dock-tour.*`: a real hover sweep, the quick looks, every Dock style, finish and rim, then the finer settings. The lists are read from source, so a new style, finish or rim joins on the next run.
+- `browser-tour.*` and `browser-looks.*`: Lens Browser's layouts and tab styles, then its new tab, themes, a moving backdrop and tools.
+- `pointer-tour.*`: all six pointer families, light and dark, drawn by the same code Windows gets.
+- `showcase/mobile.webp`: Lens Mobile on four tabs, from the real phone page.
 
 ```sh
 node tools/robust/build.mjs && node tools/parity/browser/build.mjs

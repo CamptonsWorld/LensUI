@@ -27,27 +27,15 @@ Built with [Tauri 2](https://tauri.app) (Rust and Win32) and React. Try the dock
 
 ## Feature tour
 
-### Lens Magic
-
-A little magic across your desktop. Any model. Your PC. No telemetry, ever.
-
-<p align="center"><img src="./docs/media/ai-dock.gif" alt="Ask from the dock: local model first, the cloud only when you allow it" width="720"></p>
-
-- Helpful everywhere: the Magic orb on the Top Bar, Lens Command, the Magic menu on right-click, Magic snip in Lens Browser and asking from the dock.
-- Any model you choose: Claude, OpenAI, Gemini, OpenRouter, Groq or Mistral with your own key, a local model through Ollama or LM Studio, or the built-in offline engine.
-- Off until you turn it on and local by default. Every cloud request shows exactly what it would send, and the usage log never stores your text.
-- Make it yours with routines (a few plain steps, one press) and skills you can share as SKILL.md files. Risky steps still wait for your OK.
-
-More: [LENS_MAGIC.md](./docs/LENS_MAGIC.md) · [AI.md](./docs/AI.md) · [MCP.md](./docs/MCP.md)
-
 ### Dock
 
-Eight Dock styles and 24 finishes, with the same physics and search that opens inside the Dock.
+Eight Dock styles, 24 finishes and five rims, all with the same physics, plus search inside the Dock.
 
-<p align="center"><img src="./docs/media/dock-tour.gif" alt="Every Dock style and finish: 8 styles, 24 finishes" width="720"></p>
+<p align="center"><img src="./docs/media/dock-tour.gif" alt="Every Dock style, finish and rim: 8 styles, 24 finishes, 5 rims" width="860"></p>
 
 - Floating, Slim, Taskbar (a Windows 11-style bar), Studio, Minimal, Split, Islands and Unified, on any screen edge.
-- 24 finishes in four families (everyday, glass, bold and materials), from flat Matte, the default, to frosted glass, brushed metal and oak. Any finish works with any style.
+- 24 finishes in four families (everyday, glass, bold and materials), from flat Matte, the default, to frosted glass, brushed metal and oak. Any finish works with any style, and a rim (Chamfer, Pillow, Trench, Groove or Razor) goes over any finish.
+- Four quick looks to start from (Lens, Glass, Taskbar and Minimal), then app names, icon size, spacing and how running apps are marked.
 - Optional macOS-style magnification, bounce or jelly launch animations, app labels and a minimise pulse.
 - Search spreads out of the magnifier inside the Dock, and your icons stay visible.
 
@@ -57,25 +45,13 @@ More: [DOCK_STYLES.md](./docs/DOCK_STYLES.md)
 
 Twenty-one theme packs that restyle the dock, bar, panels and app window frames together.
 
-<p align="center"><img src="./docs/media/themes.gif" alt="Theme packs restyle every surface at once" width="720"></p>
+<p align="center"><img src="./docs/media/themes.gif" alt="Theme packs restyle every surface at once" width="860"></p>
 
 - Catppuccin, Tokyo Night, Nord, Dracula, Gruvbox, Solarized, Rosé Pine and more, using their real palettes.
 - Every pack passes a 4.5:1 contrast check for body text. Day and night schedules switch packs for you.
 - Export your look as a .lenstheme file and share it. Importing checks every value first.
 
 More: [THEMES_ROADMAP.md](./docs/THEMES_ROADMAP.md)
-
-### Windows
-
-Window frames, focus dimming, hot corners and Alt+drag, all off until you turn them on.
-
-<p align="center"><img src="./docs/media/focus-borders.gif" alt="Dim inactive windows and a gradient border on the active one" width="720"></p>
-
-- Dim inactive windows and put a solid or gradient border on the active one. Pin any window on top.
-- Hot corners, Alt+drag to move and Alt+right-drag to resize any window, and summon-an-app hotkeys.
-- Workspaces with an Overview you can drag windows between. Full-screen apps and games are left alone.
-
-More: [WINDOW_STYLING.md](./docs/WINDOW_STYLING.md) · [PRODUCTIVITY.md](./docs/PRODUCTIVITY.md)
 
 ### Moving desktop
 
@@ -91,7 +67,7 @@ More: [BACKDROP_LAB.md](./docs/BACKDROP_LAB.md)
 
 Six pointer families drawn in your accent colour, every Windows mouse setting, and pointer effects.
 
-<p align="center"><img src="./docs/media/cursor-effects.gif" alt="Pointer effects: glow trail and click ripples in your accent" width="720"></p>
+<p align="center"><img src="./docs/media/pointer-tour.gif" alt="All six pointer families, light and dark" width="860"></p>
 
 - Obsidian, Accent, Glass, Minimal dot, Outline and Retro pixel, sharp from 32 to 128 px.
 - Click ripples, glow and comet trails, a spotlight, shake to find and an on-screen shortcut display.
@@ -103,7 +79,7 @@ More: [CURSORS.md](./docs/CURSORS.md)
 
 One place for context: a standing clipboard, a pocket command bar and the same right-click menu everywhere.
 
-<p align="center"><img src="./docs/media/command-mini.gif" alt="Lens Mini opens at your pointer and expands into Lens Command" width="720"></p>
+<p align="center"><img src="./docs/media/command-mini.gif" alt="Lens Mini opens at your pointer and expands into Lens Command" width="860"></p>
 
 - Lens Mini opens at your pointer and expands into Lens Command: one thread for answers, actions and approvals.
 - The Shelf keeps selections, pages, files and transcripts. Clipboard history is encrypted and skips password managers.
@@ -115,7 +91,7 @@ More: [COMMAND.md](./docs/COMMAND.md) · [SHELF.md](./docs/SHELF.md) · [BROWSER
 
 "Lens, minimise this." Push-to-talk by default, recognised on your PC.
 
-<p align="center"><img src="./docs/media/voice.gif" alt="Voice: &quot;Lens, minimise this&quot; with live transcript, confirm and undo" width="720"></p>
+<p align="center"><img src="./docs/media/voice.gif" alt="Voice: &quot;Lens, minimise this&quot; with live transcript, confirm and undo" width="860"></p>
 
 - Windows, apps, workspaces, themes, volume, timers, the Shelf and questions, with confirm and undo.
 - Speech is recognised locally with whisper.cpp. Audio is never saved or sent anywhere. Setup can download whisper.cpp and a speech model, checked against pinned SHA-256 fingerprints.
@@ -124,6 +100,8 @@ More: [COMMAND.md](./docs/COMMAND.md) · [SHELF.md](./docs/SHELF.md) · [BROWSER
 ### Lens Mobile & gestures
 
 Your whole PC on your phone: the desktop live, a chat with Lens, and your agents. Scan a QR code, no app to install.
+
+<p align="center"><img src="./docs/media/showcase/mobile.webp" alt="Lens Mobile on a phone: your desktop live with your open windows, Lens and Claude waiting for your OK, your Dock's apps, and the trackpad remote" width="860"></p>
 
 - Your desktop, live. Turn the phone sideways and it fills the screen: tap to click, drag windows, pinch to zoom, type into anything.
 - Message Lens from the sofa, and allow, turn down or stop what Lens, Claude or TribeCode wants to do.
@@ -138,7 +116,7 @@ More: [MOBILE.md](./docs/MOBILE.md) · [GESTURES.md](./docs/GESTURES.md)
 
 A light, calm browser you can shape into any layout, with Lens on every page.
 
-<p align="center"><img src="./docs/media/browser-tour.gif" alt="Lens Browser: layouts, tab styles, themes and tools" width="720"></p>
+<p align="center"><img src="./docs/media/browser-tour.gif" alt="Lens Browser: six layouts, tab styles and your colours" width="860"><br><img src="./docs/media/browser-looks.gif" alt="Lens Browser: new tab, themes, a moving backdrop and the built-in tools" width="860"></p>
 
 - Six layouts in one click (Lens, Tabs on top, Side tabs, Sidebar, Compact and Icon rail), then every key, pane and frame under your control in Make it yours.
 - Twelve themes, colours you pick, and new-tab backdrops, three of them slowly moving. The new tab holds a clock, a note and your sites, in the order you like. Share a look as a .lenstheme file.
@@ -151,7 +129,7 @@ A light, calm browser you can shape into any layout, with Lens on every page.
 
 Capture, then do the useful part before anything is saved.
 
-<p align="center"><img src="./docs/media/snip.gif" alt="Lens Snip: annotate, redact and send before anything is saved" width="720"></p>
+<p align="center"><img src="./docs/media/snip.gif" alt="Lens Snip: annotate, redact and send before anything is saved" width="860"></p>
 
 - Region, window or screen, with a loupe. Annotate, blur and number steps before you save.
 - Auto-redaction suggests blurring e-mails, API keys and card-like numbers it finds in the image.
@@ -161,7 +139,7 @@ Capture, then do the useful part before anything is saved.
 
 "How do I…?" answered from Lens's own settings, with Show me.
 
-<p align="center"><img src="./docs/media/guide.gif" alt="Lens Guide answers &quot;how do I…&quot; and shows you where" width="720"></p>
+<p align="center"><img src="./docs/media/guide.gif" alt="Lens Guide answers &quot;how do I…&quot; and shows you where" width="860"></p>
 
 - An offline index of every setting, theme, dock style, command and shortcut. It only knows things that exist.
 - Show me opens the right Settings tab and highlights the setting.
@@ -171,7 +149,7 @@ Capture, then do the useful part before anything is saved.
 
 For people testing Lens builds: what changed, what to test today and a report you can send.
 
-<p align="center"><img src="./docs/media/tester-hub.gif" alt="Tester Hub: what's new, today's checklist and a redacted report" width="720"></p>
+<p align="center"><img src="./docs/media/tester-hub.gif" alt="Tester Hub: what's new, today's checklist and a redacted report" width="860"></p>
 
 - What's new in this build, grouped by area, and today's checklist with Pass, Fail and Skip.
 - A session log with personal details hidden, and Mark moment (Ctrl+Alt+M) while you test.

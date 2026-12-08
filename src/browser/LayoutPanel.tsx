@@ -92,6 +92,12 @@ export function LayoutSection({ value, onChange }: { value: Appearance; onChange
           <Range label="Corners" value={l.frameRadius} min={FRAME_RADIUS.min} max={FRAME_RADIUS.max} onChange={(frameRadius) => set({ frameRadius })} />
         </>
       ) : null}
+      {vertical && value.tabRow !== false ? (
+        <div className="lb-make-row">
+          <span className="lb-label">Pinned tabs</span>
+          <Seg label="Pinned tabs" value={l.pins} onChange={(pins) => set({ pins })} options={[["row", "Icons in the tab row"], ["pane", "In the pane"]]} />
+        </div>
+      ) : null}
       {vertical ? (
         <div className="lb-make-row">
           <span className="lb-label">Top of the pane</span>

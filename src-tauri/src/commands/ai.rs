@@ -481,3 +481,93 @@ pub(crate) fn magic_run_routine(app: AppHandle, id: String) -> Result<String, St
     });
     Ok(rid)
 }
+
+/// The model Lens suggests getting through Ollama: small enough for most PCs, and good at the
+/// step-by-step answers Lens chat and its actions need.
+pub const SUGGESTED_LOCAL_MODEL: &str = "qwen3:4b";
+
+/// A model name Ollama understands ("qwen3:4b", "library/llama3.2"): nothing else is sent.
+fn pullable(model: &str) -> bool {
+    !model.is_empty()
+        && model.len() <= 80
+        && !model.contains("://")
+        && !model.contains("..")
+        && !model.starts_with(['/', '.', ':', '-'])
+        && model.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-' | ':' | '/'))
+}
+
+/// Progress of getting a model, from one line of Ollama's pull stream: (status, done bytes, total bytes).
+fn pull_progress(line: &str) -> Option<(String, u64, u64, Option<String>)> {
+    let v: serde_json::Value = serde_json::from_str(line.trim()).ok()?;
+    let error = v.get("error").and_then(|e| e.as_str()).map(str::to_string);
+    let status = v.get("status").and_then(|s| s.as_str()).unwrap_or("").to_string();
+    let n = |k: &str| v.get(k).and_then(|x| x.as_u64()).unwrap_or(0);
+    Some((status, n("completed"), n("total"), error))
+}
+
+/// Gets a model into Ollama on this PC (one click in Lens chat's set-up). Talks only to Ollama on
+/// this PC (127.0.0.1:11434); Ollama downloads the model itself. Progress arrives as
+/// `lens://ai/local-pull` events: { status, completed, total, done, error }.
+#[tauri::command]
+pub(crate) fn ai_local_pull(app: AppHandle, model: Option<String>) -> Result<String, String> {
+    let model = model.filter(|m| !m.trim().is_empty()).unwrap_or_else(|| SUGGESTED_LOCAL_MODEL.to_string());
+    if !pullable(&model) {
+        return Err("That isn't a model name Ollama knows.".into());
+    }
+    let name = model.clone();
+    std::thread::spawn(move || {
+        let emit = |status: &str, completed: u64, total: u64, done: bool, error: Option<String>| {
+            let _ = app.emit("lens://ai/local-pull", serde_json::json!({ "model": name, "status": status, "completed": completed, "total": total, "done": done, "error": error }));
+        };
+        let client = match reqwest::blocking::Client::builder().timeout(None).build() {
+            Ok(c) => c,
+            Err(e) => return emit("", 0, 0, true, Some(e.to_string())),
+        };
+        let res = client
+            .post("http://127.0.0.1:11434/api/pull")
+            .header("content-type", "application/json")
+            .body(serde_json::json!({ "model": name, "stream": true }).to_string())
+            .send();
+        let res = match res {
+            Ok(r) if r.status().is_success() => r,
+            Ok(r) => return emit("", 0, 0, true, Some(format!("Ollama answered {}.", r.status()))),
+            Err(_) => return emit("", 0, 0, true, Some("Lens can't reach Ollama. Open Ollama, then try again.".into())),
+        };
+        use std::io::BufRead;
+        let mut last_error = None;
+        for line in std::io::BufReader::new(res).lines().map_while(Result::ok) {
+            if let Some((status, completed, total, error)) = pull_progress(&line) {
+                if error.is_some() {
+                    last_error = error;
+                    break;
+                }
+                emit(&status, completed, total, false, None);
+            }
+        }
+        emit(if last_error.is_none() { "success" } else { "" }, 0, 0, true, last_error);
+    });
+    Ok(model)
+}
+
+#[cfg(test)]
+mod local_pull_tests {
+    use super::*;
+
+    #[test]
+    fn only_model_names_go_to_ollama() {
+        assert!(pullable("qwen3:4b"));
+        assert!(pullable("library/llama3.2"));
+        assert!(!pullable(""));
+        assert!(!pullable("x; rm -rf"));
+        assert!(!pullable("http://evil/model"));
+        assert!(!pullable(&"a".repeat(81)));
+    }
+
+    #[test]
+    fn pull_lines_read_as_progress() {
+        assert_eq!(pull_progress(r#"{"status":"pulling abc","digest":"sha","total":100,"completed":40}"#), Some(("pulling abc".into(), 40, 100, None)));
+        assert_eq!(pull_progress(r#"{"status":"success"}"#), Some(("success".into(), 0, 0, None)));
+        assert_eq!(pull_progress(r#"{"error":"pull model manifest: file does not exist"}"#).and_then(|p| p.3), Some("pull model manifest: file does not exist".into()));
+        assert_eq!(pull_progress("not json"), None);
+    }
+}

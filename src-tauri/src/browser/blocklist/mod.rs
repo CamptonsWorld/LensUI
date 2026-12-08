@@ -105,6 +105,13 @@ pub fn cosmetic_for(url: &str) -> Option<String> {
     (!css.is_empty()).then_some(css)
 }
 
+/// Whether tab webviews must route every request through the handler: blocking is on, or
+/// "Ask sites not to track you" adds its headers. Otherwise only Lens's own addresses go through it
+/// (docs/plans/browser-performance.md, P1).
+pub fn needs_every_request() -> bool {
+    live().on.load(Ordering::Relaxed) || super::prefs::dnt_on()
+}
+
 /// A tab started loading a new top-level page: remember its host, reset its counter.
 pub fn page_started(tab: &str, url: &str) {
     let host = super::filter::host_of(url).unwrap_or_default();
@@ -286,20 +293,89 @@ pub mod win {
         })
     }
 
+    /// Every request kind the handler needs to see when it blocks or adds "do not track", one
+    /// filter each. Video and audio streams (`MEDIA`) are left out: during playback they are most
+    /// of a page's requests (a range request every few seconds), each one waited on Lens's UI
+    /// thread, and filter lists catch video ads at the ad script or the ad's address list
+    /// (scripts, XHR, frames) long before its file streams.
+    const EVERY: [COREWEBVIEW2_WEB_RESOURCE_CONTEXT; 13] = [
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_STYLESHEET,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_IMAGE,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_FONT,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_SCRIPT,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_XML_HTTP_REQUEST,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_FETCH,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_TEXT_TRACK,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_EVENT_SOURCE,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_WEBSOCKET,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_PING,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_CSP_VIOLATION_REPORT,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_OTHER,
+    ];
+    /// With blocking and "do not track" both off, only Lens's own addresses still go through the
+    /// handler (they are refused for web pages); every other request skips Lens's UI thread.
+    const LENS_ONLY: [&str; 2] = ["*://asset.localhost/*", "*://ipc.localhost/*"];
+
+    fn filters(every: bool) -> Vec<(HSTRING, COREWEBVIEW2_WEB_RESOURCE_CONTEXT)> {
+        if every {
+            EVERY.iter().map(|c| (HSTRING::from("*"), *c)).collect()
+        } else {
+            LENS_ONLY.iter().map(|u| (HSTRING::from(*u), COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL)).collect()
+        }
+    }
+
+    thread_local! {
+        /// Tab id → which filter set its webview has (main thread only, like every WebView2 call).
+        static SET: std::cell::RefCell<std::collections::HashMap<String, bool>> = std::cell::RefCell::new(std::collections::HashMap::new());
+    }
+
+    /// Adds (or removes) one filter set. Newer runtimes also report requests from frames and
+    /// workers when asked to; the same call is used to take it away again.
+    unsafe fn apply(core: &ICoreWebView2, every: bool, add: bool) {
+        let c22 = core.cast::<ICoreWebView2_22>().ok();
+        for (uri, ctx) in filters(every) {
+            let done = c22.as_ref().is_some_and(|c| {
+                if add {
+                    c.AddWebResourceRequestedFilterWithRequestSourceKinds(&uri, ctx, COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_ALL).is_ok()
+                } else {
+                    c.RemoveWebResourceRequestedFilterWithRequestSourceKinds(&uri, ctx, COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_ALL).is_ok()
+                }
+            });
+            if !done {
+                let _ = if add { core.AddWebResourceRequestedFilter(&uri, ctx) } else { core.RemoveWebResourceRequestedFilter(&uri, ctx) };
+            }
+        }
+    }
+
+    /// Settings changed: each open tab gets the filter set the settings need now, without a reload.
+    pub fn refilter(view: &Webview, tab_id: String) {
+        let every = super::needs_every_request();
+        let _ = view.with_webview(move |pv| {
+            crate::failsafe::guard::ffi_guard("browser.refilter", (), || {
+                let Ok(core) = (unsafe { pv.controller().CoreWebView2() }) else { return };
+                let had = SET.with(|m| m.borrow().get(&tab_id).copied());
+                if had == Some(every) {
+                    return;
+                }
+                unsafe {
+                    if let Some(old) = had {
+                        apply(&core, old, false);
+                    }
+                    apply(&core, every, true);
+                }
+                SET.with(|m| m.borrow_mut().insert(tab_id.clone(), every));
+            });
+        });
+    }
+
     pub fn attach(view: &Webview, tab_id: String) {
+        let every = super::needs_every_request();
         let _ = view.with_webview(move |pv| {
             let Ok(core) = (unsafe { pv.controller().CoreWebView2() }) else { return };
             let env = pv.environment();
-            let filter = HSTRING::from("*");
-            // Newer runtimes also report requests from frames and workers when asked to.
-            let added = core
-                .cast::<ICoreWebView2_22>()
-                .ok()
-                .map(|c22| unsafe { c22.AddWebResourceRequestedFilterWithRequestSourceKinds(&filter, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL, COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_ALL) }.is_ok())
-                .unwrap_or(false);
-            if !added {
-                let _ = unsafe { core.AddWebResourceRequestedFilter(&filter, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL) };
-            }
+            unsafe { apply(&core, every, true) };
+            SET.with(|m| m.borrow_mut().insert(tab_id.clone(), every));
             let handler = WebResourceRequestedEventHandler::create(Box::new(move |_sender, args| {
                 crate::failsafe::guard::ffi_guard("browser.web_resource_requested", Ok(()), || {
                     let Some(args) = args else { return Ok(()) };

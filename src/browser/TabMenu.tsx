@@ -14,6 +14,7 @@ import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import type { Tab } from "./api";
 import { tabLabel } from "./model";
 import { RELOAD_EVERY, VOLUME, volumeLabel, volumeOf } from "./tabTools";
+import { SPLIT_MAX_TABS } from "./split";
 
 export interface MenuPlace { id: string; name: string }
 
@@ -31,6 +32,8 @@ export type MenuTarget =
       folders?: MenuPlace[];
       /** Tabs to put beside this one (Side by side with ▸). */
       partners?: MenuPlace[];
+      /** The open split has room (under 4 tabs) and this tab isn't in it: Add to split view. */
+      canJoinSplit?: boolean;
       /** Minutes of Reload every… (0 or missing: off). */
       reloadEvery?: number;
       bookmarked?: boolean;
@@ -45,7 +48,7 @@ export type MenuTarget =
 
 export type MenuAction =
   | "duplicate" | "pin" | "unpin" | "mute" | "unmute" | "sleep" | "copy" | "close" | "close-others" | "reopen" | "ungroup"
-  | "rename" | "reload" | "new-below" | "volume" | "reload-every" | "read-aloud" | "to-space" | "to-folder" | "split-with"
+  | "rename" | "reload" | "new-below" | "volume" | "reload-every" | "read-aloud" | "to-space" | "to-folder" | "split-with" | "split-add"
   | "bookmark" | "close-below" | "save-folder" | "save-space" | "reopen-folder" | "heading";
 
 export interface SubItem { value: string; label: string; checked?: boolean }
@@ -85,7 +88,7 @@ export function menuItems(t: MenuTarget): (MenuItem | null)[] {
     { id: "new-below", label: "New tab below" },
     { id: "duplicate", label: "Duplicate" },
     null,
-    tab.pinned ? { id: "unpin", label: "Unpin" } : { id: "pin", label: "Pin" },
+    tab.pinned ? { id: "unpin", label: "Unpin" } : { id: "pin", label: "Pin tab" },
     tab.muted ? { id: "unmute", label: "Unmute site" } : { id: "mute", label: "Mute site" },
     { id: "volume", label: "Volume", slider: { value: volumeOf(tab), ...VOLUME } },
     ...(t.active || tab.life === "sleeping" ? [] : [{ id: "sleep" as const, label: "Put to sleep" }]),
@@ -94,6 +97,7 @@ export function menuItems(t: MenuTarget): (MenuItem | null)[] {
     null,
     ...places,
     ...(t.partners?.length ? [{ id: "split-with" as const, label: "Side by side with", sub: t.partners.map((x) => ({ value: x.id, label: x.name })) }] : []),
+    ...(t.canJoinSplit ? [{ id: "split-add" as const, label: "Add to split view" }] : []),
     { id: "bookmark", label: t.bookmarked ? "Remove bookmark" : "Bookmark" },
     { id: "copy", label: "Copy link" },
     ...((t.spaceTabs ?? 0) > 1 ? [{ id: "save-space" as const, label: "Save all tabs as a folder", field: { value: t.saveName ?? "Saved tabs", placeholder: "Folder name", hint: `Saves ${t.spaceTabs} tabs in a folder and closes them.` } }] : []),
@@ -101,7 +105,8 @@ export function menuItems(t: MenuTarget): (MenuItem | null)[] {
     { id: "reopen", label: "Reopen closed tab" },
     ...(t.below ? [{ id: "close-below" as const, label: `Close tabs below (${t.below})`, danger: true }] : []),
     ...(t.others > 0 ? [{ id: "close-others" as const, label: "Close other tabs", danger: true }] : []),
-    { id: "close", label: "Close tab", danger: true },
+    // A pinned tab closes to its icon and comes back on its own page; only Unpin removes it.
+    tab.pinned ? { id: "close", label: "Close (stays pinned)" } : { id: "close", label: "Close tab", danger: true },
   ];
 }
 
@@ -126,7 +131,7 @@ function manyItems(t: Extract<MenuTarget, { kind: "tabs" }>): (MenuItem | null)[
     { id: "bookmark", label: `Bookmark ${plural(n, "tab")}` },
     null,
     ...placeRows(t.spaces, t.folders, null),
-    ...(n === 2 ? [{ id: "split-with" as const, label: "Side by side" }] : []),
+    ...(n >= 2 && n <= SPLIT_MAX_TABS ? [{ id: "split-with" as const, label: "Side by side" }] : []),
     { id: "save-folder", label: "Save as a folder and close", field: { value: t.saveName ?? "Saved tabs", placeholder: "Folder name", hint: `Saves ${plural(n, "tab")} in a folder and closes them.` } },
     null,
     { id: "close", label: `Close ${plural(n, "tab")}`, danger: true },
@@ -158,14 +163,20 @@ export interface TabMenuProps {
   onClose(): void;
   /** Parity: open with this row's choices or field showing. */
   open?: MenuAction;
+  /** The presence ref that slides the menu away when it closes (useLingering in the surface). */
+  boxRef?: React.MutableRefObject<HTMLDivElement | null>;
+  /** It is folding away: no more clicks. */
+  leaving?: boolean;
 }
 
-export function TabMenu({ at, target, onPick, onClose, open }: TabMenuProps) {
+export function TabMenu({ at, target, onPick, onClose, open, boxRef, leaving }: TabMenuProps) {
   const items = menuItems(target);
-  const ref = useRef<HTMLDivElement>(null);
+  const ref = useRef<HTMLDivElement | null>(null);
+  const setBox = (el: HTMLDivElement | null) => { ref.current = el; if (boxRef) boxRef.current = el; };
   const [realH, setRealH] = useState(0);
   const spot = menuSpot(at.x, at.y, realH || menuHeight(items), { w: window.innerWidth, h: window.innerHeight });
-  const place = { left: spot.x, top: spot.y };
+  // It folds out from the corner nearest the pointer, whichever way it had to flip to fit.
+  const place = { left: spot.x, top: spot.y, transformOrigin: `${spot.x + 4 < at.x ? "right" : "left"} ${spot.y + 4 < at.y ? "bottom" : "top"}` };
   const [mode, setMode] = useState<Mode>(() => {
     const it = open ? items.find((i) => i?.id === open) : null;
     return it?.sub ? { kind: "sub", item: it } : it?.field ? { kind: "field", item: it } : { kind: "root" };
@@ -235,7 +246,7 @@ export function TabMenu({ at, target, onPick, onClose, open }: TabMenuProps) {
 
   const label = target.kind === "folder" ? "Folder" : target.kind === "tabs" ? "Selected tabs" : "Tab";
   return (
-    <div ref={ref} className="lb-ctxmenu" role="menu" aria-label={label} style={place} onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()}>
+    <div ref={setBox} className={`lb-ctxmenu${leaving ? " is-leaving" : ""}`} role="menu" aria-label={label} style={place} onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()}>
       {mode.kind === "root"
         ? items.map((it, k) => {
             if (!it) return <div key={`d${k}`} className="lb-ctxmenu-rule" role="separator" />;

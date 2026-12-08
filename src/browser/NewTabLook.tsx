@@ -54,6 +54,10 @@ export function NewTabLook({ value: a, onChange, onMore, open: open0 = false }: 
             <span className="lb-switch-text">Stars that follow your pointer</span>
             <Toggle on={n.space} label="Stars that follow your pointer" onChange={(space) => onChange({ ...a, newtab: { ...n, space } })} />
           </label>
+          <label className="lb-make-toggle">
+            <span className="lb-switch-text">Colours of today's weather</span>
+            <Toggle on={n.weatherLook} label="Colours of today's weather" onChange={(weatherLook) => onChange({ ...a, newtab: { ...n, weatherLook } })} />
+          </label>
           <button type="button" data-weight="medium" className="lb-btn lb-btn-sm lb-ntl-more" onClick={() => { setOpen(false); onMore(); }}>
             <Settings2 size={13} /> More in Settings
           </button>

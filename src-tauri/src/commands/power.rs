@@ -499,6 +499,8 @@ pub(crate) fn restore_before_exit(app: &AppHandle) {
         // Settings still queued for the disk (config_store) are written before Lens goes.
         (TOGETHER_STEPS[0], Box::new(|| {
             crate::config::flush_saves(SAVES_LIMIT);
+            // Lens Browser's tabs and spaces, if a change is still waiting for its write.
+            crate::browser::host::flush_state();
         })),
         (TOGETHER_STEPS[1], Box::new(move || crate::app::integration::shutdown(Some(&hooks_app)))),
         (TOGETHER_STEPS[2], Box::new(crate::voice::shutdown)),

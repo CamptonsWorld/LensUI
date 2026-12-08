@@ -2,6 +2,7 @@
 import { invoke as baseInvoke } from "../mock/core";
 // The Lens Store opens inside the browser: its commands answer with the apps harness's sample data.
 import { invoke as appsInvoke } from "../apps/mockCore";
+import { emitLocal } from "../mock/event";
 export { convertFileSrc, isTauri } from "../mock/core";
 
 const extra: Record<string, (a: any) => any> = {
@@ -53,6 +54,24 @@ const extra: Record<string, (a: any) => any> = {
   ],
   save_config_patch_cmd: () => ({}),
 };
+
+// ?ask=1: Lens chat answers (docs/plans/dia-parity.md screenshots): a folder plan for /organise,
+// a short comparison for anything else.
+if (new URLSearchParams(globalThis.location?.search ?? "").get("ask") === "1") {
+  let n = 0;
+  extra.ai_ask = (a) => {
+    const id = `ask-${++n}`;
+    const organise = String(a?.req?.prompt ?? "").includes('{"folders"');
+    const text = organise
+      ? JSON.stringify({ folders: [{ name: "Errands", tabs: [2, 3, 4] }, { name: "Work", tabs: [1, 5, 6] }] })
+      : "**Harbor & Vine** is the better pick for Friday: tables at 8:00 and a set menu at $48.\n\n| | Harbor & Vine | Pull requests |\n|---|---|---|\n| What it is | Restaurant booking | Code review |\n| Needs you | Pick a time | 2 reviews |";
+    setTimeout(() => {
+      emitLocal("lens://ai/delta", { id, text });
+      emitLocal("lens://ai/done", { id, provider: "local", model: "llama3.2:3b" });
+    }, 300);
+    return id;
+  };
+}
 
 export async function invoke<T = any>(cmd: string, args?: any): Promise<T> {
   // A scene can stand in for the core on some commands (the website's click-around browser, entry.tsx).

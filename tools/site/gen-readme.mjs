@@ -11,11 +11,14 @@ const clips = existsSync(join(root, "docs/media/clips.json")) ? JSON.parse(readF
 const clip = (id) => clips.find((c) => c.id === id && c.gif);
 const SITE = "https://camptonsworld.github.io/LensUI/";
 
-const gif = (id, alt) => (clip(id) ? `<img src="./docs/media/${id}.gif" alt="${alt.replace(/"/g, "&quot;")}" width="720">` : "");
+const gif = (id, alt) => (clip(id) ? `<img src="./docs/media/${id}.gif" alt="${alt.replace(/"/g, "&quot;")}" width="860">` : "");
 const statusLine = (f) => (f.status === "dev" ? `> **In development** — in [pull request #${f.pr}](${REPO}/pull/${f.pr}), not in a build yet.\n\n` : "");
 
-const tour = FEATURES.map((f) => {
-  const media = f.clips.map((id) => gif(id, clip(id)?.title ?? f.title)).filter(Boolean)[0] ?? "";
+// readme: false keeps a feature on the website only. readmeClips: how many of its clips the README shows
+// (default 1). still: a picture under docs/media/ when the feature has no clip.
+const tour = FEATURES.filter((f) => f.readme !== false).map((f) => {
+  const gifs = f.clips.map((id) => gif(id, clip(id)?.title ?? f.title)).filter(Boolean).slice(0, f.readmeClips ?? 1);
+  const media = gifs.length ? gifs.join("<br>") : f.still ? `<img src="./docs/media/${f.still[0]}" alt="${f.still[1].replace(/"/g, "&quot;")}" width="860">` : "";
   const docs = f.docs.length ? `\nMore: ${f.docs.map((d) => `[${d.split("/").pop()}](./${d})`).join(" · ")}\n` : "";
   const note = f.note ? `\n_${f.note}_\n` : "";
   return `### ${f.title}
@@ -129,4 +132,4 @@ See [CONTRIBUTING.md](./CONTRIBUTING.md) and [SECURITY.md](./SECURITY.md).
 `;
 
 writeFileSync(join(root, "README.md"), readme);
-console.log(`README.md written (${FEATURES.length} feature sections, ${clips.filter((c) => c.gif).length} clips available)`);
+console.log(`README.md written (${FEATURES.filter((f) => f.readme !== false).length} feature sections, ${clips.filter((c) => c.gif).length} clips available)`);

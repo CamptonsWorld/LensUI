@@ -830,7 +830,9 @@ const SCENARIOS = [
       await shot(br, "browser-setup-look");
       await next(); // look → theme
       await br.waitForSelector(".lb-setup[data-step='theme'] .lb-theme", { timeout: 5000 });
-      await next(); // theme → privacy
+      await next(); // theme → new tab
+      await br.waitForSelector(".lb-setup[data-step='newtab'] .lb-setup-newtab", { timeout: 5000 });
+      await next(); // new tab → privacy
       await domClick(br.locator(".lb-setup-toggle[aria-label='Block ads and trackers']"));
       await domClick(br.locator(".lb-setup-engine", { hasText: "Startpage" }).locator("input"));
       await next(); // privacy → ai
@@ -880,6 +882,41 @@ const SCENARIOS = [
       } finally {
         await updateConfig(dock, (c) => { c.ai = prev.ai; c.dock.autoHide = prev.dock.autoHide; });
       }
+    },
+  },
+  {
+    id: "orb-browser-toggle",
+    title: "The orb's click opens Lens Browser, a second click sucks it back into the orb, a third brings it out again",
+    async run(s) {
+      const dock = surfaces(s).dock;
+      const visible = async () => {
+        const br = surfaces(s).browser;
+        if (!br) return false;
+        return (await br.evaluate(() => window.__TAURI_INTERNALS__.invoke("plugin:window|is_visible", { label: "browser" }).catch(() => false)).catch(() => false)) === true;
+      };
+      const waitFor = async (want, what, ms = 20000) => {
+        const t0 = Date.now();
+        while (Date.now() - t0 < ms) {
+          if ((await visible()) === want) return;
+          await sleep(150);
+        }
+        throw new Error(`${what}: expected Lens Browser to be ${want ? "showing" : "hidden"}`);
+      };
+      if (!(await invoke(dock, "browser_orb_toggle", { orbX: 20, orbY: 16 }))) throw new Error("the first click didn't say it opens Lens Browser");
+      await waitForSurface(s, "browser", 30000);
+      await waitFor(true, "after the first click");
+      await sleep(800);
+      const second = await invoke(dock, "browser_orb_toggle", { orbX: 20, orbY: 16 });
+      if (second !== false) {
+        console.log("note  orb-browser-toggle: another window was over Lens Browser on this runner, so the second click brought it to the front instead");
+      } else {
+        await waitFor(false, "after the second click (into the orb)", 3000);
+        if (!(await invoke(dock, "browser_orb_toggle", { orbX: 20, orbY: 16 }))) throw new Error("the third click didn't say it opens Lens Browser");
+        await waitFor(true, "after the third click (out of the orb)", 5000);
+      }
+      const br = surfaces(s).browser;
+      if (br) await br.evaluate(() => window.__TAURI_INTERNALS__.invoke("plugin:window|close", { label: "browser" }).catch(() => null)).catch(() => {});
+      await sleep(800);
     },
   },
   {

@@ -1,6 +1,6 @@
 // The Lens Music window (src/music/NowPlaying.tsx): it can be moved and closed like every Lens
-// window, and each thing shows in one place (the song in the hero, shuffle and repeat on the bar,
-// the source in the title bar, one Connect Spotify).
+// window, and it keeps the reference layout (2026-12-04): a rail, an artwork-tinted stage with a
+// floating player bar, and a Now Playing column. Each list shows in one place.
 import { describe, expect, mock, test } from "bun:test";
 mock.module("@tauri-apps/api/core", () => ({
   invoke: async () => null,
@@ -61,44 +61,52 @@ describe("Lens Music window", () => {
     expect(empty).toContain('aria-label="Close"');
   });
 
-  test("shows the song once: in the hero, not again in the queue or on the bar", () => {
+  test("three parts: the rail, the stage with the player bar on it, the Now Playing column", () => {
     const html = render(now);
-    expect(count(html, ">Harbour Lights<")).toBe(1);
-    expect(html).not.toContain("lm-track-card");
-    expect(html).not.toContain(">Now Playing<");
+    expect(html).toContain('aria-label="Your music"');
+    expect(html.indexOf("lm-rail")).toBeLessThan(html.indexOf("lm-main"));
+    expect(html.indexOf("lm-main")).toBeLessThan(html.indexOf('class="lm-bar"'));
+    expect(html.indexOf('class="lm-bar"')).toBeLessThan(html.indexOf('class="lm-queue"'));
+    // The song: the hero's title, the Now Playing card and the player bar, as in the reference.
+    expect(count(html, ">Harbour Lights<")).toBe(3);
+    expect(html).toContain(">Now playing<");
+    expect(html).toContain("> Pause</button>");
   });
 
-  test("one play button, one shuffle, one repeat", () => {
+  test("play and shuffle: the hero pills and the bar, as in the reference; repeat once on the bar and once in the column", () => {
     const html = render(now);
     expect(count(html, 'aria-label="Pause"')).toBe(1);
-    expect(count(html, 'aria-label="Shuffle"')).toBe(1);
-    expect(count(html, 'aria-label="Repeat: off"')).toBe(1);
+    expect(count(html, "> Pause</button>")).toBe(1);
+    expect(count(html, "> Shuffle</button>")).toBe(1);
+    expect(count(html, 'aria-label="Repeat: off"')).toBe(2);
   });
 
-  test("never asks for a Spotify developer app: Your songs instead of a setup card", () => {
+  test("never asks for a Spotify developer app: your own songs instead of a setup card", () => {
     expect(sourceCaps("Spotify.exe", false).note).toBe("");
     const html = render(now);
     expect(html).not.toContain("Connect Spotify");
     expect(html).not.toContain("developer");
     expect(html).not.toContain("Client ID");
-    expect(html).toContain(">Played before</button>");
-    expect(html).toContain(">Liked <");
-    // Without Spotify's library there is no Library column to fill.
-    expect(html).not.toContain('aria-label="Library"');
-    expect(html).toContain("lm-no-side");
+    expect(html).toContain('<span class="lm-nav-label">Played before</span>');
+    expect(html).toContain('<span class="lm-nav-label">Liked</span>');
+    // Without Spotify's library there are no playlists to list.
+    expect(html).not.toContain(">Playlists<");
   });
 
-  test("Like works for every player and the play button wears the progress ring", () => {
+  test("Like works for every player and the play key has no progress ring", () => {
     const html = render(now);
-    expect(html).toContain("> Like</button>");
-    expect(html).toContain('stroke-dashoffset="70"');
+    expect(html).toContain('aria-label="Like"');
+    expect(html).toContain("> Add to Shelf</button>");
+    expect(html).not.toContain("lm-play-ring-svg"); // Campton 2026-12-06: no ring around play
   });
 
-  test("with two apps playing, the source picker is in the title bar only", () => {
+  test("with two apps playing, the rail lists them once and the title bar has no picker", () => {
     const two = { ...now, sessions: [...now.sessions, { id: "msedge.exe", label: "Microsoft Edge", title: "Lecture", playing: false, active: false }] } as NowPlaying;
     const html = render(two);
-    expect(count(html, "<select")).toBe(1);
-    expect(html.indexOf("<select")).toBeLessThan(html.indexOf("lm-main"));
+    expect(count(html, "<select")).toBe(0);
+    expect(html).toContain('role="radiogroup" aria-label="Playing in"');
+    expect(count(html, '<span class="lm-nav-label">Microsoft Edge</span>')).toBe(1);
+    expect(html).toContain('aria-checked="true"');
   });
 
   test("buttons are the shared raised ones and inputs the recessed pill", () => {

@@ -1,6 +1,7 @@
 // The Lens orb at the far left of the Top Bar (docs/plans/lens-menu.md). A click opens Lens
 // Browser, Lens's core surface, whether or not it is Windows' default browser (Campton
-// 2026-12-06). The old Dashboard window is retired: Home lives in Lens Browser's new tab. A right-click
+// 2026-12-06), and a second click, with Lens Browser in front, sucks it back into the orb. The
+// old Dashboard window is retired: Home lives in Lens Browser's new tab. A right-click
 // opens the Lens menu (About Lens, Settings, Lens Store, Force quit, Sleep, Restart, Shut down,
 // Lock); a second press closes it.
 import React, { useRef } from "react";
@@ -16,9 +17,19 @@ function leftEdge(el: HTMLElement | null): Promise<number | null> {
   return r ? screenPoint(r.left, r.top).then((p) => p.x) : Promise.resolve(null);
 }
 
-/** What a click on the orb does: opens Lens Browser where you left off. */
-export function orbClick(): Promise<unknown> {
-  return invoke("browser_open", { url: null }).catch(logFail("Top Bar", "open Lens Browser"));
+/** The orb's centre on screen (physical pixels): where Lens Browser goes into and comes out of. */
+function centre(el: HTMLElement | null): Promise<{ x: number; y: number } | null> {
+  const r = el?.getBoundingClientRect();
+  return r ? screenPoint(r.left + r.width / 2, r.top + r.height / 2) : Promise.resolve(null);
+}
+
+/** What a click on the orb does: opens Lens Browser, or, when it's already in front, sucks it
+ *  back into the orb (Campton 2026-12-06), and the next click brings it out again. */
+export function orbClick(el: HTMLElement | null = null): Promise<unknown> {
+  // screenPoint falls back to screenX × dpr by itself, so centre() doesn't reject.
+  return centre(el)
+    .then((p) => invoke("browser_orb_toggle", { orbX: p?.x ?? null, orbY: p?.y ?? null }))
+    .catch(logFail("Top Bar", "open Lens Browser"));
 }
 
 export const LensOrbButton: React.FC = () => {
@@ -31,7 +42,7 @@ export const LensOrbButton: React.FC = () => {
       data-guide-id="topbar.orb"
       aria-label="Open Lens Browser. Right-click for the Lens menu"
       aria-haspopup="menu"
-      onClick={() => void orbClick()}
+      onClick={() => void orbClick(ref.current)}
       onContextMenu={(e) => {
         e.preventDefault();
         void leftEdge(ref.current)
