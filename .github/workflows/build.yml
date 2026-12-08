@@ -19,7 +19,6 @@ on:
       - "tools/site/**"
       - "tools/media/**"
       - "**/*.md"
-      - "*.bat"
   merge_group:
   workflow_dispatch:
 
@@ -58,6 +57,24 @@ jobs:
 
       - name: Install frontend dependencies
         run: bun install --frozen-lockfile
+
+      # The PowerShell the root .bat files run must parse (docs/SAFETY_STANDARDS.md S5/S6).
+      - name: Scripts parse
+        shell: pwsh
+        run: |
+          $bad = 0
+          $ps = Get-ChildItem -Recurse -Include *.ps1 -Path tools, scripts -ErrorAction SilentlyContinue
+          foreach ($f in $ps) {
+            $err = $null; [void][System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$err)
+            if ($err) { $bad++; Write-Host "::error file=$($f.FullName)::$($err[0].Message)" }
+          }
+          foreach ($b in Get-ChildItem *.bat) {
+            $s = Get-Content -Raw $b.FullName; $i = $s.IndexOf('#PS_' + 'BEGIN')
+            if ($i -lt 0) { continue }
+            $err = $null; [void][System.Management.Automation.Language.Parser]::ParseInput($s.Substring($i), [ref]$null, [ref]$err)
+            if ($err) { $bad++; Write-Host "::error file=$($b.Name)::$($err[0].Message)" }
+          }
+          if ($bad) { exit 1 }
 
       # tsc + vite build. Also produces dist/, which tauri::generate_context! embeds at compile time.
       - name: Type-check and bundle frontend
@@ -142,6 +159,11 @@ jobs:
       # Every registry, settings and hook writer has an undo in src-tauri/src/changes.rs.
       - name: Change registry covers every OS writer
         run: node tools/changes/check.mjs
+
+      # docs/SAFETY_STANDARDS.md: nothing in a script or the backend may shut down Windows, kill a
+      # process Lens didn't start, close Explorer, write HKLM or the sign-in keys. Seconds, no deps.
+      - name: Safety standards
+        run: node tools/safety/check.mjs
 
       - uses: oven-sh/setup-bun@v2
 
