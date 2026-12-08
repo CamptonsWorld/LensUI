@@ -394,6 +394,22 @@ windows, same timings, same events.
 - **Counts** (`#[tauri::command]` outside tests): 903 commands. Before: 588 sync, 58
   `(async)` sync fns, 257 `async fn`. Now: **573 sync, 73 `(async)`, 257 `async fn`**.
 
+## Caption engine hook ranges
+
+The window buttons engine (`win_caption_engine.rs`) hooked two wide ranges,
+FOREGROUND..MINIMIZEEND and DESTROY..LOCATIONCHANGE. Those also carried menu, mouse capture (every
+click), scrolling, drag, dialog, Alt+Tab, focus, selection and state events from every app, and
+each one woke the engine's thread; top-level ones fell through to a full sync. CAMPTOP's lens.log
+`[Lens Perf]` lines on 8 December show the engine at about 100 wake-ups a second (peak 181).
+
+- Now six exact ranges, as in `window_store.rs`: foreground, move/size start and end, minimise
+  start and end, destroy/show/hide/reorder, location change, cloak and uncloak. These are the
+  events the callback acts on. A new dialog or menu still sends SHOW, a finished Alt+Tab sends
+  FOREGROUND and a maximise or restore sends LOCATIONCHANGE.
+- To check on a PC: compare the window buttons engine count in lens.log's `[Lens Perf] wake-ups`
+  lines over an hour, before and after. Then check the buttons on dialogs, menus, Alt+Tab,
+  maximise and restore, minimise, and moving windows between virtual desktops.
+
 ## Next waves (not started)
 
 - **Galaxy wallpaper cost** (code still on the PC-only branch `space-scene-live`; see
