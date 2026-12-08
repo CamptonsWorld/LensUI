@@ -5,6 +5,18 @@ React code). Every shot is a real Lens surface: the recordings and stills in `do
 orb, the particle galaxy clip, and Lens's own Living Themes painter, which runs live inside the film.
 Plan and roadmap: [`docs/plans/commercials.md`](../../../docs/plans/commercials.md).
 
+> **Don't publish a cut yet.** A cut may go out only once everything it shows is in the build testers
+> get. Today the film still shows the particle galaxy (not merged yet) and the Living Themes painter
+> (Living wallpapers were retired in 0.6), so it breaks "Real Lens only" below. Swap those shots for
+> today's Lens, or wait until they ship, before any cut goes on the site, the README or social.
+
+## Licence
+
+Remotion is not open source. Its licence is free for individuals and for companies of up to 3
+people; a company above that needs a paid company licence (<https://www.remotion.dev/license>).
+Nothing from Remotion ships in Lens: it lives only in this folder. Noted in
+[`docs/THIRD_PARTY_NOTICES.md`](../../../docs/THIRD_PARTY_NOTICES.md).
+
 ## Iterate without big renders
 
 ```sh
@@ -39,7 +51,8 @@ scene alone.
 
 ## Rules the film keeps
 
-- Real Lens only, never a mock-up (`docs/plans/launch-v1.md` §5.2, `docs/claims.md`).
+- Real Lens only, never a mock-up (`docs/plans/launch-v1.md` §5.2, `docs/claims.md`). A cut is
+  published only when everything it shows is in the build testers get.
 - Cuts: every slide full screen, one thing at a time, hard cuts, text revealed through a mask,
   captions as solid colour blocks flush to the edge.
 - Flat matte: Obsidian `#09090b`. Nothing floats: screens sit in sunken wells, buttons are raised

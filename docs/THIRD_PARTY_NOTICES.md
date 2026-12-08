@@ -92,3 +92,13 @@ registered trademark of DENSO WAVE INCORPORATED.
   line for the person's own Claude Code / Codex, published benchmarks with their method, and a
   plain list of what the browser sends were **learned from Ardia's public description**. No code,
   assets, text or designs were copied; Lens's versions are its own and MIT-licensed.
+
+## Remotion: films tooling only, not in the app
+
+- Project: <https://www.remotion.dev> (`remotion`, `@remotion/cli`, `@remotion/bundler`,
+  `@remotion/renderer`), used by `tools/media/films` to make Lens's commercials and motion graphics.
+- Licence: the Remotion License, which is not an open-source licence. It is free for individuals and
+  for companies of up to 3 people; a company above that needs a paid company licence
+  (<https://www.remotion.dev/license>). Check this again before anyone else makes films with it.
+- Nothing from Remotion ships in the Lens app, its installer or the website build. It is installed
+  only inside `tools/media/films` (its own `package.json`), when someone makes a film.
