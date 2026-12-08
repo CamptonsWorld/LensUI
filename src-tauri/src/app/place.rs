@@ -423,11 +423,18 @@ mod caption_guard {
         .as_ref()
     }
 
-    unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM, _id: usize, _data: usize) -> LRESULT {
-        let def = |h, m, w, l| match fns() {
+    unsafe fn def(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+        match fns() {
             Some((_, d)) => d(h, m, w, l),
             None => DefWindowProcW(h, m, w, l),
-        };
+        }
+    }
+
+    unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM, _id: usize, _data: usize) -> LRESULT {
+        crate::failsafe::guard::ffi_guard_else("place.caption_guard", || unsafe { def(h, m, w, l) }, || unsafe { guarded(h, m, w, l) })
+    }
+
+    unsafe fn guarded(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
         match m {
             // Nothing outside the client area to draw.
             WM_NCPAINT => LRESULT(0),
