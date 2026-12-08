@@ -74,6 +74,7 @@ up and migrates `%APPDATA%\LensUI` where it can.
   crash mid-save keeps your last good settings, and Magic's gesture settings and routines no longer
   erase each other.
 - **Docks on your other displays take clicks when they should.** A Dock on a side screen checks on every pass whether it should take clicks or let them through, like the main Dock, so it can't stay stuck after it reappears. Every Dock now follows one copy of the hide and reveal rules.
+- **The Dock and Top Bar hide behind Lens Browser.** Set to hide when covered, they now slide away for a maximised or full-screen Lens Browser like any other app, and come back when you send it to the orb.
 - **Settings you click stick.** A slider or picker that saves a moment after you let go no longer
   undoes a switch you clicked in that moment, and closing Settings on the Dock (or changing page)
   straight after a change still saves it.
