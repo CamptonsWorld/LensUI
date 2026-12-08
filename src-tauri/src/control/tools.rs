@@ -70,6 +70,17 @@ pub const TOOLS: &[ToolSpec] = &[
 /// Pet liveliness levels, quietest first (docs/plans/pets.md §3).
 pub const PET_LEVELS: [&str; 5] = ["off", "resting", "passive", "lively", "showtime"];
 
+/// True for the desktop-pet tools (`lens_pet_*`).
+pub fn is_pet_tool(name: &str) -> bool {
+    name.starts_with("lens_pet_")
+}
+
+/// The tools this build offers to AI apps and Lens Magic: the pet tools stay out while Pets are
+/// hidden (`crate::pets::available`).
+pub fn shown() -> impl Iterator<Item = &'static ToolSpec> {
+    TOOLS.iter().filter(|t| crate::pets::available() || !is_pet_tool(t.name))
+}
+
 pub fn spec(name: &str) -> Option<&'static ToolSpec> {
     TOOLS.iter().find(|t| t.name == name)
 }
@@ -248,6 +259,15 @@ fn path_ok(p: &str) -> bool {
 
 /// Parses and validates a `lens_*` call's arguments.
 pub fn parse(tool: &str, args: &Value) -> Result<Call, String> {
+    if is_pet_tool(tool) && !crate::pets::available() {
+        return Err(crate::pets::HIDDEN.into());
+    }
+    parse_any(tool, args)
+}
+
+/// [`parse`] without the Pets gate, so the pet tools' argument rules stay tested while Pets are
+/// hidden.
+pub(crate) fn parse_any(tool: &str, args: &Value) -> Result<Call, String> {
     let m = obj(args)?;
     match tool {
         "lens_list_settings" => Ok(Call::List {
@@ -467,8 +487,7 @@ pub fn schema(tool: &str) -> Value {
 
 /// MCP `tools/list` entries.
 pub fn mcp_tool_defs() -> Vec<Value> {
-    TOOLS
-        .iter()
+    shown()
         .map(|t| {
             let title = t.name.trim_start_matches("lens_").replace('_', " ");
             let title = format!("Lens: {}", title);

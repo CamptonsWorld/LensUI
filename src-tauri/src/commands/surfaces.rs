@@ -935,6 +935,10 @@ pub(crate) fn toggle_settings_docked(app: AppHandle, state: State<AppState>) {
 
 #[tauri::command]
 pub(crate) fn open_surface(app: AppHandle, state: State<AppState>, label: String) {
+    // The Pet maker, pet chat and Pet lab stay shut while Pets are hidden (pets::available).
+    if !crate::pets::available() && matches!(label.as_str(), "petmaker" | "petchat" | "petlab") {
+        return;
+    }
     {
         let retry_label = label.clone();
         let existing = ensure_window(&app, &label, move |a| {

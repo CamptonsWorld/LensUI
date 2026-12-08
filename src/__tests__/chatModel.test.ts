@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { badge, fromInbox, initials, layoutThread, listTime, previewOf, sendText, setReceipt, sortChats, toggleReaction, transcript, type Chat, type Message } from "../chat/model";
 import { readSelfChange } from "../chat/agents";
-import { AGENT_PRIMER } from "../chat/primer";
+import { AGENT_PRIMER_FULL } from "../chat/primer";
 
 const T = new Date(2026, 11, 3, 16, 0).getTime();
 const msg = (id: string, from: string, min: number, over: Partial<Message> = {}): Message => ({ id, from, at: T + min * 60e3, text: id, ...over });
@@ -83,7 +83,7 @@ describe("agents", () => {
   test("the primer and docs/LENS_CHAT_AGENTS.md say the same key things", () => {
     const doc = readFileSync(new URL("../../docs/LENS_CHAT_AGENTS.md", import.meta.url), "utf8");
     for (const key of ["lens-chat:", "lens-photo:", "docs/pet.md", "lens://pet/spec", "lens_pet_create", "assistant"]) {
-      expect(AGENT_PRIMER).toContain(key);
+      expect(AGENT_PRIMER_FULL).toContain(key);
       expect(doc.includes(key) || doc.includes(key.replace("docs/", ""))).toBe(true);
     }
   });

@@ -50,11 +50,22 @@ Lens setting and desktop detail: find settings with lens_list_settings, read the
 once with lens_set (one approval, one undo), act on windows from lens_windows with lens_window_action, apply looks \
 with lens_apply_preset, and reverse anything with lens_undo. The user decides per app what you may do without \
 asking (\"This task can\" grants); when a call needs their OK it is queued and you get a request id to poll with \
-get_action_status. Desktop pets: design one with lens_pet_create (read lens://pet/spec first); it arrives as a \
-preview the user keeps or discards. Talk to the user through their pet with lens_pet_say and read their answers with \
-lens_pet_listen; lens_pet_do asks it for one move (handy with the Pet lab open). Resources: lens://settings/catalogue, lens://theme/current, lens://shelf/items, \
-lens://pet/spec. Lens never \
+get_action_status. Resources: lens://settings/catalogue, lens://theme/current, lens://shelf/items. Lens never \
 deletes files, uses passwords, pays, sends messages or runs shell commands.";
+
+/// Added to [`INSTRUCTIONS`] only while Pets are offered (`crate::pets::available`).
+const PET_INSTRUCTIONS: &str = " Desktop pets: design one with lens_pet_create (read the lens://pet/spec resource \
+first); it arrives as a preview the user keeps or discards. Talk to the user through their pet with lens_pet_say and \
+read their answers with lens_pet_listen; lens_pet_do asks it for one move (handy with the Pet lab open).";
+
+/// What an AI app reads first about this server.
+fn instructions() -> String {
+    if crate::pets::available() {
+        format!("{INSTRUCTIONS}{PET_INSTRUCTIONS}")
+    } else {
+        INSTRUCTIONS.to_string()
+    }
+}
 
 // ---------------------------------------------------------------------------------------------
 // Config (LensConfig.mcp)
@@ -1049,7 +1060,7 @@ pub fn handle_message(msg: &Value, sess: &mut Session, host: &dyn McpHost) -> Op
                     "protocolVersion": chosen,
                     "capabilities": capabilities(),
                     "serverInfo": server_info(),
-                    "instructions": INSTRUCTIONS
+                    "instructions": instructions()
                 }),
                 false,
             ))
@@ -1060,7 +1071,7 @@ pub fn handle_message(msg: &Value, sess: &mut Session, host: &dyn McpHost) -> Op
                 "supportedVersions": supported_versions(),
                 "capabilities": capabilities(),
                 "_meta": { "io.modelcontextprotocol/serverInfo": server_info() },
-                "instructions": INSTRUCTIONS
+                "instructions": instructions()
             }),
             true,
         )),

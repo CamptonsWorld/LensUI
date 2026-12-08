@@ -110,6 +110,8 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 ### Removed
 
+- **Desktop pets are hidden for now.** They come back once they are finished and tested. A pet
+  you already adopted is kept and returns with them.
 - The small round × that appeared on a running app's Dock icon when you hovered it. It was too easy to hit by accident. Close apps from the icon's right-click menu (Close window / Close all windows) or from the hover card.
 
 ## [0.5.1] - 2026-12-02
