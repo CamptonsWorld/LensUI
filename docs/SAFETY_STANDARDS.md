@@ -82,7 +82,7 @@ Lens, its installer and every script in this repo must never:
 
 Found by the 2026-12-08 Fable pass and not yet up to these rules. Remove a line when it is fixed.
 
-- Global hotkeys (Alt+Space, Alt+W, Alt+A, Alt+\`) are registered at start, before setup (S4).
+- The palette, widgets and Lens Magic global shortcuts are registered at start, before setup (S4).
 - Taskbar calls into Explorer are synchronous and wait if Explorer is busy (S3).
 - Dock clicks join a foreground app's input queue without checking it is responding (S3).
 - Setup's look step draws 9 WebGL previews and large blurred layers at once (S2).
