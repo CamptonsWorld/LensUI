@@ -115,11 +115,20 @@ export const MusicCard: React.FC<Props> = ({ config, updateConfig }) => {
       <div className="cc-label" style={{ marginTop: 16 }}>Mini player</div>
       <div className="cc-chip-grid">
         {(["dock", "topbar", "off"] as const).map((m) => (
-          <button key={m} type="button" disabled={off} className={`cc-chip ${cfg.miniPlayer === m ? "active" : ""}`} onClick={() => save({ miniPlayer: m })}>
+          <button key={m} type="button" disabled={off} className={`cc-chip ${cfg.miniPlayer === m ? "active" : ""}`}
+            onClick={() => {
+              save({ miniPlayer: m });
+              if (m !== "off") saveMiniPrefs({ folded: false }); // picking a place shows it there
+            }}>
             {m === "dock" ? "In the Dock" : m === "topbar" ? "In the Top Bar" : "Hidden"}
           </button>
         ))}
       </div>
+      {mini.folded && cfg.miniPlayer !== "off" && !off && (
+        <Row label="Hidden for now" desc={`A small note in the ${cfg.miniPlayer === "topbar" ? "Top Bar" : "Dock"} brings it back too.`}>
+          <button type="button" data-weight="light" className="cc-btn cc-btn-ghost" onClick={() => saveMiniPrefs({ folded: false })}>Show it</button>
+        </Row>
+      )}
       <Row label="Visualizer" desc="Small bars beside the title that move with the sound.">
         <Toggle on={mini.visualizer} label="Visualizer" disabled={off} onChange={(v) => saveMiniPrefs({ visualizer: v })} />
       </Row>

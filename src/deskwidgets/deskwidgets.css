@@ -208,7 +208,7 @@ html.dwg-page #root {
 .dwg-fine { margin: 4px 0; font-size: 11px; line-height: 1.45; color: #a1a1aa; }
 .dwg-fine.is-bad { color: #ff8a84; }
 .dwg-editor-bar { display: flex; gap: 8px; margin-top: 12px; }
-.dwg-overflow, .dwg-error {
+.dwg-overflow, .dwg-error, .dwg-undo {
   position: absolute;
   z-index: 12;
   left: 50%;
@@ -223,6 +223,13 @@ html.dwg-page #root {
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1);
 }
 .dwg-error { cursor: pointer; }
+/* Undo after Remove Widget (2026-12-08): the widget comes back where it was, settings and all. */
+.dwg-undo { display: flex; align-items: center; gap: 10px; animation: dwg-undo-in var(--lens-dur-open, 240ms) var(--lens-ease-open, ease-out); }
+.dwg-undo button { border: 0; border-radius: 6px; padding: 3px 8px; background: rgb(255 255 255 / 0.1); color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.dwg-undo button:hover { background: rgb(255 255 255 / 0.16); }
+.dwg-undo button:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring); outline-offset: 1px; }
+@keyframes dwg-undo-in { from { opacity: 0; translate: 0 -6px; } to { opacity: 1; translate: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .dwg-undo { animation: none; } }
 
 /* ---- the widgets themselves ---- */
 .dwg-item > div, .dwg-item > p { height: 100%; }

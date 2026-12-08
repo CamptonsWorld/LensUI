@@ -112,11 +112,12 @@ import { MiniPlayer } from "../music/MiniPlayer";
 The pill never changes size, so it can't be clipped by the Dock or Top Bar window. Its slot shows one of four faces:
 
 - **At rest**: artwork, the scrolling title, small visualizer bars that move with the sound (`music_glow_level`, polled every 70 ms only while playing, visible and motion allowed), the app it plays in, play/pause and next, with the progress along the bottom.
-- **Pointed at or focused**: Previous, Like, Volume down, a volume meter, Volume up, Mini player settings (the gear) and Hide until the next song.
+- **Pointed at or focused**: Previous, Like, Volume down, a volume meter, Volume up, Mini player settings (the gear) and Hide.
+- **Hidden**: Hide folds the pill to one small note key in the same spot (`miniPrefs.folded`). It stays folded across songs, restarts and every Lens window until you click the note, pick Show the music player in the Dock's right-click menu, or press Show it (or pick a place) in Settings › Music. Before 0.7 Hide lasted only until the next song and left nothing to click in the meantime.
 - **Settings** (the gear): Move to the Top Bar or to the Dock (`music.setConfig({ miniPlayer })`), which end of the Dock it sits at, Visualizer on or off, the app's name on or off, and All Lens Music settings (opens Settings › Music).
 - **Volume**: scroll on the pill, or press − / +, to change the volume by one notch (`set_volume_cmd`); the level shows for 1.2 s.
 
-How it looks (visualizer, app name, Dock end, points per notch: 2, 4, 5 or 10) is kept in `src/music/miniPrefs.ts` (localStorage `lens.music.mini`, shared live by every Lens window), and the same rows are in Settings › Music under Mini player. Where it lives stays in `MusicConfig.miniPlayer`. The gallery draws the pointed-at face with `hover` and the settings face with `face="settings"`.
+How it looks (visualizer, app name, Dock end, points per notch: 2, 4, 5 or 10) is kept in `src/music/miniPrefs.ts` (localStorage `lens.music.mini`, shared live by every Lens window), and the same rows are in Settings › Music under Mini player. Where it lives stays in `MusicConfig.miniPlayer`. The gallery draws the pointed-at face with `hover`, the settings face with `face="settings"` and the folded note with `face="folded"`.
 
 Read `musicConfig` once with `music.config()` and refresh it on `lens://music/now` or when Settings saves. The existing Top Bar media controls (`win_media.rs`, `topBar.showMediaControls`) can stay as they are; when Lens Music is enabled the Top Bar should hide its old media controls to avoid showing two.
 

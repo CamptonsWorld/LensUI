@@ -13,6 +13,7 @@ import {
   Lock,
   Minus,
   Monitor,
+  Music2,
   Palette,
   PanelBottom,
   PanelLeft,
@@ -32,6 +33,8 @@ import {
 import type { LensConfig, RunningWindow } from "../types/lens";
 import { appLabel, dockDo, dockFail } from "./act";
 import { MENU_ICON_SIZES } from "./advanced";
+import { music } from "../music/api";
+import { saveMiniPrefs, useMiniPrefs } from "../music/miniPrefs";
 import { DockLensPan, DockLensRow } from "./LensMenuHost";
 import type { DockContextMenu as DockMenu, DockEdge, DockExtras } from "./model";
 import "./DockContextMenu.css";
@@ -60,6 +63,8 @@ export interface DockContextMenuProps {
   /** Opens docked Settings on a page ("quick", "theme", "dock"). */
   openPopoutTab: (tab: string) => void;
   openSearch: () => void;
+  /** Where the music mini player lives ("dock" | "topbar" | "off"; "hidden" when Music is off). */
+  musicMini?: string;
 }
 
 const ROWS = ".dock-ctx-item:not(:disabled), .dock-ctx-edge-btn";
@@ -117,7 +122,18 @@ export function DockContextMenu({
   removeFolder,
   openPopoutTab,
   openSearch,
+  musicMini = "hidden",
 }: DockContextMenuProps) {
+  const mini = useMiniPrefs();
+  // The way back for a hidden mini player, one right-click away (2026-12-08): shown whenever Music is on.
+  const miniShown = (musicMini === "dock" || musicMini === "topbar") && !mini.folded;
+  const toggleMini = () => {
+    if (miniShown) return void saveMiniPrefs({ folded: true });
+    saveMiniPrefs({ folded: false });
+    if (musicMini === "off") {
+      music.config().then((c) => music.setConfig({ ...c, miniPlayer: "dock" })).catch(dockFail("show the music player"));
+    }
+  };
   /** Do it, then close the menu. */
   const then = (fn: () => void) => () => {
     fn();
@@ -318,6 +334,9 @@ export function DockContextMenu({
               label={livePreviews ? "Hide window previews" : "Show window previews"}
               onClick={then(() => updateDockExtras({ livePreviews: !livePreviews }))}
             />
+            {musicMini !== "hidden" && (
+              <Row icon={<Music2 size={14} strokeWidth={2.4} />} label={miniShown ? "Hide the music player" : "Show the music player"} onClick={then(toggleMini)} />
+            )}
             <Row
               icon={locked ? <Unlock size={14} strokeWidth={2.4} /> : <Lock size={14} strokeWidth={2.4} />}
               label={locked ? "Unlock the Dock" : "Lock the Dock"}

@@ -5600,7 +5600,7 @@
    "id": "card.music.musiccard",
    "kind": "card",
    "title": "Mini player",
-   "text": "Lens Music works with Spotify as it is: play, pause, skip, seek, Like and the songs you've played, with nothing to set up. Mini player · Now Playing window · Spotify · Spotify theme for Spicetify (optional) · Music · Visualizer · App name · Side of the Dock. Music",
+   "text": "Lens Music works with Spotify as it is: play, pause, skip, seek, Like and the songs you've played, with nothing to set up. Mini player · Now Playing window · Spotify · Spotify theme for Spicetify (optional) · Music · Hidden for now · Visualizer · App name. Music",
    "path": [
     "Settings",
     "Music",
@@ -5687,6 +5687,25 @@
     "tab": "music",
     "card": "MusicCard",
     "label": "Music"
+   },
+   "source": "src/components/MusicCard.tsx"
+  },
+  {
+   "id": "setting.music.musiccard.hidden-for-now",
+   "kind": "setting",
+   "title": "Hidden for now",
+   "text": "",
+   "path": [
+    "Settings",
+    "Music",
+    "Mini player",
+    "Hidden for now"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "music",
+    "card": "MusicCard",
+    "label": "Hidden for now"
    },
    "source": "src/components/MusicCard.tsx"
   },
@@ -13759,7 +13778,7 @@
    "id": "doc.music.8",
    "kind": "doc",
    "title": "Lens Music: 3. Mini player — Dock (DockSurface.tsx) and Top Bar (TopBarSurface.tsx)",
-   "text": "The pill never changes size, so it can't be clipped by the Dock or Top Bar window. Its slot shows one of four faces: - At rest : artwork, the scrolling title, small visualizer bars that move with the sound ( music glow level , polled every 70 ms only while playing, visible and motion allowed), the app it plays in, play/pause and next, with the progress along the bottom. - Pointed at or focused : Previous, Like, Volume down, a volume meter, Volume up, Mini player settings (the gear) and Hide until the next song. - Settings (the gear): Move to the Top Bar or to the Dock ( music.setConfig({ miniPlayer }) ), which end of the Dock it sits at, Visualizer on or off, the app's name on or off, and All Lens Music settings (opens Settings › Music). - Volume : scroll on the pill, or press − / +, to change the volume by one notch ( set volume cmd ); the level shows for 1.2 s. How it looks (visualizer",
+   "text": "The pill never changes size, so it can't be clipped by the Dock or Top Bar window. Its slot shows one of four faces: - At rest : artwork, the scrolling title, small visualizer bars that move with the sound ( music glow level , polled every 70 ms only while playing, visible and motion allowed), the app it plays in, play/pause and next, with the progress along the bottom. - Pointed at or focused : Previous, Like, Volume down, a volume meter, Volume up, Mini player settings (the gear) and Hide. - Hidden : Hide folds the pill to one small note key in the same spot ( miniPrefs.folded ). It stays folded across songs, restarts and every Lens window until you click the note, pick Show the music player in the Dock's right-click menu, or press Show it (or pick a place) in Settings › Music. Before 0.7 Hide lasted only until the next song and left nothing to click in the meantime. - Settings (the ge",
    "path": [
     "Docs",
     "Lens Music",
