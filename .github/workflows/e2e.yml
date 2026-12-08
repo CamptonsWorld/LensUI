@@ -162,6 +162,11 @@ jobs:
         if: always()
         run: node tools/robust/desktop-tab.mjs
 
+      - name: No window loops calls to Lens while idle
+        if: always()
+        # Every window, left alone for 3 s, stays under 20 calls a second (tools/robust/idle-calls.mjs).
+        run: node tools/robust/idle-calls.mjs
+
       - name: Accessibility (axe-core)
         if: always()
         run: node tools/a11y/run.mjs
