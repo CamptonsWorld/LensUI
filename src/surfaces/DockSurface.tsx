@@ -763,7 +763,6 @@ export const DockSurface: React.FC = () => {
         return (ix === -1 ? 1e9 : ix) - (iy === -1 ? 1e9 : iy);
       })
     : config.dock.pinnedApps;
-  const pinnedFolders = config.dock.pinnedFolders;
   const dockExtras = config.dock as typeof config.dock & DockExtras;
   const edge = normalizeEdge(dockExtras.position);
   const isVertical = edge === "left" || edge === "right";
