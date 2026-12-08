@@ -746,6 +746,7 @@ pub fn run() {
             commands::surfaces::get_desktop_icons_hidden_cmd,
             commands::surfaces::set_desktop_folder_expanded_cmd,
             commands::surfaces::desktop_folder_drag_cmd,
+            commands::surfaces::desktop_folder_move_cmd,
             commands::surfaces::desktop_folder_bring_back_cmd,
             commands::surfaces::desktop_folder_layout_cmd,
             commands::desktop_organise::desktop_organise_apply,

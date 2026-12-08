@@ -26,25 +26,36 @@ pub(crate) const SNAP: f64 = 24.0;
 /// made to sit on a side, so the side pulls from much further away.
 pub(crate) const SIDE_SNAP: f64 = 140.0;
 
-/// Where the tab sits, as fractions of the room it can travel in on the Lens monitor's work area:
+/// Where the tab sits, as fractions of the room it can travel in on its screen's work area:
 /// (0, 0.5) is flush left, vertically centred (the old fixed place). Fractions survive resolution
 /// and scale changes without the tab ending up off screen.
+///
+/// `screen` is the top-left (physical px) of the screen it was dropped on, when that isn't the
+/// screen Lens is on. A screen that's gone (a laptop off its dock) puts it back on Lens's screen at
+/// the same fractions; the saved screen is kept, so it returns there when the screen does.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct TabPos {
     pub fx: f64,
     pub fy: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub screen: Option<(i32, i32)>,
 }
 
 impl Default for TabPos {
     fn default() -> Self {
-        TabPos { fx: 0.0, fy: 0.5 }
+        TabPos { fx: 0.0, fy: 0.5, screen: None }
     }
 }
 
 impl TabPos {
     fn clamped(self) -> TabPos {
         let c = |v: f64| if v.is_finite() { v.clamp(0.0, 1.0) } else { 0.5 };
-        TabPos { fx: c(self.fx), fy: c(self.fy) }
+        TabPos { fx: c(self.fx), fy: c(self.fy), screen: self.screen }
+    }
+
+    /// Whether this is the default place (left edge, middle, Lens's screen).
+    pub(crate) fn is_default(self) -> bool {
+        self.screen.is_none() && self.fx <= 0.0 && (self.fy - 0.5).abs() < 0.001
     }
 
     /// Which screen edge the tab is flush with: "left", "right" or "free" (the page rounds the
@@ -88,7 +99,53 @@ pub(crate) fn pos_from_origin(area: Rect, tab: (i32, i32), x: i32, y: i32, side_
     } else if room_y - dy <= snap {
         dy = room_y;
     }
-    TabPos { fx: dx as f64 / room_x as f64, fy: dy as f64 / room_y as f64 }
+    TabPos { fx: dx as f64 / room_x as f64, fy: dy as f64 / room_y as f64, screen: None }
+}
+
+/// Pure: which side a tab with its top-left at (x, y) would stick to if dropped now ("left",
+/// "right", "top", "bottom") or "" to stay where it is. Sides win over top and bottom, like the drop.
+pub(crate) fn snap_preview(area: Rect, tab: (i32, i32), x: i32, y: i32, side_snap: i32, snap: i32) -> &'static str {
+    let room_x = (area.2 - tab.0).max(1);
+    let room_y = (area.3 - tab.1).max(1);
+    let dx = (x - area.0).clamp(0, room_x);
+    let dy = (y - area.1).clamp(0, room_y);
+    if dx <= side_snap {
+        "left"
+    } else if room_x - dx <= side_snap {
+        "right"
+    } else if dy <= snap {
+        "top"
+    } else if room_y - dy <= snap {
+        "bottom"
+    } else {
+        ""
+    }
+}
+
+/// A screen: its whole rectangle, its work area (without the taskbar), both physical px, and its
+/// scale.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Screen {
+    pub bounds: Rect,
+    pub work: Rect,
+    pub scale: f64,
+}
+
+/// Pure: the screen that holds `pt`, or the nearest one when it's in a gap between screens.
+pub(crate) fn screen_at(screens: &[Screen], pt: (i32, i32)) -> Option<Screen> {
+    let dist = |r: Rect| {
+        let dx = if pt.0 < r.0 { r.0 - pt.0 } else { (pt.0 - (r.0 + r.2 - 1)).max(0) };
+        let dy = if pt.1 < r.1 { r.1 - pt.1 } else { (pt.1 - (r.1 + r.3 - 1)).max(0) };
+        dx as i64 * dx as i64 + dy as i64 * dy as i64
+    };
+    screens.iter().copied().min_by_key(|s| dist(s.bounds))
+}
+
+/// Pure: the screen a saved position is on: the saved screen while it's attached, else `lens`.
+pub(crate) fn screen_for(screens: &[Screen], saved: Option<(i32, i32)>, lens: Option<Screen>) -> Option<Screen> {
+    saved
+        .and_then(|at| screens.iter().copied().find(|s| (s.bounds.0, s.bounds.1) == at))
+        .or(lens)
 }
 
 /// Pure: a tab origin moved the shortest way off `block` (the Dock's pill on screen), staying on
@@ -180,14 +237,33 @@ fn save_pos(p: TabPos) {
 
 // ----- geometry on the live monitor -----------------------------------------------------------
 
-/// The Lens monitor's work area in physical px, and its scale.
-pub(crate) fn work_area(app: &AppHandle) -> Option<(Rect, f64)> {
+fn screen_of(m: &tauri::window::Monitor) -> Screen {
+    let w = m.work_area();
+    Screen {
+        bounds: (m.position().x, m.position().y, m.size().width as i32, m.size().height as i32),
+        work: (w.position.x, w.position.y, w.size.width as i32, w.size.height as i32),
+        scale: m.scale_factor(),
+    }
+}
+
+/// Every attached screen.
+fn screens(app: &AppHandle) -> Vec<Screen> {
+    crate::app::fastwin::monitors(app).map(|all| all.iter().map(screen_of).collect()).unwrap_or_default()
+}
+
+/// The screen Lens is on (Settings › Screens).
+fn lens_screen(app: &AppHandle) -> Option<Screen> {
     let mon = crate::app::watcher::lens_monitor(app, &crate::app::watcher::lens_monitor_pref(app)).ok()??;
-    let w = mon.work_area();
-    Some((
-        (w.position.x, w.position.y, w.size.width as i32, w.size.height as i32),
-        mon.scale_factor(),
-    ))
+    Some(screen_of(&mon))
+}
+
+/// The tab's screen's work area in physical px, and its scale: the screen it was dropped on while
+/// that screen is attached, otherwise the screen Lens is on.
+pub(crate) fn work_area(app: &AppHandle) -> Option<(Rect, f64)> {
+    let lens = lens_screen(app);
+    let saved = saved_pos().screen;
+    let s = if saved.is_some() { screen_for(&screens(app), saved, lens) } else { lens }?;
+    Some((s.work, s.scale))
 }
 
 /// The collapsed tab's rectangle (physical px) for the saved position.
@@ -232,10 +308,30 @@ pub(crate) fn place(app: &AppHandle, win: &WebviewWindow, expanded: bool, wide: 
 pub(crate) struct DesktopFolderLayout {
     /// "left", "right" or "free".
     pub edge: String,
+    /// The side the drawer opens towards from here: "right" or "left" (its arrow points that way).
+    pub opens: String,
+    /// Mid-drag: the side the tab will stick to if dropped now ("left", "right", "top", "bottom"),
+    /// or "" when it will stay where it is.
+    #[serde(default)]
+    pub snap: String,
+    /// The tab is in its default place (nothing to put back).
+    #[serde(default)]
+    pub home: bool,
+}
+
+/// Pure: which way the drawer opens for a saved position (towards the middle of the screen, as
+/// `drawer_origin` places it).
+pub(crate) fn opens_towards(pos: TabPos) -> &'static str {
+    if pos.clamped().fx <= 0.5 {
+        "right"
+    } else {
+        "left"
+    }
 }
 
 pub(crate) fn layout() -> DesktopFolderLayout {
-    DesktopFolderLayout { edge: saved_pos().edge().to_string() }
+    let p = saved_pos();
+    DesktopFolderLayout { edge: p.edge().to_string(), opens: opens_towards(p).to_string(), snap: String::new(), home: p.is_default() }
 }
 
 // ----- dragging -------------------------------------------------------------------------------
@@ -247,8 +343,9 @@ pub(crate) fn layout() -> DesktopFolderLayout {
 // (the watcher checks `dragging()`), and on release it glides to its snapped place.
 
 struct Drag {
-    /// Cursor minus window top-left at the start, physical px.
-    grab: (i32, i32),
+    /// Cursor minus window top-left at the start, logical px, so the tab keeps the same spot under
+    /// the cursor on a screen with other scaling.
+    grab: (f64, f64),
     /// When the page last reported (ms): a drag nobody finishes ends by itself.
     last_ms: u64,
 }
@@ -258,6 +355,13 @@ static DRAG: Mutex<Option<Drag>> = Mutex::new(None);
 static SETTLE_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 /// A drag with no word from the page for this long is ended where it is.
 pub(crate) const DRAG_STALE_MS: u64 = 1_500;
+
+/// The page's reduced-motion setting, as it last said: the tab then moves straight to its place.
+static STILL: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn set_still(still: bool) {
+    STILL.store(still, Ordering::Relaxed);
+}
 
 pub(crate) fn dragging() -> bool {
     DRAG.lock().unwrap_or_else(|e| e.into_inner()).is_some()
@@ -292,6 +396,44 @@ fn collapsed_size(win: &WebviewWindow, scale: f64) -> bool {
     win.fast_outer_size().map(|s| (s.width as f64) <= (TAB_W + 40.0) * scale).unwrap_or(false)
 }
 
+/// Shift held: a drop stays exactly where it lands (no sticking to a side).
+#[cfg(windows)]
+fn shift_down() -> bool {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_SHIFT};
+    unsafe { (GetAsyncKeyState(VK_SHIFT.0 as i32) as u16) & 0x8000 != 0 }
+}
+
+#[cfg(not(windows))]
+fn shift_down() -> bool {
+    false
+}
+
+/// The screen under the cursor right now (where a dragged tab goes), else the tab's own screen.
+fn screen_under_cursor(app: &AppHandle) -> Option<Screen> {
+    let all = screens(app);
+    crate::win_traffic::get_cursor_pos()
+        .and_then(|c| screen_at(&all, c))
+        .or_else(|| work_area(app).map(|(work, scale)| Screen { bounds: work, work, scale }))
+}
+
+/// Back to the desktop layer: under every app window, just above the wallpaper (where the tab
+/// lives whenever it isn't open or being carried).
+pub(crate) fn to_desktop_layer(win: &WebviewWindow) {
+    let _ = win.set_always_on_top(false);
+    #[cfg(windows)]
+    if let Ok(raw) = win.fast_hwnd() {
+        use windows::Win32::Foundation::HWND;
+        use windows::Win32::UI::WindowsAndMessaging::{SetWindowPos, HWND_BOTTOM, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE};
+        unsafe {
+            let _ = SetWindowPos(HWND(raw.0 as *mut _), HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        }
+    }
+}
+
+fn tab_px(scale: f64) -> (i32, i32) {
+    ((TAB_W * scale) as i32, (TAB_H * scale) as i32)
+}
+
 /// One step of a drag from the page: "start", "move", "end" or "cancel".
 /// `grab` is where the press landed inside the tab (CSS px), so the tab keeps that point under
 /// the cursor even when the cursor has travelled on by the time "start" arrives.
@@ -305,18 +447,18 @@ pub(crate) fn drag(app: &AppHandle, phase: &str, grab: Option<(f64, f64)>) -> Op
                 return None;
             }
             let grab = match grab {
-                Some((gx, gy)) => (
-                    ((gx * scale).round() as i32).clamp(0, (TAB_W * scale) as i32),
-                    ((gy * scale).round() as i32).clamp(0, (TAB_H * scale) as i32),
-                ),
+                Some((gx, gy)) => (gx.clamp(0.0, TAB_W), gy.clamp(0.0, TAB_H)),
                 None => {
                     let cursor = crate::win_traffic::get_cursor_pos()?;
                     let p = win.fast_outer_position().ok()?;
-                    (cursor.0 - p.x, cursor.1 - p.y)
+                    let s = win.fast_scale_factor().unwrap_or(scale);
+                    (((cursor.0 - p.x) as f64 / s).clamp(0.0, TAB_W), ((cursor.1 - p.y) as f64 / s).clamp(0.0, TAB_H))
                 }
             };
             SETTLE_GEN.fetch_add(1, Ordering::SeqCst);
             *DRAG.lock().unwrap_or_else(|e| e.into_inner()) = Some(Drag { grab, last_ms: now_ms() });
+            // Carried over app windows, it stays in sight; it goes back down when dropped.
+            let _ = win.set_always_on_top(true);
             None
         }
         "move" => {
@@ -326,12 +468,20 @@ pub(crate) fn drag(app: &AppHandle, phase: &str, grab: Option<(f64, f64)>) -> Op
                 d.last_ms = now_ms();
                 d.grab
             };
-            let (area, scale) = work_area(app)?;
+            // The screen under the cursor: a tab can be carried to any screen, at that screen's
+            // size (place_window steps across a change of scaling in one go).
             let cursor = crate::win_traffic::get_cursor_pos()?;
-            let tab = ((TAB_W * scale) as i32, (TAB_H * scale) as i32);
-            let (x, y) = drag_target(area, tab, cursor, grab);
+            let screen = screen_at(&screens(app), cursor).or_else(|| work_area(app).map(|(work, scale)| Screen { bounds: work, work, scale }))?;
+            let tab = tab_px(screen.scale);
+            let grab = ((grab.0 * screen.scale).round() as i32, (grab.1 * screen.scale).round() as i32);
+            let (x, y) = drag_target(screen.work, tab, cursor, grab);
             crate::app::place::place_window(&win, x, y, tab.0 as u32, tab.1 as u32);
-            None
+            let snap = if shift_down() {
+                ""
+            } else {
+                snap_preview(screen.work, tab, x, y, (SIDE_SNAP * screen.scale) as i32, (SNAP * screen.scale) as i32)
+            };
+            Some(DesktopFolderLayout { snap: snap.to_string(), ..layout() })
         }
         _ => finish_drag(app, &win),
     }
@@ -340,10 +490,13 @@ pub(crate) fn drag(app: &AppHandle, phase: &str, grab: Option<(f64, f64)>) -> Op
 /// Ends a drag (or a stale one): remember the snapped place and glide there.
 fn finish_drag(app: &AppHandle, win: &WebviewWindow) -> Option<DesktopFolderLayout> {
     DRAG.lock().unwrap_or_else(|e| e.into_inner()).take()?;
-    let (area, scale) = work_area(app)?;
-    let tab = ((TAB_W * scale) as i32, (TAB_H * scale) as i32);
+    let screen = screen_under_cursor(app)?;
+    let (area, scale) = (screen.work, screen.scale);
+    let tab = tab_px(scale);
     let from = win.fast_outer_position().map(|p| (p.x, p.y)).unwrap_or((area.0, area.1));
-    let mut pos = pos_from_origin(area, tab, from.0, from.1, (SIDE_SNAP * scale) as i32, (SNAP * scale) as i32);
+    // Shift held: it floats exactly where it was dropped.
+    let (side, snap) = if shift_down() { (0, 0) } else { ((SIDE_SNAP * scale) as i32, (SNAP * scale) as i32) };
+    let mut pos = pos_from_origin(area, tab, from.0, from.1, side, snap);
     let mut to = tab_origin(area, tab, pos);
     // Never under the Dock, where it couldn't be clicked.
     if let Some(pill) = dock_pill_on_screen(app) {
@@ -353,11 +506,17 @@ fn finish_drag(app: &AppHandle, win: &WebviewWindow) -> Option<DesktopFolderLayo
             pos = pos_from_origin(area, tab, to.0, to.1, 0, 0);
         }
     }
+    // Lens's own screen is saved as "no screen", so the tab follows Lens to another screen.
+    let on_lens = lens_screen(app).is_some_and(|l| l.bounds == screen.bounds);
+    pos.screen = if on_lens { None } else { Some((screen.bounds.0, screen.bounds.1)) };
     save_pos(pos);
+    to_desktop_layer(win);
     let generation = SETTLE_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     let w = win.clone();
     std::thread::spawn(move || {
-        for (x, y) in settle_path(from, to, 10) {
+        // Reduced motion: straight there.
+        let steps = if STILL.load(Ordering::Relaxed) { 1 } else { 10 };
+        for (x, y) in settle_path(from, to, steps) {
             if SETTLE_GEN.load(Ordering::SeqCst) != generation {
                 return;
             }
@@ -384,6 +543,57 @@ pub(crate) fn drag_watchdog(app: &AppHandle) {
             DRAG.lock().unwrap_or_else(|e| e.into_inner()).take();
         }
     }
+}
+
+// ----- moving it without a mouse ---------------------------------------------------------------
+
+/// Pure: where a keyboard move takes the tab. "left" / "right" stick it to that side, "up" /
+/// "down" step it a tenth of the screen, "free" pulls it off its side into the screen, "home" is
+/// the default place. Stays on the same screen.
+pub(crate) fn nudge(pos: TabPos, to: &str) -> TabPos {
+    let p = pos.clamped();
+    let n = match to {
+        "left" => TabPos { fx: 0.0, ..p },
+        "right" => TabPos { fx: 1.0, ..p },
+        "up" => TabPos { fy: p.fy - 0.1, ..p },
+        "down" => TabPos { fy: p.fy + 0.1, ..p },
+        "free" => TabPos { fx: if p.fx <= 0.0 { 0.15 } else if p.fx >= 1.0 { 0.85 } else { p.fx }, ..p },
+        "home" => TabPos::default(),
+        _ => p,
+    };
+    n.clamped()
+}
+
+/// Moves the collapsed tab from the keyboard (or "Put the tab back" in the drawer) and glides it
+/// there. The open drawer stays where it is; the tab is in its new place when the drawer closes.
+pub(crate) fn move_to(app: &AppHandle, to: &str) -> Option<DesktopFolderLayout> {
+    if dragging() {
+        return None;
+    }
+    let win = app.get_webview_window("desktopfolder")?;
+    let next = nudge(saved_pos(), to);
+    save_pos(next);
+    let (area, scale) = work_area(app)?;
+    if collapsed_size(&win, scale) {
+        let tab = tab_px(scale);
+        let from = win.fast_outer_position().map(|p| (p.x, p.y)).unwrap_or((area.0, area.1));
+        let to = tab_origin(area, tab, next);
+        let generation = SETTLE_GEN.fetch_add(1, Ordering::SeqCst) + 1;
+        let w = win.clone();
+        std::thread::spawn(move || {
+            let steps = if STILL.load(Ordering::Relaxed) { 1 } else { 10 };
+            for (x, y) in settle_path(from, to, steps) {
+                if SETTLE_GEN.load(Ordering::SeqCst) != generation {
+                    return;
+                }
+                crate::app::place::place_window(&w, x, y, tab.0 as u32, tab.1 as u32);
+                std::thread::sleep(std::time::Duration::from_millis(14));
+            }
+        });
+    }
+    let out = layout();
+    let _ = app.emit("lens://desktopfolder-layout", &out);
+    Some(out)
 }
 
 // ----- the way back ---------------------------------------------------------------------------
@@ -590,8 +800,8 @@ mod tests {
         let (x, y) = tab_origin(AREA, TAB, p);
         assert!(x >= 0 && x + 84 <= 1920);
         assert!(y >= 0 && y + 68 <= 1040);
-        let bad = TabPos { fx: f64::NAN, fy: 7.0 }.clamped();
-        assert_eq!(bad, TabPos { fx: 0.5, fy: 1.0 });
+        let bad = TabPos { fx: f64::NAN, fy: 7.0, screen: None }.clamped();
+        assert_eq!(bad, TabPos { fx: 0.5, fy: 1.0, screen: None });
     }
 
     #[test]
@@ -667,6 +877,88 @@ mod tests {
             assert!(w[1].0 <= w[0].0 && w[1].1 >= w[0].1);
         }
         assert_eq!(settle_path((5, 5), (5, 5), 0), vec![(5, 5)]);
+    }
+
+    #[test]
+    fn an_old_saved_place_still_reads_and_lands_on_the_lens_screen() {
+        let p: TabPos = serde_json::from_str(r#"{"fx":0.3,"fy":0.2}"#).unwrap();
+        assert_eq!(p, TabPos { fx: 0.3, fy: 0.2, screen: None });
+        assert!(!serde_json::to_string(&TabPos::default()).unwrap().contains("screen"));
+        let p = TabPos { screen: Some((-1280, 0)), ..TabPos::default() };
+        let back: TabPos = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
+        assert_eq!(back, p);
+        assert!(TabPos::default().is_default());
+        assert!(!p.is_default());
+    }
+
+    const MAIN: Screen = Screen { bounds: (0, 0, 1920, 1080), work: (0, 0, 1920, 1040), scale: 1.0 };
+    const LEFT: Screen = Screen { bounds: (-2560, -200, 2560, 1440), work: (-2560, -200, 2560, 1392), scale: 1.5 };
+
+    #[test]
+    fn the_screen_under_the_cursor_carries_the_tab() {
+        let all = [MAIN, LEFT];
+        assert_eq!(screen_at(&all, (500, 500)), Some(MAIN));
+        assert_eq!(screen_at(&all, (-10, 300)), Some(LEFT));
+        // In a gap below the left screen: the nearest one.
+        assert_eq!(screen_at(&all, (-100, 1300)), Some(LEFT));
+        assert_eq!(screen_at(&[], (0, 0)), None);
+        // A saved screen that's attached wins; a gone one falls back to Lens's screen.
+        assert_eq!(screen_for(&all, Some((-2560, -200)), Some(MAIN)), Some(LEFT));
+        assert_eq!(screen_for(&[MAIN], Some((-2560, -200)), Some(MAIN)), Some(MAIN));
+        assert_eq!(screen_for(&all, None, Some(MAIN)), Some(MAIN));
+    }
+
+    #[test]
+    fn a_tab_carried_to_a_scaled_screen_keeps_its_grab_and_stays_on_it() {
+        // Grabbed 20, 30 logical px in; on the 150 % screen that is 30, 45 physical.
+        let tab = tab_px(LEFT.scale);
+        assert_eq!(tab, (126, 102));
+        let (x, y) = drag_target(LEFT.work, tab, (-1000, 400), (30, 45));
+        assert_eq!((x, y), (-1030, 355));
+        let p = pos_from_origin(LEFT.work, tab, x, y, (SIDE_SNAP * 1.5) as i32, (SNAP * 1.5) as i32);
+        assert_eq!(tab_origin(LEFT.work, tab, p), (x, y));
+    }
+
+    #[test]
+    fn the_snap_preview_matches_where_a_drop_lands() {
+        for x in (-50..1950).step_by(23) {
+            for y in (-50..1100).step_by(29) {
+                let side = snap_preview(AREA, TAB, x, y, 140, 24);
+                let p = pos_from_origin(AREA, TAB, x, y, 140, 24);
+                match side {
+                    "left" => assert_eq!(p.fx, 0.0),
+                    "right" => assert_eq!(p.fx, 1.0),
+                    "top" => assert_eq!(p.fy, 0.0),
+                    "bottom" => assert_eq!(p.fy, 1.0),
+                    _ => assert!(p.fx > 0.0 && p.fx < 1.0 && p.fy > 0.0 && p.fy < 1.0, "{x},{y}"),
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn keys_move_the_tab_and_home_puts_it_back() {
+        let free = TabPos { fx: 0.4, fy: 0.95, screen: Some((-2560, -200)) };
+        assert_eq!(nudge(free, "left").fx, 0.0);
+        assert_eq!(nudge(free, "right").fx, 1.0);
+        assert_eq!(nudge(free, "down").fy, 1.0, "never past the bottom");
+        assert!((nudge(free, "up").fy - 0.85).abs() < 1e-9);
+        assert_eq!(nudge(free, "left").screen, free.screen, "keys stay on the same screen");
+        assert_eq!(nudge(TabPos::default(), "free").fx, 0.15);
+        assert_eq!(nudge(TabPos { fx: 1.0, ..free }, "free").fx, 0.85);
+        assert_eq!(nudge(free, "home"), TabPos::default());
+        assert_eq!(nudge(free, "sideways"), free);
+    }
+
+    #[test]
+    fn the_drawer_opens_towards_the_middle_and_the_arrow_says_so() {
+        assert_eq!(opens_towards(TabPos::default()), "right");
+        assert_eq!(opens_towards(TabPos { fx: 1.0, ..TabPos::default() }), "left");
+        // Matches drawer_origin: a tab right of centre gets its drawer to its left.
+        let tab = tab_origin(AREA, TAB, TabPos { fx: 0.7, ..TabPos::default() });
+        let d = drawer_origin(AREA, (tab.0, tab.1, TAB.0, TAB.1), (384, 540));
+        assert!(d.0 < tab.0);
+        assert_eq!(opens_towards(TabPos { fx: 0.7, ..TabPos::default() }), "left");
     }
 
     #[test]

@@ -32,6 +32,10 @@ up and migrates `%APPDATA%\LensUI` where it can.
   real PC.
 - **A setup for voice.** The same full-screen setup for voice: get the speech engine, check your
   microphone, pick how to start a command, then try real commands and see what you can say.
+- **Carry the Desktop tab anywhere.** Drag it onto any screen. It lights the side it will stick
+  to before you let go, or hold Shift to drop it exactly where it is. Arrow keys move it, Home puts it
+  back, and so does "Put the tab back" in its drawer. The drawer now unfolds out of the tab and folds
+  back into it, and the tab's arrow points the way it opens.
 - **A feedback page on the website.** Pick Bug or Idea, write a sentence, send it. Lens
   reads it within a minute, sorts it and replies on the issue. Below the box,
   see what's being fixed lately, live from GitHub. Nothing is sent until you press Send. In Lens, the

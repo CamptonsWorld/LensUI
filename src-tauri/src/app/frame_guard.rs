@@ -417,6 +417,18 @@ mod tests {
     }
 
     #[test]
+    fn the_desktop_tab_is_a_surface_with_no_frame() {
+        // The Desktop tab is dragged across screens and resized into its drawer all day: each of
+        // those is a WM_NCCALCSIZE where the old Windows 7 frame showed round its rounded corner
+        // (12-08 screenshot). As a surface it never gets caption bits or a border back.
+        let conf = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tauri.conf.json")).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&conf).unwrap();
+        let w = v["app"]["windows"].as_array().unwrap().iter().find(|w| w["label"] == "desktopfolder").expect("desktopfolder window");
+        let flag = |k: &str, d: bool| w.get(k).and_then(|x| x.as_bool()).unwrap_or(d);
+        assert_eq!(kind_for("desktopfolder", flag("decorations", true), flag("resizable", true), flag("shadow", true)), Kind::Surface);
+    }
+
+    #[test]
     fn the_old_one_window_patches_stay_gone() {
         // Each one raced the window library for one window; the guard covers all of them.
         for (path, text) in rust_sources() {

@@ -554,8 +554,11 @@ if (params.get("dfitems") === "1") {
     get_desktop_icons_hidden_cmd: () => hidden,
     set_desktop_icons_hidden_cmd: (a: any) => (hidden = !!a?.hide),
     set_desktop_folder_expanded_cmd: (a: any) => (a?.expanded ? [42, 230] : [42, 34]),
-    desktop_folder_layout_cmd: () => ({ edge: "left" }),
-    desktop_folder_drag_cmd: (a: any) => (a?.phase === "end" ? { edge: "left" } : null),
+    desktop_folder_layout_cmd: () => ({ edge: "left", opens: "right", snap: "", home: true }),
+    desktop_folder_drag_cmd: (a: any) =>
+      a?.phase === "end" ? { edge: "left", opens: "right", snap: "", home: true } : a?.phase === "move" ? { edge: "left", opens: "right", snap: "left", home: true } : null,
+    desktop_folder_move_cmd: (a: any) =>
+      a?.to === "home" || a?.to === "left" ? { edge: "left", opens: "right", snap: "", home: a?.to === "home" } : a?.to === "right" ? { edge: "right", opens: "left", snap: "", home: false } : { edge: "free", opens: "right", snap: "", home: false },
   });
 }
 

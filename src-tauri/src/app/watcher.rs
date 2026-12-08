@@ -209,9 +209,11 @@ pub(crate) fn position_dock_and_bars(app: &AppHandle, cfg: &LensConfig) {
             .get_webview_window("desktopfolder")
             .filter(|_| !crate::app::desktop_folder::dragging())
         {
+            // Its own scale: the tab may sit on another screen than Lens.
+            let df_scale = df.fast_scale_factor().unwrap_or(scale);
             let open = df
                 .fast_outer_size()
-                .map(|s| s.width as f64 > (crate::app::desktop_folder::TAB_W + 40.0) * scale)
+                .map(|s| s.width as f64 > (crate::app::desktop_folder::TAB_W + 40.0) * df_scale)
                 .unwrap_or(false);
             let _ = crate::app::desktop_folder::place(app, &df, open, crate::app::desktop_folder::is_wide());
             if crate::app::loadguard::may_show("desktopfolder") {
@@ -1620,7 +1622,8 @@ pub(crate) fn spawn_watcher(
                             .unwrap_or(((88.0 * scale) as i32, (72.0 * scale) as i32));
                         let tab_bottom = tab_top + tab_h;
                         // If expanded (356px drawer), keep visible until user closes it; when collapsed, hide whenever any app window overlaps this desktop area!
-                        let is_drawer_open = tab_w > (140.0 * scale) as i32;
+                        // Its own scale: the tab may sit on another screen than Lens.
+                        let is_drawer_open = tab_w > (140.0 * df_win.fast_scale_factor().unwrap_or(scale)) as i32;
                         // Never hidden or restacked mid-drag (it would jump or vanish under the pointer).
                         let dragging = crate::app::desktop_folder::dragging();
                         let overlapped_by_app = !is_drawer_open
