@@ -18,7 +18,7 @@ describe("shortcuts people expect from Chrome", () => {
   test("Ctrl+PgUp/PgDn, Alt+D, F6, F11 and Ctrl+Shift+Delete are handled in the frame and on pages", () => {
     for (const k of ["ctrl+pageup", "ctrl+pagedown", "alt+d", "f6", "f11", "ctrl+shift+delete", "ctrl+shift+r"]) expect(surface).toContain(`case "${k}"`);
     for (const k of ["ctrl+pageup", "ctrl+pagedown", "ctrl+shift+delete", "ctrl+shift+l"]) expect(agent).toContain(`"${k}": 1`);
-    expect(agent).toContain('const PLAIN_KEYS = { F6: "f6", F11: "f11" };');
+    expect(agent).toContain('const PLAIN_KEYS = { F6: "f6", F11: "f11", F12: "f12" };');
   });
 });
 

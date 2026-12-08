@@ -18,7 +18,7 @@ import {
   browserAccount, pref, settingsSet, setViewport, type BrowserAccount, setZoom, spaceAdd, spaceLock, spaceSet, spaceSwitch, tabActivate, tabClose, tabDuplicate, tabMove, tabMute, tabPin, tabSleep, folderRemove, tidy, unarchive,
   type Appearance, type ArchivedTab, type BrowserAi, type BrowserView, type Download as Dl, type HistoryEntry, type ImportSource, type MenuEvent,
   EVT_BROWSER_INSECURE, insecureAnswer, insecureWaiting, type InsecureOffer,
-  EVT_BROWSER_PERMISSION, EVT_BROWSER_PERMISSION_DONE, EVT_BROWSER_TAB_CRASHED, permissionAnswer, permissionForget, permissionsList, permissionsWaiting,
+  EVT_BROWSER_PERMISSION, EVT_BROWSER_PERMISSION_DONE, EVT_BROWSER_TAB_CRASHED, EVT_BROWSER_KEY, permissionAnswer, permissionForget, permissionsList, permissionsWaiting,
   type PermissionAnswer, type PermissionAsk, type PermissionKind, type SitePermissions,
   split as splitCmd, shield as shieldCmd, shieldAllow, type Shield, importRun, learnSend, type BrowserSettings,
   bookmarkRemove, folderReopen, readAloudPage, tabRename, tabReload, tabsBookmark, tabsSaveFolder, tabsToSpace, tabVolume,
@@ -230,7 +230,7 @@ function forgetLocal(p: SitePermissions, origin: string, kind: PermissionKind | 
 const FRAME_KEYS = new Set([
   "ctrl+l", "ctrl+t", "ctrl+w", "ctrl+f", "ctrl+j", "ctrl+shift+t", "ctrl+d", "ctrl+shift+k", "ctrl+shift+a", "ctrl+tab", "ctrl+shift+tab", "ctrl+h", "ctrl+r",
   "ctrl+shift+s", "ctrl+shift+x", "ctrl+shift+l", "ctrl+shift+u", "ctrl+shift+r", "ctrl+pageup", "ctrl+pagedown", "ctrl+shift+delete", "ctrl+k", "ctrl+e", "ctrl+/",
-  "ctrl+g", "ctrl+shift+g", "ctrl+p",
+  "ctrl+g", "ctrl+shift+g", "ctrl+p", "ctrl+n", "ctrl+shift+w", "ctrl+shift+o", "ctrl+shift+i", "ctrl+shift+j", "ctrl+shift+c",
   "ctrl+=", "ctrl++", "ctrl+shift++", "ctrl+shift+=", "ctrl+-", "ctrl+shift+_", "ctrl+0", "ctrl+1", "ctrl+2", "ctrl+3", "ctrl+4", "ctrl+5", "ctrl+6", "ctrl+7", "ctrl+8", "ctrl+9",
 ]);
 
@@ -876,7 +876,11 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     const un7 = listen<{ tab: string }>(EVT_BROWSER_TAB_CRASHED, (e) => {
       if (e.payload.tab && e.payload.tab === viewRef.current?.state.activeTab) setCrashed(true);
     });
+    // Shortcuts pressed while a page (or a frame inside it) has focus, caught before the page
+    // sees them (src-tauri/src/browser/keys.rs). The page agent's poll below stays as the fallback.
+    const un8 = listen<{ tab: string; key: string }>(EVT_BROWSER_KEY, (e) => comboRef.current(e.payload.key));
     return () => {
+      un8.then((u) => u());
       un1.then((u) => u());
       un2.then((u) => u());
       un3.then((u) => u());
@@ -1203,6 +1207,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         case "ctrl+l":
           openAddress();
           break;
+        case "ctrl+n":
+        // One Lens Browser window: Chrome's "new window" opens a new tab here.
         case "ctrl+t": {
           // Each New Tab is its own tab. From a New Tab, another one opens without popping the
           // address bar open (Campton, 2026-12-07); from a page, the address is ready to type in.
@@ -1241,10 +1247,34 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         case "ctrl+h":
           setPanel((p) => (p === "history" ? null : "history"));
           break;
+        case "f5":
         case "ctrl+r":
-        case "ctrl+shift+r":
           reload();
           break;
+        case "ctrl+f5":
+        case "ctrl+shift+r":
+          // Load again without the cache, as in Chrome.
+          setNav((n) => ({ ...n, loading: true, error: "" }));
+          void historyNav("hardReload").catch(oops("reload the page"));
+          break;
+        case "f12":
+        case "ctrl+shift+i":
+        case "ctrl+shift+j":
+        case "ctrl+shift+c":
+          if (tab && live) void historyNav("devtools").catch(oops("open the developer tools"));
+          break;
+        case "alt+home":
+          // Chrome's home page: the new tab page here.
+          setStartOpen(true);
+          break;
+        case "ctrl+shift+o":
+          setPanel((p) => (p === "bookmarks" ? null : "bookmarks"));
+          break;
+        case "ctrl+shift+w": {
+          const w = frameWindow();
+          if (w) void w.close().catch(quiet);
+          break;
+        }
         case "alt+left":
           void historyNav("back").catch(oops("go back"));
           break;
@@ -1337,6 +1367,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     },
     [tab, apply, aiOn, s, startOpen, nav.loading, zoomTo, reload, reader, magicAsk, openAddress, cycle, cycleEnd, finder, live, picked, ra]
   );
+  const comboRef = useRef(combo);
+  comboRef.current = combo;
 
   // Magic snip (hold the right button on a page, drag over anything): run the person's choice.
   const execMagic = useCallback(
@@ -1553,7 +1585,15 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement;
       if (e.key === "F5") {
         e.preventDefault();
-        return combo(e.ctrlKey || e.shiftKey ? "ctrl+shift+r" : "ctrl+r");
+        return combo(e.ctrlKey || e.shiftKey ? "ctrl+f5" : "f5");
+      }
+      if (e.key === "F12" && !e.ctrlKey && !e.altKey && !e.shiftKey) {
+        e.preventDefault();
+        return combo("f12");
+      }
+      if (e.altKey && !e.ctrlKey && !e.metaKey && e.key === "Home") {
+        e.preventDefault();
+        return combo("alt+home");
       }
       if (e.key === "F6" || e.key === "F11") {
         e.preventDefault();
@@ -2237,6 +2277,12 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               tabs={s ? s.tabs.filter((x) => x.spaceId === s.activeSpace && !x.archivedMs) : []}
               folders={s ? s.folders.filter((f) => f.spaceId === s.activeSpace) : []}
               onApplyTabPlan={(p) => applyPlan(p)}
+              onTask={() => {
+                // Watch it work: the page comes forward; OK cards float over it, the chat waits in its tab.
+                if (!front) return;
+                setChatView(null);
+                flash("Lens is working on this page. Your chat waits in its tab.");
+              }}
             />
           </div>
         );

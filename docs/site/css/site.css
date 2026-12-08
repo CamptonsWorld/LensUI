@@ -1526,16 +1526,3 @@ button.mini, a.mini { cursor: pointer; }
 .fb-tag-ok { color: var(--fg); }
 .fb-empty { color: var(--fg-3); font-size: 0.92rem; }
 
-/* "As it ships" reel (js/reel.js): one framed screen, flat matte tabs under it. */
-.rl { max-width: 1120px; margin-inline: auto; }
-.rl-frame { position: relative; aspect-ratio: 16 / 10; border: 1px solid var(--line-2); border-radius: var(--radius); overflow: hidden; background: var(--sunk); }
-.rl-m { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity .32s ease; }
-.rl-m.on { opacity: 1; }
-.rl-tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 16px 0 0; }
-.rl-t { padding: 7px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--fg-2); font: 500 .9rem var(--sans); cursor: pointer; transition: background-color .16s ease, color .16s ease, border-color .16s ease; }
-.rl-t:hover { color: var(--fg); border-color: var(--line-2); }
-.rl-t[aria-selected="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
-.rl-t:focus-visible { outline: 2px solid var(--hue); outline-offset: 2px; }
-.rl-cap { margin: 12px auto 0; max-width: 640px; text-align: center; color: var(--fg-3); font-size: .95rem; min-height: 2.8em; }
-@media (prefers-reduced-motion: reduce) { .rl-m, .rl-t { transition: none; } }
-@media (max-width: 640px) { .rl-tabs { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; } .rl-t { flex: none; } }

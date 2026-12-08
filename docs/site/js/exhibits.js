@@ -364,7 +364,7 @@ function agent(ex) {
 }
 
 // ---- Lens Browser: the real browser with Lens home on, a guided tour and the real setup ----------------
-// The real BrowserSurface (browser.html?site=1&home=1), Lens home: tiles, tabs, folders and chats in the sidebar,
+// The real BrowserSurface (browser.html?site=1&home=1), Lens home: pinned sites as icons in the tab row; tabs, folders and chats in the sidebar,
 // the new tab page in the middle and no right pane. It's the visitor's to click around (the frame's stand-in
 // core keeps tabs, folders and spaces working). "Take the tour" walks six stops, about 6 s each: a ring is
 // drawn around one real part of the browser, measured from that element's own rect inside the frame (same
@@ -376,7 +376,7 @@ function agent(ex) {
 const DEMO_ASK = "Find seafood for Friday and save the best three to Notes";
 const BW_STOPS = [
   { name: "Spaces", state: "home", ring: [".lb-side-top"], cap: "Switch spaces here. Work and Home each keep their own tabs and folders." },
-  { name: "Your sites", state: "home", ring: [".lb-htiles"], cap: "Your most-used sites sit up top as tiles, with their own icons. One click opens one." },
+  { name: "Your sites", state: "home", ring: [".lb-strip .lb-stab.is-pinned"], cap: "Pinned sites sit in the tab row as their own icons. One click opens one." },
   { name: "Tabs and folders", state: "home", ring: [".lb-tabs-zone", ".lb-folders"], cap: "Open tabs run down the side, with room for long titles. Folders keep a trip or a project together." },
   { name: "Make it yours", state: "customise", ring: [".lb-pagesheet .lb-themes"], cap: "Pick a theme, an accent and where tabs go. It all changes as you click.", act: "theme" },
   { name: "Lens chat", state: "home", ring: [".lb-hchats"], cap: "Ask in plain words. The chat opens in the middle and Lens works the browser for you.", act: "chat", ms: 9000 },
@@ -452,12 +452,16 @@ function browser(ex) {
     },
     // Starts a chat from the sidebar's new-chat button, types the ask, then Lens is at work in the middle.
     chat: async (g) => {
+      // The chats sit low in the sidebar: scroll its own list (never the page) so they're in view first.
+      const chats = await find(".lb-hchats", g), sc = chats?.closest(".lb-scroll");
+      if (sc) { const over = chats.getBoundingClientRect().bottom - sc.getBoundingClientRect().bottom + 8; if (over > 0) sc.scrollTo({ top: sc.scrollTop + over, behavior: reducedMotion() ? "auto" : "smooth" }); }
       aim([".lb-hchats .lb-hlabel"]);
       if (!(await hold(1600, g))) return;
       const pen = await find('[aria-label="New chat with Lens"]', g);
       pen?.click();
-      const box = await find(".lb-chatview .lb-compose input", g);
-      aim([".lb-chatview .lb-chatview-col"]);
+      // The chat view's text field (the compose row also holds a hidden file input) and its main column.
+      const box = await find('.lb-chatview .lb-compose input:not([type="file"])', g);
+      aim([".lb-chatview .lb-cp-main"]);
       await type(box, DEMO_ASK, g);
       if (!(await hold(700, g))) return;
       state = "chat"; win()?.__lensDemo?.step("chat");
