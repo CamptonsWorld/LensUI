@@ -61,6 +61,13 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **About Lens** shows the version and a line from Campton, who makes Lens, with a link to campton.live. The website's home page now ends with the same line and link, and every page's footer has Report a bug and Suggest an idea links.
 
 ### Fixed
+- Docks on other displays no longer repeat theme switches, Magic jobs or file opens.
+- Files you drop open only from the Dock they land on, and running apps that aren't pinned can be reordered again.
+- A snip closes when a display changes, and each snip opens a fresh editor.
+- Clipboard history loads without slowing start, and links that run script paste as plain text.
+- Lens Magic checks with you before sending to the cloud when privacy is set to ask each time, and checks the pages it reads.
+- Lens's menu, Magic and site buttons show on YouTube and Gmail.
+- Page notes keep what you type.
 - Lens Browser no longer leaves an empty window when its page fails to start, and wallpapers on other screens never show an old-style frame.
 - The Dashboard fills the whole screen on a display with different scaling.
 - The desktop row stays smooth on a big desktop and lets go of pinned files you've deleted.
