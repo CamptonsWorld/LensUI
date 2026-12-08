@@ -90,7 +90,6 @@ pub(crate) fn place_window(win: &WebviewWindow, x: i32, y: i32, w: u32, h: u32) 
             if let Err(e) = win.set_size(PhysicalSize::new(w, h)) {
                 eprintln!("[Lens UI] place {}: resize failed: {}", win.label(), e);
             }
-            refresh_frame(win);
         }
         Placement::MoveOnly | Placement::Both => {
             // One synchronous native call (also for a plain move), so the result can be checked.
@@ -120,13 +119,8 @@ pub(crate) fn place_window(win: &WebviewWindow, x: i32, y: i32, w: u32, h: u32) 
                     fallback_place(win, Placement::Both, x, y, w, h);
                 }
             }
-            // A frameless, layered window rescaled by a scaling change keeps the frame Windows
-            // drew for it on the way: on a 175 % display the Dock showed up as an empty,
-            // Windows 7-style window with Lens's icon over the whole screen. Asking Windows to
-            // measure the frame again drops it (the window has none). Done after every move, not
-            // only after a second pass: a Dock built on the main display could land right on the
-            // first pass and still keep the frame (Campton, 2026-12-05).
-            refresh_frame(win);
+            // No frame to measure again: app::frame_guard answers Windows' frame question on every
+            // resize, so a rescale can't leave one behind.
         }
     }
     step
@@ -148,13 +142,7 @@ fn fallback_place(win: &WebviewWindow, step: Placement, x: i32, y: i32, w: u32, 
 /// Shows `win` without taking focus from anything; on failure logs and tries once more (B-18).
 /// True when the window is showing afterwards.
 pub(crate) fn show_window(win: &WebviewWindow) -> bool {
-    let shown = retry_once(win, "show", || win.show());
-    // Showing a frameless window that was rescaled while hidden can paint the stale frame
-    // (see `place_window`); measure it again once it is up.
-    if shown {
-        refresh_frame(win);
-    }
-    shown
+    retry_once(win, "show", || win.show())
 }
 
 /// Hides `win`; on failure logs and tries once more, so a pop-out is never left on screen by one
@@ -311,184 +299,6 @@ fn scale_at(_x: i32, _y: i32, _w: u32, _h: u32) -> Option<f64> {
     None
 }
 
-/// Makes Windows recompute and redraw `win`'s frame (`SWP_FRAMECHANGED`) without moving, sizing,
-/// raising or activating it.
-#[cfg(windows)]
-fn refresh_frame(win: &WebviewWindow) {
-    use windows::Win32::Foundation::HWND;
-    use windows::Win32::UI::WindowsAndMessaging::{
-        SetWindowPos, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER,
-    };
-    let Ok(raw) = win.fast_hwnd() else { return };
-    unsafe {
-        let _ = SetWindowPos(
-            HWND(raw.0 as *mut _),
-            HWND::default(),
-            0,
-            0,
-            0,
-            0,
-            SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER,
-        );
-    }
-}
-
-#[cfg(not(windows))]
-fn refresh_frame(_win: &WebviewWindow) {}
-
-/// Style bits that make Windows draw a classic frame: caption (border + dialog frame), window
-/// menu, minimise/maximise boxes and the sizing frame.
-const FRAME_BITS: u32 = 0x00C0_0000 | 0x0008_0000 | 0x0002_0000 | 0x0001_0000 | 0x0004_0000;
-const WS_POPUP_BIT: u32 = 0x8000_0000;
-
-/// `style` with no frame at all: a plain popup. `None` when it already has none.
-fn frameless_style(style: u32) -> Option<u32> {
-    (style & FRAME_BITS != 0).then_some((style & !FRAME_BITS) | WS_POPUP_BIT)
-}
-
-/// Takes the classic frame bits off `win` for good, so Windows has no title bar to draw. The
-/// window library keeps a caption on frameless windows and only hides it while measuring, and on
-/// Campton's 175 % display that measuring loses a race: the third Dock showed an empty Windows 7
-/// title bar again on 2026-12-07 after three rounds of re-measuring. With no caption bits there is
-/// nothing to lose. The library puts them back when it re-applies its own flags (show, hide), so
-/// the extra Docks' tick calls this again; it costs one read when nothing changed.
-#[cfg(windows)]
-pub(crate) fn drop_frame(win: &WebviewWindow) -> bool {
-    use windows::Win32::Foundation::HWND;
-    use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, SetWindowLongPtrW, GWL_STYLE};
-    let Ok(raw) = win.fast_hwnd() else { return false };
-    let hwnd = HWND(raw.0 as *mut _);
-    // Styles are 32-bit: work on the low DWORD and hand it back sign-extended, as Windows expects.
-    let Some(next) = frameless_style(unsafe { GetWindowLongPtrW(hwnd, GWL_STYLE) } as u32) else { return false };
-    unsafe { SetWindowLongPtrW(hwnd, GWL_STYLE, next as i32 as isize) };
-    refresh_frame(win);
-    true
-}
-
-#[cfg(not(windows))]
-pub(crate) fn drop_frame(_win: &WebviewWindow) -> bool {
-    false
-}
-
-/// Keeps Windows from ever painting a title bar on a frameless Lens window. Taking the frame bits
-/// off (`drop_frame`) was not enough on Campton's PC (2026-12-07): every time a Dock became the
-/// active window (a click on one of its menus), Windows painted its default caption into the
-/// see-through window on `WM_NCACTIVATE`, and those pixels stayed as a light-blue "Lens Dock" strip
-/// across the right screen. These windows have no non-client area to draw (the window library
-/// makes the client area the whole window), so the subclass skips non-client painting outright and
-/// lets activation go on without a repaint. Idempotent; the subclass is set on the main thread,
-/// where the window lives, and the window is repainted once to clear any strip already drawn.
-pub(crate) fn guard_caption(win: &WebviewWindow) {
-    #[cfg(windows)]
-    {
-        let Ok(raw) = win.fast_hwnd() else { return };
-        let h = raw.0 as isize;
-        static GUARDED: std::sync::Mutex<std::collections::BTreeSet<isize>> = std::sync::Mutex::new(std::collections::BTreeSet::new());
-        if !GUARDED.lock().unwrap_or_else(|e| e.into_inner()).insert(h) {
-            return;
-        }
-        let _ = win.run_on_main_thread(move || {
-            crate::failsafe::guard::ffi_guard("guard-caption", (), || unsafe { caption_guard::install(h) });
-        });
-    }
-    #[cfg(not(windows))]
-    let _ = win;
-}
-
-#[cfg(windows)]
-mod caption_guard {
-    use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
-    use windows::Win32::Graphics::Gdi::{RedrawWindow, RDW_ALLCHILDREN, RDW_ERASE, RDW_FRAME, RDW_INVALIDATE};
-    use windows::Win32::UI::WindowsAndMessaging::{DefWindowProcW, WM_NCACTIVATE, WM_NCPAINT};
-
-    type SubclassProc = unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM, usize, usize) -> LRESULT;
-    type SetFn = unsafe extern "system" fn(HWND, Option<SubclassProc>, usize, usize) -> i32;
-    type DefFn = unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM) -> LRESULT;
-    type RawFn = unsafe extern "system" fn() -> isize;
-
-    /// Its own id, so it sits beside the page-suspend subclass (app/suspend.rs) on the same window.
-    const ID: usize = 0x4C43_4150; // "LCAP"
-
-    /// comctl32's subclass functions, looked up at run time as app/suspend.rs does.
-    fn fns() -> Option<&'static (SetFn, DefFn)> {
-        static F: std::sync::OnceLock<Option<(SetFn, DefFn)>> = std::sync::OnceLock::new();
-        F.get_or_init(|| unsafe {
-            use windows::core::{s, w};
-            use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
-            let lib = LoadLibraryW(w!("comctl32.dll")).ok()?;
-            let set = GetProcAddress(lib, s!("SetWindowSubclass"))?;
-            let def = GetProcAddress(lib, s!("DefSubclassProc"))?;
-            Some((std::mem::transmute::<RawFn, SetFn>(set), std::mem::transmute::<RawFn, DefFn>(def)))
-        })
-        .as_ref()
-    }
-
-    unsafe fn def(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
-        match fns() {
-            Some((_, d)) => d(h, m, w, l),
-            None => DefWindowProcW(h, m, w, l),
-        }
-    }
-
-    unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM, _id: usize, _data: usize) -> LRESULT {
-        crate::failsafe::guard::ffi_guard_else("place.caption_guard", || unsafe { def(h, m, w, l) }, || unsafe { guarded(h, m, w, l) })
-    }
-
-    unsafe fn guarded(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
-        match m {
-            // Nothing outside the client area to draw.
-            WM_NCPAINT => LRESULT(0),
-            // Activation goes on as usual; lParam -1 tells Windows not to repaint the caption.
-            WM_NCACTIVATE => def(h, m, w, LPARAM(-1)),
-            _ => def(h, m, w, l),
-        }
-    }
-
-    pub(super) unsafe fn install(h: isize) {
-        let hwnd = HWND(h as _);
-        if let Some((set, _)) = fns() {
-            if set(hwnd, Some(proc), ID, 0) != 0 {
-                // Clear a strip Windows may already have painted.
-                let _ = RedrawWindow(hwnd, None, windows::Win32::Graphics::Gdi::HRGN::default(), RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN);
-            }
-        }
-    }
-}
-
-/// When the frame is measured again after a window is built or rescaled. One early pass was not
-/// enough: on a busy startup the window library finishes resizing a Dock on the 175 % display
-/// later than that, and the left Dock came up as an empty Windows 7-style frame again
-/// (Campton, 2026-12-06). Each pass is one cheap call that neither moves nor redraws content.
-const FRAME_RECHECK_MS: [u64; 4] = [120, 600, 2_000, 6_000];
-
-/// Measures `win`'s frame again at each of `FRAME_RECHECK_MS`, off the UI thread.
-fn recheck_frame_soon(win: &WebviewWindow) {
-    let w = win.clone();
-    std::thread::spawn(move || {
-        let mut waited = 0;
-        for at in FRAME_RECHECK_MS {
-            std::thread::sleep(std::time::Duration::from_millis(at - waited));
-            waited = at;
-            if !drop_frame(&w) {
-                refresh_frame(&w);
-            }
-        }
-    });
-}
-
-/// Keeps a frameless window frameless: right after it is built, and whenever Windows rescales it
-/// (a move to a display with other scaling, or the display's scaling changed), the frame is
-/// measured again a few times, so it is right once the window library has finished resizing it.
-pub(crate) fn keep_frameless(win: &WebviewWindow) {
-    recheck_frame_soon(win);
-    let me = win.clone();
-    win.on_window_event(move |e| {
-        if let tauri::WindowEvent::ScaleFactorChanged { .. } = e {
-            recheck_frame_soon(&me);
-        }
-    });
-}
-
 #[cfg(not(windows))]
 fn place_both(_win: &WebviewWindow, _x: i32, _y: i32, _w: u32, _h: u32) -> bool {
     false
@@ -549,18 +359,6 @@ mod tests {
         assert_eq!(hop_size((1920, 760), 1.0, f64::NAN), None);
         // A sliver never becomes nothing.
         assert_eq!(hop_size((1, 1), 1.0, 2.5), Some((1, 1)));
-    }
-
-    #[test]
-    fn a_docks_frame_bits_come_off_and_the_rest_stay() {
-        // What Campton's third Dock had on 2026-12-07: caption, window menu, min/max boxes.
-        let seen = 0x14CB_0000;
-        let next = frameless_style(seen).expect("has a frame");
-        assert_eq!(next & FRAME_BITS, 0);
-        assert_eq!(next & WS_POPUP_BIT, WS_POPUP_BIT);
-        assert_eq!(next & 0x1000_0000, 0x1000_0000, "still visible");
-        assert_eq!(next & 0x0400_0000, 0x0400_0000, "still clips siblings");
-        assert_eq!(frameless_style(next), None, "nothing to do the second time");
     }
 
     #[test]
