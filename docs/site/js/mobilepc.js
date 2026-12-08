@@ -127,6 +127,9 @@ export function createPC(host, { remote = () => null } = {}) {
       if (ti && ti.textContent !== (w.title || w.app)) ti.textContent = w.title || w.app;
       if (w.front) { stack = stack.filter((s) => s !== w.id); stack.push(w.id); }
     }
+    // A window closed from the phone (its X) leaves the monitor too.
+    const open = new Set(list.map((w) => w.id));
+    for (const [id, el] of wins) if (!open.has(id)) { el.remove(); wins.delete(id); stack = stack.filter((s) => s !== id); }
     stack.forEach((id, i) => { const el = wins.get(id); if (el) { el.style.zIndex = i + 1; el.classList.toggle("is-front", i === stack.length - 1); } });
     drawDock();
     paintSong();

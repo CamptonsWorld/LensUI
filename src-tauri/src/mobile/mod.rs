@@ -749,11 +749,42 @@ fn run(serial: u64, cmd: &Cmd, held: &mut input::Held, tx: &mpsc::Sender<String>
         }
         Cmd::Focus(id) => {
             if let Some(h) = id.strip_prefix('w').and_then(|n| n.parse::<isize>().ok()) {
-                // Only windows that are actually open now.
-                if crate::win_windows::list_running_windows().iter().any(|w| w.hwnd == h) {
+                // Lens's own windows (Lens Browser, Notes and the other Lens apps) are Lens's to show.
+                if let Some(win) = app.and_then(|a| lens_window(a, h)) {
+                    let _ = win.unminimize();
+                    let _ = win.show();
+                    let _ = win.set_focus();
+                // Otherwise only windows that are actually open now.
+                } else if crate::win_windows::list_running_windows().iter().any(|w| w.hwnd == h) {
                     crate::win_windows::focus_window(h);
                 }
             }
+        }
+        Cmd::Window { id, action } => {
+            if let Some(h) = id.strip_prefix('w').and_then(|n| n.parse::<isize>().ok()) {
+                if let Some(win) = app.and_then(|a| lens_window(a, h)) {
+                    let _ = match *action {
+                        "close" => win.close(),
+                        "minimize" => win.minimize(),
+                        _ => {
+                            if win.is_maximized().unwrap_or(false) {
+                                win.unmaximize()
+                            } else {
+                                win.maximize()
+                            }
+                        }
+                    };
+                } else if crate::win_windows::list_running_windows().iter().any(|w| w.hwnd == h) {
+                    // A polite close (the app can still ask to save), the same as its title bar's X.
+                    crate::win_windows::window_action(h, action);
+                }
+            }
+            let tx = tx.clone();
+            std::thread::spawn(move || {
+                // Give the window a moment to go, then refresh the phone's lists.
+                std::thread::sleep(Duration::from_millis(400));
+                let _ = tx.send(windows_json());
+            });
         }
         Cmd::Lens(a) => {
             if let Some(app) = app {
@@ -944,10 +975,9 @@ fn push_agents(txs: &[mpsc::Sender<String>]) {
 /// Lens actions a phone (or a hand gesture) may run. All low risk.
 pub fn lens_action(app: &AppHandle, a: &str) {
     match a {
-        "overview" | "show_desktop" => {
-            let tool = if a == "overview" { "open_overview" } else { "show_desktop" };
-            let _ = app.emit(crate::ai::tools::lens::APPLY_EVENT, serde_json::json!({ "tool": tool, "args": {} }));
-        }
+        // The same paths as the hot corners, so they work whether or not the Dock is on screen.
+        "overview" => crate::commands::shell::run_corner_action(app, "overview"),
+        "show_desktop" => crate::commands::shell::run_corner_action(app, "show-desktop"),
         "desktop_next" | "desktop_prev" => {
             let dir = if a == "desktop_next" { "next" } else { "prev" };
             std::thread::spawn(move || {
@@ -956,12 +986,13 @@ pub fn lens_action(app: &AppHandle, a: &str) {
                 }
             });
         }
-        "launcher" | "command" | "search" => {
-            let label = match a {
-                "launcher" => "launcher",
-                "search" => "palette",
-                _ => "command",
-            };
+        // Lens Command has its own open (its page confirms each open), like its hotkey held.
+        "command" => {
+            let h = app.clone();
+            let _ = app.run_on_main_thread(move || crate::app::integration::show_command(&h, serde_json::json!({ "layout": "full" })));
+        }
+        "launcher" | "search" => {
+            let label = if a == "launcher" { "launcher" } else { "palette" };
             let h = app.clone();
             let _ = app.run_on_main_thread(move || crate::commands::surfaces::toggle_surface(h, label.into()));
         }
@@ -993,8 +1024,22 @@ fn apps_json() -> String {
         .take(24)
         .enumerate()
         .map(|(i, p)| {
-            let icon = crate::commands::coreapps::pin_icon(&p.path).or_else(|| crate::win_windows::extract_icon_for_path(&p.path));
-            serde_json::json!({ "id": format!("a{}", i), "name": p.name, "icon": icon, "running": running.contains(&p.path.to_lowercase()) })
+            let icon = if crate::coreapps::is_browser_pin(&p.path) {
+                Some(browser_icon())
+            } else {
+                crate::commands::coreapps::pin_icon(&p.path).or_else(|| crate::win_windows::extract_icon_for_path(&p.path))
+            };
+            // Lens's own pins run in Lens's process: open when their window is.
+            let lens_label = if crate::coreapps::is_browser_pin(&p.path) {
+                Some(crate::browser::host::FRAME_LABEL.to_string())
+            } else {
+                crate::coreapps::pin_target(&p.path).map(crate::coreapps::window_label)
+            };
+            let is_running = match lens_label {
+                Some(l) => APP.get().and_then(|a| tauri::Manager::get_window(a, &l)).is_some_and(|w| w.is_visible().unwrap_or(false)),
+                None => running.contains(&p.path.to_lowercase()),
+            };
+            serde_json::json!({ "id": format!("a{}", i), "name": p.name, "icon": icon, "running": is_running })
         })
         .collect();
     serde_json::to_string(&list).unwrap_or_else(|_| "[]".into())
@@ -1002,7 +1047,7 @@ fn apps_json() -> String {
 
 #[cfg(not(test))]
 fn windows_json() -> String {
-    let list: Vec<serde_json::Value> = crate::win_windows::list_running_windows()
+    let mut list: Vec<serde_json::Value> = crate::win_windows::list_running_windows()
         .into_iter()
         .filter(|w| w.process_name.to_lowercase() != "lens-ui.exe" && !w.title.is_empty())
         .take(20)
@@ -1011,6 +1056,14 @@ fn windows_json() -> String {
             serde_json::json!({ "id": format!("w{}", w.hwnd), "title": w.title, "app": app, "icon": w.icon_data_url, "front": w.is_focused })
         })
         .collect();
+    if let Some(app) = APP.get() {
+        for (win, name, icon) in lens_windows(app) {
+            let Some(h) = hwnd_of(&win) else { continue };
+            let title = win.title().unwrap_or_default();
+            let title = if title.trim().is_empty() { name.clone() } else { title };
+            list.push(serde_json::json!({ "id": format!("w{}", h), "title": title, "app": name, "icon": icon, "front": win.is_focused().unwrap_or(false) }));
+        }
+    }
     format!(r#"{{"t":"windows","list":{}}}"#, serde_json::to_string(&list).unwrap_or_else(|_| "[]".into()))
 }
 
@@ -1018,13 +1071,64 @@ fn windows_json() -> String {
 fn launch(app: &AppHandle, id: &str) {
     let Some(i) = id.strip_prefix('a').and_then(|n| n.parse::<usize>().ok()) else { return };
     let Some(p) = pinned().into_iter().nth(i) else { return };
-    if let Some(core) = crate::coreapps::pin_target(&p.path) {
-        let _ = crate::commands::coreapps::open_core_app(app, core, None);
-        return;
-    }
-    std::thread::spawn(move || {
-        let _ = crate::win_windows::launch_path(&p.path);
+    // Exactly what a click on the Dock does, so Lens Browser ("lens-surface:browser"), Lens Apps
+    // and the Lens apps ("lens-app:notes") open too, not only programs.
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let _ = crate::commands::dock::launch_app_cmd(app, p.path).await;
     });
+}
+
+/// Lens Browser's icon on the phone: the same glass lens as its Dock icon (src/icons/lensApps.ts
+/// `lensBrowserIconSvg`, kept equal by src/__tests__/mobilePage.test.ts).
+#[cfg_attr(test, allow(dead_code))]
+const BROWSER_ICON_SVG: &str = include_str!("page/lens-browser.svg");
+
+#[cfg(not(test))]
+fn browser_icon() -> String {
+    use base64::Engine;
+    format!("data:image/svg+xml;base64,{}", base64::engine::general_purpose::STANDARD.encode(BROWSER_ICON_SVG))
+}
+
+/// Lens's own app windows the phone lists and can switch to: Lens Browser and the Lens apps.
+/// (They belong to Lens's process, which the Windows list leaves out.)
+#[cfg(not(test))]
+fn lens_windows(app: &AppHandle) -> Vec<(tauri::Window, String, Option<String>)> {
+    use tauri::Manager;
+    let mut out = Vec::new();
+    // Windows, not webview windows: Lens Browser's frame is a plain window holding its webviews.
+    for (label, win) in app.windows() {
+        let (name, icon) = if label == crate::browser::host::FRAME_LABEL {
+            (crate::coreapps::BROWSER_PIN_NAME.to_string(), Some(browser_icon()))
+        } else if let Some(a) = label.strip_prefix("coreapp-").and_then(crate::coreapps::by_id) {
+            (a.title.to_string(), crate::coreapps::icon_data_url(a.id))
+        } else {
+            continue;
+        };
+        if win.is_visible().unwrap_or(false) {
+            out.push((win, name, icon));
+        }
+    }
+    out
+}
+
+#[cfg(not(test))]
+fn hwnd_of(win: &tauri::Window) -> Option<isize> {
+    #[cfg(windows)]
+    {
+        win.hwnd().ok().map(|h| h.0 as isize)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = win;
+        None
+    }
+}
+
+/// One of Lens's own app windows, by the id the phone was given for it.
+#[cfg(not(test))]
+fn lens_window(app: &AppHandle, h: isize) -> Option<tauri::Window> {
+    lens_windows(app).into_iter().map(|(w, _, _)| w).find(|w| hwnd_of(w) == Some(h))
 }
 
 // ------------------------------------------------------------------------------- now playing

@@ -65,6 +65,8 @@ try {
   await page.evaluate(() => window.__lensMobile.setTab("apps"));
   await page.waitForSelector(".win", { timeout: 5000 });
   check((await page.locator(".win b").first().textContent()) === "test", "the window list came back sealed");
+  await page.click("#winlist .winx");
+  await page.click('#tab-apps [data-lens="command"]');
   await page.waitForTimeout(300);
   // A reload reconnects with the saved key (no new QR code needed).
   await page.goto(url.split("#")[0]);
@@ -85,6 +87,8 @@ try {
   check(seen.includes("Key { key: Named(13)"), "Enter arrived");
   check(/Key \{ key: Char\('c'\), mods: Mods \{ ctrl: true/.test(seen), "Ctrl+C arrived");
   check(seen.includes('Media { action: "play_pause"'), "play/pause arrived");
+  check(seen.includes('Window { id: "w1", action: "close" }'), "closing a window from its X arrived");
+  check(seen.includes('Lens("command")'), "Lens Command arrived");
   check(/DEVICES:.+/.test(seen), "the phone is remembered: " + seen.split("DEVICES:")[1]);
 } catch (e) {
   console.error(e);
