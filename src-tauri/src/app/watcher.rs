@@ -1166,10 +1166,7 @@ pub(crate) fn spawn_watcher(
                         let pill_half_w = (((live_pill_w * scale) / 2.0) as i32 + 18)
                             .min(msize.width as i32 / 2);
                         let center_x = mon_left + (msize.width as i32 / 2);
-                        // The Dock's zones end at its own bottom edge: with the Windows taskbar
-                        // kept, the taskbar below is not part of the Dock.
-                        let (_, _, _, mon_bottom) =
-                            win_previews::dock_zone_monitor((mon_left, mon_top, mon_right, mpos.y + msize.height as i32), bottom_edge);
+                        let mon_bottom = mpos.y + msize.height as i32;
                         let margin_bottom = (cfg.dock.grounded_margin_bottom as f64 * scale) as i32;
                         // Fallback geometry until the Dock has reported its pill: the clamped icon size,
                         // never the raw config value (docs/TESTING.md F2).
@@ -1465,7 +1462,7 @@ pub(crate) fn spawn_watcher(
                         }
                         // On another display (a Dock on every display), it closes by itself a
                         // little later instead of the moment you get there.
-                        let here = cursor.map(|(cx, cy)| cx >= mon_left && cx < mon_right && cy >= mon_top && cy < mpos.y + msize.height as i32).unwrap_or(true);
+                        let here = cursor.map(|(cx, cy)| cx >= mon_left && cx < mon_right && cy >= mon_top && cy < mon_bottom).unwrap_or(true);
                         let next_dock_vis = crate::app::extra_docks::dock_step(
                             dock_visible,
                             should_hide_dock,

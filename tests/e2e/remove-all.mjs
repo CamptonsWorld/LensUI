@@ -238,7 +238,10 @@ async function main() {
     await sleep(1500);
 
     const after = snapshot(persistent);
-    const leftovers = diffSnapshots(before, after);
+    // The sign-in restore entry is Lens's own, written by the running Lens before the "before"
+    // snapshot (it is set while the taskbar is hidden). Remove all taking it away is the point.
+    const ownSignin = new Set(manifest.filter((r) => r.id === "crash-guardian").flatMap((r) => r.writes));
+    const leftovers = diffSnapshots(before, after).filter((d) => !(ownSignin.has(d.entry) && d.added.length === 0));
     for (const d of leftovers) {
       problems.push(`leftover in ${d.entry}\n      added:   ${d.added.join("\n               ") || "-"}\n      missing: ${d.missing.join("\n               ") || "-"}`);
     }

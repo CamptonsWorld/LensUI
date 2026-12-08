@@ -235,14 +235,6 @@ pub struct DockZones {
     pub keep: IRect,
 }
 
-/// The monitor rect a Dock's zones are measured in: the monitor down to the Dock's own bottom
-/// edge. With the Windows taskbar hidden that is the whole monitor. With it kept, the Dock sits on
-/// top of the taskbar, so the strip that reveals a hidden Dock is the bottom of the work area and
-/// no zone reaches down over the taskbar (pointing at the taskbar is not pointing at the Dock).
-pub fn dock_zone_monitor(mon: (i32, i32, i32, i32), bottom_edge: i32) -> (i32, i32, i32, i32) {
-    (mon.0, mon.1, mon.2, bottom_edge.clamp(mon.1, mon.3))
-}
-
 /// `win_pos` = Dock window outer position (physical), `pill` = pill rect in CSS px relative to the
 /// window, `mon` = monitor (left, top, right, bottom). `slack` is extra px around the pill.
 pub fn dock_zones(
@@ -1286,28 +1278,6 @@ mod tests {
             dock_window_rect("LEFT", (100, 50, 1920, 1080), 1130, 0, 6, 2.0),
             (106, 50, 1520, 1080)
         );
-    }
-
-    #[test]
-    fn zones_stop_at_the_dock_edge_when_the_taskbar_is_kept() {
-        // 1024x768 with a 48 px Windows taskbar: the Dock window ends at 720.
-        let mon = (0, 0, 1024, 768);
-        assert_eq!(dock_zone_monitor(mon, 768), mon, "taskbar hidden: the whole monitor");
-        let kept = dock_zone_monitor(mon, 720);
-        assert_eq!(kept, (0, 0, 1024, 720));
-        let z = dock_zones("bottom", (0, -40), (312, 690, 400, 64), 1.0, kept);
-        // The reveal strip is the bottom of the work area, not the bottom of the taskbar.
-        assert!(z.reveal.contains(500, 716));
-        assert!(!z.reveal.contains(500, 760));
-        // Pointing at the taskbar under the pill is not pointing at the Dock.
-        assert!(z.over.contains(500, 700));
-        assert!(!z.over.contains(500, 745) && !z.keep.contains(500, 745));
-        // A side Dock's strip ends there too.
-        let l = dock_zones("left", (0, 34), (8, 300, 60, 300), 1.0, kept);
-        assert!(l.reveal.contains(2, 700) && !l.reveal.contains(2, 745));
-        // A bottom edge outside the monitor is never trusted.
-        assert_eq!(dock_zone_monitor(mon, 9000), mon);
-        assert_eq!(dock_zone_monitor(mon, -5), (0, 0, 1024, 0));
     }
 
     #[test]
