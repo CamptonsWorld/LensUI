@@ -56,8 +56,9 @@ Lens, its installer and every script in this repo must never:
 ## S4. Ask before changing Windows
 
 - On first run Lens changes nothing in Windows until the person finishes or skips setup: other apps'
-  windows keep Windows' own frames and buttons until then (`app/first_run.rs`). Hiding the taskbar
-  and start-with-Windows are off until the person picks them.
+  windows keep Windows' own frames and buttons until then (`app/first_run.rs`), and Lens takes no
+  keyboard shortcut away from other apps (`app/hotkeys.rs`). Hiding the taskbar and
+  start-with-Windows are off until the person picks them.
 - Every change to Windows has a row in `src-tauri/src/changes.rs` with an undo (`tools/changes/check.mjs`).
 - The taskbar is hidden only while the crash guardian is confirmed running, and the sign-in restore
   points at a copy of Lens that outlives the folder Lens was started from.
@@ -82,10 +83,7 @@ Lens, its installer and every script in this repo must never:
 
 Found by the 2026-12-08 Fable pass and not yet up to these rules. Remove a line when it is fixed.
 
-- The palette, widgets and Lens Magic global shortcuts are registered at start, before setup (S4).
-- Taskbar calls into Explorer are synchronous and wait if Explorer is busy (S3).
-- Dock clicks join a foreground app's input queue without checking it is responding (S3).
-- The sign-in restore points at the exe Lens was started from, and debug builds have none (S4).
+None open. Add a line here when a check or review finds one.
 
 ## Release checklist (add to every release)
 

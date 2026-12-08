@@ -272,6 +272,7 @@ pub(crate) fn apply_config(app: &AppHandle, new_config: LensConfig) -> std::sync
     }
 
     crate::app::first_run::on_config_saved(&prev_config, &new_config);
+    crate::app::hotkeys::on_config_saved(&app, &prev_config, &new_config);
     let saved = config::replace(new_config);
     config::queue_config_save(saved.clone());
     let _ = app.emit("lens://config-updated", &*saved);

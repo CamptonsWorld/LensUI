@@ -19,8 +19,8 @@
 //! 3. **Hangs.** While Lens is alive, the guardian pings Lens's UI thread every second or two.
 //!    After 6 s without an answer it brings the taskbar and desktop icons back (Lens hides them
 //!    again when it recovers); after 20 s it asks once whether to close Lens.
-//! 4. **Next sign-in.** While the taskbar is hidden, a release build keeps a per-user RunOnce
-//!    entry (`lens-ui.exe --restore-windows`). A clean exit removes it. If the PC lost power or
+//! 4. **Next sign-in.** While the taskbar is hidden, Lens keeps a per-user RunOnce entry
+//!    (`--restore-windows`, run from the guardian's copy of the exe). A clean exit removes it. If the PC lost power or
 //!    the session ended with Lens and its guardian gone, the entry runs once at the next sign-in
 //!    and takes the taskbar out of auto-hide. Every Lens start does the same sweep first.
 //! 5. **Updates.** The instant-swap update marks the journal as a handover to the new Lens's
@@ -47,6 +47,34 @@ use std::path::PathBuf;
 pub const GUARDIAN_FLAG: &str = "--lens-guardian";
 /// `--lens-guardian-launch <pid> <created>`: start the guardian detached and exit with its pid.
 pub const LAUNCH_FLAG: &str = "--lens-guardian-launch";
+/// Where the guardian's copy of the exe `current` lives, and the size it must have.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn guardian_copy_path(current: &std::path::Path) -> Option<(PathBuf, u64)> {
+    let meta = std::fs::metadata(current).ok()?;
+    let modified = meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(0);
+    Some((guardian_dir().join(journal::guardian_exe_name(meta.len(), modified)), meta.len()))
+}
+
+/// The copy is there and whole.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn copy_ready(target: &std::path::Path, len: u64) -> bool {
+    std::fs::metadata(target).map(|m| m.len() == len).unwrap_or(false)
+}
+
+/// The guardian's copy of this exe, when it has been made.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn guardian_copy() -> Option<PathBuf> {
+    let current = std::env::current_exe().ok()?;
+    let (target, len) = guardian_copy_path(&current)?;
+    copy_ready(&target, len).then_some(target)
+}
+
+/// The sign-in restore command line for `exe`.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn signin_command_for(exe: &std::path::Path) -> String {
+    format!("\"{}\" {}", exe.display(), RESTORE_FLAG)
+}
+
 /// `lens-ui.exe --restore-windows`: put back what a Lens that is gone left behind, then exit.
 pub const RESTORE_FLAG: &str = "--restore-windows";
 /// Set to 1 to start Lens without a guardian (debugging only).
@@ -176,16 +204,20 @@ mod live {
         j
     }
 
-    /// The RunOnce entry exists only in release builds (a development build needs its dev server
-    /// and would open a console at sign-in) and only while the taskbar is hidden. A handover keeps
-    /// it: the updated Lens hides the taskbar too.
+    /// The RunOnce entry exists only while the taskbar is hidden, in development builds too (the
+    /// restore runs before anything needs the dev server). A handover keeps it: the updated Lens
+    /// hides the taskbar too.
     fn want_signin_entry(j: &Journal) -> bool {
-        cfg!(not(debug_assertions)) && j.state != LensState::Clean && j.taskbar_hidden
+        j.state != LensState::Clean && j.taskbar_hidden
     }
 
+    /// Runs the guardian's copy of the exe when there is one: it lives in Lens's data folder, so
+    /// it is still there at the next sign-in when the folder Lens was started from (a download,
+    /// a build folder, a USB stick) is gone (docs/SAFETY_STANDARDS.md S4). It is the same exe and
+    /// handles `--restore-windows` the same way.
     fn signin_command() -> Option<String> {
-        let exe = std::env::current_exe().ok()?;
-        Some(format!("\"{}\" {}", exe.display(), RESTORE_FLAG))
+        let exe = super::guardian_copy().or_else(|| std::env::current_exe().ok())?;
+        Some(super::signin_command_for(&exe))
     }
 
     pub(super) fn sync_signin_entry(l: &mut Live) {
@@ -259,13 +291,10 @@ mod keeper {
     /// build), or this exe itself if the copy cannot be made.
     fn guardian_exe() -> PathBuf {
         let Ok(current) = std::env::current_exe() else { return PathBuf::from("lens-ui.exe") };
-        let Ok(meta) = std::fs::metadata(&current) else { return current };
-        let modified = meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(0);
+        let Some((target, len)) = guardian_copy_path(&current) else { return current };
         let dir = guardian_dir();
-        let name = journal::guardian_exe_name(meta.len(), modified);
-        let target = dir.join(&name);
-        let ready = std::fs::metadata(&target).map(|m| m.len() == meta.len()).unwrap_or(false);
-        if !ready {
+        let name = target.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        if !copy_ready(&target, len) {
             let tmp = dir.join(format!("{name}.{}.tmp", std::process::id()));
             let copied = std::fs::create_dir_all(&dir).is_ok() && std::fs::copy(&current, &tmp).is_ok() && std::fs::rename(&tmp, &target).is_ok();
             if !copied {
@@ -418,6 +447,12 @@ fn set_state(state: LensState, handover_to: Option<u32>) {
 /// and the sign-in entry goes. Ignored while an update swap holds the taskbar for the new Lens.
 pub fn mark_clean() {
     if crate::win_taskbar::held_for_update() {
+        return;
+    }
+    if crate::win_taskbar::taskbar_hidden_by_lens() {
+        // Explorer was not answering when Lens asked for the taskbar back (win_taskbar.rs): the
+        // guardian and the sign-in entry finish it, so the journal must not say all is back.
+        log("the taskbar is not confirmed back; left to the guardian");
         return;
     }
     set_state(LensState::Clean, None);

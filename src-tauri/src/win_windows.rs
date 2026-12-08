@@ -578,34 +578,46 @@ pub fn focus_window(hwnd_raw: isize) {
     use windows::Win32::Foundation::HWND;
     use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
     use windows::Win32::UI::WindowsAndMessaging::{
-        BringWindowToTop, GetForegroundWindow, GetWindowThreadProcessId, IsIconic,
-        SetForegroundWindow, ShowWindow, SW_MINIMIZE, SW_RESTORE, SW_SHOW,
+        BringWindowToTop, GetForegroundWindow, GetWindowThreadProcessId, IsHungAppWindow, IsIconic,
+        SetForegroundWindow, ShowWindowAsync, SW_MINIMIZE, SW_RESTORE, SW_SHOW,
     };
     unsafe {
         let hwnd = HWND(hwnd_raw as *mut _);
         let fg = GetForegroundWindow();
 
+        // These are other apps' windows: Lens asks and never waits for them (the async form,
+        // docs/SAFETY_STANDARDS.md S3). A frozen app gets the request when it wakes up.
         // Intuitive toggle: clicking an already-focused, non-minimized window minimizes it (like Windows taskbar)
         if fg == hwnd && !IsIconic(hwnd).as_bool() {
-            let _ = ShowWindow(hwnd, SW_MINIMIZE);
+            let _ = ShowWindowAsync(hwnd, SW_MINIMIZE);
             return;
         }
 
         if IsIconic(hwnd).as_bool() {
-            let _ = ShowWindow(hwnd, SW_RESTORE);
+            let _ = ShowWindowAsync(hwnd, SW_RESTORE);
         } else {
-            let _ = ShowWindow(hwnd, SW_SHOW);
+            let _ = ShowWindowAsync(hwnd, SW_SHOW);
         }
 
-        // Attach thread input briefly so Windows 11 foreground lock never silently blocks SetForegroundWindow
+        // Attach thread input briefly so Windows 11 foreground lock never silently blocks SetForegroundWindow.
+        // Never when the window in front or the one asked for is not responding: sharing a frozen
+        // app's input queue would freeze this thread with it.
         let cur_tid = GetCurrentThreadId();
         let fg_tid = if !fg.0.is_null() {
             GetWindowThreadProcessId(fg, None)
         } else {
             0
         };
-        let attached = fg_tid != 0 && fg_tid != cur_tid && AttachThreadInput(cur_tid, fg_tid, true).as_bool();
-        let _ = BringWindowToTop(hwnd);
+        let target_hung = IsHungAppWindow(hwnd).as_bool();
+        let fg_hung = !fg.0.is_null() && IsHungAppWindow(fg).as_bool();
+        let attached = !target_hung
+            && !fg_hung
+            && fg_tid != 0
+            && fg_tid != cur_tid
+            && AttachThreadInput(cur_tid, fg_tid, true).as_bool();
+        if !target_hung {
+            let _ = BringWindowToTop(hwnd);
+        }
         let _ = SetForegroundWindow(hwnd);
         if attached {
             let _ = AttachThreadInput(cur_tid, fg_tid, false);

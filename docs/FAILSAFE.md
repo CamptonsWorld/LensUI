@@ -384,13 +384,15 @@ put back; No keeps waiting. When Lens answers again the marker goes, the questio
 hides the taskbar again as usual.
 
 **Next sign-in.** If the session ends or the PC loses power with Lens and its guardian gone,
-Explorer starts with the taskbar still in auto-hide. While a release build has the taskbar hidden
-it keeps a per-user RunOnce entry, `HKCU\Software\Microsoft\Windows\CurrentVersion\RunOnce`
-`LensUIRestore` = `"lens-ui.exe" --restore-windows` (change registry row `crash-guardian`). A
+Explorer starts with the taskbar still in auto-hide. While Lens has the taskbar hidden it keeps
+a per-user RunOnce entry, `HKCU\Software\Microsoft\Windows\CurrentVersion\RunOnce`
+`LensUIRestore` = `"<guardian copy of the exe>" --restore-windows` (change registry row
+`crash-guardian`). The copy is in `%LOCALAPPDATA%\LensUI\guardian`, so the entry still works when
+the folder Lens was started from is gone; without a copy it points at the exe Lens runs from. A
 clean Quit removes it; otherwise Windows runs it once at the next sign-in, and it puts back what
 any journal of a Lens that is gone lists and shows the taskbar unless a running Lens has it hidden.
-Every Lens start does the same sweep before it hides anything. Development builds skip the entry
-(they would open a console at sign-in). Nothing here touches Shell, Winlogon, ProfileList or any
+Every Lens start does the same sweep before it hides anything. Development builds keep the entry
+too. Nothing here touches Shell, Winlogon, ProfileList or any
 sign-in setting.
 
 **Updates.** The instant-swap update (`source_update::restart_into_build`) marks the journal
