@@ -25,6 +25,9 @@ import { domOrder, pickHow } from "./tabSelect";
 import { volumeMark } from "./tabTools";
 import { canJoin, keepPairsTogether, members, moveAfter, paneRows, rowZone, tilePlace, tileStep, type PaneRow } from "./split";
 
+/** A tab's own hue for its row (from its site icon), as the --lb-tab-hue custom property. */
+const tabHue = (t: Tab) => ({ "--lb-tab-hue": avatar(t.url, t.title).hue }) as React.CSSProperties;
+
 export interface ChatRef {
   id: string;
   title: string;
@@ -290,7 +293,7 @@ function TabRow({ t, active, p, nested }: { t: Tab; active: boolean; p: RowProps
       data-picked={picked || undefined}
       tabIndex={0}
       draggable
-      style={{ "--lb-tab-hue": avatar(t.url, t.title).hue } as React.CSSProperties}
+      style={tabHue(t)}
       className={`lb-tab${active ? " is-active" : ""}${picked ? " is-picked" : ""}${t.badge === "approve" ? " is-approve" : ""}${sleeping ? " is-sleeping" : ""}${nested ? " is-nested" : ""}${t.audible && !t.muted ? " is-audible" : ""}`}
       onClick={(e) => {
         const how = pickHow(e);
@@ -372,9 +375,8 @@ function SplitRow({ tabs, p, nested }: { tabs: Tab[]; p: RowProps; nested?: bool
         tabIndex={0}
         draggable
         data-weight="light"
-        style={{ "--lb-tab-hue": avatar(t.url, t.title).hue } as React.CSSProperties}
+        style={tabHue(t)}
         className={`lb-tab lb-pair-half${active ? " is-active" : ""}${t.life === "sleeping" && !active ? " is-sleeping" : ""}`}
-        title={label}
         onClick={() => p.onActivate(t.id)}
         onAuxClick={(e) => e.button === 1 && p.onClose(t.id)}
         onKeyDown={(e) => {
@@ -414,7 +416,7 @@ function SplitRow({ tabs, p, nested }: { tabs: Tab[]; p: RowProps; nested?: bool
           data-weight="medium"
           className="lb-icon-btn sm lb-pair-act"
           aria-label={n === 2 ? `Separate ${names}` : `Take ${tabLabel(out)} out of side by side`}
-          title="Separate"
+          data-tip="Separate"
           onClick={(e) => { e.stopPropagation(); p.arm(); p.onUnpair!(out.id); }}
         >
           <Unlink2 size={12} />

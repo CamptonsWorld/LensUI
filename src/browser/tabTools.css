@@ -169,7 +169,6 @@
   content: ""; position: absolute; top: 2px; bottom: 2px; width: calc(50% - 3px); border-radius: 7px;
   background: color-mix(in srgb, var(--lens-accent-ui) 14%, transparent);
   border: 1px dashed var(--lens-accent-ui); box-sizing: border-box; pointer-events: none;
-  transition: left var(--lens-dur-fast) var(--lens-ease-out);
 }
 .lb-side [data-drop="pair"][data-side="left"]::after { left: 2px; }
 .lb-side [data-drop="pair"][data-side="right"]::after { left: calc(50% + 1px); }
