@@ -54,7 +54,7 @@ A missing gallery is skipped, and the clip recorded earlier stays in `clips.json
 
 Every new reel follows [GIF_STANDARD.md](GIF_STANDARD.md).
 
-[`tools/media/showcase.mjs`](../../tools/media/showcase.mjs) draws the README hero, the site's "As it ships" reel and two tours from main, in Lens's default look (Obsidian, the Matte Dock):
+[`tools/media/showcase.mjs`](../../tools/media/showcase.mjs) draws the README hero, its stills and two tours from main, in Lens's default look (Obsidian, the Matte Dock):
 
 - `showcase/*.webp`: the default desk, Settings › Dock & Bar and Appearance, and Lens Browser views.
 - `dock-tour.*`: a real hover sweep, the quick looks, every Dock style, finish and rim, then the finer settings. The lists are read from source, so a new style, finish or rim joins on the next run.

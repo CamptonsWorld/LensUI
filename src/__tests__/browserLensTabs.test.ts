@@ -67,13 +67,20 @@ describe("chat list groups", () => {
 
 describe("brain", () => {
   const prov = (over: object) => ({ id: "ollama", kind: "local", label: "Ollama", available: true, model: "m", is_local: true, needs_key: false, has_key: false, ...over });
-  const st = (active: string, providers: object[]) => ({ active, privacy: "local_only", providers }) as never;
+  const st = (active: string, providers: object[], privacy = "local_only") => ({ active, privacy, providers }) as never;
   test("unknown until the status arrives", () => expect(brainOf(null, "", {})).toEqual({ ready: false, why: "unknown" }));
   test("Lens Magic off asks for an AI", () => expect(brainOf(st("off", [prov({})]), "", {}).ready).toBe(false));
   test("Offline commands can't answer", () => expect(brainOf(st("script", [prov({ id: "script", kind: "script" })]), "", {})).toMatchObject({ ready: false, why: "offline-only" }));
   test("a local model is ready", () => expect(brainOf(st("ollama", [prov({})]), "", {})).toMatchObject({ ready: true, local: true }));
   test("the browser's own pick needs its key", () => {
     expect(brainOf(st("ollama", [prov({})]), "gemini", {})).toMatchObject({ ready: false, why: "needs-key" });
-    expect(brainOf(st("ollama", [prov({})]), "gemini", { gemini: true })).toMatchObject({ ready: true, name: "Gemini" });
+    expect(brainOf(st("ollama", [prov({})], "ask_each_time"), "gemini", { gemini: true })).toMatchObject({ ready: true, name: "Gemini" });
+  });
+  test("a setting in the way is not ready: the first ask would be refused", () => {
+    // Lens Magic off: every ask is refused, even with a key.
+    expect(brainOf(st("off", [prov({})], "allow_cloud"), "claude", { claude: true })).toMatchObject({ ready: false, why: "magic-off", engine: "claude" });
+    // Local only blocks a cloud AI but never the model on this PC.
+    expect(brainOf(st("ollama", [prov({})]), "groq", { groq: true })).toMatchObject({ ready: false, why: "local-only", engine: "groq" });
+    expect(brainOf(st("ollama", [prov({})]), "local", {})).toMatchObject({ ready: true, local: true });
   });
 });

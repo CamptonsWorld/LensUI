@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   BookmarkPlus, BookOpen, Copy, Download, CornerDownRight, FolderPlus, Globe, Hand, Keyboard, Layers, MousePointerClick, MoveVertical,
-  ListChecks, RotateCw, Rows3, Search, ShieldAlert, Sparkles,
+  Check, ListChecks, Loader2, RotateCw, Rows3, Search, ShieldAlert, Sparkles, X,
 } from "lucide-react";
 import { LensLogo } from "./LensLogo";
 import { toast } from "../ui/toastBus";
 import { useAiRequest } from "../ai/client";
+import type { AiToolStep } from "../ai/contract";
+import { ProposalApproval } from "../approval/LocalApproval";
 import { MarkdownLite } from "../ai/MarkdownLite";
 import { engineRequest } from "./hookups";
 import { shelfAdd } from "../shelf/contract";
@@ -79,9 +81,17 @@ const NOTE = "lens-note";
 
 const TIMELINE = new Set(["group", "say", "action", "blocked", "flag"]);
 
+/** One line for a step Lens took on this PC: "Opened Spotify", or what stopped it. */
+function stepLine(st: AiToolStep): string {
+  if (st.state === "failed") return st.message ? `${st.summary}: ${st.message}` : `${st.summary} didn't work`;
+  return st.summary;
+}
+
 /** Ask / agent panel with the run timeline. A goal runs as an agent (gated page actions); a quick
  * ask from the Lens right-click menu just answers about the selection or page. */
-export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, floatOk, onItems, engine, tabs = [], folders = [], onApplyTabPlan, attach, onAttached }: {
+export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, floatOk, onItems, engine, tabs = [], folders = [], onApplyTabPlan, attach, onAttached, onTask }: {
+  /** A task on the page starts: the page comes to the front so you can watch Lens work. */
+  onTask?(): void;
   /** A file picked from the chat page's Files list, for the next ask. */
   attach?: { seq: number; name: string; text: string } | null;
   /** Files read for an ask (the chat page lists them, on this PC). */
@@ -245,7 +255,8 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
     }
     if (ai.status !== "done") return;
     if (mode.current === "quick") {
-      push({ kind: "answer", key: key(), text: ai.text, at: Date.now() });
+      for (const st of ai.steps) push({ kind: "action", key: key(), text: stepLine(st), ok: st.state === "ok", at: Date.now() });
+      if (ai.text.trim() || !ai.steps.length) push({ kind: "answer", key: key(), text: ai.text, at: Date.now() });
       setRunning(false);
       return;
     }
@@ -289,6 +300,7 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
     setActions(0);
     setRunning(true);
     push({ kind: "user", key: key(), text: t, at: Date.now() });
+    onTask?.();
     void runTurn();
   };
 
@@ -341,7 +353,9 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
     await ai.ask({
       prompt: answerPrompt({ ask, history: before, notes: notesPreamble(notesRef.current), tabs: tabRefs.length + files.length }),
       context: { url, page_text: pageText || undefined },
-      allow_tools: false,
+      // Lens's actions on this PC (apps, windows, sound, settings…) under Lens Magic's own rules:
+      // anything that changes more waits for your OK, and steps planned after reading a page wait too.
+      allow_tools: true,
       ...engineRequest(engineRef.current),
     });
   };
@@ -650,7 +664,22 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
 
         <SafetyFlagBanners sources={["browser"]} />
 
-        {running && ai.status === "running" && ai.text && mode.current === "quick" ? <div className="lb-msg lb-msg-answer"><div className="lb-answer-text"><MarkdownLite text={ai.text} /></div></div> : null}
+        {running && mode.current === "quick" && ai.steps.length ? (
+          <div className="lb-pc-steps" role="group" aria-label="What Lens is doing on this PC">
+            {ai.steps.map((st) =>
+              st.state === "awaiting" ? (
+                <ProposalApproval key={st.call_id} proposal={st} onDecide={(ok) => ai.confirm(st.call_id, ok)} />
+              ) : (
+                <div key={st.call_id} className={`lb-pc-step is-${st.state}`} role="status">
+                  {st.state === "running" ? <Loader2 size={13} className="lb-spin" /> : st.state === "ok" ? <Check size={13} /> : <X size={13} />}
+                  <span>{stepLine(st)}</span>
+                </div>
+              ),
+            )}
+          </div>
+        ) : null}
+
+        {running && (ai.status === "running" || ai.status === "waiting") && ai.text && mode.current === "quick" ? <div className="lb-msg lb-msg-answer"><div className="lb-answer-text"><MarkdownLite text={ai.text} /></div></div> : null}
 
         {plan ? (
           <div className="lb-ask-plan" role="group" aria-label="Folders Lens suggests">

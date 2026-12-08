@@ -302,9 +302,9 @@ fn split_repair_drops_dangling_pairs_and_rects_fill_the_area() {
     let mut s = state();
     let a = s.open_tab("https://a.test", None, None, 10).unwrap();
     let b = s.open_tab("https://b.test", None, None, 20).unwrap();
-    s.splits.push(Split { left: a.clone(), right: "gone".into(), ratio: 0.5 });
-    s.splits.push(Split { left: a.clone(), right: b.clone(), ratio: 9.0 });
-    s.splits.push(Split { left: b.clone(), right: a.clone(), ratio: 0.5 });
+    s.splits.push(Split { left: a.clone(), right: "gone".into(), ratio: 0.5, more: vec![] });
+    s.splits.push(Split { left: a.clone(), right: b.clone(), ratio: 9.0, more: vec![] });
+    s.splits.push(Split { left: b.clone(), right: a.clone(), ratio: 0.5, more: vec![] });
     s.repair_splits();
     assert_eq!(s.splits.len(), 1);
     assert_eq!(s.splits[0].ratio, SPLIT_MAX);
@@ -683,6 +683,7 @@ fn layout_and_new_tab_default_to_todays_look_and_clean_odd_values() {
     s.settings.appearance.layout.lights = "middle".into();
     s.settings.appearance.layout.badge = "hat".into();
     s.settings.appearance.layout.badge_label = "shoe".into();
+    s.settings.appearance.layout.pins = "attic".into();
     s.settings.appearance.newtab.order = vec!["clock".into(), "clock".into(), "nope".into(), "used".into()];
     s.settings.appearance.newtab.tiles = 99;
     s.settings.appearance.newtab.note_tint = "neon".into();
@@ -693,6 +694,7 @@ fn layout_and_new_tab_default_to_todays_look_and_clean_odd_values() {
     assert_eq!(a.layout.lights, "end");
     assert_eq!(a.layout.badge, "you");
     assert_eq!(a.layout.badge_label, "space");
+    assert_eq!(a.layout.pins, "row");
     assert!(!a.layout.show_foot, "the foot keys live in the You menu by default");
     assert_eq!(a.newtab.order, vec!["clock".to_string(), "used".to_string()]);
     assert_eq!(a.newtab.tiles, 16);
@@ -816,4 +818,94 @@ fn bookmark_tabs_skips_pages_already_bookmarked() {
     s.add_bookmark("https://a.test/", "A", None, 1);
     assert_eq!(s.bookmark_tabs(&[a, b], 3), 1);
     assert_eq!(s.bookmarks.last().unwrap().title, "My B");
+}
+
+// ---- Pinned tabs come back every time (2026-12-06, Campton) ----
+
+#[test]
+fn closing_a_pinned_tab_puts_it_away_on_its_own_page() {
+    let mut s = state();
+    let a = s.open_tab("https://mail.test/inbox", None, None, 1).unwrap();
+    let b = s.open_tab("https://b.test", None, None, 2).unwrap();
+    s.tab_mut(&a).unwrap().title = "Inbox".into();
+    s.set_pinned(&a, true).unwrap();
+    assert_eq!(s.tab(&a).unwrap().pin_url.as_deref(), Some("https://mail.test/inbox"));
+    // Browse away inside the pinned tab, then close it.
+    s.tab_mut(&a).unwrap().url = "https://mail.test/thread/9".into();
+    s.tab_mut(&a).unwrap().title = "A thread".into();
+    s.active_tab = Some(a.clone());
+    s.tab_mut(&b).unwrap().last_active_ms = 5;
+    let now = s.close_tab(&a);
+    let t = s.tab(&a).expect("a pinned tab stays");
+    assert!(t.pinned);
+    assert_eq!(t.life, TabLife::Sleeping);
+    assert_eq!(t.url, "https://mail.test/inbox");
+    assert_eq!(t.title, "Inbox");
+    assert_eq!(now.as_deref(), Some(b.as_str()), "the open tab moves on");
+    assert!(s.closed.is_empty(), "a put-away pin is not a closed tab");
+    // Unpinned, it closes like any tab.
+    s.set_pinned(&a, false).unwrap();
+    assert_eq!(s.tab(&a).unwrap().pin_url, None);
+    s.close_tab(&a);
+    assert!(s.tab(&a).is_none());
+}
+
+#[test]
+fn pins_saved_before_pin_pages_get_the_page_they_are_on() {
+    let mut s = state();
+    let a = s.open_tab("https://a.test/", None, None, 1).unwrap();
+    s.tab_mut(&a).unwrap().pinned = true;
+    let b = s.open_tab("https://b.test/", None, None, 2).unwrap();
+    s.tab_mut(&b).unwrap().pin_url = Some("https://stale.test/".into());
+    s.repair();
+    assert_eq!(s.tab(&a).unwrap().pin_url.as_deref(), Some("https://a.test/"));
+    assert_eq!(s.tab(&b).unwrap().pin_url, None, "an unpinned tab keeps no pin page");
+    let json = r#"{"id":"t1","spaceId":"s1","url":"https://a.test","title":"A","pinned":true}"#;
+    let t: Tab = serde_json::from_str(json).unwrap();
+    assert_eq!(t.pin_url, None);
+}
+
+// ---- Up to four tabs on one page (2026-12-06, Campton) ----
+
+#[test]
+fn a_split_takes_up_to_four_tabs_and_lays_them_out_without_overlap() {
+    let mut s = state();
+    let ids: Vec<String> = (0..5).map(|i| s.open_tab(&format!("https://{i}.test"), None, None, i as u64 + 1).unwrap()).collect();
+    s.split_with(&ids[0], &ids[1]).unwrap();
+    s.split_add(&ids[0], &ids[2]).unwrap();
+    s.split_add(&ids[1], &ids[3]).unwrap();
+    assert_eq!(s.split_of(&ids[3]).unwrap().members().len(), 4);
+    assert!(s.split_add(&ids[0], &ids[4]).is_err(), "four is the most");
+    assert_eq!(s.split_mates(&ids[0]).len(), 3);
+    // Three tiles: one on the left, two stacked on the right; four: a grid. None overlap.
+    for n in [2usize, 3, 4] {
+        let t = super::model::split_tiles(0.0, 0.0, 1000.0, 600.0, 0.5, n);
+        assert_eq!(t.len(), n);
+        for (i, a) in t.iter().enumerate() {
+            for b in t.iter().skip(i + 1) {
+                let apart = a.0 + a.2 <= b.0 || b.0 + b.2 <= a.0 || a.1 + a.3 <= b.1 || b.1 + b.3 <= a.1;
+                assert!(apart, "{n} tiles overlap: {a:?} {b:?}");
+            }
+        }
+    }
+    // Closing one tab keeps the rest together; down to one, the split goes.
+    s.close_tab(&ids[2]);
+    assert_eq!(s.split_of(&ids[0]).unwrap().members().len(), 3);
+    s.leave_split(&ids[3]);
+    s.leave_split(&ids[1]);
+    assert!(s.split_of(&ids[0]).is_none());
+}
+
+#[test]
+fn repair_drops_split_extras_that_are_gone_repeated_or_too_many() {
+    let mut s = state();
+    let a = s.open_tab("https://a.test", None, None, 1).unwrap();
+    let b = s.open_tab("https://b.test", None, None, 2).unwrap();
+    let c = s.open_tab("https://c.test", None, None, 3).unwrap();
+    let d = s.open_tab("https://d.test", None, None, 4).unwrap();
+    s.splits.push(Split { left: a.clone(), right: b.clone(), ratio: 0.5, more: vec![a.clone(), "gone".into(), c.clone(), c.clone(), d.clone(), d.clone()] });
+    s.repair_splits();
+    assert_eq!(s.splits[0].more, vec![c, d]);
+    let old: Split = serde_json::from_str(r#"{"left":"x","right":"y"}"#).unwrap();
+    assert!(old.more.is_empty());
 }
