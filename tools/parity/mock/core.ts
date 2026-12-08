@@ -903,6 +903,7 @@ if (params.get("help") === "1") {
       const text = `### ${head}\n\n${r.whatHappened || "_(not filled in)_"}\n\n${r.includeSystem ? "### System\n\n```\nLens 0.6.0\nWindows 11 26100\nWebView2 131.0\n```\n\n" : ""}_Sent from Lens › Help & Feedback._`;
       return { title: (r.whatHappened || head).split("\n")[0], text, issueUrl: "https://github.com/CamptonsWorld/LensUI/issues/new?labels=bug", needsPaste: false };
     },
+    bug_report_send: () => "LR-12",
     troubleshoot_export_logs: () => ({ path: "C:\\Users\\<user>\\Downloads\\Lens logs 2026-12-03.zip", files: ["README.txt", "system.txt", "session-log.txt", "lens.log", "settings.txt"] }),
   });
 }

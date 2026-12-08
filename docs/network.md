@@ -43,6 +43,7 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 | `platform.twitter.com` | X timeline embed (Dashboard X lane) | Only after you OK the X lane (Magic Dashboard, off by default) |
 | `proof.ovh.net` | Network speed test | Only when you run a speed test and pick this server |
 | `raw.githubusercontent.com` | Lens Apps screenshots and icons | When you open Lens Apps |
+| `report.lensdesktop.com` | Help & Feedback › Send: your report goes privately to Campton (no account) | Only when you press Send; sends exactly the report you previewed and the reply address you typed, if any |
 | `search.brave.com` | Search engine choice in Lens Browser; its search suggestions when turned on | Opened when you search with it chosen. Lens contacts it only with Search suggestions as you type turned on (off by default); what you type in the address bar is sent |
 | `speed.cloudflare.com` | Network speed test | Only when you run a speed test and pick this server |
 | `suggestqueries.google.com` | Search suggestions from your search engine (Lens Browser address bar) | Only with Search suggestions as you type turned on in Lens Browser settings (off by default), and only for the engine you picked; what you type in the address bar is sent |

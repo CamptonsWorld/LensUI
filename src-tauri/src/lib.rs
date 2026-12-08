@@ -1004,6 +1004,7 @@ pub fn run() {
             commands::release::restart_lens_cmd,
             commands::release::bug_report_preview,
             commands::release::bug_report_open_issue,
+            commands::release::bug_report_send,
             commands::release::bug_report_save,
             commands::release::troubleshoot_export_logs,
             commands::release::troubleshoot_open_logs_folder,

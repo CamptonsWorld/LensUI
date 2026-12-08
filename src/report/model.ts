@@ -28,7 +28,7 @@ export const KINDS: { id: ReportKind; label: string; ask: string; placeholder: s
     id: "problem",
     label: "Something's wrong",
     ask: "What happened?",
-    placeholder: "The Dock stayed open after I closed Settings…",
+    placeholder: "What happened, and what were you doing? For example: the Dock stayed open after I closed Settings.",
     intro: "Tell us what went wrong.",
     send: "Write a few words about what happened to send the report.",
   },
@@ -36,7 +36,7 @@ export const KINDS: { id: ReportKind; label: string; ask: string; placeholder: s
     id: "idea",
     label: "An idea",
     ask: "What would make Lens better for you?",
-    placeholder: "I'd love the Shelf to remember things after a restart…",
+    placeholder: "What would make Lens better for you? For example: I'd love the Shelf to remember things after a restart.",
     intro: "Ideas shape what gets built next, big or small.",
     send: "Write a few words about your idea to send it.",
   },
@@ -49,6 +49,15 @@ export const KINDS: { id: ReportKind; label: string; ask: string; placeholder: s
     send: "Write a few words to send your feedback.",
   },
 ];
+
+/** The one switch the sheet shows: the parts that help fix a problem. The rest stay under "See exactly what's sent". */
+export const DETAILS = {
+  label: "Include details that help fix it",
+  desc: "Lens and Windows versions, the recent log and the latest crash, with names and keys removed.",
+};
+const DETAIL_KEYS = ["includeSystem", "includeLog", "includeCrash"] as const;
+export const detailsOn = (r: ReportRequest) => DETAIL_KEYS.every((k) => r[k]);
+export const withDetails = (r: ReportRequest, on: boolean): ReportRequest => ({ ...r, includeSystem: on, includeLog: on, includeCrash: on });
 
 export const kindOf = (id: string | undefined) => KINDS.find((k) => k.id === id) ?? KINDS[0];
 
@@ -73,6 +82,14 @@ export function emptyRequest(kind: ReportKind = "problem"): ReportRequest {
 /** Can the report be sent yet? Needs a few words about what happened. */
 export function canSend(req: ReportRequest): boolean {
   return req.whatHappened.trim().length >= 4;
+}
+
+/** What the sheet says once a report is sent. */
+export function sentNote(id: string, contact: string): string {
+  const ref = id ? ` (${id})` : "";
+  return contact.trim()
+    ? `Sent${ref}. Thank you! Campton reads every one, and you'll hear back at ${contact.trim()}.`
+    : `Sent${ref}. Thank you! Campton reads every one.`;
 }
 
 /** What "Open on GitHub" will tell the person before their browser opens. */

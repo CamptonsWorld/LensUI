@@ -1,10 +1,12 @@
 // Settings › Help & Feedback › Report a problem or share an idea (docs/REPORTING.md). Also opened
 // from the tray menu, `/report` and `/feedback` in Command, and the card a crashed window shows.
-// Lens uploads nothing: the person opens a prefilled GitHub issue, copies the report, or saves it
-// as a file.
+// One box and one Send button: no account, no sign-in. Send goes to the report relay, which files it
+// privately for Campton (tools/report-relay). The details that help fix it are one switch; the finer
+// switches and the exact text live under "See exactly what's sent", so the person sees every word
+// before it leaves. GitHub, Copy and Save stay as quiet links for people who'd rather.
 import React, { useEffect, useRef, useState } from "react";
-import { Row, Segmented, StateNote, Toggle } from "../settings/ui/primitives";
-import { ATTACHMENTS, KINDS, canSend, emptyRequest, kindOf, openNote, type ReportKind, type ReportPreview, type ReportRequest } from "./model";
+import { Row, StateNote, Toggle } from "../settings/ui/primitives";
+import { ATTACHMENTS, DETAILS, canSend, detailsOn, emptyRequest, kindOf, openNote, sentNote, withDetails, type ReportKind, type ReportPreview, type ReportRequest } from "./model";
 import { copyText, reportApi } from "./api";
 import "./report.css";
 
@@ -14,6 +16,8 @@ export const ReportProblem: React.FC<{ initialKind?: ReportKind }> = ({ initialK
   const [preview, setPreview] = useState<ReportPreview | null>(null);
   const [loading, setLoading] = useState(false);
   const [note, setNote] = useState<{ kind: "info" | "error"; text: string } | null>(null);
+  const [contact, setContact] = useState("");
+  const [sending, setSending] = useState(false);
   const seq = useRef(0);
 
   // The preview follows the form (debounced), so it always shows exactly what will be shared.
@@ -34,17 +38,25 @@ export const ReportProblem: React.FC<{ initialKind?: ReportKind }> = ({ initialK
     setNote(null);
     setReq((r) => ({ ...r, [k]: v }));
   };
-  // Switching between a problem, an idea and feedback keeps the words and resets what's attached.
-  const pickKind = (k: ReportKind) => {
+  const ready = canSend(req) && !!preview && !loading && !sending;
+
+  const send = () => {
+    setSending(true);
     setNote(null);
-    setReq((r) => ({ ...emptyRequest(k), whatHappened: r.whatHappened, steps: k === "problem" ? r.steps : "" }));
+    reportApi
+      .send(req, contact)
+      .then((id) => {
+        setNote({ kind: "info", text: sentNote(id, contact) });
+        setReq(emptyRequest(kind.id));
+      })
+      .catch((e) => setNote({ kind: "error", text: String(e) }))
+      .finally(() => setSending(false));
   };
-  const ready = canSend(req) && !!preview && !loading;
 
   const openGithub = async () => {
     if (!preview) return;
     if (preview.needsPaste && !(await copyText(preview.text))) {
-      setNote({ kind: "error", text: "Couldn't copy the report. Use Save to file and attach it to the issue instead." });
+      setNote({ kind: "error", text: "Couldn't copy the report. Use Save instead and attach the file to the issue." });
       return;
     }
     reportApi
@@ -52,87 +64,64 @@ export const ReportProblem: React.FC<{ initialKind?: ReportKind }> = ({ initialK
       .then(() => setNote({ kind: "info", text: openNote(preview) }))
       .catch((e) => setNote({ kind: "error", text: String(e) }));
   };
+  const copy = () =>
+    preview && void copyText(preview.text).then((ok) => setNote(ok ? { kind: "info", text: "Report copied." } : { kind: "error", text: "Couldn't copy the report." }));
+  const save = () =>
+    preview &&
+    reportApi
+      .save(preview.text)
+      .then((where) => setNote({ kind: "info", text: `Saved to ${where}` }))
+      .catch((e) => setNote({ kind: "error", text: `Couldn't save: ${String(e)}` }));
 
   return (
     <div className="rp-sheet">
-      <div className="rp-kind">
-        <Segmented value={kind.id} label="What would you like to send?" options={KINDS.map((k) => ({ id: k.id, label: k.label }))} onChange={pickKind} />
-      </div>
-      <p className="cc-desc">
-        {kind.intro} You see the whole message before anything leaves this PC, and Lens never uploads it for you: you open it as a GitHub
-        issue, copy it, or save it.
-      </p>
-      <label className="rp-field">
-        <span className="sh-row-label">{kind.ask}</span>
-        <textarea
-          className="cc-input rp-text"
-          rows={3}
-          value={req.whatHappened}
-          placeholder={kind.placeholder}
-          onChange={(e) => set("whatHappened", e.target.value)}
-        />
-      </label>
-      {kind.id === "problem" && (
-      <label className="rp-field">
-        <span className="sh-row-label">Steps to make it happen again (optional)</span>
-        <textarea
-          className="cc-input rp-text"
-          rows={2}
-          value={req.steps}
-          placeholder={"1. Open Settings\n2. Drag it to the left"}
-          onChange={(e) => set("steps", e.target.value)}
-        />
-      </label>
-      )}
+      <textarea
+        className="cc-input rp-text"
+        rows={4}
+        aria-label={kind.ask}
+        value={req.whatHappened}
+        placeholder={kind.placeholder}
+        onChange={(e) => set("whatHappened", e.target.value)}
+      />
 
-      <div className="rp-attach" role="group" aria-label="What to attach">
-        {ATTACHMENTS.map((a) => (
-          <Row key={a.key} label={a.label} desc={a.desc}>
-            <Toggle label={a.label} checked={req[a.key]} onChange={(v) => set(a.key, v)} />
-          </Row>
-        ))}
-      </div>
+      <input
+        className="cc-input rp-contact"
+        type="email"
+        aria-label="Your email, if you'd like a reply"
+        placeholder="Your email, if you'd like a reply (optional)"
+        value={contact}
+        onChange={(e) => { setNote(null); setContact(e.target.value); }}
+      />
+
+      <Row label={DETAILS.label} desc={DETAILS.desc}>
+        <Toggle label={DETAILS.label} checked={detailsOn(req)} onChange={(v) => { setNote(null); setReq((r) => withDetails(r, v)); }} />
+      </Row>
 
       <details className="rp-preview">
-        <summary className="cc-desc">{loading ? "Updating the preview…" : "Preview exactly what will be shared"}</summary>
+        <summary className="cc-desc">{loading ? "Updating…" : "See exactly what's sent"}</summary>
+        <div className="rp-attach" role="group" aria-label="What to attach">
+          {ATTACHMENTS.map((a) => (
+            <Row key={a.key} label={a.label} desc={a.desc}>
+              <Toggle label={a.label} checked={req[a.key]} onChange={(v) => set(a.key, v)} />
+            </Row>
+          ))}
+        </div>
         <pre className="cc-input rp-pre" aria-live="polite">
           {preview?.text ?? ""}
         </pre>
       </details>
 
       <div className="rp-actions">
-        <button type="button" className="cc-btn" disabled={!ready} onClick={() => void openGithub()}>
-          Open on GitHub
+        <button type="button" className="cc-btn" disabled={!ready} onClick={send}>
+          {sending ? "Sending…" : "Send"}
         </button>
-        <button
-          type="button"
-          className="cc-btn-ghost"
-          disabled={!ready}
-          onClick={() =>
-            preview &&
-            void copyText(preview.text).then((ok) =>
-              setNote(ok ? { kind: "info", text: "Report copied." } : { kind: "error", text: "Couldn't copy the report." }),
-            )
-          }
-        >
-          Copy report
-        </button>
-        <button
-          type="button"
-          className="cc-btn-ghost"
-          disabled={!ready}
-          onClick={() =>
-            preview &&
-            reportApi
-              .save(preview.text)
-              .then((where) => setNote({ kind: "info", text: `Saved to ${where}` }))
-              .catch((e) => setNote({ kind: "error", text: `Couldn't save: ${String(e)}` }))
-          }
-        >
-          Save to file
-        </button>
+        <span className="rp-more">
+          <button type="button" className="rp-link" disabled={!ready} onClick={() => void openGithub()}>Open on GitHub</button>
+          <button type="button" className="rp-link" disabled={!ready} onClick={copy}>Copy</button>
+          <button type="button" className="rp-link" disabled={!ready} onClick={save}>Save</button>
+        </span>
       </div>
-      {!canSend(req) && <div className="cc-desc rp-hint">{kind.send}</div>}
+      <div className="cc-desc rp-hint">No account needed. It goes privately to Campton, who makes Lens.</div>
       {note && <StateNote kind={note.kind}>{note.text}</StateNote>}
     </div>
   );

@@ -24,9 +24,11 @@ Windows back, and the uninstaller can delete that folder.
   only, with no relay server and no account. Messages between the phone and the PC are encrypted
   with a key from the pairing QR code. Paired phones are kept in `%APPDATA%\LensUI`, encrypted for
   your Windows account.
-- **Crash reports and Report a problem:** written on your PC. Lens never uploads them; Report a
-  problem shows you exactly what would be shared (with user names, e-mail addresses and keys
-  removed) and then lets *you* open a GitHub issue, copy it or save it.
+- **Crash reports and Report a problem:** written on your PC. Lens sends a report only when you
+  press Send in Report a problem, and shows you exactly what goes first (with user names, e-mail
+  addresses and keys removed). Send needs no account: it goes through `report.lensdesktop.com` to a
+  private issue only Campton can read, with the reply address you typed, if any.
+  The relay keeps no copy. You can open a GitHub issue, copy the report or save it instead.
 - **Connections from AI apps** (Claude Desktop, Claude Code and other MCP clients) talk to Lens on
   your PC. What they may do is set in Settings › Lens Magic, and changes ask first unless you
   chose otherwise.

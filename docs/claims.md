@@ -26,7 +26,7 @@ The **Claim** column holds a fragment of the sentence, exactly as written; the l
 | `receive nothing from your copy of Lens` | PRIVACY | Same as above: no host in the inventory belongs to the makers except GitHub for updates and downloads. |
 | `nothing is sent to its makers` | PRIVACY | Same as above. |
 | `Nothing changes until you press **Finish**` | README | **test** `setupFlow.test.ts` ("Skip and Finish": Finish writes only the picked keys). |
-| `Lens never uploads them` | PRIVACY | Code: `src-tauri/src/report.rs` only builds a GitHub new-issue link that you open yourself (`is_issue_url` test); no upload host in the inventory. |
+| `The relay keeps no copy` | PRIVACY | Code: `tools/report-relay/worker.mjs` forwards the checked report to the private inbox repo and stores nothing (no KV, no logging of the text; `reportRelay.test.ts`). Lens contacts it only from `bug_report_send`, which runs only when Send is pressed. |
 | `nothing leaves your PC` | PRIVACY | Code: local providers talk to 127.0.0.1 (`src-tauri/src/ai/providers/local.rs`, tested `is_local`). |
 | `Nothing beyond the request` | PRIVACY | Code: blocklists and pinned downloads are plain GET requests (`browser/blocklist`, `media/setup.rs`). |
 | `Nothing beyond the download` | PRIVACY | Code: the speed test downloads a file from the server you pick (`coreapps` speed test). |
