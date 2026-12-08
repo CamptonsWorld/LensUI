@@ -3,6 +3,7 @@ import { FlyoutClose } from "../ui/FlyoutClose";
 import { invoke } from "@tauri-apps/api/core";
 import { hideSurface, logFail } from "../failsafe/calls";
 import { failText } from "../ui/oops";
+import { confirmStep, isRepeatClick } from "../ui/powerArm";
 import { listen } from "@tauri-apps/api/event";
 import { ackKeyhook, type KeyhookMessage } from "../shell/keyhookResponder";
 import {
@@ -121,6 +122,7 @@ export const LauncherSurface: React.FC = () => {
   const inputRef = useRef<HTMLInputElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const armTimer = useRef<number | null>(null);
+  const armedAt = useRef(0);
   const resultsRef = useRef<HTMLDivElement>(null);
   const windows = useRunningWindows(1500);
 
@@ -249,14 +251,17 @@ export const LauncherSurface: React.FC = () => {
     setMenu({ x, y, name, path });
   };
 
-  const runPower = (action: PowerAction) => {
+  const runPower = (action: PowerAction, e?: { detail?: number }) => {
     if (armed !== action) {
-      // First click arms, second click within 4 s commits.
+      // First click arms, a second deliberate click within 4 s commits.
       setArmed(action);
+      armedAt.current = performance.now();
       if (armTimer.current !== null) window.clearTimeout(armTimer.current);
       armTimer.current = window.setTimeout(() => setArmed(null), 4000);
       return;
     }
+    // A double-click, or a second click before the question can be read, never confirms.
+    if (isRepeatClick(e) || confirmStep(action, armed, armedAt.current, performance.now()) === "wait") return;
     setArmed(null);
     invoke("power_action_cmd", { action })
       .then(() => hide())
@@ -536,7 +541,7 @@ export const LauncherSurface: React.FC = () => {
                 aria-label={p.label}
                 onClick={(e) => {
                   e.stopPropagation();
-                  runPower(p.id);
+                  runPower(p.id, e);
                 }}
               >
                 {p.icon}
