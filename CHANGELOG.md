@@ -61,6 +61,7 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **About Lens** shows the version and a line from Campton, who makes Lens, with a link to campton.live. The website's home page now ends with the same line and link, and every page's footer has Report a bug and Suggest an idea links.
 
 ### Fixed
+- No more old-style Windows frame, title bar strip or coloured outline around the Dock, the Top Bar or any Lens window. One guard now covers every Lens window, on every screen and scaling, instead of a fix for each window. Not yet checked on a real PC.
 - Lens Browser no longer leaves an empty window when its page fails to start, and wallpapers on other screens never show an old-style frame.
 - The Dashboard fills the whole screen on a display with different scaling.
 - The desktop row stays smooth on a big desktop and lets go of pinned files you've deleted.
