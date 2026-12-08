@@ -574,6 +574,10 @@ const SCENARIOS = [
     id: "caption-overlay",
     title: "Lens's window dots sit exactly over a real window's caption buttons through move, maximise, restore and snap",
     async run(s) {
+      // Lens leaves other apps' windows alone until setup is finished or skipped
+      // (docs/SAFETY_STANDARDS.md S4), so mark it done first.
+      await updateConfig(surfaces(s).dock, (c) => { c.onboardingCompleted = true; });
+      await sleep(800);
       const np = spawn("notepad.exe", [], { stdio: "ignore", detached: true });
       try {
         await sleep(2500);

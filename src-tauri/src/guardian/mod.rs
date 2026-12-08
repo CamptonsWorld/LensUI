@@ -295,10 +295,13 @@ mod keeper {
 
     /// Starts the guardian and starts it again if it is killed, until Lens exits.
     pub(super) fn run(pid: u32, created: u64) {
-        let exe = guardian_exe();
+        let copy = guardian_exe();
         let mut launches = 0u32;
         while !live::stopping() && launches < MAX_LAUNCHES {
             launches += 1;
+            // Antivirus can block a fresh copy of an unsigned exe: after two failed starts, run
+            // the guardian from the Lens exe itself.
+            let exe = if launches > 2 { std::env::current_exe().unwrap_or_else(|_| copy.clone()) } else { copy.clone() };
             let Some(gpid) = launch(&exe, pid, created) else {
                 log("could not start the guardian");
                 std::thread::sleep(std::time::Duration::from_secs(5));
@@ -306,11 +309,13 @@ mod keeper {
             };
             eprintln!("[Lens] Guardian {gpid} is watching this Lens.");
             let Some(watched) = win::Watched::open(gpid, 0) else { continue };
+            super::WATCHING.store(true, std::sync::atomic::Ordering::SeqCst);
             while !watched.ended_within(1000) {
                 if live::stopping() {
                     return;
                 }
             }
+            super::WATCHING.store(false, std::sync::atomic::Ordering::SeqCst);
             if live::stopping() {
                 return;
             }
@@ -318,8 +323,29 @@ mod keeper {
             std::thread::sleep(std::time::Duration::from_secs(2));
         }
         if launches >= MAX_LAUNCHES && !live::stopping() {
-            log("the guardian keeps ending; Lens carries on without one this run");
+            log("the guardian keeps ending; Lens carries on without one this run and gives the taskbar back");
+            // Nothing would restore the taskbar after a crash now: show it (docs/SAFETY_STANDARDS.md S4).
+            crate::win_taskbar::set_native_taskbar_hidden(false);
         }
+    }
+}
+
+/// Whether a guardian is confirmed watching this Lens. The taskbar is hidden only while it is
+/// (win_taskbar::set_native_taskbar_hidden). With `LENS_NO_GUARDIAN=1` (a deliberate developer
+/// choice) this is always true; off Windows there is no taskbar to hide.
+static WATCHING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static NO_GUARDIAN_CHOSEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn watching() -> bool {
+    use std::sync::atomic::Ordering;
+    !cfg!(windows) || WATCHING.load(Ordering::SeqCst) || NO_GUARDIAN_CHOSEN.load(Ordering::SeqCst)
+}
+
+/// Logs (once a run) that a taskbar hide waited for the guardian.
+pub fn note_hide_refused() {
+    static TOLD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if !TOLD.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        log("taskbar kept: no guardian is watching yet");
     }
 }
 
@@ -350,6 +376,7 @@ pub fn start() {
         // Sign-out, shut down and restart run none of Lens's exit paths: listen for them.
         session::watch(crate::commands::power::session_ended);
         if std::env::var(NO_GUARDIAN_ENV).map(|v| v == "1").unwrap_or(false) {
+            NO_GUARDIAN_CHOSEN.store(true, std::sync::atomic::Ordering::SeqCst);
             eprintln!("[Lens] {NO_GUARDIAN_ENV}=1: no guardian this run.");
             return;
         }

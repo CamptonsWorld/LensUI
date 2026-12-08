@@ -113,6 +113,13 @@ pub fn set_native_taskbar_hidden(hide: bool) {
     if hide && peeking() {
         return; // "Show system tray for a few seconds" is on: its own timer hides it again
     }
+    if hide && !crate::guardian::watching() {
+        // No guardian is confirmed running, so nothing could bring the taskbar back if Lens were
+        // killed or crashed: keep it (docs/SAFETY_STANDARDS.md S4). The watcher hides it once
+        // the guardian is up.
+        crate::guardian::note_hide_refused();
+        return;
+    }
     use windows::core::PCWSTR;
     use windows::Win32::Foundation::HWND;
     use windows::Win32::UI::Shell::{SHAppBarMessage, ABM_GETSTATE, ABM_SETSTATE, ABS_AUTOHIDE, APPBARDATA};

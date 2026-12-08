@@ -482,6 +482,9 @@ pub(crate) fn run_setup(
     // and while it was being built on the main thread, setup never got past it, so the load
     // guard, the caption engine, the tray and the hotkeys never started (B-31). A build that takes
     // longer than LAZY_BUILD_LIMIT is reported and the next window is built anyway.
+    // A PC with less than 12 GB of memory: only what is on screen is built now; the
+    // rest is built when first opened (docs/SAFETY_STANDARDS.md S2).
+    let build_on_first_use = initial_config.func.lazy_windows || low_memory_pc();
     let lazy: Vec<&'static str> = LAZY_LABELS
         .iter()
         .copied()
@@ -496,7 +499,7 @@ pub(crate) fn run_setup(
             if VOICE_WINDOWS.contains(&label) {
                 return crate::voice::config::VoiceConfig::load().enabled;
             }
-            !FIRST_USE_ONLY.contains(&label) && !initial_config.func.lazy_windows
+            !FIRST_USE_ONLY.contains(&label) && !build_on_first_use
         })
         .collect();
     let lazy_handle = handle.clone();
@@ -521,17 +524,8 @@ pub(crate) fn run_setup(
     {
         let styling = initial_config.clone();
         crate::app::loadguard::on_reveal(&handle, move |_| {
-            // Lens DWM Hook Engine (retroactive + active Win32 borders/titlebars/roundness/opacity)
-            apply_theme_to_system(&styling, false);
-            if styling.func.injected_hook {
-                win_dwm_engine::start_dwm_hook_engine();
-            }
-            // Native Win32 pixel-matched Green·Yellow·Red Caption Engine (Chrome, Electron, Explorer…)
-            #[cfg(windows)]
-            {
-                win_caption_engine::set_caption_engine_config(&styling.window_controls, styling.theme.border_radius);
-                win_caption_engine::start_caption_engine();
-            }
+            // On a first run this waits for setup (app::first_run, docs/SAFETY_STANDARDS.md S4).
+            crate::app::first_run::start_or_hold(&styling);
         });
     }
 
@@ -895,4 +889,13 @@ mod tests {
             assert_eq!(reap_wait(label, false), None, "{label} must not be closed by the reaper");
         }
     }
+}
+
+/// True on a PC with less than 12 GB of memory, where each hidden WebView2 page built up front
+/// (50-150 MB) costs more than it saves.
+pub(crate) fn low_memory_pc() -> bool {
+    let mut sys = sysinfo::System::new();
+    sys.refresh_memory();
+    let total = sys.total_memory();
+    total > 0 && total < 12 * 1024 * 1024 * 1024
 }

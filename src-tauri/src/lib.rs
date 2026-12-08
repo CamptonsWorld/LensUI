@@ -6,6 +6,7 @@ mod config_store;
 // How every settings file is loaded and saved so choices survive updates (docs/plans/follow-through.md).
 mod keep;
 mod report;
+mod safety;
 mod size_flyout;
 mod backdrop_migration;
 mod voice;
@@ -195,6 +196,10 @@ pub fn run() {
     }
     // The installer (`--show-taskbar`, `--remove-changes`): give Windows back, then exit.
     if let Some(code) = win_uninstall::early_exit_code() {
+        std::process::exit(code);
+    }
+    // No WebView2 runtime: a plain message with the fix, then a clean exit (app::webview_check).
+    if let Some(code) = app::webview_check::missing_runtime_exit() {
         std::process::exit(code);
     }
     // Browser native-messaging host, lens:// links, Explorer verbs and `--ask`: forward and exit.

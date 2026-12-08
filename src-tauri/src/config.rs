@@ -630,7 +630,9 @@ impl Default for LensConfig {
             },
             top_bar: TopBarConfig::default(),
             func: FuncConfig {
-                hide_native_taskbar: true,
+                // Off until the person picks "Hide the Windows taskbar" in setup or Settings
+                // (docs/SAFETY_STANDARDS.md S4).
+                hide_native_taskbar: false,
                 run_on_startup: false,
                 ask_on_startup: true,
                 palette_hotkey: "Alt+Space".into(),

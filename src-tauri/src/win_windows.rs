@@ -691,6 +691,10 @@ pub fn launch_path_advanced(path: &str, mode: &str) -> Result<(), String> {
             }
             "force_quit" => {
                 if let Some(exe) = std::path::Path::new(path).file_name().and_then(|s| s.to_str()) {
+                    // Never Explorer, Windows itself or security software (docs/SAFETY_STANDARDS.md S3).
+                    if crate::safety::is_protected_name(exe) {
+                        return Err(format!("Lens doesn't force quit {exe}: Windows needs it. Close its windows instead."));
+                    }
                     std::process::Command::new("taskkill")
                         .args(["/F", "/IM", exe])
                         .creation_flags(CREATE_NO_WINDOW)
