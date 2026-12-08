@@ -60,7 +60,8 @@
     const host = D.createElement(tag);
     host.style.cssText = hostCss;
     const root = natAttach.call(host, { mode: "closed" });
-    root.innerHTML = `<style>${CSS}</style><div class="bar" role="toolbar" aria-label="Lens"></div><div class="tip${tipBelow ? " below" : ""}" aria-hidden="true"></div>`;
+    // Built node by node (the page agent's port.fill): YouTube refuses a string given to innerHTML.
+    port.fill(root, `<style>${CSS}</style><div class="bar" role="toolbar" aria-label="Lens"></div><div class="tip${tipBelow ? " below" : ""}" aria-hidden="true"></div>`);
     const bar = root.querySelector(".bar");
     const tip = root.querySelector(".tip");
     let key = "";
@@ -92,15 +93,15 @@
         const k = buttons.map((b) => b.id).join(",");
         if (k === key) return;
         key = k;
-        bar.innerHTML = buttons.map((b) => `<button type="button" data-id="${b.id}" data-tip="${b.label}" aria-label="${b.label}">${svg(b.icon)}</button>`).join("");
+        port.fill(bar, buttons.map((b) => `<button type="button" data-id="${b.id}" data-tip="${b.label}" aria-label="${b.label}">${svg(b.icon)}</button>`).join(""));
       },
       flash(b, label) {
-        const icon = b.innerHTML;
+        const icon = [...b.childNodes];
         const was = b.dataset.tip;
-        b.innerHTML = svg("check");
+        port.fill(b, svg("check"));
         b.dataset.tip = label;
         showTip(b);
-        setTimeout(() => { b.innerHTML = icon; b.dataset.tip = was; showTip(null); }, 1400);
+        setTimeout(() => { b.replaceChildren(...icon); b.dataset.tip = was; showTip(null); }, 1400);
       },
       visible(on) { bar.classList.toggle("on", !!on); if (!on) showTip(null); },
       rects() {

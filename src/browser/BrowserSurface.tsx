@@ -84,6 +84,7 @@ import { StoreBoundary } from "./StoreBoundary";
 import { SettingsPage } from "./settings/SettingsPage";
 import { paneFor, type PaneId } from "./settings/panes";
 import { oops, quiet } from "./oops";
+import { loadedNotes, NO_DRAFT, savedNotes, typedNotes, unsavedNotes } from "./pageNotes";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { toastBus } from "../ui/toastBus";
 import { magicCapture } from "./api";
@@ -960,8 +961,23 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   useEffect(() => {
     if (!live) return;
     if (panel === "history") listArchived().then(setArch).catch(oops("load archived tabs"));
-    if (panel === "notes" && url) notesGet(url).then(setNotes).catch(oops("load your notes for this page"));
-  }, [panel, live, view, url]);
+  }, [panel, live, view]);
+  // Page notes load once per page, not on every change to the tabs: a title or a sound changing
+  // in any tab used to load the saved text again, over what was being typed. What is typed is
+  // written when the box loses focus, and here when the panel closes or the page changes (the
+  // box goes away without a blur then).
+  const notesDraft = useRef(NO_DRAFT);
+  useEffect(() => {
+    if (!live || panel !== "notes" || !url) return;
+    let on = true;
+    notesGet(url).then((text) => { if (!on) return; notesDraft.current = loadedNotes(url, text); setNotes(text); }).catch(oops("load your notes for this page"));
+    return () => {
+      on = false;
+      const left = unsavedNotes(notesDraft.current);
+      notesDraft.current = NO_DRAFT;
+      if (left) void notesSet(left.url, left.text).catch(oops("save your note"));
+    };
+  }, [panel, live, url]);
 
   // The new-tab page lists the sites used most.
   const showStart = startOpen || (!!view && !tab);
@@ -2085,8 +2101,12 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
             value={notes}
             placeholder="Write a note about this page…"
             aria-label="Page notes"
-            onChange={(e) => setNotes(e.target.value)}
-            onBlur={() => url && live && void notesSet(url, notes).catch((e) => flash(String(e)))}
+            onChange={(e) => { notesDraft.current = typedNotes(notesDraft.current, url, e.target.value); setNotes(e.target.value); }}
+            onBlur={() => {
+              if (!url || !live) return;
+              notesDraft.current = savedNotes(notesDraft.current);
+              void notesSet(url, notes).catch((e) => flash(String(e)));
+            }}
           />
         </div>
       ) : null}

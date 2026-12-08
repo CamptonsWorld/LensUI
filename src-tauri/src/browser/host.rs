@@ -452,16 +452,51 @@ fn on_frame_closed(app: &AppHandle) {
     r.history_dirty = false;
     drop(r);
     for id in &closed {
-        super::freeze::gone(id);
-        super::titles::gone(id);
-        super::secure::gone(id);
-        super::blocklist::tab_gone(id);
+        forget_tab(id);
     }
     emit_state(app);
 }
 
 // ---------------------------------------------------------------------------------------------
 // Tab webviews
+
+/// A tab's webview is gone (closed, asleep, crashed out of sight, or its window closed): drops
+/// what Lens kept about that page (frozen state, unread count, https tries, blocked counts).
+fn forget_tab(tab_id: &str) {
+    super::freeze::gone(tab_id);
+    super::titles::gone(tab_id);
+    super::secure::gone(tab_id);
+    super::blocklist::tab_gone(tab_id);
+}
+
+/// Keeps the webview just made for a tab, unless the tab was closed while it was being made
+/// (creating one takes tens to hundreds of ms): then it comes back to be closed. It used to be
+/// kept anyway, a page left loaded and playing with no tab to reach it until the window closed.
+pub(super) fn adopt<V>(views: &mut HashMap<String, V>, state: &mut BrowserState, tab_id: &str, view: V) -> Option<V> {
+    match state.tab_mut(tab_id) {
+        Some(t) => {
+            t.life = TabLife::Live;
+            views.insert(tab_id.to_string(), view);
+            None
+        }
+        None => Some(view),
+    }
+}
+
+/// A page's process ended. On screen (None): the tab stays, for the crashed-tab page. Out of
+/// sight: the tab is marked asleep and its dead webview handed back, for the caller to close
+/// once the runtime lock is released (closing waits for the main thread, and the main thread's
+/// page callbacks and sync commands wait for this lock).
+pub(super) fn failed_out_of_sight<V>(views: &mut HashMap<String, V>, state: &mut BrowserState, tab_id: &str) -> Option<Option<V>> {
+    if on_screen(state, tab_id) {
+        return None;
+    }
+    let dead = views.remove(tab_id);
+    if dead.is_some() {
+        state.mark_sleeping(tab_id, None);
+    }
+    Some(dead)
+}
 
 /// WebView2's switches for tab pages when `LENS_BENCH_CDP` names a port: the engine's usual ones
 /// (what Tauri passes when nothing is set) plus a DevTools port. None otherwise, so ordinary runs
@@ -823,10 +858,14 @@ pub fn layout(app: &AppHandle) -> Result<(), String> {
             Ok(view) => {
                 // New-tab cost Lens adds before the engine starts loading (docs/BENCHMARKS.md).
                 eprintln!("[Lens UI] browser: tab {} webview ready in {} ms", tab.id, started.elapsed().as_millis());
-                let mut r = rt();
-                r.views.insert(tab.id.clone(), view);
-                if let Some(t) = r.state.tab_mut(&tab.id) {
-                    t.life = TabLife::Live;
+                let orphan = {
+                    let mut r = rt();
+                    let r = &mut *r;
+                    adopt(&mut r.views, &mut r.state, &tab.id, view)
+                };
+                if let Some(view) = orphan {
+                    let _ = view.close();
+                    forget_tab(&tab.id);
                 }
             }
             // One page that can't open (a bad address) must not leave the others misplaced.
@@ -929,10 +968,7 @@ pub fn sleep_tabs(app: &AppHandle, ids: &[String]) {
             r.views.remove(&id);
             r.state.mark_sleeping(&id, scroll);
         }
-        super::freeze::gone(&id);
-        super::titles::gone(&id);
-        super::secure::gone(&id);
-        super::blocklist::tab_gone(&id);
+        forget_tab(&id);
     }
     save(&rt());
     emit_state(app);
@@ -952,18 +988,23 @@ pub fn engine_failed(app: &AppHandle, tab_id: &str) {
     std::thread::spawn(move || {
         let shown = {
             let _one = LAYOUT.lock().unwrap_or_else(|e| e.into_inner());
-            let mut r = rt();
-            if r.window.is_none() {
-                return;
-            }
-            if on_screen(&r.state, &id) {
-                true
-            } else {
-                if let Some(view) = r.views.remove(&id) {
-                    let _ = view.close();
-                    r.state.mark_sleeping(&id, None);
+            let dead = {
+                let mut r = rt();
+                if r.window.is_none() {
+                    return;
                 }
-                false
+                let r = &mut *r;
+                failed_out_of_sight(&mut r.views, &mut r.state, &id)
+            };
+            // The runtime lock is released here (the locking rule at the top of this file).
+            match dead {
+                None => true,
+                Some(view) => {
+                    if let Some(view) = view {
+                        let _ = view.close();
+                    }
+                    false
+                }
             }
         };
         if shown {
@@ -972,10 +1013,7 @@ pub fn engine_failed(app: &AppHandle, tab_id: &str) {
             return;
         }
         crate::tester::log("info", "browser", &format!("tab {id}: the page's process ended out of sight; it opens fresh when picked"));
-        super::freeze::gone(&id);
-        super::titles::gone(&id);
-        super::secure::gone(&id);
-        super::blocklist::tab_gone(&id);
+        forget_tab(&id);
         save(&rt());
         emit_state(&app);
     });
@@ -1123,10 +1161,7 @@ pub fn close_view(tab_id: &str) {
     if let Some(v) = view {
         let _ = v.close();
     }
-    super::freeze::gone(tab_id);
-    super::titles::gone(tab_id);
-    super::secure::gone(tab_id);
-    super::blocklist::tab_gone(tab_id);
+    forget_tab(tab_id);
 }
 
 /// Blocking or "Ask sites not to track you" changed: every open tab's request filter follows now,
@@ -1361,6 +1396,40 @@ mod tests {
         assert!(!v.open && v.glance.is_none() && v.pip.is_none() && v.live.is_empty());
         let t = r.state.tab(&a).unwrap();
         assert!(t.life == TabLife::Sleeping && !t.audible);
+    }
+
+    #[test]
+    fn a_tab_closed_while_its_page_was_being_made_keeps_no_webview() {
+        let mut st = BrowserState::default();
+        let a = st.open_tab("https://a.test", None, None, 1).unwrap();
+        let b = st.open_tab("https://b.test", None, None, 2).unwrap();
+        let mut views: HashMap<String, u8> = HashMap::new();
+        assert_eq!(adopt(&mut views, &mut st, &a, 1), None);
+        assert!(views.contains_key(&a) && st.tab(&a).unwrap().life == TabLife::Live);
+        // Closed (Ctrl+W right after Ctrl+T) before WebView2 had finished making its page.
+        st.close_tab(&b);
+        assert_eq!(adopt(&mut views, &mut st, &b, 2), Some(2), "handed back to be closed");
+        assert!(!views.contains_key(&b), "no page left running without a tab");
+    }
+
+    #[test]
+    fn a_page_that_died_out_of_sight_is_handed_back_to_close_outside_the_lock() {
+        let mut st = BrowserState::default();
+        let a = st.open_tab("https://a.test", None, None, 1).unwrap();
+        let b = st.open_tab("https://b.test", None, None, 2).unwrap();
+        st.activate(&a, 3).unwrap();
+        let mut views: HashMap<String, u8> = HashMap::from([(a.clone(), 1), (b.clone(), 2)]);
+        st.tab_mut(&a).unwrap().life = TabLife::Live;
+        st.tab_mut(&b).unwrap().life = TabLife::Live;
+        // On screen: nothing closes; the frame shows its crashed-tab page.
+        assert_eq!(failed_out_of_sight(&mut views, &mut st, &a), None);
+        assert!(views.contains_key(&a) && st.tab(&a).unwrap().life == TabLife::Live);
+        // Out of sight: asleep (address and title kept), and the dead webview comes back.
+        assert_eq!(failed_out_of_sight(&mut views, &mut st, &b), Some(Some(2)));
+        assert!(!views.contains_key(&b) && st.tab(&b).unwrap().life == TabLife::Sleeping);
+        assert!(st.tab(&b).unwrap().url.starts_with("https://b.test"));
+        // Already gone (it went to sleep meanwhile): nothing to close.
+        assert_eq!(failed_out_of_sight(&mut views, &mut st, &b), Some(None));
     }
 
     #[test]
