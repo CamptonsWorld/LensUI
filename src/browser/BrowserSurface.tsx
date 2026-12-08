@@ -68,6 +68,7 @@ import "./bolder.css";
 import "./layout.css";
 import { HoverTips } from "./HoverTips";
 import { DocView } from "./DocView";
+import { SiteStudio } from "./SiteStudio";
 import { dateMentions, docTitle, loadDocs, newDoc, removeDoc, saveDocs, talkCopies, talkUrl, upsertDoc, type CreateKind, type Doc, type Mention, type TalkId } from "./workspace";
 import { askClaudeApp, writeWithLens } from "./docAi";
 import "./workspace.css";
@@ -182,6 +183,8 @@ export interface BrowserInitial {
   /** Parity: Lens docs, the one open in the middle, and the foot's "+" flyout open. */
   docs?: Doc[];
   docOpen?: string;
+  /** Parity: Site studio open as the front tab. */
+  studio?: boolean;
   makeOpen?: boolean;
   /** Parity: the command palette, open with this typed (docs/plans/command-palette.md). */
   palette?: string;
@@ -722,6 +725,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const [lensTabs, setLensTabs] = useState<LensTabsState>(() => {
     if (live) return loadLensTabs();
     const first = initial?.chatView ?? (initial && (initial.panel === undefined || initial.panel === "ask") ? seedId : null);
+    if (initial?.studio && initial.view) return openLensTab(EMPTY_LENS_TABS, "studio", "site", initial.view.state.activeSpace, 0);
     if (initial?.docOpen && initial.view) return openLensTab(EMPTY_LENS_TABS, "doc", initial.docOpen, initial.view.state.activeSpace, 0);
     return first && initial?.view ? openLensTab(EMPTY_LENS_TABS, "chat", first, initial.view.state.activeSpace, 0) : EMPTY_LENS_TABS;
   });
@@ -729,8 +733,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const spaceRef = useRef(spaceKey);
   spaceRef.current = spaceKey;
   const frontTab = frontOf(lensTabs, spaceKey);
-  // A chat tab needs AI on; a doc tab doesn't.
-  const lensFront = !!frontTab && (frontTab.kind === "doc" || aiOn);
+  // A chat tab needs AI on; a doc tab and Site studio don't.
+  const lensFront = !!frontTab && (frontTab.kind !== "chat" || aiOn);
   const chatView = frontTab?.kind === "chat" ? frontTab.ref : null;
   const chatViewRef = useRef(chatView);
   chatViewRef.current = chatView;
@@ -765,6 +769,18 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const setDocOpen = useCallback((id: string | null) => setLensTabs((st) => (id ? openLensTab(st, "doc", id, spaceRef.current) : leaveLensTab(st, spaceRef.current))), []);
   const openDocRec = docs.find((d) => d.id === docOpen) ?? null;
   const inDoc = !!openDocRec && !settingsAt && !store;
+  // Site studio (SiteStudio.tsx, docs/plans/site-studio.md): one per space, opened from "+" or the palette.
+  // Once opened it stays loaded while its tab is open, so its undo history waits while you look at a page.
+  const inStudio = frontTab?.kind === "studio" && !settingsAt && !store;
+  const studioOpen = lensTabs.tabs.some((t) => t.kind === "studio");
+  const openStudio = useCallback(() => {
+    setPanel(null);
+    setStore(null);
+    setSettingsAt(null);
+    setStartOpen(false);
+    setEditing(false);
+    setLensTabs((st) => openLensTab(st, "studio", "site", spaceRef.current));
+  }, []);
   useEffect(() => {
     if (live) saveDocs(docs);
   }, [docs, live]);
@@ -809,7 +825,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const inChat = aiOn && !!chatView;
   // This space's Lens tabs, for the tab row and the left pane.
   const lensRows = inSpace(lensTabs, spaceKey)
-    .filter((t) => t.kind === "doc" || aiOn)
+    .filter((t) => t.kind !== "chat" || aiOn)
     .map((t) => ({
       id: t.id,
       kind: t.kind,
@@ -973,7 +989,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // First open (or "Run setup again" in Settings): the setup covers the frame until Done or Skip.
   const [setupDismissed, setSetupDismissed] = useState(false);
   const setupOpen = !setupDismissed && (live ? !!view && view.state.settings.setupSeen === false : !!initial?.setup);
-  const overlay = peek || launchP.mounted || !!qr || addrMenu || palette || keysOpen || !!cyc?.shown || (ctxP.mounted && !!ctxP.value?.cover) || !!store || inSettings || !!magicAsk || setupOpen || !!dragTab || stripPop || rows.length > 0 || crashed || startOpen || !!nav.error || !!reader || inChat || inSheet || inDoc || awaiting > 0 || (sideOpen && sidePrefs.mode === "stack" && (stackPop || !!proposal));
+  const overlay = peek || launchP.mounted || !!qr || addrMenu || palette || keysOpen || !!cyc?.shown || (ctxP.mounted && !!ctxP.value?.cover) || !!store || inSettings || !!magicAsk || setupOpen || !!dragTab || stripPop || rows.length > 0 || crashed || startOpen || !!nav.error || !!reader || inChat || inSheet || inDoc || inStudio || awaiting > 0 || (sideOpen && sidePrefs.mode === "stack" && (stackPop || !!proposal));
   useEffect(() => {
     if (live) void setOverlay(overlay).catch(quiet);
   }, [overlay, live]);
@@ -1891,6 +1907,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     toggleReader: () => void toggleReader(),
     toggleSidebar: () => setSideOpen((o) => !o),
     openShortcuts: () => setKeysOpen(true),
+    openStudio,
     activeTab: s.activeTab ?? null,
   };
   const pagePanels = PAGE_PANELS.filter(([id]) => (id === "transcript" ? aiOn && ai.transcripts : true));
@@ -2193,6 +2210,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     if (k === "tab") return combo("ctrl+t");
     if (k === "space") return void apply(spaceAdd(`Space ${s.spaces.length + 1}`));
     if (k === "folder") return void apply(folderAdd(s.activeSpace, "New folder"));
+    if (k === "site") return openStudio();
     const d = newDoc(k === "tasks" ? "tasks" : "doc");
     setDocs((xs) => upsertDoc(xs, d));
     showDoc(d.id);
@@ -2581,7 +2599,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               flash={flash}
             />
           ) : null}
-          {inChat || inSheet || inDoc ? null : locked ? (
+          {studioOpen ? <SiteStudio away={!inStudio} live={live} themeKey={`${appearance.scheme}|${JSON.stringify(rootStyle)}`} /> : null}
+          {inChat || inSheet || inDoc || inStudio ? null : locked ? (
             <div className="lb-start lens-dither lens-dither-vignette">
               <Lock size={22} />
               <h1>{spaceLabel(space?.name)} is locked</h1>

@@ -59,6 +59,11 @@
 .lb-make-key.is-on { color: var(--lens-fg); }
 
 /* ---------- A Lens doc: a slim toolbar tight to the frame, a page centred on a canvas ---------- */
+/* Site studio (SiteStudio.tsx): TribeCode's designer in a sandboxed frame, filling the page area like a doc. It
+   stays loaded while another tab is in front, out of sight, so its undo history waits for you. */
+.lb-studio { position: absolute; inset: 0; z-index: 3; display: flex; background: var(--lens-bg-base); animation: lb-sheet-in var(--lens-dur-pop, 260ms) var(--lens-ease-open, ease-out); }
+.lb-studio.is-away { visibility: hidden; pointer-events: none; animation: none; }
+.lb-studio-frame { flex: 1 1 auto; width: 100%; height: 100%; border: 0; display: block; background: transparent; color-scheme: normal; }
 .lb-docview { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; background: var(--lens-bg-base); animation: lb-sheet-in var(--lens-dur-pop, 260ms) var(--lens-ease-open, ease-out); }
 .lb-doc-bar {
   flex: none;
@@ -257,7 +262,7 @@
   .lb-make-pop,
   .lb-doc-slash,
   .lb-doc-menu,
-  .lb-docview { animation: none; }
+  .lb-docview, .lb-studio { animation: none; }
   .lb-doc-edge::after,
   .lb-doc-check { transition: none; }
 }

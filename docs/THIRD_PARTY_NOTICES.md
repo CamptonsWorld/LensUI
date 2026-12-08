@@ -92,3 +92,35 @@ registered trademark of DENSO WAVE INCORPORATED.
   line for the person's own Claude Code / Codex, published benchmarks with their method, and a
   plain list of what the browser sends were **learned from Ardia's public description**. No code,
   assets, text or designs were copied; Lens's versions are its own and MIT-licensed.
+
+## TribeCode's website designer — vendored (Site studio)
+
+- Project: https://github.com/CamptonsWorld/TribeCode
+- Licence: MIT, Copyright (c) 2026 CamptonsWorld and TribeCode contributors (same owner as Lens).
+- Used for: Lens Browser's Site studio (`docs/plans/site-studio.md`). TribeCode's designer, its model,
+  templates, fonts and moving backgrounds are copied unchanged into `public/site-studio/` by
+  `tools/site-studio/vendor.mjs`; each copied script and style sheet starts with a header naming its
+  source, and `LICENSE-TribeCode.txt` and `NOTICE-TribeCode.txt` sit beside them. Lens's own files
+  there are `index.html`, `lens-shim.js`, `lens-boot.js` and `lens-studio.css`.
+
+TribeCode's NOTICE credits, which travel with it:
+
+- **OpenPage** (https://github.com/buildingopen/openpage), MIT, by buildingopen: the designer follows
+  OpenPage's model (one JSON site config, blocks with variants, theme presets, inline editing, export).
+  Reimplemented in plain JavaScript; no OpenPage code is included.
+- **ThreeUI Community** (https://github.com/MengTo/threeui), MIT, Copyright (c) 2026 Meng To: ten of the
+  moving backgrounds in `sitefx/fx.js` and `sitefx/fx3d.js` are ports of its components. Licence text:
+  `public/site-studio/sitefx/LICENSE-threeui.txt`, copied into every site that uses one.
+- **Three.js** r149 (https://threejs.org), MIT, Copyright (c) 2010-2023 three.js authors:
+  `sitefx/three.min.js`, unmodified, loaded only by a site with a 3D background. Licence text:
+  `public/site-studio/sitefx/LICENSE-three.txt`.
+- **Lucide** (https://lucide.dev), ISC, Copyright (c) Lucide Icons and Contributors (portions MIT,
+  Cole Bemis, from Feather): the icons sites can use, inside `sitecfg.js`.
+- **Open Color** (https://github.com/yeun/open-color), MIT, Copyright (c) 2016 heeyeun: the main-colour
+  swatches in the Style panel.
+- **Templates**: the 25 templates offered are original to TribeCode (MIT). The converted Start Bootstrap
+  (MIT), Tailwind Toolbox (MIT) and HTML5 UP (CC BY 3.0) templates TribeCode keeps for its older designs
+  are not copied into Lens.
+- **Fonts** in `public/site-studio/assets/site-fonts/`: SIL Open Font License 1.1, each with its licence
+  file alongside (Anton, Bricolage Grotesque, DM Serif Display, Fraunces, Instrument Serif, Inter,
+  JetBrains Mono, Outfit, Silkscreen, Space Grotesk), from Fontsource.

@@ -1465,6 +1465,25 @@ pub async fn browser_save_texts(app: AppHandle, stem: String, url: String, files
     .await
 }
 
+/// Site studio's "Download .zip" (docs/plans/site-studio.md): the zip it made, base64, saved into
+/// Downloads as `<stem>.zip` and listed with the downloads. Only ever runs from the person's press.
+#[tauri::command]
+pub async fn browser_save_site_zip(app: AppHandle, stem: String, b64: String) -> Result<String, String> {
+    blocking(move || {
+        use base64::Engine;
+        if b64.len() > crate::browser::media_dl::MAX_SITE_ZIP / 3 * 4 + 8 {
+            return Err("That site is too large to save as a zip. Download it as one HTML file instead.".into());
+        }
+        let bytes = base64::engine::general_purpose::STANDARD.decode(b64.as_bytes()).map_err(|_| "That isn't a zip Lens can save.".to_string())?;
+        let dir = crate::browser::media_dl::downloads_dir(&app);
+        let path = crate::browser::media_dl::write_site_zip(&dir, &stem, &bytes)?;
+        let shown = path.display().to_string();
+        host::download_add(&app, &shown, Some(shown.clone()));
+        Ok(shown)
+    })
+    .await
+}
+
 /// Saves the video of the open page, or of a post on it, into Downloads with yt-dlp (see
 /// browser/media_dl.rs). Returns the download's id; progress arrives with the downloads event.
 #[tauri::command]

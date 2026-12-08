@@ -18,8 +18,8 @@ const mem = () => {
 };
 
 describe("the + flyout", () => {
-  test("makes a tab, doc, task list, folder and space, in Lens's own words", () => {
-    expect(CREATE_ITEMS.map((i) => i.kind)).toEqual(["tab", "doc", "tasks", "folder", "space"]);
+  test("makes a tab, doc, task list, site, folder and space, in Lens's own words", () => {
+    expect(CREATE_ITEMS.map((i) => i.kind)).toEqual(["tab", "doc", "tasks", "site", "folder", "space"]);
     // Never another browser's names for things.
     for (const i of CREATE_ITEMS) expect(i.label).not.toMatch(/easel|boost|little arc/i);
   });

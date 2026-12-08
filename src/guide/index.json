@@ -17815,6 +17815,23 @@
    "source": "docs/THIRD_PARTY_NOTICES.md"
   },
   {
+   "id": "doc.third-party-notices.13",
+   "kind": "doc",
+   "title": "Third-party notices: TribeCode's website designer — vendored (Site studio)",
+   "text": "- Project: https://github.com/CamptonsWorld/TribeCode - Licence: MIT, Copyright (c) 2026 CamptonsWorld and TribeCode contributors (same owner as Lens). - Used for: Lens Browser's Site studio ( docs/plans/site-studio.md ). TribeCode's designer, its model, templates, fonts and moving backgrounds are copied unchanged into public/site-studio/ by tools/site-studio/vendor.mjs ; each copied script and style sheet starts with a header naming its source, and LICENSE-TribeCode.txt and NOTICE-TribeCode.txt sit beside them. Lens's own files there are index.html , lens-shim.js , lens-boot.js and lens-studio.css . TribeCode's NOTICE credits, which travel with it: - OpenPage (https://github.com/buildingopen/openpage), MIT, by buildingopen: the designer follows OpenPage's model (one JSON site config, blocks with variants, theme presets, inline editing, export). Reimplemented in plain JavaScript; no Open",
+   "path": [
+    "Docs",
+    "Third-party notices",
+    "TribeCode's website designer — vendored (Site studio)"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/THIRD_PARTY_NOTICES.md",
+    "heading": "TribeCode's website designer — vendored (Site studio)"
+   },
+   "source": "docs/THIRD_PARTY_NOTICES.md"
+  },
+  {
    "id": "doc.transcription.0",
    "kind": "doc",
    "title": "Transcription (local, whisper.cpp)",

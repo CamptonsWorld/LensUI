@@ -203,4 +203,5 @@ src/browser/NewTabWidgets.tsx
 src/browser/SpaceField.tsx
 src/browser/ChatPage.tsx
 src/browser/LensTabs.tsx
+src/browser/SiteStudio.tsx
 src/music/LibraryViews.tsx

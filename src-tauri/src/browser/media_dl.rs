@@ -163,6 +163,32 @@ pub fn write_texts(dir: &Path, stem: &str, files: &[(String, String)]) -> Result
     Ok(out)
 }
 
+/// The largest site zip Site studio may save (a site's pictures are already shrunk to 1400 px).
+pub const MAX_SITE_ZIP: usize = 64 * 1024 * 1024;
+
+/// Saves a website that Site studio made into Downloads as `<stem>.zip`, only when the person pressed
+/// its download button (docs/plans/site-studio.md). It must really be a zip: a .zip is never run on a
+/// double-click, and nothing else is written. Returns the path.
+pub fn write_site_zip(dir: &Path, stem: &str, bytes: &[u8]) -> Result<PathBuf, String> {
+    if bytes.len() < 22 || !bytes.starts_with(b"PK\x03\x04") {
+        return Err("That isn't a zip Lens can save.".into());
+    }
+    if bytes.len() > MAX_SITE_ZIP {
+        return Err("That site is too large to save as a zip. Download it as one HTML file instead.".into());
+    }
+    std::fs::create_dir_all(dir).map_err(|e| {
+        eprintln!("[Lens UI] browser: downloads folder: {e}");
+        "Couldn't open your Downloads folder. Check it still exists.".to_string()
+    })?;
+    let stem = crate::media::paths::sanitize_stem(stem);
+    let path = crate::media::paths::unique_path(dir, &stem, "zip", &|p: &Path| p.exists());
+    if !crate::media::paths::is_within(dir, &path) {
+        return Err("Lens only saves into your Downloads folder.".into());
+    }
+    std::fs::write(&path, bytes).map_err(|e| format!("Couldn't save {} ({e}).", path.display()))?;
+    Ok(path)
+}
+
 /// Runs yt-dlp for `url` in the background and reports into the downloads list. Returns the
 /// download's id once it has started.
 pub fn start(app: &tauri::AppHandle, url: &str, page: &str) -> Result<u64, String> {
@@ -253,6 +279,24 @@ pub fn start(app: &tauri::AppHandle, url: &str, page: &str) -> Result<u64, Strin
 #[cfg(test)]
 mod tests {
     use super::*;
+
+        #[test]
+    fn site_studio_saves_only_real_zips_into_downloads() {
+        let dir = std::env::temp_dir().join(format!("lens-site-zip-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut zip = b"PK\x03\x04".to_vec();
+        zip.extend(std::iter::repeat(0u8).take(40));
+        let a = write_site_zip(&dir, "My café site", &zip).unwrap();
+        assert!(a.starts_with(&dir));
+        assert_eq!(a.extension().and_then(|e| e.to_str()), Some("zip"));
+        let b = write_site_zip(&dir, "My café site", &zip).unwrap();
+        assert_ne!(a, b, "a second save never writes over the first");
+        assert!(write_site_zip(&dir, "x", b"MZ\x90\x00 not a zip at all, an exe").is_err());
+        assert!(write_site_zip(&dir, "x", b"PK\x03\x04").is_err(), "too short to be a zip");
+        let c = write_site_zip(&dir, "../../escape", &zip).unwrap();
+        assert!(c.starts_with(&dir), "the name can't leave Downloads");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     const PAGE_X: &str = "https://x.com/home";
 

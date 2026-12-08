@@ -577,6 +577,7 @@ pub fn run() {
             commands::browser::browser_page_still,
             commands::browser::browser_download_reveal,
             commands::browser::browser_save_texts,
+            commands::browser::browser_save_site_zip,
             commands::browser::browser_media_download,
             commands::browser::browser_import_detect,
             commands::browser::browser_import_preview,

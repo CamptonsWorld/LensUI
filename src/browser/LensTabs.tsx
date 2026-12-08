@@ -1,7 +1,7 @@
-// Lens pages as tabs (lensTabModel.ts): a chat with Lens, or a Lens doc, drawn in the tab row and the
+// Lens pages as tabs (lensTabModel.ts): a chat with Lens, a Lens doc or Site studio, drawn in the tab row and the
 // left pane with the same row as a page tab, a Lens mark for its icon and an × to close it.
 import React from "react";
-import { FileText, X } from "lucide-react";
+import { FileText, LayoutTemplate, X } from "lucide-react";
 import { LensLogo } from "./LensLogo";
 import type { LensTabKind } from "./lensTabModel";
 
@@ -21,9 +21,11 @@ interface Props {
 }
 
 const Mark = ({ kind, size }: { kind: LensTabKind; size: number }) =>
-  kind === "doc" ? <FileText size={size} className="lb-lt-mark" aria-hidden /> : <span className="lb-lt-mark" aria-hidden><LensLogo size={size} /></span>;
+  kind === "doc" ? <FileText size={size} className="lb-lt-mark" aria-hidden />
+  : kind === "studio" ? <LayoutTemplate size={size} className="lb-lt-mark" aria-hidden />
+  : <span className="lb-lt-mark" aria-hidden><LensLogo size={size} /></span>;
 
-const label = (r: LensTabRow) => `${r.title}, ${r.kind === "doc" ? "Lens doc" : "chat with Lens"}${r.awaiting ? ", waiting for your OK" : ""}`;
+const label = (r: LensTabRow) => (r.kind === "studio" ? r.title : `${r.title}, ${r.kind === "doc" ? "Lens doc" : "chat with Lens"}${r.awaiting ? ", waiting for your OK" : ""}`);
 
 /** In the left pane, among the open tabs. */
 export function LensPaneTabs({ rows, onFocus, onClose, stack }: Props & { stack?: boolean }) {

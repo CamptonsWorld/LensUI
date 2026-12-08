@@ -601,6 +601,8 @@ export const magicCapture = (rect: { x: number; y: number; w: number; h: number 
 export const downloadReveal = (id: number) => invoke<void>("browser_download_reveal", { id });
 /** Saves text files ([ext, text] pairs: txt, srt or md) into Downloads and lists them there. */
 export const saveTexts = (stem: string, url: string, files: [string, string][]) => invoke<string[]>("browser_save_texts", { stem, url, files });
+/** Site studio's .zip (base64) into Downloads as `<stem>.zip`; only from the person's press. Returns the path. */
+export const saveSiteZip = (stem: string, b64: string) => invoke<string>("browser_save_site_zip", { stem, b64 });
 /** Saves the open page's (or a post's) video into Downloads with yt-dlp. Progress comes with the downloads event. */
 export const mediaDownload = (url: string) => invoke<number>("browser_media_download", { url });
 

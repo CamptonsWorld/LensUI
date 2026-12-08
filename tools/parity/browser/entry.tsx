@@ -460,6 +460,7 @@ const scenes: Record<string, BrowserInitial> = {
   cycler: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, cycler: 2, recent: recentSeed },
   make: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, docs: docSeed, makeOpen: true },
   doc: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, docs: docSeed, docOpen: "d1" },
+  studio: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, docs: docSeed, studio: true },
   "doc-outline": { view: withSidebar({ width: 232 }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, docs: docSeed.map((d) => (d.id === "d1" ? { ...d, zoom: 0.75 } : d)), docOpen: "d1" },
   "doc-empty": { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, docs: [{ id: "e1", title: "", created: NOW, at: NOW, blocks: [{ id: "x", kind: "text", text: "" }] }], docOpen: "e1" },
   sidebar: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, account: { name: "Sam Rivera", initials: "SR" } },

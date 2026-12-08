@@ -5,7 +5,8 @@
 // so no page view is made for them. Pure functions; tests in src/__tests__/browserLensTabs.test.ts.
 import type { StoredChat } from "./chats";
 
-export type LensTabKind = "chat" | "doc";
+/** A chat with Lens, a Lens doc, or Site studio (one per space, docs/plans/site-studio.md). */
+export type LensTabKind = "chat" | "doc" | "studio";
 
 export interface LensTab {
   /** Its own id (`lt…`), not the chat's. */
@@ -98,9 +99,10 @@ export function prune(st: LensTabsState, spaces: string[], alive: (kind: LensTab
   return { tabs: keep, front };
 }
 
-/** A chat tab's name: the chat's title, or "New chat" before its first message. */
+/** A tab's name: the chat's title ("New chat" before its first message), the doc's, or "Site studio". */
 export function lensTabTitle(t: LensTab, chats: StoredChat[], docTitle?: (id: string) => string | undefined): string {
   if (t.kind === "doc") return docTitle?.(t.ref) || "Untitled doc";
+  if (t.kind === "studio") return "Site studio";
   return chats.find((c) => c.id === t.ref)?.title || "New chat";
 }
 
@@ -143,7 +145,7 @@ export function loadLensTabs(): LensTabsState {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "null") as LensTabsState | null;
     if (!raw || !Array.isArray(raw.tabs)) return EMPTY_LENS_TABS;
-    const tabs = raw.tabs.filter((t) => t && typeof t.id === "string" && (t.kind === "chat" || t.kind === "doc") && typeof t.ref === "string" && typeof t.spaceId === "string");
+    const tabs = raw.tabs.filter((t) => t && typeof t.id === "string" && (t.kind === "chat" || t.kind === "doc" || t.kind === "studio") && typeof t.ref === "string" && typeof t.spaceId === "string");
     return { tabs: tabs.slice(-MAX_LENS_TABS), front: raw.front && typeof raw.front === "object" ? raw.front : {} };
   } catch {
     return EMPTY_LENS_TABS;

@@ -1,0 +1,127 @@
+/* Site studio's look in Lens (Lens's own file, not TribeCode's). TribeCode's designer styles itself from a
+   handful of tokens and a few shared controls; this file gives them Lens's Obsidian and Alabaster chrome, so
+   the studio reads as part of Lens Browser in light and dark (DESIGN.md §2.1, §4.2). Lens Browser sends its
+   live colours (lens-shim.js, `--lx-*`); the values after each comma are the plain Obsidian / Alabaster look.
+   It also hides what needs TribeCode's server or its helper, Flint (docs/plans/site-studio.md). */
+
+body.lens-dark {
+  --canvas: var(--lx-bg, #09090b); --page: var(--canvas);
+  --win: var(--lx-surface, #111113); --surface: var(--lx-surface, #111113);
+  --surface-2: var(--lx-surface-2, #18181b); --surface-3: var(--lx-surface-3, #232327);
+  --border: var(--lx-border, rgb(255 255 255 / 0.1)); --stroke: var(--border); --edge: var(--border);
+  --edge-pop: var(--lx-border-strong, rgb(255 255 255 / 0.2)); --line: var(--border);
+  --text: var(--lx-fg, #fafafa); --muted: var(--lx-fg-2, #a1a1aa); --faint: var(--lx-fg-3, #8e8e96);
+  --scrim: rgb(0 0 0 / 0.6);
+  --key-top: rgb(255 255 255 / 0.06); --key-lip: rgb(0 0 0 / 0.5);
+  color-scheme: dark;
+}
+body.lens-light {
+  --canvas: var(--lx-bg, #fafafa); --page: var(--canvas);
+  --win: var(--lx-surface, #ffffff); --surface: var(--lx-surface, #ffffff);
+  --surface-2: var(--lx-surface-2, #f4f4f5); --surface-3: var(--lx-surface-3, #e4e4e7);
+  --border: var(--lx-border, rgb(0 0 0 / 0.12)); --stroke: var(--border); --edge: var(--border);
+  --edge-pop: var(--lx-border-strong, rgb(0 0 0 / 0.22)); --line: var(--border);
+  --text: var(--lx-fg, #18181b); --muted: var(--lx-fg-2, #52525b); --faint: var(--lx-fg-3, #63636b);
+  --scrim: rgb(24 24 27 / 0.35);
+  --key-top: rgb(255 255 255 / 0.7); --key-lip: rgb(0 0 0 / 0.12);
+  color-scheme: light;
+}
+body {
+  /* Colour is earned: the person's accent only on what is on or selected, and the one main button. */
+  --accent: var(--lx-accent-ui, var(--text));
+  --accent-fill: var(--lx-accent-fill, var(--text));
+  --on-accent-fill: var(--lx-on-accent-fill, var(--canvas));
+  --accent-ink: var(--accent); --accent-2: var(--accent); --live: var(--accent); --live-ink: var(--accent); --brand: var(--accent);
+  --chip: color-mix(in srgb, var(--accent) 14%, transparent);
+  --peer: var(--muted); --peer-ink: var(--muted); --teal: var(--accent); --code: var(--text);
+  --font: "Arial Rounded MT Bold", "Arial Rounded", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --display: var(--font); --mono: var(--font);
+  --codefont: "Cascadia Code", Consolas, ui-monospace, monospace;
+  --r-sm: 10px; --r: 12px; --r-lg: 16px; --r-ctl: 10px; --r-card: 12px; --r-panel: 16px;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1); --ease-out: var(--ease); --dur-quick: 120ms; --dur-base: 200ms;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { font-family: var(--font); font-size: 13px; color: var(--text); background: var(--canvas); overflow: hidden; -webkit-font-smoothing: antialiased; }
+body * { margin: 0; padding: 0; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+input, select, textarea { font: inherit; color: inherit; }
+::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+* { scrollbar-width: thin; scrollbar-color: var(--edge-pop) transparent; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.linkish { border: 0; background: none; color: var(--text); text-decoration: underline; padding: 0; cursor: pointer; font: inherit; }
+.ti { display: inline-grid; place-items: center; flex: none; line-height: 0; vertical-align: -0.2em; }
+.ti-svg { display: block; flex: none; }
+code, pre, textarea.wdz-code { font-family: var(--codefont); }
+body.lens-loading .wdz { visibility: hidden; }
+
+/* Buttons are raised keys, fields recessed pills (DESIGN.md §4.2). */
+.btn {
+  white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 34px; padding: 0 14px;
+  border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--text);
+  border: 1px solid var(--edge); background: var(--surface-2);
+  box-shadow: inset 0 1px 0 var(--key-top), 0 1px 0 var(--key-lip);
+  transition: background-color var(--dur-quick) var(--ease), transform var(--dur-quick) var(--ease), box-shadow var(--dur-quick) var(--ease);
+}
+.btn.sm { height: 28px; padding: 0 11px; font-size: 12.5px; }
+.btn:hover { background: var(--surface-3); }
+.btn:active:not(:disabled) { transform: scale(0.97); box-shadow: inset 0 1px 2px var(--key-lip); }
+.btn.primary { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent-fill); }
+.btn.primary:hover { background: color-mix(in srgb, var(--accent-fill), var(--on-accent-fill) 8%); }
+.btn.ghost { background: none; border-color: transparent; color: var(--muted); box-shadow: none; }
+.btn.ghost:hover { color: var(--text); background: var(--surface-2); }
+.btn[aria-pressed="true"] { background: var(--surface-3); color: var(--text); box-shadow: inset 0 1px 2px var(--key-lip); }
+.btn:disabled { opacity: 0.4; cursor: default; box-shadow: none; }
+.input {
+  width: 100%; height: 34px; border-radius: 999px; border: 1px solid var(--edge); background: var(--canvas);
+  padding: 0 14px; font-size: 13px; box-shadow: inset 0 1px 2px var(--key-lip);
+}
+.input.sm { height: 28px; padding: 0 10px; font-size: 12.5px; }
+textarea.input { height: auto; border-radius: 12px; padding: 8px 12px; }
+.input::placeholder { color: var(--faint); }
+.input:focus { outline: none; border-color: var(--accent); }
+.cs-undo { display: inline-flex; align-items: center; flex: none; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-2); overflow: hidden; box-shadow: inset 0 1px 0 var(--key-top), 0 1px 0 var(--key-lip); }
+.cs-ub { display: inline-grid; place-items: center; width: 32px; height: 28px; border: 0; background: none; color: var(--text); cursor: pointer; }
+.cs-ub + .cs-ub { border-left: 1px solid var(--border); }
+.cs-ub:hover:not(:disabled), .cs-ub:focus-visible { background: var(--surface-3); }
+.cs-ub:disabled { color: var(--faint); cursor: default; }
+.cs-ub.cs-hist { width: 22px; color: var(--muted); }
+
+/* The studio fills its Lens tab: no Dashboard button (the tab has its own ×), a calmer top bar. */
+.wdz { position: absolute; z-index: 1; }
+.wdz-top { background: var(--canvas); border-bottom-color: var(--border); }
+.wdz-back, .wdz-eyebrow:empty { display: none !important; }
+.wdz-title .wdz-eyebrow { display: none; }
+
+/* Needs TribeCode's server, its people or its helper: hidden in Lens for now (docs/plans/site-studio.md). */
+#wdz-cmode, [data-wdz="comment"], #wdz-cn, #wdz-cn2, #wdz-cn3,
+[data-wdz="where"], [data-wdz="freeai"], #wdz-freeai, [data-stu="agent"], #wdz-agent, [data-wdz="requests"], #wdz-req,
+.wdz-fl, #wdz-fl, [data-wdz="flint-sheet"], .wdz-ptabs [data-panel="ideas"], #wdz-sub-ideas,
+[data-stu="kit-lib"], [data-stu="fonts-lib"], .stu-kit, [data-wdz="board"], #wdz-board,
+.cs-flint, [data-cs="flint"], .fl-face { display: none !important; }
+/* Flint's column is gone, so the page and the panel share the room. */
+@media (min-width: 821px) {
+  .wdz-body, .wdz.fl-rail .wdz-body, .wdz.fl-open .wdz-body { grid-template-columns: 220px minmax(0, 1fr) 300px !important; }
+}
+@media (min-width: 821px) and (max-width: 1100px) {
+  .wdz-body, .wdz.fl-rail .wdz-body, .wdz.fl-open .wdz-body { grid-template-columns: 180px minmax(0, 1fr) 270px !important; }
+}
+
+/* A note from the studio ("Downloaded…", "Undone."), where Flint used to say it. */
+.lx-note {
+  position: fixed; left: 50%; bottom: 18px; z-index: 90; display: flex; align-items: center; gap: 10px; max-width: min(520px, calc(100vw - 32px));
+  padding: 9px 10px 9px 16px; border-radius: 14px; border: 1px solid var(--edge-pop); background: var(--surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.25); font-size: 12.5px; line-height: 1.4; color: var(--text);
+  transform: translate(-50%, 0); opacity: 1; transition: opacity 200ms var(--ease), transform 260ms var(--ease);
+}
+.lx-note[hidden] { display: flex !important; opacity: 0; transform: translate(-50%, 8px); pointer-events: none; }
+.lx-note span { flex: 1 1 auto; }
+.lx-note .btn { flex: none; }
+@media (prefers-reduced-motion: reduce) { .lx-note, .btn { transition: none; } }
+.wdz-hint:empty { display: none; }
+.wdz-saved { white-space: nowrap; }
+@media (min-width: 1100px) { .wdz-top > .wdz-saved { max-width: 32ch; } }
+/* Before a site is picked, the top bar names the studio instead of standing empty. */
+.wdz.wdz-starting .wdz-top::before { content: "Site studio"; font: 600 13px/1 var(--font); color: var(--text); padding-left: 4px; }
