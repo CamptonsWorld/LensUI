@@ -498,6 +498,19 @@
         "create": false
       },
       {
+        "label": "featuresetup",
+        "url": "index.html?surface=featuresetup",
+        "title": "Lens feature setup",
+        "width": 1280,
+        "height": 800,
+        "center": true,
+        "visible": false,
+        "decorations": false,
+        "transparent": false,
+        "resizable": true,
+        "create": false
+      },
+      {
         "label": "cleaner",
         "url": "index.html?surface=cleaner",
         "title": "Lens Cleaner",

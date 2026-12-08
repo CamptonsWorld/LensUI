@@ -950,7 +950,7 @@ pub(crate) fn open_surface(app: AppHandle, state: State<AppState>, label: String
         }
     }
     dismiss_other_surfaces(&app, &label);
-    if label == "setup" || label == "petmaker" {
+    if label == "setup" || label == "petmaker" || label == "featuresetup" {
         fit_setup_to_screen(&app, &label);
     }
     if label == "settings" {

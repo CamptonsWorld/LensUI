@@ -1,0 +1,218 @@
+/* Feature setups (docs/SETUP.md, "Feature setups"): the few pieces Lens setup's slides don't
+   already have. Full-strength text everywhere (DESIGN.md: no faded text); motion is transform and
+   opacity only, and stops under reduced motion. */
+
+.fsu-promises,
+.fsu-tries {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.fsu-promises li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 6px 0;
+  color: var(--lens-fg);
+  line-height: 1.45;
+}
+.fsu-promises li > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--lens-fg);
+}
+.fsu-promises b {
+  display: block;
+  font-weight: 650;
+}
+
+.fsu-try {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--lens-fg) 6%, transparent);
+  color: var(--lens-fg);
+  transition: background-color var(--lens-dur-fast) var(--lens-ease-out);
+}
+.fsu-try-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+}
+.fsu-try-icon:empty {
+  display: none;
+}
+.fsu-try-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.4;
+}
+.fsu-try-text b {
+  font-weight: 650;
+}
+.fsu-try-state {
+  flex: none;
+  font-size: 12px;
+  font-weight: 650;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--lens-fg) 10%, transparent);
+}
+.fsu-try.is-done {
+  background: color-mix(in srgb, var(--lens-accent-ui) var(--lens-accent-wash), transparent);
+}
+.fsu-try.is-done .fsu-try-state {
+  background: var(--lens-accent-fill);
+  color: var(--lens-on-accent-fill);
+  animation: fsu-pop var(--lens-dur-pop, 200ms) var(--lens-ease-open, ease-out) both;
+}
+@keyframes fsu-pop {
+  from { transform: scale(var(--lens-enter-scale)); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+/* The hand, as lines (never the video), on a dark panel. */
+.fsu-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: stretch;
+  min-width: 0;
+}
+.fsu-hand {
+  width: 100%;
+  max-width: 560px;
+  aspect-ratio: 4 / 3;
+  height: auto;
+  border-radius: 20px;
+  background: rgb(var(--lens-ink, 255 255 255) / 0.06);
+  color: var(--lens-fg);
+  align-self: center;
+}
+.fsu-stage-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: center;
+  color: var(--lens-fg);
+  font-weight: 550;
+}
+.fsu-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--lens-fg) 40%, transparent);
+}
+/* The camera is on: the same red as the Top Bar's camera chip (mobilePill.css). */
+.fsu-dot.is-on {
+  background: #f87171;
+}
+.fsu-level {
+  position: relative;
+  height: 28px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--lens-fg) 10%, transparent);
+  max-width: 560px;
+  width: 100%;
+  align-self: center;
+}
+.fsu-level span {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  transform: scaleX(var(--fill, 0));
+  background: var(--lens-accent-ui);
+  transition: transform var(--lens-dur-fast) var(--lens-ease-out);
+}
+.fsu-level b {
+  position: relative;
+  display: block;
+  text-align: center;
+  line-height: 28px;
+  font-variant-numeric: tabular-nums;
+  color: var(--lens-fg);
+}
+
+.fsu-right {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.fsu-right .fsu-hand {
+  max-width: 420px;
+}
+
+.fsu-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.fsu-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+}
+.fsu-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  color: var(--lens-fg);
+}
+.fsu-row > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.fsu-row b {
+  font-weight: 650;
+}
+.fsu-meter {
+  height: 14px;
+}
+.fsu-note {
+  margin: 0;
+  color: var(--lens-fg);
+  font-weight: 550;
+}
+
+.fsu-say {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+  min-width: 0;
+}
+.fsu-say-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--lens-fg);
+}
+.fsu-say-group b {
+  font-weight: 650;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fsu-try,
+  .fsu-level span {
+    transition: none;
+  }
+  .fsu-try.is-done .fsu-try-state {
+    animation: none;
+  }
+}

@@ -117,6 +117,8 @@ const surfaces: Record<string, React.LazyExoticComponent<React.ComponentType>> =
   // Lens Mobile's Arcade and the hidden camera-gestures window (docs/MOBILE.md, docs/GESTURES.md).
   arcade: lazy(() => import("./arcade/ArcadeSurface").then((m) => ({ default: m.ArcadeSurface }))),
   gestures: lazy(() => import("./gestures/GesturesSurface").then((m) => ({ default: m.GesturesSurface }))),
+  // Feature setups: full-screen slides for camera gestures and voice (docs/SETUP.md, "Feature setups").
+  featuresetup: lazy(() => import("./setup/feature/FeatureSetupSurface").then((m) => ({ default: m.FeatureSetupSurface }))),
   // Lens Studio: Backdrop Lab (docs/BACKDROP_LAB.md).
   studio: lazy(() => import("./studio/StudioSurface").then((m) => ({ default: m.StudioSurface }))),
   conversation: lazy(() =>

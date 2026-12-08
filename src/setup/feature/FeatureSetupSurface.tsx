@@ -1,0 +1,63 @@
+// The feature setup window (`?surface=featuresetup`, docs/SETUP.md "Feature setups"): full-screen
+// slides that turn on one feature. Settings opens it when you switch camera gestures or voice on
+// for the first time, and from each feature's "Run setup again".
+import { useEffect, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { useLensState } from "../../hooks/useLensState";
+import { ToastHost } from "../../ui/Toast";
+import { useSurfaceExitAck } from "../../ui/motion/useSurfaceTransition";
+import { quiet } from "../../ui/oops";
+import { GesturesFlow } from "./GesturesFlow";
+import { VoiceFlow } from "./VoiceFlow";
+import { packById } from "../../themes/packs";
+import type { LensConfig, WindowsThemeInfo } from "../../types/lens";
+import "../../components/VoiceCard.css";
+
+type Flow = "gestures" | "voice";
+
+export function FeatureSetupSurface() {
+  const { config, winTheme, updateConfig } = useLensState();
+  useSurfaceExitAck("featuresetup");
+  const [flow, setFlow] = useState<Flow | null>(null);
+  // A fresh run each time the window opens.
+  const [run, setRun] = useState(0);
+
+  useEffect(() => {
+    invoke<string>("feature_setup_flow")
+      .then((f) => setFlow(f === "voice" ? "voice" : "gestures"))
+      .catch(() => setFlow("gestures"));
+    const un = listen<string>("lens://featuresetup/open", (e) => {
+      setFlow(e.payload === "voice" ? "voice" : "gestures");
+      setRun((r) => r + 1);
+    });
+    return () => void un.then((f) => f()).catch(quiet);
+  }, []);
+
+  const close = () => {
+    invoke("hide_surface", { label: "featuresetup" }).catch(quiet);
+    setRun((r) => r + 1);
+  };
+
+  if (!config || !flow) return <div className="wiz wiz-full" aria-busy="true" />;
+  return (
+    <>
+      {flow === "gestures" ? (
+        <GesturesFlow key={`g${run}`} config={config} accent={accentOf(config, winTheme)} save={(next) => void updateConfig(next)} onClose={close} />
+      ) : (
+        <VoiceFlow key={`v${run}`} accent={accentOf(config, winTheme)} onClose={close} />
+      )}
+      <ToastHost />
+    </>
+  );
+}
+
+/** The accent Lens setup would wear: the person's own, the Windows one, or the look's. */
+function accentOf(c: LensConfig, w: WindowsThemeInfo | null | undefined): string | undefined {
+  const t = c.theme;
+  if (t.accentMode === "custom") return t.customAccent;
+  if (t.accentMode === "windows") return w?.accentHex;
+  return packById(t.preset)?.accent ?? w?.accentHex;
+}
+
+export default FeatureSetupSurface;

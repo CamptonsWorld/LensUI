@@ -60,10 +60,26 @@ async function loadLandmarker(): Promise<Landmarker> {
   }
 }
 
+/** After the camera couldn't be opened, wait this long before trying again (no blinking light). */
+const RETRY_CAMERA_MS = 30_000;
+
+/** The frame reader a MediaStreamTrackProcessor gives (Chromium; not in the DOM types yet). */
+type FrameReader = { read: () => Promise<{ value?: VideoFrame; done: boolean }>; cancel: () => Promise<void> };
+type TrackProcessorCtor = new (init: { track: MediaStreamTrack }) => { readable: ReadableStream<VideoFrame> };
+
+/**
+ * How many checks a second Lens should make: 15 while awake, in a game or Practice, 5 while it
+ * only watches for the wake palm.
+ */
+export function wantedGap(awake: boolean): number {
+  return awake ? 66 : 200;
+}
+
 export function GesturesSurface() {
   useEffect(() => {
     let stream: MediaStream | null = null;
     let video: HTMLVideoElement | null = null;
+    let reader: FrameReader | null = null;
     let marker: Landmarker | null = null;
     let timer = 0;
     let disposed = false;
@@ -75,58 +91,152 @@ export function GesturesSurface() {
     let hinting = false;
     let sentSteps = 0;
     let level: number | null = null;
+    // Every start gets a number; a start that finishes after a stop (or a newer start) backs out,
+    // so the camera can never be opened twice or left open after Lens said stop.
+    let generation = 0;
+    let starting = false;
+    let retryAt = 0;
+    let modelMissing = false;
+    // Checks a second, measured: shown in Practice and the setup so a slow PC is visible.
+    let rate = 0;
+    let rateFrom = 0;
+    let rateCount = 0;
+    let lastCheck = 0;
+    let note: string | null = null;
 
-    const state = (label?: string, note?: string) =>
-      invoke("gestures_state", {
+    const state = (label?: string, n?: string | null) => {
+      if (n !== undefined) note = n;
+      return invoke("gestures_state", {
         watching: !!stream,
         awake: clf.awake || plan.games,
         label: label ?? null,
         note: note ?? null,
         level: clf.drag.active ? level : null,
         hint: hinting && clf.awake,
+        rate: stream ? rate : null,
       }).catch(quiet);
+    };
 
     const stop = () => {
+      generation++;
+      starting = false;
       window.clearTimeout(timer);
+      reader?.cancel().catch(quiet);
+      reader = null;
       stream?.getTracks().forEach((t) => t.stop());
       stream = null;
       if (video) video.srcObject = null;
-      clf.awake = false;
+      clf.reset();
+      hinting = false;
+      rate = 0;
       state();
     };
 
     const start = async () => {
-      if (stream || disposed) return;
+      if (stream || starting || disposed || modelMissing || Date.now() < retryAt) return;
+      starting = true;
+      const mine = ++generation;
+      let got: MediaStream;
       try {
         // Small and slow on purpose: enough for a hand, poor for anything else, light on the CPU.
-        stream = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240, frameRate: { ideal: 15, max: 15 } }, audio: false });
+        got = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240, frameRate: { ideal: 15, max: 15 } }, audio: false });
       } catch (e) {
-        stream = null;
-        state(undefined, String(e).includes("NotFound") ? "No camera found." : "Lens couldn't open the camera (another app may be using it).");
+        if (mine !== generation) return;
+        starting = false;
+        retryAt = Date.now() + RETRY_CAMERA_MS;
+        const s = String(e);
+        state(undefined, s.includes("NotFound") || s.includes("Overconstrained") ? "No camera found. Plug one in, then try again." : s.includes("NotAllowed") ? "Windows blocked the camera for Lens. Turn it on in Windows Settings › Privacy & security › Camera." : "Couldn't open the camera. Close any app using it, then try again.");
         return;
       }
-      if (disposed) return stop();
-      video = video ?? document.createElement("video");
-      video.muted = true;
-      video.playsInline = true;
-      video.srcObject = stream;
-      // The stream keeps delivering frames even if play() is refused, so detection still works.
-      await video.play().catch(quiet);
+      if (mine !== generation || disposed) {
+        got.getTracks().forEach((t) => t.stop());
+        return;
+      }
       if (!marker) {
         try {
           marker = await loadLandmarker();
         } catch {
-          stop();
+          got.getTracks().forEach((t) => t.stop());
+          if (mine !== generation) return;
+          starting = false;
+          modelMissing = true;
           state(undefined, "The hand model isn't in this build of Lens, so gestures can't start.");
           return;
         }
+        if (mine !== generation || disposed) {
+          got.getTracks().forEach((t) => t.stop());
+          return;
+        }
       }
-      state();
-      loop();
+      stream = got;
+      starting = false;
+      retryAt = 0;
+      note = null;
+      rateFrom = performance.now();
+      rateCount = 0;
+      const track = got.getVideoTracks()[0];
+      const Processor = (window as unknown as { MediaStreamTrackProcessor?: TrackProcessorCtor }).MediaStreamTrackProcessor;
+      if (Processor && track) {
+        // Frames arrive as the camera makes them, so the checks don't depend on page timers,
+        // which WebView2 slows down in a hidden window.
+        reader = new Processor({ track }).readable.getReader() as unknown as FrameReader;
+        state();
+        void pump(mine, reader);
+      } else {
+        video = video ?? document.createElement("video");
+        video.muted = true;
+        video.playsInline = true;
+        video.srcObject = got;
+        // The stream keeps delivering frames even if play() is refused, so detection still works.
+        await video.play().catch(quiet);
+        state();
+        loop(mine);
+      }
     };
 
-    const loop = () => {
-      if (!stream || !video || !marker) return;
+    /** Reads camera frames and checks the ones that are due. */
+    const pump = async (mine: number, r: FrameReader) => {
+      while (mine === generation && !disposed) {
+        let frame: VideoFrame | undefined;
+        try {
+          const res = await r.read();
+          if (res.done) break;
+          frame = res.value;
+        } catch {
+          break;
+        }
+        if (!frame) continue;
+        try {
+          const now = performance.now();
+          if (mine === generation && now - lastCheck >= wantedGap(clf.awake || plan.games || practice) - 8) {
+            lastCheck = now;
+            let hand: Hand | null = null;
+            try {
+              const res = marker!.detectForVideo(frame as unknown as HTMLVideoElement, now);
+              const lm = res.landmarks?.[0];
+              if (lm) hand = lm.map((p) => [p.x, p.y, p.z]);
+            } catch {
+              /* a dropped frame */
+            }
+            step(now, hand);
+          }
+        } finally {
+          frame.close();
+        }
+      }
+      // The camera stopped by itself (unplugged, or taken by Windows): start again on the next check.
+      if (mine === generation && stream) {
+        stream.getTracks().forEach((t) => t.stop());
+        stream = null;
+        reader = null;
+        retryAt = Date.now() + 3000;
+        state(undefined, "The camera stopped. Lens tries again in a moment.");
+      }
+    };
+
+    /** Fallback where frames can't be read directly: a timed loop over a video element. */
+    const loop = (mine: number) => {
+      if (mine !== generation || !stream || !video || !marker) return;
       const now = performance.now();
       let hand: Hand | null = null;
       if (video.readyState >= 2) {
@@ -136,6 +246,22 @@ export function GesturesSurface() {
           if (lm) hand = lm.map((p) => [p.x, p.y, p.z]);
         } catch {
           /* a dropped frame */
+        }
+      }
+      step(now, hand);
+      timer = window.setTimeout(() => loop(mine), wantedGap(clf.awake || plan.games || practice));
+    };
+
+    /** One check: classify the hand, run what it did, and keep the Top Bar chip current. */
+    const step = (now: number, hand: Hand | null) => {
+      rateCount++;
+      if (now - rateFrom >= 2000) {
+        const next = Math.round((rateCount * 1000) / (now - rateFrom));
+        rateFrom = now;
+        rateCount = 0;
+        if (next !== rate) {
+          rate = next;
+          if (practice) state();
         }
       }
       const was = clf.awake;
@@ -173,8 +299,6 @@ export function GesturesSurface() {
         invoke("gestures_hand", { x: 1 - c[0], y: c[1], pinch: hand ? pose(hand) === "pinch" : false, present: !!hand }).catch(quiet);
         if (practice) invoke("gestures_points", { points: hand ? hand.flatMap((p) => [1 - p[0], p[1], p[2]]) : [] }).catch(quiet);
       }
-      // 15 fps while awake or playing; 5 fps while only watching for the wake palm.
-      timer = window.setTimeout(loop, clf.awake || plan.games || practice ? 66 : 200);
     };
 
     const handle = async (g: Gesture) => {
@@ -186,7 +310,7 @@ export function GesturesSurface() {
         else state();
         return;
       }
-      if (g === "fist" && !plan.games) {
+      if (g === "fist" && !plan.games && !practice) {
         // "Stop watching me": the camera goes off for 10 minutes.
         pausedUntil = Date.now() + 10 * 60_000;
         stop();
@@ -203,30 +327,40 @@ export function GesturesSurface() {
       if (action) state(LABELS[action] ?? action);
     };
 
+    const follow = (next: WatchPlan) => {
+      plan = next;
+      clf.setOptions({ sensitivity: plan.sensitivity, alwaysAwake: plan.games || practice });
+      const want = (plan.watch || practice) && (practice || Date.now() >= pausedUntil);
+      if (want && !stream) void start();
+      if (!want && (stream || starting)) stop();
+    };
+
     const check = async () => {
       if (disposed) return;
       try {
-        plan = await invoke<WatchPlan>("gestures_should_watch");
+        follow(await invoke<WatchPlan>("gestures_should_watch"));
       } catch {
-        plan = { watch: false, games: false, sensitivity: 3, hints: true };
+        follow({ watch: false, games: false, sensitivity: 3, hints: true });
       }
-      clf.setOptions({ sensitivity: plan.sensitivity, alwaysAwake: plan.games || practice });
-      const want = (plan.watch || practice) && Date.now() >= pausedUntil;
-      if (want && !stream) void start();
-      if (!want && stream) stop();
     };
 
+    // Lens sends the plan whenever it changes; the poll is a backstop.
     const poll = window.setInterval(check, 2000);
     void check();
+    const unPlan = listen<WatchPlan>("lens://gestures/plan", (e) => follow(e.payload));
     const un = listen<boolean>("lens://gestures/practice", (e) => {
       practice = !!e.payload;
-      if (practice) pausedUntil = 0;
+      if (practice) {
+        // Practice tries again at once: the person is looking at it.
+        pausedUntil = 0;
+        retryAt = 0;
+      }
       void check();
     });
     return () => {
       disposed = true;
       window.clearInterval(poll);
-      un.then((f) => f()).catch(quiet);
+      [un, unPlan].forEach((u) => u.then((f) => f()).catch(quiet));
       stop();
       marker?.close();
     };

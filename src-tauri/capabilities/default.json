@@ -44,6 +44,7 @@
     "nowplaying",
     "apps",
     "setup",
+    "featuresetup",
     "cleaner",
     "presence",
     "coreapp-*",

@@ -30,6 +30,8 @@ export interface GestureSettings {
   map?: Record<string, string> | null;
   flip?: boolean | null;
   hints?: boolean | null;
+  /** The camera gestures setup was finished once (src/setup/feature/GesturesFlow.tsx). */
+  setupDone?: boolean | null;
 }
 
 export interface GestureRow {

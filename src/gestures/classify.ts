@@ -120,6 +120,23 @@ export class Classifier {
   private blockedUntil = 0;
   constructor(private opts: Options) {}
 
+  /** Forgets everything in progress (the camera closed): asleep, no grab, no half-made move. */
+  reset() {
+    this.awake = false;
+    this.awakeUntil = 0;
+    this.palmSince = -1;
+    this.holdSince = -1;
+    this.holdPose = "other";
+    this.cooldownUntil = 0;
+    this.track = [];
+    this.pinched = false;
+    this.grabbing = false;
+    this.grabDy = 0;
+    this.lastPose = "other";
+    this.blocked = null;
+    this.blockedUntil = 0;
+  }
+
   setOptions(o: Partial<Options>) {
     this.opts = { ...this.opts, ...o };
   }

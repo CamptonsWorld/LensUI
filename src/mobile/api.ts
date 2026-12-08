@@ -15,6 +15,8 @@ export interface GestureState {
   level?: number | null;
   /** True when the Top Bar should show what the hand can do now. */
   hint?: boolean | null;
+  /** Checks a second the camera really gets, while it's on. */
+  rate?: number | null;
 }
 
 export const mobile = {
@@ -31,6 +33,10 @@ export const gestures = {
   apply: () => invoke<void>("gestures_apply"),
   practice: (on: boolean) => invoke<void>("gestures_practice", { on }),
 };
+
+/** Feature setups: full-screen slides that turn on one feature (src/setup/feature/). */
+export type FeatureSetupFlow = "gestures" | "voice";
+export const openFeatureSetup = (flow: FeatureSetupFlow) => invoke<void>("open_feature_setup", { flow });
 
 /** "Connected now", "Seen 5 minutes ago", ... */
 export function seenLine(lastSeenMs: number, connected: boolean, now = Date.now()): string {

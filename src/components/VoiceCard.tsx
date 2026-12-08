@@ -25,7 +25,8 @@ import {
   type VoiceStatus,
 } from "../voice/contract";
 import { filterCommands } from "../voice/hudState";
-import { VoiceSetup } from "./VoiceSetup";
+import { openFeatureSetup } from "../mobile/api";
+import { oops } from "../ui/oops";
 import "./VoiceCard.css";
 import { fillStyle } from "../ui/motion";
 
@@ -72,7 +73,8 @@ export function VoiceCard({ initialStatus }: VoiceCardProps) {
   const [tryResult, setTryResult] = useState<string>("");
   const [wakeExplainer, setWakeExplainer] = useState(false);
   const [draft, setDraft] = useState({ phrase: "", means: "" });
-  const [setupOpen, setSetupOpen] = useState(false);
+  /** The full-screen voice setup (src/setup/feature/VoiceFlow.tsx). */
+  const openSetup = () => void openFeatureSetup("voice").catch(oops("open the voice setup"));
   const saveTimer = useRef<number | undefined>(undefined);
 
   useEffect(() => {
@@ -141,20 +143,22 @@ export function VoiceCard({ initialStatus }: VoiceCardProps) {
           </>
         }
       >
-        <Toggle on={cfg.enabled} label="Voice control" onChange={(v) => (v && !engineSet ? setSetupOpen(true) : save({ enabled: v }))} />
+        <Toggle on={cfg.enabled} label="Voice control" onChange={(v) => (v && !engineSet ? openSetup() : save({ enabled: v }))} />
       </Row>
 
-      {setupOpen ? (
-        <VoiceSetup cfg={cfg} level={level} save={save} onStatus={(s) => { setStatus(s); setCfg(s.config); }} onClose={() => setSetupOpen(false)} />
+      {!engineSet ? (
+        <div className="lvc-note">
+          Voice needs a speech engine on this PC. Setup gets it and checks your microphone.{" "}
+          <button type="button" className="cc-btn" onClick={openSetup}>
+            Set up voice
+          </button>
+        </div>
       ) : (
-        !engineSet && (
-          <div className="lvc-note">
-            Voice needs a speech engine on this PC.{" "}
-            <button type="button" className="cc-btn" onClick={() => setSetupOpen(true)}>
-              Turn on voice
-            </button>
-          </div>
-        )
+        <div className="lvc-actions">
+          <button type="button" className="cc-btn-ghost" onClick={openSetup}>
+            Run setup again
+          </button>
+        </div>
       )}
 
       {status?.hotkey_error && <div className="lvc-note warn">{status.hotkey_error}</div>}

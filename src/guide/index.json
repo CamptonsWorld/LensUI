@@ -12087,22 +12087,39 @@
   {
    "id": "doc.gestures.1",
    "kind": "doc",
-   "title": "Camera gestures (preview): Turning it on",
-   "text": "Settings › Lens Mobile › Camera gestures: - Camera gestures switch: off by default. - When the camera may be on : - While media plays (default): only while music or a video is playing. - Only in games : only in the Lens Arcade and Practice. - Always : always while the PC is unlocked. The camera is never on while the PC is locked. Windows shows its camera light whenever Lens is watching, and Lens shows a camera chip in the Top Bar. - Sensitivity (1–5): how big a move counts. - Swipe direction : content follows your hand, like a trackpad. Flip it if the other way feels right. - Hints in the Top Bar : once Lens is awake and you pause, the chip spells out what your hand can do. People who know the moves never see it. - Your gestures : point each gesture at another action, or at Nothing to switch it off. - Practice shows the hand skeleton Lens sees (never the video) and names each gesture as ",
+   "title": "Camera gestures (preview): Setting up",
+   "text": "Turning Camera gestures on the first time opens the camera gestures setup, full screen ( src/setup/feature/GesturesFlow.tsx , docs/SETUP.md \"Feature setups\"). Run setup again in Settings opens it any time. The pages: 1. Camera gestures : what it does, and that your hand is read on this PC and no picture is kept. 2. Your camera : the camera turns on and your hand is drawn as lines (never the video). It says when no camera is found, Windows blocks the camera, or another app has it, and how many checks a second this PC gets. 3. Wake Lens , 4. Swipes (with the swipe direction choice), 5. Pinch (quick pinch, and pinch, hold and slide with a volume preview), 6. Point and fist : each move ticks when Lens sees it. Nothing runs on the PC while you try them. 7. Your choices : when the camera may be on. 8. Done : a summary. Finish turns gestures on with those choices and marks the setup done. Skip ",
    "path": [
     "Docs",
     "Camera gestures (preview)",
-    "Turning it on"
+    "Setting up"
    ],
    "target": {
     "surface": "doc",
     "doc": "docs/GESTURES.md",
-    "heading": "Turning it on"
+    "heading": "Setting up"
    },
    "source": "docs/GESTURES.md"
   },
   {
    "id": "doc.gestures.2",
+   "kind": "doc",
+   "title": "Camera gestures (preview): Settings",
+   "text": "Settings › Lens Mobile › Camera gestures: - Camera gestures switch: off by default. The first time, it opens the setup instead. - When the camera may be on : - While media plays (default): only while music or a video is playing. - Only in games : only in the Lens Arcade and Practice. - Always : always while the PC is unlocked. The camera is never on while the PC is locked. Windows shows its camera light whenever Lens is watching, and Lens shows a camera chip in the Top Bar. - Sensitivity (1–5): how big a move counts. - Swipe direction : content follows your hand, like a trackpad. Flip it if the other way feels right. - Hints in the Top Bar : once Lens is awake and you pause, the chip spells out what your hand can do. People who know the moves never see it. - Your gestures : point each gesture at another action, or at Nothing to switch it off. - Practice shows the hand skeleton Lens sees ",
+   "path": [
+    "Docs",
+    "Camera gestures (preview)",
+    "Settings"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/GESTURES.md",
+    "heading": "Settings"
+   },
+   "source": "docs/GESTURES.md"
+  },
+  {
+   "id": "doc.gestures.3",
    "kind": "doc",
    "title": "Camera gestures (preview): Gestures",
    "text": "Gestures are small and distinct on purpose, so they're hard to do by accident. Either hand works. Gesture What it does --- --- Open palm to the camera, held still for 0.6 s Wakes Lens. The chip in the Top Bar says Lens is watching. It sleeps again after 4 s with no gesture. A hand seen from the side (on your chin, around a cup) doesn't wake it. Swipe left or right Next or previous desktop Swipe up Overview Swipe down Show the desktop Pinch, quick Play or pause Pinch, hold and slide up or down Volume. The chip shows the level as you slide; let go to keep it. Point up, held 1 s Ask Lens by voice (when voice is on) Fist, held 1 s Stop watching: the camera turns off for 10 minutes The swipes, the quick pinch and the point can each run any of these instead: Overview, show the desktop, next or previous desktop, play or pause, next or previous track, mute, Search, the launcher, snip, ask Lens b",
@@ -12119,10 +12136,10 @@
    "source": "docs/GESTURES.md"
   },
   {
-   "id": "doc.gestures.3",
+   "id": "doc.gestures.4",
    "kind": "doc",
    "title": "Camera gestures (preview): How it works",
-   "text": "- A hidden gestures window runs MediaPipe Tasks Vision ( @mediapipe/tasks-vision 1.2.3, Apache-2.0). It uses one hand and the GPU, falling back to the CPU. - It checks about 5 times a second while waiting for the wake palm, and about 15 times a second while awake. - The model and runtime ship inside Lens ( public/mediapipe/ ). tools/gestures/fetch-model.mjs downloads them at build time and checks the model against a pinned SHA-256. Lens downloads nothing at run time. - The camera is allowed only in that window. Every other Lens window is refused camera access. Piece Where Tested --- --- --- Classifier: wake, swipes, pinch, grab and slide, held poses, hysteresis, cooldown src/gestures/classify.ts src/ tests /gestures.test.ts (synthetic hands) Gesture names, actions and the chip's hint line src/gestures/catalog.ts Camera window, Practice skeleton src/gestures/GesturesSurface.tsx parity scr",
+   "text": "- A hidden gestures window runs MediaPipe Tasks Vision ( @mediapipe/tasks-vision 1.2.3, Apache-2.0). It uses one hand and the GPU, falling back to the CPU. - It checks about 5 times a second while waiting for the wake palm, and about 15 times a second while awake. - The model and runtime ship inside Lens ( public/mediapipe/ ). tools/gestures/fetch-model.mjs downloads them at build time and checks the model against a pinned SHA-256. Lens downloads nothing at run time. - The camera is allowed only in that window. Every other Lens window is refused camera access. The page may ask for the camera only after Lens has put its permission answer on the window, so the request never waits on a prompt nobody can see. - Hidden windows run late. WebView2 slows timers in a hidden page (to once a minute after a few minutes), and Tauri's backgroundThrottling setting does nothing on Windows. So the window",
    "path": [
     "Docs",
     "Camera gestures (preview)",
@@ -13828,7 +13845,7 @@
    "id": "doc.mobile.2",
    "kind": "doc",
    "title": "Lens Mobile: On the phone",
-   "text": "Tab What it does --- --- Desk Your main screen, live. Tap to click where you tap, hold to right-click, drag with one finger to drag, pinch and pan with two fingers to zoom the picture, and use the strip on the right edge to scroll. Turn the phone sideways and the desktop fills it, with a slim rail: Type, Overview, Search, Desktop, Switch, and a button that brings the tabs back. Portrait also lists the open windows. Chat Message Lens. It answers through the AI you picked in Settings › Lens Magic and can act on the PC with Lens's tools. Steps it takes show under its answer; a step that needs your OK waits in Agents. Agents Waiting for you : requests from Lens and from apps connected to Lens (Claude and other MCP clients, TribeCode, Lens Apps), with Allow and Don't. They show on the PC at the same time; Allow works once, for that one request. Working now : what Lens is doing, with Stop and ",
+   "text": "Tab What it does --- --- Desk Your main screen, live. Tap to click where you tap, hold to right-click, drag with one finger to drag, pinch and pan with two fingers to zoom the picture, and use the strip on the right edge to scroll. Turn the phone sideways and the desktop fills it, with a slim rail: Type, Overview, Search, Desktop, Switch, and a button that brings the tabs back. Portrait also lists the open windows, each with an X to close it. Chat Message Lens. It answers through the AI you picked in Settings › Lens Magic and can act on the PC with Lens's tools. Steps it takes show under its answer; a step that needs your OK waits in Agents. Agents Waiting for you : requests from Lens and from apps connected to Lens (Claude and other MCP clients, TribeCode, Lens Apps), with Allow and Don't. They show on the PC at the same time; Allow works once, for that one request. Working now : what L",
    "path": [
     "Docs",
     "Lens Mobile",
@@ -16176,6 +16193,23 @@
   {
    "id": "doc.setup.7",
    "kind": "doc",
+   "title": "Lens setup: Feature setups",
+   "text": "Some features get their own short setup in the same shape: camera gestures and voice. They open in their own full-screen window ( featuresetup , src/setup/feature/ ), with the same layout as Lens setup: Skip setup top right, Back and Next in the bottom corners, one slim tab per page, Esc to leave and Alt+←/→ to change page ( SetupSlides.tsx ). When they open. Turning the feature on in Settings opens its setup when it isn't set up yet (camera gestures: gestures.setupDone is false; voice: no speech engine). Each feature's Settings page also has Run setup again . open feature setup(flow) in src-tauri/src/commands/feature setup.rs opens it; only gestures and voice are accepted. The formula. What it is and how it stays private (two lines at most), a check that the hardware works (camera or microphone), one page per thing to learn, where each item ticks as the person does it for real, the choi",
+   "path": [
+    "Docs",
+    "Lens setup",
+    "Feature setups"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/SETUP.md",
+    "heading": "Feature setups"
+   },
+   "source": "docs/SETUP.md"
+  },
+  {
+   "id": "doc.setup.8",
+   "kind": "doc",
    "title": "Lens setup: Adding an extra",
    "text": "Add it to EXTRAS in src/setup/flow.ts with since set to the version it first ships in. People who update see it once on the extras page of that version's setup; new installs see every extra. Handle it in extraIsOn and applyChoices , and add a test.",
    "path": [
@@ -16191,7 +16225,7 @@
    "source": "docs/SETUP.md"
   },
   {
-   "id": "doc.setup.8",
+   "id": "doc.setup.9",
    "kind": "doc",
    "title": "Lens setup: What's new",
    "text": "src/setup/whatsNew.ts is generated from CHANGELOG.md by node tools/setup/whats-new.mjs ( bun run gen:whatsnew ). src/ tests /setupFlow.test.ts fails when it is out of date. Each line is the first sentence of a changelog bullet, so write the bullets with a plain first sentence.",
@@ -16208,7 +16242,7 @@
    "source": "docs/SETUP.md"
   },
   {
-   "id": "doc.setup.9",
+   "id": "doc.setup.10",
    "kind": "doc",
    "title": "Lens setup: Checks",
    "text": "bun test src/ tests /setupFlow.test.ts : when the setup opens; Skip changes only the seen markers; Finish writes only the chosen keys; a look doesn't move the Dock. bun run parity:setup : screenshots every page of both flows in a dark and a light theme and fails on a page error or a page that doesn't render (CI: the Visual parity job). Rust: commands::setup flow tests when the setup is due.",
@@ -17932,7 +17966,7 @@
    "id": "doc.voice.1",
    "kind": "doc",
    "title": "Lens voice control: Setting up",
-   "text": "Settings › Voice shows Turn on voice until a speech engine is set (turning the switch on opens it too). It: 1. Looks for whisper.cpp and a ggml model in Lens's own tools folder ( %APPDATA%\\LensUI\\tools\\whisper ) and whisper-server.exe on PATH ( voice setup find , voice/whisper.rs::find installed ). 2. If anything is missing, shows what it will download (whisper.cpp 1.7.6 and the base model, about 150 MB, each checked against a pinned SHA-256 in media/setup.rs ) and downloads only after you press Download and set up . 3. Saves the found paths ( voice setup use found ), runs the microphone level test, asks how you start a command (hold key, or also the wake phrase), and only then turns voice on. 4. Suggests three commands to try (“open Notepad”, “close Notepad”, “show all windows”), with a typed fallback. I'll choose files myself closes it and leaves the manual path fields below.",
+   "text": "Settings › Voice shows Set up voice until a speech engine is set (turning the switch on opens it too), and Run setup again after. It opens the full-screen voice setup ( src/setup/feature/VoiceFlow.tsx , docs/SETUP.md \"Feature setups\"): Voice, Speech engine, Microphone, How to start, Try it, What to say, Done. It: 1. Looks for whisper.cpp and a ggml model in Lens's own tools folder ( %APPDATA%\\LensUI\\tools\\whisper ) and whisper-server.exe on PATH ( voice setup find , voice/whisper.rs::find installed ). 2. If anything is missing, shows what it will download (whisper.cpp 1.7.6 and the base model, about 150 MB, each checked against a pinned SHA-256 in media/setup.rs ) and downloads only after you press Download and set up . 3. Saves the found paths ( voice setup use found ), runs the microphone level test (and lets you pick the microphone), and asks how you start a command (hold key, or also",
    "path": [
     "Docs",
     "Lens voice control",

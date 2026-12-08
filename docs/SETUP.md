@@ -92,6 +92,28 @@ Lens and opens it.
 
 "Day & night" turns on the theme schedule: a light look from 7:00, a dark look from 19:00.
 
+## Feature setups
+
+Some features get their own short setup in the same shape: camera gestures and voice. They open in
+their own full-screen window (`featuresetup`, `src/setup/feature/`), with the same layout as Lens
+setup: **Skip setup** top right, **Back** and **Next** in the bottom corners, one slim tab per page,
+Esc to leave and Alt+←/→ to change page (`SetupSlides.tsx`).
+
+* **When they open.** Turning the feature on in Settings opens its setup when it isn't set up yet
+  (camera gestures: `gestures.setupDone` is false; voice: no speech engine). Each feature's
+  Settings page also has **Run setup again**. `open_feature_setup(flow)` in
+  `src-tauri/src/commands/feature_setup.rs` opens it; only `gestures` and `voice` are accepted.
+* **The formula.** What it is and how it stays private (two lines at most), a check that the
+  hardware works (camera or microphone), one page per thing to learn, where each item ticks as the
+  person does it for real, the choices, then Done with a summary of what Finish will write.
+* **Nothing changes until Finish.** The camera or microphone is on only while its own pages are
+  open and the window is on screen, to show that it works; nothing runs from it there. Finish
+  writes the choices (`gesturePatch`, `voicePatch` in `flows.ts`). Skip setup writes nothing. The
+  one exception is voice's **Try it** page, which turns voice on so the commands are real; Skip
+  setup after that puts back exactly what was there (`voiceRestore`). Downloading the speech engine
+  is kept, since it was asked for by name.
+* Pages and the pure helpers are tested in `src/__tests__/featureSetup.test.ts`.
+
 ## Adding an extra
 
 Add it to `EXTRAS` in `src/setup/flow.ts` with `since` set to the version it first ships in.

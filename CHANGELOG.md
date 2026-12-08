@@ -20,6 +20,12 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **Windows-style window buttons.** The Windows looks and Bevel 95 use square minimise, maximise and
   close buttons, each drawn for its look: grey raised boxes, blue gel, a glass strip. Other apps keep
   the buttons Windows gives them.
+- **A setup for camera gestures.** Turn camera gestures on and a short full-screen setup walks
+  you through it: check your camera, then try each move (wake, swipes, pinch, point and fist) and
+  watch it tick. Pick when the camera may be on, and Finish turns gestures on. Not yet checked on a
+  real PC.
+- **A setup for voice.** The same full-screen setup for voice: get the speech engine, check your
+  microphone, pick how to start a command, then try real commands and see what you can say.
 - **A feedback page on the website.** Pick Bug or Idea, write a sentence, send it. Lens
   reads it within a minute, sorts it and replies on the issue. Below the box,
   see what's being fixed lately, live from GitHub. Nothing is sent until you press Send. In Lens, the
@@ -76,6 +82,10 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - No more old-style Windows frame, title bar strip or coloured outline around the Dock, the Top Bar or any Lens window. One guard now covers every Lens window, on every screen and scaling, instead of a fix for each window. Not yet checked on a real PC.
 - **App names on the taskbar in Meadow Blue and Gel Candy.** With names turned on they were white on
   the look's light tiles. They take the tile's dark ink now.
+- **Camera gestures keep up and close the camera properly.** The hidden camera window no longer
+  slows to a crawl after a few minutes, the camera can't be opened twice or left on after it should
+  stop, it closes while the PC is locked, and Practice stops when Settings is hidden. Practice's
+  volume text pointed the wrong way.
 - Lens Browser no longer leaves an empty window when its page fails to start, and wallpapers on other screens never show an old-style frame.
 - The Dashboard fills the whole screen on a display with different scaling.
 - The desktop row stays smooth on a big desktop and lets go of pinned files you've deleted.

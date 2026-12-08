@@ -1168,6 +1168,8 @@ pub fn run() {
             commands::mobile::gestures_points,
             commands::mobile::gestures_hand,
             commands::mobile::gestures_adjust,
+            commands::feature_setup::open_feature_setup,
+            commands::feature_setup::feature_setup_flow,
             commands::desktop_widgets::desktop_widgets_available,
             commands::desktop_widgets::desktop_widgets_state,
             commands::desktop_widgets::desktop_widgets_save,

@@ -6,6 +6,7 @@ pub(crate) mod dashboard;
 pub(crate) mod lens_menu;
 pub(crate) mod guide_tour;
 pub(crate) mod mobile;
+pub(crate) mod feature_setup;
 pub(crate) mod desktop_widgets;
 pub(crate) mod desktop_organise;
 pub(crate) mod magic_start;

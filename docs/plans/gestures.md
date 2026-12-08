@@ -217,6 +217,21 @@ Before and after images for each wave are in `/mnt/project-files/gestures/`.
 
 ## Where it stands (handoff)
 
+Updated 2026-12-08: fix-up and setup (branch `claude/camera-gestures-setup`).
+
+- **Fixed:** the hidden window's checks no longer depend on page timers (frames are read as they
+  arrive, and Rust pushes the plan); the camera can't be opened twice or left on after a stop; a
+  missing model isn't retried every 2 s; a busy camera is retried after 30 s; the camera closes
+  while the PC is locked; Practice stops when Settings is hidden (it used to keep the camera on
+  behind a suspended Settings page); Practice's slide text was backwards; Practice follows the
+  sensitivity; the page waits for Lens's camera permission answer before asking.
+- **Built:** the camera gestures setup and tutorial (docs/GESTURES.md "Setting up"), and the same
+  setup for voice. `gestures.setupDone` is new.
+- **Still not checked on a real PC:** everything in wave 2 below. First: does
+  `MediaStreamTrackProcessor` deliver frames in the hidden window on WebView2, and what rate does
+  the setup's camera page report?
+
+
 Updated 2026-12-04, end of wave 1.
 
 - **Branch:** `claude/project-thread-pmgj8o`. Wave 1 is one PR, linked from the owner thread.

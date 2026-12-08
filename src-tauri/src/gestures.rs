@@ -28,6 +28,9 @@ pub struct GesturesConfig {
     pub flip: bool,
     /// The Top Bar chip may show what a hand can do after a pause.
     pub hints: bool,
+    /// The person finished the camera gestures setup (src/setup/feature/GesturesFlow.tsx) once.
+    /// Turning gestures on before that opens the setup instead of switching straight on.
+    pub setup_done: bool,
 }
 
 impl Default for GesturesConfig {
@@ -40,6 +43,7 @@ impl Default for GesturesConfig {
             map: BTreeMap::new(),
             flip: false,
             hints: true,
+            setup_done: false,
         }
     }
 }
@@ -102,9 +106,17 @@ pub fn adjust_level(current: u32, steps: i32) -> u32 {
     (current.min(100) as i32 + steps * 2).clamp(0, 100) as u32
 }
 
-/// Whether the camera may be on right now.
-pub fn should_watch(cfg: &GesturesConfig, media_playing: bool, games_open: bool, locked: bool) -> bool {
-    if !cfg.enabled || locked {
+/// Whether the camera may be on right now. Practice (Settings or the gestures setup open and on
+/// screen) may use the camera before gestures are switched on; nothing runs from it there. Never
+/// while the PC is locked.
+pub fn should_watch(cfg: &GesturesConfig, media_playing: bool, games_open: bool, locked: bool, practice: bool) -> bool {
+    if locked {
+        return false;
+    }
+    if practice {
+        return true;
+    }
+    if !cfg.enabled {
         return false;
     }
     match cfg.when.as_str() {
@@ -122,14 +134,23 @@ mod tests {
     fn off_by_default_and_never_on_while_locked() {
         let c = GesturesConfig::default();
         assert!(!c.enabled);
-        assert!(!should_watch(&c, true, true, false));
+        assert!(!should_watch(&c, true, true, false, false));
         let on = GesturesConfig { enabled: true, ..Default::default() };
-        assert!(should_watch(&on, true, false, false));
-        assert!(!should_watch(&on, false, false, false));
-        assert!(!should_watch(&on, true, true, true));
+        assert!(should_watch(&on, true, false, false, false));
+        assert!(!should_watch(&on, false, false, false, false));
+        assert!(!should_watch(&on, true, true, true, false));
         let games = GesturesConfig { enabled: true, when: "games".into(), ..Default::default() };
-        assert!(!should_watch(&games, true, false, false));
-        assert!(should_watch(&games, false, true, false));
+        assert!(!should_watch(&games, true, false, false, false));
+        assert!(should_watch(&games, false, true, false, false));
+    }
+
+    #[test]
+    fn practice_may_use_the_camera_before_gestures_are_on_but_never_while_locked() {
+        let off = GesturesConfig::default();
+        assert!(should_watch(&off, false, false, false, true));
+        assert!(!should_watch(&off, false, false, true, true));
+        // Practice never runs an action: action_for still needs gestures switched on.
+        assert_eq!(action_for(&off, "pinch"), None);
     }
 
     #[test]
@@ -193,7 +214,9 @@ mod tests {
     #[test]
     fn old_configs_keep_loading() {
         let c: GesturesConfig = serde_json::from_str(r#"{"enabled":true,"when":"always","sensitivity":2,"off":[]}"#).unwrap();
-        assert!(c.hints && !c.flip && c.map.is_empty());
+        assert!(c.hints && !c.flip && c.map.is_empty() && !c.setup_done);
+        let done: GesturesConfig = serde_json::from_str(r#"{"enabled":true,"setupDone":true}"#).unwrap();
+        assert!(done.setup_done);
     }
 
     #[test]
@@ -227,7 +250,7 @@ pub fn allow_camera_for(win: &tauri::WebviewWindow) {
                 if let Some(args) = args {
                     let mut k = COREWEBVIEW2_PERMISSION_KIND::default();
                     let camera = unsafe { args.PermissionKind(&mut k) }.is_ok() && k == COREWEBVIEW2_PERMISSION_KIND_CAMERA;
-                    let on = crate::config::snapshot().gestures.enabled;
+                    let on = crate::config::snapshot().gestures.enabled || crate::commands::mobile::practice_on();
                     if let Ok(a3) = args.cast::<ICoreWebView2PermissionRequestedEventArgs3>() {
                         let _ = unsafe { a3.SetSavesInProfile(false.into()) };
                     }
@@ -238,9 +261,26 @@ pub fn allow_camera_for(win: &tauri::WebviewWindow) {
             })
         }));
         let mut token = 0i64;
-        let _ = unsafe { core.add_PermissionRequested(&handler, &mut token) };
+        if unsafe { core.add_PermissionRequested(&handler, &mut token) }.is_ok() {
+            // Only now may the page ask for the camera: before this, WebView2 would try to show
+            // its own prompt in a window nobody can see, and the request would hang.
+            crate::commands::mobile::camera_answered(true);
+        }
     });
 }
 
 #[cfg(not(windows))]
-pub fn allow_camera_for(_win: &tauri::WebviewWindow) {}
+pub fn allow_camera_for(_win: &tauri::WebviewWindow) {
+    crate::commands::mobile::camera_answered(true);
+}
+
+/// The PC is locked (lock screen, sign-in, UAC or Ctrl+Alt+Del showing). The camera closes then.
+#[cfg(windows)]
+pub fn locked_now() -> bool {
+    !crate::presence::win::input_desktop_is_default()
+}
+
+#[cfg(not(windows))]
+pub fn locked_now() -> bool {
+    false
+}
