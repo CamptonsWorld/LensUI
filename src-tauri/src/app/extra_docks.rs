@@ -598,6 +598,13 @@ pub(crate) fn tick(
         let Ok(wp) = win.fast_outer_position() else { continue };
         let (mp, ms, scale) = (mon.position(), mon.size(), mon.scale_factor());
         let monr = (mp.x, mp.y, mp.x + ms.width as i32, mp.y + ms.height as i32);
+        // Zones end at the Dock's own bottom edge (the work area's, with the Windows taskbar kept).
+        let zone_mon = if cfg.func.hide_native_taskbar {
+            monr
+        } else {
+            let wa = mon.work_area();
+            win_previews::dock_zone_monitor(monr, wa.position.y + wa.size.height as i32)
+        };
         let rep = reports(&label);
         let st = states.entry(label.clone()).or_default();
         let win_css = win.fast_inner_size().map(|s| (s.width as f64 / scale, s.height as f64 / scale)).unwrap_or((0.0, 0.0));
@@ -605,13 +612,13 @@ pub(crate) fn tick(
         // clicks follow only this.
         let pill = usable_pill(rep.pill, win_css);
         let reported = pill.is_some();
-        let zones = pill.map(|p| win_previews::dock_zones(&cfg.dock.position, (wp.x, wp.y), p, scale, monr));
+        let zones = pill.map(|p| win_previews::dock_zones(&cfg.dock.position, (wp.x, wp.y), p, scale, zone_mon));
         // Overlap is tested against that pill, or the estimate until there is one.
         let overlap_zone = match zones.as_ref() {
             Some(z) => Some(z.overlap),
             None => {
                 let est = fallback_pill(&cfg.dock.position, win_css, cfg.dock.icon_size, main_pill);
-                (est.2 > 0 && est.3 > 0).then(|| win_previews::dock_zones(&cfg.dock.position, (wp.x, wp.y), est, scale, monr).overlap)
+                (est.2 > 0 && est.3 > 0).then(|| win_previews::dock_zones(&cfg.dock.position, (wp.x, wp.y), est, scale, zone_mon).overlap)
             }
         };
         let inside = |r: &win_previews::IRect| cursor.map(|(x, y)| r.contains(x, y)).unwrap_or(false);
@@ -623,7 +630,7 @@ pub(crate) fn tick(
             Some(z) => inside(&z.reveal),
             None => {
                 let est = fallback_pill(&cfg.dock.position, win_css, cfg.dock.icon_size, main_pill);
-                inside(&win_previews::dock_zones(&cfg.dock.position, (wp.x, wp.y), est, scale, monr).reveal)
+                inside(&win_previews::dock_zones(&cfg.dock.position, (wp.x, wp.y), est, scale, zone_mon).reveal)
             }
         };
         let on_flyout = cursor.map(|c| over_flyout((wp.x, wp.y), rep.flyout, scale, c)).unwrap_or(false);

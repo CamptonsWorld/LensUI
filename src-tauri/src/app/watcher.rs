@@ -203,7 +203,7 @@ pub(crate) fn position_dock_and_bars(app: &AppHandle, cfg: &LensConfig) {
             let _ = notif.set_always_on_top(true);
         }
 
-        // Left-Side Middle Desktop Condenser Folder (snapped 0px flush to the left screen edge, pinned to desktop wallpaper layer!)
+        // Left-Side Middle Desktop Condenser Folder (snapped 0px flush to the left screen edge, kept just above the desktop: app/desktop_layer.rs)
         // Wherever the person dragged it (app/desktop_folder.rs); flush left-middle by default.
         if let Some(df) = app
             .get_webview_window("desktopfolder")
@@ -217,23 +217,10 @@ pub(crate) fn position_dock_and_bars(app: &AppHandle, cfg: &LensConfig) {
             if crate::app::loadguard::may_show("desktopfolder") {
                 let _ = df.show();
             }
-            #[cfg(windows)]
-            if let Ok(raw) = df.fast_hwnd() {
-                use windows::Win32::Foundation::HWND;
-                use windows::Win32::UI::WindowsAndMessaging::{
-                    SetWindowPos, HWND_BOTTOM, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-                };
-                unsafe {
-                    let _ = SetWindowPos(
-                        HWND(raw.0 as *mut _),
-                        HWND_BOTTOM,
-                        0,
-                        0,
-                        0,
-                        0,
-                        SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
-                    );
-                }
+            // Just above the Windows desktop, wherever that is in the stack (never while the
+            // drawer is open: it is always-on-top then).
+            if !open {
+                crate::app::desktop_layer::settle(&df);
             }
         }
     }
@@ -1179,7 +1166,10 @@ pub(crate) fn spawn_watcher(
                         let pill_half_w = (((live_pill_w * scale) / 2.0) as i32 + 18)
                             .min(msize.width as i32 / 2);
                         let center_x = mon_left + (msize.width as i32 / 2);
-                        let mon_bottom = mpos.y + msize.height as i32;
+                        // The Dock's zones end at its own bottom edge: with the Windows taskbar
+                        // kept, the taskbar below is not part of the Dock.
+                        let (_, _, _, mon_bottom) =
+                            win_previews::dock_zone_monitor((mon_left, mon_top, mon_right, mpos.y + msize.height as i32), bottom_edge);
                         let margin_bottom = (cfg.dock.grounded_margin_bottom as f64 * scale) as i32;
                         // Fallback geometry until the Dock has reported its pill: the clamped icon size,
                         // never the raw config value (docs/TESTING.md F2).
@@ -1475,7 +1465,7 @@ pub(crate) fn spawn_watcher(
                         }
                         // On another display (a Dock on every display), it closes by itself a
                         // little later instead of the moment you get there.
-                        let here = cursor.map(|(cx, cy)| cx >= mon_left && cx < mon_right && cy >= mon_top && cy < mon_bottom).unwrap_or(true);
+                        let here = cursor.map(|(cx, cy)| cx >= mon_left && cx < mon_right && cy >= mon_top && cy < mpos.y + msize.height as i32).unwrap_or(true);
                         let next_dock_vis = crate::app::extra_docks::dock_step(
                             dock_visible,
                             should_hide_dock,
@@ -1591,8 +1581,16 @@ pub(crate) fn spawn_watcher(
                         let is_drawer_open = tab_w > (140.0 * scale) as i32;
                         // Never hidden or restacked mid-drag (it would jump or vanish under the pointer).
                         let dragging = crate::app::desktop_folder::dragging();
+                        // Its place in the stack, looked at about twice a second: just above
+                        // the Windows desktop, also after Show desktop lifted the desktop over
+                        // the app windows (app/desktop_layer.rs).
+                        if !is_drawer_open && !dragging && tick_crossed(prev_tick, tick, 8, 4) {
+                            crate::app::desktop_layer::settle(&df_win);
+                        }
+                        // App windows under a lifted desktop (Show desktop) cover nothing.
                         let overlapped_by_app = !is_drawer_open
                             && !dragging
+                            && !crate::app::desktop_layer::desktop_raised()
                             && pass_overlaps(&mut pass_rects, (tab_x, tab_top, tab_x + tab_w, tab_bottom));
                         let want_df_vis = !overlapped_by_app;
                         // Dragged, open, or the pointer on it (Alt over the tab lets clicks through).
@@ -1614,22 +1612,12 @@ pub(crate) fn spawn_watcher(
                                 #[cfg(windows)]
                                 if let Ok(raw) = df_win.fast_hwnd() {
                                     use windows::Win32::Foundation::HWND;
-                                    use windows::Win32::UI::WindowsAndMessaging::{
-                                        SetWindowPos, ShowWindow, HWND_BOTTOM, SWP_NOACTIVATE,
-                                        SWP_NOMOVE, SWP_NOSIZE, SW_SHOWNOACTIVATE,
-                                    };
+                                    use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_SHOWNOACTIVATE};
                                     unsafe {
-                                        let hwnd = HWND(raw.0 as *mut _);
-                                        let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
-                                        let _ = SetWindowPos(
-                                            hwnd,
-                                            HWND_BOTTOM,
-                                            0,
-                                            0,
-                                            0,
-                                            0,
-                                            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
-                                        );
+                                        let _ = ShowWindow(HWND(raw.0 as *mut _), SW_SHOWNOACTIVATE);
+                                    }
+                                    if !is_drawer_open {
+                                        crate::app::desktop_layer::settle(&df_win);
                                     }
                                 }
                                 #[cfg(not(windows))]

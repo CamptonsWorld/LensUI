@@ -19,6 +19,7 @@ pub(crate) mod suspend;
 pub(crate) mod topbar_hit;
 pub(crate) mod outside_click;
 pub(crate) mod desktop_folder;
+pub(crate) mod desktop_layer;
 pub(crate) mod webview_check;
 pub(crate) mod extra_docks;
 pub(crate) mod invoker;
