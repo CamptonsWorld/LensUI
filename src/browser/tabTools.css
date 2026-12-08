@@ -137,6 +137,15 @@
   background: var(--lb-key, var(--lens-bg-elevated));
   box-shadow: inset 0 0 0 1px var(--lb-key-edge, var(--lens-border-strong)), var(--lb-key-lift, 0 1px 0 var(--lens-border));
 }
+/* Three or four tabs: a small grid laid out like the page (three: one on the left, two stacked
+   on the right; four: two by two). */
+.lb-pair[data-n="3"], .lb-pair[data-n="4"] {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-auto-rows: 24px;
+  height: auto;
+}
+.lb-side .lb-pair[data-n="3"] > .lb-pair-half:first-child { grid-row: span 2; }
 .lb-pair-gap { flex: none; width: 1px; height: 14px; background: var(--lens-border-strong); }
 .lb-pair.is-active .lb-pair-gap { opacity: 0; }
 .lb-pair-act {
@@ -164,4 +173,5 @@
 }
 .lb-side [data-drop="pair"][data-side="left"]::after { left: 2px; }
 .lb-side [data-drop="pair"][data-side="right"]::after { left: calc(50% + 1px); }
+.lb-side [data-drop="pair"][data-side="all"]::after { left: 2px; width: calc(100% - 4px); }
 @media (prefers-reduced-motion: reduce) { .lb-side [data-drop="pair"]::after, .lb-pair-act { transition: none; } }

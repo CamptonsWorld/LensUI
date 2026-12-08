@@ -5600,7 +5600,7 @@
    "id": "card.music.musiccard",
    "kind": "card",
    "title": "Mini player",
-   "text": "Hover Spotify in the Dock. These work even with Music off. Mini player · Now Playing window · Spotify · Spotify theme for Spicetify (optional) · Music · Sound glow · Level meter · Media controls in the Top Bar. Music",
+   "text": "Lens Music works with Spotify as it is: play, pause, skip, seek, Like and the songs you've played, with nothing to set up. Mini player · Now Playing window · Spotify · Spotify theme for Spicetify (optional) · Music · Visualizer · App name · Side of the Dock. Music",
    "path": [
     "Settings",
     "Music",
@@ -5687,6 +5687,82 @@
     "tab": "music",
     "card": "MusicCard",
     "label": "Music"
+   },
+   "source": "src/components/MusicCard.tsx"
+  },
+  {
+   "id": "setting.music.musiccard.visualizer",
+   "kind": "setting",
+   "title": "Visualizer",
+   "text": "Small bars beside the title that move with the sound.",
+   "path": [
+    "Settings",
+    "Music",
+    "Mini player",
+    "Visualizer"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "music",
+    "card": "MusicCard",
+    "label": "Visualizer"
+   },
+   "source": "src/components/MusicCard.tsx"
+  },
+  {
+   "id": "setting.music.musiccard.app-name",
+   "kind": "setting",
+   "title": "App name",
+   "text": "Show Spotify, Edge or whichever app is playing, next to the title.",
+   "path": [
+    "Settings",
+    "Music",
+    "Mini player",
+    "App name"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "music",
+    "card": "MusicCard",
+    "label": "App name"
+   },
+   "source": "src/components/MusicCard.tsx"
+  },
+  {
+   "id": "setting.music.musiccard.side-of-the-dock",
+   "kind": "setting",
+   "title": "Side of the Dock",
+   "text": "Where the mini player sits: left or right.",
+   "path": [
+    "Settings",
+    "Music",
+    "Mini player",
+    "Side of the Dock"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "music",
+    "card": "MusicCard",
+    "label": "Side of the Dock"
+   },
+   "source": "src/components/MusicCard.tsx"
+  },
+  {
+   "id": "setting.music.musiccard.volume-per-notch",
+   "kind": "setting",
+   "title": "Volume per notch",
+   "text": "How far one scroll, or one tap of Volume down or up, moves the volume.",
+   "path": [
+    "Settings",
+    "Music",
+    "Mini player",
+    "Volume per notch"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "music",
+    "card": "MusicCard",
+    "label": "Volume per notch"
    },
    "source": "src/components/MusicCard.tsx"
   },
@@ -8619,6 +8695,21 @@
    "path": [
     "Keyboard",
     "Ctrl+Shift+X"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/LENS_BROWSER.md"
+   },
+   "source": "docs/LENS_BROWSER.md"
+  },
+  {
+   "id": "hotkey.ctrl-shift-l",
+   "kind": "hotkey",
+   "title": "Ctrl+Shift+L",
+   "text": "- A chat is a tab. Chat with Lens (the + menu, the pane's New chat, or Ctrl+Shift+L) opens a tab in the tab row and the left pane.",
+   "path": [
+    "Keyboard",
+    "Ctrl+Shift+L"
    ],
    "target": {
     "surface": "doc",
@@ -12298,6 +12389,23 @@
   {
    "id": "doc.lens-browser.6",
    "kind": "doc",
+   "title": "Lens Browser: Chat with your tabs",
+   "text": "Lens chat answers about more than the page in front of you (plan: plans/dia-parity.md). - A chat is a tab. Chat with Lens (the + menu, the pane's New chat, or Ctrl+Shift+L) opens a tab in the tab row and the left pane. Pick a page tab or another space and the chat waits in its tab; each space keeps its own. The × closes the tab; the chat stays under Chats. - The chat page: your chats on the left (Today, Yesterday, Previous 7 days, Previous 30 days, then by month) with a search, the conversation in the middle, and the chat box at the foot. The pill at the top right says which AI answers; press it for Settings › AI. - First visit: the chat tab opens on a short intro, then How should Lens answer? with three paths: a model on this PC (Ollama), a key (Claude, ChatGPT, Gemini, OpenRouter, Groq or Mistral), or your plan (Claude Desktop through Lens's connector; ChatGPT and Gemini open their own",
+   "path": [
+    "Docs",
+    "Lens Browser",
+    "Chat with your tabs"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/LENS_BROWSER.md",
+    "heading": "Chat with your tabs"
+   },
+   "source": "docs/LENS_BROWSER.md"
+  },
+  {
+   "id": "doc.lens-browser.7",
+   "kind": "doc",
    "title": "Lens Browser: Site permissions",
    "text": "Camera, microphone, location, notifications, reading the clipboard and several downloads at once. A page that asks gets a Lens bar under the address bar: Block (Esc), Allow once , Allow on this site (Enter). \"On this site\" and \"Block\" are kept per origin in state.json ( sitePermissions ); the site button beside the bookmark star shows them for the current site, and Settings › AI & Command › Lens Browser lists every site, each with Forget. No answer in 60 seconds is a Block; requests from non-web pages, unknown kinds, or a tab the agent acted on in the last 10 seconds are denied without asking. Rules: src-tauri/src/browser/permissions.rs (pure, tested); WebView2 wiring: its win module ( PermissionRequested + a deferral). Not yet run on a real PC; see docs/BROWSER AAA.md 2.1.",
    "path": [
@@ -12313,7 +12421,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.7",
+   "id": "doc.lens-browser.8",
    "kind": "doc",
    "title": "Lens Browser: Mini player",
    "text": "Switch away from a tab that's playing a video and the video keeps going in a small window that floats over everything (WebView2's picture-in-picture window: drag it anywhere, resize it, play or pause). The tab shows a small picture-in-picture mark in the sidebar. Go back to the tab and the video slips back into the page; close the small window to stop it. Only a video you're really watching pops out: playing, not tiny, and not a muted loop or a silent autoplay preview ( browser/auto pip.js , tested in browserAutoPip.test.ts ). A video you put in picture in picture yourself stays there when you come back. The tab in the mini player never sleeps. Settings › Browser › Mini player when you switch tabs (on by default).",
@@ -12330,7 +12438,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.8",
+   "id": "doc.lens-browser.9",
    "kind": "doc",
    "title": "Lens Browser: Right-click menu (in pages)",
    "text": "Ask about this · Summarise · Explain simply · Translate · Rewrite · Extract… · Add to Shelf · Copy as Markdown · Copy into context · Transcribe video · YouTube transcript · Picture in picture. Items adapt to what you clicked. Shift+right-click (or a text field) shows the page's own menu. The menu can be turned off in Settings.",
@@ -12347,7 +12455,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.9",
+   "id": "doc.lens-browser.10",
    "kind": "doc",
    "title": "Lens Browser: Languages: learn while you browse, translate pages",
    "text": "Settings › Languages ( src/browser/settings/SettingsPage.tsx LanguagesPane , prefs learn in src-tauri/src/browser/learn.rs , plan docs/plans/language-learning.md ). - Learn words while you browse. On English pages a few words switch to the language you're learning (11 languages, three levels, A few / Some / Lots) from a built-in starter list ( tools/learn/glossary.json ; a page gets only the language you are learning), so it works with no model and offline. Alt+Shift+L steps through switched words and opens the card from the keyboard. Words change in place (no elements wrapped, so React sites keep working) and are marked with a highlight. Point at one: the card shows the English, Hear it (a Windows voice), Save and I know it. A click flips the word back. - Translate pages. A page in another language gets a small note (Never, Offer, Always). In place swaps the text; side by side adds each",
@@ -12364,7 +12472,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.10",
+   "id": "doc.lens-browser.11",
    "kind": "doc",
    "title": "Lens Browser: YouTube transcripts",
    "text": "The page agent reads the caption track list the YouTube player itself loaded ( movie player.getPlayerResponse() or ytInitialPlayerResponse ) and fetches that track as json3 from the page (same origin). Tracks hosted anywhere but youtube.com are refused. The panel shows timestamped lines (click to seek), a find box, Summarise / Ask about it / Add to Shelf, and saves .txt , .srt or .md . With no captions it offers local whisper transcription through the existing transcribe url (needs yt-dlp set up by you, with a note about the site's terms).",
@@ -12381,7 +12489,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.11",
+   "id": "doc.lens-browser.12",
    "kind": "doc",
    "title": "Lens Browser: Site buttons (YouTube, X, Reddit)",
    "text": "Small matte bars, drawn in closed shadow roots by src-tauri/src/browser/site actions.js (part of the tab script, after the page agent and the marks' pure logic, which decides the buttons: LensMarks.siteButtons ). YouTube watch and Shorts: bottom right of the player, above its controls, fading with them. Save transcript (the captions job above, saved as Title [id].txt and .srt into Downloads and listed in Lens's downloads) · Download video · Summarise (the transcript goes to Ask; AI on only) · Picture in picture (in the page). Posts on X and Reddit: on hover, at the post's top right, left of the post's own buttons. Copy post (text and link, copied in the page) · Summarise (AI on only) · Download video (only on a post with a video). Clicks queue in the page agent's event queue ( yt transcript download , yt summarize , media download , post copy , post summarize ) through a one-time port th",
@@ -12398,7 +12506,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.12",
+   "id": "doc.lens-browser.13",
    "kind": "doc",
    "title": "Lens Browser: Commands",
    "text": "browser open(url?) , browser state , browser set viewport , browser set overlay , browser navigate(input, newTab) , browser tab {activate,close,move,pin,mute,sleep} , browser history nav(back forward reload) , browser zoom , browser find , browser space {add,remove,switch} , browser folder {add,remove,toggle} , browser bookmark toggle , browser history {search,clear} , browser downloads , browser download reveal , browser settings set , browser page(snapshot readable status) , browser events , browser agent {check,describe,act} , browser untrusted , browser captions , browser seek , browser pip . Events: lens://browser/state , lens://browser/downloads .",
@@ -12415,7 +12523,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.13",
+   "id": "doc.lens-browser.14",
    "kind": "doc",
    "title": "Lens Browser: Shared-file edits made on this branch",
    "text": "File Change --- --- src-tauri/Cargo.toml tauri gains the unstable feature (multi-webview). src-tauri/src/lib.rs mod browser; and 35 commands::browser:: registrations. src-tauri/src/commands/mod.rs pub(crate) mod browser; src-tauri/capabilities/browser.json New: capability for the browser-ui webview only. src/main.tsx browser surface route. .github/workflows/build.yml Parity job renders Lens Browser and runs the page-agent smoke test. .gitignore tools/parity/browser/{out,shots}/",
@@ -12432,7 +12540,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.15",
+   "id": "doc.lens-browser.16",
    "kind": "doc",
    "title": "Lens Browser: Native WebView2 extras (next step, `browser-native` feature)",
    "text": "Using Webview::with webview → controller().CoreWebView2() with webview2-com pinned to the version Tauri uses: ICoreWebView2Profile3::put PreferredTrackingPreventionLevel(STRICT) per space profile. ICoreWebView2 19::put MemoryUsageTargetLevel(LOW) for hidden live tabs, TrySuspend before sleeping instead of closing, Resume on activate. ICoreWebView2::CapturePreview → cropped PNG of the target element for the approval card. add ContextMenuRequested to put Lens items into the native menu (and drop the in-page one). add WebResourceRequested for a real sub-resource filter list. ICoreWebView2Controller::add AcceleratorKeyPressed so Ctrl+L/T/W/F/J work while a page has focus. ICoreWebView2 8::put IsMuted for true per-tab mute and IsDocumentPlayingAudio for the speaker badge.",
@@ -12449,7 +12557,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.16",
+   "id": "doc.lens-browser.17",
    "kind": "doc",
    "title": "Lens Browser: Research notes",
    "text": "Tauri 2.12: Webview exposes eval with callback , set bounds , with webview , hide/show , set zoom , navigate , reload ; the builder and add child sit behind the unstable feature (docs.rs: tauri::webview::Webview). WebView2: one environment per app is recommended; each extra user-data folder adds processes; MemoryUsageTargetLevel = Low and TrySuspend cut memory for hidden views (WebView2 performance). Tracking prevention is a per-profile level (ICoreWebView2Profile3). Extensions are supported unpacked only (ICoreWebView2Profile7). Agent approvals elsewhere: Perplexity's Comet stops for approval before logging in or buying, handles small steps on its own, and shows where it clicks with a stop button (Comet Assistant puts you in control). Lens goes further: payments and sign-ins are never done by the agent at all, and the rules run on the live element, not the model's description. Vertical ",
@@ -12466,7 +12574,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.17",
+   "id": "doc.lens-browser.18",
    "kind": "doc",
    "title": "Lens Browser: Style direction (v2)",
    "text": "Near-black canvas; the dither material (docs/DITHER.md) on backdrops and empty states only; cards with 1 px borders and 12–16 px radius; monospace for domains, timings, counts and captions (\"captured 3s ago\", \"Working · 1m 12s · 5 actions\"); small coloured status dots; a key chip on every button (⏎, Esc, hold ⏎); one light primary button per card.",
@@ -12483,7 +12591,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.18",
+   "id": "doc.lens-browser.19",
    "kind": "doc",
    "title": "Lens Browser: Make it yours",
    "text": "Settings (the gear in the foot of the left pane, full screen) › Appearance, once called Make it yours: a 2D accent field (x = hue, y = vivid → deep; arrow keys move it), Auto / Light / Dark, six two-tone presets, Dither and Grain (0–100), tabs tab position vertical / horizontal with five horizontal styles (Curved, Joined, Compact, Dynamic, Merged; src/browser/tabModes.ts ), density compact / comfortable, typeface Lens / System / Mono / Serif, Reset, and Customise (opens Lens Theme & Look). Stored in settings.appearance .",
@@ -12500,7 +12608,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.19",
+   "id": "doc.lens-browser.20",
    "kind": "doc",
    "title": "Lens Browser: Bring everything with you (import)",
    "text": "Chrome, Edge, Brave, Vivaldi, Opera / Opera GX, Firefox and Arc. detect() only checks folders. After you click Look inside and Allow and count , Lens reads one profile and shows counts; Import then runs step by step with a progress checklist. What Chromium browsers Firefox Arc --- --- --- --- Bookmarks (with folders) Bookmarks JSON places.sqlite (moz bookmarks) its Chromium profile History History (SQLite) places.sqlite (moz places) its Chromium profile Open + pinned tabs newest Sessions/Session (SNSS) sessionstore-backups/recovery.jsonlz4 — Spaces, pinned tabs, folders — — StorableSidebar.json SQLite is read by a small built-in reader ( import/sqlite.rs : b-tree pages, overflow, record types, row-id aliases); -wal files are not read, so a browser that's still open may lose the last few minutes of history. A file the browser holds locked gets \"Close X and try again\". mozLz4 is decoded by",
@@ -12517,7 +12625,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.20",
+   "id": "doc.lens-browser.21",
    "kind": "doc",
    "title": "Lens Browser: AI only if you want it / Free, bring your own model",
    "text": "settings.ai : a master switch plus Lens in new tabs, Page summaries, Ask in address bar and Transcripts. With the master off: the Ask and Transcript panels, approve pill, the reader view's Summarise and Ask buttons (the reader view itself is local and stays), Ask-on-Find, Glance summaries and every AI item in the page's right-click menu are hidden; \"ask …\" in the address bar becomes a web search; and browser agent act refuses to run. Below it, AiHookups.tsx (plan: plans/browser-ai-hookups.md): - Use your AI : one row each for Lens (a model on this PC), Claude, ChatGPT and Gemini. settings.ai.engine holds the browser's pick ( \"\" follows Lens Magic); the Ask panel sends it as per-ask overrides ( provider , cloud preset , claude via: \"key\" ), so the rest of Lens keeps its own pick. Keys go to Lens's sealed store ( ai set secret ). Picking a cloud row turns Lens Magic on if it was off and mo",
@@ -12534,7 +12642,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.21",
+   "id": "doc.lens-browser.22",
    "kind": "doc",
    "title": "Lens Browser: Agent run timeline",
    "text": "\"Working · 1m 12s ▾ · N actions\" (collapses the steps), Pause / Take over while running, grouped steps with an icon, a monospace sub-caption (\"search · sort · open ×6 · kept 3\") and a one-line why, a jump-to-tab chip, plain errors with Retry, an \"Acting in 1 tab\" card (\"+N kept, idle\"), \"Waiting for your OK to … · now\", then the approval card. Typing while a run is going steers it (the note joins the next turn's goal). Results render as cards: a comparison table with \"My pick\", a dithered map with numbered pins (no map tiles), and a place card with Add to calendar (downloads an .ics ) and Directions (an OpenStreetMap link).",
@@ -12551,7 +12659,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.22",
+   "id": "doc.lens-browser.23",
    "kind": "doc",
    "title": "Lens Browser: Approval cards",
    "text": "src/browser/approvalShape.ts builds a card model in the same shape as the shared approval model on feature/claude-control ( ApprovalRequest / ApprovalPreview , origin browser , kind element ), with four layouts: click/booking (element replica, details, \"I'll click this · captured 3s ago\"), delete (counts, \"Review all N\", Bin = undo, no hold), payment (amount in mono, card shown as last four only, warnings, always hold), send (TO recipient and the exact words, \"Don't send\"). When both branches merge, import the types from src/approval/model and delete the local copies. Payments are blocked by default. In \"This task can\", Pay or buy can be switched to \"Ask first\" for the current task by holding its chip; the agent then stops at the payment card and needs a hold to pay. Card numbers are never typed (field checks plus a Luhn check), with or without that switch, and sign-ins stay blocked.",
@@ -12568,7 +12676,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.23",
+   "id": "doc.lens-browser.24",
    "kind": "doc",
    "title": "Lens Browser: Delta items (docs/research/BROWSER_DELTA.md)",
    "text": "Item Status --- --- Steer, pause, take over Done (pause stops before the next step; take over focuses the page; steer adds a note). Glance link previews Done: Alt+click (or long-press) a link → a preview fills the content area with \"Open as tab ⏎ / Close Esc\"; optional ≤5 s local summary (provider local ). Tidy and auto-archive Done: Tidy (sidebar Lens row or Ctrl+Shift+K) shows its plan first (which tabs close, which archive) and changes nothing until Apply; it closes duplicates and archives tabs not opened today; tabs not opened for archiveAfterDays (default 14) auto-archive; archived tabs are listed and searchable in History and come back with a click. Space lock with Windows Hello Done: UserConsentVerifier ; if Hello isn't set up the space is hidden-only and unlocks on an explicit click. Needs real-hardware testing; the Hello prompt may open behind the window without the HWND interop",
@@ -12585,7 +12693,7 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "doc.lens-browser.24",
+   "id": "doc.lens-browser.25",
    "kind": "doc",
    "title": "Lens Browser: AAA pass",
    "text": "The feature map, what waits and why, and the real-hardware test list are in BROWSER AAA.md. In short, this pass added: Tab switching by keyboard, duplicate tab, a close button and arrow keys on the horizontal strip. Address suggestions from open tabs, bookmarks, history and search, with arrow keys. Back and forward that are only enabled when there is somewhere to go; a loading mark and Stop. Zoom in, out and reset, remembered per site. Find with previous and next. A new-tab page: a big Lens orb and wordmark, an inlaid search, one \"Most used\" row (the sites you visit most, topped up with bookmarks; hide any of them), Reopen chips for closed tabs and the Dashboard's widgets (docs/plans/new-tab.md). Lens's own page when a site fails to load. History with search, days, remove one and clear; downloads that survive a restart. Import item by item, with a receipt so an import can be removed in o",
@@ -13566,7 +13674,7 @@
    "id": "doc.music.1",
    "kind": "doc",
    "title": "Lens Music: What works with which app",
-   "text": "Any media-session app Spotify + your own developer app (optional) Apple Music (Store app) --- --- --- --- Title, artist, album, artwork ✓ (what the app shares) ✓ ✓ Play/pause, next, previous ✓ ✓ ✓ Seek, shuffle, repeat when the app enables them ✓ when enabled Synced lyrics (LRCLIB / your .lrc files) ✓ ✓ ✓ Real queue, add to queue — (Windows never shares a queue) ✓ GET/POST /me/player/queue — Playlists in the sidebar — ✓ GET /me/playlists — Like ✓ \"Liked\" in Lens, kept on this PC ✓ also saved in Spotify ( PUT/DELETE /me/library ) ✓ \"Liked\" in Lens \"More by\" artist — ✓ GET /artists/{id}/albums — Right column shows Your songs: \"Played before\" and \"Liked\" (local) Spotify's queue Your songs Apple Music has no public Windows API for Lens to use, so it's \"now playing via Windows\" only; users who want Apple Music itself themed can use Cider (a third-party client with its own themes).",
+   "text": "Any media-session app Spotify + your own developer app (optional) Apple Music (Store app) --- --- --- --- Title, artist, album, artwork ✓ (what the app shares) ✓ ✓ Play/pause, next, previous ✓ ✓ ✓ Seek, shuffle, repeat when the app enables them ✓ when enabled Synced lyrics (LRCLIB / your .lrc files) ✓ ✓ ✓ Real queue, add to queue — (Windows never shares a queue) ✓ GET/POST /me/player/queue — Playlists in the sidebar — ✓ GET /me/playlists — Like ✓ \"Liked\" in Lens, kept on this PC ✓ also saved in Spotify ( PUT/DELETE /me/library ) ✓ \"Liked\" in Lens \"More by\" artist — ✓ GET /artists/{id}/albums — Right column shows \"Played before\" (local) Spotify's queue (\"Playing next\") \"Played before\" Apple Music has no public Windows API for Lens to use, so it's \"now playing via Windows\" only; users who want Apple Music itself themed can use Cider (a third-party client with its own themes).",
    "path": [
     "Docs",
     "Lens Music",
@@ -13634,7 +13742,7 @@
    "id": "doc.music.7",
    "kind": "doc",
    "title": "Lens Music: 2. Now Playing window (tauri.conf.json, capabilities/default.json, main.tsx)",
-   "text": "Add \"nowplaying\" to capabilities/default.json → windows . In main.tsx : Open it with invoke(\"open surface\", { label: \"nowplaying\" }) . Layout (2026-12-04, Campton: \"undraggable with no way to close it… no redundancies, easy to track and find\"). Each thing shows in one place: - Title bar ( TitleBar ): the whole row is the drag area ( data-tauri-drag-region ; double-click maximises), \"Lens Music\", where it's playing from (a pill picker when more than one app plays) and the Lens traffic lights in the person's Window Buttons style and order. It shows in every mode, including \"Nothing is playing\", so the window can always be moved and closed. - Hero : the song, its artists, a \"Synced lyrics\" chip, and the song's own actions as raised buttons: Like (every player; src/music/localLikes.ts keeps up to 500 on this PC, and with a Spotify developer app connected it also saves in Spotify), Add to She",
+   "text": "Add \"nowplaying\" to capabilities/default.json → windows . In main.tsx : Open it with invoke(\"open surface\", { label: \"nowplaying\" }) . Layout (2026-12-04, Campton: \"visual parity… be relentless… our iconography and aesthetic suite\"). Three parts on a near-black window, each list in one place: - No title bar row (2026-12-06, matching the reference exactly): every part starts at the top. TitleBar is a drag strip over the right column with the Lens traffic lights (the person's Window Buttons style and order). In the compact mode, or with the right column hidden, it spans the top and carries the app picker. The Lens Music mark sits at the rail's foot. - Rail (left, Rail ): \"Search your songs\" (filters the stage's list), Your music (Lyrics, Played before, Liked, with counts), Playing in (every app with a media session; pick one to control it) and, with a Spotify developer app connected, Playl",
    "path": [
     "Docs",
     "Lens Music",
@@ -13651,7 +13759,7 @@
    "id": "doc.music.8",
    "kind": "doc",
    "title": "Lens Music: 3. Mini player — Dock (DockSurface.tsx) and Top Bar (TopBarSurface.tsx)",
-   "text": "At rest the pill shows artwork, the scrolling title, the app it plays in, play/pause and next, with the progress along the bottom. Pointed at or focused , the app name crossfades into Previous and Like (the pill keeps its size) and a seek bar appears. Scroll on it to change the volume by 4 points a notch ( set volume cmd ); the level shows in the slot for 1.2 s. The gallery draws the pointed-at state with hover . Read musicConfig once with music.config() and refresh it on lens://music/now or when Settings saves. The existing Top Bar media controls ( win media.rs , topBar.showMediaControls ) can stay as they are; when Lens Music is enabled the Top Bar should hide its old media controls to avoid showing two.",
+   "text": "The pill never changes size, so it can't be clipped by the Dock or Top Bar window. Its slot shows one of four faces: - At rest : artwork, the scrolling title, small visualizer bars that move with the sound ( music glow level , polled every 70 ms only while playing, visible and motion allowed), the app it plays in, play/pause and next, with the progress along the bottom. - Pointed at or focused : Previous, Like, Volume down, a volume meter, Volume up, Mini player settings (the gear) and Hide until the next song. - Settings (the gear): Move to the Top Bar or to the Dock ( music.setConfig({ miniPlayer }) ), which end of the Dock it sits at, Visualizer on or off, the app's name on or off, and All Lens Music settings (opens Settings › Music). - Volume : scroll on the pill, or press − / +, to change the volume by one notch ( set volume cmd ); the level shows for 1.2 s. How it looks (visualizer",
    "path": [
     "Docs",
     "Lens Music",

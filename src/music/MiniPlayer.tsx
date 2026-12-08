@@ -1,16 +1,24 @@
-// Mini player for the Dock or the Top Bar (mount snippet in docs/MUSIC.md). At rest: artwork,
-// the scrolling title, the app it plays in, play/pause and next, with the song's progress along the
-// bottom. Pointed at (or focused): the app name crossfades into Previous and Like, so more commands
-// appear without the pill changing size. Scroll on it to change the volume. Click the artwork or
-// title to open Lens Music.
+// Mini player for the Dock or the Top Bar (mount snippet in docs/MUSIC.md). Three faces in one pill
+// that never changes size:
+//  - At rest: artwork, the scrolling title, a small visualizer (or the app's name), play/pause, next,
+//    with the song's progress along the bottom.
+//  - Pointed at (or focused): the title crossfades into a control strip: Previous, Like, volume down /
+//    the level / volume up in notches, Settings and Hide.
+//  - Settings: Dock or Top Bar, which end of the Dock, visualizer, app name, all of Settings › Music.
+// Scroll on it to change the volume. Click the artwork to open Lens Music.
 import React, { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Heart, Pause, Play, SkipBack, SkipForward } from "lucide-react";
+import { emit } from "@tauri-apps/api/event";
+import {
+  ArrowLeft, ArrowLeftRight, AudioLines, Heart, Pause, PanelBottom, PanelTop, Play, Settings2, SkipBack, SkipForward, SlidersHorizontal, Tag, Volume1, Volume2, EyeOff,
+} from "lucide-react";
 import { music, useNowPlaying } from "./api";
 import { formatTime, miniState, type NowPlaying as NP } from "./model";
 import { placeholderArt } from "./art";
 import { isLiked, toggleLike, useLikes } from "./localLikes";
-import { quiet } from "../ui/oops";
+import { saveMiniPrefs, useMiniPrefs } from "./miniPrefs";
+import { oops, quiet } from "../ui/oops";
+import { reducedMotion } from "../ui/motion/tokens";
 import "./music.css";
 
 interface Props {
@@ -18,24 +26,47 @@ interface Props {
   variant?: "dock" | "topbar";
   onOpen?: () => void;
   fixed?: { now: NP; position: number };
-  /** Gallery: draw the pointed-at state. */
+  /** Gallery: draw the pointed-at state, or the settings face. */
   hover?: boolean;
+  face?: "settings";
 }
 
-/** One wheel notch changes the volume by this many points. */
-const WHEEL_STEP = 4;
+/** How often the visualizer asks for the sound level, at most. */
+const LEVEL_MS = 120;
 
-export const MiniPlayer: React.FC<Props> = ({ variant = "dock", onOpen, fixed, hover }) => {
+export const MiniPlayer: React.FC<Props> = ({ variant = "dock", onOpen, fixed, hover, face }) => {
   const live = useNowPlaying(2);
   const now = fixed?.now ?? live.now;
   const position = fixed?.position ?? live.position;
   const likes = useLikes();
-  const [volume, setVolume] = useState<number | null>(null);
+  const prefs = useMiniPrefs();
+  const [volume, setVolume] = useState<number | null>(fixed ? 62 : null);
   const [volShown, setVolShown] = useState(false);
+  const [settings, setSettings] = useState(face === "settings");
+  const [hiddenFor, setHiddenFor] = useState<string | null>(null);
   const volTimer = useRef<number | undefined>(undefined);
   const volRef = useRef<number | null>(null);
   volRef.current = volume;
+  const stepRef = useRef(prefs.step);
+  stepRef.current = prefs.step;
   const rootRef = useRef<HTMLDivElement>(null);
+  const vizRef = useRef<HTMLSpanElement>(null);
+
+  // One notch up or down, from the wheel or the − / + keys. Reads the level once, then keeps it.
+  const nudge = (dir: 1 | -1) => {
+    const apply = (base: number) => {
+      const v = Math.max(0, Math.min(100, Math.round(base + dir * stepRef.current)));
+      setVolume(v);
+      setVolShown(true);
+      window.clearTimeout(volTimer.current);
+      volTimer.current = window.setTimeout(() => setVolShown(false), 1200);
+      if (!fixed) invoke("set_volume_cmd", { level: v }).catch(quiet); // the next notch tries again
+    };
+    if (volRef.current !== null) apply(volRef.current);
+    else invoke<{ volume: number }>("get_quick_state_cmd").then((q) => apply(q.volume)).catch(quiet);
+  };
+  const nudgeRef = useRef(nudge);
+  nudgeRef.current = nudge;
 
   // Scroll to change the volume. A non-passive listener, so the page under the bar doesn't scroll.
   useEffect(() => {
@@ -43,55 +74,145 @@ export const MiniPlayer: React.FC<Props> = ({ variant = "dock", onOpen, fixed, h
     if (!el || fixed) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      const apply = (base: number) => {
-        const v = Math.max(0, Math.min(100, Math.round(base + (e.deltaY < 0 ? WHEEL_STEP : -WHEEL_STEP))));
-        setVolume(v);
-        setVolShown(true);
-        window.clearTimeout(volTimer.current);
-        volTimer.current = window.setTimeout(() => setVolShown(false), 1200);
-        invoke("set_volume_cmd", { level: v }).catch(quiet); // the next notch tries again
-      };
-      if (volRef.current !== null) apply(volRef.current);
-      else invoke<{ volume: number }>("get_quick_state_cmd").then((q) => apply(q.volume)).catch(quiet);
+      nudgeRef.current(e.deltaY < 0 ? 1 : -1);
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
   });
   useEffect(() => () => window.clearTimeout(volTimer.current), []);
+  // Know the level before the first notch, so the meter shows it on hover.
+  useEffect(() => {
+    if (fixed) return;
+    invoke<{ volume: number }>("get_quick_state_cmd").then((q) => setVolume(q.volume)).catch(quiet);
+  }, [fixed]);
+
+  const playing = now?.status === "playing";
+  // The visualizer follows the real sound level (the same one the Dock's music card glows with).
+  // One timer, about 8 times a second, only while playing and the window is shown; the bars glide
+  // between readings with a CSS transition, so there is no per-frame loop. It holds still whenever
+  // Lens's motion setting (or Windows' animation effects) says reduce, and follows that live.
+  const [still, setStill] = useState(() => reducedMotion());
+  useEffect(() => {
+    const root = document.documentElement;
+    const mq = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    const sync = () => setStill(reducedMotion());
+    const mo = new MutationObserver(sync);
+    mo.observe(root, { attributes: true, attributeFilter: ["data-motion"] });
+    mq?.addEventListener?.("change", sync);
+    return () => {
+      mo.disconnect();
+      mq?.removeEventListener?.("change", sync);
+    };
+  }, []);
+  useEffect(() => {
+    const bars = vizRef.current;
+    if (!bars || !prefs.visualizer || !playing || fixed || still) return;
+    let timer = 0;
+    let inflight = false;
+    let tick = 0;
+    const paint = (level: number) => {
+      const kids = bars.children;
+      for (let i = 0; i < kids.length; i++) {
+        const wobble = 0.55 + 0.45 * Math.sin(tick * 0.9 + i * 1.7);
+        (kids[i] as HTMLElement).style.transform = `scaleY(${Math.max(0.18, Math.min(1, level * 1.6 * wobble + 0.12))})`;
+      }
+    };
+    const step = () => {
+      if (inflight) return;
+      inflight = true;
+      tick++;
+      invoke<number>("music_glow_level")
+        .then((v) => paint(typeof v === "number" ? v : 0))
+        .catch(() => paint(0)) // no level (Music off, no session): the bars rest
+        .finally(() => (inflight = false));
+    };
+    const start = () => {
+      window.clearInterval(timer);
+      timer = document.visibilityState === "visible" ? window.setInterval(step, LEVEL_MS) : 0;
+    };
+    start();
+    document.addEventListener("visibilitychange", start);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", start);
+      paint(0);
+    };
+  }, [prefs.visualizer, playing, fixed, still]);
 
   // `position` is already live; freeze it so miniState doesn't extrapolate twice.
   const s = miniState(now ? { ...now, positionMs: position, updatedMs: 0 } : null, Date.now());
   if (!now || !s.visible) return null;
+  if (hiddenFor && hiddenFor === (now.trackKey || now.title)) return null;
   const art = now.artwork || placeholderArt(now.trackKey || now.title, 96);
   const liked = isLiked(likes, now.title, now.artist);
+  const where = variant;
+  const move = (to: "dock" | "topbar" | "off") => {
+    if (fixed) return;
+    music.config().then((c) => music.setConfig({ ...c, miniPlayer: to })).catch(oops("move the mini player"));
+  };
+  const openSettings = () => {
+    if (fixed) return;
+    invoke("open_surface", { label: "settings" }).then(() => emit("lens://settings-tab", "music")).catch(oops("open Settings"));
+  };
+  const lvl = volume ?? 0;
   return (
-    <div ref={rootRef} className={`lm-mini lm-mini-${variant}${hover ? " is-hover" : ""}${volShown ? " is-vol" : ""}`} role="group"
-      aria-label={`Now playing: ${s.label}. Scroll to change the volume.`} style={{ ["--lm-pct" as string]: `${s.progress * 100}%` }}>
+    <div ref={rootRef}
+      className={`lm-mini lm-mini-${variant}${hover ? " is-hover" : ""}${volShown ? " is-vol" : ""}${settings ? " is-settings" : ""}${prefs.side === "start" ? " is-start" : ""}`}
+      role="group" aria-label={`Now playing: ${s.label}. Scroll to change the volume.`}
+      style={{ ["--lm-pct" as string]: `${s.progress * 100}%`, ["--lm-vol-k" as string]: String(lvl / 100) }}
+      onMouseLeave={() => face !== "settings" && setSettings(false)}>
       <button type="button" data-weight="medium" className="lm-mini-open" onClick={onOpen} aria-label="Open Lens Music">
         <img className="lm-mini-art" src={art} alt="" />
-        <span className={`lm-mini-label ${s.marquee ? "lm-marquee" : ""}`}>
-          <span>{s.label}</span>
-          {s.marquee && <span aria-hidden>{s.label}</span>}
-        </span>
       </button>
-      {/* One slot, three faces: the app name at rest, Previous + Like when pointed at, the volume while scrolling. */}
+
+      {/* One slot, four faces: the title (rest), the control strip (pointed at), the settings, the volume. */}
       <span className="lm-mini-slot">
-        {variant === "dock" && <span className="lm-mini-source">{s.source}</span>}
-        <span className="lm-mini-more">
-          <button type="button" data-weight="medium" className="lm-mini-btn" aria-label="Previous song" disabled={!now.controls.prev} onClick={() => music.control("prev")}>
-            <SkipBack size={14} fill="currentColor" />
-          </button>
-          <button type="button" data-weight="medium" className={`lm-mini-btn${liked ? " is-on" : ""}`} aria-label={liked ? "Unlike" : "Like"} aria-pressed={liked}
-            onClick={() => toggleLike({ title: now.title, artist: now.artist, source: now.sourceLabel })}>
-            <Heart size={14} fill={liked ? "currentColor" : "none"} />
-          </button>
+        <span className="lm-mini-rest">
+          <span className={`lm-mini-label ${s.marquee ? "lm-marquee" : ""}`}>
+            <span>{s.label}</span>
+            {s.marquee && <span aria-hidden>{s.label}</span>}
+          </span>
+          {prefs.visualizer && (
+            <span ref={vizRef} className={`lm-mini-viz${playing ? " is-on" : ""}`} aria-hidden><i /><i /><i /><i /></span>
+          )}
+          {prefs.showSource && variant === "dock" && <span className="lm-mini-source">{s.source}</span>}
         </span>
+
+        <span className="lm-mini-more" role="toolbar" aria-label="Song controls">
+          <button type="button" data-weight="medium" className="lm-mini-key" aria-label="Previous song" disabled={!now.controls.prev} onClick={() => music.control("prev")}><SkipBack size={13} fill="currentColor" /></button>
+          <button type="button" data-weight="medium" className={`lm-mini-key${liked ? " is-on" : ""}`} aria-label={liked ? "Unlike" : "Like"} aria-pressed={liked}
+            onClick={() => toggleLike({ title: now.title, artist: now.artist, source: now.sourceLabel })}><Heart size={13} fill={liked ? "currentColor" : "none"} /></button>
+          <span className="lm-mini-vol-group" role="group" aria-label="Volume">
+            <button type="button" data-weight="medium" className="lm-mini-key" aria-label="Volume down" onClick={() => nudge(-1)}><Volume1 size={13} /></button>
+            <span className="lm-mini-meter" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={lvl} aria-label={`Volume ${lvl}%`}><i /></span>
+            <button type="button" data-weight="medium" className="lm-mini-key" aria-label="Volume up" onClick={() => nudge(1)}><Volume2 size={13} /></button>
+          </span>
+          <button type="button" data-weight="medium" className="lm-mini-key" aria-label="Mini player settings" aria-pressed={settings} onClick={() => setSettings(true)}><Settings2 size={13} /></button>
+          <button type="button" data-weight="medium" className="lm-mini-key" aria-label="Hide until the next song" onClick={() => setHiddenFor(now.trackKey || now.title)}><EyeOff size={13} /></button>
+        </span>
+
+        <span className="lm-mini-set" role="toolbar" aria-label="Mini player settings">
+          <button type="button" data-weight="medium" className="lm-mini-key" aria-label="Back" onClick={() => setSettings(false)}><ArrowLeft size={13} /></button>
+          <button type="button" data-weight="medium" className="lm-mini-key" aria-label={where === "dock" ? "Move to the Top Bar" : "Move to the Dock"} onClick={() => move(where === "dock" ? "topbar" : "dock")}>
+            {where === "dock" ? <PanelTop size={13} /> : <PanelBottom size={13} />}
+          </button>
+          {variant === "dock" && (
+            <button type="button" data-weight="medium" className="lm-mini-key" aria-label={prefs.side === "end" ? "Move to the Dock's left end" : "Move to the Dock's right end"} onClick={() => saveMiniPrefs({ side: prefs.side === "end" ? "start" : "end" })}><ArrowLeftRight size={13} /></button>
+          )}
+          <button type="button" data-weight="medium" className="lm-mini-key" aria-label="Visualizer" aria-pressed={prefs.visualizer} onClick={() => saveMiniPrefs({ visualizer: !prefs.visualizer })}><AudioLines size={13} /></button>
+          {variant === "dock" && (
+            <button type="button" data-weight="medium" className="lm-mini-key" aria-label="App name" aria-pressed={prefs.showSource} onClick={() => saveMiniPrefs({ showSource: !prefs.showSource })}><Tag size={13} /></button>
+          )}
+          <button type="button" data-weight="medium" className="lm-mini-key" aria-label="All Lens Music settings" onClick={openSettings}><SlidersHorizontal size={13} /></button>
+        </span>
+
         <span className="lm-mini-vol" aria-live="polite">{volume !== null ? `${volume}%` : ""}</span>
       </span>
-      <button type="button" data-weight="heavy" className="lm-mini-btn lm-mini-play" aria-label={s.icon === "pause" ? "Pause" : "Play"} disabled={!s.canToggle} onClick={() => music.control("play_pause")}>
+
+      <button type="button" data-weight="heavy" className="lm-mini-key lm-mini-play" aria-label={s.icon === "pause" ? "Pause" : "Play"} disabled={!s.canToggle} onClick={() => music.control("play_pause")}>
         {s.icon === "pause" ? <Pause size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" />}
       </button>
-      <button type="button" data-weight="medium" className="lm-mini-btn" aria-label="Next song" disabled={!now.controls.next} onClick={() => music.control("next")}>
+      <button type="button" data-weight="medium" className="lm-mini-key" aria-label="Next song" disabled={!now.controls.next} onClick={() => music.control("next")}>
         <SkipForward size={14} fill="currentColor" />
       </button>
       <span className="lm-mini-progress" aria-hidden />

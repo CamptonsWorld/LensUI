@@ -830,7 +830,9 @@ const SCENARIOS = [
       await shot(br, "browser-setup-look");
       await next(); // look → theme
       await br.waitForSelector(".lb-setup[data-step='theme'] .lb-theme", { timeout: 5000 });
-      await next(); // theme → privacy
+      await next(); // theme → new tab
+      await br.waitForSelector(".lb-setup[data-step='newtab'] .lb-setup-newtab", { timeout: 5000 });
+      await next(); // new tab → privacy
       await domClick(br.locator(".lb-setup-toggle[aria-label='Block ads and trackers']"));
       await domClick(br.locator(".lb-setup-engine", { hasText: "Startpage" }).locator("input"));
       await next(); // privacy → ai

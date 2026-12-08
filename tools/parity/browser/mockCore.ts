@@ -2,6 +2,7 @@
 import { invoke as baseInvoke } from "../mock/core";
 // The Lens Store opens inside the browser: its commands answer with the apps harness's sample data.
 import { invoke as appsInvoke } from "../apps/mockCore";
+import { emitLocal } from "../mock/event";
 export { convertFileSrc, isTauri } from "../mock/core";
 
 const extra: Record<string, (a: any) => any> = {
@@ -24,15 +25,31 @@ const extra: Record<string, (a: any) => any> = {
   browser_import_receipts: () => (globalThis as any).__lensImportReceipts ?? [],
   browser_import_undo: () => (globalThis as any).__lensBrowserView,
   shelf_add: () => "s9",
-  // Split view: "with" pairs two tabs and "close" separates them, so dropping a tab on a tab in
-  // the left pane shows the pair row (docs/plans/tab-pairs.md).
+  // Split view like the core (model.rs): "with" pairs two tabs, "add" puts another in a split
+  // (up to four), "leave" takes one out and "close" ends a split, so drops in the left pane show
+  // their rows (docs/plans/tab-pairs.md).
   browser_split: (a) => {
     const g = globalThis as any;
     const v = g.__lensBrowserView;
-    if (!v || (a.action !== "with" && a.action !== "close")) return v;
-    const ids = [a.tab, a.other].filter(Boolean);
-    const splits = (v.state.splits ?? []).filter((x: any) => !ids.includes(x.left) && !ids.includes(x.right));
-    if (a.action === "with" && a.tab && a.other) splits.push({ left: a.tab, right: a.other, ratio: 0.5 });
+    if (!v) return v;
+    const all = (x: any) => [x.left, x.right, ...(x.more ?? [])];
+    let splits: any[] = (v.state.splits ?? []).map((x: any) => ({ ...x, more: [...(x.more ?? [])] }));
+    const leave = (id: string) => {
+      splits = splits.flatMap((x) => {
+        if (!all(x).includes(id)) return [x];
+        const rest = all(x).filter((m) => m !== id);
+        return rest.length < 2 ? [] : [{ ...x, left: rest[0], right: rest[1], more: rest.slice(2) }];
+      });
+    };
+    if (a.action === "with" && a.tab && a.other) { leave(a.tab); leave(a.other); splits.push({ left: a.tab, right: a.other, ratio: 0.5, more: [] }); }
+    else if (a.action === "add" && a.tab && a.other) {
+      const sp = splits.find((x) => all(x).includes(a.tab));
+      if (!sp) splits.push({ left: a.tab, right: a.other, ratio: 0.5, more: [] });
+      else if (!all(sp).includes(a.other) && all(sp).length < 4) { leave(a.other); splits.find((x) => all(x).includes(a.tab)).more.push(a.other); }
+    }
+    else if (a.action === "leave" && a.tab) leave(a.tab);
+    else if (a.action === "close" && a.tab) splits = splits.filter((x) => !all(x).includes(a.tab));
+    else return v;
     g.__lensBrowserView = { ...v, state: { ...v.state, splits } };
     return g.__lensBrowserView;
   },
@@ -64,6 +81,24 @@ const extra: Record<string, (a: any) => any> = {
   ],
   save_config_patch_cmd: () => ({}),
 };
+
+// ?ask=1: Lens chat answers (docs/plans/dia-parity.md screenshots): a folder plan for /organise,
+// a short comparison for anything else.
+if (new URLSearchParams(globalThis.location?.search ?? "").get("ask") === "1") {
+  let n = 0;
+  extra.ai_ask = (a) => {
+    const id = `ask-${++n}`;
+    const organise = String(a?.req?.prompt ?? "").includes('{"folders"');
+    const text = organise
+      ? JSON.stringify({ folders: [{ name: "Errands", tabs: [2, 3, 4] }, { name: "Work", tabs: [1, 5, 6] }] })
+      : "**Harbor & Vine** is the better pick for Friday: tables at 8:00 and a set menu at $48.\n\n| | Harbor & Vine | Pull requests |\n|---|---|---|\n| What it is | Restaurant booking | Code review |\n| Needs you | Pick a time | 2 reviews |";
+    setTimeout(() => {
+      emitLocal("lens://ai/delta", { id, text });
+      emitLocal("lens://ai/done", { id, provider: "local", model: "llama3.2:3b" });
+    }, 300);
+    return id;
+  };
+}
 
 export async function invoke<T = any>(cmd: string, args?: any): Promise<T> {
   // A scene can stand in for the core on some commands (the website's click-around browser, entry.tsx).

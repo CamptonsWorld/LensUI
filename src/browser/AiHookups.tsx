@@ -35,8 +35,8 @@ export function AiHookups({ value, onChange, status }: { value: BrowserAi; onCha
 
   const hasKey: Partial<Record<KeyedProvider, boolean>> = {
     claude: !!st?.providers.find((p) => p.kind === "claude")?.has_key,
-    openai: !!presets.find((p) => p.id === "openai")?.has_key,
-    gemini: !!presets.find((p) => p.id === "gemini")?.has_key,
+    // Each cloud preset's key is stored under the preset's own id (openai, gemini, openrouter…).
+    ...Object.fromEntries(presets.map((p) => [p.id, !!p.has_key])),
   };
   const localUp = !!st?.providers.some((p) => p.kind === "local" && p.available);
   const picked = isEngine(value.engine) ? value.engine : undefined;
@@ -139,7 +139,7 @@ export function AiHookups({ value, onChange, status }: { value: BrowserAi; onCha
 }
 
 /** "Let your AI apps use Lens Browser": Claude Desktop in one press, copy steps for the rest. */
-function AppsUseLens() {
+export function AppsUseLens({ bare }: { bare?: boolean } = {}) {
   const [cs, setCs] = useState<Gen.ClaudeConnectStatus | null>(null);
   const [mcp, setMcp] = useState<{ command: string; args: string[] } | null>(null);
   const [preview, setPreview] = useState<Gen.ClaudeConfigPreview | null>(null);
@@ -223,10 +223,12 @@ function AppsUseLens() {
 
   return (
     <>
-      <div className="lb-settings-head">
-        <h2>Let your AI apps use Lens Browser</h2>
-        <p className="lb-dim">Claude and other apps can read the page you have open and work in your tabs.</p>
-      </div>
+      {bare ? null : (
+        <div className="lb-settings-head">
+          <h2>Let your AI apps use Lens Browser</h2>
+          <p className="lb-dim">Claude and other apps can read the page you have open and work in your tabs.</p>
+        </div>
+      )}
       <section className="lb-card lb-hooks" aria-label="Let your AI apps use Lens Browser">
         <div className="lb-hook">
           <div className="lb-hook-row">

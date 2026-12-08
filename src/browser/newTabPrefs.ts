@@ -41,6 +41,9 @@ export interface NewTabPrefs {
   noteTint: "plain" | "yellow" | "green" | "blue" | "pink" | "violet";
   /** A faint field of stars behind the page that leans with the pointer (SpaceField.tsx). */
   space: boolean;
+  /** The page takes on today's weather: a warm sky in sun, grey in cloud, blue in rain, pale in snow
+   *  (2026-12-07, Campton). Needs the Dashboard's Weather widget, like the clock's weather. */
+  weatherLook: boolean;
 }
 
 export const TILES = { min: 4, max: 16 } as const;
@@ -65,6 +68,7 @@ export const DEFAULT_NEWTAB: NewTabPrefs = {
   clockWeather: true,
   noteTint: "plain",
   space: true,
+  weatherLook: true,
 };
 
 const ids = SECTIONS.map((s) => s.id);
@@ -95,6 +99,7 @@ export function newTabOf(a: Pick<Appearance, "newtab" | "newtabWidgets"> | null 
     clockSize: pick(n.clockSize, ["small", "medium", "large"] as const, d.clockSize),
     noteTint: pick(n.noteTint, ["plain", "yellow", "green", "blue", "pink", "violet"] as const, d.noteTint),
     space: bool(n.space, d.space),
+    weatherLook: bool(n.weatherLook, d.weatherLook),
   };
 }
 
@@ -153,6 +158,20 @@ export function weatherEmoji(code: number, hour: number): string {
   if (code >= 80 && code <= 82) return "🌦️";
   if (code >= 95) return "⛈️";
   return "🌡️";
+}
+
+export type WeatherMood = "sun" | "night" | "cloud" | "fog" | "rain" | "snow" | "storm";
+
+/** Which sky the new tab wears for a WMO weather code at this hour. */
+export function weatherMood(code: number, hour: number): WeatherMood {
+  const night = hour < 6 || hour >= 19;
+  if (code === 0 || code === 1) return night ? "night" : "sun";
+  if (code === 2 || code === 3) return "cloud";
+  if (code === 45 || code === 48) return "fog";
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return "snow";
+  if (code >= 95) return "storm";
+  if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return "rain";
+  return night ? "night" : "cloud";
 }
 
 /** Clock hand angles in degrees (12 o'clock is 0): hour, minute, second. */
