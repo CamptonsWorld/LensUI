@@ -195,6 +195,18 @@ export function addressInPane(a: Appearance, o: { sideOpen: boolean; horizontal:
   return layoutOf(a).addressInSidebar && o.sideOpen && !o.horizontal && !o.stack;
 }
 
+/** The narrowest the pane gets while it holds the address, keys and window buttons (logical px). */
+export const PANE_ADDRESS_MIN = 300;
+
+/**
+ * The pane's drawn width: the saved width, but never so narrow that the address squeezes below the
+ * Search anything box it replaces (2026-12-08, Campton: "too squashed"). The saved width is kept, so
+ * turning the address back off returns the pane to it.
+ */
+export function paneWidth(width: number, addressInPane: boolean): number {
+  return addressInPane ? Math.max(width, PANE_ADDRESS_MIN) : width;
+}
+
 /**
  * The page frame, in px: the gap around it, its radius, and how far the native page sits inside the
  * frame's edge. Native child webviews are square, so the page is inset by ceil(0.3 × radius) (a

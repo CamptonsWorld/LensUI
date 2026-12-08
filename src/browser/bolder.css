@@ -267,7 +267,8 @@
   background: var(--lb-well, var(--lens-bg-base)); border: 1px solid var(--lens-border);
   transform-origin: top; animation: lb-drawer-down var(--lens-dur-open, 360ms) var(--lens-ease-open, ease-out);
 }
-.lb-root .lb-lib-drawer .lb-panel-head .lb-push { display: none; }
+/* Its close key stays (2026-12-08, Campton: "there's no way to close it"); Escape closes it too. */
+.lb-root .lb-lib-drawer .lb-panel-head .lb-push { flex: none; }
 .lb-root .lb-lib-drawer-body { max-height: min(52vh, 460px); overflow-y: auto; min-height: 0; }
 @keyframes lb-drawer-down {
   from { opacity: 0; clip-path: inset(0 0 100% 0 round 12px); transform: translateY(-4px); }

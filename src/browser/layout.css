@@ -20,15 +20,19 @@
 .lb-root.lb-framed .lb-top ~ * .lb-page { margin-top: 0; }
 
 /* ---------- Address and keys at the top of the pane ---------- */
-.lb-side-top.has-keys { gap: 2px; }
+.lb-side-top.has-keys { gap: 4px; }
 .lb-hspace-wrap.is-gone { display: none; }
-.lb-side-keys { display: flex; align-items: center; gap: 2px; }
-.lb-side-addr { position: relative; z-index: 30; display: grid; gap: 6px; }
-.lb-side-addr .lb-addr { flex: none; width: 100%; min-width: 0; box-sizing: border-box; }
+.lb-side-keys { display: flex; align-items: center; gap: 4px; }
+.lb-side-addr { position: relative; z-index: 30; display: grid; gap: 8px; margin-top: 2px; }
+/* The address is as roomy as the Search anything box it stands in for (2026-12-08, Campton): the
+   same 40 px height, 14 px type and 12 px corners, and no side margin, so it never overflows the pane. */
+.lb-side-addr .lb-addr { flex: none; width: 100%; min-width: 0; box-sizing: border-box; height: 40px; margin: 0; padding: 0 6px 0 12px; gap: 10px; border-radius: 12px; font-size: 14px; }
+.lb-side-addr .lb-addr input { font-size: 14px; }
+.lb-side-addr .lb-crumbs { font-size: 13px; }
 /* Suggestions get room to read: wider than the pane, over the page (the page hides meanwhile). */
 .lb-side-addr .lb-suggest { right: auto; width: min(560px, calc(100vw - 32px)); }
 .lb-side-right .lb-side-addr .lb-suggest { left: auto; right: 0; }
-.lb-side-addr .lb-loadbar { position: absolute; left: 10px; right: 10px; top: 31px; }
+.lb-side-addr .lb-loadbar { position: absolute; left: 12px; right: 12px; top: 39px; }
 .lb-side-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .lb-side-tools:empty { display: none; }
 .lb-side-tools .lb-approve-pill { flex: 1 1 100%; justify-content: center; }

@@ -659,9 +659,9 @@ export function Sidebar(props: Props) {
                 </div>
               ) : null}
               {libOpen && props.sheet ? (
-                // The Library slides down right under its button, above your tabs; the same button
-                // closes it (2026-12-05, Campton: no jump to another screen with a small ×).
-                <div className="lb-lib-drawer" role="region" aria-label="Library">
+                // The Library slides down right under its button, above your tabs. Its × or Escape
+                // closes it (2026-12-08, Campton: opened from your menu, there was no way to close it).
+                <div className="lb-lib-drawer" role="region" aria-label="Library" onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); props.onClosePanel?.(); } }}>
                   {props.sheet.head}
                   <div className="lb-lib-drawer-body">{props.sheet.body}</div>
                 </div>

@@ -31,7 +31,7 @@ import { clampRatio, members, pairFor, splitOf, splitTiles, SPLIT_MAX_TABS, type
 import { TabStrip } from "./TabStrip";
 import { BrowserSetup, type SetupSeed } from "./BrowserSetup";
 import { cssVars, geometry, validStyle } from "./tabModes";
-import { addressInPane, frameBox, frameVars, layoutOf } from "./layout";
+import { addressInPane, frameBox, frameVars, layoutOf, paneWidth } from "./layout";
 import { newTabOf } from "./newTabPrefs";
 import { lookClasses, lookOf, lookVars } from "./look";
 import { youOf } from "./you";
@@ -602,7 +602,16 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const [liveSide, setLiveSide] = useState<number | null>(null);
   const inSettings = !!settingsAt;
   // Settings' sections sit in the left pane when it shows in full; otherwise the page lists them itself.
-  const sideNav = sideOpen && !horizontal && sidePrefs.mode === "full";
+  // With the tab row off the pane is the only place your tabs show, so settings keep their list in
+  // the page and the pane keeps your tabs (2026-12-08, Campton: "tabs disappearing when changing
+  // tabs mode").
+  const sideNav = sideOpen && !horizontal && sidePrefs.mode === "full" && appearance.tabRow !== false;
+  // Switching to side tabs brings the pane back, so the tabs never land somewhere hidden.
+  const wasHorizontal = useRef(horizontal);
+  useEffect(() => {
+    if (wasHorizontal.current && !horizontal) setSideOpen(true);
+    wasHorizontal.current = horizontal;
+  }, [horizontal]);
   const openSettings = (at: PaneId | null) => {
     setChatView(null);
     setPanel(null);
@@ -1874,6 +1883,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // Pinned tabs sit as icons in the tab row unless Make it yours › Layout puts them in the pane.
   const pinsInRow = tabRow && lay.pins !== "pane";
   const geo = geometry(horizontal ? "horizontal" : "vertical", tabStyle, appearance.density, tabRow, appearance.tabRowAbove === true);
+  // The address, keys and window buttons at the top of the left pane (no top row while it's open).
+  const inPane = addressInPane(appearance, { sideOpen, horizontal, stack: sidePrefs.mode === "stack" });
   const schemeVars = appearance.scheme === "auto" ? {} : SCHEME_TOKENS[appearance.scheme];
   const rootStyle = {
     ...schemeVars,
@@ -1881,13 +1892,11 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     // The browser's own accent and scheme feed the accent tokens; never the raw --lens-accent.
     ...accentVars,
     ...(TYPEFACES[appearance.typeface] ? { "--lens-font": TYPEFACES[appearance.typeface] } : {}),
-    "--lb-side": `${sidePrefs.mode === "stack" ? 56 : liveSide ?? sidePrefs.width}px`,
+    "--lb-side": `${sidePrefs.mode === "stack" ? 56 : paneWidth(liveSide ?? sidePrefs.width, inPane)}px`,
     ...cssVars(geo),
     ...frameVars(lay),
     ...lookVars(look),
   } as React.CSSProperties;
-  // The address, keys and window buttons at the top of the left pane (no top row while it's open).
-  const inPane = addressInPane(appearance, { sideOpen, horizontal, stack: sidePrefs.mode === "stack" });
   // The window frame: Lens's traffic lights at the start of whichever row owns the top-left corner.
   const host = buttonsHost({ frame: frameOf(appearance), sideOpen, horizontal, sideMode: sidePrefs.mode, side: sidePrefs.side, firstRow: geo.rows[0], paneTop: inPane });
   const winButtons = <WindowButtons styleVariant={config?.windowControls?.style} order={config?.windowControls?.order} />;
