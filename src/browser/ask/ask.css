@@ -98,3 +98,47 @@
   .lb-ask-chip button { transition: none; }
   .lb-ask-list, .lb-ask-sheet, .lb-ask-plan, .lb-ask-queue li { animation: none; }
 }
+
+/* ---- A chat reply (2026-12-08): plain text under your message, a quiet row of actions under it.
+   No card, no timer: the task card is only for tasks on the page. ---- */
+.lb-reply { align-self: stretch; padding: 2px 2px 0; color: var(--lens-fg); white-space: normal; }
+.lb-reply .lb-answer-text { white-space: pre-wrap; }
+.lb-reply.is-note { color: var(--lens-fg-secondary); }
+.lb-reply-actions { display: flex; align-items: center; gap: 2px; margin: 6px 0 0 -6px; }
+.lb-reply-act {
+  all: unset; box-sizing: border-box; display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 8px;
+  color: var(--lens-fg-muted); cursor: pointer;
+  transition: background-color var(--lens-dur-fast) var(--lens-ease-out), color var(--lens-dur-fast) var(--lens-ease-out);
+}
+.lb-reply-act:hover { background: var(--lens-bg-hover); color: var(--lens-fg); }
+.lb-reply-act:disabled { cursor: default; color: var(--lens-fg-secondary); background: none; }
+.lb-reply-act:focus-visible, .lb-reply-do:focus-visible { outline: 2px solid var(--lens-focus-ring); outline-offset: 1px; }
+.lb-reply-do {
+  all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; height: 28px; margin-left: 6px; padding: 0 10px;
+  border-radius: 999px; font-size: 12px; color: var(--lens-fg-secondary); border: 1px solid var(--lens-border); cursor: pointer;
+  transition: background-color var(--lens-dur-fast) var(--lens-ease-out), color var(--lens-dur-fast) var(--lens-ease-out);
+}
+.lb-reply-do:hover { background: var(--lens-bg-hover); color: var(--lens-fg); }
+/* While the first words are on their way: three soft dots where the reply will be. */
+.lb-reply-wait { display: flex; gap: 5px; height: 22px; align-items: center; padding: 0 2px; }
+.lb-reply-wait span { width: 6px; height: 6px; border-radius: 50%; background: var(--lens-fg-muted); animation: lb-reply-dot 1.2s var(--lens-ease-out) infinite; }
+.lb-reply-wait span:nth-child(2) { animation-delay: 0.15s; }
+.lb-reply-wait span:nth-child(3) { animation-delay: 0.3s; }
+@keyframes lb-reply-dot { 0%, 60%, 100% { opacity: 0.3; } 30% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .lb-reply-wait span { animation: none; }
+  .lb-reply-act, .lb-reply-do { transition: none; }
+}
+
+/* "This task can" in the chat box: a quiet shield until a task runs. Its switches are checkboxes
+   inside the box's form, so they keep their own look (the box styles its own text field only). */
+.lb-compose .lb-can-row input { all: revert; position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; margin: 0; }
+.lb-can.is-quiet { padding: 0; border: 0; background: none; }
+.lb-can-rows .lb-can-row { justify-content: flex-start; }
+.lb-can-head { padding: 2px 8px 6px; font-size: 12px; font-weight: 600; color: var(--lens-fg-secondary); }
+/* Outside the chat tab's box (the side panel), the switches open above the box the same way. */
+.lb-compose { position: relative; }
+.lb-compose .lb-can-rows {
+  position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 5; display: flex; flex-direction: column; gap: 2px; width: min(340px, 100%); padding: 8px;
+  border-radius: 14px; border: 1px solid var(--lens-border); background: var(--lens-bg-elevated); box-shadow: 0 12px 32px -16px rgb(0 0 0 / 0.6);
+}

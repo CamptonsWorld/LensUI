@@ -337,6 +337,13 @@ const aiStatusMock = {
   active: "ollama",
   privacy: "ask_each_time",
 } as any;
+// ?via=app (chat-shots.mjs): Lens Magic answers in the Claude app, on the person's Claude plan.
+if (p.get("via") === "app") {
+  aiStatusMock.active = "claude";
+  aiStatusMock.providers = aiStatusMock.providers.map((x: { kind: string }) => (x.kind === "claude" ? { ...x, label: "Claude app (your Claude plan)", model: "claude-app", needs_key: false, has_key: false } : x));
+}
+// &local=0: no model on this PC either.
+if (p.get("local") === "0") aiStatusMock.providers = aiStatusMock.providers.map((x: { kind: string }) => (x.kind === "local" ? { ...x, available: false } : x));
 
 const hist = (url: string, title: string, agoMin: number, visits: number) => ({ url, title, lastVisitMs: NOW - agoMin * 60_000, visits });
 const historySeed = [

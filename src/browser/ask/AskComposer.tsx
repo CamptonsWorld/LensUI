@@ -17,7 +17,8 @@ type SlashRow = { kind: "skill"; skill: Skill } | { kind: "new" } | { kind: "not
 export interface ComposerSend {
   text: string;
   refs: MentionRef[];
-  /** The open page goes with the ask (its chip wasn't removed). */
+  /** The open page goes with the ask: you added it (a starter like "Summarise this page"). A new
+   *  ask starts with nothing attached (2026-12-08); @ adds the page or any tab in one click. */
   page: boolean;
 }
 
@@ -49,7 +50,8 @@ export function AskComposer(p: {
 }) {
   const [input, setInput] = useState("");
   const [refs, setRefs] = useState<MentionRef[]>([]);
-  const [page, setPage] = useState(true);
+  // Nothing goes with an ask until you add it (2026-12-08, Campton: "don't start a chat with tab context").
+  const [page, setPage] = useState(false);
   const [picker, setPicker] = useState<Picker | null>(null);
   const [index, setIndex] = useState(0);
   const [sheet, setSheet] = useState<null | "notes" | { was?: string; name: string; prompt: string }>(null);
@@ -157,7 +159,7 @@ export function AskComposer(p: {
     setInput("");
     if (!p.steering) {
       setRefs([]);
-      setPage(true);
+      setPage(false);
     }
     setPicker(null);
   };
@@ -208,7 +210,7 @@ export function AskComposer(p: {
             <span className="lb-ask-chip">
               <TabMark tab={active} />
               <span className="lb-ask-chip-name">{tabLabel(active)}</span>
-              <button data-weight="light" aria-label="Leave this page out" onClick={() => setPage(false)}><X size={11} /></button>
+              <button type="button" data-weight="light" aria-label="Leave this page out" onClick={() => setPage(false)}><X size={11} /></button>
             </span>
           ) : null}
           {refs.map((r) => (
@@ -216,7 +218,7 @@ export function AskComposer(p: {
               {r.kind === "tab" ? <span className="lb-ask-mark sm"><Globe size={11} /></span> : r.kind === "file" ? <FileText size={12} /> : <HistoryIcon size={12} />}
               <span className="lb-ask-chip-name">{refName(r)}</span>
               {r.kind === "tab" && r.asleep ? <span className="lb-dim">Asleep</span> : null}
-              <button data-weight="light" aria-label={`Leave ${refName(r)} out`} onClick={() => setRefs((x) => x.filter((y) => y !== r))}><X size={11} /></button>
+              <button type="button" data-weight="light" aria-label={`Leave ${refName(r)} out`} onClick={() => setRefs((x) => x.filter((y) => y !== r))}><X size={11} /></button>
             </span>
           ))}
         </div>

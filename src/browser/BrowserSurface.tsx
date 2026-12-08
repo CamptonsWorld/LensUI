@@ -61,7 +61,9 @@ import { addProject, fileChat, loadChats, loadProjects, newChatId, newProjectId,
 import { addFiles, loadFiles, removeFile, saveFiles, type ChatFile } from "./chatFiles";
 import { EMPTY_LENS_TABS, closeLensTab, focus as focusLensTab, frontOf, inSpace, leave as leaveLensTab, lensKey, lensTabTitle, loadLensTabs, openLensTab, prune as pruneLensTabs, retarget, saveLensTabs, type LensTabsState } from "./lensTabModel";
 import { LensPaneTabs, LensStripTabs, LensTabMark } from "./LensTabs";
-import { ChatPage } from "./ChatPage";
+import { ChatPage, useBrain } from "./ChatPage";
+import { answersIn } from "./brain";
+import { mentionsPage } from "./ask/converse";
 import "./Browser.css";
 import "./frameLook.css";
 import "./bolder.css";
@@ -549,6 +551,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     return () => window.clearInterval(id);
   }, [live, anyTimer]);
   const ra = useReadAloud(initial?.readAloud, initial?.voices);
+  // Where chat answers live: in Lens, or in the Claude app / Claude Code (brain.ts answersIn).
+  const { status: aiSt } = useBrain(ai, initial ? initial.aiStatus ?? null : undefined);
+  const chatAway = answersIn(aiSt, ai.engine);
   /** Read aloud: the reader view when it's open, else the page (from the selection, if any). */
   const startReading = async (tabId?: string) => {
     if (!ra.available) return flash("Read aloud isn't available on this PC");
@@ -1657,7 +1662,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       const r = await navigate(input, fresh);
       if (r.ask) {
         setPanel("ask");
-        setQuick({ prompt: r.ask, url, page: true });
+        // The page goes with an address-bar ask only when the ask is about it.
+        setQuick({ prompt: r.ask, url, page: mentionsPage(r.ask) });
       } else if (r.view) setView(r.view);
     } catch (e) {
       flash(String(e));
@@ -2282,6 +2288,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               attach={id === chatView ? attachReq : null}
               onAttached={(files) => setChatFiles((list) => addFiles(list, files))}
               engine={ai.engine}
+              answersIn={chatAway}
+              localChat={!!aiSt?.providers.some((x) => x.kind === "local" && x.available)}
+              onReadAloud={(text) => (ra.available ? ra.start(textSource(text, navigator.language, "Lens")) : flash("Read aloud isn't available on this PC"))}
               tabs={s ? s.tabs.filter((x) => x.spaceId === s.activeSpace && !x.archivedMs) : []}
               folders={s ? s.folders.filter((f) => f.spaceId === s.activeSpace) : []}
               onApplyTabPlan={(p) => applyPlan(p)}

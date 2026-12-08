@@ -32,5 +32,20 @@ export function brainOf(st: AiStatus | null | undefined, engine: string | undefi
   if (!p || p.kind === "script" || p.kind === "off") return { ready: false, why: "offline-only" };
   if (p.needs_key && !p.has_key) return { ready: false, why: "needs-key" };
   if (!p.available) return { ready: false, why: "no-model" };
+  // Lens Magic through the Claude app or Claude Code: asks open there, answers stay there.
+  const away = answersIn(st, engine);
+  if (away) return { ready: true, name: away === "code" ? "Claude Code" : "Claude app", local: false, handoff: true };
   return { ready: true, name: p.kind === "local" ? "Lens" : p.label, local: p.is_local };
+}
+
+/** Where answers to the browser's chat live when it isn't in Lens: "code" (Claude Code) or "app"
+ *  (the Claude app), from the browser's own pick or, when it follows Lens Magic, from Lens
+ *  Magic's Claude through your Claude plan. Null when Lens answers right in the chat. Pure. */
+export function answersIn(st: AiStatus | null | undefined, engine: string | undefined): "app" | "code" | null {
+  if (isEngine(engine)) return engineOf(engine).handoff ?? null;
+  if (!st || st.active === "off") return null;
+  const p = st.providers.find((x) => x.id === st.active);
+  // Claude without a key is the Claude app (context.ts isHandoff); its model says which app.
+  if (!p || p.kind !== "claude" || p.needs_key) return null;
+  return p.model === "claude-code" ? "code" : "app";
 }
