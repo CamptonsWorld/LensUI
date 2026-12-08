@@ -133,12 +133,12 @@ fn two_tabs_of_one_messenger_add_up_and_leave_separately() {
     assert_eq!(st.space_unread.get("slack").map(|v| v.0), Some(1));
     // The tab leaves Slack for another site: its share goes too.
     assert!(st.space_title("b", "https://example.test/", "(9) Example", 4));
-    assert!(st.space_unread.get("slack").is_none());
+    assert!(!st.space_unread.contains_key("slack"));
     assert!(!st.space_tab_gone("b", 5), "nothing left to forget");
     // One tab moving from one messenger to another changes both.
     st.space_title("c", "https://web.whatsapp.com/", "WhatsApp (5)", 6);
     assert!(st.space_title("c", "https://app.slack.com/client/T1", "* Slack", 7));
-    assert!(st.space_unread.get("whatsapp").is_none());
+    assert!(!st.space_unread.contains_key("whatsapp"));
     assert_eq!(st.space_unread.get("slack").map(|v| v.0), Some(1));
 }
 

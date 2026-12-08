@@ -101,7 +101,7 @@ fn json_rpc_tools_actions_audit_and_loopback() {
     // tools/list
     let tl: Value = serde_json::from_str(&handle_line(r#"{"jsonrpc":"2.0","id":6,"method":"tools/list"}"#, &mut s, &h).unwrap()).unwrap();
     let tools = tl["result"]["tools"].as_array().unwrap();
-    let expected = 11 + crate::ai::tools::MCP_EXTRA.len() + crate::control::tools::TOOLS.len();
+    let expected = 11 + crate::ai::tools::MCP_EXTRA.len() + crate::control::tools::shown().count();
     assert_eq!(tools.len(), expected);
     let mut names: Vec<&str> = tools.iter().map(|t| t["name"].as_str().unwrap()).collect();
     for t in tools { assert_eq!(t["inputSchema"]["type"].as_str(), Some("object")); assert_eq!(t["annotations"]["destructiveHint"] == Value::Bool(true), t["name"] == "close_app"); }
