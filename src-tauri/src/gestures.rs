@@ -31,8 +31,8 @@ pub struct GesturesConfig {
     /// The person finished the camera gestures setup (src/setup/feature/GesturesFlow.tsx) once.
     /// Turning gestures on before that opens the setup instead of switching straight on.
     pub setup_done: bool,
-    /// The camera to use, as the browser's device id (empty: Windows' default camera). Picked in
-    /// the setup's camera page or Settings, since many PCs have a built-in and a USB camera.
+    /// The camera to use, as the browser's device id (empty: automatic, a USB webcam over the
+    /// built-in camera and never a virtual one). Picked in the setup's camera page or Settings.
     pub camera: String,
 }
 

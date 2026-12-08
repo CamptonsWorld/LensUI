@@ -66,7 +66,7 @@ export function gesturePatch(base: Partial<GestureSettings> | null | undefined, 
 export function gestureSummary(d: GestureDraft, cameraName = ""): string[] {
   return [
     `Camera gestures: on`,
-    `Camera: ${cameraName || "Windows default"}`,
+    `Camera: ${cameraName || "Automatic"}`,
     `Camera may be on: ${WHEN_CHOICES.find((w) => w.id === d.when)?.label ?? "While media plays"}`,
     `Sensitivity: ${sensitivityWord(d.sensitivity)}`,
     `Swipe direction: ${d.flip ? "Hand points the way" : "Content follows"}`,

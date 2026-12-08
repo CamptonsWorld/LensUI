@@ -373,3 +373,14 @@ pub(crate) fn gestures_points(app: AppHandle, points: Vec<f32>) {
         }
     }
 }
+
+/// Body points for the stick figure in the setup and Practice (33 points of x, y and how sure the
+/// model is; only while one is open; never stored).
+#[tauri::command]
+pub(crate) fn gestures_body(app: AppHandle, points: Vec<f32>) {
+    if practice_on() && points.len() <= 99 {
+        for host in PRACTICE_HOSTS {
+            let _ = app.emit_to(host, "lens://gestures/body", points.clone());
+        }
+    }
+}

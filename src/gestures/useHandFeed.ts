@@ -1,16 +1,20 @@
 // The live hand for Practice and the gestures setup: turns the camera on (Practice) while `on`
 // and the window is on screen, and calls `onHand` with each check's points, in the person's own
 // view (mirrored), or null when no hand is in view. The video itself never leaves the hidden
-// gestures window; only these 21 points do, and only while this is open.
+// gestures window; only these 21 points do (and, for the stick figure, 33 body points to
+// `onBody`), and only while this is open.
 import { useEffect, useRef } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { gestures } from "../mobile/api";
 import { oops, quiet } from "../ui/oops";
 import type { Hand } from "./classify";
+import { toBody, type Body } from "./figure";
 
-export function useHandFeed(on: boolean, onHand: (hand: Hand | null) => void) {
+export function useHandFeed(on: boolean, onHand: (hand: Hand | null) => void, onBody?: (body: Body | null) => void) {
   const cb = useRef(onHand);
   cb.current = onHand;
+  const bodyCb = useRef(onBody);
+  bodyCb.current = onBody;
   useEffect(() => {
     if (!on) return;
     let live = false;
@@ -30,9 +34,10 @@ export function useHandFeed(on: boolean, onHand: (hand: Hand | null) => void) {
       for (let i = 0; i < 21; i++) hand.push([pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2]]);
       cb.current(hand);
     });
+    const unBody = listen<number[]>("lens://gestures/body", (e) => bodyCb.current?.(toBody(e.payload)));
     return () => {
       document.removeEventListener("visibilitychange", vis);
-      un.then((f) => f()).catch(quiet);
+      [un, unBody].forEach((u) => u.then((f) => f()).catch(quiet));
       set(false);
     };
   }, [on]);

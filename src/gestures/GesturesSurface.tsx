@@ -3,11 +3,14 @@
 // on). Frames are read into MediaPipe's Hand Landmarker, which runs here on this PC from files
 // bundled with Lens; nothing is fetched, recorded, written to disk or sent anywhere. Only gesture
 // names (and, while a game or the practice view is open, the hand's position) leave this window.
+// While the setup or Practice is open, a small body model also runs, so they can draw a stick
+// figure of you instead of your picture; only its points leave, and only then.
 import { useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { Classifier, palmCenter, pose, type Gesture, type Hand } from "./classify";
 import { quiet } from "../ui/oops";
+import { bestCamera } from "./cameras";
 
 interface WatchPlan {
   watch: boolean;
@@ -44,7 +47,7 @@ const LABELS: Record<string, string> = {
 /** Bundled with Lens (tools/gestures/fetch-model.mjs). */
 const BASE = "/mediapipe";
 
-type Landmarker = { detectForVideo: (v: HTMLVideoElement, t: number) => { landmarks: { x: number; y: number; z: number }[][] }; close: () => void };
+type Landmarker = { detectForVideo: (v: HTMLVideoElement, t: number) => { landmarks: { x: number; y: number; z: number; visibility?: number }[][] }; close: () => void };
 
 async function loadLandmarker(): Promise<Landmarker> {
   const vision = await import("@mediapipe/tasks-vision");
@@ -63,6 +66,25 @@ async function loadLandmarker(): Promise<Landmarker> {
     return (await vision.HandLandmarker.createFromOptions(fileset, opts("CPU"))) as unknown as Landmarker;
   }
 }
+
+/** The small body model for the stick figure (setup and Practice only). */
+async function loadBodyMarker(): Promise<Landmarker> {
+  const vision = await import("@mediapipe/tasks-vision");
+  const fileset = await vision.FilesetResolver.forVisionTasks(BASE);
+  const opts = (delegate: "GPU" | "CPU") => ({
+    baseOptions: { modelAssetPath: `${BASE}/pose_landmarker_lite.task`, delegate },
+    runningMode: "VIDEO" as const,
+    numPoses: 1,
+  });
+  try {
+    return (await vision.PoseLandmarker.createFromOptions(fileset, opts("GPU"))) as unknown as Landmarker;
+  } catch {
+    return (await vision.PoseLandmarker.createFromOptions(fileset, opts("CPU"))) as unknown as Landmarker;
+  }
+}
+
+/** The stick figure's body is checked at most this often (the hand is checked faster). */
+const BODY_GAP_MS = 150;
 
 /** After the camera couldn't be opened, wait this long before trying again (no blinking light). */
 const RETRY_CAMERA_MS = 30_000;
@@ -111,6 +133,13 @@ export function GesturesSurface() {
     let using = "";
     // Frames that reached the reader since this camera opened.
     let frames = 0;
+    // With no camera picked: the one Lens chose (a USB webcam over the built-in, never a virtual one).
+    let auto = "";
+    // The stick figure's body model: loaded the first time Practice or the setup needs it.
+    let body: Landmarker | null = null;
+    let bodyLoading = false;
+    let bodyMissing = false;
+    let lastBody = 0;
 
     const state = (label?: string, n?: string | null) => {
       if (n !== undefined) note = n;
@@ -145,7 +174,8 @@ export function GesturesSurface() {
       starting = true;
       const mine = ++generation;
       let got: MediaStream;
-      const want = plan.camera || "";
+      const picked = plan.camera || "";
+      const want = picked || auto;
       try {
         // Small and slow on purpose: enough for a hand, poor for anything else, light on the CPU.
         got = await navigator.mediaDevices.getUserMedia({
@@ -157,6 +187,11 @@ export function GesturesSurface() {
         starting = false;
         retryAt = Date.now() + RETRY_CAMERA_MS;
         const s = String(e);
+        if (!picked && auto) {
+          // The camera Lens chose went away: go back to Windows' default at once.
+          auto = "";
+          retryAt = 0;
+        }
         void listCameras();
         state(undefined, want && (s.includes("NotFound") || s.includes("Overconstrained")) ? "That camera isn't connected. Pick another one." : s.includes("NotFound") || s.includes("Overconstrained") ? "No camera found. Plug one in, then try again." : s.includes("NotAllowed") ? "Windows blocked the camera for Lens. Turn it on in Windows Settings › Privacy & security › Camera." : "Couldn't open the camera. Close any app using it, then try again.");
         return;
@@ -181,10 +216,24 @@ export function GesturesSurface() {
           return;
         }
       }
+      const openId = got.getVideoTracks()[0]?.getSettings().deviceId ?? "";
+      const cams = await listCameras(openId);
+      if (mine !== generation || disposed) {
+        got.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      // Nothing picked and Windows' default is a virtual or built-in camera: open the better one.
+      const better = picked ? null : bestCamera(cams, openId);
+      if (better && better !== auto) {
+        got.getTracks().forEach((t) => t.stop());
+        auto = better;
+        starting = false;
+        void start();
+        return;
+      }
       stream = got;
-      using = want;
+      using = picked;
       starting = false;
-      void listCameras(got.getVideoTracks()[0]?.getSettings().deviceId);
       retryAt = 0;
       note = null;
       rateFrom = performance.now();
@@ -227,11 +276,46 @@ export function GesturesSurface() {
     const listCameras = async (active?: string) => {
       try {
         const all = await navigator.mediaDevices.enumerateDevices();
-        const cams = all.filter((d) => d.kind === "videoinput").map((d, i) => ({ id: d.deviceId, label: d.label || `Camera ${i + 1}`, active: !!active && d.deviceId === active }));
-        invoke("gestures_cameras", { cameras: cams }).catch(quiet);
+        const cams = all.filter((d) => d.kind === "videoinput").map((d) => ({ id: d.deviceId, label: d.label, active: !!active && d.deviceId === active }));
+        invoke("gestures_cameras", { cameras: cams.map((c, i) => ({ ...c, label: c.label || `Camera ${i + 1}` })) }).catch(quiet);
+        return cams;
       } catch {
-        /* no list: the pickers keep "Windows default" */
+        /* no list: the pickers keep "Automatic" */
+        return [];
       }
+    };
+
+    /** The stick figure's body, for the setup and Practice: a few times a second, mirrored. */
+    const checkBody = (src: HTMLVideoElement, now: number) => {
+      if (!practice || bodyMissing) return;
+      if (!body) {
+        if (!bodyLoading) {
+          bodyLoading = true;
+          loadBodyMarker()
+            .then((m) => {
+              if (disposed || !practice) m.close();
+              else body = m;
+            })
+            // Not in this build: the figure shows the hand only.
+            .catch(() => (bodyMissing = true))
+            .finally(() => (bodyLoading = false));
+        }
+        return;
+      }
+      if (now - lastBody < BODY_GAP_MS) return;
+      lastBody = now;
+      let points: number[] = [];
+      try {
+        const lm = body.detectForVideo(src, now).landmarks?.[0];
+        if (lm) points = lm.flatMap((p) => [1 - p.x, p.y, p.visibility ?? 1]);
+      } catch {
+        /* a dropped frame */
+      }
+      invoke("gestures_body", { points }).catch(quiet);
+    };
+    const dropBody = () => {
+      body?.close();
+      body = null;
     };
 
     /** Reads camera frames and checks the ones that are due. */
@@ -260,6 +344,7 @@ export function GesturesSurface() {
               /* a dropped frame */
             }
             step(now, hand);
+            checkBody(frame as unknown as HTMLVideoElement, now);
           }
         } finally {
           frame.close();
@@ -290,6 +375,7 @@ export function GesturesSurface() {
         }
       }
       step(now, hand);
+      if (video.readyState >= 2) checkBody(video, now);
       timer = window.setTimeout(() => loop(mine), wantedGap(clf.awake || plan.games || practice));
     };
 
@@ -376,7 +462,7 @@ export function GesturesSurface() {
         if (practice) {
           pausedUntil = 0;
           retryAt = 0;
-        }
+        } else dropBody();
       }
       clf.setOptions({ sensitivity: plan.sensitivity, alwaysAwake: plan.games || practice });
       const want = (plan.watch || practice) && (practice || Date.now() >= pausedUntil);
@@ -408,7 +494,7 @@ export function GesturesSurface() {
         // Practice tries again at once: the person is looking at it.
         pausedUntil = 0;
         retryAt = 0;
-      }
+      } else dropBody();
       void check();
     });
     return () => {
@@ -417,6 +503,7 @@ export function GesturesSurface() {
       [un, unPlan].forEach((u) => u.then((f) => f()).catch(quiet));
       stop();
       marker?.close();
+      dropBody();
     };
   }, []);
   return null;

@@ -1980,8 +1980,8 @@ export interface GesturesConfig {
    */
   setupDone: boolean;
   /**
-   * The camera to use, as the browser's device id (empty: Windows' default camera). Picked in
-   * the setup's camera page or Settings, since many PCs have a built-in and a USB camera.
+   * The camera to use, as the browser's device id (empty: automatic, a USB webcam over the
+   * built-in camera and never a virtual one). Picked in the setup's camera page or Settings.
    */
   camera: string;
 }
@@ -6880,6 +6880,7 @@ export interface LensCommands {
   focus_window_cmd: { args: { hwnd: number }; returns: null };
   gestures_adjust: { args: { steps: number }; returns: number | null };
   gestures_apply: { args: Record<string, never>; returns: null };
+  gestures_body: { args: { points: number[] }; returns: null };
   gestures_cameras: { args: { cameras: unknown[] }; returns: null };
   gestures_fire: { args: { gesture: string }; returns: string | null };
   gestures_hand: { args: { x: number; y: number; pinch: boolean; present: boolean }; returns: null };

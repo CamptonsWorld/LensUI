@@ -1,13 +1,15 @@
 // Camera gestures setup and tutorial (docs/GESTURES.md, "Setting up"): what it is and how your
-// camera is kept private, a camera check with your hand drawn as lines, one page each to try the
+// camera is kept private, a camera check that shows you as a stick figure (your picture only if
+// you ask), one page each to try the
 // moves, the choices, and Done. Nothing is saved until Finish; Skip setup leaves gestures off.
 import React, { useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { Cpu, EyeOff } from "lucide-react";
+import { Cpu, Eye, EyeOff } from "lucide-react";
 import { RainbowOrb } from "../Tour";
 import { SetupSlides, SlideHead, TryItem, DoneSlide } from "./SetupSlides";
 import { GESTURE_PAGES, GESTURE_TUTORIAL, NO_PICTURE_MS, SWIPES, WHEN_CHOICES, gestureDraft, gesturePatch, gestureSummary, moveLine, rateLine, slideLevel, type GestureDraft } from "./flows";
-import { BONES, Classifier, type Gesture, type Hand } from "../../gestures/classify";
+import { Classifier, type Gesture, type Hand } from "../../gestures/classify";
+import { drawFigure, type Body } from "../../gestures/figure";
 import { GESTURES, type GestureSettings } from "../../gestures/catalog";
 import { GestureGlyph } from "../../gestures/Glyphs";
 import { useHandFeed, toCamera } from "../../gestures/useHandFeed";
@@ -38,6 +40,10 @@ export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClos
   // The camera is open but no frame has come for a while (lid shut, shutter on, a virtual camera).
   const [noPicture, setNoPicture] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const body = useRef<Body | null>(null);
+  // Privacy first: the stick figure, and your picture only while you ask for it (never saved).
+  const [showPicture, setShowPicture] = useState(false);
+  const picture = useRef<HTMLVideoElement>(null);
   const page = GESTURE_PAGES[index].id;
   const eyebrow = (what: string) => `Step ${index + 1} of ${GESTURE_PAGES.length} · ${what}`;
   // The camera is on from the camera check to the last move, only while this window shows.
@@ -68,7 +74,33 @@ export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClos
     setSeenHand(false);
     gestures.tryCamera(id).catch(oops("switch cameras"));
   };
-  const cameraName = cameras.find((c) => c.id === draft.camera)?.label ?? "";
+  const openCamera = cameras.find((c) => c.active);
+  const cameraName = cameras.find((c) => c.id === draft.camera)?.label ?? (openCamera ? `Automatic (${openCamera.label})` : "");
+
+  // Show picture: this window opens the same camera for a mirrored preview behind the figure.
+  // Only while it's on and a camera page shows; nothing is recorded, saved or sent.
+  const pictureFrom = openCamera?.id || draft.camera;
+  useEffect(() => {
+    if (!showPicture || !cameraPage || !cam.watching) return;
+    let live = true;
+    let got: MediaStream | null = null;
+    navigator.mediaDevices
+      .getUserMedia({ video: pictureFrom ? { deviceId: { exact: pictureFrom } } : true, audio: false })
+      .then((s) => {
+        if (!live) return s.getTracks().forEach((t) => t.stop());
+        got = s;
+        if (picture.current) {
+          picture.current.srcObject = s;
+          picture.current.play().catch(quiet);
+        }
+      })
+      .catch(() => live && setShowPicture(false));
+    return () => {
+      live = false;
+      got?.getTracks().forEach((t) => t.stop());
+      if (picture.current) picture.current.srcObject = null;
+    };
+  }, [showPicture, cameraPage, cam.watching, pictureFrom]);
 
   // Each page starts its readers fresh, so a move made on one page doesn't count on the next.
   useEffect(() => {
@@ -79,10 +111,11 @@ export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClos
 
   const mark = (id: string) => setDone((s) => (s.has(id) ? s : new Set(s).add(id)));
 
+  const ink = () => (canvas.current ? getComputedStyle(canvas.current).color : undefined);
   useHandFeed(cameraPage, (hand: Hand | null) => {
     setInView(!!hand);
     if (hand) setSeenHand(true);
-    draw(canvas.current, hand);
+    drawFigure(canvas.current, hand, body.current, ink());
     const now = performance.now();
     const raw = hand ? toCamera(hand) : null;
     const woke = wake.current.push(now, raw);
@@ -91,6 +124,8 @@ export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClos
     for (const x of got) mark(x === "release" ? "grab" : x);
     const drag = moves.current.drag;
     setLevel(drag.active ? slideLevel(drag.dy) : null);
+  }, (b) => {
+    body.current = b;
   });
 
   const skipAll = () => {
@@ -123,7 +158,14 @@ export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClos
 
   const handStage = (
     <div className="fsu-stage">
-      <canvas ref={canvas} width={320} height={240} className="fsu-hand" aria-label="Your hand, as lines" />
+      <div className={`fsu-view ${showPicture ? "has-picture" : ""}`}>
+        {showPicture && <video ref={picture} className="fsu-picture" muted playsInline aria-hidden />}
+        <canvas ref={canvas} width={640} height={480} className="fsu-hand" aria-label="You and your hand, as a stick figure" />
+        <button type="button" className="fsu-picture-toggle" aria-pressed={showPicture} onClick={() => setShowPicture((v) => !v)}>
+          {showPicture ? <EyeOff size={14} aria-hidden /> : <Eye size={14} aria-hidden />}
+          {showPicture ? "Hide picture" : "Show picture"}
+        </button>
+      </div>
       <div className="fsu-stage-line" aria-live="polite">
         <span className={`fsu-dot ${cam.watching ? "is-on" : ""}`} aria-hidden />
         {cameraLine}
@@ -171,7 +213,7 @@ export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClos
             <li>
               <EyeOff size={18} aria-hidden />
               <span>
-                <b>No pictures kept</b> Frames are read in memory and dropped. Lens never shows or saves the video.
+                <b>Picture hidden</b> You show up as a stick figure. Your picture shows only if you ask, and is never saved.
               </span>
             </li>
           </ul>
@@ -188,7 +230,7 @@ export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClos
                   <b>Camera</b>
                 </span>
                 <select className="cc-select" value={draft.camera} onChange={(e) => pickCamera(e.target.value)}>
-                  <option value="">Windows default</option>
+                  <option value="">{openCamera && !draft.camera ? `Automatic (${openCamera.label})` : "Automatic"}</option>
                   {cameras.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.label}
@@ -304,29 +346,3 @@ export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClos
     </SetupSlides>
   );
 };
-
-/** Your hand as white lines with blue joints, in your own view. */
-function draw(c: HTMLCanvasElement | null, hand: Hand | null) {
-  const ctx = c?.getContext("2d");
-  if (!c || !ctx) return;
-  const w = c.width;
-  const h = c.height;
-  ctx.clearRect(0, 0, w, h);
-  if (!hand) return;
-  // Lines in the text colour, so the hand reads on light looks too.
-  ctx.strokeStyle = getComputedStyle(c).color || "#fafafa";
-  ctx.lineWidth = 3;
-  ctx.lineCap = "round";
-  for (const [a, b] of BONES) {
-    ctx.beginPath();
-    ctx.moveTo(hand[a][0] * w, hand[a][1] * h);
-    ctx.lineTo(hand[b][0] * w, hand[b][1] * h);
-    ctx.stroke();
-  }
-  ctx.fillStyle = "#60a5fa";
-  for (const p of hand) {
-    ctx.beginPath();
-    ctx.arc(p[0] * w, p[1] * h, 4, 0, Math.PI * 2);
-    ctx.fill();
-  }
-}

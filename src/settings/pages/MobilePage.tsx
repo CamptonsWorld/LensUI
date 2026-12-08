@@ -7,9 +7,10 @@ import { FillSlider } from "../ui/FillSlider";
 import type { PageProps } from "./common";
 import { EVENT_GESTURE_CAMERAS, EVENT_GESTURE_STATE, EVENT_MOBILE, gestures, mobile, openFeatureSetup, seenLine, type GestureCamera, type GestureState, type MobileInfo } from "../../mobile/api";
 import { useHandFeed, toCamera } from "../../gestures/useHandFeed";
+import { drawFigure, type Body } from "../../gestures/figure";
 import { rateLine } from "../../setup/feature/flows";
 import { encodeQr, qrSvg } from "../../music/qr";
-import { BONES, Classifier } from "../../gestures/classify";
+import { Classifier } from "../../gestures/classify";
 import { ACTIONS, GESTURES, actionFor, action, keyFor, remap, sensitivityWord, type ActionId, type GestureId, type GestureSettings, type RemapId } from "../../gestures/catalog";
 import "./mobilePage.css";
 import { oops, quiet } from "../../ui/oops";
@@ -210,11 +211,11 @@ export const MobilePage: React.FC<PageProps> = ({ section, config, updateConfig 
           />
         </Row>
         {cameras.length > 1 && (
-          <Row label="Camera" desc="Which camera watches for your hand.">
+          <Row label="Camera" desc="Which camera watches for your hand. Automatic picks a USB webcam, and never a virtual camera.">
             <Select
               label="Camera"
               value={g.camera ?? ""}
-              options={[{ id: "", label: "Windows default" }, ...cameras.map((c) => ({ id: c.id, label: c.label }))]}
+              options={[{ id: "", label: "Automatic" }, ...cameras.map((c) => ({ id: c.id, label: c.label }))]}
               onChange={(v) => setGestures({ camera: v })}
             />
           </Row>
@@ -331,53 +332,41 @@ const Practice: React.FC<{ enabled: boolean; sensitivity: number; rate?: number 
   }, [enabled]);
 
   // The camera runs only while Practice is open and Settings is on screen (useHandFeed).
-  useHandFeed(on, (hand) => {
-    const c = canvas.current;
-    const ctx = c?.getContext("2d");
-    if (!c || !ctx) return;
-    const w = c.width;
-    const h = c.height;
-    ctx.clearRect(0, 0, w, h);
-    if (!hand) {
-      setPose("");
-      setSlide("");
-      clf.current.push(performance.now(), null);
-      return;
-    }
-    ctx.strokeStyle = "#fafafa";
-    ctx.lineWidth = 3;
-    ctx.lineCap = "round";
-    for (const [a, b] of BONES) {
-      ctx.beginPath();
-      ctx.moveTo(hand[a][0] * w, hand[a][1] * h);
-      ctx.lineTo(hand[b][0] * w, hand[b][1] * h);
-      ctx.stroke();
-    }
-    ctx.fillStyle = "#60a5fa";
-    for (const p of hand) {
-      ctx.beginPath();
-      ctx.arc(p[0] * w, p[1] * h, 4, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    // The practice view sees the person's view (already mirrored); the classifier expects the
-    // camera's own image.
-    const got = clf.current.push(performance.now(), toCamera(hand)) as readonly string[];
-    setPose(POSE[String(clf.current.pose)] ?? "In view");
-    // While a grab is held, the classifier reports how far the hand has slid (up is positive).
-    const drag = clf.current.drag;
-    setSlide(drag.active ? (drag.dy > 0 ? "Sliding up: volume up" : drag.dy < 0 ? "Sliding down: volume down" : "Pinch, hold and slide") : "");
-    if (got.length) {
-      const last = String(got[got.length - 1]);
-      setSeen(SEEN[last] ?? last.replace(/_/g, " "));
-    }
-  });
+  const body = useRef<Body | null>(null);
+  useHandFeed(
+    on,
+    (hand) => {
+      const c = canvas.current;
+      if (c) drawFigure(c, hand, body.current, getComputedStyle(c).color);
+      if (!hand) {
+        setPose("");
+        setSlide("");
+        clf.current.push(performance.now(), null);
+        return;
+      }
+      // The practice view sees the person's view (already mirrored); the classifier expects the
+      // camera's own image.
+      const got = clf.current.push(performance.now(), toCamera(hand)) as readonly string[];
+      setPose(POSE[String(clf.current.pose)] ?? "In view");
+      // While a grab is held, the classifier reports how far the hand has slid (up is positive).
+      const drag = clf.current.drag;
+      setSlide(drag.active ? (drag.dy > 0 ? "Sliding up: volume up" : drag.dy < 0 ? "Sliding down: volume down" : "Pinch, hold and slide") : "");
+      if (got.length) {
+        const last = String(got[got.length - 1]);
+        setSeen(SEEN[last] ?? last.replace(/_/g, " "));
+      }
+    },
+    (b) => {
+      body.current = b;
+    },
+  );
 
   return (
     <div className="lmob-practice">
       <div className="lmob-practice-head">
         <div>
           <b>Practice</b>
-          <span>Shows your hand as lines while this is open. Moves don't do anything here, so try them freely.</span>
+          <span>Shows you as a stick figure while this is open, never your picture. Moves don't do anything here, so try them freely.</span>
         </div>
         <button type="button" data-weight="medium" className="cc-btn" disabled={!enabled} onClick={() => setOn((v) => !v)}>
           {on ? "Stop practice" : "Start practice"}
@@ -385,7 +374,7 @@ const Practice: React.FC<{ enabled: boolean; sensitivity: number; rate?: number 
       </div>
       {on && (
         <div className="lmob-practice-body">
-          <canvas ref={canvas} width={320} height={240} className="lmob-skeleton" aria-label="Your hand, as lines" />
+          <canvas ref={canvas} width={320} height={240} className="lmob-skeleton" aria-label="You and your hand, as a stick figure" />
           <div className="lmob-practice-read" aria-live="polite">
             <span>Hand</span>
             <b>{pose || "Not in view"}</b>

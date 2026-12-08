@@ -90,15 +90,61 @@
   align-items: stretch;
   min-width: 0;
 }
-.fsu-hand {
+/* The camera view: a stick figure on a plain stage (the picture stays hidden unless asked for). */
+.fsu-view {
+  position: relative;
   width: 100%;
   max-width: 560px;
   aspect-ratio: 4 / 3;
-  height: auto;
-  border-radius: 20px;
-  background: rgb(var(--lens-ink, 255 255 255) / 0.06);
-  color: var(--lens-fg);
   align-self: center;
+  border-radius: 20px;
+  overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 20%, rgb(var(--lens-ink, 255 255 255) / 0.1), rgb(var(--lens-ink, 255 255 255) / 0.03));
+}
+.fsu-hand {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--lens-fg);
+}
+.fsu-picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* Mirrored, like the figure: move your right hand and the right side moves. */
+  transform: scaleX(-1);
+  opacity: 0.55;
+}
+.fsu-view.has-picture .fsu-hand {
+  color: #fafafa;
+}
+.fsu-picture-toggle {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid rgb(var(--lens-ink, 255 255 255) / 0.16);
+  background: rgb(var(--lens-ink, 255 255 255) / 0.08);
+  backdrop-filter: blur(12px);
+  color: var(--lens-fg);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 550;
+  cursor: pointer;
+}
+.fsu-picture-toggle:hover {
+  background: rgb(var(--lens-ink, 255 255 255) / 0.14);
+}
+.fsu-picture-toggle:focus-visible {
+  outline: 2px solid var(--lens-accent-ui);
+  outline-offset: 2px;
 }
 .fsu-stage-line {
   display: flex;
@@ -151,7 +197,7 @@
   gap: 16px;
   min-width: 0;
 }
-.fsu-right .fsu-hand {
+.fsu-right .fsu-view {
   max-width: 420px;
 }
 
@@ -215,4 +261,34 @@
   .fsu-try.is-done .fsu-try-state {
     animation: none;
   }
+}
+
+/* Camera and microphone lists: a glass pill that reads on dark and light looks. */
+.fsu-row select {
+  min-width: 0;
+  max-width: 300px;
+  padding: 8px 32px 8px 12px;
+  border-radius: 12px;
+  border: 1px solid rgb(var(--lens-ink, 255 255 255) / 0.16);
+  /* A small chevron drawn with two gradients, in the text colour. */
+  background:
+    linear-gradient(45deg, transparent 50%, currentColor 50%) calc(100% - 18px) 52% / 6px 6px no-repeat,
+    linear-gradient(135deg, currentColor 50%, transparent 50%) calc(100% - 12px) 52% / 6px 6px no-repeat,
+    rgb(var(--lens-ink, 255 255 255) / 0.06);
+  color: var(--lens-fg);
+  font: inherit;
+  font-size: 13px;
+  appearance: none;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.fsu-row select:hover {
+  border-color: rgb(var(--lens-ink, 255 255 255) / 0.28);
+}
+.fsu-row select:focus-visible {
+  outline: 2px solid var(--lens-accent-ui);
+  outline-offset: 2px;
+}
+.fsu-row option {
+  color: initial;
 }

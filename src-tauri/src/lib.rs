@@ -1170,6 +1170,7 @@ pub fn run() {
             commands::mobile::gestures_adjust,
             commands::mobile::gestures_try_camera,
             commands::mobile::gestures_cameras,
+            commands::mobile::gestures_body,
             commands::feature_setup::open_feature_setup,
             commands::feature_setup::feature_setup_flow,
             commands::desktop_widgets::desktop_widgets_available,
