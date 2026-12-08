@@ -304,13 +304,29 @@ export interface UsedSite {
 }
 
 const SHORT_TLDS = new Set(["com", "org", "net", "io", "app", "dev", "co", "ai"]);
+/** First labels that only say "the site's front door", so "dashboard.stripe.com" is just "stripe". */
+const NOISE_LABELS = new Set(["www", "app", "m", "news", "dashboard"]);
+/** Shared hosting endings: every site under them is someone else's, so the name is the label before. */
+const SHARED_HOSTS = new Set(["github.io", "gitlab.io", "vercel.app", "netlify.app", "pages.dev", "workers.dev", "web.app", "firebaseapp.com", "herokuapp.com", "onrender.com", "glitch.me", "surge.sh"]);
 
 /** A host as a short tile name: "github.com" reads "github", "dashboard.stripe.com" reads "stripe"
- *  (the full host was cut off on the tile as "dashboard.…"). Unknown endings stay whole: "docs.rs". */
+ *  (the full host was cut off on the tile as "dashboard.…"). Other subdomains stay, so Google's
+ *  services keep apart ("mail.google", "docs.google"), and a site on shared hosting reads as itself
+ *  ("lens.github.io" reads "lens"). Unknown endings stay whole: "docs.rs". */
 export function shortHost(host: string): string {
-  const parts = host.replace(/^www\./i, "").split(".");
+  const h = host.toLowerCase();
+  const parts = h.split(".");
+  if (parts.length > 2 && SHARED_HOSTS.has(parts.slice(-2).join("."))) return parts.slice(0, -2).filter((p) => !NOISE_LABELS.has(p)).join(".") || h;
   if (parts.length < 2 || !SHORT_TLDS.has(parts[parts.length - 1])) return host;
-  return parts[parts.length - 2];
+  while (parts.length > 2 && NOISE_LABELS.has(parts[0])) parts.shift();
+  return parts.slice(0, -1).join(".");
+}
+
+/** Two tiles with the same short name ("lens.github.io" and "lens.vercel.app") show their full hosts. */
+function distinctNames(sites: UsedSite[]): UsedSite[] {
+  const count = new Map<string, number>();
+  for (const s of sites) count.set(s.name, (count.get(s.name) ?? 0) + 1);
+  return sites.map((s) => ((count.get(s.name) ?? 0) > 1 && s.name === shortHost(s.key) && s.key !== s.name ? { ...s, name: s.key.replace(/^www\./i, "") } : s));
 }
 
 /** The new tab's one row: the sites you visit most, topped up with bookmarks, each site once, hidden
@@ -336,7 +352,7 @@ export function mostUsed(history: HistoryEntry[], bookmarks: Bookmark[], hidden:
     taken.add(k);
     out.push({ key: k, url: b.url, name: b.title.trim() || shortHost(k), visits: 0, bookmarked: true });
   }
-  return out;
+  return distinctNames(out);
 }
 
 /** A download's file name from its path or URL. */

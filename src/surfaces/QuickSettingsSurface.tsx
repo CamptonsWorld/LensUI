@@ -373,7 +373,7 @@ export const QuickSettingsSurface: React.FC = () => {
                 <PillFillBar
                   label={qs.muted ? "Master (Muted)" : "Master Volume"}
                   value={qs.muted ? 0 : qs.volume}
-                  fillColor={qs.muted ? "rgb(var(--lens-ink) / 0.3)" : "var(--lens-accent)"}
+                  fillColor={qs.muted ? "rgb(var(--lens-ink) / 0.3)" : "var(--lens-accent-ui)"}
                   icon={qs.muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
                   onIconClick={toggleMute}
                   onChange={setVolume}
@@ -385,7 +385,7 @@ export const QuickSettingsSurface: React.FC = () => {
                     key={s.pid}
                     label={s.name}
                     value={s.muted ? 0 : s.volume}
-                    fillColor={s.muted ? "rgb(var(--lens-ink) / 0.3)" : "var(--lens-accent)"}
+                    fillColor={s.muted ? "rgb(var(--lens-ink) / 0.3)" : "var(--lens-accent-ui)"}
                     icon={
                       s.iconDataUrl ? (
                         <img
@@ -506,7 +506,7 @@ export const QuickSettingsSurface: React.FC = () => {
                     key={s.pid}
                     label={s.name}
                     value={s.muted ? 0 : s.volume}
-                    fillColor={s.muted ? "rgb(var(--lens-ink) / 0.3)" : "var(--lens-accent)"}
+                    fillColor={s.muted ? "rgb(var(--lens-ink) / 0.3)" : "var(--lens-accent-ui)"}
                     icon={
                       s.iconDataUrl ? (
                         <img
