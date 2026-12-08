@@ -73,6 +73,7 @@ import {
   MessageSquare,
   FlaskConical,
   Bug,
+  CircleHelp,
 } from "lucide-react";
 import { useLensState, useRunningWindows, useSurfaceGlide } from "../hooks/useLensState";
 import { TrafficLights } from "../components/TrafficLights";
@@ -404,11 +405,12 @@ export const ControlCenterSurface: React.FC = () => {
             {pageDef.winUri && <WinLink uri={pageDef.winUri} label="Windows Settings" compact />}
             {/* Report a problem from anywhere in Settings: the bug opens Help & Feedback's report sheet
                 (the same place as /report, the tray and the website's feedback page). */}
-            <button data-weight="light" type="button" className="cc-chip sh-help sh-report" data-guide-id="settings.report" aria-label="Report a problem" data-tip="Report a problem" data-tip-pos="below" onClick={() => setTab("about#report")}>
-              <Bug size={14} strokeWidth={2} aria-hidden="true" />
+            {/* Header keys (DESIGN.md §4.2): round raised icon buttons, the same size as Close beside them. */}
+            <button data-weight="medium" type="button" className="lens-raised is-icon is-small sh-headkey sh-report" data-guide-id="settings.report" aria-label="Report a problem" data-tip="Report a problem" data-tip-pos="below" onClick={() => setTab("about#report")}>
+              <Bug size={15} strokeWidth={2} aria-hidden="true" />
             </button>
-            <button data-weight="light" type="button" className="cc-chip sh-help" data-guide-id="settings.help" aria-label="Guide" onClick={() => void openGuide()}>
-              ?
+            <button data-weight="medium" type="button" className="lens-raised is-icon is-small sh-headkey sh-help" data-guide-id="settings.help" aria-label="Guide" data-tip="Guide" data-tip-pos="below" onClick={() => void openGuide()}>
+              <CircleHelp size={15} strokeWidth={2} aria-hidden="true" />
             </button>
             <FlyoutClose pinned inline label="Close Settings" onClose={() => invoke("hide_surface", { label: "settings" }).catch(oops("close Settings"))} />
             {/* Restart to update on every page, pinned with the header: the Top Bar pill isn't

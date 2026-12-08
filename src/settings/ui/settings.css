@@ -1064,3 +1064,29 @@
 .sh-controller-links { display: flex; gap: 6px; }
 /* Sound: the "Other apps" heading sits inside the Playing now block, a step quieter than it. */
 .sh-mix-subhead { margin-top: 6px; opacity: 0.8; }
+
+/* Header keys: Report a problem, Guide and Close sit together as one row of round raised keys
+   (DESIGN.md §4.2), the same 28px size, a little closer together than the rest of the header. */
+.sh-pagehead .sh-headkey {
+  color: var(--lens-fg-secondary);
+}
+.sh-pagehead .sh-headkey:hover:not(:disabled) {
+  color: var(--lens-fg);
+}
+.sh-pagehead .sh-headkey + .sh-headkey,
+.sh-pagehead .sh-headkey + .lens-flyout-close {
+  margin-left: -6px;
+}
+.sh-pagehead .lens-flyout-close.is-inline {
+  width: 28px;
+  height: 28px;
+  border: 1px solid rgb(var(--lens-ink) / 0.12);
+  background: color-mix(in srgb, rgb(var(--lens-ink)) 9%, var(--lens-bg-elevated, #18181b));
+  box-shadow:
+    inset 0 1px 0 rgb(var(--lens-ink) / 0.09),
+    0 1px 0 rgb(0 0 0 / calc(0.5 * var(--lens-shade-k, 1))),
+    0 2px 6px rgb(0 0 0 / calc(0.22 * var(--lens-shade-k, 1)));
+}
+.sh-pagehead .lens-flyout-close.is-inline:hover {
+  background: color-mix(in srgb, rgb(var(--lens-ink)) 14%, var(--lens-bg-elevated, #18181b));
+}
