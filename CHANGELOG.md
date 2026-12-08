@@ -8,6 +8,12 @@ up and migrates `%APPDATA%\LensUI` where it can.
 ## [Unreleased]
 
 ### Added
+- **Setup covers all of Lens.** A new How Lens works page shows where things are: the orb,
+  Settings, the Guide, Search, Help & Feedback. One Choose page holds the rest of Lens in four
+  groups: Recommended (ticked for you), Optional, Changes Windows, and features with a setup of
+  their own (camera gestures, voice, AI, Lens Mobile, window styling), which open one at a time
+  after Finish. Music, Magic Mouse and AI can be turned on right beside their demos, and Make your
+  desktop starts with a layout. Every page can still be skipped. Not yet checked on a real PC.
 - **Liquid glass.** A new Dock finish, Liquid: clear glass that shows your wallpaper softly frosted,
   with light along its edges. The Top Bar, Quick settings, the Launcher, search, menus and Settings
   wear it too. It tints itself for your wallpaper so text stays readable, and turns to a frosted

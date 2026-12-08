@@ -12,6 +12,8 @@ import {
   Compass,
   FileText,
   Film,
+  HelpCircle,
+  KeyRound,
   Gamepad2,
   Image as ImageIcon,
   LayoutGrid,
@@ -20,8 +22,10 @@ import {
   Music2,
   Palette,
   PanelBottom,
+  Search,
   Settings2,
   Shield,
+  ShieldCheck,
   Sparkles,
   Terminal,
   WandSparkles,
@@ -42,6 +46,10 @@ import { toast } from "../ui/toastBus";
 import { oops } from "../ui/oops";
 import { snipSetSettings, snipStatus } from "../snip/api";
 import { logFail } from "../failsafe/calls";
+import { music } from "../music/api";
+import { voiceStatus } from "../voice/contract";
+import { FIND_LATER, GROUPS, LENS_MAP, LENS_PROMISES, TAG_LABEL, featuresFor, laterSteps, startingTicks, type ChoiceTag, type FeatureId } from "../setup/catalogue";
+import { startLater } from "../setup/queue";
 import "../snip/snip.css";
 
 /** One-key snip choices offered with "Use Lens Snip for screenshots" (src-tauri/src/snip/onekey.rs). */
@@ -55,8 +63,8 @@ const SNIP_KEYS: [string, string][] = [
 import {
   applyChoices,
   describeChoices,
+  compareVersions,
   extrasFor,
-  FIND_LATER,
   looksFor,
   NO_CHOICES,
   pagesFor,
@@ -98,6 +106,7 @@ type Page = SetupPage;
 
 const PAGE_LABEL: Record<Page, string> = {
   welcome: "Welcome",
+  basics: "How Lens works",
   whatsnew: "What's new",
   colour: "Colours",
   desktop: "Your desktop",
@@ -108,7 +117,7 @@ const PAGE_LABEL: Record<Page, string> = {
   music: "Music",
   ai: "AI",
   apps: "Your apps",
-  extras: "Extras",
+  features: "Choose",
   done: "Done",
 };
 
@@ -152,7 +161,11 @@ const SwitchRow: React.FC<{ label: string; desc: React.ReactNode; on: boolean; d
   icon,
 }) => (
   <div className={`wiz-switch ${disabled ? "wiz-unavailable" : ""}`}>
-    {icon && <span className="wiz-switch-icon" aria-hidden>{icon}</span>}
+    {icon && (
+      <span className="wiz-switch-icon" aria-hidden>
+        {icon}
+      </span>
+    )}
     <div className="tux-row-text">
       <div className="cc-label">{label}</div>
       <div className="cc-desc">{desc}</div>
@@ -170,15 +183,23 @@ const SwitchRow: React.FC<{ label: string; desc: React.ReactNode; on: boolean; d
   </div>
 );
 
-export const SetupWizard: React.FC<SetupWizardProps> = ({
-  config,
-  winTheme,
-  reason = "first",
-  version = "",
-  seenVersion = "",
-  onUpdateConfig,
-  onFinish,
-}) => {
+/** The tag every setup choice wears (docs/SETUP_PATTERN.md). */
+const Tag: React.FC<{ tag: ChoiceTag }> = ({ tag }) => <span className={`wiz-tag wiz-tag-${tag}`}>{TAG_LABEL[tag]}</span>;
+
+/** Which extras sit in which group on the Choose page. */
+const EXTRA_TAG: Record<ExtraId, ChoiceTag> = { runOnStartup: "windows", hideNativeTaskbar: "windows", snipTool: "windows", livePreviews: "optional", tester: "optional" };
+
+const MAP_ICON: Record<string, React.ReactNode> = {
+  orb: <Sparkles size={18} aria-hidden />,
+  settings: <Settings2 size={18} aria-hidden />,
+  guide: <HelpCircle size={18} aria-hidden />,
+  search: <Search size={18} aria-hidden />,
+  help: <FileText size={18} aria-hidden />,
+  setup: <Compass size={18} aria-hidden />,
+};
+const PROMISE_ICON = [<Check key="c" size={15} aria-hidden />, <Monitor key="m" size={15} aria-hidden />, <ShieldCheck key="s" size={15} aria-hidden />];
+
+export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reason = "first", version = "", seenVersion = "", onUpdateConfig, onFinish }) => {
   const startupBlock = useStartupBlock();
   // The config as it was when setup opened: Finish applies the choices to it, Skip keeps it.
   const baseRef = useRef<LensConfig>(config);
@@ -239,15 +260,38 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
       .then((st) => setSnipOwnsKey(st.settings.enabled && st.settings.printScreen))
       .catch(() => setSnipOwnsKey(false));
   }, []);
-  const extras = useMemo(
-    () => extrasFor(reason, seenVersion, baseRef.current).filter((x) => !(x.id === "snipTool" && snipOwnsKey)),
-    [reason, seenVersion, snipOwnsKey],
-  );
+  const extras = useMemo(() => extrasFor(reason, seenVersion, baseRef.current).filter((x) => !(x.id === "snipTool" && snipOwnsKey)), [reason, seenVersion, snipOwnsKey]);
+  // Everything else Lens offers (src/setup/catalogue.ts). Music and voice keep their own settings,
+  // so ask whether they're already on before offering them; Recommended ones start ticked on the
+  // very first setup only.
+  const [alsoOn, setAlsoOn] = useState<FeatureId[] | null>(null);
+  useEffect(() => {
+    Promise.all([
+      music
+        .config()
+        .then((c) => !!c?.enabled)
+        .catch(() => false),
+      voiceStatus()
+        .then((v) => !!v?.config?.enabled)
+        .catch(() => false),
+    ]).then(([m, v]) => setAlsoOn([...(m ? (["music"] as FeatureId[]) : []), ...(v ? (["voice"] as FeatureId[]) : [])]));
+  }, []);
+  const offered = useMemo(() => featuresFor(reason, seenVersion, baseRef.current, alsoOn ?? [], compareVersions), [reason, seenVersion, alsoOn]);
+  useEffect(() => {
+    if (alsoOn === null) return;
+    setChoices((c) => (c.features ? c : { ...c, features: startingTicks(offered, firstEver) }));
+    // Once, when we know what's on.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [alsoOn]);
+  const ticked = (id: FeatureId) => !!choices.features?.[id];
+  const tick = (id: FeatureId, on: boolean) => setChoices((c) => ({ ...c, features: { ...c.features, [id]: on } }));
+  const offers = (id: FeatureId) => offered.some((f) => f.id === id);
+
   // The full tour by default; "Quick setup" on Welcome keeps only the pages that make choices.
   const [tour, setTour] = useState(true);
   const pages: Page[] = useMemo(
-    () => pagesFor(isUpdate ? "update" : "first", { tour, notes: notes.length, extras: extras.length }),
-    [isUpdate, tour, notes.length, extras.length],
+    () => pagesFor(isUpdate ? "update" : "first", { tour, notes: notes.length, extras: extras.length, features: offered.length }),
+    [isUpdate, tour, notes.length, extras.length, offered.length],
   );
   const [index, setIndex] = useState(0);
   const page = pages[Math.min(index, pages.length - 1)];
@@ -269,8 +313,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
   const preview = useMemo(() => applyChoices(base, choices, version), [base, choices, version]);
   const previewDock = dockStyleOf(preview);
   const previewPack = packById(preview.theme.preset);
-  const previewAccent =
-    preview.theme.accentMode === "custom" ? preview.theme.customAccent : preview.theme.accentMode === "windows" ? winTheme.accentHex : previewPack?.accent ?? winTheme.accentHex;
+  const previewAccent = preview.theme.accentMode === "custom" ? preview.theme.customAccent : preview.theme.accentMode === "windows" ? winTheme.accentHex : (previewPack?.accent ?? winTheme.accentHex);
   // The setup wears the accent being picked (from the desktop at first), so it looks like the
   // person's own desktop from the first slide.
   const wizRef = useRef<HTMLDivElement>(null);
@@ -326,9 +369,20 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
         .catch((e) => (logFail("Setup", "turn on Lens Snip")(e), toast.error("Couldn't turn on Lens Snip. Try again in Settings › Theme & Look › Snip.")));
     }
     if (desktopIcon && !iconAlreadyOn) setDesktopIcon(true).catch((e) => toast.error(`Couldn't put Lens Apps on the desktop. ${String(e)}`));
+    if (choices.features?.music) {
+      // Lens Music keeps its own settings file.
+      music
+        .config()
+        .then((c) => music.setConfig({ ...c, enabled: true }))
+        .catch((e) => (logFail("Setup", "turn on Lens Music")(e), toast.error("Couldn't turn on Lens Music. Try again in Settings › Music.")));
+    }
     onFinish();
     afterClose();
-    if (desktopTour) startDesktopTourSoon();
+    // Features with a setup of their own open one at a time, full screen, over whatever opened
+    // above. The desktop tour needs the desktop in view, so it isn't started behind them.
+    const later = laterSteps(choices.features ?? {});
+    if (later.length) window.setTimeout(() => startLater(later), 600);
+    else if (desktopTour) startDesktopTourSoon();
   };
 
   const next = () => (index < last ? setIndex(index + 1) : finish());
@@ -338,9 +392,20 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
   const skipStep = () => {
     setChoices((c) => {
       if (page === "desktop")
-        return { ...c, dockStyle: undefined, dockEdge: undefined, dockFinish: undefined, dockRim: undefined, monitor: undefined, topBar: undefined, wallpaper: undefined, widgets: undefined };
+        return {
+          ...c,
+          layout: undefined,
+          dockStyle: undefined,
+          dockEdge: undefined,
+          dockFinish: undefined,
+          dockRim: undefined,
+          monitor: undefined,
+          topBar: undefined,
+          wallpaper: undefined,
+          widgets: undefined,
+        };
       if (page === "colour") return { ...c, look: undefined, accent: undefined, scheme: undefined };
-      if (page === "extras") return { ...c, extras: {} };
+      if (page === "features") return { ...c, extras: {}, features: {} };
       if (page === "apps") return { ...c, pins: undefined };
       if (page === "store") return { ...c, pinStore: undefined };
       return c;
@@ -389,6 +454,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
   const eyebrow = (text: string) => <div className="wiz-eyebrow">{text}</div>;
   const stepOf = `Step ${index + 1} of ${pages.length}`;
   const storeOnDock = storeAlreadyPinned || !!choices.pinStore;
+  const laterCount = laterSteps(choices.features ?? {}).length;
   const widgetsOn = choices.widgets ?? widgetsAlreadyOn;
   const rowOn = choices.desktopRow ?? rowAlreadyOn;
 
@@ -411,20 +477,21 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
             </div>
             {heading("Welcome to Lens", true)}
             <p className="wiz-lead">
-              Let's make Windows yours. Pick your colours, build your Dock and desktop on a live preview, then try everything Lens can do, right here on the slides. Nothing changes until you press Finish.
+              Let's make Windows yours. See how Lens works, pick your colours, build your desktop on a live preview, try what Lens can do, then choose the rest. Skip anything. Nothing changes until
+              you press Finish.
             </p>
             <div className="tour-path" role="radiogroup" aria-label="How much to see">
               <button data-weight="medium" type="button" role="radio" aria-checked={tour} className={`tour-path-btn ${tour ? "is-on" : ""}`} onClick={() => setTour(true)}>
                 <span className="tour-path-title">
                   <Sparkles size={15} aria-hidden /> The full tour
                 </span>
-                <span className="tour-path-desc">Set up, then try the Top Bar, Browser, Magic Mouse, Music and AI. About 3 minutes.</span>
+                <span className="tour-path-desc">Set up, try the Top Bar, Browser, Magic Mouse, Music and AI, then choose the rest. About 4 minutes.</span>
               </button>
               <button data-weight="medium" type="button" role="radio" aria-checked={!tour} className={`tour-path-btn ${!tour ? "is-on" : ""}`} onClick={() => setTour(false)}>
                 <span className="tour-path-title">
                   <ArrowRight size={15} aria-hidden /> Quick setup
                 </span>
-                <span className="tour-path-desc">Just the choices: colours, your Dock and desktop, apps. About a minute.</span>
+                <span className="tour-path-desc">Only the choices: colours, your desktop, apps and features. About 90 seconds.</span>
               </button>
             </div>
             <ul className="wiz-chips" aria-label="What's next">
@@ -439,8 +506,9 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
                 { Icon: MousePointer2, t: "Magic Mouse" },
                 { Icon: Music2, t: "Lens Music" },
                 { Icon: WandSparkles, t: "AI, if you want it" },
+                { Icon: KeyRound, t: "Gestures, voice and more" },
               ]
-                .filter((_, i) => tour || [0, 1, 2, 4, 5].includes(i))
+                .filter((_, i) => tour || [0, 1, 2, 4, 5, 10].includes(i))
                 .map(({ Icon, t }, i) => (
                   <li key={t} className="wiz-chip" data-i={i}>
                     <Icon size={16} aria-hidden />
@@ -449,6 +517,41 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
                 ))}
             </ul>
             <p className="wiz-fine">Esc skips setup. Alt+← and Alt+→ change slide. Everything here is in Settings later.</p>
+          </div>
+        )}
+
+        {page === "basics" && (
+          <div className="wiz-slide wiz-slide-wide wiz-basics">
+            <div>
+              {eyebrow(`${stepOf} · How Lens works`)}
+              {heading("How Lens works")}
+              <p className="wiz-sub">Lens sits on top of Windows. A few places lead to everything else.</p>
+            </div>
+            <div className="wiz-map wiz-map-six" role="list" aria-label="Where things are">
+              {LENS_MAP.map((m) => (
+                <div key={m.id} className="wiz-map-card" role="listitem" data-map={m.id}>
+                  <span className="wiz-map-glyph" aria-hidden>
+                    {MAP_ICON[m.id]}
+                  </span>
+                  <span className="cc-label">{m.label}</span>
+                  <span className="wiz-where-path">{m.where}</span>
+                  <span className="cc-desc">{m.line}</span>
+                </div>
+              ))}
+            </div>
+            <ul className="wiz-promises" aria-label="What you can count on">
+              {LENS_PROMISES.map((p, i) => (
+                <li key={p.title} className="wiz-promise">
+                  <span className="wiz-promise-icon" aria-hidden>
+                    {PROMISE_ICON[i]}
+                  </span>
+                  <span>
+                    <strong>{p.title}.</strong> {p.line}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="wiz-fine">Every choice in this setup is tagged Recommended, Optional, Changes Windows or Its own setup, and says where it lives later.</p>
           </div>
         )}
 
@@ -589,7 +692,18 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
               {eyebrow(`${stepOf} · Magic Mouse`)}
               {heading("Your mouse, with a little magic")}
               <p className="wiz-lead">Hold the left button for a moment and Lens is ready: let go for the Magic menu, or drag to grab anything on screen. A normal click is always just a click.</p>
-              <p className="wiz-sub">Off until you turn it on in Settings › Help &amp; Feedback › Magic. It steps aside in games and full-screen apps.</p>
+              <p className="wiz-sub">It steps aside in games and full-screen apps. Settings › Help &amp; Feedback › Magic.</p>
+              {offers("magicMouse") && (
+                <div className="cc-card wiz-switches">
+                  <SwitchRow
+                    icon={<Tag tag="optional" />}
+                    label="Turn on Magic Mouse"
+                    desc="On when you finish. One switch in Settings turns it off."
+                    on={ticked("magicMouse")}
+                    onChange={(v) => tick("magicMouse", v)}
+                  />
+                </div>
+              )}
             </div>
             <TryMagicMouse />
           </div>
@@ -601,7 +715,18 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
               {eyebrow(`${stepOf} · Lens Music`)}
               {heading("Music, beautifully")}
               <p className="wiz-lead">What's playing in Spotify, your browser or any player, with synced lyrics, a full-screen mode and a Dock card. Press play.</p>
-              <p className="wiz-sub">Off until you turn it on in Settings › Music. Lyrics and Spotify are separate switches.</p>
+              <p className="wiz-sub">Lyrics and Spotify are separate switches in Settings › Music.</p>
+              {offers("music") && (
+                <div className="cc-card wiz-switches">
+                  <SwitchRow
+                    icon={<Tag tag="recommended" />}
+                    label="Turn on Lens Music"
+                    desc="On when you finish. One switch in Settings turns it off."
+                    on={ticked("music")}
+                    onChange={(v) => tick("music", v)}
+                  />
+                </div>
+              )}
             </div>
             <TryMusic />
           </div>
@@ -612,8 +737,21 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
             <div className="wiz-split-text">
               {eyebrow(`${stepOf} · Optional`)}
               {heading("AI, only if you want it")}
-              <p className="wiz-lead">Ask Lens to change things in plain words. Every step shows first, and anything bigger asks you. It's off, and nothing touches the network until you turn it on.</p>
-              <p className="wiz-sub">Turn it on in Settings › Lens Magic. Local by default.</p>
+              <p className="wiz-lead">
+                Ask Lens to change things in plain words. Every step shows first, and anything bigger asks you. It's off, and nothing touches the network until you turn it on.
+              </p>
+              <p className="wiz-sub">Local by default. Settings › Lens Magic.</p>
+              {offers("ai") && (
+                <div className="cc-card wiz-switches">
+                  <SwitchRow
+                    icon={<Tag tag="own-setup" />}
+                    label="Set up AI when I finish"
+                    desc="Settings opens at AI engine: pick a model on this PC or add your own key."
+                    on={ticked("ai")}
+                    onChange={(v) => tick("ai", v)}
+                  />
+                </div>
+              )}
             </div>
             <TryAI />
           </div>
@@ -624,9 +762,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
             <div className="wiz-split-text">
               {eyebrow(`${stepOf} · Free apps`)}
               {heading("Lens Apps: free tools, one click each")}
-              <p className="wiz-lead">
-                Photo editors, music players, coding tools and more, all free and open source, with screenshots and a one-click Get. Nothing installs without your click.
-              </p>
+              <p className="wiz-lead">Photo editors, music players, coding tools and more, all free and open source, with screenshots and a one-click Get. Nothing installs without your click.</p>
               <div className="wiz-where-title">Where you'll find it</div>
               <div className="cc-card wiz-switches">
                 <SwitchRow
@@ -645,13 +781,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
                   disabled={iconAlreadyOn}
                   onChange={setDesktopIconChoice}
                 />
-                <SwitchRow
-                  icon={<Sparkles size={18} />}
-                  label="Open it when I finish"
-                  desc="Lens Apps opens right after setup so you can look around."
-                  on={openApps}
-                  onChange={setOpenApps}
-                />
+                <SwitchRow icon={<Sparkles size={18} />} label="Open it when I finish" desc="Lens Apps opens right after setup so you can look around." on={openApps} onChange={setOpenApps} />
                 <div className="wiz-switch">
                   <span className="wiz-switch-icon" aria-hidden>
                     <Settings2 size={18} />
@@ -717,52 +847,86 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
           </div>
         )}
 
-        {page === "extras" && (
-          <div className="wiz-slide wiz-slide-wide">
+        {page === "features" && (
+          <div className="wiz-slide wiz-slide-wide wiz-choose">
             <div>
-              {eyebrow(isUpdate ? "New" : stepOf)}
-              {heading(isUpdate ? "New things you can turn on" : "Optional extras")}
-              <p className="wiz-sub">All off. Each says what it changes on Windows; all of them are in Settings later.</p>
+              {eyebrow(isUpdate ? "New" : `${stepOf} · Choose`)}
+              {heading(isUpdate ? "New things you can turn on" : "Choose what Lens does")}
+              <p className="wiz-sub">{isUpdate ? "Added since your last setup. All off; each says where it lives." : "The rest of Lens, in four groups. Change any of it later in Settings."}</p>
             </div>
-            <div className="cc-card wiz-options">
-              {extras.map((x) => {
-                const on = !!choices.extras[x.id];
-                const blocked = x.id === "runOnStartup" && !!startupBlock;
-                return (
-                  <React.Fragment key={x.id}>
-                    <SwitchRow
-                      label={x.label}
-                      desc={`${blocked ? startupBlock : x.desc}${x.windows && !blocked ? ` ${x.windows}` : ""}`}
-                      on={on}
-                      disabled={blocked}
-                      onChange={(v) => setExtra(x.id, v)}
-                    />
-                    {x.id === "snipTool" && on ? (
-                      <div className="cc-row wiz-snip-key" role="radiogroup" aria-label="Also snip with one key">
-                        <div className="cc-desc">Also snip with one key</div>
-                        <div className="wiz-snip-keys">
-                          {SNIP_KEYS.map(([k, l]) => (
-                            <button key={k} type="button" role="radio" data-weight="light" aria-checked={(choices.snipKey ?? "") === k} className={`snip-btn ${(choices.snipKey ?? "") === k ? "on" : ""}`} onClick={() => setChoices((c) => ({ ...c, snipKey: k }))}>
-                              {l}
-                            </button>
-                          ))}
+            <div className="wiz-groups">
+              {[GROUPS.slice(0, 2), GROUPS.slice(2)].map((col, ci) => (
+                <div key={ci} className="wiz-group-col">
+                  {col.map((g) => {
+                    const feats = offered.filter((f) => f.tag === g.tag);
+                    const xs = extras.filter((x) => EXTRA_TAG[x.id] === g.tag);
+                    if (!feats.length && !xs.length) return null;
+                    return (
+                      <section key={g.tag} className="cc-card wiz-group" data-group={g.tag} aria-label={g.title}>
+                        <div className="wiz-group-head">
+                          <Tag tag={g.tag} />
+                          <span className="cc-desc">{g.line}</span>
                         </div>
-                      </div>
-                    ) : null}
-                  </React.Fragment>
-                );
-              })}
+                        {feats.map((f) => (
+                          <SwitchRow
+                            key={f.id}
+                            label={f.label}
+                            desc={
+                              <>
+                                {f.desc}
+                                {f.windows ? ` ${f.windows}` : ""} <span className="wiz-where-path">{f.where}</span>
+                              </>
+                            }
+                            on={ticked(f.id)}
+                            onChange={(v) => tick(f.id, v)}
+                          />
+                        ))}
+                        {xs.map((x) => {
+                          const on = !!choices.extras[x.id];
+                          const blocked = x.id === "runOnStartup" && !!startupBlock;
+                          return (
+                            <React.Fragment key={x.id}>
+                              <SwitchRow
+                                label={x.label}
+                                desc={
+                                  <>
+                                    {blocked ? startupBlock : x.desc}
+                                    {x.windows && !blocked ? ` ${x.windows}` : ""} <span className="wiz-where-path">{x.where}</span>
+                                  </>
+                                }
+                                on={on}
+                                disabled={blocked}
+                                onChange={(v) => setExtra(x.id, v)}
+                              />
+                              {x.id === "snipTool" && on ? (
+                                <div className="cc-row wiz-snip-key" role="radiogroup" aria-label="Also snip with one key">
+                                  <div className="cc-desc">Also snip with one key</div>
+                                  <div className="wiz-snip-keys">
+                                    {SNIP_KEYS.map(([k, l]) => (
+                                      <button
+                                        key={k}
+                                        type="button"
+                                        role="radio"
+                                        data-weight="light"
+                                        aria-checked={(choices.snipKey ?? "") === k}
+                                        className={`snip-btn ${(choices.snipKey ?? "") === k ? "on" : ""}`}
+                                        onClick={() => setChoices((c) => ({ ...c, snipKey: k }))}
+                                      >
+                                        {l}
+                                      </button>
+                                    ))}
+                                  </div>
+                                </div>
+                              ) : null}
+                            </React.Fragment>
+                          );
+                        })}
+                      </section>
+                    );
+                  })}
+                </div>
+              ))}
             </div>
-            {!isUpdate && (
-              <div className="cc-card wiz-where">
-                <div className="cc-label">Set up later, in their own place</div>
-                {FIND_LATER.map((f) => (
-                  <div key={f.label} className="cc-desc">
-                    <strong>{f.label}.</strong> {f.desc} <span className="wiz-where-path">{f.where}</span>
-                  </div>
-                ))}
-              </div>
-            )}
           </div>
         )}
 
@@ -786,7 +950,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
               </p>
             </div>
             {summary.length > 0 && (
-              <div className="cc-card wiz-summary">
+              <div className={`cc-card wiz-summary ${summary.length > 5 ? "wiz-summary-two" : ""}`}>
                 {summary.map((line) => {
                   const [label, ...rest] = line.split(": ");
                   return (
@@ -802,8 +966,13 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
               <SwitchRow
                 icon={<Compass size={18} />}
                 label="A 1-minute tour of your desktop"
-                desc="After setup, Lens lights up the orb, Quick settings, the Dock and Settings, one at a time. Skip whenever you like."
-                on={desktopTour}
+                desc={
+                  laterCount
+                    ? "Your other setups come first. Start the tour any time from the Guide in Settings."
+                    : "After setup, Lens lights up the orb, Quick settings, the Dock and Settings, one at a time. Skip whenever you like."
+                }
+                on={desktopTour && !laterCount}
+                disabled={!!laterCount}
                 onChange={setDesktopTour}
               />
             </div>
@@ -817,12 +986,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
                   Open <ArrowRight size={13} aria-hidden />
                 </span>
               </button>
-              <button
-                data-weight="medium"
-                type="button"
-                className="wiz-map-card"
-                onClick={() => invoke("browser_open", { url: null, source: "setup" }).catch(oops("open Lens Browser"))}
-              >
+              <button data-weight="medium" type="button" className="wiz-map-card" onClick={() => invoke("browser_open", { url: null, source: "setup" }).catch(oops("open Lens Browser"))}>
                 <img src={lensAppIconUrl("browser")} alt="" aria-hidden />
                 <span className="cc-label">Lens Browser</span>
                 <span className="cc-desc">Lens's own web browser, with your Lens colours.</span>
@@ -845,6 +1009,19 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
                 <span className="cc-desc">Settings has everything. Type “setup” in Command to see these slides again.</span>
               </div>
             </div>
+            {!isUpdate && (
+              <div className="wiz-also">
+                <div className="wiz-where-title">Also in Lens, nothing to set up</div>
+                <ul className="wiz-also-list">
+                  {FIND_LATER.map((f) => (
+                    <li key={f.guide} className="wiz-also-item">
+                      <span className="cc-label">{f.label}</span>
+                      <span className="wiz-where-path">{f.where}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
         )}
       </div>

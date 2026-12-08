@@ -15,6 +15,8 @@ import { DOCK_EDGES, withDockEdge, withDockFinish, dockFinishLabel } from "../do
 
 const dockEdgeLabelOf = (id: string) => DOCK_EDGES.find((e) => e.id === id)?.label ?? id;
 import { WHATS_NEW, type WhatsNewRelease } from "./whatsNew";
+import { applyLayout, layoutById, type LayoutId } from "../themes/layouts";
+import { applyFeatures, describeFeatures, type FeatureId } from "./catalogue";
 
 export type SetupReason = "first" | "update" | "forced";
 
@@ -111,19 +113,7 @@ export const EXTRAS: Extra[] = [
   },
 ];
 
-/** Features you set up elsewhere; the setup only says where (each needs its own steps). */
-export const FIND_LATER: { label: string; desc: string; where: string }[] = [
-  {
-    label: "Window styling in Windhawk",
-    desc: "Lens colours and buttons on other apps' windows. Skips every game on Lens's anti-cheat list; leave it off if you play online games with anti-cheat.",
-    where: "Settings › Windows & Keys › Window styling",
-  },
-  {
-    label: "Voice transcription",
-    desc: "One click downloads checked versions of whisper.cpp and a model (about 150 MB), then works offline.",
-    where: "Settings › Lens Magic",
-  },
-];
+// Features with a setup of their own, and the ones that need no choice, are in ./catalogue.ts.
 
 /** Whether an extra is already on in this config (on extras are not offered again). */
 export function extraIsOn(config: LensConfig, id: ExtraId): boolean {
@@ -154,6 +144,10 @@ export function extrasFor(reason: SetupReason, seenVersion: string, config: Lens
 export type ColourScheme = "dark" | "light" | "auto";
 
 export interface SetupChoices {
+  /** Desktop layout (src/themes/layouts.ts) applied before the Dock picks below; undefined = keep. */
+  layout?: LayoutId;
+  /** Ticked features from the Choose what Lens does page (src/setup/catalogue.ts). */
+  features?: Partial<Record<FeatureId, boolean>>;
   /** Dock style id; undefined = keep. */
   dockStyle?: string;
   /** Screen edge; undefined = keep. */
@@ -241,6 +235,9 @@ export function applyChoices(base: LensConfig, choices: SetupChoices, version: s
       };
     }
   }
+  // A layout moves the Dock, the Top Bar and the window buttons as a whole; the single picks below
+  // (Dock style, position, Top Bar) still win over it.
+  if (choices.layout) next = applyLayout(next, choices.layout);
   if (choices.accent) {
     next =
       choices.accent === "windows"
@@ -271,6 +268,7 @@ export function applyChoices(base: LensConfig, choices: SetupChoices, version: s
   // Desktop widgets' switch (magicWaves.desktopWidgets); the other Magic flags stay as they are.
   if (choices.widgets !== undefined) next = { ...next, magicWaves: { ...MAGIC_OFF, ...next.magicWaves, desktopWidgets: choices.widgets } };
   if (choices.desktopRow !== undefined) next = { ...next, func: { ...next.func, desktopRow: choices.desktopRow } };
+  if (choices.features) next = applyFeatures(next, choices.features);
   return markSeen(next, version);
 }
 
@@ -278,6 +276,7 @@ export function applyChoices(base: LensConfig, choices: SetupChoices, version: s
 export function describeChoices(choices: SetupChoices, lookLabel: (id: string) => string, dockLabel: (id: string) => string): string[] {
   const out: string[] = [];
   if (choices.look) out.push(`Theme: ${lookLabel(choices.look)}${choices.scheme === "auto" ? " (light by day, dark at night)" : ""}`);
+  if (choices.layout) out.push(`Layout: ${layoutById(choices.layout)?.label ?? choices.layout}`);
   if (choices.accent) out.push(`Accent: ${choices.accent === "windows" ? "follows Windows" : choices.accent}`);
   if (choices.dockStyle) out.push(`Dock: ${dockLabel(choices.dockStyle)}`);
   if (choices.dockEdge) out.push(`Dock position: ${choices.dockEdge}`);
@@ -298,6 +297,7 @@ export function describeChoices(choices: SetupChoices, lookLabel: (id: string) =
   if (choices.widgets !== undefined) out.push(`Desktop widgets: ${choices.widgets ? "on" : "off"}`);
   if (choices.desktopRow !== undefined) out.push(`Desktop row: ${choices.desktopRow ? "on" : "off"}`);
   if (choices.pins?.length) out.push(`Pin to the Dock: ${choices.pins.map((p) => p.name).join(", ")}`);
+  if (choices.features) out.push(...describeFeatures(choices.features));
   return out;
 }
 
@@ -380,13 +380,16 @@ export function suggestFromDesktop(d: DesktopColours, looks: { id: string; accen
 }
 
 // ── Pages ─────────────────────────────────────────────────────────────────────────────────────
-// First launch is one sweep: set up (colours, then "Make your desktop": Dock, finish, position,
-// wallpaper, Top Bar and widgets on one live preview) and a hands-on tour of everything
-// else, where every page is something to try rather than read. "Quick setup" on Welcome keeps only
-// the pages that make choices. After an update: What's new, new extras, Done.
+// First launch is one sweep: how Lens works, set up (colours, then "Make your desktop": layout,
+// Dock, finish, position, wallpaper, Top Bar and widgets on one live preview), a hands-on tour of
+// everything else where every page is something to try rather than read, and one page to choose
+// the rest of Lens (Recommended, Optional, Changes Windows, Set up after this). "Quick setup" on
+// Welcome keeps only the pages that make choices, plus How Lens works. After an update: What's new,
+// the features and extras added since, Done.
 
 export type SetupPage =
   | "welcome"
+  | "basics"
   | "whatsnew"
   | "colour"
   | "desktop"
@@ -397,7 +400,7 @@ export type SetupPage =
   | "music"
   | "apps"
   | "ai"
-  | "extras"
+  | "features"
   | "done";
 
 /** Pages that only show and let you try (they change nothing); Quick setup leaves them out. */
@@ -405,6 +408,7 @@ export const TOUR_PAGES: readonly SetupPage[] = ["topbar", "browser", "magic", "
 
 export const FULL_FIRST_RUN: readonly SetupPage[] = [
   "welcome",
+  "basics",
   "colour",
   "desktop",
   "topbar",
@@ -414,16 +418,17 @@ export const FULL_FIRST_RUN: readonly SetupPage[] = [
   "music",
   "apps",
   "ai",
-  "extras",
+  "features",
   "done",
 ];
 
 /** The pages to show, in order. */
-export function pagesFor(reason: SetupReason, opts: { tour: boolean; notes: number; extras: number }): SetupPage[] {
+export function pagesFor(reason: SetupReason, opts: { tour: boolean; notes: number; extras: number; features?: number }): SetupPage[] {
   if (reason === "first") return FULL_FIRST_RUN.filter((p) => opts.tour || !TOUR_PAGES.includes(p));
   const p: SetupPage[] = [];
   if (opts.notes) p.push("whatsnew");
-  if (opts.extras) p.push("extras");
+  // Extras and features share one page: Choose what Lens does.
+  if (opts.extras || opts.features) p.push("features");
   p.push("done");
   return p;
 }

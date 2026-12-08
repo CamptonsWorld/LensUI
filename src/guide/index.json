@@ -16112,7 +16112,7 @@
    "id": "doc.setup.0",
    "kind": "doc",
    "title": "Lens setup",
-   "text": "The setup is a set of full-screen slides in its own window ( setup , src/setup/SetupSurface.tsx , styles in src/setup/setup.css ). Rust builds that window at start-up only when the setup is due and opens it by itself; Settings › Setup Wizard, About › Setup and Command \"setup\" open it any time. It opens: on the first launch after installing or downloading Lens; once after every new version (Lens compares the running version with setupSeenVersion in its config); and when Launch-Lens-UI.bat sees that the folder was updated since the last launch (it sets LENS SHOW SETUP=1 ). You can also open it from Settings › Help & Feedback › Setup or by typing setup in Command.",
+   "text": "Every setup in Lens follows one pattern: SETUP PATTERN.md (one frame, nothing changes until Finish, every page skippable, every choice tagged Recommended, Optional, Changes Windows or Its own setup, and every choice says where it lives later). The setup is a set of full-screen slides in its own window ( setup , src/setup/SetupSurface.tsx , styles in src/setup/setup.css ). Rust builds that window at start-up only when the setup is due and opens it by itself; Settings › Setup Wizard, About › Setup and Command \"setup\" open it any time. It opens: on the first launch after installing or downloading Lens; once after every new version (Lens compares the running version with setupSeenVersion in its config); and when Launch-Lens-UI.bat sees that the folder was updated since the last launch (it sets LENS SHOW SETUP=1 ). You can also open it from Settings › Help & Feedback › Setup or by typing setu",
    "path": [
     "Docs",
     "Lens setup"
@@ -16162,7 +16162,7 @@
    "id": "doc.setup.3",
    "kind": "doc",
    "title": "Lens setup: Pages",
-   "text": "First launch is one sweep: the choices, plus a hands-on tour where every page is something to try ( src/setup/Tour.tsx , styles in src/setup/tour.css ). The tour pages change nothing on the PC: the power buttons, toggles, searches and AI plans on them only answer on the slide. Welcome offers The full tour (default) or Quick setup , which leaves out the tour pages ( TOUR PAGES , pagesFor in src/setup/flow.ts ). First launch / Run setup again Tour page? After an update --- --- --- Welcome: \"Lens is installed\", the Lens icon, full tour or quick setup What's new in version : a screen-wide rainbow banner, cards for what was Added ( whatsNewView ) with their details and a × to hide each, the rest folded under \"Everything else\" Colours: Dark / Light / Day & night, the featured looks, the accent Extras added since the last setup that are still off (skipped when there are none) Make your desktop ",
+   "text": "First launch is one sweep: how Lens works, the choices, a hands-on tour where every page is something to try ( src/setup/Tour.tsx , styles in src/setup/tour.css ). The tour pages change nothing on the PC: the power buttons, toggles, searches and AI plans on them only answer on the slide; the switch beside a demo (Turn on Lens Music, Turn on Magic Mouse, Set up AI when I finish) is the same draft choice as on the Choose page. Welcome offers The full tour (default) or Quick setup , which leaves out the tour pages but keeps How Lens works ( TOUR PAGES , pagesFor in src/setup/flow.ts ). First launch / Run setup again Tour page? After an update --- --- --- Welcome: \"Lens is installed\", the Lens icon, full tour or quick setup What's new in version : a screen-wide rainbow banner, cards for what was Added ( whatsNewView ) with their details and a × to hide each, the rest folded under \"Everything",
    "path": [
     "Docs",
     "Lens setup",
@@ -16212,6 +16212,23 @@
   {
    "id": "doc.setup.6",
    "kind": "doc",
+   "title": "Lens setup: Set up after this",
+   "text": "Features with a setup of their own are never turned on by Lens setup. Ticking one queues its setup ( laterSteps in catalogue.ts , src/setup/queue.ts ): Finish opens the first, and each feature setup opens the next one when it closes, by Finish or by Skip. Feature setups (camera gestures, voice) come first; then at most one Settings page opens (Lens Magic › AI engine, Lens Mobile or Window styling), since Settings is one window. The Done page says which one opens and where to find the rest. The queue lives in localStorage ( lens.setupLater.v1 ) and is dropped after an hour. The 1-minute desktop tour isn't offered when setups are queued; the Guide has it any time.",
+   "path": [
+    "Docs",
+    "Lens setup",
+    "Set up after this"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/SETUP.md",
+    "heading": "Set up after this"
+   },
+   "source": "docs/SETUP.md"
+  },
+  {
+   "id": "doc.setup.7",
+   "kind": "doc",
    "title": "Lens setup: After the first setup",
    "text": "On the very first setup (the config has never been through setup), Lens Apps opens in its own window when setup closes, whether by Finish or Skip, so the free tools are the first thing people see. The switch on the Apps page turns that off. \"Run setup again\" leaves it off unless you turn it on. Other first-run welcomes wait their turn: lens://setup/first-run-done ( FIRST RUN DONE in src/apps/desktopIcon.ts , payload { via: \"setup-closed\" \"apps-closed\" } ) is emitted once, when the first setup closes with \"Open Lens Apps\" off, or when the Lens Apps window it opened is closed or hidden. The Lens Apps icon on the desktop is opt-in. Finish asks Rust to write one shortcut, Lens Apps.lnk ( src-tauri/src/desktop shortcut.rs ); Settings › Lens Apps turns it on and off later, and Remove all Lens changes (change registry row lens-apps-shortcut ) and the uninstaller remove it. It runs lens-ui.exe -",
    "path": [
@@ -16227,10 +16244,10 @@
    "source": "docs/SETUP.md"
   },
   {
-   "id": "doc.setup.7",
+   "id": "doc.setup.8",
    "kind": "doc",
    "title": "Lens setup: Feature setups",
-   "text": "Some features get their own short setup in the same shape: camera gestures and voice. They open in their own full-screen window ( featuresetup , src/setup/feature/ ), with the same layout as Lens setup: Skip setup top right, Back and Next in the bottom corners, one slim tab per page, Esc to leave and Alt+←/→ to change page ( SetupSlides.tsx ). When they open. Turning the feature on in Settings opens its setup when it isn't set up yet (camera gestures: gestures.setupDone is false; voice: no speech engine). Each feature's Settings page also has Run setup again . open feature setup(flow) in src-tauri/src/commands/feature setup.rs opens it; only gestures and voice are accepted. The formula. What it is and how it stays private (two lines at most), a check that the hardware works (camera or microphone), one page per thing to learn, where each item ticks as the person does it for real, the choi",
+   "text": "Some features get their own short setup in the same shape: camera gestures and voice. They open in their own full-screen window ( featuresetup , src/setup/feature/ ), with the same layout as Lens setup: Skip setup top right, Back and Next in the bottom corners, one slim tab per page, Esc to leave and Alt+←/→ to change page ( SetupSlides.tsx ). When they open. Lens setup's Choose page queues them (\"Set up after this\"). Turning the feature on in Settings opens its setup when it isn't set up yet (camera gestures: gestures.setupDone is false; voice: no speech engine). Each feature's Settings page also has Run setup again . open feature setup(flow) in src-tauri/src/commands/feature setup.rs opens it; only gestures and voice are accepted. The formula. What it is and how it stays private (two lines at most), a check that the hardware works (camera or microphone), one page per thing to learn, wh",
    "path": [
     "Docs",
     "Lens setup",
@@ -16244,24 +16261,24 @@
    "source": "docs/SETUP.md"
   },
   {
-   "id": "doc.setup.8",
+   "id": "doc.setup.9",
    "kind": "doc",
-   "title": "Lens setup: Adding an extra",
-   "text": "Add it to EXTRAS in src/setup/flow.ts with since set to the version it first ships in. People who update see it once on the extras page of that version's setup; new installs see every extra. Handle it in extraIsOn and applyChoices , and add a test.",
+   "title": "Lens setup: Adding a feature or an extra",
+   "text": "A feature: follow \"Adding a feature to setup\" in SETUP PATTERN.md; src/ tests /setupCatalogue.test.ts fails when a feature in guide/features.json has no place. An extra (a switch that changes Windows): add it to EXTRAS in src/setup/flow.ts with since set to the version it first ships in, and its group in EXTRA TAG in SetupWizard.tsx . People who update see it once on the Choose page of that version's setup; new installs see every extra. Handle it in extraIsOn and applyChoices , and add a test.",
    "path": [
     "Docs",
     "Lens setup",
-    "Adding an extra"
+    "Adding a feature or an extra"
    ],
    "target": {
     "surface": "doc",
     "doc": "docs/SETUP.md",
-    "heading": "Adding an extra"
+    "heading": "Adding a feature or an extra"
    },
    "source": "docs/SETUP.md"
   },
   {
-   "id": "doc.setup.9",
+   "id": "doc.setup.10",
    "kind": "doc",
    "title": "Lens setup: What's new",
    "text": "src/setup/whatsNew.ts is generated from CHANGELOG.md by node tools/setup/whats-new.mjs ( bun run gen:whatsnew ). src/ tests /setupFlow.test.ts fails when it is out of date. Each line is the first sentence of a changelog bullet, so write the bullets with a plain first sentence.",
@@ -16278,10 +16295,10 @@
    "source": "docs/SETUP.md"
   },
   {
-   "id": "doc.setup.10",
+   "id": "doc.setup.11",
    "kind": "doc",
    "title": "Lens setup: Checks",
-   "text": "bun test src/ tests /setupFlow.test.ts : when the setup opens; Skip changes only the seen markers; Finish writes only the chosen keys; a look doesn't move the Dock. bun run parity:setup : screenshots every page of both flows in a dark and a light theme and fails on a page error or a page that doesn't render (CI: the Visual parity job). Rust: commands::setup flow tests when the setup is due.",
+   "text": "bun test src/ tests /setupFlow.test.ts : when the setup opens; Skip changes only the seen markers; Finish writes only the chosen keys; a look doesn't move the Dock. bun test src/ tests /setupCatalogue.test.ts : every feature has a place; Pets never show; only Recommended ones start ticked; own setups queue in order; a layout gives way to single picks. bun run parity:setup : screenshots every page of both flows in a dark and a light theme and fails on a page error or a page that doesn't render (CI: the Visual parity job). Rust: commands::setup flow tests when the setup is due.",
    "path": [
     "Docs",
     "Lens setup",
@@ -16293,6 +16310,107 @@
     "heading": "Checks"
    },
    "source": "docs/SETUP.md"
+  },
+  {
+   "id": "doc.setup-pattern.0",
+   "kind": "doc",
+   "title": "The Lens setup pattern",
+   "text": "How every setup in Lens works: Lens setup after install, the feature setups (camera gestures, voice) and any setup added later. Follow it for anything that needs more than one switch to start. Lens setup itself is described in SETUP.md; the code that names everything Lens offers is src/setup/catalogue.ts .",
+   "path": [
+    "Docs",
+    "The Lens setup pattern"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/SETUP_PATTERN.md",
+    "heading": "The Lens setup pattern"
+   },
+   "source": "docs/SETUP_PATTERN.md"
+  },
+  {
+   "id": "doc.setup-pattern.1",
+   "kind": "doc",
+   "title": "The Lens setup pattern: The ten rules",
+   "text": "1. One frame. Full-screen slides in their own window. Skip setup is a quiet button top right, Back and Next sit in the bottom corners, one slim tab per page sits between them, and Esc leaves. Alt+← and Alt+→ change page. Slides swap in the direction of travel. Feature setups share the frame through src/setup/feature/SetupSlides.tsx ; don't build another. 2. Nothing changes until Finish. Every choice is a draft; previews draw from it. Finish writes only what was picked. Skip setup writes nothing but the \"seen\" marker. The one exception is a device check (camera, microphone) that is on only while its own page is open, to show it works. 3. Every page can be skipped. Skip this step forgets that page's picks and moves on. A page you only look at (a tutorial or a tour) changes nothing, so skipping it is free. 4. Every choice wears one tag. The tag decides how it starts: Tag Starts Earns it whe",
+   "path": [
+    "Docs",
+    "The Lens setup pattern",
+    "The ten rules"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/SETUP_PATTERN.md",
+    "heading": "The ten rules"
+   },
+   "source": "docs/SETUP_PATTERN.md"
+  },
+  {
+   "id": "doc.setup-pattern.2",
+   "kind": "doc",
+   "title": "The Lens setup pattern: Length and words",
+   "text": "- Quick setup about 90 seconds, the full tour about 4 minutes. One idea per page. - Headlines six words or fewer. One line of help per step. Voice rules: VOICE AND STYLE.md. - Say what a setup will need before asking for it (\"about 150 MB\", \"your camera\").",
+   "path": [
+    "Docs",
+    "The Lens setup pattern",
+    "Length and words"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/SETUP_PATTERN.md",
+    "heading": "Length and words"
+   },
+   "source": "docs/SETUP_PATTERN.md"
+  },
+  {
+   "id": "doc.setup-pattern.3",
+   "kind": "doc",
+   "title": "The Lens setup pattern: Run it again",
+   "text": "Every setup can be run again: Lens setup from Settings › Help & Feedback › Setup or by typing setup in Command; each feature setup from its own Settings page. A feature turned on for the first time from Settings opens its setup instead of switching on half-ready.",
+   "path": [
+    "Docs",
+    "The Lens setup pattern",
+    "Run it again"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/SETUP_PATTERN.md",
+    "heading": "Run it again"
+   },
+   "source": "docs/SETUP_PATTERN.md"
+  },
+  {
+   "id": "doc.setup-pattern.4",
+   "kind": "doc",
+   "title": "The Lens setup pattern: Adding a feature to setup",
+   "text": "1. Add it to guide/features.json (the Guide's list of everything Lens offers). 2. Give it a place in src/setup/catalogue.ts : a row in FEATURES with its tag, a line in FIND LATER if it needs no choice, or a line in COVERED ELSEWHERE naming the page that covers it. src/ tests /setupCatalogue.test.ts fails until you do. 3. A switch: handle it in featureIsOn and applyFeatures . Its own setup: add a later step, a flow in src/setup/feature/ (and in FLOWS in src-tauri/src/commands/feature setup.rs ), or a Settings target such as ai#engine until it has one. 4. Set since to the version it first ships in, so people who update see it once. 5. Shoot the pages: bun run parity:setup (Lens setup) and node tools/parity/featuresetup/shoot.mjs .",
+   "path": [
+    "Docs",
+    "The Lens setup pattern",
+    "Adding a feature to setup"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/SETUP_PATTERN.md",
+    "heading": "Adding a feature to setup"
+   },
+   "source": "docs/SETUP_PATTERN.md"
+  },
+  {
+   "id": "doc.setup-pattern.5",
+   "kind": "doc",
+   "title": "The Lens setup pattern: Where the pattern applies",
+   "text": "Setup State --- --- Lens setup (after install, after each update) Follows the pattern (0.7) Camera gestures Own setup window, follows the pattern Voice Own setup window, follows the pattern Lens Magic AI engine Queued from Lens setup; opens Settings › Lens Magic › AI engine. A setup window of its own is next Lens Mobile pairing Queued from Lens setup; opens Settings › Lens Mobile. A setup window of its own is next Window styling (Windhawk) Queued from Lens setup; opens Settings › Windows & Keys › Window styling Lens Chat Listed under \"Also in Lens\"; its own setup waits for the chat work",
+   "path": [
+    "Docs",
+    "The Lens setup pattern",
+    "Where the pattern applies"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/SETUP_PATTERN.md",
+    "heading": "Where the pattern applies"
+   },
+   "source": "docs/SETUP_PATTERN.md"
   },
   {
    "id": "doc.shelf.0",
@@ -20126,7 +20244,7 @@
    "id": "feature.setup",
    "kind": "feature",
    "title": "Setup",
-   "text": "The first run: Make your desktop, one idea per screen, Skip always there. The first time Lens starts, or Settings › Help & Feedback › Setup.",
+   "text": "The first run: how Lens works, Make your desktop, then choose the rest: Recommended, Optional, Changes Windows or its own setup. Skip any page. The first time Lens starts, or Settings › Help & Feedback › Setup.",
    "path": [
     "Lens",
     "Setup"

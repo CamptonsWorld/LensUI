@@ -11,6 +11,7 @@ import { quiet } from "../../ui/oops";
 import { GesturesFlow } from "./GesturesFlow";
 import { VoiceFlow } from "./VoiceFlow";
 import { packById } from "../../themes/packs";
+import { continueLater } from "../queue";
 import type { LensConfig, WindowsThemeInfo } from "../../types/lens";
 import "../../components/VoiceCard.css";
 
@@ -35,7 +36,11 @@ export function FeatureSetupSurface() {
   }, []);
 
   const close = () => {
-    invoke("hide_surface", { label: "featuresetup" }).catch(quiet);
+    // Lens setup may have queued more setups ("Set up after this"): the next one opens once this
+    // window is out of the way (src/setup/queue.ts). Nothing is queued when opened from Settings.
+    invoke("hide_surface", { label: "featuresetup" })
+      .catch(quiet)
+      .finally(() => window.setTimeout(continueLater, 350));
     setRun((r) => r + 1);
   };
 

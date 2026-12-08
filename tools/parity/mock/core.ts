@@ -36,7 +36,7 @@ const base = {
   sessions: [ { id: "main", name: "Main", color: "#2D7D9A", apps: [] }, { id: "focus", name: "Focus", color: "#22C55E", apps: [] }, { id: "creative", name: "Creative", color: "#EAB308", apps: [] } ],
   activeSessionId: "main",
   widgets: { enabledWidgets: ["clock", "telemetry", "notes", "quick-actions"], notes: "Welcome" },
-  styledFolders: [], onboardingCompleted: true, themeSchedule: null,
+  styledFolders: [], onboardingCompleted: params.get("setup") !== "first", themeSchedule: null,
   // `?settingsMode=simple|advanced` shows Settings in that mode (docs/SETTINGS_SIMPLE.md).
   settingsMode: params.get("settingsMode") ?? "advanced",
 };
