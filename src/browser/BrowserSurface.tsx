@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { listen } from "@tauri-apps/api/event";
 import {
   ArrowLeft, ArrowRight, Bookmark as BookmarkIcon, BookOpen, Captions, ChevronDown, ChevronUp, Download, ExternalLink, Fingerprint, History as HistoryIcon, Lock,
-  Minus, NotebookPen, PanelLeft, PanelRight, KeyRound, PictureInPicture2, Plus, RotateCw, Search, SlidersHorizontal, Sparkles, Star, X,
+  Minus, NotebookPen, PanelLeft, PanelRight, KeyRound, PictureInPicture2, Plus, RotateCw, Search, Settings, SlidersHorizontal, Sparkles, Star, X,
 } from "lucide-react";
 import { glideIn, useLingering, type Pose } from "../ui/motion";
 import { useLensState } from "../hooks/useLensState";
@@ -15,7 +15,7 @@ import "../style/dither.css";
 import {
   archived as listArchived, bookmarkToggle, browserState, DEFAULT_APPEARANCE, DEFAULT_BROWSER_AI, DEFAULT_SIDEBAR, SIDEBAR_WIDTH, EVT_BROWSER_DOWNLOADS, EVT_BROWSER_STATE, folderAdd, printPage,
   folderToggle, glance, historyNav, historySearch, navigate, notesGet, notesSet, openBackground, pageEvents, pageRead, pageStill, passwordsFill, passwordsFor, passwordsImport, passwordsRemove, pip, reopenClosed, setOverlay,
-  browserAccount, pref, settingsSet, setViewport, type BrowserAccount, setZoom, spaceAdd, spaceLock, spaceSet, spaceSwitch, tabActivate, tabClose, tabDuplicate, tabMove, tabMute, tabPin, tabSleep, folderRemove, tidy, unarchive,
+  browserAccount, pref, settingsPatch, setViewport, type BrowserAccount, setZoom, spaceAdd, spaceLock, spaceSet, spaceSwitch, tabActivate, tabClose, tabDuplicate, tabMove, tabMute, tabPin, tabSleep, folderRemove, tidy, unarchive,
   type Appearance, type ArchivedTab, type BrowserAi, type BrowserView, type Download as Dl, type HistoryEntry, type ImportSource, type MenuEvent,
   EVT_BROWSER_INSECURE, insecureAnswer, insecureWaiting, type InsecureOffer,
   EVT_BROWSER_PERMISSION, EVT_BROWSER_PERMISSION_DONE, EVT_BROWSER_TAB_CRASHED, EVT_BROWSER_KEY, permissionAnswer, permissionForget, permissionsList, permissionsWaiting,
@@ -82,6 +82,7 @@ import { isStoreSection, type StoreSectionId } from "../store/sections";
 import { STORE_EVENT, takePendingStore } from "../shell/openStore";
 import { StoreBoundary } from "./StoreBoundary";
 import { SettingsPage } from "./settings/SettingsPage";
+import { diffSettings, frameSettings, layPatch, overlayView } from "./settingsSave";
 import { paneFor, type PaneId } from "./settings/panes";
 import { oops, quiet } from "./oops";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -276,7 +277,13 @@ function frameWindow() {
 
 export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const { config } = useLensState();
-  const [view, setView] = useState<BrowserView | null>(initial?.view ?? null);
+  const [view, setViewState] = useState<BrowserView | null>(initial?.view ?? null);
+  // News from the browser (a tab's title, a page's zoom) is shown with this window's settings
+  // changes that aren't confirmed yet kept on top, so a layout just picked never flicks back to
+  // the old one while its save is on the way (settingsSave.ts).
+  const setView = useCallback((next: BrowserView | null | ((old: BrowserView | null) => BrowserView | null)) => {
+    setViewState(typeof next === "function" ? (old) => overlayView(frameSettings, next(old)) : overlayView(frameSettings, next));
+  }, []);
   // Make it yours, Import and AI are Settings sections now (settingsAt below), never a panel.
   const [panel, setPanel] = useState<Panel>(
     !initial ? null : initial.panel === undefined ? "ask" : initial.panel === "customise" || initial.panel === "import" || initial.panel === "ai" ? null : initial.panel,
@@ -480,12 +487,24 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     (p: Promise<BrowserView>) => p.then((v) => { if (v) setView((old) => (live || !old ? v : { ...v, state: { ...v.state, settings: old.state.settings } })); }).catch((e) => flash(String(e))),
     [live],
   );
+  // A change is worked out against the copy it was made from and only that goes to the backend, so
+  // a control holding an older copy (a slider's last tick, a handler kept in a ref) can't put back
+  // what changed since, here or in another window (settingsSave.ts).
   const saveSettings = (patch: Partial<NonNullable<typeof s>["settings"]>) => {
     if (!s) return;
-    const settings = { ...s.settings, ...patch };
-    setView({ ...view!, state: { ...s, settings } });
-    if (live) void settingsSet(settings).then(setView).catch((e) => flash(String(e)));
+    const delta = diffSettings(s.settings, { ...s.settings, ...patch });
+    if (!delta) return;
+    if (live) frameSettings.queue(delta);
+    setViewState((cur) => (cur ? { ...cur, state: { ...cur.state, settings: layPatch(cur.state.settings, delta) } } : cur));
   };
+  useEffect(() => {
+    if (!live) return;
+    return frameSettings.listen({
+      saved: (v) => setView(v),
+      // A save that didn't land: say so, and show what the browser really has.
+      failed: (e) => { flash(String(e)); void browserState().then(setView).catch(quiet); },
+    });
+  }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
   // ---- Tab tools (docs/plans/tab-tools.md): several tabs picked, Reload every…, Read aloud ----
   const viewRef = useRef(view);
   viewRef.current = view;
@@ -2373,6 +2392,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           onSettings={() => openSettings(inSettings && settingsAt !== "you" ? null : "look")}
           onProfile={() => openSettings(settingsAt === "you" ? null : "you")}
           settings={sideNav ? settingsAt : null}
+          settingsOn={inSettings && settingsAt !== "you"}
           onSettingsSection={setSettingsAt}
           onSettingsClose={() => setSettingsAt(null)}
           awaiting={awaiting}
@@ -2396,6 +2416,13 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           {geo.inline ? strip : null}
 
           {extras}
+          {/* No pane on show (tabs on top, or the pane tucked away): the settings gear waits here, so
+              there is always one on screen. With the pane open it sits at the pane's bottom left. */}
+          {sideOpen && !horizontal ? null : (
+            <button data-weight="medium" className={`lb-icon-btn lb-top-settings${inSettings && settingsAt !== "you" ? " is-on" : ""}`} aria-label="Browser settings" aria-pressed={inSettings && settingsAt !== "you"} onClick={() => openSettings(inSettings && settingsAt !== "you" ? null : "look")}>
+              <Settings size={16} />
+            </button>
+          )}
           {corner("top")}
           {nav.loading ? <span className="lb-loadbar" role="status" aria-label="Loading page" /> : null}
         </header>
@@ -2731,9 +2758,12 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           onFinish={(next, from, pwFile) => {
             setSetupLook(null);
             setSetupDismissed(true);
-            setView({ ...view, state: { ...s, settings: next } });
+            // Only what setup changed is saved, after anything still on its way.
+            const delta = diffSettings(s.settings, next);
+            setViewState((cur) => (cur ? { ...cur, state: { ...cur.state, settings: layPatch(cur.state.settings, delta) } } : cur));
             if (!live) return;
-            void settingsSet(next)
+            void frameSettings.flush()
+              .then(() => (delta ? settingsPatch(delta) : browserState()))
               .then(setView)
               .then(() => (from ? importRun(from.browser, from.profile, { bookmarks: true, history: true, tabs: true, spaces: true }).then(() => { flash(`Imported from ${from.label}. Remove it any time in Import.`); return browserState().then(setView); }) : undefined))
               .then(() => (pwFile ? passwordsImport(pwFile.path).then((r) => flash(`${r.total.toLocaleString()} ${r.total === 1 ? "password" : "passwords"} saved`)) : undefined))

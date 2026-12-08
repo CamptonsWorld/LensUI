@@ -542,6 +542,7 @@ pub fn run() {
             commands::browser::browser_downloads,
             commands::browser::browser_downloads_clear,
             commands::browser::browser_settings_set,
+            commands::browser::browser_settings_patch,
             commands::browser::browser_settings_reset,
             commands::browser::browser_clear_data,
             commands::browser::browser_pick_folder,

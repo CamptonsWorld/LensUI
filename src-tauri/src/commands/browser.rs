@@ -675,19 +675,37 @@ pub fn browser_downloads_clear(app: AppHandle, id: Option<u64>) -> Vec<Download>
     list
 }
 
-#[tauri::command]
-pub async fn browser_settings_set(app: AppHandle, settings: BrowserSettings) -> Result<BrowserView, String> {
-    blocking(move || {
-        {
-            let mut r = rt();
-            r.state.settings = settings;
-            r.state.repair_settings();
-            r.state.repair_link_rules();
+/// One settings change at a time: the frame, Lens Settings' Lens Browser card and Saved themes can
+/// all save, and each change's follow-up work (filters, engine switches, the page helper) must
+/// land in the order the changes did.
+static SETTINGS_APPLY: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// Puts new settings in place and does only the work the change needs
+/// (`settings_patch::effects`): a colour or layout change saves and tells the frame, nothing more.
+/// `next` works the new settings out from the current ones, under the browser lock.
+fn apply_settings(app: &AppHandle, next: impl FnOnce(&BrowserSettings) -> Result<BrowserSettings, String>) -> Result<BrowserView, String> {
+    use crate::browser::settings_patch;
+    let _one = SETTINGS_APPLY.lock().unwrap_or_else(|e| e.into_inner());
+    let fx = {
+        let mut r = rt();
+        let old = r.state.settings.clone();
+        r.state.settings = next(&old)?;
+        r.state.repair_settings();
+        r.state.repair_link_rules();
+        let fx = settings_patch::effects(&old, &r.state.settings);
+        if fx.blocking {
             crate::browser::blocklist::publish(r.state.settings.block_trackers, &r.state.settings.blocking_allow);
-            crate::browser::prefs::publish(&r.state.settings.prefs);
         }
+        crate::browser::prefs::publish(&r.state.settings.prefs);
+        fx
+    };
+    if fx.engine {
         apply_prefs_to_open_tabs();
+    }
+    if fx.blocking {
         crate::browser::host::refilter_open_tabs();
+    }
+    if fx.frame {
         // Make it yours › Window: the title bar comes and goes at once (lock released first).
         let (window, unified) = {
             let r = rt();
@@ -696,14 +714,29 @@ pub async fn browser_settings_set(app: AppHandle, settings: BrowserSettings) -> 
         if let Some(w) = window {
             host::apply_frame(&w, unified);
         }
+    }
+    if fx.menu {
         let op = host::menu_op();
         let views: Vec<_> = rt().views.values().cloned().collect();
         for v in views {
             let _ = host::eval_op(&v, op.clone(), Duration::from_secs(1));
         }
-        changed(&app)
-    })
-    .await
+    }
+    changed(app)
+}
+
+/// Saves a whole copy of the settings (setup's Done, Reset). Anything that changes a setting or
+/// two uses `browser_settings_patch`, so an older copy can't put back what changed since.
+#[tauri::command]
+pub async fn browser_settings_set(app: AppHandle, settings: BrowserSettings) -> Result<BrowserView, String> {
+    blocking(move || apply_settings(&app, |_| Ok(settings))).await
+}
+
+/// Saves one window's changes to the browser's settings: `patch` holds only the fields that
+/// window changed and is merged into the current settings (`settings_patch::apply_patch`).
+#[tauri::command]
+pub async fn browser_settings_patch(app: AppHandle, patch: Value) -> Result<BrowserView, String> {
+    blocking(move || apply_settings(&app, |current| crate::browser::settings_patch::apply_patch(current, &patch))).await
 }
 
 /// Hands the engine switches and the Accessibility page style to every open tab. Init scripts
@@ -773,15 +806,10 @@ pub async fn browser_clear_data(app: AppHandle, kinds: crate::browser::prefs::Cl
 }
 
 /// Settings › Reset: every browser setting back to its default. Tabs, spaces, bookmarks,
-/// history, link rules and download rules stay.
+/// history, link rules, download rules and saved words stay (`settings_patch::reset`).
 #[tauri::command]
 pub async fn browser_settings_reset(app: AppHandle) -> Result<BrowserView, String> {
-    let fresh = {
-        let r = rt();
-        let old = &r.state.settings;
-        BrowserSettings { setup_seen: true, link_rules: old.link_rules.clone(), download_rules: old.download_rules.clone(), ..BrowserSettings::default() }
-    };
-    browser_settings_set(app, fresh).await
+    blocking(move || apply_settings(&app, |current| Ok(crate::browser::settings_patch::reset(current)))).await
 }
 
 // ---- Saved sign-ins (browser/passwords.rs) ------------------------------------------------------

@@ -164,8 +164,8 @@ describe("sizing the left pane", () => {
     expect(SIDEBAR_WIDTH.max).toBeGreaterThanOrEqual(440);
     // The pane's edge is the shared PaneGrip (layouts work, PR 85), within SIDEBAR_WIDTH.
     expect(surface).toMatch(/<PaneGrip[\s\S]{0,200}range=\{SIDEBAR_WIDTH\}/);
-    // The "+" keeps a row of its own when the foot's buttons are off (the default layout).
-    expect(sidebar).toMatch(/props\.showFoot === false && props\.make/);
+    // The gear and the "+" keep a slim row when the foot's other buttons are off (the default layout).
+    expect(sidebar.includes("props.showFoot === false && (gear || props.make)")).toBe(true);
   });
   test("motion respects reduced motion", () => {
     expect(css).toContain("prefers-reduced-motion");

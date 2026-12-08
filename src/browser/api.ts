@@ -540,7 +540,10 @@ export const historyRemove = (url: string) => invoke<void>("browser_history_remo
 export const searchSuggest = (query: string) => invoke<string[]>("browser_search_suggest", { query });
 /** Clears finished downloads from the list (files stay). With `id`, removes only that one. */
 export const downloadsClear = (id?: number) => invoke<Download[]>("browser_downloads_clear", { id: id ?? null });
+/** Saves a whole copy of the settings. Only for setup's Done; everything else sends its change with `settingsPatch`. */
 export const settingsSet = (settings: BrowserSettings) => invoke<BrowserView>("browser_settings_set", { settings });
+/** Saves only the fields in `patch`, merged into the current settings (src/browser/settingsSave.ts). */
+export const settingsPatch = (patch: Record<string, unknown>) => invoke<BrowserView>("browser_settings_patch", { patch });
 export const settingsReset = () => invoke<BrowserView>("browser_settings_reset");
 /** Clears browsing data since `sinceMs` (0 = all time); resolves to how many spaces had engine data cleared. */
 export const clearData = (kinds: ClearKinds, sinceMs: number) => invoke<number>("browser_clear_data", { kinds, sinceMs });

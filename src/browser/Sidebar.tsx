@@ -115,6 +115,8 @@ interface Props {
   onStoreClose?(): void;
   /** The settings section showing in the page area: the pane lists the sections (null: your tabs). */
   settings?: PaneId | null;
+  /** Settings is open on a section other than Profile, wherever its sections are listed: the gear stays pressed. */
+  settingsOn?: boolean;
   onSettingsSection?(id: PaneId): void;
   onSettingsClose?(): void;
   /** The foot's profile key: opens the profile page (Settings › Profile). */
@@ -374,6 +376,12 @@ export function Sidebar(props: Props) {
     );
   // The menu carries the foot's keys whenever the foot is hidden, whichever mark sits on top.
   const fullMenu = youBadge || props.showFoot === false;
+  // The settings gear stays pressed while any section but Profile is open.
+  const gearOn = props.settingsOn ?? (!!props.settings && props.settings !== "you");
+  // One gear, always at the bottom left of the pane, whatever else the foot shows (2026-12-08,
+  // Campton: it must never go missing). It used to sit at the top right, and left with the top
+  // row's keys when the address moved into the pane.
+  const gear = p.onSettings ? <FootBtn label="Browser settings" gear on={gearOn} onClick={p.onSettings}><Settings size={16} /></FootBtn> : null;
   const holdFns = useHold((el, hover) => props.onNewHold?.(el, hover));
   const hold = props.onNewHold ? holdFns : {};
   const bareDrag = useMemo(() => dragFromBare(isBareTabSpace), []);
@@ -448,8 +456,9 @@ export function Sidebar(props: Props) {
             ))}
           </div>
         </div>
+        {/* The settings gear: always here, at the bottom left, in every shape of the pane (2026-12-08, Campton). */}
         <div className="lb-side-foot">
-          {p.onSettings ? <button data-weight="medium" className="lb-icon-btn sm lb-push" aria-label="Browser settings" onClick={p.onSettings}><Settings size={14} /></button> : null}
+          {gear}
         </div>
       </nav>
     );
@@ -545,8 +554,7 @@ export function Sidebar(props: Props) {
           <span className="lb-side-keys lb-push">{top.keys}</span>
         ) : (
           <>
-            {p.onSettings ? <button data-weight="medium" className="lb-icon-btn lb-push lb-top-gear" aria-label="Browser settings" aria-pressed={!!props.settings && props.settings !== "you"} onClick={p.onSettings}><Settings size={16} /></button> : props.peeking ? <span className="lb-push" /> : null}
-            {props.peeking ? null : hideKey(p.onSettings ? "" : " lb-push")}
+            {props.peeking ? <span className="lb-push" /> : hideKey(" lb-push")}
           </>
         )}
         {top?.lightsStart ? null : props.corner}
@@ -762,6 +770,7 @@ export function Sidebar(props: Props) {
           finished file hasn't been looked at yet. */}
       {props.showFoot === false ? null : (
       <div className="lb-side-foot lb-hfoot">
+        {gear}
         <FootBtn label={`You and your space: ${spaceLabel(space?.name)}`} on={props.onProfile ? props.settings === "you" : spaceMenu} onClick={props.onProfile ?? (() => setSpaceMenu((o) => !o))}><CircleUserRound size={17} /></FootBtn>
         <FootBtn label="Start page" on={!!props.atStart} onClick={props.onHome ?? p.onNewTab}><House size={16} />{props.atStart ? <span className="lb-tab-mark is-foot" aria-hidden /> : null}</FootBtn>
         {props.onStore ? <FootBtn label="Lens Store: apps, plugins, games, wallpapers and themes" on={!!props.storeOpen} onClick={props.onStore}><Store size={16} /></FootBtn> : null}
@@ -771,19 +780,19 @@ export function Sidebar(props: Props) {
             <span className="lb-foot-dot" aria-hidden />
           </FootBtn>
         ) : null}
-        {p.onSettings ? <FootBtn label="Browser settings" push on={!!props.settings && props.settings !== "you"} onClick={p.onSettings}><Settings size={16} /></FootBtn> : null}
         {props.make ? (
-          <span className={p.onSettings ? undefined : "lb-push"}>
+          <span className="lb-push">
             <CreateFlyout docs={props.make.docs} ai={!!props.ai} onCreate={props.make.onCreate} onOpenDoc={props.make.onOpenDoc} onTalk={props.make.onTalk} initialOpen={props.make.open} />
           </span>
         ) : null}
       </div>
       )}
-      {/* With the foot's buttons off (the default layout), the "+" keeps its own slim row. */}
-      {props.showFoot === false && props.make ? (
+      {/* With the foot's other buttons off (the default layout), the gear and the "+" keep a slim row. */}
+      {props.showFoot === false && (gear || props.make) ? (
         <div className="lb-side-foot lb-make-row">
+          {gear}
           <span className="lb-push" />
-          <CreateFlyout docs={props.make.docs} ai={!!props.ai} onCreate={props.make.onCreate} onOpenDoc={props.make.onOpenDoc} onTalk={props.make.onTalk} initialOpen={props.make.open} />
+          {props.make ? <CreateFlyout docs={props.make.docs} ai={!!props.ai} onCreate={props.make.onCreate} onOpenDoc={props.make.onOpenDoc} onTalk={props.make.onTalk} initialOpen={props.make.open} /> : null}
         </div>
       ) : null}
       {props.grip}
@@ -791,9 +800,9 @@ export function Sidebar(props: Props) {
   );
 }
 
-function FootBtn({ label, on, push, onClick, children }: { label: string; on?: boolean; push?: boolean; onClick(): void; children: React.ReactNode }) {
+function FootBtn({ label, on, gear, onClick, children }: { label: string; on?: boolean; gear?: boolean; onClick(): void; children: React.ReactNode }) {
   return (
-    <button data-weight="medium" className={`lb-icon-btn lb-foot-btn${on ? " is-on" : ""}${push ? " lb-push" : ""}`} aria-label={label} aria-pressed={on === undefined ? undefined : on} onClick={onClick}>
+    <button data-weight="medium" className={`lb-icon-btn lb-foot-btn${on ? " is-on" : ""}${gear ? " lb-gear" : ""}`} aria-label={label} aria-pressed={on === undefined ? undefined : on} onClick={onClick}>
       {children}
     </button>
   );

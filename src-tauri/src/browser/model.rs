@@ -379,7 +379,8 @@ impl Default for ReaderPrefs {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct SidebarPrefs {
-    /// 200–380 px (full mode).
+    /// 200–440 px (full mode), the range the pane's edge drags through (src/browser/api.ts
+    /// SIDEBAR_WIDTH; src/__tests__/browserSettingsSave.test.ts keeps the two equal).
     pub width: u16,
     /// "full" | "stack" (favicons only)
     pub mode: String,
@@ -395,11 +396,11 @@ pub struct SidebarPrefs {
 }
 
 pub const SIDEBAR_WIDTH_MIN: u16 = 200;
-pub const SIDEBAR_WIDTH_MAX: u16 = 380;
+pub const SIDEBAR_WIDTH_MAX: u16 = 440;
 
 impl Default for SidebarPrefs {
     fn default() -> Self {
-        Self { width: 248, mode: "full".into(), side: "left".into(), group: "time".into(), show_chats: true, show_media: true, show_spaces: true, home: false }
+        Self { width: 272, mode: "full".into(), side: "left".into(), group: "time".into(), show_chats: true, show_media: true, show_spaces: true, home: false }
     }
 }
 
