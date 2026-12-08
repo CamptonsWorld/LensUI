@@ -1,6 +1,8 @@
 // The Settings hub's map: every page, its sections, and the Windows Settings pages Lens can open.
 // Pure data + helpers (no React), so search and deep links are unit-testable.
 
+import { PETS_ON } from "../features";
+
 export type GroupId = "quick" | "lens" | "windows" | "status";
 
 export type PageId =
@@ -64,7 +66,8 @@ export const GROUPS: { id: GroupId; label: string }[] = [
   { id: "status", label: "Status" },
 ];
 
-export const PAGES: PageDef[] = [
+/** Every page, shown or not. */
+export const ALL_PAGES: PageDef[] = [
   // ---------------- Quick
   {
     id: "quick",
@@ -466,6 +469,9 @@ export const PAGES: PageDef[] = [
 ];
 
 /** Windows Settings pages Lens can open directly (ms-settings URIs, all documented by Microsoft). */
+/** The pages people see: Pets stays hidden until it ships (src/features.ts). */
+export const PAGES: PageDef[] = ALL_PAGES.filter((p) => p.id !== "pets" || PETS_ON);
+
 export interface WinSetting {
   label: string;
   uri: string;

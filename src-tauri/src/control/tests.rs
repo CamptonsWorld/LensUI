@@ -627,22 +627,43 @@ fn audit_appends_reads_newest_first_and_rotates() {
 #[test]
 fn mcp_tool_list_snapshot() {
     let names: Vec<String> = tools::mcp_tool_defs().iter().map(|d| d["name"].as_str().unwrap().to_string()).collect();
-    assert_eq!(
-        names,
-        vec![
-            "lens_list_settings", "lens_get", "lens_set", "lens_windows", "lens_window_action", "lens_app", "lens_shelf",
-            "lens_apply_preset", "lens_undo", "lens_snapshot_save", "lens_snapshot_restore", "lens_browser_tabs",
-            "lens_browser_read", "lens_browser_screenshot", "lens_browser_transcript", "lens_browser_navigate", "lens_browser_act",
-            "lens_pet_list", "lens_pet_create", "lens_pet_set_level", "lens_pet_say", "lens_pet_listen", "lens_pet_do",
-        ]
-    );
+    let mut want = vec![
+        "lens_list_settings", "lens_get", "lens_set", "lens_windows", "lens_window_action", "lens_app", "lens_shelf",
+        "lens_apply_preset", "lens_undo", "lens_snapshot_save", "lens_snapshot_restore", "lens_browser_tabs",
+        "lens_browser_read", "lens_browser_screenshot", "lens_browser_transcript", "lens_browser_navigate", "lens_browser_act",
+    ];
+    // The pet tools only while Pets are offered (pets::available, docs/plans/pets.md "Release gate").
+    if crate::pets::available() {
+        want.extend(["lens_pet_list", "lens_pet_create", "lens_pet_set_level", "lens_pet_say", "lens_pet_listen", "lens_pet_do"]);
+    }
+    assert_eq!(names, want);
     for d in tools::mcp_tool_defs() {
         assert_eq!(d["inputSchema"]["type"], "object");
         assert_eq!(d["annotations"]["destructiveHint"], false);
         assert!(d["description"].as_str().unwrap().len() > 30);
     }
     let r: Vec<String> = super::lens::resources().iter().map(|x| x["uri"].as_str().unwrap().to_string()).collect();
-    assert_eq!(r, vec!["lens://settings/catalogue", "lens://theme/current", "lens://shelf/items", "lens://pet/spec"]);
+    let mut want = vec!["lens://settings/catalogue", "lens://theme/current", "lens://shelf/items"];
+    if crate::pets::available() {
+        want.push("lens://pet/spec");
+    }
+    assert_eq!(r, want);
+}
+
+/// Pets are hidden until they ship: AI apps and Lens Magic can't see or call the pet tools, and the
+/// pet settings stay out of Lens Control (docs/plans/pets.md, "Release gate").
+#[test]
+fn pets_stay_hidden_until_they_ship() {
+    if crate::pets::available() {
+        return; // a LENS_PETS=1 build
+    }
+    assert!(tools::shown().all(|t| !tools::is_pet_tool(t.name)));
+    assert!(tools::TOOLS.iter().any(|t| tools::is_pet_tool(t.name)), "the pet tools are still built");
+    for name in ["lens_pet_list", "lens_pet_create", "lens_pet_set_level", "lens_pet_say", "lens_pet_listen", "lens_pet_do"] {
+        assert_eq!(tools::parse(name, &json!({})).err().as_deref(), Some(crate::pets::HIDDEN), "{name}");
+    }
+    assert!(super::lens::shown_entries(catalogue::build(&super::lens::default_stores())).iter().all(|e| !e.path.starts_with("pet.")));
+    assert!(!crate::ai::feature_map_text().contains("Desktop pet"));
 }
 
 #[test]
@@ -939,15 +960,15 @@ fn every_mutating_lens_tool_needs_confirmation_in_app() {
 #[test]
 fn pet_tools_parse_and_never_replace_the_adopted_pet() {
     let spec = json!({ "v": 1, "name": "Dusk", "body": "moth", "size": 32, "colors": { "body": "#c9b8e8", "accent": "#2f8f8a" }, "seed": 1 });
-    assert!(matches!(tools::parse("lens_pet_list", &Value::Null), Ok(Call::PetList)));
-    assert!(matches!(tools::parse("lens_pet_create", &json!({ "spec": spec })), Ok(Call::PetCreate(_))));
-    assert!(tools::parse("lens_pet_create", &json!({ "spec": "a moth" })).is_err());
-    assert!(tools::parse("lens_pet_create", &json!({})).is_err());
-    match tools::parse("lens_pet_set_level", &json!({ "level": "Lively" })) {
+    assert!(matches!(tools::parse_any("lens_pet_list", &Value::Null), Ok(Call::PetList)));
+    assert!(matches!(tools::parse_any("lens_pet_create", &json!({ "spec": spec })), Ok(Call::PetCreate(_))));
+    assert!(tools::parse_any("lens_pet_create", &json!({ "spec": "a moth" })).is_err());
+    assert!(tools::parse_any("lens_pet_create", &json!({})).is_err());
+    match tools::parse_any("lens_pet_set_level", &json!({ "level": "Lively" })) {
         Ok(Call::Set { changes }) => assert_eq!(changes["pet.level"], "lively"),
         other => panic!("{other:?}"),
     }
-    assert!(tools::parse("lens_pet_set_level", &json!({ "level": "extreme" })).is_err());
+    assert!(tools::parse_any("lens_pet_set_level", &json!({ "level": "extreme" })).is_err());
     // Setting the level goes through the catalogue (one approval, one undo); the adopted pet can't
     // be changed by an AI app at all.
     let e = engine();
@@ -958,17 +979,17 @@ fn pet_tools_parse_and_never_replace_the_adopted_pet() {
 
 #[test]
 fn pet_chat_tools_parse_clean_and_cap() {
-    match tools::parse("lens_pet_say", &json!({ "text": "  Tests pass.\u{7} Open the PR?  " })) {
+    match tools::parse_any("lens_pet_say", &json!({ "text": "  Tests pass.\u{7} Open the PR?  " })) {
         Ok(Call::PetSay(t)) => assert_eq!(t, "Tests pass.  Open the PR?"),
         other => panic!("{other:?}"),
     }
-    assert!(tools::parse("lens_pet_say", &json!({ "text": "   " })).is_err());
-    assert!(tools::parse("lens_pet_say", &json!({})).is_err());
-    match tools::parse("lens_pet_listen", &json!({ "wait": 90 })) {
+    assert!(tools::parse_any("lens_pet_say", &json!({ "text": "   " })).is_err());
+    assert!(tools::parse_any("lens_pet_say", &json!({})).is_err());
+    match tools::parse_any("lens_pet_listen", &json!({ "wait": 90 })) {
         Ok(Call::PetListen(d)) => assert_eq!(d, std::time::Duration::from_secs(crate::pets::chat::MAX_WAIT_S)),
         other => panic!("{other:?}"),
     }
-    assert!(matches!(tools::parse("lens_pet_listen", &Value::Null), Ok(Call::PetListen(d)) if d.is_zero()));
+    assert!(matches!(tools::parse_any("lens_pet_listen", &Value::Null), Ok(Call::PetListen(d)) if d.is_zero()));
     // Talking through the pet changes nothing on the PC: both are reads for the grants.
     assert_eq!(tools::spec("lens_pet_say").map(|t| t.read_only), Some(true));
     assert_eq!(tools::spec("lens_pet_listen").map(|t| t.read_only), Some(true));
@@ -976,11 +997,11 @@ fn pet_chat_tools_parse_clean_and_cap() {
 
 #[test]
 fn pet_do_takes_only_known_moves() {
-    match tools::parse("lens_pet_do", &json!({ "move": " Tuck " })) {
+    match tools::parse_any("lens_pet_do", &json!({ "move": " Tuck " })) {
         Ok(Call::PetDo(m)) => assert_eq!(m, "tuck"),
         other => panic!("unexpected {other:?}"),
     }
-    assert!(tools::parse("lens_pet_do", &json!({ "move": "rm -rf" })).is_err());
-    assert!(tools::parse("lens_pet_do", &json!({})).is_err());
+    assert!(tools::parse_any("lens_pet_do", &json!({ "move": "rm -rf" })).is_err());
+    assert!(tools::parse_any("lens_pet_do", &json!({})).is_err());
     assert_eq!(tools::spec("lens_pet_do").map(|t| t.read_only), Some(true));
 }

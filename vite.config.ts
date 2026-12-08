@@ -11,6 +11,9 @@ export default defineConfig(({ command }) => ({
     // Launch-Lens-UI.bat starts with LENS_ADMIN=1. `vite build` (every release and edition) always
     // gets false, so the surface and its code are left out of the bundle (tools/mission/guard.mjs).
     __LENS_ADMIN__: JSON.stringify(command === "serve" && process.env.LENS_ADMIN === "1"),
+    // Lens Pets are hidden until they are complete and tested (src/features.ts). LENS_PETS=1 shows
+    // them, in the dev server or a build; src-tauri reads the same variable.
+    __LENS_PETS__: JSON.stringify(process.env.LENS_PETS === "1"),
   },
   server: {
     port: 1420,

@@ -40,6 +40,7 @@ import { useRoutineRun } from "./useRoutineRun";
 import { AgentSpace } from "./agent/AgentSpace";
 import { fromSurface } from "./agent/harness";
 import { useWorkroomPet } from "./agent/workroomPet";
+import { PETS_ON } from "../features";
 import { KeepInMind } from "./agent/KeepInMind";
 import { noteFrom } from "./agent/notesSuggest";
 import { useAiRequest as useSurfaceRequest } from "../ai/surfaceApi";
@@ -113,7 +114,8 @@ export const LensMagicSurface: React.FC = () => {
   const { config } = useLensState();
   // Claude through the person's own Claude app: asks open there, typed, on their Claude plan.
   const agentSkin = config?.ai?.agent_skin === "workroom" ? "workroom" : "matte";
-  const workroomPet = useWorkroomPet(agentSkin, config?.pet as { enabled?: boolean; active?: string | null } | undefined);
+  // Pets are hidden until they ship (src/features.ts): Magic's own helper keeps the seat.
+  const workroomPet = useWorkroomPet(agentSkin, PETS_ON ? (config?.pet as { enabled?: boolean; active?: string | null } | undefined) : undefined);
   const viaClaudeApp = !!config?.ai?.enabled && config.ai.provider === "claude" && (config.ai.claude_via === "app" || config.ai.claude_via === "code");
   const [ctx, setCtx] = useState<LensMagicContext>(NO_CONTEXT);
   const [query, setQuery] = useState("");
