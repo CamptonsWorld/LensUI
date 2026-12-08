@@ -345,16 +345,18 @@
     // The command palette (Ctrl+K, Ctrl+E) and the keyboard shortcuts list (Ctrl+/).
     "ctrl+k": 1, "ctrl+e": 1, "ctrl+/": 1,
     "ctrl+pageup": 1, "ctrl+pagedown": 1, "ctrl+shift+delete": 1,
+    "ctrl+n": 1, "ctrl+shift+w": 1, "ctrl+shift+o": 1, "ctrl+shift+r": 1, "ctrl+shift+i": 1, "ctrl+shift+j": 1, "ctrl+shift+c": 1,
     "ctrl+1": 1, "ctrl+2": 1, "ctrl+3": 1, "ctrl+4": 1, "ctrl+5": 1, "ctrl+6": 1, "ctrl+7": 1, "ctrl+8": 1, "ctrl+9": 1,
   };
-  // Keys Chrome handles outside the page: F6 and Alt+D (address bar), F11 (full screen).
-  const PLAIN_KEYS = { F6: "f6", F11: "f11" };
+  // Chrome's keys outside the page (keys.rs catches them first; this is the fallback).
+  const PLAIN_KEYS = { F6: "f6", F11: "f11", F12: "f12" };
+  const ALT_KEYS = Object.assign(Object.create(null), { d: "alt+d", home: "alt+home" });
   const pushKey = (key) => {
     events.push({ action: "key", key, selection: "", linkUrl: "", imageUrl: "", hasVideo: false, isYouTube: false, url: location.href, title: D.title, videoTime: null, at: Date.now() });
     if (events.length > 20) events.shift();
   };
   addEventListener("keydown", (e) => {
-    const plain = !e.ctrlKey && !e.metaKey && !e.shiftKey && (e.altKey ? ((e.key || "").toLowerCase() === "d" ? "alt+d" : "") : (PLAIN_KEYS[e.key] || ""));
+    const plain = !e.ctrlKey && !e.metaKey && !e.shiftKey && (e.altKey ? (ALT_KEYS[(e.key || "").toLowerCase()] || "") : (PLAIN_KEYS[e.key] || ""));
     if (plain) {
       e.preventDefault();
       e.stopPropagation();

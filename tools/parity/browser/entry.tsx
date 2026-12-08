@@ -495,6 +495,8 @@ const scenes: Record<string, BrowserInitial> = {
     chatView: "c-new", mockPage: <MockPage />, now: NOW, aiStatus: aiStatusMock, agent: { items: [], startedAt: NOW, actions: 0, running: false } },
   // No AI connected yet: the chat tab opens on the slides.
   "chat-intro": { view, panel: "ask", chats, chatView: "c-new", chatIntro: true, mockPage: <MockPage />, now: NOW, aiStatus: aiStatusMock, agent: { items: [], startedAt: NOW, actions: 0, running: false } },
+  // No model on this PC yet: the local path offers Get Ollama and one-click Get a model.
+  "chat-nolocal": { view, panel: "ask", chats: [], chatView: "c-new", mockPage: <MockPage />, now: NOW, aiStatus: { ...aiStatusMock, active: "off", providers: aiStatusMock.providers.map((p: { kind: string }) => (p.kind === "local" ? { ...p, available: false } : p)) }, agent: { items: [], startedAt: NOW, actions: 0, running: false } },
   "chat-slides": { view, panel: "ask", chats: [], chatView: "c-new", mockPage: <MockPage />, now: NOW, aiStatus: { ...aiStatusMock, active: "off" }, agent: { items: [], startedAt: NOW, actions: 0, running: false } },
   "sidebar-right": { view: withSidebar({ side: "right", width: 300 }), panel: "ask", chats, mockPage: <MockPage />, now: NOW, agent: { items: [], startedAt: NOW, actions: 0, running: false } },
   // ---- Tab tools (docs/plans/tab-tools.md): picked tabs, the fuller tab menu, Read aloud ----

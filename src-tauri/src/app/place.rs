@@ -370,6 +370,91 @@ pub(crate) fn drop_frame(_win: &WebviewWindow) -> bool {
     false
 }
 
+/// Keeps Windows from ever painting a title bar on a frameless Lens window. Taking the frame bits
+/// off (`drop_frame`) was not enough on Campton's PC (2026-12-07): every time a Dock became the
+/// active window (a click on one of its menus), Windows painted its default caption into the
+/// see-through window on `WM_NCACTIVATE`, and those pixels stayed as a light-blue "Lens Dock" strip
+/// across the right screen. These windows have no non-client area to draw (the window library
+/// makes the client area the whole window), so the subclass skips non-client painting outright and
+/// lets activation go on without a repaint. Idempotent; the subclass is set on the main thread,
+/// where the window lives, and the window is repainted once to clear any strip already drawn.
+pub(crate) fn guard_caption(win: &WebviewWindow) {
+    #[cfg(windows)]
+    {
+        let Ok(raw) = win.fast_hwnd() else { return };
+        let h = raw.0 as isize;
+        static GUARDED: std::sync::Mutex<std::collections::BTreeSet<isize>> = std::sync::Mutex::new(std::collections::BTreeSet::new());
+        if !GUARDED.lock().unwrap_or_else(|e| e.into_inner()).insert(h) {
+            return;
+        }
+        let _ = win.run_on_main_thread(move || {
+            crate::failsafe::guard::ffi_guard("guard-caption", (), || unsafe { caption_guard::install(h) });
+        });
+    }
+    #[cfg(not(windows))]
+    let _ = win;
+}
+
+#[cfg(windows)]
+mod caption_guard {
+    use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+    use windows::Win32::Graphics::Gdi::{RedrawWindow, RDW_ALLCHILDREN, RDW_ERASE, RDW_FRAME, RDW_INVALIDATE};
+    use windows::Win32::UI::WindowsAndMessaging::{DefWindowProcW, WM_NCACTIVATE, WM_NCPAINT};
+
+    type SubclassProc = unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM, usize, usize) -> LRESULT;
+    type SetFn = unsafe extern "system" fn(HWND, Option<SubclassProc>, usize, usize) -> i32;
+    type DefFn = unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM) -> LRESULT;
+    type RawFn = unsafe extern "system" fn() -> isize;
+
+    /// Its own id, so it sits beside the page-suspend subclass (app/suspend.rs) on the same window.
+    const ID: usize = 0x4C43_4150; // "LCAP"
+
+    /// comctl32's subclass functions, looked up at run time as app/suspend.rs does.
+    fn fns() -> Option<&'static (SetFn, DefFn)> {
+        static F: std::sync::OnceLock<Option<(SetFn, DefFn)>> = std::sync::OnceLock::new();
+        F.get_or_init(|| unsafe {
+            use windows::core::{s, w};
+            use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
+            let lib = LoadLibraryW(w!("comctl32.dll")).ok()?;
+            let set = GetProcAddress(lib, s!("SetWindowSubclass"))?;
+            let def = GetProcAddress(lib, s!("DefSubclassProc"))?;
+            Some((std::mem::transmute::<RawFn, SetFn>(set), std::mem::transmute::<RawFn, DefFn>(def)))
+        })
+        .as_ref()
+    }
+
+    unsafe fn def(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+        match fns() {
+            Some((_, d)) => d(h, m, w, l),
+            None => DefWindowProcW(h, m, w, l),
+        }
+    }
+
+    unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM, _id: usize, _data: usize) -> LRESULT {
+        crate::failsafe::guard::ffi_guard_else("place.caption_guard", || unsafe { def(h, m, w, l) }, || unsafe { guarded(h, m, w, l) })
+    }
+
+    unsafe fn guarded(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+        match m {
+            // Nothing outside the client area to draw.
+            WM_NCPAINT => LRESULT(0),
+            // Activation goes on as usual; lParam -1 tells Windows not to repaint the caption.
+            WM_NCACTIVATE => def(h, m, w, LPARAM(-1)),
+            _ => def(h, m, w, l),
+        }
+    }
+
+    pub(super) unsafe fn install(h: isize) {
+        let hwnd = HWND(h as _);
+        if let Some((set, _)) = fns() {
+            if set(hwnd, Some(proc), ID, 0) != 0 {
+                // Clear a strip Windows may already have painted.
+                let _ = RedrawWindow(hwnd, None, windows::Win32::Graphics::Gdi::HRGN::default(), RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN);
+            }
+        }
+    }
+}
+
 /// When the frame is measured again after a window is built or rescaled. One early pass was not
 /// enough: on a busy startup the window library finishes resizing a Dock on the 175 % display
 /// later than that, and the left Dock came up as an empty Windows 7-style frame again
