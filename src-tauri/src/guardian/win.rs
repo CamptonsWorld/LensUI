@@ -434,6 +434,11 @@ fn unlayer(hwnd: HWND) {
         if ex & WS_EX_LAYERED != 0 {
             guardian_SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA);
             guardian_SetWindowLongW(hwnd, GWL_EXSTYLE, (ex & !WS_EX_LAYERED) as i32);
+            // Let the app measure its frame again, so it draws its own title bar and not the
+            // Windows 7 frame Windows fell back to (win_dwm_engine::unlayer does the same).
+            // Posted, so a busy app can't hold the guardian.
+            const FRAME_AGAIN: u32 = 0x0020 /* FRAMECHANGED */ | 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0200 | 0x4000 /* ASYNCWINDOWPOS */;
+            guardian_SetWindowPos(hwnd, 0, 0, 0, 0, 0, FRAME_AGAIN);
         }
     }
 }
