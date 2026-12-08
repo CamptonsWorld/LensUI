@@ -816,6 +816,8 @@ impl Desktop for WithBrowser {
             BrowserCall::Read { .. } => json!("# Story\nBody text."),
             BrowserCall::Transcript { .. } => json!("[00:01] hello"),
             BrowserCall::Console { .. } => json!("Console of https://news.example/story: 0 line(s) shown"),
+            BrowserCall::Reload { .. } => json!({ "reloaded": "t1", "url": self.url, "hard": false, "loaded": true }),
+            BrowserCall::Split { .. } => json!({ "opened": "http://localhost:5173/", "tab": "t9", "beside": "t1" }),
             _ => json!("done"),
         })
     }
@@ -923,7 +925,36 @@ fn build_loop_console_is_private_on_banks_like_a_read() {
     let r = tools::execute(&e, &ok, "claude-code", &console).unwrap();
     assert_eq!(r.structured.unwrap()["source"], "https://news.example/story");
     let reload = tools::execute(&e, &ok, "claude-code", &bcall("lens_browser_reload", json!({}))).unwrap();
-    assert_eq!(reload.structured.unwrap()["result"], "done");
+    let r = reload.structured.unwrap();
+    assert_eq!(r["result"]["url"], "https://news.example/story");
+    assert_eq!(r["source"], "https://news.example/story");
+}
+
+#[test]
+fn build_loop_reload_and_split_keep_hidden_tabs_hidden() {
+    let e = engine();
+    let reload = bcall("lens_browser_reload", json!({}));
+    let split = bcall("lens_browser_split", json!({ "input": "http://localhost:5173" }));
+    for tab in [wb("https://www.mybank.example/accounts", None, true), wb("https://diary.example", Some("Private"), true)] {
+        // Reload still runs, but its answer doesn't say where the tab is.
+        let o = tools::execute(&e, &tab, "claude-code", &reload).unwrap();
+        let s = o.structured.unwrap();
+        assert_eq!(s["result"]["reloaded"], "t1");
+        assert!(s["result"].get("url").is_none(), "{s}");
+        assert!(s["source"].is_null(), "{s}");
+        assert!(!o.text.contains("mybank") && !o.text.contains("diary"), "{}", o.text);
+        // Split refuses: an agent's page never opens beside a bank or a private Space's tab.
+        let o = tools::execute(&e, &tab, "claude-code", &split).unwrap();
+        assert_eq!(o.structured.as_ref().unwrap()["access"], "none");
+        assert!(o.text.starts_with("I can't access that."), "{}", o.text);
+    }
+    // Lens's own assistant isn't an outside AI app: it keeps the address.
+    let private = wb("https://diary.example", Some("Private"), true);
+    let own = tools::execute(&e, &private, "internal", &reload).unwrap().structured.unwrap();
+    assert_eq!(own["result"]["url"], "https://diary.example");
+    let ok = wb("https://news.example/story", Some("Work"), true);
+    let s = tools::execute(&e, &ok, "claude-code", &split).unwrap().structured.unwrap();
+    assert_eq!(s["result"]["tab"], "t9");
 }
 
 #[test]

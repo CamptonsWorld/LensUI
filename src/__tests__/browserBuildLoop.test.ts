@@ -103,15 +103,53 @@ describe("lens_browser_console: the page agent's console", () => {
     expect(conShort(Array.from({ length: 12 }, (_, i) => i), 0)).toBe("[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, …]");
     expect(conShort(null, 0)).toBe("null");
     expect(conShort(function named() {}, 0)).toBe("function named");
+    // Getters are never run, so a getter that throws or logs costs nothing.
     const nasty = {};
     Object.defineProperty(nasty, "x", { enumerable: true, get: () => { throw new Error("no"); } });
     W.console.log(nasty);
-    expect(conRead({}).lines[0].text).toBe("(a value Lens couldn't read)");
-    // A getter that logs while Lens reads it doesn't loop.
-    const loud = {};
+    const loud = { a: 1 };
     Object.defineProperty(loud, "y", { enumerable: true, get: () => { W.console.log("inner"); return 1; } });
     W.console.log(loud);
-    expect(conRead({}).lines.map((l) => l.text)).toEqual(["(a value Lens couldn't read)", "{y: 1}"]);
+    expect(conRead({}).lines.map((l) => l.text)).toEqual(["{x: (getter)}", "{a: 1, y: (getter)}"]);
+  });
+});
+
+describe("lens_browser_console: values that could freeze the page", () => {
+  test("typed arrays, buffers, Maps and Sets are shown by size only", () => {
+    const { conShort } = load();
+    expect(conShort(new Uint8Array(50_000_000), 0)).toBe("Uint8Array(50000000)");
+    expect(conShort(new DataView(new ArrayBuffer(8)), 0)).toBe("DataView(8)");
+    expect(conShort(new ArrayBuffer(16), 0)).toBe("ArrayBuffer(16)");
+    expect(conShort(new Map([[1, 2]]), 0)).toBe("Map(1)");
+    expect(conShort(new Set([1, 2, 3]), 0)).toBe("Set(3)");
+  });
+
+  test("a big object stops after 10 keys without listing the rest", () => {
+    const { conShort } = load();
+    let seen = 0;
+    const big = new Proxy({} as Record<string, number>, {
+      ownKeys: () => { seen++; return Array.from({ length: 12 }, (_, i) => `k${i}`); },
+      getOwnPropertyDescriptor: (_t, k) => ({ value: Number(String(k).slice(1)), enumerable: true, configurable: true, writable: true }),
+    });
+    expect(conShort(big, 0)).toBe("{k0: 0, k1: 1, k2: 2, k3: 3, k4: 4, k5: 5, k6: 6, k7: 7, k8: 8, k9: 9, …}");
+    expect(seen).toBeLessThanOrEqual(1);
+  });
+
+  test("Proxy traps that throw are left out, and get traps never run", () => {
+    const { conShort, W, conRead } = load();
+    let gets = 0;
+    const sneaky = new Proxy({ a: 1, b: 2 }, { get: (t, k) => { gets++; return Reflect.get(t, k); } });
+    expect(conShort(sneaky, 0)).toBe("{a: 1, b: 2}");
+    expect(gets).toBe(0);
+    const hostile = new Proxy({ a: 1 }, { getOwnPropertyDescriptor: () => { throw new Error("trap"); } });
+    expect(conShort(hostile, 0)).toBe("{…}");
+    const worse = new Proxy({}, { ownKeys: () => { throw new Error("trap"); } });
+    W.console.log(worse);
+    expect(conRead({}).lines[0].text).toBe("{…}");
+    // A Proxy that throws before Lens gets to its keys still leaves a line.
+    const odd = new Proxy({}, { getPrototypeOf: () => { throw new Error("trap"); } });
+    W.console.log(odd);
+    expect(conRead({}).lines[1].text).toBe("(a value Lens couldn't read)");
   });
 });
 

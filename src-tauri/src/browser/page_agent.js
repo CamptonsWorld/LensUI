@@ -50,11 +50,34 @@
       return `${v.name || "Error"}: ${v.message || ""}${stack ? "\n" + stack : ""}`;
     }
     if (W.Element && v instanceof W.Element) return `<${v.tagName.toLowerCase()}${v.id ? "#" + v.id : ""}>`;
-    if (Array.isArray(v)) return depth > 0 ? `Array(${v.length})` : `[${v.slice(0, 10).map((x) => conShort(x, 1)).join(", ")}${v.length > 10 ? ", …" : ""}]`;
+    // Typed arrays, Maps, Sets by size; at most 10 own data keys; getters and Proxy get traps never run.
+    if (ArrayBuffer.isView(v)) return `${conTag(v)}(${v.length ?? v.byteLength})`;
+    if (v instanceof ArrayBuffer) return `ArrayBuffer(${v.byteLength})`;
+    if (v instanceof Map || v instanceof Set) return `${v instanceof Map ? "Map" : "Set"}(${v.size})`;
+    const out = [];
+    let more = false;
+    if (Array.isArray(v)) {
+      const d = conDesc(v, "length");
+      const len = d && typeof d.value === "number" ? d.value : 0;
+      if (depth > 0) return `Array(${len})`;
+      for (let i = 0; i < Math.min(len, 10); i++) out.push(conVal(conDesc(v, String(i))));
+      return `[${out.join(", ")}${len > 10 ? ", …" : ""}]`;
+    }
     if (depth > 0) return "{…}";
-    const keys = Object.keys(v);
-    return `{${keys.slice(0, 10).map((k) => `${k}: ${conShort(v[k], 1)}`).join(", ")}${keys.length > 10 ? ", …" : ""}}`;
+    try {
+      for (const k in v) {
+        if (out.length >= 10) { more = true; break; }
+        const d = conDesc(v, k);
+        if (d !== undefined) out.push(`${k}: ${conVal(d)}`); // undefined: inherited
+      }
+    } catch (_) { more = true; }
+    if (more) out.push("…");
+    return `{${out.join(", ")}}`;
   };
+  // An own property's descriptor (null when a Proxy trap throws), shown without running a getter.
+  const conDesc = (v, k) => { try { return Object.getOwnPropertyDescriptor(v, k); } catch (_) { return null; } };
+  const conVal = (d) => { try { return d === null ? "(unreadable)" : !d ? "undefined" : "value" in d ? conShort(d.value, 1) : "(getter)"; } catch (_) { return "(unreadable)"; } };
+  const conTag = (v) => { try { return Object.prototype.toString.call(v).slice(8, -1); } catch (_) { return "TypedArray"; } };
   const conPush = (level, text, source) => {
     if (conBusy) return;
     conBusy = true;

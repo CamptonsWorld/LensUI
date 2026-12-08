@@ -161,6 +161,33 @@ pub async fn browser_link_rule_remove(app: AppHandle, id: String) -> Result<Brow
     .await
 }
 
+/// The address Lens may hand to an outside AI app (Claude Code, through the chat's hand-off) for
+/// a tab: nothing for banking pages, private Spaces or locked Spaces, under the same memory
+/// settings as Lens Control's browser tools (`MemoryPolicy::may_share`). The title is never
+/// handed over; it's the page's own words.
+#[tauri::command]
+pub fn browser_shareable_url(tab: String) -> Option<String> {
+    let info = {
+        let r = rt();
+        r.state.tab(&tab).map(|t| {
+            let space = r.state.spaces.iter().find(|s| s.id == t.space_id);
+            let locked = space.map_or(false, |s| s.locked && !r.unlocked.contains(&s.id));
+            (t.url.clone(), space.map(|s| s.name.clone()), locked)
+        })
+    };
+    let policy = crate::control::lens::grants().lock().unwrap_or_else(|e| e.into_inner()).memory.clone();
+    shareable_url(info, &policy)
+}
+
+/// Pure: the tab's address when an AI app may see it. `info` is (address, Space name, locked).
+pub fn shareable_url(info: Option<(String, Option<String>, bool)>, policy: &crate::control::grants::MemoryPolicy) -> Option<String> {
+    let (url, space, locked) = info?;
+    if locked || url.trim().is_empty() || !(url.starts_with("http://") || url.starts_with("https://")) {
+        return None;
+    }
+    policy.may_share(&url, space.as_deref()).ok().map(|_| url)
+}
+
 #[tauri::command]
 pub fn browser_state() -> BrowserView {
     host::view_of(&rt())

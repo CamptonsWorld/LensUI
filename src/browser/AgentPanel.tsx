@@ -9,9 +9,9 @@ import { useAiRequest } from "../ai/client";
 import type { AiToolStep } from "../ai/contract";
 import { ProposalApproval } from "../approval/LocalApproval";
 import { MarkdownLite } from "../ai/MarkdownLite";
-import { CHAT_MAX_TOKENS, engineRequest, isHandoff } from "./hookups";
+import { CHAT_MAX_TOKENS, engineRequest, handoffNote, isHandoff } from "./hookups";
 import { shelfAdd } from "../shelf/contract";
-import { agentAct, agentDescribe, DEFAULT_CAPS, focusPage, historySearch, pageRead, saveTexts, tabActivate, type Capabilities, type Folder, type HistoryEntry, type PageSnapshot, type Tab } from "./api";
+import { agentAct, agentDescribe, DEFAULT_CAPS, focusPage, historySearch, pageRead, saveTexts, shareableUrl, tabActivate, type Capabilities, type Folder, type HistoryEntry, type PageSnapshot, type Tab } from "./api";
 import { codeFile, stemOf, tabsMarkdown } from "./ask/export";
 import type { TabProposal } from "./tabAi";
 import { AskComposer, type ComposerSend } from "./ask/AskComposer";
@@ -337,14 +337,26 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
     setPlan(null);
     push({ kind: "user", key: key(), text: shown, at: Date.now() });
     if (isHandoff(engineRef.current)) {
-      // Claude Code: the ask opens there with the open page's title and address, and Claude Code
-      // reads the page itself through Lens. Its answer stays in Claude Code.
+      // Claude Code: the ask opens there with the open page's address, only when Lens may share
+      // that page with AI apps (no banks, no private Spaces; Lens decides). Never the title: it's
+      // the page's own words. Claude Code reads pages itself through Lens, under the same rules.
+      // Its answer stays in Claude Code.
+      let url: string | null = null;
+      try {
+        url = page ? await shareableUrl(page.id) : null;
+      } catch {
+        url = null; // Lens couldn't check the tab, so no address goes.
+      }
       await ai.ask({
         prompt: ask,
-        context: { url: page?.url || undefined, window_title: page?.title || undefined },
+        context: { url: url || undefined },
         allow_tools: false,
         ...engineRequest(engineRef.current, true),
       });
+      // @ tabs, files and History aren't sent; say so instead of dropping them quietly.
+      const leftOut = tabRefs.filter((r) => r.id !== page?.id).length + files.length + (history ? 1 : 0);
+      const note = handoffNote(leftOut, !!url);
+      if (note) push({ kind: "answer", key: key(), provider: NOTE, text: note, at: Date.now() });
       return;
     }
     let pageText = "";
@@ -441,14 +453,14 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
           return "English";
         }
       })();
-      void answer(shown, skillPrompt(sk.skill, sk.rest, lang), tabRefs, history, files, active);
+      void answer(shown, skillPrompt(sk.skill, sk.rest, lang), tabRefs, history, files, s.page ? active : undefined);
       return;
     }
     // A task goes to the page agent when the open page is in the ask and nothing else is. With
     // Claude Code picked, every ask opens there instead.
     const pageOnly = s.page && !!active && !s.refs.length;
     if (pageOnly && !isQuestion(text) && !isHandoff(engineRef.current)) return startGoal(text);
-    void answer(shown, text, tabRefs, history, files, active);
+    void answer(shown, text, tabRefs, history, files, s.page ? active : undefined);
   };
 
   // A message sent while an answer was coming goes next, once it's done.

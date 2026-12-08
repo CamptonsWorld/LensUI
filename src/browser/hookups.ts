@@ -57,6 +57,15 @@ export const HANDOFF_MAX_CHARS = 6000;
 /** True when the browser's pick opens asks in Claude Code instead of answering in the chat. */
 export const isHandoff = (engine: string | undefined): boolean => isEngine(engine) && !!engineOf(engine).handoff;
 
+/** The chat's line after a Claude Code hand-off when the ask @-mentioned tabs, files or History:
+ *  only the question (and the open page's address, when Lens may share it) goes to Claude Code.
+ *  Null when nothing was left out. Pure. */
+export function handoffNote(leftOut: number, pageSent: boolean): string | null {
+  if (leftOut <= 0) return null;
+  const sent = pageSent ? "your question and this page's address" : "your question";
+  return `Claude Code gets ${sent}. The tabs, files and History you mentioned with @ stay in Lens.`;
+}
+
 /** The per-ask overrides for the browser's pick. "" or unknown follows Lens Magic. A hand-off
  *  pick (Claude Code) only opens Claude Code for asks the person typed (`typed`); anything else
  *  gets Lens's plain "needs an answer inside Lens" line. Pure. */

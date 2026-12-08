@@ -1014,15 +1014,25 @@ pub fn execute(engine: &Engine, d: &dyn Desktop, client: &str, call: &Call) -> R
                 return Err(why);
             }
             // Banking pages and private Spaces: an honest "can't access", never a guess.
-            if external && matches!(b, BrowserCall::Read { .. } | BrowserCall::Screenshot { .. } | BrowserCall::Transcript { .. } | BrowserCall::Console { .. } | BrowserCall::Act { .. }) {
-                if let Some((url, space)) = &tab {
-                    if let Err(why) = d.memory_policy().may_share(url, space.as_deref()) {
-                        return ok(no_access_text(&why), Some(no_access(&why)), None);
-                    }
+            let hidden = match (&tab, external) {
+                (Some((url, space)), true) => d.memory_policy().may_share(url, space.as_deref()).err(),
+                _ => None,
+            };
+            if let Some(why) = &hidden {
+                // Split refuses too, like the page menu would never put an agent's page beside a
+                // bank or a private Space's tab. Reload still runs; its answer just leaves the
+                // address out.
+                if matches!(b, BrowserCall::Read { .. } | BrowserCall::Screenshot { .. } | BrowserCall::Transcript { .. } | BrowserCall::Console { .. } | BrowserCall::Act { .. } | BrowserCall::Split { .. }) {
+                    return ok(no_access_text(why), Some(no_access(why)), None);
                 }
             }
             match d.browser(b) {
                 Ok(mut v) => {
+                    if hidden.is_some() {
+                        if let Some(o) = v.as_object_mut() {
+                            o.remove("url");
+                        }
+                    }
                     if external {
                         if let (BrowserCall::Tabs, Some(tabs)) = (b, v.get_mut("tabs").and_then(Value::as_array_mut)) {
                             let policy = d.memory_policy();
@@ -1037,7 +1047,7 @@ pub fn execute(engine: &Engine, d: &dyn Desktop, client: &str, call: &Call) -> R
                         Value::String(t) => t.clone(),
                         other => other.to_string(),
                     };
-                    let src = tab.map(|(u, _)| u);
+                    let src = if hidden.is_some() { None } else { tab.map(|(u, _)| u) };
                     ok(text, Some(json!({ "result": v, "source": src })), None)
                 }
                 Err(why) => ok(no_access_text(&why), Some(no_access(&why)), None),

@@ -291,9 +291,9 @@
     {
       "capability": "destructive",
       "category": "AI access",
-      "default": 1024,
+      "default": 4096,
       "description": "Sets the max_tokens option under AI access.",
-      "example": "{\"args\":{\"changes\":{\"ai.max_tokens\":1025}},\"tool\":\"lens_set\"}",
+      "example": "{\"args\":{\"changes\":{\"ai.max_tokens\":4097}},\"tool\":\"lens_set\"}",
       "label": "Max_tokens",
       "path": "ai.max_tokens",
       "reversible": true,

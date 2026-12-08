@@ -569,6 +569,7 @@ pub fn run() {
             commands::browser::browser_permissions_list,
             commands::browser::browser_permission_forget,
             commands::browser::browser_untrusted,
+            commands::browser::browser_shareable_url,
             commands::browser::browser_captions,
             commands::browser::browser_seek,
             commands::browser::browser_pip,

@@ -186,16 +186,51 @@ fn web_address(input: &str) -> String {
 /// console read right after sees the fresh page. `before` is the old document's id.
 fn wait_loaded(view: &tauri::Webview, before: Option<&Value>, timeout: Duration) -> bool {
     let start = std::time::Instant::now();
+    let mut watch = ReloadWatch::new(before.cloned());
     while start.elapsed() < timeout {
         std::thread::sleep(Duration::from_millis(200));
         if let Ok(v) = host::eval_op(view, json!({ "op": "loadInfo" }), Duration::from_secs(1)) {
-            let fresh = before.map_or(true, |b| v.get("doc") != Some(b));
-            if fresh && v.get("ready").and_then(Value::as_str) == Some("complete") {
+            if watch.loaded(&v) {
                 return true;
             }
         }
     }
     false
+}
+
+/// Pure: decides from successive `loadInfo` answers whether the reload is done. With the old
+/// document's id, a different id that is "complete" is enough. Without it (the first loadInfo
+/// failed), a "complete" page counts only after the page was seen loading or its id changed, so
+/// the old document is never taken for the new one.
+#[derive(Debug, Default)]
+pub struct ReloadWatch {
+    before: Option<Value>,
+    first: Option<Value>,
+    saw_loading: bool,
+}
+
+impl ReloadWatch {
+    pub fn new(before: Option<Value>) -> Self {
+        Self { before, ..Self::default() }
+    }
+
+    pub fn loaded(&mut self, info: &Value) -> bool {
+        let doc = info.get("doc").cloned();
+        let complete = info.get("ready").and_then(Value::as_str) == Some("complete");
+        if !complete {
+            self.saw_loading = true;
+        }
+        let fresh = match &self.before {
+            Some(b) => doc.as_ref() != Some(b),
+            None => {
+                if self.first.is_none() {
+                    self.first = doc.clone();
+                }
+                self.saw_loading || (doc.is_some() && doc != self.first)
+            }
+        };
+        fresh && complete
+    }
 }
 
 /// What Lens Browser's rules say about a step, given whether Lens Control showed the card.
@@ -337,5 +372,30 @@ mod tests {
             StepRule::NeedsCard(m) => assert!(m.contains("submit") && m.contains("books a table")),
             other => panic!("{other:?}"),
         }
+    }
+
+    #[test]
+    fn reload_waits_for_the_new_document() {
+        let info = |doc: &str, ready: &str| json!({ "doc": doc, "ready": ready });
+        // The old document's id is known: only a different, finished document counts.
+        let mut w = ReloadWatch::new(Some(json!("old")));
+        assert!(!w.loaded(&info("old", "complete")));
+        assert!(!w.loaded(&info("new", "loading")));
+        assert!(w.loaded(&info("new", "complete")));
+        // It isn't (the first loadInfo failed): the old page, still "complete", never counts…
+        let mut w = ReloadWatch::new(None);
+        assert!(!w.loaded(&info("old", "complete")));
+        assert!(!w.loaded(&info("old", "complete")));
+        // …until the page is seen loading,
+        assert!(!w.loaded(&info("new", "interactive")));
+        assert!(w.loaded(&info("new", "complete")));
+        // or its id changes.
+        let mut w = ReloadWatch::new(None);
+        assert!(!w.loaded(&info("old", "complete")));
+        assert!(w.loaded(&info("new", "complete")));
+        // No answer with an id at all is never taken as loaded.
+        let mut w = ReloadWatch::new(None);
+        assert!(!w.loaded(&json!({ "ready": "complete" })));
+        assert!(!w.loaded(&json!({ "ready": "complete" })));
     }
 }

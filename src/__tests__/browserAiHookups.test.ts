@@ -1,7 +1,7 @@
 // Lens Browser › AI: "Use your AI" and "Let your AI apps use Lens Browser" (src/browser/hookups.ts).
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { CHAT_MAX_TOKENS, ENGINES, copySteps, desktopStep, engineRequest, isEngine, isHandoff, magicPatch, patchNote, rowState } from "../browser/hookups";
+import { CHAT_MAX_TOKENS, ENGINES, copySteps, desktopStep, engineRequest, handoffNote, isEngine, isHandoff, magicPatch, patchNote, rowState } from "../browser/hookups";
 
 const status = (o: { installed?: boolean; connected?: boolean; current?: boolean; on?: boolean; seen?: boolean }) => ({
   serverOn: o.on ?? true,
@@ -51,6 +51,22 @@ describe("Use your AI", () => {
     // Lens sends nothing itself, so Local only can stay.
     expect(magicPatch("claude-code", { enabled: true, privacy: "local_only" })).toBeNull();
     expect(magicPatch("claude-code", { enabled: false, privacy: "local_only" })).toEqual({ enabled: true });
+  });
+
+  test("a Claude Code hand-off sends only the address Lens may share, and says what stayed behind", () => {
+    expect(handoffNote(0, true)).toBeNull();
+    expect(handoffNote(2, true)).toBe("Claude Code gets your question and this page's address. The tabs, files and History you mentioned with @ stay in Lens.");
+    expect(handoffNote(1, false)).toBe("Claude Code gets your question. The tabs, files and History you mentioned with @ stay in Lens.");
+    const panel = readFileSync(new URL("../browser/AgentPanel.tsx", import.meta.url), "utf8");
+    const handoff = panel.slice(panel.indexOf("if (isHandoff(engineRef.current)) {"), panel.indexOf("let pageText = \"\";"));
+    // The address comes from Lens's share check (no banks, private or locked Spaces), never the title.
+    expect(handoff).toContain("await shareableUrl(page.id)");
+    expect(handoff).toContain("url = null; // Lens couldn't check the tab");
+    expect(handoff).toContain("context: { url: url || undefined }");
+    expect(handoff).not.toContain("window_title");
+    expect(handoff).not.toContain("page?.url");
+    expect(handoff).toContain("handoffNote(leftOut, !!url)");
+    expect(readFileSync(new URL("../browser/api.ts", import.meta.url), "utf8")).toContain('invoke<string | null>("browser_shareable_url", { tab })');
   });
 
   test("the browser chat asks for room for code", () => {
