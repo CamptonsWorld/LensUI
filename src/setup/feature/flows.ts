@@ -31,12 +31,14 @@ export interface GestureDraft {
   sensitivity: number;
   flip: boolean;
   hints: boolean;
+  /** The camera's device id; "" for Windows' default. */
+  camera: string;
 }
 
 export function gestureDraft(g: Partial<GestureSettings> | null | undefined): GestureDraft {
   const when = g?.when === "games" || g?.when === "always" ? g.when : "media";
   const s = Number(g?.sensitivity);
-  return { when, sensitivity: Number.isFinite(s) && s >= 1 && s <= 5 ? Math.round(s) : 3, flip: !!g?.flip, hints: g?.hints !== false };
+  return { when, sensitivity: Number.isFinite(s) && s >= 1 && s <= 5 ? Math.round(s) : 3, flip: !!g?.flip, hints: g?.hints !== false, camera: typeof g?.camera === "string" ? g.camera : "" };
 }
 
 export const WHEN_CHOICES: readonly { id: When; label: string; line: string }[] = [
@@ -56,13 +58,15 @@ export function gesturePatch(base: Partial<GestureSettings> | null | undefined, 
     sensitivity: d.sensitivity,
     flip: d.flip,
     hints: d.hints,
+    camera: d.camera,
     setupDone: true,
   } as GestureSettings & { setupDone: boolean };
 }
 
-export function gestureSummary(d: GestureDraft): string[] {
+export function gestureSummary(d: GestureDraft, cameraName = ""): string[] {
   return [
     `Camera gestures: on`,
+    `Camera: ${cameraName || "Windows default"}`,
     `Camera may be on: ${WHEN_CHOICES.find((w) => w.id === d.when)?.label ?? "While media plays"}`,
     `Sensitivity: ${sensitivityWord(d.sensitivity)}`,
     `Swipe direction: ${d.flip ? "Hand points the way" : "Content follows"}`,
@@ -83,6 +87,9 @@ export { DEFAULT_MAP };
 export function slideLevel(dy: number): number {
   return Math.max(0, Math.min(100, 50 + Math.trunc(dy / 0.1) * 2));
 }
+
+/** How long the camera may be open with no picture before the setup says so. */
+export const NO_PICTURE_MS = 4000;
 
 /** The camera page's line about how fast this PC checks the hand. */
 export function rateLine(rate: number | null | undefined): string | null {

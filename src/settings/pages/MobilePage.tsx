@@ -5,7 +5,7 @@ import { GestureGlyph } from "../../gestures/Glyphs";
 import { Hero, HeroTile, Row, Section, Segmented, Select, StateNote, Toggle } from "../ui/primitives";
 import { FillSlider } from "../ui/FillSlider";
 import type { PageProps } from "./common";
-import { EVENT_GESTURE_STATE, EVENT_MOBILE, gestures, mobile, openFeatureSetup, seenLine, type GestureState, type MobileInfo } from "../../mobile/api";
+import { EVENT_GESTURE_CAMERAS, EVENT_GESTURE_STATE, EVENT_MOBILE, gestures, mobile, openFeatureSetup, seenLine, type GestureCamera, type GestureState, type MobileInfo } from "../../mobile/api";
 import { useHandFeed, toCamera } from "../../gestures/useHandFeed";
 import { rateLine } from "../../setup/feature/flows";
 import { encodeQr, qrSvg } from "../../music/qr";
@@ -32,6 +32,7 @@ export const MobilePage: React.FC<PageProps> = ({ section, config, updateConfig 
   const [info, setInfo] = useState<MobileInfo | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [gs, setGs] = useState<GestureState>({ watching: false, awake: false });
+  const [cameras, setCameras] = useState<GestureCamera[]>([]);
   const [now, setNow] = useState(Date.now());
 
   useEffect(() => {
@@ -50,10 +51,11 @@ export const MobilePage: React.FC<PageProps> = ({ section, config, updateConfig 
       setInfo(e.payload);
     });
     const un2 = listen<GestureState>(EVENT_GESTURE_STATE, (e) => setGs(e.payload));
+    const un3 = listen<GestureCamera[]>(EVENT_GESTURE_CAMERAS, (e) => setCameras(Array.isArray(e.payload) ? e.payload : []));
     const t = window.setInterval(() => setNow(Date.now()), 15000);
     return () => {
       window.clearInterval(t);
-      [un, un2].forEach((u) => u.then((f) => f()).catch(quiet));
+      [un, un2, un3].forEach((u) => u.then((f) => f()).catch(quiet));
     };
   }, []);
 
@@ -207,6 +209,16 @@ export const MobilePage: React.FC<PageProps> = ({ section, config, updateConfig 
             onChange={(v) => setGestures({ when: v })}
           />
         </Row>
+        {cameras.length > 1 && (
+          <Row label="Camera" desc="Which camera watches for your hand.">
+            <Select
+              label="Camera"
+              value={g.camera ?? ""}
+              options={[{ id: "", label: "Windows default" }, ...cameras.map((c) => ({ id: c.id, label: c.label }))]}
+              onChange={(v) => setGestures({ camera: v })}
+            />
+          </Row>
+        )}
         <Row label="Sensitivity" desc="How small a move Lens reacts to.">
           <div className="lmob-gx-sens">
             <FillSlider

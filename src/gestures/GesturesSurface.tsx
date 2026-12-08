@@ -17,6 +17,8 @@ interface WatchPlan {
   hints?: boolean;
   /** Practice is on (Settings or the gestures setup): send the hand's points. */
   practice?: boolean;
+  /** The camera's device id; "" or missing for Windows' default. */
+  camera?: string;
 }
 
 /** After waking, hints wait this long: someone who knows the moves is already moving. */
@@ -105,6 +107,10 @@ export function GesturesSurface() {
     let rateCount = 0;
     let lastCheck = 0;
     let note: string | null = null;
+    // The camera the open stream came from, so a new pick restarts it.
+    let using = "";
+    // Frames that reached the reader since this camera opened.
+    let frames = 0;
 
     const state = (label?: string, n?: string | null) => {
       if (n !== undefined) note = n;
@@ -139,15 +145,20 @@ export function GesturesSurface() {
       starting = true;
       const mine = ++generation;
       let got: MediaStream;
+      const want = plan.camera || "";
       try {
         // Small and slow on purpose: enough for a hand, poor for anything else, light on the CPU.
-        got = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240, frameRate: { ideal: 15, max: 15 } }, audio: false });
+        got = await navigator.mediaDevices.getUserMedia({
+          video: { width: 320, height: 240, frameRate: { ideal: 15, max: 15 }, ...(want ? { deviceId: { exact: want } } : {}) },
+          audio: false,
+        });
       } catch (e) {
         if (mine !== generation) return;
         starting = false;
         retryAt = Date.now() + RETRY_CAMERA_MS;
         const s = String(e);
-        state(undefined, s.includes("NotFound") || s.includes("Overconstrained") ? "No camera found. Plug one in, then try again." : s.includes("NotAllowed") ? "Windows blocked the camera for Lens. Turn it on in Windows Settings › Privacy & security › Camera." : "Couldn't open the camera. Close any app using it, then try again.");
+        void listCameras();
+        state(undefined, want && (s.includes("NotFound") || s.includes("Overconstrained")) ? "That camera isn't connected. Pick another one." : s.includes("NotFound") || s.includes("Overconstrained") ? "No camera found. Plug one in, then try again." : s.includes("NotAllowed") ? "Windows blocked the camera for Lens. Turn it on in Windows Settings › Privacy & security › Camera." : "Couldn't open the camera. Close any app using it, then try again.");
         return;
       }
       if (mine !== generation || disposed) {
@@ -171,7 +182,9 @@ export function GesturesSurface() {
         }
       }
       stream = got;
+      using = want;
       starting = false;
+      void listCameras(got.getVideoTracks()[0]?.getSettings().deviceId);
       retryAt = 0;
       note = null;
       rateFrom = performance.now();
@@ -182,17 +195,42 @@ export function GesturesSurface() {
         // Frames arrive as the camera makes them, so the checks don't depend on page timers,
         // which WebView2 slows down in a hidden window.
         reader = new Processor({ track }).readable.getReader() as unknown as FrameReader;
+        frames = 0;
         state();
         void pump(mine, reader);
+        // No frame from the reader after 3 s: read the camera through a video element instead.
+        window.setTimeout(() => {
+          if (mine !== generation || frames > 0 || !stream) return;
+          reader?.cancel().catch(quiet);
+          reader = null;
+          void useVideo(mine, got);
+        }, 3000);
       } else {
-        video = video ?? document.createElement("video");
-        video.muted = true;
-        video.playsInline = true;
-        video.srcObject = got;
-        // The stream keeps delivering frames even if play() is refused, so detection still works.
-        await video.play().catch(quiet);
-        state();
-        loop(mine);
+        await useVideo(mine, got);
+      }
+    };
+
+    /** Fallback: a video element and a timed loop. */
+    const useVideo = async (mine: number, got: MediaStream) => {
+      video = video ?? document.createElement("video");
+      video.muted = true;
+      video.playsInline = true;
+      video.srcObject = got;
+      // The stream keeps delivering frames even if play() is refused, so detection still works.
+      await video.play().catch(quiet);
+      if (mine !== generation) return;
+      state();
+      loop(mine);
+    };
+
+    /** Tells Settings and the setup which cameras there are (names show once the camera is allowed). */
+    const listCameras = async (active?: string) => {
+      try {
+        const all = await navigator.mediaDevices.enumerateDevices();
+        const cams = all.filter((d) => d.kind === "videoinput").map((d, i) => ({ id: d.deviceId, label: d.label || `Camera ${i + 1}`, active: !!active && d.deviceId === active }));
+        invoke("gestures_cameras", { cameras: cams }).catch(quiet);
+      } catch {
+        /* no list: the pickers keep "Windows default" */
       }
     };
 
@@ -208,6 +246,7 @@ export function GesturesSurface() {
           break;
         }
         if (!frame) continue;
+        frames++;
         try {
           const now = performance.now();
           if (mine === generation && now - lastCheck >= wantedGap(clf.awake || plan.games || practice) - 8) {
@@ -227,7 +266,7 @@ export function GesturesSurface() {
         }
       }
       // The camera stopped by itself (unplugged, or taken by Windows): start again on the next check.
-      if (mine === generation && stream) {
+      if (mine === generation && stream && reader === r) {
         stream.getTracks().forEach((t) => t.stop());
         stream = null;
         reader = null;
@@ -341,6 +380,11 @@ export function GesturesSurface() {
       }
       clf.setOptions({ sensitivity: plan.sensitivity, alwaysAwake: plan.games || practice });
       const want = (plan.watch || practice) && (practice || Date.now() >= pausedUntil);
+      // Another camera was picked: close this one and open that.
+      if (want && stream && (plan.camera || "") !== using) {
+        stop();
+        retryAt = 0;
+      }
       if (want && !stream) void start();
       if (!want && (stream || starting)) stop();
     };

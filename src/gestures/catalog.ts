@@ -32,6 +32,8 @@ export interface GestureSettings {
   hints?: boolean | null;
   /** The camera gestures setup was finished once (src/setup/feature/GesturesFlow.tsx). */
   setupDone?: boolean | null;
+  /** The camera's device id; "" for Windows' default. */
+  camera?: string | null;
 }
 
 export interface GestureRow {

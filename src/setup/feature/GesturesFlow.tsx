@@ -6,12 +6,12 @@ import { listen } from "@tauri-apps/api/event";
 import { Cpu, EyeOff } from "lucide-react";
 import { RainbowOrb } from "../Tour";
 import { SetupSlides, SlideHead, TryItem, DoneSlide } from "./SetupSlides";
-import { GESTURE_PAGES, GESTURE_TUTORIAL, SWIPES, WHEN_CHOICES, gestureDraft, gesturePatch, gestureSummary, moveLine, rateLine, slideLevel, type GestureDraft } from "./flows";
+import { GESTURE_PAGES, GESTURE_TUTORIAL, NO_PICTURE_MS, SWIPES, WHEN_CHOICES, gestureDraft, gesturePatch, gestureSummary, moveLine, rateLine, slideLevel, type GestureDraft } from "./flows";
 import { BONES, Classifier, type Gesture, type Hand } from "../../gestures/classify";
 import { GESTURES, type GestureSettings } from "../../gestures/catalog";
 import { GestureGlyph } from "../../gestures/Glyphs";
 import { useHandFeed, toCamera } from "../../gestures/useHandFeed";
-import { EVENT_GESTURE_STATE, gestures, type GestureState } from "../../mobile/api";
+import { EVENT_GESTURE_CAMERAS, EVENT_GESTURE_STATE, gestures, type GestureCamera, type GestureState } from "../../mobile/api";
 import { oops, quiet } from "../../ui/oops";
 import { fillStyle } from "../../ui/motion";
 import type { LensConfig } from "../../types/lens";
@@ -34,6 +34,9 @@ export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClos
   const [inView, setInView] = useState(false);
   const [done, setDone] = useState<Set<string>>(new Set());
   const [level, setLevel] = useState<number | null>(null);
+  const [cameras, setCameras] = useState<GestureCamera[]>([]);
+  // The camera is open but no frame has come for a while (lid shut, shutter on, a virtual camera).
+  const [noPicture, setNoPicture] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
   const page = GESTURE_PAGES[index].id;
   const eyebrow = (what: string) => `Step ${index + 1} of ${GESTURE_PAGES.length} · ${what}`;
@@ -49,9 +52,23 @@ export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClos
   }, [draft.sensitivity]);
 
   useEffect(() => {
-    const un = listen<GestureState>(EVENT_GESTURE_STATE, (e) => setCam(e.payload));
-    return () => void un.then((f) => f());
+    const uns = [listen<GestureState>(EVENT_GESTURE_STATE, (e) => setCam(e.payload)), listen<GestureCamera[]>(EVENT_GESTURE_CAMERAS, (e) => setCameras(Array.isArray(e.payload) ? e.payload : []))];
+    return () => uns.forEach((u) => void u.then((f) => f()));
   }, []);
+
+  useEffect(() => {
+    setNoPicture(false);
+    if (!cam.watching || cam.rate) return;
+    const t = window.setTimeout(() => setNoPicture(true), NO_PICTURE_MS);
+    return () => window.clearTimeout(t);
+  }, [cam.watching, cam.rate, draft.camera]);
+
+  const pickCamera = (id: string) => {
+    setDraft((d) => ({ ...d, camera: id }));
+    setSeenHand(false);
+    gestures.tryCamera(id).catch(oops("switch cameras"));
+  };
+  const cameraName = cameras.find((c) => c.id === draft.camera)?.label ?? "";
 
   // Each page starts its readers fresh, so a move made on one page doesn't count on the next.
   useEffect(() => {
@@ -77,6 +94,7 @@ export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClos
   });
 
   const skipAll = () => {
+    gestures.tryCamera(null).catch(quiet);
     gestures.practice(false).catch(quiet);
     onClose();
   };
@@ -93,7 +111,9 @@ export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClos
 
   const cameraLine = cam.note
     ? cam.note
-    : !cam.watching
+    : noPicture
+      ? "No picture from this camera. Pick another one, or check its shutter or lid."
+      : !cam.watching
       ? "Starting the camera…"
       : inView
         ? "Lens can see your hand."
@@ -162,6 +182,21 @@ export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClos
         <div className="wiz-slide wiz-split tour-split">
           <div className="wiz-split-text">
             <SlideHead eyebrow={eyebrow("Your camera")} title="Let's check your camera" lead="Hold up a hand and Lens draws what it sees." sub={rateLine(cam.rate) ?? "Good light on your hand helps. A window behind you makes it harder."} />
+            {cameras.length > 1 && (
+              <label className="fsu-row fsu-camera">
+                <span>
+                  <b>Camera</b>
+                </span>
+                <select className="cc-select" value={draft.camera} onChange={(e) => pickCamera(e.target.value)}>
+                  <option value="">Windows default</option>
+                  {cameras.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             {cam.note && (
               <div>
                 <button
@@ -265,7 +300,7 @@ export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClos
         </div>
       )}
 
-      {page === "done" && <DoneSlide title="Camera gestures are ready" sub="Finish turns them on with these choices. Practice and every gesture's action are in Settings › Lens Mobile › Camera gestures." rows={gestureSummary(draft)} />}
+      {page === "done" && <DoneSlide title="Camera gestures are ready" sub="Finish turns them on with these choices. Practice and every gesture's action are in Settings › Lens Mobile › Camera gestures." rows={gestureSummary(draft, cameraName)} />}
     </SetupSlides>
   );
 };

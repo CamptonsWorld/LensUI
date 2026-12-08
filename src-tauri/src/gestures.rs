@@ -31,6 +31,9 @@ pub struct GesturesConfig {
     /// The person finished the camera gestures setup (src/setup/feature/GesturesFlow.tsx) once.
     /// Turning gestures on before that opens the setup instead of switching straight on.
     pub setup_done: bool,
+    /// The camera to use, as the browser's device id (empty: Windows' default camera). Picked in
+    /// the setup's camera page or Settings, since many PCs have a built-in and a USB camera.
+    pub camera: String,
 }
 
 impl Default for GesturesConfig {
@@ -44,6 +47,7 @@ impl Default for GesturesConfig {
             flip: false,
             hints: true,
             setup_done: false,
+            camera: String::new(),
         }
     }
 }
@@ -214,7 +218,7 @@ mod tests {
     #[test]
     fn old_configs_keep_loading() {
         let c: GesturesConfig = serde_json::from_str(r#"{"enabled":true,"when":"always","sensitivity":2,"off":[]}"#).unwrap();
-        assert!(c.hints && !c.flip && c.map.is_empty() && !c.setup_done);
+        assert!(c.hints && !c.flip && c.map.is_empty() && !c.setup_done && c.camera.is_empty());
         let done: GesturesConfig = serde_json::from_str(r#"{"enabled":true,"setupDone":true}"#).unwrap();
         assert!(done.setup_done);
     }

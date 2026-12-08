@@ -147,6 +147,8 @@ fn arcade_open(app: &AppHandle) -> bool {
 static PRACTICE: AtomicBool = AtomicBool::new(false);
 /// The camera permission handler is on the gestures window (gestures::allow_camera_for).
 static CAMERA_ANSWERED: AtomicBool = AtomicBool::new(false);
+/// The camera the gestures setup is trying right now (before Finish saves it).
+static CAMERA_TRY: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 /// The plan pusher thread is running.
 static PUSHING: AtomicBool = AtomicBool::new(false);
 
@@ -175,6 +177,9 @@ pub(crate) struct WatchPlan {
     /// Practice (Settings or the gestures setup) is on: the page sends hand points. Sent here too,
     /// because a gestures window built for Practice misses the practice event sent before it existed.
     pub practice: bool,
+    /// The camera's device id ("" for Windows' default): the one being tried in the setup, or the
+    /// saved one.
+    pub camera: String,
 }
 
 /// Practice only counts while the window that asked for it is on screen. Settings can be hidden
@@ -198,7 +203,8 @@ fn plan(app: &AppHandle) -> WatchPlan {
     // Media is only asked about when it matters ("While media plays").
     let media = g.enabled && g.when == "media" && !games && crate::win_media::get_media_now_playing().is_playing;
     let watch = CAMERA_ANSWERED.load(Ordering::SeqCst) && crate::gestures::should_watch(&g, media, arcade, crate::gestures::locked_now(), practice);
-    WatchPlan { watch, games, sensitivity: g.sensitivity, hints: g.hints, practice }
+    let trying = if practice { CAMERA_TRY.lock().unwrap_or_else(|e| e.into_inner()).clone() } else { None };
+    WatchPlan { watch, games, sensitivity: g.sensitivity, hints: g.hints, practice, camera: trying.unwrap_or(g.camera) }
 }
 
 /// Whether the camera may be on now (the gestures window asks every couple of seconds, and Lens
@@ -262,8 +268,25 @@ pub(crate) fn gestures_apply(app: AppHandle) {
 #[tauri::command]
 pub(crate) fn gestures_practice(app: AppHandle, on: bool) {
     PRACTICE.store(on, Ordering::SeqCst);
+    if !on {
+        *CAMERA_TRY.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    }
     let _ = app.emit_to(GESTURES, "lens://gestures/practice", on);
     std::thread::spawn(move || watch_gestures(&app));
+}
+
+/// The gestures setup (or Practice) tries a camera before Finish saves it. `None` goes back to
+/// the saved one. Only a device id string reaches the gestures window; nothing else changes.
+#[tauri::command]
+pub(crate) fn gestures_try_camera(id: Option<String>) {
+    *CAMERA_TRY.lock().unwrap_or_else(|e| e.into_inner()) = id.filter(|s| s.len() <= 256);
+}
+
+/// From the gestures window: the cameras it can see (`[{ id, label }]`), for the camera pickers.
+#[tauri::command]
+pub(crate) fn gestures_cameras(app: AppHandle, cameras: Vec<serde_json::Value>) {
+    let list: Vec<serde_json::Value> = cameras.into_iter().take(16).collect();
+    let _ = app.emit("lens://gestures/cameras", list);
 }
 
 /// From the gestures window: the camera/wake state, passed on to the Top Bar and Settings.

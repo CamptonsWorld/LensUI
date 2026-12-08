@@ -32,7 +32,18 @@ export const mobile = {
 export const gestures = {
   apply: () => invoke<void>("gestures_apply"),
   practice: (on: boolean) => invoke<void>("gestures_practice", { on }),
+  /** Try a camera in Practice or the setup before it's saved; null goes back to the saved one. */
+  tryCamera: (id: string | null) => invoke<void>("gestures_try_camera", { id }),
 };
+
+/** The cameras the gestures window can see, sent whenever it opens one. */
+export const EVENT_GESTURE_CAMERAS = "lens://gestures/cameras";
+export interface GestureCamera {
+  id: string;
+  label: string;
+  /** The camera Lens has open now. */
+  active: boolean;
+}
 
 /** Feature setups: full-screen slides that turn on one feature (src/setup/feature/). */
 export type FeatureSetupFlow = "gestures" | "voice";
