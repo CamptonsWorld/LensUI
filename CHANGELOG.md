@@ -50,7 +50,14 @@ up and migrates `%APPDATA%\LensUI` where it can.
   Spotlight tours show you around, and a one-minute desktop tour is offered at the end of setup.
 - **"Start Lens?" at sign-in.** A card in the Dock's finish asks before Lens takes over; Lens loads
   quietly behind it.
-- **Lens Music window.** Drag it, close it, and see each thing once.
+- **Lens Music, redrawn.** A rail with search, Lyrics, Played before, Liked and every app that is
+  playing; a stage tinted from the artwork; a floating control bar; and a Now playing column. Drag
+  the window, close it, and see each thing once.
+- **Lens Chat does what it says.** It shows ready only when your AI really is, page tasks bring
+  the page forward with their OK cards on top, and it can act on this PC through Lens Magic. Pick
+  a model in one click.
+- **Lens ID (first part).** An identity made on your PC, with no email, password or server: keys
+  sealed by Windows, a signed profile and a card you can share. More arrives in later waves.
 - **Plugins in Lens Apps.** Lens Apps now has a left rail with seven sections: Overview, Apps,
   Plugins, Games, Wallpapers, Themes and Library. Plugins are small additions to Lens for the Top
   Bar, the Dock and the Widget Drawer. Eight made by Campton are ready to add: Clock, CPU & Memory,
@@ -87,6 +94,11 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **About Lens** shows the version and a line from Campton, who makes Lens, with a link to campton.live. The website's home page now ends with the same line and link, and every page's footer has Report a bug and Suggest an idea links.
 
 ### Fixed
+- **Chrome's keys work everywhere in Lens Browser,** even inside frames such as a YouTube embed
+  or a sign-in box: Ctrl+T, Ctrl+W, Ctrl+L, F6, a hard reload with Ctrl+F5, plus Ctrl+N,
+  Ctrl+Shift+W, Alt+Home and Ctrl+Shift+O.
+- **No stray title bars on Lens's desktop windows.** Windows no longer paints its own caption
+  across a Dock when you click it.
 - **One Lens per sign-in.** A second copy no longer starts and pushes the Dock out of sight.
 - **Close always works.** Window buttons step aside when Lens is busy, and never draw a stale
   frame.
