@@ -52,7 +52,7 @@ import { menuIconSize, pickMenuIconSize } from "../dock/advanced";
 import { DockAppItem } from "../dock/DockAppItem";
 import { DockFindChip } from "../dock/DockFindChip";
 import { DockNotice } from "../dock/DockNotice";
-import { hidingDockClosesSettings, MAIN_DOCK_LABEL, settingsHostedBy } from "../dock/settingsOwner";
+import { hidingDockClosesSettings, isMainDock, MAIN_DOCK_LABEL, settingsHostedBy } from "../dock/settingsOwner";
 import { DockContextMenu } from "../dock/DockContextMenu";
 import { DockHoverCard, type DockCardMode } from "../dock/DockHoverCard";
 import { AIM_WINDOW_MS, HOVER_CLOSE_MS, activationTarget, aimingAtCard, hoverOpenDelay, type PointerSample } from "../dock/hoverIntent";
@@ -97,6 +97,17 @@ const DockMusicCard = lazy(() => loadMusicCard().then((m) => ({ default: m.DockM
 export const DockSurface: React.FC = () => {
   const { config, updateConfig } = useLensState();
   const painted = useAfterFirstPaint();
+  // This page's window: the main Dock ("dock") or another display's own Dock (dock-<x>_<y>).
+  const [myLabel] = useState(() => {
+    try {
+      return getCurrentWindow().label;
+    } catch {
+      return MAIN_DOCK_LABEL;
+    }
+  });
+  // Every display's Dock runs this page. Jobs that must happen once (the theme schedule, the MCP
+  // and Lens Magic bridges, telling voice the Dock shows it) belong to the main Dock alone.
+  const mainDock = isMainDock(myLabel);
   // Ask in the Dock's search field and suggested apps (off until AI is turned on). The Dock has
   // no Lens Magic button of its own (DESIGN.md §3.8).
   const aiOn = !!config?.ai?.enabled;
@@ -110,8 +121,8 @@ export const DockSurface: React.FC = () => {
   }, [painted, aiOn]);
   const [askPrompt, setAskPrompt] = useState<string | null>(null);
   const [askCtx, setAskCtx] = useState<AiContext | undefined>(undefined);
-  // Day/night theme schedule runs from the Dock only, so exactly one window applies it.
-  useThemeSchedule(config, updateConfig, true);
+  // Day/night theme schedule runs from the main Dock only, so exactly one window applies it.
+  useThemeSchedule(config, updateConfig, mainDock);
   const runningWindows = useRunningWindows(900);
   // Lens Browser is a Lens window, so it never shows in runningWindows: its pin asks the browser.
   const browserOpen = useBrowserOpen();
@@ -120,7 +131,7 @@ export const DockSurface: React.FC = () => {
   const [pinnedIcons, setPinnedIcons] = useState<Record<string, string | null>>({});
   const [dockVisible, setDockVisible] = useState(true);
   // Voice: the Dock becomes the voice module while you talk (docs/VOICE.md).
-  const voiceDock = useVoiceDock(dockVisible);
+  const voiceDock = useVoiceDock(dockVisible, mainDock);
   const musicMini = useMiniPlacement();
   const [dockSearchOpen, setDockSearchOpen] = useState(false);
   const [dockSearchClosing, setDockSearchClosing] = useState(false);
@@ -144,13 +155,6 @@ export const DockSurface: React.FC = () => {
   // With a Dock on every display, Settings opens on the display it was invoked from and belongs
   // to that display's Dock (lens://settings-host). Only that Dock lights its gear, joins Settings
   // and may close it; the others carry on as if Settings were shut (src/dock/settingsOwner.ts).
-  const [myLabel] = useState(() => {
-    try {
-      return getCurrentWindow().label;
-    } catch {
-      return MAIN_DOCK_LABEL;
-    }
-  });
   const [settingsHost, setSettingsHost] = useState(MAIN_DOCK_LABEL);
   const settingsHere = settingsHostedBy(myLabel, settingsHost, settingsOpen);
   // The Dock stays joined to Settings until Settings has folded back into it (--lens-dur-close):
@@ -1049,8 +1053,8 @@ export const DockSurface: React.FC = () => {
           : {}),
       }}
     >
-      <McpBridge config={config} updateConfig={updateConfig} />
-      {painted && (
+      {mainDock && <McpBridge config={config} updateConfig={updateConfig} />}
+      {mainDock && painted && (
         <Suspense fallback={null}>
           <AiApplyBridge config={config} updateConfig={updateConfig} />
         </Suspense>
