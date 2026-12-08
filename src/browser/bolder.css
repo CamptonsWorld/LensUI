@@ -67,6 +67,19 @@
 .lb-root .lb-side.is-home .lb-folder-head { min-height: 36px; font-size: 14px; }
 .lb-root .lb-side.is-home .lb-folder-head svg { width: 17px; height: 17px; }
 
+/* Row insets (2026-12-08, Campton: "the hey is too close to edge"). One inset for every side-pane
+   row and its section label, so a row's title lines up with TABS and CHATS and a selected row's
+   wash leaves room on both sides. Rows in a folder card sit inside its 3px padding, so they take
+   that off to land on the same line. */
+.lb-root .lb-side { --lb-row-x: 12px; --lb-folder-inset: 3px; }
+.lb-root .lb-side.is-home .lb-hlabel { padding-left: var(--lb-row-x); }
+.lb-root .lb-side.is-home .lb-tab,
+.lb-root .lb-side.is-home .lb-hchat { padding-left: var(--lb-row-x); }
+.lb-root .lb-side.is-home .lb-hchat { padding-right: var(--lb-row-x); }
+.lb-root .lb-side.is-home .lb-hchat.is-empty { padding: 6px var(--lb-row-x); }
+.lb-root .lb-side.is-home .lb-folder-head { padding-left: calc(var(--lb-row-x) - var(--lb-folder-inset)); padding-right: calc(var(--lb-row-x) - var(--lb-folder-inset)); }
+.lb-root .lb-side.is-home .lb-tab.is-nested { padding-left: calc(var(--lb-row-x) - var(--lb-folder-inset)); }
+
 /* Mini player and the foot keys. */
 .lb-root .lb-side .lb-mini-player { min-height: 44px; font-size: 14px; border-radius: 12px; }
 .lb-root .lb-side .lb-mini-player .lb-icon-btn.sm { width: 28px; height: 28px; }

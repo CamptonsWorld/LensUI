@@ -131,6 +131,9 @@ export interface BrowserAi {
   /** Which AI answers in Lens Browser: "" follows Lens Magic; else a row of "Use your AI"
    *  (src/browser/hookups.ts). */
   engine?: string;
+  /** What a task on a page may do (Settings › AI › Tasks on pages); missing = DEFAULT_CAPS.
+   *  Lens Core never lets a task do more (gating.rs `within`). */
+  taskCaps?: Capabilities;
 }
 
 export const DEFAULT_APPEARANCE: Appearance = { scheme: "auto", accent: null, dither: 40, grain: 20, tabsLayout: "vertical", tabStyle: "dynamic", density: "comfortable", typeface: "lens", backdrop: "halo", theme: "lens", tabTint: false, sidebar: DEFAULT_SIDEBAR, reader: DEFAULT_READER, frame: "unified", newtabWidgets: true, tabRow: true };
@@ -419,6 +422,9 @@ export interface Capabilities {
 }
 
 export const DEFAULT_CAPS: Capabilities = { readPage: true, search: true, navigate: true, fillForms: true, submit: true, payments: false };
+
+/** What every task starts with: Settings › AI › Tasks on pages, or the defaults. */
+export const taskCapsOf = (ai?: Partial<BrowserAi> | null): Capabilities => ({ ...DEFAULT_CAPS, ...(ai?.taskCaps ?? {}) });
 
 export interface ActResult {
   decision: Decision;

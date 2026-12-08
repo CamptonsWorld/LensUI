@@ -146,7 +146,13 @@ you ask.
 | Typing into password, card, CVC, one-time-code fields, or anything that passes a Luhn check | **Never** |
 | CAPTCHAs | **Never** |
 
-The "This task can" toggles only make it stricter. The card shows the target element, the form's
+What a task may do is set once, in Lens Browser's **Settings › AI › Tasks on pages** (2026-12-08:
+the "This task can" panel left the chat). Read this page, Search the web, Fill in forms and
+Submit, book or send (Ask first) are switches; Pay or buy is Blocked until you hold "Hold to allow"
+(then Ask first); Sign in or type passwords is Never, with no switch. Every task starts with these,
+and Lens Core never lets a request do more (`Capabilities::within` in `browser_agent_act`). A
+step that is off is "Left for you" in the chat, naming Settings › AI. A step that needs your OK
+asks on the task's approval card, at that moment. The card shows the target element, the form's
 details (secrets masked), money/irreversibility lines found on the page ("$25 per person
 no-show fee"), Deny, and a hold-to-approve button (900 ms; Enter or Space held also works). The
 tab gets an "approve" pill and the top bar an "Approve N actions" pill until you decide.
@@ -444,8 +450,8 @@ captured 3s ago"), **delete** (counts, "Review all N", Bin = undo, no hold), **p
 and the exact words, "Don't send"). When both branches merge, import the types from
 `src/approval/model` and delete the local copies.
 
-**Payments** are blocked by default. In "This task can", *Pay or buy* can be switched to "Ask
-first" for the current task by holding its chip; the agent then stops at the payment card and
+**Payments** are blocked by default. In Settings › AI › Tasks on pages, *Pay or buy* can be
+switched to "Ask first" by holding "Hold to allow"; the agent then stops at the payment card and
 needs a hold to pay. Card numbers are never typed (field checks plus a Luhn check), with or
 without that switch, and sign-ins stay blocked.
 

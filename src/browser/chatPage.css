@@ -90,7 +90,6 @@
 .lb-compose.is-box > input:not(.lb-ask-file) { order: -1; flex: 1 0 100%; height: 44px; padding: 0 6px; font-size: 15px; }
 .lb-compose.is-box > .lb-ask-chips { order: -2; flex: 1 0 100%; margin: 0 0 4px; }
 .lb-compose.is-box > .lb-send { margin-left: auto; width: 36px; height: 36px; }
-.lb-compose.is-box > .lb-can { order: 0; margin: 0 0 0 4px; border: 0; padding: 0; background: none; }
 .lb-cp .lb-ask-list, .lb-cp .lb-ask-sheet, .lb-cp .lb-ask-queue { margin-left: 0; margin-right: 0; }
 .lb-cp .lb-ask-filenote { margin: 0 6px; }
 
@@ -146,18 +145,7 @@
   .lb-cp-new, .lb-cp-chat, .lb-cp-start, .lb-cp-engine, .lb-cp-dot { transition: none; }
 }
 
-/* "This task can" sits with the keys in the chat box: a quiet line, its switches open above the box. */
 .lb-compose.is-box { position: relative; }
-.lb-compose.is-box > .lb-can { flex: 0 1 auto; min-width: 0; }
-.lb-compose.is-box .lb-can-sum { width: auto; height: 30px; padding: 0 10px; border-radius: 999px; }
-.lb-compose.is-box .lb-can-title { font: 600 12px/16px var(--lens-font, var(--font-sans)); letter-spacing: 0; text-transform: none; color: var(--lens-fg-secondary); }
-.lb-compose.is-box .lb-can-brief { color: var(--lens-fg-muted); }
-.lb-compose.is-box .lb-can-rows {
-  position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); z-index: 5; display: flex; flex-direction: column; gap: 2px; padding: 8px;
-  border-radius: 16px; background: var(--lens-bg-elevated); box-shadow: var(--cp-rim), 0 12px 32px -16px rgb(0 0 0 / 0.6);
-  animation: lb-cp-in var(--lens-dur-pop) var(--lens-ease-open) both;
-}
-@media (prefers-reduced-motion: reduce) { .lb-compose.is-box .lb-can-rows { animation: none; } }
 
 /* ---- Round 2 (2026-12-07): names in full white, projects, Files, the tour and the three paths ---- */
 .lb-cp-chatrow { position: relative; display: flex; align-items: center; }
@@ -222,4 +210,11 @@
 @media (max-width: 760px) { .lb-cp-paths, .lb-cp-tour { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .lb-cp-move, .lb-cp-navrow { transition: none; } .lb-cp-menu { animation: none; } }
 .lb-cp-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; }
-.lb-compose.is-box .lb-can-rows { right: auto; width: min(340px, 100%); }
+
+/* ---- One outline icon set (2026-12-08, Campton: "make icon pack of chat more like this type") ----
+   Every Lucide icon in the chat tab, the task card, the chat box and the side pane's Chats is drawn
+   with one 1.75 px line at any size (chatIcons.ts holds the sizes), round ends, no fills. */
+.lb-root :is(.lb-cp, .lb-agent, .lb-ask, .lb-hchats) svg.lucide { stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.lb-root :is(.lb-cp, .lb-agent, .lb-ask, .lb-hchats) svg.lucide > * { vector-effect: non-scaling-stroke; }
+/* The side pane's small keys draw a 2.6 line; in Chats the set's line wins. */
+.lb-root .lb-side .lb-hchats .lb-icon-btn.sm svg.lucide { stroke-width: 1.75; }

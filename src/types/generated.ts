@@ -794,6 +794,12 @@ export interface BrowserAi {
    * "chatgpt" or "gemini" picks one for the browser (src/browser/hookups.ts).
    */
   engine: string;
+  /**
+   * What a task on a page may do (Settings › AI › Tasks on pages). Every task starts with
+   * these; Lens Core checks each step against them (gating.rs). Missing in older settings:
+   * the safe defaults (submit asks first, payments blocked).
+   */
+  taskCaps: Capabilities;
 }
 
 /** Rust: `commands::bridge::BrowserHostStatus` */
@@ -950,7 +956,7 @@ export interface CalcAnswer {
 }
 
 /**
- * The per-task capability list ("This task can").
+ * What a task on a page may do: Settings › AI › Tasks on pages in Lens Browser (`BrowserAi::task_caps`).
  * Rust: `browser::gating::Capabilities`
  */
 export interface Capabilities {
@@ -961,8 +967,8 @@ export interface Capabilities {
   /** Submitting, booking, sending, deleting — always asks first when on; blocked when off. */
   submit: boolean;
   /**
-   * Paying or buying. Off (blocked) by default; the user can switch it to "ask first" for one
-   * task, with hold-to-confirm in the UI. Card numbers are never typed either way.
+   * Paying or buying. Off (blocked) by default; the user can switch it to "ask first" in
+   * Settings, with hold-to-confirm. Card numbers are never typed either way.
    */
   payments: boolean;
 }

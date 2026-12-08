@@ -417,11 +417,15 @@ pub struct BrowserAi {
     /// Which AI answers in Lens Browser: "" follows Lens Magic's choice; "local", "claude",
     /// "chatgpt" or "gemini" picks one for the browser (src/browser/hookups.ts).
     pub engine: String,
+    /// What a task on a page may do (Settings › AI › Tasks on pages). Every task starts with
+    /// these; Lens Core checks each step against them (gating.rs). Missing in older settings:
+    /// the safe defaults (submit asks first, payments blocked).
+    pub task_caps: super::gating::Capabilities,
 }
 
 impl Default for BrowserAi {
     fn default() -> Self {
-        Self { enabled: true, agent_in_new_tabs: false, page_summaries: true, ask_in_address_bar: true, transcripts: true, engine: String::new() }
+        Self { enabled: true, agent_in_new_tabs: false, page_summaries: true, ask_in_address_bar: true, transcripts: true, engine: String::new(), task_caps: super::gating::Capabilities::default() }
     }
 }
 

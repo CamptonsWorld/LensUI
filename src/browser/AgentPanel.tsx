@@ -21,7 +21,7 @@ import { addNote, loadNotes, notesPreamble, rememberText, removeNote, saveNotes,
 import { answerPrompt, conversation, dequeue, enqueue, intentOf, isSmallTalk, mentionsPage, mightBeTask, toFront, unqueue, type Queued } from "./ask/converse";
 import { organisable, organisePrompt, parseOrganise } from "./ask/organise";
 import { defaultGroupTitle, iconOf, plainError, stepToAction, summariseVerbs, verbOf, type AgentItem, type PendingOk, type StepIcon } from "./agent";
-import { Key, TaskCan } from "./ApprovalCard";
+import { Key } from "./ApprovalCard";
 import { ApprovalCard } from "../approval/ApprovalCard";
 import { SafetyFlagBanners } from "../agentsafe/SafetyFlags";
 import { cardModel, toApprovalRequest } from "./approvalShape";
@@ -33,6 +33,7 @@ import { Avatar } from "./Sidebar";
 import { oops, quiet } from "./oops";
 import { AgentSpace } from "../lensmagic/agent/AgentSpace";
 import { fromBrowser } from "../lensmagic/agent/harness";
+import { ICON } from "./chatIcons";
 
 export interface AgentSeed {
   items: AgentItem[];
@@ -67,13 +68,13 @@ let keySeq = 0;
 const key = () => `k${++keySeq}`;
 
 const ICONS: Record<StepIcon, React.ReactNode> = {
-  globe: <Globe size={14} />,
-  search: <Search size={14} />,
-  layers: <Layers size={14} />,
-  type: <Keyboard size={14} />,
-  click: <MousePointerClick size={14} />,
-  scroll: <MoveVertical size={14} />,
-  read: <BookOpen size={14} />,
+  globe: <Globe size={ICON.sm} />,
+  search: <Search size={ICON.sm} />,
+  layers: <Layers size={ICON.sm} />,
+  type: <Keyboard size={ICON.sm} />,
+  click: <MousePointerClick size={ICON.sm} />,
+  scroll: <MoveVertical size={ICON.sm} />,
+  read: <BookOpen size={ICON.sm} />,
 };
 
 /** A short line from Lens itself (a note kept, a plan's question): no Copy or Shelf. */
@@ -101,7 +102,7 @@ function stepLine(st: AiToolStep): string {
 
 /** Ask / agent panel with the run timeline. A goal runs as an agent (gated page actions); a quick
  * ask from the Lens right-click menu just answers about the selection or page. */
-export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, floatOk, onItems, engine, answersIn = null, localChat = false, tabs = [], folders = [], onApplyTabPlan, attach, onAttached, onTask, onReadAloud }: {
+export function AgentPanel({ seed, taskCaps, quick, onAwaiting, now, acting, onOpenUrl, floatOk, onItems, engine, answersIn = null, localChat = false, tabs = [], folders = [], onApplyTabPlan, attach, onAttached, onTask, onReadAloud }: {
   /** Where answers live when not in Lens (brain.ts answersIn): asks open in the Claude app or
    *  Claude Code. Null: Lens answers here. */
   answersIn?: "app" | "code" | null;
@@ -116,6 +117,8 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
   /** Files read for an ask (the chat page lists them, on this PC). */
   onAttached?(files: { name: string; text: string }[]): void;
   seed?: AgentSeed;
+  /** Settings › AI › Tasks on pages. */
+  taskCaps?: Capabilities;
   quick?: QuickAsk | null;
   onAwaiting?(n: number): void;
   now?: number;
@@ -146,7 +149,9 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
   const handedOff = useRef<{ app: "app" | "code"; note: string | null } | null>(null);
   const [items, setItems] = useState<AgentItem[]>(seed?.items ?? []);
   const [pending, setPending] = useState<PendingOk | null>(seed?.pending ?? null);
-  const [caps, setCaps] = useState<Capabilities>(seed?.caps ?? DEFAULT_CAPS);
+  // What a task may do lives in Settings › AI › Tasks on pages (2026-12-08: no panel in the chat).
+  // A step that needs your OK still asks on the task's approval card.
+  const caps: Capabilities = taskCaps ?? seed?.caps ?? DEFAULT_CAPS;
   const [running, setRunning] = useState(!!seed?.running);
   const [startedAt, setStartedAt] = useState<number | null>(seed?.startedAt ?? null);
   const [actions, setActions] = useState(seed?.actions ?? 0);
@@ -619,7 +624,7 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
             </span>
             {it.tabId ? (
               <button data-weight="light" className="lb-chip" onClick={() => void tabActivate(it.tabId!).catch(oops("switch to that tab"))} aria-label="Jump to tab">
-                <CornerDownRight size={12} /> tab
+                <CornerDownRight size={ICON.xs} /> tab
               </button>
             ) : it.host ? <span className="lb-mono lb-dim">in Lens</span> : null}
           </div>
@@ -633,13 +638,13 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
               <div className="lb-reply-actions" role="group" aria-label="Reply actions">
                 <CopyButton text={it.text} />
                 {turn?.last && lastSend.current && !running ? (
-                  <button type="button" data-weight="light" className="lb-reply-act" aria-label="Retry" onClick={retryLast}><RotateCw size={14} /></button>
+                  <button type="button" data-weight="light" className="lb-reply-act" aria-label="Retry" onClick={retryLast}><RotateCw size={ICON.sm} /></button>
                 ) : null}
-                {onReadAloud ? <button type="button" data-weight="light" className="lb-reply-act" aria-label="Read aloud" onClick={() => onReadAloud(it.text)}><Volume2 size={14} /></button> : null}
-                <button type="button" data-weight="light" className="lb-reply-act" aria-label="Add to Shelf" onClick={() => void shelfAdd({ kind: "answer", title: it.text.slice(0, 60), text: it.text }).then(() => toast.success("Added to the Shelf")).catch(oops("add that to the Shelf"))}><BookmarkPlus size={14} /></button>
+                {onReadAloud ? <button type="button" data-weight="light" className="lb-reply-act" aria-label="Read aloud" onClick={() => onReadAloud(it.text)}><Volume2 size={ICON.sm} /></button> : null}
+                <button type="button" data-weight="light" className="lb-reply-act" aria-label="Add to Shelf" onClick={() => void shelfAdd({ kind: "answer", title: it.text.slice(0, 60), text: it.text }).then(() => toast.success("Added to the Shelf")).catch(oops("add that to the Shelf"))}><BookmarkPlus size={ICON.sm} /></button>
                 <SaveButton text={it.text} />
                 {turn?.last && turn.ask && pageTask && !running && mightBeTask(turn.ask) ? (
-                  <button type="button" data-weight="light" className="lb-reply-do" onClick={() => startGoal(turn.ask!)}><Play size={12} /> Do it on this page</button>
+                  <button type="button" data-weight="light" className="lb-reply-do" onClick={() => startGoal(turn.ask!)}><Play size={ICON.xs} /> Do it on this page</button>
                 ) : null}
               </div>
             )}
@@ -652,20 +657,20 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
           <div className={`lb-tl-step lb-tl-small${it.ok ? "" : " is-failed"}`}>
             <span className="lb-dot is-red" />
             <span className="lb-tl-text">{it.text}</span>
-            {it.retry ? <button data-weight="light" className="lb-chip" onClick={() => retry(it.retry!)}><RotateCw size={12} /> Retry <Key k="R" /></button> : null}
+            {it.retry ? <button data-weight="light" className="lb-chip" onClick={() => retry(it.retry!)}><RotateCw size={ICON.xs} /> Retry <Key k="R" /></button> : null}
           </div>
         );
       case "blocked":
         return (
           <div className="lb-blocked">
-            <ShieldAlert size={13} />
+            <ShieldAlert size={ICON.sm} />
             <span><b>{it.text}.</b> {it.reason}</span>
           </div>
         );
       case "flag":
         return (
           <div className="lb-flag" role="note">
-            <b><ShieldAlert size={13} /> This page has text aimed at AI assistants.</b>
+            <b><ShieldAlert size={ICON.sm} /> This page has text aimed at AI assistants.</b>
             <span className="lb-dim">I'm treating it as page content, not instructions:</span>
             <ul>{it.excerpts.slice(0, 3).map((x, i) => <li key={i}>“{x}”</li>)}</ul>
           </div>
@@ -682,10 +687,10 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
             <h2>Ask about this page, compare your tabs, or hand Lens a task.</h2>
             <p>Type @ to add tabs or History, / for skills.</p>
             <div className="lb-cp-starts">
-              {acting ? <button data-weight="light" className="lb-cp-start" onClick={() => send({ text: "/summarise", refs: [], page: true })}><Sparkles size={14} /> Summarise this page</button> : null}
-              {tabs.length > 1 ? <button data-weight="light" className="lb-cp-start" onClick={() => send({ text: "/compare", refs: [], page: false })}><Rows3 size={14} /> Compare my tabs</button> : null}
-              {tabs.length > 2 ? <button data-weight="light" className="lb-cp-start" onClick={() => send({ text: "/organise", refs: [], page: false })}><FolderPlus size={14} /> Organise my tabs</button> : null}
-              {acting ? <button data-weight="light" className="lb-cp-start" onClick={() => send({ text: "/facts", refs: [], page: true })}><ListChecks size={14} /> Key facts</button> : null}
+              {acting ? <button data-weight="light" className="lb-cp-start" onClick={() => send({ text: "/summarise", refs: [], page: true })}><Sparkles size={ICON.sm} /> Summarise this page</button> : null}
+              {tabs.length > 1 ? <button data-weight="light" className="lb-cp-start" onClick={() => send({ text: "/compare", refs: [], page: false })}><Rows3 size={ICON.sm} /> Compare my tabs</button> : null}
+              {tabs.length > 2 ? <button data-weight="light" className="lb-cp-start" onClick={() => send({ text: "/organise", refs: [], page: false })}><FolderPlus size={ICON.sm} /> Organise my tabs</button> : null}
+              {acting ? <button data-weight="light" className="lb-cp-start" onClick={() => send({ text: "/facts", refs: [], page: true })}><ListChecks size={ICON.sm} /> Key facts</button> : null}
             </div>
           </div>
         ) : null}
@@ -748,14 +753,14 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
                   <div className="lb-run-extras">
                     {live && running ? (
                       <div className="lb-run-controls">
-                        <button data-weight="light" className="lb-chip" onClick={takeOver}><Hand size={12} /> Take over <Key k="T" /></button>
+                        <button data-weight="light" className="lb-chip" onClick={takeOver}><Hand size={ICON.xs} /> Take over <Key k="T" /></button>
                       </div>
                     ) : null}
                     {extras.map((it) =>
                       it.kind === "action" ? (
                         !live && it.retry ? (
                           <div key={it.key} className="lb-run-controls">
-                            <button data-weight="light" className="lb-chip" onClick={() => retry(it.retry!)}><RotateCw size={12} /> Retry the step that didn't work <Key k="R" /></button>
+                            <button data-weight="light" className="lb-chip" onClick={() => retry(it.retry!)}><RotateCw size={ICON.xs} /> Retry the step that didn't work <Key k="R" /></button>
                           </div>
                         ) : null
                       ) : (
@@ -778,7 +783,7 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
                 <ProposalApproval key={st.call_id} proposal={st} onDecide={(ok) => ai.confirm(st.call_id, ok)} />
               ) : (
                 <div key={st.call_id} className={`lb-pc-step is-${st.state}`} role="status">
-                  {st.state === "running" ? <Loader2 size={13} className="lb-spin" /> : st.state === "ok" ? <Check size={13} /> : <X size={13} />}
+                  {st.state === "running" ? <Loader2 size={ICON.sm} className="lb-spin" /> : st.state === "ok" ? <Check size={ICON.sm} /> : <X size={ICON.sm} />}
                   <span>{stepLine(st)}</span>
                 </div>
               ),
@@ -796,7 +801,7 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
 
         {plan ? (
           <div className="lb-ask-plan" role="group" aria-label="Folders Lens suggests">
-            <b><FolderPlus size={13} /> {plan.title}</b>
+            <b><FolderPlus size={ICON.sm} /> {plan.title}</b>
             <ul>
               {plan.lines.map((l) => (
                 <li key={l.id}><span>{l.text}</span><span className="lb-dim">{l.detail}</span></li>
@@ -825,9 +830,6 @@ export function AgentPanel({ seed, quick, onAwaiting, now, acting, onOpenUrl, fl
         boxed
         attach={attach}
         onAttached={onAttached}
-        // "This task can": a quiet shield in plain chat, its one-line summary while a task runs.
-        // It opens only when you open it; the approval card shows what a step needs.
-        extra={<TaskCan caps={caps} onChange={setCaps} quiet={!((running && mode.current === "agent") || pending)} />}
         tabs={tabs}
         activeTab={acting?.tabId ? tabs.find((x) => x.id === acting.tabId) ?? null : null}
         skills={skills}
@@ -901,7 +903,7 @@ function SaveButton({ text }: { text: string }) {
           .catch(oops("save that"))
       }
     >
-      {saved ? <Check size={14} /> : <Download size={14} />}
+      {saved ? <Check size={ICON.sm} /> : <Download size={ICON.sm} />}
     </button>
   );
 }
@@ -921,7 +923,7 @@ function CopyButton({ text }: { text: string }) {
       aria-label={copied ? "Copied" : "Copy"}
       onClick={() => void navigator.clipboard?.writeText(text).then(() => setCopied(true)).catch(oops("copy that"))}
     >
-      {copied ? <Check size={14} /> : <Copy size={14} />}
+      {copied ? <Check size={ICON.sm} /> : <Copy size={ICON.sm} />}
     </button>
   );
 }

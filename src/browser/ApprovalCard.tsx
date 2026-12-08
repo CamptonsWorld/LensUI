@@ -1,12 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, ChevronRight, ShieldCheck } from "lucide-react";
 import type { Capabilities } from "./api";
 import { holdProgress } from "./agent";
 
 export const HOLD_MS = 900;
 
 /** Press-and-hold (pointer, or Enter/Space held). Returns progress 0–1 and the handlers. */
-function useHold(onDone: () => void, enabled = true) {
+export function useHold(onDone: () => void, enabled = true) {
   const [downAt, setDownAt] = useState<number | null>(null);
   const [, setTick] = useState(0);
   const fired = useRef(false);
@@ -55,87 +54,68 @@ export function Key({ k }: { k: string }) {
   return <span className="lb-key" aria-hidden>{k}</span>;
 }
 
-export const CAP_ROWS: { key: keyof Capabilities | "logins"; label: string; note?: string }[] = [
-  { key: "readPage", label: "Read this page" },
-  { key: "search", label: "Search the web" },
-  { key: "fillForms", label: "Fill in forms" },
-  { key: "submit", label: "Submit, book or send", note: "Ask first" },
-  { key: "payments", label: "Pay or buy" },
-  { key: "logins", label: "Sign in or type passwords", note: "Never" },
+/** What a task on a page may do, in Settings › AI › Tasks on pages (2026-12-08: moved out of the
+ * chat). Every task starts with these and Lens Core never lets a task do more (gating.rs `within`).
+ * `sub` is the line under the label, by state. */
+export const CAP_ROWS: { key: keyof Capabilities | "logins"; label: string; note?: string; sub: [on: string, off: string] }[] = [
+  { key: "readPage", label: "Read this page", sub: ["Lens reads the page a task is on", "Off: tasks can't read pages"] },
+  { key: "search", label: "Search the web", sub: ["Lens searches when a task needs it", "Off: tasks don't search"] },
+  { key: "fillForms", label: "Fill in forms", sub: ["Names, dates, party size and the like", "Off: you type everything"] },
+  { key: "submit", label: "Submit, book or send", note: "Ask first", sub: ["Each one waits for your OK on the task's card", "Off: Lens stops before anything is sent"] },
+  { key: "payments", label: "Pay or buy", sub: ["Each payment waits for your OK. Card numbers are never typed", "Hold to let tasks ask before paying"] },
+  { key: "logins", label: "Sign in or type passwords", note: "Never", sub: ["", "Passwords stay yours. You sign in yourself"] },
 ];
 
-function PaymentsRow({ on, onChange }: { on: boolean; onChange(v: boolean): void }) {
-  // Turning payments on needs a hold; turning them off is instant.
-  const hold = useHold(() => onChange(true), !on);
-  return (
-    <div className="lb-can-row lb-can-pay">
-      <span className={`lb-can-box${on ? " is-on" : ""}`} aria-hidden>{on ? <Check size={11} /> : null}</span>
-      <span>Pay or buy</span>
-      {on ? (
-        <button type="button" data-weight="light" className="lb-chip lb-push" onClick={() => onChange(false)}>Ask first · turn off <Key k="⏎" /></button>
-      ) : (
-        <button type="button" data-weight="medium" className="lb-chip lb-push lb-hold" {...hold.handlers} aria-label="Hold to let this task ask before paying">
-          <span className="lb-hold-fill" style={{ transform: `scaleX(${hold.progress})` }} aria-hidden />
-          <span className="lb-hold-label lb-never">Blocked</span>
-          <Key k="hold" />
-        </button>
-      )}
-    </div>
+/** The payments row's control: off needs a hold to turn on; on turns off at once. */
+function PaymentsControl({ on, disabled, onChange }: { on: boolean; disabled: boolean; onChange(v: boolean): void }) {
+  const hold = useHold(() => onChange(true), !on && !disabled);
+  return on ? (
+    <span className="lb-taskcaps-ctl">
+      <span className="lb-mono lb-dim lb-taskcaps-note">Ask first</span>
+      <button type="button" data-weight="medium" role="switch" aria-checked aria-label="Pay or buy: Ask first. Turn off" disabled={disabled} className="lb-switch is-on" onClick={() => onChange(false)}>
+        <span />
+      </button>
+    </span>
+  ) : (
+    <span className="lb-taskcaps-ctl">
+      <span className="lb-mono lb-never lb-taskcaps-note">Blocked</span>
+      <button type="button" data-weight="medium" className="lb-btn lb-btn-sm lb-hold lb-taskcaps-hold" disabled={disabled} {...hold.handlers} aria-label="Hold to let tasks ask before paying">
+        <span className="lb-hold-fill" style={{ transform: `scaleX(${hold.progress})` }} aria-hidden />
+        <span className="lb-hold-label">Hold to allow</span>
+      </button>
+    </span>
   );
 }
 
-/** One line for what a task may do: "read, search, fill forms · asks before submitting". Pure. */
-export function taskCanBrief(caps: Capabilities): string {
-  const allowed = [caps.readPage && "read", caps.search && "search", caps.fillForms && "fill forms"].filter(Boolean).join(", ") || "nothing yet";
-  return `${allowed}${caps.submit ? " · asks before submitting" : " · never submits"}${caps.payments ? " · asks before paying" : ""}`;
-}
-
-/** The per-task "This task can" list. Closed until you open it (2026-12-08: it never opens by
- * itself). `quiet` (plain chat, no task running): only a small shield shows. Toggles only make the
- * agent stricter, except payments, which can be switched to "Ask first" with a hold (card numbers
- * are never typed either way). Every button is type="button", so Enter in the chat box sends. */
-export function TaskCan({ caps, onChange, open: openInit = false, quiet = false }: { caps: Capabilities; onChange(c: Capabilities): void; open?: boolean; quiet?: boolean }) {
-  const [open, setOpen] = useState(openInit);
-  const box = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: PointerEvent) => {
-      if (box.current && !box.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("pointerdown", away);
-    return () => document.removeEventListener("pointerdown", away);
-  }, [open]);
+/** Settings › AI › Tasks on pages: one row per gate, label and line on the left, its control on
+ * the right (the same rows as "AI only if you want it"). */
+export function TaskCapsCard({ caps, onChange, disabled = false }: { caps: Capabilities; onChange(c: Capabilities): void; disabled?: boolean }) {
   return (
-    <section ref={box} className={`lb-can${quiet ? " is-quiet" : ""}`} aria-label="This task can" onKeyDown={(e) => { if (e.key === "Escape" && open) { e.stopPropagation(); setOpen(false); } }}>
-      {quiet ? (
-        <button type="button" data-weight="medium" className="lb-icon-btn lb-can-shield" aria-label="What a task can do" aria-expanded={open} onClick={() => setOpen(!open)}>
-          <ShieldCheck size={16} />
-        </button>
-      ) : (
-        <button type="button" data-weight="light" className="lb-can-sum" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-          <span className="lb-can-title">This task can</span>
-          <span className="lb-dim lb-can-brief">{taskCanBrief(caps)}</span>
-        </button>
-      )}
-      {open ? (
-        <div className="lb-can-rows">
-          {quiet ? <span className="lb-can-head">What a task on a page can do</span> : null}
-          {CAP_ROWS.map((r) => {
-            if (r.key === "payments") return <PaymentsRow key={r.key} on={caps.payments} onChange={(v) => onChange({ ...caps, payments: v })} />;
-            const fixed = r.key === "logins";
-            const on = fixed ? false : !!caps[r.key as keyof Capabilities];
-            return (
-              <label key={r.key} className={`lb-can-row${fixed ? " is-fixed" : ""}`}>
-                <input type="checkbox" checked={on} disabled={fixed} onChange={(e) => !fixed && onChange({ ...caps, [r.key]: e.target.checked })} />
-                <span className="lb-can-box" aria-hidden>{on ? <Check size={11} /> : null}</span>
-                <span>{r.label}</span>
-                {r.note ? <span className={`lb-mono lb-push ${fixed ? "lb-never" : "lb-dim"}`}>{r.note}</span> : null}
-              </label>
-            );
-          })}
-        </div>
-      ) : null}
+    <section className={`lb-card lb-toggles lb-taskcaps${disabled ? " is-off" : ""}`} aria-label="Tasks on pages">
+      {CAP_ROWS.map((r) => {
+        const fixed = r.key === "logins";
+        const on = fixed ? false : !!caps[r.key as keyof Capabilities];
+        return (
+          <div key={r.key} className="lb-toggle-row" data-cap={r.key}>
+            <span className="lb-toggle-text">
+              <span>{r.label}</span>
+              <span className="lb-dim">{on ? r.sub[0] : r.sub[1]}</span>
+            </span>
+            {fixed ? (
+              <span className="lb-mono lb-never lb-taskcaps-note">{r.note}</span>
+            ) : r.key === "payments" ? (
+              <PaymentsControl on={on} disabled={disabled} onChange={(v) => onChange({ ...caps, payments: v })} />
+            ) : (
+              <span className="lb-taskcaps-ctl">
+                {r.note && on ? <span className="lb-mono lb-dim lb-taskcaps-note">{r.note}</span> : null}
+                <button type="button" data-weight="medium" role="switch" aria-checked={on} aria-label={r.label} disabled={disabled} className={`lb-switch${on ? " is-on" : ""}`} onClick={() => onChange({ ...caps, [r.key]: !on })}>
+                  <span />
+                </button>
+              </span>
+            )}
+          </div>
+        );
+      })}
     </section>
   );
 }

@@ -1191,7 +1191,9 @@ pub async fn browser_agent_act(app: AppHandle, req: ActRequest) -> Result<ActRes
         if !rt().state.settings.ai.enabled {
             return Err("AI is turned off in Lens Browser.".into());
         }
-        let caps = req.caps.unwrap_or_default();
+        // Settings › AI › Tasks on pages is the ceiling: a request can be stricter, never looser.
+        let limit = rt().state.settings.ai.task_caps.clone();
+        let caps = req.caps.unwrap_or_else(|| limit.clone()).within(&limit);
         let (tab_id, view) = host::view_for(req.tab.as_deref())?;
         // While the agent works on a tab, that tab's permission requests are denied unasked.
         crate::browser::permissions::note_agent_step(&tab_id, host::now());

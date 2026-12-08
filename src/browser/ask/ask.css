@@ -130,15 +130,4 @@
   .lb-reply-act, .lb-reply-do { transition: none; }
 }
 
-/* "This task can" in the chat box: a quiet shield until a task runs. Its switches are checkboxes
-   inside the box's form, so they keep their own look (the box styles its own text field only). */
-.lb-compose .lb-can-row input { all: revert; position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; margin: 0; }
-.lb-can.is-quiet { padding: 0; border: 0; background: none; }
-.lb-can-rows .lb-can-row { justify-content: flex-start; }
-.lb-can-head { padding: 2px 8px 6px; font-size: 12px; font-weight: 600; color: var(--lens-fg-secondary); }
-/* Outside the chat tab's box (the side panel), the switches open above the box the same way. */
 .lb-compose { position: relative; }
-.lb-compose .lb-can-rows {
-  position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 5; display: flex; flex-direction: column; gap: 2px; width: min(340px, 100%); padding: 8px;
-  border-radius: 14px; border: 1px solid var(--lens-border); background: var(--lens-bg-elevated); box-shadow: 0 12px 32px -16px rgb(0 0 0 / 0.6);
-}

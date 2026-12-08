@@ -28,7 +28,7 @@ export const PANES: Pane[] = [
   { id: "languages", label: "Languages", words: "language learn learning translate translation foreign words vocabulary study spanish french german italian portuguese japanese korean chinese anki" },
   { id: "pages", label: "Lens on pages", words: "right-click menu magic snip hold buttons" },
   { id: "extras", label: "Extras", words: "extensions add-ons plugins ad blocker ublock picture in picture pip pop out mini player sponsorblock dislikes speed dark reader cookie banners bitwarden" },
-  { id: "ai", label: "AI", words: "ai lens model summaries transcripts ask address bar agent new tabs claude chatgpt gemini local your own ai turn off" },
+  { id: "ai", label: "AI", words: "ai lens model summaries transcripts ask address bar agent new tabs claude chatgpt gemini local your own ai turn off tasks task can permissions submit book send pay buy payments passwords sign in ask first blocked" },
   { id: "system", label: "System", words: "default browser windows language spelling autocorrect typing" },
   { id: "reset", label: "Reset", words: "reset restore defaults" },
   { id: "about", label: "About", words: "version about update engine" },

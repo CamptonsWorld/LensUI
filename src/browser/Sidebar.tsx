@@ -23,6 +23,7 @@ import { CreateFlyout } from "./CreateFlyout";
 import type { CreateKind, Doc, TalkId } from "./workspace";
 import { domOrder, pickHow } from "./tabSelect";
 import { volumeMark } from "./tabTools";
+import { ICON } from "./chatIcons";
 
 export interface ChatRef {
   id: string;
@@ -735,7 +736,7 @@ export function Sidebar(props: Props) {
               <div className="lb-hchats" aria-label="Chats with Lens">
                 <div className="lb-hlabel">
                   <span>Chats</span>
-                  <button data-weight="medium" className="lb-icon-btn sm lb-push" aria-label="New chat with Lens" onClick={props.onNewChat}><SquarePen size={13} /></button>
+                  <button data-weight="medium" className="lb-icon-btn sm lb-push" aria-label="New chat with Lens" onClick={props.onNewChat}><SquarePen size={ICON.sm} /></button>
                 </div>
                 {props.chats.length ? (
                   props.chats.slice(0, 8).map((c) => (

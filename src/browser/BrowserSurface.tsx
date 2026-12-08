@@ -2269,6 +2269,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           <div key={id} className={`lb-chat-slot${front ? "" : " is-away"}`} aria-hidden={front ? undefined : true}>
             <AgentPanel
               seed={initial && id === seedId ? initial.agent : stored ? { items: stored.items } : undefined}
+              taskCaps={ai.taskCaps}
               quick={id === chatView ? quick : null}
               onAwaiting={(n) => setAwaitingBy((m) => (m[id] === n ? m : { ...m, [id]: n }))}
               now={initial?.now}
