@@ -43,6 +43,22 @@ afternoon). The plan is [release-0.7.md](release-0.7.md); read it first.
       a Fable review of the whole project, fix the quick wins, and a one-page launch summary
       (`docs/plans/launch-summary-0.7.md` + project files `release-0.7/`).
 
+## Update 2026-12-08
+
+- Campton asked to compile the downloader release now and to end with a Fable wave over
+  everything. The version number (0.6 vs 0.7) is being asked; the plan says 0.7.0.
+- **Gate:** thread "Find why Lens crashed a friend's PC" (Launch-Lens-UI.bat shut down a friend's
+  PC). Its fixes, safety standards and Fable wave merge first. Release notes must point downloaders
+  to the installer `.exe` only, never the `.bat` launchers.
+- Done on PR 124 since: main merged in; CHANGELOG has Music (#60), Lens Chat (#125), Lens ID (#82),
+  Chrome keys (#131), stray title bars (#133); ROADMAP says 0.7 now, then 0.8/0.9/1.0; README says
+  signing comes in 0.8; claims.md "no memory" proof rewritten.
+- Still to check in claims.md: setup's password import, "Start Lens?" and the desktop tour write
+  nothing before Finish; Lens Mobile agents and browser skills go through the ask-first gate.
+- Bump, ready to run (swap the number if Campton picks another):
+  `sed -i 's/"version": "0.5.1"/"version": "0.7.0"/' package.json src-tauri/tauri.conf.json && sed -i '0,/^version = "0.5.1"/s//version = "0.7.0"/' src-tauri/Cargo.toml && (cd src-tauri && cargo update -p lens-ui --offline)`,
+  then move `## [Unreleased]` to `## [0.7.0] - <date>` with a fresh empty Unreleased above it.
+
 ## Things that bite
 
 - `src/guide/indexData.ts` conflicts on most merges: take main's, run `node tools/guide/build-index.mjs`.
