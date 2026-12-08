@@ -220,3 +220,4 @@
 .lb-cp-foot-keys { display: flex; gap: 8px; }
 @media (max-width: 760px) { .lb-cp-paths, .lb-cp-tour { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .lb-cp-move, .lb-cp-navrow { transition: none; } .lb-cp-menu { animation: none; } }
+.lb-cp-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; }

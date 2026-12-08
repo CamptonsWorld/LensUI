@@ -593,6 +593,7 @@ pub(crate) fn tick(
         // No classic frame, ever: the window library puts the caption bits back when it
         // re-applies its flags, and on a scaled display Windows then draws an empty title bar.
         crate::app::place::drop_frame(&win);
+        crate::app::place::guard_caption(&win);
         let Ok(Some(mon)) = win.fast_current_monitor() else { continue };
         let Ok(wp) = win.fast_outer_position() else { continue };
         let (mp, ms, scale) = (mon.position(), mon.size(), mon.scale_factor());
