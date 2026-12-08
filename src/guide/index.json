@@ -2440,767 +2440,6 @@
    "source": "src/components/AiCard.tsx"
   },
   {
-   "id": "card.ai.commandcard",
-   "kind": "card",
-   "title": "Lens Command",
-   "text": "One box for asking, doing, your Shelf and clipboard history. Opens with. Lens Command · Shortcut · Opens in · Offer as context when it opens · Look · Keep the conversation when it closes · Show the Shelf beside it · Lens Mini. Command",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Lens Command"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "CommandCard",
-    "label": "Lens Command",
-    "section": "command"
-   },
-   "source": "src/components/CommandCard.tsx"
-  },
-  {
-   "id": "setting.ai.commandcard.shortcut",
-   "kind": "setting",
-   "title": "Shortcut",
-   "text": "Use Ctrl, Alt, Shift or Win with a key, e.g. Ctrl+Alt+Space.",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Lens Command",
-    "Shortcut"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "CommandCard",
-    "label": "Shortcut",
-    "section": "command"
-   },
-   "source": "src/components/CommandCard.tsx"
-  },
-  {
-   "id": "setting.ai.commandcard.opens-in",
-   "kind": "setting",
-   "title": "Opens in",
-   "text": "Shown as chips you can remove. Nothing is sent until you press Enter.",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Lens Command",
-    "Opens in"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "CommandCard",
-    "label": "Opens in",
-    "section": "command"
-   },
-   "source": "src/components/CommandCard.tsx"
-  },
-  {
-   "id": "setting.ai.commandcard.offer-as-context-when-it-opens",
-   "kind": "setting",
-   "title": "Offer as context when it opens",
-   "text": "Shown as chips you can remove. Nothing is sent until you press Enter.",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Lens Command",
-    "Offer as context when it opens"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "CommandCard",
-    "label": "Offer as context when it opens",
-    "section": "command"
-   },
-   "source": "src/components/CommandCard.tsx"
-  },
-  {
-   "id": "setting.ai.commandcard.look",
-   "kind": "setting",
-   "title": "Look",
-   "text": "",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Lens Command",
-    "Look"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "CommandCard",
-    "label": "Look",
-    "section": "command"
-   },
-   "source": "src/components/CommandCard.tsx"
-  },
-  {
-   "id": "setting.ai.commandcard.keep-the-conversation-when-it-closes",
-   "kind": "setting",
-   "title": "Keep the conversation when it closes",
-   "text": "In memory only; gone when Lens restarts.",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Lens Command",
-    "Keep the conversation when it closes"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "CommandCard",
-    "label": "Keep the conversation when it closes",
-    "section": "command"
-   },
-   "source": "src/components/CommandCard.tsx"
-  },
-  {
-   "id": "setting.ai.commandcard.show-the-shelf-beside-it",
-   "kind": "setting",
-   "title": "Show the Shelf beside it",
-   "text": "Ctrl+B toggles it any time.",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Lens Command",
-    "Show the Shelf beside it"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "CommandCard",
-    "label": "Show the Shelf beside it",
-    "section": "command"
-   },
-   "source": "src/components/CommandCard.tsx"
-  },
-  {
-   "id": "setting.ai.commandcard.lens-mini",
-   "kind": "setting",
-   "title": "Lens Mini",
-   "text": "A quick tap of opens Mini next to your pointer; tap again or press Expand for the full view.",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Lens Command",
-    "Lens Mini"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "CommandCard",
-    "label": "Lens Mini",
-    "section": "command"
-   },
-   "source": "src/components/CommandCard.tsx"
-  },
-  {
-   "id": "setting.ai.commandcard.edge-shelf",
-   "kind": "setting",
-   "title": "Edge Shelf",
-   "text": "A thin tab on the edge of the screen. Hover or drag something over it to keep it on your Shelf. Hidden during games and fullscreen video.",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Lens Command",
-    "Edge Shelf"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "CommandCard",
-    "label": "Edge Shelf",
-    "section": "command"
-   },
-   "source": "src/components/CommandCard.tsx"
-  },
-  {
-   "id": "setting.ai.commandcard.selection-bar",
-   "kind": "setting",
-   "title": "Selection bar",
-   "text": "The selection bubble is now the Magic selection bar: Cut, Copy, Paste, Magic Search and your actions after you select text. Turn it on in Lens Magic › Selection bar.",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Lens Command",
-    "Selection bar"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "CommandCard",
-    "label": "Selection bar",
-    "section": "command"
-   },
-   "source": "src/components/CommandCard.tsx"
-  },
-  {
-   "id": "setting.ai.commandcard.read-the-selection-when-i-open-mini",
-   "kind": "setting",
-   "title": "Read the selection when I open Mini",
-   "text": "Also powers the “Add selection to Shelf” shortcut.",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Lens Command",
-    "Read the selection when I open Mini"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "CommandCard",
-    "label": "Read the selection when I open Mini",
-    "section": "command"
-   },
-   "source": "src/components/CommandCard.tsx"
-  },
-  {
-   "id": "setting.ai.commandcard.which-ai-each-command-uses",
-   "kind": "setting",
-   "title": "Which AI each command uses",
-   "text": "Local runs on this PC. Claude sends the text you see in the chips to Anthropic.",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Lens Command",
-    "Which AI each command uses"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "CommandCard",
-    "label": "Which AI each command uses",
-    "section": "command"
-   },
-   "source": "src/components/CommandCard.tsx"
-  },
-  {
-   "id": "card.ai.clipboardcard",
-   "kind": "card",
-   "title": "Clipboard history",
-   "text": "Keeps what you copy so you can paste it again from Lens Command. Stored encrypted on this PC only; never synced. Clipboard history · Keep clips for · At most · Record images and files · Paste as plain text by default · Never record from · Clear. Clipboard",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Clipboard history"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "ClipboardCard",
-    "label": "Clipboard history",
-    "section": "clipboard"
-   },
-   "source": "src/components/ClipboardCard.tsx"
-  },
-  {
-   "id": "setting.ai.clipboardcard.keep-clips-for",
-   "kind": "setting",
-   "title": "Keep clips for",
-   "text": "",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Clipboard history",
-    "Keep clips for"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "ClipboardCard",
-    "label": "Keep clips for",
-    "section": "clipboard"
-   },
-   "source": "src/components/ClipboardCard.tsx"
-  },
-  {
-   "id": "setting.ai.clipboardcard.at-most",
-   "kind": "setting",
-   "title": "At most",
-   "text": "Images are kept as small previews; files as their paths.",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Clipboard history",
-    "At most"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "ClipboardCard",
-    "label": "At most",
-    "section": "clipboard"
-   },
-   "source": "src/components/ClipboardCard.tsx"
-  },
-  {
-   "id": "setting.ai.clipboardcard.record-images-and-files",
-   "kind": "setting",
-   "title": "Record images and files",
-   "text": "Images are kept as small previews; files as their paths.",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Clipboard history",
-    "Record images and files"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "ClipboardCard",
-    "label": "Record images and files",
-    "section": "clipboard"
-   },
-   "source": "src/components/ClipboardCard.tsx"
-  },
-  {
-   "id": "setting.ai.clipboardcard.paste-as-plain-text-by-default",
-   "kind": "setting",
-   "title": "Paste as plain text by default",
-   "text": "Shift+Enter always pastes plain text.",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Clipboard history",
-    "Paste as plain text by default"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "ClipboardCard",
-    "label": "Paste as plain text by default",
-    "section": "clipboard"
-   },
-   "source": "src/components/ClipboardCard.tsx"
-  },
-  {
-   "id": "setting.ai.clipboardcard.never-record-from",
-   "kind": "setting",
-   "title": "Never record from",
-   "text": "Apps are matched by their program file name.",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Clipboard history",
-    "Never record from"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "ClipboardCard",
-    "label": "Never record from",
-    "section": "clipboard"
-   },
-   "source": "src/components/ClipboardCard.tsx"
-  },
-  {
-   "id": "setting.ai.clipboardcard.clear",
-   "kind": "setting",
-   "title": "Clear",
-   "text": "",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Clipboard history",
-    "Clear"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "ClipboardCard",
-    "label": "Clear",
-    "section": "clipboard"
-   },
-   "source": "src/components/ClipboardCard.tsx"
-  },
-  {
-   "id": "card.ai.connectionscard",
-   "kind": "card",
-   "title": "Connections",
-   "text": "Bring pages, files and videos into Lens from your browser, File Explorer and scripts, and give Claude access to Lens. Everything stays on this PC until you confirm a request in Lens. Connections · Browser extension · lens:// links · File Explorer right-click · Lens will write · Connect to Claude. Connections",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Connections"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "ConnectionsCard",
-    "label": "Connections",
-    "section": "connections"
-   },
-   "source": "src/bridge/ConnectionsCard.tsx"
-  },
-  {
-   "id": "setting.ai.connectionscard.browser-extension",
-   "kind": "setting",
-   "title": "Browser extension",
-   "text": "Connect your browser for a Lens right-click menu and side panel.",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Connections",
-    "Browser extension"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "ConnectionsCard",
-    "label": "Browser extension",
-    "section": "connections"
-   },
-   "source": "src/bridge/ConnectionsCard.tsx"
-  },
-  {
-   "id": "setting.ai.connectionscard.lens-links",
-   "kind": "setting",
-   "title": "lens:// links",
-   "text": "Lets the bookmarklet and scripts open Lens.",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Connections",
-    "lens:// links"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "ConnectionsCard",
-    "label": "lens:// links",
-    "section": "connections"
-   },
-   "source": "src/bridge/ConnectionsCard.tsx"
-  },
-  {
-   "id": "setting.ai.connectionscard.file-explorer-right-click",
-   "kind": "setting",
-   "title": "File Explorer right-click",
-   "text": "",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Connections",
-    "File Explorer right-click"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "ConnectionsCard",
-    "label": "File Explorer right-click",
-    "section": "connections"
-   },
-   "source": "src/bridge/ConnectionsCard.tsx"
-  },
-  {
-   "id": "setting.ai.connectionscard.lens-will-write",
-   "kind": "setting",
-   "title": "Lens will write",
-   "text": "",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Connections",
-    "Lens will write"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "ConnectionsCard",
-    "label": "Lens will write",
-    "section": "connections"
-   },
-   "source": "src/bridge/ConnectionsCard.tsx"
-  },
-  {
-   "id": "setting.ai.connectionscard.connect-to-claude",
-   "kind": "setting",
-   "title": "Connect to Claude",
-   "text": "The quickest way is Connect Claude at the top of this page. Here you can review the exact change to Claude Desktop's config first (a backup is kept), or copy the Claude Code command.",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Connections",
-    "Connect to Claude"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "ConnectionsCard",
-    "label": "Connect to Claude",
-    "section": "connections"
-   },
-   "source": "src/bridge/ConnectionsCard.tsx"
-  },
-  {
-   "id": "card.ai.transcriptioncard",
-   "kind": "card",
-   "title": "Transcription",
-   "text": "Turns audio and video into text on this PC with whisper.cpp. Nothing is uploaded. Transcription · Your tools · Save next to the original file · Download videos with yt-dlp · Live captions (experimental) · Transcribe a file. Transcription",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Transcription"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "TranscriptionCard",
-    "label": "Transcription",
-    "section": "transcription"
-   },
-   "source": "src/media/TranscriptionCard.tsx"
-  },
-  {
-   "id": "setting.ai.transcriptioncard.your-tools",
-   "kind": "setting",
-   "title": "Your tools",
-   "text": "",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Transcription",
-    "Your tools"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "TranscriptionCard",
-    "label": "Your tools",
-    "section": "transcription"
-   },
-   "source": "src/media/TranscriptionCard.tsx"
-  },
-  {
-   "id": "setting.ai.transcriptioncard.save-next-to-the-original-file",
-   "kind": "setting",
-   "title": "Save next to the original file",
-   "text": "Otherwise transcripts go to .",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Transcription",
-    "Save next to the original file"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "TranscriptionCard",
-    "label": "Save next to the original file",
-    "section": "transcription"
-   },
-   "source": "src/media/TranscriptionCard.tsx"
-  },
-  {
-   "id": "setting.ai.transcriptioncard.download-videos-with-yt-dlp",
-   "kind": "setting",
-   "title": "Download videos with yt-dlp",
-   "text": "Lets Lens Browser download videos and transcribe web links. Needs yt-dlp installed. Many sites' terms don't allow downloading, so use it only where you're allowed. Lens never saves protected (DRM) video.",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Transcription",
-    "Download videos with yt-dlp"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "TranscriptionCard",
-    "label": "Download videos with yt-dlp",
-    "section": "transcription"
-   },
-   "source": "src/media/TranscriptionCard.tsx"
-  },
-  {
-   "id": "setting.ai.transcriptioncard.live-captions-experimental",
-   "kind": "setting",
-   "title": "Live captions (experimental)",
-   "text": "Captions for whatever your PC is playing. Not finished yet.",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Transcription",
-    "Live captions (experimental)"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "TranscriptionCard",
-    "label": "Live captions (experimental)",
-    "section": "transcription"
-   },
-   "source": "src/media/TranscriptionCard.tsx"
-  },
-  {
-   "id": "setting.ai.transcriptioncard.transcribe-a-file",
-   "kind": "setting",
-   "title": "Transcribe a file",
-   "text": "",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Transcription",
-    "Transcribe a file"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "TranscriptionCard",
-    "label": "Transcribe a file",
-    "section": "transcription"
-   },
-   "source": "src/media/TranscriptionCard.tsx"
-  },
-  {
-   "id": "card.ai.mcpcard",
-   "kind": "card",
-   "title": "AI Apps (MCP)",
-   "text": "Lets AI apps such as Claude Desktop see your open windows and change volume, brightness, night light, theme, tiling and workspaces. Plain-language requests always wait for your approval here. AI apps can't run commands, open files, or close apps through Lens. AI Apps (MCP) · Allow AI apps to connect · Ask me before every change · Waiting for you · Connect Claude Desktop · Recent activity. Mcp. let AI apps (Claude Desktop and other MCP clients) control Lens. Off by default. Requests that need approval show here with Approve / Decline",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "AI apps (MCP)",
-    "AI Apps (MCP)"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "McpCard",
-    "label": "AI Apps (MCP)",
-    "section": "mcp"
-   },
-   "source": "src/components/McpCard.tsx"
-  },
-  {
-   "id": "setting.ai.mcpcard.allow-ai-apps-to-connect",
-   "kind": "setting",
-   "title": "Allow AI apps to connect",
-   "text": "",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "AI apps (MCP)",
-    "AI Apps (MCP)",
-    "Allow AI apps to connect"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "McpCard",
-    "label": "Allow AI apps to connect",
-    "section": "mcp"
-   },
-   "source": "src/components/McpCard.tsx"
-  },
-  {
-   "id": "setting.ai.mcpcard.ask-me-before-every-change",
-   "kind": "setting",
-   "title": "Ask me before every change",
-   "text": "Volume, brightness, theme and tiling requests also wait for approval.",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "AI apps (MCP)",
-    "AI Apps (MCP)",
-    "Ask me before every change"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "McpCard",
-    "label": "Ask me before every change",
-    "section": "mcp"
-   },
-   "source": "src/components/McpCard.tsx"
-  },
-  {
-   "id": "setting.ai.mcpcard.waiting-for-you",
-   "kind": "setting",
-   "title": "Waiting for you",
-   "text": "",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "AI apps (MCP)",
-    "AI Apps (MCP)",
-    "Waiting for you"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "McpCard",
-    "label": "Waiting for you",
-    "section": "mcp"
-   },
-   "source": "src/components/McpCard.tsx"
-  },
-  {
-   "id": "setting.ai.mcpcard.connect-claude-desktop",
-   "kind": "setting",
-   "title": "Connect Claude Desktop",
-   "text": "Add this to claude_desktop_config.json (Claude Desktop › Settings › Developer › Edit Config), then restart Claude Desktop.",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "AI apps (MCP)",
-    "AI Apps (MCP)",
-    "Connect Claude Desktop"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "McpCard",
-    "label": "Connect Claude Desktop",
-    "section": "mcp"
-   },
-   "source": "src/components/McpCard.tsx"
-  },
-  {
-   "id": "setting.ai.mcpcard.recent-activity",
-   "kind": "setting",
-   "title": "Recent activity",
-   "text": "",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "AI apps (MCP)",
-    "AI Apps (MCP)",
-    "Recent activity"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "McpCard",
-    "label": "Recent activity",
-    "section": "mcp"
-   },
-   "source": "src/components/McpCard.tsx"
-  },
-  {
-   "id": "card.ai.presencecard",
-   "kind": "card",
-   "title": "Presence",
-   "text": "Presence",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Lens at work",
-    "Presence"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "PresenceCard",
-    "label": "Presence",
-    "section": "presence"
-   },
-   "source": "src/presence/PresenceCard.tsx"
-  },
-  {
    "id": "card.ai.voicecard",
    "kind": "card",
    "title": "Always listening",
@@ -3639,6 +2878,245 @@
     "section": "voice"
    },
    "source": "src/components/VoiceCard.tsx"
+  },
+  {
+   "id": "card.ai.commandcard",
+   "kind": "card",
+   "title": "Lens Command",
+   "text": "One box for asking, doing, your Shelf and clipboard history. Opens with. Lens Command · Shortcut · Opens in · Offer as context when it opens · Look · Keep the conversation when it closes · Show the Shelf beside it · Lens Mini. Command",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Lens Command"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "CommandCard",
+    "label": "Lens Command",
+    "section": "command"
+   },
+   "source": "src/components/CommandCard.tsx"
+  },
+  {
+   "id": "setting.ai.commandcard.shortcut",
+   "kind": "setting",
+   "title": "Shortcut",
+   "text": "Use Ctrl, Alt, Shift or Win with a key, e.g. Ctrl+Alt+Space.",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Lens Command",
+    "Shortcut"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "CommandCard",
+    "label": "Shortcut",
+    "section": "command"
+   },
+   "source": "src/components/CommandCard.tsx"
+  },
+  {
+   "id": "setting.ai.commandcard.opens-in",
+   "kind": "setting",
+   "title": "Opens in",
+   "text": "Shown as chips you can remove. Nothing is sent until you press Enter.",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Lens Command",
+    "Opens in"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "CommandCard",
+    "label": "Opens in",
+    "section": "command"
+   },
+   "source": "src/components/CommandCard.tsx"
+  },
+  {
+   "id": "setting.ai.commandcard.offer-as-context-when-it-opens",
+   "kind": "setting",
+   "title": "Offer as context when it opens",
+   "text": "Shown as chips you can remove. Nothing is sent until you press Enter.",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Lens Command",
+    "Offer as context when it opens"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "CommandCard",
+    "label": "Offer as context when it opens",
+    "section": "command"
+   },
+   "source": "src/components/CommandCard.tsx"
+  },
+  {
+   "id": "setting.ai.commandcard.look",
+   "kind": "setting",
+   "title": "Look",
+   "text": "",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Lens Command",
+    "Look"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "CommandCard",
+    "label": "Look",
+    "section": "command"
+   },
+   "source": "src/components/CommandCard.tsx"
+  },
+  {
+   "id": "setting.ai.commandcard.keep-the-conversation-when-it-closes",
+   "kind": "setting",
+   "title": "Keep the conversation when it closes",
+   "text": "In memory only; gone when Lens restarts.",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Lens Command",
+    "Keep the conversation when it closes"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "CommandCard",
+    "label": "Keep the conversation when it closes",
+    "section": "command"
+   },
+   "source": "src/components/CommandCard.tsx"
+  },
+  {
+   "id": "setting.ai.commandcard.show-the-shelf-beside-it",
+   "kind": "setting",
+   "title": "Show the Shelf beside it",
+   "text": "Ctrl+B toggles it any time.",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Lens Command",
+    "Show the Shelf beside it"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "CommandCard",
+    "label": "Show the Shelf beside it",
+    "section": "command"
+   },
+   "source": "src/components/CommandCard.tsx"
+  },
+  {
+   "id": "setting.ai.commandcard.lens-mini",
+   "kind": "setting",
+   "title": "Lens Mini",
+   "text": "A quick tap of opens Mini next to your pointer; tap again or press Expand for the full view.",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Lens Command",
+    "Lens Mini"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "CommandCard",
+    "label": "Lens Mini",
+    "section": "command"
+   },
+   "source": "src/components/CommandCard.tsx"
+  },
+  {
+   "id": "setting.ai.commandcard.edge-shelf",
+   "kind": "setting",
+   "title": "Edge Shelf",
+   "text": "A thin tab on the edge of the screen. Hover or drag something over it to keep it on your Shelf. Hidden during games and fullscreen video.",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Lens Command",
+    "Edge Shelf"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "CommandCard",
+    "label": "Edge Shelf",
+    "section": "command"
+   },
+   "source": "src/components/CommandCard.tsx"
+  },
+  {
+   "id": "setting.ai.commandcard.selection-bar",
+   "kind": "setting",
+   "title": "Selection bar",
+   "text": "The selection bubble is now the Magic selection bar: Cut, Copy, Paste, Magic Search and your actions after you select text. Turn it on in Lens Magic › Selection bar.",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Lens Command",
+    "Selection bar"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "CommandCard",
+    "label": "Selection bar",
+    "section": "command"
+   },
+   "source": "src/components/CommandCard.tsx"
+  },
+  {
+   "id": "setting.ai.commandcard.read-the-selection-when-i-open-mini",
+   "kind": "setting",
+   "title": "Read the selection when I open Mini",
+   "text": "Also powers the “Add selection to Shelf” shortcut.",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Lens Command",
+    "Read the selection when I open Mini"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "CommandCard",
+    "label": "Read the selection when I open Mini",
+    "section": "command"
+   },
+   "source": "src/components/CommandCard.tsx"
+  },
+  {
+   "id": "setting.ai.commandcard.which-ai-each-command-uses",
+   "kind": "setting",
+   "title": "Which AI each command uses",
+   "text": "Local runs on this PC. Claude sends the text you see in the chips to Anthropic.",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Lens Command",
+    "Which AI each command uses"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "CommandCard",
+    "label": "Which AI each command uses",
+    "section": "command"
+   },
+   "source": "src/components/CommandCard.tsx"
   },
   {
    "id": "card.ai.magiccard",
@@ -4299,106 +3777,6 @@
    "source": "src/magic/selection/SelectionBarCard.tsx"
   },
   {
-   "id": "card.ai.contextmenucard",
-   "kind": "card",
-   "title": "Right-click menu",
-   "text": "One menu everywhere: your browser, Lens Browser, File Explorer, the Shelf, the Dock and Lens Mini. The first show right away; the rest sit under More. Anything sent to Claude asks first. Right-click menu · Learn from use · New action. Context menu",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Right-click menu"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "ContextMenuCard",
-    "label": "Right-click menu",
-    "section": "rightclick"
-   },
-   "source": "src/context/ContextMenuCard.tsx"
-  },
-  {
-   "id": "setting.ai.contextmenucard.learn-from-use",
-   "kind": "setting",
-   "title": "Learn from use",
-   "text": "Float the actions you use most to the top. Counts stay on this PC; turning this off forgets them.",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Right-click menu",
-    "Learn from use"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "ContextMenuCard",
-    "label": "Learn from use",
-    "section": "rightclick"
-   },
-   "source": "src/context/ContextMenuCard.tsx"
-  },
-  {
-   "id": "setting.ai.contextmenucard.new-action",
-   "kind": "setting",
-   "title": "New action",
-   "text": "",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Right-click menu",
-    "New action"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "ContextMenuCard",
-    "label": "New action",
-    "section": "rightclick"
-   },
-   "source": "src/context/ContextMenuCard.tsx"
-  },
-  {
-   "id": "card.ai.clippercard",
-   "kind": "card",
-   "title": "Clipper",
-   "text": "Turn a page or selection into a Markdown note with a template, and save it straight into a folder you choose, such as your Obsidian vault. \"Clip to notes\" in the browser uses the first template. Clipper · Folders Lens may save notes into. Clipper",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Context packs & clipper",
-    "Clipper"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "ClipperCard",
-    "label": "Clipper",
-    "section": "packs"
-   },
-   "source": "src/context/templates/ClipperCard.tsx"
-  },
-  {
-   "id": "setting.ai.clippercard.folders-lens-may-save-notes-into",
-   "kind": "setting",
-   "title": "Folders Lens may save notes into",
-   "text": "",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Context packs & clipper",
-    "Clipper",
-    "Folders Lens may save notes into"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "ClipperCard",
-    "label": "Folders Lens may save notes into",
-    "section": "packs"
-   },
-   "source": "src/context/templates/ClipperCard.tsx"
-  },
-  {
    "id": "card.ai.snipcard",
    "kind": "card",
    "title": "Before you save",
@@ -4902,6 +4280,145 @@
    "source": "src/components/SnipCard.tsx"
   },
   {
+   "id": "card.ai.clipboardcard",
+   "kind": "card",
+   "title": "Clipboard history",
+   "text": "Keeps what you copy so you can paste it again from Lens Command. Stored encrypted on this PC only; never synced. Clipboard history · Keep clips for · At most · Record images and files · Paste as plain text by default · Never record from · Clear. Clipboard",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Clipboard history"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "ClipboardCard",
+    "label": "Clipboard history",
+    "section": "clipboard"
+   },
+   "source": "src/components/ClipboardCard.tsx"
+  },
+  {
+   "id": "setting.ai.clipboardcard.keep-clips-for",
+   "kind": "setting",
+   "title": "Keep clips for",
+   "text": "",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Clipboard history",
+    "Keep clips for"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "ClipboardCard",
+    "label": "Keep clips for",
+    "section": "clipboard"
+   },
+   "source": "src/components/ClipboardCard.tsx"
+  },
+  {
+   "id": "setting.ai.clipboardcard.at-most",
+   "kind": "setting",
+   "title": "At most",
+   "text": "Images are kept as small previews; files as their paths.",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Clipboard history",
+    "At most"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "ClipboardCard",
+    "label": "At most",
+    "section": "clipboard"
+   },
+   "source": "src/components/ClipboardCard.tsx"
+  },
+  {
+   "id": "setting.ai.clipboardcard.record-images-and-files",
+   "kind": "setting",
+   "title": "Record images and files",
+   "text": "Images are kept as small previews; files as their paths.",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Clipboard history",
+    "Record images and files"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "ClipboardCard",
+    "label": "Record images and files",
+    "section": "clipboard"
+   },
+   "source": "src/components/ClipboardCard.tsx"
+  },
+  {
+   "id": "setting.ai.clipboardcard.paste-as-plain-text-by-default",
+   "kind": "setting",
+   "title": "Paste as plain text by default",
+   "text": "Shift+Enter always pastes plain text.",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Clipboard history",
+    "Paste as plain text by default"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "ClipboardCard",
+    "label": "Paste as plain text by default",
+    "section": "clipboard"
+   },
+   "source": "src/components/ClipboardCard.tsx"
+  },
+  {
+   "id": "setting.ai.clipboardcard.never-record-from",
+   "kind": "setting",
+   "title": "Never record from",
+   "text": "Apps are matched by their program file name.",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Clipboard history",
+    "Never record from"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "ClipboardCard",
+    "label": "Never record from",
+    "section": "clipboard"
+   },
+   "source": "src/components/ClipboardCard.tsx"
+  },
+  {
+   "id": "setting.ai.clipboardcard.clear",
+   "kind": "setting",
+   "title": "Clear",
+   "text": "",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Clipboard history",
+    "Clear"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "ClipboardCard",
+    "label": "Clear",
+    "section": "clipboard"
+   },
+   "source": "src/components/ClipboardCard.tsx"
+  },
+  {
    "id": "card.ai.browsercard",
    "kind": "card",
    "title": "Lens Browser",
@@ -5201,44 +4718,6 @@
    "source": "src/components/BrowserCard.tsx"
   },
   {
-   "id": "card.ai.permissionscard",
-   "kind": "card",
-   "title": "Permissions",
-   "text": "Permissions. Lens Magic › Permissions: what each AI app may do (\"This task can\"), the site trusts it was given (\"Approve similar actions\"), and what Lens never remembers",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Permissions"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "PermissionsCard",
-    "label": "Permissions",
-    "section": "permissions"
-   },
-   "source": "src/approval/PermissionsCard.tsx"
-  },
-  {
-   "id": "card.ai.agentsafetycard",
-   "kind": "card",
-   "title": "Agent safety",
-   "text": "Checks every step an AI agent takes, from Lens, voice or Claude, before it runs. It works on this PC and sends nothing anywhere. Agent safety. Agent safety",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Agent safety"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "AgentSafetyCard",
-    "label": "Agent safety",
-    "section": "safety"
-   },
-   "source": "src/agentsafe/AgentSafetyCard.tsx"
-  },
-  {
    "id": "card.ai.guidecard",
    "kind": "card",
    "title": "Guide",
@@ -5298,6 +4777,308 @@
    "source": "src/components/GuideCard.tsx"
   },
   {
+   "id": "card.ai.connectionscard",
+   "kind": "card",
+   "title": "Connections",
+   "text": "Bring pages, files and videos into Lens from your browser, File Explorer and scripts, and give Claude access to Lens. Everything stays on this PC until you confirm a request in Lens. Connections · Browser extension · lens:// links · File Explorer right-click · Lens will write · Connect to Claude. Connections",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Connections"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "ConnectionsCard",
+    "label": "Connections",
+    "section": "connections"
+   },
+   "source": "src/bridge/ConnectionsCard.tsx"
+  },
+  {
+   "id": "setting.ai.connectionscard.browser-extension",
+   "kind": "setting",
+   "title": "Browser extension",
+   "text": "Connect your browser for a Lens right-click menu and side panel.",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Connections",
+    "Browser extension"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "ConnectionsCard",
+    "label": "Browser extension",
+    "section": "connections"
+   },
+   "source": "src/bridge/ConnectionsCard.tsx"
+  },
+  {
+   "id": "setting.ai.connectionscard.lens-links",
+   "kind": "setting",
+   "title": "lens:// links",
+   "text": "Lets the bookmarklet and scripts open Lens.",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Connections",
+    "lens:// links"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "ConnectionsCard",
+    "label": "lens:// links",
+    "section": "connections"
+   },
+   "source": "src/bridge/ConnectionsCard.tsx"
+  },
+  {
+   "id": "setting.ai.connectionscard.file-explorer-right-click",
+   "kind": "setting",
+   "title": "File Explorer right-click",
+   "text": "",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Connections",
+    "File Explorer right-click"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "ConnectionsCard",
+    "label": "File Explorer right-click",
+    "section": "connections"
+   },
+   "source": "src/bridge/ConnectionsCard.tsx"
+  },
+  {
+   "id": "setting.ai.connectionscard.lens-will-write",
+   "kind": "setting",
+   "title": "Lens will write",
+   "text": "",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Connections",
+    "Lens will write"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "ConnectionsCard",
+    "label": "Lens will write",
+    "section": "connections"
+   },
+   "source": "src/bridge/ConnectionsCard.tsx"
+  },
+  {
+   "id": "setting.ai.connectionscard.connect-to-claude",
+   "kind": "setting",
+   "title": "Connect to Claude",
+   "text": "The quickest way is Connect Claude at the top of this page. Here you can review the exact change to Claude Desktop's config first (a backup is kept), or copy the Claude Code command.",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Connections",
+    "Connect to Claude"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "ConnectionsCard",
+    "label": "Connect to Claude",
+    "section": "connections"
+   },
+   "source": "src/bridge/ConnectionsCard.tsx"
+  },
+  {
+   "id": "card.ai.mcpcard",
+   "kind": "card",
+   "title": "AI Apps (MCP)",
+   "text": "Lets AI apps such as Claude Desktop see your open windows and change volume, brightness, night light, theme, tiling and workspaces. Plain-language requests always wait for your approval here. AI apps can't run commands, open files, or close apps through Lens. AI Apps (MCP) · Allow AI apps to connect · Ask me before every change · Waiting for you · Connect Claude Desktop · Recent activity. Mcp. let AI apps (Claude Desktop and other MCP clients) control Lens. Off by default. Requests that need approval show here with Approve / Decline",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "AI apps (MCP)",
+    "AI Apps (MCP)"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "McpCard",
+    "label": "AI Apps (MCP)",
+    "section": "mcp"
+   },
+   "source": "src/components/McpCard.tsx"
+  },
+  {
+   "id": "setting.ai.mcpcard.allow-ai-apps-to-connect",
+   "kind": "setting",
+   "title": "Allow AI apps to connect",
+   "text": "",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "AI apps (MCP)",
+    "AI Apps (MCP)",
+    "Allow AI apps to connect"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "McpCard",
+    "label": "Allow AI apps to connect",
+    "section": "mcp"
+   },
+   "source": "src/components/McpCard.tsx"
+  },
+  {
+   "id": "setting.ai.mcpcard.ask-me-before-every-change",
+   "kind": "setting",
+   "title": "Ask me before every change",
+   "text": "Volume, brightness, theme and tiling requests also wait for approval.",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "AI apps (MCP)",
+    "AI Apps (MCP)",
+    "Ask me before every change"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "McpCard",
+    "label": "Ask me before every change",
+    "section": "mcp"
+   },
+   "source": "src/components/McpCard.tsx"
+  },
+  {
+   "id": "setting.ai.mcpcard.waiting-for-you",
+   "kind": "setting",
+   "title": "Waiting for you",
+   "text": "",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "AI apps (MCP)",
+    "AI Apps (MCP)",
+    "Waiting for you"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "McpCard",
+    "label": "Waiting for you",
+    "section": "mcp"
+   },
+   "source": "src/components/McpCard.tsx"
+  },
+  {
+   "id": "setting.ai.mcpcard.connect-claude-desktop",
+   "kind": "setting",
+   "title": "Connect Claude Desktop",
+   "text": "Add this to claude_desktop_config.json (Claude Desktop › Settings › Developer › Edit Config), then restart Claude Desktop.",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "AI apps (MCP)",
+    "AI Apps (MCP)",
+    "Connect Claude Desktop"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "McpCard",
+    "label": "Connect Claude Desktop",
+    "section": "mcp"
+   },
+   "source": "src/components/McpCard.tsx"
+  },
+  {
+   "id": "setting.ai.mcpcard.recent-activity",
+   "kind": "setting",
+   "title": "Recent activity",
+   "text": "",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "AI apps (MCP)",
+    "AI Apps (MCP)",
+    "Recent activity"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "McpCard",
+    "label": "Recent activity",
+    "section": "mcp"
+   },
+   "source": "src/components/McpCard.tsx"
+  },
+  {
+   "id": "card.ai.permissionscard",
+   "kind": "card",
+   "title": "Permissions",
+   "text": "Permissions. Lens Magic › Permissions: what each AI app may do (\"This task can\"), the site trusts it was given (\"Approve similar actions\"), and what Lens never remembers",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Permissions"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "PermissionsCard",
+    "label": "Permissions",
+    "section": "permissions"
+   },
+   "source": "src/approval/PermissionsCard.tsx"
+  },
+  {
+   "id": "card.ai.agentsafetycard",
+   "kind": "card",
+   "title": "Agent safety",
+   "text": "Checks every step an AI agent takes, from Lens, voice or Claude, before it runs. It works on this PC and sends nothing anywhere. Agent safety. Agent safety",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Agent safety"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "AgentSafetyCard",
+    "label": "Agent safety",
+    "section": "safety"
+   },
+   "source": "src/agentsafe/AgentSafetyCard.tsx"
+  },
+  {
+   "id": "card.ai.presencecard",
+   "kind": "card",
+   "title": "Presence",
+   "text": "Presence",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Lens at work",
+    "Presence"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "PresenceCard",
+    "label": "Presence",
+    "section": "presence"
+   },
+   "source": "src/presence/PresenceCard.tsx"
+  },
+  {
    "id": "card.ai.agentspane",
    "kind": "card",
    "title": "Connected agents & MCP servers",
@@ -5337,6 +5118,225 @@
     "section": "agents"
    },
    "source": "src/components/AgentsPane.tsx"
+  },
+  {
+   "id": "card.ai.clippercard",
+   "kind": "card",
+   "title": "Clipper",
+   "text": "Turn a page or selection into a Markdown note with a template, and save it straight into a folder you choose, such as your Obsidian vault. \"Clip to notes\" in the browser uses the first template. Clipper · Folders Lens may save notes into. Clipper",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Context packs & clipper",
+    "Clipper"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "ClipperCard",
+    "label": "Clipper",
+    "section": "packs"
+   },
+   "source": "src/context/templates/ClipperCard.tsx"
+  },
+  {
+   "id": "setting.ai.clippercard.folders-lens-may-save-notes-into",
+   "kind": "setting",
+   "title": "Folders Lens may save notes into",
+   "text": "",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Context packs & clipper",
+    "Clipper",
+    "Folders Lens may save notes into"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "ClipperCard",
+    "label": "Folders Lens may save notes into",
+    "section": "packs"
+   },
+   "source": "src/context/templates/ClipperCard.tsx"
+  },
+  {
+   "id": "card.ai.contextmenucard",
+   "kind": "card",
+   "title": "Right-click menu",
+   "text": "One menu everywhere: your browser, Lens Browser, File Explorer, the Shelf, the Dock and Lens Mini. The first show right away; the rest sit under More. Anything sent to Claude asks first. Right-click menu · Learn from use · New action. Context menu",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Right-click menu"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "ContextMenuCard",
+    "label": "Right-click menu",
+    "section": "rightclick"
+   },
+   "source": "src/context/ContextMenuCard.tsx"
+  },
+  {
+   "id": "setting.ai.contextmenucard.learn-from-use",
+   "kind": "setting",
+   "title": "Learn from use",
+   "text": "Float the actions you use most to the top. Counts stay on this PC; turning this off forgets them.",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Right-click menu",
+    "Learn from use"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "ContextMenuCard",
+    "label": "Learn from use",
+    "section": "rightclick"
+   },
+   "source": "src/context/ContextMenuCard.tsx"
+  },
+  {
+   "id": "setting.ai.contextmenucard.new-action",
+   "kind": "setting",
+   "title": "New action",
+   "text": "",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Right-click menu",
+    "New action"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "ContextMenuCard",
+    "label": "New action",
+    "section": "rightclick"
+   },
+   "source": "src/context/ContextMenuCard.tsx"
+  },
+  {
+   "id": "card.ai.transcriptioncard",
+   "kind": "card",
+   "title": "Transcription",
+   "text": "Turns audio and video into text on this PC with whisper.cpp. Nothing is uploaded. Transcription · Your tools · Save next to the original file · Download videos with yt-dlp · Live captions (experimental) · Transcribe a file. Transcription",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Transcription"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "TranscriptionCard",
+    "label": "Transcription",
+    "section": "transcription"
+   },
+   "source": "src/media/TranscriptionCard.tsx"
+  },
+  {
+   "id": "setting.ai.transcriptioncard.your-tools",
+   "kind": "setting",
+   "title": "Your tools",
+   "text": "",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Transcription",
+    "Your tools"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "TranscriptionCard",
+    "label": "Your tools",
+    "section": "transcription"
+   },
+   "source": "src/media/TranscriptionCard.tsx"
+  },
+  {
+   "id": "setting.ai.transcriptioncard.save-next-to-the-original-file",
+   "kind": "setting",
+   "title": "Save next to the original file",
+   "text": "Otherwise transcripts go to .",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Transcription",
+    "Save next to the original file"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "TranscriptionCard",
+    "label": "Save next to the original file",
+    "section": "transcription"
+   },
+   "source": "src/media/TranscriptionCard.tsx"
+  },
+  {
+   "id": "setting.ai.transcriptioncard.download-videos-with-yt-dlp",
+   "kind": "setting",
+   "title": "Download videos with yt-dlp",
+   "text": "Lets Lens Browser download videos and transcribe web links. Needs yt-dlp installed. Many sites' terms don't allow downloading, so use it only where you're allowed. Lens never saves protected (DRM) video.",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Transcription",
+    "Download videos with yt-dlp"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "TranscriptionCard",
+    "label": "Download videos with yt-dlp",
+    "section": "transcription"
+   },
+   "source": "src/media/TranscriptionCard.tsx"
+  },
+  {
+   "id": "setting.ai.transcriptioncard.live-captions-experimental",
+   "kind": "setting",
+   "title": "Live captions (experimental)",
+   "text": "Captions for whatever your PC is playing. Not finished yet.",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Transcription",
+    "Live captions (experimental)"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "TranscriptionCard",
+    "label": "Live captions (experimental)",
+    "section": "transcription"
+   },
+   "source": "src/media/TranscriptionCard.tsx"
+  },
+  {
+   "id": "setting.ai.transcriptioncard.transcribe-a-file",
+   "kind": "setting",
+   "title": "Transcribe a file",
+   "text": "",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Transcription",
+    "Transcribe a file"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "TranscriptionCard",
+    "label": "Transcribe a file",
+    "section": "transcription"
+   },
+   "source": "src/media/TranscriptionCard.tsx"
   },
   {
    "id": "card.about.updatescard",
