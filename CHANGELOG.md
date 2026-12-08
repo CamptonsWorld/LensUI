@@ -110,7 +110,6 @@ up and migrates `%APPDATA%\LensUI` where it can.
   grace period.
 - **Right-click menus in Lens's own windows**, with the same rows as Lens Browser.
 - Lens Browser no longer leaves an empty window when its page fails to start, and wallpapers on other screens never show an old-style frame.
-- The Dashboard fills the whole screen on a display with different scaling.
 - The desktop row stays smooth on a big desktop and lets go of pinned files you've deleted.
 - Broken plugins added from a file show in the store, so you can remove them.
 - Going to a page or switching tabs leaves Lens Browser's Settings; the new-tab search follows "Suggestions as you type"; video saves use your chosen Downloads folder.

@@ -66,7 +66,7 @@ Until the first submission is accepted, the README keeps saying winget comes lat
 clean `windows-latest` runner: silent install, first launch, install over a running Lens,
 uninstall with Lens running (the uninstaller must run `lens-ui.exe --remove-changes` with no
 failed step, and `tools/e2e/probe.ps1` must find Windows as it was), then the MSI. It runs on pull
-requests that touch the installer, on every `v*` tag, weekly, and by hand (Actions › installer ›
+requests that touch the installer, on every `v*` tag, monthly, and by hand (Actions › installer ›
 Run workflow). Screenshots, logs and the installers are uploaded as the `installer-smoke` artifact.
 Still test on a real Windows 11 VM before publishing: the runner is Windows Server.
 
@@ -91,6 +91,9 @@ its behaviour in `src-tauri/windows/hooks.nsh`.
 5. Open the draft, paste the CHANGELOG section, test the installer on a clean Windows 11 VM, then
    publish. Installed copies only see the update after publishing, because the updater reads
    `releases/latest/download/latest.json`, which skips drafts and pre-releases.
+   The notes point downloaders to the installer `.exe` only, never to the `.bat` launchers in the
+   repository (those start a development build), and keep the SmartScreen steps (More info › Run
+   anyway) until the installers are Authenticode-signed.
 
 `build.yml` still builds an unsigned installer artifact on tags for CI history; the release
 workflow is the one that publishes.

@@ -92,9 +92,12 @@ Everything Lens is and can do, written for AI agents: Lens Magic itself, Claude 
 | **Lens at work** | Shows the AI acting on screen; **Esc** or **Ctrl+Alt+Pause** stops it | Appears while Lens acts | `src/presence/` |
 | **Approval card** | The one "Needs your OK" card | Appears when an action needs it | `src/approval/` |
 | **Start Lens?** | A card in the Dock's finish that asks before Lens takes over the desktop at sign-in: Start Lens or Not now | Signing in with Start with Windows on, while `func.askOnStartup` is on (default) | `src/startask/`, `src-tauri/src/app/start_ask.rs` |
-| **Setup** | First run: Make your desktop, Lens Browser welcome | First run; Settings › About & Testing › Setup | `src/setup/` |
-| **Tester Hub** | Testing tools and checklists | Tray or Settings › About & Testing | `src/tester/` |
+| **Setup** | First run: Make your desktop, Lens Browser welcome | First run; Settings › Help & Feedback › Setup | `src/setup/` |
+| **Tester Hub** | Testing tools and checklists | Tray or Settings › Help & Feedback | `src/tester/` |
 | **Desktop pet** | A pixel pet on the desktop that shows what Lens Magic is doing; five levels Off · Resting · Passive · Lively · Showtime, calms down by itself in full screen, games, meetings, Do Not Disturb and on battery | Settings › Pets; click the pet for its menu (Chat, Pet maker, Ask Lens Magic when it shows Magic). The Pet maker (full screen, six steps, Save the set) and the pet chat (Lens or connected apps) are wave 5 | `src/pets/`, `src/surfaces/PetSurface.tsx`, `src-tauri/src/pets/`, `docs/PETS.md` |
+| **Guardian** | A small separate process that watches Lens; if Lens is killed, crashes or freezes it brings back the Windows taskbar, desktop icons and every window Lens changed within about a second (taskbar after about 6 s for a frozen Lens, an offer to close it after about 20 s) | Always on while Lens runs; nothing to open | `src-tauri/src/guardian/`, `docs/FAILSAFE.md` §11 |
+| **Updates** | Releases only (the default for new installs, checks once a day) or Every update to main (hourly) | Settings › Help & Feedback › Updates | `src-tauri/src/win_update.rs`, `docs/RELEASING.md` |
+| **Lens ID** (first part) | An identity made on this PC with no email, password or server: keys sealed by Windows, a signed profile, a card to share. No screen of its own yet; Lens Browser's pane shows the Windows account until it has one | Not yet in Settings (later waves) | `src-tauri/src/identity/`, `docs/plans/lens-accounts.md` |
 | **Dashboard** | Retired as a window on 2026-12-06: Home lives on Lens Browser's new tab (search, widgets, your sites). Every old way in opens Lens Browser on its new tab | Click the Lens orb and open a new tab; `/dashboard`; Magic Start's Dashboard | `src-tauri/src/commands/dashboard.rs` (`open_dashboard`), `src/browser/`, `docs/DASHBOARD.md` |
 
 **In progress** (separate threads; check `docs/plans/` before describing them as built): Lens Magic's agent space, a unified Lens Browser layout. Say "coming" only once it has a plan; say "built" only once it's on main.
@@ -196,7 +199,7 @@ Settings has its own search: **Ctrl+F** or **/**, across every page and section 
 
 **Undo:**
 - Lens Control keeps an undo stack (`lens_undo`, one entry per batch).
-- Every change to Windows has a row in `src-tauri/src/changes.rs` with its undo, and Settings › About & Testing › Back up & restore › **Remove all Lens changes** reverses them all.
+- Every change to Windows has a row in `src-tauri/src/changes.rs` with its undo, and Settings › Help & Feedback › Back up & restore › **Remove all Lens changes** reverses them all.
 - Keys that always reach Windows: Ctrl+Alt+Del, Ctrl+Shift+Esc, Alt+Esc, Alt+F4, Win+L, Win+D, Win+Tab.
 
 ---
