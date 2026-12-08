@@ -20,7 +20,8 @@ interface Props {
   onClose(id: string): void;
 }
 
-const Mark = ({ kind, size }: { kind: LensTabKind; size: number }) =>
+/** A Lens tab's mark: the doc page, Site studio's layout, or the Lens logo for a chat. Also in the address bar. */
+export const LensTabMark = ({ kind, size }: { kind: LensTabKind; size: number }) =>
   kind === "doc" ? <FileText size={size} className="lb-lt-mark" aria-hidden />
   : kind === "studio" ? <LayoutTemplate size={size} className="lb-lt-mark" aria-hidden />
   : <span className="lb-lt-mark" aria-hidden><LensLogo size={size} /></span>;
@@ -51,7 +52,7 @@ export function LensPaneTabs({ rows, onFocus, onClose, stack }: Props & { stack?
           }}
         >
           {r.active && !stack ? <span className="lb-tab-mark" aria-hidden /> : null}
-          <Mark kind={r.kind} size={16} />
+          <LensTabMark kind={r.kind} size={16} />
           {stack ? null : (
             <>
               <span className="lb-tab-title">{r.title}</span>
@@ -86,7 +87,7 @@ export function LensStripTabs({ rows, onFocus, onClose }: Props) {
             if (e.key === "Delete") onClose(r.id);
           }}
         >
-          <Mark kind={r.kind} size={14} />
+          <LensTabMark kind={r.kind} size={14} />
           <span className="lb-tab-title">{r.title}</span>
           {r.awaiting ? <span className="lb-pill">approve</span> : null}
           <button className="lb-icon-btn sm lb-tab-x" data-weight="medium" tabIndex={-1} aria-label={`Close ${r.title}`} onClick={(e) => { e.stopPropagation(); onClose(r.id); }}><X size={11} /></button>

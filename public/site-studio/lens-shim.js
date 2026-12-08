@@ -71,6 +71,13 @@
     }).catch(function () { note('That file could not be made. Try again.'); });
   };
 
+  // Saving only follows a press: the click on a download button itself tells Lens Browser, which checks that a
+  // person really clicked (its own user activation) before it takes the save that follows.
+  document.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest ? e.target.closest('[data-wdz="dl-html"], [data-wdz="dl-zip"]') : null;
+    if (t && e.isTrusted !== false) send({ t: 'press' });
+  }, true);
+
   // The .zip writer the designer asks for (TribeExport.zip): a store-only zip, the same small writer as
   // TribeCode's app/ui/exporter.js (MIT, same owner), without the rest of that file.
   var CRC = (function () { var t = new Uint32Array(256); for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -148,6 +155,41 @@
   new MutationObserver(function (list) {
     list.forEach(function (r) { Array.prototype.forEach.call(r.addedNodes, tidy); });
   }).observe(document.documentElement, { childList: true, subtree: true });
+
+  // ---------- fonts ----------
+  // TribeCode links Google Fonts for its non-bundled families, in the designer and as an @import in the site it
+  // exports. Site studio loads nothing from the network and its sites don't either: those families use their
+  // fallback stack, and the bundled ones are written into the site as files.
+  var fontLib;
+  function offlineFonts(v) {
+    if (v && typeof v === 'object') { v.href = function () { return ''; }; v.load = function () { return ''; }; }
+    fontLib = v;
+  }
+  try { Object.defineProperty(window, 'TribeFontLib', { configurable: true, get: function () { return fontLib; }, set: offlineFonts }); } catch (e) { /* stays as TribeCode made it */ }
+
+  // ---------- keys ----------
+  // Ctrl+Z, Ctrl+Y, Ctrl+S, Esc and the rest of the designer's keys stay here. Lens Browser's own shortcuts (the
+  // palette, the address, tabs) go to Lens, the same list as STUDIO_KEYS in src/browser/studioBridge.ts. Reload and
+  // print would act on all of Lens Browser from in here, so they do nothing.
+  var LENS_KEYS = ['ctrl+k', 'ctrl+e', 'ctrl+l', 'alt+d', 'f6', 'ctrl+t', 'ctrl+n', 'ctrl+w', 'ctrl+shift+t', 'ctrl+tab', 'ctrl+shift+tab', 'ctrl+/', 'ctrl+j', 'ctrl+h', 'ctrl+shift+o', 'ctrl+1', 'ctrl+2', 'ctrl+3', 'ctrl+4', 'ctrl+5', 'ctrl+6', 'ctrl+7', 'ctrl+8', 'ctrl+9'];
+  var DEAD_KEYS = ['f5', 'ctrl+f5', 'ctrl+r', 'ctrl+shift+r', 'ctrl+p', 'ctrl+shift+p'];
+  function comboOf(e) {
+    var k = String(e.key || '');
+    if (/^F\d+$/.test(k)) return (e.ctrlKey || e.metaKey ? 'ctrl+' : '') + k.toLowerCase();
+    if (e.altKey && !e.ctrlKey && !e.metaKey) return k.length === 1 ? 'alt+' + k.toLowerCase() : '';
+    if (!(e.ctrlKey || e.metaKey) || e.altKey) return '';
+    if (k === 'Tab') return e.shiftKey ? 'ctrl+shift+tab' : 'ctrl+tab';
+    return 'ctrl+' + (e.shiftKey ? 'shift+' : '') + k.toLowerCase();
+  }
+  window.addEventListener('keydown', function (e) {
+    var c = comboOf(e);
+    if (c && LENS_KEYS.indexOf(c) >= 0) { e.preventDefault(); e.stopPropagation(); send({ t: 'key', key: c }); return; }
+    if (c && DEAD_KEYS.indexOf(c) >= 0) { e.preventDefault(); e.stopPropagation(); return; }
+    // C turns on TribeCode's comments, which Site studio doesn't have.
+    var t = e.target, typing = t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable);
+    if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'c' || e.key === 'C')) e.stopPropagation();
+  }, true);
+  window.addEventListener('keyup', function (e) { if (e.key === 'Control' || e.key === 'Meta') send({ t: 'key', key: 'ctrl-up' }); }, true);
 
   // ---------- theme ----------
   var KEYS = ['bg', 'surface', 'surface-2', 'surface-3', 'border', 'border-strong', 'fg', 'fg-2', 'fg-3', 'accent-ui', 'accent-fill', 'on-accent-fill'];

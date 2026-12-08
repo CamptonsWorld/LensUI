@@ -27,6 +27,10 @@ export type StudioColor = (typeof STUDIO_COLORS)[number];
 
 export type FromStudio =
   | { t: "hello" }
+  /** The person pressed one of the studio's download buttons (lens-shim.js, on the click itself). */
+  | { t: "press" }
+  /** A Lens Browser shortcut pressed while the studio has the keys (only those in STUDIO_KEYS). */
+  | { t: "key"; key: string }
   | { t: "store"; changes: Record<string, string | null> }
   | { t: "fetch"; id: number; path: string }
   | { t: "save"; kind: "html"; name: string; data: string }
@@ -52,6 +56,10 @@ export function parseStudioMessage(data: unknown): FromStudio | null {
   switch (data.t) {
     case "hello":
       return { t: "hello" };
+    case "press":
+      return { t: "press" };
+    case "key":
+      return typeof data.key === "string" && STUDIO_KEYS.has(data.key) ? { t: "key", key: data.key } : null;
     case "store": {
       if (!isObj(data.changes)) return null;
       const changes: Record<string, string | null> = {};
@@ -71,6 +79,48 @@ export function parseStudioMessage(data: unknown): FromStudio | null {
     }
   }
   return null;
+}
+
+// ---------------------------------------------------------------- keys
+
+/** Lens Browser's own shortcuts that still work while the studio has the keys: the palette, the address,
+ *  tabs and panels. Nothing that acts on the page behind it, nothing that closes the window or clears
+ *  data, and none of the studio's own (Ctrl+Z, Ctrl+Y, Ctrl+S, Ctrl+F, Ctrl+V, zoom, Esc stay inside it).
+ *  "ctrl-up" is letting go of Ctrl, which ends a Ctrl+Tab run. lens-shim.js forwards the same list. */
+export const STUDIO_KEYS: ReadonlySet<string> = new Set([
+  "ctrl+k", "ctrl+e", "ctrl+l", "alt+d", "f6", "ctrl+t", "ctrl+n", "ctrl+w", "ctrl+shift+t",
+  "ctrl+tab", "ctrl+shift+tab", "ctrl-up", "ctrl+/", "ctrl+j", "ctrl+h", "ctrl+shift+o",
+  "ctrl+1", "ctrl+2", "ctrl+3", "ctrl+4", "ctrl+5", "ctrl+6", "ctrl+7", "ctrl+8", "ctrl+9",
+]);
+
+// ---------------------------------------------------------------- saving only from a press
+
+/** How long a press of a download button keeps the way open for its save (making a big zip takes a while). */
+export const PRESS_MS = 60_000;
+/** The least time between two saves. */
+export const SAVE_GAP_MS = 1000;
+
+export interface SaveGate {
+  /** Until when the last real press lets one save through (0: none waiting). */
+  armedUntil: number;
+  /** A save is being written. */
+  busy: boolean;
+  /** When the last save started. */
+  lastAt: number;
+}
+export const NO_PRESS: SaveGate = { armedUntil: 0, busy: false, lastAt: 0 };
+
+/** A press message from the studio counts only while Lens Browser itself has a fresh user activation (a
+ *  click inside the frame activates its parent too). Where the browser can't say, the press counts. */
+export function pressed(g: SaveGate, now: number, activation?: { isActive: boolean } | null): SaveGate {
+  if (activation && !activation.isActive) return g;
+  return { ...g, armedUntil: now + PRESS_MS };
+}
+
+/** Whether a save may go ahead now: one per press, one at a time, not in a burst. Returns the gate to keep. */
+export function takeSave(g: SaveGate, now: number): { ok: boolean; gate: SaveGate } {
+  if (g.busy || now > g.armedUntil || now - g.lastAt < SAVE_GAP_MS) return { ok: false, gate: g };
+  return { ok: true, gate: { armedUntil: 0, busy: true, lastAt: now } };
 }
 
 // ---------------------------------------------------------------- the studio's own files
@@ -109,7 +159,8 @@ export const storeSize = (s: Record<string, string>) => Object.entries(s).reduce
 
 /** The file name stem for a saved site: the site's name, or "My site". */
 export function siteStem(name: string): string {
-  const s = name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
+  // Dots at the ends go too: Windows drops them, and a name of only dots would come out as no name.
+  const s = name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").slice(0, 60).replace(/^[\s.]+|[\s.]+$/g, "");
   return s || "My site";
 }
 
@@ -191,14 +242,25 @@ const DB = "lens-site-studio";
 const KEY = "store";
 const FALLBACK = "lens.browser.siteStudio.v1";
 
+// One connection, opened the first time it's needed (not one more for every save).
+let opened: Promise<IDBDatabase> | null = null;
 function db(): Promise<IDBDatabase> | null {
   if (typeof indexedDB === "undefined") return null;
-  return new Promise((resolve, reject) => {
+  opened ??= new Promise<IDBDatabase>((resolve, reject) => {
     const r = indexedDB.open(DB, 1);
     r.onupgradeneeded = () => r.result.createObjectStore("kv");
-    r.onsuccess = () => resolve(r.result);
+    r.onsuccess = () => {
+      // Closed under us (the profile cleared): open again next time.
+      r.result.onclose = () => void (opened = null);
+      resolve(r.result);
+    };
     r.onerror = () => reject(r.error);
+    r.onblocked = () => reject(new Error("blocked"));
+  }).catch((e) => {
+    opened = null;
+    throw e;
   });
+  return opened;
 }
 
 /** The studio's drafts, kept on this PC. */
@@ -214,7 +276,12 @@ export async function loadStudioStore(): Promise<Record<string, string>> {
   }
   const d = await open;
   return new Promise((resolve) => {
-    const r = d.transaction("kv", "readonly").objectStore("kv").get(KEY);
+    let r: IDBRequest;
+    try {
+      r = d.transaction("kv", "readonly").objectStore("kv").get(KEY);
+    } catch {
+      return resolve({});
+    }
     r.onsuccess = () => resolve(isObj(r.result) ? (r.result as Record<string, string>) : {});
     r.onerror = () => resolve({});
   });
@@ -232,5 +299,7 @@ export async function saveStudioStore(store: Record<string, string>): Promise<vo
     tx.objectStore("kv").put(store, KEY);
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
+    // A full disk (QuotaExceededError) aborts the transaction, often with no error event first.
+    tx.onabort = () => reject(tx.error ?? new Error("aborted"));
   });
 }

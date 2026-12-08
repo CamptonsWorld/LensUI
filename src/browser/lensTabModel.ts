@@ -106,6 +106,21 @@ export function lensTabTitle(t: LensTab, chats: StoredChat[], docTitle?: (id: st
   return chats.find((c) => c.id === t.ref)?.title || "New chat";
 }
 
+/** Shortcuts that act on the open page: with a Lens tab in front that page is hidden, so they do
+ *  nothing then (reloading, going back, bookmarking, printing or finding in a page you can't see). */
+export const PAGE_KEYS: ReadonlySet<string> = new Set([
+  "f5", "ctrl+r", "ctrl+f5", "ctrl+shift+r", "alt+left", "alt+right", "ctrl+d", "ctrl+p", "f12", "ctrl+shift+i", "ctrl+shift+j", "ctrl+shift+c",
+  "ctrl+f", "f3", "shift+f3", "ctrl+g", "ctrl+shift+g", "ctrl+=", "ctrl++", "ctrl+shift++", "ctrl+shift+=", "ctrl+-", "ctrl+shift+_", "ctrl+0",
+  "ctrl+shift+s", "ctrl+shift+x", "ctrl+shift+u",
+]);
+
+/** What a shortcut does with a Lens tab in front: Ctrl+W closes that tab (not the page hidden behind
+ *  it), page shortcuts do nothing, the rest work as always. */
+export function lensKey(key: string): "close" | "skip" | "pass" {
+  if (key === "ctrl+w") return "close";
+  return PAGE_KEYS.has(key) ? "skip" : "pass";
+}
+
 // ---- The chat page's list, sorted like other AI chat apps: Today, Yesterday, Previous 7 days,
 // Previous 30 days, then by month.
 

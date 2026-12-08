@@ -4,9 +4,10 @@
 // anything leaves it, a download the person pressed, saved into Downloads.
 import React, { useEffect, useRef } from "react";
 import { saveSiteZip, saveTexts } from "./api";
+import { quiet } from "./oops";
 import {
-  applyStore, loadStudioStore, parseStudioMessage, readStudioTheme, saveStudioStore, savedNote, siteStem, studioFile, toBase64,
-  STUDIO_ALLOW, STUDIO_NAME, STUDIO_SANDBOX, STUDIO_URL, type ToStudio,
+  applyStore, loadStudioStore, parseStudioMessage, pressed, readStudioTheme, saveStudioStore, savedNote, siteStem, studioFile, takeSave, toBase64,
+  NO_PRESS, STUDIO_ALLOW, STUDIO_NAME, STUDIO_SANDBOX, STUDIO_URL, type ToStudio,
 } from "./studioBridge";
 
 interface Props {
@@ -16,13 +17,20 @@ interface Props {
   themeKey: string;
   /** Parity and tests: keep drafts in memory only, and pretend to save. */
   live: boolean;
+  /** One of Lens Browser's shortcuts, pressed while the studio had the keys (STUDIO_KEYS). */
+  onKey?: (key: string) => void;
 }
 
-export function SiteStudio({ away, themeKey, live }: Props) {
+export function SiteStudio({ away, themeKey, live, onKey }: Props) {
   const frame = useRef<HTMLIFrameElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const store = useRef<Promise<Record<string, string>> | null>(null);
   const saveT = useRef(0);
+  // The drafts waiting for saveT, so closing the tab writes them instead of dropping them.
+  const unsaved = useRef<Record<string, string> | null>(null);
+  const gate = useRef(NO_PRESS);
+  const keyRef = useRef(onKey);
+  keyRef.current = onKey;
 
   const post = (m: ToStudio, transfer: Transferable[] = []) => frame.current?.contentWindow?.postMessage({ lensStudio: 1, ...m }, "*", transfer);
 
@@ -32,6 +40,11 @@ export function SiteStudio({ away, themeKey, live }: Props) {
       if (!frame.current || e.source !== frame.current.contentWindow) return;
       const m = parseStudioMessage(e.data);
       if (!m) return;
+      if (m.t === "press") {
+        gate.current = pressed(gate.current, Date.now(), (navigator as Navigator & { userActivation?: { isActive: boolean } }).userActivation);
+        return;
+      }
+      if (m.t === "key") return keyRef.current?.(m.key);
       if (m.t === "hello") {
         void store.current?.then((s) => post({ t: "init", store: s, theme: readStudioTheme(box.current ?? document.body) }));
         return;
@@ -43,7 +56,11 @@ export function SiteStudio({ away, themeKey, live }: Props) {
           store.current = Promise.resolve(r.store);
           if (!live) return;
           window.clearTimeout(saveT.current);
-          saveT.current = window.setTimeout(() => void saveStudioStore(r.store).catch(() => post({ t: "saved", text: "Couldn't keep this design on this PC. Download it to keep a copy." })), 300);
+          unsaved.current = r.store;
+          saveT.current = window.setTimeout(() => {
+            unsaved.current = null;
+            void saveStudioStore(r.store).catch(() => post({ t: "saved", text: "Couldn't keep this design on this PC. Download it to keep a copy." }));
+          }, 300);
         });
         return;
       }
@@ -59,15 +76,26 @@ export function SiteStudio({ away, themeKey, live }: Props) {
         return;
       }
       if (m.t === "save") {
+        // Only the save a real press of a download button asked for, one at a time (studioBridge.ts takeSave).
+        const g = takeSave(gate.current, Date.now());
+        gate.current = g.gate;
+        if (!g.ok) return post({ t: "saved", text: "Press Download again to save your site." });
         const stem = siteStem(m.name);
         const done = live ? (m.kind === "zip" ? saveSiteZip(stem, toBase64(m.data)) : saveTexts(stem, "", [["html", m.data]]).then((p) => p[0] ?? `${stem}.html`)) : Promise.resolve(`${stem}.${m.kind}`);
-        void done.then((path) => post({ t: "saved", text: savedNote(path) })).catch((err) => post({ t: "saved", text: String(err || "Couldn't save the site. Try again.") }));
+        void done
+          .then((path) => post({ t: "saved", text: savedNote(path) }))
+          .catch((err) => post({ t: "saved", text: String(err || "Couldn't save the site. Try again.") }))
+          .finally(() => void (gate.current = { ...gate.current, busy: false }));
       }
     };
     window.addEventListener("message", onMessage);
     return () => {
       window.removeEventListener("message", onMessage);
       window.clearTimeout(saveT.current);
+      // The tab closed within a moment of the last change: keep it anyway. Nothing is left on screen to
+      // say so if it fails; the change before it is kept.
+      if (unsaved.current && live) void saveStudioStore(unsaved.current).catch(quiet);
+      unsaved.current = null;
     };
   }, [live]);
 

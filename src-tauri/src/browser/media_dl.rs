@@ -170,7 +170,8 @@ pub const MAX_SITE_ZIP: usize = 64 * 1024 * 1024;
 /// its download button (docs/plans/site-studio.md). It must really be a zip: a .zip is never run on a
 /// double-click, and nothing else is written. Returns the path.
 pub fn write_site_zip(dir: &Path, stem: &str, bytes: &[u8]) -> Result<PathBuf, String> {
-    if bytes.len() < 22 || !bytes.starts_with(b"PK\x03\x04") {
+    // A zip starts with a file entry and ends with the end of its directory (no comment: Site studio's writer adds none).
+    if bytes.len() < 22 || !bytes.starts_with(b"PK\x03\x04") || !bytes[bytes.len() - 22..].starts_with(b"PK\x05\x06") {
         return Err("That isn't a zip Lens can save.".into());
     }
     if bytes.len() > MAX_SITE_ZIP {
@@ -280,12 +281,19 @@ pub fn start(app: &tauri::AppHandle, url: &str, page: &str) -> Result<u64, Strin
 mod tests {
     use super::*;
 
-        #[test]
+    #[test]
     fn site_studio_saves_only_real_zips_into_downloads() {
         let dir = std::env::temp_dir().join(format!("lens-site-zip-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let mut zip = b"PK\x03\x04".to_vec();
         zip.extend(std::iter::repeat(0u8).take(40));
+        let mut end = b"PK\x05\x06".to_vec();
+        end.extend(std::iter::repeat(0u8).take(18));
+        zip.extend(&end);
+        // Starts like a zip but has no end of directory: not a whole zip.
+        let mut cut = b"PK\x03\x04".to_vec();
+        cut.extend(std::iter::repeat(0u8).take(40));
+        assert!(write_site_zip(&dir, "x", &cut).is_err(), "a zip cut short isn't saved");
         let a = write_site_zip(&dir, "My café site", &zip).unwrap();
         assert!(a.starts_with(&dir));
         assert_eq!(a.extension().and_then(|e| e.to_str()), Some("zip"));

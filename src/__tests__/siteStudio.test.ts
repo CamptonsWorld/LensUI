@@ -7,9 +7,10 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import vm from "node:vm";
 import {
-  applyStore, isDarkColor, MAX_STUDIO_STORE, parseStudioMessage, savedNote, siteStem, STUDIO_SANDBOX, STUDIO_URL, studioFile, toBase64,
+  applyStore, isDarkColor, MAX_STUDIO_STORE, NO_PRESS, parseStudioMessage, PRESS_MS, pressed, savedNote, SAVE_GAP_MS, siteStem, STUDIO_KEYS, STUDIO_SANDBOX, STUDIO_URL,
+  studioFile, takeSave, toBase64,
 } from "../browser/studioBridge";
-import { EMPTY_LENS_TABS, closeLensTab, frontOf, lensTabTitle, loadLensTabs, openLensTab, saveLensTabs } from "../browser/lensTabModel";
+import { EMPTY_LENS_TABS, closeLensTab, frontOf, lensKey, lensTabTitle, loadLensTabs, openLensTab, saveLensTabs } from "../browser/lensTabModel";
 import { CREATE_ITEMS } from "../browser/workspace";
 import { COMMANDS, planCommand, type CommandCtx } from "../browser/commands";
 import type { BrowserState } from "../browser/api";
@@ -37,6 +38,64 @@ describe("messages from the studio", () => {
     expect(parseStudioMessage({ lensStudio: 1, t: "save", kind: "zip", name: "x", data: buf })?.t).toBe("save");
     expect(parseStudioMessage({ lensStudio: 1, t: "save", kind: "exe", name: "x", data: "MZ" })).toBeNull();
     expect(parseStudioMessage({ lensStudio: 1, t: "save", kind: "zip", name: "x", data: "PK" })).toBeNull();
+  });
+  test("a press and Lens's own shortcuts, from a short list only", () => {
+    expect(parseStudioMessage({ lensStudio: 1, t: "press" })).toEqual({ t: "press" });
+    expect(parseStudioMessage({ lensStudio: 1, t: "key", key: "ctrl+k" })).toEqual({ t: "key", key: "ctrl+k" });
+    expect(parseStudioMessage({ lensStudio: 1, t: "key", key: "ctrl-up" })).toEqual({ t: "key", key: "ctrl-up" });
+    // Nothing that acts on the hidden page, closes the window or clears data.
+    for (const key of ["ctrl+shift+w", "ctrl+shift+delete", "ctrl+d", "f5", "ctrl+r", "ctrl+p", "ctrl+z", "ctrl+s", "esc", "ctrl+shift+k", 4]) {
+      expect(parseStudioMessage({ lensStudio: 1, t: "key", key })).toBeNull();
+    }
+  });
+  test("the shim forwards exactly the shortcuts Lens takes", () => {
+    const shim = readFileSync(join(STUDIO, "lens-shim.js"), "utf8");
+    const list = /var LENS_KEYS = \[([^\]]*)\]/.exec(shim)?.[1] ?? "";
+    const keys = [...list.matchAll(/'([^']+)'/g)].map((m) => m[1]);
+    expect(new Set([...keys, "ctrl-up"])).toEqual(new Set(STUDIO_KEYS));
+  });
+});
+
+describe("saving only from a press", () => {
+  test("a save needs a real press first, and one press saves once", () => {
+    expect(takeSave(NO_PRESS, 10_000).ok).toBe(false);
+    // The studio says it was pressed, but nobody clicked: Lens has no user activation.
+    expect(pressed(NO_PRESS, 10_000, { isActive: false })).toBe(NO_PRESS);
+    const g = pressed(NO_PRESS, 10_000, { isActive: true });
+    const first = takeSave(g, 10_500);
+    expect(first.ok).toBe(true);
+    expect(first.gate.busy).toBe(true);
+    // A second save from the same press, or while the first is being written, doesn't happen.
+    expect(takeSave(first.gate, 10_600).ok).toBe(false);
+    expect(takeSave({ ...first.gate, busy: false }, 20_000).ok).toBe(false);
+  });
+  test("not in a burst, and a press doesn't wait for ever", () => {
+    const done = { armedUntil: 0, busy: false, lastAt: 10_000 };
+    expect(takeSave(pressed(done, 10_000 + SAVE_GAP_MS / 2, null), 10_000 + SAVE_GAP_MS / 2).ok).toBe(false);
+    expect(takeSave(pressed(done, 10_000 + SAVE_GAP_MS, null), 10_000 + SAVE_GAP_MS).ok).toBe(true);
+    expect(takeSave(pressed(NO_PRESS, 10_000, undefined), 10_000 + PRESS_MS + 1).ok).toBe(false);
+  });
+  test("Lens only saves what a press asked for (SiteStudio.tsx)", () => {
+    const src = read("src/browser/SiteStudio.tsx");
+    expect(src).toMatch(/m\.t === "save"[\s\S]*takeSave\(gate\.current/);
+    expect(src).toMatch(/m\.t === "press"[\s\S]*userActivation/);
+  });
+});
+
+describe("a Lens tab in front of the page", () => {
+  test("Ctrl+W closes the Lens tab and page shortcuts leave the hidden page alone", () => {
+    expect(lensKey("ctrl+w")).toBe("close");
+    for (const k of ["f5", "ctrl+r", "ctrl+shift+r", "alt+left", "alt+right", "ctrl+d", "ctrl+p", "ctrl+f", "ctrl+0", "ctrl+shift+s"]) expect(lensKey(k)).toBe("skip");
+    for (const k of ["ctrl+k", "ctrl+t", "ctrl+l", "ctrl+tab", "ctrl+1", "esc", "ctrl+shift+l"]) expect(lensKey(k)).toBe("pass");
+  });
+  test("the address bar names the Lens tab, not the hidden page", () => {
+    const src = read("src/browser/BrowserSurface.tsx");
+    expect(src).toMatch(/const lensAddr = lensFront && frontTab/);
+    expect(src).toMatch(/const crumbs = pageAddr \? breadcrumb\(url\) : lensAddr \? \[lensAddr\.title\]/);
+    // The page's own keys (site permissions, shield, sign-ins, bookmark star) show only for a page.
+    expect(src.match(/!editing && tab && [^?]*pageAddr/g)?.length).toBe(4);
+    expect(src).toMatch(/aria-label="Reload" disabled=\{!tab \|\| !!lensAddr\}/);
+    expect(src).toMatch(/aria-label="Back" disabled=\{!nav\.canBack \|\| !!lensAddr\}/);
   });
 });
 
@@ -72,6 +131,8 @@ describe("drafts and saving", () => {
     expect(siteStem("Marigold")).toBe("Marigold");
     expect(siteStem('  a/b\\c:*?"<>|  ')).toBe("a b c");
     expect(siteStem("")).toBe("My site");
+    expect(siteStem("...")).toBe("My site");
+    expect(siteStem(" .Marigold. ")).toBe("Marigold");
     expect(savedNote("C:\\Users\\me\\Downloads\\Marigold (2).html")).toBe("Saved Marigold (2).html to Downloads.");
   });
   test("a zip goes to Lens as base64", () => {
@@ -121,13 +182,14 @@ describe("the shim inside the frame", () => {
   function frame() {
     const sent: Record<string, unknown>[] = [];
     const listeners: Record<string, ((e: unknown) => void)[]> = {};
+    const docListeners: Record<string, ((e: unknown) => void)[]> = {};
     const parent = { postMessage: (m: Record<string, unknown>) => void sent.push(m) };
     class Anchor { download = ""; href = ""; click() { return "native"; } }
     const doc = {
       baseURI: "http://tauri.localhost/site-studio/index.html",
       documentElement: {},
       body: { classList: { toggle() {}, remove() {} }, style: { setProperty() {}, removeProperty() {} }, appendChild() {} },
-      addEventListener() {},
+      addEventListener: (t: string, f: (e: unknown) => void) => void (docListeners[t] = [...(docListeners[t] ?? []), f]),
       createElement: () => ({ setAttribute() {}, appendChild() {} }),
       hidden: false,
     };
@@ -143,7 +205,15 @@ describe("the shim inside the frame", () => {
     vm.createContext(win);
     vm.runInContext(readFileSync(join(STUDIO, "lens-shim.js"), "utf8"), win);
     const deliver = (data: unknown, source: unknown = parent) => (listeners.message ?? []).forEach((f) => f({ source, data }));
-    return { win, sent, deliver, parent };
+    const fire = (on: Record<string, ((e: unknown) => void)[]>, t: string, e: Record<string, unknown>) => {
+      let prevented = false;
+      const ev = { ...e, preventDefault: () => void (prevented = true), stopPropagation() {} };
+      (on[t] ?? []).forEach((f) => f(ev));
+      return prevented;
+    };
+    const key = (e: Record<string, unknown>) => fire(listeners, "keydown", e);
+    const click = (target: unknown) => fire(docListeners, "click", { target, isTrusted: true });
+    return { win, sent, deliver, parent, key, click };
   }
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -186,6 +256,39 @@ describe("the shim inside the frame", () => {
     expect(f2.sent.at(-1)).toMatchObject({ t: "save", kind: "html", name: "Marigold", data: "native" });
     const b = new A();
     expect(b.click()).toBe("native");
+  });
+  test("a click on a download button tells Lens it was pressed; other clicks don't", () => {
+    const f = frame();
+    const button = (wdz: string | null) => ({ closest: (sel: string) => (wdz && sel.includes(`"${wdz}"`) ? {} : null) });
+    f.click(button("dl-zip"));
+    expect(f.sent.at(-1)).toEqual({ lensStudio: 1, t: "press" });
+    const n = f.sent.length;
+    f.click(button("more"));
+    expect(f.sent.length).toBe(n);
+  });
+  test("Lens's shortcuts go to Lens; reload and print do nothing; the designer keeps its own", () => {
+    const f = frame();
+    expect(f.key({ key: "k", ctrlKey: true })).toBe(true);
+    expect(f.sent.at(-1)).toEqual({ lensStudio: 1, t: "key", key: "ctrl+k" });
+    expect(f.key({ key: "Tab", ctrlKey: true, shiftKey: true })).toBe(true);
+    expect(f.sent.at(-1)).toEqual({ lensStudio: 1, t: "key", key: "ctrl+shift+tab" });
+    const n = f.sent.length;
+    expect(f.key({ key: "F5" })).toBe(true);
+    expect(f.key({ key: "r", ctrlKey: true })).toBe(true);
+    expect(f.key({ key: "p", ctrlKey: true })).toBe(true);
+    expect(f.key({ key: "z", ctrlKey: true })).toBe(false);
+    expect(f.key({ key: "s", ctrlKey: true })).toBe(false);
+    expect(f.key({ key: "Escape" })).toBe(false);
+    expect(f.sent.length).toBe(n);
+  });
+  test("Google Fonts are never linked, in the studio or in the site it exports", () => {
+    const f = frame();
+    const lib = { href: () => "https://fonts.googleapis.com/css2?family=Lora", load: () => "https://fonts.googleapis.com/css2?family=Lora", isG: () => true };
+    (f.win as { TribeFontLib?: unknown }).TribeFontLib = lib;
+    const got = (f.win as { TribeFontLib: typeof lib }).TribeFontLib;
+    expect(got.href()).toBe("");
+    expect(got.load()).toBe("");
+    expect(got.isG()).toBe(true);
   });
 });
 

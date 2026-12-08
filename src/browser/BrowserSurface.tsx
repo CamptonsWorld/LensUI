@@ -59,8 +59,8 @@ import { applyProposal, propose, summarisePrompt, sidebarPrefs, type TabActionKi
 import { TranscriptPanel, type TranscriptSeed } from "./TranscriptPanel";
 import { addProject, fileChat, loadChats, loadProjects, newChatId, newProjectId, removeProject, saveChats, saveProjects, upsertChat, type ChatProject, type StoredChat } from "./chats";
 import { addFiles, loadFiles, removeFile, saveFiles, type ChatFile } from "./chatFiles";
-import { EMPTY_LENS_TABS, closeLensTab, focus as focusLensTab, frontOf, inSpace, leave as leaveLensTab, lensTabTitle, loadLensTabs, openLensTab, prune as pruneLensTabs, retarget, saveLensTabs, type LensTabsState } from "./lensTabModel";
-import { LensPaneTabs, LensStripTabs } from "./LensTabs";
+import { EMPTY_LENS_TABS, closeLensTab, focus as focusLensTab, frontOf, inSpace, leave as leaveLensTab, lensKey, lensTabTitle, loadLensTabs, openLensTab, prune as pruneLensTabs, retarget, saveLensTabs, type LensTabsState } from "./lensTabModel";
+import { LensPaneTabs, LensStripTabs, LensTabMark } from "./LensTabs";
 import { ChatPage } from "./ChatPage";
 import "./Browser.css";
 import "./frameLook.css";
@@ -736,6 +736,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // A chat tab needs AI on; a doc tab and Site studio don't.
   const lensFront = !!frontTab && (frontTab.kind !== "chat" || aiOn);
   const chatView = frontTab?.kind === "chat" ? frontTab.ref : null;
+  // The Lens tab hiding the page, for the shortcuts (combo): none while a page tab is in front.
+  const lensFrontRef = useRef<string | null>(null);
+  lensFrontRef.current = lensFront && frontTab ? frontTab.id : null;
   const chatViewRef = useRef(chatView);
   chatViewRef.current = chatView;
   // Opens a chat as a tab in this space (or brings its tab forward); null shows the page tab again.
@@ -1190,6 +1193,13 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
 
   const combo = useCallback(
     (k: string) => {
+      // A Lens tab in front hides the page: Ctrl+W closes the Lens tab, page shortcuts do nothing.
+      const lensTab = lensFrontRef.current;
+      if (lensTab) {
+        const what = lensKey(k);
+        if (what === "skip") return;
+        if (what === "close") return closeLens(lensTab);
+      }
       switch (k) {
         case "ctrl+k":
         case "ctrl+e":
@@ -1360,7 +1370,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         }
       }
     },
-    [tab, apply, aiOn, s, startOpen, nav.loading, zoomTo, reload, reader, magicAsk, openAddress, cycle, cycleEnd, finder, live, picked, ra]
+    [tab, apply, aiOn, s, startOpen, nav.loading, zoomTo, reload, reader, magicAsk, openAddress, cycle, cycleEnd, finder, live, picked, ra, closeLens]
   );
   const comboRef = useRef(combo);
   comboRef.current = combo;
@@ -1888,8 +1898,11 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const unseenDone = downloads.filter((d) => d.state !== "downloading" && d.startedMs > dlSeen).length;
   const zoomPct = Math.round((tab?.zoom ?? 1) * 100);
   // The new tab page is up: the address bar is empty, like Chrome's, not the hidden tab's address.
-  const blankAddr = showStart && !inSettings && !store;
-  const crumbs = blankAddr ? [] : breadcrumb(url);
+  // A Lens tab in front (a chat, a doc, Site studio): the address bar names it, never the hidden page's address.
+  const lensAddr = lensFront && frontTab && !inSettings && !store ? lensRows.find((r) => r.id === frontTab.id) ?? null : null;
+  const blankAddr = !lensAddr && showStart && !inSettings && !store;
+  const pageAddr = !blankAddr && !lensAddr;
+  const crumbs = pageAddr ? breadcrumb(url) : lensAddr ? [lensAddr.title] : [];
   // The site-settings mixer shows only when it has something to say for this page: a choice you
   // made for the site, a request waiting, or the panel open (2026-12-05, Campton).
   const siteMatters = siteOpen || Object.keys(s.sitePermissions?.[origin] ?? {}).length > 0 || asks.some((a) => a.origin === origin);
@@ -1945,7 +1958,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const audible = playing.find((t) => t.spaceId === s.activeSpace) ?? playing.find((t) => !s.spaces.find((sp) => sp.id === t.spaceId)?.locked);
   // What the toolbar's picture-in-picture key pops out: this page's playing video first, else the
   // tab that's playing (unless it's already in the mini player). Nothing playing: no key.
-  const pipFrom: { id?: string; title: string } | null = tab && !showStart && nav.videoPlaying
+  const pipFrom: { id?: string; title: string } | null = tab && !showStart && !lensFront && nav.videoPlaying
     ? { title: "" }
     : audible && view?.pip !== audible.id && !audible.muted ? { id: audible.id, title: audible.title || hostOf(audible.url) } : null;
 
@@ -1979,9 +1992,10 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           {showKind ? <Key k={showKind.kind === "ask" ? "Ask ⏎" : showKind.kind === "url" ? "Go ⏎" : "Search ⏎"} /> : null}
         </>
       ) : (
-        <button data-weight="light" className="lb-addr-view" {...addrDrag} onClick={() => { if (blankAddr) searchNewRef.current = true; setAddress(blankAddr ? "" : url); setEditing(true); window.setTimeout(() => addrRef.current?.select(), 0); }} aria-label="Edit address">
-          {tab && !blankAddr ? <Avatar url={url} title={tab.title} size={14} /> : null}
+        <button data-weight="light" className="lb-addr-view" {...addrDrag} onClick={() => { if (!pageAddr) searchNewRef.current = true; setAddress(pageAddr ? url : ""); setEditing(true); window.setTimeout(() => addrRef.current?.select(), 0); }} aria-label={lensAddr ? `${lensAddr.title}. Search or enter an address` : "Edit address"}>
+          {tab && pageAddr ? <Avatar url={url} title={tab.title} size={14} /> : null}
           {blankAddr ? <span className="lb-dim">Search or enter an address</span> : null}
+          {lensAddr ? <LensTabMark kind={lensAddr.kind} size={14} /> : null}
           <span className="lb-crumbs">
             {crumbs.map((c, i) => (
               <React.Fragment key={i}>
@@ -1992,12 +2006,12 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           </span>
         </button>
       )}
-      {!editing && tab && origin && !blankAddr && siteMatters ? (
+      {!editing && tab && origin && pageAddr && siteMatters ? (
         <button data-weight="medium" className={`lb-icon-btn sm${siteOpen ? " is-on" : ""}`} aria-label={`Site permissions for ${hostOf(url)}`} aria-expanded={siteOpen} onClick={() => setSiteOpen((o) => !o)}>
           <SlidersHorizontal size={13} />
         </button>
       ) : null}
-      {!editing && tab && shieldState && !blankAddr ? (
+      {!editing && tab && shieldState && pageAddr ? (
         <ShieldButton
           shield={shieldState}
           onToggle={() => {
@@ -2008,7 +2022,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           }}
         />
       ) : null}
-      {!editing && tab && !blankAddr && signins.length ? (
+      {!editing && tab && pageAddr && signins.length ? (
         <button
           data-weight="medium"
           className={`lb-icon-btn sm lb-key-btn${panel === "signins" ? " is-on" : ""}`}
@@ -2018,7 +2032,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           <KeyRound size={14} />
         </button>
       ) : null}
-      {!editing && tab && !blankAddr && lay.showBookmark ? (
+      {!editing && tab && pageAddr && lay.showBookmark ? (
         <button data-weight="medium" className={`lb-icon-btn sm${view.bookmarked ? " is-on" : ""}`} aria-label={view.bookmarked ? "Remove bookmark" : "Bookmark"} onClick={() => combo("ctrl+d")}>
           <Star size={14} fill={view.bookmarked ? "currentColor" : "none"} />
         </button>
@@ -2030,12 +2044,12 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // Back, forward and reload, each one its own switch (Make it yours › Layout › Advanced).
   const navKeys = (
     <>
-      {lay.showBack ? <button data-weight="medium" className="lb-icon-btn" aria-label="Back" disabled={!nav.canBack} onClick={() => combo("alt+left")}><ArrowLeft size={16} /></button> : null}
-      {lay.showForward ? <button data-weight="medium" className="lb-icon-btn" aria-label="Forward" disabled={!nav.canForward} onClick={() => combo("alt+right")}><ArrowRight size={16} /></button> : null}
-      {!lay.showReload ? null : nav.loading ? (
+      {lay.showBack ? <button data-weight="medium" className="lb-icon-btn" aria-label="Back" disabled={!nav.canBack || !!lensAddr} onClick={() => combo("alt+left")}><ArrowLeft size={16} /></button> : null}
+      {lay.showForward ? <button data-weight="medium" className="lb-icon-btn" aria-label="Forward" disabled={!nav.canForward || !!lensAddr} onClick={() => combo("alt+right")}><ArrowRight size={16} /></button> : null}
+      {!lay.showReload ? null : nav.loading && !lensAddr ? (
         <button data-weight="medium" className="lb-icon-btn" aria-label="Stop loading" onClick={() => combo("esc")}><X size={15} /></button>
       ) : (
-        <button data-weight="medium" className="lb-icon-btn" aria-label="Reload" disabled={!tab} onClick={reload}><RotateCw size={15} /></button>
+        <button data-weight="medium" className="lb-icon-btn" aria-label="Reload" disabled={!tab || !!lensAddr} onClick={reload}><RotateCw size={15} /></button>
       )}
     </>
   );
@@ -2056,7 +2070,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           {running ? <span className="lb-tray-n" aria-hidden>{running}</span> : null}
         </button>
       ) : null}
-      {tab && shownSplit ? (
+      {tab && shownSplit && !lensAddr ? (
         <SplitPill
           split={shownSplit}
           tabs={s.tabs}
@@ -2066,7 +2080,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           onClose={() => void apply(splitCmd("close", { tab: tab.id }))}
         />
       ) : null}
-      {tab && !showStart && lay.showReader ? (
+      {tab && !showStart && !lensAddr && lay.showReader ? (
         <button data-weight="medium" className={`lb-icon-btn${reader ? " is-on" : ""}`} aria-label={reader ? "Close reader view" : "Reader view"} aria-pressed={!!reader} onClick={() => void toggleReader()}>
           <BookOpen size={15} />
         </button>
@@ -2599,7 +2613,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               flash={flash}
             />
           ) : null}
-          {studioOpen ? <SiteStudio away={!inStudio} live={live} themeKey={`${appearance.scheme}|${JSON.stringify(rootStyle)}`} /> : null}
+          {studioOpen ? <SiteStudio away={!inStudio} live={live} themeKey={`${appearance.scheme}|${JSON.stringify(rootStyle)}`} onKey={(k) => comboRef.current(k)} /> : null}
           {inChat || inSheet || inDoc || inStudio ? null : locked ? (
             <div className="lb-start lens-dither lens-dither-vignette">
               <Lock size={22} />
