@@ -109,11 +109,7 @@ pub fn run(app: &AppHandle, call: &BrowserCall) -> Result<Value, String> {
         BrowserCall::Navigate { input, new_tab } => {
             host::ensure_window(app)?;
             host::start_maintenance(app.clone());
-            let search = rt().state.settings.search_url.clone();
-            let url = match classify_address(input, &search) {
-                Some(Address::Url(u)) | Some(Address::Search(u)) => u,
-                _ => search.replace("{q}", &super::model::urlencode(input.trim())),
-            };
+            let url = web_address(input);
             match host::active_view().filter(|_| !*new_tab) {
                 Some((id, view)) => {
                     let parsed: tauri::Url = url.parse().map_err(|_| "That address isn't a valid URL.".to_string())?;
@@ -134,7 +130,72 @@ pub fn run(app: &AppHandle, call: &BrowserCall) -> Result<Value, String> {
             Ok(json!({ "opened": url, "tab": active }))
         }
         BrowserCall::Act { tab, element, act } => act_on(app, tab.as_deref(), *element, act),
+        // The build loop (docs/plans/browser-build-loop-tools.md).
+        BrowserCall::Reload { tab, hard } => {
+            let (id, view) = live_view(app, tab.as_deref())?;
+            let before = host::eval_op(&view, json!({ "op": "loadInfo" }), Duration::from_secs(1)).ok().and_then(|v| v.get("doc").cloned());
+            if *hard {
+                crate::commands::browser::hard_reload(&view)?;
+            } else {
+                view.reload().map_err(|e| e.to_string())?;
+            }
+            let loaded = wait_loaded(&view, before.as_ref(), Duration::from_secs(10));
+            host::emit_state(app);
+            let url = rt().state.tab(&id).map(|t| t.url.clone()).unwrap_or_default();
+            Ok(json!({ "reloaded": id, "url": url, "hard": hard, "loaded": loaded }))
+        }
+        BrowserCall::Console { tab, limit, errors_only } => {
+            let (id, view) = live_view(app, tab.as_deref())?;
+            let url = rt().state.tab(&id).map(|t| t.url.clone()).unwrap_or_default();
+            let v = host::eval_op(&view, json!({ "op": "console", "limit": limit, "errors": errors_only }), Duration::from_secs(4))?;
+            Ok(Value::String(untrusted(app, &url, &crate::control::browser::console_text(&v))))
+        }
+        BrowserCall::Split { tab, input } => {
+            host::ensure_window(app)?;
+            host::start_maintenance(app.clone());
+            let url = web_address(input);
+            let (beside, fresh) = {
+                let mut r = rt();
+                let beside = tab.clone().or_else(|| r.state.active_tab.clone()).ok_or("No tab is open. Open a page with lens_browser_navigate first.")?;
+                let space = r.state.tab(&beside).map(|t| t.space_id.clone()).ok_or("No tab with that id; call lens_browser_tabs again.")?;
+                let now = host::now();
+                // The same path as the page menu's "Open link in split view": a new tab, then split.
+                let fresh = r.state.open_tab(&url, Some(&space), Some(&beside), now)?;
+                r.state.split_with(&beside, &fresh)?;
+                r.state.activate(&beside, now)?;
+                (beside, fresh)
+            };
+            host::layout(app)?;
+            host::save(&rt());
+            host::emit_state(app);
+            Ok(json!({ "opened": url, "tab": fresh, "beside": beside }))
+        }
     }
+}
+
+/// A web address for what an agent typed: the address itself, or a search.
+fn web_address(input: &str) -> String {
+    let search = rt().state.settings.search_url.clone();
+    match classify_address(input, &search) {
+        Some(Address::Url(u)) | Some(Address::Search(u)) => u,
+        _ => search.replace("{q}", &super::model::urlencode(input.trim())),
+    }
+}
+
+/// After a reload: waits (up to `timeout`) for a new document that has finished loading, so a
+/// console read right after sees the fresh page. `before` is the old document's id.
+fn wait_loaded(view: &tauri::Webview, before: Option<&Value>, timeout: Duration) -> bool {
+    let start = std::time::Instant::now();
+    while start.elapsed() < timeout {
+        std::thread::sleep(Duration::from_millis(200));
+        if let Ok(v) = host::eval_op(view, json!({ "op": "loadInfo" }), Duration::from_secs(1)) {
+            let fresh = before.map_or(true, |b| v.get("doc") != Some(b));
+            if fresh && v.get("ready").and_then(Value::as_str) == Some("complete") {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 /// What Lens Browser's rules say about a step, given whether Lens Control showed the card.

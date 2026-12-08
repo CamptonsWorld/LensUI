@@ -48,7 +48,9 @@ const AUDIT_MAX_BYTES: u64 = 512 * 1024;
 const INSTRUCTIONS: &str = "Lens is the user's Windows desktop shell. Lens Control tools (lens_*) reach every \
 Lens setting and desktop detail: find settings with lens_list_settings, read them with lens_get, change several at \
 once with lens_set (one approval, one undo), act on windows from lens_windows with lens_window_action, apply looks \
-with lens_apply_preset, and reverse anything with lens_undo. The user decides per app what you may do without \
+with lens_apply_preset, and reverse anything with lens_undo. Building a website with your own tools? Check it in \
+Lens Browser: lens_browser_reload, then lens_browser_console for errors, and lens_browser_split to put the page \
+beside another. The user decides per app what you may do without \
 asking (\"This task can\" grants); when a call needs their OK it is queued and you get a request id to poll with \
 get_action_status. Resources: lens://settings/catalogue, lens://theme/current, lens://shelf/items. Lens never \
 deletes files, uses passwords, pays, sends messages or runs shell commands.";

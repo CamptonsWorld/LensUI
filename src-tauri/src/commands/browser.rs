@@ -438,7 +438,8 @@ pub async fn browser_history_nav(app: AppHandle, action: String) -> Result<(), S
 }
 
 /// Reloads the page skipping the HTTP cache (the DevTools protocol works with the tools closed).
-fn hard_reload(view: &tauri::Webview) -> Result<(), String> {
+/// Also `lens_browser_reload` with `hard` (browser/agent_control.rs).
+pub(crate) fn hard_reload(view: &tauri::Webview) -> Result<(), String> {
     #[cfg(windows)]
     {
         view.with_webview(|pv| {

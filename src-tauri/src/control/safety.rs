@@ -62,6 +62,10 @@ pub fn facts(call: &Call, site: Option<&str>) -> CallFacts {
             BrowserCall::Screenshot { .. } => CallFacts { action: "read", url: site_url(), reads_untrusted: None },
             BrowserCall::Transcript { .. } => CallFacts { action: "read", url: site_url(), reads_untrusted: Some("a video transcript") },
             BrowserCall::Navigate { input, .. } => CallFacts { action: "navigate", url: url_of(input), reads_untrusted: None },
+            BrowserCall::Console { .. } => CallFacts { action: "read", url: site_url(), reads_untrusted: Some("a web page's console") },
+            // Loading the same page again goes nowhere new.
+            BrowserCall::Reload { .. } => CallFacts { action: "navigate", url: site_url(), reads_untrusted: None },
+            BrowserCall::Split { input, .. } => CallFacts { action: "navigate", url: url_of(input), reads_untrusted: None },
             BrowserCall::Act { act, .. } => CallFacts {
                 action: match act {
                     PageAct::Click => "click",
@@ -169,6 +173,12 @@ mod tests {
         assert!(read.reads_untrusted.is_some());
         let act = facts(&Call::Browser(BrowserCall::Act { tab: None, element: 3, act: PageAct::Submit }), Some("example.com"));
         assert_eq!(act.action, "submit");
+        // The build loop: reload and split go somewhere (navigate), the console is untrusted text.
+        let console = facts(&Call::Browser(BrowserCall::Console { tab: None, limit: 50, errors_only: false }), Some("example.com"));
+        assert_eq!((console.action, console.reads_untrusted.is_some()), ("read", true));
+        assert_eq!(facts(&Call::Browser(BrowserCall::Reload { tab: None, hard: false }), Some("example.com")).action, "navigate");
+        let split = facts(&Call::Browser(BrowserCall::Split { tab: None, input: "localhost.example:5173".into() }), None);
+        assert_eq!((split.action, split.url.as_deref()), ("navigate", Some("https://localhost.example:5173")));
         // Every action word is one the pipeline knows.
         for c in [Call::Windows, set(), Call::Window { hwnd: 1, action: WinAction::Close }, Call::App { launch: true, name: "x".into() }] {
             assert!(crate::agentsafe::pipeline::ActionKind::parse(facts(&c, None).action).is_some());

@@ -91,6 +91,9 @@ The pre-existing tools are covered by the same grants:
 | `lens_browser_transcript` | read pages | Video captions or transcript |
 | `lens_browser_navigate` | browse | Web address or search. `javascript:`, `file:` and `data:` are refused |
 | `lens_browser_act` | fill in and click | Click, type or select ("approve similar" can trust these per site); submit always asks |
+| `lens_browser_reload` | browse | Load a tab again (`hard` skips the cache) and wait up to 10 s for it |
+| `lens_browser_console` | read pages | The page's last console lines and uncaught errors, as untrusted text. Bank sites and private Spaces: can't access |
+| `lens_browser_split` | browse | Open a page beside a tab in split view. Same address rules as navigate |
 
 The following are blocked here and again by Lens Browser's own gating (`browser::gating::classify`):
 - card numbers;
