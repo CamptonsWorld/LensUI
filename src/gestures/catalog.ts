@@ -176,6 +176,7 @@ export function cueLine(
     const tap = action(actionFor(g, "pinch")).short;
     return { text: tap ? `Let go: ${tap} · Hold: volume` : "Hold and slide: volume", glyph: "pinch", progress: null, tone: "doing" };
   }
+  if (cue.kind === "edge") return { text: "Raise your hand a little", glyph: "wake", progress: null, tone: "missed" };
   return cue.why === "asleep"
     ? { text: "Asleep. Raise an open palm first", glyph: "wake", progress: null, tone: "missed" }
     : { text: "Swipe further, straight across", glyph: "swipe_left", progress: null, tone: "missed" };

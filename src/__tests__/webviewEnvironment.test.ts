@@ -13,7 +13,6 @@ const ROOT = join(import.meta.dir, "..", "..", "src-tauri", "src");
 const ALLOWED = new Set([
   "app/integration.rs",
   "commands/coreapps.rs",
-  "gesture_hud.rs", // the gestures card above the Dock (built like music/desktop_lyrics.rs)
   "commands/snip.rs", // pins and the recording frame; the overlay itself comes from tauri.conf.json
   "music/desktop_lyrics.rs",
   "presence/win.rs",

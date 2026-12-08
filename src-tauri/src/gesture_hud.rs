@@ -66,7 +66,7 @@ pub(crate) fn gestures_hud_last() -> Option<serde_json::Value> {
 mod win {
     use super::{place, LABEL};
     use std::ffi::c_void;
-    use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindowBuilder};
+    use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize};
     use windows::Win32::Foundation::HWND;
     use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, SetWindowLongPtrW, ShowWindow, GWL_EXSTYLE, SW_HIDE, SW_SHOWNOACTIVATE, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT};
 
@@ -81,18 +81,9 @@ mod win {
         if crate::commands::power::quitting() {
             return None;
         }
-        let w = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("index.html?surface=gesturehud".into()))
-            .title("Lens gestures")
-            .decorations(false)
-            .transparent(true)
-            .always_on_top(true)
-            .skip_taskbar(true)
-            .resizable(false)
-            .shadow(false)
-            .visible(false)
-            .focused(false)
-            .build()
-            .ok()?;
+        // Declared in tauri.conf.json ("create": false), so it shares every window's WebView2
+        // environment. Built from a worker thread (gestures_hud spawns one).
+        let w = crate::app::setup::build_window_from_config(app, LABEL)?;
         // Every click goes to whatever is behind the card, and it is never activated.
         let _ = w.set_ignore_cursor_events(true);
         if let Some(h) = hwnd_of(&w) {

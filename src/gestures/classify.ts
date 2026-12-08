@@ -37,14 +37,21 @@ export const HOLD_MS = 1000;
  * - `pinching`: thumb and finger are together (awake): let go for a pinch, hold to slide.
  * - `missed`: a move was made but didn't count. `asleep`: a swipe while Lens was asleep.
  *   `short`: a swipe that was too short, too slow or slanted.
+ * - `edge`: awake, but the hand has stayed at the edge of the camera's view, where a move
+ *   leaves the picture before it counts (raise it a little).
  */
 export type Cue =
   | { kind: "waking"; progress: number }
   | { kind: "holding"; gesture: "point" | "fist"; progress: number }
   | { kind: "pinching" }
-  | { kind: "missed"; why: "asleep" | "short" };
+  | { kind: "missed"; why: "asleep" | "short" }
+  | { kind: "edge" };
 /** Lens sleeps this long after the last move, or after the hand leaves view. */
 export const AWAKE_MS = 4000;
+/** A swipe down counts once the hand is still in view this long after it (else it was lowered). */
+const DOWN_WAIT_MS = 200;
+/** The hand at the edge of the view this long brings up the "raise your hand" cue. */
+const EDGE_MS = 1200;
 /** A missed move stays on show this long. */
 const MISS_SHOW_MS = 1600;
 
@@ -150,6 +157,10 @@ export class Classifier {
   private pinchSeenAt = 0;
   private blocked: Gesture | null = null;
   private blockedUntil = 0;
+  private edgeSince = -1;
+  private lastSize = REF_SIZE;
+  // A swipe down waits a moment: if the hand then leaves the picture, it was being lowered.
+  private downAt = -1;
   constructor(private opts: Options) {}
 
   /** Forgets everything in progress (the camera closed): asleep, no grab, no half-made move. */
@@ -172,15 +183,22 @@ export class Classifier {
     this.lastPose = "other";
     this.blocked = null;
     this.blockedUntil = 0;
+    this.edgeSince = -1;
+    this.downAt = -1;
   }
 
   setOptions(o: Partial<Options>) {
     this.opts = { ...this.opts, ...o };
   }
 
-  private get swipeDist(): number {
-    // Fraction of the frame width a swipe must cover: 0.28 at sensitivity 1, 0.16 at 5.
-    return 0.31 - 0.03 * Math.min(5, Math.max(1, this.opts.sensitivity));
+  /**
+   * How far a swipe must go, as a share of the frame: about a hand-size (1.5 hand-sizes at
+   * sensitivity 1, 1.1 at 3, 0.7 at 5), so it's the same arm move near the camera and far from it.
+   * Measured on a real desk, people's swipes cross about a tenth to a fifth of the picture.
+   */
+  private need(size: number): number {
+    const k = 1.7 - 0.2 * Math.min(5, Math.max(1, this.opts.sensitivity));
+    return Math.min(0.24, Math.max(0.08, size * k));
   }
 
   /** The current pose (for the practice view). */
@@ -207,6 +225,7 @@ export class Classifier {
       if (this.holdSince >= 0 && (this.holdPose === "point" || this.holdPose === "fist") && this.lastPose === this.holdPose) {
         return { kind: "holding", gesture: this.holdPose, progress: Math.min(1, (this.lastT - this.holdSince) / HOLD_MS) };
       }
+      if (this.edgeSince >= 0 && this.lastT - this.edgeSince >= EDGE_MS) return { kind: "edge" };
     }
     return null;
   }
@@ -246,6 +265,17 @@ export class Classifier {
         if (t - this.pinchSeenAt <= GRAB_DROPOUT_MS) return out;
         this.endGrab(t, out);
       }
+      // A swipe down followed by no hand: the hand was lowered, not swiped.
+      this.downAt = -1;
+      // A fast swipe that carries the hand out of the picture still counts.
+      if (awake && !this.pinched && t >= this.cooldownUntil) {
+        const g = this.exitSwipe(t);
+        if (g) {
+          out.push(g);
+          this.afterSwipe(t, g);
+        }
+      }
+      this.edgeSince = -1;
       this.track = [];
       this.palmSince = -1;
       this.holdSince = -1;
@@ -262,13 +292,14 @@ export class Classifier {
     if (this.awake) this.awakeUntil = Math.max(this.awakeUntil, t + AWAKE_MS);
     if (this.handSince < 0) this.handSince = t;
     const [cx, cy] = palmCenter(hand);
+    this.lastSize = handSize(hand);
     // Wake: an open palm, held still.
     if (!awake) {
       // A swipe made while asleep doesn't count, but it's worth saying why.
       this.asleepTrack.push({ t, x: cx, y: cy, open: true });
       this.asleepTrack = this.asleepTrack.filter((s) => t - s.t <= 450);
       const far = Math.max(...this.asleepTrack.map((q) => Math.hypot(cx - q.x, cy - q.y)));
-      const reach = Math.min(0.3, Math.max(0.1, (this.swipeDist * handSize(hand)) / REF_SIZE));
+      const reach = this.need(handSize(hand));
       // (Not while the hand is still coming into view: that's it being raised.)
       if ((p === "palm" || p === "other") && t - this.handSince > 700 && far > reach && t >= this.cooldownUntil) {
         this.missed(t, "asleep");
@@ -310,6 +341,10 @@ export class Classifier {
       this.pinched = p === "pinch";
       return out;
     }
+    // At the edge of the view (most often the bottom): a move there leaves the picture.
+    const atEdge = cy > 0.76 || cy < 0.12 || cx < 0.1 || cx > 0.9;
+    if (!atEdge) this.edgeSince = -1;
+    else if (this.edgeSince < 0) this.edgeSince = t;
     const fire = (g: Gesture) => {
       out.push(g);
       this.miss = null;
@@ -319,6 +354,14 @@ export class Classifier {
       this.track = [];
       this.holdSince = -1;
     };
+    // A swipe down still in view a moment later counts.
+    if (this.downAt >= 0) {
+      if (t - this.downAt < DOWN_WAIT_MS) return out;
+      this.downAt = -1;
+      fire("swipe_down");
+      this.afterSwipe(t, "swipe_down");
+      return out;
+    }
     // A grab in progress: follow the hand until the pinch opens (and stays open a moment).
     if (this.grabbing) {
       if (p === "pinch") {
@@ -378,7 +421,7 @@ export class Classifier {
       const dy = cy - first.y;
       // The distance scales with how big the hand looks, so a swipe from across the room
       // needs the same arm move as one at the desk (within sane limits).
-      const need = Math.min(0.3, Math.max(0.1, (this.swipeDist * handSize(hand)) / REF_SIZE));
+      const need = this.need(handSize(hand));
       let g: Gesture | null = null;
       if (Math.abs(dx) > need && Math.abs(dx) > 2 * Math.abs(dy)) {
         // The image is mirrored: x falling is your hand moving to your right.
@@ -396,16 +439,56 @@ export class Classifier {
         }
       }
       if (g && g === this.blocked && t < this.blockedUntil) {
-        // The hand going back to where it started.
+        // The hand going back to where it started (however far it goes).
         this.track = [];
         this.swipePeak = 0;
+        this.blockedUntil = Math.max(this.blockedUntil, t + 500);
+      } else if (g === "swipe_down") {
+        this.downAt = t;
+        this.track = [];
       } else if (g) {
         fire(g);
-        this.blocked = OPPOSITE[g] ?? null;
-        this.blockedUntil = t + RETURN_MS;
+        this.afterSwipe(t, g);
       }
     }
     return out;
+  }
+
+  /** After a swipe: the hand going back the other way isn't a swipe. */
+  private afterSwipe(t: number, g: Gesture) {
+    this.miss = null;
+    this.swipePeak = 0;
+    this.cooldownUntil = t + 700;
+    this.awakeUntil = t + AWAKE_MS;
+    this.track = [];
+    this.holdSince = -1;
+    this.blocked = OPPOSITE[g] ?? null;
+    this.blockedUntil = t + RETURN_MS;
+  }
+
+  /**
+   * The hand just left the picture: was it a swipe that carried it out? Fast, straight, at least
+   * half a swipe's distance, and ending near the edge it went through. Left, right and up only:
+   * lowering a hand to rest looks just like a swipe down out of the bottom.
+   */
+  private exitSwipe(t: number): Gesture | null {
+    const tr = this.track.filter((s) => t - s.t <= 400 && s.open);
+    if (tr.length < 3) return null;
+    const a = tr[0];
+    const b = tr[tr.length - 1];
+    if (t - b.t > 150) return null;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const need = this.need(this.lastSize) * 0.5;
+    let g: Gesture | null = null;
+    if (Math.abs(dx) > need && Math.abs(dx) > 2 * Math.abs(dy)) {
+      if (dx < 0 && b.x < 0.2) g = "swipe_right";
+      else if (dx > 0 && b.x > 0.8) g = "swipe_left";
+    } else if (dy < -need && Math.abs(dy) > 2 * Math.abs(dx) && b.y < 0.2) {
+      g = "swipe_up";
+    }
+    if (!g || (g === this.blocked && t < this.blockedUntil)) return null;
+    return g;
   }
 }
 

@@ -149,9 +149,9 @@ describe("gestures once awake", () => {
   test("a far-away hand needs a smaller move across the picture", () => {
     const far = (x: number, t: number): [number, Hand] => [t, synthHand("palm", x, 0.5, 0.09)];
     const c = new Classifier({ sensitivity: 3, alwaysAwake: true });
-    expect(run(c, [far(0.6, 0), far(0.55, 100), far(0.5, 200), far(0.46, 300)])).toEqual(["swipe_right"]);
+    expect(run(c, [far(0.6, 0), far(0.57, 100), far(0.53, 200), far(0.5, 300)])).toEqual(["swipe_right"]);
     const near = new Classifier({ sensitivity: 3, alwaysAwake: true });
-    expect(run(near, move("palm", 0, 300, 0.6, 0.5, 0.46, 0.5))).toEqual([]);
+    expect(run(near, move("palm", 0, 300, 0.6, 0.5, 0.5, 0.5))).toEqual([]);
   });
   test("point and fist must be held a second", () => {
     let c = woken();
@@ -163,8 +163,34 @@ describe("gestures once awake", () => {
   });
   test("losing the hand mid-move cancels it", () => {
     const c = woken();
-    const f = move("palm", 1200, 200, 0.8, 0.5, 0.64, 0.5);
-    expect(run(c, [...f, [1450, null], ...move("palm", 1500, 150, 0.64, 0.5, 0.5, 0.5)])).toEqual([]);
+    const f = move("palm", 1200, 200, 0.8, 0.5, 0.72, 0.5);
+    expect(run(c, [...f, [1450, null], ...move("palm", 1500, 150, 0.72, 0.5, 0.64, 0.5)])).toEqual([]);
+  });
+  // From the trace on a real desk (C920, hand about 0.15 of the frame, held low at y ≈ 0.8).
+  test("a swipe that carries the hand out of the picture still counts", () => {
+    const c = woken();
+    const f = move("palm", 1200, 200, 0.32, 0.5, 0.12, 0.5);
+    expect(run(c, [...f, [1466, null], [1533, null]])).toEqual(["swipe_right"]);
+    const up = woken();
+    expect(run(up, [...move("palm", 1200, 200, 0.5, 0.35, 0.5, 0.15), [1466, null]])).toEqual(["swipe_up"]);
+  });
+  test("a swipe down that stays in view counts (a moment later)", () => {
+    const c = woken();
+    expect(run(c, [...move("palm", 1200, 250, 0.5, 0.3, 0.5, 0.55), ...still("palm", 1516, 1900, 0.5, 0.55)])).toEqual(["swipe_down"]);
+  });
+  test("lowering the hand out of the bottom of the picture does nothing", () => {
+    const c = woken();
+    // As logged: y 0.75 → 0.87 in about 0.15 s, then no hand.
+    const f = move("palm", 1200, 150, 0.3, 0.75, 0.27, 0.87);
+    expect(run(c, [...still("palm", 900, 1150, 0.3, 0.75), ...f, [1400, null], [1466, null]])).toEqual([]);
+  });
+  test("a hand held at the bottom edge of the view gets the raise-your-hand cue", () => {
+    const c = new Classifier({ sensitivity: 3 });
+    expect(run(c, still("palm", 0, 700, 0.3, 0.82))).toEqual(["wake"]);
+    run(c, still("palm", 766, 2700, 0.3, 0.82));
+    expect(c.cue).toEqual({ kind: "edge" });
+    run(c, still("palm", 2766, 3000, 0.4, 0.5));
+    expect(c.cue).toBeNull();
   });
   test("games skip the wake step", () => {
     const c = new Classifier({ sensitivity: 3, alwaysAwake: true });

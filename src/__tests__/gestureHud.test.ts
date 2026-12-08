@@ -1,6 +1,6 @@
 // The gesture card above the Dock (src/gestures/GestureHudSurface.tsx): what it says for each state.
 import { describe, expect, test } from "bun:test";
-import { hudView } from "../gestures/GestureHudSurface";
+import { hudView } from "../gestures/hudView";
 
 const g = { map: {}, flip: false, off: [] as string[] };
 
