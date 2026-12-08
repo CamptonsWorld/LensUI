@@ -85,7 +85,6 @@ Found by the 2026-12-08 Fable pass and not yet up to these rules. Remove a line 
 - The palette, widgets and Lens Magic global shortcuts are registered at start, before setup (S4).
 - Taskbar calls into Explorer are synchronous and wait if Explorer is busy (S3).
 - Dock clicks join a foreground app's input queue without checking it is responding (S3).
-- Setup's look step draws 9 WebGL previews and large blurred layers at once (S2).
 - The sign-in restore points at the exe Lens was started from, and debug builds have none (S4).
 
 ## Release checklist (add to every release)

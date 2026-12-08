@@ -68,10 +68,13 @@ extra is gone in 0.6, with Theme glow.)
 ### Look and cost
 
 The backdrop (`Cosmos`) is three star layers drawn once as box-shadows plus a nebula of gradients;
-only `transform` and `opacity` animate. The wallpaper page runs one live canvas (30 fps, preview
-quality, DPR 1); thumbnails are warmed up once and stay still. Everything stops under reduced motion
-(the Windows setting and Lens's own). The setup window itself is unchanged (not maximised, 8 MB
-stack on Windows).
+only `transform` and `opacity` animate, with no `will-change` on the endless ones. The orb's glow
+is blurred once on a still child and the turning parent only moves it. The wallpaper page runs one
+live canvas (30 fps, preview quality, DPR 1); the thumbnails are still frames drawn by one small
+shared renderer into 2D canvases (`src/setup/wallThumb.tsx`), one per idle slot, so the page holds
+two GPU contexts however many looks it offers. Everything stops under reduced motion (the Windows
+setting and Lens's own), and rests while the setup window is hidden. The setup window itself is
+unchanged (not maximised, 8 MB stack on Windows).
 
 ## After the first setup
 
