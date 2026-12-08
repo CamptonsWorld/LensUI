@@ -5995,6 +5995,25 @@
    "source": "src/components/MusicCard.tsx"
   },
   {
+   "id": "setting.music.musiccard.fill-in-artist-and-album-pages",
+   "kind": "setting",
+   "title": "Fill in artist and album pages",
+   "text": "Adds artist photos, a short bio, every album with its year and full track lists from MusicBrainz, Wikipedia and the Cover Art Archive. Sends only artist and album names. Answers stay on this PC.",
+   "path": [
+    "Settings",
+    "Music",
+    "Mini player",
+    "Fill in artist and album pages"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "music",
+    "card": "MusicCard",
+    "label": "Fill in artist and album pages"
+   },
+   "source": "src/components/MusicCard.tsx"
+  },
+  {
    "id": "setting.music.musiccard.scrobble-to-last-fm",
    "kind": "setting",
    "title": "Scrobble to Last.fm",
@@ -14302,8 +14321,25 @@
   {
    "id": "doc.music.25",
    "kind": "doc",
+   "title": "Lens Music: Artist and album pages from an open Spotify (opt-in)",
+   "text": "ORION asked (2026-12-08) for Lens Music to take what it needs from an open Spotify \"in a clever, efficient way\". Spotify's Web API now gives a new developer app only five named test users, so the route is: everything the running Spotify app shares with Windows, plus open databases for the rest. What the open Spotify app shares, and Lens already reads (Windows' media session, service.rs ): title, artist, album, cover, length and position, playing or paused, shuffle and repeat, and the play, pause, next, previous and seek controls. Windows also has fields for album artist (Lens falls back to it when the artist is empty), track number and genres; players fill those unevenly, so nothing depends on them (to confirm with Spotify on CAMPTOP). Spotify's window title only repeats \"Artist - Title\". That is all another app can legitimately see. What Lens never does: read Spotify's sign-in, cookies,",
+   "path": [
+    "Docs",
+    "Lens Music",
+    "Artist and album pages from an open Spotify (opt-in)"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/MUSIC.md",
+    "heading": "Artist and album pages from an open Spotify (opt-in)"
+   },
+   "source": "docs/MUSIC.md"
+  },
+  {
+   "id": "doc.music.26",
+   "kind": "doc",
    "title": "Lens Music: Credits",
-   "text": "Equalizer presets run on Equalizer APO by Jonas Thedering (GPL-2.0), which Lens bridges to and never bundles. Immersive, the artwork-tinted pages, lyric translation, Discord presence and the setup/Tweaks pages were learned from Cider (cider.sh), a community Apple Music client, from its public site and behaviour only (clean-room; no code, assets or copy). See docs/features/music.md › 10.",
+   "text": "Artist and album pages use data from MusicBrainz (CC0), Wikidata (CC0), Wikipedia (CC BY-SA), Wikimedia Commons (each photo's own licence, shown with it) and the Cover Art Archive . Equalizer presets run on Equalizer APO by Jonas Thedering (GPL-2.0), which Lens bridges to and never bundles. Immersive, the artwork-tinted pages, lyric translation, Discord presence and the setup/Tweaks pages were learned from Cider (cider.sh), a community Apple Music client, from its public site and behaviour only (clean-room; no code, assets or copy). See docs/features/music.md › 10.",
    "path": [
     "Docs",
     "Lens Music",
@@ -19082,7 +19118,7 @@
    "id": "doc.network.3",
    "kind": "doc",
    "title": "Every network address in Lens: Links in text",
-   "text": "Host What When --- --- --- aerotwist.com Link in the in-app guide When you click clausqr.github.io Theme credit Never contacted developer.chrome.com Link in the in-app guide When you click developer.microsoft.com WebView2 download link in the notice for an outdated runtime Shown only when WebView2 is older than 120 learn.microsoft.com Link in the in-app guide When you click spicetify.app Mentioned in a Spicetify help line Never contacted web.dev Link in the in-app guide When you click www.apache.org Licence link in the third-party notices (in-app guide) When you click www.unicode.org Link in the in-app guide When you click",
+   "text": "Host What When --- --- --- aerotwist.com Link in the in-app guide When you click clausqr.github.io Theme credit Never contacted developer.chrome.com Link in the in-app guide When you click developer.microsoft.com WebView2 download link in the notice for an outdated runtime Shown only when WebView2 is older than 120 learn.microsoft.com Link in the in-app guide When you click lensdesktop.com Contact address in Lens Music's User-Agent for MusicBrainz and Wikimedia Never contacted by this spicetify.app Mentioned in a Spicetify help line Never contacted web.dev Link in the in-app guide When you click www.apache.org Licence link in the third-party notices (in-app guide) When you click www.unicode.org Link in the in-app guide When you click",
    "path": [
     "Docs",
     "Every network address in Lens",

@@ -260,6 +260,50 @@ pub(crate) fn music_history_clear() -> Result<(), String> {
     music::history::clear()
 }
 
+// ------------------------------------------------------------------------------- catalogue
+
+/// An artist page's details from open music databases (`music/catalog.rs`); `off` when the
+/// setting is off. The photo comes as a data URL.
+#[tauri::command(async)]
+pub(crate) fn music_catalog_artist(name: String) -> music::catalog::ArtistInfo {
+    crate::blocking::block_here(|| {
+        if !music::config().catalog {
+            return music::catalog::ArtistInfo { off: true, ..Default::default() };
+        }
+        let mut a = music::catalog::artist(&name);
+        if let Some(p) = a.photo.as_mut() {
+            match music::catalog::image_data_url(&p.image) {
+                Some(url) => p.image = url,
+                None => a.photo = None,
+            }
+        }
+        a
+    })
+}
+
+/// An album page's details: year, kind and the full track list.
+#[tauri::command(async)]
+pub(crate) fn music_catalog_album(album: String, artist: String) -> music::catalog::AlbumInfo {
+    crate::blocking::block_here(|| {
+        if !music::config().catalog {
+            return music::catalog::AlbumInfo { off: true, ..Default::default() };
+        }
+        music::catalog::album(&album, &artist)
+    })
+}
+
+/// A release group's front cover (Cover Art Archive, 250 px) as a data URL, or null.
+#[tauri::command(async)]
+pub(crate) fn music_catalog_cover(mbid: String) -> Option<String> {
+    crate::blocking::block_here(|| if music::config().catalog { music::catalog::cover(&mbid) } else { None })
+}
+
+/// Forgets every saved artist and album detail and picture.
+#[tauri::command]
+pub(crate) fn music_catalog_clear() -> Result<(), String> {
+    music::catalog::clear()
+}
+
 /// Speaker peak level 0..1 for the audio-reactive scene (only when that option is on).
 #[tauri::command]
 pub(crate) fn music_level() -> f32 {

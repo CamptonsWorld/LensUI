@@ -45,6 +45,7 @@ const DEFAULT: MusicConfig = {
   remoteIdleMin: 10,
   spotifyOfferDone: false,
   spotifyOverlay: false,
+  catalog: false,
 };
 
 const Toggle: React.FC<{ on: boolean; label: string; onChange: (v: boolean) => void; disabled?: boolean }> = ({ on, label, onChange, disabled }) => (
@@ -209,6 +210,13 @@ export const MusicCard: React.FC<Props> = ({ config, updateConfig }) => {
         <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
           <button type="button" className="cc-btn cc-btn-ghost" disabled={off} onClick={() => music.clearHistory().catch((e) => setError(String(e)))}>Clear</button>
           <Toggle on={cfg.history} label="Recently played" disabled={off} onChange={(v) => save({ history: v })} />
+        </span>
+      </Row>
+
+      <Row label="Fill in artist and album pages" desc="Adds artist photos, a short bio, every album with its year and full track lists from MusicBrainz, Wikipedia and the Cover Art Archive. Sends only artist and album names. Answers stay on this PC.">
+        <span className="lm-set-pair">
+          <button type="button" className="cc-btn cc-btn-ghost" disabled={off} onClick={() => music.clearCatalog().catch((e) => setError(String(e)))}>Clear</button>
+          <Toggle on={cfg.catalog} label="Fill in artist and album pages" disabled={off} onChange={(v) => save({ catalog: v })} />
         </span>
       </Row>
 

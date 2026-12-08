@@ -122,10 +122,12 @@ ORION asked for another app's sidebar feature set, "the ones you think make most
 
 - **Home**: Listen again (albums), Your artists, Most played.
 - **Songs, Albums, Artists**: every song once with its play count; albums and artists grouped from those songs, with the covers Lens kept. A song with two artists counts for both.
-- **Artist and album pages**: open from any artist name or the album chip in the hero, from Songs, Albums, Artists or Pins. The artist's picture is their newest cover; their top songs and the albums you've played. Back returns to where you were.
+- **Artist and album pages**: open from any artist name or the album chip in the hero, from Songs, Albums, Artists or Pins. The artist's picture is their photo (catalogue on) or newest cover; their top songs and the albums you've played. Back returns to where you were.
 - **Pins**: pin an artist or album to the rail (localStorage `lens.music.pins.v1`).
 
-Left out, because they need a music service's catalogue or account, not what Lens sees: New releases, Radio, Concerts, Music videos, Podcasts, a service's own playlists, full album track lists, artist photos and tempo/key. With the optional Spotify connection, the Web API could later add an artist's photo, top songs and releases and an album's full track list to these same pages. Lens playlists aren't built: Lens can't play a list itself, only control the player.
+Left out, because they need a music service's catalogue or account, not what Lens sees: New releases, Radio, Concerts, Music videos, Podcasts, a service's own playlists and tempo/key.
+
+**Filled in from open databases (2026-12-08, opt-in "Fill in artist and album pages"):** the artist page gains a photo (Wikimedia Commons, credited), a short bio (Wikipedia), who they are and genre tags, and every album, EP and single with its year and cover (MusicBrainz, Cover Art Archive), each marked "Played" when it played here. The album page gains the year, kind, length and the full track list with played songs bright and the rest dim. Artists and albums Lens never saw play open as pages too (from a discography). Before the switch is on, each page offers it in one card. How it works and what it never touches: docs/MUSIC.md › Artist and album pages. Lens playlists aren't built: Lens can't play a list itself, only control the player.
 
 ## Open questions for Campton
 

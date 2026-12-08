@@ -502,6 +502,10 @@ fn on_new_track(w: &mut Watcher, n: &NowPlaying) {
             super::history::save(list);
             super::history::prune_art(list);
         }
+        // Artist and album pages: look this song's artist and album up once it has played a while.
+        if cfg.catalog {
+            super::catalog::prefetch_later(n.track_key.clone(), n.artist.clone(), n.album.clone());
+        }
     }
     w.tracker = Some(super::scrobble::ListenTracker::start(&n.track_key, now_unix_ms() / 1000, n.duration_ms));
     if cfg.lastfm && n.status == "playing" {

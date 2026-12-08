@@ -88,6 +88,14 @@ export function findAlbum(songs: LibSong[], album: string, artist: string): LibA
   return libraryAlbums(songs).find((a) => a.key === albumKey(album, artist)) ?? null;
 }
 
+/** A page for an artist or album Lens hasn't seen play: the catalogue fills it in. */
+export function emptyArtist(name: string): LibArtist {
+  return { key: norm(name), name: name.trim(), songs: [], albums: [], plays: 0, lastMs: 0, art: null };
+}
+export function emptyAlbum(album: string, artist: string): LibAlbum {
+  return { key: albumKey(album, artist), album: album.trim(), artist: artist.trim(), songs: [], plays: 0, lastMs: 0, art: null };
+}
+
 /** Most played first (ties: most recent). */
 export function mostPlayed<T extends { plays: number; lastMs: number }>(list: T[], n: number): T[] {
   return [...list].sort((a, b) => b.plays - a.plays || b.lastMs - a.lastMs).slice(0, n);

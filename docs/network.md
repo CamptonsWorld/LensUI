@@ -27,6 +27,8 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 | `api.spotify.com` | Spotify playback and info | Only while Spotify is connected |
 | `api.x.com` | X feed (Feeds) | Only while X is connected in Feeds |
 | `bsky.social` | Bluesky feed (Feeds) | Only while Bluesky is connected in Feeds |
+| `commons.wikimedia.org` | Artist photo and its credit (Lens Music) | With Fill in artist and album pages on; sends the photo's file name (the picture itself comes from upload.wikimedia.org) |
+| `coverartarchive.org` | Album covers (Lens Music) | With Fill in artist and album pages on, for albums Lens hasn't seen play; sends the album's MusicBrainz id (pictures come from archive.org) |
 | `duckduckgo.com` | Search engine choice in Lens Browser; its search suggestions when turned on | Opened when you search with it chosen. Lens contacts it only with Search suggestions as you type turned on (off by default); what you type in the address bar is sent |
 | `easylist.to` | Lens Browser ad and tracker filter lists | Weekly while ad blocking is on (on by default) |
 | `en.wikipedia.org` | Magic Search Wikipedia results | Only when you run a Magic Search; the search text is sent |
@@ -36,6 +38,7 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 | `html.duckduckgo.com` | Magic Search web results | Only when you run a Magic Search; the search text is sent |
 | `huggingface.co` | Whisper speech models for voice and transcription | Only after you press Download; checked against a pinned SHA-256 |
 | `lrclib.net` | Synced lyrics | While synced lyrics are on (off by default) and a song plays; sends title, artist, album, length |
+| `musicbrainz.org` | Artist and album pages (Lens Music) | While Fill in artist and album pages is on (off by default), for an artist or album page you open and the song that has played 20 s; sends the artist and album name |
 | `oauth.reddit.com` | Reddit feed (Feeds) | Only while Reddit is connected in Feeds |
 | `oauth2.googleapis.com` | YouTube sign-in tokens (Feeds) | Only while YouTube is connected in Feeds |
 | `objects.githubusercontent.com` | Where GitHub release downloads redirect | Same as github.com downloads |
@@ -52,6 +55,7 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 | `www.googleapis.com` | YouTube subscriptions (Feeds) | Only while YouTube is connected in Feeds |
 | `www.reddit.com` | Reddit sign-in (Feeds) | Only when you connect Reddit in Feeds |
 | `www.startpage.com` | Search engine choice in Lens Browser; its search suggestions when turned on | Opened when you search with it chosen. Lens contacts it only with Search suggestions as you type turned on (off by default); what you type in the address bar is sent |
+| `www.wikidata.org` | Artist photo and bio (Lens Music) | With Fill in artist and album pages on; sends the artist's Wikidata id |
 | `www.youtube.com` | YouTube channel feeds | Only for channels you add to Feeds |
 
 ## Opened only when you click (in your browser or Lens Browser)
@@ -125,6 +129,7 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 | `developer.chrome.com` | Link in the in-app guide | When you click |
 | `developer.microsoft.com` | WebView2 download link in the notice for an outdated runtime | Shown only when WebView2 is older than 120 |
 | `learn.microsoft.com` | Link in the in-app guide | When you click |
+| `lensdesktop.com` | Contact address in Lens Music's User-Agent for MusicBrainz and Wikimedia | Never contacted by this |
 | `spicetify.app` | Mentioned in a Spicetify help line | Never contacted |
 | `web.dev` | Link in the in-app guide | When you click |
 | `www.apache.org` | Licence link in the third-party notices (in-app guide) | When you click |

@@ -27,7 +27,8 @@ import { LensMusicMark } from "./LensMusicMark";
 import { LensLogo } from "../browser/LensLogo";
 import { isLiked, toggleLike, useLikes, type LikedSong } from "./localLikes";
 import { AlbumPage, ArtistPage, LibraryPage, type LibNav, type LibraryView } from "./LibraryViews";
-import { findAlbum, findArtist, librarySongs, loadPins, pinId, togglePin, type Pin } from "./library";
+import { emptyAlbum, emptyArtist, findAlbum, findArtist, librarySongs, loadPins, pinId, togglePin, type Pin } from "./library";
+import { forgetCatalog } from "./catalog";
 import "./music.css";
 import { oops, quiet } from "../ui/oops";
 
@@ -374,8 +375,15 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
   };
   const pickView = (v: StageView) => setStageView(v);
   const libView = view === "home" || view === "songs" || view === "albums" || view === "artists";
-  const artistPage = page?.kind === "artist" ? findArtist(songs, page.name) : null;
-  const albumPage = page?.kind === "album" ? findAlbum(songs, page.album, page.artist) : null;
+  // With the catalogue on, any artist or album opens (a discography links to albums never played here).
+  const catalog = !!cfg?.catalog;
+  const artistPage = page?.kind === "artist" ? findArtist(songs, page.name) ?? (catalog ? emptyArtist(page.name) : null) : null;
+  const albumPage = page?.kind === "album" ? findAlbum(songs, page.album, page.artist) ?? (catalog ? emptyAlbum(page.album, page.artist) : null) : null;
+  const catalogProps = {
+    catalog,
+    onCatalog: () => { if (cfg && !fixed) music.setConfig({ ...cfg, catalog: true }).then((c) => (forgetCatalog(), setCfg(c))).catch(oops("turn on artist and album pages")); },
+    open: (url: string) => { if (url && !fixed) void invoke("browser_open", { url }).catch(oops("open the link")); },
+  };
   const showLibrary = !!page || libView;
   const search = (q: string) => {
     setQuery(q);
@@ -431,8 +439,8 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
 
         {showLibrary ? (
           page ? (
-            artistPage ? <ArtistPage artist={artistPage} likes={likes} nav={nav} pins={pins} onPin={onPin} />
-              : albumPage ? <AlbumPage album={albumPage} likes={likes} nav={nav} pins={pins} onPin={onPin} />
+            artistPage ? <ArtistPage artist={artistPage} likes={likes} nav={nav} pins={pins} onPin={onPin} {...catalogProps} />
+              : albumPage ? <AlbumPage album={albumPage} likes={likes} nav={nav} pins={pins} onPin={onPin} {...catalogProps} />
               : <section className="lm-lib"><div className="lm-q-empty lm-lib-empty">Lens hasn't seen {page.kind === "artist" ? page.name : page.album} play on this PC yet.</div></section>
           ) : <LibraryPage view={view as LibraryView} songs={songs} likes={likes} nav={nav} />
         ) : (<>

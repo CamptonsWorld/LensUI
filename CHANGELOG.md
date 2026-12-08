@@ -123,6 +123,13 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **The Dock and Top Bar stay smooth.** Reading or saving a selection, opening the Cleaner overview and changing folder icons no longer make them pause.
 
 ### Changed
+- **Lens Music fills in artist and album pages.** Turn on "Fill in artist and album pages" (one
+  click on any artist page, or Settings › Music) and the songs Spotify or any other player shows in
+  Windows' media controls lead to full pages: the artist's photo with its credit, a short bio from
+  Wikipedia, every album and EP with its year and cover, and each album's full track list with the
+  songs you played marked. It comes from MusicBrainz, Wikipedia and the Cover Art Archive. Lens sends
+  only artist and album names, keeps the answers on this PC, and looks up the song that's playing in
+  the background so its pages open at once. Lens never reads Spotify's sign-in or files.
 - **Lens Music: a library and Immersive looks.** Home, Songs, Albums and Artists, plus pages for
   each artist and album and Pins in the sidebar, all from what you played on this PC. Immersive
   gains Full picture, Lyrics only and Cover only (press M to switch).

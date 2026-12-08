@@ -69,6 +69,7 @@ adds a host that isn't listed there. In short:
 | Magic Search | `html.duckduckgo.com`, `en.wikipedia.org` | Only when you run a Magic Search | The search text |
 | Search suggestions in Lens Browser | the engine you picked: `duckduckgo.com`, `suggestqueries.google.com`, `api.bing.com`, `search.brave.com`, `ac.ecosia.org` or `www.startpage.com` | Only while Search suggestions as you type is on (off by default). Answers, history and site suggestions stay on this PC | What you type in the address bar |
 | Synced lyrics | `lrclib.net` | While synced lyrics are on (off by default) | Song title, artist, album, length |
+| Artist and album pages in Lens Music | `musicbrainz.org`, `www.wikidata.org`, `commons.wikimedia.org` and `upload.wikimedia.org`, `en.wikipedia.org`, `coverartarchive.org` and `archive.org` | While Fill in artist and album pages is on (off by default): when you open an artist or album page, and for the song that's playing once it has played 20 seconds. Answers are kept on this PC | The artist and album name, and the databases' own ids |
 | Spotify | `accounts.spotify.com`, `api.spotify.com` | Only while you've connected Spotify | What Spotify needs to control playback |
 | Last.fm | `ws.audioscrobbler.com` | Only while connected (off by default) | What you listen to |
 | Feeds you connect | `accounts.google.com`, `oauth2.googleapis.com`, `www.googleapis.com`, `www.youtube.com`, `www.reddit.com`, `oauth.reddit.com`, `bsky.social`, `api.x.com` | Only for accounts and feeds you add | Sign-in tokens; requests for your feed |

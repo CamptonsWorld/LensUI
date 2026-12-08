@@ -980,3 +980,22 @@ html.lm-desk-page, html.lm-desk-page body, html.lm-desk-page #root { background:
 .lm-np .lm-lib-grid.is-row { grid-template-rows: auto; }
 .lm-np .lm-album-page .lm-lib-body { padding-top: 8px; }
 .lm-np.lm-mode-expanded .lm-q-list { -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 20px), transparent); mask-image: linear-gradient(180deg, #000 calc(100% - 20px), transparent); }
+
+/* Fill in artist and album pages (catalog.ts): photo credit, About, discography, full track lists. */
+.lm-np .lm-artist-hero.has-photo .lm-artist-hero-art { object-position: 50% 22%; }
+.lm-np .lm-cat-credit { position: absolute; right: 14px; bottom: 10px; font-size: 11px; font-weight: 500; color: rgb(255 255 255 / 0.72); max-width: 45%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lm-np .lm-cat-offer { display: flex; align-items: center; gap: 12px; margin: 4px 4px 12px; padding: 12px 14px; border-radius: 12px; background: var(--lm-row); border: 1px solid var(--lm-line); font-size: 13px; line-height: 1.45; color: var(--lm-ink-2); }
+.lm-np .lm-cat-offer > svg { flex: 0 0 auto; color: var(--lm-ink); }
+.lm-np .lm-cat-offer > span { flex: 1 1 auto; min-width: 0; }
+.lm-np .lm-cat-offer .lm-pill { flex: 0 0 auto; }
+.lm-np .lm-cat-loading { padding: 4px 4px 10px; }
+.lm-np .lm-cat-about { margin: 4px 4px 6px; max-width: 72ch; display: grid; gap: 6px; }
+.lm-np .lm-cat-about p { margin: 0; font-size: 14px; line-height: 1.55; font-weight: 500; color: var(--lm-ink-2); }
+.lm-np .lm-cat-meta { font-size: 12px; color: var(--lm-ink-3); }
+.lm-np .lm-cat-src { text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 3px; }
+.lm-np .lm-lib-card.is-played .lm-lib-sub { color: var(--lm-ink-2); }
+.lm-np .lm-cat-disc { margin: 12px 4px 4px; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--lm-ink-3); }
+.lm-np:not(.lm-mode-compact) .lm-cat-tracks .lm-row { grid-template-columns: 24px minmax(0, 1fr) minmax(0, 170px) 52px; min-height: 46px; }
+.lm-np .lm-cat-tracks .lm-row.is-unplayed { background: transparent; color: var(--lm-ink-2); font-weight: 500; }
+.lm-np .lm-cat-tracks .lm-row.is-unplayed:hover { background: var(--lm-row); }
+.lm-set-pair { display: inline-flex; gap: 8px; align-items: center; }
