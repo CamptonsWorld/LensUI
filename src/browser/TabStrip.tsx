@@ -3,12 +3,17 @@
 // between tabs (roving focus), Enter or Space opens, Delete closes. Folders are a chip that opens
 // a list; the active space is a chip too. While a list is open the page hides (onPopover), since
 // the native page draws above the frame.
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { captureFlip, type FlipCapture } from "../ui/motion";
+import { useHold } from "./NewLauncher";
+import { dragFromBare, isBareTabSpace } from "./bareDrag";
 import { ChevronDown, Columns2, Folder as FolderIcon, Plus, X } from "lucide-react";
 import type { BrowserState, Tab } from "./api";
 import { avatar, hostOf, tabLabel } from "./model";
 import { Avatar, spaceLabel } from "./Sidebar";
 import { stripKey, type TabStyle } from "./tabModes";
+import { domOrder, pickHow } from "./tabSelect";
+import { volumeMark } from "./tabTools";
 
 export interface StripProps {
   /** Drawn last in the strip: the window's traffic lights when the strip is the top row. */
@@ -21,6 +26,8 @@ export interface StripProps {
   onActivate(id: string): void;
   onClose(id: string): void;
   onNewTab(): void;
+  /** Hold (or right-click) +: the window of things to start (NewLauncher.tsx). */
+  onNewHold?(el: HTMLElement, hover?: boolean): void;
   onSpace(id: string): void;
   /** A tab dropped before another (null: at the end of the row). */
   onDrop?(id: string, beforeId: string | null): void;
@@ -32,11 +39,21 @@ export interface StripProps {
   onPopover?(open: boolean): void;
   /** A tab started (id) or stopped (null) being dragged (split view drop zones). */
   onDragTab?(id: string | null): void;
+  /** Pinned tabs live in the pane instead (Layout › Pinned tabs: In the pane), so the row skips them. */
+  hidePinned?: boolean;
+  /** Tabs picked with Ctrl+click or Shift+click (docs/plans/tab-tools.md). */
+  picked?: string[];
+  /** Ctrl+click (toggle) or Shift+click (range) on a tab; `order` is the tabs as drawn. */
+  onPick?(id: string, how: "toggle" | "range", order: string[]): void;
+  /** Lens pages open as tabs (chats, docs: LensTabs.tsx), drawn after the page tabs. */
+  lensTabs?: React.ReactNode;
+  /** A Lens tab is in front, so no page tab shows as the open one. */
+  lensFront?: boolean;
 }
 
 /** Tabs of the active space in strip order: pinned first, loose tabs, then folder chips. */
-export function stripModel(s: BrowserState) {
-  const tabs = s.tabs.filter((t) => t.spaceId === s.activeSpace && !t.archivedMs).sort((a, b) => Number(b.pinned) - Number(a.pinned) || a.order - b.order);
+export function stripModel(s: BrowserState, hidePinned = false) {
+  const tabs = s.tabs.filter((t) => t.spaceId === s.activeSpace && !t.archivedMs && !(hidePinned && t.pinned && t.id !== s.activeTab)).sort((a, b) => Number(b.pinned) - Number(a.pinned) || a.order - b.order);
   const folders = s.folders.filter((f) => f.spaceId === s.activeSpace);
   const inFolder = (t: Tab) => !!t.folderId && folders.some((f) => f.id === t.folderId);
   // The active tab always shows in the strip, even when it lives in a folder.
@@ -45,17 +62,46 @@ export function stripModel(s: BrowserState) {
   return { loose, chips };
 }
 
+/**
+ * Dragging a tab along the row: where it would land and how far each other tab slides to make room
+ * (2026-12-07, Campton: "tabs don't move out of the way"). `centers` are the row's tab centres at
+ * drag start, `d` the dragged tab's index, `w` its width plus the gap, `lo..hi` the slots it may
+ * take (pinned tabs stay with pinned tabs). Returns the slot among the other tabs (0 = first).
+ */
+export function dragSlot(centers: number[], d: number, w: number, x: number, lo: number, hi: number): number {
+  let k = 0;
+  centers.forEach((c, j) => {
+    if (j === d) return;
+    // Where this tab's centre would sit with the dragged one lifted out; the held tab passes it once
+    // the pointer is half the held tab's width beyond that (it swaps as the two centres cross).
+    if ((j > d ? c - w : c) + w / 2 < x) k++;
+  });
+  return Math.max(lo, Math.min(hi, k));
+}
+
+/** How far tab `j` slides (px) while the tab at `d` is held over slot `k`. */
+export function dragShift(j: number, d: number, k: number, w: number): number {
+  if (j === d) return 0;
+  const m = j > d ? j - 1 : j; // its place among the other tabs
+  const after = m >= k;
+  const wasAfter = j > d;
+  return after && !wasAfter ? w : !after && wasAfter ? -w : 0;
+}
+
 export function TabStrip(p: StripProps) {
   const s = p.state;
-  const { loose, chips } = stripModel(s);
+  const { loose, chips } = stripModel(s, p.hidePinned);
   const [open, setOpen] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
+  const holdFns = useHold((el, hover) => p.onNewHold?.(el, hover));
+  const hold = p.onNewHold ? holdFns : {};
+  const bareDrag = useMemo(() => dragFromBare(isBareTabSpace), []);
   // A full row scrolls (wheel or trackpad) and keeps the open tab in view.
   const rowRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     rowRef.current?.querySelector<HTMLElement>(".lb-stab.is-active")?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [s.activeTab]);
-  const splitIds = new Set((s.splits ?? []).flatMap((x) => [x.left, x.right]));
+  const splitIds = new Set((s.splits ?? []).flatMap((x) => [x.left, x.right, ...(x.more ?? [])]));
   const space = s.spaces.find((x) => x.id === s.activeSpace);
   const iconOnly = p.style === "compact";
 
@@ -76,8 +122,60 @@ export function TabStrip(p: StripProps) {
     if (to !== null) { e.preventDefault(); focusTab(to); }
   };
 
+  // A tab being dragged along this row: its id and index, its width with the gap, the row's tab
+  // centres when it was picked up, and the slot it's over. `settling`: dropped, waiting for the new
+  // order, so the tabs hold still where they slid instead of snapping back first.
+  const [drag, setDrag] = useState<{ id: string; d: number; w: number; centers: number[]; k: number; lo: number; hi: number; off: number; settling?: boolean } | null>(null);
+  const looseKey = loose.map((t) => t.id).join(",");
+  const dragKey = useRef(looseKey);
+  useLayoutEffect(() => {
+    // The new order arrived: the slid tabs are now where they belong, with no jump.
+    if (drag?.settling && dragKey.current !== looseKey) setDrag(null);
+    dragKey.current = looseKey;
+  }, [looseKey, drag?.settling]);
+  useEffect(() => {
+    if (!drag?.settling) return;
+    const t = window.setTimeout(() => setDrag(null), 900);
+    return () => window.clearTimeout(t);
+  }, [drag?.settling]);
+  const startDrag = (t: Tab, i: number, el: HTMLElement, x: number) => {
+    const kids = [...(rowRef.current?.children ?? [])].filter((x) => (x as HTMLElement).classList.contains("lb-stab")).slice(0, loose.length) as HTMLElement[];
+    if (kids.length !== loose.length) return;
+    const centers = kids.map((k) => { const r = k.getBoundingClientRect(); return r.left + r.width / 2; });
+    const gap = parseFloat(getComputedStyle(rowRef.current!).columnGap || "0") || 0;
+    const pinned = loose.filter((x) => x.pinned).length;
+    const [lo, hi] = t.pinned ? [0, pinned - 1] : [pinned, loose.length - 1];
+    // Where on the tab it was grabbed, so the tab's middle (not the pointer) decides the swap.
+    setDrag({ id: t.id, d: i, w: el.getBoundingClientRect().width + gap, centers, k: i, lo, hi, off: x - centers[i] });
+  };
+  const overDrag = (x: number) => {
+    if (!drag || drag.settling) return;
+    const k = dragSlot(drag.centers, drag.d, drag.w, x - drag.off, drag.lo, drag.hi);
+    if (k !== drag.k) setDrag({ ...drag, k });
+  };
+  const dropDrag = (id: string) => {
+    if (!drag || drag.id !== id || !p.onDrop) return false;
+    const others = loose.filter((t) => t.id !== id);
+    const before = others[drag.k]?.id ?? null;
+    if (drag.k === drag.d) { setDrag(null); return true; }
+    setDrag({ ...drag, settling: true });
+    p.onDrop(id, before);
+    return true;
+  };
+  const [peekId, setPeekId] = useState<string | null>(null);
+  const peekFlip = useRef<FlipCapture | null>(null);
+  const peekPin = (id: string | null) => {
+    if (id === peekId) return;
+    peekFlip.current = captureFlip(rowRef.current?.children);
+    setPeekId(id);
+  };
+  useLayoutEffect(() => {
+    peekFlip.current?.play({ mode: (el) => (el.classList.contains("is-pinned") ? "clip" : "move") });
+    peekFlip.current = null;
+  }, [peekId]);
+
   return (
-    <div className={`lb-strip lb-strip-${p.style}`} ref={ref} data-tauri-drag-region={p.style === "curved" || p.style === "joined" ? true : undefined}>
+    <div className={`lb-strip lb-strip-${p.style}`} ref={ref} data-tauri-drag-region={p.style === "curved" || p.style === "joined" ? true : undefined} {...bareDrag}>
       {s.spaces.length > 1 && !p.withPane ? (
         <div className="lb-strip-pop-wrap">
           <button className="lb-strip-chip" data-weight="light" aria-haspopup="menu" aria-expanded={open === "spaces"} aria-label={`Space: ${spaceLabel(space?.name)}. Switch space`} onClick={() => setOpen(open === "spaces" ? null : "spaces")}>
@@ -103,11 +201,12 @@ export function TabStrip(p: StripProps) {
         aria-label="Tabs"
         ref={rowRef}
         onWheel={(e) => { const el = e.currentTarget; if (el.scrollWidth > el.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) el.scrollLeft += e.deltaY; }}
-        onDragOver={(e) => { if (p.onDrop) e.preventDefault(); }}
-        onDrop={(e) => { const id = e.dataTransfer.getData("text/lens-tab"); if (id && p.onDrop) { e.preventDefault(); p.onDrop(id, null); } }}
+        onDragOver={(e) => { if (p.onDrop) { e.preventDefault(); overDrag(e.clientX); } }}
+        onDrop={(e) => { const id = e.dataTransfer.getData("text/lens-tab"); if (id && p.onDrop) { e.preventDefault(); if (!dropDrag(id)) p.onDrop(id, null); } }}
+        data-dragging={drag ? (drag.settling ? "settling" : "on") : undefined}
       >
         {loose.map((t, i) => {
-          const active = t.id === s.activeTab && !(p.fresh && !p.addressSlot);
+          const active = t.id === s.activeTab && !(p.fresh && !p.addressSlot) && !(p.lensFront && !p.addressSlot);
           if (active && p.addressSlot) {
             // Merged: the open tab is the address box itself.
             return (
@@ -117,33 +216,47 @@ export function TabStrip(p: StripProps) {
             );
           }
           const label = tabLabel(t);
-          const compactIcon = (iconOnly || t.pinned) && !active;
+          // A pinned tab is just its icon; hovered, it opens out to its name and nudges the rest
+          // along (2026-12-06, Campton). A click opens it.
+          const compactIcon = (iconOnly || t.pinned) && !active && !(t.pinned && peekId === t.id);
+          const picked = !!p.picked?.includes(t.id);
+          const vol = volumeMark(t);
           return (
             <div
               key={t.id}
               role="tab"
               data-tab-id={t.id}
               aria-selected={active}
-              aria-label={`${label}${t.pinned ? ", pinned" : ""}${t.life === "sleeping" ? ", sleeping" : ""}${splitIds.has(t.id) ? ", in split view" : ""}`}
+              aria-label={`${label}${picked ? ", selected" : ""}${t.pinned ? ", pinned" : ""}${t.life === "sleeping" ? ", sleeping" : ""}${splitIds.has(t.id) ? ", in split view" : ""}${vol ? `, volume ${vol}` : ""}`}
+              data-picked={picked || undefined}
               tabIndex={active ? 0 : -1}
               draggable
               data-weight="light"
-              style={{ "--lb-tab-hue": avatar(t.url, t.title).hue } as React.CSSProperties}
-              className={`lb-stab${active ? " is-active" : ""}${t.life === "sleeping" ? " is-sleeping" : ""}${compactIcon ? " is-icon" : ""}${t.pinned ? " is-pinned" : ""}${splitIds.has(t.id) ? " is-split" : ""}`}
-              onClick={() => p.onActivate(t.id)}
+              style={{ "--lb-tab-hue": avatar(t.url, t.title).hue, ...(drag ? { transform: `translateX(${dragShift(i, drag.d, drag.k, drag.w)}px)` } : {}) } as React.CSSProperties}
+              className={`lb-stab${drag?.id === t.id && !drag.settling ? " is-drag-src" : ""}${active ? " is-active" : ""}${picked ? " is-picked" : ""}${t.life === "sleeping" ? " is-sleeping" : ""}${compactIcon ? " is-icon" : ""}${t.pinned ? " is-pinned" : ""}${splitIds.has(t.id) ? " is-split" : ""}`}
+              onClick={(e) => {
+                const how = pickHow(e);
+                if (how !== "plain" && p.onPick) { e.preventDefault(); p.onPick(t.id, how, domOrder(rowRef.current)); return; }
+                p.onActivate(t.id);
+              }}
               onAuxClick={(e) => e.button === 1 && p.onClose(t.id)}
+              onPointerEnter={t.pinned && !active ? () => peekPin(t.id) : undefined}
+              onPointerLeave={t.pinned && !active ? () => peekPin(null) : undefined}
               onKeyDown={(e) => onKey(e, t, i)}
-              onDragStart={(e) => { e.dataTransfer.setData("text/lens-tab", t.id); p.onDragTab?.(t.id); }}
-              onDragEnd={() => p.onDragTab?.(null)}
+              onDragStart={(e) => { e.dataTransfer.setData("text/lens-tab", t.id); e.dataTransfer.effectAllowed = "move"; startDrag(t, i, e.currentTarget, e.clientX); p.onDragTab?.(t.id); }}
+              onDragEnd={() => { p.onDragTab?.(null); setDrag((d) => (d?.settling ? d : null)); }}
               onDragOver={(e) => { if (p.onDrop) e.preventDefault(); }}
               onDrop={(e) => {
                 const id = e.dataTransfer.getData("text/lens-tab");
+                // A drag along this row lands where the tabs made room; one from the pane, before this tab.
+                if (id && p.onDrop && dropDrag(id)) { e.preventDefault(); e.stopPropagation(); return; }
                 if (id && id !== t.id && p.onDrop) { e.preventDefault(); e.stopPropagation(); p.onDrop(id, t.id); }
               }}
             >
               <Avatar url={t.url} title={t.title} size={14} />
               {compactIcon ? null : <span className="lb-tab-title">{label || hostOf(t.url)}</span>}
               {splitIds.has(t.id) && !compactIcon ? <Columns2 size={11} className="lb-dim" aria-hidden /> : null}
+              {vol && !compactIcon ? <span className="lb-tab-vol lb-mono" aria-hidden>{vol}</span> : null}
               {t.badge === "approve" && p.ai && !compactIcon ? <span className="lb-pill">approve</span> : null}
               {compactIcon || t.pinned ? null : (
                 <button className="lb-icon-btn sm lb-tab-x" data-weight="medium" tabIndex={-1} aria-label={`Close ${label}`} onClick={(e) => { e.stopPropagation(); p.onClose(t.id); }}><X size={11} /></button>
@@ -151,6 +264,7 @@ export function TabStrip(p: StripProps) {
             </div>
           );
         })}
+        {p.lensTabs}
         {p.fresh && !p.addressSlot ? (
           <div role="tab" aria-selected tabIndex={0} data-weight="light" className="lb-stab is-active is-fresh" aria-label="New tab">
             <Plus size={14} aria-hidden />
@@ -158,7 +272,7 @@ export function TabStrip(p: StripProps) {
           </div>
         ) : null}
         {/* Right after the newest tab, like Chrome's, not at the far end of the row. */}
-        <button className="lb-icon-btn sm lb-strip-new" data-weight="medium" aria-label="New tab (Ctrl+T)" onClick={p.onNewTab}><Plus size={13} /></button>
+        <button className="lb-icon-btn sm lb-strip-new" data-weight="medium" aria-label="New tab (Ctrl+T)" aria-description={p.onNewHold ? "Rest the pointer here or right-click for more" : undefined} data-no-tip={p.onNewHold ? true : undefined} onClick={p.onNewTab} {...hold}><Plus size={13} /></button>
       </div>
       {chips.map(({ folder, tabs }) => (
         <div key={folder.id} className="lb-strip-pop-wrap">

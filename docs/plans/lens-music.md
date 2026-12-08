@@ -48,6 +48,30 @@ There are seven groups. Each is a collapsible section with search keywords, so t
 
 Everything is stored in `MusicConfig` (Rust `music/config.rs` + `MusicCard.tsx` DEFAULT), so backup and uninstall keep working. New fields default to today's behaviour.
 
+## Wave 2a: the reference layout (2026-12-04)
+
+Campton sent a reference player and asked for "visual parity… be relentless… use our iconography and aesthetic suite brandkit". Done in this wave: a rail (search, Lyrics / Played before / Liked, the apps playing), a rounded stage tinted from the artwork (big cover, chips, Play and Shuffle pills, lyrics or a song list) with the player bar floating at its foot, and a Now playing column (the song, then Playing next or Played before, and an end-time pill with the sleep timer). Lucide icons at stroke 2.4, white; Arial Rounded; raised keys and pill inputs.
+
+What the reference shows that Lens Music can't, and why: the album's full track list, BPM and key. Windows' media controls share only the song that is playing, so the stage lists your own songs (Played before, Liked) instead, and Playing Next needs Spotify's library.
+
+## Wave 2b: exact match (2026-12-06)
+
+Campton: "It should exactly match the screenshot I sent." Side by side, the gaps closed: no title bar row (window buttons over the right column, the mark at the rail's foot), toolbar keys grouped in dark pills, the song list as the default (album-style rows with a dot, number, stacked meta and a "…" menu), Add to Shelf and "…" beside Play and Shuffle, chips with icons, Shuffle/Repeat and a song count above Now playing, and Playing next with a "From" line.
+
+## Wave 2c: the mini pill (2026-12-06)
+
+Campton, on the Dock pill: "have more hover over options… tabs where people can close this out, adjust the volume up notches and down notches… a visualizer within this small dock icon and the ability to move it from the bottom dock to the top dock… within the settings wheel… juicy in design… add our button feel."
+
+Done: a deeper pill sunk into the bar like the Top Bar search well, with flat keys inside; visualizer bars beside the title; a hover face (Previous, Like, Volume − / meter / +, the gear, Hide until the next song); a settings face behind the gear (move to the Top Bar or Dock, left or right end of the Dock, visualizer, app name, All Lens Music settings); points per notch (2, 4, 5, 10). The same rows sit in Settings › Music. The raised feel now covers the player bar keys and the stage toolbar too. A pop-out wider than the pill would be clipped by the Dock window, so the extra controls are faces inside the pill instead.
+
+## Wave 2d: overlay match (2026-12-06)
+
+Campton: "continue to match the exact placements and functions and sizes of everything, use this image as a transparent overlay." The reference is laid over our window at 50% (1342 × 619) and every box was re-measured: a 142px rail with 24px rows, the stage at 142–1083, a 242px cover, the hero text sitting on the cover's foot, 25px pills, 33px song rows, a 63px player bar with a 354px song card, and the Now playing column at 259px with 40px rows. The progress ring around the play key is gone (Campton), and the mini pill now sits sunk into the bar like the Top Bar search well.
+
+## 0.7 landing fixes (2026-12-07)
+
+From the 0.7 release plan: merged today's main (its drag-to-size grips now size the rail and the Now playing column); the mini player's visualizer is one timer about 8 times a second that stops when the window is hidden and holds still whenever Lens's motion setting or Windows says reduce (no per-frame loop); text under 11px lifted (10.5px only for the uppercase chips and rail headings), so the rail is 152px; the stacked layout rules collapsed into one rule per element.
+
 ## Waves and agents
 
 Each wave is one PR, sized for one or two agents working in parallel on files that don't overlap. Every wave runs the voice check and parity screenshots, and gets the `ready` label before it merges.

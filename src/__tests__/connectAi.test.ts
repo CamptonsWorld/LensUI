@@ -13,7 +13,7 @@ const status = (over: Partial<Gen.ClaudeConnectStatus> = {}, state: Partial<Gen.
   presetDesktop: "ask_before_changes",
   presetCode: "ask_before_changes",
   ...over,
-  state: { desktopInstalled: true, desktopConnected: true, desktopCurrent: true, codeInstalled: true, codePath: "C:\\x\\claude.exe", ...state },
+  state: { desktopInstalled: true, desktopConnected: true, desktopCurrent: true, codeInstalled: true, codePath: "C:\\x\\claude.exe", codeConnected: true, codeCurrent: true, ...state },
 });
 
 describe("Connect AI to Lens Magic", () => {
@@ -36,6 +36,7 @@ describe("Connect AI to Lens Magic", () => {
     expect(routeState("app", status(), false, true).step).toBe("restart");
     expect(routeState("app", status({ seen: [{ client: "claude-desktop", lastSeenMs: 1 }] }), false, true).step).toBe("ready");
     expect(routeState("code", status({}, { codeInstalled: false }), false).step).toBe("install");
+    expect(routeState("code", status({}, { codeCurrent: false }), false).step).toBe("fix");
     expect(routeState("key", null, false).step).toBe("key");
     expect(routeState("key", null, true).step).toBe("ready");
   });

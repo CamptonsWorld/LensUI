@@ -40,6 +40,8 @@ export const FINISH_SURFACES: ReadonlySet<string> = new Set([
   "magic",
   "lensmagic",
   "magicstart",
+  // "Start Lens?" at sign-in: the first Lens thing on screen wears the Dock's finish.
+  "startask",
   "voicehud",
   "lensmenu",
   // The desktop tour's full-screen window: its card is a flyout over the desktop.

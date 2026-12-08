@@ -4,7 +4,7 @@
    (DESIGN.md §4.2). */
 
 /* The page card, over the tab's page (the overlay hides the tab's webview), like .lb-store. */
-.lb-settingsview { position: absolute; inset: 0; z-index: 3; overflow: hidden; background: var(--lb-plate, var(--lens-bg)); }
+.lb-settingsview { position: absolute; inset: 0; z-index: 3; overflow: hidden; background: var(--lb-plate, var(--lens-bg-base)); }
 
 .lbs {
   position: relative;
@@ -16,7 +16,10 @@
 }
 /* No full left pane (tabs on top, or the icon stack): the page lists the sections itself. */
 .lbs.has-nav { grid-template-columns: 220px minmax(0, 1fr); }
-.lbs.has-nav > .lbs-nav { padding: 16px 10px 12px; border-right: 1px solid var(--lens-border); }
+.lbs.has-nav > .lbs-nav { padding: 16px 10px 12px; border-right: 1px solid var(--lens-border); grid-column: 1; grid-row: 1; }
+.lbs.has-nav > .lbs-body { grid-column: 2; grid-row: 1; }
+/* The list's edge sizes it (src/ui/PaneGrip.tsx), as a grid item over the border. */
+.lbs.has-nav > .lbs-grip { position: relative; grid-column: 1; grid-row: 1; justify-self: end; top: auto; bottom: auto; right: auto; margin-right: -4px; height: 100%; }
 
 .lbs-nav { display: flex; flex-direction: column; gap: 8px; min-height: 0; flex: 1; }
 .lbs-nav-head { display: flex; align-items: center; height: 28px; padding: 0 10px; }
@@ -62,7 +65,7 @@
   width: min(680px, 100% - 48px);
   margin: 0 auto;
   padding: 14px 0 10px;
-  background: var(--lb-plate, var(--lens-bg));
+  background: var(--lb-plate, var(--lens-bg-base));
 }
 .lbs-search { position: relative; display: flex; flex: 1; }
 .lbs-search > svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--lens-fg-muted, var(--lens-fg-secondary)); pointer-events: none; }
@@ -123,7 +126,7 @@
   flex: none;
   border-radius: 50%;
   object-fit: cover;
-  box-shadow: 0 0 0 2px var(--lb-plate, var(--lens-bg)), 0 0 0 4px var(--lbs-space, rgb(var(--lens-ink) / 0.12));
+  box-shadow: 0 0 0 2px var(--lb-plate, var(--lens-bg-base)), 0 0 0 4px var(--lbs-space, rgb(var(--lens-ink) / 0.12));
 }
 .lbs-me-pic.is-initials { display: inline-flex; align-items: center; justify-content: center; background: rgb(var(--lens-ink) / 0.1); font-size: 18px; font-weight: 700; }
 .lbs-me-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -143,7 +146,7 @@
   cursor: pointer;
 }
 .lbs-swatch.is-none { background: transparent; color: var(--lens-fg); }
-.lbs-swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--lb-plate, var(--lens-bg)), 0 0 0 4px var(--lens-focus-ring); }
+.lbs-swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--lb-plate, var(--lens-bg-base)), 0 0 0 4px var(--lens-focus-ring); }
 .lbs-swatch:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring); outline-offset: 3px; }
 .lbs-dot { width: 10px; height: 10px; flex: none; border-radius: 50%; background: var(--lbs-space, rgb(var(--lens-ink) / 0.18)); }
 

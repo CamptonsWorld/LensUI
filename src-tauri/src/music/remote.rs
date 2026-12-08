@@ -467,6 +467,11 @@ use std::sync::Mutex;
 
 static RUNNING: AtomicBool = AtomicBool::new(false);
 static STOP: AtomicBool = AtomicBool::new(false);
+/// Where the server listens, so stop, a new pairing and the idle timer can wake its blocking accept.
+static ADDR: Mutex<Option<std::net::SocketAddr>> = Mutex::new(None);
+/// The server's last request (unix ms), for the idle timer.
+static LAST_ACTIVITY: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 static INFO: Mutex<Option<RemoteInfo>> = Mutex::new(None);
 
 /// What Settings and the indicator show.
@@ -500,6 +505,14 @@ pub fn is_running() -> bool {
 /// Asks the server to stop (it closes within a second).
 pub fn stop() {
     STOP.store(true, Ordering::SeqCst);
+    nudge();
+}
+
+/// Wakes the server thread out of its blocking accept.
+fn nudge() {
+    if let Some(addr) = ADDR.lock().ok().and_then(|g| *g) {
+        crate::wake::nudge_listener(addr);
+    }
 }
 
 /// A new pairing code for another phone, while running.
@@ -509,6 +522,7 @@ pub fn new_pairing() -> Result<RemoteInfo, String> {
     }
     let t = random_token()?;
     PENDING_PAIRING.lock().map_err(|_| "busy")?.replace(t);
+    nudge();
     std::thread::sleep(std::time::Duration::from_millis(300));
     Ok(info())
 }
@@ -558,7 +572,11 @@ pub fn start(idle_min: u32) -> Result<RemoteInfo, String> {
         .or_else(|_| std::net::TcpListener::bind((local, 0)))
         .map_err(|_| "Couldn't open a port for Lens Remote.".to_string())?;
     let port = listener.local_addr().map(|a| a.port()).unwrap_or(DEFAULT_PORT);
-    listener.set_nonblocking(true).map_err(|e| e.to_string())?;
+    // Blocking accept: the thread sleeps until a phone connects; stop, a new pairing and the idle
+    // timer below wake it.
+    if let Ok(mut a) = ADDR.lock() {
+        *a = Some(std::net::SocketAddr::from((local, port)));
+    }
     let pairing = random_token()?;
     let idle_min = idle_min.clamp(5, 60);
     let mut st = State::new(local, port, pairing, super::now_unix_ms());
@@ -566,8 +584,23 @@ pub fn start(idle_min: u32) -> Result<RemoteInfo, String> {
     set_info(first.clone());
     STOP.store(false, Ordering::SeqCst);
     RUNNING.store(true, Ordering::SeqCst);
+    LAST_ACTIVITY.store(st.last_activity_ms, Ordering::SeqCst);
+    let idle_ms = idle_min as u64 * 60_000;
+    let gen = GEN.fetch_add(1, Ordering::SeqCst) + 1;
+    // Idle timer: sleeps until the idle limit, then wakes the server so it stops itself.
     std::thread::spawn(move || {
-        let idle_ms = idle_min as u64 * 60_000;
+        while GEN.load(Ordering::SeqCst) == gen && RUNNING.load(Ordering::SeqCst) && !STOP.load(Ordering::SeqCst) {
+            let deadline = LAST_ACTIVITY.load(Ordering::SeqCst).saturating_add(idle_ms);
+            let now = super::now_unix_ms();
+            if now >= deadline {
+                nudge();
+                std::thread::sleep(std::time::Duration::from_secs(1));
+            } else {
+                std::thread::park_timeout(std::time::Duration::from_millis(deadline - now));
+            }
+        }
+    });
+    std::thread::spawn(move || {
         let mut note = None;
         loop {
             let now = super::now_unix_ms();
@@ -583,11 +616,15 @@ pub fn start(idle_min: u32) -> Result<RemoteInfo, String> {
                 st.last_activity_ms = now;
             }
             match listener.accept() {
+                Ok(_) if STOP.load(Ordering::SeqCst) => break,
                 Ok((stream, peer)) => serve(&mut st, stream, peer.ip()),
-                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => std::thread::sleep(std::time::Duration::from_millis(150)),
                 Err(_) => std::thread::sleep(std::time::Duration::from_millis(500)),
             }
+            LAST_ACTIVITY.store(st.last_activity_ms, Ordering::SeqCst);
             set_info(RemoteInfo { on: true, pair_url: st.pair_url(), address: format!("{}:{}", st.local, st.port), phones: st.sessions.len(), idle_min, note: None });
+        }
+        if let Ok(mut a) = ADDR.lock() {
+            *a = None;
         }
         RUNNING.store(false, Ordering::SeqCst);
         set_info(RemoteInfo { on: false, pair_url: None, address: String::new(), phones: 0, idle_min, note });

@@ -273,6 +273,7 @@ pub(crate) struct DockState {
     menu_foreground: Option<isize>,
     pointer_seen: Option<Instant>,
     restated_at: Instant,
+    steady: Steady,
     /// The last decision written to the log (one line per change, see `Decision`).
     logged: Option<Decision>,
 }
@@ -288,6 +289,7 @@ impl Default for DockState {
             menu_foreground: None,
             pointer_seen: None,
             restated_at: Instant::now(),
+            steady: Steady::default(),
             logged: None,
         }
     }
@@ -367,6 +369,93 @@ pub(crate) fn wants_hidden(auto_hide: &str, covered: bool) -> bool {
         "overlap" | "smart" => covered,
         _ => false,
     }
+}
+
+/// How long nothing may cover a Dock before one that hid for "When covered" comes back. The
+/// windows under a Dock are read every pass, and one pass that misses the window (it is being
+/// moved, restored or swapped for another) brought the Dock out for the whole hide delay.
+pub(crate) const UNCOVER_MS: u128 = 250;
+/// After a Dock came out for an app asking for attention, how long until another request may
+/// bring it out again. Every new request brought every Dock on every display out for five
+/// seconds, so an app that asks often (a terminal, a chat) made covered Docks pop in and out all
+/// session. The app's glow is on the Dock the next time it is out, and the pointer at the edge
+/// always brings it out.
+pub(crate) const ATTENTION_AGAIN_MS: u128 = 60_000;
+
+/// What keeps a Dock's hide choice steady from pass to pass. Every Dock has one, the main one
+/// too (watcher.rs), so they can't drift apart.
+#[derive(Debug, Default)]
+pub(crate) struct Steady {
+    covered: bool,
+    clear_since: Option<Instant>,
+    attention_was: bool,
+    attention_out: bool,
+    attention_ended: Option<Instant>,
+}
+
+impl Steady {
+    /// One pass: should this Dock hide (the pointer then decides when, see `dock_step`)?
+    /// `covered_now`: a window overlaps its pill this pass. `in_use`: a menu, hover card, Search
+    /// or Settings holds it out. `attention`: an app has just started asking for attention.
+    pub(crate) fn step(&mut self, auto_hide: &str, covered_now: bool, in_use: bool, attention: bool, now: Instant) -> bool {
+        // Covered at once; uncovered only after nothing has covered it for a moment.
+        if covered_now {
+            self.covered = true;
+            self.clear_since = None;
+        } else if self.covered {
+            let since = *self.clear_since.get_or_insert(now);
+            if now.duration_since(since).as_millis() >= UNCOVER_MS {
+                self.covered = false;
+                self.clear_since = None;
+            }
+        }
+        let wants = wants_hidden(auto_hide, self.covered);
+        // A request brings a Dock that would hide out once, then not again for a while.
+        if attention && !self.attention_was {
+            let rested = self.attention_ended.map(|t| now.duration_since(t).as_millis() >= ATTENTION_AGAIN_MS).unwrap_or(true);
+            self.attention_out = wants && rested;
+        } else if !attention && self.attention_was && self.attention_out {
+            self.attention_out = false;
+            self.attention_ended = Some(now);
+        }
+        self.attention_was = attention;
+        wants && !in_use && !self.attention_out
+    }
+
+    /// A window covers this Dock (steadied: see `UNCOVER_MS`).
+    pub(crate) fn covered(&self) -> bool {
+        self.covered
+    }
+
+    /// This Dock is out for an app asking for attention.
+    pub(crate) fn attention_out(&self) -> bool {
+        self.attention_out
+    }
+
+    /// Waiting out `UNCOVER_MS` after a window moved off (the watcher keeps its pace meanwhile).
+    pub(crate) fn settling(&self) -> bool {
+        self.clear_since.is_some()
+    }
+}
+
+impl DockState {
+    /// Nothing for this Dock is waiting out a delay, held out or open (the watcher may park).
+    pub(crate) fn quiet(&self, rep: &Reports) -> bool {
+        self.edge_since.is_none()
+            && self.leave_since.is_none()
+            && self.menu_idle_since.is_none()
+            && self.settings_since.is_none()
+            && !self.steady.settling()
+            && !self.steady.attention_out()
+            && self.pointer_seen.map(|t| t.elapsed().as_millis() >= crate::app::watcher::DOCK_FOCUS_GRACE_MS).unwrap_or(true)
+            && !rep.menu_open
+            && rep.flyout.2 <= 0
+    }
+}
+
+/// Every extra Dock is quiet (see `DockState::quiet`).
+pub(crate) fn all_quiet(states: &BTreeMap<String, DockState>) -> bool {
+    states.iter().all(|(label, st)| st.quiet(&reports(label)))
 }
 
 /// What one pass decided for an extra Dock, logged when it changes so lens.log shows why a Dock
@@ -501,7 +590,11 @@ pub(crate) fn tick(
         if !is_extra(&label) {
             continue;
         }
-        let Ok(Some(mon)) = win.current_monitor() else { continue };
+        // No classic frame, ever: the window library puts the caption bits back when it
+        // re-applies its flags, and on a scaled display Windows then draws an empty title bar.
+        crate::app::place::drop_frame(&win);
+        crate::app::place::guard_caption(&win);
+        let Ok(Some(mon)) = win.fast_current_monitor() else { continue };
         let Ok(wp) = win.fast_outer_position() else { continue };
         let (mp, ms, scale) = (mon.position(), mon.size(), mon.scale_factor());
         let monr = (mp.x, mp.y, mp.x + ms.width as i32, mp.y + ms.height as i32);
@@ -546,7 +639,7 @@ pub(crate) fn tick(
                 dock_focused: focused,
                 cursor_over_pill: over_pill,
                 cursor_over_dock_window: on_flyout,
-                click_outside: !on_flyout && !over_pill && clicked,
+                click_outside: menu_open && crate::app::outside_click::fresh_click(&label, true, None) && clicked && !on_flyout && !over_pill,
                 foreground_other_app: foreground_is_other_app(),
                 foreground_changed: changed,
                 settings_visible: settings_vis && settings_host == label,
@@ -564,13 +657,15 @@ pub(crate) fn tick(
             menu_open = false;
             let _ = app.emit_to(label.as_str(), "lens://dock-dismiss-menus", ());
         }
-        let covered = matches!(cfg.dock.auto_hide.as_str(), "overlap" | "smart")
+        let covered_now = matches!(cfg.dock.auto_hide.as_str(), "overlap" | "smart")
             && overlap_zone
                 .map(|o| pass_overlaps(pass_rects, (o.left, o.top, o.right, o.bottom)))
                 .unwrap_or(false);
-        // An app asking for attention brings every Dock out for a moment, as it does the main one.
-        let held = guard.blocks_hide || crate::attention::wants_dock_revealed();
-        let should_hide = !held && wants_hidden(cfg.dock.auto_hide.as_str(), covered);
+        // The same steadied rule the main Dock runs (`Steady`): an app asking for attention
+        // brings a Dock out once, and a window that covers it keeps it hidden.
+        let should_hide = st.steady.step(cfg.dock.auto_hide.as_str(), covered_now, guard.blocks_hide, crate::attention::wants_dock_revealed(), now);
+        let covered = st.steady.covered();
+        let held = guard.blocks_hide || st.steady.attention_out();
         let pointer_here = cursor.map(|(x, y)| x >= monr.0 && x < monr.2 && y >= monr.1 && y < monr.3).unwrap_or(false);
         let vis = dock_step(st.visible, should_hide, over_pill || in_keep, at_edge, &mut st.edge_since, &mut st.leave_since, now, REVEAL_MS, leave_ms(pointer_here));
         let restate = st.restated_at.elapsed() >= Duration::from_millis(2000);
@@ -691,6 +786,107 @@ mod tests {
         assert!(dock_step(false, false, false, false, &mut e, &mut l, ms(0), REVEAL_MS, LEAVE_MS));
     }
 
+    /// One Dock run the way `tick` and the main watcher run it: `Steady` then `dock_step`.
+    struct Sim {
+        steady: Steady,
+        visible: bool,
+        edge: Option<Instant>,
+        leave: Option<Instant>,
+        t0: Instant,
+        flips: u32,
+    }
+
+    impl Sim {
+        fn new() -> Self {
+            Sim { steady: Steady::default(), visible: true, edge: None, leave: None, t0: Instant::now(), flips: 0 }
+        }
+        /// One pass at `ms`: (covered, in use, attention, pointer at the edge). Returns shown.
+        fn pass(&mut self, ms: u64, covered: bool, in_use: bool, attention: bool, at_edge: bool) -> bool {
+            let now = self.t0 + Duration::from_millis(ms);
+            let hide = self.steady.step("overlap", covered, in_use, attention, now);
+            let vis = dock_step(self.visible, hide, at_edge, at_edge, &mut self.edge, &mut self.leave, now, REVEAL_MS, LEAVE_MS);
+            if vis != self.visible {
+                self.flips += 1;
+            }
+            self.visible = vis;
+            vis
+        }
+        /// Passes every 65 ms (the watcher's pace) from `from` up to `to`.
+        fn run(&mut self, from: u64, to: u64, covered: bool, attention: bool) {
+            let mut ms = from;
+            while ms < to {
+                self.pass(ms, covered, false, attention, false);
+                ms += 65;
+            }
+        }
+    }
+
+    #[test]
+    fn a_covered_dock_stays_hidden_until_the_pointer_asks() {
+        // From lens.log on Campton's PC: a side display's Dock under a window went
+        // "held out=true -> shown", "held out=false -> hidden" dozens of times a session.
+        let mut d = Sim::new();
+        d.run(0, 1_000, true, false);
+        assert!(!d.visible, "covered and left alone: hidden");
+        assert_eq!(d.flips, 1);
+        // One pass misses the window under it (being moved, restored): it used to pop out.
+        d.pass(1_000, false, false, false, false);
+        assert!(!d.visible, "one pass uncovered is not uncovered");
+        d.run(1_065, 3_000, true, false);
+        // An app asks for attention: out once for those five seconds, then hidden again.
+        d.run(3_000, 8_000, true, true);
+        assert!(d.visible, "the first request shows it");
+        d.run(8_000, 10_000, true, false);
+        assert!(!d.visible);
+        assert_eq!(d.flips, 3);
+        // The same app (or another) asks again and again over the next minute: it stays hidden.
+        for start in [12_000u64, 20_000, 31_000, 45_000, 58_000] {
+            d.run(start, start + 5_000, true, true);
+            assert!(!d.visible, "no second reveal {} ms in", start);
+            d.run(start + 5_000, start + 6_000, true, false);
+        }
+        assert_eq!(d.flips, 3, "no flapping");
+        // The pointer resting at its edge always brings it out, and it leaves when the pointer does.
+        d.pass(70_000, true, false, false, true);
+        assert!(d.pass(70_000 + REVEAL_MS as u64, true, false, false, true));
+        d.run(70_200, 71_000, true, false);
+        assert!(!d.visible);
+        // Much later a request shows it again.
+        d.run(140_000, 141_000, true, true);
+        assert!(d.visible, "after a rest, attention reveals again");
+    }
+
+    #[test]
+    fn an_uncovered_dock_comes_back_after_a_moment_and_holds_still_apply() {
+        let mut d = Sim::new();
+        d.run(0, 1_000, true, false);
+        assert!(!d.visible);
+        // The window is moved away: back after UNCOVER_MS, not on the first pass.
+        assert!(!d.pass(1_000, false, false, false, false));
+        assert!(d.pass(1_000 + UNCOVER_MS as u64, false, false, false, false));
+        assert!(!d.steady.covered());
+        // Covered again while a menu or Settings is in use: stays out, then goes once it closes.
+        assert!(d.pass(2_000, true, true, false, false));
+        assert!(d.pass(4_000, true, true, false, false));
+        d.run(4_065, 5_000, true, false);
+        assert!(!d.visible);
+        // In use brings a hidden Dock out at once (Search opened from the keyboard, Settings on it).
+        assert!(d.pass(5_000, true, true, false, false));
+        // A request while nothing covers it changes nothing and doesn't use up the next reveal.
+        let mut e = Sim::new();
+        e.run(0, 5_000, false, true);
+        assert!(e.visible && !e.steady.attention_out());
+        e.run(5_000, 7_000, true, false);
+        assert!(!e.visible);
+        e.run(7_000, 8_000, true, true);
+        assert!(e.visible && e.steady.attention_out());
+        // "Never" stays out and "Always" hides whatever is or isn't under it.
+        let mut s = Steady::default();
+        let now = Instant::now();
+        assert!(!s.step("never", true, false, false, now));
+        assert!(s.step("always", false, false, false, now));
+    }
+
     #[test]
     fn docks_on_screens_you_left_close_by_themselves_later() {
         assert_eq!(leave_ms(true), LEAVE_MS);
@@ -785,7 +981,10 @@ mod tests {
         // One copy of the hide choice and the reveal / hide step. The main watcher had its own,
         // and the two drifted (side Docks that never hid, a Dock that forgot its click state).
         let watcher = include_str!("watcher.rs");
-        assert!(watcher.contains("extra_docks::wants_hidden("));
+        // The hide choice, steadied (`Steady::step` calls `wants_hidden`), with nothing beside it.
+        assert!(watcher.contains("dock_steady.step(") && watcher.contains("extra_docks::Steady::default()"));
+        assert!(!watcher.contains("extra_docks::wants_hidden("));
+        assert!(include_str!("extra_docks.rs").contains("st.steady.step("));
         assert!(watcher.contains("extra_docks::dock_step("));
         assert!(watcher.contains("extra_docks::REVEAL_MS"));
         assert!(watcher.contains("extra_docks::leave_ms("));
@@ -817,6 +1016,23 @@ mod tests {
         assert!(!all_ready_with(true, 1, &both[..1], &loaded), "one still being built");
         assert!(!all_ready_with(true, 0, &both, &loaded), "one page still loading");
         assert!(all_ready_with(true, 0, &both[..1], &loaded));
+    }
+
+    #[test]
+    fn a_dock_waiting_out_a_delay_is_not_quiet() {
+        let rep = Reports::default();
+        let st = DockState::default();
+        assert!(st.quiet(&rep));
+        let mut leaving = DockState::default();
+        leaving.leave_since = Some(Instant::now());
+        assert!(!leaving.quiet(&rep));
+        let mut uncovering = DockState::default();
+        uncovering.steady.step("overlap", true, false, false, Instant::now());
+        uncovering.steady.step("overlap", false, false, false, Instant::now());
+        assert!(uncovering.steady.settling());
+        assert!(!uncovering.quiet(&rep));
+        assert!(!st.quiet(&Reports { menu_open: true, ..Reports::default() }));
+        assert!(!st.quiet(&Reports { flyout: (0, 0, 300, 200), ..Reports::default() }));
     }
 
     #[test]

@@ -12,7 +12,9 @@ pub(crate) fn list_monitors_cmd() -> Vec<win_monitors::MonitorInfo> {
 // desktop row asks every 5 s: keep it off the main thread.
 #[tauri::command(async)]
 pub(crate) fn list_desktop_items_cmd() -> Vec<DesktopItem> {
-    list_desktop_items()
+    crate::blocking::block_here(|| {
+        list_desktop_items()
+    })
 }
 
 #[tauri::command]
@@ -22,8 +24,9 @@ pub(crate) fn set_desktop_icons_hidden_cmd(hide: bool) -> bool {
     is_desktop_icons_hidden()
 }
 
+// Async so the desktop tab's poll never waits on the main thread (it reads one flag).
 #[tauri::command]
-pub(crate) fn get_desktop_icons_hidden_cmd() -> bool {
+pub(crate) async fn get_desktop_icons_hidden_cmd() -> bool {
     is_desktop_icons_hidden()
 }
 
@@ -73,11 +76,16 @@ fn disable_dwm_transitions(win: &tauri::WebviewWindow) {
 
 pub(crate) fn glide_show_surface(app: &AppHandle, label: &str, focus: bool) {
     use crate::app::surface_state::{self, Step};
+    if crate::commands::power::quitting() {
+        return; // Lens is leaving: nothing opens (a shortcut pressed during Quit)
+    }
     // A show always wins: it takes a new generation, so a hide still in flight (the page's late
     // "exit done", or the fallback timer) can no longer hide this window.
     let Step::Show(generation) = surface_state::request_show(label) else {
         return;
     };
+    // A page suspended while hidden wakes first, so it hears "pre" and its first frame is fresh.
+    crate::app::suspend::wake(app, label);
     // Put the page in its start pose before the window appears, so the first visible frame is
     // never the old open (or closed) pose snapping into place.
     let _ = app.emit(
@@ -127,10 +135,10 @@ pub(crate) fn glide_show_surface(app: &AppHandle, label: &str, focus: bool) {
 
 /// The Widget drawer has a fixed spot on its display: it is placed there on the invoking display.
 fn place_widgets_on_invoker(app: &AppHandle) {
-    let (Some(win), Some(state)) = (app.get_webview_window("widgets"), app.try_state::<AppState>()) else {
+    let (Some(win), Some(_)) = (app.get_webview_window("widgets"), app.try_state::<AppState>()) else {
         return;
     };
-    let cfg = state.config.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let cfg = crate::config::snapshot();
     if let Some(mon) = crate::app::invoker::open_on_invoker(app, "widgets", &cfg.func.target_monitor) {
         crate::app::setup::place_by_rule(&cfg, "widgets", &win, &mon);
     }
@@ -271,6 +279,8 @@ pub(crate) fn surface_exit_done_cmd(app: AppHandle, label: String, generation: u
 }
 
 pub(crate) fn dismiss_other_surfaces(app: &AppHandle, keep: &str) {
+    // The surface about to open wakes first if it was suspended, before any event is sent to it.
+    crate::app::suspend::wake(app, keep);
     for other in ["palette", "quicksettings", "widgets", "settings", "launcher", "overview"] {
         if other != keep {
             glide_hide_surface(app, other);
@@ -388,7 +398,7 @@ pub(crate) fn sync_topbar_search_cmd(app: AppHandle, state: State<AppState>, que
     let was_visible = win.fast_is_visible().unwrap_or(false) && !win.fast_is_minimized().unwrap_or(false);
     if !was_visible {
         dismiss_other_surfaces(&app, "palette");
-        let cfg = state.config.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let cfg = crate::config::snapshot();
         if let Some(mon) = crate::app::invoker::open_on_invoker(&app, "palette", &cfg.func.target_monitor) {
             let pos = mon.position();
             let size = mon.size();
@@ -433,7 +443,7 @@ pub(crate) fn toggle_palette_anchored(app: AppHandle, state: State<AppState>, an
     // Mutual exclusion across ALL surfaces (closes Control Center, Quick Settings, Widgets, Desktop Drawer cleanly)
     dismiss_other_surfaces(&app, "palette");
 
-    let cfg = state.config.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let cfg = crate::config::snapshot();
     if let Some(mon) = crate::app::invoker::open_on_invoker(&app, "palette", &cfg.func.target_monitor) {
         let pos = mon.position();
         let size = mon.size();
@@ -740,7 +750,7 @@ fn open_quicksettings(
         }
         dismiss_other_surfaces(&app, "quicksettings");
 
-        let cfg = state.config.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let cfg = crate::config::snapshot();
         let dock_w = *state.dock_pill_width.lock().unwrap_or_else(|e| e.into_inner());
         // Opens on the display it was invoked from, by that display's Dock (app/invoker.rs).
         if let Some(mon) = crate::app::invoker::open_on_invoker(&app, "quicksettings", &cfg.func.target_monitor) {
@@ -815,8 +825,9 @@ pub(crate) fn surface_alive_cmd(label: String) {
     crate::app::loadguard::beat(&label);
 }
 
+// Async: the Dock asks every few seconds, and the answer needs no main thread (FastWin).
 #[tauri::command]
-pub(crate) fn is_surface_visible_cmd(app: AppHandle, label: String) -> bool {
+pub(crate) async fn is_surface_visible_cmd(app: AppHandle, label: String) -> bool {
     app.get_webview_window(&label)
         .map(|w| w.fast_is_visible().unwrap_or(false) && !w.fast_is_minimized().unwrap_or(false))
         .unwrap_or(false)
@@ -840,7 +851,7 @@ pub(crate) fn toggle_surface(app: AppHandle, label: String) {
             dismiss_other_surfaces(&app, &label);
             if label == "settings" {
                 if let Some(state) = app.try_state::<AppState>() {
-                    let cfg = state.config.lock().unwrap_or_else(|e| e.into_inner()).clone();
+                    let cfg = crate::config::snapshot();
                     let dock_w = *state.dock_pill_width.lock().unwrap_or_else(|e| e.into_inner());
                     open_settings_on_invoker(&app, &cfg, dock_w);
                 }
@@ -855,7 +866,7 @@ pub(crate) fn toggle_surface(app: AppHandle, label: String) {
 
 #[tauri::command]
 pub(crate) fn set_settings_content_height_cmd(app: AppHandle, state: State<AppState>, height: f64) {
-    let cfg = state.config.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let cfg = crate::config::snapshot();
     let dock_w = *state.dock_pill_width.lock().unwrap_or_else(|e| e.into_inner());
     position_settings_docked_with_height(&app, &cfg, dock_w, Some(height));
 }
@@ -876,7 +887,7 @@ pub(crate) fn open_dock_popout_tab_cmd(app: AppHandle, state: State<AppState>, t
         return;
     }
     dismiss_other_surfaces(&app, "settings");
-    let cfg = state.config.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let cfg = crate::config::snapshot();
     let dock_w = *state.dock_pill_width.lock().unwrap_or_else(|e| e.into_inner());
     // Already open on another display: a press here brings it here (app/invoker.rs).
     open_settings_on_invoker(&app, &cfg, dock_w);
@@ -912,7 +923,7 @@ pub(crate) fn toggle_settings_docked(app: AppHandle, state: State<AppState>) {
     }
 
     dismiss_other_surfaces(&app, "settings");
-    let cfg = state.config.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let cfg = crate::config::snapshot();
     let dock_w = *state.dock_pill_width.lock().unwrap_or_else(|e| e.into_inner());
     open_settings_on_invoker(&app, &cfg, dock_w);
     let _ = app.emit("lens://settings-open", true);
@@ -939,7 +950,7 @@ pub(crate) fn open_surface(app: AppHandle, state: State<AppState>, label: String
         fit_setup_to_screen(&app, &label);
     }
     if label == "settings" {
-        let cfg = state.config.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let cfg = crate::config::snapshot();
         let dock_w = *state.dock_pill_width.lock().unwrap_or_else(|e| e.into_inner());
         open_settings_on_invoker(&app, &cfg, dock_w);
     }
@@ -990,18 +1001,22 @@ pub(crate) static TASKBAR_PEEK_GEN: std::sync::atomic::AtomicU64 = std::sync::at
 
 /// Temporarily shows the native Windows taskbar (for its system tray), then hides it again.
 #[tauri::command]
-pub(crate) fn peek_native_taskbar_cmd(state: State<AppState>, seconds: u64) {
+pub(crate) fn peek_native_taskbar_cmd(seconds: u64) {
     use std::sync::atomic::Ordering;
-    let cfg = state.config.clone();
     let gen = TASKBAR_PEEK_GEN.fetch_add(1, Ordering::SeqCst) + 1;
+    let shown_for = Duration::from_secs(seconds.clamp(2, 30));
+    // Held a little past the timer, so the watcher (which hides a taskbar it finds visible)
+    // cannot end the peek early; the timer below lets go itself.
+    crate::win_taskbar::begin_peek(shown_for + Duration::from_secs(2));
     set_native_taskbar_hidden(false);
     thread::spawn(move || {
-        thread::sleep(Duration::from_secs(seconds.clamp(2, 30)));
+        thread::sleep(shown_for);
         // Only the most recent peek re-hides, and only if the user still wants the taskbar hidden.
-        if TASKBAR_PEEK_GEN.load(Ordering::SeqCst) == gen
-            && cfg.lock().unwrap_or_else(|e| e.into_inner()).func.hide_native_taskbar
-        {
-            set_native_taskbar_hidden(true);
+        if TASKBAR_PEEK_GEN.load(Ordering::SeqCst) == gen {
+            crate::win_taskbar::end_peek();
+            if crate::config::snapshot().func.hide_native_taskbar {
+                set_native_taskbar_hidden(true);
+            }
         }
     });
 }

@@ -28,11 +28,8 @@ pub(crate) fn lens_monitor(app: &AppHandle, preference: &str) -> tauri::Result<O
 
 
 /// Current `func.targetMonitor`, for call sites that have no config in hand.
-/// Never call while holding the config lock.
-pub(crate) fn lens_monitor_pref(app: &AppHandle) -> String {
-    app.try_state::<AppState>()
-        .map(|s| s.config.lock().unwrap_or_else(|e| e.into_inner()).func.target_monitor.clone())
-        .unwrap_or_default()
+pub(crate) fn lens_monitor_pref(_app: &AppHandle) -> String {
+    crate::config::snapshot().func.target_monitor.clone()
 }
 
 /// Where the Dock window belongs, in physical px `(x, y, w, h)`: a see-through strip along the
@@ -369,10 +366,16 @@ pub(crate) fn pass_overlaps(cache: &mut Option<Vec<OverlapRect>>, zone: OverlapR
     rects_overlap(rects, zone)
 }
 
-/// Every visible, non-minimised, non-cloaked, titled, non-tool app window that is not Lens's own,
-/// collected in one EnumWindows pass.
-#[cfg(windows)]
+/// Every visible, non-minimised, non-cloaked, titled, non-tool app window that is not Lens's own.
+/// Candidates come from the window-state thread (window_store.rs) instead of enumerating every
+/// window; an EnumWindows pass only until it is up.
 pub(crate) fn collect_overlap_rects() -> Vec<OverlapRect> {
+    crate::window_store::overlap_rects_live().unwrap_or_else(enum_overlap_rects)
+}
+
+/// The same rects from one EnumWindows pass (before the window-state thread is up).
+#[cfg(windows)]
+pub(crate) fn enum_overlap_rects() -> Vec<OverlapRect> {
     use windows::Win32::Foundation::{BOOL, HWND, LPARAM, RECT};
     use windows::Win32::Graphics::Dwm::{
         DwmGetWindowAttribute, DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS,
@@ -457,7 +460,7 @@ pub(crate) fn collect_overlap_rects() -> Vec<OverlapRect> {
 }
 
 #[cfg(not(windows))]
-pub(crate) fn collect_overlap_rects() -> Vec<OverlapRect> {
+pub(crate) fn enum_overlap_rects() -> Vec<OverlapRect> {
     Vec::new()
 }
 
@@ -465,7 +468,6 @@ pub(crate) fn collect_overlap_rects() -> Vec<OverlapRect> {
 /// and the desktop-folder tab. Runs for the life of the process.
 pub(crate) fn spawn_watcher(
     watcher_handle: AppHandle,
-    bg_config: Arc<Mutex<LensConfig>>,
     bg_dock_pill_width: Arc<Mutex<f64>>,
     bg_dock_menu_open: Arc<Mutex<bool>>,
     bg_topbar_visible: Arc<AtomicBool>,
@@ -482,6 +484,7 @@ pub(crate) fn spawn_watcher(
         let mut dock_visible = true;
         let mut dock_edge_since: Option<Instant> = None;
         let mut dock_leave_since: Option<Instant> = None;
+        let mut dock_steady = crate::app::extra_docks::Steady::default();
         // Dock window depth follows the measured pill; resized only when the Dock is idle (B-15).
         let watcher_started = Instant::now();
         let mut dock_sizer = win_previews::DockSizer::default();
@@ -531,12 +534,60 @@ pub(crate) fn spawn_watcher(
         let mut last_place_key: Option<(i32, i32, u32, u32, i32, i32, u32, u32, i32)> = None;
         // The press count this watcher last read (app/outside_click.rs).
         let mut presses_seen: u64 = 0;
+        // The last "dock menu open" line written (see below).
+        let mut menu_log_last: Option<(bool, bool, bool, bool, bool, bool)> = None;
 
         spawn_stall_supervisor(watcher_handle.clone());
+        // Event-driven pacing (see PASS_MS): parked between passes when nothing can change.
+        WATCHER_WAKE.register();
+        {
+            use tauri::Listener;
+            // Every settings save announces itself with this event: a parked watcher runs a pass
+            // now (the settings themselves are followed by `config::config_version`).
+            watcher_handle.listen_any("lens://config-updated", |_| nudge());
+        }
+        let mut cfg_cache = CfgCache::new();
+        let mut prev_tick: u64;
+        let mut last_pass = Instant::now();
+        // The change count when the last pass parked (None: run on the steady 65 ms pace).
+        let mut parked_at: Option<u64> = None;
+        let mut pointer_last: Option<(i32, i32)> = None;
+        let mut pointer_still_since = Instant::now();
+        let mut displays_seen = crate::window_store::display_version();
         loop {
-            thread::sleep(Duration::from_millis(65));
-            tick = tick.wrapping_add(1);
+            let was_parked = parked_at.is_some();
+            if let Some(seq) = parked_at.take() {
+                let until = last_pass + Duration::from_millis(PARK_MAX_MS);
+                loop {
+                    let now = Instant::now();
+                    if change_seq() != seq || now >= until {
+                        break;
+                    }
+                    thread::park_timeout(until - now);
+                }
+                // The one-shot hook stays in when the park ended on its timer: the next pass
+                // usually parks again (it comes out below if not, or by itself on the first move).
+                // Never faster than the steady pace, even when woken right after a pass.
+                let since = last_pass.elapsed();
+                if since < Duration::from_millis(PASS_MS) {
+                    thread::sleep(Duration::from_millis(PASS_MS) - since);
+                }
+            } else {
+                thread::sleep(Duration::from_millis(PASS_MS));
+            }
+            prev_tick = tick;
+            // On the steady pace one pass is one tick, as before; a park counts the passes it
+            // stood for, so the "every ~2 s" checks keep their timing (`tick_crossed`).
+            tick = tick.wrapping_add(if was_parked { passes_in(last_pass.elapsed().as_millis() as u64) } else { 1 });
+            last_pass = Instant::now();
+            // Changes from here on end the next park at once (none slips in while this pass runs).
+            let pass_seq = change_seq();
+            crate::perf_counters::bump(crate::perf_counters::Counter::Watcher);
+            let (prev_tick, tick) = (prev_tick, tick);
             watcher_beat();
+            if crate::commands::power::quitting() {
+                continue; // Lens is leaving: place, show and re-hide nothing
+            }
             if STALL_OPENED.swap(false, std::sync::atomic::Ordering::SeqCst) {
                 // The supervisor made the Dock and Top Bar click-through while this thread was
                 // stuck; the next pass re-applies the real one (click-through is applied every pass).
@@ -555,14 +606,17 @@ pub(crate) fn spawn_watcher(
             // passes, which the sampled bit above can miss, still closes the flyout.
             let presses = crate::app::outside_click::since(&mut presses_seen);
             let clicked = clicked || presses.any;
+            crate::app::outside_click::pass(clicked, presses.any, mouse_button_held_this_pass());
 
             // One bad pass (a panic anywhere below) is caught and recorded, and the next pass runs:
             // a panic here used to end the whole process, taking the Dock, the Top Bar and their
             // click-through handling with it (docs/FAILSAFE.md §3).
+            // Set by a pass that found nothing open, moving or waiting (see `may_park`).
+            let mut pass_quiet = false;
             let _ = crate::failsafe::guard::guard("app.watcher.tick", || {
 
                 // Every ~2s check Windows DWM Accent / Personalize Registry
-                if tick % 30 == 0 {
+                if tick_crossed(prev_tick, tick, 30, 0) {
                     let current = read_windows_theme();
                     if current != last_theme {
                         last_theme = current.clone();
@@ -570,7 +624,8 @@ pub(crate) fn spawn_watcher(
                     }
                 }
 
-                let cfg = bg_config.lock().unwrap_or_else(|e| e.into_inner()).clone();
+                let cfg_shared = cfg_cache.read();
+                let cfg: &LensConfig = &cfg_shared;
 
                 // Continuously enforce native Windows taskbar hide when enabled
                 // so opening Control Center or focusing apps never lets Windows sneak the taskbar back
@@ -581,7 +636,7 @@ pub(crate) fn spawn_watcher(
                 // Not while the guardian has brought it back because Lens's UI stopped answering:
                 // it takes its marker away when Lens recovers, and then this hides it again.
                 if cfg.func.hide_native_taskbar
-                    && tick % 8 == 0
+                    && tick_crossed(prev_tick, tick, 8, 0)
                     && !crate::guardian::hang_restore_active()
                     && crate::app::loadguard::may_show("dock")
                     && win_taskbar::native_taskbar_visible()
@@ -596,6 +651,8 @@ pub(crate) fn spawn_watcher(
                 if let Ok(Some(mon)) =
                     lens_monitor(&watcher_handle, &cfg.func.target_monitor)
                 {
+                    // Something below is open, moving or waiting out a delay: keep the pace.
+                    let mut busy = false;
                     // Mirror real Windows toast popups ("New notification" CoreWindow) into Lens Notification Overlay
                     #[cfg(windows)]
                     {
@@ -605,14 +662,18 @@ pub(crate) fn spawn_watcher(
                         use windows::Win32::UI::WindowsAndMessaging::{
                             FindWindowW, IsWindowVisible,
                         };
-                        let cls: Vec<u16> = "Windows.UI.Core.CoreWindow\0".encode_utf16().collect();
-                        let ttl: Vec<u16> = "New notification\0".encode_utf16().collect();
-                        let found = unsafe {
-                            FindWindowW(PCWSTR(cls.as_ptr()), PCWSTR(ttl.as_ptr()))
-                                .ok()
-                                .map(|h| !h.0.is_null() && IsWindowVisible(h).as_bool())
-                                .unwrap_or(false)
-                        };
+                        // The window-state thread knows the toast window (window_store.rs); a lookup
+                        // by class and title only before it is up.
+                        let found = crate::window_store::toast_visible_live().unwrap_or_else(|| {
+                            let cls: Vec<u16> = "Windows.UI.Core.CoreWindow\0".encode_utf16().collect();
+                            let ttl: Vec<u16> = "New notification\0".encode_utf16().collect();
+                            unsafe {
+                                FindWindowW(PCWSTR(cls.as_ptr()), PCWSTR(ttl.as_ptr()))
+                                    .ok()
+                                    .map(|h| !h.0.is_null() && IsWindowVisible(h).as_bool())
+                                    .unwrap_or(false)
+                            }
+                        });
                         if found && !WIN_TOAST_SEEN.swap(true, Ordering::SeqCst) {
                             push_notification_cmd(
                                 watcher_handle.clone(),
@@ -663,7 +724,12 @@ pub(crate) fn spawn_watcher(
                         // Only the small flyouts: Settings is often open as a window for a long time
                         // (first-run setup runs in it), and docked Settings has its own rule below.
                         crate::app::outside_click::want(palette_vis_now || up("launcher") || up("quicksettings"));
+                        if palette_vis_now || phases.iter().any(|(_, v)| v != "hidden") {
+                            busy = true;
+                        }
                     }
+                    // Never the click that opened Search (app/outside_click.rs, `gate`).
+                    let search_click = crate::app::outside_click::fresh_click("palette", palette_vis_now, crate::commands::surfaces::shown_for_ms("palette"));
 
                     // Launcher: it closes itself on blur, but it only gets a blur if its page had
                     // the focus. A Launcher Windows refused to bring forward (B-128), or one whose
@@ -676,6 +742,9 @@ pub(crate) fn spawn_watcher(
                         .get_webview_window("launcher")
                         .map(|w| w.fast_is_visible().unwrap_or(false) && !w.fast_is_minimized().unwrap_or(false))
                         .unwrap_or(false);
+                    if launcher_up {
+                        busy = true;
+                    }
                     if !launcher_up {
                         launcher_shown_since = None;
                         launcher_fg_baseline = None;
@@ -708,7 +777,8 @@ pub(crate) fn spawn_watcher(
                         }
                     }
                     let lost_focus = launcher_settled && launcher_lost_foreground(fg_now, launcher_hwnd, launcher_fg_baseline);
-                    if (clicked || lost_focus) && launcher_settled {
+                    let launcher_click = crate::app::outside_click::fresh_click("launcher", launcher_up, crate::commands::surfaces::shown_for_ms("launcher"));
+                    if (launcher_click || lost_focus) && launcher_settled {
                         if let Some(lau) = watcher_handle.get_webview_window("launcher") {
                             let inside = match (lau.fast_outer_position(), lau.fast_outer_size(), cursor) {
                                 (Ok(p), Ok(sz), Some((cx, cy))) => {
@@ -781,6 +851,9 @@ pub(crate) fn spawn_watcher(
                                         && !w.fast_is_minimized().unwrap_or(false)
                                 })
                                 .unwrap_or(false);
+                            if qs_vis {
+                                busy = true;
+                            }
                             // Top Bar search: a palette left showing while neither it nor the bar has focus
                             // (focus moved to an app, a missed close event) used to pin the bar open forever.
                             // Close it after a short grace, or at once on a click outside both.
@@ -796,7 +869,7 @@ pub(crate) fn spawn_watcher(
                             let pal_focused = pal.as_ref().map(is_foreground).unwrap_or(false);
                             let bar_focused = is_foreground(&topbar_win);
                                 let pointer_in = pal.as_ref().map(in_rect).unwrap_or(false) || in_rect(&topbar_win);
-                                let click_outside = clicked && search_click_outside(
+                                let click_outside = search_click && search_click_outside(
                                     presses.at.or(cursor),
                                     pal.as_ref().and_then(crate::app::outside_click::rect_of),
                                     crate::app::outside_click::rect_of(&topbar_win),
@@ -813,7 +886,7 @@ pub(crate) fn spawn_watcher(
                                     &mut search_idle_since,
                                     Instant::now(),
                                 );
-                            if tick % 8 == 0 || close {
+                            if tick_crossed(prev_tick, tick, 8, 0) || close {
                                 eprintln!(
                                     "[Lens UI] [watcher] search open: palette fg={} bar fg={} pointer in={} clicked={} close={} phase={:?}",
                                     pal_focused, bar_focused, pointer_in, clicked, close,
@@ -844,7 +917,7 @@ pub(crate) fn spawn_watcher(
                                 let pointer_on = qs.as_ref().map(over).unwrap_or(false) || cursor_inside_bar;
                                 active_within(focused || pointer_on, &mut qs_idle_since, Instant::now(), popout_delays(&cfg.func.popout_close_delay).0)
                             };
-                            let qs_click_out = qs_vis
+                            let qs_click_out = crate::app::outside_click::fresh_click("quicksettings", qs_vis, crate::commands::surfaces::shown_for_ms("quicksettings"))
                                 && search_click_outside(
                                     if clicked { presses.at.or(cursor) } else { None },
                                     watcher_handle.get_webview_window("quicksettings").as_ref().and_then(crate::app::outside_click::rect_of),
@@ -1078,7 +1151,11 @@ pub(crate) fn spawn_watcher(
                     }
 
                     // --- A DOCK ON EVERY DISPLAY ("Every display") ---
-                    if displays_checked_at.map(|t| t.elapsed() >= Duration::from_millis(2000)).unwrap_or(true) {
+                    // At once when the window-state thread heard a display change, otherwise every ~2 s
+                    // (the display list itself is cached, so this is cheap).
+                    let displays_now = crate::window_store::display_version();
+                    if displays_now != displays_seen || displays_checked_at.map(|t| t.elapsed() >= Duration::from_millis(2000)).unwrap_or(true) {
+                        displays_seen = displays_now;
                         displays_checked_at = Some(Instant::now());
                         let key = format!("{}|{}", crate::app::extra_docks::displays_key(&watcher_handle), cfg.func.target_monitor.trim());
                         if key != displays_key {
@@ -1086,8 +1163,7 @@ pub(crate) fn spawn_watcher(
                                 crate::app::extra_docks::sync(&watcher_handle, &cfg);
                                 // Every screen's wallpaper follows the screens too (one window each).
                                 // Off this loop: finding the desktop layer can wait on Explorer.
-                                let h = watcher_handle.clone();
-                                std::thread::spawn(move || crate::commands::wallpaper::sync_wallpaper(&h));
+                                crate::commands::wallpaper::sync_wallpaper_soon(&watcher_handle);
                             }
                             displays_key = key;
                         }
@@ -1166,7 +1242,7 @@ pub(crate) fn spawn_watcher(
                                     && !w.fast_is_minimized().unwrap_or(false)
                             })
                             .unwrap_or(false);
-                        if settings_now_vis != last_settings_vis || (settings_now_vis && tick % 15 == 0) {
+                        if settings_now_vis != last_settings_vis || (settings_now_vis && tick_crossed(prev_tick, tick, 15, 0)) {
                             last_settings_vis = settings_now_vis;
                             let _ = watcher_handle.emit("lens://settings-open", settings_now_vis);
                         }
@@ -1201,7 +1277,7 @@ pub(crate) fn spawn_watcher(
                                 },
                                 None => true,
                             };
-                        if settings_docked != last_settings_docked || (settings_now_vis && tick % 15 == 0) {
+                        if settings_docked != last_settings_docked || (settings_now_vis && tick_crossed(prev_tick, tick, 15, 0)) {
                             last_settings_docked = settings_docked;
                             let _ = watcher_handle.emit("lens://settings-docked", settings_docked);
                         }
@@ -1260,7 +1336,7 @@ pub(crate) fn spawn_watcher(
                                     palette_focused: is_foreground(&pal),
                                     bar_focused: false,
                                     pointer_inside: pointer_in || cursor_over_pill,
-                                    click_outside: !pointer_in && !cursor_over_pill && clicked,
+                                    click_outside: !pointer_in && !cursor_over_pill && search_click,
                                 },
                                 &mut search_idle_since,
                                 Instant::now(),
@@ -1289,15 +1365,23 @@ pub(crate) fn spawn_watcher(
                             settings_hovered: settings_hovered && settings_on_main_dock,
                             settings_docked: settings_docked && settings_on_main_dock,
                             palette_visible: palette_in_use,
-                        click_outside: !cursor_over_dock_window && !cursor_over_pill && clicked,
+                        click_outside: crate::app::outside_click::fresh_click("dock-menu", menu_open, None) && !cursor_over_dock_window && !cursor_over_pill,
                         foreground_other_app: foreground_is_other_app(),
                         foreground_changed,
                         }, &mut menu_idle_since, &mut settings_unfocused_since);
-                    if menu_open && (tick % 8 == 0 || guard.clear_stale_menu) {
-                        eprintln!(
-                            "[Lens UI] [watcher] dock menu open: fg other app={} dock fg={} over pill={} over panel={} clicked={} clear={}",
-                            foreground_is_other_app(), dock_focused, cursor_over_pill, cursor_over_dock_window, clicked, guard.clear_stale_menu
-                        );
+                    // Logged when what it saw changes, not every half second: a menu left open for
+                    // half an hour wrote 4,000 identical lines to lens.log on CAMPTOP.
+                    if menu_open {
+                        let seen = (foreground_is_other_app(), dock_focused, cursor_over_pill, cursor_over_dock_window, clicked, guard.clear_stale_menu);
+                        if menu_log_last != Some(seen) {
+                            menu_log_last = Some(seen);
+                            eprintln!(
+                                "[Lens UI] [watcher] dock menu open: fg other app={} dock fg={} over pill={} over panel={} clicked={} clear={}",
+                                seen.0, seen.1, seen.2, seen.3, seen.4, seen.5
+                            );
+                        }
+                    } else {
+                        menu_log_last = None;
                     }
                         if guard.clear_stale_menu {
                             *bg_dock_menu_open.lock().unwrap_or_else(|e| e.into_inner()) = false;
@@ -1305,6 +1389,9 @@ pub(crate) fn spawn_watcher(
                             let _ = watcher_handle.emit_to("dock", "lens://dock-dismiss-menus", ());
                         }
                         let dock_flyout_open = guard.blocks_hide;
+                        if menu_open || dock_flyout_open || settings_now_vis {
+                            busy = true;
+                        }
 
                         // Settings sitting on the Dock is a pop-out: with the pointer away from it
                         // and the Dock, and no keyboard focus in it, it closes after a moment.
@@ -1330,7 +1417,7 @@ pub(crate) fn spawn_watcher(
                             let cursor_over_pill = cursor_over_pill || over_host_pill;
                             let in_use = settings_focused || pointer_on_settings || cursor_over_pill || cursor_over_dock_window;
                             let at = presses.at.or(cursor);
-                            let click_out = clicked
+                            let click_out = crate::app::outside_click::fresh_click("settings", true, crate::commands::surfaces::shown_for_ms("settings"))
                                 && !cursor_over_pill
                                 && !cursor_over_dock_window
                                 && crate::app::outside_click::closes(
@@ -1381,9 +1468,11 @@ pub(crate) fn spawn_watcher(
                                     ),
                                 ),
                             };
-                        let should_hide_dock = !dock_flyout_open
-                            && !crate::attention::wants_dock_revealed()
-                            && crate::app::extra_docks::wants_hidden(cfg.dock.auto_hide.as_str(), covered);
+                        // Steadied the same way for every Dock (extra_docks::Steady): no flapping.
+                        let should_hide_dock = dock_steady.step(cfg.dock.auto_hide.as_str(), covered, dock_flyout_open, crate::attention::wants_dock_revealed(), Instant::now());
+                        if dock_steady.settling() || dock_steady.attention_out() || crate::attention::wants_dock_revealed() {
+                            busy = true;
+                        }
                         // On another display (a Dock on every display), it closes by itself a
                         // little later instead of the moment you get there.
                         let here = cursor.map(|(cx, cy)| cx >= mon_left && cx < mon_right && cy >= mon_top && cy < mon_bottom).unwrap_or(true);
@@ -1412,7 +1501,7 @@ pub(crate) fn spawn_watcher(
                             let _ = watcher_handle.emit_to("dock", "lens://dock-visible", dock_visible);
                             // The desktop pet hides with the Dock (docs/plans/pets.md §12.2).
                             crate::pets::lab::dock_shown(&watcher_handle, dock_visible);
-                        } else if tick % 30 == 0 && cfg.dock.auto_hide != "never" {
+                        } else if tick_crossed(prev_tick, tick, 30, 0) && cfg.dock.auto_hide != "never" {
                             // Re-send the state every ~2 s so a Dock page that missed an event (reload,
                             // load-guard retry, sleep/resume) can't stay out of sync with the watcher.
                             let _ = watcher_handle.emit_to("dock", "lens://dock-visible", dock_visible);
@@ -1453,7 +1542,7 @@ pub(crate) fn spawn_watcher(
                             && !cursor_over_pill
                             && win_previews::flyout_rect_css().2 == 0
                             && dock_vis_changed_at.elapsed().as_millis() >= 800;
-                        if tick % 30 == 15 && dock_settled {
+                        if tick_crossed(prev_tick, tick, 30, 15) && dock_settled {
                             resize_dock_window(&watcher_handle, &cfg);
                         }
                         let depth_now = win_previews::dock_depth_css();
@@ -1466,6 +1555,14 @@ pub(crate) fn spawn_watcher(
                             win_previews::set_pill_rect(px as f64, py as f64, pw as f64, ph as f64);
                             dock_last_pill = win_previews::pill_rect_css();
                             resize_dock_window(&watcher_handle, &cfg);
+                        }
+                        // The Dock is still settling (a slide, a pill or depth change on its way).
+                        if win_previews::flyout_rect_css().2 > 0
+                            || dock_vis_changed_at.elapsed().as_millis() < 800
+                            || dock_pill_changed_at.elapsed().as_millis() < 600
+                            || (win_previews::dock_depth_for_pill(&cfg.dock.position, win_previews::pill_rect_css()) - win_previews::dock_depth_css()).abs() >= 0.5
+                        {
+                            busy = true;
                         }
 
                         // Click-through everywhere except over the visible dock pill (or when context menu/search/hover card is open)
@@ -1498,11 +1595,16 @@ pub(crate) fn spawn_watcher(
                             && !dragging
                             && pass_overlaps(&mut pass_rects, (tab_x, tab_top, tab_x + tab_w, tab_bottom));
                         let want_df_vis = !overlapped_by_app;
+                        // Dragged, open, or the pointer on it (Alt over the tab lets clicks through).
+                        let on_tab = cursor.map(|(cx, cy)| cx >= tab_x && cx < tab_x + tab_w && cy >= tab_top && cy < tab_bottom).unwrap_or(false);
+                        if dragging || is_drawer_open || on_tab {
+                            busy = true;
+                        }
                         let is_df_vis = df_win.fast_is_visible().unwrap_or(false);
                         // Alt over the tab lets clicks through to a desktop icon underneath it.
                         crate::app::desktop_folder::peek_tick(&watcher_handle, &df_win, cursor, is_df_vis && want_df_vis);
                         // New desktops made from Lens start plain (no icons) until asked.
-                        if tick % 8 == 0 {
+                        if tick_crossed(prev_tick, tick, 8, 0) {
                             if let Some(hidden) = crate::app::desktop_folder::plain_tick() {
                                 let _ = watcher_handle.emit("lens://desktop-icons-hidden", hidden);
                             }
@@ -1539,11 +1641,241 @@ pub(crate) fn spawn_watcher(
                             }
                         }
                     }
+                    pass_quiet = !busy;
                 }
             });
+
+            // Park until something happens, when nothing can change on its own (see PASS_MS).
+            let pointer_now = get_cursor_pos();
+            if pointer_now != pointer_last {
+                pointer_last = pointer_now;
+                pointer_still_since = Instant::now();
+            }
+            let displays: Vec<(i32, i32, i32, i32)> = crate::app::fastwin::monitors(&watcher_handle)
+                .map(|all| {
+                    all.iter()
+                        .map(|m| {
+                            let (p, sz) = (m.position(), m.size());
+                            (p.x, p.y, p.x + sz.width as i32, p.y + sz.height as i32)
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            let timers_clear = [
+                topbar_edge_since,
+                topbar_leave_since,
+                dock_edge_since,
+                dock_leave_since,
+                menu_idle_since,
+                settings_unfocused_since,
+                search_idle_since,
+                launcher_shown_since,
+                qs_idle_since,
+                palette_idle_since,
+                settings_away_since,
+            ]
+            .iter()
+            .all(|t| t.is_none())
+                && dock_pointer_seen.map(|t| t.elapsed().as_millis() >= DOCK_FOCUS_GRACE_MS).unwrap_or(true)
+                && extra_bars.values().all(|b| b.edge_since.is_none() && b.leave_since.is_none())
+                && crate::app::extra_docks::all_quiet(&extra_dock_states)
+                && !topbar_force_apply;
+            let park = may_park(ParkInput {
+                pass_quiet,
+                timers_clear,
+                pointer_still_ms: pointer_still_since.elapsed().as_millis(),
+                pointer_near_edge: pointer_now.map(|c| pointer_near_edge(c, &displays)).unwrap_or(true),
+                clicked: clicked || mouse_button_held_this_pass(),
+            });
+            // A change since this pass began (even one that lands while the one-shot hook goes in)
+            // ends the park at once.
+            if park && crate::window_store::arm_wake_on_move() && get_cursor_pos() == pointer_now {
+                parked_at = Some(pass_seq);
+            }
+            if parked_at.is_none() {
+                crate::window_store::disarm_wake_on_move();
+            }
         }
     });
 
+}
+
+// ---------------------------------------------------------------------------------------------
+// Event-driven pacing (docs/plans/performance.md, "Wave B: one window-state core"). A pass runs
+// every PASS_MS while anything can change on its own (the pointer near an edge or moving, a
+// flyout or menu open, a delay running). When nothing can, the watcher parks until something
+// happens: a window event from the window-state thread, the first move of the pointer or of any
+// window (a one-shot location hook), a display change, a settings save, an app asking for
+// attention. It never passes faster than PASS_MS, and parks for at most PARK_MAX_MS.
+// ---------------------------------------------------------------------------------------------
+
+/// The watcher's pass interval.
+pub(crate) const PASS_MS: u64 = 65;
+/// Longest park: time-based restatements keep their cadence within this.
+pub(crate) const PARK_MAX_MS: u64 = 250;
+/// How long the pointer must rest before the watcher may park (hover delays settle first).
+pub(crate) const POINTER_STILL_MS: u128 = 250;
+
+static WATCHER_WAKE: crate::wake::Sleeper = crate::wake::Sleeper::new();
+static CHANGE_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Something the watcher decides on may have changed: a parked watcher runs a pass now.
+pub(crate) fn nudge() {
+    CHANGE_SEQ.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    WATCHER_WAKE.wake();
+}
+
+fn change_seq() -> u64 {
+    CHANGE_SEQ.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+/// The watcher's copy of the settings: the shared snapshot (`config::snapshot`), kept from pass
+/// to pass and taken again only when `config::config_version` moves. No lock on the settings,
+/// no copy.
+pub(crate) struct CfgCache {
+    version: u64,
+    cfg: Option<Arc<LensConfig>>,
+}
+
+impl CfgCache {
+    pub(crate) fn new() -> Self {
+        CfgCache { version: 0, cfg: None }
+    }
+
+    pub(crate) fn read(&mut self) -> Arc<LensConfig> {
+        // The number first: a change that lands between the two reads is picked up next pass.
+        let version = crate::config::config_version();
+        match &self.cfg {
+            Some(cfg) if self.version == version => cfg.clone(),
+            _ => {
+                let fresh = crate::config::snapshot();
+                self.cfg = Some(fresh.clone());
+                self.version = version;
+                fresh
+            }
+        }
+    }
+}
+
+/// Pure: did the pass counter cross a value `k` with `k % n == r` going from `prev` to `now`?
+/// One step at a time it is exactly `now % n == r`; after a park it still fires once per crossing.
+pub(crate) fn tick_crossed(prev: u64, now: u64, n: u64, r: u64) -> bool {
+    if n == 0 || now <= prev {
+        return false;
+    }
+    if now - prev >= n {
+        return true;
+    }
+    let off = (now % n + n - r % n) % n;
+    now >= off && now - off > prev
+}
+
+/// Pure: how many passes a park of `elapsed_ms` stood for (at least one).
+pub(crate) fn passes_in(elapsed_ms: u64) -> u64 {
+    ((elapsed_ms + PASS_MS / 2) / PASS_MS).max(1)
+}
+
+/// Pure: is the pointer close to an edge of the display it is on (where the bars, Docks and
+/// their reveal strips are), or on no known display? The band is a quarter of the display's
+/// shorter side, at least 240 px: far wider than any pill, bar or reveal strip.
+pub(crate) fn pointer_near_edge(c: (i32, i32), displays: &[(i32, i32, i32, i32)]) -> bool {
+    let Some(&(l, t, r, b)) = displays.iter().find(|&&(l, t, r, b)| c.0 >= l && c.0 < r && c.1 >= t && c.1 < b) else {
+        return true;
+    };
+    let band = ((r - l).min(b - t) / 4).max(240);
+    c.0 - l < band || r - c.0 <= band || c.1 - t < band || b - c.1 <= band
+}
+
+/// What a pass saw, for the park decision.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct ParkInput {
+    /// Nothing inside the pass is open, moving or waiting out a delay.
+    pub pass_quiet: bool,
+    /// Every delay the loop keeps (reveal, leave, idle, away timers) is clear.
+    pub timers_clear: bool,
+    /// How long the pointer has been where it is.
+    pub pointer_still_ms: u128,
+    pub pointer_near_edge: bool,
+    /// A button went down or is held.
+    pub clicked: bool,
+}
+
+/// Pure: may the watcher park after this pass?
+pub(crate) fn may_park(i: ParkInput) -> bool {
+    i.pass_quiet && i.timers_clear && !i.clicked && !i.pointer_near_edge && i.pointer_still_ms >= POINTER_STILL_MS
+}
+
+#[cfg(test)]
+mod pacing_tests {
+    use super::*;
+
+    #[test]
+    fn one_step_at_a_time_matches_the_modulo() {
+        for t in 1..200u64 {
+            assert_eq!(tick_crossed(t - 1, t, 30, 0), t % 30 == 0, "t={t}");
+            assert_eq!(tick_crossed(t - 1, t, 30, 15), t % 30 == 15, "t={t}");
+            assert_eq!(tick_crossed(t - 1, t, 8, 0), t % 8 == 0, "t={t}");
+        }
+    }
+
+    #[test]
+    fn a_park_still_fires_once_per_crossing() {
+        assert!(tick_crossed(28, 31, 30, 0));
+        assert!(!tick_crossed(31, 34, 30, 0));
+        assert!(tick_crossed(10, 50, 30, 0));
+        assert!(tick_crossed(13, 16, 30, 15));
+        assert!(!tick_crossed(16, 19, 30, 15));
+        assert!(!tick_crossed(5, 5, 8, 0));
+    }
+
+    #[test]
+    fn a_park_counts_the_passes_it_stood_for() {
+        assert_eq!(passes_in(0), 1);
+        assert_eq!(passes_in(65), 1);
+        assert_eq!(passes_in(250), 4);
+    }
+
+    #[test]
+    fn the_pointer_near_any_edge_keeps_the_pace() {
+        let d = [(0, 0, 2560, 1440), (2560, 0, 4480, 1080)];
+        assert!(!pointer_near_edge((1280, 720), &d));
+        assert!(pointer_near_edge((1280, 1430), &d));
+        assert!(pointer_near_edge((1280, 5), &d));
+        assert!(pointer_near_edge((2550, 720), &d));
+        assert!(pointer_near_edge((10, 720), &d));
+        assert!(!pointer_near_edge((3520, 540), &d));
+        // Off every known display: never park.
+        assert!(pointer_near_edge((-500, 300), &d));
+        // The band is at least 240 px on a small display.
+        assert!(pointer_near_edge((640, 230), &[(0, 0, 1280, 720)]));
+        assert!(!pointer_near_edge((640, 360), &[(0, 0, 1280, 720)]));
+    }
+
+    #[test]
+    fn parks_only_when_nothing_can_change_on_its_own() {
+        let quiet = ParkInput { pass_quiet: true, timers_clear: true, pointer_still_ms: 300, pointer_near_edge: false, clicked: false };
+        assert!(may_park(quiet));
+        assert!(!may_park(ParkInput { pass_quiet: false, ..quiet }));
+        assert!(!may_park(ParkInput { timers_clear: false, ..quiet }));
+        assert!(!may_park(ParkInput { pointer_still_ms: 100, ..quiet }));
+        assert!(!may_park(ParkInput { pointer_near_edge: true, ..quiet }));
+        assert!(!may_park(ParkInput { clicked: true, ..quiet }));
+    }
+
+    #[test]
+    fn the_cached_settings_follow_a_change() {
+        let mut cache = CfgCache::new();
+        let a = cache.read();
+        let b = cache.read();
+        // Other tests may change the settings between the two reads; when none did, no copy.
+        if Arc::ptr_eq(&a, &crate::config::snapshot()) {
+            assert!(Arc::ptr_eq(&a, &b));
+        }
+        // A change (here one that alters nothing, so tests running beside this one see the same
+        // settings) publishes a new snapshot, and the next read takes it.
+        crate::config::update_snapshot(|_| {});
+        assert!(!Arc::ptr_eq(&a, &cache.read()));
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1582,6 +1914,7 @@ fn spawn_stall_supervisor(app: AppHandle) {
         let mut opened_for: u64 = 0;
         loop {
             thread::sleep(Duration::from_millis(500));
+            crate::perf_counters::bump(crate::perf_counters::Counter::StallSupervisor);
             let beat = WATCHER_BEAT_MS.load(std::sync::atomic::Ordering::SeqCst);
             if stall_should_open(now_ms(), beat, opened_for == beat) {
                 opened_for = beat;
@@ -1620,11 +1953,8 @@ mod stall_tests {
 
 /// Auto-closing a pop-out is never done while the pointer button is held (a drag that left the
 /// panel) or when the person turned it off.
-fn popout_may_auto_close(app: &AppHandle, _label: &str) -> bool {
-    let on = app
-        .try_state::<AppState>()
-        .map(|s| s.config.lock().unwrap_or_else(|e| e.into_inner()).func.auto_close_popouts)
-        .unwrap_or(true);
+fn popout_may_auto_close(_app: &AppHandle, _label: &str) -> bool {
+    let on = crate::config::snapshot().func.auto_close_popouts;
     // The button state this watcher pass sampled. Calling GetAsyncKeyState again here cleared
     // every button's "pressed since the last check" bit in the middle of a pass, so a click that
     // landed between the pass's own sample and this call was lost to the next pass's

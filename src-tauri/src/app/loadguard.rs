@@ -118,6 +118,15 @@ pub(crate) fn ready_pages() -> Vec<bool> {
 }
 
 fn reveal_when_ready(app: AppHandle) {
+    // A sign-in start asks "Start Lens?" first (app::start_ask): the pages keep loading hidden
+    // behind the card, and nothing is revealed until the person says Start. Not now quits.
+    if !crate::app::start_ask::wait() {
+        return;
+    }
+    // Pages still loading after Start: the loading bar takes the card's place until they are.
+    if crate::app::start_ask::asked() && ready_count() < GUARDED.len() {
+        crate::app::boot::show(&app);
+    }
     let started = Instant::now();
     let mut last = started;
     let mut counted = Duration::ZERO;

@@ -130,8 +130,8 @@ pub fn answer(app: &tauri::AppHandle, yes: bool) -> Result<(), String> {
 
 /// Opens Lens Music (the Now Playing window) over Spotify's window.
 pub fn overlay(app: &tauri::AppHandle) {
-    use tauri::Manager;
-    let Some(win) = app.get_webview_window(super::immersive::LABEL) else {
+    // Built on first use: build it, then lay it over Spotify.
+    let Some(win) = crate::app::setup::ensure_window(app, super::immersive::LABEL, |a| overlay(&a)) else {
         return;
     };
     if let Some((x, y, w, h)) = spotify_window().and_then(|(hwnd, minimized)| if minimized { None } else { window_rect(hwnd) }) {

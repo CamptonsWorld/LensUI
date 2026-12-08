@@ -36,7 +36,7 @@ let running: any[] = [];
 export function setRunning(list: { hwnd: number; app: string; title: string; focused: boolean; min: boolean }[]) {
   running = list.filter((w) => APPS.some((x) => x.id === w.app)).map((w) => {
     const a = APPS.find((x) => x.id === w.app)!;
-    return { hwnd: w.hwnd, title: w.title, processName: a.path.split("/").pop(), exePath: a.path, isFocused: w.focused, isMinimized: w.min, isMaximized: false, iconDataUrl: a.icon };
+    return { hwnd: w.hwnd, title: w.title, processName: a.path.split("/").pop(), exePath: a.path, isFocused: w.focused, isMinimized: w.min, isMaximized: false, iconDataUrl: a.icon, iconKey: a.icon ? a.path.toLowerCase() : null };
   });
   return running;
 }
@@ -46,6 +46,8 @@ const INSTALLED = [...APPS, ...EXTRA].map((a) => ({ name: a.name, path: a.path, 
 export async function invoke<T = any>(cmd: string, args?: any): Promise<T> {
   if (cmd === "get_icon_for_path") return (ICON[String(args?.path ?? "").toLowerCase()] ?? null) as T;
   if (cmd === "get_running_windows") return running as T;
+  if (cmd === "get_window_list_cmd") return running.map((w) => ({ ...w, iconDataUrl: null })) as T;
+  if (cmd === "get_window_icons_cmd") return Object.fromEntries(((args?.keys ?? []) as string[]).map((k) => [k, ICON[k] ?? null])) as T;
   if (cmd === "scan_installed_apps_cmd") return INSTALLED as T;
   // The dock's own Monitor and Settings buttons, Now Playing and the rest ask the backend for a surface:
   // on the site the page's desk opens the real one.

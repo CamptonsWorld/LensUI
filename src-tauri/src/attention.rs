@@ -139,6 +139,8 @@ static LAST_REQUEST: Mutex<Option<std::time::Instant>> = Mutex::new(None);
 /// A new request started (not a repeat flash of a window that is already asking).
 pub fn note_new_request() {
     *LAST_REQUEST.lock().unwrap_or_else(|e| e.into_inner()) = Some(std::time::Instant::now());
+    // A parked watcher brings an auto-hidden Dock out now, not on its next pass.
+    crate::app::watcher::nudge();
 }
 
 /// Pure: whether a Dock that would hide should stay shown because a request started `since_ms` ago

@@ -14,7 +14,14 @@ export const BACKDROPS: { id: string; label: string; css: string }[] = [
   { id: "ember", label: "Ember", css: "radial-gradient(60% 50% at 50% 100%, rgb(249 115 22 / .28), transparent 70%), radial-gradient(40% 40% at 90% 10%, rgb(239 68 68 / .18), transparent 70%)" },
   { id: "spectrum", label: "Spectrum", css: "conic-gradient(from 200deg at 50% 0%, rgb(239 68 68 / .14), rgb(234 179 8 / .14), rgb(34 197 94 / .14), rgb(14 165 233 / .14), rgb(168 85 247 / .14), rgb(239 68 68 / .14))" },
   { id: "grid", label: "Grid", css: "linear-gradient(var(--lens-border) 1px, transparent 1px) 0 0 / 32px 32px, linear-gradient(90deg, var(--lens-border) 1px, transparent 1px) 0 0 / 32px 32px" },
+  // Moving backdrops (layout.css animates them slowly; still under reduced motion).
+  { id: "drift", label: "Drift, moving", css: "radial-gradient(40% 50% at 20% 20%, rgb(56 189 248 / .30), transparent 70%), radial-gradient(40% 50% at 80% 30%, rgb(168 85 247 / .28), transparent 70%), radial-gradient(50% 50% at 50% 90%, rgb(52 211 153 / .20), transparent 70%)" },
+  { id: "tide", label: "Tide, moving", css: "radial-gradient(70% 40% at 50% 100%, rgb(14 165 233 / .30), transparent 70%), radial-gradient(60% 40% at 30% 0%, rgb(20 184 166 / .22), transparent 70%)" },
+  { id: "glow", label: "Glow, moving", css: "conic-gradient(from 0deg at 50% 40%, rgb(239 68 68 / .16), rgb(234 179 8 / .16), rgb(34 197 94 / .16), rgb(14 165 233 / .16), rgb(168 85 247 / .16), rgb(239 68 68 / .16))" },
 ];
+
+/** Backdrops that move. */
+export const MOVING_BACKDROPS = ["drift", "tide", "glow"];
 
 export const BACKDROP_IDS = BACKDROPS.map((b) => b.id);
 

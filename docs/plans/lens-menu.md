@@ -24,7 +24,7 @@ Rules kept from both: the ellipsis marks a row that opens a window or asks again
 
 ## 3. The orb and the menu
 
-- `src/topbar/LensOrbButton.tsx`: first thing in `.topbar-left`. Click → `toggle_dashboard`. Right-click, the Menu key or Shift+F10 → `toggle_lens_menu { anchorX }` (the orb's left edge in physical pixels, so it lines up on any display).
+- `src/topbar/LensOrbButton.tsx`: first thing in `.topbar-left`. Click → `browser_open` (Lens Browser, the core surface, Campton 2026-12-06). The old Dashboard window is retired; Home is Lens Browser's new tab. Right-click, the Menu key or Shift+F10 → `toggle_lens_menu { anchorX }` (the orb's left edge in physical pixels, so it lines up on any display).
 - The old right-hand orb (`LensMagicButton`) and the separate Dashboard button are gone from the bar. Lens Magic keeps its three doors (DESIGN.md §3.8): the orb now reaches it through the Dashboard's Ask Lens line and the menu's Ask Lens row.
 - `lensmenu` window (`src-tauri/src/commands/lens_menu.rs`, tauri.conf `create: false`, 248 × 364): under the bar at the top-left, built on first open, closes on a pick, Esc or focus moving away. `src/lensmenu/` (model.ts is pure and tested). It wears the Dock's finish (it is in FINISH_SURFACES and carries `.lens-ctx-menu`).
 

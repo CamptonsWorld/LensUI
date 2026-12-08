@@ -164,7 +164,8 @@ pub(crate) fn mcp_host(app: &AppHandle) -> win_mcp::lens_host::LensMcpHost {
 
 #[tauri::command]
 pub(crate) fn get_mcp_status_cmd() -> win_mcp::McpStatus {
-    win_mcp::status()
+    // The copy-and-paste setup for other AI apps carries their token (control/grants.rs).
+    win_mcp::status_with(crate::control::lens::app_token("other").ok().as_deref())
 }
 
 #[tauri::command]

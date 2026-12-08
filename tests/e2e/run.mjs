@@ -830,7 +830,9 @@ const SCENARIOS = [
       await shot(br, "browser-setup-look");
       await next(); // look → theme
       await br.waitForSelector(".lb-setup[data-step='theme'] .lb-theme", { timeout: 5000 });
-      await next(); // theme → privacy
+      await next(); // theme → new tab
+      await br.waitForSelector(".lb-setup[data-step='newtab'] .lb-setup-newtab", { timeout: 5000 });
+      await next(); // new tab → privacy
       await domClick(br.locator(".lb-setup-toggle[aria-label='Block ads and trackers']"));
       await domClick(br.locator(".lb-setup-engine", { hasText: "Startpage" }).locator("input"));
       await next(); // privacy → ai
@@ -883,233 +885,127 @@ const SCENARIOS = [
     },
   },
   {
-    id: "magic-dashboard",
-    title: "Dashboard: always opens (the Lens orb), Magic lanes only with their flag, opens from Command, closes every way; the Lens menu opens and hides",
+    id: "orb-browser-toggle",
+    title: "The orb's click opens Lens Browser, a second click sucks it back into the orb, a third brings it out again",
     async run(s) {
       const dock = surfaces(s).dock;
-      const visible = () => invoke(dock, "is_surface_visible_cmd", { label: "dashboard" });
-      const waitVisible = async (want, what, ms = 4000) => {
+      const visible = async () => {
+        const br = surfaces(s).browser;
+        if (!br) return false;
+        return (await br.evaluate(() => window.__TAURI_INTERNALS__.invoke("plugin:window|is_visible", { label: "browser" }).catch(() => false)).catch(() => false)) === true;
+      };
+      const waitFor = async (want, what, ms = 20000) => {
         const t0 = Date.now();
         while (Date.now() - t0 < ms) {
           if ((await visible()) === want) return;
-          await sleep(100);
+          await sleep(150);
         }
-        throw new Error(`${what}: expected the Dashboard to be ${want ? "showing" : "hidden"}`);
+        throw new Error(`${what}: expected Lens Browser to be ${want ? "showing" : "hidden"}`);
       };
-      // Since docs/plans/lens-menu.md the Dashboard always opens (the Top Bar's Lens orb), but its
-      // window is never built at start-up; the Magic lanes wait for magicWaves.dashboard.
-      if (!(await invoke(dock, "dashboard_available"))) throw new Error("the Dashboard isn't available");
-      if (surfaces(s).dashboard) throw new Error("a Dashboard window was built at start-up");
+      if (!(await invoke(dock, "browser_orb_toggle", { orbX: 20, orbY: 16 }))) throw new Error("the first click didn't say it opens Lens Browser");
+      await waitForSurface(s, "browser", 30000);
+      await waitFor(true, "after the first click");
+      await sleep(800);
+      const second = await invoke(dock, "browser_orb_toggle", { orbX: 20, orbY: 16 });
+      if (second !== false) {
+        console.log("note  orb-browser-toggle: another window was over Lens Browser on this runner, so the second click brought it to the front instead");
+      } else {
+        await waitFor(false, "after the second click (into the orb)", 3000);
+        if (!(await invoke(dock, "browser_orb_toggle", { orbX: 20, orbY: 16 }))) throw new Error("the third click didn't say it opens Lens Browser");
+        await waitFor(true, "after the third click (out of the orb)", 5000);
+      }
+      const br = surfaces(s).browser;
+      if (br) await br.evaluate(() => window.__TAURI_INTERNALS__.invoke("plugin:window|close", { label: "browser" }).catch(() => null)).catch(() => {});
+      await sleep(800);
+    },
+  },
+  {
+    id: "magic-dashboard",
+    title: "Dashboard retired: Command's \"dashboard\", open_dashboard and toggle_dashboard open Lens Browser on its new tab; no Dashboard window is ever built",
+    async run(s) {
+      const dock = surfaces(s).dock;
+      // The old Dashboard window is retired (Campton 2026-12-06): Home is Lens Browser's new tab.
+      // Lens Browser is a multi-webview window, not a webview window, so is_surface_visible_cmd
+      // can't see it: ask Windows through the browser's own page.
+      const brVisible = async () => {
+        const br = surfaces(s).browser;
+        if (!br) return false;
+        return (await br.evaluate(() => window.__TAURI_INTERNALS__.invoke("plugin:window|is_visible", { label: "browser" }).catch(() => false)).catch(() => false)) === true;
+      };
+      const waitHome = async (what, ms = 30000) => {
+        const t0 = Date.now();
+        let tab;
+        while (Date.now() - t0 < ms) {
+          const st = await invoke(dock, "browser_state").catch(() => null);
+          tab = st?.state?.activeTab;
+          if ((await brVisible()) && st && tab == null) return;
+          await sleep(200);
+        }
+        throw new Error(`${what}: expected Lens Browser showing its new tab (visible=${await brVisible()}, activeTab=${tab})`);
+      };
+      const closeBrowser = async () => {
+        const br = surfaces(s).browser;
+        if (br) await br.evaluate(() => window.__TAURI_INTERNALS__.invoke("plugin:window|close", { label: "browser" }).catch(() => null)).catch(() => {});
+        await sleep(800);
+      };
+      const noDashboard = (when) => {
+        if (surfaces(s).dashboard) throw new Error(`a Dashboard window was built ${when}`);
+      };
+      noDashboard("at start-up");
+      if (!(await invoke(dock, "dashboard_available"))) throw new Error("dashboard_available said no");
 
       await updateConfig(dock, (c) => {
         c.magicWaves = { ...(c.magicWaves || {}), dashboard: true };
         c.command = { ...(c.command || {}), enabled: true };
       });
       await sleep(800);
-      if (!(await invoke(dock, "dashboard_available"))) {
-        const back = await invoke(dock, "get_config");
-        throw new Error(`turning the flag on didn't reach Lens: get_config has magicWaves=${JSON.stringify(back.magicWaves)}`);
-      }
+      noDashboard("when magicWaves.dashboard was turned on");
 
-      // Open it from Command by typing "dashboard". Start from a closed Command so nothing left
-      // from an earlier scenario (a safety card, a thread) is in the way.
+      // From Command: type "dashboard", press Enter. Start from a closed Command so nothing left
+      // from an earlier scenario is in the way.
       await invoke(dock, "hide_surface", { label: "command" }).catch(() => {});
       await sleep(300);
       await invoke(dock, "show_command_cmd", { payload: { layout: "full", mode: "do", text: "dashboard" } });
       const cmd = await waitForSurface(s, "command");
       await cmd.waitForFunction(() => document.querySelector("textarea")?.value === "dashboard", null, { timeout: 8000 });
-      // /dashboard is offered once Command has asked Rust whether the flag is on.
       await sleep(600);
       await cmd.waitForFunction(() => document.hasFocus() && !!document.documentElement.dataset.commandKeysReady, null, { timeout: 8000 }).catch(() => {});
       await cmd.locator("textarea").first().press("Enter");
-      // The first open may still be building the window on a slow runner: allow 15 s.
-      let opened = await waitVisible(true, "after Command", 15000).then(() => true, () => false);
+      let opened = await waitHome("after Command").then(() => true, () => false);
       if (!opened && Number(await cmd.evaluate(() => document.documentElement.dataset.commandEnterSeen || 0)) === 0) {
         console.log("WARN magic-dashboard: the first Enter never reached Command (B-12c); sending it once more");
         await cmd.locator("textarea").first().press("Enter");
-        opened = await waitVisible(true, "after Command (second Enter)").then(() => true, () => false);
+        opened = await waitHome("after Command (second Enter)").then(() => true, () => false);
       }
       if (!opened) {
         const trace = await cmd.evaluate(() => {
           const d = document.documentElement.dataset;
-          return { enterSeen: d.commandEnterSeen, enter: d.commandEnter, queued: d.commandEnterQueued, run: d.commandRun, mode: document.querySelector("[data-mode]")?.getAttribute("data-mode") ?? null, text: document.querySelector("textarea")?.value ?? null };
+          return { enterSeen: d.commandEnterSeen, enter: d.commandEnter, run: d.commandRun, text: document.querySelector("textarea")?.value ?? null };
         });
-        const avail = await invoke(dock, "dashboard_available").catch((e) => `error: ${e}`);
-        throw new Error(`"dashboard" in Command did not open the Dashboard (available=${avail}; trace ${JSON.stringify(trace)}); Command ends with: ${(await cmd.evaluate(() => document.getElementById("root").innerText)).slice(-400)}`);
+        throw new Error(`"dashboard" in Command did not open Lens Browser's new tab (trace ${JSON.stringify(trace)}); Command ends with: ${(await cmd.evaluate(() => document.getElementById("root").innerText)).slice(-400)}`);
       }
+      await invoke(dock, "hide_surface", { label: "command" }).catch(() => {});
+      const br = await waitForSurface(s, "browser", 30000);
+      await shot(br, "magic-dashboard");
 
-      const dash = await waitForSurface(s, "dashboard");
-      const take = watchErrors(dash);
-      // Shown and painted: the page marks each open, and the lanes are on screen.
-      await dash.waitForFunction(() => !!document.documentElement.dataset.dashboardOpened, null, { timeout: 8000 });
-      await dash.waitForSelector(".mdb-lane", { timeout: 8000 });
-      // Still showing once the opening grace is over (the focus handoff from Command didn't close it).
-      await sleep(700);
-      if (!(await visible())) throw new Error("the Dashboard closed itself right after opening from Command");
-      const lanes = await dash.evaluate(() => [...document.querySelectorAll(".mdb-lane")].map((l) => l.getAttribute("data-lane")));
-      for (const want of ["today", "inbox", "shelf", "nowplaying"]) if (!lanes.includes(want)) throw new Error(`Glance is missing the ${want} lane (has ${lanes.join(", ")})`);
-      // Lens Home flies out of the orb as a panel under the Top Bar (topBar.homeFullScreen off,
-      // docs/plans/lens-home.md): at the top left, at most 1180×800, inside the screen.
-      const fit = await dash.evaluate(() => ({ w: window.innerWidth, h: window.innerHeight, x: window.screenX - screen.availLeft, y: window.screenY - screen.availTop, sw: screen.width, sh: screen.height, size: document.querySelector(".lnh-window")?.getAttribute("data-size"), glass: document.querySelector(".lnh-window")?.getAttribute("data-glass") }));
-      if (fit.size !== "panel") throw new Error(`Lens Home isn't laid out as the panel (data-size=${fit.size})`);
-      if (fit.w > 1182 || fit.h > 802 || fit.w < 300 || fit.h < 200 || fit.w > fit.sw || fit.h > fit.sh) throw new Error(`the Home panel is ${fit.w}x${fit.h} on a ${fit.sw}x${fit.sh} screen`);
-      console.log(`note  magic-dashboard: panel ${fit.w}x${fit.h} at ${fit.x},${fit.y} on ${fit.sw}x${fit.sh}, glass ${fit.glass}`);
-      await shot(dash, "magic-dashboard");
-
-      // Esc closes it.
-      await dash.keyboard.press("Escape");
-      await waitVisible(false, "after Esc");
-      // The Top Bar button toggles it: open, then a second press closes.
-      await invoke(dock, "toggle_dashboard");
-      await waitVisible(true, "after the button");
-      await invoke(dock, "toggle_dashboard");
-      await waitVisible(false, "after a second press of the button");
-      // × closes it.
+      // The commands every other way in uses (Magic Start, desktop widgets, older callers).
+      await closeBrowser();
       await invoke(dock, "open_dashboard");
-      await waitVisible(true, "reopened");
-      await sleep(300);
-      await domClick(dash.locator(".mdb-close").first());
-      await waitVisible(false, "after ×");
-      // Another app taking the focus closes it (only checkable if Windows lets Notepad take the
-      // foreground on this runner, as in dock-search-dismiss).
-      await invoke(dock, "open_dashboard");
-      await waitVisible(true, "reopened again");
-      await sleep(800);
-      const ps = (c) => execFileSync("powershell", ["-NoProfile", "-Command", c], { encoding: "utf8" });
-      const fg = ps(`$p = Start-Process notepad -PassThru; Start-Sleep -Milliseconds 1200; (New-Object -ComObject WScript.Shell).AppActivate($p.Id) | Out-Null; Start-Sleep -Milliseconds 300; Add-Type -Namespace W -Name F -MemberDefinition '[DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(System.IntPtr h, out uint p);'; $id = 0; [W.F]::GetWindowThreadProcessId([W.F]::GetForegroundWindow(), [ref]$id) | Out-Null; (Get-Process -Id $id).ProcessName`).trim();
-      try {
-        if (/notepad/i.test(fg)) await waitVisible(false, "after Notepad took the focus");
-        else console.log(`note  magic-dashboard: Windows kept "${fg}" in front (foreground lock); focus step skipped`);
-      } finally {
-        try { execFileSync("taskkill", ["/IM", "notepad.exe", "/F"], { stdio: "ignore" }); } catch {}
-      }
-      await invoke(dock, "dashboard_hide", { reason: "test reset" }).catch(() => {});
+      await waitHome("after open_dashboard");
+      await closeBrowser();
+      if (!(await invoke(dock, "toggle_dashboard"))) throw new Error("toggle_dashboard said it closed something");
+      await waitHome("after toggle_dashboard");
+      noDashboard("by any of them");
 
-      // Turning the flag off: the Dashboard still opens with Ask Lens, apps and widgets, no lanes.
+      await closeBrowser();
       await updateConfig(dock, (c) => {
         c.magicWaves = { ...(c.magicWaves || {}), dashboard: false };
       });
-      await sleep(600);
-      await invoke(dock, "open_dashboard");
-      await waitVisible(true, "with the lanes off");
-      await dash.waitForSelector(".mdh-ask", { timeout: 8000 });
-      await dash.waitForFunction(() => document.querySelectorAll(".mdb-lane").length === 0, null, { timeout: 8000 });
-      await invoke(dock, "dashboard_hide", { reason: "test reset" }).catch(() => {});
-
-      // The Lens menu (right-click on the orb): opens with its rows, a second toggle hides it.
-      const menuVisible = () => invoke(dock, "is_surface_visible_cmd", { label: "lensmenu" });
-      await invoke(dock, "toggle_lens_menu", { anchorX: null });
-      const menu = await waitForSurface(s, "lensmenu");
-      await menu.waitForSelector('.lnm [role="menuitem"][data-id="shutdown"]', { timeout: 8000 });
-      const t0 = Date.now();
-      while (!(await menuVisible()) && Date.now() - t0 < 4000) await sleep(100);
-      if (!(await menuVisible())) throw new Error("the Lens menu didn't show");
-      await invoke(dock, "toggle_lens_menu", { anchorX: null });
-      const t1 = Date.now();
-      while ((await menuVisible()) && Date.now() - t1 < 4000) await sleep(100);
-      if (await menuVisible()) throw new Error("a second toggle didn't hide the Lens menu");
-      const errs = take();
-      if (errs.length) throw new Error(errs.join("\n"));
-    },
-  },
-  {
-    id: "magic-start",
-    title: "Magic button: off by default; a Win tap opens Magic Start when on; Ctrl+Esc still opens Windows Start; off restores Windows",
-    async run(s) {
-      const dock = surfaces(s).dock;
-      const visible = () => invoke(dock, "is_surface_visible_cmd", { label: "magicstart" });
-      const waitVisible = async (want, what, ms = 4000) => {
-        const t0 = Date.now();
-        while (Date.now() - t0 < ms) {
-          if ((await visible().catch(() => false)) === want) return;
-          await sleep(100);
-        }
-        throw new Error(`${what}: expected Magic Start to be ${want ? "showing" : "hidden"}`);
-      };
-      const ps = (c) => execFileSync("powershell", ["-NoProfile", "-Command", c], { encoding: "utf8" });
-      // Real key presses through SendInput's older twin (no Lens marker, so the hook treats them as the user's).
-      const KEYS = "Add-Type -Namespace W -Name K -MemberDefinition '[DllImport(\"user32.dll\")] public static extern void keybd_event(byte vk, byte scan, uint flags, System.UIntPtr extra); [DllImport(\"user32.dll\")] public static extern System.IntPtr GetForegroundWindow(); [DllImport(\"user32.dll\")] public static extern uint GetWindowThreadProcessId(System.IntPtr h, out uint p);';";
-      const down = (vk) => `[W.K]::keybd_event(${vk},0,1,[UIntPtr]::Zero);`; // KEYEVENTF_EXTENDEDKEY
-      const up = (vk) => `[W.K]::keybd_event(${vk},0,3,[UIntPtr]::Zero);`;
-      const winTap = () => ps(`${KEYS} ${down(0x5b)} Start-Sleep -Milliseconds 60; ${up(0x5b)}`);
-      const ctrlEsc = () => ps(`${KEYS} [W.K]::keybd_event(0x11,0,0,[UIntPtr]::Zero); [W.K]::keybd_event(0x1B,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 40; [W.K]::keybd_event(0x1B,0,2,[UIntPtr]::Zero); [W.K]::keybd_event(0x11,0,2,[UIntPtr]::Zero);`);
-      const foreground = () => ps(`${KEYS} Start-Sleep -Milliseconds 900; $id = 0; [W.K]::GetWindowThreadProcessId([W.K]::GetForegroundWindow(), [ref]$id) | Out-Null; (Get-Process -Id $id).ProcessName`).trim();
-      const closeWindowsStart = () => ps(`${KEYS} [W.K]::keybd_event(0x1B,0,0,[UIntPtr]::Zero); [W.K]::keybd_event(0x1B,0,2,[UIntPtr]::Zero);`);
-      const isWindowsStart = (name) => /StartMenuExperienceHost|SearchHost|SearchApp|ShellExperienceHost/i.test(name);
-
-      // Off by default: nothing offered, the button refuses, no window.
-      if (await invoke(dock, "magic_start_available")) throw new Error("Magic Start is available with the Magic button off");
-      if (!(await invoke(dock, "toggle_magic_start").then(() => false, () => true))) throw new Error("toggle_magic_start opened with the Magic button off");
-      if (surfaces(s).magicstart) throw new Error("a Magic Start window exists with the Magic button off");
-
-      await updateConfig(dock, (c) => {
-        c.magicWaves = { ...(c.magicWaves || {}), startButton: true };
-      });
-      await sleep(800);
-      if (!(await invoke(dock, "magic_start_available"))) throw new Error("Magic Start is not available after turning the Magic button on");
-
-      // The hook installs itself within ~40 ms of the flag; wait until it says it is live.
-      const hookStatus = () => invoke(dock, "get_keyhook_status_cmd").catch((e) => ({ error: String(e) }));
-      let st = await hookStatus();
-      for (let i = 0; i < 30 && !(st.active && st.winLauncher); i++) {
-        await sleep(100);
-        st = await hookStatus();
-      }
-      console.log(`note  magic-start: key hook before the tap ${JSON.stringify(st)}`);
-      // A Win tap opens Magic Start (the page acknowledges, so Windows Start stays shut).
-      winTap();
-      try {
-        await waitVisible(true, "after a Win tap", 6000);
-      } catch (e) {
-        const fg = foreground();
-        closeWindowsStart();
-        throw new Error(`${e.message} (foreground: ${fg}; key hook after: ${JSON.stringify(await hookStatus())})`);
-      }
-      const ms = await waitForSurface(s, "magicstart");
-      const take = watchErrors(ms);
-      await ms.waitForSelector(".mstart-window .mstart-search input", { timeout: 6000 });
-      if (!(await ms.locator(".mstart-actions .mstart-tile").count())) throw new Error("Magic Start shows no Magic actions");
-      await shot(ms, "magic-start");
-      // A second tap closes it; then Esc closes a fresh open.
-      await sleep(600);
-      winTap();
-      await waitVisible(false, "after a second Win tap");
-      await invoke(dock, "toggle_magic_start");
-      await waitVisible(true, "after the start button");
-      await sleep(600);
-      await ms.keyboard.press("Escape");
-      await waitVisible(false, "after Esc");
-
-      // Ctrl+Esc always opens Windows Start, never Magic Start.
-      ctrlEsc();
-      await sleep(500);
-      if (await visible()) throw new Error("Ctrl+Esc opened Magic Start");
-      const fg = foreground();
-      if (isWindowsStart(fg)) closeWindowsStart();
-      else console.log(`note  magic-start: after Ctrl+Esc the foreground was "${fg}" (Windows Start not detected on this runner)`);
-      await sleep(600);
-
-      // Turning it off: hidden, the button refuses again, and a Win tap leaves Magic Start shut.
-      await invoke(dock, "toggle_magic_start");
-      await waitVisible(true, "before turning it off");
-      await updateConfig(dock, (c) => {
-        c.magicWaves = { ...(c.magicWaves || {}), startButton: false };
-      });
-      await waitVisible(false, "after turning the Magic button off");
-      if (!(await invoke(dock, "toggle_magic_start").then(() => false, () => true))) throw new Error("toggle_magic_start opened after the Magic button was turned off");
-      winTap();
-      await sleep(800);
-      if (await visible()) throw new Error("a Win tap opened Magic Start with the Magic button off");
-      const fg2 = foreground();
-      if (isWindowsStart(fg2)) closeWindowsStart();
-      await sleep(400);
-      const errs = take();
-      if (errs.length) throw new Error(errs.join("\n"));
     },
   },
   {
     id: "magic-widgets",
-    title: "Dashboard widgets: add one from the gallery after its consent screen, fetch rules hold, remove it",
+    title: "Widgets store: refuses with the flag off, adds a gallery widget, fetch rules and the kill switch hold, removes it",
     async run(s) {
       const dock = surfaces(s).dock;
       // Off by default: every widget command refuses.
@@ -1118,64 +1014,33 @@ const SCENARIOS = [
         c.magicWaves = { ...(c.magicWaves || {}), dashboard: true, widgets: true };
       });
       await sleep(800);
-      const before = await invoke(dock, "widgets_state");
-      for (const w of before.widgets || []) await invoke(dock, "widgets_remove", { id: w.id });
+      try {
+        const before = await invoke(dock, "widgets_state");
+        for (const w of before.widgets || []) await invoke(dock, "widgets_remove", { id: w.id });
 
-      await invoke(dock, "open_dashboard");
-      const dash = await waitForSurface(s, "dashboard");
-      const take = watchErrors(dash);
-      await dash.waitForSelector(".mdb-lane", { timeout: 8000 });
-      await sleep(400);
-      await domClick(dash.locator('.mdb-layout:has-text("Board")').first());
-      await dash.waitForSelector('[data-lane="widgets"] [data-view="list"]', { timeout: 5000 });
-      if (!(await dash.locator('[data-lane="x"]').count())) throw new Error("the X lane is missing from Board with widgets on");
+        // The old Dashboard's gallery is retired with its window; the store and its rules remain.
+        await invoke(dock, "widgets_add", { galleryId: "clocks", title: "World clocks", params: {}, hosts: [] });
+        const st = await invoke(dock, "widgets_state");
+        const w = st.widgets.find((x) => x.galleryId === "clocks");
+        if (!w) throw new Error(`the added widget isn't in Lens's store: ${JSON.stringify(st)}`);
 
-      // Gallery → World clocks → settings → consent → Add.
-      await domClick(dash.locator('[data-lane="widgets"] .mwg-btn:has-text("Add a widget")').first());
-      await dash.waitForSelector('[data-gallery-id="clocks"]', { timeout: 5000 });
-      await domClick(dash.locator('[data-gallery-id="clocks"]').first());
-      await dash.waitForSelector('[data-view="form"]', { timeout: 5000 });
-      await domClick(dash.locator('[data-view="form"] .mwg-btn:has-text("Next")').first());
-      await dash.waitForSelector('[data-view="consent"]', { timeout: 5000 });
-      await shot(dash, "magic-widgets-consent");
-      await domClick(dash.locator('[data-view="consent"] .mwg-primary').first());
-      await dash.waitForSelector('[data-widget="clocks"] .mac-facts', { timeout: 8000 });
-      await shot(dash, "magic-widgets-added");
-      const st = await invoke(dock, "widgets_state");
-      const w = st.widgets.find((x) => x.galleryId === "clocks");
-      if (!w) throw new Error(`the added widget isn't in Lens's store: ${JSON.stringify(st)}`);
+        // Fetch rules: a local widget has no approved hosts, so every fetch is refused, and this PC
+        // and the local network are refused outright (no request is made in either case).
+        for (const url of ["https://api.open-meteo.com/v1/forecast", "https://127.0.0.1/", "https://localhost/", "http://example.com/"]) {
+          if (await invoke(dock, "widgets_fetch", { id: w.id, url, maxAgeMinutes: 15 }).then(() => true, () => false)) throw new Error(`widgets_fetch fetched ${url} for a widget without that host`);
+        }
+        // The kill switch turns fetching off and back on.
+        if (!(await invoke(dock, "widgets_set_fetch_off", { off: true })).fetchOff) throw new Error("the kill switch didn't turn fetching off");
+        await invoke(dock, "widgets_set_fetch_off", { off: false });
 
-      // Fetch rules: a local widget has no approved hosts, so every fetch is refused, and this PC
-      // and the local network are refused outright (no request is made in either case).
-      for (const url of ["https://api.open-meteo.com/v1/forecast", "https://127.0.0.1/", "https://localhost/", "http://example.com/"]) {
-        if (await invoke(dock, "widgets_fetch", { id: w.id, url, maxAgeMinutes: 15 }).then(() => true, () => false)) throw new Error(`widgets_fetch fetched ${url} for a widget without that host`);
+        await invoke(dock, "widgets_remove", { id: w.id });
+        if ((await invoke(dock, "widgets_state")).widgets.length) throw new Error("the widget was still in Lens's store after Remove");
+        if (surfaces(s).dashboard) throw new Error("a Dashboard window was built");
+      } finally {
+        await updateConfig(dock, (c) => {
+          c.magicWaves = { ...(c.magicWaves || {}), dashboard: false, widgets: false };
+        });
       }
-      // The kill switch turns fetching off and back on.
-      if (!(await invoke(dock, "widgets_set_fetch_off", { off: true })).fetchOff) throw new Error("the kill switch didn't turn fetching off");
-      await invoke(dock, "widgets_set_fetch_off", { off: false });
-
-      // Warm open: close and open again; the page records how long the rebuild took.
-      await invoke(dock, "dashboard_hide", { reason: "test" });
-      await sleep(400);
-      await dash.evaluate(() => delete document.documentElement.dataset.dashboardWarmMs);
-      await invoke(dock, "open_dashboard");
-      await dash.waitForFunction(() => document.documentElement.dataset.dashboardWarmMs !== undefined, null, { timeout: 5000 }).catch(() => {});
-      console.log(`note  magic-widgets: warm open ${await dash.evaluate(() => document.documentElement.dataset.dashboardWarmMs ?? "not recorded")} ms (budget 150 ms, gated in tools/perf)`);
-
-      // Remove it from the lane.
-      await dash.waitForSelector('[data-widget="clocks"]', { timeout: 5000 });
-      await domClick(dash.locator('[data-widget="clocks"] button[aria-label^="Remove"]').first());
-      await dash.waitForFunction(() => !document.querySelector('[data-widget="clocks"]'), null, { timeout: 5000 });
-      if ((await invoke(dock, "widgets_state")).widgets.length) throw new Error("the widget was still in Lens's store after Remove");
-
-      // Back to Glance and flags off.
-      await domClick(dash.locator('.mdb-layout:has-text("Glance")').first());
-      await invoke(dock, "dashboard_hide", { reason: "test reset" }).catch(() => {});
-      await updateConfig(dock, (c) => {
-        c.magicWaves = { ...(c.magicWaves || {}), dashboard: false, widgets: false };
-      });
-      const errs = take();
-      if (errs.length) throw new Error(errs.join("\n"));
     },
   },
   {

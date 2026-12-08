@@ -84,6 +84,78 @@ pub(crate) fn settled(shown_ms: Option<u128>) -> bool {
     shown_ms.is_some_and(|ms| ms >= SETTLE_MS)
 }
 
+/// What the watcher saw of the mouse buttons in one pass.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct Buttons {
+    /// A button is down now or went down since the previous pass (sampled or counted).
+    pub busy: bool,
+    /// A button went down since the previous pass: counted by the hook, or sampled while no
+    /// button was held at the previous pass. A button that is only still held is not fresh.
+    pub fresh: bool,
+}
+
+/// Pure: one flyout's gate for one pass. `armed` is the gate's state from the previous pass (false
+/// when the flyout was closed or not looked at then). Returns the new state and whether a press
+/// this pass may count as a click outside.
+///
+/// The click that opens a flyout must never close it. Its button-down, a button still held, and
+/// the "pressed since the last check" bit can all reach the watcher on a pass where the flyout is
+/// already showing, with the pointer by then somewhere else (the first pass of Search in CI:
+/// `clicked=true close=true`). So a gate arms only on a pass where the flyout is open, has been
+/// up for `SETTLE_MS` and no button is down or was pressed; only a fresh press on a later pass
+/// counts. A flyout shown again before a pass saw it closed starts over.
+pub(crate) fn gate(armed: bool, open: bool, shown_ms: Option<u128>, b: Buttons) -> (bool, bool) {
+    if !open || shown_ms.is_some_and(|ms| ms < SETTLE_MS) {
+        return (false, false);
+    }
+    if !armed {
+        return (!b.busy, false);
+    }
+    (true, b.fresh)
+}
+
+/// Pure: this pass's `Buttons`. `clicked` is the watcher's sample (down now or pressed since the
+/// last pass, hook count included), `counted` the hook's own count, `held_before` whether a
+/// button was held at the previous pass.
+pub(crate) fn buttons(clicked: bool, counted: bool, held_before: bool) -> Buttons {
+    Buttons { busy: clicked || counted, fresh: counted || (clicked && !held_before) }
+}
+
+struct GateState {
+    pass: u64,
+    buttons: Buttons,
+    held: bool,
+    // Per flyout: armed, and the pass it was last asked about.
+    armed: Option<std::collections::HashMap<String, (bool, u64)>>,
+}
+
+static GATES: std::sync::Mutex<GateState> =
+    std::sync::Mutex::new(GateState { pass: 0, buttons: Buttons { busy: false, fresh: false }, held: false, armed: None });
+
+/// Called once per watcher pass, before any flyout asks `fresh_click`.
+pub(crate) fn pass(clicked: bool, counted: bool, held: bool) {
+    let mut g = GATES.lock().unwrap_or_else(|e| e.into_inner());
+    g.pass = g.pass.wrapping_add(1);
+    g.buttons = buttons(clicked, counted, g.held);
+    g.held = held;
+}
+
+/// Whether a press this pass may close the flyout `label` (see `gate`). Ask at most once per pass
+/// per flyout, and every pass while it is open: a pass that did not ask counts as closed.
+pub(crate) fn fresh_click(label: &str, open: bool, shown_ms: Option<u128>) -> bool {
+    let mut g = GATES.lock().unwrap_or_else(|e| e.into_inner());
+    let (now, b) = (g.pass, g.buttons);
+    let map = g.armed.get_or_insert_with(Default::default);
+    let was = map.get(label).is_some_and(|&(armed, at)| armed && at.wrapping_add(1) == now);
+    let (armed, counts) = gate(was, open, shown_ms, b);
+    if open {
+        map.insert(label.to_string(), (armed, now));
+    } else {
+        map.remove(label);
+    }
+    counts
+}
+
 /// A window's outer rectangle in physical px, as (left, top, width, height).
 pub(crate) fn rect_of(w: &tauri::WebviewWindow) -> Option<(i32, i32, i32, i32)> {
     let p = w.fast_outer_position().ok()?;
@@ -142,5 +214,77 @@ mod tests {
         assert!(!settled(None));
         assert!(!settled(Some(100)));
         assert!(settled(Some(SETTLE_MS)));
+    }
+
+    const IDLE: Buttons = Buttons { busy: false, fresh: false };
+
+    /// Runs passes of one open flyout; returns, per pass, whether a click counted.
+    fn run(passes: &[(Option<u128>, Buttons)]) -> Vec<bool> {
+        let mut armed = false;
+        passes
+            .iter()
+            .map(|&(ms, b)| {
+                let (a, c) = gate(armed, true, ms, b);
+                armed = a;
+                c
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_opening_click_never_counts() {
+        // Button-down seen on the first pass the flyout is up, however long it has been shown
+        // (a slow pass, or a show time Lens does not know).
+        let down = buttons(true, false, false);
+        assert!(down.fresh);
+        assert_eq!(run(&[(Some(900), down)]), [false]);
+        assert_eq!(run(&[(None, down)]), [false]);
+        // Down counted by the hook (another flyout was open), then the button still held, then
+        // released: none of the three passes counts.
+        let counted = buttons(true, true, false);
+        let held = buttons(true, false, true);
+        assert_eq!(run(&[(Some(300), counted), (Some(365), held), (Some(430), IDLE)]), [false, false, false]);
+        // The opening button held for a long time with the pointer dragged away.
+        assert_eq!(run(&[(Some(300), held); 20]), [false; 20]);
+        // The "pressed since the last check" bit arriving one pass late (up already happened).
+        assert_eq!(run(&[(Some(260), buttons(true, false, false)), (Some(325), IDLE)]), [false, false]);
+    }
+
+    #[test]
+    fn a_fresh_press_after_a_quiet_pass_counts() {
+        let down = buttons(true, false, false);
+        assert_eq!(run(&[(Some(300), IDLE), (Some(365), down)]), [false, true]);
+        // After the opening click was let go.
+        let held = buttons(true, false, true);
+        assert_eq!(run(&[(Some(300), held), (Some(365), IDLE), (Some(430), down)]), [false, false, true]);
+        // A quick click the hook counted between two passes.
+        assert_eq!(run(&[(None, IDLE), (None, buttons(false, true, false))]), [false, true]);
+        // Held after it counted: once, not every pass (a drag that leaves the flyout).
+        assert_eq!(run(&[(None, IDLE), (None, down), (None, held), (None, held)]), [false, true, false, false]);
+    }
+
+    #[test]
+    fn a_gate_does_not_arm_before_the_flyout_settles_or_while_closed() {
+        let down = buttons(true, false, false);
+        assert_eq!(run(&[(Some(60), IDLE), (Some(125), down), (Some(190), IDLE), (Some(255), IDLE), (Some(320), down)]), [false, false, false, false, true]);
+        // Closed: never counts, and disarms.
+        assert_eq!(gate(true, false, Some(5000), down), (false, false));
+        // Shown again before a pass saw it closed: starts over.
+        assert_eq!(gate(true, true, Some(10), down), (false, false));
+    }
+
+    #[test]
+    fn a_flyout_not_asked_about_for_a_pass_starts_over() {
+        let ask = |open| fresh_click("test-flyout", open, None);
+        pass(false, false, false);
+        assert!(!ask(true));
+        pass(true, false, false);
+        assert!(ask(true), "armed last pass, fresh press now");
+        // A pass goes by without asking (its branch did not run), then a press.
+        pass(false, false, false);
+        pass(true, false, false);
+        assert!(!ask(true));
+        pass(false, false, false);
+        assert!(!ask(false));
     }
 }

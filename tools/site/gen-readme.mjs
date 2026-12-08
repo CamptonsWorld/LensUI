@@ -11,11 +11,14 @@ const clips = existsSync(join(root, "docs/media/clips.json")) ? JSON.parse(readF
 const clip = (id) => clips.find((c) => c.id === id && c.gif);
 const SITE = "https://camptonsworld.github.io/LensUI/";
 
-const gif = (id, alt) => (clip(id) ? `<img src="./docs/media/${id}.gif" alt="${alt.replace(/"/g, "&quot;")}" width="720">` : "");
+const gif = (id, alt) => (clip(id) ? `<img src="./docs/media/${id}.gif" alt="${alt.replace(/"/g, "&quot;")}" width="860">` : "");
 const statusLine = (f) => (f.status === "dev" ? `> **In development** — in [pull request #${f.pr}](${REPO}/pull/${f.pr}), not in a build yet.\n\n` : "");
 
-const tour = FEATURES.map((f) => {
-  const media = f.clips.map((id) => gif(id, clip(id)?.title ?? f.title)).filter(Boolean)[0] ?? "";
+// readme: false keeps a feature on the website only. readmeClips: how many of its clips the README shows
+// (default 1). still: a picture under docs/media/ when the feature has no clip.
+const tour = FEATURES.filter((f) => f.readme !== false).map((f) => {
+  const gifs = f.clips.map((id) => gif(id, clip(id)?.title ?? f.title)).filter(Boolean).slice(0, f.readmeClips ?? 1);
+  const media = gifs.length ? gifs.join("<br>") : f.still ? `<img src="./docs/media/${f.still[0]}" alt="${f.still[1].replace(/"/g, "&quot;")}" width="860">` : "";
   const docs = f.docs.length ? `\nMore: ${f.docs.map((d) => `[${d.split("/").pop()}](./${d})`).join(" · ")}\n` : "";
   const note = f.note ? `\n_${f.note}_\n` : "";
   return `### ${f.title}
@@ -39,7 +42,7 @@ const readme = `<!-- The feature tour below is generated from tools/site/content
   <p><a href="${SITE}">Website</a> · <a href="${SITE}#stage">Try it in your browser</a> · <a href="./docs/guide-for-users/README.md">User guide</a> · <a href="./docs/MASTERPLAN.md">Plan</a></p>
 </div>
 
-<p align="center">${gif(HERO_CLIP, "The Lens dock on a dark desktop: icons grow under the pointer and an app bounces as it launches")}</p>
+<p align="center"><img src="./docs/media/showcase/desk-default.webp" alt="Lens out of the box: the Top Bar with the Lens orb, Lens Browser's new tab and the Matte Dock over a dusk wallpaper" width="860"></p>
 
 > **Status: beta, not yet tested on many real machines.** Everything compiles and runs its tests on Windows in CI, and every surface renders in automated screenshot tests, but most features have only been tried on a few PCs. The installers are not yet code-signed, so Windows may show "Windows protected your PC": choose **More info › Run anyway** (signing is planned for 0.7). New features are off by default, and apart from the update check (which you can turn off) Lens sends nothing anywhere unless you turn something on: see [PRIVACY.md](./PRIVACY.md). Keep [\`Restore-Windows-Taskbar.bat\`](./Restore-Windows-Taskbar.bat) handy while you try it.
 >
@@ -48,6 +51,8 @@ const readme = `<!-- The feature tour below is generated from tools/site/content
 ## What Lens is
 
 Lens is the everything desktop for Windows 10 and 11: macOS's docks, Linux's theming, a launcher like Raycast and AI that helps wherever you are, rebuilt as one open-source app. That means a dock with real magnification, theme packs that restyle every surface (including other apps' window frames), a launcher that understands plain requests, and **Lens Magic**: helpful AI woven through the whole desktop, with the model you choose (Claude, OpenAI, Gemini, a local model and more), local by default, and free of telemetry. It sits on top of Windows Explorer instead of patching it: features stay off until you turn them on, and every change undoes.
+
+<p align="center"><img src="./docs/media/showcase/settings-dock.webp" alt="Settings, Dock and Bar: four quick looks, then every Dock style as a raised key" width="49%"> <img src="./docs/media/showcase/browser-layout-sidebar.webp" alt="Lens Browser in the Sidebar layout: address, keys and tabs in the pane, the page in a frame" width="49%"></p>
 
 Built with [Tauri 2](https://tauri.app) (Rust and Win32) and React. Try the dock and themes on the [website](${SITE}).
 
@@ -127,4 +132,4 @@ See [CONTRIBUTING.md](./CONTRIBUTING.md) and [SECURITY.md](./SECURITY.md).
 `;
 
 writeFileSync(join(root, "README.md"), readme);
-console.log(`README.md written (${FEATURES.length} feature sections, ${clips.filter((c) => c.gif).length} clips available)`);
+console.log(`README.md written (${FEATURES.filter((f) => f.readme !== false).length} feature sections, ${clips.filter((c) => c.gif).length} clips available)`);

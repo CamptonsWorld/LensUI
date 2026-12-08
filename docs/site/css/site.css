@@ -1525,3 +1525,4 @@ button.mini, a.mini { cursor: pointer; }
 .fb-tag { flex: none; font: 600 0.7rem/1.6 var(--sans); padding: 0 8px; border-radius: 999px; background: var(--sunk); color: var(--fg-2); box-shadow: inset 0 0 0 1px var(--line-2); }
 .fb-tag-ok { color: var(--fg); }
 .fb-empty { color: var(--fg-3); font-size: 0.92rem; }
+
