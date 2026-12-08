@@ -39,7 +39,15 @@ jobs:
   smoke:
     name: Install, launch, upgrade, uninstall (clean Windows)
     if: github.event_name != 'pull_request' || (contains(github.event.pull_request.labels.*.name, 'ready') && !github.event.pull_request.draft && (github.event.action != 'labeled' || github.event.label.name == 'ready'))
-    runs-on: windows-latest
+    # Windows compatibility: pull requests use the newest runner only (CI budget). Tags, the
+    # monthly run and manual runs add Windows Server 2022 (build 20348, the Windows 10 21H2
+    # generation of the shell), so a release is installed, launched and removed on an older
+    # Windows too. Still test on real Windows 10 and Windows 11 before publishing.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["windows-latest"]' || '["windows-latest","windows-2022"]') }}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -75,7 +83,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: installer-smoke
+          name: installer-smoke-${{ matrix.os }}
           path: |
             installer-out/
             src-tauri/target/release/bundle/nsis/*.exe
