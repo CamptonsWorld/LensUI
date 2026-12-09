@@ -5,6 +5,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { lensBrowserIconSvg } from "../icons/lensApps";
+import { THEME_PACKS } from "../themes/packs";
 
 const root = join(import.meta.dir, "../..");
 const page = (f: string) => readFileSync(join(root, "src-tauri/src/mobile/page", f), "utf8");
@@ -36,6 +37,18 @@ describe("Lens Mobile page", () => {
 
   test("the phone's Lens Browser icon is the Dock's", () => {
     expect(page("lens-browser.svg")).toBe(lensBrowserIconSvg());
+  });
+
+  test("the themes the phone offers are Lens's built-in packs", () => {
+    const sent = JSON.parse(readFileSync(join(root, "src-tauri/src/mobile/packs.json"), "utf8"));
+    expect(sent).toEqual(THEME_PACKS.map((p) => ({ id: p.id, label: p.label, base: p.base ?? "#09090B", accent: p.accent, light: p.scheme === "light" })));
+  });
+
+  test("nothing in the gear lives in one mode only", () => {
+    // Simple and Advanced are one sheet (DESIGN.md 4.3): Advanced only opens #sadv.
+    expect(html.match(/id="sadv"/g)!.length).toBe(1);
+    expect(html).toContain('data-mode="simple"');
+    expect(page("mobile.js")).toContain('prefs.mode === "advanced" || moreOpen');
   });
 
   test("Lens's own app icons (URL-encoded SVG) are shown", () => {

@@ -26,19 +26,29 @@
   var ready = false;
   var level = "full";
   var retry = 0;
-  var prefs = { speed: 5, natural: false, haptics: true, toured: false };
+  // This phone's own settings (the gear). Kept on the phone; the PC never sees them.
+  var DEFAULTS = { speed: 5, scroll: 5, natural: false, tapclick: true, haptics: true, toured: false, mode: "simple", look: "pc", accent: "", start: "desk", quality: "auto", text: "normal", calm: false, tabnames: true };
+  var prefs = Object.assign({}, DEFAULTS);
 
   function load(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
   function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode: works until closed */ } }
   prefs = Object.assign(prefs, load(PREFS, {}));
 
-  function toast(msg) {
+  // A short line at the bottom. With `undo` (a change this phone made on the PC) it stays longer
+  // and offers to put it back.
+  function toast(msg, undo) {
     var t = $("toast");
-    t.textContent = msg;
+    $("toasttext").textContent = msg;
+    $("toastundo").hidden = !undo;
+    toast.undo = undo || "";
+    t.classList.toggle("act", !!undo);
     t.classList.add("on");
     clearTimeout(toast.h);
-    toast.h = setTimeout(function () { t.classList.remove("on"); }, 2200);
+    toast.h = setTimeout(function () { t.classList.remove("on"); }, undo ? 6000 : 2200);
   }
+  $("toastundo").addEventListener("click", function () {
+    if (toast.undo && act({ t: "look", k: "undo", v: toast.undo })) { toast.undo = ""; $("toast").classList.remove("on"); buzz(8); }
+  });
 
   function buzz(ms) {
     if (prefs.haptics && navigator.vibrate) { try { navigator.vibrate(ms || 8); } catch (e) { /* not on iOS */ } }
@@ -192,7 +202,11 @@
       case "apps": renderApps(m.apps || []); break;
       case "windows": renderWindows(m.list || []); break;
       case "game": onGame(m); break;
-      case "note": toast(m.text); break;
+      case "note": toast(m.text, m.undo); break;
+      case "look": onLook(m); break;
+      case "music": onMusic(m); break;
+      case "lyrics": onLyrics(m); break;
+      case "played": onPlayed(m); break;
       case "level":
         level = m.level;
         setLocks();
@@ -214,6 +228,7 @@
     ["padlocked", "keyslocked", "desklocked", "chatlocked", "agentslocked"].forEach(function (id) { $(id).hidden = level === "full"; });
     // Closing windows acts as you at the PC, so only Everything phones get the X.
     document.body.classList.toggle("remoteonly", level !== "full");
+    drawPc();
   }
 
   // ------------------------------------------------------------------ tabs
@@ -327,7 +342,8 @@
     } else if (n === 2) {
       // Two fingers: each finger reports half the scroll.
       var k = prefs.natural ? 1 : -1;
-      pend.sx += dx * 0.5 * -k * 1.2; pend.sy += dy * 0.5 * k * 1.2;
+      var sp = 0.24 * prefs.scroll;
+      pend.sx += dx * 0.5 * -k * sp; pend.sy += dy * 0.5 * k * sp;
     } else if (n >= 3 && gesture && !gesture.fired) {
       gesture.sx = (gesture.sx || 0) + dx / n;
       gesture.sy = (gesture.sy || 0) + dy / n;
@@ -356,6 +372,7 @@
     var quick = now - g.start < 240 && g.moved < 14;
     if (!quick) return;
     if (g.n === 1) {
+      if (!prefs.tapclick) return;
       act({ t: "click", b: "left" });
       lastTap = now;
       ripple(g.x, g.y);
@@ -498,9 +515,94 @@
     playing = !!n.playing;
     $("ppicon").setAttribute("href", playing ? "#i-pp" : "#i-tri");
     nowDur = n.durationMs || 0; nowPos = n.positionMs || 0; nowAt = Date.now();
+    var song = (n.title || "") + "\u001f" + (n.artist || "");
+    if (song !== renderNow.song) { renderNow.song = song; if (mopen === "lyrics") { lyr.lines = []; act({ t: "music", a: "lyrics" }); } }
     if (typeof n.volume === "number") { $("vol").value = n.volume; fill($("vol")); }
     tick();
   }
+  // ---- Lens Music: which app, shuffle, repeat, lyrics, the sleep timer, Played before.
+  var music = { on: false, sources: [], repeat: "none", shuffle: false, sleepAt: 0, sleepEnd: false };
+  var lyr = { key: "", lines: [], synced: false, at: -1 }, mopen = "";
+  var REPEAT = { none: "Repeat", track: "This song", list: "The list" }, REPEATV = { none: 0, track: 1, list: 2 };
+  function musicPanel(which) {
+    mopen = mopen === which ? "" : which;
+    $("msleeppanel").hidden = mopen !== "sleep";
+    $("mlyricspanel").hidden = mopen !== "lyrics";
+    $("mplayedpanel").hidden = mopen !== "played";
+    $("mlyrics").setAttribute("aria-pressed", mopen === "lyrics" ? "true" : "false");
+    $("mplayed").setAttribute("aria-pressed", mopen === "played" ? "true" : "false");
+    document.body.classList.toggle("musicopen", !!mopen);
+    if (mopen === "lyrics") { lyr.key = ""; $("lyrnote").textContent = "Looking for the words"; $("lyrlines").textContent = ""; act({ t: "music", a: "lyrics" }); }
+    if (mopen === "played") act({ t: "music", a: "played" });
+  }
+  function onMusic(m) {
+    music = m;
+    var src = $("msources"), list = (m.sources || []);
+    // Only worth a row when more than one app is playing.
+    src.hidden = list.length < 2;
+    src.textContent = "";
+    list.forEach(function (x) {
+      var b = el("button", x.active ? "on" : "", x.label || "An app");
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-checked", x.active ? "true" : "false");
+      b.addEventListener("click", function () { act({ t: "music", a: "source", id: x.id }); buzz(6); });
+      src.appendChild(b);
+    });
+    $("mshuffle").hidden = !m.canShuffle;
+    $("mshuffle").setAttribute("aria-pressed", m.shuffle ? "true" : "false");
+    $("mrepeat").hidden = !m.canRepeat;
+    $("mrepeat").setAttribute("aria-pressed", m.repeat && m.repeat !== "none" ? "true" : "false");
+    $("mrepeatlabel").textContent = REPEAT[m.repeat] || "Repeat";
+    var sleeping = !!m.sleepAt || !!m.sleepEnd;
+    $("msleep").setAttribute("aria-pressed", sleeping ? "true" : "false");
+    $("msleeplabel").textContent = m.sleepEnd ? "This song" : m.sleepAt ? Math.max(1, Math.round((m.sleepAt - Date.now()) / 60000)) + " min" : "Sleep";
+    $("mplayed").hidden = !m.history;
+  }
+  function onLyrics(m) {
+    lyr = { key: m.key || "", lines: m.lines || [], synced: !!m.synced, at: -1 };
+    var box = $("lyrlines");
+    box.textContent = "";
+    box.classList.toggle("plain", !lyr.synced);
+    lyr.lines.forEach(function (l) { box.appendChild(el("p", "", l[1] || "·")); });
+    $("lyrnote").textContent = m.instrumental ? "This one has no words." : lyr.lines.length ? (m.from === "lrclib" ? "Lyrics from LRCLIB" : "") : (m.note || "No lyrics found for this song.");
+    lyricTick();
+  }
+  // Follows the song: the line being sung is lit and kept in view.
+  function lyricTick() {
+    if (mopen !== "lyrics" || !lyr.synced || !lyr.lines.length) return;
+    var pos = Math.min(nowDur || Infinity, nowPos + (playing ? Date.now() - nowAt : 0)), at = -1;
+    for (var i = 0; i < lyr.lines.length; i++) { if (lyr.lines[i][0] <= pos) at = i; else break; }
+    if (at === lyr.at) return;
+    var ps = $("lyrlines").children;
+    if (ps[lyr.at]) ps[lyr.at].classList.remove("on");
+    lyr.at = at;
+    if (ps[at]) { ps[at].classList.add("on"); ps[at].scrollIntoView({ block: "center", behavior: prefs.calm ? "auto" : "smooth" }); }
+  }
+  function onPlayed(m) {
+    var box = $("playedlist");
+    box.textContent = "";
+    if (!m.list || !m.list.length) { box.appendChild(el("p", "empty", "Nothing played yet.")); return; }
+    m.list.forEach(function (x) {
+      var line = el("div", "line");
+      line.appendChild(el("b", "", x.title || "A song"));
+      line.appendChild(el("span", "", x.artist || x.app || ""));
+      line.appendChild(el("small", "", ago(x.at)));
+      box.appendChild(line);
+    });
+  }
+  $("mshuffle").addEventListener("click", function () { act({ t: "music", a: "shuffle", on: !music.shuffle }); buzz(6); });
+  $("mrepeat").addEventListener("click", function () { act({ t: "music", a: "repeat", v: ((REPEATV[music.repeat] || 0) + 1) % 3 }); buzz(6); });
+  $("mlyrics").addEventListener("click", function () { musicPanel("lyrics"); buzz(4); });
+  $("mplayed").addEventListener("click", function () { musicPanel("played"); buzz(4); });
+  $("msleep").addEventListener("click", function () { musicPanel("sleep"); buzz(4); });
+  $("mopen").addEventListener("click", function () { if (act({ t: "music", a: "open" })) { toast("Showing on your PC"); buzz(8); } });
+  $("msleeppick").addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (!b) return;
+    var end = b.dataset.end === "1", min = +(b.dataset.min || 0);
+    if (act({ t: "music", a: "sleep", min: min, end: end })) { toast(end ? "Pauses after this song" : min ? "Pauses in " + b.textContent : "Sleep timer off"); musicPanel("sleep"); buzz(8); }
+  });
+
   function setArt(url) {
     var img = $("art"), glow = $("artglow");
     if (url) { img.src = url; glow.src = url; img.parentNode.classList.add("has"); }
@@ -512,7 +614,7 @@
     $("dur").textContent = fmt(nowDur);
     if (!seeking) { $("seekbar").value = nowDur ? Math.round(1000 * pos / nowDur) : 0; fill($("seekbar")); }
   }
-  setInterval(tick, 500);
+  setInterval(function () { tick(); lyricTick(); }, 500);
   $("seekbar").addEventListener("input", function () { seeking = true; fill(this); });
   $("seekbar").addEventListener("change", function () { seeking = false; act({ t: "media", a: "seek", v: Math.round(nowDur * this.value / 1000) }); });
   $("vol").addEventListener("input", function () { fill(this); });
@@ -607,7 +709,9 @@
     if (frameAsked && Date.now() - frameAsked < 4000) return;
     frameAsked = Date.now();
     var px = Math.max(window.innerWidth, window.innerHeight) * (window.devicePixelRatio || 1) * view.k;
-    send({ t: "frame", w: Math.round(Math.min(landscape() ? 1600 : 1280, Math.max(640, px))) });
+    // Desk picture (the gear): Faster sends smaller pictures, Sharper the largest the PC gives.
+    var q = prefs.quality === "fast" ? 0.6 : prefs.quality === "sharp" ? 1.5 : 1;
+    send({ t: "frame", w: Math.round(Math.min(prefs.quality === "fast" ? 960 : landscape() || prefs.quality === "sharp" ? 1600 : 1280, Math.max(640, px * q))) });
     // A picture lost on the way would stop the Desk view: ask again if none arrives.
     frameTimer = setTimeout(askFrame, 4100);
   }
@@ -975,20 +1079,172 @@
 
   // ------------------------------------------------------------------ settings sheet
 
-  function openSheet() { $("sheet").hidden = false; }
+  // Simple shows the cards most people change; More options opens the rest in place, and
+  // Advanced is the same sheet with More options already open (DESIGN.md 4.3). Nothing lives in
+  // one mode only.
+  var ACCENTS = ["#A78BFA", "#60A5FA", "#38BDF8", "#34D399", "#FBBF24", "#FB923C", "#F472B6"]; // Settings > Quick on the PC
+  var pcLook = { pack: "", label: "", base: "#09090B", accent: "#FAFAFA", light: false, packs: [] };
+  var moreOpen = false;
+
+  function hexRgb(h) { var n = parseInt(String(h).slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+  function isHex(h) { return /^#[0-9a-f]{6}$/i.test(h || ""); }
+  function mix(a, b, t) { return "rgb(" + a.map(function (v, i) { return Math.round(v + (b[i] - v) * t); }).join(" ") + ")"; }
+  function lum(c) { return (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255; }
+
+  // Paints the phone: the PC's surface and accent ("Match my PC"), or Lens's own dark or light.
+  function applyLook() {
+    var root = document.documentElement, st = root.style;
+    var light = prefs.look === "light" || (prefs.look === "pc" && pcLook.light);
+    var base = prefs.look === "pc" && isHex(pcLook.base) ? hexRgb(pcLook.base) : light ? [244, 244, 245] : [9, 9, 11];
+    var W = [255, 255, 255], K = [0, 0, 0];
+    root.classList.toggle("light", light);
+    st.setProperty("--bg", mix(base, K, 0));
+    if (light) {
+      st.setProperty("--s1", mix(base, W, 0.7)); st.setProperty("--s2", mix(base, K, 0.04)); st.setProperty("--s3", mix(base, K, 0.1));
+      st.setProperty("--card-a", mix(base, W, 0.85)); st.setProperty("--card-b", mix(base, W, 0.6));
+      st.setProperty("--key-a", mix(base, W, 0.95)); st.setProperty("--key-b", mix(base, W, 0.7));
+    } else {
+      st.setProperty("--s1", mix(base, W, 0.035)); st.setProperty("--s2", mix(base, W, 0.065)); st.setProperty("--s3", mix(base, W, 0.11));
+      st.setProperty("--card-a", mix(base, W, 0.08)); st.setProperty("--card-b", mix(base, W, 0.05));
+      st.setProperty("--key-a", mix(base, W, 0.125)); st.setProperty("--key-b", mix(base, W, 0.08));
+    }
+    var acc = isHex(prefs.accent) ? prefs.accent : prefs.look === "pc" && isHex(pcLook.accent) ? pcLook.accent : light ? "#18181B" : "#FAFAFA";
+    // An accent too close to the page would vanish: fall back to ink on paper.
+    var a = hexRgb(acc);
+    if (Math.abs(lum(a) - lum(base)) < 0.25) { acc = light ? "#18181B" : "#FAFAFA"; a = hexRgb(acc); }
+    st.setProperty("--accent", acc);
+    st.setProperty("--accent-ink", lum(a) > 0.55 ? "#09090b" : "#fafafa");
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", mix(base, K, 0));
+    document.body.classList.toggle("calm", !!prefs.calm);
+    document.body.classList.toggle("notabnames", !prefs.tabnames);
+    document.body.dataset.text = prefs.text;
+  }
+
+  function radio(box, attr, value) {
+    var bs = box.querySelectorAll("button");
+    for (var i = 0; i < bs.length; i++) {
+      var on = bs[i].dataset[attr] === value;
+      bs[i].classList.toggle("on", on);
+      bs[i].setAttribute("aria-checked", on ? "true" : "false");
+    }
+  }
+  function swatch(color, label) {
+    var b = el("button", "sw8");
+    b.dataset.c = color;
+    b.setAttribute("role", "radio");
+    b.setAttribute("aria-label", label);
+    if (color) b.style.setProperty("--c", color); else b.classList.add("auto");
+    return b;
+  }
+  function drawSettings() {
+    radio($("smode"), "mode", prefs.mode);
+    radio($("plook"), "look", prefs.look);
+    radio($("pstart"), "start", prefs.start);
+    radio($("pquality"), "q", prefs.quality);
+    radio($("ptext"), "text", prefs.text);
+    radio($("paccent"), "c", prefs.accent);
+    $("speed").value = prefs.speed; fill($("speed"));
+    $("scrollspeed").value = prefs.scroll; fill($("scrollspeed"));
+    $("natural").checked = prefs.natural;
+    $("tapclick").checked = prefs.tapclick;
+    $("haptics").checked = prefs.haptics;
+    $("calm").checked = prefs.calm;
+    $("tabnames").checked = prefs.tabnames;
+    var open = prefs.mode === "advanced" || moreOpen;
+    $("sadv").hidden = !open;
+    $("smore").hidden = prefs.mode === "advanced";
+    $("smore").setAttribute("aria-expanded", open ? "true" : "false");
+    $("smorestate").textContent = open ? "Hide" : "Show";
+    drawPc();
+  }
+  // "Your PC": its look, as the PC last told this phone.
+  function drawPc() {
+    var full = level === "full";
+    $("pcsec").hidden = !full;
+    $("pclocked").hidden = full;
+    $("lkpc").style.setProperty("--b", pcLook.base);
+    $("lkpc").style.setProperty("--a", pcLook.accent);
+    $("lkpc").classList.toggle("lt", !!pcLook.light);
+    radio($("pcmode"), "mode", pcLook.light ? "light" : "dark");
+    $("pcpack").textContent = pcLook.label || "";
+    var box = $("pcpacks"), all = prefs.mode === "advanced" || moreOpen;
+    box.textContent = "";
+    box.classList.toggle("all", all);
+    // Simple: the pack in use and the first few; More options: every pack.
+    var list = pcLook.packs.slice();
+    if (!all) {
+      var cur = list.filter(function (p) { return p.id === pcLook.pack; });
+      list = cur.concat(list.filter(function (p) { return p.id !== pcLook.pack; })).slice(0, 6);
+    }
+    list.forEach(function (p) {
+      var b = el("button", "pack" + (p.id === pcLook.pack ? " on" : ""));
+      b.dataset.pack = p.id;
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-checked", p.id === pcLook.pack ? "true" : "false");
+      var i = el("i", "lk" + (p.light ? " lt" : ""));
+      if (isHex(p.base)) i.style.setProperty("--b", p.base);
+      if (isHex(p.accent)) i.style.setProperty("--a", p.accent);
+      i.appendChild(el("u")); i.appendChild(el("u")); i.appendChild(el("u"));
+      b.appendChild(i);
+      b.appendChild(el("span", "", p.label));
+      box.appendChild(b);
+    });
+    radio($("pcaccent"), "c", String(pcLook.accent || "").toUpperCase());
+    if (isHex(pcLook.accent)) $("pccolor").value = pcLook.accent.toLowerCase();
+  }
+  function onLook(m) {
+    pcLook.pack = m.pack || ""; pcLook.label = m.label || ""; pcLook.light = !!m.light;
+    if (isHex(m.base)) pcLook.base = m.base;
+    if (isHex(m.accent)) pcLook.accent = m.accent;
+    if (m.packs && m.packs.length) pcLook.packs = m.packs.slice(0, 60);
+    applyLook();
+    drawPc();
+  }
+  function setPref(k, v) { prefs[k] = v; save(PREFS, prefs); applyLook(); drawSettings(); }
+  function pcLookAsk(k, v) { if (act({ t: "look", k: k, v: v })) buzz(8); }
+
+  (function buildSwatches() {
+    var p = $("paccent"), pc = $("pcaccent");
+    p.appendChild(swatch("", "The theme's own"));
+    ACCENTS.forEach(function (c) { p.appendChild(swatch(c, c)); pc.appendChild(swatch(c, c)); });
+    pc.appendChild(swatch("#FAFAFA", "White"));
+  })();
+
+  function openSheet() { drawSettings(); $("sheet").hidden = false; }
   function closeSheet() { $("sheet").hidden = true; }
   $("opensheet").addEventListener("click", openSheet);
   $("closesheet").addEventListener("click", closeSheet);
   $("sheet").addEventListener("click", function (e) { if (e.target === this) closeSheet(); });
-  $("speed").value = prefs.speed;
-  $("natural").checked = prefs.natural;
-  $("haptics").checked = prefs.haptics;
-  fill($("speed"));
+  function pickFrom(id, attr, fn) {
+    $(id).addEventListener("click", function (e) { var b = e.target.closest("button"); if (b && b.dataset[attr] !== undefined) { fn(b.dataset[attr]); buzz(4); } });
+  }
+  pickFrom("smode", "mode", function (v) { moreOpen = false; setPref("mode", v); });
+  pickFrom("plook", "look", function (v) { setPref("look", v); });
+  pickFrom("paccent", "c", function (v) { setPref("accent", v); });
+  pickFrom("pstart", "start", function (v) { setPref("start", v); });
+  pickFrom("pquality", "q", function (v) { setPref("quality", v); });
+  pickFrom("ptext", "text", function (v) { setPref("text", v); });
+  pickFrom("pcmode", "mode", function (v) { pcLookAsk("mode", v); });
+  pickFrom("pcpacks", "pack", function (v) { pcLookAsk("pack", v); });
+  pickFrom("pcaccent", "c", function (v) { pcLookAsk("accent", v); });
+  $("pccolor").addEventListener("change", function () { if (isHex(this.value)) pcLookAsk("accent", this.value.toUpperCase()); });
+  $("smore").addEventListener("click", function () { moreOpen = !moreOpen; drawSettings(); if (moreOpen) $("sadv").scrollIntoView({ block: "start", behavior: prefs.calm ? "auto" : "smooth" }); });
   $("speed").addEventListener("input", function () { prefs.speed = +this.value; fill(this); save(PREFS, prefs); });
-  $("natural").addEventListener("change", function () { prefs.natural = this.checked; save(PREFS, prefs); });
-  $("haptics").addEventListener("change", function () { prefs.haptics = this.checked; save(PREFS, prefs); });
+  $("scrollspeed").addEventListener("input", function () { prefs.scroll = +this.value; fill(this); save(PREFS, prefs); });
+  [["natural", "natural"], ["tapclick", "tapclick"], ["haptics", "haptics"], ["calm", "calm"], ["tabnames", "tabnames"]].forEach(function (x) {
+    $(x[0]).addEventListener("change", function () { setPref(x[1], this.checked); });
+  });
   $("homescreen").addEventListener("click", function () { $("hsnote").hidden = !$("hsnote").hidden; });
   $("showtour").addEventListener("click", function () { closeSheet(); showTour(); });
+  $("resetprefs").addEventListener("click", function () {
+    var keep = { toured: prefs.toured, mode: prefs.mode };
+    prefs = Object.assign({}, DEFAULTS, keep);
+    save(PREFS, prefs);
+    applyLook();
+    drawSettings();
+    toast("This phone's settings are back to how they started");
+  });
   $("forget").addEventListener("click", function () {
     send({ t: "forget" });
     try { localStorage.removeItem(STORE); } catch (e) { /* nothing stored */ }
@@ -1035,6 +1291,8 @@
     $("pcname").textContent = "Lens Mobile";
   }
 
+  applyLook();
+  if (prefs.start && prefs.start !== "desk") setTab(prefs.start);
   drawChat();
   if (readDevice()) {
     document.body.classList.remove("unpaired");

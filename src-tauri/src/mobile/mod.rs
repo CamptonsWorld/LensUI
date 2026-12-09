@@ -621,6 +621,7 @@ fn session(mut stream: TcpStream, peer: IpAddr, device: String, phone_nonce: [u8
                                             break 'outer;
                                         }
                                         push_now(&tx, true);
+                                        push_extras(&tx);
                                     }
                                     Err(why) => {
                                         let _ = link.stream.write_all(&ws::encode(ws::Op::Text, format!(r#"{{"t":"refused","why":"{}"}}"#, why).as_bytes()));
@@ -792,6 +793,64 @@ fn run(serial: u64, cmd: &Cmd, held: &mut input::Held, tx: &mpsc::Sender<String>
             if let Some(app) = app {
                 lens_action(app, a);
             }
+        }
+        Cmd::Look { k, v } => {
+            if let Some(app) = app {
+                let (app, k, v, tx) = (app.clone(), *k, v.clone(), tx.clone());
+                // Applying a theme writes settings, so not on the phone's connection thread.
+                std::thread::spawn(move || {
+                    let note = match look_apply(&app, k, &v) {
+                        Ok(Some(undo)) => serde_json::json!({ "t": "note", "text": look_done(k), "undo": undo }),
+                        Ok(None) => serde_json::json!({ "t": "note", "text": if k == "undo" { "Put back" } else { "Already that way" } }),
+                        Err(e) => serde_json::json!({ "t": "note", "text": e }),
+                    };
+                    let _ = tx.send(note.to_string());
+                    let _ = tx.send(look_now(false));
+                });
+            }
+        }
+        Cmd::Music(ask) => {
+            use proto::MusicAsk;
+            match ask {
+                MusicAsk::Source(id) => {
+                    // Only an app Lens Music lists right now.
+                    if crate::music::now().sessions.iter().any(|s| s.id == *id) {
+                        crate::music::select_session(id);
+                        crate::music::refresh();
+                    }
+                }
+                MusicAsk::Sleep { min, end } => {
+                    crate::music::set_sleep(Some(*min).filter(|m| *m > 0), *end);
+                }
+                MusicAsk::Shuffle(on) => {
+                    let _ = crate::music::control("shuffle", Some(if *on { 1.0 } else { 0.0 }));
+                }
+                MusicAsk::Repeat(v) => {
+                    let _ = crate::music::control("repeat", Some(*v as f64));
+                }
+                MusicAsk::Lyrics => {
+                    let tx = tx.clone();
+                    // A lookup can reach LRCLIB, so it gets its own thread.
+                    std::thread::spawn(move || {
+                        let _ = tx.send(lyrics_now());
+                    });
+                }
+                MusicAsk::Played => {
+                    let list = if crate::music::config().history { crate::music::history::load() } else { Vec::new() };
+                    let _ = tx.send(played_json(&list));
+                }
+                MusicAsk::Open => {
+                    if let Some(app) = app {
+                        let (h, tx) = (app.clone(), tx.clone());
+                        let _ = app.run_on_main_thread(move || {
+                            if let Err(e) = crate::commands::music::music_immersive_open(h, Some("command".into())) {
+                                let _ = tx.send(serde_json::json!({ "t": "note", "text": e }).to_string());
+                            }
+                        });
+                    }
+                }
+            }
+            let _ = tx.send(music_now());
         }
         Cmd::Voice { down } => {
             if let Some(app) = app {
@@ -1133,6 +1192,173 @@ fn lens_window(app: &AppHandle, h: isize) -> Option<tauri::Window> {
     lens_windows(app).into_iter().map(|(w, _, _)| w).find(|w| hwnd_of(w) == Some(h))
 }
 
+// ------------------------------------------------------------------------------- the PC's look
+
+/// Who Lens Control records for a change made from a phone's settings (the undo list shows it).
+#[cfg_attr(test, allow(dead_code))]
+pub const LOOK_CLIENT: &str = "Lens Mobile";
+
+/// The built-in theme packs the phone can pick: id, name, surface, accent, light or dark
+/// (from src/themes/packs.ts; src/__tests__/mobilePage.test.ts keeps the two equal).
+const PACKS_JSON: &str = include_str!("packs.json");
+
+fn packs() -> Vec<serde_json::Value> {
+    serde_json::from_str::<Vec<serde_json::Value>>(PACKS_JSON).unwrap_or_default()
+}
+
+/// The PC's look for the phone's settings: the theme pack in use, light or dark, the surface and
+/// accent colours ("Match my PC" paints the phone with them), and with `list` every pack to pick.
+pub fn look_json(preset: &str, accent_mode: &str, custom_accent: &str, list: bool) -> String {
+    let all = packs();
+    let pack = all.iter().find(|p| p["id"] == preset);
+    let get = |k: &str, or: &str| pack.and_then(|p| p[k].as_str()).unwrap_or(or).to_string();
+    let accent = if accent_mode == "custom" && proto::is_hex(custom_accent) { custom_accent.to_string() } else { get("accent", "#FAFAFA") };
+    let mut j = serde_json::json!({
+        "t": "look", "pack": preset, "label": get("label", "Your own theme"), "base": get("base", "#09090B"),
+        "accent": accent, "light": pack.is_some_and(|p| p["light"] == true),
+    });
+    if list {
+        j["packs"] = serde_json::Value::Array(all);
+    }
+    j.to_string()
+}
+
+#[cfg(not(test))]
+fn look_now(list: bool) -> String {
+    let t = crate::config::snapshot().theme.clone();
+    look_json(&t.preset, &t.accent_mode, &t.custom_accent, list)
+}
+
+#[cfg(not(test))]
+fn look_done(k: &str) -> &'static str {
+    match k {
+        "pack" => "Theme changed on your PC",
+        "mode" => "Your PC changed",
+        "accent" => "Accent changed on your PC",
+        _ => "Put back",
+    }
+}
+
+/// Changes the PC's look through Lens Control (the same checked, undoable path connected apps
+/// use), and gives back the undo id. `Ok(None)`: nothing to change, or an undo that is done.
+#[cfg(not(test))]
+fn look_apply(app: &AppHandle, k: &str, v: &str) -> Result<Option<String>, String> {
+    use crate::control::tools::{self, Call};
+    let engine = crate::control::lens::engine();
+    let desk = crate::control::lens::LensDesktop::new(app, LOOK_CLIENT);
+    let all = packs();
+    let call = match k {
+        "pack" => {
+            if !all.iter().any(|p| p["id"] == v) {
+                return Err("Lens doesn't have that theme.".into());
+            }
+            Call::Preset(format!("pack:{v}"))
+        }
+        "mode" => {
+            let preset = crate::config::snapshot().theme.preset.clone();
+            let light = all.iter().any(|p| p["id"] == preset.as_str() && p["light"] == true);
+            if light == (v == "light") {
+                return Ok(None);
+            }
+            // The same pair "Lens, light mode" switches between (AiApplyBridge set_color_mode).
+            Call::Preset(format!("pack:{}", if v == "light" { "alabaster-daylight" } else { "obsidian" }))
+        }
+        "accent" => {
+            let mut m = serde_json::Map::new();
+            m.insert("theme.accentMode".into(), "custom".into());
+            m.insert("theme.customAccent".into(), v.into());
+            Call::Set { changes: m }
+        }
+        "undo" => {
+            // A phone puts back only what a phone changed, never an agent's or the person's own step.
+            if !engine.history().iter().any(|r| r.id == v && r.client == LOOK_CLIENT && !r.undone) {
+                return Err("That change can't be put back from here.".into());
+            }
+            Call::Undo(Some(v.to_string()))
+        }
+        _ => return Err("Lens Mobile can't change that.".into()),
+    };
+    let out = tools::execute(engine, &desk, LOOK_CLIENT, &call)?;
+    Ok(if k == "undo" { None } else { out.undo_id })
+}
+
+// ------------------------------------------------------------------------------- Lens Music
+
+/// Lens Music for the phone's Media tab: the apps that are playing (to pick one), shuffle, repeat
+/// and the sleep timer. The song itself travels in `now`.
+pub fn music_json(n: &crate::music::NowPlaying, on: bool, lyrics: bool, history: bool) -> String {
+    let sources: Vec<serde_json::Value> = n.sessions.iter().take(8).map(|s| serde_json::json!({ "id": s.id, "label": s.label, "playing": s.playing, "active": s.active })).collect();
+    serde_json::json!({
+        "t": "music", "on": on, "lyrics": lyrics, "history": history, "sources": sources,
+        "canShuffle": n.controls.shuffle, "canRepeat": n.controls.repeat, "shuffle": n.shuffle, "repeat": n.repeat,
+        "sleepAt": n.sleep_at_ms, "sleepEnd": n.sleep_end_of_track,
+    })
+    .to_string()
+}
+
+#[cfg(not(test))]
+fn music_now() -> String {
+    let cfg = crate::music::config();
+    music_json(&crate::music::now(), cfg.enabled, cfg.enabled && cfg.lyrics, cfg.enabled && cfg.history)
+}
+
+/// The words of the song that is playing, as [start ms, line] pairs (the phone follows along).
+pub fn lyrics_json(key: &str, r: &crate::music::lyrics::LyricsResult) -> String {
+    let lines: Vec<serde_json::Value> = r.lines.iter().take(400).map(|l| serde_json::json!([l.start_ms, l.text.chars().take(200).collect::<String>()])).collect();
+    serde_json::json!({ "t": "lyrics", "key": key, "found": r.found, "synced": r.synced, "instrumental": r.instrumental, "lines": lines, "note": r.note, "from": r.source }).to_string()
+}
+
+#[cfg(not(test))]
+fn lyrics_now() -> String {
+    let cfg = crate::music::config();
+    let n = crate::music::now();
+    if !cfg.enabled || !cfg.lyrics {
+        let off = crate::music::lyrics::LyricsResult { source: "none".into(), note: Some("Lyrics are off. Turn them on in Settings › Music on your PC.".into()), ..Default::default() };
+        return lyrics_json(&n.track_key, &off);
+    }
+    let q = crate::music::lyrics::Query { title: n.title.clone(), artist: n.artist.clone(), album: n.album.clone(), duration_ms: n.duration_ms };
+    let dir = cfg.lyrics_folder.as_ref().map(std::path::PathBuf::from);
+    lyrics_json(&n.track_key, &crate::music::lyrics::lookup(&q, dir.as_deref(), cfg.lyrics_lrclib))
+}
+
+/// Played before: the newest 30 songs from Lens Music's history, newest first.
+pub fn played_json(list: &[crate::music::history::Played]) -> String {
+    let mut l: Vec<&crate::music::history::Played> = list.iter().collect();
+    l.sort_by(|a, b| b.at_ms.cmp(&a.at_ms));
+    let out: Vec<serde_json::Value> = l.into_iter().take(30).map(|p| serde_json::json!({ "title": p.title, "artist": p.artist, "app": p.source_label, "at": p.at_ms })).collect();
+    serde_json::json!({ "t": "played", "list": out }).to_string()
+}
+
+#[cfg(not(test))]
+static LAST_EXTRAS: Mutex<(String, String)> = Mutex::new((String::new(), String::new()));
+
+/// What a phone gets right after it connects, beyond the song: the PC's look and Lens Music.
+#[cfg(not(test))]
+fn push_extras(tx: &mpsc::Sender<String>) {
+    let _ = tx.send(look_now(true));
+    let _ = tx.send(music_now());
+}
+
+#[cfg(test)]
+fn push_extras(_tx: &mpsc::Sender<String>) {}
+
+/// Tells every phone when the PC's look or Lens Music's state changed (the pusher's tick).
+#[cfg(not(test))]
+fn push_extras_changed(txs: &[mpsc::Sender<String>]) {
+    let (look, music) = (look_now(false), music_now());
+    let mut last = LAST_EXTRAS.lock().unwrap_or_else(|e| e.into_inner());
+    if last.0 != look {
+        txs.iter().for_each(|t| drop(t.send(look.clone())));
+    }
+    if last.1 != music {
+        txs.iter().for_each(|t| drop(t.send(music.clone())));
+    }
+    *last = (look, music);
+}
+
+#[cfg(test)]
+fn push_extras_changed(_txs: &[mpsc::Sender<String>]) {}
+
 // ------------------------------------------------------------------------------- now playing
 
 static LAST_NOW: Mutex<(String, String)> = Mutex::new((String::new(), String::new()));
@@ -1184,6 +1410,7 @@ fn pusher() {
         if level() == Level::Full {
             push_agents(&txs);
         }
+        push_extras_changed(&txs);
         let (j, track, art) = now_json();
         let mut last = LAST_NOW.lock().unwrap_or_else(|e| e.into_inner());
         if last.1 != track {
@@ -1219,6 +1446,57 @@ pub fn start_if_enabled(app: &AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_look_message_names_the_pack_and_its_colours() {
+        let v: serde_json::Value = serde_json::from_str(&look_json("nord-frost", "custom", "#88C0D0", true)).unwrap();
+        assert_eq!(v["label"], "Nord Frost");
+        assert_eq!(v["light"], false);
+        assert_eq!(v["base"], "#2E3440");
+        assert!(v["packs"].as_array().unwrap().len() >= 20);
+        // The person's own accent wins over the pack's; a bad one doesn't.
+        assert_eq!(serde_json::from_str::<serde_json::Value>(&look_json("nord-frost", "custom", "#112233", false)).unwrap()["accent"], "#112233");
+        assert_eq!(serde_json::from_str::<serde_json::Value>(&look_json("nord-frost", "custom", "red", false)).unwrap()["accent"], "#88C0D0");
+        let light: serde_json::Value = serde_json::from_str(&look_json("alabaster-daylight", "windows", "", false)).unwrap();
+        assert_eq!(light["light"], true);
+        assert!(light.get("packs").is_none());
+        // A pack Lens doesn't ship (someone's own): still an answer the phone can draw.
+        let own: serde_json::Value = serde_json::from_str(&look_json("my-own", "windows", "", false)).unwrap();
+        assert_eq!(own["label"], "Your own theme");
+        assert_eq!(own["base"], "#09090B");
+    }
+
+    #[test]
+    fn the_light_and_dark_packs_exist() {
+        let all = packs();
+        assert!(all.iter().any(|p| p["id"] == "obsidian" && p["light"] == false));
+        assert!(all.iter().any(|p| p["id"] == "alabaster-daylight" && p["light"] == true));
+    }
+
+    #[test]
+    fn music_lyrics_and_played_before_for_the_phone() {
+        use crate::music::{history::Played, lyrics::{LyricLine, LyricsResult}, NowPlaying, SessionSummary};
+        let n = NowPlaying {
+            sessions: vec![SessionSummary { id: "Spotify.exe".into(), label: "Spotify".into(), title: "Song".into(), playing: true, active: true }],
+            shuffle: Some(true),
+            sleep_at_ms: Some(5),
+            ..Default::default()
+        };
+        let m: serde_json::Value = serde_json::from_str(&music_json(&n, true, true, false)).unwrap();
+        assert_eq!(m["sources"][0]["label"], "Spotify");
+        assert_eq!(m["shuffle"], true);
+        assert_eq!(m["sleepAt"], 5);
+        assert_eq!(m["history"], false);
+        let r = LyricsResult { found: true, synced: true, lines: vec![LyricLine { start_ms: 1200, text: "x".repeat(500) }], source: "lrclib".into(), ..Default::default() };
+        let l: serde_json::Value = serde_json::from_str(&lyrics_json("k1", &r)).unwrap();
+        assert_eq!(l["key"], "k1");
+        assert_eq!(l["lines"][0][0], 1200);
+        assert_eq!(l["lines"][0][1].as_str().unwrap().len(), 200);
+        let song = |t: &str, at: u64| Played { title: t.into(), artist: "A".into(), album: String::new(), source_label: "Spotify".into(), duration_ms: 1, at_ms: at, art: Some("big".into()) };
+        let p: serde_json::Value = serde_json::from_str(&played_json(&[song("old", 1), song("new", 9)])).unwrap();
+        assert_eq!(p["list"][0]["title"], "new");
+        assert!(p["list"][0].get("art").is_none());
+    }
 
     const LOCAL: Ipv4Addr = Ipv4Addr::new(192, 168, 1, 20);
     const PHONE: IpAddr = IpAddr::V4(Ipv4Addr::new(192, 168, 1, 77));

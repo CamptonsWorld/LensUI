@@ -30,7 +30,7 @@ fs.writeFileSync(path.join(dir, "index.html"), html);
 const url = pathToFileURL(path.join(dir, "index.html")).href;
 
 // Buttons that only change the page itself (no message to the PC is expected).
-const LOCAL = /^(desktypebtn|deskchrome|chatsend|opensheet|closesheet|showtour|tournext|tourskip|homescreen)$|data-mod=|data-seg=/;
+const LOCAL = /^(desktypebtn|deskchrome|chatsend|opensheet|closesheet|showtour|tournext|tourskip|homescreen|msleep)$|data-mod=|data-seg=/;
 // Not tapped: Forget unpairs the phone, and a game opens the controller (tested by shoot.mjs).
 const SKIP = /^forget$|data-game=/;
 
@@ -97,6 +97,47 @@ const after = await page.locator("#winlist .win").count();
 const closeOk = closeSent && after === before - 1;
 if (!closeOk) failed++;
 console.log(`${closeOk ? "PASS" : "FAIL"} apps   close a window from its X (${before} -> ${after})`);
+
+// The gear: Simple and Advanced hold the same settings, the phone's look changes the page, and a
+// change to the PC's look is asked of the PC and can be undone.
+await fresh("apps");
+const step = async (ok, what) => { if (!ok) failed++; console.log(`${ok ? "PASS" : "FAIL"} gear   ${what}`); };
+await page.tap("#opensheet");
+await step(await page.locator("#sadv").isHidden(), "Simple opens with More options closed");
+await page.tap("#smore");
+await step(await page.locator("#sadv").isVisible(), "More options opens the rest in place");
+await page.tap('#smode [data-mode="advanced"]');
+await step((await page.locator("#sadv").isVisible()) && (await page.locator("#smore").isHidden()), "Advanced is the same sheet with More options open");
+await page.tap('#plook [data-look="light"]');
+await step(await page.evaluate(() => document.documentElement.classList.contains("light")), "Light paints the phone light");
+await page.tap('#plook [data-look="dark"]');
+await page.tap('#paccent [data-c="#34D399"]');
+await step((await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim())) === "#34D399", "the phone's accent follows the swatch");
+await page.evaluate(() => { window.__sent = []; document.getElementById("sbody").scrollTo(0, 0); });
+await page.tap('#pcpacks [data-pack="nord-frost"]');
+await page.waitForTimeout(300);
+await step(await page.evaluate(() => window.__sent.some((m) => m.t === "look" && m.k === "pack" && m.v === "nord-frost")), "picking a theme asks the PC for it");
+await step((await page.locator("#pcpack").textContent()) === "Nord Frost", "the PC's answer shows as the theme in use");
+await step(await page.locator("#toastundo").isVisible(), "the change offers Undo");
+await page.tap("#toastundo");
+await page.waitForTimeout(300);
+await step(await page.evaluate(() => window.__sent.some((m) => m.t === "look" && m.k === "undo")), "Undo asks the PC to put it back");
+await step((await page.locator("#pcpack").textContent()) === "Obsidian", "and the theme is back");
+await page.tap('#pstart [data-start="chat"]');
+await page.reload();
+await page.waitForTimeout(600);
+await step((await page.evaluate(() => document.body.dataset.tab)) !== "", "the page opens after a reload");
+
+// Lens Music on the Media tab.
+await fresh("media");
+await page.tap("#mlyrics");
+await page.waitForTimeout(700);
+await step((await page.locator("#lyrlines p").count()) > 3, "Lyrics shows the words");
+await step((await page.locator("#lyrlines p.on").count()) === 1, "and lights the line being sung");
+await page.tap("#msleep");
+await page.tap('#msleeppick [data-min="30"]');
+await page.waitForTimeout(300);
+await step((await page.locator("#msleeplabel").textContent()).includes("min"), "the sleep timer shows on its key");
 
 // Desk sideways.
 await page.setViewportSize({ width: 852, height: 393 });
