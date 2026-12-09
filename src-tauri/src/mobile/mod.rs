@@ -53,7 +53,9 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc;
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
-use tauri::{AppHandle, Emitter};
+use tauri::AppHandle;
+#[cfg(not(test))]
+use tauri::Emitter;
 
 pub const DEFAULT_PORT: u16 = 43121;
 pub const EVENT: &str = "lens://mobile";

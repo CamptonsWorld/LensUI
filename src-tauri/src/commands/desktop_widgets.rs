@@ -669,7 +669,7 @@ mod platform {
         None
     }
     pub fn front_facts(_w: &tauri::WebviewWindow) -> (bool, bool, Option<isize>, bool) {
-        (false, false, false, false)
+        (false, false, None, false)
     }
 }
 
