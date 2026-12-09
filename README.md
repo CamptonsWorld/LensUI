@@ -143,7 +143,7 @@ Capture, then do the useful part before anything is saved.
 
 - An offline index of every setting, theme, dock style, command and shortcut. It only knows things that exist.
 - Show me opens the right Settings tab and highlights the setting.
-- Eleven short lessons that notice when you have done each step.
+- Fifteen short lessons that notice when you have done each step.
 
 ### Tester Hub
 

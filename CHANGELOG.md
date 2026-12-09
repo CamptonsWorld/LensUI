@@ -36,6 +36,14 @@ up and migrates `%APPDATA%\LensUI` where it can.
   to before you let go, or hold Shift to drop it exactly where it is. Arrow keys move it, Home puts it
   back, and so does "Put the tab back" in its drawer. The drawer now unfolds out of the tab and folds
   back into it, and the tab's arrow points the way it opens.
+- **Report a problem needs no account.** One box and a Send button in Settings › Help & Feedback.
+  It goes privately to Campton when you press Send, and "See exactly what's sent" shows every word
+  first. Open on GitHub, Copy and Save are still there.
+- **Anything you hide has a way back.** The music pill folds to a small note you can press. Hidden
+  tips, Dashboard cards and widgets each have a way to show them again, in the same spot and in
+  Settings.
+- **Site studio in Lens Browser.** Design a one-page site on this PC and save it as HTML or a zip
+  to Downloads. Nothing is uploaded.
 - **A feedback page on the website.** Pick Bug or Idea, write a sentence, send it. Lens
   reads it within a minute, sorts it and replies on the issue. Below the box,
   see what's being fixed lately, live from GitHub. Nothing is sent until you press Send. In Lens, the

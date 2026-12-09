@@ -584,7 +584,7 @@ export const DrawerHome: React.FC<Props> = ({ items, iconsHidden, onIconsHidden,
           <span>Organise desktop</span>
         </button>
         {onTabHome && (
-          <button type="button" className="dfo-tab-home" data-tip="The Desktop tab goes back to the left edge of your main screen." onClick={onTabHome}>
+          <button type="button" className="dfo-tab-home" data-tip="The Desktop tab goes back to the left edge of the screen Lens is on." onClick={onTabHome}>
             <CornerUpLeft size={12} strokeWidth={2.5} aria-hidden />
             <span>Put the tab back</span>
           </button>

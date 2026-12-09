@@ -462,7 +462,7 @@ const PerAppRulesCard: React.FC = () => {
     <div className="cc-card">
       <div className="cc-label">Per-app window rules</div>
       <div className="cc-desc">
-        Give one app its own opacity, frame and corners — or have Lens leave its windows alone entirely.
+        Give one app its own opacity, frame and corners, or have Lens leave its windows alone. Browsers and apps built like them (Chrome, Edge, VS Code, Store apps) can't be made see-through.
       </div>
 
       {rules.map((rule) => {

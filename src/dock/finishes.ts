@@ -45,7 +45,7 @@ export const DOCK_FINISHES: readonly DockFinishInfo[] = [
   { id: "plum", label: "Plum", family: "everyday", ink: "light", description: "Deep plum, rich and calm.", aliases: ["purple", "wine", "berry", "aubergine", "violet"] },
 
   // Glass & light: see-through, airy and bright.
-  { id: "liquid", label: "Liquid", family: "glass", ink: "theme", description: "Clear liquid glass: your wallpaper, softly bent and lit along the edges. Tints itself so text stays readable.", aliases: ["liquid glass", "liquid", "clear glass", "lensing", "refraction", "wet glass", "water", "frost", "glassmorphism", "frosted", "blur", "acrylic", "glare", "reflective", "shine"] },
+  { id: "liquid", label: "Liquid", family: "glass", ink: "theme", description: "Clear liquid glass: your wallpaper, softly frosted, with light along the edges. Tints itself so text stays readable.", aliases: ["liquid glass", "liquid", "clear glass", "lensing", "refraction", "wet glass", "water", "frost", "glassmorphism", "frosted", "blur", "acrylic", "glare", "reflective", "shine"] },
   { id: "shelf", label: "Smoked Glass", family: "glass", ink: "light", description: "Dark smoked glass with a reflective lip.", aliases: ["glassy", "glass", "reflection", "shelf", "smoke", "smoky", "smoked", "obsidian glass", "glass shelf"] },
   { id: "bare", label: "Bare", family: "glass", ink: "theme", description: "No plate and no tiles, only your icons over the wallpaper.", aliases: ["borderless", "invisible", "transparent", "none"] },
   { id: "hairline", label: "Hairline", family: "glass", ink: "theme", description: "Thin outlines only: an open, airy wireframe Dock.", aliases: ["wireframe", "outline", "thin", "line"] },
