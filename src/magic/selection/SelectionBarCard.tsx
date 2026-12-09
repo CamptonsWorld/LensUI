@@ -1,18 +1,21 @@
-// Settings › Lens Magic › Selection bar (docs/plans/SELECTION_BAR.md §4). Simple: on/off,
-// labels, clipboard buttons, your actions. Where it works: the selection policy (everywhere except
-// a list, or only some apps). Advanced: trigger, delay, minimum, placement, hiding, hotkeys, smart
-// actions, Magic Search sources and AI, learn from use. Every change goes through the one settings
-// writer (updateConfig) except the app list, which is the selection policy's own file.
+// Settings › Lens Magic › Selection bar (docs/plans/SELECTION_BAR.md §4), laid out as DESIGN.md
+// §4.3 asks. Simple: on/off, the bar itself over a dark page and a light one (it changes as you
+// change it), its colours, what the buttons show, its size, Copy, Search and your actions. More
+// options, on the same page (already open in Advanced): Paste and Cut, hotkeys, how many actions,
+// where it works (the selection policy), trigger, delay, placement, hiding, smart actions, Magic
+// Search sources and AI, learn from use. Every change goes through the one settings writer
+// (updateConfig) except the app list, which is the selection policy's own file.
 import React, { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, Plus, X } from "lucide-react";
 import { Row, Segmented, Select, Slider, StateNote, Toggle } from "../../settings/ui/primitives";
 import { comboFromEvent, comboProblem, shortcutsFor } from "../../keys/shortcuts";
 import { contextMenuGet } from "../../context/contract";
 import { DEFAULT_PREFS, type MenuPrefs } from "../../context/actions";
 import type { LensConfig } from "../../types/lens";
 import type { SelectionPolicy } from "../../types/generated";
-import { addAction, barCatalogue, barHotkeyProblem, barSettings, hotkeyHint, MAX_ACTIONS, moveAction, withBar } from "./model";
+import { addAction, barCatalogue, barLabel, barHotkeyProblem, barSettings, hotkeyHint, MAX_ACTIONS, moveAction, withBar, type BarSize, type Tone } from "./model";
+import { SelectionBar } from "./SelectionBar";
 import "./selectionBarCard.css";
 
 interface Props {
@@ -58,6 +61,22 @@ function HotkeyField({ value, label, problem, onChange }: { value: string; label
   );
 }
 
+/** The bar as it will look, over a page of the given tone. It follows every setting above it. */
+function BarPreview({ backdrop, settings }: { backdrop: "dark" | "light"; settings: object }) {
+  const show = { seq: 1, chars: 21, app: "", category: "browser", cut: false, copy: true, paste: false, pastePreview: false, editable: false, smart: null, backdrop };
+  return (
+    <div className={`sbc-page is-${backdrop}`} aria-label={`The selection bar over a ${backdrop} page`}>
+      <p className="sbc-page-text" aria-hidden>
+        Couldn't stop <span className="sbc-page-sel">looking at this so I made</span> one
+      </p>
+      {/* inert: a picture of the bar, not a second set of buttons to tab through. */}
+      <div className="sbc-page-bar" ref={(el) => el?.setAttribute("inert", "")}>
+        <SelectionBar initial={{ show: show as never, settings: settings as never, embedded: true }} />
+      </div>
+    </div>
+  );
+}
+
 export const SelectionBarCard: React.FC<Props> = ({ config, updateConfig, advanced = true }) => {
   const s = useMemo(() => barSettings(config), [config]);
   const [policy, setPolicy] = useState<SelectionPolicy | null>(null);
@@ -65,6 +84,9 @@ export const SelectionBarCard: React.FC<Props> = ({ config, updateConfig, advanc
   const [newApp, setNewApp] = useState("");
   const [adding, setAdding] = useState("");
   const [error, setError] = useState("");
+  // More options: closed in Simple, already open in Advanced; the same page either way.
+  const [more, setMore] = useState(advanced);
+  useEffect(() => setMore(advanced), [advanced]);
   useEffect(() => {
     invoke<SelectionPolicy>("selection_policy_get").then((p) => p && setPolicy(p)).catch(() => {});
     contextMenuGet()
@@ -86,41 +108,51 @@ export const SelectionBarCard: React.FC<Props> = ({ config, updateConfig, advanc
 
   return (
     <div className="sbc">
-      <Row label="Selection bar" desc="After you select text anywhere, a small bar offers Cut, Copy and Paste (when they'd work), Magic Search and your actions. It never takes the keyboard from the app.">
+      <Row label="Selection bar" desc="After you select text anywhere, a small bar offers Copy, Search and your actions, with Paste and Cut where they'd work. It never takes the keyboard from the app.">
         <Toggle label="Selection bar" checked={s.enabled} onChange={(v) => set({ enabled: v })} />
       </Row>
       {s.enabled ? (
-        <StateNote kind="info">Lens reads a selection with Windows accessibility after you finish selecting, never with the clipboard. Password fields, elevated apps, games, password managers and the apps below are never read.</StateNote>
+        <StateNote kind="info">Lens reads a selection with Windows accessibility after you finish selecting, never with the clipboard. Password fields, elevated apps, games, password managers and the apps you leave out are never read.</StateNote>
       ) : null}
 
-      <Row label="Button labels" desc="Icons only, a label when you point at a button, or always.">
-        <Segmented label="Button labels" value={s.labels as "off" | "hover" | "always"} options={[{ id: "off", label: "Off" }, { id: "hover", label: "On hover" }, { id: "always", label: "Always" }]} onChange={(v) => set({ labels: v })} />
+      <div className="sbc-preview">
+        <BarPreview backdrop="dark" settings={s} />
+        <BarPreview backdrop="light" settings={s} />
+      </div>
+
+      <Row label="Colours" desc={s.tone === "auto" ? "A light bar over a dark page and a dark bar over a light one, so it always stands out. Lens looks at the spot behind the bar once, on this PC, and keeps nothing." : s.tone === "lens" ? "The colours of your Lens theme, whatever is behind the bar." : "The same bar everywhere."}>
+        <Segmented<Tone> label="Selection bar colours" value={s.tone as Tone} options={[{ id: "auto", label: "Against the page" }, { id: "lens", label: "Lens theme" }, { id: "light", label: "Light" }, { id: "dark", label: "Dark" }]} onChange={(v) => set({ tone: v })} />
       </Row>
-      <Row label="Cut button" desc="Only where the text can be edited.">
-        <Toggle label="Cut button" checked={s.showCut} onChange={(v) => set({ showCut: v })} />
+      <Row label="Buttons show">
+        <Segmented
+          label="What the buttons show"
+          value={s.labels === "off" ? "hover" : (s.labels as "hover" | "always" | "text")}
+          options={[{ id: "hover", label: "Icons" }, { id: "always", label: "Icons and words" }, { id: "text", label: "Words" }]}
+          onChange={(v) => set({ labels: v })}
+        />
+      </Row>
+      <Row label="Size">
+        <Segmented<BarSize> label="Selection bar size" value={s.size as BarSize} options={[{ id: "small", label: "Small" }, { id: "regular", label: "Regular" }, { id: "large", label: "Large" }]} onChange={(v) => set({ size: v })} />
       </Row>
       <Row label="Copy button">
         <Toggle label="Copy button" checked={s.showCopy} onChange={(v) => set({ showCopy: v })} />
       </Row>
-      <Row label="Paste button" desc="Only in editable text, when there's text to paste. Pointing at it shows the first line, unless a password manager marked it private.">
-        <Toggle label="Paste button" checked={s.showPaste} onChange={(v) => set({ showPaste: v })} />
-      </Row>
-      <Row label="Magic Search button" desc="A quick, cited answer with web results and matches from your own Lens, in a pop-out by the selection.">
-        <Toggle label="Magic Search button" checked={s.showSearch} onChange={(v) => set({ showSearch: v })} />
+      <Row label="Search button" desc="Magic Search: a quick, cited answer with web results and matches from your own Lens, in a pop-out by the selection.">
+        <Toggle label="Search button" checked={s.showSearch} onChange={(v) => set({ showSearch: v })} />
       </Row>
 
-      <Row label="Your actions" desc={`Up to ${MAX_ACTIONS}, in this order. New prompt actions are made in Right-click menu › Custom actions and show up here.`}>
+      <Row label="Your actions" desc={`Up to ${MAX_ACTIONS}, in this order. Ask Lens, Translate, Explain and the rest are answered in Lens's own chat, by the AI you set up in Lens. New prompt actions are made in Right-click menu › Custom actions and show up here.`}>
         <span className="sbc-count">{s.actions.length}/{MAX_ACTIONS}</span>
       </Row>
       <ol className="sbc-actions" aria-label="Your selection bar actions">
         {s.actions.map((id, i) => {
           const a = byId.get(id);
-          const label = a?.label ?? id;
+          const label = a ? barLabel(a) : id;
           const combo = s.hotkeys[id] ?? "";
           return (
             <li key={id} className="sbc-action">
               <span className="sbc-action-label">{label}</span>
-              {advanced ? (
+              {more ? (
                 <HotkeyField
                   label={`Hotkey for ${label}`}
                   value={combo}
@@ -165,6 +197,23 @@ export const SelectionBarCard: React.FC<Props> = ({ config, updateConfig, advanc
           </button>
         </div>
       ) : null}
+      <button type="button" className="sbc-more" data-weight="light" aria-expanded={more} onClick={() => setMore((m) => !m)}>
+        <span>More options</span>
+        <span className="sbc-more-hint">{more ? "Hide" : "Show"} <ChevronDown size={13} aria-hidden /></span>
+      </button>
+      {more ? (
+        <div className="sbc-more-body">
+      <Row label="Paste button" desc="Only in editable text, when there's text to paste. With icons only, pointing at it shows the first line, unless a password manager marked it private.">
+        <Toggle label="Paste button" checked={s.showPaste} onChange={(v) => set({ showPaste: v })} />
+      </Row>
+      <Row label="Cut button" desc="Only where the text can be edited.">
+        <Toggle label="Cut button" checked={s.showCut} onChange={(v) => set({ showCut: v })} />
+      </Row>
+      {s.labels === "hover" || s.labels === "off" ? (
+        <Row label="Name a button when I point at it" desc="For a bar that shows icons only.">
+          <Toggle label="Name a button when I point at it" checked={s.labels === "hover"} onChange={(v) => set({ labels: v ? "hover" : "off" })} />
+        </Row>
+      ) : null}
       <Row label="Actions before More" desc="The rest are one click away under ⋯.">
         <Slider label="Actions before More" value={s.maxActions} min={3} max={9} unit="" onCommit={(v) => set({ maxActions: v })} />
       </Row>
@@ -207,9 +256,9 @@ export const SelectionBarCard: React.FC<Props> = ({ config, updateConfig, advanc
         </Row>
       ) : null}
 
-      {advanced ? (
+      {more ? (
         <>
-          <div className="sbc-sub">Advanced</div>
+          <div className="sbc-sub">When it opens and closes</div>
           <Row label="Open after a drag">
             <Toggle label="Open after a drag" checked={s.triggerDrag} onChange={(v) => set({ triggerDrag: v })} />
           </Row>
@@ -279,6 +328,8 @@ export const SelectionBarCard: React.FC<Props> = ({ config, updateConfig, advanc
             />
           </Row>
         </>
+      ) : null}
+        </div>
       ) : null}
       {error ? <StateNote kind="error">{error}</StateNote> : null}
     </div>

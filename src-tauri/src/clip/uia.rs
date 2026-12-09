@@ -20,7 +20,7 @@ use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPRO
 use windows::Win32::UI::Input::KeyboardAndMouse::GetDoubleClickTime;
 use windows::Win32::System::Ole::SafeArrayDestroy;
 use windows::Win32::UI::Accessibility::{
-    CUIAutomation, IUIAutomation, IUIAutomationTextPattern, IUIAutomationTextRange, IUIAutomationValuePattern, UIA_TextEditPatternId,
+    CUIAutomation, IUIAutomation, IUIAutomationElement, IUIAutomationTextPattern, IUIAutomationTextRange, IUIAutomationValuePattern, UIA_TextEditPatternId,
     UIA_TextPatternId, UIA_ValuePatternId,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -320,13 +320,26 @@ unsafe fn read_on_this_thread(auto: &IUIAutomation, policy: &SelectionPolicy, ex
     // A classic Win32 Edit control (Notepad before Windows 11, many dialogs) has no TextPattern;
     // its selection is read with the control's own messages instead (still never the clipboard).
     let edit = if pattern.is_none() { win32_edit(&el) } else { None };
+    // Web pages (Chrome, Edge, Lens Browser tabs, Electron apps) keep focus on whatever was
+    // clicked last, often a group with no TextPattern, while the pattern that knows the selection
+    // is on the document above it. So the same program's elements above the focused one, and the
+    // one under the pointer, are asked too. Finding them reads no text. They are looked for
+    // here only when the focused element has no pattern of its own (the policy below needs to
+    // know whether anything can be read); otherwise only if its selection turns out empty.
+    let lone = pattern.is_none() && edit.is_none();
+    let mut above = if lone { patterns_above(auto, &el, pid) } else { Vec::new() };
+    let mut looked_at_point = false;
+    if lone && above.is_empty() && bubble {
+        above = patterns_at(auto, release, pid);
+        looked_at_point = true;
+    }
     let candidate = Candidate {
         inaccessible: pid != 0 && process.is_empty(),
         game: crate::win_rules::is_anti_cheat_process(&process) || crate::input::paused(),
         process,
         is_password: el.CurrentIsPassword().map(|b| b.as_bool()).unwrap_or(true),
         fullscreen: fg.fullscreen,
-        has_text_pattern: pattern.is_some() || edit.is_some(),
+        has_text_pattern: pattern.is_some() || edit.is_some() || !above.is_empty(),
         own_process: pid == std::process::id(),
     };
     if bubble && !candidate.has_text_pattern {
@@ -351,30 +364,38 @@ unsafe fn read_on_this_thread(auto: &IUIAutomation, policy: &SelectionPolicy, ex
             owner: fg.hwnd,
         });
     }
-    let pattern = pattern.ok_or(Refusal::NoTextPattern)?;
-    let ranges = pattern.GetSelection().map_err(|_| Refusal::NoTextPattern)?;
-    let n = ranges.Length().unwrap_or(0).min(16);
-    let mut out = String::new();
-    let mut rects = Vec::new();
-    for i in 0..n {
-        if let Ok(range) = ranges.GetElement(i) {
-            if let Ok(text) = range.GetText(policy.max_chars as i32) {
-                if !out.is_empty() {
-                    out.push('\n');
-                }
-                out.push_str(&text.to_string());
-            }
-            if bubble {
-                rects.extend(line_rects(&range));
+    // The focused element first; then, only if it has no selection to give, the ones above it.
+    let mut tried = 0usize;
+    let mut found: Option<(String, Vec<bar::Rect>)> = None;
+    for step in 0..3 {
+        // 0: the focused element (and anything already found above it); 1: the elements above
+        // it, if they weren't looked for yet; 2: the element under the pointer and those above it.
+        let batch: Vec<IUIAutomationTextPattern> = match step {
+            0 => pattern.iter().cloned().chain(above.drain(..)).collect(),
+            1 if !lone => patterns_above(auto, &el, pid),
+            2 if bubble && !looked_at_point => patterns_at(auto, release, pid),
+            _ => Vec::new(),
+        };
+        for p in &batch {
+            tried += 1;
+            if let Some(hit) = selection_of(p, policy.max_chars, bubble) {
+                found = Some(hit);
+                break;
             }
         }
+        if found.is_some() {
+            break;
+        }
     }
-    let text = clean_selection(&out, policy.max_chars).ok_or_else(|| {
+    let (text, rects) = found.ok_or_else(|| {
         if bubble {
-            eprintln!("[Lens UI] selection bar: the selection was empty ({n} range(s))");
+            eprintln!("[Lens UI] selection bar: the selection was empty ({tried} element(s) asked)");
         }
         Refusal::NoTextPattern
     })?;
+    if bubble && tried > 1 {
+        eprintln!("[Lens UI] selection bar: the selection came from the {tried}. element asked (above the focused one, or under the pointer)");
+    }
     let value_writable = el
         .GetCurrentPatternAs::<IUIAutomationValuePattern>(UIA_ValuePatternId)
         .ok()
@@ -390,6 +411,64 @@ unsafe fn read_on_this_thread(auto: &IUIAutomation, policy: &SelectionPolicy, ex
         text_edit,
         owner: fg.hwnd,
     })
+}
+
+/// How far above the focused element (and the one under the pointer) a TextPattern is looked for.
+const ABOVE_LEVELS: usize = 10;
+
+/// One TextPattern's selection: its text (cleaned, capped) and line rectangles. `None` when it
+/// has nothing selected.
+unsafe fn selection_of(pattern: &IUIAutomationTextPattern, max_chars: usize, want_rects: bool) -> Option<(String, Vec<bar::Rect>)> {
+    let ranges = pattern.GetSelection().ok()?;
+    let n = ranges.Length().unwrap_or(0).min(16);
+    let mut out = String::new();
+    let mut rects = Vec::new();
+    for i in 0..n {
+        if let Ok(range) = ranges.GetElement(i) {
+            if let Ok(text) = range.GetText(max_chars as i32) {
+                if !out.is_empty() {
+                    out.push('\n');
+                }
+                out.push_str(&text.to_string());
+            }
+            if want_rects {
+                rects.extend(line_rects(&range));
+            }
+        }
+    }
+    clean_selection(&out, max_chars).map(|t| (t, rects))
+}
+
+/// The TextPatterns of the elements above `el`, nearest first, staying inside the program `pid`
+/// (so a page inside a host window never reaches the host, and a Lens Browser tab never reaches
+/// Lens's own window). Reads no text.
+unsafe fn patterns_above(auto: &IUIAutomation, el: &IUIAutomationElement, pid: u32) -> Vec<IUIAutomationTextPattern> {
+    let mut out = Vec::new();
+    let Ok(walker) = auto.ControlViewWalker() else { return out };
+    let mut node = el.clone();
+    for _ in 0..ABOVE_LEVELS {
+        let Ok(parent) = walker.GetParentElement(&node) else { break };
+        if pid == 0 || parent.CurrentProcessId().unwrap_or(0) as u32 != pid {
+            break;
+        }
+        if let Ok(p) = parent.GetCurrentPatternAs::<IUIAutomationTextPattern>(UIA_TextPatternId) {
+            out.push(p);
+        }
+        node = parent;
+    }
+    out
+}
+
+/// The same for the element under the point where the mouse was let go, when it belongs to the
+/// program that has the focus. Covers pages whose focus sits somewhere unrelated to the selection.
+unsafe fn patterns_at(auto: &IUIAutomation, at: (i32, i32), pid: u32) -> Vec<IUIAutomationTextPattern> {
+    let Ok(el) = auto.ElementFromPoint(windows::Win32::Foundation::POINT { x: at.0, y: at.1 }) else { return Vec::new() };
+    if pid == 0 || el.CurrentProcessId().unwrap_or(0) as u32 != pid || el.CurrentIsPassword().map(|b| b.as_bool()).unwrap_or(true) {
+        return Vec::new();
+    }
+    let mut out: Vec<IUIAutomationTextPattern> = el.GetCurrentPatternAs::<IUIAutomationTextPattern>(UIA_TextPatternId).ok().into_iter().collect();
+    out.extend(patterns_above(auto, &el, pid));
+    out
 }
 
 /// The focused element's window when it is a classic Win32 "Edit" control (not a password box).

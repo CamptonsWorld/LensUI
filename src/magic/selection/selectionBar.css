@@ -1,7 +1,7 @@
 /* The Magic selection bar (docs/plans/SELECTION_BAR.md §1). One matte Obsidian pill: solid
    surface, hairline border, no blur, no glass. Lens tokens only, so every theme pack (light ones
    included) works. Presses have weight (DESIGN.md §5.2): data-weight + data-pressed from press.ts. */
-html:has(.sbar-root), body:has(.sbar-root) { background: transparent; margin: 0; overflow: hidden; }
+html:has(.sbar-root:not(.is-embedded)), body:has(.sbar-root:not(.is-embedded)) { background: transparent; margin: 0; overflow: hidden; }
 
 .sbar-root {
   display: inline-block;
@@ -10,15 +10,53 @@ html:has(.sbar-root), body:has(.sbar-root) { background: transparent; margin: 0;
   color: var(--lens-fg);
 }
 
+/* Tone (§1.1). "Against the page" picks the opposite of what is behind the bar, so it never sinks
+   into a dark page or a white one; Light and Dark hold one. Fixed Obsidian and Alabaster values on
+   purpose: the bar sits on someone else's app, so the theme pack can't be what decides contrast.
+   Text holds 12:1 or better on both fills. With no tone the bar follows the Lens theme as before. */
+.sbar-root[data-tone="dark"] {
+  --sbar-fill: #0c0c0f;
+  --lens-fg: #fafafa;
+  --lens-fg-secondary: #b4b4bd;
+  --lens-fg-muted: #8b8b95;
+  --lens-border: rgb(255 255 255 / 0.1);
+  --lens-border-strong: rgb(255 255 255 / 0.2);
+  --lens-bg-hover: rgb(255 255 255 / 0.1);
+  --lens-ink: 255 255 255;
+  --sbar-rim: rgb(0 0 0 / 0.5);
+  color: #fafafa;
+}
+.sbar-root[data-tone="light"] {
+  --sbar-fill: #fcfcfd;
+  --lens-fg: #121214;
+  --lens-fg-secondary: #4b4b55;
+  --lens-fg-muted: #6c6c76;
+  --lens-border: rgb(0 0 0 / 0.1);
+  --lens-border-strong: rgb(0 0 0 / 0.18);
+  --lens-bg-hover: rgb(0 0 0 / 0.07);
+  --lens-ink: 0 0 0;
+  --sbar-rim: rgb(0 0 0 / 0.28);
+  color: #121214;
+}
+
+/* Size: one step down and one up from the 32 px keys. */
+.sbar-root { --sbar-key: 32px; --sbar-pad: 9px; --sbar-icon: 15px; }
+.sbar-root[data-size="small"] { --sbar-key: 27px; --sbar-pad: 7px; font-size: 11.5px; }
+.sbar-root[data-size="large"] { --sbar-key: 38px; --sbar-pad: 12px; font-size: 13.5px; }
+.sbar-root[data-size="large"] .sbar-btn svg { width: 17px; height: 17px; }
+.sbar-root[data-size="small"] .sbar-btn svg { width: 14px; height: 14px; }
+.sbar-root.is-embedded { padding: 0; }
+
 .sbar {
-  --sbar-fill: var(--lens-pack-elevated, #111116);
   display: flex;
   flex-direction: column;
   min-width: 0;
-  background: var(--sbar-fill);
+  background: var(--sbar-fill, var(--lens-pack-elevated, #111116));
   border: 1px solid var(--lens-border-strong);
   border-radius: 12px;
-  box-shadow: inset 0 1px 0 rgb(var(--lens-ink) / 0.07), 0 8px 24px rgb(0 0 0 / 0.34), 0 2px 6px rgb(0 0 0 / 0.24);
+  /* The outer hairline (--sbar-rim) is the edge that still reads when the bar and the page are
+     the same tone (Light held over a white page). */
+  box-shadow: inset 0 1px 0 rgb(var(--lens-ink) / 0.07), 0 0 0 1px var(--sbar-rim, transparent), 0 8px 24px rgb(0 0 0 / 0.34), 0 2px 6px rgb(0 0 0 / 0.24);
   overflow: hidden;
   will-change: transform, opacity;
 }
@@ -32,8 +70,8 @@ html:has(.sbar-root), body:has(.sbar-root) { background: transparent; margin: 0;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 32px;
-  min-width: 32px;
+  height: var(--sbar-key);
+  min-width: var(--sbar-key);
   padding: 0 8px;
   justify-content: center;
   border: 0;
@@ -78,7 +116,10 @@ html:has(.sbar-root), body:has(.sbar-root) { background: transparent; margin: 0;
   background: linear-gradient(to bottom, #ff5f6d, #ffc371, #4ade80, #38bdf8, #a78bfa, #f472b6);
   opacity: 0.85;
 }
+.sbar-btn.has-label { padding: 0 var(--sbar-pad); }
 .sbar-label { white-space: nowrap; }
+/* Words only: no icons, so the groups' hairlines do the separating. */
+.sbar-root[data-labels="text"] .sbar-btn.is-search { padding-left: calc(var(--sbar-pad) + 4px); }
 .sbar-key {
   font: 500 10px/14px var(--font-mono, "Cascadia Code", Consolas, monospace);
   color: var(--lens-fg-muted);

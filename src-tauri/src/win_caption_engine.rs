@@ -504,7 +504,7 @@ unsafe fn is_cloaked(hwnd: HWND) -> bool {
 }
 
 /// One screen capture of a rectangle, as 0x00RRGGBB pixels row by row (`None` if it failed).
-unsafe fn capture(x: i32, y: i32, w: i32, h: i32) -> Option<Vec<u32>> {
+pub(crate) unsafe fn capture(x: i32, y: i32, w: i32, h: i32) -> Option<Vec<u32>> {
     if w <= 0 || h <= 0 {
         return None;
     }
