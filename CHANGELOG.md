@@ -76,8 +76,8 @@ up and migrates `%APPDATA%\LensUI` where it can.
   translate a page in place.
 - **Lens Browser is lighter.** Pages load reliably, tabs you aren't looking at freeze, the ad and
   tracker filter is cheaper, and picture in picture appears only while something plays.
-- **Lens Magic has a place to work.** Asks run in the Agent Space, shown as a Workroom with living
-  notes. Lens offers "Keep this in mind?" when something is worth remembering, and you choose.
+- **Lens Magic has a place to work.** Asks run in the Workroom, with living notes. Lens
+  offers "Keep this in mind?" when something is worth remembering, and you choose.
 - **Lens Chat.** Chats with named characters, each with its own AI, in Lens's matte style, plus
   projects, files, coding and setup slides.
 - **Your desktop as one row.** Folders, apps, pictures and documents line up at the top left; pin
@@ -100,7 +100,7 @@ up and migrates `%APPDATA%\LensUI` where it can.
   the page forward with their OK cards on top, and it can act on this PC through Lens Magic. Pick
   a model in one click.
 - **Lens ID (first part).** An identity made on your PC, with no email, password or server: keys
-  sealed by Windows, a signed profile and a card you can share. More arrives in later waves.
+  sealed by Windows, a signed profile and a card you can share. More comes in later releases.
 - **Plugins in Lens Apps.** Lens Apps now has a left rail with seven sections: Overview, Apps,
   Plugins, Games, Wallpapers, Themes and Library. Plugins are small additions to Lens for the Top
   Bar, the Dock and the Widget Drawer. Eight made by Campton are ready to add: Clock, CPU & Memory,
@@ -215,7 +215,7 @@ up and migrates `%APPDATA%\LensUI` where it can.
   change. One gear sits at the bottom left.
 - **Lens Browser's tabs never vanish** with the tab row off, the pane's address is roomier, the
   Library closes with Escape, and the white corner arc is gone.
-- **Settings' Report, Guide and Close** are one row of round keys.
+- **Settings' Report, Guide and Close** are one row of round buttons.
 
 ### Changed
 - **Lens Music fills in artist and album pages.** Turn on "Fill in artist and album pages" (one
@@ -237,8 +237,8 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **New installs update from releases only.** A fresh install checks once a day for published
   releases. Copies already following every update to main stay there, and the main-build
   installer still starts on main. Switch any time in Settings › Help & Feedback › Updates.
-- **Lens is lighter at rest.** Slow work left Lens's main thread, feature windows are built only
-  when you open them, idle pages sleep, wallpaper sync runs on its own thread, and Quit leaves at
+- **Lens is lighter at rest.** Slow work no longer holds Lens up, feature windows are built only
+  when you open them, idle pages sleep, wallpaper sync runs in the background, and Quit leaves at
   once and cleanly.
 - **The Lens pin matches Chrome's size**, and the start-up bar never blinks: every Dock appears
   together.
