@@ -7,6 +7,11 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 ## [Unreleased]
 
+### Changed
+- **Top Bar: no tray arrow.** The small ^ that opened the Windows tray is off by default. Turn it
+  back on in Settings › Dock & Bar › Top Bar › Tray key. With the Windows taskbar hidden, Quick
+  Settings shows System tray › Show, so the tray stays one click away.
+
 ## [0.7.0] - 2026-12-09
 
 The first Lens for testers who didn't build it. There was no 0.6.0 release, so 0.7.0 carries
