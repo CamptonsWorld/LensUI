@@ -61,7 +61,7 @@ export interface AiConfig {
 
 export type AgentSkinId = "matte" | "workroom";
 
-export type ClaudeVia = "key" | "app" | "code";
+export type ClaudeVia = "key" | "app" | "code" | "plan";
 
 /** One of the other cloud AIs Lens Magic can use with your own key (`ai_cloud_presets`). */
 export interface CloudPreset {

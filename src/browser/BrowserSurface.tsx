@@ -65,7 +65,7 @@ import { addFiles, loadFiles, removeFile, saveFiles, type ChatFile } from "./cha
 import { EMPTY_LENS_TABS, STORE_TAB, closeLensTab, focus as focusLensTab, frontOf, inSpace, leave as leaveLensTab, lensKey, lensTabTitle, loadLensTabs, openLensTab, prune as pruneLensTabs, retarget, saveLensTabs, type LensTabsState } from "./lensTabModel";
 import { LensPaneTabs, LensStripTabs, LensTabMark } from "./LensTabs";
 import { ChatPage, useBrain } from "./ChatPage";
-import { answersIn } from "./brain";
+import { chatEngine, type PlanStatus } from "./brain";
 import { mentionsPage } from "./ask/converse";
 import "./Browser.css";
 import "./frameLook.css";
@@ -127,6 +127,8 @@ export interface BrowserInitial {
   chatProjects?: ChatProject[];
   chatFiles?: ChatFile[];
   chatIntro?: boolean;
+  /** Parity: Claude Code's state for Claude on your plan (Lens chat's setup). */
+  chatPlan?: PlanStatus | null;
   /** Parity only: draws a stand-in page where the real tab webview would sit. */
   mockPage?: React.ReactNode;
   now?: number;
@@ -558,9 +560,10 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     return () => window.clearInterval(id);
   }, [live, anyTimer]);
   const ra = useReadAloud(initial?.readAloud, initial?.voices);
-  // Where chat answers live: in Lens, or in the Claude app / Claude Code (brain.ts answersIn).
-  const { status: aiSt } = useBrain(ai, initial ? initial.aiStatus ?? null : undefined);
-  const chatAway = answersIn(aiSt, ai.engine);
+  // Which AI the chat asks with: the browser's pick, or Lens Magic's (on your Claude plan, through
+  // Claude Code, so answers always come back to the chat; brain.ts chatEngine).
+  const { status: aiSt } = useBrain(ai, initial ? initial.aiStatus ?? null : undefined, false);
+  const askEngine = chatEngine(aiSt, ai.engine);
   /** Read aloud: the reader view when it's open, else the page (from the selection, if any). */
   const startReading = async (tabId?: string) => {
     if (!ra.available) return flash("Read aloud isn't available on this PC");
@@ -2345,9 +2348,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               }}
               attach={id === chatView ? attachReq : null}
               onAttached={(files) => setChatFiles((list) => addFiles(list, files))}
-              engine={ai.engine}
-              answersIn={chatAway}
-              localChat={!!aiSt?.providers.some((x) => x.kind === "local" && x.available)}
+              engine={askEngine}
               onReadAloud={(text) => (ra.available ? ra.start(textSource(text, navigator.language, "Lens")) : flash("Read aloud isn't available on this PC"))}
               tabs={s ? s.tabs.filter((x) => x.spaceId === s.activeSpace && !x.archivedMs) : []}
               folders={s ? s.folders.filter((f) => f.spaceId === s.activeSpace) : []}
@@ -2643,6 +2644,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               projects={projects}
               files={chatFiles}
               intro={initial ? !!initial.chatIntro : undefined}
+              plan={initial ? initial.chatPlan ?? null : undefined}
               onNewProject={(name, chat) => {
                 const pid = newProjectId();
                 setProjects((list) => addProject(list, name, pid));

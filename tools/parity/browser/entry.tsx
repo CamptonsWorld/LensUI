@@ -345,6 +345,9 @@ if (p.get("via") === "app") {
   aiStatusMock.active = "claude";
   aiStatusMock.providers = aiStatusMock.providers.map((x: { kind: string }) => (x.kind === "claude" ? { ...x, label: "Claude app (your Claude plan)", model: "claude-app", needs_key: false, has_key: false } : x));
 }
+// &cc=none|installed|ready (chat-shots.mjs): Claude Code on this PC, for Claude on your plan.
+const ccParam = p.get("cc");
+const chatPlan = ccParam ? { installed: ccParam !== "none", npmOnly: false, signedIn: ccParam === "ready", otherSignIn: false } : undefined;
 // &local=0: no model on this PC either.
 if (p.get("local") === "0") aiStatusMock.providers = aiStatusMock.providers.map((x: { kind: string }) => (x.kind === "local" ? { ...x, available: false } : x));
 
@@ -871,4 +874,4 @@ if (appearanceOver && scenes[scene]?.view) {
   scenes[scene] = { ...sc, view: { ...sc.view, state: { ...st, settings: { ...st.settings, appearance: { ...cur, ...JSON.parse(appearanceOver) } } as any } } };
 }
 
-ReactDOM.createRoot(document.getElementById("root")!).render(scene === "presentation" ? <Presentation /> : lensHome ? <Demo /> : <BrowserSurface initial={scenes[scene] ?? scenes.frame} />);
+ReactDOM.createRoot(document.getElementById("root")!).render(scene === "presentation" ? <Presentation /> : lensHome ? <Demo /> : <BrowserSurface initial={{ ...(scenes[scene] ?? scenes.frame), chatPlan }} />);

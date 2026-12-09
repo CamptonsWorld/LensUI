@@ -9,16 +9,16 @@ import { useAiRequest } from "../ai/client";
 import type { AiToolStep } from "../ai/contract";
 import { ProposalApproval } from "../approval/LocalApproval";
 import { MarkdownLite } from "../ai/MarkdownLite";
-import { CHAT_MAX_TOKENS, engineRequest, handoffNote, isHandoff } from "./hookups";
+import { CHAT_MAX_TOKENS, engineRequest } from "./hookups";
 import { shelfAdd } from "../shelf/contract";
-import { agentAct, agentDescribe, DEFAULT_CAPS, focusPage, historySearch, pageRead, saveTexts, shareableUrl, tabActivate, type Capabilities, type Folder, type HistoryEntry, type PageSnapshot, type Tab } from "./api";
+import { agentAct, agentDescribe, DEFAULT_CAPS, focusPage, historySearch, pageRead, saveTexts, tabActivate, type Capabilities, type Folder, type HistoryEntry, type PageSnapshot, type Tab } from "./api";
 import { codeFile, plainOf, quoteOf, stemOf, tabsMarkdown } from "./ask/export";
 import type { TabProposal } from "./tabAi";
 import { AskComposer, type ComposerSend } from "./ask/AskComposer";
 import { filesContext, historyContext, historyQuery, perTabBudget, tabRef, tabsContext, type MentionRef, type TabRead } from "./ask/mentions";
 import { allSkills, loadSkills, parseSkill, removeSkill, saveSkill, saveSkills, skillPrompt, type Skill } from "./ask/skills";
 import { addNote, loadNotes, notesPreamble, rememberText, removeNote, saveNotes, type LensNote } from "./ask/notes";
-import { answerPrompt, conversation, dequeue, enqueue, intentOf, isSmallTalk, mentionsPage, mightBeTask, toFront, unqueue, type Queued } from "./ask/converse";
+import { answerPrompt, conversation, dequeue, enqueue, intentOf, mentionsPage, mightBeTask, toFront, unqueue, type Queued } from "./ask/converse";
 import { organisable, organisePrompt, parseOrganise } from "./ask/organise";
 import { defaultGroupTitle, iconOf, plainError, stepToAction, summariseVerbs, verbOf, type AgentItem, type PendingOk, type StepIcon } from "./agent";
 import { ApprovalCard } from "../approval/ApprovalCard";
@@ -82,17 +82,6 @@ const NOTE = "lens-note";
 /** What makes a turn a run on the page (the task card). A turn where Lens only talked stays chat. */
 const TIMELINE = new Set(["group", "action", "blocked", "flag", "result"]);
 
-/** The line after an ask opens in the Claude app or Claude Code: its answer stays there. */
-export function openedLine(app: "app" | "code"): string {
-  return `Opened in ${app === "code" ? "Claude Code" : "Claude"} with your question typed. Press Enter there to send it.`;
-}
-
-/** What Lens says to a greeting when its answers live in the Claude app or Claude Code: nothing
- *  opens for a "Hey", and the chat says plainly where answers go. */
-export function awayLine(app: "app" | "code"): string {
-  return `Your questions open in ${app === "code" ? "Claude Code" : "the Claude app"}, so replies don't show up here. To chat right here, pick a model on this PC or add an API key in Settings › AI.`;
-}
-
 /** One line for a step Lens took on this PC: "Opened Spotify", or what stopped it. */
 function stepLine(st: AiToolStep): string {
   if (st.state === "failed") return st.message ? `${st.summary}: ${st.message}` : `${st.summary} didn't work`;
@@ -101,12 +90,7 @@ function stepLine(st: AiToolStep): string {
 
 /** Ask / agent panel with the run timeline. A goal runs as an agent (gated page actions); a quick
  * ask from the Lens right-click menu just answers about the selection or page. */
-export function AgentPanel({ seed, taskCaps, quick, onAwaiting, now, acting, onOpenUrl, floatOk, onItems, engine, answersIn = null, localChat = false, tabs = [], folders = [], onApplyTabPlan, attach, onAttached, onTask, onReadAloud }: {
-  /** Where answers live when not in Lens (brain.ts answersIn): asks open in the Claude app or
-   *  Claude Code. Null: Lens answers here. */
-  answersIn?: "app" | "code" | null;
-  /** A model on this PC answers: with answers in the Claude app, a greeting is answered here. */
-  localChat?: boolean;
+export function AgentPanel({ seed, taskCaps, quick, onAwaiting, now, acting, onOpenUrl, floatOk, onItems, engine, tabs = [], folders = [], onApplyTabPlan, attach, onAttached, onTask, onReadAloud }: {
   /** Reads an answer aloud with Lens Browser's player. */
   onReadAloud?(text: string): void;
   /** A task on the page starts: the page comes to the front so you can watch Lens work. */
@@ -140,11 +124,6 @@ export function AgentPanel({ seed, taskCaps, quick, onAwaiting, now, acting, onO
   // Read at ask time, so a pick made in Settings applies to the next ask without a re-render chain.
   const engineRef = useRef(engine);
   engineRef.current = engine;
-  const awayRef = useRef(answersIn);
-  awayRef.current = answersIn ?? (isHandoff(engine) ? "code" : null);
-  /** The last send, for Retry. */
-  /** This answer opened in the Claude app or Claude Code; and what was left out of it. */
-  const handedOff = useRef<{ app: "app" | "code"; note: string | null } | null>(null);
   const [items, setItems] = useState<AgentItem[]>(seed?.items ?? []);
   const [pending, setPending] = useState<PendingOk | null>(seed?.pending ?? null);
   // What a task may do lives in Settings › AI › Tasks on pages (2026-12-08: no panel in the chat).
@@ -281,20 +260,10 @@ export function AgentPanel({ seed, taskCaps, quick, onAwaiting, now, acting, onO
       // A chat answer that didn't come is one plain line in the chat, never a task card.
       if (mode.current === "agent") push({ kind: "say", key: key(), text, at: Date.now() });
       else push({ kind: "answer", key: key(), provider: NOTE, text, at: Date.now() });
-      handedOff.current = null;
       setRunning(false);
       return;
     }
     if (ai.status !== "done") return;
-    if (mode.current === "quick" && handedOff.current) {
-      // The answer is in the Claude app or Claude Code: one line saying so.
-      const h = handedOff.current;
-      handedOff.current = null;
-      push({ kind: "answer", key: key(), provider: NOTE, text: openedLine(h.app), at: Date.now() });
-      if (h.note) push({ kind: "answer", key: key(), provider: NOTE, text: h.note, at: Date.now() });
-      setRunning(false);
-      return;
-    }
     if (mode.current === "quick") {
       for (const st of ai.steps) push({ kind: "action", key: key(), text: stepLine(st), ok: st.state === "ok", at: Date.now() });
       if (ai.text.trim() || !ai.steps.length) push({ kind: "answer", key: key(), text: ai.text, at: Date.now() });
@@ -379,38 +348,6 @@ export function AgentPanel({ seed, taskCaps, quick, onAwaiting, now, acting, onO
     setPlan(null);
     const userKey = key();
     push({ kind: "user", key: userKey, text: shown, at: Date.now() });
-    const small = !!awayRef.current && isSmallTalk(ask);
-    // A "Hey" never opens another app: the model on this PC answers it here, or Lens says plainly
-    // where answers go.
-    const away = small && localChat ? null : awayRef.current;
-    if (away && small) {
-      push({ kind: "answer", key: key(), provider: NOTE, text: awayLine(away), at: Date.now() });
-      setRunning(false);
-      return;
-    }
-    if (away) {
-      // Claude Code: the ask opens there with the open page's address, only when Lens may share
-      // that page with AI apps (no banks, no private Spaces; Lens decides). Never the title: it's
-      // the page's own words. Claude Code reads pages itself through Lens, under the same rules.
-      // Its answer stays in Claude Code.
-      let url: string | null = null;
-      try {
-        url = page ? await shareableUrl(page.id) : null;
-      } catch {
-        url = null; // Lens couldn't check the tab, so no address goes.
-      }
-      // @ tabs, files and History aren't sent; say so instead of dropping them quietly.
-      const leftOut = tabRefs.filter((r) => r.id !== page?.id).length + files.length + (history ? 1 : 0);
-      handedOff.current = { app: away, note: handoffNote(leftOut, !!url) };
-      await ai.ask({
-        prompt: ask,
-        context: { url: url || undefined },
-        allow_tools: false,
-        // The browser's own pick (Claude Code), or Lens Magic's Claude app: typed by you, so it may open there.
-        ...(isHandoff(engineRef.current) ? engineRequest(engineRef.current, true) : Object.assign(engineRequest(engineRef.current), { handoff: true })),
-      });
-      return;
-    }
     let pageText = "";
     let url: string | undefined;
     // Tabs and files share the one page budget.
@@ -432,7 +369,7 @@ export function AgentPanel({ seed, taskCaps, quick, onAwaiting, now, acting, onO
       // anything that changes more waits for your OK, and steps planned after reading a page wait too.
       allow_tools: true,
       max_tokens: CHAT_MAX_TOKENS,
-      ...engineRequest(small ? "local" : engineRef.current),
+      ...engineRequest(engineRef.current),
     });
   };
 
@@ -511,9 +448,8 @@ export function AgentPanel({ seed, taskCaps, quick, onAwaiting, now, acting, onO
       return;
     }
     // Only a plain request to act on pages runs as a task, on the open page, with nothing else
-    // added. Everything else is chat. When answers live in the Claude app or Claude Code, every
-    // ask opens there instead.
-    if (intentOf(text) === "task" && active && /^https?:/i.test(active.url) && !s.refs.length && !awayRef.current) return startGoal(text);
+    // added. Everything else is chat, answered right here.
+    if (intentOf(text) === "task" && active && /^https?:/i.test(active.url) && !s.refs.length) return startGoal(text);
     void answer(shown, text, tabRefs, history, files, withPage, s);
   };
 
@@ -590,7 +526,7 @@ export function AgentPanel({ seed, taskCaps, quick, onAwaiting, now, acting, onO
   const t = now ?? Date.now();
   const pendingModel = pending ? cardModel(pending, t) : null;
 
-  const pageTask = !!acting?.tabId && /^https?:/i.test(acting.url) && !awayRef.current;
+  const pageTask = !!acting?.tabId && /^https?:/i.test(acting.url);
   const renderItem = (it: AgentItem, turn?: { last: boolean; ask?: string }): React.ReactNode => {
     switch (it.kind) {
       case "user":
@@ -786,7 +722,7 @@ export function AgentPanel({ seed, taskCaps, quick, onAwaiting, now, acting, onO
           </div>
         ) : null}
 
-        {running && (ai.status === "running" || ai.status === "waiting") && mode.current === "quick" && !handedOff.current ? (
+        {running && (ai.status === "running" || ai.status === "waiting") && mode.current === "quick" ? (
           ai.text ? (
             <div className="lb-msg lb-reply"><div className="lb-answer-text"><MarkdownLite text={ai.text} /></div></div>
           ) : (

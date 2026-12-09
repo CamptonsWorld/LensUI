@@ -26,15 +26,17 @@ export interface Engine {
   keyUrl?: string;
   /** Listed after the main four (the chat tab's setup shows them under "More"). */
   more?: boolean;
-  /** The ask opens in this Claude app, typed and ready, and its answer stays there: nothing comes
-   *  back to the chat (src-tauri/src/ai/providers/claude_app.rs). */
-  handoff?: "code";
+  /** Claude on your Claude plan, answering right in the chat through your own signed-in Claude
+   *  Code (src-tauri/src/ai/providers/claude_plan.rs). Needs Claude Code installed and signed in. */
+  plan?: boolean;
 }
 
 export const ENGINES: readonly Engine[] = [
   { id: "local", name: "Lens", sub: "A model on this PC, through Ollama or LM Studio. Pages never leave it.", provider: "local" },
   { id: "claude", name: "Claude", sub: "Anthropic's Claude, on your own API key.", provider: "claude", key: "claude", keyName: "Anthropic API key", keyUrl: "https://console.anthropic.com/settings/keys" },
-  { id: "claude-code", name: "Claude Code", sub: "Your question opens in Claude Code, on your Claude plan, to build or change code on this PC. The answer stays in Claude Code.", provider: "claude", handoff: "code" },
+  // The id stays "claude-code" so a pick saved before 2026-12-09 (when this opened Claude Code
+  // with the question typed) now answers right here instead.
+  { id: "claude-code", name: "Claude plan", sub: "Your Claude plan (Pro or higher). Answers right here, through your own Claude Code.", provider: "claude", plan: true },
   { id: "chatgpt", name: "ChatGPT", sub: "OpenAI's models, on your own API key. Billed apart from a ChatGPT plan.", provider: "cloud", preset: "openai", key: "openai", keyName: "OpenAI API key", keyUrl: "https://platform.openai.com/api-keys" },
   { id: "gemini", name: "Gemini", sub: "Google's Gemini, on a Google AI Studio key. It has a free tier.", provider: "cloud", preset: "gemini", key: "gemini", keyName: "Google AI Studio key", keyUrl: "https://aistudio.google.com/apikey" },
   { id: "openrouter", name: "OpenRouter", sub: "One key for hundreds of models: Llama, DeepSeek, Qwen, Claude, GPT and more.", provider: "cloud", preset: "openrouter", key: "openrouter", keyName: "OpenRouter key", keyUrl: "https://openrouter.ai/keys", more: true },
@@ -51,28 +53,15 @@ export const engineOf = (id: EngineId): Engine => ENGINES.find((e) => e.id === i
  *  uses the saved setting instead when it's higher. */
 export const CHAT_MAX_TOKENS = 8192;
 
-/** The longest question that fits a Claude Code hand-off (claude_app.rs MAX_PROMPT_CHARS). */
-export const HANDOFF_MAX_CHARS = 6000;
+/** True when the browser's pick is Claude on your Claude plan (through Claude Code). */
+export const isPlan = (engine: string | undefined): boolean => isEngine(engine) && !!engineOf(engine).plan;
 
-/** True when the browser's pick opens asks in Claude Code instead of answering in the chat. */
-export const isHandoff = (engine: string | undefined): boolean => isEngine(engine) && !!engineOf(engine).handoff;
-
-/** The chat's line after a Claude Code hand-off when the ask @-mentioned tabs, files or History:
- *  only the question (and the open page's address, when Lens may share it) goes to Claude Code.
- *  Null when nothing was left out. Pure. */
-export function handoffNote(leftOut: number, pageSent: boolean): string | null {
-  if (leftOut <= 0) return null;
-  const sent = pageSent ? "your question and this page's address" : "your question";
-  return `Claude Code gets ${sent}. The tabs, files and History you mentioned with @ stay in Lens.`;
-}
-
-/** The per-ask overrides for the browser's pick. "" or unknown follows Lens Magic. A hand-off
- *  pick (Claude Code) only opens Claude Code for asks the person typed (`typed`); anything else
- *  gets Lens's plain "needs an answer inside Lens" line. Pure. */
-export function engineRequest(engine: string | undefined, typed = false): Pick<AiRequest, "provider" | "cloud_preset" | "claude_via" | "handoff"> {
+/** The per-ask overrides for the browser's pick. "" or unknown follows Lens Magic. Every pick
+ *  answers right in the chat: nothing opens in another app (ORION, 2026-12-09). Pure. */
+export function engineRequest(engine: string | undefined): Pick<AiRequest, "provider" | "cloud_preset" | "claude_via"> {
   if (!isEngine(engine)) return {};
   const e = engineOf(engine);
-  if (e.handoff) return typed ? { provider: "claude", claude_via: e.handoff, handoff: true } : { provider: "claude", claude_via: e.handoff };
+  if (e.plan) return { provider: "claude", claude_via: "plan" };
   if (e.provider === "claude") return { provider: "claude", claude_via: "key" };
   if (e.provider === "cloud") return { provider: "cloud", cloud_preset: e.preset };
   return { provider: "local" };
@@ -84,9 +73,9 @@ export function engineRequest(engine: string | undefined, typed = false): Pick<A
 export function magicPatch(engine: EngineId, ai: { enabled: boolean; privacy: PrivacyMode }): { enabled?: true; privacy?: PrivacyMode } | null {
   const patch: { enabled?: true; privacy?: PrivacyMode } = {};
   if (!ai.enabled) patch.enabled = true;
-  // A hand-off sends nothing from Lens: you press Enter in Claude Code. Local only can stay.
+  // Every cloud AI, your Claude plan included, sends the ask from this PC: Local only blocks it.
   const e = engineOf(engine);
-  if (e.provider !== "local" && !e.handoff && ai.privacy === "local_only") patch.privacy = "ask_each_time";
+  if (e.provider !== "local" && ai.privacy === "local_only") patch.privacy = "ask_each_time";
   return Object.keys(patch).length ? patch : null;
 }
 
