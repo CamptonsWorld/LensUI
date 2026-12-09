@@ -402,13 +402,14 @@ click), scrolling, drag, dialog, Alt+Tab, focus, selection and state events from
 each one woke the engine's thread; top-level ones fell through to a full sync. CAMPTOP's lens.log
 `[Lens Perf]` lines on 8 December show the engine at about 100 wake-ups a second (peak 181).
 
-- Now six exact ranges, as in `window_store.rs`: foreground, move/size start and end, minimise
-  start and end, destroy/show/hide/reorder, location change, cloak and uncloak. These are the
-  events the callback acts on. A new dialog or menu still sends SHOW, a finished Alt+Tab sends
-  FOREGROUND and a maximise or restore sends LOCATIONCHANGE.
-- To check on a PC: compare the window buttons engine count in lens.log's `[Lens Perf] wake-ups`
-  lines over an hour, before and after. Then check the buttons on dialogs, menus, Alt+Tab,
-  maximise and restore, minimise, and moving windows between virtual desktops.
+- Tried in 0.7.0: six exact ranges, as in `window_store.rs` (foreground, move/size start and end,
+  minimise start and end, destroy/show/hide/reorder, location change, cloak and uncloak).
+- Put back to the two wide ranges before release: with the narrow set, the caption e2e
+  (`tests/e2e/caption.mjs`) failed "Chrome incognito: no buttons to click for close" on every
+  Windows run, and passes on `main`. The dropped events (mouse capture, focus, state) were what
+  brought the buttons back after a title bar repaint on Chrome incognito.
+- Next try: keep the wide ranges but return early on the high-volume events that need no sync,
+  then check the e2e and the `[Lens Perf] wake-ups` lines in lens.log before and after.
 
 ## Next waves (not started)
 
