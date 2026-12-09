@@ -5,7 +5,7 @@
 //!
 //! Never uses the clipboard trick (no simulated Ctrl+C). Every read goes through
 //! `selection_rules::may_read` first, and runs on a worker thread with a 150 ms timeout (the
-//! selection bar waits once more, up to 250 ms, for a read that ran out of time:
+//! selection bar waits once more, up to 250 ms (2.5 s until a first read has answered), for a read that ran out of time:
 //! `bar::retry_after_timeout`). Classic Win32 Edit controls, which have no TextPattern, are read
 //! with their own EM_GETSEL / WM_GETTEXT.
 
@@ -208,7 +208,7 @@ pub fn read_facts(policy: &SelectionPolicy, excluded: &[String], trigger: Trigge
     // read (`bar::retry_after_timeout`). No second read, no new thread; success costs nothing.
     if let Err(e) = &answer {
         let disconnected = matches!(e, mpsc::RecvTimeoutError::Disconnected);
-        if let Some(ms) = bar::retry_after_timeout(bubble, 1, disconnected) {
+        if let Some(ms) = bar::retry_after_timeout(bubble, 1, disconnected, READ_WARM.load(Ordering::SeqCst)) {
             eprintln!(
                 "[Lens UI] selection bar: the selection read took longer than {} ms (cold UI Automation?); retrying once for up to {ms} ms",
                 READ_TIMEOUT.as_millis()
@@ -219,6 +219,9 @@ pub fn read_facts(policy: &SelectionPolicy, excluded: &[String], trigger: Trigge
                 eprintln!("[Lens UI] selection bar: the retry got an answer after {} ms more", started.elapsed().as_millis());
             }
         }
+    }
+    if answer.is_ok() {
+        READ_WARM.store(true, Ordering::SeqCst);
     }
     match answer {
         Ok(Ok(mut f)) => {
@@ -249,6 +252,8 @@ struct ReadJob {
 }
 
 static READER_BUSY: AtomicBool = AtomicBool::new(false);
+/// A read has answered in time (or within its retry) since Lens started: UI Automation is warm.
+static READ_WARM: AtomicBool = AtomicBool::new(false);
 
 /// The warm reader thread (started on first use, and by the bar when it turns on).
 fn reader() -> &'static Mutex<Option<mpsc::Sender<ReadJob>>> {

@@ -162,6 +162,8 @@ up and migrates `%APPDATA%\LensUI` where it can.
   Ctrl+Shift+W, Alt+Home and Ctrl+Shift+O.
 - **No stray title bars on Lens's desktop windows.** Windows no longer paints its own caption
   across a Dock when you click it.
+- **The selection bar shows on your first selection.** Right after you turn it on, Lens now waits
+  for a slow first read instead of showing nothing.
 - **One Lens per sign-in.** A second copy no longer starts and pushes the Dock out of sight.
 - **Close always works.** Window buttons step aside when Lens is busy, and never draw a stale
   frame.
