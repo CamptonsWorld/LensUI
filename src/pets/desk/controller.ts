@@ -10,7 +10,7 @@
 import type { MagicPresence, PetEnv, PetLevel, PetPose, PetSettings, PetSpec, PetWorld, Rect } from "../types";
 import { generateFrames } from "../art/generate";
 import { petZoom } from "../art/render";
-import { command, newPetState, petRng, step, type PetCommand, type PetState, type Rng } from "../life/behaviour";
+import { command, newPetState, petRng, step, type Intent, type PetCommand, type PetState, type Rng } from "../life/behaviour";
 import { bubbleText, MAGIC_STALE_MS, magicPose } from "../life/magicLink";
 import { effectiveLevel, LEVEL_BUDGET, type EffectiveLevel, type Visibility } from "../life/visibility";
 import { worldFrom, type Box } from "../life/world";
@@ -225,6 +225,12 @@ const NOTHING = (level: EffectiveLevel, vis: Visibility): DeskFrame => ({
   level, vis, draw: null, box: null, fps: 0, sleepMs: Infinity, bubble: null, ask: false, behind: false,
 });
 
+/** The behaviours switched off in Settings, as the engine's allow map (undefined when none are). */
+function offMap(off: readonly string[] | undefined): Partial<Record<Intent, boolean>> | undefined {
+  if (!off?.length) return undefined;
+  return Object.fromEntries(off.map((k) => [k, false])) as Partial<Record<Intent, boolean>>;
+}
+
 /** A move someone asked for (Pet lab, lens_pet_do). False before the first tick or when the move can't happen. */
 export function deskCommand(desk: Desk, cmd: PetCommand): boolean {
   if (!desk.state || !desk.lastWorld) return false;
@@ -277,8 +283,12 @@ export function tickDesk(desk: Desk, facts: DeskFacts, pointer: DeskPointer = {}
       personality: desk.spec.personality,
       idleMs: env.idleMs,
       petted: first && !!pointer.petted,
-      touch: first ? pointer.touch ?? null : null,
-      hour: new Date(now).getHours(),
+      touch: first && pointer.touch ? (settings.touchZones === false ? "head" : pointer.touch) : null,
+      hour: settings.dayNight === false ? undefined : new Date(now).getHours(),
+      throwStrength: (settings.throwStrength ?? 100) / 100,
+      gravity: (settings.gravity ?? 100) / 100,
+      rideWindows: settings.rideWindows !== false,
+      allow: offMap(settings.off),
       dragTo: pointer.dragTo ?? null,
       released: first && !!pointer.released,
       now,
@@ -302,7 +312,8 @@ export function tickDesk(desk: Desk, facts: DeskFacts, pointer: DeskPointer = {}
   desk.sink = sink;
   const at = boxAt(s, desk.spec, scale, zoom, sink);
   const moving = s.held || s.climbing || !s.onFloor || s.vx !== 0 || s.force > 0 || s.intent === "tucked" || sink !== sinkTo;
-  const fps = moving || s.oneShot ? budget.fpsMoving : budget.fpsStill;
+  const cap = settings.fpsCap > 0 ? Math.max(5, settings.fpsCap) : Infinity;
+  const fps = Math.min(cap, moving || s.oneShot ? budget.fpsMoving : budget.fpsStill);
 
   // The loop may sleep when the picture can't change by itself: a held pose, standing, nothing playing.
   // It wakes for the next pick (intentT), when a Magic reaction would fade, or for any event.

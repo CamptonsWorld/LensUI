@@ -15,7 +15,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { PetEnv as RustPetEnv, PetWorldFacts, PetConfig } from "../types/generated";
 import type { MagicPresence, PetEnv, PetSettings, PetSpec, PetWorld, Rect } from "../pets/types";
-import { DEFAULT_PET_SETTINGS } from "../pets/types";
+import { withPetDefaults } from "../pets/types";
 import { drawPet, frameAt } from "../pets/art/render";
 import { sanitizePetSpec } from "../pets/art/validate";
 import { STARTER_PETS, starterById } from "../pets/art/starters";
@@ -44,13 +44,17 @@ const DRAG_PX = 4;
 const MENU_IDLE_MS = 6000;
 /** How long a connected app's line from the pet chat stays over the pet. */
 const SAID_MS = 7000;
+/** How long a bubble stays (Settings > Pets > Bubble time). */
+const saidMs = (s: PetSettings | null) => (s?.bubbleSeconds ? Math.min(20, Math.max(3, s.bubbleSeconds)) * 1000 : SAID_MS);
+/** A pet that fades under the pointer is drawn this solid while the pointer rests on it. */
+const HOVER_FADE = 0.18;
 
 const NO_ENV: PetEnv = {
   fullscreen: false, game: false, locked: false, presenting: false, dnd: false, meeting: false, focus: false,
   onBattery: false, batterySaver: false, reducedMotion: false, idleMs: 0,
 };
 
-const toSettings = (c: PetConfig | null | undefined): PetSettings | null => (c ? { ...DEFAULT_PET_SETTINGS, ...(c as Partial<PetSettings>) } : null);
+const toSettings = (c: PetConfig | null | undefined): PetSettings | null => (c ? withPetDefaults(c as Partial<PetSettings>) : null);
 
 /** The adopted pet from the shelf, checked by the same gate as every import; a starter if it is missing or bad. */
 async function loadPet(active: string | null): Promise<PetSpec> {
@@ -277,6 +281,10 @@ export const PetSurface: React.FC = () => {
       const env = L.reduced && !L.env.reducedMotion ? { ...L.env, reducedMotion: true } : L.env;
       const scale = window.devicePixelRatio || L.world.scale || 1;
       const hover = L.hover ? { hover: L.hover, hoverMs: Date.now() - L.hover.since } : {};
+      // How solid it is drawn: the chosen opacity, and nearly gone while the pointer rests on it (if chosen).
+      const faded = L.settings.hideOnHover && !!L.hover && Date.now() - L.hover.since > 250 && !L.held;
+      const solid = String(((L.settings.opacity || 100) / 100) * (faded ? HOVER_FADE : 1));
+      if (canvas.current && canvas.current.style.opacity !== solid) canvas.current.style.opacity = solid;
       const f = tickDesk(L.desk, { settings: L.settings, env, world: { ...L.world, scale }, magic: L.magic, now: Date.now(), dockHidden: !L.dockShown }, { ...L.pointer, ...hover });
       L.pointer = L.pointer.dragTo ? { dragTo: L.pointer.dragTo } : {};
       L.frame = f;
@@ -450,14 +458,15 @@ export const PetSurface: React.FC = () => {
     function showNotice() {
       window.clearTimeout(noticeTimer);
       const now = Date.now();
-      const text = L.notices.next(now);
+      const perHour = L.settings?.bubblesPerHour ?? 0;
+      const text = L.notices.next(now, perHour);
       if (text) {
         setSaid(text);
         L.pointer.petted = true; // it turns to you and leans in
         poke();
       }
-      const due = L.notices.dueIn(now);
-      if (due !== null) noticeTimer = window.setTimeout(showNotice, Math.max(due, SAID_MS));
+      const due = L.notices.dueIn(now, perHour);
+      if (due !== null) noticeTimer = window.setTimeout(showNotice, Math.max(due, saidMs(L.settings)));
     }
 
     function notice(n: Notice) {
@@ -527,7 +536,7 @@ export const PetSurface: React.FC = () => {
   useEffect(() => live.current.poke(), [bubble, said]);
   useEffect(() => {
     if (!said) return;
-    const t = window.setTimeout(() => setSaid(null), SAID_MS);
+    const t = window.setTimeout(() => setSaid(null), saidMs(live.current.settings));
     return () => window.clearTimeout(t);
   }, [said]);
   const menuGone = useCallback(() => {

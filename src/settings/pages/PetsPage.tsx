@@ -6,12 +6,12 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { Download, Maximize2, Pencil, Trash2, Upload } from "lucide-react";
-import { Row, Section, Segmented, Toggle } from "../ui/primitives";
+import { Row, Section, Segmented, Slider, Toggle } from "../ui/primitives";
 import { Button } from "../../ui";
 import { MoreOptions } from "../simple/MoreOptions";
 import { effectiveMode } from "../simple/mode";
 import type { PageProps } from "./common";
-import type { PetEnv, PetLevel, PetSettings, PetSpec } from "../../pets/types";
+import { BEHAVIOUR_LABEL, PET_BEHAVIOURS, type PetApps, type PetEnv, type PetLevel, type PetSettings, type PetSpec } from "../../pets/types";
 import { STARTER_PETS, starterById } from "../../pets/art/starters";
 import { calmLine, effectiveLevel } from "../../pets/life/visibility";
 import { PetCanvas } from "../../pets/studio/PetCanvas";
@@ -62,6 +62,29 @@ const NoticeLine: React.FC<{ notice: Notice | null; onUndo: () => void }> = ({ n
   ) : null;
 
 /** What each layer does (docs/plans/pets.md §11.2). */
+
+const FPS_CAPS: { id: string; label: string }[] = [
+  { id: "0", label: "By level" },
+  { id: "8", label: "8" },
+  { id: "15", label: "15" },
+  { id: "30", label: "30" },
+];
+
+/** Lens apps the pet can join in with: setting key, chip label, what it does (docs/plans/pets.md §15). */
+const APP_ROWS: [Exclude<keyof PetApps, "enabled">, string, string][] = [
+  ["music", "Music", "Hops onto the Lens Music player and bobs while a song plays; sits when it is paused."],
+  ["timer", "Timers", "Sits up for the last minute of a timer and stretches when it ends."],
+  ["snip", "Snip", "Ducks out of sight while you take a snip."],
+  ["browser", "Browser", "Is pleased when a download finishes."],
+  ["calendar", "Calendar", "Looks up at you five minutes before your next event. It reads the time, never the title."],
+  ["voice", "Voice", "Looks up while Lens is listening."],
+  ["quick", "Quick Settings", "A small start when you mute the sound or switch on Night Light."],
+];
+
+function feelSummary(s: PetSettings): string {
+  const off = s.off.length;
+  return `${s.throwStrength === 0 ? "No throw" : "Throw on"}${off ? `, ${off} thing${off === 1 ? "" : "s"} switched off` : ""}`;
+}
 
 const ZOOMS: { id: string; label: string }[] = [
   { id: "0", label: "Automatic" },
@@ -116,6 +139,7 @@ export const PetsPage: React.FC<PageProps> = ({ section, config, updateConfig })
   const [env, setEnv] = useState<PetEnv | null>(null);
   const [draft, setDraft] = useState<PetSpec>(() => ({ ...STARTER_PETS[0] }));
   const [adopting, setAdopting] = useState(false);
+  const [appHint, setAppHint] = useState<keyof PetApps | null>(null);
   const [studioNotice, setStudioNotice] = useState<Notice | null>(null);
   const [shelfNotice, setShelfNotice] = useState<Notice | null>(null);
   const [moreOpen, setMoreOpen] = useState(section === "where");
@@ -322,7 +346,38 @@ export const PetsPage: React.FC<PageProps> = ({ section, config, updateConfig })
         />
       </Section>
 
-      <MoreOptions enabled={effectiveMode(config) === "simple"} open={moreOpen} onToggle={setMoreOpen} summary="Battery, where it walks, size and displays">
+      <Section
+        id="apps"
+        title="Lens apps"
+        summary={settings.apps.enabled ? `Joins in with ${APP_ROWS.filter(([k]) => settings.apps[k]).length} of ${APP_ROWS.length}` : "Off"}
+        forceOpen={section === "apps"}
+      >
+        <Row label="Pets join in with Lens apps" desc="Your pet hops onto the Lens Music player while a song plays, sits by a timer, and ducks out of a snip. It reads only what Lens already knows, like playing or paused.">
+          <Toggle label="Pets join in with Lens apps" checked={settings.apps.enabled} onChange={(v) => patch({ apps: { ...settings.apps, enabled: v } })} />
+        </Row>
+        {settings.apps.enabled && (
+          <Row label="Joins in with" desc={APP_ROWS.find(([k]) => k === appHint)?.[2] ?? "Each app has its own switch. Games, full screen and Do Not Disturb still keep it quiet."}>
+            <div className="pets-walk" role="group" aria-label="Joins in with">
+              {APP_ROWS.map(([k, label]) => (
+                <button
+                  key={k}
+                  type="button"
+                  data-weight="light"
+                  className={`lens-chip ${settings.apps[k] ? "is-selected" : ""}`}
+                  aria-pressed={settings.apps[k]}
+                  onMouseEnter={() => setAppHint(k)}
+                  onFocus={() => setAppHint(k)}
+                  onClick={() => patch({ apps: { ...settings.apps, [k]: !settings.apps[k] } })}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </Row>
+        )}
+      </Section>
+
+      <MoreOptions enabled={effectiveMode(config) === "simple"} open={moreOpen} onToggle={setMoreOpen} summary="Battery, where it walks, size, how it feels, bubbles">
         <Section id="where" title="Where it goes" summary={settings.displays === "all" ? "Every display" : "Main display"} forceOpen={section === "where"}>
           <Row label="Pause on battery" desc="On battery the pet stays at Passive or calmer.">
             <Toggle label="Pause on battery" checked={settings.pauseOnBattery} onChange={(v) => patch({ pauseOnBattery: v })} />
@@ -362,6 +417,64 @@ export const PetsPage: React.FC<PageProps> = ({ section, config, updateConfig })
               ]}
               onChange={(v) => patch({ displays: v })}
             />
+          </Row>
+        </Section>
+
+        <Section id="feel" title="How it feels" summary={feelSummary(settings)} forceOpen={section === "feel"}>
+          <Row label="Throw" desc={settings.throwStrength === 0 ? "Let go and it drops straight down." : "Let go while your hand is moving and it flies, bounces off the side of the screen and lands."}>
+            <Slider label="Throw" value={settings.throwStrength} min={0} max={200} step={10} onCommit={(v) => patch({ throwStrength: v })} />
+          </Row>
+          <Row label="Gravity" desc="Lower is floaty, higher is heavy.">
+            <Slider label="Gravity" value={settings.gravity} min={40} max={200} step={10} onCommit={(v) => patch({ gravity: v })} />
+          </Row>
+          <Row label="Rides windows" desc="On a window top, it stays on while you move the window.">
+            <Toggle label="Rides windows" checked={settings.rideWindows} onChange={(v) => patch({ rideWindows: v })} />
+          </Row>
+          <Row label="Day and night" desc="Naps more and wanders less from 10 at night to 6 in the morning.">
+            <Toggle label="Day and night" checked={settings.dayNight} onChange={(v) => patch({ dayNight: v })} />
+          </Row>
+          <Row label="Pats and pokes" desc="A double-click on its head is a pat, on its body a poke. Off: every touch is a pat.">
+            <Toggle label="Pats and pokes" checked={settings.touchZones} onChange={(v) => patch({ touchZones: v })} />
+          </Row>
+          <Row label="What it may do" desc="Switch off anything you'd rather it didn't do on its own. It can always stand still.">
+            <div className="pets-walk pets-behaviours" role="group" aria-label="What it may do">
+              {PET_BEHAVIOURS.map((b) => {
+                const on = !settings.off.includes(b);
+                return (
+                  <button
+                    key={b}
+                    type="button"
+                    data-weight="light"
+                    className={`lens-chip ${on ? "is-selected" : ""}`}
+                    aria-pressed={on}
+                    onClick={() => patch({ off: on ? [...settings.off, b] : settings.off.filter((x) => x !== b) })}
+                  >
+                    {BEHAVIOUR_LABEL[b]}
+                  </button>
+                );
+              })}
+            </div>
+          </Row>
+        </Section>
+
+        <Section id="seen" title="How it is drawn" summary={`${settings.opacity} % solid${settings.fpsCap ? `, ${settings.fpsCap} frames a second at most` : ""}`} forceOpen={section === "seen"}>
+          <Row label="Opacity" desc="How solid the pet is.">
+            <Slider label="Opacity" value={settings.opacity} min={30} max={100} step={5} onCommit={(v) => patch({ opacity: v })} />
+          </Row>
+          <Row label="Fade under the pointer" desc="The pet fades while the pointer rests on it, so you can read what is under it.">
+            <Toggle label="Fade under the pointer" checked={settings.hideOnHover} onChange={(v) => patch({ hideOnHover: v })} />
+          </Row>
+          <Row label="Frames a second" desc={settings.fpsCap ? "Never draws faster than this, at any level." : "Each level has its own pace: 2 at Resting up to 30 at Showtime."}>
+            <Segmented label="Frames a second" value={String(settings.fpsCap)} options={FPS_CAPS} onChange={(v) => patch({ fpsCap: Number(v) })} />
+          </Row>
+        </Section>
+
+        <Section id="bubbles" title="Bubbles" summary={settings.bubblesPerHour ? `${settings.bubblesPerHour} an hour at most, ${settings.bubbleSeconds} s each` : `${settings.bubbleSeconds} s each`} forceOpen={section === "bubbles"}>
+          <Row label="An hour at most" desc={settings.bubblesPerHour ? "Past this, the rest wait. They are all in the Notification Center." : "No hourly limit. Still never more than one every 20 seconds."}>
+            <Slider label="An hour at most" value={settings.bubblesPerHour} min={0} max={60} step={1} unit="" onCommit={(v) => patch({ bubblesPerHour: v })} />
+          </Row>
+          <Row label="Stays for" desc="How long a bubble shows.">
+            <Slider label="Stays for" value={settings.bubbleSeconds} min={3} max={20} step={1} unit=" s" onCommit={(v) => patch({ bubbleSeconds: v })} />
           </Row>
         </Section>
       </MoreOptions>

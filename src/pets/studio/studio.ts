@@ -2,7 +2,7 @@
 // here is a unit test (src/__tests__/petsStudio.test.ts): the level copy, reading an AI's reply, the no-AI fallback,
 // adopt and its Undo, .lenspet export and import, and bringing a Codex pet.
 
-import { DEFAULT_PET_SETTINGS, PET_LEVELS, type PetLevel, type PetPose, type PetSettings, type PetSpec } from "../types";
+import { DEFAULT_PET_APPS, DEFAULT_PET_SETTINGS, PET_BEHAVIOURS, PET_LEVELS, type PetLevel, type PetPose, type PetSettings, type PetSpec } from "../types";
 import { codexToSpec } from "../art/codex";
 import { describeToSpec } from "../art/describe";
 import { sanitizePetSpec, LIMITS } from "../art/validate";
@@ -69,6 +69,11 @@ export const POSE_LABEL: Partial<Record<PetPose, string>> = {
 };
 
 /** Saved pet settings with every field filled in (an older config may miss some). */
+const num = (v: unknown, fallback: number, lo: number, hi: number): number => {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.max(lo, Math.min(hi, Math.round(n))) : fallback;
+};
+
 export function petSettingsOf(saved: Partial<PetSettings> | null | undefined): PetSettings {
   const s = saved ?? {};
   return {
@@ -82,6 +87,15 @@ export function petSettingsOf(saved: Partial<PetSettings> | null | undefined): P
     roamer: s.roamer === "orb" ? "orb" : "pet",
     reach: s.reach === "bottom" || s.reach === "everywhere" ? s.reach : "dock",
     notify: s.notify === "off" || s.notify === "all" ? s.notify : "lens",
+    opacity: num(s.opacity, 100, 30, 100),
+    throwStrength: num(s.throwStrength, 100, 0, 200),
+    gravity: num(s.gravity, 100, 40, 200),
+    fpsCap: num(s.fpsCap, 0, 0, 30) === 0 ? 0 : num(s.fpsCap, 0, 5, 30),
+    bubblesPerHour: num(s.bubblesPerHour, 12, 0, 60),
+    bubbleSeconds: num(s.bubbleSeconds, 7, 3, 20),
+    off: PET_BEHAVIOURS.filter((b) => Array.isArray(s.off) && s.off.includes(b)),
+    apps: { ...DEFAULT_PET_APPS, ...(s.apps && typeof s.apps === "object" ? s.apps : {}) },
+    agentShow: s.agentShow === "each" ? "each" : "one",
   };
 }
 

@@ -1245,6 +1245,52 @@ impl Default for PetWalkOn {
     }
 }
 
+/// Which Lens apps the pet joins in with (docs/plans/pets.md §15). Nothing happens until `enabled`
+/// is switched on; then each app has its own switch.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct PetApps {
+    /// The one switch. Off by default.
+    pub enabled: bool,
+    /// Perches on the Lens Music player and moves to the song.
+    pub music: bool,
+    /// Sits by a running timer and holds a sign in its last minute.
+    pub timer: bool,
+    /// Ducks out of the way while a snip is taken.
+    pub snip: bool,
+    /// Pleased when a Lens Browser download finishes.
+    pub browser: bool,
+    /// Taps its wrist a few minutes before the next calendar event (the time only, never the title).
+    pub calendar: bool,
+    /// Tilts an ear while Lens Voice is listening.
+    pub voice: bool,
+    /// Small reactions to Quick Settings (mute, Night Light).
+    pub quick: bool,
+}
+
+impl Default for PetApps {
+    fn default() -> Self {
+        Self { enabled: false, music: true, timer: true, snip: true, browser: true, calendar: true, voice: true, quick: true }
+    }
+}
+
+/// How pets that AI apps bring are shown (docs/plans/pets.md §16).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum PetAgentShow {
+    /// One pet shows whichever AI needs you most.
+    #[default]
+    One,
+    /// Each AI's own pet, up to four at once.
+    Each,
+}
+
+/// The behaviours that can be switched off one by one (`PetConfig::off`). The names are the
+/// engine's intents (src/pets/life/behaviour.ts); "idle" is not here because it can't be off.
+pub const PET_BEHAVIOURS: &[&str] = &[
+    "sit", "sleep", "look", "shuffle", "walk", "perch", "jumpDown", "follow", "run", "chase", "climb", "hop", "tuck",
+];
+
 /// Lens Pets settings (docs/plans/pets.md). Off by default: no pet window exists until a pet is
 /// adopted and the level is above Off. Mirrors `PetSettings` / `DEFAULT_PET_SETTINGS` in
 /// src/pets/types.ts. A value Lens doesn't know (a newer file, a typo) falls back to its default
@@ -1284,6 +1330,76 @@ pub struct PetConfig {
     /// What it tells you with a bubble. Lens's own notifications by default.
     #[serde(default, deserialize_with = "lenient")]
     pub notify: PetNotify,
+    // ---- Wave 9 (docs/plans/pets.md §14): the Advanced controls. Every one has a default that
+    // keeps the pet exactly as it was before the setting existed.
+    /// How solid the pet is drawn, 30 to 100 percent.
+    #[serde(default = "pet_100", deserialize_with = "lenient_100")]
+    pub opacity: u8,
+    /// Fades the pet while the pointer rests on it, so what is under it can be read.
+    #[serde(default)]
+    pub hide_on_hover: bool,
+    /// How hard a throw carries, percent: 0 drops it straight down, 100 is the hand's own speed.
+    #[serde(default = "pet_100", deserialize_with = "lenient_100")]
+    pub throw_strength: u8,
+    /// Gravity, percent: 40 floaty to 200 heavy.
+    #[serde(default = "pet_100", deserialize_with = "lenient_100")]
+    pub gravity: u8,
+    /// Stays on a window top while the window is moved.
+    #[serde(default = "yes")]
+    pub ride_windows: bool,
+    /// Naps more and wanders less at night (22:00 to 06:00).
+    #[serde(default = "yes")]
+    pub day_night: bool,
+    /// A pat on the head and a poke in the body are different. Off: every touch is a pat.
+    #[serde(default = "yes")]
+    pub touch_zones: bool,
+    /// Frames per second at most, 5 to 30; 0 lets the level decide.
+    #[serde(default, deserialize_with = "lenient")]
+    pub fps_cap: u8,
+    /// Behaviours switched off, by name (`PET_BEHAVIOURS`).
+    #[serde(default, deserialize_with = "lenient")]
+    pub off: Vec<String>,
+    /// Bubbles an hour at most, 1 to 60; 0 is no limit beyond one every 20 seconds.
+    #[serde(default = "pet_bubbles_hour", deserialize_with = "lenient_bubbles_hour")]
+    pub bubbles_per_hour: u8,
+    /// How long a bubble stays, 3 to 20 seconds.
+    #[serde(default = "pet_bubble_secs", deserialize_with = "lenient_bubble_secs")]
+    pub bubble_seconds: u8,
+    /// Which Lens apps it joins in with. Off as a whole by default.
+    #[serde(default, deserialize_with = "lenient")]
+    pub apps: PetApps,
+    /// AI apps connected to Lens may bring a pet of their own (each asks once). Off by default.
+    #[serde(default)]
+    pub agent_pets: bool,
+    #[serde(default, deserialize_with = "lenient")]
+    pub agent_show: PetAgentShow,
+}
+
+fn yes() -> bool {
+    true
+}
+fn pet_100() -> u8 {
+    100
+}
+fn pet_bubbles_hour() -> u8 {
+    12
+}
+fn pet_bubble_secs() -> u8 {
+    7
+}
+/// `lenient`, with the field's own default (not the type's) when the stored value has the wrong shape.
+fn lenient_or<'de, D: serde::Deserializer<'de>>(d: D, fallback: u8) -> Result<u8, D::Error> {
+    let v = serde_json::Value::deserialize(d)?;
+    Ok(v.as_u64().and_then(|n| u8::try_from(n).ok()).unwrap_or(fallback))
+}
+fn lenient_100<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u8, D::Error> {
+    lenient_or(d, 100)
+}
+fn lenient_bubbles_hour<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u8, D::Error> {
+    lenient_or(d, pet_bubbles_hour())
+}
+fn lenient_bubble_secs<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u8, D::Error> {
+    lenient_or(d, pet_bubble_secs())
 }
 
 impl Default for PetConfig {
@@ -1303,6 +1419,20 @@ impl Default for PetConfig {
             roamer: PetRoamer::Pet,
             reach: PetReach::Dock,
             notify: PetNotify::Lens,
+            opacity: 100,
+            hide_on_hover: false,
+            throw_strength: 100,
+            gravity: 100,
+            ride_windows: true,
+            day_night: true,
+            touch_zones: true,
+            fps_cap: 0,
+            off: Vec::new(),
+            bubbles_per_hour: pet_bubbles_hour(),
+            bubble_seconds: pet_bubble_secs(),
+            apps: PetApps::default(),
+            agent_pets: false,
+            agent_show: PetAgentShow::One,
         }
     }
 }
@@ -1311,6 +1441,19 @@ impl PetConfig {
     /// Clamp values that came from disk, an import or an AI into their allowed ranges.
     pub fn sanitized(mut self) -> Self {
         self.zoom = self.zoom.min(4);
+        self.opacity = self.opacity.clamp(30, 100);
+        self.throw_strength = self.throw_strength.min(200);
+        self.gravity = self.gravity.clamp(40, 200);
+        self.fps_cap = if self.fps_cap == 0 { 0 } else { self.fps_cap.clamp(5, 30) };
+        self.bubbles_per_hour = self.bubbles_per_hour.min(60);
+        self.bubble_seconds = self.bubble_seconds.clamp(3, 20);
+        let mut off: Vec<String> = Vec::new();
+        for b in PET_BEHAVIOURS {
+            if self.off.iter().any(|o| o == b) {
+                off.push((*b).to_string());
+            }
+        }
+        self.off = off;
         self.active = self.active.and_then(|a| crate::pets::sanitize_id(&a));
         self
     }

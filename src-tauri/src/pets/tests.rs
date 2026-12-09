@@ -33,7 +33,11 @@ fn off_by_default_and_matches_the_frontend_defaults() {
         json!({
             "enabled": false, "level": "passive", "active": null, "magicBody": true, "pauseOnBattery": true,
             "walkOn": { "dock": true, "topbar": true, "windows": true }, "zoom": 0, "sounds": false, "displays": "home",
-            "speech": false, "layer": "free", "roamer": "pet", "reach": "dock", "notify": "lens"
+            "speech": false, "layer": "free", "roamer": "pet", "reach": "dock", "notify": "lens",
+            "opacity": 100, "hideOnHover": false, "throwStrength": 100, "gravity": 100, "rideWindows": true,
+            "dayNight": true, "touchZones": true, "fpsCap": 0, "off": [], "bubblesPerHour": 12, "bubbleSeconds": 7,
+            "apps": { "enabled": false, "music": true, "timer": true, "snip": true, "browser": true, "calendar": true, "voice": true, "quick": true },
+            "agentPets": false, "agentShow": "one"
         })
     );
     assert!(wanted(&on()));
@@ -297,4 +301,25 @@ fn only_a_new_press_off_the_pet_counts_as_outside() {
     assert!(!super::press_outside(r, true, true, false), "on the pet");
     assert!(!super::press_outside(r, false, true, true), "still held from before");
     assert!(!super::press_outside(None, false, true, false), "no pet");
+}
+
+#[test]
+fn the_advanced_controls_are_clamped_and_unknown_behaviours_are_dropped() {
+    let v = json!({
+        "opacity": 3, "throwStrength": 250, "gravity": 1, "fpsCap": 2, "bubblesPerHour": 200, "bubbleSeconds": 90,
+        "off": ["walk", "idle", "rm -rf", "walk", "climb"], "apps": "nope", "agentShow": "everyone", "rideWindows": false
+    });
+    let c: PetConfig = serde_json::from_value(v).unwrap();
+    let c = c.sanitized();
+    assert_eq!((c.opacity, c.throw_strength, c.gravity, c.fps_cap), (30, 200, 40, 5));
+    assert_eq!((c.bubbles_per_hour, c.bubble_seconds), (60, 20));
+    assert_eq!(c.off, vec!["walk".to_string(), "climb".to_string()], "known names only, once each, in Lens's order");
+    assert_eq!(c.apps, crate::config::PetApps::default(), "a wrong shape falls back to the defaults");
+    assert!(!c.apps.enabled, "Lens apps reactions are off until switched on");
+    assert_eq!(c.agent_show, crate::config::PetAgentShow::One);
+    assert!(!c.ride_windows);
+    // A file written before these settings existed keeps the pet exactly as it was.
+    let old: PetConfig = serde_json::from_value(json!({ "enabled": true, "level": "lively" })).unwrap();
+    assert_eq!((old.opacity, old.throw_strength, old.gravity, old.ride_windows, old.day_night, old.touch_zones), (100, 100, 100, true, true, true));
+    assert!(!old.agent_pets);
 }
