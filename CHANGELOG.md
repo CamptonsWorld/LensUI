@@ -8,23 +8,146 @@ up and migrates `%APPDATA%\LensUI` where it can.
 ## [Unreleased]
 
 ### Added
+
+- **Website: Forum and Chat.** Two new tabs on the site.
+  The Forum page is the same forum as in the app: once the Lens server is live and the site is built
+  with its address, people read and post there, signed in with a Lens ID kept in their browser. Until
+  then it is a preview on sample topics that calls no server. Chat shows the real Lens Chat with
+  sample character chats and its looks.
+
+### Fixed
+
+- **Forum: the first topic.** Boards read before signing in said nobody could post, so New topic
+  offered no board to someone who had not posted yet. Lens now asks again as you when you press it.
+
+## [0.7.0] - 2026-12-09
+
+The first Lens for testers who didn't build it. There was no 0.6.0 release, so 0.7.0 carries
+everything made since 0.5.1. The installer isn't code-signed yet: if Windows says "Windows
+protected your PC", choose More info › Run anyway. Install from the `.exe` on the release page.
+
+### Added
+- **Lens Chat looks.** A chat can wear its own theme: 25 to pick from (Paper, Midnight, Terminal,
+  Bevel 95 and more), or match your desktop. Make it yours with your bubble colour, bubble shape,
+  spacing, text size and backdrop; more options are one press away. A look can be for every chat or
+  just one, saved as your own, and copied to send to someone. Text stays readable on any colours.
+  More options covers 27 things: gradient bubbles, corner size, shadows, nine backdrops, the
+  message box, your one-press reaction and more. Lens Studio edits the same look.
+  Press the palette key at the top of a chat. Not yet checked on a real PC.
+- **Lens Forum** (hidden until the Lens server is live). Boards, topics, answers, polls and
+  reports inside Lens, signed in with your Lens ID: no email, no password. Built with its server
+  (`tools/lens-server`) and the mailbox Lens Chat will use between people. Nothing is online yet.
+- **Lens ID setup and pictures.** One sheet says what a Lens ID is, takes your name and a picture
+  (a colour or a small photo), and makes it. Your picture travels in your ID, so the forum shows
+  it beside your posts with no upload. Shown in Lens Forum for now. Not yet checked on a real PC.
+- **Lyric cards.** In Lens Music's lyrics, press Lyric card or right-click a line to copy a square
+  picture of it over the song's cover, ready to paste anywhere. Made on your PC.
+- **Choose how Lens Music looks.** Settings › Music › Appearance: take the accent from the cover or
+  your theme, a background from the cover, your theme or plain, and the size of everything. Under
+  Tweaks: the type, cover corners, song row spacing, and which panes it opens with.
+- **Search suggestions in Lens Music.** As you type, the left pane's search suggests artists,
+  albums, playlists and songs you've played on this PC. Before you type, it shows your recent searches
+  and what played lately. Nothing leaves your PC.
+- **Playlists and folders in Lens Music.** Press + in the left pane to make a playlist. It opens
+  ready for a name, a picture and songs: search what you've played and press Add, drag any song onto
+  it, or add the song that's playing. Group playlists in folders. With Spotify connected, Play on
+  Spotify plays the whole list in order. Without it, each song opens where it played.
+- **Hands-free, a new Settings page.** Camera gestures and Voice now sit together, the two ways to
+  use the PC without touching it. Lens Mobile keeps the phone remote and the Arcade, and Lens Magic
+  points to the new page. Old links and searches still find both.
+- **Setup covers all of Lens.** A new How Lens works page shows where things are: the orb,
+  Settings, the Guide, Search, Help & Feedback. One Choose page holds the rest of Lens in four
+  groups: Recommended (ticked for you), Optional, Changes Windows, and features with a setup of
+  their own (camera gestures, voice, AI, Lens Mobile, window styling), which open one at a time
+  after Finish. Music, Magic Mouse and AI can be turned on right beside their demos, and Make your
+  desktop starts with a layout. Every page can still be skipped. Not yet checked on a real PC.
+- **Liquid glass.** A new Dock material, Liquid: clear glass that shows your wallpaper softly frosted,
+  with light along its edges. The Top Bar, Quick settings, the Launcher, search, menus and Settings
+  wear it too. It tints itself for your wallpaper so text stays readable, and turns to a frosted
+  solid when Windows' transparency effects are off. No live blur, so it costs nothing at rest.
+  Pick Glass in Settings › Dock & Bar. Frost became Liquid. Not yet checked on a real PC.
+- **Desktop layouts.** Settings › Dock & Bar now opens with six layouts: Lens, Mac-style,
+  Windows-style, Classic Windows, Linux-style and Linux panel. One click moves the Dock, the Top Bar,
+  the clock and the window buttons; your theme, apps and wallpaper stay as they are, and Undo is
+  under the row. Looks offer the layout they were drawn for. Not yet checked on a real PC.
+- **Windows-style window buttons.** The Windows looks and Bevel 95 use square minimise, maximise and
+  close buttons, each drawn for its look: grey raised boxes, blue gel, a glass strip. Other apps keep
+  the buttons Windows gives them.
+- **A setup for camera gestures.** Turn camera gestures on and a short full-screen setup walks
+  you through it: check your camera, then try each move (wake, swipes, pinch, point and fist) and
+  watch it tick. Pick when the camera may be on, and Finish turns gestures on. Not yet checked on a
+  real PC.
+- **A setup for voice.** The same full-screen setup for voice: get the speech engine, check your
+  microphone, pick how to start a command, then try real commands and see what you can say.
+- **Carry the Desktop tab anywhere.** Drag it onto any screen. It lights the side it will stick
+  to before you let go, or hold Shift to drop it exactly where it is. Arrow keys move it, Home puts it
+  back, and so does "Put the tab back" in its drawer. The drawer now unfolds out of the tab and folds
+  back into it, and the tab's arrow points the way it opens.
+- **Report a problem needs no account.** One box and a Send button in Settings › Help & Feedback.
+  It goes privately to Campton when you press Send, and "See exactly what's sent" shows every word
+  first. Open on GitHub, Copy and Save are still there.
+- **Anything you hide has a way back.** The music pill folds to a small note you can press. Hidden
+  tips, Dashboard cards and widgets each have a way to show them again, in the same spot and in
+  Settings.
+- **Site studio in Lens Browser.** Design a one-page site on this PC and save it as HTML or a zip
+  to Downloads. Nothing is uploaded.
+- **Lens Music fits any window size.** Drag its edges and corners to resize it. The player bar
+  makes room as the window narrows: the volume folds into its icon and the less used keys move into
+  More, so nothing overlaps. Every icon button says what it does when you point at it. The left pane
+  reads Home, Liked and Recent, with your library below, and the Lens orb at the bottom left opens
+  Music's settings. Lyrics and the side column now sit on the player bar. Right-click the stage for
+  the sidebar, full screen and the mini player. The corners are round with no light edge showing.
 - **A feedback page on the website.** Pick Bug or Idea, write a sentence, send it. Lens
   reads it within a minute, sorts it and replies on the issue. Below the box,
   see what's being fixed lately, live from GitHub. Nothing is sent until you press Send. In Lens, the
   bug button at the top right of Settings opens Report a problem from any page.
 - **Feedback in Mission Control** (dev build). Every report Lens said yes or no to, with its
   reason. Agree or overrule: a yes puts a bug on the fix round or an idea on the plan.
-- **A full-screen Dashboard.** A click on the Lens orb now opens your Dashboard full screen, in
-  frosted Obsidian. The left rail works like Lens Browser's: Ask Lens, Home, Apps, Widgets and the Lens
-  Store, with Lens Browser and Settings at the bottom. Home shows the time, five widgets (Today,
-  Music, Batteries, Notes and a clock) and your apps. Apps lists every app with a search box. Add
-  apps and Add widgets open the Lens Store right inside the Dashboard. Right-click the orb for the same
-  Lens menu as before. Not yet checked on a real PC.
-- **The Lens orb moved to the top left.** Click it for your Dashboard: Ask Lens, your apps and
-  your widgets, with Add apps and Add widgets taking you to the Lens Store in Lens Browser.
-  Right-click it for the Lens menu: About Lens, Settings, Lens Store, Ask Lens, Force quit, Sleep,
-  Restart, Shut down, Lock and Sign out. Restart, Shut down and Sign out ask for a second click.
-  Not yet checked on a real PC.
+- **The Lens orb sits at the top left and opens Lens Browser.** Click it and Lens Browser flies out
+  of the orb; click again and it goes back in. Your widgets, apps and Ask Lens live on Lens
+  Browser's new tab, and the old Dashboard window is gone (Home is one setting away).
+  Right-click the orb for the Lens menu: About Lens, Settings, Lens Store, Ask Lens, Force quit,
+  Sleep, Restart, Shut down, Lock and Sign out. Restart, Shut down and Sign out ask for a second
+  click.
+- **Lens Browser is the hub.** One left pane with your tabs, chats in the middle and real site
+  icons. Pick any layout (six presets, or set every control yourself), put the tab row above or
+  under, size the pane by dragging, and arrange a new tab with stars, a clock, a note and
+  widgets. Your colours and looks can be shared as `.lenstheme` files. Pinned tabs sit as icons in
+  the tab row, split view holds up to four tabs, and the tab menu folds out.
+- **Chat with your tabs.** In Lens Browser's chat, @ a tab, a file or your history, start a skill
+  with /, keep Notes for Lens, queue asks, tidy tabs with /organise and save a chat with /export.
+  The + key opens Lens docs and asks with your own AI subscription.
+- **Lens Browser does what Chrome does.** One right-click menu that fits what you clicked,
+  Chrome's shortcuts, a command palette, find, tab tools, bookmark tiles, drag to reorder, and
+  your passwords brought over during setup. Learn words in another language while you browse, or
+  translate a page in place.
+- **Lens Browser is lighter.** Pages load reliably, tabs you aren't looking at freeze, the ad and
+  tracker filter is cheaper, and picture in picture appears only while something plays.
+- **Lens Magic has a place to work.** Asks run in the Workroom, with living notes. Lens
+  offers "Keep this in mind?" when something is worth remembering, and you choose.
+- **Lens Chat.** Chats with named characters, each with its own AI, in Lens's matte style, plus
+  projects, files, coding and setup slides.
+- **Your desktop as one row.** Folders, apps, pictures and documents line up at the top left; pin
+  anything to it.
+- **Lens Snip, calmer.** A quieter editor, one key to snip, and an option to use it instead of
+  Snipping Tool.
+- **Camera gestures (preview).** Pinch to change the volume, add your own actions, and see hints.
+  Off until you turn it on. A card above the Dock shows what Lens sees and names each move it ran.
+  Lens draws your hand as a stick figure, never your picture, uses your USB webcam by default and
+  lets you pick the camera. Only your hand counts: someone walking past does nothing, "Where you
+  sit" teaches Lens your spot, and "Always looking" skips the wake palm.
+- **The Guide keeps up by itself.** Every feature is in the Guide and Lens Magic knows them all.
+  Spotlight tours show you around, and a one-minute desktop tour is offered at the end of setup.
+- **"Start Lens?" at sign-in.** A card in the Dock's finish asks before Lens takes over; Lens loads
+  quietly behind it.
+- **Lens Music, redrawn.** A rail with search, Lyrics, Played before, Liked and every app that is
+  playing; a stage tinted from the artwork; a floating control bar; and a Now playing column. Drag
+  the window, close it, and see each thing once.
+- **Lens Chat does what it says.** It shows ready only when your AI really is, page tasks bring
+  the page forward with their OK cards on top, and it can act on this PC through Lens Magic. Pick
+  a model in one click.
+- **Lens ID (first part).** An identity made on your PC, with no email, password or server: keys
+  sealed by Windows, a signed profile and a card you can share. More comes in later releases.
 - **Plugins in Lens Apps.** Lens Apps now has a left rail with seven sections: Overview, Apps,
   Plugins, Games, Wallpapers, Themes and Library. Plugins are small additions to Lens for the Top
   Bar, the Dock and the Widget Drawer. Eight made by Campton are ready to add: Clock, CPU & Memory,
@@ -34,6 +157,19 @@ up and migrates `%APPDATA%\LensUI` where it can.
   shows the twelve looks in their own colours, and Wallpapers lists the living wallpapers and
   Backdrop Lab presets. ArtCraft's apps are credited to storytold. Text across the store is full
   strength. Not yet checked on a real PC.
+- **Lens Browser's chat answers in full.** Replies are plain text under your message, with copy,
+  retry, read aloud, Shelf and Markdown. Tasks on a page start only when you ask Lens to act, and
+  what a task may do lives in Lens Browser's Settings › AI › Tasks on pages. Answers run longer, so
+  code isn't cut off, and Claude Code can be the engine.
+- **Check a site you're building in Lens Browser.** Claude Code and other agents on this PC can
+  reload a tab, read its console and open it side by side, over MCP or `lens browse`.
+- **Lens apps open as tabs in Lens Browser.** Notes, Timer, Calculator, Color, Clipboard, Feeds
+  and Monitor open in a tab, the Store as a Lens Store tab. Drag tabs in the pane to reorder them,
+  and pin sites at the start or the end of the row.
+- **Lens Browser's orb comes alive** like the website's logo, and the new-tab search sits in the
+  page.
+- **Settings › Lens Magic in three groups:** Start here, Everyday, and the sections for AI apps and
+  experts under one row.
 - **Lens Mobile runs your whole PC.** Your phone now shows your desktop live: tap to click, drag
   windows, pinch to zoom, and turn the phone sideways for the whole screen. Chat sends messages to
   Lens, which can act on the PC for you, and Agents lists what Lens, Claude, TribeCode and other
@@ -61,8 +197,77 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **About Lens** shows the version and a line from Campton, who makes Lens, with a link to campton.live. The website's home page now ends with the same line and link, and every page's footer has Report a bug and Suggest an idea links.
 
 ### Fixed
+- **Selection bar on web pages.** The bar never appeared after selecting text on a web page (Lens
+  Browser, Chrome, Edge and apps built like them). Lens asked the wrong part of the page for the
+  selection. Not yet checked on a real PC.
+- **The Dock's "Finish" is now called "Material".** Same setting, clearer name: it is what the Dock
+  is made of, and it no longer reads like the Finish button that closes setup. The setting path stays
+  `dock.finish`.
+- **A new Dock starts compact and calm.** The default Floating Dock now has 34 px icons and hides
+  when a window covers it (Smart); magnification stays off and opening an app gives a quick lift.
+  The website's live Dock starts the same way. Docks you have already set keep their own choices.
+- **Lens Music fills in artist and album pages.** Turn on "Fill in artist and album pages" (one
+  click on any artist page, or Settings › Music) and the songs Spotify or any other player shows in
+  Windows' media controls lead to full pages: the artist's photo with its credit, a short bio from
+  Wikipedia, every album and EP with its year and cover, and each album's full track list with the
+  songs you played marked. It comes from MusicBrainz, Wikipedia and the Cover Art Archive. Lens sends
+  only artist and album names, keeps the answers on this PC, and looks up the song that's playing in
+  the background so its pages open at once. Lens never reads Spotify's sign-in or files.
+- **Lens Music: a library and Immersive looks.** Home, Songs, Albums and Artists, plus pages for
+  each artist and album and Pins in the sidebar, all from what you played on this PC. Immersive
+  gains Full picture, Lyrics only and Cover only (press M to switch).
+- **Lens Music, refined.** Bigger text and wider side columns, room between the keys, a
+  reading font for lists (titles keep the rounded face), covers on every song, quiet scroll bars, a
+  roomier seek line, and a rounded window. Played before now lists music only: browser videos and
+  clips are left out.
+- **The installer stops on Windows 7 and 8.1** with a clear message instead of a broken install.
+- **Updates show a real "What's new"** taken from this file, and each release says how it was built.
+- **New installs update from releases only.** A fresh install checks once a day for published
+  releases. Copies already following every update to main stay there, and the main-build
+  installer still starts on main. Switch any time in Settings › Help & Feedback › Updates.
+- **Lens is lighter at rest.** Slow work no longer holds Lens up, feature windows are built only
+  when you open them, idle pages sleep, wallpaper sync runs in the background, and Quit leaves at
+  once and cleanly.
+- **The Lens pin matches Chrome's size**, and the start-up bar never blinks: every Dock appears
+  together.
+- **Dock pop-outs open like a shelf.** Settings from the Dock gear and the Dock's search now rise
+  straight up out of the Dock, centred on it, and fold back down into it when they close. Settings
+  no longer flies in at an angle from the gear, and opening search no longer widens the Dock or
+  moves its icons: the search box sits at the top of the panel and the Dock stays exactly as it was.
+- **Lens Browser's first-run setup is full screen and much calmer.** A short welcome, then one choice per screen. Tabs and theme are now separate steps.
+- **See how tabs will really look.** The tabs step shows a full-size preview of the browser in each style, with the left sidebar marked as recommended (it stays the default).
+- **Themes apply as you pick them** during setup: the whole setup takes the theme's colours and backdrop at once.
+- **The privacy step is clearer.** Blocking ads and trackers is one switch.
+- **Lens Browser has one tidy header.** Lens's window buttons sit top-right, in your Window Buttons style, and that row moves the window. Make it yours › Window › Windows title bar brings the old frame back.
+- Lens Browser's icon is now the same silver lens as the website's hero logo, without the dark tile.
+- **The website's live Dock looks like Lens.** Pointing at an icon no longer draws a white glow round
+  it, and the Islands and Minimal Docks no longer show stray white lines. Both came from the site's
+  demo styling, not from Lens.
+- No more old-style Windows frame, title bar strip or coloured outline around the Dock, the Top Bar or any Lens window. One guard now covers every Lens window, on every screen and scaling, instead of a fix for each window. Not yet checked on a real PC.
+- **App names on the taskbar in Meadow Blue and Gel Candy.** With names turned on they were white on
+  the look's light tiles. They take the tile's dark ink now.
+- **Camera gestures keep up and close the camera properly.** The hidden camera window no longer
+  slows to a crawl after a few minutes, the camera can't be opened twice or left on after it should
+  stop, it closes while the PC is locked, and Practice stops when Settings is hidden. Practice's
+  volume text pointed the wrong way.
+- **Chrome's keys work everywhere in Lens Browser,** even inside frames such as a YouTube embed
+  or a sign-in box: Ctrl+T, Ctrl+W, Ctrl+L, F6, a hard reload with Ctrl+F5, plus Ctrl+N,
+  Ctrl+Shift+W, Alt+Home and Ctrl+Shift+O.
+- **No stray title bars on Lens's desktop windows.** Windows no longer paints its own caption
+  across a Dock when you click it.
+- **The selection bar shows on your first selection.** Right after you turn it on, Lens now waits
+  for a slow first read instead of showing nothing.
+- **One Lens per sign-in.** A second copy no longer starts and pushes the Dock out of sight.
+- **Close always works.** Window buttons step aside when Lens is busy, and never draw a stale
+  frame.
+- **No empty Windows frames** around Docks on other displays or scaled screens, even after a
+  restart.
+- **Light themes show all their text.** Words drawn with colours Lens never defined now use the
+  theme's own, and the widget drawer's meters and action icons show with a monochrome accent.
+- **The Top Bar opens when you rest on it.** Volume and Quick settings open on hover, with a short
+  grace period.
+- **Right-click menus in Lens's own windows**, with the same rows as Lens Browser.
 - Lens Browser no longer leaves an empty window when its page fails to start, and wallpapers on other screens never show an old-style frame.
-- The Dashboard fills the whole screen on a display with different scaling.
 - The desktop row stays smooth on a big desktop and lets go of pinned files you've deleted.
 - Broken plugins added from a file show in the store, so you can remove them.
 - Going to a page or switching tabs leaves Lens Browser's Settings; the new-tab search follows "Suggestions as you type"; video saves use your chosen Downloads folder.
@@ -74,6 +279,7 @@ up and migrates `%APPDATA%\LensUI` where it can.
   crash mid-save keeps your last good settings, and Magic's gesture settings and routines no longer
   erase each other.
 - **Docks on your other displays take clicks when they should.** A Dock on a side screen checks on every pass whether it should take clicks or let them through, like the main Dock, so it can't stay stuck after it reappears. Every Dock now follows one copy of the hide and reveal rules.
+- **The Dock and Top Bar hide behind Lens Browser.** Set to hide when covered, they now slide away for a maximised or full-screen Lens Browser like any other app, and come back when you send it to the orb.
 - **Settings you click stick.** A slider or picker that saves a moment after you let go no longer
   undoes a switch you clicked in that moment, and closing Settings on the Dock (or changing page)
   straight after a change still saves it.
@@ -96,20 +302,31 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **Update checks can't get stuck.** A connection that stalled during a check used to stop every later check until Lens restarted. A check now gives up after 30 seconds and tries again at the next one.
 - **The Dock and Top Bar stay smooth.** Reading or saving a selection, opening the Cleaner overview and changing folder icons no longer make them pause.
 
+- **Every phone button in Lens Mobile works.** Lens Browser, Lens Apps and Lens's pins open from
+  the phone, Overview and Desktop answer at once, and Lens's own windows are in the phone's lists.
+- **Lens Arcade no longer freezes.** It asked for the phone list thousands of times a second. Search,
+  the palette, the Top Bar and Quick settings now say when an app fails to open.
+- **Lens Browser's settings save only what you changed,** so an older window can't undo a newer
+  change. One gear sits at the bottom left.
+- **Lens Browser's tabs never vanish** with the tab row off, the pane's address is roomier, the
+  Library closes with Escape, and the white corner arc is gone.
+- **Settings' Report, Guide and Close** are one row of round buttons.
+
 ### Changed
-- **Dock pop-outs open like a shelf.** Settings from the Dock gear and the Dock's search now rise
-  straight up out of the Dock, centred on it, and fold back down into it when they close. Settings
-  no longer flies in at an angle from the gear, and opening search no longer widens the Dock or
-  moves its icons: the search box sits at the top of the panel and the Dock stays exactly as it was.
-- **Lens Browser's first-run setup is full screen and much calmer.** A short welcome, then one choice per screen. Tabs and theme are now separate steps.
-- **See how tabs will really look.** The tabs step shows a full-size preview of the browser in each style, with the left sidebar marked as recommended (it stays the default).
-- **Themes apply as you pick them** during setup: the whole setup takes the theme's colours and backdrop at once.
-- **The privacy step is clearer.** Blocking ads and trackers is one switch.
-- **Lens Browser has one tidy header.** Lens's window buttons sit top-right, in your Window Buttons style, and that row moves the window. Make it yours › Window › Windows title bar brings the old frame back.
-- Lens Browser's icon is now the same silver lens as the website's hero logo, without the dark tile.
+- **Selection bar: a simpler bar that stands out.** The bar that appears after you select text
+  now has words on its buttons: Copy, Search, Ask Lens, Translate, Explain and More. Paste joins
+  where there is something to paste into. Every AI button is answered by Lens, with the AI you set
+  up in Lens. The bar is light over a dark page and dark over a light one. Settings › Lens Magic ›
+  Selection bar shows the bar as you change it: colours, what the buttons show, size, which
+  buttons and their order. Cut and Add to Shelf moved off the bar; Cut is a switch under More
+  options and Save to Shelf is under ⋯, where it replaces Micro-save (both saved to the Shelf).
+  "Load into context" reads Send to the AI there. If you had changed the bar's look, yours is kept.
+  Not yet checked on a real PC.
 
 ### Removed
 
+- **Desktop pets are hidden for now.** They come back once they are finished and tested. A pet
+  you already adopted is kept and returns with them.
 - The small round × that appeared on a running app's Dock icon when you hovered it. It was too easy to hit by accident. Close apps from the icon's right-click menu (Close window / Close all windows) or from the hover card.
 
 ## [0.5.1] - 2026-12-02
@@ -1162,7 +1379,9 @@ Lens build on Windows yet:
 
 - Initial import of Lens UI.
 
-[Unreleased]: https://github.com/CamptonsWorld/LensUI/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/CamptonsWorld/LensUI/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/CamptonsWorld/LensUI/compare/v0.5.1...v0.7.0
+[0.5.1]: https://github.com/CamptonsWorld/LensUI/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/CamptonsWorld/LensUI/releases/tag/v0.5.0
 [0.4.0]: https://github.com/CamptonsWorld/LensUI/releases/tag/v0.4.0
 [0.3.0]: https://github.com/CamptonsWorld/LensUI/releases/tag/v0.3.0

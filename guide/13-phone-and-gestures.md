@@ -27,7 +27,7 @@ Desk shows your screen live. Tap to click, hold to right-click, drag with one fi
 Remote has the rest. On Trackpad, drag one finger to move the pointer, tap to click, tap with two fingers to right-click and drag two fingers to scroll. Keys types into whatever is focused, Media is a remote for music and slides, and Play is a game controller.
 
 ## Wave at your camera (optional)
-show: settings:mobile:Camera gestures
+show: settings:handsfree:Camera gestures
 check: config.gestures.enabled == true
 
 Camera gestures are off until you turn them on. By default the camera is only on while music or a video plays, and the camera light shows whenever Lens is watching. Video stays on this PC and is never saved or sent. Hold an open palm still to wake it, then swipe to change desktop, swipe up for the Overview, pinch to play and pause, or pinch, hold and slide to change the volume. Each gesture can do something else, or nothing: pick under Your gestures. Practice shows what Lens sees before you rely on it.

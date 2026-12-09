@@ -158,3 +158,14 @@ fn a_damaged_public_file_is_kept_aside_not_lost() {
     assert!(s.create("Again", "PC").is_err(), "keys are still here, so no new ID over them");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn sign_in_is_only_for_lenses_own_servers() {
+    assert!(own_audience("https://community.lensdesktop.com"));
+    for other in ["https://evil.example", "https://community.lensdesktop.com.evil.example", "http://community.lensdesktop.com", "", "http://127.0.0.1:", "http://127.0.0.1:80/x", "http://127.0.0.1:999999"] {
+        assert!(!own_audience(other), "{other}");
+    }
+    // A server on this PC is allowed in a debug build only (building the screens with nothing live).
+    assert_eq!(own_audience("http://127.0.0.1:8797"), cfg!(debug_assertions));
+    assert!(identity_sign_in("https://evil.example".into(), "c".into()).is_err());
+}

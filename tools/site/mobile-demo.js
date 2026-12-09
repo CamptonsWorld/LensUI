@@ -279,6 +279,12 @@
     } else if (m.t === "stop") {
       agents.running = m.id ? agents.running.filter(function (r) { return r.id !== m.id; }) : [];
       this.push({ t: "agents", waiting: agents.waiting, running: agents.running, recent: agents.recent.slice(0, 8) });
+    } else if (m.t === "win") {
+      // The X on a window row: the window goes, and the monitor beside the phone follows.
+      var gone = windows.findIndex(function (w) { return w.id === m.id; });
+      if (m.a === "close" && gone >= 0) windows.splice(gone, 1);
+      if (windows.length && !windows.some(function (w) { return w.front; })) windows[windows.length - 1].front = true;
+      this.push({ t: "windows", list: windows });
     } else if (m.t === "focus") {
       windows.forEach(function (w) { w.front = w.id === m.id; });
       this.push({ t: "windows", list: windows });

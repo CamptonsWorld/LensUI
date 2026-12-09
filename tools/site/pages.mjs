@@ -53,7 +53,7 @@ function edgeSvg(edge) {
   return `<svg class="dsp dsp-edge" viewBox="0 0 ${W} ${H}" aria-hidden="true" focusable="false"><rect class="dsp-screen" x="0.5" y="0.5" width="111" height="63" rx="3"/><path class="dsp-arrow" d="${arrow}"/>${dock}</svg>`;
 }
 // The Dock flow's steps: [tab name, panel heading]. One step shows at a time, under the live dock.
-const DK_STEPS = [["Type", "Pick a dock type"], ["Finish", "Choose a finish"], ["Size", "Size and place"], ["Feel", "How it feels"]];
+const DK_STEPS = [["Type", "Pick a dock type"], ["Material", "Choose a material"], ["Size", "Size and place"], ["Feel", "How it feels"]];
 const DK_SIZES = [["s", "Small", "Smaller icons, a slimmer dock."], ["m", "Medium", "The type's own size."], ["l", "Large", "Bigger icons, easy to hit."]];
 const DK_SPACING = [["compact", "Compact", "Icons close together."], ["normal", "Normal", "The usual room between icons."], ["roomy", "Roomy", "More air between icons."]];
 const DK_MAG = [["off", "Off", "A gentle lift on hover, no zoom."], ["subtle", "Subtle", "Icons grow a little under the pointer."], ["classic", "Big", "Icons swell under the pointer, neighbours too."]];
@@ -203,7 +203,7 @@ function homeHtml({ visionHref, apps = {}, catalog = [], packs = [], stars = nul
 <link rel="stylesheet" href="media/dock-finishes.css">
 <section id="f-dock" class="sec xsec feature dockw-sec" aria-labelledby="f-dock-h">
   <div class="inner">
-    <div class="head center"><p class="kicker kicker-lg"><span class="k-ic k-mark k-dock">${DOCK_MARK}</span>The Magic Dock</p><h2 id="f-dock-h">Make the dock yours.</h2><p>Pick a type, then a finish, a size and how it feels. This is the real Lens dock, live.</p></div>
+    <div class="head center"><p class="kicker kicker-lg"><span class="k-ic k-mark k-dock">${DOCK_MARK}</span>The Magic Dock</p><h2 id="f-dock-h">Make the dock yours.</h2><p>Pick a type, then a material, a size and how it feels. This is the real Lens dock, live.</p></div>
     <div class="dk" id="dockw">
       <div class="dk-stage"><div id="dock-desk" class="desk-host"></div></div>
       <div class="dk-flow">
@@ -216,7 +216,7 @@ function homeHtml({ visionHref, apps = {}, catalog = [], packs = [], stars = nul
           </div>
           <div class="dk-p" role="tabpanel" id="dk-p-1" aria-labelledby="dk-t-1" data-step="1" hidden>
             <div class="dk-ph"><h3>${esc(DK_STEPS[1][1])}</h3><p class="dw-hint" id="dw-fin-hint" aria-hidden="true">${dockFinishes.finishes.length} materials, on any type</p></div>
-            <div class="dw-tabs" id="dw-fin-tabs" role="tablist" aria-label="Finish families">${dockFinishes.families.map((fam, i) => `<button type="button" role="tab" class="dw-tab" id="dw-tab-${fam.id}" aria-controls="dw-fam-${fam.id}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}" data-fam="${fam.id}">${esc(fam.label)}<span class="dw-tab-dot" aria-hidden="true"></span></button>`).join("")}</div>
+            <div class="dw-tabs" id="dw-fin-tabs" role="tablist" aria-label="Material families">${dockFinishes.families.map((fam, i) => `<button type="button" role="tab" class="dw-tab" id="dw-tab-${fam.id}" aria-controls="dw-fam-${fam.id}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}" data-fam="${fam.id}">${esc(fam.label)}<span class="dw-tab-dot" aria-hidden="true"></span></button>`).join("")}</div>
             <div class="dw-fins" id="dw-fins">${dockFinishes.families.map((fam, i) => `<div class="dw-tiles" role="radiogroup" id="dw-fam-${fam.id}" aria-labelledby="dw-tab-${fam.id}" data-fam="${fam.id}"${i === 0 ? "" : " hidden"}>${dockFinishes.finishes.filter((f) => f.family === fam.id).map((f) => `<button type="button" role="radio" class="dw-tile" data-finish="${f.id}" data-label="${esc(f.label)}" data-line="${esc(f.description)}" aria-checked="${f.id === "matte"}" tabindex="${f.id === "matte" ? 0 : -1}">${finChip(f.id === "classic" ? "df-classic" : `df-on df-${f.id}${f.ink && f.ink !== "theme" ? ` df-ink-${f.ink}` : ""}`)}<span class="dw-tile-l">${esc(f.label)}</span></button>`).join("")}</div>`).join("")}</div>
             ${seg("dw-rims", "Rim", dockFinishes.edges.map((e) => [e.id, e.id === "none" ? "None" : e.label, e.id === "none" ? "No extra rim." : e.description]), "none", "rim")}
           </div>
@@ -228,8 +228,8 @@ function homeHtml({ visionHref, apps = {}, catalog = [], packs = [], stars = nul
           </div>
           <div class="dk-p" role="tabpanel" id="dk-p-3" aria-labelledby="dk-t-3" data-step="3" hidden>
             <div class="dk-ph"><h3>${esc(DK_STEPS[3][1])}</h3><p class="dw-hint">Every change shows on the dock above.</p></div>
-            ${seg("dw-mag", "Magnify", DK_MAG, "subtle")}
-            ${seg("dw-launch", "On click", DK_LAUNCH, "bounce")}
+            ${seg("dw-mag", "Magnify", DK_MAG, "off")}
+            ${seg("dw-launch", "On click", DK_LAUNCH, "lift")}
             ${seg("dw-run", "Running", DK_MARKS, "line")}
             <div class="dk-row"><p class="dk-rl" id="dw-acc-l">Accent</p><div class="dw-acc" id="dw-acc" role="radiogroup" aria-labelledby="dw-acc-l">${PICK_ACCENTS.map(([h, n], i) => radio(i, CHECK_SVG, h ? "" : "auto", ` data-acc="${h}" data-name="${esc(n)}" aria-label="${esc(n)}" style="--c:${h || "#fafafa"};--on:${inkOn(h || "#fafafa")}"`)).join("")}</div></div>
           </div>

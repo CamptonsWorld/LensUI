@@ -41,7 +41,7 @@ pub fn last_world(label: &str) -> Option<PetWorldFacts> {
 
 /// Brings the pet windows in line with the settings. Safe from any thread, any number of times.
 pub fn sync(app: &AppHandle) {
-    if super::wanted(&super::current(app)) {
+    if super::available() && super::wanted(&super::current(app)) {
         ensure_running(app.clone());
     }
     // Put away: the loop sees it within one pass and closes the windows.
@@ -59,7 +59,7 @@ fn ensure_running(app: AppHandle) {
             std::thread::sleep(Duration::from_millis(200));
         }
         std::thread::sleep(READY_SETTLE);
-        if super::wanted(&super::current(&app)) {
+        if super::available() && super::wanted(&super::current(&app)) {
             eprintln!("[Lens UI] pets: starting");
             run(&app);
         }

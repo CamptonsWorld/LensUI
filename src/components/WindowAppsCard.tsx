@@ -79,6 +79,7 @@ export const WindowAppsCard: React.FC<Props> = ({ config, onUpdateConfig }) => {
           <div className="cc-desc">
             Choose which apps get Lens's window buttons. Games with anti-cheat, fullscreen apps and Windows' own shell are always left
             alone; that can't be switched off.
+            {wc.style === "caption" && " Your look uses Windows-style buttons, so other apps keep the buttons Windows gives them. These choices apply when you pick another button style."}
           </div>
         </div>
         <button data-weight="medium" type="button" className="cc-btn-ghost" onClick={refresh}>

@@ -10,6 +10,7 @@ import type { LensConfig } from "../../../types/lens";
 import { DEFAULT_MOOD, HERO_PRESET_ID, PRESETS, ThumbnailService, inspire, presetById, type BackdropState } from "../engine";
 import { loadCurrent, saveCurrent } from "../store";
 import { makeTheme, restoreWallpaper, setLiveWallpaper } from "../apply";
+import { setPendingStudioView } from "../../../wallpapers/open";
 import { LiveCanvas } from "./LiveCanvas";
 import "./lab.css";
 import { oops } from "../../../ui/oops";
@@ -83,7 +84,7 @@ export const CreatorCard: React.FC<{ config: LensConfig | null; updateConfig: (c
             >
               Make a theme
             </Button>
-            <Button size="sm" variant="ghost" className="bd-b" onClick={() => invoke("toggle_surface", { label: "studio" }).catch(oops("open Lens Studio"))}>
+            <Button size="sm" variant="ghost" className="bd-b" onClick={() => { setPendingStudioView("backdrop"); invoke("open_surface", { label: "studio" }).catch(oops("open Backdrop Lab")); }}>
               <ExternalLink size={13} aria-hidden /> Open Backdrop Lab
             </Button>
           </div>

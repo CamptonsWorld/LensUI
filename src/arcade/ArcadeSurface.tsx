@@ -26,16 +26,14 @@ import {
   type Says,
   type Stars,
   ARCADE_GAMES as GAMES,
+  type ArcadePlayer,
   type GameId,
+  withPhones,
 } from "./games";
 import "./arcade.css";
 import { oops, quiet } from "../ui/oops";
 
-interface Player {
-  id: string;
-  name: string;
-  kind: "phone" | "hand" | "keys";
-}
+type Player = ArcadePlayer;
 
 const HIGH = "lens.arcade.high";
 
@@ -80,17 +78,14 @@ export const ArcadeSurface: React.FC = () => {
     },
     [playerIds],
   );
+  const startRef = useRef(start);
+  startRef.current = start;
 
   // Phones, hand and keyboard.
   useEffect(() => {
     const refresh = () =>
       invoke<{ player: number; name: string }[]>("mobile_players")
-        .then((list) =>
-          setPlayers((cur) => {
-            const keep = cur.filter((p) => p.kind !== "phone");
-            return [...list.map((p) => ({ id: `p${p.player}`, name: p.name, kind: "phone" as const })), ...keep];
-          }),
-        )
+        .then((list) => setPlayers((cur) => withPhones(cur, Array.isArray(list) ? list : [])))
         .catch(quiet);
     refresh();
     const t = window.setInterval(refresh, 3000);
@@ -117,14 +112,16 @@ export const ArcadeSurface: React.FC = () => {
     });
     const un4 = listen<{ game?: string }>("lens://arcade/open", (e) => {
       const g = e.payload.game as GameId;
-      if (GAMES.some((x) => x.id === g)) start(g);
+      if (GAMES.some((x) => x.id === g)) startRef.current(g);
       else setGame(null);
     });
     return () => {
       window.clearInterval(t);
       [un1, un2, un3, un4].forEach((u) => u.then((f) => f()).catch(quiet));
     };
-  }, [start]);
+    // Subscribed once: `start` changes whenever the players do, and re-running this effect asked
+    // for the phones again straight away, which changed the players again (a loop).
+  }, []);
 
   useEffect(() => {
     const keys = new Set<string>();

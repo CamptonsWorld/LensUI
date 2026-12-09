@@ -54,6 +54,7 @@ import { AccountModule } from "../components/AccountModule";
 import { AudioDeviceModule } from "../components/AudioDeviceModule";
 import { BrightnessRows, ConnectionTiles, NightLightPanel, WindowThumbs, useVolumeSender } from "../quicksettings/LiveRows";
 import "./QuickSettingsSurface.css";
+import { oops } from "../ui/oops";
 
 interface QuickState {
   volume: number;
@@ -863,7 +864,7 @@ export const QuickSettingsSurface: React.FC = () => {
                 className="qs-popout-btn"
                 onClick={() => {
                   void hideSurface("quicksettings");
-                  invoke("open_surface", { label: "settings" });
+                  invoke("open_surface", { label: "settings" }).catch(oops("open Settings"));
                 }}
               >
                 <ExternalLink size={14} strokeWidth={2.5} />
@@ -936,7 +937,7 @@ export const QuickSettingsSurface: React.FC = () => {
                 className="qs-expand-btn"
                 onClick={() => {
                   void hideSurface("quicksettings");
-                  invoke("toggle_surface", { label: "widgets" });
+                  invoke("toggle_surface", { label: "widgets" }).catch(oops("open the widget drawer"));
                 }}
               >
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
@@ -951,7 +952,7 @@ export const QuickSettingsSurface: React.FC = () => {
                 className="qs-popout-btn"
                 onClick={() => {
                   void hideSurface("quicksettings");
-                  invoke("open_surface", { label: "settings" });
+                  invoke("open_surface", { label: "settings" }).catch(oops("open Settings"));
                 }}
               >
                 <SlidersHorizontal size={14} strokeWidth={2.5} />

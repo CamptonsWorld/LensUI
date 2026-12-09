@@ -39,14 +39,20 @@
 }
 .lb-newtab .lb-wordmark-rest { font-weight: 700; color: color-mix(in srgb, var(--lens-fg-strong, var(--lens-fg)) 58%, var(--lens-bg-base, #09090b)); }
 
-/* The centre search: inlaid, the same recipe as the top address bar (.lb-addr) and DESIGN.md §4.2's
-   recessed inputs, a size up. The edge is soft: a hairline, a darker inner ring and a faint lip
-   below, never one pencil-thin line. Semi-clear so a backdrop shows through as a well. */
+/* The centre search: sunk into the page, like the site's hero search and DESIGN.md §4.2's recessed inputs,
+   a size up (2026-12-09, ORION: "have this bar be the sunked in effect"). No bright outline: a dark rim
+   where the surface drops away, a deep shade along the top inside, a faint light on the lower inner wall
+   and a lip of light below the edge, so it reads as a well pressed into the page. Semi-clear so a
+   backdrop shows through. Focus deepens it and adds a soft accent halo instead of a pencil line. */
 .lb-newtab-search {
-  --_well: rgb(0 0 0 / calc(0.42 * var(--nt-k) + 0.04));
-  --_well-edge: rgb(var(--nt-ink) / 0.14);
-  --_well-shade: inset 0 2px 5px rgb(0 0 0 / calc(0.5 * var(--nt-k) + 0.04)), inset 0 0 0 1px rgb(0 0 0 / calc(0.32 * var(--nt-k)));
-  --_well-lip: 0 1px 0 rgb(var(--nt-ink) / 0.06);
+  --_well: rgb(0 0 0 / calc(0.46 * var(--nt-k) + 0.06));
+  --_well-edge: rgb(0 0 0 / calc(0.42 * var(--nt-k) + 0.06));
+  --_well-shade:
+    inset 0 3px 7px rgb(0 0 0 / calc(0.55 * var(--nt-k) + 0.05)),
+    inset 0 1px 2px rgb(0 0 0 / calc(0.45 * var(--nt-k) + 0.04)),
+    inset 0 -1px 0 rgb(var(--nt-ink) / 0.05);
+  --_well-lip: 0 1px 0 rgb(var(--nt-ink) / 0.09), 0 -1px 0 rgb(0 0 0 / calc(0.18 * var(--nt-k)));
+  --_well-ring: 0 0 0 0 transparent;
   box-sizing: border-box;
   display: flex;
   align-items: center;
@@ -58,18 +64,25 @@
   border-radius: 16px;
   border: 1px solid var(--_well-edge);
   background: var(--_well);
-  box-shadow: var(--_well-shade), var(--_well-lip);
-  transition: border-color var(--lens-dur-fast, 120ms) var(--lens-ease-out, ease-out);
+  box-shadow: var(--_well-shade), var(--_well-lip), var(--_well-ring);
+  transition: box-shadow var(--lens-dur-fast, 120ms) var(--lens-ease-out, ease-out), background-color var(--lens-dur-fast, 120ms) var(--lens-ease-out, ease-out);
 }
 :root[data-scheme="light"] .lb-root:not([data-lb-scheme="dark"]) .lb-newtab-search,
 .lb-root[data-lb-scheme="light"] .lb-newtab-search {
-  --_well: color-mix(in srgb, var(--lens-bg-base, #fafafa), rgb(0 0 0) 5%);
-  --_well-edge: rgb(0 0 0 / 0.13);
-  --_well-shade: inset 0 2px 4px rgb(0 0 0 / 0.1), inset 0 0 0 1px rgb(0 0 0 / 0.03);
-  --_well-lip: 0 1px 0 rgb(255 255 255 / 0.85);
+  --_well: color-mix(in srgb, var(--lens-bg-base, #fafafa), rgb(0 0 0) 7%);
+  --_well-edge: rgb(0 0 0 / 0.16);
+  --_well-shade: inset 0 3px 6px rgb(0 0 0 / 0.13), inset 0 1px 2px rgb(0 0 0 / 0.1), inset 0 -1px 0 rgb(255 255 255 / 0.5);
+  --_well-lip: 0 1px 0 rgb(255 255 255 / 0.9), 0 -1px 0 rgb(0 0 0 / 0.04);
 }
-.lb-newtab-search:hover { border-color: rgb(var(--nt-ink) / 0.2); }
-.lb-newtab-search:focus-within { border-color: var(--lens-accent-ui); }
+.lb-newtab-search:hover { --_well: rgb(0 0 0 / calc(0.5 * var(--nt-k) + 0.07)); }
+.lb-newtab-search:focus-within {
+  --_well: rgb(0 0 0 / calc(0.54 * var(--nt-k) + 0.08));
+  --_well-ring: 0 0 0 3px color-mix(in srgb, var(--lens-accent-ui) 26%, transparent);
+}
+:root[data-scheme="light"] .lb-root:not([data-lb-scheme="dark"]) .lb-newtab-search:hover,
+:root[data-scheme="light"] .lb-root:not([data-lb-scheme="dark"]) .lb-newtab-search:focus-within,
+.lb-root[data-lb-scheme="light"] .lb-newtab-search:hover,
+.lb-root[data-lb-scheme="light"] .lb-newtab-search:focus-within { --_well: color-mix(in srgb, var(--lens-bg-base, #fafafa), rgb(0 0 0) 9%); }
 .lb-newtab-search-icon { flex: none; color: var(--lens-fg-muted); stroke-width: 2.25; }
 .lb-newtab-search input {
   all: unset;

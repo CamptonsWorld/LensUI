@@ -2,7 +2,7 @@
 // agents, your pet and your messengers in one list. Narrow windows show one pane at a time.
 // Plan: docs/plans/lens-chat.md.
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Copy, Info, Plus, CirclePlus, Reply, Search, SendHorizontal, Smile, Sticker, Mic, X, ImageIcon, Video as VideoIcon, AudioLines } from "lucide-react";
+import { ArrowLeft, Copy, Info, Palette, Plus, CirclePlus, Reply, Search, SendHorizontal, Smile, Sticker, Mic, X, ImageIcon, Video as VideoIcon, AudioLines } from "lucide-react";
 import { LensOrb } from "../presence/LensOrb";
 import { STARTER_PETS } from "../pets/art/starters";
 import { Avatar, presenceLabel } from "./Avatar";
@@ -27,8 +27,10 @@ import {
   type Message,
 } from "./model";
 import "./chat.css";
+import { ChatLookPanel, lookAttrs, lookStyle } from "./themes/ChatLookPanel";
+import { lookFor, type ChatLooks } from "./themes/chatThemes";
 
-export type ChatPop = "emoji" | "stickers" | "rec" | "magic" | "info" | "menu" | "about" | null;
+export type ChatPop = "emoji" | "stickers" | "rec" | "magic" | "info" | "menu" | "about" | "look" | null;
 export type AskFn = (chat: Chat, ask: string, onText: (t: string) => void) => Promise<string>;
 
 export interface LensChatProps {
@@ -36,16 +38,19 @@ export interface LensChatProps {
   onChats: (next: Chat[]) => void;
   now?: number;
   /** Starting state (the parity gallery uses it to show each pop-out). */
-  initial?: { open?: string | null; pop?: ChatPop; target?: string; recSeconds?: number; draft?: string; replyTo?: string; thread?: string };
+  initial?: { open?: string | null; pop?: ChatPop; target?: string; recSeconds?: number; draft?: string; replyTo?: string; thread?: string; lookMore?: boolean };
   ask?: AskFn;
   /** "split" shows both panes; "single" shows one at a time (narrow windows). Auto by width when left out. */
   layout?: "split" | "single";
   onNewChat?: () => void;
   /** Lens Messages rows (kind "bridge") open in their own pane: badge-only apps and Matrix. */
   renderBridge?: (chat: Chat, back: () => void) => React.ReactNode;
+  /** Chat looks (themes/chatThemes.ts). Left out, chats wear the window's theme and there is no Look button. */
+  looks?: ChatLooks;
+  onLooks?: (next: ChatLooks) => void;
 }
 
-export const LensChat: React.FC<LensChatProps> = ({ chats, onChats, now: nowProp, initial, ask = askAgent, layout, onNewChat, renderBridge }) => {
+export const LensChat: React.FC<LensChatProps> = ({ chats, onChats, now: nowProp, initial, ask = askAgent, layout, onNewChat, renderBridge, looks, onLooks }) => {
   const now = nowProp ?? Date.now();
   const [openId, setOpenId] = useState<string | null>(initial?.open ?? null);
   const [q, setQ] = useState("");
@@ -113,6 +118,8 @@ export const LensChat: React.FC<LensChatProps> = ({ chats, onChats, now: nowProp
             ask={ask}
             onBack={() => setOpenId(null)}
             onChange={(fn) => update(open.id, fn)}
+            looks={looks}
+            onLooks={onLooks}
           />
         ) : (
           <section className="lc-convo lc-convo-empty">
@@ -175,7 +182,9 @@ const Conversation: React.FC<{
   ask: AskFn;
   onBack: () => void;
   onChange: (fn: (c: Chat) => Chat) => void;
-}> = ({ chat, now, single, initial, ask, onBack, onChange }) => {
+  looks?: ChatLooks;
+  onLooks?: (next: ChatLooks) => void;
+}> = ({ chat, now, single, initial, ask, onBack, onChange, looks, onLooks }) => {
   const [pop, setPop] = useState<ChatPop>(initial?.pop ?? null);
   const [target, setTarget] = useState<string | null>(initial?.target ?? null);
   const [draft, setDraft] = useState(initial?.draft ?? "");
@@ -267,8 +276,11 @@ const Conversation: React.FC<{
   const thread = threadOf ? byId.get(threadOf) : undefined;
   const presence = c.presence ? presenceLabel(c.presence) : group ? `${(chat.members?.length ?? 0) + 1} people` : "";
 
+  const look = looks ? lookFor(looks, chat.id) : null;
+
   return (
-    <section className="lc-convo" aria-label={`Chat with ${c.name}`}>
+    <>
+    <section className={look ? "lc-convo lc-look" : "lc-convo"} {...(look ? lookAttrs(look) : {})} style={look ? lookStyle(look) : undefined} aria-label={`Chat with ${c.name}`}>
       <header className="lc-head">
         {single || thread ? (
           <button type="button" className="lc-icon" onClick={() => (thread ? setThreadOf(null) : onBack())} aria-label={thread ? "Back to the chat" : "Back to chats"}>
@@ -281,6 +293,11 @@ const Conversation: React.FC<{
           <span>{busy ?? (thread ? c.name : presence)}</span>
         </div>
         <div className="lc-head-tools">
+          {looks && onLooks ? (
+            <button type="button" className={`lc-icon${pop === "look" ? " on" : ""}`} onClick={() => setPop(pop === "look" ? null : "look")} aria-label="Chat look" data-tip="Chat look">
+              <Palette size={18} strokeWidth={1.9} />
+            </button>
+          ) : null}
           <button type="button" className={`lc-icon${pop === "about" ? " on" : ""}`} onClick={() => setPop(pop === "about" ? null : "about")} aria-label={`About ${c.name}`} data-tip={`About ${c.name}`}>
             <Info size={18} strokeWidth={1.9} />
           </button>
@@ -411,6 +428,9 @@ const Conversation: React.FC<{
       {pop === "info" && tm ? <MessageInfo m={tm} onClose={close} /> : null}
       {pop === "about" ? <AboutSheet chat={chat} onClose={close} onChange={(contact) => onChange((x) => ({ ...x, contact }))} /> : null}
     </section>
+    {/* Outside the section, so the page keeps the window's own theme while the chat wears the look. */}
+    {pop === "look" && looks && onLooks ? <ChatLookPanel looks={looks} onLooks={onLooks} chatId={chat.id} chatName={c.name} onClose={close} initial={initial?.lookMore ? { more: true } : undefined} /> : null}
+    </>
   );
 };
 

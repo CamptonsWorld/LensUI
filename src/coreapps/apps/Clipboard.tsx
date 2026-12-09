@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { useCoreAppEmbed } from "../shell/embed";
 import type { ClipStatus, ClipView, LensConfig, PasteAs } from "../../types/generated";
 import { AppShell, isKey } from "../shell/AppShell";
 import { Button, Card, Empty, ErrorNote, Hero, Pill, Search, Skeleton, Tabs, Toast, cx } from "../shell/ui";
@@ -54,8 +55,11 @@ export const Clipboard: React.FC<{ config: LensConfig | null; updateConfig: (c: 
     p
       .then(() => setToast({ text: ok, tone: "ok" }))
       .catch((e) => setToast({ text: friendlyError(String(e)), tone: "bad" }));
+  const embed = useCoreAppEmbed();
   const paste = (c: ClipView) => {
-    // Hide first so the paste lands in the window you were using.
+    // Hide first so the paste lands in the window you were using. In a Lens Browser tab the window
+    // is the browser's: it stays, and the paste lands where its focus was.
+    if (embed) return void invoke("clip_paste", { id: c.id, mode }).catch((e) => setToast({ text: friendlyError(String(e)), tone: "bad" }));
     getCurrentWindow()
       .hide()
       // If the window can't hide, the paste still goes ahead (and reports its own failure).

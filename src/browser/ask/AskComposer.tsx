@@ -10,6 +10,7 @@ import { makeSkill, skillRows, type Skill } from "./skills";
 import type { LensNote } from "./notes";
 import type { Queued } from "./converse";
 import "./ask.css";
+import { ICON } from "../chatIcons";
 
 type Picker = { kind: "at"; start: number; query: string } | { kind: "slash"; query: string };
 type SlashRow = { kind: "skill"; skill: Skill } | { kind: "new" } | { kind: "notes" };
@@ -17,7 +18,8 @@ type SlashRow = { kind: "skill"; skill: Skill } | { kind: "new" } | { kind: "not
 export interface ComposerSend {
   text: string;
   refs: MentionRef[];
-  /** The open page goes with the ask (its chip wasn't removed). */
+  /** The open page goes with the ask: you added it (a starter like "Summarise this page"). A new
+   *  ask starts with nothing attached (2026-12-08); @ adds the page or any tab in one click. */
   page: boolean;
 }
 
@@ -42,6 +44,8 @@ export function AskComposer(p: {
   onAttached?(files: { name: string; text: string }[]): void;
   /** A file picked from the Files list to go with the next ask (`seq` changes each pick). */
   attach?: { seq: number; name: string; text: string } | null;
+  /** Words put in the chat box from a message's options (Edit, Ask about this); `seq` changes each time. */
+  fill?: { seq: number; text: string } | null;
   /** Lens's chat box (the chat tab): chips, words and keys in one panel. */
   boxed?: boolean;
   /** Drawn with the keys, before Send (the chat tab's "This task can"). */
@@ -49,7 +53,8 @@ export function AskComposer(p: {
 }) {
   const [input, setInput] = useState("");
   const [refs, setRefs] = useState<MentionRef[]>([]);
-  const [page, setPage] = useState(true);
+  // Nothing goes with an ask until you add it (2026-12-08, Campton: "don't start a chat with tab context").
+  const [page, setPage] = useState(false);
   const [picker, setPicker] = useState<Picker | null>(null);
   const [index, setIndex] = useState(0);
   const [sheet, setSheet] = useState<null | "notes" | { was?: string; name: string; prompt: string }>(null);
@@ -90,6 +95,19 @@ export function AskComposer(p: {
     focus();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.attach]);
+
+  const lastFill = useRef(0);
+  useEffect(() => {
+    const f = p.fill;
+    if (!f || f.seq === lastFill.current) return;
+    lastFill.current = f.seq;
+    setInput(f.text);
+    setPicker(null);
+    focus();
+    // The caret goes to the end, ready to keep typing.
+    window.setTimeout(() => inputRef.current?.setSelectionRange(f.text.length, f.text.length), 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.fill]);
 
   const active = p.activeTab && /^https?:/i.test(p.activeTab.url) ? p.activeTab : null;
   const pageOn = page && !!active && !refs.some((r) => r.kind === "tab" && r.id === active.id);
@@ -157,7 +175,7 @@ export function AskComposer(p: {
     setInput("");
     if (!p.steering) {
       setRefs([]);
-      setPage(true);
+      setPage(false);
     }
     setPicker(null);
   };
@@ -208,15 +226,15 @@ export function AskComposer(p: {
             <span className="lb-ask-chip">
               <TabMark tab={active} />
               <span className="lb-ask-chip-name">{tabLabel(active)}</span>
-              <button data-weight="light" aria-label="Leave this page out" onClick={() => setPage(false)}><X size={11} /></button>
+              <button type="button" data-weight="light" aria-label="Leave this page out" onClick={() => setPage(false)}><X size={ICON.xs} /></button>
             </span>
           ) : null}
           {refs.map((r) => (
             <span key={r.kind === "tab" ? r.id : r.kind === "file" ? `f:${r.name}` : "history"} className={`lb-ask-chip${r.kind === "tab" && r.asleep ? " is-asleep" : ""}`}>
-              {r.kind === "tab" ? <span className="lb-ask-mark sm"><Globe size={11} /></span> : r.kind === "file" ? <FileText size={12} /> : <HistoryIcon size={12} />}
+              {r.kind === "tab" ? <span className="lb-ask-mark sm"><Globe size={ICON.xs} /></span> : r.kind === "file" ? <FileText size={ICON.xs} /> : <HistoryIcon size={ICON.xs} />}
               <span className="lb-ask-chip-name">{refName(r)}</span>
               {r.kind === "tab" && r.asleep ? <span className="lb-dim">Asleep</span> : null}
-              <button data-weight="light" aria-label={`Leave ${refName(r)} out`} onClick={() => setRefs((x) => x.filter((y) => y !== r))}><X size={11} /></button>
+              <button type="button" data-weight="light" aria-label={`Leave ${refName(r)} out`} onClick={() => setRefs((x) => x.filter((y) => y !== r))}><X size={ICON.xs} /></button>
             </span>
           ))}
         </div>
@@ -229,8 +247,8 @@ export function AskComposer(p: {
           {p.queue.map((q) => (
             <li key={q.id}>
               <span className="lb-ask-queue-text">{q.text}</span>
-              <button data-weight="light" className="lb-chip" onClick={() => p.onSendNow(q.id)}><Send size={12} /> Send now</button>
-              <button data-weight="light" className="lb-icon-btn sm" aria-label="Don't send" onClick={() => p.onUnqueue(q.id)}><X size={12} /></button>
+              <button data-weight="light" className="lb-chip" onClick={() => p.onSendNow(q.id)}><Send size={ICON.xs} /> Send now</button>
+              <button data-weight="light" className="lb-icon-btn sm" aria-label="Don't send" onClick={() => p.onUnqueue(q.id)}><X size={ICON.xs} /></button>
             </li>
           ))}
         </ul>
@@ -240,7 +258,7 @@ export function AskComposer(p: {
         <div className="lb-ask-sheet" role="dialog" aria-label="Notes for Lens">
           <div className="lb-ask-sheet-head">
             <b>Notes for Lens</b>
-            <button data-weight="light" className="lb-icon-btn sm" aria-label="Close Notes for Lens" onClick={() => setSheet(null)}><X size={14} /></button>
+            <button data-weight="light" className="lb-icon-btn sm" aria-label="Close Notes for Lens" onClick={() => setSheet(null)}><X size={ICON.sm} /></button>
           </div>
           <p className="lb-dim">Lens keeps these in mind in every chat here. They stay on this PC and go only to the AI you picked.</p>
           {p.notes.length ? (
@@ -248,7 +266,7 @@ export function AskComposer(p: {
               {p.notes.map((n) => (
                 <li key={n.id}>
                   <span>{n.text}</span>
-                  <button data-weight="light" className="lb-icon-btn sm" aria-label={`Delete “${n.text}”`} onClick={() => { p.onRemoveNote(n.id); setDeleted(n); }}><Trash2 size={12} /></button>
+                  <button data-weight="light" className="lb-icon-btn sm" aria-label={`Delete “${n.text}”`} onClick={() => { p.onRemoveNote(n.id); setDeleted(n); }}><Trash2 size={ICON.xs} /></button>
                 </li>
               ))}
             </ul>
@@ -279,7 +297,7 @@ export function AskComposer(p: {
         <div className="lb-ask-sheet" role="dialog" aria-label={editing.was ? "Edit skill" : "New skill"}>
           <div className="lb-ask-sheet-head">
             <b>{editing.was ? "Edit skill" : "New skill"}</b>
-            <button data-weight="light" className="lb-icon-btn sm" aria-label="Close skill" onClick={() => setSheet(null)}><X size={14} /></button>
+            <button data-weight="light" className="lb-icon-btn sm" aria-label="Close skill" onClick={() => setSheet(null)}><X size={ICON.sm} /></button>
           </div>
           <label className="lb-ask-field">
             <span>Name</span>
@@ -292,7 +310,7 @@ export function AskComposer(p: {
           <div className="lb-ask-row">
             <span className="lb-dim lb-mono">{draftSkill ? `/${draftSkill.slash}` : ""}</span>
             {editing.was ? (
-              <button data-weight="light" className="lb-chip" onClick={() => { p.onRemoveSkill(editing.was!); setSheet(null); }}><Trash2 size={12} /> Delete</button>
+              <button data-weight="light" className="lb-chip" onClick={() => { p.onRemoveSkill(editing.was!); setSheet(null); }}><Trash2 size={ICON.xs} /> Delete</button>
             ) : null}
             <button data-weight="heavy" className="lb-chip" disabled={!draftSkill} onClick={() => { if (draftSkill) { p.onSaveSkill(draftSkill, editing.was); setSheet(null); setInput(`/${draftSkill.slash} `); focus(); } }}>Save</button>
           </div>
@@ -312,7 +330,7 @@ export function AskComposer(p: {
                     </>
                   ) : (
                     <>
-                      <span className="lb-ask-mark"><HistoryIcon size={13} /></span>
+                      <span className="lb-ask-mark"><HistoryIcon size={ICON.sm} /></span>
                       <span className="lb-ask-list-name">History</span>
                       <span className="lb-dim lb-ask-list-sub">Pages you've visited</span>
                     </>
@@ -323,7 +341,7 @@ export function AskComposer(p: {
                 <li key={r.kind === "skill" ? r.skill.slash : r.kind} role="option" data-weight="light" aria-selected={i === index} className={i === index ? "is-on" : ""} onMouseDown={(e) => { e.preventDefault(); pick(i); }} onMouseEnter={() => setIndex(i)}>
                   {r.kind === "skill" ? (
                     <>
-                      <span className="lb-ask-mark"><BookText size={13} /></span>
+                      <span className="lb-ask-mark"><BookText size={ICON.sm} /></span>
                       <span className="lb-ask-list-name">{r.skill.name}</span>
                       <span className="lb-dim lb-ask-list-sub">{r.skill.sub}</span>
                       {!r.skill.builtIn ? (
@@ -333,19 +351,19 @@ export function AskComposer(p: {
                           aria-label={`Edit ${r.skill.name}`}
                           onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setPicker(null); setInput(""); setSheet({ was: r.skill.slash, name: r.skill.name, prompt: r.skill.prompt }); }}
                         >
-                          <Pencil size={12} />
+                          <Pencil size={ICON.xs} />
                         </button>
                       ) : null}
                     </>
                   ) : r.kind === "new" ? (
                     <>
-                      <span className="lb-ask-mark"><Plus size={13} /></span>
+                      <span className="lb-ask-mark"><Plus size={ICON.sm} /></span>
                       <span className="lb-ask-list-name">New skill</span>
                       <span className="lb-dim lb-ask-list-sub">Save an ask you use often</span>
                     </>
                   ) : (
                     <>
-                      <span className="lb-ask-mark"><NotebookPen size={13} /></span>
+                      <span className="lb-ask-mark"><NotebookPen size={ICON.sm} /></span>
                       <span className="lb-ask-list-name">Notes for Lens</span>
                       <span className="lb-dim lb-ask-list-sub">{p.notes.length ? `${p.notes.length} note${p.notes.length === 1 ? "" : "s"}` : "Things Lens keeps in mind"}</span>
                     </>
@@ -366,11 +384,11 @@ export function AskComposer(p: {
           else send();
         }}
       >
-        <button data-weight="medium" type="button" className="lb-icon-btn" aria-label="Add tabs or history" onClick={openAt}><AtSign size={16} /></button>
-        <button data-weight="medium" type="button" className="lb-icon-btn" aria-label="Attach a text or code file" onClick={() => fileRef.current?.click()}><Paperclip size={16} /></button>
+        <button data-weight="medium" type="button" className="lb-icon-btn" aria-label="Add tabs or history" onClick={openAt}><AtSign size={ICON.md} /></button>
+        <button data-weight="medium" type="button" className="lb-icon-btn" aria-label="Attach a text or code file" onClick={() => fileRef.current?.click()}><Paperclip size={ICON.md} /></button>
         <input ref={fileRef} type="file" multiple hidden className="lb-ask-file" accept={FILE_ACCEPT} onChange={(e) => { void attach(e.target.files); e.target.value = ""; }} />
         {p.boxed ? chipsEl : null}
-        <button data-weight="medium" type="button" className="lb-icon-btn" aria-label="Skills" onClick={() => { setInput("/"); setPicker({ kind: "slash", query: "" }); focus(); }}><BookText size={16} /></button>
+        <button data-weight="medium" type="button" className="lb-icon-btn" aria-label="Skills" onClick={() => { setInput("/"); setPicker({ kind: "slash", query: "" }); focus(); }}><BookText size={ICON.md} /></button>
         {p.extra}
         <input
           ref={inputRef}
@@ -387,9 +405,9 @@ export function AskComposer(p: {
           aria-expanded={!!picker && rows.length > 0}
         />
         {p.running && !input.trim() ? (
-          <button data-weight="heavy" type="button" className="lb-send" aria-label="Stop" onClick={p.onStop}><Square size={12} /></button>
+          <button data-weight="heavy" type="button" className="lb-send" aria-label="Stop" onClick={p.onStop}><Square size={ICON.xs} /></button>
         ) : (
-          <button data-weight="heavy" type="submit" className="lb-send" aria-label={p.steering ? "Send a change" : p.running ? "Queue" : "Send"} disabled={!input.trim()}><ArrowUp size={16} /></button>
+          <button data-weight="heavy" type="submit" className="lb-send" aria-label={p.steering ? "Send a change" : p.running ? "Queue" : "Send"} disabled={!input.trim()}><ArrowUp size={ICON.md} /></button>
         )}
       </form>
     </div>
@@ -400,7 +418,7 @@ export function AskComposer(p: {
 function TabMark({ tab }: { tab: Tab }) {
   const [broken, setBroken] = useState(false);
   if (tab.favicon && !broken) return <img className="lb-ask-mark sm" src={tab.favicon} alt="" onError={() => setBroken(true)} />;
-  return <span className="lb-ask-mark sm"><Globe size={11} /></span>;
+  return <span className="lb-ask-mark sm"><Globe size={ICON.xs} /></span>;
 }
 
 

@@ -1,21 +1,25 @@
 # Lens roadmap
 
-_Last updated: 2026-11-30_
+_Last updated: 2026-12-08_
 
 Lens is a desktop for Windows 10 and 11 that runs on top of Explorer: it draws its own Dock, Top
 Bar, Launcher, Settings and pop-ups, and leaves Windows' own sign-in and shell alone.
 
-## Now: 0.6 "easy to install, easy to control"
+## Now: 0.7 "first strangers"
 
-The plan, with what each item means and how it is checked, is in
-[docs/plans/roadmap-0.6.md](./plans/roadmap-0.6.md), with a plan per feature beside it. What has
-landed so far is in the Unreleased section of [CHANGELOG.md](../CHANGELOG.md).
+The first release meant for people who didn't build it: a small group of outside testers. It
+carries everything planned for 0.6 (0.6 was never released on its own) plus the Lens Browser hub,
+Lens Chat, Lens Pets and the performance work. New installs update from releases only. The
+installers are not code-signed yet, so Windows asks you to choose **More info › Run anyway**.
+The plan is [docs/plans/release-0.7.md](./plans/release-0.7.md); what landed is in
+[CHANGELOG.md](../CHANGELOG.md).
 
-## Next: 0.7 "first strangers"
+## Next: 0.8 feature freeze, 0.9 release candidate, 1.0
 
-The first release meant for people who didn't build it: Microsoft Store and Scoop listings, an
-opt-in problem report from the Tester Hub, a pass on ten real PCs, Authenticode-signed installers
-(moved from 0.6), and one headline feature (see the end of the 0.6 plan).
+- **0.8:** features freeze; Authenticode-signed installers; the testers' top bugs closed; a pass
+  on more real PCs (Windows 10 22H2, laptops at 125 to 150 percent scaling).
+- **0.9:** release candidate, fixes only.
+- **1.0:** public launch, with a winget listing.
 
 ## Longer term
 

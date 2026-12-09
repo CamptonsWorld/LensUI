@@ -4,14 +4,15 @@
 
 ## Setting up
 
-Settings › Voice shows **Turn on voice** until a speech engine is set (turning the switch on opens it too). It:
+Settings › Voice shows **Set up voice** until a speech engine is set (turning the switch on opens it too), and **Run setup again** after. It opens the full-screen voice setup (`src/setup/feature/VoiceFlow.tsx`, docs/SETUP.md "Feature setups"): Voice, Speech engine, Microphone, How to start, Try it, What to say, Done. It:
 
 1. Looks for whisper.cpp and a ggml model in Lens's own tools folder (`%APPDATA%\LensUI\tools\whisper`) and `whisper-server.exe` on PATH (`voice_setup_find`, `voice/whisper.rs::find_installed`).
 2. If anything is missing, shows what it will download (whisper.cpp 1.7.6 and the base model, about 150 MB, each checked against a pinned SHA-256 in `media/setup.rs`) and downloads only after you press **Download and set up**.
-3. Saves the found paths (`voice_setup_use_found`), runs the microphone level test, asks how you start a command (hold key, or also the wake phrase), and only then turns voice on.
-4. Suggests three commands to try (“open Notepad”, “close Notepad”, “show all windows”), with a typed fallback.
+3. Saves the found paths (`voice_setup_use_found`), runs the microphone level test (and lets you pick the microphone), and asks how you start a command (hold key, or also the wake phrase).
+4. **Try it** turns voice on with those choices and asks for three commands (“open Notepad”, “close Notepad”, “show all windows”); each ticks when Lens hears and does it, and **Run it** runs it typed. **What to say** lists examples from the command catalogue.
+5. **Finish** keeps voice on with the choices. **Skip setup** puts back what was there before.
 
-**I'll choose files myself** closes it and leaves the manual path fields below.
+Skip setup leaves the manual path fields in Settings › Voice for people who want to choose files themselves.
 
 ## How it works
 

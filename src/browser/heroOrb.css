@@ -1,0 +1,43 @@
+/* The live hero orb (HeroOrb.tsx), drawn like the website's hero logo (docs/site/css/site.css .hero-logo,
+   .hero-mark). The size comes from --orb; a class on the orb (.lb-mark-logo, .lb-cp-hero …) may set its own
+   width, and the height follows. */
+.lb-orb {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: var(--orb, 104px);
+  height: auto;
+  aspect-ratio: 1;
+  line-height: 0;
+  container-type: inline-size;
+  user-select: none;
+  -webkit-user-drag: none;
+  transition: transform 0.6s var(--lens-ease-out, cubic-bezier(0.2, 0.8, 0.2, 1));
+}
+/* The site's glow, as a shadow on a round layer behind the glass rather than a filter over the canvas
+   (a filter would re-composite the moving nebula every frame). Sized to the orb, so it reads the same
+   at 64 and 160. */
+.lb-orb::before {
+  content: "";
+  position: absolute;
+  inset: 7%;
+  border-radius: 50%;
+  box-shadow: 0 12.5cqw 28cqw rgb(139 140 255 / 0.35), 0 0 42cqw rgb(255 107 139 / 0.12);
+  pointer-events: none;
+}
+.lb-orb-poster,
+.lb-orb .lb-orb-overlay { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+.lb-orb .lb-orb-nebula { position: absolute; left: 10.9375%; top: 10.9375%; width: 78.125%; height: 78.125%; border-radius: 50%; }
+.lb-orb.is-live .lb-orb-poster { visibility: hidden; }
+.lb-orb.is-running .lb-orb-overlay .tw { animation: lb-orb-twinkle var(--d, 3s) ease-in-out infinite alternate; }
+@keyframes lb-orb-twinkle { from { opacity: var(--o, 0.6); } to { opacity: 0.08; } }
+/* .lb-logo (Browser.css) turns pointer events off for the plain image; the live orb answers the pointer. */
+.lb-orb.lb-logo { pointer-events: auto; }
+.lb-orb:hover { transform: scale(1.03) rotate(-4deg); }
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="full"]) .lb-orb { transition: none; }
+  :root:not([data-motion="full"]) .lb-orb:hover { transform: none; }
+}
+:root[data-motion="reduce"] .lb-orb { transition: none; }
+:root[data-motion="reduce"] .lb-orb:hover { transform: none; }

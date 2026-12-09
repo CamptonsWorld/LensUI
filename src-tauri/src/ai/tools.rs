@@ -165,7 +165,7 @@ pub fn anthropic_tools() -> Vec<Value> {
     REGISTRY
         .iter()
         .map(|t| (t.name, t.description))
-        .chain(crate::control::tools::TOOLS.iter().map(|t| (t.name, t.description)))
+        .chain(crate::control::tools::shown().map(|t| (t.name, t.description)))
         .map(|(name, description)| json!({ "name": name, "description": description, "input_schema": schema(name) }))
         .collect()
 }
@@ -175,7 +175,7 @@ pub fn openai_tools() -> Vec<Value> {
     REGISTRY
         .iter()
         .map(|t| (t.name, t.description))
-        .chain(crate::control::tools::TOOLS.iter().map(|t| (t.name, t.description)))
+        .chain(crate::control::tools::shown().map(|t| (t.name, t.description)))
         .map(|(name, description)| json!({ "type": "function", "function": { "name": name, "description": description, "parameters": schema(name) } }))
         .collect()
 }
@@ -814,7 +814,7 @@ mod tests {
             assert!(!t.description.is_empty());
             assert_ne!(t.risk, Risk::Blocked, "registered tools are runnable");
         }
-        assert_eq!(anthropic_tools().len(), REGISTRY.len() + crate::control::tools::TOOLS.len());
+        assert_eq!(anthropic_tools().len(), REGISTRY.len() + crate::control::tools::shown().count());
         for t in crate::control::tools::TOOLS {
             assert_ne!(risk_of(t.name), Risk::Blocked, "{}", t.name);
             assert_eq!(schema(t.name)["type"], "object");

@@ -138,7 +138,7 @@ export interface FuncConfig {
 
 export interface WindowControlsConfig {
   enabled: boolean;
-  style: "traffic-classic" | "traffic-muted" | "minimal-dots" | "accent-pills" | string;
+  style: "traffic-classic" | "traffic-muted" | "minimal-dots" | "accent-pills" | "caption" | string;
   order: "yellow-green-red" | "green-yellow-red" | "red-yellow-green" | string;
   position: "top-right" | "top-left" | string;
   frameBorderEnabled?: boolean;

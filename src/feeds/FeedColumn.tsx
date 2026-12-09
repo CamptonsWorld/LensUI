@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { BookmarkPlus, Columns3, MessageCircle, PenLine, Repeat2, RefreshCw, Heart, Sparkles, Clock3, Layers, Rss } from "lucide-react";
 import { EmptyState, Skeleton } from "../ui";
+import { sideChannels } from "./channels";
 import { FILTERS, ago, bySourceChips, count, newSince, sourceMeta, statusLine, type FilterId, type ItemDto, type SourceView, type TimelineDto } from "./model";
 
 export function SourceDot({ source, size = 16 }: { source: string; size?: number }) {
@@ -75,6 +76,11 @@ export interface FeedColumnProps {
   onCompose?(): void;
   onDeck?(): void;
   actions?: ItemActions;
+  /** Channels that open side by side in Lens Browser (FeedsSettings.side). */
+  side?: readonly string[];
+  onOpenSide?(url: string): void;
+  /** Opens the Feeds & Messages setup (the empty column's one button). */
+  onSetup?(): void;
   /** Rendered above the list (digest card, composer). */
   children?: React.ReactNode;
 }
@@ -83,7 +89,11 @@ export interface FeedColumnProps {
 export function FeedColumn(p: FeedColumnProps) {
   const now = p.now ?? Date.now();
   const [off, setOff] = useState<Set<string>>(new Set());
-  const chips = useMemo(() => [...new Set(p.sources.filter((s) => s.enabled).map((s) => s.kind))], [p.sources]);
+  // One chip per connected kind, plus one for any source only the posts show (Threads accounts
+  // that arrive through Mastodon).
+  const chips = useMemo(() => [...new Set([...p.sources.filter((s) => s.enabled).map((s) => s.kind), ...(p.timeline?.items ?? []).map((i) => i.source)])], [p.sources, p.timeline]);
+  const side = useMemo(() => sideChannels(p.side), [p.side]);
+  const empty = p.sources.length === 0 && side.length === 0;
   const items = useMemo(() => bySourceChips(p.timeline?.items ?? [], off), [p.timeline, off]);
   const fresh = p.seenTs ? newSince(items, p.seenTs) : 0;
   const status = statusLine(p.timeline);
@@ -114,6 +124,16 @@ export function FeedColumn(p: FeedColumnProps) {
           ))}
         </div>
       ) : null}
+      {side.length ? (
+        <div className="lf-chips lf-side" role="group" aria-label="Side by side in Lens Browser">
+          <span className="lf-side-label">Side by side</span>
+          {side.map((c) => (
+            <button data-weight="light" key={c.id} className="lf-chip" aria-label={`Open ${c.label} in Lens Browser`} onClick={() => c.url && p.onOpenSide?.(c.url)}>
+              <SourceDot source={c.id} size={12} /> {c.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
       <nav className="lf-tabs" role="tablist" aria-label="Filter">
         {FILTERS.map((f) => (
           <button data-weight="light" key={f.id} role="tab" aria-selected={p.filter === f.id} className={p.filter === f.id ? "on" : ""} onClick={() => p.onFilter(f.id)}>
@@ -133,8 +153,9 @@ export function FeedColumn(p: FeedColumnProps) {
             compact
             className="lf-empty"
             icon={<Rss size={15} />}
-            title={p.sources.length ? "You're all caught up" : "No feeds yet"}
-            body={p.sources.length ? "Lens checks again on your refresh schedule." : "Add a feed in Settings › Feeds — paste any site, or connect Bluesky, Mastodon, Reddit or GitHub."}
+            title={p.sources.length ? "You're all caught up" : side.length ? "Your channels open side by side" : "No feeds yet"}
+            body={p.sources.length ? "Lens checks again on your refresh schedule." : side.length ? "Pick one above. Add a site, Bluesky or Mastodon and their posts show here." : "Pick your channels and sign in to each. It takes about 2 minutes."}
+            action={empty && p.onSetup ? { label: "Set up your feed", onClick: p.onSetup } : undefined}
           />
         )}
       </div>
