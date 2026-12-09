@@ -24,7 +24,7 @@ export function isArcadeEntry(e: GuideEntry): boolean {
  *  they read without it. Exact phrases from the docs and lessons; guideHidden tests check each one
  *  still matches, so a reworded doc fails a test instead of leaking the Arcade. */
 export const ARCADE_PHRASES: readonly (readonly [string, string])[] = [
-  [", and play the Arcade.", "."],
+  [", answer your agents, and play the Arcade.", ", and answer your agents."],
   [", Media is a remote for music and slides, and Play is a game controller.", ", and Media is a remote for music and slides."],
   [" and a game controller for the Lens Arcade", ""],
   [" Camera gestures, which work with the Arcade too, are in GESTURES.", " Camera gestures are in GESTURES."],
