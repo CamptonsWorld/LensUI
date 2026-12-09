@@ -96,7 +96,9 @@ export const VoiceFlow: React.FC<{ onClose: () => void; accent?: string }> = ({ 
   useEffect(() => {
     if (page !== "mic") return;
     voiceTestMic(true).catch(oops("start the microphone test"));
-    return () => void voiceTestMic(false).catch(quiet);
+    // Lens stops a test after 8 seconds, so keep it going while this page is open.
+    const again = window.setInterval(() => void voiceTestMic(true).catch(quiet), 6000);
+    return () => { window.clearInterval(again); void voiceTestMic(false).catch(quiet); };
   }, [page]);
 
   const engineSet = !!cfg && cfg.whisper_server_path.trim() !== "" && cfg.whisper_model_path.trim() !== "";
@@ -145,7 +147,8 @@ export const VoiceFlow: React.FC<{ onClose: () => void; accent?: string }> = ({ 
     onClose();
   };
   const finish = () => {
-    void write(voicePatch(draft)).then(onClose);
+    // Voice can only be on once its speech engine is on this PC (Settings holds the same line).
+    void write({ ...voicePatch(draft), enabled: engineSet }).then(onClose);
   };
 
   const keys = prettyKeys(cfg?.ptt_hotkey ?? "RightCtrl");
@@ -292,7 +295,7 @@ export const VoiceFlow: React.FC<{ onClose: () => void; accent?: string }> = ({ 
                 <span className="fsu-try-text">
                   <b>{sayHow(t.say)}</b>
                 </span>
-                <button type="button" data-weight="medium" className="cc-btn-ghost" disabled={!engineSet} onClick={() => voiceRunText(`Lens, ${t.say}`).catch(oops("run that command"))}>
+                <button type="button" data-weight="medium" className="cc-btn-ghost" disabled={!engineSet} aria-label={`Run “${t.say}”`} onClick={() => voiceRunText(`Lens, ${t.say}`).catch(oops("run that command"))}>
                   Run it
                 </button>
                 <span className="fsu-try-state">{tried.has(i) ? "Done" : "Try it"}</span>
@@ -320,7 +323,7 @@ export const VoiceFlow: React.FC<{ onClose: () => void; accent?: string }> = ({ 
         </div>
       )}
 
-      {page === "done" && <DoneSlide title="Voice is ready" sub="Finish saves these. Keys, the wake phrase and every command are in Settings › Voice." rows={voiceSummary(draft, keys, wake, micName)} />}
+      {page === "done" && <DoneSlide title={engineSet ? "Voice is ready" : "Voice needs its speech engine"} sub={engineSet ? "Finish saves these. Keys, the wake phrase and every command are in Settings › Lens Magic › Voice." : "Go back to Speech engine to get it. Finish saves your other choices and leaves voice off."} rows={voiceSummary(draft, keys, wake, micName, engineSet)} />}
     </SetupSlides>
   );
 };

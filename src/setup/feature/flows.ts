@@ -192,9 +192,9 @@ export function voiceRestore(before: Pick<VoiceConfig, "enabled" | "activation" 
   return { enabled: before.enabled, activation: before.activation, mic_id: before.mic_id };
 }
 
-export function voiceSummary(d: VoiceDraft, keys: string, wake: string, micName: string): string[] {
+export function voiceSummary(d: VoiceDraft, keys: string, wake: string, micName: string, on = true): string[] {
   return [
-    "Voice: on",
+    on ? "Voice: on" : "Voice: off",
     d.start === "ptt" ? `Start a command: Hold ${keys}` : `Start a command: Hold ${keys} or say “${wake || "Hey Lens"}”`,
     `Microphone: ${micName || "Windows default"}`,
   ];

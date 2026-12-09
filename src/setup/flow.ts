@@ -101,7 +101,7 @@ export const EXTRAS: Extra[] = [
     desc: "Print Screen opens Lens Snip instead of Snipping Tool: mark it up, hide private details, copy the text or pin it.",
     windows: "Lens takes the Print Screen key and gives it back exactly as it was when you turn this off, close Lens or remove Lens. Snipping Tool stays installed.",
     since: "0.6.0",
-    where: "Settings › Theme & Look › Snip",
+    where: "Settings › Lens Magic › Lens Snip",
   },
   {
     id: "tester",

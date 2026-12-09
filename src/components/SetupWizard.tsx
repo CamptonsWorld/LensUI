@@ -366,7 +366,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
       // Lens Snip has its own settings file: on, Print Screen, and the one key if picked.
       snipStatus()
         .then((st) => snipSetSettings({ ...st.settings, enabled: true, printScreen: true, oneKey: choices.snipKey ?? st.settings.oneKey }))
-        .catch((e) => (logFail("Setup", "turn on Lens Snip")(e), toast.error("Couldn't turn on Lens Snip. Try again in Settings › Theme & Look › Snip.")));
+        .catch((e) => (logFail("Setup", "turn on Lens Snip")(e), toast.error("Couldn't turn on Lens Snip. Try again in Settings › Lens Magic › Lens Snip.")));
     }
     if (desktopIcon && !iconAlreadyOn) setDesktopIcon(true).catch((e) => toast.error(`Couldn't put Lens Apps on the desktop. ${String(e)}`));
     if (choices.features?.music) {
@@ -418,7 +418,8 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Escape") {
+    // Esc in a text box (the tour's demo search and Ask boxes) is not "leave setup".
+    if (e.key === "Escape" && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) {
       e.preventDefault();
       skipAll();
     }
@@ -1050,7 +1051,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
               </li>
             ))}
           </ol>
-          {page !== "welcome" && page !== "whatsnew" && index < last && (
+          {page !== "welcome" && page !== "whatsnew" && page !== "basics" && index < last && (
             <button data-weight="light" type="button" className="tour-skip-step" onClick={skipStep}>
               Skip this step
             </button>

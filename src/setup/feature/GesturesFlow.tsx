@@ -198,7 +198,7 @@ export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClos
     onClose();
   };
   const skipStep = () => {
-    if (page === "choices") setDraft(gestureDraft(null));
+    if (page === "choices") setDraft((d) => ({ ...d, when: gestureDraft(null).when, alwaysLooking: gestureDraft(null).alwaysLooking }));
     setIndex((i) => i + 1);
   };
 
@@ -260,7 +260,7 @@ export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClos
               eyebrow="Camera gestures · Preview"
               title="Control Lens with your hand"
               lead="Lift a hand to your webcam and your desktop moves with it."
-              sub="About 2 minutes. Nothing changes until you press Finish."
+              sub="About 2 minutes. Nothing is saved until you press Finish."
             />
           </div>
           <ul className="fsu-promises" aria-label="How your camera is kept private">

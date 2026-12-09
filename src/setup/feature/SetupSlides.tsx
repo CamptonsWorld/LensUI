@@ -56,7 +56,7 @@ export const SetupSlides: React.FC<SetupSlidesProps> = ({ title, pages, index, o
   const next = () => (index >= last ? onFinish() : onIndex(index + 1));
   const back = () => index > 0 && onIndex(index - 1);
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Escape") {
+    if (e.key === "Escape" && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) {
       e.preventDefault();
       onSkipAll();
     } else if (e.altKey && e.key === "ArrowRight") {
