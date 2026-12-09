@@ -124,7 +124,16 @@ export const LensForum: React.FC<LensForumProps> = ({ api, me, onNeedId, onLink,
   const heading = board?.name ?? VIEWS.find((v) => v.id === view)?.label ?? "Home";
   const sub = board?.about ?? (view === "home" ? "Everything new across the boards." : view === "unanswered" ? "Questions still waiting for an answer." : "");
   const unseen = notices.filter((n) => !n.seen);
-  const startTopic = () => (me ? setComposing(true) : onNeedId());
+  // Boards read while signed out say nobody can post. Before the first topic, ask again as this person.
+  const startTopic = async () => {
+    if (!me) return onNeedId();
+    if (!boards.some((b) => b.canPost)) {
+      const mine = await api.boards(true).catch((err) => (setToast(say(err)), null));
+      if (!mine) return;
+      setBoards(mine);
+    }
+    setComposing(true);
+  };
 
   return (
     <div className="lf" data-open={openId ? "topic" : "home"}>
@@ -173,7 +182,7 @@ export const LensForum: React.FC<LensForumProps> = ({ api, me, onNeedId, onLink,
                   <button key={s} type="button" data-weight="light" aria-pressed={sort === s} onClick={() => setSort(s)}>{SORT_LABELS[s]}</button>
                 ))}
               </div>
-              <button type="button" className="lens-raised is-primary" data-weight="heavy" onClick={startTopic}>
+              <button type="button" className="lens-raised is-primary" data-weight="heavy" onClick={() => void startTopic()}>
                 <Plus size={15} strokeWidth={2.6} aria-hidden="true" /> New topic
               </button>
             </header>

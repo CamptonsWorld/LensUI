@@ -47,7 +47,8 @@ export const NOTICE_TEXT: Record<Notice["kind"], (who: string) => string> = {
 // ---------------------------------------------------------------- the calls
 
 export const forumApi = (s: LensServer) => ({
-  boards: () => s.read<Board[]>("/forum/boards"),
+  /** `asMe` signs in first, so each board's `canPost` is about this person and not about a reader. */
+  boards: (asMe = false) => (asMe ? s.write<Board[]>("GET", "/forum/boards") : s.read<Board[]>("/forum/boards")),
   topics: (q: { board?: string; sort?: Sort; view?: View; tag?: string; q?: string; before?: number } = {}) =>
     (q.view && q.view !== "home" && q.view !== "unanswered" ? s.write<{ topics: Topic[]; next: number | null }>("GET", "/forum/topics?" + query(q)) : s.read<{ topics: Topic[]; next: number | null }>("/forum/topics", { ...q, view: q.view === "home" ? undefined : q.view })),
   topic: (id: number, after?: number) => s.read<TopicPage>(`/forum/topics/${id}`, { after }),

@@ -21,6 +21,7 @@ import { buildBrand } from "./lib/logo.mjs";
 import { writeIcons, writeFavicons } from "./lib/icons.mjs";
 import { FEATURES } from "./content/features.mjs";
 import { feedbackPage } from "./content/feedback.mjs";
+import { forumPage, chatPage } from "./content/community.mjs";
 import { createRequire } from "node:module";
 const feedbackLib = createRequire(import.meta.url)("../feedback/lib.cjs");
 
@@ -243,6 +244,12 @@ ${L?.known_issues?.length ? `<h2 id="known" style="margin-top:40px">Known issues
   write("live/feedback-board.js", read("tools/site/content/feedback-board.mjs"));
   write("feedback.html", page({ title: "Help & feedback", desc: "Report a bug or suggest an idea for Lens, and see what is being fixed.", path: "feedback.html", body: feedbackPage({ board, areas }), scripts: ["js/feedback.js"] }));
 }
+
+// Forum (a preview: the forum isn't open) and Chat: the real windows with sample data.
+// The forum is open on the site once LENS_FORUM_SERVER names the Lens server (see live/surfaces/forum.tsx).
+const FORUM_LIVE = /^https:\/\/[a-z0-9.-]+$/.test(process.env.LENS_FORUM_SERVER ?? "");
+write("forum.html", page({ title: "Lens Forum", desc: FORUM_LIVE ? "Lens Forum, the Lens community: ask, answer, show your desk and share looks." : "A preview of Lens Forum, the Lens community inside Lens. Not open yet: the real window with sample topics.", path: "forum.html", body: forumPage({ live: FORUM_LIVE }), scripts: ["js/community.js"] }));
+write("chat.html", page({ title: "Lens Chat", desc: "Lens Chat comes with Lens: chat with characters you name, in 25 themes you can make your own.", path: "chat.html", body: chatPage(), scripts: ["js/community.js"] }));
 
 write("404.html", page({ title: "Not found", desc: "Page not found.", path: "404.html", body: `<div class="inner" style="padding:96px 24px"><h1>Not here.</h1><p class="lede">That page doesn't exist. Try the <a href="./">home page</a>, the <a href="docs/">docs</a>, or press <kbd>/</kbd> to ask the Guide.</p></div>` }));
 writeFileSync(join(site, ".nojekyll"), "");
