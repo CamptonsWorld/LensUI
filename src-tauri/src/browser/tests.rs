@@ -423,7 +423,8 @@ fn magic_snip_tab_script_carries_the_logic_and_the_magic_pointer() {
     use super::host::{magic_cursor_css, page_agent_script, MAGIC_SNIP_LOGIC, PAGE_AGENT};
     let s = page_agent_script();
     // The logic runs first (the agent reads it at start-up), then the agent with the slot filled.
-    assert!(s.starts_with(MAGIC_SNIP_LOGIC));
+    // (Compared on LF: the composed script drops the CRs a Windows checkout may add.)
+    assert!(s.starts_with(&MAGIC_SNIP_LOGIC.replace('\r', "")));
     assert!(PAGE_AGENT.contains("[] /*__LENS_MAGIC_CURSORS__*/"));
     assert!(!s.contains("/*__LENS_MAGIC_CURSORS__*/"));
     let frames = magic_cursor_css(4);
