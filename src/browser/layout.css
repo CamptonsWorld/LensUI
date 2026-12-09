@@ -303,3 +303,27 @@
 .lb-nt-wx { font-size: 15px; line-height: 1; }
 .lb-nt-temp { font-weight: 700; color: var(--lens-fg-strong, var(--lens-fg)); font-variant-numeric: tabular-nums; }
 .lb-nt-src { font-size: 10.5px; color: var(--lens-fg-muted); }
+
+/* ---------- Dragging a tab in the pane ---------- */
+/* A pane tab's `all: unset` also unset the browser's own rule that makes [draggable] elements
+   draggable, so a drag never started (2026-12-09, Campton: "allow drag to reorder for tabs in the
+   left pane"). This puts it back. */
+.lb-side .lb-tab[draggable="true"] { -webkit-user-drag: element; }
+/* A line in the accent shows where the tab will land, above or below the tab under the pointer. */
+.lb-side .lb-tab[data-drop]::after {
+  content: ""; position: absolute; left: 6px; right: 6px; height: 2px; border-radius: 2px; pointer-events: none;
+  background: var(--lens-accent-ui);
+}
+.lb-side .lb-tab[data-drop="before"]::after { top: -2px; }
+.lb-side .lb-tab[data-drop="after"]::after { bottom: -2px; }
+
+/* ---------- Pinned tabs in the row ---------- */
+/* A hairline where the pinned icons meet your other tabs (2026-12-09, Campton: the pinned flow
+   needed to read as its own group, at either end of the row). */
+.lb-strip-tabs > .lb-stab[data-seam] { margin-left: 9px; }
+/* (Curved style's open tab draws its feet with ::before and ::after, so it keeps them.) */
+.lb-strip:not(.lb-strip-curved) .lb-strip-tabs > .lb-stab[data-seam]::before,
+.lb-strip-curved .lb-strip-tabs > .lb-stab[data-seam]:not(.is-active)::before {
+  content: ""; position: absolute; left: -6px; top: 50%; width: 1px; height: 16px; transform: translateY(-50%);
+  background: var(--lens-border-strong, var(--lens-border)); pointer-events: none;
+}

@@ -98,6 +98,12 @@ export function LayoutSection({ value, onChange }: { value: Appearance; onChange
           <Seg label="Pinned tabs" value={l.pins} onChange={(pins) => set({ pins })} options={[["row", "Icons in the tab row"], ["pane", "In the pane"]]} />
         </div>
       ) : null}
+      {!vertical || (value.tabRow !== false && l.pins === "row") ? (
+        <div className="lb-make-row">
+          <span className="lb-label">Pinned side</span>
+          <Seg label="Pinned side" value={l.pinSide} onChange={(pinSide) => set({ pinSide })} options={[["start", "Start of the row"], ["end", "End of the row"]]} />
+        </div>
+      ) : null}
       {vertical ? (
         <div className="lb-make-row">
           <span className="lb-label">Top of the pane</span>

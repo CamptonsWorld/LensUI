@@ -478,6 +478,8 @@ const scenes: Record<string, BrowserInitial> = {
   signins: { view, panel: "signins", chats, mockPage: <MockPage />, now: NOW, nav: { ...back, hasLogin: true }, signins: ["sam@harborvine.test", "orders@harborvine.test"] },
   "addr-open": { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, suggestions: historySeed },
   "sidebar-stack": { view: withSidebar({ mode: "stack" }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
+  // Dragging tabs in the pane with grouping off (the order you drag them into).
+  "pane-drag": { view: withSidebar({ group: "none" }, { splits: [] }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
   "sidebar-many": { view: withSidebar({ group: "site" }, { tabs: manyTabs, folders: view.state.folders.map((f) => ({ ...f, collapsed: false })) }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
   "sidebar-plan": { view: withState({ tabs: manyTabs }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, proposal: planSeed },
   "sidebar-stack-plan": { view: withSidebar({ mode: "stack" }, { tabs: manyTabs }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, proposal: planSeed },
@@ -533,6 +535,8 @@ const scenes: Record<string, BrowserInitial> = {
   home: { view: withState({ activeTab: null, closed: closedSeed }), panel: null, chats, now: NOW, history: historySeed },
   // Pinned tabs (2026-12-06): loaded ones on a plate, the rest just their icon, kept for next time.
   pins: { view: withState({ tabs: [...view.state.tabs, t("pn1", "https://calendar.example/", "Calendar", { order: -3, pinned: true, life: "sleeping" }), t("pn2", "https://docs.example/plan", "Q1 plan", { order: -2, pinned: true, life: "sleeping" }), t("pn3", "https://music.example/", "Music", { order: -1, pinned: true })] }, { live: [...view.live, "pn3"] }), chats, mockPage: <MockPage />, now: NOW, nav: back },
+  // Pinned tabs at the end of the row (Make it yours › Layout › Pinned side).
+  "pins-end": { view: withState({ settings: { ...view.state.settings, appearance: { ...DEFAULT_APPEARANCE, layout: { pinSide: "end" } } }, tabs: [...view.state.tabs, t("pn1", "https://calendar.example/", "Calendar", { order: -3, pinned: true, life: "sleeping" }), t("pn2", "https://docs.example/plan", "Q1 plan", { order: -2, pinned: true, life: "sleeping" }), t("pn3", "https://music.example/", "Music", { order: -1, pinned: true })] }, { live: [...view.live, "pn3"] }), chats, mockPage: <MockPage />, now: NOW, nav: back },
   "newtab-empty": { view: withState({ tabs: [], activeTab: null, bookmarks: [] }, { live: [], bookmarked: false }), panel: null, chats: [], now: NOW, history: [] },
   // The new tab at 1024×700 with one site hidden from "Most used" (shoot.mjs SIZES).
   "newtab-small": { view: withState({ closed: closedSeed, settings: { ...view.state.settings, appearance: { ...DEFAULT_APPEARANCE, newtabHidden: ["docs.rs"] } } }), panel: null, chats, mockPage: <MockPage />, now: NOW, start: true, history: historySeed, nav: back },

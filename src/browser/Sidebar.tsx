@@ -192,6 +192,23 @@ function LensMark() {
 
 type RowProps = Props & { arm(): void; stack: boolean };
 
+/** The pane tab being dragged (drag data can't be read until the drop). */
+let draggingTab: string | null = null;
+
+/**
+ * Where a tab dropped on `target` goes: before it when dropped on its top half, after it on its
+ * bottom half (2026-12-09, Campton: "allow drag to reorder for tabs in the left pane"; a drop always
+ * landed before the tab under it, so a tab could never move down by one). Returns the tab to place
+ * it before, or null for the end. `order`: the space's tab ids in order. Pure, tested in
+ * browserSidebar.test.ts.
+ */
+export function paneDropBefore(order: string[], moving: string, target: string, after: boolean): string | null {
+  const rest = order.filter((id) => id !== moving);
+  const i = rest.indexOf(target);
+  if (i < 0) return target;
+  return after ? rest[i + 1] ?? null : target;
+}
+
 function TabRow({ t, active, p, nested }: { t: Tab; active: boolean; p: RowProps; nested?: boolean }) {
   const sleeping = t.life === "sleeping" && !active;
   const label = tabLabel(t);
@@ -227,12 +244,34 @@ function TabRow({ t, active, p, nested }: { t: Tab; active: boolean; p: RowProps
       }}
       onAuxClick={(e) => e.button === 1 && p.onClose(t.id)}
       data-weight="light"
-      onDragStart={(e) => { e.dataTransfer.setData("text/lens-tab", t.id); p.onDragTab?.(t.id); }}
-      onDragEnd={() => p.onDragTab?.(null)}
-      onDragOver={(e) => e.preventDefault()}
+      onDragStart={(e) => { e.dataTransfer.setData("text/lens-tab", t.id); e.dataTransfer.effectAllowed = "move"; draggingTab = t.id; p.onDragTab?.(t.id); }}
+      onDragEnd={() => { draggingTab = null; p.onDragTab?.(null); }}
+      onDragOver={(e) => {
+        e.preventDefault();
+        // A line shows where the tab will land: above this one, or below it.
+        const el = e.currentTarget;
+        if (!draggingTab || draggingTab === t.id) { delete el.dataset.drop; return; }
+        const r = el.getBoundingClientRect();
+        el.dataset.drop = e.clientY > r.top + r.height / 2 ? "after" : "before";
+      }}
+      onDragLeave={(e) => { delete e.currentTarget.dataset.drop; }}
       onDrop={(e) => {
+        const after = e.currentTarget.dataset.drop === "after";
+        delete e.currentTarget.dataset.drop;
         const id = e.dataTransfer.getData("text/lens-tab");
-        if (id && id !== t.id) { e.stopPropagation(); p.arm(); p.onDrop(id, t.id, t.folderId ?? null); }
+        if (!id) return;
+        // Dropped back on itself: nothing moves (the list behind would send it to the end).
+        e.stopPropagation();
+        if (id === t.id) return;
+        p.arm();
+        // The tabs as the pane draws them (split partners sit together, folders hold their own).
+        const list = e.currentTarget.closest(".lb-folder, .lb-tabs-zone") ?? e.currentTarget.parentElement;
+        const order = Array.from(list?.querySelectorAll<HTMLElement>(".lb-tab[data-tab-id]") ?? []).map((x) => x.dataset.tabId!);
+        // Grouped by time or by site, the list sorts itself and a dragged tab would spring back to
+        // its group. A drag says you want your own order, so grouping turns off (Make it yours ›
+        // Group tabs turns it back on).
+        if (p.prefs && p.prefs.group !== "none") p.onPrefs?.({ group: "none" });
+        p.onDrop(id, paneDropBefore(order, id, t.id, after), t.folderId ?? null);
       }}
     >
       {active && !p.stack ? <span className="lb-tab-mark" aria-hidden /> : null}

@@ -36,7 +36,7 @@ import { newTabOf } from "./newTabPrefs";
 import { lookClasses, lookOf, lookVars } from "./look";
 import { youOf } from "./you";
 import { GRACE_MS, LAUNCH_W, launcherAt, launcherItems, LENS_LAUNCH_APPS, nearLauncher, NewLauncher, type LaunchItem } from "./NewLauncher";
-import { coreApp, iconUrl as coreIconUrl, openCoreApp, type CoreAppId } from "../coreapps/registry";
+import { coreApp, iconUrl as coreIconUrl } from "../coreapps/registry";
 import { PaneGrip } from "../ui/PaneGrip";
 import { askFor, InsecureBar, lateFor, PermissionBar, PermissionTimedOut, SiteStrip } from "./SitePermissions";
 import { AgentPanel, type AgentSeed, type QuickAsk } from "./AgentPanel";
@@ -59,7 +59,7 @@ import { applyProposal, propose, summarisePrompt, sidebarPrefs, type TabActionKi
 import { TranscriptPanel, type TranscriptSeed } from "./TranscriptPanel";
 import { addProject, fileChat, loadChats, loadProjects, newChatId, newProjectId, removeProject, saveChats, saveProjects, upsertChat, type ChatProject, type StoredChat } from "./chats";
 import { addFiles, loadFiles, removeFile, saveFiles, type ChatFile } from "./chatFiles";
-import { EMPTY_LENS_TABS, closeLensTab, focus as focusLensTab, frontOf, inSpace, leave as leaveLensTab, lensKey, lensTabTitle, loadLensTabs, openLensTab, prune as pruneLensTabs, retarget, saveLensTabs, type LensTabsState } from "./lensTabModel";
+import { EMPTY_LENS_TABS, STORE_TAB, closeLensTab, focus as focusLensTab, frontOf, inSpace, leave as leaveLensTab, lensKey, lensTabTitle, loadLensTabs, openLensTab, prune as pruneLensTabs, retarget, saveLensTabs, type LensTabsState } from "./lensTabModel";
 import { LensPaneTabs, LensStripTabs, LensTabMark } from "./LensTabs";
 import { ChatPage, useBrain } from "./ChatPage";
 import { answersIn } from "./brain";
@@ -105,6 +105,8 @@ import { buttonsHost, frameOf } from "./windowFrame";
 
 // The store loads only when someone opens it, so the browser frame stays light.
 const LensAppsLazy = React.lazy(() => import("../apps/LensApps").then((m) => ({ default: m.LensApps })));
+// A Lens app opened as a tab from the Lens apps grid (src/coreapps/CoreAppSurface.tsx CoreAppInTab).
+const CoreAppInTabLazy = React.lazy(() => import("../coreapps/CoreAppSurface").then((m) => ({ default: m.CoreAppInTab })));
 
 type Panel = "ask" | "transcript" | "downloads" | "history" | "bookmarks" | "notes" | "customise" | "import" | "ai" | "signins" | null;
 
@@ -738,7 +740,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const spaceRef = useRef(spaceKey);
   spaceRef.current = spaceKey;
   const frontTab = frontOf(lensTabs, spaceKey);
-  // A chat tab needs AI on; a doc tab and Site studio don't.
+  // A chat tab needs AI on; a doc tab, an app tab and Site studio don't.
   const lensFront = !!frontTab && (frontTab.kind !== "chat" || aiOn);
   const chatView = frontTab?.kind === "chat" ? frontTab.ref : null;
   // The Lens tab hiding the page, for the shortcuts (combo): none while a page tab is in front.
@@ -789,13 +791,34 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     setEditing(false);
     setLensTabs((st) => openLensTab(st, "studio", "site", spaceRef.current));
   }, []);
+  // A Lens app open as a tab (the Lens apps grid, 2026-12-09, Campton: "all of these should work to
+  // open tabs"). The Lens Store's tab shows the store in the page area, as its other ways in do.
+  const appTab = frontTab?.kind === "app" && frontTab.ref !== STORE_TAB ? frontTab : null;
+  const storeFront = frontTab?.kind === "app" && frontTab.ref === STORE_TAB;
+  const inApp = !!appTab && !settingsAt && !store;
+  const openAppTab = useCallback((ref: string) => setLensTabs((st) => openLensTab(st, "app", ref, spaceRef.current)), []);
+  // The store's tab and the store view move together: its tab coming forward opens the store, the
+  // store's own "Tabs" key puts the page back, and closing or leaving the tab closes the store.
+  const storeSync = useRef<{ front: string | null; storeFront: boolean; open: boolean }>({ front: null, storeFront: false, open: false });
+  useEffect(() => {
+    const was = storeSync.current;
+    const front = frontTab?.id ?? null;
+    storeSync.current = { front, storeFront, open: !!store };
+    if (storeFront && front !== was.front) {
+      if (!store) setStore("overview");
+    } else if (storeFront && was.open && !store) {
+      setLensTabs((st) => leaveLensTab(st, spaceRef.current));
+    } else if (was.storeFront && !storeFront && store) {
+      setStore(null);
+    }
+  }, [frontTab?.id, storeFront, store]);
   useEffect(() => {
     if (live) saveDocs(docs);
   }, [docs, live]);
   // A deleted doc's tab goes with it.
   const docIds = docs.map((d) => d.id).join(",");
   useEffect(() => {
-    if (spaceIds) setLensTabs((st) => pruneLensTabs(st, spaceIds.split(","), (kind, ref) => kind !== "doc" || docIds.split(",").includes(ref)));
+    if (spaceIds) setLensTabs((st) => pruneLensTabs(st, spaceIds.split(","), (kind, ref) => (kind === "doc" ? docIds.split(",").includes(ref) : kind === "app" ? ref === STORE_TAB || !!coreApp(ref) : true)));
   }, [docIds, spaceIds]);
   // The foot's "+" (filled in below, once the browser state has loaded); Ctrl+Alt+N makes a doc.
   const makeRef = useRef<(k: CreateKind) => void>(() => {});
@@ -837,7 +860,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     .map((t) => ({
       id: t.id,
       kind: t.kind,
-      title: lensTabTitle(t, chats, (id) => { const d = docs.find((x) => x.id === id); return d ? docTitle(d) : undefined; }),
+      title: lensTabTitle(t, chats, (id) => { const d = docs.find((x) => x.id === id); return d ? docTitle(d) : undefined; }, (id) => coreApp(id)?.short),
+      icon: t.kind === "app" && t.ref !== STORE_TAB ? (() => { const a = coreApp(t.ref); return a ? coreIconUrl(a) : undefined; })() : undefined,
       active: frontTab?.id === t.id,
       awaiting: (awaitingBy[t.ref] ?? 0) > 0,
     }));
@@ -849,6 +873,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     setLensTabs((st) => focusLensTab(st, id));
   }, []);
   const closeLens = useCallback((id: string) => setLensTabs((st) => closeLensTab(st, id)), []);
+  const appTabId = appTab?.id;
+  const closeAppTab = useCallback(() => { if (appTabId) closeLens(appTabId); }, [appTabId, closeLens]);
   // The chat page's own list: picking a chat shows it in this tab.
   const pickChat = useCallback((id: string) => setLensTabs((st) => {
     const f = frontOf(st, spaceRef.current);
@@ -997,7 +1023,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // First open (or "Run setup again" in Settings): the setup covers the frame until Done or Skip.
   const [setupDismissed, setSetupDismissed] = useState(false);
   const setupOpen = !setupDismissed && (live ? !!view && view.state.settings.setupSeen === false : !!initial?.setup);
-  const overlay = peek || launchP.mounted || !!qr || addrMenu || palette || keysOpen || !!cyc?.shown || (ctxP.mounted && !!ctxP.value?.cover) || !!store || inSettings || !!magicAsk || setupOpen || !!dragTab || stripPop || rows.length > 0 || crashed || startOpen || !!nav.error || !!reader || inChat || inSheet || inDoc || inStudio || awaiting > 0 || (sideOpen && sidePrefs.mode === "stack" && (stackPop || !!proposal));
+  const overlay = peek || launchP.mounted || !!qr || addrMenu || palette || keysOpen || !!cyc?.shown || (ctxP.mounted && !!ctxP.value?.cover) || !!store || inSettings || !!magicAsk || setupOpen || !!dragTab || stripPop || rows.length > 0 || crashed || startOpen || !!nav.error || !!reader || inChat || inSheet || inDoc || inApp || inStudio || awaiting > 0 || (sideOpen && sidePrefs.mode === "stack" && (stackPop || !!proposal));
   useEffect(() => {
     if (live) void setOverlay(overlay).catch(quiet);
   }, [overlay, live]);
@@ -1318,6 +1344,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         case "ctrl+w":
           // With the new tab page up, Ctrl+W closes that page, not the hidden tab underneath.
           if (startOpen && tab) setStartOpen(false);
+          // A chat, doc or Lens app tab in front closes itself.
+          else if (lensFront && frontTab && !settingsAt && !store) closeLens(frontTab.id);
           else if (tab) void apply(tabClose(tab.id));
           break;
         case "ctrl+shift+t":
@@ -1891,8 +1919,12 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         if (it.tabId) { setStartOpen(false); setSettingsAt(null); setStore(null); return void apply(tabActivate(it.tabId)); }
         return void (it.url ? go(it.url, true) : undefined);
       case "find": return combo("ctrl+shift+a");
-      case "lens": return void (it.coreId ? openCoreApp(it.coreId as CoreAppId) : undefined);
-      case "store": setChatView(null); setPanel(null); setSettingsAt(null); setStore("overview"); return;
+      // Lens's own apps and the Store open as tabs, beside your pages (2026-12-09, Campton).
+      case "lens":
+        if (!it.coreId) return;
+        setPanel(null); setSettingsAt(null); setStore(null); setStartOpen(false);
+        return openAppTab(it.coreId);
+      case "store": setPanel(null); setSettingsAt(null); setStartOpen(false); openAppTab(STORE_TAB); setStore("overview"); return;
     }
   };
 
@@ -1905,7 +1937,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const zoomPct = Math.round((tab?.zoom ?? 1) * 100);
   // The new tab page is up: the address bar is empty, like Chrome's, not the hidden tab's address.
   // A Lens tab in front (a chat, a doc, Site studio): the address bar names it, never the hidden page's address.
-  const lensAddr = lensFront && frontTab && !inSettings && !store ? lensRows.find((r) => r.id === frontTab.id) ?? null : null;
+  const lensAddr = lensFront && frontTab && !inSettings && (!store || storeFront) ? lensRows.find((r) => r.id === frontTab.id) ?? null : null;
   const blankAddr = !lensAddr && showStart && !inSettings && !store;
   const pageAddr = !blankAddr && !lensAddr;
   const crumbs = pageAddr ? breadcrumb(url) : lensAddr ? [lensAddr.title] : [];
@@ -2001,7 +2033,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         <button data-weight="light" className="lb-addr-view" {...addrDrag} onClick={() => { if (!pageAddr) searchNewRef.current = true; setAddress(pageAddr ? url : ""); setEditing(true); window.setTimeout(() => addrRef.current?.select(), 0); }} aria-label={lensAddr ? `${lensAddr.title}. Search or enter an address` : "Edit address"}>
           {tab && pageAddr ? <Avatar url={url} title={tab.title} size={14} /> : null}
           {blankAddr ? <span className="lb-dim">Search or enter an address</span> : null}
-          {lensAddr ? <LensTabMark kind={lensAddr.kind} size={14} /> : null}
+          {lensAddr ? <LensTabMark kind={lensAddr.kind} size={14} icon={lensAddr.icon} /> : null}
           <span className="lb-crumbs">
             {crumbs.map((c, i) => (
               <React.Fragment key={i}>
@@ -2111,6 +2143,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       style={horizontal ? tabStyle : "dynamic"}
       withPane={!horizontal && sideOpen}
       hidePinned={tabRow && !pinsInRow}
+      pinsAtEnd={lay.pinSide === "end"}
       fresh={showStart && !inSettings && !store && !lensFront}
       lensFront={lensFront}
       lensTabs={lensRows.length ? <LensStripTabs rows={lensRows} onFocus={focusLens} onClose={closeLens} /> : undefined}
@@ -2624,7 +2657,15 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
             />
           ) : null}
           {studioOpen ? <SiteStudio away={!inStudio} live={live} themeKey={`${appearance.scheme}|${JSON.stringify(rootStyle)}`} onKey={(k) => comboRef.current(k)} /> : null}
-          {inChat || inSheet || inDoc || inStudio ? null : locked ? (
+                    {inApp && appTab ? (
+            <section className="lb-appview" aria-label={coreApp(appTab.ref)?.title ?? "Lens app"}>
+              <React.Suspense fallback={null}>
+                <CoreAppInTabLazy id={appTab.ref} onClose={closeAppTab} />
+              </React.Suspense>
+            </section>
+          ) : null}
+          {inChat || inSheet || inDoc || inApp || inStudio ? null : locked ? (
+
             <div className="lb-start lens-dither lens-dither-vignette">
               <Lock size={22} />
               <h1>{spaceLabel(space?.name)} is locked</h1>

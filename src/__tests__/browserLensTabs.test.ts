@@ -1,6 +1,6 @@
 // Lens chat as a tab (lensTabModel.ts) and "is an AI connected" (brain.ts). Campton, 2026-12-07.
 import { describe, expect, test } from "bun:test";
-import { EMPTY_LENS_TABS, chatGroups, closeLensTab, focus, frontOf, inSpace, leave, openLensTab, prune, retarget } from "../browser/lensTabModel";
+import { EMPTY_LENS_TABS, STORE_TAB, chatGroups, closeLensTab, focus, frontOf, inSpace, lensTabTitle, leave, openLensTab, prune, retarget } from "../browser/lensTabModel";
 import { brainOf } from "../browser/brain";
 
 describe("Lens tabs", () => {
@@ -86,5 +86,22 @@ describe("brain", () => {
   test("Claude Code is ready under Local only: Lens only opens it with the question typed", () => {
     expect(brainOf(st("ollama", [prov({})]), "claude-code", {})).toEqual({ ready: true, name: "Claude Code", local: false, handoff: true });
     expect(brainOf(st("off", [prov({})]), "claude-code", {})).toMatchObject({ ready: false, why: "magic-off" });
+  });
+});
+
+describe("Lens apps as tabs (2026-12-09)", () => {
+  test("an app from the Lens apps grid opens as a tab once per space, and the Store does too", () => {
+    let st = openLensTab(EMPTY_LENS_TABS, "app", "calculator", "work", 1);
+    st = openLensTab(st, "app", "calculator", "work", 2);
+    expect(inSpace(st, "work").length).toBe(1);
+    st = openLensTab(st, "app", STORE_TAB, "work", 3);
+    expect(frontOf(st, "work")?.ref).toBe(STORE_TAB);
+    expect(inSpace(st, "work").map((t) => t.kind)).toEqual(["app", "app"]);
+  });
+  test("its name is the app's, and the Store is the Lens Store", () => {
+    const st = openLensTab(EMPTY_LENS_TABS, "app", "timer", "work", 1);
+    const t = frontOf(st, "work")!;
+    expect(lensTabTitle(t, [], undefined, (id) => (id === "timer" ? "Timer" : undefined))).toBe("Timer");
+    expect(lensTabTitle({ ...t, ref: STORE_TAB }, [])).toBe("Lens Store");
   });
 });

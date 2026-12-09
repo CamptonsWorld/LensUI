@@ -4,6 +4,7 @@ import React, { Suspense, lazy } from "react";
 import { useLensState } from "../hooks/useLensState";
 import { AppErrorBoundary } from "./shell/ui";
 import { coreApp, type CoreAppId } from "./registry";
+import { CoreAppEmbedContext } from "./shell/embed";
 import "./shell/shell.css";
 import "./apps/apps.css";
 
@@ -44,6 +45,27 @@ export const CoreAppSurface: React.FC = () => {
         <App config={config} updateConfig={updateConfig} initialView={view} initialFind={find} />
       </Suspense>
     </AppErrorBoundary>
+  );
+};
+
+/**
+ * A Lens app drawn as a tab in Lens Browser (src/browser/BrowserSurface.tsx): the same app as its
+ * window, told it lives in a tab (shell/embed.ts), so Ctrl+W and its close go to the tab.
+ */
+export const CoreAppInTab: React.FC<{ id: string; onClose(): void }> = ({ id, onClose }) => {
+  const { config, updateConfig } = useLensState();
+  const embed = React.useMemo(() => ({ close: onClose }), [onClose]);
+  const info = coreApp(id);
+  if (!info) return <div className="ca-root ca-unknown">There's no Lens app called “{id}”.</div>;
+  const App = APPS[info.id];
+  return (
+    <CoreAppEmbedContext.Provider value={embed}>
+      <AppErrorBoundary label={info.title}>
+        <Suspense fallback={<div className="ca-root" aria-busy="true" />}>
+          <App config={config} updateConfig={updateConfig} />
+        </Suspense>
+      </AppErrorBoundary>
+    </CoreAppEmbedContext.Provider>
   );
 };
 

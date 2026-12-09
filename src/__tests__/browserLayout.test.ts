@@ -88,3 +88,11 @@ describe("the address in the pane", () => {
     expect(paneWidth(DEFAULT_SIDEBAR.width, false)).toBe(DEFAULT_SIDEBAR.width);
   });
 });
+
+describe("pinned side", () => {
+  test("pinned tabs sit at the start of the row unless you pick the end", () => {
+    expect(layoutOf(base).pinSide).toBe("start");
+    expect(layoutOf({ layout: { pinSide: "end" } as never }).pinSide).toBe("end");
+    expect(layoutOf({ layout: { pinSide: "middle" } as never }).pinSide).toBe("start");
+  });
+});

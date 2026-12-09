@@ -266,3 +266,9 @@
   .lb-doc-edge::after,
   .lb-doc-check { transition: none; }
 }
+
+/* A Lens app open as a tab (the Lens apps grid): the app fills the page area, its own window frame
+   flattened into the page, with no window keys (src/coreapps/shell/embed.ts). */
+.lb-appview { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; background: var(--lens-bg-base); animation: lb-sheet-in var(--lens-dur-pop, 260ms) var(--lens-ease-open, ease-out); }
+.lb-appview > .ca-root { flex: 1; min-height: 0; border: 0; border-radius: 0; }
+@media (prefers-reduced-motion: reduce) { .lb-appview { animation: none; } }

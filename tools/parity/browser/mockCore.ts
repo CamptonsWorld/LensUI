@@ -19,6 +19,18 @@ const extra: Record<string, (a: any) => any> = {
   browser_downloads_clear: (a) => ((globalThis as any).__lensBrowserView?.downloads ?? []).filter((d: any) => d.state === "downloading" || (a.id != null && d.id !== a.id)),
   browser_download_reveal: () => null,
   browser_tab_duplicate: () => (globalThis as any).__lensBrowserView,
+  // Moving a tab: the same ordering as browser::model::move_tab, so drag tests see the new order.
+  browser_tab_move: (a) => {
+    const v = (globalThis as any).__lensBrowserView;
+    const t = v.state.tabs.find((x: any) => x.id === a.id);
+    if (!t) return v;
+    const ids = v.state.tabs.filter((x: any) => x.spaceId === t.spaceId && x.id !== a.id).sort((x: any, y: any) => x.order - y.order).map((x: any) => x.id);
+    ids.splice(Math.min(a.index, ids.length), 0, a.id);
+    const tabs = v.state.tabs.map((x: any) => (ids.includes(x.id) ? { ...x, order: ids.indexOf(x.id), ...(x.id === a.id ? { folderId: a.folder ?? undefined } : {}) } : x));
+    const next = { ...v, state: { ...v.state, tabs } };
+    (globalThis as any).__lensBrowserView = next;
+    return next;
+  },
   browser_zoom: (a) => a.zoom,
   browser_archived: () => [],
   browser_import_items: () => (globalThis as any).__lensImportItems ?? { bookmarks: [], tabs: [], truncated: false, defaults: {} },
