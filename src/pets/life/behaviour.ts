@@ -14,8 +14,10 @@ export type Intent =
   | "tuck" | "tucked";
 
 /** Moves anyone can ask for (the Pet lab, `lens_pet_do`): docs/plans/pets.md §11.3. */
-export type PetCommand = "dock" | "tuck" | "climb" | "walk" | "run" | "fall" | "sleep" | "wave" | "home";
-export const PET_COMMANDS: readonly PetCommand[] = ["dock", "tuck", "climb", "walk", "run", "fall", "sleep", "wave", "home"];
+export type PetCommand = "dock" | "tuck" | "climb" | "walk" | "run" | "fall" | "sleep" | "wave" | "home" | "sit";
+export const PET_COMMANDS: readonly PetCommand[] = ["dock", "tuck", "climb", "walk", "run", "fall", "sleep", "wave", "home", "sit"];
+/** "Sit here" (the pet's menu, a drop onto a window): it stays sitting this long unless something moves it. */
+export const SIT_HERE_MS = 10 * 60 * 1000;
 /** A move asked for plays out even above the level's limits, for this long at most. */
 export const FORCE_MS = 12_000;
 
@@ -54,6 +56,14 @@ export interface PetState {
   leapTo?: number | null;
   /** While tucked: how far the pet is drawn raised (px) so its head peeks over the Dock's rim. Drawing only. */
   peek?: number;
+  /** While carried: how far the feet trail the hand, px (the Shimeji sway). Drawing only; eases to 0 when let go. */
+  sway?: number;
+  /** Let go while moving: in the air with the hand's speed, slowed by the air, bouncing off the screen's sides. */
+  thrown?: boolean;
+  /** The window top it stands on (its left edge and width), so it rides along when that window moves (§13.1). */
+  ride?: { x: number; w: number } | null;
+  /** Recent touches, fading by one every PAT_FADE_MS. Past PAT_ENOUGH it has had enough and steps away. */
+  pats?: number;
 }
 
 /** Per-pose frame holds from the art engine: one duration for every frame, or a list (its length is the loop). */
@@ -72,6 +82,18 @@ export interface StepInputs {
   personality: PetPersonality;
   idleMs: number;
   petted: boolean;
+  /** Where it was touched this tick (§13.1): the head is a pat (the same as petted), the body a poke. */
+  touch?: "head" | "body" | null;
+  /** How hard a throw carries: 0 drops it straight down, 1 is the hand's own speed, up to 2. Missing: 1. */
+  throwStrength?: number;
+  /** Gravity as a multiple of PHYS.gravity (0.4 floaty .. 2 heavy). Missing: 1. */
+  gravity?: number;
+  /** The hour of the day (0-23) where the person is: at night it naps more and walks less. Missing: no day or night. */
+  hour?: number;
+  /** Behaviours switched off one by one (Settings > Pets > Advanced). "idle" can't be switched off. */
+  allow?: Partial<Record<Intent, boolean>>;
+  /** Stays on a window top while the window moves. Missing: yes. */
+  rideWindows?: boolean;
   dragTo?: { x: number; y: number } | null;
   released?: boolean;
   /** Wall clock (same clock as MagicPresence.at). Defaults to magic.at, i.e. presence is fresh. */
@@ -92,7 +114,21 @@ export const PHYS = {
   shuffle: 0.03,
   aside: 0.09,
   climb: 0.03,
+  /** The fastest a throw may leave the hand, px/ms. */
+  maxThrow: 1.6,
+  /** A thrown pet keeps this much of its speed (reversed) off the side of the screen (eSheep, DyberPet: 0.5). */
+  bounce: 0.5,
+  /** Air slows a thrown pet's sideways speed by this fraction per ms. */
+  drag: 0.0007,
+  /** Landing faster than this is a hard landing: a longer squash. */
+  hardLanding: 0.9,
 } as const;
+/** How far a window top may move between two ticks and still carry the pet (px). */
+export const RIDE_PX = 160;
+export const PAT_ENOUGH = 5;
+export const PAT_FADE_MS = 4000;
+const HARD_LAND_MS = 420;
+const POKE_MS = 420;
 export const PASSIVE_RADIUS = 60;
 export const NEAR_PX = 40;
 export const DEFAULT_FRAME_MS = 150;
@@ -210,6 +246,12 @@ function pick(s: PetState, inp: StepInputs, floor: Floor, box: Box, rng: Rng): v
     if (free && climbTarget(s, inp, floor, box)) opts.push(["climb", 0.2 + p.energy + p.playfulness]);
     if (free && floorAbove(s, inp, box)) opts.push(["hop", 0.2 + p.playfulness * 1.5]);
   }
+  // Night (22:00 to 06:00): naps more, wanders less. Day: as its personality says.
+  if (inp.hour !== undefined && (inp.hour >= 22 || inp.hour < 6)) {
+    for (const o of opts) o[1] *= o[0] === "sleep" ? 3 : o[0] === "sit" ? 1.5 : MIN_RANK[o[0]] >= 3 && !(homeward && (o[0] === "hop" || o[0] === "tuck")) ? 0.4 : 1;
+  }
+  // Behaviours switched off one by one. Idle stays, so there is always something to pick.
+  if (inp.allow) for (const o of opts) if (o[0] !== "idle" && inp.allow[o[0]] === false) o[1] = 0;
   let roll = rng() * opts.reduce((a, [, w]) => a + w, 0);
   let intent: Intent = "idle";
   for (const [i, w] of opts) if ((roll -= w) <= 0) { intent = i; break; }
@@ -350,6 +392,8 @@ function behave(s: PetState, inp: StepInputs, floor: Floor, box: Box, dt: number
   if (STILL.includes(s.intent) || s.targetX === null) {
     s.vx = 0;
     if (s.intent === "look" && ptr) s.facing = sign(ptr.x - s.x, s.facing);
+    // A glance: a curious pet standing idle turns to face the pointer when it is beside it (never a chase).
+    else if (s.intent === "idle" && ptr && inp.personality.curiosity > 0.3 && Math.abs(ptr.x - s.x) > box.w / 2) s.facing = sign(ptr.x - s.x, s.facing);
     return;
   }
 
@@ -411,8 +455,12 @@ function climbStep(s: PetState, inp: StepInputs, box: Box, dt: number): void {
 
 function fallStep(s: PetState, inp: StepInputs, box: Box, dt: number): void {
   if (inp.level === "resting") s.vx = 0; // Resting never changes x, even mid-fall
-  s.vy = Math.min(s.vy + PHYS.gravity * dt, PHYS.maxFall);
-  const nx = clampToDisplay(inp.world, s.x + s.vx * dt, s.y, box).x;
+  s.vy = Math.min(s.vy + PHYS.gravity * clamp(inp.gravity ?? 1, 0.4, 2) * dt, PHYS.maxFall);
+  if (s.thrown) s.vx *= Math.max(0, 1 - PHYS.drag * dt);
+  const rawX = s.x + s.vx * dt;
+  const nx = clampToDisplay(inp.world, rawX, s.y, box).x;
+  // Thrown against the side of the screen: it comes back at half speed.
+  if (s.thrown && nx !== rawX && Math.abs(s.vx) > 0.1) { s.vx = -s.vx * PHYS.bounce; s.facing = sign(s.vx, s.facing); }
   const ny = s.y + s.vy * dt;
   const leap = s.leapTo ?? null;
   const skip = (x: Floor) => (s.intent === "tucked" && x.kind === "dock") || (leap !== null && x.y < leap - 0.5);
@@ -420,8 +468,8 @@ function fallStep(s: PetState, inp: StepInputs, box: Box, dt: number): void {
   const f = s.vy >= 0 ? landing(world, nx, s.y, ny, box.h) : null;
   s.x = nx;
   if (f) {
-    if (s.vy > 0.25 && !s.oneShot) s.oneShot = { pose: "land", left: LAND_MS };
-    s.y = f.y; s.vy = 0; s.vx = 0; s.onFloor = true; s.leapTo = null;
+    if (s.vy > 0.25 && !s.oneShot) s.oneShot = { pose: "land", left: s.vy > PHYS.hardLanding ? HARD_LAND_MS : LAND_MS };
+    s.y = f.y; s.vy = 0; s.vx = 0; s.onFloor = true; s.leapTo = null; s.thrown = false;
     if (s.intent === "tucked") return; // dropped behind the Dock: stays there until it pops up
     s.behind = false;
     s.intent = "idle"; s.intentT = 400;
@@ -478,17 +526,44 @@ export function step(prev: PetState, inp: StepInputs, rng: Rng): PetState {
 
   if (inp.dragTo) {
     const c = clampToDisplay(world, inp.dragTo.x, inp.dragTo.y, box);
-    Object.assign(s, { x: c.x, y: c.y, vx: 0, vy: 0, held: true, onFloor: false, climbing: false, oneShot: null, behind: false, leapTo: null, peek: 0 });
+    // The hand's speed, smoothed over the last few ticks, is what a throw starts with (Shimeji, DyberPet).
+    let vx = prev.held ? prev.vx : 0, vy = prev.held ? prev.vy : 0;
+    if (prev.held && dt > 0) {
+      vx = vx * 0.5 + ((c.x - prev.x) / dt) * 0.5;
+      vy = vy * 0.5 + ((c.y - prev.y) / dt) * 0.5;
+    }
+    // The feet trail the hand and swing back (Shimeji's footDx, per 40 ms tick).
+    const k = dt / 40;
+    const sway = prev.held ? ((prev.sway ?? 0) + (c.x - prev.x) * 0.1 * Math.min(1, k || 1)) * Math.pow(0.8, k) : 0;
+    Object.assign(s, { x: c.x, y: c.y, vx, vy, held: true, onFloor: false, climbing: false, oneShot: null, behind: false, leapTo: null, peek: 0, sway: clamp(sway, -12, 12), thrown: false, ride: null });
     advance(s, "drag", dt, inp.frameMs);
     return s;
   }
-  if (s.held || inp.released) Object.assign(s, { held: false, onFloor: false, climbing: false, vx: 0, vy: 0, intent: "idle", intentT: 0 });
+  if (s.held) {
+    // Let go: it leaves with the hand's speed (a throw), or drops straight down when the hand was still.
+    const k = clamp(inp.throwStrength ?? 1, 0, 2);
+    const vx = clamp(s.vx * k, -PHYS.maxThrow, PHYS.maxThrow), vy = clamp(s.vy * k, -PHYS.maxThrow, PHYS.maxFall);
+    const thrown = Math.hypot(vx, vy) > 0.15;
+    Object.assign(s, { held: false, onFloor: false, climbing: false, vx: thrown ? vx : 0, vy: thrown ? vy : 0, thrown, intent: "idle", intentT: 0 });
+    if (thrown) s.facing = sign(vx, s.facing);
+  } else if (inp.released) Object.assign(s, { held: false, onFloor: false, climbing: false, vx: 0, vy: 0, intent: "idle", intentT: 0 });
+  if (s.sway) s.sway = Math.abs(s.sway) < 0.5 ? 0 : s.sway * Math.pow(0.8, dt / 40);
 
   const away = inp.idleMs > AWAY_MS;
   if (s.asleep && !away && r >= 3) s.oneShot = { pose: "wave", left: WAVE_MS }; // welcome back
   s.asleep = away;
 
-  if (inp.petted) { s.oneShot = { pose: "petted", left: PETTED_MS }; s.mood = Math.min(1, s.mood + 0.15); }
+  // Touch (§13.1): a pat on the head pleases it, a poke in the body startles it. Too many in a row and it has
+  // had enough: it steps away and the count starts over. Nothing here ever lowers its mood for being left alone.
+  s.pats = Math.max(0, (s.pats ?? 0) - dt / PAT_FADE_MS);
+  const touch = inp.touch ?? (inp.petted ? "head" : null);
+  let enough = false;
+  if (touch) {
+    s.pats += 1;
+    if (s.pats > PAT_ENOUGH) { enough = true; s.pats = 0; s.oneShot = null; }
+    else if (touch === "head") { s.oneShot = { pose: "petted", left: PETTED_MS }; s.mood = Math.min(1, s.mood + 0.15); }
+    else s.oneShot = { pose: "oops", left: POKE_MS };
+  }
 
   const mp = magicPose(inp.magic, now);
   if ((mp === "happy" || mp === "oops") && inp.magic!.at !== s.magicAt) {
@@ -502,7 +577,20 @@ export function step(prev: PetState, inp: StepInputs, rng: Rng): PetState {
   if (s.climbing && r < 4 && s.force <= 0) s.climbing = false;
   if (s.climbing) climbStep(s, inp, box, dt);
   else if (s.onFloor) {
-    const floor = floorAt(world, s.x, s.y);
+    let floor = floorAt(world, s.x, s.y);
+    // Rides along: the window top it stood on moved a little (same width, nearby), so the pet goes with it.
+    if (s.ride && inp.rideWindows !== false) {
+      const f = floor && floor.kind === "window" && Math.abs(floor.w - s.ride.w) < 1 ? floor : floor ? null : rideFloor(world, s, box);
+      if (f) { s.x = clamp(s.x + (f.x - s.ride.x), f.x, f.x + f.w); s.y = f.y; floor = f; }
+    }
+    s.ride = floor?.kind === "window" ? { x: floor.x, w: floor.w } : null;
+    if (floor && enough && r >= 2) {
+      // Enough pats: a few steps away from the hand, on whichever side has room.
+      const [lo, hi] = bounds(s, inp, floor, box);
+      const dir = sign(s.x - (inp.pointer?.x ?? s.x - s.facing), s.facing);
+      const a = clamp(s.x + dir * 90, lo, hi), b = clamp(s.x - dir * 90, lo, hi);
+      s.intent = "stepAside"; s.targetX = Math.abs(a - s.x) >= Math.abs(b - s.x) ? a : b; s.intentT = 3000;
+    }
     if (!floor) s.onFloor = false; // the window under it moved or closed
     else if (stayPut) s.vx = 0;
     else if (r < 2 && s.force <= 0) {
@@ -576,6 +664,10 @@ export function command(prev: PetState, cmd: PetCommand, world: PetWorld, box: B
       break;
     case "sleep": s.intent = "sleep"; s.intentT = 8000; s.vx = 0; s.targetX = null; break;
     case "wave": s.oneShot = { pose: "wave", left: WAVE_MS }; break;
+    case "sit":
+      if (!floor) return { state: prev, ok: false };
+      Object.assign(s, { intent: "sit", intentT: SIT_HERE_MS, vx: 0, targetX: null });
+      break;
     case "home": {
       const h = nearestHome(world, box);
       Object.assign(s, { x: h.x, y: h.y, vx: 0, vy: 0, onFloor: true, behind: false, intent: "idle", intentT: 1500, targetX: null });
@@ -585,6 +677,17 @@ export function command(prev: PetState, cmd: PetCommand, world: PetWorld, box: B
       return { state: prev, ok: false };
   }
   return { state: s, ok: true };
+}
+
+/** The window top the pet was standing on, after it moved: the same width, within RIDE_PX, with room above. */
+function rideFloor(world: PetWorld, s: PetState, box: Box): Floor | null {
+  let best: Floor | null = null, bestD = Infinity;
+  for (const f of world.floors) {
+    if (f.kind !== "window" || !s.ride || Math.abs(f.w - s.ride.w) >= 1 || f.y < box.h) continue;
+    const d = Math.hypot(f.x - s.ride.x, f.y - s.y);
+    if (d <= RIDE_PX && d < bestD) { best = f; bestD = d; }
+  }
+  return best;
 }
 
 function groundY(world: PetWorld): number {

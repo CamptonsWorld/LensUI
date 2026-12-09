@@ -47,6 +47,8 @@ export interface DeskPointer {
   released?: boolean;
   /** A quick double click: the pet was petted. */
   petted?: boolean;
+  /** Where on the pet the quick double click landed: the head is a pat, the body a poke (pets.md §13.1). */
+  touch?: "head" | "body";
   /** The pointer while it is next to the pet (Rust's pet://pointer, never reported elsewhere), and how
    *  long it has been near. Lets the pet look at it and step aside. */
   hover?: { x: number; y: number; down: boolean } | null;
@@ -62,6 +64,8 @@ export interface DrawCommand {
   x: number;
   y: number;
   flip: boolean;
+  /** While carried: the lean in degrees, feet trailing the hand (0 when not carried). */
+  tilt: number;
 }
 
 export interface DeskFrame {
@@ -273,6 +277,8 @@ export function tickDesk(desk: Desk, facts: DeskFacts, pointer: DeskPointer = {}
       personality: desk.spec.personality,
       idleMs: env.idleMs,
       petted: first && !!pointer.petted,
+      touch: first ? pointer.touch ?? null : null,
+      hour: new Date(now).getHours(),
       dragTo: pointer.dragTo ?? null,
       released: first && !!pointer.released,
       now,
@@ -312,7 +318,7 @@ export function tickDesk(desk: Desk, facts: DeskFacts, pointer: DeskPointer = {}
   return {
     level,
     vis,
-    draw: { pose: s.pose, frame, zoom, x: at.draw.x, y: at.draw.y, flip: s.facing === -1 },
+    draw: { pose: s.pose, frame, zoom, x: at.draw.x, y: at.draw.y, flip: s.facing === -1, tilt: env.reducedMotion ? 0 : Math.round((s.sway ?? 0) * 1.5) },
     box: at.box,
     fps,
     sleepMs,
@@ -324,9 +330,9 @@ export function tickDesk(desk: Desk, facts: DeskFacts, pointer: DeskPointer = {}
 
 /** Rows the pet menu shows, in order. "Ask Lens Magic" only when the pet is Magic's body (decision D1). "Chat"
  *  opens the pet chat and "studio" the Pet maker (docs/plans/pets.md §10). */
-export type MenuAction = "chat" | "pet" | "settle" | "putAway" | "studio" | "magic";
+export type MenuAction = "chat" | "pet" | "sitHere" | "settle" | "putAway" | "studio" | "magic";
 export function menuActions(settings: PetSettings): MenuAction[] {
-  const rows: MenuAction[] = ["chat", "pet", "settle", "putAway", "studio"];
+  const rows: MenuAction[] = ["chat", "pet", "sitHere", "settle", "putAway", "studio"];
   if (settings.magicBody) rows.push("magic");
   return rows;
 }
@@ -381,4 +387,9 @@ function clampRect(r: Rect, keep: Rect | null): Rect {
 export function sameRect(a: Rect | null, b: Rect | null): boolean {
   if (!a || !b) return a === b;
   return a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
+}
+
+/** Head or body: a touch in the upper part of the pet's box is a pat on the head, lower down a poke (§13.1). */
+export function touchZone(pet: Rect, y: number): "head" | "body" {
+  return y < pet.y + pet.h * 0.55 ? "head" : "body";
 }

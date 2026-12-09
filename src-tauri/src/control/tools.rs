@@ -71,7 +71,7 @@ pub const TOOLS: &[ToolSpec] = &[
         description: "Returns the messages the user typed to connected apps in the pet chat since you last listened (oldest first). With wait (1-20 seconds) Lens holds the call until a new message arrives or the time is up. These are the user's own words." },
     // The Pet lab (docs/plans/pets.md §11): one move now; nothing on the PC changes.
     ToolSpec { name: "lens_pet_do", capability: Capability::ReadSettings, read_only: true,
-        description: "Asks the desktop pet to do one move now: dock (hop onto the Dock), tuck (go behind the Dock, then pop up onto it), climb (the nearest window side), walk, run, fall (drop from the top of the screen), sleep, wave or home. The move plays out even at a quiet level, then the pet's level takes over again. Handy with the Pet lab open, where the pet also shows in screenshots." },
+        description: "Asks the desktop pet to do one move now: dock (hop onto the Dock), tuck (go behind the Dock, then pop up onto it), climb (the nearest window side), walk, run, fall (drop from the top of the screen), sleep, wave, home or sit (sit where it is and stay a while). The move plays out even at a quiet level, then the pet's level takes over again. Handy with the Pet lab open, where the pet also shows in screenshots." },
     // Lens Studio, the everything editor (docs/plans/lens-studio.md). The person's draft is theirs:
     // an app can read it and suggest changes, and only the person's Apply changes the desktop.
     ToolSpec { name: "lens_studio_open", capability: Capability::ReadSettings, read_only: true,

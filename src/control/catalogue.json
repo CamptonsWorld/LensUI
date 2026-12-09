@@ -5215,7 +5215,7 @@
     },
     {
       "capability": "read_settings",
-      "description": "Asks the desktop pet to do one move now: dock (hop onto the Dock), tuck (go behind the Dock, then pop up onto it), climb (the nearest window side), walk, run, fall (drop from the top of the screen), sleep, wave or home. The move plays out even at a quiet level, then the pet's level takes over again. Handy with the Pet lab open, where the pet also shows in screenshots.",
+      "description": "Asks the desktop pet to do one move now: dock (hop onto the Dock), tuck (go behind the Dock, then pop up onto it), climb (the nearest window side), walk, run, fall (drop from the top of the screen), sleep, wave, home or sit (sit where it is and stay a while). The move plays out even at a quiet level, then the pet's level takes over again. Handy with the Pet lab open, where the pet also shows in screenshots.",
       "name": "lens_pet_do"
     },
     {

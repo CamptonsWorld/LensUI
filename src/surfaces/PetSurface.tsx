@@ -24,7 +24,7 @@ import { AWAY_MS } from "../pets/life/visibility";
 import { NoticeQueue, newAttention, wants, type Notice } from "../pets/life/notices";
 import { PRESENCE_EVENT } from "../lensmagic/agent/presence";
 import {
-  createDesk, deskCommand, HEARTBEAT_MS, hitRect, menuActions, menuSize, placeMenu, sameRect, settleDown, setDeskPet, tickDesk,
+  createDesk, deskCommand, HEARTBEAT_MS, hitRect, menuActions, menuSize, placeMenu, sameRect, settleDown, setDeskPet, tickDesk, touchZone,
   type Desk, type DeskFrame, type DeskPointer, type DeskWorldFacts, type MenuAction,
 } from "../pets/desk/controller";
 import { PetMenu } from "../pets/desk/PetMenu";
@@ -126,6 +126,8 @@ export const PetSurface: React.FC = () => {
     desk: null as Desk | null,
     pointer: {} as DeskPointer,
     hover: null as { x: number; y: number; down: boolean; since: number } | null,
+    /** The pet's box of the last frame drawn, logical px: where a touch landed (head or body). */
+    petBox: null as Rect | null,
     frame: null as DeskFrame | null,
     menuRect: null as Rect | null,
     held: false,
@@ -214,9 +216,22 @@ export const PetSurface: React.FC = () => {
         if (o && o.dataset.pose !== d.pose) o.dataset.pose = d.pose;
         if (o) o.dataset.flip = d.flip ? "1" : "0";
       } else {
-        drawPet(ctx, L.desk.spec, d.pose, d.frame, d.zoom, d.x, d.y, d.flip);
         const side = L.desk.spec.size * d.zoom;
-        L.drawn = { x: d.x, y: d.y, w: side, h: side };
+        if (d.tilt) {
+          // Carried: it hangs from the hand (the top of its box) and its feet trail behind.
+          ctx.save();
+          ctx.translate(d.x + side / 2, d.y);
+          ctx.rotate((d.tilt * Math.PI) / 180);
+          ctx.translate(-(d.x + side / 2), -d.y);
+          drawPet(ctx, L.desk.spec, d.pose, d.frame, d.zoom, d.x, d.y, d.flip);
+          ctx.restore();
+          const m = Math.ceil(side * 0.4);
+          L.drawn = { x: d.x - m, y: d.y - m, w: side + m * 2, h: side + m * 2 };
+        } else {
+          drawPet(ctx, L.desk.spec, d.pose, d.frame, d.zoom, d.x, d.y, d.flip);
+          L.drawn = { x: d.x, y: d.y, w: side, h: side };
+        }
+        L.petBox = f.box;
       }
       if (el) {
         el.style.visibility = "visible";
@@ -557,6 +572,10 @@ export const PetSurface: React.FC = () => {
         L.pointer.petted = true;
         L.poke();
         return;
+      case "sitHere":
+        if (L.desk) deskCommand(L.desk, "sit");
+        L.poke();
+        return;
       case "settle":
         if (L.desk) settleDown(L.desk, Date.now());
         L.poke();
@@ -631,7 +650,10 @@ export const PetSurface: React.FC = () => {
         window.clearTimeout(clickTimer.current);
         clickTimer.current = 0;
         closeMenu();
-        L.pointer.petted = true;
+        // Head or body: a pat pleases it, a poke startles it, and too many of either and it steps away.
+        const b = L.petBox;
+        if (b) L.pointer.touch = touchZone(b, e.clientY);
+        else L.pointer.petted = true;
         L.poke();
       } else {
         const wasOpen = !!menu?.open;
