@@ -36,7 +36,7 @@ fn off_by_default_and_matches_the_frontend_defaults() {
             "speech": false, "layer": "free", "roamer": "pet", "reach": "dock", "notify": "lens",
             "opacity": 100, "hideOnHover": false, "throwStrength": 100, "gravity": 100, "rideWindows": true,
             "dayNight": true, "touchZones": true, "fpsCap": 0, "off": [], "bubblesPerHour": 12, "bubbleSeconds": 7,
-            "apps": { "enabled": false, "music": true, "timer": true, "snip": true, "browser": true, "calendar": true, "voice": true, "quick": true },
+            "apps": { "enabled": false, "music": true, "timer": true, "browser": true, "voice": true },
             "agentPets": false, "agentShow": "one"
         })
     );

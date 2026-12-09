@@ -190,3 +190,22 @@ html.lens-pet-page #root { background: transparent !important; overflow: hidden;
 }
 .pet-map-wall { stroke: rgb(var(--lens-ink) / 0.3); stroke-width: 1; stroke-dasharray: 2 4; }
 .pet-map-home { fill: var(--lens-accent-ui); }
+
+/* On the music player while a song plays: one small note drifts up and fades, again every few seconds. */
+.pet-note {
+  position: absolute;
+  top: -6px;
+  right: 0;
+  font: 600 13px/1 var(--lens-font, system-ui);
+  color: var(--lens-accent-ui, var(--lens-fg));
+  pointer-events: none;
+  animation: pet-note-rise 2.4s ease-out infinite;
+}
+@keyframes pet-note-rise {
+  0% { transform: translateY(6px); opacity: 0; }
+  20% { opacity: 0.9; }
+  100% { transform: translate(6px, -16px); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pet-note { animation: none; opacity: 0.8; }
+}

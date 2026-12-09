@@ -11,6 +11,7 @@ import type { MagicPresence, PetEnv, PetLevel, PetPose, PetSettings, PetSpec, Pe
 import { generateFrames } from "../art/generate";
 import { petZoom } from "../art/render";
 import { command, newPetState, petRng, step, type Intent, type PetCommand, type PetState, type Rng } from "../life/behaviour";
+import type { AppCue } from "../life/apps";
 import { bubbleText, MAGIC_STALE_MS, magicPose } from "../life/magicLink";
 import { effectiveLevel, LEVEL_BUDGET, type EffectiveLevel, type Visibility } from "../life/visibility";
 import { worldFrom, type Box } from "../life/world";
@@ -35,6 +36,8 @@ export interface DeskFacts {
   magic: MagicPresence | null;
   /** Wall clock, ms (the same clock as MagicPresence.at). */
   now: number;
+  /** What a Lens app asks of the pet right now (src/pets/life/apps.ts appCue), or nothing. */
+  cue?: AppCue | null;
   /** The Dock slid away (auto-hide): a pet on it sinks with it (pets.md §12.2). */
   dockHidden?: boolean;
 }
@@ -85,6 +88,8 @@ export interface DeskFrame {
   ask: boolean;
   /** Behind the Dock: the window asks to sit under the Dock's (pet_layer). */
   behind: boolean;
+  /** A small note floats over the pet (it is on the music player while a song plays). */
+  note?: boolean;
 }
 
 export interface Desk {
@@ -103,6 +108,8 @@ export interface Desk {
   lastBox?: Box;
   /** How far the pet has sunk with a hidden Dock, logical px (0 = not at all). */
   sink?: number;
+  /** The Lens app one-off last played (AppCue.once.at), so each plays once. */
+  onceAt?: number;
 }
 
 export type FrameOf = (spec: PetSpec, pose: PetPose, ms: number) => number;
@@ -247,7 +254,8 @@ export function tickDesk(desk: Desk, facts: DeskFacts, pointer: DeskPointer = {}
   const vis = deskVisibility(facts, desk);
   const level = vis.level;
   const budget = LEVEL_BUDGET[level];
-  if (level === "off" || level === "hidden" || budget.fpsMoving === 0) {
+  const cue = facts.cue ?? null;
+  if (level === "off" || level === "hidden" || budget.fpsMoving === 0 || cue?.hide) {
     desk.last = facts.now;
     return NOTHING(level, vis);
   }
@@ -270,6 +278,11 @@ export function tickDesk(desk: Desk, facts: DeskFacts, pointer: DeskPointer = {}
   const skipped = gap - walk;
   let s = desk.state;
   if (skipped > 0) s = { ...s, intentT: s.intentT - skipped, poseT: s.poseT + skipped };
+  // A Lens app's one-off (a timer rang, a download finished): once per event.
+  if (cue?.once && cue.once.at !== desk.onceAt && !s.held) {
+    desk.onceAt = cue.once.at;
+    s = { ...s, oneShot: { pose: cue.once.pose, left: cue.once.ms } };
+  }
   let first = true;
   do {
     const dt = Math.min(SLICE_MS, walk);
@@ -289,6 +302,7 @@ export function tickDesk(desk: Desk, facts: DeskFacts, pointer: DeskPointer = {}
       gravity: (settings.gravity ?? 100) / 100,
       rideWindows: settings.rideWindows !== false,
       allow: offMap(settings.off),
+      cue: cue?.pose ? { x: cue.x, floor: cue.floor, pose: cue.pose } : null,
       dragTo: pointer.dragTo ?? null,
       released: first && !!pointer.released,
       now,
@@ -336,6 +350,7 @@ export function tickDesk(desk: Desk, facts: DeskFacts, pointer: DeskPointer = {}
     bubble,
     ask: vis.ask && mp === "ask",
     behind: s.behind,
+    note: !!cue?.note && !!s.perched && !still,
   };
 }
 

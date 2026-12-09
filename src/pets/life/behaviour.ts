@@ -62,6 +62,8 @@ export interface PetState {
   thrown?: boolean;
   /** The window top it stands on (its left edge and width), so it rides along when that window moves (§13.1). */
   ride?: { x: number; w: number } | null;
+  /** At the spot a Lens app asked for (the music player): it stays there while the app's cue lasts (§15). */
+  perched?: boolean;
   /** Recent touches, fading by one every PAT_FADE_MS. Past PAT_ENOUGH it has had enough and steps away. */
   pats?: number;
 }
@@ -92,6 +94,8 @@ export interface StepInputs {
   hour?: number;
   /** Behaviours switched off one by one (Settings > Pets > Advanced). "idle" can't be switched off. */
   allow?: Partial<Record<Intent, boolean>>;
+  /** A Lens app's cue (src/pets/life/apps.ts): where to go and stand, and how to hold itself there. */
+  cue?: { x?: number; floor?: "dock" | "topbar"; pose: "groove" | "sit" | "lookUp" } | null;
   /** Stays on a window top while the window moves. Missing: yes. */
   rideWindows?: boolean;
   dragTo?: { x: number; y: number } | null;
@@ -476,6 +480,9 @@ function fallStep(s: PetState, inp: StepInputs, box: Box, dt: number): void {
   } else s.y = ny;
 }
 
+/** One bar of the groove: a pleased hop, then a beat standing, facing the other way each bar. */
+export const GROOVE_BAR_MS = 1680;
+
 function poseFor(s: PetState, inp: StepInputs, box: Box, mp: PetPose | null): PetPose {
   if (s.held) return "drag";
   if (mp === "ask") return "ask";
@@ -484,6 +491,7 @@ function poseFor(s: PetState, inp: StepInputs, box: Box, mp: PetPose | null): Pe
   if (s.climbing) return "climb";
   if (!s.onFloor) return s.vy < 0 ? "jump" : "fall";
   if (s.asleep) return "sleep";
+  if (s.perched && inp.cue) return inp.cue.pose === "groove" ? ((inp.now ?? 0) % GROOVE_BAR_MS < 560 ? "happy" : "idle") : inp.cue.pose;
   switch (s.intent) {
     case "blink": case "sit": case "sleep": return s.intent;
     case "tucked": return "lookUp";
@@ -548,6 +556,7 @@ export function step(prev: PetState, inp: StepInputs, rng: Rng): PetState {
     if (thrown) s.facing = sign(vx, s.facing);
   } else if (inp.released) Object.assign(s, { held: false, onFloor: false, climbing: false, vx: 0, vy: 0, intent: "idle", intentT: 0 });
   if (s.sway) s.sway = Math.abs(s.sway) < 0.5 ? 0 : s.sway * Math.pow(0.8, dt / 40);
+  if (!inp.cue) s.perched = false;
 
   const away = inp.idleMs > AWAY_MS;
   if (s.asleep && !away && r >= 3) s.oneShot = { pose: "wave", left: WAVE_MS }; // welcome back
@@ -593,6 +602,7 @@ export function step(prev: PetState, inp: StepInputs, rng: Rng): PetState {
     }
     if (!floor) s.onFloor = false; // the window under it moved or closed
     else if (stayPut) s.vx = 0;
+    else if (inp.cue && r >= 2 && cueStep(s, inp, floor, box, dt)) { /* a Lens app has its attention */ }
     else if (r < 2 && s.force <= 0) {
       s.vx = 0; // Resting: poses change, x never does
       if (MIN_RANK[s.intent] > r || s.intentT <= 0) pick(s, inp, floor, box, rng);
@@ -677,6 +687,39 @@ export function command(prev: PetState, cmd: PetCommand, world: PetWorld, box: B
       return { state: prev, ok: false };
   }
   return { state: s, ok: true };
+}
+
+/**
+ * A Lens app's cue (§15). With a spot (the music player on the Dock): walk under it, hop up, walk to it, stay.
+ * Without one: stay where it is. True while the cue has the pet; false when the spot can't be reached, so the
+ * pet carries on as usual and simply holds the cue's pose where it stands.
+ */
+function cueStep(s: PetState, inp: StepInputs, floor: Floor, box: Box, dt: number): boolean {
+  const cue = inp.cue!;
+  const hold = () => { s.vx = 0; s.perched = true; s.intent = "idle"; s.intentT = 600; s.targetX = null; return true; };
+  if (cue.x === undefined || !cue.floor) return hold();
+  const target = inp.world.floors.find((f) => f.kind === cue.floor);
+  if (!target || target.w < box.w) return hold();
+  const x = clamp(cue.x, Math.max(target.x + box.w / 2, box.w / 2), Math.min(target.x + target.w - box.w / 2, inp.world.width - box.w / 2));
+  const there = floor.kind === cue.floor;
+  // Not on that floor yet: walk to under (or over) the spot on this one, then hop across.
+  const lo = Math.max(floor.x, box.w / 2), hi = Math.min(floor.x + floor.w, inp.world.width - box.w / 2);
+  const goal = there ? x : clamp(x, lo, hi);
+  const d = goal - s.x;
+  if (Math.abs(d) > PHYS.walk * dt) {
+    s.perched = false;
+    s.facing = sign(d, s.facing);
+    s.vx = s.facing * PHYS.walk;
+    s.x += s.vx * dt;
+    s.intent = "walk"; s.targetX = goal; s.intentT = 600;
+    return true;
+  }
+  s.x = goal;
+  if (there) return hold();
+  s.perched = false;
+  s.force = Math.max(s.force, 2000);
+  hop(s, target);
+  return true;
 }
 
 /** The window top the pet was standing on, after it moved: the same width, within RIDE_PX, with room above. */

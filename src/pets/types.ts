@@ -175,13 +175,10 @@ export interface PetApps {
   enabled: boolean;
   music: boolean;
   timer: boolean;
-  snip: boolean;
   browser: boolean;
-  calendar: boolean;
   voice: boolean;
-  quick: boolean;
 }
-export const DEFAULT_PET_APPS: PetApps = { enabled: false, music: true, timer: true, snip: true, browser: true, calendar: true, voice: true, quick: true };
+export const DEFAULT_PET_APPS: PetApps = { enabled: false, music: true, timer: true, browser: true, voice: true };
 
 /** Behaviours that can be switched off one by one, in the order Settings lists them (mirrors config.rs). */
 export const PET_BEHAVIOURS = ["sit", "sleep", "look", "shuffle", "walk", "perch", "jumpDown", "follow", "run", "chase", "climb", "hop", "tuck"] as const;

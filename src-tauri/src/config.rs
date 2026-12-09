@@ -1256,21 +1256,15 @@ pub struct PetApps {
     pub music: bool,
     /// Sits by a running timer and holds a sign in its last minute.
     pub timer: bool,
-    /// Ducks out of the way while a snip is taken.
-    pub snip: bool,
     /// Pleased when a Lens Browser download finishes.
     pub browser: bool,
-    /// Taps its wrist a few minutes before the next calendar event (the time only, never the title).
-    pub calendar: bool,
-    /// Tilts an ear while Lens Voice is listening.
+    /// Looks up while Lens Voice is listening.
     pub voice: bool,
-    /// Small reactions to Quick Settings (mute, Night Light).
-    pub quick: bool,
 }
 
 impl Default for PetApps {
     fn default() -> Self {
-        Self { enabled: false, music: true, timer: true, snip: true, browser: true, calendar: true, voice: true, quick: true }
+        Self { enabled: false, music: true, timer: true, browser: true, voice: true }
     }
 }
 

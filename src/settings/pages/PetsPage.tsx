@@ -73,12 +73,9 @@ const FPS_CAPS: { id: string; label: string }[] = [
 /** Lens apps the pet can join in with: setting key, chip label, what it does (docs/plans/pets.md §15). */
 const APP_ROWS: [Exclude<keyof PetApps, "enabled">, string, string][] = [
   ["music", "Music", "Hops onto the Lens Music player and bobs while a song plays; sits when it is paused."],
-  ["timer", "Timers", "Sits up for the last minute of a timer and stretches when it ends."],
-  ["snip", "Snip", "Ducks out of sight while you take a snip."],
+  ["timer", "Timers", "Sits up for the last minute of a timer and is pleased when it ends."],
   ["browser", "Browser", "Is pleased when a download finishes."],
-  ["calendar", "Calendar", "Looks up at you five minutes before your next event. It reads the time, never the title."],
   ["voice", "Voice", "Looks up while Lens is listening."],
-  ["quick", "Quick Settings", "A small start when you mute the sound or switch on Night Light."],
 ];
 
 function feelSummary(s: PetSettings): string {
@@ -352,7 +349,7 @@ export const PetsPage: React.FC<PageProps> = ({ section, config, updateConfig })
         summary={settings.apps.enabled ? `Joins in with ${APP_ROWS.filter(([k]) => settings.apps[k]).length} of ${APP_ROWS.length}` : "Off"}
         forceOpen={section === "apps"}
       >
-        <Row label="Pets join in with Lens apps" desc="Your pet hops onto the Lens Music player while a song plays, sits by a timer, and ducks out of a snip. It reads only what Lens already knows, like playing or paused.">
+        <Row label="Pets join in with Lens apps" desc="Your pet hops onto the Lens Music player while a song plays, watches the last minute of a timer, and is pleased when a download finishes. It reads only what Lens already knows, like playing or paused.">
           <Toggle label="Pets join in with Lens apps" checked={settings.apps.enabled} onChange={(v) => patch({ apps: { ...settings.apps, enabled: v } })} />
         </Row>
         {settings.apps.enabled && (

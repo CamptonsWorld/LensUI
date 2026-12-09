@@ -22,6 +22,7 @@ import { STARTER_PETS, starterById } from "../pets/art/starters";
 import { AI_EVENT, presenceFromEvent } from "../pets/life/magicLink";
 import { AWAY_MS } from "../pets/life/visibility";
 import { NoticeQueue, newAttention, wants, type Notice } from "../pets/life/notices";
+import { appCue, musicSignal, PERCH_EVENT, timerSignal, type AppSignals } from "../pets/life/apps";
 import { PRESENCE_EVENT } from "../lensmagic/agent/presence";
 import {
   createDesk, deskCommand, HEARTBEAT_MS, hitRect, menuActions, menuSize, placeMenu, sameRect, settleDown, setDeskPet, tickDesk, touchZone,
@@ -112,6 +113,7 @@ export const PetSurface: React.FC = () => {
   /** A connected app's line from the pet chat (pet://say), shown for a few seconds over any Magic bubble. */
   const [said, setSaid] = useState<string | null>(null);
   const [ask, setAsk] = useState(false);
+  const [note, setNote] = useState(false);
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [dragging, setDragging] = useState(false);
   /** Who is drawn: the pet's sprite, or the Lens orb (settings.roamer). */
@@ -130,6 +132,12 @@ export const PetSurface: React.FC = () => {
     desk: null as Desk | null,
     pointer: {} as DeskPointer,
     hover: null as { x: number; y: number; down: boolean; since: number } | null,
+    /** What the Lens apps are doing, as far as the pet may know (src/pets/life/apps.ts). */
+    apps: {} as AppSignals,
+    musicSpot: null as { centre: number; width: number } | null,
+    timersDone: 0,
+    downloadsDone: null as Set<string> | null,
+    note: false,
     /** The pet's box of the last frame drawn, logical px: where a touch landed (head or body). */
     petBox: null as Rect | null,
     frame: null as DeskFrame | null,
@@ -285,7 +293,11 @@ export const PetSurface: React.FC = () => {
       const faded = L.settings.hideOnHover && !!L.hover && Date.now() - L.hover.since > 250 && !L.held;
       const solid = String(((L.settings.opacity || 100) / 100) * (faded ? HOVER_FADE : 1));
       if (canvas.current && canvas.current.style.opacity !== solid) canvas.current.style.opacity = solid;
-      const f = tickDesk(L.desk, { settings: L.settings, env, world: { ...L.world, scale }, magic: L.magic, now: Date.now(), dockHidden: !L.dockShown }, { ...L.pointer, ...hover });
+      const tickNow = Date.now();
+      if (L.apps.music && L.apps.music.spot !== L.musicSpot) L.apps.music = { ...L.apps.music, spot: L.musicSpot };
+      const cue = appCue(L.settings.apps, L.apps, tickNow, L.dockShown ? L.world.dock : null);
+      const f = tickDesk(L.desk, { settings: L.settings, env, world: { ...L.world, scale }, magic: L.magic, now: tickNow, dockHidden: !L.dockShown, cue }, { ...L.pointer, ...hover });
+      if (!!f.note !== L.note) setNote((L.note = !!f.note));
       L.pointer = L.pointer.dragTo ? { dragTo: L.pointer.dragTo } : {};
       L.frame = f;
       sizeCanvas();
@@ -422,6 +434,39 @@ export const PetSurface: React.FC = () => {
       }),
       listen<{ app?: unknown; title?: unknown }>("pet://notify", (e) => {
         notice({ app: typeof e.payload?.app === "string" ? e.payload.app : "Lens", title: typeof e.payload?.title === "string" ? e.payload.title : "", source: "sample" });
+      }),
+      // Lens apps (pets.md §15): only what Lens already knows. Playing or paused, a timer's end, a finished
+      // download, Lens listening. Never a title, a label, a file name or any sound.
+      listen<{ status?: unknown; trackKey?: unknown }>("lens://music/now", (e) => {
+        const status = typeof e.payload?.status === "string" ? e.payload.status : "none";
+        const trackKey = typeof e.payload?.trackKey === "string" ? e.payload.trackKey : "";
+        L.apps.music = musicSignal(L.apps.music, { status, trackKey }, Date.now());
+        poke();
+      }),
+      listen<{ centre?: unknown; width?: unknown } | null>(PERCH_EVENT, (e) => {
+        const c = Number(e.payload?.centre), w = Number(e.payload?.width);
+        const spot = e.payload && Number.isFinite(c) && Number.isFinite(w) ? { centre: c, width: w } : null;
+        L.musicSpot = spot;
+        if (L.apps.music) L.apps.music = { ...L.apps.music, spot };
+        poke();
+      }),
+      listen<{ endsAtMs: number | null; paused: boolean; done: boolean }[]>("lens://coreapp-timers", (e) => {
+        const items = Array.isArray(e.payload) ? e.payload : [];
+        const rang = items.filter((t) => t?.done).length;
+        if (rang > L.timersDone) L.apps.timerRangAt = Date.now();
+        L.timersDone = rang;
+        L.apps.timerEndsAt = timerSignal(items);
+        poke();
+      }),
+      listen<{ id?: unknown; state?: unknown }[]>("lens://browser/downloads", (e) => {
+        const done = new Set((Array.isArray(e.payload) ? e.payload : []).filter((d) => d?.state === "done" || d?.state === "complete" || d?.state === "completed").map((d) => String(d.id)));
+        if (L.downloadsDone && [...done].some((id) => !L.downloadsDone!.has(id))) L.apps.downloadAt = Date.now();
+        L.downloadsDone = done;
+        poke();
+      }),
+      listen<{ state?: unknown }>("lens://voice/state", (e) => {
+        L.apps.listening = e.payload?.state === "listening";
+        poke();
       }),
       listen<{ id?: unknown }>("pet://preview", (e) => {
         // A preview that replaced the adopted pet's file: show the new look.
@@ -709,6 +754,7 @@ export const PetSurface: React.FC = () => {
           </div>
         ) : null}
         {ask ? <span className="pet-ask-mark" aria-label="Needs your OK" role="img" /> : null}
+        {note && !ask ? <span className="pet-note" aria-hidden="true">♪</span> : null}
       </div>
       {menu ? (
         <PetMenu name={name} actions={menu.actions} rect={menu.rect} open={menu.open} onPick={pick} onClose={closeMenu} onGone={menuGone} />

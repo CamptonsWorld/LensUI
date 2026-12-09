@@ -3810,16 +3810,10 @@ export interface PetApps {
   music: boolean;
   /** Sits by a running timer and holds a sign in its last minute. */
   timer: boolean;
-  /** Ducks out of the way while a snip is taken. */
-  snip: boolean;
   /** Pleased when a Lens Browser download finishes. */
   browser: boolean;
-  /** Taps its wrist a few minutes before the next calendar event (the time only, never the title). */
-  calendar: boolean;
-  /** Tilts an ear while Lens Voice is listening. */
+  /** Looks up while Lens Voice is listening. */
   voice: boolean;
-  /** Small reactions to Quick Settings (mute, Night Light). */
-  quick: boolean;
 }
 
 /** Rust: `pets::chat::PetChatMessage` */
