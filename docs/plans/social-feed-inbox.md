@@ -53,7 +53,7 @@ list lives in `src/feeds/channels.ts`.
 | Wave | What | State |
 |---|---|---|
 | 1 | Channel list (`src/feeds/channels.ts`); Feeds & Messages setup (`src/setup/feature/SocialFlow.tsx`, `socialSetup.ts`); side-by-side chips and a setup button in the Feeds column; Threads accounts that arrive through Mastodon wear the Threads mark | Built. Not yet run in a real Lens window |
-| 2 | Beeper link: find Beeper, approve inside Beeper, chats and unread in the inbox, replies behind the approval card. Reddit's API source retired with a plain note | Next |
+| 2 | Beeper link (`src-tauri/src/messages/beeper.rs`, `src/messages/BeeperLink.tsx`): find Beeper, link with a token made in Beeper, chats, unread and recent lines in the inbox, replies behind the approval card | Built with the token route. Not yet tried against a real Beeper. Approving inside Beeper with no token to copy (its OAuth route) and retiring Reddit's API source are still to do |
 | 3 | Bluesky sign-in without an app password, Bluesky messages and Mastodon mentions in the inbox; Tumblr, Twitch, Hacker News, Lemmy, Nostr | After wave 2 |
 | 4 | Tab readers for X, Instagram, Facebook, Reddit, Threads (`src-tauri/src/browser/feed_reader.js`, `src-tauri/src/feeds/reader.rs`), switched on per site in Settings › Feeds › Read from my own tabs | Built. The selectors are proven only on hand-made pages (`tools/feeds/fixtures`), not on the live sites |
 | Later | Google and Microsoft sign-ins (YouTube subscriptions, mail); Telegram native client; a signed package so the Windows notification mirror works | Not scheduled |
@@ -75,6 +75,34 @@ channels · Connect your feed · Connect your inbox · Keep it calm · Done.
   ("Set up your feed"), and `open_feature_setup` with `social`.
 
 Shots: `node tools/parity/build.mjs && node tools/parity/featuresetup/shoot.mjs`.
+
+## The Beeper link (wave 2)
+
+Beeper Desktop runs a documented API on the PC it is installed on
+(developers.beeper.com/desktop-api). The link uses it for people who already keep their messengers
+in Beeper; Lens does not install, bundle or sign in to Beeper.
+
+- **One address.** `beeper::BASE` is `http://localhost:23373`, fixed in code. `feeds::execute_local`
+  is the only non-https call in Lens: it refuses any address not under that base, follows no
+  redirect and uses no proxy. The address is not a setting, so the token can go nowhere else.
+- **The person's own token.** Made in Beeper › Settings › Integrations › Approved connections,
+  pasted once, tried against Beeper, then sealed in the vault (`beeper:local`). The UI never reads
+  it back. Unlink deletes it; it can also be removed in Beeper.
+- **Two doors.** `messages_beeper_connect` and `messages_beeper_disconnect` are the only commands
+  that change `MessagesSettings.beeper`; a settings save keeps it as it was.
+- **Reading.** `GET /v1/chats` about once a minute, only while an inbox is on screen
+  (`useBeeperSync`). Archived chats are left out; muted chats count as read. A chat's recent lines
+  (`GET /v1/chats/{id}/messages`) are fetched when it is opened and not kept. "Show previews" off
+  means no message text is fetched or shown.
+- **Sending.** `POST /v1/chats/{id}/messages` only after the approval card (exact text, hold Send),
+  through the same one-time approvals as Matrix and Feeds posts.
+- **In the setup.** Beeper is one more tile on the channels page (tag: Link Beeper). Its card on the
+  inbox page is the same component Settings › Messages shows. A link is real the moment Beeper
+  accepts the token, so Skip setup unlinks it if this setup made it.
+
+Unknowns until a real PC with Beeper tries it: whether `/v1/info` answers without a token (the
+card treats 401 as "Beeper is open"), the order `/messages` returns lines in (Lens sorts by time),
+and each network's name as Beeper spells it (`app_for_network` falls back to a plain Beeper mark).
 
 ## The tab reader (wave 4)
 
@@ -107,6 +135,7 @@ page is unchanged and no request was made).
 - The setup end to end with a real Bluesky app password and a real Mastodon server.
 - Unread badges from signed-in messenger tabs (still unproven from November).
 - Side-by-side chips opening each site in Lens Browser.
+- The Beeper link against a real Beeper: status, link, chats, lines, one approved reply, unlink.
 - Each tab reader on its live site, signed in. Sites change their pages often; Instagram, Facebook
   and Threads are the least certain. A reader that finds nothing reads as an empty source, never
   an error.

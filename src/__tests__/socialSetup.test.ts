@@ -10,7 +10,7 @@ import type { FeedsSettings, MessagesSettings } from "../types/generated";
 
 const root = join(import.meta.dir, "..", "..");
 const FEEDS: FeedsSettings = { enabled: false, mutes: ["spoilers"], quietEnabled: false, quietStartMin: 1320, quietEndMin: 420, refreshMinutes: 15, digestHours: 12, digestEnabled: true, columnWidth: 352, showMedia: true, hideNsfw: true, side: ["reddit"] };
-const MSGS: MessagesSettings = { enabled: false, apps: ["slack"], vip: ["Sam"], keywords: [], mirrorToasts: false, showPreviews: false, dockBadges: true, matrixHomeserver: null, matrixUser: null };
+const MSGS: MessagesSettings = { enabled: false, apps: ["slack"], vip: ["Sam"], keywords: [], mirrorToasts: false, showPreviews: false, dockBadges: true, matrixHomeserver: null, matrixUser: null, beeper: false };
 const pick = (...ids: string[]): SocialDraft => ({ ...socialDraft(FEEDS), picked: ids });
 
 describe("Feeds & Messages setup", () => {
@@ -99,5 +99,17 @@ describe("Feeds & Messages setup", () => {
     expect(rust).toContain('"social"');
     const surface = readFileSync(join(root, "src", "setup", "feature", "FeatureSetupSurface.tsx"), "utf8");
     expect(surface).toContain('flow === "social"');
+  });
+
+  test("a Beeper link is a change of its own and is on the receipt", () => {
+    expect(feedCards(pick("beeper"))).toEqual([]);
+    expect(messengerApps(pick("beeper"))).toEqual([]);
+    expect(hasChanges(pick(), [], null, false)).toBe(false);
+    expect(hasChanges(pick(), [], null, true)).toBe(true);
+    const rows = socialSummary(pick("beeper"), [], null, true);
+    expect(rows[0]).toBe("Beeper: linked, with its chats in your inbox");
+    expect(rows.some((r) => r.startsWith("Alerts:"))).toBe(true);
+    // Picked but not linked: Finish has nothing to switch on for it.
+    expect(socialSummary(pick("beeper"), [], null, false)[0]).toMatch(/^Channels: none yet/);
   });
 });

@@ -75,7 +75,7 @@ fn inbox_orders_mentions_vip_unread() {
     let mut settings = MessagesSettings { enabled: true, apps: vec!["discord".into(), "gmail".into(), "slack".into(), "bogus".into()], vip: vec!["Gmail".into()], keywords: vec!["@pat".into()], mirror_toasts: true, ..Default::default() }.sanitize();
     assert_eq!(settings.apps.len(), 3, "unknown app dropped");
     settings.matrix_homeserver = None;
-    let mut st = State { settings, space_unread: Default::default(), space_tabs: Default::default(), matrix_rooms: vec![], matrix_since: None, focus: Focus::default() };
+    let mut st = State { settings, space_unread: Default::default(), space_tabs: Default::default(), matrix_rooms: vec![], matrix_since: None, beeper_chats: vec![], focus: Focus::default() };
     st.space_unread.insert("slack".into(), (2, 10));
     let toasts = vec![("Discord".to_string(), "Ana".to_string(), "hey @pat".to_string(), 20i64)];
     let rows = inbox(&st, &toasts);
@@ -91,7 +91,7 @@ fn inbox_orders_mentions_vip_unread() {
 
 fn watching(apps: &[&str]) -> State {
     let settings = MessagesSettings { enabled: true, apps: apps.iter().map(|a| a.to_string()).collect(), ..Default::default() }.sanitize();
-    State { settings, space_unread: Default::default(), space_tabs: Default::default(), matrix_rooms: vec![], matrix_since: None, focus: Focus::default() }
+    State { settings, space_unread: Default::default(), space_tabs: Default::default(), matrix_rooms: vec![], matrix_since: None, beeper_chats: vec![], focus: Focus::default() }
 }
 
 #[test]
@@ -169,4 +169,93 @@ fn an_empty_mirror_says_why() {
     for s in ["unavailable", "needs-access", "denied"] {
         assert!(mirror_note(s, "").contains("page title"), "says what still works");
     }
+}
+
+#[test]
+fn beeper_link_only_ever_calls_this_pc() {
+    use super::beeper;
+    for r in [beeper::info(), beeper::chats(), beeper::messages("!a:b.local"), beeper::send_text("!a/b?c", "hi")] {
+        assert!(r.url.starts_with("http://localhost:23373/v1/"), "{}", r.url);
+    }
+    assert!(matches!(beeper::info().auth, crate::feeds::api::Auth::None), "asked before there is a token");
+    // A chat id can't climb out of its place in the address.
+    assert_eq!(beeper::send_text("../../oauth/x?y#z", "hi").url, "http://localhost:23373/v1/chats/..%2F..%2Foauth%2Fx%3Fy%23z/messages");
+    assert_eq!(beeper::send_text("c", "hello").body, Some(serde_json::json!({ "text": "hello" })));
+    // The local door refuses anything that isn't under the fixed address.
+    let away = crate::feeds::api::Req { url: "http://localhost:23373.evil.test/v1/info".into(), ..beeper::info() };
+    assert!(crate::feeds::execute_local(&away, beeper::BASE).is_err());
+    let elsewhere = crate::feeds::api::Req { url: "https://evil.test/v1/info".into(), ..beeper::info() };
+    assert!(crate::feeds::execute_local(&elsewhere, beeper::BASE).is_err());
+    assert!(crate::feeds::execute_local(&beeper::info(), "https://evil.test").is_err(), "only a loopback base");
+    assert!(crate::feeds::vault::valid_key(beeper::KEY));
+}
+
+#[test]
+fn beeper_chats_become_inbox_rows() {
+    use super::beeper;
+    let v = serde_json::json!({ "hasMore": false, "items": [
+        { "id": "!wa1:local", "network": "WhatsApp", "title": "Ana", "type": "single", "unreadCount": 3, "unreadMentionsCount": 1, "lastActivity": "2026-05-05T20:11:54.000Z",
+          "preview": { "text": "See you at six", "senderName": "Ana", "isSender": false, "type": "TEXT" } },
+        { "id": "!tg1:local", "network": "Telegram", "title": "Team", "unreadCount": 9, "isMuted": true, "preview": { "text": "ok", "isSender": true } },
+        { "id": "!old:local", "network": "Signal", "title": "Old", "isArchived": true, "unreadCount": 2 },
+        { "id": "!ro:local", "network": "Something New", "title": "", "isReadOnly": true, "isMarkedUnread": true, "preview": { "text": "gone", "isDeleted": true } },
+        { "id": "", "network": "WhatsApp", "title": "No id" }
+    ] });
+    let rows = beeper::parse_chats(&v, true);
+    assert_eq!(rows.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(), vec!["beeper:!wa1:local", "beeper:!tg1:local", "beeper:!ro:local"]);
+    let ana = &rows[0];
+    assert_eq!((ana.app.as_str(), ana.source.as_str(), ana.unread, ana.mentions, ana.can_reply), ("whatsapp", "beeper", 3, 1, true));
+    assert_eq!(ana.last_preview.as_deref(), Some("Ana: See you at six"));
+    assert_eq!(ana.last_ts, crate::feeds::model::parse_date("2026-05-05T20:11:54.000Z").unwrap());
+    assert_eq!(ana.url, "https://web.whatsapp.com/");
+    assert_eq!((rows[1].unread, rows[1].last_preview.as_deref()), (0, Some("You: ok")), "a muted chat counts as read");
+    let ro = &rows[2];
+    assert_eq!((ro.app.as_str(), ro.title.as_str(), ro.unread, ro.can_reply, ro.last_preview.as_deref(), ro.url.as_str()), ("beeper", "Something New", 1, false, None, ""));
+    assert!(beeper::parse_chats(&v, false).iter().all(|r| r.last_preview.is_none()), "previews off means no text kept");
+    assert!(beeper::parse_chats(&serde_json::json!({ "error": "nope" }), true).is_empty());
+    assert_eq!(beeper::app_for_network("Facebook Messenger"), "messenger");
+    assert_eq!(beeper::chat_id("beeper:!wa1:local"), Some("!wa1:local"));
+    assert_eq!(beeper::chat_id("matrix:!x"), None);
+    assert_eq!(beeper::chat_id("beeper:"), None);
+}
+
+#[test]
+fn beeper_lines_are_text_only_and_in_order() {
+    use super::beeper;
+    let v = serde_json::json!({ "items": [
+        { "text": "second", "senderName": "Ana", "timestamp": "2026-05-05T20:20:12.497Z", "type": "TEXT" },
+        { "text": "first", "isSender": true, "timestamp": "2026-05-05T20:19:00.000Z", "type": "TEXT" },
+        { "type": "IMAGE", "senderName": "Ana", "timestamp": "2026-05-05T20:21:00.000Z" },
+        { "type": "REACTION", "text": "+1", "timestamp": "2026-05-05T20:22:00.000Z" },
+        { "text": "removed", "isDeleted": true, "timestamp": "2026-05-05T20:23:00.000Z" }
+    ] });
+    let lines = beeper::parse_lines(&v);
+    assert_eq!(lines.iter().map(|l| l.text.as_str()).collect::<Vec<_>>(), vec!["first", "second", "Picture"]);
+    assert!(lines[0].me && !lines[1].me);
+    assert_eq!(lines[1].who, "Ana");
+}
+
+#[test]
+fn beeper_rows_show_only_while_the_link_is_on() {
+    let mut st = watching(&[]);
+    st.beeper_chats = vec![Conversation { id: "beeper:1".into(), source: "beeper".into(), app: "whatsapp".into(), title: "Ana".into(), unread: 2, mentions: 0, last_preview: None, last_ts: 5, url: String::new(), vip: false, can_reply: true }];
+    assert!(inbox(&st, &[]).is_empty());
+    st.settings.beeper = true;
+    st.settings.vip = vec!["ana".into()];
+    let rows = inbox(&st, &[]);
+    assert_eq!((rows.len(), rows[0].unread, rows[0].vip), (1, 2, true));
+}
+
+#[test]
+fn beeper_token_is_checked_and_problems_are_plain() {
+    use super::beeper;
+    assert_eq!(beeper::clean_token("  abcDEF123456  ").unwrap(), "abcDEF123456");
+    assert!(beeper::clean_token("short").is_err());
+    assert!(beeper::clean_token("has a space inside").is_err());
+    assert!(beeper::clean_token("line\nbreak-token").is_ok());
+    assert!(beeper::clean_token("line\nbreak token\n").is_err());
+    assert!(beeper::problem(0).contains("isn't open"));
+    assert!(beeper::problem(401).contains("token"));
+    assert_eq!(beeper::parse_version(&serde_json::json!({ "app": { "version": "4.2.1" } })).as_deref(), Some("4.2.1"));
+    assert_eq!(beeper::parse_version(&serde_json::json!({ "hello": 1 })), None);
 }

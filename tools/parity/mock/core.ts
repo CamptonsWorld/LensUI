@@ -1060,7 +1060,7 @@ if (params.get("surface") === "featuresetup") {
     return s;
   };
   let socFeeds: any = { enabled: false, mutes: [], quietEnabled: false, quietStartMin: 1320, quietEndMin: 420, refreshMinutes: 15, digestHours: 12, digestEnabled: true, columnWidth: 352, showMedia: true, hideNsfw: true, side: [], readers: [] };
-  let socMsgs: any = { enabled: false, apps: [], vip: [], keywords: [], mirrorToasts: false, showPreviews: false, dockBadges: true, matrixHomeserver: null, matrixUser: null };
+  let socMsgs: any = { enabled: false, apps: [], vip: [], keywords: [], mirrorToasts: false, showPreviews: false, dockBadges: true, matrixHomeserver: null, matrixUser: null, beeper: false };
   handlers.feeds_get_settings = () => socFeeds;
   handlers.feeds_set_settings = (a: any) => (socFeeds = { ...a.settings, readers: socFeeds.readers });
   handlers.feeds_reader_set = (a: any) => (socFeeds = { ...socFeeds, readers: a.on ? [...socFeeds.readers.filter((r: string) => r !== a.site), a.site] : socFeeds.readers.filter((r: string) => r !== a.site) });
@@ -1076,6 +1076,12 @@ if (params.get("surface") === "featuresetup") {
   handlers.feeds_refresh = (a: any) => ({ items: a.id ? [{ key: "s1", source: "rss", kind: "news", author: "Sample", authorHandle: null, title: "Sample: a calmer desktop in five small steps", text: "", media: [], url: "https://example.com/1", ts: Date.now(), reply: false, replies: null, reposts: null, likes: null, repostedBy: [], also: [], feed: a.id }] : [], hiddenByMutes: 0, quiet: false, sources: [] });
   handlers.messages_get_settings = () => socMsgs;
   handlers.messages_set_settings = (a: any) => (socMsgs = a.settings);
+  let socBeeper = false;
+  handlers.messages_beeper_status = () => ({ running: true, connected: socBeeper, version: "4.2.0" });
+  handlers.messages_beeper_connect = () => ((socBeeper = true), [{ id: "beeper:1" }, { id: "beeper:2" }, { id: "beeper:3" }]);
+  handlers.messages_beeper_disconnect = () => ((socBeeper = false), null);
+  handlers.messages_beeper_sync = () => [];
+  handlers.messages_beeper_lines = () => [];
   handlers.messages_matrix_login = () => null;
   handlers.messages_matrix_logout = () => null;
   handlers.messages_focus = () => ({ total: 0, mentions: 0, label: "", focus: "all" });

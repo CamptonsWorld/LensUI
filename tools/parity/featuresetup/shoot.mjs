@@ -23,7 +23,7 @@ const FLOWS = {
 const tick = (pg, names) => names.reduce((p, n) => p.then(() => pg.getByRole("checkbox", { name: new RegExp(`^${n}:`) }).first().click()), Promise.resolve());
 const ACTIONS = {
   social: {
-    channels: (pg) => tick(pg, ["Sites and blogs", "Bluesky", "Mastodon", "Threads", "X", "Instagram", "WhatsApp", "Discord", "Matrix"]),
+    channels: (pg) => tick(pg, ["Sites and blogs", "Bluesky", "Mastodon", "Threads", "X", "Instagram", "WhatsApp", "Discord", "Beeper", "Matrix"]),
     feed: async (pg) => {
       await pg.getByLabel("Site or feed address").fill("thequietdesk.example");
       await pg.getByRole("button", { name: "Add" }).click();

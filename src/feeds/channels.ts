@@ -17,7 +17,7 @@ export type Route = "open" | "side";
 export type Group = "feed" | "inbox";
 
 /** How the setup connects a channel. "none": nothing to do, it opens side by side. */
-export type ConnectKind = "rss" | "youtube" | "bluesky" | "mastodon" | "github" | "matrix" | "none";
+export type ConnectKind = "rss" | "youtube" | "bluesky" | "mastodon" | "github" | "matrix" | "beeper" | "none";
 
 export interface Channel {
   id: string;
@@ -74,6 +74,7 @@ export const CHANNELS: readonly Channel[] = [
   { id: "gmail", label: "Gmail", group: "inbox", mono: "G", color: "#dc2626", route: "side", tag: "Side by side", line: SIDE_INBOX, connect: "none", app: "gmail" },
   { id: "outlook", label: "Outlook", group: "inbox", mono: "O", color: "#0284c7", route: "side", tag: "Side by side", line: SIDE_INBOX, connect: "none", app: "outlook" },
   { id: "googlechat", label: "Google Chat", group: "inbox", mono: "C", color: "#059669", route: "side", tag: "Side by side", line: SIDE_INBOX, connect: "none", app: "googlechat" },
+  { id: "beeper", label: "Beeper", group: "inbox", mono: "B", color: "#4f46e5", route: "open", tag: "Link Beeper", line: "If you use Beeper, its chats from WhatsApp, Telegram, Signal and more show here with real messages, and replies with a hold to approve.", connect: "beeper" },
   { id: "matrix", label: "Matrix", group: "inbox", mono: "#", color: "#0d9488", route: "open", tag: "Sign in", line: "Your rooms, the newest message in each, and replies with a hold to approve.", connect: "matrix" },
 ];
 

@@ -95,6 +95,7 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 | `web.whatsapp.com` | Messages hub web app | When you open it |
 | `wiki.archlinux.org` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `www.amazon.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
+| `www.beeper.com` | Beeper link | When you press Get Beeper |
 | `www.bing.com` | Search engine choice in Lens Browser | When you search with it chosen |
 | `www.ebay.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `www.ecosia.org` | Search engine choice in Lens Browser | When you search with it chosen |

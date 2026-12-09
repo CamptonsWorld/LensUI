@@ -1,7 +1,8 @@
 // Feeds & Messages setup (docs/plans/social-feed-inbox.md, "Onboarding"): what one feed and one
 // inbox mean, pick your channels, connect the ones that need a sign-in, keep it calm, and a
 // receipt. A sign-in is real the moment it succeeds, so every source added here is held switched
-// off until Finish; Skip setup removes what this setup added and puts Matrix back as it was.
+// off until Finish; Skip setup removes what this setup added, unlinks Beeper if this setup linked
+// it, and puts Matrix back as it was.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { Check, Hand, KeyRound, Route as RouteIcon } from "lucide-react";
@@ -28,6 +29,7 @@ import {
 import { channelsIn, type Channel } from "../../feeds/channels";
 import { feedsApi, rssSource, type FeedsSettings, type SourceView } from "../../feeds/api";
 import { messagesApi } from "../../messages/api";
+import { BeeperLink } from "../../messages/BeeperLink";
 import { SourceDot } from "../../feeds/FeedColumn";
 import { browserOpen } from "../../browser/api";
 import { openCoreApp } from "../../coreapps/registry";
@@ -56,6 +58,8 @@ export const SocialFlow: React.FC<{ onClose: () => void; accent?: string }> = ({
   const [cards, setCards] = useState<Partial<Record<CardKind | "matrix", CardState>>>({});
   const [form, setForm] = useState<Record<string, string>>({});
   const [matrix, setMatrix] = useState<string | null>(null);
+  // True when this setup linked Beeper (a link that was there before is left alone by Skip).
+  const [beeper, setBeeper] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const opml = useRef<HTMLInputElement>(null);
   const page = SOCIAL_PAGES[index].id;
@@ -149,16 +153,17 @@ export const SocialFlow: React.FC<{ onClose: () => void; accent?: string }> = ({
       void messagesApi.matrixLogout().catch(quiet);
       void messagesApi.setSettings(msgs).catch(quiet);
     }
+    if (beeper) void messagesApi.beeperDisconnect().catch(quiet);
     onClose();
   };
 
   const finish = async () => {
     try {
-      if (feeds && hasChanges(draft, drafts, matrix)) {
+      if (feeds && hasChanges(draft, drafts, matrix, beeper)) {
         for (const id of drafts) await feedsApi.toggleSource(id, true);
         await feedsApi.setSettings(feedsPatch(feeds, draft));
         const base = msgs && matrix ? { ...msgs, matrixHomeserver: (form.mxServer ?? "").trim() || null, matrixUser: matrix } : msgs;
-        const mp = base ? messagesPatch(base, draft) ?? (matrix ? { ...base, enabled: true } : null) : null;
+        const mp = base ? messagesPatch(base, draft) ?? (matrix || beeper ? { ...base, enabled: true } : null) : null;
         if (mp) {
           await messagesApi.setSettings(mp);
           await messagesApi.focus(draft.alerts);
@@ -390,6 +395,16 @@ export const SocialFlow: React.FC<{ onClose: () => void; accent?: string }> = ({
                 <p className="soc-card-line">Nothing to do here. Sign in to each the first time you open it from Lens Chat.</p>
               </section>
             )}
+            {inboxPicked.some((c) => c.connect === "beeper") && (
+              <section className="cc-card soc-card" aria-label="Beeper">
+                <header className="soc-card-head">
+                  <SourceDot source="beeper" size={20} />
+                  <b>Beeper</b>
+                </header>
+                <p className="soc-card-line">Lens talks only to the Beeper on this PC, with a token you make in Beeper and can remove there. The token is sealed on this PC.</p>
+                <BeeperLink onLinked={() => setBeeper(true)} onUnlinked={() => setBeeper(false)} />
+              </section>
+            )}
             {inboxPicked.some((c) => c.connect === "matrix") && (
               <section className="cc-card soc-card" aria-label="Matrix">
                 <header className="soc-card-head">
@@ -449,7 +464,7 @@ export const SocialFlow: React.FC<{ onClose: () => void; accent?: string }> = ({
                 </button>
               ))}
             </div>
-            {(inboxPicked.length > 0 || !!matrix) && (
+            {(inboxPicked.length > 0 || !!matrix || beeper) && (
               <div className="soc-pick soc-pick-two" role="radiogroup" aria-label="Who may alert you">
                 {ALERT_CHOICES.map((a) => (
                   <button key={a.id} data-weight="medium" type="button" role="radio" aria-checked={draft.alerts === a.id} className={`tour-path-btn ${draft.alerts === a.id ? "is-on" : ""}`} onClick={() => setDraft((d) => ({ ...d, alerts: a.id }))}>
@@ -466,9 +481,9 @@ export const SocialFlow: React.FC<{ onClose: () => void; accent?: string }> = ({
       {page === "done" && (
         <>
           <DoneSlide
-            title={hasChanges(draft, drafts, matrix) ? "Your feed and inbox are ready" : "Nothing picked yet"}
-            sub={hasChanges(draft, drafts, matrix) ? "Finish switches these on and opens Lens Feeds. Change any of it in Settings › Focus & Notifications." : "Finish closes this setup with nothing changed. Run it again from Lens Feeds or Settings › Focus & Notifications."}
-            rows={socialSummary(draft, connected.map((s) => s.label), matrix)}
+            title={hasChanges(draft, drafts, matrix, beeper) ? "Your feed and inbox are ready" : "Nothing picked yet"}
+            sub={hasChanges(draft, drafts, matrix, beeper) ? "Finish switches these on and opens Lens Feeds. Change any of it in Settings › Focus & Notifications." : "Finish closes this setup with nothing changed. Run it again from Lens Feeds or Settings › Focus & Notifications."}
+            rows={socialSummary(draft, connected.map((s) => s.label), matrix, beeper)}
           />
           {error && <p className="fsu-note" role="alert">{error}</p>}
         </>

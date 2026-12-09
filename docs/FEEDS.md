@@ -46,7 +46,7 @@ Parity gallery: `node tools/parity/feeds/build.mjs && node tools/parity/feeds/sh
 | `oauth.rs` | PKCE S256, authorize/token helpers, one-shot loopback on 127.0.0.1 with state check |
 | `redact.rs` | Masks tokens/passwords in any string that might be logged or shown |
 | `reader.rs` | Read from my own tabs: site list and hosts, the watch loop over the active Lens Browser tab, reply validation, in-memory merge. Page script: `src-tauri/src/browser/feed_reader.js` |
-| `mod.rs` | Settings, sources, state, HTTP (`https_only`, 20 s, ≤3 redirects), `fetch_source`, timeline DTOs |
+| `mod.rs` | Settings, sources, state, HTTP (`https_only`, 20 s, ≤3 redirects; `execute_local` for the Beeper link on this PC only), `fetch_source`, timeline DTOs |
 
 Storage: `%APPDATA%\LensUI\feeds\settings.json`, `sources.json`, `messages.json`; sealed credentials in `%APPDATA%\LensUI\secrets\conn-*.bin` (next to the AI keys, separate file prefix).
 

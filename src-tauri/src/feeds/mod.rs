@@ -305,13 +305,28 @@ pub struct Resp {
 /// Executes a request. Bearer credentials come straight from the vault into the header; errors
 /// are redacted before they go anywhere.
 pub fn execute(req: &api::Req, ua: &str, if_modified_since: Option<&str>) -> Result<Resp, String> {
-    let client = reqwest::blocking::Client::builder()
-        .timeout(std::time::Duration::from_secs(20))
-        .redirect(reqwest::redirect::Policy::limited(3))
-        .user_agent(ua)
-        .https_only(true)
-        .build()
-        .map_err(|_| "Couldn't start a network request.".to_string())?;
+    execute_on(req, ua, if_modified_since, false)
+}
+
+/// The one exception to https-only: a documented API another app runs on this PC (the Beeper
+/// link). The address must sit under `base`, a fixed loopback address in the code, never a
+/// setting. No redirect is followed and no proxy is used, so the call cannot leave the PC.
+pub fn execute_local(req: &api::Req, base: &str) -> Result<Resp, String> {
+    let on_this_pc = base.starts_with("http://localhost:") || base.starts_with("http://127.0.0.1:");
+    if !on_this_pc || !req.url.starts_with(&format!("{base}/")) {
+        return Err("That address isn't on this PC.".into());
+    }
+    execute_on(req, UA, None, true)
+}
+
+fn execute_on(req: &api::Req, ua: &str, if_modified_since: Option<&str>, local: bool) -> Result<Resp, String> {
+    let builder = reqwest::blocking::Client::builder().user_agent(ua);
+    let builder = if local {
+        builder.timeout(std::time::Duration::from_secs(6)).redirect(reqwest::redirect::Policy::none()).no_proxy()
+    } else {
+        builder.timeout(std::time::Duration::from_secs(20)).redirect(reqwest::redirect::Policy::limited(3)).https_only(true)
+    };
+    let client = builder.build().map_err(|_| "Couldn't start a network request.".to_string())?;
     let mut rb = match req.method {
         "POST" => client.post(&req.url),
         "PUT" => client.put(&req.url),

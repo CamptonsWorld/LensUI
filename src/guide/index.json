@@ -284,7 +284,7 @@
    "id": "card.focus.messagescard",
    "kind": "card",
    "title": "Messages",
-   "text": "One inbox over the messengers you already use. Each runs as its own web app in a separate space with its own sign-in — Lens sees only the unread count. Messages · Mirror notifications · Show previews · Badges on Dock icons · VIPs · Alert keywords · Matrix (advanced). Messages. Settings › Messages. Messengers run as their own official web apps in sandboxed spaces; Lens reads only the unread badge. Matrix is the one place Lens can read and send (with approval)",
+   "text": "One inbox over the messengers you already use. Each runs as its own web app in a separate space with its own sign-in — Lens sees only the unread count. Messages · Mirror notifications · Show previews · Badges on Dock icons · VIPs · Alert keywords · Beeper link · Matrix (advanced). Messages. Settings › Messages. Messengers run as their own official web apps in sandboxed spaces; Lens reads only the unread badge. Matrix and the Beeper link are where Lens can read and send (with approval)",
    "path": [
     "Settings",
     "Focus & Notifications",
@@ -395,6 +395,26 @@
     "tab": "focus",
     "card": "MessagesCard",
     "label": "Alert keywords",
+    "section": "messages"
+   },
+   "source": "src/components/MessagesCard.tsx"
+  },
+  {
+   "id": "setting.focus.messagescard.beeper-link",
+   "kind": "setting",
+   "title": "Beeper link",
+   "text": "If you use Beeper, Lens can show its chats (WhatsApp, Telegram, Signal, Instagram, Messenger and more) with their real messages, and send replies after you hold Send. Lens talks only to the Beeper on this PC, with a token you make in Beeper and can remove there. Nothing goes to Lens or anyone else.",
+   "path": [
+    "Settings",
+    "Focus & Notifications",
+    "Messages",
+    "Beeper link"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "focus",
+    "card": "MessagesCard",
+    "label": "Beeper link",
     "section": "messages"
    },
    "source": "src/components/MessagesCard.tsx"
@@ -14259,7 +14279,7 @@
    "id": "doc.messages.1",
    "kind": "doc",
    "title": "Lens Messages: How each messenger is reached",
-   "text": "Route Who What Lens sees What Lens can do --- --- --- --- Web-app space Discord, Slack, Telegram Web, WhatsApp Web, Messenger, Instagram DMs, Teams, Gmail, Outlook, Google Chat, LinkedIn Unread count from the page title only ( (3) Slack , Slack , • Discord ) Badge, mention alerts from toasts, Open Desktop only Signal Badges from Windows notifications Open Signal Desktop ( sgnl:// ) Matrix Your own homeserver, and any bridges you run Rooms, unread/highlight counts, last message (unless E2EE) Read, catch-up, quick reply with approval Notification mirror Any catalogue app with toasts Toast title/body (optional previews) Mentions, VIP alerts, previews Each web-app space is the service's own site in a Lens Browser space with its own profile and sign-in. Navigation off the app's hosts ( catalogue::allowed in space ) opens outside. Lens never reads DOM content, never automates sending, and neve",
+   "text": "Route Who What Lens sees What Lens can do --- --- --- --- Web-app space Discord, Slack, Telegram Web, WhatsApp Web, Messenger, Instagram DMs, Teams, Gmail, Outlook, Google Chat, LinkedIn Unread count from the page title only ( (3) Slack , Slack , • Discord ) Badge, mention alerts from toasts, Open Desktop only Signal Badges from Windows notifications Open Signal Desktop ( sgnl:// ) Matrix Your own homeserver, and any bridges you run Rooms, unread/highlight counts, last message (unless E2EE) Read, catch-up, quick reply with approval Beeper link The Beeper on this PC, for people who already use Beeper Chats from the messengers linked in Beeper, unread and mention counts, recent text lines Read, catch-up, quick reply with approval Notification mirror Any catalogue app with toasts Toast title/body (optional previews) Mentions, VIP alerts, previews Each web-app space is the service's own site",
    "path": [
     "Docs",
     "Lens Messages",
@@ -14343,6 +14363,23 @@
   {
    "id": "doc.messages.6",
    "kind": "doc",
+   "title": "Lens Messages: Beeper link",
+   "text": "For people who keep their messengers in Beeper. Lens calls Beeper Desktop's documented local API at http://localhost:23373 and nowhere else, with a token the person makes in Beeper (Settings › Integrations › Approved connections) and pastes into Settings › Messages or the Feeds & Messages setup. The token is sealed in the vault; unlinking deletes it. Chats refresh about once a minute while an inbox is open, a chat's recent lines are read when it is opened and not kept, and a reply is sent only after the approval card. Commands: messages beeper status connect disconnect sync lines . Rules and unknowns: plans/social-feed-inbox.md.",
+   "path": [
+    "Docs",
+    "Lens Messages",
+    "Beeper link"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/MESSAGES.md",
+    "heading": "Beeper link"
+   },
+   "source": "docs/MESSAGES.md"
+  },
+  {
+   "id": "doc.messages.7",
+   "kind": "doc",
    "title": "Lens Messages: Matrix",
    "text": "Password login ( m.login.password , device \"Lens\") stores only the access token in the vault — never the password. Sync uses a light filter (one timeline event per room) with timeout=0 . End-to-end-encrypted rooms show \"Encrypted message — open in your Matrix app\": Lens doesn't hold room keys. Bridges (mautrix-telegram, -whatsapp, -signal, -discord…) are AGPL and run by the user on their own homeserver; Lens neither ships nor hosts them, and the user is responsible for each network's terms.",
    "path": [
@@ -14358,7 +14395,7 @@
    "source": "docs/MESSAGES.md"
   },
   {
-   "id": "doc.messages.7",
+   "id": "doc.messages.8",
    "kind": "doc",
    "title": "Lens Messages: Telegram (TDLib) — documented, stubbed",
    "text": "Telegram allows third-party clients built on TDLib with the developer's own api id / api hash from my.telegram.org, under Telegram's API terms (no flooding, no spam, show the official client is not being impersonated). A native client means building TDLib for Windows (C++, OpenSSL, zlib), linking it via tdjson , and keeping its encrypted database under %APPDATA%\\LensUI\\feeds\\tdlib\\ . Until that build exists, Telegram is a web-app space ( catalogue.rs note says so). Plan: messages/telegram.rs with td json client FFI behind a feature flag, auth-state machine (phone → code → 2FA in the approval card), chats list → Conversation , send through the same approval flow.",
@@ -14375,7 +14412,7 @@
    "source": "docs/MESSAGES.md"
   },
   {
-   "id": "doc.messages.8",
+   "id": "doc.messages.9",
    "kind": "doc",
    "title": "Lens Messages: Title watcher (how web-app badges update)",
    "text": "Every Lens Browser tab has a WebView2 DocumentTitleChanged handler ( src-tauri/src/browser/titles.rs ). When a title changes, the handler passes the tab id, the page address and the title to commands::messages::space title changed . messages::spaces::app for url decides which messenger the page belongs to (https and the app's own hosts only), badges::unread from title parses the count, and the title text is dropped. Counts are kept per tab and summed per messenger, so two Slack workspaces add up and closing or sleeping a tab takes only its share away ( browser::titles::gone ). Pages of messengers you haven't turned on in Messages are ignored. When Messages settings change, open tabs are read once so a messenger you just turned on shows its badge straight away. A change emits lens://messages/unread and, when \"Badges on Dock icons\" is on, lens://coreapp-badge for the Lens Messages pin. Not",

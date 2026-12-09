@@ -7,6 +7,7 @@ import type { Conversation, UnreadDto } from "./model";
 import { browserOpen } from "../browser/api";
 import { useAiRequest } from "../ai/client";
 import { oops, quiet } from "../ui/oops";
+import { useBeeperLines, useBeeperSync } from "./useBeeper";
 
 /** The live Messages surface: inbox ⇄ conversation, Focus, catch-up, Matrix quick reply. */
 export function MessagesPanel() {
@@ -16,6 +17,9 @@ export function MessagesPanel() {
   const [pending, setPending] = useState<{ id: string; text: string; result?: { ok: boolean; message: string }[] } | null>(null);
   const ai = useAiRequest();
   const [catchUpFor, setCatchUpFor] = useState<string | null>(null);
+  const [sent, setSent] = useState(0);
+  useBeeperSync();
+  const lines = useBeeperLines(open, sent);
 
   const load = useCallback(async () => {
     const [r, u] = await Promise.all([messagesApi.inbox(), messagesApi.unread()]);
@@ -63,6 +67,7 @@ export function MessagesPanel() {
       await messagesApi.approve(pending.id);
       await messagesApi.send(pending.id);
       setPending({ ...pending, result: [{ ok: true, message: "Sent." }] });
+      setSent((n) => n + 1);
     } catch (e) {
       setPending({ ...pending, result: [{ ok: false, message: String(e) }] });
     }
@@ -85,6 +90,7 @@ export function MessagesPanel() {
     return (
       <ConversationView
         c={open}
+        lines={lines}
         catchUp={catchUpFor === open.id ? ai.text : null}
         onBack={() => setOpen(null)}
         onOpenApp={openApp}

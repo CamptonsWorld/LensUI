@@ -74,10 +74,10 @@ export const pickedIn = (d: SocialDraft, group: Channel["group"]): Channel[] =>
  * The connect cards the feed page shows: one per kind of sign-in the picked feed channels need,
  * in the order picked. Threads rides on Mastodon's card, so picking both shows one card.
  */
-export function feedCards(d: SocialDraft): { kind: Exclude<ConnectKind, "none" | "matrix">; channels: Channel[] }[] {
-  const cards: { kind: Exclude<ConnectKind, "none" | "matrix">; channels: Channel[] }[] = [];
+export function feedCards(d: SocialDraft): { kind: Exclude<ConnectKind, "none" | "matrix" | "beeper">; channels: Channel[] }[] {
+  const cards: { kind: Exclude<ConnectKind, "none" | "matrix" | "beeper">; channels: Channel[] }[] = [];
   for (const c of pickedIn(d, "feed")) {
-    if (c.connect === "none" || c.connect === "matrix") continue;
+    if (c.connect === "none" || c.connect === "matrix" || c.connect === "beeper") continue;
     const card = cards.find((x) => x.kind === c.connect);
     if (card) card.channels.push(c);
     else cards.push({ kind: c.connect, channels: [c] });
@@ -140,15 +140,17 @@ export function parseHhmm(s: string, fallback: number): number {
 
 /**
  * The receipt on the Done page: one line per thing Finish will do, and nothing it won't.
- * `connected` are the draft sources' labels; `matrix` is the signed-in Matrix user, if any.
+ * `connected` are the draft sources' labels; `matrix` is the signed-in Matrix user, if any;
+ * `beeper` is true when this setup linked Beeper.
  */
-export function socialSummary(d: SocialDraft, connected: readonly string[], matrix: string | null): string[] {
+export function socialSummary(d: SocialDraft, connected: readonly string[], matrix: string | null, beeper = false): string[] {
   const rows: string[] = [];
   if (connected.length) rows.push(`In your feed: ${connected.join(", ")}`);
   const side = pickedIn(d, "feed").filter((c) => c.connect === "none");
   if (side.length) rows.push(`Side by side: ${side.map((c) => c.label).join(", ")}`);
   const inbox = pickedIn(d, "inbox").filter((c) => c.connect === "none");
   if (inbox.length) rows.push(`Inbox badges: ${inbox.map((c) => c.label).join(", ")}`);
+  if (beeper) rows.push("Beeper: linked, with its chats in your inbox");
   if (matrix) rows.push(`Matrix: signed in as ${matrix}`);
   const any = rows.length > 0;
   if (!any) return ["Channels: none yet. Add them any time in Settings › Focus & Notifications"];
@@ -157,13 +159,13 @@ export function socialSummary(d: SocialDraft, connected: readonly string[], matr
     rows.push(`Refresh: ${REFRESH_CHOICES.find((c) => c.minutes === d.refreshMinutes)?.label.toLowerCase() ?? `every ${d.refreshMinutes} minutes`}`);
     rows.push(`AI digest: ${d.digest ? "on" : "off"}`);
   }
-  if (inbox.length || matrix) rows.push(`Alerts: ${ALERT_CHOICES.find((a) => a.id === d.alerts)?.label ?? "Everyone"}`);
+  if (inbox.length || matrix || beeper) rows.push(`Alerts: ${ALERT_CHOICES.find((a) => a.id === d.alerts)?.label ?? "Everyone"}`);
   return rows;
 }
 
 /** Is there anything for Finish to switch on? (Otherwise Finish only closes the setup.) */
-export function hasChanges(d: SocialDraft, drafts: readonly string[], matrix: string | null): boolean {
-  return drafts.length > 0 || d.picked.some((id) => channel(id)?.connect === "none") || !!matrix;
+export function hasChanges(d: SocialDraft, drafts: readonly string[], matrix: string | null, beeper = false): boolean {
+  return drafts.length > 0 || d.picked.some((id) => channel(id)?.connect === "none") || !!matrix || beeper;
 }
 
 /** Channels as the channels page groups them. */
