@@ -55,6 +55,24 @@ Nothing repeats and nothing needs scrolling at a normal window size.
 `newtab_hidden_sites_are_cleaned_and_capped`. Parity: `newtab`, `newtab-empty`, `newtab-aurora`,
 `newtab-paper`, and new `newtab-small` (1024×700, one site hidden).
 
+## The live orb and the sunken search (2026-12-09)
+
+ORION asked for the browser orb to have "our same effect as hero image on site including mouse over
+effects", and for the search bar to have "the sunked in effect too".
+
+- **Orb:** every Lens logo above 48 px (new tab, chat page, setup, the agent panel's empty state) is now
+  `HeroOrb.tsx`, a port of the site's `docs/site/js/logo.js`: the same shader turns, warps and tints the
+  nebula; a few stars twinkle; pointing at it speeds it up 1.6×, leans the glare towards the pointer and
+  tips the orb (scale 1.03, −4°) with the site's lilac glow. The art is split from the one master string in
+  `heroLogo.ts` (`HERO_NEBULA_URL`, `heroOverlay()`), so the site and the app can't drift.
+- **Cost:** the still art paints first; the live layer starts once the page is idle, runs only while on
+  screen in a visible window, draws at 30 fps at rest (full rate while pointed at), and never starts with
+  reduced motion. Measured in the parity harness: about 0.04 ms of main-thread time per frame. Small logos
+  (tab icons, 48 px and under) stay a plain image.
+- **Search:** the centre search is a well pressed into the page: a dark rim instead of a light hairline,
+  a deep shade along the top inside, a faint light on the lower inner wall and a lip of light below. Focus
+  deepens it and adds a soft accent halo rather than a bright outline.
+
 ## Wave 2: Lens Home on the new tab (waiting on PR 61)
 
 Campton (2026-12-05) wants the new tab to show the same Lens Home as the full-screen Dashboard

@@ -1,15 +1,21 @@
-import React, { useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Monitor, Moon, Palette, Sun } from "lucide-react";
 import { DEFAULT_APPEARANCE, DEFAULT_SIDEBAR, SIDEBAR_WIDTH, type Appearance, type SidebarPrefs } from "./api";
 import { Toggle } from "./AiPanel";
 import { sidebarPrefs } from "./tabAi";
-import { Key } from "./ApprovalCard";
 import { oops } from "./oops";
 import { TAB_STYLES, validStyle, type TabStyle } from "./tabModes";
 import { LayoutSection, LookSection, NewTabSection } from "./LayoutPanel";
+import { DEFAULT_LAYOUT } from "./layout";
+import { DEFAULT_LOOK } from "./look";
+import { DEFAULT_NEWTAB } from "./newTabPrefs";
 import { BrowserLooks } from "./BrowserLooks";
 import { applyTheme, BACKDROPS, matchingTheme, STOCK_THEMES, type StockTheme } from "./themes";
+import { activeTheme, browserPalette, SCHEME_TOKENS } from "./palette";
+import { themeAccentInput } from "../themes/accentTokens";
+import { MoreOptions } from "../settings/simple/MoreOptions";
+import "./appearance.css";
 
 /** hsl → #rrggbb */
 export function hslHex(h: number, s: number, l: number): string {
@@ -70,13 +76,87 @@ function Slider({ label, value, onChange, dithered, min = 0, max = 100 }: { labe
   );
 }
 
-/** "Make it yours": accent field, scheme, presets, dither/grain, tabs, density, typeface. */
-export function CustomisePanel({ value, onChange }: { value: Appearance; onChange(a: Appearance): void }) {
+/**
+ * How Lens Browser looks when it's new, every part named: Reset puts all of Appearance back, and a
+ * save only changes the fields it names (settingsSave.ts), so none may be left out.
+ */
+export const FRESH_APPEARANCE: Appearance = {
+  ...DEFAULT_APPEARANCE,
+  tabRowAbove: false,
+  newtabHidden: [],
+  layout: DEFAULT_LAYOUT,
+  newtab: DEFAULT_NEWTAB,
+  look: DEFAULT_LOOK,
+};
+
+/** Accents to pick with one click; the field under "Your own" picks any other. */
+export const ACCENTS: { hex: string; label: string }[] = [
+  { hex: "#f0879f", label: "Rose" },
+  { hex: "#fb923c", label: "Orange" },
+  { hex: "#eab308", label: "Yellow" },
+  { hex: "#4ade80", label: "Green" },
+  { hex: "#2dd4bf", label: "Teal" },
+  { hex: "#38bdf8", label: "Sky" },
+  { hex: "#818cf8", label: "Indigo" },
+  { hex: "#c084fc", label: "Violet" },
+];
+
+const MORE_KEY = "lb.look.more";
+function moreSaved(): boolean {
+  try {
+    return localStorage.getItem(MORE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** One titled part of Appearance: what it is, one line on what it changes, then its controls. */
+function Part({ id, title, line, action, children }: { id: string; title: string; line?: string; action?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section className="lb-card lb-look-part" aria-labelledby={`lb-look-${id}`}>
+      <header className="lb-look-head">
+        <div className="lb-look-title">
+          <h3 id={`lb-look-${id}`}>{title}</h3>
+          {line ? <p className="lb-hint">{line}</p> : null}
+        </div>
+        {action}
+      </header>
+      {children}
+    </section>
+  );
+}
+
+/**
+ * Settings › Appearance (docs/plans/browser-appearance.md). Three cards first: Theme, Accent and
+ * Layout, each a picture you click. Everything else waits under More options on the same page
+ * (DESIGN.md P8), grouped by what it changes. Every colour here goes through palette.ts, so a
+ * control changes what its name says.
+ */
+export function CustomisePanel({ value, onChange, moreOpen }: { value: Appearance; onChange(a: Appearance): void; moreOpen?: boolean }) {
   const a = { ...DEFAULT_APPEARANCE, ...value };
   const field = useRef<HTMLDivElement>(null);
   const [hue, light] = hexHueLight(a.accent ?? "#7c8cf8");
   const knob = { left: `${(hue / 360) * 100}%`, top: `${Math.max(0, Math.min(1, (0.68 - light) / 0.42)) * 100}%` };
   const set = (patch: Partial<Appearance>) => onChange({ ...a, ...patch });
+  const [more, setMore] = useState(() => moreOpen ?? moreSaved());
+  const toggleMore = (open: boolean) => {
+    setMore(open);
+    try {
+      localStorage.setItem(MORE_KEY, open ? "1" : "0");
+    } catch {
+      // Private storage is off: it opens again next time.
+    }
+  };
+  // An accent that isn't one of the swatches is your own: the field shows, with the knob on it.
+  const preset = ACCENTS.some((x) => x.hex === (a.accent ?? "").toLowerCase());
+  const [fieldOpen, setFieldOpen] = useState(!!a.accent && !preset);
+  // Reset takes two presses: it puts every part of Appearance back at once.
+  const [resetAsk, setResetAsk] = useState(false);
+  useEffect(() => {
+    if (!resetAsk) return;
+    const id = window.setTimeout(() => setResetAsk(false), 6000);
+    return () => window.clearTimeout(id);
+  }, [resetAsk]);
   const sb = sidebarPrefs(a.sidebar, DEFAULT_SIDEBAR, SIDEBAR_WIDTH);
   const setSb = (patch: Partial<SidebarPrefs>) => set({ sidebar: { ...sb, ...patch } });
   const pick = (e: React.PointerEvent) => {
@@ -88,119 +168,173 @@ export function CustomisePanel({ value, onChange }: { value: Appearance; onChang
     const y = (0.68 - light) / 0.42 + dy;
     set({ accent: fieldColor((x + 1) % 1, y) });
   };
+  const worn = activeTheme(a);
   return (
-    <div className="lb-settings">
-      <section className="lb-card lb-make">
-        <div
-          ref={field}
-          className="lb-field"
-          role="slider"
-          tabIndex={0}
-          aria-label="Accent colour"
-          aria-valuetext={a.accent ?? "Follows Lens"}
-          onPointerDown={(e) => {
-            (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
-            pick(e);
-          }}
-          onPointerMove={(e) => e.buttons === 1 && pick(e)}
-          onKeyDown={(e) => {
-            const step = e.shiftKey ? 0.08 : 0.02;
-            if (e.key === "ArrowLeft") nudge(-step, 0);
-            else if (e.key === "ArrowRight") nudge(step, 0);
-            else if (e.key === "ArrowUp") nudge(0, -step);
-            else if (e.key === "ArrowDown") nudge(0, step);
-            else return;
-            e.preventDefault();
-          }}
-        >
-          <span className="lb-field-knob" style={{ ...knob, background: a.accent ?? "transparent" }} />
-        </div>
+    <div className="lb-settings lb-look-page">
+      <Part
+        id="theme"
+        title="Theme"
+        line="Colours the whole browser: the frame, Lens pages, cards and words."
+        action={
+          <button data-weight="medium" className="lb-btn lb-btn-sm lb-btn-ghost" onClick={() => void invoke("open_dock_popout_tab_cmd", { tab: "theme" }).catch(oops("open Lens themes"))}>
+            <Palette size={13} /> Lens themes
+          </button>
+        }
+      >
         <Seg
-          label="Colour scheme"
+          label="Light or dark"
           value={a.scheme}
           onChange={(scheme) => set({ scheme })}
           options={[
-            ["auto", "Auto", <Monitor key="m" size={13} />],
+            ["auto", "Follow Lens", <Monitor key="m" size={13} />],
             ["light", "Light", <Sun key="s" size={13} />],
             ["dark", "Dark", <Moon key="d" size={13} />],
           ]}
         />
-        <ThemeGallery value={matchingTheme({ ...a, backdrop: a.backdrop ?? "halo" })?.id ?? null} onPick={(id) => onChange(applyTheme(a, id))} />
-        <div className="lb-make-row">
-          <span className="lb-label">New tab</span>
-          <BackdropPicker value={a.backdrop ?? "halo"} onChange={(backdrop) => set({ backdrop })} />
+        <ThemeGallery value={(worn ?? matchingTheme({ ...a, backdrop: a.backdrop ?? "halo" }))?.id ?? null} onPick={(id) => onChange(applyTheme(a, id))} />
+      </Part>
+
+      <Part id="accent" title="Accent" line="Colours the tab you're on, switches and focus rings.">
+        <div className="lb-accents" role="radiogroup" aria-label="Accent colour">
+          <button type="button" role="radio" aria-checked={!a.accent} data-weight="medium" className="lb-accent is-lens" onClick={() => { setFieldOpen(false); set({ accent: null }); }}>
+            Follow Lens
+          </button>
+          {ACCENTS.map((x) => (
+            <button
+              key={x.hex}
+              type="button"
+              role="radio"
+              aria-checked={(a.accent ?? "").toLowerCase() === x.hex}
+              aria-label={x.label}
+              data-weight="medium"
+              className="lb-accent"
+              style={{ ["--lb-accent-dot" as string]: x.hex } as React.CSSProperties}
+              onClick={() => { setFieldOpen(false); set({ accent: x.hex }); }}
+            />
+          ))}
+          <button type="button" role="radio" aria-checked={!!a.accent && !preset} aria-expanded={fieldOpen} data-weight="medium" className="lb-accent is-own" onClick={() => setFieldOpen((o) => !o)}>
+            Your own
+          </button>
         </div>
-        <NewTabSection value={a} onChange={onChange} />
-        <div className="lb-make-row lb-make-head"><span className="lb-label">Colours</span></div>
-        <LookSection value={a} onChange={onChange} />
-        <Slider label="Dither" value={a.dither} onChange={(dither) => set({ dither })} dithered />
-        <Slider label="Grain" value={a.grain} onChange={(grain) => set({ grain })} />
-        <div className="lb-rule" />
-        <div className="lb-make-row lb-make-head">
-          <span className="lb-label">Layout</span>
-        </div>
-        <LayoutSection value={a} onChange={onChange} />
-        <div className="lb-rule" />
-        <div className="lb-make-row">
-          <span className="lb-label">Tab position</span>
-          <Seg label="Tab position" value={a.tabsLayout} onChange={(tabsLayout) => set({ tabsLayout })} options={[["vertical", "Vertical"], ["horizontal", "Horizontal"]]} />
-        </div>
-        <TabModePicker value={a.tabsLayout === "horizontal" ? validStyle(a.tabStyle) : "vertical"} onChange={(m) => set(m === "vertical" ? { tabsLayout: "vertical" } : { tabsLayout: "horizontal", tabStyle: m })} />
-        {a.tabsLayout !== "horizontal" ? (
-          <div className="lb-make-row">
-            <span className="lb-label">Tab row</span>
-            <Seg label="Tab row" value={a.tabRow === false ? "off" : a.tabRowAbove ? "above" : "below"} onChange={(v) => set({ tabRow: v !== "off", tabRowAbove: v === "above" })} options={[["below", "Under the address bar"], ["above", "Above it"], ["off", "Off"]]} />
+        {fieldOpen ? (
+          <div
+            ref={field}
+            className="lb-field"
+            role="slider"
+            tabIndex={0}
+            aria-label="Your own accent colour"
+            aria-valuetext={a.accent ?? "Follows Lens"}
+            onPointerDown={(e) => {
+              (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+              pick(e);
+            }}
+            onPointerMove={(e) => e.buttons === 1 && pick(e)}
+            onKeyDown={(e) => {
+              const step = e.shiftKey ? 0.08 : 0.02;
+              if (e.key === "ArrowLeft") nudge(-step, 0);
+              else if (e.key === "ArrowRight") nudge(step, 0);
+              else if (e.key === "ArrowUp") nudge(0, -step);
+              else if (e.key === "ArrowDown") nudge(0, step);
+              else return;
+              e.preventDefault();
+            }}
+          >
+            <span className="lb-field-knob" style={{ ...knob, background: a.accent ?? "transparent" }} />
           </div>
         ) : null}
-        <div className="lb-make-row">
-          <span className="lb-label">Window</span>
-          <Seg label="Window frame" value={a.frame ?? "unified"} onChange={(frame) => set({ frame })} options={[["unified", "Lens buttons"], ["windows", "Windows title bar"]]} />
-        </div>
-        <div className="lb-make-row">
-          <span className="lb-label">Density</span>
-          <Seg label="Density" value={a.density} onChange={(density) => set({ density })} options={[["compact", "Compact"], ["comfortable", "Comfortable"]]} />
-        </div>
-        <div className="lb-make-row">
-          <span className="lb-label">Type</span>
-          <Seg label="Typeface" value={a.typeface} onChange={(typeface) => set({ typeface })} options={[["lens", "Lens"], ["system", "System"], ["mono", "Mono"], ["serif", "Serif"]]} />
-        </div>
-        <div className="lb-rule" />
-        <div className="lb-make-row">
-          <span className="lb-label">Sidebar</span>
-          <Seg label="Sidebar" value={sb.mode} onChange={(mode) => setSb({ mode })} options={[["full", "Full"], ["stack", "Icons"]]} />
-        </div>
-        <div className="lb-make-row">
-          <span className="lb-label">Side</span>
-          <Seg label="Sidebar side" value={sb.side} onChange={(side) => setSb({ side })} options={[["left", "Left"], ["right", "Right"]]} />
-        </div>
-        <div className="lb-make-row">
-          <span className="lb-label">Group</span>
-          <Seg label="Group tabs" value={sb.group} onChange={(group) => setSb({ group })} options={[["time", "By time"], ["site", "By site"], ["none", "Off"]]} />
-        </div>
-        {sb.mode === "full" ? <Slider label="Width" value={sb.width} min={SIDEBAR_WIDTH.min} max={SIDEBAR_WIDTH.max} onChange={(width) => setSb({ width })} /> : null}
-        <div className="lb-make-toggles">
-          <label className="lb-make-toggle">
-            <span>Tab colours by site</span>
-            <Toggle on={!!a.tabTint} label="Tint each tab with its site's colour" onChange={(tabTint) => set({ tabTint })} />
-          </label>
-          {([["showChats", "Chats"], ["showMedia", "Now playing"]] as [keyof SidebarPrefs, string][]).map(([k, label]) => (
-            <label key={k} className="lb-make-toggle">
-              <span>{label}</span>
-              <Toggle on={sb[k] as boolean} label={`Show ${label.toLowerCase()} in the sidebar`} onChange={(v) => setSb({ [k]: v } as Partial<SidebarPrefs>)} />
+      </Part>
+
+      <Part id="layout" title="Layout" line="Where your tabs and the address bar sit.">
+        <LayoutSection value={a} onChange={onChange} part="presets" />
+      </Part>
+
+      <MoreOptions enabled open={more} onToggle={toggleMore} summary="Your own colours, tabs, the sidebar, the new tab page, saved looks">
+        <Part id="colours" title="Your colours" line="Change any one colour. A Frame colour sets the rest to match, so words stay readable.">
+          <LookSection value={a} onChange={onChange} />
+        </Part>
+
+        <Part id="texture" title="Texture and type">
+          <Slider label="Dither" value={a.dither} onChange={(dither) => set({ dither })} dithered />
+          <Slider label="Grain" value={a.grain} onChange={(grain) => set({ grain })} />
+          <div className="lb-make-row">
+            <span className="lb-label">Density</span>
+            <Seg label="Density" value={a.density} onChange={(density) => set({ density })} options={[["compact", "Compact"], ["comfortable", "Comfortable"]]} />
+          </div>
+          <div className="lb-make-row">
+            <span className="lb-label">Type</span>
+            <Seg label="Typeface" value={a.typeface} onChange={(typeface) => set({ typeface })} options={[["lens", "Lens"], ["system", "System"], ["mono", "Mono"], ["serif", "Serif"]]} />
+          </div>
+        </Part>
+
+        <Part id="tabs" title="Tabs" line="Down the side, or one of five styles along the top.">
+          <TabModePicker value={a.tabsLayout === "horizontal" ? validStyle(a.tabStyle) : "vertical"} onChange={(m) => set(m === "vertical" ? { tabsLayout: "vertical" } : { tabsLayout: "horizontal", tabStyle: m })} />
+          {a.tabsLayout !== "horizontal" ? (
+            <div className="lb-make-row">
+              <span className="lb-label">Tab row</span>
+              <Seg label="Tab row" value={a.tabRow === false ? "off" : a.tabRowAbove ? "above" : "below"} onChange={(v) => set({ tabRow: v !== "off", tabRowAbove: v === "above" })} options={[["below", "Under the address bar"], ["above", "Above it"], ["off", "Off"]]} />
+            </div>
+          ) : null}
+          <div className="lb-make-row">
+            <span className="lb-label">Group</span>
+            <Seg label="Group tabs" value={sb.group} onChange={(group) => setSb({ group })} options={[["time", "By time"], ["site", "By site"], ["none", "Off"]]} />
+          </div>
+          <div className="lb-make-toggles">
+            <label className="lb-make-toggle">
+              <span>Tab colours by site</span>
+              <Toggle on={!!a.tabTint} label="Tint each tab with its site's colour" onChange={(tabTint) => set({ tabTint })} />
             </label>
-          ))}
-        </div>
-        <div className="lb-rule" />
-        <div className="lb-make-row lb-make-head"><span className="lb-label">Your looks</span></div>
-        <BrowserLooks value={a} onChange={onChange} />
-        <footer className="lb-make-foot">
-          <button data-weight="medium" className="lb-btn lb-btn-sm lb-btn-ghost" onClick={() => onChange(DEFAULT_APPEARANCE)}>Reset <Key k="R" /></button>
-          <button data-weight="heavy" className="lb-btn lb-btn-sm lb-btn-primary" onClick={() => void invoke("open_dock_popout_tab_cmd", { tab: "theme" }).catch(oops("open Lens themes"))}>
-            <Palette size={13} /> Customise <Key k="⏎" />
-          </button>
+          </div>
+        </Part>
+
+        <Part id="sidebar" title="Sidebar and window" line="The pane your tabs sit in, and each part of the frame.">
+          <div className="lb-make-row">
+            <span className="lb-label">Sidebar</span>
+            <Seg label="Sidebar" value={sb.mode} onChange={(mode) => setSb({ mode })} options={[["full", "Full"], ["stack", "Icons"]]} />
+          </div>
+          <div className="lb-make-row">
+            <span className="lb-label">Side</span>
+            <Seg label="Sidebar side" value={sb.side} onChange={(side) => setSb({ side })} options={[["left", "Left"], ["right", "Right"]]} />
+          </div>
+          {sb.mode === "full" ? <Slider label="Width" value={sb.width} min={SIDEBAR_WIDTH.min} max={SIDEBAR_WIDTH.max} onChange={(width) => setSb({ width })} /> : null}
+          <div className="lb-make-toggles">
+            {([["showChats", "Chats"], ["showMedia", "Now playing"]] as [keyof SidebarPrefs, string][]).map(([k, label]) => (
+              <label key={k} className="lb-make-toggle">
+                <span>{label}</span>
+                <Toggle on={sb[k] as boolean} label={`Show ${label.toLowerCase()} in the sidebar`} onChange={(v) => setSb({ [k]: v } as Partial<SidebarPrefs>)} />
+              </label>
+            ))}
+          </div>
+          <div className="lb-make-row">
+            <span className="lb-label">Window</span>
+            <Seg label="Window frame" value={a.frame ?? "unified"} onChange={(frame) => set({ frame })} options={[["unified", "Lens buttons"], ["windows", "Windows title bar"]]} />
+          </div>
+          <LayoutSection value={a} onChange={onChange} part="parts" />
+        </Part>
+
+        <Part id="newtab" title="New tab page" line="Its backdrop, what it shows and in what order.">
+          <div className="lb-make-row">
+            <span className="lb-label">Backdrop</span>
+            <BackdropPicker value={a.backdrop ?? "halo"} onChange={(backdrop) => set({ backdrop })} />
+          </div>
+          <NewTabSection value={a} onChange={onChange} />
+        </Part>
+
+        <Part id="looks" title="Your looks" line="Save this look as a file, or put a saved one back on.">
+          <BrowserLooks value={a} onChange={onChange} />
+        </Part>
+
+        <footer className="lb-make-foot lb-look-foot">
+          {resetAsk ? (
+            <>
+              <span className="lb-dim lb-reset-ask" role="status">Put all of Appearance back?</span>
+              <button data-weight="medium" className="lb-btn lb-btn-sm lb-btn-ghost" onClick={() => setResetAsk(false)}>Keep it</button>
+              <button data-weight="heavy" className="lb-btn lb-btn-sm lb-btn-primary" autoFocus onClick={() => { setResetAsk(false); setFieldOpen(false); onChange(FRESH_APPEARANCE); }}>Reset</button>
+            </>
+          ) : (
+            <button data-weight="medium" className="lb-btn lb-btn-sm lb-btn-ghost" onClick={() => setResetAsk(true)}>Reset Appearance…</button>
+          )}
         </footer>
-      </section>
-      <p className="lb-hint">Pick a theme and a layout, then change anything you like. Don't like the dither? Slide it to 0.</p>
+      </MoreOptions>
     </div>
   );
 }
@@ -248,14 +382,25 @@ export function TabModePicker({ value, onChange }: { value: "vertical" | TabStyl
   );
 }
 
-/** A stock theme drawn as a tiny window: its background, backdrop and accent. */
+/**
+ * A stock theme drawn as a tiny browser in the colours it really puts on (palette.ts): the frame
+ * with the tab you're on in its accent, and a Lens page with its backdrop. "Lens" shows Lens's own
+ * theme, which is what it follows.
+ */
 function ThemePic({ t }: { t: StockTheme }) {
-  const light = t.patch.scheme === "light";
-  const bg = light ? t.a : t.b;
-  const ink = light ? t.b : t.a;
+  const lens = themeAccentInput();
+  const tone = t.patch.scheme === "auto" ? lens?.scheme ?? "dark" : t.patch.scheme;
+  const base = SCHEME_TOKENS[tone];
+  const own = browserPalette({ scheme: t.patch.scheme, theme: t.id }).vars;
+  const followsLens = t.patch.scheme === "auto";
+  const frame = own["--lb-plate"] ?? (followsLens ? lens?.card : null) ?? base["--lb-plate"];
+  const page = own["--lens-bg-base"] ?? (followsLens ? lens?.surface : null) ?? base["--lens-bg-base"];
+  const accent = t.patch.accent ?? (followsLens ? lens?.accent : null) ?? own["--lens-fg"] ?? base["--lens-fg"];
   const backdrop = BACKDROPS.find((x) => x.id === t.patch.backdrop)?.css ?? "none";
+  const vars = { ["--tp-frame" as string]: frame, ["--tp-page" as string]: page, ["--tp-accent" as string]: accent, ["--tp-backdrop" as string]: backdrop, ["--lens-accent-ui" as string]: accent, ["--lens-border" as string]: own["--lens-border"] ?? base["--lens-border"] };
   return (
-    <span className="lb-theme-pic" style={{ background: backdrop === "none" ? bg : `${backdrop}, ${bg}`, ["--lb-theme-ink" as string]: t.patch.accent ?? ink, ["--lens-accent-ui" as string]: t.patch.accent ?? ink } as React.CSSProperties} aria-hidden>
+    <span className="lb-theme-pic" style={vars as React.CSSProperties} aria-hidden>
+      <i />
       <b />
     </span>
   );

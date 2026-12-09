@@ -11,7 +11,7 @@
 1. [Principles](#1-principles)
 2. [Look: colour, type, icons](#2-look-colour-type-icons)
 3. [Surfaces and geometry](#3-surfaces-and-geometry)
-4. [Controls](#4-controls)
+4. [Controls](#4-controls) (§4.3 Simple and Advanced)
 5. [Motion & Feel](#5-motion--feel)
 6. [Many displays](#6-many-displays)
 7. [Words](#7-words)
@@ -23,7 +23,7 @@
 
 ## 1. Principles
 
-Eleven rules. When a case isn't covered below, the principle decides it. Each one has a line that says what it never allows, because that is where bugs and drift come from.
+Twelve rules. When a case isn't covered below, the principle decides it. Each one has a line that says what it never allows, because that is where bugs and drift come from.
 
 **P1. One desktop, one language.** The same row, chip, slider, close button, press and glide everywhere, from the Dock to the smallest Lens app. *Never* a new control style for one feature.
 
@@ -39,13 +39,15 @@ Eleven rules. When a case isn't covered below, the principle decides it. Each on
 
 **P7. Show, then ask; undo everything.** Preview what a change will do, offer one main button, and put Undo next to the result. Changes to Windows are reversible from Remove all. *Never* apply on hover, three equal buttons, or a one-way change.
 
-**P8. Simple first, depth on demand.** The first screen shows what most people need; the rest is one step away (Simple and Advanced, "More"). *Never* every option at once.
+**P8. Simple first, depth on demand.** The first screen shows what most people need, as visual cards; the rest is one step away under **More options** on the same page, and Advanced is that page with More options already open (§4.3). *Never* every option at once, and never an option that only exists in one mode.
 
 **P9. Robust by construction.** One owner for each piece of state, checked against the real window, with timeouts and fallbacks. An event every window hears is filtered by who owns it (§6.4). *Never* two flags that can disagree, or a "should never happen" branch.
 
 **P10. Native on Windows, measured not guessed.** Honour Windows' light/dark, accent, scaling, focus and keys; the Taskbar style sits at Windows proportions. Quality is proved by rigs (parity, goldens, perf, failsafe, real-Windows E2E), not by "looks fine here". *Never* steal focus, fight the OS, or ship a look nobody measured.
 
 **P11. The Lens mark is always hero quality.** Wherever Lens shows its own logo as a mark, it is the website hero's master art (`docs/brand/lens-logo.svg`, drawn by `LensMark`, `src/presence/LensMark.tsx`): silver bezel, rainbow nebula and stars, as vector, at every size and scale (Campton 2026-12-05). *Never* a blurry bitmap, a CSS look-alike or a cheaper redraw standing in for the logo; if the art can't be read at a size, the place gets a bigger mark, not a worse one (§2.4).
+
+**P12. Hidden stays hidden, with a way back.** Anything a person hides, folds, dismisses or removes stays that way across the next song, the next open, a restart and an update, and has a way back that is easy to find: a small key in the same spot, the right-click menu of the thing that owned it, and a "Hidden for now · Show it" line on its Settings page (Campton 2026-12-08). *Never* a thing that pops back by itself, and never a hide with no way back.
 
 ---
 
@@ -60,8 +62,9 @@ Eleven rules. When a case isn't covered below, the principle decides it. Each on
   3. Minimal semantic accents on active quick-control tiles and fill bars (Volume blue `#60A5FA`, Night Mode amber `#FBBF24`, Audio cyan `#38BDF8`, Power emerald `#34D399`), and semantic meaning (attention, danger).
   4. Window buttons (**Yellow `#FEBC2E` · Green `#28C840` · Red `#FF5F57`** by default, §3.5).
   5. The Lens cloud, the one rainbow moment (the orb, Lens Magic's presence; `src/styles/lens-cloud.css`). It billows; it never spins or flips.
-- **Themes change colour and material, not layout.** Switching theme never moves or resizes anything.
-- **Zero visual clutter.** Never wrap a standalone utility icon in a pill or a double border. Bold white icons breathe directly on the glass.
+- **Materials.** Obsidian, the default, is matte: depth from luminance steps and hairlines. A theme may choose another material for its chrome: a Dock finish (Matte, Paper, Saddle, Slate…, §3.9) or **Liquid Glass** (the **Liquid** finish in the app, Campton 2026-12-08), which paints a pre-blurred still of the wallpaper behind the surface with a static rim and highlight, so there is no live blur and no per-frame cost. Every material keeps a tinted base that holds text at 4.5:1 over any wallpaper (Liquid aims for 4.7:1 on panels; with no wallpaper still its tint goes to 90–100 %, so §3.9's solid base still holds), and Liquid Glass falls back to matte when Windows transparency effects are off, the person asks for reduced transparency, high contrast or forced colours are on, or no wallpaper still exists. Spec: [`docs/LIQUID_GLASS.md`](docs/LIQUID_GLASS.md). Live `backdrop-filter` stays out of new code (§5.4).
+- **Themes change colour and material, not layout.** Switching theme never moves or resizes anything. Where the Dock and Top Bar sit is a separate choice, the **Layout** (Lens, Mac-style, Windows-style, Classic Windows, Linux-style, Linux panel): picking one may move them, it is previewed before it applies, and it has Undo. A theme that imitates a system (classic Windows, macOS, a Linux desktop) must be true to it in colour, type, window buttons and material, and may *offer* its matching layout as one click with preview and Undo, never apply it by itself. Spec: [`docs/DESKTOP_LAYOUTS.md`](docs/DESKTOP_LAYOUTS.md).
+- **Zero visual clutter.** Never wrap a standalone utility icon in a pill or a double border. Bold white icons sit directly on the surface.
 
 ### 2.2 Typography
 
@@ -132,10 +135,11 @@ Eleven rules. When a case isn't covered below, the principle decides it. Each on
 - Rendered natively on Lens windows and across **all visible third-party Windows apps** via the Multi-Window Z-Ordered Win32 Caption Pool (`win_caption_engine.rs`) with occlusion-safe titlebar pixel matching and true per-window Z-order (no bleed-through).
 
 ### 3.6 Settings and first-run setup
-- **Unified Theme Control Array:** Color Wheel sits on the left (`212px`), paired directly inside the same card with the 3 brushed-metal rotary knobs on top and the Icon Style & Icon Shape chips tucked right beneath a `1px` hairline divider — zero dead vertical whitespace.
-- **Obvious Left-Pane Navigation:** Plain-English, scannable labels (`Theme & Look`, `Bottom Dock`, `Top Bar`, `Window Buttons`, `Folder Icons`, `Virtual Desktops`, `Widgets & Stats`, `Taskbar & Startup`, plus `Setup Wizard` & `Quit Lens`).
-- **Startup Setup Wizard (`SetupWizard.tsx`):** Greets first-run users (`onboardingCompleted === false`) and is re-launchable anytime from the sidebar. 5 live-preview steps: *Welcome → Pick a look (6 recommended packs) → Pick a Dock (Floating, Slim, Taskbar, Split, Unified) → Work with Windows (hide taskbar, start with Windows) → Done (summary, self-test, where settings live)*. Every step can be skipped (skipping also undoes that step's changes), Back always works, Alt+←/→ change step and Esc leaves.
-- **Theme & Look tab:** top to bottom — *Current theme* hero (live preview, accent swatches + wheel, Dark/Light/Auto, glass opacity, roundness, blur, tint) → *Choose a theme* (6 recommended, "Browse all" with filters and search) → *Customise* collapsible sections that show a one-line summary when closed. Dock and shell options live in Dock & Top Bar.
+
+- **One Settings window, four groups** (`src/settings/registry.ts`, the single list that the sidebar, search and Command all read): **Quick** (Quick settings), **Lens** (Appearance, Dock & Bar, Desktop, Windows & Keys, Lens Magic, Music, Lens Mobile, Lens Apps), **Windows** (Display, Sound, Network & Bluetooth, Power & Battery, Apps & Startup, Storage, Focus & Notifications, Privacy & Security, Update, Time & Language, Accessibility, Gaming) and **Status** (System & Tasks, Help & Feedback). Labels are plain words a person would search for; every section carries search keywords.
+- **Simple and Advanced** are one pill at the top of the sidebar and the same pages, not two apps (§4.3, [`docs/SETTINGS_SIMPLE.md`](docs/SETTINGS_SIMPLE.md)).
+- **Appearance** opens on the current theme as a live preview, then *Choose a theme* (recommended looks, "All themes" with search and filters), then *Customise* sections that show a one-line summary when closed. Dock and shell options live in Dock & Bar.
+- **Setup** is full-screen slides in its own window ([`docs/SETUP.md`](docs/SETUP.md)): it opens on first launch and once per new version, every choice is a draft until **Finish**, **Skip setup** is always one click (top right) and writes only that it was seen, Back always works and Esc leaves. A colour look never changes the Dock. **Make your desktop** (`src/setup/DesktopStudio.tsx`) walks Dock, Finish, Position, Wallpaper, Top Bar, Desktop icons and Widgets with live previews. Setup reopens from Help & Feedback or by typing **setup** in Command.
 
 ### 3.7 Lens's Own App Icons
 - **One set, one source:** every Lens app that shows up *as an app* (Dock pins, Lens Apps, Search, Command, the core-app title bar, the website's demo desks) draws its icon from `src/icons/lensApps.ts`; the Rust Dock-pin icons (`src-tauri/src/coreapps/mod.rs`) and the site (`tools/site/lib/icons.mjs`) use the same tile and glyphs, and a test keeps them identical.
@@ -246,6 +250,36 @@ Rules:
 - Tokens only. The colours resolve on each control from `--lens-ink`, `--lens-fg` and `--lens-bg-elevated`, so a surface that paints itself dark on a light pack (Lens Music) sets those on its root and gets matching buttons; it can tune `--lens-raised-bg`, `--lens-raised-bg-hover` and `--lens-input-bg` there too.
 - Disabled: 40 % and no shadow (§5.2). Focus: the shared focus ring.
 - Retire one-off button styles as you touch a surface; Lens Music was first (`src/music/NowPlaying.tsx`).
+
+### 4.3 Simple and Advanced
+
+How every settings page, and any surface with more than a handful of options, is laid out (P8). Decided in [`docs/SETTINGS_SIMPLE.md`](docs/SETTINGS_SIMPLE.md) (concept B); these are the rules that apply it everywhere.
+
+**The layout, top to bottom:**
+
+1. **Hero:** what this page is about, shown as the real thing (a live preview, a mini Dock, the current theme), not a sentence about it.
+2. **Cards:** four to six visual cards for the choices most people make in their first week. Each card shows its effect (a swatch, a diagram, a moving illustration) and changes one thing.
+3. **More options · Show ⌄:** one row. Opening it reveals the rest of the page in place, with a fade and slide (transform and opacity only); nothing above it moves. The page's **Reset** lives in this row once it's open.
+4. **Advanced** is the same page with More options already open. Nothing exists only in Advanced, and nothing exists only in Simple.
+
+**What earns a place in Simple (all four):**
+
+- Most people would change it in their first week.
+- Its effect can be shown, not just described.
+- It is safe: it doesn't change Windows, write outside Lens, listen, or cost battery without saying so on the card.
+- Its words need no explanation ("Dock size", not "Magnification curve").
+
+Everything else goes under More options. A control with more than five states, a number to type, a list to manage, a key, a path, a model name or an expert term is Advanced by default.
+
+**Rules:**
+
+- **One choice per card, one main button per page.** A card that needs a paragraph is two cards or belongs under More options.
+- **Search finds everything.** In Simple, a result that lives under More options carries an **Advanced** tag; opening it opens More options at that section. Deep links and Command ("Lens, show advanced settings") do the same.
+- **Folded pages still open.** Simple's sidebar shows the essentials and folds the rest under **··· More (N pages)**; a folded page opened from search or a link still shows.
+- **Defaults:** a new person starts in Simple; an existing person keeps what they had so nothing disappears. The choice is stored once (`settingsMode`) and offered once with a dismissible chip.
+- **Simplify by moving, not removing.** Making a page simpler moves options under More options; it never deletes a setting someone relies on. A setting that is removed gets a migration and a line in the changelog.
+- **The same rule outside Settings:** a flyout, sheet or app with many options shows its essentials and one "More" step (Lens Browser's settings, Lens Magic's sheet, Backdrop Lab's controls).
+- **Checked by** the visual-aid audit in `docs/SETTINGS_SIMPLE.md` and `src/__tests__/settings-simple.test.ts`: every Simple card has a visual, and every Advanced result is reachable from Simple search.
 
 ---
 
@@ -445,6 +479,9 @@ A surface or change is ready when every line holds:
 - [ ] **Light and dark,** and at least one light theme and one dark theme from the packs.
 - [ ] **Finishes:** a flyout on the desktop is in the flyout-finish list and reads well in a light material (Paper) and a dark one (Saddle), with a rim (§3.9).
 - [ ] **Undo:** anything it changes can be undone, and Windows changes are in the change registry (P7, AGENTS.md).
+- [ ] **Hide has a way back:** anything that can be hidden or dismissed stays hidden after a restart and can be found again from its spot, its right-click menu and its Settings page (P12).
+- [ ] **Simple first:** a new setting is placed in Simple or under More options by the four tests in §4.3, and Settings search finds it from both modes.
+- [ ] **Materials:** it reads at 4.5:1 on Obsidian matte, on a light and a dark finish, and on Liquid Glass over a bright and a dark wallpaper (§2.1).
 - [ ] **Words:** plain, honest, no internal names, and the voice check in [VOICE_AND_STYLE.md §9](docs/VOICE_AND_STYLE.md#9-the-voice-check) passes (§7).
 - [ ] **Proof:** tests for the logic, a golden or parity scene for the look where one exists, and the PR says what was checked on a real PC and what was not (P10).
 - [ ] **Starts clean:** the Windows start-up smoke passes, start-up stays inside its budget, and nothing new shows before the switch (§9, §9.4).

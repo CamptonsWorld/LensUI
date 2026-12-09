@@ -199,3 +199,14 @@ describe("Dashboard focus after opening", () => {
     expect(blurCloses(1000 + OPEN_GRACE_MS, 1000, true)).toBe(true);
   });
 });
+
+// 2026-12-08: a dismissed card has a way back (the footer's "Bring back").
+describe("dismissed cards come back", () => {
+  test("restore returns every dismissed card", () => {
+    let s = reduce(initialState(), { type: "dismiss", id: "a" });
+    s = reduce(s, { type: "dismiss", id: "b" });
+    expect(s.dismissed).toEqual(["a", "b"]);
+    s = reduce(s, { type: "restore" });
+    expect(s.dismissed).toEqual([]);
+  });
+});

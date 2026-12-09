@@ -126,7 +126,7 @@ const start = W.__lensConfig();
 const pack0 = q.get("pack") && packById(q.get("pack"));
 W.__lensSetConfig(
   merge(start, {
-    dock: { autoHide: "never", magnification: q.get("mag") || "subtle", launchAnimation: "bounce", style: q.get("style") || "floating", iconSize: DOCK_STYLES.find((d) => d.id === (q.get("style") || "floating"))?.recommendedIconSize ?? 40, showLabels: false, pinnedApps: (APPS as any[]).filter((a) => !q.get("mini") || (MINI as string[]).includes(a.id)).map(({ id, name, path }) => ({ id, name, path, iconHint: null })), ...(q.get("mini") ? { pinnedFolders: [] } : {}) },
+    dock: { autoHide: "never", magnification: q.get("mag") || "off", launchAnimation: "lift", style: q.get("style") || "floating", iconSize: DOCK_STYLES.find((d) => d.id === (q.get("style") || "floating"))?.recommendedIconSize ?? 40, showLabels: false, pinnedApps: (APPS as any[]).filter((a) => !q.get("mini") || (MINI as string[]).includes(a.id)).map(({ id, name, path }) => ({ id, name, path, iconHint: null })), ...(q.get("mini") ? { pinnedFolders: [] } : {}) },
     topBar: { enabled: false },
     theme: { ...(q.get("shape") ? { shapeStyle: q.get("shape") } : {}), ...(pack0 ? { preset: pack0.id, customAccent: pack0.accent, accentMode: "custom", borderRadius: pack0.radius } : {}) },
   })

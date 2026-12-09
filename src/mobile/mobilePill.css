@@ -18,3 +18,14 @@
   .lmob-cam-text, .lmob-cam-level { animation: none; }
   .lmob-cam-level > span { transition: none; }
 }
+/* The cue: the move's own hand beside the line, for a move under way, done, or not counted. */
+.lmob-cam-glyph { display: inline-flex; flex: none; animation: lmob-cam-pop var(--lens-dur-pop) var(--lens-ease-open) both; }
+.lmob-cam .lmob-cam-glyph .lucide, .lmob-cam-glyph svg { color: currentColor; }
+.lmob-cam-text.is-cue, .lmob-cam-text.is-missed { animation: lmob-cam-show var(--lens-dur-pop) var(--lens-ease-open) both; }
+/* Done: the chip takes the accent for a moment. Not counted: a calm amber, never an alarm. */
+.th-badge.lmob-cam.is-done { background: color-mix(in srgb, var(--lens-accent-ui, #fafafa) 26%, transparent); }
+.th-badge.lmob-cam.is-missed { background: color-mix(in srgb, var(--lens-warning, #fbbf24) 24%, transparent); }
+@keyframes lmob-cam-pop { from { opacity: 0; transform: scale(0.7); } to { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .lmob-cam-glyph, .lmob-cam-text.is-cue, .lmob-cam-text.is-missed { animation: none; }
+}

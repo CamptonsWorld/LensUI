@@ -5,13 +5,20 @@
 // so no page view is made for them. Pure functions; tests in src/__tests__/browserLensTabs.test.ts.
 import type { StoredChat } from "./chats";
 
-export type LensTabKind = "chat" | "doc";
+/** A chat with Lens, a Lens doc, or Site studio (one per space, docs/plans/site-studio.md). */
+// "app": one of Lens's own apps (src/coreapps/registry.ts ids) or the Lens Store ("store"), opened
+// from the Lens apps grid as a tab (2026-12-09, Campton: "all of these should work to open tabs").
+export type LensTabKind = "chat" | "doc" | "studio" | "app";
+
+/** The `ref` of the Lens Store's tab. */
+export const STORE_TAB = "store";
+
 
 export interface LensTab {
   /** Its own id (`lt…`), not the chat's. */
   id: string;
   kind: LensTabKind;
-  /** The chat's or doc's id. */
+  /** The chat's or doc's id, or the app's id. */
   ref: string;
   spaceId: string;
   /** Opened (ms), for order. */
@@ -98,10 +105,27 @@ export function prune(st: LensTabsState, spaces: string[], alive: (kind: LensTab
   return { tabs: keep, front };
 }
 
-/** A chat tab's name: the chat's title, or "New chat" before its first message. */
-export function lensTabTitle(t: LensTab, chats: StoredChat[], docTitle?: (id: string) => string | undefined): string {
+/** A tab's name: the chat's title ("New chat" before its first message), the doc's, or "Site studio". */
+export function lensTabTitle(t: LensTab, chats: StoredChat[], docTitle?: (id: string) => string | undefined, appTitle?: (id: string) => string | undefined): string {
   if (t.kind === "doc") return docTitle?.(t.ref) || "Untitled doc";
+  if (t.kind === "studio") return "Site studio";
+  if (t.kind === "app") return t.ref === STORE_TAB ? "Lens Store" : appTitle?.(t.ref) || "Lens app";
   return chats.find((c) => c.id === t.ref)?.title || "New chat";
+}
+
+/** Shortcuts that act on the open page: with a Lens tab in front that page is hidden, so they do
+ *  nothing then (reloading, going back, bookmarking, printing or finding in a page you can't see). */
+export const PAGE_KEYS: ReadonlySet<string> = new Set([
+  "f5", "ctrl+r", "ctrl+f5", "ctrl+shift+r", "alt+left", "alt+right", "ctrl+d", "ctrl+p", "f12", "ctrl+shift+i", "ctrl+shift+j", "ctrl+shift+c",
+  "ctrl+f", "f3", "shift+f3", "ctrl+g", "ctrl+shift+g", "ctrl+=", "ctrl++", "ctrl+shift++", "ctrl+shift+=", "ctrl+-", "ctrl+shift+_", "ctrl+0",
+  "ctrl+shift+s", "ctrl+shift+x", "ctrl+shift+u",
+]);
+
+/** What a shortcut does with a Lens tab in front: Ctrl+W closes that tab (not the page hidden behind
+ *  it), page shortcuts do nothing, the rest work as always. */
+export function lensKey(key: string): "close" | "skip" | "pass" {
+  if (key === "ctrl+w") return "close";
+  return PAGE_KEYS.has(key) ? "skip" : "pass";
 }
 
 // ---- The chat page's list, sorted like other AI chat apps: Today, Yesterday, Previous 7 days,
@@ -143,7 +167,7 @@ export function loadLensTabs(): LensTabsState {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "null") as LensTabsState | null;
     if (!raw || !Array.isArray(raw.tabs)) return EMPTY_LENS_TABS;
-    const tabs = raw.tabs.filter((t) => t && typeof t.id === "string" && (t.kind === "chat" || t.kind === "doc") && typeof t.ref === "string" && typeof t.spaceId === "string");
+    const tabs = raw.tabs.filter((t) => t && typeof t.id === "string" && (t.kind === "chat" || t.kind === "doc" || t.kind === "studio" || t.kind === "app") && typeof t.ref === "string" && typeof t.spaceId === "string");
     return { tabs: tabs.slice(-MAX_LENS_TABS), front: raw.front && typeof raw.front === "object" ? raw.front : {} };
   } catch {
     return EMPTY_LENS_TABS;

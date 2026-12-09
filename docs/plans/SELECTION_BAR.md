@@ -23,6 +23,25 @@ Select text anywhere. When you let go of the mouse, a small Lens bar appears at 
 - **Inline preview line.** For content Lens recognises it shows a one-line local result (≈ conversion, = maths, colour swatch, short definition) with no click needed. It is computed locally only.
 - **Motion.** It fades and rises 4 px in 140 ms, and leaves the same way. With reduced motion it just appears.
 
+### 1.1 The look since 9 Dec 2026 (Campton)
+
+Campton's ask, after seeing another assistant's pill ("Translate · Explain · Ask …") over a web page while Lens's own bar stayed away: Copy must be there, anything else goes through Lens's own chat, the top asked-for actions in a simple bar in the Lens look, contrast with whatever is behind it, and everything adjustable in Settings.
+
+```
+  Couldn't stop looking at this so I made one▌
+       ╭───────────────────────────────────────────────────────────╮
+       │ ⧉ Copy │ ⌕ Search │ ◯ Ask Lens   文 Translate   ♀ Explain │ ⋯ │
+       ╰───────────────────────────────────────────────────────────╯
+```
+
+- **Words on the buttons** by default (`labels: "always"`). Icons only, icons with a name on hover, and words only are the other three.
+- **Which buttons, and why these.** Copy and a search are the two actions every selection pop-up has in common (Edge's mini menu, PopClip, the iOS and Android edit menus, SelectON); Translate and a look-up or explain come next, and an "ask the assistant" button is what the AI ones add. So the default bar is Copy · Search · Ask Lens · Translate · Explain · More. Paste joins it where there is something to paste into. Cut and Add to Shelf moved off the default bar (Cut is a switch under More options; Add to Shelf is in ⋯ More and can be put back on the bar).
+- **Ask Lens, never another assistant's name.** Every AI action is answered by Lens: in Lens Browser by the browser's own chat panel, everywhere else by the Lens pop-out at the selection (§3.4), which is a chat thread with follow-ups. Both use the AI the person set up in Lens.
+- **Drawn against the page** (`tone: "auto"`): a light bar over a dark page, a dark bar over a light one. The backend looks once at a 240 × 96 px patch of screen around the end of the selection and reduces it to "light" or "dark" (`clip::bar::backdrop_of`, the median brightness, so the text and the highlight don't swing it). Nothing of the patch is kept or sent, and it isn't looked at when the tone is anything else. The other tones: the Lens theme (the look before), always light, always dark. The two fixed tones are Obsidian and Alabaster values, text at 12:1 or better; a faint outer rim draws the edge when bar and page are the same tone.
+- **Size:** small (22 px keys), regular (26 px) and large (32 px, the size before). Regular was tightened the same day: Campton found the first cut "way too big with too much whitespace".
+- **One way to save, and plain names in More** (Campton, same day). Micro-save and Add to Shelf both put the text on the Shelf, so the bar lists **Save to Shelf** only (`BAR_SAME`; a bar that had Micro-save gets Save to Shelf). "Load into context" reads **Send to the AI** (`BAR_NAMES`). The catalogue and the other menus are unchanged.
+- **A bar saved before this** (`lookVersion` 0): if nobody had touched its look, it takes the new one; if anything was chosen, all of it stays (`SelectionBarConfig::migrated`, `migrateLook`).
+
 ## 2. When it appears and goes away
 
 **Appears** only after a real selection ends, which the existing bubble gesture already detects:
@@ -115,11 +134,16 @@ Lens's own answer to "Ask Gemini" and similar: sleeker and faster, and on any se
 
 ## 4. Customisation (Settings › Magic › Selection bar)
 
-**Simple:**
+**Simple** (DESIGN.md §4.3; the card shows the bar itself over a dark page and a light one, and it changes as you change it):
 - On/off.
-- Show labels: off, on hover, always.
-- Which clipboard buttons to show.
-- Your actions: drag to reorder; add from the catalogue or "New action…" (a prompt template); remove.
+- Colours: against the page, Lens theme, light, dark.
+- Buttons show: icons, icons and words, words.
+- Size: small, regular, large.
+- Copy and Search buttons.
+- Your actions: reorder; add from the catalogue or "New action…" (a prompt template); remove.
+
+**More options** (the same page; already open in Advanced):
+- Paste and Cut buttons; name a button when pointed at (icons only).
 - Number of actions shown before More: 3–9.
 
 **Where it works:**
@@ -187,6 +211,8 @@ Settings go through the one settings writer and are covered by the control catal
 | Entry points | Command ("magic search …", "search that"), the Magic window and Lens › panels (`magic_search` catalogue action), optional global hotkey (none by default, conflict-checked), direct hotkeys per action |
 | Settings | `src/magic/selection/SelectionBarCard.tsx` | AI & Command › Selection bar: simple, where it works, advanced (no slot keys) |
 | Tests | `clip/bar.rs`, `clip/smart.rs`, `selection_rules.rs`, `magic_search.rs`, `commands/selection_bar.rs`, `commands/magic_search.rs`; `src/__tests__/selectionBar.test.ts`, `magicSearch.test.ts`; parity `tools/parity/magic` (selbar*, msearch*); visual goldens `selection-bar-*`, `magic-search-*`; E2E `selection-bar` |
+
+**9 Dec 2026, it never appeared on web pages.** On Campton's PC the log showed the bar had never once been offered: every read ended in "the focused element has no TextPattern" or "the selection was empty". Web pages (Chrome, Edge, Lens Browser tabs, Electron apps) keep focus on whatever was clicked last, often a group, while the TextPattern that knows the selection is on the document above it. The read now also asks the elements above the focused one and the one under the pointer, inside the same program only (`clip/uia.rs`, `patterns_above`, `patterns_at`); the policy is still checked before any text is read. **Check on a real PC:** select text on a page in Lens Browser, Chrome and Edge and confirm the log says "offering"; and that the read still fits its 150 ms (+250 ms once) budget.
 
 **Deferred:** drag-to-reorder (↑/↓ for now), a per-app action-set editor (stored and honoured; Settings shows and clears them), date/time and offline-dictionary smart kinds, currency conversion, "open a result in a split view", "compare sources", the bar's leave animation (the window hides at once), voice "search that", P3 (browsers).
 

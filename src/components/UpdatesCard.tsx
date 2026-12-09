@@ -126,9 +126,9 @@ export const UpdatesCard: React.FC = () => {
             key={c.id}
             type="button"
             role="radio"
-            aria-checked={(settings?.channel ?? "main") === c.id}
+            aria-checked={(settings?.channel ?? "stable") === c.id}
             aria-label={`${c.label}: ${c.desc}`}
-            className={`cc-chip ${(settings?.channel ?? "main") === c.id ? "active" : ""}`}
+            className={`cc-chip ${(settings?.channel ?? "stable") === c.id ? "active" : ""}`}
             onClick={() => setChannel(c.id)}
           >
             {c.label}

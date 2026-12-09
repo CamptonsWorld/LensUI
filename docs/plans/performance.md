@@ -394,6 +394,23 @@ windows, same timings, same events.
 - **Counts** (`#[tauri::command]` outside tests): 903 commands. Before: 588 sync, 58
   `(async)` sync fns, 257 `async fn`. Now: **573 sync, 73 `(async)`, 257 `async fn`**.
 
+## Caption engine hook ranges
+
+The window buttons engine (`win_caption_engine.rs`) hooked two wide ranges,
+FOREGROUND..MINIMIZEEND and DESTROY..LOCATIONCHANGE. Those also carried menu, mouse capture (every
+click), scrolling, drag, dialog, Alt+Tab, focus, selection and state events from every app, and
+each one woke the engine's thread; top-level ones fell through to a full sync. CAMPTOP's lens.log
+`[Lens Perf]` lines on 8 December show the engine at about 100 wake-ups a second (peak 181).
+
+- Tried in 0.7.0: six exact ranges, as in `window_store.rs` (foreground, move/size start and end,
+  minimise start and end, destroy/show/hide/reorder, location change, cloak and uncloak).
+- Put back to the two wide ranges before release: with the narrow set, the caption e2e
+  (`tests/e2e/caption.mjs`) failed "Chrome incognito: no buttons to click for close" on every
+  Windows run, and passes on `main`. The dropped events (mouse capture, focus, state) were what
+  brought the buttons back after a title bar repaint on Chrome incognito.
+- Next try: keep the wide ranges but return early on the high-volume events that need no sync,
+  then check the e2e and the `[Lens Perf] wake-ups` lines in lens.log before and after.
+
 ## Next waves (not started)
 
 - **Galaxy wallpaper cost** (code still on the PC-only branch `space-scene-live`; see

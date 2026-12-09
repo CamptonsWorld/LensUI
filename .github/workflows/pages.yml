@@ -63,6 +63,8 @@ jobs:
       - name: Build the site
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The Lens server's address. Empty until the forum opens: the Forum page then shows its preview.
+          LENS_FORUM_SERVER: ${{ vars.LENS_FORUM_SERVER }}
         run: node tools/site/build.mjs
       - name: Check the site (links, accessibility, weight, screenshots)
         run: |

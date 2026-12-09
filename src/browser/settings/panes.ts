@@ -14,9 +14,9 @@ export interface Pane {
 }
 
 export const PANES: Pane[] = [
-  { id: "you", label: "Profile", words: "you profiles sign-ins accounts spaces setup sync colour name" },
-  { id: "look", label: "Appearance", words: "look make it yours theme colour dark light accent tabs sidebar font frame title bar backdrop" },
-  { id: "import", label: "Import", words: "bookmarks history tabs passwords csv chrome edge arc firefox brave safari bring" },
+  { id: "you", label: "Profile", words: "you profiles sign-ins accounts spaces setup sync colour name google apps docs sheets slides drive gmail" },
+  { id: "look", label: "Appearance", words: "look make it yours follow lens more options your own your colours frame pages cards text quiet lines texture theme colour color colours dark light auto scheme accent tabs tab position vertical horizontal tab row tab style curved joined compact dynamic merged sidebar pane side left right icons only icon rail width group layout preset address in the pane frame corners gap pinned tabs window buttons title bar density comfortable font type typeface backdrop new tab clock note widgets most used lens mark dither grain buttons raised flat lines now playing chats foot your looks reset" },
+  { id: "import", label: "Import", words: "bookmarks history tabs spaces passwords csv chrome edge arc firefox brave opera vivaldi safari bring move switch" },
   { id: "search", label: "Search", words: "search engine address bar suggestions google duckduckgo bing" },
   { id: "privacy", label: "Privacy", words: "trackers ads blocking cookies do not track gpc https secure safe browsing clear data history icons" },
   { id: "sites", label: "Site settings", words: "permissions camera microphone location notifications clipboard javascript zoom" },
@@ -28,7 +28,7 @@ export const PANES: Pane[] = [
   { id: "languages", label: "Languages", words: "language learn learning translate translation foreign words vocabulary study spanish french german italian portuguese japanese korean chinese anki" },
   { id: "pages", label: "Lens on pages", words: "right-click menu magic snip hold buttons" },
   { id: "extras", label: "Extras", words: "extensions add-ons plugins ad blocker ublock picture in picture pip pop out mini player sponsorblock dislikes speed dark reader cookie banners bitwarden" },
-  { id: "ai", label: "AI", words: "ai model summaries transcripts ask" },
+  { id: "ai", label: "AI", words: "ai lens model summaries transcripts ask address bar agent new tabs claude chatgpt gemini local your own ai turn off tasks task can permissions submit book send pay buy payments passwords sign in ask first blocked" },
   { id: "system", label: "System", words: "default browser windows language spelling autocorrect typing" },
   { id: "reset", label: "Reset", words: "reset restore defaults" },
   { id: "about", label: "About", words: "version about update engine" },

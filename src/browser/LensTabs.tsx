@@ -1,7 +1,7 @@
-// Lens pages as tabs (lensTabModel.ts): a chat with Lens, or a Lens doc, drawn in the tab row and the
+// Lens pages as tabs (lensTabModel.ts): a chat with Lens, a Lens doc or Site studio, drawn in the tab row and the
 // left pane with the same row as a page tab, a Lens mark for its icon and an × to close it.
 import React from "react";
-import { FileText, X } from "lucide-react";
+import { FileText, LayoutTemplate, Store, X } from "lucide-react";
 import { LensLogo } from "./LensLogo";
 import type { LensTabKind } from "./lensTabModel";
 
@@ -12,6 +12,8 @@ export interface LensTabRow {
   active: boolean;
   /** A task in this chat waits for your OK. */
   awaiting?: boolean;
+  /** A Lens app's own icon (an app tab); the Store draws its glyph. */
+  icon?: string;
 }
 
 interface Props {
@@ -20,10 +22,15 @@ interface Props {
   onClose(id: string): void;
 }
 
-const Mark = ({ kind, size }: { kind: LensTabKind; size: number }) =>
-  kind === "doc" ? <FileText size={size} className="lb-lt-mark" aria-hidden /> : <span className="lb-lt-mark" aria-hidden><LensLogo size={size} /></span>;
+/** A Lens tab's mark: the doc page, Site studio's layout, a Lens app's icon (the Store's shop), or the Lens logo for a chat. Also in the address bar. */
+export const LensTabMark = ({ kind, size, icon }: { kind: LensTabKind; size: number; icon?: string }) =>
+  kind === "doc" ? <FileText size={size} className="lb-lt-mark" aria-hidden />
+  : kind === "studio" ? <LayoutTemplate size={size} className="lb-lt-mark" aria-hidden />
+  : kind === "app" ? (icon ? <img className="lb-lt-mark" src={icon} width={size} height={size} alt="" aria-hidden draggable={false} /> : <Store size={size} className="lb-lt-mark" aria-hidden />)
+  : <span className="lb-lt-mark" aria-hidden><LensLogo size={size} /></span>;
 
-const label = (r: LensTabRow) => `${r.title}, ${r.kind === "doc" ? "Lens doc" : "chat with Lens"}${r.awaiting ? ", waiting for your OK" : ""}`;
+const KIND: Record<LensTabKind, string> = { doc: "Lens doc", chat: "chat with Lens", app: "Lens app", studio: "Site studio" };
+const label = (r: LensTabRow) => (r.kind === "studio" ? r.title : `${r.title}, ${KIND[r.kind]}${r.awaiting ? ", waiting for your OK" : ""}`);
 
 /** In the left pane, among the open tabs. */
 export function LensPaneTabs({ rows, onFocus, onClose, stack }: Props & { stack?: boolean }) {
@@ -49,7 +56,7 @@ export function LensPaneTabs({ rows, onFocus, onClose, stack }: Props & { stack?
           }}
         >
           {r.active && !stack ? <span className="lb-tab-mark" aria-hidden /> : null}
-          <Mark kind={r.kind} size={16} />
+          <LensTabMark kind={r.kind} size={16} icon={r.icon} />
           {stack ? null : (
             <>
               <span className="lb-tab-title">{r.title}</span>
@@ -84,7 +91,7 @@ export function LensStripTabs({ rows, onFocus, onClose }: Props) {
             if (e.key === "Delete") onClose(r.id);
           }}
         >
-          <Mark kind={r.kind} size={14} />
+          <LensTabMark kind={r.kind} size={14} icon={r.icon} />
           <span className="lb-tab-title">{r.title}</span>
           {r.awaiting ? <span className="lb-pill">approve</span> : null}
           <button className="lb-icon-btn sm lb-tab-x" data-weight="medium" tabIndex={-1} aria-label={`Close ${r.title}`} onClick={(e) => { e.stopPropagation(); onClose(r.id); }}><X size={11} /></button>

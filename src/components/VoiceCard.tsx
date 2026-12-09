@@ -25,7 +25,8 @@ import {
   type VoiceStatus,
 } from "../voice/contract";
 import { filterCommands } from "../voice/hudState";
-import { VoiceSetup } from "./VoiceSetup";
+import { openFeatureSetup } from "../mobile/api";
+import { oops } from "../ui/oops";
 import "./VoiceCard.css";
 import { fillStyle } from "../ui/motion";
 
@@ -70,9 +71,10 @@ export function VoiceCard({ initialStatus }: VoiceCardProps) {
   const [level, setLevel] = useState(0);
   const [tryText, setTryText] = useState("");
   const [tryResult, setTryResult] = useState<string>("");
-  const [wakeExplainer, setWakeExplainer] = useState(false);
+  const [wakeExplainer, setWakeExplainer] = useState<string | null>(null);
   const [draft, setDraft] = useState({ phrase: "", means: "" });
-  const [setupOpen, setSetupOpen] = useState(false);
+  /** The full-screen voice setup (src/setup/feature/VoiceFlow.tsx). */
+  const openSetup = () => void openFeatureSetup("voice").catch(oops("open the voice setup"));
   const saveTimer = useRef<number | undefined>(undefined);
 
   useEffect(() => {
@@ -93,7 +95,24 @@ export function VoiceCard({ initialStatus }: VoiceCardProps) {
       listen<{ level: number }>(VOICE_EVENTS.level, (e) => setLevel(e.payload.level)),
       listen<VoiceResultEvent>(VOICE_EVENTS.result, (e) => setTryResult(`${e.payload.label}${e.payload.message && e.payload.message !== e.payload.label ? ` — ${e.payload.message}` : ""}`)),
     ];
+    // Voice setup saves from its own window; read again when Settings comes back to the front,
+    // so the next change here doesn't save an old copy over what setup wrote.
+    const reload = () => {
+      if (saveTimer.current !== undefined || document.visibilityState === "hidden") return;
+      voiceStatus()
+        .then((s) => {
+          setStatus(s);
+          setCfg(s.config);
+        })
+        .catch(() => {});
+    };
+    if (!initialStatus) {
+      window.addEventListener("focus", reload);
+      document.addEventListener("visibilitychange", reload);
+    }
     return () => {
+      window.removeEventListener("focus", reload);
+      document.removeEventListener("visibilitychange", reload);
       un.forEach((u) => u.then((f) => f()).catch(() => {}));
       voiceTestMic(false).catch(() => {});
     };
@@ -111,15 +130,16 @@ export function VoiceCard({ initialStatus }: VoiceCardProps) {
     setCfg(next);
     window.clearTimeout(saveTimer.current);
     saveTimer.current = window.setTimeout(() => {
+      saveTimer.current = undefined;
       voiceSetConfig(next)
         .then(setStatus)
-        .catch(() => {});
+        .catch(oops("save voice settings"));
     }, 250);
   };
 
   const setActivation = (a: string) => {
     if ((a === "wake" || a === "both") && cfg.activation === "ptt") {
-      setWakeExplainer(true);
+      setWakeExplainer(a);
       return;
     }
     save({ activation: a });
@@ -141,20 +161,22 @@ export function VoiceCard({ initialStatus }: VoiceCardProps) {
           </>
         }
       >
-        <Toggle on={cfg.enabled} label="Voice control" onChange={(v) => (v && !engineSet ? setSetupOpen(true) : save({ enabled: v }))} />
+        <Toggle on={cfg.enabled} label="Voice control" onChange={(v) => (v && !engineSet ? openSetup() : save({ enabled: v }))} />
       </Row>
 
-      {setupOpen ? (
-        <VoiceSetup cfg={cfg} level={level} save={save} onStatus={(s) => { setStatus(s); setCfg(s.config); }} onClose={() => setSetupOpen(false)} />
+      {!engineSet ? (
+        <div className="lvc-note">
+          Voice needs a speech engine on this PC. Setup gets it and checks your microphone.{" "}
+          <button type="button" className="cc-btn" onClick={openSetup}>
+            Set up voice
+          </button>
+        </div>
       ) : (
-        !engineSet && (
-          <div className="lvc-note">
-            Voice needs a speech engine on this PC.{" "}
-            <button type="button" className="cc-btn" onClick={() => setSetupOpen(true)}>
-              Turn on voice
-            </button>
-          </div>
-        )
+        <div className="lvc-actions">
+          <button type="button" className="cc-btn-ghost" onClick={openSetup}>
+            Run setup again
+          </button>
+        </div>
       )}
 
       {status?.hotkey_error && <div className="lvc-note warn">{status.hotkey_error}</div>}
@@ -185,13 +207,13 @@ export function VoiceCard({ initialStatus }: VoiceCardProps) {
                 type="button"
                 className="cc-btn"
                 onClick={() => {
-                  setWakeExplainer(false);
-                  save({ activation: "both" });
+                  save({ activation: wakeExplainer ?? "both" });
+                  setWakeExplainer(null);
                 }}
               >
                 Turn on wake phrase
               </button>
-              <button type="button" className="cc-btn-ghost" onClick={() => setWakeExplainer(false)}>
+              <button type="button" className="cc-btn-ghost" onClick={() => setWakeExplainer(null)}>
                 Keep push-to-talk
               </button>
             </div>
@@ -274,7 +296,7 @@ export function VoiceCard({ initialStatus }: VoiceCardProps) {
                 const on = !testing;
                 setTesting(on);
                 setLevel(0);
-                voiceTestMic(on).catch(() => {});
+                voiceTestMic(on).catch(oops("test the microphone"));
                 if (on) window.setTimeout(() => setTesting(false), 8000);
               }}
             >

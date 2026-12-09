@@ -209,9 +209,11 @@ pub(crate) fn position_dock_and_bars(app: &AppHandle, cfg: &LensConfig) {
             .get_webview_window("desktopfolder")
             .filter(|_| !crate::app::desktop_folder::dragging())
         {
+            // Its own scale: the tab may sit on another screen than Lens.
+            let df_scale = df.fast_scale_factor().unwrap_or(scale);
             let open = df
                 .fast_outer_size()
-                .map(|s| s.width as f64 > (crate::app::desktop_folder::TAB_W + 40.0) * scale)
+                .map(|s| s.width as f64 > (crate::app::desktop_folder::TAB_W + 40.0) * df_scale)
                 .unwrap_or(false);
             let _ = crate::app::desktop_folder::place(app, &df, open, crate::app::desktop_folder::is_wide());
             if crate::app::loadguard::may_show("desktopfolder") {
@@ -366,11 +368,41 @@ pub(crate) fn pass_overlaps(cache: &mut Option<Vec<OverlapRect>>, zone: OverlapR
     rects_overlap(rects, zone)
 }
 
-/// Every visible, non-minimised, non-cloaked, titled, non-tool app window that is not Lens's own.
-/// Candidates come from the window-state thread (window_store.rs) instead of enumerating every
-/// window; an EnumWindows pass only until it is up.
+/// Lens's own windows that are app windows to the person (Lens Browser), as raw HWNDs. They cover
+/// the Dock and Top Bar like any other app, so "overlap" auto-hide must see them; every other Lens
+/// window (the Dock, the bar, flyouts, Settings) stays out of the overlap test.
+static OWN_APP_WINDOWS: Mutex<Vec<isize>> = Mutex::new(Vec::new());
+
+/// Registers (`true`) or forgets (`false`) one of Lens's own app windows for the overlap test.
+pub(crate) fn set_own_app_window(hwnd: isize, is_app: bool) {
+    let mut list = OWN_APP_WINDOWS.lock().unwrap_or_else(|e| e.into_inner());
+    list.retain(|&h| h != hwnd);
+    if is_app && hwnd != 0 {
+        list.push(hwnd);
+    }
+}
+
+/// Pure: whether a window takes part in the overlap test by who owns it. Other apps always do;
+/// Lens's own windows only when they are registered app windows (Lens Browser).
+pub(crate) fn owner_counts_for_overlap(pid: u32, self_pid: u32, hwnd: isize, own_app_windows: &[isize]) -> bool {
+    pid != self_pid || own_app_windows.contains(&hwnd)
+}
+
+/// Every visible, non-minimised, non-cloaked, titled, non-tool app window that is not Lens's own
+/// (Lens Browser counts, since it is an app window to the person). Candidates come from the
+/// window-state thread (window_store.rs) instead of enumerating every window; an EnumWindows pass
+/// only until it is up. The store leaves out all of Lens's own windows, so the registered app
+/// windows are added here, with the same live checks (a browser hidden into the orb is not visible
+/// and doesn't count).
 pub(crate) fn collect_overlap_rects() -> Vec<OverlapRect> {
-    crate::window_store::overlap_rects_live().unwrap_or_else(enum_overlap_rects)
+    match crate::window_store::overlap_rects_live() {
+        Some(mut rects) => {
+            let own = OWN_APP_WINDOWS.lock().unwrap_or_else(|e| e.into_inner()).clone();
+            rects.extend(own.into_iter().filter_map(crate::window_store::live_overlap_rect));
+            rects
+        }
+        None => enum_overlap_rects(),
+    }
 }
 
 /// The same rects from one EnumWindows pass (before the window-state thread is up).
@@ -388,6 +420,7 @@ pub(crate) fn enum_overlap_rects() -> Vec<OverlapRect> {
 
     struct Ctx {
         self_pid: u32,
+        own_app_windows: Vec<isize>,
         out: Vec<OverlapRect>,
     }
 
@@ -403,7 +436,7 @@ pub(crate) fn enum_overlap_rects() -> Vec<OverlapRect> {
         }
         let mut pid: u32 = 0;
         GetWindowThreadProcessId(hwnd, Some(&mut pid));
-        if pid == ctx.self_pid {
+        if !owner_counts_for_overlap(pid, ctx.self_pid, hwnd.0 as isize, &ctx.own_app_windows) {
             return BOOL(1);
         }
         let ex_style = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
@@ -451,6 +484,7 @@ pub(crate) fn enum_overlap_rects() -> Vec<OverlapRect> {
 
     let mut ctx = Ctx {
         self_pid: std::process::id(),
+        own_app_windows: OWN_APP_WINDOWS.lock().unwrap_or_else(|e| e.into_inner()).clone(),
         out: Vec::new(),
     };
     unsafe {
@@ -1588,7 +1622,8 @@ pub(crate) fn spawn_watcher(
                             .unwrap_or(((88.0 * scale) as i32, (72.0 * scale) as i32));
                         let tab_bottom = tab_top + tab_h;
                         // If expanded (356px drawer), keep visible until user closes it; when collapsed, hide whenever any app window overlaps this desktop area!
-                        let is_drawer_open = tab_w > (140.0 * scale) as i32;
+                        // Its own scale: the tab may sit on another screen than Lens.
+                        let is_drawer_open = tab_w > (140.0 * df_win.fast_scale_factor().unwrap_or(scale)) as i32;
                         // Never hidden or restacked mid-drag (it would jump or vanish under the pointer).
                         let dragging = crate::app::desktop_folder::dragging();
                         let overlapped_by_app = !is_drawer_open
@@ -2633,5 +2668,35 @@ mod settings_join_tests {
         assert_eq!(settings_join_top(0, 60, 1.0, 50, 60), None); // sliding off its window
         assert_eq!(settings_join_top(0, 60, 0.0, 0, 60), None);
         assert_eq!(settings_join_top(0, 60, 1.0, -4, 60), None);
+    }
+}
+
+#[cfg(test)]
+mod own_app_window_tests {
+    use super::*;
+
+    #[test]
+    fn lens_browser_counts_as_a_covering_window_but_other_lens_windows_do_not() {
+        let me = 4242;
+        // Another app's window always counts.
+        assert!(owner_counts_for_overlap(7, me, 0x100, &[]));
+        // Lens's own Dock, bar or flyout never covers the Dock.
+        assert!(!owner_counts_for_overlap(me, me, 0x200, &[]));
+        // Lens Browser (registered) covers it like any app, so a maximised or full-screen
+        // browser hides an "overlap" Dock and Top Bar.
+        assert!(owner_counts_for_overlap(me, me, 0x300, &[0x300]));
+        assert!(!owner_counts_for_overlap(me, me, 0x200, &[0x300]));
+    }
+
+    #[test]
+    fn registering_and_forgetting_lens_browser() {
+        set_own_app_window(0x5150, true);
+        set_own_app_window(0x5150, true);
+        let n = OWN_APP_WINDOWS.lock().unwrap().iter().filter(|&&h| h == 0x5150).count();
+        assert_eq!(n, 1, "registered once, even when opened twice");
+        set_own_app_window(0x5150, false);
+        assert!(!OWN_APP_WINDOWS.lock().unwrap().contains(&0x5150));
+        set_own_app_window(0, true);
+        assert!(!OWN_APP_WINDOWS.lock().unwrap().contains(&0));
     }
 }

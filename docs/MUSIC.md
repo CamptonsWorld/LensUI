@@ -33,13 +33,14 @@ Apple Music has no public Windows API for Lens to use, so it's "now playing via 
 | Spicetify theme generator (export only) | `music/spicetify.rs`, `color.rs` |
 | MD5 / SHA-256 / base64url (std-only) | `music/hash.rs` |
 | Immersive, per-song lyric timing, translation cache, Discord Rich Presence, Lens Remote, Equalizer APO bridge | `music/immersive.rs`, `offsets.rs`, `translate.rs`, `discord.rs`, `remote.rs`, `eq.rs` |
-| Commands (44) | `src-tauri/src/commands/music.rs` |
+| Artist and album pages from open databases (MusicBrainz, Wikidata, Wikimedia Commons, Wikipedia, Cover Art Archive; opt-in) | `music/catalog.rs`, `src/music/catalog.ts` |
+| Commands (51) | `src-tauri/src/commands/music.rs` |
 | UI | `src/music/NowPlaying.tsx`, `Immersive.tsx` (+ `immersiveModel.ts`, `immersive.css`), `tint.ts`, `translate.ts`, `useTranslation.ts`, `press.ts`, `command.ts`, `setup.ts`, `MusicSettingsExtras.tsx`, `MiniPlayer.tsx`, `music.css`, `themeFollow.ts`, `scene.ts`, `art.ts`, `model.ts`, `api.ts`, `src/components/MusicCard.tsx` |
 | Tests | Rust tests in each `music/*.rs`; `src/__tests__/music.test.ts`; gallery `tools/parity/music/` |
 
 Event: `lens://music/now` (payload `NowPlaying`, see `src/types/generated.ts`). The UI interpolates position from `positionMs` + `updatedMs`; no polling.
 
-Data on disk (all under `%APPDATA%\LensUI`): `music.json` (settings), `music\history.json` (last 100 tracks, clearable), `music\lyrics\*.json` (cache, clearable), `music\translations\*.json` (lyric translations, cleared with the lyrics cache), `music\offsets.tsv` (per-song lyric timing, 500 songs), `music\spotify.bin` and `music\lastfm.bin` (DPAPI-sealed; deleted by Disconnect), `music\spicetify\Lens\` (exported theme).
+Data on disk (all under `%APPDATA%\LensUI`): `music.json` (settings), `music\history.json` (last 100 songs, music only, clearable), `music\art\*.txt` (their covers, pruned and cleared with the history), `music\lyrics\*.json` (cache, clearable), `music\translations\*.json` (lyric translations, cleared with the lyrics cache), `music\offsets.tsv` (per-song lyric timing, 500 songs), `music\spotify.bin` and `music\lastfm.bin` (DPAPI-sealed; deleted by Disconnect), `music\spicetify\Lens\` (exported theme), `music\catalog\` (artist and album details and pictures; Settings › Music › Fill in artist and album pages › Clear).
 
 ## Spotify reskin via Spicetify — the honest route
 
@@ -94,7 +95,7 @@ Open it with `invoke("open_surface", { label: "nowplaying" })`.
 - **Rail** (left, `Rail`): "Search your songs" (filters the stage's list), Your music (Lyrics, Played before, Liked, with counts), **Playing in** (every app with a media session; pick one to control it) and, with a Spotify developer app connected, Playlists.
 - **Stage** (centre, rounded, tinted from the artwork): two toolbar groups (Window options: Mini player, Full screen; Sidebar | Lyrics; the right column), the hero (cover, title, artists, chips with icons for the app, album and length; Play/Pause and Shuffle pills in the artwork's accent; Add to Shelf, and a "…" menu with Like and Copy song), then the song list like an album's track list (dot, number, title with a heart when liked, artist, the app over "when", length, a "…" menu with Like and Copy song) or the lyrics. The song list is the default; Lyrics is one click away.
 - **Player bar** (floats over the stage's foot): the seek line on top; shuffle, previous, play, next, repeat, then Like; the song in the middle; volume, Sound output and Immersive on the right.
-- **Right column**: Shuffle and Repeat in a pill group with a song count, **Now playing** (with how many played before), then **Playing next** (Spotify's queue, with a developer app) or **Played before** (Liked instead while the stage lists Played before and something is liked), and a sleep-timer pill with the end time. Now Playing never asks anyone to make a Spotify developer app; the steps live folded away under Settings › Music › Spotify › "For developers".
+- **Right column**: Shuffle and Repeat in a pill group beside the window buttons, **Now playing**, then **Playing next** (Spotify's queue, with a developer app) or **Played before** (Liked instead while the stage lists Played before and something is liked), and a sleep-timer pill with the end time. Now Playing never asks anyone to make a Spotify developer app; the steps live folded away under Settings › Music › Spotify › "For developers".
 - Narrow windows drop the right column first (under 1180 px), then the rail (under 860 px).
 - **Dock pop-out**: while the window is open, the Dock's music card shows a "Lens Music" row with Minimize (`lens://music/window` → `minimize`) and Close (`hide_surface nowplaying`).
 
@@ -112,11 +113,12 @@ import { MiniPlayer } from "../music/MiniPlayer";
 The pill never changes size, so it can't be clipped by the Dock or Top Bar window. Its slot shows one of four faces:
 
 - **At rest**: artwork, the scrolling title, small visualizer bars that move with the sound (`music_glow_level`, polled every 70 ms only while playing, visible and motion allowed), the app it plays in, play/pause and next, with the progress along the bottom.
-- **Pointed at or focused**: Previous, Like, Volume down, a volume meter, Volume up, Mini player settings (the gear) and Hide until the next song.
+- **Pointed at or focused**: Previous, Like, Volume down, a volume meter, Volume up, Mini player settings (the gear) and Hide.
+- **Hidden**: Hide folds the pill to one small note key in the same spot (`miniPrefs.folded`). It stays folded across songs, restarts and every Lens window until you click the note, pick Show the music player in the Dock's right-click menu, or press Show it (or pick a place) in Settings › Music. Before 0.7 Hide lasted only until the next song and left nothing to click in the meantime.
 - **Settings** (the gear): Move to the Top Bar or to the Dock (`music.setConfig({ miniPlayer })`), which end of the Dock it sits at, Visualizer on or off, the app's name on or off, and All Lens Music settings (opens Settings › Music).
 - **Volume**: scroll on the pill, or press − / +, to change the volume by one notch (`set_volume_cmd`); the level shows for 1.2 s.
 
-How it looks (visualizer, app name, Dock end, points per notch: 2, 4, 5 or 10) is kept in `src/music/miniPrefs.ts` (localStorage `lens.music.mini`, shared live by every Lens window), and the same rows are in Settings › Music under Mini player. Where it lives stays in `MusicConfig.miniPlayer`. The gallery draws the pointed-at face with `hover` and the settings face with `face="settings"`.
+How it looks (visualizer, app name, Dock end, points per notch: 2, 4, 5 or 10) is kept in `src/music/miniPrefs.ts` (localStorage `lens.music.mini`, shared live by every Lens window), and the same rows are in Settings › Music under Mini player. Where it lives stays in `MusicConfig.miniPlayer`. The gallery draws the pointed-at face with `hover`, the settings face with `face="settings"` and the folded note with `face="folded"`.
 
 Read `musicConfig` once with `music.config()` and refresh it on `lens://music/now` or when Settings saves. The existing Top Bar media controls (`win_media.rs`, `topBar.showMediaControls`) can stay as they are; when Lens Music is enabled the Top Bar should hide its old media controls to avoid showing two.
 
@@ -268,7 +270,36 @@ Lens has no audio engine and never processes sound, so it doesn't offer an equal
 
 Commands: `music_eq_status`, `music_eq_set(preset | "off")`, `music_eq_open_editor`.
 
+## Artist and album pages from an open Spotify (opt-in)
+
+ORION asked (2026-12-08) for Lens Music to take what it needs from an open Spotify "in a clever, efficient way". Spotify's Web API now gives a new developer app only five named test users, so the route is: everything the running Spotify app shares with Windows, plus open databases for the rest.
+
+**What the open Spotify app shares, and Lens already reads** (Windows' media session, `service.rs`): title, artist, album, cover, length and position, playing or paused, shuffle and repeat, and the play, pause, next, previous and seek controls. Windows also has fields for album artist (Lens falls back to it when the artist is empty), track number and genres; players fill those unevenly, so nothing depends on them (to confirm with Spotify on CAMPTOP). Spotify's window title only repeats "Artist - Title". That is all another app can legitimately see.
+
+**What Lens never does:** read Spotify's sign-in, cookies, cache or database files, read its memory, call its private endpoints, or record its audio. Those would take a person's Spotify credentials out of another app and break Spotify's terms, which puts their account and Lens at risk.
+
+**The rest comes from open databases** (`music/catalog.rs`), keyed off the names Windows shows:
+
+| On the page | From | Licence shown |
+|---|---|---|
+| Who they are (person or group, where from, born or active years), genre tags that 2+ editors agreed on | MusicBrainz artist search | CC0, "Releases from MusicBrainz" link |
+| Every album, EP and single with its year (no live, demo or compilation releases) | MusicBrainz release groups | CC0 |
+| An album's full track list, lengths, year, discs | MusicBrainz releases (a digital edition first, then the earliest, then the shorter list) | CC0, "Track list from MusicBrainz" link |
+| Artist photo | Wikidata P18 → Wikimedia Commons, 640 px thumbnail | Author and licence on the photo, linked to its Commons page; files without a stated licence are skipped |
+| A short bio | Wikidata → English Wikipedia summary, cut at a sentence | "From Wikipedia (CC BY-SA)", linked |
+| Covers of albums Lens never saw play | Cover Art Archive, 250 px | Played albums keep the cover the player showed |
+
+**Efficient:** lookups run one at a time, MusicBrainz at most one request every 1.1 s with an identifying User-Agent (a 503 waits 2 s, then 4 s, then all lookups pause a minute). Answers are cached in `music\catalog\` (found: 30 days, not found: 7 days; a network failure isn't cached). A new artist costs about 3 MusicBrainz calls and 4 Wikimedia calls once; an album 2. The song that's playing is looked up in the background only after it has played 20 s, so skipping through songs costs nothing, and its pages then open instantly. Discography covers load two at a time.
+
+**Matching:** names compare without case, punctuation or a leading "The", "&" = "and". Edition decorations come off album names ("(Deluxe)", "[Remastered 2019]", "- Single"), but real titles stay ("(Taylor's Version)"). A credit like "A, B" tries "A, B" and then "A". YouTube's "- Topic" is dropped.
+
+**Not available this way:** an artist's most popular songs worldwide (ListenBrainz now needs a sign-in token for its popularity data, and MusicBrainz has no play counts), Spotify's own queue, playlists and related artists. "Your top songs" uses what played on this PC instead. The optional Connect Spotify above (the person's own developer app, official Web API, user sign-in) remains the way to add the queue and playlists for people who set it up.
+
+Commands: `music_catalog_artist(name)`, `music_catalog_album(album, artist)`, `music_catalog_cover(mbid)`, `music_catalog_clear`. Setting: `catalog` (off by default; the artist and album pages offer a one-click "Fill in pages").
+
 ## Credits
+
+Artist and album pages use data from **MusicBrainz** (CC0), **Wikidata** (CC0), **Wikipedia** (CC BY-SA), **Wikimedia Commons** (each photo's own licence, shown with it) and the **Cover Art Archive**.
 
 Equalizer presets run on **Equalizer APO** by Jonas Thedering (GPL-2.0), which Lens bridges to and never bundles.
 
