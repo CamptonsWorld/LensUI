@@ -10,7 +10,7 @@
     "huggingface.co": { "kind": "connects", "feature": "Whisper speech models for voice and transcription", "when": "Only after you press Download; checked against a pinned SHA-256" },
     "easylist.to": { "kind": "connects", "feature": "Lens Browser ad and tracker filter lists", "when": "Weekly while ad blocking is on (on by default)" },
     "html.duckduckgo.com": { "kind": "connects", "feature": "Magic Search web results", "when": "Only when you run a Magic Search; the search text is sent", "unscanned": true },
-    "en.wikipedia.org": { "kind": "connects", "feature": "Magic Search Wikipedia results", "when": "Only when you run a Magic Search; the search text is sent" },
+    "en.wikipedia.org": { "kind": "connects", "feature": "Magic Search Wikipedia results, and artist bios in Lens Music", "when": "When you run a Magic Search (the search text is sent), and with Fill in artist and album pages on (off by default) for an artist page you open; sends the artist's name" },
     "musicbrainz.org": { "kind": "connects", "feature": "Artist and album pages (Lens Music)", "when": "While Fill in artist and album pages is on (off by default), for an artist or album page you open and the song that has played 20 s; sends the artist and album name" },
     "www.wikidata.org": { "kind": "connects", "feature": "Artist photo and bio (Lens Music)", "when": "With Fill in artist and album pages on; sends the artist's Wikidata id" },
     "commons.wikimedia.org": { "kind": "connects", "feature": "Artist photo and its credit (Lens Music)", "when": "With Fill in artist and album pages on; sends the photo's file name (the picture itself comes from upload.wikimedia.org)" },

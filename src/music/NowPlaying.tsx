@@ -31,6 +31,7 @@ import { emptyAlbum, emptyArtist, findAlbum, findArtist, librarySongs, loadPins,
 import { forgetCatalog } from "./catalog";
 import "./music.css";
 import { oops, quiet } from "../ui/oops";
+import { toast } from "../ui/toastBus";
 
 export type NowPlayingMode = "compact" | "expanded" | "fullscreen";
 
@@ -526,7 +527,7 @@ function addToShelf(n: NP) {
   invoke("shelf_add", {
     item: { kind: "text", title: songText(n), text, html: null, url: null, path: null, source_app: n.sourceLabel, tags: ["music"], local_only: null },
     shelf: null,
-  }).catch(() => {});
+  }).then(() => toast.success("Added to the Shelf")).catch(oops("add that to the Shelf"));
 }
 
 // ------------------------------------------------------------------------------ sidebar
@@ -640,7 +641,7 @@ const SongList: React.FC<{ kind: "history" | "liked"; now: NP; history: Played[]
         {q && <span className="lm-list-n">{shown.length} of {rows.length} match "{query.trim()}"</span>}
         {q && <button type="button" data-weight="light" className="lens-raised is-small is-quiet" onClick={onClear}>Clear search</button>}
         <span className="lm-spacer" />
-        <button type="button" data-weight="light" className="lm-tool is-bare" aria-label={sort === "az" ? "Sorted A to Z" : "Sorted by most recent"} onClick={() => setSort(sort === "az" ? "recent" : "az")}><ArrowDownUp size={16} /></button>
+        <button type="button" data-weight="light" className="lm-tool is-bare" aria-label={sort === "az" ? "Sort by most recent" : "Sort A to Z"} title={sort === "az" ? "Sort by most recent" : "Sort A to Z"} onClick={() => setSort(sort === "az" ? "recent" : "az")}><ArrowDownUp size={16} /></button>
       </div>
       <div className="lm-list-rows" role="list">
         {shown.map((r, i) => {
@@ -821,7 +822,7 @@ const Lyrics: React.FC<{
       })}
       {hasTranslation && translation.saved && <div className="lm-credit lm-mono">Translated by {translation.saved.provider} · saved on this PC</div>}
       {result.source === "lrclib" && (
-        <div className="lm-credit lm-mono">Lyrics from <a href="https://lrclib.net" onClick={(e) => e.preventDefault()}>LRCLIB</a></div>
+        <div className="lm-credit lm-mono">Lyrics from LRCLIB</div>
       )}
     </section>
     </>

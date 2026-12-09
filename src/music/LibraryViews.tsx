@@ -100,7 +100,7 @@ export const LibraryPage: React.FC<{ view: LibraryView; songs: LibSong[]; likes:
   const sortKey = (s: { title?: string; album?: string; name?: string }) => (s.title ?? s.album ?? s.name ?? "");
   const sorted = <T extends { title?: string; album?: string; name?: string }>(l: T[]) => (az ? [...l].sort((x, y) => sortKey(x).localeCompare(sortKey(y))) : l);
   const title = { home: "Home", songs: "Songs", albums: "Albums", artists: "Artists" }[view];
-  const count = view === "songs" ? songsLabel(songs.length) : view === "albums" ? `${albums.length} ${albums.length === 1 ? "album" : "albums"}` : view === "artists" ? `${artists.length} ${artists.length === 1 ? "artist" : "artists"}` : "From your listening on this PC";
+  const count = view === "songs" ? songsLabel(songs.length) : view === "albums" ? `${albums.length} ${albums.length === 1 ? "album" : "albums"}` : view === "artists" ? `${artists.length} ${artists.length === 1 ? "artist" : "artists"}` : "From the last 100 songs played on this PC";
   return (
     <section className="lm-lib" aria-label={title}>
       <header className="lm-lib-head">
@@ -108,7 +108,7 @@ export const LibraryPage: React.FC<{ view: LibraryView; songs: LibSong[]; likes:
         <span className="lm-lib-count">{count}</span>
         <span className="lm-spacer" />
         {view !== "home" && (
-          <button type="button" data-weight="light" className="lm-tool is-bare" aria-label={az ? "Sorted A to Z" : "Sorted by most recent"} onClick={() => setAz(!az)}><ArrowDownUp size={16} /></button>
+          <button type="button" data-weight="light" className="lm-tool is-bare" aria-label={az ? "Sort by most recent" : "Sort A to Z"} title={az ? "Sort by most recent" : "Sort A to Z"} onClick={() => setAz(!az)}><ArrowDownUp size={16} /></button>
         )}
       </header>
       <div className="lm-lib-body">
@@ -137,7 +137,7 @@ const PinButton: React.FC<{ pinned: boolean; onPin: () => void }> = ({ pinned, o
 const FillIn: React.FC<{ what: "artist" | "album"; onCatalog: () => void }> = ({ what, onCatalog }) => (
   <div className="lm-cat-offer" role="note">
     <Sparkles size={16} aria-hidden />
-    <span>{what === "artist" ? "Add their photo, a short bio and every album with its year" : "Add the full track list and the year"} from MusicBrainz and Wikipedia. Lens sends only artist and album names, and keeps the answers on this PC.</span>
+    <span>{what === "artist" ? "Add their photo, a short bio and every album with its year" : "Add the full track list and the year"} from MusicBrainz, Wikipedia and the Cover Art Archive, for pages you open and the song that's playing. Lens sends only artist and album names, and keeps the answers on this PC.</span>
     <button type="button" data-weight="medium" className="lens-raised lm-pill" onClick={onCatalog}>Fill in pages</button>
   </div>
 );

@@ -589,7 +589,7 @@ pub fn clear() -> Result<(), String> {
 
 // ------------------------------------------------------------------------------- lookups
 
-const LATER: &str = "MusicBrainz is busy right now. Lens will try again next time you open this page.";
+const LATER: &str = "Couldn't reach MusicBrainz. Lens will try again next time you open this page.";
 
 /// An artist's page details. Cached answers come straight from disk.
 pub fn artist(name: &str) -> ArtistInfo {
