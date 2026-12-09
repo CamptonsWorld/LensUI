@@ -1,5 +1,5 @@
 // Builds the GitHub Pages site into docs/site/: Home (live demo windows), Docs (with search),
-// Download and Testers, plus redirects from the old Features/Try/Vision/Changelog URLs.
+// Download, Testers, Feedback and Build, plus redirects from the old Features/Try/Vision/Changelog URLs.
 //
 //   node tools/site/build.mjs              full build
 //   node tools/site/build.mjs --data-only  just docs/site/data/packs.json (for tools/media/record.mjs)
@@ -21,6 +21,8 @@ import { buildBrand } from "./lib/logo.mjs";
 import { writeIcons, writeFavicons } from "./lib/icons.mjs";
 import { FEATURES } from "./content/features.mjs";
 import { feedbackPage } from "./content/feedback.mjs";
+import { buildPage } from "./content/build.mjs";
+import { people as contributorsFrom } from "../contrib/contributors.mjs";
 import { createRequire } from "node:module";
 const feedbackLib = createRequire(import.meta.url)("../feedback/lib.cjs");
 
@@ -243,6 +245,11 @@ ${L?.known_issues?.length ? `<h2 id="known" style="margin-top:40px">Known issues
   write("live/feedback-board.js", read("tools/site/content/feedback-board.mjs"));
   write("feedback.html", page({ title: "Help & feedback", desc: "Report a bug or suggest an idea for Lens, and see what is being fixed.", path: "feedback.html", body: feedbackPage({ board, areas }), scripts: ["js/feedback.js"] }));
 }
+
+// Build: change Lens with your own AI (docs/BUILD_WITH_AI.md). Contributors from the history.
+let contributorLog = "";
+try { contributorLog = execFileSync("git", ["-C", root, "log", "--use-mailmap", "--format=%H%x00%aN%x00%aE%x00%as%x00%s%x00%B%x1e"], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] }); } catch { console.warn("[site] no git history; the Build page lists no contributors"); }
+write("build.html", page({ title: "Build Lens", desc: "Change Lens with your own AI, send it in, and get credit in the next release.", path: "build.html", body: buildPage({ contributors: contributorsFrom(contributorLog) }) }));
 
 write("404.html", page({ title: "Not found", desc: "Page not found.", path: "404.html", body: `<div class="inner" style="padding:96px 24px"><h1>Not here.</h1><p class="lede">That page doesn't exist. Try the <a href="./">home page</a>, the <a href="docs/">docs</a>, or press <kbd>/</kbd> to ask the Guide.</p></div>` }));
 writeFileSync(join(site, ".nojekyll"), "");

@@ -222,6 +222,15 @@ After the first launch, open Settings and press **Run self-test**. If anything l
 - Reference: [Dock styles](./docs/DOCK_STYLES.md) · [Window styling](./docs/WINDOW_STYLING.md) · [Productivity](./docs/PRODUCTIVITY.md) · [Backdrop Lab](./docs/BACKDROP_LAB.md) · [Pointers](./docs/CURSORS.md) · [AI](./docs/AI.md) · [Command](./docs/COMMAND.md) · [Shelf](./docs/SHELF.md) · [Browser bridge](./docs/BROWSER_BRIDGE.md) · [Transcription](./docs/TRANSCRIPTION.md) · [MCP](./docs/MCP.md) · [Plugins](./docs/PLUGINS.md)
 - Project: [Master plan](./docs/MASTERPLAN.md) · [Roadmap](./docs/ROADMAP.md) · [Design system](./DESIGN.md) · [Releasing](./docs/RELEASING.md) · [Tester Hub](./docs/TESTER_HUB.md) · [Media](./docs/media/README.md)
 
+## Build Lens with your AI
+
+Lens is open source, and you can change it with any AI that writes code: Claude Code, Codex, Cursor, Copilot or a local model. Ask it for the feature you want, send the change in, and if it's accepted it ships in the next release with your name on it.
+
+- **Share** a look, a desk, a Dock style or a plugin: it's a file, so people can use it as soon as you share it.
+- **Change Lens** itself (a feature, a fix, a setting): send a pull request. It's checked automatically, reviewed, and credited in [CONTRIBUTORS.md](./CONTRIBUTORS.md) and the release notes.
+
+Start with [docs/BUILD_WITH_AI.md](./docs/BUILD_WITH_AI.md): a prompt to paste into your AI, the rules it follows, and how credit works.
+
 ## Contributing
 
 Issues and pull requests are welcome. Before opening a pull request:
@@ -229,6 +238,7 @@ Issues and pull requests are welcome. Before opening a pull request:
 - Read [AGENTS.md](./AGENTS.md): never touch user files outside `%APPDATA%\LensUI\` without confirmation, and keep every OS change reversible.
 - Run `bun run build` and `bun run test`, and on Windows `cargo clippy` and `cargo test` in `src-tauri`.
 - CI renders every surface in a headless browser and fails on crashes or console errors; look at its screenshots for visual changes.
+- Sign off each commit (`git commit -s`), say which AI helped, and run `bun run contrib:check`.
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md) and [SECURITY.md](./SECURITY.md).
 

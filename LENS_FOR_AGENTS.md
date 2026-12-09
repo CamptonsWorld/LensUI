@@ -220,6 +220,7 @@ Settings has its own search: **Ctrl+F** or **/**, across every page and section 
 | **Get their old desktop back** | *Remove all Lens changes* (above). If Lens won't start: `Restore-Windows-Taskbar.bat`, `Restore-Windows-Shell.bat` (runs from Task Manager › Run new task), `Fix-My-Desktop.bat`, `Uninstall-Lens-UI.bat`. Hold **Shift** while signing in to skip Lens once. |
 | **Update** | The *Restart to update* pill on the Top Bar and in Settings; releases at [github.com/CamptonsWorld/LensUI/releases](https://github.com/CamptonsWorld/LensUI/releases). Installers are unsigned for now: SmartScreen › More info › Run anyway. |
 | **Read more** | The website [camptonsworld.github.io/LensUI](https://camptonsworld.github.io/LensUI/), `PRIVACY.md`, `SECURITY.md` (security issues privately, not as public issues). |
+| **Change Lens themselves, with their own AI** | `docs/BUILD_WITH_AI.md` in the repo: the two kinds of change (Share a look or plugin, or Change Lens by pull request), a prompt to paste into their AI, sign-off and credit. Big features start as an idea (the report sheet's *An idea*). Never offer to run someone else's code on their PC. |
 | **Get more out of Lens Magic** | Settings › Lens Magic › AI engine (pick any model, local or cloud), Connections, AI apps (MCP). |
 
 When a person describes a bug, help them file it: summarise in their words, open the report sheet, and let them send it.

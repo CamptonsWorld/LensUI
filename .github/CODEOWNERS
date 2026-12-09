@@ -1,0 +1,19 @@
+# Paths that always need Campton's own review (docs/BUILD_WITH_AI.md, "After you send").
+# Everything else can be reviewed by any maintainer once there are more.
+
+/src-tauri/                      @CamptonsWorld
+/src/identity/                   @CamptonsWorld
+/src/control/                    @CamptonsWorld
+/src/update/                     @CamptonsWorld
+/tools/lens-server/              @CamptonsWorld
+/tools/report-relay/             @CamptonsWorld
+/tools/contrib/                  @CamptonsWorld
+/.github/                        @CamptonsWorld
+/AGENTS.md                       @CamptonsWorld
+/PRIVACY.md                      @CamptonsWorld
+/SECURITY.md                     @CamptonsWorld
+/LICENSE                         @CamptonsWorld
+/package.json                    @CamptonsWorld
+/bun.lock                        @CamptonsWorld
+/scripts/                        @CamptonsWorld
+*.bat                            @CamptonsWorld
