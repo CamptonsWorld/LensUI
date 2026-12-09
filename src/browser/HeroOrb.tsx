@@ -126,7 +126,8 @@ function liven(host: HTMLElement, overlayHtml: string, prefix: string, speedBase
     };
     const running = () => raf !== 0;
     const start = () => {
-      if (running() || !onScreen || document.hidden || reducedMotion()) return;
+      // A page that asks for the still art (the website's desk, which already runs its own live logo) keeps it.
+      if (running() || !onScreen || document.hidden || reducedMotion() || document.documentElement.dataset.heroOrb === "still") return;
       last = lastPaint = 0;
       host.classList.add("is-running");
       raf = requestAnimationFrame(draw);

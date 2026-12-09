@@ -81,6 +81,9 @@ const SHIPPED_LAYOUT = { ...DEFAULT_APPEARANCE.layout };
 // The website (?site=1): a clean sidebar. Lens's own apps as tabs in one "Lens" folder, the page the AI
 // is working on, and nothing else (no sample tabs, pinned sites, folders or media row).
 if (p.get("site") === "1") {
+  // The site's desk drags windows over this one and its own hero already runs the live logo: keep
+  // Lens Browser's orb still here (a second live shader halved the desk's frame rate in the site check).
+  document.documentElement.dataset.heroOrb = "still";
   const icon = (n: string) => new URL(`../../media/icons/lens-${n}.svg`, location.href).href;
   const LENS = [["apps", "Lens Apps"], ["music", "Lens Music"], ["notes", "Notes"], ["messages", "Lens Messages"], ["feeds", "Lens Feeds"]] as const;
   view.state.folders = [{ id: "lens", spaceId: "s1", name: "Lens", collapsed: false }];
