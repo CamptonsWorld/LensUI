@@ -1,4 +1,4 @@
-// Screenshots every page of the camera gestures, voice and Feeds & Messages setups (docs/SETUP.md, "Feature setups")
+// Screenshots every page of the camera gestures, voice, Feeds & Messages and Lens Mobile setups (docs/SETUP.md, "Feature setups")
 // in a dark and a light theme, and fails on page errors. Run after `node tools/parity/build.mjs`.
 // Output: tools/parity/featuresetup/shots (or $FEATURE_SHOTS).
 import { createServer } from "node:http";
@@ -18,6 +18,7 @@ const FLOWS = {
   calibrate: ["sit", "done"],
   voice: ["welcome", "engine", "mic", "start", "try", "say", "done"],
   social: ["welcome", "channels", "feed", "inbox", "calm", "done"],
+  mobile: ["welcome", "level", "pair", "tour", "done"],
 };
 // What a person would do on a page before moving on, so later pages have something to show.
 const tick = (pg, names) => names.reduce((p, n) => p.then(() => pg.getByRole("checkbox", { name: new RegExp(`^${n}:`) }).first().click()), Promise.resolve());

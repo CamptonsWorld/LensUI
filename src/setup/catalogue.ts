@@ -167,7 +167,7 @@ const SHIPPED_FEATURES: readonly SetupFeature[] = [
     tag: "own-setup",
     where: "Settings › Lens Mobile",
     since: "0.7.0",
-    later: { kind: "settings", target: "mobile#phone" },
+    later: { kind: "flow", flow: "mobile" },
   },
   {
     id: "windowStyling",
