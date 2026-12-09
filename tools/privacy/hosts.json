@@ -82,6 +82,8 @@
     "web.telegram.org": { "kind": "opens", "feature": "Messages hub web app", "when": "When you open it" },
     "web.whatsapp.com": { "kind": "opens", "feature": "Messages hub web app", "when": "When you open it" },
     "www.instagram.com": { "kind": "opens", "feature": "Messages hub web app", "when": "When you open it" },
+    "www.facebook.com": { "kind": "opens", "feature": "Feeds side-by-side channel", "when": "When you open it from Lens Feeds" },
+    "www.threads.com": { "kind": "opens", "feature": "Feeds side-by-side channel", "when": "When you open it from Lens Feeds" },
     "www.linkedin.com": { "kind": "opens", "feature": "Messages hub web app", "when": "When you open it" },
     "www.messenger.com": { "kind": "opens", "feature": "Messages hub web app", "when": "When you open it" },
     "claude.ai": { "kind": "opens", "feature": "Open Claude", "when": "When you click" },

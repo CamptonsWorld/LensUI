@@ -1894,6 +1894,11 @@ export interface FeedsSettings {
   columnWidth: number;
   showMedia: boolean;
   hideNsfw: boolean;
+  /**
+   * Channels with no feed Lens may read ("instagram", "reddit", …): the Feeds column shows a
+   * chip for each that opens the site side by side in Lens Browser (docs/FEEDS.md, "Routes").
+   */
+  side: string[];
 }
 
 /** Rust: `magic_waves::widgets::Fetched` */

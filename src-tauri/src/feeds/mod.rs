@@ -49,6 +49,9 @@ pub struct FeedsSettings {
     pub column_width: u32,
     pub show_media: bool,
     pub hide_nsfw: bool,
+    /// Channels with no feed Lens may read ("instagram", "reddit", …): the Feeds column shows a
+    /// chip for each that opens the site side by side in Lens Browser (docs/FEEDS.md, "Routes").
+    pub side: Vec<String>,
 }
 
 impl Default for FeedsSettings {
@@ -65,8 +68,21 @@ impl Default for FeedsSettings {
             column_width: 352,
             show_media: true,
             hide_nsfw: true,
+            side: Vec::new(),
         }
     }
+}
+
+/// Side-by-side channel ids: short lowercase names, each once, at most 16.
+fn clean_side(ids: Vec<String>) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for id in ids {
+        let ok = !id.is_empty() && id.len() <= 24 && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
+        if ok && !out.contains(&id) && out.len() < 16 {
+            out.push(id);
+        }
+    }
+    out
 }
 
 impl FeedsSettings {
@@ -76,6 +92,7 @@ impl FeedsSettings {
         self.column_width = self.column_width.clamp(300, 420);
         self.quiet_start_min %= 1440;
         self.quiet_end_min %= 1440;
+        self.side = clean_side(std::mem::take(&mut self.side));
         self.mutes.retain(|m| !m.trim().is_empty() && m.len() <= 80);
         self.mutes.truncate(300);
         self

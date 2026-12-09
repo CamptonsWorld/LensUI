@@ -30,7 +30,7 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 | `community.lensdesktop.com` | Lens Forum and Lens Chat with people (Lens's own server; hidden until it is live) | Only when you open Lens Forum or chat with a person. Reading sends nothing about you; posting signs in with your Lens ID (your name and public key, no email) |
 | `duckduckgo.com` | Search engine choice in Lens Browser; its search suggestions when turned on | Opened when you search with it chosen. Lens contacts it only with Search suggestions as you type turned on (off by default); what you type in the address bar is sent |
 | `easylist.to` | Lens Browser ad and tracker filter lists | Weekly while ad blocking is on (on by default) |
-| `en.wikipedia.org` | Magic Search Wikipedia results | Only when you run a Magic Search; the search text is sent |
+| `en.wikipedia.org` | Magic Search Wikipedia results, and artist bios in Lens Music | When you run a Magic Search (the search text is sent), and with Fill in artist and album pages on (off by default) for an artist page you open; sends the artist's name |
 | `fsn1-speed.hetzner.com` | Network speed test | Only when you run a speed test and pick this server |
 | `generativelanguage.googleapis.com` | Google Gemini as your AI provider (Lens Magic, your own key) | Only when you pick it as Lens Magic's AI, add your own key, and the AI privacy mode allows cloud; sends the prompt and the context shown |
 | `github.com` | Updates, Lens Apps downloads, voice/transcription download (whisper.cpp) | Update check at most once a day once the update key is set; downloads only after you press Download or Install |
@@ -98,6 +98,7 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 | `www.bing.com` | Search engine choice in Lens Browser | When you search with it chosen |
 | `www.ebay.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `www.ecosia.org` | Search engine choice in Lens Browser | When you search with it chosen |
+| `www.facebook.com` | Feeds side-by-side channel | When you open it from Lens Feeds |
 | `www.goodreads.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `www.google.com` | Search engine choice; the search box's web row | When you search the web |
 | `www.imdb.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
@@ -111,6 +112,7 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 | `www.perplexity.ai` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `www.pinterest.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `www.thesaurus.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
+| `www.threads.com` | Feeds side-by-side channel | When you open it from Lens Feeds |
 | `www.tiktok.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `www.urbandictionary.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `www.wolframalpha.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |

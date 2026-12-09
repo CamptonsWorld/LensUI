@@ -4,6 +4,14 @@ Wave 1 of W9. This covers what similar products do, which networks Lens can legi
 
 > Network terms and API prices change often. Every row below was checked against each provider's own developer documentation while this wave was built (November 2026). Re-check before shipping a connector, and treat the provider's terms as the source of truth over this file.
 
+> **Checked again 2026-12-08** ([plans/social-feed-inbox.md](plans/social-feed-inbox.md)). Reddit
+> stopped serving RSS on 13 November 2026 and ends its public Data API in March 2027, so the Reddit
+> rows below have no official future and Reddit now opens side by side. X reads cost $0.005 a post
+> on pay-per-use. The Threads API still has no home feed or direct messages. Beeper Desktop now has
+> a local API, which is the planned route to real message text. Campton chose on 2026-12-08 to add
+> a passive, opt-in tab reader for closed networks; "no reading of page content" in §4 holds until
+> that reader ships, and afterwards holds for every site the person has not switched it on for.
+
 ## 1. Products we learned from
 
 | Product | Licence | What it does well | What we took (ideas unless stated) |

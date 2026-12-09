@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { feedsApi } from "./api";
 import { FeedColumn } from "./FeedColumn";
 import { DeckView } from "./DeckView";
 import { DigestCard, type DigestView } from "./DigestCard";
 import { Compose, PostApproval } from "./Compose";
+import { withShownSources } from "./model";
 import { shelfPayload, type FilterId, type ItemDto, type SourceView, type TimelineDto } from "./model";
 import { shelfAdd } from "../shelf/contract";
 import { useAiRequest } from "../ai/client";
@@ -24,6 +26,7 @@ export function FeedsPanel({ initialFilter = "all" as FilterId }: { initialFilte
   const [filter, setFilter] = useState<FilterId>(initialFilter);
   const [tl, setTl] = useState<TimelineDto | null>(null);
   const [sources, setSources] = useState<SourceView[]>([]);
+  const [side, setSide] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [deck, setDeck] = useState(false);
   const [composing, setComposing] = useState(false);
@@ -35,14 +38,16 @@ export function FeedsPanel({ initialFilter = "all" as FilterId }: { initialFilte
 
   const load = useCallback(async (f: FilterId) => {
     const [t, s] = await Promise.all([feedsApi.timeline(f), feedsApi.sources()]);
-    setTl(t);
+    setTl(withShownSources(t));
     setSources(s);
+    // The side-by-side channels are a nicety: the column works without them.
+    void feedsApi.settings().then((x) => setSide(x.side ?? [])).catch(quiet);
   }, []);
 
   const refresh = useCallback(async () => {
     setBusy(true);
     try {
-      setTl(await feedsApi.refresh(filter));
+      setTl(withShownSources(await feedsApi.refresh(filter)));
     } catch (e) {
       setToast(String(e));
     } finally {
@@ -142,6 +147,9 @@ export function FeedsPanel({ initialFilter = "all" as FilterId }: { initialFilte
       onCompose={() => setComposing(true)}
       onDeck={() => setDeck(true)}
       actions={actions}
+      side={side}
+      onOpenSide={(u) => openUrl(u, setToast)}
+      onSetup={() => void invoke("open_feature_setup", { flow: "social" }).catch((e) => setToast(failText("open the setup", e)))}
     >
       {toast ? <div className="lf-toast" role="status" onClick={() => setToast(null)}>{toast}</div> : null}
       {digest ? <DigestCard d={digest} onClose={() => setDigest(null)} onOpenRef={(u: string) => openUrl(u, setToast)} /> : null}

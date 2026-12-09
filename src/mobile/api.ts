@@ -53,7 +53,7 @@ export interface GestureCamera {
 }
 
 /** Feature setups: full-screen slides that turn on one feature (src/setup/feature/). */
-export type FeatureSetupFlow = "gestures" | "calibrate" | "voice";
+export type FeatureSetupFlow = "gestures" | "calibrate" | "voice" | "social";
 export const openFeatureSetup = (flow: FeatureSetupFlow) => invoke<void>("open_feature_setup", { flow });
 
 /** "Connected now", "Seen 5 minutes ago", ... */

@@ -2,6 +2,17 @@
 
 A slim, unified social and news column for the Lens dashboard. Research and the integration matrix are in [FEEDS_RESEARCH.md](FEEDS_RESEARCH.md); messages are in [MESSAGES.md](MESSAGES.md).
 
+## Channels and routes
+
+`src/feeds/channels.ts` lists every channel Lens Feeds and Lens Messages carry and the one route
+Lens uses for each: an open format or official API, or the service's own site side by side in Lens
+Browser. The Feeds & Messages setup, the column and Settings read that list. Channels with no feed
+Lens may read (X without a key, Instagram, Facebook, Reddit, LinkedIn, TikTok) are kept in
+`FeedsSettings.side` and show as a row of "Side by side" chips that open the site. Threads accounts
+followed from Mastodon arrive through the Mastodon source and are shown with the Threads mark
+(`shownSource`). The plan and the decisions are in
+[plans/social-feed-inbox.md](plans/social-feed-inbox.md).
+
 ## Surfaces
 
 | Surface | File | Notes |
@@ -13,6 +24,7 @@ A slim, unified social and news column for the Lens dashboard. Research and the 
 | Live container | `src/feeds/FeedsPanel.tsx` | Wires the API, AI digest, Shelf and approvals |
 | Widget | `src/messages/Widgets.tsx` → `FeedsWidget` | Newest four posts |
 | Settings | `src/components/FeedsCard.tsx` | Sources, connect flows, mutes, quiet hours, refresh, digest, OPML |
+| Setup | `src/setup/feature/SocialFlow.tsx` | Feeds & Messages setup: pick channels, connect, calm choices, receipt. Opens from the empty column and from Lens setup |
 
 Parity gallery: `node tools/parity/feeds/build.mjs && node tools/parity/feeds/shoot.mjs` (scenes: column, deck, digest, compose, approval, inbox, conversation, focus, widgets, topbar × obsidian, alabaster-daylight). Sample data in `src/feeds/sample.ts` is fictional.
 

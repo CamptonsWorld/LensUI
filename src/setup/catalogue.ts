@@ -25,7 +25,7 @@ export const TAG_LABEL: Record<ChoiceTag, string> = {
   "own-setup": "Its own setup",
 };
 
-export type FeatureId = "music" | "command" | "magicMouse" | "selectionBar" | "hotCorners" | "magicStart" | "gestures" | "voice" | "ai" | "mobile" | "windowStyling";
+export type FeatureId = "music" | "command" | "magicMouse" | "selectionBar" | "hotCorners" | "magicStart" | "gestures" | "voice" | "social" | "ai" | "mobile" | "windowStyling";
 
 export interface SetupFeature {
   id: FeatureId;
@@ -122,6 +122,16 @@ export const FEATURES: readonly SetupFeature[] = [
     later: { kind: "flow", flow: "voice" },
   },
   {
+    id: "social",
+    guide: "feeds",
+    label: "Feeds & Messages",
+    desc: "One feed for the people and sites you follow, and one inbox for your messengers. Pick your channels and sign in to each yourself.",
+    tag: "own-setup",
+    where: "Settings › Focus & Notifications",
+    since: "0.7.0",
+    later: { kind: "flow", flow: "social" },
+  },
+  {
     id: "ai",
     guide: "lensmagic",
     label: "Lens Magic AI",
@@ -170,7 +180,6 @@ export const FIND_LATER: readonly { guide: string; label: string; where: string 
   { guide: "palette", label: "Palette", where: "Alt+Space, from anywhere" },
   { guide: "shelf", label: "Shelf", where: "The tab on the screen edge, or inside Lens Command" },
   { guide: "snip", label: "Lens Snip", where: "Ctrl+Alt+X" },
-  { guide: "feeds", label: "Feeds", where: "Launcher › Feeds, or the Dashboard" },
   { guide: "chat", label: "Lens Chat", where: "Launcher › Lens Chat" },
   { guide: "arcade", label: "Lens Arcade", where: "Lens Apps › Games" },
   { guide: "cleaner", label: "Lens Cleaner", where: "Settings › Storage" },

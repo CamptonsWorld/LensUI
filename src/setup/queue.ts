@@ -7,7 +7,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { openSettingsAt } from "../update/useLensUpdate";
 import { logFail } from "../failsafe/calls";
 
-export type LaterStep = { kind: "flow"; flow: "gestures" | "voice" } | { kind: "settings"; target: string };
+export type LaterStep = { kind: "flow"; flow: "gestures" | "voice" | "social" } | { kind: "settings"; target: string };
 
 const KEY = "lens.setupLater.v1";
 const MAX_AGE_MS = 60 * 60 * 1000;
@@ -51,7 +51,7 @@ export function writeQueue(steps: LaterStep[], now = Date.now(), store: Store | 
 
 function isStep(x: unknown): x is LaterStep {
   const s = x as LaterStep;
-  return !!s && ((s.kind === "flow" && (s.flow === "gestures" || s.flow === "voice")) || (s.kind === "settings" && typeof s.target === "string"));
+  return !!s && ((s.kind === "flow" && (s.flow === "gestures" || s.flow === "voice" || s.flow === "social")) || (s.kind === "settings" && typeof s.target === "string"));
 }
 
 /** Takes the next step off the queue, or null. */

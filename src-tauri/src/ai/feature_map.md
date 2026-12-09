@@ -40,7 +40,7 @@ What Lens can do, and where people find it. Use these names exactly. Send people
 - Lens Music: Now playing, lyrics, Spotify and an equaliser. Open: Settings › Music, or the now playing window.
 - Lens Chat: Talk to people and to your own named characters, each with a face and personality. Open: Launcher › Lens Chat.
 - Lens Forum: The Lens community inside Lens: ask, answer, show your desk and share looks, signed in with your Lens ID. Hidden until the Lens server is live. Open: Launcher › Lens Forum (builds with the community switched on).
-- Feeds: The sites and channels you follow, in one calm reader. Open: Launcher › Feeds, or the Dashboard.
+- Feeds: The sites and channels you follow, in one calm reader. Open: Launcher › Feeds, or the Dashboard. Its setup opens from the empty column.
 - Lens Mobile: Your PC from your phone by QR: live desktop, chat with Lens, and a remote. Open: Settings › Lens Mobile.
 - Camera gestures: Open palm wakes, swipe for desktops, pinch to play, pinch and slide for volume, point to ask Lens. Open: Off by default: Settings › Hands-free › Camera gestures.
 - Lens Arcade: Three small games. Open: Settings › Lens Mobile, or Lens Apps › Games.

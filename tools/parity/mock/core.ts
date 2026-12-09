@@ -1048,8 +1048,36 @@ if (params.get("help") === "1") {
 // Feature setups (src/setup/feature/): ?surface=featuresetup&flow=gestures|voice. Practice sends a
 // steady open palm (as the person sees it) and a camera that's on, so the camera pages draw a hand.
 if (params.get("surface") === "featuresetup") {
-  const flow = params.get("flow") === "voice" ? "voice" : params.get("flow") === "calibrate" ? "calibrate" : "gestures";
+  const flowParam = params.get("flow");
+  const flow = flowParam === "voice" || flowParam === "calibrate" || flowParam === "social" ? flowParam : "gestures";
   handlers.feature_setup_flow = () => flow;
+  // Feeds & Messages setup: sample sign-ins that "work", so every page can be shot. ?picked=a,b
+  // ticks those channels' connect cards by answering each connect with a sample source.
+  const socSources: any[] = [];
+  const socSrc = (kind: string, label: string) => {
+    const s = { id: `${kind}:sample${socSources.length}`, kind, label, enabled: true, url: null, host: null, account: null, vaultKey: null, kindOverride: null, dailyCap: null, folder: null, connected: true };
+    socSources.push(s);
+    return s;
+  };
+  let socFeeds: any = { enabled: false, mutes: [], quietEnabled: false, quietStartMin: 1320, quietEndMin: 420, refreshMinutes: 15, digestHours: 12, digestEnabled: true, columnWidth: 352, showMedia: true, hideNsfw: true, side: [] };
+  let socMsgs: any = { enabled: false, apps: [], vip: [], keywords: [], mirrorToasts: false, showPreviews: false, dockBadges: true, matrixHomeserver: null, matrixUser: null };
+  handlers.feeds_get_settings = () => socFeeds;
+  handlers.feeds_set_settings = (a: any) => (socFeeds = a.settings);
+  handlers.feeds_sources_list = () => [...socSources];
+  handlers.feeds_source_toggle = (a: any) => { const s = socSources.find((x) => x.id === a.id); if (s) s.enabled = a.enabled; return [...socSources]; };
+  handlers.feeds_source_remove = (a: any) => { const i = socSources.findIndex((x) => x.id === a.id); if (i >= 0) socSources.splice(i, 1); return [...socSources]; };
+  handlers.feeds_probe = (a: any) => ({ url: "https://example.com/feed.xml", title: "Sample: The Quiet Desk", kind: String(a.input).includes("youtube") ? "youtube" : "rss" });
+  handlers.feeds_source_add = (a: any) => { socSources.push({ ...a.source, connected: true }); return [...socSources]; };
+  handlers.feeds_connect_bluesky = (a: any) => socSrc("bluesky", `Bluesky · ${a.handle}`);
+  handlers.feeds_connect_mastodon = (a: any) => socSrc("mastodon", `Mastodon · ${a.instance}`);
+  handlers.feeds_connect_token = (a: any) => socSrc(a.kind, `GitHub · ${a.account}`);
+  handlers.feeds_opml_import = () => 0;
+  handlers.feeds_refresh = (a: any) => ({ items: a.id ? [{ key: "s1", source: "rss", kind: "news", author: "Sample", authorHandle: null, title: "Sample: a calmer desktop in five small steps", text: "", media: [], url: "https://example.com/1", ts: Date.now(), reply: false, replies: null, reposts: null, likes: null, repostedBy: [], also: [], feed: a.id }] : [], hiddenByMutes: 0, quiet: false, sources: [] });
+  handlers.messages_get_settings = () => socMsgs;
+  handlers.messages_set_settings = (a: any) => (socMsgs = a.settings);
+  handlers.messages_matrix_login = () => null;
+  handlers.messages_matrix_logout = () => null;
+  handlers.messages_focus = () => ({ total: 0, mentions: 0, label: "", focus: "all" });
   let feed = 0;
   handlers.gestures_practice = (a: any) => {
     window.clearInterval(feed);
