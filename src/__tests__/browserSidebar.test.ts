@@ -175,3 +175,16 @@ describe("dragging a tab in the pane (2026-12-09)", () => {
     expect(paneDropBefore(order, "d", "c", true)).toBeNull();
   });
 });
+
+// 2026-12-09, Campton: opening a pinned site made its tile vanish from the pane (YouTube). With the
+// tab row on, the tile stays and lights up; it only steps aside where the pinned tab has its own tile.
+describe("pinned site tiles stay when their page is open", () => {
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "../browser/Sidebar.tsx"), "utf8") as string;
+  test("only a pinned tab drawn as its own tile hides the bookmark tile", () => {
+    expect(src).toContain("const openUrls = new Set(stack || !props.pinsInRow ? m.pinned.map((t) => t.url) : []);");
+  });
+  test("an open tile is lit on screen and dotted when loaded", () => {
+    expect(src).toContain("active={!!open && open === s.activeTab} live={loaded}");
+    expect(src).toContain('${live && !active ? " is-live" : ""}');
+  });
+});

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
-  BookmarkPlus, BookOpen, Copy, Download, CornerDownRight, FolderPlus, Globe, Hand, Keyboard, Layers, MousePointerClick, MoveVertical,
-  Check, ListChecks, Loader2, Play, RotateCw, Rows3, Search, ShieldAlert, Sparkles, Volume2, X,
+  BookmarkPlus, BookOpen, Copy, Download, CornerDownRight, Ellipsis, FolderPlus, Globe, Hand, Keyboard, Layers, MessageSquareQuote, MousePointerClick, MoveVertical,
+  Check, ListChecks, PencilLine, Pilcrow, Loader2, Play, RotateCw, Rows3, Search, ShieldAlert, Sparkles, Volume2, X,
 } from "lucide-react";
 import { LensLogo } from "./LensLogo";
 import { toast } from "../ui/toastBus";
@@ -9,16 +9,16 @@ import { useAiRequest } from "../ai/client";
 import type { AiToolStep } from "../ai/contract";
 import { ProposalApproval } from "../approval/LocalApproval";
 import { MarkdownLite } from "../ai/MarkdownLite";
-import { CHAT_MAX_TOKENS, engineRequest, handoffNote, isHandoff } from "./hookups";
+import { CHAT_MAX_TOKENS, engineRequest } from "./hookups";
 import { shelfAdd } from "../shelf/contract";
-import { agentAct, agentDescribe, DEFAULT_CAPS, focusPage, historySearch, pageRead, saveTexts, shareableUrl, tabActivate, type Capabilities, type Folder, type HistoryEntry, type PageSnapshot, type Tab } from "./api";
-import { codeFile, stemOf, tabsMarkdown } from "./ask/export";
+import { agentAct, agentDescribe, DEFAULT_CAPS, focusPage, historySearch, pageRead, saveTexts, tabActivate, type Capabilities, type Folder, type HistoryEntry, type PageSnapshot, type Tab } from "./api";
+import { codeFile, plainOf, quoteOf, stemOf, tabsMarkdown } from "./ask/export";
 import type { TabProposal } from "./tabAi";
 import { AskComposer, type ComposerSend } from "./ask/AskComposer";
 import { filesContext, historyContext, historyQuery, perTabBudget, tabRef, tabsContext, type MentionRef, type TabRead } from "./ask/mentions";
 import { allSkills, loadSkills, parseSkill, removeSkill, saveSkill, saveSkills, skillPrompt, type Skill } from "./ask/skills";
 import { addNote, loadNotes, notesPreamble, rememberText, removeNote, saveNotes, type LensNote } from "./ask/notes";
-import { answerPrompt, conversation, dequeue, enqueue, intentOf, isSmallTalk, mentionsPage, mightBeTask, toFront, unqueue, type Queued } from "./ask/converse";
+import { answerPrompt, conversation, dequeue, enqueue, intentOf, mentionsPage, mightBeTask, toFront, unqueue, type Queued } from "./ask/converse";
 import { organisable, organisePrompt, parseOrganise } from "./ask/organise";
 import { defaultGroupTitle, iconOf, plainError, stepToAction, summariseVerbs, verbOf, type AgentItem, type PendingOk, type StepIcon } from "./agent";
 import { ApprovalCard } from "../approval/ApprovalCard";
@@ -82,17 +82,6 @@ const NOTE = "lens-note";
 /** What makes a turn a run on the page (the task card). A turn where Lens only talked stays chat. */
 const TIMELINE = new Set(["group", "action", "blocked", "flag", "result"]);
 
-/** The line after an ask opens in the Claude app or Claude Code: its answer stays there. */
-export function openedLine(app: "app" | "code"): string {
-  return `Opened in ${app === "code" ? "Claude Code" : "Claude"} with your question typed. Press Enter there to send it.`;
-}
-
-/** What Lens says to a greeting when its answers live in the Claude app or Claude Code: nothing
- *  opens for a "Hey", and the chat says plainly where answers go. */
-export function awayLine(app: "app" | "code"): string {
-  return `Your questions open in ${app === "code" ? "Claude Code" : "the Claude app"}, so replies don't show up here. To chat right here, pick a model on this PC or add an API key in Settings › AI.`;
-}
-
 /** One line for a step Lens took on this PC: "Opened Spotify", or what stopped it. */
 function stepLine(st: AiToolStep): string {
   if (st.state === "failed") return st.message ? `${st.summary}: ${st.message}` : `${st.summary} didn't work`;
@@ -101,12 +90,7 @@ function stepLine(st: AiToolStep): string {
 
 /** Ask / agent panel with the run timeline. A goal runs as an agent (gated page actions); a quick
  * ask from the Lens right-click menu just answers about the selection or page. */
-export function AgentPanel({ seed, taskCaps, quick, onAwaiting, now, acting, onOpenUrl, floatOk, onItems, engine, answersIn = null, localChat = false, tabs = [], folders = [], onApplyTabPlan, attach, onAttached, onTask, onReadAloud }: {
-  /** Where answers live when not in Lens (brain.ts answersIn): asks open in the Claude app or
-   *  Claude Code. Null: Lens answers here. */
-  answersIn?: "app" | "code" | null;
-  /** A model on this PC answers: with answers in the Claude app, a greeting is answered here. */
-  localChat?: boolean;
+export function AgentPanel({ seed, taskCaps, quick, onAwaiting, now, acting, onOpenUrl, floatOk, onItems, engine, tabs = [], folders = [], onApplyTabPlan, attach, onAttached, onTask, onReadAloud }: {
   /** Reads an answer aloud with Lens Browser's player. */
   onReadAloud?(text: string): void;
   /** A task on the page starts: the page comes to the front so you can watch Lens work. */
@@ -140,12 +124,6 @@ export function AgentPanel({ seed, taskCaps, quick, onAwaiting, now, acting, onO
   // Read at ask time, so a pick made in Settings applies to the next ask without a re-render chain.
   const engineRef = useRef(engine);
   engineRef.current = engine;
-  const awayRef = useRef(answersIn);
-  awayRef.current = answersIn ?? (isHandoff(engine) ? "code" : null);
-  /** The last send, for Retry. */
-  const lastSend = useRef<{ key: string; send: ComposerSend } | null>(null);
-  /** This answer opened in the Claude app or Claude Code; and what was left out of it. */
-  const handedOff = useRef<{ app: "app" | "code"; note: string | null } | null>(null);
   const [items, setItems] = useState<AgentItem[]>(seed?.items ?? []);
   const [pending, setPending] = useState<PendingOk | null>(seed?.pending ?? null);
   // What a task may do lives in Settings › AI › Tasks on pages (2026-12-08: no panel in the chat).
@@ -282,20 +260,10 @@ export function AgentPanel({ seed, taskCaps, quick, onAwaiting, now, acting, onO
       // A chat answer that didn't come is one plain line in the chat, never a task card.
       if (mode.current === "agent") push({ kind: "say", key: key(), text, at: Date.now() });
       else push({ kind: "answer", key: key(), provider: NOTE, text, at: Date.now() });
-      handedOff.current = null;
       setRunning(false);
       return;
     }
     if (ai.status !== "done") return;
-    if (mode.current === "quick" && handedOff.current) {
-      // The answer is in the Claude app or Claude Code: one line saying so.
-      const h = handedOff.current;
-      handedOff.current = null;
-      push({ kind: "answer", key: key(), provider: NOTE, text: openedLine(h.app), at: Date.now() });
-      if (h.note) push({ kind: "answer", key: key(), provider: NOTE, text: h.note, at: Date.now() });
-      setRunning(false);
-      return;
-    }
     if (mode.current === "quick") {
       for (const st of ai.steps) push({ kind: "action", key: key(), text: stepLine(st), ok: st.state === "ok", at: Date.now() });
       if (ai.text.trim() || !ai.steps.length) push({ kind: "answer", key: key(), text: ai.text, at: Date.now() });
@@ -343,7 +311,6 @@ export function AgentPanel({ seed, taskCaps, quick, onAwaiting, now, acting, onO
     setRunning(true);
     const userKey = key();
     push({ kind: "user", key: userKey, text: t, at: Date.now() });
-    lastSend.current = { key: userKey, send: { text: t, refs: [], page: false } };
     onTask?.();
     void runTurn();
   };
@@ -381,39 +348,6 @@ export function AgentPanel({ seed, taskCaps, quick, onAwaiting, now, acting, onO
     setPlan(null);
     const userKey = key();
     push({ kind: "user", key: userKey, text: shown, at: Date.now() });
-    if (sent) lastSend.current = { key: userKey, send: sent };
-    const small = !!awayRef.current && isSmallTalk(ask);
-    // A "Hey" never opens another app: the model on this PC answers it here, or Lens says plainly
-    // where answers go.
-    const away = small && localChat ? null : awayRef.current;
-    if (away && small) {
-      push({ kind: "answer", key: key(), provider: NOTE, text: awayLine(away), at: Date.now() });
-      setRunning(false);
-      return;
-    }
-    if (away) {
-      // Claude Code: the ask opens there with the open page's address, only when Lens may share
-      // that page with AI apps (no banks, no private Spaces; Lens decides). Never the title: it's
-      // the page's own words. Claude Code reads pages itself through Lens, under the same rules.
-      // Its answer stays in Claude Code.
-      let url: string | null = null;
-      try {
-        url = page ? await shareableUrl(page.id) : null;
-      } catch {
-        url = null; // Lens couldn't check the tab, so no address goes.
-      }
-      // @ tabs, files and History aren't sent; say so instead of dropping them quietly.
-      const leftOut = tabRefs.filter((r) => r.id !== page?.id).length + files.length + (history ? 1 : 0);
-      handedOff.current = { app: away, note: handoffNote(leftOut, !!url) };
-      await ai.ask({
-        prompt: ask,
-        context: { url: url || undefined },
-        allow_tools: false,
-        // The browser's own pick (Claude Code), or Lens Magic's Claude app: typed by you, so it may open there.
-        ...(isHandoff(engineRef.current) ? engineRequest(engineRef.current, true) : Object.assign(engineRequest(engineRef.current), { handoff: true })),
-      });
-      return;
-    }
     let pageText = "";
     let url: string | undefined;
     // Tabs and files share the one page budget.
@@ -435,7 +369,7 @@ export function AgentPanel({ seed, taskCaps, quick, onAwaiting, now, acting, onO
       // anything that changes more waits for your OK, and steps planned after reading a page wait too.
       allow_tools: true,
       max_tokens: CHAT_MAX_TOKENS,
-      ...engineRequest(small ? "local" : engineRef.current),
+      ...engineRequest(engineRef.current),
     });
   };
 
@@ -514,22 +448,9 @@ export function AgentPanel({ seed, taskCaps, quick, onAwaiting, now, acting, onO
       return;
     }
     // Only a plain request to act on pages runs as a task, on the open page, with nothing else
-    // added. Everything else is chat. When answers live in the Claude app or Claude Code, every
-    // ask opens there instead.
-    if (intentOf(text) === "task" && active && /^https?:/i.test(active.url) && !s.refs.length && !awayRef.current) return startGoal(text);
+    // added. Everything else is chat, answered right here.
+    if (intentOf(text) === "task" && active && /^https?:/i.test(active.url) && !s.refs.length) return startGoal(text);
     void answer(shown, text, tabRefs, history, files, withPage, s);
-  };
-
-  /** Asks the last message again: its turn goes and it's sent as it was. */
-  const retryLast = () => {
-    const last = lastSend.current;
-    if (!last || running) return;
-    setItems((xs) => {
-      const at = xs.findIndex((x) => x.key === last.key);
-      return at < 0 ? xs : xs.slice(0, at);
-    });
-    // Sent on the next tick, after the old turn has gone.
-    window.setTimeout(() => send(last.send), 0);
   };
 
   // A message sent while an answer was coming goes next, once it's done.
@@ -598,14 +519,28 @@ export function AgentPanel({ seed, taskCaps, quick, onAwaiting, now, acting, onO
     setRunning(false);
   };
 
+  // Words for the chat box from a message's options (Edit, Ask about this).
+  const [fill, setFill] = useState<{ seq: number; text: string } | null>(null);
+  const fillBox = (text: string) => setFill((f) => ({ seq: (f?.seq ?? 0) + 1, text }));
+
   const t = now ?? Date.now();
   const pendingModel = pending ? cardModel(pending, t) : null;
 
-  const pageTask = !!acting?.tabId && /^https?:/i.test(acting.url) && !awayRef.current;
+  const pageTask = !!acting?.tabId && /^https?:/i.test(acting.url);
   const renderItem = (it: AgentItem, turn?: { last: boolean; ask?: string }): React.ReactNode => {
     switch (it.kind) {
       case "user":
-        return <div className="lb-msg lb-msg-user">{it.text}</div>;
+        // Your message, with Copy and Edit under it when you point at it (Steer lines have none).
+        if (it.text.startsWith("Steer: ")) return <div className="lb-msg lb-msg-user">{it.text}</div>;
+        return (
+          <div className="lb-msg-mine">
+            <div className="lb-msg lb-msg-user">{it.text}</div>
+            <div className="lb-reply-actions is-mine" role="group" aria-label="Message options">
+              <CopyButton text={it.text} />
+              <button type="button" data-weight="light" className="lb-reply-act" aria-label="Edit in the chat box" disabled={running} onClick={() => fillBox(it.text)}><PencilLine size={ICON.sm} /></button>
+            </div>
+          </div>
+        );
       case "say":
         // Outside a run, what Lens said is a plain reply.
         if (turn) return <div className="lb-msg lb-reply"><div className="lb-answer-text">{it.text}</div></div>;
@@ -634,14 +569,11 @@ export function AgentPanel({ seed, taskCaps, quick, onAwaiting, now, acting, onO
           <div className={`lb-msg lb-reply${it.provider === NOTE ? " is-note" : ""}`}>
             <div className="lb-answer-text"><MarkdownLite text={it.text} onCopy={(t) => void navigator.clipboard?.writeText(t).catch(oops("copy that"))} onOpenLink={onOpenUrl} onSave={saveCode} /></div>
             {it.provider === NOTE ? null : (
-              <div className="lb-reply-actions" role="group" aria-label="Reply actions">
+              <div className="lb-reply-actions" role="group" aria-label="Reply options">
                 <CopyButton text={it.text} />
-                {turn?.last && lastSend.current && !running ? (
-                  <button type="button" data-weight="light" className="lb-reply-act" aria-label="Retry" onClick={retryLast}><RotateCw size={ICON.sm} /></button>
-                ) : null}
                 {onReadAloud ? <button type="button" data-weight="light" className="lb-reply-act" aria-label="Read aloud" onClick={() => onReadAloud(it.text)}><Volume2 size={ICON.sm} /></button> : null}
                 <button type="button" data-weight="light" className="lb-reply-act" aria-label="Add to Shelf" onClick={() => void shelfAdd({ kind: "answer", title: it.text.slice(0, 60), text: it.text }).then(() => toast.success("Added to the Shelf")).catch(oops("add that to the Shelf"))}><BookmarkPlus size={ICON.sm} /></button>
-                <SaveButton text={it.text} />
+                <ReplyMore text={it.text} onAsk={running ? undefined : () => fillBox(quoteOf(it.text))} />
                 {turn?.last && turn.ask && pageTask && !running && mightBeTask(turn.ask) ? (
                   <button type="button" data-weight="light" className="lb-reply-do" onClick={() => startGoal(turn.ask!)}><Play size={ICON.xs} /> Do it on this page</button>
                 ) : null}
@@ -790,7 +722,7 @@ export function AgentPanel({ seed, taskCaps, quick, onAwaiting, now, acting, onO
           </div>
         ) : null}
 
-        {running && (ai.status === "running" || ai.status === "waiting") && mode.current === "quick" && !handedOff.current ? (
+        {running && (ai.status === "running" || ai.status === "waiting") && mode.current === "quick" ? (
           ai.text ? (
             <div className="lb-msg lb-reply"><div className="lb-answer-text"><MarkdownLite text={ai.text} /></div></div>
           ) : (
@@ -828,6 +760,7 @@ export function AgentPanel({ seed, taskCaps, quick, onAwaiting, now, acting, onO
       <AskComposer
         boxed
         attach={attach}
+        fill={fill}
         onAttached={onAttached}
         tabs={tabs}
         activeTab={acting?.tabId ? tabs.find((x) => x.id === acting.tabId) ?? null : null}
@@ -887,23 +820,69 @@ function saveCode(lang: string, text: string) {
   void saveTexts(f.stem, "", [[f.ext, text]]).then(() => toast.success(`Saved ${f.stem}.${f.ext} to Downloads`)).catch(oops("save that code"));
 }
 
-function SaveButton({ text }: { text: string }) {
-  const [saved, setSaved] = useState(false);
+/** The reply's "More" menu: what doesn't need a key of its own in the row. Opens up when the
+ *  reply sits low in the chat, so it never hides under the chat box. */
+function ReplyMore({ text, onAsk }: { text: string; onAsk?(): void }) {
+  const [open, setOpen] = useState<null | "up" | "down">(null);
+  const wrap = useRef<HTMLDivElement>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => {
+      if (!wrap.current?.contains(e.target as Node)) setOpen(null);
+    };
+    document.addEventListener("pointerdown", away);
+    // The first item takes focus so arrows and Enter work straight away.
+    wrap.current?.querySelector<HTMLButtonElement>("[role=menuitem]")?.focus();
+    return () => document.removeEventListener("pointerdown", away);
+  }, [open]);
+  const toggle = () => {
+    if (open) return setOpen(null);
+    const r = btn.current?.getBoundingClientRect();
+    const box = btn.current?.closest(".lb-thread")?.getBoundingClientRect();
+    setOpen(r && box && box.bottom - r.bottom < 150 && r.top - box.top > 150 ? "up" : "down");
+  };
+  const close = (back = true) => {
+    setOpen(null);
+    if (back) btn.current?.focus();
+  };
+  const run = (f: () => void) => () => {
+    close(false);
+    f();
+  };
+  const keys = (e: React.KeyboardEvent) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      close();
+      return;
+    }
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    e.preventDefault();
+    const items = Array.from(wrap.current?.querySelectorAll<HTMLButtonElement>("[role=menuitem]") ?? []);
+    const at = items.indexOf(document.activeElement as HTMLButtonElement);
+    items[(at + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
+  };
   return (
-    <button
-      type="button"
-      data-weight="light"
-      className="lb-reply-act"
-      aria-label={saved ? "Saved to Downloads" : "Save as Markdown"}
-      disabled={saved}
-      onClick={() =>
-        void saveTexts(stemOf(text), "", [["md", text]])
-          .then(() => setSaved(true))
-          .catch(oops("save that"))
-      }
-    >
-      {saved ? <Check size={ICON.sm} /> : <Download size={ICON.sm} />}
-    </button>
+    <div className="lb-reply-more" ref={wrap}>
+      <button ref={btn} type="button" data-weight="light" className="lb-reply-act" aria-label="More options" aria-haspopup="menu" aria-expanded={!!open} onClick={toggle}>
+        <Ellipsis size={ICON.sm} />
+      </button>
+      {open ? (
+        <div className={`lb-reply-menu is-${open}`} role="menu" aria-label="More options" onKeyDown={keys}>
+          <button type="button" data-weight="light" role="menuitem" onClick={run(() => void navigator.clipboard?.writeText(plainOf(text)).then(() => toast.success("Copied as plain text")).catch(oops("copy that")))}>
+            <Pilcrow size={ICON.sm} /> Copy as plain text
+          </button>
+          {onAsk ? (
+            <button type="button" data-weight="light" role="menuitem" onClick={run(onAsk)}>
+              <MessageSquareQuote size={ICON.sm} /> Ask about this
+            </button>
+          ) : null}
+          <button type="button" data-weight="light" role="menuitem" onClick={run(() => void saveTexts(stemOf(text), "", [["md", text]]).then(() => toast.success("Saved to Downloads")).catch(oops("save that")))}>
+            <Download size={ICON.sm} /> Save to Downloads
+          </button>
+        </div>
+      ) : null}
+    </div>
   );
 }
 

@@ -34,6 +34,10 @@
    "label": "Lens Mobile"
   },
   {
+   "id": "handsfree",
+   "label": "Hands-free"
+  },
+  {
    "id": "pets",
    "label": "Pets"
   },
@@ -121,7 +125,7 @@
    "id": "card.focus.feedscard",
    "kind": "card",
    "title": "Feeds",
-   "text": "One slim column for RSS, Bluesky, Mastodon, Reddit, GitHub and YouTube — official APIs and feeds only, no scraping. Tokens are sealed on this PC. Feeds · Sources · Mute words · Quiet hours · Refresh every · AI digest · OPML. Feeds. Settings › Feeds. Credentials go straight to the sealed vault; this card never reads them back",
+   "text": "One slim column for RSS, Bluesky, Mastodon, GitHub and YouTube, through their official feeds and sign-ins. Tokens are sealed on this PC. Feeds · Sources · Read from my own tabs · Mute words · Quiet hours · Refresh every · AI digest · OPML. Feeds. Settings › Feeds. Credentials go straight to the sealed vault; this card never reads them back",
    "path": [
     "Settings",
     "Focus & Notifications",
@@ -152,6 +156,26 @@
     "tab": "focus",
     "card": "FeedsCard",
     "label": "Sources",
+    "section": "feeds"
+   },
+   "source": "src/components/FeedsCard.tsx"
+  },
+  {
+   "id": "setting.focus.feedscard.read-from-my-own-tabs",
+   "kind": "setting",
+   "title": "Read from my own tabs",
+   "text": "These sites have no open door, so this is the only way their posts can sit in your feed. While one of these sites is the tab in front of you in the Lens Browser, Lens copies the posts already on that page into your feed. It never scrolls, reloads, clicks or posts, nothing leaves this PC, and what it read is forgotten when Lens closes.",
+   "path": [
+    "Settings",
+    "Focus & Notifications",
+    "Feeds",
+    "Read from my own tabs"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "focus",
+    "card": "FeedsCard",
+    "label": "Read from my own tabs",
     "section": "feeds"
    },
    "source": "src/components/FeedsCard.tsx"
@@ -260,7 +284,7 @@
    "id": "card.focus.messagescard",
    "kind": "card",
    "title": "Messages",
-   "text": "One inbox over the messengers you already use. Each runs as its own web app in a separate space with its own sign-in — Lens sees only the unread count. Messages · Mirror notifications · Show previews · Badges on Dock icons · VIPs · Alert keywords · Matrix (advanced). Messages. Settings › Messages. Messengers run as their own official web apps in sandboxed spaces; Lens reads only the unread badge. Matrix is the one place Lens can read and send (with approval)",
+   "text": "One inbox over the messengers you already use. Each runs as its own web app in a separate space with its own sign-in — Lens sees only the unread count. Messages · Mirror notifications · Show previews · Badges on Dock icons · VIPs · Alert keywords · Beeper link · Matrix (advanced). Messages. Settings › Messages. Messengers run as their own official web apps in sandboxed spaces; Lens reads only the unread badge. Matrix and the Beeper link are where Lens can read and send (with approval)",
    "path": [
     "Settings",
     "Focus & Notifications",
@@ -376,6 +400,26 @@
    "source": "src/components/MessagesCard.tsx"
   },
   {
+   "id": "setting.focus.messagescard.beeper-link",
+   "kind": "setting",
+   "title": "Beeper link",
+   "text": "If you use Beeper, Lens can show its chats (WhatsApp, Telegram, Signal, Instagram, Messenger and more) with their real messages, and send replies after you hold Send. Lens talks only to the Beeper on this PC, with a token you make in Beeper and can remove there. Nothing goes to Lens or anyone else.",
+   "path": [
+    "Settings",
+    "Focus & Notifications",
+    "Messages",
+    "Beeper link"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "focus",
+    "card": "MessagesCard",
+    "label": "Beeper link",
+    "section": "messages"
+   },
+   "source": "src/components/MessagesCard.tsx"
+  },
+  {
    "id": "setting.focus.messagescard.matrix-advanced",
    "kind": "setting",
    "title": "Matrix (advanced)",
@@ -396,20 +440,20 @@
    "source": "src/components/MessagesCard.tsx"
   },
   {
-   "id": "setting.theme.themetab.dock-finish",
+   "id": "setting.theme.themetab.dock-material",
    "kind": "setting",
-   "title": "Dock finish",
+   "title": "Dock material",
    "text": "",
    "path": [
     "Settings",
     "Appearance",
-    "Dock finish"
+    "Dock material"
    ],
    "target": {
     "surface": "settings",
     "tab": "theme",
     "card": "ThemeTab",
-    "label": "Dock finish"
+    "label": "Dock material"
    },
    "source": "src/themeux/ThemeTab.tsx"
   },
@@ -1179,20 +1223,20 @@
    "source": "src/themeux/DockTab.tsx"
   },
   {
-   "id": "setting.dock.docktab.finish-and-rim",
+   "id": "setting.dock.docktab.material-and-rim",
    "kind": "setting",
-   "title": "Finish and rim",
+   "title": "Material and rim",
    "text": "What the Dock is made of. Works with every style.",
    "path": [
     "Settings",
     "Dock & Bar",
-    "Finish and rim"
+    "Material and rim"
    ],
    "target": {
     "surface": "settings",
     "tab": "dock",
     "card": "DockTab",
-    "label": "Finish and rim"
+    "label": "Material and rim"
    },
    "source": "src/themeux/DockTab.tsx"
   },
@@ -2438,446 +2482,6 @@
     "section": "engine"
    },
    "source": "src/components/AiCard.tsx"
-  },
-  {
-   "id": "card.ai.voicecard",
-   "kind": "card",
-   "title": "Always listening",
-   "text": "First press starts listening, second press sends. Always listening · Voice control · Hold to talk · Press twice instead of holding · Require “Lens” first · Require Lens first · Mute key · Wake phrase. Voice",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Voice",
-    "Always listening"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "VoiceCard",
-    "label": "Always listening",
-    "section": "voice"
-   },
-   "source": "src/components/VoiceCard.tsx"
-  },
-  {
-   "id": "setting.ai.voicecard.voice-control",
-   "kind": "setting",
-   "title": "Voice control",
-   "text": "",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Voice",
-    "Always listening",
-    "Voice control"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "VoiceCard",
-    "label": "Voice control",
-    "section": "voice"
-   },
-   "source": "src/components/VoiceCard.tsx"
-  },
-  {
-   "id": "setting.ai.voicecard.hold-to-talk",
-   "kind": "setting",
-   "title": "Hold to talk",
-   "text": "",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Voice",
-    "Always listening",
-    "Hold to talk"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "VoiceCard",
-    "label": "Hold to talk",
-    "section": "voice"
-   },
-   "source": "src/components/VoiceCard.tsx"
-  },
-  {
-   "id": "setting.ai.voicecard.press-twice-instead-of-holding",
-   "kind": "setting",
-   "title": "Press twice instead of holding",
-   "text": "First press starts listening, second press sends.",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Voice",
-    "Always listening",
-    "Press twice instead of holding"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "VoiceCard",
-    "label": "Press twice instead of holding",
-    "section": "voice"
-   },
-   "source": "src/components/VoiceCard.tsx"
-  },
-  {
-   "id": "setting.ai.voicecard.require-lens-first",
-   "kind": "setting",
-   "title": "Require “Lens” first",
-   "text": "",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Voice",
-    "Always listening",
-    "Require “Lens” first"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "VoiceCard",
-    "label": "Require “Lens” first",
-    "section": "voice"
-   },
-   "source": "src/components/VoiceCard.tsx"
-  },
-  {
-   "id": "setting.ai.voicecard.require-lens-first-2",
-   "kind": "setting",
-   "title": "Require Lens first",
-   "text": "",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Voice",
-    "Always listening",
-    "Require Lens first"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "VoiceCard",
-    "label": "Require Lens first",
-    "section": "voice"
-   },
-   "source": "src/components/VoiceCard.tsx"
-  },
-  {
-   "id": "setting.ai.voicecard.mute-key",
-   "kind": "setting",
-   "title": "Mute key",
-   "text": "Turns voice off and on from anywhere.",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Voice",
-    "Always listening",
-    "Mute key"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "VoiceCard",
-    "label": "Mute key",
-    "section": "voice"
-   },
-   "source": "src/components/VoiceCard.tsx"
-  },
-  {
-   "id": "setting.ai.voicecard.wake-phrase",
-   "kind": "setting",
-   "title": "Wake phrase",
-   "text": "Say it before a command. “Lens” on its own works too.",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Voice",
-    "Always listening",
-    "Wake phrase"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "VoiceCard",
-    "label": "Wake phrase",
-    "section": "voice"
-   },
-   "source": "src/components/VoiceCard.tsx"
-  },
-  {
-   "id": "setting.ai.voicecard.sensitivity",
-   "kind": "setting",
-   "title": "Sensitivity",
-   "text": "Higher picks up quieter speech; lower ignores more background noise.",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Voice",
-    "Always listening",
-    "Sensitivity"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "VoiceCard",
-    "label": "Sensitivity",
-    "section": "voice"
-   },
-   "source": "src/components/VoiceCard.tsx"
-  },
-  {
-   "id": "setting.ai.voicecard.microphone",
-   "kind": "setting",
-   "title": "Microphone",
-   "text": "",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Voice",
-    "Always listening",
-    "Microphone"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "VoiceCard",
-    "label": "Microphone",
-    "section": "voice"
-   },
-   "source": "src/components/VoiceCard.tsx"
-  },
-  {
-   "id": "setting.ai.voicecard.language",
-   "kind": "setting",
-   "title": "Language",
-   "text": "",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Voice",
-    "Always listening",
-    "Language"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "VoiceCard",
-    "label": "Language",
-    "section": "voice"
-   },
-   "source": "src/components/VoiceCard.tsx"
-  },
-  {
-   "id": "setting.ai.voicecard.speech-engine",
-   "kind": "setting",
-   "title": "Speech engine",
-   "text": "",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Voice",
-    "Always listening",
-    "Speech engine"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "VoiceCard",
-    "label": "Speech engine",
-    "section": "voice"
-   },
-   "source": "src/components/VoiceCard.tsx"
-  },
-  {
-   "id": "setting.ai.voicecard.pause-during-calls",
-   "kind": "setting",
-   "title": "Pause during calls",
-   "text": "Stops always-listening while Teams, Zoom, Discord and other call apps are in front, or another app uses the mic.",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Voice",
-    "Always listening",
-    "Pause during calls"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "VoiceCard",
-    "label": "Pause during calls",
-    "section": "voice"
-   },
-   "source": "src/components/VoiceCard.tsx"
-  },
-  {
-   "id": "setting.ai.voicecard.pause-in-fullscreen",
-   "kind": "setting",
-   "title": "Pause in fullscreen",
-   "text": "Games and fullscreen video. Push-to-talk still works.",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Voice",
-    "Always listening",
-    "Pause in fullscreen"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "VoiceCard",
-    "label": "Pause in fullscreen",
-    "section": "voice"
-   },
-   "source": "src/components/VoiceCard.tsx"
-  },
-  {
-   "id": "setting.ai.voicecard.answer-by-voice",
-   "kind": "setting",
-   "title": "Answer by voice",
-   "text": "Say “yes” or “no” when Lens asks before closing an app or locking.",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Voice",
-    "Always listening",
-    "Answer by voice"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "VoiceCard",
-    "label": "Answer by voice",
-    "section": "voice"
-   },
-   "source": "src/components/VoiceCard.tsx"
-  },
-  {
-   "id": "setting.ai.voicecard.typing-by-voice",
-   "kind": "setting",
-   "title": "Typing by voice",
-   "text": "“Type …” and “paste the last clip”. Never into password fields, sign-in windows or admin apps.",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Voice",
-    "Always listening",
-    "Typing by voice"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "VoiceCard",
-    "label": "Typing by voice",
-    "section": "voice"
-   },
-   "source": "src/components/VoiceCard.tsx"
-  },
-  {
-   "id": "setting.ai.voicecard.sounds",
-   "kind": "setting",
-   "title": "Sounds",
-   "text": "A short tone when listening starts and stops.",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Voice",
-    "Always listening",
-    "Sounds"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "VoiceCard",
-    "label": "Sounds",
-    "section": "voice"
-   },
-   "source": "src/components/VoiceCard.tsx"
-  },
-  {
-   "id": "setting.ai.voicecard.read-answers-aloud",
-   "kind": "setting",
-   "title": "Read answers aloud",
-   "text": "Questions, results and refusals, with a Windows voice.",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Voice",
-    "Always listening",
-    "Read answers aloud"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "VoiceCard",
-    "label": "Read answers aloud",
-    "section": "voice"
-   },
-   "source": "src/components/VoiceCard.tsx"
-  },
-  {
-   "id": "setting.ai.voicecard.voice",
-   "kind": "setting",
-   "title": "Voice",
-   "text": "",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Voice",
-    "Always listening",
-    "Voice"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "VoiceCard",
-    "label": "Voice",
-    "section": "voice"
-   },
-   "source": "src/components/VoiceCard.tsx"
-  },
-  {
-   "id": "setting.ai.voicecard.conversation-view",
-   "kind": "setting",
-   "title": "Conversation view",
-   "text": "Questions you ask out loud open a spoken Q&A view. Say “let's talk” to start one, “that's all” or Esc to close.",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Voice",
-    "Always listening",
-    "Conversation view"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "VoiceCard",
-    "label": "Conversation view",
-    "section": "voice"
-   },
-   "source": "src/components/VoiceCard.tsx"
-  },
-  {
-   "id": "setting.ai.voicecard.where-the-voice-card-appears",
-   "kind": "setting",
-   "title": "Where the voice card appears",
-   "text": "",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Voice",
-    "Always listening",
-    "Where the voice card appears"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "VoiceCard",
-    "label": "Where the voice card appears",
-    "section": "voice"
-   },
-   "source": "src/components/VoiceCard.tsx"
   },
   {
    "id": "card.ai.commandcard",
@@ -6246,6 +5850,446 @@
    "source": "src/components/MusicCard.tsx"
   },
   {
+   "id": "card.handsfree.voicecard",
+   "kind": "card",
+   "title": "Always listening",
+   "text": "First press starts listening, second press sends. Always listening · Voice control · Hold to talk · Press twice instead of holding · Require “Lens” first · Require Lens first · Mute key · Wake phrase. Voice",
+   "path": [
+    "Settings",
+    "Hands-free",
+    "Voice",
+    "Always listening"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "handsfree",
+    "card": "VoiceCard",
+    "label": "Always listening",
+    "section": "voice"
+   },
+   "source": "src/components/VoiceCard.tsx"
+  },
+  {
+   "id": "setting.handsfree.voicecard.voice-control",
+   "kind": "setting",
+   "title": "Voice control",
+   "text": "",
+   "path": [
+    "Settings",
+    "Hands-free",
+    "Voice",
+    "Always listening",
+    "Voice control"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "handsfree",
+    "card": "VoiceCard",
+    "label": "Voice control",
+    "section": "voice"
+   },
+   "source": "src/components/VoiceCard.tsx"
+  },
+  {
+   "id": "setting.handsfree.voicecard.hold-to-talk",
+   "kind": "setting",
+   "title": "Hold to talk",
+   "text": "",
+   "path": [
+    "Settings",
+    "Hands-free",
+    "Voice",
+    "Always listening",
+    "Hold to talk"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "handsfree",
+    "card": "VoiceCard",
+    "label": "Hold to talk",
+    "section": "voice"
+   },
+   "source": "src/components/VoiceCard.tsx"
+  },
+  {
+   "id": "setting.handsfree.voicecard.press-twice-instead-of-holding",
+   "kind": "setting",
+   "title": "Press twice instead of holding",
+   "text": "First press starts listening, second press sends.",
+   "path": [
+    "Settings",
+    "Hands-free",
+    "Voice",
+    "Always listening",
+    "Press twice instead of holding"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "handsfree",
+    "card": "VoiceCard",
+    "label": "Press twice instead of holding",
+    "section": "voice"
+   },
+   "source": "src/components/VoiceCard.tsx"
+  },
+  {
+   "id": "setting.handsfree.voicecard.require-lens-first",
+   "kind": "setting",
+   "title": "Require “Lens” first",
+   "text": "",
+   "path": [
+    "Settings",
+    "Hands-free",
+    "Voice",
+    "Always listening",
+    "Require “Lens” first"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "handsfree",
+    "card": "VoiceCard",
+    "label": "Require “Lens” first",
+    "section": "voice"
+   },
+   "source": "src/components/VoiceCard.tsx"
+  },
+  {
+   "id": "setting.handsfree.voicecard.require-lens-first-2",
+   "kind": "setting",
+   "title": "Require Lens first",
+   "text": "",
+   "path": [
+    "Settings",
+    "Hands-free",
+    "Voice",
+    "Always listening",
+    "Require Lens first"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "handsfree",
+    "card": "VoiceCard",
+    "label": "Require Lens first",
+    "section": "voice"
+   },
+   "source": "src/components/VoiceCard.tsx"
+  },
+  {
+   "id": "setting.handsfree.voicecard.mute-key",
+   "kind": "setting",
+   "title": "Mute key",
+   "text": "Turns voice off and on from anywhere.",
+   "path": [
+    "Settings",
+    "Hands-free",
+    "Voice",
+    "Always listening",
+    "Mute key"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "handsfree",
+    "card": "VoiceCard",
+    "label": "Mute key",
+    "section": "voice"
+   },
+   "source": "src/components/VoiceCard.tsx"
+  },
+  {
+   "id": "setting.handsfree.voicecard.wake-phrase",
+   "kind": "setting",
+   "title": "Wake phrase",
+   "text": "Say it before a command. “Lens” on its own works too.",
+   "path": [
+    "Settings",
+    "Hands-free",
+    "Voice",
+    "Always listening",
+    "Wake phrase"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "handsfree",
+    "card": "VoiceCard",
+    "label": "Wake phrase",
+    "section": "voice"
+   },
+   "source": "src/components/VoiceCard.tsx"
+  },
+  {
+   "id": "setting.handsfree.voicecard.sensitivity",
+   "kind": "setting",
+   "title": "Sensitivity",
+   "text": "Higher picks up quieter speech; lower ignores more background noise.",
+   "path": [
+    "Settings",
+    "Hands-free",
+    "Voice",
+    "Always listening",
+    "Sensitivity"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "handsfree",
+    "card": "VoiceCard",
+    "label": "Sensitivity",
+    "section": "voice"
+   },
+   "source": "src/components/VoiceCard.tsx"
+  },
+  {
+   "id": "setting.handsfree.voicecard.microphone",
+   "kind": "setting",
+   "title": "Microphone",
+   "text": "",
+   "path": [
+    "Settings",
+    "Hands-free",
+    "Voice",
+    "Always listening",
+    "Microphone"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "handsfree",
+    "card": "VoiceCard",
+    "label": "Microphone",
+    "section": "voice"
+   },
+   "source": "src/components/VoiceCard.tsx"
+  },
+  {
+   "id": "setting.handsfree.voicecard.language",
+   "kind": "setting",
+   "title": "Language",
+   "text": "",
+   "path": [
+    "Settings",
+    "Hands-free",
+    "Voice",
+    "Always listening",
+    "Language"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "handsfree",
+    "card": "VoiceCard",
+    "label": "Language",
+    "section": "voice"
+   },
+   "source": "src/components/VoiceCard.tsx"
+  },
+  {
+   "id": "setting.handsfree.voicecard.speech-engine",
+   "kind": "setting",
+   "title": "Speech engine",
+   "text": "",
+   "path": [
+    "Settings",
+    "Hands-free",
+    "Voice",
+    "Always listening",
+    "Speech engine"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "handsfree",
+    "card": "VoiceCard",
+    "label": "Speech engine",
+    "section": "voice"
+   },
+   "source": "src/components/VoiceCard.tsx"
+  },
+  {
+   "id": "setting.handsfree.voicecard.pause-during-calls",
+   "kind": "setting",
+   "title": "Pause during calls",
+   "text": "Stops always-listening while Teams, Zoom, Discord and other call apps are in front, or another app uses the mic.",
+   "path": [
+    "Settings",
+    "Hands-free",
+    "Voice",
+    "Always listening",
+    "Pause during calls"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "handsfree",
+    "card": "VoiceCard",
+    "label": "Pause during calls",
+    "section": "voice"
+   },
+   "source": "src/components/VoiceCard.tsx"
+  },
+  {
+   "id": "setting.handsfree.voicecard.pause-in-fullscreen",
+   "kind": "setting",
+   "title": "Pause in fullscreen",
+   "text": "Games and fullscreen video. Push-to-talk still works.",
+   "path": [
+    "Settings",
+    "Hands-free",
+    "Voice",
+    "Always listening",
+    "Pause in fullscreen"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "handsfree",
+    "card": "VoiceCard",
+    "label": "Pause in fullscreen",
+    "section": "voice"
+   },
+   "source": "src/components/VoiceCard.tsx"
+  },
+  {
+   "id": "setting.handsfree.voicecard.answer-by-voice",
+   "kind": "setting",
+   "title": "Answer by voice",
+   "text": "Say “yes” or “no” when Lens asks before closing an app or locking.",
+   "path": [
+    "Settings",
+    "Hands-free",
+    "Voice",
+    "Always listening",
+    "Answer by voice"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "handsfree",
+    "card": "VoiceCard",
+    "label": "Answer by voice",
+    "section": "voice"
+   },
+   "source": "src/components/VoiceCard.tsx"
+  },
+  {
+   "id": "setting.handsfree.voicecard.typing-by-voice",
+   "kind": "setting",
+   "title": "Typing by voice",
+   "text": "“Type …” and “paste the last clip”. Never into password fields, sign-in windows or admin apps.",
+   "path": [
+    "Settings",
+    "Hands-free",
+    "Voice",
+    "Always listening",
+    "Typing by voice"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "handsfree",
+    "card": "VoiceCard",
+    "label": "Typing by voice",
+    "section": "voice"
+   },
+   "source": "src/components/VoiceCard.tsx"
+  },
+  {
+   "id": "setting.handsfree.voicecard.sounds",
+   "kind": "setting",
+   "title": "Sounds",
+   "text": "A short tone when listening starts and stops.",
+   "path": [
+    "Settings",
+    "Hands-free",
+    "Voice",
+    "Always listening",
+    "Sounds"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "handsfree",
+    "card": "VoiceCard",
+    "label": "Sounds",
+    "section": "voice"
+   },
+   "source": "src/components/VoiceCard.tsx"
+  },
+  {
+   "id": "setting.handsfree.voicecard.read-answers-aloud",
+   "kind": "setting",
+   "title": "Read answers aloud",
+   "text": "Questions, results and refusals, with a Windows voice.",
+   "path": [
+    "Settings",
+    "Hands-free",
+    "Voice",
+    "Always listening",
+    "Read answers aloud"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "handsfree",
+    "card": "VoiceCard",
+    "label": "Read answers aloud",
+    "section": "voice"
+   },
+   "source": "src/components/VoiceCard.tsx"
+  },
+  {
+   "id": "setting.handsfree.voicecard.voice",
+   "kind": "setting",
+   "title": "Voice",
+   "text": "",
+   "path": [
+    "Settings",
+    "Hands-free",
+    "Voice",
+    "Always listening",
+    "Voice"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "handsfree",
+    "card": "VoiceCard",
+    "label": "Voice",
+    "section": "voice"
+   },
+   "source": "src/components/VoiceCard.tsx"
+  },
+  {
+   "id": "setting.handsfree.voicecard.conversation-view",
+   "kind": "setting",
+   "title": "Conversation view",
+   "text": "Questions you ask out loud open a spoken Q&A view. Say “let's talk” to start one, “that's all” or Esc to close.",
+   "path": [
+    "Settings",
+    "Hands-free",
+    "Voice",
+    "Always listening",
+    "Conversation view"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "handsfree",
+    "card": "VoiceCard",
+    "label": "Conversation view",
+    "section": "voice"
+   },
+   "source": "src/components/VoiceCard.tsx"
+  },
+  {
+   "id": "setting.handsfree.voicecard.where-the-voice-card-appears",
+   "kind": "setting",
+   "title": "Where the voice card appears",
+   "text": "",
+   "path": [
+    "Settings",
+    "Hands-free",
+    "Voice",
+    "Always listening",
+    "Where the voice card appears"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "handsfree",
+    "card": "VoiceCard",
+    "label": "Where the voice card appears",
+    "section": "voice"
+   },
+   "source": "src/components/VoiceCard.tsx"
+  },
+  {
    "id": "setting.monitor.inline.uptime",
    "kind": "setting",
    "title": "Uptime",
@@ -6703,6 +6747,21 @@
    "target": {
     "surface": "settings",
     "tab": "mobile"
+   },
+   "source": "src/surfaces/ControlCenterSurface.tsx"
+  },
+  {
+   "id": "tab.handsfree",
+   "kind": "tab",
+   "title": "Hands-free",
+   "text": "The Hands-free tab in Settings.",
+   "path": [
+    "Settings",
+    "Hands-free"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "handsfree"
    },
    "source": "src/surfaces/ControlCenterSurface.tsx"
   },
@@ -10260,6 +10319,208 @@
    "source": "docs/BROWSER_RESEARCH.md"
   },
   {
+   "id": "doc.chat-people.0",
+   "kind": "doc",
+   "title": "Lens Chat with people",
+   "text": "Talking to another person from Lens Chat, by Lens ID. The server only ever holds sealed envelopes it can't read. Status: the model, the mailbox and the look of it are built. The sealing and the sending are not. Two Lens PCs cannot message each other yet. What is missing is one Rust piece (MLS, via OpenMLS) that must be built and checked on a real PC. Plan: plans/lens-chat-people.md.",
+   "path": [
+    "Docs",
+    "Lens Chat with people"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/CHAT_PEOPLE.md",
+    "heading": "Lens Chat with people"
+   },
+   "source": "docs/CHAT_PEOPLE.md"
+  },
+  {
+   "id": "doc.chat-people.1",
+   "kind": "doc",
+   "title": "Lens Chat with people: 1. How a message travels",
+   "text": "1. Each PC keeps a stock of key packages on the server ( PUT /relay/keys ). They are public and single-use. 2. To start a chat, your PC takes one of the other person's key packages and builds a sealed group with them (MLS). Groups of two and groups of two hundred work the same way. 3. Every message, reaction, receipt and edit is an event (§4), sealed, and posted to each recipient's mailbox ( POST /relay/send ). The server sees who it is for, how big it is and when. Nothing else. 4. The other PC collects its mail ( GET /relay/mail ), opens it, applies the events and tells the server to forget them ( POST /relay/ack ). Uncollected mail is dropped after 30 days.",
+   "path": [
+    "Docs",
+    "Lens Chat with people",
+    "1. How a message travels"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/CHAT_PEOPLE.md",
+    "heading": "1. How a message travels"
+   },
+   "source": "docs/CHAT_PEOPLE.md"
+  },
+  {
+   "id": "doc.chat-people.2",
+   "kind": "doc",
+   "title": "Lens Chat with people: 2. Adding people",
+   "text": "Only by something they gave you: their Lens ID card (a file), a link, or a QR code. There is no directory and no search by name, so nobody can be found who didn't hand their ID over. A first message from someone you haven't accepted is a message request . It costs the sender proof of work, it shows without pictures or links, and you choose Accept, Ignore or Block. Blocking is enforced on your PC and at the server, so a blocked ID's envelopes are refused before they are stored.",
+   "path": [
+    "Docs",
+    "Lens Chat with people",
+    "2. Adding people"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/CHAT_PEOPLE.md",
+    "heading": "2. Adding people"
+   },
+   "source": "docs/CHAT_PEOPLE.md"
+  },
+  {
+   "id": "doc.chat-people.3",
+   "kind": "doc",
+   "title": "Lens Chat with people: 3. Knowing it's really them",
+   "text": "Each pair of people has eight safety words made from both Lens IDs ( src/chat/people/safety.ts ). Read them to each other once; if they match, nobody is in the middle. The chat shows Verified from then on, and says so plainly if a person's ID ever changes.",
+   "path": [
+    "Docs",
+    "Lens Chat with people",
+    "3. Knowing it's really them"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/CHAT_PEOPLE.md",
+    "heading": "3. Knowing it's really them"
+   },
+   "source": "docs/CHAT_PEOPLE.md"
+  },
+  {
+   "id": "doc.chat-people.4",
+   "kind": "doc",
+   "title": "Lens Chat with people: 4. What a chat can do",
+   "text": "Every one of these is an event in src/chat/people/protocol.ts . The list was built by going through what Messenger and Telegram offer in a chat and giving each a home, or a reason it has none. In the model (tested) --- --- Messages Text to 8,000 characters, replies, mentions, pictures, video, files, voice messages, round video notes, GIFs, stickers, a place (and a live place for a set time), a contact's ID card, a wave, dice After sending Edit, delete for everyone, react with any emoji, pin, forward to another chat (says who wrote it) Sending options Send without a sound, send later, a message effect (confetti, hearts, fire, balloons, gift, loud, gentle), mark a picture as a spoiler, view once Knowing Delivered and read ticks, typing Disappearing Off, 1 hour, 1 day, 1 week, 30 days, per chat The chat itself A shared look everyone in the chat sees, a shared one-press reaction, nicknames G",
+   "path": [
+    "Docs",
+    "Lens Chat with people",
+    "4. What a chat can do"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/CHAT_PEOPLE.md",
+    "heading": "4. What a chat can do"
+   },
+   "source": "docs/CHAT_PEOPLE.md"
+  },
+  {
+   "id": "doc.chat-people.5",
+   "kind": "doc",
+   "title": "Lens Chat with people: 5. The parts",
+   "text": "File What --- --- src/chat/people/protocol.ts Events, the reducer, receipts, unread, the outgoing queue src/chat/people/safety.ts Safety words tools/lens-server/src/relay.mjs Key packages, contacts, the mailbox src/chat/themes/ Chat looks (CHAT THEMES.md) Tests: chatPeople.test.ts , the relay part of lensServer.test.ts .",
+   "path": [
+    "Docs",
+    "Lens Chat with people",
+    "5. The parts"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/CHAT_PEOPLE.md",
+    "heading": "5. The parts"
+   },
+   "source": "docs/CHAT_PEOPLE.md"
+  },
+  {
+   "id": "doc.chat-people.6",
+   "kind": "doc",
+   "title": "Lens Chat with people: 6. Not built yet",
+   "text": "- Sealing (MLS in Rust), key storage beside the Lens ID keys, and the send and collect loop. - Contacts screens : add by card, link or QR; message requests; block list; safety words. - Files : sealed uploads need storage on the server. - Calls. Not planned for the first version.",
+   "path": [
+    "Docs",
+    "Lens Chat with people",
+    "6. Not built yet"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/CHAT_PEOPLE.md",
+    "heading": "6. Not built yet"
+   },
+   "source": "docs/CHAT_PEOPLE.md"
+  },
+  {
+   "id": "doc.chat-themes.0",
+   "kind": "doc",
+   "title": "Lens Chat looks",
+   "text": "Lens Chat can wear its own theme, apart from the desktop. Open a chat and press the palette key at the top right. Status: built. Works today for every chat Lens Chat already has. Checked in screenshots; not yet on a real PC.",
+   "path": [
+    "Docs",
+    "Lens Chat looks"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/CHAT_THEMES.md",
+    "heading": "Lens Chat looks"
+   },
+   "source": "docs/CHAT_THEMES.md"
+  },
+  {
+   "id": "doc.chat-themes.1",
+   "kind": "doc",
+   "title": "Lens Chat looks: What you can do",
+   "text": "- Pick a theme. 25 built in, in six families: - Lens : Obsidian, Graphite - Light : Alabaster, Paper, Linen, Rose, Sky, Mint - Night : Midnight, Dusk, Forest, Ocean, Ember, Plum - Colour : Sunset, Citrus, Lagoon, Grape - Material : Saddle, Slate, Oak - True looks : Bevel 95, Terminal, Buddy list, Pager - Match my desktop. One switch: the chat wears whatever theme Lens is wearing. - Make it yours. Simple first: your bubble colour, bubble shape (Round, Soft, Square, No bubbles), spacing, text size, backdrop. - More options , in six groups, 27 in all: - Bubbles : one colour or a fade into a second, their bubble colour, corner size, solidness, shadow, tail corner, bubble width, yours on the right or everything on the left - Text : lettering, boldness, line spacing, large emoji on their own, link colour - Backdrop : Plain, Dots, Lines, Grid, Stripes, Checks, Waves, a fade between two colours,",
+   "path": [
+    "Docs",
+    "Lens Chat looks",
+    "What you can do"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/CHAT_THEMES.md",
+    "heading": "What you can do"
+   },
+   "source": "docs/CHAT_THEMES.md"
+  },
+  {
+   "id": "doc.chat-themes.2",
+   "kind": "doc",
+   "title": "Lens Chat looks: Rules the code keeps",
+   "text": "- Always readable. Whatever colours a theme, a person or a file asks for, text is nudged until it reaches 4.5:1 on what it sits on ( chatTokens → readable ). That holds for faded bubbles (the ink is fitted to the faded colour) and gradients (the far end is pulled back until the same ink reads on both ends). Tests check every built-in theme with every bubble shape, three levels of solidness and four gradient ends. - Every option is described once. LOOK CONTROLS lists each option with its title, group, values and labels. The look page, Lens Studio's Lens Chat part and the AI's settings list are all built from it, and a test fails if an option is missing a label or a home. - A chat can share its look. In a chat between people, either person can set a look for the chat that both see (the look event in CHAT PEOPLE.md), the way Messenger's chat themes work. It is checked on arrival like any lo",
+   "path": [
+    "Docs",
+    "Lens Chat looks",
+    "Rules the code keeps"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/CHAT_THEMES.md",
+    "heading": "Rules the code keeps"
+   },
+   "source": "docs/CHAT_THEMES.md"
+  },
+  {
+   "id": "doc.chat-themes.3",
+   "kind": "doc",
+   "title": "Lens Chat looks: The parts",
+   "text": "File What --- --- src/chat/themes/chatThemes.ts Themes, options, the look, tokens ( --chat- ), saving, the .lenstheme part src/chat/themes/ChatLookPanel.tsx The page src/chat/themes/chatLook.css How a conversation wears the tokens; the page's own styles src/chat/LensChat.tsx The palette key; looks / onLooks props src/coreapps/apps/Messages.tsx Keeps looks in lens.chat.looks.v1 Tests: chatThemes.test.ts . Screenshots: node tools/parity/chat/build.mjs && node tools/parity/chat/shoot.mjs (scenes look , look-paper , look-terminal , look-colour ). To add a theme, append one line to CHAT THEMES ; the tests check it reads well.",
+   "path": [
+    "Docs",
+    "Lens Chat looks",
+    "The parts"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/CHAT_THEMES.md",
+    "heading": "The parts"
+   },
+   "source": "docs/CHAT_THEMES.md"
+  },
+  {
+   "id": "doc.chat-themes.4",
+   "kind": "doc",
+   "title": "Lens Chat looks: Not built yet",
+   "text": "- Sounds are a saved choice with nothing playing yet. - My wallpaper tints the chat so the window shows through; a true wallpaper still behind the chat needs the same pre-blurred still Liquid uses. - Times at the side is a first pass. - A picture of your own as the backdrop , sound playback, a 12 or 24 hour clock choice, and read marks as words. - Shared chat looks are in the model; the control to set one comes with the contacts screens. - Dropping a .lenstheme file on the chat (today: copy and paste the text).",
+   "path": [
+    "Docs",
+    "Lens Chat looks",
+    "Not built yet"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/CHAT_THEMES.md",
+    "heading": "Not built yet"
+   },
+   "source": "docs/CHAT_THEMES.md"
+  },
+  {
    "id": "doc.claude-control.0",
    "kind": "doc",
    "title": "Lens Control: Claude control over every desktop detail",
@@ -12018,8 +12279,25 @@
   {
    "id": "doc.feeds.1",
    "kind": "doc",
+   "title": "Lens Feeds: Channels and routes",
+   "text": "src/feeds/channels.ts lists every channel Lens Feeds and Lens Messages carry and the one route Lens uses for each: an open format or official API, or the service's own site side by side in Lens Browser. The Feeds & Messages setup, the column and Settings read that list. Channels with no feed Lens may read (X without a key, Instagram, Facebook, Reddit, LinkedIn, TikTok) are kept in FeedsSettings.side and show as a row of \"Side by side\" chips that open the site. Threads accounts followed from Mastodon arrive through the Mastodon source and are shown with the Threads mark ( shownSource ). X, Instagram, Facebook, Reddit and Threads can also be read from the person's own open tab (\"Read from my own tabs\": off by default, one switch per site, Experimental; see the plan's wave 4 for its rules). The plan and the decisions are in plans/social-feed-inbox.md.",
+   "path": [
+    "Docs",
+    "Lens Feeds",
+    "Channels and routes"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/FEEDS.md",
+    "heading": "Channels and routes"
+   },
+   "source": "docs/FEEDS.md"
+  },
+  {
+   "id": "doc.feeds.2",
+   "kind": "doc",
    "title": "Lens Feeds: Surfaces",
-   "text": "Surface File Notes --- --- --- Column (320–380 px, default 352) src/feeds/FeedColumn.tsx Header (new pill, digest, compose, deck, refresh), source chips, All / People / News / Video / Dev tabs, status line, list Deck src/feeds/DeckView.tsx One 300 px lane per enabled source (max 6); cross-posts appear in each lane AI digest src/feeds/DigestCard.tsx 5 bullets, tappable source dots, \"On this PC\" badge when local Compose + approval src/feeds/Compose.tsx Target chips (Bluesky/Mastodon only), strictest character limit, \"Review\" → approval card with hold-to-post Live container src/feeds/FeedsPanel.tsx Wires the API, AI digest, Shelf and approvals Widget src/messages/Widgets.tsx → FeedsWidget Newest four posts Settings src/components/FeedsCard.tsx Sources, connect flows, mutes, quiet hours, refresh, digest, OPML Parity gallery: node tools/parity/feeds/build.mjs && node tools/parity/feeds/shoot.",
+   "text": "Surface File Notes --- --- --- Column (320–380 px, default 352) src/feeds/FeedColumn.tsx Header (new pill, digest, compose, deck, refresh), source chips, All / People / News / Video / Dev tabs, status line, list Deck src/feeds/DeckView.tsx One 300 px lane per enabled source (max 6); cross-posts appear in each lane AI digest src/feeds/DigestCard.tsx 5 bullets, tappable source dots, \"On this PC\" badge when local Compose + approval src/feeds/Compose.tsx Target chips (Bluesky/Mastodon only), strictest character limit, \"Review\" → approval card with hold-to-post Live container src/feeds/FeedsPanel.tsx Wires the API, AI digest, Shelf and approvals Widget src/messages/Widgets.tsx → FeedsWidget Newest four posts Settings src/components/FeedsCard.tsx Sources, connect flows, mutes, quiet hours, refresh, digest, OPML Setup src/setup/feature/SocialFlow.tsx Feeds & Messages setup: pick channels, conne",
    "path": [
     "Docs",
     "Lens Feeds",
@@ -12033,7 +12311,7 @@
    "source": "docs/FEEDS.md"
   },
   {
-   "id": "doc.feeds.2",
+   "id": "doc.feeds.3",
    "kind": "doc",
    "title": "Lens Feeds: Backend (`src-tauri/src/feeds/`)",
    "text": "Module Role --- --- model.rs FeedItem , Source , Kind , URL safety, HTML→text, RFC 3339/822 dates xml.rs Tolerant XML reader: no DTD/entities, depth 64, 200k nodes, 5 MB rss.rs RSS 2.0 / RDF / Atom (YouTube → Video), OPML import/export with folders api.rs Request builders + parsers: JSON Feed, Bluesky, Mastodon, Reddit, GitHub, YouTube, X (+ official embed) merge.rs Canonical URL, text fingerprint, merge/dedup, mutes, quiet hours, filters, timeline digest.rs Digest and catch-up prompts (fenced, untrusted-labelled) ratelimit.rs Token buckets per network, Retry-After , X-Poll-Interval , backoff approval.rs One-time approvals: request → approve → take once, 2-minute TTL vault.rs DPAPI-sealed secrets per connection ( conn- .bin ) oauth.rs PKCE S256, authorize/token helpers, one-shot loopback on 127.0.0.1 with state check redact.rs Masks tokens/passwords in any string that might be logged or ",
@@ -12050,10 +12328,10 @@
    "source": "docs/FEEDS.md"
   },
   {
-   "id": "doc.feeds.4",
+   "id": "doc.feeds.5",
    "kind": "doc",
    "title": "Lens Feeds: Commands",
-   "text": "feeds get settings , feeds set settings , feeds sources list , feeds source add remove toggle , feeds timeline , feeds refresh (emits lens://feeds/updated ), feeds opml import export , feeds connect bluesky , feeds connect token (GitHub / X), feeds connect mastodon (emits lens://feeds/oauth-url ), feeds digest , feeds compose request , feeds approve , feeds deny , feeds post , feeds x embed .",
+   "text": "feeds get settings , feeds set settings , feeds reader set (the only way a tab reader goes on), feeds sources list , feeds source add remove toggle , feeds timeline , feeds refresh (emits lens://feeds/updated ), feeds opml import export , feeds connect bluesky , feeds connect token (GitHub / X), feeds connect mastodon (emits lens://feeds/oauth-url ), feeds digest , feeds compose request , feeds approve , feeds deny , feeds post , feeds x embed .",
    "path": [
     "Docs",
     "Lens Feeds",
@@ -12067,7 +12345,7 @@
    "source": "docs/FEEDS.md"
   },
   {
-   "id": "doc.feeds.5",
+   "id": "doc.feeds.6",
    "kind": "doc",
    "title": "Lens Feeds: Behaviour",
    "text": "- Merge. Same canonical link (tracking params stripped) or same text fingerprint within 6 h across networks → one row with \"also on\" dots. Reposts collapse into \"Reposted by A, B +n\". - Mutes. word (whole word, case-insensitive), @handle , source:reddit . Muted counts show in the status line; muted posts never reach the digest. - Quiet hours. No refresh and no \"new\" pill inside the window (wraps midnight). - Digest. feeds digest builds the prompt; the UI sends it via ai ask , so the AI privacy mode decides local vs cloud. - Read later / Save. shelf add with tags read-later or context . - Posting. feeds compose request → approval card → hold → feeds approve → feeds post (rejects anything not approved, expired, already used, or not a post). - X. Without a key: feeds x embed(profile list) returns the official embed markup for a sandboxed web view. With the user's own key: reverse-chronologi",
@@ -12087,7 +12365,7 @@
    "id": "doc.feeds-research.0",
    "kind": "doc",
    "title": "Lens Feeds & Messages — research",
-   "text": "Wave 1 of W9. This covers what similar products do, which networks Lens can legitimately reach and how, the legal and safety lines, and where Lens can do better. The designs that follow from it are in FEEDS.md and MESSAGES.md. Network terms and API prices change often. Every row below was checked against each provider's own developer documentation while this wave was built (November 2026). Re-check before shipping a connector, and treat the provider's terms as the source of truth over this file.",
+   "text": "Wave 1 of W9. This covers what similar products do, which networks Lens can legitimately reach and how, the legal and safety lines, and where Lens can do better. The designs that follow from it are in FEEDS.md and MESSAGES.md. Network terms and API prices change often. Every row below was checked against each provider's own developer documentation while this wave was built (November 2026). Re-check before shipping a connector, and treat the provider's terms as the source of truth over this file. Checked again 2026-12-08 (plans/social-feed-inbox.md). Reddit stopped serving RSS on 13 November 2026 and ends its public Data API in March 2027, so the Reddit rows below have no official future and Reddit now opens side by side. X reads cost $0.005 a post on pay-per-use. The Threads API still has no home feed or direct messages. Beeper Desktop now has a local API, which is the planned route to r",
    "path": [
     "Docs",
     "Lens Feeds & Messages — research"
@@ -12137,7 +12415,7 @@
    "id": "doc.feeds-research.4",
    "kind": "doc",
    "title": "Lens Feeds & Messages — research: 4. Legal and safety notes",
-   "text": "- Terms first. Lens only uses official APIs, official embeds, open feed formats, or the service's own web app with the user signed in themselves. It never scrapes (X, Instagram, LinkedIn, TikTok), never automates a user account outside an API (Discord self-bots, WhatsApp Web automation), and never reads message content from web-app spaces — only the unread count the page already shows in its title. - Your keys, your bill. X API access is paid and billed to whoever owns the key. Lens shows the estimated cost per refresh, enforces a daily read cap the user sets, and makes the free official embed the default. - Nothing sent in your name without you. Every post or message is a two-step flow: the backend registers the exact draft and returns an approval id; only the approval card's press-and-hold approves it; the draft is consumed exactly once and expires after two minutes. Voice \"new post\" o",
+   "text": "- Terms first. Lens only uses official APIs, official embeds, open feed formats, or the service's own web app with the user signed in themselves. It never fetches a closed network's pages or private endpoints by itself, never automates a user account outside an API (Discord self-bots, WhatsApp Web automation), and never reads message content from web-app spaces — only the unread count the page already shows in its title. One exception, decided 2026-12-08 and off unless the person switches it on per site: \"Read from my own tabs\" copies the posts already drawn in the tab the person is looking at (X, Instagram, Facebook, Reddit, Threads), without scrolling, reloading, clicking or posting. Those sites' terms do not allow it, and Settings says so. See plans/social-feed-inbox.md. - Your keys, your bill. X API access is paid and billed to whoever owns the key. Lens shows the estimated cost per ",
    "path": [
     "Docs",
     "Lens Feeds & Messages — research",
@@ -12166,6 +12444,90 @@
     "heading": "5. What Lens does better"
    },
    "source": "docs/FEEDS_RESEARCH.md"
+  },
+  {
+   "id": "doc.forum.0",
+   "kind": "doc",
+   "title": "Lens Forum",
+   "text": "The Lens community, inside Lens. Boards on the left, topics in the middle, what's waiting for you on the right. Reading needs no account. Posting signs you in with your Lens ID: no email, no password. Status: built, hidden. The app is in every build but only shows with LENS COMMUNITY=1 , because the server it talks to is not live (LENS SERVER.md). Not yet run on a real PC. Plan and release gate: plans/lens-forum.md.",
+   "path": [
+    "Docs",
+    "Lens Forum"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/FORUM.md",
+    "heading": "Lens Forum"
+   },
+   "source": "docs/FORUM.md"
+  },
+  {
+   "id": "doc.forum.1",
+   "kind": "doc",
+   "title": "Lens Forum: What it does",
+   "text": "--- --- Boards Announcements (makers post, everyone replies), Help and Lens Browser (question boards with an answer), Show your desk, Themes and looks, Plugins and apps, Ideas, Lounge Views Home, Following, Unanswered, Saved; sort by Latest, Top or New; search; tags Topics A title, a post, up to four tags, an optional poll. Pinned and closed by moderators Replies Reply to the topic or to one post (one level of nesting, so threads stay readable). Quote a selection Answers On question boards the asker or a helper marks the reply that answered it; it shows at the top and the topic reads Answered Reactions Words, not a wall of emoji: Helpful, Thanks, Same here. Helpful counts toward trust Polls One per topic, one vote each, change it until it closes Following Per topic: Every reply, Replies to me, Nothing. Replies, mentions, answers and moderator notes arrive under \"Waiting for you\" Saved an",
+   "path": [
+    "Docs",
+    "Lens Forum",
+    "What it does"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/FORUM.md",
+    "heading": "What it does"
+   },
+   "source": "docs/FORUM.md"
+  },
+  {
+   "id": "doc.forum.2",
+   "kind": "doc",
+   "title": "Lens Forum: How it looks",
+   "text": "Lens's own rules (DESIGN.md): obsidian monochrome, the accent only on what is on or picked, raised keys for actions and recessed fields for typing, labels over icons. One action per screen is heavy (New topic, Reply, Post topic). The composer is Simple first; tags and a poll are behind \"More options\". Screenshots of every scene in dark and light: node tools/parity/forum/build.mjs && node tools/parity/forum/shoot.mjs . The rig runs the real server code with sample people, so the screens are checked against real answers, not mock data.",
+   "path": [
+    "Docs",
+    "Lens Forum",
+    "How it looks"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/FORUM.md",
+    "heading": "How it looks"
+   },
+   "source": "docs/FORUM.md"
+  },
+  {
+   "id": "doc.forum.3",
+   "kind": "doc",
+   "title": "Lens Forum: The parts",
+   "text": "File What --- --- src/coreapps/apps/Forum.tsx The window: Lens ID status, the signer, drafts src/identity/LensIdSetup.tsx Lens ID setup: what it is, name, picture, your card src/forum/LensForum.tsx , forum.css The screens: home, a topic, poll, composer, report src/forum/model.ts Types, labels, the API, nesting, the timeline, drafts src/forum/markup.ts , PostText.tsx The safe text format: parsed to a tree, never to HTML src/forum/server.ts Talking to the server tools/lens-server/src/forum.mjs The server side Tests: forumModel.test.ts (markup safety, nesting, drafts), lensServer.test.ts (rules and moderation).",
+   "path": [
+    "Docs",
+    "Lens Forum",
+    "The parts"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/FORUM.md",
+    "heading": "The parts"
+   },
+   "source": "docs/FORUM.md"
+  },
+  {
+   "id": "doc.forum.4",
+   "kind": "doc",
+   "title": "Lens Forum: Not built yet",
+   "text": "Pictures in posts (profile pictures are in), member profile pages, a moderator screen in the app (the server has the routes; today they are called by hand), full-text search, notifications on the Bar, and opening lens://forum/... links from outside the app.",
+   "path": [
+    "Docs",
+    "Lens Forum",
+    "Not built yet"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/FORUM.md",
+    "heading": "Not built yet"
+   },
+   "source": "docs/FORUM.md"
   },
   {
    "id": "doc.gestures.0",
@@ -12204,7 +12566,7 @@
    "id": "doc.gestures.2",
    "kind": "doc",
    "title": "Camera gestures (preview): Settings",
-   "text": "Settings › Lens Mobile › Camera gestures: - Camera gestures switch: off by default. The first time, it opens the setup instead. - When the camera may be on : - While media plays (default): only while music or a video is playing. - Only in games : only in the Lens Arcade and Practice. - Always : always while the PC is unlocked. The camera is never on while the PC is locked. Windows shows its camera light whenever Lens is watching, and Lens shows a camera chip in the Top Bar. - Where you sit : Recalibrate (or Set where you sit ) opens the setup's \"where you sit\" page on its own. - Always looking (off by default): no open-palm wake. A hand where you sit works at once, so a pinch or a swipe goes straight away. Only your hand still counts, and a fist still pauses. - Sensitivity (1–5): how big a move counts. - Swipe direction : content follows your hand, like a trackpad. Flip it if the other w",
+   "text": "Settings › Hands-free › Camera gestures (on Lens Mobile until 2026-12-08; Voice sits on the same page now). Old links to mobile#gestures still land here: - Camera gestures switch: off by default. The first time, it opens the setup instead. - When the camera may be on : - While media plays (default): only while music or a video is playing. - Only in games : only in the Lens Arcade and Practice. - Always : always while the PC is unlocked. The camera is never on while the PC is locked. Windows shows its camera light whenever Lens is watching, and Lens shows a camera chip in the Top Bar. - Where you sit : Recalibrate (or Set where you sit ) opens the setup's \"where you sit\" page on its own. - Always looking (off by default): no open-palm wake. A hand where you sit works at once, so a pinch or a swipe goes straight away. Only your hand still counts, and a fist still pauses. - Sensitivity (1–5",
    "path": [
     "Docs",
     "Camera gestures (preview)",
@@ -12863,17 +13225,17 @@
   {
    "id": "doc.lens-browser.19",
    "kind": "doc",
-   "title": "Lens Browser: Make it yours",
-   "text": "Settings (the gear in the foot of the left pane, full screen) › Appearance, once called Make it yours: a 2D accent field (x = hue, y = vivid → deep; arrow keys move it), Auto / Light / Dark, six two-tone presets, Dither and Grain (0–100), tabs tab position vertical / horizontal with five horizontal styles (Curved, Joined, Compact, Dynamic, Merged; src/browser/tabModes.ts ), density compact / comfortable, typeface Lens / System / Mono / Serif, Reset, and Customise (opens Lens Theme & Look). Stored in settings.appearance .",
+   "title": "Lens Browser: Appearance",
+   "text": "Settings (the gear in the foot of the left pane, full screen) › Appearance, once called Make it yours. Three cards first, each with a line saying what it changes: Theme : Follow Lens / Light / Dark and the theme gallery. Colours the whole browser: the frame, Lens pages, cards and words. Each picture is a tiny browser drawn from the theme's real colours. Accent : Follow Lens, eight colours, or Your own (the 2D field: x = hue, y = vivid → deep; arrow keys move it). Colours the tab you're on, switches and focus rings. Layout : the layout presets. Everything else is under More options on the same page (DESIGN P8): Your colours (Frame, Pages, Cards, Text, Quiet text, Lines, each with a line saying what it paints), Texture and type (Dither, Grain 0–100, density, typeface Lens / System / Mono / Serif), Tabs (vertical / horizontal with five horizontal styles: Curved, Joined, Compact, Dynamic, Me",
    "path": [
     "Docs",
     "Lens Browser",
-    "Make it yours"
+    "Appearance"
    ],
    "target": {
     "surface": "doc",
     "doc": "docs/LENS_BROWSER.md",
-    "heading": "Make it yours"
+    "heading": "Appearance"
    },
    "source": "docs/LENS_BROWSER.md"
   },
@@ -13081,6 +13443,90 @@
    "source": "docs/LENS_CHAT_AGENTS.md"
   },
   {
+   "id": "doc.lens-id.0",
+   "kind": "doc",
+   "title": "Lens ID: setup, name and picture",
+   "text": "A Lens ID is the account for everything in Lens that involves other people: Lens Forum today, Lens Chat with people next. This page covers the parts a person sees. The key handling is in src-tauri/src/identity/ and its plan is plans/lens-accounts.md. Status: the setup sheet and pictures are built and shown in Lens Forum. Not yet run on a real PC (the identity core has never been run outside its tests).",
+   "path": [
+    "Docs",
+    "Lens ID: setup, name and picture"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/LENS_ID.md",
+    "heading": "Lens ID: setup, name and picture"
+   },
+   "source": "docs/LENS_ID.md"
+  },
+  {
+   "id": "doc.lens-id.1",
+   "kind": "doc",
+   "title": "Lens ID: setup, name and picture: Setup",
+   "text": "One sheet ( src/identity/LensIdSetup.tsx ), opened by any window that needs an ID. Lens Forum opens it when you press \"Make a Lens ID\" or try to post. 1. What it is , in three lines: no email and no password; people see your name and picture and nothing else; making it sends nothing online. 2. Your name and picture. A colour behind your initials, or a picture from a file. 3. Make my Lens ID. Nothing exists until this press. \"Not now\" leaves no trace. 4. This is you. Your card with your face, name and short ID, what to know (it lives on this PC; the ID card is safe to share; moving to a new PC comes later), and Save my ID card . Press your own name at the bottom left of the forum to open the same sheet later and change your name or picture, or save the card again. If the keys can't be opened from this Windows account the sheet says so plainly, and reading still works.",
+   "path": [
+    "Docs",
+    "Lens ID: setup, name and picture",
+    "Setup"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/LENS_ID.md",
+    "heading": "Setup"
+   },
+   "source": "docs/LENS_ID.md"
+  },
+  {
+   "id": "doc.lens-id.2",
+   "kind": "doc",
+   "title": "Lens ID: setup, name and picture: Pictures",
+   "text": "--- --- What it can be One of ten colours behind your initials, or a photo How a photo is made The centre square of the file you pick, redrawn at 96 px as a JPEG of at most about 24 KB. Redrawing also drops any location or camera details in the file Where it lives In your signed profile ( picture ), so it travels with your ID card to the forum, to chats and to a new PC. No upload step and no picture server Who checks it The app ( src/identity/picture.ts cleanPicture ) and the server ( cardPicture ) with the same rules, and a test that they agree. Bitmaps only: never an SVG, never a link No picture Initials on a colour picked from the name, the same every time Moderation Reporting a post covers its author's picture. A moderator can hide a member's picture; their initials show instead",
+   "path": [
+    "Docs",
+    "Lens ID: setup, name and picture",
+    "Pictures"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/LENS_ID.md",
+    "heading": "Pictures"
+   },
+   "source": "docs/LENS_ID.md"
+  },
+  {
+   "id": "doc.lens-id.3",
+   "kind": "doc",
+   "title": "Lens ID: setup, name and picture: The parts",
+   "text": "File What --- --- src/identity/LensIdSetup.tsx , lensId.css The sheet, and IdFace src/identity/picture.ts The picture format, the colours, making a photo small src/forum/LensForum.tsx Face Faces on topics and posts tools/lens-server/src/lensid.mjs cardPicture The server's check; stored in members.picture Tests: lensIdPicture.test.ts , and the picture case in lensServer.test.ts . Screenshots: forum rig scenes id-new and id-edit .",
+   "path": [
+    "Docs",
+    "Lens ID: setup, name and picture",
+    "The parts"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/LENS_ID.md",
+    "heading": "The parts"
+   },
+   "source": "docs/LENS_ID.md"
+  },
+  {
+   "id": "doc.lens-id.4",
+   "kind": "doc",
+   "title": "Lens ID: setup, name and picture: Not built yet",
+   "text": "- Moving your ID to another PC , and a recovery sheet. Until then the ID lives and dies with this Windows account. - Settings › Account : the same sheet should open from Settings, with your devices listed. - Pictures in Lens Chat for people (the chat already draws photos and initials; it needs the contacts work first). - A pet as your face , once Pets are out of hiding.",
+   "path": [
+    "Docs",
+    "Lens ID: setup, name and picture",
+    "Not built yet"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/LENS_ID.md",
+    "heading": "Not built yet"
+   },
+   "source": "docs/LENS_ID.md"
+  },
+  {
    "id": "doc.lens-magic.0",
    "kind": "doc",
    "title": "Lens Magic",
@@ -13250,10 +13696,111 @@
    "source": "docs/LENS_MAGIC.md"
   },
   {
+   "id": "doc.lens-server.0",
+   "kind": "doc",
+   "title": "Lens server",
+   "text": "One small server for the two things in Lens that need other people: Lens Forum and Lens Chat with people . It runs as one Cloudflare Worker with one D1 database in Campton's account. Chosen by Campton on 2026-12-09 over Discourse + Matrix and over local-only. Status: built and tested, not live. No Cloudflare resources, domain or keys exist yet. Going live is a list of steps in tools/lens-server/README.md , each needing Campton's yes.",
+   "path": [
+    "Docs",
+    "Lens server"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/LENS_SERVER.md",
+    "heading": "Lens server"
+   },
+   "source": "docs/LENS_SERVER.md"
+  },
+  {
+   "id": "doc.lens-server.1",
+   "kind": "doc",
+   "title": "Lens server: What it knows about a person",
+   "text": "It has It never has --- --- Their Lens ID (a public key), and the name and picture on their ID card An email, a password, a phone number What they post on the forum Their IP in the database (Cloudflare sees it in transit; the Worker doesn't store it) Sealed chat envelopes waiting to be collected, for up to 30 days What a chat message says, or who is in a group Who they accepted or blocked as a contact Their contact list beyond that",
+   "path": [
+    "Docs",
+    "Lens server",
+    "What it knows about a person"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/LENS_SERVER.md",
+    "heading": "What it knows about a person"
+   },
+   "source": "docs/LENS_SERVER.md"
+  },
+  {
+   "id": "doc.lens-server.2",
+   "kind": "doc",
+   "title": "Lens server: Signing in",
+   "text": "There are no accounts. A Lens ID signs in by proving it holds its key. 1. POST /auth/challenge returns a challenge and the server's own address ( audience ). Nothing is stored: the challenge is sealed with the server's secret and carries its own expiry (5 minutes). 2. The PC signs { kind: \"lens-sign-in\", id, by, aud, challenge, at } with this device's key ( identity sign in in src-tauri/src/identity/mod.rs ). That command signs only for Lens's own server address, so no web page can use it. 3. POST /auth/sign-in with the ID card and the proof. The server checks the card (root key signs each device, device signs the profile), the proof (signed by a device on the card, for this audience, this challenge, within 5 minutes) and returns a session good for 30 days. 4. The app checks the audience in step 1 is the server it called, so a look-alike server can't collect proofs. Sessions travel in th",
+   "path": [
+    "Docs",
+    "Lens server",
+    "Signing in"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/LENS_SERVER.md",
+    "heading": "Signing in"
+   },
+   "source": "docs/LENS_SERVER.md"
+  },
+  {
+   "id": "doc.lens-server.3",
+   "kind": "doc",
+   "title": "Lens server: Trust and limits",
+   "text": "New IDs are free to make, so the server assumes a new one may be a spammer until it behaves. Level Who A day: topics · posts · reactions · message requests --- --- --- New First 24 hours, or fewer than 3 posts 3 · 15 · 50 · 3 Member After that 10 · 120 · 300 · 10 Regular 20+ posts and 10+ Helpful marks, or any helper 30 · 400 · 1000 · 25 A first message to someone who hasn't accepted you is a message request and costs proof of work: 18 bits for a new ID, 14 for a member, 10 for a regular (a few seconds, a blink, nothing). Roles are member , helper , mod , maker ; makers are named in the MAKERS setting and can make anyone a helper or mod.",
+   "path": [
+    "Docs",
+    "Lens server",
+    "Trust and limits"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/LENS_SERVER.md",
+    "heading": "Trust and limits"
+   },
+   "source": "docs/LENS_SERVER.md"
+  },
+  {
+   "id": "doc.lens-server.4",
+   "kind": "doc",
+   "title": "Lens server: The parts",
+   "text": "File What --- --- tools/lens-server/src/lensid.mjs Lens ID checking: did:key, canonical JSON, card and proof verification tools/lens-server/src/core.mjs Sign-in, sessions, trust, rate budgets, proof of work, text cleaning tools/lens-server/src/forum.mjs The forum (FORUM.md) tools/lens-server/src/relay.mjs The blind mailbox (CHAT PEOPLE.md) tools/lens-server/src/worker.mjs Routes, CORS for Lens's own windows, errors tools/lens-server/schema.sql 17 tables; the same SQL runs on D1 and on SQLite tools/lens-server/local.mjs The whole server on one PC: bun tools/lens-server/local.mjs src/forum/server.ts The app's side: sign in, keep the session, read and write Settings ( wrangler.example.toml ): DB , SECRET (a long random string), AUDIENCE (proposed https://community.lensdesktop.com ), MAKERS , ORIGINS , and optionally POW BITS ( 18,14,10 ) to tune message-request difficulty without a new buil",
+   "path": [
+    "Docs",
+    "Lens server",
+    "The parts"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/LENS_SERVER.md",
+    "heading": "The parts"
+   },
+   "source": "docs/LENS_SERVER.md"
+  },
+  {
+   "id": "doc.lens-server.6",
+   "kind": "doc",
+   "title": "Lens server: Not built yet",
+   "text": "- Files and pictures. Posts and messages are text. Pictures need R2 storage and a scan step; that is its own wave. - Live push. The app asks for new mail and notifications when it opens and on a timer. A Durable Object with a WebSocket comes with the chat transport. - Fast search. Today search is a plain LIKE over titles and posts; full-text when there is enough to search. - Deleting an account from the server removes mail, keys and contacts ( /relay/leave ). Forum posts stay with the name removed; that rule is a legal question on the open list in the plans.",
+   "path": [
+    "Docs",
+    "Lens server",
+    "Not built yet"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/LENS_SERVER.md",
+    "heading": "Not built yet"
+   },
+   "source": "docs/LENS_SERVER.md"
+  },
+  {
    "id": "doc.liquid-glass.0",
    "kind": "doc",
    "title": "Liquid glass",
-   "text": "Liquid is a Dock finish: clear glass that shows your wallpaper, softly frosted, with light caught along its edges. Because every Lens flyout wears the Dock's finish (DESIGN.md §3.9), picking it puts the same glass on the Dock, the Top Bar, Quick settings, the Launcher, search, menus, notifications and Settings. It is an original Lens material in the spirit of the glass people know from recent desktops. No other system's artwork, icons or names are used. - Pick it: Settings › Dock & Bar › Glass (quick look), or Look › Finish and rim › Glass & light › Liquid . - Ask for it: \"liquid glass dock\", \"glass\", \"frosted\", \"glassmorphism\" all find it ( findDockFinish ). - Frost, the older see-through finish, became Liquid: a saved frost (or glare ) reads as liquid .",
+   "text": "Liquid is a Dock material: clear glass that shows your wallpaper, softly frosted, with light caught along its edges. Because every Lens flyout wears the Dock's material (DESIGN.md §3.9), picking it puts the same glass on the Dock, the Top Bar, Quick settings, the Launcher, search, menus, notifications and Settings. It is an original Lens material in the spirit of the glass people know from recent desktops. No other system's artwork, icons or names are used. - Pick it: Settings › Dock & Bar › Glass (quick look), or Look › Material and rim › Glass & light › Liquid . - Ask for it: \"liquid glass dock\", \"glass\", \"frosted\", \"glassmorphism\" all find it ( findDockFinish ). - Frost, the older see-through material, became Liquid: a saved frost (or glare ) reads as liquid .",
    "path": [
     "Docs",
     "Liquid glass"
@@ -13657,7 +14204,7 @@
    "id": "doc.mcp.3",
    "kind": "doc",
    "title": "Lens as an MCP server: Tools",
-   "text": "Tool What it does Runs :--- :--- :--- list windows Open app windows: hwnd, title, app, focused/minimized/maximized Directly (read-only) search Installed apps and indexed file names/paths (never contents) Directly (read-only) get action status Outcome of a queued request Directly (read-only) focus window Focus a window Lens itself lists Directly tile windows focus-stack, split, thirds, grid, smart-group Directly apply theme pack Any built-in or custom theme pack Directly set volume 0–100 Directly set brightness 10–100 Directly toggle night light On, off, or toggle Directly switch workspace Number, name, next/prev (needs Lens workspaces) Directly run action Plain-language request through Lens' action router Always waits for your approval lens pet list Your desktop pets (id, name, body, size), which one is adopted, and whether the pet is on and how lively Directly (read-only) lens pet creat",
+   "text": "Tool What it does Runs :--- :--- :--- list windows Open app windows: hwnd, title, app, focused/minimized/maximized Directly (read-only) search Installed apps and indexed file names/paths (never contents) Directly (read-only) get action status Outcome of a queued request Directly (read-only) focus window Focus a window Lens itself lists Directly tile windows focus-stack, split, thirds, grid, smart-group Directly apply theme pack Any built-in or custom theme pack Directly set volume 0–100 Directly set brightness 10–100 Directly toggle night light On, off, or toggle Directly switch workspace Number, name, next/prev (needs Lens workspaces) Directly run action Plain-language request through Lens' action router Always waits for your approval lens studio open Opens Lens Studio, the editor for your whole look, optionally on a part (looks, desktop, dock, windows, chat, icons, colour, motion, shar",
    "path": [
     "Docs",
     "Lens as an MCP server",
@@ -13792,7 +14339,7 @@
    "id": "doc.messages.1",
    "kind": "doc",
    "title": "Lens Messages: How each messenger is reached",
-   "text": "Route Who What Lens sees What Lens can do --- --- --- --- Web-app space Discord, Slack, Telegram Web, WhatsApp Web, Messenger, Instagram DMs, Teams, Gmail, Outlook, Google Chat, LinkedIn Unread count from the page title only ( (3) Slack , Slack , • Discord ) Badge, mention alerts from toasts, Open Desktop only Signal Badges from Windows notifications Open Signal Desktop ( sgnl:// ) Matrix Your own homeserver, and any bridges you run Rooms, unread/highlight counts, last message (unless E2EE) Read, catch-up, quick reply with approval Notification mirror Any catalogue app with toasts Toast title/body (optional previews) Mentions, VIP alerts, previews Each web-app space is the service's own site in a Lens Browser space with its own profile and sign-in. Navigation off the app's hosts ( catalogue::allowed in space ) opens outside. Lens never reads DOM content, never automates sending, and neve",
+   "text": "Route Who What Lens sees What Lens can do --- --- --- --- Web-app space Discord, Slack, Telegram Web, WhatsApp Web, Messenger, Instagram DMs, Teams, Gmail, Outlook, Google Chat, LinkedIn Unread count from the page title only ( (3) Slack , Slack , • Discord ) Badge, mention alerts from toasts, Open Desktop only Signal Badges from Windows notifications Open Signal Desktop ( sgnl:// ) Matrix Your own homeserver, and any bridges you run Rooms, unread/highlight counts, last message (unless E2EE) Read, catch-up, quick reply with approval Beeper link The Beeper on this PC, for people who already use Beeper Chats from the messengers linked in Beeper, unread and mention counts, recent text lines Read, catch-up, quick reply with approval Notification mirror Any catalogue app with toasts Toast title/body (optional previews) Mentions, VIP alerts, previews Each web-app space is the service's own site",
    "path": [
     "Docs",
     "Lens Messages",
@@ -13876,6 +14423,23 @@
   {
    "id": "doc.messages.6",
    "kind": "doc",
+   "title": "Lens Messages: Beeper link",
+   "text": "For people who keep their messengers in Beeper. Lens calls Beeper Desktop's documented local API at http://localhost:23373 and nowhere else, with a token the person makes in Beeper (Settings › Integrations › Approved connections) and pastes into Settings › Messages or the Feeds & Messages setup. The token is sealed in the vault; unlinking deletes it. Chats refresh about once a minute while an inbox is open, a chat's recent lines are read when it is opened and not kept, and a reply is sent only after the approval card. Commands: messages beeper status connect disconnect sync lines . Rules and unknowns: plans/social-feed-inbox.md.",
+   "path": [
+    "Docs",
+    "Lens Messages",
+    "Beeper link"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/MESSAGES.md",
+    "heading": "Beeper link"
+   },
+   "source": "docs/MESSAGES.md"
+  },
+  {
+   "id": "doc.messages.7",
+   "kind": "doc",
    "title": "Lens Messages: Matrix",
    "text": "Password login ( m.login.password , device \"Lens\") stores only the access token in the vault — never the password. Sync uses a light filter (one timeline event per room) with timeout=0 . End-to-end-encrypted rooms show \"Encrypted message — open in your Matrix app\": Lens doesn't hold room keys. Bridges (mautrix-telegram, -whatsapp, -signal, -discord…) are AGPL and run by the user on their own homeserver; Lens neither ships nor hosts them, and the user is responsible for each network's terms.",
    "path": [
@@ -13891,7 +14455,7 @@
    "source": "docs/MESSAGES.md"
   },
   {
-   "id": "doc.messages.7",
+   "id": "doc.messages.8",
    "kind": "doc",
    "title": "Lens Messages: Telegram (TDLib) — documented, stubbed",
    "text": "Telegram allows third-party clients built on TDLib with the developer's own api id / api hash from my.telegram.org, under Telegram's API terms (no flooding, no spam, show the official client is not being impersonated). A native client means building TDLib for Windows (C++, OpenSSL, zlib), linking it via tdjson , and keeping its encrypted database under %APPDATA%\\LensUI\\feeds\\tdlib\\ . Until that build exists, Telegram is a web-app space ( catalogue.rs note says so). Plan: messages/telegram.rs with td json client FFI behind a feature flag, auth-state machine (phone → code → 2FA in the approval card), chats list → Conversation , send through the same approval flow.",
@@ -13908,7 +14472,7 @@
    "source": "docs/MESSAGES.md"
   },
   {
-   "id": "doc.messages.8",
+   "id": "doc.messages.9",
    "kind": "doc",
    "title": "Lens Messages: Title watcher (how web-app badges update)",
    "text": "Every Lens Browser tab has a WebView2 DocumentTitleChanged handler ( src-tauri/src/browser/titles.rs ). When a title changes, the handler passes the tab id, the page address and the title to commands::messages::space title changed . messages::spaces::app for url decides which messenger the page belongs to (https and the app's own hosts only), badges::unread from title parses the count, and the title text is dropped. Counts are kept per tab and summed per messenger, so two Slack workspaces add up and closing or sleeping a tab takes only its share away ( browser::titles::gone ). Pages of messengers you haven't turned on in Messages are ignored. When Messages settings change, open tabs are read once so a messenger you just turned on shows its badge straight away. A change emits lens://messages/unread and, when \"Badges on Dock icons\" is on, lens://coreapp-badge for the Lens Messages pin. Not",
@@ -16428,7 +16992,7 @@
    "id": "doc.setup-pattern.1",
    "kind": "doc",
    "title": "The Lens setup pattern: The ten rules",
-   "text": "1. One frame. Full-screen slides in their own window. Skip setup is a quiet button top right, Back and Next sit in the bottom corners, one slim tab per page sits between them, and Esc leaves. Alt+← and Alt+→ change page. Slides swap in the direction of travel. Feature setups share the frame through src/setup/feature/SetupSlides.tsx ; don't build another. 2. Nothing changes until Finish. Every choice is a draft; previews draw from it. Finish writes only what was picked. Skip setup writes nothing but the \"seen\" marker. The one exception is a device check (camera, microphone) that is on only while its own page is open, to show it works. 3. Every page can be skipped. Skip this step forgets that page's picks and moves on. A page you only look at (a tutorial or a tour) changes nothing, so skipping it is free. 4. Every choice wears one tag. The tag decides how it starts: Tag Starts Earns it whe",
+   "text": "1. One frame. Full-screen slides in their own window. Skip setup is a quiet button top right, Back and Next sit in the bottom corners, one slim tab per page sits between them, and Esc leaves. Alt+← and Alt+→ change page. Slides swap in the direction of travel. Feature setups share the frame through src/setup/feature/SetupSlides.tsx ; don't build another. 2. Nothing changes until Finish. Every choice is a draft; previews draw from it. Finish writes only what was picked. Skip setup writes nothing but the \"seen\" marker. The one exception is a device check (camera, microphone) that is on only while its own page is open, to show it works. A sign-in made during a setup is kept as a draft that is switched off, and is removed again if the person skips the setup. 3. Every page can be skipped. Skip this step forgets that page's picks and moves on. A page you only look at (a tutorial or a tour) cha",
    "path": [
     "Docs",
     "The Lens setup pattern",
@@ -16496,7 +17060,7 @@
    "id": "doc.setup-pattern.5",
    "kind": "doc",
    "title": "The Lens setup pattern: Where the pattern applies",
-   "text": "Setup State --- --- Lens setup (after install, after each update) Follows the pattern (0.7) Camera gestures Own setup window, follows the pattern Voice Own setup window, follows the pattern Lens Magic AI engine Queued from Lens setup; opens Settings › Lens Magic › AI engine. A setup window of its own is next Lens Mobile pairing Queued from Lens setup; opens Settings › Lens Mobile. A setup window of its own is next Window styling (Windhawk) Queued from Lens setup; opens Settings › Windows & Keys › Window styling Lens Chat Listed under \"Also in Lens\"; its own setup waits for the chat work",
+   "text": "Setup State --- --- Lens setup (after install, after each update) Follows the pattern (0.7) Camera gestures Own setup window, follows the pattern Voice Own setup window, follows the pattern Feeds & Messages Own setup window, follows the pattern. Sign-ins are held as drafts until Finish (plans/social-feed-inbox.md) Lens Magic AI engine Queued from Lens setup; opens Settings › Lens Magic › AI engine. A setup window of its own is next Lens Mobile pairing Queued from Lens setup; opens Settings › Lens Mobile. A setup window of its own is next Window styling (Windhawk) Queued from Lens setup; opens Settings › Windows & Keys › Window styling Lens Chat Listed under \"Also in Lens\"; its own setup waits for the chat work",
    "path": [
     "Docs",
     "The Lens setup pattern",
@@ -18539,7 +19103,7 @@
    "id": "doc.voice-and-style.11",
    "kind": "doc",
    "title": "Lens voice and style: 4.3 Our words",
-   "text": "Say Not --- --- Lens, Lens Magic, the Guide Lens UI, LensUI (except paths), Lens Guide, the bot the Dock, the Top Bar, Settings, Quick settings, Search taskbar replacement, control center (old name), settings-host pop-out (something that grows from a button) flyout in user copy (fine in code), modal, dialog the approval card, \"Needs your OK\" (the card's own title) permission prompt, consent dialog finish (the Dock's material), look, theme skin, preset (in user copy) your PC, this PC your device, the client, the machine Undo, Remove all Lens changes Revert, Rollback Ask, ask Lens Prompt, query, chat with the AI ---",
+   "text": "Say Not --- --- Lens, Lens Magic, the Guide Lens UI, LensUI (except paths), Lens Guide, the bot the Dock, the Top Bar, Settings, Quick settings, Search taskbar replacement, control center (old name), settings-host pop-out (something that grows from a button) flyout in user copy (fine in code), modal, dialog the approval card, \"Needs your OK\" (the card's own title) permission prompt, consent dialog material (what the Dock is made of; finish in code and settings paths), look, theme finish (reads as \"done\" next to setup's Finish button), skin, preset (in user copy) your PC, this PC your device, the client, the machine Undo, Remove all Lens changes Revert, Rollback Ask, ask Lens Prompt, query, chat with the AI ---",
    "path": [
     "Docs",
     "Lens voice and style",
@@ -18573,7 +19137,7 @@
    "id": "doc.voice-and-style.13",
    "kind": "doc",
    "title": "Lens voice and style: 6. The style on every page",
-   "text": "The look and motion have exact rules in DESIGN.md. These are the things Campton has asked for repeatedly; treat each as settled taste, and check a screen against all of them. Calm and uncluttered - Less information up front. The first screen shows what most people need; the rest is behind \"More\", Advanced, or a second step (P8). When in doubt, remove. Campton's words on past screens: \"way too messy\", \"too cluttered\", \"overwhelming for new users\". - Type and space instead of boxes. No card-inside-card, no outlined section per setting, no divider between every row (IDENTITY §3.2). - No redundant choices. If two options look the same to a person (two near-identical finishes, two Dock styles that do one job), merge them. Every option must look clearly different. - Badges, counters and motion only when something needs you (P2). Real, not mocked - Real icons over letter tiles. App icons are th",
+   "text": "The look and motion have exact rules in DESIGN.md. These are the things Campton has asked for repeatedly; treat each as settled taste, and check a screen against all of them. Calm and uncluttered - Less information up front. The first screen shows what most people need; the rest is behind \"More\", Advanced, or a second step (P8). When in doubt, remove. Campton's words on past screens: \"way too messy\", \"too cluttered\", \"overwhelming for new users\". - Type and space instead of boxes. No card-inside-card, no outlined section per setting, no divider between every row (IDENTITY §3.2). - No redundant choices. If two options look the same to a person (two near-identical materials, two Dock styles that do one job), merge them. Every option must look clearly different. - Badges, counters and motion only when something needs you (P2). Real, not mocked - Real icons over letter tiles. App icons are t",
    "path": [
     "Docs",
     "Lens voice and style",
@@ -18709,7 +19273,7 @@
    "id": "doc.voice-and-style.21",
    "kind": "doc",
    "title": "Lens voice and style: 9. The voice check",
-   "text": "Run it on every string you add or change (the lens-voice agent runs the same list): - [ ] Would a non-technical friend understand it out loud, first time? - [ ] Does it lead with what the person gets, not with how Lens works? - [ ] Is the helper called Lens / Lens Magic , never \"the AI\", \"assistant\", \"agent\" or \"helper\"? - [ ] Is any safety line on the step where the decision happens, said once, as a fact, and absent from headlines and welcomes? - [ ] Is it as short as it can be? Headline ≤ 6 words, lede one sentence, button ≤ 3 words. - [ ] Sentence case, no exclamation marks, no em dashes, no banned or avoid-list words (§4)? - [ ] Does it claim only what is built and checked? - [ ] Does the screen pass §6: less up front, real icons, matching finish, the real orb, spring open and soft close, no hover ×, one main action? - [ ] bun run lint:voice passes. ---",
+   "text": "Run it on every string you add or change (the lens-voice agent runs the same list): - [ ] Would a non-technical friend understand it out loud, first time? - [ ] Does it lead with what the person gets, not with how Lens works? - [ ] Is the helper called Lens / Lens Magic , never \"the AI\", \"assistant\", \"agent\" or \"helper\"? - [ ] Is any safety line on the step where the decision happens, said once, as a fact, and absent from headlines and welcomes? - [ ] Is it as short as it can be? Headline ≤ 6 words, lede one sentence, button ≤ 3 words. - [ ] Sentence case, no exclamation marks, no em dashes, no banned or avoid-list words (§4)? - [ ] Does it claim only what is built and checked? - [ ] Does the screen pass §6: less up front, real icons, matching material, the real orb, spring open and soft close, no hover ×, one main action? - [ ] bun run lint:voice passes. ---",
    "path": [
     "Docs",
     "Lens voice and style",
@@ -19333,7 +19897,7 @@
    "id": "doc.network.2",
    "kind": "doc",
    "title": "Every network address in Lens: Opened only when you click (in your browser or Lens Browser)",
-   "text": "Host What When --- --- --- aistudio.google.com Get a Google Gemini API key When you click app.element.io Messages hub web app When you open it app.slack.com Messages hub web app When you open it bsky.app Bluesky post links When you open a post campton.live Settings › Help & Feedback › About Lens: the founder's website Only when you click the campton.live button camptonsworld.github.io Lens website When you click chat.google.com Messages hub web app When you open it claude.ai Open Claude When you click code.claude.com Connect Claude: Claude Code docs and Anthropic's policy on Claude plans When you click console.anthropic.com Get a Claude API key When you click console.groq.com Get a Groq API key When you click console.mistral.ai Get a Mistral API key When you click developer.mozilla.org !bang shortcuts in the Lens Browser address bar (\"!yt cats\") Only when you type that bang and press Ent",
+   "text": "Host What When --- --- --- aistudio.google.com Get a Google Gemini API key When you click app.element.io Messages hub web app When you open it app.slack.com Messages hub web app When you open it bsky.app Bluesky post links When you open a post calendar.google.com Lens Browser + list: Google Calendar tile Only with Google apps on (Settings › Profile, off by default) and when you click campton.live Settings › Help & Feedback › About Lens: the founder's website Only when you click the campton.live button camptonsworld.github.io Lens website When you click chat.google.com Messages hub web app When you open it claude.ai Open Claude When you click code.claude.com Connect Claude: Claude Code docs and Anthropic's policy on Claude plans When you click console.anthropic.com Get a Claude API key When you click console.groq.com Get a Groq API key When you click console.mistral.ai Get a Mistral API k",
    "path": [
     "Docs",
     "Every network address in Lens",
@@ -19621,7 +20185,7 @@
    "id": "feature.dock",
    "kind": "feature",
    "title": "Dock",
-   "text": "Your pinned and running apps along one edge, one per display, in 9 styles and 24 finishes. Always on. Its gear opens Settings joined to the Dock.",
+   "text": "Your pinned and running apps along one edge, one per display, in 9 styles and 24 materials. Always on. Its gear opens Settings joined to the Dock.",
    "path": [
     "Lens",
     "Dock"
@@ -19891,14 +20455,14 @@
    "id": "feature.voice",
    "kind": "feature",
    "title": "Voice",
-   "text": "Local dictation and voice commands; push-to-talk on Right Ctrl. Off by default: Settings › Lens Magic › Voice.",
+   "text": "Local dictation and voice commands; push-to-talk on Right Ctrl. Off by default: Settings › Hands-free › Voice.",
    "path": [
     "Lens",
     "Voice"
    ],
    "target": {
-    "surface": "doc",
-    "doc": "docs/VOICE.md"
+    "surface": "settings",
+    "tab": "handsfree"
    },
    "source": "guide/features.json"
   },
@@ -20068,6 +20632,21 @@
    "source": "guide/features.json"
   },
   {
+   "id": "feature.studio",
+   "kind": "feature",
+   "title": "Lens Studio",
+   "text": "One editor for your whole desktop look, Dock to Lens Chat, with a live preview, Lens Magic and saved desks. Nothing changes until you press Apply. Settings › Appearance › Make your own in Lens Studio.",
+   "path": [
+    "Lens",
+    "Lens Studio"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/plans/lens-studio.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
    "id": "feature.backdrop",
    "kind": "feature",
    "title": "Backdrop Lab",
@@ -20173,10 +20752,25 @@
    "source": "guide/features.json"
   },
   {
+   "id": "feature.forum",
+   "kind": "feature",
+   "title": "Lens Forum",
+   "text": "The Lens community inside Lens: ask, answer, show your desk and share looks, signed in with your Lens ID. Hidden until the Lens server is live. Launcher › Lens Forum (builds with the community switched on).",
+   "path": [
+    "Lens",
+    "Lens Forum"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/FORUM.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
    "id": "feature.feeds",
    "kind": "feature",
    "title": "Feeds",
-   "text": "The sites and channels you follow, in one calm reader. Launcher › Feeds, or the Dashboard.",
+   "text": "The sites and channels you follow, in one calm reader. Launcher › Feeds, or the Dashboard. Its setup opens from the empty column.",
    "path": [
     "Lens",
     "Feeds"
@@ -20206,14 +20800,14 @@
    "id": "feature.gestures",
    "kind": "feature",
    "title": "Camera gestures",
-   "text": "Open palm wakes, swipe for desktops, pinch to play, pinch and slide for volume, point to ask Lens. Off by default: Settings › Lens Mobile › Camera gestures.",
+   "text": "Open palm wakes, swipe for desktops, pinch to play, pinch and slide for volume, point to ask Lens. Off by default: Settings › Hands-free › Camera gestures.",
    "path": [
     "Lens",
     "Camera gestures"
    ],
    "target": {
     "surface": "settings",
-    "anchor": "mobile.gestures"
+    "tab": "handsfree"
    },
    "source": "guide/features.json"
   },
@@ -20326,7 +20920,7 @@
    "id": "feature.startask",
    "kind": "feature",
    "title": "Start Lens?",
-   "text": "When Lens starts with Windows, a small card in your Dock finish asks first: Start Lens or Not now. Nothing changes until you choose. Signing in to Windows with Start with Windows on. Turn it off with the card's Start without asking next time, or Settings › Start with Windows.",
+   "text": "When Lens starts with Windows, a small card in your Dock material asks first: Start Lens or Not now. Nothing changes until you choose. Signing in to Windows with Start with Windows on. Turn it off with the card's Start without asking next time, or Settings › Start with Windows.",
    "path": [
     "Lens",
     "Start Lens?"
@@ -20677,7 +21271,7 @@
     {
      "n": 3,
      "title": "The Dock and Top Bar",
-     "text": "Style, finish, size and what shows in the Top Bar.",
+     "text": "Style, material, size and what shows in the Top Bar.",
      "anchor": "settings.nav.dock"
     },
     {
@@ -21049,11 +21643,11 @@
      "n": 1,
      "title": "Turn on voice",
      "text": "Push-to-talk is the default. A wake phrase is optional and always shows a mic indicator while listening. Audio stays on this PC.",
-     "show": "settings:ai:Voice",
+     "show": "settings:handsfree:Voice",
      "check": "config.voice.enabled == true",
      "target": {
       "surface": "settings",
-      "tab": "ai",
+      "tab": "handsfree",
       "label": "Voice"
      }
     },
@@ -21405,11 +21999,11 @@
      "n": 5,
      "title": "Wave at your camera (optional)",
      "text": "Camera gestures are off until you turn them on. By default the camera is only on while music or a video plays, and the camera light shows whenever Lens is watching. Video stays on this PC and is never saved or sent. Hold an open palm still to wake it, then swipe to change desktop, swipe up for the Overview, pinch to play and pause, or pinch, hold and slide to change the volume. Each gesture can do something else, or nothing: pick under Your gestures. Practice shows what Lens sees before you rely on it.",
-     "show": "settings:mobile:Camera gestures",
+     "show": "settings:handsfree:Camera gestures",
      "check": "config.gestures.enabled == true",
      "target": {
       "surface": "settings",
-      "tab": "mobile",
+      "tab": "handsfree",
       "label": "Camera gestures"
      }
     },

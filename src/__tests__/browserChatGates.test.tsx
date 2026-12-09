@@ -11,8 +11,7 @@ import { actRequest, DEFAULT_CAPS, taskCapsOf } from "../browser/api";
 import { CAP_ROWS, TaskCapsCard } from "../browser/ApprovalCard";
 import { AiPanel } from "../browser/AiPanel";
 import { PANES } from "../browser/settings/panes";
-import { answersIn, brainOf } from "../browser/brain";
-import { awayLine, openedLine } from "../browser/AgentPanel";
+import { brainOf, chatEngine, magicOnPlan } from "../browser/brain";
 
 const src = (f: string) => readFileSync(join(import.meta.dir, "..", "browser", f), "utf8");
 
@@ -88,21 +87,21 @@ describe("nothing about permissions in the chat", () => {
   });
 });
 
-describe("answers that live in the Claude app", () => {
+describe("Claude on your Claude plan answers in the chat (ORION, 2026-12-09)", () => {
   const prov = (over: object) => ({ id: "claude", kind: "claude", label: "Claude app (your Claude plan)", available: true, model: "claude-app", is_local: false, needs_key: false, has_key: false, ...over });
-  const st = (p: object) => ({ active: "claude", privacy: "local_only", providers: [p] }) as never;
-  test("Lens Magic through the Claude app or Claude Code answers there; a key answers here", () => {
-    expect(answersIn(st(prov({})), "")).toBe("app");
-    expect(answersIn(st(prov({ model: "claude-code" })), undefined)).toBe("code");
-    expect(answersIn(st(prov({ needs_key: true, has_key: true, model: "claude-sonnet" })), "")).toBeNull();
-    // The browser's own pick wins over Lens Magic.
-    expect(answersIn(st(prov({})), "local")).toBeNull();
-    expect(answersIn(null, "claude-code")).toBe("code");
-    expect(brainOf(st(prov({})), "", {})).toEqual({ ready: true, name: "Claude app", local: false, handoff: true });
+  const st = (p: object, privacy = "ask_each_time") => ({ active: "claude", privacy, providers: [p] }) as never;
+  test("Lens Magic on your plan (Claude app or Claude Code) makes the chat ask Claude through your plan", () => {
+    expect(magicOnPlan(st(prov({})))).toBe(true);
+    expect(chatEngine(st(prov({})), "")).toBe("claude-code");
+    expect(chatEngine(st(prov({ model: "claude-code" })), undefined)).toBe("claude-code");
+    // An API key answers here already; the browser's own pick wins over Lens Magic.
+    expect(chatEngine(st(prov({ needs_key: true, has_key: true, model: "claude-sonnet" })), "")).toBe("");
+    expect(chatEngine(st(prov({})), "local")).toBe("local");
+    expect(brainOf(st(prov({})), "", {}, { installed: true, npmOnly: false, signedIn: true, otherSignIn: false })).toEqual({ ready: true, name: "Claude", local: false });
+    expect(brainOf(st(prov({})), "", {}, { installed: false, npmOnly: false, signedIn: false, otherSignIn: false })).toMatchObject({ ready: false, why: "plan-setup" });
   });
-  test("the chat says so in one plain line", () => {
-    expect(openedLine("app")).toBe("Opened in Claude with your question typed. Press Enter there to send it.");
-    expect(openedLine("code")).toContain("Claude Code");
-    expect(awayLine("app")).toMatch(/^Your questions open in the Claude app, so replies don't show up here\./);
+  test("nothing says the answer is somewhere else", () => {
+    expect(src("AgentPanel.tsx")).not.toContain("Opened in");
+    expect(src("ChatPage.tsx")).not.toContain("answers there");
   });
 });

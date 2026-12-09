@@ -7,7 +7,9 @@ import {
 import { glideIn, useLingering, type Pose } from "../ui/motion";
 import { useLensState } from "../hooks/useLensState";
 import { useScopedAccent } from "../themes/useScopedAccent";
-import { browserAccentLook, SCHEME_TOKENS } from "./accentLook";
+import { browserAccentLook } from "./accentLook";
+import { browserPalette } from "./palette";
+import { themeAccentInput } from "../themes/accentTokens";
 import { shelfAdd } from "../shelf/contract";
 import { isPageMenuEvent, runPageMenu } from "./pageMenu";
 import { applyDither } from "../style/dither";
@@ -33,9 +35,10 @@ import { BrowserSetup, type SetupSeed } from "./BrowserSetup";
 import { cssVars, geometry, validStyle } from "./tabModes";
 import { addressInPane, frameBox, frameVars, layoutOf, paneWidth } from "./layout";
 import { newTabOf } from "./newTabPrefs";
-import { lookClasses, lookOf, lookVars } from "./look";
+import { lookClasses, lookOf } from "./look";
 import { youOf } from "./you";
 import { GRACE_MS, LAUNCH_W, launcherAt, launcherItems, LENS_LAUNCH_APPS, nearLauncher, NewLauncher, type LaunchItem } from "./NewLauncher";
+import { GOOGLE_RECENT, googlePrefs, googleRecents, googleTiles, RECENT_QUERIES, type GoogleFile } from "./googleApps";
 import { coreApp, iconUrl as coreIconUrl } from "../coreapps/registry";
 import { PaneGrip } from "../ui/PaneGrip";
 import { askFor, InsecureBar, lateFor, PermissionBar, PermissionTimedOut, SiteStrip } from "./SitePermissions";
@@ -62,7 +65,7 @@ import { addFiles, loadFiles, removeFile, saveFiles, type ChatFile } from "./cha
 import { EMPTY_LENS_TABS, STORE_TAB, closeLensTab, focus as focusLensTab, frontOf, inSpace, leave as leaveLensTab, lensKey, lensTabTitle, loadLensTabs, openLensTab, prune as pruneLensTabs, retarget, saveLensTabs, type LensTabsState } from "./lensTabModel";
 import { LensPaneTabs, LensStripTabs, LensTabMark } from "./LensTabs";
 import { ChatPage, useBrain } from "./ChatPage";
-import { answersIn } from "./brain";
+import { chatEngine, type PlanStatus } from "./brain";
 import { mentionsPage } from "./ask/converse";
 import "./Browser.css";
 import "./frameLook.css";
@@ -124,6 +127,8 @@ export interface BrowserInitial {
   chatProjects?: ChatProject[];
   chatFiles?: ChatFile[];
   chatIntro?: boolean;
+  /** Parity: Claude Code's state for Claude on your plan (Lens chat's setup). */
+  chatPlan?: PlanStatus | null;
   /** Parity only: draws a stand-in page where the real tab webview would sit. */
   mockPage?: React.ReactNode;
   now?: number;
@@ -140,6 +145,8 @@ export interface BrowserInitial {
   signins?: string[];
   /** Parity: toolbar state (back/forward, loading, a load error) the live app reads from the page. */
   nav?: Partial<NavState>;
+  /** Parity: Appearance opens with More options showing (true) or folded (false). */
+  lookMore?: boolean;
   /** Parity: the new tab's Customise sheet starts open. */
   lookOpen?: boolean;
   /** Parity: show the new-tab page. */
@@ -553,9 +560,10 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     return () => window.clearInterval(id);
   }, [live, anyTimer]);
   const ra = useReadAloud(initial?.readAloud, initial?.voices);
-  // Where chat answers live: in Lens, or in the Claude app / Claude Code (brain.ts answersIn).
-  const { status: aiSt } = useBrain(ai, initial ? initial.aiStatus ?? null : undefined);
-  const chatAway = answersIn(aiSt, ai.engine);
+  // Which AI the chat asks with: the browser's pick, or Lens Magic's (on your Claude plan, through
+  // Claude Code, so answers always come back to the chat; brain.ts chatEngine).
+  const { status: aiSt } = useBrain(ai, initial ? initial.aiStatus ?? null : undefined, false);
+  const askEngine = chatEngine(aiSt, ai.engine);
   /** Read aloud: the reader view when it's open, else the page (from the selection, if any). */
   const startReading = async (tabId?: string) => {
     if (!ra.available) return flash("Read aloud isn't available on this PC");
@@ -999,6 +1007,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // `hover`: opened by resting the pointer, so it folds away again when the pointer wanders off.
   // `anchor`: the + it came from. It folds away (never a snap) and, over the page, a still of the
   // page stands in, so nothing behind it goes dark (2026-12-07, Campton).
+  // Recent Google files for the + list, read from Lens's history each time the list opens (googleApps.ts).
+  const [googleFiles, setGoogleFiles] = useState<GoogleFile[]>([]);
   const [launcher, setLauncher] = useState<{ x: number; y: number; maxH: number; from: "left" | "right"; hover: boolean; anchor: { left: number; right: number; top: number; bottom: number } } | null>(null);
   const launchP = useLingering(launcher, { animateEnter: false, exit: { scaleY: 0.96, opacity: 0 } });
   const [launchStill, setLaunchStill] = useState<string | null>(null);
@@ -1870,16 +1880,26 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   if (!view || !s) return <div className="lb-root lb-loading" />;
   const closeLauncher = () => setLauncher(null);
   const lensLaunch = LENS_LAUNCH_APPS.map((id) => coreApp(id)).filter((a): a is NonNullable<typeof a> => !!a).map((a) => ({ id: a.id, short: a.short, blurb: a.blurb, icon: coreIconUrl(a) }));
-  const launchList = launcherItems({ ai: aiOn, hasTab: !!tab, store: true, split: !!(tab && splitOf(s, tab.id)), lens: lensLaunch });
+  const gPrefs = googlePrefs(s.settings.googleApps);
+  const launchList = launcherItems({ ai: aiOn, hasTab: !!tab, store: true, split: !!(tab && splitOf(s, tab.id)), lens: lensLaunch, google: googleTiles(gPrefs), googleFiles });
   const openLauncher = (el: HTMLElement, hover = false) => {
     if (launcher) return;
+    if (gPrefs.on && gPrefs.recent) {
+      if (!live) setGoogleFiles(googleRecents(initial?.history ?? [], gPrefs));
+      else void Promise.all(RECENT_QUERIES.map((q) => historySearch(q, 40)))
+        .then((lists) => setGoogleFiles(googleRecents(lists.flat(), gPrefs)))
+        .catch(quiet);
+    }
     const r = el.getBoundingClientRect();
     // About 37 px a row, 9 px a group line, 20 for each heading, 72 a row of four Lens app tiles,
     // 14 of padding.
     const tiles = launchList.filter((i) => i.group === 1).length;
-    const rows = launchList.length - tiles;
+    const gTiles = launchList.filter((i) => i.id === "google").length;
+    // Recent Google files arrive a moment after the list opens: keep room for them (a heading and GOOGLE_RECENT rows).
+    const gRoom = gTiles && gPrefs.recent ? 20 + Math.max(0, GOOGLE_RECENT - launchList.filter((i) => i.id === "gfile").length) * 37 : 0;
+    const rows = launchList.length - tiles - gTiles - launchList.filter((i) => i.id === "gedit").length;
     const groups = new Set(launchList.map((i) => i.group)).size;
-    const h = rows * 37 + (groups - 1) * 9 + (tiles ? 30 + Math.ceil(tiles / 4) * 72 : 0) + 24;
+    const h = rows * 37 + (groups - 1) * 9 + (tiles ? 30 + Math.ceil(tiles / 4) * 72 : 0) + (gTiles ? 34 + Math.ceil(gTiles / 4) * 72 + gRoom : 0) + 24;
     const at = launcherAt(r, window.innerWidth, window.innerHeight, LAUNCH_W, Math.min(h, window.innerHeight - 16));
     const next = { ...at, hover, anchor: { left: r.left, right: r.right, top: r.top, bottom: r.bottom } };
     const page = pageRef.current?.getBoundingClientRect();
@@ -1925,6 +1945,11 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         setPanel(null); setSettingsAt(null); setStore(null); setStartOpen(false);
         return openAppTab(it.coreId);
       case "store": setPanel(null); setSettingsAt(null); setStartOpen(false); openAppTab(STORE_TAB); setStore("overview"); return;
+      // Google apps and recent Google files open as ordinary tabs; Google asks you to sign in if you aren't.
+      case "google":
+      case "gfile":
+        return void (it.url ? go(it.url, true) : undefined);
+      case "gedit": return openSettings("you");
     }
   };
 
@@ -1972,9 +1997,12 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const geo = geometry(horizontal ? "horizontal" : "vertical", tabStyle, appearance.density, tabRow, appearance.tabRowAbove === true);
   // The address, keys and window buttons at the top of the left pane (no top row while it's open).
   const inPane = addressInPane(appearance, { sideOpen, horizontal, stack: sidePrefs.mode === "stack" });
-  const schemeVars = appearance.scheme === "auto" ? {} : SCHEME_TOKENS[appearance.scheme];
+  // Every colour the browser paints itself with, from one place (palette.ts): its own light or
+  // dark, the theme's frame, your colours. Null tone: it wears Lens's theme as it is.
+  const lensLook = themeAccentInput();
+  const colours = browserPalette(appearance, { surface: lensLook?.surface, card: lensLook?.card });
   const rootStyle = {
-    ...schemeVars,
+    ...colours.vars,
     ...(appearance.accent ? { "--lens-accent": appearance.accent } : {}),
     // The browser's own accent and scheme feed the accent tokens; never the raw --lens-accent.
     ...accentVars,
@@ -1982,7 +2010,6 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     "--lb-side": `${sidePrefs.mode === "stack" ? 56 : paneWidth(liveSide ?? sidePrefs.width, inPane)}px`,
     ...cssVars(geo),
     ...frameVars(lay),
-    ...lookVars(look),
   } as React.CSSProperties;
   // The window frame: Lens's traffic lights at the start of whichever row owns the top-left corner.
   const host = buttonsHost({ frame: frameOf(appearance), sideOpen, horizontal, sideMode: sidePrefs.mode, side: sidePrefs.side, firstRow: geo.rows[0], paneTop: inPane });
@@ -2321,9 +2348,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               }}
               attach={id === chatView ? attachReq : null}
               onAttached={(files) => setChatFiles((list) => addFiles(list, files))}
-              engine={ai.engine}
-              answersIn={chatAway}
-              localChat={!!aiSt?.providers.some((x) => x.kind === "local" && x.available)}
+              engine={askEngine}
               onReadAloud={(text) => (ra.available ? ra.start(textSource(text, navigator.language, "Lens")) : flash("Read aloud isn't available on this PC"))}
               tabs={s ? s.tabs.filter((x) => x.spaceId === s.activeSpace && !x.archivedMs) : []}
               folders={s ? s.folders.filter((f) => f.spaceId === s.activeSpace) : []}
@@ -2344,9 +2369,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     <div
       ref={rootRef}
       data-guide-id="browser"
-      className={`lb-root${sideOpen && !horizontal ? "" : " no-side"} lb-${appearance.density}${appearance.scheme === "auto" ? "" : ` lb-scheme-${appearance.scheme}`}${sidePrefs.side === "right" ? " lb-side-right" : ""}${sidePrefs.mode === "stack" ? " lb-side-stack" : ""}${appearance.tabTint ? " lb-tint" : ""}${frame ? " lb-framed" : ""}${lookClasses(look)}${inPane ? " lb-pane-top" : ""}`}
+      className={`lb-root${sideOpen && !horizontal ? "" : " no-side"} lb-${appearance.density}${colours.tone ? ` lb-scheme-${colours.tone}` : ""}${appearance.accent ? " lb-own-accent" : ""}${sidePrefs.side === "right" ? " lb-side-right" : ""}${sidePrefs.mode === "stack" ? " lb-side-stack" : ""}${appearance.tabTint ? " lb-tint" : ""}${frame ? " lb-framed" : ""}${lookClasses(look)}${inPane ? " lb-pane-top" : ""}`}
       style={rootStyle}
-      data-lb-scheme={appearance.scheme}
+      data-lb-scheme={colours.tone ?? "auto"}
       onContextMenu={openMenu}
     >
       <HoverTips root={rootRef} />
@@ -2584,7 +2609,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
                 onSwitchSpace={(id) => void apply(spaceSwitch(id))}
                 onNewSpace={() => void apply(spaceAdd(`Space ${s.spaces.length + 1}`))}
                 onRenameSpace={(id, name, color) => void apply(spaceSet(id, name, color))}
-                look={<CustomisePanel value={appearance} onChange={(a) => saveSettings({ appearance: a })} />}
+                look={<CustomisePanel value={appearance} onChange={(a) => saveSettings({ appearance: a })} moreOpen={initial?.lookMore} />}
                 importer={<ImportPanel seed={initial?.importSeed} searchUrl={s.settings.searchUrl} onChanged={() => live && void browserState().then(setView).catch(quiet)} />}
                 ai={<AiPanel value={ai} onChange={(v) => saveSettings({ ai: v })} status={initial ? initial.aiStatus ?? null : undefined} />}
                 about={initial?.about}
@@ -2619,6 +2644,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               projects={projects}
               files={chatFiles}
               intro={initial ? !!initial.chatIntro : undefined}
+              plan={initial ? initial.chatPlan ?? null : undefined}
               onNewProject={(name, chat) => {
                 const pid = newProjectId();
                 setProjects((list) => addProject(list, name, pid));

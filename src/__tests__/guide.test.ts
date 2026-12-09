@@ -32,7 +32,7 @@ describe("index", () => {
 
   test("TS module carries the same data", () => {
     const ts = readFileSync(join(ROOT, "src/guide/indexData.ts"), "utf8");
-    expect(ts).toContain(JSON.stringify(fresh));
+    expect(ts).toContain(JSON.stringify(JSON.stringify(fresh)));
   });
 
   test("ids are unique and every entry has a title, path and source", () => {

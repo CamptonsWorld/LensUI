@@ -1,4 +1,4 @@
-// Screenshots every page of the camera gestures and voice setups (docs/SETUP.md, "Feature setups")
+// Screenshots every page of the camera gestures, voice and Feeds & Messages setups (docs/SETUP.md, "Feature setups")
 // in a dark and a light theme, and fails on page errors. Run after `node tools/parity/build.mjs`.
 // Output: tools/parity/featuresetup/shots (or $FEATURE_SHOTS).
 import { createServer } from "node:http";
@@ -14,8 +14,25 @@ const { chromium } = await import(process.env.ROBUST_PLAYWRIGHT || "playwright")
 
 const PRESETS = (process.env.PARITY_PRESETS || "obsidian,alabaster-daylight").split(",");
 const FLOWS = {
-  gestures: ["welcome", "camera", "wake", "swipes", "pinch", "holds", "choices", "done"],
+  gestures: ["welcome", "camera", "sit", "wake", "swipes", "pinch", "holds", "choices", "done"],
+  calibrate: ["sit", "done"],
   voice: ["welcome", "engine", "mic", "start", "try", "say", "done"],
+  social: ["welcome", "channels", "feed", "inbox", "calm", "done"],
+};
+// What a person would do on a page before moving on, so later pages have something to show.
+const tick = (pg, names) => names.reduce((p, n) => p.then(() => pg.getByRole("checkbox", { name: new RegExp(`^${n}:`) }).first().click()), Promise.resolve());
+const ACTIONS = {
+  social: {
+    channels: (pg) => tick(pg, ["Sites and blogs", "Bluesky", "Mastodon", "Threads", "X", "Instagram", "WhatsApp", "Discord", "Beeper", "Matrix"]),
+    feed: async (pg) => {
+      await pg.getByLabel("Site or feed address").fill("thequietdesk.example");
+      await pg.getByRole("button", { name: "Add" }).click();
+      await pg.getByLabel("Handle, like you.bsky.social").fill("quietfern.bsky.social");
+      await pg.getByLabel("App password").fill("abcd-efgh-ijkl-mnop");
+      await pg.getByRole("button", { name: "Connect" }).click();
+      await pg.waitForTimeout(300);
+    },
+  },
 };
 const T = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml" };
 const srv = createServer(async (q, r) => {
@@ -42,6 +59,8 @@ for (const preset of PRESETS) {
     for (let i = 0; i < expected.length; i++) {
       seen.push(await pg.locator(".wiz").getAttribute("data-setup-page").catch(() => null));
       await pg.waitForTimeout(700);
+      await ACTIONS[flow]?.[expected[i]]?.(pg);
+      await pg.waitForTimeout(250);
       await pg.screenshot({ path: join(shots, `${preset}-${flow}-${i + 1}-${expected[i]}.png`) });
       if (i < expected.length - 1) await pg.locator("[data-wiz-next]").click();
     }

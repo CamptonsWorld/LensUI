@@ -31,6 +31,13 @@ const extra: Record<string, (a: any) => any> = {
     (globalThis as any).__lensBrowserView = next;
     return next;
   },
+  // Switching tabs: the tab becomes the open one, so the pane's tiles and rows can show it.
+  browser_tab_activate: (a) => {
+    const v = (globalThis as any).__lensBrowserView;
+    const next = { ...v, state: { ...v.state, activeTab: a.id, tabs: v.state.tabs.map((x: any) => (x.id === a.id ? { ...x, life: "live" } : x)) } };
+    (globalThis as any).__lensBrowserView = next;
+    return next;
+  },
   browser_zoom: (a) => a.zoom,
   browser_archived: () => [],
   browser_import_items: () => (globalThis as any).__lensImportItems ?? { bookmarks: [], tabs: [], truncated: false, defaults: {} },
@@ -120,7 +127,8 @@ if (chatMode.get("ask") === "chat") {
   });
   extra.ai_ask = (a) => {
     const req = a?.req ?? {};
-    const app = viaApp && req.provider !== "local";
+    // Claude on your plan (claude_via "plan", through Claude Code) answers right here, like a key.
+    const app = viaApp && req.provider !== "local" && req.claude_via !== "plan";
     if (app && !req.handoff) throw "Lens Magic answers in the Claude app, and this needs an answer inside Lens. Pick a local model or add a Claude API key in Settings › Lens Magic.";
     const id = `chat-${++n}`;
     const prompt = String(req.prompt ?? "");
@@ -129,6 +137,8 @@ if (chatMode.get("ask") === "chat") {
       ? "Opened in Claude with your question typed. Check it and press Enter there; Claude answers on your Claude plan and uses Lens for anything on your desktop."
       : task
         ? JSON.stringify({ say: "Harbor & Vine has a table for two at 7:00 on Friday. I filled it in; booking waits for you.", label: "Filled in the booking", steps: [{ do: "select", ref: 7, value: "2", why: "Two people" }, { do: "type", ref: 9, text: "Fri 19:00", why: "Friday at 7" }, { do: "click", ref: 41, why: "Book the table" }], done: false })
+        : /wine with oysters/i.test(prompt)
+          ? "A crisp, bright white. **Muscadet** is the classic match: salty, light and lemony. Chablis or a dry Champagne work too."
         : /book a table/i.test(prompt)
           ? "Harbor & Vine has tables for two at 7:00 and 8:00 on Friday. The 7:00 one is by the window."
           : "Hey. What are you working on? I can answer questions, explain things, or help with the page you have open.";

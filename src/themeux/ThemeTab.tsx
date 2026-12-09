@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { ChevronDown, Check, RotateCcw, Pipette } from "lucide-react";
+import { ChevronDown, Check, LayoutGrid, RotateCcw, Pipette } from "lucide-react";
 import type { LensConfig, WindowsThemeInfo } from "../types/lens";
 import {
   CONTROL_STYLES,
@@ -37,6 +37,7 @@ import { ACCENT_CHROMA_MIN, ACCENT_STRENGTHS, chroma, normalizeAccentStrength, p
 import { textTokensFor, TEXT_TOKENS } from "../themes/contrastAudit";
 import { AccentStrengthPreview } from "./AccentStrengthPreview";
 import { DockFinishPicker } from "../dock/DockFinishPicker";
+import { openStudioOn } from "../studio/editor/bridge";
 import { DOCK_EDGES, DOCK_FINISHES } from "../dock/finishes";
 import { FILE_ICON_CHOICES, normalizeFileIcons } from "../icons/fileIcons";
 import { FONT_NAMES, FONT_STACKS } from "../themes/looks/look";
@@ -287,7 +288,7 @@ const LookFinishRow: React.FC<{ config: LensConfig; pack: NonNullable<ReturnType
   const useFinish = () => {
     const prev = config;
     updateConfig({ ...config, dock: { ...config.dock, ...(finish ? { finish } : {}), ...(edge ? { edge } : {}) } });
-    setStatus(`Dock finish set to ${finishName}.`);
+    setStatus(`Dock material set to ${finishName}.`);
     setUndo(() => () => updateConfig(prev));
   };
   const useDock = () => {
@@ -466,6 +467,9 @@ export const CurrentThemeHero: React.FC<{
               <RotateCcw size={12} /> Reset to {pack.label}
             </button>
           )}
+          <button type="button" data-weight="medium" className="lens-raised is-small" onClick={() => openStudioOn("looks")}>
+            <LayoutGrid size={13} aria-hidden /> Make your own in Lens Studio
+          </button>
         </div>
       </div>
 
@@ -809,9 +813,9 @@ export const ThemeTab: React.FC<Props> = ({ config, winTheme, updateConfig, onAp
       {/* ===== a. Current theme: always the first thing on the page ===== */}
       {!hideHero && <CurrentThemeHero config={config} winTheme={winTheme} updateConfig={updateConfig} onApplyPack={onApplyPack} />}
       {/* ===== Dock finish: what the Dock is made of, right under the theme (Campton, 2026-12-01) ===== */}
-      <section className="tux-block" aria-label="Dock finish" data-guide-id="appearance.dockFinish">
+      <section className="tux-block" aria-label="Dock material" data-guide-id="appearance.dockFinish">
         <div className="tux-block-head">
-          <div className="tux-h2">Dock finish</div>
+          <div className="tux-h2">Dock material</div>
           <button data-weight="medium" type="button" className="cc-btn-ghost tux-small-btn" onClick={() => onOpenTab("dock")}>
             More Dock options
           </button>

@@ -128,7 +128,7 @@ simply, just, easy, smart, intelligent, powerful, magical (as a claim), assistan
 | the Dock, the Top Bar, Settings, Quick settings, Search | taskbar replacement, control center (old name), settings-host |
 | pop-out (something that grows from a button) | flyout in user copy (fine in code), modal, dialog |
 | the approval card, "Needs your OK" (the card's own title) | permission prompt, consent dialog |
-| finish (the Dock's material), look, theme | skin, preset (in user copy) |
+| material (what the Dock is made of; `finish` in code and settings paths), look, theme | finish (reads as "done" next to setup's Finish button), skin, preset (in user copy) |
 | your PC, this PC | your device, the client, the machine |
 | Undo, Remove all Lens changes | Revert, Rollback |
 | Ask, ask Lens | Prompt, query, chat with the AI |
@@ -165,7 +165,7 @@ The look and motion have exact rules in DESIGN.md. These are the things Campton 
 **Calm and uncluttered**
 - **Less information up front.** The first screen shows what most people need; the rest is behind "More", Advanced, or a second step (P8). When in doubt, remove. Campton's words on past screens: "way too messy", "too cluttered", "overwhelming for new users".
 - **Type and space instead of boxes.** No card-inside-card, no outlined section per setting, no divider between every row (IDENTITY §3.2).
-- **No redundant choices.** If two options look the same to a person (two near-identical finishes, two Dock styles that do one job), merge them. Every option must look clearly different.
+- **No redundant choices.** If two options look the same to a person (two near-identical materials, two Dock styles that do one job), merge them. Every option must look clearly different.
 - **Badges, counters and motion only when something needs you** (P2).
 
 **Real, not mocked**
@@ -173,7 +173,7 @@ The look and motion have exact rules in DESIGN.md. These are the things Campton 
 - **Demos are the real app.** The site shows the real surfaces running on sample data, true to function, with no decorative overlays or hand-drawn windows (IDENTITY §4).
 
 **One shape, one material**
-- **Matching finishes everywhere.** A pop-out off the Dock or Top Bar wears the Dock's finish and is one shape with it, no seam (DESIGN.md §3.1, §3.9). Matte is the default finish across Lens.
+- **Matching materials everywhere.** A pop-out off the Dock or Top Bar wears the Dock's material and is one shape with it, no seam (DESIGN.md §3.1, §3.9). Matte is the default material across Lens.
 - **Monochrome chrome, colour earned.** Colour for app icons, the person's accent on what's on or selected, and the Lens orb (DESIGN.md §2.1, §4.1).
 - **The Lens hero orb is the one colour moment.** The rainbow nebula marks "Lens is here" (the orb, the Lens row in menus, the site hero). It billows, never spins. Use the real orb component, crisp at every size; never a gradient bubble or a sparkle emoji standing in for it (DESIGN.md §2.4).
 
@@ -274,7 +274,7 @@ Run it on every string you add or change (the `lens-voice` agent runs the same l
 - [ ] Is it as short as it can be? Headline ≤ 6 words, lede one sentence, button ≤ 3 words.
 - [ ] Sentence case, no exclamation marks, no em dashes, no banned or avoid-list words (§4)?
 - [ ] Does it claim only what is built and checked?
-- [ ] Does the screen pass §6: less up front, real icons, matching finish, the real orb, spring open and soft close, no hover ×, one main action?
+- [ ] Does the screen pass §6: less up front, real icons, matching material, the real orb, spring open and soft close, no hover ×, one main action?
 - [ ] `bun run lint:voice` passes.
 
 ---

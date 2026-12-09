@@ -38,6 +38,8 @@ const ROUTE_ICON: Record<ClaudeVia, React.ReactNode> = {
   app: <MonitorSmartphone size={16} strokeWidth={2.4} aria-hidden="true" />,
   code: <TerminalSquare size={16} strokeWidth={2.4} aria-hidden="true" />,
   key: <KeyRound size={16} strokeWidth={2.4} aria-hidden="true" />,
+  // Your Claude plan answering inside Lens (Lens chat's setup; not offered in this pop-out yet).
+  plan: <TerminalSquare size={16} strokeWidth={2.4} aria-hidden="true" />,
 };
 
 type Tab = "claude" | "other";

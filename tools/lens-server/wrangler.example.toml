@@ -1,0 +1,16 @@
+# Copy to wrangler.toml and fill in. Nothing here is live: see README.md, "Going live".
+name = "lens-server"
+main = "src/worker.mjs"
+compatibility_date = "2026-11-01"
+
+[vars]
+AUDIENCE = "https://community.lensdesktop.com"   # the address sign-in proofs are tied to
+ORIGINS = ""                                      # web origins allowed to call it; Lens needs none
+MAKERS = ""                                       # Lens IDs that are makers from day one, comma-separated
+
+[[d1_databases]]
+binding = "DB"
+database_name = "lens-server"
+database_id = "<from: wrangler d1 create lens-server>"
+
+# SECRET is a secret, never a var:  wrangler secret put SECRET

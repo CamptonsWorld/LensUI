@@ -90,7 +90,7 @@ describe("Lens Music window", () => {
     expect(html).toContain('<span class="lm-nav-label">Recent</span>');
     expect(html).toContain('<span class="lm-nav-label">Liked</span>');
     // Without Spotify's library there are no playlists to list.
-    expect(html).not.toContain(">Playlists<");
+    expect(html).not.toContain(">On Spotify<");
   });
 
   test("the rail reads Home, Liked, Recent; Lyrics is on the player bar; the orb opens settings", () => {

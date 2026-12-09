@@ -161,7 +161,7 @@ export interface DockEdgeInfo {
 }
 
 export const DOCK_EDGES: readonly DockEdgeInfo[] = [
-  { id: "none", label: "Finish default", description: "The edge the finish comes with." },
+  { id: "none", label: "Material default", description: "The edge the material comes with." },
   { id: "chamfer", label: "Chamfer", description: "A crisp bright top facet and a dark lower one." },
   { id: "pillow", label: "Pillow", description: "A soft rounded bevel, like a cushion." },
   { id: "trench", label: "Trench", description: "Concave: the icons sit in a recessed well." },

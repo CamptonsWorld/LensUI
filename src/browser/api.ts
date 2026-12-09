@@ -1,5 +1,6 @@
 // Typed wrappers for the Lens Browser commands (src-tauri/src/commands/browser.rs).
 import { invoke } from "@tauri-apps/api/core";
+import { DEFAULT_GOOGLE_PREFS, type GoogleAppsPrefs } from "./googleApps";
 import type { LayoutPrefs } from "./layout";
 import type { NewTabPrefs } from "./newTabPrefs";
 import type { LookPrefs } from "./look";
@@ -197,6 +198,8 @@ export interface BrowserSettings {
   permissionDefaults?: Partial<Record<PermissionKind, "ask" | "block">>;
   /** Settings › Languages: learning words while you browse, and translating pages. */
   learn?: LearnPrefs;
+  /** Settings › Profile › Google apps: Google tiles and recent Google files in the + list (googleApps.ts). Off by default. */
+  googleApps?: GoogleAppsPrefs;
 }
 
 export type TrackingLevel = "off" | "basic" | "balanced" | "strict";
@@ -259,6 +262,7 @@ export const PREF_DEFAULTS = {
   pinchZoom: true,
   swipeNav: true,
   learn: LEARN_DEFAULTS,
+  googleApps: DEFAULT_GOOGLE_PREFS,
 };
 
 /** A setting's value, or its default when the saved settings predate it. */

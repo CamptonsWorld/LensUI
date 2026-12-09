@@ -152,7 +152,7 @@ static CAMERA_TRY: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None
 /// The plan pusher thread is running.
 static PUSHING: AtomicBool = AtomicBool::new(false);
 
-/// Windows that host Practice: Settings › Lens Mobile and the gestures setup.
+/// Windows that host Practice: Settings › Hands-free and the gestures setup.
 pub(crate) const PRACTICE_HOSTS: [&str; 2] = ["settings", "featuresetup"];
 
 /// Practice is on (Settings' Practice or the gestures setup has the camera).

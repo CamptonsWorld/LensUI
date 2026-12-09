@@ -54,6 +54,11 @@ pub fn facts(call: &Call, site: Option<&str>) -> CallFacts {
         // Pet names on the shelf may have been written by another AI app.
         Call::PetList => CallFacts { action: "read", url: None, reads_untrusted: Some("pet names") },
         Call::PetCreate(_) => f("settings_write"),
+        Call::StudioOpen(_) => f("read"),
+        // The draft holds look values the user (or another app) set; the user's words aren't in it.
+        Call::StudioDraft => CallFacts { action: "read", url: None, reads_untrusted: Some("a Lens Studio draft") },
+        // Only a suggestion on a card: the user's own Apply is what writes.
+        Call::StudioPropose { .. } => f("settings_write"),
         // Words for the user in the pet chat; their replies are their own words, not untrusted content.
         Call::PetSay(_) | Call::PetListen(_) | Call::PetDo(_) => f("read"),
         Call::Browser(b) => match b {

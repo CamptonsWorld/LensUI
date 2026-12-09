@@ -1,5 +1,5 @@
 // Camera gestures: the one list the front end reads (docs/plans/gestures.md, "The gestures").
-// Settings › Lens Mobile › Camera gestures and the Top Bar chip both build from it. The low-risk
+// Settings › Hands-free › Camera gestures and the Top Bar chip both build from it. The low-risk
 // action list is checked again in Rust, so this file only decides what people see.
 import type { Calibration, Cue } from "./classify";
 

@@ -26,6 +26,7 @@ import {
   LEARN_DENSITY, LEARN_LANGS, LEARN_LEVELS, LEARN_LOOKS, TO_LANGS, TRANSLATE_ENGINES, TRANSLATE_LAYOUTS, TRANSLATE_MODES, learnSite,
 } from "./panes";
 import { languageName, learnCsv } from "../learn";
+import { GOOGLE_ACCOUNTS, GOOGLE_APPS, googlePrefs, toggleApp, turnOn, type GoogleAppsPrefs } from "../googleApps";
 import "./settings.css";
 
 export interface SettingsPageProps {
@@ -263,6 +264,7 @@ function ProfilePane(p: SettingsPageProps) {
         <Row label="Sync" sub="Off. Your tabs, history, sign-ins and saved passwords stay on this PC, in this space only." words="sync cloud account backup" />
         <Row label="Lens account" sub="There's nothing to sign in to. Lens Browser works fully without an account." words="sign in cloud login" />
       </Group>
+      <GoogleAppsGroup s={p.view.state.settings} save={p.save} />
       <Group title="Spaces">
         <Row label="Switch space" sub="Each space keeps its own tabs, sign-ins, cookies and saved passwords." words="profiles accounts switch" stack>
           <ul className="lbs-list" aria-label="Spaces">
@@ -293,6 +295,59 @@ function ProfilePane(p: SettingsPageProps) {
         </Row>
       </Group>
     </Pane>
+  );
+}
+
+// ---- Profile › Google apps ---------------------------------------------------------------------
+
+const ACCOUNT_NAMES = ["First", "Second", "Third", "Fourth", "Fifth"];
+
+/**
+ * Google apps in the + list (src/browser/googleApps.ts, docs/plans/google-apps.md). Off until you
+ * turn it on. One switch first; which apps and recent files once it's on; how tiles open and which
+ * Google account under More options (DESIGN §4.3).
+ */
+export function GoogleAppsGroup({ s, save, more }: { s: BrowserSettings; save(patch: Patch): void; more?: boolean }) {
+  const g = googlePrefs(s.googleApps);
+  const put = (next: GoogleAppsPrefs) => save({ googleApps: next });
+  return (
+    <Group title="Google apps">
+      <Row
+        label="Google apps in the + list"
+        sub={g.on
+          ? "On: Docs, Sheets, Slides and the others you pick sit in the list under +, and each opens in a tab with the Google account you're signed in to here."
+          : "Off. Turn on to open Google Docs, Sheets, Slides, Drive, Gmail and more as a tab from the list under +."}
+        words="google docs sheets slides drive gmail calendar meet forms keep photos workspace sign in account new tab list plus"
+      >
+        <Toggle label="Google apps in the + list" on={g.on} onChange={(on) => put(on ? turnOn(s.googleApps) : { ...g, on: false })} />
+      </Row>
+      {g.on ? (
+        <>
+          <Row label="Apps" sub="Shown in this order. Each opens in a new tab." words="google docs sheets slides drive gmail calendar meet forms keep photos" stack>
+            <div className="lbs-inline" role="group" aria-label="Google apps to show">
+              {GOOGLE_APPS.map((a) => (
+                <button key={a.id} type="button" data-weight="light" aria-pressed={g.apps.includes(a.id)} className={`lens-raised is-small${g.apps.includes(a.id) ? " is-on" : " is-quiet"}`} onClick={() => put(toggleApp(g, a.id))}>
+                  {g.apps.includes(a.id) ? <Check size={12} aria-hidden /> : null} {a.name}
+                </button>
+              ))}
+            </div>
+          </Row>
+          <Row label="Recent Google files" sub="Up to three Docs, Sheets, Slides, Forms or Drive files you opened lately in Lens Browser. Lens finds them in its own history on this PC and asks Google for nothing." words="google recent files history docs">
+            <Toggle label="Recent Google files" on={g.recent} onChange={(on) => put({ ...g, recent: on })} />
+          </Row>
+          <details className="lbs-more" open={more}>
+            <summary>More options</summary>
+            <Row label="A tile opens" sub={g.opens === "new" ? "A new blank file, email, event or call. Drive, Keep and Photos open as usual." : "The app's own list of your files, newest first."} words="google new blank file home">
+              <Seg label="A Google tile opens" value={g.opens} options={[{ id: "home", label: "Your files" }, { id: "new", label: "A new file" }]} onChange={(opens) => put({ ...g, opens })} />
+            </Row>
+            <Row label="Google account" sub="Signed in to more than one Google account here? Google counts them in the order you signed in." words="google account authuser second work school">
+              <Pick label="Google account" value={g.account} options={Array.from({ length: GOOGLE_ACCOUNTS }, (_, i): [number, string] => [i, i === 0 ? "First signed in (usual)" : `${ACCOUNT_NAMES[i]} signed in`])} onChange={(account) => put({ ...g, account })} />
+            </Row>
+            <Row label="What Lens sends" sub="Nothing. A tile is an ordinary link to Google. Google sees what it sees from any browser; Lens never signs in for you or reads your Google files." words="privacy google data" />
+          </details>
+        </>
+      ) : null}
+    </Group>
   );
 }
 

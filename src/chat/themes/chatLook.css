@@ -1,0 +1,534 @@
+/* Lens Chat looks. Two halves: (1) how a conversation wears a look's tokens (--chat-*, from
+   chatThemes.ts chatTokens), (2) the look page itself (.cl). Reference: docs/CHAT_THEMES.md. */
+
+/* ── 1. A conversation wearing a look ───────────────────────────────────────────────────── */
+.lc-convo.lc-look {
+  --lc-bubble-r: var(--chat-radius);
+}
+.lc-look[data-chat-look="own"] {
+  color-scheme: var(--chat-scheme);
+  --lc-theirs: var(--chat-theirs);
+  --lc-line: var(--chat-line);
+  --lens-bg-base: var(--chat-bg);
+  --lens-bg-surface: var(--chat-surface);
+  --lens-bg-elevated: var(--chat-surface);
+  --lens-surface-solid: var(--chat-surface);
+  --lens-bg-hover: color-mix(in srgb, var(--chat-text) 8%, transparent);
+  --lens-border: var(--chat-line);
+  --lens-fg: var(--chat-text);
+  --lens-fg-2: var(--chat-sub);
+  --lens-fg-3: var(--chat-sub);
+  --lens-accent-fill: var(--chat-mine);
+  --lens-on-accent-fill: var(--chat-mine-ink);
+  --lens-link: var(--chat-link);
+  background-color: var(--chat-bg);
+  color: var(--chat-text);
+}
+.lc-look .lc-log {
+  gap: calc(var(--chat-gap) / 4);
+  font-family: var(--chat-font);
+}
+.lc-look .lc-text {
+  font-size: var(--chat-size);
+  line-height: var(--chat-line-height);
+}
+.lc-look .lc-bubble {
+  padding: var(--chat-pad);
+  border-radius: var(--chat-radius);
+}
+.lc-look .lc-msg.last.theirs .lc-bubble {
+  border-bottom-left-radius: var(--chat-radius-tail);
+}
+.lc-look .lc-msg.last.mine .lc-bubble {
+  border-bottom-right-radius: var(--chat-radius-tail);
+}
+.lc-look[data-chat-look="own"] .lc-msg.theirs .lc-bubble {
+  background: var(--chat-theirs);
+  color: var(--chat-theirs-ink);
+  box-shadow: inset 0 0 0 1px var(--chat-theirs-edge);
+}
+.lc-look[data-chat-look="own"] .lc-msg.mine .lc-bubble {
+  background: var(--chat-mine);
+  color: var(--chat-mine-ink);
+  box-shadow: inset 0 0 0 1px var(--chat-mine-edge);
+}
+.lc-look[data-chat-look="own"] .lc-compose {
+  background: var(--chat-composer);
+  color: var(--chat-composer-ink);
+}
+.lc-look[data-bubbles="plain"] .lc-bubble {
+  min-width: 0;
+}
+.lc-look[data-avatars="none"] .lc-line-face {
+  display: none;
+}
+.lc-look[data-avatars="square"] .lc-line-face .lc-av-face {
+  border-radius: var(--chat-avatar-radius);
+}
+.lc-look[data-times="hover"] .lc-meta {
+  opacity: 0;
+  transition: opacity var(--lens-dur-fast) var(--lens-ease-out);
+}
+.lc-look[data-times="hover"] .lc-msg:hover .lc-meta,
+.lc-look[data-times="hover"] .lc-msg:focus-within .lc-meta {
+  opacity: 0.62;
+}
+.lc-look[data-times="side"] .lc-bubble {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+/* Backdrops: quiet patterns drawn from the look's own line colour, never an image over text. */
+.lc-look[data-backdrop="dots"] .lc-log,
+.cl-sample[data-backdrop="dots"] {
+  background-image: radial-gradient(var(--chat-line, var(--lc-line)) 1px, transparent 1.5px);
+  background-size: 16px 16px;
+}
+.lc-look[data-backdrop="lines"] .lc-log,
+.cl-sample[data-backdrop="lines"] {
+  background-image: repeating-linear-gradient(0deg, transparent 0 23px, var(--chat-line, var(--lc-line)) 23px 24px);
+}
+.lc-look[data-backdrop="grid"] .lc-log,
+.cl-sample[data-backdrop="grid"] {
+  background-image: linear-gradient(var(--chat-line, var(--lc-line)) 1px, transparent 1px), linear-gradient(90deg, var(--chat-line, var(--lc-line)) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+.lc-look[data-chat-look="own"][data-backdrop="wallpaper"] {
+  background-color: color-mix(in srgb, var(--chat-bg) var(--chat-dim), transparent);
+}
+
+/* ── 2. The look page ───────────────────────────────────────────────────────────────────── */
+.cl {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 6;
+  width: min(360px, 100%);
+  display: flex;
+  flex-direction: column;
+  background: var(--lens-surface-solid, var(--lens-bg-surface));
+  border-left: 1px solid var(--lens-border);
+  box-shadow: var(--lens-shadow-panel);
+  color: var(--lens-fg);
+  font-size: 13px;
+  animation: cl-in var(--lens-dur-open) var(--lens-ease-open) both;
+}
+@keyframes cl-in {
+  from { transform: translateX(16px); opacity: 0; }
+}
+.cl button { font: inherit; color: inherit; }
+.cl-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 48px;
+  padding: 0 8px 0 16px;
+  border-bottom: 1px solid var(--lens-border);
+  flex: none;
+  font-size: 15px;
+}
+.cl-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.cl-body > * {
+  flex: none;
+}
+.cl-label {
+  margin: 4px 0 8px;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--lens-fg-muted, var(--lens-fg-3));
+}
+.cl-sample {
+  display: flex;
+  flex-direction: column;
+  gap: var(--chat-gap);
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--lens-border);
+  background-color: var(--chat-bg);
+  font-family: var(--chat-font);
+  font-size: var(--chat-size);
+  line-height: var(--chat-line-height);
+  overflow: hidden;
+}
+.cl-sample[data-small] {
+  padding: 8px;
+  gap: 4px;
+  border-radius: 8px 8px 0 0;
+  border: 0;
+  height: 56px;
+}
+.cl-b {
+  max-width: 86%;
+  padding: var(--chat-pad);
+  border-radius: var(--chat-radius);
+}
+.cl-b.theirs {
+  align-self: flex-start;
+  background: var(--chat-theirs);
+  color: var(--chat-theirs-ink);
+  box-shadow: inset 0 0 0 1px var(--chat-theirs-edge);
+  border-bottom-left-radius: var(--chat-radius-tail);
+}
+.cl-b.mine {
+  align-self: flex-end;
+  background: var(--chat-mine);
+  color: var(--chat-mine-ink);
+  box-shadow: inset 0 0 0 1px var(--chat-mine-edge);
+  border-bottom-right-radius: var(--chat-radius-tail);
+}
+.cl-sample[data-small] .cl-b {
+  padding: 2px 8px;
+  font-size: 10px;
+  line-height: 14px;
+}
+.cl-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.cl-card {
+  display: grid;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid var(--lens-border);
+  background: transparent;
+  overflow: hidden;
+  cursor: pointer;
+  text-align: left;
+}
+.cl-card:hover {
+  border-color: var(--lens-border-strong);
+}
+.cl-card[aria-pressed="true"] {
+  border-color: var(--lens-accent-ui);
+  box-shadow: 0 0 0 1px var(--lens-accent-ui);
+}
+.cl-card-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cl-card[aria-pressed="true"] .cl-card-name {
+  font-weight: 600;
+}
+.cl-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+}
+.cl-row-title {
+  flex: 0 0 92px;
+  color: var(--lens-fg-secondary, var(--lens-fg-2));
+}
+.cl-seg {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  padding: 2px;
+  border-radius: 10px;
+  background: rgb(var(--lens-ink) / 0.06);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.18);
+}
+.cl-seg button {
+  flex: 1;
+  min-width: 0;
+  min-height: 28px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--lens-fg-secondary, var(--lens-fg-2));
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.cl-seg button[aria-pressed="true"] {
+  background: var(--lens-surface-solid, var(--lens-bg-surface));
+  color: var(--lens-fg);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25), inset 0 0 0 1px var(--lens-border);
+}
+.cl-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  flex: 1;
+}
+.cl-swatch {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--lens-border-strong);
+  cursor: pointer;
+}
+.cl-swatch-auto {
+  width: auto;
+  padding: 0 8px;
+  border-radius: 10px;
+  background: transparent;
+  font-size: 11px;
+}
+.cl-swatch[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--lens-surface-solid, var(--lens-bg-surface)), 0 0 0 4px var(--lens-accent-ui);
+}
+.cl-range {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--lens-fg);
+}
+.cl-num {
+  flex: 0 0 56px;
+  text-align: right;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--lens-fg-muted, var(--lens-fg-3));
+}
+.cl-color {
+  flex: 1;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--lens-border);
+  border-radius: 8px;
+  background: transparent;
+}
+.cl-follow,
+.cl-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  cursor: pointer;
+}
+.cl-check {
+  min-height: 28px;
+  align-items: center;
+}
+.cl-follow input,
+.cl-check input {
+  accent-color: var(--lens-accent-ui);
+  margin-top: 2px;
+}
+.cl-follow span {
+  display: grid;
+}
+.cl-follow i,
+.cl-hint {
+  margin: 0;
+  font-style: normal;
+  font-size: 12px;
+  color: var(--lens-fg-muted, var(--lens-fg-3));
+}
+.cl-quiet {
+  align-self: flex-start;
+  min-height: 28px;
+  padding: 0 8px;
+  margin-left: -8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--lens-fg-secondary, var(--lens-fg-2));
+  cursor: pointer;
+}
+.cl-quiet:hover {
+  background: rgb(var(--lens-ink) / 0.06);
+  color: var(--lens-fg);
+}
+.cl-save {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.cl-save .lens-pill-input {
+  flex: 1;
+  min-width: 0;
+}
+.cl-paste {
+  display: grid;
+  gap: 8px;
+  justify-items: end;
+}
+.cl-paste textarea {
+  width: 100%;
+  min-height: 72px;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid var(--lens-border);
+  background: rgb(var(--lens-ink) / 0.04);
+  color: var(--lens-fg);
+  font: 12px/16px var(--lens-font-mono, ui-monospace, Consolas, monospace);
+  resize: vertical;
+}
+.cl :focus-visible {
+  outline: 2px solid var(--lens-focus-ring);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cl { animation: none; }
+  .lc-look[data-times="hover"] .lc-meta { transition: none; }
+}
+/* No bubbles: the send key and the times still need something to sit on. */
+.lc-look[data-chat-look="own"][data-bubbles="plain"] .lc-send {
+  background: var(--chat-mine-ink);
+  color: var(--chat-bg);
+}
+.lc-look[data-bubbles="plain"] .lc-msg.theirs .lc-meta {
+  justify-content: flex-start;
+}
+
+/* ── More of the look (every option in LOOK_CONTROLS has its rule here or a token above) ── */
+.lc-look .lc-msg {
+  max-width: var(--chat-max);
+}
+.lc-look .lc-text {
+  font-weight: var(--chat-weight);
+}
+.lc-look .lc-bubble {
+  box-shadow: var(--chat-shadow);
+}
+.lc-look[data-chat-look="own"] .lc-msg.mine .lc-bubble {
+  background-image: var(--chat-mine-image);
+  box-shadow: inset 0 0 0 1px var(--chat-mine-edge), var(--chat-shadow);
+}
+.lc-look[data-chat-look="own"] .lc-msg.theirs .lc-bubble {
+  box-shadow: inset 0 0 0 1px var(--chat-theirs-edge), var(--chat-shadow);
+}
+.lc-look[data-align="left"] .lc-line.mine {
+  justify-content: flex-start;
+}
+.lc-look[data-align="left"] .lc-msg.mine {
+  align-items: flex-start;
+}
+.lc-look[data-align="left"] .lc-msg.last.mine .lc-bubble {
+  border-bottom-right-radius: var(--chat-radius);
+  border-bottom-left-radius: var(--chat-radius-tail);
+}
+.lc-look[data-emoji="large"] .lc-text[data-emoji-only] {
+  font-size: calc(var(--chat-size) * 2.6);
+  line-height: 1.15;
+}
+.lc-look[data-names="off"] .lc-sender {
+  display: none;
+}
+.lc-look[data-receipts="none"] .lc-meta svg {
+  display: none;
+}
+.lc-look[data-days="none"] .lc-day {
+  display: none;
+}
+.lc-look[data-days="line"] .lc-day {
+  align-items: center;
+  gap: 12px;
+}
+.lc-look[data-days="line"] .lc-day::before,
+.lc-look[data-days="line"] .lc-day::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--lc-line);
+}
+.lc-look[data-days="line"] .lc-day span {
+  border: 0;
+  background: transparent;
+}
+.lc-look[data-motion="off"] .lc-msg,
+.lc-look[data-motion="off"] .lc-sticker-msg {
+  animation: none;
+}
+.lc-look[data-composer="pill"] .lc-compose {
+  border-radius: 24px;
+  padding: 4px 8px 4px 12px;
+}
+.lc-look[data-composer="pill"] .lc-input {
+  border-bottom: 0 !important;
+  margin-bottom: 0;
+}
+.lc-look[data-composer="line"] .lc-compose {
+  margin: 0;
+  border-radius: 0;
+  border-width: 1px 0 0;
+}
+.lc-look[data-header="minimal"] .lc-head {
+  background: transparent;
+  border-bottom-color: transparent;
+}
+.lc-look[data-backdrop="diagonal"] .lc-log,
+.cl-sample[data-backdrop="diagonal"] {
+  background-image: repeating-linear-gradient(135deg, transparent 0 15px, var(--chat-line, var(--lc-line)) 15px 16px);
+}
+.lc-look[data-backdrop="checks"] .lc-log,
+.cl-sample[data-backdrop="checks"] {
+  background-image: conic-gradient(var(--chat-line, var(--lc-line)) 25%, transparent 0 50%, var(--chat-line, var(--lc-line)) 0 75%, transparent 0);
+  background-size: 32px 32px;
+}
+.lc-look[data-backdrop="waves"] .lc-log,
+.cl-sample[data-backdrop="waves"] {
+  background-image: radial-gradient(circle at 50% 0, transparent 11px, var(--chat-line, var(--lc-line)) 11px 12px, transparent 12px);
+  background-size: 24px 14px;
+}
+.lc-look[data-chat-look="own"][data-backdrop="gradient"] .lc-log,
+.cl-sample[data-backdrop="gradient"] {
+  background-image: linear-gradient(180deg, var(--chat-bg), var(--chat-bg2));
+}
+.cl-b {
+  font-weight: var(--chat-weight);
+}
+.cl-b.mine {
+  background-image: var(--chat-mine-image);
+}
+.cl-sample[data-align="left"] .cl-b.mine {
+  align-self: flex-start;
+}
+.cl-row[data-wrap] {
+  flex-wrap: wrap;
+}
+.cl-row[data-wrap] .cl-row-title {
+  flex-basis: 100%;
+}
+.cl-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  flex: 1;
+}
+.cl-chips button {
+  min-height: 28px;
+  padding: 0 12px;
+  border-radius: 14px;
+  border: 1px solid var(--lens-border);
+  background: transparent;
+  color: var(--lens-fg-secondary, var(--lens-fg-2));
+  font-size: 12px;
+  cursor: pointer;
+}
+.cl-chips button[aria-pressed="true"] {
+  border-color: var(--lens-accent-ui);
+  color: var(--lens-fg);
+  font-weight: 600;
+}
+.cl-emoji button {
+  padding: 0 8px;
+  font-size: 16px;
+}
+.cl-row > .cl-swatch-auto {
+  height: 28px;
+}

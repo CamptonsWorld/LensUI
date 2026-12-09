@@ -44,6 +44,8 @@ export function AskComposer(p: {
   onAttached?(files: { name: string; text: string }[]): void;
   /** A file picked from the Files list to go with the next ask (`seq` changes each pick). */
   attach?: { seq: number; name: string; text: string } | null;
+  /** Words put in the chat box from a message's options (Edit, Ask about this); `seq` changes each time. */
+  fill?: { seq: number; text: string } | null;
   /** Lens's chat box (the chat tab): chips, words and keys in one panel. */
   boxed?: boolean;
   /** Drawn with the keys, before Send (the chat tab's "This task can"). */
@@ -93,6 +95,19 @@ export function AskComposer(p: {
     focus();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.attach]);
+
+  const lastFill = useRef(0);
+  useEffect(() => {
+    const f = p.fill;
+    if (!f || f.seq === lastFill.current) return;
+    lastFill.current = f.seq;
+    setInput(f.text);
+    setPicker(null);
+    focus();
+    // The caret goes to the end, ready to keep typing.
+    window.setTimeout(() => inputRef.current?.setSelectionRange(f.text.length, f.text.length), 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.fill]);
 
   const active = p.activeTab && /^https?:/i.test(p.activeTab.url) ? p.activeTab : null;
   const pageOn = page && !!active && !refs.some((r) => r.kind === "tab" && r.id === active.id);

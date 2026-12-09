@@ -153,6 +153,7 @@ src/coreapps/apps/Calculator.tsx
 src/coreapps/apps/Clipboard.tsx
 src/coreapps/apps/Color.tsx
 src/coreapps/apps/Feeds.tsx
+src/coreapps/apps/Forum.tsx
 src/coreapps/apps/Messages.tsx
 src/coreapps/apps/Monitor.tsx
 src/coreapps/apps/Network.tsx
@@ -207,3 +208,5 @@ src/browser/LensTabs.tsx
 src/browser/SiteStudio.tsx
 src/music/LibraryViews.tsx
 src/music/ResizeEdges.tsx
+src/music/PlaylistViews.tsx
+src/music/SearchBox.tsx

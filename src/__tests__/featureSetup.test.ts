@@ -80,7 +80,8 @@ describe("camera gestures setup", () => {
   });
 
   test("turning gestures on the first time opens the setup, not the camera", () => {
-    const page = read("src/settings/pages/MobilePage.tsx");
+    // Camera gestures moved from Lens Mobile to Hands-free on 2026-12-08.
+    const page = read("src/settings/pages/HandsFreePage.tsx");
     expect(page).toContain('if (on && !g.setupDone) openFeatureSetup("gestures")');
     expect(page).not.toContain("onChange={(v) => setGestures({ enabled: v })}");
   });
@@ -94,6 +95,13 @@ describe("voice setup", () => {
   test("Finish writes the choices; Skip puts back exactly what was there", () => {
     expect(voiceDraft({ activation: "wake", mic_id: "m1" })).toEqual({ start: "both", micId: "m1" });
     expect(voicePatch({ start: "ptt", micId: "" })).toEqual({ enabled: true, activation: "ptt", mic_id: "" });
+    // No speech engine: Finish saves the choices but leaves voice off, so it never looks ready when it isn't.
+    expect(voicePatch({ start: "ptt", micId: "" }, false)).toEqual({ enabled: false, activation: "ptt", mic_id: "" });
+    const flow = read("src/setup/feature/VoiceFlow.tsx");
+    expect(flow).toContain("voicePatch(draft, engineSet)");
+    // The mic test is asked again while its page is open, and a picked mic is saved so the bar shows it.
+    expect(flow).toContain("window.setInterval(() => void voiceTestMic(true)");
+    expect(flow).toContain("onChange={(e) => pickMic(e.target.value)}");
     expect(voiceRestore({ enabled: false, activation: "wake", mic_id: "x" })).toEqual({ enabled: false, activation: "wake", mic_id: "x" });
   });
 

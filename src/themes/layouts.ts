@@ -47,7 +47,7 @@ export const DESKTOP_LAYOUTS: readonly DesktopLayout[] = [
     description: "The Lens default: a Top Bar with the clock and quick settings, a floating Dock at the bottom and window buttons on the right.",
     family: "Lens",
     topBar: true,
-    dock: { style: "floating", position: "bottom", alignment: "center", systemArea: "auto", magnification: "off", indicator: "line", showLabels: false, autoHide: "never" },
+    dock: { style: "floating", position: "bottom", alignment: "center", systemArea: "auto", magnification: "off", indicator: "line", showLabels: false, autoHide: "smart" },
     buttons: { position: "top-right", order: "yellow-green-red" },
   },
   {

@@ -182,9 +182,10 @@ export function voiceDraft(cfg: Pick<VoiceConfig, "activation" | "mic_id"> | nul
   return { start: cfg?.activation === "both" || cfg?.activation === "wake" ? "both" : "ptt", micId: cfg?.mic_id ?? "" };
 }
 
-/** What Finish (and the Try it page, for as long as it's open) writes: voice on, with the choices. */
-export function voicePatch(d: VoiceDraft): Partial<VoiceConfig> {
-  return { enabled: true, activation: d.start, mic_id: d.micId };
+/** What Finish (and the Try it page, for as long as it's open) writes: voice on, with the choices.
+ *  With no speech engine, voice stays off: on, it would only look ready. */
+export function voicePatch(d: VoiceDraft, engineReady = true): Partial<VoiceConfig> {
+  return { enabled: engineReady, activation: d.start, mic_id: d.micId };
 }
 
 /** Skip setup after Try it turned voice on: put back exactly what was there. */
@@ -192,9 +193,9 @@ export function voiceRestore(before: Pick<VoiceConfig, "enabled" | "activation" 
   return { enabled: before.enabled, activation: before.activation, mic_id: before.mic_id };
 }
 
-export function voiceSummary(d: VoiceDraft, keys: string, wake: string, micName: string, on = true): string[] {
+export function voiceSummary(d: VoiceDraft, keys: string, wake: string, micName: string, engineReady = true): string[] {
   return [
-    on ? "Voice: on" : "Voice: off",
+    engineReady ? "Voice: on" : "Voice: off until the speech engine is on this PC",
     d.start === "ptt" ? `Start a command: Hold ${keys}` : `Start a command: Hold ${keys} or say “${wake || "Hey Lens"}”`,
     `Microphone: ${micName || "Windows default"}`,
   ];

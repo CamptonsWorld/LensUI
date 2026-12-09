@@ -1,4 +1,4 @@
-// Line-drawn hands for each camera gesture (Settings › Lens Mobile and the gestures setup).
+// Line-drawn hands for each camera gesture (Settings › Hands-free and the gestures setup).
 import React from "react";
 import { Grab, Hand, Pointer } from "lucide-react";
 import type { GestureId } from "./catalog";

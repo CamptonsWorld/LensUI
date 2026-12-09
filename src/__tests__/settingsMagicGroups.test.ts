@@ -21,7 +21,8 @@ describe("Lens Magic settings groups", () => {
   test("every registry section is still on the page, in the registry's order", () => {
     const onPage = [...page.matchAll(/<Section id="(\w+)"/g)].map((m) => m[1]);
     const registry = PAGES.find((p) => p.id === "ai")!.sections.map((s) => s.id);
-    expect(registry.length).toBe(20);
+    // Voice moved to Settings › Hands-free (19 sections here now).
+    expect(registry.length).toBe(19);
     // "claude" (Connect Claude) is reached from the engine section and has no row of its own in search.
     expect(onPage.filter((id) => id !== "claude")).toEqual(registry);
   });

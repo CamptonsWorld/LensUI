@@ -283,6 +283,24 @@
 .lb-launch-win { flex: none; color: var(--lens-fg-muted); }
 .lb-launch-rule { height: 1px; margin: 4px 8px; background: var(--lens-border); }
 .lb-launch-sub { margin: 4px 10px 2px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--lens-fg-muted); }
+/* Google apps (googleApps.ts): the heading carries the way to change them; site icons sit on the same matte tile. */
+.lb-launch-subrow { display: flex; align-items: center; justify-content: space-between; padding-right: 4px; }
+.lb-launch-edit { all: unset; display: grid; place-items: center; width: 24px; height: 22px; border-radius: 6px; color: var(--lens-fg-muted); cursor: default; }
+.lb-launch-edit:hover, .lb-launch-edit:focus-visible { background: var(--lens-bg-hover); color: var(--lens-fg); }
+.lb-launch-edit:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring, var(--lens-accent-ui)); outline-offset: -2px; }
+.lb-launch-tile-icon.is-tinted { color: var(--lb-g); background: color-mix(in srgb, var(--lb-g) 16%, var(--lens-bg-raised, transparent)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--lb-g) 38%, transparent); }
+.lb-launch-gglyph { display: grid; place-items: center; transform: scale(0.85); color: var(--lb-g); }
+/* Each Google app's tint (googleApps.ts GOOGLE_APPS[].tint keeps the same values; googleApps.test.ts checks). */
+[data-g="docs"] { --lb-g: #4f7df3; }
+[data-g="sheets"] { --lb-g: #2f9e5b; }
+[data-g="slides"] { --lb-g: #e8a91c; }
+[data-g="forms"] { --lb-g: #7a55c9; }
+[data-g="drive"] { --lb-g: #3c8bd9; }
+[data-g="gmail"] { --lb-g: #d9473b; }
+[data-g="calendar"] { --lb-g: #3f74e0; }
+[data-g="meet"] { --lb-g: #1f9a7a; }
+[data-g="keep"] { --lb-g: #e2b21d; }
+[data-g="photos"] { --lb-g: #d65a8a; }
 .lb-mini-go { all: unset; flex: 1 1 auto; min-width: 0; cursor: default; border-radius: 6px; }
 .lb-mini-go:hover { color: var(--lens-fg-strong, var(--lens-fg)); }
 .lb-mini-go:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring, var(--lens-accent-ui)); outline-offset: 2px; }

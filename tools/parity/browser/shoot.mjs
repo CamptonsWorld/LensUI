@@ -19,7 +19,7 @@ const ALL_SCENES = ["make", "doc", "doc-outline", "doc-empty", "menu-tab", "tips
   "search-place", "search-calc", "search-units", "search-inline", "search-newtab", "peek", "peek-leave", "addr-open", "setup-passwords", "signins",
   "palette", "palette-search", "palette-actions", "shortcuts", "cycler", "find", "find-none", "qr",
   "tabs-picked", "tab-menu-full", "tab-menu-space", "tab-menu-rename", "read-aloud",
-  "layout-lens", "layout-top", "layout-side", "layout-sidebar", "layout-compact", "layout-rail", "layout-sidebar-plus", "layout-customise", "newtab-custom", "newtab-look", "you-menu", "launcher", "pins", "pin-menu", "split-four", "setup-look-more", "setup-theme-more", "setup-newtab", "newtab-rain"];
+  "layout-lens", "layout-top", "layout-side", "layout-sidebar", "layout-compact", "layout-rail", "layout-sidebar-plus", "layout-customise", "newtab-custom", "newtab-look", "you-menu", "launcher", "pins", "pin-menu", "split-four", "setup-look-more", "setup-theme-more", "setup-newtab", "newtab-rain", "launcher-google", "settings-google", "settings-google-off", "setup-google"];
 const SCENES = ONLY ? ALL_SCENES.filter((s) => ONLY.includes(s)) : ALL_SCENES;
 const SIZES = { presentation: [1440, 1720], "ai-hookups": [1440, 1560] };
 const PRESETS = (process.env.PARITY_PRESETS || "obsidian,alabaster-daylight").split(",");
@@ -55,6 +55,22 @@ for (const preset of PRESETS) {
       await page.locator('.lb-side [aria-label="New"]').first().click();
       await page.waitForTimeout(300);
       if (!(await page.locator(".lb-plus-menu").count())) errors.push("the + menu did not open");
+    }
+    if (scene === "launcher-google") {
+      const plus = page.locator(".lb-strip-new").first();
+      const b = await plus.boundingBox();
+      if (b) {
+        await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+        await page.waitForTimeout(700);
+        if (!(await page.locator(".lb-launch .lb-launch-tiles.is-google .lb-launch-tile").count())) errors.push("no Google tiles in the + list");
+        if ((await page.locator('.lb-launch [aria-description*="opened lately"]').count()) !== 3) errors.push("not three recent Google files");
+        await page.screenshot({ path: new URL(`./shots/${preset}-launcher-google-open.png`, import.meta.url).pathname });
+      } else errors.push("no + in the tab row");
+    }
+    if (scene === "settings-google") {
+      await page.locator(".lbs-more > summary").first().click();
+      await page.waitForTimeout(200);
+      await page.screenshot({ path: new URL(`./shots/${preset}-settings-google-more.png`, import.meta.url).pathname });
     }
     if (scene === "launcher") {
       const plus = page.locator(".lb-strip-new").first();

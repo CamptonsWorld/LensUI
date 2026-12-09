@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { feedsApi, rssSource, type FeedsSettings, type SourceView } from "../feeds/api";
 import { SOURCES, sourceMeta } from "../feeds/model";
+import { readerChannels } from "../feeds/channels";
 import { SourceDot } from "../feeds/FeedColumn";
 import { browserOpen } from "../browser/api";
 import "../feeds/Feeds.css";
@@ -63,14 +64,14 @@ export function FeedsCard() {
       <div className="cc-row">
         <div>
           <div className="cc-label">Feeds</div>
-          <div className="cc-desc">One slim column for RSS, Bluesky, Mastodon, Reddit, GitHub and YouTube — official APIs and feeds only, no scraping. Tokens are sealed on this PC.</div>
+          <div className="cc-desc">One slim column for RSS, Bluesky, Mastodon, GitHub and YouTube, through their official feeds and sign-ins. Tokens are sealed on this PC.</div>
         </div>
         {toggle(s.enabled, "Feeds", () => save({ enabled: !s.enabled }))}
       </div>
 
       <div className="cc-label" style={{ marginTop: 14 }}>Sources</div>
       <div style={{ display: "grid", gap: 6, marginTop: 6 }}>
-        {sources.map((src) => (
+        {sources.filter((src) => !src.id.startsWith("reader:")).map((src) => (
           <div key={src.id} className="cc-row" style={{ gap: 8 }}>
             <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
               <SourceDot source={src.kind} size={16} />
@@ -144,7 +145,7 @@ export function FeedsCard() {
       {connect === "x" ? (
         <div style={{ marginTop: 8 }}>
           <div className="cc-desc">
-            X's API is pay-per-use and billed to you. Without a key, add a profile or list as an official embedded timeline in the Feeds column instead. Lens never scrapes X.
+            X's API is pay-per-use and billed to you. Without a key, add a profile or list as an official embedded timeline in the Feeds column instead.
           </div>
           <div className="cc-row" style={{ gap: 6, marginTop: 6 }}>
             {field("a", "Your X user id")}
@@ -154,6 +155,41 @@ export function FeedsCard() {
           </div>
         </div>
       ) : null}
+
+      <div className="feeds-readers" id="feeds-readers">
+        <div className="cc-label">
+          Read from my own tabs <span className="feeds-readers-tag">Experimental</span>
+        </div>
+        <div className="cc-desc">
+          These sites have no open door, so this is the only way their posts can sit in your feed. While one of these sites is the tab in front of you in the Lens Browser, Lens copies the
+          posts already on that page into your feed. It never scrolls, reloads, clicks or posts, nothing leaves this PC, and what it read is forgotten when Lens closes.
+        </div>
+        <div className="cc-desc feeds-readers-risk">
+          These sites' rules do not allow software to read their pages. The risk is small when nothing is automated, but it is yours: a site could limit or close an account. Leave a site off
+          if that account matters more to you than having it in one feed.
+        </div>
+        {readerChannels().map((c) => {
+          const on = s.readers.includes(c.id);
+          return (
+            <div key={c.id} className="cc-row feeds-readers-row">
+              <span className="feeds-readers-site">
+                <SourceDot source={c.id} size={16} />
+                <span>
+                  <div className="cc-label feeds-readers-name">{c.label}</div>
+                  <div className="cc-desc">{on ? `On. Open ${c.label} in the Lens Browser and its posts join your feed.` : "Off"}</div>
+                </span>
+              </span>
+              {toggle(on, `Read ${c.label} from my own tab`, () =>
+                void feedsApi
+                  .readerSet(c.id, !on)
+                  .then(setS)
+                  .then(() => feedsApi.sources().then(setSources))
+                  .catch((e) => setMsg(String(e)))
+              )}
+            </div>
+          );
+        })}
+      </div>
 
       <div className="cc-row" style={{ marginTop: 14 }}>
         <div>
