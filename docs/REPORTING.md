@@ -6,35 +6,44 @@ the card a crashed window shows. On the website, the [feedback page](https://cam
 (in the nav, and every footer's Report a bug and Suggest an idea) writes the same report in the
 browser, looks for a matching issue when asked, and shows what's being fixed.
 
-**What kind:** a switch at the top picks *Something's wrong* (label `bug`), *An idea* (label
-`enhancement`) or *Feedback* (label `feedback`). The kind changes the question, the heading in the
-report, the issue label and the attachment defaults: an idea or feedback attaches only the versions.
-`report::kind_info` maps it; anything unknown is a problem report.
+**What the person sees:** one box, one switch and one Send button.
 
-**What the person fills in:** what happened, the idea or the feedback (required, a few words) and,
-for a problem, optionally the steps.
-
-**What can be attached** (each a switch, defaults in brackets):
+- **The box** asks what happened (or, opened from *Share an idea* / `/feedback`, what would make
+  Lens better). A few words are needed before anything can be sent. The kind (`problem`, `idea`,
+  `feedback`) comes from where the sheet was opened and sets the label (`bug`, `enhancement`,
+  `feedback`); Claude's sorting fixes it if it's wrong. `report::kind_info` maps it.
+- **Your email, if you'd like a reply (optional).** Sent beside the report, never inside it (the
+  report's redaction would remove it).
+- **Include details that help fix it** (one switch, on for a problem, off for an idea): Lens and
+  Windows versions, the recent log and the latest crash.
+- **See exactly what's sent** (closed by default) holds the finer switches and the exact text:
 
 | Attachment | Default | Source |
 |---|---|---|
 | Lens and Windows versions | on | `report::system_text` (Lens, Windows build, WebView2) |
-| Recent log | on | last 200 lines of the session log (`tester::ring`) |
-| Latest crash report | on | newest file in `%APPDATA%\LensUI\crashes` |
+| Recent log | on (problem) | last 200 lines of the session log (`tester::ring`) |
+| Latest crash report | on (problem) | newest file in `%APPDATA%\LensUI\crashes` |
 | Self-test | off | the read-only `run_self_test_cmd` |
 | Which features are on | off | `config.json` reduced to switches and short choices (`report::settings_summary`): no free text, paths, names, lists, or anything secret-looking |
 
 **Privacy:** the report is built and redacted in Rust (`src-tauri/src/report.rs`) with the Tester
 Hub's redaction (`tester::redact_text`): the user profile path, other `C:\Users\<name>` paths,
-e-mail addresses, API keys and tokens, and `password=`-style values. The preview in the sheet is
-exactly the text that leaves the PC. **Lens uploads nothing.** The person chooses one of:
+e-mail addresses, API keys and tokens, and `password=`-style values. The preview is exactly the
+text that leaves the PC.
 
-- **Open on GitHub:** opens `github.com/CamptonsWorld/LensUI/issues/new` with the title and the
-  report in the URL. Reports over 5,000 characters don't fit in a URL: Lens copies the whole
-  report to the clipboard first and the issue body asks to paste it. Only links to this repo's
+- **Send** (`bug_report_send`): no account, no sign-in. Lens rebuilds the report from the same
+  request (so it is the preview, word for word) and posts it with the reply address and Lens
+  version to `https://report.lensdesktop.com/v1/report` (`report::RELAY_URL`). The relay
+  (`tools/report-relay`, a Cloudflare Worker) files it as an issue in the private repo
+  `CamptonsWorld/LensUI-reports` with the labels `from-lens` and `needs-triage`, and answers with a
+  reference like `LR-12`. Claude sorts it there like any other report. The relay keeps no copy, logs
+  no text and takes at most 5 reports a minute from one address. Lens contacts it only when Send is
+  pressed. Over 60,000 characters, Send asks to trim or save instead.
+- **Open on GitHub** (a quiet link): opens `github.com/CamptonsWorld/LensUI/issues/new` with the
+  title and the report in the URL. Reports over 5,000 characters don't fit in a URL: Lens copies the
+  whole report to the clipboard first and the issue body asks to paste it. Only links to this repo's
   "new issue" page can be opened from here (`report::is_issue_url`).
-- **Copy report.**
-- **Save to file:** `Lens problem report <date>.md` in Downloads, shown in Explorer.
+- **Copy** and **Save** (`Lens problem report <date>.md` in Downloads, shown in Explorer).
 
 The GitHub forms (`.github/ISSUE_TEMPLATE/bug_report.yml` and `idea.yml`) have the same fields for
 people reporting from the website.

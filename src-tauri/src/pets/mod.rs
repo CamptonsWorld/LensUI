@@ -92,6 +92,19 @@ impl PetEnv {
     }
 }
 
+/// Whether this build of Lens offers Pets at all. Pets are built but hidden until they are
+/// complete and tested on a real PC (docs/plans/pets.md, "Release gate"): no pet window, Pet maker,
+/// Pet lab or pet chat opens, the pet MCP tools and `lens://pet/spec` are left out, and the pet
+/// settings stay out of Lens Control. A pet someone already adopted is kept on disk, untouched.
+/// Build with `LENS_PETS=1` (the same variable Vite reads for `__LENS_PETS__`, src/features.ts) to
+/// turn them on. To ship Pets, make this and src/features.ts default to on.
+pub fn available() -> bool {
+    matches!(option_env!("LENS_PETS"), Some("1"))
+}
+
+/// What a caller hears when it asks for Pets in a build that hides them.
+pub const HIDDEN: &str = "Desktop pets aren't in this version of Lens yet.";
+
 /// The settings ask for a pet on the desktop.
 pub fn wanted(cfg: &PetConfig) -> bool {
     cfg.enabled && cfg.level != PetLevel::Off

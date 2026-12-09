@@ -36,7 +36,16 @@ pub fn live_default() -> Value {
 pub fn engine() -> &'static Engine {
     static E: OnceLock<Engine> = OnceLock::new();
     // The undo stack is kept in the journal, so "Undo" still works after Lens restarts.
-    E.get_or_init(|| Engine::with_journal(catalogue::build(&default_stores()), undo_path()))
+    E.get_or_init(|| Engine::with_journal(shown_entries(catalogue::build(&default_stores())), undo_path()))
+}
+
+/// The settings Lens Control offers: the `pet.*` settings stay out while Pets are hidden
+/// (`crate::pets::available`), so an AI app can't switch on a pet people can't see.
+pub fn shown_entries(entries: Vec<catalogue::Entry>) -> Vec<catalogue::Entry> {
+    if crate::pets::available() {
+        return entries;
+    }
+    entries.into_iter().filter(|e| !e.path.starts_with("pet.")).collect()
 }
 
 /// %APPDATA%\LensUI\control\undo.jsonl: the last settings changes an agent made, with the values
@@ -210,7 +219,7 @@ impl Stores for LensDesktop {
                 let prev = self.cfg();
                 let pack_changed = prev.theme.preset != next.theme.preset;
                 let pack = next.theme.preset.clone();
-                crate::commands::theme::save_config_cmd(self.app.clone(), next)?;
+                crate::commands::theme::apply_config(&self.app, next);
                 if pack_changed {
                     // Packs live in the frontend (src/themes/packs.ts); McpBridge applies the tokens.
                     let _ = self.app.emit("lens://mcp-apply-pack", pack);
@@ -482,6 +491,18 @@ impl Desktop for LensDesktop {
         let msgs = crate::pets::chat::listen(client, wait);
         Ok(msgs.iter().map(|m| json!({ "text": m.text, "at": m.at })).collect())
     }
+
+    fn studio_open(&self, part: Option<&str>) -> Result<(), String> {
+        crate::commands::studio::open(&self.app, part)
+    }
+
+    fn studio_draft(&self) -> Result<Option<Value>, String> {
+        Ok(crate::commands::studio::draft())
+    }
+
+    fn studio_propose(&self, who: &str, note: &str, changes: &serde_json::Map<String, Value>) -> Result<(), String> {
+        crate::commands::studio::propose(&self.app, who, note, changes)
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -666,16 +687,24 @@ pub fn legacy_decision(client: &str, tool: &str) -> Decision {
 // ---------------------------------------------------------------------------------------------
 
 pub fn resources() -> Vec<Value> {
-    vec![
+    let mut list = vec![
         json!({ "uri": "lens://settings/catalogue", "name": "Lens settings catalogue", "description": "Every Lens setting with its path, label, description, allowed values and an example.", "mimeType": "application/json" }),
         json!({ "uri": "lens://theme/current", "name": "Current look", "description": "The current theme, Dock, window frames, borders, cursor effects and wallpaper values.", "mimeType": "application/json" }),
         json!({ "uri": "lens://shelf/items", "name": "Shelf", "description": "Items on the user's Shelf (needs \"Use Shelf\" allowed for this app).", "mimeType": "application/json" }),
         json!({ "uri": "lens://pet/spec", "name": "Desktop pet format", "description": "How to design a Lens desktop pet for lens_pet_create: the PetSpec fields, allowed values and art direction.", "mimeType": "text/markdown" }),
-    ]
+    ];
+    // How to make a pet, only while Pets are offered.
+    if !crate::pets::available() {
+        list.retain(|r| r["uri"] != "lens://pet/spec");
+    }
+    list
 }
 
 pub fn read_resource(app: &AppHandle, client: &str, uri: &str) -> Result<Value, String> {
     let g = grants().lock().unwrap_or_else(|e| e.into_inner()).clone();
+    if uri == "lens://pet/spec" && !crate::pets::available() {
+        return Err(crate::pets::HIDDEN.into());
+    }
     if uri == "lens://pet/spec" {
         // Lens's own words about a file format: nothing of the user's.
         log(client, "resources/read", uri, "ran", None);
@@ -687,7 +716,11 @@ pub fn read_resource(app: &AppHandle, client: &str, uri: &str) -> Result<Value, 
             if g.level(client, Capability::ReadSettings) == Level::Blocked {
                 return Err("Reading settings is blocked for this app in Lens.".into());
             }
-            catalogue::export_json(&engine().entries)
+            let mut doc = catalogue::export_json(&engine().entries);
+            if let Some(list) = doc.get_mut("tools").and_then(Value::as_array_mut) {
+                list.retain(|t| t["name"].as_str().is_some_and(|n| tools::shown().any(|s| s.name == n)));
+            }
+            doc
         }
         "lens://theme/current" => {
             if g.level(client, Capability::ReadSettings) == Level::Blocked {

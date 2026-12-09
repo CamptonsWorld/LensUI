@@ -13,7 +13,7 @@
 
 // ------------------------------------------------------------------- the "+" flyout
 
-export type CreateKind = "tab" | "doc" | "tasks" | "folder" | "space";
+export type CreateKind = "tab" | "doc" | "tasks" | "site" | "folder" | "space";
 
 export interface CreateItem {
   kind: CreateKind;
@@ -27,6 +27,8 @@ export const CREATE_ITEMS: readonly CreateItem[] = [
   { kind: "tab", label: "New tab", keys: "Ctrl+T" },
   { kind: "doc", label: "New doc", keys: "Ctrl+Alt+N" },
   { kind: "tasks", label: "New task list" },
+  // Make a website from a template and download it (SiteStudio.tsx, docs/plans/site-studio.md).
+  { kind: "site", label: "Site studio" },
   { kind: "folder", label: "New folder" },
   { kind: "space", label: "New space" },
 ];

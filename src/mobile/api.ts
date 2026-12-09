@@ -1,4 +1,5 @@
 // Lens Mobile and camera gestures: the commands Settings and the Top Bar use (docs/MOBILE.md).
+import type { Cue } from "../gestures/classify";
 import { invoke } from "@tauri-apps/api/core";
 import type { MobileInfo } from "../types/generated";
 
@@ -15,6 +16,14 @@ export interface GestureState {
   level?: number | null;
   /** True when the Top Bar should show what the hand can do now. */
   hint?: boolean | null;
+  /** Checks a second the camera really gets, while it's on. */
+  rate?: number | null;
+  /** What one hand check costs on this PC, in milliseconds. */
+  cost?: number | null;
+  /** A move under way, or one that was made but didn't count (src/gestures/classify.ts). */
+  cue?: Cue | null;
+  /** The gesture that just ran (`ok`), or was seen but is switched off or failed. */
+  fired?: { gesture: string; ok: boolean } | null;
 }
 
 export const mobile = {
@@ -30,7 +39,22 @@ export const mobile = {
 export const gestures = {
   apply: () => invoke<void>("gestures_apply"),
   practice: (on: boolean) => invoke<void>("gestures_practice", { on }),
+  /** Try a camera in Practice or the setup before it's saved; null goes back to the saved one. */
+  tryCamera: (id: string | null) => invoke<void>("gestures_try_camera", { id }),
 };
+
+/** The cameras the gestures window can see, sent whenever it opens one. */
+export const EVENT_GESTURE_CAMERAS = "lens://gestures/cameras";
+export interface GestureCamera {
+  id: string;
+  label: string;
+  /** The camera Lens has open now. */
+  active: boolean;
+}
+
+/** Feature setups: full-screen slides that turn on one feature (src/setup/feature/). */
+export type FeatureSetupFlow = "gestures" | "calibrate" | "voice" | "social";
+export const openFeatureSetup = (flow: FeatureSetupFlow) => invoke<void>("open_feature_setup", { flow });
 
 /** "Connected now", "Seen 5 minutes ago", ... */
 export function seenLine(lastSeenMs: number, connected: boolean, now = Date.now()): string {

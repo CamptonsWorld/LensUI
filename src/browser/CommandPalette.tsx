@@ -3,7 +3,7 @@
 // (last-used order). docs/plans/command-palette.md has the research and the design.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowLeft, ArrowLeftRight, ArrowRight, AtSign, Bookmark, BookmarkX, BookOpen, Columns2, Copy, CornerDownLeft, Download, Globe, History, Keyboard, Layers, Link, ListX,
+  ArrowLeft, ArrowLeftRight, ArrowRight, AtSign, Bookmark, BookmarkX, BookOpen, Columns2, Copy, CornerDownLeft, Download, Globe, LayoutTemplate, History, Keyboard, Layers, Link, ListX,
   Eraser, Maximize2, Moon, NotebookPen, PanelLeft, Percent, Pin, PinOff, Plus, Printer, RotateCcw, RotateCw, Search, Settings, Volume2, VolumeX, X, ZoomIn, ZoomOut,
 } from "lucide-react";
 import { usePresence } from "../ui/motion";
@@ -33,6 +33,8 @@ export interface PaletteDeps {
   toggleReader(): void;
   toggleSidebar(): void;
   openShortcuts(): void;
+  /** Opens Site studio as a Lens tab (docs/plans/site-studio.md). */
+  openStudio(): void;
   activeTab: string | null;
 }
 
@@ -69,6 +71,7 @@ async function runStep(st: Step, d: PaletteDeps) {
     case "print": return void window.setTimeout(() => void pagePrint().catch(() => d.flash("Couldn't print this page. Try Ctrl+P on the page.")), 120);
     case "sidebar": return d.toggleSidebar();
     case "shortcuts": return d.openShortcuts();
+    case "studio": return d.openStudio();
     case "pick": return;
   }
 }
@@ -97,6 +100,7 @@ const ACTION_ICONS: Record<string, React.ComponentType<{ size?: number; strokeWi
   bookmark: Bookmark, unbookmark: BookmarkX, "search-tabs": Search, "split-with": Columns2, "split-last": Columns2, "split-close": Columns2, "split-swap": ArrowLeftRight,
   "new-space": Layers, reload: RotateCw, back: ArrowLeft, forward: ArrowRight, address: Globe, find: Search, reader: BookOpen, print: Printer, "zoom-in": ZoomIn, "zoom-out": ZoomOut,
   "zoom-reset": Percent, fullscreen: Maximize2, downloads: Download, history: History, bookmarks: Bookmark, notes: NotebookPen, sidebar: PanelLeft, "clear-data": Eraser, shortcuts: Keyboard,
+  "site-studio": LayoutTemplate,
 };
 
 function RowIcon({ row }: { row: PaletteRow }) {

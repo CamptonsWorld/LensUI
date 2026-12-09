@@ -9,7 +9,7 @@ requiresNote: Voice control isn't in this build yet. This lesson unlocks when it
 ---
 
 ## Turn on voice
-show: settings:ai:Voice
+show: settings:handsfree:Voice
 check: config.voice.enabled == true
 
 Push-to-talk is the default. A wake phrase is optional and always shows a mic indicator while listening. Audio stays on this PC.

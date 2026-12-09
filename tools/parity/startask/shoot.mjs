@@ -11,7 +11,7 @@ import { serve, launch, openSurface, setConfig, here as robustDir, root } from "
 const shots = join(robustDir, "../parity/startask/shots");
 mkdirSync(shots, { recursive: true });
 const only = (env, list) => (process.env[env] ? process.env[env].split(",") : list);
-const FINISHES = only("FINISHES", ["matte", "classic", "slate", "paper", "brushed", "porcelain", "neon", "frost"]);
+const FINISHES = only("FINISHES", ["matte", "classic", "slate", "paper", "brushed", "porcelain", "neon", "liquid"]);
 const PRESETS = only("PRESETS", ["obsidian", "alabaster-daylight"]);
 const DESK = { obsidian: "#2a3038", "alabaster-daylight": "#c9ced6" };
 

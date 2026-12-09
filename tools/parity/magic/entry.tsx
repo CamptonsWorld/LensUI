@@ -14,6 +14,9 @@ import { DEFAULT_MAGIC } from "../../../src/magic/contract";
 import type { AiRunState } from "../../../src/ai/contract";
 import type { LensConfig } from "../../../src/types/lens";
 import { SelectionBar } from "../../../src/magic/selection/SelectionBar";
+import { useLensState } from "../../../src/hooks/useLensState";
+import { SelectionBarCard } from "../../../src/magic/selection/SelectionBarCard";
+import "../../../src/settings/ui/settings.css";
 import { MagicSearch, type MagicSearchInitial } from "../../../src/magic/search/MagicSearch";
 
 const p = new URLSearchParams(location.search);
@@ -90,13 +93,25 @@ function Desktop({ children, cursor, box }: { children: React.ReactNode; cursor:
 }
 
 // ---- Magic selection bar and Magic Search (docs/plans/SELECTION_BAR.md) ----------------------
+// The page behind the bar is as dark or light as the preset, which is what the backend reports.
 const barShow = (o: Record<string, unknown> = {}) =>
-  ({ seq: 1, chars: 86, app: "C:\\Program Files\\Microsoft Office\\WINWORD.EXE", category: "office", cut: true, copy: true, paste: true, pastePreview: true, editable: true, smart: null, ...o }) as never;
+  ({ seq: 1, chars: 86, app: "C:\\Program Files\\Microsoft Office\\WINWORD.EXE", category: "office", cut: true, copy: true, paste: true, pastePreview: true, editable: true, smart: null, backdrop: light ? "light" : "dark", ...o }) as never;
+const webPage = { cut: false, paste: false, pastePreview: false, editable: false };
 const barScenes: Record<string, React.ComponentProps<typeof SelectionBar>["initial"]> = {
-  selbar: { show: barShow() },
+  // A web page (nothing to paste into): Copy, Search, Ask Lens, Translate, Explain, More.
+  selbar: { show: barShow(webPage) },
+  // Editable text, with a smart preview and a hotkey hint.
   selbarSmart: { show: barShow({ smart: { kind: "quantity", preview: "≈ 7.77 mi", value: "12.5 km in mi", action: "smart:convert" } }), settings: { hotkeys: { translate: "Ctrl+Alt+T" } } },
-  selbarAlways: { show: barShow({ cut: false, paste: false, editable: false }), settings: { labels: "always", hotkeys: { translate: "Ctrl+Alt+T" } } },
-  selbarMore: { show: barShow(), more: true },
+  selbarAlways: { show: barShow(), settings: { showCut: true, hotkeys: { translate: "Ctrl+Alt+T" } } },
+  selbarMore: { show: barShow(webPage), more: true },
+  // The other looks: the Lens theme's own colours, words only, icons only (the first look), sizes.
+  selbarLens: { show: barShow(webPage), settings: { tone: "lens" } },
+  selbarText: { show: barShow(webPage), settings: { labels: "text" } },
+  selbarIcons: { show: barShow(), settings: { lookVersion: 1, labels: "hover", showCut: true, actions: ["ask", "translate", "explain", "shelf_add"] } },
+  selbarSmall: { show: barShow(webPage), settings: { size: "small" } },
+  selbarLarge: { show: barShow(webPage), settings: { size: "large" } },
+  // Held light over a light page (and dark over dark): the rim still draws the edge.
+  selbarSame: { show: barShow(webPage), settings: { tone: light ? "light" : "dark" } },
 };
 const webStub = {
   results: [
@@ -129,6 +144,13 @@ const msScenes: Record<string, MagicSearchInitial> = {
   msearchSide: { open: msOpen(), web: webStub as never, side: true, provider: "Claude · claude-sonnet", answer: "A short answer [1].", thread: [{ q: "Who coined it?", a: "" }] },
 };
 
+function BarCardScene({ bar, advanced }: { bar: object; advanced: boolean }) {
+  const { config } = useLensState();
+  const [own, setOwn] = React.useState<LensConfig | null>(null);
+  const cfg = own ?? (config ? ({ ...config, selectionBar: bar } as never as LensConfig) : null);
+  return cfg ? <SelectionBarCard config={cfg} updateConfig={setOwn} advanced={advanced} /> : null;
+}
+
 const root = ReactDOM.createRoot(document.getElementById("root")!);
 const lensScenes = ["lensMenu", "lensRowFocus", "lensPanned"];
 if (barScenes[scene]) {
@@ -136,6 +158,17 @@ if (barScenes[scene]) {
     <Desktop cursor={[272, 112]} box={[252, 136]}>
       <SelectionBar initial={barScenes[scene]} />
     </Desktop>,
+  );
+} else if (scene === "selbarCard" || scene === "selbarCardMore" || scene === "selbarCardOld") {
+  // Settings › Lens Magic › Selection bar: Simple, with More options open, and (Old) the card as
+  // it reads a config saved before the look changed with every look setting touched.
+  const bar = scene === "selbarCardOld" ? { enabled: true, labels: "off", showCut: true, actions: ["ask", "translate", "explain", "shelf_add"], maxActions: 5 } : { enabled: true };
+  root.render(
+    <div style={{ padding: 16, background: "var(--lens-bg-base)", minHeight: "100%" }}>
+      <div style={{ width: 640, containerType: "inline-size" }}>
+        <BarCardScene bar={bar} advanced={scene !== "selbarCard"} />
+      </div>
+    </div>,
   );
 } else if (msScenes[scene]) {
   const side = scene === "msearchSide";

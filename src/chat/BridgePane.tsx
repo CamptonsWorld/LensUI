@@ -1,4 +1,5 @@
-// A Lens Messages conversation (a messenger's web-app space, a desktop app or a Matrix room)
+// A Lens Messages conversation (a messenger's web-app space, a desktop app, a Matrix room or a
+// Beeper chat)
 // shown in Lens Chat's right pane. Same rules as before: badge only for web apps, Matrix replies
 // go through the approval card. The logic is MessagesPanel's, kept in one place here.
 import React, { useEffect, useState } from "react";
@@ -8,11 +9,14 @@ import type { Conversation } from "../types/generated";
 import { browserOpen } from "../browser/api";
 import { useAiRequest } from "../ai/client";
 import { oops, quiet } from "../ui/oops";
+import { useBeeperLines } from "../messages/useBeeper";
 
 export const BridgePane: React.FC<{ row: Conversation; onBack?: () => void }> = ({ row, onBack }) => {
   const ai = useAiRequest();
   const [pending, setPending] = useState<{ id: string; text: string; result?: { ok: boolean; message: string }[] } | null>(null);
   const [caught, setCaught] = useState(false);
+  const [sent, setSent] = useState(0);
+  const lines = useBeeperLines(row, sent);
   const openApp = (c: Conversation) => void browserOpen(c.url).catch(oops(`open ${c.title}`));
   const catchUp = async (c: Conversation) => {
     const lines: [string, string][] = c.lastPreview ? [[c.title, c.lastPreview]] : [];
@@ -31,6 +35,7 @@ export const BridgePane: React.FC<{ row: Conversation; onBack?: () => void }> = 
       await messagesApi.approve(pending.id);
       await messagesApi.send(pending.id);
       setPending({ ...pending, result: [{ ok: true, message: "Sent." }] });
+      setSent((n) => n + 1);
     } catch (e) {
       setPending({ ...pending, result: [{ ok: false, message: String(e) }] });
     }
@@ -49,6 +54,7 @@ export const BridgePane: React.FC<{ row: Conversation; onBack?: () => void }> = 
     <section className="lc-convo lc-bridge">
       <ConversationView
         c={row}
+        lines={lines}
         catchUp={caught ? ai.text : null}
         onBack={onBack}
         onOpenApp={openApp}

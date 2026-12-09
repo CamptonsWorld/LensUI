@@ -48,13 +48,28 @@ const AUDIT_MAX_BYTES: u64 = 512 * 1024;
 const INSTRUCTIONS: &str = "Lens is the user's Windows desktop shell. Lens Control tools (lens_*) reach every \
 Lens setting and desktop detail: find settings with lens_list_settings, read them with lens_get, change several at \
 once with lens_set (one approval, one undo), act on windows from lens_windows with lens_window_action, apply looks \
-with lens_apply_preset, and reverse anything with lens_undo. The user decides per app what you may do without \
+with lens_apply_preset, and reverse anything with lens_undo. Building a website with your own tools? Check it in \
+Lens Browser: lens_browser_reload, then lens_browser_console for errors, and lens_browser_split to put the page \
+beside another. The user decides per app what you may do without \
 asking (\"This task can\" grants); when a call needs their OK it is queued and you get a request id to poll with \
-get_action_status. Desktop pets: design one with lens_pet_create (read lens://pet/spec first); it arrives as a \
-preview the user keeps or discards. Talk to the user through their pet with lens_pet_say and read their answers with \
-lens_pet_listen; lens_pet_do asks it for one move (handy with the Pet lab open). Resources: lens://settings/catalogue, lens://theme/current, lens://shelf/items, \
-lens://pet/spec. Lens never \
-deletes files, uses passwords, pays, sends messages or runs shell commands.";
+get_action_status. Resources: lens://settings/catalogue, lens://theme/current, lens://shelf/items. Lens never \
+deletes files, uses passwords, pays, sends messages or runs shell commands. Lens Studio is the user's editor for \
+their whole look: open it with lens_studio_open, read their draft with lens_studio_draft, and suggest changes with \
+lens_studio_propose; they wait on a card and only the user's Apply changes the desktop.";
+
+/// Added to [`INSTRUCTIONS`] only while Pets are offered (`crate::pets::available`).
+const PET_INSTRUCTIONS: &str = " Desktop pets: design one with lens_pet_create (read the lens://pet/spec resource \
+first); it arrives as a preview the user keeps or discards. Talk to the user through their pet with lens_pet_say and \
+read their answers with lens_pet_listen; lens_pet_do asks it for one move (handy with the Pet lab open).";
+
+/// What an AI app reads first about this server.
+fn instructions() -> String {
+    if crate::pets::available() {
+        format!("{INSTRUCTIONS}{PET_INSTRUCTIONS}")
+    } else {
+        INSTRUCTIONS.to_string()
+    }
+}
 
 // ---------------------------------------------------------------------------------------------
 // Config (LensConfig.mcp)
@@ -1049,7 +1064,7 @@ pub fn handle_message(msg: &Value, sess: &mut Session, host: &dyn McpHost) -> Op
                     "protocolVersion": chosen,
                     "capabilities": capabilities(),
                     "serverInfo": server_info(),
-                    "instructions": INSTRUCTIONS
+                    "instructions": instructions()
                 }),
                 false,
             ))
@@ -1060,7 +1075,7 @@ pub fn handle_message(msg: &Value, sess: &mut Session, host: &dyn McpHost) -> Op
                 "supportedVersions": supported_versions(),
                 "capabilities": capabilities(),
                 "_meta": { "io.modelcontextprotocol/serverInfo": server_info() },
-                "instructions": INSTRUCTIONS
+                "instructions": instructions()
             }),
             true,
         )),

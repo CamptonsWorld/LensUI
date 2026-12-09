@@ -341,3 +341,37 @@ export function desktopLineColor(palette: { color: RGB; weight: number }[]): str
   if (!vivid) return "#fafafa";
   return rgbToHex(ensureContrast(vivid, { r: 9, g: 9, b: 11 }, 7));
 }
+
+// ---- Played before: music only, with covers (mirrors src-tauri/src/music/history.rs::is_music,
+// which keeps new non-music out; this also hides what an older Lens already saved).
+
+/** Longer than this is a video, a podcast or a mix, not a song. */
+const LONGEST_SONG_MS = 20 * 60 * 1000;
+/** Apps that play anything: a song from them needs song details to count. */
+const VIDEO_APPS = ["google chrome", "microsoft edge", "brave", "firefox", "opera", "vivaldi", "arc", "youtube", "twitch", "netflix", "media player", "vlc"];
+
+/** True when a play is music: a real title, a song's length, and from a browser or video app an
+ *  album or a YouTube "Artist - Topic" channel. */
+export function isMusic(p: { title: string; artist: string; album: string; sourceLabel: string; durationMs: number }): boolean {
+  if (!/[\p{L}\p{N}]/u.test(p.title)) return false;
+  if (p.durationMs > LONGEST_SONG_MS) return false;
+  const source = p.sourceLabel.toLowerCase();
+  const videoApp = VIDEO_APPS.some((a) => source.includes(a)) && !source.includes("music");
+  if (!videoApp) return true;
+  return p.album.trim() !== "" || p.artist.trimEnd().endsWith(" - Topic");
+}
+
+type PlayedLike = { title: string; artist: string; album: string; sourceLabel: string; durationMs: number; atMs: number; art?: string | null };
+
+/** Played before as the lists show it: music only, without the song playing now at its head. */
+export function playedSongs<T extends PlayedLike>(history: T[] | null | undefined, nowTitle: string): T[] {
+  const list = (history ?? []).filter(isMusic);
+  return list[0]?.title === nowTitle ? list.slice(1) : list;
+}
+
+/** A cover for a song from any list: its own, else one Lens kept for the same song. */
+export function coverFor(title: string, artist: string, known: { title: string; artist: string; art?: string | null }[], own?: string | null): string | null {
+  if (own) return own;
+  const key = `${title}\u0000${artist}`.toLowerCase();
+  return known.find((k) => k.art && `${k.title}\u0000${k.artist}`.toLowerCase() === key)?.art ?? null;
+}

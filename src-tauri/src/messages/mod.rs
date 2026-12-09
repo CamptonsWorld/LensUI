@@ -13,6 +13,7 @@
 pub mod badges;
 pub mod catalogue;
 pub mod focus;
+pub mod beeper;
 pub mod matrix;
 pub mod spaces;
 
@@ -26,7 +27,7 @@ use std::sync::{Mutex, OnceLock};
 #[serde(rename_all = "camelCase")]
 pub struct Conversation {
     pub id: String,
-    /// "space:<app>", "matrix", "toast:<app>".
+    /// "space:<app>", "matrix", "beeper", "toast:<app>".
     pub source: String,
     pub app: String,
     pub title: String,
@@ -38,7 +39,7 @@ pub struct Conversation {
     /// What "Open" does: a Lens Browser space url, a desktop deep link, or a Matrix room.
     pub url: String,
     pub vip: bool,
-    /// Quick reply is offered only for Matrix (official client-server API).
+    /// Quick reply is offered only for Matrix and the Beeper link (documented APIs).
     pub can_reply: bool,
 }
 
@@ -55,6 +56,8 @@ pub struct MessagesSettings {
     pub dock_badges: bool,
     pub matrix_homeserver: Option<String>,
     pub matrix_user: Option<String>,
+    /// The Beeper link is on (its token is sealed in the vault, never here).
+    pub beeper: bool,
 }
 
 impl Default for MessagesSettings {
@@ -69,6 +72,7 @@ impl Default for MessagesSettings {
             dock_badges: true,
             matrix_homeserver: None,
             matrix_user: None,
+            beeper: false,
         }
     }
 }
@@ -98,6 +102,8 @@ pub struct State {
     pub space_tabs: spaces::SpaceTitles,
     pub matrix_rooms: Vec<Conversation>,
     pub matrix_since: Option<String>,
+    /// Chats from the Beeper link, as of the last sync. Memory only.
+    pub beeper_chats: Vec<Conversation>,
     pub focus: focus::Focus,
 }
 
@@ -111,6 +117,7 @@ pub fn state() -> &'static Mutex<State> {
             space_tabs: Default::default(),
             matrix_rooms: Vec::new(),
             matrix_since: None,
+            beeper_chats: Vec::new(),
             focus: focus::Focus::default(),
         })
     })
@@ -174,6 +181,7 @@ pub fn mirror_note(status: &str, detail: &str) -> String {
 }
 
 /// Builds the unified inbox: one row per enabled web-app space (with its badge), Matrix rooms,
+/// Beeper chats,
 /// and recent messenger toasts. Sorted: mentions/VIP first, then unread, then recent.
 pub fn inbox(st: &State, toasts: &[(String, String, String, i64)]) -> Vec<Conversation> {
     let mut out = Vec::new();
@@ -198,6 +206,12 @@ pub fn inbox(st: &State, toasts: &[(String, String, String, i64)]) -> Vec<Conver
         r.vip = st.settings.vip.iter().any(|v| v.eq_ignore_ascii_case(&r.title));
         r
     }));
+    if st.settings.beeper {
+        out.extend(st.beeper_chats.iter().cloned().map(|mut r| {
+            r.vip = st.settings.vip.iter().any(|v| v.eq_ignore_ascii_case(&r.title));
+            r
+        }));
+    }
     if st.settings.mirror_toasts {
         // (app, title, body, ts) from Windows toasts of known messenger apps.
         for (app_name, title, body, ts) in toasts.iter().take(50) {

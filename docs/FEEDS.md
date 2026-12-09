@@ -2,6 +2,19 @@
 
 A slim, unified social and news column for the Lens dashboard. Research and the integration matrix are in [FEEDS_RESEARCH.md](FEEDS_RESEARCH.md); messages are in [MESSAGES.md](MESSAGES.md).
 
+## Channels and routes
+
+`src/feeds/channels.ts` lists every channel Lens Feeds and Lens Messages carry and the one route
+Lens uses for each: an open format or official API, or the service's own site side by side in Lens
+Browser. The Feeds & Messages setup, the column and Settings read that list. Channels with no feed
+Lens may read (X without a key, Instagram, Facebook, Reddit, LinkedIn, TikTok) are kept in
+`FeedsSettings.side` and show as a row of "Side by side" chips that open the site. Threads accounts
+followed from Mastodon arrive through the Mastodon source and are shown with the Threads mark
+(`shownSource`). X, Instagram, Facebook, Reddit and Threads can also be read from the person's own
+open tab ("Read from my own tabs": off by default, one switch per site, Experimental; see the
+plan's wave 4 for its rules). The plan and the decisions are in
+[plans/social-feed-inbox.md](plans/social-feed-inbox.md).
+
 ## Surfaces
 
 | Surface | File | Notes |
@@ -13,6 +26,7 @@ A slim, unified social and news column for the Lens dashboard. Research and the 
 | Live container | `src/feeds/FeedsPanel.tsx` | Wires the API, AI digest, Shelf and approvals |
 | Widget | `src/messages/Widgets.tsx` → `FeedsWidget` | Newest four posts |
 | Settings | `src/components/FeedsCard.tsx` | Sources, connect flows, mutes, quiet hours, refresh, digest, OPML |
+| Setup | `src/setup/feature/SocialFlow.tsx` | Feeds & Messages setup: pick channels, connect, calm choices, receipt. Opens from the empty column and from Lens setup |
 
 Parity gallery: `node tools/parity/feeds/build.mjs && node tools/parity/feeds/shoot.mjs` (scenes: column, deck, digest, compose, approval, inbox, conversation, focus, widgets, topbar × obsidian, alabaster-daylight). Sample data in `src/feeds/sample.ts` is fictional.
 
@@ -31,7 +45,8 @@ Parity gallery: `node tools/parity/feeds/build.mjs && node tools/parity/feeds/sh
 | `vault.rs` | DPAPI-sealed secrets per connection (`conn-*.bin`) |
 | `oauth.rs` | PKCE S256, authorize/token helpers, one-shot loopback on 127.0.0.1 with state check |
 | `redact.rs` | Masks tokens/passwords in any string that might be logged or shown |
-| `mod.rs` | Settings, sources, state, HTTP (`https_only`, 20 s, ≤3 redirects), `fetch_source`, timeline DTOs |
+| `reader.rs` | Read from my own tabs: site list and hosts, the watch loop over the active Lens Browser tab, reply validation, in-memory merge. Page script: `src-tauri/src/browser/feed_reader.js` |
+| `mod.rs` | Settings, sources, state, HTTP (`https_only`, 20 s, ≤3 redirects; `execute_local` for the Beeper link on this PC only), `fetch_source`, timeline DTOs |
 
 Storage: `%APPDATA%\LensUI\feeds\settings.json`, `sources.json`, `messages.json`; sealed credentials in `%APPDATA%\LensUI\secrets\conn-*.bin` (next to the AI keys, separate file prefix).
 
@@ -41,7 +56,7 @@ A source is a `SourceCfg { id, kind, label, enabled, url, host, account, vaultKe
 
 ## Commands
 
-`feeds_get_settings`, `feeds_set_settings`, `feeds_sources_list`, `feeds_source_add|remove|toggle`, `feeds_timeline`, `feeds_refresh` (emits `lens://feeds/updated`), `feeds_opml_import|export`, `feeds_connect_bluesky`, `feeds_connect_token` (GitHub / X), `feeds_connect_mastodon` (emits `lens://feeds/oauth-url`), `feeds_digest`, `feeds_compose_request`, `feeds_approve`, `feeds_deny`, `feeds_post`, `feeds_x_embed`.
+`feeds_get_settings`, `feeds_set_settings`, `feeds_reader_set` (the only way a tab reader goes on), `feeds_sources_list`, `feeds_source_add|remove|toggle`, `feeds_timeline`, `feeds_refresh` (emits `lens://feeds/updated`), `feeds_opml_import|export`, `feeds_connect_bluesky`, `feeds_connect_token` (GitHub / X), `feeds_connect_mastodon` (emits `lens://feeds/oauth-url`), `feeds_digest`, `feeds_compose_request`, `feeds_approve`, `feeds_deny`, `feeds_post`, `feeds_x_embed`.
 
 ## Behaviour
 

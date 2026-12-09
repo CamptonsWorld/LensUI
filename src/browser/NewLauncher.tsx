@@ -7,9 +7,10 @@
 import React, { useEffect, useRef } from "react";
 import type { BrowserState } from "./api";
 import { hostOf, sidebarModel } from "./model";
-import { AppWindow, BookOpen, ClipboardPaste, Columns2, FolderPlus, History, LayoutGrid, Plus, Search, SquarePen, Store, StickyNote } from "lucide-react";
+import { AppWindow, BookOpen, CalendarDays, ClipboardList, ClipboardPaste, Columns2, FileText, FolderPlus, HardDrive, History, Image, LayoutGrid, Lightbulb, Mail, Plus, Presentation, Search, Settings2, Sheet, SquarePen, Store, StickyNote, Video } from "lucide-react";
+import type { GoogleAppId, GoogleFile, GoogleTile } from "./googleApps";
 
-export type LaunchId = "tab" | "chat" | "lens" | "paste" | "reopen" | "note" | "split" | "reader" | "folder" | "space" | "app" | "find" | "store";
+export type LaunchId = "tab" | "chat" | "lens" | "paste" | "reopen" | "note" | "split" | "reader" | "folder" | "space" | "app" | "find" | "store" | "google" | "gfile" | "gedit";
 
 export interface LaunchItem {
   id: LaunchId;
@@ -27,6 +28,9 @@ export interface LaunchItem {
   /** A Lens app (src/coreapps/registry.ts) and its icon, drawn as a tile in the Lens apps grid. */
   coreId?: string;
   icon?: string;
+  /** A Google app (googleApps.ts) and its tile's tint. */
+  googleId?: GoogleAppId;
+  tint?: string;
   /** A stable key (apps share the id "app"). */
   key: string;
 }
@@ -78,7 +82,17 @@ export const MAX_APPS = 6;
 /** Lens's own apps offered first, in this order (2026-12-07, Campton: "prefer our built-in apps"). */
 export const LENS_LAUNCH_APPS = ["notes", "timer", "calculator", "color", "clipboard", "feeds", "monitor"] as const;
 
-export function launcherItems(o: { ai: boolean; hasTab: boolean; store: boolean; split?: boolean; apps?: LaunchApp[]; lens?: { id: string; short: string; blurb: string; icon?: string }[] }): LaunchItem[] {
+/** Google's own group: its tiles, then your recent Google files (googleApps.ts). Only when you turned it on. */
+export const GOOGLE_GROUP = 6;
+const GOOGLE_NAMES: Record<GoogleAppId, string> = { docs: "Docs", sheets: "Sheets", slides: "Slides", forms: "Forms", drive: "Drive", gmail: "Gmail", calendar: "Calendar", meet: "Meet", keep: "Keep", photos: "Photos" };
+/** Plain glyphs for Google's apps: Lens's own drawing, never Google's logos. */
+export const GOOGLE_GLYPHS: Record<GoogleAppId, React.ReactNode> = {
+  docs: <FileText size={18} />, sheets: <Sheet size={18} />, slides: <Presentation size={18} />, forms: <ClipboardList size={18} />, drive: <HardDrive size={18} />,
+  gmail: <Mail size={18} />, calendar: <CalendarDays size={18} />, meet: <Video size={18} />, keep: <Lightbulb size={18} />, photos: <Image size={18} />,
+};
+export const GOOGLE_FILES_GROUP = 7;
+
+export function launcherItems(o: { ai: boolean; hasTab: boolean; store: boolean; split?: boolean; apps?: LaunchApp[]; lens?: { id: string; short: string; blurb: string; icon?: string }[]; google?: GoogleTile[]; googleFiles?: GoogleFile[] }): LaunchItem[] {
   const row = (x: Omit<LaunchItem, "key">): LaunchItem => ({ ...x, key: x.id });
   const all: (LaunchItem | false)[] = [
     row({ id: "tab", group: 0, label: "New tab", line: "A blank page to search or type an address", keys: "Ctrl T" }),
@@ -86,6 +100,10 @@ export function launcherItems(o: { ai: boolean; hasTab: boolean; store: boolean;
     // Lens apps: a grid of tiles, the Store last.
     ...(o.lens ?? []).map((a): LaunchItem => ({ id: "lens", group: 1, key: `lens-${a.id}`, label: a.short, line: a.blurb, coreId: a.id, icon: a.icon })),
     o.store && row({ id: "store", group: 1, label: "Store", line: "Apps, games and themes in the Lens Store" }),
+    // Google apps (2026-12-09, ORION): only once you turned them on; the way to change them sits with them.
+    ...(o.google ?? []).map((g): LaunchItem => ({ id: "google", group: GOOGLE_GROUP, key: `google-${g.id}`, label: g.name, line: g.line, url: g.url, googleId: g.id, tint: g.tint })),
+    ...(o.google?.length ? (o.googleFiles ?? []) : []).map((f): LaunchItem => ({ id: "gfile", group: GOOGLE_FILES_GROUP, key: `gfile-${f.id}`, label: f.title, line: `In Google ${GOOGLE_NAMES[f.app]}, opened lately in Lens Browser`, url: f.url, googleId: f.app })),
+    o.google?.length ? row({ id: "gedit", group: GOOGLE_GROUP, label: "Change Google apps", line: "Settings › Profile › Google apps" }) : false,
     o.hasTab && row({ id: "note", group: 2, label: "Note on this page", line: "Notes kept with this page" }),
     o.hasTab && row(o.split ? { id: "split", group: 2, label: "Close split view", line: "Back to one page", keys: "Ctrl Shift S" } : { id: "split", group: 2, label: "Split view", line: "This page beside your last one", keys: "Ctrl Shift S" }),
     o.hasTab && row({ id: "reader", group: 2, label: "Reader view", line: "Just the words of this page" }),
@@ -112,6 +130,9 @@ const ICONS: Record<Exclude<LaunchId, "app">, React.ReactNode> = {
   find: <Search size={16} />,
   store: <Store size={18} />,
   lens: null,
+  google: null,
+  gfile: null,
+  gedit: <Settings2 size={14} />,
 };
 
 /** How long the pointer rests on + before the list opens, ms (the Top Bar's hover intent). */
@@ -219,14 +240,17 @@ export function NewLauncher({ at, items, onPick, onClose, appIcon, boxRef, leavi
     els[j]?.focus();
   };
   const tiles = items.filter((it) => it.group === 1);
-  const rows = items.filter((it) => it.group !== 1);
+  const gtiles = items.filter((it) => it.id === "google");
+  const gfiles = items.filter((it) => it.id === "gfile");
+  const gedit = items.find((it) => it.id === "gedit");
+  const rows = items.filter((it) => it.group !== 1 && it.group !== GOOGLE_GROUP && it.group !== GOOGLE_FILES_GROUP);
   const row = (it: LaunchItem, i: number, list: LaunchItem[]) => (
     // "Your apps" gets a quiet heading so it reads as yours, not as more things to make.
     <React.Fragment key={it.key}>
       {i > 0 && list[i - 1].group !== it.group ? <div className="lb-launch-rule" role="separator" /> : null}
       {it.id === "app" && list[i - 1]?.id !== "app" ? <p className="lb-launch-sub" aria-hidden>Your apps</p> : null}
       <button data-weight="light" role="menuitem" className="lb-launch-item" aria-description={it.line} onClick={() => onPick(it)}>
-        <span className="lb-launch-icon" aria-hidden>{it.id === "app" ? (it.window ? <AppWindow size={16} /> : appIcon?.(it.url ?? "", it.label)) : ICONS[it.id as Exclude<LaunchId, "app">]}</span>
+        <span className="lb-launch-icon" aria-hidden>{it.id === "gfile" && it.googleId ? <span className="lb-launch-gglyph" data-g={it.googleId}>{GOOGLE_GLYPHS[it.googleId]}</span> : it.id === "app" ? (it.window ? <AppWindow size={16} /> : appIcon?.(it.url ?? "", it.label)) : ICONS[it.id as Exclude<LaunchId, "app">]}</span>
         <span className="lb-launch-label">{it.label}</span>
         {it.window ? <AppWindow size={13} className="lb-launch-win" aria-hidden /> : null}
         {it.keys ? <kbd className="lb-kbd">{it.keys}</kbd> : null}
@@ -259,6 +283,29 @@ export function NewLauncher({ at, items, onPick, onClose, appIcon, boxRef, leavi
               </button>
             ))}
           </div>
+        </>
+      ) : null}
+      {gtiles.length ? (
+        <>
+          <div className="lb-launch-rule" role="separator" />
+          <div className="lb-launch-subrow">
+            <p className="lb-launch-sub" aria-hidden>Google apps</p>
+            {gedit ? (
+              <button data-weight="light" role="menuitem" className="lb-launch-edit" aria-label={gedit.label} aria-description={gedit.line} onClick={() => onPick(gedit)}>
+                {ICONS.gedit}
+              </button>
+            ) : null}
+          </div>
+          <div className="lb-launch-tiles is-google" role="group" aria-label="Google apps, open in a tab">
+            {gtiles.map((it) => (
+              <button key={it.key} data-weight="medium" role="menuitem" className="lb-launch-tile" aria-label={`Google ${it.label}`} aria-description={it.line} onClick={() => onPick(it)}>
+                <span className="lb-launch-tile-icon is-tinted" aria-hidden data-g={it.googleId}>{it.googleId ? GOOGLE_GLYPHS[it.googleId] : null}</span>
+                <span className="lb-launch-tile-name">{it.label}</span>
+              </button>
+            ))}
+          </div>
+          {gfiles.length ? <p className="lb-launch-sub" aria-hidden>Recent in Google</p> : null}
+          {gfiles.map((it, i) => row(it, i, gfiles))}
         </>
       ) : null}
       {rest.length ? <div className="lb-launch-rule" role="separator" /> : null}

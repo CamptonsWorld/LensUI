@@ -1093,6 +1093,7 @@ export const DockSurface: React.FC = () => {
             void dockDo("open_dock_popout_tab_cmd", { tab }, "open Settings");
           }}
           openSearch={openInDockLauncher}
+          musicMini={musicMini}
         />
       )}
 

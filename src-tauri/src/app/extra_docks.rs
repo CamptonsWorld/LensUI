@@ -207,7 +207,6 @@ pub(crate) fn sync(app: &AppHandle, cfg: &LensConfig) {
             wc.label = label.clone();
             match tauri::WebviewWindowBuilder::from_config(&app, &wc).and_then(|b| b.build()) {
                 Ok(win) => {
-                    crate::app::place::keep_frameless(&win);
                     // Built on the main monitor and moved to one with other scaling, Windows
                     // rescales it on the way: place it once more (B-62).
                     crate::app::place::place_window(&win, x, y, w, h);
@@ -590,10 +589,6 @@ pub(crate) fn tick(
         if !is_extra(&label) {
             continue;
         }
-        // No classic frame, ever: the window library puts the caption bits back when it
-        // re-applies its flags, and on a scaled display Windows then draws an empty title bar.
-        crate::app::place::drop_frame(&win);
-        crate::app::place::guard_caption(&win);
         let Ok(Some(mon)) = win.fast_current_monitor() else { continue };
         let Ok(wp) = win.fast_outer_position() else { continue };
         let (mp, ms, scale) = (mon.position(), mon.size(), mon.scale_factor());

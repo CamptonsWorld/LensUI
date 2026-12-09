@@ -58,6 +58,9 @@ pub struct BarShow {
     pub paste_preview: bool,
     pub editable: bool,
     pub smart: Option<SmartDto>,
+    /// "light" or "dark": what the screen around the selection looks like, when the bar's tone
+    /// is "auto" (it is then drawn in the opposite). `None` when it wasn't looked at.
+    pub backdrop: Option<String>,
 }
 
 /// Where the bar ended up (the page rises from the selection: up when below it, down when above).
@@ -169,6 +172,7 @@ pub(crate) fn on_found(app: &AppHandle, found: crate::clip::uia::BarFound) {
         paste_preview: avail.paste_preview,
         editable: avail.editable,
         smart: smart_for(&f.text, &cfg, |p| std::path::Path::new(p).exists()),
+        backdrop: if cfg.tone == "auto" { backdrop_at(found.release).map(str::to_string) } else { None },
     };
     if let Ok(mut s) = SESSION.lock() {
         *s = Some(Session { show: show.clone(), release: found.release, lines: f.lines, owner: f.owner, rect: None });
@@ -186,6 +190,16 @@ pub(crate) fn on_found(app: &AppHandle, found: crate::clip::uia::BarFound) {
         let _ = crate::app::setup::build_window_from_config(app, LABEL);
     }
     let _ = app.emit_to(LABEL, EVT_SHOW, &show);
+}
+
+/// Light or dark around the end of the selection: one small look at the screen (240 × 96 px),
+/// reduced to that one word at once (`bar::backdrop_of`). Only when the tone is "auto".
+#[cfg(windows)]
+fn backdrop_at(release: (i32, i32)) -> Option<&'static str> {
+    let (work, _) = work_area_at(release);
+    let r = bar::backdrop_patch(release, work);
+    let pixels = unsafe { crate::win_caption_engine::capture(r.x, r.y, r.w, r.h) }?;
+    bar::backdrop_of(&pixels)
 }
 
 /// The page has laid itself out (logical px): place and show the bar without activating it.
@@ -595,6 +609,7 @@ fn run_hotkey(app: &AppHandle, action: &str) {
             paste_preview: false,
             editable: avail.editable,
             smart: smart_for(&facts.text, &cfg, |p| std::path::Path::new(p).exists()),
+            backdrop: None,
         };
         let sess = Session { show, release, lines: facts.lines, owner: facts.owner, rect: None };
         if let Ok(mut s) = SESSION.lock() {

@@ -109,11 +109,7 @@ pub fn run(app: &AppHandle, call: &BrowserCall) -> Result<Value, String> {
         BrowserCall::Navigate { input, new_tab } => {
             host::ensure_window(app)?;
             host::start_maintenance(app.clone());
-            let search = rt().state.settings.search_url.clone();
-            let url = match classify_address(input, &search) {
-                Some(Address::Url(u)) | Some(Address::Search(u)) => u,
-                _ => search.replace("{q}", &super::model::urlencode(input.trim())),
-            };
+            let url = web_address(input);
             match host::active_view().filter(|_| !*new_tab) {
                 Some((id, view)) => {
                     let parsed: tauri::Url = url.parse().map_err(|_| "That address isn't a valid URL.".to_string())?;
@@ -134,6 +130,106 @@ pub fn run(app: &AppHandle, call: &BrowserCall) -> Result<Value, String> {
             Ok(json!({ "opened": url, "tab": active }))
         }
         BrowserCall::Act { tab, element, act } => act_on(app, tab.as_deref(), *element, act),
+        // The build loop (docs/plans/browser-build-loop-tools.md).
+        BrowserCall::Reload { tab, hard } => {
+            let (id, view) = live_view(app, tab.as_deref())?;
+            let before = host::eval_op(&view, json!({ "op": "loadInfo" }), Duration::from_secs(1)).ok().and_then(|v| v.get("doc").cloned());
+            if *hard {
+                crate::commands::browser::hard_reload(&view)?;
+            } else {
+                view.reload().map_err(|e| e.to_string())?;
+            }
+            let loaded = wait_loaded(&view, before.as_ref(), Duration::from_secs(10));
+            host::emit_state(app);
+            let url = rt().state.tab(&id).map(|t| t.url.clone()).unwrap_or_default();
+            Ok(json!({ "reloaded": id, "url": url, "hard": hard, "loaded": loaded }))
+        }
+        BrowserCall::Console { tab, limit, errors_only } => {
+            let (id, view) = live_view(app, tab.as_deref())?;
+            let url = rt().state.tab(&id).map(|t| t.url.clone()).unwrap_or_default();
+            let v = host::eval_op(&view, json!({ "op": "console", "limit": limit, "errors": errors_only }), Duration::from_secs(4))?;
+            Ok(Value::String(untrusted(app, &url, &crate::control::browser::console_text(&v))))
+        }
+        BrowserCall::Split { tab, input } => {
+            host::ensure_window(app)?;
+            host::start_maintenance(app.clone());
+            let url = web_address(input);
+            let (beside, fresh) = {
+                let mut r = rt();
+                let beside = tab.clone().or_else(|| r.state.active_tab.clone()).ok_or("No tab is open. Open a page with lens_browser_navigate first.")?;
+                let space = r.state.tab(&beside).map(|t| t.space_id.clone()).ok_or("No tab with that id; call lens_browser_tabs again.")?;
+                let now = host::now();
+                // The same path as the page menu's "Open link in split view": a new tab, then split.
+                let fresh = r.state.open_tab(&url, Some(&space), Some(&beside), now)?;
+                r.state.split_with(&beside, &fresh)?;
+                r.state.activate(&beside, now)?;
+                (beside, fresh)
+            };
+            host::layout(app)?;
+            host::save(&rt());
+            host::emit_state(app);
+            Ok(json!({ "opened": url, "tab": fresh, "beside": beside }))
+        }
+    }
+}
+
+/// A web address for what an agent typed: the address itself, or a search.
+fn web_address(input: &str) -> String {
+    let search = rt().state.settings.search_url.clone();
+    match classify_address(input, &search) {
+        Some(Address::Url(u)) | Some(Address::Search(u)) => u,
+        _ => search.replace("{q}", &super::model::urlencode(input.trim())),
+    }
+}
+
+/// After a reload: waits (up to `timeout`) for a new document that has finished loading, so a
+/// console read right after sees the fresh page. `before` is the old document's id.
+fn wait_loaded(view: &tauri::Webview, before: Option<&Value>, timeout: Duration) -> bool {
+    let start = std::time::Instant::now();
+    let mut watch = ReloadWatch::new(before.cloned());
+    while start.elapsed() < timeout {
+        std::thread::sleep(Duration::from_millis(200));
+        if let Ok(v) = host::eval_op(view, json!({ "op": "loadInfo" }), Duration::from_secs(1)) {
+            if watch.loaded(&v) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// Pure: decides from successive `loadInfo` answers whether the reload is done. With the old
+/// document's id, a different id that is "complete" is enough. Without it (the first loadInfo
+/// failed), a "complete" page counts only after the page was seen loading or its id changed, so
+/// the old document is never taken for the new one.
+#[derive(Debug, Default)]
+pub struct ReloadWatch {
+    before: Option<Value>,
+    first: Option<Value>,
+    saw_loading: bool,
+}
+
+impl ReloadWatch {
+    pub fn new(before: Option<Value>) -> Self {
+        Self { before, ..Self::default() }
+    }
+
+    pub fn loaded(&mut self, info: &Value) -> bool {
+        let doc = info.get("doc").cloned();
+        let complete = info.get("ready").and_then(Value::as_str) == Some("complete");
+        if !complete {
+            self.saw_loading = true;
+        }
+        let fresh = match &self.before {
+            Some(b) => doc.as_ref() != Some(b),
+            None => {
+                if self.first.is_none() {
+                    self.first = doc.clone();
+                }
+                self.saw_loading || (doc.is_some() && doc != self.first)
+            }
+        };
+        fresh && complete
     }
 }
 
@@ -276,5 +372,30 @@ mod tests {
             StepRule::NeedsCard(m) => assert!(m.contains("submit") && m.contains("books a table")),
             other => panic!("{other:?}"),
         }
+    }
+
+    #[test]
+    fn reload_waits_for_the_new_document() {
+        let info = |doc: &str, ready: &str| json!({ "doc": doc, "ready": ready });
+        // The old document's id is known: only a different, finished document counts.
+        let mut w = ReloadWatch::new(Some(json!("old")));
+        assert!(!w.loaded(&info("old", "complete")));
+        assert!(!w.loaded(&info("new", "loading")));
+        assert!(w.loaded(&info("new", "complete")));
+        // It isn't (the first loadInfo failed): the old page, still "complete", never counts…
+        let mut w = ReloadWatch::new(None);
+        assert!(!w.loaded(&info("old", "complete")));
+        assert!(!w.loaded(&info("old", "complete")));
+        // …until the page is seen loading,
+        assert!(!w.loaded(&info("new", "interactive")));
+        assert!(w.loaded(&info("new", "complete")));
+        // or its id changes.
+        let mut w = ReloadWatch::new(None);
+        assert!(!w.loaded(&info("old", "complete")));
+        assert!(w.loaded(&info("new", "complete")));
+        // No answer with an id at all is never taken as loaded.
+        let mut w = ReloadWatch::new(None);
+        assert!(!w.loaded(&json!({ "ready": "complete" })));
+        assert!(!w.loaded(&json!({ "ready": "complete" })));
     }
 }

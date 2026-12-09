@@ -2,11 +2,12 @@
 
 Generated from `src-tauri/tauri.conf.json` and `src/main.tsx`.
 
-## Declared windows (37)
+## Declared windows (44)
 
 | Label | Visible at start | Size |
 |---|---|---|
-| `boot` | yes | 340×132 |
+| `boot` | no (on demand) | 340×132 |
+| `startask` | no (on demand) | 380×236 |
 | `dock` | no (on demand) | 920×96 |
 | `topbar` | no (on demand) | 1920×34 |
 | `settings` | no (on demand) | 720×530 |
@@ -27,24 +28,30 @@ Generated from `src-tauri/tauri.conf.json` and `src/main.tsx`.
 | `testerhub` | no (on demand) | 760×860 |
 | `missioncontrol` | no (on demand) | 1180×760 |
 | `studio` | no (on demand) | 1280×820 |
+| `petmaker` | no (on demand) | 1280×800 |
+| `petchat` | no (on demand) | 360×500 |
+| `petlab` | no (on demand) | 400×640 |
 | `voicehud` | no (on demand) | 480×560 |
 | `conversation` | no (on demand) | 960×640 |
 | `approval` | no (on demand) | 520×720 |
 | `nowplaying` | no (on demand) | 1280×800 |
 | `apps` | no (on demand) | 1040×760 |
 | `setup` | no (on demand) | 1280×800 |
+| `featuresetup` | no (on demand) | 1280×800 |
 | `cleaner` | no (on demand) | 1040×760 |
 | `lensmagic` | no (on demand) | 420×620 |
 | `magicstart` | no (on demand) | 640×680 |
 | `arcade` | no (on demand) | 1280×800 |
 | `gestures` | no (on demand) | 320×240 |
-| `dashboard` | no (on demand) | 440×720 |
+| `lensmenu` | no (on demand) | 248×364 |
+| `dashboard` | no (on demand) | 1440×900 |
 | `snip` | no (on demand) | 1100×760 |
 | `magic` | no (on demand) | 360×440 |
 | `deskwidgets` | no (on demand) | 1280×720 |
+| `tour` | no (on demand) | 1280×720 |
 | `pet-main` | no (on demand) | 1280×720 |
 
-## Frontend routes (43) — `index.html?surface=<id>`
+## Frontend routes (51) — `index.html?surface=<id>`
 
 | Route | Module | Window |
 |---|---|---|
@@ -70,15 +77,21 @@ Generated from `src-tauri/tauri.conf.json` and `src/main.tsx`.
 | `snip` | `./snip/SnipSurface` | declared |
 | `magic` | `./magic/MagicSurface` | declared |
 | `dashboard` | `./dashboard/DashboardWindow` | declared |
+| `lensmenu` | `./lensmenu/LensMenu` | declared |
 | `deskwidgets` | `./deskwidgets/DeskWidgetsSurface` | declared |
 | `lensmagic` | `./lensmagic/LensMagicSurface` | declared |
+| `startask` | `./startask/StartAskSurface` | declared |
 | `magicstart` | `./magic/start/MagicStartWindow` | declared |
 | `testerhub` | `./tester/TesterHubSurface` | declared |
 | `focusdim` | `./surfaces/FocusDimSurface` | built at runtime |
 | `approval` | `./approval/ApprovalSurface` | declared |
 | `nowplaying` | `./music/NowPlayingSurface` | declared |
 | `lyricsline` | `./music/LyricsLineSurface` | built at runtime |
+| `gesturehud` | `./gestures/GestureHudSurface` | built at runtime |
 | `pet` | `./surfaces/PetSurface` | built at runtime |
+| `petmaker` | `./surfaces/PetMakerSurface` | declared |
+| `petchat` | `./surfaces/PetChatSurface` | declared |
+| `petlab` | `./surfaces/PetLabSurface` | declared |
 | `apps` | `./apps/AppsSurface` | declared |
 | `cleaner` | `./cleaner/CleanerSurface` | declared |
 | `coreapp` | `./coreapps/CoreAppSurface` | built at runtime |
@@ -87,7 +100,9 @@ Generated from `src-tauri/tauri.conf.json` and `src/main.tsx`.
 | `voicehud` | `./surfaces/VoiceHudSurface` | declared |
 | `arcade` | `./arcade/ArcadeSurface` | declared |
 | `gestures` | `./gestures/GesturesSurface` | declared |
+| `featuresetup` | `./setup/feature/FeatureSetupSurface` | declared |
 | `studio` | `./studio/StudioSurface` | declared |
 | `conversation` | `./surfaces/ConversationSurface` | declared |
+| `tour` | `./guide/TourHostSurface` | declared |
 | `iconsheet` | `./icons/IconSheetSurface` | built at runtime |
 | `orbsheet` | `./presence/OrbSheetSurface` | built at runtime |

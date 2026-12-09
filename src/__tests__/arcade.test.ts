@@ -1,6 +1,8 @@
 // Lens Arcade rules (src/arcade/games.ts).
 import { describe, expect, test } from "bun:test";
-import { IDLE, moveFromGesture, moveFromPad, newDuel, newSays, newStars, nextRound, saysInput, stepDuel, stepStars, SHIP_Y, WIN_SCORE } from "../arcade/games";
+import { IDLE, moveFromGesture, moveFromPad, newDuel, newSays, newStars, nextRound, saysInput, stepDuel, stepStars, SHIP_Y, WIN_SCORE, withPhones } from "../arcade/games";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 describe("Star Catcher", () => {
   test("ships steer and stay on screen", () => {
@@ -76,5 +78,28 @@ describe("Lens Says", () => {
     expect(moveFromPad({ ...IDLE, x: -0.9 }, { ...IDLE, x: -1 })).toBeNull();
     expect(moveFromPad(IDLE, { ...IDLE, a: true })).toBe("pinch");
     expect(moveFromPad(IDLE, { ...IDLE, y: -0.8 })).toBe("up");
+  });
+});
+
+describe("Arcade players: the phone check never loops", () => {
+  const keys = { id: "keys", name: "Keyboard", kind: "keys" as const };
+  const hand = { id: "hand", name: "Your hand", kind: "hand" as const };
+  test("no change keeps the same list, so React does not re-render", () => {
+    const cur = [keys];
+    expect(withPhones(cur, [])).toBe(cur);
+    const two = withPhones(cur, [{ player: 1, name: "iPhone" }, { player: 2, name: "Pixel 8" }]);
+    expect(two.map((p) => p.id)).toEqual(["p1", "p2", "keys"]);
+    expect(withPhones(two, [{ player: 1, name: "iPhone" }, { player: 2, name: "Pixel 8" }])).toBe(two);
+  });
+  test("a phone joining, leaving or renaming makes a new list; the hand and keyboard stay", () => {
+    const cur = withPhones([keys, hand], [{ player: 1, name: "iPhone" }]);
+    expect(cur.map((p) => p.id)).toEqual(["p1", "keys", "hand"]);
+    expect(withPhones(cur, []).map((p) => p.id)).toEqual(["keys", "hand"]);
+    expect(withPhones(cur, [{ player: 1, name: "Pip's phone" }])[0].name).toBe("Pip's phone");
+  });
+  test("the window subscribes once, not every time the players change", () => {
+    const src = readFileSync(join(import.meta.dir, "../arcade/ArcadeSurface.tsx"), "utf8");
+    expect(src).toContain("withPhones(cur,");
+    expect(src).not.toMatch(/\}, \[start\]\);/);
   });
 });

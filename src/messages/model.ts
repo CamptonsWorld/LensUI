@@ -17,6 +17,7 @@ export const APP_COLORS: Record<string, string> = {
   linkedin: "#0a66c2",
   signal: "#3a76f0",
   matrix: "#0dbd8b",
+  beeper: "#4f46e5",
 };
 
 export function appColor(app: string): string {
@@ -58,6 +59,7 @@ export const SNOOZE_OPTIONS = [30, 60, 120, 240];
 
 /** "What Lens can do here" — shown in the conversation header so nobody expects more. */
 export function capability(c: Conversation): string {
+  if (c.source === "beeper") return c.canReply ? "Through Beeper · replies wait for your OK" : "Through Beeper · read only";
   if (c.canReply) return "Quick reply via Matrix";
   if (c.source.startsWith("space:")) return "Opens in its own web-app space · badge only";
   return "Opens the app · badge from notifications";

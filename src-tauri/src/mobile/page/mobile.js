@@ -213,6 +213,8 @@
 
   function setLocks() {
     ["padlocked", "keyslocked", "desklocked", "chatlocked", "agentslocked"].forEach(function (id) { $(id).hidden = level === "full"; });
+    // Closing windows acts as you at the PC, so only Everything phones get the X.
+    document.body.classList.toggle("remoteonly", level !== "full");
   }
 
   // ------------------------------------------------------------------ tabs
@@ -533,10 +535,19 @@
     if (text != null) e.textContent = text;
     return e;
   }
+  // One of the page's own icons (the <symbol>s at the top of index.html).
+  function icon(id) {
+    var NS = "http://www.w3.org/2000/svg", g = document.createElementNS(NS, "svg"), u = document.createElementNS(NS, "use");
+    g.setAttribute("aria-hidden", "true");
+    u.setAttribute("href", "#" + id);
+    g.appendChild(u);
+    return g;
+  }
   function iconImg(src) {
     var i = el("img");
     i.alt = "";
-    if (src && /^data:image\/(png|jpeg|svg\+xml);base64,/.test(src)) i.src = src;
+    // Pictures only: PNG, JPEG or SVG as data (Lens's own app icons are URL-encoded SVG).
+    if (src && /^data:image\/(png|jpeg|svg\+xml)(;base64)?,/.test(src)) i.src = src;
     return i;
   }
   function renderApps(apps) {
@@ -559,14 +570,24 @@
     w.textContent = "";
     if (!list.length) { w.appendChild(el("p", "empty", "No open windows.")); return; }
     list.forEach(function (x) {
-      var b = el("button", "win" + (x.front ? " front" : ""));
+      var row = el("div", "win" + (x.front ? " front" : ""));
+      var b = el("button", "winmain");
+      b.setAttribute("aria-label", "Switch to " + (x.app || x.title));
       b.appendChild(iconImg(x.icon));
       var d = el("div");
       d.appendChild(el("b", "", x.app || x.title));
       d.appendChild(el("small", "", x.title));
       b.appendChild(d);
       b.addEventListener("click", function () { act({ t: "focus", id: x.id }); buzz(8); });
-      w.appendChild(b);
+      row.appendChild(b);
+      var c = el("button", "winx");
+      c.setAttribute("aria-label", "Close " + (x.app || x.title));
+      c.appendChild(icon("i-x"));
+      c.addEventListener("click", function () {
+        if (act({ t: "win", id: x.id, a: "close" })) { toast("Closing " + (x.app || x.title)); row.classList.add("closing"); buzz(10); }
+      });
+      row.appendChild(c);
+      w.appendChild(row);
     });
   }
 
