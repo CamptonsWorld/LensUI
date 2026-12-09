@@ -7,6 +7,12 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 ## [Unreleased]
 
+### Added
+- **Build Lens with your own AI.** A guide (docs/BUILD_WITH_AI.md and the site's Build page) for
+  adding to Lens with the AI you already use: fork, make the change, run `bun run contrib:check`,
+  and open a pull request. Contributors are credited in CONTRIBUTORS.md, and shared looks, desks
+  and plugins can carry who made them. A check on every pull request runs the same steps.
+
 ## [0.7.0] - 2026-12-09
 
 The first Lens for testers who didn't build it. There was no 0.6.0 release, so 0.7.0 carries
