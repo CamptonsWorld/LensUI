@@ -99,8 +99,19 @@ fn ensure(app: &AppHandle, label: &str) -> Result<tauri::WebviewWindow, String> 
     crate::app::setup::build_window_from_config(app, label).ok_or_else(|| format!("the {label} window could not be created"))
 }
 
-/// Opens the Lens Arcade with a game (from Settings, Command, or a phone's Play tab).
+/// Whether this build offers the Lens Arcade. Hidden for now (Campton, 2026-12-09): build with
+/// `LENS_ARCADE=1` (the same variable Vite reads for `__LENS_ARCADE__`, src/features.ts) to turn it
+/// on. To ship it again, make this and src/features.ts default to on.
+pub fn arcade_available() -> bool {
+    matches!(option_env!("LENS_ARCADE"), Some("1"))
+}
+
+/// Opens the Lens Arcade with a game (from Settings, Command, or a phone's Play tab). Does nothing
+/// in a build that hides the Arcade ([`arcade_available`]).
 pub(crate) fn open_arcade(app: &AppHandle, game: &str, player: Option<u64>) {
+    if !arcade_available() {
+        return;
+    }
     let app = app.clone();
     let game = game.to_string();
     std::thread::spawn(move || {

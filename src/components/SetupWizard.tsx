@@ -50,6 +50,7 @@ import { music } from "../music/api";
 import { voiceStatus } from "../voice/contract";
 import { FIND_LATER, GROUPS, LENS_MAP, LENS_PROMISES, TAG_LABEL, featuresFor, laterSteps, startingTicks, type ChoiceTag, type FeatureId } from "../setup/catalogue";
 import { startLater } from "../setup/queue";
+import { ARCADE_ON } from "../features";
 import "../snip/snip.css";
 
 /** One-key snip choices offered with "Use Lens Snip for screenshots" (src-tauri/src/snip/onekey.rs). */
@@ -136,7 +137,8 @@ const STORE_KINDS = [
   { Icon: Shield, label: "Privacy" },
   { Icon: Terminal, label: "Terminal" },
   { Icon: FileText, label: "Notes" },
-  { Icon: Gamepad2, label: "Games" },
+  // Lens Apps' Games lists only the Arcade's games, so the tile goes while the Arcade is hidden.
+  ...(ARCADE_ON ? [{ Icon: Gamepad2, label: "Games" }] : []),
 ];
 
 /** A switch row: label, a line on what it does, and the switch. */

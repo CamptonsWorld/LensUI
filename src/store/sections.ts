@@ -3,6 +3,7 @@
 // docs/plans/plugins.md §5.4 and §5.5.
 import { Compass, Gamepad2, Image, LayoutGrid, Library, Palette, Puzzle, type LucideIcon } from "lucide-react";
 import { useSyncExternalStore } from "react";
+import { ARCADE_ON } from "../features";
 
 export type StoreSectionId = "overview" | "apps" | "plugins" | "games" | "wallpapers" | "themes" | "library";
 
@@ -14,7 +15,7 @@ export interface StoreSection {
   Icon: LucideIcon;
 }
 
-export const STORE_SECTIONS: StoreSection[] = [
+const ALL_SECTIONS: StoreSection[] = [
   { id: "overview", label: "Overview", icon: "compass", Icon: Compass },
   { id: "apps", label: "Apps", icon: "layout-grid", Icon: LayoutGrid },
   { id: "plugins", label: "Plugins", icon: "puzzle", Icon: Puzzle },
@@ -23,6 +24,10 @@ export const STORE_SECTIONS: StoreSection[] = [
   { id: "themes", label: "Themes", icon: "palette", Icon: Palette },
   { id: "library", label: "Library", icon: "library", Icon: Library },
 ];
+
+/** The sections this build shows. Games lists only the Lens Arcade's games, so it goes while the
+ *  Arcade is hidden (src/features.ts, ARCADE_ON). */
+export const STORE_SECTIONS: StoreSection[] = ALL_SECTIONS.filter((s) => s.id !== "games" || ARCADE_ON);
 
 const IDS = new Set<string>(STORE_SECTIONS.map((s) => s.id));
 
@@ -41,7 +46,7 @@ export function sectionFromView(v: string | null | undefined): StoreSectionId | 
   if (s === "discover" || s === "home") return "apps";
   if (s === "updates") return "library";
   if (s === "looks") return "themes";
-  if (s === "arcade") return "games";
+  if (s === "arcade") return ARCADE_ON ? "games" : undefined;
   return isStoreSection(s) ? s : undefined;
 }
 

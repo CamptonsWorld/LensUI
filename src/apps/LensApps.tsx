@@ -18,6 +18,7 @@ import { PluginDetail } from "./PluginDetail";
 import { Plugins } from "./Plugins";
 import { Overview } from "./Overview";
 import { Games } from "./Games";
+import { ARCADE_ON } from "../features";
 import { Themes } from "./Themes";
 import { Wallpapers } from "./Wallpapers";
 import { publishStoreBadges, sectionDirection, sectionFromView, sectionLabel, startSection, type StoreSectionId } from "../store/sections";
@@ -186,7 +187,9 @@ export function LensApps({ initialApp, initialQuery = "", initialView, initialPl
   const [selected, setSelected] = useState<string | null>(initialApp ?? null);
   const [own, setOwn] = useState<StoreSectionId>(() => sectionFromView(demo?.view) ?? startSection({ view: initialView, app: initialApp, plugin: initialPlugin }));
   // One owner: the host when it passes `section`, this component otherwise.
-  const section = controlled ?? own;
+  // Games goes with the Arcade while it is hidden (src/features.ts): a stale "games" lands on the Overview.
+  const asked = controlled ?? own;
+  const section: StoreSectionId = asked === "games" && !ARCADE_ON ? "overview" : asked;
   const [selectedPlugin, setSelectedPlugin] = useState<string | null>(initialApp ? null : (initialPlugin ?? null));
   // Which way the content last moved: forward comes from the right, back from the left.
   const [swap, setSwap] = useState<"fwd" | "back" | null>(null);

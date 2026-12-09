@@ -175,6 +175,7 @@
         ready = true;
         retry = 0;
         level = m.level || "full";
+        setArcade(m.arcade !== false);
         // First connection: Lens hands this phone its own key (the QR code's key is now spent).
         if (m.rekey && /^[A-Za-z0-9_-]{43}$/.test(m.rekey)) {
           dev.key = m.rekey;
@@ -208,6 +209,24 @@
         if (m.forget) refused("forgotten");
         break;
     }
+  }
+
+  // The PC says whether its build offers the Lens Arcade. Without it, Remote has no Play and no
+  // line here mentions games (the Arcade is hidden for now, src/features.ts on the PC).
+  var arcade = true;
+  function setArcade(on) {
+    arcade = on;
+    var b = $("rseg").querySelector('[data-tab="play"]');
+    if (b) b.hidden = !on;
+    ["padlocked", "keyslocked", "desklocked"].forEach(function (id) {
+      var p = $(id) && $(id).querySelector("p");
+      if (!p || on) return;
+      for (var n = p.firstChild; n; n = n.nextSibling) {
+        if (n.nodeType === 3) n.nodeValue = n.nodeValue.replace("media, apps and games only", "media and apps only");
+      }
+    });
+    if (!on && lastRemote === "play") lastRemote = "pad";
+    if (!on && document.body.dataset.tab === "play") setTab("pad");
   }
 
   function setLocks() {
@@ -967,7 +986,7 @@
     document.body.classList.remove("playing");
   });
   function onGame(m) {
-    if (m.game && $("controller").hidden) { setTab("play"); showController(m.game); }
+    if (m.game && arcade && $("controller").hidden) { setTab("play"); showController(m.game); }
     if (m.score != null) $("gamescore").textContent = m.label ? m.label : String(m.score);
     if (m.buzz) buzz(m.buzz);
     if (m.ended) { toast(m.text || "Game over"); }
@@ -1006,9 +1025,11 @@
     { art: "scroll", title: "Answer your agents", text: "When Lens, Claude or another connected app needs your OK, it waits in Agents. Allow, turn down or stop it from here." },
     { art: "game", title: "And a remote", text: "Remote has a trackpad, keys, music and slides, and a game controller for the Lens Arcade." }
   ];
+  var TOUR_NO_ARCADE = "Remote has a trackpad, keys, and a remote for music and slides.";
   var tourAt = 0;
   function drawTour() {
     var s = TOUR[tourAt], a = $("tourart");
+    if (!arcade && s.art === "game") s = { art: "", title: s.title, text: TOUR_NO_ARCADE };
     a.className = "tourart " + s.art;
     a.textContent = "";
     if (s.art === "game") { a.appendChild(el("i", "pc")); a.appendChild(el("i", "star")); }

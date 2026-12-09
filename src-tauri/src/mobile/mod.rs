@@ -681,7 +681,16 @@ fn admit(serial: u64, device: &str, name: &str, pairing: bool, tx: mpsc::Sender<
     emit_info();
     let apps = apps_json();
     let rekey = out.1.map(|k| format!(r#","rekey":"{}""#, k)).unwrap_or_default();
-    Ok(format!(r#"{{"t":"welcome","pc":{},"level":"{}","player":{},"apps":{}{}}}"#, serde_json::to_string(&pc_name()).unwrap_or_default(), out.0.as_str(), serial, apps, rekey))
+    // `arcade`: whether the phone shows Remote › Play (the Arcade can be hidden in a build).
+    Ok(format!(
+        r#"{{"t":"welcome","pc":{},"level":"{}","player":{},"arcade":{},"apps":{}{}}}"#,
+        serde_json::to_string(&pc_name()).unwrap_or_default(),
+        out.0.as_str(),
+        serial,
+        crate::commands::mobile::arcade_available(),
+        apps,
+        rekey
+    ))
 }
 
 fn level() -> Level {

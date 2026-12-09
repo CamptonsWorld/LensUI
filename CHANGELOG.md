@@ -7,6 +7,11 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 ## [Unreleased]
 
+### Removed
+- **Lens Arcade is hidden for now.** Settings › Lens Mobile, Lens Apps' Games, the setup, the
+  Guide, Lens Magic and the phone's Play tab no longer show it. Its games are kept and come back
+  with it.
+
 ## [0.7.0] - 2026-12-09
 
 The first Lens for testers who didn't build it. There was no 0.6.0 release, so 0.7.0 carries
