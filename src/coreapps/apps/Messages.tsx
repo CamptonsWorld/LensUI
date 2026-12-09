@@ -17,6 +17,8 @@ import "../../feeds/Feeds.css";
 import "../../messages/Messages.css";
 
 const LOOKS_KEY = "lens.chat.looks.v1";
+/** Lens Studio emits this after Apply, with the whole looks object, so an open chat changes at once. */
+export const EVT_LOOKS = "lens://chat-looks-changed";
 
 export const Messages: React.FC<{ config: LensConfig | null; updateConfig: (c: LensConfig) => Promise<void> }> = ({ config, updateConfig }) => {
   const [own, setOwn] = useState<Chat[]>(() => loadChats(Date.now()));
@@ -40,6 +42,22 @@ export const Messages: React.FC<{ config: LensConfig | null; updateConfig: (c: L
     setOwn(mine);
     saveChats(mine);
   }, []);
+  // Looks changed somewhere else (Lens Studio, another Lens Chat window): take them in without a reopen.
+  useEffect(() => {
+    let un: (() => void) | undefined;
+    void listen<unknown>(EVT_LOOKS, (e) => setLooks(looksFrom(e.payload))).then((u) => (un = u)).catch(quiet);
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== LOOKS_KEY || !e.newValue) return;
+      try {
+        setLooks(looksFrom(JSON.parse(e.newValue)));
+      } catch {
+        quiet(); // half-written value: the next change brings a whole one
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => (un?.(), window.removeEventListener("storage", onStorage));
+  }, []);
+
   return (
     <AppShell app={coreApp("messages")!} config={config} updateConfig={updateConfig}>
       <div className="ca-column lc-host">
