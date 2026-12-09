@@ -27,6 +27,12 @@ protected your PC", choose More info › Run anyway. Install from the `.exe` on 
 - **Lens ID setup and pictures.** One sheet says what a Lens ID is, takes your name and a picture
   (a colour or a small photo), and makes it. Your picture travels in your ID, so the forum shows
   it beside your posts with no upload. Shown in Lens Forum for now. Not yet checked on a real PC.
+- **Richer Lens Music album pages and lists.** Album pages show the genre, how long ago it came out
+  and the length, with Play on Spotify (when connected) or Open in the app it plays in, and Add to
+  put the whole album in a playlist. Lists get find and sort, a "…" menu on every song, the moving
+  bars on the song playing now, and featured artists under a track's title. Pins show their cover,
+  the side column can show the lyrics beside any page, and Alt+Left/Right or the mouse's side
+  keys go back and forward.
 - **The now-playing box in Lens Music is clickable.** The box takes you to the playing song; the
   album and artist names under the title open their pages.
 - **Lyric cards.** In Lens Music's lyrics, press Lyric card or right-click a line to copy a square

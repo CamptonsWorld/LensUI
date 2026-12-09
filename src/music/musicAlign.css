@@ -233,5 +233,46 @@
 
 /* Library song rows carry no play count or "last played" column (ORION, 12-09). */
 :root .lm-np:not(.lm-mode-compact) .lm-row.is-nometa { grid-template-columns: 24px 40px minmax(0, 1.6fr) minmax(0, 1fr) 52px 32px; }
-:root .lm-np:not(.lm-mode-compact) .lm-cat-tracks .lm-row.is-nometa { grid-template-columns: 24px minmax(0, 1fr) 52px; }
+:root .lm-np:not(.lm-mode-compact) .lm-cat-tracks .lm-row.is-nometa { grid-template-columns: 24px minmax(0, 1fr) 52px 32px; }
 @media (max-width: 860px) { :root .lm-np:not(.lm-mode-compact) .lm-row.is-nometa:not(.lm-cat-tracks .lm-row) { grid-template-columns: 24px 40px minmax(0, 1fr) 52px 32px; } }
+
+/* Library pages, drawn from ORION's reference (12-09): find and sort above a list, a playing mark
+   and a "…" menu on every row, featured artists under a track's title, pins with their covers. */
+:root .lm-np .lm-list-tools { display: flex; align-items: center; gap: 8px; height: 36px; margin: 0 0 6px; padding: 0 4px; }
+:root .lm-np .lm-find { display: inline-flex; align-items: center; gap: 6px; height: 32px; width: min(320px, 100%); padding: 0 4px 0 10px; border-radius: 999px; background: rgb(255 255 255 / 0.07); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12); color: var(--lm-ink-2); animation: lm-pane-in var(--lens-dur-pop) var(--lens-ease-open) both; }
+:root .lm-np .lm-find:focus-within { box-shadow: inset 0 0 0 1px var(--lens-accent-ui); }
+:root .lm-np .lm-find-input { flex: 1 1 auto; min-width: 0; height: 100%; padding: 0; border: 0; background: transparent; color: var(--lm-ink); font: inherit; font-size: 13px; outline: none; }
+:root .lm-np .lm-row-more { position: relative; display: inline-grid; place-items: center; opacity: 0; transition: opacity var(--lens-dur-fast) var(--lens-ease-out); }
+:root .lm-np .lm-row:hover .lm-row-more, :root .lm-np .lm-row:focus-within .lm-row-more, :root .lm-np .lm-row-more:has([aria-expanded="true"]) { opacity: 1; }
+:root .lm-np .lm-row-menu { right: 0; left: auto; top: calc(100% + 4px); min-width: 210px; z-index: 30; }
+:root .lm-np .lm-row.is-now .lm-row-title { color: var(--lens-accent-ui); }
+:root .lm-np .lm-row-i .lm-bars { height: 12px; color: var(--lens-accent-ui); }
+:root .lm-np .lm-row-two { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; min-width: 0; }
+:root .lm-np .lm-row-two > span { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
+:root .lm-np .lm-row-two > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root .lm-np .lm-row-two > small { font-size: 11.5px; font-weight: 600; color: var(--lm-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root .lm-np .lm-album-hero .lm-actions .lm-note { margin: 0; }
+:root .lm-np .lm-rail .lm-pl-thumb.is-round { border-radius: 50%; }
+:root .lm-np .lm-rail .lm-pin-blank { display: inline-grid; place-items: center; background: rgb(255 255 255 / 0.08); color: var(--lm-ink-2); }
+:root .lm-np .lm-rail .lm-pin-item { height: 42px; }
+:root .lm-np .lm-rail .lm-pin-item .lm-pl-thumb { width: 30px; height: 30px; }
+:root .lm-np .lm-rail .lm-nav-two { display: flex; flex-direction: column; gap: 1px; line-height: 1.2; }
+:root .lm-np .lm-rail .lm-nav-two > span, :root .lm-np .lm-rail .lm-nav-two > small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root .lm-np .lm-rail .lm-nav-two > small { font-size: 11px; font-weight: 600; color: var(--lm-ink-2); }
+:root .lm-np .lm-rail .lm-nav-item .lm-bars { height: 12px; color: var(--lens-accent-ui); margin-left: auto; }
+@media (prefers-reduced-motion: reduce) { :root .lm-np .lm-find { animation: none; } }
+
+/* Side column tabs: its list or the song's lyrics, beside whatever page the stage shows. */
+:root .lm-np .lm-q-tabs { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgb(255 255 255 / 0.06); }
+:root .lm-np .lm-q-tab { height: 26px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: var(--lm-ink-2); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; transition: background-color var(--lens-dur-fast) var(--lens-ease-out), color var(--lens-dur-fast) var(--lens-ease-out); }
+:root .lm-np .lm-q-tab:hover { color: var(--lm-ink); }
+:root .lm-np .lm-q-tab[aria-selected="true"] { background: rgb(255 255 255 / 0.14); color: var(--lm-ink); }
+:root .lm-np .lm-q-tab:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring); outline-offset: 1px; }
+:root .lm-np .lm-q-lyrics { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding: 6px 4px 40vh; scrollbar-width: none; mask-image: linear-gradient(180deg, transparent 0, #000 24px, #000 calc(100% - 48px), transparent 100%); animation: lm-pane-in var(--lens-dur-pop) var(--lens-ease-open) both; }
+:root .lm-np .lm-q-line { display: block; width: 100%; padding: 6px 8px; border: 0; border-radius: 8px; background: transparent; color: var(--lm-ink-3, rgb(255 255 255 / 0.4)); font-family: var(--lm-display); font-size: 18px; font-weight: 800; line-height: 1.3; text-align: left; cursor: pointer; transition: color var(--lens-dur-base) var(--lens-ease-out), background-color var(--lens-dur-fast) var(--lens-ease-out); }
+:root .lm-np .lm-q-line:disabled { cursor: default; }
+:root .lm-np .lm-q-line:hover:not(:disabled) { background: rgb(255 255 255 / 0.06); color: var(--lm-ink-2); }
+:root .lm-np .lm-q-line.is-past { color: var(--lm-ink-2); opacity: 0.55; }
+:root .lm-np .lm-q-line.is-now { color: var(--lm-ink); }
+:root .lm-np .lm-q-line:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring); outline-offset: -2px; }
+@media (prefers-reduced-motion: reduce) { :root .lm-np .lm-q-lyrics { animation: none; } }

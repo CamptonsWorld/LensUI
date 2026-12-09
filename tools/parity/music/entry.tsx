@@ -24,6 +24,8 @@ const scene = p.get("scene") || "np-expanded";
 const tint = p.get("tint") === "1";
 const now = SAMPLE as unknown as NowPlaying;
 // Immersive's look for the imm-* scenes (?look=picture|lyrics|cover), as the switcher saves it.
+// ?pins=1 pins an album and an artist for the rail's Pins.
+if (p.get("pins")) localStorage.setItem("lens.music.pins.v1", JSON.stringify([{ kind: "album", album: "Lens Sessions, Vol. 1", artist: "The Placeholders" }, { kind: "artist", name: "Mira Vale" }]));
 if (p.get("look")) localStorage.setItem("lens.music.immersiveLook.v1", p.get("look")!);
 else localStorage.removeItem("lens.music.immersiveLook.v1");
 // Lens playlists for the playlist scenes (?pl=1 seeds two lists and a folder; ?plopen=<id> opens one).
