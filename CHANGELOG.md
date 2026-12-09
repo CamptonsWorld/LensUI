@@ -7,6 +7,11 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 ## [Unreleased]
 
+### Fixed
+- **Selection bar in maximised apps.** With the Windows taskbar hidden, a maximised window was
+  taken for a fullscreen app and Lens paused its input hooks there, so the selection bar never
+  showed. Only true fullscreen pauses them now.
+
 ## [0.7.0] - 2026-12-09
 
 The first Lens for testers who didn't build it. There was no 0.6.0 release, so 0.7.0 carries
@@ -184,9 +189,6 @@ protected your PC", choose More info › Run anyway. Install from the `.exe` on 
 - **About Lens** shows the version and a line from Campton, who makes Lens, with a link to campton.live. The website's home page now ends with the same line and link, and every page's footer has Report a bug and Suggest an idea links.
 
 ### Fixed
-- **Selection bar in maximised apps.** With the Windows taskbar hidden, a maximised window was
-  taken for a fullscreen app and Lens paused its input hooks there, so the selection bar never
-  showed. Only true fullscreen pauses them now.
 - **Selection bar on web pages.** The bar never appeared after selecting text on a web page (Lens
   Browser, Chrome, Edge and apps built like them). Lens asked the wrong part of the page for the
   selection. Not yet checked on a real PC.

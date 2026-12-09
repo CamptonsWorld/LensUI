@@ -130,7 +130,6 @@ export const WHATS_NEW: WhatsNewRelease[] = [
       {
         "title": "Fixed",
         "items": [
-          "Selection bar in maximised apps",
           "Selection bar on web pages",
           "The Dock's \"Finish\" is now called \"Material\"",
           "A new Dock starts compact and calm",
@@ -186,7 +185,6 @@ export const WHATS_NEW: WhatsNewRelease[] = [
           "Settings' Report, Guide and Close are one row of round buttons"
         ],
         "details": [
-          "With the Windows taskbar hidden, a maximised window was taken for a fullscreen app and Lens paused its input hooks there, so the selection bar never showed. Only true fullscreen pauses them now.",
           "The bar never appeared after selecting text on a web page (Lens Browser, Chrome, Edge and apps built like them). Lens asked the wrong part of the page for the selection. Not yet checked on a real PC.",
           "Same setting, clearer name: it is what the Dock is made of, and it no longer reads like the Finish button that closes setup. The setting path stays dock.finish.",
           "The default Floating Dock now has 34 px icons and hides when a window covers it (Smart); magnification stays off and opening an app gives a quick lift. The website's live Dock starts the same way.…",
