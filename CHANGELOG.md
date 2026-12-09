@@ -7,6 +7,19 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 ## [Unreleased]
 
+### Added
+
+- **Website: Forum and Chat.** Two new tabs on the site.
+  The Forum page is the same forum as in the app: once the Lens server is live and the site is built
+  with its address, people read and post there, signed in with a Lens ID kept in their browser. Until
+  then it is a preview on sample topics that calls no server. Chat shows the real Lens Chat with
+  sample character chats and its looks.
+
+### Fixed
+
+- **Forum: the first topic.** Boards read before signing in said nobody could post, so New topic
+  offered no board to someone who had not posted yet. Lens now asks again as you when you press it.
+
 ## [0.7.0] - 2026-12-09
 
 The first Lens for testers who didn't build it. There was no 0.6.0 release, so 0.7.0 carries

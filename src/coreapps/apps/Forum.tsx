@@ -60,6 +60,8 @@ export interface ForumDemo {
   status?: IdentityStatus | null;
   now?: number;
   initial?: { topic?: number; view?: string; composing?: boolean };
+  /** The website's forum (tools/site/live/surfaces/forum.tsx): a real Lens ID kept in the browser, real drafts, links in a new tab. */
+  web?: { create: (name: string, picture: Picture | null) => Promise<IdentityStatus>; card: () => Promise<string>; drafts: { load: () => Drafts; save: (d: Drafts) => void }; openLink: (href: string) => void };
 }
 
 export const Forum: React.FC<{ config: LensConfig | null; updateConfig: (c: LensConfig) => Promise<void>; initialView?: string; demo?: ForumDemo }> = ({ config, updateConfig, initialView, demo }) => {
@@ -74,6 +76,9 @@ export const Forum: React.FC<{ config: LensConfig | null; updateConfig: (c: Lens
 
   // The parity scenes have no identity core: the sheet makes a pretend ID so every step can be shot.
   const [demoStatus, setDemoStatus] = useState<IdentityStatus | null>(demo?.status ?? null);
+  useEffect(() => {
+    if (demo?.web) setDemoStatus(demo.status ?? null);
+  }, [demo?.web, demo?.status]);
   const demoCreate = (n: string, picture: Picture | null): IdentityStatus => ({ hasId: true, id: "did:key:z6MkDemo", shortId: "lens:DEMO-0001", profile: { name: n, picture }, devices: [], thisDevice: null, locked: false });
 
   const usable = !!status?.hasId && !status.locked;
@@ -95,21 +100,23 @@ export const Forum: React.FC<{ config: LensConfig | null; updateConfig: (c: Lens
         { keys: "Ctrl+Enter", label: "Send your reply" },
         { keys: "Esc", label: "Close a sheet" },
       ]}
-      meta={me ? `Signed in with your Lens ID · ${me.short}` : status?.locked ? "Your Lens ID is locked on this PC, so you can read but not post" : "Reading needs no account. Posting uses your Lens ID."}
+      meta={demo?.web && !me ? "Reading needs no account. Posting uses a Lens ID kept in this browser." : me ? `Signed in with your Lens ID · ${me.short}` : status?.locked ? "Your Lens ID is locked on this PC, so you can read but not post" : "Reading needs no account. Posting uses your Lens ID."}
     >
       <LensForum
         api={api}
         me={me}
         now={demo?.now}
         initial={demo?.initial ?? (topic ? { topic } : initialView ? { view: initialView } : undefined)}
-        drafts={demo ? undefined : drafts}
+        drafts={demo ? demo.web?.drafts : drafts}
         onNeedId={() => setMaking(true)}
         onLink={(href) => {
           const safe = safeHref(href);
-          if (safe) void browserOpen(safe).catch(quiet);
+          if (!safe) return;
+          if (demo?.web) demo.web.openLink(safe);
+          else void browserOpen(safe).catch(quiet);
         }}
       />
-      {making && <LensIdSetup status={demo ? demoStatus : status} onStatus={demo ? setDemoStatus : setStatus} onClose={() => setMaking(false)} reason={me ? undefined : "to post, reply and follow"} demo={demo ? { create: demoCreate } : undefined} />}
+      {making && <LensIdSetup status={demo ? demoStatus : status} onStatus={demo ? setDemoStatus : setStatus} onClose={() => setMaking(false)} reason={me ? undefined : "to post, reply and follow"} demo={demo ? (demo.web ? { create: demo.web.create, card: demo.web.card, where: "browser" } : { create: demoCreate }) : undefined} />}
     </AppShell>
   );
 };
