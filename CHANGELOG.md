@@ -14,7 +14,8 @@ up and migrates `%APPDATA%\LensUI` where it can.
   up in Lens. The bar is light over a dark page and dark over a light one. Settings › Lens Magic ›
   Selection bar shows the bar as you change it: colours, what the buttons show, size, which
   buttons and their order. Cut and Add to Shelf moved off the bar; Cut is a switch under More
-  options and Add to Shelf is under ⋯. If you had changed the bar's look, yours is kept.
+  options and Save to Shelf is under ⋯, where it replaces Micro-save (both saved to the Shelf).
+  "Load into context" reads Send to the AI there. If you had changed the bar's look, yours is kept.
   Not yet checked on a real PC.
 
 ### Fixed

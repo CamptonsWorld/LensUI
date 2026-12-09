@@ -14,7 +14,7 @@ import { contextMenuGet } from "../../context/contract";
 import { DEFAULT_PREFS, type MenuPrefs } from "../../context/actions";
 import type { LensConfig } from "../../types/lens";
 import type { SelectionPolicy } from "../../types/generated";
-import { addAction, barCatalogue, barLabel, barHotkeyProblem, barSettings, hotkeyHint, MAX_ACTIONS, moveAction, withBar, type BarSize, type Tone } from "./model";
+import { addAction, barCatalogue, barLabel, barName, BAR_SAME, barHotkeyProblem, barSettings, hotkeyHint, MAX_ACTIONS, moveAction, withBar, type BarSize, type Tone } from "./model";
 import { SelectionBar } from "./SelectionBar";
 import "./selectionBarCard.css";
 
@@ -105,6 +105,8 @@ export const SelectionBarCard: React.FC<Props> = ({ config, updateConfig, advanc
   const sheet = shortcutsFor(config);
   const problemFor = (id: string) => (combo: string) => barHotkeyProblem(combo, id, s, (c) => comboProblem(c, `bar:${id}`, sheet));
   const addable = catalogue.filter((a) => !s.actions.includes(a.id));
+  // A bar saved with Micro-save on it shows (and from the next change, stores) Save to Shelf.
+  s.actions = [...new Set(s.actions.map((id) => BAR_SAME[id] ?? id))];
 
   return (
     <div className="sbc">
@@ -183,7 +185,7 @@ export const SelectionBarCard: React.FC<Props> = ({ config, updateConfig, advanc
       </ol>
       {s.actions.length < MAX_ACTIONS && addable.length ? (
         <div className="sbc-add">
-          <Select label="Add an action" value={adding} options={[{ id: "", label: "Add an action…" }, ...addable.map((a) => ({ id: a.id, label: a.label }))]} onChange={setAdding} />
+          <Select label="Add an action" value={adding} options={[{ id: "", label: "Add an action…" }, ...addable.map((a) => ({ id: a.id, label: barName(a) }))]} onChange={setAdding} />
           <button
             type="button"
             className="sbc-btn"

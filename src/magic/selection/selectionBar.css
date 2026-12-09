@@ -39,12 +39,15 @@ html:has(.sbar-root:not(.is-embedded)), body:has(.sbar-root:not(.is-embedded)) {
   color: #121214;
 }
 
-/* Size: one step down and one up from the 32 px keys. */
-.sbar-root { --sbar-key: 32px; --sbar-pad: 9px; --sbar-icon: 15px; }
-.sbar-root[data-size="small"] { --sbar-key: 27px; --sbar-pad: 7px; font-size: 11.5px; }
-.sbar-root[data-size="large"] { --sbar-key: 38px; --sbar-pad: 12px; font-size: 13.5px; }
-.sbar-root[data-size="large"] .sbar-btn svg { width: 17px; height: 17px; }
-.sbar-root[data-size="small"] .sbar-btn svg { width: 14px; height: 14px; }
+/* Size. Regular is a tight pill (Campton 2026-12-09: the first cut was "way too big with too
+   much whitespace"): 26 px keys, the words close to their icons, 2 px around the row. Large is
+   the old 32 px key for touch and big screens. */
+.sbar-root { --sbar-key: 26px; --sbar-pad: 7px; --sbar-gap: 5px; --sbar-row: 2px; --sbar-radius: 10px; }
+.sbar-root .sbar-btn svg { width: 13px; height: 13px; }
+.sbar-root[data-size="small"] { --sbar-key: 22px; --sbar-pad: 6px; --sbar-gap: 4px; --sbar-radius: 9px; font-size: 11px; }
+.sbar-root[data-size="small"] .sbar-btn svg { width: 12px; height: 12px; }
+.sbar-root[data-size="large"] { --sbar-key: 32px; --sbar-pad: 9px; --sbar-gap: 6px; --sbar-row: 3px; --sbar-radius: 12px; font-size: 13px; }
+.sbar-root[data-size="large"] .sbar-btn svg { width: 15px; height: 15px; }
 .sbar-root.is-embedded { padding: 0; }
 
 .sbar {
@@ -53,7 +56,7 @@ html:has(.sbar-root:not(.is-embedded)), body:has(.sbar-root:not(.is-embedded)) {
   min-width: 0;
   background: var(--sbar-fill, var(--lens-pack-elevated, #111116));
   border: 1px solid var(--lens-border-strong);
-  border-radius: 12px;
+  border-radius: var(--sbar-radius);
   /* The outer hairline (--sbar-rim) is the edge that still reads when the bar and the page are
      the same tone (Light held over a white page). */
   box-shadow: inset 0 1px 0 rgb(var(--lens-ink) / 0.07), 0 0 0 1px var(--sbar-rim, transparent), 0 8px 24px rgb(0 0 0 / 0.34), 0 2px 6px rgb(0 0 0 / 0.24);
@@ -61,21 +64,21 @@ html:has(.sbar-root:not(.is-embedded)), body:has(.sbar-root:not(.is-embedded)) {
   will-change: transform, opacity;
 }
 
-.sbar-row { display: flex; align-items: center; padding: 3px; gap: 0; }
-.sbar-group { display: flex; align-items: center; gap: 1px; }
-.sbar-group + .sbar-group { margin-left: 3px; padding-left: 3px; border-left: 1px solid var(--lens-border); }
+.sbar-row { display: flex; align-items: center; padding: var(--sbar-row); gap: 0; }
+.sbar-group { display: flex; align-items: center; gap: 0; }
+.sbar-group + .sbar-group { margin-left: 2px; padding-left: 2px; border-left: 1px solid var(--lens-border); }
 
 .sbar-btn {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sbar-gap);
   height: var(--sbar-key);
   min-width: var(--sbar-key);
-  padding: 0 8px;
+  padding: 0 6px;
   justify-content: center;
   border: 0;
-  border-radius: 8px;
+  border-radius: calc(var(--sbar-radius) - 3px);
   background: transparent;
   color: var(--lens-fg);
   font: inherit;
@@ -106,11 +109,11 @@ html:has(.sbar-root:not(.is-embedded)), body:has(.sbar-root:not(.is-embedded)) {
 .sbar-btn[data-weight="heavy"] { transition-duration: var(--lens-dur-fast), var(--lens-press-release-heavy, 260ms), var(--lens-dur-fast); }
 
 /* Magic Search is the one labelled, primary button: a faint Lens-cloud edge, nothing more. */
-.sbar-btn.is-search { padding: 0 10px; font-weight: 600; }
+.sbar-btn.is-search { padding: 0 var(--sbar-pad) 0 calc(var(--sbar-pad) + 3px); font-weight: 600; }
 .sbar-btn.is-search::before {
   content: "";
   position: absolute;
-  inset: 6px auto 6px 4px;
+  inset: 5px auto 5px 3px;
   width: 2px;
   border-radius: 1px;
   background: linear-gradient(to bottom, #ff5f6d, #ffc371, #4ade80, #38bdf8, #a78bfa, #f472b6);
@@ -132,7 +135,7 @@ html:has(.sbar-root:not(.is-embedded)), body:has(.sbar-root:not(.is-embedded)) {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 0 11px 6px;
+  padding: 0 9px 4px;
   color: var(--lens-fg-secondary);
   font-size: 11.5px;
   font-variant-numeric: tabular-nums;
@@ -148,9 +151,9 @@ html:has(.sbar-root:not(.is-embedded)), body:has(.sbar-root:not(.is-embedded)) {
 .sbar-more-row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  height: 30px;
-  padding: 0 9px;
+  gap: 7px;
+  height: 26px;
+  padding: 0 8px;
   border: 0;
   border-radius: 7px;
   background: transparent;

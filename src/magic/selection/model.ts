@@ -161,7 +161,7 @@ export const BACKEND_ACTIONS = new Set(["cut", "copy", "paste", "copy_md", "shel
 
 /** Catalogue actions that can go on the bar (surface "selectionBar", plus custom prompt actions). */
 export function barCatalogue(prefs: MenuPrefs = DEFAULT_PREFS, catalog: Catalog = CATALOG): ActionDef[] {
-  return allActions(prefs, catalog).filter((a) => a.surfaces.includes("selectionBar") && a.contexts.some((c) => c === "selection"));
+  return allActions(prefs, catalog).filter((a) => a.surfaces.includes("selectionBar") && a.contexts.some((c) => c === "selection") && !(a.id in BAR_SAME));
 }
 
 const exeName = (p: string) => (p.split(/[\\/]/).pop() ?? "").toLowerCase();
@@ -170,7 +170,7 @@ const exeName = (p: string) => (p.split(/[\\/]/).pop() ?? "").toLowerCase();
 export function actionsForApp(s: SelectionBarConfig, app: string): string[] {
   const name = exeName(app);
   const own = Object.entries(s.perApp).find(([k]) => exeName(k) === name)?.[1];
-  return own && own.length ? own : s.actions;
+  return same(own && own.length ? own : s.actions);
 }
 
 /**
@@ -188,15 +188,29 @@ export function orderBarActions(ids: string[], learn: boolean, usage: UsageCount
  * Shorter names on the bar itself, where every word costs width. "Ask Lens" says who answers:
  * Lens's own chat, with the AI you set up in Lens. Everywhere else the catalogue's label stands.
  */
-export const BAR_LABELS: Record<string, string> = { ask: "Ask Lens", explain: "Explain", summarize: "Summarise", shelf_add: "Shelf", clip: "Note", copy_md: "Markdown", micro_save: "Save", command_open: "Command", context_add: "Context" };
+export const BAR_LABELS: Record<string, string> = { ask: "Ask Lens", explain: "Explain", summarize: "Summarise", shelf_add: "Shelf", clip: "Note", copy_md: "Markdown", command_open: "Command", context_add: "Send to AI" };
 export const barLabel = (a: Pick<ActionDef, "id" | "label">) => BAR_LABELS[a.id] ?? a.label;
+/**
+ * Full names in the bar's More list and its Settings where the catalogue's own name didn't say
+ * what the action does to a selection (Campton 2026-12-09): "Load into context" hands the text
+ * to the AI for your next question, so it says so.
+ */
+export const BAR_NAMES: Record<string, string> = { context_add: "Send to the AI", shelf_add: "Save to Shelf" };
+export const barName = (a: Pick<ActionDef, "id" | "label">) => BAR_NAMES[a.id] ?? a.label;
+/**
+ * One way to save a selection, not two (Campton 2026-12-09: "micro save and shelf are the same
+ * thing"). Both put the text on the Shelf, so the bar offers Save to Shelf only; a bar that had
+ * Micro-save on it gets Save to Shelf in its place.
+ */
+export const BAR_SAME: Record<string, string> = { micro_save: "shelf_add" };
+const same = (ids: string[]) => [...new Set(ids.map((id) => BAR_SAME[id] ?? id))];
 
 function fromAction(a: ActionDef, s: SelectionBarConfig): BarButton {
   return {
     id: a.id,
     kind: "action",
     label: barLabel(a),
-    name: a.label,
+    name: barName(a),
     icon: a.icon,
     hotkey: s.hotkeys[a.id] ?? "",
     backend: BACKEND_ACTIONS.has(a.id),
@@ -230,7 +244,7 @@ export function barView(show: BarShow, s: SelectionBarConfig, prefs: MenuPrefs =
   const top = shown.slice(0, s.maxActions + smart.length);
   const topIds = new Set(top.map((b) => b.id));
   // More is a list with room: it uses the catalogue's full names.
-  const full = (b: BarButton) => ({ ...b, label: byId.get(b.id)?.label ?? b.label });
+  const full = (b: BarButton) => ({ ...b, label: b.name ?? b.label });
   const more = [...shown.slice(top.length).map(full), ...all.filter((a) => !topIds.has(a.id) && !shown.some((b) => b.id === a.id)).map((a) => full(fromAction(a, s)))];
   return {
     clipboard, search, actions: top, more, preview: s.smart ? show.smart ?? null : null, labels: (s.labels as LabelMode) ?? DEFAULT_BAR.labels as LabelMode,

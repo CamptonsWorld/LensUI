@@ -47,7 +47,12 @@ describe("selection bar settings", () => {
     expect([...v.clipboard, v.search!, ...v.actions].map((b) => b.label)).toEqual(["Copy", "Search", "Ask Lens", "Translate", "Explain"]);
     expect(v.search!.name).toBe("Magic Search");
     expect(v.more.find((b) => b.id === "summarize")?.label).toBe("Summarise");
-    expect(v.more.find((b) => b.id === "shelf_add")?.label).toBe("Add to Shelf");
+    // One way to save (no Micro-save beside it), and the context action says where the text goes.
+    expect(v.more.find((b) => b.id === "shelf_add")?.label).toBe("Save to Shelf");
+    expect(v.more.some((b) => b.id === "micro_save")).toBe(false);
+    expect(v.more.find((b) => b.id === "context_add")?.label).toBe("Send to the AI");
+    const had = m.barView({ seq: 1, chars: 9, app: "", category: "", cut: false, copy: true, paste: false, pastePreview: false, editable: false, smart: null } as any, { ...d, actions: ["micro_save", "shelf_add", "ask"] });
+    expect(had.actions.map((b) => b.id)).toEqual(["shelf_add", "ask"]);
   });
 
   test("a bar saved before the look changed: untouched takes the new look, chosen is kept", () => {
