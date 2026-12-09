@@ -6,7 +6,7 @@
 import type { LensConfig } from "../types/lens";
 import { configForStyle } from "./useStylePick";
 import { dockEdgeOf, dockFinishOf, withDockEdge, withDockFinish } from "./finishes";
-import { dockStyleOf } from "./styles";
+import { DOCK_STYLES, dockStyleOf } from "./styles";
 
 export interface DockPreset {
   id: string;
@@ -32,8 +32,18 @@ export function applyDockPreset(config: LensConfig, id: string): LensConfig {
   return withDockEdge(withDockFinish(configForStyle(config, p.style), p.finish), p.edge);
 }
 
-/** The quick look the Dock wears right now, or null when it has been customised. */
+/**
+ * The quick look the Dock wears right now, or null when it has been customised. The icon size
+ * counts too: a quick look sets its style's size, so a Dock at another size (an older default, or
+ * one the person picked) isn't shown as that look, and picking another and coming back can't
+ * quietly change the size.
+ */
 export function activeDockPreset(config: LensConfig): string | null {
   const style = dockStyleOf(config), finish = dockFinishOf(config), edge = dockEdgeOf(config);
-  return DOCK_PRESETS.find((p) => p.style === style && p.finish === finish && p.edge === edge)?.id ?? null;
+  const size = config.dock.iconSize;
+  return (
+    DOCK_PRESETS.find(
+      (p) => p.style === style && p.finish === finish && p.edge === edge && DOCK_STYLES.find((d) => d.id === p.style)?.recommendedIconSize === size,
+    )?.id ?? null
+  );
 }
