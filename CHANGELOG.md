@@ -7,6 +7,12 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-09
+
+The first Lens for testers who didn't build it. There was no 0.6.0 release, so 0.7.0 carries
+everything made since 0.5.1. The installer isn't code-signed yet: if Windows says "Windows
+protected your PC", choose More info › Run anyway. Install from the `.exe` on the release page.
+
 ### Added
 - **Setup covers all of Lens.** A new How Lens works page shows where things are: the orb,
   Settings, the Guide, Search, Help & Feedback. One Choose page holds the rest of Lens in four
@@ -1311,7 +1317,9 @@ Lens build on Windows yet:
 
 - Initial import of Lens UI.
 
-[Unreleased]: https://github.com/CamptonsWorld/LensUI/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/CamptonsWorld/LensUI/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/CamptonsWorld/LensUI/compare/v0.5.1...v0.7.0
+[0.5.1]: https://github.com/CamptonsWorld/LensUI/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/CamptonsWorld/LensUI/releases/tag/v0.5.0
 [0.4.0]: https://github.com/CamptonsWorld/LensUI/releases/tag/v0.4.0
 [0.3.0]: https://github.com/CamptonsWorld/LensUI/releases/tag/v0.3.0
