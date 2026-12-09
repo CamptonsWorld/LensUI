@@ -29,6 +29,8 @@ import { isLiked, toggleLike, useLikes, type LikedSong } from "./localLikes";
 import { AlbumPage, ArtistPage, LibraryPage, type LibNav, type LibraryView } from "./LibraryViews";
 import { emptyAlbum, emptyArtist, findAlbum, findArtist, librarySongs, loadPins, pinId, togglePin, type Pin } from "./library";
 import { forgetCatalog } from "./catalog";
+import { AddToPlaylistItems, PlaylistPage, PlaylistRail, dragSong, songFromLib, usePlaylists, type SongRef } from "./PlaylistViews";
+import type { PlStore } from "./playlists";
 import "./music.css";
 import { oops, quiet } from "../ui/oops";
 import { toast } from "../ui/toastBus";
@@ -65,7 +67,7 @@ interface Props {
   /** Gallery: a saved translation to show, as if it had been loaded. */
   demoTranslation?: string[];
   /** Gallery: open on a library view or an artist's or album's page. */
-  start?: { view?: StageView; page?: Pin };
+  start?: { view?: StageView; page?: Pin; playlist?: string };
 }
 
 const SLEEP_CHOICES: { label: string; minutes: number | null; end?: boolean }[] = [
@@ -101,7 +103,10 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
   const [view, setStageViewRaw] = useState<StageView>(start?.view ?? "history");
   // An artist's or an album's own page, over whatever the stage showed (Back returns to it).
   const [page, setPage] = useState<Pin | null>(start?.page ?? null);
-  const setStageView: React.Dispatch<React.SetStateAction<StageView>> = (v) => (setPage(null), setStageViewRaw(v));
+  // A Lens playlist's page (its id), over the stage like an artist's page.
+  const [plId, setPlId] = useState<string | null>(start?.playlist ?? null);
+  const [plStore, plUpdate] = usePlaylists();
+  const setStageView: React.Dispatch<React.SetStateAction<StageView>> = (v) => (setPage(null), setPlId(null), setStageViewRaw(v));
   const [pins, setPins] = useState<Pin[]>(loadPins);
   const [menu, setMenu] = useState<"view" | "song" | null>(null);
   // Where a right-click on the stage opened its View menu (in the stage's own coordinates).
@@ -114,7 +119,8 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
   const [liked, setLiked] = useState(false);
   const likes = useLikes();
   const songs = useMemo(() => librarySongs(history), [history]);
-  const nav: LibNav = { artist: (name) => setPage({ kind: "artist", name }), album: (album, artist) => setPage({ kind: "album", album, artist }) };
+  const nav: LibNav = { artist: (name) => (setPlId(null), setPage({ kind: "artist", name })), album: (album, artist) => (setPlId(null), setPage({ kind: "album", album, artist })) };
+  const openPlaylist = (id: string) => (setPage(null), setPlId(id));
   const onPin = (p: Pin) => setPins((cur) => togglePin(cur, p));
   const [copied, setCopied] = useState(false);
   useEffect(() => setCopied(false), [now?.trackKey]);
@@ -389,7 +395,15 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
     onCatalog: () => { if (cfg && !fixed) music.setConfig({ ...cfg, catalog: true }).then((c) => (forgetCatalog(), setCfg(c))).catch(oops("turn on artist and album pages")); },
     open: (url: string) => { if (url && !fixed) void invoke("browser_open", { url }).catch(oops("open the link")); },
   };
-  const showLibrary = !!page || libView;
+  const plPage = plId ? plStore.playlists.find((x) => x.id === plId) ?? null : null;
+  // What a playlist can add: every song played here, then liked songs Lens hasn't seen play.
+  const pool: SongRef[] = [
+    ...songs.map(songFromLib),
+    ...likes.filter((l) => !songs.some((x) => x.title.toLowerCase() === l.title.toLowerCase() && x.artist.toLowerCase() === l.artist.toLowerCase()))
+      .map((l) => ({ title: l.title, artist: l.artist, album: "", source: l.source, art: null, durationMs: 0 })),
+  ];
+  const playingRef: SongRef = { title: now.title, artist: now.artist, album: now.album, source: now.sourceLabel, art: now.artwork ?? null, durationMs: now.durationMs };
+  const showLibrary = !!page || !!plPage || libView;
   const search = (q: string) => {
     setQuery(q);
     if (q && (view === "lyrics" || showLibrary)) setStageView("history");
@@ -406,8 +420,8 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
       <div className="lm-backdrop" aria-hidden><img className="lm-backdrop-art" src={art} alt="" /></div>
 
       {mode !== "compact" && (
-        <Rail now={now} view={page ? null : view} onView={pickView} query={query} onQuery={search} likes={likes.length} plays={playedSongs(history, now.title).length}
-          pins={pins} page={page} nav={nav}
+        <Rail now={now} view={page || plPage ? null : view} onView={pickView} query={query} onQuery={search} likes={likes.length} plays={playedSongs(history, now.title).length}
+          pins={pins} page={page} nav={nav} plStore={plStore} plUpdate={plUpdate} plId={plPage ? plId : null} onPlaylist={openPlaylist}
           playlists={caps.library ? playlists : []} />
       )}
       {mode !== "compact" && showRail && <PaneGrip {...sideGrip} label="Sidebar width" className="lm-grip-side" />}
@@ -428,9 +442,9 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
             full screen and the mini player are on keys (L, S, Q, F, M) and on a right-click of the
             stage; Back shows only on an artist or album page. */}
         <div className="lm-stage-tools" data-tauri-drag-region>
-          {page && (
+          {(page || plPage) && (
             <span className="lm-tool-group">
-              <button type="button" data-weight="medium" className="lm-tool" aria-label="Back" data-tip="Back" onClick={() => setPage(null)}><ArrowLeft size={16} /></button>
+              <button type="button" data-weight="medium" className="lm-tool" aria-label="Back" data-tip="Back" onClick={() => (setPage(null), setPlId(null))}><ArrowLeft size={16} /></button>
             </span>
           )}
         </div>
@@ -446,7 +460,10 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
         )}
 
         {showLibrary ? (
-          page ? (
+          plPage ? (
+            <PlaylistPage playlist={plPage} update={plUpdate} pool={pool} spotify={spotify && caps.library}
+              playing={now.title ? playingRef : null} onArtist={nav.artist} onGone={() => setPlId(null)} />
+          ) : page ? (
             artistPage ? <ArtistPage artist={artistPage} likes={likes} nav={nav} pins={pins} onPin={onPin} {...catalogProps} />
               : albumPage ? <AlbumPage album={albumPage} likes={likes} nav={nav} pins={pins} onPin={onPin} {...catalogProps} />
               : <section className="lm-lib"><div className="lm-q-empty lm-lib-empty">Lens hasn't seen {page.kind === "artist" ? page.name : page.album} play on this PC yet.</div></section>
@@ -489,6 +506,7 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
                   <div className="lm-menu lm-menu-down" role="menu">
                     <button type="button" role="menuitem" data-weight="light" onClick={() => (setMenu(null), like())}><Heart size={14} fill={heart ? "currentColor" : "none"} aria-hidden /> {heart ? "Unlike" : "Like"}</button>
                     <button type="button" role="menuitem" data-weight="light" onClick={() => { setMenu(null); navigator.clipboard?.writeText(songText(now)).then(() => setCopied(true)).catch(oops("copy it")); }}><Copy size={14} aria-hidden /> {copied ? "Copied" : "Copy song"}</button>
+                    <AddToPlaylistItems song={playingRef} store={plStore} update={plUpdate} onDone={(_, id) => { setMenu(null); if (id) openPlaylist(id); }} />
                   </div>
                 )}
               </span>
@@ -503,7 +521,7 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
             songOffset={songOffset} onNudge={nudge} onResetNudge={resetNudge}
             translateOn={!!cfg?.lyricsTranslate} translation={translation} translated={translated} view={lyricView} onView={changeView} />
         ) : (
-          <SongList kind={view as "history" | "liked"} now={now} history={history} likes={likes} query={query} onClear={() => setQuery("")} />
+          <SongList kind={view as "history" | "liked"} now={now} history={history} likes={likes} query={query} onClear={() => setQuery("")} store={plStore} update={plUpdate} onPlaylist={openPlaylist} />
         )}
         </>)}
 
@@ -550,7 +568,8 @@ const Bars: React.FC = () => (
 const Rail: React.FC<{
   now: NP; view: StageView | null; onView: (v: StageView) => void; query: string; onQuery: (q: string) => void; likes: number; plays: number; playlists: PlaylistItem[];
   pins: Pin[]; page: Pin | null; nav: LibNav;
-}> = ({ now, view, onView, query, onQuery, likes, plays, playlists, pins, page, nav: go }) => {
+  plStore: PlStore; plUpdate: (f: (s: PlStore) => PlStore) => void; plId: string | null; onPlaylist: (id: string) => void;
+}> = ({ now, view, onView, query, onQuery, likes, plays, playlists, pins, page, nav: go, plStore, plUpdate, plId, onPlaylist }) => {
   const nav: [StageView, React.ReactNode, string, number | null][] = [
     // Home, Liked, Recent (ORION, 12-09). Lyrics lives on the stage's own button and the L key.
     ["home", <Home size={16} aria-hidden />, "Home", null],
@@ -584,6 +603,7 @@ const Rail: React.FC<{
           </button>
         ))}
       </nav>
+      <PlaylistRail store={plStore} update={plUpdate} current={plId} onOpen={onPlaylist} />
       {pins.length > 0 && (
         <>
           <div className="lm-rail-section">Pins <ChevronDown size={13} aria-hidden /></div>
@@ -607,7 +627,7 @@ const Rail: React.FC<{
       </div>
       {playlists.length > 0 && (
         <>
-          <div className="lm-rail-section">Playlists <ChevronDown size={13} aria-hidden /></div>
+          <div className="lm-rail-section">On Spotify <ChevronDown size={13} aria-hidden /></div>
           <div className="lm-nav">
             {playlists.slice(0, 12).map((pl) => (
               <div key={pl.uri} className="lm-nav-item is-static">
@@ -631,15 +651,19 @@ const Rail: React.FC<{
 
 /** The stage's song list, laid out like an album's track list: everything played on this PC, or
  *  what you liked. The song playing now is in the hero, so Played before leaves it out. */
-const SongList: React.FC<{ kind: "history" | "liked"; now: NP; history: Played[]; likes: LikedSong[]; query: string; onClear: () => void }> = ({ kind, now, history, likes, query, onClear }) => {
+const SongList: React.FC<{
+  kind: "history" | "liked"; now: NP; history: Played[]; likes: LikedSong[]; query: string; onClear: () => void;
+  store: PlStore; update: (f: (s: PlStore) => PlStore) => void; onPlaylist: (id: string) => void;
+}> = ({ kind, now, history, likes, query, onClear, store, update, onPlaylist }) => {
   const q = query.trim().toLowerCase();
   const [sort, setSort] = useState<"recent" | "az">("recent");
   const [open, setOpen] = useState<string | null>(null);
   const liked = useLikes();
   const known = history ?? [];
-  const rows: { key: string; title: string; artist: string; source: string; at: number; dur: number; art: string | null }[] = kind === "history"
-    ? playedSongs(history, now.title).map((h) => ({ key: `${h.title}-${h.atMs}`, title: h.title, artist: h.artist, source: h.sourceLabel, at: h.atMs, dur: h.durationMs, art: coverFor(h.title, h.artist, known, h.art) }))
-    : likes.map((h) => ({ key: `${h.title}-${h.at}`, title: h.title, artist: h.artist, source: h.source, at: h.at, dur: 0, art: coverFor(h.title, h.artist, known) }));
+  const rows: { key: string; title: string; artist: string; album: string; source: string; at: number; dur: number; art: string | null }[] = kind === "history"
+    ? playedSongs(history, now.title).map((h) => ({ key: `${h.title}-${h.atMs}`, title: h.title, artist: h.artist, album: h.album, source: h.sourceLabel, at: h.atMs, dur: h.durationMs, art: coverFor(h.title, h.artist, known, h.art) }))
+    : likes.map((h) => ({ key: `${h.title}-${h.at}`, title: h.title, artist: h.artist, album: "", source: h.source, at: h.at, dur: 0, art: coverFor(h.title, h.artist, known) }));
+  const rowRef = (r: (typeof rows)[number]): SongRef => ({ title: r.title, artist: r.artist, album: r.album, source: r.source, art: r.art, durationMs: r.dur });
   const found = q ? rows.filter((r) => `${r.title} ${r.artist}`.toLowerCase().includes(q)) : rows;
   const shown = sort === "az" ? [...found].sort((x, y) => x.title.localeCompare(y.title)) : found;
   const focusSearch = () => document.querySelector<HTMLInputElement>(".lm-search input")?.focus();
@@ -656,7 +680,7 @@ const SongList: React.FC<{ kind: "history" | "liked"; now: NP; history: Played[]
         {shown.map((r, i) => {
           const isLike = kind === "liked" || isLiked(liked, r.title, r.artist);
           return (
-            <div key={r.key} role="listitem" className="lm-row">
+            <div key={r.key} role="listitem" className="lm-row" {...dragSong(rowRef(r))}>
               <span className="lm-row-i lm-mono">{i + 1}</span>
               <Cover src={r.art} className="lm-row-art" />
               <span className="lm-row-title">{r.title}{isLike && <Heart size={12} fill="currentColor" className="lm-row-heart" aria-label="Liked" />}</span>
@@ -669,6 +693,7 @@ const SongList: React.FC<{ kind: "history" | "liked"; now: NP; history: Played[]
                   <div className="lm-menu" role="menu">
                     <button type="button" role="menuitem" data-weight="light" onClick={() => (setOpen(null), toggleLike({ title: r.title, artist: r.artist, source: r.source }))}><Heart size={14} fill={isLike ? "currentColor" : "none"} aria-hidden /> {isLike ? "Unlike" : "Like"}</button>
                     <button type="button" role="menuitem" data-weight="light" onClick={() => { setOpen(null); navigator.clipboard?.writeText([r.title, r.artist].filter(Boolean).join(" — ")).catch(oops("copy it")); }}><Copy size={14} aria-hidden /> Copy song</button>
+                    <AddToPlaylistItems song={rowRef(r)} store={store} update={update} onDone={(_, id) => { setOpen(null); if (id) onPlaylist(id); }} />
                   </div>
                 )}
               </span>

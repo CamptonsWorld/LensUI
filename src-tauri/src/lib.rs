@@ -1101,6 +1101,7 @@ pub fn run() {
             commands::music::music_spotify_disconnect,
             commands::music::music_spotify_queue,
             commands::music::music_spotify_add,
+            commands::music::music_spotify_play_list,
             commands::music::music_spotify_playlists,
             commands::music::music_spotify_save,
             commands::music::music_spotify_is_saved,

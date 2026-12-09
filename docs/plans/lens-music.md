@@ -141,6 +141,17 @@ Asked by ORION in a row of short notes. All in `src/music/musicAlign.css` (loade
 - **Resize:** invisible 6 px edges and 14 px corners (`src/music/ResizeEdges.tsx`) call Windows' own resize (`startResizeDragging`, capability `capabilities/music.json`), so Snap still works. Off when maximised or full screen.
 - Needs the real PC: the corner (DPI 125/150 %), resize at the edges, and that Tauri's own resize strips don't double up.
 
+## Playlists and folders (2026-12-09)
+
+ORION asked for easy playlists with folders and a whole easy flow (reference: a new playlist page with a cover tile, the name and a search to add songs). Built in Lens Music's own style.
+- **Kept on this PC** (`src/music/playlists.ts`, localStorage `lens.music.playlists.v1`, synced across windows). Songs are ones Lens has seen (Recent and Liked).
+- **Make one:** the + beside Playlists in the left pane (New playlist, New folder), a song's menu (Make a new playlist), or a folder's right-click (New playlist here). A new playlist opens its page with the name ready to type, then a search of songs you've played, each with Add.
+- **Fill it:** a song's menu (Add to playlist), drag any song row onto a playlist in the left pane, Add the playing song on the page, or the page's search. Duplicates are skipped.
+- **Tidy it:** rename (double-click in the pane, or click the title), choose a picture (shrunk to 320 px), drag rows to reorder (Alt+Up/Down too), remove songs, delete with Undo in the pane for 8 s. Folders open and close, are renamed, take playlists by drag or Move to, and removing one keeps its playlists.
+- **Play (ORION's choice 12-09):** with the optional Spotify connection, Play on Spotify finds each song (Spotify search, first 50) and plays them in order (`music_spotify_play_list`, Premium; says which it couldn't find). Without it there is no Play button: each song's Open goes back where it played (a Spotify search, Apple Music, Deezer, TIDAL, SoundCloud, Amazon Music, or YouTube Music for browsers), and the page says so plainly.
+- Drag and drop needs `dragDropEnabled: false` on the nowplaying window (Windows' file-drop handler otherwise swallows HTML drags).
+- Needs the real PC: drag onto the pane, the Spotify play call with a real Premium account, spotify:search links.
+
 ## Open questions for Campton
 
 - A floating mini player is a new always-on-top window. Should it be on by default when the Dock mini player is off, or only when chosen?

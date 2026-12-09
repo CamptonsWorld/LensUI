@@ -527,6 +527,14 @@ pub(crate) fn music_spotify_add(uri: String) -> Result<(), String> {
     })
 }
 
+/// Plays a Lens playlist on Spotify, in order (optional Spotify connection, Premium).
+#[tauri::command(async)]
+pub(crate) fn music_spotify_play_list(songs: Vec<spotify::ListSong>) -> Result<spotify::ListPlayed, String> {
+    crate::blocking::block_here(|| {
+        spotify::play_list(&songs)
+    })
+}
+
 #[tauri::command(async)]
 pub(crate) fn music_spotify_playlists() -> Result<Vec<spotify::PlaylistItem>, String> {
     crate::blocking::block_here(|| {

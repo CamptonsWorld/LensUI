@@ -207,3 +207,4 @@ src/browser/LensTabs.tsx
 src/browser/SiteStudio.tsx
 src/music/LibraryViews.tsx
 src/music/ResizeEdges.tsx
+src/music/PlaylistViews.tsx

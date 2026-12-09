@@ -14,6 +14,10 @@ everything made since 0.5.1. The installer isn't code-signed yet: if Windows say
 protected your PC", choose More info › Run anyway. Install from the `.exe` on the release page.
 
 ### Added
+- **Playlists and folders in Lens Music.** Press + in the left pane to make a playlist. It opens
+  ready for a name, a picture and songs: search what you've played and press Add, drag any song onto
+  it, or add the song that's playing. Group playlists in folders. With Spotify connected, Play on
+  Spotify plays the whole list in order. Without it, each song opens where it played.
 - **Hands-free, a new Settings page.** Camera gestures and Voice now sit together, the two ways to
   use the PC without touching it. Lens Mobile keeps the phone remote and the Arcade, and Lens Magic
   points to the new page. Old links and searches still find both.

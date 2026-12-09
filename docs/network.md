@@ -82,8 +82,12 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 | `images.google.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `kagi.com` | Search engine choice and !bang shortcuts in Lens Browser | When you search with it chosen, or type its bang and press Enter |
 | `lens.google.com` | Find similar in Lens Browser's Magic snip (opens Google Lens with the picture's address) | When you choose Find similar on a picture |
+| `listen.tidal.com` | Lens Music playlists: Open searches TIDAL for a song that played there | Only when you press Open on a playlist song; the song's title and artist are in the link |
 | `mail.google.com` | Messages hub web app | When you open it |
 | `messages.google.com` | Messages hub web app | When you open it |
+| `music.amazon.com` | Lens Music playlists: Open searches Amazon Music for a song that played there | Only when you press Open on a playlist song; the song's title and artist are in the link |
+| `music.apple.com` | Lens Music playlists: Open searches Apple Music for a song that played there | Only when you press Open on a playlist song; the song's title and artist are in the link |
+| `music.youtube.com` | Lens Music playlists: Open searches YouTube Music for a song that played there | Only when you press Open on a playlist song; the song's title and artist are in the link |
 | `news.google.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `news.ycombinator.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `ollama.com` | Get Ollama for a model on this PC (Lens Browser › AI) | When you click |
@@ -91,6 +95,7 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 | `orionopenwow.github.io` | ThumbDesk website (Settings › Gaming, Use a controller) | When you click |
 | `outlook.live.com` | Messages hub web app | When you open it |
 | `platform.openai.com` | Get a OpenAI API key | When you click |
+| `soundcloud.com` | Lens Music playlists: Open searches SoundCloud for a song that played there | Only when you press Open on a playlist song; the song's title and artist are in the link |
 | `sourceforge.net` | Equalizer APO download page | When you click |
 | `stackoverflow.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `teams.microsoft.com` | Messages hub web app | When you open it |
@@ -100,6 +105,7 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 | `wiki.archlinux.org` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `www.amazon.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `www.bing.com` | Search engine choice in Lens Browser | When you search with it chosen |
+| `www.deezer.com` | Lens Music playlists: Open searches Deezer for a song that played there | Only when you press Open on a playlist song; the song's title and artist are in the link |
 | `www.ebay.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `www.ecosia.org` | Search engine choice in Lens Browser | When you search with it chosen |
 | `www.goodreads.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
