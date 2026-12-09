@@ -56,17 +56,50 @@ up and migrates `%APPDATA%\LensUI` where it can.
   bug button at the top right of Settings opens Report a problem from any page.
 - **Feedback in Mission Control** (dev build). Every report Lens said yes or no to, with its
   reason. Agree or overrule: a yes puts a bug on the fix round or an idea on the plan.
-- **A full-screen Dashboard.** A click on the Lens orb now opens your Dashboard full screen, in
-  frosted Obsidian. The left rail works like Lens Browser's: Ask Lens, Home, Apps, Widgets and the Lens
-  Store, with Lens Browser and Settings at the bottom. Home shows the time, five widgets (Today,
-  Music, Batteries, Notes and a clock) and your apps. Apps lists every app with a search box. Add
-  apps and Add widgets open the Lens Store right inside the Dashboard. Right-click the orb for the same
-  Lens menu as before. Not yet checked on a real PC.
-- **The Lens orb moved to the top left.** Click it for your Dashboard: Ask Lens, your apps and
-  your widgets, with Add apps and Add widgets taking you to the Lens Store in Lens Browser.
-  Right-click it for the Lens menu: About Lens, Settings, Lens Store, Ask Lens, Force quit, Sleep,
-  Restart, Shut down, Lock and Sign out. Restart, Shut down and Sign out ask for a second click.
-  Not yet checked on a real PC.
+- **The Lens orb sits at the top left and opens Lens Browser.** Click it and Lens Browser flies out
+  of the orb; click again and it goes back in. Your widgets, apps and Ask Lens live on Lens
+  Browser's new tab, and the old Dashboard window is gone (Home is one setting away).
+  Right-click the orb for the Lens menu: About Lens, Settings, Lens Store, Ask Lens, Force quit,
+  Sleep, Restart, Shut down, Lock and Sign out. Restart, Shut down and Sign out ask for a second
+  click.
+- **Lens Browser is the hub.** One left pane with your tabs, chats in the middle and real site
+  icons. Pick any layout (six presets, or set every control yourself), put the tab row above or
+  under, size the pane by dragging, and arrange a new tab with stars, a clock, a note and
+  widgets. Your colours and looks can be shared as `.lenstheme` files. Pinned tabs sit as icons in
+  the tab row, split view holds up to four tabs, and the tab menu folds out.
+- **Chat with your tabs.** In Lens Browser's chat, @ a tab, a file or your history, start a skill
+  with /, keep Notes for Lens, queue asks, tidy tabs with /organise and save a chat with /export.
+  The + key opens Lens docs and asks with your own AI subscription.
+- **Lens Browser does what Chrome does.** One right-click menu that fits what you clicked,
+  Chrome's shortcuts, a command palette, find, tab tools, bookmark tiles, drag to reorder, and
+  your passwords brought over during setup. Learn words in another language while you browse, or
+  translate a page in place.
+- **Lens Browser is lighter.** Pages load reliably, tabs you aren't looking at freeze, the ad and
+  tracker filter is cheaper, and picture in picture appears only while something plays.
+- **Lens Magic has a place to work.** Asks run in the Agent Space, shown as a Workroom with living
+  notes. Lens offers "Keep this in mind?" when something is worth remembering, and you choose.
+- **Lens Chat.** Chats with named characters, each with its own AI, in Lens's matte style, plus
+  projects, files, coding and setup slides.
+- **Lens Pets.** A desktop pet that is Lens Magic's body: make your own in the Pet maker, chat with
+  it, try looks in the Pet lab, and let it sit behind the Dock.
+- **Your desktop as one row.** Folders, apps, pictures and documents line up at the top left; pin
+  anything to it.
+- **Lens Snip, calmer.** A quieter editor, one key to snip, and an option to use it instead of
+  Snipping Tool.
+- **Camera gestures (preview).** Pinch to change the volume, add your own actions, and see hints.
+  Off until you turn it on.
+- **The Guide keeps up by itself.** Every feature is in the Guide and Lens Magic knows them all.
+  Spotlight tours show you around, and a one-minute desktop tour is offered at the end of setup.
+- **"Start Lens?" at sign-in.** A card in the Dock's finish asks before Lens takes over; Lens loads
+  quietly behind it.
+- **Lens Music, redrawn.** A rail with search, Lyrics, Played before, Liked and every app that is
+  playing; a stage tinted from the artwork; a floating control bar; and a Now playing column. Drag
+  the window, close it, and see each thing once.
+- **Lens Chat does what it says.** It shows ready only when your AI really is, page tasks bring
+  the page forward with their OK cards on top, and it can act on this PC through Lens Magic. Pick
+  a model in one click.
+- **Lens ID (first part).** An identity made on your PC, with no email, password or server: keys
+  sealed by Windows, a signed profile and a card you can share. More arrives in later waves.
 - **Plugins in Lens Apps.** Lens Apps now has a left rail with seven sections: Overview, Apps,
   Plugins, Games, Wallpapers, Themes and Library. Plugins are small additions to Lens for the Top
   Bar, the Dock and the Widget Drawer. Eight made by Campton are ready to add: Clock, CPU & Memory,
@@ -110,8 +143,22 @@ up and migrates `%APPDATA%\LensUI` where it can.
   slows to a crawl after a few minutes, the camera can't be opened twice or left on after it should
   stop, it closes while the PC is locked, and Practice stops when Settings is hidden. Practice's
   volume text pointed the wrong way.
+- **Chrome's keys work everywhere in Lens Browser,** even inside frames such as a YouTube embed
+  or a sign-in box: Ctrl+T, Ctrl+W, Ctrl+L, F6, a hard reload with Ctrl+F5, plus Ctrl+N,
+  Ctrl+Shift+W, Alt+Home and Ctrl+Shift+O.
+- **No stray title bars on Lens's desktop windows.** Windows no longer paints its own caption
+  across a Dock when you click it.
+- **One Lens per sign-in.** A second copy no longer starts and pushes the Dock out of sight.
+- **Close always works.** Window buttons step aside when Lens is busy, and never draw a stale
+  frame.
+- **No empty Windows frames** around Docks on other displays or scaled screens, even after a
+  restart.
+- **Light themes show all their text.** Words drawn with colours Lens never defined now use the
+  theme's own, and the widget drawer's meters and action icons show with a monochrome accent.
+- **The Top Bar opens when you rest on it.** Volume and Quick settings open on hover, with a short
+  grace period.
+- **Right-click menus in Lens's own windows**, with the same rows as Lens Browser.
 - Lens Browser no longer leaves an empty window when its page fails to start, and wallpapers on other screens never show an old-style frame.
-- The Dashboard fills the whole screen on a display with different scaling.
 - The desktop row stays smooth on a big desktop and lets go of pinned files you've deleted.
 - Broken plugins added from a file show in the store, so you can remove them.
 - Going to a page or switching tabs leaves Lens Browser's Settings; the new-tab search follows "Suggestions as you type"; video saves use your chosen Downloads folder.
@@ -161,6 +208,14 @@ up and migrates `%APPDATA%\LensUI` where it can.
   reading font for lists (titles keep the rounded face), covers on every song, quiet scroll bars, a
   roomier seek line, and a rounded window. Played before now lists music only: browser videos and
   clips are left out.
+- **New installs update from releases only.** A fresh install checks once a day for published
+  releases. Copies already following every update to main stay there, and the main-build
+  installer still starts on main. Switch any time in Settings › Help & Feedback › Updates.
+- **Lens is lighter at rest.** Slow work left Lens's main thread, feature windows are built only
+  when you open them, idle pages sleep, wallpaper sync runs on its own thread, and Quit leaves at
+  once and cleanly.
+- **The Lens pin matches Chrome's size**, and the start-up bar never blinks: every Dock appears
+  together.
 - **Dock pop-outs open like a shelf.** Settings from the Dock gear and the Dock's search now rise
   straight up out of the Dock, centred on it, and fold back down into it when they close. Settings
   no longer flies in at an angle from the gear, and opening search no longer widens the Dock or

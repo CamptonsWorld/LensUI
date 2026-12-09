@@ -3,7 +3,7 @@
   "hosts": {
     "report.lensdesktop.com": { "kind": "connects", "feature": "Help & Feedback › Send: your report goes privately to Campton (no account)", "when": "Only when you press Send; sends exactly the report you previewed and the reply address you typed, if any" },
     "campton.live": { "kind": "opens", "feature": "Settings › Help & Feedback › About Lens: the founder's website", "when": "Only when you click the campton.live button" },
-    "github.com": { "kind": "connects", "feature": "Updates, Lens Apps downloads, voice/transcription download (whisper.cpp)", "when": "Update check at most once a day once the update key is set; downloads only after you press Download or Install" },
+    "github.com": { "kind": "connects", "feature": "Updates, Lens Apps downloads, voice/transcription download (whisper.cpp)", "when": "Update check at most once a day on releases (hourly if you choose the main channel) once the update key is set; downloads only after you press Download or Install" },
     "objects.githubusercontent.com": { "kind": "connects", "feature": "Where GitHub release downloads redirect", "when": "Same as github.com downloads", "unscanned": true },
     "api.github.com": { "kind": "connects", "feature": "Lens Apps release info; GitHub release widget", "when": "When Lens Apps checks an app, or a GitHub widget you added refreshes" },
     "raw.githubusercontent.com": { "kind": "connects", "feature": "Lens Apps screenshots and icons", "when": "When you open Lens Apps" },

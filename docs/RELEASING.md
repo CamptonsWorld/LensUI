@@ -66,7 +66,7 @@ Until the first submission is accepted, the README keeps saying winget comes lat
 clean `windows-latest` runner: silent install, first launch, install over a running Lens,
 uninstall with Lens running (the uninstaller must run `lens-ui.exe --remove-changes` with no
 failed step, and `tools/e2e/probe.ps1` must find Windows as it was), then the MSI. It runs on pull
-requests that touch the installer, on every `v*` tag, weekly, and by hand (Actions › installer ›
+requests that touch the installer, on every `v*` tag, monthly, and by hand (Actions › installer ›
 Run workflow). Screenshots, logs and the installers are uploaded as the `installer-smoke` artifact.
 Still test on a real Windows 11 VM before publishing: the runner is Windows Server.
 
@@ -91,6 +91,9 @@ its behaviour in `src-tauri/windows/hooks.nsh`.
 5. Open the draft, paste the CHANGELOG section, test the installer on a clean Windows 11 VM, then
    publish. Installed copies only see the update after publishing, because the updater reads
    `releases/latest/download/latest.json`, which skips drafts and pre-releases.
+   The notes point downloaders to the installer `.exe` only, never to the `.bat` launchers in the
+   repository (those start a development build), and keep the SmartScreen steps (More info › Run
+   anyway) until the installers are Authenticode-signed.
 
 `build.yml` still builds an unsigned installer artifact on tags for CI history; the release
 workflow is the one that publishes.
@@ -120,9 +123,12 @@ section pasted into the release) under "What's new". Every window gets the same 
 
 Settings › Help & Feedback › Updates has two channels:
 
-- **Every update to main** (the default during the beta): checks hourly against
-  `releases/download/main-build/latest.json` (`win_update::MAIN_ENDPOINT`).
-- **Releases only:** checks daily against the newest published release (`tauri.conf.json`).
+- **Releases only** (the default for a new install of a release, from 0.7): checks daily against
+  the newest published release (`tauri.conf.json`).
+- **Every update to main:** checks hourly against `releases/download/main-build/latest.json`
+  (`win_update::MAIN_ENDPOINT`). A fresh install of a main build (`Lens-main-setup.exe`) starts
+  here, because `main-channel.yml` compiles it with `LENS_DEFAULT_CHANNEL=main`. Copies whose
+  `updates.json` was saved before 0.7 without a channel keep following main.
 
 `.github/workflows/main-channel.yml` runs on every push to main. It builds the NSIS installer at
 version `<next patch>-main.<run number>` (above the last release, below the next one), signs it

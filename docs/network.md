@@ -34,7 +34,7 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 | `en.wikipedia.org` | Magic Search Wikipedia results | Only when you run a Magic Search; the search text is sent |
 | `fsn1-speed.hetzner.com` | Network speed test | Only when you run a speed test and pick this server |
 | `generativelanguage.googleapis.com` | Google Gemini as your AI provider (Lens Magic, your own key) | Only when you pick it as Lens Magic's AI, add your own key, and the AI privacy mode allows cloud; sends the prompt and the context shown |
-| `github.com` | Updates, Lens Apps downloads, voice/transcription download (whisper.cpp) | Update check at most once a day once the update key is set; downloads only after you press Download or Install |
+| `github.com` | Updates, Lens Apps downloads, voice/transcription download (whisper.cpp) | Update check at most once a day on releases (hourly if you choose the main channel) once the update key is set; downloads only after you press Download or Install |
 | `html.duckduckgo.com` | Magic Search web results | Only when you run a Magic Search; the search text is sent |
 | `huggingface.co` | Whisper speech models for voice and transcription | Only after you press Download; checked against a pinned SHA-256 |
 | `lrclib.net` | Synced lyrics | While synced lyrics are on (off by default) and a song plays; sends title, artist, album, length |

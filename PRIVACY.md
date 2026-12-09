@@ -61,7 +61,7 @@ adds a host that isn't listed there. In short:
 
 | What | Host | When | What is sent |
 |---|---|---|---|
-| Update check | `github.com` | Every hour on the "Every update to main" channel (the default during the beta), once a day on releases, every 30 minutes for a copy run from its source folder. Off in Settings › Help & Feedback › Updates | Your Lens version (standard request) |
+| Update check | `github.com` | Once a day on "Releases only" (the default for new installs), every hour on the "Every update to main" channel, every 30 minutes for a copy run from its source folder. Off in Settings › Help & Feedback › Updates | Your Lens version (standard request) |
 | Downloads you ask for | `github.com`, `objects.githubusercontent.com`, `huggingface.co` | Only after you press Download or Install; files are checked against pinned SHA-256 fingerprints | Nothing beyond the request |
 | Lens Apps | `api.github.com`, `raw.githubusercontent.com`, and winget | When you open Lens Apps or install/update an app | Which app |
 | Ad and tracker blocking in Lens Browser | `easylist.to` | Weekly while blocking is on (on by default), once you've opened Lens Browser | Nothing beyond the request |
