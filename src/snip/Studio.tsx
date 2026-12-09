@@ -3,8 +3,8 @@
 // save, pin, keep in the Lens clipboard, paste to Claude, ask, or hand to an app.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowUpRight, Check, ChevronDown, Copy, Crop, Droplets, Eraser, Grid3x3, GripVertical, Highlighter, Languages, ListOrdered, MoreHorizontal, MousePointer2,
-  PenLine, Redo2, ShieldCheck, Sparkles, Square, SunDim, TextCursor, Type, Undo2, X,
+  ArrowUpRight, Check, ChevronDown, Copy, Crop, Frame as FrameIcon, Droplets, Eraser, Grid3x3, GripVertical, Highlighter, Languages, ListOrdered, MoreHorizontal, MousePointer2,
+  PenLine, Redo2, ScanText, ShieldCheck, Sparkles, Square, SunDim, TextCursor, Type, Undo2, X,
 } from "lucide-react";
 import type { Analysis, RecentTarget, SnipInfo, SnipSettings, WindowInfo } from "./api";
 import { snipExport, snipOpenIn, snipRecent, snipRunningApps, snipToClaude } from "./api";
@@ -484,6 +484,8 @@ export const Studio: React.FC<StudioProps> = ({ info, settings, ai, area, fill, 
       flash(String(e));
     }
   };
+  // "Copy text" / "Copy code" copy the whole text, which "Copy all" above already does: one Copy.
+  const magic = chips.filter((c) => !(c.type === "copy" && c.text.trim() === ocrText.trim()));
   const red = redactionCount(doc);
 
   const dragStart = (e: React.DragEvent) => {
@@ -690,89 +692,119 @@ export const Studio: React.FC<StudioProps> = ({ info, settings, ai, area, fill, 
             />
           ) : null}
 
-          <section className="snip-section" aria-label="Magic">
-            <h4>
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                <Sparkles size={13} /> Magic
-              </span>
-            </h4>
+          {/* Read top to bottom (ORION 2026-12-09, "slightly confusing"): what Lens read, what Lens
+              Magic can do with it, what it would hide, then the frame. Every press is a key, every
+              heading is a plain label, and there is one Copy for the whole text. */}
+          <section className="snip-section" aria-label="Text in the snip">
+            <div className="snip-sec-head">
+              <h4>
+                <ScanText size={13} aria-hidden /> Text
+              </h4>
+              {avail.hasText ? (
+                <button data-weight="medium" type="button" className="snip-btn lens-key snip-key-sm" onClick={() => void runAction("copyText")}>
+                  <Copy size={12} aria-hidden /> Copy all
+                </button>
+              ) : null}
+            </div>
+            {analysis?.error ? <div className="snip-muted">{analysis.error}</div> : null}
+            {!ocrReady ? <div className="snip-muted">Reading the text on this PC…</div> : null}
+            {avail.hasText ? <div className="snip-ocr">{ocrText}</div> : ocrReady && !analysis?.error ? <div className="snip-muted">{cut && analysis?.ocr?.lines.length ? "No text in the part you kept." : "No text found."}</div> : null}
+            {entities.length ? (
+              <div className="snip-found">
+                <div className="snip-sublabel">Found in the text · press one to copy it</div>
+                <EntityChips entities={entities} onCopy={(en) => void copyEntity(en)} />
+              </div>
+            ) : null}
+            {hasWords && editable && tool !== "livetext" ? (
+              <button data-weight="light" type="button" className="snip-btn snip-row-btn" aria-keyshortcuts="L" onClick={() => pickTool("livetext")}>
+                <TextCursor size={14} aria-hidden />
+                <span>Select words on the image</span>
+                <kbd className="snip-kbd">L</kbd>
+              </button>
+            ) : null}
+            {translation.length ? (
+              <button data-weight="medium" type="button" className="snip-btn lens-key" onClick={() => setTranslation([])}>
+                <Languages size={13} aria-hidden /> Show original text
+              </button>
+            ) : null}
+          </section>
+
+          <section className="snip-section" aria-label="Lens Magic">
+            <div className="snip-sec-head">
+              <h4>
+                <Sparkles size={13} aria-hidden /> Lens Magic
+              </h4>
+            </div>
             {!ocrReady ? (
               <div className="snip-muted">Reading the snip on this PC…</div>
-            ) : chips.length ? (
-              <div className="snip-magic">
-                {chips.map((c) => (
-                  <button key={c.id} type="button" data-weight="medium" className="snip-btn" onClick={() => void runMagic(c)}>
-                    {c.label}
-                  </button>
-                ))}
-              </div>
+            ) : magic.length ? (
+              <>
+                <div className="snip-magic">
+                  {magic.map((c) => (
+                    <button key={c.id} type="button" data-weight="medium" className="snip-btn lens-key snip-magic-key" onClick={() => void runMagic(c)}>
+                      <span>{c.label}</span>
+                      {c.type === "ask" ? null : c.type === "open" ? <ArrowUpRight size={13} aria-hidden /> : <Copy size={12} aria-hidden />}
+                    </button>
+                  ))}
+                </div>
+                {magic.some((c) => c.type === "ask") ? <div className="snip-muted snip-small">Asks open in Lens Magic with this snip.</div> : null}
+              </>
             ) : (
               <div className="snip-muted">Turn on Lens Magic in Settings to ask about your snips.</div>
             )}
           </section>
 
-          <section className="snip-section" aria-label="Sensitive details">
-            <h4>
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                <ShieldCheck size={13} /> Hide sensitive details
-              </span>
+          <section className="snip-section" aria-label="Private details">
+            <div className="snip-sec-head">
+              <h4>
+                <ShieldCheck size={13} aria-hidden /> Private details
+              </h4>
               {suggestions.length ? (
-                <button data-weight="medium" type="button" className="snip-btn" style={{ height: 24 }} onClick={acceptAll}>
+                <button data-weight="medium" type="button" className="snip-btn lens-key snip-key-sm" onClick={acceptAll}>
                   Hide all
                 </button>
               ) : null}
-            </h4>
+            </div>
             {!settings.autoRedact ? (
               <div className="snip-muted">Suggestions are off. Turn on "Suggest what to hide" in Snip settings.</div>
             ) : !ocrReady ? (
               <div className="snip-muted">Reading the text on this PC…</div>
             ) : suggestions.length ? (
-              suggestions.map((s, i) => (
-                <label key={i} className="snip-sugg">
-                  <input type="checkbox" checked={isRedacted(doc, s.rect)} onChange={() => toggleSuggestion(i)} />
-                  <span>
-                    {s.label}
-                    <br />
-                    <span className="p">{s.preview}</span>
-                  </span>
-                  <span className="snip-conf">{s.confidence >= 0.8 ? "Likely" : s.confidence >= 0.6 ? "Maybe" : "Unsure"}</span>
-                </label>
-              ))
+              <>
+                <div className="snip-muted snip-small">Tick what to hide in the image.</div>
+                {suggestions.map((s, i) => (
+                  <label key={i} className="snip-sugg">
+                    <input type="checkbox" checked={isRedacted(doc, s.rect)} onChange={() => toggleSuggestion(i)} />
+                    <span>
+                      {s.label}
+                      <br />
+                      <span className="p">{s.preview}</span>
+                    </span>
+                    <span className="snip-conf">{s.confidence >= 0.8 ? "Likely" : s.confidence >= 0.6 ? "Maybe" : "Unsure"}</span>
+                  </label>
+                ))}
+              </>
             ) : (
-              <div className="snip-muted">Nothing that looks like an email, phone, card, key or IP address.</div>
+              <div className="snip-ok">
+                <Check size={14} aria-hidden />
+                <span>
+                  Nothing private found
+                  <span className="snip-muted snip-small">Checked for emails, phone numbers, cards, keys and IP addresses.</span>
+                </span>
+              </div>
             )}
-            {red ? <div className="snip-muted">{red} area{red === 1 ? " is" : "s are"} hidden. They're burned into the image you copy, save or share.</div> : null}
-          </section>
-
-          <section className="snip-section" aria-label="Text in the snip">
-            <h4>
-              Text
-              {avail.hasText ? (
-                <button data-weight="medium" type="button" className="snip-btn" style={{ height: 24 }} onClick={() => void runAction("copyText")}>
-                  <Copy size={12} /> Copy
-                </button>
-              ) : null}
-            </h4>
-            {analysis?.error ? <div className="snip-muted">{analysis.error}</div> : null}
-            <EntityChips entities={entities} onCopy={(en) => void copyEntity(en)} />
-            {avail.hasText ? <div className="snip-ocr">{ocrText}</div> : ocrReady && !analysis?.error ? <div className="snip-muted">{cut && analysis?.ocr?.lines.length ? "No text in the part you kept." : "No text found."}</div> : null}
-            {avail.hasText && editable && tool !== "livetext" ? <div className="snip-muted">Press L to select words on the image.</div> : null}
-            {translation.length ? (
-              <button data-weight="medium" type="button" className="snip-btn" onClick={() => setTranslation([])}>
-                <Languages size={13} /> Show original text
-              </button>
-            ) : null}
+            {red ? <div className="snip-muted snip-small">{red} area{red === 1 ? " is" : "s are"} hidden. They're burned into the image you copy, save or share.</div> : null}
           </section>
 
           <section className="snip-section" aria-label="Beautify">
-            <h4>
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                <Sparkles size={13} /> Frame
-              </span>
-            </h4>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+            <div className="snip-sec-head">
+              <h4>
+                <FrameIcon size={13} aria-hidden /> Frame
+              </h4>
+            </div>
+            <div className="snip-frames">
               {BEAUTIFY.map((b) => (
-                <button key={b.id} type="button" data-weight="medium" className={`snip-btn ${beautify === b.id ? "on" : ""}`} aria-pressed={beautify === b.id} onClick={() => setBeautify(b.id)}>
+                <button key={b.id} type="button" data-weight="medium" className={`snip-btn lens-key ${beautify === b.id ? "on" : ""}`} aria-pressed={beautify === b.id} onClick={() => setBeautify(b.id)}>
                   {b.label}
                 </button>
               ))}

@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import ReactDOM from "react-dom/client";
 import "../../../src/styles/tokens.css";
 import "../../../src/styles/global.css";
+import "../../../src/styles/raised.css";
 import "../../../src/surfaces/ControlCenterSurface.css";
 import "../../../src/snip/snip.css";
 import { useLensState } from "../../../src/hooks/useLensState";
@@ -234,6 +235,14 @@ const Gallery: React.FC = () => {
       // The grab from the website's demo: the page shows through behind it, nothing marked up yet.
       if (p.get("img")) return <div className="snip-root"><Studio {...base} analysis={{ ocr: { language: "en-US", text: "", lines: [] }, suggestions: [], error: null }} settings={DEFAULT_SNIP_SETTINGS} demo={{ history: empty(), focus: 0 }} /></div>;
       return desktop(<div className="snip-root"><Studio {...base} settings={DEFAULT_SNIP_SETTINGS} demo={{ history: hist, focus: 0 }} /></div>);
+    case "studio-clean": {
+      // The case from the field (2026-12-09): plain text with a link and nothing private to hide,
+      // Lens Magic on. The side panel should read top to bottom without guessing.
+      const lines = ["space 2", "Q Search anything", "TABS", "@ Hey", "CHATS Z", "Hey", "c", "YouTube", "youtube.com/watch", "New chat"];
+      const ocrLines = lines.map((l, i) => ({ words: l.split(" ").map((t, j) => ({ text: t, rect: { x: 80 + j * 90, y: 120 + i * 30, w: 80, h: 20 } })) }));
+      const ocr = { language: "en-US", text: lines.join("\n"), lines: ocrLines };
+      return desktop(<div className="snip-root"><Studio {...base} analysis={{ ocr, suggestions: [], error: null }} settings={DEFAULT_SNIP_SETTINGS} demo={{ history: empty(), focus: 0 }} /></div>);
+    }
     case "editor": {
       // The editor window after a snip: the Studio fills its own window (fill), sized by Lens and
       // resizable by the person. Shot at several window sizes to catch layout breaks.
