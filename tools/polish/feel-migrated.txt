@@ -117,6 +117,7 @@ src/browser/ApprovalCard.tsx
 src/browser/BookmarksPanel.tsx
 src/browser/BrowserSetup.tsx
 src/browser/FindBar.tsx
+src/browser/HeroOrb.tsx
 src/browser/QrPopover.tsx
 src/browser/SearchBox.tsx
 src/browser/BrowserSurface.tsx
