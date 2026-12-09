@@ -531,3 +531,24 @@
     transform: none;
   }
 }
+
+/* Lens Mobile setup: the pairing code beside its one thing to do. */
+.fsu-pair {
+  display: grid;
+  gap: 14px;
+  justify-items: center;
+  align-content: center;
+}
+.fsu-qr {
+  width: min(260px, 32vh);
+  aspect-ratio: 1;
+  border-radius: 18px;
+  background: #fff;
+  padding: 12px;
+}
+.fsu-qr-wait {
+  opacity: 0.35;
+}
+.fsu-pair .fsu-tries {
+  width: 100%;
+}
