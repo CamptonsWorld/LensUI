@@ -14,6 +14,9 @@ everything made since 0.5.1. The installer isn't code-signed yet: if Windows say
 protected your PC", choose More info › Run anyway. Install from the `.exe` on the release page.
 
 ### Added
+- **Search suggestions in Lens Music.** As you type, the left pane's search suggests artists,
+  albums, playlists and songs you've played on this PC. Before you type, it shows your recent searches
+  and what played lately. Nothing leaves your PC.
 - **Playlists and folders in Lens Music.** Press + in the left pane to make a playlist. It opens
   ready for a name, a picture and songs: search what you've played and press Add, drag any song onto
   it, or add the song that's playing. Group playlists in folders. With Spotify connected, Play on

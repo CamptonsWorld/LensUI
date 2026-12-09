@@ -152,6 +152,10 @@ ORION asked for easy playlists with folders and a whole easy flow (reference: a 
 - Drag and drop needs `dragDropEnabled: false` on the nowplaying window (Windows' file-drop handler otherwise swallows HTML drags).
 - Needs the real PC: drag onto the pane, the Spotify play call with a real Premium account, spotify:search links.
 
+## Search suggestions (2026-12-09)
+
+The left pane's search suggests as you type (`src/music/searchSuggest.ts`, `SearchBox.tsx`): artists, albums, playlists and songs from this PC, a few of each, best match first (whole start, then a word start, then anywhere; accents ignored). Before typing it shows recent searches (kept on this PC, clear button) and what played lately. Up/Down/Enter/Escape; Enter without a pick keeps the typed search. Picking an artist, album or playlist opens its page; a song filters Recent to it. Offline: it reads only what Lens already keeps.
+
 ## Open questions for Campton
 
 - A floating mini player is a new always-on-top window. Should it be on by default when the Dock mini player is off, or only when chosen?

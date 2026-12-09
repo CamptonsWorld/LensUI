@@ -27,7 +27,8 @@ import { LensMusicMark } from "./LensMusicMark";
 import { LensLogo } from "../browser/LensLogo";
 import { isLiked, toggleLike, useLikes, type LikedSong } from "./localLikes";
 import { AlbumPage, ArtistPage, LibraryPage, type LibNav, type LibraryView } from "./LibraryViews";
-import { emptyAlbum, emptyArtist, findAlbum, findArtist, librarySongs, loadPins, pinId, togglePin, type Pin } from "./library";
+import { emptyAlbum, emptyArtist, findAlbum, findArtist, libraryAlbums, libraryArtists, librarySongs, loadPins, pinId, togglePin, type LibSong, type Pin } from "./library";
+import { SearchBox } from "./SearchBox";
 import { forgetCatalog } from "./catalog";
 import { AddToPlaylistItems, PlaylistPage, PlaylistRail, dragSong, songFromLib, usePlaylists, type SongRef } from "./PlaylistViews";
 import type { PlStore } from "./playlists";
@@ -421,7 +422,7 @@ export const NowPlayingView: React.FC<Props> = ({ mode: modeProp, onMode, onClos
 
       {mode !== "compact" && (
         <Rail now={now} view={page || plPage ? null : view} onView={pickView} query={query} onQuery={search} likes={likes.length} plays={playedSongs(history, now.title).length}
-          pins={pins} page={page} nav={nav} plStore={plStore} plUpdate={plUpdate} plId={plPage ? plId : null} onPlaylist={openPlaylist}
+          pins={pins} page={page} nav={nav} plStore={plStore} plUpdate={plUpdate} plId={plPage ? plId : null} onPlaylist={openPlaylist} songs={songs}
           playlists={caps.library ? playlists : []} />
       )}
       {mode !== "compact" && showRail && <PaneGrip {...sideGrip} label="Sidebar width" className="lm-grip-side" />}
@@ -569,7 +570,12 @@ const Rail: React.FC<{
   now: NP; view: StageView | null; onView: (v: StageView) => void; query: string; onQuery: (q: string) => void; likes: number; plays: number; playlists: PlaylistItem[];
   pins: Pin[]; page: Pin | null; nav: LibNav;
   plStore: PlStore; plUpdate: (f: (s: PlStore) => PlStore) => void; plId: string | null; onPlaylist: (id: string) => void;
-}> = ({ now, view, onView, query, onQuery, likes, plays, playlists, pins, page, nav: go, plStore, plUpdate, plId, onPlaylist }) => {
+  songs: LibSong[];
+}> = ({ now, view, onView, query, onQuery, likes, plays, playlists, pins, page, nav: go, plStore, plUpdate, plId, onPlaylist, songs }) => {
+  const sugSource = useMemo(() => ({
+    songs, artists: libraryArtists(songs), albums: libraryAlbums(songs),
+    playlists: plStore.playlists.map((p) => ({ id: p.id, name: p.name, count: p.songs.length })),
+  }), [songs, plStore]);
   const nav: [StageView, React.ReactNode, string, number | null][] = [
     // Home, Liked, Recent (ORION, 12-09). Lyrics lives on the stage's own button and the L key.
     ["home", <Home size={16} aria-hidden />, "Home", null],
@@ -583,10 +589,7 @@ const Rail: React.FC<{
   ];
   return (
     <aside className="lm-rail" aria-label="Your music">
-      <label className="lm-search">
-        <Search size={14} aria-hidden />
-        <input className="lens-pill-input is-small" type="search" placeholder="Search" aria-label="Search your songs" value={query} onChange={(e) => onQuery(e.target.value)} />
-      </label>
+      <SearchBox query={query} onQuery={onQuery} source={sugSource} onArtist={go.artist} onAlbum={go.album} onPlaylist={onPlaylist} />
       <div className="lm-rail-section">Your music <ChevronDown size={13} aria-hidden /></div>
       <nav className="lm-nav" aria-label="Show">
         {nav.map(([id, icon, label, n]) => (
