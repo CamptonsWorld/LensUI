@@ -8,16 +8,9 @@ up and migrates `%APPDATA%\LensUI` where it can.
 ## [Unreleased]
 
 ### Added
-- **Richer Lens Music album pages and lists.** Album pages show the genre, how long ago it came out
-  and the length, with Play on Spotify (when connected) or Open in the app it plays in, and Add to
-  put the whole album in a playlist. Lists get find and sort, a "…" menu on every song, the moving
-  bars on the song playing now, and featured artists under a track's title. Pins show their cover,
-  the side column can show the lyrics beside any page, and Alt+Left/Right or the mouse's side
-  keys go back and forward.
-- **The now-playing box in Lens Music is clickable.** The box takes you to the playing song; the
-  album and artist names under the title open their pages.
-
 ### Fixed
+- **Forum: the first topic.** Boards read before signing in said nobody could post, so New topic
+  offered no board to someone who had not posted yet. Lens now asks again as you when you press it.
 - **Lens Music in the installed app now looks like it was designed.** The app loaded Music's layout
   fixes before its base styles, so the player bar overlapped the heart, the corners didn't match
   Windows' rounding and the window buttons sat off. Fixed for good, plus: no swatches behind

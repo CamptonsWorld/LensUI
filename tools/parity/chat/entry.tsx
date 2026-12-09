@@ -54,8 +54,17 @@ const SCENES: Record<string, S> = {
   "look-colour": { w: 780, h: 580, chats: CHATS, layout: "split", initial: { open: "andrea" }, look: "" },
 };
 
+// The website (&site=1) shows what Lens Chat does today: chats with characters. Chats with people,
+// groups and bridges are left out there, and so are pet faces (Desktop Pets are hidden for now).
+const SITE = p.get("site") === "1";
+const noPets = <T,>(v: T): T => (Array.isArray(v) ? (v.map(noPets) as T) : v && typeof v === "object" ? ((v as { kind?: string; petId?: string }).petId ? ({ kind: "initials" } as T) : (Object.fromEntries(Object.entries(v).map(([k, x]) => [k, noPets(x)])) as T)) : v);
+const forSite = (s: S): S => {
+  const chats = noPets(CHATS.filter((c) => c.contact.kind === "agent"));
+  return { ...s, chats, initial: { ...s.initial, open: chats[0]?.id } };
+};
+
 const Gallery: React.FC = () => {
-  const s = SCENES[scene] ?? SCENES.split;
+  const s = SITE ? forSite(SCENES[scene] ?? SCENES.split) : SCENES[scene] ?? SCENES.split;
   const [chats, setChats] = useState(s.chats);
   const start = s.look === undefined ? undefined : s.look && chatThemeById(s.look) ? withTheme(DEFAULT_LOOK, s.look) : withTheme(DEFAULT_LOOK, CHAT_THEMES.find((t) => t.family === "Colour")!.id);
   const worn = start && (s.fade || s.more) ? { ...start, fill: "gradient" as const, mine: "#7c3aed", mine2: "#db2777", backdrop: "gradient" as const, shadow: "soft" as const, composer: "pill" as const, days: "line" as const, radius: 20 } : start;
@@ -71,7 +80,7 @@ const Gallery: React.FC = () => {
   }, [s.more]);
   if (scene === "avatars") return <Avatars />;
   return (
-    <div style={{ padding: 24, background: "var(--lens-bg-base)", minHeight: "100%", boxSizing: "border-box" }}>
+    <div style={{ padding: 24, background: SITE ? "transparent" : "var(--lens-bg-base)", minHeight: "100%", boxSizing: "border-box" }}>
       <div id="frame" style={{ width: s.w, height: s.h }}>
         <LensChat chats={chats} onChats={setChats} now={NOW} initial={s.initial} layout={s.layout} ask={fakeAsk} looks={looks} onLooks={looks ? setLooks : undefined} />
       </div>

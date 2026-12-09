@@ -43,6 +43,10 @@ Screenshots of every scene in dark and light: `node tools/parity/forum/build.mjs
 
 Tests: `forumModel.test.ts` (markup safety, nesting, drafts), `lensServer.test.ts` (rules and moderation).
 
+## On the website
+
+The site's Forum page (`forum.html`) shows this same window. While the forum is closed it is a preview on sample topics that calls no server. Once the server is live and the site is built with its address, it is the real forum: reading needs nothing, posting uses a Lens ID kept in the browser ([LENS_ID.md](LENS_ID.md#on-the-website)). `forum.html#topic/<n>` opens a topic.
+
 ## Not built yet
 
 Pictures in posts (profile pictures are in), member profile pages, a moderator screen in the app (the server has the routes; today they are called by hand), full-text search, notifications on the Bar, and opening `lens://forum/...` links from outside the app.
