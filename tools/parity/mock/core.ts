@@ -10,6 +10,7 @@ import { placeholderArt } from "../../../src/music/art";
 import { applyPatch } from "../../../src/hooks/configPatch";
 import { STARTER_PETS } from "../../../src/pets/art/starters";
 import { synthHand } from "../../../src/gestures/classify";
+import { DEFAULT_VOICE_CONFIG } from "../../../src/voice/contract";
 const params = new URLSearchParams(location.search);
 const preset = params.get("preset") || "obsidian";
 const W = (globalThis as any);
@@ -791,7 +792,21 @@ if (params.get("music") === "1") {
 {
   const mobileOn = params.get("mobile");
   if (mobileOn) (config as any).mobile = { enabled: true, level: "full" };
-  if (params.get("gestures")) (config as any).gestures = { enabled: true, when: "media", sensitivity: 3, off: [], map: {}, flip: false, hints: true };
+  // ?gestures=on | off (set up, then switched off) | sit (on, "where you sit" saved, Always looking).
+  // Settings › Hands-free › Voice: ?voice=on draws it switched on with an engine; otherwise off.
+  const voiceOn = params.get("voice") === "on";
+  handlers.voice_status = () => ({
+    config: { ...DEFAULT_VOICE_CONFIG, enabled: voiceOn, ...(voiceOn ? { whisper_server_path: "C:\w\whisper-server.exe", whisper_model_path: "C:\w\ggml-base.bin" } : {}) },
+    phase: voiceOn ? "idle" : "off", engine_ready: voiceOn, hotkey_error: null, mic_error: null,
+  });
+  handlers.voice_commands = () => [];
+  handlers.voice_list_mics = () => [{ id: "usb", name: "HD Pro Webcam C920" }, { id: "array", name: "Microphone Array" }];
+  const gx = params.get("gestures");
+  if (gx)
+    (config as any).gestures = {
+      enabled: gx !== "off", setupDone: true, when: "media", sensitivity: 3, off: [], map: {}, flip: false, hints: true,
+      ...(gx === "sit" ? { calibration: { size: 0.19, x: 0.42, y: 0.55, spread: 0.42 }, alwaysLooking: true } : {}),
+    };
   const now = Date.now();
   const info = () => ({
     on: !!mobileOn,
@@ -1011,7 +1026,7 @@ if (params.get("help") === "1") {
 // Feature setups (src/setup/feature/): ?surface=featuresetup&flow=gestures|voice. Practice sends a
 // steady open palm (as the person sees it) and a camera that's on, so the camera pages draw a hand.
 if (params.get("surface") === "featuresetup") {
-  const flow = params.get("flow") === "voice" ? "voice" : "gestures";
+  const flow = params.get("flow") === "voice" ? "voice" : params.get("flow") === "calibrate" ? "calibrate" : "gestures";
   handlers.feature_setup_flow = () => flow;
   let feed = 0;
   handlers.gestures_practice = (a: any) => {

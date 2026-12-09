@@ -1,5 +1,5 @@
 // The hidden gestures window (docs/GESTURES.md). Exists only while camera gestures are on, and
-// opens the camera only while Lens says it may (Settings › Lens Mobile › When the camera may be
+// opens the camera only while Lens says it may (Settings › Hands-free › When the camera may be
 // on). Frames are read into MediaPipe's Hand Landmarker, which runs here on this PC from files
 // bundled with Lens; nothing is fetched, recorded, written to disk or sent anywhere. Only gesture
 // names (and, while a game or the practice view is open, the hand's position) leave this window.

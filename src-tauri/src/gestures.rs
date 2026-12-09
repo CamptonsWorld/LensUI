@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct GesturesConfig {
-    /// Off by default. Turned on only in Settings › Lens Mobile › Camera gestures.
+    /// Off by default. Turned on only in Settings › Hands-free › Camera gestures.
     pub enabled: bool,
     /// When the camera may be on: "media" (only while music or a video is playing), "games"
     /// (only in the Lens Arcade and the practice view) or "always" (while you're signed in and the

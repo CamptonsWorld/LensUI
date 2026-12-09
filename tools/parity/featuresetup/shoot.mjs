@@ -14,7 +14,8 @@ const { chromium } = await import(process.env.ROBUST_PLAYWRIGHT || "playwright")
 
 const PRESETS = (process.env.PARITY_PRESETS || "obsidian,alabaster-daylight").split(",");
 const FLOWS = {
-  gestures: ["welcome", "camera", "wake", "swipes", "pinch", "holds", "choices", "done"],
+  gestures: ["welcome", "camera", "sit", "wake", "swipes", "pinch", "holds", "choices", "done"],
+  calibrate: ["sit", "done"],
   voice: ["welcome", "engine", "mic", "start", "try", "say", "done"],
 };
 const T = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml" };

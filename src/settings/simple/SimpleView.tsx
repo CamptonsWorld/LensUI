@@ -19,6 +19,7 @@ import { openConnectAi } from "../../lensmagic/ConnectAiHost";
 import { Segmented, Toggle } from "../../ui";
 import { useStartupBlock } from "../../hooks/useStartupBlock";
 import type { PageId } from "../registry";
+import { openSettingsAt } from "../../update/useLensUpdate";
 import "./simple.css";
 
 
@@ -357,10 +358,10 @@ const Ai: React.FC<SimpleProps> = ({ config, updateConfig, onMore }) => {
         </button>
       </Card>
       <Card title="Voice" desc="Hold to talk, or say “Lens…”.">
-        <button data-weight="light" type="button" className="ss-link" onClick={() => invoke("toggle_surface", { label: "palette" }).catch(() => onMore("voice"))}>
+        <button data-weight="light" type="button" className="ss-link" onClick={() => invoke("toggle_surface", { label: "palette" }).catch(() => void openSettingsAt("handsfree#voice"))}>
           Try the assistant ›
         </button>
-        <button data-weight="light" type="button" className="ss-link" onClick={() => onMore("voice")}>
+        <button data-weight="light" type="button" className="ss-link" onClick={() => void openSettingsAt("handsfree#voice")}>
           Voice settings ›
         </button>
       </Card>

@@ -19,7 +19,7 @@ What Lens can do, and where people find it. Use these names exactly. Send people
 - Magic menu: Lens Magic for whatever is under the pointer. Open: Ctrl+Alt+Q.
 - Selection bar, Magic Search: Actions on text you select: explain, rewrite, search. Open: Off by default: Settings › Lens Magic › Selection bar.
 - Magic Start: A Start button that opens Lens Magic first. Open: Off by default: Settings › Lens Magic.
-- Voice: Local dictation and voice commands; push-to-talk on Right Ctrl. Open: Off by default: Settings › Lens Magic › Voice.
+- Voice: Local dictation and voice commands; push-to-talk on Right Ctrl. Open: Off by default: Settings › Hands-free › Voice.
 - Lens Snip: Snip any part of the screen, mark it up, copy or save it; can replace Snipping Tool. Open: Ctrl+Alt+X, or a one-key snip you pick (Home, End, Print Screen).
 - Lens Browser: A calm browser that's part of your desktop: Lens home, mini player, site buttons, and Ask Lens about any page. Open: The first Dock pin, the Start menu or the desktop shortcut.
 - Tab tools in Lens Browser: Pick several tabs with Ctrl or Shift, rename a tab, save tabs as a folder, reload every few minutes, and set a tab's volume up to 300 %. Open: Right-click a tab in the left pane or the tab row. Ctrl+click or Shift+click to pick several.
@@ -40,7 +40,7 @@ What Lens can do, and where people find it. Use these names exactly. Send people
 - Lens Chat: Talk to people and to your own named characters, each with a face and personality. Open: Launcher › Lens Chat.
 - Feeds: The sites and channels you follow, in one calm reader. Open: Launcher › Feeds, or the Dashboard.
 - Lens Mobile: Your PC from your phone by QR: live desktop, chat with Lens, and a remote. Open: Settings › Lens Mobile.
-- Camera gestures: Open palm wakes, swipe for desktops, pinch to play, pinch and slide for volume, point to ask Lens. Open: Off by default: Settings › Lens Mobile › Camera gestures.
+- Camera gestures: Open palm wakes, swipe for desktops, pinch to play, pinch and slide for volume, point to ask Lens. Open: Off by default: Settings › Hands-free › Camera gestures.
 - Lens Arcade: Three small games. Open: Settings › Lens Mobile, or Lens Apps › Games.
 - Desktop pet: A pixel pet on your desktop that shows what Lens Magic is doing; make your own in the Pet maker. Open: Settings › Pets; click the pet for its menu.
 - Lens Apps: The Lens Store: apps for your PC, plugins for Lens, games, wallpapers, themes and your library. Open: Settings › Lens Apps, the Dashboard's Store, or Lens Browser.

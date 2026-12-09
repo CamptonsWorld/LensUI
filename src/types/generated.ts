@@ -2078,7 +2078,7 @@ export interface GestureCalibration {
 
 /** Rust: `gestures::GesturesConfig` */
 export interface GesturesConfig {
-  /** Off by default. Turned on only in Settings › Lens Mobile › Camera gestures. */
+  /** Off by default. Turned on only in Settings › Hands-free › Camera gestures. */
   enabled: boolean;
   /**
    * When the camera may be on: "media" (only while music or a video is playing), "games"

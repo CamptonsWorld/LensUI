@@ -41,12 +41,19 @@ async function shot(name, url, { w = 1100, h = 900, act, scale = 2 } = {}) {
   await pg.close();
 }
 await shot("pc-settings-pair", "surface=settings&preset=obsidian&tab=mobile&mobile=pair&gestures=on");
-await shot("pc-settings-gestures", "surface=settings&preset=obsidian&tab=mobile&mobile=on&gestures=on", {
-  act: async (pg) => {
-    await pg.evaluate(() => document.querySelector('[data-section="gestures"]')?.scrollIntoView());
-    await pg.waitForTimeout(200);
-  },
-});
+// Camera gestures and Voice live on Settings › Hands-free (2026-12-08).
+const to = (sec) => async (pg) => {
+  await pg.evaluate((s) => document.querySelector(`[data-section="${s}"]`)?.scrollIntoView(), sec);
+  await pg.waitForTimeout(200);
+};
+for (const preset of ["obsidian", "alabaster-daylight"]) {
+  await shot(`pc-handsfree-${preset}`, `surface=settings&preset=${preset}&tab=handsfree&gestures=sit&voice=on`);
+  await shot(`pc-handsfree-sit-${preset}`, `surface=settings&preset=${preset}&tab=handsfree&gestures=sit&voice=on`, { act: to("gestures"), h: 1400 });
+  await shot(`pc-handsfree-off-${preset}`, `surface=settings&preset=${preset}&tab=handsfree&gestures=off`, { act: async (pg) => pg.evaluate(() => document.querySelector(".sh-state")?.scrollIntoView({ block: "center" })) });
+  await shot(`pc-handsfree-voice-${preset}`, `surface=settings&preset=${preset}&tab=handsfree&gestures=on&voice=on`, { act: to("voice") });
+  await shot(`pc-mobile-${preset}`, `surface=settings&preset=${preset}&tab=mobile&mobile=on&gestures=on`);
+  await shot(`pc-magic-voice-pointer-${preset}`, `surface=settings&preset=${preset}&tab=ai`, { act: async (pg) => pg.evaluate(() => [...document.querySelectorAll(".sh-state")].find((e) => /Hands-free/.test(e.textContent || ""))?.scrollIntoView({ block: "center" })) });
+}
 await shot("pc-settings-light", "surface=settings&preset=alabaster-daylight&tab=mobile&mobile=on");
 await shot("pc-arcade-lobby", "surface=arcade&preset=obsidian&mobile=on", { w: 1280, h: 800 });
 const play = (card, keys) => async (pg) => {

@@ -46,6 +46,7 @@ export const VoiceFlow: React.FC<{ onClose: () => void; accent?: string }> = ({ 
   const [tried, setTried] = useState<Set<number>>(new Set());
   const [commands, setCommands] = useState<VoiceCommandInfo[]>([]);
   const turnedOn = useRef(false);
+  const micPicked = useRef(false);
   const page = VOICE_PAGES[index].id;
   const eyebrow = (what: string) => `Step ${index + 1} of ${VOICE_PAGES.length} · ${what}`;
 
@@ -92,13 +93,16 @@ export const VoiceFlow: React.FC<{ onClose: () => void; accent?: string }> = ({ 
 
   useEffect(() => setPeak((p) => (page === "mic" ? Math.max(p, level) : p)), [level, page]);
 
-  // The microphone test runs only while its page is open.
+  // The microphone test runs only while its page is open. Lens keeps a test open for 8 s, so it is
+  // asked again every 5 s: otherwise the bar froze while the person was still on the page.
   useEffect(() => {
     if (page !== "mic") return;
     voiceTestMic(true).catch(oops("start the microphone test"));
-    // Lens stops a test after 8 seconds, so keep it going while this page is open.
-    const again = window.setInterval(() => void voiceTestMic(true).catch(quiet), 6000);
-    return () => { window.clearInterval(again); void voiceTestMic(false).catch(quiet); };
+    const again = window.setInterval(() => void voiceTestMic(true).catch(quiet), 5000);
+    return () => {
+      window.clearInterval(again);
+      void voiceTestMic(false).catch(quiet);
+    };
   }, [page]);
 
   const engineSet = !!cfg && cfg.whisper_server_path.trim() !== "" && cfg.whisper_model_path.trim() !== "";
@@ -141,14 +145,20 @@ export const VoiceFlow: React.FC<{ onClose: () => void; accent?: string }> = ({ 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, found]);
 
+  // The microphone picked on the mic page is saved at once, so the bar shows that microphone.
+  const pickMic = (micId: string) => {
+    setDraft((d) => ({ ...d, micId }));
+    micPicked.current = true;
+    setPeak(0);
+    void write({ mic_id: micId });
+  };
   const skipAll = () => {
     const b = before.current;
-    if (turnedOn.current && b) void write(voiceRestore(b));
+    if ((turnedOn.current || micPicked.current) && b) void write(voiceRestore(b));
     onClose();
   };
   const finish = () => {
-    // Voice can only be on once its speech engine is on this PC (Settings holds the same line).
-    void write({ ...voicePatch(draft), enabled: engineSet }).then(onClose);
+    void write(voicePatch(draft, engineSet)).then(onClose);
   };
 
   const keys = prettyKeys(cfg?.ptt_hotkey ?? "RightCtrl");
@@ -252,7 +262,7 @@ export const VoiceFlow: React.FC<{ onClose: () => void; accent?: string }> = ({ 
               <span>
                 <b>Microphone</b>
               </span>
-              <select className="cc-select" value={draft.micId} onChange={(e) => setDraft((d) => ({ ...d, micId: e.target.value }))}>
+              <select className="cc-select" value={draft.micId} onChange={(e) => pickMic(e.target.value)}>
                 <option value="">Windows default</option>
                 {mics.map((m) => (
                   <option key={m.id} value={m.id}>
@@ -323,7 +333,11 @@ export const VoiceFlow: React.FC<{ onClose: () => void; accent?: string }> = ({ 
         </div>
       )}
 
-      {page === "done" && <DoneSlide title={engineSet ? "Voice is ready" : "Voice needs its speech engine"} sub={engineSet ? "Finish saves these. Keys, the wake phrase and every command are in Settings › Lens Magic › Voice." : "Go back to Speech engine to get it. Finish saves your other choices and leaves voice off."} rows={voiceSummary(draft, keys, wake, micName, engineSet)} />}
+      {page === "done" && <DoneSlide
+          title={engineSet ? "Voice is ready" : "Voice stays off for now"}
+          sub={engineSet ? "Finish saves these. Keys, the wake phrase and every command are in Settings › Hands-free › Voice." : "Finish saves these, but voice needs the speech engine first. Go back to Speech engine, or turn voice on later in Settings › Hands-free › Voice."}
+          rows={voiceSummary(draft, keys, wake, micName, engineSet)}
+        />}
     </SetupSlides>
   );
 };

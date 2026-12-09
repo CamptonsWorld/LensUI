@@ -9,7 +9,6 @@ import { BridgeInbox } from "../../bridge/BridgeInbox";
 import { TranscriptionCard } from "../../media/TranscriptionCard";
 import { McpCard } from "../../components/McpCard";
 import { AgentsPane } from "../../components/AgentsPane";
-import { VoiceCard } from "../../components/VoiceCard";
 import { MagicCard } from "../../components/MagicCard";
 import { SelectionBarCard } from "../../magic/selection/SelectionBarCard";
 import { ContextMenuCard } from "../../context/ContextMenuCard";
@@ -52,9 +51,16 @@ export const AiCommandPage: React.FC<PageProps> = ({ section, config, updateConf
       </Section>
     </SectionGroup>
     <SectionGroup id="everyday" title="Everyday">
-      <Section id="voice" title="Voice" summary="Hold to talk, “Lens…” commands, conversation mode" defaultOpen={section === "voice"} forceOpen={section === "voice"}>
-        <VoiceCard />
-      </Section>
+      <StateNote
+        kind="info"
+        action={
+          <button type="button" data-weight="medium" className="cc-btn cc-btn-ghost" onClick={() => void openSettingsAt("handsfree#voice")}>
+            Open Voice
+          </button>
+        }
+      >
+        Voice is in Settings › Hands-free now, beside camera gestures.
+      </StateNote>
       <Section id="command" title="Lens Command" summary="Hotkey, Mini, slash commands" defaultOpen={section === "command"} forceOpen={section === "command"}>
         <CommandCard config={config} onUpdateConfig={updateConfig} />
       </Section>

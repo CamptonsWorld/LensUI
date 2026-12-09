@@ -231,6 +231,10 @@
 .fsu-meter {
   height: 14px;
 }
+/* The level in ink, not the (monochrome, near-white in light themes) accent. */
+.fsu .fsu-meter span {
+  background: var(--lens-fg);
+}
 .fsu-note {
   margin: 0;
   color: var(--lens-fg);
@@ -291,4 +295,14 @@
 }
 .fsu-row option {
   color: initial;
+}
+
+/* The step line and the Done mark in the theme's own ink: the setups pass a monochrome accent, which in a light theme
+   is near white, so the accent circle and its white tick vanished on the light background. */
+.fsu .wiz-eyebrow {
+  color: var(--lens-fg);
+}
+.fsu .wiz-done-mark {
+  background: var(--lens-fg);
+  color: var(--lens-surface-solid, #000);
 }

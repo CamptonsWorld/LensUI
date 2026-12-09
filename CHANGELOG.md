@@ -14,6 +14,9 @@ everything made since 0.5.1. The installer isn't code-signed yet: if Windows say
 protected your PC", choose More info › Run anyway. Install from the `.exe` on the release page.
 
 ### Added
+- **Hands-free, a new Settings page.** Camera gestures and Voice now sit together, the two ways to
+  use the PC without touching it. Lens Mobile keeps the phone remote and the Arcade, and Lens Magic
+  points to the new page. Old links and searches still find both.
 - **Setup covers all of Lens.** A new How Lens works page shows where things are: the orb,
   Settings, the Guide, Search, Help & Feedback. One Choose page holds the rest of Lens in four
   groups: Recommended (ticked for you), Optional, Changes Windows, and features with a setup of
