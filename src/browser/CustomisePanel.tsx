@@ -1,13 +1,15 @@
-import React, { useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Monitor, Moon, Palette, Sun } from "lucide-react";
 import { DEFAULT_APPEARANCE, DEFAULT_SIDEBAR, SIDEBAR_WIDTH, type Appearance, type SidebarPrefs } from "./api";
 import { Toggle } from "./AiPanel";
 import { sidebarPrefs } from "./tabAi";
-import { Key } from "./ApprovalCard";
 import { oops } from "./oops";
 import { TAB_STYLES, validStyle, type TabStyle } from "./tabModes";
 import { LayoutSection, LookSection, NewTabSection } from "./LayoutPanel";
+import { DEFAULT_LAYOUT } from "./layout";
+import { DEFAULT_LOOK } from "./look";
+import { DEFAULT_NEWTAB } from "./newTabPrefs";
 import { BrowserLooks } from "./BrowserLooks";
 import { applyTheme, BACKDROPS, matchingTheme, STOCK_THEMES, type StockTheme } from "./themes";
 
@@ -70,6 +72,19 @@ function Slider({ label, value, onChange, dithered, min = 0, max = 100 }: { labe
   );
 }
 
+/**
+ * How Lens Browser looks when it's new, every part named: Reset puts all of Appearance back, and a
+ * save only changes the fields it names (settingsSave.ts), so none may be left out.
+ */
+export const FRESH_APPEARANCE: Appearance = {
+  ...DEFAULT_APPEARANCE,
+  tabRowAbove: false,
+  newtabHidden: [],
+  layout: DEFAULT_LAYOUT,
+  newtab: DEFAULT_NEWTAB,
+  look: DEFAULT_LOOK,
+};
+
 /** "Make it yours": accent field, scheme, presets, dither/grain, tabs, density, typeface. */
 export function CustomisePanel({ value, onChange }: { value: Appearance; onChange(a: Appearance): void }) {
   const a = { ...DEFAULT_APPEARANCE, ...value };
@@ -77,6 +92,13 @@ export function CustomisePanel({ value, onChange }: { value: Appearance; onChang
   const [hue, light] = hexHueLight(a.accent ?? "#7c8cf8");
   const knob = { left: `${(hue / 360) * 100}%`, top: `${Math.max(0, Math.min(1, (0.68 - light) / 0.42)) * 100}%` };
   const set = (patch: Partial<Appearance>) => onChange({ ...a, ...patch });
+  // Reset takes two presses: it puts every part of Appearance back at once.
+  const [resetAsk, setResetAsk] = useState(false);
+  useEffect(() => {
+    if (!resetAsk) return;
+    const id = window.setTimeout(() => setResetAsk(false), 6000);
+    return () => window.clearTimeout(id);
+  }, [resetAsk]);
   const sb = sidebarPrefs(a.sidebar, DEFAULT_SIDEBAR, SIDEBAR_WIDTH);
   const setSb = (patch: Partial<SidebarPrefs>) => set({ sidebar: { ...sb, ...patch } });
   const pick = (e: React.PointerEvent) => {
@@ -194,10 +216,20 @@ export function CustomisePanel({ value, onChange }: { value: Appearance; onChang
         <div className="lb-make-row lb-make-head"><span className="lb-label">Your looks</span></div>
         <BrowserLooks value={a} onChange={onChange} />
         <footer className="lb-make-foot">
-          <button data-weight="medium" className="lb-btn lb-btn-sm lb-btn-ghost" onClick={() => onChange(DEFAULT_APPEARANCE)}>Reset <Key k="R" /></button>
-          <button data-weight="heavy" className="lb-btn lb-btn-sm lb-btn-primary" onClick={() => void invoke("open_dock_popout_tab_cmd", { tab: "theme" }).catch(oops("open Lens themes"))}>
-            <Palette size={13} /> Customise <Key k="⏎" />
-          </button>
+          {resetAsk ? (
+            <>
+              <span className="lb-dim lb-reset-ask" role="status">Put all of Appearance back?</span>
+              <button data-weight="medium" className="lb-btn lb-btn-sm lb-btn-ghost" onClick={() => setResetAsk(false)}>Keep it</button>
+              <button data-weight="heavy" className="lb-btn lb-btn-sm lb-btn-primary" autoFocus onClick={() => { setResetAsk(false); onChange(FRESH_APPEARANCE); }}>Reset</button>
+            </>
+          ) : (
+            <>
+              <button data-weight="medium" className="lb-btn lb-btn-sm lb-btn-ghost" onClick={() => setResetAsk(true)}>Reset…</button>
+              <button data-weight="heavy" className="lb-btn lb-btn-sm lb-btn-primary" onClick={() => void invoke("open_dock_popout_tab_cmd", { tab: "theme" }).catch(oops("open Lens themes"))}>
+                <Palette size={13} /> Lens themes
+              </button>
+            </>
+          )}
         </footer>
       </section>
       <p className="lb-hint">Pick a theme and a layout, then change anything you like. Don't like the dither? Slide it to 0.</p>

@@ -3,6 +3,7 @@
 import { describe, expect, test } from "bun:test";
 import { DEFAULT_SIDEBAR, SIDEBAR_WIDTH, type BrowserState, type Tab } from "../browser/api";
 import { dropIndex, sidebarModel } from "../browser/model";
+import { paneDropBefore } from "../browser/Sidebar";
 import {
   applyProposal, DAY_MS, duplicateTabs, pageKey, propose, sidebarPrefs, siteGroups, startOfDay, summarisePrompt, tabSections, tidyPreview, type TabActionDeps,
 } from "../browser/tabAi";
@@ -157,5 +158,20 @@ describe("sidebar preferences", () => {
     expect(DEFAULT_SIDEBAR.home).toBe(false);
     expect(sidebarPrefs({ home: true }, DEFAULT_SIDEBAR, SIDEBAR_WIDTH).home).toBe(true);
     expect(sidebarPrefs({ home: "yes" as never }, DEFAULT_SIDEBAR, SIDEBAR_WIDTH).home).toBe(false);
+  });
+});
+
+describe("dragging a tab in the pane (2026-12-09)", () => {
+  const order = ["a", "b", "c", "d"];
+  test("the top half of a tab drops before it, the bottom half after it", () => {
+    expect(paneDropBefore(order, "d", "b", false)).toBe("b");
+    expect(paneDropBefore(order, "d", "b", true)).toBe("c");
+  });
+  test("a tab moves down by one, which a drop always before the target never allowed", () => {
+    expect(paneDropBefore(order, "a", "b", true)).toBe("c");
+  });
+  test("below the last tab goes to the end", () => {
+    expect(paneDropBefore(order, "a", "d", true)).toBeNull();
+    expect(paneDropBefore(order, "d", "c", true)).toBeNull();
   });
 });

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { listen } from "@tauri-apps/api/event";
 import {
   ArrowLeft, ArrowRight, Bookmark as BookmarkIcon, BookOpen, Captions, ChevronDown, ChevronUp, Download, ExternalLink, Fingerprint, History as HistoryIcon, Lock,
-  Minus, NotebookPen, PanelLeft, PanelRight, KeyRound, PictureInPicture2, Plus, RotateCw, Search, SlidersHorizontal, Sparkles, Star, X,
+  Minus, NotebookPen, PanelLeft, PanelRight, KeyRound, PictureInPicture2, Plus, RotateCw, Search, Settings, SlidersHorizontal, Sparkles, Star, X,
 } from "lucide-react";
 import { glideIn, useLingering, type Pose } from "../ui/motion";
 import { useLensState } from "../hooks/useLensState";
@@ -15,7 +15,7 @@ import "../style/dither.css";
 import {
   archived as listArchived, bookmarkToggle, browserState, DEFAULT_APPEARANCE, DEFAULT_BROWSER_AI, DEFAULT_SIDEBAR, SIDEBAR_WIDTH, EVT_BROWSER_DOWNLOADS, EVT_BROWSER_STATE, folderAdd, printPage,
   folderToggle, glance, historyNav, historySearch, navigate, notesGet, notesSet, openBackground, pageEvents, pageRead, pageStill, passwordsFill, passwordsFor, passwordsImport, passwordsRemove, pip, reopenClosed, setOverlay,
-  browserAccount, pref, settingsSet, setViewport, type BrowserAccount, setZoom, spaceAdd, spaceLock, spaceSet, spaceSwitch, tabActivate, tabClose, tabDuplicate, tabMove, tabMute, tabPin, tabSleep, folderRemove, tidy, unarchive,
+  browserAccount, pref, settingsPatch, setViewport, type BrowserAccount, setZoom, spaceAdd, spaceLock, spaceSet, spaceSwitch, tabActivate, tabClose, tabDuplicate, tabMove, tabMute, tabPin, tabSleep, folderRemove, tidy, unarchive,
   type Appearance, type ArchivedTab, type BrowserAi, type BrowserView, type Download as Dl, type HistoryEntry, type ImportSource, type MenuEvent,
   EVT_BROWSER_INSECURE, insecureAnswer, insecureWaiting, type InsecureOffer,
   EVT_BROWSER_PERMISSION, EVT_BROWSER_PERMISSION_DONE, EVT_BROWSER_TAB_CRASHED, EVT_BROWSER_KEY, permissionAnswer, permissionForget, permissionsList, permissionsWaiting,
@@ -31,12 +31,12 @@ import { clampRatio, members, pairFor, splitOf, splitTiles, SPLIT_MAX_TABS, type
 import { TabStrip } from "./TabStrip";
 import { BrowserSetup, type SetupSeed } from "./BrowserSetup";
 import { cssVars, geometry, validStyle } from "./tabModes";
-import { addressInPane, frameBox, frameVars, layoutOf } from "./layout";
+import { addressInPane, frameBox, frameVars, layoutOf, paneWidth } from "./layout";
 import { newTabOf } from "./newTabPrefs";
 import { lookClasses, lookOf, lookVars } from "./look";
 import { youOf } from "./you";
 import { GRACE_MS, LAUNCH_W, launcherAt, launcherItems, LENS_LAUNCH_APPS, nearLauncher, NewLauncher, type LaunchItem } from "./NewLauncher";
-import { coreApp, iconUrl as coreIconUrl, openCoreApp, type CoreAppId } from "../coreapps/registry";
+import { coreApp, iconUrl as coreIconUrl } from "../coreapps/registry";
 import { PaneGrip } from "../ui/PaneGrip";
 import { askFor, InsecureBar, lateFor, PermissionBar, PermissionTimedOut, SiteStrip } from "./SitePermissions";
 import { AgentPanel, type AgentSeed, type QuickAsk } from "./AgentPanel";
@@ -59,15 +59,18 @@ import { applyProposal, propose, summarisePrompt, sidebarPrefs, type TabActionKi
 import { TranscriptPanel, type TranscriptSeed } from "./TranscriptPanel";
 import { addProject, fileChat, loadChats, loadProjects, newChatId, newProjectId, removeProject, saveChats, saveProjects, upsertChat, type ChatProject, type StoredChat } from "./chats";
 import { addFiles, loadFiles, removeFile, saveFiles, type ChatFile } from "./chatFiles";
-import { EMPTY_LENS_TABS, closeLensTab, focus as focusLensTab, frontOf, inSpace, leave as leaveLensTab, lensTabTitle, loadLensTabs, openLensTab, prune as pruneLensTabs, retarget, saveLensTabs, type LensTabsState } from "./lensTabModel";
-import { LensPaneTabs, LensStripTabs } from "./LensTabs";
-import { ChatPage } from "./ChatPage";
+import { EMPTY_LENS_TABS, STORE_TAB, closeLensTab, focus as focusLensTab, frontOf, inSpace, leave as leaveLensTab, lensKey, lensTabTitle, loadLensTabs, openLensTab, prune as pruneLensTabs, retarget, saveLensTabs, type LensTabsState } from "./lensTabModel";
+import { LensPaneTabs, LensStripTabs, LensTabMark } from "./LensTabs";
+import { ChatPage, useBrain } from "./ChatPage";
+import { answersIn } from "./brain";
+import { mentionsPage } from "./ask/converse";
 import "./Browser.css";
 import "./frameLook.css";
 import "./bolder.css";
 import "./layout.css";
 import { HoverTips } from "./HoverTips";
 import { DocView } from "./DocView";
+import { SiteStudio } from "./SiteStudio";
 import { dateMentions, docTitle, loadDocs, newDoc, removeDoc, saveDocs, talkCopies, talkUrl, upsertDoc, type CreateKind, type Doc, type Mention, type TalkId } from "./workspace";
 import { askClaudeApp, writeWithLens } from "./docAi";
 import "./workspace.css";
@@ -82,6 +85,7 @@ import { isStoreSection, type StoreSectionId } from "../store/sections";
 import { STORE_EVENT, takePendingStore } from "../shell/openStore";
 import { StoreBoundary } from "./StoreBoundary";
 import { SettingsPage } from "./settings/SettingsPage";
+import { diffSettings, frameSettings, layPatch, overlayView } from "./settingsSave";
 import { paneFor, type PaneId } from "./settings/panes";
 import { oops, quiet } from "./oops";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -101,6 +105,8 @@ import { buttonsHost, frameOf } from "./windowFrame";
 
 // The store loads only when someone opens it, so the browser frame stays light.
 const LensAppsLazy = React.lazy(() => import("../apps/LensApps").then((m) => ({ default: m.LensApps })));
+// A Lens app opened as a tab from the Lens apps grid (src/coreapps/CoreAppSurface.tsx CoreAppInTab).
+const CoreAppInTabLazy = React.lazy(() => import("../coreapps/CoreAppSurface").then((m) => ({ default: m.CoreAppInTab })));
 
 type Panel = "ask" | "transcript" | "downloads" | "history" | "bookmarks" | "notes" | "customise" | "import" | "ai" | "signins" | null;
 
@@ -181,6 +187,8 @@ export interface BrowserInitial {
   /** Parity: Lens docs, the one open in the middle, and the foot's "+" flyout open. */
   docs?: Doc[];
   docOpen?: string;
+  /** Parity: Site studio open as the front tab. */
+  studio?: boolean;
   makeOpen?: boolean;
   /** Parity: the command palette, open with this typed (docs/plans/command-palette.md). */
   palette?: string;
@@ -276,7 +284,13 @@ function frameWindow() {
 
 export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const { config } = useLensState();
-  const [view, setView] = useState<BrowserView | null>(initial?.view ?? null);
+  const [view, setViewState] = useState<BrowserView | null>(initial?.view ?? null);
+  // News from the browser (a tab's title, a page's zoom) is shown with this window's settings
+  // changes that aren't confirmed yet kept on top, so a layout just picked never flicks back to
+  // the old one while its save is on the way (settingsSave.ts).
+  const setView = useCallback((next: BrowserView | null | ((old: BrowserView | null) => BrowserView | null)) => {
+    setViewState(typeof next === "function" ? (old) => overlayView(frameSettings, next(old)) : overlayView(frameSettings, next));
+  }, []);
   // Make it yours, Import and AI are Settings sections now (settingsAt below), never a panel.
   const [panel, setPanel] = useState<Panel>(
     !initial ? null : initial.panel === undefined ? "ask" : initial.panel === "customise" || initial.panel === "import" || initial.panel === "ai" ? null : initial.panel,
@@ -480,12 +494,24 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     (p: Promise<BrowserView>) => p.then((v) => { if (v) setView((old) => (live || !old ? v : { ...v, state: { ...v.state, settings: old.state.settings } })); }).catch((e) => flash(String(e))),
     [live],
   );
+  // A change is worked out against the copy it was made from and only that goes to the backend, so
+  // a control holding an older copy (a slider's last tick, a handler kept in a ref) can't put back
+  // what changed since, here or in another window (settingsSave.ts).
   const saveSettings = (patch: Partial<NonNullable<typeof s>["settings"]>) => {
     if (!s) return;
-    const settings = { ...s.settings, ...patch };
-    setView({ ...view!, state: { ...s, settings } });
-    if (live) void settingsSet(settings).then(setView).catch((e) => flash(String(e)));
+    const delta = diffSettings(s.settings, { ...s.settings, ...patch });
+    if (!delta) return;
+    if (live) frameSettings.queue(delta);
+    setViewState((cur) => (cur ? { ...cur, state: { ...cur.state, settings: layPatch(cur.state.settings, delta) } } : cur));
   };
+  useEffect(() => {
+    if (!live) return;
+    return frameSettings.listen({
+      saved: (v) => setView(v),
+      // A save that didn't land: say so, and show what the browser really has.
+      failed: (e) => { flash(String(e)); void browserState().then(setView).catch(quiet); },
+    });
+  }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
   // ---- Tab tools (docs/plans/tab-tools.md): several tabs picked, Reload every…, Read aloud ----
   const viewRef = useRef(view);
   viewRef.current = view;
@@ -527,6 +553,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     return () => window.clearInterval(id);
   }, [live, anyTimer]);
   const ra = useReadAloud(initial?.readAloud, initial?.voices);
+  // Where chat answers live: in Lens, or in the Claude app / Claude Code (brain.ts answersIn).
+  const { status: aiSt } = useBrain(ai, initial ? initial.aiStatus ?? null : undefined);
+  const chatAway = answersIn(aiSt, ai.engine);
   /** Read aloud: the reader view when it's open, else the page (from the selection, if any). */
   const startReading = async (tabId?: string) => {
     if (!ra.available) return flash("Read aloud isn't available on this PC");
@@ -602,7 +631,16 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const [liveSide, setLiveSide] = useState<number | null>(null);
   const inSettings = !!settingsAt;
   // Settings' sections sit in the left pane when it shows in full; otherwise the page lists them itself.
-  const sideNav = sideOpen && !horizontal && sidePrefs.mode === "full";
+  // With the tab row off the pane is the only place your tabs show, so settings keep their list in
+  // the page and the pane keeps your tabs (2026-12-08, Campton: "tabs disappearing when changing
+  // tabs mode").
+  const sideNav = sideOpen && !horizontal && sidePrefs.mode === "full" && appearance.tabRow !== false;
+  // Switching to side tabs brings the pane back, so the tabs never land somewhere hidden.
+  const wasHorizontal = useRef(horizontal);
+  useEffect(() => {
+    if (wasHorizontal.current && !horizontal) setSideOpen(true);
+    wasHorizontal.current = horizontal;
+  }, [horizontal]);
   const openSettings = (at: PaneId | null) => {
     setChatView(null);
     setPanel(null);
@@ -694,6 +732,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const [lensTabs, setLensTabs] = useState<LensTabsState>(() => {
     if (live) return loadLensTabs();
     const first = initial?.chatView ?? (initial && (initial.panel === undefined || initial.panel === "ask") ? seedId : null);
+    if (initial?.studio && initial.view) return openLensTab(EMPTY_LENS_TABS, "studio", "site", initial.view.state.activeSpace, 0);
     if (initial?.docOpen && initial.view) return openLensTab(EMPTY_LENS_TABS, "doc", initial.docOpen, initial.view.state.activeSpace, 0);
     return first && initial?.view ? openLensTab(EMPTY_LENS_TABS, "chat", first, initial.view.state.activeSpace, 0) : EMPTY_LENS_TABS;
   });
@@ -701,9 +740,12 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const spaceRef = useRef(spaceKey);
   spaceRef.current = spaceKey;
   const frontTab = frontOf(lensTabs, spaceKey);
-  // A chat tab needs AI on; a doc tab doesn't.
-  const lensFront = !!frontTab && (frontTab.kind === "doc" || aiOn);
+  // A chat tab needs AI on; a doc tab, an app tab and Site studio don't.
+  const lensFront = !!frontTab && (frontTab.kind !== "chat" || aiOn);
   const chatView = frontTab?.kind === "chat" ? frontTab.ref : null;
+  // The Lens tab hiding the page, for the shortcuts (combo): none while a page tab is in front.
+  const lensFrontRef = useRef<string | null>(null);
+  lensFrontRef.current = lensFront && frontTab ? frontTab.id : null;
   const chatViewRef = useRef(chatView);
   chatViewRef.current = chatView;
   // Opens a chat as a tab in this space (or brings its tab forward); null shows the page tab again.
@@ -737,13 +779,46 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const setDocOpen = useCallback((id: string | null) => setLensTabs((st) => (id ? openLensTab(st, "doc", id, spaceRef.current) : leaveLensTab(st, spaceRef.current))), []);
   const openDocRec = docs.find((d) => d.id === docOpen) ?? null;
   const inDoc = !!openDocRec && !settingsAt && !store;
+  // Site studio (SiteStudio.tsx, docs/plans/site-studio.md): one per space, opened from "+" or the palette.
+  // Once opened it stays loaded while its tab is open, so its undo history waits while you look at a page.
+  const inStudio = frontTab?.kind === "studio" && !settingsAt && !store;
+  const studioOpen = lensTabs.tabs.some((t) => t.kind === "studio");
+  const openStudio = useCallback(() => {
+    setPanel(null);
+    setStore(null);
+    setSettingsAt(null);
+    setStartOpen(false);
+    setEditing(false);
+    setLensTabs((st) => openLensTab(st, "studio", "site", spaceRef.current));
+  }, []);
+  // A Lens app open as a tab (the Lens apps grid, 2026-12-09, Campton: "all of these should work to
+  // open tabs"). The Lens Store's tab shows the store in the page area, as its other ways in do.
+  const appTab = frontTab?.kind === "app" && frontTab.ref !== STORE_TAB ? frontTab : null;
+  const storeFront = frontTab?.kind === "app" && frontTab.ref === STORE_TAB;
+  const inApp = !!appTab && !settingsAt && !store;
+  const openAppTab = useCallback((ref: string) => setLensTabs((st) => openLensTab(st, "app", ref, spaceRef.current)), []);
+  // The store's tab and the store view move together: its tab coming forward opens the store, the
+  // store's own "Tabs" key puts the page back, and closing or leaving the tab closes the store.
+  const storeSync = useRef<{ front: string | null; storeFront: boolean; open: boolean }>({ front: null, storeFront: false, open: false });
+  useEffect(() => {
+    const was = storeSync.current;
+    const front = frontTab?.id ?? null;
+    storeSync.current = { front, storeFront, open: !!store };
+    if (storeFront && front !== was.front) {
+      if (!store) setStore("overview");
+    } else if (storeFront && was.open && !store) {
+      setLensTabs((st) => leaveLensTab(st, spaceRef.current));
+    } else if (was.storeFront && !storeFront && store) {
+      setStore(null);
+    }
+  }, [frontTab?.id, storeFront, store]);
   useEffect(() => {
     if (live) saveDocs(docs);
   }, [docs, live]);
   // A deleted doc's tab goes with it.
   const docIds = docs.map((d) => d.id).join(",");
   useEffect(() => {
-    if (spaceIds) setLensTabs((st) => pruneLensTabs(st, spaceIds.split(","), (kind, ref) => kind !== "doc" || docIds.split(",").includes(ref)));
+    if (spaceIds) setLensTabs((st) => pruneLensTabs(st, spaceIds.split(","), (kind, ref) => (kind === "doc" ? docIds.split(",").includes(ref) : kind === "app" ? ref === STORE_TAB || !!coreApp(ref) : true)));
   }, [docIds, spaceIds]);
   // The foot's "+" (filled in below, once the browser state has loaded); Ctrl+Alt+N makes a doc.
   const makeRef = useRef<(k: CreateKind) => void>(() => {});
@@ -781,11 +856,12 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const inChat = aiOn && !!chatView;
   // This space's Lens tabs, for the tab row and the left pane.
   const lensRows = inSpace(lensTabs, spaceKey)
-    .filter((t) => t.kind === "doc" || aiOn)
+    .filter((t) => t.kind !== "chat" || aiOn)
     .map((t) => ({
       id: t.id,
       kind: t.kind,
-      title: lensTabTitle(t, chats, (id) => { const d = docs.find((x) => x.id === id); return d ? docTitle(d) : undefined; }),
+      title: lensTabTitle(t, chats, (id) => { const d = docs.find((x) => x.id === id); return d ? docTitle(d) : undefined; }, (id) => coreApp(id)?.short),
+      icon: t.kind === "app" && t.ref !== STORE_TAB ? (() => { const a = coreApp(t.ref); return a ? coreIconUrl(a) : undefined; })() : undefined,
       active: frontTab?.id === t.id,
       awaiting: (awaitingBy[t.ref] ?? 0) > 0,
     }));
@@ -797,6 +873,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     setLensTabs((st) => focusLensTab(st, id));
   }, []);
   const closeLens = useCallback((id: string) => setLensTabs((st) => closeLensTab(st, id)), []);
+  const appTabId = appTab?.id;
+  const closeAppTab = useCallback(() => { if (appTabId) closeLens(appTabId); }, [appTabId, closeLens]);
   // The chat page's own list: picking a chat shows it in this tab.
   const pickChat = useCallback((id: string) => setLensTabs((st) => {
     const f = frontOf(st, spaceRef.current);
@@ -945,7 +1023,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // First open (or "Run setup again" in Settings): the setup covers the frame until Done or Skip.
   const [setupDismissed, setSetupDismissed] = useState(false);
   const setupOpen = !setupDismissed && (live ? !!view && view.state.settings.setupSeen === false : !!initial?.setup);
-  const overlay = peek || launchP.mounted || !!qr || addrMenu || palette || keysOpen || !!cyc?.shown || (ctxP.mounted && !!ctxP.value?.cover) || !!store || inSettings || !!magicAsk || setupOpen || !!dragTab || stripPop || rows.length > 0 || crashed || startOpen || !!nav.error || !!reader || inChat || inSheet || inDoc || awaiting > 0 || (sideOpen && sidePrefs.mode === "stack" && (stackPop || !!proposal));
+  const overlay = peek || launchP.mounted || !!qr || addrMenu || palette || keysOpen || !!cyc?.shown || (ctxP.mounted && !!ctxP.value?.cover) || !!store || inSettings || !!magicAsk || setupOpen || !!dragTab || stripPop || rows.length > 0 || crashed || startOpen || !!nav.error || !!reader || inChat || inSheet || inDoc || inApp || inStudio || awaiting > 0 || (sideOpen && sidePrefs.mode === "stack" && (stackPop || !!proposal));
   useEffect(() => {
     if (live) void setOverlay(overlay).catch(quiet);
   }, [overlay, live]);
@@ -1146,6 +1224,13 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
 
   const combo = useCallback(
     (k: string) => {
+      // A Lens tab in front hides the page: Ctrl+W closes the Lens tab, page shortcuts do nothing.
+      const lensTab = lensFrontRef.current;
+      if (lensTab) {
+        const what = lensKey(k);
+        if (what === "skip") return;
+        if (what === "close") return closeLens(lensTab);
+      }
       switch (k) {
         case "ctrl+k":
         case "ctrl+e":
@@ -1259,6 +1344,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         case "ctrl+w":
           // With the new tab page up, Ctrl+W closes that page, not the hidden tab underneath.
           if (startOpen && tab) setStartOpen(false);
+          // A chat, doc or Lens app tab in front closes itself.
+          else if (lensFront && frontTab && !settingsAt && !store) closeLens(frontTab.id);
           else if (tab) void apply(tabClose(tab.id));
           break;
         case "ctrl+shift+t":
@@ -1316,7 +1403,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         }
       }
     },
-    [tab, apply, aiOn, s, startOpen, nav.loading, zoomTo, reload, reader, magicAsk, openAddress, cycle, cycleEnd, finder, live, picked, ra]
+    [tab, apply, aiOn, s, startOpen, nav.loading, zoomTo, reload, reader, magicAsk, openAddress, cycle, cycleEnd, finder, live, picked, ra, closeLens]
   );
   const comboRef = useRef(combo);
   comboRef.current = combo;
@@ -1603,7 +1690,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       const r = await navigate(input, fresh);
       if (r.ask) {
         setPanel("ask");
-        setQuick({ prompt: r.ask, url, page: true });
+        // The page goes with an address-bar ask only when the ask is about it.
+        setQuick({ prompt: r.ask, url, page: mentionsPage(r.ask) });
       } else if (r.view) setView(r.view);
     } catch (e) {
       flash(String(e));
@@ -1831,8 +1919,12 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         if (it.tabId) { setStartOpen(false); setSettingsAt(null); setStore(null); return void apply(tabActivate(it.tabId)); }
         return void (it.url ? go(it.url, true) : undefined);
       case "find": return combo("ctrl+shift+a");
-      case "lens": return void (it.coreId ? openCoreApp(it.coreId as CoreAppId) : undefined);
-      case "store": setChatView(null); setPanel(null); setSettingsAt(null); setStore("overview"); return;
+      // Lens's own apps and the Store open as tabs, beside your pages (2026-12-09, Campton).
+      case "lens":
+        if (!it.coreId) return;
+        setPanel(null); setSettingsAt(null); setStore(null); setStartOpen(false);
+        return openAppTab(it.coreId);
+      case "store": setPanel(null); setSettingsAt(null); setStartOpen(false); openAppTab(STORE_TAB); setStore("overview"); return;
     }
   };
 
@@ -1844,8 +1936,11 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const unseenDone = downloads.filter((d) => d.state !== "downloading" && d.startedMs > dlSeen).length;
   const zoomPct = Math.round((tab?.zoom ?? 1) * 100);
   // The new tab page is up: the address bar is empty, like Chrome's, not the hidden tab's address.
-  const blankAddr = showStart && !inSettings && !store;
-  const crumbs = blankAddr ? [] : breadcrumb(url);
+  // A Lens tab in front (a chat, a doc, Site studio): the address bar names it, never the hidden page's address.
+  const lensAddr = lensFront && frontTab && !inSettings && (!store || storeFront) ? lensRows.find((r) => r.id === frontTab.id) ?? null : null;
+  const blankAddr = !lensAddr && showStart && !inSettings && !store;
+  const pageAddr = !blankAddr && !lensAddr;
+  const crumbs = pageAddr ? breadcrumb(url) : lensAddr ? [lensAddr.title] : [];
   // The site-settings mixer shows only when it has something to say for this page: a choice you
   // made for the site, a request waiting, or the panel open (2026-12-05, Campton).
   const siteMatters = siteOpen || Object.keys(s.sitePermissions?.[origin] ?? {}).length > 0 || asks.some((a) => a.origin === origin);
@@ -1863,6 +1958,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     toggleReader: () => void toggleReader(),
     toggleSidebar: () => setSideOpen((o) => !o),
     openShortcuts: () => setKeysOpen(true),
+    openStudio,
     activeTab: s.activeTab ?? null,
   };
   const pagePanels = PAGE_PANELS.filter(([id]) => (id === "transcript" ? aiOn && ai.transcripts : true));
@@ -1874,6 +1970,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // Pinned tabs sit as icons in the tab row unless Make it yours › Layout puts them in the pane.
   const pinsInRow = tabRow && lay.pins !== "pane";
   const geo = geometry(horizontal ? "horizontal" : "vertical", tabStyle, appearance.density, tabRow, appearance.tabRowAbove === true);
+  // The address, keys and window buttons at the top of the left pane (no top row while it's open).
+  const inPane = addressInPane(appearance, { sideOpen, horizontal, stack: sidePrefs.mode === "stack" });
   const schemeVars = appearance.scheme === "auto" ? {} : SCHEME_TOKENS[appearance.scheme];
   const rootStyle = {
     ...schemeVars,
@@ -1881,13 +1979,11 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     // The browser's own accent and scheme feed the accent tokens; never the raw --lens-accent.
     ...accentVars,
     ...(TYPEFACES[appearance.typeface] ? { "--lens-font": TYPEFACES[appearance.typeface] } : {}),
-    "--lb-side": `${sidePrefs.mode === "stack" ? 56 : liveSide ?? sidePrefs.width}px`,
+    "--lb-side": `${sidePrefs.mode === "stack" ? 56 : paneWidth(liveSide ?? sidePrefs.width, inPane)}px`,
     ...cssVars(geo),
     ...frameVars(lay),
     ...lookVars(look),
   } as React.CSSProperties;
-  // The address, keys and window buttons at the top of the left pane (no top row while it's open).
-  const inPane = addressInPane(appearance, { sideOpen, horizontal, stack: sidePrefs.mode === "stack" });
   // The window frame: Lens's traffic lights at the start of whichever row owns the top-left corner.
   const host = buttonsHost({ frame: frameOf(appearance), sideOpen, horizontal, sideMode: sidePrefs.mode, side: sidePrefs.side, firstRow: geo.rows[0], paneTop: inPane });
   const winButtons = <WindowButtons styleVariant={config?.windowControls?.style} order={config?.windowControls?.order} />;
@@ -1900,7 +1996,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const audible = playing.find((t) => t.spaceId === s.activeSpace) ?? playing.find((t) => !s.spaces.find((sp) => sp.id === t.spaceId)?.locked);
   // What the toolbar's picture-in-picture key pops out: this page's playing video first, else the
   // tab that's playing (unless it's already in the mini player). Nothing playing: no key.
-  const pipFrom: { id?: string; title: string } | null = tab && !showStart && nav.videoPlaying
+  const pipFrom: { id?: string; title: string } | null = tab && !showStart && !lensFront && nav.videoPlaying
     ? { title: "" }
     : audible && view?.pip !== audible.id && !audible.muted ? { id: audible.id, title: audible.title || hostOf(audible.url) } : null;
 
@@ -1934,9 +2030,10 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           {showKind ? <Key k={showKind.kind === "ask" ? "Ask ⏎" : showKind.kind === "url" ? "Go ⏎" : "Search ⏎"} /> : null}
         </>
       ) : (
-        <button data-weight="light" className="lb-addr-view" {...addrDrag} onClick={() => { if (blankAddr) searchNewRef.current = true; setAddress(blankAddr ? "" : url); setEditing(true); window.setTimeout(() => addrRef.current?.select(), 0); }} aria-label="Edit address">
-          {tab && !blankAddr ? <Avatar url={url} title={tab.title} size={14} /> : null}
+        <button data-weight="light" className="lb-addr-view" {...addrDrag} onClick={() => { if (!pageAddr) searchNewRef.current = true; setAddress(pageAddr ? url : ""); setEditing(true); window.setTimeout(() => addrRef.current?.select(), 0); }} aria-label={lensAddr ? `${lensAddr.title}. Search or enter an address` : "Edit address"}>
+          {tab && pageAddr ? <Avatar url={url} title={tab.title} size={14} /> : null}
           {blankAddr ? <span className="lb-dim">Search or enter an address</span> : null}
+          {lensAddr ? <LensTabMark kind={lensAddr.kind} size={14} icon={lensAddr.icon} /> : null}
           <span className="lb-crumbs">
             {crumbs.map((c, i) => (
               <React.Fragment key={i}>
@@ -1947,12 +2044,12 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           </span>
         </button>
       )}
-      {!editing && tab && origin && !blankAddr && siteMatters ? (
+      {!editing && tab && origin && pageAddr && siteMatters ? (
         <button data-weight="medium" className={`lb-icon-btn sm${siteOpen ? " is-on" : ""}`} aria-label={`Site permissions for ${hostOf(url)}`} aria-expanded={siteOpen} onClick={() => setSiteOpen((o) => !o)}>
           <SlidersHorizontal size={13} />
         </button>
       ) : null}
-      {!editing && tab && shieldState && !blankAddr ? (
+      {!editing && tab && shieldState && pageAddr ? (
         <ShieldButton
           shield={shieldState}
           onToggle={() => {
@@ -1963,7 +2060,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           }}
         />
       ) : null}
-      {!editing && tab && !blankAddr && signins.length ? (
+      {!editing && tab && pageAddr && signins.length ? (
         <button
           data-weight="medium"
           className={`lb-icon-btn sm lb-key-btn${panel === "signins" ? " is-on" : ""}`}
@@ -1973,7 +2070,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           <KeyRound size={14} />
         </button>
       ) : null}
-      {!editing && tab && !blankAddr && lay.showBookmark ? (
+      {!editing && tab && pageAddr && lay.showBookmark ? (
         <button data-weight="medium" className={`lb-icon-btn sm${view.bookmarked ? " is-on" : ""}`} aria-label={view.bookmarked ? "Remove bookmark" : "Bookmark"} onClick={() => combo("ctrl+d")}>
           <Star size={14} fill={view.bookmarked ? "currentColor" : "none"} />
         </button>
@@ -1985,12 +2082,12 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // Back, forward and reload, each one its own switch (Make it yours › Layout › Advanced).
   const navKeys = (
     <>
-      {lay.showBack ? <button data-weight="medium" className="lb-icon-btn" aria-label="Back" disabled={!nav.canBack} onClick={() => combo("alt+left")}><ArrowLeft size={16} /></button> : null}
-      {lay.showForward ? <button data-weight="medium" className="lb-icon-btn" aria-label="Forward" disabled={!nav.canForward} onClick={() => combo("alt+right")}><ArrowRight size={16} /></button> : null}
-      {!lay.showReload ? null : nav.loading ? (
+      {lay.showBack ? <button data-weight="medium" className="lb-icon-btn" aria-label="Back" disabled={!nav.canBack || !!lensAddr} onClick={() => combo("alt+left")}><ArrowLeft size={16} /></button> : null}
+      {lay.showForward ? <button data-weight="medium" className="lb-icon-btn" aria-label="Forward" disabled={!nav.canForward || !!lensAddr} onClick={() => combo("alt+right")}><ArrowRight size={16} /></button> : null}
+      {!lay.showReload ? null : nav.loading && !lensAddr ? (
         <button data-weight="medium" className="lb-icon-btn" aria-label="Stop loading" onClick={() => combo("esc")}><X size={15} /></button>
       ) : (
-        <button data-weight="medium" className="lb-icon-btn" aria-label="Reload" disabled={!tab} onClick={reload}><RotateCw size={15} /></button>
+        <button data-weight="medium" className="lb-icon-btn" aria-label="Reload" disabled={!tab || !!lensAddr} onClick={reload}><RotateCw size={15} /></button>
       )}
     </>
   );
@@ -2011,7 +2108,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           {running ? <span className="lb-tray-n" aria-hidden>{running}</span> : null}
         </button>
       ) : null}
-      {tab && shownSplit ? (
+      {tab && shownSplit && !lensAddr ? (
         <SplitPill
           split={shownSplit}
           tabs={s.tabs}
@@ -2021,7 +2118,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           onClose={() => void apply(splitCmd("close", { tab: tab.id }))}
         />
       ) : null}
-      {tab && !showStart && lay.showReader ? (
+      {tab && !showStart && !lensAddr && lay.showReader ? (
         <button data-weight="medium" className={`lb-icon-btn${reader ? " is-on" : ""}`} aria-label={reader ? "Close reader view" : "Reader view"} aria-pressed={!!reader} onClick={() => void toggleReader()}>
           <BookOpen size={15} />
         </button>
@@ -2046,6 +2143,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       style={horizontal ? tabStyle : "dynamic"}
       withPane={!horizontal && sideOpen}
       hidePinned={tabRow && !pinsInRow}
+      pinsAtEnd={lay.pinSide === "end"}
       fresh={showStart && !inSettings && !store && !lensFront}
       lensFront={lensFront}
       lensTabs={lensRows.length ? <LensStripTabs rows={lensRows} onFocus={focusLens} onClose={closeLens} /> : undefined}
@@ -2165,6 +2263,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     if (k === "tab") return combo("ctrl+t");
     if (k === "space") return void apply(spaceAdd(`Space ${s.spaces.length + 1}`));
     if (k === "folder") return void apply(folderAdd(s.activeSpace, "New folder"));
+    if (k === "site") return openStudio();
     const d = newDoc(k === "tasks" ? "tasks" : "doc");
     setDocs((xs) => upsertDoc(xs, d));
     showDoc(d.id);
@@ -2203,6 +2302,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           <div key={id} className={`lb-chat-slot${front ? "" : " is-away"}`} aria-hidden={front ? undefined : true}>
             <AgentPanel
               seed={initial && id === seedId ? initial.agent : stored ? { items: stored.items } : undefined}
+              taskCaps={ai.taskCaps}
               quick={id === chatView ? quick : null}
               onAwaiting={(n) => setAwaitingBy((m) => (m[id] === n ? m : { ...m, [id]: n }))}
               now={initial?.now}
@@ -2222,6 +2322,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               attach={id === chatView ? attachReq : null}
               onAttached={(files) => setChatFiles((list) => addFiles(list, files))}
               engine={ai.engine}
+              answersIn={chatAway}
+              localChat={!!aiSt?.providers.some((x) => x.kind === "local" && x.available)}
+              onReadAloud={(text) => (ra.available ? ra.start(textSource(text, navigator.language, "Lens")) : flash("Read aloud isn't available on this PC"))}
               tabs={s ? s.tabs.filter((x) => x.spaceId === s.activeSpace && !x.archivedMs) : []}
               folders={s ? s.folders.filter((f) => f.spaceId === s.activeSpace) : []}
               onApplyTabPlan={(p) => applyPlan(p)}
@@ -2364,6 +2467,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           onSettings={() => openSettings(inSettings && settingsAt !== "you" ? null : "look")}
           onProfile={() => openSettings(settingsAt === "you" ? null : "you")}
           settings={sideNav ? settingsAt : null}
+          settingsOn={inSettings && settingsAt !== "you"}
           onSettingsSection={setSettingsAt}
           onSettingsClose={() => setSettingsAt(null)}
           awaiting={awaiting}
@@ -2387,6 +2491,13 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           {geo.inline ? strip : null}
 
           {extras}
+          {/* No pane on show (tabs on top, or the pane tucked away): the settings gear waits here, so
+              there is always one on screen. With the pane open it sits at the pane's bottom left. */}
+          {sideOpen && !horizontal ? null : (
+            <button data-weight="medium" className={`lb-icon-btn lb-top-settings${inSettings && settingsAt !== "you" ? " is-on" : ""}`} aria-label="Browser settings" aria-pressed={inSettings && settingsAt !== "you"} onClick={() => openSettings(inSettings && settingsAt !== "you" ? null : "look")}>
+              <Settings size={16} />
+            </button>
+          )}
           {corner("top")}
           {nav.loading ? <span className="lb-loadbar" role="status" aria-label="Loading page" /> : null}
         </header>
@@ -2545,7 +2656,16 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               flash={flash}
             />
           ) : null}
-          {inChat || inSheet || inDoc ? null : locked ? (
+          {studioOpen ? <SiteStudio away={!inStudio} live={live} themeKey={`${appearance.scheme}|${JSON.stringify(rootStyle)}`} onKey={(k) => comboRef.current(k)} /> : null}
+                    {inApp && appTab ? (
+            <section className="lb-appview" aria-label={coreApp(appTab.ref)?.title ?? "Lens app"}>
+              <React.Suspense fallback={null}>
+                <CoreAppInTabLazy id={appTab.ref} onClose={closeAppTab} />
+              </React.Suspense>
+            </section>
+          ) : null}
+          {inChat || inSheet || inDoc || inApp || inStudio ? null : locked ? (
+
             <div className="lb-start lens-dither lens-dither-vignette">
               <Lock size={22} />
               <h1>{spaceLabel(space?.name)} is locked</h1>
@@ -2722,9 +2842,12 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           onFinish={(next, from, pwFile) => {
             setSetupLook(null);
             setSetupDismissed(true);
-            setView({ ...view, state: { ...s, settings: next } });
+            // Only what setup changed is saved, after anything still on its way.
+            const delta = diffSettings(s.settings, next);
+            setViewState((cur) => (cur ? { ...cur, state: { ...cur.state, settings: layPatch(cur.state.settings, delta) } } : cur));
             if (!live) return;
-            void settingsSet(next)
+            void frameSettings.flush()
+              .then(() => (delta ? settingsPatch(delta) : browserState()))
               .then(setView)
               .then(() => (from ? importRun(from.browser, from.profile, { bookmarks: true, history: true, tabs: true, spaces: true }).then(() => { flash(`Imported from ${from.label}. Remove it any time in Import.`); return browserState().then(setView); }) : undefined))
               .then(() => (pwFile ? passwordsImport(pwFile.path).then((r) => flash(`${r.total.toLocaleString()} ${r.total === 1 ? "password" : "passwords"} saved`)) : undefined))

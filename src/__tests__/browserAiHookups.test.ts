@@ -1,7 +1,7 @@
 // Lens Browser › AI: "Use your AI" and "Let your AI apps use Lens Browser" (src/browser/hookups.ts).
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { ENGINES, copySteps, desktopStep, engineRequest, isEngine, magicPatch, patchNote, rowState } from "../browser/hookups";
+import { CHAT_MAX_TOKENS, ENGINES, copySteps, desktopStep, engineRequest, handoffNote, isEngine, isHandoff, magicPatch, patchNote, rowState } from "../browser/hookups";
 
 const status = (o: { installed?: boolean; connected?: boolean; current?: boolean; on?: boolean; seen?: boolean }) => ({
   serverOn: o.on ?? true,
@@ -12,8 +12,8 @@ const status = (o: { installed?: boolean; connected?: boolean; current?: boolean
 }) as any;
 
 describe("Use your AI", () => {
-  test("Lens, Claude, ChatGPT and Gemini first, then OpenRouter, Groq and Mistral under More", () => {
-    expect(ENGINES.map((e) => e.name)).toEqual(["Lens", "Claude", "ChatGPT", "Gemini", "OpenRouter", "Groq", "Mistral"]);
+  test("Lens, Claude, Claude Code, ChatGPT and Gemini first, then OpenRouter, Groq and Mistral under More", () => {
+    expect(ENGINES.map((e) => e.name)).toEqual(["Lens", "Claude", "Claude Code", "ChatGPT", "Gemini", "OpenRouter", "Groq", "Mistral"]);
     expect(ENGINES.filter((e) => e.more).map((e) => e.id)).toEqual(["openrouter", "groq", "mistral"]);
     expect(engineRequest("groq")).toEqual({ provider: "cloud", cloud_preset: "groq" });
   });
@@ -38,8 +38,45 @@ describe("Use your AI", () => {
     expect(patchNote(null)).toBe("");
   });
 
+  test("Claude Code opens typed asks there, and says the answer stays there", () => {
+    expect(engineRequest("claude-code", true)).toEqual({ provider: "claude", claude_via: "code", handoff: true });
+    // Asks Lens writes itself (page tasks, tab sorting) need an answer here, so they never hand off.
+    expect(engineRequest("claude-code")).toEqual({ provider: "claude", claude_via: "code" });
+    expect(engineRequest("claude", true)).toEqual({ provider: "claude", claude_via: "key" });
+    expect(isHandoff("claude-code") && !isHandoff("claude") && !isHandoff("")).toBe(true);
+    const code = ENGINES.find((e) => e.id === "claude-code")!;
+    expect(code.sub).toContain("The answer stays in Claude Code.");
+    expect(code.key).toBeUndefined();
+    expect(rowState(code, "", {}, false)).toBe("ready");
+    // Lens sends nothing itself, so Local only can stay.
+    expect(magicPatch("claude-code", { enabled: true, privacy: "local_only" })).toBeNull();
+    expect(magicPatch("claude-code", { enabled: false, privacy: "local_only" })).toEqual({ enabled: true });
+  });
+
+  test("a Claude Code hand-off sends only the address Lens may share, and says what stayed behind", () => {
+    expect(handoffNote(0, true)).toBeNull();
+    expect(handoffNote(2, true)).toBe("Claude Code gets your question and this page's address. The tabs, files and History you mentioned with @ stay in Lens.");
+    expect(handoffNote(1, false)).toBe("Claude Code gets your question. The tabs, files and History you mentioned with @ stay in Lens.");
+    const panel = readFileSync(new URL("../browser/AgentPanel.tsx", import.meta.url), "utf8");
+    const handoff = panel.slice(panel.indexOf("    if (away) {"), panel.indexOf("let pageText = \"\";"));
+    // The address comes from Lens's share check (no banks, private or locked Spaces), never the title.
+    expect(handoff).toContain("await shareableUrl(page.id)");
+    expect(handoff).toContain("url = null; // Lens couldn't check the tab");
+    expect(handoff).toContain("context: { url: url || undefined }");
+    expect(handoff).not.toContain("window_title");
+    expect(handoff).not.toContain("page?.url");
+    expect(handoff).toContain("handoffNote(leftOut, !!url)");
+    expect(readFileSync(new URL("../browser/api.ts", import.meta.url), "utf8")).toContain('invoke<string | null>("browser_shareable_url", { tab })');
+  });
+
+  test("the browser chat asks for room for code", () => {
+    expect(CHAT_MAX_TOKENS).toBe(8192);
+    const src = readFileSync("src/browser/AgentPanel.tsx", "utf8");
+    expect(src.match(/max_tokens: CHAT_MAX_TOKENS/g)?.length).toBe(2);
+  });
+
   test("rows say what they need", () => {
-    const [lens, claude, , gemini] = ENGINES;
+    const [lens, claude, , , gemini] = ENGINES;
     expect(rowState(claude, "claude", {}, false)).toBe("in-use");
     expect(rowState(claude, "", {}, false)).toBe("needs-key");
     expect(rowState(gemini, "", { gemini: true }, false)).toBe("ready");
@@ -67,8 +104,10 @@ describe("Let your AI apps use Lens Browser", () => {
 
   test("the browser's asks carry the pick, and the AI section renders the hookups", () => {
     const agent = readFileSync("src/browser/AgentPanel.tsx", "utf8");
-    // Page task, right-click ask, chat answer and /organise.
-    expect(agent.match(/\.\.\.engineRequest\(engineRef\.current\)/g)?.length).toBe(4);
+    // Page task, right-click ask and /organise; a chat answer too, where a greeting can go to the
+    // model on this PC while answers otherwise live in the Claude app.
+    expect(agent.match(/\.\.\.engineRequest\(engineRef\.current\)/g)?.length).toBe(3);
+    expect(agent).toContain('...engineRequest(small ? "local" : engineRef.current)');
     expect(readFileSync("src/browser/AiPanel.tsx", "utf8")).toContain("<AiHookups");
     // Nothing is written to Claude's file without the hash of the file the person was shown.
     const ui = readFileSync("src/browser/AiHookups.tsx", "utf8");

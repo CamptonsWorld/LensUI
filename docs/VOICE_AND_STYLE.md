@@ -151,6 +151,9 @@ simply, just, easy, smart, intelligent, powerful, magical (as a claim), assistan
 | **Hint / first-time tip** | One line, once, dismissable, never blocks. | "Hold right-click on a page to grab part of it." |
 | **Release notes / What's new** | What you can do now, in the person's terms; one line each; no PR numbers in the app. | "Search puts your apps first." |
 | **Gesture** (camera, touchpad, mouse) | The move in the hand's own words, then what happens, as a fact. Name the move by what the hand does, never by an internal id. | "Pinch, hold and slide" / "Volume. Let go to keep it." |
+| **Hidden, with a way back** | Say where it went and how to bring it back, on the spot. In Settings, one line with one action. Never "Are you sure?" for a hide. | "Hidden. Click the note to bring it back." / "Hidden for now · Show it" |
+| **Simple and Advanced** | Simple cards say the effect in the person's words; the advanced name sits only under More options. The row reads "More options" with Show or Hide. | Card: "Dock size". Under More options: "Magnification" |
+| **Bug report** | What will be sent, shown before it goes; one main button; a plain line when it went. | "Send" / "Sent. Thank you." |
 | **Accessibility labels** | Same words as the visible label, plus what's hidden. Never "button". | `aria-label="Close Settings"` |
 
 ---

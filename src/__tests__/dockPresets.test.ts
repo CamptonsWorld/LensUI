@@ -20,7 +20,7 @@ describe("Dock quick looks", () => {
     const c = sampleConfig();
     const next = applyDockPreset(c, "glass");
     expect(next.dock.style).toBe("floating");
-    expect(next.dock.finish).toBe("frost");
+    expect(next.dock.finish).toBe("liquid");
     expect(next.dock.edge).toBe("none");
     expect(next.dock.position).toBe(c.dock.position);
     expect(next.dock.autoHide).toBe(c.dock.autoHide);

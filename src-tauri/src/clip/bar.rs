@@ -291,6 +291,12 @@ pub fn clamp_delay(ms: u32) -> u32 {
 /// How long the one retry after a timed-out selection read waits (see [`retry_after_timeout`]).
 pub const READ_RETRY_TIMEOUT_MS: u64 = 250;
 
+/// The same retry before any read has answered since the bar started. The first read into an app
+/// loads its UI Automation provider, which can take well over a second on a cold PC (seen on the
+/// Windows runner with Notepad): with only 250 ms the first selection after turning the bar on
+/// showed nothing. The bar's worker is its own thread, so this delays nobody's click.
+pub const COLD_READ_RETRY_TIMEOUT_MS: u64 = 2500;
+
 /// Whether a selection read that ran out of time gets another chance, and for how long.
 ///
 /// A cold UI Automation read (first read after start-up, or the first into an app whose
@@ -300,8 +306,8 @@ pub const READ_RETRY_TIMEOUT_MS: u64 = 250;
 /// pay the cold cost again on a fresh thread). Exactly one retry: `attempt` counts the waits that
 /// already timed out. Reads someone asked for (`bubble == false`) don't wait: the person is
 /// waiting for them. A read whose worker went away (`disconnected`) has nothing to wait for.
-pub fn retry_after_timeout(bubble: bool, attempt: u32, disconnected: bool) -> Option<u64> {
-    (bubble && attempt == 1 && !disconnected).then_some(READ_RETRY_TIMEOUT_MS)
+pub fn retry_after_timeout(bubble: bool, attempt: u32, disconnected: bool, warm: bool) -> Option<u64> {
+    (bubble && attempt == 1 && !disconnected).then_some(if warm { READ_RETRY_TIMEOUT_MS } else { COLD_READ_RETRY_TIMEOUT_MS })
 }
 
 /// Too short a selection opens nothing (Settings › minimum characters).
@@ -635,12 +641,14 @@ mod tests {
 
     #[test]
     fn a_timed_out_bar_read_gets_exactly_one_short_retry() {
-        assert_eq!(retry_after_timeout(true, 1, false), Some(READ_RETRY_TIMEOUT_MS));
+        assert_eq!(retry_after_timeout(true, 1, false, true), Some(READ_RETRY_TIMEOUT_MS));
+        // Until a read has answered, the one retry waits long enough for a cold provider.
+        assert_eq!(retry_after_timeout(true, 1, false, false), Some(COLD_READ_RETRY_TIMEOUT_MS));
         // Only one: the retry timing out too gives up.
-        assert_eq!(retry_after_timeout(true, 2, false), None);
-        assert_eq!(retry_after_timeout(true, 0, false), None);
+        assert_eq!(retry_after_timeout(true, 2, false, true), None);
+        assert_eq!(retry_after_timeout(true, 0, false, false), None);
         // A read someone asked for doesn't wait longer; a worker that went away isn't waited for.
-        assert_eq!(retry_after_timeout(false, 1, false), None);
-        assert_eq!(retry_after_timeout(true, 1, true), None);
+        assert_eq!(retry_after_timeout(false, 1, false, false), None);
+        assert_eq!(retry_after_timeout(true, 1, true, false), None);
     }
 }

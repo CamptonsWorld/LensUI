@@ -9,6 +9,7 @@ import { shellIconFor } from "./shellIcons";
 import { placeholderArt } from "../../../src/music/art";
 import { applyPatch } from "../../../src/hooks/configPatch";
 import { STARTER_PETS } from "../../../src/pets/art/starters";
+import { synthHand } from "../../../src/gestures/classify";
 const params = new URLSearchParams(location.search);
 const preset = params.get("preset") || "obsidian";
 const W = (globalThis as any);
@@ -35,7 +36,7 @@ const base = {
   sessions: [ { id: "main", name: "Main", color: "#2D7D9A", apps: [] }, { id: "focus", name: "Focus", color: "#22C55E", apps: [] }, { id: "creative", name: "Creative", color: "#EAB308", apps: [] } ],
   activeSessionId: "main",
   widgets: { enabledWidgets: ["clock", "telemetry", "notes", "quick-actions"], notes: "Welcome" },
-  styledFolders: [], onboardingCompleted: true, themeSchedule: null,
+  styledFolders: [], onboardingCompleted: params.get("setup") !== "first", themeSchedule: null,
   // `?settingsMode=simple|advanced` shows Settings in that mode (docs/SETTINGS_SIMPLE.md).
   settingsMode: params.get("settingsMode") ?? "advanced",
 };
@@ -553,8 +554,11 @@ if (params.get("dfitems") === "1") {
     get_desktop_icons_hidden_cmd: () => hidden,
     set_desktop_icons_hidden_cmd: (a: any) => (hidden = !!a?.hide),
     set_desktop_folder_expanded_cmd: (a: any) => (a?.expanded ? [42, 230] : [42, 34]),
-    desktop_folder_layout_cmd: () => ({ edge: "left" }),
-    desktop_folder_drag_cmd: (a: any) => (a?.phase === "end" ? { edge: "left" } : null),
+    desktop_folder_layout_cmd: () => ({ edge: "left", opens: "right", snap: "", home: true }),
+    desktop_folder_drag_cmd: (a: any) =>
+      a?.phase === "end" ? { edge: "left", opens: "right", snap: "", home: true } : a?.phase === "move" ? { edge: "left", opens: "right", snap: "left", home: true } : null,
+    desktop_folder_move_cmd: (a: any) =>
+      a?.to === "home" || a?.to === "left" ? { edge: "left", opens: "right", snap: "", home: a?.to === "home" } : a?.to === "right" ? { edge: "right", opens: "left", snap: "", home: false } : { edge: "free", opens: "right", snap: "", home: false },
   });
 }
 
@@ -590,7 +594,7 @@ if (params.get("music") === "1") {
       enabled: true, priority: ["spotify"], deny: [], allowOnly: [], miniPlayer: "dock", themeFollows: false, themeIntensity: 0.6, restoreDelayS: 20, lyrics: true, lyricsLrclib: true,
       lyricsFolder: null, lyricsOffsetMs: 0, desktopLyrics: false, windowStyle: "expanded", dither: true, sceneReactive: false, history: true, lastfm: false, soundGlow: true, levelMeter: true,
       artTint: true, immersiveIdleS: 3, immersiveGlow: false, immersiveLyrics: true, lyricsTranslate: false, lyricsTranslateTo: "", lyricsView: "original", discord: false, discordAppId: "",
-      discordPrivate: false, discordShowProgress: true, setupDone: true,
+      discordPrivate: false, discordShowProgress: true, setupDone: true, catalog: false,
     }),
     music_now: () => now,
     music_lyrics: () => ({ found: true, synced: true, instrumental: false, lines, source: "lrclib", sourceUrl: null, note: null }),
@@ -903,6 +907,7 @@ if (params.get("help") === "1") {
       const text = `### ${head}\n\n${r.whatHappened || "_(not filled in)_"}\n\n${r.includeSystem ? "### System\n\n```\nLens 0.6.0\nWindows 11 26100\nWebView2 131.0\n```\n\n" : ""}_Sent from Lens › Help & Feedback._`;
       return { title: (r.whatHappened || head).split("\n")[0], text, issueUrl: "https://github.com/CamptonsWorld/LensUI/issues/new?labels=bug", needsPaste: false };
     },
+    bug_report_send: () => "LR-12",
     troubleshoot_export_logs: () => ({ path: "C:\\Users\\<user>\\Downloads\\Lens logs 2026-12-03.zip", files: ["README.txt", "system.txt", "session-log.txt", "lens.log", "settings.txt"] }),
   });
 }
@@ -1001,4 +1006,53 @@ if (params.get("help") === "1") {
   };
   const dnd = params.get("petEnv") === "dnd";
   handlers.pet_env = () => ({ fullscreen: false, game: false, locked: false, presenting: false, dnd, meeting: false, focus: false, onBattery: false, batterySaver: false, reducedMotion: false, idleMs: 0 });
+}
+
+// Feature setups (src/setup/feature/): ?surface=featuresetup&flow=gestures|voice. Practice sends a
+// steady open palm (as the person sees it) and a camera that's on, so the camera pages draw a hand.
+if (params.get("surface") === "featuresetup") {
+  const flow = params.get("flow") === "voice" ? "voice" : "gestures";
+  handlers.feature_setup_flow = () => flow;
+  let feed = 0;
+  handlers.gestures_practice = (a: any) => {
+    window.clearInterval(feed);
+    if (a?.on) {
+      emitLocal("lens://gestures/state", { watching: true, awake: true, rate: 15 });
+      feed = window.setInterval(() => emitLocal("lens://gestures/points", synthHand("palm", 0.5, 0.55, 0.3).flatMap((p) => [1 - p[0], p[1], p[2]])), 200);
+    }
+    return null;
+  };
+  const voiceCfg = {
+    enabled: false, activation: "ptt", ptt_hotkey: "RightCtrl", ptt_style: "hold", mute_hotkey: "Ctrl+Alt+Shift+V", wake_phrase: "Hey Lens",
+    require_prefix: false, sensitivity: 0.5, mic_id: "", language: "en", whisper_server_path: params.get("engine") === "set" ? "C:\\w\\whisper-server.exe" : "",
+    whisper_model_path: params.get("engine") === "set" ? "C:\\w\\ggml-base.bin" : "", threads: 4, cloud_speech: false, pause_in_meetings: true, pause_in_fullscreen: true,
+    confirm_by_voice: true, allow_typing: true, tts_enabled: false, tts_voice: "", sounds: true, hud_position: "dock", conversation: "panel", disabled_commands: [], aliases: [],
+  };
+  handlers.voice_status = () => ({ config: voiceCfg, phase: "off", hotkey_error: null, mic_error: null });
+  handlers.voice_set_config = (a: any) => ({ config: a?.config ?? voiceCfg, phase: "idle", hotkey_error: null, mic_error: null });
+  handlers.voice_setup_find = () => ({ server: null, model: null, folder: "C:\\Users\\you\\AppData\\Roaming\\LensUI\\tools\\whisper", downloadIds: ["whisper-cpp", "ggml-base"] });
+  handlers.transcribe_setup_plan = () => ({
+    verified: true,
+    totalApproxMb: 150,
+    items: [
+      { id: "whisper-cpp", label: "whisper.cpp 1.7.6", approxMb: 8, license: "MIT" },
+      { id: "ggml-base", label: "Speech model (base)", approxMb: 142, license: "MIT" },
+    ],
+  });
+  handlers.voice_list_mics = () => [{ id: "m1", name: "Microphone (USB Audio)" }, { id: "m2", name: "Headset (Bluetooth)" }];
+  handlers.voice_commands = () => [
+    { id: "open_app", group: "Apps", title: "Open an app", examples: ["open Notepad"], risk: "low" },
+    { id: "close_app", group: "Apps", title: "Close an app", examples: ["close Notepad"], risk: "low" },
+    { id: "minimise", group: "Windows", title: "Minimise", examples: ["minimise this"], risk: "low" },
+    { id: "snap_left", group: "Windows", title: "Snap left", examples: ["snap left"], risk: "low" },
+    { id: "overview", group: "Desktop", title: "Overview", examples: ["show all windows"], risk: "low" },
+    { id: "next_desktop", group: "Desktop", title: "Next desktop", examples: ["next desktop"], risk: "low" },
+    { id: "volume", group: "System", title: "Volume", examples: ["volume up"], risk: "low" },
+    { id: "dark", group: "Look", title: "Dark mode", examples: ["dark mode"], risk: "low" },
+  ];
+  handlers.voice_test_mic = (a: any) => {
+    window.clearInterval(feed);
+    if (a?.on) feed = window.setInterval(() => emitLocal("lens://voice/level", { level: 0.35 + Math.random() * 0.2 }), 120);
+    return null;
+  };
 }

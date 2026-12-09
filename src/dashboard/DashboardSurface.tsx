@@ -72,6 +72,8 @@ export const DashboardSurface = ({
   const lanes = visibleLanes(state.layout, flags);
   const shownStrip = useMemo(() => strip ?? contextStrip({ now: now ?? new Date(), unread: 0, nextEvent: null, shelfCount: 0 }), [strip, now]);
   const byId = useMemo(() => new Map(state.cards.map((c) => [c.id, c])), [state.cards]);
+  /** Dismissed cards that would still show: the footer offers them back. */
+  const hiddenHere = state.dismissed.filter((id) => byId.has(id)).length;
 
   const pickLayout = (id: LayoutId) => {
     dispatch({ type: "layout", layout: id });
@@ -154,6 +156,14 @@ export const DashboardSurface = ({
             {" "}Learned ordering is on; moved cards say why.{" "}
             <button type="button" className="mdb-forget" onClick={() => dispatch({ type: "forget" })}>
               Forget what it learned
+            </button>
+          </>
+        ) : null}
+        {hiddenHere > 0 ? (
+          <>
+            {" "}
+            <button type="button" className="mdb-forget" onClick={() => dispatch({ type: "restore" })}>
+              {hiddenHere === 1 ? "Bring back the card you dismissed" : `Bring back ${hiddenHere} cards you dismissed`}
             </button>
           </>
         ) : null}

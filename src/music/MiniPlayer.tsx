@@ -4,13 +4,16 @@
 //    with the song's progress along the bottom.
 //  - Pointed at (or focused): the title crossfades into a control strip: Previous, Like, volume down /
 //    the level / volume up in notches, Settings and Hide.
+//  - Hidden: Hide folds the pill to a small note in the same spot. It stays folded across songs,
+//    restarts and windows (miniPrefs.folded) until the note is clicked, the Dock's right-click menu
+//    says "Show the music player", or Settings › Music shows it again.
 //  - Settings: Dock or Top Bar, which end of the Dock, visualizer, app name, all of Settings › Music.
 // Scroll on it to change the volume. Click the artwork to open Lens Music.
 import React, { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { emit } from "@tauri-apps/api/event";
 import {
-  ArrowLeft, ArrowLeftRight, AudioLines, Heart, Pause, PanelBottom, PanelTop, Play, Settings2, SkipBack, SkipForward, SlidersHorizontal, Tag, Volume1, Volume2, EyeOff,
+  ArrowLeft, ArrowLeftRight, AudioLines, Heart, Pause, PanelBottom, PanelTop, Play, Settings2, SkipBack, SkipForward, SlidersHorizontal, Tag, Volume1, Volume2, EyeOff, Music2,
 } from "lucide-react";
 import { music, useNowPlaying } from "./api";
 import { formatTime, miniState, type NowPlaying as NP } from "./model";
@@ -28,7 +31,7 @@ interface Props {
   fixed?: { now: NP; position: number };
   /** Gallery: draw the pointed-at state, or the settings face. */
   hover?: boolean;
-  face?: "settings";
+  face?: "settings" | "folded";
 }
 
 /** How often the visualizer asks for the sound level, at most. */
@@ -43,7 +46,6 @@ export const MiniPlayer: React.FC<Props> = ({ variant = "dock", onOpen, fixed, h
   const [volume, setVolume] = useState<number | null>(fixed ? 62 : null);
   const [volShown, setVolShown] = useState(false);
   const [settings, setSettings] = useState(face === "settings");
-  const [hiddenFor, setHiddenFor] = useState<string | null>(null);
   const volTimer = useRef<number | undefined>(undefined);
   const volRef = useRef<number | null>(null);
   volRef.current = volume;
@@ -142,7 +144,16 @@ export const MiniPlayer: React.FC<Props> = ({ variant = "dock", onOpen, fixed, h
   // `position` is already live; freeze it so miniState doesn't extrapolate twice.
   const s = miniState(now ? { ...now, positionMs: position, updatedMs: 0 } : null, Date.now());
   if (!now || !s.visible) return null;
-  if (hiddenFor && hiddenFor === (now.trackKey || now.title)) return null;
+  if (face === "folded" || (prefs.folded && face !== "settings" && !hover)) {
+    // Folded: one small key in the same spot, so the way back is where the player was.
+    return (
+      <button type="button" data-weight="medium" className={`lm-mini-folded lm-mini-folded-${variant}${playing ? " is-on" : ""}${prefs.side === "start" ? " is-start" : ""}`}
+        aria-label={`Show the music player. Now playing: ${s.label}`}
+        onClick={() => saveMiniPrefs({ folded: false })}>
+        <Music2 size={variant === "topbar" ? 13 : 15} strokeWidth={2.4} aria-hidden />
+      </button>
+    );
+  }
   const art = now.artwork || placeholderArt(now.trackKey || now.title, 96);
   const liked = isLiked(likes, now.title, now.artist);
   const where = variant;
@@ -188,7 +199,7 @@ export const MiniPlayer: React.FC<Props> = ({ variant = "dock", onOpen, fixed, h
             <button type="button" data-weight="medium" className="lm-mini-key" aria-label="Volume up" onClick={() => nudge(1)}><Volume2 size={13} /></button>
           </span>
           <button type="button" data-weight="medium" className="lm-mini-key" aria-label="Mini player settings" aria-pressed={settings} onClick={() => setSettings(true)}><Settings2 size={13} /></button>
-          <button type="button" data-weight="medium" className="lm-mini-key" aria-label="Hide until the next song" onClick={() => setHiddenFor(now.trackKey || now.title)}><EyeOff size={13} /></button>
+          <button type="button" data-weight="medium" className="lm-mini-key" aria-label="Hide the music player" onClick={() => saveMiniPrefs({ folded: true })}><EyeOff size={13} /></button>
         </span>
 
         <span className="lm-mini-set" role="toolbar" aria-label="Mini player settings">

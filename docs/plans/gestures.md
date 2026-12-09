@@ -202,6 +202,19 @@ Before and after images for each wave are in `/mnt/project-files/gestures/`.
 - 2026-12-04 **decided:** no clicking hand cursor; gestures run named low-risk actions only.
 - 2026-12-04 **decided:** one home in Settings › Lens Mobile; the name stays Camera gestures.
 - 2026-12-04 **decided:** keep MediaPipe Hand Landmarker plus Lens's own rules (see Research).
+- 2026-12-08 **decided:** only a hand that looks like the person at the PC counts: walking past
+  (one way for over a second, or growing or shrinking) never does, and once the setup's "where you
+  sit" page has run, the hand must be about its calibrated size and in its zone. Otherwise nothing
+  fires, Lens doesn't wake, and an awake Lens sleeps within a second. Asked for by Campton after
+  gestures fired as they walked away.
+- 2026-12-08 **decided:** "Always looking" (`gestures.alwaysLooking`), off by default: no
+  open-palm wake; a hand that counts is awake at once. The engagement checks still apply, a hand
+  just raised into view isn't a swipe up, and a fist still pauses.
+- 2026-12-08 **decided:** checks go to every frame as soon as any hand is in view (not only once
+  awake), and back to 5 a second 2 s after it leaves, so a pinch made straight away still counts.
+- 2026-12-08 **decided:** pinch, hold and slide really changes the volume in the setup and
+  Practice; a still pinch held up to 1.5 s is a pinch; swipes need about a hand-width (from the
+  test trace on a real desk: a C920 at 15–30 frames a second, the hand about 0.15 of the picture).
 - **open (Campton):** default for "when the camera may be on". Today: while media plays. Always is more magical and more exposed. Recommended: keep "while media plays" until wave 2's false-trigger session is clean, then offer Always in setup.
 - **open (Campton):** should gestures get their own Settings page once the hand panel ships, or stay under Lens Mobile? Recommended: stay, with a link from Settings › Lens Magic.
 - **open:** recording real hand tracks on Campton's PC for test fixtures (points only, no video). Needs a yes before wave 2.
@@ -210,12 +223,32 @@ Before and after images for each wave are in `/mnt/project-files/gestures/`.
 
 | Checked | How | Result |
 |---|---|---|
-| Classifier rules | `bun test src/__tests__/gestures.test.ts` | 19 pass (2026-12-04) |
+| Classifier rules | `bun test src/__tests__/gestures.test.ts` | 37 pass on Windows (2026-12-08; 19 on 2026-12-04) |
+| Wake, quick pinch, pinch-and-slide volume | test trace, live on Campton's PC (C920) | work (2026-12-08); swipes, point, fist: retest pending |
 | Mapping and the low-risk list, volume steps | `cargo test gestures::` | 7 pass on Linux (2026-12-04) |
 | Settings and chip looks | parity screenshots, dark and light | taken, in `/mnt/project-files/gestures/` |
 | Real webcam, WebView2 camera permission, CPU, false triggers | **not checked on a real PC yet** (wave 2) | |
 
 ## Where it stands (handoff)
+
+Updated 2026-12-08, later: tuned live with Campton from the test trace. Wake, quick pinch and
+pinch-and-slide volume worked on the real PC (volume read back from Windows each step). Swipes,
+point and fist still need a live run after the engagement gate, calibration and Always looking.
+
+Updated 2026-12-08: fix-up and setup (branch `claude/camera-gestures-setup`).
+
+- **Fixed:** the hidden window's checks no longer depend on page timers (frames are read as they
+  arrive, and Rust pushes the plan); the camera can't be opened twice or left on after a stop; a
+  missing model isn't retried every 2 s; a busy camera is retried after 30 s; the camera closes
+  while the PC is locked; Practice stops when Settings is hidden (it used to keep the camera on
+  behind a suspended Settings page); Practice's slide text was backwards; Practice follows the
+  sensitivity; the page waits for Lens's camera permission answer before asking.
+- **Built:** the camera gestures setup and tutorial (docs/GESTURES.md "Setting up"), and the same
+  setup for voice. `gestures.setupDone` is new.
+- **Still not checked on a real PC:** everything in wave 2 below. First: does
+  `MediaStreamTrackProcessor` deliver frames in the hidden window on WebView2, and what rate does
+  the setup's camera page report?
+
 
 Updated 2026-12-04, end of wave 1.
 

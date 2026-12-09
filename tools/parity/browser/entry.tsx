@@ -81,6 +81,9 @@ const SHIPPED_LAYOUT = { ...DEFAULT_APPEARANCE.layout };
 // The website (?site=1): a clean sidebar. Lens's own apps as tabs in one "Lens" folder, the page the AI
 // is working on, and nothing else (no sample tabs, pinned sites, folders or media row).
 if (p.get("site") === "1") {
+  // The site's desk drags windows over this one and its own hero already runs the live logo: keep
+  // Lens Browser's orb still here (a second live shader halved the desk's frame rate in the site check).
+  document.documentElement.dataset.heroOrb = "still";
   const icon = (n: string) => new URL(`../../media/icons/lens-${n}.svg`, location.href).href;
   const LENS = [["apps", "Lens Apps"], ["music", "Lens Music"], ["notes", "Notes"], ["messages", "Lens Messages"], ["feeds", "Lens Feeds"]] as const;
   view.state.folders = [{ id: "lens", spaceId: "s1", name: "Lens", collapsed: false }];
@@ -337,6 +340,13 @@ const aiStatusMock = {
   active: "ollama",
   privacy: "ask_each_time",
 } as any;
+// ?via=app (chat-shots.mjs): Lens Magic answers in the Claude app, on the person's Claude plan.
+if (p.get("via") === "app") {
+  aiStatusMock.active = "claude";
+  aiStatusMock.providers = aiStatusMock.providers.map((x: { kind: string }) => (x.kind === "claude" ? { ...x, label: "Claude app (your Claude plan)", model: "claude-app", needs_key: false, has_key: false } : x));
+}
+// &local=0: no model on this PC either.
+if (p.get("local") === "0") aiStatusMock.providers = aiStatusMock.providers.map((x: { kind: string }) => (x.kind === "local" ? { ...x, available: false } : x));
 
 const hist = (url: string, title: string, agoMin: number, visits: number) => ({ url, title, lastVisitMs: NOW - agoMin * 60_000, visits });
 const historySeed = [
@@ -460,6 +470,7 @@ const scenes: Record<string, BrowserInitial> = {
   cycler: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, cycler: 2, recent: recentSeed },
   make: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, docs: docSeed, makeOpen: true },
   doc: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, docs: docSeed, docOpen: "d1" },
+  studio: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, docs: docSeed, studio: true },
   "doc-outline": { view: withSidebar({ width: 232 }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, docs: docSeed.map((d) => (d.id === "d1" ? { ...d, zoom: 0.75 } : d)), docOpen: "d1" },
   "doc-empty": { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, docs: [{ id: "e1", title: "", created: NOW, at: NOW, blocks: [{ id: "x", kind: "text", text: "" }] }], docOpen: "e1" },
   sidebar: { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, account: { name: "Sam Rivera", initials: "SR" } },
@@ -470,6 +481,8 @@ const scenes: Record<string, BrowserInitial> = {
   signins: { view, panel: "signins", chats, mockPage: <MockPage />, now: NOW, nav: { ...back, hasLogin: true }, signins: ["sam@harborvine.test", "orders@harborvine.test"] },
   "addr-open": { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, suggestions: historySeed },
   "sidebar-stack": { view: withSidebar({ mode: "stack" }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
+  // Dragging tabs in the pane with grouping off (the order you drag them into).
+  "pane-drag": { view: withSidebar({ group: "none" }, { splits: [] }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
   "sidebar-many": { view: withSidebar({ group: "site" }, { tabs: manyTabs, folders: view.state.folders.map((f) => ({ ...f, collapsed: false })) }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
   "sidebar-plan": { view: withState({ tabs: manyTabs }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, proposal: planSeed },
   "sidebar-stack-plan": { view: withSidebar({ mode: "stack" }, { tabs: manyTabs }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, proposal: planSeed },
@@ -525,6 +538,8 @@ const scenes: Record<string, BrowserInitial> = {
   home: { view: withState({ activeTab: null, closed: closedSeed }), panel: null, chats, now: NOW, history: historySeed },
   // Pinned tabs (2026-12-06): loaded ones on a plate, the rest just their icon, kept for next time.
   pins: { view: withState({ tabs: [...view.state.tabs, t("pn1", "https://calendar.example/", "Calendar", { order: -3, pinned: true, life: "sleeping" }), t("pn2", "https://docs.example/plan", "Q1 plan", { order: -2, pinned: true, life: "sleeping" }), t("pn3", "https://music.example/", "Music", { order: -1, pinned: true })] }, { live: [...view.live, "pn3"] }), chats, mockPage: <MockPage />, now: NOW, nav: back },
+  // Pinned tabs at the end of the row (Make it yours › Layout › Pinned side).
+  "pins-end": { view: withState({ settings: { ...view.state.settings, appearance: { ...DEFAULT_APPEARANCE, layout: { pinSide: "end" } } }, tabs: [...view.state.tabs, t("pn1", "https://calendar.example/", "Calendar", { order: -3, pinned: true, life: "sleeping" }), t("pn2", "https://docs.example/plan", "Q1 plan", { order: -2, pinned: true, life: "sleeping" }), t("pn3", "https://music.example/", "Music", { order: -1, pinned: true })] }, { live: [...view.live, "pn3"] }), chats, mockPage: <MockPage />, now: NOW, nav: back },
   "newtab-empty": { view: withState({ tabs: [], activeTab: null, bookmarks: [] }, { live: [], bookmarked: false }), panel: null, chats: [], now: NOW, history: [] },
   // The new tab at 1024×700 with one site hidden from "Most used" (shoot.mjs SIZES).
   "newtab-small": { view: withState({ closed: closedSeed, settings: { ...view.state.settings, appearance: { ...DEFAULT_APPEARANCE, newtabHidden: ["docs.rs"] } } }), panel: null, chats, mockPage: <MockPage />, now: NOW, start: true, history: historySeed, nav: back },

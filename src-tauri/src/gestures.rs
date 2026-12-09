@@ -28,6 +28,39 @@ pub struct GesturesConfig {
     pub flip: bool,
     /// The Top Bar chip may show what a hand can do after a pause.
     pub hints: bool,
+    /// The person finished the camera gestures setup (src/setup/feature/GesturesFlow.tsx) once.
+    /// Turning gestures on before that opens the setup instead of switching straight on.
+    pub setup_done: bool,
+    /// The camera to use, as the browser's device id (empty: automatic, a USB webcam over the
+    /// built-in camera and never a virtual one). Picked in the setup's camera page or Settings.
+    pub camera: String,
+    /// Where the person sits, from the setup's calibration page (Settings › Recalibrate): the
+    /// hand's usual size and the part of the picture it uses. Moves count only from a hand that
+    /// fits it, so someone walking past (or toward the camera) does nothing. None: not calibrated,
+    /// and only the walking-past checks apply.
+    pub calibration: Option<GestureCalibration>,
+    /// "Always looking": no open-palm wake; a hand where the person sits works at once. Off by
+    /// default.
+    pub always_looking: bool,
+}
+
+/// The hand at rest where the person sits, in the camera's own picture (0–1).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct GestureCalibration {
+    /// Wrist to middle knuckle, as a share of the picture's width.
+    pub size: f32,
+    /// The middle of the palm.
+    pub x: f32,
+    pub y: f32,
+    /// How far from (x, y) a hand may be and still count, as a share of the picture.
+    pub spread: f32,
+}
+
+impl Default for GestureCalibration {
+    fn default() -> Self {
+        GestureCalibration { size: 0.15, x: 0.5, y: 0.5, spread: 0.35 }
+    }
 }
 
 impl Default for GesturesConfig {
@@ -40,6 +73,10 @@ impl Default for GesturesConfig {
             map: BTreeMap::new(),
             flip: false,
             hints: true,
+            setup_done: false,
+            camera: String::new(),
+            calibration: None,
+            always_looking: false,
         }
     }
 }
@@ -96,15 +133,68 @@ pub fn action_for(cfg: &GesturesConfig, gesture: &str) -> Option<&'static str> {
     }
 }
 
+/// Why "next/previous desktop" would do nothing on Windows' own desktops, in words for the
+/// gesture HUD (`None` when it can go). `count` and `current` come from the registry.
+pub fn desktop_blocked(next: bool, count: usize, current: usize) -> Option<&'static str> {
+    if count <= 1 {
+        Some("There's only one desktop. Add one with Win + Ctrl + D.")
+    } else if next && current + 1 >= count {
+        Some("You're on the last desktop.")
+    } else if !next && current == 0 {
+        Some("You're on the first desktop.")
+    } else {
+        None
+    }
+}
+
 /// Volume after a pinch-and-slide: each step is 2 %, at most 10 steps a call, kept to 0..=100.
 pub fn adjust_level(current: u32, steps: i32) -> u32 {
     let steps = steps.clamp(-10, 10);
     (current.min(100) as i32 + steps * 2).clamp(0, 100) as u32
 }
 
-/// Whether the camera may be on right now.
-pub fn should_watch(cfg: &GesturesConfig, media_playing: bool, games_open: bool, locked: bool) -> bool {
-    if !cfg.enabled || locked {
+/// A trace of what the gestures window sees and does, for tuning moves on a real desk: only when
+/// Lens was started with `LENS_GESTURE_TRACE=1` (never in a normal run). One line per check and
+/// per event, appended to `gesture-trace.log` next to the exe. Hand points as numbers only; no
+/// picture is ever written.
+pub fn trace_path() -> Option<&'static std::path::Path> {
+    static PATH: std::sync::OnceLock<Option<std::path::PathBuf>> = std::sync::OnceLock::new();
+    PATH.get_or_init(|| {
+        if std::env::var("LENS_GESTURE_TRACE").ok().as_deref() != Some("1") {
+            return None;
+        }
+        let exe = std::env::current_exe().ok()?;
+        Some(exe.parent()?.join("gesture-trace.log"))
+    })
+    .as_deref()
+}
+
+/// Appends lines to the trace (does nothing unless tracing is on).
+pub fn trace(lines: &[String]) {
+    use std::io::Write;
+    let Some(path) = trace_path() else { return };
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+        let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+        for l in lines.iter().take(400) {
+            let l: String = l.chars().take(600).collect();
+            let _ = writeln!(f, "{ms} {l}");
+        }
+    }
+}
+
+/// Whether the camera may be on right now. Practice (Settings or the gestures setup open and on
+/// screen) may use the camera before gestures are switched on; nothing runs from it there. Never
+/// while the PC is locked.
+pub fn should_watch(cfg: &GesturesConfig, media_playing: bool, games_open: bool, locked: bool, practice: bool) -> bool {
+    if locked {
+        return false;
+    }
+    if practice {
+        return true;
+    }
+    if !cfg.enabled {
         return false;
     }
     match cfg.when.as_str() {
@@ -116,20 +206,39 @@ pub fn should_watch(cfg: &GesturesConfig, media_playing: bool, games_open: bool,
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn desktop_moves_say_why_they_cant_go() {
+        use super::desktop_blocked;
+        assert!(desktop_blocked(true, 1, 0).unwrap().contains("only one desktop"));
+        assert_eq!(desktop_blocked(true, 3, 2), Some("You're on the last desktop."));
+        assert_eq!(desktop_blocked(false, 3, 0), Some("You're on the first desktop."));
+        assert_eq!(desktop_blocked(true, 3, 1), None);
+        assert_eq!(desktop_blocked(false, 3, 1), None);
+    }
+
     use super::*;
 
     #[test]
     fn off_by_default_and_never_on_while_locked() {
         let c = GesturesConfig::default();
         assert!(!c.enabled);
-        assert!(!should_watch(&c, true, true, false));
+        assert!(!should_watch(&c, true, true, false, false));
         let on = GesturesConfig { enabled: true, ..Default::default() };
-        assert!(should_watch(&on, true, false, false));
-        assert!(!should_watch(&on, false, false, false));
-        assert!(!should_watch(&on, true, true, true));
+        assert!(should_watch(&on, true, false, false, false));
+        assert!(!should_watch(&on, false, false, false, false));
+        assert!(!should_watch(&on, true, true, true, false));
         let games = GesturesConfig { enabled: true, when: "games".into(), ..Default::default() };
-        assert!(!should_watch(&games, true, false, false));
-        assert!(should_watch(&games, false, true, false));
+        assert!(!should_watch(&games, true, false, false, false));
+        assert!(should_watch(&games, false, true, false, false));
+    }
+
+    #[test]
+    fn practice_may_use_the_camera_before_gestures_are_on_but_never_while_locked() {
+        let off = GesturesConfig::default();
+        assert!(should_watch(&off, false, false, false, true));
+        assert!(!should_watch(&off, false, false, true, true));
+        // Practice never runs an action: action_for still needs gestures switched on.
+        assert_eq!(action_for(&off, "pinch"), None);
     }
 
     #[test]
@@ -193,7 +302,9 @@ mod tests {
     #[test]
     fn old_configs_keep_loading() {
         let c: GesturesConfig = serde_json::from_str(r#"{"enabled":true,"when":"always","sensitivity":2,"off":[]}"#).unwrap();
-        assert!(c.hints && !c.flip && c.map.is_empty());
+        assert!(c.hints && !c.flip && c.map.is_empty() && !c.setup_done && c.camera.is_empty());
+        let done: GesturesConfig = serde_json::from_str(r#"{"enabled":true,"setupDone":true}"#).unwrap();
+        assert!(done.setup_done);
     }
 
     #[test]
@@ -227,7 +338,7 @@ pub fn allow_camera_for(win: &tauri::WebviewWindow) {
                 if let Some(args) = args {
                     let mut k = COREWEBVIEW2_PERMISSION_KIND::default();
                     let camera = unsafe { args.PermissionKind(&mut k) }.is_ok() && k == COREWEBVIEW2_PERMISSION_KIND_CAMERA;
-                    let on = crate::config::snapshot().gestures.enabled;
+                    let on = crate::config::snapshot().gestures.enabled || crate::commands::mobile::practice_on();
                     if let Ok(a3) = args.cast::<ICoreWebView2PermissionRequestedEventArgs3>() {
                         let _ = unsafe { a3.SetSavesInProfile(false.into()) };
                     }
@@ -238,9 +349,26 @@ pub fn allow_camera_for(win: &tauri::WebviewWindow) {
             })
         }));
         let mut token = 0i64;
-        let _ = unsafe { core.add_PermissionRequested(&handler, &mut token) };
+        if unsafe { core.add_PermissionRequested(&handler, &mut token) }.is_ok() {
+            // Only now may the page ask for the camera: before this, WebView2 would try to show
+            // its own prompt in a window nobody can see, and the request would hang.
+            crate::commands::mobile::camera_answered(true);
+        }
     });
 }
 
 #[cfg(not(windows))]
-pub fn allow_camera_for(_win: &tauri::WebviewWindow) {}
+pub fn allow_camera_for(_win: &tauri::WebviewWindow) {
+    crate::commands::mobile::camera_answered(true);
+}
+
+/// The PC is locked (lock screen, sign-in, UAC or Ctrl+Alt+Del showing). The camera closes then.
+#[cfg(windows)]
+pub fn locked_now() -> bool {
+    !crate::presence::win::input_desktop_is_default()
+}
+
+#[cfg(not(windows))]
+pub fn locked_now() -> bool {
+    false
+}

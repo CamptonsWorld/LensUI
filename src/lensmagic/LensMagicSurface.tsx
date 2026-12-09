@@ -33,7 +33,7 @@ import { USED_EVENT, USED_ID } from "./LensMagicButton";
 import { Hint } from "../ui/Hint";
 import { Toggle } from "../ui/Toggle";
 import { Button } from "../ui/Button";
-import { hintsOn, setHintsOn } from "../ui/hints";
+import { hiddenTipCount, hintsOn, setHintsOn, showHiddenTips } from "../ui/hints";
 import "../ui/ui.css";
 import "./lensMagic.css";
 import { useRoutineRun } from "./useRoutineRun";
@@ -548,6 +548,11 @@ export const LensMagicSurface: React.FC = () => {
                     </div>
                   );
                 })}
+                {!!progress && hiddenTipCount(progress) > 0 && (
+                  <button type="button" className="lmg-chip lmg-tips-back" onClick={() => void showHiddenTips().then(() => loadProgress().then(setProgress)).catch(fail("show your tips again"))}>
+                    {hiddenTipCount(progress) === 1 ? "Show the tip you hid" : `Show ${hiddenTipCount(progress)} tips you hid`}
+                  </button>
+                )}
               </section>
 
               {sheet && (

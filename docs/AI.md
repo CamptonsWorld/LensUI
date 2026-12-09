@@ -83,7 +83,7 @@ In `ask_each_time` mode, a cloud request first emits a consent proposal. Its `to
 ```ts
 AiConfig {
   enabled: false, provider: "script", privacy: "local_only", allow_tools: true,
-  claude_model: "claude-sonnet-5-5", max_tokens: 1024,
+  claude_model: "claude-sonnet-5-5", max_tokens: 4096,
   local_endpoint: "",          // "" = auto-detect; else a base URL ending in /v1
   local_model: "",             // "" = first chat model listed (embedding models skipped)
   local_allowed_hosts: [],     // non-loopback hosts the user trusts (count as cloud for privacy)

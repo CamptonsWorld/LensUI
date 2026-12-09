@@ -33,6 +33,18 @@ Phone tabs are now **Desk, Chat, Agents, Apps, Remote**. Remote holds Trackpad, 
 - **Who can.** All of it needs the Everything level (`Cmd::needs_full`), because it acts as the person at the PC. Remote-only phones see a lock note.
 - **Site.** Headline "Your whole PC, on your phone." The live phone turns sideways for Desk (tap a window, drag Notes), then Chat (asks Lens to tidy, the monitor follows), Agents (allows Claude's request), Apps, Remote. `tools/site/mobile-demo.js` draws the pretend desktop for Desk and answers chat and agents.
 
+## 4b. Fix-up pass (2026-12-08)
+
+An audit tapped every button on the phone with the site's pretend PC (`tools/parity/mobile/buttons.mjs`, now part of the parity tools) and read what the PC does with each. The page itself was sound; the PC side had gaps, now fixed:
+
+- **Dock pins.** Lens Browser (pinned by default), Lens Apps and the Lens apps did nothing from the phone: the phone opened pins as programs. It now opens them exactly as the Dock does (`launch_app_cmd`), shows their icons (URL-encoded SVG was refused by the page, and Lens Browser had none) and their running dot.
+- **Lens Command** opened through the plain surface toggle, which skips Command's open handshake. It now opens like its hotkey held (`show_command`, full layout).
+- **Overview and Desktop** went through the Dock's lazily painted AI bridge, so they did nothing until the Dock had drawn. They now take the hot corners' path. Camera gestures share this function.
+- **Lens's own windows** (Lens Browser, Notes and the other Lens apps) were never in the phone's window lists, though the site shows them. They are now, and switching to them works.
+- **Closing windows.** The docs promised it; there was no way. Each window row has an X (Everything level only), a polite close like the title bar's.
+
+Rust in this pass is unchecked in the cloud (Windows-only crate); run `cargo check`, `cargo test --lib mobile::` and `tools/parity/mobile/e2e.mjs` on a Windows PC before merging.
+
 ## 5. Not yet (next waves)
 
 1. **Real-PC check.** Capture speed and size at 1080p/1440p/4K, DPI scaling (SetCursorPos uses physical pixels; check per-monitor-aware), pointer drawn in the picture, admin windows refusing input. Measure frame time on CAMPTOP.

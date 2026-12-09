@@ -87,10 +87,20 @@ describe("Lens Music window", () => {
     expect(html).not.toContain("Connect Spotify");
     expect(html).not.toContain("developer");
     expect(html).not.toContain("Client ID");
-    expect(html).toContain('<span class="lm-nav-label">Played before</span>');
+    expect(html).toContain('<span class="lm-nav-label">Recent</span>');
     expect(html).toContain('<span class="lm-nav-label">Liked</span>');
     // Without Spotify's library there are no playlists to list.
     expect(html).not.toContain(">Playlists<");
+  });
+
+  test("the rail reads Home, Liked, Recent; Lyrics is on the player bar; the orb opens settings", () => {
+    const html = render(now);
+    const labels = [...html.matchAll(/<span class="lm-nav-label">([^<]+)<\/span>/g)].map((m) => m[1]);
+    expect(labels.slice(0, 3)).toEqual(["Home", "Liked", "Recent"]);
+    expect(labels).not.toContain("Lyrics");
+    expect(html).toContain('aria-label="Lyrics (L)"'); // the player bar's button
+    expect(html).toContain('class="lm-rail-orb" aria-label="Settings"');
+    expect(html).not.toContain("lm-rail-brand-name");
   });
 
   test("Like works for every player and the play key has no progress ring", () => {

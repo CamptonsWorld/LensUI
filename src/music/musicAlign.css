@@ -1,0 +1,131 @@
+/* Lens Music: one top line and one bottom line (2026-12-09, ORION: "fix alignments in music", with
+   the window buttons sitting lower than Shuffle and Repeat). Loaded after music.css by the window
+   (NowPlayingSurface) so it settles every column on the same lines:
+   - the top line, 40 px down: the search field, the stage's keys, Shuffle and Repeat, the window buttons;
+   - the bottom line: the Lens Music badge, the player bar's keys and the sleep timer pill.
+   Even 16 px margins from the window's edges. */
+.lm-np.lm-mode-expanded {
+  --lm-top-line: 40px;
+  /* The bottom line is the player bar's keys row: the badge (44 px) and the sleep pill (32 px)
+     sit centred on it. */
+  --lm-rail-foot: 39px;
+  --lm-queue-foot: 45px;
+}
+
+/* Window buttons: a 40 px row centred on the line (top 20 px). */
+.lm-np.lm-mode-expanded > .lm-titlebar { top: calc(var(--lm-top-line) - 20px); height: 40px; padding: 0 18px 0 16px; align-items: center; }
+
+/* Rail: the 32 px search field centred on the line. */
+.lm-np.lm-mode-expanded .lm-rail { padding: calc(var(--lm-top-line) - 16px) 10px var(--lm-rail-foot) 16px; }
+
+/* Stage: its top sits 6 px down; the keys row is centred on the line. */
+.lm-np.lm-mode-expanded .lm-main { margin-top: 6px; }
+.lm-np.lm-mode-expanded .lm-stage-tools { flex: 0 0 auto; box-sizing: border-box; height: calc((var(--lm-top-line) - 7px) * 2); padding: 0 18px; align-items: center; }
+.lm-np.lm-mode-expanded .lm-hero { padding-top: 20px; }
+
+/* Now playing column: Shuffle and Repeat centred on the line, 16 px in from the stage. */
+.lm-np.lm-mode-expanded .lm-queue { padding: calc(var(--lm-top-line) - 18px) 16px var(--lm-queue-foot) 16px; }
+.lm-np.lm-mode-expanded .lm-q-pills { display: flex; align-items: center; height: 36px; margin: 0 0 16px; padding: 0; }
+.lm-np.lm-mode-expanded .lm-q-foot { padding-top: 0; }
+.lm-np.lm-mode-expanded .lm-q-head, .lm-np.lm-mode-expanded .lm-q-row, .lm-np.lm-mode-expanded .lm-q-list .lm-q-row { padding-left: 4px; }
+
+@media (max-width: 1180px) {
+  /* Without the right column the buttons sit over the stage's corner: the stage starts below them. */
+  .lm-np.lm-mode-expanded:not(.lm-empty) .lm-main { margin-top: calc(var(--lm-top-line) + 22px); }
+  .lm-np.lm-mode-expanded .lm-rail { padding-top: calc(var(--lm-top-line) - 16px); }
+}
+
+/* Window corners (12-09): Windows 11 rounds the Music window itself to 8 px (app/setup.rs
+   round_music_window), so the page's edge uses the same 8 px and no square corner peeks out. */
+.lm-window { border-radius: 8px; }
+.lm-window[data-square] { border-radius: 0; }
+
+/* Bottom left: just the Lens orb, which opens Music's settings (12-09). No pill, no wordmark. */
+.lm-np .lm-rail-brand, .lm-np.lm-mode-expanded .lm-rail-brand { display: flex; align-items: center; gap: 0; padding: 0; margin-top: 12px; background: none; box-shadow: none; border-radius: 0; height: var(--lm-rail-orb, 36px); }
+.lm-rail-orb { position: relative; width: 36px; height: 36px; display: inline-grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; transition: background-color var(--lens-dur-fast) var(--lens-ease-out), box-shadow var(--lens-dur-fast) var(--lens-ease-out); }
+.lm-rail-orb:hover { background: rgb(255 255 255 / 0.08); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1); }
+.lm-rail-orb:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring); outline-offset: 2px; }
+.lm-np .lm-rail-orb .lm-rail-logo { width: 26px; height: 26px; border-radius: 50%; }
+/* Its tooltip opens up and to the right, so it never runs off the window's left edge. */
+.lm-rail-orb[data-tip]:hover::after, .lm-rail-orb[data-tip]:focus-visible::after { content: attr(data-tip); position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 50; width: max-content; padding: 5px 8px; border-radius: 7px; background: var(--lens-fg, #f4f4f6); color: var(--lens-bg-base, #0e0e12); font-size: 11.5px; font-weight: 700; line-height: 1.3; pointer-events: none; animation: lm-tip-in var(--lens-dur-pop, 160ms) var(--lens-ease-open, ease-out) 450ms both; }
+@keyframes lm-tip-in { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .lm-rail-orb[data-tip]:hover::after, .lm-rail-orb[data-tip]:focus-visible::after { animation: none; } .lm-rail-orb { transition: none; } }
+
+/* Hover tips (12-09): every icon button says what it does (data-tip, src/ui/ui.css). Tips in the
+   top row open below, and tips at a row's right end open leftwards, so none runs off the window. */
+.lm-np .lm-stage-tools [data-tip]:hover::after, .lm-np .lm-stage-tools [data-tip]:focus-visible::after,
+.lm-np .lm-q-pills [data-tip]:hover::after, .lm-np .lm-q-pills [data-tip]:focus-visible::after,
+.lm-np .lm-list-head [data-tip]:hover::after, .lm-np .lm-list-head [data-tip]:focus-visible::after { bottom: auto; top: calc(100% + 6px); }
+.lm-np .lm-stage-tools > :last-child [data-tip]:hover::after, .lm-np .lm-stage-tools > :last-child [data-tip]:focus-visible::after,
+.lm-np .lm-bar-right > :last-child:hover::after, .lm-np .lm-bar-right > :last-child:focus-visible::after,
+.lm-np .lm-list-head > [data-tip]:last-child:hover::after, .lm-np .lm-list-head > [data-tip]:last-child:focus-visible::after { left: auto; right: 0; transform: none; animation-name: lm-tip-in; }
+.lm-np .lm-transport > :first-child:hover::after, .lm-np .lm-transport > :first-child:focus-visible::after { left: 0; transform: none; animation-name: lm-tip-in; }
+
+/* Player bar that fits any width (12-09). The keys on each side keep their own width; only the
+   song in the middle shrinks, and it is centred while there is room. Then, as the bar narrows:
+   the volume slider folds into its icon (it opens above the icon on hover or focus), Shuffle,
+   Repeat and Sound output move into More, the cover leaves the song card, and last the card. */
+.lm-np:not(.lm-mode-compact) .lm-bar { container: lm-bar / inline-size; }
+.lm-np.lm-mode-expanded .lm-bar-row,
+.lm-np:not(.lm-mode-compact) .lm-bar-row { grid-template-columns: minmax(max-content, 1fr) minmax(0, 400px) minmax(max-content, 1fr); }
+.lm-np:not(.lm-mode-compact) .lm-transport,
+.lm-np:not(.lm-mode-compact) .lm-bar-right { min-width: max-content; }
+.lm-np:not(.lm-mode-compact) .lm-bar-row > .lm-bar-song { justify-self: center; width: 100%; min-width: 0; max-width: 400px; box-sizing: border-box; }
+.lm-np:not(.lm-mode-compact) .lm-bar-text { flex: 1 1 auto; }
+.lm-volwrap { position: relative; display: inline-flex; align-items: center; gap: 6px; }
+.lm-vol-key { width: 26px; height: 26px; display: inline-grid; place-items: center; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--lm-ink-2); cursor: pointer; transition: background-color var(--lens-dur-fast) var(--lens-ease-out), color var(--lens-dur-fast) var(--lens-ease-out); }
+.lm-vol-key:hover { background: rgb(255 255 255 / 0.08); color: var(--lm-ink); }
+.lm-vol-key:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring); outline-offset: 1px; }
+.lm-np .lm-bar-right .lm-vol { display: block; }
+.lm-bar-morewrap { position: relative; display: none; }
+.lm-bar-menu { position: absolute; right: 0; bottom: calc(100% + 10px); z-index: 20; display: flex; flex-direction: column; gap: 2px; min-width: 190px; padding: 6px; border-radius: 12px; border: 1px solid rgb(255 255 255 / 0.12); background: rgb(18 18 22 / 0.97); box-shadow: 0 18px 40px rgb(0 0 0 / 0.5); animation: lm-tip-in var(--lens-dur-pop, 160ms) var(--lens-ease-open, ease-out) both; }
+.lm-bar-menu-item { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--lm-ink); font: inherit; font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; transition: background-color var(--lens-dur-fast) var(--lens-ease-out); }
+.lm-bar-menu-item:hover:not(:disabled) { background: rgb(255 255 255 / 0.08); }
+.lm-bar-menu-item[aria-checked="true"] { color: var(--lens-accent-ui); }
+.lm-bar-menu-item:disabled { opacity: 0.4; cursor: default; }
+.lm-bar-menu-item:focus-visible { outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring); outline-offset: -2px; }
+
+/* Step 1: the volume slider folds into its icon. */
+@container lm-bar (max-width: 980px) {
+  .lm-np .lm-bar-right .lm-vol { display: none; position: absolute; left: 50%; bottom: calc(100% + 62px); z-index: 2; width: 112px; max-width: none; margin: 0; transform: translateX(-50%) rotate(-90deg); transform-origin: center; }
+  .lm-np .lm-volwrap::before { content: ""; position: absolute; left: 50%; bottom: 100%; z-index: 1; width: 40px; height: 140px; transform: translateX(-50%); border-radius: 12px; border: 1px solid rgb(255 255 255 / 0.12); background: rgb(18 18 22 / 0.97); box-shadow: 0 18px 40px rgb(0 0 0 / 0.5); display: none; }
+  .lm-np .lm-volwrap:hover .lm-vol, .lm-np .lm-volwrap:focus-within .lm-vol { display: block; }
+  .lm-np .lm-volwrap:hover::before, .lm-np .lm-volwrap:focus-within::before { display: block; }
+}
+/* Step 2: Shuffle, Repeat, Lyrics, the side column and Sound output move into More. */
+@container lm-bar (max-width: 760px) {
+  .lm-np .lm-transport > .lm-bar-btn:first-child,
+  .lm-np .lm-transport > .lm-bar-btn[aria-label^="Repeat"],
+  .lm-np .lm-transport > .lm-bar-sep,
+  .lm-np .lm-bar-right > .lm-bar-extra { display: none; }
+  .lm-np .lm-bar-morewrap { display: inline-flex; }
+}
+/* Step 3: the song card keeps its words only. */
+@container lm-bar (max-width: 600px) {
+  .lm-np .lm-bar-row > .lm-bar-song .lm-bar-art { display: none; }
+  .lm-np .lm-bar-row > .lm-bar-song { padding-left: 12px; }
+}
+/* Step 4: too narrow for the song too; it is in the stage above. */
+@container lm-bar (max-width: 470px) {
+  .lm-np .lm-bar-row > .lm-bar-song { visibility: hidden; }
+}
+
+/* The stage's top row has no buttons now (12-09); its View menu opens where you right-click. */
+.lm-np .lm-main { position: relative; }
+.lm-np .lm-menu.lm-ctx { right: auto; bottom: auto; min-width: 220px; z-index: 30; }
+.lm-np .lm-menu.lm-ctx button { display: flex; align-items: center; gap: 10px; }
+.lm-np .lm-menu.lm-ctx button[aria-checked="true"] { color: var(--lens-accent-ui); }
+.lm-np .lm-menu.lm-ctx kbd { margin-left: auto; padding: 1px 6px; border-radius: 5px; border: 1px solid var(--lm-line); font: inherit; font-size: 11px; color: var(--lm-ink-2); }
+
+/* An open menu hides its button's tip. */
+.lm-np [aria-expanded="true"][data-tip]:hover::after, .lm-np [aria-expanded="true"][data-tip]:focus-visible::after { display: none; }
+
+/* Resize edges (12-09): 6 px strips on each side and 14 px corners, above everything, invisible. */
+.lm-resize > span { position: absolute; z-index: 1000; }
+.lm-resize-north, .lm-resize-south { left: 14px; right: 14px; height: 6px; cursor: ns-resize; }
+.lm-resize-north { top: 0; } .lm-resize-south { bottom: 0; }
+.lm-resize-east, .lm-resize-west { top: 14px; bottom: 14px; width: 6px; cursor: ew-resize; }
+.lm-resize-east { right: 0; } .lm-resize-west { left: 0; }
+.lm-resize-northeast, .lm-resize-northwest, .lm-resize-southeast, .lm-resize-southwest { width: 14px; height: 14px; }
+.lm-resize-northwest { top: 0; left: 0; cursor: nwse-resize; } .lm-resize-southeast { bottom: 0; right: 0; cursor: nwse-resize; }
+.lm-resize-northeast { top: 0; right: 0; cursor: nesw-resize; } .lm-resize-southwest { bottom: 0; left: 0; cursor: nesw-resize; }

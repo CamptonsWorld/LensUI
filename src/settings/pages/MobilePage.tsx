@@ -1,12 +1,16 @@
 import React, { useEffect, useRef, useState } from "react";
 import { emit, listen } from "@tauri-apps/api/event";
-import { Camera, Gamepad2, Grab, Hand, Pointer, Smartphone } from "lucide-react";
+import { Camera, Gamepad2, Smartphone } from "lucide-react";
+import { GestureGlyph } from "../../gestures/Glyphs";
 import { Hero, HeroTile, Row, Section, Segmented, Select, StateNote, Toggle } from "../ui/primitives";
 import { FillSlider } from "../ui/FillSlider";
 import type { PageProps } from "./common";
-import { EVENT_GESTURE_STATE, EVENT_MOBILE, gestures, mobile, seenLine, type GestureState, type MobileInfo } from "../../mobile/api";
+import { EVENT_GESTURE_CAMERAS, EVENT_GESTURE_STATE, EVENT_MOBILE, gestures, mobile, openFeatureSetup, seenLine, type GestureCamera, type GestureState, type MobileInfo } from "../../mobile/api";
+import { useHandFeed, toCamera } from "../../gestures/useHandFeed";
+import { FigureView } from "../../gestures/figure";
+import { rateLine } from "../../setup/feature/flows";
 import { encodeQr, qrSvg } from "../../music/qr";
-import { BONES, Classifier, type Hand as HandPoints } from "../../gestures/classify";
+import { Classifier } from "../../gestures/classify";
 import { ACTIONS, GESTURES, actionFor, action, keyFor, remap, sensitivityWord, type ActionId, type GestureId, type GestureSettings, type RemapId } from "../../gestures/catalog";
 import "./mobilePage.css";
 import { oops, quiet } from "../../ui/oops";
@@ -20,59 +24,6 @@ function qrDataUrl(text: string): string | null {
   }
 }
 
-/** Line-drawn hands, Lucide style: 24 px, currentColor, round caps, no tile around them. */
-const STROKE = 2.2;
-const HAND = "M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15";
-/** Lucide's hand with the index and thumb closed into a ring: the pinch. */
-const PINCH = "M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v3M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34C4.8 18.5 4.5 16.4 5 14.4M10.6 10.5a3.1 3.1 0 1 1-6.2 0a3.1 3.1 0 1 1 6.2 0";
-/** A small hand (Lucide's, scaled) with the stroke kept at the same weight. */
-const Small: React.FC<{ d: string; x: number; y: number; s?: number }> = ({ d, x, y, s = 0.66 }) => (
-  <path d={d} transform={`translate(${x} ${y}) scale(${s})`} strokeWidth={STROKE / s} />
-);
-const GLYPHS: Partial<Record<GestureId, React.ReactNode>> = {
-  swipe_left: (
-    <>
-      <Small d={HAND} x={8} y={4} />
-      <path d="M6 12H1.5M3.8 9.7 1.5 12l2.3 2.3" />
-    </>
-  ),
-  swipe_right: (
-    <>
-      <Small d={HAND} x={0} y={4} />
-      <path d="M17.5 12h5M20.2 9.7l2.3 2.3-2.3 2.3" />
-    </>
-  ),
-  swipe_up: (
-    <>
-      <Small d={HAND} x={4} y={8.5} />
-      <path d="M12 6.5V1.5M9.7 3.8 12 1.5l2.3 2.3" />
-    </>
-  ),
-  swipe_down: (
-    <>
-      <Small d={HAND} x={4} y={0} />
-      <path d="M12 17.5v5M9.7 20.2l2.3 2.3 2.3-2.3" />
-    </>
-  ),
-  pinch: <path d={PINCH} />,
-  grab: (
-    <>
-      <Small d={PINCH} x={0} y={4} s={0.68} />
-      <path d="M20 3v18M17.7 5.3 20 3l2.3 2.3M17.7 18.7 20 21l2.3-2.3" />
-    </>
-  ),
-};
-const GestureGlyph: React.FC<{ id: GestureId }> = ({ id }) => {
-  if (id === "wake") return <Hand size={22} strokeWidth={STROKE} aria-hidden />;
-  if (id === "point") return <Pointer size={22} strokeWidth={STROKE} aria-hidden />;
-  if (id === "fist") return <Grab size={22} strokeWidth={STROKE} aria-hidden />;
-  return (
-    <svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={STROKE} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      {GLYPHS[id]}
-    </svg>
-  );
-};
-
 const PICK = ACTIONS.map((a) => ({ id: a.id, label: a.label }));
 
 /** Lens › Lens Mobile: the phone companion, camera gestures and the Lens Arcade. */
@@ -82,6 +33,7 @@ export const MobilePage: React.FC<PageProps> = ({ section, config, updateConfig 
   const [info, setInfo] = useState<MobileInfo | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [gs, setGs] = useState<GestureState>({ watching: false, awake: false });
+  const [cameras, setCameras] = useState<GestureCamera[]>([]);
   const [now, setNow] = useState(Date.now());
 
   useEffect(() => {
@@ -100,10 +52,11 @@ export const MobilePage: React.FC<PageProps> = ({ section, config, updateConfig 
       setInfo(e.payload);
     });
     const un2 = listen<GestureState>(EVENT_GESTURE_STATE, (e) => setGs(e.payload));
+    const un3 = listen<GestureCamera[]>(EVENT_GESTURE_CAMERAS, (e) => setCameras(Array.isArray(e.payload) ? e.payload : []));
     const t = window.setInterval(() => setNow(Date.now()), 15000);
     return () => {
       window.clearInterval(t);
-      [un, un2].forEach((u) => u.then((f) => f()).catch(quiet));
+      [un, un2, un3].forEach((u) => u.then((f) => f()).catch(quiet));
     };
   }, []);
 
@@ -118,6 +71,11 @@ export const MobilePage: React.FC<PageProps> = ({ section, config, updateConfig 
   const point = (id: RemapId, to: ActionId) => {
     const key = keyFor(g, id);
     setGestures({ map: remap(g, id, to), off: (g.off ?? []).filter((k) => k !== key) });
+  };
+  /** Turning gestures on the first time opens the setup; it switches them on at Finish. */
+  const switchGestures = (on: boolean) => {
+    if (on && !g.setupDone) openFeatureSetup("gestures").catch(oops("open the camera gestures setup"));
+    else setGestures({ enabled: on });
   };
   const turn = (on: boolean) => {
     setMobile({ enabled: on });
@@ -134,9 +92,9 @@ export const MobilePage: React.FC<PageProps> = ({ section, config, updateConfig 
           <Toggle label="Lens Mobile" checked={!!info?.on} onChange={turn} />
         </HeroTile>
         <HeroTile icon={<Camera size={15} aria-hidden />} label="Camera gestures" value={!g.enabled ? "Off" : gs.watching ? "Camera on" : "Waiting"} active={g.enabled}>
-          <Toggle label="Camera gestures" checked={g.enabled} onChange={(v) => setGestures({ enabled: v })} />
+          <Toggle label="Camera gestures" checked={g.enabled} onChange={switchGestures} />
         </HeroTile>
-        <HeroTile icon={<Gamepad2 size={15} aria-hidden />} label="Lens Arcade" value="3 games" onClick={() => mobile.openArcade().catch((e) => setErr(String(e)))} />
+        <HeroTile icon={<Gamepad2 size={15} aria-hidden />} label="Lens Arcade" value="3 games" onClick={() => mobile.openArcade().catch(oops("open Lens Arcade"))} />
       </Hero>
 
       <Section id="phone" title="Lens Mobile" summary={info?.on ? `On at ${info.address}` : "Off"} forceOpen={section === "phone"}>
@@ -230,9 +188,14 @@ export const MobilePage: React.FC<PageProps> = ({ section, config, updateConfig 
       <Section id="gestures" title="Camera gestures" summary={g.enabled ? "On (preview)" : "Off"} forceOpen={section === "gestures"}>
         <div className="lmob-intro lmob-gx-intro" data-guide-id="mobile.gestures">
           Lift a hand to the webcam and your desktop moves with it. Wake Lens with an open palm, then swipe, pinch or point.
+          <div>
+            <button type="button" data-weight="medium" className="cc-btn cc-btn-ghost" onClick={() => openFeatureSetup("gestures").catch(oops("open the camera gestures setup"))}>
+              {g.setupDone ? "Run setup again" : "Set up gestures"}
+            </button>
+          </div>
         </div>
         <Row label="Camera gestures" desc="Preview, off until you turn it on. Your hand is read on this PC and no picture is kept or sent. A camera chip shows in the Top Bar whenever the camera is on.">
-          <Toggle label="Camera gestures" checked={g.enabled} onChange={(v) => setGestures({ enabled: v })} />
+          <Toggle label="Camera gestures" checked={g.enabled} onChange={switchGestures} />
         </Row>
         <Row label="When the camera may be on">
           <Segmented
@@ -246,6 +209,24 @@ export const MobilePage: React.FC<PageProps> = ({ section, config, updateConfig 
             ]}
             onChange={(v) => setGestures({ when: v })}
           />
+        </Row>
+        {cameras.length > 1 && (
+          <Row label="Camera" desc="Which camera watches for your hand. Automatic picks a USB webcam, and never a virtual camera.">
+            <Select
+              label="Camera"
+              value={g.camera ?? ""}
+              options={[{ id: "", label: "Automatic" }, ...cameras.map((c) => ({ id: c.id, label: c.label }))]}
+              onChange={(v) => setGestures({ camera: v })}
+            />
+          </Row>
+        )}
+        <Row label="Where you sit" desc={g.calibration ? "Lens answers a hand about where you held it up in the setup, so someone walking past doesn't move anything." : "Not set yet, so any hand in view can make a move. Set it so Lens answers only you, where you sit."}>
+          <button type="button" data-weight="medium" className="cc-btn" onClick={() => openFeatureSetup("calibrate").catch(oops("open the camera gestures setup"))}>
+            {g.calibration ? "Recalibrate" : "Set where you sit"}
+          </button>
+        </Row>
+        <Row label="Always looking" desc={g.calibration ? "No open-palm wake: a hand where you sit works at once. Lens still ignores a hand passing by." : "No open-palm wake. Where you sit isn't set yet, so any hand in view works at once. Set it first."}>
+          <Toggle label="Always looking" checked={!!g.alwaysLooking} disabled={!g.enabled} onChange={(v) => setGestures({ alwaysLooking: v })} />
         </Row>
         <Row label="Sensitivity" desc="How small a move Lens reacts to.">
           <div className="lmob-gx-sens">
@@ -303,7 +284,19 @@ export const MobilePage: React.FC<PageProps> = ({ section, config, updateConfig 
             <Toggle label="Show hints in the Top Bar" checked={g.hints ?? true} onChange={(v) => setGestures({ hints: v })} />
           </Row>
         {gs.note && <StateNote kind="error">{gs.note}</StateNote>}
-        <Practice enabled={g.enabled} sensitivity={g.sensitivity} />
+        {!g.enabled && (
+          <StateNote
+            kind="info"
+            action={
+              <button type="button" data-weight="medium" className="cc-btn" onClick={() => switchGestures(true)}>
+                Turn on
+              </button>
+            }
+          >
+            Camera gestures are off, so your desktop doesn't answer your hand.
+          </StateNote>
+        )}
+        <Practice enabled={g.enabled} sensitivity={g.sensitivity} rate={gs.rate} cost={gs.cost} level={gs.level} />
       </Section>
 
       <Section id="arcade" title="Lens Arcade" summary="Star Catcher, Paddle Duel, Lens Says" forceOpen={section === "arcade"}>
@@ -316,7 +309,7 @@ export const MobilePage: React.FC<PageProps> = ({ section, config, updateConfig 
             ["duel", "Paddle Duel", "Two phones, one ball. First to 7."],
             ["says", "Lens Says", "Copy the moves. Teaches the gestures."],
           ].map(([id, name, line]) => (
-            <button key={id} type="button" className={`lmob-game lmob-game-${id}`} onClick={() => mobile.openArcade(id).catch((e) => setErr(String(e)))}>
+            <button key={id} type="button" className={`lmob-game lmob-game-${id}`} onClick={() => mobile.openArcade(id).catch(oops("open Lens Arcade"))}>
               <i aria-hidden />
               <b>{name}</b>
               <span>{line}</span>
@@ -345,74 +338,54 @@ const SEEN: Record<string, string> = {
 const POSE: Record<string, string> = { palm: "Open palm", fist: "Fist", point: "Pointing up", pinch: "Pinch", other: "In view" };
 
 /** Practice: your hand's skeleton (never the video) and what Lens recognises, live. */
-const Practice: React.FC<{ enabled: boolean; sensitivity: number }> = ({ enabled, sensitivity }) => {
+const Practice: React.FC<{ enabled: boolean; sensitivity: number; rate?: number | null; cost?: number | null; level?: number | null }> = ({ enabled, sensitivity, rate, cost, level }) => {
   const [on, setOn] = useState(false);
   const [seen, setSeen] = useState<string>("");
   const [pose, setPose] = useState<string>("");
   const [slide, setSlide] = useState<string>("");
   const canvas = useRef<HTMLCanvasElement>(null);
   const clf = useRef(new Classifier({ sensitivity, alwaysAwake: true }));
-
+  useEffect(() => clf.current.setOptions({ sensitivity }), [sensitivity]);
+  // Gestures switched off while Practice is open: Practice stops too.
   useEffect(() => {
-    if (!on) return;
-    gestures.practice(true).catch(oops("start Practice"));
-    const un = listen<number[]>("lens://gestures/points", (e) => {
-      const pts = e.payload;
-      const c = canvas.current;
-      const ctx = c?.getContext("2d");
-      if (!c || !ctx) return;
-      const w = c.width;
-      const h = c.height;
-      ctx.clearRect(0, 0, w, h);
-      if (pts.length < 63) {
+    if (!enabled) setOn(false);
+  }, [enabled]);
+
+  // The camera runs only while Practice is open and Settings is on screen (useHandFeed).
+  const figure = useRef<FigureView | null>(null);
+  if (!figure.current) figure.current = new FigureView(() => canvas.current);
+  useEffect(() => () => figure.current?.stop(), []);
+  useHandFeed(
+    on,
+    (hand) => {
+      figure.current?.setHand(hand);
+      if (!hand) {
         setPose("");
         setSlide("");
         clf.current.push(performance.now(), null);
         return;
       }
-      const hand: HandPoints = [];
-      for (let i = 0; i < 21; i++) hand.push([pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2]]);
-      ctx.strokeStyle = "rgba(250,250,250,0.85)";
-      ctx.lineWidth = 3;
-      ctx.lineCap = "round";
-      for (const [a, b] of BONES) {
-        ctx.beginPath();
-        ctx.moveTo(hand[a][0] * w, hand[a][1] * h);
-        ctx.lineTo(hand[b][0] * w, hand[b][1] * h);
-        ctx.stroke();
-      }
-      ctx.fillStyle = "#60a5fa";
-      for (const p of hand) {
-        ctx.beginPath();
-        ctx.arc(p[0] * w, p[1] * h, 4, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      // The practice view sees the person's view (already mirrored); mirror back for the
-      // classifier, which expects the camera's own image.
-      const raw: HandPoints = hand.map((p) => [1 - p[0], p[1], p[2]]);
-      // Gesture names are read as plain strings, so new moves ("grab", "release") show as they arrive.
-      const got = clf.current.push(performance.now(), raw) as readonly string[];
+      // The practice view sees the person's view (already mirrored); the classifier expects the
+      // camera's own image.
+      const got = clf.current.push(performance.now(), toCamera(hand)) as readonly string[];
       setPose(POSE[String(clf.current.pose)] ?? "In view");
-      // While a grab is held, the classifier reports how far the hand has slid (dy < 0 is up).
-      const drag = (clf.current as unknown as { drag?: { active?: boolean; dy?: number } }).drag;
-      setSlide(drag?.active ? ((drag.dy ?? 0) < 0 ? "Sliding up: volume up" : "Sliding down: volume down") : "");
+      // While a grab is held, the classifier reports how far the hand has slid (up is positive).
+      const drag = clf.current.drag;
+      setSlide(drag.active ? (drag.dy > 0 ? "Sliding up: volume up" : drag.dy < 0 ? "Sliding down: volume down" : "Pinch, hold and slide") : "");
       if (got.length) {
         const last = String(got[got.length - 1]);
         setSeen(SEEN[last] ?? last.replace(/_/g, " "));
       }
-    });
-    return () => {
-      gestures.practice(false).catch(quiet);
-      un.then((f) => f()).catch(quiet);
-    };
-  }, [on]);
+    },
+    (b) => figure.current?.setBody(b),
+  );
 
   return (
     <div className="lmob-practice">
       <div className="lmob-practice-head">
         <div>
           <b>Practice</b>
-          <span>Shows your hand as lines while this is open. Moves don't do anything here, so try them freely.</span>
+          <span>Shows you as a stick figure while this is open, never your picture. Moves don't do anything here, so try them freely. Pinch, hold and slide really changes the volume.</span>
         </div>
         <button type="button" data-weight="medium" className="cc-btn" disabled={!enabled} onClick={() => setOn((v) => !v)}>
           {on ? "Stop practice" : "Start practice"}
@@ -420,12 +393,14 @@ const Practice: React.FC<{ enabled: boolean; sensitivity: number }> = ({ enabled
       </div>
       {on && (
         <div className="lmob-practice-body">
-          <canvas ref={canvas} width={320} height={240} className="lmob-skeleton" aria-label="Your hand, as lines" />
+          <canvas ref={canvas} width={320} height={240} className="lmob-skeleton" aria-label="You and your hand, as a stick figure" />
           <div className="lmob-practice-read" aria-live="polite">
             <span>Hand</span>
             <b>{pose || "Not in view"}</b>
             <span>Last gesture</span>
-            <b>{slide || seen || "None yet"}</b>
+            <b>{slide ? (typeof level === "number" ? `Volume ${level} %` : slide) : seen || "None yet"}</b>
+            {rateLine(rate) && <span className="lmob-practice-rate">{rateLine(rate)}</span>}
+            {!!cost && <span className="lmob-practice-rate">Each check takes {cost} ms.</span>}
           </div>
         </div>
       )}

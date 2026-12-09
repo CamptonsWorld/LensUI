@@ -98,6 +98,7 @@ mod icon_room;
 mod media;
 mod mobile;
 mod gestures;
+mod gesture_hud;
 mod music;
 mod shelf;
 mod guide;
@@ -320,6 +321,8 @@ pub fn run() {
                 }
             }
         })
+        // Windows never draws a frame on a Lens window, whoever builds it (app::frame_guard).
+        .plugin(crate::app::frame_guard::plugin())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(AppState {
@@ -539,6 +542,7 @@ pub fn run() {
             commands::browser::browser_downloads,
             commands::browser::browser_downloads_clear,
             commands::browser::browser_settings_set,
+            commands::browser::browser_settings_patch,
             commands::browser::browser_settings_reset,
             commands::browser::browser_clear_data,
             commands::browser::browser_pick_folder,
@@ -565,6 +569,7 @@ pub fn run() {
             commands::browser::browser_permissions_list,
             commands::browser::browser_permission_forget,
             commands::browser::browser_untrusted,
+            commands::browser::browser_shareable_url,
             commands::browser::browser_captions,
             commands::browser::browser_seek,
             commands::browser::browser_pip,
@@ -572,6 +577,7 @@ pub fn run() {
             commands::browser::browser_page_still,
             commands::browser::browser_download_reveal,
             commands::browser::browser_save_texts,
+            commands::browser::browser_save_site_zip,
             commands::browser::browser_media_download,
             commands::browser::browser_import_detect,
             commands::browser::browser_import_preview,
@@ -740,6 +746,7 @@ pub fn run() {
             commands::surfaces::get_desktop_icons_hidden_cmd,
             commands::surfaces::set_desktop_folder_expanded_cmd,
             commands::surfaces::desktop_folder_drag_cmd,
+            commands::surfaces::desktop_folder_move_cmd,
             commands::surfaces::desktop_folder_bring_back_cmd,
             commands::surfaces::desktop_folder_layout_cmd,
             commands::desktop_organise::desktop_organise_apply,
@@ -1002,6 +1009,7 @@ pub fn run() {
             commands::release::restart_lens_cmd,
             commands::release::bug_report_preview,
             commands::release::bug_report_open_issue,
+            commands::release::bug_report_send,
             commands::release::bug_report_save,
             commands::release::troubleshoot_export_logs,
             commands::release::troubleshoot_open_logs_folder,
@@ -1077,6 +1085,10 @@ pub fn run() {
             commands::music::music_eq_open_editor,
             commands::music::music_history,
             commands::music::music_history_clear,
+            commands::music::music_catalog_artist,
+            commands::music::music_catalog_album,
+            commands::music::music_catalog_cover,
+            commands::music::music_catalog_clear,
             commands::music::music_level,
             commands::music::music_glow_level,
             commands::music::music_open_search,
@@ -1165,6 +1177,14 @@ pub fn run() {
             commands::mobile::gestures_points,
             commands::mobile::gestures_hand,
             commands::mobile::gestures_adjust,
+            commands::mobile::gestures_trace,
+            commands::mobile::gestures_try_camera,
+            commands::mobile::gestures_cameras,
+            commands::mobile::gestures_body,
+            gesture_hud::gestures_hud,
+            gesture_hud::gestures_hud_last,
+            commands::feature_setup::open_feature_setup,
+            commands::feature_setup::feature_setup_flow,
             commands::desktop_widgets::desktop_widgets_available,
             commands::desktop_widgets::desktop_widgets_state,
             commands::desktop_widgets::desktop_widgets_save,

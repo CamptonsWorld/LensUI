@@ -115,7 +115,7 @@ impl Default for AiConfig {
             privacy: PrivacyMode::LocalOnly,
             allow_tools: true,
             claude_model: providers::claude::DEFAULT_MODEL.into(),
-            max_tokens: 1024,
+            max_tokens: 4096,
             local_endpoint: String::new(),
             local_model: String::new(),
             local_allowed_hosts: Vec::new(),
@@ -285,6 +285,10 @@ pub struct AiRequest {
     /// the page instead of opening the Claude app. Anything else is ignored.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub claude_via: Option<String>,
+    /// Room for a longer answer on this ask: at least this many tokens (64 to 16,000), never
+    /// fewer than the saved setting. Lens Browser's chat asks for 8,192 so code isn't cut off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_tokens: Option<u32>,
 }
 
 impl AiRequest {
@@ -303,6 +307,9 @@ impl AiRequest {
             if let Some(v) = self.claude_via.as_deref().filter(|v| matches!(*v, "key" | "app" | "code")) {
                 cfg.claude_via = v.to_string();
             }
+        }
+        if let Some(n) = self.max_tokens {
+            cfg.max_tokens = cfg.max_tokens.max(n.clamp(64, 16_000));
         }
         if let Some(m) = self.model.as_deref().map(str::trim).filter(|m| !m.is_empty()) {
             match provider_id {

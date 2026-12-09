@@ -480,6 +480,12 @@ pub(crate) fn overlap_rects_live() -> Option<Vec<Rect>> {
     Some(cands.overlap.iter().filter_map(|h| imp::live_overlap_rect(*h)).collect())
 }
 
+/// The overlap rect of one window read now (visible, not minimised, not a tool window, not
+/// cloaked, big enough), whoever owns it. For Lens's own app windows, which are never candidates.
+pub(crate) fn live_overlap_rect(h: isize) -> Option<Rect> {
+    imp::live_overlap_rect(h)
+}
+
 /// Whether the Windows toast popup is on screen, or None when the store isn't running.
 pub(crate) fn toast_visible_live() -> Option<bool> {
     if !imp::running() {

@@ -39,8 +39,22 @@ pub(crate) fn desktop_folder_drag_cmd(
     phase: String,
     grab_x: Option<f64>,
     grab_y: Option<f64>,
+    still: Option<bool>,
 ) -> Option<crate::app::desktop_folder::DesktopFolderLayout> {
+    if let Some(still) = still {
+        crate::app::desktop_folder::set_still(still);
+    }
     crate::app::desktop_folder::drag(&app, &phase, grab_x.zip(grab_y))
+}
+
+/// Moves the Desktop tab without a mouse: `to` is "left" or "right" (stick to that side), "up" or
+/// "down" (a step), "free" (off its side) or "home" (the default place, left edge, middle).
+#[tauri::command]
+pub(crate) fn desktop_folder_move_cmd(app: AppHandle, to: String, still: Option<bool>) -> Option<crate::app::desktop_folder::DesktopFolderLayout> {
+    if let Some(still) = still {
+        crate::app::desktop_folder::set_still(still);
+    }
+    crate::app::desktop_folder::move_to(&app, &to)
 }
 
 /// The way back: desktop icons shown, the Desktop tab back at the left edge and shown.
@@ -950,7 +964,7 @@ pub(crate) fn open_surface(app: AppHandle, state: State<AppState>, label: String
         }
     }
     dismiss_other_surfaces(&app, &label);
-    if label == "setup" || label == "petmaker" {
+    if label == "setup" || label == "petmaker" || label == "featuresetup" {
         fit_setup_to_screen(&app, &label);
     }
     if label == "settings" {

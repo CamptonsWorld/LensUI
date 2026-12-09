@@ -1,5 +1,5 @@
 // "Turn on voice" in Settings › Voice: the steps from "voice off" to a working "Lens, open Notepad"
-// without choosing a file (docs/plans/voice-setup.md, phase 1). Pure helpers; VoiceSetup.tsx draws them.
+// without choosing a file (docs/plans/voice-setup.md, phase 1). Pure helpers; the voice setup (src/setup/feature/VoiceFlow.tsx) draws them.
 
 import type * as Gen from "../types/generated";
 

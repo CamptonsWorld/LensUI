@@ -8,6 +8,7 @@
 
 #![allow(dead_code)]
 
+pub mod catalog;
 pub mod color;
 pub mod desktop_lyrics;
 pub mod discord;
@@ -103,6 +104,10 @@ pub struct MusicConfig {
     /// Whenever Spotify opens, Lens Music opens over its window (the answer to that question;
     /// Settings › Music turns it off again).
     pub spotify_overlay: bool,
+    /// Artist and album pages are filled in from open music databases (MusicBrainz, Wikidata,
+    /// Wikipedia, Cover Art Archive): photo, about, every album with its year, full track lists.
+    /// Opt-in; sends only artist and album names (`catalog.rs`).
+    pub catalog: bool,
 }
 
 impl Default for MusicConfig {
@@ -143,6 +148,7 @@ impl Default for MusicConfig {
             remote_idle_min: 10,
             spotify_offer_done: false,
             spotify_overlay: false,
+            catalog: false,
         }
     }
 }

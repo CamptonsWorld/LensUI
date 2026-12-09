@@ -38,6 +38,7 @@ const TRAFFIC: Record<string, [string, string, string]> = {
   "traffic-muted": ["#3ec969", "#f0be4a", "#f06761"],
   "minimal-dots": ["#34d399", "#fbbf24", "#fb7185"],
   "accent-pills": ["#22c55e", "#eab308", "#ef4444"],
+  caption: ["#a1a1aa", "#a1a1aa", "#c42b1c"],
 };
 
 /** A miniature desktop drawn entirely from the pack's own values — no screenshots. */

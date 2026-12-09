@@ -11,7 +11,7 @@ import { serve, launch, openSurface, setConfig, here as robustDir } from "../../
 const shots = join(robustDir, "../parity/finishes/shots");
 mkdirSync(shots, { recursive: true });
 const only = (env, list) => (process.env[env] ? process.env[env].split(",") : list);
-const FINISHES = only("FINISHES", ["classic", "tint", "frost", "paper", "brushed", "neon", "saddle", "porcelain", "pods", "daylight", "bare"]);
+const FINISHES = only("FINISHES", ["classic", "tint", "liquid", "paper", "brushed", "neon", "saddle", "porcelain", "pods", "daylight", "bare"]);
 const PRESETS = only("PRESETS", ["obsidian", "alabaster-daylight"]);
 const FLYOUTS = only("FLYOUTS", ["hover", "music", "menu", "search", "qs"]);
 

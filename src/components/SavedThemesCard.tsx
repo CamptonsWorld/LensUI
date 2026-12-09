@@ -4,14 +4,17 @@ import type { LensConfig } from "../types/lens";
 import { exportLensTheme, exportLensThemeAsCustomPack, importLensTheme } from "../themes/lenstheme";
 import { applyThemeFileBackdrop } from "../studio/backdrop/apply";
 import { oops } from "../ui/oops";
-import { browserState, DEFAULT_APPEARANCE, settingsSet } from "../browser/api";
+import { browserState, DEFAULT_APPEARANCE, settingsPatch } from "../browser/api";
+import { diffSettings } from "../browser/settingsSave";
 import { browserFromPart, browserPart } from "../browser/lookFile";
 
 /** Puts a theme file's browser look on Lens Browser, keeping what's personal (lookFile.ts). */
 async function applyBrowserLook(part: unknown): Promise<void> {
   const view = await browserState();
   const cur = { ...DEFAULT_APPEARANCE, ...(view.state.settings.appearance ?? {}) };
-  await settingsSet({ ...view.state.settings, appearance: browserFromPart(part, cur) });
+  // Only the look goes to the browser: its other settings are left as they are right now.
+  const patch = diffSettings(view.state.settings, { ...view.state.settings, appearance: browserFromPart(part, cur) });
+  if (patch) await settingsPatch(patch);
 }
 
 interface ThemeFileInfo {

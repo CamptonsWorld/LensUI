@@ -120,6 +120,7 @@ export const COMMANDS: Command[] = [
   { id: "notes", label: "Notes for this page", group: "Lists", words: "write jot", when: hasTab },
   { id: "sidebar", label: "Show or hide the sidebar", group: "Lists", words: "pane tabs panel collapse" },
   // Lens
+  { id: "site-studio", label: "Site studio", group: "Lens", words: "website web page site designer builder template landing html make a site" },
   { id: "ask", label: "Ask Lens", group: "Lens", keys: ["Ctrl+Shift+L"], combo: "ctrl+shift+l", words: "chat question ai", when: (c) => c.aiOn },
   // Settings (each pane also gets its own row, see PANE_COMMANDS)
   { id: "settings", label: "Settings", group: "Settings", words: "preferences options", suggest: true },
@@ -189,7 +190,8 @@ export type Step =
   | { do: "reader" }
   | { do: "print" }
   | { do: "sidebar" }
-  | { do: "shortcuts" };
+  | { do: "shortcuts" }
+  | { do: "studio" };
 
 /** The steps an action takes, in order. Empty when it can't run. */
 export function planCommand(id: string, s: BrowserState, ctx: CommandCtx): Step[] {
@@ -223,6 +225,7 @@ export function planCommand(id: string, s: BrowserState, ctx: CommandCtx): Step[
     case "sidebar": return [{ do: "sidebar" }];
     case "settings": return [{ do: "settings", pane: null }];
     case "shortcuts": return [{ do: "shortcuts" }];
+    case "site-studio": return [{ do: "studio" }];
   }
   return [];
 }

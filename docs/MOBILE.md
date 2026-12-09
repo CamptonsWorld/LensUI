@@ -16,10 +16,10 @@ Settings › Lens Mobile:
 
 | Tab | What it does |
 |---|---|
-| **Desk** | Your main screen, live. Tap to click where you tap, hold to right-click, drag with one finger to drag, pinch and pan with two fingers to zoom the picture, and use the strip on the right edge to scroll. Turn the phone sideways and the desktop fills it, with a slim rail: Type, Overview, Search, Desktop, Switch, and a button that brings the tabs back. Portrait also lists the open windows. |
+| **Desk** | Your main screen, live. Tap to click where you tap, hold to right-click, drag with one finger to drag, pinch and pan with two fingers to zoom the picture, and use the strip on the right edge to scroll. Turn the phone sideways and the desktop fills it, with a slim rail: Type, Overview, Search, Desktop, Switch, and a button that brings the tabs back. Portrait also lists the open windows, each with an X to close it. |
 | **Chat** | Message Lens. It answers through the AI you picked in Settings › Lens Magic and can act on the PC with Lens's tools. Steps it takes show under its answer; a step that needs your OK waits in Agents. |
 | **Agents** | **Waiting for you**: requests from Lens and from apps connected to Lens (Claude and other MCP clients, TribeCode, Lens Apps), with Allow and Don't. They show on the PC at the same time; Allow works once, for that one request. **Working now**: what Lens is doing, with Stop and Stop everything. **Lately**: the last things agents did through Lens. |
-| **Apps** | Open your pinned apps, and switch to or close open windows. Lens buttons: Overview, Show desktop, Snip, Lens Command, Lock. Hold the mic button to talk to Lens voice (when voice is on). |
+| **Apps** | Open your pinned apps (Lens Browser, Lens Apps and the Lens apps too), and switch to open windows or close one with its X. Lens's own windows are listed with the rest. Lens buttons: Overview, Show desktop, Snip, Lens Command, Lock. Hold the mic button to talk to Lens voice (when voice is on). |
 | **Remote** | **Trackpad**: one finger moves the pointer; tap clicks; two-finger tap right-clicks; two-finger drag scrolls; tap and hold, then drag, to drag things; three-finger swipes change desktop or open the Overview. **Keys**: types into whatever is focused, plus Esc, Tab, arrows and shortcuts. **Media**: music and slides. **Play**: a game controller for the Lens Arcade. |
 
 Desk, Chat and Agents need the Everything level, because they act as you at the PC.

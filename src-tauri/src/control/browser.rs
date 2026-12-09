@@ -1,5 +1,7 @@
 //! Lens Browser as a Lens Control surface: tabs and Spaces, pages as markdown and video
 //! transcripts (read), navigation (browse) and page actions (fill and click through the card).
+//! The build loop (docs/plans/browser-build-loop-tools.md): reload a tab, read its console, open
+//! a page beside it in split view. None of these runs a command or touches a file.
 //!
 //! Payments, sign-in, card numbers and CAPTCHAs stay blocked here *and* in Lens Browser's own
 //! gating (`browser::gating::classify`), which re-checks the live element before acting.
@@ -27,7 +29,17 @@ pub enum BrowserCall {
     Transcript { tab: Option<String>, lang: Option<String> },
     Navigate { input: String, new_tab: bool },
     Act { tab: Option<String>, element: u32, act: PageAct },
+    /// Load the tab again; `hard` skips the cache.
+    Reload { tab: Option<String>, hard: bool },
+    /// The page's recent console lines and uncaught errors (newest last), at most `limit`.
+    Console { tab: Option<String>, limit: usize, errors_only: bool },
+    /// Open `input` in a new tab beside `tab` (the active tab by default), in split view.
+    Split { tab: Option<String>, input: String },
 }
+
+/// Console lines a call returns by default, and at most (the page keeps the last 200).
+pub const CONSOLE_DEFAULT: usize = 50;
+pub const CONSOLE_MAX: usize = 200;
 
 fn s(m: &Map<String, Value>, k: &str, max: usize) -> Option<String> {
     m.get(k).and_then(Value::as_str).map(|v| crate::win_mcp::clean_text(v, max)).filter(|v| !v.is_empty())
@@ -79,6 +91,26 @@ pub fn parse(tool: &str, m: &Map<String, Value>) -> Result<BrowserCall, String> 
             }
             Ok(BrowserCall::Navigate { input, new_tab: m.get("newTab").and_then(Value::as_bool).unwrap_or(false) })
         }
+        "lens_browser_reload" => Ok(BrowserCall::Reload { tab, hard: m.get("hard").and_then(Value::as_bool).unwrap_or(false) }),
+        "lens_browser_console" => {
+            let limit = match m.get("limit") {
+                None | Some(Value::Null) => CONSOLE_DEFAULT,
+                Some(v) => v.as_u64().filter(|n| (1..=CONSOLE_MAX as u64).contains(n)).ok_or("limit must be a whole number from 1 to 200")? as usize,
+            };
+            let errors_only = match s(m, "level", 8).as_deref() {
+                None | Some("all") => false,
+                Some("errors") => true,
+                _ => return Err("level must be all or errors".into()),
+            };
+            Ok(BrowserCall::Console { tab, limit, errors_only })
+        }
+        "lens_browser_split" => {
+            let input = s(m, "input", 2000).ok_or("input must be a web address or search words")?;
+            if !navigation_ok(&input) {
+                return Err("Lens only opens web addresses (https://…) or searches.".into());
+            }
+            Ok(BrowserCall::Split { tab, input })
+        }
         "lens_browser_act" => {
             let element = m
                 .get("element")
@@ -104,6 +136,49 @@ pub fn parse(tool: &str, m: &Map<String, Value>) -> Result<BrowserCall, String> 
     }
 }
 
+/// Characters of console text one call hands back, at most (the page caps each line at 1,000).
+pub const CONSOLE_TEXT_MAX: usize = 40_000;
+
+/// The page agent's `console` reply as plain lines, oldest first, for `lens_browser_console`:
+/// `[error +1.25s] Uncaught TypeError: … (app.js:12:5)`. Pure; the caller wraps it as untrusted.
+pub fn console_text(data: &Value) -> String {
+    let lines: &[Value] = data.get("lines").and_then(Value::as_array).map(Vec::as_slice).unwrap_or(&[]);
+    let count = |lv: &str| lines.iter().filter(|l| l.get("level").and_then(Value::as_str) == Some(lv)).count();
+    let url = data.get("url").and_then(Value::as_str).unwrap_or("");
+    let mut out = format!(
+        "Console of {}: {} line(s) shown, {} error(s), {} warning(s), oldest first.",
+        crate::win_mcp::clean_text(url, 200),
+        lines.len(),
+        count("error"),
+        count("warn")
+    );
+    let dropped = data.get("dropped").and_then(Value::as_u64).unwrap_or(0);
+    if dropped > 0 {
+        out.push_str(&format!(" {} older line(s) were let go (the page keeps 200).", dropped));
+    }
+    if lines.is_empty() {
+        out.push_str("\nNothing logged since the page loaded.");
+        return out;
+    }
+    let mut body = String::new();
+    for l in lines {
+        let level = l.get("level").and_then(Value::as_str).unwrap_or("log");
+        let level = if matches!(level, "log" | "info" | "warn" | "error" | "debug") { level } else { "log" };
+        let at = l.get("at").and_then(Value::as_f64).filter(|t| t.is_finite() && *t >= 0.0).unwrap_or(0.0);
+        let text: String = l.get("text").and_then(Value::as_str).unwrap_or("").chars().take(1000).filter(|c| !c.is_control() || *c == '\n' || *c == '\t').collect();
+        let source = l.get("source").and_then(Value::as_str).map(|s| crate::win_mcp::clean_text(s, 200)).unwrap_or_default();
+        let line = if source.is_empty() { format!("\n[{} +{:.2}s] {}", level, at, text) } else { format!("\n[{} +{:.2}s] {} ({})", level, at, text, source) };
+        body.push_str(&line);
+    }
+    // Over the cap, keep the newest lines: the end of the log is what a build loop needs.
+    if body.chars().count() > CONSOLE_TEXT_MAX {
+        let skip = body.chars().count() - CONSOLE_TEXT_MAX;
+        body = format!("\n(older lines cut){}", body.chars().skip(skip).collect::<String>());
+    }
+    out.push_str(&body);
+    out
+}
+
 /// Capability, risk and (for page actions) the "Approve similar actions" scope.
 pub struct Needs {
     pub capability: Capability,
@@ -124,6 +199,23 @@ pub fn needs(call: &BrowserCall, url: Option<&str>) -> Needs {
         BrowserCall::Read { .. } => read(format!("Read the page{}", on)),
         BrowserCall::Screenshot { .. } => read(format!("Take a picture of the page{}", on)),
         BrowserCall::Transcript { .. } => read(format!("Get the video transcript{}", on)),
+        BrowserCall::Console { .. } => read(format!("Read the page's console{}", on)),
+        BrowserCall::Reload { hard, .. } => Needs {
+            capability: Capability::Browse,
+            risk: Risk::Low,
+            reversible: true,
+            summary: format!("Reload the page{}{}", on, if *hard { " without the cache" } else { "" }),
+            similar: None,
+            blocked: None,
+        },
+        BrowserCall::Split { input, .. } => Needs {
+            capability: Capability::Browse,
+            risk: Risk::Low,
+            reversible: true,
+            summary: format!("Open {} beside the page{}", crate::win_mcp::clean_text(input, 80), on),
+            similar: None,
+            blocked: None,
+        },
         BrowserCall::Navigate { input, .. } => Needs {
             capability: Capability::Browse,
             risk: Risk::Low,

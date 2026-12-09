@@ -631,6 +631,7 @@ fn mcp_tool_list_snapshot() {
         "lens_list_settings", "lens_get", "lens_set", "lens_windows", "lens_window_action", "lens_app", "lens_shelf",
         "lens_apply_preset", "lens_undo", "lens_snapshot_save", "lens_snapshot_restore", "lens_browser_tabs",
         "lens_browser_read", "lens_browser_screenshot", "lens_browser_transcript", "lens_browser_navigate", "lens_browser_act",
+        "lens_browser_reload", "lens_browser_console", "lens_browser_split",
     ];
     // The pet tools only while Pets are offered (pets::available, docs/plans/pets.md "Release gate").
     if crate::pets::available() {
@@ -814,6 +815,9 @@ impl Desktop for WithBrowser {
             ] }),
             BrowserCall::Read { .. } => json!("# Story\nBody text."),
             BrowserCall::Transcript { .. } => json!("[00:01] hello"),
+            BrowserCall::Console { .. } => json!("Console of https://news.example/story: 0 line(s) shown"),
+            BrowserCall::Reload { .. } => json!({ "reloaded": "t1", "url": self.url, "hard": false, "loaded": true }),
+            BrowserCall::Split { .. } => json!({ "opened": "http://localhost:5173/", "tab": "t9", "beside": "t1" }),
             _ => json!("done"),
         })
     }
@@ -853,6 +857,104 @@ fn browser_parsing_and_needs() {
     assert_eq!(fill.similar.unwrap()["label"], "fill fields on reserve.example");
     assert!(br::looks_like_card("5500-0000-0000-0004"));
     assert!(!br::looks_like_card("Table for 4 at 8"));
+}
+
+#[test]
+fn build_loop_tools_parse_gate_and_describe() {
+    // Reload: the active tab unless one is named; hard skips the cache.
+    assert!(matches!(bcall("lens_browser_reload", json!({})), Call::Browser(BrowserCall::Reload { tab: None, hard: false })));
+    assert!(matches!(bcall("lens_browser_reload", json!({ "tab": "t2", "hard": true })), Call::Browser(BrowserCall::Reload { tab: Some(ref t), hard: true }) if t == "t2"));
+    let reload = br::needs(&BrowserCall::Reload { tab: None, hard: true }, Some("http://localhost:5173/"));
+    assert_eq!((reload.capability, reload.risk, reload.reversible), (Capability::Browse, Risk::Low, true));
+    assert!(reload.summary.contains("without the cache"), "{}", reload.summary);
+    // Console: a read, 50 lines by default, 1-200, all or errors.
+    assert!(matches!(bcall("lens_browser_console", json!({})), Call::Browser(BrowserCall::Console { limit: 50, errors_only: false, .. })));
+    assert!(matches!(bcall("lens_browser_console", json!({ "limit": 200, "level": "errors" })), Call::Browser(BrowserCall::Console { limit: 200, errors_only: true, .. })));
+    for bad in [json!({ "limit": 0 }), json!({ "limit": 201 }), json!({ "limit": "ten" }), json!({ "level": "warn" })] {
+        assert!(tools::parse("lens_browser_console", &bad).is_err(), "{bad}");
+    }
+    let console = br::needs(&BrowserCall::Console { tab: None, limit: 50, errors_only: false }, Some("https://news.example/a"));
+    assert_eq!((console.capability, console.risk), (Capability::ReadPages, Risk::Low));
+    // Split: the same address rules as lens_browser_navigate.
+    assert!(matches!(bcall("lens_browser_split", json!({ "input": "http://localhost:3000" })), Call::Browser(BrowserCall::Split { tab: None, ref input }) if input == "http://localhost:3000"));
+    for bad in ["file:///c:/site/index.html", "javascript:alert(1)", "data:text/html,hi", "about:blank", "edge://settings"] {
+        assert!(tools::parse("lens_browser_split", &json!({ "input": bad })).is_err(), "{bad}");
+    }
+    assert!(tools::parse("lens_browser_split", &json!({})).is_err());
+    let split = br::needs(&BrowserCall::Split { tab: None, input: "news.example".into() }, None);
+    assert_eq!((split.capability, split.risk, split.reversible), (Capability::Browse, Risk::Low, true));
+    // Reads are read-only for MCP; the two that change the browser are not (and never destructive).
+    for (name, read_only) in [("lens_browser_console", true), ("lens_browser_reload", false), ("lens_browser_split", false)] {
+        let d = tools::mcp_tool_defs().into_iter().find(|d| d["name"] == name).unwrap();
+        assert_eq!(d["annotations"]["readOnlyHint"], read_only, "{name}");
+        assert_eq!(d["annotations"]["destructiveHint"], false, "{name}");
+        assert_eq!(tools::internal_risk(name), Some(if read_only { Risk::Low } else { Risk::Confirm }));
+    }
+    assert_eq!(tools::describe("lens_browser_split", &json!({ "input": "localhost:5173" })), "Open localhost:5173 beside the page");
+}
+
+#[test]
+fn console_text_is_bounded_and_keeps_the_newest_lines() {
+    let data = json!({ "url": "http://localhost:5173/", "dropped": 3, "lines": [
+        { "level": "log", "text": "ready", "at": 0.12, "source": "" },
+        { "level": "warn", "text": "slow image", "at": 0.5, "source": "" },
+        { "level": "error", "text": "Uncaught TypeError: x is not a function\n    at app.js:12:5", "at": 1.25, "source": "http://localhost:5173/app.js:12:5" },
+        { "level": "<script>", "text": "odd\u{7}level", "at": -4.0 }
+    ] });
+    let t = br::console_text(&data);
+    assert!(t.starts_with("Console of http://localhost:5173/: 4 line(s) shown, 1 error(s), 1 warning(s)"), "{t}");
+    assert!(t.contains("3 older line(s) were let go"));
+    assert!(t.contains("[error +1.25s] Uncaught TypeError: x is not a function\n    at app.js:12:5 (http://localhost:5173/app.js:12:5)"), "{t}");
+    assert!(t.contains("[log +0.00s] oddlevel"), "unknown levels read as log, control characters go: {t}");
+    assert!(br::console_text(&json!({ "url": "https://a.example/", "lines": [] })).ends_with("Nothing logged since the page loaded."));
+    assert!(br::console_text(&json!(null)).contains("0 line(s)"));
+    // 200 lines of 1,000 characters each: cut to the cap, newest kept.
+    let many: Vec<Value> = (0..200).map(|i| json!({ "level": "log", "text": format!("{:04}{}", i, "x".repeat(996)), "at": i })).collect();
+    let big = br::console_text(&json!({ "url": "https://a.example/", "lines": many }));
+    assert!(big.chars().count() < br::CONSOLE_TEXT_MAX + 400, "{}", big.chars().count());
+    assert!(big.contains("(older lines cut)") && big.contains("0199x") && !big.contains("] 0000x"));
+}
+
+#[test]
+fn build_loop_console_is_private_on_banks_like_a_read() {
+    let e = engine();
+    let console = bcall("lens_browser_console", json!({}));
+    let bank = wb("https://www.mybank.example/accounts", None, true);
+    assert_eq!(tools::execute(&e, &bank, "claude-code", &console).unwrap().structured.unwrap()["access"], "none");
+    let ok = wb("https://news.example/story", Some("Work"), true);
+    let r = tools::execute(&e, &ok, "claude-code", &console).unwrap();
+    assert_eq!(r.structured.unwrap()["source"], "https://news.example/story");
+    let reload = tools::execute(&e, &ok, "claude-code", &bcall("lens_browser_reload", json!({}))).unwrap();
+    let r = reload.structured.unwrap();
+    assert_eq!(r["result"]["url"], "https://news.example/story");
+    assert_eq!(r["source"], "https://news.example/story");
+}
+
+#[test]
+fn build_loop_reload_and_split_keep_hidden_tabs_hidden() {
+    let e = engine();
+    let reload = bcall("lens_browser_reload", json!({}));
+    let split = bcall("lens_browser_split", json!({ "input": "http://localhost:5173" }));
+    for tab in [wb("https://www.mybank.example/accounts", None, true), wb("https://diary.example", Some("Private"), true)] {
+        // Reload still runs, but its answer doesn't say where the tab is.
+        let o = tools::execute(&e, &tab, "claude-code", &reload).unwrap();
+        let s = o.structured.unwrap();
+        assert_eq!(s["result"]["reloaded"], "t1");
+        assert!(s["result"].get("url").is_none(), "{s}");
+        assert!(s["source"].is_null(), "{s}");
+        assert!(!o.text.contains("mybank") && !o.text.contains("diary"), "{}", o.text);
+        // Split refuses: an agent's page never opens beside a bank or a private Space's tab.
+        let o = tools::execute(&e, &tab, "claude-code", &split).unwrap();
+        assert_eq!(o.structured.as_ref().unwrap()["access"], "none");
+        assert!(o.text.starts_with("I can't access that."), "{}", o.text);
+    }
+    // Lens's own assistant isn't an outside AI app: it keeps the address.
+    let private = wb("https://diary.example", Some("Private"), true);
+    let own = tools::execute(&e, &private, "internal", &reload).unwrap().structured.unwrap();
+    assert_eq!(own["result"]["url"], "https://diary.example");
+    let ok = wb("https://news.example/story", Some("Work"), true);
+    let s = tools::execute(&e, &ok, "claude-code", &split).unwrap().structured.unwrap();
+    assert_eq!(s["result"]["tab"], "t9");
 }
 
 #[test]

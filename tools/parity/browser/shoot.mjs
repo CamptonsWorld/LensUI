@@ -107,7 +107,8 @@ for (const preset of PRESETS) {
         const under = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest("[aria-label]")?.getAttribute("aria-label"), [sb.x + sb.width / 2, sb.y + sb.height / 2]);
         if (under !== "Keep the pane open") errors.push(`the pointer lands on "${under}", not Keep the pane open`);
       }
-      if (!(await page.locator('.lb-peek .lb-side-top [aria-label="Browser settings"]').count())) errors.push("no settings gear at the top of the pane");
+      // The gear sits at the bottom left of the pane, floating or docked (2026-12-08, Campton).
+      if (!(await page.locator('.lb-peek .lb-side-foot [aria-label="Browser settings"]').count())) errors.push("no settings gear at the foot of the pane");
       // A click inside (the You button) must act, not dock the pane.
       const you = page.locator(".lb-peek .lb-hspace").first();
       if (await you.count()) {

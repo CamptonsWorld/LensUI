@@ -171,14 +171,20 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 0; bord
 .app.run span::before { content: ""; display: inline-block; width: 4px; height: 4px; border-radius: 50%; background: var(--fg); margin: 0 4px 2px 0; vertical-align: middle; }
 .app:active img { transform: scale(.92); }
 .winlist { display: grid; border-radius: 18px; background: var(--card); box-shadow: var(--raise); overflow: hidden; }
-.win { display: flex; align-items: center; gap: 12px; padding: 10px 14px; text-align: left; min-width: 0; position: relative; }
+.win { display: flex; align-items: center; min-width: 0; position: relative; transition: opacity .2s; }
+.win.closing { opacity: .4; }
+.winmain { display: flex; align-items: center; gap: 12px; padding: 10px 6px 10px 14px; text-align: left; min-width: 0; flex: 1; }
+.winmain:active { background: var(--s3); }
+.winx { flex: none; width: 44px; height: 44px; display: grid; place-items: center; color: var(--fg3); border-radius: 12px; margin-right: 4px; }
+.winx svg { width: 16px; height: 16px; }
+.winx:active { background: var(--s3); color: var(--fg); }
+body.remoteonly .winx { display: none; }
 .win + .win::before { content: ""; position: absolute; left: 52px; right: 0; top: 0; height: 1px; background: var(--line); }
 .win img { width: 28px; height: 28px; border-radius: 8px; flex: none; }
 .win div { min-width: 0; display: grid; flex: 1; }
 .win b { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .win small { font-size: 12px; color: var(--fg3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.win.front::after { content: "Front"; flex: none; font-size: 10.5px; color: var(--fg2); padding: 3px 8px; border-radius: 8px; background: rgba(255,255,255,.07); }
-.win:active { background: var(--s3); }
+.win.front .winmain::after { content: "Front"; flex: none; font-size: 10.5px; color: var(--fg2); padding: 3px 8px; border-radius: 8px; background: rgba(255,255,255,.07); }
 .empty { color: var(--fg3); font-size: 13px; padding: 12px 14px; margin: 0; }
 .lensgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding-bottom: 8px; }
 .lensgrid button { height: 74px; border-radius: 18px; background: var(--card); box-shadow: var(--raise); display: grid; place-content: center; justify-items: center; gap: 6px; font-size: 11.5px; color: var(--fg2); }

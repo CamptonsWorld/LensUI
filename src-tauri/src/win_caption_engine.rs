@@ -407,7 +407,8 @@ pub fn open_windows_snap(hwnd: isize) {
 /// Everything the engine takes from settings: `windowControls` (on/off, order, style, side and
 /// the per-app exclusion list) and the theme's corner radius.
 pub fn set_caption_engine_config(controls: &crate::config::WindowControlsConfig, border_radius: u32) {
-    ENGINE_ENABLED.store(controls.enabled, Ordering::SeqCst);
+    // Windows-style buttons are Windows' own: nothing to paint over other apps.
+    ENGINE_ENABLED.store(controls.enabled && !paint::keeps_native_buttons(&controls.style), Ordering::SeqCst);
     HOLD_ENABLED.store(controls.hold_to_size, Ordering::SeqCst);
     CUSTOM_OPT_IN.store(controls.custom_title_bars, Ordering::SeqCst);
     ORDER.store(order_code(&controls.order), Ordering::SeqCst);

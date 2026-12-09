@@ -268,6 +268,50 @@
   cursor: grabbing;
 }
 
+/* Mid-drag: a lit edge on the side the tab will stick to if dropped now. Nothing lit means it
+   stays exactly where it's let go (or hold Shift to drop it anywhere). */
+.df-tab {
+  position: relative;
+}
+.df-tab::after {
+  content: "";
+  position: absolute;
+  border-radius: 2px;
+  background: var(--lens-accent-ui, #38bdf8);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--lens-dur-fast) var(--lens-ease-out);
+}
+.df-tab-host[data-snap="left"] .df-tab::after,
+.df-tab-host[data-snap="right"] .df-tab::after {
+  top: 12px;
+  bottom: 12px;
+  width: 3px;
+  opacity: 1;
+}
+.df-tab-host[data-snap="left"] .df-tab::after { left: 3px; }
+.df-tab-host[data-snap="right"] .df-tab::after { right: 3px; }
+.df-tab-host[data-snap="top"] .df-tab::after,
+.df-tab-host[data-snap="bottom"] .df-tab::after {
+  left: 16px;
+  right: 16px;
+  height: 3px;
+  opacity: 1;
+}
+.df-tab-host[data-snap="top"] .df-tab::after { top: 3px; }
+.df-tab-host[data-snap="bottom"] .df-tab::after { bottom: 3px; }
+
+/* The arrow leans the way the drawer opens on hover, so a click reads as "out that way". */
+.df-tab-arrow {
+  transition: transform var(--lens-dur-base) var(--lens-ease-out);
+}
+.df-tab:hover .df-tab-arrow {
+  transform: translateX(2px);
+}
+.df-tab:hover .lucide-chevron-left.df-tab-arrow {
+  transform: translateX(-2px);
+}
+
 /* Peek (Alt over the tab): nearly invisible and click-through, so the desktop icon under it can be
    clicked. It comes back as soon as the pointer leaves. */
 .df-tab-host[data-peek="true"] .df-tab {
@@ -275,7 +319,7 @@
   transform: scale(0.94);
 }
 
-/* The open drawer grows out of the side its tab sits on. */
+/* The open drawer unfolds out of the tab and folds back into it (DesktopFolderSurface.tsx). */
 .df-drawer {
   padding: 4px 6px 4px 0;
 }
@@ -298,4 +342,15 @@
 .df-drawer[data-edge="free"] .df-drawer-panel {
   border-radius: var(--lens-radius, 12px);
   border-left: 1px solid var(--lens-border);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .df-tab-arrow,
+  .df-tab:hover .df-tab-arrow {
+    transition: none;
+    transform: none;
+  }
+}
+:root[data-motion="reduce"] .df-tab:hover .df-tab-arrow {
+  transform: none;
 }
