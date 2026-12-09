@@ -6,3 +6,8 @@
 // same variable in src-tauri/src/pets/mod.rs, `pets::available`). To ship Pets, make both default
 // to on.
 export const PETS_ON: boolean = typeof __LENS_PETS__ !== "undefined" && __LENS_PETS__ === true;
+
+// Lens Forum and Lens Chat between people (docs/plans/lens-forum.md, docs/plans/lens-chat-people.md,
+// "Release gate"): hidden until the Lens server is live and both have been used on real PCs.
+// Build or run with LENS_COMMUNITY=1 to see them (Vite sets __LENS_COMMUNITY__).
+export const COMMUNITY_ON: boolean = typeof __LENS_COMMUNITY__ !== "undefined" && __LENS_COMMUNITY__ === true;

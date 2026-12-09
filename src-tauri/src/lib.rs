@@ -1201,6 +1201,7 @@ pub fn run() {
             identity::identity_profile_set,
             identity::identity_card,
             identity::identity_card_read,
+            identity::identity_sign_in,
             pets::pet_list,
             pets::pet_save,
             pets::pet_remove,

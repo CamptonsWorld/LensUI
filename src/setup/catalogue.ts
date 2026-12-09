@@ -213,6 +213,7 @@ export const COVERED_ELSEWHERE: Readonly<Record<string, string>> = {
   setup: "This is it",
   testerhub: "Optional extras (Tester mode)",
   pets: "Hidden until Desktop Pets are finished and tested",
+  forum: "Hidden until the Lens server is live (builds with LENS_COMMUNITY=1)",
 };
 
 /** Whether a feature is already on in this config (on features aren't offered again). Music and

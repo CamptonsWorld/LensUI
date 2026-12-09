@@ -103,3 +103,5 @@ tools/parity/startask/shots/
 # Desktop layouts and Liquid glass rig
 tools/parity/layouts/out-*.js
 tools/parity/layouts/shots/
+tools/parity/forum/out/
+tools/parity/forum/shots/

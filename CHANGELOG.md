@@ -14,6 +14,19 @@ everything made since 0.5.1. The installer isn't code-signed yet: if Windows say
 protected your PC", choose More info › Run anyway. Install from the `.exe` on the release page.
 
 ### Added
+- **Lens Chat looks.** A chat can wear its own theme: 25 to pick from (Paper, Midnight, Terminal,
+  Bevel 95 and more), or match your desktop. Make it yours with your bubble colour, bubble shape,
+  spacing, text size and backdrop; more options are one press away. A look can be for every chat or
+  just one, saved as your own, and copied to send to someone. Text stays readable on any colours.
+  More options covers 27 things: gradient bubbles, corner size, shadows, nine backdrops, the
+  message box, your one-press reaction and more. Lens Studio edits the same look.
+  Press the palette key at the top of a chat. Not yet checked on a real PC.
+- **Lens Forum** (hidden until the Lens server is live). Boards, topics, answers, polls and
+  reports inside Lens, signed in with your Lens ID: no email, no password. Built with its server
+  (`tools/lens-server`) and the mailbox Lens Chat will use between people. Nothing is online yet.
+- **Lens ID setup and pictures.** One sheet says what a Lens ID is, takes your name and a picture
+  (a colour or a small photo), and makes it. Your picture travels in your ID, so the forum shows
+  it beside your posts with no upload. Shown in Lens Forum for now. Not yet checked on a real PC.
 - **Lyric cards.** In Lens Music's lyrics, press Lyric card or right-click a line to copy a square
   picture of it over the song's cover, ready to paste anywhere. Made on your PC.
 - **Choose how Lens Music looks.** Settings › Music › Appearance: take the accent from the cover or

@@ -10219,6 +10219,208 @@
    "source": "docs/BROWSER_RESEARCH.md"
   },
   {
+   "id": "doc.chat-people.0",
+   "kind": "doc",
+   "title": "Lens Chat with people",
+   "text": "Talking to another person from Lens Chat, by Lens ID. The server only ever holds sealed envelopes it can't read. Status: the model, the mailbox and the look of it are built. The sealing and the sending are not. Two Lens PCs cannot message each other yet. What is missing is one Rust piece (MLS, via OpenMLS) that must be built and checked on a real PC. Plan: plans/lens-chat-people.md.",
+   "path": [
+    "Docs",
+    "Lens Chat with people"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/CHAT_PEOPLE.md",
+    "heading": "Lens Chat with people"
+   },
+   "source": "docs/CHAT_PEOPLE.md"
+  },
+  {
+   "id": "doc.chat-people.1",
+   "kind": "doc",
+   "title": "Lens Chat with people: 1. How a message travels",
+   "text": "1. Each PC keeps a stock of key packages on the server ( PUT /relay/keys ). They are public and single-use. 2. To start a chat, your PC takes one of the other person's key packages and builds a sealed group with them (MLS). Groups of two and groups of two hundred work the same way. 3. Every message, reaction, receipt and edit is an event (§4), sealed, and posted to each recipient's mailbox ( POST /relay/send ). The server sees who it is for, how big it is and when. Nothing else. 4. The other PC collects its mail ( GET /relay/mail ), opens it, applies the events and tells the server to forget them ( POST /relay/ack ). Uncollected mail is dropped after 30 days.",
+   "path": [
+    "Docs",
+    "Lens Chat with people",
+    "1. How a message travels"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/CHAT_PEOPLE.md",
+    "heading": "1. How a message travels"
+   },
+   "source": "docs/CHAT_PEOPLE.md"
+  },
+  {
+   "id": "doc.chat-people.2",
+   "kind": "doc",
+   "title": "Lens Chat with people: 2. Adding people",
+   "text": "Only by something they gave you: their Lens ID card (a file), a link, or a QR code. There is no directory and no search by name, so nobody can be found who didn't hand their ID over. A first message from someone you haven't accepted is a message request . It costs the sender proof of work, it shows without pictures or links, and you choose Accept, Ignore or Block. Blocking is enforced on your PC and at the server, so a blocked ID's envelopes are refused before they are stored.",
+   "path": [
+    "Docs",
+    "Lens Chat with people",
+    "2. Adding people"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/CHAT_PEOPLE.md",
+    "heading": "2. Adding people"
+   },
+   "source": "docs/CHAT_PEOPLE.md"
+  },
+  {
+   "id": "doc.chat-people.3",
+   "kind": "doc",
+   "title": "Lens Chat with people: 3. Knowing it's really them",
+   "text": "Each pair of people has eight safety words made from both Lens IDs ( src/chat/people/safety.ts ). Read them to each other once; if they match, nobody is in the middle. The chat shows Verified from then on, and says so plainly if a person's ID ever changes.",
+   "path": [
+    "Docs",
+    "Lens Chat with people",
+    "3. Knowing it's really them"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/CHAT_PEOPLE.md",
+    "heading": "3. Knowing it's really them"
+   },
+   "source": "docs/CHAT_PEOPLE.md"
+  },
+  {
+   "id": "doc.chat-people.4",
+   "kind": "doc",
+   "title": "Lens Chat with people: 4. What a chat can do",
+   "text": "Every one of these is an event in src/chat/people/protocol.ts . The list was built by going through what Messenger and Telegram offer in a chat and giving each a home, or a reason it has none. In the model (tested) --- --- Messages Text to 8,000 characters, replies, mentions, pictures, video, files, voice messages, round video notes, GIFs, stickers, a place (and a live place for a set time), a contact's ID card, a wave, dice After sending Edit, delete for everyone, react with any emoji, pin, forward to another chat (says who wrote it) Sending options Send without a sound, send later, a message effect (confetti, hearts, fire, balloons, gift, loud, gentle), mark a picture as a spoiler, view once Knowing Delivered and read ticks, typing Disappearing Off, 1 hour, 1 day, 1 week, 30 days, per chat The chat itself A shared look everyone in the chat sees, a shared one-press reaction, nicknames G",
+   "path": [
+    "Docs",
+    "Lens Chat with people",
+    "4. What a chat can do"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/CHAT_PEOPLE.md",
+    "heading": "4. What a chat can do"
+   },
+   "source": "docs/CHAT_PEOPLE.md"
+  },
+  {
+   "id": "doc.chat-people.5",
+   "kind": "doc",
+   "title": "Lens Chat with people: 5. The parts",
+   "text": "File What --- --- src/chat/people/protocol.ts Events, the reducer, receipts, unread, the outgoing queue src/chat/people/safety.ts Safety words tools/lens-server/src/relay.mjs Key packages, contacts, the mailbox src/chat/themes/ Chat looks (CHAT THEMES.md) Tests: chatPeople.test.ts , the relay part of lensServer.test.ts .",
+   "path": [
+    "Docs",
+    "Lens Chat with people",
+    "5. The parts"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/CHAT_PEOPLE.md",
+    "heading": "5. The parts"
+   },
+   "source": "docs/CHAT_PEOPLE.md"
+  },
+  {
+   "id": "doc.chat-people.6",
+   "kind": "doc",
+   "title": "Lens Chat with people: 6. Not built yet",
+   "text": "- Sealing (MLS in Rust), key storage beside the Lens ID keys, and the send and collect loop. - Contacts screens : add by card, link or QR; message requests; block list; safety words. - Files : sealed uploads need storage on the server. - Calls. Not planned for the first version.",
+   "path": [
+    "Docs",
+    "Lens Chat with people",
+    "6. Not built yet"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/CHAT_PEOPLE.md",
+    "heading": "6. Not built yet"
+   },
+   "source": "docs/CHAT_PEOPLE.md"
+  },
+  {
+   "id": "doc.chat-themes.0",
+   "kind": "doc",
+   "title": "Lens Chat looks",
+   "text": "Lens Chat can wear its own theme, apart from the desktop. Open a chat and press the palette key at the top right. Status: built. Works today for every chat Lens Chat already has. Checked in screenshots; not yet on a real PC.",
+   "path": [
+    "Docs",
+    "Lens Chat looks"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/CHAT_THEMES.md",
+    "heading": "Lens Chat looks"
+   },
+   "source": "docs/CHAT_THEMES.md"
+  },
+  {
+   "id": "doc.chat-themes.1",
+   "kind": "doc",
+   "title": "Lens Chat looks: What you can do",
+   "text": "- Pick a theme. 25 built in, in six families: - Lens : Obsidian, Graphite - Light : Alabaster, Paper, Linen, Rose, Sky, Mint - Night : Midnight, Dusk, Forest, Ocean, Ember, Plum - Colour : Sunset, Citrus, Lagoon, Grape - Material : Saddle, Slate, Oak - True looks : Bevel 95, Terminal, Buddy list, Pager - Match my desktop. One switch: the chat wears whatever theme Lens is wearing. - Make it yours. Simple first: your bubble colour, bubble shape (Round, Soft, Square, No bubbles), spacing, text size, backdrop. - More options , in six groups, 27 in all: - Bubbles : one colour or a fade into a second, their bubble colour, corner size, solidness, shadow, tail corner, bubble width, yours on the right or everything on the left - Text : lettering, boldness, line spacing, large emoji on their own, link colour - Backdrop : Plain, Dots, Lines, Grid, Stripes, Checks, Waves, a fade between two colours,",
+   "path": [
+    "Docs",
+    "Lens Chat looks",
+    "What you can do"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/CHAT_THEMES.md",
+    "heading": "What you can do"
+   },
+   "source": "docs/CHAT_THEMES.md"
+  },
+  {
+   "id": "doc.chat-themes.2",
+   "kind": "doc",
+   "title": "Lens Chat looks: Rules the code keeps",
+   "text": "- Always readable. Whatever colours a theme, a person or a file asks for, text is nudged until it reaches 4.5:1 on what it sits on ( chatTokens → readable ). That holds for faded bubbles (the ink is fitted to the faded colour) and gradients (the far end is pulled back until the same ink reads on both ends). Tests check every built-in theme with every bubble shape, three levels of solidness and four gradient ends. - Every option is described once. LOOK CONTROLS lists each option with its title, group, values and labels. The look page, Lens Studio's Lens Chat part and the AI's settings list are all built from it, and a test fails if an option is missing a label or a home. - A chat can share its look. In a chat between people, either person can set a look for the chat that both see (the look event in CHAT PEOPLE.md), the way Messenger's chat themes work. It is checked on arrival like any lo",
+   "path": [
+    "Docs",
+    "Lens Chat looks",
+    "Rules the code keeps"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/CHAT_THEMES.md",
+    "heading": "Rules the code keeps"
+   },
+   "source": "docs/CHAT_THEMES.md"
+  },
+  {
+   "id": "doc.chat-themes.3",
+   "kind": "doc",
+   "title": "Lens Chat looks: The parts",
+   "text": "File What --- --- src/chat/themes/chatThemes.ts Themes, options, the look, tokens ( --chat- ), saving, the .lenstheme part src/chat/themes/ChatLookPanel.tsx The page src/chat/themes/chatLook.css How a conversation wears the tokens; the page's own styles src/chat/LensChat.tsx The palette key; looks / onLooks props src/coreapps/apps/Messages.tsx Keeps looks in lens.chat.looks.v1 Tests: chatThemes.test.ts . Screenshots: node tools/parity/chat/build.mjs && node tools/parity/chat/shoot.mjs (scenes look , look-paper , look-terminal , look-colour ). To add a theme, append one line to CHAT THEMES ; the tests check it reads well.",
+   "path": [
+    "Docs",
+    "Lens Chat looks",
+    "The parts"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/CHAT_THEMES.md",
+    "heading": "The parts"
+   },
+   "source": "docs/CHAT_THEMES.md"
+  },
+  {
+   "id": "doc.chat-themes.4",
+   "kind": "doc",
+   "title": "Lens Chat looks: Not built yet",
+   "text": "- Sounds are a saved choice with nothing playing yet. - My wallpaper tints the chat so the window shows through; a true wallpaper still behind the chat needs the same pre-blurred still Liquid uses. - Times at the side is a first pass. - A picture of your own as the backdrop , sound playback, a 12 or 24 hour clock choice, and read marks as words. - Shared chat looks are in the model; the control to set one comes with the contacts screens. - Dropping a .lenstheme file on the chat (today: copy and paste the text).",
+   "path": [
+    "Docs",
+    "Lens Chat looks",
+    "Not built yet"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/CHAT_THEMES.md",
+    "heading": "Not built yet"
+   },
+   "source": "docs/CHAT_THEMES.md"
+  },
+  {
    "id": "doc.claude-control.0",
    "kind": "doc",
    "title": "Lens Control: Claude control over every desktop detail",
@@ -12127,6 +12329,90 @@
    "source": "docs/FEEDS_RESEARCH.md"
   },
   {
+   "id": "doc.forum.0",
+   "kind": "doc",
+   "title": "Lens Forum",
+   "text": "The Lens community, inside Lens. Boards on the left, topics in the middle, what's waiting for you on the right. Reading needs no account. Posting signs you in with your Lens ID: no email, no password. Status: built, hidden. The app is in every build but only shows with LENS COMMUNITY=1 , because the server it talks to is not live (LENS SERVER.md). Not yet run on a real PC. Plan and release gate: plans/lens-forum.md.",
+   "path": [
+    "Docs",
+    "Lens Forum"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/FORUM.md",
+    "heading": "Lens Forum"
+   },
+   "source": "docs/FORUM.md"
+  },
+  {
+   "id": "doc.forum.1",
+   "kind": "doc",
+   "title": "Lens Forum: What it does",
+   "text": "--- --- Boards Announcements (makers post, everyone replies), Help and Lens Browser (question boards with an answer), Show your desk, Themes and looks, Plugins and apps, Ideas, Lounge Views Home, Following, Unanswered, Saved; sort by Latest, Top or New; search; tags Topics A title, a post, up to four tags, an optional poll. Pinned and closed by moderators Replies Reply to the topic or to one post (one level of nesting, so threads stay readable). Quote a selection Answers On question boards the asker or a helper marks the reply that answered it; it shows at the top and the topic reads Answered Reactions Words, not a wall of emoji: Helpful, Thanks, Same here. Helpful counts toward trust Polls One per topic, one vote each, change it until it closes Following Per topic: Every reply, Replies to me, Nothing. Replies, mentions, answers and moderator notes arrive under \"Waiting for you\" Saved an",
+   "path": [
+    "Docs",
+    "Lens Forum",
+    "What it does"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/FORUM.md",
+    "heading": "What it does"
+   },
+   "source": "docs/FORUM.md"
+  },
+  {
+   "id": "doc.forum.2",
+   "kind": "doc",
+   "title": "Lens Forum: How it looks",
+   "text": "Lens's own rules (DESIGN.md): obsidian monochrome, the accent only on what is on or picked, raised keys for actions and recessed fields for typing, labels over icons. One action per screen is heavy (New topic, Reply, Post topic). The composer is Simple first; tags and a poll are behind \"More options\". Screenshots of every scene in dark and light: node tools/parity/forum/build.mjs && node tools/parity/forum/shoot.mjs . The rig runs the real server code with sample people, so the screens are checked against real answers, not mock data.",
+   "path": [
+    "Docs",
+    "Lens Forum",
+    "How it looks"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/FORUM.md",
+    "heading": "How it looks"
+   },
+   "source": "docs/FORUM.md"
+  },
+  {
+   "id": "doc.forum.3",
+   "kind": "doc",
+   "title": "Lens Forum: The parts",
+   "text": "File What --- --- src/coreapps/apps/Forum.tsx The window: Lens ID status, the signer, drafts src/identity/LensIdSetup.tsx Lens ID setup: what it is, name, picture, your card src/forum/LensForum.tsx , forum.css The screens: home, a topic, poll, composer, report src/forum/model.ts Types, labels, the API, nesting, the timeline, drafts src/forum/markup.ts , PostText.tsx The safe text format: parsed to a tree, never to HTML src/forum/server.ts Talking to the server tools/lens-server/src/forum.mjs The server side Tests: forumModel.test.ts (markup safety, nesting, drafts), lensServer.test.ts (rules and moderation).",
+   "path": [
+    "Docs",
+    "Lens Forum",
+    "The parts"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/FORUM.md",
+    "heading": "The parts"
+   },
+   "source": "docs/FORUM.md"
+  },
+  {
+   "id": "doc.forum.4",
+   "kind": "doc",
+   "title": "Lens Forum: Not built yet",
+   "text": "Pictures in posts (profile pictures are in), member profile pages, a moderator screen in the app (the server has the routes; today they are called by hand), full-text search, notifications on the Bar, and opening lens://forum/... links from outside the app.",
+   "path": [
+    "Docs",
+    "Lens Forum",
+    "Not built yet"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/FORUM.md",
+    "heading": "Not built yet"
+   },
+   "source": "docs/FORUM.md"
+  },
+  {
    "id": "doc.gestures.0",
    "kind": "doc",
    "title": "Camera gestures (preview)",
@@ -13040,6 +13326,90 @@
    "source": "docs/LENS_CHAT_AGENTS.md"
   },
   {
+   "id": "doc.lens-id.0",
+   "kind": "doc",
+   "title": "Lens ID: setup, name and picture",
+   "text": "A Lens ID is the account for everything in Lens that involves other people: Lens Forum today, Lens Chat with people next. This page covers the parts a person sees. The key handling is in src-tauri/src/identity/ and its plan is plans/lens-accounts.md. Status: the setup sheet and pictures are built and shown in Lens Forum. Not yet run on a real PC (the identity core has never been run outside its tests).",
+   "path": [
+    "Docs",
+    "Lens ID: setup, name and picture"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/LENS_ID.md",
+    "heading": "Lens ID: setup, name and picture"
+   },
+   "source": "docs/LENS_ID.md"
+  },
+  {
+   "id": "doc.lens-id.1",
+   "kind": "doc",
+   "title": "Lens ID: setup, name and picture: Setup",
+   "text": "One sheet ( src/identity/LensIdSetup.tsx ), opened by any window that needs an ID. Lens Forum opens it when you press \"Make a Lens ID\" or try to post. 1. What it is , in three lines: no email and no password; people see your name and picture and nothing else; making it sends nothing online. 2. Your name and picture. A colour behind your initials, or a picture from a file. 3. Make my Lens ID. Nothing exists until this press. \"Not now\" leaves no trace. 4. This is you. Your card with your face, name and short ID, what to know (it lives on this PC; the ID card is safe to share; moving to a new PC comes later), and Save my ID card . Press your own name at the bottom left of the forum to open the same sheet later and change your name or picture, or save the card again. If the keys can't be opened from this Windows account the sheet says so plainly, and reading still works.",
+   "path": [
+    "Docs",
+    "Lens ID: setup, name and picture",
+    "Setup"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/LENS_ID.md",
+    "heading": "Setup"
+   },
+   "source": "docs/LENS_ID.md"
+  },
+  {
+   "id": "doc.lens-id.2",
+   "kind": "doc",
+   "title": "Lens ID: setup, name and picture: Pictures",
+   "text": "--- --- What it can be One of ten colours behind your initials, or a photo How a photo is made The centre square of the file you pick, redrawn at 96 px as a JPEG of at most about 24 KB. Redrawing also drops any location or camera details in the file Where it lives In your signed profile ( picture ), so it travels with your ID card to the forum, to chats and to a new PC. No upload step and no picture server Who checks it The app ( src/identity/picture.ts cleanPicture ) and the server ( cardPicture ) with the same rules, and a test that they agree. Bitmaps only: never an SVG, never a link No picture Initials on a colour picked from the name, the same every time Moderation Reporting a post covers its author's picture. A moderator can hide a member's picture; their initials show instead",
+   "path": [
+    "Docs",
+    "Lens ID: setup, name and picture",
+    "Pictures"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/LENS_ID.md",
+    "heading": "Pictures"
+   },
+   "source": "docs/LENS_ID.md"
+  },
+  {
+   "id": "doc.lens-id.3",
+   "kind": "doc",
+   "title": "Lens ID: setup, name and picture: The parts",
+   "text": "File What --- --- src/identity/LensIdSetup.tsx , lensId.css The sheet, and IdFace src/identity/picture.ts The picture format, the colours, making a photo small src/forum/LensForum.tsx Face Faces on topics and posts tools/lens-server/src/lensid.mjs cardPicture The server's check; stored in members.picture Tests: lensIdPicture.test.ts , and the picture case in lensServer.test.ts . Screenshots: forum rig scenes id-new and id-edit .",
+   "path": [
+    "Docs",
+    "Lens ID: setup, name and picture",
+    "The parts"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/LENS_ID.md",
+    "heading": "The parts"
+   },
+   "source": "docs/LENS_ID.md"
+  },
+  {
+   "id": "doc.lens-id.4",
+   "kind": "doc",
+   "title": "Lens ID: setup, name and picture: Not built yet",
+   "text": "- Moving your ID to another PC , and a recovery sheet. Until then the ID lives and dies with this Windows account. - Settings › Account : the same sheet should open from Settings, with your devices listed. - Pictures in Lens Chat for people (the chat already draws photos and initials; it needs the contacts work first). - A pet as your face , once Pets are out of hiding.",
+   "path": [
+    "Docs",
+    "Lens ID: setup, name and picture",
+    "Not built yet"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/LENS_ID.md",
+    "heading": "Not built yet"
+   },
+   "source": "docs/LENS_ID.md"
+  },
+  {
    "id": "doc.lens-magic.0",
    "kind": "doc",
    "title": "Lens Magic",
@@ -13207,6 +13577,107 @@
     "heading": "For contributors"
    },
    "source": "docs/LENS_MAGIC.md"
+  },
+  {
+   "id": "doc.lens-server.0",
+   "kind": "doc",
+   "title": "Lens server",
+   "text": "One small server for the two things in Lens that need other people: Lens Forum and Lens Chat with people . It runs as one Cloudflare Worker with one D1 database in Campton's account. Chosen by Campton on 2026-12-09 over Discourse + Matrix and over local-only. Status: built and tested, not live. No Cloudflare resources, domain or keys exist yet. Going live is a list of steps in tools/lens-server/README.md , each needing Campton's yes.",
+   "path": [
+    "Docs",
+    "Lens server"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/LENS_SERVER.md",
+    "heading": "Lens server"
+   },
+   "source": "docs/LENS_SERVER.md"
+  },
+  {
+   "id": "doc.lens-server.1",
+   "kind": "doc",
+   "title": "Lens server: What it knows about a person",
+   "text": "It has It never has --- --- Their Lens ID (a public key), and the name and picture on their ID card An email, a password, a phone number What they post on the forum Their IP in the database (Cloudflare sees it in transit; the Worker doesn't store it) Sealed chat envelopes waiting to be collected, for up to 30 days What a chat message says, or who is in a group Who they accepted or blocked as a contact Their contact list beyond that",
+   "path": [
+    "Docs",
+    "Lens server",
+    "What it knows about a person"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/LENS_SERVER.md",
+    "heading": "What it knows about a person"
+   },
+   "source": "docs/LENS_SERVER.md"
+  },
+  {
+   "id": "doc.lens-server.2",
+   "kind": "doc",
+   "title": "Lens server: Signing in",
+   "text": "There are no accounts. A Lens ID signs in by proving it holds its key. 1. POST /auth/challenge returns a challenge and the server's own address ( audience ). Nothing is stored: the challenge is sealed with the server's secret and carries its own expiry (5 minutes). 2. The PC signs { kind: \"lens-sign-in\", id, by, aud, challenge, at } with this device's key ( identity sign in in src-tauri/src/identity/mod.rs ). That command signs only for Lens's own server address, so no web page can use it. 3. POST /auth/sign-in with the ID card and the proof. The server checks the card (root key signs each device, device signs the profile), the proof (signed by a device on the card, for this audience, this challenge, within 5 minutes) and returns a session good for 30 days. 4. The app checks the audience in step 1 is the server it called, so a look-alike server can't collect proofs. Sessions travel in th",
+   "path": [
+    "Docs",
+    "Lens server",
+    "Signing in"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/LENS_SERVER.md",
+    "heading": "Signing in"
+   },
+   "source": "docs/LENS_SERVER.md"
+  },
+  {
+   "id": "doc.lens-server.3",
+   "kind": "doc",
+   "title": "Lens server: Trust and limits",
+   "text": "New IDs are free to make, so the server assumes a new one may be a spammer until it behaves. Level Who A day: topics · posts · reactions · message requests --- --- --- New First 24 hours, or fewer than 3 posts 3 · 15 · 50 · 3 Member After that 10 · 120 · 300 · 10 Regular 20+ posts and 10+ Helpful marks, or any helper 30 · 400 · 1000 · 25 A first message to someone who hasn't accepted you is a message request and costs proof of work: 18 bits for a new ID, 14 for a member, 10 for a regular (a few seconds, a blink, nothing). Roles are member , helper , mod , maker ; makers are named in the MAKERS setting and can make anyone a helper or mod.",
+   "path": [
+    "Docs",
+    "Lens server",
+    "Trust and limits"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/LENS_SERVER.md",
+    "heading": "Trust and limits"
+   },
+   "source": "docs/LENS_SERVER.md"
+  },
+  {
+   "id": "doc.lens-server.4",
+   "kind": "doc",
+   "title": "Lens server: The parts",
+   "text": "File What --- --- tools/lens-server/src/lensid.mjs Lens ID checking: did:key, canonical JSON, card and proof verification tools/lens-server/src/core.mjs Sign-in, sessions, trust, rate budgets, proof of work, text cleaning tools/lens-server/src/forum.mjs The forum (FORUM.md) tools/lens-server/src/relay.mjs The blind mailbox (CHAT PEOPLE.md) tools/lens-server/src/worker.mjs Routes, CORS for Lens's own windows, errors tools/lens-server/schema.sql 17 tables; the same SQL runs on D1 and on SQLite tools/lens-server/local.mjs The whole server on one PC: bun tools/lens-server/local.mjs src/forum/server.ts The app's side: sign in, keep the session, read and write Settings ( wrangler.example.toml ): DB , SECRET (a long random string), AUDIENCE (proposed https://community.lensdesktop.com ), MAKERS , ORIGINS , and optionally POW BITS ( 18,14,10 ) to tune message-request difficulty without a new buil",
+   "path": [
+    "Docs",
+    "Lens server",
+    "The parts"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/LENS_SERVER.md",
+    "heading": "The parts"
+   },
+   "source": "docs/LENS_SERVER.md"
+  },
+  {
+   "id": "doc.lens-server.6",
+   "kind": "doc",
+   "title": "Lens server: Not built yet",
+   "text": "- Files and pictures. Posts and messages are text. Pictures need R2 storage and a scan step; that is its own wave. - Live push. The app asks for new mail and notifications when it opens and on a timer. A Durable Object with a WebSocket comes with the chat transport. - Fast search. Today search is a plain LIKE over titles and posts; full-text when there is enough to search. - Deleting an account from the server removes mail, keys and contacts ( /relay/leave ). Forum posts stay with the name removed; that rule is a legal question on the open list in the plans.",
+   "path": [
+    "Docs",
+    "Lens server",
+    "Not built yet"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/LENS_SERVER.md",
+    "heading": "Not built yet"
+   },
+   "source": "docs/LENS_SERVER.md"
   },
   {
    "id": "doc.liquid-glass.0",
@@ -19292,7 +19763,7 @@
    "id": "doc.network.2",
    "kind": "doc",
    "title": "Every network address in Lens: Opened only when you click (in your browser or Lens Browser)",
-   "text": "Host What When --- --- --- aistudio.google.com Get a Google Gemini API key When you click app.element.io Messages hub web app When you open it app.slack.com Messages hub web app When you open it bsky.app Bluesky post links When you open a post calendar.google.com Lens Browser + list: Google Calendar tile Only with Google apps on (Settings › Profile, off by default) and when you click campton.live Settings › Help & Feedback › About Lens: the founder's website Only when you click the campton.live button camptonsworld.github.io Lens website When you click chat.google.com Messages hub web app When you open it claude.ai Open Claude When you click code.claude.com Connect Claude: Claude Code docs and Anthropic's policy on Claude plans When you click console.anthropic.com Get a Claude API key When you click console.groq.com Get a Groq API key When you click console.mistral.ai Get a Mistral API k",
+   "text": "Host What When --- --- --- aistudio.google.com Get a Google Gemini API key When you click app.element.io Messages hub web app When you open it app.slack.com Messages hub web app When you open it bsky.app Bluesky post links When you open a post campton.live Settings › Help & Feedback › About Lens: the founder's website Only when you click the campton.live button camptonsworld.github.io Lens website When you click chat.google.com Messages hub web app When you open it claude.ai Open Claude When you click code.claude.com Connect Claude: Claude Code docs and Anthropic's policy on Claude plans When you click console.anthropic.com Get a Claude API key When you click console.groq.com Get a Groq API key When you click console.mistral.ai Get a Mistral API key When you click developer.mozilla.org !bang shortcuts in the Lens Browser address bar (\"!yt cats\") Only when you type that bang and press Ent",
    "path": [
     "Docs",
     "Every network address in Lens",
@@ -19309,7 +19780,7 @@
    "id": "doc.network.3",
    "kind": "doc",
    "title": "Every network address in Lens: Links in text",
-   "text": "Host What When --- --- --- aerotwist.com Link in the in-app guide When you click clausqr.github.io Theme credit Never contacted developer.chrome.com Link in the in-app guide When you click developer.microsoft.com WebView2 download link in the notice for an outdated runtime Shown only when WebView2 is older than 120 learn.microsoft.com Link in the in-app guide When you click lensdesktop.com Contact address in Lens Music's User-Agent for MusicBrainz and Wikimedia Never contacted by this spicetify.app Mentioned in a Spicetify help line Never contacted web.dev Link in the in-app guide When you click www.apache.org Licence link in the third-party notices (in-app guide) When you click www.unicode.org Link in the in-app guide When you click",
+   "text": "Host What When --- --- --- aerotwist.com Link in the in-app guide When you click clausqr.github.io Theme credit Never contacted developer.chrome.com Link in the in-app guide When you click developer.microsoft.com WebView2 download link in the notice for an outdated runtime Shown only when WebView2 is older than 120 learn.microsoft.com Link in the in-app guide When you click spicetify.app Mentioned in a Spicetify help line Never contacted web.dev Link in the in-app guide When you click www.apache.org Licence link in the third-party notices (in-app guide) When you click www.unicode.org Link in the in-app guide When you click",
    "path": [
     "Docs",
     "Every network address in Lens",
@@ -20128,6 +20599,21 @@
    "target": {
     "surface": "doc",
     "doc": "docs/LENS_CHAT_AGENTS.md"
+   },
+   "source": "guide/features.json"
+  },
+  {
+   "id": "feature.forum",
+   "kind": "feature",
+   "title": "Lens Forum",
+   "text": "The Lens community inside Lens: ask, answer, show your desk and share looks, signed in with your Lens ID. Hidden until the Lens server is live. Launcher › Lens Forum (builds with the community switched on).",
+   "path": [
+    "Lens",
+    "Lens Forum"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/FORUM.md"
    },
    "source": "guide/features.json"
   },

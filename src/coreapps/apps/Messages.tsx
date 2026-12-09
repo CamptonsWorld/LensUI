@@ -10,13 +10,23 @@ import { LensChat } from "../../chat/LensChat";
 import { BridgePane } from "../../chat/BridgePane";
 import { fromInbox, type Chat } from "../../chat/model";
 import { loadChats, saveChats } from "../../chat/store";
+import { looksFrom, type ChatLooks } from "../../chat/themes/chatThemes";
 import { messagesApi, EVT_UNREAD } from "../../messages/api";
 import { quiet } from "../../ui/oops";
 import "../../feeds/Feeds.css";
 import "../../messages/Messages.css";
 
+const LOOKS_KEY = "lens.chat.looks.v1";
+
 export const Messages: React.FC<{ config: LensConfig | null; updateConfig: (c: LensConfig) => Promise<void> }> = ({ config, updateConfig }) => {
   const [own, setOwn] = useState<Chat[]>(() => loadChats(Date.now()));
+  const [looks, setLooks] = useState<ChatLooks>(() => {
+    try {
+      return looksFrom(JSON.parse(localStorage.getItem(LOOKS_KEY) ?? "null"));
+    } catch {
+      return looksFrom(null);
+    }
+  });
   const [rows, setRows] = useState<Conversation[]>([]);
   useEffect(() => {
     void messagesApi.inbox().then(setRows).catch(quiet);
@@ -36,6 +46,15 @@ export const Messages: React.FC<{ config: LensConfig | null; updateConfig: (c: L
         <LensChat
           chats={chats}
           onChats={onChats}
+          looks={looks}
+          onLooks={(next) => {
+            setLooks(next);
+            try {
+              localStorage.setItem(LOOKS_KEY, JSON.stringify(next));
+            } catch {
+              /* storage full: the look lasts until the window closes */
+            }
+          }}
           renderBridge={(c, back) => {
             const row = rows.find((r) => `inbox:${r.id}` === c.id);
             return row ? <BridgePane row={row} onBack={back} /> : null;

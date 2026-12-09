@@ -55,6 +55,7 @@
     "platform.twitter.com": { "kind": "connects", "feature": "X timeline embed (Dashboard X lane)", "when": "Only after you OK the X lane (Magic Dashboard, off by default)" },
     "syndication.twitter.com": { "kind": "connects", "feature": "X timeline embed (Dashboard X lane)", "when": "Only after you OK the X lane (Magic Dashboard, off by default)" },
     "jsonfeed.org": { "kind": "schema", "feature": "JSON Feed version check (a string compare, no request)", "when": "Never contacted" },
+    "community.lensdesktop.com": { "kind": "connects", "feature": "Lens Forum and Lens Chat with people (Lens's own server; hidden until it is live)", "when": "Only when you open Lens Forum or chat with a person. Reading sends nothing about you; posting signs in with your Lens ID (your name and public key, no email)" },
     "api.open-meteo.com": { "kind": "connects", "feature": "Weather widget and weather-aware living themes", "when": "Only for a weather widget you approved, or a living theme with weather on; sends the location you typed (the living theme rounds it to about 10 km)" },
     "api.coingecko.com": { "kind": "connects", "feature": "Crypto prices widget", "when": "Only for a crypto widget you approved" },
     "api.frankfurter.app": { "kind": "connects", "feature": "Currency rates in Lens Calculator", "when": "Only when you convert a currency" },
