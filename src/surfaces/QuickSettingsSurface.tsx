@@ -802,6 +802,22 @@ export const QuickSettingsSurface: React.FC = () => {
                   </button>
                 </div>
 
+                {config.func.hideNativeTaskbar && !config.func.trayHost && (
+                  <div className="qs-row">
+                    <div>
+                      <div className="qs-row-title">System tray</div>
+                      <div className="qs-row-sub">Shows the Windows tray icons for a few seconds</div>
+                    </div>
+                    <button data-weight="medium"
+                      type="button"
+                      className="qs-seg-btn qs-row-btn"
+                      onClick={() => invoke("peek_native_taskbar_cmd", { seconds: 8 }).catch(logFail("Quick settings", "show the system tray"))}
+                    >
+                      Show
+                    </button>
+                  </div>
+                )}
+
                 <div className="qs-row">
                   <div>
                     <div className="qs-row-title">Run on Startup</div>

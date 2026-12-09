@@ -409,7 +409,7 @@ export const TopBarSurface: React.FC = () => {
           <div className="topbar-utility-group" data-guide-id="topbar.quick">
             <PluginSlot slot="topbar-right" />
             <TrayStrip enabled={config?.func.trayHost ?? false} />
-            {!(config?.func.trayHost ?? false) && (
+            {!(config?.func.trayHost ?? false) && config?.topBar?.showTrayKey === true && (
               <button
                 type="button"
                 className="topbar-util-icon"
