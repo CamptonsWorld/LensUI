@@ -1541,3 +1541,70 @@ mod patch_tests {
         assert_eq!(serde_json::to_value(&next).unwrap(), serde_json::to_value(&current).unwrap());
     }
 }
+
+#[cfg(test)]
+mod selection_bar_tests {
+    use super::*;
+
+    /// The bar as 0.7.0 wrote it untouched: labels on hover, Cut shown, Add to Shelf fourth.
+    fn old_look() -> SelectionBarConfig {
+        SelectionBarConfig {
+            look_version: 0,
+            labels: "hover".into(),
+            show_cut: true,
+            actions: vec!["ask".into(), "translate".into(), "explain".into(), "shelf_add".into()],
+            ..SelectionBarConfig::default()
+        }
+    }
+
+    #[test]
+    fn a_file_from_before_the_field_reads_as_version_0() {
+        let cfg: SelectionBarConfig = serde_json::from_str(r#"{ "labels": "hover" }"#).unwrap();
+        assert_eq!(cfg.look_version, 0);
+        assert_eq!(SelectionBarConfig::default().look_version, SelectionBarConfig::LOOK_VERSION);
+    }
+
+    #[test]
+    fn an_untouched_old_look_takes_the_new_one() {
+        let d = SelectionBarConfig::default();
+        let m = SelectionBarConfig { enabled: true, ..old_look() }.migrated();
+        assert_eq!(m.look_version, 1);
+        assert_eq!(m.labels, d.labels);
+        assert!(!m.show_cut);
+        assert_eq!(m.actions, d.actions);
+        // Whether the bar is on is not part of its look.
+        assert!(m.enabled);
+    }
+
+    #[test]
+    fn anything_chosen_is_kept() {
+        let cases: Vec<SelectionBarConfig> = vec![
+            SelectionBarConfig { labels: "off".into(), ..old_look() },
+            SelectionBarConfig { show_cut: false, ..old_look() },
+            SelectionBarConfig { show_search: false, ..old_look() },
+            SelectionBarConfig { max_actions: 6, ..old_look() },
+            SelectionBarConfig { actions: vec!["ask".into(), "shelf_add".into()], ..old_look() },
+        ];
+        for before in cases {
+            let after = before.clone().migrated();
+            assert_eq!(after.look_version, 1);
+            assert_eq!(after, SelectionBarConfig { look_version: 1, ..before });
+        }
+    }
+
+    #[test]
+    fn version_1_is_left_alone() {
+        // Even a version-1 bar that happens to match the old look stays as the person set it.
+        let v1 = SelectionBarConfig { look_version: 1, ..old_look() };
+        assert_eq!(v1.clone().migrated(), v1);
+        let d = SelectionBarConfig::default();
+        assert_eq!(d.clone().migrated(), d);
+    }
+
+    #[test]
+    fn sanitized_migrates_too() {
+        let s = old_look().sanitized();
+        assert_eq!(s.look_version, 1);
+        assert_eq!(s.labels, "always");
+    }
+}

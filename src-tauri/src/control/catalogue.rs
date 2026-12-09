@@ -120,6 +120,8 @@ pub const RULES: &[Rule] = &[
     r("selectionBar.hotkeys", "Selection bar", C::ChangeSettings, K),
     r("selectionBar.searchHotkey", "Selection bar", C::ChangeSettings, K),
     r("selectionBar.webResults", "Selection bar", C::ChangeSettings, K),
+    // The selection bar migration's own mark (config.rs, `SelectionBarConfig::migrated`).
+    r("selectionBar.lookVersion", "Internal", C::Destructive, B),
     // Lens Pets (docs/plans/pets.md): how the pet behaves is a low-risk settings change (not part of
     // a saved look). Which pet is adopted is only ever the person's choice in Lens: an AI app makes
     // previews instead.
