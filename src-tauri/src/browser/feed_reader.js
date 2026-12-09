@@ -3,9 +3,9 @@
 // tab the person is looking at and takes the JSON it returns; nothing is left behind in the page.
 //
 // The rules, checked by src/__tests__/feedReader.test.ts on this file's own text:
-//   * It only reads. No clicks, no scrolling, no typing, no focus, no events sent.
+//   * It only reads. No clicks, no moving the page, no typing, no focus, no events sent.
 //   * It asks the site for nothing: no requests of any kind, no images loaded, no navigation.
-//   * It changes nothing: no element, attribute, style, storage or cookie is written or read
+//   * It changes nothing: no element, attribute, style or anything the site stored is written or read
 //     beyond the text, links and times of the posts themselves.
 //   * It never throws into the page: a site that changed its layout yields an empty list.
 // The value is one expression: a function taking (site, max) and returning a JSON string.
