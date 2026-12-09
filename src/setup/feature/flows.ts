@@ -213,3 +213,44 @@ export function matchTry(heard: string): number {
   const h = heard.toLowerCase();
   return VOICE_TRIES.findIndex((t) => t.words.every((w) => h.includes(w)));
 }
+
+// ------------------------------------------------------------------------------- Lens Mobile
+
+export const MOBILE_PAGES: readonly SlidePage[] = [
+  { id: "welcome", label: "Lens Mobile" },
+  { id: "level", label: "What phones can do" },
+  { id: "pair", label: "Pair your phone" },
+  { id: "tour", label: "On your phone" },
+  { id: "done", label: "Done" },
+];
+
+/** A page you only look at: skipping it is free. */
+export const MOBILE_TUTORIAL = new Set(["tour"]);
+
+export type MobileLevel = "full" | "remote";
+
+export const MOBILE_LEVELS: readonly { id: MobileLevel; label: string; line: string }[] = [
+  { id: "full", label: "Everything", line: "Your desktop live, chat with Lens, your agents' requests, the trackpad and typing, music and apps." },
+  { id: "remote", label: "Media and apps only", line: "Music, slides, volume, your pinned apps and Lens buttons. No desktop, chat, pointer or typing." },
+];
+
+export interface MobileDraft {
+  level: MobileLevel;
+}
+
+export function mobileDraft(level: string | null | undefined): MobileDraft {
+  return { level: level === "remote" ? "remote" : "full" };
+}
+
+/** Phones paired while the setup was open: Skip setup removes them again (rule 2). */
+export function pairedDuring(before: readonly string[], now: readonly string[]): string[] {
+  return now.filter((id) => !before.includes(id));
+}
+
+export function mobileSummary(d: MobileDraft, phones: readonly string[]): string[] {
+  return [
+    "Lens Mobile: on, for your home network only",
+    `Phones can do: ${MOBILE_LEVELS.find((l) => l.id === d.level)?.label ?? "Everything"}`,
+    phones.length ? `Paired: ${phones.join(", ")}` : "No phone paired yet (pair one later in Settings › Lens Mobile)",
+  ];
+}

@@ -14508,7 +14508,7 @@
    "id": "doc.mobile.1",
    "kind": "doc",
    "title": "Lens Mobile: Setting up",
-   "text": "Settings › Lens Mobile: 1. Turn on Lens Mobile . Lens starts a small server on your PC's home-network address, port 43121, and a phone icon appears in the Top Bar. 2. Press Pair a phone . A QR code appears; scan it with the phone's camera. The page opens in the phone's browser and connects. The code works once and expires after five minutes. 3. Optional: on the phone, use Add to Home Screen so Lens opens full screen like an app. What phones can do picks the level: Everything (the desktop, Chat, Agents, trackpad, typing, keys, media, apps) or Media, apps and games (media, slides, volume, Lens actions; no desktop, chat, agents, pointer or typing). Each paired phone is listed with when it was last seen, and Forget cuts it off at once.",
+   "text": "The first time you turn on Lens Mobile in Settings › Lens Mobile (or tick it in Lens setup), a short setup opens: what it is, what phones can do, the QR code to scan, and what's on the phone. Skip puts everything back and forgets any phone paired on the way. Setup › Open on the same page runs it again. It follows SETUP PATTERN.md; pairing is its one try-it step, so Lens Mobile is on while the QR page shows. By hand, in Settings › Lens Mobile: 1. Turn on Lens Mobile . Lens starts a small server on your PC's home-network address, port 43121, and a phone icon appears in the Top Bar. 2. Press Pair a phone . A QR code appears; scan it with the phone's camera. The page opens in the phone's browser and connects. The code works once and expires after five minutes. 3. Optional: on the phone, use Add to Home Screen so Lens opens full screen like an app. What phones can do picks the level: Everythi",
    "path": [
     "Docs",
     "Lens Mobile",
@@ -14541,6 +14541,40 @@
   {
    "id": "doc.mobile.3",
    "kind": "doc",
+   "title": "Lens Mobile: Lens Music on the phone",
+   "text": "The Media tab is the phone's side of Lens Music. It shows the cover, title and artist, a bar you can drag to seek, play, next and previous, and volume. Under them: - Shuffle and Repeat (off, all, one), when the playing app allows them. - Lyrics : the same words Lens Music shows on the PC, following the song when they're timed. - Sleep : stop after 15, 30, 45 or 60 minutes, or at the end of this song. - Played : the last songs Lens Music saw. - On the PC : opens Lens Music full screen on the PC. - Playing from : when more than one app is playing, pick which one the buttons control. These work at both levels, like the old media keys. The earlier Lens Remote preview (Settings › Music, Tester mode) is replaced by this: its row in Music settings now opens Lens Mobile. Likes aren't on the phone yet.",
+   "path": [
+    "Docs",
+    "Lens Mobile",
+    "Lens Music on the phone"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/MOBILE.md",
+    "heading": "Lens Music on the phone"
+   },
+   "source": "docs/MOBILE.md"
+  },
+  {
+   "id": "doc.mobile.4",
+   "kind": "doc",
+   "title": "Lens Mobile: The gear",
+   "text": "One sheet, set out the way Lens settings are (DESIGN.md §4.3): Simple shows the cards, Advanced shows the same sheet with More options open. Nothing is in one mode only. Card What's there --- --- This phone's look Match my PC, Dark or Light; the colour (your PC's or one of eight); which tab opens first; vibrate on tap. Your PC's look Dark or Light, twelve themes ( All themes shows the rest) and the colour. Each change goes through Lens's own change path and says what it did with an Undo . Everything level only. More options Pointer speed, scroll speed, natural scrolling, tap to click, desktop picture (Faster, Balanced, Sharper), text size, less motion, tab names, whether PC colour changes show on the phone, the tour, Add to Home Screen, Reset this phone's settings, Forget this PC. Phone settings are kept on the phone. Changing the PC's look never touches anything a theme doesn't, and Und",
+   "path": [
+    "Docs",
+    "Lens Mobile",
+    "The gear"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/MOBILE.md",
+    "heading": "The gear"
+   },
+   "source": "docs/MOBILE.md"
+  },
+  {
+   "id": "doc.mobile.5",
+   "kind": "doc",
    "title": "Lens Mobile: Lens Arcade",
    "text": "Three small games on the PC screen, played with a phone's Play tab, your hand in front of the camera (when camera gestures are on), or the keyboard (arrows / WASD, Space = A). Open it from Settings › Lens Mobile › Lens Arcade or from the phone's Play tab. - Star Catcher : catch the stars, dodge the rocks. Up to four ships, one per player. - Paddle Duel : first to seven. A fair computer plays the other side when you're alone. - Lens Says : repeat the growing sequence of moves. With a phone it asks for stick moves and A; with your hand it asks for swipes and pinches. The rules are in src/arcade/games.ts (seeded and unit-tested in src/ tests /arcade.test.ts ); src/arcade/ArcadeSurface.tsx draws them.",
    "path": [
@@ -14556,7 +14590,7 @@
    "source": "docs/MOBILE.md"
   },
   {
-   "id": "doc.mobile.4",
+   "id": "doc.mobile.6",
    "kind": "doc",
    "title": "Lens Mobile: Security",
    "text": "The phone and PC talk over a sealed link, so someone else on the same Wi-Fi can't read or forge commands. - Pairing secret. The QR code holds http://<ip :43121/#p=<id .<key . The key is in the URL fragment, which browsers never send over the network. The page removes it from the address bar straight away. - New key on first use. The first connection gives the phone a fresh key of its own, so the QR code (or a photo of it) is useless afterwards. A phone with a stale or unknown key is refused. - Sealed messages. Each connection gets its own key, made from the phone's stored key, a random challenge from the PC and a random value from the phone, so no two connections ever seal with the same key. Every message both ways is ChaCha20-Poly1305 encrypted and authenticated with it, with the challenge as associated data and a counter that must keep increasing (no replays). PC side: ring ; phone sid",
@@ -14573,10 +14607,10 @@
    "source": "docs/MOBILE.md"
   },
   {
-   "id": "doc.mobile.5",
+   "id": "doc.mobile.7",
    "kind": "doc",
    "title": "Lens Mobile: How it's built",
-   "text": "Piece Where Tested --- --- --- HTTP + WebSocket server, gate, sessions, pairing src-tauri/src/mobile/mod.rs , ws.rs cargo test mobile:: Sealed frames src-tauri/src/mobile/seal.rs , page/seal.js Rust + src/ tests /mobileSeal.test.ts Commands and validation src-tauri/src/mobile/proto.rs cargo test mobile::proto Desk pictures and taps src-tauri/src/mobile/screen.rs (capture, shrink, JPEG, tap mapping) cargo test mobile::screen Chat and Agents src-tauri/src/mobile/mod.rs ( ask , on ai , agents json ), fed by commands/ai.rs TauriSink and the win mcp queue cargo test mobile:: Input (pointer, keys, text, media) src-tauri/src/mobile/input.rs (SendInput) on Windows Paired phones src-tauri/src/mobile/devices.rs (DPAPI) cargo test mobile::devices Phone page src-tauri/src/mobile/page/ (embedded in the app) tools/parity/mobile/e2e.mjs (real server + Chromium) Settings, Top Bar pill src/settings/pages",
+   "text": "Piece Where Tested --- --- --- HTTP + WebSocket server, gate, sessions, pairing src-tauri/src/mobile/mod.rs , ws.rs cargo test mobile:: Sealed frames src-tauri/src/mobile/seal.rs , page/seal.js Rust + src/ tests /mobileSeal.test.ts Commands and validation src-tauri/src/mobile/proto.rs cargo test mobile::proto Desk pictures and taps src-tauri/src/mobile/screen.rs (capture, shrink, JPEG, tap mapping) cargo test mobile::screen Chat and Agents src-tauri/src/mobile/mod.rs ( ask , on ai , agents json ), fed by commands/ai.rs TauriSink and the win mcp queue cargo test mobile:: Input (pointer, keys, text, media) src-tauri/src/mobile/input.rs (SendInput) on Windows Paired phones src-tauri/src/mobile/devices.rs (DPAPI) cargo test mobile::devices Phone page src-tauri/src/mobile/page/ (embedded in the app) tools/parity/mobile/e2e.mjs (real server + Chromium) Phone gear and themes page/mobile.js ( dr",
    "path": [
     "Docs",
     "Lens Mobile",
@@ -14948,17 +14982,17 @@
   {
    "id": "doc.music.23",
    "kind": "doc",
-   "title": "Lens Music: Lens Remote (Tester mode preview)",
-   "text": "Control the music from a phone on the same home network. Tester mode only for now (Settings › Help & Feedback › Tester mode), and off until you turn it on in Settings › Music › Lens Remote. Why a preview: it serves plain HTTP on the LAN and hasn't been tried on real networks yet. - music/remote.rs : a tiny HTTP server on this PC's private LAN address ( lan address() picks the route Windows would use; nothing is sent), port 43120 or a free one. Standard library only. The page ( / , /remote.css , /remote.js ) loads nothing from the web. - Pairing : Settings shows a QR code ( src/music/qr.ts , generated on this PC) for http://<address /pair?t=<one-time code (32 random bytes from the OS). Opening it swaps the code for an HttpOnly, SameSite=Strict session cookie tied to the phone's address; the code is then gone (\"Pair another phone\" makes a new one). At most 3 phones. - Who may connect : pri",
+   "title": "Lens Music: Lens Remote (replaced by Lens Mobile)",
+   "text": "Lens Music on a phone is now part of Lens Mobile's Media tab (MOBILE.md): sealed, no Tester mode needed, with lyrics, sleep timer and history. Settings › Music › Your phone opens it. The preview below is no longer reachable from Settings; its code stays until a clean-up removes it. Control the music from a phone on the same home network. Tester mode only for now (Settings › Help & Feedback › Tester mode), and off until you turn it on in Settings › Music › Lens Remote. Why a preview: it serves plain HTTP on the LAN and hasn't been tried on real networks yet. - music/remote.rs : a tiny HTTP server on this PC's private LAN address ( lan address() picks the route Windows would use; nothing is sent), port 43120 or a free one. Standard library only. The page ( / , /remote.css , /remote.js ) loads nothing from the web. - Pairing : Settings shows a QR code ( src/music/qr.ts , generated on this P",
    "path": [
     "Docs",
     "Lens Music",
-    "Lens Remote (Tester mode preview)"
+    "Lens Remote (replaced by Lens Mobile)"
    ],
    "target": {
     "surface": "doc",
     "doc": "docs/MUSIC.md",
-    "heading": "Lens Remote (Tester mode preview)"
+    "heading": "Lens Remote (replaced by Lens Mobile)"
    },
    "source": "docs/MUSIC.md"
   },
@@ -16874,7 +16908,7 @@
    "id": "doc.setup.6",
    "kind": "doc",
    "title": "Lens setup: Set up after this",
-   "text": "Features with a setup of their own are never turned on by Lens setup. Ticking one queues its setup ( laterSteps in catalogue.ts , src/setup/queue.ts ): Finish opens the first, and each feature setup opens the next one when it closes, by Finish or by Skip. Feature setups (camera gestures, voice) come first; then at most one Settings page opens (Lens Magic › AI engine, Lens Mobile or Window styling), since Settings is one window. The Done page says which one opens and where to find the rest. The queue lives in localStorage ( lens.setupLater.v1 ) and is dropped after an hour. The 1-minute desktop tour isn't offered when setups are queued; the Guide has it any time.",
+   "text": "Features with a setup of their own are never turned on by Lens setup. Ticking one queues its setup ( laterSteps in catalogue.ts , src/setup/queue.ts ): Finish opens the first, and each feature setup opens the next one when it closes, by Finish or by Skip. Feature setups (camera gestures, voice, Lens Mobile) come first; then at most one Settings page opens (Lens Magic › AI engine or Window styling), since Settings is one window. The Done page says which one opens and where to find the rest. The queue lives in localStorage ( lens.setupLater.v1 ) and is dropped after an hour. The 1-minute desktop tour isn't offered when setups are queued; the Guide has it any time.",
    "path": [
     "Docs",
     "Lens setup",
@@ -16908,7 +16942,7 @@
    "id": "doc.setup.8",
    "kind": "doc",
    "title": "Lens setup: Feature setups",
-   "text": "Some features get their own short setup in the same shape: camera gestures and voice. They open in their own full-screen window ( featuresetup , src/setup/feature/ ), with the same layout as Lens setup: Skip setup top right, Back and Next in the bottom corners, one slim tab per page, Esc to leave and Alt+←/→ to change page ( SetupSlides.tsx ). When they open. Lens setup's Choose page queues them (\"Set up after this\"). Turning the feature on in Settings opens its setup when it isn't set up yet (camera gestures: gestures.setupDone is false; voice: no speech engine). Each feature's Settings page also has Run setup again . open feature setup(flow) in src-tauri/src/commands/feature setup.rs opens it; only gestures and voice are accepted. The formula. What it is and how it stays private (two lines at most), a check that the hardware works (camera or microphone), one page per thing to learn, wh",
+   "text": "Some features get their own short setup in the same shape: camera gestures, voice and Lens Mobile. They open in their own full-screen window ( featuresetup , src/setup/feature/ ), with the same layout as Lens setup: Skip setup top right, Back and Next in the bottom corners, one slim tab per page, Esc to leave and Alt+←/→ to change page ( SetupSlides.tsx ). When they open. Lens setup's Choose page queues them (\"Set up after this\"). Turning the feature on in Settings opens its setup when it isn't set up yet (camera gestures: gestures.setupDone is false; voice: no speech engine). Each feature's Settings page also has Run setup again . open feature setup(flow) in src-tauri/src/commands/feature setup.rs opens it; only gestures and voice are accepted. The formula. What it is and how it stays private (two lines at most), a check that the hardware works (camera or microphone), one page per thing",
    "path": [
     "Docs",
     "Lens setup",
@@ -16976,7 +17010,7 @@
    "id": "doc.setup-pattern.0",
    "kind": "doc",
    "title": "The Lens setup pattern",
-   "text": "How every setup in Lens works: Lens setup after install, the feature setups (camera gestures, voice) and any setup added later. Follow it for anything that needs more than one switch to start. Lens setup itself is described in SETUP.md; the code that names everything Lens offers is src/setup/catalogue.ts .",
+   "text": "How every setup in Lens works: Lens setup after install, the feature setups (camera gestures, voice, Lens Mobile) and any setup added later. Follow it for anything that needs more than one switch to start. Lens setup itself is described in SETUP.md; the code that names everything Lens offers is src/setup/catalogue.ts .",
    "path": [
     "Docs",
     "The Lens setup pattern"

@@ -1,7 +1,7 @@
 # The Lens setup pattern
 
 How every setup in Lens works: Lens setup after install, the feature setups (camera gestures,
-voice) and any setup added later. Follow it for anything that needs more than one switch to start.
+voice, Lens Mobile) and any setup added later. Follow it for anything that needs more than one switch to start.
 Lens setup itself is described in [SETUP.md](SETUP.md); the code that names everything Lens offers
 is `src/setup/catalogue.ts`.
 

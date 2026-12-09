@@ -3,7 +3,7 @@ import { emit, listen } from "@tauri-apps/api/event";
 import { Gamepad2, Hand, Smartphone } from "lucide-react";
 import { Hero, HeroTile, Row, Section, Segmented, StateNote, Toggle } from "../ui/primitives";
 import type { PageProps } from "./common";
-import { EVENT_MOBILE, mobile, seenLine, type MobileInfo } from "../../mobile/api";
+import { EVENT_MOBILE, mobile, openFeatureSetup, seenLine, type MobileInfo } from "../../mobile/api";
 import { encodeQr, qrSvg } from "../../music/qr";
 import "./mobilePage.css";
 import { oops, quiet } from "../../ui/oops";
@@ -49,7 +49,14 @@ export const MobilePage: React.FC<PageProps> = ({ section, config, updateConfig 
 
   const run = (p: Promise<MobileInfo>) => p.then((i) => (setInfo(i), setErr(null))).catch((e) => setErr(String(e)));
   const setMobile = (patch: Partial<typeof m>) => updateConfig({ ...config, mobile: { ...m, ...patch } });
+  const setup = () => openFeatureSetup("mobile").catch(oops("open the Lens Mobile setup"));
   const turn = (on: boolean) => {
+    // The first time (no phone paired yet), the setup turns it on: it shows the code and what
+    // phones may do, and Skip setup leaves it off (docs/SETUP_PATTERN.md).
+    if (on && (info?.devices.length ?? 0) === 0) {
+      void setup();
+      return;
+    }
     setMobile({ enabled: on });
     run(mobile.setOn(on));
   };
@@ -73,6 +80,11 @@ export const MobilePage: React.FC<PageProps> = ({ section, config, updateConfig 
         </div>
         <Row label="Lens Mobile" desc={info?.on ? `A phone icon shows in the Top Bar while it's on. ${phones.length ? "" : "Pair a phone below."}` : "Off. Nothing is served until you turn it on."}>
           <Toggle label="Lens Mobile" checked={!!info?.on} onChange={turn} />
+        </Row>
+        <Row label="Setup" desc="What phones can do, the pairing code and a look at what's on the phone, one step at a time.">
+          <button type="button" data-weight="medium" className="cc-btn cc-btn-ghost" onClick={() => void setup()}>
+            {(info?.devices.length ?? 0) > 0 ? "Run setup again" : "Set up Lens Mobile"}
+          </button>
         </Row>
         {info?.note && <StateNote kind="info">{info.note}</StateNote>}
         {info?.on && (

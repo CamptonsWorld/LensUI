@@ -242,7 +242,9 @@ The Dock pop-out's glow uses auto gain (`soundGlow.ts › autoGain`): each peak 
 
 Until finished or skipped, Settings › Music opens with a three-step **Set up Lens Music**: where your music comes from (Windows media = Lens Music itself, Spotify, your .lrc folder), lyrics and scrobbling (LRCLIB, Last.fm), share and control (Discord; a phone remote is planned and nothing listens on the network today). Every choice is a normal switch; nothing is turned on for you. The advanced options sit in a collapsible **Tweaks** section grouped as Look, Sources, Lyrics, Immersive and Playground.
 
-## Lens Remote (Tester mode preview)
+## Lens Remote (replaced by Lens Mobile)
+
+Lens Music on a phone is now part of Lens Mobile's Media tab ([MOBILE.md](MOBILE.md)): sealed, no Tester mode needed, with lyrics, sleep timer and history. Settings › Music › Your phone opens it. The preview below is no longer reachable from Settings; its code stays until a clean-up removes it.
 
 Control the music from a phone on the same home network. **Tester mode only for now** (Settings › Help & Feedback › Tester mode), and off until you turn it on in Settings › Music › Lens Remote. Why a preview: it serves plain HTTP on the LAN and hasn't been tried on real networks yet.
 

@@ -92,8 +92,9 @@ describe("Recommended, Optional, Changes Windows, Its own setup", () => {
     expect(describeFeatures({ gestures: true, ai: true, mobile: true })).toEqual([
       "Camera gestures: its setup opens next",
       "Lens Magic AI: Settings opens there next",
-      "Lens Mobile: set it up in Settings › Lens Mobile",
+      "Lens Mobile: its setup opens next",
     ]);
+    expect(laterSteps({ mobile: true })).toEqual([{ kind: "flow", flow: "mobile" }]);
   });
 
   test("features ride along with the rest of setup's choices", () => {
