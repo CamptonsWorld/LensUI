@@ -30,7 +30,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SMTO_ABORTIFHUNG, SW_HIDE, WM_NCHITTEST, UpdateLayeredWindow, WindowFromPoint, CS_HREDRAW,
     CS_VREDRAW, EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, EVENT_OBJECT_LOCATIONCHANGE,
     EVENT_OBJECT_SHOW, EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND,
-    EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MOVESIZEEND, GA_ROOT, GWL_EXSTYLE,
+    EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MOVESIZEEND, GA_ROOT, GWL_EXSTYLE, GWL_STYLE,
     GW_HWNDPREV, GW_OWNER, HWND_MESSAGE, HWND_TOP, HWND_TOPMOST, IDC_ARROW, IDC_HAND, MSG,
     OBJID_WINDOW, SC_CLOSE, SC_MAXIMIZE, SC_MINIMIZE, SC_RESTORE, SWP_NOACTIVATE,
     SWP_NOSENDCHANGING, SWP_NOZORDER, SWP_SHOWWINDOW, ULW_ALPHA, WINEVENT_OUTOFCONTEXT,
@@ -372,6 +372,10 @@ thread_local! {
     /// Per window: the screen check of the colour Lens set (`caption_known::Check`), and the
     /// window size it was made at (a resize starts it afresh).
     static CHECKS: RefCell<HashMap<isize, (known::Check, i32, i32, u32)>> = RefCell::new(HashMap::new());
+    /// Per window with a sampled (guessed) colour: whether reads under the buttons keep finding a
+    /// title bar Lens can't match (`Seen::Mismatch`), at the window size it was made at. Once it
+    /// gives up, the window keeps its own buttons until it changes size or a setting changes.
+    static SAMPLE_CHECKS: RefCell<HashMap<isize, (known::Check, i32, i32, u32)>> = RefCell::new(HashMap::new());
 }
 
 /// Is the overlay-client x over the green (maximise) dot of `slot`?
@@ -1126,24 +1130,9 @@ unsafe fn enum_targets_cb_guarded(hwnd: HWND, lparam: LPARAM) -> BOOL {
     }
 
     // Fullscreen games, videos and presentations get no overlay (AGENTS.md §3.4), whether or not
-    // the window kept a caption style. A maximised app is not fullscreen (caption_rules).
-    {
-        let hmon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
-        let mut mi = MONITORINFO {
-            cbSize: std::mem::size_of::<MONITORINFO>() as u32,
-            ..Default::default()
-        };
-        if GetMonitorInfoW(hmon, &mut mi).as_bool() {
-            let m = mi.rcMonitor;
-            let fullscreen = caption_rules::is_fullscreen(
-                (rect.left, rect.top, rect.right, rect.bottom),
-                (m.left, m.top, m.right, m.bottom),
-                IsZoomed(hwnd).as_bool(),
-            );
-            if fullscreen {
-                return BOOL(1);
-            }
-        }
+    // the window kept a caption style. A maximised app with its frame is not fullscreen.
+    if full_screen(hwnd, &rect) {
+        return BOOL(1);
     }
 
     let dpi = GetDpiForWindow(hwnd).max(96);
@@ -1153,7 +1142,7 @@ unsafe fn enum_targets_cb_guarded(hwnd: HWND, lparam: LPARAM) -> BOOL {
     // Who draws the title bar decides where the overlay's colour comes from. On a Windows-drawn
     // title bar Lens sets the colour itself and paints exactly that; a title bar the app draws
     // keeps Windows' own buttons unless the person opted in to the guessing overlay.
-    let source = {
+    let (kind, source) = {
         let mut origin = POINT { x: 0, y: 0 };
         let mut cls = [0u16; 128];
         let n = GetClassNameW(hwnd, &mut cls).max(0) as usize;
@@ -1172,9 +1161,16 @@ unsafe fn enum_targets_cb_guarded(hwnd: HWND, lparam: LPARAM) -> BOOL {
             None
         };
         let gave_up = CHECKS.with(|c| matches!(c.borrow().get(&key), Some((chk, w, h, d)) if chk.gave_up && *w == win_w && *h == win_h && *d == dpi));
-        known::source(kind, colour, CUSTOM_OPT_IN.load(Ordering::Relaxed), gave_up)
+        (kind, known::source(kind, colour, CUSTOM_OPT_IN.load(Ordering::Relaxed), gave_up))
     };
     if source == Source::Leave {
+        return BOOL(1);
+    }
+    // A guessed colour that kept failing at this size (the title bar isn't plain under the
+    // buttons, or what is beside them isn't under them): the window keeps its own buttons.
+    if source == Source::Sampled
+        && SAMPLE_CHECKS.with(|c| matches!(c.borrow().get(&key), Some((chk, w, h, d)) if chk.gave_up && *w == win_w && *h == win_h && *d == dpi))
+    {
         return BOOL(1);
     }
     let cached = PROBES.with(|p| p.borrow().get(&key).copied());
@@ -1228,13 +1224,24 @@ unsafe fn enum_targets_cb_guarded(hwnd: HWND, lparam: LPARAM) -> BOOL {
     if let Some((_, ph)) = probed {
         cap_h = ph;
     }
+    // An app that draws its own title bar gets Lens's buttons only where it tells Windows where
+    // its own buttons are (`WM_NCHITTEST` answers min/max/close there, as Chrome, Edge, Firefox
+    // and Electron's built-in buttons do). Steam and other apps that draw and handle their buttons
+    // as ordinary client area give Lens nothing to line up with: an overlay of the standard size
+    // covered Steam's own buttons and the edge of its account menu, so they keep their own.
+    if kind == known::TitleBar::Custom && !measuring && probed.is_none() {
+        return BOOL(1);
+    }
     // A window that isn't maximised: stay 1 px inside the top and outer edge, so the window's own
     // border (drawn there by Windows) shows instead of a line of caption colour.
     let zoomed = IsZoomed(hwnd).as_bool();
     let inset = track::inset_for(zoomed);
     cap_h = (cap_h - inset).max(1);
-    let pad = paint::pad_for(base_w, probed.map(|(pw, _)| pw));
-    let cap_w = base_w + pad;
+    // Never wider than the window's own buttons (it would cover what sits beside them); buttons
+    // too narrow for Lens's three leave the window its own.
+    let Some((cap_w, pad)) = paint::fit_width(base_w, probed.map(|(pw, _)| pw)) else {
+        return BOOL(1);
+    };
     let is_topmost = (ex & WS_EX_TOPMOST.0) != 0;
 
     // Buttons on the left only where the title bar's left end is plain caption (asked once per
@@ -1372,6 +1379,31 @@ unsafe fn clear_all_slots() {
     });
 }
 
+/// Whether `hwnd` (frame `rect`) is full screen on its monitor (`caption_rules::is_fullscreen`):
+/// it covers the monitor and isn't a framed maximised window, or Windows itself says a
+/// full-screen app (Direct3D, presentation) is in front and this window covers its monitor.
+unsafe fn full_screen(hwnd: HWND, rect: &RECT) -> bool {
+    let hmon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+    let mut mi = MONITORINFO {
+        cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+        ..Default::default()
+    };
+    if !GetMonitorInfoW(hmon, &mut mi).as_bool() {
+        return false;
+    }
+    let m = mi.rcMonitor;
+    let (win, mon) = ((rect.left, rect.top, rect.right, rect.bottom), (m.left, m.top, m.right, m.bottom));
+    if !caption_rules::covers_monitor(win, mon) {
+        return false;
+    }
+    let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
+    if caption_rules::is_fullscreen(win, mon, IsZoomed(hwnd).as_bool(), caption_rules::has_frame(style)) {
+        return true;
+    }
+    GetForegroundWindow() == hwnd
+        && windows::Win32::UI::Shell::SHQueryUserNotificationState().is_ok_and(|q| caption_rules::windows_says_fullscreen(q.0))
+}
+
 /// Reads where the window is and how Windows shows it; `Gone` when it isn't on screen.
 /// The app behind `hwnd` has stopped answering (Windows' own test, no message sent), or `hwnd` is
 /// the stand-in Windows draws for such an app (class "Ghost").
@@ -1392,6 +1424,11 @@ unsafe fn look(hwnd: HWND) -> track::Seen {
     if DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, &mut rect as *mut RECT as *mut _, std::mem::size_of::<RECT>() as u32).is_err()
         && GetWindowRect(hwnd, &mut rect).is_err()
     {
+        return track::Seen::Gone;
+    }
+    // Gone full screen (a video's full-screen button, a game): the buttons go at once, on the
+    // same event, never waiting for the next sync.
+    if full_screen(hwnd, &rect) {
         return track::Seen::Gone;
     }
     track::Seen::At(Geo {
@@ -1721,6 +1758,7 @@ unsafe fn sync_all_windows(mode: Resample) {
     if mode == (Resample::All { settle_ms: SETTLE_AFTER_CONFIG_MS }) {
         // A setting or theme changed: windows Lens gave up on get another look.
         CHECKS.with(|c| c.borrow_mut().retain(|_, (chk, _, _, _)| !chk.gave_up));
+        SAMPLE_CHECKS.with(|c| c.borrow_mut().retain(|_, (chk, _, _, _)| !chk.gave_up));
     }
 
     // 1. Destroy overlays for windows that closed, minimized, or became hidden/cloaked
@@ -1736,7 +1774,6 @@ unsafe fn sync_all_windows(mode: Resample) {
                     destroy_cover(slot.cover);
                 }
                 ROWS.with(|r| r.borrow_mut().remove(&key));
-                PROBES.with(|p| p.borrow_mut().remove(&key));
                 LEFT_FREE.with(|p| p.borrow_mut().remove(&key));
                 AGREE.with(|p| p.borrow_mut().remove(&key));
                 WHY.with(|p| p.borrow_mut().remove(&key));
@@ -1746,6 +1783,14 @@ unsafe fn sync_all_windows(mode: Resample) {
             CHECKS.with(|c| {
                 c.borrow_mut().retain(|k, (chk, _, _, _)| active_keys.contains(k) || (chk.gave_up && IsWindow(HWND(*k as *mut _)).as_bool()));
             });
+            SAMPLE_CHECKS.with(|c| {
+                c.borrow_mut().retain(|k, (chk, _, _, _)| active_keys.contains(k) || (chk.gave_up && IsWindow(HWND(*k as *mut _)).as_bool()));
+            });
+            // A window found to report no buttons of its own (Steam) is left out of the targets, so
+            // its answer must outlive its slot: without it Lens would ask the window again on every
+            // other sync. Kept while the window lives; the answer is tied to its size, so a resize
+            // asks again.
+            PROBES.with(|p| p.borrow_mut().retain(|k, (_, _, _, r)| active_keys.contains(k) || (r.is_none() && IsWindow(HWND(*k as *mut _)).as_bool())));
         });
     });
     DRAGGING.with(|d| d.borrow_mut().retain(|k| IsWindow(HWND(*k as *mut _)).as_bool()));
@@ -2029,6 +2074,28 @@ unsafe fn sync_all_windows(mode: Resample) {
             },
         };
         let mut show = show && !target.measuring;
+        // A guessed colour: count reads that found a title bar Lens can't match. A few in a row
+        // over a second and a half (never a burst during an animation) and the window keeps its
+        // own buttons (`SAMPLE_CHECKS`), instead of the dots coming and going in a wrong colour.
+        let mut sample_gave_up = false;
+        if target.source == Source::Sampled {
+            if let Some(u) = under.filter(|u| !u.off && !u.leaked) {
+                let (tw, th) = (target.rect.right - target.rect.left, target.rect.bottom - target.rect.top);
+                let dpi = target.geo.dpi;
+                let seen = if u.rows.is_some() { known::Seen::Match } else { known::Seen::Mismatch };
+                let chk = SAMPLE_CHECKS.with(|c| match c.borrow().get(&key) {
+                    Some((chk, w, h, d)) if *w == tw && *h == th && *d == dpi => *chk,
+                    _ => known::Check::default(),
+                })
+                .record(seen, now);
+                SAMPLE_CHECKS.with(|c| c.borrow_mut().insert(key, (chk, tw, th, dpi)));
+                if chk.gave_up {
+                    sample_gave_up = true;
+                    show = false;
+                    trace(|| format!("give up key={key} (sampled title bar kept failing)"));
+                }
+            }
+        }
         // The app repainted its title bar under shown buttons (a late theme or inactive colour):
         // they step aside at once and come back when two reads agree on the new colour, never
         // repainting straight into a colour the title bar may only be passing through.
@@ -2079,6 +2146,8 @@ unsafe fn sync_all_windows(mode: Resample) {
                 "behind another window"
             } else if moved_meanwhile {
                 "moved while read"
+            } else if sample_gave_up {
+                "title bar can't be matched: the app keeps its own buttons"
             } else if repainted {
                 "title bar repainted"
             } else if !track::readable_after_move(slot.moved_ms, now) {

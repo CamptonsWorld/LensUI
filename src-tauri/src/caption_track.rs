@@ -221,10 +221,15 @@ pub struct Beside {
 /// One row's colour (see `rows_from`). Where the strip beside is almost all one colour, that is
 /// the colour the overlay must match to be seamless, whatever the area under the native buttons
 /// shows (Electron and Firefox give that area a shade of its own).
+///
+/// A plain strip beside never names a colour that isn't under the buttons at all: when it is
+/// neither a near shade of the row's own colour (`BESIDE_SHADE`) nor a fair share of the row, the
+/// strip caught something of the app's (Steam's green account button sits right beside its
+/// buttons), and the row fails, so the overlay stays away instead of painting a wrong colour.
 pub fn row_colour(row: &[u32], beside: Option<Beside>) -> Option<u32> {
     let (mode, share) = row_mode(row)?;
     match beside {
-        Some(b) if b.share >= BESIDE_PLAIN => Some(b.colour),
+        Some(b) if b.share >= BESIDE_PLAIN => (delta(b.colour, mode) <= BESIDE_SHADE || share_of(row, b.colour) >= BESIDE_SHARE).then_some(b.colour),
         Some(b) if delta(b.colour, mode) <= BESIDE_CLOSE && share >= BESIDE_SHARE => Some(b.colour),
         _ if share >= PLAIN_SHARE => Some(mode),
         _ => None,
@@ -233,6 +238,19 @@ pub fn row_colour(row: &[u32], beside: Option<Beside>) -> Option<u32> {
 
 /// A strip beside the buttons this plain names the row's colour on its own.
 pub const BESIDE_PLAIN: f32 = 0.85;
+
+/// How far (largest channel difference) a plain strip beside may be from the row's own colour
+/// under the buttons and still name it: Electron and Firefox give their button area a shade of
+/// its own (up to about 23 apart). Further apart, the strip beside is something else.
+pub const BESIDE_SHADE: u32 = 32;
+
+/// Share of `row` within `PLAIN_TOLERANCE` of `colour`.
+pub fn share_of(row: &[u32], colour: u32) -> f32 {
+    if row.is_empty() {
+        return 0.0;
+    }
+    row.iter().filter(|&&c| delta(c, colour) <= PLAIN_TOLERANCE).count() as f32 / row.len() as f32
+}
 
 /// With the strip beside agreeing, the row's colour must still cover at least this share of it.
 pub const BESIDE_SHARE: f32 = 0.3;
@@ -371,6 +389,21 @@ mod tests {
         assert_eq!(row_colour(&[0x252428; 20], Some(Beside { colour: 0x100D18, share: 1.0 })), Some(0x100D18));
         // A plain row needs nothing beside.
         assert_eq!(row_colour(&[0x303030; 20], None), Some(0x303030));
+    }
+
+    #[test]
+    fn a_plain_strip_beside_that_is_not_under_the_buttons_fails_the_row() {
+        // Steam on CAMPTOP (2026-12-09): its green account button (#3A4E1A) sits right beside its
+        // own buttons on a #181D25 bar. Painting the green made a green bar round the dots.
+        let steam = [0x181D25u32; 40];
+        assert_eq!(row_colour(&steam, Some(Beside { colour: 0x3A4E1A, share: 1.0 })), None);
+        // A plain bar under the buttons with nothing plain beside still names itself.
+        assert_eq!(row_colour(&steam, None), Some(0x181D25));
+        // The colour beside that is a fair share of the row under the buttons still wins.
+        let mut mixed = vec![0x3A4E1Au32; 20];
+        mixed.extend([0x181D25u32; 20]);
+        assert_eq!(row_colour(&mixed, Some(Beside { colour: 0x3A4E1A, share: 1.0 })), Some(0x3A4E1A));
+        assert_eq!(share_of(&mixed, 0x3A4E1A), 0.5);
     }
 
     #[test]
