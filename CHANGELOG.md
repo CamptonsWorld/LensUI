@@ -29,6 +29,11 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - Leftover folders after an uninstall are never a shared Windows folder.
 - Lens's website stops its Magic Mouse demo while it's off screen, and an older saved look can no longer stop the page header.
 
+### Removed
+- **Lens Arcade is hidden for now.** Settings › Lens Mobile, Lens Apps' Games, the setup, the
+  Guide, Lens Magic and the phone's Play tab no longer show it. Its games are kept and come back
+  with it.
+
 ## [0.7.1] - 2026-12-10
 
 ### Added

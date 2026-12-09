@@ -16,6 +16,9 @@ export default defineConfig(({ command }) => ({
     __LENS_PETS__: JSON.stringify(process.env.LENS_PETS === "1"),
     // Lens Forum and chat between people are hidden until the Lens server is live (src/features.ts).
     __LENS_COMMUNITY__: JSON.stringify(process.env.LENS_COMMUNITY === "1"),
+    // Lens Arcade is hidden for now (src/features.ts). LENS_ARCADE=1 shows it; src-tauri reads the
+    // same variable.
+    __LENS_ARCADE__: JSON.stringify(process.env.LENS_ARCADE === "1"),
   },
   server: {
     port: 1420,

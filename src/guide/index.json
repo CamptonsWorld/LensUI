@@ -14712,7 +14712,7 @@
    "id": "doc.mobile.3",
    "kind": "doc",
    "title": "Lens Mobile: Lens Arcade",
-   "text": "Three small games on the PC screen, played with a phone's Play tab, your hand in front of the camera (when camera gestures are on), or the keyboard (arrows / WASD, Space = A). Open it from Settings › Lens Mobile › Lens Arcade or from the phone's Play tab. - Star Catcher : catch the stars, dodge the rocks. Up to four ships, one per player. - Paddle Duel : first to seven. A fair computer plays the other side when you're alone. - Lens Says : repeat the growing sequence of moves. With a phone it asks for stick moves and A; with your hand it asks for swipes and pinches. The rules are in src/arcade/games.ts (seeded and unit-tested in src/ tests /arcade.test.ts ); src/arcade/ArcadeSurface.tsx draws them.",
+   "text": "Hidden for now (2026-12-09). Builds without LENS ARCADE=1 leave out every way in, the phone's Play tab included. How to test it and bring it back: plans/lens-mobile-control.md §7. Three small games on the PC screen, played with a phone's Play tab, your hand in front of the camera (when camera gestures are on), or the keyboard (arrows / WASD, Space = A). Open it from Settings › Lens Mobile › Lens Arcade or from the phone's Play tab. - Star Catcher : catch the stars, dodge the rocks. Up to four ships, one per player. - Paddle Duel : first to seven. A fair computer plays the other side when you're alone. - Lens Says : repeat the growing sequence of moves. With a phone it asks for stick moves and A; with your hand it asks for swipes and pinches. The rules are in src/arcade/games.ts (seeded and unit-tested in src/ tests /arcade.test.ts ); src/arcade/ArcadeSurface.tsx draws them.",
    "path": [
     "Docs",
     "Lens Mobile",
