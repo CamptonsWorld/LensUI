@@ -30,7 +30,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SMTO_ABORTIFHUNG, SW_HIDE, WM_NCHITTEST, UpdateLayeredWindow, WindowFromPoint, CS_HREDRAW,
     CS_VREDRAW, EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, EVENT_OBJECT_LOCATIONCHANGE,
     EVENT_OBJECT_SHOW, EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND,
-    EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MOVESIZEEND, GA_ROOT, GWL_EXSTYLE,
+    EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MOVESIZEEND, GA_ROOT, GWL_EXSTYLE, GWL_STYLE,
     GW_HWNDPREV, GW_OWNER, HWND_MESSAGE, HWND_TOP, HWND_TOPMOST, IDC_ARROW, IDC_HAND, MSG,
     OBJID_WINDOW, SC_CLOSE, SC_MAXIMIZE, SC_MINIMIZE, SC_RESTORE, SWP_NOACTIVATE,
     SWP_NOSENDCHANGING, SWP_NOZORDER, SWP_SHOWWINDOW, ULW_ALPHA, WINEVENT_OUTOFCONTEXT,
@@ -1130,24 +1130,9 @@ unsafe fn enum_targets_cb_guarded(hwnd: HWND, lparam: LPARAM) -> BOOL {
     }
 
     // Fullscreen games, videos and presentations get no overlay (AGENTS.md §3.4), whether or not
-    // the window kept a caption style. A maximised app is not fullscreen (caption_rules).
-    {
-        let hmon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
-        let mut mi = MONITORINFO {
-            cbSize: std::mem::size_of::<MONITORINFO>() as u32,
-            ..Default::default()
-        };
-        if GetMonitorInfoW(hmon, &mut mi).as_bool() {
-            let m = mi.rcMonitor;
-            let fullscreen = caption_rules::is_fullscreen(
-                (rect.left, rect.top, rect.right, rect.bottom),
-                (m.left, m.top, m.right, m.bottom),
-                IsZoomed(hwnd).as_bool(),
-            );
-            if fullscreen {
-                return BOOL(1);
-            }
-        }
+    // the window kept a caption style. A maximised app with its frame is not fullscreen.
+    if full_screen(hwnd, &rect) {
+        return BOOL(1);
     }
 
     let dpi = GetDpiForWindow(hwnd).max(96);
@@ -1394,6 +1379,31 @@ unsafe fn clear_all_slots() {
     });
 }
 
+/// Whether `hwnd` (frame `rect`) is full screen on its monitor (`caption_rules::is_fullscreen`):
+/// it covers the monitor and isn't a framed maximised window, or Windows itself says a
+/// full-screen app (Direct3D, presentation) is in front and this window covers its monitor.
+unsafe fn full_screen(hwnd: HWND, rect: &RECT) -> bool {
+    let hmon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+    let mut mi = MONITORINFO {
+        cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+        ..Default::default()
+    };
+    if !GetMonitorInfoW(hmon, &mut mi).as_bool() {
+        return false;
+    }
+    let m = mi.rcMonitor;
+    let (win, mon) = ((rect.left, rect.top, rect.right, rect.bottom), (m.left, m.top, m.right, m.bottom));
+    if !caption_rules::covers_monitor(win, mon) {
+        return false;
+    }
+    let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
+    if caption_rules::is_fullscreen(win, mon, IsZoomed(hwnd).as_bool(), caption_rules::has_frame(style)) {
+        return true;
+    }
+    GetForegroundWindow() == hwnd
+        && windows::Win32::UI::Shell::SHQueryUserNotificationState().is_ok_and(|q| caption_rules::windows_says_fullscreen(q.0))
+}
+
 /// Reads where the window is and how Windows shows it; `Gone` when it isn't on screen.
 /// The app behind `hwnd` has stopped answering (Windows' own test, no message sent), or `hwnd` is
 /// the stand-in Windows draws for such an app (class "Ghost").
@@ -1414,6 +1424,11 @@ unsafe fn look(hwnd: HWND) -> track::Seen {
     if DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, &mut rect as *mut RECT as *mut _, std::mem::size_of::<RECT>() as u32).is_err()
         && GetWindowRect(hwnd, &mut rect).is_err()
     {
+        return track::Seen::Gone;
+    }
+    // Gone full screen (a video's full-screen button, a game): the buttons go at once, on the
+    // same event, never waiting for the next sync.
+    if full_screen(hwnd, &rect) {
         return track::Seen::Gone;
     }
     track::Seen::At(Geo {

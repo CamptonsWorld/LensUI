@@ -188,9 +188,14 @@ reason first:
    Apps and window buttons). "Notepad.exe", "notepad" and a full path all mean the same app; whole
    names only, so excluding Notepad does not exclude Notepad++.
 3. **Left alone by a rule** — a per-app rule with `exclude`.
-4. **Fullscreen** — the window covers its whole monitor and is not maximised
-   (`caption_rules::is_fullscreen`), whether or not it kept a caption style. A maximised app is
-   never treated as fullscreen: with the taskbar hidden it covers the monitor too.
+4. **Fullscreen** — the window covers its whole monitor and is not a maximised window that keeps
+   its frame (`caption_rules::is_fullscreen`, `has_frame`: `WS_CAPTION` or `WS_THICKFRAME`). A
+   framed maximised app is not fullscreen (with the taskbar hidden it covers the monitor too); a
+   maximised one with no frame is (a video or game that went full screen that way). Windows' own
+   word counts as well: the foreground window covering its monitor while
+   `SHQueryUserNotificationState` says Direct3D full screen or presentation mode. Checked on every
+   sync and on every move event (`look`), so buttons go the moment a video goes full screen, on
+   any monitor. Test: `caption_rules::tests::a_full_screen_video_never_gets_buttons`.
 
 | Setting | What the engine does | Where it is drawn |
 |---|---|---|

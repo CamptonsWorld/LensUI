@@ -28,6 +28,8 @@ up and migrates `%APPDATA%\LensUI` where it can.
   menu or account button beside them, and they no longer take a colour from something beside them
   (Steam's green account button). Where the colour keeps failing to match, the window keeps its
   own buttons until it changes size.
+- **No window buttons over full-screen videos.** Lens's window buttons go the moment a window goes
+  full screen, on any monitor, including apps that go full screen by maximising without a frame.
 
 ## [0.7.0] - 2026-12-09
 
