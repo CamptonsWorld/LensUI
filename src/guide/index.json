@@ -3281,7 +3281,7 @@
    "id": "card.ai.selectionbarcard",
    "kind": "card",
    "title": "Selection bar",
-   "text": "After you select text anywhere, a small bar offers Cut, Copy and Paste (when they'd work), Magic Search and your actions. It never takes the keyboard from the app. Selection bar · Button labels · Cut button · Copy button · Paste button · Magic Search button · Your actions · Actions before More. Selection bar",
+   "text": "After you select text anywhere, a small bar offers Copy, Search and your actions, with Paste and Cut where they'd work. It never takes the keyboard from the app. Selection bar · Colours · Buttons show · Size · Copy button · Search button · Your actions · Paste button. Selection bar",
    "path": [
     "Settings",
     "Lens Magic",
@@ -3297,41 +3297,61 @@
    "source": "src/magic/selection/SelectionBarCard.tsx"
   },
   {
-   "id": "setting.ai.selectionbarcard.button-labels",
+   "id": "setting.ai.selectionbarcard.colours",
    "kind": "setting",
-   "title": "Button labels",
-   "text": "Icons only, a label when you point at a button, or always.",
+   "title": "Colours",
+   "text": "",
    "path": [
     "Settings",
     "Lens Magic",
     "Selection bar",
-    "Button labels"
+    "Colours"
    ],
    "target": {
     "surface": "settings",
     "tab": "ai",
     "card": "SelectionBarCard",
-    "label": "Button labels",
+    "label": "Colours",
     "section": "selectionbar"
    },
    "source": "src/magic/selection/SelectionBarCard.tsx"
   },
   {
-   "id": "setting.ai.selectionbarcard.cut-button",
+   "id": "setting.ai.selectionbarcard.buttons-show",
    "kind": "setting",
-   "title": "Cut button",
-   "text": "Only where the text can be edited.",
+   "title": "Buttons show",
+   "text": "",
    "path": [
     "Settings",
     "Lens Magic",
     "Selection bar",
-    "Cut button"
+    "Buttons show"
    ],
    "target": {
     "surface": "settings",
     "tab": "ai",
     "card": "SelectionBarCard",
-    "label": "Cut button",
+    "label": "Buttons show",
+    "section": "selectionbar"
+   },
+   "source": "src/magic/selection/SelectionBarCard.tsx"
+  },
+  {
+   "id": "setting.ai.selectionbarcard.size",
+   "kind": "setting",
+   "title": "Size",
+   "text": "",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Selection bar",
+    "Size"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "SelectionBarCard",
+    "label": "Size",
     "section": "selectionbar"
    },
    "source": "src/magic/selection/SelectionBarCard.tsx"
@@ -3357,41 +3377,21 @@
    "source": "src/magic/selection/SelectionBarCard.tsx"
   },
   {
-   "id": "setting.ai.selectionbarcard.paste-button",
+   "id": "setting.ai.selectionbarcard.search-button",
    "kind": "setting",
-   "title": "Paste button",
-   "text": "Only in editable text, when there's text to paste. Pointing at it shows the first line, unless a password manager marked it private.",
+   "title": "Search button",
+   "text": "Magic Search: a quick, cited answer with web results and matches from your own Lens, in a pop-out by the selection.",
    "path": [
     "Settings",
     "Lens Magic",
     "Selection bar",
-    "Paste button"
+    "Search button"
    ],
    "target": {
     "surface": "settings",
     "tab": "ai",
     "card": "SelectionBarCard",
-    "label": "Paste button",
-    "section": "selectionbar"
-   },
-   "source": "src/magic/selection/SelectionBarCard.tsx"
-  },
-  {
-   "id": "setting.ai.selectionbarcard.magic-search-button",
-   "kind": "setting",
-   "title": "Magic Search button",
-   "text": "A quick, cited answer with web results and matches from your own Lens, in a pop-out by the selection.",
-   "path": [
-    "Settings",
-    "Lens Magic",
-    "Selection bar",
-    "Magic Search button"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "ai",
-    "card": "SelectionBarCard",
-    "label": "Magic Search button",
+    "label": "Search button",
     "section": "selectionbar"
    },
    "source": "src/magic/selection/SelectionBarCard.tsx"
@@ -3412,6 +3412,66 @@
     "tab": "ai",
     "card": "SelectionBarCard",
     "label": "Your actions",
+    "section": "selectionbar"
+   },
+   "source": "src/magic/selection/SelectionBarCard.tsx"
+  },
+  {
+   "id": "setting.ai.selectionbarcard.paste-button",
+   "kind": "setting",
+   "title": "Paste button",
+   "text": "Only in editable text, when there's text to paste. With icons only, pointing at it shows the first line, unless a password manager marked it private.",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Selection bar",
+    "Paste button"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "SelectionBarCard",
+    "label": "Paste button",
+    "section": "selectionbar"
+   },
+   "source": "src/magic/selection/SelectionBarCard.tsx"
+  },
+  {
+   "id": "setting.ai.selectionbarcard.cut-button",
+   "kind": "setting",
+   "title": "Cut button",
+   "text": "Only where the text can be edited.",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Selection bar",
+    "Cut button"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "SelectionBarCard",
+    "label": "Cut button",
+    "section": "selectionbar"
+   },
+   "source": "src/magic/selection/SelectionBarCard.tsx"
+  },
+  {
+   "id": "setting.ai.selectionbarcard.name-a-button-when-i-point-at-it",
+   "kind": "setting",
+   "title": "Name a button when I point at it",
+   "text": "For a bar that shows icons only.",
+   "path": [
+    "Settings",
+    "Lens Magic",
+    "Selection bar",
+    "Name a button when I point at it"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "ai",
+    "card": "SelectionBarCard",
+    "label": "Name a button when I point at it",
     "section": "selectionbar"
    },
    "source": "src/magic/selection/SelectionBarCard.tsx"

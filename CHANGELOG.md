@@ -7,6 +7,22 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 ## [Unreleased]
 
+### Changed
+- **Selection bar: a simpler bar that stands out.** The bar that appears after you select text
+  now has words on its buttons: Copy, Search, Ask Lens, Translate, Explain and More. Paste joins
+  where there is something to paste into. Every AI button is answered by Lens, with the AI you set
+  up in Lens. The bar is light over a dark page and dark over a light one. Settings › Lens Magic ›
+  Selection bar shows the bar as you change it: colours, what the buttons show, size, which
+  buttons and their order. Cut and Add to Shelf moved off the bar; Cut is a switch under More
+  options and Save to Shelf is under ⋯, where it replaces Micro-save (both saved to the Shelf).
+  "Load into context" reads Send to the AI there. If you had changed the bar's look, yours is kept.
+  Not yet checked on a real PC.
+
+### Fixed
+- **Selection bar on web pages.** The bar never appeared after selecting text on a web page (Lens
+  Browser, Chrome, Edge and apps built like them). Lens asked the wrong part of the page for the
+  selection. Not yet checked on a real PC.
+
 ## [0.7.0] - 2026-12-09
 
 The first Lens for testers who didn't build it. There was no 0.6.0 release, so 0.7.0 carries
