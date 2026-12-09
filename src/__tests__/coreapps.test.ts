@@ -11,7 +11,7 @@ mock.module("@tauri-apps/api/core", () => ({
 mock.module("@tauri-apps/api/event", () => ({ listen: async () => () => {}, emit: async () => {} }));
 
 import { LENS_APP_GLYPHS } from "../icons/lensApps";
-import { CORE_APPS, coreAppMatches, coreAppSearchItems, coreAppTemplates, iconUrl, isCoreAppStub, pinEntry, SLASH } from "../coreapps/registry";
+import { ALL_CORE_APPS, CORE_APPS, coreAppMatches, coreAppSearchItems, coreAppTemplates, iconUrl, isCoreAppStub, pinEntry, SLASH } from "../coreapps/registry";
 import { friendlyError, loadReducer, type Load } from "../coreapps/models/load";
 import { cpuShare, push, slowHints, sortApps } from "../coreapps/models/monitor";
 import { sortPrograms, sortStartup, startupImpact, unusedFor } from "../coreapps/models/startup";
@@ -28,12 +28,14 @@ import type { AppGroup, ClipView, CoreMonitorSample, InstalledProgram, NetAppRow
 describe("registry", () => {
   test("mirrors the Rust registry (ids, titles, glyphs)", () => {
     const rs = readFileSync(join(import.meta.dir, "../../src-tauri/src/coreapps/mod.rs"), "utf8");
-    for (const a of CORE_APPS) {
+    for (const a of ALL_CORE_APPS) {
       expect(rs).toContain(`id: "${a.id}"`);
       expect(rs).toContain(`title: "${a.title}"`);
       expect(rs).toContain(`glyph: "${LENS_APP_GLYPHS[a.id]}"`);
     }
-    expect((rs.match(/CoreApp \{\s+id:/g) ?? []).length).toBe(CORE_APPS.length);
+    expect((rs.match(/CoreApp \{\s+id:/g) ?? []).length).toBe(ALL_CORE_APPS.length);
+    // Lens Forum is built in but not listed until the Lens server is live (src/features.ts).
+    expect(CORE_APPS.some((a) => a.id === "forum")).toBe(false);
   });
   test("icons, pins and launcher entries", () => {
     for (const a of CORE_APPS) {

@@ -148,7 +148,9 @@
   --lb-well-edge: rgb(var(--lens-ink) / 0.08);
   --lb-well-shade: inset 0 1px 3px rgb(0 0 0 / calc(0.42 * var(--lens-shade-k, 1))), inset 0 0 0 1.5px var(--lb-well-edge);
 }
-:root[data-scheme="light"] .lb-root { --lb-well: rgb(0 0 0 / 0.06); --lb-well-edge: rgb(0 0 0 / 0.1); --lb-well-shade: inset 0 1px 2px rgb(0 0 0 / 0.08), inset 0 0 0 1.5px var(--lb-well-edge); }
+/* Light wells follow the browser's own light or dark (data-lb-scheme, palette.ts), then Lens's. */
+:root[data-scheme="light"] .lb-root:not([data-lb-scheme="dark"]),
+.lb-root[data-lb-scheme="light"] { --lb-well: rgb(0 0 0 / 0.06); --lb-well-edge: rgb(0 0 0 / 0.1); --lb-well-shade: inset 0 1px 2px rgb(0 0 0 / 0.08), inset 0 0 0 1.5px var(--lb-well-edge); }
 .lb-root .lb-addr,
 .lb-root .lb-side.is-home .lb-hsearch {
   border: 0;
@@ -169,3 +171,17 @@
 /* The top-left mark: a bigger orb, then the space's name as a quiet dropdown. */
 .lb-root .lb-side.is-home .lb-hspace { gap: 10px; padding: 4px 8px 4px 4px; font-size: 14px; }
 .lb-root .lb-side.is-home .lb-hspace .lb-space-name { font-weight: 600; letter-spacing: -0.005em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* An accent of the browser's own (Appearance › Accent, or a theme's) shows where you look: the tab
+   you're on and the page loading (2026-12-08, ORION: "it doesn't change the right colours"; the
+   accent used to show on switches inside Settings and nowhere in the frame). Following Lens's
+   accent keeps the plain matte rows above. Curved and joined tabs keep their page-coloured tab,
+   which is their shape. */
+.lb-root.lb-own-accent .lb-side .lb-tab.is-active,
+.lb-root.lb-own-accent .lb-side .lb-hchat.is-active,
+.lb-root.lb-own-accent .lb-strip-dynamic .lb-stab.is-active,
+.lb-root.lb-own-accent .lb-htab.is-active {
+  background: color-mix(in srgb, var(--lens-accent-ui) 18%, var(--lb-key));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--lens-accent-ui) 44%, var(--lb-key-edge)), var(--lb-key-lift);
+}
+.lb-root.lb-own-accent .lb-loadbar { background: var(--lens-accent-ui); }

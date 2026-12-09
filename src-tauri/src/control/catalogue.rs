@@ -231,7 +231,7 @@ pub const FIELDS: &[(&str, &str, &str, &str)] = &[
     ("windowControls.frameStyle", "Window frame", "The frame style drawn around app windows.", r#"{"enum":["accent-glow","obsidian-hairline","neon","none"]}"#),
     ("iconStyle.theme", "Icon style", "How app icons are styled.", r#"{"enum":["obsidian-squircle","frosted-glass","monochrome","accent-duotone","native"]}"#),
     ("iconStyle.shape", "Icon shape", "The shape of icon backplates.", r#"{"enum":["squircle","rounded","circle","borderless"]}"#),
-    ("folderStyle.theme", "Folder colour", "Colour theme for folder icons.", r#"{"enum":["accent","obsidian","cobalt","emerald","amber","rose","minimal","neon"]}"#),
+    ("folderStyle.theme", "Folder colour", "Colour theme for folder icons.", r#"{"enum":["accent","obsidian","cobalt","emerald","amber","rose","violet","frost","ember","minimal","neon"]}"#),
     ("folderStyle.globalExplorerOverride", "Style all Explorer folders", "Applies the folder theme to every folder in File Explorer (reversible, asks first).", "{}"),
     ("func.hideNativeTaskbar", "Hide Windows taskbar", "Hides the Windows taskbar while Lens runs (restored when Lens quits).", "{}"),
     ("func.runOnStartup", "Start with Windows", "Starts Lens when you sign in.", "{}"),

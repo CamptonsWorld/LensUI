@@ -14,7 +14,7 @@ import { SettingsNav } from "./settings/SettingsNav";
 import type { PaneId } from "./settings/panes";
 import { captureFlip, type FlipCapture } from "../ui/motion";
 import { DEFAULT_SIDEBAR, media as mediaCmd, SLEEP_SAVING_MB, type BrowserView, type SidebarPrefs, type Tab } from "./api";
-import { avatar, hostOf, sidebarModel, tabLabel } from "./model";
+import { avatar, hostOf, openTabFor, sidebarModel, tabLabel } from "./model";
 import { chatTime } from "./chats";
 import { duplicateTabs, tabSections, type TabActionKind, type TabProposal } from "./tabAi";
 import { oops } from "./oops";
@@ -434,7 +434,11 @@ export function Sidebar(props: Props) {
   }, [layoutKey]);
 
   const space = s.spaces.find((x) => x.id === s.activeSpace);
-  const openUrls = new Set(m.pinned.map((t) => t.url));
+  // A pinned tab already drawn as its own tile in the pane (icons only, or with the tab row off)
+  // drops its bookmark tile so it isn't there twice. With the tab row on, pinned tabs sit in that
+  // row, so the bookmark tile stays and lights up while its page is open (2026-12-09, Campton:
+  // "pinned tabs fail to show when open", YouTube vanished from the tiles once opened).
+  const openUrls = new Set(stack || !props.pinsInRow ? m.pinned.map((t) => t.url) : []);
   const pins = s.bookmarks.filter((b) => !openUrls.has(b.url)).slice(0, Math.max(0, stack ? 6 - m.pinned.length : 8));
   const dropLoose = (e: React.DragEvent) => {
     const id = e.dataTransfer.getData("text/lens-tab");
@@ -646,9 +650,12 @@ export function Sidebar(props: Props) {
           )}
           {props.showTiles !== false && pins.length ? (
             <div className="lb-htiles" aria-label="Pinned sites">
-              {pins.map((b) => (
-                <Tile key={b.id} url={b.url} title={b.title} label={tileLabel(b.title || hostOf(b.url))} onClick={(e) => p.onOpenUrl(b.url, e.ctrlKey || e.metaKey)} onAux={() => p.onOpenUrl(b.url, true)} />
-              ))}
+              {pins.map((b) => {
+                // Open and loaded: a dot under it; on screen: lit. A pinned tab that's asleep reads as kept, not open.
+                const open = openTabFor(s, b.url);
+                const loaded = !!open && s.tabs.find((t) => t.id === open)?.life !== "sleeping";
+                return <Tile key={b.id} url={b.url} title={b.title} label={tileLabel(b.title || hostOf(b.url))} active={!!open && open === s.activeTab} live={loaded} onClick={(e) => p.onOpenUrl(b.url, e.ctrlKey || e.metaKey)} onAux={() => p.onOpenUrl(b.url, true)} />;
+              })}
             </div>
           ) : null}
 
@@ -863,7 +870,7 @@ export function SiteIcon({ url, title, size = 22 }: { url: string; title?: strin
  * that isn't loaded shows just its icon, so it reads as kept, not open (2026-12-06, Campton). It
  * carries its tab id, so a right-click gives the tab's menu (Unpin and the rest).
  */
-function Tile({ url, title, label, active, asleep, tabId, onClick, onAux }: { url: string; title: string; label: string; active?: boolean; asleep?: boolean; tabId?: string; onClick(e: React.MouseEvent): void; onAux(): void }) {
+function Tile({ url, title, label, active, asleep, live, tabId, onClick, onAux }: { url: string; title: string; label: string; active?: boolean; asleep?: boolean; live?: boolean; tabId?: string; onClick(e: React.MouseEvent): void; onAux(): void }) {
   const tint = useTint(url);
   // Hovered, an icon-only pin grows to a full tile and nudges its neighbours along (2026-12-06,
   // Campton); a click opens it. The width changes in one frame and FLIP glides everything there.
@@ -887,9 +894,9 @@ function Tile({ url, title, label, active, asleep, tabId, onClick, onAux }: { ur
       onPointerLeave={() => grow(false)}
       onFocus={() => grow(true)}
       onBlur={() => grow(false)}
-      className={`lb-htile${active ? " is-active" : ""}${asleep ? " is-asleep" : ""}${asleep && wide ? " is-open" : ""}`}
+      className={`lb-htile${active ? " is-active" : ""}${live && !active ? " is-live" : ""}${asleep ? " is-asleep" : ""}${asleep && wide ? " is-open" : ""}`}
       data-tab-id={tabId}
-      aria-label={asleep ? `${label} (pinned, not loaded)` : label}
+      aria-label={asleep ? `${label} (pinned, not loaded)` : live && !active ? `${label} (open)` : label}
       aria-current={active ? "page" : undefined}
       data-tile={url}
       style={tint ? ({ "--lb-tint": tint } as React.CSSProperties) : undefined}

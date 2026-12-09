@@ -10,6 +10,10 @@ pub enum Source {
     GitHub,
     YouTube,
     X,
+    /// Only ever read from the person's own tab (`feeds::reader`); no API route.
+    Instagram,
+    Facebook,
+    Threads,
 }
 
 impl Source {
@@ -22,6 +26,9 @@ impl Source {
             Source::GitHub => "github",
             Source::YouTube => "youtube",
             Source::X => "x",
+            Source::Instagram => "instagram",
+            Source::Facebook => "facebook",
+            Source::Threads => "threads",
         }
     }
     pub fn parse(s: &str) -> Option<Source> {
@@ -33,6 +40,9 @@ impl Source {
             "github" => Source::GitHub,
             "youtube" => Source::YouTube,
             "x" => Source::X,
+            "instagram" => Source::Instagram,
+            "facebook" => Source::Facebook,
+            "threads" => Source::Threads,
             _ => return None,
         })
     }
@@ -40,7 +50,7 @@ impl Source {
     #[allow(dead_code)] // Used by connectors that don't set a kind themselves.
     pub fn default_kind(self) -> Kind {
         match self {
-            Source::Bluesky | Source::Mastodon | Source::X => Kind::People,
+            Source::Bluesky | Source::Mastodon | Source::X | Source::Instagram | Source::Facebook | Source::Threads => Kind::People,
             Source::Rss | Source::Reddit => Kind::News,
             Source::YouTube => Kind::Video,
             Source::GitHub => Kind::Dev,

@@ -997,8 +997,28 @@ fn fit_setup_to_screen(app: &AppHandle, label: &str) {
         .or_else(|| app.primary_monitor().ok().flatten());
     let Some(mon) = mon else { return };
     let work = mon.work_area();
-    let _ = win.set_position(PhysicalPosition::new(work.position.x, work.position.y));
     let _ = win.set_size(PhysicalSize::new(work.size.width, work.size.height));
+    // The page, not the window, fills the work area. A resizable Lens window keeps Windows'
+    // invisible 8 px resize border round its page (app/frame_guard.rs), so the window itself goes
+    // that far past the edges; placed at the corner, the page started 8 px in and a strip of
+    // wallpaper showed down the left (Campton, 2026-12-09).
+    let (dx, dy) = page_offset(&win);
+    let _ = win.set_position(PhysicalPosition::new(work.position.x - dx, work.position.y - dy));
+}
+
+/// How far the page's top-left sits inside the window's (the left and top border), in physical px.
+fn page_offset(win: &tauri::WebviewWindow) -> (i32, i32) {
+    match (win.fast_outer_position(), win.fast_inner_position()) {
+        (Ok(outer), Ok(inner)) => border_offset((outer.x, outer.y), (inner.x, inner.y)),
+        _ => (0, 0),
+    }
+}
+
+/// The left and top border from the window's and the page's top-left corners. Never negative,
+/// and never more than a resize border could be, so an odd reading can't throw the window off.
+pub(crate) fn border_offset(outer: (i32, i32), inner: (i32, i32)) -> (i32, i32) {
+    let clamp = |v: i32| v.clamp(0, 32);
+    (clamp(inner.0 - outer.0), clamp(inner.1 - outer.1))
 }
 
 #[tauri::command]
@@ -1093,5 +1113,20 @@ mod toggle_tests {
         note_hidden("unit-test-flyout");
         assert!(hidden_just_now("unit-test-flyout"));
         assert!(!hidden_just_now("unit-test-other"));
+    }
+}
+
+#[cfg(test)]
+mod setup_fit_tests {
+    use super::border_offset;
+
+    #[test]
+    fn the_page_lands_on_the_work_area_corner() {
+        // CAMPTOP, 2026-12-09: window (0,0), page at (8,1): the window goes 8 px left, 1 px up.
+        assert_eq!(border_offset((0, 0), (8, 1)), (8, 1));
+        assert_eq!(border_offset((-2560, -517), (-2546, -515)), (14, 2), "175 % display");
+        assert_eq!(border_offset((10, 10), (10, 10)), (0, 0), "no border");
+        assert_eq!(border_offset((10, 10), (5, 5)), (0, 0), "never negative");
+        assert_eq!(border_offset((0, 0), (500, 500)), (32, 32), "an odd reading stays small");
     }
 }

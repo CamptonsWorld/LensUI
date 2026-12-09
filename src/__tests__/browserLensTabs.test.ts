@@ -83,8 +83,13 @@ describe("brain", () => {
     expect(brainOf(st("ollama", [prov({})]), "groq", { groq: true })).toMatchObject({ ready: false, why: "local-only", engine: "groq" });
     expect(brainOf(st("ollama", [prov({})]), "local", {})).toMatchObject({ ready: true, local: true });
   });
-  test("Claude Code is ready under Local only: Lens only opens it with the question typed", () => {
-    expect(brainOf(st("ollama", [prov({})]), "claude-code", {})).toEqual({ ready: true, name: "Claude Code", local: false, handoff: true });
+  test("Claude on your plan answers in the chat once Claude Code is set up", () => {
+    const ok = { installed: true, npmOnly: false, signedIn: true, otherSignIn: false };
+    // Not checked yet doesn't block: a failed ask says what's missing.
+    expect(brainOf(st("ollama", [prov({})]), "claude-code", {})).toMatchObject({ ready: false, why: "local-only", engine: "claude-code" });
+    expect(brainOf(st("ollama", [prov({})], "ask_each_time"), "claude-code", {}, ok)).toEqual({ ready: true, name: "Claude", local: false });
+    expect(brainOf(st("ollama", [prov({})], "ask_each_time"), "claude-code", {}, { ...ok, signedIn: false })).toMatchObject({ ready: false, why: "plan-setup", engine: "claude-code" });
+    expect(brainOf(st("ollama", [prov({})], "ask_each_time"), "claude-code", {}, { ...ok, installed: false })).toMatchObject({ ready: false, why: "plan-setup" });
     expect(brainOf(st("off", [prov({})]), "claude-code", {})).toMatchObject({ ready: false, why: "magic-off" });
   });
 });

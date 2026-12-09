@@ -25,7 +25,7 @@ export const TAG_LABEL: Record<ChoiceTag, string> = {
   "own-setup": "Its own setup",
 };
 
-export type FeatureId = "music" | "command" | "magicMouse" | "selectionBar" | "hotCorners" | "magicStart" | "gestures" | "voice" | "ai" | "mobile" | "windowStyling";
+export type FeatureId = "music" | "command" | "magicMouse" | "selectionBar" | "hotCorners" | "magicStart" | "gestures" | "voice" | "social" | "ai" | "mobile" | "windowStyling";
 
 export interface SetupFeature {
   id: FeatureId;
@@ -107,7 +107,7 @@ export const FEATURES: readonly SetupFeature[] = [
     label: "Camera gestures",
     desc: "Pause, skip and change the volume with a wave of your hand. Pick your camera and try each move first.",
     tag: "own-setup",
-    where: "Settings › Lens Mobile › Camera gestures",
+    where: "Settings › Hands-free › Camera gestures",
     since: "0.7.0",
     later: { kind: "flow", flow: "gestures" },
   },
@@ -117,9 +117,19 @@ export const FEATURES: readonly SetupFeature[] = [
     label: "Voice",
     desc: "Hold a key and say what you want: “open Notepad”, “show all windows”. Works offline once its speech engine is in.",
     tag: "own-setup",
-    where: "Settings › Lens Magic › Voice",
+    where: "Settings › Hands-free › Voice",
     since: "0.7.0",
     later: { kind: "flow", flow: "voice" },
+  },
+  {
+    id: "social",
+    guide: "feeds",
+    label: "Feeds & Messages",
+    desc: "One feed for the people and sites you follow, and one inbox for your messengers. Pick your channels and sign in to each yourself.",
+    tag: "own-setup",
+    where: "Settings › Focus & Notifications",
+    since: "0.7.0",
+    later: { kind: "flow", flow: "social" },
   },
   {
     id: "ai",
@@ -170,7 +180,6 @@ export const FIND_LATER: readonly { guide: string; label: string; where: string 
   { guide: "palette", label: "Palette", where: "Alt+Space, from anywhere" },
   { guide: "shelf", label: "Shelf", where: "The tab on the screen edge, or inside Lens Command" },
   { guide: "snip", label: "Lens Snip", where: "Ctrl+Alt+X" },
-  { guide: "feeds", label: "Feeds", where: "Launcher › Feeds, or the Dashboard" },
   { guide: "chat", label: "Lens Chat", where: "Launcher › Lens Chat" },
   { guide: "arcade", label: "Lens Arcade", where: "Lens Apps › Games" },
   { guide: "cleaner", label: "Lens Cleaner", where: "Settings › Storage" },
@@ -178,6 +187,7 @@ export const FIND_LATER: readonly { guide: string; label: string; where: string 
   { guide: "pointers", label: "Mouse pointers", where: "Settings › Appearance › Mouse pointer" },
   { guide: "notifications", label: "Notifications", where: "The bell in the Top Bar" },
   { guide: "updates", label: "Updates", where: "The Update pill in the Top Bar, or Settings › Update" },
+  { guide: "studio", label: "Lens Studio", where: "Settings › Appearance › Make your own in Lens Studio" },
 ];
 
 /**
@@ -213,6 +223,7 @@ export const COVERED_ELSEWHERE: Readonly<Record<string, string>> = {
   setup: "This is it",
   testerhub: "Optional extras (Tester mode)",
   pets: "Hidden until Desktop Pets are finished and tested",
+  forum: "Hidden until the Lens server is live (builds with LENS_COMMUNITY=1)",
 };
 
 /** Whether a feature is already on in this config (on features aren't offered again). Music and

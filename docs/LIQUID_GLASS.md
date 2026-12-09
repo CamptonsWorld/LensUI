@@ -1,16 +1,16 @@
 # Liquid glass
 
-**Liquid** is a Dock finish: clear glass that shows your wallpaper, softly frosted, with light caught
-along its edges. Because every Lens flyout wears the Dock's finish (DESIGN.md §3.9), picking it puts
+**Liquid** is a Dock material: clear glass that shows your wallpaper, softly frosted, with light caught
+along its edges. Because every Lens flyout wears the Dock's material (DESIGN.md §3.9), picking it puts
 the same glass on the Dock, the Top Bar, Quick settings, the Launcher, search, menus, notifications
 and Settings.
 
 It is an original Lens material in the spirit of the glass people know from recent desktops. No
 other system's artwork, icons or names are used.
 
-- Pick it: Settings › Dock & Bar › **Glass** (quick look), or Look › Finish and rim › Glass & light › **Liquid**.
+- Pick it: Settings › Dock & Bar › **Glass** (quick look), or Look › Material and rim › Glass & light › **Liquid**.
 - Ask for it: "liquid glass dock", "glass", "frosted", "glassmorphism" all find it (`findDockFinish`).
-- Frost, the older see-through finish, became Liquid: a saved `frost` (or `glare`) reads as `liquid`.
+- Frost, the older see-through material, became Liquid: a saved `frost` (or `glare`) reads as `liquid`.
 
 ## Why it is built this way
 

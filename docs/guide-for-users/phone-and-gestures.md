@@ -2,7 +2,7 @@
 
 # Phone & gestures
 
-Use your phone as a trackpad, keyboard and remote, wave at the camera, and play the Arcade. About 4 minutes.
+See and use your desktop from your phone, message Lens, answer your agents, and play the Arcade. About 4 minutes.
 
 > Needs: config.mobile exists — Lens Mobile isn't in this build yet. This lesson unlocks when it lands.
 
@@ -18,21 +18,25 @@ Lens Mobile is off until you turn it on. It only answers phones on your home Wi-
 
 Press Pair a phone and point your phone's camera at the QR code. The page opens in your phone's browser with no app to install. Add it to your home screen so it opens full screen next time. The code works once and expires after five minutes.
 
-## 3. Try the trackpad
+## 3. Use your desktop from the phone
 
-Drag one finger to move the pointer. Tap to click, tap with two fingers to right-click, and drag two fingers to scroll. Swipe three fingers left or right to change desktop, or up for the Overview. The Keys tab types into whatever is focused, and Media is a remote for music and slides.
+Desk shows your screen live. Tap to click, hold to right-click, drag with one finger to move things, and pinch to zoom. Turn your phone sideways and the desktop fills it. Chat sends messages to Lens, which can do things on your PC, and Agents shows what Lens, Claude or TribeCode wants your OK for. These need What phones can do set to Everything.
 
-## 4. Wave at your camera (optional)
+## 4. Try the remote
 
-**Where:** Settings › Lens Mobile › Camera gestures
+Remote has the rest. On Trackpad, drag one finger to move the pointer, tap to click, tap with two fingers to right-click and drag two fingers to scroll. Keys types into whatever is focused, Media is a remote for music and slides, and Play is a game controller.
 
-Camera gestures are off until you turn them on. By default the camera is only on while music or a video plays, and the camera light shows whenever Lens is watching. Video stays on this PC and is never saved. Hold an open palm still to wake it, then swipe to change desktop, swipe up for the Overview, or pinch to play and pause. Practice shows what Lens sees before you rely on it.
+## 5. Wave at your camera (optional)
 
-## 5. Play a game
+**Where:** Settings › Hands-free › Camera gestures
+
+Camera gestures are off until you turn them on. By default the camera is only on while music or a video plays, and the camera light shows whenever Lens is watching. Video stays on this PC and is never saved or sent. Hold an open palm still to wake it, then swipe to change desktop, swipe up for the Overview, pinch to play and pause, or pinch, hold and slide to change the volume. Each gesture can do something else, or nothing: pick under Your gestures. Practice shows what Lens sees before you rely on it.
+
+## 6. Play a game
 
 **Where:** Settings › Lens Mobile › Lens Arcade
 
-Open the Arcade and pick Star Catcher, Paddle Duel or Lens Says. Phones join from their Play tab, your hand works when camera gestures are on, and the arrow keys always work.
+Open the Arcade and pick Star Catcher, Paddle Duel or Lens Says. Phones join from Remote › Play, your hand works when camera gestures are on, and the arrow keys always work.
 
 ---
 

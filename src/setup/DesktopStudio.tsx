@@ -30,7 +30,7 @@ export type StudioStep = "layout" | "dock" | "finish" | "place" | "wallpaper" | 
 export const STUDIO_STEPS: readonly { id: StudioStep; label: string; Icon: LucideIcon; help: string }[] = [
   { id: "layout", label: "Layout", Icon: Columns3, help: "Start from a whole arrangement: where the Dock, the Top Bar, the clock and the window buttons sit. Your colours stay yours." },
   { id: "dock", label: "Dock", Icon: PanelBottom, help: "Where your apps live. Every style keeps your pinned apps, and you can change it any time in Settings › Dock & Bar." },
-  { id: "finish", label: "Finish", Icon: Wand2, help: "What the Dock is made of, and its edge. Your app icons always stay in full colour." },
+  { id: "finish", label: "Material", Icon: Wand2, help: "What the Dock is made of, and its edge. Your app icons always stay in full colour." },
   { id: "place", label: "Position", Icon: MonitorSmartphone, help: "Which side of the screen, and what happens on a second display." },
   { id: "wallpaper", label: "Wallpaper", Icon: ImageIcon, help: "A Backdrop Lab look moving behind your icons. It pauses for games and on battery, and your Windows wallpaper is never changed." },
   { id: "topbar", label: "Top Bar", Icon: PanelTop, help: "Search, Lens Magic, Quick Settings and the clock along the top of the screen." },

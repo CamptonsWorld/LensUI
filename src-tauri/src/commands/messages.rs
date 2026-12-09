@@ -1,12 +1,13 @@
 //! Lens Messages commands (docs/MESSAGES.md). Badge counts come from web-app space titles and
-//! Windows toasts; only Matrix (the official client-server API) can read rooms and send, and
-//! sending always goes through the approval card.
+//! Windows toasts; only Matrix (the official client-server API) and the Beeper link (Beeper
+//! Desktop's documented API on this PC) can read chats and send, and sending always goes through
+//! the approval card.
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
 use crate::feeds::{self, approval::Draft, vault::Vault};
-use crate::messages::{self, badges, catalogue, focus, matrix, Conversation, MessagesSettings};
+use crate::messages::{self, badges, beeper, catalogue, focus, matrix, Conversation, MessagesSettings};
 
 use crate::blocking::run_blocking_res as blocking;
 
@@ -57,7 +58,9 @@ pub fn messages_get_settings() -> Result<MessagesSettings, String> {
 
 #[tauri::command]
 pub fn messages_set_settings(app: AppHandle, settings: MessagesSettings) -> Result<MessagesSettings, String> {
-    let s = settings.sanitize();
+    let mut s = settings.sanitize();
+    // The Beeper link has its own two doors (`messages_beeper_connect`, `_disconnect`).
+    s.beeper = lock()?.settings.beeper;
     feeds::write_json(&feeds::dir().join("messages.json"), &s)?;
     let (dto, dock) = {
         let mut st = lock()?;
@@ -276,17 +279,24 @@ pub struct SendApproval {
     pub text: String,
 }
 
-/// Step 1 of a quick reply (Matrix only): registers the exact text for the approval card.
+/// Step 1 of a quick reply (Matrix rooms and Beeper chats): registers the exact text for the
+/// approval card.
 #[tauri::command]
 pub fn messages_send_request(conversation: String, text: String) -> Result<SendApproval, String> {
-    {
+    let target = {
         let st = lock()?;
-        let room = st.matrix_rooms.iter().find(|r| r.id == conversation).ok_or("Quick reply works for Matrix rooms only — open the app to reply.")?;
+        let (room, target) = if beeper::chat_id(&conversation).is_some() {
+            (st.beeper_chats.iter().find(|r| r.id == conversation), "beeper")
+        } else {
+            (st.matrix_rooms.iter().find(|r| r.id == conversation), "matrix")
+        };
+        let room = room.ok_or("Quick reply works for Matrix rooms and Beeper chats. Open the app to reply here.")?;
         if !room.can_reply {
-            return Err("This room can't take a quick reply.".into());
+            return Err("This chat can't take a quick reply.".into());
         }
-    }
-    let draft = Draft { action: "message".into(), targets: vec!["matrix".into()], text: text.clone(), conversation: Some(conversation.clone()) };
+        target
+    };
+    let draft = Draft { action: "message".into(), targets: vec![target.into()], text: text.clone(), conversation: Some(conversation.clone()) };
     let id = feeds::state().lock().map_err(|_| "Busy.".to_string())?.approvals.request(draft, feeds::now_ms())?;
     Ok(SendApproval { approval_id: id, conversation, text })
 }
@@ -299,6 +309,12 @@ pub async fn messages_send(approval_id: String) -> Result<(), String> {
         return Err("That approval isn't for a message.".into());
     }
     let room_id = draft.conversation.clone().ok_or("No conversation.")?;
+    if let Some(chat) = beeper::chat_id(&room_id).map(|c| c.to_string()) {
+        if !lock()?.settings.beeper {
+            return Err("The Beeper link is off.".into());
+        }
+        return blocking(move || beeper_call(&beeper::send_text(&chat, &draft.text)).map(|_| ())).await;
+    }
     let room_id = room_id.strip_prefix("matrix:").unwrap_or(&room_id).to_string();
     let (hs, user) = matrix_cfg()?;
     let key = matrix_key(&user);
@@ -312,6 +328,120 @@ pub async fn messages_send(approval_id: String) -> Result<(), String> {
         }
     })
     .await
+}
+
+/// One call to Beeper on this PC. No answer at all reads as "Beeper isn't open".
+fn beeper_call(req: &feeds::api::Req) -> Result<serde_json::Value, String> {
+    let r = feeds::execute_local(req, beeper::BASE).map_err(|_| beeper::problem(0))?;
+    if !(200..300).contains(&r.status) {
+        return Err(beeper::problem(r.status));
+    }
+    serde_json::from_str(&r.body).map_err(|_| beeper::problem(404))
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BeeperStatus {
+    /// Beeper is open on this PC and its Desktop API answers.
+    pub running: bool,
+    /// The link is on and a token is sealed.
+    pub connected: bool,
+    pub version: Option<String>,
+}
+
+/// Is Beeper there, and is Lens linked to it. Safe to ask at any time: it carries no token.
+#[tauri::command]
+pub async fn messages_beeper_status() -> Result<BeeperStatus, String> {
+    let connected = lock()?.settings.beeper && Vault::system().has(beeper::KEY);
+    let info = blocking(|| Ok::<_, String>(feeds::execute_local(&beeper::info(), beeper::BASE).ok())).await?;
+    // Any answer from that address means Beeper is open; some versions want the token for this call.
+    let running = info.as_ref().map(|r| (200..300).contains(&r.status) || r.status == 401 || r.status == 403).unwrap_or(false);
+    let version = info.and_then(|r| serde_json::from_str::<serde_json::Value>(&r.body).ok()).and_then(|v| beeper::parse_version(&v));
+    Ok(BeeperStatus { running, connected, version })
+}
+
+fn beeper_store(app: &AppHandle, chats: Vec<Conversation>) -> Result<Vec<Conversation>, String> {
+    let dto = {
+        let mut st = lock()?;
+        st.beeper_chats = chats.clone();
+        unread(&st)
+    };
+    announce(app, &dto, dock_on());
+    Ok(chats)
+}
+
+/// Links Lens to Beeper with a token the person made in Beeper (Settings > Integrations). The
+/// token is tried first, sealed only if Beeper accepts it, and never read back by the UI.
+#[tauri::command]
+pub async fn messages_beeper_connect(app: AppHandle, token: String) -> Result<Vec<Conversation>, String> {
+    let token = beeper::clean_token(&token)?;
+    let previews = lock()?.settings.show_previews;
+    // The executor only takes a token from the vault, so the new one is sealed, tried, and taken
+    // out again if Beeper turns it down (one that worked before is put back). Nothing here holds
+    // the vault across the wait.
+    let v = blocking(move || {
+        let vault = Vault::system();
+        let before = vault.get(beeper::KEY).ok().flatten().map(|s| s.expose().to_string());
+        vault.set(beeper::KEY, &token)?;
+        beeper_call(&beeper::chats()).map_err(|e| {
+            let _ = match before {
+                Some(old) => vault.set(beeper::KEY, &old),
+                None => vault.clear(beeper::KEY),
+            };
+            e
+        })
+    })
+    .await?;
+    {
+        let mut st = lock()?;
+        st.settings.beeper = true;
+        feeds::write_json(&feeds::dir().join("messages.json"), &st.settings)?;
+    }
+    beeper_store(&app, beeper::parse_chats(&v, previews))
+}
+
+/// Switches the link off, forgets its chats and deletes the sealed token. The token also stays
+/// listed in Beeper until the person removes it there.
+#[tauri::command]
+pub fn messages_beeper_disconnect(app: AppHandle) -> Result<(), String> {
+    Vault::system().clear(beeper::KEY)?;
+    {
+        let mut st = lock()?;
+        st.settings.beeper = false;
+        feeds::write_json(&feeds::dir().join("messages.json"), &st.settings)?;
+    }
+    beeper_store(&app, Vec::new()).map(|_| ())
+}
+
+/// Reads the chat list again. Called by an open inbox, about once a minute.
+#[tauri::command]
+pub async fn messages_beeper_sync(app: AppHandle) -> Result<Vec<Conversation>, String> {
+    let previews = {
+        let st = lock()?;
+        if !st.settings.beeper {
+            return Ok(Vec::new());
+        }
+        st.settings.show_previews
+    };
+    let v = blocking(|| beeper_call(&beeper::chats())).await?;
+    beeper_store(&app, beeper::parse_chats(&v, previews))
+}
+
+/// A Beeper chat's recent lines, read when the person opens it. Nothing is kept.
+#[tauri::command]
+pub async fn messages_beeper_lines(conversation: String) -> Result<Vec<beeper::Line>, String> {
+    let chat = beeper::chat_id(&conversation).ok_or("That isn't a Beeper chat.")?.to_string();
+    {
+        let st = lock()?;
+        if !st.settings.beeper {
+            return Err("The Beeper link is off.".into());
+        }
+        if !st.settings.show_previews {
+            return Ok(Vec::new());
+        }
+    }
+    let v = blocking(move || beeper_call(&beeper::messages(&chat))).await?;
+    Ok(beeper::parse_lines(&v))
 }
 
 /// AI catch-up prompt for one conversation from lines the UI already holds (Matrix previews or

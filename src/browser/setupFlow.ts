@@ -9,6 +9,7 @@ import type { Appearance, BrowserSettings } from "./api";
 import { DEFAULT_APPEARANCE, DEFAULT_BROWSER_AI } from "./api";
 import { validStyle, type TabStyle } from "./tabModes";
 import { applyTheme, STOCK_THEMES } from "./themes";
+import { GOOGLE_APPS, googlePrefs, turnOn } from "./googleApps";
 
 // One decision per screen, full screen (2026-12-03, Campton: "less information at the start"):
 // tabs and theme are separate steps, and the theme shows on the whole setup as it is picked.
@@ -46,6 +47,9 @@ export interface SetupDraft {
   /** A passwords file picked on the import step (Chrome, Edge, Firefox, Bitwarden, 1Password…),
    *  sealed into Lens on Done. Only its path and name: the file is read by the backend. */
   passwordsFile: { path: string; name: string } | null;
+  /** Google apps in the + list (googleApps.ts), offered beside the import because it's about the
+   *  accounts you bring along. Off unless you turn it on. */
+  googleApps: boolean;
   /** The rest of the look picked under "More": layout parts, pinned tabs, sidebar shape, density,
    *  colours/keys/lines, backdrop and the new tab page. Written on Done, over the theme. */
   extra: Partial<Pick<Appearance, LookField>>;
@@ -69,6 +73,7 @@ export function initialDraft(s: BrowserSettings): SetupDraft {
     aiEnabled: { ...DEFAULT_BROWSER_AI, ...(s.ai ?? {}) }.enabled,
     theme: a.theme && STOCK_THEMES.some((t) => t.id === a.theme) ? a.theme : "lens",
     passwordsFile: null,
+    googleApps: !!s.googleApps?.on,
     extra: {},
   };
 }
@@ -107,7 +112,9 @@ export function applyDraft(s: BrowserSettings, d: SetupDraft): BrowserSettings {
   const appearance = draftAppearance(s, d);
   const ai = { ...DEFAULT_BROWSER_AI, ...(s.ai ?? {}), enabled: d.aiEnabled };
   const searchUrl = SEARCH_ENGINES.some((e) => e.url === d.searchUrl) || d.searchUrl === s.searchUrl ? d.searchUrl : s.searchUrl;
-  return { ...s, appearance, ai, blockTrackers: d.blockTrackers, searchUrl, setupSeen: true };
+  // Google apps change only when the switch on the import step changed; what you'd picked stays.
+  const googleApps = !!d.googleApps === !!s.googleApps?.on ? s.googleApps : d.googleApps ? turnOn(s.googleApps) : { ...googlePrefs(s.googleApps), on: false };
+  return { ...s, appearance, ai, blockTrackers: d.blockTrackers, searchUrl, setupSeen: true, ...(googleApps ? { googleApps } : {}) };
 }
 
 /** What setup shows while it is open: the current look with the picked theme, so colours change
@@ -132,6 +139,7 @@ export function summary(d: SetupDraft, original: BrowserSettings): string[] {
   return [
     d.importFrom ? `Bring over bookmarks, history and tabs from ${d.importFrom.label} (you can remove the import in one step)` : "Nothing imported",
     ...(d.passwordsFile ? [`Bring over your passwords from ${d.passwordsFile.name}, locked to your Windows account`] : []),
+    ...(d.googleApps ? [`Google apps in the + list: ${googlePrefs(turnOn(original.googleApps)).apps.map((id) => GOOGLE_APPS.find((a) => a.id === id)!.name).join(", ")}`] : []),
     style,
     `${STOCK_THEMES.find((t) => t.id === d.theme)?.label ?? "Lens"} theme`,
     ...(Object.keys(d.extra ?? {}).length ? ["Your layout, colours and new tab as you set them"] : []),

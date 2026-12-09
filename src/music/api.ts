@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type {
-  AlbumInfo, ArtistInfo, DiscordStatus, EqStatus, LastfmStatus, RemoteInfo, LyricOffset, LyricsResult, MusicConfig, NowPlaying, Played, PlaylistItem, Queue, SpicetifyPreview, SpotifyBegin, SpotifyStatus, TrackItem,
+  AlbumInfo, ArtistInfo, DiscordStatus, EqStatus, LastfmStatus, RemoteInfo, LyricOffset, ListPlayed, ListSong, LyricsResult, MusicConfig, NowPlaying, Played, PlaylistItem, Queue, SpicetifyPreview, SpotifyBegin, SpotifyStatus, TrackItem,
 } from "../types/generated";
 import { livePosition } from "./model";
 
@@ -36,6 +36,8 @@ export const music = {
   spotifyDisconnect: () => invoke<void>("music_spotify_disconnect"),
   spotifyQueue: () => invoke<Queue>("music_spotify_queue"),
   spotifyAdd: (uri: string) => invoke<void>("music_spotify_add", { uri }),
+  /** Plays a Lens playlist on Spotify, in order (Premium); says which songs it couldn't find. */
+  spotifyPlayList: (songs: ListSong[]) => invoke<ListPlayed>("music_spotify_play_list", { songs }),
   spotifyPlaylists: () => invoke<PlaylistItem[]>("music_spotify_playlists"),
   spotifySave: (uri: string, saved: boolean) => invoke<void>("music_spotify_save", { uri, saved }),
   spotifyIsSaved: (uri: string) => invoke<boolean>("music_spotify_is_saved", { uri }),

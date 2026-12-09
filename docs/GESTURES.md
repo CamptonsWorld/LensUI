@@ -27,7 +27,8 @@ Settings opens it any time. The pages:
 
 ## Settings
 
-Settings › Lens Mobile › Camera gestures:
+Settings › Hands-free › Camera gestures (on Lens Mobile until 2026-12-08; Voice sits on the same
+page now). Old links to `mobile#gestures` still land here:
 
 - **Camera gestures** switch: off by default. The first time, it opens the setup instead.
 - **When the camera may be on**:

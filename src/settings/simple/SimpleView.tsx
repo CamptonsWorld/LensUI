@@ -19,6 +19,7 @@ import { openConnectAi } from "../../lensmagic/ConnectAiHost";
 import { Segmented, Toggle } from "../../ui";
 import { useStartupBlock } from "../../hooks/useStartupBlock";
 import type { PageId } from "../registry";
+import { openSettingsAt } from "../../update/useLensUpdate";
 import "./simple.css";
 
 
@@ -78,7 +79,7 @@ const Appearance: React.FC<SimpleProps> = ({ config, winTheme, onApplyConfig, up
       <div className="ss-hero">
         <CurrentThemeHero config={config} winTheme={winTheme} updateConfig={updateConfig} onApplyPack={onApplyConfig} />
       </div>
-      <Card title="Dock finish" desc="What the Dock is made of, and the rim around it. Works with any Dock style." wide>
+      <Card title="Dock material" desc="What the Dock is made of, and the rim around it. Works with any Dock style." wide>
         <DockFinishPicker config={config} updateConfig={updateConfig} />
       </Card>
       <Card title="Theme" desc="Twelve whole looks: colours, Dock, corners, font, backdrop and motion change together." wide>
@@ -153,7 +154,7 @@ const Dock: React.FC<SimpleProps> = ({ config, accent, updateConfig }) => {
           ))}
         </div>
       </Card>
-      <Card title="Finish" desc="What the Dock is made of, from glass to metal, oak or leather, and its rim." wide>
+      <Card title="Material" desc="What the Dock is made of, from glass to metal, oak or leather, and its rim." wide>
         <DockFinishPicker config={config} updateConfig={updateConfig} />
       </Card>
       <Card title="Size" desc={`${dock.iconSize} px icons`}>
@@ -357,10 +358,10 @@ const Ai: React.FC<SimpleProps> = ({ config, updateConfig, onMore }) => {
         </button>
       </Card>
       <Card title="Voice" desc="Hold to talk, or say “Lens…”.">
-        <button data-weight="light" type="button" className="ss-link" onClick={() => invoke("toggle_surface", { label: "palette" }).catch(() => onMore("voice"))}>
+        <button data-weight="light" type="button" className="ss-link" onClick={() => invoke("toggle_surface", { label: "palette" }).catch(() => void openSettingsAt("handsfree#voice"))}>
           Try the assistant ›
         </button>
-        <button data-weight="light" type="button" className="ss-link" onClick={() => onMore("voice")}>
+        <button data-weight="light" type="button" className="ss-link" onClick={() => void openSettingsAt("handsfree#voice")}>
           Voice settings ›
         </button>
       </Card>

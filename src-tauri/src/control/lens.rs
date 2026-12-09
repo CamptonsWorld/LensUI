@@ -491,6 +491,18 @@ impl Desktop for LensDesktop {
         let msgs = crate::pets::chat::listen(client, wait);
         Ok(msgs.iter().map(|m| json!({ "text": m.text, "at": m.at })).collect())
     }
+
+    fn studio_open(&self, part: Option<&str>) -> Result<(), String> {
+        crate::commands::studio::open(&self.app, part)
+    }
+
+    fn studio_draft(&self) -> Result<Option<Value>, String> {
+        Ok(crate::commands::studio::draft())
+    }
+
+    fn studio_propose(&self, who: &str, note: &str, changes: &serde_json::Map<String, Value>) -> Result<(), String> {
+        crate::commands::studio::propose(&self.app, who, note, changes)
+    }
 }
 
 // ---------------------------------------------------------------------------------------------

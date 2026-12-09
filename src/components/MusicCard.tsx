@@ -7,7 +7,7 @@ import { DEFAULT_REDIRECTS, RedirectList, useSpotifyConnect } from "../music/spo
 import "../music/music.css";
 import type { LensConfig } from "../types/lens";
 import { saveMiniPrefs, useMiniPrefs } from "../music/miniPrefs";
-import { MusicDiscordRows, MusicEqualizerRows, MusicImmersiveRows, MusicRemoteRows, MusicImmersiveTweaks, MusicLyricExtras, MusicSetup } from "../music/MusicSettingsExtras";
+import { MusicAppearance, MusicAppearanceTweaks, MusicDiscordRows, MusicEqualizerRows, MusicImmersiveRows, MusicRemoteRows, MusicImmersiveTweaks, MusicLyricExtras, MusicSetup } from "../music/MusicSettingsExtras";
 
 const DEFAULT: MusicConfig = {
   enabled: false,
@@ -46,6 +46,7 @@ const DEFAULT: MusicConfig = {
   spotifyOfferDone: false,
   spotifyOverlay: false,
   catalog: false,
+  lookBackground: "art", lookSize: "normal", lookFont: "lens", lookCover: "rounded", lookRows: "comfortable", lookRail: true, lookQueue: true,
 };
 
 const Toggle: React.FC<{ on: boolean; label: string; onChange: (v: boolean) => void; disabled?: boolean }> = ({ on, label, onChange, disabled }) => (
@@ -180,6 +181,8 @@ export const MusicCard: React.FC<Props> = ({ config, updateConfig }) => {
         ))}
       </div>
 
+
+      <MusicAppearance cfg={cfg} save={save} off={off} />
 
       <Row label="Theme follows the music" desc="Fades your accent towards the artwork's colour while something plays, then back. Never during games or full-screen apps, and nothing is saved.">
         <Toggle on={cfg.themeFollows} label="Theme follows the music" disabled={off} onChange={(v) => save({ themeFollows: v })} />
@@ -317,6 +320,7 @@ export const MusicCard: React.FC<Props> = ({ config, updateConfig }) => {
         <summary className="cc-label lm-settings-head">Tweaks</summary>
         <div className="cc-desc">Advanced options, grouped. The defaults suit most people.</div>
         <div className="lm-tweaks-group">Look</div>
+        <MusicAppearanceTweaks cfg={cfg} save={save} off={off} />
       <Row label="Dither texture" desc="Lens's halftone grain over the artwork-coloured background.">
         <Toggle on={cfg.dither} label="Dither texture" disabled={off} onChange={(v) => save({ dither: v })} />
       </Row>

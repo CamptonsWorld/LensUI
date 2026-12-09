@@ -172,7 +172,8 @@ describe("Lens Browser's own look feeds the tokens", () => {
     applyAccentTokens(fakeRoot(), OBSIDIAN);
     const look = browserAccentLook({ accent: null, scheme: "light" })!;
     expect(look.scheme).toBe("light");
-    expect(look.surface).toBe(SCHEME_TOKENS.light["--lens-pack-base"]);
+    // The frame (sidebar, top bar) is what the tab and the switches sit on.
+    expect(look.surface).toBe(SCHEME_TOKENS.light["--lb-plate"]);
     expect(look.card).toBe(SCHEME_TOKENS.light["--lens-bg-elevated"]);
     // Lens's pale indigo on the browser's light paper: lifted to 3:1 there.
     expect(look.accent).toBe(OBSIDIAN.accent);

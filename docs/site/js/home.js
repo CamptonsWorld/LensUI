@@ -122,7 +122,7 @@ export function crossfade(box, html, dir = 1) {
     // dot grid or glow painted on top (those scaled into banding and stray lines).
     const w = $("#dockw"), info = $("#dock-info"), hint = $("#dw-style-hint"), finHint = $("#dw-fin-hint");
     const label = (sel) => document.querySelector(`${sel} [aria-checked="true"]`)?.dataset.label ?? "";
-    const pick = { style: 0, edge: 0, acc: null, accLabel: "Theme's own", finish: "matte", rim: "none", size: "m", space: "normal", mag: "subtle", launch: "bounce", mark: "line" };
+    const pick = { style: 0, edge: 0, acc: null, accLabel: "Theme's own", finish: "matte", rim: "none", size: "m", space: "normal", mag: "off", launch: "lift", mark: "line" };
     let basePack = null, shownPack = null;
     const say = (html, dir) => crossfade(info, html, dir);
     const packFor = async (id) => (await getPacks()).find((p) => p.id === id);
@@ -172,7 +172,7 @@ export function crossfade(box, html, dir = 1) {
       finTiles().forEach((x) => { const on = x === b; x.setAttribute("aria-checked", String(on)); x.tabIndex = on ? 0 : -1; });
       if (focus) b.focus();
       pick.finish = b.dataset.finish; finHint.textContent = b.dataset.line; markFam(); sendFinish();
-      say(`<b>${esc(b.dataset.label)}</b> finish. ${esc(b.dataset.line)}`, 1);
+      say(`<b>${esc(b.dataset.label)}</b> material. ${esc(b.dataset.line)}`, 1);
     };
     fins.addEventListener("click", (e) => { const b = e.target.closest("[role=radio]"); if (b && b.getAttribute("aria-checked") !== "true") setFinish(b); });
     fins.addEventListener("keydown", (e) => {
@@ -215,7 +215,7 @@ export function crossfade(box, html, dir = 1) {
     const summary = () => {
       const row = (k, v) => `<li><span>${esc(k)}</span><b>${esc(v)}</b></li>`;
       $("#dk-sum").innerHTML = [
-        row("Type", DOCKS[pick.style][1]), row("Finish", label("#dw-fins")), row("Rim", label("#dw-rims")),
+        row("Type", DOCKS[pick.style][1]), row("Material", label("#dw-fins")), row("Rim", label("#dw-rims")),
         row("Icons", label("#dw-size")), row("Spacing", label("#dw-space")), row("Edge", EDGES[pick.edge][1]),
         row("Magnify", label("#dw-mag")), row("On click", label("#dw-launch")), row("Running", label("#dw-run")), row("Accent", pick.accLabel),
       ].join("");
@@ -241,7 +241,7 @@ export function crossfade(box, html, dir = 1) {
       () => `<b>${esc(DOCKS[pick.style][1])}</b> now. Pick any type: each is a real Lens dock style.`,
       () => `<b>${esc(label("#dw-fins"))}</b> now. Try a material, then a rim if you like.`,
       () => `Make the icons bigger or smaller, or move the dock to <b>any edge</b>.`,
-      () => `Point at the dock to feel the magnify, and click an app to see it open.`,
+      () => `Turn on Magnify and point at the dock to feel it, and click an app to see it open.`,
       () => `<b>Ten picks</b>, and every one is a real setting in Lens.`,
     ];
     $("#dk-done-h").tabIndex = -1;
@@ -256,7 +256,7 @@ export function crossfade(box, html, dir = 1) {
     $("#dk-again").addEventListener("click", () => {
       const first = (sel, v) => cards(sel).findIndex((b) => (b.dataset.v ?? b.dataset.rim) === v);
       cards("#dw-styles")[0]?.click(); cards("#dw-edges")[0]?.click(); accs.go(0);
-      for (const [k, sel, v] of [["rim", "#dw-rims", "none"], ["size", "#dw-size", "m"], ["space", "#dw-space", "normal"], ["mag", "#dw-mag", "subtle"], ["launch", "#dw-launch", "bounce"], ["mark", "#dw-run", "line"]]) segs[k].go(first(sel, v));
+      for (const [k, sel, v] of [["rim", "#dw-rims", "none"], ["size", "#dw-size", "m"], ["space", "#dw-space", "normal"], ["mag", "#dw-mag", "off"], ["launch", "#dw-launch", "lift"], ["mark", "#dw-run", "line"]]) segs[k].go(first(sel, v));
       const matte = fins.querySelector('[data-finish="matte"]'); if (matte && pick.finish !== "matte") setFinish(matte);
       showFam(tabs.find((t) => t.contains(matte) || $(`#dw-fam-${t.dataset.fam}`)?.contains(matte)) ?? tabs[0]);
       go(0, { focus: true });

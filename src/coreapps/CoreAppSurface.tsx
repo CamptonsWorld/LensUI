@@ -20,6 +20,7 @@ const APPS: Record<CoreAppId, React.LazyExoticComponent<React.ComponentType<any>
   clipboard: lazy(() => import("./apps/Clipboard").then((m) => ({ default: m.Clipboard }))),
   feeds: lazy(() => import("./apps/Feeds").then((m) => ({ default: m.Feeds }))),
   messages: lazy(() => import("./apps/Messages").then((m) => ({ default: m.Messages }))),
+  forum: lazy(() => import("./apps/Forum").then((m) => ({ default: m.Forum }))),
 };
 const Sticky = lazy(() => import("./apps/Notes").then((m) => ({ default: m.Sticky })));
 

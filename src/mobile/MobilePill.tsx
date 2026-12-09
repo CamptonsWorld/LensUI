@@ -1,6 +1,6 @@
 // Top Bar indicators for Lens Mobile and camera gestures. Shown only while Lens Mobile is on, or
-// while the camera is open for gestures; one click opens Settings › Lens Mobile, where both can be
-// turned off. The gesture chip also shows what a gesture just did ("Next desktop"), the moves while
+// while the camera is open for gestures. A click opens where each one is turned off: the phone chip
+// Settings › Lens Mobile, the camera chip Settings › Hands-free › Camera gestures. The gesture chip also shows what a gesture just did ("Next desktop"), the moves while
 // Lens is awake and pauses (built from the person's map, src/gestures/catalog.ts) and the volume level
 // while they pinch and slide.
 import React, { useEffect, useState } from "react";
@@ -13,10 +13,12 @@ import { GestureGlyph } from "../gestures/Glyphs";
 import { oops, quiet } from "../ui/oops";
 import "./mobilePill.css";
 
-const open = () =>
+const openAt = (tab: string, what: string) => () =>
   invoke("open_surface", { label: "settings" })
-    .then(() => emit("lens://settings-tab", "mobile"))
-    .catch(oops("open Lens Mobile settings"));
+    .then(() => emit("lens://settings-tab", tab))
+    .catch(oops(`open ${what} settings`));
+const open = openAt("mobile", "Lens Mobile");
+const openGestures = openAt("handsfree#gestures", "camera gesture");
 
 export const MobilePill: React.FC<{ gestures?: Partial<GestureSettings> | null }> = ({ gestures: g }) => {
   const [info, setInfo] = useState<MobileInfo | null>(null);
@@ -69,7 +71,7 @@ export const MobilePill: React.FC<{ gestures?: Partial<GestureSettings> | null }
           data-weight="medium"
           className={`th-badge lmob-pill lmob-cam ${gs.awake ? "awake" : ""} ${kind === "missed" ? "is-missed" : kind === "label" ? "is-done" : ""}`}
           aria-label={aria}
-          onClick={open}
+          onClick={openGestures}
         >
           <Camera size={11} strokeWidth={2.6} aria-hidden />
           {glyph && (

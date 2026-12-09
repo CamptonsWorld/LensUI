@@ -27,6 +27,8 @@ describe("Dock quick looks", () => {
     expect(next.topBar).toEqual(c.topBar);
     expect(activeDockPreset(next)).toBe("glass");
     expect(activeDockPreset({ ...next, dock: { ...next.dock, finish: "grove" } })).toBe(null);
+    // Another icon size is a customised Dock, so coming back to the look restores the size exactly.
+    expect(activeDockPreset({ ...next, dock: { ...next.dock, iconSize: next.dock.iconSize + 6 } })).toBe(null);
     expect(applyDockPreset(c, "nope")).toBe(c);
   });
 

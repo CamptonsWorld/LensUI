@@ -10,6 +10,7 @@ import { placeholderArt } from "../../../src/music/art";
 import { applyPatch } from "../../../src/hooks/configPatch";
 import { STARTER_PETS } from "../../../src/pets/art/starters";
 import { synthHand } from "../../../src/gestures/classify";
+import { DEFAULT_VOICE_CONFIG } from "../../../src/voice/contract";
 const params = new URLSearchParams(location.search);
 const preset = params.get("preset") || "obsidian";
 const W = (globalThis as any);
@@ -399,6 +400,28 @@ const handlers: Record<string, (a: any) => any> = {
   scan_installed_apps_cmd: () => apps,
   get_launcher_home_cmd: () => ({ recentFiles: [{ name: "Q4 report.docx", path: "C:\\Users\\u\\Documents\\Q4 report.docx", extension: "docx", modifiedMinutesAgo: 12 }, { name: "logo.png", path: "C:\\Users\\u\\Pictures\\logo.png", extension: "png", modifiedMinutesAgo: 40 }], folders: [{ name: "Downloads", path: "C:\\Users\\u\\Downloads", color: "cobalt", itemCount: 42 }, { name: "Documents", path: "C:\\Users\\u\\Documents", color: "amber", itemCount: 18 }] }),
   list_theme_files_cmd: () => [],
+  // Lens Control (src-tauri/src/control): read and set settings by path, as Lens Studio does.
+  control_get: (a: any) => {
+    const values: Record<string, unknown> = {};
+    for (const p of (a?.paths ?? []) as string[]) {
+      const v = p.split(".").reduce((o: any, k) => (o == null ? undefined : o[k]), config as any);
+      if (v !== undefined) values[p] = v;
+    }
+    return { values, unknown: [] };
+  },
+  control_apply: (a: any) => {
+    const changes = (a?.args?.changes ?? {}) as Record<string, unknown>;
+    for (const [p, v] of Object.entries(changes)) {
+      const keys = p.split(".");
+      let o: any = config;
+      for (const k of keys.slice(0, -1)) o = o[k] ??= {};
+      o[keys[keys.length - 1]] = v;
+    }
+    (globalThis as any).__lensEmit?.("lens://config-changed", config);
+    return { text: `Changed ${Object.keys(changes).length} settings`, structured: {}, undoId: "rig-undo-1" };
+  },
+  control_undo: () => null,
+  studio_report_draft: () => null,
   list_tray_icons_cmd: () => [],
   get_topbar_visible_cmd: () => true,
   // Tests set window.__lensVisible = { settings: true } to play the real window's state.
@@ -594,7 +617,7 @@ if (params.get("music") === "1") {
       enabled: true, priority: ["spotify"], deny: [], allowOnly: [], miniPlayer: "dock", themeFollows: false, themeIntensity: 0.6, restoreDelayS: 20, lyrics: true, lyricsLrclib: true,
       lyricsFolder: null, lyricsOffsetMs: 0, desktopLyrics: false, windowStyle: "expanded", dither: true, sceneReactive: false, history: true, lastfm: false, soundGlow: true, levelMeter: true,
       artTint: true, immersiveIdleS: 3, immersiveGlow: false, immersiveLyrics: true, lyricsTranslate: false, lyricsTranslateTo: "", lyricsView: "original", discord: false, discordAppId: "",
-      discordPrivate: false, discordShowProgress: true, setupDone: true, catalog: false,
+      discordPrivate: false, discordShowProgress: true, setupDone: true, catalog: false, lookBackground: "art", lookSize: "normal", lookFont: "lens", lookCover: "rounded", lookRows: "comfortable", lookRail: true, lookQueue: true,
     }),
     music_now: () => now,
     music_lyrics: () => ({ found: true, synced: true, instrumental: false, lines, source: "lrclib", sourceUrl: null, note: null }),
@@ -791,7 +814,21 @@ if (params.get("music") === "1") {
 {
   const mobileOn = params.get("mobile");
   if (mobileOn) (config as any).mobile = { enabled: true, level: "full" };
-  if (params.get("gestures")) (config as any).gestures = { enabled: true, when: "media", sensitivity: 3, off: [], map: {}, flip: false, hints: true };
+  // ?gestures=on | off (set up, then switched off) | sit (on, "where you sit" saved, Always looking).
+  // Settings › Hands-free › Voice: ?voice=on draws it switched on with an engine; otherwise off.
+  const voiceOn = params.get("voice") === "on";
+  handlers.voice_status = () => ({
+    config: { ...DEFAULT_VOICE_CONFIG, enabled: voiceOn, ...(voiceOn ? { whisper_server_path: "C:\w\whisper-server.exe", whisper_model_path: "C:\w\ggml-base.bin" } : {}) },
+    phase: voiceOn ? "idle" : "off", engine_ready: voiceOn, hotkey_error: null, mic_error: null,
+  });
+  handlers.voice_commands = () => [];
+  handlers.voice_list_mics = () => [{ id: "usb", name: "HD Pro Webcam C920" }, { id: "array", name: "Microphone Array" }];
+  const gx = params.get("gestures");
+  if (gx)
+    (config as any).gestures = {
+      enabled: gx !== "off", setupDone: true, when: "media", sensitivity: 3, off: [], map: {}, flip: false, hints: true,
+      ...(gx === "sit" ? { calibration: { size: 0.19, x: 0.42, y: 0.55, spread: 0.42 }, alwaysLooking: true } : {}),
+    };
   const now = Date.now();
   const info = () => ({
     on: !!mobileOn,
@@ -1011,8 +1048,43 @@ if (params.get("help") === "1") {
 // Feature setups (src/setup/feature/): ?surface=featuresetup&flow=gestures|voice. Practice sends a
 // steady open palm (as the person sees it) and a camera that's on, so the camera pages draw a hand.
 if (params.get("surface") === "featuresetup") {
-  const flow = params.get("flow") === "voice" ? "voice" : "gestures";
+  const flowParam = params.get("flow");
+  const flow = flowParam === "voice" || flowParam === "calibrate" || flowParam === "social" ? flowParam : "gestures";
   handlers.feature_setup_flow = () => flow;
+  // Feeds & Messages setup: sample sign-ins that "work", so every page can be shot. ?picked=a,b
+  // ticks those channels' connect cards by answering each connect with a sample source.
+  const socSources: any[] = [];
+  const socSrc = (kind: string, label: string) => {
+    const s = { id: `${kind}:sample${socSources.length}`, kind, label, enabled: true, url: null, host: null, account: null, vaultKey: null, kindOverride: null, dailyCap: null, folder: null, connected: true };
+    socSources.push(s);
+    return s;
+  };
+  let socFeeds: any = { enabled: false, mutes: [], quietEnabled: false, quietStartMin: 1320, quietEndMin: 420, refreshMinutes: 15, digestHours: 12, digestEnabled: true, columnWidth: 352, showMedia: true, hideNsfw: true, side: [], readers: [] };
+  let socMsgs: any = { enabled: false, apps: [], vip: [], keywords: [], mirrorToasts: false, showPreviews: false, dockBadges: true, matrixHomeserver: null, matrixUser: null, beeper: false };
+  handlers.feeds_get_settings = () => socFeeds;
+  handlers.feeds_set_settings = (a: any) => (socFeeds = { ...a.settings, readers: socFeeds.readers });
+  handlers.feeds_reader_set = (a: any) => (socFeeds = { ...socFeeds, readers: a.on ? [...socFeeds.readers.filter((r: string) => r !== a.site), a.site] : socFeeds.readers.filter((r: string) => r !== a.site) });
+  handlers.feeds_sources_list = () => [...socSources];
+  handlers.feeds_source_toggle = (a: any) => { const s = socSources.find((x) => x.id === a.id); if (s) s.enabled = a.enabled; return [...socSources]; };
+  handlers.feeds_source_remove = (a: any) => { const i = socSources.findIndex((x) => x.id === a.id); if (i >= 0) socSources.splice(i, 1); return [...socSources]; };
+  handlers.feeds_probe = (a: any) => ({ url: "https://example.com/feed.xml", title: "Sample: The Quiet Desk", kind: String(a.input).includes("youtube") ? "youtube" : "rss" });
+  handlers.feeds_source_add = (a: any) => { socSources.push({ ...a.source, connected: true }); return [...socSources]; };
+  handlers.feeds_connect_bluesky = (a: any) => socSrc("bluesky", `Bluesky · ${a.handle}`);
+  handlers.feeds_connect_mastodon = (a: any) => socSrc("mastodon", `Mastodon · ${a.instance}`);
+  handlers.feeds_connect_token = (a: any) => socSrc(a.kind, `GitHub · ${a.account}`);
+  handlers.feeds_opml_import = () => 0;
+  handlers.feeds_refresh = (a: any) => ({ items: a.id ? [{ key: "s1", source: "rss", kind: "news", author: "Sample", authorHandle: null, title: "Sample: a calmer desktop in five small steps", text: "", media: [], url: "https://example.com/1", ts: Date.now(), reply: false, replies: null, reposts: null, likes: null, repostedBy: [], also: [], feed: a.id }] : [], hiddenByMutes: 0, quiet: false, sources: [] });
+  handlers.messages_get_settings = () => socMsgs;
+  handlers.messages_set_settings = (a: any) => (socMsgs = a.settings);
+  let socBeeper = false;
+  handlers.messages_beeper_status = () => ({ running: true, connected: socBeeper, version: "4.2.0" });
+  handlers.messages_beeper_connect = () => ((socBeeper = true), [{ id: "beeper:1" }, { id: "beeper:2" }, { id: "beeper:3" }]);
+  handlers.messages_beeper_disconnect = () => ((socBeeper = false), null);
+  handlers.messages_beeper_sync = () => [];
+  handlers.messages_beeper_lines = () => [];
+  handlers.messages_matrix_login = () => null;
+  handlers.messages_matrix_logout = () => null;
+  handlers.messages_focus = () => ({ total: 0, mentions: 0, label: "", focus: "all" });
   let feed = 0;
   handlers.gestures_practice = (a: any) => {
     window.clearInterval(feed);

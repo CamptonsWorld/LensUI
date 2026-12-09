@@ -166,7 +166,7 @@ export const DockTab: React.FC<Props> = ({ config, accent, updateConfig, section
         </div>
         <div className="cc-card" data-dock-section="finish">
           <div className="tux-row-text">
-            <div className="cc-label">Finish and rim</div>
+            <div className="cc-label">Material and rim</div>
             <div className="cc-desc">What the Dock is made of. Works with every style.</div>
           </div>
           <DockFinishPicker config={config} updateConfig={updateConfig} />

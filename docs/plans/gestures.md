@@ -29,7 +29,7 @@ The preview from PR 206 is real and wired, but small and unproven:
 | Hidden `gestures` window, bundled MediaPipe Hand Landmarker (WASM, 320 × 240, 5 fps asleep, 15 fps awake) | Built |
 | Classifier: open palm wakes, swipes, quick pinch, point hold, fist hold, 700 ms cooldown | Built, tested with synthetic hands |
 | Actions: next / previous desktop, Overview, show desktop, play / pause, voice, stop watching | Built |
-| Settings › Lens Mobile › Camera gestures, Practice view, Top Bar camera chip | Built |
+| Settings › Hands-free › Camera gestures, Practice view, Top Bar camera chip | Built |
 | Camera allowed only in that window; an AI can't switch gestures on (`control/catalogue.rs`) | Built |
 | Real webcam, real WebView2 camera permission, CPU cost, false triggers in normal use | **Never checked on a real PC** |
 | Pinch-and-slide volume, thumbs on cards, remapping, any hint of what gestures exist once awake | Not built |
@@ -149,7 +149,7 @@ What the ask didn't say and the feature needs.
 - **States.** Off · on but camera closed (waiting for music, a game, or its moment) · camera open, asleep · awake · sliding · paused for 10 minutes · no camera · camera busy · model missing. Each has one plain line in Settings and the chip.
 - **When the camera may be on.** While media plays (default), only in games and Practice, always. Wave 2 adds "while I hold a key". Never while locked.
 - **Calm-down (wave 2).** The camera closes for: another app using the camera (a call always wins), fullscreen games, battery saver, Remote Desktop, sleep. It comes back by itself. Same rule as the presence ladder (CAMPTON_PHILOSOPHY §7.3).
-- **Settings.** One home: Settings › Lens Mobile › Camera gestures. Switch, when, sensitivity, swipe direction, hints, a row per gesture (action or off), Practice. Search finds it by "gesture", "webcam", "hand", "wave".
+- **Settings.** One home: Settings › Hands-free › Camera gestures (Lens Mobile until 2026-12-08). Switch, when, sensitivity, swipe direction, hints, a row per gesture (action or off), Practice. Search finds it by "gesture", "webcam", "hand", "wave".
 - **How it's found.** Off by default and never pushed. A row in setup's Extras (wave 3), the Guide lesson "Phone and gestures", Lens Says in the Arcade as the playful tutorial, and Lens can point people to the setting when asked. Lens can never switch it on (blocked in the control catalogue).
 - **Undo.** Every action is one a key already does and is undone the same way (swipe back, pinch again). Volume shows the level and can be slid back. Nothing a gesture does is one-way.
 - **Many displays.** Actions apply to the display the pointer is on (DESIGN.md P3); the chip lights on every Top Bar.
@@ -216,7 +216,8 @@ Before and after images for each wave are in `/mnt/project-files/gestures/`.
   Practice; a still pinch held up to 1.5 s is a pinch; swipes need about a hand-width (from the
   test trace on a real desk: a C920 at 15–30 frames a second, the hand about 0.15 of the picture).
 - **open (Campton):** default for "when the camera may be on". Today: while media plays. Always is more magical and more exposed. Recommended: keep "while media plays" until wave 2's false-trigger session is clean, then offer Always in setup.
-- **open (Campton):** should gestures get their own Settings page once the hand panel ships, or stay under Lens Mobile? Recommended: stay, with a link from Settings › Lens Magic.
+- 2026-12-08 **decided (Campton, on the decision card):** camera gestures and voice share a new Settings page, **Hands-free** (Lens group, after Lens Mobile). Lens Mobile keeps the phone remote and the Arcade; Voice leaves Lens Magic, which keeps a one-line pointer. Old links (`mobile#gestures`, `ai#voice`) land on the new page (`MOVED_SECTIONS` in `src/settings/registry.ts`).
+  - **Layout note:** it's a move, not a redesign. The page has a hero with two tiles (the Camera gestures switch, and Voice, which scrolls to its section), then the Camera gestures section exactly as it was on Lens Mobile, then the Voice card exactly as it was on Lens Magic. Lens Mobile's hero keeps a Camera gestures tile that opens Hands-free, so nobody looking in the old place is lost. The Top Bar camera chip opens Hands-free › Camera gestures; the phone chip still opens Lens Mobile.
 - **open:** recording real hand tracks on Campton's PC for test fixtures (points only, no video). Needs a yes before wave 2.
 
 ## Proof

@@ -53,7 +53,9 @@ Lens Browser: lens_browser_reload, then lens_browser_console for errors, and len
 beside another. The user decides per app what you may do without \
 asking (\"This task can\" grants); when a call needs their OK it is queued and you get a request id to poll with \
 get_action_status. Resources: lens://settings/catalogue, lens://theme/current, lens://shelf/items. Lens never \
-deletes files, uses passwords, pays, sends messages or runs shell commands.";
+deletes files, uses passwords, pays, sends messages or runs shell commands. Lens Studio is the user's editor for \
+their whole look: open it with lens_studio_open, read their draft with lens_studio_draft, and suggest changes with \
+lens_studio_propose; they wait on a card and only the user's Apply changes the desktop.";
 
 /// Added to [`INSTRUCTIONS`] only while Pets are offered (`crate::pets::available`).
 const PET_INSTRUCTIONS: &str = " Desktop pets: design one with lens_pet_create (read the lens://pet/spec resource \

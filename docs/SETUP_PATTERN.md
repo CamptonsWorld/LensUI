@@ -14,6 +14,8 @@ is `src/setup/catalogue.ts`.
 2. **Nothing changes until Finish.** Every choice is a draft; previews draw from it. Finish writes
    only what was picked. Skip setup writes nothing but the "seen" marker. The one exception is a
    device check (camera, microphone) that is on only while its own page is open, to show it works.
+   A sign-in made during a setup is kept as a draft that is switched off, and is removed again if
+   the person skips the setup.
 3. **Every page can be skipped.** Skip this step forgets that page's picks and moves on. A page you
    only look at (a tutorial or a tour) changes nothing, so skipping it is free.
 4. **Every choice wears one tag.** The tag decides how it starts:
@@ -72,6 +74,7 @@ time from Settings opens its setup instead of switching on half-ready.
 | Lens setup (after install, after each update) | Follows the pattern (0.7) |
 | Camera gestures | Own setup window, follows the pattern |
 | Voice | Own setup window, follows the pattern |
+| Feeds & Messages | Own setup window, follows the pattern. Sign-ins are held as drafts until Finish ([plans/social-feed-inbox.md](plans/social-feed-inbox.md)) |
 | Lens Magic AI engine | Queued from Lens setup; opens Settings › Lens Magic › AI engine. A setup window of its own is next |
 | Lens Mobile pairing | Queued from Lens setup; opens Settings › Lens Mobile. A setup window of its own is next |
 | Window styling (Windhawk) | Queued from Lens setup; opens Settings › Windows & Keys › Window styling |

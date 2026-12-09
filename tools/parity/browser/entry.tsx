@@ -345,6 +345,9 @@ if (p.get("via") === "app") {
   aiStatusMock.active = "claude";
   aiStatusMock.providers = aiStatusMock.providers.map((x: { kind: string }) => (x.kind === "claude" ? { ...x, label: "Claude app (your Claude plan)", model: "claude-app", needs_key: false, has_key: false } : x));
 }
+// &cc=none|installed|ready (chat-shots.mjs): Claude Code on this PC, for Claude on your plan.
+const ccParam = p.get("cc");
+const chatPlan = ccParam ? { installed: ccParam !== "none", npmOnly: false, signedIn: ccParam === "ready", otherSignIn: false } : undefined;
 // &local=0: no model on this PC either.
 if (p.get("local") === "0") aiStatusMock.providers = aiStatusMock.providers.map((x: { kind: string }) => (x.kind === "local" ? { ...x, available: false } : x));
 
@@ -589,6 +592,11 @@ const scenes: Record<string, BrowserInitial> = {
   // Layout presets (docs/plans/browser-layouts.md), each through applyPreset as Make it yours does it.
   ...Object.fromEntries(PRESETS.map((p) => [`layout-${p.id}`, { view: withAppearance(applyPreset(DEFAULT_APPEARANCE, p.id, DEFAULT_SIDEBAR)), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back }])),
   "launcher": { view: withAppearance({ ...DEFAULT_APPEARANCE, tabsLayout: "horizontal", tabStyle: "curved" }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
+  // Google apps in the + list (docs/plans/google-apps.md): on, with three recent Google files in history.
+  "launcher-google": { view: withState({ settings: { ...view.state.settings, appearance: { ...DEFAULT_APPEARANCE, tabsLayout: "horizontal", tabStyle: "curved" }, googleApps: { on: true, apps: ["docs", "sheets", "slides", "drive", "gmail", "calendar"], opens: "home", recent: true, account: 0 } } }), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, history: [...historySeed, hist("https://docs.google.com/document/d/1QxPlanForQ1abcdef/edit", "Q1 plan - Google Docs", 12, 4), hist("https://docs.google.com/spreadsheets/d/1BudgetSheetabcdef/edit#gid=0", "Team budget - Google Sheets", 95, 9), hist("https://docs.google.com/presentation/d/1PitchDeckabcdefg/edit", "Harbor & Vine pitch - Google Slides", 300, 2)] },
+  "settings-google": { view: withState({ settings: { ...view.state.settings, googleApps: { on: true, apps: ["docs", "sheets", "slides", "drive", "gmail", "calendar"], opens: "home", recent: true, account: 0 } } }), settingsPane: "you", chats, mockPage: <MockPage />, now: NOW, account: { name: "Sam Rivera", initials: "SR" } },
+  "settings-google-off": { view, settingsPane: "you", chats, mockPage: <MockPage />, now: NOW, account: { name: "Sam Rivera", initials: "SR" } },
+  "setup-google": { view: setupView, panel: null, chats: [], now: NOW, setup: { step: "import", sources: importSources, draft: { importFrom: { browser: "chrome", profile: "Default", label: "Chrome" }, googleApps: true } } },
   "you-menu": { view, panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back, account: { name: "Sam Rivera", initials: "SR" } },
   "layout-sidebar-plus": { view: withAppearance(applyPreset(DEFAULT_APPEARANCE, "sidebar", DEFAULT_SIDEBAR)), panel: null, chats, mockPage: <MockPage />, now: NOW, nav: back },
   // The foot keys are off by default now (they live in the You menu); this scene turns them on.
@@ -851,4 +859,21 @@ function Demo() {
   return <BrowserSurface key={step} initial={initial.mockPage ? initial : { ...initial, mockPage: <DemoPage /> }} />;
 }
 
-ReactDOM.createRoot(document.getElementById("root")!).render(scene === "presentation" ? <Presentation /> : lensHome ? <Demo /> : <BrowserSurface initial={scenes[scene] ?? scenes.frame} />);
+// ?appearance=<JSON>: lays these Appearance fields over the scene's own, so a check can turn one
+// control at a time and look at what changed (tools/parity/browser/appearance.mjs).
+// Appearance scenes show More options open (what they were made to check); ?more=0 folds it, and
+// the "settings" scene shows the tab as it first opens.
+for (const [name, sc] of Object.entries(scenes)) {
+  if (sc && sc.lookMore === undefined) scenes[name] = { ...sc, lookMore: p.has("more") ? p.get("more") !== "0" : name !== "settings" };
+}
+const appearanceOver = p.get("appearance");
+if (appearanceOver && scenes[scene]?.view) {
+  const sc = scenes[scene];
+  const st = sc.view.state;
+  const cur = { ...DEFAULT_APPEARANCE, ...((st.settings as any).appearance ?? {}) };
+  scenes[scene] = { ...sc, view: { ...sc.view, state: { ...st, settings: { ...st.settings, appearance: { ...cur, ...JSON.parse(appearanceOver) } } as any } } };
+}
+
+// The mock's commands answer from the scene's own view, so a click (switch tab, move a tab) keeps its settings and tabs.
+if (scenes[scene]?.view) (globalThis as any).__lensBrowserView = scenes[scene].view;
+ReactDOM.createRoot(document.getElementById("root")!).render(scene === "presentation" ? <Presentation /> : lensHome ? <Demo /> : <BrowserSurface initial={{ ...(scenes[scene] ?? scenes.frame), chatPlan }} />);

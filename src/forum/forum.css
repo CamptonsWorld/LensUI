@@ -1,0 +1,897 @@
+/* Lens Forum. Tokens only, 4 px grid, obsidian monochrome: the accent shows only on what is
+   on or picked (DESIGN.md). Three columns: boards, topics, what's waiting; a topic opens in the
+   middle column with its own rail. Reference: docs/FORUM.md. */
+
+.lf {
+  display: grid;
+  grid-template-columns: 208px minmax(0, 1fr) 256px;
+  gap: 16px;
+  height: 100%;
+  min-height: 0;
+  color: var(--lens-fg);
+  font-size: 14px;
+  line-height: 20px;
+  position: relative;
+}
+.lf button {
+  font: inherit;
+  color: inherit;
+}
+.lf-label {
+  margin: 16px 8px 4px;
+  font-size: 10px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgb(var(--lens-ink) / 0.42);
+}
+.lf-card > .lf-label {
+  margin: 0 0 8px;
+}
+.lf-count {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--lens-fg-muted);
+  font-weight: 500;
+}
+.lf-grow {
+  flex: 1;
+}
+.lf-id {
+  font-family: var(--lens-font-mono, ui-monospace, "Cascadia Mono", Consolas, monospace);
+  font-size: 11px;
+  color: var(--lens-fg-muted);
+}
+
+/* ── Boards ─────────────────────────────────────────────────────────────────────────────── */
+.lf-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+/* The same rows as Settings' side list (.cc-nav-btn): flat, a quiet wash and hairline when picked. */
+.lf .lf-navrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--lens-fg-secondary);
+  transition: background var(--lens-dur-fast) var(--lens-ease-out), color var(--lens-dur-fast) var(--lens-ease-out);
+}
+.lf-navrow:hover {
+  background: rgb(var(--lens-ink) / 0.06);
+  color: var(--lens-fg);
+}
+.lf-navrow[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--lens-accent-ui) var(--lens-accent-wash, 0%), rgb(var(--lens-ink) / 0.09));
+  color: var(--lens-fg);
+  border-color: color-mix(in srgb, var(--lens-accent-ui) var(--lens-accent-edge, 0%), rgb(var(--lens-ink) / 0.12));
+}
+.lf-navrow:focus-visible,
+.lf-topic:focus-visible,
+.lf-react:focus-visible,
+.lf-quiet:focus-visible,
+.lf-choice:focus-visible,
+.lf-seg button:focus-visible,
+.lf-levels button:focus-visible,
+.lf-notices button:focus-visible,
+.lf-x:focus-visible,
+.lf-mention:focus-visible,
+.lf-draftrow:focus-visible {
+  outline: 2px solid var(--lens-focus-ring);
+  outline-offset: 2px;
+}
+.lf-me {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  text-align: left;
+}
+.lf .lf-me-on {
+  width: 100%;
+  border: 0;
+  background: rgb(var(--lens-ink) / 0.05);
+  cursor: pointer;
+}
+.lf .lf-me-on:hover {
+  background: rgb(var(--lens-ink) / 0.09);
+}
+img.lf-face {
+  object-fit: cover;
+  padding: 0;
+}
+/* The ten Lens ID colours (src/identity/picture.ts PICTURE_COLORS), by position. White ink reads on each. */
+.lf-face[data-tone] { color: #fff; border-color: transparent; }
+.lf-face[data-tone="1"] { background: #52525b; }
+.lf-face[data-tone="2"] { background: #2563eb; }
+.lf-face[data-tone="3"] { background: #7c3aed; }
+.lf-face[data-tone="4"] { background: #db2777; }
+.lf-face[data-tone="5"] { background: #dc2626; }
+.lf-face[data-tone="6"] { background: #c2410c; }
+.lf-face[data-tone="7"] { background: #a16207; }
+.lf-face[data-tone="8"] { background: #15803d; }
+.lf-face[data-tone="9"] { background: #0f766e; }
+.lf-face[data-tone="10"] { background: #0e7490; }
+.lf-me-text {
+  display: grid;
+  min-width: 0;
+}
+.lf-me-text b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.lf-face {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  font-size: 12px;
+  border-radius: 50%;
+  background: rgb(var(--lens-ink) / 0.1);
+  border: 1px solid var(--lens-border);
+  color: var(--lens-fg-secondary);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.lf-face[data-size="28"] {
+  width: 28px;
+  height: 28px;
+  font-size: 10px;
+}
+.lf-face[data-size="32"] {
+  width: 32px;
+  height: 32px;
+}
+.lf-face[data-size="38"] {
+  width: 38px;
+  height: 38px;
+  font-size: 14px;
+}
+
+/* ── Topics ─────────────────────────────────────────────────────────────────────────────── */
+.lf-main {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.lf-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 12px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--lens-surface-solid);
+}
+.lf-head-text {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+.lf-head-text h1 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--lens-fg-strong, var(--lens-fg));
+}
+.lf-head-text p {
+  margin: 0;
+  color: var(--lens-fg-secondary);
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lf-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 120px;
+}
+.lf-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.lf-seg {
+  display: flex;
+  padding: 2px;
+  border-radius: 10px;
+  background: rgb(var(--lens-ink) / 0.06);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.18);
+}
+.lf-seg button {
+  min-height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--lens-fg-secondary);
+  font-size: 13px;
+  cursor: pointer;
+}
+.lf-seg button[aria-pressed="true"] {
+  background: var(--lens-surface-solid);
+  color: var(--lens-fg-strong, var(--lens-fg));
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25), inset 0 0 0 1px var(--lens-border);
+}
+.lf-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-height: 120px;
+}
+.lf-rows > li + li {
+  border-top: 1px solid var(--lens-border);
+}
+.lf-topic {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 8px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.lf-topic:hover {
+  background: rgb(var(--lens-ink) / 0.05);
+}
+.lf-topic-main {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.lf-topic-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--lens-fg-secondary);
+}
+.lf-topic-title b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--lens-fg);
+}
+.lf-topic[data-unread] .lf-topic-title b {
+  font-weight: 700;
+  color: var(--lens-fg-strong, var(--lens-fg));
+}
+.lf-topic[data-unread] .lf-face {
+  box-shadow: 0 0 0 2px var(--lens-surface-solid), 0 0 0 4px var(--lens-accent-ui);
+}
+.lf-answered {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  min-height: 20px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--lens-positive);
+  background: rgb(var(--lens-ink) / 0.06);
+}
+.lf-right {
+  margin-left: auto;
+}
+.lf-excerpt {
+  color: var(--lens-fg-secondary);
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lf-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 12px;
+  color: var(--lens-fg-muted);
+}
+.lf-author {
+  color: var(--lens-fg-secondary);
+  font-weight: 600;
+}
+.lf-tag {
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--lens-border);
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--lens-fg-secondary);
+}
+.lf-nums {
+  flex: none;
+  display: grid;
+  gap: 4px;
+  justify-items: end;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--lens-fg-muted);
+}
+.lf-nums span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.lf-more {
+  display: grid;
+  place-items: center;
+  padding: 12px;
+}
+.lf-empty {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  padding: 48px 16px;
+  text-align: center;
+  color: var(--lens-fg-secondary);
+}
+.lf-empty b {
+  color: var(--lens-fg);
+  font-size: 15px;
+}
+
+/* ── The rail ───────────────────────────────────────────────────────────────────────────── */
+.lf-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  overflow-y: auto;
+}
+.lf-card {
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--lens-border);
+  background: rgb(var(--lens-ink) / 0.03);
+}
+.lf-card p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--lens-fg-secondary);
+}
+.lf-card-title {
+  display: block;
+  font-size: 14px;
+  color: var(--lens-fg-strong, var(--lens-fg));
+}
+.lf-cardkey {
+  margin-top: 12px;
+}
+.lf-notices {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.lf-notices button,
+.lf-draftrow {
+  display: grid;
+  width: 100%;
+  padding: 8px;
+  margin: 0 -8px;
+  width: calc(100% + 16px);
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.lf-notices button:hover,
+.lf-draftrow:hover {
+  background: rgb(var(--lens-ink) / 0.06);
+}
+.lf-notices b {
+  font-size: 13px;
+  font-weight: 600;
+}
+.lf-notices span {
+  font-size: 12px;
+  color: var(--lens-fg-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lf-draftrow {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--lens-fg-secondary);
+}
+.lf-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  border-radius: 12px;
+  background: var(--lens-fg);
+  color: var(--lens-on-fg, var(--lens-surface-solid));
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: var(--lens-shadow-panel);
+  z-index: 5;
+}
+
+/* ── A topic ────────────────────────────────────────────────────────────────────────────── */
+.lf-topichead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.lf-title {
+  margin: 12px 0 8px;
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--lens-fg-strong, var(--lens-fg));
+}
+.lf-toolbar {
+  display: flex;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--lens-border);
+}
+.lf-toolbar [aria-pressed="true"] {
+  color: var(--lens-accent-ui);
+}
+.lf-thread {
+  border-bottom: 1px solid var(--lens-border);
+  padding-bottom: 4px;
+}
+.lf-replies {
+  margin-left: 20px;
+  padding-left: 28px;
+  border-left: 2px solid var(--lens-border);
+}
+.lf-post {
+  display: flex;
+  gap: 12px;
+  padding: 16px 0 8px;
+}
+.lf-post[data-small] {
+  padding: 8px 0 4px;
+  gap: 8px;
+}
+.lf-post[data-answer] {
+  margin: 12px 0 4px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--lens-border-strong);
+  background: rgb(var(--lens-ink) / 0.04);
+}
+.lf-post-main {
+  flex: 1;
+  min-width: 0;
+}
+.lf-post-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+.lf-post-head time {
+  font-size: 12px;
+  color: var(--lens-fg-muted);
+}
+.lf-role {
+  padding: 0 8px;
+  border-radius: 8px;
+  font-size: 11px;
+  line-height: 18px;
+  font-weight: 600;
+  background: rgb(var(--lens-ink) / 0.1);
+  color: var(--lens-fg-secondary);
+}
+.lf-removed {
+  margin: 4px 0;
+  font-style: italic;
+  color: var(--lens-fg-muted);
+}
+.lf-closed {
+  padding: 16px 0;
+  text-align: center;
+}
+.lf-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+}
+.lf-react {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 0 12px;
+  border-radius: 14px;
+  border: 1px solid var(--lens-border);
+  background: transparent;
+  font-size: 12px;
+  color: var(--lens-fg-secondary);
+  cursor: pointer;
+}
+.lf-react:hover {
+  background: rgb(var(--lens-ink) / 0.06);
+  color: var(--lens-fg);
+}
+.lf-react[aria-pressed="true"] {
+  border-color: var(--lens-accent-ui);
+  color: var(--lens-accent-ui);
+  font-weight: 600;
+}
+.lf-react[aria-pressed="true"] .lf-count {
+  color: inherit;
+}
+.lf-quiet {
+  min-height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 12px;
+  color: var(--lens-fg-muted);
+  cursor: pointer;
+}
+.lf-quiet:hover {
+  background: rgb(var(--lens-ink) / 0.06);
+  color: var(--lens-fg);
+}
+.lf-compose {
+  margin: 16px 0 8px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--lens-border);
+  background: rgb(var(--lens-ink) / 0.04);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.16);
+}
+.lf-compose:focus-within {
+  border-color: var(--lens-border-strong);
+}
+.lf-compose textarea,
+.lf-area {
+  display: block;
+  width: 100%;
+  min-height: 88px;
+  resize: vertical;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--lens-fg);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 20px;
+}
+.lf-area {
+  min-height: 160px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--lens-border);
+  background: rgb(var(--lens-ink) / 0.04);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.16);
+}
+.lf-area:focus {
+  border-color: var(--lens-border-strong);
+}
+.lf-area-small {
+  min-height: 72px;
+}
+.lf-replyingto {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: var(--lens-fg-secondary);
+}
+.lf-x {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--lens-fg-muted);
+  cursor: pointer;
+}
+.lf-x:hover {
+  background: rgb(var(--lens-ink) / 0.08);
+  color: var(--lens-fg);
+}
+.lf-compose-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+}
+.lf-hint {
+  font-size: 12px;
+  color: var(--lens-fg-muted);
+}
+.lf-timeline {
+  display: flex;
+  gap: 12px;
+  align-items: stretch;
+  min-height: 96px;
+  padding: 4px 8px;
+}
+.lf-track {
+  position: relative;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--lens-border);
+}
+.lf-track span {
+  position: absolute;
+  top: 0;
+  left: -3px;
+  width: 8px;
+  height: 20px;
+  border-radius: 4px;
+  background: var(--lens-fg);
+  transition: transform var(--lens-dur-fast) var(--lens-ease-out);
+}
+.lf-levels {
+  display: grid;
+  gap: 2px;
+}
+.lf-levels button {
+  display: grid;
+  padding: 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.lf-levels button:hover {
+  background: rgb(var(--lens-ink) / 0.06);
+}
+.lf-levels button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--lens-accent-ui) var(--lens-accent-wash, 0%), rgb(var(--lens-ink) / 0.09));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lens-accent-ui) var(--lens-accent-edge, 0%), rgb(var(--lens-ink) / 0.12));
+}
+.lf-levels b {
+  font-size: 13px;
+  font-weight: 600;
+}
+.lf-levels span {
+  font-size: 12px;
+  color: var(--lens-fg-muted);
+}
+.lf-facts {
+  margin: 0;
+  display: grid;
+  gap: 4px;
+}
+.lf-facts div {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+}
+.lf-facts dt {
+  color: var(--lens-fg-muted);
+}
+.lf-facts dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.lf-poll {
+  margin: 8px 0 12px 50px;
+  display: grid;
+  gap: 4px;
+}
+.lf-poll-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 4px;
+}
+.lf-choice {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 12px;
+  overflow: hidden;
+  border-radius: 8px;
+  border: 1px solid var(--lens-border);
+  background: transparent;
+  cursor: pointer;
+}
+.lf-choice:disabled {
+  cursor: default;
+}
+.lf-choice > span {
+  position: relative;
+}
+.lf-choice .lf-fill {
+  position: absolute;
+  inset: 0;
+  transform-origin: left;
+  background: rgb(var(--lens-ink) / 0.08);
+  transition: transform var(--lens-dur-fast) var(--lens-ease-out);
+}
+.lf-choice[aria-pressed="true"] {
+  border-color: var(--lens-accent-ui);
+  font-weight: 600;
+}
+
+/* ── Sheets ─────────────────────────────────────────────────────────────────────────────── */
+.lf-scrim {
+  position: absolute;
+  inset: -8px;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 0.4);
+  border-radius: 12px;
+}
+.lf-sheet {
+  width: min(560px, calc(100% - 48px));
+  max-height: calc(100% - 48px);
+  overflow-y: auto;
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid var(--lens-border-strong);
+  background: var(--lens-surface-solid);
+  box-shadow: var(--lens-shadow-panel);
+}
+.lf-sheet > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  font-size: 16px;
+}
+.lf-form {
+  display: grid;
+  gap: 8px;
+}
+.lf-form p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--lens-fg-secondary);
+}
+.lf-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.lf-morekey {
+  justify-self: start;
+}
+.lf-keys {
+  display: flex;
+  gap: 8px;
+}
+
+/* ── Post text ──────────────────────────────────────────────────────────────────────────── */
+.lf-markup {
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.lf-markup > * {
+  margin: 0 0 8px;
+}
+.lf-markup > :last-child {
+  margin-bottom: 0;
+}
+.lf-markup h3 {
+  font-size: 16px;
+  line-height: 24px;
+}
+.lf-markup h4 {
+  font-size: 14px;
+}
+.lf-markup a {
+  color: var(--lens-link);
+  text-underline-offset: 2px;
+}
+.lf-markup code {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgb(var(--lens-ink) / 0.08);
+  font-family: var(--lens-font-mono, ui-monospace, "Cascadia Mono", Consolas, monospace);
+  font-size: 13px;
+}
+.lf-markup pre {
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid var(--lens-border);
+  background: rgb(var(--lens-ink) / 0.05);
+  overflow-x: auto;
+}
+.lf-markup pre code {
+  padding: 0;
+  background: transparent;
+}
+.lf-markup blockquote {
+  padding: 4px 12px;
+  border-left: 2px solid var(--lens-border-strong);
+  color: var(--lens-fg-secondary);
+}
+.lf-markup blockquote > :last-child {
+  margin-bottom: 0;
+}
+.lf-markup ul,
+.lf-markup ol {
+  padding-left: 20px;
+}
+.lf-markup hr {
+  border: 0;
+  border-top: 1px solid var(--lens-border);
+}
+.lf-mention {
+  padding: 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: rgb(var(--lens-ink) / 0.08);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (max-width: 900px) {
+  .lf {
+    grid-template-columns: 176px minmax(0, 1fr);
+  }
+  .lf-rail {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lf-track span,
+  .lf-choice .lf-fill {
+    transition: none;
+  }
+}

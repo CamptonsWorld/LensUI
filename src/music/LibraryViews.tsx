@@ -2,6 +2,7 @@
 // album's own page. Built from this PC's listening (library.ts); with "Fill in artist and album
 // pages" on, open music databases add photos, bios, years and full track lists (catalog.ts).
 // Nothing here needs a music service account. docs/plans/lens-music.md §Library.
+import { dragSong, songFromLib } from "./PlaylistViews";
 import React from "react";
 import { ArrowDownUp, Disc3, Heart, Music2, Pin as PinIcon, PinOff, Sparkles, UserRound } from "lucide-react";
 import { formatTime } from "./model";
@@ -49,7 +50,7 @@ const Credits: React.FC<{ artist: string; nav: LibNav }> = ({ artist, nav }) => 
 const SongRows: React.FC<{ songs: LibSong[]; nav: LibNav; likes: LikedSong[]; meta: "plays" | "recent"; showAlbum?: boolean }> = ({ songs, nav, likes, meta, showAlbum }) => (
   <div className="lm-list-rows lm-lib-rows" role="list">
     {songs.map((s, i) => (
-      <div key={s.key} role="listitem" className="lm-row">
+      <div key={s.key} role="listitem" className="lm-row" {...dragSong(songFromLib(s))}>
         <span className="lm-row-i lm-mono">{i + 1}</span>
         <Art src={s.art} className="lm-row-art" />
         <span className="lm-row-title">{s.title}{isLiked(likes, s.title, s.artist) && <Heart size={12} fill="currentColor" className="lm-row-heart" aria-label="Liked" />}</span>

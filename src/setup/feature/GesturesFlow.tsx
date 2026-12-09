@@ -425,7 +425,7 @@ export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClos
       {page === "choices" && (
         <div className="wiz-slide wiz-split tour-split">
           <div className="wiz-split-text">
-            <SlideHead eyebrow={eyebrow("Your choices")} title="When may the camera be on?" lead="Pick when Lens may open the camera. It's never on while the PC is locked." sub="You can change all of this later in Settings › Lens Mobile › Camera gestures." />
+            <SlideHead eyebrow={eyebrow("Your choices")} title="When may the camera be on?" lead="Pick when Lens may open the camera. It's never on while the PC is locked." sub="You can change all of this later in Settings › Hands-free › Camera gestures." />
           </div>
           <div className="fsu-choices">
             <div className="tour-path" role="radiogroup" aria-label="When the camera may be on">
@@ -455,7 +455,7 @@ export const GesturesFlow: React.FC<GesturesFlowProps> = ({ config, save, onClos
           rows={[`Where you sit: ${draft.calibration ? "set" : "not set"}`]}
         />
       )}
-      {page === "done" && mode !== "calibrate" && <DoneSlide title="Camera gestures are ready" sub="Finish turns them on with these choices. Practice and every gesture's action are in Settings › Lens Mobile › Camera gestures." rows={gestureSummary(draft, cameraName)} />}
+      {page === "done" && mode !== "calibrate" && <DoneSlide title="Camera gestures are ready" sub="Finish turns them on with these choices. Practice and every gesture's action are in Settings › Hands-free › Camera gestures." rows={gestureSummary(draft, cameraName)} />}
     </SetupSlides>
   );
 };
