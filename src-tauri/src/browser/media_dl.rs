@@ -151,7 +151,7 @@ pub fn write_texts(dir: &Path, stem: &str, files: &[(String, String)]) -> Result
             return Err(format!("Lens doesn't save .{ext} files here."));
         }
         if text.len() > 20_000_000 {
-            return Err("That transcript is too large to save.".into());
+            return Err("That file is too large to save here.".into());
         }
         let path = crate::media::paths::unique_path(dir, &stem, &ext, &|p: &Path| p.exists());
         if !crate::media::paths::is_within(dir, &path) {

@@ -121,6 +121,7 @@ export const ReportProblem: React.FC<{ initialKind?: ReportKind }> = ({ initialK
           <button type="button" className="rp-link" disabled={!ready} onClick={save}>Save</button>
         </span>
       </div>
+      {!canSend(req) && <div className="cc-desc rp-hint">{kind.send}</div>}
       <div className="cc-desc rp-hint">No account needed. It goes privately to Campton, who makes Lens.</div>
       {note && <StateNote kind={note.kind}>{note.text}</StateNote>}
     </div>

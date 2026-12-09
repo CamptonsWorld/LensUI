@@ -21,7 +21,6 @@ import { addNote, loadNotes, notesPreamble, rememberText, removeNote, saveNotes,
 import { answerPrompt, conversation, dequeue, enqueue, intentOf, isSmallTalk, mentionsPage, mightBeTask, toFront, unqueue, type Queued } from "./ask/converse";
 import { organisable, organisePrompt, parseOrganise } from "./ask/organise";
 import { defaultGroupTitle, iconOf, plainError, stepToAction, summariseVerbs, verbOf, type AgentItem, type PendingOk, type StepIcon } from "./agent";
-import { Key } from "./ApprovalCard";
 import { ApprovalCard } from "../approval/ApprovalCard";
 import { SafetyFlagBanners } from "../agentsafe/SafetyFlags";
 import { cardModel, toApprovalRequest } from "./approvalShape";
@@ -657,7 +656,7 @@ export function AgentPanel({ seed, taskCaps, quick, onAwaiting, now, acting, onO
           <div className={`lb-tl-step lb-tl-small${it.ok ? "" : " is-failed"}`}>
             <span className="lb-dot is-red" />
             <span className="lb-tl-text">{it.text}</span>
-            {it.retry ? <button data-weight="light" className="lb-chip" onClick={() => retry(it.retry!)}><RotateCw size={ICON.xs} /> Retry <Key k="R" /></button> : null}
+            {it.retry ? <button data-weight="light" className="lb-chip" onClick={() => retry(it.retry!)}><RotateCw size={ICON.xs} /> Retry</button> : null}
           </div>
         );
       case "blocked":
@@ -685,7 +684,7 @@ export function AgentPanel({ seed, taskCaps, quick, onAwaiting, now, acting, onO
           <div className="lb-cp-hello">
             <LensLogo size={56} />
             <h2>Ask about this page, compare your tabs, or hand Lens a task.</h2>
-            <p>Type @ to add tabs or History, / for skills.</p>
+            <p>Type @ to add tabs or History, / for skills. What a task may do is in Settings › AI.</p>
             <div className="lb-cp-starts">
               {acting ? <button data-weight="light" className="lb-cp-start" onClick={() => send({ text: "/summarise", refs: [], page: true })}><Sparkles size={ICON.sm} /> Summarise this page</button> : null}
               {tabs.length > 1 ? <button data-weight="light" className="lb-cp-start" onClick={() => send({ text: "/compare", refs: [], page: false })}><Rows3 size={ICON.sm} /> Compare my tabs</button> : null}
@@ -753,14 +752,14 @@ export function AgentPanel({ seed, taskCaps, quick, onAwaiting, now, acting, onO
                   <div className="lb-run-extras">
                     {live && running ? (
                       <div className="lb-run-controls">
-                        <button data-weight="light" className="lb-chip" onClick={takeOver}><Hand size={ICON.xs} /> Take over <Key k="T" /></button>
+                        <button data-weight="light" className="lb-chip" onClick={takeOver}><Hand size={ICON.xs} /> Take over</button>
                       </div>
                     ) : null}
                     {extras.map((it) =>
                       it.kind === "action" ? (
                         !live && it.retry ? (
                           <div key={it.key} className="lb-run-controls">
-                            <button data-weight="light" className="lb-chip" onClick={() => retry(it.retry!)}><RotateCw size={ICON.xs} /> Retry the step that didn't work <Key k="R" /></button>
+                            <button data-weight="light" className="lb-chip" onClick={() => retry(it.retry!)}><RotateCw size={ICON.xs} /> Retry the step that didn't work</button>
                           </div>
                         ) : null
                       ) : (

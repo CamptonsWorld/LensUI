@@ -88,8 +88,8 @@ export function canSend(req: ReportRequest): boolean {
 export function sentNote(id: string, contact: string): string {
   const ref = id ? ` (${id})` : "";
   return contact.trim()
-    ? `Sent${ref}. Thank you! Campton reads every one, and you'll hear back at ${contact.trim()}.`
-    : `Sent${ref}. Thank you! Campton reads every one.`;
+    ? `Sent${ref}. Thank you. Campton reads every one, and can reply to ${contact.trim()}.`
+    : `Sent${ref}. Thank you. Campton reads every one.`;
 }
 
 /** What "Open on GitHub" will tell the person before their browser opens. */

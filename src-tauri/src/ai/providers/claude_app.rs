@@ -197,7 +197,7 @@ pub fn opened_text(app: ClaudeApp) -> String {
 pub fn missing_text(app: ClaudeApp) -> String {
     match app {
         ClaudeApp::Desktop => "Claude for Windows isn't installed, or hasn't been opened yet. Get it from claude.ai/download, sign in once, then ask again. You can also pick another way in Lens settings › Lens Magic.".into(),
-        ClaudeApp::Code => "Claude Code's links aren't set up yet. Open Claude Code in a terminal and send it one message (that turns its links on), then ask again.".into(),
+        ClaudeApp::Code => "Claude Code isn't on this PC, or its links aren't on yet. Open Claude Code in a terminal and send it one message (that turns its links on), then ask again. You can also pick another way in Lens settings › Lens Magic.".into(),
     }
 }
 

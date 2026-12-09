@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { Bot, Captions, FileText, Search, Settings2 } from "lucide-react";
 import { aiStatus, type AiStatus } from "../ai/client";
 import { DEFAULT_BROWSER_AI, taskCapsOf, type BrowserAi } from "./api";
-import { Key, TaskCapsCard } from "./ApprovalCard";
+import { TaskCapsCard } from "./ApprovalCard";
 import { AiHookups } from "./AiHookups";
 import { oops, quiet } from "./oops";
 
@@ -65,7 +65,7 @@ export function AiPanel({ value, onChange, status }: { value: BrowserAi; onChang
         <span className="lb-mono lb-dim">{st ? `privacy: ${st.privacy.replace(/_/g, " ")}` : ""}</span>
         <span className="lb-push" />
         <button data-weight="medium" className="lb-btn lb-btn-sm" onClick={() => void invoke("open_dock_popout_tab_cmd", { tab: "ai" }).catch(oops("open AI settings"))}>
-          <Settings2 size={13} /> Lens Magic settings <Key k="⏎" />
+          <Settings2 size={13} /> Lens Magic settings
         </button>
       </div>
     </div>
