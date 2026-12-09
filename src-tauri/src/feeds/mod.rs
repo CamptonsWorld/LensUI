@@ -17,6 +17,7 @@ pub mod merge;
 pub mod model;
 pub mod oauth;
 pub mod ratelimit;
+pub mod reader;
 pub mod redact;
 pub mod rss;
 pub mod vault;
@@ -52,6 +53,9 @@ pub struct FeedsSettings {
     /// Channels with no feed Lens may read ("instagram", "reddit", …): the Feeds column shows a
     /// chip for each that opens the site side by side in Lens Browser (docs/FEEDS.md, "Routes").
     pub side: Vec<String>,
+    /// Sites whose posts Lens reads from the person's own tab (`reader::SITES` ids). Empty
+    /// unless they switch one on in Settings › Feeds › Read from my own tabs.
+    pub readers: Vec<String>,
 }
 
 impl Default for FeedsSettings {
@@ -69,6 +73,7 @@ impl Default for FeedsSettings {
             show_media: true,
             hide_nsfw: true,
             side: Vec::new(),
+            readers: Vec::new(),
         }
     }
 }
@@ -93,6 +98,7 @@ impl FeedsSettings {
         self.quiet_start_min %= 1440;
         self.quiet_end_min %= 1440;
         self.side = clean_side(std::mem::take(&mut self.side));
+        self.readers = reader::clean(std::mem::take(&mut self.readers));
         self.mutes.retain(|m| !m.trim().is_empty() && m.len() <= 80);
         self.mutes.truncate(300);
         self
@@ -360,6 +366,11 @@ fn bsky_renew(src: &SourceCfg) -> Result<(), String> {
 
 /// Fetches one source (blocking; call from a worker thread). Respects the limiter.
 pub fn fetch_source(src: &SourceCfg) -> Result<Vec<FeedItem>, String> {
+    // A tab-reader source has nothing to fetch: its posts arrive when the person looks at the
+    // site (`reader::watch`). A refresh keeps what has been read so far.
+    if reader::site_of_source(&src.id).is_some() {
+        return Ok(state().lock().map_err(|_| "busy")?.items.get(&src.id).cloned().unwrap_or_default());
+    }
     let kind = Source::parse(&src.kind).ok_or("Unknown source type.")?;
     let now = now_ms();
     {
@@ -390,6 +401,7 @@ pub fn fetch_source(src: &SourceCfg) -> Result<Vec<FeedItem>, String> {
             (api::x_home(src.account.as_deref().unwrap_or_default(), 25.min(cap - used), &key), UA)
         }
         Source::Rss | Source::YouTube => return Err("Add a feed address.".into()),
+        Source::Instagram | Source::Facebook | Source::Threads => return Err("This channel has no feed Lens can fetch.".into()),
     };
     let resp = match execute(&req, ua, if kind == Source::GitHub { ims.as_deref() } else { None }) {
         Ok(r) => r,
@@ -477,6 +489,7 @@ pub fn parse_body(kind: Source, body: &str, feed: &str, now: i64) -> Result<Vec<
                 Source::Reddit => api::parse_reddit_listing(&v, feed).0,
                 Source::GitHub => api::parse_github_notifications(&v, feed),
                 Source::X => api::parse_x_timeline(&v, feed),
+                Source::Instagram | Source::Facebook | Source::Threads => Vec::new(),
                 Source::Rss | Source::YouTube => unreachable!(),
             })
         }

@@ -125,7 +125,7 @@
    "id": "card.focus.feedscard",
    "kind": "card",
    "title": "Feeds",
-   "text": "One slim column for RSS, Bluesky, Mastodon, Reddit, GitHub and YouTube — official APIs and feeds only, no scraping. Tokens are sealed on this PC. Feeds · Sources · Mute words · Quiet hours · Refresh every · AI digest · OPML. Feeds. Settings › Feeds. Credentials go straight to the sealed vault; this card never reads them back",
+   "text": "One slim column for RSS, Bluesky, Mastodon, GitHub and YouTube, through their official feeds and sign-ins. Tokens are sealed on this PC. Feeds · Sources · Read from my own tabs · Mute words · Quiet hours · Refresh every · AI digest · OPML. Feeds. Settings › Feeds. Credentials go straight to the sealed vault; this card never reads them back",
    "path": [
     "Settings",
     "Focus & Notifications",
@@ -156,6 +156,26 @@
     "tab": "focus",
     "card": "FeedsCard",
     "label": "Sources",
+    "section": "feeds"
+   },
+   "source": "src/components/FeedsCard.tsx"
+  },
+  {
+   "id": "setting.focus.feedscard.read-from-my-own-tabs",
+   "kind": "setting",
+   "title": "Read from my own tabs",
+   "text": "These sites have no open door, so this is the only way their posts can sit in your feed. While one of these sites is the tab in front of you in the Lens Browser, Lens copies the posts already on that page into your feed. It never scrolls, reloads, clicks or posts, nothing leaves this PC, and what it read is forgotten when Lens closes.",
+   "path": [
+    "Settings",
+    "Focus & Notifications",
+    "Feeds",
+    "Read from my own tabs"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "focus",
+    "card": "FeedsCard",
+    "label": "Read from my own tabs",
     "section": "feeds"
    },
    "source": "src/components/FeedsCard.tsx"
@@ -12180,7 +12200,7 @@
    "id": "doc.feeds.1",
    "kind": "doc",
    "title": "Lens Feeds: Channels and routes",
-   "text": "src/feeds/channels.ts lists every channel Lens Feeds and Lens Messages carry and the one route Lens uses for each: an open format or official API, or the service's own site side by side in Lens Browser. The Feeds & Messages setup, the column and Settings read that list. Channels with no feed Lens may read (X without a key, Instagram, Facebook, Reddit, LinkedIn, TikTok) are kept in FeedsSettings.side and show as a row of \"Side by side\" chips that open the site. Threads accounts followed from Mastodon arrive through the Mastodon source and are shown with the Threads mark ( shownSource ). The plan and the decisions are in plans/social-feed-inbox.md.",
+   "text": "src/feeds/channels.ts lists every channel Lens Feeds and Lens Messages carry and the one route Lens uses for each: an open format or official API, or the service's own site side by side in Lens Browser. The Feeds & Messages setup, the column and Settings read that list. Channels with no feed Lens may read (X without a key, Instagram, Facebook, Reddit, LinkedIn, TikTok) are kept in FeedsSettings.side and show as a row of \"Side by side\" chips that open the site. Threads accounts followed from Mastodon arrive through the Mastodon source and are shown with the Threads mark ( shownSource ). X, Instagram, Facebook, Reddit and Threads can also be read from the person's own open tab (\"Read from my own tabs\": off by default, one switch per site, Experimental; see the plan's wave 4 for its rules). The plan and the decisions are in plans/social-feed-inbox.md.",
    "path": [
     "Docs",
     "Lens Feeds",
@@ -12231,7 +12251,7 @@
    "id": "doc.feeds.5",
    "kind": "doc",
    "title": "Lens Feeds: Commands",
-   "text": "feeds get settings , feeds set settings , feeds sources list , feeds source add remove toggle , feeds timeline , feeds refresh (emits lens://feeds/updated ), feeds opml import export , feeds connect bluesky , feeds connect token (GitHub / X), feeds connect mastodon (emits lens://feeds/oauth-url ), feeds digest , feeds compose request , feeds approve , feeds deny , feeds post , feeds x embed .",
+   "text": "feeds get settings , feeds set settings , feeds reader set (the only way a tab reader goes on), feeds sources list , feeds source add remove toggle , feeds timeline , feeds refresh (emits lens://feeds/updated ), feeds opml import export , feeds connect bluesky , feeds connect token (GitHub / X), feeds connect mastodon (emits lens://feeds/oauth-url ), feeds digest , feeds compose request , feeds approve , feeds deny , feeds post , feeds x embed .",
    "path": [
     "Docs",
     "Lens Feeds",
@@ -12315,7 +12335,7 @@
    "id": "doc.feeds-research.4",
    "kind": "doc",
    "title": "Lens Feeds & Messages — research: 4. Legal and safety notes",
-   "text": "- Terms first. Lens only uses official APIs, official embeds, open feed formats, or the service's own web app with the user signed in themselves. It never scrapes (X, Instagram, LinkedIn, TikTok), never automates a user account outside an API (Discord self-bots, WhatsApp Web automation), and never reads message content from web-app spaces — only the unread count the page already shows in its title. - Your keys, your bill. X API access is paid and billed to whoever owns the key. Lens shows the estimated cost per refresh, enforces a daily read cap the user sets, and makes the free official embed the default. - Nothing sent in your name without you. Every post or message is a two-step flow: the backend registers the exact draft and returns an approval id; only the approval card's press-and-hold approves it; the draft is consumed exactly once and expires after two minutes. Voice \"new post\" o",
+   "text": "- Terms first. Lens only uses official APIs, official embeds, open feed formats, or the service's own web app with the user signed in themselves. It never fetches a closed network's pages or private endpoints by itself, never automates a user account outside an API (Discord self-bots, WhatsApp Web automation), and never reads message content from web-app spaces — only the unread count the page already shows in its title. One exception, decided 2026-12-08 and off unless the person switches it on per site: \"Read from my own tabs\" copies the posts already drawn in the tab the person is looking at (X, Instagram, Facebook, Reddit, Threads), without scrolling, reloading, clicking or posting. Those sites' terms do not allow it, and Settings says so. See plans/social-feed-inbox.md. - Your keys, your bill. X API access is paid and billed to whoever owns the key. Lens shows the estimated cost per ",
    "path": [
     "Docs",
     "Lens Feeds & Messages — research",

@@ -681,6 +681,11 @@ pub(super) fn record_download(app: &AppHandle, url: &str, path: &std::path::Path
 }
 
 fn after_load(app: &AppHandle, tab_id: &str, url: &str, view: Webview) {
+    // A page on a site whose tab reader is switched on (Settings › Feeds): make sure the reader
+    // is watching. It does nothing for any other page.
+    if crate::feeds::reader::site_for_url(url).is_some() {
+        crate::feeds::reader::watch(app);
+    }
     // One round trip for the menu settings, the element-hiding check and the page's status
     // (was three, each up to 2 s and a turn of the engine's UI thread).
     let mut menu = menu_op();

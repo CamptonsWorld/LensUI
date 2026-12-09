@@ -117,3 +117,9 @@ export function isThreadsHandle(handle: string | null | undefined): boolean {
 export function shownSource(source: string, authorHandle: string | null | undefined): string {
   return source === "mastodon" && isThreadsHandle(authorHandle) ? "threads" : source;
 }
+
+/** Sites with a passive tab reader, in feed order. Kept in step with `SITES` in
+ *  src-tauri/src/feeds/reader.rs by src/__tests__/feedReader.test.ts. */
+export function readerChannels(): Channel[] {
+  return CHANNELS.filter((c) => c.reader);
+}

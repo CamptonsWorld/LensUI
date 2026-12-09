@@ -1059,10 +1059,11 @@ if (params.get("surface") === "featuresetup") {
     socSources.push(s);
     return s;
   };
-  let socFeeds: any = { enabled: false, mutes: [], quietEnabled: false, quietStartMin: 1320, quietEndMin: 420, refreshMinutes: 15, digestHours: 12, digestEnabled: true, columnWidth: 352, showMedia: true, hideNsfw: true, side: [] };
+  let socFeeds: any = { enabled: false, mutes: [], quietEnabled: false, quietStartMin: 1320, quietEndMin: 420, refreshMinutes: 15, digestHours: 12, digestEnabled: true, columnWidth: 352, showMedia: true, hideNsfw: true, side: [], readers: [] };
   let socMsgs: any = { enabled: false, apps: [], vip: [], keywords: [], mirrorToasts: false, showPreviews: false, dockBadges: true, matrixHomeserver: null, matrixUser: null };
   handlers.feeds_get_settings = () => socFeeds;
-  handlers.feeds_set_settings = (a: any) => (socFeeds = a.settings);
+  handlers.feeds_set_settings = (a: any) => (socFeeds = { ...a.settings, readers: socFeeds.readers });
+  handlers.feeds_reader_set = (a: any) => (socFeeds = { ...socFeeds, readers: a.on ? [...socFeeds.readers.filter((r: string) => r !== a.site), a.site] : socFeeds.readers.filter((r: string) => r !== a.site) });
   handlers.feeds_sources_list = () => [...socSources];
   handlers.feeds_source_toggle = (a: any) => { const s = socSources.find((x) => x.id === a.id); if (s) s.enabled = a.enabled; return [...socSources]; };
   handlers.feeds_source_remove = (a: any) => { const i = socSources.findIndex((x) => x.id === a.id); if (i >= 0) socSources.splice(i, 1); return [...socSources]; };

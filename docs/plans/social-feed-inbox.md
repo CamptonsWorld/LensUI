@@ -55,7 +55,7 @@ list lives in `src/feeds/channels.ts`.
 | 1 | Channel list (`src/feeds/channels.ts`); Feeds & Messages setup (`src/setup/feature/SocialFlow.tsx`, `socialSetup.ts`); side-by-side chips and a setup button in the Feeds column; Threads accounts that arrive through Mastodon wear the Threads mark | Built. Not yet run in a real Lens window |
 | 2 | Beeper link: find Beeper, approve inside Beeper, chats and unread in the inbox, replies behind the approval card. Reddit's API source retired with a plain note | Next |
 | 3 | Bluesky sign-in without an app password, Bluesky messages and Mastodon mentions in the inbox; Tumblr, Twitch, Hacker News, Lemmy, Nostr | After wave 2 |
-| 4 | Tab readers for X, Instagram, Facebook, Reddit, Threads: one small extractor per site with tests against saved pages, switched on per site in Settings | Decided, not built |
+| 4 | Tab readers for X, Instagram, Facebook, Reddit, Threads (`src-tauri/src/browser/feed_reader.js`, `src-tauri/src/feeds/reader.rs`), switched on per site in Settings › Feeds › Read from my own tabs | Built. The selectors are proven only on hand-made pages (`tools/feeds/fixtures`), not on the live sites |
 | Later | Google and Microsoft sign-ins (YouTube subscriptions, mail); Telegram native client; a signed package so the Windows notification mirror works | Not scheduled |
 
 ## The setup (wave 1)
@@ -76,8 +76,37 @@ channels · Connect your feed · Connect your inbox · Keep it calm · Done.
 
 Shots: `node tools/parity/build.mjs && node tools/parity/featuresetup/shoot.mjs`.
 
+## The tab reader (wave 4)
+
+What was chosen is narrow, and the code holds to it in four places.
+
+- **Only the tab in front.** `reader::read_front` looks at the Lens Browser's active tab every 20
+  seconds, and only while a reader is switched on. It goes on only if that tab's address is https
+  on one of the site's own hosts. It never wakes a sleeping tab and never touches a background one.
+- **Only reading.** `feed_reader.js` is one expression that lists the posts the page has already
+  drawn and hands back text. It is evaluated when needed and leaves nothing in the page: no
+  listener, no timer, no injected element. `src/__tests__/feedReader.test.ts` fails if its text
+  gains a request, a click, a scroll, a write, storage, navigation or anything that stays behind.
+- **Nothing trusted.** `reader::parse_read` treats the reply as hostile: links must be https on
+  the site's hosts, text is clipped, at most 40 posts a read, images https only.
+- **Nothing kept.** Read posts live in memory under the source `reader:<site>`, at most 300 a site,
+  and are gone when Lens closes or the switch goes off. Nothing is sent anywhere.
+- **One door.** `feeds_reader_set` is the only command that switches a reader on.
+  `feeds_set_settings` keeps `readers` as it was, so no setup, import or settings save can do it.
+  The switches sit in Settings › Feeds under "Read from my own tabs", marked Experimental, with
+  the risk said in plain words. No setup page offers them.
+
+Sponsored posts are skipped where the page marks them. Private messages are never read from a
+page: no messenger has a reader. LinkedIn and TikTok have none.
+
+Check the extractors: `node tools/feeds/reader-check.mjs` (reads each fixture page, then checks the
+page is unchanged and no request was made).
+
 ## To prove on a real PC
 
 - The setup end to end with a real Bluesky app password and a real Mastodon server.
 - Unread badges from signed-in messenger tabs (still unproven from November).
 - Side-by-side chips opening each site in Lens Browser.
+- Each tab reader on its live site, signed in. Sites change their pages often; Instagram, Facebook
+  and Threads are the least certain. A reader that finds nothing reads as an empty source, never
+  an error.

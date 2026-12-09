@@ -621,6 +621,7 @@ pub fn run() {
             commands::feeds::feeds_post,
             commands::feeds::feeds_x_embed,
             commands::feeds::feeds_probe,
+            commands::feeds::feeds_reader_set,
             commands::feeds::feeds_approval,
             commands::messages::messages_catalogue,
             commands::messages::messages_get_settings,
