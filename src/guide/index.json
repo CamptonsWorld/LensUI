@@ -5960,7 +5960,7 @@
    "id": "setting.music.musiccard.recently-played-in-lens",
    "kind": "setting",
    "title": "Recently played in Lens",
-   "text": "Keeps the last 100 songs on this PC so the Now Playing window can list them.",
+   "text": "Keeps the last 100 songs on this PC. The Now Playing window builds its list and its library (Home, Songs, Albums, Artists) from them, so Clear empties both.",
    "path": [
     "Settings",
     "Music",
